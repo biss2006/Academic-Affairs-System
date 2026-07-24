@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Collection, OfficeBuilding, School, UserFilled } from '@element-plus/icons-vue'
 import http from '../api/http'
+import { useAuthStore } from '../stores/auth'
 
 interface DashboardData {
   currentTerm?: { name: string; startDate: string; endDate: string }
@@ -10,6 +11,7 @@ interface DashboardData {
 }
 
 const router = useRouter()
+const auth = useAuthStore()
 const loading = ref(true)
 const data = ref<DashboardData>({ counts: {} })
 
@@ -40,7 +42,11 @@ onMounted(async () => {
         </p>
         <p v-else>请先在基础数据中建立学期档案。</p>
       </div>
-      <button type="button" @click="router.push('/base-data')">
+      <button
+        v-if="auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin'].includes(role))"
+        type="button"
+        @click="router.push('/base-data')"
+      >
         <span>维护学期与组织数据</span>
         <b>→</b>
       </button>
@@ -101,18 +107,24 @@ onMounted(async () => {
             <b>{{ data.counts.schedulePlans ?? 0 }} 个版本 · 冲突校验与发布</b>
             <i class="done">已建立</i>
           </div>
+          <div>
+            <span>学生选课</span>
+            <b>{{ data.counts.courseSelectionRounds ?? 0 }} 个批次 · {{ data.counts.courseEnrollments ?? 0 }} 条有效选课</b>
+            <i class="done">已建立</i>
+          </div>
         </div>
       </article>
 
       <article class="work-card phase-card">
         <span class="section-kicker">NEXT MILESTONE</span>
         <h3>下一段业务链</h3>
-        <p>排课与课表发布链路已就绪，下一步进入学生选课轮次、容量与候补管理。</p>
+        <p>选课批次、容量校验和教学班名单已就绪，下一步进入成绩录入、审核与学业档案。</p>
         <div class="phase-line">
           <span class="active">基础底座</span>
           <span class="active">人员档案</span>
           <span class="active">培养方案</span>
           <span class="active">排课课表</span>
+          <span class="active">学生选课</span>
         </div>
       </article>
     </section>

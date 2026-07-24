@@ -1,3 +1,4 @@
+using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -35,6 +36,14 @@ public sealed class DashboardController(AppDbContext db) : ControllerBase
                 CurriculumPlans = await db.CurriculumPlans.CountAsync(cancellationToken),
                 TeachingTasks = await db.TeachingTasks.CountAsync(cancellationToken),
                 SchedulePlans = await db.SchedulePlans.CountAsync(cancellationToken),
+                CourseSelectionRounds = await db.CourseSelectionRounds
+                    .CountAsync(cancellationToken),
+                CourseSelectionOfferings = await db.CourseSelectionOfferings
+                    .CountAsync(cancellationToken),
+                CourseEnrollments = await db.CourseEnrollments
+                    .CountAsync(
+                        x => x.Status == CourseEnrollmentStatus.Enrolled,
+                        cancellationToken),
                 Users = await db.Users.CountAsync(cancellationToken)
             }
         };

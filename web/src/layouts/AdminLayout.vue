@@ -9,6 +9,7 @@ import {
   Reading,
   Tickets,
   Calendar,
+  CircleCheck,
   User,
   UserFilled,
 } from '@element-plus/icons-vue'
@@ -19,6 +20,16 @@ const router = useRouter()
 const auth = useAuthStore()
 const collapsed = ref(false)
 const mobileMenu = ref(false)
+const workspaceLabel = computed(() => {
+  const roles = auth.user?.roles ?? []
+  if (roles.includes('SuperAdmin')) return '系统全域管理'
+  if (roles.includes('AcademicAdmin')) return '校级教务管理'
+  if (roles.includes('CollegeAdmin')) return '学院教务管理'
+  if (roles.includes('Counselor')) return '辅导员班级工作'
+  if (roles.includes('Teacher')) return '教师教学工作'
+  if (roles.includes('Student')) return '学生学业服务'
+  return '教务工作台'
+})
 
 const pageTitle = computed(() => {
   const titles: Record<string, string> = {
@@ -29,6 +40,7 @@ const pageTitle = computed(() => {
     curriculum: '培养方案',
     'teaching-tasks': '教学任务',
     schedules: '排课与课表',
+    'course-selections': '选课与教学班',
     users: '用户与权限',
   }
   return titles[String(route.name)] ?? '教务管理'
@@ -57,7 +69,7 @@ onMounted(() => auth.refresh().catch(() => undefined))
 
       <div v-if="!collapsed" class="term-stamp">
         <span>当前工作区</span>
-        <b>校级教务管理</b>
+        <b>{{ workspaceLabel }}</b>
       </div>
 
       <el-menu
@@ -71,7 +83,10 @@ onMounted(() => auth.refresh().catch(() => undefined))
           <el-icon><DataAnalysis /></el-icon>
           <template #title>教务总览</template>
         </el-menu-item>
-        <el-menu-item index="/base-data">
+        <el-menu-item
+          v-if="auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin'].includes(role))"
+          index="/base-data"
+        >
           <el-icon><OfficeBuilding /></el-icon>
           <template #title>基础数据</template>
         </el-menu-item>
@@ -107,6 +122,13 @@ onMounted(() => auth.refresh().catch(() => undefined))
           <el-icon><Calendar /></el-icon>
           <template #title>排课与课表</template>
         </el-menu-item>
+        <el-menu-item
+          v-if="auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student'].includes(role))"
+          index="/course-selections"
+        >
+          <el-icon><CircleCheck /></el-icon>
+          <template #title>{{ auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'].includes(role)) ? '选课管理' : '学生选课' }}</template>
+        </el-menu-item>
         <el-menu-item v-if="auth.isSuperAdmin" index="/users">
           <el-icon><User /></el-icon>
           <template #title>用户与权限</template>
@@ -115,7 +137,7 @@ onMounted(() => auth.refresh().catch(() => undefined))
 
       <div v-if="!collapsed" class="phase-note">
         <span>第一阶段 · 核心可用版</span>
-        <p>主数据、培养方案与教学运行已就绪</p>
+        <p>教学运行、排课与学生选课已就绪</p>
       </div>
     </aside>
 

@@ -421,6 +421,42 @@ public sealed class DatabaseInitializer(
         }
 
         await SeedDevelopmentUsersAsync(computerCollege.Id);
+        await SeedDevelopmentCourseSelectionAsync();
+    }
+
+    private async Task SeedDevelopmentCourseSelectionAsync()
+    {
+        if (await db.CourseSelectionRounds.AnyAsync())
+        {
+            return;
+        }
+
+        var term = await db.AcademicTerms.SingleAsync(x => x.IsCurrent);
+        var task = await db.TeachingTasks.SingleAsync(
+            x => x.TaskNumber == "2026-1-CS101-01");
+        var now = DateTime.UtcNow;
+        db.CourseSelectionRounds.Add(new CourseSelectionRound
+        {
+            AcademicTermId = term.Id,
+            Name = "2026—2027 学年第一学期第一轮选课",
+            StartsAt = now.AddDays(-2),
+            EndsAt = now.AddDays(14),
+            WithdrawalEndsAt = now.AddDays(21),
+            MaxCredits = 30,
+            Status = CourseSelectionRoundStatus.Open,
+            Notes = "本地开发演示轮次，可用于验证选课、退课和教学班名单。",
+            Offerings =
+            [
+                new CourseSelectionOffering
+                {
+                    TeachingTaskId = task.Id,
+                    Capacity = 60,
+                    IsOpenToAll = false,
+                    Notes = "面向计科 2026-1 班开放。"
+                }
+            ]
+        });
+        await db.SaveChangesAsync();
     }
 
     private async Task SeedDevelopmentUsersAsync(Guid collegeId)
