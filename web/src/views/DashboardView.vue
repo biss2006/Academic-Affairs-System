@@ -1,0 +1,100 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { Calendar, Connection, OfficeBuilding, School } from '@element-plus/icons-vue'
+import http from '../api/http'
+
+interface DashboardData {
+  currentTerm?: { name: string; startDate: string; endDate: string }
+  counts: Record<string, number>
+}
+
+const router = useRouter()
+const loading = ref(true)
+const data = ref<DashboardData>({ counts: {} })
+
+const stats = computed(() => [
+  { label: '校区', value: data.value.counts.campuses ?? 0, unit: '个', icon: OfficeBuilding },
+  { label: '学院', value: data.value.counts.colleges ?? 0, unit: '个', icon: School },
+  { label: '专业', value: data.value.counts.majors ?? 0, unit: '个', icon: Connection },
+  { label: '行政班', value: data.value.counts.classes ?? 0, unit: '个', icon: Calendar },
+])
+
+onMounted(async () => {
+  try {
+    data.value = (await http.get('/dashboard')).data
+  } finally {
+    loading.value = false
+  }
+})
+</script>
+
+<template>
+  <div v-loading="loading" class="dashboard">
+    <section class="term-hero">
+      <div>
+        <span class="section-kicker">CURRENT TERM</span>
+        <h2>{{ data.currentTerm?.name ?? '尚未设置当前学期' }}</h2>
+        <p v-if="data.currentTerm">
+          {{ data.currentTerm.startDate }} 至 {{ data.currentTerm.endDate }}
+        </p>
+        <p v-else>请先在基础数据中建立学期档案。</p>
+      </div>
+      <button type="button" @click="router.push('/base-data')">
+        <span>维护学期与组织数据</span>
+        <b>→</b>
+      </button>
+    </section>
+
+    <section class="metric-grid">
+      <article v-for="stat in stats" :key="stat.label" class="metric-card">
+        <el-icon><component :is="stat.icon" /></el-icon>
+        <div>
+          <span>{{ stat.label }}</span>
+          <strong>{{ stat.value }}<small>{{ stat.unit }}</small></strong>
+        </div>
+      </article>
+    </section>
+
+    <section class="dashboard-grid">
+      <article class="work-card foundation-card">
+        <div class="card-heading">
+          <div>
+            <span class="section-kicker">FOUNDATION</span>
+            <h3>基础数据完整度</h3>
+          </div>
+          <span class="status-chip">运行中</span>
+        </div>
+        <div class="foundation-list">
+          <div>
+            <span>组织体系</span>
+            <b>校区 → 学院 → 专业 → 行政班</b>
+            <i class="done">已建立</i>
+          </div>
+          <div>
+            <span>教学空间</span>
+            <b>校区 → 教学楼 → 教室</b>
+            <i class="done">已建立</i>
+          </div>
+          <div>
+            <span>权限体系</span>
+            <b>角色权限 + 学院数据范围</b>
+            <i class="done">已建立</i>
+          </div>
+        </div>
+      </article>
+
+      <article class="work-card phase-card">
+        <span class="section-kicker">NEXT MILESTONE</span>
+        <h3>下一段业务链</h3>
+        <p>基础数据确认后，将进入学生、教师、课程库和培养方案。</p>
+        <div class="phase-line">
+          <span class="active">基础底座</span>
+          <span>人员档案</span>
+          <span>培养方案</span>
+          <span>教学运行</span>
+        </div>
+      </article>
+    </section>
+  </div>
+</template>
