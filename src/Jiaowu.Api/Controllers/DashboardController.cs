@@ -51,6 +51,31 @@ public sealed class DashboardController(AppDbContext db) : ControllerBase
                 GradeRecords = await db.GradeRecords.CountAsync(cancellationToken),
                 ExamPlans = await db.ExamPlans.CountAsync(cancellationToken),
                 ExamSessions = await db.ExamSessions.CountAsync(cancellationToken),
+                StudentStatusChanges = await db.StudentStatusChanges
+                    .CountAsync(cancellationToken),
+                PendingStudentStatusChanges = await db.StudentStatusChanges.CountAsync(
+                    x => x.State == StudentStatusChangeState.Submitted ||
+                         x.State == StudentStatusChangeState.CounselorApproved ||
+                         x.State == StudentStatusChangeState.CollegeApproved,
+                    cancellationToken),
+                GraduationAuditBatches = await db.GraduationAuditBatches
+                    .CountAsync(cancellationToken),
+                PublishedGraduationAuditBatches = await db.GraduationAuditBatches
+                    .CountAsync(
+                        x => x.Status == GraduationAuditBatchStatus.Published,
+                        cancellationToken),
+                DegreeAwardBatches = await db.DegreeAwardBatches
+                    .CountAsync(cancellationToken),
+                PublishedDegreeAwardBatches = await db.DegreeAwardBatches
+                    .CountAsync(
+                        x => x.Status == DegreeAwardBatchStatus.Published,
+                        cancellationToken),
+                GraduationClearanceBatches = await db.GraduationClearanceBatches
+                    .CountAsync(cancellationToken),
+                OpenGraduationClearanceBatches = await db.GraduationClearanceBatches
+                    .CountAsync(
+                        x => x.Status == GraduationClearanceBatchStatus.Open,
+                        cancellationToken),
                 Users = await db.Users.CountAsync(cancellationToken)
             }
         };

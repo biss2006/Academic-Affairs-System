@@ -81,6 +81,38 @@ const router = createRouter({
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'Teacher', 'Student'] },
         },
         {
+          path: 'student-status-changes',
+          name: 'student-status-changes',
+          component: () => import('../views/StudentStatusChangesView.vue'),
+          meta: {
+            roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Student'],
+          },
+        },
+        {
+          path: 'graduation-audits',
+          name: 'graduation-audits',
+          component: () => import('../views/GraduationAuditsView.vue'),
+          meta: {
+            roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student'],
+          },
+        },
+        {
+          path: 'degree-awards',
+          name: 'degree-awards',
+          component: () => import('../views/DegreeAwardsView.vue'),
+          meta: {
+            roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student'],
+          },
+        },
+        {
+          path: 'graduation-clearance',
+          name: 'graduation-clearance',
+          component: () => import('../views/GraduationClearanceView.vue'),
+          meta: {
+            roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Student'],
+          },
+        },
+        {
           path: 'users',
           name: 'users',
           component: () => import('../views/UsersView.vue'),

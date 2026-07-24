@@ -122,13 +122,33 @@ onMounted(async () => {
             <b>{{ data.counts.examPlans ?? 0 }} 个计划 · {{ data.counts.examSessions ?? 0 }} 个场次</b>
             <i class="done">已建立</i>
           </div>
+          <div>
+            <span>学籍异动</span>
+            <b>{{ data.counts.studentStatusChanges ?? 0 }} 项申请 · {{ data.counts.pendingStudentStatusChanges ?? 0 }} 项审核中</b>
+            <i class="done">已建立</i>
+          </div>
+          <div>
+            <span>毕业审核</span>
+            <b>{{ data.counts.graduationAuditBatches ?? 0 }} 个批次 · {{ data.counts.publishedGraduationAuditBatches ?? 0 }} 个已发布</b>
+            <i class="done">已建立</i>
+          </div>
+          <div>
+            <span>学位授予</span>
+            <b>{{ data.counts.degreeAwardBatches ?? 0 }} 个批次 · {{ data.counts.publishedDegreeAwardBatches ?? 0 }} 个已发布</b>
+            <i class="done">已建立</i>
+          </div>
+          <div>
+            <span>毕业离校</span>
+            <b>{{ data.counts.graduationClearanceBatches ?? 0 }} 个批次 · {{ data.counts.openGraduationClearanceBatches ?? 0 }} 个办理中</b>
+            <i class="done">已建立</i>
+          </div>
         </div>
       </article>
 
       <article class="work-card phase-card">
         <span class="section-kicker">NEXT MILESTONE</span>
         <h3>下一段业务链</h3>
-        <p>考试计划、考场、监考与个人日程已就绪，下一步进入学籍异动与毕业审核。</p>
+        <p>毕业离校事项配置、责任角色分工、学生进度与批次关闭已就绪，核心教务业务链已形成闭环。</p>
         <div class="phase-line">
           <span class="active">基础底座</span>
           <span class="active">人员档案</span>
@@ -137,6 +157,10 @@ onMounted(async () => {
           <span class="active">学生选课</span>
           <span class="active">成绩管理</span>
           <span class="active">考试考场</span>
+          <span class="active">学籍异动</span>
+          <span class="active">毕业审核</span>
+          <span class="active">学位授予</span>
+          <span class="active">毕业离校</span>
         </div>
       </article>
     </section>
