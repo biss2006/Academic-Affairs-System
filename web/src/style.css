@@ -300,6 +300,12 @@ button { cursor: pointer; }
 .task-summary span, .task-summary small { color: #b8c1de; font-size: 10px; }
 .task-summary b { margin-left: auto; color: #58d1c0; font: 700 30px/1 Consolas, monospace; }
 .task-summary p { margin: 0; padding-left: 28px; border-left: 1px solid rgba(255,255,255,.16); color: #d4daeb; font-size: 11px; letter-spacing: .03em; }
+.batch-action-bar { min-height: 64px; padding: 11px 18px; display: flex; align-items: center; justify-content: space-between; gap: 18px; border-bottom: 1px solid #b9dcd7; background: #f1f9f7; }
+.batch-action-bar > div:first-child { display: grid; gap: 4px; }
+.batch-action-bar b { color: #244a49; font-size: 12px; }
+.batch-action-bar span { color: #66807f; font-size: 10px; }
+.batch-action-bar > div:last-child { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+.batch-action-bar .el-button + .el-button { margin-left: 0; }
 .muted-action { color: #9aa1ae; font-size: 11px; }
 .schedule-toolbar { min-height: 86px; padding: 12px 16px; display: flex; align-items: stretch; gap: 14px; border: 1px solid var(--line); background: white; }
 .schedule-toolbar > .el-select { width: 245px; align-self: center; }
@@ -362,6 +368,18 @@ button { cursor: pointer; }
 .generation-preview b { color: var(--indigo); font: 700 25px/1 Consolas, monospace; }
 .generation-preview span, .generation-preview small { font-size: 10px; }
 .field-hint { display: block; margin-top: 5px; color: var(--muted); font-size: 9px; }
+.option-filter-panel { margin: -3px 0 18px; padding: 11px 13px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; border: 1px solid #dce4eb; border-left: 3px solid var(--teal); background: #f8fafb; }
+.option-filter-title { color: #3f5367; font-size: 10px; font-weight: 650; white-space: nowrap; }
+.option-filter-panel > small { color: var(--muted); font-size: 9px; white-space: nowrap; }
+.option-filter-grid { min-width: 0; display: grid; gap: 8px; }
+.option-filter-grid.course { grid-template-columns: minmax(150px, 1fr) minmax(145px, .8fr) minmax(130px, .65fr); }
+.option-filter-grid.course.compact { grid-template-columns: minmax(180px, 1fr) minmax(180px, .8fr); }
+.option-filter-grid.classes { grid-template-columns: minmax(190px, 1.25fr) repeat(3, minmax(115px, .75fr)); }
+.class-picker { width: 100%; margin-bottom: 8px; padding: 11px 12px 8px; border: 1px solid #dce4eb; background: #f8fafb; }
+.class-picker-actions { min-height: 32px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.class-picker-actions > span { color: var(--muted); font-size: 9px; }
+.class-picker-actions > div { display: flex; align-items: center; }
+.class-picker-actions .el-button + .el-button { margin-left: 4px; }
 
 .selection-page { min-width: 0; }
 .selection-round-strip {
@@ -982,6 +1000,13 @@ button { cursor: pointer; }
   .task-summary { align-items: flex-start; flex-direction: column; gap: 12px; }
   .task-summary > div { width: 100%; }
   .task-summary p { padding: 12px 0 0; border-left: none; border-top: 1px solid rgba(255,255,255,.16); line-height: 1.6; }
+  .batch-action-bar { align-items: flex-start; flex-direction: column; }
+  .batch-action-bar > div:last-child { justify-content: flex-start; }
+  .option-filter-panel { grid-template-columns: 1fr; }
+  .option-filter-grid.course,
+  .option-filter-grid.course.compact,
+  .option-filter-grid.classes { grid-template-columns: 1fr 1fr; }
+  .class-picker-actions { align-items: flex-start; flex-direction: column; gap: 2px; }
   .schedule-toolbar { display: block; }
   .schedule-toolbar > .el-select { width: 100%; }
   .schedule-version-strip { margin-top: 10px; }
@@ -1025,6 +1050,11 @@ button { cursor: pointer; }
 }
 
 @media (max-width: 600px) {
+  .option-filter-grid.course,
+  .option-filter-grid.course.compact,
+  .option-filter-grid.classes { grid-template-columns: 1fr; }
+  .batch-action-bar > div:last-child { width: 100%; }
+  .batch-action-bar > div:last-child .el-button { flex: 1 1 auto; }
   .selection-round-strip > button { flex-basis: 240px; }
   .selection-window { display: block; }
   .window-seal { min-height: 54px; padding: 10px; display: flex; border-right: none; border-bottom: 1px solid rgba(255,255,255,.13); }
