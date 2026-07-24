@@ -323,6 +323,13 @@ button { cursor: pointer; }
 .schedule-sheet-head > div:first-child > span { color: var(--teal); font-size: 10px; letter-spacing: .07em; }
 .schedule-sheet-head h3 { margin: 6px 0 5px; font-family: "STZhongsong", "Songti SC", serif; font-size: 21px; }
 .schedule-sheet-head p { margin: 0; color: var(--muted); font-size: 10px; }
+.auto-schedule-progress { padding: 13px 18px; display: grid; grid-template-columns: minmax(260px, 1fr) minmax(220px, 38%); align-items: center; gap: 20px; border-bottom: 1px solid #c9d9dc; background: #f1f7f7; }
+.auto-schedule-progress > div { display: grid; gap: 3px; }
+.auto-schedule-progress b { color: #24484d; font-size: 12px; font-weight: 650; }
+.auto-schedule-progress span { color: var(--muted); font-size: 10px; }
+.auto-schedule-progress.is-succeeded { border-bottom-color: #bedac8; background: #f1f8f3; }
+.auto-schedule-progress.is-failed { border-bottom-color: #e6c5c5; background: #fff5f4; }
+.auto-schedule-progress.is-failed b { color: #9d3434; }
 .schedule-search { padding: 12px 16px; display: flex; align-items: center; gap: 10px; background: #fafbfc; border-bottom: 1px solid var(--line); }
 .schedule-search .el-input { width: 320px; }
 .schedule-search > span { margin-left: auto; color: var(--muted); font-size: 10px; }
@@ -1012,6 +1019,7 @@ button { cursor: pointer; }
   .schedule-version-strip { margin-top: 10px; }
   .schedule-sheet-head { display: block; }
   .schedule-sheet-head .plan-actions { margin-top: 15px; }
+  .auto-schedule-progress { grid-template-columns: 1fr; gap: 10px; }
   .schedule-search { flex-wrap: wrap; }
   .schedule-search .el-input { width: 100%; }
   .schedule-search > span { width: 100%; margin-left: 0; }

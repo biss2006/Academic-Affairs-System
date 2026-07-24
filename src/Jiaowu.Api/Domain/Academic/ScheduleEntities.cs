@@ -65,11 +65,37 @@ public sealed class TeachingTaskAllowedClassroom
     public Classroom? Classroom { get; set; }
 }
 
+public sealed class AutomaticScheduleJob : EntityBase
+{
+    public Guid SchedulePlanId { get; set; }
+    public SchedulePlan? SchedulePlan { get; set; }
+    public Guid? ActiveSchedulePlanId { get; set; }
+    public Guid? RequestedByUserId { get; set; }
+    public AutomaticScheduleJobStatus Status { get; set; } =
+        AutomaticScheduleJobStatus.Queued;
+    public int TotalTasks { get; set; }
+    public int ProcessedTasks { get; set; }
+    public int CreatedEntries { get; set; }
+    public int CompletedTasks { get; set; }
+    public string? MessagesJson { get; set; }
+    public string? ErrorMessage { get; set; }
+    public DateTime? StartedAt { get; set; }
+    public DateTime? CompletedAt { get; set; }
+}
+
 public enum SchedulePlanStatus
 {
     Draft = 1,
     Published = 2,
     Archived = 3
+}
+
+public enum AutomaticScheduleJobStatus
+{
+    Queued = 1,
+    Running = 2,
+    Succeeded = 3,
+    Failed = 4
 }
 
 public enum WeekPattern

@@ -23,6 +23,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20260724_14_scheduling_optimization";
     private const string TeacherCourseApplicationsMigration =
         "20260724_15_teacher_course_applications";
+    private const string AutomaticScheduleJobsMigration =
+        "20260724_16_automatic_schedule_jobs";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -134,6 +136,18 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             TeacherCourseApplicationsMigration,
             teacherCourseApplicationsExist ? [] : TeacherCourseApplicationStatements,
+            cancellationToken);
+        var automaticScheduleJobsExist = await db.Database
+            .SqlQueryRaw<int>(
+                """
+                SELECT COUNT(*) AS "Value"
+                FROM sqlite_master
+                WHERE type = 'table' AND name = 'AutomaticScheduleJobs'
+                """)
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            AutomaticScheduleJobsMigration,
+            automaticScheduleJobsExist ? [] : AutomaticScheduleJobStatements,
             cancellationToken);
     }
 
@@ -1020,6 +1034,51 @@ public sealed class DevelopmentSqliteMigrator(
         """
         CREATE INDEX "IX_TeacherCourseApplications_ReviewedByUserId"
             ON "TeacherCourseApplications" ("ReviewedByUserId");
+        """
+    ];
+
+    private static readonly string[] AutomaticScheduleJobStatements =
+    [
+        """
+        CREATE TABLE "AutomaticScheduleJobs" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_AutomaticScheduleJobs" PRIMARY KEY,
+            "SchedulePlanId" TEXT NOT NULL,
+            "ActiveSchedulePlanId" TEXT NULL,
+            "RequestedByUserId" TEXT NULL,
+            "Status" INTEGER NOT NULL,
+            "TotalTasks" INTEGER NOT NULL,
+            "ProcessedTasks" INTEGER NOT NULL,
+            "CreatedEntries" INTEGER NOT NULL,
+            "CompletedTasks" INTEGER NOT NULL,
+            "MessagesJson" TEXT NULL,
+            "ErrorMessage" TEXT NULL,
+            "StartedAt" TEXT NULL,
+            "CompletedAt" TEXT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_AutomaticScheduleJobs_SchedulePlans"
+                FOREIGN KEY ("SchedulePlanId") REFERENCES "SchedulePlans" ("Id")
+                ON DELETE CASCADE,
+            CONSTRAINT "FK_AutomaticScheduleJobs_RequestedBy"
+                FOREIGN KEY ("RequestedByUserId") REFERENCES "AspNetUsers" ("Id")
+                ON DELETE SET NULL
+        );
+        """,
+        """
+        CREATE UNIQUE INDEX "IX_AutomaticScheduleJobs_ActiveSchedulePlanId"
+            ON "AutomaticScheduleJobs" ("ActiveSchedulePlanId");
+        """,
+        """
+        CREATE INDEX "IX_AutomaticScheduleJobs_SchedulePlanId_CreatedAt"
+            ON "AutomaticScheduleJobs" ("SchedulePlanId", "CreatedAt");
+        """,
+        """
+        CREATE INDEX "IX_AutomaticScheduleJobs_Status_CreatedAt"
+            ON "AutomaticScheduleJobs" ("Status", "CreatedAt");
+        """,
+        """
+        CREATE INDEX "IX_AutomaticScheduleJobs_RequestedByUserId"
+            ON "AutomaticScheduleJobs" ("RequestedByUserId");
         """
     ];
 }

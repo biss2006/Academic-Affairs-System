@@ -89,6 +89,9 @@ builder.Services.AddScoped<DatabaseInitializer>();
 builder.Services.AddScoped<DevelopmentSqliteMigrator>();
 builder.Services.AddScoped<DevelopmentDemoDataSeeder>();
 builder.Services.AddScoped<AutomaticScheduleGenerator>();
+builder.Services.AddScoped<AutomaticScheduleJobProcessor>();
+builder.Services.AddSingleton<AutomaticScheduleJobQueue>();
+builder.Services.AddHostedService<AutomaticScheduleJobWorker>();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
