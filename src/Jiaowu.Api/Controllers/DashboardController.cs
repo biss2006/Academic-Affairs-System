@@ -34,6 +34,7 @@ public sealed class DashboardController(AppDbContext db) : ControllerBase
                 Courses = await db.Courses.CountAsync(cancellationToken),
                 CurriculumPlans = await db.CurriculumPlans.CountAsync(cancellationToken),
                 TeachingTasks = await db.TeachingTasks.CountAsync(cancellationToken),
+                SchedulePlans = await db.SchedulePlans.CountAsync(cancellationToken),
                 Users = await db.Users.CountAsync(cancellationToken)
             }
         };

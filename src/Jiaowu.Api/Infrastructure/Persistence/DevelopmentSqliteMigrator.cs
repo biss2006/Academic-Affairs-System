@@ -9,6 +9,7 @@ public sealed class DevelopmentSqliteMigrator(
     private const string PeopleAndCoursesMigration = "20260724_01_people_courses";
     private const string CurriculumPlansMigration = "20260724_02_curriculum_plans";
     private const string TeachingTasksMigration = "20260724_03_teaching_tasks";
+    private const string SchedulesMigration = "20260724_04_schedules";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -37,6 +38,10 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             TeachingTasksMigration,
             TeachingTasksStatements,
+            cancellationToken);
+        await ApplyMigrationAsync(
+            SchedulesMigration,
+            SchedulesStatements,
             cancellationToken);
     }
 
@@ -330,6 +335,68 @@ public sealed class DevelopmentSqliteMigrator(
         """
         CREATE INDEX IF NOT EXISTS "IX_TeachingTaskClasses_AdministrativeClassId"
             ON "TeachingTaskClasses" ("AdministrativeClassId");
+        """
+    ];
+
+    private static readonly string[] SchedulesStatements =
+    [
+        """
+        CREATE TABLE IF NOT EXISTS "SchedulePlans" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_SchedulePlans" PRIMARY KEY,
+            "AcademicTermId" TEXT NOT NULL,
+            "Name" TEXT NOT NULL,
+            "Version" TEXT NOT NULL,
+            "Status" INTEGER NOT NULL,
+            "Notes" TEXT NULL,
+            "PublishedAt" TEXT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_SchedulePlans_AcademicTerms_AcademicTermId"
+                FOREIGN KEY ("AcademicTermId") REFERENCES "AcademicTerms" ("Id") ON DELETE RESTRICT
+        );
+        """,
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS "IX_SchedulePlans_AcademicTermId_Version"
+            ON "SchedulePlans" ("AcademicTermId", "Version");
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS "IX_SchedulePlans_AcademicTermId_Status"
+            ON "SchedulePlans" ("AcademicTermId", "Status");
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS "ScheduleEntries" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_ScheduleEntries" PRIMARY KEY,
+            "SchedulePlanId" TEXT NOT NULL,
+            "TeachingTaskId" TEXT NOT NULL,
+            "ClassroomId" TEXT NOT NULL,
+            "DayOfWeek" INTEGER NOT NULL,
+            "StartPeriod" INTEGER NOT NULL,
+            "PeriodCount" INTEGER NOT NULL,
+            "StartWeek" INTEGER NOT NULL,
+            "EndWeek" INTEGER NOT NULL,
+            "WeekPattern" INTEGER NOT NULL,
+            "Notes" TEXT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_ScheduleEntries_SchedulePlans_SchedulePlanId"
+                FOREIGN KEY ("SchedulePlanId") REFERENCES "SchedulePlans" ("Id") ON DELETE CASCADE,
+            CONSTRAINT "FK_ScheduleEntries_TeachingTasks_TeachingTaskId"
+                FOREIGN KEY ("TeachingTaskId") REFERENCES "TeachingTasks" ("Id") ON DELETE RESTRICT,
+            CONSTRAINT "FK_ScheduleEntries_Classrooms_ClassroomId"
+                FOREIGN KEY ("ClassroomId") REFERENCES "Classrooms" ("Id") ON DELETE RESTRICT
+        );
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS "IX_ScheduleEntries_SchedulePlanId_DayOfWeek_StartPeriod"
+            ON "ScheduleEntries" ("SchedulePlanId", "DayOfWeek", "StartPeriod");
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS "IX_ScheduleEntries_TeachingTaskId"
+            ON "ScheduleEntries" ("TeachingTaskId");
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS "IX_ScheduleEntries_ClassroomId"
+            ON "ScheduleEntries" ("ClassroomId");
         """
     ];
 }

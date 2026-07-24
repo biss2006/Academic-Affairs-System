@@ -389,6 +389,36 @@ public sealed class DatabaseInitializer(
             });
             await db.SaveChangesAsync();
         }
+
+        if (!await db.SchedulePlans.AnyAsync())
+        {
+            var term = await db.AcademicTerms.SingleAsync(x => x.IsCurrent);
+            var task = await db.TeachingTasks.SingleAsync(x => x.TaskNumber == "2026-1-CS101-01");
+            var classroom = await db.Classrooms.SingleAsync(x => x.Code == "J1-201");
+            db.SchedulePlans.Add(new SchedulePlan
+            {
+                AcademicTermId = term.Id,
+                Name = "2026—2027 学年第一学期正式课表",
+                Version = "V1",
+                Status = SchedulePlanStatus.Published,
+                PublishedAt = DateTime.UtcNow,
+                Entries =
+                [
+                    new ScheduleEntry
+                    {
+                        TeachingTaskId = task.Id,
+                        ClassroomId = classroom.Id,
+                        DayOfWeek = 1,
+                        StartPeriod = 1,
+                        PeriodCount = 2,
+                        StartWeek = 1,
+                        EndWeek = 16,
+                        WeekPattern = WeekPattern.All
+                    }
+                ]
+            });
+            await db.SaveChangesAsync();
+        }
     }
 
     private static void EnsureSucceeded(IdentityResult result, string action)

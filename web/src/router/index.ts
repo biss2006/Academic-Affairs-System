@@ -52,6 +52,12 @@ const router = createRouter({
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'] },
         },
         {
+          path: 'schedules',
+          name: 'schedules',
+          component: () => import('../views/SchedulesView.vue'),
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin'] },
+        },
+        {
           path: 'users',
           name: 'users',
           component: () => import('../views/UsersView.vue'),

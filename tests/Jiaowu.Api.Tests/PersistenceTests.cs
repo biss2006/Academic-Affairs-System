@@ -118,6 +118,19 @@ public sealed class PersistenceTests : IAsyncLifetime
             EndDate = new DateOnly(2027, 1, 17),
             IsCurrent = true
         };
+        var building = new Building
+        {
+            Code = "J1",
+            Name = "第一教学楼",
+            CampusId = campus.Id
+        };
+        var classroom = new Classroom
+        {
+            Code = "J1-201",
+            Name = "J1-201",
+            BuildingId = building.Id,
+            Capacity = 60
+        };
         _db.AddRange(
             campus,
             college,
@@ -134,7 +147,9 @@ public sealed class PersistenceTests : IAsyncLifetime
                 Status = StudentStatus.Active
             },
             course,
-            term);
+            term,
+            building,
+            classroom);
         await _db.SaveChangesAsync();
 
         _db.CurriculumPlans.Add(new CurriculumPlan
@@ -164,7 +179,7 @@ public sealed class PersistenceTests : IAsyncLifetime
                 }
             ]
         });
-        _db.TeachingTasks.Add(new TeachingTask
+        var teachingTask = new TeachingTask
         {
             TaskNumber = "2026-1-CS101-01",
             Name = "程序设计基础教学班",
@@ -179,6 +194,27 @@ public sealed class PersistenceTests : IAsyncLifetime
             [
                 new TeachingTaskClass { AdministrativeClassId = administrativeClass.Id }
             ]
+        };
+        _db.TeachingTasks.Add(teachingTask);
+        _db.SchedulePlans.Add(new SchedulePlan
+        {
+            AcademicTermId = term.Id,
+            Name = "第一轮课表",
+            Version = "V1",
+            Entries =
+            [
+                new ScheduleEntry
+                {
+                    TeachingTaskId = teachingTask.Id,
+                    ClassroomId = classroom.Id,
+                    DayOfWeek = 1,
+                    StartPeriod = 1,
+                    PeriodCount = 2,
+                    StartWeek = 1,
+                    EndWeek = 16,
+                    WeekPattern = WeekPattern.All
+                }
+            ]
         });
         await _db.SaveChangesAsync();
 
@@ -192,9 +228,13 @@ public sealed class PersistenceTests : IAsyncLifetime
             .Include(x => x.Modules)
             .ThenInclude(x => x.Courses)
             .SingleAsync();
-        var teachingTask = await _db.TeachingTasks
+        var savedTeachingTask = await _db.TeachingTasks
             .Include(x => x.Teachers)
             .Include(x => x.Classes)
+            .SingleAsync();
+        var schedulePlan = await _db.SchedulePlans
+            .Include(x => x.Entries)
+            .ThenInclude(x => x.Classroom)
             .SingleAsync();
 
         Assert.Equal("计算机学院", savedTeacher.College!.Name);
@@ -203,7 +243,8 @@ public sealed class PersistenceTests : IAsyncLifetime
         Assert.Equal(savedCourse.TotalHours, savedCourse.LectureHours + savedCourse.PracticeHours);
         Assert.Single(curriculumPlan.Modules);
         Assert.Single(curriculumPlan.Modules.Single().Courses);
-        Assert.Single(teachingTask.Teachers);
-        Assert.Single(teachingTask.Classes);
+        Assert.Single(savedTeachingTask.Teachers);
+        Assert.Single(savedTeachingTask.Classes);
+        Assert.Equal("J1-201", schedulePlan.Entries.Single().Classroom!.Name);
     }
 }

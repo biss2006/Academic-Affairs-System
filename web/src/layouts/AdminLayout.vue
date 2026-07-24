@@ -8,6 +8,7 @@ import {
   Operation,
   Reading,
   Tickets,
+  Calendar,
   User,
   UserFilled,
 } from '@element-plus/icons-vue'
@@ -27,6 +28,7 @@ const pageTitle = computed(() => {
     courses: '课程库',
     curriculum: '培养方案',
     'teaching-tasks': '教学任务',
+    schedules: '排课与课表',
     users: '用户与权限',
   }
   return titles[String(route.name)] ?? '教务管理'
@@ -98,6 +100,13 @@ onMounted(() => auth.refresh().catch(() => undefined))
           <el-icon><Tickets /></el-icon>
           <template #title>教学任务</template>
         </el-menu-item>
+        <el-menu-item
+          v-if="auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin'].includes(role))"
+          index="/schedules"
+        >
+          <el-icon><Calendar /></el-icon>
+          <template #title>排课与课表</template>
+        </el-menu-item>
         <el-menu-item v-if="auth.isSuperAdmin" index="/users">
           <el-icon><User /></el-icon>
           <template #title>用户与权限</template>
@@ -106,7 +115,7 @@ onMounted(() => auth.refresh().catch(() => undefined))
 
       <div v-if="!collapsed" class="phase-note">
         <span>第一阶段 · 核心可用版</span>
-        <p>主数据与培养方案正在运行</p>
+        <p>主数据、培养方案与教学运行已就绪</p>
       </div>
     </aside>
 

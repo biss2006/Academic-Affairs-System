@@ -76,6 +76,12 @@ try {
             -Headers $headers
     }
     $teachingTasks = Invoke-RestMethod -Uri 'http://localhost:5255/api/teaching-tasks?page=1&pageSize=10' -Headers $headers
+    $schedulePlans = Invoke-RestMethod -Uri 'http://localhost:5255/api/schedules/plans' -Headers $headers
+    if (@($schedulePlans).Count -gt 0) {
+        $scheduleDetail = Invoke-RestMethod `
+            -Uri "http://localhost:5255/api/schedules/plans/$($schedulePlans[0].id)" `
+            -Headers $headers
+    }
     $frontend = Invoke-WebRequest -Uri 'http://localhost:5255/' -TimeoutSec 5
     $spaFallback = Invoke-WebRequest -Uri 'http://localhost:5255/base-data' -TimeoutSec 5
     $unknownApiParameters = @{
@@ -97,6 +103,8 @@ try {
         Plans        = $curriculumPlans.total
         PlanModules  = if ($null -ne $curriculumDetail) { @($curriculumDetail.modules).Count } else { 0 }
         TeachingTasks = $teachingTasks.total
+        Schedules     = @($schedulePlans).Count
+        ScheduleEntries = if ($null -ne $scheduleDetail) { @($scheduleDetail.entries).Count } else { 0 }
         StaticIndex  = $frontend.Content.Contains('明序教务管理系统')
         SpaFallback  = $spaFallback.StatusCode
         ApiNotFound  = $unknownApi.StatusCode

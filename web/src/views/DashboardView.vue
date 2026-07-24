@@ -96,18 +96,23 @@ onMounted(async () => {
             <b>{{ data.counts.teachingTasks ?? 0 }} 个教学班 · 教师与行政班</b>
             <i class="done">已建立</i>
           </div>
+          <div>
+            <span>排课课表</span>
+            <b>{{ data.counts.schedulePlans ?? 0 }} 个版本 · 冲突校验与发布</b>
+            <i class="done">已建立</i>
+          </div>
         </div>
       </article>
 
       <article class="work-card phase-card">
         <span class="section-kicker">NEXT MILESTONE</span>
         <h3>下一段业务链</h3>
-        <p>学期教学任务已可发布，下一步进入时间、教室冲突校验与课表发布。</p>
+        <p>排课与课表发布链路已就绪，下一步进入学生选课轮次、容量与候补管理。</p>
         <div class="phase-line">
           <span class="active">基础底座</span>
           <span class="active">人员档案</span>
           <span class="active">培养方案</span>
-          <span class="active">教学任务</span>
+          <span class="active">排课课表</span>
         </div>
       </article>
     </section>
