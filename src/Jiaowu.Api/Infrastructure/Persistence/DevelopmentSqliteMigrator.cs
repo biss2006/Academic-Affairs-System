@@ -10,6 +10,7 @@ public sealed class DevelopmentSqliteMigrator(
     private const string CurriculumPlansMigration = "20260724_02_curriculum_plans";
     private const string TeachingTasksMigration = "20260724_03_teaching_tasks";
     private const string SchedulesMigration = "20260724_04_schedules";
+    private const string ClassCounselorMigration = "20260724_05_class_counselor";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -42,6 +43,20 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             SchedulesMigration,
             SchedulesStatements,
+            cancellationToken);
+        var counselorColumnExists = await db.Database
+            .SqlQueryRaw<int>(
+                """
+                SELECT COUNT(*) AS "Value"
+                FROM pragma_table_info('AdministrativeClasses')
+                WHERE name = 'CounselorUserId'
+                """)
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            ClassCounselorMigration,
+            counselorColumnExists
+                ? ClassCounselorStatements.Skip(1)
+                : ClassCounselorStatements,
             cancellationToken);
     }
 
@@ -397,6 +412,18 @@ public sealed class DevelopmentSqliteMigrator(
         """
         CREATE INDEX IF NOT EXISTS "IX_ScheduleEntries_ClassroomId"
             ON "ScheduleEntries" ("ClassroomId");
+        """
+    ];
+
+    private static readonly string[] ClassCounselorStatements =
+    [
+        """
+        ALTER TABLE "AdministrativeClasses"
+            ADD COLUMN "CounselorUserId" TEXT NULL;
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS "IX_AdministrativeClasses_CounselorUserId"
+            ON "AdministrativeClasses" ("CounselorUserId");
         """
     ];
 }

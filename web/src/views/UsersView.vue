@@ -1,23 +1,52 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
-import { Plus, Search } from '@element-plus/icons-vue'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { EditPen, Plus, Search } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
 
 interface UserRow {
   id: string; userName: string; displayName: string; staffNumber?: string
-  roles: string[]; isEnabled: boolean; lastLoginAt?: string
+  collegeId?: string; roles: string[]; isEnabled: boolean; lastLoginAt?: string
 }
-interface Role { name: string; description: string }
+type DataScope = 'Self' | 'Class' | 'College' | 'All'
+interface Role { name: string; description: string; dataScope: DataScope }
 
 const users = ref<UserRow[]>([])
 const roles = ref<Role[]>([])
 const colleges = ref<any[]>([])
 const loading = ref(false)
 const dialogVisible = ref(false)
+const roleDialogVisible = ref(false)
+const editingUser = ref<UserRow | null>(null)
+const editingRoles = ref<string[]>([])
+const editingStaffNumber = ref('')
+const editingCollegeId = ref<string>()
 const keyword = ref('')
 const form = reactive({
   userName: '', displayName: '', password: '', staffNumber: '',
   collegeId: undefined as string | undefined, roles: [] as string[],
+})
+const scopePriority: Record<DataScope, number> = {
+  Self: 0,
+  Class: 1,
+  College: 2,
+  All: 3,
+}
+const scopeNames: Record<DataScope, string> = {
+  Self: '本人数据',
+  Class: '所带班级',
+  College: '所属学院',
+  All: '全校数据',
+}
+const editingScope = computed(() => {
+  const values = roles.value
+    .filter((role) => editingRoles.value.includes(role.name))
+    .map((role) => role.dataScope)
+  const effective = values.reduce<DataScope>(
+    (current, value) =>
+      scopePriority[value] > scopePriority[current] ? value : current,
+    'Self',
+  )
+  return scopeNames[effective]
 })
 
 async function load() {
@@ -63,6 +92,30 @@ async function setStatus(row: any) {
   }
 }
 
+function openRoleEditor(row: any) {
+  editingUser.value = row
+  editingRoles.value = [...row.roles]
+  editingStaffNumber.value = row.staffNumber ?? ''
+  editingCollegeId.value = row.collegeId
+  roleDialogVisible.value = true
+}
+
+async function saveRoles() {
+  if (!editingUser.value) return
+  try {
+    await http.put(`/users/${editingUser.value.id}/roles`, {
+      staffNumber: editingStaffNumber.value,
+      collegeId: editingCollegeId.value,
+      roles: editingRoles.value,
+    })
+    ElMessage.success('角色与数据范围已更新')
+    roleDialogVisible.value = false
+    await load()
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -102,8 +155,11 @@ onMounted(load)
         <el-table-column label="状态" width="90">
           <template #default="{ row }"><span class="table-status" :class="{ off: !row.isEnabled }">{{ row.isEnabled ? '启用' : '停用' }}</span></template>
         </el-table-column>
-        <el-table-column label="操作" width="100">
+        <el-table-column label="操作" width="175">
           <template #default="{ row }">
+            <el-button link type="primary" :icon="EditPen" @click="openRoleEditor(row)">
+              调整角色
+            </el-button>
             <el-button link :type="row.isEnabled ? 'danger' : 'primary'" @click="setStatus(row)">
               {{ row.isEnabled ? '停用' : '启用' }}
             </el-button>
@@ -136,6 +192,53 @@ onMounted(load)
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" @click="create">创建账号</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="roleDialogVisible" title="调整角色与数据范围" width="540px">
+      <div v-if="editingUser" class="role-editor-summary">
+        <strong>{{ editingUser.displayName }}</strong>
+        <span>{{ editingUser.userName }} · {{ editingUser.staffNumber || '未关联工号/学号' }}</span>
+      </div>
+      <el-form label-position="top" class="entity-form">
+        <div class="form-grid">
+          <el-form-item label="工号/学号">
+            <el-input v-model="editingStaffNumber" />
+          </el-form-item>
+          <el-form-item label="所属学院">
+            <el-select v-model="editingCollegeId" clearable>
+              <el-option
+                v-for="item in colleges"
+                :key="item.id"
+                :label="item.name"
+                :value="item.id"
+              />
+            </el-select>
+          </el-form-item>
+        </div>
+        <el-form-item label="角色" required>
+          <el-select v-model="editingRoles" multiple>
+            <el-option
+              v-for="role in roles"
+              :key="role.name"
+              :label="`${role.name} · ${role.description}`"
+              :value="role.name"
+            />
+          </el-select>
+        </el-form-item>
+        <el-alert
+          :closable="false"
+          type="info"
+          show-icon
+          :title="`保存后有效范围：${editingScope}`"
+          description="多角色账号自动采用最高数据范围。教师或学生角色要求账号的工号/学号能匹配对应档案。"
+        />
+      </el-form>
+      <template #footer>
+        <el-button @click="roleDialogVisible = false">取消</el-button>
+        <el-button type="primary" :disabled="!editingRoles.length" @click="saveRoles">
+          保存角色
+        </el-button>
       </template>
     </el-dialog>
   </div>

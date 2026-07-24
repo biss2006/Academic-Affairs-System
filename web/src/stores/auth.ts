@@ -8,6 +8,7 @@ export interface CurrentUser {
   displayName: string
   roles: string[]
   collegeId?: string
+  effectiveDataScope: 'Self' | 'Class' | 'College' | 'All'
 }
 
 export const useAuthStore = defineStore('auth', () => {

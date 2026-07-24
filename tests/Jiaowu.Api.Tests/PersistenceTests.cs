@@ -1,4 +1,5 @@
 using Jiaowu.Api.Domain.Academic;
+using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -82,12 +83,21 @@ public sealed class PersistenceTests : IAsyncLifetime
             CollegeId = college.Id,
             DegreeType = "工学学士"
         };
+        var counselor = new ApplicationUser
+        {
+            UserName = "counselor",
+            NormalizedUserName = "COUNSELOR",
+            DisplayName = "陈老师"
+        };
         var administrativeClass = new AdministrativeClass
         {
             Code = "CS2026-01",
             Name = "计科 2026-1 班",
             MajorId = major.Id,
-            Grade = 2026
+            Grade = 2026,
+            CounselorName = counselor.DisplayName,
+            CounselorUserId = counselor.Id,
+            CounselorUser = counselor
         };
         var course = new Course
         {
@@ -135,6 +145,7 @@ public sealed class PersistenceTests : IAsyncLifetime
             campus,
             college,
             major,
+            counselor,
             administrativeClass,
             teacher,
             new Student
@@ -223,6 +234,9 @@ public sealed class PersistenceTests : IAsyncLifetime
             .Include(x => x.AdministrativeClass)
             .ThenInclude(x => x!.Major)
             .SingleAsync();
+        var savedClass = await _db.AdministrativeClasses
+            .Include(x => x.CounselorUser)
+            .SingleAsync();
         var savedCourse = await _db.Courses.Include(x => x.College).SingleAsync();
         var curriculumPlan = await _db.CurriculumPlans
             .Include(x => x.Modules)
@@ -239,6 +253,7 @@ public sealed class PersistenceTests : IAsyncLifetime
 
         Assert.Equal("计算机学院", savedTeacher.College!.Name);
         Assert.Equal("计算机科学与技术", student.AdministrativeClass!.Major!.Name);
+        Assert.Equal("陈老师", savedClass.CounselorUser!.DisplayName);
         Assert.Equal(4m, savedCourse.Credits);
         Assert.Equal(savedCourse.TotalHours, savedCourse.LectureHours + savedCourse.PracticeHours);
         Assert.Single(curriculumPlan.Modules);

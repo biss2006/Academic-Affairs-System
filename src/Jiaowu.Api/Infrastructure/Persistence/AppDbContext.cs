@@ -72,6 +72,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             .WithMany()
             .HasForeignKey(x => x.MajorId)
             .OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<AdministrativeClass>(entity =>
+        {
+            entity.HasIndex(x => x.CounselorUserId);
+            entity.HasOne(x => x.CounselorUser)
+                .WithMany()
+                .HasForeignKey(x => x.CounselorUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
 
         builder.Entity<Building>()
             .HasOne(x => x.Campus)

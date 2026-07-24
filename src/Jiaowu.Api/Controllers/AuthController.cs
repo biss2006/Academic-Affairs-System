@@ -53,7 +53,8 @@ public sealed class AuthController(
                 user.UserName!,
                 user.DisplayName,
                 roles,
-                user.CollegeId));
+                user.CollegeId,
+                EffectiveDataScopeResolver.Resolve(roles).ToString()));
     }
 
     [Authorize]
@@ -67,12 +68,14 @@ public sealed class AuthController(
             return Unauthorized();
         }
 
+        var roles = await userManager.GetRolesAsync(user);
         return new CurrentUserResponse(
             user.Id,
             user.UserName!,
             user.DisplayName,
-            await userManager.GetRolesAsync(user),
-            user.CollegeId);
+            roles,
+            user.CollegeId,
+            EffectiveDataScopeResolver.Resolve(roles).ToString());
     }
 }
 
@@ -87,4 +90,5 @@ public sealed record CurrentUserResponse(
     string UserName,
     string DisplayName,
     IEnumerable<string> Roles,
-    Guid? CollegeId);
+    Guid? CollegeId,
+    string EffectiveDataScope);

@@ -1,4 +1,5 @@
 using Jiaowu.Api.Domain.Common;
+using Jiaowu.Api.Domain.Identity;
 
 namespace Jiaowu.Api.Domain.Academic;
 
@@ -28,6 +29,8 @@ public sealed class AdministrativeClass : CatalogEntity
     public Major? Major { get; set; }
     public int Grade { get; set; }
     public string? CounselorName { get; set; }
+    public Guid? CounselorUserId { get; set; }
+    public ApplicationUser? CounselorUser { get; set; }
     public ICollection<Student> Students { get; set; } = [];
 }
 

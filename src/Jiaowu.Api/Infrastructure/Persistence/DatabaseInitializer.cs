@@ -419,6 +419,85 @@ public sealed class DatabaseInitializer(
             });
             await db.SaveChangesAsync();
         }
+
+        await SeedDevelopmentUsersAsync(computerCollege.Id);
+    }
+
+    private async Task SeedDevelopmentUsersAsync(Guid collegeId)
+    {
+        var definitions = new[]
+        {
+            new DevelopmentUser(
+                "academic", "校级教务员", "Academic@123456",
+                null, null, SystemRoles.AcademicAdmin),
+            new DevelopmentUser(
+                "college", "计算机学院教务员", "College@123456",
+                "A2026001", collegeId, SystemRoles.CollegeAdmin),
+            new DevelopmentUser(
+                "counselor", "陈老师", "Counselor@123456",
+                "C2026001", collegeId, SystemRoles.Counselor),
+            new DevelopmentUser(
+                "teacher", "陈明远", "Teacher@123456",
+                "T2026001", collegeId, SystemRoles.Teacher),
+            new DevelopmentUser(
+                "student", "周启航", "Student@123456",
+                "202601001", collegeId, SystemRoles.Student),
+            new DevelopmentUser(
+                "leader", "教学分管领导", "Leader@123456",
+                null, null, SystemRoles.Leader)
+        };
+
+        foreach (var definition in definitions)
+        {
+            var user = await userManager.FindByNameAsync(definition.UserName);
+            if (user is null)
+            {
+                user = new ApplicationUser
+                {
+                    UserName = definition.UserName,
+                    DisplayName = definition.DisplayName,
+                    StaffNumber = definition.StaffNumber,
+                    CollegeId = definition.CollegeId,
+                    LockoutEnabled = true,
+                    IsEnabled = true
+                };
+                EnsureSucceeded(
+                    await userManager.CreateAsync(user, definition.Password),
+                    $"创建开发账号 {definition.UserName}");
+            }
+
+            if (!await userManager.IsInRoleAsync(user, definition.Role))
+            {
+                EnsureSucceeded(
+                    await userManager.AddToRoleAsync(user, definition.Role),
+                    $"授予开发账号 {definition.UserName} 角色");
+            }
+
+            if (definition.Role == SystemRoles.Teacher)
+            {
+                var teacher = await db.Teachers.SingleAsync(
+                    x => x.TeacherNumber == definition.StaffNumber);
+                if (!teacher.UserId.HasValue) teacher.UserId = user.Id;
+            }
+            if (definition.Role == SystemRoles.Student)
+            {
+                var student = await db.Students.SingleAsync(
+                    x => x.StudentNumber == definition.StaffNumber);
+                if (!student.UserId.HasValue) student.UserId = user.Id;
+            }
+            if (definition.Role == SystemRoles.Counselor)
+            {
+                var classes = await db.AdministrativeClasses
+                    .Where(x =>
+                        x.CounselorUserId == null &&
+                        x.CounselorName == definition.DisplayName)
+                    .ToListAsync();
+                foreach (var administrativeClass in classes)
+                    administrativeClass.CounselorUserId = user.Id;
+            }
+        }
+
+        await db.SaveChangesAsync();
     }
 
     private static void EnsureSucceeded(IdentityResult result, string action)
@@ -431,4 +510,12 @@ public sealed class DatabaseInitializer(
         throw new InvalidOperationException(
             $"{action}失败：{string.Join("；", result.Errors.Select(x => x.Description))}");
     }
+
+    private sealed record DevelopmentUser(
+        string UserName,
+        string DisplayName,
+        string Password,
+        string? StaffNumber,
+        Guid? CollegeId,
+        string Role);
 }

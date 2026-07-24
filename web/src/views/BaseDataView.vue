@@ -24,8 +24,8 @@ const loading = ref(false)
 const dialogVisible = ref(false)
 const editingId = ref('')
 const keyword = ref('')
-const references = reactive<Record<string, Row[]>>({
-  campuses: [], colleges: [], majors: [], buildings: [],
+const references = reactive<Record<string, any[]>>({
+  campuses: [], colleges: [], majors: [], buildings: [], counselors: [],
 })
 const form = reactive<Record<string, any>>({})
 
@@ -48,7 +48,7 @@ function resetForm(row?: Row) {
     code: '', name: '', sortOrder: 0, isEnabled: true,
     campusId: undefined, collegeId: undefined, majorId: undefined, buildingId: undefined,
     shortName: '', degreeType: '学士', schoolingYears: 4,
-    grade: new Date().getFullYear(), counselorName: '',
+    grade: new Date().getFullYear(), counselorUserId: undefined,
     academicYear: `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`,
     season: 'Autumn', startDate: '', endDate: '', isCurrent: false,
     capacity: 60, roomType: '普通教室', equipment: '',
@@ -71,6 +71,9 @@ async function loadReferences() {
   await Promise.all(kinds.map(async (kind) => {
     references[kind] = (await http.get(`/base-data/${kind}`)).data
   }))
+  if (canManage.value) {
+    references.counselors = (await http.get('/base-data/counselors')).data
+  }
 }
 
 async function changeTab() {
@@ -168,6 +171,9 @@ onMounted(async () => {
         <el-table-column v-if="active === 'majors'" prop="degreeType" label="学位类型" min-width="120" />
         <el-table-column v-if="active === 'classes'" prop="majorName" label="所属专业" min-width="170" />
         <el-table-column v-if="active === 'classes'" prop="grade" label="年级" width="90" />
+        <el-table-column v-if="active === 'classes'" prop="counselorName" label="辅导员" min-width="120">
+          <template #default="{ row }">{{ row.counselorName || '未分配' }}</template>
+        </el-table-column>
         <el-table-column v-if="active === 'terms'" prop="academicYear" label="学年" width="120" />
         <el-table-column v-if="active === 'terms'" label="当前学期" width="100">
           <template #default="{ row }"><el-tag v-if="row.isCurrent" type="success">当前</el-tag><span v-else>—</span></template>
@@ -221,7 +227,16 @@ onMounted(async () => {
         </el-form-item>
         <div v-if="active === 'classes'" class="form-grid">
           <el-form-item label="年级"><el-input-number v-model="form.grade" :min="2000" :max="2200" /></el-form-item>
-          <el-form-item label="辅导员"><el-input v-model="form.counselorName" /></el-form-item>
+          <el-form-item label="辅导员账号">
+            <el-select v-model="form.counselorUserId" clearable filterable>
+              <el-option
+                v-for="item in references.counselors"
+                :key="item.id"
+                :label="`${item.displayName}${item.staffNumber ? ` · ${item.staffNumber}` : ''}`"
+                :value="item.id"
+              />
+            </el-select>
+          </el-form-item>
         </div>
         <template v-if="active === 'terms'">
           <div class="form-grid">
