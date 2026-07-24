@@ -423,6 +423,7 @@ public sealed class DatabaseInitializer(
         await SeedDevelopmentUsersAsync(computerCollege.Id);
         await SeedDevelopmentCourseSelectionAsync();
         await SeedDevelopmentGradesAsync();
+        await SeedDevelopmentExamsAsync();
     }
 
     private async Task SeedDevelopmentCourseSelectionAsync()
@@ -500,6 +501,38 @@ public sealed class DatabaseInitializer(
                     FinalScore = 92,
                     TotalScore = 90.8m,
                     GradePoint = 4.0m
+                }
+            ]
+        });
+        await db.SaveChangesAsync();
+    }
+
+    private async Task SeedDevelopmentExamsAsync()
+    {
+        if (await db.ExamPlans.AnyAsync()) return;
+        var term = await db.AcademicTerms.SingleAsync(x => x.IsCurrent);
+        var task = await db.TeachingTasks.SingleAsync(x => x.TaskNumber == "2026-1-CS101-01");
+        var room = await db.Classrooms.SingleAsync(x => x.Code == "J1-201");
+        var teacher = await db.Teachers.SingleAsync(x => x.TeacherNumber == "T2026001");
+        db.ExamPlans.Add(new ExamPlan
+        {
+            AcademicTermId = term.Id,
+            Name = "2026—2027 学年第一学期期末考试",
+            Status = ExamPlanStatus.Published,
+            PublishedAt = DateTime.UtcNow,
+            Notes = "本地开发演示考试计划。",
+            Sessions =
+            [
+                new ExamSession
+                {
+                    TeachingTaskId = task.Id,
+                    ClassroomId = room.Id,
+                    StartsAt = new DateTime(2027, 1, 8, 9, 0, 0, DateTimeKind.Utc),
+                    EndsAt = new DateTime(2027, 1, 8, 11, 0, 0, DateTimeKind.Utc),
+                    Invigilators =
+                    [
+                        new ExamSessionInvigilator { TeacherId = teacher.Id }
+                    ]
                 }
             ]
         });

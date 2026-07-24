@@ -11,6 +11,7 @@ import {
   Calendar,
   CircleCheck,
   DocumentChecked,
+  AlarmClock,
   User,
   UserFilled,
 } from '@element-plus/icons-vue'
@@ -43,6 +44,7 @@ const pageTitle = computed(() => {
     schedules: '排课与课表',
     'course-selections': '选课与教学班',
     grades: '成绩与学业档案',
+    exams: '考试与考场',
     users: '用户与权限',
   }
   return titles[String(route.name)] ?? '教务管理'
@@ -137,6 +139,13 @@ onMounted(() => auth.refresh().catch(() => undefined))
         >
           <el-icon><DocumentChecked /></el-icon>
           <template #title>{{ auth.user?.roles.includes('Student') ? '学业成绩' : '成绩管理' }}</template>
+        </el-menu-item>
+        <el-menu-item
+          v-if="auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin', 'Teacher', 'Student'].includes(role))"
+          index="/exams"
+        >
+          <el-icon><AlarmClock /></el-icon>
+          <template #title>{{ auth.user?.roles.includes('Student') ? '我的考试' : auth.user?.roles.includes('Teacher') ? '我的监考' : '考试管理' }}</template>
         </el-menu-item>
         <el-menu-item v-if="auth.isSuperAdmin" index="/users">
           <el-icon><User /></el-icon>
