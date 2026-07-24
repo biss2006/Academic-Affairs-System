@@ -1,59 +1,151 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import {
-  Collection,
-  DataAnalysis,
-  OfficeBuilding,
-  Operation,
-  Reading,
-  Tickets,
-  Calendar,
-  CircleCheck,
-  DocumentChecked,
-  AlarmClock,
-  RefreshRight,
-  Medal,
-  User,
-  UserFilled,
-} from '@element-plus/icons-vue'
+import { Operation } from '@element-plus/icons-vue'
 import { useAuthStore } from '../stores/auth'
+
+interface NavigationItem {
+  path: string
+  label: string
+}
+
+interface NavigationGroup {
+  key: string
+  label: string
+  direct?: boolean
+  items: NavigationItem[]
+}
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
-const collapsed = ref(false)
 const mobileMenu = ref(false)
+
+const roles = computed(() => auth.user?.roles ?? [])
+const isStudent = computed(() => roles.value.includes('Student'))
+const isTeacher = computed(() => roles.value.includes('Teacher'))
+const isTeachingAdmin = computed(() =>
+  roles.value.some((role) => ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'].includes(role)),
+)
+
+function hasAnyRole(allowedRoles: string[]) {
+  return roles.value.some((role) => allowedRoles.includes(role))
+}
+
+function whenVisible(visible: boolean, item: NavigationItem) {
+  return visible ? [item] : []
+}
+
+const navigationGroups = computed<NavigationGroup[]>(() => [
+  {
+    key: 'overview',
+    label: '教务总览',
+    direct: true,
+    items: [{ path: '/dashboard', label: '教务总览' }],
+  },
+  {
+    key: 'organization',
+    label: '组织与权限',
+    items: [
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin']),
+        { path: '/base-data', label: '基础数据' },
+      ),
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor']),
+        { path: '/personnel', label: '人员档案' },
+      ),
+      ...whenVisible(auth.isSuperAdmin, { path: '/users', label: '用户与权限' }),
+    ],
+  },
+  {
+    key: 'teaching-construction',
+    label: '教学建设',
+    items: [
+      { path: '/courses', label: '课程库' },
+      ...whenVisible(isTeachingAdmin.value, { path: '/curriculum', label: '培养方案' }),
+      ...whenVisible(isTeachingAdmin.value, { path: '/teaching-tasks', label: '教学任务' }),
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin']),
+        { path: '/schedules', label: '排课与课表' },
+      ),
+    ],
+  },
+  {
+    key: 'teaching-operation',
+    label: '教学运行',
+    items: [
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student']),
+        {
+          path: '/course-selections',
+          label: isTeachingAdmin.value ? '选课管理' : '学生选课',
+        },
+      ),
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher', 'Student']),
+        { path: '/grades', label: isStudent.value ? '学业成绩' : '成绩管理' },
+      ),
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'Teacher', 'Student']),
+        {
+          path: '/exams',
+          label: isStudent.value ? '我的考试' : isTeacher.value ? '我的监考' : '考试管理',
+        },
+      ),
+    ],
+  },
+  {
+    key: 'student-status',
+    label: '学籍管理',
+    items: [
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Student']),
+        { path: '/student-status-changes', label: isStudent.value ? '学籍异动' : '异动审核' },
+      ),
+    ],
+  },
+  {
+    key: 'graduation',
+    label: '毕业管理',
+    items: [
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student']),
+        { path: '/graduation-audits', label: isStudent.value ? '毕业资格' : '毕业审核' },
+      ),
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student']),
+        { path: '/degree-awards', label: isStudent.value ? '学位结果' : '学位授予' },
+      ),
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Student']),
+        { path: '/graduation-clearance', label: isStudent.value ? '毕业离校' : '离校办理' },
+      ),
+    ],
+  },
+].filter((group) => group.items.length > 0))
+
+const activeGroupKey = computed(
+  () => navigationGroups.value.find((group) =>
+    group.items.some((item) => item.path === route.path),
+  )?.key ?? '',
+)
+
 const workspaceLabel = computed(() => {
-  const roles = auth.user?.roles ?? []
-  if (roles.includes('SuperAdmin')) return '系统全域管理'
-  if (roles.includes('AcademicAdmin')) return '校级教务管理'
-  if (roles.includes('CollegeAdmin')) return '学院教务管理'
-  if (roles.includes('Counselor')) return '辅导员班级工作'
-  if (roles.includes('Teacher')) return '教师教学工作'
-  if (roles.includes('Student')) return '学生学业服务'
+  if (roles.value.includes('SuperAdmin')) return '系统全域管理'
+  if (roles.value.includes('AcademicAdmin')) return '校级教务管理'
+  if (roles.value.includes('CollegeAdmin')) return '学院教务管理'
+  if (roles.value.includes('Counselor')) return '辅导员班级工作'
+  if (roles.value.includes('Teacher')) return '教师教学工作'
+  if (roles.value.includes('Student')) return '学生学业服务'
   return '教务工作台'
 })
 
 const pageTitle = computed(() => {
-  const titles: Record<string, string> = {
-    dashboard: '教务总览',
-    'base-data': '基础数据',
-    personnel: '人员档案',
-    courses: '课程库',
-    curriculum: '培养方案',
-    'teaching-tasks': '教学任务',
-    schedules: '排课与课表',
-    'course-selections': '选课与教学班',
-    grades: '成绩与学业档案',
-    exams: '考试与考场',
-    'student-status-changes': '学籍异动',
-    'graduation-audits': '毕业资格审核',
-    'degree-awards': '学位授予审核',
-    'graduation-clearance': '毕业离校办理',
-    users: '用户与权限',
-  }
-  return titles[String(route.name)] ?? '教务管理'
+  const matchedItem = navigationGroups.value
+    .flatMap((group) => group.items)
+    .find((item) => item.path === route.path)
+  return matchedItem?.label ?? '教务管理'
 })
 
 function signOut() {
@@ -65,148 +157,33 @@ onMounted(() => auth.refresh().catch(() => undefined))
 </script>
 
 <template>
-  <div class="shell" :class="{ 'is-collapsed': collapsed }">
-    <aside class="sidebar" :class="{ 'is-mobile-open': mobileMenu }">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <span v-for="index in 9" :key="index" />
-        </div>
-        <div v-if="!collapsed">
-          <strong>明序教务</strong>
-          <small>ACADEMIC OFFICE</small>
-        </div>
-      </div>
-
-      <div v-if="!collapsed" class="term-stamp">
-        <span>当前工作区</span>
-        <b>{{ workspaceLabel }}</b>
-      </div>
-
-      <el-menu
-        router
-        :default-active="route.path"
-        :collapse="collapsed"
-        class="nav-menu"
-        @select="mobileMenu = false"
-      >
-        <el-menu-item index="/dashboard">
-          <el-icon><DataAnalysis /></el-icon>
-          <template #title>教务总览</template>
-        </el-menu-item>
-        <el-menu-item
-          v-if="auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin'].includes(role))"
-          index="/base-data"
+  <div class="shell">
+    <header class="app-header">
+      <div class="topbar">
+        <button
+          class="menu-toggle mobile-only"
+          type="button"
+          aria-label="打开导航菜单"
+          @click="mobileMenu = true"
         >
-          <el-icon><OfficeBuilding /></el-icon>
-          <template #title>基础数据</template>
-        </el-menu-item>
-        <el-menu-item
-          v-if="auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor'].includes(role))"
-          index="/personnel"
-        >
-          <el-icon><UserFilled /></el-icon>
-          <template #title>人员档案</template>
-        </el-menu-item>
-        <el-menu-item index="/courses">
-          <el-icon><Collection /></el-icon>
-          <template #title>课程库</template>
-        </el-menu-item>
-        <el-menu-item
-          v-if="auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'].includes(role))"
-          index="/curriculum"
-        >
-          <el-icon><Reading /></el-icon>
-          <template #title>培养方案</template>
-        </el-menu-item>
-        <el-menu-item
-          v-if="auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'].includes(role))"
-          index="/teaching-tasks"
-        >
-          <el-icon><Tickets /></el-icon>
-          <template #title>教学任务</template>
-        </el-menu-item>
-        <el-menu-item
-          v-if="auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin'].includes(role))"
-          index="/schedules"
-        >
-          <el-icon><Calendar /></el-icon>
-          <template #title>排课与课表</template>
-        </el-menu-item>
-        <el-menu-item
-          v-if="auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student'].includes(role))"
-          index="/course-selections"
-        >
-          <el-icon><CircleCheck /></el-icon>
-          <template #title>{{ auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'].includes(role)) ? '选课管理' : '学生选课' }}</template>
-        </el-menu-item>
-        <el-menu-item
-          v-if="auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher', 'Student'].includes(role))"
-          index="/grades"
-        >
-          <el-icon><DocumentChecked /></el-icon>
-          <template #title>{{ auth.user?.roles.includes('Student') ? '学业成绩' : '成绩管理' }}</template>
-        </el-menu-item>
-        <el-menu-item
-          v-if="auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin', 'Teacher', 'Student'].includes(role))"
-          index="/exams"
-        >
-          <el-icon><AlarmClock /></el-icon>
-          <template #title>{{ auth.user?.roles.includes('Student') ? '我的考试' : auth.user?.roles.includes('Teacher') ? '我的监考' : '考试管理' }}</template>
-        </el-menu-item>
-        <el-menu-item
-          v-if="auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Student'].includes(role))"
-          index="/student-status-changes"
-        >
-          <el-icon><RefreshRight /></el-icon>
-          <template #title>{{ auth.user?.roles.includes('Student') ? '学籍异动' : '异动审核' }}</template>
-        </el-menu-item>
-        <el-menu-item
-          v-if="auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student'].includes(role))"
-          index="/graduation-audits"
-        >
-          <el-icon><Medal /></el-icon>
-          <template #title>{{ auth.user?.roles.includes('Student') ? '毕业资格' : '毕业审核' }}</template>
-        </el-menu-item>
-        <el-menu-item
-          v-if="auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student'].includes(role))"
-          index="/degree-awards"
-        >
-          <el-icon><Medal /></el-icon>
-          <template #title>{{ auth.user?.roles.includes('Student') ? '学位结果' : '学位授予' }}</template>
-        </el-menu-item>
-        <el-menu-item
-          v-if="auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Student'].includes(role))"
-          index="/graduation-clearance"
-        >
-          <el-icon><CircleCheck /></el-icon>
-          <template #title>{{ auth.user?.roles.includes('Student') ? '毕业离校' : '离校办理' }}</template>
-        </el-menu-item>
-        <el-menu-item v-if="auth.isSuperAdmin" index="/users">
-          <el-icon><User /></el-icon>
-          <template #title>用户与权限</template>
-        </el-menu-item>
-      </el-menu>
-
-      <div v-if="!collapsed" class="phase-note">
-        <span>第一阶段 · 核心可用版</span>
-        <p>教学运行、学籍与毕业审核已就绪</p>
-      </div>
-    </aside>
-
-    <div v-if="mobileMenu" class="mobile-mask" @click="mobileMenu = false" />
-
-    <main class="main-area">
-      <header class="topbar">
-        <button class="menu-toggle desktop-only" type="button" @click="collapsed = !collapsed">
           <el-icon><Operation /></el-icon>
         </button>
-        <button class="menu-toggle mobile-only" type="button" @click="mobileMenu = true">
-          <el-icon><Operation /></el-icon>
-        </button>
-        <div class="page-heading">
-          <span>教务工作台</span>
-          <h1>{{ pageTitle }}</h1>
+
+        <div class="brand top-brand">
+          <div class="brand-mark" aria-hidden="true">
+            <span v-for="index in 9" :key="index" />
+          </div>
+          <div>
+            <strong>明序教务</strong>
+            <small>ACADEMIC OFFICE</small>
+          </div>
         </div>
+
+        <div class="workspace-context">
+          <span>{{ workspaceLabel }}</span>
+          <b>{{ pageTitle }}</b>
+        </div>
+
         <div class="user-block">
           <div class="avatar">{{ auth.user?.displayName?.slice(0, 1) ?? '管' }}</div>
           <div class="user-copy">
@@ -215,7 +192,93 @@ onMounted(() => auth.refresh().catch(() => undefined))
           </div>
           <el-button text @click="signOut">退出</el-button>
         </div>
-      </header>
+      </div>
+
+      <nav class="desktop-navigation desktop-only" aria-label="主导航">
+        <el-menu
+          router
+          mode="horizontal"
+          menu-trigger="click"
+          :default-active="route.path"
+          :ellipsis="false"
+          class="horizontal-menu"
+        >
+          <template v-for="group in navigationGroups" :key="group.key">
+            <el-menu-item v-if="group.direct" :index="group.items[0].path">
+              {{ group.label }}
+            </el-menu-item>
+            <el-sub-menu v-else :index="group.key">
+              <template #title>{{ group.label }}</template>
+              <el-menu-item
+                v-for="item in group.items"
+                :key="item.path"
+                :index="item.path"
+              >
+                {{ item.label }}
+              </el-menu-item>
+            </el-sub-menu>
+          </template>
+        </el-menu>
+        <div class="navigation-status">
+          <span>CORE SYSTEM</span>
+          <b>核心业务已就绪</b>
+        </div>
+      </nav>
+    </header>
+
+    <aside class="mobile-navigation" :class="{ 'is-mobile-open': mobileMenu }">
+      <div class="mobile-navigation-head">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <span v-for="index in 9" :key="index" />
+          </div>
+          <div>
+            <strong>明序教务</strong>
+            <small>ACADEMIC OFFICE</small>
+          </div>
+        </div>
+        <button type="button" aria-label="关闭导航菜单" @click="mobileMenu = false">×</button>
+      </div>
+
+      <div class="term-stamp">
+        <span>当前工作区</span>
+        <b>{{ workspaceLabel }}</b>
+      </div>
+
+      <el-menu
+        router
+        :default-active="route.path"
+        :default-openeds="activeGroupKey ? [activeGroupKey] : []"
+        unique-opened
+        class="mobile-nav-menu"
+        @select="mobileMenu = false"
+      >
+        <template v-for="group in navigationGroups" :key="group.key">
+          <el-menu-item v-if="group.direct" :index="group.items[0].path">
+            {{ group.label }}
+          </el-menu-item>
+          <el-sub-menu v-else :index="group.key">
+            <template #title>{{ group.label }}</template>
+            <el-menu-item
+              v-for="item in group.items"
+              :key="item.path"
+              :index="item.path"
+            >
+              {{ item.label }}
+            </el-menu-item>
+          </el-sub-menu>
+        </template>
+      </el-menu>
+
+      <div class="phase-note">
+        <span>第一阶段 · 核心可用版</span>
+        <p>教学运行、学籍与毕业审核已就绪</p>
+      </div>
+    </aside>
+
+    <div v-if="mobileMenu" class="mobile-mask" @click="mobileMenu = false" />
+
+    <main class="main-area">
       <section class="content">
         <RouterView />
       </section>
