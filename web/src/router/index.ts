@@ -27,6 +27,19 @@ const router = createRouter({
           component: () => import('../views/BaseDataView.vue'),
         },
         {
+          path: 'personnel',
+          name: 'personnel',
+          component: () => import('../views/PersonnelView.vue'),
+          meta: {
+            roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor'],
+          },
+        },
+        {
+          path: 'courses',
+          name: 'courses',
+          component: () => import('../views/CoursesView.vue'),
+        },
+        {
           path: 'users',
           name: 'users',
           component: () => import('../views/UsersView.vue'),

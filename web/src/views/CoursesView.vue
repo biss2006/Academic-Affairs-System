@@ -1,0 +1,295 @@
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+import { Plus, Refresh, Search } from '@element-plus/icons-vue'
+import http, { apiErrorMessage } from '../api/http'
+import { useAuthStore } from '../stores/auth'
+
+const auth = useAuthStore()
+const loading = ref(false)
+const rows = ref<any[]>([])
+const total = ref(0)
+const colleges = ref<any[]>([])
+const dialogVisible = ref(false)
+const editingId = ref('')
+const query = reactive({
+  page: 1,
+  pageSize: 20,
+  keyword: '',
+  collegeId: undefined as string | undefined,
+  nature: undefined as string | undefined,
+  isEnabled: undefined as boolean | undefined,
+})
+const form = reactive<Record<string, any>>({})
+
+const canManage = computed(() =>
+  auth.user?.roles.some((role) =>
+    ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'].includes(role),
+  ) ?? false,
+)
+const availableColleges = computed(() =>
+  auth.user?.roles.includes('CollegeAdmin') && auth.user.collegeId
+    ? colleges.value.filter((item) => item.id === auth.user!.collegeId)
+    : colleges.value,
+)
+const natureLabels: Record<string, string> = {
+  GeneralRequired: '通识必修',
+  MajorRequired: '专业必修',
+  MajorElective: '专业选修',
+  GeneralElective: '通识选修',
+  Practice: '实践课程',
+}
+const assessmentLabels: Record<string, string> = {
+  Examination: '考试',
+  Assessment: '考查',
+}
+
+function resetForm(row?: any) {
+  Object.keys(form).forEach((key) => delete form[key])
+  Object.assign(form, {
+    code: '',
+    name: '',
+    englishName: '',
+    collegeId: auth.user?.roles.includes('CollegeAdmin') ? auth.user.collegeId : undefined,
+    credits: 2,
+    totalHours: 32,
+    lectureHours: 24,
+    practiceHours: 8,
+    nature: 'MajorRequired',
+    assessmentMethod: 'Examination',
+    description: '',
+    isEnabled: true,
+    sortOrder: 0,
+  }, row ?? {})
+}
+
+async function load() {
+  loading.value = true
+  try {
+    const { data } = await http.get('/courses', {
+      params: {
+        page: query.page,
+        pageSize: query.pageSize,
+        keyword: query.keyword || undefined,
+        collegeId: query.collegeId,
+        nature: query.nature,
+        isEnabled: query.isEnabled,
+      },
+    })
+    rows.value = data.items
+    total.value = data.total
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  } finally {
+    loading.value = false
+  }
+}
+
+async function resetFilters() {
+  Object.assign(query, {
+    page: 1,
+    keyword: '',
+    collegeId: auth.user?.roles.includes('CollegeAdmin') ? auth.user.collegeId : undefined,
+    nature: undefined,
+    isEnabled: undefined,
+  })
+  await load()
+}
+
+function openCreate() {
+  editingId.value = ''
+  resetForm()
+  dialogVisible.value = true
+}
+
+function openEdit(row: any) {
+  editingId.value = row.id
+  resetForm(row)
+  dialogVisible.value = true
+}
+
+async function save() {
+  if (!form.code?.trim() || !form.name?.trim() || !form.collegeId) {
+    ElMessage.warning('请填写课程编码、名称和开课学院。')
+    return
+  }
+  if (form.lectureHours + form.practiceHours > form.totalHours) {
+    ElMessage.warning('讲授学时与实践学时之和不能超过总学时。')
+    return
+  }
+  try {
+    if (editingId.value) await http.put(`/courses/${editingId.value}`, form)
+    else await http.post('/courses', form)
+    ElMessage.success(editingId.value ? '课程已更新' : '课程已加入课程库')
+    dialogVisible.value = false
+    await load()
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  }
+}
+
+async function remove(row: any) {
+  try {
+    await ElMessageBox.confirm(
+      `确定删除课程“${row.name}”吗？已进入培养方案的课程将无法删除。`,
+      '删除课程',
+      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
+    )
+    await http.delete(`/courses/${row.id}`)
+    ElMessage.success('课程已删除')
+    await load()
+  } catch (error: any) {
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
+  }
+}
+
+onMounted(async () => {
+  colleges.value = (await http.get('/base-data/colleges')).data
+  if (auth.user?.roles.includes('CollegeAdmin') && auth.user.collegeId) {
+    query.collegeId = auth.user.collegeId
+  }
+  await load()
+})
+</script>
+
+<template>
+  <div class="page-stack">
+    <section class="page-intro">
+      <div>
+        <span class="section-kicker">COURSE CATALOGUE</span>
+        <h2>课程库</h2>
+        <p>维护全校统一课程编码、学分学时和考核方式，供培养方案与教学任务引用。</p>
+      </div>
+      <el-button v-if="canManage" type="primary" :icon="Plus" @click="openCreate">新增课程</el-button>
+    </section>
+
+    <section class="course-ledger">
+      <div class="ledger-label">
+        <span>课程目录</span>
+        <b>{{ total }}</b>
+        <small>门课程</small>
+      </div>
+      <div class="ledger-rule">
+        <span>编码唯一</span>
+        <span>学时守恒</span>
+        <span>归属明确</span>
+      </div>
+    </section>
+
+    <section class="data-card">
+      <div class="filter-bar">
+        <el-input
+          v-model="query.keyword"
+          :prefix-icon="Search"
+          clearable
+          placeholder="搜索课程编码、中英文名称"
+          @keyup.enter="query.page = 1; load()"
+        />
+        <el-select v-model="query.collegeId" clearable placeholder="全部开课学院">
+          <el-option v-for="item in availableColleges" :key="item.id" :label="item.name" :value="item.id" />
+        </el-select>
+        <el-select v-model="query.nature" clearable placeholder="全部课程性质">
+          <el-option v-for="(label, value) in natureLabels" :key="value" :label="label" :value="value" />
+        </el-select>
+        <el-select v-model="query.isEnabled" clearable placeholder="全部状态">
+          <el-option label="启用" :value="true" />
+          <el-option label="停用" :value="false" />
+        </el-select>
+        <el-button type="primary" @click="query.page = 1; load()">查询</el-button>
+        <el-button :icon="Refresh" @click="resetFilters">重置</el-button>
+      </div>
+
+      <el-table v-loading="loading" :data="rows" class="data-table course-table">
+        <el-table-column label="课程编码" width="130">
+          <template #default="{ row }"><span class="course-code">{{ row.code }}</span></template>
+        </el-table-column>
+        <el-table-column label="课程名称" min-width="210">
+          <template #default="{ row }">
+            <div class="course-name">
+              <b>{{ row.name }}</b>
+              <span>{{ row.englishName || '—' }}</span>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column prop="collegeName" label="开课学院" min-width="145" />
+        <el-table-column label="性质" width="105">
+          <template #default="{ row }">{{ natureLabels[row.nature] }}</template>
+        </el-table-column>
+        <el-table-column label="学分/学时" width="120">
+          <template #default="{ row }"><b>{{ row.credits }}</b> 学分 · {{ row.totalHours }} 学时</template>
+        </el-table-column>
+        <el-table-column label="学时构成" width="135">
+          <template #default="{ row }">讲授 {{ row.lectureHours }} / 实践 {{ row.practiceHours }}</template>
+        </el-table-column>
+        <el-table-column label="考核" width="80">
+          <template #default="{ row }">{{ assessmentLabels[row.assessmentMethod] }}</template>
+        </el-table-column>
+        <el-table-column label="状态" width="85">
+          <template #default="{ row }">
+            <span class="table-status" :class="{ off: !row.isEnabled }">{{ row.isEnabled ? '启用' : '停用' }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column v-if="canManage" label="操作" width="145" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+            <el-button link type="danger" @click="remove(row)">删除</el-button>
+          </template>
+        </el-table-column>
+        <template #empty><el-empty description="没有符合条件的课程" /></template>
+      </el-table>
+      <div class="pagination-bar">
+        <span>共 {{ total }} 门</span>
+        <el-pagination
+          v-model:current-page="query.page"
+          :page-size="query.pageSize"
+          :total="total"
+          layout="prev, pager, next"
+          @current-change="load"
+        />
+      </div>
+    </section>
+
+    <el-dialog v-model="dialogVisible" :title="`${editingId ? '编辑' : '新增'}课程`" width="660px">
+      <el-form label-position="top" class="entity-form">
+        <div class="form-grid">
+          <el-form-item label="课程编码" required><el-input v-model="form.code" placeholder="全校唯一" /></el-form-item>
+          <el-form-item label="课程名称" required><el-input v-model="form.name" /></el-form-item>
+        </div>
+        <el-form-item label="英文名称"><el-input v-model="form.englishName" /></el-form-item>
+        <div class="form-grid">
+          <el-form-item label="开课学院" required>
+            <el-select v-model="form.collegeId">
+              <el-option v-for="item in availableColleges" :key="item.id" :label="item.name" :value="item.id" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="课程性质">
+            <el-select v-model="form.nature">
+              <el-option v-for="(label, value) in natureLabels" :key="value" :label="label" :value="value" />
+            </el-select>
+          </el-form-item>
+        </div>
+        <div class="form-grid three">
+          <el-form-item label="学分"><el-input-number v-model="form.credits" :min="0.1" :max="99" :step="0.5" /></el-form-item>
+          <el-form-item label="总学时"><el-input-number v-model="form.totalHours" :min="1" /></el-form-item>
+          <el-form-item label="考核方式">
+            <el-select v-model="form.assessmentMethod">
+              <el-option v-for="(label, value) in assessmentLabels" :key="value" :label="label" :value="value" />
+            </el-select>
+          </el-form-item>
+        </div>
+        <div class="form-grid">
+          <el-form-item label="讲授学时"><el-input-number v-model="form.lectureHours" :min="0" /></el-form-item>
+          <el-form-item label="实践学时"><el-input-number v-model="form.practiceHours" :min="0" /></el-form-item>
+        </div>
+        <el-form-item label="课程简介"><el-input v-model="form.description" type="textarea" :rows="3" /></el-form-item>
+        <div class="form-grid compact">
+          <el-form-item label="排序"><el-input-number v-model="form.sortOrder" :min="0" /></el-form-item>
+          <el-form-item label="状态"><el-switch v-model="form.isEnabled" active-text="启用" inactive-text="停用" /></el-form-item>
+        </div>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="save">保存课程</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
