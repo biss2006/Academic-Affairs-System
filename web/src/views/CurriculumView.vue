@@ -294,12 +294,12 @@ async function deleteCourse(moduleId: string, item: any) {
 onMounted(async () => {
   const [optionRes, courseRes] = await Promise.all([
     http.get('/curriculum-plans/filter-options'),
-    http.get('/courses', { params: { page: 1, pageSize: 100, isEnabled: true } }),
+    http.get('/courses/options'),
   ])
   colleges.value = optionRes.data.colleges
   majors.value = optionRes.data.majors
   grades.value = optionRes.data.grades
-  courses.value = courseRes.data.items
+  courses.value = courseRes.data
   if (isCollegeAdmin.value && auth.user?.collegeId) {
     query.collegeId = auth.user.collegeId
   }

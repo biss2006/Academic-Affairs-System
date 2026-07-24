@@ -300,13 +300,13 @@ async function generatePublicTasks() {
 onMounted(async () => {
   const [termRes, courseRes, teacherRes, classRes, majorRes] = await Promise.all([
     http.get('/base-data/terms'),
-    http.get('/courses', { params: { page: 1, pageSize: 100, isEnabled: true } }),
+    http.get('/courses/options'),
     http.get('/personnel/teachers', { params: { page: 1, pageSize: 100, teacherStatus: 'Active' } }),
     http.get('/base-data/classes'),
     http.get('/base-data/majors'),
   ])
   terms.value = termRes.data
-  courses.value = courseRes.data.items
+  courses.value = courseRes.data
   teachers.value = teacherRes.data.items
   classes.value = classRes.data
   majors.value = majorRes.data

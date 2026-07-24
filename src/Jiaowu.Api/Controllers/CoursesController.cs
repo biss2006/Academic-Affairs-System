@@ -97,6 +97,46 @@ public sealed class CoursesController(
         return Ok(new PagedResult<object>(items, total, page, pageSize));
     }
 
+    [HttpGet("options")]
+    public async Task<ActionResult<object>> GetOptions(
+        Guid? collegeId = null,
+        CourseNature? nature = null,
+        string? keyword = null,
+        CancellationToken cancellationToken = default)
+    {
+        var source = ScopedCourses().AsNoTracking().Where(x => x.IsEnabled);
+        if (collegeId.HasValue)
+            source = source.Where(x => x.CollegeId == collegeId.Value);
+        if (nature.HasValue)
+            source = source.Where(x => x.Nature == nature.Value);
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            keyword = keyword.Trim();
+            source = source.Where(x =>
+                x.Code.Contains(keyword) ||
+                x.Name.Contains(keyword) ||
+                (x.EnglishName != null && x.EnglishName.Contains(keyword)));
+        }
+
+        return Ok(await source
+            .OrderBy(x => x.SortOrder)
+            .ThenBy(x => x.Code)
+            .Select(x => new
+            {
+                x.Id,
+                x.Code,
+                x.Name,
+                x.CollegeId,
+                CollegeName = x.College!.Name,
+                x.CourseCategoryId,
+                CategoryName = x.CourseCategory != null ? x.CourseCategory.Name : null,
+                x.Credits,
+                x.Nature,
+                x.AssessmentMethod
+            })
+            .ToListAsync(cancellationToken));
+    }
+
     [HttpPost]
     [Authorize(Roles = WriteRoles)]
     public async Task<ActionResult> Create(

@@ -111,13 +111,11 @@ async function review() {
 onMounted(async () => {
   const requests: Promise<any>[] = [http.get('/base-data/terms')]
   if (isTeacher.value) {
-    requests.push(http.get('/courses', {
-      params: { page: 1, pageSize: 100, isEnabled: true },
-    }))
+    requests.push(http.get('/teacher-course-applications/course-options'))
   }
   const [termRes, courseRes] = await Promise.all(requests)
   terms.value = termRes.data
-  courses.value = courseRes?.data.items ?? []
+  courses.value = courseRes?.data ?? []
   filters.academicTermId = terms.value.find((item) => item.isCurrent)?.id
   await load()
 })

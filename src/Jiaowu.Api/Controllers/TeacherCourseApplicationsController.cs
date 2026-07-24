@@ -21,6 +21,27 @@ public sealed class TeacherCourseApplicationsController(
         SystemRoles.AcademicAdmin + "," +
         SystemRoles.CollegeAdmin;
 
+    [HttpGet("course-options")]
+    [Authorize(Roles = SystemRoles.Teacher)]
+    public async Task<ActionResult> GetCourseOptions(CancellationToken cancellationToken)
+    {
+        return Ok(await db.Courses.AsNoTracking()
+            .Where(x => x.IsEnabled)
+            .OrderBy(x => x.SortOrder)
+            .ThenBy(x => x.Code)
+            .Select(x => new
+            {
+                x.Id,
+                x.Code,
+                x.Name,
+                x.CollegeId,
+                CollegeName = x.College!.Name,
+                x.Credits,
+                x.Nature
+            })
+            .ToListAsync(cancellationToken));
+    }
+
     [HttpGet("mine")]
     [Authorize(Roles = SystemRoles.Teacher)]
     public async Task<ActionResult> GetMine(
