@@ -349,6 +349,7 @@ public sealed class BaseDataController(AppDbContext db) : ControllerBase
             .Select(x => new
             {
                 x.Id, x.Code, x.Name, x.BuildingId,
+                CampusId = x.Building!.CampusId,
                 BuildingName = x.Building!.Name,
                 CampusName = x.Building.Campus!.Name,
                 x.Capacity, x.RoomType, x.Equipment, x.IsEnabled, x.SortOrder

@@ -376,7 +376,7 @@ public sealed class CourseSelectionsController(
                         entry.StartWeek,
                         entry.EndWeek,
                         entry.WeekPattern,
-                        entry.Classroom!.Name))
+                        entry.Classroom == null ? "不占用教室" : entry.Classroom.Name))
                     .ToList()))
             .ToListAsync(cancellationToken);
 

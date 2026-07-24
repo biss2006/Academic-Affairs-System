@@ -29,7 +29,10 @@ public static class ScheduleConflictDetector
 
     public static string? ConflictReason(ScheduleEntry first, ScheduleEntry second)
     {
-        if (first.ClassroomId == second.ClassroomId) return "教室";
+        if (first.ClassroomId.HasValue &&
+            second.ClassroomId.HasValue &&
+            first.ClassroomId == second.ClassroomId)
+            return "教室";
         var firstTeachers = first.TeachingTask!.Teachers.Select(x => x.TeacherId).ToHashSet();
         if (second.TeachingTask!.Teachers.Any(x => firstTeachers.Contains(x.TeacherId)))
             return "教师";

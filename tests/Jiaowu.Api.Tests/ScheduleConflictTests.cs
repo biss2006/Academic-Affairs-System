@@ -63,8 +63,26 @@ public sealed class ScheduleConflictTests
         Assert.Equal("教师", ScheduleConflictDetector.ConflictReason(first, second));
     }
 
+    [Fact]
+    public void Two_roomless_courses_do_not_create_a_classroom_conflict()
+    {
+        var first = Entry(null, WeekPattern.All, new TeachingTask
+        {
+            TaskNumber = "ONLINE-1",
+            Name = "线上课程一"
+        });
+        var second = Entry(null, WeekPattern.All, new TeachingTask
+        {
+            TaskNumber = "ONLINE-2",
+            Name = "线上课程二"
+        });
+
+        Assert.True(ScheduleConflictDetector.TimeOverlaps(first, second));
+        Assert.Null(ScheduleConflictDetector.ConflictReason(first, second));
+    }
+
     private static ScheduleEntry Entry(
-        Guid classroomId,
+        Guid? classroomId,
         WeekPattern weekPattern,
         TeachingTask task) =>
         new()
