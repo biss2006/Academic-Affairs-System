@@ -14,6 +14,7 @@ public sealed class DevelopmentSqliteMigrator(
     private const string CourseSelectionMigration = "20260724_06_course_selection";
     private const string GradesMigration = "20260724_07_grades";
     private const string ExamsMigration = "20260724_08_exams";
+    private const string StudentStatusChangesMigration = "20260724_09_student_status_changes";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -70,6 +71,10 @@ public sealed class DevelopmentSqliteMigrator(
             GradesStatements,
             cancellationToken);
         await ApplyMigrationAsync(ExamsMigration, ExamsStatements, cancellationToken);
+        await ApplyMigrationAsync(
+            StudentStatusChangesMigration,
+            StudentStatusChangesStatements,
+            cancellationToken);
     }
 
     private async Task ApplyMigrationAsync(
@@ -613,5 +618,23 @@ public sealed class DevelopmentSqliteMigrator(
         );
         """,
         """CREATE INDEX IF NOT EXISTS "IX_ExamSessionInvigilators_TeacherId" ON "ExamSessionInvigilators" ("TeacherId");"""
+    ];
+
+    private static readonly string[] StudentStatusChangesStatements =
+    [
+        """
+        CREATE TABLE IF NOT EXISTS "StudentStatusChanges" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_StudentStatusChanges" PRIMARY KEY,
+            "StudentId" TEXT NOT NULL, "Type" INTEGER NOT NULL,
+            "OriginalStatus" INTEGER NOT NULL, "TargetStatus" INTEGER NOT NULL,
+            "Reason" TEXT NOT NULL, "State" INTEGER NOT NULL,
+            "ReviewComment" TEXT NULL, "SubmittedAt" TEXT NOT NULL,
+            "ReviewedAt" TEXT NULL, "ApprovedAt" TEXT NULL,
+            "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_StudentStatusChanges_Students_StudentId"
+              FOREIGN KEY ("StudentId") REFERENCES "Students" ("Id") ON DELETE RESTRICT
+        );
+        """,
+        """CREATE INDEX IF NOT EXISTS "IX_StudentStatusChanges_StudentId_State" ON "StudentStatusChanges" ("StudentId", "State");"""
     ];
 }
