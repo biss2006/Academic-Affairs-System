@@ -44,6 +44,11 @@ public sealed class DashboardController(AppDbContext db) : ControllerBase
                     .CountAsync(
                         x => x.Status == CourseEnrollmentStatus.Enrolled,
                         cancellationToken),
+                GradeSheets = await db.GradeSheets.CountAsync(cancellationToken),
+                PublishedGradeSheets = await db.GradeSheets.CountAsync(
+                    x => x.Status == GradeSheetStatus.Published,
+                    cancellationToken),
+                GradeRecords = await db.GradeRecords.CountAsync(cancellationToken),
                 Users = await db.Users.CountAsync(cancellationToken)
             }
         };

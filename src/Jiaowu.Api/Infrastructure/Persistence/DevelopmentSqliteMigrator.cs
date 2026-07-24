@@ -12,6 +12,7 @@ public sealed class DevelopmentSqliteMigrator(
     private const string SchedulesMigration = "20260724_04_schedules";
     private const string ClassCounselorMigration = "20260724_05_class_counselor";
     private const string CourseSelectionMigration = "20260724_06_course_selection";
+    private const string GradesMigration = "20260724_07_grades";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -62,6 +63,10 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             CourseSelectionMigration,
             CourseSelectionStatements,
+            cancellationToken);
+        await ApplyMigrationAsync(
+            GradesMigration,
+            GradesStatements,
             cancellationToken);
     }
 
@@ -504,6 +509,64 @@ public sealed class DevelopmentSqliteMigrator(
         """
         CREATE INDEX IF NOT EXISTS "IX_CourseEnrollments_StudentId_Status"
             ON "CourseEnrollments" ("StudentId", "Status");
+        """
+    ];
+
+    private static readonly string[] GradesStatements =
+    [
+        """
+        CREATE TABLE IF NOT EXISTS "GradeSheets" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_GradeSheets" PRIMARY KEY,
+            "TeachingTaskId" TEXT NOT NULL,
+            "RegularWeight" TEXT NOT NULL,
+            "MidtermWeight" TEXT NOT NULL,
+            "FinalWeight" TEXT NOT NULL,
+            "Status" INTEGER NOT NULL,
+            "ReviewComment" TEXT NULL,
+            "SubmittedAt" TEXT NULL,
+            "ReviewedAt" TEXT NULL,
+            "PublishedAt" TEXT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_GradeSheets_TeachingTasks_TeachingTaskId"
+                FOREIGN KEY ("TeachingTaskId") REFERENCES "TeachingTasks" ("Id") ON DELETE RESTRICT
+        );
+        """,
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS "IX_GradeSheets_TeachingTaskId"
+            ON "GradeSheets" ("TeachingTaskId");
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS "IX_GradeSheets_Status"
+            ON "GradeSheets" ("Status");
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS "GradeRecords" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_GradeRecords" PRIMARY KEY,
+            "GradeSheetId" TEXT NOT NULL,
+            "StudentId" TEXT NOT NULL,
+            "RegularScore" TEXT NULL,
+            "MidtermScore" TEXT NULL,
+            "FinalScore" TEXT NULL,
+            "TotalScore" TEXT NULL,
+            "GradePoint" TEXT NULL,
+            "ExamStatus" INTEGER NOT NULL,
+            "Notes" TEXT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_GradeRecords_GradeSheets_GradeSheetId"
+                FOREIGN KEY ("GradeSheetId") REFERENCES "GradeSheets" ("Id") ON DELETE CASCADE,
+            CONSTRAINT "FK_GradeRecords_Students_StudentId"
+                FOREIGN KEY ("StudentId") REFERENCES "Students" ("Id") ON DELETE RESTRICT
+        );
+        """,
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS "IX_GradeRecords_GradeSheetId_StudentId"
+            ON "GradeRecords" ("GradeSheetId", "StudentId");
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS "IX_GradeRecords_StudentId_TotalScore"
+            ON "GradeRecords" ("StudentId", "TotalScore");
         """
     ];
 }

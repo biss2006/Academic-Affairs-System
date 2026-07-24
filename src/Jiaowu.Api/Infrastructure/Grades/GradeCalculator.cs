@@ -1,0 +1,57 @@
+using Jiaowu.Api.Domain.Academic;
+
+namespace Jiaowu.Api.Infrastructure.Grades;
+
+public static class GradeCalculator
+{
+    public static bool AreWeightsValid(
+        decimal regularWeight,
+        decimal midtermWeight,
+        decimal finalWeight) =>
+        regularWeight is >= 0 and <= 100 &&
+        midtermWeight is >= 0 and <= 100 &&
+        finalWeight is >= 0 and <= 100 &&
+        regularWeight + midtermWeight + finalWeight == 100;
+
+    public static decimal? CalculateTotal(
+        decimal? regularScore,
+        decimal? midtermScore,
+        decimal? finalScore,
+        decimal regularWeight,
+        decimal midtermWeight,
+        decimal finalWeight,
+        GradeExamStatus examStatus)
+    {
+        if (examStatus != GradeExamStatus.Normal ||
+            regularWeight > 0 && !regularScore.HasValue ||
+            midtermWeight > 0 && !midtermScore.HasValue ||
+            finalWeight > 0 && !finalScore.HasValue)
+        {
+            return null;
+        }
+
+        var total =
+            (regularScore ?? 0) * regularWeight / 100 +
+            (midtermScore ?? 0) * midtermWeight / 100 +
+            (finalScore ?? 0) * finalWeight / 100;
+        return Math.Round(total, 1, MidpointRounding.AwayFromZero);
+    }
+
+    public static decimal? CalculateGradePoint(decimal? totalScore)
+    {
+        if (!totalScore.HasValue) return null;
+        return totalScore.Value switch
+        {
+            >= 90 => 4.0m,
+            >= 85 => 3.7m,
+            >= 82 => 3.3m,
+            >= 78 => 3.0m,
+            >= 75 => 2.7m,
+            >= 72 => 2.3m,
+            >= 68 => 2.0m,
+            >= 64 => 1.5m,
+            >= 60 => 1.0m,
+            _ => 0m
+        };
+    }
+}

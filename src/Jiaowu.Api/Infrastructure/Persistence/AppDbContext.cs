@@ -33,6 +33,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<CourseSelectionOffering> CourseSelectionOfferings =>
         Set<CourseSelectionOffering>();
     public DbSet<CourseEnrollment> CourseEnrollments => Set<CourseEnrollment>();
+    public DbSet<GradeSheet> GradeSheets => Set<GradeSheet>();
+    public DbSet<GradeRecord> GradeRecords => Set<GradeRecord>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -310,6 +312,40 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasOne(x => x.CourseSelectionOffering)
                 .WithMany(x => x.Enrollments)
                 .HasForeignKey(x => x.CourseSelectionOfferingId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Student)
+                .WithMany()
+                .HasForeignKey(x => x.StudentId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<GradeSheet>(entity =>
+        {
+            entity.Property(x => x.RegularWeight).HasPrecision(5, 1);
+            entity.Property(x => x.MidtermWeight).HasPrecision(5, 1);
+            entity.Property(x => x.FinalWeight).HasPrecision(5, 1);
+            entity.Property(x => x.ReviewComment).HasMaxLength(500);
+            entity.HasIndex(x => x.TeachingTaskId).IsUnique();
+            entity.HasIndex(x => x.Status);
+            entity.HasOne(x => x.TeachingTask)
+                .WithMany()
+                .HasForeignKey(x => x.TeachingTaskId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<GradeRecord>(entity =>
+        {
+            entity.Property(x => x.RegularScore).HasPrecision(5, 1);
+            entity.Property(x => x.MidtermScore).HasPrecision(5, 1);
+            entity.Property(x => x.FinalScore).HasPrecision(5, 1);
+            entity.Property(x => x.TotalScore).HasPrecision(5, 1);
+            entity.Property(x => x.GradePoint).HasPrecision(3, 1);
+            entity.Property(x => x.Notes).HasMaxLength(300);
+            entity.HasIndex(x => new { x.GradeSheetId, x.StudentId }).IsUnique();
+            entity.HasIndex(x => new { x.StudentId, x.TotalScore });
+            entity.HasOne(x => x.GradeSheet)
+                .WithMany(x => x.Records)
+                .HasForeignKey(x => x.GradeSheetId)
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(x => x.Student)
                 .WithMany()
