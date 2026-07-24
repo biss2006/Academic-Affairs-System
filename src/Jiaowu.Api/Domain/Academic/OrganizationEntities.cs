@@ -28,6 +28,7 @@ public sealed class AdministrativeClass : CatalogEntity
     public Major? Major { get; set; }
     public int Grade { get; set; }
     public string? CounselorName { get; set; }
+    public ICollection<Student> Students { get; set; } = [];
 }
 
 public sealed class Building : CatalogEntity

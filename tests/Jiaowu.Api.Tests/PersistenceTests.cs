@@ -89,18 +89,41 @@ public sealed class PersistenceTests : IAsyncLifetime
             MajorId = major.Id,
             Grade = 2026
         };
+        var course = new Course
+        {
+            Code = "CS101",
+            Name = "程序设计基础",
+            CollegeId = college.Id,
+            Credits = 4,
+            TotalHours = 64,
+            LectureHours = 40,
+            PracticeHours = 24,
+            Nature = CourseNature.MajorRequired,
+            AssessmentMethod = AssessmentMethod.Examination
+        };
+        var teacher = new Teacher
+        {
+            TeacherNumber = "T2026001",
+            Name = "陈老师",
+            CollegeId = college.Id,
+            Status = TeacherStatus.Active
+        };
+        var term = new AcademicTerm
+        {
+            Code = "2026-1",
+            Name = "2026—2027 学年第一学期",
+            AcademicYear = "2026-2027",
+            Season = TermSeason.Autumn,
+            StartDate = new DateOnly(2026, 9, 7),
+            EndDate = new DateOnly(2027, 1, 17),
+            IsCurrent = true
+        };
         _db.AddRange(
             campus,
             college,
             major,
             administrativeClass,
-            new Teacher
-            {
-                TeacherNumber = "T2026001",
-                Name = "陈老师",
-                CollegeId = college.Id,
-                Status = TeacherStatus.Active
-            },
+            teacher,
             new Student
             {
                 StudentNumber = "202601001",
@@ -110,30 +133,77 @@ public sealed class PersistenceTests : IAsyncLifetime
                 EnrollmentDate = new DateOnly(2026, 9, 7),
                 Status = StudentStatus.Active
             },
-            new Course
-            {
-                Code = "CS101",
-                Name = "程序设计基础",
-                CollegeId = college.Id,
-                Credits = 4,
-                TotalHours = 64,
-                LectureHours = 40,
-                PracticeHours = 24,
-                Nature = CourseNature.MajorRequired,
-                AssessmentMethod = AssessmentMethod.Examination
-            });
+            course,
+            term);
         await _db.SaveChangesAsync();
 
-        var teacher = await _db.Teachers.Include(x => x.College).SingleAsync();
+        _db.CurriculumPlans.Add(new CurriculumPlan
+        {
+            MajorId = major.Id,
+            Name = "计科培养方案",
+            Version = "2026版",
+            EffectiveGrade = 2026,
+            TotalCredits = 4,
+            Status = CurriculumPlanStatus.Draft,
+            Modules =
+            [
+                new CurriculumModule
+                {
+                    Code = "BASIC",
+                    Name = "专业基础",
+                    RequiredCredits = 4,
+                    Courses =
+                    [
+                        new CurriculumCourse
+                        {
+                            CourseId = course.Id,
+                            RecommendedSemester = 1,
+                            Type = CurriculumCourseType.Required
+                        }
+                    ]
+                }
+            ]
+        });
+        _db.TeachingTasks.Add(new TeachingTask
+        {
+            TaskNumber = "2026-1-CS101-01",
+            Name = "程序设计基础教学班",
+            AcademicTermId = term.Id,
+            CourseId = course.Id,
+            Capacity = 60,
+            Teachers =
+            [
+                new TeachingTaskTeacher { TeacherId = teacher.Id, IsPrimary = true }
+            ],
+            Classes =
+            [
+                new TeachingTaskClass { AdministrativeClassId = administrativeClass.Id }
+            ]
+        });
+        await _db.SaveChangesAsync();
+
+        var savedTeacher = await _db.Teachers.Include(x => x.College).SingleAsync();
         var student = await _db.Students
             .Include(x => x.AdministrativeClass)
             .ThenInclude(x => x!.Major)
             .SingleAsync();
-        var course = await _db.Courses.Include(x => x.College).SingleAsync();
+        var savedCourse = await _db.Courses.Include(x => x.College).SingleAsync();
+        var curriculumPlan = await _db.CurriculumPlans
+            .Include(x => x.Modules)
+            .ThenInclude(x => x.Courses)
+            .SingleAsync();
+        var teachingTask = await _db.TeachingTasks
+            .Include(x => x.Teachers)
+            .Include(x => x.Classes)
+            .SingleAsync();
 
-        Assert.Equal("计算机学院", teacher.College!.Name);
+        Assert.Equal("计算机学院", savedTeacher.College!.Name);
         Assert.Equal("计算机科学与技术", student.AdministrativeClass!.Major!.Name);
-        Assert.Equal(4m, course.Credits);
-        Assert.Equal(course.TotalHours, course.LectureHours + course.PracticeHours);
+        Assert.Equal(4m, savedCourse.Credits);
+        Assert.Equal(savedCourse.TotalHours, savedCourse.LectureHours + savedCourse.PracticeHours);
+        Assert.Single(curriculumPlan.Modules);
+        Assert.Single(curriculumPlan.Modules.Single().Courses);
+        Assert.Single(teachingTask.Teachers);
+        Assert.Single(teachingTask.Classes);
     }
 }

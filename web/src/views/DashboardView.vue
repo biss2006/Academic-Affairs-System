@@ -86,18 +86,28 @@ onMounted(async () => {
             <b>教师档案 + 学生档案 + 课程库</b>
             <i class="done">已建立</i>
           </div>
+          <div>
+            <span>培养方案</span>
+            <b>{{ data.counts.curriculumPlans ?? 0 }} 个版本 · 模块化课程结构</b>
+            <i class="done">已建立</i>
+          </div>
+          <div>
+            <span>教学任务</span>
+            <b>{{ data.counts.teachingTasks ?? 0 }} 个教学班 · 教师与行政班</b>
+            <i class="done">已建立</i>
+          </div>
         </div>
       </article>
 
       <article class="work-card phase-card">
         <span class="section-kicker">NEXT MILESTONE</span>
         <h3>下一段业务链</h3>
-        <p>人员与课程主数据已就绪，下一步进入培养方案、课程开设与教学任务。</p>
+        <p>学期教学任务已可发布，下一步进入时间、教室冲突校验与课表发布。</p>
         <div class="phase-line">
           <span class="active">基础底座</span>
           <span class="active">人员档案</span>
-          <span>培养方案</span>
-          <span>教学运行</span>
+          <span class="active">培养方案</span>
+          <span class="active">教学任务</span>
         </div>
       </article>
     </section>

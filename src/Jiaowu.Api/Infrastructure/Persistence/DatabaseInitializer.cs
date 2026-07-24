@@ -288,6 +288,107 @@ public sealed class DatabaseInitializer(
         }
 
         await db.SaveChangesAsync();
+
+        if (!await db.CurriculumPlans.AnyAsync())
+        {
+            var seededCourses = await db.Courses
+                .Where(x => x.Code == "CS101" || x.Code == "CS201" || x.Code == "CS305")
+                .ToDictionaryAsync(x => x.Code);
+            if (seededCourses.Count == 3)
+            {
+                db.CurriculumPlans.Add(new CurriculumPlan
+                {
+                    MajorId = (await db.Majors.SingleAsync(x => x.Code == "080901")).Id,
+                    Name = "计算机科学与技术专业培养方案",
+                    Version = "2026版",
+                    EffectiveGrade = 2026,
+                    TotalCredits = 9.5m,
+                    Status = CurriculumPlanStatus.Published,
+                    PublishedAt = DateTime.UtcNow,
+                    Description = "用于本地开发的精简培养方案示例。",
+                    Modules =
+                    [
+                        new CurriculumModule
+                        {
+                            Code = "BASIC",
+                            Name = "专业基础课程",
+                            RequiredCredits = 7.5m,
+                            SortOrder = 10,
+                            Courses =
+                            [
+                                new CurriculumCourse
+                                {
+                                    CourseId = seededCourses["CS101"].Id,
+                                    RecommendedSemester = 1,
+                                    Type = CurriculumCourseType.Required
+                                },
+                                new CurriculumCourse
+                                {
+                                    CourseId = seededCourses["CS201"].Id,
+                                    RecommendedSemester = 3,
+                                    Type = CurriculumCourseType.Required
+                                }
+                            ]
+                        },
+                        new CurriculumModule
+                        {
+                            Code = "PRACTICE",
+                            Name = "实践教学",
+                            RequiredCredits = 2m,
+                            SortOrder = 20,
+                            Courses =
+                            [
+                                new CurriculumCourse
+                                {
+                                    CourseId = seededCourses["CS305"].Id,
+                                    RecommendedSemester = 5,
+                                    Type = CurriculumCourseType.Required
+                                }
+                            ]
+                        }
+                    ]
+                });
+                await db.SaveChangesAsync();
+            }
+        }
+
+        if (!await db.TeachingTasks.AnyAsync())
+        {
+            var term = await db.AcademicTerms.SingleAsync(x => x.IsCurrent);
+            var course = await db.Courses.SingleAsync(x => x.Code == "CS101");
+            var teacher = await db.Teachers.SingleAsync(x => x.TeacherNumber == "T2026001");
+            var administrativeClass = await db.AdministrativeClasses
+                .SingleAsync(x => x.Code == "CS2026-01");
+            db.TeachingTasks.Add(new TeachingTask
+            {
+                TaskNumber = "2026-1-CS101-01",
+                Name = "程序设计基础教学班 01",
+                AcademicTermId = term.Id,
+                CourseId = course.Id,
+                Capacity = 60,
+                StartWeek = 1,
+                EndWeek = 16,
+                WeeklyHours = 4,
+                Status = TeachingTaskStatus.Published,
+                PublishedAt = DateTime.UtcNow,
+                Teachers =
+                [
+                    new TeachingTaskTeacher
+                    {
+                        TeacherId = teacher.Id,
+                        IsPrimary = true
+                    }
+                ],
+                Classes =
+                [
+                    new TeachingTaskClass
+                    {
+                        AdministrativeClassId = administrativeClass.Id
+                    }
+                ]
+            });
+            await db.SaveChangesAsync();
+        }
     }
 
     private static void EnsureSucceeded(IdentityResult result, string action)

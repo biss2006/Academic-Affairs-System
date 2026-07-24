@@ -6,6 +6,8 @@ import {
   DataAnalysis,
   OfficeBuilding,
   Operation,
+  Reading,
+  Tickets,
   User,
   UserFilled,
 } from '@element-plus/icons-vue'
@@ -23,6 +25,8 @@ const pageTitle = computed(() => {
     'base-data': '基础数据',
     personnel: '人员档案',
     courses: '课程库',
+    curriculum: '培养方案',
+    'teaching-tasks': '教学任务',
     users: '用户与权限',
   }
   return titles[String(route.name)] ?? '教务管理'
@@ -80,6 +84,20 @@ onMounted(() => auth.refresh().catch(() => undefined))
           <el-icon><Collection /></el-icon>
           <template #title>课程库</template>
         </el-menu-item>
+        <el-menu-item
+          v-if="auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'].includes(role))"
+          index="/curriculum"
+        >
+          <el-icon><Reading /></el-icon>
+          <template #title>培养方案</template>
+        </el-menu-item>
+        <el-menu-item
+          v-if="auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'].includes(role))"
+          index="/teaching-tasks"
+        >
+          <el-icon><Tickets /></el-icon>
+          <template #title>教学任务</template>
+        </el-menu-item>
         <el-menu-item v-if="auth.isSuperAdmin" index="/users">
           <el-icon><User /></el-icon>
           <template #title>用户与权限</template>
@@ -87,8 +105,8 @@ onMounted(() => auth.refresh().catch(() => undefined))
       </el-menu>
 
       <div v-if="!collapsed" class="phase-note">
-        <span>第一阶段 · 基础底座</span>
-        <p>组织、权限和教学资源正在运行</p>
+        <span>第一阶段 · 核心可用版</span>
+        <p>主数据与培养方案正在运行</p>
       </div>
     </aside>
 
