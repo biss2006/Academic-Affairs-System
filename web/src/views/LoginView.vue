@@ -53,7 +53,7 @@ async function submit() {
         <div class="form-intro">
           <span>欢迎回来</span>
           <h2>登录教务工作台</h2>
-          <p>使用学校分配的管理账号继续。</p>
+          <p>学生使用学号、教师使用工号登录；管理人员使用学校分配的账号。</p>
         </div>
         <label>
           <span>账号</span>
@@ -79,6 +79,7 @@ async function submit() {
         >
           进入工作台
         </el-button>
+        <router-link class="public-timetable-link" to="/timetable">无需登录，查询班级课表 →</router-link>
         <div class="dev-hint">
           <b>本地开发账号</b>
           <span>admin / Admin@123456</span>

@@ -98,6 +98,8 @@ const navigationGroups = computed<NavigationGroup[]>(() => [
         hasAnyRole(['SuperAdmin', 'AcademicAdmin']),
         { path: '/schedules', label: '排课与课表' },
       ),
+      ...whenVisible(isStudent.value, { path: '/my-timetable', label: '我的课表' }),
+      ...whenVisible(!isStudent.value, { path: '/class-timetable', label: '班级课表查询' }),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student']),
         {

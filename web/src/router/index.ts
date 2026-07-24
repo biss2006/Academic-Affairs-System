@@ -12,6 +12,12 @@ const router = createRouter({
       meta: { public: true },
     },
     {
+      path: '/timetable',
+      name: 'public-timetable',
+      component: () => import('../views/TimetableView.vue'),
+      meta: { public: true },
+    },
+    {
       path: '/',
       component: AdminLayout,
       children: [
@@ -113,6 +119,17 @@ const router = createRouter({
           name: 'schedules',
           component: () => import('../views/SchedulesView.vue'),
           meta: { roles: ['SuperAdmin', 'AcademicAdmin'] },
+        },
+        {
+          path: 'class-timetable',
+          name: 'class-timetable',
+          component: () => import('../views/TimetableView.vue'),
+        },
+        {
+          path: 'my-timetable',
+          name: 'my-timetable',
+          component: () => import('../views/TimetableView.vue'),
+          meta: { roles: ['Student'], mine: true },
         },
         {
           path: 'course-selections',
