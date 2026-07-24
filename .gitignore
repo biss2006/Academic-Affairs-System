@@ -2,6 +2,7 @@
 **/obj/
 **/node_modules/
 **/dist/
+.artifacts/
 .vs/
 .vscode/
 *.user
@@ -10,6 +11,7 @@
 *.sqlite-shm
 *.sqlite-wal
 src/Jiaowu.Api/data/
+src/Jiaowu.Api/wwwroot/
 .env
 .env.*
 !.env.example

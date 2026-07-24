@@ -17,6 +17,10 @@ export default defineConfig({
       dts: 'src/components.d.ts',
     }),
   ],
+  build: {
+    outDir: '../src/Jiaowu.Api/wwwroot',
+    emptyOutDir: true,
+  },
   server: {
     port: 5173,
     proxy: {
