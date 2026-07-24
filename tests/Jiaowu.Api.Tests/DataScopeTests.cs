@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Microsoft.AspNetCore.Http;
@@ -52,5 +53,50 @@ public sealed class DataScopeTests
         Assert.Equal(DataScope.College, current.Scope);
         Assert.True(current.CanAccessCollege(collegeId));
         Assert.False(current.CanAccessCollege(Guid.NewGuid()));
+    }
+
+    [Theory]
+    [InlineData(CourseNature.MajorRequired, true)]
+    [InlineData(CourseNature.MajorElective, true)]
+    [InlineData(CourseNature.Practice, true)]
+    [InlineData(CourseNature.GeneralRequired, false)]
+    [InlineData(CourseNature.GeneralElective, false)]
+    public void CollegeAdmin_OnlyMaintainsDelegatedCourseNatures(
+        CourseNature nature,
+        bool expected)
+    {
+        var collegeId = Guid.NewGuid();
+        var scope = new CurrentUserScope(
+            Guid.NewGuid(),
+            "学院教务",
+            collegeId,
+            DataScope.College,
+            new HashSet<string>([SystemRoles.CollegeAdmin]));
+
+        Assert.Equal(
+            expected,
+            CourseMaintenancePolicy.CanManage(scope, collegeId, nature));
+        Assert.False(CourseMaintenancePolicy.CanManage(
+            scope,
+            Guid.NewGuid(),
+            nature));
+    }
+
+    [Theory]
+    [InlineData(SystemRoles.SuperAdmin)]
+    [InlineData(SystemRoles.AcademicAdmin)]
+    public void SchoolAdministrators_RetainWholeCourseCatalogueManagement(string role)
+    {
+        var scope = new CurrentUserScope(
+            Guid.NewGuid(),
+            "校级教务",
+            null,
+            DataScope.All,
+            new HashSet<string>([role]));
+
+        Assert.True(CourseMaintenancePolicy.CanManage(
+            scope,
+            Guid.NewGuid(),
+            CourseNature.GeneralRequired));
     }
 }

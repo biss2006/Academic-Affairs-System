@@ -27,6 +27,7 @@ public sealed class CurriculumPlansController(
         int page = 1,
         int pageSize = 20,
         string? keyword = null,
+        Guid? collegeId = null,
         Guid? majorId = null,
         int? effectiveGrade = null,
         CurriculumPlanStatus? status = null,
@@ -35,6 +36,8 @@ public sealed class CurriculumPlansController(
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 10, 100);
         var source = ScopedPlans().AsNoTracking();
+        if (collegeId.HasValue)
+            source = source.Where(x => x.Major!.CollegeId == collegeId.Value);
         if (majorId.HasValue) source = source.Where(x => x.MajorId == majorId);
         if (effectiveGrade.HasValue)
             source = source.Where(x => x.EffectiveGrade == effectiveGrade);
@@ -74,6 +77,49 @@ public sealed class CurriculumPlansController(
             .ToListAsync(cancellationToken);
 
         return Ok(new PagedResult<object>(items, total, page, pageSize));
+    }
+
+    [HttpGet("filter-options")]
+    public async Task<ActionResult> GetFilterOptions(CancellationToken cancellationToken)
+    {
+        var collegeId = ScopedCollegeId();
+        var majors = db.Majors.AsNoTracking().Where(x => x.IsEnabled);
+        if (collegeId.HasValue)
+            majors = majors.Where(x => x.CollegeId == collegeId.Value);
+
+        var majorOptions = await majors
+            .OrderBy(x => x.College!.SortOrder)
+            .ThenBy(x => x.SortOrder)
+            .ThenBy(x => x.Code)
+            .Select(x => new
+            {
+                x.Id,
+                x.Code,
+                x.Name,
+                x.CollegeId,
+                CollegeName = x.College!.Name,
+                x.SchoolingYears
+            })
+            .ToListAsync(cancellationToken);
+
+        var accessibleCollegeIds = majorOptions
+            .Select(x => x.CollegeId)
+            .Distinct()
+            .ToArray();
+        var colleges = await db.Colleges.AsNoTracking()
+            .Where(x => x.IsEnabled && accessibleCollegeIds.Contains(x.Id))
+            .OrderBy(x => x.SortOrder)
+            .ThenBy(x => x.Code)
+            .Select(x => new { x.Id, x.Code, x.Name })
+            .ToListAsync(cancellationToken);
+        var grades = await ScopedPlans()
+            .AsNoTracking()
+            .Select(x => x.EffectiveGrade)
+            .Distinct()
+            .OrderByDescending(x => x)
+            .ToListAsync(cancellationToken);
+
+        return Ok(new { Colleges = colleges, Majors = majorOptions, Grades = grades });
     }
 
     [HttpGet("{id:guid}")]

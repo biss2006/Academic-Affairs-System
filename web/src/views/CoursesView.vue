@@ -26,7 +26,8 @@ const canManage = computed(() =>
     ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'].includes(role),
   ) ?? false,
 )
-const availableColleges = computed(() =>
+const isCollegeAdmin = computed(() => auth.user?.roles.includes('CollegeAdmin') ?? false)
+const formColleges = computed(() =>
   auth.user?.roles.includes('CollegeAdmin') && auth.user.collegeId
     ? colleges.value.filter((item) => item.id === auth.user!.collegeId)
     : colleges.value,
@@ -42,6 +43,23 @@ const assessmentLabels: Record<string, string> = {
   Examination: '考试',
   Assessment: '考查',
 }
+const collegeNatureLabels = computed(() => {
+  if (!isCollegeAdmin.value) return natureLabels
+  return Object.fromEntries(
+    Object.entries(natureLabels).filter(([value]) =>
+      ['MajorRequired', 'MajorElective', 'Practice'].includes(value),
+    ),
+  )
+})
+const maintenanceScope = computed(() =>
+  isCollegeAdmin.value
+    ? `${formColleges.value[0]?.name ?? '所属学院'} · 专业课与实践课`
+    : '全校课程 · 全性质',
+)
+
+function canManageRow(row: any) {
+  return row.canManage === true
+}
 
 function resetForm(row?: any) {
   Object.keys(form).forEach((key) => delete form[key])
@@ -54,7 +72,7 @@ function resetForm(row?: any) {
     totalHours: 32,
     lectureHours: 24,
     practiceHours: 8,
-    nature: 'MajorRequired',
+    nature: isCollegeAdmin.value ? 'MajorRequired' : 'GeneralRequired',
     assessmentMethod: 'Examination',
     description: '',
     isEnabled: true,
@@ -88,7 +106,7 @@ async function resetFilters() {
   Object.assign(query, {
     page: 1,
     keyword: '',
-    collegeId: auth.user?.roles.includes('CollegeAdmin') ? auth.user.collegeId : undefined,
+    collegeId: undefined,
     nature: undefined,
     isEnabled: undefined,
   })
@@ -144,9 +162,6 @@ async function remove(row: any) {
 
 onMounted(async () => {
   colleges.value = (await http.get('/base-data/colleges')).data
-  if (auth.user?.roles.includes('CollegeAdmin') && auth.user.collegeId) {
-    query.collegeId = auth.user.collegeId
-  }
   await load()
 })
 </script>
@@ -157,21 +172,21 @@ onMounted(async () => {
       <div>
         <span class="section-kicker">COURSE CATALOGUE</span>
         <h2>课程库</h2>
-        <p>维护全校统一课程编码、学分学时和考核方式，供培养方案与教学任务引用。</p>
+        <p>通识课程由校级统筹，专业课与实践课由开课学院维护，统一供培养方案与教学任务引用。</p>
       </div>
       <el-button v-if="canManage" type="primary" :icon="Plus" @click="openCreate">新增课程</el-button>
     </section>
 
     <section class="course-ledger">
       <div class="ledger-label">
-        <span>课程目录</span>
+        <span>当前可见</span>
         <b>{{ total }}</b>
         <small>门课程</small>
       </div>
       <div class="ledger-rule">
-        <span>编码唯一</span>
-        <span>学时守恒</span>
-        <span>归属明确</span>
+        <span>维护范围</span>
+        <b>{{ maintenanceScope }}</b>
+        <small>{{ isCollegeAdmin ? '通识课程可查看、可引用' : '负责跨学院标准统筹' }}</small>
       </div>
     </section>
 
@@ -185,7 +200,7 @@ onMounted(async () => {
           @keyup.enter="query.page = 1; load()"
         />
         <el-select v-model="query.collegeId" clearable placeholder="全部开课学院">
-          <el-option v-for="item in availableColleges" :key="item.id" :label="item.name" :value="item.id" />
+          <el-option v-for="item in colleges" :key="item.id" :label="item.name" :value="item.id" />
         </el-select>
         <el-select v-model="query.nature" clearable placeholder="全部课程性质">
           <el-option v-for="(label, value) in natureLabels" :key="value" :label="label" :value="value" />
@@ -230,8 +245,11 @@ onMounted(async () => {
         </el-table-column>
         <el-table-column v-if="canManage" label="操作" width="145" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button link type="danger" @click="remove(row)">删除</el-button>
+            <template v-if="canManageRow(row)">
+              <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+              <el-button link type="danger" @click="remove(row)">删除</el-button>
+            </template>
+            <span v-else class="muted-action">校级维护</span>
           </template>
         </el-table-column>
         <template #empty><el-empty description="没有符合条件的课程" /></template>
@@ -258,12 +276,12 @@ onMounted(async () => {
         <div class="form-grid">
           <el-form-item label="开课学院" required>
             <el-select v-model="form.collegeId">
-              <el-option v-for="item in availableColleges" :key="item.id" :label="item.name" :value="item.id" />
+              <el-option v-for="item in formColleges" :key="item.id" :label="item.name" :value="item.id" />
             </el-select>
           </el-form-item>
           <el-form-item label="课程性质">
             <el-select v-model="form.nature">
-              <el-option v-for="(label, value) in natureLabels" :key="value" :label="label" :value="value" />
+              <el-option v-for="(label, value) in collegeNatureLabels" :key="value" :label="label" :value="value" />
             </el-select>
           </el-form-item>
         </div>
