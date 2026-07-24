@@ -79,6 +79,13 @@ const navigationGroups = computed<NavigationGroup[]>(() => [
         { path: '/base-data/course-categories', label: '课程分类' },
       ),
       { path: '/courses', label: '课程库' },
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher']),
+        {
+          path: '/teaching-preferences',
+          label: isTeacher.value ? '授课科目申报' : '授课资格审核',
+        },
+      ),
       ...whenVisible(isTeachingAdmin.value, { path: '/curriculum', label: '培养方案' }),
       ...whenVisible(isTeachingAdmin.value, { path: '/teaching-tasks', label: '教学任务' }),
     ],
