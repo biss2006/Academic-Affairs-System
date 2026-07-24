@@ -10,6 +10,7 @@ public sealed class DatabaseInitializer(
     RoleManager<ApplicationRole> roleManager,
     UserManager<ApplicationUser> userManager,
     DevelopmentSqliteMigrator sqliteMigrator,
+    DevelopmentDemoDataSeeder developmentDemoDataSeeder,
     IConfiguration configuration,
     IHostEnvironment environment,
     ILogger<DatabaseInitializer> logger)
@@ -479,6 +480,7 @@ public sealed class DatabaseInitializer(
         await SeedDevelopmentCourseSelectionAsync();
         await SeedDevelopmentGradesAsync();
         await SeedDevelopmentExamsAsync();
+        await developmentDemoDataSeeder.SeedAsync();
     }
 
     private async Task SeedDevelopmentCourseSelectionAsync()
