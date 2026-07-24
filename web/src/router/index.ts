@@ -18,6 +18,12 @@ const router = createRouter({
       meta: { public: true },
     },
     {
+      path: '/activate',
+      name: 'activate-account',
+      component: () => import('../views/AccountActivationView.vue'),
+      meta: { public: true },
+    },
+    {
       path: '/',
       component: AdminLayout,
       children: [
