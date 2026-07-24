@@ -120,6 +120,44 @@ public sealed class BaseDataController(AppDbContext db) : ControllerBase
             })
             .ToListAsync(cancellationToken));
 
+    [HttpGet("course-categories")]
+    public async Task<ActionResult<IReadOnlyCollection<CourseCategory>>> GetCourseCategories(
+        CancellationToken cancellationToken) =>
+        await db.CourseCategories.AsNoTracking()
+            .OrderBy(x => x.SortOrder)
+            .ThenBy(x => x.Code)
+            .ToListAsync(cancellationToken);
+
+    [HttpPost("course-categories")]
+    [Authorize(Roles = Administrators)]
+    public async Task<ActionResult<CourseCategory>> CreateCourseCategory(
+        CatalogRequest request,
+        CancellationToken cancellationToken)
+    {
+        var entity = new CourseCategory
+        {
+            Code = request.Code.Trim(),
+            Name = request.Name.Trim(),
+            SortOrder = request.SortOrder,
+            IsEnabled = request.IsEnabled
+        };
+        return await CreateAsync(entity, nameof(GetCourseCategories), cancellationToken);
+    }
+
+    [HttpPut("course-categories/{id:guid}")]
+    [Authorize(Roles = Administrators)]
+    public async Task<ActionResult<CourseCategory>> UpdateCourseCategory(
+        Guid id,
+        CatalogRequest request,
+        CancellationToken cancellationToken)
+    {
+        var entity = await db.CourseCategories.FindAsync([id], cancellationToken);
+        if (entity is null) return NotFound();
+        ApplyCatalog(entity, request);
+        await db.SaveChangesAsync(cancellationToken);
+        return entity;
+    }
+
     [HttpPost("majors")]
     [Authorize(Roles = Administrators)]
     public async Task<ActionResult<Major>> CreateMajor(
@@ -403,6 +441,7 @@ public sealed class BaseDataController(AppDbContext db) : ControllerBase
             "terms" => await db.AcademicTerms.FindAsync([id], cancellationToken),
             "buildings" => await db.Buildings.FindAsync([id], cancellationToken),
             "classrooms" => await db.Classrooms.FindAsync([id], cancellationToken),
+            "course-categories" => await db.CourseCategories.FindAsync([id], cancellationToken),
             _ => null
         };
 

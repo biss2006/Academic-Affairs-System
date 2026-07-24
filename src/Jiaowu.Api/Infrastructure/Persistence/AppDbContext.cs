@@ -19,6 +19,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<AcademicTerm> AcademicTerms => Set<AcademicTerm>();
     public DbSet<Teacher> Teachers => Set<Teacher>();
     public DbSet<Student> Students => Set<Student>();
+    public DbSet<CourseCategory> CourseCategories => Set<CourseCategory>();
     public DbSet<Course> Courses => Set<Course>();
     public DbSet<CurriculumPlan> CurriculumPlans => Set<CurriculumPlan>();
     public DbSet<CurriculumModule> CurriculumModules => Set<CurriculumModule>();
@@ -78,6 +79,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         ConfigureCatalog<Building>(builder);
         ConfigureCatalog<Classroom>(builder);
         ConfigureCatalog<AcademicTerm>(builder);
+        ConfigureCatalog<CourseCategory>(builder);
         ConfigureCatalog<Course>(builder);
 
         builder.Entity<College>()
@@ -167,9 +169,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(x => x.Credits).HasPrecision(5, 2);
             entity.Property(x => x.Description).HasMaxLength(1000);
             entity.HasIndex(x => new { x.CollegeId, x.Nature });
+            entity.HasIndex(x => x.CourseCategoryId);
             entity.HasOne(x => x.College)
                 .WithMany()
                 .HasForeignKey(x => x.CollegeId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.CourseCategory)
+                .WithMany()
+                .HasForeignKey(x => x.CourseCategoryId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

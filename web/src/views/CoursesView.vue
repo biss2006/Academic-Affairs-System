@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Plus, Refresh, Search } from '@element-plus/icons-vue'
+import { Document, Download, Plus, Refresh, Search, Upload } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
+import { downloadApiFile, importExcel } from '../api/excel'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
@@ -9,13 +10,17 @@ const loading = ref(false)
 const rows = ref<any[]>([])
 const total = ref(0)
 const colleges = ref<any[]>([])
+const categories = ref<any[]>([])
 const dialogVisible = ref(false)
 const editingId = ref('')
+const importing = ref(false)
+const importInput = ref<HTMLInputElement>()
 const query = reactive({
   page: 1,
   pageSize: 20,
   keyword: '',
   collegeId: undefined as string | undefined,
+  categoryId: undefined as string | undefined,
   nature: undefined as string | undefined,
   isEnabled: undefined as boolean | undefined,
 })
@@ -68,6 +73,7 @@ function resetForm(row?: any) {
     name: '',
     englishName: '',
     collegeId: auth.user?.roles.includes('CollegeAdmin') ? auth.user.collegeId : undefined,
+    courseCategoryId: categories.value.find((item) => item.isEnabled)?.id,
     credits: 2,
     totalHours: 32,
     lectureHours: 24,
@@ -89,6 +95,7 @@ async function load() {
         pageSize: query.pageSize,
         keyword: query.keyword || undefined,
         collegeId: query.collegeId,
+        categoryId: query.categoryId,
         nature: query.nature,
         isEnabled: query.isEnabled,
       },
@@ -107,10 +114,65 @@ async function resetFilters() {
     page: 1,
     keyword: '',
     collegeId: undefined,
+    categoryId: undefined,
     nature: undefined,
     isEnabled: undefined,
   })
   await load()
+}
+
+function exportParams() {
+  return {
+    keyword: query.keyword || undefined,
+    collegeId: query.collegeId,
+    categoryId: query.categoryId,
+    nature: query.nature,
+    isEnabled: query.isEnabled,
+  }
+}
+
+async function downloadTemplate() {
+  try {
+    await downloadApiFile('/courses/template', '课程库导入模板.xlsx')
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  }
+}
+
+async function exportRows() {
+  try {
+    await downloadApiFile(
+      '/courses/export',
+      '课程库.xlsx',
+      { params: exportParams() },
+    )
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  }
+}
+
+function chooseImportFile() {
+  importInput.value?.click()
+}
+
+async function handleImport(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  importing.value = true
+  try {
+    const { data } = await importExcel('/courses/import', file)
+    ElMessage.success(
+      `导入完成：新增 ${data.created} 门，更新 ${data.updated} 门，共处理 ${data.total} 门。`,
+    )
+    query.page = 1
+    await load()
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  } finally {
+    importing.value = false
+  }
 }
 
 function openCreate() {
@@ -126,8 +188,9 @@ function openEdit(row: any) {
 }
 
 async function save() {
-  if (!form.code?.trim() || !form.name?.trim() || !form.collegeId) {
-    ElMessage.warning('请填写课程编码、名称和开课学院。')
+  if (!form.code?.trim() || !form.name?.trim() ||
+      !form.collegeId || !form.courseCategoryId) {
+    ElMessage.warning('请填写课程编码、名称、开课学院和课程分类。')
     return
   }
   if (form.lectureHours + form.practiceHours > form.totalHours) {
@@ -161,7 +224,12 @@ async function remove(row: any) {
 }
 
 onMounted(async () => {
-  colleges.value = (await http.get('/base-data/colleges')).data
+  const [collegeRes, categoryRes] = await Promise.all([
+    http.get('/base-data/colleges'),
+    http.get('/base-data/course-categories'),
+  ])
+  colleges.value = collegeRes.data
+  categories.value = categoryRes.data
   await load()
 })
 </script>
@@ -174,7 +242,10 @@ onMounted(async () => {
         <h2>课程库</h2>
         <p>通识课程由校级统筹，专业课与实践课由开课学院维护，统一供培养方案与教学任务引用。</p>
       </div>
-      <el-button v-if="canManage" type="primary" :icon="Plus" @click="openCreate">新增课程</el-button>
+      <div class="page-actions">
+        <el-button :icon="Download" @click="exportRows">导出结果</el-button>
+        <el-button v-if="canManage" type="primary" :icon="Plus" @click="openCreate">新增课程</el-button>
+      </div>
     </section>
 
     <section class="course-ledger">
@@ -202,6 +273,9 @@ onMounted(async () => {
         <el-select v-model="query.collegeId" clearable placeholder="全部开课学院">
           <el-option v-for="item in colleges" :key="item.id" :label="item.name" :value="item.id" />
         </el-select>
+        <el-select v-model="query.categoryId" clearable placeholder="全部课程分类">
+          <el-option v-for="item in categories" :key="item.id" :label="item.name" :value="item.id" />
+        </el-select>
         <el-select v-model="query.nature" clearable placeholder="全部课程性质">
           <el-option v-for="(label, value) in natureLabels" :key="value" :label="label" :value="value" />
         </el-select>
@@ -211,6 +285,20 @@ onMounted(async () => {
         </el-select>
         <el-button type="primary" @click="query.page = 1; load()">查询</el-button>
         <el-button :icon="Refresh" @click="resetFilters">重置</el-button>
+      </div>
+      <div class="table-toolbar">
+        <template v-if="canManage">
+          <el-button :icon="Document" @click="downloadTemplate">下载模板</el-button>
+          <el-button :icon="Upload" :loading="importing" @click="chooseImportFile">Excel 导入</el-button>
+          <input
+            ref="importInput"
+            class="visually-hidden"
+            type="file"
+            accept=".xlsx"
+            @change="handleImport"
+          />
+        </template>
+        <span>当前筛选条件会原样用于 Excel 导出 · 共 {{ total }} 门</span>
       </div>
 
       <el-table v-loading="loading" :data="rows" class="data-table course-table">
@@ -226,6 +314,11 @@ onMounted(async () => {
           </template>
         </el-table-column>
         <el-table-column prop="collegeName" label="开课学院" min-width="145" />
+        <el-table-column label="课程分类" width="105">
+          <template #default="{ row }">
+            <span class="course-category">{{ row.categoryName || '未分类' }}</span>
+          </template>
+        </el-table-column>
         <el-table-column label="性质" width="105">
           <template #default="{ row }">{{ natureLabels[row.nature] }}</template>
         </el-table-column>
@@ -279,11 +372,27 @@ onMounted(async () => {
               <el-option v-for="item in formColleges" :key="item.id" :label="item.name" :value="item.id" />
             </el-select>
           </el-form-item>
+          <el-form-item label="课程分类" required>
+            <el-select v-model="form.courseCategoryId" filterable>
+              <el-option
+                v-for="item in categories.filter((category) => category.isEnabled)"
+                :key="item.id"
+                :label="item.name"
+                :value="item.id"
+              />
+            </el-select>
+          </el-form-item>
+        </div>
+        <div class="form-grid">
           <el-form-item label="课程性质">
             <el-select v-model="form.nature">
               <el-option v-for="(label, value) in collegeNatureLabels" :key="value" :label="label" :value="value" />
             </el-select>
           </el-form-item>
+          <div class="taxonomy-note">
+            <b>两个维度</b>
+            <span>分类表示教学领域，性质决定课程在培养方案中的管理方式。</span>
+          </div>
         </div>
         <div class="form-grid three">
           <el-form-item label="学分"><el-input-number v-model="form.credits" :min="0.1" :max="99" :step="0.5" /></el-form-item>

@@ -6,7 +6,7 @@ import http, { apiErrorMessage } from '../api/http'
 import { downloadApiFile, importExcel } from '../api/excel'
 import { useAuthStore } from '../stores/auth'
 
-type Kind = 'campuses' | 'colleges' | 'majors' | 'classes' | 'terms' | 'buildings' | 'classrooms'
+type Kind = 'campuses' | 'colleges' | 'majors' | 'classes' | 'terms' | 'buildings' | 'classrooms' | 'course-categories'
 interface Row { id: string; code: string; name: string; isEnabled: boolean; [key: string]: unknown }
 
 const allTabs: { key: Kind; label: string; hint: string }[] = [
@@ -17,6 +17,7 @@ const allTabs: { key: Kind; label: string; hint: string }[] = [
   { key: 'terms', label: '学期', hint: '教学运行时间轴' },
   { key: 'buildings', label: '教学楼', hint: '校区内教学建筑' },
   { key: 'classrooms', label: '教室', hint: '可排课教学空间' },
+  { key: 'course-categories', label: '课程分类', hint: '课程所属教学领域' },
 ]
 
 const auth = useAuthStore()
@@ -39,6 +40,12 @@ const groups = {
     kicker: 'TEACHING FACILITIES',
     description: '按校区和教学楼维护可用于排课的教室资源。',
     kinds: ['buildings', 'classrooms'] as Kind[],
+  },
+  'course-categories': {
+    title: '课程分类',
+    kicker: 'COURSE TAXONOMY',
+    description: '统一维护基础课、美育、德育、创新创业等课程教学领域。课程性质与课程分类相互独立。',
+    kinds: ['course-categories'] as Kind[],
   },
 }
 const group = computed(() => {

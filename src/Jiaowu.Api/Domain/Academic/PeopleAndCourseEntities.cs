@@ -40,6 +40,8 @@ public sealed class Course : CatalogEntity
 {
     public Guid CollegeId { get; set; }
     public College? College { get; set; }
+    public Guid? CourseCategoryId { get; set; }
+    public CourseCategory? CourseCategory { get; set; }
     public string? EnglishName { get; set; }
     public decimal Credits { get; set; }
     public int TotalHours { get; set; }
@@ -48,6 +50,10 @@ public sealed class Course : CatalogEntity
     public CourseNature Nature { get; set; }
     public AssessmentMethod AssessmentMethod { get; set; }
     public string? Description { get; set; }
+}
+
+public sealed class CourseCategory : CatalogEntity
+{
 }
 
 public enum Gender

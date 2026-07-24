@@ -168,6 +168,9 @@ public sealed class CurriculumPlansController(
                                 course.Course.Credits,
                                 course.Course.TotalHours,
                                 course.Course.Nature,
+                                CategoryName = course.Course.CourseCategory != null
+                                    ? course.Course.CourseCategory.Name
+                                    : null,
                                 course.RecommendedSemester,
                                 course.Type,
                                 course.Notes

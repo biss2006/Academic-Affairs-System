@@ -53,6 +53,15 @@ const router = createRouter({
           },
         },
         {
+          path: 'base-data/course-categories',
+          name: 'course-category-data',
+          component: () => import('../views/BaseDataView.vue'),
+          meta: {
+            roles: ['SuperAdmin', 'AcademicAdmin'],
+            baseGroup: 'course-categories',
+          },
+        },
+        {
           path: 'personnel',
           redirect: '/teachers',
         },
