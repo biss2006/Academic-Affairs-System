@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { EditPen, Plus, Search } from '@element-plus/icons-vue'
+import {
+  Document, Download, EditPen, Key, Plus, Search, Upload,
+} from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
+import { downloadApiFile, importExcel } from '../api/excel'
 
 interface UserRow {
   id: string; userName: string; displayName: string; staffNumber?: string
@@ -14,13 +17,18 @@ const users = ref<UserRow[]>([])
 const roles = ref<Role[]>([])
 const colleges = ref<any[]>([])
 const loading = ref(false)
+const importing = ref(false)
+const fileInput = ref<HTMLInputElement>()
 const dialogVisible = ref(false)
 const roleDialogVisible = ref(false)
+const passwordDialogVisible = ref(false)
 const editingUser = ref<UserRow | null>(null)
+const passwordUser = ref<UserRow | null>(null)
 const editingRoles = ref<string[]>([])
 const editingStaffNumber = ref('')
 const editingCollegeId = ref<string>()
 const keyword = ref('')
+const passwordForm = reactive({ newPassword: '', confirmPassword: '' })
 const form = reactive({
   userName: '', displayName: '', password: '', staffNumber: '',
   collegeId: undefined as string | undefined, roles: [] as string[],
@@ -48,6 +56,15 @@ const editingScope = computed(() => {
   )
   return scopeNames[effective]
 })
+const filteredUsers = computed(() => {
+  const value = keyword.value.trim().toLowerCase()
+  if (!value) return users.value
+  return users.value.filter((user) =>
+    [user.userName, user.displayName, user.staffNumber, ...user.roles]
+      .filter(Boolean)
+      .some((item) => String(item).toLowerCase().includes(value)),
+  )
+})
 
 async function load() {
   loading.value = true
@@ -58,8 +75,48 @@ async function load() {
     users.value = userRes.data
     roles.value = roleRes.data
     colleges.value = collegeRes.data
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
   } finally {
     loading.value = false
+  }
+}
+
+async function downloadTemplate() {
+  try {
+    await downloadApiFile('/users/template', '用户与权限导入模板.xlsx')
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  }
+}
+
+async function exportRows() {
+  try {
+    await downloadApiFile('/users/export', '用户与权限.xlsx')
+    ElMessage.success('用户与权限已导出')
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  }
+}
+
+function chooseImportFile() {
+  fileInput.value?.click()
+}
+
+async function handleImport(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  importing.value = true
+  try {
+    const { data } = await importExcel('/users/import', file)
+    ElMessage.success(`导入完成：新增 ${data.created} 个，更新 ${data.updated} 个`)
+    await load()
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  } finally {
+    importing.value = false
   }
 }
 
@@ -116,6 +173,33 @@ async function saveRoles() {
   }
 }
 
+function openPasswordReset(row: any) {
+  passwordUser.value = row
+  Object.assign(passwordForm, { newPassword: '', confirmPassword: '' })
+  passwordDialogVisible.value = true
+}
+
+async function resetPassword() {
+  if (!passwordUser.value) return
+  if (passwordForm.newPassword.length < 8) {
+    ElMessage.warning('新密码至少需要 8 位。')
+    return
+  }
+  if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+    ElMessage.warning('两次输入的密码不一致。')
+    return
+  }
+  try {
+    await http.put(`/users/${passwordUser.value.id}/password`, {
+      newPassword: passwordForm.newPassword,
+    })
+    ElMessage.success(`已重置 ${passwordUser.value.displayName} 的密码`)
+    passwordDialogVisible.value = false
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -133,11 +217,21 @@ onMounted(load)
     <section class="data-card">
       <div class="table-toolbar">
         <el-input v-model="keyword" :prefix-icon="Search" clearable placeholder="搜索账号、姓名或工号" />
-        <span>共 {{ users.length }} 个账号</span>
+        <el-button :icon="Document" @click="downloadTemplate">下载模板</el-button>
+        <el-button :icon="Upload" :loading="importing" @click="chooseImportFile">Excel 导入</el-button>
+        <el-button :icon="Download" @click="exportRows">导出全部</el-button>
+        <input
+          ref="fileInput"
+          class="visually-hidden"
+          type="file"
+          accept=".xlsx"
+          @change="handleImport"
+        />
+        <span>共 {{ filteredUsers.length }} / {{ users.length }} 个账号</span>
       </div>
       <el-table
         v-loading="loading"
-        :data="users.filter((x) => !keyword || `${x.userName}${x.displayName}${x.staffNumber}`.includes(keyword))"
+        :data="filteredUsers"
       >
         <el-table-column prop="userName" label="账号" min-width="130" />
         <el-table-column prop="displayName" label="姓名" min-width="120" />
@@ -155,10 +249,13 @@ onMounted(load)
         <el-table-column label="状态" width="90">
           <template #default="{ row }"><span class="table-status" :class="{ off: !row.isEnabled }">{{ row.isEnabled ? '启用' : '停用' }}</span></template>
         </el-table-column>
-        <el-table-column label="操作" width="175">
+        <el-table-column label="操作" width="250" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" :icon="EditPen" @click="openRoleEditor(row)">
               调整角色
+            </el-button>
+            <el-button link type="primary" :icon="Key" @click="openPasswordReset(row)">
+              重置密码
             </el-button>
             <el-button link :type="row.isEnabled ? 'danger' : 'primary'" @click="setStatus(row)">
               {{ row.isEnabled ? '停用' : '启用' }}
@@ -192,6 +289,36 @@ onMounted(load)
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" @click="create">创建账号</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="passwordDialogVisible" title="重置密码" width="460px">
+      <div v-if="passwordUser" class="role-editor-summary">
+        <strong>{{ passwordUser.displayName }}</strong>
+        <span>{{ passwordUser.userName }}</span>
+      </div>
+      <el-alert
+        :closable="false"
+        type="warning"
+        show-icon
+        title="保存后旧密码立即失效，请通过安全渠道通知本人。"
+      />
+      <el-form label-position="top" class="entity-form password-reset-form">
+        <el-form-item label="新密码" required>
+          <el-input v-model="passwordForm.newPassword" type="password" show-password />
+        </el-form-item>
+        <el-form-item label="再次输入新密码" required>
+          <el-input
+            v-model="passwordForm.confirmPassword"
+            type="password"
+            show-password
+            @keyup.enter="resetPassword"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="passwordDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="resetPassword">确认重置</el-button>
       </template>
     </el-dialog>
 

@@ -23,16 +23,55 @@ const router = createRouter({
         },
         {
           path: 'base-data',
-          name: 'base-data',
+          redirect: '/base-data/organization',
+        },
+        {
+          path: 'base-data/organization',
+          name: 'organization-data',
           component: () => import('../views/BaseDataView.vue'),
-          meta: { roles: ['SuperAdmin', 'AcademicAdmin'] },
+          meta: {
+            roles: ['SuperAdmin', 'AcademicAdmin'],
+            baseGroup: 'organization',
+          },
+        },
+        {
+          path: 'base-data/terms',
+          name: 'term-data',
+          component: () => import('../views/BaseDataView.vue'),
+          meta: {
+            roles: ['SuperAdmin', 'AcademicAdmin'],
+            baseGroup: 'terms',
+          },
+        },
+        {
+          path: 'base-data/facilities',
+          name: 'facility-data',
+          component: () => import('../views/BaseDataView.vue'),
+          meta: {
+            roles: ['SuperAdmin', 'AcademicAdmin'],
+            baseGroup: 'facilities',
+          },
         },
         {
           path: 'personnel',
-          name: 'personnel',
+          redirect: '/teachers',
+        },
+        {
+          path: 'teachers',
+          name: 'teachers',
           component: () => import('../views/PersonnelView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor'],
+            registry: 'teachers',
+          },
+        },
+        {
+          path: 'students',
+          name: 'students',
+          component: () => import('../views/PersonnelView.vue'),
+          meta: {
+            roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor'],
+            registry: 'students',
           },
         },
         {

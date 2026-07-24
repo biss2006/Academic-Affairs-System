@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
-import { Plus, Refresh, Search } from '@element-plus/icons-vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { Document, Download, Plus, Refresh, Search, Upload } from '@element-plus/icons-vue'
+import { useRoute } from 'vue-router'
 import http, { apiErrorMessage } from '../api/http'
+import { downloadApiFile, importExcel } from '../api/excel'
 import { useAuthStore } from '../stores/auth'
 
 type Kind = 'campuses' | 'colleges' | 'majors' | 'classes' | 'terms' | 'buildings' | 'classrooms'
 interface Row { id: string; code: string; name: string; isEnabled: boolean; [key: string]: unknown }
 
-const tabs: { key: Kind; label: string; hint: string }[] = [
+const allTabs: { key: Kind; label: string; hint: string }[] = [
   { key: 'campuses', label: '校区', hint: '学校的物理校区' },
   { key: 'colleges', label: '学院', hint: '教学组织单位' },
   { key: 'majors', label: '专业', hint: '专业与授予学位' },
@@ -18,9 +20,39 @@ const tabs: { key: Kind; label: string; hint: string }[] = [
 ]
 
 const auth = useAuthStore()
-const active = ref<Kind>('campuses')
+const route = useRoute()
+const groups = {
+  organization: {
+    title: '组织机构',
+    kicker: 'ORGANIZATION DIRECTORY',
+    description: '维护校区、学院、专业与行政班的稳定组织层级。',
+    kinds: ['campuses', 'colleges', 'majors', 'classes'] as Kind[],
+  },
+  terms: {
+    title: '学年学期',
+    kicker: 'ACADEMIC CALENDAR',
+    description: '集中维护教学年度、学期边界与当前运行学期。',
+    kinds: ['terms'] as Kind[],
+  },
+  facilities: {
+    title: '教学场所',
+    kicker: 'TEACHING FACILITIES',
+    description: '按校区和教学楼维护可用于排课的教室资源。',
+    kinds: ['buildings', 'classrooms'] as Kind[],
+  },
+}
+const group = computed(() => {
+  const key = String(route.meta.baseGroup ?? 'organization') as keyof typeof groups
+  return groups[key] ?? groups.organization
+})
+const tabs = computed(() =>
+  allTabs.filter((tab) => group.value.kinds.includes(tab.key)),
+)
+const active = ref<Kind>(group.value.kinds[0])
 const rows = ref<Row[]>([])
 const loading = ref(false)
+const importing = ref(false)
+const fileInput = ref<HTMLInputElement>()
 const dialogVisible = ref(false)
 const editingId = ref('')
 const keyword = ref('')
@@ -29,7 +61,7 @@ const references = reactive<Record<string, any[]>>({
 })
 const form = reactive<Record<string, any>>({})
 
-const title = computed(() => tabs.find((x) => x.key === active.value)?.label ?? '')
+const title = computed(() => tabs.value.find((x) => x.key === active.value)?.label ?? '')
 const canManage = computed(() =>
   auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin'].includes(role)) ?? false,
 )
@@ -81,6 +113,50 @@ async function changeTab() {
   await load()
 }
 
+async function downloadTemplate() {
+  try {
+    await downloadApiFile(
+      `/base-data/${active.value}/template`,
+      `${title.value}导入模板.xlsx`,
+    )
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  }
+}
+
+async function exportRows() {
+  try {
+    await downloadApiFile(
+      `/base-data/${active.value}/export`,
+      `${title.value}.xlsx`,
+    )
+    ElMessage.success(`${title.value}已导出`)
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  }
+}
+
+function chooseImportFile() {
+  fileInput.value?.click()
+}
+
+async function handleImport(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  importing.value = true
+  try {
+    const { data } = await importExcel(`/base-data/${active.value}/import`, file)
+    ElMessage.success(`导入完成：新增 ${data.created} 条，更新 ${data.updated} 条`)
+    await Promise.all([load(), loadReferences()])
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  } finally {
+    importing.value = false
+  }
+}
+
 function openCreate() {
   editingId.value = ''
   resetForm()
@@ -130,21 +206,39 @@ async function remove(row: any) {
 onMounted(async () => {
   await Promise.all([load(), loadReferences()])
 })
+
+watch(
+  () => route.meta.baseGroup,
+  async () => {
+    active.value = group.value.kinds[0]
+    keyword.value = ''
+    await load()
+  },
+)
 </script>
 
 <template>
   <div class="page-stack">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">MASTER DATA</span>
-        <h2>基础数据</h2>
-        <p>先建立稳定的组织与教学资源编码，后续业务均从这里引用。</p>
+        <span class="section-kicker">{{ group.kicker }}</span>
+        <h2>{{ group.title }}</h2>
+        <p>{{ group.description }}</p>
       </div>
-      <el-button v-if="canManage" type="primary" :icon="Plus" @click="openCreate">新增{{ title }}</el-button>
+      <div class="page-actions">
+        <el-button v-if="canManage" type="primary" :icon="Plus" @click="openCreate">
+          新增{{ title }}
+        </el-button>
+      </div>
     </section>
 
     <section class="data-card">
-      <nav class="data-tabs" aria-label="基础数据分类">
+      <nav
+        v-if="tabs.length > 1"
+        class="data-tabs"
+        :style="{ '--tab-count': tabs.length }"
+        aria-label="基础数据分类"
+      >
         <button
           v-for="tab in tabs"
           :key="tab.key"
@@ -160,6 +254,18 @@ onMounted(async () => {
       <div class="table-toolbar">
         <el-input v-model="keyword" :prefix-icon="Search" clearable placeholder="搜索编码、名称或所属单位" />
         <el-button :icon="Refresh" @click="load">刷新</el-button>
+        <template v-if="canManage">
+          <el-button :icon="Document" @click="downloadTemplate">下载模板</el-button>
+          <el-button :icon="Upload" :loading="importing" @click="chooseImportFile">Excel 导入</el-button>
+          <el-button :icon="Download" @click="exportRows">导出结果</el-button>
+          <input
+            ref="fileInput"
+            class="visually-hidden"
+            type="file"
+            accept=".xlsx"
+            @change="handleImport"
+          />
+        </template>
         <span>共 {{ filteredRows.length }} 条</span>
       </div>
 

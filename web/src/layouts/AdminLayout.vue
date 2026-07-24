@@ -49,11 +49,23 @@ const navigationGroups = computed<NavigationGroup[]>(() => [
     items: [
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin']),
-        { path: '/base-data', label: '基础数据' },
+        { path: '/base-data/organization', label: '组织机构' },
+      ),
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin']),
+        { path: '/base-data/terms', label: '学年学期' },
+      ),
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin']),
+        { path: '/base-data/facilities', label: '教学场所' },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor']),
-        { path: '/personnel', label: '人员档案' },
+        { path: '/teachers', label: '教师档案' },
+      ),
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor']),
+        { path: '/students', label: '学生档案' },
       ),
       ...whenVisible(auth.isSuperAdmin, { path: '/users', label: '用户与权限' }),
     ],
