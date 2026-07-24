@@ -99,4 +99,102 @@ public sealed class DataScopeTests
             Guid.NewGuid(),
             CourseNature.GeneralRequired));
     }
+
+    [Theory]
+    [InlineData(CourseNature.MajorRequired, true)]
+    [InlineData(CourseNature.MajorElective, true)]
+    [InlineData(CourseNature.Practice, true)]
+    [InlineData(CourseNature.GeneralRequired, false)]
+    [InlineData(CourseNature.GeneralElective, false)]
+    public void CollegeAdmin_Manages_Own_Professional_TeachingTasks(
+        CourseNature nature,
+        bool expected)
+    {
+        var collegeId = Guid.NewGuid();
+        var scope = new CurrentUserScope(
+            Guid.NewGuid(),
+            "学院教务",
+            collegeId,
+            DataScope.College,
+            new HashSet<string>([SystemRoles.CollegeAdmin]));
+
+        Assert.Equal(
+            expected,
+            TeachingTaskMaintenancePolicy.CanManage(scope, collegeId, nature));
+        Assert.False(TeachingTaskMaintenancePolicy.CanManage(
+            scope,
+            Guid.NewGuid(),
+            nature));
+    }
+
+    [Theory]
+    [InlineData(CourseNature.GeneralRequired, true)]
+    [InlineData(CourseNature.GeneralElective, true)]
+    [InlineData(CourseNature.MajorRequired, false)]
+    [InlineData(CourseNature.MajorElective, false)]
+    [InlineData(CourseNature.Practice, false)]
+    public void AcademicAdmin_Manages_Public_Not_Professional_TeachingTasks(
+        CourseNature nature,
+        bool expected)
+    {
+        var scope = new CurrentUserScope(
+            Guid.NewGuid(),
+            "校级教务",
+            null,
+            DataScope.All,
+            new HashSet<string>([SystemRoles.AcademicAdmin]));
+
+        Assert.Equal(
+            expected,
+            TeachingTaskMaintenancePolicy.CanManage(
+                scope,
+                Guid.NewGuid(),
+                nature));
+    }
+
+    [Theory]
+    [InlineData(CourseNature.GeneralRequired)]
+    [InlineData(CourseNature.MajorRequired)]
+    [InlineData(CourseNature.Practice)]
+    public void SuperAdmin_Can_Override_TeachingTask_Responsibility(
+        CourseNature nature)
+    {
+        var scope = new CurrentUserScope(
+            Guid.NewGuid(),
+            "超级管理员",
+            null,
+            DataScope.All,
+            new HashSet<string>([SystemRoles.SuperAdmin]));
+
+        Assert.True(TeachingTaskMaintenancePolicy.CanManage(
+            scope,
+            Guid.NewGuid(),
+            nature));
+    }
+
+    [Fact]
+    public void Combined_School_And_College_Roles_Keep_Both_Responsibilities()
+    {
+        var collegeId = Guid.NewGuid();
+        var scope = new CurrentUserScope(
+            Guid.NewGuid(),
+            "校院兼岗教务",
+            collegeId,
+            DataScope.All,
+            new HashSet<string>(
+                [SystemRoles.AcademicAdmin, SystemRoles.CollegeAdmin]));
+
+        Assert.True(TeachingTaskMaintenancePolicy.CanManage(
+            scope,
+            Guid.NewGuid(),
+            CourseNature.GeneralRequired));
+        Assert.True(TeachingTaskMaintenancePolicy.CanManage(
+            scope,
+            collegeId,
+            CourseNature.MajorRequired));
+        Assert.False(TeachingTaskMaintenancePolicy.CanManage(
+            scope,
+            Guid.NewGuid(),
+            CourseNature.MajorRequired));
+    }
 }
