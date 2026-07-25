@@ -276,6 +276,7 @@ button { cursor: pointer; }
 .plan-detail-head p { margin: 0; color: var(--muted); font-size: 11px; }
 .plan-actions { display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: flex-end; gap: 7px; }
 .plan-actions .el-button + .el-button { margin-left: 0; }
+.published-edit-notice { margin-top: 16px; border-radius: 0; }
 .plan-metrics { margin: 18px 0; display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); }
 .plan-metrics > div { padding: 15px 17px; border-right: 1px solid var(--line); }
 .plan-metrics > div:last-child { border-right: none; }
