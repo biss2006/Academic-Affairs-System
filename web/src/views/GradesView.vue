@@ -4,12 +4,15 @@ import {
   Check,
   Delete,
   DocumentChecked,
+  Download,
   EditPen,
   Plus,
   Promotion,
   Refresh,
+  Upload,
 } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
+import { downloadApiFile, importExcel } from '../api/excel'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
@@ -227,6 +230,37 @@ async function submitSheet() {
     await load()
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
+  }
+}
+
+const importFileInput = ref<HTMLInputElement>()
+
+function downloadTemplate() {
+  downloadApiFile(
+    `/grades/sheets/${detail.value.id}/template`,
+    '成绩导入模板.xlsx',
+  )
+}
+
+function chooseImportFile() {
+  importFileInput.value?.click()
+}
+
+async function handleImport(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  try {
+    const result = await importExcel(
+      `/grades/sheets/${detail.value.id}/import`,
+      file,
+    )
+    ElMessage.success(`导入完成：已更新 ${result.data.updated} 条成绩记录`)
+    await selectTask(selectedTask.value)
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  } finally {
+    input.value = ''
   }
 }
 
@@ -531,6 +565,8 @@ onMounted(async () => {
               </el-table>
             </div>
 
+            <input ref="importFileInput" type="file" accept=".xlsx" style="display:none" @change="handleImport" />
+
             <footer class="grade-actions">
               <div class="workflow-status">
                 <span>{{ statusMeta[detail.status]?.icon }} {{ statusLabels[detail.status] }}</span>
@@ -540,6 +576,8 @@ onMounted(async () => {
                 </small>
               </div>
               <div class="grade-actions-buttons">
+                <el-button v-if="detail.canEdit" :icon="Download" @click="downloadTemplate">下载模板</el-button>
+                <el-button v-if="detail.canEdit" :icon="Upload" @click="chooseImportFile">Excel导入</el-button>
                 <el-button v-if="detail.canEdit" :icon="EditPen" @click="saveRecords">保存成绩</el-button>
                 <el-button v-if="detail.canEdit" type="primary" :icon="Promotion" @click="submitSheet">提交审核</el-button>
                 <el-button v-if="detail.canReview" type="danger" plain @click="openReturn">退回修改</el-button>
