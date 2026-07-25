@@ -15,7 +15,45 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using System.Threading.RateLimiting;
 
+var migrateOnly = args.Contains("--migrate-only", StringComparer.OrdinalIgnoreCase);
+var seedDemoData = args.Contains("--seed-demo-data", StringComparer.OrdinalIgnoreCase);
+var confirmProductionDemoData = args.Contains(
+    "--confirm-production-demo-data",
+    StringComparer.OrdinalIgnoreCase);
+
+if (migrateOnly && seedDemoData)
+{
+    Console.Error.WriteLine(
+        "--migrate-only 与 --seed-demo-data 不能同时使用。请先迁移，再单独插入演示数据。");
+    Environment.ExitCode = 2;
+    return;
+}
+
+if (seedDemoData && !confirmProductionDemoData)
+{
+    Console.Error.WriteLine(
+        "插入生产演示数据必须同时传入 --confirm-production-demo-data。");
+    Environment.ExitCode = 2;
+    return;
+}
+
+if (confirmProductionDemoData && !seedDemoData)
+{
+    Console.Error.WriteLine(
+        "--confirm-production-demo-data 只能与 --seed-demo-data 同时使用。");
+    Environment.ExitCode = 2;
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
+
+if (seedDemoData && builder.Environment.IsDevelopment())
+{
+    Console.Error.WriteLine(
+        "--seed-demo-data 仅用于独立的非 Development 演示环境数据库。");
+    Environment.ExitCode = 2;
+    return;
+}
 
 var databaseOptions = builder.Configuration
     .GetSection(DatabaseOptions.SectionName)
@@ -114,6 +152,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<ICurrentUserDataScope, CurrentUserDataScope>();
 builder.Services.AddScoped<DatabaseInitializer>();
+builder.Services.AddScoped<DemoDataSeeder>();
 builder.Services.AddScoped<DevelopmentSqliteMigrator>();
 builder.Services.AddScoped<TimetableDataService>();
 builder.Services.AddScoped<AutomaticScheduleGenerator>();
@@ -305,11 +344,16 @@ app.MapFallback(async context =>
 using (var scope = app.Services.CreateScope())
 {
     await scope.ServiceProvider.GetRequiredService<DatabaseInitializer>()
-        .InitializeAsync(
-            args.Contains("--migrate-only", StringComparer.OrdinalIgnoreCase));
+        .InitializeAsync(migrateOnly);
+
+    if (seedDemoData)
+    {
+        await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>()
+            .SeedAsync();
+    }
 }
 
-if (args.Contains("--migrate-only", StringComparer.OrdinalIgnoreCase))
+if (migrateOnly || seedDemoData)
 {
     return;
 }
