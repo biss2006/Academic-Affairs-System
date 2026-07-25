@@ -1,20 +1,85 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { Document, Download } from '@element-plus/icons-vue'
 import { useRoute } from 'vue-router'
 import http, { apiErrorMessage } from '../api/http'
+import { downloadApiFile } from '../api/excel'
+import { useAuthStore } from '../stores/auth'
 
 const route = useRoute()
+const auth = useAuthStore()
 const isMine = computed(() => route.meta.mine === true)
 const isPublic = computed(() => route.meta.public === true)
+const isManager = computed(() =>
+  !isMine.value &&
+  !isPublic.value &&
+  (auth.user?.roles.some((role) =>
+    ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Leader'].includes(role)) ?? false),
+)
 const loading = ref(false)
+const exportingPdf = ref(false)
 const terms = ref<any[]>([])
+const colleges = ref<any[]>([])
+const majors = ref<any[]>([])
 const classes = ref<any[]>([])
+const teachers = ref<any[]>([])
+const campuses = ref<any[]>([])
+const buildings = ref<any[]>([])
+const classrooms = ref<any[]>([])
+const plans = ref<any[]>([])
 const termId = ref('')
+const planId = ref('')
+const resourceType = ref<'Class' | 'Teacher' | 'Classroom'>('Class')
+const grade = ref<number | undefined>()
+const collegeId = ref('')
+const majorId = ref('')
 const classId = ref('')
+const teacherId = ref('')
+const campusId = ref('')
+const buildingId = ref('')
+const classroomId = ref('')
 const timetable = ref<any | null>(null)
+const viewMode = ref<'week' | 'day'>('week')
+const selectedDay = ref(1)
+const exportArea = ref<HTMLElement | null>(null)
 const weekdays = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日']
 const patternLabels: Record<string, string> = { All: '每周', Odd: '单周', Even: '双周' }
+const planStatusLabels: Record<string, string> = {
+  Draft: '草稿',
+  Published: '已发布',
+  Archived: '已归档',
+}
 
+const grades = computed(() =>
+  [...new Set(classes.value.map((item) => item.grade))].sort((a, b) => b - a),
+)
+const filteredMajors = computed(() =>
+  majors.value.filter((item) => !collegeId.value || item.collegeId === collegeId.value),
+)
+const filteredClasses = computed(() =>
+  classes.value.filter((item) =>
+    (!grade.value || item.grade === grade.value) &&
+    (!collegeId.value || item.collegeId === collegeId.value) &&
+    (!majorId.value || item.majorId === majorId.value),
+  ),
+)
+const filteredTeachers = computed(() =>
+  teachers.value.filter((item) => !collegeId.value || item.collegeId === collegeId.value),
+)
+const filteredBuildings = computed(() =>
+  buildings.value.filter((item) => !campusId.value || item.campusId === campusId.value),
+)
+const filteredClassrooms = computed(() =>
+  classrooms.value.filter((item) =>
+    (!campusId.value || item.campusId === campusId.value) &&
+    (!buildingId.value || item.buildingId === buildingId.value),
+  ),
+)
+const selectedResourceId = computed(() => {
+  if (resourceType.value === 'Teacher') return teacherId.value
+  if (resourceType.value === 'Classroom') return classroomId.value
+  return classId.value
+})
 const maxPeriods = computed(() => {
   const slotMaximum = Math.max(0, ...((timetable.value?.slots ?? []).map((x: any) => x.periodNumber)))
   const entryMaximum = Math.max(
@@ -23,11 +88,13 @@ const maxPeriods = computed(() => {
   )
   return Math.max(8, slotMaximum, entryMaximum)
 })
-
 const slotMap = computed<Map<number, any>>(() =>
   new Map<number, any>(
     (timetable.value?.slots ?? []).map((item: any) => [item.periodNumber, item]),
   ),
+)
+const dayEntries = computed(() =>
+  (timetable.value?.entries ?? []).filter((entry: any) => entry.dayOfWeek === selectedDay.value),
 )
 
 function formatTime(value: string) {
@@ -50,27 +117,132 @@ function location(entry: any) {
   return [entry.campusName, entry.buildingName, entry.classroomName].filter(Boolean).join(' · ')
 }
 
-async function loadOptions() {
+function dayEntriesAt(period: number) {
+  return dayEntries.value.filter((entry: any) => entry.startPeriod === period)
+}
+
+function setClassFilters(item: any) {
+  if (!item) return
+  grade.value = item.grade
+  collegeId.value = item.collegeId
+  majorId.value = item.majorId
+}
+
+async function loadPublicOptions() {
   const { data } = await http.get('/timetables/options')
   terms.value = data.terms
+  colleges.value = data.colleges
+  majors.value = data.majors
   classes.value = data.classes
   termId.value = data.terms.find((item: any) => item.isCurrent)?.id
     ?? data.terms.find((item: any) => item.hasPublishedTimetable)?.id
     ?? data.terms[0]?.id
     ?? ''
-  classId.value = data.classes.find((item: any) => item.hasPublishedTimetable)?.id
-    ?? data.classes[0]?.id
-    ?? ''
+  const initialClass = data.classes.find((item: any) => item.hasPublishedTimetable)
+    ?? data.classes[0]
+  classId.value = initialClass?.id ?? ''
+  setClassFilters(initialClass)
+}
+
+async function loadManagementOptions() {
+  if (!isManager.value || !termId.value) return
+  const { data } = await http.get('/timetables/management/options', {
+    params: { academicTermId: termId.value },
+  })
+  plans.value = data.plans
+  colleges.value = data.colleges
+  majors.value = data.majors
+  classes.value = data.classes
+  teachers.value = data.teachers
+  campuses.value = data.campuses
+  buildings.value = data.buildings
+  classrooms.value = data.classrooms
+  if (!data.plans.some((item: any) => item.id === planId.value)) {
+    planId.value = data.plans.find((item: any) => item.status === 'Published')?.id
+      ?? data.plans[0]?.id
+      ?? ''
+  }
+  if (!data.classes.some((item: any) => item.id === classId.value)) {
+    classId.value = data.classes[0]?.id ?? ''
+    setClassFilters(data.classes[0])
+  }
+  if (!data.teachers.some((item: any) => item.id === teacherId.value)) {
+    teacherId.value = data.teachers[0]?.id ?? ''
+  }
+  if (!data.classrooms.some((item: any) => item.id === classroomId.value)) {
+    classroomId.value = data.classrooms[0]?.id ?? ''
+  }
+}
+
+async function onTermChanged() {
+  if (isManager.value) await loadManagementOptions()
+  await loadTimetable()
+}
+
+function onGradeChanged() {
+  classId.value = ''
+}
+
+function onCollegeChanged() {
+  majorId.value = ''
+  classId.value = ''
+  teacherId.value = ''
+}
+
+function onMajorChanged() {
+  classId.value = ''
+}
+
+function onCampusChanged() {
+  buildingId.value = ''
+  classroomId.value = ''
+}
+
+function onBuildingChanged() {
+  classroomId.value = ''
+}
+
+function onResourceTypeChanged() {
+  collegeId.value = ''
+  majorId.value = ''
+  grade.value = undefined
+  campusId.value = ''
+  buildingId.value = ''
+  if (resourceType.value === 'Class') {
+    classId.value = classes.value[0]?.id ?? ''
+    setClassFilters(classes.value[0])
+  } else if (resourceType.value === 'Teacher') {
+    teacherId.value = teachers.value[0]?.id ?? ''
+  } else {
+    classroomId.value = classrooms.value[0]?.id ?? ''
+  }
 }
 
 async function loadTimetable() {
-  if (!termId.value || (!isMine.value && !classId.value)) return
+  if (!termId.value || (!isMine.value && !selectedResourceId.value)) {
+    timetable.value = null
+    return
+  }
   loading.value = true
   try {
-    const url = isMine.value ? '/timetables/mine' : `/timetables/classes/${classId.value}`
-    timetable.value = (await http.get(url, {
-      params: { academicTermId: termId.value },
-    })).data
+    if (isMine.value) {
+      timetable.value = (await http.get('/timetables/mine', {
+        params: { academicTermId: termId.value },
+      })).data
+    } else if (isManager.value) {
+      timetable.value = (await http.get('/timetables/management/query', {
+        params: {
+          resourceType: resourceType.value,
+          resourceId: selectedResourceId.value,
+          academicTermId: termId.value,
+          schedulePlanId: planId.value || undefined,
+        },
+      })).data
+    } else {
+      timetable.value = (await http.get(`/timetables/classes/${classId.value}`, {
+        params: { academicTermId: termId.value },
+      })).data
+    }
   } catch (error) {
     timetable.value = null
     ElMessage.error(apiErrorMessage(error))
@@ -79,11 +251,78 @@ async function loadTimetable() {
   }
 }
 
-watch([termId, classId], loadTimetable)
+async function exportExcel() {
+  try {
+    if (isMine.value) {
+      await downloadApiFile(
+        `/timetables/mine/export.xlsx?academicTermId=${termId.value}`,
+        '我的课表.xlsx',
+      )
+    } else if (isManager.value) {
+      const query = new URLSearchParams({
+        resourceType: resourceType.value,
+        resourceId: selectedResourceId.value,
+        academicTermId: termId.value,
+      })
+      if (planId.value) query.set('schedulePlanId', planId.value)
+      await downloadApiFile(
+        `/timetables/management/export.xlsx?${query}`,
+        `${timetable.value?.subject?.name ?? '课表'}.xlsx`,
+      )
+    } else {
+      await downloadApiFile(
+        `/timetables/classes/${classId.value}/export.xlsx?academicTermId=${termId.value}`,
+        `${timetable.value?.subject?.name ?? '班级'}课表.xlsx`,
+      )
+    }
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  }
+}
+
+async function exportPdf() {
+  if (!exportArea.value || !timetable.value) return
+  exportingPdf.value = true
+  try {
+    await nextTick()
+    const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+      import('html2canvas'),
+      import('jspdf'),
+    ])
+    const canvas = await html2canvas(exportArea.value, {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: '#ffffff',
+    })
+    const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+    const pageWidth = 297
+    const pageHeight = 210
+    const imageHeight = canvas.height * pageWidth / canvas.width
+    const image = canvas.toDataURL('image/png')
+    let remaining = imageHeight
+    let position = 0
+    pdf.addImage(image, 'PNG', 0, position, pageWidth, imageHeight)
+    remaining -= pageHeight
+    while (remaining > 0) {
+      position = remaining - imageHeight
+      pdf.addPage()
+      pdf.addImage(image, 'PNG', 0, position, pageWidth, imageHeight)
+      remaining -= pageHeight
+    }
+    pdf.save(`${timetable.value.subject?.name ?? '课表'}-${timetable.value.term.name}.pdf`)
+  } catch (error) {
+    ElMessage.error(`PDF 导出失败：${apiErrorMessage(error)}`)
+  } finally {
+    exportingPdf.value = false
+  }
+}
+
+watch([classId, teacherId, classroomId, planId, resourceType], loadTimetable)
 
 onMounted(async () => {
   try {
-    await loadOptions()
+    await loadPublicOptions()
+    if (isManager.value) await loadManagementOptions()
     await loadTimetable()
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -100,41 +339,128 @@ onMounted(async () => {
 
     <section class="timetable-heading">
       <div>
-        <span class="section-kicker">{{ isMine ? 'MY TIMETABLE' : 'CLASS TIMETABLE' }}</span>
-        <h2>{{ isMine ? '我的课表' : '班级课表查询' }}</h2>
+        <span class="section-kicker">{{ isMine ? 'MY TIMETABLE' : isManager ? 'TIMETABLE CENTER' : 'CLASS TIMETABLE' }}</span>
+        <h2>{{ isMine ? '我的课表' : isManager ? '课表查询中心' : '班级课表查询' }}</h2>
         <p v-if="isMine">行政班课程与本人已选课程统一展示，仅采用教务处已发布课表。</p>
-        <p v-else>无需登录即可查询各行政班已正式发布的课程安排。</p>
+        <p v-else-if="isManager">查询班级、教师与场地课表，可切换草稿或正式发布版本。</p>
+        <p v-else>按年级、学院、专业和班级分类查询正式发布的课程安排。</p>
       </div>
       <div class="timetable-filters">
-        <el-select v-model="termId" filterable placeholder="选择学期">
+        <el-select v-model="termId" filterable placeholder="选择学期" @change="onTermChanged">
           <el-option
             v-for="term in terms"
             :key="term.id"
-            :label="`${term.name}${term.hasPublishedTimetable ? '' : '（未发布）'}`"
+            :label="`${term.name}${!isManager && !term.hasPublishedTimetable ? '（未发布）' : ''}`"
             :value="term.id"
           />
         </el-select>
-        <el-select
-          v-if="!isMine"
-          v-model="classId"
-          filterable
-          placeholder="选择行政班"
-        >
+        <el-select v-if="isManager" v-model="planId" placeholder="选择课表版本">
           <el-option
-            v-for="item in classes"
+            v-for="item in plans"
             :key="item.id"
-            :label="`${item.collegeName} · ${item.majorName} · ${item.name}`"
+            :label="`${item.version} · ${item.name} · ${planStatusLabels[item.status]}`"
             :value="item.id"
-          />
+          >
+            <span>{{ item.version }} · {{ item.name }}</span>
+            <el-tag
+              size="small"
+              :type="item.status === 'Published' ? 'success' : 'warning'"
+            >{{ planStatusLabels[item.status] }}</el-tag>
+          </el-option>
         </el-select>
       </div>
     </section>
 
+    <section v-if="!isMine" class="resource-filter-panel">
+      <div v-if="isManager" class="resource-type-tabs">
+        <el-radio-group v-model="resourceType" @change="onResourceTypeChanged">
+          <el-radio-button value="Class">班级课表</el-radio-button>
+          <el-radio-button value="Teacher">教师课表</el-radio-button>
+          <el-radio-button value="Classroom">场地课表</el-radio-button>
+        </el-radio-group>
+      </div>
+      <div v-if="resourceType === 'Class'" class="hierarchy-filters">
+        <el-select v-model="grade" clearable placeholder="全部年级" @change="onGradeChanged">
+          <el-option v-for="item in grades" :key="item" :label="`${item} 级`" :value="item" />
+        </el-select>
+        <el-select v-model="collegeId" clearable placeholder="全部学院" @change="onCollegeChanged">
+          <el-option v-for="item in colleges" :key="item.id" :label="item.name" :value="item.id" />
+        </el-select>
+        <el-select v-model="majorId" clearable placeholder="全部专业" @change="onMajorChanged">
+          <el-option v-for="item in filteredMajors" :key="item.id" :label="item.name" :value="item.id" />
+        </el-select>
+        <el-select v-model="classId" filterable placeholder="选择行政班">
+          <el-option
+            v-for="item in filteredClasses"
+            :key="item.id"
+            :label="`${item.code} · ${item.name}`"
+            :value="item.id"
+          />
+        </el-select>
+      </div>
+      <div v-else-if="resourceType === 'Teacher'" class="hierarchy-filters compact">
+        <el-select v-model="collegeId" clearable placeholder="全部学院" @change="onCollegeChanged">
+          <el-option v-for="item in colleges" :key="item.id" :label="item.name" :value="item.id" />
+        </el-select>
+        <el-select v-model="teacherId" filterable placeholder="选择教师">
+          <el-option
+            v-for="item in filteredTeachers"
+            :key="item.id"
+            :label="`${item.teacherNumber} · ${item.name}${item.title ? ` · ${item.title}` : ''}`"
+            :value="item.id"
+          />
+        </el-select>
+      </div>
+      <div v-else class="hierarchy-filters compact">
+        <el-select v-model="campusId" clearable placeholder="全部校区" @change="onCampusChanged">
+          <el-option v-for="item in campuses" :key="item.id" :label="item.name" :value="item.id" />
+        </el-select>
+        <el-select v-model="buildingId" clearable placeholder="全部教学楼" @change="onBuildingChanged">
+          <el-option v-for="item in filteredBuildings" :key="item.id" :label="item.name" :value="item.id" />
+        </el-select>
+        <el-select v-model="classroomId" filterable placeholder="选择教室">
+          <el-option
+            v-for="item in filteredClassrooms"
+            :key="item.id"
+            :label="`${item.buildingName} · ${item.name}（${item.capacity} 人）`"
+            :value="item.id"
+          />
+        </el-select>
+      </div>
+      <small>
+        当前可选：
+        {{ resourceType === 'Class' ? filteredClasses.length : resourceType === 'Teacher' ? filteredTeachers.length : filteredClassrooms.length }}
+        项
+      </small>
+    </section>
+
     <section v-loading="loading" class="timetable-sheet">
-      <div v-if="timetable" class="sheet-meta">
+      <div v-if="timetable" class="timetable-toolbar">
         <div>
-          <strong>{{ timetable.class.name }}</strong>
-          <span>{{ timetable.class.collegeName }} · {{ timetable.class.majorName }}</span>
+          <el-radio-group v-model="viewMode" size="small">
+            <el-radio-button value="week">周视图</el-radio-button>
+            <el-radio-button value="day">日视图</el-radio-button>
+          </el-radio-group>
+          <el-select v-if="viewMode === 'day'" v-model="selectedDay" size="small">
+            <el-option v-for="day in 7" :key="day" :label="weekdays[day]" :value="day" />
+          </el-select>
+        </div>
+        <div>
+          <el-button :icon="Download" @click="exportExcel">导出 Excel</el-button>
+          <el-button :icon="Document" :loading="exportingPdf" @click="exportPdf">导出 PDF</el-button>
+        </div>
+      </div>
+
+      <div v-if="timetable" ref="exportArea" class="timetable-export-area">
+      <div class="sheet-meta">
+        <div>
+          <strong>{{ timetable.subject.name }}</strong>
+          <span>
+            {{ timetable.subject.code }}
+            <template v-if="timetable.subject.collegeName"> · {{ timetable.subject.collegeName }}</template>
+            <template v-if="timetable.subject.majorName"> · {{ timetable.subject.majorName }}</template>
+            <template v-if="timetable.subject.description"> · {{ timetable.subject.description }}</template>
+          </span>
         </div>
         <div v-if="timetable.student">
           <strong>{{ timetable.student.name }}</strong>
@@ -142,7 +468,12 @@ onMounted(async () => {
         </div>
         <div>
           <strong>{{ timetable.term.name }}</strong>
-          <span v-if="timetable.plan">发布于 {{ new Date(timetable.plan.publishedAt).toLocaleString('zh-CN') }}</span>
+          <span v-if="timetable.plan">
+            {{ timetable.plan.version }} · {{ planStatusLabels[timetable.plan.status] }}
+            <template v-if="timetable.plan.publishedAt">
+              · 发布于 {{ new Date(timetable.plan.publishedAt).toLocaleString('zh-CN') }}
+            </template>
+          </span>
           <span v-else>本学期课表尚未发布</span>
         </div>
        </div>
@@ -168,7 +499,7 @@ onMounted(async () => {
         </div>
       </section>
 
-      <div v-if="timetable?.plan && timetable.entries.length" class="timetable-scroll">
+      <div v-if="viewMode === 'week' && timetable?.plan && timetable.entries.length" class="timetable-scroll">
         <div
           class="week-grid"
           :style="{ gridTemplateRows: `48px repeat(${maxPeriods}, 110px)` }"
@@ -202,10 +533,34 @@ onMounted(async () => {
           </article>
         </div>
       </div>
+      <div v-else-if="viewMode === 'day' && timetable?.plan" class="day-view">
+        <header>
+          <strong>{{ weekdays[selectedDay] }}</strong>
+          <span>按开始节次排列 · 共 {{ dayEntries.length }} 项安排</span>
+        </header>
+        <div v-for="period in maxPeriods" :key="`day-${period}`" class="day-period-row">
+          <div class="day-period-label">
+            <strong>第 {{ period }} 节</strong>
+            <span v-if="slotMap.get(period)">
+              {{ formatTime(slotMap.get(period).startsAt) }}—{{ formatTime(slotMap.get(period).endsAt) }}
+            </span>
+          </div>
+          <div class="day-course-list">
+            <article v-for="entry in dayEntriesAt(period)" :key="entry.id">
+              <strong>{{ entry.courseName }}</strong>
+              <span>{{ entry.teacherNames.join('、') || '教师待定' }}</span>
+              <span>{{ location(entry) }}</span>
+              <small>{{ weeks(entry) }} · 连续 {{ entry.periodCount }} 节</small>
+            </article>
+            <span v-if="!dayEntriesAt(period).length" class="day-empty">无课程安排</span>
+          </div>
+        </div>
+      </div>
       <el-empty
         v-else-if="timetable && !loading && !timetable.flexibleCourses?.length"
         :description="timetable.plan ? '该课表暂时没有课程安排' : '所选学期尚未发布课表'"
       />
+      </div>
     </section>
   </main>
 </template>
@@ -221,7 +576,16 @@ onMounted(async () => {
 .timetable-heading p { margin: 0; color: #647587; }
 .timetable-filters { display: flex; flex-wrap: wrap; gap: 12px; }
 .timetable-filters .el-select { width: 270px; }
+.resource-filter-panel { padding: 16px 18px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; border: 1px solid #dce4eb; border-left: 4px solid #176b87; background: #fff; }
+.resource-type-tabs { flex-shrink: 0; }
+.hierarchy-filters { min-width: 0; display: grid; grid-template-columns: repeat(4, minmax(140px, 1fr)); gap: 10px; }
+.hierarchy-filters.compact { grid-template-columns: repeat(3, minmax(170px, 260px)); }
+.resource-filter-panel > small { color: #718191; white-space: nowrap; }
 .timetable-sheet { min-width: 0; min-height: 360px; padding: 22px; background: #fff; border: 1px solid #dce4eb; }
+.timetable-toolbar { margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.timetable-toolbar > div { display: flex; align-items: center; gap: 10px; }
+.timetable-toolbar .el-select { width: 120px; }
+.timetable-export-area { min-width: 0; padding: 2px; background: #fff; }
 .sheet-meta { display: flex; justify-content: space-between; gap: 24px; margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid #e6ebf0; }
 .sheet-meta div { display: grid; gap: 3px; }
 .sheet-meta strong { color: #17324d; }
@@ -258,11 +622,33 @@ onMounted(async () => {
 .course-block strong { color: #123a4b; font-size: 14px; }
 .course-block span { font-size: 12px; }
 .course-block small { margin-top: auto; color: #5f7885; font-size: 11px; }
+.day-view { border: 1px solid #dce4eb; }
+.day-view > header { padding: 14px 16px; display: flex; align-items: baseline; justify-content: space-between; background: #173e72; color: #fff; }
+.day-view > header strong { font-size: 18px; }
+.day-view > header span { color: #dce8f3; font-size: 12px; }
+.day-period-row { min-height: 88px; display: grid; grid-template-columns: 120px minmax(0, 1fr); border-top: 1px solid #e1e7eb; }
+.day-period-label { padding: 12px; display: grid; place-content: center; gap: 4px; text-align: center; background: #f2f5f7; color: #43586a; }
+.day-period-label span { color: #7b8b98; font-size: 11px; }
+.day-course-list { padding: 9px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; align-items: stretch; }
+.day-course-list article { padding: 10px 12px; display: grid; gap: 3px; border-left: 4px solid #176b87; background: #e9f3f5; color: #395d6c; }
+.day-course-list article strong { color: #123a4b; }
+.day-course-list article span, .day-course-list article small { font-size: 11px; }
+.day-empty { align-self: center; color: #9aa7b1; font-size: 12px; }
+@media (max-width: 1100px) {
+  .resource-filter-panel { grid-template-columns: 1fr; }
+  .hierarchy-filters { grid-template-columns: repeat(2, minmax(150px, 1fr)); }
+  .resource-filter-panel > small { white-space: normal; }
+}
 @media (max-width: 760px) {
   .public-timetable { padding: 0 14px 24px; }
   .timetable-heading, .sheet-meta { align-items: stretch; flex-direction: column; }
   .timetable-filters { flex-direction: column; }
   .timetable-filters .el-select { width: 100%; }
+  .hierarchy-filters, .hierarchy-filters.compact { grid-template-columns: 1fr; }
+  .timetable-toolbar { align-items: stretch; flex-direction: column; }
+  .timetable-toolbar > div { flex-wrap: wrap; }
   .timetable-sheet { padding: 12px; }
+  .day-period-row { grid-template-columns: 90px minmax(0, 1fr); }
+  .day-course-list { grid-template-columns: 1fr; }
 }
 </style>

@@ -138,6 +138,12 @@ const router = createRouter({
           meta: { roles: ['Student'], mine: true },
         },
         {
+          path: 'free-classrooms',
+          name: 'free-classrooms',
+          component: () => import('../views/FreeClassroomsView.vue'),
+          meta: { roles: ['Student'] },
+        },
+        {
           path: 'course-selections',
           name: 'course-selections',
           component: () => import('../views/CourseSelectionView.vue'),

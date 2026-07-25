@@ -1,7 +1,9 @@
 using System.Security.Claims;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
+using Jiaowu.Api.Infrastructure.Excel;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Timetables;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -10,7 +12,9 @@ namespace Jiaowu.Api.Controllers;
 
 [ApiController]
 [Route("api/timetables")]
-public sealed class TimetablesController(AppDbContext db) : ControllerBase
+public sealed class TimetablesController(
+    AppDbContext db,
+    TimetableDataService timetableDataService) : ControllerBase
 {
     [HttpGet("options")]
     [AllowAnonymous]
@@ -47,10 +51,12 @@ public sealed class TimetablesController(AppDbContext db) : ControllerBase
             {
                 x.Id,
                 x.Code,
-                x.Name,
-                x.Grade,
-                MajorName = x.Major!.Name,
-                CollegeName = x.Major.College!.Name,
+                 x.Name,
+                 x.Grade,
+                 x.MajorId,
+                 MajorName = x.Major!.Name,
+                 CollegeId = x.Major.CollegeId,
+                 CollegeName = x.Major.College!.Name,
                  HasPublishedTimetable = defaultTermId.HasValue &&
                      (db.ScheduleEntries.Any(entry =>
                           entry.SchedulePlan!.AcademicTermId == defaultTermId.Value &&
@@ -62,9 +68,19 @@ public sealed class TimetablesController(AppDbContext db) : ControllerBase
                           task.Status == TeachingTaskStatus.Published &&
                           task.SchedulingMode == TeachingTaskSchedulingMode.Flexible &&
                           task.Classes.Any(item => item.AdministrativeClassId == x.Id)))
-            })
+             })
+             .ToListAsync(cancellationToken);
+        var colleges = await db.Colleges.AsNoTracking()
+            .Where(x => x.IsEnabled)
+            .OrderBy(x => x.Code)
+            .Select(x => new { x.Id, x.Code, x.Name })
             .ToListAsync(cancellationToken);
-        return Ok(new { Terms = terms, Classes = classes });
+        var majors = await db.Majors.AsNoTracking()
+            .Where(x => x.IsEnabled && x.College!.IsEnabled)
+            .OrderBy(x => x.Code)
+            .Select(x => new { x.Id, x.Code, x.Name, x.CollegeId })
+            .ToListAsync(cancellationToken);
+        return Ok(new { Terms = terms, Colleges = colleges, Majors = majors, Classes = classes });
     }
 
     [HttpGet("classes/{classId:guid}")]
@@ -73,7 +89,27 @@ public sealed class TimetablesController(AppDbContext db) : ControllerBase
         Guid classId,
         Guid? academicTermId,
         CancellationToken cancellationToken) =>
-        BuildTimetableAsync(classId, academicTermId, null, cancellationToken);
+         BuildTimetableAsync(classId, academicTermId, null, cancellationToken);
+
+    [HttpGet("classes/{classId:guid}/export.xlsx")]
+    [AllowAnonymous]
+    public async Task<ActionResult> ExportClassTimetable(
+        Guid classId,
+        Guid? academicTermId,
+        CancellationToken cancellationToken)
+    {
+        var result = await timetableDataService.BuildAsync(
+            TimetableResourceType.Class,
+            classId,
+            academicTermId,
+            null,
+            false,
+            null,
+            null,
+            cancellationToken);
+        if (result is null) return NotFound();
+        return ExcelFile(result);
+    }
 
     [HttpGet("mine")]
     [Authorize(Roles = SystemRoles.Student)]
@@ -102,11 +138,43 @@ public sealed class TimetablesController(AppDbContext db) : ControllerBase
             });
 
         return await BuildTimetableAsync(
+             student.AdministrativeClassId,
+             academicTermId,
+             student.Id,
+             cancellationToken,
+             new TimetableStudentDto(student.StudentNumber, student.Name));
+    }
+
+    [HttpGet("mine/export.xlsx")]
+    [Authorize(Roles = SystemRoles.Student)]
+    public async Task<ActionResult> ExportMyTimetable(
+        Guid? academicTermId,
+        CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+            return Unauthorized();
+        var student = await db.Students.AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .Select(x => new
+            {
+                x.Id,
+                x.AdministrativeClassId,
+                x.StudentNumber,
+                x.Name
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (student is null) return NotFound();
+        var result = await timetableDataService.BuildAsync(
+            TimetableResourceType.Class,
             student.AdministrativeClassId,
             academicTermId,
+            null,
+            false,
             student.Id,
-            cancellationToken,
-            new { student.StudentNumber, student.Name });
+            new TimetableStudentDto(student.StudentNumber, student.Name),
+            cancellationToken);
+        if (result is null) return NotFound();
+        return ExcelFile(result);
     }
 
     private async Task<ActionResult> BuildTimetableAsync(
@@ -114,174 +182,32 @@ public sealed class TimetablesController(AppDbContext db) : ControllerBase
         Guid? academicTermId,
         Guid? studentId,
         CancellationToken cancellationToken,
-        object? student = null)
+        TimetableStudentDto? student = null)
     {
-        var administrativeClass = await db.AdministrativeClasses.AsNoTracking()
-            .Where(x => x.Id == classId && x.IsEnabled)
-            .Select(x => new
-            {
-                x.Id,
-                x.Code,
-                x.Name,
-                x.Grade,
-                MajorName = x.Major!.Name,
-                CollegeName = x.Major.College!.Name
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (administrativeClass is null) return NotFound();
+        var result = await timetableDataService.BuildAsync(
+            TimetableResourceType.Class,
+            classId,
+            academicTermId,
+            null,
+            false,
+            studentId,
+            student,
+            cancellationToken);
+         return result is null ? NotFound() : Ok(result);
+     }
 
-        var termQuery = db.AcademicTerms.AsNoTracking().Where(x => x.IsEnabled);
-        if (academicTermId.HasValue)
-            termQuery = termQuery.Where(x => x.Id == academicTermId);
-        else
-            termQuery = termQuery.OrderByDescending(x => x.IsCurrent)
-                .ThenByDescending(x => x.StartDate);
-        var term = await termQuery
-            .Select(x => new
-            {
-                x.Id,
-                x.Name,
-                x.AcademicYear,
-                x.Season,
-                x.StartDate,
-                x.EndDate,
-                x.IsCurrent
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (term is null) return NotFound();
+    private ActionResult ExcelFile(TimetableData result)
+    {
+        var bytes = TimetableExcelExporter.Create(result);
+        var fileName =
+            $"{SafeFileName(result.Subject.Name)}-{SafeFileName(result.Term.Name)}-课表.xlsx";
+        return File(bytes, ExcelWorkbookHelper.ContentType, fileName);
+    }
 
-        var plan = await db.SchedulePlans.AsNoTracking()
-            .Where(x =>
-                x.AcademicTermId == term.Id &&
-                x.Status == SchedulePlanStatus.Published)
-            .Select(x => new { x.Id, x.Name, x.Version, x.PublishedAt })
-            .FirstOrDefaultAsync(cancellationToken);
-
-         var slots = await db.ScheduleTimeSlots.AsNoTracking()
-            .Where(x => x.AcademicTermId == term.Id && x.IsEnabled)
-            .OrderBy(x => x.PeriodNumber)
-             .Select(x => new { x.PeriodNumber, x.Name, x.StartsAt, x.EndsAt })
-             .ToListAsync(cancellationToken);
-
-        var flexibleTasks = db.TeachingTasks.AsNoTracking()
-            .Where(x =>
-                x.AcademicTermId == term.Id &&
-                x.Status == TeachingTaskStatus.Published &&
-                x.SchedulingMode == TeachingTaskSchedulingMode.Flexible &&
-                x.Classes.Any(item => item.AdministrativeClassId == classId));
-        if (studentId.HasValue)
-        {
-            var selectedFlexibleTaskIds = db.CourseEnrollments.AsNoTracking()
-                .Where(x =>
-                    x.StudentId == studentId.Value &&
-                    x.Status == CourseEnrollmentStatus.Enrolled &&
-                    x.CourseSelectionOffering!.CourseSelectionRound!.AcademicTermId == term.Id)
-                .Select(x => x.CourseSelectionOffering!.TeachingTaskId);
-            flexibleTasks = db.TeachingTasks.AsNoTracking()
-                .Where(x =>
-                    x.AcademicTermId == term.Id &&
-                    x.Status == TeachingTaskStatus.Published &&
-                    x.SchedulingMode == TeachingTaskSchedulingMode.Flexible &&
-                    (x.Classes.Any(item => item.AdministrativeClassId == classId) ||
-                     selectedFlexibleTaskIds.Contains(x.Id)));
-        }
-        var flexibleCourses = await flexibleTasks
-            .OrderBy(x => x.Course!.Code)
-            .ThenBy(x => x.TaskNumber)
-            .Select(x => new
-            {
-                x.Id,
-                x.TaskNumber,
-                x.Name,
-                CourseCode = x.Course!.Code,
-                CourseName = x.Course.Name,
-                x.Course.Credits,
-                x.Course.TotalHours,
-                x.StartWeek,
-                x.EndWeek,
-                x.WeeklyHours,
-                TeacherNames = x.Teachers
-                    .OrderByDescending(item => item.IsPrimary)
-                    .Select(item => item.Teacher!.Name),
-                ClassNames = x.Classes.Select(item => item.AdministrativeClass!.Name),
-                x.Notes
-            })
-            .ToListAsync(cancellationToken);
-
-         if (plan is null)
-             return Ok(new
-            {
-                Term = term,
-                Class = administrativeClass,
-                Student = student,
-                 Plan = (object?)null,
-                 Slots = slots,
-                 Entries = Array.Empty<object>(),
-                 FlexibleCourses = flexibleCourses
-            });
-
-        var entries = db.ScheduleEntries.AsNoTracking()
-            .Where(x =>
-                x.SchedulePlanId == plan.Id &&
-                x.TeachingTask!.Classes.Any(item =>
-                    item.AdministrativeClassId == classId));
-        if (studentId.HasValue)
-        {
-            var selectedTaskIds = db.CourseEnrollments.AsNoTracking()
-                .Where(x =>
-                    x.StudentId == studentId.Value &&
-                    x.Status == CourseEnrollmentStatus.Enrolled &&
-                    x.CourseSelectionOffering!.CourseSelectionRound!.AcademicTermId == term.Id)
-                .Select(x => x.CourseSelectionOffering!.TeachingTaskId);
-            entries = db.ScheduleEntries.AsNoTracking()
-                .Where(x =>
-                    x.SchedulePlanId == plan.Id &&
-                    (x.TeachingTask!.Classes.Any(item =>
-                         item.AdministrativeClassId == classId) ||
-                     selectedTaskIds.Contains(x.TeachingTaskId)));
-        }
-
-        var result = await entries
-            .OrderBy(x => x.DayOfWeek)
-            .ThenBy(x => x.StartPeriod)
-            .ThenBy(x => x.TeachingTask!.Course!.Code)
-            .Select(x => new
-            {
-                x.Id,
-                x.TeachingTaskId,
-                TaskNumber = x.TeachingTask!.TaskNumber,
-                TaskName = x.TeachingTask.Name,
-                CourseCode = x.TeachingTask.Course!.Code,
-                CourseName = x.TeachingTask.Course.Name,
-                TeacherNames = x.TeachingTask.Teachers
-                    .OrderByDescending(item => item.IsPrimary)
-                    .Select(item => item.Teacher!.Name),
-                ClassNames = x.TeachingTask.Classes
-                    .Select(item => item.AdministrativeClass!.Name),
-                ClassroomName = x.Classroom == null ? "不占用教室" : x.Classroom.Name,
-                BuildingName = x.Classroom == null ? null : x.Classroom.Building!.Name,
-                CampusName = x.Classroom == null
-                    ? null
-                    : x.Classroom.Building!.Campus!.Name,
-                x.DayOfWeek,
-                x.StartPeriod,
-                x.PeriodCount,
-                x.StartWeek,
-                x.EndWeek,
-                x.WeekPattern,
-                x.Notes
-            })
-            .ToListAsync(cancellationToken);
-
-        return Ok(new
-        {
-            Term = term,
-            Class = administrativeClass,
-            Student = student,
-             Plan = plan,
-             Slots = slots,
-             Entries = result,
-             FlexibleCourses = flexibleCourses
-         });
+    private static string SafeFileName(string value)
+    {
+        foreach (var character in Path.GetInvalidFileNameChars())
+            value = value.Replace(character, '-');
+        return value.Trim();
     }
 }

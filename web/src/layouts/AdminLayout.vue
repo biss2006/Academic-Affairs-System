@@ -27,6 +27,11 @@ const isTeacher = computed(() => roles.value.includes('Teacher'))
 const isTeachingAdmin = computed(() =>
   roles.value.some((role) => ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'].includes(role)),
 )
+const isTimetableManager = computed(() =>
+  roles.value.some((role) =>
+    ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Leader'].includes(role),
+  ),
+)
 
 function hasAnyRole(allowedRoles: string[]) {
   return roles.value.some((role) => allowedRoles.includes(role))
@@ -99,7 +104,11 @@ const navigationGroups = computed<NavigationGroup[]>(() => [
         { path: '/schedules', label: '排课与课表' },
       ),
       ...whenVisible(isStudent.value, { path: '/my-timetable', label: '我的课表' }),
-      ...whenVisible(!isStudent.value, { path: '/class-timetable', label: '班级课表查询' }),
+      ...whenVisible(isStudent.value, { path: '/free-classrooms', label: '空闲教室' }),
+      ...whenVisible(!isStudent.value, {
+        path: '/class-timetable',
+        label: isTimetableManager.value ? '课表查询中心' : '班级课表查询',
+      }),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student']),
         {
