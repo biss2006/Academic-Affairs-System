@@ -55,6 +55,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ExamSession> ExamSessions => Set<ExamSession>();
     public DbSet<ExamSessionInvigilator> ExamSessionInvigilators =>
         Set<ExamSessionInvigilator>();
+    public DbSet<MakeupExamPlan> MakeupExamPlans => Set<MakeupExamPlan>();
+    public DbSet<MakeupExamSession> MakeupExamSessions => Set<MakeupExamSession>();
+    public DbSet<MakeupExamSessionInvigilator> MakeupExamSessionInvigilators =>
+        Set<MakeupExamSessionInvigilator>();
+    public DbSet<MakeupExamEnrollment> MakeupExamEnrollments =>
+        Set<MakeupExamEnrollment>();
     public DbSet<CourseAdjustment> CourseAdjustments => Set<CourseAdjustment>();
     public DbSet<CourseExemption> CourseExemptions => Set<CourseExemption>();
     public DbSet<DeferredExam> DeferredExams => Set<DeferredExam>();
@@ -597,6 +603,52 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(x => x.ExamSessionId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(x => x.Teacher).WithMany()
                 .HasForeignKey(x => x.TeacherId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<MakeupExamPlan>(entity =>
+        {
+            entity.Property(x => x.Name).HasMaxLength(120);
+            entity.Property(x => x.Notes).HasMaxLength(500);
+            entity.HasIndex(x => new { x.AcademicTermId, x.Status });
+            entity.HasOne(x => x.AcademicTerm).WithMany()
+                .HasForeignKey(x => x.AcademicTermId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<MakeupExamSession>(entity =>
+        {
+            entity.Property(x => x.Notes).HasMaxLength(500);
+            entity.HasIndex(x => new { x.MakeupExamPlanId, x.StartsAt });
+            entity.HasIndex(x => x.TeachingTaskId);
+            entity.HasIndex(x => new { x.MakeupExamPlanId, x.ExamDate });
+            entity.HasIndex(x => x.RequiredBuildingId);
+            entity.HasOne(x => x.MakeupExamPlan).WithMany(x => x.Sessions)
+                .HasForeignKey(x => x.MakeupExamPlanId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.TeachingTask).WithMany()
+                .HasForeignKey(x => x.TeachingTaskId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Classroom).WithMany()
+                .HasForeignKey(x => x.ClassroomId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(x => x.RequiredBuilding).WithMany()
+                .HasForeignKey(x => x.RequiredBuildingId).OnDelete(DeleteBehavior.SetNull);
+        });
+        builder.Entity<MakeupExamSessionInvigilator>(entity =>
+        {
+            entity.HasKey(x => new { x.MakeupExamSessionId, x.TeacherId });
+            entity.HasOne(x => x.MakeupExamSession).WithMany(x => x.Invigilators)
+                .HasForeignKey(x => x.MakeupExamSessionId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Teacher).WithMany()
+                .HasForeignKey(x => x.TeacherId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<MakeupExamEnrollment>(entity =>
+        {
+            entity.HasKey(x => new { x.MakeupExamSessionId, x.StudentId });
+            entity.HasIndex(x => new { x.StudentId, x.MakeupExamSessionId });
+            entity.Property(x => x.MakeupScore).HasPrecision(5, 1);
+            entity.HasOne(x => x.MakeupExamSession).WithMany(x => x.Enrollments)
+                .HasForeignKey(x => x.MakeupExamSessionId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Student).WithMany()
+                .HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.SourceGradeRecord).WithMany()
+                .HasForeignKey(x => x.SourceGradeRecordId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(x => x.SourceDeferredExam).WithMany()
+                .HasForeignKey(x => x.SourceDeferredExamId).OnDelete(DeleteBehavior.SetNull);
         });
         builder.Entity<StudentStatusChange>(entity =>
         {

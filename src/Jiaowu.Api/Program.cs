@@ -103,6 +103,8 @@ builder.Services.AddSingleton<SchedulePublishJobQueue>();
 builder.Services.AddHostedService<SchedulePublishJobWorker>();
 builder.Services.AddHostedService<WarningCheckWorker>();
 builder.Services.AddScoped<ExamArrangementService>();
+builder.Services.AddScoped<MakeupExamEligibilityService>();
+builder.Services.AddScoped<MakeupExamArrangementService>();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

@@ -196,6 +196,12 @@ const router = createRouter({
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'Teacher', 'Student'] },
         },
         {
+          path: 'makeup-exams',
+          name: 'makeup-exams',
+          component: () => import('../views/MakeupExamsView.vue'),
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'Teacher', 'Student'] },
+        },
+        {
           path: 'course-adjustments',
           name: 'course-adjustments',
           component: () => import('../views/CourseAdjustmentsView.vue'),
