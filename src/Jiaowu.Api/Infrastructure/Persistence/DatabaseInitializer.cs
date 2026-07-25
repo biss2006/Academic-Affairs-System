@@ -583,8 +583,12 @@ public sealed class DatabaseInitializer(
                 {
                     TeachingTaskId = task.Id,
                     ClassroomId = room.Id,
+                    ExamDate = new DateOnly(2027, 1, 8),
+                    StartPeriod = 1,
+                    PeriodCount = 2,
                     StartsAt = new DateTime(2027, 1, 8, 9, 0, 0, DateTimeKind.Utc),
                     EndsAt = new DateTime(2027, 1, 8, 11, 0, 0, DateTimeKind.Utc),
+                    RequiredInvigilatorCount = 2,
                     Invigilators =
                     [
                         new ExamSessionInvigilator { TeacherId = teacher.Id }
