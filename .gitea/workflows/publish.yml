@@ -1,0 +1,162 @@
+name: Build and publish packages and Docker images
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      include_extended_platforms:
+        description: "同时构建 Windows ARM64 和 macOS x64/ARM64"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  publish:
+    name: Test, build and publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      releases: write
+
+    steps:
+      - name: Check out repository
+        uses: https://github.com/actions/checkout@v4
+
+      - name: Set up .NET
+        uses: https://github.com/actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Set up Node.js
+        uses: https://github.com/actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: src/Eis.Web/ClientApp/package-lock.json
+
+      - name: Build Vue application
+        working-directory: src/Eis.Web/ClientApp
+        run: |
+          npm ci
+          npm run build
+
+      - name: Run tests
+        run: dotnet test Eis.slnx --configuration Release
+
+      - name: Determine package version
+        id: package_version
+        shell: bash
+        env:
+          INCLUDE_EXTENDED_PLATFORMS: ${{ inputs.include_extended_platforms }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="0.0.0-dev.${GITHUB_RUN_NUMBER:-0}"
+          fi
+          profile=default
+          if [[ "${INCLUDE_EXTENDED_PLATFORMS:-false}" == "true" ]]; then
+            profile=all
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "profile=$profile" >> "$GITHUB_OUTPUT"
+
+      - name: Build self-contained platform packages
+        shell: bash
+        run: |
+          bash ./scripts/publish-platform-packages.sh \
+            "${{ steps.package_version.outputs.version }}" \
+            "artifacts/packages" \
+            "${{ steps.package_version.outputs.profile }}"
+
+      - name: Upload platform packages as workflow artifact
+        uses: https://github.com/christopherHX/gitea-upload-artifact@v4
+        with:
+          name: eis-${{ steps.package_version.outputs.version }}-${{ steps.package_version.outputs.profile }}-platform-packages
+          path: artifacts/packages/*
+          if-no-files-found: error
+
+      - name: Set up QEMU
+        uses: https://github.com/docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: https://github.com/docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        uses: https://github.com/docker/login-action@v3
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Log in to Gitea Container Registry
+        uses: https://github.com/docker/login-action@v3
+        with:
+          registry: git.biss.click
+          username: ${{ vars.REGISTRY_USERNAME }}
+          password: ${{ secrets.REGISTRY_TOKEN }}
+
+      - name: Generate image tags and labels
+        id: metadata
+        uses: https://github.com/docker/metadata-action@v5
+        with:
+          images: |
+            docker.io/${{ vars.DOCKERHUB_IMAGE }}
+            git.biss.click/biss/eis-dotnet
+          flavor: latest=auto
+          tags: |
+            type=sha,format=short,prefix=sha-
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+
+      - name: Build and push image
+        uses: https://github.com/docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.metadata.outputs.tags }}
+          labels: ${{ steps.metadata.outputs.labels }}
+          cache-from: type=registry,ref=docker.io/${{ vars.DOCKERHUB_IMAGE }}:buildcache
+          cache-to: type=registry,ref=docker.io/${{ vars.DOCKERHUB_IMAGE }}:buildcache,mode=max
+
+      - name: Detect release type
+        id: release_type
+        if: gitea.ref_type == 'tag'
+        shell: bash
+        run: |
+          case "$GITHUB_REF_NAME" in
+            *-*) prerelease=true ;;
+            *) prerelease=false ;;
+          esac
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
+      - name: Create Gitea release
+        if: gitea.ref_type == 'tag'
+        uses: https://github.com/akkuman/gitea-release-action@v1
+        with:
+          token: ${{ secrets.GITEA_TOKEN }}
+          tag_name: ${{ gitea.ref_name }}
+          name: ${{ gitea.ref_name }}
+          prerelease: ${{ steps.release_type.outputs.prerelease }}
+          files: |
+            artifacts/packages/*
+          body: |
+            已发布以下自包含程序包，无需预装 .NET 运行时：
+
+            - Windows x64：下载对应的 `.zip`
+            - Linux x64 / ARM64：下载对应的 `.tar.gz`
+            - 使用 `SHA256SUMS` 校验下载文件
+
+            Windows ARM64 与 macOS Intel / Apple Silicon 包可在 Actions 页面选择扩展平台后手动构建。
+
+            Docker 多架构镜像（linux/amd64、linux/arm64）：
+
+            ```text
+            docker pull docker.io/${{ vars.DOCKERHUB_IMAGE }}:${{ steps.metadata.outputs.version }}
+            docker pull git.biss.click/biss/eis-dotnet:${{ steps.metadata.outputs.version }}
+            ```
