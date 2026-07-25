@@ -9,8 +9,8 @@ const router = useRouter()
 const auth = useAuthStore()
 const loading = ref(false)
 const form = reactive({
-  userName: String(route.query.userName ?? 'admin'),
-  password: route.query.activated ? '' : 'Admin@123456',
+  userName: String(route.query.userName ?? ''),
+  password: '',
 })
 
 async function submit() {
@@ -84,10 +84,6 @@ async function submit() {
         </el-button>
         <router-link class="public-timetable-link" to="/timetable">无需登录，查询班级课表 →</router-link>
         <router-link class="account-activation-link" to="/activate">学生首次登录？自助激活账号 →</router-link>
-        <div class="dev-hint">
-          <b>本地开发账号</b>
-          <span>admin / Admin@123456</span>
-        </div>
       </form>
     </section>
   </main>
