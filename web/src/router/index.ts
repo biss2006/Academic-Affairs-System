@@ -190,6 +190,14 @@ const router = createRouter({
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'Teacher', 'Student'] },
         },
         {
+          path: 'course-adjustments',
+          name: 'course-adjustments',
+          component: () => import('../views/CourseAdjustmentsView.vue'),
+          meta: {
+            roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher'],
+          },
+        },
+        {
           path: 'student-status-changes',
           name: 'student-status-changes',
           component: () => import('../views/StudentStatusChangesView.vue'),

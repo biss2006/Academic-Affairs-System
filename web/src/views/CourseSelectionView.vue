@@ -596,6 +596,7 @@ async function loadForceEligibleStudents(page = eligiblePage.value) {
           keyword: studentKeyword.value.trim() || undefined,
           page,
           pageSize: 20,
+          forceMode: true,
         },
       },
     )
@@ -1148,7 +1149,8 @@ onMounted(async () => {
             >代选学生</el-button>
             <el-button
               v-if="isManager"
-              type="warning"
+              type="danger"
+              plain
               :icon="Plus"
               @click="openForceEnrollment"
             >强制选课</el-button>
