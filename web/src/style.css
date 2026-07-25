@@ -1070,6 +1070,8 @@ button { cursor: pointer; }
 }
 
 @media (max-width: 600px) {
+  .page-intro { align-items: flex-start; flex-direction: column; }
+  .page-actions { width: 100%; flex-wrap: wrap; }
   .option-filter-grid.course,
   .option-filter-grid.course.compact,
   .option-filter-grid.classes { grid-template-columns: 1fr; }
