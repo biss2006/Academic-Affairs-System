@@ -97,6 +97,12 @@ const autoStatusText = computed(() => {
 const selectedTaskConstraint = computed(() =>
   constraints.value.find((item) => item.id === entryForm.teachingTaskId),
 )
+const entryWeekdays = computed(() => {
+  const allowedDays = selectedTaskConstraint.value?.allowedDayOfWeeks ?? []
+  return allowedDays.length
+    ? weekdays.filter((day) => allowedDays.includes(day.value))
+    : weekdays
+})
 const constraintColleges = computed(() => {
   const result = new Map<string, string>()
   constraints.value.forEach((item) => result.set(item.collegeId, item.collegeName))
@@ -586,10 +592,49 @@ function openEntry(entry?: any, day?: number, period?: number) {
   entryDialog.value = true
 }
 
+function changeEntryTask() {
+  if (editingEntryId.value) return
+  const task = selectedTaskConstraint.value
+  if (!task) return
+  entryForm.startWeek = task.startWeek
+  entryForm.endWeek = task.endWeek
+  if (task.allowedDayOfWeeks?.length &&
+      !task.allowedDayOfWeeks.includes(entryForm.dayOfWeek)) {
+    entryForm.dayOfWeek = task.allowedDayOfWeeks[0]
+  }
+  if (task.requiresClassroom === false) {
+    entryForm.classroomId = null
+    return
+  }
+  const room = classrooms.value.find((item) => item.id === entryForm.classroomId)
+  if (room && (
+    (task.requiredCampusId && room.campusId !== task.requiredCampusId) ||
+    (task.requiredBuildingId && room.buildingId !== task.requiredBuildingId) ||
+    (task.allowedClassroomIds?.length && !task.allowedClassroomIds.includes(room.id))
+  )) {
+    entryForm.classroomId = null
+  }
+}
+
 async function saveEntry() {
   if (!entryForm.teachingTaskId ||
       (selectedTaskConstraint.value?.requiresClassroom !== false && !entryForm.classroomId)) {
     ElMessage.warning('请选择教学任务，并按课程要求选择教室。')
+    return
+  }
+  const task = selectedTaskConstraint.value
+  if (task && (
+    entryForm.startWeek < task.startWeek ||
+    entryForm.endWeek > task.endWeek
+  )) {
+    ElMessage.warning(
+      `排课周次必须位于该教学任务的第 ${task.startWeek}—${task.endWeek} 周内。`,
+    )
+    return
+  }
+  if (task?.allowedDayOfWeeks?.length &&
+      !task.allowedDayOfWeeks.includes(entryForm.dayOfWeek)) {
+    ElMessage.warning('所选星期不在该教学任务允许的上课日内。')
     return
   }
   if (selectedTaskConstraint.value?.requiresClassroom === false) entryForm.classroomId = null
@@ -827,10 +872,17 @@ onBeforeUnmount(clearAutoSchedulePoll)
     <el-dialog v-model="entryDialog" :title="editingEntryId ? '调整排课' : '添加排课'" width="680px">
       <el-form label-position="top">
         <el-form-item label="教学任务" required>
-          <el-select v-model="entryForm.teachingTaskId" filterable>
+          <el-select v-model="entryForm.teachingTaskId" filterable @change="changeEntryTask">
             <el-option v-for="item in tasks" :key="item.id" :label="`${item.taskNumber} · ${item.name}`" :value="item.id" />
           </el-select>
         </el-form-item>
+        <el-alert
+          v-if="selectedTaskConstraint"
+          :title="`可排第 ${selectedTaskConstraint.startWeek}—${selectedTaskConstraint.endWeek} 周；允许上课日：${entryWeekdays.map((day) => day.label).join('、')}`"
+          type="info"
+          :closable="false"
+          show-icon
+        />
         <el-alert
           v-if="selectedTaskConstraint?.requiresClassroom === false"
           title="该课程不占用教室，仍会校验教师和行政班时间冲突。"
@@ -858,7 +910,7 @@ onBeforeUnmount(clearAutoSchedulePoll)
           </el-select>
         </el-form-item>
         <div class="form-grid three">
-          <el-form-item label="星期"><el-select v-model="entryForm.dayOfWeek"><el-option v-for="day in weekdays" :key="day.value" :label="day.label" :value="day.value" /></el-select></el-form-item>
+          <el-form-item label="星期"><el-select v-model="entryForm.dayOfWeek"><el-option v-for="day in entryWeekdays" :key="day.value" :label="day.label" :value="day.value" /></el-select></el-form-item>
           <el-form-item label="开始节次">
             <el-select v-model="entryForm.startPeriod">
               <el-option

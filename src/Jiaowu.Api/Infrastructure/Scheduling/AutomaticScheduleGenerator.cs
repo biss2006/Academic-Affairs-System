@@ -233,10 +233,10 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
                     student.Status == StudentStatus.Active) ?? 0));
         return classrooms.Where(room =>
                 room.Capacity >= minimumCapacity &&
-                (!constraint?.RequiredCampusId.HasValue ?? true ||
-                    room.Building!.CampusId == constraint.RequiredCampusId) &&
-                (!constraint?.RequiredBuildingId.HasValue ?? true ||
-                    room.BuildingId == constraint.RequiredBuildingId) &&
+                (constraint?.RequiredCampusId is not Guid requiredCampusId ||
+                    room.Building!.CampusId == requiredCampusId) &&
+                (constraint?.RequiredBuildingId is not Guid requiredBuildingId ||
+                    room.BuildingId == requiredBuildingId) &&
                 (allowedRoomIds.Count == 0 || allowedRoomIds.Contains(room.Id)))
             .ToList();
     }

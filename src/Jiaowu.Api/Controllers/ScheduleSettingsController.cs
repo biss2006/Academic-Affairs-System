@@ -91,6 +91,8 @@ public sealed class ScheduleSettingsController(AppDbContext db) : ControllerBase
                     .OrderByDescending(item => item.IsPrimary)
                     .Select(item => item.Teacher!.Name),
                  x.Capacity,
+                 x.StartWeek,
+                 x.EndWeek,
                  x.WeeklyHours,
                  x.SchedulingMode
             })
@@ -114,6 +116,8 @@ public sealed class ScheduleSettingsController(AppDbContext db) : ControllerBase
                  task.CollegeName,
                  task.TeacherNames,
                  task.Capacity,
+                 task.StartWeek,
+                 task.EndWeek,
                  task.WeeklyHours,
                  task.SchedulingMode,
                  HasCustomConstraint = constraint is not null,
