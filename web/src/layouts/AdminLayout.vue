@@ -132,6 +132,10 @@ const navigationGroups = computed<NavigationGroup[]>(() => [
       ...whenVisible(isStudent.value, { path: '/free-classrooms', label: '空闲教室' }),
       ...whenVisible(isTeacher.value || isTeachingAdmin.value || hasAnyRole(['Counselor']), { path: '/teacher-attendance', label: '教学点名' }),
       ...whenVisible(isStudent.value, { path: '/my-attendance', label: '我的考勤' }),
+      {
+        path: '/evaluations',
+        label: isStudent.value ? '学生评教' : isTeacher.value ? '评教结果' : '教学评价',
+      },
       ...whenVisible(isTeacher.value, { path: '/teacher-roster', label: '选课名单' }),
       ...whenVisible(!isStudent.value, {
         path: '/class-timetable',
