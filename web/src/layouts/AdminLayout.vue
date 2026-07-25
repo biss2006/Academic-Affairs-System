@@ -152,6 +152,10 @@ const navigationGroups = computed<NavigationGroup[]>(() => [
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Teacher', 'Student']),
         { path: '/approvals', label: '审批中心' },
       ),
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'Counselor', 'Student']),
+        { path: '/warnings', label: '学业预警' },
+      ),
     ],
   },
   {

@@ -217,6 +217,12 @@ const router = createRouter({
           },
         },
         {
+          path: 'warnings',
+          name: 'warnings',
+          component: () => import('../views/WarningsView.vue'),
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'Counselor', 'Student'] },
+        },
+        {
           path: 'student-status-changes',
           name: 'student-status-changes',
           component: () => import('../views/StudentStatusChangesView.vue'),
