@@ -38,6 +38,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20260725_21_retake_enrollment";
     private const string CourseAdjustmentsMigration =
         "20260725_22_course_adjustments";
+    private const string AttendanceAppealMigration =
+        "20260725_23_attendance_appeal";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -254,6 +256,19 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             CourseAdjustmentsMigration,
             courseAdjustmentsExist ? [] : CourseAdjustmentsStatements,
+            cancellationToken);
+
+        var attendanceAppealExists = await db.Database
+            .SqlQueryRaw<int>(
+                """
+                SELECT COUNT(*) AS "Value"
+                FROM pragma_table_info('AttendanceRecords')
+                WHERE name = 'AppealStatus'
+                """)
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            AttendanceAppealMigration,
+            attendanceAppealExists ? [] : AttendanceAppealStatements,
             cancellationToken);
     }
 
@@ -1552,5 +1567,15 @@ public sealed class DevelopmentSqliteMigrator(
         """,
         """CREATE INDEX "IX_Notifications_UserId_IsRead" ON "Notifications" ("UserId", "IsRead");""",
         """CREATE INDEX "IX_Notifications_CreatedAt" ON "Notifications" ("CreatedAt");"""
+    ];
+
+    private static readonly string[] AttendanceAppealStatements =
+    [
+        """ALTER TABLE "AttendanceRecords" ADD COLUMN "AppealStatus" INTEGER NOT NULL DEFAULT 0;""",
+        """ALTER TABLE "AttendanceRecords" ADD COLUMN "AppealReason" TEXT NULL;""",
+        """ALTER TABLE "AttendanceRecords" ADD COLUMN "AppealSubmittedAt" TEXT NULL;""",
+        """ALTER TABLE "AttendanceRecords" ADD COLUMN "AppealReviewComment" TEXT NULL;""",
+        """ALTER TABLE "AttendanceRecords" ADD COLUMN "AppealReviewedAt" TEXT NULL;""",
+        """CREATE INDEX IF NOT EXISTS "IX_AttendanceRecords_AppealStatus" ON "AttendanceRecords" ("AppealStatus");"""
     ];
 }

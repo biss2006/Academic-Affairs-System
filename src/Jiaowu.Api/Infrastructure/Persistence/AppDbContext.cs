@@ -543,6 +543,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             entity.HasKey(x => new { x.AttendanceSheetId, x.StudentId });
             entity.Property(x => x.Notes).HasMaxLength(300);
+            entity.Property(x => x.AppealReason).HasMaxLength(500);
+            entity.Property(x => x.AppealReviewComment).HasMaxLength(300);
+            entity.HasIndex(x => x.AppealStatus);
             entity.HasOne(x => x.AttendanceSheet)
                 .WithMany(x => x.Records)
                 .HasForeignKey(x => x.AttendanceSheetId)

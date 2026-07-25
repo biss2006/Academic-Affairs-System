@@ -159,7 +159,13 @@ const router = createRouter({
           path: 'teacher-attendance',
           name: 'teacher-attendance',
           component: () => import('../views/TeacherAttendanceView.vue'),
-          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher'] },
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher', 'Counselor'] },
+        },
+        {
+          path: 'my-attendance',
+          name: 'my-attendance',
+          component: () => import('../views/StudentAttendanceView.vue'),
+          meta: { roles: ['Student'] },
         },
         {
           path: 'free-classrooms',
@@ -180,7 +186,7 @@ const router = createRouter({
           name: 'grades',
           component: () => import('../views/GradesView.vue'),
           meta: {
-            roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher', 'Student'],
+            roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher', 'Student', 'Counselor'],
           },
         },
         {
