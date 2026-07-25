@@ -128,10 +128,11 @@ public sealed class CoursesController(
                 x.Name,
                 x.CollegeId,
                 CollegeName = x.College!.Name,
-                x.CourseCategoryId,
-                CategoryName = x.CourseCategory != null ? x.CourseCategory.Name : null,
-                x.Credits,
-                x.Nature,
+                 x.CourseCategoryId,
+                 CategoryName = x.CourseCategory != null ? x.CourseCategory.Name : null,
+                 x.Credits,
+                 x.TotalHours,
+                 x.Nature,
                 x.AssessmentMethod
             })
             .ToListAsync(cancellationToken));

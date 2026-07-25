@@ -14,6 +14,8 @@ public sealed class TeachingTask : EntityBase
     public int StartWeek { get; set; } = 1;
     public int EndWeek { get; set; } = 16;
     public int WeeklyHours { get; set; } = 2;
+    public TeachingTaskSchedulingMode SchedulingMode { get; set; } =
+        TeachingTaskSchedulingMode.Standard;
     public TeachingTaskStatus Status { get; set; } = TeachingTaskStatus.Draft;
     public string? GenerationBatchCode { get; set; }
     public string? Notes { get; set; }
@@ -61,6 +63,12 @@ public enum TeachingTaskStatus
     Draft = 1,
     Published = 2,
     Closed = 3
+}
+
+public enum TeachingTaskSchedulingMode
+{
+    Standard = 1,
+    Flexible = 2
 }
 
 public enum TeacherCourseApplicationStatus

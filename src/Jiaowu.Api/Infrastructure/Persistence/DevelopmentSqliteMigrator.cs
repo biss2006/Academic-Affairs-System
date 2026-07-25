@@ -23,8 +23,10 @@ public sealed class DevelopmentSqliteMigrator(
         "20260724_14_scheduling_optimization";
     private const string TeacherCourseApplicationsMigration =
         "20260724_15_teacher_course_applications";
-    private const string AutomaticScheduleJobsMigration =
-        "20260724_16_automatic_schedule_jobs";
+     private const string AutomaticScheduleJobsMigration =
+         "20260724_16_automatic_schedule_jobs";
+    private const string TeachingTaskSchedulingModesMigration =
+        "20260725_17_teaching_task_scheduling_modes";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -145,9 +147,21 @@ public sealed class DevelopmentSqliteMigrator(
                 WHERE type = 'table' AND name = 'AutomaticScheduleJobs'
                 """)
             .AnyAsync(value => value > 0, cancellationToken);
+         await ApplyMigrationAsync(
+             AutomaticScheduleJobsMigration,
+             automaticScheduleJobsExist ? [] : AutomaticScheduleJobStatements,
+             cancellationToken);
+        var teachingTaskSchedulingModeExists = await db.Database
+            .SqlQueryRaw<int>(
+                """
+                SELECT COUNT(*) AS "Value"
+                FROM pragma_table_info('TeachingTasks')
+                WHERE name = 'SchedulingMode'
+                """)
+            .AnyAsync(value => value > 0, cancellationToken);
         await ApplyMigrationAsync(
-            AutomaticScheduleJobsMigration,
-            automaticScheduleJobsExist ? [] : AutomaticScheduleJobStatements,
+            TeachingTaskSchedulingModesMigration,
+            teachingTaskSchedulingModeExists ? [] : TeachingTaskSchedulingModeStatements,
             cancellationToken);
     }
 
@@ -384,8 +398,9 @@ public sealed class DevelopmentSqliteMigrator(
             "Capacity" INTEGER NOT NULL,
             "StartWeek" INTEGER NOT NULL,
             "EndWeek" INTEGER NOT NULL,
-            "WeeklyHours" INTEGER NOT NULL,
-            "Status" INTEGER NOT NULL,
+             "WeeklyHours" INTEGER NOT NULL,
+             "SchedulingMode" INTEGER NOT NULL DEFAULT 1,
+             "Status" INTEGER NOT NULL,
             "Notes" TEXT NULL,
             "PublishedAt" TEXT NULL,
             "CreatedAt" TEXT NOT NULL,
@@ -1079,6 +1094,14 @@ public sealed class DevelopmentSqliteMigrator(
         """
         CREATE INDEX "IX_AutomaticScheduleJobs_RequestedByUserId"
             ON "AutomaticScheduleJobs" ("RequestedByUserId");
+        """
+    ];
+
+    private static readonly string[] TeachingTaskSchedulingModeStatements =
+    [
+        """
+        ALTER TABLE "TeachingTasks"
+        ADD COLUMN "SchedulingMode" INTEGER NOT NULL DEFAULT 1;
         """
     ];
 }

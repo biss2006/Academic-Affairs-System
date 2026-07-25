@@ -584,7 +584,10 @@ onMounted(async () => {
               <el-icon><Tickets /></el-icon>
               <span>{{ formatSchedule(schedule) }}</span>
             </div>
-            <span v-if="!offering.schedules.length" class="schedule-missing">课表尚未发布</span>
+            <span v-if="offering.isFlexible" class="schedule-missing">
+              非排时课程 · 不占正常时间与场地
+            </span>
+            <span v-else-if="!offering.schedules.length" class="schedule-missing">课表尚未发布</span>
           </div>
           <footer>
             <div class="seat-meter">
@@ -601,7 +604,7 @@ onMounted(async () => {
             <el-button
               v-else
               type="primary"
-              :disabled="!selectedRound.isAvailableNow || offering.enrolledCount >= offering.capacity || !offering.schedules.length"
+              :disabled="!selectedRound.isAvailableNow || offering.enrolledCount >= offering.capacity || (!offering.isFlexible && !offering.schedules.length)"
               @click="enroll(offering)"
             >{{ offering.enrollmentStatus === 'Withdrawn' ? '重新选择' : '选择课程' }}</el-button>
           </footer>

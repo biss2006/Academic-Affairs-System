@@ -1771,6 +1771,9 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Property<DateTime?>("PublishedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<int>("SchedulingMode")
+                        .HasColumnType("int");
+
                     b.Property<int>("StartWeek")
                         .HasColumnType("int");
 

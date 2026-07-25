@@ -26,9 +26,10 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
 
         var activePeriods = timeSlots.Select(x => x.PeriodNumber).ToHashSet();
         var tasks = await db.TeachingTasks
-            .Where(x =>
-                x.AcademicTermId == plan.AcademicTermId &&
-                x.Status == TeachingTaskStatus.Published)
+             .Where(x =>
+                 x.AcademicTermId == plan.AcademicTermId &&
+                 x.Status == TeachingTaskStatus.Published &&
+                 x.SchedulingMode == TeachingTaskSchedulingMode.Standard)
             .Include(x => x.Teachers)
             .Include(x => x.Classes)
             .ThenInclude(x => x.AdministrativeClass)

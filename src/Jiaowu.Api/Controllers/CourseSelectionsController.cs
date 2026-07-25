@@ -631,11 +631,12 @@ public sealed class CourseSelectionsController(
                 x.Enrollments.Count(item =>
                     item.Status == CourseEnrollmentStatus.Enrolled),
                 x.IsOpenToAll,
-                x.Enrollments
-                    .Where(item => item.StudentId == student.Id)
-                    .Select(item => (CourseEnrollmentStatus?)item.Status)
-                    .FirstOrDefault(),
-                db.ScheduleEntries
+                 x.Enrollments
+                     .Where(item => item.StudentId == student.Id)
+                     .Select(item => (CourseEnrollmentStatus?)item.Status)
+                     .FirstOrDefault(),
+                 x.TeachingTask.SchedulingMode == TeachingTaskSchedulingMode.Flexible,
+                 db.ScheduleEntries
                     .Where(entry =>
                         entry.TeachingTaskId == x.TeachingTaskId &&
                         entry.SchedulePlan!.AcademicTermId == round.AcademicTermId &&
@@ -803,8 +804,9 @@ public sealed class CourseSelectionsController(
             round.AcademicTermId,
             [task.Id],
             cancellationToken);
-        if (candidateEntries.Count == 0)
-            return ConflictProblem("该教学班尚未发布课表，暂时不能选课。");
+        if (task.SchedulingMode == TeachingTaskSchedulingMode.Standard &&
+            candidateEntries.Count == 0)
+             return ConflictProblem("该教学班尚未发布课表，暂时不能选课。");
         var selectedTaskIds = await db.CourseEnrollments
             .Where(x =>
                 x.StudentId == student.Id &&
@@ -1008,9 +1010,10 @@ public sealed record StudentOfferingDto(
     IEnumerable<string> TeacherNames,
     int Capacity,
     int EnrolledCount,
-    bool IsOpenToAll,
-    CourseEnrollmentStatus? EnrollmentStatus,
-    IEnumerable<StudentScheduleDto> Schedules);
+     bool IsOpenToAll,
+     CourseEnrollmentStatus? EnrollmentStatus,
+     bool IsFlexible,
+     IEnumerable<StudentScheduleDto> Schedules);
 
 public sealed record StudentScheduleDto(
     int DayOfWeek,

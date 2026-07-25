@@ -232,9 +232,10 @@ public sealed class SchedulesController(
         }
 
         var requiredTasks = await db.TeachingTasks.AsNoTracking()
-            .Where(x =>
-                x.AcademicTermId == plan.AcademicTermId &&
-                x.Status == TeachingTaskStatus.Published)
+             .Where(x =>
+                 x.AcademicTermId == plan.AcademicTermId &&
+                 x.Status == TeachingTaskStatus.Published &&
+                 x.SchedulingMode == TeachingTaskSchedulingMode.Standard)
             .Select(x => new { x.Id, x.TaskNumber, x.Name, x.WeeklyHours })
             .ToListAsync(cancellationToken);
         var scheduledHours = plan.Entries
@@ -449,10 +450,12 @@ public sealed class SchedulesController(
             .ThenInclude(x => x.AdministrativeClass)
             .ThenInclude(x => x!.Students)
             .FirstOrDefaultAsync(x => x.Id == request.TeachingTaskId, cancellationToken);
-        if (task is null ||
-            task.Status != TeachingTaskStatus.Published ||
-            task.AcademicTermId != plan.AcademicTermId)
-            return ValidationProblem("只能安排同一学期内已发布的教学任务。");
+         if (task is null ||
+             task.Status != TeachingTaskStatus.Published ||
+             task.AcademicTermId != plan.AcademicTermId)
+             return ValidationProblem("只能安排同一学期内已发布的教学任务。");
+         if (task.SchedulingMode == TeachingTaskSchedulingMode.Flexible)
+             return ValidationProblem("非排时课程不进入正常课表，无需设置星期、节次或教室。");
         if (request.StartWeek < task.StartWeek || request.EndWeek > task.EndWeek)
             return ValidationProblem("排课周次必须位于教学任务的授课周次内。");
 
