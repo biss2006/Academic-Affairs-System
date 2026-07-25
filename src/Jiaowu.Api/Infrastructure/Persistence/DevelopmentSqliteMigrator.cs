@@ -27,6 +27,8 @@ public sealed class DevelopmentSqliteMigrator(
          "20260724_16_automatic_schedule_jobs";
     private const string TeachingTaskSchedulingModesMigration =
         "20260725_17_teaching_task_scheduling_modes";
+    private const string SchedulePublishJobsMigration =
+        "20260725_18_schedule_publish_jobs";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -162,6 +164,18 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             TeachingTaskSchedulingModesMigration,
             teachingTaskSchedulingModeExists ? [] : TeachingTaskSchedulingModeStatements,
+            cancellationToken);
+        var schedulePublishJobsExist = await db.Database
+            .SqlQueryRaw<int>(
+                """
+                SELECT COUNT(*) AS "Value"
+                FROM sqlite_master
+                WHERE type = 'table' AND name = 'SchedulePublishJobs'
+                """)
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            SchedulePublishJobsMigration,
+            schedulePublishJobsExist ? [] : SchedulePublishJobStatements,
             cancellationToken);
     }
 
@@ -1102,6 +1116,50 @@ public sealed class DevelopmentSqliteMigrator(
         """
         ALTER TABLE "TeachingTasks"
         ADD COLUMN "SchedulingMode" INTEGER NOT NULL DEFAULT 1;
+        """
+    ];
+
+    private static readonly string[] SchedulePublishJobStatements =
+    [
+        """
+        CREATE TABLE "SchedulePublishJobs" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_SchedulePublishJobs" PRIMARY KEY,
+            "SchedulePlanId" TEXT NOT NULL,
+            "AcademicTermId" TEXT NOT NULL,
+            "ActiveAcademicTermId" TEXT NULL,
+            "RequestedByUserId" TEXT NULL,
+            "Status" INTEGER NOT NULL,
+            "TotalSteps" INTEGER NOT NULL,
+            "CompletedSteps" INTEGER NOT NULL,
+            "CurrentStep" TEXT NULL,
+            "ErrorMessage" TEXT NULL,
+            "StartedAt" TEXT NULL,
+            "CompletedAt" TEXT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_SchedulePublishJobs_SchedulePlans"
+                FOREIGN KEY ("SchedulePlanId") REFERENCES "SchedulePlans" ("Id")
+                ON DELETE CASCADE,
+            CONSTRAINT "FK_SchedulePublishJobs_RequestedBy"
+                FOREIGN KEY ("RequestedByUserId") REFERENCES "AspNetUsers" ("Id")
+                ON DELETE SET NULL
+        );
+        """,
+        """
+        CREATE UNIQUE INDEX "IX_SchedulePublishJobs_ActiveAcademicTermId"
+            ON "SchedulePublishJobs" ("ActiveAcademicTermId");
+        """,
+        """
+        CREATE INDEX "IX_SchedulePublishJobs_SchedulePlanId_CreatedAt"
+            ON "SchedulePublishJobs" ("SchedulePlanId", "CreatedAt");
+        """,
+        """
+        CREATE INDEX "IX_SchedulePublishJobs_Status_CreatedAt"
+            ON "SchedulePublishJobs" ("Status", "CreatedAt");
+        """,
+        """
+        CREATE INDEX "IX_SchedulePublishJobs_RequestedByUserId"
+            ON "SchedulePublishJobs" ("RequestedByUserId");
         """
     ];
 }

@@ -96,6 +96,10 @@ builder.Services.AddScoped<AutomaticScheduleGenerator>();
 builder.Services.AddScoped<AutomaticScheduleJobProcessor>();
 builder.Services.AddSingleton<AutomaticScheduleJobQueue>();
 builder.Services.AddHostedService<AutomaticScheduleJobWorker>();
+builder.Services.AddScoped<SchedulePlanPublisher>();
+builder.Services.AddScoped<SchedulePublishJobProcessor>();
+builder.Services.AddSingleton<SchedulePublishJobQueue>();
+builder.Services.AddHostedService<SchedulePublishJobWorker>();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

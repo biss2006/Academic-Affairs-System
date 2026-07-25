@@ -83,6 +83,23 @@ public sealed class AutomaticScheduleJob : EntityBase
     public DateTime? CompletedAt { get; set; }
 }
 
+public sealed class SchedulePublishJob : EntityBase
+{
+    public Guid SchedulePlanId { get; set; }
+    public SchedulePlan? SchedulePlan { get; set; }
+    public Guid AcademicTermId { get; set; }
+    public Guid? ActiveAcademicTermId { get; set; }
+    public Guid? RequestedByUserId { get; set; }
+    public SchedulePublishJobStatus Status { get; set; } =
+        SchedulePublishJobStatus.Queued;
+    public int TotalSteps { get; set; } = 5;
+    public int CompletedSteps { get; set; }
+    public string? CurrentStep { get; set; }
+    public string? ErrorMessage { get; set; }
+    public DateTime? StartedAt { get; set; }
+    public DateTime? CompletedAt { get; set; }
+}
+
 public enum SchedulePlanStatus
 {
     Draft = 1,
@@ -91,6 +108,14 @@ public enum SchedulePlanStatus
 }
 
 public enum AutomaticScheduleJobStatus
+{
+    Queued = 1,
+    Running = 2,
+    Succeeded = 3,
+    Failed = 4
+}
+
+public enum SchedulePublishJobStatus
 {
     Queued = 1,
     Running = 2,
