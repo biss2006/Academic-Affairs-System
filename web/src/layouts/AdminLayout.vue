@@ -92,6 +92,7 @@ const navigationGroups = computed<NavigationGroup[]>(() => [
         },
       ),
       ...whenVisible(isTeachingAdmin.value, { path: '/curriculum', label: '培养方案' }),
+      ...whenVisible(isStudent.value, { path: '/my-curriculum', label: '我的培养方案' }),
       ...whenVisible(isTeachingAdmin.value, { path: '/teaching-tasks', label: '教学任务' }),
     ],
   },
