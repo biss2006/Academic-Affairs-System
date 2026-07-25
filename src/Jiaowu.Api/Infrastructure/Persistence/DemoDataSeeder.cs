@@ -8,6 +8,8 @@ public sealed class DemoDataSeeder(
     AppDbContext db,
     ILogger<DemoDataSeeder> logger)
 {
+    // MySql.EntityFrameworkCore 10 cannot type-map parameterized primitive
+    // collections, so membership in definition/ID sets is checked after loading.
     private const int Grade = 2026;
     private const int ClassesPerMajor = 2;
     private const int StudentsPerClass = 35;
@@ -176,14 +178,18 @@ public sealed class DemoDataSeeder(
             .SelectMany(x => x.Majors)
             .Select(x => x.Code)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var majors = await db.Majors
+        var majors = (await db.Majors
+            .OrderBy(x => x.Code)
+            .ToListAsync(cancellationToken))
             .Where(x => targetMajorCodes.Contains(x.Code))
+            .ToList();
+        var majorIds = majors.Select(x => x.Id).ToHashSet();
+        var existingClasses = (await db.AdministrativeClasses
+            .Where(x => x.Grade == Grade)
             .OrderBy(x => x.Code)
-            .ToListAsync(cancellationToken);
-        var existingClasses = await db.AdministrativeClasses
-            .Where(x => x.Grade == Grade && targetMajorCodes.Contains(x.Major!.Code))
-            .OrderBy(x => x.Code)
-            .ToListAsync(cancellationToken);
+            .ToListAsync(cancellationToken))
+            .Where(x => majorIds.Contains(x.MajorId))
+            .ToList();
         var existingCodes = (await db.AdministrativeClasses
             .Select(x => x.Code)
             .ToListAsync(cancellationToken))
@@ -218,13 +224,16 @@ public sealed class DemoDataSeeder(
         var collegeCodes = CollegeDefinitions
             .Select(x => x.Code)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var colleges = await db.Colleges
-            .Where(x => collegeCodes.Contains(x.Code))
+        var colleges = (await db.Colleges
             .OrderBy(x => x.Code)
-            .ToListAsync(cancellationToken);
-        var existingTeachers = await db.Teachers
-            .Where(x => colleges.Select(c => c.Id).Contains(x.CollegeId))
-            .ToListAsync(cancellationToken);
+            .ToListAsync(cancellationToken))
+            .Where(x => collegeCodes.Contains(x.Code))
+            .ToList();
+        var collegeIds = colleges.Select(x => x.Id).ToHashSet();
+        var existingTeachers = (await db.Teachers
+            .ToListAsync(cancellationToken))
+            .Where(x => collegeIds.Contains(x.CollegeId))
+            .ToList();
         var existingNumbers = (await db.Teachers
             .Select(x => x.TeacherNumber)
             .ToListAsync(cancellationToken))
@@ -264,14 +273,23 @@ public sealed class DemoDataSeeder(
             .SelectMany(x => x.Majors)
             .Select(x => x.Code)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var classes = await db.AdministrativeClasses
-            .Where(x => x.Grade == Grade && targetMajorCodes.Contains(x.Major!.Code))
+        var targetMajorIds = (await db.Majors
+            .Select(x => new { x.Id, x.Code })
+            .ToListAsync(cancellationToken))
+            .Where(x => targetMajorCodes.Contains(x.Code))
+            .Select(x => x.Id)
+            .ToHashSet();
+        var classes = (await db.AdministrativeClasses
+            .Where(x => x.Grade == Grade)
             .OrderBy(x => x.Code)
-            .ToListAsync(cancellationToken);
+            .ToListAsync(cancellationToken))
+            .Where(x => targetMajorIds.Contains(x.MajorId))
+            .ToList();
         var classIds = classes.Select(x => x.Id).ToHashSet();
-        var existingStudents = await db.Students
+        var existingStudents = (await db.Students
+            .ToListAsync(cancellationToken))
             .Where(x => classIds.Contains(x.AdministrativeClassId))
-            .ToListAsync(cancellationToken);
+            .ToList();
         var existingNumbers = (await db.Students
             .Select(x => x.StudentNumber)
             .ToListAsync(cancellationToken))
@@ -404,19 +422,23 @@ public sealed class DemoDataSeeder(
         var collegeCodes = CollegeDefinitions
             .Select(x => x.Code)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var colleges = await db.Colleges
+        var colleges = (await db.Colleges
+            .OrderBy(x => x.Code)
+            .ToListAsync(cancellationToken))
             .Where(x => collegeCodes.Contains(x.Code))
-            .OrderBy(x => x.Code)
-            .ToListAsync(cancellationToken);
+            .ToList();
         var collegeIds = colleges.Select(x => x.Id).ToHashSet();
-        var teachers = await db.Teachers
-            .Where(x => collegeIds.Contains(x.CollegeId) && x.Status == TeacherStatus.Active)
+        var teachers = (await db.Teachers
+            .Where(x => x.Status == TeacherStatus.Active)
             .OrderBy(x => x.TeacherNumber)
-            .ToListAsync(cancellationToken);
-        var courses = await db.Courses
+            .ToListAsync(cancellationToken))
             .Where(x => collegeIds.Contains(x.CollegeId))
+            .ToList();
+        var courses = (await db.Courses
             .OrderBy(x => x.Code)
-            .ToListAsync(cancellationToken);
+            .ToListAsync(cancellationToken))
+            .Where(x => collegeIds.Contains(x.CollegeId))
+            .ToList();
         var publicCourses = courses
             .Where(x => x.Nature is CourseNature.GeneralRequired or CourseNature.GeneralElective)
             .ToList();
