@@ -209,6 +209,14 @@ const router = createRouter({
           component: () => import('../views/NotificationCenterView.vue'),
         },
         {
+          path: 'approvals',
+          name: 'approvals',
+          component: () => import('../views/ApprovalCenterView.vue'),
+          meta: {
+            roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Teacher', 'Student'],
+          },
+        },
+        {
           path: 'student-status-changes',
           name: 'student-status-changes',
           component: () => import('../views/StudentStatusChangesView.vue'),

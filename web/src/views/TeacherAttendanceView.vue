@@ -289,7 +289,13 @@ onMounted(async () => {
           <el-table-column label="学号" width="120">
             <template #default="{ row }"><span class="registry-number">{{ row.studentNumber }}</span></template>
           </el-table-column>
-          <el-table-column prop="name" label="姓名" min-width="80" />
+          <el-table-column label="姓名" min-width="110">
+            <template #default="{ row }">
+              <span>{{ row.name }}</span>
+              <el-tag v-if="row.isExempt" size="small" type="success" style="margin-left:4px">免修</el-tag>
+              <el-tag v-if="row.isDeferred" size="small" type="warning" style="margin-left:4px">缓考</el-tag>
+            </template>
+          </el-table-column>
           <el-table-column label="考勤" width="110">
             <template #default="{ row }">
               <el-select

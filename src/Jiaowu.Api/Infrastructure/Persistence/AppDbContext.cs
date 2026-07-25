@@ -56,6 +56,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ExamSessionInvigilator> ExamSessionInvigilators =>
         Set<ExamSessionInvigilator>();
     public DbSet<CourseAdjustment> CourseAdjustments => Set<CourseAdjustment>();
+    public DbSet<CourseExemption> CourseExemptions => Set<CourseExemption>();
+    public DbSet<DeferredExam> DeferredExams => Set<DeferredExam>();
+    public DbSet<GradeModification> GradeModifications => Set<GradeModification>();
+    public DbSet<CourseSubstitution> CourseSubstitutions => Set<CourseSubstitution>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<StudentStatusChange> StudentStatusChanges =>
         Set<StudentStatusChange>();
@@ -671,6 +675,52 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(x => x.Student).WithMany()
                 .HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<CourseExemption>(entity =>
+        {
+            entity.Property(x => x.Reason).HasMaxLength(500);
+            entity.Property(x => x.ReviewComment).HasMaxLength(500);
+            entity.HasIndex(x => new { x.Status, x.CreatedAt });
+            entity.HasIndex(x => new { x.StudentId, x.TeachingTaskId }).IsUnique();
+            entity.HasOne(x => x.Student).WithMany()
+                .HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.TeachingTask).WithMany()
+                .HasForeignKey(x => x.TeachingTaskId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<DeferredExam>(entity =>
+        {
+            entity.Property(x => x.Reason).HasMaxLength(500);
+            entity.Property(x => x.ReviewComment).HasMaxLength(500);
+            entity.HasIndex(x => new { x.Status, x.CreatedAt });
+            entity.HasIndex(x => new { x.StudentId, x.TeachingTaskId }).IsUnique();
+            entity.HasOne(x => x.Student).WithMany()
+                .HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.TeachingTask).WithMany()
+                .HasForeignKey(x => x.TeachingTaskId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<GradeModification>(entity =>
+        {
+            entity.Property(x => x.CurrentScore).HasPrecision(5, 1);
+            entity.Property(x => x.RequestedScore).HasPrecision(5, 1);
+            entity.Property(x => x.Reason).HasMaxLength(500);
+            entity.Property(x => x.ReviewComment).HasMaxLength(500);
+            entity.HasIndex(x => new { x.Status, x.CreatedAt });
+            entity.HasOne(x => x.GradeRecord).WithMany()
+                .HasForeignKey(x => x.GradeRecordId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<CourseSubstitution>(entity =>
+        {
+            entity.Property(x => x.Reason).HasMaxLength(500);
+            entity.Property(x => x.ReviewComment).HasMaxLength(500);
+            entity.HasIndex(x => new { x.Status, x.CreatedAt });
+            entity.HasIndex(x => new { x.StudentId, x.OriginalCourseId }).IsUnique();
+            entity.HasOne(x => x.Student).WithMany()
+                .HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.OriginalCourse).WithMany()
+                .HasForeignKey(x => x.OriginalCourseId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.SubstituteCourse).WithMany()
+                .HasForeignKey(x => x.SubstituteCourseId).OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<CourseAdjustment>(entity =>
