@@ -10,9 +10,13 @@ const route = useRoute()
 const auth = useAuthStore()
 const isMine = computed(() => route.meta.mine === true)
 const isPublic = computed(() => route.meta.public === true)
+const isTeacherView = computed(() => route.meta.teacherView === true)
+const isTeacher = computed(() => auth.user?.roles.includes('Teacher') && !auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'].includes(role)))
+const teacherIdParam = computed(() => route.params.teacherId as string | undefined)
 const isManager = computed(() =>
   !isMine.value &&
   !isPublic.value &&
+  !isTeacherView.value &&
   (auth.user?.roles.some((role) =>
     ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Leader'].includes(role)) ?? false),
 )
@@ -378,7 +382,11 @@ function onResourceTypeChanged() {
 }
 
 async function loadTimetable() {
-  if (!termId.value || (!isMine.value && !selectedResourceId.value)) {
+  if (!termId.value) {
+    timetable.value = null
+    return
+  }
+  if (!isMine.value && !isTeacherView.value && !selectedResourceId.value) {
     timetable.value = null
     return
   }
@@ -386,6 +394,10 @@ async function loadTimetable() {
   try {
     if (isMine.value) {
       timetable.value = (await http.get('/timetables/mine', {
+        params: { academicTermId: termId.value },
+      })).data
+    } else if (isTeacherView.value && teacherIdParam.value) {
+      timetable.value = (await http.get(`/timetables/teachers/${teacherIdParam.value}`, {
         params: { academicTermId: termId.value },
       })).data
     } else if (isManager.value) {
@@ -417,6 +429,11 @@ async function exportExcel() {
       await downloadApiFile(
         `/timetables/mine/export.xlsx?academicTermId=${termId.value}`,
         '我的课表.xlsx',
+      )
+    } else if (isTeacherView.value && teacherIdParam.value) {
+      await downloadApiFile(
+        `/timetables/teachers/${teacherIdParam.value}/export.xlsx?academicTermId=${termId.value}`,
+        `${timetable.value?.subject?.name ?? '教师'}课表.xlsx`,
       )
     } else if (isManager.value) {
       const query = new URLSearchParams({
@@ -478,9 +495,19 @@ async function exportPdf() {
 }
 
 watch([classId, teacherId, classroomId, planId, resourceType], loadTimetable)
+watch(teacherIdParam, (newId) => { if (newId) loadTimetable() })
 
 onMounted(async () => {
   try {
+    if (isTeacherView.value) {
+      const { data } = await http.get('/timetables/options')
+      terms.value = data.terms
+      termId.value = data.terms.find((item: any) => item.isCurrent)?.id
+        ?? data.terms[0]?.id
+        ?? ''
+      await loadTimetable()
+      return
+    }
     await loadPublicOptions()
     if (isManager.value) await loadManagementOptions()
     await loadTimetable()
@@ -499,9 +526,11 @@ onMounted(async () => {
 
     <section class="timetable-heading">
       <div>
-        <span class="section-kicker">{{ isMine ? 'MY TIMETABLE' : isManager ? 'TIMETABLE CENTER' : 'CLASS TIMETABLE' }}</span>
-        <h2>{{ isMine ? '我的课表' : isManager ? '课表查询中心' : '班级课表查询' }}</h2>
-        <p v-if="isMine">行政班课程与本人已选课程统一展示，仅采用教务处已发布课表。</p>
+        <span class="section-kicker">{{ isMine && isTeacher ? 'MY TEACHING SCHEDULE' : isMine ? 'MY TIMETABLE' : isTeacherView ? 'TEACHER TIMETABLE' : isManager ? 'TIMETABLE CENTER' : 'CLASS TIMETABLE' }}</span>
+        <h2>{{ isMine && isTeacher ? '我的授课课表' : isMine ? '我的课表' : isTeacherView ? '教师课表' : isManager ? '课表查询中心' : '班级课表查询' }}</h2>
+        <p v-if="isMine && isTeacher">展示本人本学期所有授课安排，仅采用教务处已发布课表。</p>
+        <p v-else-if="isMine">行政班课程与本人已选课程统一展示，仅采用教务处已发布课表。</p>
+        <p v-else-if="isTeacherView">查看指定教师本学期的授课安排。</p>
         <p v-else-if="isManager">查询班级、教师与场地课表，可切换草稿或正式发布版本。</p>
         <p v-else>按年级、学院、专业和班级分类查询正式发布的课程安排。</p>
       </div>
@@ -531,7 +560,7 @@ onMounted(async () => {
       </div>
     </section>
 
-    <section v-if="!isMine" class="resource-filter-panel">
+    <section v-if="!isMine && !isTeacherView" class="resource-filter-panel">
       <div v-if="isManager" class="resource-type-tabs">
         <el-radio-group v-model="resourceType" @change="onResourceTypeChanged">
           <el-radio-button value="Class">班级课表</el-radio-button>

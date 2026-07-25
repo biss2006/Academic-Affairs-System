@@ -91,6 +91,45 @@ public sealed class TimetablesController(
         CancellationToken cancellationToken) =>
          BuildTimetableAsync(classId, academicTermId, null, cancellationToken);
 
+    [HttpGet("teachers/{teacherId:guid}")]
+    [AllowAnonymous]
+    public async Task<ActionResult> GetTeacherTimetable(
+        Guid teacherId,
+        Guid? academicTermId,
+        CancellationToken cancellationToken)
+    {
+        var result = await timetableDataService.BuildAsync(
+            TimetableResourceType.Teacher,
+            teacherId,
+            academicTermId,
+            null,
+            false,
+            null,
+            null,
+            cancellationToken);
+        return result is null ? NotFound() : Ok(result);
+    }
+
+    [HttpGet("teachers/{teacherId:guid}/export.xlsx")]
+    [AllowAnonymous]
+    public async Task<ActionResult> ExportTeacherTimetable(
+        Guid teacherId,
+        Guid? academicTermId,
+        CancellationToken cancellationToken)
+    {
+        var result = await timetableDataService.BuildAsync(
+            TimetableResourceType.Teacher,
+            teacherId,
+            academicTermId,
+            null,
+            false,
+            null,
+            null,
+            cancellationToken);
+        if (result is null) return NotFound();
+        return ExcelFile(result);
+    }
+
     [HttpGet("classes/{classId:guid}/export.xlsx")]
     [AllowAnonymous]
     public async Task<ActionResult> ExportClassTimetable(
@@ -112,13 +151,14 @@ public sealed class TimetablesController(
     }
 
     [HttpGet("mine")]
-    [Authorize(Roles = SystemRoles.Student)]
+    [Authorize(Roles = SystemRoles.Student + "," + SystemRoles.Teacher)]
     public async Task<ActionResult> GetMyTimetable(
         Guid? academicTermId,
         CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
             return Unauthorized();
+
         var student = await db.Students.AsNoTracking()
             .Where(x => x.UserId == userId)
             .Select(x => new
@@ -129,30 +169,51 @@ public sealed class TimetablesController(
                 x.Name
             })
             .FirstOrDefaultAsync(cancellationToken);
-        if (student is null)
-            return Conflict(new ProblemDetails
-            {
-                Title = "学生档案未关联",
-                Detail = "当前登录账号没有关联学生档案，请联系教务管理员。",
-                Status = StatusCodes.Status409Conflict
-            });
+        if (student is not null)
+        {
+            return await BuildTimetableAsync(
+                 student.AdministrativeClassId,
+                 academicTermId,
+                 student.Id,
+                 cancellationToken,
+                 new TimetableStudentDto(student.StudentNumber, student.Name));
+        }
 
-        return await BuildTimetableAsync(
-             student.AdministrativeClassId,
-             academicTermId,
-             student.Id,
-             cancellationToken,
-             new TimetableStudentDto(student.StudentNumber, student.Name));
+        var teacher = await db.Teachers.AsNoTracking()
+            .Where(x => x.UserId == userId && x.Status == TeacherStatus.Active)
+            .Select(x => new { x.Id })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (teacher is not null)
+        {
+            var result = await timetableDataService.BuildAsync(
+                TimetableResourceType.Teacher,
+                teacher.Id,
+                academicTermId,
+                null,
+                false,
+                null,
+                null,
+                cancellationToken);
+            return result is null ? NotFound() : Ok(result);
+        }
+
+        return Conflict(new ProblemDetails
+        {
+            Title = "档案未关联",
+            Detail = "当前登录账号没有关联教师或学生档案，请联系教务管理员。",
+            Status = StatusCodes.Status409Conflict
+        });
     }
 
     [HttpGet("mine/export.xlsx")]
-    [Authorize(Roles = SystemRoles.Student)]
+    [Authorize(Roles = SystemRoles.Student + "," + SystemRoles.Teacher)]
     public async Task<ActionResult> ExportMyTimetable(
         Guid? academicTermId,
         CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
             return Unauthorized();
+
         var student = await db.Students.AsNoTracking()
             .Where(x => x.UserId == userId)
             .Select(x => new
@@ -163,18 +224,41 @@ public sealed class TimetablesController(
                 x.Name
             })
             .FirstOrDefaultAsync(cancellationToken);
-        if (student is null) return NotFound();
-        var result = await timetableDataService.BuildAsync(
-            TimetableResourceType.Class,
-            student.AdministrativeClassId,
-            academicTermId,
-            null,
-            false,
-            student.Id,
-            new TimetableStudentDto(student.StudentNumber, student.Name),
-            cancellationToken);
-        if (result is null) return NotFound();
-        return ExcelFile(result);
+        if (student is not null)
+        {
+            var result = await timetableDataService.BuildAsync(
+                TimetableResourceType.Class,
+                student.AdministrativeClassId,
+                academicTermId,
+                null,
+                false,
+                student.Id,
+                new TimetableStudentDto(student.StudentNumber, student.Name),
+                cancellationToken);
+            if (result is null) return NotFound();
+            return ExcelFile(result);
+        }
+
+        var teacher = await db.Teachers.AsNoTracking()
+            .Where(x => x.UserId == userId && x.Status == TeacherStatus.Active)
+            .Select(x => new { x.Id })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (teacher is not null)
+        {
+            var result = await timetableDataService.BuildAsync(
+                TimetableResourceType.Teacher,
+                teacher.Id,
+                academicTermId,
+                null,
+                false,
+                null,
+                null,
+                cancellationToken);
+            if (result is null) return NotFound();
+            return ExcelFile(result);
+        }
+
+        return NotFound();
     }
 
     private async Task<ActionResult> BuildTimetableAsync(

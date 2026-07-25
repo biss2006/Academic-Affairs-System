@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { Document, Download, Key, Plus, Refresh, Search, Upload } from '@element-plus/icons-vue'
-import { useRoute } from 'vue-router'
+import { Calendar, Document, Download, Key, Plus, Refresh, Search, Upload } from '@element-plus/icons-vue'
+import { useRoute, useRouter } from 'vue-router'
 import http, { apiErrorMessage } from '../api/http'
 import { downloadApiFile, importExcel } from '../api/excel'
 import { useAuthStore } from '../stores/auth'
@@ -16,6 +16,7 @@ interface PageResult {
 
 const auth = useAuthStore()
 const route = useRoute()
+const router = useRouter()
 const active = computed<Registry>(() =>
   route.meta.registry === 'students' ? 'students' : 'teachers',
 )
@@ -341,6 +342,10 @@ async function activateTeacherAccount() {
   }
 }
 
+function viewTimetable(teacher: any) {
+  router.push({ name: 'teacher-timetable', params: { teacherId: teacher.id } })
+}
+
 onMounted(async () => {
   await Promise.all([loadReferences(), load()])
 })
@@ -468,7 +473,7 @@ watch(active, async () => {
         <el-table-column
           v-if="canManage"
           label="操作"
-          :width="active === 'teachers' ? 225 : 145"
+          :width="active === 'teachers' ? 280 : 145"
           fixed="right"
         >
           <template #default="{ row }">
@@ -481,6 +486,16 @@ watch(active, async () => {
               @click="openActivation(row)"
             >
               激活账号
+            </el-button>
+            <el-button
+              v-if="active === 'teachers'"
+              link
+              type="warning"
+              :icon="Calendar"
+              :disabled="row.status !== 'Active'"
+              @click="viewTimetable(row)"
+            >
+              课表
             </el-button>
             <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
             <el-button link type="danger" @click="remove(row)">删除</el-button>

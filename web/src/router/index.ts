@@ -141,7 +141,13 @@ const router = createRouter({
           path: 'my-timetable',
           name: 'my-timetable',
           component: () => import('../views/TimetableView.vue'),
-          meta: { roles: ['Student'], mine: true },
+          meta: { roles: ['Student', 'Teacher'], mine: true },
+        },
+        {
+          path: 'teacher-timetable/:teacherId',
+          name: 'teacher-timetable',
+          component: () => import('../views/TimetableView.vue'),
+          meta: { teacherView: true },
         },
         {
           path: 'free-classrooms',
