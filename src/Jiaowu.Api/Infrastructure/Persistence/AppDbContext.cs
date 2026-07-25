@@ -62,7 +62,6 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<CourseSubstitution> CourseSubstitutions => Set<CourseSubstitution>();
     public DbSet<WarningRule> WarningRules => Set<WarningRule>();
     public DbSet<WarningRecord> WarningRecords => Set<WarningRecord>();
-    public DbSet<WarningSchedule> WarningSchedules => Set<WarningSchedule>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<StudentStatusChange> StudentStatusChanges =>
         Set<StudentStatusChange>();
@@ -730,12 +729,6 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasIndex(x => x.Status);
             entity.HasOne(x => x.Student).WithMany()
                 .HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
-        });
-        builder.Entity<WarningSchedule>(entity =>
-        {
-            entity.HasIndex(x => x.AcademicTermId).IsUnique();
-            entity.HasOne(x => x.AcademicTerm).WithMany()
-                .HasForeignKey(x => x.AcademicTermId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<CourseSubstitution>(entity =>
