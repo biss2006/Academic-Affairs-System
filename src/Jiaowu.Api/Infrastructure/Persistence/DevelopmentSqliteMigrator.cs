@@ -34,6 +34,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20260725_19_flexible_grades";
     private const string ExamSchedulingOptimizationMigration =
         "20260725_20_exam_scheduling_optimization";
+    private const string RetakeEnrollmentMigration =
+        "20260725_21_retake_enrollment";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -224,6 +226,19 @@ public sealed class DevelopmentSqliteMigrator(
             examSchedulingOptimizationExists
                 ? []
                 : ExamSchedulingOptimizationStatements,
+            cancellationToken);
+
+        var retakeEnrollmentExists = await db.Database
+            .SqlQueryRaw<int>(
+                """
+                SELECT COUNT(*) AS "Value"
+                FROM pragma_table_info('CourseEnrollments')
+                WHERE name = 'EnrollmentType'
+                """)
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            RetakeEnrollmentMigration,
+            retakeEnrollmentExists ? [] : RetakeEnrollmentStatements,
             cancellationToken);
     }
 
@@ -1459,6 +1474,14 @@ public sealed class DevelopmentSqliteMigrator(
         """
         CREATE INDEX "IX_ExamSessions_RequiredBuildingId"
             ON "ExamSessions" ("RequiredBuildingId");
+        """
+    ];
+
+    private static readonly string[] RetakeEnrollmentStatements =
+    [
+        """
+        ALTER TABLE "CourseEnrollments"
+        ADD COLUMN "EnrollmentType" INTEGER NOT NULL DEFAULT 1;
         """
     ];
 }
