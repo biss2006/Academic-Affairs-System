@@ -260,6 +260,14 @@ const router = createRouter({
           component: () => import('../views/UsersView.vue'),
           meta: { roles: ['SuperAdmin'] },
         },
+        {
+          path: 'statistics',
+          name: 'statistics',
+          component: () => import('../views/StatisticsView.vue'),
+          meta: {
+            roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Leader'],
+          },
+        },
       ],
     },
     { path: '/:pathMatch(.*)*', redirect: '/dashboard' },
