@@ -353,12 +353,12 @@ public sealed class SchedulesController(
 
     [HttpGet("plans/{planId:guid}/auto-schedule-job")]
     public async Task<ActionResult<AutomaticScheduleJobResponse?>>
-        GetActiveAutomaticScheduleJob(
+        GetLatestAutomaticScheduleJob(
             Guid planId,
-            CancellationToken cancellationToken)
+        CancellationToken cancellationToken)
     {
         var job = await db.AutomaticScheduleJobs.AsNoTracking()
-            .Where(x => x.ActiveSchedulePlanId == planId)
+            .Where(x => x.SchedulePlanId == planId)
             .OrderByDescending(x => x.CreatedAt)
             .FirstOrDefaultAsync(cancellationToken);
         return Ok(job is null ? null : ToResponse(job));
