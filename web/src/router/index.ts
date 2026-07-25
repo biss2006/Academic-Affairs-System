@@ -150,6 +150,18 @@ const router = createRouter({
           meta: { teacherView: true },
         },
         {
+          path: 'teacher-roster',
+          name: 'teacher-roster',
+          component: () => import('../views/TeacherRosterView.vue'),
+          meta: { roles: ['Teacher'] },
+        },
+        {
+          path: 'teacher-attendance',
+          name: 'teacher-attendance',
+          component: () => import('../views/TeacherAttendanceView.vue'),
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher'] },
+        },
+        {
           path: 'free-classrooms',
           name: 'free-classrooms',
           component: () => import('../views/FreeClassroomsView.vue'),

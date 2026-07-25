@@ -546,7 +546,6 @@ public sealed class DatabaseInitializer(
         {
             TeachingTaskId = task.Id,
             RegularWeight = 30,
-            MidtermWeight = 0,
             FinalWeight = 70,
             Status = GradeSheetStatus.Draft,
             Records =
