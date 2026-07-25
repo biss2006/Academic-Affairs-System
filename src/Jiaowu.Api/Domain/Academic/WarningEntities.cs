@@ -36,6 +36,17 @@ public enum WarningType
     GraduationDelay = 4
 }
 
+public sealed class WarningSchedule : EntityBase
+{
+    public Guid AcademicTermId { get; set; }
+    public AcademicTerm? AcademicTerm { get; set; }
+    public bool IsEnabled { get; set; }
+    public int DayOfWeek { get; set; } = 1;
+    public int Hour { get; set; } = 8;
+    public int Minute { get; set; }
+    public DateTime? LastRunAt { get; set; }
+}
+
 public enum WarningStatus
 {
     Active = 1,
