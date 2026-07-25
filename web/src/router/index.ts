@@ -198,6 +198,11 @@ const router = createRouter({
           },
         },
         {
+          path: 'notifications',
+          name: 'notifications',
+          component: () => import('../views/NotificationCenterView.vue'),
+        },
+        {
           path: 'student-status-changes',
           name: 'student-status-changes',
           component: () => import('../views/StudentStatusChangesView.vue'),

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Bell, Check, Close, Plus, Refresh } from '@element-plus/icons-vue'
+import { Bell, Check, Plus, Refresh } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
 
@@ -41,7 +41,7 @@ const form = reactive({
 
 const typeLabels: Record<string, string> = { Reschedule: '调课', Cancel: '停课', Makeup: '补课', Substitute: '代课' }
 const statusLabels: Record<string, string> = { Draft: '草稿', Submitted: '待审核', Approved: '已通过', Rejected: '已退回' }
-const statusColors: Record<string, string> = { Draft: 'info', Submitted: 'warning', Approved: 'success', Rejected: 'danger' }
+const statusColors: Record<string, 'info' | 'warning' | 'success' | 'danger'> = { Draft: 'info', Submitted: 'warning', Approved: 'success', Rejected: 'danger' }
 
 function periodOptions() {
   return Array.from({ length: 12 }, (_, i) => ({ value: i + 1, label: `第 ${i + 1} 节` }))
@@ -67,7 +67,7 @@ async function load() {
 
 async function loadNotifications() {
   try {
-    const { data } = await http.get('/course-adjustments/notifications')
+    const { data } = await http.get('/notifications', { params: { pageSize: 50 } })
     notifications.value = data.items
     unreadCount.value = data.unreadCount
   } catch (_) { /* notifications are optional */ }
@@ -148,7 +148,7 @@ async function doReject() {
 async function markRead(n: any) {
   if (n.isRead) return
   try {
-    await http.post(`/course-adjustments/notifications/${n.id}/read`)
+    await http.post(`/notifications/${n.id}/read`)
     n.isRead = true
     unreadCount.value = Math.max(0, unreadCount.value - 1)
   } catch (_) {}
@@ -156,7 +156,7 @@ async function markRead(n: any) {
 
 async function markAllRead() {
   try {
-    await http.post('/course-adjustments/notifications/read-all')
+    await http.post('/notifications/read-all')
     notifications.value.forEach(n => n.isRead = true)
     unreadCount.value = 0
   } catch (_) {}
@@ -340,7 +340,6 @@ function showCancel(type: string) { return type === 'Cancel' }
           </div>
           <el-form-item label="教室（可选）">
             <el-select v-model="form.classroomId" clearable filterable placeholder="留空不调整教室">
-              <el-option v-for="r in []" :key="r" /> <!-- classrooms loaded separately if needed -->
             </el-select>
           </el-form-item>
         </template>
@@ -348,7 +347,6 @@ function showCancel(type: string) { return type === 'Cancel' }
         <template v-if="showSub(form.type)">
           <el-form-item label="代课教师" required>
             <el-select v-model="form.substituteTeacherId" filterable placeholder="选择代课教师">
-              <el-option v-for="t in []" :key="t" /> <!-- teachers loaded separately if needed -->
             </el-select>
           </el-form-item>
         </template>
