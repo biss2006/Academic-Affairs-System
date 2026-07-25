@@ -69,3 +69,26 @@ public enum MakeupReason
     Absent = 2,
     DeferredApproved = 3
 }
+
+public sealed class MakeupExamAutoJob : EntityBase
+{
+    public Guid MakeupExamPlanId { get; set; }
+    public MakeupExamPlan? MakeupExamPlan { get; set; }
+    public MakeupExamAutoJobStatus Status { get; set; } = MakeupExamAutoJobStatus.Queued;
+    public int TotalCourses { get; set; }
+    public int ProcessedCourses { get; set; }
+    public int CreatedSessions { get; set; }
+    public int EnrolledStudents { get; set; }
+    public string? MessagesJson { get; set; }
+    public string? ErrorMessage { get; set; }
+    public DateTime? StartedAt { get; set; }
+    public DateTime? CompletedAt { get; set; }
+}
+
+public enum MakeupExamAutoJobStatus
+{
+    Queued = 1,
+    Running = 2,
+    Succeeded = 3,
+    Failed = 4
+}

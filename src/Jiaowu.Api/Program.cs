@@ -105,6 +105,9 @@ builder.Services.AddHostedService<WarningCheckWorker>();
 builder.Services.AddScoped<ExamArrangementService>();
 builder.Services.AddScoped<MakeupExamEligibilityService>();
 builder.Services.AddScoped<MakeupExamArrangementService>();
+builder.Services.AddSingleton<MakeupExamAutoJobQueue>();
+builder.Services.AddHostedService<MakeupExamAutoJobWorker>();
+builder.Services.AddScoped<MakeupExamAutoJobProcessor>();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

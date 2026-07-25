@@ -61,6 +61,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         Set<MakeupExamSessionInvigilator>();
     public DbSet<MakeupExamEnrollment> MakeupExamEnrollments =>
         Set<MakeupExamEnrollment>();
+    public DbSet<MakeupExamAutoJob> MakeupExamAutoJobs => Set<MakeupExamAutoJob>();
     public DbSet<CourseAdjustment> CourseAdjustments => Set<CourseAdjustment>();
     public DbSet<CourseExemption> CourseExemptions => Set<CourseExemption>();
     public DbSet<DeferredExam> DeferredExams => Set<DeferredExam>();
@@ -649,6 +650,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(x => x.SourceGradeRecordId).OnDelete(DeleteBehavior.SetNull);
             entity.HasOne(x => x.SourceDeferredExam).WithMany()
                 .HasForeignKey(x => x.SourceDeferredExamId).OnDelete(DeleteBehavior.SetNull);
+        });
+        builder.Entity<MakeupExamAutoJob>(entity =>
+        {
+            entity.Property(x => x.ErrorMessage).HasMaxLength(2000);
+            entity.HasIndex(x => new { x.MakeupExamPlanId, x.CreatedAt });
+            entity.HasIndex(x => new { x.Status, x.CreatedAt });
+            entity.HasOne(x => x.MakeupExamPlan).WithMany()
+                .HasForeignKey(x => x.MakeupExamPlanId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<StudentStatusChange>(entity =>
         {
