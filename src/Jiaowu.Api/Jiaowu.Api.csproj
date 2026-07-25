@@ -13,6 +13,10 @@
   <ItemGroup>
     <Content Remove="wwwroot\**\*" />
     <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+    <Content
+      Include="..\..\.env.example"
+      Link=".env.example"
+      CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
