@@ -98,8 +98,8 @@ jobs:
         uses: https://github.com/docker/login-action@v3
         with:
           registry: git.biss.click
-          username: ${{ gitea.actor }}
-          password: ${{ secrets.GITEA_TOKEN }}
+          username: ${{ secrets.REGISTRY_USERNAME }}
+          password: ${{ secrets.REGISTRY_TOKEN }}
 
       - name: Generate image tags and labels
         id: metadata

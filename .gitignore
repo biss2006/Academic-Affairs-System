@@ -16,3 +16,4 @@ src/Jiaowu.Api/wwwroot/
 .env.*
 !.env.example
 !.env.docker.example
+certs/

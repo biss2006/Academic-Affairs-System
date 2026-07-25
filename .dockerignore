@@ -14,5 +14,6 @@
 .env.*
 !.env.example
 !.env.docker.example
+certs
 src/Jiaowu.Api/data
 src/Jiaowu.Api/wwwroot
