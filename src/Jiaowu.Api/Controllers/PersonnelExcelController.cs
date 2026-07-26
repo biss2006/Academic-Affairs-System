@@ -147,6 +147,9 @@ public sealed class PersonnelExcelController(
                     await cache.RemoveByTagAsync(
                         AppCacheTags.Timetables,
                         cancellationToken);
+                    await cache.RemoveByTagAsync(
+                        AppCacheTags.Analytics,
+                        cancellationToken);
                     return Ok(result);
                 }
                 catch (DbUpdateException)

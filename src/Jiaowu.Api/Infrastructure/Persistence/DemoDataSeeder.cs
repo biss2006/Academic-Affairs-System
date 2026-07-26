@@ -1,11 +1,13 @@
 using System.Data;
 using Jiaowu.Api.Domain.Academic;
+using Jiaowu.Api.Infrastructure.Caching;
 using Microsoft.EntityFrameworkCore;
 
 namespace Jiaowu.Api.Infrastructure.Persistence;
 
 public sealed class DemoDataSeeder(
     AppDbContext db,
+    IAppCache cache,
     ILogger<DemoDataSeeder> logger)
 {
     // MySql.EntityFrameworkCore 10 cannot type-map parameterized primitive
@@ -47,6 +49,10 @@ public sealed class DemoDataSeeder(
             await LogSummaryAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         });
+
+        await cache.RemoveByTagAsync(AppCacheTags.BaseData, cancellationToken);
+        await cache.RemoveByTagAsync(AppCacheTags.Timetables, cancellationToken);
+        await cache.RemoveByTagAsync(AppCacheTags.Analytics, cancellationToken);
     }
 
     private async Task EnsureDatabaseIsEmptyAsync(CancellationToken cancellationToken)

@@ -179,7 +179,7 @@ public static class AppCacheKeys
         var filterPart = filters.Length == 0
             ? "all"
             : string.Join(':', filters.Select(Normalize));
-        return $"statistics:{Normalize(area)}:scope:{Normalize(dataScope)}:" +
+        return $"statistics:v2:{Normalize(area)}:scope:{Normalize(dataScope)}:" +
                $"college:{effectiveCollegeId?.ToString("N") ?? "all"}:{filterPart}";
     }
 }

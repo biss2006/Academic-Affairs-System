@@ -437,6 +437,9 @@ public sealed class PersonnelController(
             await cache.RemoveByTagAsync(
                 AppCacheTags.Timetables,
                 cancellationToken);
+            await cache.RemoveByTagAsync(
+                AppCacheTags.Analytics,
+                cancellationToken);
             return Created(string.Empty, new { id });
         }
         catch (DbUpdateException)
@@ -452,6 +455,9 @@ public sealed class PersonnelController(
             await db.SaveChangesAsync(cancellationToken);
             await cache.RemoveByTagAsync(
                 AppCacheTags.Timetables,
+                cancellationToken);
+            await cache.RemoveByTagAsync(
+                AppCacheTags.Analytics,
                 cancellationToken);
             return NoContent();
         }

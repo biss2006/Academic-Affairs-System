@@ -966,7 +966,11 @@ public sealed class StatisticsController(
                     source.Value.GetType());
             },
             AppCacheProfile.Analytics,
-            [AppCacheTags.Analytics],
+            [
+                AppCacheTags.Analytics,
+                AppCacheTags.BaseData,
+                AppCacheTags.Timetables
+            ],
             cancellationToken);
         return value;
     }
