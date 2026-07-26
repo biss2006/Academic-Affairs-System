@@ -32,6 +32,21 @@ public sealed class CourseSelectionRulesTests
     }
 
     [Fact]
+    public void Waitlist_promotion_uses_withdrawal_window_and_retake_capacity()
+    {
+        var now = new DateTime(2026, 7, 24, 8, 0, 0, DateTimeKind.Utc);
+        var round = CreateRound(now.AddHours(-1), now.AddHours(1));
+        round.WithdrawalEndsAt = now.AddHours(2);
+
+        Assert.True(CourseSelectionRules.CanPromoteWaitlist(round, now));
+        Assert.Equal(60, CourseSelectionRules.EffectiveCapacity(60, false));
+        Assert.Equal(69, CourseSelectionRules.EffectiveCapacity(60, true));
+
+        round.Status = CourseSelectionRoundStatus.Closed;
+        Assert.False(CourseSelectionRules.CanPromoteWaitlist(round, now));
+    }
+
+    [Fact]
     public void Schedule_conflict_detects_overlapping_weeks_and_periods()
     {
         var selected = CreateEntry(1, 1, 2, 1, 16, WeekPattern.All);

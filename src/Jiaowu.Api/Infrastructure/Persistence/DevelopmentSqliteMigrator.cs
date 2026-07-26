@@ -48,6 +48,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20260725_25_academic_warnings";
     private const string AcademicTermArchivingMigration =
         "20260726_27_academic_term_archiving";
+    private const string CourseSelectionWaitlistMigration =
+        "20260726_28_course_selection_waitlist";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -343,6 +345,19 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             AcademicTermArchivingMigration,
             academicTermArchivingExists ? [] : AcademicTermArchivingStatements,
+            cancellationToken);
+
+        var courseSelectionWaitlistExists = await db.Database
+            .SqlQueryRaw<int>(
+                """
+                SELECT COUNT(*) AS "Value"
+                FROM pragma_table_info('CourseEnrollments')
+                WHERE name = 'WaitlistedAt'
+                """)
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            CourseSelectionWaitlistMigration,
+            courseSelectionWaitlistExists ? [] : CourseSelectionWaitlistStatements,
             cancellationToken);
     }
 
@@ -1586,6 +1601,18 @@ public sealed class DevelopmentSqliteMigrator(
         """
         ALTER TABLE "CourseEnrollments"
         ADD COLUMN "EnrollmentType" INTEGER NOT NULL DEFAULT 1;
+        """
+    ];
+
+    private static readonly string[] CourseSelectionWaitlistStatements =
+    [
+        """
+        ALTER TABLE "CourseEnrollments"
+        ADD COLUMN "WaitlistedAt" TEXT NULL;
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS "IX_CourseEnrollments_CourseSelectionOfferingId_Status_WaitlistedAt"
+        ON "CourseEnrollments" ("CourseSelectionOfferingId", "Status", "WaitlistedAt");
         """
     ];
 

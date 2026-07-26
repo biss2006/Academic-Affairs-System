@@ -732,6 +732,9 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("WaitlistedAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<DateTime?>("WithdrawnAt")
                         .HasColumnType("datetime(6)");
 
@@ -739,6 +742,8 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("CourseSelectionOfferingId", "StudentId")
                         .IsUnique();
+
+                    b.HasIndex("CourseSelectionOfferingId", "Status", "WaitlistedAt");
 
                     b.HasIndex("StudentId", "Status");
 
