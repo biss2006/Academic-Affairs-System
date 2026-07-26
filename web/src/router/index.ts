@@ -180,6 +180,11 @@ const router = createRouter({
           meta: { roles: ['Student'] },
         },
         {
+          path: 'classroom-reservations',
+          name: 'classroom-reservations',
+          component: () => import('../views/ClassroomReservationsView.vue'),
+        },
+        {
           path: 'course-selections',
           name: 'course-selections',
           component: () => import('../views/CourseSelectionView.vue'),
