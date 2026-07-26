@@ -220,6 +220,7 @@ public sealed class FreeClassroomsController(AppDbContext db) : ControllerBase
         var terms = await db.AcademicTerms.AsNoTracking()
             .Where(x => x.IsEnabled)
             .OrderByDescending(x => x.IsCurrent)
+            .ThenBy(x => x.IsArchived)
             .ThenByDescending(x => x.StartDate)
             .Select(x => new
             {
@@ -228,6 +229,7 @@ public sealed class FreeClassroomsController(AppDbContext db) : ControllerBase
                 x.StartDate,
                 x.EndDate,
                 x.IsCurrent,
+                x.IsArchived,
                 HasPublishedTimetable = db.SchedulePlans.Any(plan =>
                     plan.AcademicTermId == x.Id &&
                     plan.Status == SchedulePlanStatus.Published)
@@ -235,6 +237,7 @@ public sealed class FreeClassroomsController(AppDbContext db) : ControllerBase
             .ToListAsync(cancellationToken);
         var selectedTermId = academicTermId
             ?? terms.FirstOrDefault(x => x.IsCurrent && x.HasPublishedTimetable)?.Id
+            ?? terms.FirstOrDefault(x => !x.IsArchived && x.HasPublishedTimetable)?.Id
             ?? terms.FirstOrDefault(x => x.HasPublishedTimetable)?.Id;
         var campuses = await db.Campuses.AsNoTracking()
             .Where(x => x.IsEnabled)

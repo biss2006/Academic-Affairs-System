@@ -46,6 +46,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20260725_24_approval_tables";
     private const string AcademicWarningsMigration =
         "20260725_25_academic_warnings";
+    private const string AcademicTermArchivingMigration =
+        "20260726_27_academic_term_archiving";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -328,6 +330,19 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             MakeupExamAutoJobsMigration,
             makeupAutoJobsExist ? [] : MakeupExamAutoJobStatements,
+            cancellationToken);
+
+        var academicTermArchivingExists = await db.Database
+            .SqlQueryRaw<int>(
+                """
+                SELECT COUNT(*) AS "Value"
+                FROM pragma_table_info('AcademicTerms')
+                WHERE name = 'IsArchived'
+                """)
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            AcademicTermArchivingMigration,
+            academicTermArchivingExists ? [] : AcademicTermArchivingStatements,
             cancellationToken);
     }
 
@@ -1686,6 +1701,13 @@ public sealed class DevelopmentSqliteMigrator(
         """ALTER TABLE "WarningRules" ADD COLUMN "CheckHour" INTEGER NOT NULL DEFAULT 8;""",
         """ALTER TABLE "WarningRules" ADD COLUMN "CheckMinute" INTEGER NOT NULL DEFAULT 0;""",
         """ALTER TABLE "WarningRules" ADD COLUMN "LastCheckAt" TEXT NULL;"""
+    ];
+
+    private static readonly string[] AcademicTermArchivingStatements =
+    [
+        """ALTER TABLE "AcademicTerms" ADD COLUMN "IsArchived" INTEGER NOT NULL DEFAULT 0;""",
+        """ALTER TABLE "AcademicTerms" ADD COLUMN "ArchivedAt" TEXT NULL;""",
+        """CREATE INDEX IF NOT EXISTS "IX_AcademicTerms_IsArchived" ON "AcademicTerms" ("IsArchived");"""
     ];
 
     private const string TeachingEvaluationMigration = "TeachingEvaluation";

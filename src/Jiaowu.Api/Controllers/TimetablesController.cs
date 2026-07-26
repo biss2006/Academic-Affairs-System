@@ -32,6 +32,7 @@ public sealed class TimetablesController(
                 x.StartDate,
                 x.EndDate,
                 x.IsCurrent,
+                x.IsArchived,
                  HasPublishedTimetable = db.SchedulePlans.Any(plan =>
                      plan.AcademicTermId == x.Id &&
                      plan.Status == SchedulePlanStatus.Published) ||

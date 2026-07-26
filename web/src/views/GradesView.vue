@@ -14,6 +14,7 @@ import {
 import http, { apiErrorMessage } from '../api/http'
 import { downloadApiFile, importExcel } from '../api/excel'
 import { useAuthStore } from '../stores/auth'
+import { academicTermLabel, academicTermOptionClass, defaultAcademicTermId } from '../utils/academicTerms'
 
 const auth = useAuthStore()
 const isStudent = computed(() => auth.user?.roles.includes('Student') &&
@@ -351,7 +352,7 @@ function calcPreviewTotal(record: any): number | null {
 onMounted(async () => {
   try {
     terms.value = (await http.get('/base-data/terms')).data
-    termId.value = terms.value.find((item) => item.isCurrent)?.id
+    termId.value = defaultAcademicTermId(terms.value)
     await load()
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -381,7 +382,7 @@ onMounted(async () => {
         <label>
           <span>查看学期</span>
           <el-select v-model="termId" clearable placeholder="全部学期" @change="load">
-            <el-option v-for="term in terms" :key="term.id" :label="term.name" :value="term.id" />
+            <el-option v-for="term in terms" :key="term.id" :label="academicTermLabel(term)" :value="term.id" :class="academicTermOptionClass(term)" />
           </el-select>
         </label>
       </section>
@@ -421,7 +422,7 @@ onMounted(async () => {
     <template v-else>
       <section class="grade-toolbar">
         <el-select v-model="termId" clearable placeholder="全部学期" @change="load">
-          <el-option v-for="term in terms" :key="term.id" :label="term.name" :value="term.id" />
+          <el-option v-for="term in terms" :key="term.id" :label="academicTermLabel(term)" :value="term.id" :class="academicTermOptionClass(term)" />
         </el-select>
         <el-select v-model="status" clearable placeholder="全部状态" @change="load">
           <el-option v-for="(label, value) in statusLabels" :key="value" :label="label" :value="value" />

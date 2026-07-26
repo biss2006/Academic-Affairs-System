@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router'
 import http, { apiErrorMessage } from '../api/http'
 import { downloadApiFile } from '../api/excel'
 import { useAuthStore } from '../stores/auth'
+import { academicTermLabel, academicTermOptionClass, defaultAcademicTermId } from '../utils/academicTerms'
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -297,9 +298,8 @@ async function loadPublicOptions() {
   colleges.value = data.colleges
   majors.value = data.majors
   classes.value = data.classes
-  termId.value = data.terms.find((item: any) => item.isCurrent)?.id
+  termId.value = defaultAcademicTermId(data.terms)
     ?? data.terms.find((item: any) => item.hasPublishedTimetable)?.id
-    ?? data.terms[0]?.id
     ?? ''
   const initialClass = data.classes.find((item: any) => item.hasPublishedTimetable)
     ?? data.classes[0]
@@ -502,9 +502,7 @@ onMounted(async () => {
     if (isTeacherView.value) {
       const { data } = await http.get('/timetables/options')
       terms.value = data.terms
-      termId.value = data.terms.find((item: any) => item.isCurrent)?.id
-        ?? data.terms[0]?.id
-        ?? ''
+      termId.value = defaultAcademicTermId(data.terms) ?? ''
       await loadTimetable()
       return
     }
@@ -539,8 +537,9 @@ onMounted(async () => {
           <el-option
             v-for="term in terms"
             :key="term.id"
-            :label="`${term.name}${!isManager && !term.hasPublishedTimetable ? '（未发布）' : ''}`"
+            :label="`${academicTermLabel(term)}${!isManager && !term.hasPublishedTimetable ? '（未发布）' : ''}`"
             :value="term.id"
+            :class="academicTermOptionClass(term)"
           />
         </el-select>
         <el-select v-if="isManager" v-model="planId" placeholder="选择课表版本">

@@ -19,6 +19,7 @@ import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/compon
 import { CanvasRenderer } from 'echarts/renderers'
 import http, { apiErrorMessage } from '../api/http'
 import { downloadApiFile, importExcel } from '../api/excel'
+import { academicTermLabel, academicTermOptionClass, defaultAcademicTermId } from '../utils/academicTerms'
 
 echarts.use([
   LineChart,
@@ -592,7 +593,7 @@ onMounted(async () => {
   window.addEventListener('resize', resizeCharts)
   clockTimer = window.setInterval(() => { now.value = Date.now() }, 1000)
   terms.value = (await http.get('/base-data/terms')).data
-  termId.value = terms.value.find((item: any) => item.isCurrent)?.id
+  termId.value = defaultAcademicTermId(terms.value)
   await loadTasks()
 })
 
@@ -616,7 +617,7 @@ onUnmounted(() => {
 
     <section class="attendance-toolbar">
       <el-select v-model="termId" clearable placeholder="全部学期" @change="loadTasks">
-        <el-option v-for="term in terms" :key="term.id" :label="term.name" :value="term.id" />
+        <el-option v-for="term in terms" :key="term.id" :label="academicTermLabel(term)" :value="term.id" :class="academicTermOptionClass(term)" />
       </el-select>
       <span>共 {{ tasks.length }} 个教学班</span>
       <el-radio-group v-model="activeMode" class="mode-switch" size="small">

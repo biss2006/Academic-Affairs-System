@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { CopyDocument, EditPen, Plus, Promotion, Refresh, Search, Setting } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
+import { academicTermLabel, academicTermOptionClass, defaultAcademicTermId } from '../utils/academicTerms'
 
 const plans = ref<any[]>([])
 const selected = ref<any | null>(null)
@@ -749,7 +750,7 @@ onMounted(async () => {
   classrooms.value = classroomRes.data.filter((item: any) => item.isEnabled)
   campuses.value = campusRes.data.filter((item: any) => item.isEnabled)
   buildings.value = buildingRes.data.filter((item: any) => item.isEnabled)
-  termId.value = terms.value.find((item) => item.isCurrent)?.id
+  termId.value = defaultAcademicTermId(terms.value)
   await Promise.all([loadPlans(false), loadSchedulingSettings()])
 })
 
@@ -775,7 +776,7 @@ onBeforeUnmount(() => {
 
     <section class="schedule-toolbar">
       <el-select v-model="termId" placeholder="选择学期" @change="changeTerm">
-        <el-option v-for="item in terms" :key="item.id" :label="item.name" :value="item.id" />
+        <el-option v-for="item in terms" :key="item.id" :label="academicTermLabel(item)" :value="item.id" :class="academicTermOptionClass(item)" />
       </el-select>
       <div class="schedule-version-strip">
         <button
@@ -946,7 +947,7 @@ onBeforeUnmount(() => {
 
     <el-dialog v-model="planDialog" :title="editingPlanId ? '编辑排课版本' : '新建排课版本'" width="560px">
       <el-form label-position="top">
-        <el-form-item label="学期" required><el-select v-model="planForm.academicTermId"><el-option v-for="item in terms" :key="item.id" :label="item.name" :value="item.id" /></el-select></el-form-item>
+        <el-form-item label="学期" required><el-select v-model="planForm.academicTermId"><el-option v-for="item in terms" :key="item.id" :label="academicTermLabel(item)" :value="item.id" :class="academicTermOptionClass(item)" /></el-select></el-form-item>
         <el-form-item label="版本名称" required><el-input v-model="planForm.name" placeholder="如：第一轮正式课表" /></el-form-item>
         <el-form-item label="版本号" required><el-input v-model="planForm.version" placeholder="如 V1" /></el-form-item>
         <el-form-item label="备注"><el-input v-model="planForm.notes" type="textarea" :rows="2" /></el-form-item>

@@ -167,8 +167,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             .HasForeignKey(x => x.BuildingId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.Entity<AcademicTerm>()
-            .HasIndex(x => x.IsCurrent);
+        builder.Entity<AcademicTerm>(entity =>
+        {
+            entity.HasIndex(x => x.IsCurrent);
+            entity.HasIndex(x => x.IsArchived);
+        });
 
         builder.Entity<Teacher>(entity =>
         {

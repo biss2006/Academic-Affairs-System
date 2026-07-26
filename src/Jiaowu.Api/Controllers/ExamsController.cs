@@ -43,6 +43,8 @@ public sealed class ExamsController(
                 x.Name,
                 x.AcademicTermId,
                 TermName = x.AcademicTerm!.Name,
+                TermIsCurrent = x.AcademicTerm.IsCurrent,
+                TermIsArchived = x.AcademicTerm.IsArchived,
                 x.Status,
                 SessionCount = x.Sessions.Count,
                 x.Notes,

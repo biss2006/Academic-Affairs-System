@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { Bell, Check, Plus, Refresh } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
+import { academicTermLabel, academicTermOptionClass, defaultAcademicTermId } from '../utils/academicTerms'
 
 const auth = useAuthStore()
 const isManager = computed(() =>
@@ -172,7 +173,7 @@ onMounted(async () => {
     ])
     terms.value = termRes.data
     tasks.value = taskRes.data.items
-    termId.value = terms.value.find(t => t.isCurrent)?.id
+    termId.value = defaultAcademicTermId(terms.value)
   } catch (_) {}
   await load()
 })
@@ -204,7 +205,7 @@ function showCancel(type: string) { return type === 'Cancel' }
 
     <section class="adj-toolbar">
       <el-select v-model="termId" clearable placeholder="全部学期" @change="load">
-        <el-option v-for="t in terms" :key="t.id" :label="t.name" :value="t.id" />
+        <el-option v-for="t in terms" :key="t.id" :label="academicTermLabel(t)" :value="t.id" :class="academicTermOptionClass(t)" />
       </el-select>
       <el-segmented v-model="tab" :options="[
         ...(isTeacher ? [{ label: '我的申请', value: 'mine' }] : []),

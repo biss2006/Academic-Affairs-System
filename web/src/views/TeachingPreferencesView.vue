@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
+import { academicTermLabel, academicTermOptionClass, defaultAcademicTermId } from '../utils/academicTerms'
 
 const auth = useAuthStore()
 const isReviewer = computed(() =>
@@ -56,7 +57,7 @@ async function load() {
 function openSubmit() {
   Object.assign(form, {
     academicTermId: filters.academicTermId ??
-      terms.value.find((item) => item.isCurrent)?.id,
+      defaultAcademicTermId(terms.value),
     courseId: undefined,
     statement: '',
   })
@@ -118,7 +119,7 @@ async function review() {
 function openAssignment() {
   Object.assign(assignmentForm, {
     academicTermId: filters.academicTermId ??
-      terms.value.find((item) => item.isCurrent)?.id,
+      defaultAcademicTermId(terms.value),
     teacherId: undefined,
     courseId: undefined,
     comment: '',
@@ -158,7 +159,7 @@ onMounted(async () => {
     courses.value = optionRes?.data?.courses ?? []
     teachers.value = optionRes?.data?.teachers ?? []
   }
-  filters.academicTermId = terms.value.find((item) => item.isCurrent)?.id
+  filters.academicTermId = defaultAcademicTermId(terms.value)
   await load()
 })
 </script>
@@ -195,7 +196,7 @@ onMounted(async () => {
     <section class="data-card">
       <div class="filter-bar">
         <el-select v-model="filters.academicTermId" clearable placeholder="全部学期" @change="load">
-          <el-option v-for="item in terms" :key="item.id" :label="item.name" :value="item.id" />
+          <el-option v-for="item in terms" :key="item.id" :label="academicTermLabel(item)" :value="item.id" :class="academicTermOptionClass(item)" />
         </el-select>
         <el-select v-model="filters.status" clearable placeholder="全部状态" @change="load">
           <el-option v-for="(label, value) in statusLabels" :key="value" :label="label" :value="value" />
@@ -241,7 +242,7 @@ onMounted(async () => {
         <div class="form-grid">
           <el-form-item label="学期" required>
             <el-select v-model="form.academicTermId">
-              <el-option v-for="item in terms" :key="item.id" :label="item.name" :value="item.id" />
+              <el-option v-for="item in terms" :key="item.id" :label="academicTermLabel(item)" :value="item.id" :class="academicTermOptionClass(item)" />
             </el-select>
           </el-form-item>
           <el-form-item label="拟授课程" required>
@@ -286,7 +287,7 @@ onMounted(async () => {
       <el-form label-position="top" style="margin-top: 18px">
         <el-form-item label="学期" required>
           <el-select v-model="assignmentForm.academicTermId" style="width: 100%">
-            <el-option v-for="item in terms" :key="item.id" :label="item.name" :value="item.id" />
+            <el-option v-for="item in terms" :key="item.id" :label="academicTermLabel(item)" :value="item.id" :class="academicTermOptionClass(item)" />
           </el-select>
         </el-form-item>
         <div class="form-grid">

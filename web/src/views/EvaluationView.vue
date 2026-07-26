@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { Delete, Edit, Lock, Plus, Unlock } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
+import { academicTermLabel, academicTermOptionClass, academicTermRowClass, defaultAcademicTermId } from '../utils/academicTerms'
 
 const auth = useAuthStore()
 const roles = computed(() => auth.user?.roles ?? [])
@@ -31,7 +32,7 @@ function addDim() { setupForm.dimensions.push({ name: '', maxScore: 10 }) }
 function removeDim(i: number) { setupForm.dimensions.splice(i, 1) }
 
 function resetSetupForm() {
-  setupForm.academicTermId = undefined
+  setupForm.academicTermId = defaultAcademicTermId(terms.value)
   setupForm.name = ''
   setupForm.startsAt = ''
   setupForm.endsAt = ''
@@ -41,6 +42,13 @@ function resetSetupForm() {
     { name: '教学方法', maxScore: 30 },
     { name: '教学效果', maxScore: 20 },
   ]
+}
+
+function setupRowClass({ row }: { row: any }) {
+  return academicTermRowClass({
+    isCurrent: row.termIsCurrent,
+    isArchived: row.termIsArchived,
+  })
 }
 
 async function loadSetups() {
@@ -207,7 +215,7 @@ onMounted(async () => {
             <div style="display:flex;justify-content:flex-end;margin-bottom:12px">
               <el-button v-if="isAdmin" type="primary" :icon="Plus" @click="openCreate">新建方案</el-button>
             </div>
-            <el-table :data="setups" size="small" empty-text="暂无评教方案">
+            <el-table :data="setups" :row-class-name="setupRowClass" size="small" empty-text="暂无评教方案">
               <el-table-column prop="name" label="方案名称" min-width="200" />
               <el-table-column prop="termName" label="学期" width="140" />
               <el-table-column label="状态" width="90">
@@ -273,7 +281,7 @@ onMounted(async () => {
           <div class="form-grid">
             <el-form-item label="学期">
               <el-select v-model="setupForm.academicTermId" placeholder="选择学期" :disabled="!!editingSetup">
-                <el-option v-for="t in terms" :key="t.id" :label="t.name" :value="t.id" />
+                <el-option v-for="t in terms" :key="t.id" :label="academicTermLabel(t)" :value="t.id" :class="academicTermOptionClass(t)" />
               </el-select>
             </el-form-item>
             <el-form-item label="方案名称">

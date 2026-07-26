@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { Download, Refresh } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
 import { downloadApiFile } from '../api/excel'
+import { academicTermLabel, academicTermOptionClass, defaultAcademicTermId } from '../utils/academicTerms'
 
 const loading = ref(false)
 const detailLoading = ref(false)
@@ -59,7 +60,7 @@ async function exportRoster() {
 
 onMounted(async () => {
   terms.value = (await http.get('/base-data/terms')).data
-  termId.value = terms.value.find((item: any) => item.isCurrent)?.id
+  termId.value = defaultAcademicTermId(terms.value)
   await loadOfferings()
 })
 </script>
@@ -77,7 +78,7 @@ onMounted(async () => {
 
     <section class="roster-toolbar">
       <el-select v-model="termId" clearable placeholder="全部学期" @change="loadOfferings">
-        <el-option v-for="term in terms" :key="term.id" :label="term.name" :value="term.id" />
+        <el-option v-for="term in terms" :key="term.id" :label="academicTermLabel(term)" :value="term.id" :class="academicTermOptionClass(term)" />
       </el-select>
       <span>共 {{ offerings.length }} 个教学班</span>
     </section>

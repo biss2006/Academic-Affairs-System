@@ -194,6 +194,7 @@ public sealed class TimetableDataService(AppDbContext db)
             query = query.Where(x => x.Id == academicTermId);
         else
             query = query.OrderByDescending(x => x.IsCurrent)
+                .ThenBy(x => x.IsArchived)
                 .ThenByDescending(x => x.StartDate);
         return await query.Select(x => new TimetableTermDto(
                 x.Id,

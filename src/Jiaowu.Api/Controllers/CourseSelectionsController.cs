@@ -58,6 +58,8 @@ public sealed class CourseSelectionsController(
                 x.Name,
                 x.AcademicTermId,
                 TermName = x.AcademicTerm!.Name,
+                TermIsCurrent = x.AcademicTerm.IsCurrent,
+                TermIsArchived = x.AcademicTerm.IsArchived,
                 x.StartsAt,
                 x.EndsAt,
                 x.WithdrawalEndsAt,

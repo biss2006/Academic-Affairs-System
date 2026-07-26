@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { Plus, Promotion, Refresh, UserFilled, Setting, Search, MagicStick } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
+import { academicTermLabel, academicTermOptionClass, defaultAcademicTermId } from '../utils/academicTerms'
 
 const auth = useAuthStore()
 const isManager = computed(() =>
@@ -66,7 +67,9 @@ async function load() {
       return
     }
     plans.value = (await http.get('/makeup-exams/plans')).data
-    const plan = plans.value.find((x) => x.id === selected.value?.id) ?? plans.value[0]
+    const plan = plans.value.find((x) => x.id === selected.value?.id)
+      ?? plans.value.find((x) => x.termIsCurrent)
+      ?? plans.value[0]
     if (plan) await selectPlan(plan.id)
   } catch (error) { ElMessage.error(apiErrorMessage(error)) }
   finally { loading.value = false }
@@ -76,7 +79,7 @@ async function selectPlan(id: string) {
 }
 function openPlan() {
   Object.assign(planForm, {
-    academicTermId: terms.value.find((x) => x.isCurrent)?.id,
+    academicTermId: defaultAcademicTermId(terms.value),
     name: '', notes: '',
   })
   planDialog.value = true
@@ -339,7 +342,7 @@ onMounted(async () => {
 
     <template v-if="isManager">
       <section class="exam-plan-strip">
-        <button v-for="plan in plans" :key="plan.id" :class="{ active: selected?.id === plan.id }" @click="selectPlan(plan.id)">
+        <button v-for="plan in plans" :key="plan.id" :class="{ active: selected?.id === plan.id, 'historical-record': !plan.termIsCurrent && !plan.termIsArchived, 'archived-record': plan.termIsArchived }" @click="selectPlan(plan.id)">
           <span>{{ plan.termName }}</span><b>{{ plan.name }}</b>
           <small>{{ plan.sessionCount }} 个场次</small><i>{{ statusLabels[plan.status] }}</i>
         </button>
@@ -478,7 +481,7 @@ onMounted(async () => {
       <el-form label-position="top">
         <el-form-item label="学期">
           <el-select v-model="planForm.academicTermId">
-            <el-option v-for="x in terms" :key="x.id" :label="x.name" :value="x.id" />
+            <el-option v-for="x in terms" :key="x.id" :label="academicTermLabel(x)" :value="x.id" :class="academicTermOptionClass(x)" />
           </el-select>
         </el-form-item>
         <el-form-item label="计划名称"><el-input v-model="planForm.name" maxlength="120" /></el-form-item>

@@ -12,6 +12,7 @@ import {
 } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
+import { academicTermLabel, academicTermOptionClass, defaultAcademicTermId } from '../utils/academicTerms'
 
 const auth = useAuthStore()
 const managerRoles = ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin']
@@ -309,6 +310,8 @@ async function loadRounds(keepSelection = true) {
     rounds.value = (await http.get('/course-selections/rounds')).data
     const previousId = keepSelection ? selectedRound.value?.id : undefined
     const preferred = rounds.value.find((item) => item.id === previousId)
+      ?? rounds.value.find((item) => item.isAvailableNow && item.termIsCurrent)
+      ?? rounds.value.find((item) => item.termIsCurrent)
       ?? rounds.value.find((item) => item.isAvailableNow)
       ?? rounds.value[0]
     if (preferred) await selectRound(preferred)
@@ -362,12 +365,11 @@ async function loadTasks(academicTermId: string) {
 
 function openRound(round?: any) {
   editingRoundId.value = round?.id ?? ''
-  const currentTerm = terms.value.find((item) => item.isCurrent)
   const now = new Date()
   const ends = new Date(now.getTime() + 7 * 86400000)
   const withdrawal = new Date(now.getTime() + 14 * 86400000)
   Object.assign(roundForm, {
-    academicTermId: round?.academicTermId ?? currentTerm?.id,
+    academicTermId: round?.academicTermId ?? defaultAcademicTermId(terms.value),
     name: round?.name ?? '',
     startsAt: round ? toPickerValue(round.startsAt) : toPickerValue(now.toISOString()),
     endsAt: round ? toPickerValue(round.endsAt) : toPickerValue(ends.toISOString()),
@@ -719,7 +721,11 @@ onMounted(async () => {
         v-for="round in rounds"
         :key="round.id"
         type="button"
-        :class="{ active: selectedRound?.id === round.id }"
+        :class="{
+          active: selectedRound?.id === round.id,
+          'historical-record': !round.termIsCurrent && !round.termIsArchived,
+          'archived-record': round.termIsArchived,
+        }"
         @click="selectRound(round)"
       >
         <span>{{ round.termName }}</span>
@@ -1056,7 +1062,7 @@ onMounted(async () => {
         <div class="form-grid">
           <el-form-item label="开课学期" required>
             <el-select v-model="roundForm.academicTermId">
-              <el-option v-for="term in terms" :key="term.id" :label="term.name" :value="term.id" />
+              <el-option v-for="term in terms" :key="term.id" :label="academicTermLabel(term)" :value="term.id" :class="academicTermOptionClass(term)" />
             </el-select>
           </el-form-item>
           <el-form-item label="批次名称" required>

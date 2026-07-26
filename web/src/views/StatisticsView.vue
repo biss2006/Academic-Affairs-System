@@ -7,6 +7,7 @@ import { GridComponent, LegendComponent, TitleComponent, TooltipComponent } from
 import { CanvasRenderer } from 'echarts/renderers'
 import { downloadApiFile } from '../api/excel'
 import http from '../api/http'
+import { academicTermLabel, academicTermOptionClass, defaultAcademicTermId } from '../utils/academicTerms'
 
 echarts.use([BarChart, LineChart, PieChart, TitleComponent, TooltipComponent, LegendComponent, GridComponent, CanvasRenderer])
 
@@ -367,10 +368,7 @@ onMounted(async () => {
   courseCategories.value = catRes.data
   classroomBuildings.value = bRes.data
   classroomCampuses.value = campRes.data
-  if (terms.value.length > 0) {
-    const cur = terms.value.find((t: any) => t.isCurrent) ?? terms.value[terms.value.length - 1]
-    globalTermId.value = cur.id
-  }
+  globalTermId.value = defaultAcademicTermId(terms.value) ?? ''
   loadStudentStats()
 })
 </script>
@@ -385,7 +383,7 @@ onMounted(async () => {
       </div>
       <div class="page-actions">
         <el-select v-model="globalTermId" placeholder="选择学期" style="width:220px" clearable @change="() => { loadStudentStats(); loadGradeStats(); loadPassRateStats(); loadWorkloadStats(); loadClassroomStats() }">
-          <el-option v-for="t in terms" :key="t.id" :label="t.name" :value="t.id" />
+          <el-option v-for="t in terms" :key="t.id" :label="academicTermLabel(t)" :value="t.id" :class="academicTermOptionClass(t)" />
         </el-select>
       </div>
     </section>

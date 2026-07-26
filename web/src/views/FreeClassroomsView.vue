@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Location, Refresh, Search } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
+import { academicTermLabel, academicTermOptionClass } from '../utils/academicTerms'
 
 interface TermOption {
   id: string
@@ -9,6 +10,7 @@ interface TermOption {
   startDate: string
   endDate: string
   isCurrent: boolean
+  isArchived: boolean
   hasPublishedTimetable: boolean
 }
 
@@ -205,8 +207,9 @@ onMounted(async () => {
             <el-option
               v-for="term in terms"
               :key="term.id"
-              :label="term.name"
+              :label="academicTermLabel(term)"
               :value="term.id"
+              :class="academicTermOptionClass(term)"
               :disabled="!term.hasPublishedTimetable"
             >
               <span>{{ term.name }}</span>
