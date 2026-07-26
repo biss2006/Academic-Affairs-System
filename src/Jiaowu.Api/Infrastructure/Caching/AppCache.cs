@@ -6,7 +6,8 @@ namespace Jiaowu.Api.Infrastructure.Caching;
 public enum AppCacheProfile
 {
     ReferenceData,
-    PublishedTimetable
+    PublishedTimetable,
+    Analytics
 }
 
 public interface IAppCache
@@ -106,6 +107,12 @@ public sealed class HybridAppCache(
                 LocalCacheExpiration =
                     TimeSpan.FromSeconds(options.TimetableLocalExpirationSeconds)
             },
+            AppCacheProfile.Analytics => new HybridCacheEntryOptions
+            {
+                Expiration = TimeSpan.FromMinutes(options.AnalyticsExpirationMinutes),
+                LocalCacheExpiration =
+                    TimeSpan.FromSeconds(options.AnalyticsLocalExpirationSeconds)
+            },
             _ => throw new ArgumentOutOfRangeException(nameof(profile), profile, null)
         };
 
@@ -146,6 +153,7 @@ public sealed class NoOpAppCache : IAppCache
 public static class AppCacheKeys
 {
     public const string ActivationOptions = "auth:activation-options";
+    public const string Dashboard = "dashboard:summary";
     public const string TimetableOptions = "timetable:options";
 
     public static string BaseData(string kind) => $"base-data:{kind}";
@@ -156,11 +164,30 @@ public static class AppCacheKeys
         Guid? academicTermId) =>
         $"timetable:published:{academicTermId?.ToString("N") ?? "current"}:" +
         $"{resourceType}:{resourceId:N}";
+
+    public static string Statistics(
+        string area,
+        string dataScope,
+        Guid? effectiveCollegeId,
+        params string?[] filters)
+    {
+        static string Normalize(string? value) =>
+            string.IsNullOrWhiteSpace(value)
+                ? "-"
+                : value.Trim().ToLowerInvariant();
+
+        var filterPart = filters.Length == 0
+            ? "all"
+            : string.Join(':', filters.Select(Normalize));
+        return $"statistics:{Normalize(area)}:scope:{Normalize(dataScope)}:" +
+               $"college:{effectiveCollegeId?.ToString("N") ?? "all"}:{filterPart}";
+    }
 }
 
 public static class AppCacheTags
 {
     public const string BaseData = "base-data";
+    public const string Analytics = "analytics";
     public const string Timetables = "timetables";
     public const string TimetableOptions = "timetable:options";
 

@@ -89,13 +89,17 @@ if (databaseOptions.CommandTimeoutSeconds is < 5 or > 300)
 
 if (cacheOptions.ReferenceExpirationMinutes is < 1 or > 1440 ||
     cacheOptions.TimetableExpirationMinutes is < 1 or > 1440 ||
+    cacheOptions.AnalyticsExpirationMinutes is < 1 or > 1440 ||
     cacheOptions.ReferenceLocalExpirationSeconds is < 1 or > 3600 ||
     cacheOptions.TimetableLocalExpirationSeconds is < 1 or > 3600 ||
+    cacheOptions.AnalyticsLocalExpirationSeconds is < 1 or > 3600 ||
     cacheOptions.MaximumPayloadKilobytes is < 64 or > 16384 ||
     cacheOptions.ReferenceLocalExpirationSeconds >
         cacheOptions.ReferenceExpirationMinutes * 60 ||
     cacheOptions.TimetableLocalExpirationSeconds >
         cacheOptions.TimetableExpirationMinutes * 60 ||
+    cacheOptions.AnalyticsLocalExpirationSeconds >
+        cacheOptions.AnalyticsExpirationMinutes * 60 ||
     string.IsNullOrWhiteSpace(cacheOptions.KeyPrefix) ||
     cacheOptions.KeyPrefix.Length > 100)
 {

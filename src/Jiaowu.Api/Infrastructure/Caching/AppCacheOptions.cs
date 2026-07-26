@@ -10,5 +10,7 @@ public sealed class AppCacheOptions
     public int ReferenceLocalExpirationSeconds { get; set; } = 120;
     public int TimetableExpirationMinutes { get; set; } = 10;
     public int TimetableLocalExpirationSeconds { get; set; } = 30;
+    public int AnalyticsExpirationMinutes { get; set; } = 3;
+    public int AnalyticsLocalExpirationSeconds { get; set; } = 30;
     public int MaximumPayloadKilobytes { get; set; } = 2048;
 }
