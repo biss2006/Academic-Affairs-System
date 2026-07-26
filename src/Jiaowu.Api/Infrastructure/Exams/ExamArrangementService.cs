@@ -168,7 +168,7 @@ public sealed class ExamArrangementService(AppDbContext db)
             .ToHashSet();
 
         if (occupiedRoomIds.Count > 0)
-            query = query.Where(x => !occupiedRoomIds.Contains(x.Id));
+            query = query.WhereNotIn(occupiedRoomIds, x => x.Id);
 
         // Exclude classrooms occupied by DB sessions not yet tracked in memory
         var dbOccupiedRooms = await db.ExamSessions.AsNoTracking()
@@ -181,7 +181,7 @@ public sealed class ExamArrangementService(AppDbContext db)
             .ToListAsync(cancellationToken);
 
         if (dbOccupiedRooms.Count > 0)
-            query = query.Where(x => !dbOccupiedRooms.Contains(x.Id));
+            query = query.WhereNotIn(dbOccupiedRooms, x => x.Id);
 
         return await query
             .OrderBy(x => x.Capacity)
@@ -213,8 +213,8 @@ public sealed class ExamArrangementService(AppDbContext db)
         foreach (var id in excludeTeacherIds) busyTeacherIds.Add(id);
 
         return await db.Teachers.AsNoTracking()
-            .Where(x => x.Status == TeacherStatus.Active &&
-                        !busyTeacherIds.Contains(x.Id))
+            .Where(x => x.Status == TeacherStatus.Active)
+            .WhereNotIn(busyTeacherIds, x => x.Id)
             .OrderBy(x => Guid.NewGuid())
             .Take(needed)
             .ToListAsync(cancellationToken);

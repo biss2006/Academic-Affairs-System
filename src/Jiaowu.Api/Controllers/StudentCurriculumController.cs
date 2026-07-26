@@ -74,8 +74,8 @@ public sealed class StudentCurriculumController(
         var gradeAttempts = await db.GradeRecords.AsNoTracking()
             .Where(x =>
                 x.StudentId == student.Id &&
-                planCourseIds.Contains(x.GradeSheet!.TeachingTask!.CourseId) &&
-                x.GradeSheet.Status == GradeSheetStatus.Published)
+                x.GradeSheet!.Status == GradeSheetStatus.Published)
+            .WhereIn(planCourseIds, x => x.GradeSheet!.TeachingTask!.CourseId)
             .Select(x => new StudentGradeAttempt(
                 x.GradeSheet!.TeachingTask!.CourseId,
                 x.TotalScore,
@@ -88,15 +88,15 @@ public sealed class StudentCurriculumController(
 
         var currentCourseIds = await db.TeachingTasks.AsNoTracking()
             .Where(task =>
-                planCourseIds.Contains(task.CourseId) &&
                 task.Status == TeachingTaskStatus.Published &&
                 task.AcademicTerm!.IsCurrent &&
                 (task.Classes.Any(item =>
                      item.AdministrativeClassId == student.AdministrativeClassId) ||
                  db.CourseEnrollments.Any(enrollment =>
                      enrollment.StudentId == student.Id &&
-                     enrollment.Status == CourseEnrollmentStatus.Enrolled &&
-                     enrollment.CourseSelectionOffering!.TeachingTaskId == task.Id)))
+                      enrollment.Status == CourseEnrollmentStatus.Enrolled &&
+                      enrollment.CourseSelectionOffering!.TeachingTaskId == task.Id)))
+            .WhereIn(planCourseIds, task => task.CourseId)
             .Select(x => x.CourseId)
             .Distinct()
             .ToListAsync(cancellationToken);

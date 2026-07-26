@@ -32,8 +32,8 @@ public sealed class MakeupExamEligibilityService(AppDbContext db)
         // 1. Approved deferred exams (highest priority)
         var deferredStudents = await db.DeferredExams.AsNoTracking()
             .Where(x => x.TeachingTaskId == teachingTaskId &&
-                        x.Status == ApprovalStatus.Approved &&
-                        !enrolledSet.Contains(x.StudentId))
+                        x.Status == ApprovalStatus.Approved)
+            .WhereNotIn(enrolledSet, x => x.StudentId)
             .Select(x => new
             {
                 x.StudentId,
@@ -58,8 +58,8 @@ public sealed class MakeupExamEligibilityService(AppDbContext db)
         // 2. Absent students
         var absentStudents = await db.GradeRecords.AsNoTracking()
             .Where(x => x.GradeSheetId == gradeSheet.Id &&
-                        x.ExamStatus == GradeExamStatus.Absent &&
-                        !enrolledSet.Contains(x.StudentId))
+                        x.ExamStatus == GradeExamStatus.Absent)
+            .WhereNotIn(enrolledSet, x => x.StudentId)
             .Select(x => new
             {
                 x.StudentId,
@@ -85,8 +85,8 @@ public sealed class MakeupExamEligibilityService(AppDbContext db)
         var failedStudents = await db.GradeRecords.AsNoTracking()
             .Where(x => x.GradeSheetId == gradeSheet.Id &&
                         x.ExamStatus == GradeExamStatus.Normal &&
-                        x.TotalScore < 60 &&
-                        !enrolledSet.Contains(x.StudentId))
+                        x.TotalScore < 60)
+            .WhereNotIn(enrolledSet, x => x.StudentId)
             .Select(x => new
             {
                 x.StudentId,

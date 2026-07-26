@@ -83,169 +83,212 @@ public sealed class UsersExcelController(
         }
         if (rows.Count == 0) return ValidationProblem("Excel 中没有可导入的账号。");
 
-        var colleges = await db.Colleges.AsNoTracking().ToDictionaryAsync(
-            x => x.Code, StringComparer.OrdinalIgnoreCase, cancellationToken);
-        var users = await userManager.Users.ToDictionaryAsync(
-            x => x.UserName!, StringComparer.OrdinalIgnoreCase, cancellationToken);
-        var teachers = await db.Teachers.ToDictionaryAsync(
-            x => x.TeacherNumber, StringComparer.OrdinalIgnoreCase, cancellationToken);
-        var students = await db.Students.ToDictionaryAsync(
-            x => x.StudentNumber, StringComparer.OrdinalIgnoreCase, cancellationToken);
-        var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        var errors = new List<string>();
-        var plans = new List<UserImportPlan>();
-        var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var plannedTeachers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var plannedStudents = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var row in rows)
-        {
-            var userName = Required(row, "登录账号", errors);
-            var displayName = Required(row, "姓名", errors);
-            if (userName is null || displayName is null) continue;
-            if (!seenNames.Add(userName))
+        return await db.ExecuteInRetriableTransactionAsync<
+            ActionResult<ExcelImportResult>>(
+            async transaction =>
             {
-                errors.Add($"第 {row.RowNumber} 行：登录账号“{userName}”在文件中重复。");
-                continue;
-            }
+                db.ChangeTracker.Clear();
+                var colleges = await db.Colleges.AsNoTracking().ToDictionaryAsync(
+                    x => x.Code, StringComparer.OrdinalIgnoreCase, cancellationToken);
+                var users = await userManager.Users.ToDictionaryAsync(
+                    x => x.UserName!, StringComparer.OrdinalIgnoreCase, cancellationToken);
+                var teachers = await db.Teachers.ToDictionaryAsync(
+                    x => x.TeacherNumber,
+                    StringComparer.OrdinalIgnoreCase,
+                    cancellationToken);
+                var students = await db.Students.ToDictionaryAsync(
+                    x => x.StudentNumber,
+                    StringComparer.OrdinalIgnoreCase,
+                    cancellationToken);
+                var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+                var errors = new List<string>();
+                var plans = new List<UserImportPlan>();
+                var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var plannedTeachers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var plannedStudents = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            var existing = users.GetValueOrDefault(userName);
-            var password = Optional(row, "初始密码");
-            if (existing is null && (password?.Length ?? 0) < 8)
-                errors.Add($"第 {row.RowNumber} 行：新账号的初始密码至少需要 8 位。");
-            if (password is { Length: > 0 and < 8 })
-                errors.Add($"第 {row.RowNumber} 行：密码至少需要 8 位。");
-
-            var roleNames = ParseRoles(row, errors);
-            var enabled = ParseEnabled(row, errors);
-            var staffNumber = Optional(row, "工号/学号");
-            Guid? collegeId = null;
-            var collegeCode = Optional(row, "学院编码");
-            if (collegeCode is not null)
-            {
-                if (!colleges.TryGetValue(collegeCode, out var college))
-                    errors.Add($"第 {row.RowNumber} 行：学院编码“{collegeCode}”不存在。");
-                else collegeId = college.Id;
-            }
-
-            Teacher? teacher = null;
-            Student? student = null;
-            if (roleNames.Contains(SystemRoles.Teacher, StringComparer.OrdinalIgnoreCase))
-            {
-                if (staffNumber is null || !teachers.TryGetValue(staffNumber, out teacher))
-                    errors.Add($"第 {row.RowNumber} 行：教师角色必须填写有效工号。");
-                else if (teacher.UserId.HasValue && teacher.UserId != existing?.Id)
-                    errors.Add($"第 {row.RowNumber} 行：工号“{staffNumber}”已关联其他账号。");
-                else if (!plannedTeachers.Add(staffNumber))
-                    errors.Add($"第 {row.RowNumber} 行：工号“{staffNumber}”在文件中关联了多个账号。");
-            }
-            if (roleNames.Contains(SystemRoles.Student, StringComparer.OrdinalIgnoreCase))
-            {
-                if (staffNumber is null || !students.TryGetValue(staffNumber, out student))
-                    errors.Add($"第 {row.RowNumber} 行：学生角色必须填写有效学号。");
-                else if (student.UserId.HasValue && student.UserId != existing?.Id)
-                    errors.Add($"第 {row.RowNumber} 行：学号“{staffNumber}”已关联其他账号。");
-                else if (!plannedStudents.Add(staffNumber))
-                    errors.Add($"第 {row.RowNumber} 行：学号“{staffNumber}”在文件中关联了多个账号。");
-            }
-
-            if (existing?.Id.ToString() == currentUserId)
-            {
-                if (!enabled)
-                    errors.Add($"第 {row.RowNumber} 行：不能停用当前登录账号。");
-                if (!roleNames.Contains(SystemRoles.SuperAdmin, StringComparer.OrdinalIgnoreCase))
-                    errors.Add($"第 {row.RowNumber} 行：不能移除当前账号的超级管理员角色。");
-            }
-
-            plans.Add(new UserImportPlan(
-                row.RowNumber, existing, userName, displayName, password,
-                staffNumber, collegeId, roleNames, enabled, teacher, student));
-        }
-
-        if (errors.Count > 0) return ImportValidationProblem(errors);
-
-        var created = 0;
-        var updated = 0;
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        foreach (var plan in plans)
-        {
-            var user = plan.Existing;
-            if (user is null)
-            {
-                user = new ApplicationUser
+                foreach (var row in rows)
                 {
-                    UserName = plan.UserName,
-                    DisplayName = plan.DisplayName,
-                    StaffNumber = plan.StaffNumber,
-                    CollegeId = plan.CollegeId,
-                    IsEnabled = plan.IsEnabled,
-                    LockoutEnabled = true
-                };
-                var createResult = await userManager.CreateAsync(user, plan.Password!);
-                if (!createResult.Succeeded)
-                {
-                    await transaction.RollbackAsync(cancellationToken);
-                    return IdentityValidationProblem(createResult, plan.RowNumber);
+                    var userName = Required(row, "登录账号", errors);
+                    var displayName = Required(row, "姓名", errors);
+                    if (userName is null || displayName is null) continue;
+                    if (!seenNames.Add(userName))
+                    {
+                        errors.Add($"第 {row.RowNumber} 行：登录账号“{userName}”在文件中重复。");
+                        continue;
+                    }
+
+                    var existing = users.GetValueOrDefault(userName);
+                    var password = Optional(row, "初始密码");
+                    if (existing is null && (password?.Length ?? 0) < 8)
+                        errors.Add($"第 {row.RowNumber} 行：新账号的初始密码至少需要 8 位。");
+                    if (password is { Length: > 0 and < 8 })
+                        errors.Add($"第 {row.RowNumber} 行：密码至少需要 8 位。");
+
+                    var roleNames = ParseRoles(row, errors);
+                    var enabled = ParseEnabled(row, errors);
+                    var staffNumber = Optional(row, "工号/学号");
+                    Guid? collegeId = null;
+                    var collegeCode = Optional(row, "学院编码");
+                    if (collegeCode is not null)
+                    {
+                        if (!colleges.TryGetValue(collegeCode, out var college))
+                            errors.Add(
+                                $"第 {row.RowNumber} 行：学院编码“{collegeCode}”不存在。");
+                        else collegeId = college.Id;
+                    }
+
+                    Teacher? teacher = null;
+                    Student? student = null;
+                    if (roleNames.Contains(
+                            SystemRoles.Teacher,
+                            StringComparer.OrdinalIgnoreCase))
+                    {
+                        if (staffNumber is null ||
+                            !teachers.TryGetValue(staffNumber, out teacher))
+                            errors.Add($"第 {row.RowNumber} 行：教师角色必须填写有效工号。");
+                        else if (teacher.UserId.HasValue &&
+                                 teacher.UserId != existing?.Id)
+                            errors.Add(
+                                $"第 {row.RowNumber} 行：工号“{staffNumber}”已关联其他账号。");
+                        else if (!plannedTeachers.Add(staffNumber))
+                            errors.Add(
+                                $"第 {row.RowNumber} 行：工号“{staffNumber}”在文件中关联了多个账号。");
+                    }
+                    if (roleNames.Contains(
+                            SystemRoles.Student,
+                            StringComparer.OrdinalIgnoreCase))
+                    {
+                        if (staffNumber is null ||
+                            !students.TryGetValue(staffNumber, out student))
+                            errors.Add($"第 {row.RowNumber} 行：学生角色必须填写有效学号。");
+                        else if (student.UserId.HasValue &&
+                                 student.UserId != existing?.Id)
+                            errors.Add(
+                                $"第 {row.RowNumber} 行：学号“{staffNumber}”已关联其他账号。");
+                        else if (!plannedStudents.Add(staffNumber))
+                            errors.Add(
+                                $"第 {row.RowNumber} 行：学号“{staffNumber}”在文件中关联了多个账号。");
+                    }
+
+                    if (existing?.Id.ToString() == currentUserId)
+                    {
+                        if (!enabled)
+                            errors.Add($"第 {row.RowNumber} 行：不能停用当前登录账号。");
+                        if (!roleNames.Contains(
+                                SystemRoles.SuperAdmin,
+                                StringComparer.OrdinalIgnoreCase))
+                            errors.Add(
+                                $"第 {row.RowNumber} 行：不能移除当前账号的超级管理员角色。");
+                    }
+
+                    plans.Add(new UserImportPlan(
+                        row.RowNumber, existing, userName, displayName, password,
+                        staffNumber, collegeId, roleNames, enabled, teacher, student));
                 }
-                created++;
-            }
-            else
-            {
-                user.DisplayName = plan.DisplayName;
-                user.StaffNumber = plan.StaffNumber;
-                user.CollegeId = plan.CollegeId;
-                user.IsEnabled = plan.IsEnabled;
-                var updateResult = await userManager.UpdateAsync(user);
-                if (!updateResult.Succeeded)
+
+                if (errors.Count > 0) return ImportValidationProblem(errors);
+
+                var created = 0;
+                var updated = 0;
+                foreach (var plan in plans)
                 {
-                    await transaction.RollbackAsync(cancellationToken);
-                    return IdentityValidationProblem(updateResult, plan.RowNumber);
-                }
-                if (plan.Password is not null)
-                {
-                    var token = await userManager.GeneratePasswordResetTokenAsync(user);
-                    var passwordResult = await userManager.ResetPasswordAsync(
-                        user, token, plan.Password);
-                    if (!passwordResult.Succeeded)
+                    var user = plan.Existing;
+                    if (user is null)
+                    {
+                        user = new ApplicationUser
+                        {
+                            UserName = plan.UserName,
+                            DisplayName = plan.DisplayName,
+                            StaffNumber = plan.StaffNumber,
+                            CollegeId = plan.CollegeId,
+                            IsEnabled = plan.IsEnabled,
+                            LockoutEnabled = true
+                        };
+                        var createResult = await userManager.CreateAsync(
+                            user,
+                            plan.Password!);
+                        if (!createResult.Succeeded)
+                        {
+                            await transaction.RollbackAsync(cancellationToken);
+                            return IdentityValidationProblem(
+                                createResult,
+                                plan.RowNumber);
+                        }
+                        created++;
+                    }
+                    else
+                    {
+                        user.DisplayName = plan.DisplayName;
+                        user.StaffNumber = plan.StaffNumber;
+                        user.CollegeId = plan.CollegeId;
+                        user.IsEnabled = plan.IsEnabled;
+                        var updateResult = await userManager.UpdateAsync(user);
+                        if (!updateResult.Succeeded)
+                        {
+                            await transaction.RollbackAsync(cancellationToken);
+                            return IdentityValidationProblem(
+                                updateResult,
+                                plan.RowNumber);
+                        }
+                        if (plan.Password is not null)
+                        {
+                            var token = await userManager
+                                .GeneratePasswordResetTokenAsync(user);
+                            var passwordResult = await userManager.ResetPasswordAsync(
+                                user,
+                                token,
+                                plan.Password);
+                            if (!passwordResult.Succeeded)
+                            {
+                                await transaction.RollbackAsync(cancellationToken);
+                                return IdentityValidationProblem(
+                                    passwordResult,
+                                    plan.RowNumber);
+                            }
+                        }
+                        updated++;
+                    }
+
+                    var existingRoles = await userManager.GetRolesAsync(user);
+                    var removeResult = await userManager.RemoveFromRolesAsync(
+                        user,
+                        existingRoles.Except(
+                            plan.Roles,
+                            StringComparer.OrdinalIgnoreCase));
+                    if (!removeResult.Succeeded)
                     {
                         await transaction.RollbackAsync(cancellationToken);
-                        return IdentityValidationProblem(passwordResult, plan.RowNumber);
+                        return IdentityValidationProblem(removeResult, plan.RowNumber);
                     }
+                    var addResult = await userManager.AddToRolesAsync(
+                        user,
+                        plan.Roles.Except(
+                            existingRoles,
+                            StringComparer.OrdinalIgnoreCase));
+                    if (!addResult.Succeeded)
+                    {
+                        await transaction.RollbackAsync(cancellationToken);
+                        return IdentityValidationProblem(addResult, plan.RowNumber);
+                    }
+
+                    foreach (var linked in await db.Teachers
+                                 .Where(x => x.UserId == user.Id)
+                                 .ToListAsync(cancellationToken))
+                        if (linked != plan.Teacher) linked.UserId = null;
+                    foreach (var linked in await db.Students
+                                 .Where(x => x.UserId == user.Id)
+                                 .ToListAsync(cancellationToken))
+                        if (linked != plan.Student) linked.UserId = null;
+                    if (plan.Teacher is not null) plan.Teacher.UserId = user.Id;
+                    if (plan.Student is not null) plan.Student.UserId = user.Id;
+                    await db.SaveChangesAsync(cancellationToken);
                 }
-                updated++;
-            }
 
-            var existingRoles = await userManager.GetRolesAsync(user);
-            var removeResult = await userManager.RemoveFromRolesAsync(
-                user,
-                existingRoles.Except(plan.Roles, StringComparer.OrdinalIgnoreCase));
-            if (!removeResult.Succeeded)
-            {
-                await transaction.RollbackAsync(cancellationToken);
-                return IdentityValidationProblem(removeResult, plan.RowNumber);
-            }
-            var addResult = await userManager.AddToRolesAsync(
-                user,
-                plan.Roles.Except(existingRoles, StringComparer.OrdinalIgnoreCase));
-            if (!addResult.Succeeded)
-            {
-                await transaction.RollbackAsync(cancellationToken);
-                return IdentityValidationProblem(addResult, plan.RowNumber);
-            }
-
-            foreach (var linked in await db.Teachers.Where(x => x.UserId == user.Id)
-                         .ToListAsync(cancellationToken))
-                if (linked != plan.Teacher) linked.UserId = null;
-            foreach (var linked in await db.Students.Where(x => x.UserId == user.Id)
-                         .ToListAsync(cancellationToken))
-                if (linked != plan.Student) linked.UserId = null;
-            if (plan.Teacher is not null) plan.Teacher.UserId = user.Id;
-            if (plan.Student is not null) plan.Student.UserId = user.Id;
-            await db.SaveChangesAsync(cancellationToken);
-        }
-
-        await transaction.CommitAsync(cancellationToken);
-        return Ok(new ExcelImportResult(created, updated, plans.Count));
+                await transaction.CommitAsync(cancellationToken);
+                return Ok(new ExcelImportResult(created, updated, plans.Count));
+            },
+            cancellationToken);
     }
 
     [HttpPut("{id:guid}/password")]

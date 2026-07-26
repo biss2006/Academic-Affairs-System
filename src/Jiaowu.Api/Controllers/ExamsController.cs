@@ -39,8 +39,14 @@ public sealed class ExamsController(
             .ThenByDescending(x => x.CreatedAt)
             .Select(x => new
             {
-                x.Id, x.Name, x.AcademicTermId, TermName = x.AcademicTerm!.Name,
-                x.Status, SessionCount = x.Sessions.Count, x.Notes, x.PublishedAt
+                x.Id,
+                x.Name,
+                x.AcademicTermId,
+                TermName = x.AcademicTerm!.Name,
+                x.Status,
+                SessionCount = x.Sessions.Count,
+                x.Notes,
+                x.PublishedAt
             }).ToListAsync(cancellationToken));
     }
 
@@ -72,37 +78,42 @@ public sealed class ExamsController(
             .Where(x => x.Id == id && (manager || x.Status == ExamPlanStatus.Published))
             .Select(x => new
             {
-                x.Id, x.Name, x.AcademicTermId, TermName = x.AcademicTerm!.Name,
-                x.Status, x.Notes, x.PublishedAt,
+                x.Id,
+                x.Name,
+                x.AcademicTermId,
+                TermName = x.AcademicTerm!.Name,
+                x.Status,
+                x.Notes,
+                x.PublishedAt,
                 Sessions = x.Sessions.OrderBy(item => item.ExamDate)
                     .ThenBy(item => item.StartPeriod).Select(item => new
-                {
-                    item.Id,
-                    item.TeachingTaskId,
-                    item.TeachingTask!.TaskNumber,
-                    TaskName = item.TeachingTask.Name,
-                    CourseCode = item.TeachingTask.Course!.Code,
-                    CourseName = item.TeachingTask.Course.Name,
-                    item.ClassroomId,
-                    ClassroomName = item.Classroom != null ? item.Classroom.Name : null,
-                    BuildingName = item.Classroom != null ? item.Classroom.Building!.Name : null,
-                    ClassroomCapacity = item.Classroom != null ? (int?)item.Classroom.Capacity : null,
-                    item.ExamDate,
-                    item.StartPeriod,
-                    item.PeriodCount,
-                    item.StartsAt,
-                    item.EndsAt,
-                    item.RequiredBuildingId,
-                    RequiredBuildingName = item.RequiredBuilding != null
+                    {
+                        item.Id,
+                        item.TeachingTaskId,
+                        item.TeachingTask!.TaskNumber,
+                        TaskName = item.TeachingTask.Name,
+                        CourseCode = item.TeachingTask.Course!.Code,
+                        CourseName = item.TeachingTask.Course.Name,
+                        item.ClassroomId,
+                        ClassroomName = item.Classroom != null ? item.Classroom.Name : null,
+                        BuildingName = item.Classroom != null ? item.Classroom.Building!.Name : null,
+                        ClassroomCapacity = item.Classroom != null ? (int?)item.Classroom.Capacity : null,
+                        item.ExamDate,
+                        item.StartPeriod,
+                        item.PeriodCount,
+                        item.StartsAt,
+                        item.EndsAt,
+                        item.RequiredBuildingId,
+                        RequiredBuildingName = item.RequiredBuilding != null
                         ? item.RequiredBuilding.Name : null,
-                    item.RequiredInvigilatorCount,
-                    item.Notes,
-                    InvigilatorIds = item.Invigilators.Select(i => i.TeacherId),
-                    InvigilatorNames = item.Invigilators.Select(i => i.Teacher!.Name),
-                    StudentCount = db.CourseEnrollments.Count(e =>
-                        e.Status == CourseEnrollmentStatus.Enrolled &&
-                        e.CourseSelectionOffering!.TeachingTaskId == item.TeachingTaskId)
-                })
+                        item.RequiredInvigilatorCount,
+                        item.Notes,
+                        InvigilatorIds = item.Invigilators.Select(i => i.TeacherId),
+                        InvigilatorNames = item.Invigilators.Select(i => i.Teacher!.Name),
+                        StudentCount = db.CourseEnrollments.Count(e =>
+                            e.Status == CourseEnrollmentStatus.Enrolled &&
+                            e.CourseSelectionOffering!.TeachingTaskId == item.TeachingTaskId)
+                    })
             }).FirstOrDefaultAsync(cancellationToken);
         return plan is null ? NotFound() : Ok(plan);
     }
@@ -270,7 +281,7 @@ public sealed class ExamsController(
             .ToListAsync(cancellationToken);
 
         if (occupiedIds.Count > 0)
-            query = query.Where(x => !occupiedIds.Contains(x.Id));
+            query = query.WhereNotIn(occupiedIds, x => x.Id);
 
         return Ok(await query.OrderBy(x => x.Building!.Name)
             .ThenBy(x => x.Capacity)
@@ -313,8 +324,8 @@ public sealed class ExamsController(
             .ToListAsync(cancellationToken);
 
         return Ok(await db.Teachers.AsNoTracking()
-            .Where(x => x.Status == TeacherStatus.Active &&
-                        !busyIds.Contains(x.Id))
+            .Where(x => x.Status == TeacherStatus.Active)
+            .WhereNotIn(busyIds, x => x.Id)
             .OrderBy(x => x.Name)
             .Select(x => new
             {
@@ -547,8 +558,10 @@ public sealed class ExamsController(
         var teacherIds = (invigilatorIds ?? []).Distinct().ToArray();
         if (teacherIds.Length > 0)
         {
-            if (await db.Teachers.CountAsync(x => teacherIds.Contains(x.Id) &&
-                    x.Status == TeacherStatus.Active, cancellationToken) != teacherIds.Length)
+            if (await db.Teachers
+                    .Where(x => x.Status == TeacherStatus.Active)
+                    .WhereIn(teacherIds, x => x.Id)
+                    .CountAsync(cancellationToken) != teacherIds.Length)
                 return ValidationProblem("存在无效监考教师。");
         }
 
@@ -564,9 +577,10 @@ public sealed class ExamsController(
 
         if (teacherIds.Length > 0)
         {
-            if (await overlaps.AnyAsync(x =>
-                    x.Invigilators.Any(i => teacherIds.Contains(i.TeacherId)),
-                    cancellationToken))
+            if (await db.ExamSessionInvigilators
+                    .Where(i => overlaps.Any(x => x.Id == i.ExamSessionId))
+                    .WhereIn(teacherIds, i => i.TeacherId)
+                    .AnyAsync(cancellationToken))
                 return ConflictProblem("监考教师在该时段已有考试任务。");
         }
 

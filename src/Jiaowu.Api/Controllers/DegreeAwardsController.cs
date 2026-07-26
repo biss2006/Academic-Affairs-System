@@ -31,9 +31,15 @@ public sealed class DegreeAwardsController(
             .ThenByDescending(x => x.CreatedAt)
             .Select(x => new
             {
-                x.Id, x.Name, x.GraduationYear, x.DegreeName,
-                x.MinimumGradePoint, x.Status, x.Notes,
-                x.CalculatedAt, x.PublishedAt,
+                x.Id,
+                x.Name,
+                x.GraduationYear,
+                x.DegreeName,
+                x.MinimumGradePoint,
+                x.Status,
+                x.Notes,
+                x.CalculatedAt,
+                x.PublishedAt,
                 ResultCount = x.Results.Count(result =>
                     !collegeId.HasValue ||
                     result.Student!.AdministrativeClass!.Major!.CollegeId == collegeId),
@@ -67,19 +73,32 @@ public sealed class DegreeAwardsController(
                 x.Student!.AdministrativeClass!.Major!.CollegeId == collegeId);
         return Ok(new
         {
-            batch.Id, batch.Name, batch.GraduationYear, batch.DegreeName,
-            batch.MinimumGradePoint, batch.Status, batch.Notes,
-            batch.CalculatedAt, batch.PublishedAt,
+            batch.Id,
+            batch.Name,
+            batch.GraduationYear,
+            batch.DegreeName,
+            batch.MinimumGradePoint,
+            batch.Status,
+            batch.Notes,
+            batch.CalculatedAt,
+            batch.PublishedAt,
             Results = await source.OrderBy(x => x.Student!.StudentNumber)
                 .Select(x => new
                 {
-                    x.Id, x.StudentId, x.Student!.StudentNumber, x.Student.Name,
+                    x.Id,
+                    x.StudentId,
+                    x.Student!.StudentNumber,
+                    x.Student.Name,
                     ClassName = x.Student.AdministrativeClass!.Name,
                     MajorName = x.Student.AdministrativeClass.Major!.Name,
                     CollegeName = x.Student.AdministrativeClass.Major.College!.Name,
-                    x.AverageGradePoint, x.CalculatedConclusion, x.Conclusion,
-                    x.ExceptionReason, x.IsOverridden,
-                    x.ReviewComment, x.ReviewedAt
+                    x.AverageGradePoint,
+                    x.CalculatedConclusion,
+                    x.Conclusion,
+                    x.ExceptionReason,
+                    x.IsOverridden,
+                    x.ReviewComment,
+                    x.ReviewedAt
                 }).ToListAsync(token)
         });
     }
@@ -130,9 +149,9 @@ public sealed class DegreeAwardsController(
             .ToList();
         var studentIds = audits.Select(x => x.StudentId).ToArray();
         var gradePoints = await db.GradeRecords.AsNoTracking()
-            .Where(x => studentIds.Contains(x.StudentId) &&
-                        x.GradeSheet!.Status == GradeSheetStatus.Published &&
+            .Where(x => x.GradeSheet!.Status == GradeSheetStatus.Published &&
                         x.GradePoint.HasValue)
+            .WhereIn(studentIds, x => x.StudentId)
             .Select(x => new
             {
                 x.StudentId,
@@ -241,10 +260,14 @@ public sealed class DegreeAwardsController(
                 x.DegreeAwardBatch.GraduationYear,
                 x.DegreeAwardBatch.DegreeName,
                 x.DegreeAwardBatch.MinimumGradePoint,
-                x.Student!.StudentNumber, x.Student.Name,
+                x.Student!.StudentNumber,
+                x.Student.Name,
                 MajorName = x.Student.AdministrativeClass!.Major!.Name,
-                x.AverageGradePoint, x.Conclusion, x.ExceptionReason,
-                x.IsOverridden, x.ReviewComment,
+                x.AverageGradePoint,
+                x.Conclusion,
+                x.ExceptionReason,
+                x.IsOverridden,
+                x.ReviewComment,
                 x.DegreeAwardBatch.PublishedAt
             }).FirstOrDefaultAsync(token);
         return Ok(result);

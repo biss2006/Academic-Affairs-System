@@ -32,8 +32,15 @@ public sealed class GraduationAuditsController(
             .ThenByDescending(x => x.CreatedAt)
             .Select(x => new
             {
-                x.Id, x.Name, x.GraduationYear, x.EnrollmentYear, x.Status,
-                x.Notes, x.CalculatedAt, x.PublishedAt, x.CreatedAt,
+                x.Id,
+                x.Name,
+                x.GraduationYear,
+                x.EnrollmentYear,
+                x.Status,
+                x.Notes,
+                x.CalculatedAt,
+                x.PublishedAt,
+                x.CreatedAt,
                 ResultCount = x.Results.Count(result =>
                     !collegeId.HasValue ||
                     result.Student!.AdministrativeClass!.Major!.CollegeId == collegeId),
@@ -68,23 +75,38 @@ public sealed class GraduationAuditsController(
                 x.Student!.AdministrativeClass!.Major!.CollegeId == collegeId);
         return Ok(new
         {
-            batch.Id, batch.Name, batch.GraduationYear, batch.EnrollmentYear,
-            batch.Status, batch.Notes, batch.CalculatedAt, batch.PublishedAt,
+            batch.Id,
+            batch.Name,
+            batch.GraduationYear,
+            batch.EnrollmentYear,
+            batch.Status,
+            batch.Notes,
+            batch.CalculatedAt,
+            batch.PublishedAt,
             Results = await results
                 .OrderBy(x => x.Student!.StudentNumber)
                 .Select(x => new
                 {
-                    x.Id, x.StudentId, x.Student!.StudentNumber, x.Student.Name,
+                    x.Id,
+                    x.StudentId,
+                    x.Student!.StudentNumber,
+                    x.Student.Name,
                     ClassName = x.Student.AdministrativeClass!.Name,
                     MajorName = x.Student.AdministrativeClass.Major!.Name,
                     CollegeName = x.Student.AdministrativeClass.Major.College!.Name,
                     x.StudentStatusSnapshot,
                     PlanName = x.CurriculumPlan != null ? x.CurriculumPlan.Name : null,
-                    x.RequiredCredits, x.EarnedCredits,
-                    x.RequiredCourseCount, x.PassedRequiredCourseCount,
-                    x.FailedCourseCount, x.MissingCourseNames,
-                    x.CalculatedConclusion, x.Conclusion, x.IsOverridden,
-                    x.ReviewComment, x.ReviewedAt
+                    x.RequiredCredits,
+                    x.EarnedCredits,
+                    x.RequiredCourseCount,
+                    x.PassedRequiredCourseCount,
+                    x.FailedCourseCount,
+                    x.MissingCourseNames,
+                    x.CalculatedConclusion,
+                    x.Conclusion,
+                    x.IsOverridden,
+                    x.ReviewComment,
+                    x.ReviewedAt
                 }).ToListAsync(token)
         });
     }
@@ -136,8 +158,8 @@ public sealed class GraduationAuditsController(
             .ToListAsync(token);
         var studentIds = students.Select(x => x.Id).ToArray();
         var grades = await db.GradeRecords.AsNoTracking()
-            .Where(x => studentIds.Contains(x.StudentId) &&
-                        x.GradeSheet!.Status == GradeSheetStatus.Published)
+            .Where(x => x.GradeSheet!.Status == GradeSheetStatus.Published)
+            .WhereIn(studentIds, x => x.StudentId)
             .Select(x => new GradeSnapshot(
                 x.StudentId,
                 x.GradeSheet!.TeachingTask!.CourseId,
@@ -275,13 +297,19 @@ public sealed class GraduationAuditsController(
                 x.Id,
                 BatchName = x.GraduationAuditBatch!.Name,
                 x.GraduationAuditBatch.GraduationYear,
-                x.Student!.StudentNumber, x.Student.Name,
+                x.Student!.StudentNumber,
+                x.Student.Name,
                 MajorName = x.Student.AdministrativeClass!.Major!.Name,
                 PlanName = x.CurriculumPlan != null ? x.CurriculumPlan.Name : null,
-                x.RequiredCredits, x.EarnedCredits,
-                x.RequiredCourseCount, x.PassedRequiredCourseCount,
-                x.FailedCourseCount, x.MissingCourseNames,
-                x.Conclusion, x.IsOverridden, x.ReviewComment,
+                x.RequiredCredits,
+                x.EarnedCredits,
+                x.RequiredCourseCount,
+                x.PassedRequiredCourseCount,
+                x.FailedCourseCount,
+                x.MissingCourseNames,
+                x.Conclusion,
+                x.IsOverridden,
+                x.ReviewComment,
                 x.GraduationAuditBatch.PublishedAt
             }).FirstOrDefaultAsync(token);
         return Ok(result);
