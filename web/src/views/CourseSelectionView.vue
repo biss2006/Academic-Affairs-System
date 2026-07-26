@@ -476,11 +476,12 @@ async function openSelection(round: any) {
 async function closeSelection(round: any) {
   try {
     await ElMessageBox.confirm(
-      '关闭后学生将不能继续选课或退课，现有教学班名单会保留。',
+      '关闭后学生将不能继续选课或退课，系统会向本轮参与学生发送最终选课结果。',
       '关闭选课',
       { type: 'warning', confirmButtonText: '确认关闭', cancelButtonText: '取消' },
     )
-    await http.post(`/course-selections/rounds/${round.id}/close`)
+    const { data } = await http.post(`/course-selections/rounds/${round.id}/close`)
+    ElMessage.success(`选课批次已关闭，已向 ${data.notifiedStudentCount} 名学生发送结果通知`)
     await loadRounds()
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))

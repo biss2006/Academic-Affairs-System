@@ -282,7 +282,7 @@ onMounted(() => {
 
         <div class="user-block">
           <el-badge :value="unreadNotifCount" :hidden="!unreadNotifCount" :max="99">
-            <el-button :icon="Bell" circle text @click="router.push('/notifications')" title="消息通知" />
+            <el-button :icon="Bell" circle text @click="router.push('/notifications')" title="消息中心" />
           </el-badge>
           <div class="avatar">{{ auth.user?.displayName?.slice(0, 1) ?? '管' }}</div>
           <div class="user-copy">
