@@ -141,14 +141,16 @@ builder.Services.AddDbContextPool<AppDbContext>(options =>
         throw new InvalidOperationException(
             "缺少 MySQL 连接串。请通过 ConnectionStrings__MySql 环境变量配置。");
     }
-    options.UseMySQL(connectionString, mySqlOptions =>
-    {
-        mySqlOptions.CommandTimeout(databaseOptions.CommandTimeoutSeconds);
-        mySqlOptions.EnableRetryOnFailure(
-            maxRetryCount: 5,
-            maxRetryDelay: TimeSpan.FromSeconds(10),
-            errorNumbersToAdd: null);
-    });
+    options.UseMySQL(
+        MySqlConnectionStringPolicy.ForApplication(connectionString),
+        mySqlOptions =>
+        {
+            mySqlOptions.CommandTimeout(databaseOptions.CommandTimeoutSeconds);
+            mySqlOptions.EnableRetryOnFailure(
+                maxRetryCount: 5,
+                maxRetryDelay: TimeSpan.FromSeconds(10),
+                errorNumbersToAdd: null);
+        });
 });
 
 var redisConnectionString = builder.Configuration.GetConnectionString("Redis");

@@ -1611,7 +1611,7 @@ public sealed class DevelopmentSqliteMigrator(
         ADD COLUMN "WaitlistedAt" TEXT NULL;
         """,
         """
-        CREATE INDEX IF NOT EXISTS "IX_CourseEnrollments_CourseSelectionOfferingId_Status_WaitlistedAt"
+        CREATE INDEX IF NOT EXISTS "IX_CE_Offering_Status_WaitlistedAt"
         ON "CourseEnrollments" ("CourseSelectionOfferingId", "Status", "WaitlistedAt");
         """
     ];

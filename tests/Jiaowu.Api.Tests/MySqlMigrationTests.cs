@@ -2,6 +2,7 @@ using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using MySql.Data.MySqlClient;
 
 namespace Jiaowu.Api.Tests;
 
@@ -27,9 +28,14 @@ public sealed class MySqlMigrationTests
         Assert.Contains("CREATE TABLE `WarningRules`", script);
         Assert.Contains("ADD `CheckInMethod` int NOT NULL DEFAULT 1", script);
         Assert.Contains("CREATE UNIQUE INDEX `IX_AttendanceSheets_CheckInToken`", script);
-        Assert.Contains("ADD `WaitlistedAt` datetime(6) NULL", script);
+        Assert.Contains("ADD COLUMN `WaitlistedAt` datetime(6) NULL", script);
         Assert.Contains(
-            "CREATE INDEX `IX_CourseEnrollments_CourseSelectionOfferingId_Status_WaitlistedAt`",
+            "CREATE INDEX `IX_CE_Offering_Status_WaitlistedAt`",
+            script);
+        Assert.Contains("@waitlisted_column_exists", script);
+        Assert.Contains("@waitlist_index_exists", script);
+        Assert.DoesNotContain(
+            "IX_CourseEnrollments_CourseSelectionOfferingId_Status_WaitlistedAt",
             script);
         Assert.Contains(
             "ADD `MaxCourseCount` int NULL",
@@ -84,6 +90,34 @@ public sealed class MySqlMigrationTests
         Assert.Contains(" IN (", sql, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(ids[0].ToString(), sql, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(ids[1].ToString(), sql, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void MySql_index_names_fit_the_server_identifier_limit()
+    {
+        using var db = new AppDbContext(CreateMySqlOptions());
+
+        var indexNames = db.Model.GetEntityTypes()
+            .SelectMany(x => x.GetIndexes())
+            .Select(x => x.GetDatabaseName())
+            .Where(x => !string.IsNullOrEmpty(x))
+            .ToList();
+
+        Assert.NotEmpty(indexNames);
+        Assert.All(indexNames, name => Assert.True(
+            name!.Length <= 64,
+            $"MySQL index name '{name}' has {name.Length} characters."));
+    }
+
+    [Fact]
+    public void Application_mysql_connections_allow_migration_user_variables()
+    {
+        var normalized = MySqlConnectionStringPolicy.ForApplication(
+            "Server=localhost;Database=jiaowu;User=test;Password=test;");
+
+        var builder = new MySqlConnectionStringBuilder(normalized);
+
+        Assert.True(builder.AllowUserVariables);
     }
 
     private static DbContextOptions<AppDbContext> CreateMySqlOptions() =>
