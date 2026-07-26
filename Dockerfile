@@ -34,6 +34,7 @@ ENV ASPNETCORE_ENVIRONMENT=Production \
 EXPOSE 8080
 COPY --from=build /app/publish/ ./
 ARG UID=10001
+RUN apk add --no-cache font-noto-cjk
 RUN adduser \
     --disabled-password \
     --gecos "" \

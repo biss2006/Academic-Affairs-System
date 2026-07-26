@@ -52,6 +52,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20260726_28_course_selection_waitlist";
     private const string PersonalCalendarSubscriptionMigration =
         "20260726_29_personal_calendar_subscription";
+    private const string OfficialDocumentsMigration =
+        "20260726_30_official_documents";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -375,6 +377,19 @@ public sealed class DevelopmentSqliteMigrator(
             personalCalendarSubscriptionExists
                 ? []
                 : PersonalCalendarSubscriptionStatements,
+            cancellationToken);
+
+        var officialDocumentsExist = await db.Database
+            .SqlQueryRaw<int>(
+                """
+                SELECT COUNT(*) AS "Value"
+                FROM sqlite_master
+                WHERE type = 'table' AND name = 'OfficialDocuments'
+                """)
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            OfficialDocumentsMigration,
+            officialDocumentsExist ? [] : OfficialDocumentStatements,
             cancellationToken);
     }
 
@@ -1643,6 +1658,64 @@ public sealed class DevelopmentSqliteMigrator(
         ALTER TABLE "AspNetUsers"
         ADD COLUMN "CalendarSubscriptionCreatedAt" TEXT NULL;
         """
+    ];
+
+    private static readonly string[] OfficialDocumentStatements =
+    [
+        """
+        CREATE TABLE "OfficialDocuments" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_OfficialDocuments" PRIMARY KEY,
+            "DocumentNumber" TEXT NOT NULL,
+            "VerificationCodeHash" TEXT NOT NULL,
+            "Type" INTEGER NOT NULL,
+            "Status" INTEGER NOT NULL,
+            "StudentId" TEXT NOT NULL,
+            "IssuedByUserId" TEXT NOT NULL,
+            "IssuedAt" TEXT NOT NULL,
+            "Purpose" TEXT NULL,
+            "SnapshotJson" TEXT NOT NULL,
+            "PdfContent" BLOB NOT NULL,
+            "PdfSha256" TEXT NOT NULL,
+            "InvalidatedAt" TEXT NULL,
+            "InvalidatedByUserId" TEXT NULL,
+            "InvalidationReason" TEXT NULL,
+            "ReissuedFromDocumentId" TEXT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_OfficialDocuments_Students_StudentId"
+                FOREIGN KEY ("StudentId") REFERENCES "Students" ("Id") ON DELETE RESTRICT,
+            CONSTRAINT "FK_OfficialDocuments_AspNetUsers_IssuedByUserId"
+                FOREIGN KEY ("IssuedByUserId") REFERENCES "AspNetUsers" ("Id") ON DELETE RESTRICT,
+            CONSTRAINT "FK_OfficialDocuments_AspNetUsers_InvalidatedByUserId"
+                FOREIGN KEY ("InvalidatedByUserId") REFERENCES "AspNetUsers" ("Id") ON DELETE RESTRICT,
+            CONSTRAINT "FK_OfficialDocuments_ReissuedFromDocumentId"
+                FOREIGN KEY ("ReissuedFromDocumentId") REFERENCES "OfficialDocuments" ("Id") ON DELETE RESTRICT
+        );
+        """,
+        """CREATE UNIQUE INDEX "IX_OfficialDocuments_DocumentNumber" ON "OfficialDocuments" ("DocumentNumber");""",
+        """CREATE UNIQUE INDEX "IX_OfficialDocuments_VerificationCodeHash" ON "OfficialDocuments" ("VerificationCodeHash");""",
+        """CREATE INDEX "IX_OfficialDocuments_StudentId_IssuedAt" ON "OfficialDocuments" ("StudentId", "IssuedAt");""",
+        """CREATE INDEX "IX_OfficialDocuments_Status_IssuedAt" ON "OfficialDocuments" ("Status", "IssuedAt");""",
+        """CREATE INDEX "IX_OfficialDocuments_IssuedByUserId" ON "OfficialDocuments" ("IssuedByUserId");""",
+        """CREATE INDEX "IX_OfficialDocuments_InvalidatedByUserId" ON "OfficialDocuments" ("InvalidatedByUserId");""",
+        """CREATE UNIQUE INDEX "IX_OfficialDocuments_ReissuedFromDocumentId" ON "OfficialDocuments" ("ReissuedFromDocumentId");""",
+        """
+        CREATE TABLE "OfficialDocumentDownloads" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_OfficialDocumentDownloads" PRIMARY KEY,
+            "OfficialDocumentId" TEXT NOT NULL,
+            "DownloadedByUserId" TEXT NOT NULL,
+            "IpAddress" TEXT NULL,
+            "UserAgent" TEXT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_OfficialDocumentDownloads_OfficialDocuments"
+                FOREIGN KEY ("OfficialDocumentId") REFERENCES "OfficialDocuments" ("Id") ON DELETE CASCADE,
+            CONSTRAINT "FK_OfficialDocumentDownloads_AspNetUsers"
+                FOREIGN KEY ("DownloadedByUserId") REFERENCES "AspNetUsers" ("Id") ON DELETE RESTRICT
+        );
+        """,
+        """CREATE INDEX "IX_OfficialDocumentDownloads_OfficialDocumentId_CreatedAt" ON "OfficialDocumentDownloads" ("OfficialDocumentId", "CreatedAt");""",
+        """CREATE INDEX "IX_OfficialDocumentDownloads_DownloadedByUserId_CreatedAt" ON "OfficialDocumentDownloads" ("DownloadedByUserId", "CreatedAt");"""
     ];
 
     private static readonly string[] CourseAdjustmentsStatements =

@@ -6,6 +6,7 @@ using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Caching;
 using Jiaowu.Api.Infrastructure.Exams;
 using Jiaowu.Api.Infrastructure.Middleware;
+using Jiaowu.Api.Infrastructure.OfficialDocuments;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Scheduling;
 using Jiaowu.Api.Infrastructure.Timetables;
@@ -66,6 +67,17 @@ var databaseOptions = builder.Configuration
 var cacheOptions = builder.Configuration
     .GetSection(AppCacheOptions.SectionName)
     .Get<AppCacheOptions>() ?? new AppCacheOptions();
+var officialDocumentOptions = builder.Configuration
+    .GetSection(OfficialDocumentOptions.SectionName)
+    .Get<OfficialDocumentOptions>() ?? new OfficialDocumentOptions();
+
+if (string.IsNullOrWhiteSpace(officialDocumentOptions.InstitutionName) ||
+    string.IsNullOrWhiteSpace(officialDocumentOptions.IssuingOffice) ||
+    string.IsNullOrWhiteSpace(officialDocumentOptions.DocumentNumberPrefix))
+{
+    throw new InvalidOperationException(
+        "OfficialDocuments 的 InstitutionName、IssuingOffice 和 DocumentNumberPrefix 不能为空。");
+}
 
 if (databaseOptions.Provider.Equals("SQLite", StringComparison.OrdinalIgnoreCase) &&
     !builder.Environment.IsDevelopment())
@@ -109,6 +121,9 @@ if (cacheOptions.ReferenceExpirationMinutes is < 1 or > 1440 ||
 
 builder.Services.AddSingleton(databaseOptions);
 builder.Services.AddSingleton(cacheOptions);
+builder.Services.AddSingleton(officialDocumentOptions);
+builder.Services.Configure<OfficialDocumentOptions>(
+    builder.Configuration.GetSection(OfficialDocumentOptions.SectionName));
 builder.Services.AddDbContextPool<AppDbContext>(options =>
 {
     if (databaseOptions.Provider.Equals("SQLite", StringComparison.OrdinalIgnoreCase))
@@ -215,6 +230,8 @@ builder.Services.AddScoped<MakeupExamArrangementService>();
 builder.Services.AddSingleton<MakeupExamAutoJobQueue>();
 builder.Services.AddHostedService<MakeupExamAutoJobWorker>();
 builder.Services.AddScoped<MakeupExamAutoJobProcessor>();
+builder.Services.AddSingleton<IOfficialDocumentPdfGenerator, OfficialDocumentPdfGenerator>();
+builder.Services.AddScoped<OfficialDocumentService>();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -244,6 +261,16 @@ builder.Services.AddRateLimiter(options =>
             {
                 PermitLimit = 10,
                 Window = TimeSpan.FromMinutes(5),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+    options.AddPolicy("official-verification", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 30,
+                Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
                 AutoReplenishment = true
             }));

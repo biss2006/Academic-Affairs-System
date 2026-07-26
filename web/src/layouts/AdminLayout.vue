@@ -191,6 +191,10 @@ const navigationGroups = computed<NavigationGroup[]>(() => [
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Student']),
         { path: '/student-status-changes', label: isStudent.value ? '学籍异动' : '异动审核' },
       ),
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student']),
+        { path: '/official-documents', label: isStudent.value ? '电子成绩单与证明' : '官方凭证签发' },
+      ),
     ],
   },
   {

@@ -24,6 +24,12 @@ const router = createRouter({
       meta: { public: true },
     },
     {
+      path: '/verify/:verificationCode?',
+      name: 'official-document-verification',
+      component: () => import('../views/OfficialDocumentVerifyView.vue'),
+      meta: { public: true },
+    },
+    {
       path: '/',
       component: AdminLayout,
       children: [
@@ -234,6 +240,14 @@ const router = createRouter({
           component: () => import('../views/StudentStatusChangesView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Student'],
+          },
+        },
+        {
+          path: 'official-documents',
+          name: 'official-documents',
+          component: () => import('../views/OfficialDocumentsView.vue'),
+          meta: {
+            roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student'],
           },
         },
         {
