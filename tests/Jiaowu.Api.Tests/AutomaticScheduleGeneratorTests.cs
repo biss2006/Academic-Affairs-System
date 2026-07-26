@@ -30,14 +30,22 @@ public sealed class AutomaticScheduleGeneratorTests
         Assert.True(await db.ScheduleTimeSlots.CountAsync() == 0);
         Assert.True(await db.AutomaticScheduleJobs.CountAsync() == 0);
         Assert.True(await db.BackgroundJobOutboxMessages.CountAsync() == 0);
-         Assert.True(await db.Database
-             .SqlQueryRaw<int>(
+        Assert.True(await db.Database
+            .SqlQueryRaw<int>(
+                """
+                SELECT COUNT(*) AS "Value"
+                FROM pragma_index_list('BackgroundJobOutboxMessages')
+                WHERE name = 'IX_BackgroundJobOutboxMessages_State_CompletedAt'
+                """)
+            .AnyAsync(value => value > 0));
+        Assert.True(await db.Database
+            .SqlQueryRaw<int>(
                 """
                 SELECT COUNT(*) AS "Value"
                 FROM pragma_table_info('ScheduleEntries')
                 WHERE name = 'ClassroomId' AND "notnull" = 0
                 """)
-             .AnyAsync(value => value > 0));
+            .AnyAsync(value => value > 0));
         Assert.True(await db.Database
             .SqlQueryRaw<int>(
                 """

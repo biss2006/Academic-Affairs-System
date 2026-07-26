@@ -3478,6 +3478,8 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("State", "CreatedAt");
 
+                    b.HasIndex("State", "CompletedAt");
+
                     b.ToTable("BackgroundJobOutboxMessages");
                 });
 

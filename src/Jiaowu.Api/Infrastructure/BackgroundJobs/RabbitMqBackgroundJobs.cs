@@ -82,6 +82,7 @@ public sealed class RabbitMqBackgroundJobTransport(
         _connection = await RabbitMqBackgroundJobTopology.CreateConnectionAsync(
             rabbitOptions,
             "jiaowu-background-job-publisher",
+            consumerDispatchConcurrency: 1,
             cancellationToken);
         _channel = await _connection.CreateChannelAsync(
             new CreateChannelOptions(
@@ -153,101 +154,114 @@ public sealed class RabbitMqBackgroundJobWorker(
             var channels = new List<IChannel>();
             try
             {
+                var consumerCount = RabbitMqBackgroundJobTopology.JobKinds.Sum(
+                    jobOptions.ConsumerConcurrency);
                 connection = await RabbitMqBackgroundJobTopology.CreateConnectionAsync(
                     rabbitOptions,
                     "jiaowu-background-job-worker",
+                    (ushort)consumerCount,
                     stoppingToken);
 
                 foreach (var kind in RabbitMqBackgroundJobTopology.JobKinds)
                 {
-                    var channel = await connection.CreateChannelAsync(
-                        new CreateChannelOptions(
-                            publisherConfirmationsEnabled: false,
-                            publisherConfirmationTrackingEnabled: false),
-                        stoppingToken);
-                    channels.Add(channel);
-                    await RabbitMqBackgroundJobTopology.DeclareAsync(
-                        channel,
-                        jobOptions,
-                        stoppingToken);
-                    await channel.BasicQosAsync(
-                        0,
-                        jobOptions.PrefetchCount,
-                        global: false,
-                        stoppingToken);
-
-                    var consumer = new AsyncEventingBasicConsumer(channel);
-                    consumer.ReceivedAsync += async (_, eventArgs) =>
+                    for (var workerIndex = 0;
+                         workerIndex < jobOptions.ConsumerConcurrency(kind);
+                         workerIndex++)
                     {
-                        using var deliveryCancellation =
-                            CancellationTokenSource.CreateLinkedTokenSource(
-                                eventArgs.CancellationToken,
-                                stoppingToken);
-                        var deliveryToken = deliveryCancellation.Token;
-                        try
+                        var channel = await connection.CreateChannelAsync(
+                            new CreateChannelOptions(
+                                publisherConfirmationsEnabled: false,
+                                publisherConfirmationTrackingEnabled: false),
+                            stoppingToken);
+                        channels.Add(channel);
+                        await RabbitMqBackgroundJobTopology.DeclareAsync(
+                            channel,
+                            jobOptions,
+                            stoppingToken);
+                        await channel.BasicQosAsync(
+                            0,
+                            jobOptions.PrefetchCount,
+                            global: false,
+                            stoppingToken);
+
+                        var consumer = new AsyncEventingBasicConsumer(channel);
+                        consumer.ReceivedAsync += async (_, eventArgs) =>
                         {
-                            var message = JsonSerializer.Deserialize<BackgroundJobEnvelope>(
-                                eventArgs.Body.Span);
-                            if (message is null || message.JobKind != kind)
+                            using var deliveryCancellation =
+                                CancellationTokenSource.CreateLinkedTokenSource(
+                                    eventArgs.CancellationToken,
+                                    stoppingToken);
+                            var deliveryToken = deliveryCancellation.Token;
+                            try
                             {
+                                var message = JsonSerializer
+                                    .Deserialize<BackgroundJobEnvelope>(
+                                        eventArgs.Body.Span);
+                                if (message is null || message.JobKind != kind)
+                                {
+                                    await channel.BasicNackAsync(
+                                        eventArgs.DeliveryTag,
+                                        multiple: false,
+                                        requeue: false,
+                                        deliveryToken);
+                                    return;
+                                }
+
+                                var result = await runner.RunAsync(
+                                    message,
+                                    deliveryToken);
+                                if (result.Outcome ==
+                                    BackgroundJobRunOutcome.Completed)
+                                {
+                                    await channel.BasicAckAsync(
+                                        eventArgs.DeliveryTag,
+                                        multiple: false,
+                                        deliveryToken);
+                                    return;
+                                }
+
+                                await Task.Delay(
+                                    result.RetryAfter,
+                                    deliveryToken);
                                 await channel.BasicNackAsync(
                                     eventArgs.DeliveryTag,
                                     multiple: false,
-                                    requeue: false,
+                                    requeue: true,
                                     deliveryToken);
-                                return;
                             }
-
-                            var result = await runner.RunAsync(
-                                message,
-                                deliveryToken);
-                            if (result.Outcome == BackgroundJobRunOutcome.Completed)
+                            catch (OperationCanceledException)
                             {
-                                await channel.BasicAckAsync(
-                                    eventArgs.DeliveryTag,
-                                    multiple: false,
-                                    deliveryToken);
-                                return;
+                                // Closing the channel requeues unacknowledged deliveries.
                             }
-
-                            await Task.Delay(
-                                result.RetryAfter,
-                                deliveryToken);
-                            await channel.BasicNackAsync(
-                                eventArgs.DeliveryTag,
-                                multiple: false,
-                                requeue: true,
-                                deliveryToken);
-                        }
-                        catch (OperationCanceledException)
-                        {
-                            // Closing the channel requeues unacknowledged deliveries.
-                        }
-                        catch (Exception exception)
-                        {
-                            logger.LogError(
-                                exception,
-                                "RabbitMQ delivery for {JobKind} failed and will be requeued.",
-                                kind);
-                            if (channel.IsOpen)
+                            catch (Exception exception)
                             {
+                                logger.LogError(
+                                    exception,
+                                    "RabbitMQ delivery for {JobKind} failed and will be requeued.",
+                                    kind);
+                                if (!channel.IsOpen)
+                                    return;
+
                                 await channel.BasicNackAsync(
                                     eventArgs.DeliveryTag,
                                     multiple: false,
                                     requeue: true,
                                     CancellationToken.None);
                             }
-                        }
-                    };
-                    await channel.BasicConsumeAsync(
-                        RabbitMqBackgroundJobTopology.QueueName(jobOptions, kind),
-                        autoAck: false,
-                        consumer,
-                        stoppingToken);
+                        };
+                        await channel.BasicConsumeAsync(
+                            RabbitMqBackgroundJobTopology.QueueName(
+                                jobOptions,
+                                kind),
+                            autoAck: false,
+                            consumer,
+                            stoppingToken);
+                    }
                 }
 
                 logger.LogInformation(
-                    "RabbitMQ background job consumers are connected to {HostName}:{Port}.",
+                    "{ConsumerCount} RabbitMQ background job consumers are connected to {HostName}:{Port}.",
+                    consumerCount,
                     rabbitOptions.HostName,
                     rabbitOptions.Port);
                 while (connection.IsOpen && !stoppingToken.IsCancellationRequested)
@@ -308,6 +322,7 @@ internal static class RabbitMqBackgroundJobTopology
     public static async Task<IConnection> CreateConnectionAsync(
         RabbitMqOptions options,
         string clientName,
+        ushort consumerDispatchConcurrency,
         CancellationToken cancellationToken)
     {
         var factory = new ConnectionFactory
@@ -321,7 +336,7 @@ internal static class RabbitMqBackgroundJobTopology
             AutomaticRecoveryEnabled = false,
             TopologyRecoveryEnabled = false,
             RequestedHeartbeat = TimeSpan.FromSeconds(30),
-            ConsumerDispatchConcurrency = 1
+            ConsumerDispatchConcurrency = consumerDispatchConcurrency
         };
         if (options.UseTls)
         {

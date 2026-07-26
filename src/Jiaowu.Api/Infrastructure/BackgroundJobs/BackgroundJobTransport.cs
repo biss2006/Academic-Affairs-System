@@ -21,26 +21,31 @@ public interface IBackgroundJobTransport
 
 public sealed class InMemoryBackgroundJobTransport : IBackgroundJobTransport
 {
-    private readonly Channel<BackgroundJobEnvelope> _channel =
-        Channel.CreateBounded<BackgroundJobEnvelope>(
-            new BoundedChannelOptions(256)
-            {
-                FullMode = BoundedChannelFullMode.Wait,
-                SingleReader = true,
-                SingleWriter = false
-            });
+    private readonly IReadOnlyDictionary<
+        BackgroundJobKind,
+        Channel<BackgroundJobEnvelope>> _channels =
+        Enum.GetValues<BackgroundJobKind>().ToDictionary(
+            kind => kind,
+            _ => Channel.CreateBounded<BackgroundJobEnvelope>(
+                new BoundedChannelOptions(256)
+                {
+                    FullMode = BoundedChannelFullMode.Wait,
+                    SingleReader = false,
+                    SingleWriter = false
+                }));
 
     public bool IsDurable => false;
 
     public ValueTask PublishAsync(
         BackgroundJobEnvelope message,
         CancellationToken cancellationToken) =>
-        _channel.Writer.WriteAsync(message, cancellationToken);
+        _channels[message.JobKind].Writer.WriteAsync(message, cancellationToken);
 
     public Task<bool> CheckHealthAsync(CancellationToken cancellationToken) =>
         Task.FromResult(true);
 
     public IAsyncEnumerable<BackgroundJobEnvelope> ReadAllAsync(
+        BackgroundJobKind kind,
         CancellationToken cancellationToken) =>
-        _channel.Reader.ReadAllAsync(cancellationToken);
+        _channels[kind].Reader.ReadAllAsync(cancellationToken);
 }

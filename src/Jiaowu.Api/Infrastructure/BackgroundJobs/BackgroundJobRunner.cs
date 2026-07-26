@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Exams;
@@ -28,12 +29,14 @@ public sealed class BackgroundJobRunner(
     IServiceScopeFactory scopeFactory,
     IBackgroundJobTransport transport,
     BackgroundJobOptions options,
+    BackgroundJobTelemetry telemetry,
     ILogger<BackgroundJobRunner> logger)
 {
     public async Task<BackgroundJobRunResult> RunAsync(
         BackgroundJobEnvelope message,
         CancellationToken cancellationToken)
     {
+        var startedAt = Stopwatch.GetTimestamp();
         var token = Guid.NewGuid();
         var claim = await TryClaimAsync(message, token, cancellationToken);
         if (!claim.Claimed)
@@ -48,6 +51,10 @@ public sealed class BackgroundJobRunner(
             await MarkJobRetryLimitExceededAsync(message, cancellationToken);
             await MarkCompletedAsync(message.OutboxMessageId, token,
                 cancellationToken);
+            telemetry.RecordProcessing(
+                message.JobKind,
+                "retry-limit",
+                Stopwatch.GetElapsedTime(startedAt));
             return BackgroundJobRunResult.Completed;
         }
 
@@ -85,6 +92,10 @@ public sealed class BackgroundJobRunner(
 
             await MarkCompletedAsync(message.OutboxMessageId, token,
                 cancellationToken);
+            telemetry.RecordProcessing(
+                message.JobKind,
+                "completed",
+                Stopwatch.GetElapsedTime(startedAt));
             return BackgroundJobRunResult.Completed;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -103,6 +114,10 @@ public sealed class BackgroundJobRunner(
                 token,
                 exception,
                 CancellationToken.None);
+            telemetry.RecordProcessing(
+                message.JobKind,
+                "retry",
+                Stopwatch.GetElapsedTime(startedAt));
             return BackgroundJobRunResult.Retry(TimeSpan.FromSeconds(2));
         }
         finally

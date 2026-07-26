@@ -10,7 +10,36 @@ namespace Jiaowu.Api.Tests;
 public sealed class BackgroundJobOutboxTests
 {
     [Fact]
-    public async Task Publisher_moves_pending_message_to_in_memory_transport()
+    public async Task In_memory_transport_keeps_job_types_on_independent_channels()
+    {
+        var transport = new InMemoryBackgroundJobTransport();
+        var automatic = new BackgroundJobEnvelope(
+            Guid.NewGuid(),
+            BackgroundJobKind.AutomaticSchedule,
+            Guid.NewGuid());
+        var publish = new BackgroundJobEnvelope(
+            Guid.NewGuid(),
+            BackgroundJobKind.SchedulePublish,
+            Guid.NewGuid());
+        await transport.PublishAsync(automatic, CancellationToken.None);
+        await transport.PublishAsync(publish, CancellationToken.None);
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+        await using var automaticReader = transport
+            .ReadAllAsync(BackgroundJobKind.AutomaticSchedule, timeout.Token)
+            .GetAsyncEnumerator(timeout.Token);
+        await using var publishReader = transport
+            .ReadAllAsync(BackgroundJobKind.SchedulePublish, timeout.Token)
+            .GetAsyncEnumerator(timeout.Token);
+
+        Assert.True(await automaticReader.MoveNextAsync());
+        Assert.Equal(automatic, automaticReader.Current);
+        Assert.True(await publishReader.MoveNextAsync());
+        Assert.Equal(publish, publishReader.Current);
+    }
+
+    [Fact]
+    public async Task Publisher_recovers_pending_message_and_cleans_old_completion()
     {
         var databasePath = Path.Combine(
             Path.GetTempPath(),
@@ -21,18 +50,22 @@ public sealed class BackgroundJobOutboxTests
             options.UseSqlite($"Data Source={databasePath};Pooling=False"));
         var options = new BackgroundJobOptions
         {
-            PollIntervalMilliseconds = 100
+            PollIntervalMilliseconds = 100,
+            CompletedRetentionDays = 1,
+            CleanupBatchSize = 10
         };
         services.AddSingleton(options);
         services.AddSingleton<InMemoryBackgroundJobTransport>();
         services.AddSingleton<IBackgroundJobTransport>(provider =>
             provider.GetRequiredService<InMemoryBackgroundJobTransport>());
+        services.AddSingleton<BackgroundJobTelemetry>();
         services.AddSingleton<BackgroundJobOutboxPublisher>();
         var provider = services.BuildServiceProvider();
 
         try
         {
             Guid jobId;
+            Guid oldCompletedOutboxId;
             await using (var scope = provider.CreateAsyncScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -57,8 +90,14 @@ public sealed class BackgroundJobOutboxTests
                     SchedulePlan = plan,
                     ActiveSchedulePlanId = plan.Id
                 };
+                var oldCompletedOutbox = BackgroundJobOutboxMessage.Create(
+                    BackgroundJobKind.SchedulePublish,
+                    Guid.NewGuid());
+                oldCompletedOutbox.State = BackgroundJobOutboxState.Completed;
+                oldCompletedOutbox.CompletedAt = DateTime.UtcNow.AddDays(-2);
+                oldCompletedOutboxId = oldCompletedOutbox.Id;
                 jobId = job.Id;
-                db.AddRange(term, plan, job);
+                db.AddRange(term, plan, job, oldCompletedOutbox);
                 await db.SaveChangesAsync();
             }
 
@@ -76,7 +115,9 @@ public sealed class BackgroundJobOutboxTests
                         .AnyAsync(x =>
                             x.JobId == jobId &&
                             x.JobKind == BackgroundJobKind.AutomaticSchedule &&
-                            x.State == BackgroundJobOutboxState.Published);
+                            x.State == BackgroundJobOutboxState.Published) &&
+                        !await db.BackgroundJobOutboxMessages.AsNoTracking()
+                            .AnyAsync(x => x.Id == oldCompletedOutboxId);
                 }
 
                 Assert.True(published);
@@ -89,6 +130,47 @@ public sealed class BackgroundJobOutboxTests
         finally
         {
             await provider.DisposeAsync();
+            File.Delete(databasePath);
+        }
+    }
+
+    [Fact]
+    public async Task Monitoring_snapshot_reports_backlog_and_expired_leases()
+    {
+        var databasePath = Path.Combine(
+            Path.GetTempPath(),
+            $"jiaowu-monitoring-{Guid.NewGuid():N}.sqlite");
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite($"Data Source={databasePath};Pooling=False")
+            .Options;
+
+        try
+        {
+            await using var db = new AppDbContext(options);
+            await db.Database.EnsureCreatedAsync();
+            var pending = BackgroundJobOutboxMessage.Create(
+                BackgroundJobKind.AutomaticSchedule,
+                Guid.NewGuid());
+            pending.CreatedAt = DateTime.UtcNow.AddMinutes(-2);
+            var processing = BackgroundJobOutboxMessage.Create(
+                BackgroundJobKind.MakeupExamAuto,
+                Guid.NewGuid());
+            processing.State = BackgroundJobOutboxState.Processing;
+            processing.LeaseExpiresAt = DateTime.UtcNow.AddMinutes(-1);
+            db.AddRange(pending, processing);
+            await db.SaveChangesAsync();
+
+            var snapshot = await new BackgroundJobMonitoringService(db)
+                .GetSnapshotAsync(CancellationToken.None);
+
+            Assert.Equal(1, snapshot.Pending);
+            Assert.Equal(1, snapshot.Processing);
+            Assert.Equal(1, snapshot.ExpiredLeases);
+            Assert.NotNull(snapshot.OldestUnfinishedAt);
+            Assert.True(snapshot.OldestUnfinishedAgeSeconds >= 100);
+        }
+        finally
+        {
             File.Delete(databasePath);
         }
     }
@@ -109,6 +191,7 @@ public sealed class BackgroundJobOutboxTests
         services.AddSingleton<InMemoryBackgroundJobTransport>();
         services.AddSingleton<IBackgroundJobTransport>(provider =>
             provider.GetRequiredService<InMemoryBackgroundJobTransport>());
+        services.AddSingleton<BackgroundJobTelemetry>();
         services.AddSingleton<BackgroundJobRunner>();
         var provider = services.BuildServiceProvider();
 

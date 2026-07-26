@@ -1000,6 +1000,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(x => x.LastError).HasMaxLength(2000);
             entity.HasIndex(x => new { x.JobKind, x.JobId }).IsUnique();
             entity.HasIndex(x => new { x.State, x.CreatedAt });
+            entity.HasIndex(x => new { x.State, x.CompletedAt });
             entity.HasIndex(x => x.LeaseExpiresAt);
         });
 

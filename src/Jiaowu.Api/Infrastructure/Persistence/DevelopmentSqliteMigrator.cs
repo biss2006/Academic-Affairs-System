@@ -2050,6 +2050,10 @@ public sealed class DevelopmentSqliteMigrator(
         """
         CREATE INDEX "IX_BackgroundJobOutboxMessages_State_CreatedAt"
         ON "BackgroundJobOutboxMessages" ("State", "CreatedAt");
+        """,
+        """
+        CREATE INDEX "IX_BackgroundJobOutboxMessages_State_CompletedAt"
+        ON "BackgroundJobOutboxMessages" ("State", "CompletedAt");
         """
     ];
 }

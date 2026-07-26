@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -9,17 +10,26 @@ public sealed class BackgroundJobOutboxPublisher(
     IServiceScopeFactory scopeFactory,
     IBackgroundJobTransport transport,
     BackgroundJobOptions options,
+    BackgroundJobTelemetry telemetry,
     ILogger<BackgroundJobOutboxPublisher> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await PrepareForStartupAsync(stoppingToken);
+        var nextMaintenanceAt = DateTime.MinValue;
 
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                await RecoverExpiredProcessingAsync(stoppingToken);
+                if (DateTime.UtcNow >= nextMaintenanceAt)
+                {
+                    await RecoverExpiredProcessingAsync(stoppingToken);
+                    await CleanupCompletedAsync(stoppingToken);
+                    nextMaintenanceAt = DateTime.UtcNow.AddSeconds(
+                        options.MaintenanceIntervalSeconds);
+                }
+
                 var claimed = await ClaimNextAsync(stoppingToken);
                 if (claimed is null)
                 {
@@ -62,51 +72,107 @@ public sealed class BackgroundJobOutboxPublisher(
         await AddMissingOutboxMessagesAsync(db, cancellationToken);
     }
 
-    private static async Task AddMissingOutboxMessagesAsync(
+    private async Task AddMissingOutboxMessagesAsync(
         AppDbContext db,
         CancellationToken cancellationToken)
     {
-        var existing = await db.BackgroundJobOutboxMessages.AsNoTracking()
-            .Select(x => new { x.JobKind, x.JobId })
-            .ToListAsync(cancellationToken);
-        var existingKeys = existing
-            .Select(x => (x.JobKind, x.JobId))
-            .ToHashSet();
-
         var automaticJobs = await db.AutomaticScheduleJobs.AsNoTracking()
-            .Where(x => x.Status == AutomaticScheduleJobStatus.Queued ||
-                        x.Status == AutomaticScheduleJobStatus.Running)
+            .Where(x =>
+                (x.Status == AutomaticScheduleJobStatus.Queued ||
+                 x.Status == AutomaticScheduleJobStatus.Running) &&
+                !db.BackgroundJobOutboxMessages.Any(message =>
+                    message.JobKind == BackgroundJobKind.AutomaticSchedule &&
+                    message.JobId == x.Id))
             .Select(x => x.Id)
             .ToListAsync(cancellationToken);
         var publishJobs = await db.SchedulePublishJobs.AsNoTracking()
-            .Where(x => x.Status == SchedulePublishJobStatus.Queued ||
-                        x.Status == SchedulePublishJobStatus.Running)
+            .Where(x =>
+                (x.Status == SchedulePublishJobStatus.Queued ||
+                 x.Status == SchedulePublishJobStatus.Running) &&
+                !db.BackgroundJobOutboxMessages.Any(message =>
+                    message.JobKind == BackgroundJobKind.SchedulePublish &&
+                    message.JobId == x.Id))
             .Select(x => x.Id)
             .ToListAsync(cancellationToken);
         var makeupJobs = await db.MakeupExamAutoJobs.AsNoTracking()
-            .Where(x => x.Status == MakeupExamAutoJobStatus.Queued ||
-                        x.Status == MakeupExamAutoJobStatus.Running)
+            .Where(x =>
+                (x.Status == MakeupExamAutoJobStatus.Queued ||
+                 x.Status == MakeupExamAutoJobStatus.Running) &&
+                !db.BackgroundJobOutboxMessages.Any(message =>
+                    message.JobKind == BackgroundJobKind.MakeupExamAuto &&
+                    message.JobId == x.Id))
             .Select(x => x.Id)
             .ToListAsync(cancellationToken);
 
-        AddMissing(BackgroundJobKind.AutomaticSchedule, automaticJobs);
-        AddMissing(BackgroundJobKind.SchedulePublish, publishJobs);
-        AddMissing(BackgroundJobKind.MakeupExamAuto, makeupJobs);
-
-        if (db.ChangeTracker.HasChanges())
-            await db.SaveChangesAsync(cancellationToken);
-
-        void AddMissing(BackgroundJobKind kind, IEnumerable<Guid> jobIds)
+        var missingKeys = automaticJobs
+            .Select(id => (BackgroundJobKind.AutomaticSchedule, id))
+            .Concat(publishJobs.Select(id =>
+                (BackgroundJobKind.SchedulePublish, id)))
+            .Concat(makeupJobs.Select(id =>
+                (BackgroundJobKind.MakeupExamAuto, id)))
+            .ToList();
+        foreach (var (kind, jobId) in missingKeys)
         {
-            foreach (var jobId in jobIds)
-            {
-                if (existingKeys.Add((kind, jobId)))
-                {
-                    db.BackgroundJobOutboxMessages.Add(
-                        BackgroundJobOutboxMessage.Create(kind, jobId));
-                }
-            }
+            db.BackgroundJobOutboxMessages.Add(
+                BackgroundJobOutboxMessage.Create(kind, jobId));
         }
+
+        if (!db.ChangeTracker.HasChanges())
+            return;
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            db.ChangeTracker.Clear();
+            foreach (var (kind, jobId) in missingKeys)
+            {
+                var recovered = await db.BackgroundJobOutboxMessages
+                    .AsNoTracking()
+                    .AnyAsync(
+                        message => message.JobKind == kind &&
+                                   message.JobId == jobId,
+                        cancellationToken);
+                if (!recovered)
+                    throw;
+            }
+
+            logger.LogInformation(
+                "Another application instance recovered {Count} missing outbox messages first.",
+                missingKeys.Count);
+        }
+    }
+
+    private async Task CleanupCompletedAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var cutoff = DateTime.UtcNow.AddDays(-options.CompletedRetentionDays);
+        var completedIds = await db.BackgroundJobOutboxMessages.AsNoTracking()
+            .Where(x =>
+                x.State == BackgroundJobOutboxState.Completed &&
+                x.CompletedAt != null &&
+                x.CompletedAt < cutoff)
+            .OrderBy(x => x.CompletedAt)
+            .Select(x => x.Id)
+            .Take(options.CleanupBatchSize)
+            .ToListAsync(cancellationToken);
+        if (completedIds.Count == 0)
+            return;
+
+        foreach (var id in completedIds)
+        {
+            db.BackgroundJobOutboxMessages.Remove(
+                new BackgroundJobOutboxMessage { Id = id });
+        }
+        await db.SaveChangesAsync(cancellationToken);
+        telemetry.RecordCleaned(completedIds.Count);
+        logger.LogInformation(
+            "Removed {Count} completed background job outbox messages older than {Cutoff}.",
+            completedIds.Count,
+            cutoff);
     }
 
     private async Task RecoverExpiredProcessingAsync(
@@ -175,6 +241,7 @@ public sealed class BackgroundJobOutboxPublisher(
         Guid token,
         CancellationToken cancellationToken)
     {
+        var startedAt = Stopwatch.GetTimestamp();
         try
         {
             await transport.PublishAsync(message, cancellationToken);
@@ -193,6 +260,11 @@ public sealed class BackgroundJobOutboxPublisher(
                         .SetProperty(x => x.ProcessingToken, (Guid?)null)
                         .SetProperty(x => x.LeaseExpiresAt, (DateTime?)null),
                     cancellationToken);
+            telemetry.RecordPublish(
+                message.JobKind,
+                transport.IsDurable,
+                "published",
+                Stopwatch.GetElapsedTime(startedAt));
         }
         catch (Exception exception)
         {
@@ -213,6 +285,11 @@ public sealed class BackgroundJobOutboxPublisher(
                         .SetProperty(x => x.LeaseExpiresAt, (DateTime?)null)
                         .SetProperty(x => x.LastError, messageText),
                     cancellationToken);
+            telemetry.RecordPublish(
+                message.JobKind,
+                transport.IsDurable,
+                "failed",
+                Stopwatch.GetElapsedTime(startedAt));
             throw;
         }
     }

@@ -137,7 +137,13 @@ if (!backgroundJobOptions.Transport.Equals(
 if (backgroundJobOptions.PollIntervalMilliseconds is < 100 or > 30000 ||
     backgroundJobOptions.LeaseSeconds is < 30 or > 3600 ||
     backgroundJobOptions.PrefetchCount is < 1 or > 100 ||
+    backgroundJobOptions.AutomaticScheduleConcurrency is < 1 or > 16 ||
+    backgroundJobOptions.SchedulePublishConcurrency is < 1 or > 16 ||
+    backgroundJobOptions.MakeupExamAutoConcurrency is < 1 or > 16 ||
     backgroundJobOptions.ProcessingAttemptLimit is < 1 or > 100 ||
+    backgroundJobOptions.MaintenanceIntervalSeconds is < 10 or > 3600 ||
+    backgroundJobOptions.CompletedRetentionDays is < 1 or > 3650 ||
+    backgroundJobOptions.CleanupBatchSize is < 10 or > 5000 ||
     string.IsNullOrWhiteSpace(backgroundJobOptions.Exchange) ||
     string.IsNullOrWhiteSpace(backgroundJobOptions.QueuePrefix))
 {
@@ -269,6 +275,8 @@ builder.Services.AddScoped<ExamArrangementService>();
 builder.Services.AddScoped<MakeupExamEligibilityService>();
 builder.Services.AddScoped<MakeupExamArrangementService>();
 builder.Services.AddScoped<MakeupExamAutoJobProcessor>();
+builder.Services.AddSingleton<BackgroundJobTelemetry>();
+builder.Services.AddScoped<BackgroundJobMonitoringService>();
 builder.Services.AddSingleton<BackgroundJobRunner>();
 if (backgroundJobOptions.UsesRabbitMq)
 {
@@ -534,15 +542,41 @@ static async Task<IResult> CheckCacheHealthAsync(
 
 static async Task<IResult> CheckMessagingHealthAsync(
     IBackgroundJobTransport transport,
+    BackgroundJobMonitoringService monitoring,
     CancellationToken cancellationToken)
 {
     var healthy = await transport.CheckHealthAsync(cancellationToken);
     var backend = transport.IsDurable ? "rabbitmq" : "memory";
-    return healthy
-        ? Results.Ok(new { Status = "healthy", Backend = backend })
-        : Results.Json(
-            new { Status = "unhealthy", Backend = backend },
+    try
+    {
+        var backlog = await monitoring.GetSnapshotAsync(cancellationToken);
+        return healthy
+            ? Results.Ok(new
+            {
+                Status = "healthy",
+                Backend = backend,
+                Backlog = backlog
+            })
+            : Results.Json(
+                new
+                {
+                    Status = "unhealthy",
+                    Backend = backend,
+                    Backlog = backlog
+                },
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+    catch
+    {
+        return Results.Json(
+            new
+            {
+                Status = "unhealthy",
+                Backend = backend,
+                Backlog = (object?)null
+            },
             statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
 }
 
 public partial class Program;
