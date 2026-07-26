@@ -1,5 +1,6 @@
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
+using Jiaowu.Api.Infrastructure.Caching;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
@@ -70,7 +71,7 @@ public sealed class ScheduleSettingsControllerTests
             secondTask);
         await db.SaveChangesAsync();
 
-        var controller = new ScheduleSettingsController(db);
+        var controller = new ScheduleSettingsController(db, NoOpAppCache.Instance);
         var result = await controller.SaveConstraintsBatch(
             new TeachingTaskScheduleConstraintBatchRequest(
                 term.Id,
@@ -174,7 +175,7 @@ public sealed class ScheduleSettingsControllerTests
         db.AddRange(college, course, term, teacher, classroom, task, constraint);
         await db.SaveChangesAsync();
 
-        var result = await new ScheduleSettingsController(db)
+        var result = await new ScheduleSettingsController(db, NoOpAppCache.Instance)
             .GetConstraints(term.Id, CancellationToken.None);
 
         var ok = Assert.IsType<OkObjectResult>(result);
@@ -269,20 +270,26 @@ public sealed class ScheduleSettingsControllerTests
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
 
-        var result = await new ScheduleSettingsController(db)
+        var result = await new ScheduleSettingsController(db, NoOpAppCache.Instance)
             .GetConstraints(term.Id, CancellationToken.None);
 
         var ok = Assert.IsType<OkObjectResult>(result);
         var payload = Assert.IsAssignableFrom<IEnumerable>(ok.Value);
         Assert.Contains(payload.Cast<object>(), item =>
             JsonSerializer.Serialize(item).Contains(task.TaskNumber));
-        var timeSlotsResult = await new ScheduleSettingsController(db)
+        var timeSlotsResult = await new ScheduleSettingsController(
+                db,
+                NoOpAppCache.Instance)
             .GetTimeSlots(term.Id, CancellationToken.None);
         var timeSlotsOk = Assert.IsType<OkObjectResult>(timeSlotsResult);
         var timeSlotsJson = JsonSerializer.Serialize(timeSlotsOk.Value);
         Assert.Contains("08:00", timeSlotsJson);
 
-        var examTimeSlotsResult = await new ExamsController(db, null!, null!)
+        var examTimeSlotsResult = await new ExamsController(
+                db,
+                null!,
+                null!,
+                NoOpAppCache.Instance)
             .GetTimeSlotsForTerm(term.Id, CancellationToken.None);
         var examTimeSlotsOk =
             Assert.IsType<OkObjectResult>(examTimeSlotsResult);

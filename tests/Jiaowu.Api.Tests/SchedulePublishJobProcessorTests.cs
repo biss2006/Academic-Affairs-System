@@ -1,4 +1,5 @@
 using Jiaowu.Api.Domain.Academic;
+using Jiaowu.Api.Infrastructure.Caching;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Scheduling;
 using Microsoft.EntityFrameworkCore;
@@ -47,6 +48,7 @@ public sealed class SchedulePublishJobProcessorTests
                 $"Data Source={databasePath};Pooling=False"));
         services.AddScoped<SchedulePlanPublisher>();
         services.AddScoped<SchedulePublishJobProcessor>();
+        services.AddSingleton<IAppCache>(NoOpAppCache.Instance);
         var provider = services.BuildServiceProvider();
 
         try
