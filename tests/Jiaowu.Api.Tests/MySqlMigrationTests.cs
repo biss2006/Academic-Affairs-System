@@ -9,7 +9,7 @@ namespace Jiaowu.Api.Tests;
 public sealed class MySqlMigrationTests
 {
     private const string LatestMigration =
-        "20260726180000_CourseSelectionGradeLimits";
+        "20260726190000_PersonalCalendarSubscription";
 
     [Fact]
     public void Production_migration_is_discoverable_and_generates_mysql_sql()
@@ -45,6 +45,12 @@ public sealed class MySqlMigrationTests
             script);
         Assert.Contains(
             "CREATE UNIQUE INDEX `IX_CourseSelectionRoundGrades_CourseSelectionRoundId_Grade`",
+            script);
+        Assert.Contains(
+            "ADD `CalendarSubscriptionStamp` varchar(64) NULL",
+            script);
+        Assert.Contains(
+            "ADD `CalendarSubscriptionCreatedAt` datetime(6) NULL",
             script);
         Assert.Contains("SET `ExamDate` = DATE(`StartsAt`)", script);
         Assert.Contains("DEFAULT 1", script);
