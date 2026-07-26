@@ -109,6 +109,89 @@ public sealed class CourseSelectionsControllerTests
             x.Title == "课程候补已结束"));
     }
 
+    [Fact]
+    public async Task Student_cannot_join_waitlist_outside_the_round_grade_scope()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var data = await SeedFullOfferingAsync(db);
+
+        db.CourseSelectionRoundGrades.Add(new CourseSelectionRoundGrade
+        {
+            CourseSelectionRoundId = data.RoundId,
+            Grade = 2025
+        });
+        await db.SaveChangesAsync();
+
+        var controller = new CourseSelectionsController(
+            db,
+            new StudentDataScope(data.FirstWaiterUserId));
+        var result = await controller.JoinWaitlist(
+            new StudentEnrollmentRequest(data.OfferingId),
+            CancellationToken.None);
+
+        var conflict = Assert.IsType<ConflictObjectResult>(result);
+        var problem = Assert.IsType<ProblemDetails>(conflict.Value);
+        Assert.Equal("你所在的年级不属于本轮选课对象。", problem.Detail);
+        Assert.False(await db.CourseEnrollments.AnyAsync(x =>
+            x.StudentId == data.FirstWaiterStudentId));
+    }
+
+    [Fact]
+    public async Task Updating_round_preserves_an_unchanged_grade_without_duplicate_rows()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var data = await SeedFullOfferingAsync(db);
+
+        var round = await db.CourseSelectionRounds.FindAsync(data.RoundId);
+        round!.Status = CourseSelectionRoundStatus.Draft;
+        db.CourseSelectionRoundGrades.Add(new CourseSelectionRoundGrade
+        {
+            CourseSelectionRoundId = data.RoundId,
+            Grade = 2026
+        });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var request = new CourseSelectionRoundRequest(
+            round.AcademicTermId,
+            "2026 级第一轮选课",
+            DateTime.UtcNow.AddHours(-1),
+            DateTime.UtcNow.AddDays(7),
+            DateTime.UtcNow.AddDays(14),
+            30,
+            6,
+            [2026],
+            null);
+        var controller = new CourseSelectionsController(db, new AdminDataScope());
+
+        Assert.IsType<NoContentResult>(await controller.UpdateRound(
+            data.RoundId,
+            request,
+            CancellationToken.None));
+        db.ChangeTracker.Clear();
+        Assert.IsType<NoContentResult>(await controller.UpdateRound(
+            data.RoundId,
+            request,
+            CancellationToken.None));
+        Assert.Equal(
+            1,
+            await db.CourseSelectionRoundGrades.CountAsync(x =>
+                x.CourseSelectionRoundId == data.RoundId &&
+                x.Grade == 2026));
+    }
+
     private static async Task<SeededSelection> SeedFullOfferingAsync(AppDbContext db)
     {
         var college = new College { Code = "CS", Name = "计算机学院" };

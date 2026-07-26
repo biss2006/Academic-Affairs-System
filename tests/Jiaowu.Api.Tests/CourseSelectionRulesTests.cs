@@ -81,6 +81,31 @@ public sealed class CourseSelectionRulesTests
         Assert.Equal(expected, CourseSelectionRules.SupportsProxyEnrollment(nature));
     }
 
+    [Fact]
+    public void Empty_grade_scope_allows_all_students_and_configured_scope_is_enforced()
+    {
+        Assert.True(CourseSelectionRules.IsGradeEligible([], 2026));
+        Assert.True(CourseSelectionRules.IsGradeEligible([2025, 2026], 2026));
+        Assert.False(CourseSelectionRules.IsGradeEligible([2024, 2025], 2026));
+    }
+
+    [Theory]
+    [InlineData(null, 99, false)]
+    [InlineData(6, 5, false)]
+    [InlineData(6, 6, true)]
+    [InlineData(6, 7, true)]
+    public void Course_count_limit_is_optional_and_blocks_at_the_boundary(
+        int? maxCourseCount,
+        int selectedCourseCount,
+        bool expected)
+    {
+        Assert.Equal(
+            expected,
+            CourseSelectionRules.HasReachedCourseLimit(
+                maxCourseCount,
+                selectedCourseCount));
+    }
+
     [Theory]
     [InlineData(TeachingTaskSchedulingMode.Standard, true)]
     [InlineData(TeachingTaskSchedulingMode.Flexible, false)]

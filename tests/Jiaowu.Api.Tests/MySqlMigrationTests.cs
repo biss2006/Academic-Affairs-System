@@ -8,7 +8,7 @@ namespace Jiaowu.Api.Tests;
 public sealed class MySqlMigrationTests
 {
     private const string LatestMigration =
-        "20260726170000_CourseSelectionWaitlist";
+        "20260726180000_CourseSelectionGradeLimits";
 
     [Fact]
     public void Production_migration_is_discoverable_and_generates_mysql_sql()
@@ -30,6 +30,15 @@ public sealed class MySqlMigrationTests
         Assert.Contains("ADD `WaitlistedAt` datetime(6) NULL", script);
         Assert.Contains(
             "CREATE INDEX `IX_CourseEnrollments_CourseSelectionOfferingId_Status_WaitlistedAt`",
+            script);
+        Assert.Contains(
+            "ADD `MaxCourseCount` int NULL",
+            script);
+        Assert.Contains(
+            "CREATE TABLE `CourseSelectionRoundGrades`",
+            script);
+        Assert.Contains(
+            "CREATE UNIQUE INDEX `IX_CourseSelectionRoundGrades_CourseSelectionRoundId_Grade`",
             script);
         Assert.Contains("SET `ExamDate` = DATE(`StartsAt`)", script);
         Assert.Contains("DEFAULT 1", script);
