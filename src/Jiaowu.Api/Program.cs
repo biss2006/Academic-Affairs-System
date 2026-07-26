@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Serialization;
 using Jiaowu.Api.Domain.Identity;
+using Jiaowu.Api.Infrastructure.BackgroundJobs;
 using Jiaowu.Api.Infrastructure.Configuration;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Caching;
@@ -70,6 +71,12 @@ var cacheOptions = builder.Configuration
 var officialDocumentOptions = builder.Configuration
     .GetSection(OfficialDocumentOptions.SectionName)
     .Get<OfficialDocumentOptions>() ?? new OfficialDocumentOptions();
+var backgroundJobOptions = builder.Configuration
+    .GetSection(BackgroundJobOptions.SectionName)
+    .Get<BackgroundJobOptions>() ?? new BackgroundJobOptions();
+var rabbitMqOptions = builder.Configuration
+    .GetSection(RabbitMqOptions.SectionName)
+    .Get<RabbitMqOptions>() ?? new RabbitMqOptions();
 
 if (string.IsNullOrWhiteSpace(officialDocumentOptions.InstitutionName) ||
     string.IsNullOrWhiteSpace(officialDocumentOptions.IssuingOffice) ||
@@ -119,9 +126,46 @@ if (cacheOptions.ReferenceExpirationMinutes is < 1 or > 1440 ||
         "Cache 缓存时间或 MaximumPayloadKilobytes 超出允许范围。");
 }
 
+if (!backgroundJobOptions.Transport.Equals(
+        "InMemory",
+        StringComparison.OrdinalIgnoreCase) &&
+    !backgroundJobOptions.UsesRabbitMq)
+{
+    throw new InvalidOperationException(
+        "BackgroundJobs:Transport 仅支持 InMemory 或 RabbitMq。");
+}
+if (backgroundJobOptions.PollIntervalMilliseconds is < 100 or > 30000 ||
+    backgroundJobOptions.LeaseSeconds is < 30 or > 3600 ||
+    backgroundJobOptions.PrefetchCount is < 1 or > 100 ||
+    backgroundJobOptions.ProcessingAttemptLimit is < 1 or > 100 ||
+    string.IsNullOrWhiteSpace(backgroundJobOptions.Exchange) ||
+    string.IsNullOrWhiteSpace(backgroundJobOptions.QueuePrefix))
+{
+    throw new InvalidOperationException("BackgroundJobs 配置超出允许范围。");
+}
+if (backgroundJobOptions.UsesRabbitMq &&
+    (string.IsNullOrWhiteSpace(rabbitMqOptions.HostName) ||
+     rabbitMqOptions.Port is < 1 or > 65535 ||
+     string.IsNullOrWhiteSpace(rabbitMqOptions.UserName) ||
+     string.IsNullOrWhiteSpace(rabbitMqOptions.Password) ||
+     string.IsNullOrWhiteSpace(rabbitMqOptions.VirtualHost)))
+{
+    throw new InvalidOperationException("RabbitMq 连接配置不完整。");
+}
+if (backgroundJobOptions.UsesRabbitMq &&
+    !builder.Environment.IsDevelopment() &&
+    (rabbitMqOptions.UserName.Equals("guest", StringComparison.OrdinalIgnoreCase) ||
+     rabbitMqOptions.Password == "guest"))
+{
+    throw new InvalidOperationException(
+        "生产环境启用 RabbitMQ 时不能使用默认 guest 凭据。");
+}
+
 builder.Services.AddSingleton(databaseOptions);
 builder.Services.AddSingleton(cacheOptions);
 builder.Services.AddSingleton(officialDocumentOptions);
+builder.Services.AddSingleton(backgroundJobOptions);
+builder.Services.AddSingleton(rabbitMqOptions);
 builder.Services.Configure<OfficialDocumentOptions>(
     builder.Configuration.GetSection(OfficialDocumentOptions.SectionName));
 builder.Services.AddDbContextPool<AppDbContext>(options =>
@@ -218,19 +262,29 @@ builder.Services.AddScoped<AutomaticScheduleGenerator>();
 builder.Services.AddScoped<PersonalCalendarService>();
 builder.Services.AddScoped<ClassroomReservationAvailabilityService>();
 builder.Services.AddScoped<AutomaticScheduleJobProcessor>();
-builder.Services.AddSingleton<AutomaticScheduleJobQueue>();
-builder.Services.AddHostedService<AutomaticScheduleJobWorker>();
 builder.Services.AddScoped<SchedulePlanPublisher>();
 builder.Services.AddScoped<SchedulePublishJobProcessor>();
-builder.Services.AddSingleton<SchedulePublishJobQueue>();
-builder.Services.AddHostedService<SchedulePublishJobWorker>();
 builder.Services.AddHostedService<WarningCheckWorker>();
 builder.Services.AddScoped<ExamArrangementService>();
 builder.Services.AddScoped<MakeupExamEligibilityService>();
 builder.Services.AddScoped<MakeupExamArrangementService>();
-builder.Services.AddSingleton<MakeupExamAutoJobQueue>();
-builder.Services.AddHostedService<MakeupExamAutoJobWorker>();
 builder.Services.AddScoped<MakeupExamAutoJobProcessor>();
+builder.Services.AddSingleton<BackgroundJobRunner>();
+if (backgroundJobOptions.UsesRabbitMq)
+{
+    builder.Services.AddSingleton<
+        IBackgroundJobTransport,
+        RabbitMqBackgroundJobTransport>();
+    builder.Services.AddHostedService<RabbitMqBackgroundJobWorker>();
+}
+else
+{
+    builder.Services.AddSingleton<InMemoryBackgroundJobTransport>();
+    builder.Services.AddSingleton<IBackgroundJobTransport>(services =>
+        services.GetRequiredService<InMemoryBackgroundJobTransport>());
+    builder.Services.AddHostedService<InMemoryBackgroundJobWorker>();
+}
+builder.Services.AddHostedService<BackgroundJobOutboxPublisher>();
 builder.Services.AddSingleton<IOfficialDocumentPdfGenerator, OfficialDocumentPdfGenerator>();
 builder.Services.AddScoped<OfficialDocumentService>();
 
@@ -391,6 +445,7 @@ app.MapGet("/health/live", () => Results.Ok(new { Status = "healthy" }))
 app.MapGet("/health", CheckDatabaseHealthAsync).AllowAnonymous();
 app.MapGet("/health/ready", CheckDatabaseHealthAsync).AllowAnonymous();
 app.MapGet("/health/cache", CheckCacheHealthAsync).AllowAnonymous();
+app.MapGet("/health/messaging", CheckMessagingHealthAsync).AllowAnonymous();
 app.MapFallback(async context =>
 {
     if (context.Request.Path.StartsWithSegments("/api") ||
@@ -475,6 +530,19 @@ static async Task<IResult> CheckCacheHealthAsync(
             new { Status = "unhealthy", Backend = "redis" },
             statusCode: StatusCodes.Status503ServiceUnavailable);
     }
+}
+
+static async Task<IResult> CheckMessagingHealthAsync(
+    IBackgroundJobTransport transport,
+    CancellationToken cancellationToken)
+{
+    var healthy = await transport.CheckHealthAsync(cancellationToken);
+    var backend = transport.IsDurable ? "rabbitmq" : "memory";
+    return healthy
+        ? Results.Ok(new { Status = "healthy", Backend = backend })
+        : Results.Json(
+            new { Status = "unhealthy", Backend = backend },
+            statusCode: StatusCodes.Status503ServiceUnavailable);
 }
 
 public partial class Program;

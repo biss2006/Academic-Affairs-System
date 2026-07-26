@@ -301,7 +301,6 @@ public sealed class ScheduleSettingsControllerTests
                 db,
                 null!,
                 null!,
-                null!,
                 null!)
             .GetTimeSlotsForTerm(term.Id, CancellationToken.None);
         var makeupTimeSlotsOk =

@@ -58,6 +58,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20260726_31_unified_message_center";
     private const string ClassroomReservationsMigration =
         "20260726_32_classroom_reservations";
+    private const string BackgroundJobOutboxMigration =
+        "20260726_33_background_job_outbox";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -420,6 +422,19 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             ClassroomReservationsMigration,
             classroomReservationsExist ? [] : ClassroomReservationStatements,
+            cancellationToken);
+
+        var backgroundJobOutboxExists = await db.Database
+            .SqlQueryRaw<int>(
+                """
+                SELECT COUNT(*) AS "Value"
+                FROM sqlite_master
+                WHERE type = 'table' AND name = 'BackgroundJobOutboxMessages'
+                """)
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            BackgroundJobOutboxMigration,
+            backgroundJobOutboxExists ? [] : BackgroundJobOutboxStatements,
             cancellationToken);
     }
 
@@ -2002,6 +2017,39 @@ public sealed class DevelopmentSqliteMigrator(
         """
         CREATE INDEX "IX_ClassroomReservations_ReviewedByUserId"
         ON "ClassroomReservations" ("ReviewedByUserId");
+        """
+    ];
+
+    private static readonly string[] BackgroundJobOutboxStatements =
+    [
+        """
+        CREATE TABLE "BackgroundJobOutboxMessages" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_BackgroundJobOutboxMessages" PRIMARY KEY,
+            "JobKind" INTEGER NOT NULL,
+            "JobId" TEXT NOT NULL,
+            "State" INTEGER NOT NULL,
+            "PublishAttempts" INTEGER NOT NULL,
+            "ProcessingAttempts" INTEGER NOT NULL,
+            "PublishedAt" TEXT NULL,
+            "ProcessingToken" TEXT NULL,
+            "LeaseExpiresAt" TEXT NULL,
+            "CompletedAt" TEXT NULL,
+            "LastError" TEXT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL
+        );
+        """,
+        """
+        CREATE UNIQUE INDEX "IX_BackgroundJobOutboxMessages_JobKind_JobId"
+        ON "BackgroundJobOutboxMessages" ("JobKind", "JobId");
+        """,
+        """
+        CREATE INDEX "IX_BackgroundJobOutboxMessages_LeaseExpiresAt"
+        ON "BackgroundJobOutboxMessages" ("LeaseExpiresAt");
+        """,
+        """
+        CREATE INDEX "IX_BackgroundJobOutboxMessages_State_CreatedAt"
+        ON "BackgroundJobOutboxMessages" ("State", "CreatedAt");
         """
     ];
 }

@@ -19,6 +19,8 @@ public sealed class AutomaticScheduleGeneratorTests
             .Options;
         await using var db = new AppDbContext(options);
         await db.Database.EnsureCreatedAsync();
+        await db.Database.ExecuteSqlRawAsync(
+            "DROP TABLE \"BackgroundJobOutboxMessages\"");
 
         var migrator = new DevelopmentSqliteMigrator(
             db,
@@ -27,6 +29,7 @@ public sealed class AutomaticScheduleGeneratorTests
 
         Assert.True(await db.ScheduleTimeSlots.CountAsync() == 0);
         Assert.True(await db.AutomaticScheduleJobs.CountAsync() == 0);
+        Assert.True(await db.BackgroundJobOutboxMessages.CountAsync() == 0);
          Assert.True(await db.Database
              .SqlQueryRaw<int>(
                 """

@@ -1,5 +1,6 @@
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
+using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Scheduling;
 using Microsoft.AspNetCore.Http;
@@ -70,10 +71,7 @@ public sealed class SchedulesControllerTests
         db.AddRange(term, college, course, task, plan);
         await db.SaveChangesAsync();
 
-        var controller = new SchedulesController(
-            db,
-            new AutomaticScheduleJobQueue(),
-            new SchedulePublishJobQueue())
+        var controller = new SchedulesController(db)
         {
             ControllerContext = new ControllerContext
             {
@@ -90,6 +88,10 @@ public sealed class SchedulesControllerTests
             SchedulePlanStatus.Draft,
             (await db.SchedulePlans.SingleAsync()).Status);
         Assert.Equal(1, await db.SchedulePublishJobs.CountAsync());
+        var outbox = await db.BackgroundJobOutboxMessages.SingleAsync();
+        Assert.Equal(BackgroundJobKind.SchedulePublish, outbox.JobKind);
+        Assert.Equal(response.Id, outbox.JobId);
+        Assert.Equal(BackgroundJobOutboxState.Pending, outbox.State);
     }
 
     [Fact]
@@ -132,10 +134,7 @@ public sealed class SchedulesControllerTests
         db.AddRange(term, plan, completed);
         await db.SaveChangesAsync();
 
-        var controller = new SchedulesController(
-            db,
-            new AutomaticScheduleJobQueue(),
-            new SchedulePublishJobQueue());
+        var controller = new SchedulesController(db);
         var result = await controller.GetLatestAutomaticScheduleJob(
             plan.Id,
             CancellationToken.None);
