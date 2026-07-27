@@ -1,7 +1,10 @@
+using ClosedXML.Excel;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
+using Jiaowu.Api.Infrastructure.Caching;
+using Jiaowu.Api.Infrastructure.Exams;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
@@ -12,7 +15,7 @@ namespace Jiaowu.Api.Tests;
 public sealed class TeachingWorkflowRosterTests
 {
     [Fact]
-    public async Task ClassAssignedStudents_AppearAcrossTeacherWorkflows()
+    public async Task ClassAssignedStudents_AppearAcrossTeachingAndExamWorkflows()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
@@ -23,12 +26,20 @@ public sealed class TeachingWorkflowRosterTests
         await db.Database.EnsureCreatedAsync();
 
         var teacherUserId = Guid.NewGuid();
+        var studentUserId = Guid.NewGuid();
         var teacherUser = new ApplicationUser
         {
             Id = teacherUserId,
             UserName = "T001",
             NormalizedUserName = "T001",
             DisplayName = "张老师"
+        };
+        var studentUser = new ApplicationUser
+        {
+            Id = studentUserId,
+            UserName = "202601001",
+            NormalizedUserName = "202601001",
+            DisplayName = "周同学"
         };
         var college = new College { Code = "CS", Name = "计算机学院" };
         var major = new Major
@@ -51,7 +62,8 @@ public sealed class TeachingWorkflowRosterTests
             Name = "周同学",
             AdministrativeClassId = administrativeClass.Id,
             EnrollmentYear = 2026,
-            EnrollmentDate = new DateOnly(2026, 9, 1)
+            EnrollmentDate = new DateOnly(2026, 9, 1),
+            UserId = studentUserId
         };
         var teacher = new Teacher
         {
@@ -107,6 +119,7 @@ public sealed class TeachingWorkflowRosterTests
         };
         db.AddRange(
             teacherUser,
+            studentUser,
             college,
             major,
             administrativeClass,
@@ -115,6 +128,28 @@ public sealed class TeachingWorkflowRosterTests
             course,
             term,
             task);
+        await db.SaveChangesAsync();
+
+        var examPlan = new ExamPlan
+        {
+            AcademicTermId = term.Id,
+            Name = "期末考试",
+            Status = ExamPlanStatus.Published,
+            Sessions =
+            [
+                new ExamSession
+                {
+                    TeachingTaskId = task.Id,
+                    ExamDate = new DateOnly(2027, 1, 8),
+                    StartPeriod = 1,
+                    PeriodCount = 2,
+                    StartsAt = new DateTime(2027, 1, 8, 8, 0, 0, DateTimeKind.Utc),
+                    EndsAt = new DateTime(2027, 1, 8, 9, 50, 0, DateTimeKind.Utc),
+                    RequiredInvigilatorCount = 1
+                }
+            ]
+        };
+        db.ExamPlans.Add(examPlan);
         await db.SaveChangesAsync();
 
         var scope = new TeacherDataScope(teacherUserId);
@@ -153,6 +188,39 @@ public sealed class TeachingWorkflowRosterTests
         Assert.Single(ReadItems(await adjustments.GetTaskOptions(
             term.Id,
             CancellationToken.None)));
+
+        var managerScope = new ManagerDataScope();
+        var exams = new ExamsController(
+            db,
+            managerScope,
+            new ExamArrangementService(db),
+            NoOpAppCache.Instance);
+        var planResult = Assert.IsType<OkObjectResult>(
+            await exams.GetPlan(examPlan.Id, CancellationToken.None));
+        var planSessions = ReadEnumerableProperty(planResult.Value!, "Sessions");
+        Assert.Equal(1, ReadIntProperty(planSessions.Single(), "StudentCount"));
+
+        var examSessionId = examPlan.Sessions.Single().Id;
+        var rosterResult = Assert.IsType<OkObjectResult>(
+            await exams.GetRoster(examSessionId, CancellationToken.None));
+        Assert.Single(ReadEnumerableProperty(rosterResult.Value!, "Students"));
+
+        var studentExams = new ExamsController(
+            db,
+            new StudentDataScope(studentUserId),
+            new ExamArrangementService(db),
+            NoOpAppCache.Instance);
+        Assert.Single(ReadItems(
+            await studentExams.GetMySchedule(CancellationToken.None)));
+
+        var exportResult = Assert.IsType<FileContentResult>(
+            await exams.ExportSignInSheets(examPlan.Id, CancellationToken.None));
+        using var workbookStream = new MemoryStream(exportResult.FileContents);
+        using var workbook = new XLWorkbook(workbookStream);
+        Assert.Equal(2, workbook.Worksheets.Count);
+        var signInSheet = workbook.Worksheets.Single(x => x.Name != "考场汇总");
+        Assert.Equal("202601001", signInSheet.Cell("C8").GetString());
+        Assert.Equal("周同学", signInSheet.Cell("D8").GetString());
     }
 
     private static List<object> ReadItems(ActionResult result)
@@ -166,6 +234,12 @@ public sealed class TeachingWorkflowRosterTests
     private static int ReadIntProperty(object value, string name) =>
         (int)value.GetType().GetProperty(name)!.GetValue(value)!;
 
+    private static List<object> ReadEnumerableProperty(object value, string name) =>
+        Assert.IsAssignableFrom<System.Collections.IEnumerable>(
+                value.GetType().GetProperty(name)!.GetValue(value))
+            .Cast<object>()
+            .ToList();
+
     private sealed class TeacherDataScope(Guid userId) : ICurrentUserDataScope
     {
         public CurrentUserScope Current { get; } = new(
@@ -174,5 +248,25 @@ public sealed class TeachingWorkflowRosterTests
             null,
             DataScope.Self,
             new HashSet<string>([SystemRoles.Teacher]));
+    }
+
+    private sealed class StudentDataScope(Guid userId) : ICurrentUserDataScope
+    {
+        public CurrentUserScope Current { get; } = new(
+            userId,
+            "周同学",
+            null,
+            DataScope.Self,
+            new HashSet<string>([SystemRoles.Student]));
+    }
+
+    private sealed class ManagerDataScope : ICurrentUserDataScope
+    {
+        public CurrentUserScope Current { get; } = new(
+            Guid.NewGuid(),
+            "考试管理员",
+            null,
+            DataScope.All,
+            new HashSet<string>([SystemRoles.AcademicAdmin]));
     }
 }

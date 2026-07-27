@@ -119,15 +119,28 @@ public sealed class MySqlMigrationTests
     public void MySql_teaching_task_roster_query_is_translatable()
     {
         using var db = new AppDbContext(CreateMySqlOptions());
+        var studentId =
+            Guid.Parse("22222222-2222-2222-2222-222222222222");
 
         var sql = TeachingTaskRosterQuery
             .ForTask(
                 db,
                 Guid.Parse("11111111-1111-1111-1111-111111111111"))
             .ToQueryString();
+        var taskIdsSql = TeachingTaskRosterQuery
+            .TaskIdsForStudent(db, studentId)
+            .ToQueryString();
 
         Assert.Contains("TeachingTaskClasses", sql, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("CourseEnrollments", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(
+            "TeachingTaskClasses",
+            taskIdsSql,
+            StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(
+            "CourseEnrollments",
+            taskIdsSql,
+            StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

@@ -48,6 +48,7 @@ public sealed class ExamArrangementServiceTests
             .SingleAsync(x => x.Id == untouched.Id);
         Assert.True(result.Success);
         Assert.NotNull(persistedSelected.ClassroomId);
+        Assert.Equal(seed.LargeClassroom.Id, persistedSelected.ClassroomId);
         Assert.Null(persistedUntouched.ClassroomId);
         Assert.Single(persistedSelected.Invigilators);
         Assert.Empty(persistedUntouched.Invigilators);
@@ -159,6 +160,27 @@ public sealed class ExamArrangementServiceTests
             BuildingId = building.Id,
             Capacity = 80
         };
+        var smallClassroom = new Classroom
+        {
+            Code = $"R-SMALL-{suffix}",
+            Name = "102",
+            BuildingId = building.Id,
+            Capacity = 1
+        };
+        var major = new Major
+        {
+            Code = $"MAJOR-{suffix}",
+            Name = "计算机科学与技术",
+            CollegeId = college.Id,
+            DegreeType = "工学学士"
+        };
+        var administrativeClass = new AdministrativeClass
+        {
+            Code = $"CLASS-{suffix}",
+            Name = "计科 2026-1 班",
+            MajorId = major.Id,
+            Grade = 2026
+        };
         var firstCourse = new Course
         {
             Code = $"COURSE-1-{suffix}",
@@ -177,7 +199,14 @@ public sealed class ExamArrangementServiceTests
             Name = "程序设计教学班",
             AcademicTermId = term.Id,
             CourseId = firstCourse.Id,
-            Status = TeachingTaskStatus.Published
+            Status = TeachingTaskStatus.Published,
+            Classes =
+            [
+                new TeachingTaskClass
+                {
+                    AdministrativeClassId = administrativeClass.Id
+                }
+            ]
         };
         var secondTask = new TeachingTask
         {
@@ -201,6 +230,25 @@ public sealed class ExamArrangementServiceTests
             college,
             building,
             classroom,
+            smallClassroom,
+            major,
+            administrativeClass,
+            new Student
+            {
+                StudentNumber = $"STUDENT-1-{suffix}",
+                Name = "学生甲",
+                AdministrativeClassId = administrativeClass.Id,
+                EnrollmentYear = 2026,
+                EnrollmentDate = new DateOnly(2026, 9, 1)
+            },
+            new Student
+            {
+                StudentNumber = $"STUDENT-2-{suffix}",
+                Name = "学生乙",
+                AdministrativeClassId = administrativeClass.Id,
+                EnrollmentYear = 2026,
+                EnrollmentDate = new DateOnly(2026, 9, 1)
+            },
             firstCourse,
             secondCourse,
             firstTask,
@@ -223,11 +271,12 @@ public sealed class ExamArrangementServiceTests
                 EndsAt = new TimeOnly(9, 50)
             });
         await db.SaveChangesAsync();
-        return new SeedData(term, firstTask, secondTask);
+        return new SeedData(term, firstTask, secondTask, classroom);
     }
 
     private sealed record SeedData(
         AcademicTerm Term,
         TeachingTask FirstTask,
-        TeachingTask SecondTask);
+        TeachingTask SecondTask,
+        Classroom LargeClassroom);
 }
