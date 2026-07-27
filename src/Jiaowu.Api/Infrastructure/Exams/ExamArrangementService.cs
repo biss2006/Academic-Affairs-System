@@ -55,6 +55,7 @@ public sealed class ExamArrangementService(AppDbContext db)
                 .ThenInclude(x => x.Seats)
             .Include(x => x.Rooms)
                 .ThenInclude(x => x.Invigilators)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(x => x.Id == planId, cancellationToken);
 
         if (plan is null)

@@ -60,6 +60,7 @@ public sealed class ExamSignInExportJobProcessor(
                 .ThenBy(x => x.StartPeriod)
                 .ThenBy(x => x.Classroom!.Building!.Name)
                 .ThenBy(x => x.Classroom!.Name)
+                .AsSplitQuery()
                 .ToListAsync(stoppingToken);
 
             var legacySessions = await db.ExamSessions.AsNoTracking()
