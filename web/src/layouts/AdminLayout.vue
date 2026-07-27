@@ -97,6 +97,7 @@ const navigationGroups = computed<NavigationGroup[]>(() => [
         { path: '/students', label: '学生档案' },
       ),
       ...whenVisible(auth.isSuperAdmin, { path: '/users', label: '用户与权限' }),
+      ...whenVisible(auth.isSuperAdmin, { path: '/operations', label: '运维与审计' }),
     ],
   },
   {

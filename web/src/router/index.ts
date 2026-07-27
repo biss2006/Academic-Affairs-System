@@ -292,6 +292,12 @@ const router = createRouter({
           meta: { roles: ['SuperAdmin'] },
         },
         {
+          path: 'operations',
+          name: 'operations',
+          component: () => import('../views/OperationsConsoleView.vue'),
+          meta: { roles: ['SuperAdmin'] },
+        },
+        {
           path: 'evaluations',
           name: 'evaluations',
           component: () => import('../views/EvaluationView.vue'),
