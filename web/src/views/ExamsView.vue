@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Download, Plus, Promotion, Refresh, UserFilled, Setting } from '@element-plus/icons-vue'
+import { Delete, Download, Plus, Promotion, Refresh, UserFilled, Setting } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
 import { downloadApiFile } from '../api/excel'
 import { useAuthStore } from '../stores/auth'
@@ -22,6 +22,8 @@ const timeSlots = ref<any[]>([])
 const loading = ref(false)
 const arrangeLoading = ref(false)
 const exportLoading = ref(false)
+const removeLoading = ref(false)
+const deletePlanLoading = ref(false)
 const planDialog = ref(false)
 const sessionDialog = ref(false)
 const editingSession = ref<any | null>(null)
@@ -104,6 +106,12 @@ async function load() {
       ?? plans.value.find((x) => x.termIsCurrent)
       ?? plans.value[0]
     if (plan) await selectPlan(plan.id)
+    else {
+      selected.value = null
+      selectedSessionIds.value = []
+      tasks.value = []
+      timeSlots.value = []
+    }
   } catch (error) { ElMessage.error(apiErrorMessage(error)) }
   finally { loading.value = false }
 }
@@ -189,6 +197,35 @@ async function removeSession(row: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
   }
 }
+async function removeSelectedSessions() {
+  if (!selected.value || selectedSessionIds.value.length === 0) return
+  const count = selectedSessionIds.value.length
+  if (count > 100) {
+    ElMessage.warning('一次最多移除100个考试场次，请分批选择')
+    return
+  }
+  try {
+    await ElMessageBox.confirm(
+      `确定从当前考试计划移除已选的 ${count} 个考试场次吗？`,
+      '批量移除考试场次',
+      {
+        type: 'warning',
+        confirmButtonText: '确认移除',
+      },
+    )
+    removeLoading.value = true
+    const res = await http.post(
+      `/exams/plans/${selected.value.id}/sessions/batch-remove`,
+      { sessionIds: selectedSessionIds.value },
+    )
+    ElMessage.success(`已移除 ${res.data.removedCount} 个考试场次`)
+    await selectPlan(selected.value.id)
+  } catch (error: any) {
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
+  } finally {
+    removeLoading.value = false
+  }
+}
 function selectFilteredTasks() {
   selectedTaskIds.value = Array.from(new Set([
     ...selectedTaskIds.value,
@@ -250,6 +287,29 @@ async function publishPlan() {
     await load()
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
+  }
+}
+async function deleteDraftPlan() {
+  if (!selected.value || selected.value.status !== 'Draft') return
+  try {
+    await ElMessageBox.confirm(
+      `确定删除草稿考试计划“${selected.value.name}”吗？计划内 ${selected.value.sessions.length} 个考试场次也会一并删除，此操作无法撤销。`,
+      '删除考试计划',
+      {
+        type: 'warning',
+        confirmButtonText: '删除草稿',
+      },
+    )
+    deletePlanLoading.value = true
+    await http.delete(`/exams/plans/${selected.value.id}`)
+    ElMessage.success('草稿考试计划已删除')
+    selected.value = null
+    selectedSessionIds.value = []
+    await load()
+  } catch (error: any) {
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
+  } finally {
+    deletePlanLoading.value = false
   }
 }
 async function exportSignInSheets() {
@@ -345,6 +405,14 @@ onMounted(async () => {
             <el-button v-if="selected.status === 'Draft'" :icon="Setting" @click="autoArrange('all')" :loading="arrangeLoading">一键完成</el-button>
             <el-button v-if="selected.status === 'Draft'" :icon="Plus" @click="openSession()">批量安排场次</el-button>
             <el-button v-if="selected.status === 'Draft'" type="primary" :icon="Promotion" @click="publishPlan">发布计划</el-button>
+            <el-button
+              v-if="selected.status === 'Draft'"
+              type="danger"
+              plain
+              :icon="Delete"
+              :loading="deletePlanLoading"
+              @click="deleteDraftPlan"
+            >删除草稿</el-button>
           </div>
         </header>
         <div class="exam-filter-bar">
@@ -359,6 +427,14 @@ onMounted(async () => {
             <el-button link type="primary" @click="selectFilteredSessions">选择筛选结果</el-button>
             <el-button link @click="clearSessionSelection">清空选择</el-button>
             <el-tag v-if="selectedSessionIds.length" type="info">已选 {{ selectedSessionIds.length }} 个</el-tag>
+            <el-button
+              type="danger"
+              plain
+              :icon="Delete"
+              :loading="removeLoading"
+              :disabled="selectedSessionIds.length === 0"
+              @click="removeSelectedSessions"
+            >批量移除已选场次</el-button>
           </template>
         </div>
         <div class="exam-timeline">

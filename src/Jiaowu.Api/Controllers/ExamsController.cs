@@ -76,6 +76,33 @@ public sealed class ExamsController(
         return await SaveAsync(plan.Id, true, cancellationToken);
     }
 
+    [HttpDelete("plans/{id:guid}")]
+    [Authorize(Roles = Managers)]
+    public async Task<ActionResult> DeletePlan(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var plan = await db.ExamPlans
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (plan is null) return NotFound();
+        if (plan.Status != ExamPlanStatus.Draft)
+            return ConflictProblem("只有草稿考试计划可以删除。");
+
+        db.ExamPlans.Remove(plan);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            await cache.RemoveByTagAsync(
+                AppCacheTags.Timetables,
+                cancellationToken);
+            return NoContent();
+        }
+        catch (DbUpdateException)
+        {
+            return ConflictProblem("删除考试计划失败，关联数据可能已发生变化。");
+        }
+    }
+
     [HttpGet("plans/{id:guid}")]
     public async Task<ActionResult> GetPlan(Guid id, CancellationToken cancellationToken)
     {
@@ -352,6 +379,48 @@ public sealed class ExamsController(
             return ConflictProblem("已发布的考试计划不能调整场次。");
         db.ExamSessions.Remove(session);
         return await SaveAsync(id, false, cancellationToken);
+    }
+
+    [HttpPost("plans/{planId:guid}/sessions/batch-remove")]
+    [Authorize(Roles = Managers)]
+    public async Task<ActionResult> RemoveSessionsBatch(
+        Guid planId,
+        RemoveExamSessionsBatchRequest request,
+        CancellationToken cancellationToken)
+    {
+        var sessionIds = request.SessionIds.Distinct().ToArray();
+        if (sessionIds.Length == 0)
+            return ValidationProblem("请至少选择一个考试场次。");
+        if (sessionIds.Length > 100)
+            return ValidationProblem("一次最多移除100个考试场次。");
+
+        var plan = await db.ExamPlans.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == planId, cancellationToken);
+        if (plan is null) return NotFound();
+        if (plan.Status != ExamPlanStatus.Draft)
+            return ConflictProblem("已发布的考试计划不能调整场次。");
+
+        var sessions = await db.ExamSessions
+            .Where(x => x.ExamPlanId == planId)
+            .WhereIn(sessionIds, x => x.Id)
+            .ToListAsync(cancellationToken);
+        if (sessions.Count != sessionIds.Length)
+            return ConflictProblem(
+                "所选考试场次包含不存在或不属于当前计划的记录，请刷新后重新选择。");
+
+        db.ExamSessions.RemoveRange(sessions);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            await cache.RemoveByTagAsync(
+                AppCacheTags.Timetables,
+                cancellationToken);
+            return Ok(new { removedCount = sessions.Count });
+        }
+        catch (DbUpdateException)
+        {
+            return ConflictProblem("批量移除考试场次失败，关联数据可能已发生变化。");
+        }
     }
 
     // ═══════════════════════════════════════════
@@ -957,6 +1026,9 @@ public sealed record CreateExamSessionsBatchRequest(
     Guid? RequiredBuildingId,
     [Range(1, 10)] int RequiredInvigilatorCount,
     [MaxLength(500)] string? Notes);
+
+public sealed record RemoveExamSessionsBatchRequest(
+    [Required] IReadOnlyCollection<Guid> SessionIds);
 
 public sealed record ExamAutoArrangeRequest(
     IReadOnlyCollection<Guid>? SessionIds = null,
