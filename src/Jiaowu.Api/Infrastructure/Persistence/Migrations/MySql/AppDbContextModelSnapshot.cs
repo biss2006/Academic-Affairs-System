@@ -714,6 +714,24 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Property<Guid?>("ReviewedByUserId")
                         .HasColumnType("char(36)");
 
+                    b.Property<Guid?>("SourceClassroomId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("SourceDate")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("SourcePeriodCount")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("SourceScheduleEntryId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int?>("SourceStartPeriod")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SourceWeek")
+                        .HasColumnType("int");
+
                     b.Property<int?>("StartPeriod")
                         .HasColumnType("int");
 
@@ -745,6 +763,8 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("ClassroomId");
 
                     b.HasIndex("SubstituteTeacherId");
+
+                    b.HasIndex("SourceScheduleEntryId", "SourceWeek");
 
                     b.HasIndex("Status", "CreatedAt");
 
@@ -3473,9 +3493,9 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("JobKind", "JobId")
                         .IsUnique();
 
-                    b.HasIndex("State", "CreatedAt");
-
                     b.HasIndex("State", "CompletedAt");
+
+                    b.HasIndex("State", "CreatedAt");
 
                     b.ToTable("BackgroundJobOutboxMessages");
                 });
