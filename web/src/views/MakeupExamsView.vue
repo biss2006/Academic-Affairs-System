@@ -171,6 +171,7 @@ function openSession(existing?: any) {
     startPeriod: existing?.startPeriod ?? (firstSlot?.periodNumber ?? 1),
     periodCount: existing?.periodCount ?? 2,
     requiredBuildingId: existing?.requiredBuildingId ?? undefined,
+    requiredBuildingIds: parseBuildingIds(existing?.requiredBuildingIds),
     requiredInvigilatorCount: existing?.requiredInvigilatorCount ?? 2,
     invigilatorIds: existing?.invigilatorIds ?? [],
     notes: existing?.notes ?? '',
@@ -193,6 +194,7 @@ async function saveSession() {
         startPeriod: payload.startPeriod,
         periodCount: payload.periodCount,
         requiredBuildingId: payload.requiredBuildingId,
+        requiredBuildingIds: payload.requiredBuildingIds,
         requiredInvigilatorCount: payload.requiredInvigilatorCount,
         notes: payload.notes,
       })
@@ -357,8 +359,12 @@ function classroomLabel(room: any) {
   return `${room.name} · ${room.capacity}座 · ${room.buildingName}`
 }
 function filteredRooms() {
-  if (!sessionForm.requiredBuildingId) return rooms.value
-  return rooms.value.filter((r: any) => r.buildingId === sessionForm.requiredBuildingId)
+  if (!sessionForm.requiredBuildingIds || sessionForm.requiredBuildingIds.length === 0) return rooms.value
+  return rooms.value.filter((r: any) => sessionForm.requiredBuildingIds.includes(r.buildingId))
+}
+function parseBuildingIds(raw: string | undefined | null): string[] {
+  if (!raw) return []
+  try { return JSON.parse(raw) } catch { return [] }
 }
 
 function openEnrollment(session: any) {
@@ -782,7 +788,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="form-grid">
           <el-form-item label="教学楼限制">
-            <el-select v-model="sessionForm.requiredBuildingId" clearable placeholder="不限教学楼">
+            <el-select v-model="sessionForm.requiredBuildingIds" multiple clearable placeholder="不限教学楼">
               <el-option v-for="x in buildings" :key="x.id" :label="x.name" :value="x.id" />
             </el-select>
           </el-form-item>

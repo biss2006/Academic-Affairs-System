@@ -12,7 +12,7 @@ public sealed class ExamArrangementService(AppDbContext db)
         DateOnly ExamDate,
         int StartPeriod,
         int PeriodCount,
-        Guid? RequiredBuildingId);
+        string RequiredBuildingIdsKey);
 
     private sealed record RoomOccupancy(
         Guid ClassroomId,
@@ -167,8 +167,10 @@ public sealed class ExamArrangementService(AppDbContext db)
 
                 var availableRooms = rooms
                     .Where(room =>
-                        (!group.Key.RequiredBuildingId.HasValue ||
-                         room.BuildingId == group.Key.RequiredBuildingId.Value) &&
+                        (group.Key.RequiredBuildingIdsKey.Length == 0 ||
+                         group.Key.RequiredBuildingIdsKey
+                             .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                             .Contains(room.BuildingId.ToString())) &&
                         occupiedRooms.All(occupied =>
                             occupied.ClassroomId != room.Id ||
                             !ExamConflictRules.TimeOverlaps(
@@ -180,12 +182,12 @@ public sealed class ExamArrangementService(AppDbContext db)
                 var selectedRooms = SelectRooms(
                     availableRooms,
                     candidates.Count);
-                if (selectedRooms.Sum(x => x.Capacity) < candidates.Count)
+                if (selectedRooms.Sum(x => x.Capacity / 2) < candidates.Count)
                 {
                     unavailableStudents += candidates.Count;
                     messages.Add(
                         $"“{groupSessions[0].TeachingTask!.Course!.Name}”缺少足够考场容量，" +
-                        $"需 {candidates.Count} 座、可用 {selectedRooms.Sum(x => x.Capacity)} 座。");
+                        $"需 {candidates.Count} 座、可用 {selectedRooms.Sum(x => x.Capacity / 2)} 座。");
                     continue;
                 }
 
@@ -194,7 +196,7 @@ public sealed class ExamArrangementService(AppDbContext db)
                 {
                     var roomCandidates = candidates
                         .Skip(offset)
-                        .Take(classroom.Capacity)
+                        .Take(classroom.Capacity / 2)
                         .ToList();
                     if (roomCandidates.Count == 0) break;
                     offset += roomCandidates.Count;
@@ -465,17 +467,17 @@ public sealed class ExamArrangementService(AppDbContext db)
         while (remainingSeats > 0 && remainingRooms.Count > 0)
         {
             var room = remainingRooms
-                           .Where(x => x.Capacity >= remainingSeats)
-                           .OrderBy(x => x.Capacity)
+                           .Where(x => x.Capacity / 2 >= remainingSeats)
+                           .OrderBy(x => x.Capacity / 2)
                            .ThenBy(x => x.Name)
                            .FirstOrDefault()
                        ?? remainingRooms
-                           .OrderByDescending(x => x.Capacity)
+                           .OrderByDescending(x => x.Capacity / 2)
                            .ThenBy(x => x.Name)
                            .First();
             selected.Add(room);
             remainingRooms.Remove(room);
-            remainingSeats -= room.Capacity;
+            remainingSeats -= room.Capacity / 2;
         }
         return selected;
     }
@@ -562,12 +564,35 @@ public sealed class ExamArrangementService(AppDbContext db)
         };
     }
 
-    private static RoomGroupKey GroupKey(ExamSession session) => new(
-        session.TeachingTask!.CourseId,
-        session.ExamDate,
-        session.StartPeriod,
-        session.PeriodCount,
-        session.RequiredBuildingId);
+    private static RoomGroupKey GroupKey(ExamSession session)
+    {
+        var buildingIds = ParseBuildingIds(session.RequiredBuildingIds);
+        if (session.RequiredBuildingId.HasValue)
+            buildingIds.Add(session.RequiredBuildingId.Value);
+        var key = buildingIds.Count == 0
+            ? string.Empty
+            : string.Join(",", buildingIds.OrderBy(x => x));
+        return new(
+            session.TeachingTask!.CourseId,
+            session.ExamDate,
+            session.StartPeriod,
+            session.PeriodCount,
+            key);
+    }
+
+    private static HashSet<Guid> ParseBuildingIds(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return [];
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<HashSet<Guid>>(json) ?? [];
+        }
+        catch
+        {
+            return [];
+        }
+    }
 
     private static void ComputeTimesFromSlots(
         ExamSession session,

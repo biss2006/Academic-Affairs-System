@@ -68,7 +68,7 @@ public sealed class ExamArrangementServiceTests
         await using var db = new AppDbContext(options);
         await db.Database.EnsureCreatedAsync();
         var seed = await SeedBaseDataAsync(db, "MIXED");
-        seed.LargeClassroom.Capacity = 4;
+        seed.LargeClassroom.Capacity = 8;
         seed.SmallClassroom.Capacity = 4;
 
         var plan = new ExamPlan
