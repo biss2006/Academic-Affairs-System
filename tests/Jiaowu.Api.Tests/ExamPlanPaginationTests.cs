@@ -83,7 +83,6 @@ public sealed class ExamPlanPaginationTests
         var controller = new ExamsController(
             db,
             new AllScope(),
-            new ExamArrangementService(db),
             NoOpAppCache.Instance);
 
         var secondPage = ReadPlan(await controller.GetPlan(

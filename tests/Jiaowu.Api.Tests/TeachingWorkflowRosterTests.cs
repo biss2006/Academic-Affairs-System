@@ -250,7 +250,6 @@ public sealed class TeachingWorkflowRosterTests
         var exams = new ExamsController(
             db,
             managerScope,
-            new ExamArrangementService(db),
             NoOpAppCache.Instance);
         var publishResult = await exams.Publish(examPlan.Id, CancellationToken.None);
         Assert.IsType<NoContentResult>(publishResult);
@@ -286,14 +285,12 @@ public sealed class TeachingWorkflowRosterTests
         var studentExams = new ExamsController(
             db,
             new StudentDataScope(studentUserId),
-            new ExamArrangementService(db),
             NoOpAppCache.Instance);
         Assert.Single(ReadItems(
             await studentExams.GetMySchedule(CancellationToken.None)));
         var teacherExams = new ExamsController(
             db,
             scope,
-            new ExamArrangementService(db),
             NoOpAppCache.Instance);
         Assert.Single(ReadItems(
             await teacherExams.GetMySchedule(CancellationToken.None)));

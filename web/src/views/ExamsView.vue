@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { Delete, Download, Plus, Promotion, Refresh, UserFilled, Setting } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
 import { downloadApiFile } from '../api/excel'
@@ -26,6 +26,14 @@ const buildings = ref<any[]>([])
 const timeSlots = ref<any[]>([])
 const loading = ref(false)
 const arrangeLoading = ref(false)
+const arrangementJob = ref<any | null>(null)
+let arrangementPollTimer: ReturnType<typeof setTimeout> | null = null
+const arrangementJobRunning = computed(() =>
+  ['Queued', 'Running'].includes(arrangementJob.value?.status))
+const arrangementProgress = computed(() =>
+  arrangementJob.value?.status === 'Queued' ? 10
+    : arrangementJob.value?.status === 'Running' ? 60
+      : arrangementJob.value?.status === 'Succeeded' ? 100 : 0)
 const exportLoading = ref(false)
 const removeLoading = ref(false)
 const deletePlanLoading = ref(false)
@@ -127,10 +135,14 @@ async function load() {
   finally { loading.value = false }
 }
 async function selectPlan(id: string) {
+  stopArrangementPolling()
   sessionPage.value = 1
   selectedSessionIds.value = []
   await loadSelectedPlan(id)
-  await loadPlanResources(selected.value.academicTermId)
+  await Promise.all([
+    loadPlanResources(selected.value.academicTermId),
+    restoreArrangementJob(id),
+  ])
 }
 async function loadSelectedPlan(id: string) {
   sessionLoading.value = true
@@ -359,11 +371,74 @@ async function autoArrange(mode: 'rooms' | 'invigilators' | 'all') {
       assignClassrooms: mode !== 'invigilators',
       assignInvigilators: mode !== 'rooms',
     })
+    arrangementJob.value = {
+      id: res.data.jobId,
+      planId: selected.value.id,
+      status: res.data.status,
+      currentStep: '等待后台编排',
+    }
     ElMessage.success(res.data.message)
-    await reloadSelectedPlan()
+    scheduleArrangementPoll(true)
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
   } finally { arrangeLoading.value = false }
+}
+async function restoreArrangementJob(planId: string) {
+  try {
+    const res = await http.get(`/exams/plans/${planId}/arrangement-job`)
+    if (res.status === 204 || !res.data ||
+      !['Queued', 'Running'].includes(res.data.status)) {
+      arrangementJob.value = null
+      return
+    }
+    arrangementJob.value = res.data
+    scheduleArrangementPoll(false)
+  } catch {
+    arrangementJob.value = null
+  }
+}
+function scheduleArrangementPoll(notifyTerminal: boolean) {
+  stopArrangementPolling()
+  arrangementPollTimer = setTimeout(
+    () => pollArrangementJob(notifyTerminal),
+    1500,
+  )
+}
+async function pollArrangementJob(notifyTerminal: boolean) {
+  if (!arrangementJob.value?.id) return
+  const jobId = arrangementJob.value.id
+  const planId = selected.value?.id
+  try {
+    const { data: job } = await http.get(
+      `/exams/arrangement-jobs/${jobId}`,
+    )
+    if (selected.value?.id !== planId ||
+      arrangementJob.value?.id !== jobId) return
+    arrangementJob.value = job
+    if (['Queued', 'Running'].includes(job.status)) {
+      scheduleArrangementPoll(notifyTerminal)
+      return
+    }
+    stopArrangementPolling()
+    if (job.status === 'Succeeded') {
+      selectedSessionIds.value = []
+      await reloadSelectedPlan()
+      if (notifyTerminal) ElMessage.success(job.resultMessage || '考试编排完成')
+    } else if (notifyTerminal) {
+      ElMessage.error(job.errorMessage || '考试编排失败')
+    }
+  } catch {
+    if (selected.value?.id === planId &&
+      arrangementJob.value?.id === jobId) {
+      scheduleArrangementPoll(notifyTerminal)
+    }
+  }
+}
+function stopArrangementPolling() {
+  if (arrangementPollTimer) {
+    clearTimeout(arrangementPollTimer)
+    arrangementPollTimer = null
+  }
 }
 async function publishPlan() {
   try {
@@ -452,6 +527,7 @@ onMounted(async () => {
     await load()
   } catch (error) { ElMessage.error(apiErrorMessage(error)) }
 })
+onBeforeUnmount(stopArrangementPolling)
 </script>
 
 <template>
@@ -487,21 +563,41 @@ onMounted(async () => {
               :disabled="planSessionTotal === 0"
               @click="exportSignInSheets"
             >导出考场签名单</el-button>
-            <el-button v-if="selected.status === 'Draft'" @click="autoArrange('rooms')" :loading="arrangeLoading">一键分配考场</el-button>
-            <el-button v-if="selected.status === 'Draft'" @click="autoArrange('invigilators')" :loading="arrangeLoading">一键分配监考</el-button>
-            <el-button v-if="selected.status === 'Draft'" :icon="Setting" @click="autoArrange('all')" :loading="arrangeLoading">一键完成</el-button>
-            <el-button v-if="selected.status === 'Draft'" :icon="Plus" @click="openSession()">批量安排场次</el-button>
-            <el-button v-if="selected.status === 'Draft'" type="primary" :icon="Promotion" @click="publishPlan">发布计划</el-button>
+            <el-button v-if="selected.status === 'Draft'" @click="autoArrange('rooms')" :loading="arrangeLoading" :disabled="arrangementJobRunning">一键分配考场</el-button>
+            <el-button v-if="selected.status === 'Draft'" @click="autoArrange('invigilators')" :loading="arrangeLoading" :disabled="arrangementJobRunning">一键分配监考</el-button>
+            <el-button v-if="selected.status === 'Draft'" :icon="Setting" @click="autoArrange('all')" :loading="arrangeLoading" :disabled="arrangementJobRunning">一键完成</el-button>
+            <el-button v-if="selected.status === 'Draft'" :icon="Plus" :disabled="arrangementJobRunning" @click="openSession()">批量安排场次</el-button>
+            <el-button v-if="selected.status === 'Draft'" type="primary" :icon="Promotion" :disabled="arrangementJobRunning" @click="publishPlan">发布计划</el-button>
             <el-button
               v-if="selected.status === 'Draft'"
               type="danger"
               plain
               :icon="Delete"
               :loading="deletePlanLoading"
+              :disabled="arrangementJobRunning"
               @click="deleteDraftPlan"
             >删除草稿</el-button>
           </div>
         </header>
+        <el-alert
+          v-if="arrangementJob"
+          :title="arrangementJob.status === 'Failed' ? '后台编排失败' : arrangementJob.status === 'Succeeded' ? '后台编排完成' : '后台正在编排考试'"
+          :type="arrangementJob.status === 'Failed' ? 'error' : arrangementJob.status === 'Succeeded' ? 'success' : 'info'"
+          :closable="false"
+          show-icon
+          style="margin-bottom: 16px"
+        >
+          <template #default>
+            <p>{{ arrangementJob.errorMessage || arrangementJob.resultMessage || arrangementJob.currentStep || '等待后台任务处理' }}</p>
+            <el-progress
+              v-if="arrangementJobRunning"
+              :percentage="arrangementProgress"
+              :show-text="false"
+              :stroke-width="6"
+              :indeterminate="arrangementJob.status === 'Running'"
+            />
+          </template>
+        </el-alert>
         <div class="exam-filter-bar">
           <el-input
             v-model="sessionFilter.keyword"

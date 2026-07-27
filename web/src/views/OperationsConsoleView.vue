@@ -586,6 +586,7 @@ onMounted(refreshAll)
             <el-option label="自动排课" value="AutomaticSchedule" />
             <el-option label="课表发布" value="SchedulePublish" />
             <el-option label="补考自动安排" value="MakeupExamAuto" />
+            <el-option label="考试与补考编排" value="ExamArrangement" />
           </el-select>
           <el-date-picker
             v-model="jobFilter.range"

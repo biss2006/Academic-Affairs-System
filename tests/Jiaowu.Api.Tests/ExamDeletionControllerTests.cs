@@ -225,7 +225,6 @@ public sealed class ExamDeletionControllerTests
         public ExamsController CreateController() => new(
             Db,
             new ManagerDataScope(),
-            new ExamArrangementService(Db),
             NoOpAppCache.Instance);
 
         public async ValueTask DisposeAsync()

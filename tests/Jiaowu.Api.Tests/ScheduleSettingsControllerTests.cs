@@ -288,7 +288,6 @@ public sealed class ScheduleSettingsControllerTests
         var examTimeSlotsResult = await new ExamsController(
                 db,
                 null!,
-                null!,
                 NoOpAppCache.Instance)
             .GetTimeSlotsForTerm(term.Id, CancellationToken.None);
         var examTimeSlotsOk =
@@ -299,7 +298,6 @@ public sealed class ScheduleSettingsControllerTests
 
         var makeupTimeSlotsResult = await new MakeupExamsController(
                 db,
-                null!,
                 null!,
                 null!)
             .GetTimeSlotsForTerm(term.Id, CancellationToken.None);
