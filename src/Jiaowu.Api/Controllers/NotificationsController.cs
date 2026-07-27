@@ -872,8 +872,8 @@ public sealed class NotificationsController(
 }
 
 public sealed record SendMessageRequest(
-    [property: Required, StringLength(200)] string Title,
-    [property: Required, StringLength(20000)] string Content,
+    [Required, StringLength(200)] string Title,
+    [Required, StringLength(20000)] string Content,
     Guid? TeachingTaskId = null,
     MessageRecipientMode RecipientMode = MessageRecipientMode.Scope,
     MessageRecipientFilter? RecipientFilter = null,
