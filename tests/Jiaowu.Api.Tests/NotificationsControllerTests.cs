@@ -120,6 +120,85 @@ public sealed class NotificationsControllerTests
     }
 
     [Fact]
+    public async Task School_administrator_can_filter_recipients_by_college()
+    {
+        await using var fixture = await NotificationFixture.CreateAsync();
+        var controller = new NotificationsController(
+            fixture.Db,
+            new TestDataScope(
+                fixture.Sender.Id,
+                fixture.FirstCollege.Id,
+                SystemRoles.AcademicAdmin));
+
+        var result = await controller.Send(
+            new SendMessageRequest(
+                "第二学院通知",
+                "<p><strong>仅发送</strong>给第二学院。</p>",
+                RecipientMode: MessageRecipientMode.Filtered,
+                RecipientFilter: new MessageRecipientFilter(
+                    CollegeId: fixture.SecondCollege.Id)),
+            CancellationToken.None);
+
+        Assert.IsType<OkObjectResult>(result);
+        var notification = Assert.Single(
+            await fixture.Db.Notifications.ToListAsync());
+        Assert.Equal(fixture.OutsideRecipient.Id, notification.UserId);
+        var dispatch = await fixture.Db.MessageDispatches.SingleAsync();
+        Assert.Equal(MessageAudienceType.Custom, dispatch.AudienceType);
+        Assert.Equal("指定学院", dispatch.AudienceName);
+    }
+
+    [Fact]
+    public async Task College_administrator_cannot_select_recipient_outside_college()
+    {
+        await using var fixture = await NotificationFixture.CreateAsync();
+        var controller = new NotificationsController(
+            fixture.Db,
+            new TestDataScope(
+                fixture.Sender.Id,
+                fixture.FirstCollege.Id,
+                SystemRoles.CollegeAdmin));
+
+        var result = await controller.Send(
+            new SendMessageRequest(
+                "越权消息",
+                "<p>不应发送。</p>",
+                RecipientMode: MessageRecipientMode.Selected,
+                RecipientUserIds: [fixture.OutsideRecipient.Id]),
+            CancellationToken.None);
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Empty(await fixture.Db.Notifications.ToListAsync());
+        Assert.Empty(await fixture.Db.MessageDispatches.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Administrator_can_send_rich_content_larger_than_legacy_limit()
+    {
+        await using var fixture = await NotificationFixture.CreateAsync();
+        var controller = new NotificationsController(
+            fixture.Db,
+            new TestDataScope(
+                fixture.Sender.Id,
+                fixture.FirstCollege.Id,
+                SystemRoles.AcademicAdmin));
+        var content = $"<h2>教学安排</h2><p>{new string('内', 1500)}</p>";
+
+        var result = await controller.Send(
+            new SendMessageRequest(
+                "富文本通知",
+                content,
+                RecipientMode: MessageRecipientMode.Selected,
+                RecipientUserIds: [fixture.ClassStudentUser.Id]),
+            CancellationToken.None);
+
+        Assert.IsType<OkObjectResult>(result);
+        var notification = await fixture.Db.Notifications.SingleAsync();
+        Assert.Equal(content, notification.Content);
+        Assert.Equal(fixture.ClassStudentUser.Id, notification.UserId);
+    }
+
+    [Fact]
     public async Task Publishing_course_grades_automatically_notifies_roster_students()
     {
         await using var fixture = await NotificationFixture.CreateAsync();
@@ -189,6 +268,7 @@ public sealed class NotificationsControllerTests
             SqliteConnection connection,
             AppDbContext db,
             College firstCollege,
+            College secondCollege,
             ApplicationUser sender,
             ApplicationUser collegeRecipient,
             ApplicationUser outsideRecipient,
@@ -201,6 +281,7 @@ public sealed class NotificationsControllerTests
             this.connection = connection;
             Db = db;
             FirstCollege = firstCollege;
+            SecondCollege = secondCollege;
             Sender = sender;
             CollegeRecipient = collegeRecipient;
             OutsideRecipient = outsideRecipient;
@@ -213,6 +294,7 @@ public sealed class NotificationsControllerTests
 
         public AppDbContext Db { get; }
         public College FirstCollege { get; }
+        public College SecondCollege { get; }
         public ApplicationUser Sender { get; }
         public ApplicationUser CollegeRecipient { get; }
         public ApplicationUser OutsideRecipient { get; }
@@ -362,6 +444,7 @@ public sealed class NotificationsControllerTests
                 connection,
                 db,
                 firstCollege,
+                secondCollege,
                 sender,
                 collegeRecipient,
                 outsideRecipient,

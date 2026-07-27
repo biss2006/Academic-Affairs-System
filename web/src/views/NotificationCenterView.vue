@@ -4,13 +4,30 @@ import {
   Bell,
   Check,
   EditPen,
+  Filter,
   Message,
   Promotion,
   Refresh,
   Search,
+  User,
 } from '@element-plus/icons-vue'
+import { Ckeditor } from '@ckeditor/ckeditor5-vue'
+import {
+  BlockQuote,
+  Bold,
+  ClassicEditor,
+  Essentials,
+  Heading,
+  Italic,
+  Link,
+  List,
+  Paragraph,
+  type EditorConfig,
+} from 'ckeditor5'
+import 'ckeditor5/ckeditor5.css'
 import { useRouter } from 'vue-router'
 import http, { apiErrorMessage } from '../api/http'
+import RichMessageContent from '../components/RichMessageContent.vue'
 import { useAuthStore } from '../stores/auth'
 
 const router = useRouter()
@@ -28,19 +45,77 @@ const sentTotal = ref(0)
 const loading = ref(false)
 const sending = ref(false)
 const composerLoading = ref(false)
+const recipientLoading = ref(false)
 const page = ref(1)
 const sentPage = ref(1)
+const recipientPage = ref(1)
 const pageSize = 20
+const recipientPageSize = 30
 const unreadOnly = ref(false)
 const category = ref<string>()
 const keyword = ref('')
 const composer = ref<any>(null)
+const recipientMode = ref<'Scope' | 'Filtered' | 'Selected'>('Scope')
+const recipientItems = ref<any[]>([])
+const recipientTotal = ref(0)
+const selectedRecipients = ref<any[]>([])
+const selectedNotification = ref<any>(null)
 
 const messageForm = reactive({
   teachingTaskId: undefined as string | undefined,
   title: '',
   content: '',
 })
+
+const recipientFilters = reactive({
+  collegeId: undefined as string | undefined,
+  role: undefined as string | undefined,
+  administrativeClassId: undefined as string | undefined,
+  teachingTaskId: undefined as string | undefined,
+  keyword: '',
+})
+
+const editorConfig: EditorConfig = {
+  licenseKey: import.meta.env.VITE_CKEDITOR_LICENSE_KEY || 'GPL',
+  plugins: [
+    Essentials,
+    Paragraph,
+    Heading,
+    Bold,
+    Italic,
+    Link,
+    List,
+    BlockQuote,
+  ],
+  toolbar: {
+    items: [
+      'heading',
+      '|',
+      'bold',
+      'italic',
+      'link',
+      '|',
+      'bulletedList',
+      'numberedList',
+      'blockQuote',
+      '|',
+      'undo',
+      'redo',
+    ],
+    shouldNotGroupWhenFull: false,
+  },
+  heading: {
+    options: [
+      { model: 'paragraph', title: '正文', class: 'ck-heading_paragraph' },
+      { model: 'heading2', view: 'h2', title: '标题', class: 'ck-heading_heading2' },
+      { model: 'heading3', view: 'h3', title: '小标题', class: 'ck-heading_heading3' },
+    ],
+  },
+  link: {
+    addTargetToExternalLinks: true,
+    defaultProtocol: 'https://',
+  },
+}
 
 const categories: Record<string, { label: string; className: string }> = {
   General: { label: '一般通知', className: 'general' },
@@ -55,16 +130,44 @@ const categories: Record<string, { label: string; className: string }> = {
 const selectedTask = computed(() =>
   composer.value?.teachingTasks?.find(
     (task: any) => task.id === messageForm.teachingTaskId))
-const recipientCount = computed(() =>
-  composer.value?.audienceType === 'TeachingTask'
-    ? selectedTask.value?.recipientCount ?? 0
-    : composer.value?.recipientCount ?? 0)
-const audienceName = computed(() =>
-  composer.value?.audienceType === 'TeachingTask'
-    ? selectedTask.value
+const isAdministratorComposer = computed(() => composer.value?.canFilterRecipients === true)
+const recipientCount = computed(() => {
+  if (composer.value?.audienceType === 'TeachingTask') {
+    return selectedTask.value?.recipientCount ?? 0
+  }
+  if (recipientMode.value === 'Filtered') return recipientTotal.value
+  if (recipientMode.value === 'Selected') return selectedRecipients.value.length
+  return composer.value?.recipientCount ?? 0
+})
+const audienceName = computed(() => {
+  if (composer.value?.audienceType === 'TeachingTask') {
+    return selectedTask.value
       ? `${selectedTask.value.taskNumber} · ${selectedTask.value.courseName}`
       : '请选择教学班'
-    : composer.value?.audienceName ?? '正在读取发信范围')
+  }
+  if (recipientMode.value === 'Filtered') return '当前筛选结果'
+  if (recipientMode.value === 'Selected') {
+    return selectedRecipients.value.length
+      ? `指定的 ${selectedRecipients.value.length} 名收件人`
+      : '尚未选择收件人'
+  }
+  return composer.value?.audienceName ?? '正在读取发信范围'
+})
+const visibleClasses = computed(() =>
+  (composer.value?.administrativeClasses ?? []).filter(
+    (item: any) => !recipientFilters.collegeId ||
+      item.collegeId === recipientFilters.collegeId))
+const visibleTasks = computed(() =>
+  (composer.value?.teachingTasks ?? []).filter(
+    (item: any) => !recipientFilters.collegeId ||
+      item.collegeId === recipientFilters.collegeId))
+const selectedRecipientIds = computed(() =>
+  new Set(selectedRecipients.value.map(item => item.id)))
+const editorTextLength = computed(() => {
+  const holder = document.createElement('div')
+  holder.innerHTML = messageForm.content
+  return (holder.textContent ?? '').replace(/\u00a0/g, ' ').trim().length
+})
 
 function categoryLabel(value: string) {
   return categories[value]?.label ?? '系统消息'
@@ -118,11 +221,77 @@ async function loadComposer() {
   composerLoading.value = true
   try {
     composer.value = (await http.get('/notifications/composer')).data
+    if (composer.value?.canFilterRecipients) {
+      await loadRecipients(true)
+    }
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
     composerLoading.value = false
   }
+}
+
+function recipientParams() {
+  return {
+    collegeId: recipientFilters.collegeId || undefined,
+    role: recipientFilters.role || undefined,
+    administrativeClassId: recipientFilters.administrativeClassId || undefined,
+    teachingTaskId: recipientFilters.teachingTaskId || undefined,
+    keyword: recipientFilters.keyword.trim() || undefined,
+    page: recipientPage.value,
+    pageSize: recipientPageSize,
+  }
+}
+
+async function loadRecipients(reset = false) {
+  if (!isAdministratorComposer.value) return
+  if (reset) recipientPage.value = 1
+  recipientLoading.value = true
+  try {
+    const { data } = await http.get('/notifications/recipients', {
+      params: recipientParams(),
+    })
+    recipientItems.value = data.items
+    recipientTotal.value = data.total
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  } finally {
+    recipientLoading.value = false
+  }
+}
+
+async function changeRecipientMode(value: 'Scope' | 'Filtered' | 'Selected') {
+  recipientMode.value = value
+  if (value !== 'Scope') await loadRecipients(true)
+}
+
+function onCollegeChange() {
+  recipientFilters.administrativeClassId = undefined
+  recipientFilters.teachingTaskId = undefined
+  loadRecipients(true)
+}
+
+function isRecipientSelected(recipient: any) {
+  return selectedRecipientIds.value.has(recipient.id)
+}
+
+function toggleRecipient(recipient: any) {
+  if (isRecipientSelected(recipient)) {
+    selectedRecipients.value = selectedRecipients.value.filter(
+      item => item.id !== recipient.id)
+    return
+  }
+  const maximum = composer.value?.maximumSelectedRecipients ?? 500
+  if (selectedRecipients.value.length >= maximum) {
+    ElMessage.warning(`单次最多指定 ${maximum} 名收件人`)
+    return
+  }
+  selectedRecipients.value = [...selectedRecipients.value, recipient]
+}
+
+function removeSelectedRecipient(recipientId: string) {
+  selectedRecipients.value = selectedRecipients.value.filter(
+    item => item.id !== recipientId)
 }
 
 async function changeTab(tab: 'inbox' | 'compose' | 'sent') {
@@ -144,7 +313,11 @@ async function markRead(notification: any) {
 
 async function openNotification(notification: any) {
   await markRead(notification)
-  if (notification.linkUrl) await router.push(notification.linkUrl)
+  if (notification.linkUrl) {
+    await router.push(notification.linkUrl)
+    return
+  }
+  selectedNotification.value = notification
 }
 
 async function markAllRead() {
@@ -165,7 +338,7 @@ async function sendMessage() {
     ElMessage.warning('请填写消息标题')
     return
   }
-  if (!messageForm.content.trim()) {
+  if (!editorTextLength.value) {
     ElMessage.warning('请填写消息正文')
     return
   }
@@ -194,10 +367,27 @@ async function sendMessage() {
       title: messageForm.title,
       content: messageForm.content,
       teachingTaskId: messageForm.teachingTaskId || null,
+      recipientMode: isAdministratorComposer.value
+        ? recipientMode.value
+        : 'Scope',
+      recipientFilter: recipientMode.value === 'Filtered'
+        ? {
+            collegeId: recipientFilters.collegeId || null,
+            role: recipientFilters.role || null,
+            administrativeClassId:
+              recipientFilters.administrativeClassId || null,
+            teachingTaskId: recipientFilters.teachingTaskId || null,
+            keyword: recipientFilters.keyword.trim() || null,
+          }
+        : null,
+      recipientUserIds: recipientMode.value === 'Selected'
+        ? selectedRecipients.value.map(item => item.id)
+        : [],
     })
     ElMessage.success(`已发送给 ${data.recipientCount} 个账号`)
     messageForm.title = ''
     messageForm.content = ''
+    selectedRecipients.value = []
     await changeTab('sent')
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') {
@@ -302,11 +492,14 @@ onMounted(() => load())
           v-for="notification in notifications"
           :key="notification.id"
           class="message-card"
+          role="button"
+          tabindex="0"
           :class="[
             categoryClass(notification.category),
             { unread: !notification.isRead, linked: notification.linkUrl },
           ]"
           @click="openNotification(notification)"
+          @keyup.enter="openNotification(notification)"
         >
           <div class="category-rail" />
           <div class="message-main">
@@ -319,7 +512,12 @@ onMounted(() => load())
               <time>{{ new Date(notification.createdAt).toLocaleString('zh-CN') }}</time>
             </header>
             <h3>{{ notification.title }}</h3>
-            <p>{{ notification.content }}</p>
+            <div class="message-preview">
+              <RichMessageContent
+                :content="notification.content"
+                :rich="notification.isManual"
+              />
+            </div>
             <footer>
               <span>来自 {{ notification.senderName }}</span>
               <span v-if="notification.audienceName">
@@ -349,92 +547,290 @@ onMounted(() => load())
     <section
       v-else-if="activeTab === 'compose'"
       v-loading="composerLoading"
-      class="compose-workspace"
+      class="compose-shell"
     >
-      <aside class="audience-panel">
-        <span class="panel-kicker">AUTHORIZED AUDIENCE</span>
-        <h3>本次可发送范围</h3>
-        <div class="audience-mark">
+      <header class="compose-overview">
+        <div>
+          <span class="panel-kicker">AUTHORIZED DELIVERY</span>
+          <h3>编写并发送消息</h3>
+          <p>收件范围始终受当前账号的数据权限约束，发送后不可撤回。</p>
+        </div>
+        <div class="delivery-summary">
+          <span>{{ audienceName }}</span>
           <b>{{ recipientCount }}</b>
-          <span>个接收账号</span>
+          <small>个接收账号</small>
         </div>
-        <strong>{{ audienceName }}</strong>
-        <p v-if="composer?.audienceType === 'School'">
-          校级管理员可向全校所有已启用账号发送消息。
-        </p>
-        <p v-else-if="composer?.audienceType === 'College'">
-          消息范围由当前账号所属学院确定，不能跨学院发送。
-        </p>
-        <p v-else>
-          任课教师只能选择本人任教的教学班，接收人来自教学班与有效选课名单。
-        </p>
-      </aside>
+      </header>
 
-      <el-form class="compose-form" label-position="top">
-        <div class="compose-heading">
-          <div>
-            <span class="panel-kicker">NEW MESSAGE</span>
-            <h3>编写消息</h3>
+      <div class="compose-workspace">
+        <section class="recipient-panel">
+          <div class="workspace-heading">
+            <div>
+              <el-icon><User /></el-icon>
+              <span>01</span>
+            </div>
+            <h3>选择收件人</h3>
           </div>
-          <span>发送后不可撤回</span>
-        </div>
 
-        <el-form-item
-          v-if="composer?.audienceType === 'TeachingTask'"
-          label="接收教学班"
-          required
-        >
-          <el-select
-            v-model="messageForm.teachingTaskId"
-            filterable
-            placeholder="选择本人任教的教学班"
-          >
-            <el-option
-              v-for="task in composer.teachingTasks"
-              :key="task.id"
-              :value="task.id"
-              :label="`${task.taskNumber} · ${task.courseName}（${task.recipientCount} 人）`"
-            >
-              <div class="task-option">
-                <span>{{ task.taskNumber }} · {{ task.courseName }}</span>
-                <small>{{ task.termName }} · {{ task.recipientCount }} 人</small>
+          <template v-if="isAdministratorComposer">
+            <el-segmented
+              :model-value="recipientMode"
+              class="recipient-mode"
+              :options="[
+                { label: '权限范围群发', value: 'Scope' },
+                { label: '按条件群发', value: 'Filtered' },
+                { label: '指定收件人', value: 'Selected' },
+              ]"
+              @change="changeRecipientMode"
+            />
+
+            <div v-if="recipientMode !== 'Scope'" class="recipient-filter">
+              <div class="filter-heading">
+                <el-icon><Filter /></el-icon>
+                <span>筛选候选账号</span>
+                <small>共 {{ recipientTotal }} 个匹配账号</small>
               </div>
-            </el-option>
-          </el-select>
-        </el-form-item>
+              <div class="filter-grid">
+                <el-select
+                  v-if="composer?.colleges?.length > 1"
+                  v-model="recipientFilters.collegeId"
+                  clearable
+                  filterable
+                  placeholder="全部学院"
+                  @change="onCollegeChange"
+                >
+                  <el-option
+                    v-for="college in composer.colleges"
+                    :key="college.id"
+                    :value="college.id"
+                    :label="college.name"
+                  />
+                </el-select>
+                <el-select
+                  v-model="recipientFilters.role"
+                  clearable
+                  placeholder="全部身份"
+                  @change="loadRecipients(true)"
+                >
+                  <el-option
+                    v-for="role in composer.roles"
+                    :key="role.value"
+                    :value="role.value"
+                    :label="role.label"
+                  />
+                </el-select>
+                <el-select
+                  v-model="recipientFilters.administrativeClassId"
+                  clearable
+                  filterable
+                  placeholder="全部行政班"
+                  @change="loadRecipients(true)"
+                >
+                  <el-option
+                    v-for="item in visibleClasses"
+                    :key="item.id"
+                    :value="item.id"
+                    :label="`${item.grade}级 · ${item.name}`"
+                  />
+                </el-select>
+                <el-select
+                  v-model="recipientFilters.teachingTaskId"
+                  clearable
+                  filterable
+                  placeholder="全部教学班"
+                  @change="loadRecipients(true)"
+                >
+                  <el-option
+                    v-for="task in visibleTasks"
+                    :key="task.id"
+                    :value="task.id"
+                    :label="`${task.taskNumber} · ${task.courseName}`"
+                  />
+                </el-select>
+                <el-input
+                  v-model="recipientFilters.keyword"
+                  clearable
+                  :prefix-icon="Search"
+                  placeholder="姓名、学号、工号或账号"
+                  @keyup.enter="loadRecipients(true)"
+                  @clear="loadRecipients(true)"
+                />
+                <el-button :icon="Search" @click="loadRecipients(true)">
+                  查询
+                </el-button>
+              </div>
+            </div>
 
-        <el-form-item label="消息标题" required>
-          <el-input
-            v-model="messageForm.title"
-            maxlength="200"
-            show-word-limit
-            placeholder="用一句话说明需要关注的事项"
-          />
-        </el-form-item>
+            <div v-if="recipientMode === 'Scope'" class="scope-notice">
+              <strong>{{ composer.audienceName }}</strong>
+              <span>
+                将覆盖当前权限范围内全部已启用账号；如无需群发，请切换到条件筛选或指定收件人。
+              </span>
+            </div>
 
-        <el-form-item label="消息正文" required>
-          <el-input
-            v-model="messageForm.content"
-            type="textarea"
-            :rows="7"
-            maxlength="1000"
-            show-word-limit
-            placeholder="写清事项、时间和需要接收人完成的动作"
-          />
-        </el-form-item>
+            <div
+              v-else
+              v-loading="recipientLoading"
+              class="recipient-results"
+            >
+              <div class="recipient-list">
+                <button
+                  v-for="recipient in recipientItems"
+                  :key="recipient.id"
+                  type="button"
+                  class="recipient-row"
+                  :class="{ selected: isRecipientSelected(recipient) }"
+                  :disabled="recipientMode === 'Filtered'"
+                  @click="toggleRecipient(recipient)"
+                >
+                  <span class="recipient-avatar">
+                    {{ recipient.displayName.slice(0, 1) }}
+                  </span>
+                  <span class="recipient-identity">
+                    <b>{{ recipient.displayName }}</b>
+                    <small>
+                      {{ recipient.number || recipient.userName }}
+                      <template v-if="recipient.className">
+                        · {{ recipient.className }}
+                      </template>
+                    </small>
+                  </span>
+                  <span class="recipient-meta">
+                    {{ recipient.collegeName || '校级账号' }}
+                  </span>
+                  <span v-if="recipientMode === 'Selected'" class="recipient-check">
+                    {{ isRecipientSelected(recipient) ? '已选择' : '选择' }}
+                  </span>
+                </button>
+                <el-empty
+                  v-if="!recipientLoading && !recipientItems.length"
+                  description="没有符合条件的可用账号"
+                />
+              </div>
+              <el-pagination
+                v-if="recipientTotal > recipientPageSize"
+                v-model:current-page="recipientPage"
+                small
+                background
+                :page-size="recipientPageSize"
+                :total="recipientTotal"
+                layout="prev, pager, next"
+                @current-change="loadRecipients()"
+              />
+            </div>
 
-        <div class="compose-actions">
-          <span>将发送给 {{ recipientCount }} 个账号</span>
-          <el-button
-            type="primary"
-            :icon="Promotion"
-            :loading="sending"
-            @click="sendMessage"
+            <div
+              v-if="recipientMode === 'Selected' && selectedRecipients.length"
+              class="selected-recipient-strip"
+            >
+              <header>
+                <b>已选 {{ selectedRecipients.length }} 人</b>
+                <button type="button" @click="selectedRecipients = []">清空</button>
+              </header>
+              <div>
+                <span
+                  v-for="recipient in selectedRecipients.slice(0, 12)"
+                  :key="recipient.id"
+                >
+                  {{ recipient.displayName }}
+                  <button
+                    type="button"
+                    :aria-label="`移除 ${recipient.displayName}`"
+                    @click="removeSelectedRecipient(recipient.id)"
+                  >
+                    ×
+                  </button>
+                </span>
+                <small v-if="selectedRecipients.length > 12">
+                  另有 {{ selectedRecipients.length - 12 }} 人
+                </small>
+              </div>
+            </div>
+          </template>
+
+          <el-form-item
+            v-else
+            label="接收教学班"
+            required
           >
-            确认发送
-          </el-button>
-        </div>
-      </el-form>
+            <el-select
+              v-model="messageForm.teachingTaskId"
+              filterable
+              placeholder="选择本人任教的教学班"
+            >
+              <el-option
+                v-for="task in composer?.teachingTasks ?? []"
+                :key="task.id"
+                :value="task.id"
+                :label="`${task.taskNumber} · ${task.courseName}（${task.recipientCount} 人）`"
+              >
+                <div class="task-option">
+                  <span>{{ task.taskNumber }} · {{ task.courseName }}</span>
+                  <small>{{ task.termName }} · {{ task.recipientCount }} 人</small>
+                </div>
+              </el-option>
+            </el-select>
+            <small class="field-help">
+              任课教师只能向本人所带教学班的有效学生账号发送消息。
+            </small>
+          </el-form-item>
+        </section>
+
+        <el-form class="compose-form" label-position="top">
+          <div class="workspace-heading">
+            <div>
+              <el-icon><EditPen /></el-icon>
+              <span>02</span>
+            </div>
+            <h3>编辑消息内容</h3>
+          </div>
+
+          <div class="compose-heading">
+          <div>
+              <span>普通通知</span>
+              <small>成绩、选课等业务通知仍由对应流程自动发送</small>
+          </div>
+          </div>
+
+          <el-form-item label="消息标题" required>
+            <el-input
+              v-model="messageForm.title"
+              maxlength="200"
+              show-word-limit
+              placeholder="用一句话说明需要关注的事项"
+            />
+          </el-form-item>
+
+          <el-form-item label="消息正文" required class="editor-form-item">
+            <Ckeditor
+              v-model="messageForm.content"
+              :editor="ClassicEditor"
+              :config="editorConfig"
+            />
+            <div class="editor-footnote">
+              <span>支持标题、列表、引用和链接；不支持上传附件或图片。</span>
+              <b :class="{ warning: messageForm.content.length > 18000 }">
+                {{ editorTextLength }} 字 · 源码 {{ messageForm.content.length }}/20000
+              </b>
+            </div>
+          </el-form-item>
+
+          <div class="compose-actions">
+            <span>
+              将发送给 <b>{{ recipientCount }}</b> 个账号
+              <small>{{ audienceName }}</small>
+            </span>
+            <el-button
+              type="primary"
+              :icon="Promotion"
+              :loading="sending"
+              @click="sendMessage"
+            >
+              确认发送
+            </el-button>
+          </div>
+        </el-form>
+      </div>
     </section>
 
     <template v-else>
@@ -447,7 +843,7 @@ onMounted(() => load())
             <time>{{ new Date(item.createdAt).toLocaleString('zh-CN') }}</time>
           </header>
           <h3>{{ item.title }}</h3>
-          <p>{{ item.content }}</p>
+          <RichMessageContent :content="item.content" rich />
           <footer>
             <span>{{ item.audienceName }}</span>
             <b>{{ item.recipientCount }} 个接收账号</b>
@@ -466,14 +862,39 @@ onMounted(() => load())
         />
       </div>
     </template>
+
+    <el-dialog
+      v-model="selectedNotification"
+      width="min(680px, 92vw)"
+      class="message-detail-dialog"
+      destroy-on-close
+    >
+      <template #header>
+        <div v-if="selectedNotification" class="message-detail-heading">
+          <span :class="['category-pill', categoryClass(selectedNotification.category)]">
+            {{ categoryLabel(selectedNotification.category) }}
+          </span>
+          <h3>{{ selectedNotification.title }}</h3>
+          <small>
+            {{ selectedNotification.senderName }} ·
+            {{ new Date(selectedNotification.createdAt).toLocaleString('zh-CN') }}
+          </small>
+        </div>
+      </template>
+      <RichMessageContent
+        v-if="selectedNotification"
+        :content="selectedNotification.content"
+        :rich="selectedNotification.isManual"
+      />
+    </el-dialog>
   </div>
 </template>
 
 <style scoped>
 .message-center {
-  --message-blue: #2563eb;
-  --message-ink: #172033;
-  --message-line: #dfe5ef;
+  --message-blue: var(--indigo);
+  --message-ink: var(--ink);
+  --message-line: var(--line);
 }
 
 .message-intro {
@@ -494,9 +915,10 @@ onMounted(() => load())
   min-width: 108px;
   padding: 8px 12px;
   color: #1d4ed8;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  border-radius: 8px;
+  background: #f3f5fa;
+  border: 1px solid var(--message-line);
+  border-left: 3px solid var(--teal);
+  border-radius: var(--el-border-radius-base);
 }
 
 .unread-summary span {
@@ -512,6 +934,7 @@ onMounted(() => load())
   color: #64748b;
   background: #f8fafc;
   border-color: #e2e8f0;
+  border-left-color: #aab2c0;
 }
 
 .center-switcher {
@@ -519,8 +942,9 @@ onMounted(() => load())
   gap: 4px;
   padding: 4px;
   width: fit-content;
-  background: #eef2f7;
-  border-radius: 10px;
+  background: #f1f3f6;
+  border: 1px solid var(--message-line);
+  border-radius: var(--el-border-radius-base);
 }
 
 .center-switcher button {
@@ -532,7 +956,7 @@ onMounted(() => load())
   color: #64748b;
   background: transparent;
   border: 0;
-  border-radius: 7px;
+  border-radius: 5px;
   cursor: pointer;
 }
 
@@ -561,7 +985,7 @@ onMounted(() => load())
   padding: 14px 16px;
   background: #fff;
   border: 1px solid var(--message-line);
-  border-radius: 10px;
+  border-radius: 0;
 }
 
 .message-list,
@@ -577,18 +1001,20 @@ onMounted(() => load())
   overflow: hidden;
   background: #fff;
   border: 1px solid var(--message-line);
-  border-radius: 10px;
-  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
-}
-
-.message-card.linked {
+  border-radius: 0;
   cursor: pointer;
+  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
 }
 
 .message-card:hover {
   border-color: #c7d2e2;
   box-shadow: 0 8px 22px rgb(15 23 42 / 7%);
   transform: translateY(-1px);
+}
+
+.message-card:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 2px;
 }
 
 .message-card.unread {
@@ -615,6 +1041,7 @@ onMounted(() => load())
   flex-direction: column;
   min-width: 0;
   padding: 17px 20px 15px;
+  color: #526078;
 }
 
 .message-main header,
@@ -680,6 +1107,27 @@ onMounted(() => load())
   white-space: pre-wrap;
 }
 
+.message-preview {
+  max-height: 7.2em;
+  overflow: hidden;
+  position: relative;
+}
+
+.message-preview::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 35%;
+  height: 1.7em;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, #fff 58%);
+}
+
+.message-card.unread .message-preview::after {
+  background: linear-gradient(90deg, transparent, #fff 58%);
+}
+
 .message-main footer {
   display: flex;
   flex-wrap: wrap;
@@ -702,80 +1150,335 @@ onMounted(() => load())
   padding: 8px 0;
 }
 
-.compose-workspace {
-  display: grid;
-  grid-template-columns: minmax(220px, 290px) minmax(0, 1fr);
-  overflow: hidden;
+.compose-shell {
   background: #fff;
   border: 1px solid var(--message-line);
-  border-radius: 12px;
 }
 
-.audience-panel {
-  padding: 28px 24px;
-  color: #dbeafe;
-  background:
-    linear-gradient(155deg, rgb(37 99 235 / 96%), rgb(30 64 175 / 98%)),
-    #1d4ed8;
+.compose-overview {
+  min-height: 98px;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  border-bottom: 1px solid var(--message-line);
+  border-left: 3px solid var(--teal);
+}
+
+.compose-overview h3 {
+  margin: 5px 0 4px;
+  color: var(--ink);
+  font-size: 19px;
+}
+
+.compose-overview p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
 }
 
 .panel-kicker {
-  font-size: 10px;
-  font-weight: 700;
+  color: var(--teal);
+  font: 700 9px/1.2 Consolas, monospace;
   letter-spacing: .14em;
 }
 
-.audience-panel h3 {
-  margin-top: 7px;
-  color: #fff;
-}
-
-.audience-mark {
-  display: flex;
+.delivery-summary {
+  min-width: 260px;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
   align-items: baseline;
-  gap: 8px;
-  margin: 34px 0 8px;
+  gap: 7px;
+  padding: 13px 16px;
+  background: #f5f7fa;
+  border: 1px solid var(--message-line);
 }
 
-.audience-mark b {
-  color: #fff;
-  font-size: 48px;
-  font-weight: 700;
-  line-height: 1;
+.delivery-summary span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.audience-panel strong {
-  display: block;
-  margin-top: 18px;
+.delivery-summary b {
+  color: var(--indigo);
+  font: 700 27px/1 Consolas, monospace;
+}
+
+.delivery-summary small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.compose-workspace {
+  display: grid;
+  grid-template-columns: minmax(420px, .95fr) minmax(480px, 1.05fr);
+  min-height: 650px;
+}
+
+.recipient-panel,
+.compose-form {
+  min-width: 0;
+  padding: 24px;
+}
+
+.recipient-panel {
+  border-right: 1px solid var(--message-line);
+  background: #fbfcfd;
+}
+
+.workspace-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.workspace-heading > div {
+  width: 36px;
+  height: 36px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: var(--indigo);
+  background: #edf0f8;
+}
+
+.workspace-heading > div span {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  padding: 1px 3px;
   color: #fff;
+  background: var(--teal);
+  font: 700 8px/1 Consolas, monospace;
+}
+
+.workspace-heading h3 {
+  margin: 0;
+  color: var(--ink);
   font-size: 15px;
 }
 
-.audience-panel p {
-  margin: 12px 0 0;
-  font-size: 12px;
-  line-height: 1.75;
+.recipient-mode {
+  width: 100%;
+  margin-bottom: 16px;
+  --el-segmented-item-selected-bg-color: var(--indigo);
+  --el-segmented-item-selected-color: #fff;
 }
 
-.compose-form {
-  padding: 28px 32px 30px;
+.recipient-filter {
+  border: 1px solid var(--message-line);
+  background: #fff;
+}
+
+.filter-heading {
+  min-height: 43px;
+  padding: 0 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  border-bottom: 1px solid var(--message-line);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.filter-heading .el-icon {
+  color: var(--teal);
+}
+
+.filter-heading small {
+  margin-left: auto;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.filter-grid {
+  padding: 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.filter-grid .el-button {
+  margin-left: 0;
+}
+
+.scope-notice {
+  min-height: 108px;
+  padding: 18px;
+  display: grid;
+  align-content: center;
+  gap: 7px;
+  border: 1px solid var(--message-line);
+  border-left: 3px solid var(--teal);
+  background: #f4f8f8;
+}
+
+.scope-notice strong {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.scope-notice span {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.recipient-results {
+  min-height: 280px;
+  margin-top: 12px;
+  display: grid;
+  align-content: space-between;
+  gap: 12px;
+}
+
+.recipient-list {
+  display: grid;
+  gap: 6px;
+}
+
+.recipient-row {
+  width: 100%;
+  min-width: 0;
+  min-height: 52px;
+  padding: 7px 9px;
+  display: grid;
+  grid-template-columns: 34px minmax(120px, 1fr) minmax(80px, auto) auto;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  color: inherit;
+  background: #fff;
+  border: 1px solid var(--message-line);
+  cursor: pointer;
+}
+
+.recipient-row:disabled {
+  cursor: default;
+}
+
+.recipient-row.selected {
+  border-color: var(--teal);
+  box-shadow: inset 3px 0 var(--teal);
+  background: #f4faf9;
+}
+
+.recipient-avatar {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  color: var(--indigo);
+  background: #edf0f8;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.recipient-identity {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.recipient-identity b {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recipient-identity small,
+.recipient-meta {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recipient-check {
+  color: var(--indigo);
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.selected-recipient-strip {
+  margin-top: 12px;
+  padding: 11px 12px;
+  border: 1px solid var(--message-line);
+  background: #fff;
+}
+
+.selected-recipient-strip header {
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  color: var(--ink);
+  font-size: 10px;
+}
+
+.selected-recipient-strip button {
+  padding: 0;
+  color: var(--indigo);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.selected-recipient-strip > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.selected-recipient-strip > div > span {
+  padding: 3px 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #3f4b60;
+  background: #eef1f5;
+  font-size: 9px;
+}
+
+.selected-recipient-strip small {
+  align-self: center;
+  color: var(--muted);
+  font-size: 9px;
 }
 
 .compose-heading {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 22px;
+  align-items: center;
+  margin: -4px 0 18px;
+  padding: 10px 12px;
+  color: #3f4b60;
+  background: #f5f7fa;
+  border-left: 3px solid var(--teal);
 }
 
-.compose-heading h3 {
-  margin-top: 5px;
-  font-size: 20px;
+.compose-heading > div {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
 }
 
-.compose-heading > span {
-  color: #94a3b8;
-  font-size: 12px;
+.compose-heading span {
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.compose-heading small {
+  color: var(--muted);
+  font-size: 9px;
 }
 
 .field-help {
@@ -796,6 +1499,55 @@ onMounted(() => load())
   color: #94a3b8;
 }
 
+.editor-form-item :deep(.el-form-item__content) {
+  display: block;
+}
+
+.editor-form-item :deep(.ck-editor) {
+  width: 100%;
+}
+
+.editor-form-item :deep(.ck.ck-toolbar) {
+  border-color: var(--message-line);
+  border-radius: 0;
+  background: #f7f8fa;
+}
+
+.editor-form-item :deep(.ck.ck-editor__main > .ck-editor__editable) {
+  min-height: 250px;
+  max-height: 430px;
+  color: var(--ink);
+  border-color: var(--message-line);
+  border-radius: 0;
+  box-shadow: none;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.editor-form-item :deep(.ck.ck-editor__main > .ck-editor__editable.ck-focused) {
+  border-color: var(--indigo);
+  box-shadow: inset 0 0 0 1px var(--indigo);
+}
+
+.editor-footnote {
+  width: 100%;
+  margin-top: 7px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.editor-footnote b {
+  color: #6a7384;
+  font-weight: 500;
+}
+
+.editor-footnote b.warning {
+  color: #b45309;
+}
+
 .compose-actions {
   display: flex;
   align-items: center;
@@ -806,14 +1558,26 @@ onMounted(() => load())
 
 .compose-actions span {
   color: #64748b;
-  font-size: 12px;
+  font-size: 11px;
+}
+
+.compose-actions span b {
+  color: var(--indigo);
+  font: 700 16px/1 Consolas, monospace;
+}
+
+.compose-actions span small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 9px;
 }
 
 .sent-card {
   padding: 18px 20px;
   background: #fff;
   border: 1px solid var(--message-line);
-  border-radius: 10px;
+  border-radius: 0;
 }
 
 .sent-card footer {
@@ -836,6 +1600,27 @@ onMounted(() => load())
 .category-pill.grade {
   color: #047857;
   background: #d1fae5;
+}
+
+.message-detail-heading {
+  padding-right: 28px;
+}
+
+.message-detail-heading h3 {
+  margin: 10px 0 5px;
+  color: var(--ink);
+  font-size: 20px;
+}
+
+.message-detail-heading small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+:deep(.message-detail-dialog .el-dialog__body) {
+  padding-top: 8px;
+  color: #3f4b60;
+  line-height: 1.75;
 }
 
 @media (max-width: 760px) {
@@ -882,16 +1667,35 @@ onMounted(() => load())
     margin-left: 0;
   }
 
+  .compose-overview {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .delivery-summary {
+    min-width: 0;
+  }
+
   .compose-workspace {
     grid-template-columns: 1fr;
   }
 
-  .audience-panel {
-    padding: 22px;
+  .recipient-panel {
+    padding: 18px;
+    border-right: 0;
+    border-bottom: 1px solid var(--message-line);
   }
 
-  .audience-mark {
-    margin-top: 20px;
+  .filter-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .recipient-row {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+  }
+
+  .recipient-meta {
+    display: none;
   }
 
   .compose-form {
@@ -905,6 +1709,11 @@ onMounted(() => load())
 
   .compose-actions .el-button {
     width: 100%;
+  }
+
+  .editor-footnote {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }
 </style>
