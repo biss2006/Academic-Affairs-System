@@ -1,4 +1,5 @@
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Teaching;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -96,6 +97,21 @@ public sealed class MySqlMigrationTests
         Assert.Contains(" IN (", sql, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(ids[0].ToString(), sql, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(ids[1].ToString(), sql, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void MySql_teaching_task_roster_query_is_translatable()
+    {
+        using var db = new AppDbContext(CreateMySqlOptions());
+
+        var sql = TeachingTaskRosterQuery
+            .ForTask(
+                db,
+                Guid.Parse("11111111-1111-1111-1111-111111111111"))
+            .ToQueryString();
+
+        Assert.Contains("TeachingTaskClasses", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("CourseEnrollments", sql, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
