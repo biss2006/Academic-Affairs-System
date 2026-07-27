@@ -206,6 +206,10 @@ const navigationGroups = computed<NavigationGroup[]>(() => [
     label: '毕业管理',
     items: [
       ...whenVisible(
+        isStudent.value,
+        { path: '/academic-planning', label: '学业规划与毕业模拟' },
+      ),
+      ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student']),
         { path: '/graduation-audits', label: isStudent.value ? '毕业资格' : '毕业审核' },
       ),

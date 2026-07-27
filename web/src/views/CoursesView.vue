@@ -11,6 +11,7 @@ const rows = ref<any[]>([])
 const total = ref(0)
 const colleges = ref<any[]>([])
 const categories = ref<any[]>([])
+const courseOptions = ref<any[]>([])
 const dialogVisible = ref(false)
 const editingId = ref('')
 const importing = ref(false)
@@ -61,6 +62,9 @@ const maintenanceScope = computed(() =>
     ? `${formColleges.value[0]?.name ?? '所属学院'} · 专业课与实践课`
     : '全校课程 · 全性质',
 )
+const prerequisiteOptions = computed(() =>
+  courseOptions.value.filter((item) => item.id !== editingId.value),
+)
 
 function canManageRow(row: any) {
   return row.canManage === true
@@ -81,6 +85,7 @@ function resetForm(row?: any) {
     nature: isCollegeAdmin.value ? 'MajorRequired' : 'GeneralRequired',
     assessmentMethod: 'Examination',
     description: '',
+    prerequisiteCourseIds: [],
     isEnabled: true,
     sortOrder: 0,
   }, row ?? {})
@@ -168,6 +173,7 @@ async function handleImport(event: Event) {
     )
     query.page = 1
     await load()
+    courseOptions.value = (await http.get('/courses/options')).data
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
@@ -203,6 +209,7 @@ async function save() {
     ElMessage.success(editingId.value ? '课程已更新' : '课程已加入课程库')
     dialogVisible.value = false
     await load()
+    courseOptions.value = (await http.get('/courses/options')).data
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   }
@@ -224,12 +231,14 @@ async function remove(row: any) {
 }
 
 onMounted(async () => {
-  const [collegeRes, categoryRes] = await Promise.all([
+  const [collegeRes, categoryRes, courseRes] = await Promise.all([
     http.get('/base-data/colleges'),
     http.get('/base-data/course-categories'),
+    http.get('/courses/options'),
   ])
   colleges.value = collegeRes.data
   categories.value = categoryRes.data
+  courseOptions.value = courseRes.data
   await load()
 })
 </script>
@@ -331,6 +340,14 @@ onMounted(async () => {
         <el-table-column label="考核" width="80">
           <template #default="{ row }">{{ assessmentLabels[row.assessmentMethod] }}</template>
         </el-table-column>
+        <el-table-column label="先修课程" min-width="180">
+          <template #default="{ row }">
+            <span v-if="row.prerequisites?.length" class="prerequisite-list">
+              {{ row.prerequisites.map((item: any) => item.code).join('、') }}
+            </span>
+            <span v-else>—</span>
+          </template>
+        </el-table-column>
         <el-table-column label="状态" width="85">
           <template #default="{ row }">
             <span class="table-status" :class="{ off: !row.isEnabled }">{{ row.isEnabled ? '启用' : '停用' }}</span>
@@ -407,6 +424,24 @@ onMounted(async () => {
           <el-form-item label="讲授学时"><el-input-number v-model="form.lectureHours" :min="0" /></el-form-item>
           <el-form-item label="实践学时"><el-input-number v-model="form.practiceHours" :min="0" /></el-form-item>
         </div>
+        <el-form-item label="先修课程">
+          <el-select
+            v-model="form.prerequisiteCourseIds"
+            multiple
+            filterable
+            collapse-tags
+            collapse-tags-tooltip
+            placeholder="选择修读本课程前必须通过的课程"
+          >
+            <el-option
+              v-for="item in prerequisiteOptions"
+              :key="item.id"
+              :label="`${item.code} · ${item.name}`"
+              :value="item.id"
+            />
+          </el-select>
+          <span class="field-hint">学生规划时会检查这些课程是否已经通过，或安排在更早的模拟学期。</span>
+        </el-form-item>
         <el-form-item label="课程简介"><el-input v-model="form.description" type="textarea" :rows="3" /></el-form-item>
         <div class="form-grid compact">
           <el-form-item label="排序"><el-input-number v-model="form.sortOrder" :min="0" /></el-form-item>

@@ -119,6 +119,12 @@ const router = createRouter({
           meta: { roles: ['Student'] },
         },
         {
+          path: 'academic-planning',
+          name: 'academic-planning',
+          component: () => import('../views/AcademicPlanningView.vue'),
+          meta: { roles: ['Student'] },
+        },
+        {
           path: 'teaching-tasks',
           name: 'teaching-tasks',
           component: () => import('../views/TeachingTasksView.vue'),
