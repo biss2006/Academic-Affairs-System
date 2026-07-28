@@ -9,6 +9,7 @@ using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Jiaowu.Api.Tests;
 
@@ -252,7 +253,14 @@ public sealed class TeachingWorkflowRosterTests
             managerScope,
             NoOpAppCache.Instance);
         var publishResult = await exams.Publish(examPlan.Id, CancellationToken.None);
-        Assert.IsType<NoContentResult>(publishResult);
+        var acceptedPublish = Assert.IsType<AcceptedAtActionResult>(publishResult);
+        var publishJobId = (Guid)acceptedPublish.Value!
+            .GetType().GetProperty("jobId")!.GetValue(acceptedPublish.Value)!;
+        var publishProcessor = new ExamPublishJobProcessor(
+            db,
+            NoOpAppCache.Instance,
+            NullLogger<ExamPublishJobProcessor>.Instance);
+        await publishProcessor.ProcessAsync(publishJobId, CancellationToken.None);
 
         var planResult = Assert.IsType<OkObjectResult>(
             await exams.GetPlan(

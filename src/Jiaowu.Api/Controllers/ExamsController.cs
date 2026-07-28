@@ -853,61 +853,80 @@ public sealed class ExamsController(
     {
         if (await FindActiveArrangementJobAsync(id, cancellationToken) is not null)
             return ConflictProblem("考试计划正在后台编排，完成后才能发布。");
-        var plan = await db.ExamPlans
-            .Include(x => x.Sessions)
-                .ThenInclude(x => x.Invigilators)
-            .Include(x => x.Sessions)
-                .ThenInclude(x => x.RoomLinks)
-                    .ThenInclude(x => x.ExamRoom)
-                        .ThenInclude(x => x!.Seats)
-            .Include(x => x.Sessions)
-                .ThenInclude(x => x.RoomLinks)
-                    .ThenInclude(x => x.ExamRoom)
-                        .ThenInclude(x => x!.Invigilators)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (await FindActivePublishJobAsync(id, cancellationToken) is not null)
+            return ConflictProblem("考试计划正在后台发布，请等待任务完成。");
+
+        var plan = await db.ExamPlans.AsNoTracking()
+            .Where(x => x.Id == id)
+            .Select(x => new
+            {
+                x.Status,
+                HasSessions = x.Sessions.Any()
+            })
+            .FirstOrDefaultAsync(cancellationToken);
         if (plan is null) return NotFound();
         if (plan.Status != ExamPlanStatus.Draft)
             return ConflictProblem("只有草稿考试计划可以发布。");
-        if (!plan.Sessions.Any())
+        if (!plan.HasSessions)
             return ConflictProblem("至少安排一个考试场次后才能发布。");
 
-        var rosterCounts = (await TeachingTaskRosterQuery.LoadForTasksAsync(
-                db,
-                plan.Sessions.Select(x => x.TeachingTaskId),
-                cancellationToken))
-            .GroupBy(x => x.TeachingTaskId)
-            .ToDictionary(x => x.Key, x => x.Count());
-        var unassigned = plan.Sessions.Count(x =>
+        var userId = currentUserDataScope.Current.UserId;
+        var job = new ExamPublishJob
         {
-            if (x.RoomLinks.Count == 0)
-                return !x.ClassroomId.HasValue || x.Invigilators.Count == 0;
-            var assignedSeatCount = x.RoomLinks
-                .SelectMany(link => link.ExamRoom!.Seats)
-                .Count(seat => seat.ExamSessionId == x.Id);
-            return assignedSeatCount !=
-                   rosterCounts.GetValueOrDefault(x.TeachingTaskId) ||
-                   x.RoomLinks.Any(link =>
-                       link.ExamRoom!.Invigilators.Count <
-                       link.ExamRoom.RequiredInvigilatorCount);
-        });
-        if (unassigned > 0)
-            return ConflictProblem(
-                $"还有 {unassigned} 个教学班未完成考场座位或监考安排，请先完成自动编排。");
+            Kind = ExamPublishJobKind.FormalExam,
+            PlanId = id,
+            ActivePlanId = id,
+            RequestedByUserId = userId == Guid.Empty ? null : userId,
+            CurrentStep = "等待后台校验"
+        };
+        db.ExamPublishJobs.Add(job);
+        db.BackgroundJobOutboxMessages.Add(
+            BackgroundJobOutboxMessage.Create(
+                BackgroundJobKind.ExamPublish,
+                job.Id));
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            db.ChangeTracker.Clear();
+            var existing = await FindActivePublishJobAsync(id, cancellationToken);
+            if (existing is not null)
+                return AcceptedPublishJob(existing, "该计划已有正在执行的发布任务。");
+            throw;
+        }
 
-        var invalidMixedRoomCount = await db.ExamRooms.AsNoTracking()
-            .CountAsync(room =>
-                room.ExamPlanId == id &&
-                (room.Seats.Count > room.Classroom!.Capacity ||
-                 room.SessionLinks.Any(link =>
-                     link.ExamSession!.TeachingTask!.CourseId != room.CourseId)),
+        return AcceptedPublishJob(job, "考试发布任务已提交。");
+    }
+
+    [HttpGet("publish-jobs/{jobId:guid}")]
+    [Authorize(Roles = Managers)]
+    public async Task<ActionResult> GetPublishJob(
+        Guid jobId,
+        CancellationToken cancellationToken)
+    {
+        var job = await db.ExamPublishJobs.AsNoTracking()
+            .FirstOrDefaultAsync(
+                x => x.Id == jobId &&
+                     x.Kind == ExamPublishJobKind.FormalExam,
                 cancellationToken);
-        if (invalidMixedRoomCount > 0)
-            return ConflictProblem(
-                $"发现 {invalidMixedRoomCount} 个考场容量超限或混入不同课程，请重新编排。");
+        return job is null ? NotFound() : Ok(ToPublishJobResponse(job));
+    }
 
-        plan.Status = ExamPlanStatus.Published;
-        plan.PublishedAt = DateTime.UtcNow;
-        return await SaveAsync(id, false, cancellationToken);
+    [HttpGet("plans/{planId:guid}/publish-job")]
+    [Authorize(Roles = Managers)]
+    public async Task<ActionResult> GetLatestPublishJob(
+        Guid planId,
+        CancellationToken cancellationToken)
+    {
+        var job = await db.ExamPublishJobs.AsNoTracking()
+            .Where(x =>
+                x.PlanId == planId &&
+                x.Kind == ExamPublishJobKind.FormalExam)
+            .OrderByDescending(x => x.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+        return job is null ? NoContent() : Ok(ToPublishJobResponse(job));
     }
 
     // ═══════════════════════════════════════════
@@ -1633,6 +1652,44 @@ public sealed class ExamsController(
         job.ErrorMessage,
         job.AssignClassrooms,
         job.AssignInvigilators,
+        job.CreatedAt,
+        job.StartedAt,
+        job.CompletedAt
+    };
+
+    private Task<ExamPublishJob?> FindActivePublishJobAsync(
+        Guid planId,
+        CancellationToken cancellationToken) =>
+        db.ExamPublishJobs.AsNoTracking()
+            .Where(x =>
+                x.Kind == ExamPublishJobKind.FormalExam &&
+                x.ActivePlanId == planId &&
+                (x.Status == ExamPublishJobStatus.Queued ||
+                 x.Status == ExamPublishJobStatus.Running))
+            .OrderByDescending(x => x.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    private ActionResult AcceptedPublishJob(
+        ExamPublishJob job,
+        string message) =>
+        AcceptedAtAction(
+            nameof(GetPublishJob),
+            new { jobId = job.Id },
+            new
+            {
+                jobId = job.Id,
+                status = job.Status.ToString(),
+                message
+            });
+
+    private static object ToPublishJobResponse(ExamPublishJob job) => new
+    {
+        job.Id,
+        job.PlanId,
+        Kind = job.Kind.ToString(),
+        Status = job.Status.ToString(),
+        job.CurrentStep,
+        job.ErrorMessage,
         job.CreatedAt,
         job.StartedAt,
         job.CompletedAt

@@ -32,7 +32,8 @@ public enum BackgroundJobKind
     SchedulePublish = 2,
     MakeupExamAuto = 3,
     ExamArrangement = 4,
-    ExamSignInExport = 5
+    ExamSignInExport = 5,
+    ExamPublish = 6
 }
 
 public enum BackgroundJobOutboxState

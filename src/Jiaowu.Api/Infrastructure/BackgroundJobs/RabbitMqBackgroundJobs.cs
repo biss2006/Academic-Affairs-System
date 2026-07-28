@@ -318,7 +318,8 @@ internal static class RabbitMqBackgroundJobTopology
         BackgroundJobKind.SchedulePublish,
         BackgroundJobKind.MakeupExamAuto,
         BackgroundJobKind.ExamArrangement,
-        BackgroundJobKind.ExamSignInExport
+        BackgroundJobKind.ExamSignInExport,
+        BackgroundJobKind.ExamPublish
     ];
 
     public static async Task<IConnection> CreateConnectionAsync(
@@ -416,6 +417,7 @@ internal static class RabbitMqBackgroundJobTopology
         BackgroundJobKind.MakeupExamAuto => "makeup-exam.automatic",
         BackgroundJobKind.ExamArrangement => "exam.arrangement",
         BackgroundJobKind.ExamSignInExport => "exam.sign-in-export",
+        BackgroundJobKind.ExamPublish => "exam.publish",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
