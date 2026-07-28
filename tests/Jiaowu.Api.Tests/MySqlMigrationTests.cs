@@ -109,6 +109,31 @@ public sealed class MySqlMigrationTests
     }
 
     [Fact]
+    public void MySql_attendance_device_hash_query_uses_provider_safe_predicates()
+    {
+        using var db = new AppDbContext(CreateMySqlOptions());
+        var deviceHashes = new[] { "device-hash-one", "device-hash-two" };
+
+        var sql = db.AttendanceCheckInAttempts
+            .Where(x =>
+                x.IsSuccessful &&
+                x.CreatedAt >= DateTime.UtcNow.AddHours(-24) &&
+                x.DeviceIdentifierHash != null)
+            .WhereIn(deviceHashes, x => x.DeviceIdentifierHash!)
+            .GroupBy(x => x.DeviceIdentifierHash!)
+            .Select(x => new
+            {
+                DeviceIdentifierHash = x.Key,
+                StudentCount = x.Select(a => a.StudentId).Distinct().Count()
+            })
+            .ToQueryString();
+
+        Assert.Contains(" IN (", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(deviceHashes[0], sql, StringComparison.Ordinal);
+        Assert.Contains(deviceHashes[1], sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void MySql_invigilator_candidate_query_is_translatable_without_uuid_ordering()
     {
         using var db = new AppDbContext(CreateMySqlOptions());
