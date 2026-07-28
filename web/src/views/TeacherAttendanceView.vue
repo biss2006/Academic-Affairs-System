@@ -314,8 +314,9 @@ async function showQrCode() {
     ElMessage.warning('未取得签到码，请刷新考勤表后重试。')
     return
   }
+  const publicBase = import.meta.env.VITE_PUBLIC_BASE_URL ?? window.location.origin
   qrCheckInUrl.value =
-    `${window.location.origin}/my-attendance?token=${encodeURIComponent(sheet.checkInToken)}`
+    `${publicBase}/my-attendance?token=${encodeURIComponent(sheet.checkInToken)}`
   try {
     qrDataUrl.value = await QRCode.toDataURL(qrCheckInUrl.value, {
       width: 360,

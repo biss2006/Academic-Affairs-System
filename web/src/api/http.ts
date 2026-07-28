@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { goLogin } from '../utils/navigate'
 
 const http = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? '/api',
@@ -17,7 +18,7 @@ http.interceptors.response.use(
     if (error.response?.status === 401 && !error.config?.url?.endsWith('/auth/login')) {
       localStorage.removeItem('jiaowu_token')
       localStorage.removeItem('jiaowu_user')
-      window.location.assign(`/login?redirect=${encodeURIComponent(location.pathname)}`)
+      goLogin(location.pathname + location.search + location.hash)
     }
     return Promise.reject(error)
   },

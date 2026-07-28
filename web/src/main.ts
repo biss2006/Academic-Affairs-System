@@ -3,8 +3,10 @@ import { createPinia } from 'pinia'
 import './style.css'
 import App from './App.vue'
 import router from './router'
+import { setRouter } from './utils/navigate'
 
-createApp(App)
-  .use(createPinia())
-  .use(router)
-  .mount('#app')
+const app = createApp(App)
+app.use(createPinia())
+app.use(router)
+setRouter(router)
+app.mount('#app')
