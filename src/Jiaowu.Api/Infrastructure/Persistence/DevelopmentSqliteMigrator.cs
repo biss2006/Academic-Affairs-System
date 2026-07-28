@@ -68,6 +68,10 @@ public sealed class DevelopmentSqliteMigrator(
         "20260727_36_exam_room_mixing";
     private const string AttendanceCheckInAuditMigration =
         "20260728_37_attendance_check_in_audit";
+    private const string ExamPublishJobsMigration =
+        "20260728_38_exam_publish_jobs";
+    private const string ExperimentManagementMigration =
+        "20260728_39_experiment_management";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -512,6 +516,32 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             ExamRoomMixingMigration,
             examRoomsExist ? [] : ExamRoomMixingStatements,
+            cancellationToken);
+
+        var examPublishJobsExist = await db.Database
+            .SqlQueryRaw<int>(
+                """
+                SELECT COUNT(*) AS "Value"
+                FROM sqlite_master
+                WHERE type = 'table' AND name = 'ExamPublishJobs'
+                """)
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            ExamPublishJobsMigration,
+            examPublishJobsExist ? [] : ExamPublishJobStatements,
+            cancellationToken);
+
+        var experimentProjectsExist = await db.Database
+            .SqlQueryRaw<int>(
+                """
+                SELECT COUNT(*) AS "Value"
+                FROM sqlite_master
+                WHERE type = 'table' AND name = 'ExperimentProjects'
+                """)
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            ExperimentManagementMigration,
+            experimentProjectsExist ? [] : ExperimentManagementStatements,
             cancellationToken);
     }
 
@@ -2349,6 +2379,136 @@ public sealed class DevelopmentSqliteMigrator(
         """
         CREATE INDEX "IX_ExamRoomInvigilators_TeacherId"
         ON "ExamRoomInvigilators" ("TeacherId");
+        """
+    ];
+
+    private static readonly string[] ExamPublishJobStatements =
+    [
+        """
+        CREATE TABLE "ExamPublishJobs" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_ExamPublishJobs" PRIMARY KEY,
+            "Kind" INTEGER NOT NULL,
+            "PlanId" TEXT NOT NULL,
+            "ActivePlanId" TEXT NULL,
+            "RequestedByUserId" TEXT NULL,
+            "Status" INTEGER NOT NULL,
+            "CurrentStep" TEXT NULL,
+            "ErrorMessage" TEXT NULL,
+            "StartedAt" TEXT NULL,
+            "CompletedAt" TEXT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL
+        );
+        """
+    ];
+
+    private static readonly string[] ExperimentManagementStatements =
+    [
+        """
+        CREATE TABLE "ExperimentProjects" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_ExperimentProjects" PRIMARY KEY,
+            "TeachingTaskId" TEXT NOT NULL,
+            "Code" TEXT NOT NULL,
+            "Name" TEXT NOT NULL,
+            "ArrangementMode" INTEGER NOT NULL,
+            "Description" TEXT NULL,
+            "Requirements" TEXT NULL,
+            "StartDate" TEXT NOT NULL,
+            "EndDate" TEXT NOT NULL,
+            "Status" INTEGER NOT NULL,
+            "PublishedAt" TEXT NULL,
+            "ClosedAt" TEXT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_ExperimentProjects_TeachingTasks_TeachingTaskId"
+                FOREIGN KEY ("TeachingTaskId") REFERENCES "TeachingTasks" ("Id")
+                ON DELETE RESTRICT
+        );
+        """,
+        """
+        CREATE UNIQUE INDEX "IX_ExperimentProjects_TeachingTaskId_Code"
+        ON "ExperimentProjects" ("TeachingTaskId", "Code");
+        """,
+        """
+        CREATE INDEX "IX_ExperimentProjects_Status_StartDate_EndDate"
+        ON "ExperimentProjects" ("Status", "StartDate", "EndDate");
+        """,
+        """
+        CREATE TABLE "ExperimentSessions" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_ExperimentSessions" PRIMARY KEY,
+            "ExperimentProjectId" TEXT NOT NULL,
+            "ClassroomId" TEXT NOT NULL,
+            "SessionDate" TEXT NOT NULL,
+            "StartPeriod" INTEGER NOT NULL,
+            "PeriodCount" INTEGER NOT NULL,
+            "Capacity" INTEGER NOT NULL,
+            "ReservedCount" INTEGER NOT NULL,
+            "Notes" TEXT NULL,
+            "Status" INTEGER NOT NULL,
+            "CancelledAt" TEXT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_ExperimentSessions_ExperimentProjects_ExperimentProjectId"
+                FOREIGN KEY ("ExperimentProjectId")
+                REFERENCES "ExperimentProjects" ("Id")
+                ON DELETE CASCADE,
+            CONSTRAINT "FK_ExperimentSessions_Classrooms_ClassroomId"
+                FOREIGN KEY ("ClassroomId") REFERENCES "Classrooms" ("Id")
+                ON DELETE RESTRICT
+        );
+        """,
+        """
+        CREATE INDEX "IX_ExperimentSessions_ExperimentProjectId_SessionDate_StartPeriod"
+        ON "ExperimentSessions" (
+            "ExperimentProjectId",
+            "SessionDate",
+            "StartPeriod"
+        );
+        """,
+        """
+        CREATE INDEX "IX_ExperimentSessions_ClassroomId_SessionDate_Status_StartPeriod"
+        ON "ExperimentSessions" (
+            "ClassroomId",
+            "SessionDate",
+            "Status",
+            "StartPeriod"
+        );
+        """,
+        """
+        CREATE TABLE "ExperimentBookings" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_ExperimentBookings" PRIMARY KEY,
+            "ExperimentProjectId" TEXT NOT NULL,
+            "ExperimentSessionId" TEXT NOT NULL,
+            "StudentId" TEXT NOT NULL,
+            "Status" INTEGER NOT NULL,
+            "BookedAt" TEXT NOT NULL,
+            "CancelledAt" TEXT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_ExperimentBookings_ExperimentProjects_ExperimentProjectId"
+                FOREIGN KEY ("ExperimentProjectId")
+                REFERENCES "ExperimentProjects" ("Id")
+                ON DELETE CASCADE,
+            CONSTRAINT "FK_ExperimentBookings_ExperimentSessions_ExperimentSessionId"
+                FOREIGN KEY ("ExperimentSessionId")
+                REFERENCES "ExperimentSessions" ("Id")
+                ON DELETE RESTRICT,
+            CONSTRAINT "FK_ExperimentBookings_Students_StudentId"
+                FOREIGN KEY ("StudentId") REFERENCES "Students" ("Id")
+                ON DELETE RESTRICT
+        );
+        """,
+        """
+        CREATE UNIQUE INDEX "IX_ExperimentBookings_ExperimentProjectId_StudentId"
+        ON "ExperimentBookings" ("ExperimentProjectId", "StudentId");
+        """,
+        """
+        CREATE INDEX "IX_ExperimentBookings_ExperimentSessionId_Status_BookedAt"
+        ON "ExperimentBookings" (
+            "ExperimentSessionId",
+            "Status",
+            "BookedAt"
+        );
         """
     ];
 }

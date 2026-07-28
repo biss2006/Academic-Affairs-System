@@ -49,6 +49,10 @@ const isStatisticsViewer = computed(() =>
   ),
 )
 
+const canUseExperiments = computed(() =>
+  hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher', 'Student']),
+)
+
 function hasAnyRole(allowedRoles: string[]) {
   return roles.value.some((role) => allowedRoles.includes(role))
 }
@@ -70,6 +74,17 @@ const navigationGroups = computed<NavigationGroup[]>(() => [
         label: '统计报表',
         direct: true,
         items: [{ path: '/statistics', label: '统计报表' }],
+      } as NavigationGroup]
+    : []),
+  ...(canUseExperiments.value
+    ? [{
+        key: 'experiments',
+        label: isStudent.value ? '我的实验' : '实验管理',
+        direct: true,
+        items: [{
+          path: '/experiments',
+          label: isStudent.value ? '我的实验' : '实验管理',
+        }],
       } as NavigationGroup]
     : []),
   {
