@@ -66,6 +66,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20260727_35_academic_planning_prerequisites";
     private const string ExamRoomMixingMigration =
         "20260727_36_exam_room_mixing";
+    private const string AttendanceCheckInAuditMigration =
+        "20260728_37_attendance_check_in_audit";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -323,6 +325,18 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             AttendanceCheckInMigration,
             attendanceCheckInExists ? [] : AttendanceCheckInStatements,
+            cancellationToken);
+        var attendanceCheckInAttemptsExist = await db.Database
+            .SqlQueryRaw<int>(
+                """
+                SELECT COUNT(*) AS "Value"
+                FROM sqlite_master
+                WHERE type = 'table' AND name = 'AttendanceCheckInAttempts'
+                """)
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            AttendanceCheckInAuditMigration,
+            attendanceCheckInAttemptsExist ? [] : AttendanceCheckInAuditStatements,
             cancellationToken);
 
         var approvalTablesExist = await db.Database
@@ -1927,6 +1941,47 @@ public sealed class DevelopmentSqliteMigrator(
         """ALTER TABLE "AttendanceRecords" ADD COLUMN "CheckInLongitude" TEXT NULL;""",
         """ALTER TABLE "AttendanceRecords" ADD COLUMN "CheckInAccuracyMeters" REAL NULL;""",
         """ALTER TABLE "AttendanceRecords" ADD COLUMN "CheckInDistanceMeters" REAL NULL;"""
+    ];
+
+    private static readonly string[] AttendanceCheckInAuditStatements =
+    [
+        """
+        CREATE TABLE IF NOT EXISTS "AttendanceCheckInAttempts" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_AttendanceCheckInAttempts" PRIMARY KEY,
+            "AttendanceSheetId" TEXT NOT NULL,
+            "StudentId" TEXT NOT NULL,
+            "CheckInMethod" INTEGER NOT NULL,
+            "IsSuccessful" INTEGER NOT NULL,
+            "FailureCode" TEXT NULL,
+            "DeviceIdentifierHash" TEXT NULL,
+            "DevicePlatform" TEXT NULL,
+            "IpAddress" TEXT NULL,
+            "UserAgent" TEXT NULL,
+            "RiskFlags" TEXT NULL,
+            "Latitude" TEXT NULL,
+            "Longitude" TEXT NULL,
+            "AccuracyMeters" REAL NULL,
+            "DistanceMeters" REAL NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_AttendanceCheckInAttempts_AttendanceSheets_AttendanceSheetId"
+                FOREIGN KEY ("AttendanceSheetId") REFERENCES "AttendanceSheets" ("Id") ON DELETE CASCADE,
+            CONSTRAINT "FK_AttendanceCheckInAttempts_Students_StudentId"
+                FOREIGN KEY ("StudentId") REFERENCES "Students" ("Id") ON DELETE RESTRICT
+        );
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS "IX_AttendanceCheckInAttempts_AttendanceSheetId_StudentId_CreatedAt"
+            ON "AttendanceCheckInAttempts" ("AttendanceSheetId", "StudentId", "CreatedAt");
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS "IX_AttendanceCheckInAttempts_DeviceIdentifierHash_CreatedAt"
+            ON "AttendanceCheckInAttempts" ("DeviceIdentifierHash", "CreatedAt");
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS "IX_AttendanceCheckInAttempts_IpAddress_CreatedAt"
+            ON "AttendanceCheckInAttempts" ("IpAddress", "CreatedAt");
+        """
     ];
 
     private static readonly string[] ApprovalTableStatements =
