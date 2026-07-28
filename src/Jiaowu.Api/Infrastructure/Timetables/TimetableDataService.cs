@@ -307,94 +307,214 @@ public sealed class TimetableDataService(AppDbContext db)
         IReadOnlyList<TimetableSlotDto> slots,
         CancellationToken cancellationToken)
     {
-        if (resourceType == TimetableResourceType.Classroom) return [];
-
         var slotLookup = slots.ToDictionary(x => x.PeriodNumber);
+        var result = new List<TimetableEntryDto>();
 
-        IQueryable<ExamSession> source = db.ExamSessions.AsNoTracking()
+        // ── Legacy sessions (ExamSessions with direct ClassroomId) ──
+        var legacyQuery = db.ExamSessions.AsNoTracking()
             .Where(x => x.ExamPlan!.AcademicTermId == academicTermId &&
                         x.ExamPlan.Status == ExamPlanStatus.Published &&
                         x.ClassroomId != null);
 
-        if (resourceType == TimetableResourceType.Teacher)
-        {
-            source = source.Where(x =>
-                x.Invigilators.Any(i => i.TeacherId == resourceId));
-        }
-        else if (studentId.HasValue)
-        {
-            source = source.Where(x =>
-                db.CourseEnrollments.Any(e =>
-                    e.StudentId == studentId.Value &&
-                    e.Status == CourseEnrollmentStatus.Enrolled &&
-                    e.CourseSelectionOffering!.TeachingTaskId == x.TeachingTaskId));
-        }
-        else
-        {
-            // Class timetable: exams for the class's teaching tasks
-            source = source.Where(x =>
-                x.TeachingTask!.Classes.Any(c =>
-                    c.AdministrativeClassId == resourceId));
-        }
+        legacyQuery = ApplyLegacyResourceFilter(
+            legacyQuery, resourceType, resourceId, studentId);
 
-        var sessions = await source
+        var legacySessions = await legacyQuery
             .OrderBy(x => x.ExamDate)
             .ThenBy(x => x.StartPeriod)
-            .Select(x => new
-            {
+            .Select(x => new ExamSessionProjection(
                 x.Id,
                 x.TeachingTaskId,
                 x.TeachingTask!.TaskNumber,
-                TaskName = x.TeachingTask.Name,
-                CourseCode = x.TeachingTask.Course!.Code,
-                CourseName = x.TeachingTask.Course.Name,
-                TeacherNames = x.TeachingTask.Teachers
+                x.TeachingTask.Name,
+                x.TeachingTask.Course!.Code,
+                x.TeachingTask.Course.Name,
+                x.TeachingTask.Teachers
                     .OrderByDescending(t => t.IsPrimary)
-                    .Select(t => t.Teacher!.Name),
-                ClassNames = x.TeachingTask.Classes
-                    .Select(c => c.AdministrativeClass!.Name),
-                ClassroomName = x.Classroom!.Name,
-                BuildingName = x.Classroom.Building!.Name,
-                CampusName = x.Classroom.Building.Campus!.Name,
+                    .Select(t => t.Teacher!.Name).ToList(),
+                x.TeachingTask.Classes
+                    .Select(c => c.AdministrativeClass!.Name).ToList(),
+                x.Classroom!.Name,
+                x.Classroom.Building!.Name,
+                x.Classroom.Building.Campus!.Name,
                 x.ExamDate,
                 x.StartPeriod,
                 x.PeriodCount,
                 x.ExamPlan!.Name,
-                InvigilatorNames = x.Invigilators
-                    .Select(i => i.Teacher!.Name),
+                x.Invigilators.Select(i => i.Teacher!.Name).ToList(),
                 x.Notes,
-                x.UpdatedAt
-            })
+                x.UpdatedAt))
             .ToListAsync(cancellationToken);
 
-        return sessions.Select(x =>
-        {
-            var dayOfWeek = x.ExamDate.DayOfWeek == 0 ? 7 : (int)x.ExamDate.DayOfWeek;
-            return new TimetableEntryDto(
-                x.Id,
-                x.TeachingTaskId,
-                x.TaskNumber,
-                x.TaskName,
-                x.CourseCode,
-                x.CourseName,
-                x.TeacherNames.Concat(
-                    new[] { "监考：" + string.Join("、", x.InvigilatorNames) }),
-                x.ClassNames,
-                x.ClassroomName,
-                x.BuildingName,
-                x.CampusName,
-                dayOfWeek,
-                x.StartPeriod,
-                x.PeriodCount,
-                1, 1,
-                WeekPattern.All,
-                x.Notes,
-                true,
-                x.Name,
-                x.ExamDate,
-                x.UpdatedAt);
-        }).ToList();
+        result.AddRange(legacySessions.Select(x =>
+            MapToEntryDto(x, slotLookup)));
+
+        // ── Mixed-room sessions (ExamRoomAssignment) ──
+        var mixedQuery = db.ExamRoomSessions.AsNoTracking()
+            .Where(link =>
+                link.ExamRoom!.ExamPlan!.AcademicTermId == academicTermId &&
+                link.ExamRoom.ExamPlan.Status == ExamPlanStatus.Published);
+
+        mixedQuery = ApplyMixedResourceFilter(
+            mixedQuery, resourceType, resourceId, studentId);
+
+        var mixedEntries = await mixedQuery
+            .OrderBy(link => link.ExamRoom!.ExamDate)
+            .ThenBy(link => link.ExamRoom!.StartPeriod)
+            .ThenBy(link => link.ExamSession!.TeachingTask!.Course!.Code)
+            .Select(link => new ExamSessionProjection(
+                link.ExamRoomId,
+                link.ExamSession!.TeachingTaskId,
+                link.ExamSession.TeachingTask!.TaskNumber,
+                link.ExamSession.TeachingTask.Name,
+                link.ExamSession.TeachingTask.Course!.Code,
+                link.ExamSession.TeachingTask.Course.Name,
+                link.ExamSession.TeachingTask.Teachers
+                    .OrderByDescending(t => t.IsPrimary)
+                    .Select(t => t.Teacher!.Name).ToList(),
+                link.ExamSession.TeachingTask.Classes
+                    .Select(c => c.AdministrativeClass!.Name).ToList(),
+                link.ExamRoom!.Classroom!.Name,
+                link.ExamRoom.Classroom.Building!.Name,
+                link.ExamRoom.Classroom.Building.Campus!.Name,
+                link.ExamRoom.ExamDate,
+                link.ExamRoom.StartPeriod,
+                link.ExamRoom.PeriodCount,
+                link.ExamRoom.ExamPlan!.Name,
+                link.ExamRoom.Invigilators
+                    .Select(i => i.Teacher!.Name).ToList(),
+                link.ExamRoom.ExamPlan.Notes,
+                link.ExamRoom.UpdatedAt))
+            .ToListAsync(cancellationToken);
+
+        result.AddRange(mixedEntries.Select(x =>
+            MapToEntryDto(x, slotLookup)));
+
+        return result;
     }
+
+    private IQueryable<ExamSession> ApplyLegacyResourceFilter(
+        IQueryable<ExamSession> source,
+        TimetableResourceType resourceType,
+        Guid resourceId,
+        Guid? studentId)
+    {
+        switch (resourceType)
+        {
+            case TimetableResourceType.Classroom:
+                return source.Where(x => x.ClassroomId == resourceId);
+            case TimetableResourceType.Teacher:
+                return source.Where(x =>
+                    x.Invigilators.Any(i => i.TeacherId == resourceId) ||
+                    x.TeachingTask!.Teachers.Any(t => t.TeacherId == resourceId));
+            case TimetableResourceType.Class:
+                if (studentId.HasValue)
+                {
+                    return source.Where(x =>
+                        x.TeachingTask!.Classes.Any(c =>
+                            c.AdministrativeClassId == resourceId) ||
+                        db.CourseEnrollments.Any(e =>
+                            e.StudentId == studentId.Value &&
+                            e.Status == CourseEnrollmentStatus.Enrolled &&
+                            e.CourseSelectionOffering!.TeachingTaskId ==
+                                x.TeachingTaskId));
+                }
+                return source.Where(x =>
+                    x.TeachingTask!.Classes.Any(c =>
+                        c.AdministrativeClassId == resourceId));
+            default:
+                return source;
+        }
+    }
+
+    private static IQueryable<ExamRoomSession> ApplyMixedResourceFilter(
+        IQueryable<ExamRoomSession> source,
+        TimetableResourceType resourceType,
+        Guid resourceId,
+        Guid? studentId)
+    {
+        switch (resourceType)
+        {
+            case TimetableResourceType.Classroom:
+                return source.Where(link =>
+                    link.ExamRoom!.ClassroomId == resourceId);
+            case TimetableResourceType.Teacher:
+                return source.Where(link =>
+                    link.ExamRoom!.Invigilators.Any(i =>
+                        i.TeacherId == resourceId) ||
+                    link.ExamSession!.TeachingTask!.Teachers.Any(t =>
+                        t.TeacherId == resourceId));
+            case TimetableResourceType.Class:
+                if (studentId.HasValue)
+                {
+                    return source.Where(link =>
+                        link.ExamSession!.TeachingTask!.Classes.Any(c =>
+                            c.AdministrativeClassId == resourceId) ||
+                        link.ExamRoom!.Seats.Any(s =>
+                            s.StudentId == studentId.Value));
+                }
+                return source.Where(link =>
+                    link.ExamSession!.TeachingTask!.Classes.Any(c =>
+                        c.AdministrativeClassId == resourceId));
+            default:
+                return source;
+        }
+    }
+
+    private static TimetableEntryDto MapToEntryDto(
+        ExamSessionProjection x,
+        IReadOnlyDictionary<int, TimetableSlotDto> slotLookup)
+    {
+        var dayOfWeek = x.ExamDate.DayOfWeek == 0
+            ? 7
+            : (int)x.ExamDate.DayOfWeek;
+        var teacherNames = x.InvigilatorNames.Count > 0
+            ? x.TeacherNames.Concat(
+                new[] { "监考：" + string.Join("、", x.InvigilatorNames) })
+            : x.TeacherNames;
+        return new TimetableEntryDto(
+            x.Id,
+            x.TeachingTaskId,
+            x.TaskNumber,
+            x.TaskName,
+            x.CourseCode,
+            x.CourseName,
+            teacherNames,
+            x.ClassNames,
+            x.ClassroomName,
+            x.BuildingName,
+            x.CampusName,
+            dayOfWeek,
+            x.StartPeriod,
+            x.PeriodCount,
+            1, 1,
+            WeekPattern.All,
+            x.Notes,
+            true,
+            x.PlanName,
+            x.ExamDate,
+            x.UpdatedAt);
+    }
+
+    private sealed record ExamSessionProjection(
+        Guid Id,
+        Guid TeachingTaskId,
+        string TaskNumber,
+        string TaskName,
+        string CourseCode,
+        string CourseName,
+        List<string> TeacherNames,
+        List<string> ClassNames,
+        string ClassroomName,
+        string BuildingName,
+        string CampusName,
+        DateOnly ExamDate,
+        int StartPeriod,
+        int PeriodCount,
+        string PlanName,
+        List<string> InvigilatorNames,
+        string? Notes,
+        DateTime UpdatedAt);
 }
 
 public enum TimetableResourceType
