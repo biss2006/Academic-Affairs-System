@@ -201,6 +201,14 @@ const router = createRouter({
           },
         },
         {
+          path: 'experiment-grades',
+          name: 'experiment-grades',
+          component: () => import('../views/ExperimentGradesView.vue'),
+          meta: {
+            roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher', 'Student'],
+          },
+        },
+        {
           path: 'course-selections',
           name: 'course-selections',
           component: () => import('../views/CourseSelectionView.vue'),

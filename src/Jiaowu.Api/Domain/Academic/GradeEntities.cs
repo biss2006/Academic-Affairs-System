@@ -24,6 +24,9 @@ public sealed class GradeItem : EntityBase
     public required string Name { get; set; }
     public decimal Weight { get; set; }
     public int SortOrder { get; set; }
+    public GradeItemSourceType SourceType { get; set; } =
+        GradeItemSourceType.Manual;
+    public DateTime? SourceSnapshotAt { get; set; }
     public ICollection<GradeItemScore> Scores { get; set; } = [];
 }
 
@@ -67,4 +70,10 @@ public enum GradeExamStatus
     Deferred = 3,
     Exempt = 4,
     Makeup = 5
+}
+
+public enum GradeItemSourceType
+{
+    Manual = 1,
+    ExperimentSummary = 2
 }

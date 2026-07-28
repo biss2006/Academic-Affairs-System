@@ -80,11 +80,16 @@ const navigationGroups = computed<NavigationGroup[]>(() => [
     ? [{
         key: 'experiments',
         label: isStudent.value ? '我的实验' : '实验管理',
-        direct: true,
-        items: [{
-          path: '/experiments',
-          label: isStudent.value ? '我的实验' : '实验管理',
-        }],
+        items: [
+          {
+            path: '/experiments',
+            label: isStudent.value ? '实验安排' : '项目与场次',
+          },
+          {
+            path: '/experiment-grades',
+            label: '实验成绩',
+          },
+        ],
       } as NavigationGroup]
     : []),
   {

@@ -19,6 +19,7 @@ public sealed class ExperimentProject : EntityBase
     public DateTime? ClosedAt { get; set; }
     public ICollection<ExperimentSession> Sessions { get; set; } = [];
     public ICollection<ExperimentBooking> Bookings { get; set; } = [];
+    public ExperimentGradeSheet? GradeSheet { get; set; }
 }
 
 public sealed class ExperimentSession : EntityBase

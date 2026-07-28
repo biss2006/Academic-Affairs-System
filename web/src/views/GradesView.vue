@@ -39,6 +39,7 @@ const taskTotal = ref(0)
 const recordKeyword = ref('')
 const recordPage = ref(1)
 const recordPageSize = 50
+const experimentGradeItemId = ref('')
 const createForm = reactive({
   regularWeight: 30,
   finalWeight: 70,
@@ -186,6 +187,12 @@ async function loadDetail() {
     detail.value.canEdit = response.canEdit
     detail.value.canReview = response.canReview
     detail.value.canPublish = response.canPublish
+    if (!detail.value.items?.some((item: any) => item.id === experimentGradeItemId.value)) {
+      experimentGradeItemId.value =
+        detail.value.items?.find((item: any) => item.name.includes('实验'))?.id
+        ?? detail.value.items?.[0]?.id
+        ?? ''
+    }
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
@@ -248,6 +255,29 @@ async function saveRecords() {
       })),
     })
     ElMessage.success('成绩已保存并重新计算总评')
+    await loadDetail()
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  }
+}
+
+async function importExperimentScores() {
+  if (!experimentGradeItemId.value) {
+    ElMessage.warning('请先选择用于承接实验成绩的课程成绩项。')
+    return
+  }
+
+  try {
+    const result = (await http.post(
+      `/grades/sheets/${detail.value.id}/import-experiment-scores`,
+      { gradeItemId: experimentGradeItemId.value },
+    )).data
+    const missingHint = result.missingCount > 0
+      ? `；${result.missingCount} 名学生因实验成绩尚未完整发布而保持空白`
+      : ''
+    ElMessage.success(
+      `已从 ${result.publishedProjectCount} 个实验项目导入 ${result.importedCount} 名学生的成绩快照${missingHint}`,
+    )
     await loadDetail()
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -583,17 +613,20 @@ onMounted(async () => {
                 <el-table-column
                   v-for="item in detail.items"
                   :key="item.id"
-                  :label="`${item.name} ${item.weight}%`"
-                  width="110"
+                  :label="`${item.name} ${item.weight}%${item.sourceType === 'ExperimentSummary' ? ' · 实验快照' : ''}`"
+                  :width="item.sourceType === 'ExperimentSummary' ? 150 : 110"
                 >
                   <template #default="{ row }">
                     <el-input-number
-                      v-if="detail.canEdit && row.examStatus === 'Normal'"
+                      v-if="detail.canEdit && row.examStatus === 'Normal' && item.sourceType !== 'ExperimentSummary'"
                       :model-value="itemScore(row, item.id)?.score"
                       @update:model-value="(val: number | undefined) => { const found = itemScore(row, item.id); if (found) found.score = val }"
                       :min="0" :max="100" :controls="false" size="small"
                     />
-                    <span v-else>{{ itemScore(row, item.id)?.score ?? '—' }}</span>
+                    <span v-else class="item-score-readonly">
+                      {{ itemScore(row, item.id)?.score ?? '—' }}
+                      <small v-if="item.sourceType === 'ExperimentSummary'">已锁定</small>
+                    </span>
                   </template>
                 </el-table-column>
                 <el-table-column :label="`期末 ${detail.finalWeight}%`" width="110">
@@ -654,6 +687,21 @@ onMounted(async () => {
                 </small>
               </div>
               <div class="grade-actions-buttons">
+                <div v-if="detail.canEdit && detail.items?.length" class="experiment-import">
+                  <el-select
+                    v-model="experimentGradeItemId"
+                    placeholder="选择课程成绩项"
+                    aria-label="实验成绩导入目标"
+                  >
+                    <el-option
+                      v-for="item in detail.items"
+                      :key="item.id"
+                      :label="`${item.name} ${item.weight}%`"
+                      :value="item.id"
+                    />
+                  </el-select>
+                  <el-button :icon="Refresh" @click="importExperimentScores">导入实验成绩</el-button>
+                </div>
                 <el-button v-if="detail.canEdit" :icon="Download" @click="downloadTemplate">下载模板</el-button>
                 <el-button v-if="detail.canEdit" :icon="Upload" @click="chooseImportFile">Excel导入</el-button>
                 <el-button v-if="detail.canEdit" :icon="EditPen" @click="saveRecords">保存成绩</el-button>
@@ -765,6 +813,10 @@ onMounted(async () => {
 .workflow-status .college-hint { color: #6b4e16; font-weight: 600; }
 .grade-actions { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-top: 1px solid #e4e7ed; background: #fafbfc; }
 .grade-actions-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.experiment-import { display: flex; gap: 6px; align-items: center; padding-right: 8px; border-right: 1px solid var(--line); }
+.experiment-import .el-select { width: 165px; }
+.item-score-readonly { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.item-score-readonly small { margin-top: 3px; color: #2d8975; font-size: 10px; font-weight: 650; }
 .grade-toolbar > .el-input { width: min(320px, 100%); }
 .grade-task-pagination { justify-content: center; padding: 14px 8px; border-top: 1px solid var(--line); }
 .grade-record-toolbar {
@@ -777,5 +829,7 @@ onMounted(async () => {
 @media (max-width: 760px) {
   .grade-record-toolbar > span { width: 100%; margin-left: 0; }
   .grade-record-pagination { justify-content: center; }
+  .experiment-import { width: 100%; padding-right: 0; padding-bottom: 8px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .experiment-import .el-select { flex: 1; width: auto; }
 }
 </style>
