@@ -252,6 +252,198 @@ public sealed class PersonalCalendarServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Build_creates_student_feed_with_booked_experiment()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var mondayOffset = today.DayOfWeek == DayOfWeek.Sunday
+            ? 6
+            : (int)today.DayOfWeek - 1;
+        var termStart = today.AddDays(-mondayOffset);
+        var user = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = "calendar-student",
+            NormalizedUserName = "CALENDAR-STUDENT",
+            DisplayName = "实验学生",
+            CalendarSubscriptionStamp = PersonalCalendarService.CreateStamp(),
+            CalendarSubscriptionCreatedAt = DateTime.UtcNow
+        };
+        var campus = new Campus { Code = "LAB-MAIN", Name = "主校区" };
+        var college = new College
+        {
+            Code = "LAB-CS",
+            Name = "计算机学院",
+            CampusId = campus.Id
+        };
+        var major = new Major
+        {
+            Code = "LAB-SE",
+            Name = "软件工程",
+            CollegeId = college.Id,
+            DegreeType = "工学"
+        };
+        var administrativeClass = new AdministrativeClass
+        {
+            Code = "LAB-CLASS",
+            Name = "软件工程实验班",
+            MajorId = major.Id,
+            Grade = today.Year
+        };
+        var student = new Student
+        {
+            StudentNumber = "LAB-STUDENT-01",
+            Name = "实验学生",
+            AdministrativeClassId = administrativeClass.Id,
+            EnrollmentYear = today.Year,
+            EnrollmentDate = termStart,
+            UserId = user.Id,
+            Status = StudentStatus.Active
+        };
+        var teacher = new Teacher
+        {
+            TeacherNumber = "LAB-TEACHER-01",
+            Name = "实验教师",
+            CollegeId = college.Id,
+            Status = TeacherStatus.Active
+        };
+        var course = new Course
+        {
+            Code = "LAB-CALENDAR",
+            Name = "嵌入式系统实验",
+            CollegeId = college.Id,
+            Credits = 2,
+            TotalHours = 32,
+            LectureHours = 16,
+            PracticeHours = 16,
+            Nature = CourseNature.Practice,
+            AssessmentMethod = AssessmentMethod.Assessment
+        };
+        var term = new AcademicTerm
+        {
+            Code = "LAB-CALENDAR-TERM",
+            Name = "实验日历测试学期",
+            AcademicYear = $"{today.Year}-{today.Year + 1}",
+            Season = TermSeason.Autumn,
+            StartDate = termStart,
+            EndDate = termStart.AddDays(40),
+            IsCurrent = true
+        };
+        var building = new Building
+        {
+            Code = "LAB-CENTER",
+            Name = "实验中心",
+            CampusId = campus.Id
+        };
+        var classroom = new Classroom
+        {
+            Code = "LAB-CENTER-301",
+            Name = "301",
+            BuildingId = building.Id,
+            Capacity = 30
+        };
+        _db.AddRange(
+            user,
+            campus,
+            college,
+            major,
+            administrativeClass,
+            student,
+            teacher,
+            course,
+            term,
+            building,
+            classroom);
+        await _db.SaveChangesAsync();
+
+        var task = new TeachingTask
+        {
+            TaskNumber = "LAB-CALENDAR-TASK",
+            Name = "嵌入式系统实验教学班",
+            AcademicTermId = term.Id,
+            CourseId = course.Id,
+            Capacity = 30,
+            Status = TeachingTaskStatus.Published,
+            Teachers =
+            [
+                new TeachingTaskTeacher
+                {
+                    TeacherId = teacher.Id,
+                    IsPrimary = true
+                }
+            ],
+            Classes =
+            [
+                new TeachingTaskClass
+                {
+                    AdministrativeClassId = administrativeClass.Id
+                }
+            ]
+        };
+        _db.AddRange(
+            task,
+            new ScheduleTimeSlot
+            {
+                AcademicTermId = term.Id,
+                PeriodNumber = 3,
+                Name = "第三节",
+                StartsAt = new TimeOnly(10, 0),
+                EndsAt = new TimeOnly(10, 45)
+            },
+            new ScheduleTimeSlot
+            {
+                AcademicTermId = term.Id,
+                PeriodNumber = 4,
+                Name = "第四节",
+                StartsAt = new TimeOnly(10, 55),
+                EndsAt = new TimeOnly(11, 40)
+            });
+        await _db.SaveChangesAsync();
+
+        var project = new ExperimentProject
+        {
+            TeachingTaskId = task.Id,
+            Code = "LAB-SELF-01",
+            Name = "自主硬件实验",
+            ArrangementMode = ExperimentArrangementMode.SelfScheduled,
+            StartDate = termStart,
+            EndDate = termStart.AddDays(14),
+            Status = ExperimentProjectStatus.Published,
+            PublishedAt = DateTime.UtcNow
+        };
+        var session = new ExperimentSession
+        {
+            ExperimentProject = project,
+            ClassroomId = classroom.Id,
+            SessionDate = termStart.AddDays(2),
+            StartPeriod = 3,
+            PeriodCount = 2,
+            Capacity = 30,
+            ReservedCount = 1
+        };
+        session.Bookings.Add(new ExperimentBooking
+        {
+            ExperimentProject = project,
+            StudentId = student.Id,
+            Status = ExperimentBookingStatus.Booked,
+            BookedAt = DateTime.UtcNow
+        });
+        _db.Add(session);
+        await _db.SaveChangesAsync();
+
+        var result = await CreateService().BuildAsync(
+            user,
+            CancellationToken.None);
+
+        Assert.NotNull(result);
+        Assert.Equal(1, result.EventCount);
+        var ics = Encoding.UTF8.GetString(result.Content);
+        Assert.Contains("SUMMARY:[实验] 自主硬件实验", ics);
+        Assert.Contains("CATEGORIES:实验", ics);
+        Assert.Contains("LOCATION:主校区 · 实验中心 · 301", ics);
+        Assert.Contains("LAB-SELF-01 · 自主预约", ics);
+    }
+
+    [Fact]
     public void Access_token_is_bound_to_user_stamp_and_can_be_rotated()
     {
         var user = new ApplicationUser

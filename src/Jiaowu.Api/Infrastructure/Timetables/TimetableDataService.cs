@@ -1,5 +1,6 @@
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Teaching;
 using Microsoft.EntityFrameworkCore;
 
 namespace Jiaowu.Api.Infrastructure.Timetables;
@@ -117,6 +118,8 @@ public sealed class TimetableDataService(AppDbContext db)
         // Load exam sessions for student/teacher timetables
         var examEntries = await LoadExamEntriesAsync(
             resourceType, resourceId, term.Id, studentId, slots, cancellationToken);
+        var experimentEntries = await LoadExperimentEntriesAsync(
+            resourceType, term, studentId, cancellationToken);
 
         return new TimetableData(
             term,
@@ -127,7 +130,10 @@ public sealed class TimetableDataService(AppDbContext db)
             slots,
             entries,
             flexibleCourses,
-            examEntries);
+            examEntries)
+        {
+            ExperimentEntries = experimentEntries
+        };
     }
 
     private async Task<TimetableSubjectDto?> LoadSubjectAsync(
@@ -420,6 +426,115 @@ public sealed class TimetableDataService(AppDbContext db)
         return result;
     }
 
+    private async Task<List<TimetableEntryDto>> LoadExperimentEntriesAsync(
+        TimetableResourceType resourceType,
+        TimetableTermDto term,
+        Guid? studentId,
+        CancellationToken cancellationToken)
+    {
+        if (resourceType != TimetableResourceType.Class || !studentId.HasValue)
+            return [];
+
+        var rosterTaskIds = TeachingTaskRosterQuery.TaskIdsForStudent(
+            db,
+            studentId.Value);
+        var sessions = await db.ExperimentSessions.AsNoTracking()
+            .AsSplitQuery()
+            .Where(x =>
+                x.ExperimentProject!.TeachingTask!.AcademicTermId == term.Id &&
+                (x.ExperimentProject.Status ==
+                    ExperimentProjectStatus.Published ||
+                 x.ExperimentProject.Status ==
+                    ExperimentProjectStatus.Closed) &&
+                x.Status == ExperimentSessionStatus.Scheduled)
+            .Where(x =>
+                (x.ExperimentProject!.ArrangementMode ==
+                    ExperimentArrangementMode.Centralized &&
+                 rosterTaskIds.Contains(
+                     x.ExperimentProject.TeachingTaskId)) ||
+                (x.ExperimentProject.ArrangementMode ==
+                    ExperimentArrangementMode.SelfScheduled &&
+                 x.Bookings.Any(booking =>
+                     booking.StudentId == studentId.Value &&
+                     booking.Status == ExperimentBookingStatus.Booked)))
+            .OrderBy(x => x.SessionDate)
+            .ThenBy(x => x.StartPeriod)
+            .ThenBy(x => x.ExperimentProject!.Code)
+            .Select(x => new ExperimentSessionProjection(
+                x.Id,
+                x.ExperimentProjectId,
+                x.ExperimentProject!.Code,
+                x.ExperimentProject.Name,
+                x.ExperimentProject.ArrangementMode,
+                x.ExperimentProject.TeachingTaskId,
+                x.ExperimentProject.TeachingTask!.TaskNumber,
+                x.ExperimentProject.TeachingTask.Name,
+                x.ExperimentProject.TeachingTask.Course!.Code,
+                x.ExperimentProject.TeachingTask.Course.Name,
+                x.ExperimentProject.TeachingTask.Teachers
+                    .OrderByDescending(item => item.IsPrimary)
+                    .Select(item => item.Teacher!.Name)
+                    .ToList(),
+                x.ExperimentProject.TeachingTask.Classes
+                    .Select(item => item.AdministrativeClass!.Name)
+                    .ToList(),
+                x.Classroom!.Name,
+                x.Classroom.Building!.Name,
+                x.Classroom.Building.Campus!.Name,
+                x.SessionDate,
+                x.StartPeriod,
+                x.PeriodCount,
+                x.Notes,
+                x.UpdatedAt))
+            .ToListAsync(cancellationToken);
+
+        var termMonday = StartOfWeek(term.StartDate);
+        return sessions.Select(x =>
+        {
+            var week = (x.SessionDate.DayNumber - termMonday.DayNumber) / 7 + 1;
+            var dayOfWeek = x.SessionDate.DayOfWeek == DayOfWeek.Sunday
+                ? 7
+                : (int)x.SessionDate.DayOfWeek;
+            return new TimetableEntryDto(
+                x.Id,
+                x.TeachingTaskId,
+                x.TaskNumber,
+                x.TaskName,
+                x.CourseCode,
+                x.CourseName,
+                x.TeacherNames,
+                x.ClassNames,
+                x.ClassroomName,
+                x.BuildingName,
+                x.CampusName,
+                dayOfWeek,
+                x.StartPeriod,
+                x.PeriodCount,
+                week,
+                week,
+                WeekPattern.All,
+                x.Notes,
+                false,
+                null,
+                null,
+                x.UpdatedAt,
+                true,
+                x.ExperimentProjectId,
+                x.ProjectCode,
+                x.ProjectName,
+                x.SessionDate,
+                x.ArrangementMode);
+        }).ToList();
+    }
+
+    private static DateOnly StartOfWeek(DateOnly date)
+    {
+        var dayOfWeek = date.DayOfWeek == DayOfWeek.Sunday
+            ? 7
+            : (int)date.DayOfWeek;
+        return date.AddDays(1 - dayOfWeek);
+    }
+
     private static bool MatchesMixedResource(
         ExamRoomAssignment room,
         ExamSession session,
@@ -535,6 +650,28 @@ public sealed class TimetableDataService(AppDbContext db)
         List<string> InvigilatorNames,
         string? Notes,
         DateTime UpdatedAt);
+
+    private sealed record ExperimentSessionProjection(
+        Guid Id,
+        Guid ExperimentProjectId,
+        string ProjectCode,
+        string ProjectName,
+        ExperimentArrangementMode ArrangementMode,
+        Guid TeachingTaskId,
+        string TaskNumber,
+        string TaskName,
+        string CourseCode,
+        string CourseName,
+        List<string> TeacherNames,
+        List<string> ClassNames,
+        string ClassroomName,
+        string BuildingName,
+        string CampusName,
+        DateOnly SessionDate,
+        int StartPeriod,
+        int PeriodCount,
+        string? Notes,
+        DateTime UpdatedAt);
 }
 
 public enum TimetableResourceType
@@ -553,7 +690,10 @@ public sealed record TimetableData(
     IReadOnlyList<TimetableSlotDto> Slots,
     IReadOnlyList<TimetableEntryDto> Entries,
     IReadOnlyList<FlexibleCourseDto> FlexibleCourses,
-    IReadOnlyList<TimetableEntryDto> ExamEntries);
+    IReadOnlyList<TimetableEntryDto> ExamEntries)
+{
+    public IReadOnlyList<TimetableEntryDto> ExperimentEntries { get; init; } = [];
+}
 
 public sealed record TimetableTermDto(
     Guid Id,
@@ -616,7 +756,13 @@ public sealed record TimetableEntryDto(
     bool IsExam = false,
     string? ExamPlanName = null,
     DateOnly? ExamDate = null,
-    DateTime UpdatedAt = default);
+    DateTime UpdatedAt = default,
+    bool IsExperiment = false,
+    Guid? ExperimentProjectId = null,
+    string? ExperimentProjectCode = null,
+    string? ExperimentProjectName = null,
+    DateOnly? ExperimentDate = null,
+    ExperimentArrangementMode? ExperimentArrangementMode = null);
 
 public sealed record FlexibleCourseDto(
     Guid Id,

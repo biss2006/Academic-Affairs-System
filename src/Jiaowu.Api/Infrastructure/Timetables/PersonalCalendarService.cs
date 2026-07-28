@@ -115,6 +115,7 @@ public sealed class PersonalCalendarService(
 
             AddScheduledCourses(builder, timetable);
             AddExamEntries(builder, timetable, teacher is not null);
+            AddExperimentEntries(builder, timetable);
             AddFlexibleCourseReminders(builder, timetable);
         }
 
@@ -243,6 +244,46 @@ public sealed class PersonalCalendarService(
                     course.Notes),
                 "灵活课程",
                 course.UpdatedAt);
+        }
+    }
+
+    private static void AddExperimentEntries(
+        IcsBuilder builder,
+        TimetableData timetable)
+    {
+        var slots = timetable.Slots.ToDictionary(x => x.PeriodNumber);
+        foreach (var entry in timetable.ExperimentEntries)
+        {
+            if (entry.ExperimentDate is not DateOnly experimentDate ||
+                !slots.TryGetValue(entry.StartPeriod, out var startSlot) ||
+                !slots.TryGetValue(
+                    entry.StartPeriod + entry.PeriodCount - 1,
+                    out var endSlot))
+                continue;
+
+            var arrangement = entry.ExperimentArrangementMode switch
+            {
+                ExperimentArrangementMode.Centralized => "集中安排",
+                ExperimentArrangementMode.SelfScheduled => "自主预约",
+                _ => "实验安排"
+            };
+            builder.AddTimedEvent(
+                $"experiment-{entry.Id:N}@jiaowu",
+                $"[实验] {entry.ExperimentProjectName ?? entry.CourseName}",
+                ToUtc(experimentDate, startSlot.StartsAt),
+                ToUtc(experimentDate, endSlot.EndsAt),
+                JoinLocation(
+                    entry.CampusName,
+                    entry.BuildingName,
+                    entry.ClassroomName),
+                JoinDescription(
+                    $"{entry.ExperimentProjectCode} · {arrangement}",
+                    entry.CourseName,
+                    entry.TaskName,
+                    $"教师：{string.Join('、', entry.TeacherNames)}",
+                    entry.Notes),
+                "实验",
+                entry.UpdatedAt);
         }
     }
 
