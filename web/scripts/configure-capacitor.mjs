@@ -1,4 +1,11 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -12,17 +19,36 @@ function updateFile(path, update) {
   return true
 }
 
+function copyTemplateTree(source, destination) {
+  if (!existsSync(source)) {
+    throw new Error(`缺少原生模板目录：${source}`)
+  }
+  mkdirSync(destination, { recursive: true })
+  for (const entry of readdirSync(source, { withFileTypes: true })) {
+    const sourcePath = resolve(source, entry.name)
+    const destinationPath = resolve(destination, entry.name)
+    if (entry.isDirectory()) copyTemplateTree(sourcePath, destinationPath)
+    else copyFileSync(sourcePath, destinationPath)
+  }
+}
+
 function configureAndroid() {
+  const androidRoot = resolve(webRoot, 'android')
   const variablesPath = resolve(webRoot, 'android', 'variables.gradle')
+  const templateRoot = resolve(webRoot, 'native', 'android')
   const manifestPath = resolve(
-    webRoot,
-    'android',
+    androidRoot,
     'app',
     'src',
     'main',
     'AndroidManifest.xml',
   )
-  if (!existsSync(variablesPath) || !existsSync(manifestPath)) return false
+  if (!existsSync(variablesPath)) return false
+
+  copyTemplateTree(templateRoot, androidRoot)
+  if (!existsSync(manifestPath)) {
+    throw new Error('Android 原生模板未生成 AndroidManifest.xml。')
+  }
 
   updateFile(variablesPath, content => {
     if (!/minSdkVersion\s*=\s*\d+/.test(content)) {
@@ -78,4 +104,4 @@ if (!configuredPlatforms.length) {
   throw new Error('尚未生成 Capacitor 原生工程，请先运行 npx cap add android 或 ios。')
 }
 
-console.log(`已配置 ${configuredPlatforms.join('、')} 的扫码和定位权限。`)
+console.log(`已配置 ${configuredPlatforms.join('、')} 的扫码、定位和原生桌面体验。`)

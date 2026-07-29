@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">明序教务</string>
+    <string name="title_activity_main">明序教务</string>
+    <string name="package_name">edu.mingxu.jiaowu</string>
+    <string name="custom_url_scheme">edu.mingxu.jiaowu</string>
+    <string name="shortcut_timetable_short">我的课表</string>
+    <string name="shortcut_timetable_long">查看我的今日课表</string>
+    <string name="shortcut_exams_short">考试安排</string>
+    <string name="shortcut_exams_long">查看近期考试安排</string>
+    <string name="shortcut_attendance_short">课堂签到</string>
+    <string name="shortcut_attendance_long">扫码、定位或发起签到</string>
+    <string name="shortcut_notifications_short">消息中心</string>
+    <string name="shortcut_notifications_long">查看教务通知和待办</string>
+    <string name="widget_schedule_name">明序今日课表</string>
+    <string name="widget_exam_name">明序近期考试</string>
+</resources>

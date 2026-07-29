@@ -24,6 +24,7 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = data.user
     localStorage.setItem('jiaowu_token', data.token)
     localStorage.setItem('jiaowu_user', JSON.stringify(data.user))
+    window.dispatchEvent(new Event('mingxu-auth-changed'))
   }
 
   async function refresh() {
@@ -38,6 +39,7 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = null
     localStorage.removeItem('jiaowu_token')
     localStorage.removeItem('jiaowu_user')
+    window.dispatchEvent(new Event('mingxu-auth-changed'))
   }
 
   return { token, user, isLoggedIn, isSuperAdmin, login, refresh, logout }
