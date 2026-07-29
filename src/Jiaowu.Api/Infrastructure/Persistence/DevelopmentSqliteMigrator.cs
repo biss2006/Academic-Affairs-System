@@ -74,6 +74,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20260728_39_experiment_management";
     private const string ExperimentGradeManagementMigration =
         "20260728_40_experiment_grade_management";
+    private const string AppUpdateReleasesMigration =
+        "20260729_41_app_update_releases";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -570,6 +572,10 @@ public sealed class DevelopmentSqliteMigrator(
                 .Concat(experimentGradeSheetsExist
                     ? []
                     : ExperimentGradeManagementStatements),
+            cancellationToken);
+        await ApplyMigrationAsync(
+            AppUpdateReleasesMigration,
+            AppUpdateReleasesStatements,
             cancellationToken);
     }
 
@@ -2039,6 +2045,46 @@ public sealed class DevelopmentSqliteMigrator(
         """
         CREATE INDEX IF NOT EXISTS "IX_AttendanceCheckInAttempts_IpAddress_CreatedAt"
             ON "AttendanceCheckInAttempts" ("IpAddress", "CreatedAt");
+        """
+    ];
+
+    private static readonly string[] AppUpdateReleasesStatements =
+    [
+        """
+        CREATE TABLE IF NOT EXISTS "AppUpdateReleases" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_AppUpdateReleases" PRIMARY KEY,
+            "Platform" TEXT NOT NULL,
+            "Channel" TEXT NOT NULL,
+            "Version" TEXT NOT NULL,
+            "NativeVersion" TEXT NOT NULL,
+            "Status" TEXT NOT NULL,
+            "ReleaseNotes" TEXT NULL,
+            "FileName" TEXT NOT NULL,
+            "FileSize" INTEGER NOT NULL,
+            "Sha256" TEXT NOT NULL,
+            "BundleContent" BLOB NOT NULL,
+            "CreatedByUserName" TEXT NOT NULL,
+            "PublishedByUserName" TEXT NULL,
+            "PublishedAt" TEXT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL
+        );
+        """,
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS
+            "IX_AppUpdateReleases_Platform_Channel_NativeVersion_Version"
+            ON "AppUpdateReleases"
+                ("Platform", "Channel", "NativeVersion", "Version");
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS
+            "IX_AppUpdateReleases_Platform_Channel_NativeVersion_Status"
+            ON "AppUpdateReleases"
+                ("Platform", "Channel", "NativeVersion", "Status");
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS "IX_AppUpdateReleases_CreatedAt"
+            ON "AppUpdateReleases" ("CreatedAt");
         """
     ];
 
