@@ -94,6 +94,36 @@ public sealed class StatisticsControllerTests
         Assert.Equal(2, cache.SourceCalls);
     }
 
+    [Fact]
+    public async Task Course_summary_keeps_request_scope_when_cache_factory_loses_http_context()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        var college = new College { Code = "C01", Name = "第一学院" };
+        var category = new CourseCategory { Code = "CAT", Name = "测试分类" };
+        db.AddRange(college, category, CreateCourse("C001", college, category));
+        await db.SaveChangesAsync();
+
+        var scope = new MutableDataScope(college.Id);
+        var cache = new RecordingCache(() => scope.LoseHttpContext());
+        var controller = new StatisticsController(db, scope, cache);
+
+        var result = await controller.GetCourseSummary(
+            college.Id,
+            null,
+            null,
+            CancellationToken.None);
+
+        Assert.Equal(1, TotalCourses(result));
+        Assert.Equal(1, cache.SourceCalls);
+    }
+
     private static int TotalCourses(ActionResult<object> result)
     {
         var json = Assert.IsType<JsonElement>(result.Value);
@@ -117,7 +147,7 @@ public sealed class StatisticsControllerTests
             AssessmentMethod = AssessmentMethod.Examination
         };
 
-    private sealed class RecordingCache : IAppCache
+    private sealed class RecordingCache(Action? beforeFactory = null) : IAppCache
     {
         private readonly Dictionary<string, object> values = [];
 
@@ -137,6 +167,7 @@ public sealed class StatisticsControllerTests
 
             SourceCalls++;
             Tags.Add(tags.ToArray());
+            beforeFactory?.Invoke();
             var loaded = await factory(cancellationToken);
             values[key] = loaded!;
             return loaded;
@@ -156,5 +187,30 @@ public sealed class StatisticsControllerTests
             collegeId,
             DataScope.College,
             new HashSet<string> { SystemRoles.CollegeAdmin });
+    }
+
+    private sealed class MutableDataScope(Guid collegeId) : ICurrentUserDataScope
+    {
+        private CurrentUserScope current = CreateCollegeScope(collegeId);
+
+        public CurrentUserScope Current => current;
+
+        public void LoseHttpContext()
+        {
+            current = new CurrentUserScope(
+                Guid.Empty,
+                null,
+                null,
+                DataScope.Self,
+                new HashSet<string>());
+        }
+
+        private static CurrentUserScope CreateCollegeScope(Guid value) =>
+            new(
+                Guid.NewGuid(),
+                "学院管理员",
+                value,
+                DataScope.College,
+                new HashSet<string> { SystemRoles.CollegeAdmin });
     }
 }
