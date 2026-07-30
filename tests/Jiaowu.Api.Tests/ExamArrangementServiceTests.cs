@@ -1,6 +1,7 @@
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Exams;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Timetables;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -55,6 +56,48 @@ public sealed class ExamArrangementServiceTests
         Assert.Contains("1个教学班场次处理完成", result.Message);
         Assert.Contains("1名监考教师", result.Message);
         Assert.Contains("程序设计", result.Message);
+
+        plan = await db.ExamPlans.SingleAsync(x => x.Id == plan.Id);
+        plan.Status = ExamPlanStatus.Published;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var timetableService = new TimetableDataService(db);
+        var classroomTimetable = await timetableService.BuildAsync(
+            TimetableResourceType.Classroom,
+            seed.LargeClassroom.Id,
+            seed.Term.Id,
+            null,
+            false,
+            null,
+            null,
+            CancellationToken.None);
+        var unrelatedClassroomTimetable = await timetableService.BuildAsync(
+            TimetableResourceType.Classroom,
+            seed.SmallClassroom.Id,
+            seed.Term.Id,
+            null,
+            false,
+            null,
+            null,
+            CancellationToken.None);
+        var invigilatorTimetable = await timetableService.BuildAsync(
+            TimetableResourceType.Teacher,
+            room.Invigilators.Single().TeacherId,
+            seed.Term.Id,
+            null,
+            false,
+            null,
+            null,
+            CancellationToken.None);
+
+        Assert.Equal(
+            "程序设计",
+            Assert.Single(classroomTimetable!.ExamEntries).CourseName);
+        Assert.Empty(unrelatedClassroomTimetable!.ExamEntries);
+        Assert.Contains(
+            "监考：监考教师",
+            Assert.Single(invigilatorTimetable!.ExamEntries).TeacherNames);
     }
 
     [Fact]
