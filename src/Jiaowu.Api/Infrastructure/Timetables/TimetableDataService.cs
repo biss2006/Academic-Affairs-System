@@ -28,6 +28,7 @@ public sealed class TimetableDataService(AppDbContext db)
             allowUnpublishedPlan,
             cancellationToken);
         var slots = await db.ScheduleTimeSlots.AsNoTracking()
+            .TagWith("Timetable.LoadTimeSlots")
             .Where(x => x.AcademicTermId == term.Id && x.IsEnabled)
             .OrderBy(x => x.PeriodNumber)
             .Select(x => new TimetableSlotDto(
@@ -76,6 +77,7 @@ public sealed class TimetableDataService(AppDbContext db)
             }
 
             entries = await source
+                .TagWith("Timetable.LoadScheduleEntries")
                 .OrderBy(x => x.DayOfWeek)
                 .ThenBy(x => x.StartPeriod)
                 .ThenBy(x => x.TeachingTask!.Course!.Code)
@@ -283,6 +285,7 @@ public sealed class TimetableDataService(AppDbContext db)
         }
 
         return await source
+            .TagWith("Timetable.LoadFlexibleCourses")
             .OrderBy(x => x.Course!.Code)
             .ThenBy(x => x.TaskNumber)
             .Select(x => new FlexibleCourseDto(
@@ -326,6 +329,7 @@ public sealed class TimetableDataService(AppDbContext db)
             legacyQuery, resourceType, resourceId, studentId);
 
         var legacySessions = await legacyQuery
+            .TagWith("Timetable.LoadLegacyExamEntries")
             .OrderBy(x => x.ExamDate)
             .ThenBy(x => x.StartPeriod)
             .Select(x => new ExamSessionProjection(
@@ -416,6 +420,7 @@ public sealed class TimetableDataService(AppDbContext db)
             db,
             studentId.Value);
         var sessions = await db.ExperimentSessions.AsNoTracking()
+            .TagWith("Timetable.LoadExperimentEntries")
             .AsSplitQuery()
             .Where(x =>
                 x.ExperimentProject!.TeachingTask!.AcademicTermId == term.Id &&
