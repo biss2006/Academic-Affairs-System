@@ -8,6 +8,7 @@ import {
 import { ElMessage, ElMessageBox } from 'element-plus'
 import http, { apiErrorMessage } from '../api/http'
 import AppUpdateManagementPanel from '../components/AppUpdateManagementPanel.vue'
+import PerformanceReportPanel from '../components/PerformanceReportPanel.vue'
 
 type HealthStatus = 'healthy' | 'warning' | 'unhealthy'
 
@@ -405,6 +406,8 @@ onMounted(refreshAll)
         </article>
       </div>
     </section>
+
+    <PerformanceReportPanel />
 
     <section class="console-split">
       <article class="alerts-panel">

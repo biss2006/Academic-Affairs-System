@@ -7,6 +7,7 @@ using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.BackgroundJobs;
 using Jiaowu.Api.Infrastructure.Caching;
 using Jiaowu.Api.Infrastructure.Operations;
+using Jiaowu.Api.Infrastructure.Observability;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
@@ -201,6 +202,7 @@ public sealed class OperationsControllerTests
 
             var services = new ServiceCollection()
                 .AddLogging()
+                .AddMemoryCache()
                 .BuildServiceProvider();
             var logger = services.GetRequiredService<
                 ILogger<DatabaseBackupService>>();
@@ -224,10 +226,19 @@ public sealed class OperationsControllerTests
                 configuration,
                 environment,
                 logger);
+            var performance = new PerformanceReportService(
+                new HttpClient(),
+                services.GetRequiredService<
+                    Microsoft.Extensions.Caching.Memory.IMemoryCache>(),
+                new PerformanceReportingOptions(),
+                new ObservabilityOptions(),
+                services.GetRequiredService<
+                    ILogger<PerformanceReportService>>());
             var controller = new OperationsController(
                 db,
                 health,
                 backups,
+                performance,
                 operationsOptions);
             return new OperationsFixture(services, db, controller, backups);
         }
