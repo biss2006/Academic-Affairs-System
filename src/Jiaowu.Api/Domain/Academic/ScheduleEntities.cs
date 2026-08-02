@@ -20,6 +20,7 @@ public sealed class ScheduleEntry : EntityBase
     public SchedulePlan? SchedulePlan { get; set; }
     public Guid TeachingTaskId { get; set; }
     public TeachingTask? TeachingTask { get; set; }
+    public ScheduleEntryKind Kind { get; set; } = ScheduleEntryKind.Lecture;
     public Guid? ClassroomId { get; set; }
     public Classroom? Classroom { get; set; }
     public int DayOfWeek { get; set; }
@@ -128,4 +129,10 @@ public enum WeekPattern
     All = 1,
     Odd = 2,
     Even = 3
+}
+
+public enum ScheduleEntryKind
+{
+    Lecture = 1,
+    Experiment = 2
 }

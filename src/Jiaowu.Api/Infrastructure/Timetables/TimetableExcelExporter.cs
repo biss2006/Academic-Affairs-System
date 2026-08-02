@@ -173,7 +173,7 @@ public static class TimetableExcelExporter
               $"{Location(entry)}\n" +
               $"{entry.ExamDate:yyyy-MM-dd} · 第 {entry.StartPeriod}-" +
               $"{entry.StartPeriod + entry.PeriodCount - 1} 节"
-            : $"{entry.CourseName}\n" +
+            : $"{(entry.Kind == Domain.Academic.ScheduleEntryKind.Experiment ? "【实验课】" : "")}{entry.CourseName}\n" +
               $"{string.Join('、', entry.TeacherNames)}\n" +
               $"{Location(entry)}\n" +
               $"{entry.StartWeek}-{entry.EndWeek} 周";

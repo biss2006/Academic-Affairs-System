@@ -502,6 +502,8 @@ button { cursor: pointer; }
 .cell-add { margin: auto; color: transparent; font-size: 9px; }
 .timetable-cell.editable:hover .cell-add { color: #a0a8b4; }
 .schedule-card { min-width: 0; padding: 8px 9px; display: grid; gap: 4px; position: relative; border-left: 3px solid #45bcae; color: #eaf2ff; background: linear-gradient(130deg, #263f80, #1a2e64); box-shadow: 0 4px 10px rgba(24,40,83,.12); cursor: pointer; }
+.schedule-card.experiment { border-left-color: #f2b84b; background: linear-gradient(130deg, #705022, #4d3518); }
+.schedule-card.experiment span { color: #ffd88a; }
 .schedule-card.readonly { cursor: default; }
 .schedule-card span { padding-right: 16px; color: #74d5c8; font: 700 8px/1.2 Consolas, monospace; letter-spacing: .04em; }
 .schedule-card b { overflow: hidden; font-size: 11px; white-space: nowrap; text-overflow: ellipsis; }

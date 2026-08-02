@@ -13,7 +13,7 @@ namespace Jiaowu.Api.Tests;
 public sealed class SchedulesControllerTests
 {
     [Fact]
-    public async Task Manual_entry_rejects_hours_reserved_for_experiments()
+    public async Task Manual_entry_adds_experiment_hours_to_regular_schedule()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
@@ -33,6 +33,21 @@ public sealed class SchedulesControllerTests
             EndDate = new DateOnly(2027, 1, 17)
         };
         var college = new College { Code = "LAB", Name = "实验学院" };
+        var campus = new Campus { Code = "LAB-CAMPUS", Name = "实验校区" };
+        var building = new Building
+        {
+            Code = "LAB-BUILDING",
+            Name = "实验楼",
+            Campus = campus
+        };
+        var laboratory = new Classroom
+        {
+            Code = "LAB-201",
+            Name = "实验室 201",
+            Building = building,
+            Capacity = 40,
+            RoomType = "实验室"
+        };
         var course = new Course
         {
             Code = "LAB-01",
@@ -71,7 +86,7 @@ public sealed class SchedulesControllerTests
             EndWeek = 16,
             WeekPattern = WeekPattern.All
         });
-        db.AddRange(term, college, course, task, plan);
+        db.AddRange(term, college, campus, building, laboratory, course, task, plan);
         db.ScheduleTimeSlots.AddRange(
             new ScheduleTimeSlot
             {
@@ -102,22 +117,22 @@ public sealed class SchedulesControllerTests
             plan.Id,
             new ScheduleEntryRequest(
                 task.Id,
-                null,
+                laboratory.Id,
                 2,
-                2,
+                1,
                 1,
                 1,
                 16,
                 WeekPattern.All,
-                null),
+                null,
+                ScheduleEntryKind.Experiment),
             CancellationToken.None);
 
-        var problem = Assert.IsType<ObjectResult>(result);
-        var details = Assert.IsType<ValidationProblemDetails>(problem.Value);
-        Assert.Contains(
-            "实践学时请在实验管理中安排",
-            details.Detail);
-        Assert.Single(await db.ScheduleEntries.ToListAsync());
+        Assert.IsType<CreatedResult>(result);
+        var entries = await db.ScheduleEntries.OrderBy(x => x.Kind).ToListAsync();
+        Assert.Equal(2, entries.Count);
+        Assert.Equal(ScheduleEntryKind.Experiment, entries[1].Kind);
+        Assert.Equal(laboratory.Id, entries[1].ClassroomId);
     }
 
     [Fact]

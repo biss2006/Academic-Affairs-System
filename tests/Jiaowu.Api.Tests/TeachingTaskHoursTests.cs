@@ -32,7 +32,7 @@ public sealed class TeachingTaskHoursTests
     }
 
     [Fact]
-    public void Standard_schedule_excludes_practice_hours()
+    public void Standard_schedule_includes_theory_and_experiment_hours()
     {
         var course = new Course
         {
@@ -52,12 +52,12 @@ public sealed class TeachingTaskHoursTests
             16,
             out var weeklyHours));
         Assert.Equal(3, weeklyHours);
-        Assert.Null(TeachingTaskHours.Validate(course, 1, 16, 3));
+        Assert.Null(TeachingTaskHours.Validate(course, 1, 16, 4));
 
-        var result = TeachingTaskHours.Validate(course, 1, 16, 4);
+        var result = TeachingTaskHours.Validate(course, 1, 16, 3);
         Assert.NotNull(result);
-        Assert.Contains("普通课表应安排 48 学时", result);
-        Assert.Contains("实践学时 16", result);
+        Assert.Contains("理论课和实验课均应进入课表", result);
+        Assert.Contains("共 48 学时", result);
     }
 
     [Fact]
@@ -79,8 +79,6 @@ public sealed class TeachingTaskHoursTests
             16,
             1,
             TeachingTaskSchedulingMode.Flexible));
-        Assert.Contains(
-            "无需进入普通课表",
-            TeachingTaskHours.Validate(course, 1, 16, 1)!);
+        Assert.Null(TeachingTaskHours.Validate(course, 1, 16, 1));
     }
 }

@@ -76,6 +76,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20260728_40_experiment_grade_management";
     private const string AppUpdateReleasesMigration =
         "20260729_41_app_update_releases";
+    private const string IntegratedExperimentSchedulingMigration =
+        "20260802_42_integrated_experiment_scheduling";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -576,6 +578,20 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             AppUpdateReleasesMigration,
             AppUpdateReleasesStatements,
+            cancellationToken);
+        var scheduleEntryKindExists = await db.Database
+            .SqlQueryRaw<int>(
+                """
+                SELECT COUNT(*) AS "Value"
+                FROM pragma_table_info('ScheduleEntries')
+                WHERE name = 'Kind'
+                """)
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            IntegratedExperimentSchedulingMigration,
+            scheduleEntryKindExists
+                ? []
+                : IntegratedExperimentSchedulingStatements,
             cancellationToken);
     }
 
@@ -2712,6 +2728,14 @@ public sealed class DevelopmentSqliteMigrator(
         """
         CREATE INDEX "IX_ExperimentGradeItemScores_ExperimentGradeItemId"
         ON "ExperimentGradeItemScores" ("ExperimentGradeItemId");
+        """
+    ];
+
+    private static readonly string[] IntegratedExperimentSchedulingStatements =
+    [
+        """
+        ALTER TABLE "ScheduleEntries"
+        ADD COLUMN "Kind" INTEGER NOT NULL DEFAULT 1;
         """
     ];
 }
