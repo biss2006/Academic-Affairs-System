@@ -151,6 +151,46 @@ public sealed class ExamArrangementServiceTests
         Assert.Equal(6, await db.ExamSeats.CountAsync());
         Assert.Contains("2个教学班混排至2个考场", result.Message);
         Assert.Contains("自动包含同组1个场次", result.Message);
+
+        plan = await db.ExamPlans.SingleAsync(x => x.Id == plan.Id);
+        plan.Status = ExamPlanStatus.Published;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var student = await db.Students.AsNoTracking()
+            .OrderBy(x => x.StudentNumber)
+            .FirstAsync();
+        var timetableService = new TimetableDataService(db);
+        var classTimetable = await timetableService.BuildAsync(
+            TimetableResourceType.Class,
+            student.AdministrativeClassId,
+            seed.Term.Id,
+            null,
+            false,
+            null,
+            null,
+            CancellationToken.None);
+        var studentTimetable = await timetableService.BuildAsync(
+            TimetableResourceType.Class,
+            student.AdministrativeClassId,
+            seed.Term.Id,
+            null,
+            false,
+            student.Id,
+            new TimetableStudentDto(student.StudentNumber, student.Name),
+            CancellationToken.None);
+
+        var classExam = Assert.Single(classTimetable!.ExamEntries);
+        Assert.Equal(first.Id, classExam.Id);
+        Assert.Equal(2, classExam.ExamRoomCount);
+        Assert.Equal("分散至 2 个考场", classExam.ClassroomName);
+        Assert.DoesNotContain("监考：", classExam.TeacherNames);
+
+        var studentExam = Assert.Single(studentTimetable!.ExamEntries);
+        Assert.Equal(1, studentExam.ExamRoomCount);
+        Assert.Contains(
+            studentExam.ClassroomName,
+            new[] { seed.LargeClassroom.Name, seed.SmallClassroom.Name });
     }
 
     [Fact]

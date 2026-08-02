@@ -1117,7 +1117,11 @@ onMounted(async () => {
                 第 {{ entry.startWeek }} 周 ·
                 第 {{ entry.startPeriod }}—{{ entry.startPeriod + entry.periodCount - 1 }} 节
               </small>
-              <small>{{ entry.teacherNames.join('、') || '监考教师待定' }}</small>
+              <small v-if="entry.examRoomCount > 1">
+                任课教师：{{ entry.teacherNames.join('、') || '待定' }} ·
+                学生登录后可查看本人考场及监考教师
+              </small>
+              <small v-else>{{ entry.teacherNames.join('、') || '监考教师待定' }}</small>
             </div>
           </article>
         </div>

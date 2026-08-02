@@ -341,6 +341,7 @@ public sealed class TimetableDataService(AppDbContext db)
             .ThenBy(x => x.StartPeriod)
             .Select(x => new ExamSessionProjection(
                 x.Id,
+                x.Id,
                 x.TeachingTaskId,
                 x.TeachingTask!.TaskNumber,
                 x.TeachingTask.Name,
@@ -384,6 +385,7 @@ public sealed class TimetableDataService(AppDbContext db)
             .ThenBy(link => link.ExamRoom!.StartPeriod)
             .ThenBy(link => link.ExamSession!.TeachingTask!.Course!.Code)
             .Select(link => new ExamSessionProjection(
+                link.ExamSessionId,
                 link.ExamRoomId,
                 link.ExamSession!.TeachingTaskId,
                 link.ExamSession.TeachingTask!.TaskNumber,
@@ -408,8 +410,17 @@ public sealed class TimetableDataService(AppDbContext db)
                 link.ExamRoom.UpdatedAt))
             .ToListAsync(cancellationToken);
 
-        result.AddRange(mixedSessions.Select(x =>
-            MapToEntryDto(x, slotLookup)));
+        if (resourceType == TimetableResourceType.Class && !studentId.HasValue)
+        {
+            result.AddRange(mixedSessions
+                .GroupBy(x => x.ExamSessionId)
+                .Select(group => MapClassExamEntryDto(group, slotLookup)));
+        }
+        else
+        {
+            result.AddRange(mixedSessions.Select(x =>
+                MapToEntryDto(x, slotLookup)));
+        }
 
         return result;
     }
@@ -545,10 +556,9 @@ public sealed class TimetableDataService(AppDbContext db)
                 if (studentId.HasValue)
                 {
                     return source.Where(link =>
-                        link.ExamSession!.TeachingTask!.Classes.Any(c =>
-                            c.AdministrativeClassId == resourceId) ||
                         link.ExamRoom!.Seats.Any(s =>
-                            s.StudentId == studentId.Value));
+                            s.StudentId == studentId.Value &&
+                            s.ExamSessionId == link.ExamSessionId));
                 }
                 return source.Where(link =>
                     link.ExamSession!.TeachingTask!.Classes.Any(c =>
@@ -604,7 +614,7 @@ public sealed class TimetableDataService(AppDbContext db)
                 new[] { "监考：" + string.Join("、", x.InvigilatorNames) })
             : x.TeacherNames;
         return new TimetableEntryDto(
-            x.Id,
+            x.ExamRoomId,
             x.TeachingTaskId,
             x.TaskNumber,
             x.TaskName,
@@ -627,8 +637,42 @@ public sealed class TimetableDataService(AppDbContext db)
             x.UpdatedAt);
     }
 
+    private static TimetableEntryDto MapClassExamEntryDto(
+        IEnumerable<ExamSessionProjection> sessions,
+        IReadOnlyDictionary<int, TimetableSlotDto> slotLookup)
+    {
+        var rooms = sessions.ToList();
+        var first = rooms[0];
+        var roomCount = rooms
+            .Select(x => x.ExamRoomId)
+            .Distinct()
+            .Count();
+        var buildingNames = rooms
+            .Select(x => x.BuildingName)
+            .Distinct()
+            .ToList();
+        var campusNames = rooms
+            .Select(x => x.CampusName)
+            .Distinct()
+            .ToList();
+        var entry = MapToEntryDto(first, slotLookup);
+        return entry with
+        {
+            Id = first.ExamSessionId,
+            TeacherNames = first.TeacherNames,
+            ClassroomName = roomCount == 1
+                ? first.ClassroomName
+                : $"分散至 {roomCount} 个考场",
+            BuildingName = buildingNames.Count == 1 ? buildingNames[0] : null,
+            CampusName = campusNames.Count == 1 ? campusNames[0] : null,
+            UpdatedAt = rooms.Max(x => x.UpdatedAt),
+            ExamRoomCount = roomCount
+        };
+    }
+
     private sealed record ExamSessionProjection(
-        Guid Id,
+        Guid ExamSessionId,
+        Guid ExamRoomId,
         Guid TeachingTaskId,
         string TaskNumber,
         string TaskName,
@@ -759,7 +803,8 @@ public sealed record TimetableEntryDto(
     string? ExperimentProjectName = null,
     DateOnly? ExperimentDate = null,
     ExperimentArrangementMode? ExperimentArrangementMode = null,
-    ScheduleEntryKind Kind = ScheduleEntryKind.Lecture);
+    ScheduleEntryKind Kind = ScheduleEntryKind.Lecture,
+    int ExamRoomCount = 1);
 
 public sealed record FlexibleCourseDto(
     Guid Id,
