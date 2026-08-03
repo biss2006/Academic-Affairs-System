@@ -14,6 +14,18 @@ const router = createRouter({
       meta: { public: true },
     },
     {
+      path: '/sso/callback',
+      name: 'sso-callback',
+      component: () => import('../views/SsoCallbackView.vue'),
+      meta: { public: true },
+    },
+    {
+      path: '/sso/bind',
+      name: 'sso-bind',
+      component: () => import('../views/SsoBindView.vue'),
+      meta: { public: true },
+    },
+    {
       path: '/timetable',
       name: 'public-timetable',
       component: () => import('../views/TimetableView.vue'),
