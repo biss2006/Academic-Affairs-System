@@ -20,7 +20,7 @@ namespace Jiaowu.Api.Controllers;
 [Route("api/auth/sso")]
 public sealed class SsoController(
     UserManager<ApplicationUser> userManager,
-    ITokenService tokenService,
+    IAuthSessionService authSessionService,
     IDistributedCache cache,
     IOptions<SsoOptions> options) : ControllerBase
 {
@@ -162,15 +162,14 @@ public sealed class SsoController(
                 StatusCodes.Status401Unauthorized);
 
         var roles = await userManager.GetRolesAsync(user);
-        return new LoginResponse(
-            tokenService.Create(user, roles),
-            new CurrentUserResponse(
-                user.Id,
-                user.UserName!,
-                user.DisplayName,
-                roles,
-                user.CollegeId,
-                EffectiveDataScopeResolver.Resolve(roles).ToString()));
+        var session = await authSessionService.CreateAsync(
+            user,
+            roles,
+            request.IsNativeApp
+                ? AuthenticationClientType.App
+                : AuthenticationClientType.Web,
+            cancellationToken);
+        return AuthController.CreateLoginResponse(session);
     }
 
     [EnableRateLimiting("public-auth")]
@@ -254,15 +253,14 @@ public sealed class SsoController(
 
         await cache.RemoveAsync(BindingCacheKey(request.Code), cancellationToken);
         var roles = await userManager.GetRolesAsync(user);
-        return new LoginResponse(
-            tokenService.Create(user, roles),
-            new CurrentUserResponse(
-                user.Id,
-                user.UserName!,
-                user.DisplayName,
-                roles,
-                user.CollegeId,
-                EffectiveDataScopeResolver.Resolve(roles).ToString()));
+        var session = await authSessionService.CreateAsync(
+            user,
+            roles,
+            request.IsNativeApp
+                ? AuthenticationClientType.App
+                : AuthenticationClientType.Web,
+            cancellationToken);
+        return AuthController.CreateLoginResponse(session);
     }
 
     internal static string NormalizeReturnUrl(string? returnUrl) =>
@@ -325,7 +323,8 @@ public sealed class SsoController(
 public sealed record SsoSettingsResponse(bool Enabled, string DisplayName);
 
 public sealed record SsoExchangeRequest(
-    [Required, MinLength(20), MaxLength(200)] string Code);
+    [Required, MinLength(20), MaxLength(200)] string Code,
+    bool IsNativeApp = false);
 
 public sealed record SsoBindingInfoResponse(
     string ProviderDisplayName,
@@ -334,6 +333,7 @@ public sealed record SsoBindingInfoResponse(
 public sealed record SsoBindRequest(
     [Required, MinLength(20), MaxLength(200)] string Code,
     [Required, MaxLength(100)] string UserName,
-    [Required, MaxLength(100)] string Password);
+    [Required, MaxLength(100)] string Password,
+    bool IsNativeApp = false);
 
 internal sealed record SsoBindingTicket(string Subject, string ExternalUserName);
