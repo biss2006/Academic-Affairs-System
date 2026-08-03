@@ -54,6 +54,11 @@ const router = createRouter({
           component: () => import('../views/DashboardView.vue'),
         },
         {
+          path: 'account',
+          name: 'account',
+          component: () => import('../views/AccountView.vue'),
+        },
+        {
           path: 'base-data',
           redirect: '/base-data/organization',
         },

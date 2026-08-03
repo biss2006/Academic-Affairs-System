@@ -13,6 +13,7 @@ public sealed class SsoOptions
     public bool RequireHttpsMetadata { get; set; } = true;
     public bool LinkExistingUsersByUserName { get; set; } = true;
     public string FrontendBaseUrl { get; set; } = string.Empty;
+    public string CallbackUrl { get; set; } = string.Empty;
 }
 
 public static class SsoAuthSchemes
