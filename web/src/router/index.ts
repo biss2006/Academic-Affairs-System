@@ -59,6 +59,12 @@ const router = createRouter({
           component: () => import('../views/AccountView.vue'),
         },
         {
+          path: 'my-profile',
+          name: 'my-profile',
+          component: () => import('../views/StudentProfileView.vue'),
+          meta: { roles: ['Student'] },
+        },
+        {
           path: 'base-data',
           redirect: '/base-data/organization',
         },

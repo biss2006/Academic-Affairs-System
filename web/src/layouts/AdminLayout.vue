@@ -213,6 +213,10 @@ const navigationGroups = computed<NavigationGroup[]>(() => [
     label: '学籍管理',
     items: [
       ...whenVisible(
+        isStudent.value,
+        { path: '/my-profile', label: '个人信息' },
+      ),
+      ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Student']),
         { path: '/student-status-changes', label: isStudent.value ? '学籍异动' : '异动审核' },
       ),
