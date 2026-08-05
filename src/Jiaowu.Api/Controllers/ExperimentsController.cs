@@ -313,9 +313,8 @@ public sealed class ExperimentsController(
 
         var tasks = await AccessibleTeachingTasks().AsNoTracking()
             .Include(x => x.AcademicTerm)
-            .Where(x =>
-                taskIds.Contains(x.Id) &&
-                x.Status == TeachingTaskStatus.Published)
+            .WhereIn(taskIds, x => x.Id)
+            .Where(x => x.Status == TeachingTaskStatus.Published)
             .OrderBy(x => x.TaskNumber)
             .ToListAsync(cancellationToken);
         if (tasks.Count != taskIds.Count)
@@ -329,9 +328,8 @@ public sealed class ExperimentsController(
 
         var code = request.Code.Trim();
         var conflictingTaskNumbers = await db.ExperimentProjects.AsNoTracking()
-            .Where(x =>
-                taskIds.Contains(x.TeachingTaskId) &&
-                x.Code == code)
+            .WhereIn(taskIds, x => x.TeachingTaskId)
+            .Where(x => x.Code == code)
             .Select(x => x.TeachingTask!.TaskNumber)
             .OrderBy(x => x)
             .ToListAsync(cancellationToken);
