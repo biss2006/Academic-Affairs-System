@@ -574,7 +574,7 @@ public sealed class ExperimentsController(
                 var projects = await ScopedProjects()
                     .Include(x => x.TeachingTask)
                     .ThenInclude(x => x!.AcademicTerm)
-                    .Where(x => projectIds.Contains(x.Id))
+                    .WhereIn(projectIds, x => x.Id)
                     .ToDictionaryAsync(x => x.Id, cancellationToken);
                 if (projects.Count != projectIds.Count)
                     return ValidationProblem(
