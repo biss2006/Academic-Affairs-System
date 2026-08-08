@@ -82,7 +82,6 @@ onMounted(async () => {
           <span v-if="[3, 8, 9, 14, 18].includes(item)">教学</span>
         </div>
       </div>
-      <p class="story-foot">第一阶段 · 基础管理工作台</p>
     </section>
 
     <section class="login-panel">

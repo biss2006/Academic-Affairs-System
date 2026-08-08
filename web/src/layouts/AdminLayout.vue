@@ -363,10 +363,6 @@ onMounted(() => {
             </el-sub-menu>
           </template>
         </el-menu>
-        <div class="navigation-status">
-          <span>CORE SYSTEM</span>
-          <b>核心业务已就绪</b>
-        </div>
       </nav>
     </header>
 
@@ -414,10 +410,6 @@ onMounted(() => {
         </template>
       </el-menu>
 
-      <div class="phase-note">
-        <span>第一阶段 · 核心可用版</span>
-        <p>教学运行、学籍与毕业审核已就绪</p>
-      </div>
     </aside>
 
     <div v-if="mobileMenu" class="mobile-mask" @click="mobileMenu = false" />
