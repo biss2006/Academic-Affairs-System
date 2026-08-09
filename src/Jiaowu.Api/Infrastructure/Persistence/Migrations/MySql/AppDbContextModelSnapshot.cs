@@ -3552,6 +3552,8 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("AcademicTermId", "TeachingTaskId", "Week");
 
+                    b.HasIndex("AcademicTermId", "Week", "DayOfWeek", "StartPeriod", "ClassroomId");
+
                     b.HasIndex("SchedulePlanId", "ClassroomId", "Week", "DayOfWeek", "StartPeriod");
 
                     b.ToTable("PublishedScheduleOccurrences");
