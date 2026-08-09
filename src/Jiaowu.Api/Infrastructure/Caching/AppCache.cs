@@ -185,6 +185,9 @@ public static class AppCacheKeys
 
     public static string CourseGradeStatistics(Guid gradeSheetId) =>
         $"grade-statistics:sheet:{gradeSheetId:N}";
+
+    public static string TeachingTaskGradeAnalytics(Guid gradeSheetId) =>
+        $"grade-analytics:sheet:{gradeSheetId:N}:v1";
 }
 
 public static class AppCacheTags
