@@ -1848,6 +1848,9 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Property<int>("ProcessedSessions")
                         .HasColumnType("int");
 
+                    b.Property<string>("ProjectIdsJson")
+                        .HasColumnType("longtext");
+
                     b.Property<Guid?>("RequestedByUserId")
                         .HasColumnType("char(36)");
 
@@ -1949,6 +1952,9 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.Property<Guid>("PlanId")
                         .HasColumnType("char(36)");
+
+                    b.Property<string>("ProjectIdsJson")
+                        .HasColumnType("longtext");
 
                     b.Property<Guid?>("RequestedByUserId")
                         .HasColumnType("char(36)");

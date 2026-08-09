@@ -1953,6 +1953,9 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Property<Guid>("PlanId")
                         .HasColumnType("char(36)");
 
+                    b.Property<string>("ProjectIdsJson")
+                        .HasColumnType("longtext");
+
                     b.Property<Guid?>("RequestedByUserId")
                         .HasColumnType("char(36)");
 
