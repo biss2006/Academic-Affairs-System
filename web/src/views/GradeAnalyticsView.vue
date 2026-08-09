@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Download, Refresh, Search } from '@element-plus/icons-vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { Download, Refresh, Search, Setting } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
 import http, { apiErrorMessage } from '../api/http'
 import { downloadApiFile } from '../api/excel'
 import { academicTermLabel, defaultAcademicTermId } from '../utils/academicTerms'
+import { useAuthStore } from '../stores/auth'
 
 interface TeachingClassItem {
   gradeSheetId: string
@@ -25,6 +26,8 @@ interface TeachingClassItem {
 }
 
 const terms = ref<any[]>([])
+const auth = useAuthStore()
+const canManageSchedule = computed(() => auth.user?.roles.some(role => ['SuperAdmin', 'AcademicAdmin'].includes(role)) ?? false)
 const classes = ref<TeachingClassItem[]>([])
 const selected = ref<TeachingClassItem>()
 const report = ref<any>()
@@ -37,6 +40,16 @@ const loading = ref(false)
 const reportLoading = ref(false)
 const exporting = ref(false)
 const historyMetric = ref<'average' | 'passRate' | 'excellentRate'>('average')
+const scheduleDialogVisible = ref(false)
+const scheduleLoading = ref(false)
+const scheduleSaving = ref(false)
+const schedule = reactive({
+  isEnabled: true,
+  intervalMinutes: 5,
+  batchSize: 100,
+  lastRunAt: null as string | null,
+  nextRunAt: null as string | null,
+})
 
 const distributionElement = ref<HTMLElement>()
 const peerAverageElement = ref<HTMLElement>()
@@ -131,6 +144,40 @@ async function refreshStatistics() {
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
     reportLoading.value = false
+  }
+}
+
+async function openScheduleSettings() {
+  scheduleDialogVisible.value = true
+  scheduleLoading.value = true
+  try {
+    const data = (await http.get('/grade-analytics/refresh-schedule')).data
+    schedule.isEnabled = data.isEnabled
+    schedule.intervalMinutes = Math.max(1, Math.round(data.intervalSeconds / 60))
+    schedule.batchSize = data.batchSize
+    schedule.lastRunAt = data.lastRunAt
+    schedule.nextRunAt = data.nextRunAt
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  } finally {
+    scheduleLoading.value = false
+  }
+}
+
+async function saveScheduleSettings() {
+  scheduleSaving.value = true
+  try {
+    await http.put('/grade-analytics/refresh-schedule', {
+      isEnabled: schedule.isEnabled,
+      intervalSeconds: schedule.intervalMinutes * 60,
+      batchSize: schedule.batchSize,
+    })
+    ElMessage.success('成绩统计定时刷新设置已保存')
+    scheduleDialogVisible.value = false
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  } finally {
+    scheduleSaving.value = false
   }
 }
 
@@ -307,6 +354,7 @@ onBeforeUnmount(() => {
         <p>对比当前教学班、同课程教学班、学生来源范围与历年成绩；统计仅使用已正式发布成绩。</p>
       </div>
       <div class="intro-actions">
+        <el-button v-if="canManageSchedule" :icon="Setting" @click="openScheduleSettings">定时刷新设置</el-button>
         <el-button
           type="primary"
           :icon="Download"
@@ -317,6 +365,32 @@ onBeforeUnmount(() => {
         <el-button :icon="Refresh" @click="refreshStatistics">重新计算当前教学班</el-button>
       </div>
     </section>
+
+    <el-dialog v-model="scheduleDialogVisible" title="成绩统计定时刷新" width="520px">
+      <el-form v-loading="scheduleLoading" label-width="130px">
+        <el-form-item label="启用定时刷新">
+          <el-switch v-model="schedule.isEnabled" />
+        </el-form-item>
+        <el-form-item label="刷新间隔">
+          <el-input-number v-model="schedule.intervalMinutes" :min="1" :max="1440" :disabled="!schedule.isEnabled" />
+          <span class="schedule-unit">分钟</span>
+        </el-form-item>
+        <el-form-item label="单次处理上限">
+          <el-input-number v-model="schedule.batchSize" :min="1" :max="5000" :step="50" :disabled="!schedule.isEnabled" />
+          <span class="schedule-unit">个课程学期</span>
+        </el-form-item>
+        <el-form-item label="运行状态">
+          <div class="schedule-status">
+            <span>上次扫描：{{ schedule.lastRunAt ? new Date(schedule.lastRunAt).toLocaleString('zh-CN') : '尚未运行' }}</span>
+            <span v-if="schedule.isEnabled">下次扫描：{{ schedule.nextRunAt ? new Date(schedule.nextRunAt).toLocaleString('zh-CN') : '启用后将尽快运行' }}</span>
+          </div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="scheduleDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="scheduleSaving" @click="saveScheduleSettings">保存设置</el-button>
+      </template>
+    </el-dialog>
 
     <section class="filter-bar">
       <el-select v-model="termId" clearable placeholder="全部学期" style="width: 240px" @change="loadClasses(true)">
@@ -461,6 +535,8 @@ onBeforeUnmount(() => {
 .chart-card h4 { margin: 5px 0 0; color: var(--ink); font-size: 16px; }
 .chart-card header p, .chart-caption { min-width: 0; margin: 0; color: #667085; font-size: 11px; text-align: right; }
 .chart-caption { margin-top: 9px; text-align: left; }
+.schedule-unit { margin-left: 10px; color: #667085; font-size: 12px; }
+.schedule-status { display: grid; gap: 3px; color: #667085; font-size: 12px; }
 .chart { height: 310px; margin-top: 10px; }
 .chart-large { height: 360px; }
 @media (max-width: 1180px) {

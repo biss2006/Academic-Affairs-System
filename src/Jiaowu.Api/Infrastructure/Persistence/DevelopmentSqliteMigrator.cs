@@ -98,6 +98,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20260809_51_separate_experiment_classroom_scope";
     private const string ReusableCourseGroupsMigration =
         "20260809_52_reusable_course_groups";
+    private const string CourseGradeStatisticsRefreshSettingsMigration =
+        "20260809_53_course_grade_statistics_refresh_settings";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -676,6 +678,14 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             TeachingTaskGradeAnalyticsMigration,
             TeachingTaskGradeAnalyticsStatements,
+            cancellationToken);
+        var gradeRefreshSettingsExist = await db.Database
+            .SqlQueryRaw<int>(
+                "SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'CourseGradeStatisticsRefreshSettings'")
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            CourseGradeStatisticsRefreshSettingsMigration,
+            gradeRefreshSettingsExist ? [] : CourseGradeStatisticsRefreshSettingsStatements,
             cancellationToken);
         var swaggerSettingsExist = await db.Database
             .SqlQueryRaw<int>(
@@ -2971,6 +2981,12 @@ public sealed class DevelopmentSqliteMigrator(
         CREATE UNIQUE INDEX "IX_SystemFeatureSettings_Key"
         ON "SystemFeatureSettings" ("Key");
         """
+    ];
+
+    private static readonly string[] CourseGradeStatisticsRefreshSettingsStatements =
+    [
+        """CREATE TABLE IF NOT EXISTS "CourseGradeStatisticsRefreshSettings" ("Id" TEXT NOT NULL CONSTRAINT "PK_CourseGradeStatisticsRefreshSettings" PRIMARY KEY, "Key" TEXT NOT NULL, "IsEnabled" INTEGER NOT NULL, "IntervalSeconds" INTEGER NOT NULL, "BatchSize" INTEGER NOT NULL, "LastRunAt" TEXT NULL, "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL);""",
+        """CREATE UNIQUE INDEX IF NOT EXISTS "IX_CourseGradeStatisticsRefreshSettings_Key" ON "CourseGradeStatisticsRefreshSettings" ("Key");"""
     ];
 
     private static readonly string[] ExperimentClassroomConstraintStatements =

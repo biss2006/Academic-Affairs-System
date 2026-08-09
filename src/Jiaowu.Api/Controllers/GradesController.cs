@@ -508,7 +508,6 @@ public sealed class GradesController(
         }
         targetItem.SourceType = GradeItemSourceType.ExperimentSummary;
         targetItem.SourceSnapshotAt = DateTime.UtcNow;
-        QueueCourseStatisticsRefresh(sheet.Id);
         await db.SaveChangesAsync(cancellationToken);
         return Ok(new
         {
@@ -668,7 +667,6 @@ public sealed class GradesController(
             return ConflictProblem("只有审核通过的成绩单可以发布。");
         sheet.Status = GradeSheetStatus.Published;
         sheet.PublishedAt = DateTime.UtcNow;
-        QueueCourseStatisticsRefresh(sheet.Id);
 
         // The grade sheet roster is authoritative at publication time. This also
         // covers students added through approved roster corrections.
@@ -918,7 +916,6 @@ public sealed class GradesController(
         if (errors.Count > 0)
             return ImportValidationProblem(errors);
 
-        QueueCourseStatisticsRefresh(sheet.Id);
         await db.SaveChangesAsync(cancellationToken);
         return Ok(new { updated, total = rows.Count });
     }
@@ -1161,7 +1158,6 @@ public sealed class GradesController(
     {
         try
         {
-            QueueCourseStatisticsRefresh(id);
             await db.SaveChangesAsync(cancellationToken);
             return created ? Created(string.Empty, new { id }) : NoContent();
         }
@@ -1169,14 +1165,6 @@ public sealed class GradesController(
         {
             return ConflictProblem("成绩单已存在，或关联学生与教学班已发生变化。");
         }
-    }
-
-    private void QueueCourseStatisticsRefresh(Guid gradeSheetId)
-    {
-        var job = new CourseGradeStatisticsRefreshJob { GradeSheetId = gradeSheetId };
-        db.CourseGradeStatisticsRefreshJobs.Add(job);
-        db.BackgroundJobOutboxMessages.Add(BackgroundJobOutboxMessage.Create(
-            BackgroundJobKind.CourseGradeStatisticsRefresh, job.Id));
     }
 
     private ActionResult ConflictProblem(string detail) =>

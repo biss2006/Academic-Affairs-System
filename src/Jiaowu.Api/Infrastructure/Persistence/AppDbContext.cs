@@ -144,6 +144,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         Set<AppUpdateRelease>();
     public DbSet<SystemFeatureSetting> SystemFeatureSettings =>
         Set<SystemFeatureSetting>();
+    public DbSet<CourseGradeStatisticsRefreshSetting> CourseGradeStatisticsRefreshSettings =>
+        Set<CourseGradeStatisticsRefreshSetting>();
     public DbSet<RefreshSession> RefreshSessions => Set<RefreshSession>();
 
     protected override void ConfigureConventions(
@@ -1533,6 +1535,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<SystemFeatureSetting>(entity =>
         {
             entity.Property(x => x.Key).HasMaxLength(100);
+            entity.HasIndex(x => x.Key).IsUnique();
+        });
+
+        builder.Entity<CourseGradeStatisticsRefreshSetting>(entity =>
+        {
+            entity.Property(x => x.Key).HasMaxLength(50);
             entity.HasIndex(x => x.Key).IsUnique();
         });
 
