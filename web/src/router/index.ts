@@ -248,6 +248,14 @@ const router = createRouter({
           },
         },
         {
+          path: 'grades/:sheetId/statistics',
+          name: 'course-grade-statistics',
+          component: () => import('../views/CourseGradeStatisticsView.vue'),
+          meta: {
+            roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Leader', 'Counselor', 'Student'],
+          },
+        },
+        {
           path: 'other-exams',
           name: 'other-exams',
           component: () => import('../views/OtherExamsView.vue'),
