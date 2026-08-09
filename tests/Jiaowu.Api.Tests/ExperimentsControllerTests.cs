@@ -38,6 +38,53 @@ public sealed class ExperimentsControllerTests
     }
 
     [Fact]
+    public async Task CentralizedBatchProjects_CreatesOneProjectForEveryScheduledExperimentLesson()
+    {
+        await using var fixture = await ExperimentFixture.CreateAsync();
+        fixture.Db.ScheduleEntries.Add(new ScheduleEntry
+        {
+            SchedulePlanId = fixture.ScheduleEntry.SchedulePlanId,
+            TeachingTaskId = fixture.Task.Id,
+            Kind = ScheduleEntryKind.Experiment,
+            ClassroomId = fixture.SecondClassroom.Id,
+            DayOfWeek = 3,
+            StartPeriod = 5,
+            PeriodCount = 2,
+            StartWeek = 1,
+            EndWeek = 8,
+            WeekPattern = WeekPattern.All
+        });
+        await fixture.Db.SaveChangesAsync();
+
+        var result = await fixture.Controller(fixture.ManagerScope).CreateProjects(
+            new ExperimentProjectBatchRequest(
+                [fixture.Task.Id],
+                "LAB-ALL",
+                "全部课表实验",
+                ExperimentArrangementMode.Centralized,
+                null,
+                null,
+                fixture.Term.StartDate,
+                fixture.Term.StartDate.AddDays(14)),
+            CancellationToken.None);
+
+        Assert.IsType<CreatedResult>(result);
+        var projects = await fixture.Db.ExperimentProjects
+            .Where(x => x.Code == "LAB-ALL")
+            .OrderBy(x => x.ScheduleEntryId)
+            .ToListAsync();
+        Assert.Equal(16, projects.Count);
+        Assert.All(projects, project =>
+        {
+            Assert.Equal(fixture.Task.Id, project.TeachingTaskId);
+            Assert.Equal(ExperimentArrangementMode.Centralized, project.ArrangementMode);
+            Assert.NotNull(project.ScheduleEntryId);
+        });
+        Assert.Equal(2, projects.Select(x => x.ScheduleEntryId).Distinct().Count());
+        Assert.Equal(8, projects.Select(x => x.ScheduleWeek).Distinct().Count());
+    }
+
+    [Fact]
     public async Task BatchSessions_RollsBackAllRowsWhenOneConflicts()
     {
         await using var fixture = await ExperimentFixture.CreateAsync();
