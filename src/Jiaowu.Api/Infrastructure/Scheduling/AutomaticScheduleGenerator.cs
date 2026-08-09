@@ -291,15 +291,14 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
                 (constraint?.RequiredBuildingId is not Guid requiredBuildingId ||
                     room.BuildingId == requiredBuildingId) &&
                 (allowedRoomIds.Count == 0 || allowedRoomIds.Contains(room.Id)) &&
-                (kind != ScheduleEntryKind.Experiment || IsExperimentRoom(room.RoomType)))
+                (kind != ScheduleEntryKind.Experiment ||
+                 TeachingVenueNatureRules.SupportsExperiment(room.TeachingVenueNature)) &&
+                (kind != ScheduleEntryKind.Experiment || constraint is null ||
+                 constraint.AllowedExperimentVenueNatures == 0 ||
+                 (room.TeachingVenueNature & constraint.AllowedExperimentVenueNatures) != 0))
             .ToList();
     }
 
-    private static bool IsExperimentRoom(string roomType) =>
-        roomType.Contains("实验", StringComparison.OrdinalIgnoreCase) ||
-        roomType.Contains("实训", StringComparison.OrdinalIgnoreCase) ||
-        roomType.Contains("机房", StringComparison.OrdinalIgnoreCase) ||
-        roomType.Contains("语音", StringComparison.OrdinalIgnoreCase);
 
     private static int[] ParseAllowedDays(string? value)
     {
