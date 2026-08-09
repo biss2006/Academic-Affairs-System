@@ -90,6 +90,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20260809_47_course_grade_distribution";
     private const string TeachingTaskGradeAnalyticsMigration =
         "20260809_48_teaching_task_grade_analytics";
+    private const string SwaggerDocumentationSettingMigration =
+        "20260809_49_swagger_documentation_setting";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -668,6 +670,14 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             TeachingTaskGradeAnalyticsMigration,
             TeachingTaskGradeAnalyticsStatements,
+            cancellationToken);
+        var swaggerSettingsExist = await db.Database
+            .SqlQueryRaw<int>(
+                "SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'SystemFeatureSettings'")
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            SwaggerDocumentationSettingMigration,
+            swaggerSettingsExist ? [] : SwaggerDocumentationSettingStatements,
             cancellationToken);
     }
 
@@ -2911,6 +2921,23 @@ public sealed class DevelopmentSqliteMigrator(
         """
         ALTER TABLE "ScheduleEntries"
         ADD COLUMN "Kind" INTEGER NOT NULL DEFAULT 1;
+        """
+    ];
+
+    private static readonly string[] SwaggerDocumentationSettingStatements =
+    [
+        """
+        CREATE TABLE "SystemFeatureSettings" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_SystemFeatureSettings" PRIMARY KEY,
+            "Key" TEXT NOT NULL,
+            "IsEnabled" INTEGER NOT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL
+        );
+        """,
+        """
+        CREATE UNIQUE INDEX "IX_SystemFeatureSettings_Key"
+        ON "SystemFeatureSettings" ("Key");
         """
     ];
 }
