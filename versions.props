@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
-    <JiaowuBackendVersion>2.3.2-beta.2</JiaowuBackendVersion>
-    <JiaowuFrontendVersion>2.3.2-beta.2</JiaowuFrontendVersion>
-    <JiaowuSwaggerVersion>2.3.2-beta.2</JiaowuSwaggerVersion>
+    <JiaowuBackendVersion>2.3.2-beta.3</JiaowuBackendVersion>
+    <JiaowuFrontendVersion>2.3.2-beta.3</JiaowuFrontendVersion>
+    <JiaowuSwaggerVersion>2.3.2-beta.3</JiaowuSwaggerVersion>
   </PropertyGroup>
 </Project>
