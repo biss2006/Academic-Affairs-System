@@ -38,6 +38,59 @@ public sealed class ExperimentsControllerTests
     }
 
     [Fact]
+    public async Task BatchProjects_AssignsPastedNamesAndSequentialNamesInGenerationOrder()
+    {
+        await using var fixture = await ExperimentFixture.CreateAsync();
+        var controller = fixture.Controller(fixture.ManagerScope);
+
+        var pasted = fixture.BatchProjectRequest(ExperimentArrangementMode.SelfScheduled) with
+        {
+            Names = ["实验一", "实验二"]
+        };
+        Assert.IsType<CreatedResult>(await controller.CreateProjects(pasted, CancellationToken.None));
+        Assert.Equal(["实验一", "实验二"], await fixture.Db.ExperimentProjects
+            .OrderBy(x => x.TeachingTask!.TaskNumber)
+            .Select(x => x.Name)
+            .ToListAsync());
+
+        fixture.Db.ExperimentProjects.RemoveRange(fixture.Db.ExperimentProjects);
+        await fixture.Db.SaveChangesAsync();
+        var sequential = fixture.BatchProjectRequest(ExperimentArrangementMode.SelfScheduled) with
+        {
+            Name = "数据库实验",
+            GenerateSequentialNames = true
+        };
+        Assert.IsType<CreatedResult>(await controller.CreateProjects(sequential, CancellationToken.None));
+        Assert.Equal(["数据库实验 01", "数据库实验 02"], await fixture.Db.ExperimentProjects
+            .OrderBy(x => x.TeachingTask!.TaskNumber)
+            .Select(x => x.Name)
+            .ToListAsync());
+    }
+
+    [Fact]
+    public async Task BatchProjectNames_UpdatesOnlySelectedDraftProjectsInRequestOrder()
+    {
+        await using var fixture = await ExperimentFixture.CreateAsync();
+        var controller = fixture.Controller(fixture.ManagerScope);
+        await controller.CreateProjects(
+            fixture.BatchProjectRequest(ExperimentArrangementMode.SelfScheduled),
+            CancellationToken.None);
+        var ids = await fixture.Db.ExperimentProjects
+            .OrderByDescending(x => x.TeachingTask!.TaskNumber)
+            .Select(x => x.Id)
+            .ToListAsync();
+
+        var result = await controller.UpdateProjectNames(
+            new ExperimentProjectBatchNamesRequest(ids, ["第二个", "第一个"]),
+            CancellationToken.None);
+
+        Assert.IsType<NoContentResult>(result);
+        var projectsById = await fixture.Db.ExperimentProjects.ToDictionaryAsync(x => x.Id, x => x.Name);
+        Assert.Equal("第二个", projectsById[ids[0]]);
+        Assert.Equal("第一个", projectsById[ids[1]]);
+    }
+
+    [Fact]
     public async Task CentralizedBatchProjects_CreatesOneProjectForEveryScheduledExperimentLesson()
     {
         await using var fixture = await ExperimentFixture.CreateAsync();
