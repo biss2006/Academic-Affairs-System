@@ -102,6 +102,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20260809_53_course_grade_statistics_refresh_settings";
     private const string ExperimentCourseGradesMigration =
         "20260809_54_experiment_course_grades";
+    private const string NotificationInboxIndexesMigration =
+        "20260810_55_notification_inbox_indexes";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -730,6 +732,10 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             ExperimentCourseGradesMigration,
             experimentCourseGradesExist ? [] : ExperimentCourseGradesStatements,
+            cancellationToken);
+        await ApplyMigrationAsync(
+            NotificationInboxIndexesMigration,
+            NotificationInboxIndexesStatements,
             cancellationToken);
     }
 
@@ -2997,6 +3003,15 @@ public sealed class DevelopmentSqliteMigrator(
     [
         """CREATE TABLE IF NOT EXISTS "CourseGradeStatisticsRefreshSettings" ("Id" TEXT NOT NULL CONSTRAINT "PK_CourseGradeStatisticsRefreshSettings" PRIMARY KEY, "Key" TEXT NOT NULL, "IsEnabled" INTEGER NOT NULL, "IntervalSeconds" INTEGER NOT NULL, "BatchSize" INTEGER NOT NULL, "LastRunAt" TEXT NULL, "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL);""",
         """CREATE UNIQUE INDEX IF NOT EXISTS "IX_CourseGradeStatisticsRefreshSettings_Key" ON "CourseGradeStatisticsRefreshSettings" ("Key");"""
+    ];
+
+    private static readonly string[] NotificationInboxIndexesStatements =
+    [
+        """DROP INDEX "IX_Notifications_UserId_IsRead";""",
+        """DROP INDEX "IX_Notifications_UserId_Category_CreatedAt";""",
+        """CREATE INDEX "IX_Notifications_UserId_CreatedAt_Id" ON "Notifications" ("UserId", "CreatedAt", "Id");""",
+        """CREATE INDEX "IX_Notifications_UserId_IsRead_CreatedAt_Id" ON "Notifications" ("UserId", "IsRead", "CreatedAt", "Id");""",
+        """CREATE INDEX "IX_Notifications_UserId_Category_CreatedAt_Id" ON "Notifications" ("UserId", "Category", "CreatedAt", "Id");"""
     ];
 
     private static readonly string[] ExperimentCourseGradesStatements =
