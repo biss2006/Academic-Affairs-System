@@ -1274,6 +1274,9 @@ button { cursor: pointer; }
 .sso-binding-card > a { color: #315b73; font-size: 13px; font-weight: 650; text-decoration: none; }
 
 @media (max-width: 1100px) {
+  .desktop-navigation { padding-inline: 20px; }
+  .horizontal-menu.el-menu--horizontal > .el-menu-item,
+  .horizontal-menu.el-menu--horizontal > .el-sub-menu .el-sub-menu__title { padding-inline: 12px; }
   .metric-grid { grid-template-columns: repeat(2, 1fr); }
   .dashboard-grid { grid-template-columns: 1fr; }
   .login-page { grid-template-columns: 1fr 430px; }
