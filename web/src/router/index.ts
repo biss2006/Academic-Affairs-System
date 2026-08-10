@@ -264,6 +264,14 @@ const router = createRouter({
           },
         },
         {
+          path: 'event-analytics',
+          name: 'event-analytics',
+          component: () => import('../views/EventAnalyticsView.vue'),
+          meta: {
+            roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Leader'],
+          },
+        },
+        {
           path: 'other-exams',
           name: 'other-exams',
           component: () => import('../views/OtherExamsView.vue'),
