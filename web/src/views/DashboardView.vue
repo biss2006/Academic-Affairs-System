@@ -21,6 +21,7 @@ import {
 import http from '../api/http'
 import { useAuthStore } from '../stores/auth'
 import StudentDashboardView from './StudentDashboardView.vue'
+import TeacherDashboardView from './TeacherDashboardView.vue'
 
 interface DashboardData {
   audience: {
@@ -57,7 +58,22 @@ interface DashboardData {
     classroomReservations: number
     generalApprovals: number
   }
+  greeting: DashboardGreeting
   generatedAt: string
+}
+
+interface DashboardGreeting {
+  role: string
+  title: string
+  subtitle: string
+  label: string
+  narrative: string
+  insights: Array<{
+    label: string
+    value: string
+    hint: string
+    tone: 'calm' | 'positive' | 'attention'
+  }>
 }
 
 interface DashboardLink {
@@ -68,23 +84,45 @@ interface DashboardLink {
   icon: Component
 }
 
+interface WarningRecord {
+  id: string
+  studentName: string
+  studentNumber: string
+  className: string
+  status: number
+  detail: string
+}
+
 const router = useRouter()
 const auth = useAuthStore()
 const roles = computed(() => auth.user?.roles ?? [])
 const isStudentOverview = computed(() =>
   roles.value.includes('Student') &&
   !roles.value.some((role) =>
-    ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'].includes(role),
+    ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor'].includes(role),
   ),
+)
+const isTeacherOverview = computed(() =>
+  roles.value.includes('Teacher') &&
+  !roles.value.some((role) => ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Student'].includes(role)),
 )
 const loading = ref(true)
 const loadError = ref('')
 const data = ref<DashboardData | null>(null)
+const counselorWarnings = ref<WarningRecord[]>([])
 const now = ref(new Date())
 
 function hasRole(...allowedRoles: string[]) {
   return roles.value.some((role) => allowedRoles.includes(role))
 }
+
+const isCounselorDashboard = computed(() =>
+  hasRole('Counselor') && !hasRole('SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'),
+)
+
+const activeCounselorWarnings = computed(() =>
+  counselorWarnings.value.filter((warning) => warning.status === 1),
+)
 
 function parseDateOnly(value?: string) {
   if (!value) return null
@@ -342,6 +380,19 @@ const readiness = computed(() => {
   ]
 })
 
+const operationAlerts = computed(() => {
+  const counts = data.value?.counts
+  if (!counts) return []
+  const alerts = [] as Array<{ level: 'critical' | 'warning'; title: string; detail: string; route: string }>
+  const unpublished = counts.teachingTasks - counts.publishedTeachingTasks
+  const unscheduled = counts.publishedTeachingTasks - counts.scheduledTeachingTasks
+  if (unpublished > 0) alerts.push({ level: 'warning', title: '教学任务尚未发布', detail: `${unpublished} 个教学班尚未发布，后续排课与选课无法推进。`, route: '/teaching-tasks' })
+  if (unscheduled > 0) alerts.push({ level: 'critical', title: '课表覆盖存在缺口', detail: `${unscheduled} 个已发布教学班尚未进入课表。`, route: hasRole('SuperAdmin', 'AcademicAdmin') ? '/schedules' : '/class-timetable' })
+  if (counts.submittedGradeSheets > 0) alerts.push({ level: 'warning', title: '成绩审核等待处理', detail: `${counts.submittedGradeSheets} 张成绩登记册已提交，等待审核或发布。`, route: '/grades' })
+  if (counts.openCourseSelectionRounds > 0 && counts.courseEnrollments === 0) alerts.push({ level: 'warning', title: '开放选课尚无有效记录', detail: `${counts.openCourseSelectionRounds} 个选课批次开放中，但当前未发现有效选课。`, route: '/course-selections' })
+  return alerts
+})
+
 const primaryActionRoute = computed(() =>
   todoItems.value[0]?.route ?? quickActions.value[0]?.route ?? '/notifications',
 )
@@ -351,6 +402,11 @@ async function loadDashboard() {
   loadError.value = ''
   try {
     data.value = (await http.get<DashboardData>('/dashboard')).data
+    if (isCounselorDashboard.value) {
+      counselorWarnings.value = (await http.get<WarningRecord[]>('/warnings/records', {
+        params: { academicTermId: data.value.currentTerm?.id },
+      })).data
+    }
   } catch {
     loadError.value = '教务总览暂时无法加载，请检查服务连接后重试。'
   } finally {
@@ -359,7 +415,7 @@ async function loadDashboard() {
 }
 
 onMounted(async () => {
-  if (isStudentOverview.value) {
+  if (isStudentOverview.value || isTeacherOverview.value) {
     loading.value = false
     return
   }
@@ -369,6 +425,7 @@ onMounted(async () => {
 
 <template>
   <StudentDashboardView v-if="isStudentOverview" />
+  <TeacherDashboardView v-else-if="isTeacherOverview" />
 
   <div v-else v-loading="loading" class="admin-dashboard">
     <el-result
@@ -390,8 +447,8 @@ onMounted(async () => {
             <i>数据范围</i>
           </div>
           <p class="overview-eyebrow">ACADEMIC OPERATIONS</p>
-          <h1>{{ data.audience.title }}</h1>
-          <p class="overview-description">{{ data.audience.description }}</p>
+          <h1>{{ data.greeting.title }}</h1>
+          <p class="overview-description">{{ data.greeting.subtitle }}</p>
         </div>
 
         <button class="pending-brief" type="button" @click="router.push(primaryActionRoute)">
@@ -436,6 +493,23 @@ onMounted(async () => {
         </div>
       </section>
 
+      <section class="greeting-insights" :aria-label="data.greeting.label">
+        <span class="greeting-insights-label">{{ data.greeting.label }}</span>
+        <div>
+          <article
+            v-for="insight in data.greeting.insights"
+            :key="insight.label"
+            :class="`greeting-insight ${insight.tone}`"
+          >
+            <span>{{ insight.label }}</span>
+            <strong>{{ insight.value }}</strong>
+            <small>{{ insight.hint }}</small>
+          </article>
+        </div>
+      </section>
+
+      <p class="greeting-narrative">{{ data.greeting.narrative }}</p>
+
       <section class="overview-metrics" aria-label="关键教学数据">
         <button
           v-for="metric in adminMetrics"
@@ -450,7 +524,38 @@ onMounted(async () => {
         </button>
       </section>
 
+      <section class="operation-alerts">
+        <header><div><span>OPERATION WATCH</span><h2>运行预警</h2></div><small>{{ operationAlerts.length ? `${operationAlerts.length} 个运行断点需要关注` : '当前未发现运行断点' }}</small></header>
+        <div v-if="operationAlerts.length" class="operation-alert-list">
+          <button v-for="alert in operationAlerts" :key="alert.title" :class="alert.level" @click="router.push(alert.route)"><b>{{ alert.title }}</b><span>{{ alert.detail }}</span><i>立即处理 →</i></button>
+        </div>
+        <p v-else>教学任务、课表与成绩流程当前衔接正常。</p>
+      </section>
+
       <section class="dashboard-work-grid">
+        <article v-if="isCounselorDashboard" class="dashboard-panel counselor-radar">
+          <header class="panel-heading">
+            <div>
+              <span class="panel-index">RADAR / COUNSELOR</span>
+              <h2>需重点关注的学生</h2>
+              <p>{{ activeCounselorWarnings.length ? `当前有 ${activeCounselorWarnings.length} 条生效预警，按最新记录展示。` : '当前没有生效中的学业预警。' }}</p>
+            </div>
+            <button type="button" class="radar-link" @click="router.push('/warnings')">完整预警 →</button>
+          </header>
+          <div v-if="activeCounselorWarnings.length" class="counselor-risk-list">
+            <button v-for="warning in activeCounselorWarnings.slice(0, 4)" :key="warning.id" type="button" @click="router.push('/warnings')">
+              <span>{{ warning.className }}</span>
+              <b>{{ warning.studentName }}</b>
+              <small>{{ warning.detail }}</small>
+              <i>查看 →</i>
+            </button>
+          </div>
+          <div v-else class="todo-empty">
+            <el-icon><Checked /></el-icon>
+            <div><b>当前没有重点关注学生</b><span>新的学业预警会自动出现在这里。</span></div>
+          </div>
+        </article>
+
         <article class="dashboard-panel todo-panel">
           <header class="panel-heading">
             <div>
@@ -585,6 +690,62 @@ onMounted(async () => {
     linear-gradient(120deg, #17284f 0%, #213a73 64%, #0b706c 125%);
   background-size: 32px 32px, 32px 32px, auto;
 }
+
+.greeting-insights {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
+  padding: 17px 21px;
+  border: 1px solid #dce6eb;
+  background: #f7faf9;
+}
+
+.greeting-insights-label {
+  align-self: center;
+  color: var(--dashboard-teal);
+  font: 700 10px/1.5 Consolas, monospace;
+  letter-spacing: .12em;
+}
+
+.greeting-insights > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.greeting-insight {
+  min-width: 0;
+  padding-left: 13px;
+  display: grid;
+  gap: 3px;
+  border-left: 2px solid #a9bcc6;
+}
+
+.greeting-insight.positive { border-color: var(--dashboard-teal); }
+.greeting-insight.attention { border-color: var(--dashboard-amber); }
+.greeting-insight span { color: #687788; font-size: 11px; }
+.greeting-insight strong { color: var(--dashboard-navy); font-size: 20px; }
+.greeting-insight small { overflow: hidden; color: #84909d; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+
+.greeting-narrative {
+  margin: -7px 0 0;
+  padding: 0 3px;
+  color: #526078;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.operation-alerts { padding: 21px 24px; border: 1px solid #e5e8ed; background: #fff; }
+.operation-alerts header { display: flex; justify-content: space-between; gap: 16px; align-items: end; }
+.operation-alerts header span { color: var(--dashboard-teal); font: 700 10px/1 Consolas,monospace; letter-spacing: .12em; }
+.operation-alerts h2 { margin: 7px 0 0; color: var(--dashboard-navy); font-size: 19px; }
+.operation-alerts header small { color: #697789; font-size: 11px; }
+.operation-alert-list { margin-top: 16px; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.operation-alert-list button { padding: 14px 15px; display: grid; gap: 5px; text-align: left; border: 1px solid #e8e1d3; border-left: 3px solid var(--dashboard-amber); background: #fffcf6; }
+.operation-alert-list button.critical { border-left-color: #ba5145; background: #fff9f8; }
+.operation-alert-list b { color: #334254; font-size: 13px; }.operation-alert-list span { color: #6d7888; font-size: 11px; line-height: 1.5; }.operation-alert-list i { color: #8b6d3a; font-size: 11px; font-style: normal; }
+.operation-alerts > p { margin: 15px 0 0; color: #627184; font-size: 12px; }
 
 .overview-hero::after {
   content: "";
@@ -865,6 +1026,28 @@ onMounted(async () => {
   border: 1px solid #dce2ea;
   background: var(--dashboard-paper);
 }
+
+.counselor-radar { border-top: 3px solid var(--dashboard-amber); }
+.radar-link { padding: 5px 0; border: 0; color: #806136; background: transparent; font-size: 12px; white-space: nowrap; }
+.radar-link:hover { color: var(--dashboard-blue); }
+.counselor-risk-list { display: grid; }
+.counselor-risk-list button {
+  padding: 13px 0;
+  display: grid;
+  grid-template-columns: 76px 68px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid #eee8dc;
+  background: transparent;
+}
+.counselor-risk-list button:last-child { border-bottom: 0; }
+.counselor-risk-list button:hover b { color: var(--dashboard-blue); }
+.counselor-risk-list span { color: #987337; font: 700 9px/1.3 Consolas, monospace; letter-spacing: .04em; }
+.counselor-risk-list b { color: #3a4758; font-size: 13px; }
+.counselor-risk-list small { overflow: hidden; color: #6c7788; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.counselor-risk-list i { color: #8d7042; font-size: 11px; font-style: normal; white-space: nowrap; }
 
 .todo-panel,
 .quick-panel,
@@ -1155,6 +1338,7 @@ button:focus-visible {
 }
 
 @media (max-width: 1100px) {
+  .greeting-insights { grid-template-columns: 1fr; gap: 12px; }
   .dashboard-work-grid {
     grid-template-columns: 1fr;
   }
@@ -1170,6 +1354,13 @@ button:focus-visible {
 }
 
 @media (max-width: 760px) {
+  .operation-alerts { padding: 18px; }
+  .operation-alert-list { grid-template-columns: 1fr; }
+  .greeting-insights { padding: 15px; }
+  .greeting-insights > div { grid-template-columns: 1fr; }
+  .counselor-risk-list button { grid-template-columns: 1fr auto; }
+  .counselor-risk-list span { grid-column: 1 / -1; }
+  .counselor-risk-list small { white-space: normal; }
   .admin-dashboard { gap: 10px; }
 
   .overview-hero {
