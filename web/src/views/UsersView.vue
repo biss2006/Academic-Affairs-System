@@ -28,6 +28,9 @@ const editingRoles = ref<string[]>([])
 const editingStaffNumber = ref('')
 const editingCollegeId = ref<string>()
 const keyword = ref('')
+const page = ref(1)
+const total = ref(0)
+const pageSize = 20
 const passwordForm = reactive({ newPassword: '', confirmPassword: '' })
 const form = reactive({
   userName: '', displayName: '', password: '', staffNumber: '',
@@ -56,25 +59,29 @@ const editingScope = computed(() => {
   )
   return scopeNames[effective]
 })
-const filteredUsers = computed(() => {
-  const value = keyword.value.trim().toLowerCase()
-  if (!value) return users.value
-  return users.value.filter((user) =>
-    [user.userName, user.displayName, user.staffNumber, ...user.roles]
-      .filter(Boolean)
-      .some((item) => String(item).toLowerCase().includes(value)),
-  )
-})
-
-async function load() {
+async function load(resetPage = false) {
+  if (resetPage) page.value = 1
   loading.value = true
   try {
     const [userRes, roleRes, collegeRes] = await Promise.all([
-      http.get('/users'), http.get('/users/roles'), http.get('/base-data/colleges'),
+      http.get('/users', {
+        params: {
+          page: page.value,
+          pageSize,
+          keyword: keyword.value.trim() || undefined,
+        },
+      }),
+      http.get('/users/roles'),
+      http.get('/base-data/colleges'),
     ])
-    users.value = userRes.data
+    users.value = userRes.data.items
+    total.value = userRes.data.total
     roles.value = roleRes.data
     colleges.value = collegeRes.data
+    if (users.value.length === 0 && page.value > 1) {
+      page.value--
+      await load()
+    }
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
@@ -216,7 +223,15 @@ onMounted(load)
 
     <section class="data-card">
       <div class="table-toolbar">
-        <el-input v-model="keyword" :prefix-icon="Search" clearable placeholder="搜索账号、姓名或工号" />
+        <el-input
+          v-model="keyword"
+          :prefix-icon="Search"
+          clearable
+          placeholder="搜索账号、姓名、工号或角色"
+          @clear="load(true)"
+          @keyup.enter="load(true)"
+        />
+        <el-button :icon="Search" @click="load(true)">查询</el-button>
         <el-button :icon="Document" @click="downloadTemplate">下载模板</el-button>
         <el-button :icon="Upload" :loading="importing" @click="chooseImportFile">Excel 导入</el-button>
         <el-button :icon="Download" @click="exportRows">导出全部</el-button>
@@ -227,11 +242,11 @@ onMounted(load)
           accept=".xlsx"
           @change="handleImport"
         />
-        <span>共 {{ filteredUsers.length }} / {{ users.length }} 个账号</span>
+        <span>共 {{ total }} 个账号</span>
       </div>
       <el-table
         v-loading="loading"
-        :data="filteredUsers"
+        :data="users"
       >
         <el-table-column prop="userName" label="账号" min-width="130" />
         <el-table-column prop="displayName" label="姓名" min-width="120" />
@@ -263,6 +278,15 @@ onMounted(load)
           </template>
         </el-table-column>
       </el-table>
+      <el-pagination
+        v-if="total > pageSize"
+        v-model:current-page="page"
+        :page-size="pageSize"
+        :total="total"
+        layout="total, prev, pager, next"
+        class="table-pagination"
+        @current-change="() => load()"
+      />
     </section>
 
     <el-dialog v-model="dialogVisible" title="创建账号" width="540px">
