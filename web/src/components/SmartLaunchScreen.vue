@@ -53,7 +53,7 @@ onBeforeUnmount(() => {
         <div class="smart-launch-mark" aria-hidden="true">
           <i v-for="index in 9" :key="index" />
         </div>
-        <span class="smart-launch-brand">MINGXU ACADEMIC</span>
+        <span class="smart-launch-brand">明序教务</span>
         <p>{{ greeting.label }}</p>
         <h1>{{ greeting.title }}</h1>
         <small>{{ greeting.subtitle }}</small>
@@ -117,7 +117,7 @@ onBeforeUnmount(() => {
   color: #8fe4dc;
   font-size: 0.68rem;
   font-weight: 700;
-  letter-spacing: 0.28em;
+  letter-spacing: 0.16em;
 }
 
 .smart-launch-content p {

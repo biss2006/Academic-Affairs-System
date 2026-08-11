@@ -329,7 +329,7 @@ onMounted(() => {
           </div>
           <div>
             <strong>明序教务</strong>
-            <small>ACADEMIC OFFICE</small>
+            <small>教务管理与学业服务</small>
           </div>
         </div>
 
@@ -394,7 +394,7 @@ onMounted(() => {
           </div>
           <div>
             <strong>明序教务</strong>
-            <small>ACADEMIC OFFICE</small>
+            <small>教务管理与学业服务</small>
           </div>
         </div>
         <button type="button" aria-label="关闭导航菜单" @click="mobileMenu = false">×</button>

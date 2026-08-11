@@ -438,7 +438,7 @@ onMounted(async () => {
   <section class="reservation-page">
     <header class="page-heading">
       <div>
-        <p class="eyebrow">TEACHING SPACE</p>
+        <p class="eyebrow">教学场地</p>
         <h2>教室借用与预约</h2>
         <p>选择正式课表之外的空闲时段提交申请，由申请人所在学院审核。</p>
       </div>

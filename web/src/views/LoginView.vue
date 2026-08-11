@@ -69,7 +69,7 @@ onMounted(async () => {
         </div>
         <div>
           <strong>明序教务</strong>
-          <small>MINGXU ACADEMIC SYSTEM</small>
+          <small>教务管理与学业服务</small>
         </div>
       </div>
       <div class="story-copy">
