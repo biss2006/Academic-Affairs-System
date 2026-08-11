@@ -304,7 +304,7 @@ public sealed class TimetableManagementController(
 
 public sealed record TimetableBatchExportRequest(
     TimetableResourceType ResourceType,
-    [property: Required, MinLength(1), MaxLength(100)] IReadOnlyCollection<Guid> ResourceIds,
+    [param: Required, MinLength(1), MaxLength(100)] IReadOnlyCollection<Guid> ResourceIds,
     Guid AcademicTermId,
     Guid? SchedulePlanId);
 
