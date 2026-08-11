@@ -137,7 +137,6 @@ public static class TimetableExcelExporter
                         .Font.SetFontColor(XLColor.FromHtml("#173F4C"));
                 }
             }
-            sheet.Row(row).Height = 64;
         }
 
         var grid = sheet.Range(
@@ -149,6 +148,8 @@ public static class TimetableExcelExporter
         grid.Style.Border.InsideBorderColor = XLColor.FromHtml("#D8E1E6");
         grid.Style.Border.OutsideBorder = XLBorderStyleValues.Medium;
         grid.Style.Border.OutsideBorderColor = XLColor.FromHtml("#AABBC5");
+        MergeContinuousCells(sheet, timedEntries, periods, headerRow);
+        SetRowHeights(sheet, periods.Length, headerRow, headers.Length);
         sheet.Column(1).Width = 16;
         for (var column = 2; column <= 8; column++) sheet.Column(column).Width = 24;
         sheet.SheetView.FreezeRows(headerRow);
@@ -171,6 +172,9 @@ public static class TimetableExcelExporter
                 sheet.Cell(row, 1).Style
                     .Fill.SetBackgroundColor(XLColor.FromHtml("#FFF8EA"))
                     .Alignment.SetWrapText();
+                sheet.Row(row).Height = Math.Max(22,
+                    8 + sheet.Cell(row, 1).GetString()
+                        .Split('\n', StringSplitOptions.None).Length * 15);
                 row++;
             }
         }
@@ -191,6 +195,74 @@ public static class TimetableExcelExporter
             ? name[..(31 - suffix.Length)] + suffix
             : name + suffix;
     }
+
+    private static void MergeContinuousCells(
+        IXLWorksheet sheet,
+        IReadOnlyCollection<TimetableEntryDto> entries,
+        IReadOnlyList<int> periods,
+        int headerRow)
+    {
+        for (var day = 1; day <= 7; day++)
+        {
+            var start = 0;
+            while (start < periods.Count)
+            {
+                var currentEntries = EntriesAt(entries, day, periods[start]);
+                if (currentEntries.Length == 0)
+                {
+                    start++;
+                    continue;
+                }
+
+                var end = start;
+                while (end + 1 < periods.Count &&
+                       periods[end + 1] == periods[end] + 1 &&
+                       SameEntries(currentEntries, EntriesAt(entries, day, periods[end + 1])))
+                    end++;
+
+                if (end > start)
+                    sheet.Range(headerRow + start + 1, day + 1, headerRow + end + 1, day + 1).Merge();
+                start = end + 1;
+            }
+        }
+    }
+
+    private static void SetRowHeights(
+        IXLWorksheet sheet,
+        int periodCount,
+        int headerRow,
+        int columnCount)
+    {
+        for (var index = 0; index < periodCount; index++)
+        {
+            var row = headerRow + index + 1;
+            var bodyLineCount = Enumerable.Range(2, columnCount - 1)
+                .Select(column => sheet.Cell(row, column).GetString())
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Select(value => value.Split('\n', StringSplitOptions.None).Length)
+                .DefaultIfEmpty(0)
+                .Max();
+            sheet.Row(row).Height = bodyLineCount == 0
+                ? 42
+                : Math.Max(52, 14 + bodyLineCount * 15);
+        }
+    }
+
+    private static TimetableEntryDto[] EntriesAt(
+        IReadOnlyCollection<TimetableEntryDto> entries,
+        int day,
+        int period) =>
+        entries.Where(entry =>
+                entry.DayOfWeek == day &&
+                entry.StartPeriod <= period &&
+                entry.StartPeriod + entry.PeriodCount - 1 >= period)
+            .OrderBy(entry => entry.Id)
+            .ToArray();
+
+    private static bool SameEntries(
+        IReadOnlyList<TimetableEntryDto> left,
+        IReadOnlyList<TimetableEntryDto> right) =>
+        left.Count == right.Count && left.Select(entry => entry.Id).SequenceEqual(right.Select(entry => entry.Id));
 
     private static string EntryText(TimetableEntryDto entry) =>
         entry.IsExperiment

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using QRCoder;
 using SkiaSharp;
+using Jiaowu.Api.Infrastructure.Pdf;
 
 namespace Jiaowu.Api.Infrastructure.OfficialDocuments;
 
@@ -28,7 +29,7 @@ public sealed class OfficialDocumentPdfGenerator(
         OfficialDocumentSnapshot snapshot,
         string verificationUrl)
     {
-        using var typeface = ResolveTypeface();
+        using var typeface = PdfTypefaceResolver.ResolveChineseTypeface(options.FontPath);
         using var stream = new MemoryStream();
         using (var document = SKDocument.CreatePdf(stream))
         {
@@ -380,29 +381,6 @@ public sealed class OfficialDocumentPdfGenerator(
         while (value.Length > 1 && font.MeasureText(value + "…") > maxWidth)
             value = value[..^1];
         return value + "…";
-    }
-
-    private SKTypeface ResolveTypeface()
-    {
-        var candidates = new[]
-        {
-            options.FontPath,
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "simhei.ttf"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "msyh.ttc"),
-            "/usr/share/fonts/noto/NotoSansCJK-Regular.ttc",
-            "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc"
-        };
-        foreach (var path in candidates.Where(x => !string.IsNullOrWhiteSpace(x)))
-        {
-            if (!File.Exists(path)) continue;
-            var typeface = SKTypeface.FromFile(path);
-            if (typeface is not null) return typeface;
-        }
-
-        var fallback = SKTypeface.FromFamilyName("Microsoft YaHei") ??
-                       SKTypeface.FromFamilyName("Noto Sans CJK SC");
-        return fallback ?? throw new InvalidOperationException(
-            "未找到可用于官方 PDF 的中文字体。请配置 OfficialDocuments:FontPath。");
     }
 
     private static string FormatDecimal(decimal value) => value.ToString("0.##");

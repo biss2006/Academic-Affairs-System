@@ -1,4 +1,5 @@
 using SkiaSharp;
+using Jiaowu.Api.Infrastructure.Pdf;
 
 namespace Jiaowu.Api.Infrastructure.Timetables;
 
@@ -13,14 +14,14 @@ public static class TimetablePdfExporter
     private static readonly SKColor Rule = new(206, 220, 226);
     private static readonly SKColor Pale = new(241, 247, 247);
 
-    public static byte[] Create(TimetableData timetable) => Create([timetable]);
+    public static byte[] Create(TimetableData timetable, string? fontPath = null) => Create([timetable], fontPath);
 
-    public static byte[] Create(IReadOnlyCollection<TimetableData> timetables)
+    public static byte[] Create(IReadOnlyCollection<TimetableData> timetables, string? fontPath = null)
     {
         if (timetables.Count == 0)
             throw new ArgumentException("至少需要一张课表。", nameof(timetables));
 
-        using var typeface = ResolveTypeface();
+        using var typeface = PdfTypefaceResolver.ResolveChineseTypeface(fontPath);
         using var stream = new MemoryStream();
         using var document = SKDocument.CreatePdf(stream);
         var page = 0;
@@ -29,6 +30,8 @@ public static class TimetablePdfExporter
             var periods = Periods(timetable);
             foreach (var periodPage in periods.Chunk(9))
                 DrawPage(document, typeface, timetable, periodPage, ++page);
+            foreach (var coursePage in timetable.FlexibleCourses.Chunk(9))
+                DrawFlexibleCoursesPage(document, typeface, timetable, coursePage, ++page);
         }
         document.Close();
         return stream.ToArray();
@@ -107,7 +110,15 @@ public static class TimetablePdfExporter
                         Style = SKPaintStyle.Fill
                     };
                     canvas.DrawRect(x, rowY, widths[day], rowHeight, fill);
-                    DrawCellText(canvas, typeface, cellEntries, x, rowY, widths[day], rowHeight);
+                    var startingEntries = cellEntries
+                        .Where(item => item.StartPeriod == period)
+                        .ToArray();
+                    if (startingEntries.Length > 0)
+                    {
+                        var spanRows = ConsecutiveSpan(periods, rowIndex, startingEntries);
+                        DrawCellText(canvas, typeface, startingEntries, x, rowY, widths[day],
+                            rowHeight * spanRows);
+                    }
                 }
                 x += widths[day];
             }
@@ -122,14 +133,23 @@ public static class TimetablePdfExporter
             canvas.DrawLine(x, y, x, y + tableHeight, grid);
         }
         for (var row = 0; row < periods.Count; row++)
-            canvas.DrawLine(Margin, y + headerHeight + row * rowHeight, Margin + widths.Sum(),
-                y + headerHeight + row * rowHeight, grid);
+        {
+            var lineY = y + headerHeight + row * rowHeight;
+            canvas.DrawLine(Margin, lineY, Margin + widths[0], lineY, grid);
+            x = Margin + widths[0];
+            for (var day = 1; day <= 7; day++)
+            {
+                var crossesBoundary = row > 0 && periods[row] == periods[row - 1] + 1 &&
+                    entries.Any(item => item.DayOfWeek == day &&
+                        item.StartPeriod < periods[row] &&
+                        item.StartPeriod + item.PeriodCount - 1 >= periods[row]);
+                if (!crossesBoundary)
+                    canvas.DrawLine(x, lineY, x + widths[day], lineY, grid);
+                x += widths[day];
+            }
+        }
 
-        var footerY = PageHeight - 31;
-        canvas.DrawLine(Margin, footerY - 12, PageWidth - Margin, footerY - 12, titleRule);
-        DrawText(canvas, typeface, "明序教务 · 课表导出", Margin, footerY, 7.5f, Muted);
-        DrawText(canvas, typeface, $"第 {page} 页", PageWidth - Margin, footerY, 7.5f, Muted,
-            SKTextAlign.Right);
+        DrawFooter(canvas, typeface, page, titleRule);
         document.EndPage();
     }
 
@@ -143,9 +163,57 @@ public static class TimetablePdfExporter
         float height)
     {
         var text = string.Join("\n", entries.Select(EntryText));
-        var lines = WrapText(typeface, text, 6.6f, width - 8).Take(5).ToArray();
+        const float fontSize = 6.5f;
+        const float lineHeight = 7.8f;
+        var maxLines = Math.Max(1, (int)Math.Floor((height - 10) / lineHeight));
+        var lines = WrapText(typeface, text, fontSize, width - 8).Take(maxLines).ToArray();
         for (var index = 0; index < lines.Length; index++)
-            DrawText(canvas, typeface, lines[index], x + 4, y + 10 + index * 8, 6.6f, Ink);
+            DrawText(canvas, typeface, lines[index], x + 4, y + 9 + index * lineHeight, fontSize, Ink);
+    }
+
+    private static void DrawFlexibleCoursesPage(
+        SKDocument document,
+        SKTypeface typeface,
+        TimetableData timetable,
+        IReadOnlyList<FlexibleCourseDto> courses,
+        int page)
+    {
+        using var canvas = document.BeginPage(PageWidth, PageHeight);
+        canvas.Clear(SKColors.White);
+        using var frame = new SKPaint { Color = Accent, Style = SKPaintStyle.Stroke, StrokeWidth = 1.1f };
+        using var titleRule = new SKPaint { Color = Rule, StrokeWidth = .8f };
+        using var heading = new SKPaint { Color = new SKColor(128, 92, 39), Style = SKPaintStyle.Fill };
+        canvas.DrawRect(14, 14, PageWidth - 28, PageHeight - 28, frame);
+        DrawText(canvas, typeface, timetable.Subject.Name, Margin, 53, 19, Ink, bold: true);
+        DrawText(canvas, typeface, "非排时课程", PageWidth - Margin, 53, 11, Accent, SKTextAlign.Right, true);
+        DrawText(canvas, typeface, $"{timetable.Subject.Code} · {timetable.Term.Name}", Margin, 74, 9, Muted);
+        canvas.DrawLine(Margin, 86, PageWidth - Margin, 86, titleRule);
+
+        const float contentY = 107;
+        const float rowHeight = 43;
+        canvas.DrawRoundRect(new SKRect(Margin, contentY, PageWidth - Margin, contentY + 26), 3, 3, heading);
+        DrawText(canvas, typeface, "非排时课程（不占正常上课时间与场地）", Margin + 12, contentY + 17, 9,
+            SKColors.White, bold: true);
+        for (var index = 0; index < courses.Count; index++)
+        {
+            var course = courses[index];
+            var rowY = contentY + 26 + index * rowHeight;
+            using var fill = new SKPaint
+            {
+                Color = index % 2 == 0 ? new SKColor(255, 248, 234) : SKColors.White,
+                Style = SKPaintStyle.Fill
+            };
+            canvas.DrawRect(Margin, rowY, PageWidth - Margin * 2, rowHeight, fill);
+            DrawText(canvas, typeface, $"{course.CourseCode} · {course.CourseName}", Margin + 12, rowY + 16,
+                9, Ink, bold: true);
+            DrawText(canvas, typeface,
+                $"教师：{string.Join('、', course.TeacherNames)} · 第 {course.StartWeek}-{course.EndWeek} 周 · 每周 {course.WeeklyHours} 学时",
+                Margin + 12, rowY + 31, 8, Muted);
+            canvas.DrawLine(Margin, rowY + rowHeight, PageWidth - Margin, rowY + rowHeight, titleRule);
+        }
+
+        DrawFooter(canvas, typeface, page, titleRule);
+        document.EndPage();
     }
 
     private static IReadOnlyList<int> Periods(TimetableData timetable)
@@ -158,8 +226,32 @@ public static class TimetablePdfExporter
     }
 
     private static string EntryText(TimetableEntryDto entry) =>
-        $"{(entry.IsExam ? "【考试】" : entry.IsExperiment ? "【实验】" : "")}{entry.CourseName} · {string.Join('、', entry.TeacherNames)}" +
-        $" · {string.Join(" ", new[] { entry.BuildingName, entry.ClassroomName }.Where(item => !string.IsNullOrWhiteSpace(item)))}";
+        entry.IsExperiment
+            ? $"【实验】{entry.ExperimentProjectName}\n" +
+              $"{entry.CourseName} · {ArrangementMode(entry)}\n" +
+              $"实验日：{entry.ExperimentDate:yyyy/M/d} · 第 {entry.StartPeriod}-{entry.StartPeriod + entry.PeriodCount - 1} 节\n" +
+              $"{string.Join('、', entry.TeacherNames)} · {Location(entry)}"
+            : entry.IsExam
+            ? $"【考试】{entry.CourseName}\n" +
+              $"考试日：{entry.ExamDate:yyyy/M/d} · 第 {entry.StartPeriod}-{entry.StartPeriod + entry.PeriodCount - 1} 节\n" +
+              $"{string.Join('、', entry.TeacherNames)} · {Location(entry)}"
+            : $"{(entry.Kind == Domain.Academic.ScheduleEntryKind.Experiment ? "【实验课】" : "")}{entry.CourseName}\n" +
+              $"{string.Join('、', entry.TeacherNames)} · {Location(entry)}\n" +
+              $"第 {entry.StartWeek}-{entry.EndWeek} 周";
+
+    private static string ArrangementMode(TimetableEntryDto entry) => entry.ExperimentArrangementMode switch
+    {
+        Domain.Academic.ExperimentArrangementMode.Centralized => "集中安排",
+        Domain.Academic.ExperimentArrangementMode.SelfScheduled => "自主预约",
+        _ => "实验安排"
+    };
+
+    private static string Location(TimetableEntryDto entry) => string.Join(" · ", new[]
+    {
+        entry.CampusName,
+        entry.BuildingName,
+        entry.ClassroomName
+    }.Where(item => !string.IsNullOrWhiteSpace(item)));
 
     private static IReadOnlyList<string> WrapText(SKTypeface typeface, string text, float size, float width)
     {
@@ -183,6 +275,20 @@ public static class TimetablePdfExporter
         return lines;
     }
 
+    private static int ConsecutiveSpan(
+        IReadOnlyList<int> periods,
+        int startIndex,
+        IReadOnlyCollection<TimetableEntryDto> entries)
+    {
+        var endPeriod = entries.Max(entry => entry.StartPeriod + entry.PeriodCount - 1);
+        var count = 1;
+        for (var index = startIndex + 1;
+             index < periods.Count && periods[index] == periods[index - 1] + 1 && periods[index] <= endPeriod;
+             index++)
+            count++;
+        return count;
+    }
+
     private static void DrawText(SKCanvas canvas, SKTypeface typeface, string text, float x, float y,
         float size, SKColor color, SKTextAlign align = SKTextAlign.Left, bool bold = false)
     {
@@ -191,23 +297,13 @@ public static class TimetablePdfExporter
         canvas.DrawText(text, x, y, align, font, paint);
     }
 
-    private static SKTypeface ResolveTypeface()
+    private static void DrawFooter(SKCanvas canvas, SKTypeface typeface, int page, SKPaint titleRule)
     {
-        var candidates = new[]
-        {
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "simhei.ttf"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "msyh.ttc"),
-            "/usr/share/fonts/noto/NotoSansCJK-Regular.ttc",
-            "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc"
-        };
-        foreach (var path in candidates)
-        {
-            if (File.Exists(path) && SKTypeface.FromFile(path) is { } typeface)
-                return typeface;
-        }
-        return SKTypeface.FromFamilyName("Microsoft YaHei") ??
-               SKTypeface.FromFamilyName("Noto Sans CJK SC") ??
-               throw new InvalidOperationException("未找到可用于课表 PDF 的中文字体。");
+        var footerY = PageHeight - 31;
+        canvas.DrawLine(Margin, footerY - 12, PageWidth - Margin, footerY - 12, titleRule);
+        DrawText(canvas, typeface, "明序教务 · 课表导出", Margin, footerY, 7.5f, Muted);
+        DrawText(canvas, typeface, $"第 {page} 页", PageWidth - Margin, footerY, 7.5f, Muted,
+            SKTextAlign.Right);
     }
 
     private static string PlanStatus(Domain.Academic.SchedulePlanStatus status) => status switch
