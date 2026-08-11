@@ -94,9 +94,9 @@ async function loadStudents(keyword = '') {
   if (!isManager.value) return
   try {
     const { data } = await http.get('/official-documents/students/options', {
-      params: { keyword: keyword || undefined },
+      params: { keyword: keyword || undefined, page: 1, pageSize: 30 },
     })
-    students.value = data
+    students.value = data.items
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   }
