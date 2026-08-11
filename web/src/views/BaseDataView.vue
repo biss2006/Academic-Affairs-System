@@ -77,6 +77,16 @@ const references = reactive<Record<string, any[]>>({
   campuses: [], colleges: [], majors: [], buildings: [], counselors: [],
 })
 const form = reactive<Record<string, any>>({})
+const listFilters = reactive({
+  collegeId: undefined as string | undefined,
+  majorId: undefined as string | undefined,
+  grade: undefined as number | undefined,
+  campusId: undefined as string | undefined,
+  buildingId: undefined as string | undefined,
+  minimumCapacity: undefined as number | undefined,
+  teachingVenueNature: undefined as number | undefined,
+  isEnabled: undefined as boolean | undefined,
+})
 
 const title = computed(() => tabs.value.find((x) => x.key === active.value)?.label ?? '')
 const canManage = computed(() =>
@@ -90,6 +100,10 @@ const filteredRows = computed(() => {
       .filter(Boolean).some((value) => String(value).toLowerCase().includes(q)),
   )
 })
+const filteredMajors = computed(() => references.majors.filter((item: any) =>
+  !listFilters.collegeId || item.collegeId === listFilters.collegeId))
+const filteredBuildings = computed(() => references.buildings.filter((item: any) =>
+  !listFilters.campusId || item.campusId === listFilters.campusId))
 const currentPage = ref(1)
 const pageSize = ref(20)
 const total = ref(0)
@@ -154,6 +168,18 @@ async function load(resetPage = true) {
             page: currentPage.value,
             pageSize: pageSize.value,
             keyword: keyword.value.trim() || undefined,
+            ...(active.value === 'classes' ? {
+              collegeId: listFilters.collegeId,
+              majorId: listFilters.majorId,
+              grade: listFilters.grade,
+              isEnabled: listFilters.isEnabled,
+            } : {
+              campusId: listFilters.campusId,
+              buildingId: listFilters.buildingId,
+              minimumCapacity: listFilters.minimumCapacity,
+              teachingVenueNature: listFilters.teachingVenueNature,
+              isEnabled: listFilters.isEnabled,
+            }),
           }
         : undefined,
     })
@@ -187,6 +213,11 @@ async function loadReferences() {
 
 async function changeTab() {
   keyword.value = ''
+  Object.assign(listFilters, {
+    collegeId: undefined, majorId: undefined, grade: undefined,
+    campusId: undefined, buildingId: undefined, minimumCapacity: undefined,
+    teachingVenueNature: undefined, isEnabled: undefined,
+  })
   await load()
 }
 
@@ -388,6 +419,32 @@ watch(
 
       <div class="table-toolbar">
         <el-input v-model="keyword" :prefix-icon="Search" clearable placeholder="搜索编码、名称或所属单位" />
+        <template v-if="active === 'classes'">
+          <el-select v-model="listFilters.collegeId" clearable placeholder="全部学院" @change="() => { listFilters.majorId = undefined; load() }">
+            <el-option v-for="item in references.colleges" :key="item.id" :label="item.name" :value="item.id" />
+          </el-select>
+          <el-select v-model="listFilters.majorId" clearable filterable placeholder="全部专业" @change="load()">
+            <el-option v-for="item in filteredMajors" :key="item.id" :label="item.name" :value="item.id" />
+          </el-select>
+          <el-input-number v-model="listFilters.grade" :min="1900" :max="2200" controls-position="right" placeholder="入学年级" @change="load()" />
+        </template>
+        <template v-else-if="active === 'classrooms'">
+          <el-select v-model="listFilters.campusId" clearable placeholder="全部校区" @change="() => { listFilters.buildingId = undefined; load() }">
+            <el-option v-for="item in references.campuses" :key="item.id" :label="item.name" :value="item.id" />
+          </el-select>
+          <el-select v-model="listFilters.buildingId" clearable filterable placeholder="全部教学楼" @change="load()">
+            <el-option v-for="item in filteredBuildings" :key="item.id" :label="item.name" :value="item.id" />
+          </el-select>
+          <el-select v-model="listFilters.teachingVenueNature" clearable placeholder="场地性质" @change="load()">
+            <el-option v-for="item in venueNatureOptions" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+          <el-input-number v-model="listFilters.minimumCapacity" :min="1" controls-position="right" placeholder="最小容量" @change="load()" />
+        </template>
+        <el-select v-if="serverPaged" v-model="listFilters.isEnabled" clearable placeholder="全部状态" @change="load()">
+          <el-option label="启用" :value="true" />
+          <el-option label="停用" :value="false" />
+        </el-select>
+        <el-button :icon="Search" @click="load()">查询</el-button>
         <el-button :icon="Refresh" @click="() => load(false)">刷新</el-button>
         <template v-if="canManage">
           <el-button :icon="Document" @click="downloadTemplate">下载模板</el-button>

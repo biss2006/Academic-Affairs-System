@@ -28,6 +28,10 @@ const editingRoles = ref<string[]>([])
 const editingStaffNumber = ref('')
 const editingCollegeId = ref<string>()
 const keyword = ref('')
+const roleFilter = ref<string>()
+const collegeFilter = ref<string>()
+const enabledFilter = ref<boolean>()
+const loginFilter = ref<boolean>()
 const page = ref(1)
 const total = ref(0)
 const pageSize = 20
@@ -69,6 +73,10 @@ async function load(resetPage = false) {
           page: page.value,
           pageSize,
           keyword: keyword.value.trim() || undefined,
+          roleName: roleFilter.value,
+          collegeId: collegeFilter.value,
+          isEnabled: enabledFilter.value,
+          hasLoggedIn: loginFilter.value,
         },
       }),
       http.get('/users/roles'),
@@ -231,6 +239,20 @@ onMounted(load)
           @clear="load(true)"
           @keyup.enter="load(true)"
         />
+        <el-select v-model="roleFilter" clearable placeholder="全部角色" @change="load(true)">
+          <el-option v-for="role in roles" :key="role.name" :label="role.name" :value="role.name" />
+        </el-select>
+        <el-select v-model="collegeFilter" clearable placeholder="全部学院" @change="load(true)">
+          <el-option v-for="college in colleges" :key="college.id" :label="college.name" :value="college.id" />
+        </el-select>
+        <el-select v-model="enabledFilter" clearable placeholder="全部账号状态" @change="load(true)">
+          <el-option label="启用" :value="true" />
+          <el-option label="停用" :value="false" />
+        </el-select>
+        <el-select v-model="loginFilter" clearable placeholder="全部登录情况" @change="load(true)">
+          <el-option label="已登录过" :value="true" />
+          <el-option label="从未登录" :value="false" />
+        </el-select>
         <el-button :icon="Search" @click="load(true)">查询</el-button>
         <el-button :icon="Document" @click="downloadTemplate">下载模板</el-button>
         <el-button :icon="Upload" :loading="importing" @click="chooseImportFile">Excel 导入</el-button>
