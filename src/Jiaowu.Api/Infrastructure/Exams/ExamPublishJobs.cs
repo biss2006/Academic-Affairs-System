@@ -263,6 +263,7 @@ public sealed class ExamPublishJobProcessor(
 
         var projects = await db.ExperimentProjects
             .Include(x => x.Sessions)
+            .ThenInclude(x => x.Instructors)
             .Include(x => x.TeachingTask)
             .ThenInclude(x => x!.Course)
             .Where(x => ids.Contains(x.Id))
@@ -282,6 +283,14 @@ public sealed class ExamPublishJobProcessor(
             if (project.Sessions.Any(x => x.Status == ExperimentSessionStatus.Scheduled &&
                 (x.SessionDate < project.StartDate || x.SessionDate > project.EndDate)))
                 throw new ExamPublishValidationException($"“{project.Name}”存在不在开放日期范围内的实验场次。");
+            if (project.ArrangementMode == ExperimentArrangementMode.SelfScheduled &&
+                (project.SelectionStartsAt is null || project.SelectionEndsAt is null ||
+                 project.SelectionStartsAt >= project.SelectionEndsAt))
+                throw new ExamPublishValidationException($"“{project.Name}”未设置有效的选课时间范围。");
+            if (project.ArrangementMode == ExperimentArrangementMode.SelfScheduled &&
+                project.Sessions.Any(x => x.Status == ExperimentSessionStatus.Scheduled &&
+                                          x.Instructors.Count == 0))
+                throw new ExamPublishValidationException($"“{project.Name}”存在未指定指导老师的实验场次。");
         }
 
         job.CurrentStep = "正在发布实验项目";
