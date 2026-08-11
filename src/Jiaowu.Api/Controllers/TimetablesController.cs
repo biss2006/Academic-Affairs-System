@@ -45,6 +45,30 @@ public sealed class TimetablesController(
         CancellationToken cancellationToken) =>
          BuildTimetableAsync(classId, academicTermId, null, cancellationToken);
 
+    [HttpGet("my-class")]
+    [Authorize(Roles = SystemRoles.Student)]
+    public async Task<ActionResult> GetMyClass(CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+            return Unauthorized();
+
+        var administrativeClassId = await db.Students.AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .Select(x => (Guid?)x.AdministrativeClassId)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (!administrativeClassId.HasValue)
+        {
+            return Conflict(new ProblemDetails
+            {
+                Title = "档案未关联",
+                Detail = "当前登录账号没有关联学生档案，请联系教务管理员。",
+                Status = StatusCodes.Status409Conflict
+            });
+        }
+
+        return Ok(new { AdministrativeClassId = administrativeClassId.Value });
+    }
+
     [HttpGet("teachers/{teacherId:guid}")]
     [AllowAnonymous]
     public async Task<ActionResult> GetTeacherTimetable(
