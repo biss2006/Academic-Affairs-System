@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using ClosedXML.Excel;
+using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -33,14 +34,32 @@ public sealed class AttendanceController(
     [Authorize(Roles = AttendanceRoles)]
     public async Task<ActionResult> GetMyTasks(
         Guid? academicTermId,
-        CancellationToken cancellationToken)
+        string? keyword = null,
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default)
     {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 10, 50);
         var tasks = AccessibleTasks().AsNoTracking()
             .Where(x => x.Status == TeachingTaskStatus.Published);
         if (academicTermId.HasValue)
             tasks = tasks.Where(x => x.AcademicTermId == academicTermId);
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            keyword = keyword.Trim();
+            tasks = tasks.Where(x =>
+                x.TaskNumber.Contains(keyword) ||
+                x.Name.Contains(keyword) ||
+                x.Course!.Code.Contains(keyword) ||
+                x.Course.Name.Contains(keyword));
+        }
+        var total = await tasks.CountAsync(cancellationToken);
         var result = await tasks
             .OrderBy(x => x.Course!.Code)
+            .ThenBy(x => x.TaskNumber)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .Select(x => new
             {
                 x.Id,
@@ -63,22 +82,44 @@ public sealed class AttendanceController(
                     sheet.TeachingTaskId == x.Id)
             })
             .ToListAsync(cancellationToken);
-        return Ok(result);
+        return Ok(new PagedResult<object>(result, total, page, pageSize));
     }
 
     [HttpGet("sheets")]
     [Authorize(Roles = AttendanceRoles)]
     public async Task<ActionResult> GetSheets(
         Guid teachingTaskId,
-        CancellationToken cancellationToken)
+        string? keyword = null,
+        AttendanceSheetStatus? status = null,
+        AttendanceCheckInMethod? checkInMethod = null,
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default)
     {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 10, 50);
         var task = await AccessibleTasks().AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == teachingTaskId, cancellationToken);
         if (task is null) return NotFound();
 
-        var sheets = await db.AttendanceSheets.AsNoTracking()
-            .Where(x => x.TeachingTaskId == teachingTaskId)
+        var source = db.AttendanceSheets.AsNoTracking()
+            .Where(x => x.TeachingTaskId == teachingTaskId);
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            keyword = keyword.Trim();
+            source = source.Where(x => x.Name.Contains(keyword) || x.Notes!.Contains(keyword));
+        }
+        if (status.HasValue)
+            source = source.Where(x => x.Status == status.Value);
+        if (checkInMethod.HasValue)
+            source = source.Where(x => x.CheckInMethod == checkInMethod.Value);
+
+        var total = await source.CountAsync(cancellationToken);
+        var sheets = await source
             .OrderByDescending(x => x.AttendanceDate)
+            .ThenByDescending(x => x.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .Select(x => new
             {
                 x.Id,
@@ -99,7 +140,7 @@ public sealed class AttendanceController(
                 TotalCount = x.Records.Count
             })
             .ToListAsync(cancellationToken);
-        return Ok(sheets);
+        return Ok(new PagedResult<object>(sheets, total, page, pageSize));
     }
 
     [HttpPost("sheets")]
