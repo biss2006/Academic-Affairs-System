@@ -49,6 +49,9 @@ const issueDialog = ref(false)
 const historyDrawer = ref(false)
 const historyLoading = ref(false)
 const downloadHistory = ref<any[]>([])
+const historyPage = ref(1)
+const historyTotal = ref(0)
+const historyPageSize = 20
 const selectedDocument = ref<OfficialDocumentRow>()
 const filters = reactive<{ type?: DocumentType; status?: DocumentStatus }>({})
 const page = ref(1)
@@ -192,10 +195,20 @@ async function reissue(row: OfficialDocumentRow) {
 async function showHistory(row: OfficialDocumentRow) {
   selectedDocument.value = row
   historyDrawer.value = true
+  historyPage.value = 1
+  await loadHistory()
+}
+
+async function loadHistory() {
+  if (!selectedDocument.value) return
   historyLoading.value = true
   try {
-    const { data } = await http.get(`/official-documents/${row.id}/downloads`)
-    downloadHistory.value = data
+    const { data } = await http.get(
+      `/official-documents/${selectedDocument.value.id}/downloads`,
+      { params: { page: historyPage.value, pageSize: historyPageSize } },
+    )
+    downloadHistory.value = data.items
+    historyTotal.value = data.total
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
@@ -355,6 +368,15 @@ onMounted(load)
         <el-table-column label="来源 IP" prop="ipAddress" min-width="130" />
       </el-table>
       <el-empty v-if="!historyLoading && !downloadHistory.length" description="尚无下载记录" />
+      <el-pagination
+        v-if="historyTotal > historyPageSize"
+        v-model:current-page="historyPage"
+        :page-size="historyPageSize"
+        :total="historyTotal"
+        layout="total, prev, pager, next"
+        class="document-pagination"
+        @current-change="loadHistory"
+      />
     </el-drawer>
   </div>
 </template>

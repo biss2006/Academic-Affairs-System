@@ -606,7 +606,7 @@ public sealed record EvaluationScoreRequest(
 
 public sealed record TeacherEvaluationTaskResult(
     Guid SetupId,
-    string Name,
+    string SetupName,
     TeacherEvaluationTask Task,
     int StudentCount,
     double AverageTotal,
