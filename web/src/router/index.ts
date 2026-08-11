@@ -32,6 +32,12 @@ const router = createRouter({
       meta: { public: true },
     },
     {
+      path: '/venue-display/:type(classroom|building)/:id',
+      name: 'venue-display',
+      component: () => import('../views/VenueDisplayView.vue'),
+      meta: { public: true },
+    },
+    {
       path: '/activate',
       name: 'activate-account',
       component: () => import('../views/AccountActivationView.vue'),
@@ -209,6 +215,12 @@ const router = createRouter({
           name: 'free-classrooms',
           component: () => import('../views/FreeClassroomsView.vue'),
           meta: { roles: ['Student'] },
+        },
+        {
+          path: 'venue-displays',
+          name: 'venue-displays',
+          component: () => import('../views/VenueDisplaysView.vue'),
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'] },
         },
         {
           path: 'classroom-reservations',
