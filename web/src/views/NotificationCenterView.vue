@@ -356,7 +356,7 @@ onMounted(() => load())
   <div class="page-stack message-center">
     <section class="page-intro message-intro">
       <div>
-        <span class="section-kicker">MESSAGE CENTER</span>
+        <span class="section-kicker">消息中心</span>
         <h2>消息中心</h2>
         <p>系统通知、审核待办、课程变动与成绩消息统一汇总，重要信息不再散落在业务页面。</p>
       </div>
@@ -372,6 +372,15 @@ onMounted(() => load())
           @click="changeTab('compose')"
         >
           发消息
+        </el-button>
+        <el-button
+          :icon="Check"
+          :loading="markingAllRead"
+          :disabled="!unreadCount"
+          :title="unreadCount ? '将全部未读消息标为已读' : '当前没有未读消息'"
+          @click="markAllRead"
+        >
+          全部已读
         </el-button>
         <el-button :icon="Refresh" @click="activeTab === 'sent' ? loadSent() : load()">
           刷新
@@ -433,15 +442,6 @@ onMounted(() => load())
           @clear="load(true)"
         />
         <el-checkbox v-model="unreadOnly" @change="load(true)">仅看未读</el-checkbox>
-        <el-button
-          v-if="unreadCount"
-          :icon="Check"
-          :loading="markingAllRead"
-          text
-          @click="markAllRead"
-        >
-          全部已读
-        </el-button>
       </section>
 
       <section v-loading="loading" class="message-list">
@@ -508,7 +508,7 @@ onMounted(() => load())
     >
       <header class="compose-overview">
         <div>
-          <span class="panel-kicker">AUTHORIZED DELIVERY</span>
+          <span class="panel-kicker">发送范围</span>
           <h3>编写并发送消息</h3>
           <p>收件范围始终受当前账号的数据权限约束，发送后不可撤回。</p>
         </div>
