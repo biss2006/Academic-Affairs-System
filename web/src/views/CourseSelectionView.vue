@@ -40,6 +40,13 @@ const editingRoundId = ref('')
 const editingOfferingId = ref('')
 const roster = ref<any | null>(null)
 const rosterLoading = ref(false)
+const rosterKeyword = ref('')
+const rosterGrade = ref<number | undefined>()
+const rosterMajorId = ref<string | undefined>()
+const rosterClassId = ref<string | undefined>()
+const rosterStudentPage = ref(1)
+const rosterWaitlistPage = ref(1)
+const rosterPageSize = 20
 const eligibleStudents = ref<any[]>([])
 const eligibleTotal = ref(0)
 const eligiblePage = ref(1)
@@ -82,6 +89,8 @@ const selectedOfferings = computed(() =>
 const previewOffering = computed(() =>
   offerings.value.find((item) => item.id === previewOfferingId.value) ?? null,
 )
+const rosterClasses = computed(() => (roster.value?.filterOptions?.classes ?? [])
+  .filter((item: any) => !rosterMajorId.value || item.majorId === rosterMajorId.value))
 const selectableTasks = computed(() => {
   const usedTaskIds = new Set(
     offerings.value
@@ -540,6 +549,12 @@ async function deleteOffering(offering: any) {
 }
 
 async function showRoster(offering: any) {
+  rosterKeyword.value = ''
+  rosterGrade.value = undefined
+  rosterMajorId.value = undefined
+  rosterClassId.value = undefined
+  rosterStudentPage.value = 1
+  rosterWaitlistPage.value = 1
   rosterDrawer.value = true
   await loadRoster(offering.id)
 }
@@ -548,13 +563,30 @@ async function loadRoster(offeringId: string) {
   rosterLoading.value = true
   try {
     roster.value = (
-      await http.get(`/course-selections/offerings/${offeringId}/roster`)
+      await http.get(`/course-selections/offerings/${offeringId}/roster`, {
+        params: {
+          keyword: rosterKeyword.value.trim() || undefined,
+          grade: rosterGrade.value,
+          majorId: rosterMajorId.value,
+          administrativeClassId: rosterClassId.value,
+          studentPage: rosterStudentPage.value,
+          studentPageSize: rosterPageSize,
+          waitlistPage: rosterWaitlistPage.value,
+          waitlistPageSize: rosterPageSize,
+        },
+      })
     ).data
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
     rosterLoading.value = false
   }
+}
+
+function filterRoster() {
+  rosterStudentPage.value = 1
+  rosterWaitlistPage.value = 1
+  if (roster.value) void loadRoster(roster.value.id)
 }
 
 async function openProxyEnrollment() {
@@ -1346,6 +1378,25 @@ onMounted(async () => {
           :closable="false"
           title="强制选课将忽略容量、时间冲突、学分上限和重复课程等限制，直接加入名单。"
         />
+        <div class="roster-filter">
+          <el-input
+            v-model="rosterKeyword"
+            clearable
+            placeholder="按学号、姓名或行政班筛选"
+            @keyup.enter="filterRoster"
+            @clear="filterRoster"
+          />
+          <el-select v-model="rosterGrade" clearable placeholder="全部年级" @change="filterRoster">
+            <el-option v-for="grade in roster.filterOptions?.grades" :key="grade" :label="`${grade} 级`" :value="grade" />
+          </el-select>
+          <el-select v-model="rosterMajorId" clearable placeholder="全部专业" @change="() => { rosterClassId = undefined; filterRoster() }">
+            <el-option v-for="major in roster.filterOptions?.majors" :key="major.majorId" :label="major.majorName" :value="major.majorId" />
+          </el-select>
+          <el-select v-model="rosterClassId" clearable placeholder="全部行政班" @change="filterRoster">
+            <el-option v-for="item in rosterClasses" :key="item.classId" :label="item.className" :value="item.classId" />
+          </el-select>
+          <el-button :icon="Search" @click="filterRoster">查询</el-button>
+        </div>
         <el-table v-loading="rosterLoading" :data="roster.students">
           <el-table-column prop="studentNumber" label="学号" width="130" />
           <el-table-column prop="name" label="姓名" width="90" />
@@ -1363,6 +1414,12 @@ onMounted(async () => {
           </el-table-column>
           <template #empty><el-empty description="暂无学生选课" /></template>
         </el-table>
+        <el-pagination
+          v-if="roster.studentTotal > rosterPageSize"
+          small background layout="total, prev, pager, next"
+          :current-page="rosterStudentPage" :page-size="rosterPageSize" :total="roster.studentTotal"
+          @current-change="(page: number) => { rosterStudentPage = page; loadRoster(roster.id) }"
+        />
         <section class="waitlist-panel">
           <div class="waitlist-panel-head">
             <div>
@@ -1394,6 +1451,12 @@ onMounted(async () => {
             </el-table-column>
             <template #empty><el-empty description="暂无候补学生" /></template>
           </el-table>
+          <el-pagination
+            v-if="roster.waitlistTotal > rosterPageSize"
+            small background layout="total, prev, pager, next"
+            :current-page="rosterWaitlistPage" :page-size="rosterPageSize" :total="roster.waitlistTotal"
+            @current-change="(page: number) => { rosterWaitlistPage = page; loadRoster(roster.id) }"
+          />
         </section>
       </template>
     </el-drawer>
@@ -1528,6 +1591,11 @@ onMounted(async () => {
 .offering-ticket.waitlisted { border-color: #e6a23c; box-shadow: 0 10px 28px rgb(230 162 60 / 10%); }
 .seat-meter > small { display: block; margin-top: 5px; color: #b7791f; }
 .waitlist-panel { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.roster-filter { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.roster-filter .el-input { max-width: 260px; }
+.roster-filter .el-select { width: 140px; }
+.roster-summary ~ :deep(.el-pagination),
+.waitlist-panel :deep(.el-pagination) { justify-content: flex-end; margin-top: 10px; }
 .waitlist-panel-head {
   display: flex;
   align-items: end;
@@ -1541,6 +1609,9 @@ onMounted(async () => {
 .waitlist-panel-head small { color: var(--muted); text-align: right; }
 
 @media (max-width: 640px) {
+  .roster-filter { align-items: stretch; flex-direction: column; }
+  .roster-filter .el-input,
+  .roster-filter .el-select { width: 100%; max-width: none; }
   .waitlist-panel-head { align-items: start; flex-direction: column; }
   .waitlist-panel-head small { text-align: left; }
 }
