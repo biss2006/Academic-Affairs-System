@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, reactive, ref } from 'vue'
 import {
   Bell,
   Check,
@@ -11,35 +11,6 @@ import {
   Search,
   User,
 } from '@element-plus/icons-vue'
-import { Ckeditor } from '@ckeditor/ckeditor5-vue'
-import {
-  AutoLink,
-  BlockQuote,
-  Bold,
-  ClassicEditor,
-  Essentials,
-  Heading,
-  Image,
-  ImageCaption,
-  ImageInsert,
-  ImageInsertViaUrl,
-  ImageResize,
-  ImageStyle,
-  ImageToolbar,
-  Italic,
-  Link,
-  LinkImage,
-  List,
-  Paragraph,
-  Table,
-  TableCaption,
-  TableCellProperties,
-  TableColumnResize,
-  TableProperties,
-  TableToolbar,
-  type EditorConfig,
-} from 'ckeditor5'
-import 'ckeditor5/ckeditor5.css'
 import { useRouter } from 'vue-router'
 import http, { apiErrorMessage } from '../api/http'
 import RichMessageContent from '../components/RichMessageContent.vue'
@@ -47,6 +18,8 @@ import { useAuthStore } from '../stores/auth'
 
 const router = useRouter()
 const auth = useAuthStore()
+const NotificationRichTextEditor = defineAsyncComponent(
+  () => import('../components/NotificationRichTextEditor.vue'))
 const senderRoles = ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Teacher']
 const canSend = computed(() =>
   auth.user?.roles.some(role => senderRoles.includes(role)) ?? false)
@@ -90,92 +63,6 @@ const recipientFilters = reactive({
   teachingTaskId: undefined as string | undefined,
   keyword: '',
 })
-
-const editorConfig: EditorConfig = {
-  licenseKey: import.meta.env.VITE_CKEDITOR_LICENSE_KEY || 'GPL',
-  plugins: [
-    Essentials,
-    Paragraph,
-    Heading,
-    Bold,
-    Italic,
-    Link,
-    AutoLink,
-    List,
-    BlockQuote,
-    Image,
-    ImageCaption,
-    ImageInsert,
-    ImageInsertViaUrl,
-    ImageResize,
-    ImageStyle,
-    ImageToolbar,
-    LinkImage,
-    Table,
-    TableCaption,
-    TableCellProperties,
-    TableColumnResize,
-    TableProperties,
-    TableToolbar,
-  ],
-  toolbar: {
-    items: [
-      'heading',
-      '|',
-      'bold',
-      'italic',
-      'link',
-      '|',
-      'insertTable',
-      'insertImage',
-      '|',
-      'bulletedList',
-      'numberedList',
-      'blockQuote',
-      '|',
-      'undo',
-      'redo',
-    ],
-    shouldNotGroupWhenFull: false,
-  },
-  heading: {
-    options: [
-      { model: 'paragraph', title: '正文', class: 'ck-heading_paragraph' },
-      { model: 'heading2', view: 'h2', title: '标题', class: 'ck-heading_heading2' },
-      { model: 'heading3', view: 'h3', title: '小标题', class: 'ck-heading_heading3' },
-    ],
-  },
-  link: {
-    addTargetToExternalLinks: true,
-    defaultProtocol: 'https://',
-  },
-  image: {
-    insert: {
-      integrations: ['insertImageViaUrl'],
-    },
-    toolbar: [
-      'toggleImageCaption',
-      'imageTextAlternative',
-      '|',
-      'imageStyle:inline',
-      'imageStyle:wrapText',
-      'imageStyle:breakText',
-      '|',
-      'resizeImage',
-      'linkImage',
-    ],
-  },
-  table: {
-    contentToolbar: [
-      'tableColumn',
-      'tableRow',
-      'mergeTableCells',
-      'toggleTableCaption',
-      'tableProperties',
-      'tableCellProperties',
-    ],
-  },
-}
 
 const categories: Record<string, { label: string; className: string }> = {
   General: { label: '一般通知', className: 'general' },
@@ -872,10 +759,8 @@ onMounted(() => load())
           </el-form-item>
 
           <el-form-item label="消息正文" required class="editor-form-item">
-            <Ckeditor
+            <NotificationRichTextEditor
               v-model="messageForm.content"
-              :editor="ClassicEditor"
-              :config="editorConfig"
             />
             <div class="editor-footnote">
               <span>支持表格、超链接和外链图片；图片请填写 HTTPS 地址，不上传本地文件。</span>
