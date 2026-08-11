@@ -1,5 +1,9 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
+// 命令式调用不会经过组件自动按需引入，需显式保留其样式，避免提示退化为页面普通文本。
+import 'element-plus/es/components/message/style/css'
+import 'element-plus/es/components/message-box/style/css'
+import 'element-plus/es/components/notification/style/css'
 import './style.css'
 import App from './App.vue'
 import router from './router'
