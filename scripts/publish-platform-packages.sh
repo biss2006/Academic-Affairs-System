@@ -39,7 +39,7 @@ for runtime in "${runtimes[@]}"; do
   dotnet publish "$project" \
     --configuration Release \
     --runtime "$runtime" \
-    --self-contained true \
+    --self-contained false \
     --output "$package_root" \
     -p:BuildFrontendOnPublish=false \
     -p:Version="$version" \
