@@ -535,5 +535,23 @@ h2 {
   .result-panel {
     padding: 16px;
   }
+
+  .building-groups {
+    gap: 14px;
+    margin-top: 16px;
+  }
+
+  .building-groups article > header {
+    padding: 12px;
+  }
+
+  .room-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .room-item {
+    min-height: 76px;
+    padding: 13px 14px;
+  }
 }
 </style>

@@ -14,4 +14,6 @@
     <string name="shortcut_notifications_long">查看教务通知和待办</string>
     <string name="widget_schedule_name">明序今日课表</string>
     <string name="widget_exam_name">明序近期考试</string>
+    <string name="widget_attendance_name">明序课堂签到</string>
+    <string name="widget_notifications_name">明序教务通知</string>
 </resources>

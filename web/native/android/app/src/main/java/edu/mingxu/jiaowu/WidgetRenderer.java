@@ -47,8 +47,14 @@ final class WidgetRenderer {
             new ComponentName(context, ScheduleWidgetProvider.class));
         int[] examIds = manager.getAppWidgetIds(
             new ComponentName(context, ExamWidgetProvider.class));
+        int[] attendanceIds = manager.getAppWidgetIds(
+            new ComponentName(context, AttendanceWidgetProvider.class));
+        int[] notificationIds = manager.getAppWidgetIds(
+            new ComponentName(context, NotificationsWidgetProvider.class));
         updateSchedule(context, manager, scheduleIds);
         updateExams(context, manager, examIds);
+        updateAttendance(context, manager, attendanceIds);
+        updateNotifications(context, manager, notificationIds);
     }
 
     static void updateSchedule(
@@ -88,6 +94,46 @@ final class WidgetRenderer {
             "近期没有已发布考试",
             "exams",
             1201);
+    }
+
+    static void updateAttendance(
+        Context context,
+        AppWidgetManager manager,
+        int[] appWidgetIds
+    ) {
+        JSONObject payload = payload(context);
+        render(
+            context,
+            manager,
+            appWidgetIds,
+            payload,
+            payload.optJSONArray("attendance"),
+            "课堂签到",
+            "当前没有待签到课程",
+            "attendance",
+            1301);
+    }
+
+    static void updateNotifications(
+        Context context,
+        AppWidgetManager manager,
+        int[] appWidgetIds
+    ) {
+        JSONObject payload = payload(context);
+        int unreadCount = payload.optInt("unreadNotificationCount", 0);
+        String emptyText = unreadCount > 0
+            ? unreadCount + " 条未读通知，打开 App 查看"
+            : "当前没有未读通知";
+        render(
+            context,
+            manager,
+            appWidgetIds,
+            payload,
+            payload.optJSONArray("notifications"),
+            "教务通知",
+            emptyText,
+            "notifications",
+            1401);
     }
 
     private static void render(

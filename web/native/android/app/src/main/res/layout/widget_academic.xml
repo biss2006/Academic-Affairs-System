@@ -3,7 +3,7 @@
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_background"
+    android:background="#F8FBFF"
     android:clickable="true"
     android:focusable="true"
     android:orientation="vertical"
@@ -15,12 +15,6 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <View
-            android:layout_width="5dp"
-            android:layout_height="22dp"
-            android:layout_marginEnd="9dp"
-            android:background="@drawable/widget_accent" />
-
         <TextView
             android:id="@+id/widget_title"
             android:layout_width="0dp"
@@ -29,7 +23,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="今日课表"
-            android:textColor="#102652"
+            android:textColor="#152848"
             android:textSize="16sp"
             android:textStyle="bold" />
 
@@ -45,8 +39,8 @@
     <TextView
         android:id="@+id/widget_empty"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
         android:gravity="center"
         android:text="登录 App 后同步教务数据"
         android:textColor="#61718D"
@@ -54,49 +48,121 @@
 
     <LinearLayout
         android:id="@+id/widget_row_one"
-        style="@style/WidgetAcademicRow">
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="horizontal">
         <TextView
             android:id="@+id/widget_time_one"
-            style="@style/WidgetAcademicTime" />
-        <LinearLayout style="@style/WidgetAcademicCopy">
+            android:layout_width="76dp"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="#2F8F89"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
             <TextView
                 android:id="@+id/widget_item_title_one"
-                style="@style/WidgetAcademicTitle" />
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="#152848"
+                android:textSize="13sp"
+                android:textStyle="bold" />
             <TextView
                 android:id="@+id/widget_item_subtitle_one"
-                style="@style/WidgetAcademicSubtitle" />
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="#74839E"
+                android:textSize="10sp" />
         </LinearLayout>
     </LinearLayout>
 
     <LinearLayout
         android:id="@+id/widget_row_two"
-        style="@style/WidgetAcademicRow">
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:orientation="horizontal">
         <TextView
             android:id="@+id/widget_time_two"
-            style="@style/WidgetAcademicTime" />
-        <LinearLayout style="@style/WidgetAcademicCopy">
+            android:layout_width="76dp"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="#2F8F89"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
             <TextView
                 android:id="@+id/widget_item_title_two"
-                style="@style/WidgetAcademicTitle" />
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="#152848"
+                android:textSize="13sp"
+                android:textStyle="bold" />
             <TextView
                 android:id="@+id/widget_item_subtitle_two"
-                style="@style/WidgetAcademicSubtitle" />
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="#74839E"
+                android:textSize="10sp" />
         </LinearLayout>
     </LinearLayout>
 
     <LinearLayout
         android:id="@+id/widget_row_three"
-        style="@style/WidgetAcademicRow">
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:orientation="horizontal">
         <TextView
             android:id="@+id/widget_time_three"
-            style="@style/WidgetAcademicTime" />
-        <LinearLayout style="@style/WidgetAcademicCopy">
+            android:layout_width="76dp"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="#2F8F89"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
             <TextView
                 android:id="@+id/widget_item_title_three"
-                style="@style/WidgetAcademicTitle" />
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="#152848"
+                android:textSize="13sp"
+                android:textStyle="bold" />
             <TextView
                 android:id="@+id/widget_item_subtitle_three"
-                style="@style/WidgetAcademicSubtitle" />
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="#74839E"
+                android:textSize="10sp" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

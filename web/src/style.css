@@ -16,8 +16,9 @@
   --el-color-primary: #233876;
   --el-color-success: #087f73;
   --el-border-radius-base: 7px;
-  --safe-area-top: env(safe-area-inset-top, 0px);
-  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  /* Capacitor 8 injects these Android values; env() alone stays at zero in WebView. */
+  --safe-area-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --safe-area-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
 }
 
 * { box-sizing: border-box; }

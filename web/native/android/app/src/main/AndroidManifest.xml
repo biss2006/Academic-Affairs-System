@@ -37,7 +37,8 @@
 
         <receiver
             android:name=".ScheduleWidgetProvider"
-            android:exported="false"
+            android:enabled="true"
+            android:exported="true"
             android:label="@string/widget_schedule_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -49,7 +50,8 @@
 
         <receiver
             android:name=".ExamWidgetProvider"
-            android:exported="false"
+            android:enabled="true"
+            android:exported="true"
             android:label="@string/widget_exam_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -57,6 +59,32 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/exam_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".AttendanceWidgetProvider"
+            android:enabled="true"
+            android:exported="true"
+            android:label="@string/widget_attendance_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/attendance_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".NotificationsWidgetProvider"
+            android:enabled="true"
+            android:exported="true"
+            android:label="@string/widget_notifications_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/notifications_widget_info" />
         </receiver>
 
         <provider
