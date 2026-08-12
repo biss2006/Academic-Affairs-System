@@ -4,6 +4,7 @@ using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Caching;
+using Jiaowu.Api.Infrastructure.Academic;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -300,6 +301,30 @@ public sealed class PersonnelController(
             .ToListAsync(cancellationToken);
 
         return Ok(new PagedResult<object>(items, total, page, pageSize));
+    }
+
+    [HttpGet("students/current-courses")]
+    public async Task<ActionResult> GetStudentCurrentCourses(
+        [FromQuery] Guid[] studentIds,
+        CancellationToken cancellationToken)
+    {
+        var requestedIds = studentIds.Distinct().Take(100).ToArray();
+        if (requestedIds.Length == 0) return Ok(Array.Empty<object>());
+
+        var students = await ApplyStudentScope(db.Students.AsNoTracking())
+            .WhereIn(requestedIds, x => x.Id)
+            .Select(x => new CurrentCourseStudent(x.Id, x.AdministrativeClassId))
+            .ToListAsync(cancellationToken);
+        var summaries = await StudentCurrentCourseQuery.GetAsync(
+            db,
+            students,
+            cancellationToken);
+        return Ok(students.Select(student => new
+        {
+            student.Id,
+            CurrentCourses = summaries[student.Id].Courses,
+            summaries[student.Id].TotalCredits
+        }));
     }
 
     [HttpPost("students")]

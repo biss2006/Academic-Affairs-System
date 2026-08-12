@@ -2,6 +2,7 @@ using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Caching;
+using Jiaowu.Api.Infrastructure.Academic;
 using Jiaowu.Api.Infrastructure.Excel;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
@@ -47,6 +48,11 @@ public sealed class PersonnelExcelController(
         "政治面貌", "籍贯", "户籍地址", "现居住地址", "邮政编码",
         "联系电话", "电子邮箱", "QQ", "微信", "紧急联系人", "与本人关系",
         "紧急联系电话", "特殊标记", "特殊情况说明", "个人简介", "备注"
+    ];
+
+    private static readonly string[] StudentCurrentCourseHeaders =
+    [
+        "学号", "姓名", "学院", "专业", "行政班", "正在修读课程", "学分", "总学分"
     ];
 
     [HttpGet("{kind}/template")]
@@ -115,6 +121,60 @@ public sealed class PersonnelExcelController(
         var bytes = ExcelWorkbookHelper.Create(RegistryName(kind), headers, rows);
         return File(bytes, ExcelWorkbookHelper.ContentType,
             $"{RegistryName(kind)}-{DateTime.Now:yyyyMMdd-HHmm}.xlsx");
+    }
+
+    [HttpGet("students/current-courses/export")]
+    [Authorize(Roles = ExportRoles)]
+    public async Task<IActionResult> ExportStudentCurrentCourses(
+        [FromQuery] PersonnelQuery query,
+        [FromQuery] Guid[]? studentIds,
+        CancellationToken cancellationToken)
+    {
+        var source = ApplyStudentFilters(
+            ApplyStudentScope(db.Students.AsNoTracking()),
+            query);
+        var selectedIds = studentIds?.Distinct().ToArray() ?? [];
+        if (selectedIds.Length > 0)
+            source = source.WhereIn(selectedIds, x => x.Id);
+
+        var students = await source.OrderBy(x => x.StudentNumber)
+            .Select(x => new
+            {
+                x.Id,
+                x.StudentNumber,
+                x.Name,
+                x.AdministrativeClassId,
+                ClassName = x.AdministrativeClass!.Name,
+                MajorName = x.AdministrativeClass.Major!.Name,
+                CollegeName = x.AdministrativeClass.Major.College!.Name
+            })
+            .ToListAsync(cancellationToken);
+        var summaries = await StudentCurrentCourseQuery.GetAsync(
+            db,
+            students.Select(x => new CurrentCourseStudent(x.Id, x.AdministrativeClassId))
+                .ToList(),
+            cancellationToken);
+        var rows = students.Select(student =>
+        {
+            var summary = summaries[student.Id];
+            return Row(
+                student.StudentNumber,
+                student.Name,
+                student.CollegeName,
+                student.MajorName,
+                student.ClassName,
+                string.Join("；", summary.Courses.Select(course =>
+                    $"{course.CourseCode} {course.CourseName}")),
+                string.Join("；", summary.Courses.Select(course =>
+                    $"{course.Credits:0.##}")),
+                summary.TotalCredits);
+        }).ToList();
+        var bytes = ExcelWorkbookHelper.Create(
+            "学生正在修读课程",
+            StudentCurrentCourseHeaders,
+            rows);
+        return File(bytes, ExcelWorkbookHelper.ContentType,
+            $"学生正在修读课程-{DateTime.Now:yyyyMMdd-HHmm}.xlsx");
     }
 
     [HttpPost("{kind}/import")]
