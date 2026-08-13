@@ -1141,8 +1141,13 @@ public sealed class ExperimentGradesController(
         var scope = currentUserDataScope.Current;
         if (scope.Scope == DataScope.All) return source;
         if (scope.Scope == DataScope.College)
+        {
+            if (!scope.CollegeId.HasValue) return source.Where(_ => false);
+            var collegeId = scope.CollegeId.Value;
             return source.Where(x =>
-                x.Course!.CollegeId == scope.RestrictedCollegeId);
+                x.Course!.CollegeId == collegeId ||
+                x.Teachers.Any(item => item.Teacher!.CollegeId == collegeId));
+        }
         if (scope.IsInRole(SystemRoles.Teacher))
             return source.Where(x => x.Teachers.Any(item =>
                 item.Teacher!.UserId == scope.UserId));

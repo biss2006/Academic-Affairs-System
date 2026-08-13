@@ -1058,6 +1058,10 @@ public sealed class ExperimentsController(
             .Include(x => x.ExperimentProject)
             .ThenInclude(x => x!.TeachingTask)
             .ThenInclude(x => x!.Course)
+            .Include(x => x.ExperimentProject)
+            .ThenInclude(x => x!.TeachingTask)
+            .ThenInclude(x => x!.Teachers)
+            .ThenInclude(x => x.Teacher)
             .Include(x => x.Instructors)
             .ThenInclude(x => x.Teacher)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
@@ -1124,6 +1128,12 @@ public sealed class ExperimentsController(
     {
         var session = await db.ExperimentSessions.AsNoTracking()
             .Include(x => x.ExperimentProject)
+            .ThenInclude(x => x!.TeachingTask)
+            .ThenInclude(x => x!.Course)
+            .Include(x => x.ExperimentProject)
+            .ThenInclude(x => x!.TeachingTask)
+            .ThenInclude(x => x!.Teachers)
+            .ThenInclude(x => x.Teacher)
             .Include(x => x.Instructors)
             .ThenInclude(x => x.Teacher)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
@@ -1541,8 +1551,13 @@ public sealed class ExperimentsController(
         var scope = currentUserDataScope.Current;
         if (scope.Scope == DataScope.All) return source;
         if (scope.Scope == DataScope.College)
+        {
+            if (!scope.CollegeId.HasValue) return source.Where(_ => false);
+            var collegeId = scope.CollegeId.Value;
             return source.Where(x =>
-                x.Course!.CollegeId == scope.RestrictedCollegeId);
+                x.Course!.CollegeId == collegeId ||
+                x.Teachers.Any(item => item.Teacher!.CollegeId == collegeId));
+        }
         if (scope.IsInRole(SystemRoles.Teacher))
             return source.Where(x =>
                 x.Teachers.Any(item =>
@@ -1560,8 +1575,15 @@ public sealed class ExperimentsController(
     private bool CanManageSession(ExperimentSession session)
     {
         var scope = currentUserDataScope.Current;
-        if (scope.Scope is DataScope.All or DataScope.College)
-            return true;
+        if (scope.Scope == DataScope.All) return true;
+        if (scope.Scope == DataScope.College && scope.CollegeId.HasValue)
+        {
+            var collegeId = scope.CollegeId.Value;
+            var task = session.ExperimentProject?.TeachingTask;
+            return task?.Course?.CollegeId == collegeId ||
+                   task?.Teachers.Any(item =>
+                       item.Teacher?.CollegeId == collegeId) == true;
+        }
         return scope.IsInRole(SystemRoles.Teacher) &&
                session.Instructors.Any(instructor =>
                    instructor.Teacher?.UserId == scope.UserId);
