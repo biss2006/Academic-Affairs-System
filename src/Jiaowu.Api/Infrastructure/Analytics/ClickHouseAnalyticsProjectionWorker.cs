@@ -1,3 +1,4 @@
+using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -93,13 +94,30 @@ public sealed class ClickHouseAnalyticsProjectionWorker(
                 .Select(x => new { x.AttendanceSheetId, x.StudentId, AttendanceDate = x.AttendanceSheet!.AttendanceDate, TeachingTaskId = x.AttendanceSheet.TeachingTaskId, AcademicTermId = x.AttendanceSheet.TeachingTask!.AcademicTermId, CollegeId = x.AttendanceSheet.TeachingTask.Course!.CollegeId, x.Status, x.CheckInAt, x.CheckedInMethod, x.AppealStatus, ProjectedAt = projectedAt })
                 .ToListAsync(cancellationToken);
             if (rows.Count == 0) return count;
-            await client.InsertAsync("attendanceRecords", rows, cancellationToken);
+            var analyticsRows = rows.Select(x => new AttendanceAnalyticsRow(
+                x.AttendanceSheetId, x.StudentId, DateOnly.FromDateTime(x.AttendanceDate),
+                x.TeachingTaskId, x.AcademicTermId, x.CollegeId, x.Status, x.CheckInAt,
+                x.CheckedInMethod, x.AppealStatus, x.ProjectedAt)).ToList();
+            await client.InsertAsync("attendanceRecords", analyticsRows, cancellationToken);
             count += rows.Count;
             cursorDate = rows[^1].AttendanceDate;
             cursorSheetId = rows[^1].AttendanceSheetId;
             cursorStudentId = rows[^1].StudentId;
         }
     }
+
+    private sealed record AttendanceAnalyticsRow(
+        Guid AttendanceSheetId,
+        Guid StudentId,
+        DateOnly AttendanceDate,
+        Guid TeachingTaskId,
+        Guid AcademicTermId,
+        Guid CollegeId,
+        AttendanceStatus Status,
+        DateTime? CheckInAt,
+        AttendanceCheckInMethod? CheckedInMethod,
+        AttendanceAppealStatus AppealStatus,
+        DateTime ProjectedAt);
 
     private async Task<int> ProjectGradesAsync(AppDbContext db, DateTime projectedAt, CancellationToken cancellationToken)
     {
