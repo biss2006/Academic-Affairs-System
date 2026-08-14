@@ -171,13 +171,6 @@ const navigationGroups = computed<NavigationGroup[]>(() => [
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin']),
         { path: '/course-enrollments', label: '修读课程管理' },
       ),
-      ...whenVisible(
-        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher']),
-        {
-          path: '/course-adjustments',
-          label: isTeacher.value ? '我的调停课' : '调停课审核',
-        },
-      ),
     ],
   },
   {
@@ -247,7 +240,7 @@ const navigationGroups = computed<NavigationGroup[]>(() => [
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Teacher', 'Student']),
-        { path: '/approvals', label: '审批中心' },
+        { path: '/approvals', label: '审批工作台' },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'Counselor', 'Student']),
