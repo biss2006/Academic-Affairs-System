@@ -51,7 +51,10 @@ public sealed class GradesController(
         string? keyword = null,
         int page = 1,
         int pageSize = 20,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Guid? collegeId = null,
+        string? teacherKeyword = null,
+        string? classKeyword = null)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 10, 50);
@@ -61,6 +64,8 @@ public sealed class GradesController(
                 x.Status == TeachingTaskStatus.Closed);
         if (academicTermId.HasValue)
             source = source.Where(x => x.AcademicTermId == academicTermId);
+        if (collegeId.HasValue)
+            source = source.Where(x => x.Course!.CollegeId == collegeId.Value);
         if (status.HasValue)
             source = source.Where(x => db.GradeSheets.Any(sheet =>
                 sheet.TeachingTaskId == x.Id && sheet.Status == status.Value));
@@ -72,6 +77,21 @@ public sealed class GradesController(
                 x.Name.Contains(keyword) ||
                 x.Course!.Code.Contains(keyword) ||
                 x.Course.Name.Contains(keyword));
+        }
+        if (!string.IsNullOrWhiteSpace(teacherKeyword))
+        {
+            teacherKeyword = teacherKeyword.Trim();
+            source = source.Where(x => x.Teachers.Any(item =>
+                item.Teacher!.Name.Contains(teacherKeyword) ||
+                item.Teacher.TeacherNumber.Contains(teacherKeyword)));
+        }
+        if (!string.IsNullOrWhiteSpace(classKeyword))
+        {
+            classKeyword = classKeyword.Trim();
+            source = source.Where(x => x.Classes.Any(item =>
+                item.AdministrativeClass!.Code.Contains(classKeyword) ||
+                item.AdministrativeClass.Name.Contains(classKeyword) ||
+                item.AdministrativeClass.Major!.Name.Contains(classKeyword)));
         }
 
         var total = await source.CountAsync(cancellationToken);

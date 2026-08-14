@@ -27,7 +27,10 @@ const query = reactive({
   pageSize: 20,
   keyword: '',
   academicTermId: undefined as string | undefined,
+  collegeId: undefined as string | undefined,
   status: undefined as string | undefined,
+  teacherKeyword: '',
+  classKeyword: '',
 })
 const form = reactive<Record<string, any>>({})
 const generationForm = reactive<Record<string, any>>({})
@@ -267,6 +270,8 @@ async function load() {
       params: {
         ...query,
         keyword: query.keyword || undefined,
+        teacherKeyword: query.teacherKeyword.trim() || undefined,
+        classKeyword: query.classKeyword.trim() || undefined,
       },
     })
     rows.value = data.items
@@ -284,7 +289,10 @@ function resetFilters() {
     page: 1,
     keyword: '',
     academicTermId: undefined,
+    collegeId: undefined,
     status: undefined,
+    teacherKeyword: '',
+    classKeyword: '',
   })
   load()
 }
@@ -612,9 +620,14 @@ onMounted(async () => {
         <el-select v-model="query.academicTermId" clearable placeholder="全部学期">
           <el-option v-for="item in terms" :key="item.id" :label="academicTermLabel(item)" :value="item.id" :class="academicTermOptionClass(item)" />
         </el-select>
+        <el-select v-model="query.collegeId" clearable placeholder="全部开课学院">
+          <el-option v-for="item in courseColleges" :key="item.id" :label="item.name" :value="item.id" />
+        </el-select>
         <el-select v-model="query.status" clearable placeholder="全部状态">
           <el-option v-for="(label, value) in statusLabels" :key="value" :label="label" :value="value" />
         </el-select>
+        <el-input v-model="query.teacherKeyword" :prefix-icon="Search" clearable placeholder="任课教师姓名或工号" @keyup.enter="query.page = 1; load()" />
+        <el-input v-model="query.classKeyword" :prefix-icon="Search" clearable placeholder="行政班、专业或班级代码" @keyup.enter="query.page = 1; load()" />
         <el-button type="primary" @click="query.page = 1; load()">查询</el-button>
         <el-button :icon="Refresh" @click="resetFilters">重置</el-button>
       </div>
