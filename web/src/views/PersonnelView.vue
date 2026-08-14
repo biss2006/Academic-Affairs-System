@@ -452,7 +452,12 @@ watch(active, async () => {
           :placeholder="`搜索${numberLabel}、姓名${active === 'teachers' ? '或职称' : ''}`"
           @keyup.enter="query.page = 1; load()"
         />
-        <el-select v-model="query.collegeId" clearable placeholder="全部学院">
+        <el-select
+          v-model="query.collegeId"
+          :clearable="!scopedCollegeId"
+          :disabled="Boolean(scopedCollegeId)"
+          :placeholder="scopedCollegeId ? '所属学院' : '全部学院'"
+        >
           <el-option v-for="item in availableColleges" :key="item.id" :label="item.name" :value="item.id" />
         </el-select>
         <template v-if="active === 'students'">

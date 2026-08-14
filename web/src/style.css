@@ -180,6 +180,8 @@ button { cursor: pointer; }
 .table-toolbar { min-height: 69px; padding: 14px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); }
 .table-toolbar .el-input { width: min(340px, 60vw); }
 .table-toolbar > span { margin-left: auto; color: var(--muted); font-size: 11px; }
+.base-data-toolbar > .el-select { width: 170px; }
+.base-data-toolbar > .el-input-number { width: 142px; }
 .data-table { min-height: 360px; }
 
 .el-select-dropdown__item.academic-term-option {
@@ -1632,6 +1634,8 @@ body {
 .el-tag { font-weight: 600; }
 
 @media (max-width: 760px) {
+  .base-data-toolbar > .el-select { flex: 1 1 140px; width: auto; }
+  .base-data-toolbar > .el-input-number { flex: 1 1 140px; }
   .page-intro,
   .page-heading { min-height: 0; padding: 12px 0 14px 14px; }
   .page-intro::before,

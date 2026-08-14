@@ -323,10 +323,7 @@ public sealed class CoursesController(
         if (scope.Scope == DataScope.All) return source;
         if (scope.Scope == DataScope.College)
         {
-            return source.Where(x =>
-                x.Nature == CourseNature.GeneralRequired ||
-                x.Nature == CourseNature.GeneralElective ||
-                x.CollegeId == scope.RestrictedCollegeId);
+            return source.Where(x => x.CollegeId == scope.RestrictedCollegeId);
         }
         if (scope.Scope == DataScope.Class)
         {

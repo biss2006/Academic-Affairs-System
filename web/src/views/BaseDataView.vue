@@ -417,7 +417,7 @@ watch(
         </button>
       </nav>
 
-      <div class="table-toolbar">
+      <div class="table-toolbar base-data-toolbar">
         <el-input v-model="keyword" :prefix-icon="Search" clearable placeholder="搜索编码、名称或所属单位" />
         <template v-if="active === 'classes'">
           <el-select v-model="listFilters.collegeId" clearable placeholder="全部学院" @change="() => { listFilters.majorId = undefined; load() }">
