@@ -252,6 +252,12 @@ const router = createRouter({
           },
         },
         {
+          path: 'course-enrollments',
+          name: 'course-enrollments',
+          component: () => import('../views/CourseEnrollmentManagementView.vue'),
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'] },
+        },
+        {
           path: 'grades',
           name: 'grades',
           component: () => import('../views/GradesView.vue'),

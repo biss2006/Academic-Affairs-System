@@ -168,6 +168,10 @@ const navigationGroups = computed<NavigationGroup[]>(() => [
         },
       ),
       ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin']),
+        { path: '/course-enrollments', label: '修读课程管理' },
+      ),
+      ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher']),
         {
           path: '/course-adjustments',
