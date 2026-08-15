@@ -106,6 +106,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20260810_55_notification_inbox_indexes";
     private const string SelfScheduledExperimentSelectionMigration =
         "20260811_56_self_scheduled_experiment_selection";
+    private const string RetakeOnlyCourseSelectionScopeMigration =
+        "20260815_57_retake_only_course_selection_scope";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -757,6 +759,16 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             SelfScheduledExperimentSelectionMigration,
             selfScheduledExperimentSelectionStatements,
+            cancellationToken);
+        var courseSelectionRoundColumns = (await db.Database.SqlQueryRaw<string>(
+                "SELECT name AS \"Value\" FROM pragma_table_info('CourseSelectionRounds')")
+            .ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        await ApplyMigrationAsync(
+            RetakeOnlyCourseSelectionScopeMigration,
+            courseSelectionRoundColumns.Contains("Scope")
+                ? []
+                : RetakeOnlyCourseSelectionScopeStatements,
             cancellationToken);
     }
 
@@ -3169,6 +3181,11 @@ public sealed class DevelopmentSqliteMigrator(
         """,
         "CREATE UNIQUE INDEX \"IX_ExperimentSessionInstructors_ExperimentSessionId_TeacherId\" ON \"ExperimentSessionInstructors\" (\"ExperimentSessionId\", \"TeacherId\");",
         "CREATE INDEX \"IX_ExperimentSessionInstructors_TeacherId\" ON \"ExperimentSessionInstructors\" (\"TeacherId\");"
+    ];
+
+    private static readonly string[] RetakeOnlyCourseSelectionScopeStatements =
+    [
+        "ALTER TABLE \"CourseSelectionRounds\" ADD COLUMN \"Scope\" INTEGER NOT NULL DEFAULT 1;"
     ];
 
     private static readonly string[] ReusableCourseGroupsStatements =

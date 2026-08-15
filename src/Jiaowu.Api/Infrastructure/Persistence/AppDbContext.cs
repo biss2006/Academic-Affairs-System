@@ -860,6 +860,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             entity.Property(x => x.Name).HasMaxLength(120);
             entity.Property(x => x.MaxCredits).HasPrecision(6, 1);
+            entity.Property(x => x.Scope).HasDefaultValue(CourseSelectionScope.All);
             entity.Property(x => x.Notes).HasMaxLength(500);
             entity.HasIndex(x => new { x.AcademicTermId, x.Status });
             entity.HasOne(x => x.AcademicTerm)

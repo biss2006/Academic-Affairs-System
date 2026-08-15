@@ -12,6 +12,7 @@ public sealed class CourseSelectionRound : EntityBase
     public DateTime WithdrawalEndsAt { get; set; }
     public decimal MaxCredits { get; set; } = 30;
     public int? MaxCourseCount { get; set; }
+    public CourseSelectionScope Scope { get; set; } = CourseSelectionScope.All;
     public CourseSelectionRoundStatus Status { get; set; } =
         CourseSelectionRoundStatus.Draft;
     public string? Notes { get; set; }
@@ -56,6 +57,12 @@ public enum CourseSelectionRoundStatus
     Draft = 1,
     Open = 2,
     Closed = 3
+}
+
+public enum CourseSelectionScope
+{
+    All = 1,
+    RetakeOnly = 2
 }
 
 public enum CourseEnrollmentStatus
