@@ -45,24 +45,28 @@ public sealed class ExperimentsControllerTests
 
         var pasted = fixture.BatchProjectRequest(ExperimentArrangementMode.SelfScheduled) with
         {
-            Names = ["实验一", "实验二"]
+            Names = ["实验一", "实验二"],
+            ProjectCount = 2
         };
         Assert.IsType<CreatedResult>(await controller.CreateProjects(pasted, CancellationToken.None));
-        Assert.Equal(["实验一", "实验二"], await fixture.Db.ExperimentProjects
-            .OrderBy(x => x.TeachingTask!.TaskNumber)
+        Assert.Equal(["实验一", "实验二", "实验一", "实验二"], await fixture.Db.ExperimentProjects
+            .OrderBy(x => x.TeachingTask!.TaskNumber).ThenBy(x => x.Code)
             .Select(x => x.Name)
             .ToListAsync());
+        Assert.Equal(["LAB-BATCH-01", "LAB-BATCH-02"], await fixture.Db.ExperimentProjects
+            .Select(x => x.Code).Distinct().OrderBy(x => x).ToListAsync());
 
         fixture.Db.ExperimentProjects.RemoveRange(fixture.Db.ExperimentProjects);
         await fixture.Db.SaveChangesAsync();
         var sequential = fixture.BatchProjectRequest(ExperimentArrangementMode.SelfScheduled) with
         {
             Name = "数据库实验",
-            GenerateSequentialNames = true
+            GenerateSequentialNames = true,
+            ProjectCount = 3
         };
         Assert.IsType<CreatedResult>(await controller.CreateProjects(sequential, CancellationToken.None));
-        Assert.Equal(["数据库实验 01", "数据库实验 02"], await fixture.Db.ExperimentProjects
-            .OrderBy(x => x.TeachingTask!.TaskNumber)
+        Assert.Equal(["数据库实验 01", "数据库实验 02", "数据库实验 03", "数据库实验 01", "数据库实验 02", "数据库实验 03"], await fixture.Db.ExperimentProjects
+            .OrderBy(x => x.TeachingTask!.TaskNumber).ThenBy(x => x.Code)
             .Select(x => x.Name)
             .ToListAsync());
     }
@@ -252,6 +256,23 @@ public sealed class ExperimentsControllerTests
         var session = await fixture.Db.ExperimentSessions.OrderBy(x => x.StartPeriod).FirstAsync();
         Assert.IsType<ConflictObjectResult>(
             await fixture.Controller(fixture.StudentScope).Book(session.Id, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task SelfScheduledSession_AllowsAnyEnabledTeachingVenue()
+    {
+        await using var fixture = await ExperimentFixture.CreateAsync();
+        fixture.Classroom.TeachingVenueNature = TeachingVenueNature.GeneralClassroom;
+        await fixture.Db.SaveChangesAsync();
+        var manager = fixture.Controller(fixture.ManagerScope);
+
+        await manager.CreateProject(
+            fixture.ProjectRequest(ExperimentArrangementMode.SelfScheduled),
+            CancellationToken.None);
+        var project = await fixture.Db.ExperimentProjects.SingleAsync();
+
+        Assert.IsType<CreatedResult>(await manager.CreateSession(
+            project.Id, fixture.SessionRequest(1, 2), CancellationToken.None));
     }
 
     [Fact]
