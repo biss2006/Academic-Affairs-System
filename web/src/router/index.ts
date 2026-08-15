@@ -266,6 +266,12 @@ const router = createRouter({
           },
         },
         {
+          path: 'academic-overview',
+          name: 'academic-overview',
+          component: () => import('../views/AcademicOverviewView.vue'),
+          meta: { roles: ['Student'] },
+        },
+        {
           path: 'grades/:sheetId/statistics',
           name: 'course-grade-statistics',
           component: () => import('../views/CourseGradeStatisticsView.vue'),

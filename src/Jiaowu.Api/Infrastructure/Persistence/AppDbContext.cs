@@ -83,6 +83,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         Set<TeachingTaskGradeScoreBand>();
     public DbSet<CourseGradeStatisticsRefreshJob> CourseGradeStatisticsRefreshJobs =>
         Set<CourseGradeStatisticsRefreshJob>();
+    public DbSet<StudentAcademicStatistic> StudentAcademicStatistics =>
+        Set<StudentAcademicStatistic>();
+    public DbSet<StudentAcademicTermStatistic> StudentAcademicTermStatistics =>
+        Set<StudentAcademicTermStatistic>();
     public DbSet<OtherExamBatch> OtherExamBatches => Set<OtherExamBatch>();
     public DbSet<OtherExamResult> OtherExamResults => Set<OtherExamResult>();
     public DbSet<AttendanceSheet> AttendanceSheets => Set<AttendanceSheet>();
@@ -1043,6 +1047,30 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasIndex(x => x.GradeSheetId);
             entity.HasOne<GradeSheet>().WithMany().HasForeignKey(x => x.GradeSheetId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<StudentAcademicStatistic>(entity =>
+        {
+            entity.Property(x => x.Gpa).HasPrecision(4, 2);
+            entity.Property(x => x.WeightedAverageScore).HasPrecision(5, 2);
+            entity.Property(x => x.AverageScore).HasPrecision(5, 2);
+            entity.HasIndex(x => x.StudentId).IsUnique();
+            entity.HasIndex(x => x.CalculatedAt);
+            entity.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<StudentAcademicTermStatistic>(entity =>
+        {
+            entity.Property(x => x.Gpa).HasPrecision(4, 2);
+            entity.Property(x => x.WeightedAverageScore).HasPrecision(5, 2);
+            entity.Property(x => x.AverageScore).HasPrecision(5, 2);
+            entity.HasIndex(x => new { x.StudentId, x.AcademicTermId }).IsUnique();
+            entity.HasIndex(x => x.AcademicTermId);
+            entity.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.AcademicTerm).WithMany().HasForeignKey(x => x.AcademicTermId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<AttendanceSheet>(entity =>

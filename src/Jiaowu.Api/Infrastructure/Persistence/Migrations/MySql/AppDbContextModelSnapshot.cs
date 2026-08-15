@@ -80,7 +80,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("IsEnabled", "SortOrder");
 
-                    b.ToTable("AcademicTerms");
+                    b.ToTable("AcademicTerms", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.AdministrativeClass", b =>
@@ -134,7 +134,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("IsEnabled", "SortOrder");
 
-                    b.ToTable("AdministrativeClasses");
+                    b.ToTable("AdministrativeClasses", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.AttendanceCheckInAttempt", b =>
@@ -209,7 +209,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("AttendanceSheetId", "StudentId", "CreatedAt");
 
-                    b.ToTable("AttendanceCheckInAttempts");
+                    b.ToTable("AttendanceCheckInAttempts", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.AttendanceRecord", b =>
@@ -270,7 +270,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("StudentId");
 
-                    b.ToTable("AttendanceRecords");
+                    b.ToTable("AttendanceRecords", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.AttendanceSheet", b =>
@@ -337,7 +337,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("TeachingTaskId", "AttendanceDate");
 
-                    b.ToTable("AttendanceSheets");
+                    b.ToTable("AttendanceSheets", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.AutomaticScheduleJob", b =>
@@ -400,7 +400,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("Status", "CreatedAt");
 
-                    b.ToTable("AutomaticScheduleJobs");
+                    b.ToTable("AutomaticScheduleJobs", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.Building", b =>
@@ -443,7 +443,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("IsEnabled", "SortOrder");
 
-                    b.ToTable("Buildings");
+                    b.ToTable("Buildings", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.Campus", b =>
@@ -484,7 +484,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("IsEnabled", "SortOrder");
 
-                    b.ToTable("Campuses");
+                    b.ToTable("Campuses", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.Classroom", b =>
@@ -540,7 +540,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("IsEnabled", "SortOrder");
 
-                    b.ToTable("Classrooms");
+                    b.ToTable("Classrooms", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ClassroomReservation", b =>
@@ -626,7 +626,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("ClassroomId", "ReservationDate", "Status", "StartPeriod");
 
-                    b.ToTable("ClassroomReservations");
+                    b.ToTable("ClassroomReservations", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.College", b =>
@@ -672,7 +672,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("IsEnabled", "SortOrder");
 
-                    b.ToTable("Colleges");
+                    b.ToTable("Colleges", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.Course", b =>
@@ -747,7 +747,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("IsEnabled", "SortOrder");
 
-                    b.ToTable("Courses");
+                    b.ToTable("Courses", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.CourseAdjustment", b =>
@@ -848,7 +848,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("TeachingTaskId", "Status");
 
-                    b.ToTable("CourseAdjustments");
+                    b.ToTable("CourseAdjustments", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.CourseCategory", b =>
@@ -886,7 +886,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("IsEnabled", "SortOrder");
 
-                    b.ToTable("CourseCategories");
+                    b.ToTable("CourseCategories", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.CourseEnrollment", b =>
@@ -932,7 +932,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("CourseSelectionOfferingId", "Status", "WaitlistedAt")
                         .HasDatabaseName("IX_CE_Offering_Status_WaitlistedAt");
 
-                    b.ToTable("CourseEnrollments");
+                    b.ToTable("CourseEnrollments", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.CourseExemption", b =>
@@ -983,7 +983,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("StudentId", "TeachingTaskId")
                         .IsUnique();
 
-                    b.ToTable("CourseExemptions");
+                    b.ToTable("CourseExemptions", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.CourseGradeStatistic", b =>
@@ -1058,7 +1058,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .IsUnique()
                         .HasDatabaseName("UX_CourseGradeStatistics_Scope");
 
-                    b.ToTable("CourseGradeStatistics");
+                    b.ToTable("CourseGradeStatistics", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.CourseGradeStatisticsRefreshJob", b =>
@@ -1095,7 +1095,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("Status", "CreatedAt");
 
-                    b.ToTable("CourseGradeStatisticsRefreshJobs");
+                    b.ToTable("CourseGradeStatisticsRefreshJobs", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.CourseGradeStatisticsRefreshSetting", b =>
@@ -1132,7 +1132,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("Key")
                         .IsUnique();
 
-                    b.ToTable("CourseGradeStatisticsRefreshSettings");
+                    b.ToTable("CourseGradeStatisticsRefreshSettings", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.CourseGroup", b =>
@@ -1166,7 +1166,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("Code")
                         .IsUnique();
 
-                    b.ToTable("CourseGroups");
+                    b.ToTable("CourseGroups", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.CourseGroupCourse", b =>
@@ -1194,7 +1194,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("CourseGroupId", "CourseId")
                         .IsUnique();
 
-                    b.ToTable("CourseGroupCourses");
+                    b.ToTable("CourseGroupCourses", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.CoursePrerequisite", b =>
@@ -1222,7 +1222,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("CourseId", "PrerequisiteCourseId")
                         .IsUnique();
 
-                    b.ToTable("CoursePrerequisites");
+                    b.ToTable("CoursePrerequisites", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.CourseSelectionOffering", b =>
@@ -1260,7 +1260,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("CourseSelectionRoundId", "TeachingTaskId")
                         .IsUnique();
 
-                    b.ToTable("CourseSelectionOfferings");
+                    b.ToTable("CourseSelectionOfferings", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.CourseSelectionRound", b =>
@@ -1315,7 +1315,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("AcademicTermId", "Status");
 
-                    b.ToTable("CourseSelectionRounds");
+                    b.ToTable("CourseSelectionRounds", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.CourseSelectionRoundGrade", b =>
@@ -1343,7 +1343,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("CourseSelectionRoundId", "Grade")
                         .IsUnique();
 
-                    b.ToTable("CourseSelectionRoundGrades");
+                    b.ToTable("CourseSelectionRoundGrades", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.CourseSubstitution", b =>
@@ -1399,7 +1399,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("StudentId", "OriginalCourseId")
                         .IsUnique();
 
-                    b.ToTable("CourseSubstitutions");
+                    b.ToTable("CourseSubstitutions", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.CurriculumCourse", b =>
@@ -1437,7 +1437,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("CurriculumModuleId", "CourseId")
                         .IsUnique();
 
-                    b.ToTable("CurriculumCourses");
+                    b.ToTable("CurriculumCourses", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.CurriculumModule", b =>
@@ -1477,7 +1477,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("CurriculumPlanId", "Code")
                         .IsUnique();
 
-                    b.ToTable("CurriculumModules");
+                    b.ToTable("CurriculumModules", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.CurriculumPlan", b =>
@@ -1529,7 +1529,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("MajorId", "EffectiveGrade", "Version")
                         .IsUnique();
 
-                    b.ToTable("CurriculumPlans");
+                    b.ToTable("CurriculumPlans", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DeferredExam", b =>
@@ -1580,7 +1580,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("StudentId", "TeachingTaskId")
                         .IsUnique();
 
-                    b.ToTable("DeferredExams");
+                    b.ToTable("DeferredExams", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DegreeAwardBatch", b =>
@@ -1629,7 +1629,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("GraduationYear", "Status");
 
-                    b.ToTable("DegreeAwardBatches");
+                    b.ToTable("DegreeAwardBatches", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DegreeAwardResult", b =>
@@ -1689,7 +1689,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("DegreeAwardBatchId", "StudentId")
                         .IsUnique();
 
-                    b.ToTable("DegreeAwardResults");
+                    b.ToTable("DegreeAwardResults", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.EvaluationDimension", b =>
@@ -1722,7 +1722,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("EvaluationSetupId", "SortOrder");
 
-                    b.ToTable("EvaluationDimensions");
+                    b.ToTable("EvaluationDimensions", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.EvaluationRecord", b =>
@@ -1758,7 +1758,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("EvaluationSetupId", "StudentId", "TeachingTaskId")
                         .IsUnique();
 
-                    b.ToTable("EvaluationRecords");
+                    b.ToTable("EvaluationRecords", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.EvaluationScore", b =>
@@ -1776,7 +1776,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("EvaluationDimensionId");
 
-                    b.ToTable("EvaluationScores");
+                    b.ToTable("EvaluationScores", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.EvaluationSetup", b =>
@@ -1812,7 +1812,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("AcademicTermId", "Status");
 
-                    b.ToTable("EvaluationSetups");
+                    b.ToTable("EvaluationSetups", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ExamArrangementJob", b =>
@@ -1891,7 +1891,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("Kind", "PlanId", "CreatedAt")
                         .HasDatabaseName("IX_ExamArrangementJobs_Kind_Plan_CreatedAt");
 
-                    b.ToTable("ExamArrangementJobs");
+                    b.ToTable("ExamArrangementJobs", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ExamPlan", b =>
@@ -1928,7 +1928,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("AcademicTermId", "Status");
 
-                    b.ToTable("ExamPlans");
+                    b.ToTable("ExamPlans", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ExamPublishJob", b =>
@@ -1975,7 +1975,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasKey("Id");
 
-                    b.ToTable("ExamPublishJobs");
+                    b.ToTable("ExamPublishJobs", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ExamRoomAssignment", b =>
@@ -2152,7 +2152,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("ExamPlanId", "StartsAt");
 
-                    b.ToTable("ExamSessions");
+                    b.ToTable("ExamSessions", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ExamSessionInvigilator", b =>
@@ -2167,7 +2167,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("TeacherId");
 
-                    b.ToTable("ExamSessionInvigilators");
+                    b.ToTable("ExamSessionInvigilators", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ExamSignInExportJob", b =>
@@ -2223,7 +2223,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("Status", "CreatedAt");
 
-                    b.ToTable("ExamSignInExportJobs");
+                    b.ToTable("ExamSignInExportJobs", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ExperimentBooking", b =>
@@ -2265,7 +2265,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("ExperimentSessionId", "Status", "BookedAt");
 
-                    b.ToTable("ExperimentBookings");
+                    b.ToTable("ExperimentBookings", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ExperimentCourseGrade", b =>
@@ -2307,7 +2307,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("TeachingTaskId", "StudentId")
                         .IsUnique();
 
-                    b.ToTable("ExperimentCourseGrades");
+                    b.ToTable("ExperimentCourseGrades", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ExperimentGradeItem", b =>
@@ -2344,7 +2344,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("ExperimentGradeSheetId", "SortOrder");
 
-                    b.ToTable("ExperimentGradeItems");
+                    b.ToTable("ExperimentGradeItems", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ExperimentGradeItemScore", b =>
@@ -2367,7 +2367,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("ExperimentGradeItemId");
 
-                    b.ToTable("ExperimentGradeItemScores");
+                    b.ToTable("ExperimentGradeItemScores", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ExperimentGradeRecord", b =>
@@ -2430,7 +2430,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("ExperimentGradeSheetId", "StudentId")
                         .IsUnique();
 
-                    b.ToTable("ExperimentGradeRecords");
+                    b.ToTable("ExperimentGradeRecords", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ExperimentGradeSheet", b =>
@@ -2477,7 +2477,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("ExperimentProjectId")
                         .IsUnique();
 
-                    b.ToTable("ExperimentGradeSheets");
+                    b.ToTable("ExperimentGradeSheets", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ExperimentProject", b =>
@@ -2552,7 +2552,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("TeachingTaskId", "Code", "ScheduleEntryId", "ScheduleWeek")
                         .IsUnique();
 
-                    b.ToTable("ExperimentProjects");
+                    b.ToTable("ExperimentProjects", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ExperimentSession", b =>
@@ -2604,7 +2604,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("ClassroomId", "SessionDate", "Status", "StartPeriod");
 
-                    b.ToTable("ExperimentSessions");
+                    b.ToTable("ExperimentSessions", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ExperimentSessionInstructor", b =>
@@ -2632,7 +2632,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("ExperimentSessionId", "TeacherId")
                         .IsUnique();
 
-                    b.ToTable("ExperimentSessionInstructors");
+                    b.ToTable("ExperimentSessionInstructors", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeItem", b =>
@@ -2674,7 +2674,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("GradeSheetId", "SortOrder");
 
-                    b.ToTable("GradeItems");
+                    b.ToTable("GradeItems", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeItemScore", b =>
@@ -2693,7 +2693,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("GradeItemId");
 
-                    b.ToTable("GradeItemScores");
+                    b.ToTable("GradeItemScores", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeModification", b =>
@@ -2755,7 +2755,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("Status", "CreatedAt");
 
-                    b.ToTable("GradeModifications");
+                    b.ToTable("GradeModifications", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeRecord", b =>
@@ -2806,7 +2806,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("StudentId", "TotalScore");
 
-                    b.ToTable("GradeRecords");
+                    b.ToTable("GradeRecords", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeSheet", b =>
@@ -2855,7 +2855,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("TeachingTaskId")
                         .IsUnique();
 
-                    b.ToTable("GradeSheets");
+                    b.ToTable("GradeSheets", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GraduationAuditBatch", b =>
@@ -2900,7 +2900,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("GraduationYear", "EnrollmentYear");
 
-                    b.ToTable("GraduationAuditBatches");
+                    b.ToTable("GraduationAuditBatches", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GraduationAuditResult", b =>
@@ -2976,7 +2976,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("GraduationAuditBatchId", "StudentId")
                         .IsUnique();
 
-                    b.ToTable("GraduationAuditResults");
+                    b.ToTable("GraduationAuditResults", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GraduationClearanceBatch", b =>
@@ -3013,7 +3013,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("GraduationYear", "Status");
 
-                    b.ToTable("GraduationClearanceBatches");
+                    b.ToTable("GraduationClearanceBatches", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GraduationClearanceItem", b =>
@@ -3062,7 +3062,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("GraduationClearanceBatchId", "Code")
                         .IsUnique();
 
-                    b.ToTable("GraduationClearanceItems");
+                    b.ToTable("GraduationClearanceItems", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GraduationClearanceRecord", b =>
@@ -3103,7 +3103,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("StudentId", "Status");
 
-                    b.ToTable("GraduationClearanceRecords");
+                    b.ToTable("GraduationClearanceRecords", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.Major", b =>
@@ -3153,7 +3153,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("IsEnabled", "SortOrder");
 
-                    b.ToTable("Majors");
+                    b.ToTable("Majors", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.MakeupExamAutoJob", b =>
@@ -3205,7 +3205,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("Status", "CreatedAt");
 
-                    b.ToTable("MakeupExamAutoJobs");
+                    b.ToTable("MakeupExamAutoJobs", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.MakeupExamEnrollment", b =>
@@ -3237,7 +3237,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("StudentId", "MakeupExamSessionId");
 
-                    b.ToTable("MakeupExamEnrollments");
+                    b.ToTable("MakeupExamEnrollments", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.MakeupExamPlan", b =>
@@ -3274,7 +3274,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("AcademicTermId", "Status");
 
-                    b.ToTable("MakeupExamPlans");
+                    b.ToTable("MakeupExamPlans", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.MakeupExamSession", b =>
@@ -3338,7 +3338,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("MakeupExamPlanId", "StartsAt");
 
-                    b.ToTable("MakeupExamSessions");
+                    b.ToTable("MakeupExamSessions", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.MakeupExamSessionInvigilator", b =>
@@ -3353,7 +3353,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("TeacherId");
 
-                    b.ToTable("MakeupExamSessionInvigilators");
+                    b.ToTable("MakeupExamSessionInvigilators", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.MessageDispatch", b =>
@@ -3410,7 +3410,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("SenderUserId", "CreatedAt");
 
-                    b.ToTable("MessageDispatches");
+                    b.ToTable("MessageDispatches", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.Notification", b =>
@@ -3462,7 +3462,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("UserId", "IsRead", "CreatedAt", "Id");
 
-                    b.ToTable("Notifications");
+                    b.ToTable("Notifications", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.OfficialDocument", b =>
@@ -3551,7 +3551,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("StudentId", "IssuedAt");
 
-                    b.ToTable("OfficialDocuments");
+                    b.ToTable("OfficialDocuments", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.OfficialDocumentDownload", b =>
@@ -3586,7 +3586,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("OfficialDocumentId", "CreatedAt");
 
-                    b.ToTable("OfficialDocumentDownloads");
+                    b.ToTable("OfficialDocumentDownloads", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.OtherExamBatch", b =>
@@ -3641,7 +3641,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("Status", "ExamDate");
 
-                    b.ToTable("OtherExamBatches");
+                    b.ToTable("OtherExamBatches", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.OtherExamResult", b =>
@@ -3687,7 +3687,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("OtherExamBatchId", "StudentId", "AttemptNumber")
                         .IsUnique();
 
-                    b.ToTable("OtherExamResults");
+                    b.ToTable("OtherExamResults", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.PublishedScheduleOccurrence", b =>
@@ -3747,7 +3747,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("SchedulePlanId", "ClassroomId", "Week", "DayOfWeek", "StartPeriod");
 
-                    b.ToTable("PublishedScheduleOccurrences");
+                    b.ToTable("PublishedScheduleOccurrences", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ScheduleEntry", b =>
@@ -3806,7 +3806,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("SchedulePlanId", "DayOfWeek", "StartPeriod");
 
-                    b.ToTable("ScheduleEntries");
+                    b.ToTable("ScheduleEntries", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.SchedulePlan", b =>
@@ -3851,7 +3851,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("AcademicTermId", "Version")
                         .IsUnique();
 
-                    b.ToTable("SchedulePlans");
+                    b.ToTable("SchedulePlans", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.SchedulePublishJob", b =>
@@ -3912,7 +3912,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("Status", "CreatedAt");
 
-                    b.ToTable("SchedulePublishJobs");
+                    b.ToTable("SchedulePublishJobs", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ScheduleTimeSlot", b =>
@@ -3952,7 +3952,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("AcademicTermId", "PeriodNumber")
                         .IsUnique();
 
-                    b.ToTable("ScheduleTimeSlots");
+                    b.ToTable("ScheduleTimeSlots", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.Student", b =>
@@ -4089,7 +4089,96 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("AdministrativeClassId", "Status");
 
-                    b.ToTable("Students");
+                    b.ToTable("Students", (string)null);
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentAcademicStatistic", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<decimal?>("AverageScore")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<DateTime>("CalculatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("CourseCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<decimal?>("Gpa")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("decimal(4,2)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<decimal?>("WeightedAverageScore")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CalculatedAt");
+
+                    b.HasIndex("StudentId")
+                        .IsUnique();
+
+                    b.ToTable("StudentAcademicStatistics", (string)null);
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentAcademicTermStatistic", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AcademicTermId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<decimal?>("AverageScore")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<DateTime>("CalculatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("CourseCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<decimal?>("Gpa")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("decimal(4,2)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<decimal?>("WeightedAverageScore")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcademicTermId");
+
+                    b.HasIndex("StudentId", "AcademicTermId")
+                        .IsUnique();
+
+                    b.ToTable("StudentAcademicTermStatistics", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentStatusChange", b =>
@@ -4141,7 +4230,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("StudentId", "State");
 
-                    b.ToTable("StudentStatusChanges");
+                    b.ToTable("StudentStatusChanges", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.Teacher", b =>
@@ -4209,7 +4298,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("CollegeId", "Status");
 
-                    b.ToTable("Teachers");
+                    b.ToTable("Teachers", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TeacherCourseApplication", b =>
@@ -4266,7 +4355,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("AcademicTermId", "TeacherId", "CourseId")
                         .IsUnique();
 
-                    b.ToTable("TeacherCourseApplications");
+                    b.ToTable("TeacherCourseApplications", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TeachingTask", b =>
@@ -4335,7 +4424,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("AcademicTermId", "Status");
 
-                    b.ToTable("TeachingTasks");
+                    b.ToTable("TeachingTasks", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TeachingTaskAllowedClassroom", b =>
@@ -4350,7 +4439,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("ClassroomId");
 
-                    b.ToTable("TeachingTaskAllowedClassrooms");
+                    b.ToTable("TeachingTaskAllowedClassrooms", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TeachingTaskAllowedExperimentClassroom", b =>
@@ -4365,7 +4454,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("ClassroomId");
 
-                    b.ToTable("TeachingTaskAllowedExperimentClassrooms");
+                    b.ToTable("TeachingTaskAllowedExperimentClassrooms", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TeachingTaskClass", b =>
@@ -4380,7 +4469,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("AdministrativeClassId");
 
-                    b.ToTable("TeachingTaskClasses");
+                    b.ToTable("TeachingTaskClasses", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TeachingTaskGradeScoreBand", b =>
@@ -4422,7 +4511,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("TeachingTaskGradeStatisticId", "SortOrder")
                         .IsUnique();
 
-                    b.ToTable("TeachingTaskGradeScoreBands");
+                    b.ToTable("TeachingTaskGradeScoreBands", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TeachingTaskGradeStatistic", b =>
@@ -4501,7 +4590,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("CourseId", "AcademicTermId");
 
-                    b.ToTable("TeachingTaskGradeStatistics");
+                    b.ToTable("TeachingTaskGradeStatistics", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TeachingTaskScheduleConstraint", b =>
@@ -4560,7 +4649,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("TeachingTaskId")
                         .IsUnique();
 
-                    b.ToTable("TeachingTaskScheduleConstraints");
+                    b.ToTable("TeachingTaskScheduleConstraints", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TeachingTaskTeacher", b =>
@@ -4578,7 +4667,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("TeacherId");
 
-                    b.ToTable("TeachingTaskTeachers");
+                    b.ToTable("TeachingTaskTeachers", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.WarningRecord", b =>
@@ -4628,7 +4717,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("StudentId", "AcademicTermId", "Type")
                         .IsUnique();
 
-                    b.ToTable("WarningRecords");
+                    b.ToTable("WarningRecords", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.WarningRule", b =>
@@ -4691,7 +4780,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("AcademicTermId", "Type")
                         .IsUnique();
 
-                    b.ToTable("WarningRules");
+                    b.ToTable("WarningRules", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Identity.ApplicationRole", b =>
@@ -4869,7 +4958,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("UserId", "ExpiresAt");
 
-                    b.ToTable("RefreshSessions");
+                    b.ToTable("RefreshSessions", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.System.AppUpdateRelease", b =>
@@ -4951,7 +5040,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("Platform", "Channel", "NativeVersion", "Version")
                         .IsUnique();
 
-                    b.ToTable("AppUpdateReleases");
+                    b.ToTable("AppUpdateReleases", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.System.AuditLog", b =>
@@ -4994,7 +5083,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("CreatedAt");
 
-                    b.ToTable("AuditLogs");
+                    b.ToTable("AuditLogs", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.System.BackgroundJobOutboxMessage", b =>
@@ -5051,7 +5140,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasIndex("State", "CreatedAt");
 
-                    b.ToTable("BackgroundJobOutboxMessages");
+                    b.ToTable("BackgroundJobOutboxMessages", (string)null);
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.System.SystemFeatureSetting", b =>
@@ -5079,7 +5168,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("Key")
                         .IsUnique();
 
-                    b.ToTable("SystemFeatureSettings");
+                    b.ToTable("SystemFeatureSettings", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
@@ -6458,6 +6547,36 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("AdministrativeClass");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentAcademicStatistic", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentAcademicTermStatistic", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.AcademicTerm", "AcademicTerm")
+                        .WithMany()
+                        .HasForeignKey("AcademicTermId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AcademicTerm");
+
+                    b.Navigation("Student");
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentStatusChange", b =>

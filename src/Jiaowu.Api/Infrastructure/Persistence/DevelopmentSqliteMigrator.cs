@@ -108,6 +108,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20260811_56_self_scheduled_experiment_selection";
     private const string RetakeOnlyCourseSelectionScopeMigration =
         "20260815_57_retake_only_course_selection_scope";
+    private const string StudentAcademicStatisticsMigration =
+        "20260815_58_student_academic_statistics";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -769,6 +771,14 @@ public sealed class DevelopmentSqliteMigrator(
             courseSelectionRoundColumns.Contains("Scope")
                 ? []
                 : RetakeOnlyCourseSelectionScopeStatements,
+            cancellationToken);
+        var studentAcademicStatisticsExist = await db.Database
+            .SqlQueryRaw<int>(
+                "SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'StudentAcademicStatistics'")
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            StudentAcademicStatisticsMigration,
+            studentAcademicStatisticsExist ? [] : StudentAcademicStatisticsStatements,
             cancellationToken);
     }
 
@@ -3186,6 +3196,36 @@ public sealed class DevelopmentSqliteMigrator(
     private static readonly string[] RetakeOnlyCourseSelectionScopeStatements =
     [
         "ALTER TABLE \"CourseSelectionRounds\" ADD COLUMN \"Scope\" INTEGER NOT NULL DEFAULT 1;"
+    ];
+
+    private static readonly string[] StudentAcademicStatisticsStatements =
+    [
+        """
+        CREATE TABLE "StudentAcademicStatistics" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_StudentAcademicStatistics" PRIMARY KEY,
+            "StudentId" TEXT NOT NULL, "CourseCount" INTEGER NOT NULL,
+            "Gpa" TEXT NULL, "WeightedAverageScore" TEXT NULL, "AverageScore" TEXT NULL,
+            "CalculatedAt" TEXT NOT NULL, "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_StudentAcademicStatistics_Students_StudentId"
+                FOREIGN KEY ("StudentId") REFERENCES "Students" ("Id") ON DELETE CASCADE
+        );
+        """,
+        "CREATE UNIQUE INDEX \"IX_StudentAcademicStatistics_StudentId\" ON \"StudentAcademicStatistics\" (\"StudentId\");",
+        "CREATE INDEX \"IX_StudentAcademicStatistics_CalculatedAt\" ON \"StudentAcademicStatistics\" (\"CalculatedAt\");",
+        """
+        CREATE TABLE "StudentAcademicTermStatistics" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_StudentAcademicTermStatistics" PRIMARY KEY,
+            "StudentId" TEXT NOT NULL, "AcademicTermId" TEXT NOT NULL, "CourseCount" INTEGER NOT NULL,
+            "Gpa" TEXT NULL, "WeightedAverageScore" TEXT NULL, "AverageScore" TEXT NULL,
+            "CalculatedAt" TEXT NOT NULL, "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_StudentAcademicTermStatistics_Students_StudentId"
+                FOREIGN KEY ("StudentId") REFERENCES "Students" ("Id") ON DELETE CASCADE,
+            CONSTRAINT "FK_StudentAcademicTermStatistics_AcademicTerms_AcademicTermId"
+                FOREIGN KEY ("AcademicTermId") REFERENCES "AcademicTerms" ("Id") ON DELETE RESTRICT
+        );
+        """,
+        "CREATE UNIQUE INDEX \"IX_StudentAcademicTermStatistics_StudentId_AcademicTermId\" ON \"StudentAcademicTermStatistics\" (\"StudentId\", \"AcademicTermId\");",
+        "CREATE INDEX \"IX_StudentAcademicTermStatistics_AcademicTermId\" ON \"StudentAcademicTermStatistics\" (\"AcademicTermId\");"
     ];
 
     private static readonly string[] ReusableCourseGroupsStatements =

@@ -201,7 +201,7 @@ async function saveScheduleSettings() {
       intervalSeconds: schedule.intervalMinutes * 60,
       batchSize: schedule.batchSize,
     })
-    ElMessage.success('成绩统计定时刷新设置已保存')
+    ElMessage.success('成绩统计与学业总览定时刷新设置已保存')
     scheduleDialogVisible.value = false
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -400,7 +400,7 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <el-dialog v-model="scheduleDialogVisible" title="成绩统计定时刷新" width="520px">
+    <el-dialog v-model="scheduleDialogVisible" title="成绩统计与学业总览定时刷新" width="520px">
       <el-form v-loading="scheduleLoading" label-width="130px">
         <el-form-item label="启用定时刷新">
           <el-switch v-model="schedule.isEnabled" />
@@ -411,7 +411,7 @@ onBeforeUnmount(() => {
         </el-form-item>
         <el-form-item label="单次处理上限">
           <el-input-number v-model="schedule.batchSize" :min="1" :max="5000" :step="50" :disabled="!schedule.isEnabled" />
-          <span class="schedule-unit">个课程学期</span>
+          <span class="schedule-unit">个课程学期（同时刷新学业总览）</span>
         </el-form-item>
         <el-form-item label="运行状态">
           <div class="schedule-status">

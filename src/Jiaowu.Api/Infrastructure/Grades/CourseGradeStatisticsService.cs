@@ -12,6 +12,7 @@ namespace Jiaowu.Api.Infrastructure.Grades;
 public sealed class CourseGradeStatisticsRefreshJobProcessor(
     AppDbContext db,
     IAppCache cache,
+    StudentAcademicStatisticsService studentAcademicStatistics,
     ILogger<CourseGradeStatisticsRefreshJobProcessor> logger)
 {
     public async Task ProcessAsync(Guid jobId, CancellationToken cancellationToken)
@@ -106,6 +107,9 @@ public sealed class CourseGradeStatisticsRefreshJobProcessor(
             job.CompletedAt = now;
             await db.SaveChangesAsync(cancellationToken);
             await cache.RemoveByTagAsync(AppCacheTags.CourseGradeStatistics,
+                cancellationToken);
+            await studentAcademicStatistics.RefreshForGradeSheetAsync(
+                job.GradeSheetId,
                 cancellationToken);
         }
         catch (Exception exception)

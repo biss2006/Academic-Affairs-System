@@ -188,6 +188,9 @@ public static class AppCacheKeys
 
     public static string TeachingTaskGradeAnalytics(Guid gradeSheetId) =>
         $"grade-analytics:sheet:{gradeSheetId:N}:v1";
+
+    public static string StudentAcademicOverview(Guid studentId) =>
+        $"student-academic-overview:{studentId:N}:v1";
 }
 
 public static class AppCacheTags
@@ -195,6 +198,7 @@ public static class AppCacheTags
     public const string BaseData = "base-data";
     public const string Analytics = "analytics";
     public const string CourseGradeStatistics = "grade-statistics";
+    public const string StudentAcademicStatistics = "student-academic-statistics";
     public const string Timetables = "timetables";
     public const string TimetableOptions = "timetable:options";
 

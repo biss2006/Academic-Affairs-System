@@ -446,6 +446,7 @@ builder.Services.AddScoped<ExamArrangementJobProcessor>();
 builder.Services.AddScoped<ExamSignInExportJobProcessor>();
 builder.Services.AddScoped<ExamPublishJobProcessor>();
 builder.Services.AddScoped<CourseGradeStatisticsRefreshJobProcessor>();
+builder.Services.AddScoped<StudentAcademicStatisticsService>();
 builder.Services.AddScoped<CourseGradeStatisticsRefreshScheduler>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<CourseGradeStatisticsRefreshWorker>();

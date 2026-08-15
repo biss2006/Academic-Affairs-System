@@ -7,9 +7,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Jiaowu.Api.Infrastructure.Grades;
 
 /// <summary>
-/// Repairs missing or stale materialized grade statistics on a database-
-/// configured fixed interval. Grade writes do not enqueue refresh jobs; this
-/// worker batches changes made during bulk imports.
+/// Refreshes materialized grade statistics only on the database-configured
+/// interval. It also backfills historical and previously missed data safely.
 /// </summary>
 public sealed class CourseGradeStatisticsRefreshWorker(
     IServiceScopeFactory scopeFactory,
@@ -152,14 +151,18 @@ public sealed class CourseGradeStatisticsRefreshScheduler(
                 db.TeachingTaskGradeStatistics
                     .Where(statistic => statistic.GradeSheetId == sheet.Id)
                     .Select(statistic => (DateTime?)statistic.CalculatedAt)
-                    .FirstOrDefault()))
+                    .FirstOrDefault(),
+                sheet.Records.Any(record => !db.StudentAcademicStatistics.Any(
+                    statistic => statistic.StudentId == record.StudentId &&
+                                 statistic.CalculatedAt >= record.UpdatedAt))))
             .ToListAsync(cancellationToken);
 
         var stale = rows
             .Where(row =>
                 row.CalculatedAt is null ||
                 row.SheetUpdatedAt > row.CalculatedAt ||
-                row.RecordsUpdatedAt > row.CalculatedAt)
+                row.RecordsUpdatedAt > row.CalculatedAt ||
+                row.StudentAcademicStatisticsStale)
             .GroupBy(row => new CourseTermTarget(row.CourseId, row.AcademicTermId))
             .Where(group => !active.Contains(group.Key))
             .Select(group => group
@@ -222,7 +225,8 @@ public sealed class CourseGradeStatisticsRefreshScheduler(
         Guid AcademicTermId,
         DateTime SheetUpdatedAt,
         DateTime RecordsUpdatedAt,
-        DateTime? CalculatedAt);
+        DateTime? CalculatedAt,
+        bool StudentAcademicStatisticsStale);
 
     private sealed record CourseTermTarget(Guid CourseId, Guid AcademicTermId);
 }
