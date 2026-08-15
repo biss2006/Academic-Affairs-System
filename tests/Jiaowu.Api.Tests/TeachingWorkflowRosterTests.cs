@@ -234,6 +234,19 @@ public sealed class TeachingWorkflowRosterTests
             CancellationToken.None);
         Assert.IsType<CreatedResult>(gradeResult);
         Assert.Equal(1, await db.GradeRecords.CountAsync());
+        var originalGradeRecord = await db.GradeRecords.SingleAsync();
+        originalGradeRecord.RegularScore = 80;
+        await db.SaveChangesAsync();
+
+        var deferredExam = new DeferredExam
+        {
+            StudentId = student.Id,
+            TeachingTaskId = task.Id,
+            Reason = "病假",
+            Status = ApprovalStatus.Approved
+        };
+        db.DeferredExams.Add(deferredExam);
+        await db.SaveChangesAsync();
 
         var makeupPlan = new MakeupExamPlan
         {
@@ -256,7 +269,10 @@ public sealed class TeachingWorkflowRosterTests
                 new MakeupExamEnrollment
                 {
                     StudentId = student.Id,
-                    Reason = MakeupReason.Failed
+                    Reason = MakeupReason.DeferredApproved,
+                    // Simulate an existing deferred-exam enrollment that was
+                    // created before SourceGradeRecordId was persisted.
+                    SourceDeferredExamId = deferredExam.Id
                 }
             ]
         };
@@ -279,6 +295,10 @@ public sealed class TeachingWorkflowRosterTests
                 .Where(x => x.MakeupExamSessionId == makeupSession.Id)
                 .Select(x => x.MakeupScore)
                 .SingleAsync());
+        var replacement = await db.GradeRecords.SingleAsync();
+        Assert.Equal(77, replacement.TotalScore);
+        Assert.Equal(GradeExamStatus.Deferred, replacement.ExamStatus);
+        Assert.Equal("缓考成绩（期末75分，已按正常权重计入平时分）", replacement.Notes);
 
         var selections = new CourseSelectionsController(db, scope);
         Assert.Single(ReadItems(await selections.GetMyTeachingTasks(

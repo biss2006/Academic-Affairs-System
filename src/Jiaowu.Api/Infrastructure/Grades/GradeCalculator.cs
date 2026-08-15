@@ -22,7 +22,7 @@ public static class GradeCalculator
         IReadOnlyCollection<GradeItem> items,
         GradeExamStatus examStatus)
     {
-        if (examStatus != GradeExamStatus.Normal && examStatus != GradeExamStatus.Makeup)
+        if (examStatus is not (GradeExamStatus.Normal or GradeExamStatus.Deferred or GradeExamStatus.Makeup))
             return null;
 
         if (regularWeight > 0 && !regularScore.HasValue)

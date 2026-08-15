@@ -44,13 +44,33 @@ public sealed class MakeupExamEligibilityService(AppDbContext db)
             })
             .ToListAsync(cancellationToken);
 
+        // A deferred exam replaces the same course-grade record after the
+        // makeup score is entered. Keep that link at enrollment time instead
+        // of leaving deferred candidates without a score-replacement target.
+        var deferredStudentIds = deferredStudents.Select(x => x.StudentId).ToArray();
+        var deferredGradeRecordIds = deferredStudentIds.Length == 0
+            ? new Dictionary<Guid, Guid>()
+            : (await db.GradeRecords.AsNoTracking()
+                    .Where(x => x.GradeSheet!.TeachingTaskId == teachingTaskId)
+                    .WhereIn(deferredStudentIds, x => x.StudentId)
+                    .OrderByDescending(x => x.UpdatedAt)
+                    .Select(x => new { x.StudentId, x.Id })
+                    .ToListAsync(cancellationToken))
+                .GroupBy(x => x.StudentId)
+                .ToDictionary(x => x.Key, x => x.First().Id);
+
         foreach (var s in deferredStudents)
         {
             if (!results.ContainsKey(s.StudentId))
             {
+                var sourceGradeRecordId = deferredGradeRecordIds.TryGetValue(
+                    s.StudentId, out var gradeRecordId)
+                    ? gradeRecordId
+                    : (Guid?)null;
                 results[s.StudentId] = new EligibleStudent(
                     s.StudentId, s.StudentNumber, s.Name, s.ClassName,
-                    MakeupReason.DeferredApproved, null,
+                    MakeupReason.DeferredApproved,
+                    SourceGradeRecordId: sourceGradeRecordId,
                     SourceDeferredExamId: s.Id);
             }
         }
