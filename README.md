@@ -79,16 +79,18 @@ App 内置自建 OTA 更新器。它只更新 `dist` 中的 HTML、JavaScript、
 ```powershell
 Set-Location web
 npm ci
-npm run ota:package -- --version 1.0.1
+npm run ota:package
 ```
 
-ZIP 会生成到 `.artifacts/app-updates`，根目录直接包含 `index.html`。使用
+ZIP 会生成到 `.artifacts/app-updates`，根目录直接包含 `index.html`，其版本固定取自
+`versions.props` 的 `JiaowuFrontendVersion`（传入 `--version` 时也必须一致）。使用
 SuperAdmin 进入“运维与审计 → App 前端热更新”，上传 ZIP，填写目标平台、通道和
 兼容的原生版本后先保存为草稿，再执行发布。当前 Android 工程的 `versionName` 为
 `1.0`，因此对应更新包的“兼容原生版本”应填写 `1.0`。
 
-App 启动后向 `/api/app-updates/latest` 检查版本，在后台下载并校验服务端提供的
-SHA-256，下次启动时切换。新资源若未能成功启动，原生更新器会自动回滚。再次发布
+App 启动、以及从后台回到前台超过 5 分钟后，会向 `/api/app-updates/latest` 检查版本，
+在后台下载并校验服务端提供的 SHA-256；切到后台或下次启动时切换，并保留当前页面地址。
+新资源若未能成功启动，原生更新器会自动回滚。再次发布
 已归档版本即可回滚正式通道；不同原生版本、Android/iOS、测试/正式通道彼此隔离。
 更新版本元数据和 ZIP 保存在数据库中，部署新服务端版本前必须先执行
 `--migrate-only`。
