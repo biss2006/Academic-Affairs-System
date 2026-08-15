@@ -9,6 +9,7 @@ import App from './App.vue'
 import router from './router'
 import { initializeAppUpdates } from './services/appUpdates'
 import { initializeNativeHome } from './services/nativeHome'
+import { initializePwa } from './services/pwa'
 import { setRouter } from './utils/navigate'
 import { initializeAuthSession } from './auth/session'
 
@@ -22,5 +23,6 @@ window.addEventListener('mingxu-session-expired', () => {
 })
 initializeAuthSession()
 app.mount('#app')
+void initializePwa()
 void initializeAppUpdates()
 initializeNativeHome(router)
