@@ -3,6 +3,8 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import http, { apiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
+import { isNativeApp } from '../auth/session'
+import { openSsoLogin } from '../services/nativeAppLinks'
 
 const route = useRoute()
 const router = useRouter()
@@ -43,8 +45,10 @@ async function loadAccount() {
 async function startBinding() {
   actionLoading.value = true
   try {
-    const { data } = await http.post('/auth/sso/prepare-binding')
-    window.location.assign(String(data.loginUrl))
+    const { data } = await http.post('/auth/sso/prepare-binding', null, {
+      params: { nativeApp: isNativeApp() },
+    })
+    await openSsoLogin(String(data.loginUrl))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
     actionLoading.value = false

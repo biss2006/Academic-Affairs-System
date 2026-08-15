@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "edu.mingxu.jiaowu",
+      "sha256_cert_fingerprints": [
+        "F3:75:B5:0B:A6:DB:41:C3:24:A8:B4:99:22:39:A2:FF:AF:FA:A7:CE:05:42:A8:AC:38:19:03:18:5F:35:AD:39"
+      ]
+    }
+  }
+]

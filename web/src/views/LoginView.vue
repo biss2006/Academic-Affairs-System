@@ -4,6 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { apiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
 import http from '../api/http'
+import { isNativeApp } from '../auth/session'
+import { openSsoLogin } from '../services/nativeAppLinks'
 
 const route = useRoute()
 const router = useRouter()
@@ -28,13 +30,18 @@ async function submit() {
   }
 }
 
-function startSso() {
+async function startSso() {
   ssoLoading.value = true
   const apiBaseUrl = String(import.meta.env.VITE_API_BASE_URL ?? '/api').replace(/\/$/, '')
   const redirect = String(route.query.redirect ?? '/dashboard')
-  window.location.assign(
-    `${apiBaseUrl}/auth/sso/login?returnUrl=${encodeURIComponent(redirect)}`,
-  )
+  try {
+    await openSsoLogin(
+      `${apiBaseUrl}/auth/sso/login?returnUrl=${encodeURIComponent(redirect)}&nativeApp=${isNativeApp()}`,
+    )
+  } catch (error) {
+    ssoLoading.value = false
+    ElMessage.error(apiErrorMessage(error))
+  }
 }
 
 const ssoErrors: Record<string, string> = {

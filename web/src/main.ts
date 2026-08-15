@@ -10,6 +10,7 @@ import router from './router'
 import { initializeAppUpdates } from './services/appUpdates'
 import { initializeNativeHome } from './services/nativeHome'
 import { initializePwa } from './services/pwa'
+import { initializeNativeAppLinks } from './services/nativeAppLinks'
 import { setRouter } from './utils/navigate'
 import { initializeAuthSession } from './auth/session'
 
@@ -26,3 +27,4 @@ app.mount('#app')
 void initializePwa()
 void initializeAppUpdates()
 initializeNativeHome(router)
+void initializeNativeAppLinks(router)
