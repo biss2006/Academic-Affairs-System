@@ -148,6 +148,101 @@ public sealed class GradesPaginationTests
         Assert.Contains("F2*60/100", worksheet.Cell("G2").FormulaA1);
     }
 
+    [Fact]
+    public async Task SubmittingCourseGradeSheet_LoadsCourseForNotificationAndReturnsSuccess()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(
+            new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite(connection)
+                .Options);
+        await db.Database.EnsureCreatedAsync();
+
+        var college = new College { Code = "CS", Name = "计算机学院" };
+        var major = new Major
+        {
+            Code = "080901",
+            Name = "计算机科学与技术",
+            CollegeId = college.Id,
+            DegreeType = "工学学士"
+        };
+        var administrativeClass = new AdministrativeClass
+        {
+            Code = "CS2026-01",
+            Name = "计科 2026-1 班",
+            MajorId = major.Id,
+            Grade = 2026
+        };
+        var term = new AcademicTerm
+        {
+            Code = "2026-1",
+            Name = "2026—2027 学年第一学期",
+            AcademicYear = "2026-2027",
+            Season = TermSeason.Autumn,
+            StartDate = new DateOnly(2026, 9, 1),
+            EndDate = new DateOnly(2027, 1, 20)
+        };
+        var course = new Course
+        {
+            Code = "CS101",
+            Name = "程序设计基础",
+            CollegeId = college.Id,
+            Credits = 4,
+            TotalHours = 64,
+            LectureHours = 48,
+            PracticeHours = 16,
+            Nature = CourseNature.MajorRequired,
+            AssessmentMethod = AssessmentMethod.Examination
+        };
+        var task = new TeachingTask
+        {
+            TaskNumber = "2026-1-CS101-01",
+            Name = "程序设计基础教学班",
+            AcademicTermId = term.Id,
+            CourseId = course.Id,
+            Capacity = 60,
+            Status = TeachingTaskStatus.Published
+        };
+        var student = new Student
+        {
+            StudentNumber = "202601001",
+            Name = "学生 1",
+            AdministrativeClassId = administrativeClass.Id,
+            EnrollmentYear = 2026,
+            EnrollmentDate = new DateOnly(2026, 9, 1)
+        };
+        var sheet = new GradeSheet
+        {
+            TeachingTaskId = task.Id,
+            RegularWeight = 40,
+            FinalWeight = 60,
+            Records =
+            [
+                new GradeRecord
+                {
+                    StudentId = student.Id,
+                    RegularScore = 80,
+                    FinalScore = 90
+                }
+            ]
+        };
+        db.AddRange(college, major, administrativeClass, term, course, task, student, sheet);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var result = await new GradesController(db, new AllScope()).Submit(
+            sheet.Id,
+            CancellationToken.None);
+
+        Assert.IsType<NoContentResult>(result);
+        Assert.Equal(
+            GradeSheetStatus.Submitted,
+            await db.GradeSheets.Where(x => x.Id == sheet.Id)
+                .Select(x => x.Status)
+                .SingleAsync());
+    }
+
     private static int ReadInt(object value, string property) =>
         (int)value.GetType().GetProperty(property)!.GetValue(value)!;
 

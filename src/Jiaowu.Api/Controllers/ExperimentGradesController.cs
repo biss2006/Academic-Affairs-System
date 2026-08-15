@@ -34,7 +34,8 @@ public sealed class ExperimentGradesController(
 
     private const string Publishers =
         SystemRoles.SuperAdmin + "," +
-        SystemRoles.AcademicAdmin;
+        SystemRoles.AcademicAdmin + "," +
+        SystemRoles.CollegeAdmin;
 
     [HttpGet("management")]
     [Authorize(Roles = Managers)]
@@ -1220,7 +1221,8 @@ public sealed class ExperimentGradesController(
 
     private bool IsPublisher() =>
         currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin) ||
-        currentUserDataScope.Current.IsInRole(SystemRoles.AcademicAdmin);
+        currentUserDataScope.Current.IsInRole(SystemRoles.AcademicAdmin) ||
+        currentUserDataScope.Current.IsInRole(SystemRoles.CollegeAdmin);
 
     private Task<Student?> CurrentStudentAsync(
         CancellationToken cancellationToken) =>
