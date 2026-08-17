@@ -361,6 +361,9 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Property<int>("CreatedEntries")
                         .HasColumnType("int");
 
+                    b.Property<int>("CurrentGeneration")
+                        .HasColumnType("int");
+
                     b.Property<string>("ErrorMessage")
                         .HasMaxLength(2000)
                         .HasColumnType("varchar(2000)");
@@ -381,6 +384,9 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .HasColumnType("datetime(6)");
 
                     b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TotalGenerations")
                         .HasColumnType("int");
 
                     b.Property<int>("TotalTasks")

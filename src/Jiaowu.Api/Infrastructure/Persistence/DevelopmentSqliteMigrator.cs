@@ -116,6 +116,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20260817_60_schedule_genetic_preferences";
     private const string ScheduleGeneticSearchSettingsMigration =
         "20260817_61_schedule_genetic_search_settings";
+    private const string AutomaticScheduleGeneticProgressMigration =
+        "20260817_62_automatic_schedule_genetic_progress";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -829,6 +831,21 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             ScheduleGeneticSearchSettingsMigration,
             geneticSearchSettingStatements,
+            cancellationToken);
+        var automaticScheduleJobColumns = (await db.Database.SqlQueryRaw<string>(
+                "SELECT name AS \"Value\" FROM pragma_table_info('AutomaticScheduleJobs')")
+            .ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var automaticScheduleGeneticProgressStatements = new List<string>();
+        if (!automaticScheduleJobColumns.Contains("CurrentGeneration"))
+            automaticScheduleGeneticProgressStatements.Add(
+                AutomaticScheduleGeneticProgressStatements[0]);
+        if (!automaticScheduleJobColumns.Contains("TotalGenerations"))
+            automaticScheduleGeneticProgressStatements.Add(
+                AutomaticScheduleGeneticProgressStatements[1]);
+        await ApplyMigrationAsync(
+            AutomaticScheduleGeneticProgressMigration,
+            automaticScheduleGeneticProgressStatements,
             cancellationToken);
     }
 
@@ -3314,6 +3331,12 @@ public sealed class DevelopmentSqliteMigrator(
         "ALTER TABLE \"ScheduleOptimizationSettings\" ADD COLUMN \"GeneticPopulationSize\" INTEGER NOT NULL DEFAULT 32;",
         "ALTER TABLE \"ScheduleOptimizationSettings\" ADD COLUMN \"GeneticGenerationCount\" INTEGER NOT NULL DEFAULT 80;",
         "ALTER TABLE \"ScheduleOptimizationSettings\" ADD COLUMN \"GeneticMutationRatePercent\" INTEGER NOT NULL DEFAULT 12;"
+    ];
+
+    private static readonly string[] AutomaticScheduleGeneticProgressStatements =
+    [
+        "ALTER TABLE \"AutomaticScheduleJobs\" ADD COLUMN \"CurrentGeneration\" INTEGER NOT NULL DEFAULT 0;",
+        "ALTER TABLE \"AutomaticScheduleJobs\" ADD COLUMN \"TotalGenerations\" INTEGER NOT NULL DEFAULT 0;"
     ];
 
     private static readonly string[] ReusableCourseGroupsStatements =

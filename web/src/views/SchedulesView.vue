@@ -123,6 +123,9 @@ const autoStatusText = computed(() => {
   if (!autoJob.value) return ''
   if (autoJob.value.status === 'Queued') return '任务已进入队列，等待后台执行'
   if (autoJob.value.status === 'Running') {
+    if (autoJob.value.totalGenerations) {
+      return `遗传算法正在搜索第 ${autoJob.value.currentGeneration}/${autoJob.value.totalGenerations} 代`
+    }
     return `正在处理 ${autoJob.value.processedTasks}/${autoJob.value.totalTasks} 个教学班，已规划 ${autoJob.value.createdEntries} 条安排`
   }
   if (autoJob.value.status === 'Succeeded') {

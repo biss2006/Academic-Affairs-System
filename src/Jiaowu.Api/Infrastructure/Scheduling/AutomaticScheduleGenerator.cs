@@ -79,14 +79,30 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
             classrooms,
             entries,
             optimization);
-        var result = optimizer.Optimize(cancellationToken);
+        var result = await optimizer.OptimizeAsync(
+            async (currentGeneration, totalGenerations, progressCancellationToken) =>
+            {
+                if (reportProgress is not null)
+                {
+                    await reportProgress(
+                        new(tasks.Count, 0, 0, 0, currentGeneration, totalGenerations),
+                        progressCancellationToken);
+                }
+            },
+            cancellationToken);
         db.ScheduleEntries.AddRange(result.Entries);
         messages.AddRange(result.Messages);
 
         if (reportProgress is not null)
         {
             await reportProgress(
-                new(tasks.Count, tasks.Count, result.Entries.Count, result.CompletedTasks),
+                new(
+                    tasks.Count,
+                    tasks.Count,
+                    result.Entries.Count,
+                    result.CompletedTasks,
+                    result.TotalGenerations,
+                    result.TotalGenerations),
                 cancellationToken);
         }
         if (result.Entries.Count > 0 && saveChanges)
@@ -96,7 +112,8 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
             result.CompletedTasks,
             messages,
             tasks.Count,
-            tasks.Count);
+            tasks.Count,
+            result.TotalGenerations);
     }
 
     /// <summary>
@@ -114,13 +131,15 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
     {
         private readonly Random random = new();
 
-        public GeneticScheduleOptimizationResult Optimize(CancellationToken cancellationToken)
+        public async Task<GeneticScheduleOptimizationResult> OptimizeAsync(
+            Func<int, int, CancellationToken, Task>? reportProgress,
+            CancellationToken cancellationToken)
         {
             var messages = new List<string>();
             var invalidTaskIds = new HashSet<Guid>();
             var demands = BuildDemands(messages, invalidTaskIds);
             if (demands.Count == 0)
-                return new([], tasks.Count - invalidTaskIds.Count, messages);
+                return new([], tasks.Count - invalidTaskIds.Count, messages, 0);
 
             var candidates = demands.Select(BuildCandidates).ToList();
             var populationSize = Math.Clamp(settings.GeneticPopulationSize, 12, 64);
@@ -148,6 +167,11 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
                     nextGeneration.Add(child);
                 }
                 population = nextGeneration;
+                if (reportProgress is not null &&
+                    (generation == 0 || generation + 1 == generationCount || generation % 5 == 4))
+                {
+                    await reportProgress(generation + 1, generationCount, cancellationToken);
+                }
             }
 
             var best = population.MinBy(individual => individual.Fitness)!;
@@ -168,7 +192,8 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
             return new(
                 best.Genes.Where(entry => entry is not null).Select(entry => entry!).ToList(),
                 CountCompletedTasks(best.Genes, invalidTaskIds, demands),
-                messages);
+                messages,
+                generationCount);
         }
 
         private List<ScheduleDemand> BuildDemands(
@@ -461,7 +486,8 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
     private sealed record GeneticScheduleOptimizationResult(
         IReadOnlyList<ScheduleEntry> Entries,
         int CompletedTasks,
-        IReadOnlyList<string> Messages);
+        IReadOnlyList<string> Messages,
+        int TotalGenerations);
 
     private static ScheduleEntry? FindBestCandidateForHours(
         Guid planId,
@@ -717,10 +743,13 @@ public sealed record AutomaticScheduleResult(
     int CompletedTasks,
     IReadOnlyList<string> Messages,
     int TotalTasks = 0,
-    int ProcessedTasks = 0);
+    int ProcessedTasks = 0,
+    int TotalGenerations = 0);
 
 public sealed record AutomaticScheduleProgress(
     int TotalTasks,
     int ProcessedTasks,
     int CreatedEntries,
-    int CompletedTasks);
+    int CompletedTasks,
+    int CurrentGeneration = 0,
+    int TotalGenerations = 0);
