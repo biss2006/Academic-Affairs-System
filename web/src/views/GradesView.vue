@@ -16,12 +16,13 @@ import {
 import http, { apiErrorMessage } from '../api/http'
 import { downloadApiFile, importExcel } from '../api/excel'
 import { useAuthStore } from '../stores/auth'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { academicTermLabel, academicTermOptionClass, defaultAcademicTermId } from '../utils/academicTerms'
 import { useScoreGridNavigation } from '../utils/scoreGridNavigation'
 
 const auth = useAuthStore()
 const router = useRouter()
+const route = useRoute()
 const { handleScoreGridKeydown } = useScoreGridNavigation('course-grade-entry')
 const isStudent = computed(() => auth.user?.roles.includes('Student') &&
   !auth.user.roles.some((role) =>
@@ -59,6 +60,11 @@ const autoSaveState = ref<'idle' | 'saving' | 'saved' | 'error'>('idle')
 let autoSaveTimer: ReturnType<typeof setTimeout> | undefined
 let savedRecordSnapshot = ''
 let autoSaving = false
+
+const targetSheetId = computed(() => {
+  const value = route.query.sheetId
+  return typeof value === 'string' ? value : undefined
+})
 
 const presetItems = ['实验', '实习', '课程设计', '作业', '课堂表现', '期中']
 
@@ -153,20 +159,23 @@ async function load(resetPage = false) {
       return
     }
     if (resetPage) taskPage.value = 1
+    const locatingSheet = targetSheetId.value
     const response = (await http.get('/grades/sheets', {
       params: {
-        academicTermId: termId.value,
-        status: status.value,
-        keyword: taskKeyword.value.trim() || undefined,
-        teacherKeyword: teacherKeyword.value.trim() || undefined,
-        classKeyword: classKeyword.value.trim() || undefined,
+        academicTermId: locatingSheet ? undefined : termId.value,
+        status: locatingSheet ? undefined : status.value,
+        keyword: locatingSheet ? undefined : taskKeyword.value.trim() || undefined,
+        teacherKeyword: locatingSheet ? undefined : teacherKeyword.value.trim() || undefined,
+        classKeyword: locatingSheet ? undefined : classKeyword.value.trim() || undefined,
+        sheetId: locatingSheet,
         page: taskPage.value,
         pageSize: taskPageSize,
       },
     })).data
     tasks.value = response.items
     taskTotal.value = response.total
-    const preferred = tasks.value.find((item) => item.id === selectedTask.value?.id)
+    const preferred = tasks.value.find((item) =>
+      item.sheet?.id === targetSheetId.value || item.id === selectedTask.value?.id)
     if (preferred) {
       selectedTask.value = preferred
       if (preferred.sheet) await loadDetail()
@@ -322,6 +331,9 @@ async function saveRecords(automatic = false) {
 }
 
 watch(() => detail.value?.records, scheduleAutoSave, { deep: true })
+watch(targetSheetId, async () => {
+  if (!isStudent.value) await load(true)
+})
 
 async function importExperimentScores() {
   if (!experimentGradeItemId.value) {

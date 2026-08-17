@@ -59,6 +59,14 @@ const pending = ref<any[]>([])
 const pendingPage = ref(1)
 const pendingTotal = ref(0)
 const pendingPageSize = 20
+const targetApprovalType = computed(() => {
+  const value = route.query.type
+  return typeof value === 'string' ? value : undefined
+})
+const targetApprovalId = computed(() => {
+  const value = route.query.id
+  return typeof value === 'string' ? value : undefined
+})
 const loading = ref(false)
 const submitting = ref(false)
 const tab = ref(isManager.value ? 'pending' : 'mine')
@@ -176,11 +184,19 @@ async function load() {
   loading.value = true
   try {
     if (isManager.value) {
-      const { data } = await http.get('/approvals/pending', {
-        params: { page: pendingPage.value, pageSize: pendingPageSize },
-      })
-      pending.value = data.items
-      pendingTotal.value = data.total
+      if (targetApprovalType.value && targetApprovalId.value) {
+        const { data } = await http.get(
+          `/approvals/pending/${targetApprovalType.value}/${targetApprovalId.value}`,
+        )
+        pending.value = [data]
+        pendingTotal.value = 1
+      } else {
+        const { data } = await http.get('/approvals/pending', {
+          params: { page: pendingPage.value, pageSize: pendingPageSize },
+        })
+        pending.value = data.items
+        pendingTotal.value = data.total
+      }
       if (!pending.value.length && pendingPage.value > 1) {
         pendingPage.value--
         return await load()
@@ -336,7 +352,7 @@ function courseScheduleText(course: CourseOption) {
 }
 
 onMounted(() => {
-  if (isManager.value && route.query.tab === 'pending') tab.value = 'pending'
+  if (isManager.value && (route.query.tab === 'pending' || targetApprovalId.value)) tab.value = 'pending'
   return load()
 })
 </script>

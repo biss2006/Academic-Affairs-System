@@ -8,6 +8,7 @@ using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Caching;
 using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -163,6 +164,20 @@ public sealed class GradesPaginationTests
         await db.Database.EnsureCreatedAsync();
 
         var college = new College { Code = "CS", Name = "计算机学院" };
+        var collegeAdminRole = new ApplicationRole
+        {
+            Id = Guid.NewGuid(),
+            Name = SystemRoles.CollegeAdmin,
+            NormalizedName = SystemRoles.CollegeAdmin.ToUpperInvariant()
+        };
+        var collegeAdmin = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = "college-admin",
+            NormalizedUserName = "COLLEGE-ADMIN",
+            DisplayName = "学院管理员",
+            CollegeId = college.Id
+        };
         var major = new Major
         {
             Code = "080901",
@@ -230,7 +245,22 @@ public sealed class GradesPaginationTests
                 }
             ]
         };
-        db.AddRange(college, major, administrativeClass, term, course, task, student, sheet);
+        db.AddRange(
+            college,
+            collegeAdminRole,
+            collegeAdmin,
+            new IdentityUserRole<Guid>
+            {
+                UserId = collegeAdmin.Id,
+                RoleId = collegeAdminRole.Id
+            },
+            major,
+            administrativeClass,
+            term,
+            course,
+            task,
+            student,
+            sheet);
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
 
@@ -243,6 +273,11 @@ public sealed class GradesPaginationTests
             GradeSheetStatus.Submitted,
             await db.GradeSheets.Where(x => x.Id == sheet.Id)
                 .Select(x => x.Status)
+                .SingleAsync());
+        Assert.Equal(
+            $"/grades?sheetId={sheet.Id}",
+            await db.Notifications.Where(x => x.Title == "成绩单待审核")
+                .Select(x => x.LinkUrl)
                 .SingleAsync());
 
         var approvedSheet = await db.GradeSheets.SingleAsync(x => x.Id == sheet.Id);
