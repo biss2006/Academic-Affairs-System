@@ -6,6 +6,7 @@ import http, { apiErrorMessage } from '../api/http'
 import { downloadApiFile, importExcel } from '../api/excel'
 import { useAuthStore } from '../stores/auth'
 import NativePlaceCascader from '../components/NativePlaceCascader.vue'
+import ChinesePostalCodeInput from '../components/ChinesePostalCodeInput.vue'
 import { ethnicityOptions, isChineseNationality, nationalityOptions, politicalStatusOptions } from '../data/studentIdentityOptions'
 
 type Registry = 'teachers' | 'students'
@@ -661,7 +662,7 @@ watch(active, async () => {
             <el-form-item label="现居住地址"><el-input v-model="form.currentAddress" /></el-form-item>
           </div>
           <div class="form-grid">
-            <el-form-item label="邮政编码"><el-input v-model="form.postalCode" /></el-form-item>
+            <el-form-item label="邮政编码"><ChinesePostalCodeInput v-model="form.postalCode" v-model:native-place="form.nativePlace" :linked="isChinese()" /></el-form-item>
             <el-form-item label="微信"><el-input v-model="form.weChat" /></el-form-item>
           </div>
           <div class="form-grid">

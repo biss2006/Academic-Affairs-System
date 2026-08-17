@@ -3,6 +3,7 @@ import { onMounted, reactive, ref, watch } from 'vue'
 import { Check, EditPen, Refresh } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
 import NativePlaceCascader from '../components/NativePlaceCascader.vue'
+import ChinesePostalCodeInput from '../components/ChinesePostalCodeInput.vue'
 import { ethnicityOptions, isChineseNationality, nationalityOptions, politicalStatusOptions } from '../data/studentIdentityOptions'
 
 const loading = ref(true)
@@ -156,7 +157,7 @@ onMounted(load)
           <el-form-item label="电子邮箱"><el-input v-model="form.email" maxlength="100" /></el-form-item>
           <el-form-item label="微信"><el-input v-model="form.weChat" maxlength="60" /></el-form-item>
           <el-form-item label="QQ"><el-input v-model="form.qq" maxlength="30" /></el-form-item>
-          <el-form-item label="邮政编码"><el-input v-model="form.postalCode" maxlength="20" /></el-form-item>
+          <el-form-item label="邮政编码"><ChinesePostalCodeInput v-model="form.postalCode" v-model:native-place="form.nativePlace" :linked="isChinese()" /></el-form-item>
           <el-form-item label="户籍地址" class="span-2"><el-input v-model="form.householdAddress" maxlength="300" /></el-form-item>
           <el-form-item label="现居住地址" class="span-2"><el-input v-model="form.currentAddress" maxlength="300" /></el-form-item>
         </div>

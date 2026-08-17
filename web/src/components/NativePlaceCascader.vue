@@ -53,7 +53,6 @@ function pathFor(place: Place) {
 }
 
 function selectedName() {
-  if (selectedIds.value.length !== 4) return ''
   return selectedIds.value
     .map((id) => placesById.get(id)?.name)
     .filter((name): name is string => Boolean(name))
@@ -63,7 +62,7 @@ function selectedName() {
 function syncFromModel(value: string) {
   const normalized = value.trim()
   const matched = places.find((place) =>
-    place.deep === 3 && pathFor(place).map((item) => item.name).join(' / ') === normalized,
+    pathFor(place).map((item) => item.name).join(' / ') === normalized,
   )
   selectedIds.value = matched ? pathFor(matched).map((place) => place.id) : []
 }
