@@ -346,6 +346,7 @@ public sealed class AutomaticScheduleGeneratorTests
         Assert.Equal(1, entry.StartPeriod);
         Assert.Equal(2, entry.PeriodCount);
         Assert.Null(entry.ClassroomId);
+        Assert.Contains("遗传算法", entry.Notes);
     }
 
     [Fact]

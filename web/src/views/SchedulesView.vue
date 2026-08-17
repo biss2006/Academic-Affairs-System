@@ -1252,8 +1252,8 @@ onBeforeUnmount(() => {
         <el-tab-pane label="自动排课优化" name="optimization">
           <div class="settings-lead">
             <div>
-              <b>自动排课优化策略</b>
-              <span>硬约束始终优先；数值越高，自动排课越会规避对应情况。设为 0 可关闭该偏好。</span>
+              <b>遗传算法优化策略</b>
+              <span>自动排课以遗传算法搜索全局方案；硬约束始终优先，数值越高越会规避对应情况。设为 0 可关闭该偏好。</span>
             </div>
             <el-button type="primary" :loading="optimizationSaving" @click="saveOptimizationSettings">
               保存优化策略
