@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import http, { apiErrorMessage } from '../api/http'
 import { downloadApiFile, importExcel } from '../api/excel'
 import { useAuthStore } from '../stores/auth'
+import NativePlaceCascader from '../components/NativePlaceCascader.vue'
 
 type Registry = 'teachers' | 'students'
 interface PageResult {
@@ -636,7 +637,7 @@ watch(active, async () => {
           </div>
           <div class="form-grid">
             <el-form-item label="政治面貌"><el-input v-model="form.politicalStatus" /></el-form-item>
-            <el-form-item label="籍贯"><el-input v-model="form.nativePlace" /></el-form-item>
+            <el-form-item label="籍贯"><NativePlaceCascader v-model="form.nativePlace" /></el-form-item>
           </div>
           <div class="form-grid">
             <el-form-item label="户籍地址"><el-input v-model="form.householdAddress" /></el-form-item>
