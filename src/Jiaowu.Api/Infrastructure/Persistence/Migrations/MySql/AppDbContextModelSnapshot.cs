@@ -16,7 +16,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.10")
+                .HasAnnotation("ProductVersion", "10.0.11")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.AcademicTerm", b =>
@@ -361,6 +361,9 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Property<int>("CreatedEntries")
                         .HasColumnType("int");
 
+                    b.Property<int>("CurrentGeneration")
+                        .HasColumnType("int");
+
                     b.Property<string>("ErrorMessage")
                         .HasMaxLength(2000)
                         .HasColumnType("varchar(2000)");
@@ -381,6 +384,9 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .HasColumnType("datetime(6)");
 
                     b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TotalGenerations")
                         .HasColumnType("int");
 
                     b.Property<int>("TotalTasks")
@@ -509,6 +515,11 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.Property<string>("Equipment")
                         .HasColumnType("longtext");
+
+                    b.Property<int>("Floor")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
 
                     b.Property<bool>("IsEnabled")
                         .HasColumnType("tinyint(1)");
@@ -3809,6 +3820,62 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.ToTable("ScheduleEntries", (string)null);
                 });
 
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ScheduleOptimizationSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AcademicTermId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("ClassGapWeight")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ClassSameDayWeight")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ConsecutiveClassWeight")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CoursePreferenceWeight")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("EarlyPeriodPenalty")
+                        .HasColumnType("int");
+
+                    b.Property<int>("GeneticGenerationCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("GeneticMutationRatePercent")
+                        .HasColumnType("int");
+
+                    b.Property<int>("GeneticPopulationSize")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LatePeriodPenalty")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RoomCapacityWasteWeight")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TeacherSameDayWeight")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcademicTermId")
+                        .IsUnique();
+
+                    b.ToTable("ScheduleOptimizationSettings", (string)null);
+                });
+
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.SchedulePlan", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4619,6 +4686,16 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .HasColumnType("char(36)");
 
                     b.Property<int?>("LatestPeriod")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PreferredDayOfWeeks")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int?>("PreferredEarliestPeriod")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PreferredLatestPeriod")
                         .HasColumnType("int");
 
                     b.Property<Guid?>("RequiredBuildingId")
@@ -6493,6 +6570,17 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Navigation("SchedulePlan");
 
                     b.Navigation("TeachingTask");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ScheduleOptimizationSettings", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.AcademicTerm", "AcademicTerm")
+                        .WithMany()
+                        .HasForeignKey("AcademicTermId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AcademicTerm");
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.SchedulePlan", b =>

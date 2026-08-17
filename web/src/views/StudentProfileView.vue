@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { Check, EditPen, Refresh } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
+import NativePlaceCascader from '../components/NativePlaceCascader.vue'
+import ChinesePostalCodeInput from '../components/ChinesePostalCodeInput.vue'
+import { ethnicityOptions, isChineseNationality, nationalityOptions, politicalStatusOptions } from '../data/studentIdentityOptions'
 
 const loading = ref(true)
 const saving = ref(false)
@@ -15,6 +18,10 @@ const genderLabels: Record<string, string> = {
 const statusLabels: Record<string, string> = {
   Active: '在籍', Suspended: '休学', Graduated: '毕业', Withdrawn: '退学',
 }
+const specialTagOptions = [
+  '肢体残疾', '行动不便', '轮椅使用者', '视力障碍', '听力障碍',
+  '言语障碍', '学习支持', '健康关注',
+]
 
 const editableFields = [
   'gender', 'dateOfBirth', 'englishName', 'idCardNumber', 'nationality',
@@ -24,9 +31,35 @@ const editableFields = [
   'emergencyContactPhone', 'specialTags', 'specialNeeds', 'biography',
 ]
 
-function copyToForm() {
-  for (const key of editableFields) form[key] = profile[key] ?? ''
+function splitSpecialTags(value: unknown) {
+  return typeof value === 'string'
+    ? value.split(/[,，;；、]/).map((item) => item.trim()).filter(Boolean)
+    : []
 }
+
+function copyToForm() {
+  for (const key of editableFields) {
+    form[key] = key === 'specialTags'
+      ? splitSpecialTags(profile[key])
+      : key === 'nationality'
+        ? (profile[key] || '中国')
+        : (profile[key] ?? '')
+  }
+  clearChinaOnlyFields()
+}
+
+const isChinese = () => isChineseNationality(form.nationality)
+
+function clearChinaOnlyFields() {
+  if (isChineseNationality(form.nationality)) return
+  form.ethnicity = ''
+  form.politicalStatus = ''
+  form.nativePlace = ''
+}
+
+watch(() => form.nationality, () => {
+  clearChinaOnlyFields()
+})
 
 async function load() {
   loading.value = true
@@ -53,7 +86,10 @@ function cancelEdit() {
 async function save() {
   saving.value = true
   try {
-    await http.put('/student/profile', form)
+    await http.put('/student/profile', {
+      ...form,
+      specialTags: (form.specialTags ?? []).join('，'),
+    })
     ElMessage.success('个人信息已保存，无需审核。')
     editing.value = false
     await load()
@@ -107,10 +143,10 @@ onMounted(load)
           <el-form-item label="性别"><el-select v-model="form.gender"><el-option v-for="(label, value) in genderLabels" :key="value" :label="label" :value="value" /></el-select></el-form-item>
           <el-form-item label="出生日期"><el-date-picker v-model="form.dateOfBirth" value-format="YYYY-MM-DD" /></el-form-item>
           <el-form-item label="证件号码"><el-input v-model="form.idCardNumber" maxlength="30" /></el-form-item>
-          <el-form-item label="国籍"><el-input v-model="form.nationality" maxlength="50" /></el-form-item>
-          <el-form-item label="民族"><el-input v-model="form.ethnicity" maxlength="50" /></el-form-item>
-          <el-form-item label="政治面貌"><el-input v-model="form.politicalStatus" maxlength="50" /></el-form-item>
-          <el-form-item label="籍贯"><el-input v-model="form.nativePlace" maxlength="100" /></el-form-item>
+          <el-form-item label="国籍"><el-select v-model="form.nationality" filterable placeholder="请选择国籍"><el-option v-for="option in nationalityOptions" :key="option" :label="option" :value="option" /></el-select></el-form-item>
+          <el-form-item label="民族"><el-select v-model="form.ethnicity" filterable clearable :disabled="!isChinese()" placeholder="请选择民族"><el-option v-for="option in ethnicityOptions" :key="option" :label="option" :value="option" /></el-select></el-form-item>
+          <el-form-item label="政治面貌"><el-select v-model="form.politicalStatus" filterable clearable :disabled="!isChinese()" placeholder="请选择政治面貌"><el-option v-for="option in politicalStatusOptions" :key="option" :label="option" :value="option" /></el-select></el-form-item>
+          <el-form-item label="籍贯" class="span-2"><NativePlaceCascader v-model="form.nativePlace" :disabled="!isChinese()" /></el-form-item>
         </div>
       </article>
 
@@ -121,7 +157,7 @@ onMounted(load)
           <el-form-item label="电子邮箱"><el-input v-model="form.email" maxlength="100" /></el-form-item>
           <el-form-item label="微信"><el-input v-model="form.weChat" maxlength="60" /></el-form-item>
           <el-form-item label="QQ"><el-input v-model="form.qq" maxlength="30" /></el-form-item>
-          <el-form-item label="邮政编码"><el-input v-model="form.postalCode" maxlength="20" /></el-form-item>
+          <el-form-item label="邮政编码"><ChinesePostalCodeInput v-model="form.postalCode" v-model:native-place="form.nativePlace" :linked="isChinese()" /></el-form-item>
           <el-form-item label="户籍地址" class="span-2"><el-input v-model="form.householdAddress" maxlength="300" /></el-form-item>
           <el-form-item label="现居住地址" class="span-2"><el-input v-model="form.currentAddress" maxlength="300" /></el-form-item>
         </div>
@@ -133,7 +169,11 @@ onMounted(load)
           <el-form-item label="紧急联系人"><el-input v-model="form.emergencyContactName" maxlength="50" /></el-form-item>
           <el-form-item label="与本人关系"><el-input v-model="form.emergencyContactRelationship" maxlength="30" /></el-form-item>
           <el-form-item label="紧急联系电话"><el-input v-model="form.emergencyContactPhone" maxlength="30" /></el-form-item>
-          <el-form-item label="特殊标记"><el-input v-model="form.specialTags" maxlength="300" placeholder="多个标记可用逗号分隔" /></el-form-item>
+          <el-form-item label="特殊标记">
+            <el-select v-model="form.specialTags" multiple filterable placeholder="请选择需要关注的情况">
+              <el-option v-for="tag in specialTagOptions" :key="tag" :label="tag" :value="tag" />
+            </el-select>
+          </el-form-item>
           <el-form-item label="特殊情况说明" class="span-2"><el-input v-model="form.specialNeeds" type="textarea" :rows="4" maxlength="1000" show-word-limit placeholder="例如学习支持、健康与安全方面需教师留意的事项" /></el-form-item>
           <el-form-item label="个人简介" class="span-2"><el-input v-model="form.biography" type="textarea" :rows="4" maxlength="1000" show-word-limit /></el-form-item>
         </div>

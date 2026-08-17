@@ -14,6 +14,50 @@ namespace Jiaowu.Api.Tests;
 public sealed class ScheduleSettingsControllerTests
 {
     [Fact]
+    public async Task Optimization_settings_return_defaults_then_persist_per_term_weights()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var term = new AcademicTerm
+        {
+            Code = "2026-F",
+            Name = "2026 秋季",
+            AcademicYear = "2026-2027",
+            Season = TermSeason.Autumn,
+            StartDate = new DateOnly(2026, 9, 7),
+            EndDate = new DateOnly(2027, 1, 17)
+        };
+        db.AcademicTerms.Add(term);
+        await db.SaveChangesAsync();
+        var controller = new ScheduleSettingsController(db, NoOpAppCache.Instance);
+
+        var defaults = Assert.IsType<OkObjectResult>(await controller
+            .GetOptimizationSettings(term.Id, CancellationToken.None));
+        Assert.Contains("120", JsonSerializer.Serialize(defaults.Value));
+        Assert.Empty(await db.ScheduleOptimizationSettings.ToListAsync());
+
+        var saved = Assert.IsType<OkObjectResult>(await controller
+            .SaveOptimizationSettings(
+                term.Id,
+                new ScheduleOptimizationSettingsRequest(200, 180, 300, 90, 40, 50, 2),
+                CancellationToken.None));
+        Assert.Contains("300", JsonSerializer.Serialize(saved.Value));
+        db.ChangeTracker.Clear();
+        var settings = await db.ScheduleOptimizationSettings.SingleAsync();
+        Assert.Equal(200, settings.TeacherSameDayWeight);
+        Assert.Equal(300, settings.ClassGapWeight);
+        Assert.Equal(2, settings.RoomCapacityWasteWeight);
+        Assert.Equal(32, settings.GeneticPopulationSize);
+        Assert.Equal(80, settings.GeneticGenerationCount);
+        Assert.Equal(12, settings.GeneticMutationRatePercent);
+    }
+
+    [Fact]
     public async Task Batch_constraints_assign_same_classroom_scope_to_all_tasks()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
@@ -178,6 +222,9 @@ public sealed class ScheduleSettingsControllerTests
             AllowedDayOfWeeks = "1,3,5",
             EarliestPeriod = 1,
             LatestPeriod = 8,
+            PreferredDayOfWeeks = "2,4",
+            PreferredEarliestPeriod = 3,
+            PreferredLatestPeriod = 6,
             AllowedClassrooms =
             [
                 new TeachingTaskAllowedClassroom { Classroom = classroom }
@@ -202,6 +249,7 @@ public sealed class ScheduleSettingsControllerTests
         Assert.Contains(classroom.Id.ToString(), json);
         Assert.Contains("\"WeeklyHours\":4", json);
         Assert.Contains("\"CoursePracticeHours\":16", json);
+        Assert.Contains("\"PreferredDayOfWeeks\":[2,4]", json);
     }
 
     [Fact]

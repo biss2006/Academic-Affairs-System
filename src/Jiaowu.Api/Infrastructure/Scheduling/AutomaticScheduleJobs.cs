@@ -43,6 +43,8 @@ public sealed class AutomaticScheduleJobProcessor(
             job.ProcessedTasks = 0;
             job.CreatedEntries = 0;
             job.CompletedTasks = 0;
+            job.CurrentGeneration = 0;
+            job.TotalGenerations = 0;
             job.MessagesJson = null;
             await db.SaveChangesAsync(stoppingToken);
 
@@ -74,6 +76,8 @@ public sealed class AutomaticScheduleJobProcessor(
             job.ProcessedTasks = result.ProcessedTasks;
             job.CreatedEntries = result.CreatedEntries;
             job.CompletedTasks = result.CompletedTasks;
+            job.CurrentGeneration = result.TotalGenerations;
+            job.TotalGenerations = result.TotalGenerations;
             job.MessagesJson = JsonSerializer.Serialize(result.Messages);
             job.CompletedAt = DateTime.UtcNow;
             await db.SaveChangesAsync(stoppingToken);
@@ -120,6 +124,8 @@ public sealed class AutomaticScheduleJobProcessor(
                         .SetProperty(x => x.ProcessedTasks, progress.ProcessedTasks)
                         .SetProperty(x => x.CreatedEntries, progress.CreatedEntries)
                         .SetProperty(x => x.CompletedTasks, progress.CompletedTasks)
+                        .SetProperty(x => x.CurrentGeneration, progress.CurrentGeneration)
+                        .SetProperty(x => x.TotalGenerations, progress.TotalGenerations)
                         .SetProperty(x => x.UpdatedAt, updatedAt),
                     cancellationToken);
         }

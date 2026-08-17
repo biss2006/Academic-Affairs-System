@@ -37,6 +37,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ScheduleEntry> ScheduleEntries => Set<ScheduleEntry>();
     public DbSet<PublishedScheduleOccurrence> PublishedScheduleOccurrences => Set<PublishedScheduleOccurrence>();
     public DbSet<ScheduleTimeSlot> ScheduleTimeSlots => Set<ScheduleTimeSlot>();
+    public DbSet<ScheduleOptimizationSettings> ScheduleOptimizationSettings =>
+        Set<ScheduleOptimizationSettings>();
     public DbSet<TeachingTaskScheduleConstraint> TeachingTaskScheduleConstraints =>
         Set<TeachingTaskScheduleConstraint>();
     public DbSet<TeachingTaskAllowedClassroom> TeachingTaskAllowedClassrooms =>
@@ -256,11 +258,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             .HasForeignKey(x => x.CampusId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.Entity<Classroom>()
-            .HasOne(x => x.Building)
-            .WithMany()
-            .HasForeignKey(x => x.BuildingId)
-            .OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<Classroom>(entity =>
+        {
+            entity.Property(x => x.Floor).HasDefaultValue(1);
+            entity.HasOne(x => x.Building)
+                .WithMany()
+                .HasForeignKey(x => x.BuildingId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
 
         builder.Entity<AcademicTerm>(entity =>
         {
@@ -518,9 +523,19 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
+        builder.Entity<ScheduleOptimizationSettings>(entity =>
+        {
+            entity.HasIndex(x => x.AcademicTermId).IsUnique();
+            entity.HasOne(x => x.AcademicTerm)
+                .WithMany()
+                .HasForeignKey(x => x.AcademicTermId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         builder.Entity<TeachingTaskScheduleConstraint>(entity =>
         {
             entity.Property(x => x.AllowedDayOfWeeks).HasMaxLength(20);
+            entity.Property(x => x.PreferredDayOfWeeks).HasMaxLength(20);
             entity.HasIndex(x => x.TeachingTaskId).IsUnique();
             entity.HasOne(x => x.TeachingTask)
                 .WithMany()

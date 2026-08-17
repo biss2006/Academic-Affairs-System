@@ -43,6 +43,30 @@ public sealed class ScheduleTimeSlot : EntityBase
     public bool IsEnabled { get; set; } = true;
 }
 
+/// <summary>
+/// 学期级自动排课的软约束权重。所有值为 0 时表示关闭对应偏好；
+/// 硬约束（冲突、容量和课程可用范围）始终优先于这些设置。
+/// </summary>
+public sealed class ScheduleOptimizationSettings : EntityBase
+{
+    public Guid AcademicTermId { get; set; }
+    public AcademicTerm? AcademicTerm { get; set; }
+    public int TeacherSameDayWeight { get; set; } = 120;
+    public int ClassSameDayWeight { get; set; } = 100;
+    public int ClassGapWeight { get; set; } = 240;
+    public int ConsecutiveClassWeight { get; set; } = 60;
+    public int EarlyPeriodPenalty { get; set; } = 30;
+    public int LatePeriodPenalty { get; set; } = 30;
+    public int RoomCapacityWasteWeight { get; set; } = 1;
+    public int CoursePreferenceWeight { get; set; } = 180;
+    public int GeneticPopulationSize { get; set; } = 32;
+    public int GeneticGenerationCount { get; set; } = 80;
+    public int GeneticMutationRatePercent { get; set; } = 12;
+
+    public static ScheduleOptimizationSettings CreateDefault(Guid academicTermId) =>
+        new() { AcademicTermId = academicTermId };
+}
+
 public sealed class TeachingTaskScheduleConstraint : EntityBase
 {
     public Guid TeachingTaskId { get; set; }
@@ -59,6 +83,9 @@ public sealed class TeachingTaskScheduleConstraint : EntityBase
     public string? AllowedDayOfWeeks { get; set; }
     public int? EarliestPeriod { get; set; }
     public int? LatestPeriod { get; set; }
+    public string? PreferredDayOfWeeks { get; set; }
+    public int? PreferredEarliestPeriod { get; set; }
+    public int? PreferredLatestPeriod { get; set; }
     public TeachingVenueNature AllowedExperimentVenueNatures { get; set; }
     public ICollection<TeachingTaskAllowedClassroom> AllowedClassrooms { get; set; } = [];
     public ICollection<TeachingTaskAllowedExperimentClassroom> AllowedExperimentClassrooms { get; set; } = [];
@@ -109,6 +136,8 @@ public sealed class AutomaticScheduleJob : EntityBase
     public int ProcessedTasks { get; set; }
     public int CreatedEntries { get; set; }
     public int CompletedTasks { get; set; }
+    public int CurrentGeneration { get; set; }
+    public int TotalGenerations { get; set; }
     public string? MessagesJson { get; set; }
     public string? ErrorMessage { get; set; }
     public DateTime? StartedAt { get; set; }

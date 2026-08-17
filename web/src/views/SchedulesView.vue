@@ -35,6 +35,20 @@ const revisingPublishedPlan = ref(false)
 const entryForm = reactive<Record<string, any>>({})
 const constraintForm = reactive<Record<string, any>>({})
 const constraintBatchForm = reactive<Record<string, any>>({})
+const optimizationSettings = reactive({
+  teacherSameDayWeight: 120,
+  classSameDayWeight: 100,
+  classGapWeight: 240,
+  consecutiveClassWeight: 60,
+  earlyPeriodPenalty: 30,
+  latePeriodPenalty: 30,
+  roomCapacityWasteWeight: 1,
+  coursePreferenceWeight: 180,
+  geneticPopulationSize: 32,
+  geneticGenerationCount: 80,
+  geneticMutationRatePercent: 12,
+})
+const optimizationSaving = ref(false)
 const constraintFilters = reactive({
   keyword: '',
   collegeId: undefined as string | undefined,
@@ -109,6 +123,9 @@ const autoStatusText = computed(() => {
   if (!autoJob.value) return ''
   if (autoJob.value.status === 'Queued') return '任务已进入队列，等待后台执行'
   if (autoJob.value.status === 'Running') {
+    if (autoJob.value.totalGenerations) {
+      return `遗传算法正在搜索第 ${autoJob.value.currentGeneration}/${autoJob.value.totalGenerations} 代`
+    }
     return `正在处理 ${autoJob.value.processedTasks}/${autoJob.value.totalTasks} 个教学班，已规划 ${autoJob.value.createdEntries} 条安排`
   }
   if (autoJob.value.status === 'Succeeded') {
@@ -283,17 +300,36 @@ function timeLabel(period: number) {
 async function loadSchedulingSettings() {
   if (!termId.value) return
   try {
-    const [timeRes, constraintRes] = await Promise.all([
+    const [timeRes, constraintRes, optimizationRes] = await Promise.all([
       http.get('/schedules/time-slots', { params: { academicTermId: termId.value } }),
       http.get('/schedules/constraints', { params: { academicTermId: termId.value } }),
+      http.get('/schedules/optimization-settings', { params: { academicTermId: termId.value } }),
     ])
     timeSlots.value = timeRes.data
     constraints.value = constraintRes.data
     tasks.value = constraintRes.data.filter(
       (item: any) => item.schedulingMode === 'Standard',
     )
+    Object.assign(optimizationSettings, optimizationRes.data)
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
+  }
+}
+
+async function saveOptimizationSettings() {
+  if (!termId.value) return
+  try {
+    optimizationSaving.value = true
+    const { data } = await http.put(
+      `/schedules/optimization-settings/${termId.value}`,
+      optimizationSettings,
+    )
+    Object.assign(optimizationSettings, data)
+    ElMessage.success('自动排课优化策略已保存')
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  } finally {
+    optimizationSaving.value = false
   }
 }
 
@@ -358,6 +394,9 @@ function openConstraint(item: any) {
       : [1, 2, 3, 4, 5],
     earliestPeriod: item.earliestPeriod,
     latestPeriod: item.latestPeriod,
+    preferredDayOfWeeks: [...(item.preferredDayOfWeeks ?? [])],
+    preferredEarliestPeriod: item.preferredEarliestPeriod,
+    preferredLatestPeriod: item.preferredLatestPeriod,
   })
   constraintDialog.value = true
 }
@@ -378,6 +417,9 @@ async function saveConstraint() {
       allowedDayOfWeeks: constraintForm.allowedDayOfWeeks ?? [],
       earliestPeriod: constraintForm.earliestPeriod || null,
       latestPeriod: constraintForm.latestPeriod || null,
+      preferredDayOfWeeks: constraintForm.preferredDayOfWeeks ?? [],
+      preferredEarliestPeriod: constraintForm.preferredEarliestPeriod || null,
+      preferredLatestPeriod: constraintForm.preferredLatestPeriod || null,
     }
     await http.put(`/schedules/constraints/${constraintForm.teachingTaskId}`, payload)
     constraintDialog.value = false
@@ -1220,6 +1262,72 @@ onBeforeUnmount(() => {
           </el-table>
         </el-tab-pane>
 
+        <el-tab-pane label="自动排课优化" name="optimization">
+          <div class="settings-lead">
+            <div>
+              <b>遗传算法优化策略</b>
+              <span>自动排课以遗传算法搜索全局方案；硬约束始终优先，数值越高越会规避对应情况。设为 0 可关闭该偏好。</span>
+            </div>
+            <el-button type="primary" :loading="optimizationSaving" @click="saveOptimizationSettings">
+              保存优化策略
+            </el-button>
+          </div>
+          <el-alert
+            title="这些设置仅影响之后新提交的自动排课任务，不会改动已生成或已发布的课程安排。"
+            type="info"
+            :closable="false"
+            show-icon
+          />
+          <el-form label-position="top" class="optimization-form">
+         <div class="form-grid">
+              <el-form-item label="教师同日课次惩罚">
+                <el-input-number v-model="optimizationSettings.teacherSameDayWeight" :min="0" :max="10000" />
+                <small class="field-hint">优先将同一教师的课程分散到不同日期。</small>
+              </el-form-item>
+              <el-form-item label="行政班同日课次惩罚">
+                <el-input-number v-model="optimizationSettings.classSameDayWeight" :min="0" :max="10000" />
+                <small class="field-hint">避免某个行政班的课程过度集中在同一天。</small>
+              </el-form-item>
+              <el-form-item label="行政班空档惩罚">
+                <el-input-number v-model="optimizationSettings.classGapWeight" :min="0" :max="10000" />
+                <small class="field-hint">优先安排在同日已有课程相邻的时段，减少等待空档。</small>
+              </el-form-item>
+              <el-form-item label="行政班连堂惩罚">
+                <el-input-number v-model="optimizationSettings.consecutiveClassWeight" :min="0" :max="10000" />
+                <small class="field-hint">避免不同课程紧邻造成连续上课；课程自身双节安排不受影响。</small>
+              </el-form-item>
+              <el-form-item label="首节课惩罚">
+                <el-input-number v-model="optimizationSettings.earlyPeriodPenalty" :min="0" :max="10000" />
+                <small class="field-hint">在可选候选中降低排到当天首节的概率。</small>
+              </el-form-item>
+              <el-form-item label="末节课惩罚">
+                <el-input-number v-model="optimizationSettings.latePeriodPenalty" :min="0" :max="10000" />
+                <small class="field-hint">在可选候选中降低排到当天末节的概率。</small>
+              </el-form-item>
+              <el-form-item label="教室容量冗余权重">
+                <el-input-number v-model="optimizationSettings.roomCapacityWasteWeight" :min="0" :max="10000" />
+                <small class="field-hint">优先使用容量更贴合教学班人数的可用教室。</small>
+              </el-form-item>
+              <el-form-item label="课程偏好权重">
+                <el-input-number v-model="optimizationSettings.coursePreferenceWeight" :min="0" :max="10000" />
+                <small class="field-hint">课程设置了偏好日期或节次时，优先满足该偏好。</small>
+              </el-form-item>
+              <el-form-item label="遗传算法种群规模">
+                <el-input-number v-model="optimizationSettings.geneticPopulationSize" :min="12" :max="64" />
+                <small class="field-hint">每代保留的候选方案数；提高会增加搜索广度和运行时间。</small>
+              </el-form-item>
+              <el-form-item label="遗传算法迭代代数">
+                <el-input-number v-model="optimizationSettings.geneticGenerationCount" :min="12" :max="160" />
+                <small class="field-hint">迭代越多越有机会改善全局方案，但任务耗时会增加。</small>
+              </el-form-item>
+              <el-form-item label="遗传算法变异率（%）">
+                <el-input-number v-model="optimizationSettings.geneticMutationRatePercent" :min="1" :max="50" />
+                <small class="field-hint">每代随机调整的课次比例，用于跳出局部最优。</small>
+              </el-form-item>
+            </div>
+          </el-form>
+        </el-tab-pane>
+
          <el-tab-pane label="课程排课约束" name="constraints">
            <div class="settings-lead">
              <div>
@@ -1376,6 +1484,25 @@ onBeforeUnmount(() => {
               <el-option v-for="period in periods" :key="period" :label="`第 ${period} 节 · ${timeLabel(period)}`" :value="period" />
             </el-select>
           </el-form-item>
+         </div>
+         <el-divider content-position="left">排课偏好（可不填）</el-divider>
+         <el-form-item label="优先上课日">
+           <el-checkbox-group v-model="constraintForm.preferredDayOfWeeks">
+             <el-checkbox v-for="day in weekdays" :key="day.value" :value="day.value">{{ day.label }}</el-checkbox>
+           </el-checkbox-group>
+           <small class="field-hint">不是硬限制；无冲突的前提下，遗传算法会优先选择这些日期。</small>
+         </el-form-item>
+         <div class="form-grid">
+           <el-form-item label="偏好最早开始节次">
+             <el-select v-model="constraintForm.preferredEarliestPeriod" clearable>
+               <el-option v-for="period in periods" :key="period" :label="`第 ${period} 节 · ${timeLabel(period)}`" :value="period" />
+             </el-select>
+           </el-form-item>
+           <el-form-item label="偏好最晚结束节次">
+             <el-select v-model="constraintForm.preferredLatestPeriod" clearable>
+               <el-option v-for="period in periods" :key="period" :label="`第 ${period} 节 · ${timeLabel(period)}`" :value="period" />
+             </el-select>
+           </el-form-item>
          </div>
          </template>
        </el-form>

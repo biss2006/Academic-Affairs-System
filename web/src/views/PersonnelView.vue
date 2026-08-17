@@ -5,6 +5,9 @@ import { useRoute, useRouter } from 'vue-router'
 import http, { apiErrorMessage } from '../api/http'
 import { downloadApiFile, importExcel } from '../api/excel'
 import { useAuthStore } from '../stores/auth'
+import NativePlaceCascader from '../components/NativePlaceCascader.vue'
+import ChinesePostalCodeInput from '../components/ChinesePostalCodeInput.vue'
+import { ethnicityOptions, isChineseNationality, nationalityOptions, politicalStatusOptions } from '../data/studentIdentityOptions'
 
 type Registry = 'teachers' | 'students'
 interface PageResult {
@@ -110,6 +113,16 @@ const teacherStatusLabels: Record<string, string> = {
 const studentStatusLabels: Record<string, string> = {
   Active: '在籍', Suspended: '休学', Graduated: '毕业', Withdrawn: '退学',
 }
+const specialTagOptions = [
+  '肢体残疾', '行动不便', '轮椅使用者', '视力障碍', '听力障碍',
+  '言语障碍', '学习支持', '健康关注',
+]
+
+function splitSpecialTags(value: unknown) {
+  return typeof value === 'string'
+    ? value.split(/[,，;；、]/).map((item) => item.trim()).filter(Boolean)
+    : []
+}
 
 function resetForm(row?: any) {
   Object.keys(form).forEach((key) => delete form[key])
@@ -140,7 +153,7 @@ function resetForm(row?: any) {
       dateOfBirth: '',
       englishName: '',
       idCardNumber: '',
-      nationality: '',
+      nationality: '中国',
       ethnicity: '',
       politicalStatus: '',
       nativePlace: '',
@@ -159,8 +172,25 @@ function resetForm(row?: any) {
       biography: '',
       notes: '',
     }, row ?? {})
+    form.nationality ||= '中国'
+    form.specialTags = splitSpecialTags(form.specialTags)
+    clearChinaOnlyFields()
   }
 }
+
+const isChinese = () => isChineseNationality(form.nationality)
+
+function clearChinaOnlyFields() {
+  if (active.value !== 'students') return
+  if (isChineseNationality(form.nationality)) return
+  form.ethnicity = ''
+  form.politicalStatus = ''
+  form.nativePlace = ''
+}
+
+watch(() => form.nationality, () => {
+  clearChinaOnlyFields()
+})
 
 async function load() {
   loading.value = true
@@ -298,8 +328,11 @@ async function save() {
   }
   try {
     const path = `/personnel/${active.value}`
-    if (editingId.value) await http.put(`${path}/${editingId.value}`, form)
-    else await http.post(path, form)
+    const payload = active.value === 'students'
+      ? { ...form, specialTags: (form.specialTags ?? []).join('，') }
+      : form
+    if (editingId.value) await http.put(`${path}/${editingId.value}`, payload)
+    else await http.post(path, payload)
     ElMessage.success(editingId.value ? '档案已更新' : '档案已建立')
     dialogVisible.value = false
     await load()
@@ -617,19 +650,19 @@ watch(active, async () => {
             <el-form-item label="证件号码"><el-input v-model="form.idCardNumber" /></el-form-item>
           </div>
           <div class="form-grid">
-            <el-form-item label="国籍"><el-input v-model="form.nationality" /></el-form-item>
-            <el-form-item label="民族"><el-input v-model="form.ethnicity" /></el-form-item>
+            <el-form-item label="国籍"><el-select v-model="form.nationality" filterable placeholder="请选择国籍"><el-option v-for="option in nationalityOptions" :key="option" :label="option" :value="option" /></el-select></el-form-item>
+            <el-form-item label="民族"><el-select v-model="form.ethnicity" filterable clearable :disabled="!isChinese()" placeholder="请选择民族"><el-option v-for="option in ethnicityOptions" :key="option" :label="option" :value="option" /></el-select></el-form-item>
           </div>
           <div class="form-grid">
-            <el-form-item label="政治面貌"><el-input v-model="form.politicalStatus" /></el-form-item>
-            <el-form-item label="籍贯"><el-input v-model="form.nativePlace" /></el-form-item>
+            <el-form-item label="政治面貌"><el-select v-model="form.politicalStatus" filterable clearable :disabled="!isChinese()" placeholder="请选择政治面貌"><el-option v-for="option in politicalStatusOptions" :key="option" :label="option" :value="option" /></el-select></el-form-item>
+            <el-form-item label="籍贯"><NativePlaceCascader v-model="form.nativePlace" :disabled="!isChinese()" /></el-form-item>
           </div>
           <div class="form-grid">
             <el-form-item label="户籍地址"><el-input v-model="form.householdAddress" /></el-form-item>
             <el-form-item label="现居住地址"><el-input v-model="form.currentAddress" /></el-form-item>
           </div>
           <div class="form-grid">
-            <el-form-item label="邮政编码"><el-input v-model="form.postalCode" /></el-form-item>
+            <el-form-item label="邮政编码"><ChinesePostalCodeInput v-model="form.postalCode" v-model:native-place="form.nativePlace" :linked="isChinese()" /></el-form-item>
             <el-form-item label="微信"><el-input v-model="form.weChat" /></el-form-item>
           </div>
           <div class="form-grid">
@@ -640,7 +673,11 @@ watch(active, async () => {
             <el-form-item label="与本人关系"><el-input v-model="form.emergencyContactRelationship" /></el-form-item>
             <el-form-item label="紧急联系电话"><el-input v-model="form.emergencyContactPhone" /></el-form-item>
           </div>
-          <el-form-item label="特殊标记"><el-input v-model="form.specialTags" placeholder="多个标记可用逗号分隔" /></el-form-item>
+          <el-form-item label="特殊标记">
+            <el-select v-model="form.specialTags" multiple filterable placeholder="请选择需要关注的情况">
+              <el-option v-for="tag in specialTagOptions" :key="tag" :label="tag" :value="tag" />
+            </el-select>
+          </el-form-item>
           <el-form-item label="特殊情况说明"><el-input v-model="form.specialNeeds" type="textarea" :rows="3" /></el-form-item>
           <el-form-item label="个人简介"><el-input v-model="form.biography" type="textarea" :rows="3" /></el-form-item>
         </template>

@@ -110,6 +110,16 @@ public sealed class DevelopmentSqliteMigrator(
         "20260815_57_retake_only_course_selection_scope";
     private const string StudentAcademicStatisticsMigration =
         "20260815_58_student_academic_statistics";
+    private const string ScheduleOptimizationSettingsMigration =
+        "20260817_59_schedule_optimization_settings";
+    private const string ScheduleGeneticPreferencesMigration =
+        "20260817_60_schedule_genetic_preferences";
+    private const string ScheduleGeneticSearchSettingsMigration =
+        "20260817_61_schedule_genetic_search_settings";
+    private const string AutomaticScheduleGeneticProgressMigration =
+        "20260817_62_automatic_schedule_genetic_progress";
+    private const string ClassroomFloorAccessibilityMigration =
+        "20260817_63_classroom_floor_accessibility";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -779,6 +789,73 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             StudentAcademicStatisticsMigration,
             studentAcademicStatisticsExist ? [] : StudentAcademicStatisticsStatements,
+            cancellationToken);
+        var scheduleOptimizationSettingsExist = await db.Database
+            .SqlQueryRaw<int>(
+                "SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'ScheduleOptimizationSettings'")
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            ScheduleOptimizationSettingsMigration,
+            scheduleOptimizationSettingsExist ? [] : ScheduleOptimizationSettingsStatements,
+            cancellationToken);
+        var scheduleConstraintColumns = (await db.Database.SqlQueryRaw<string>(
+                "SELECT name AS \"Value\" FROM pragma_table_info('TeachingTaskScheduleConstraints')")
+            .ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var scheduleOptimizationColumns = (await db.Database.SqlQueryRaw<string>(
+                "SELECT name AS \"Value\" FROM pragma_table_info('ScheduleOptimizationSettings')")
+            .ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var scheduleGeneticPreferenceStatements = new List<string>();
+        if (!scheduleConstraintColumns.Contains("PreferredDayOfWeeks"))
+            scheduleGeneticPreferenceStatements.Add(ScheduleGeneticPreferencesStatements[0]);
+        if (!scheduleConstraintColumns.Contains("PreferredEarliestPeriod"))
+            scheduleGeneticPreferenceStatements.Add(ScheduleGeneticPreferencesStatements[1]);
+        if (!scheduleConstraintColumns.Contains("PreferredLatestPeriod"))
+            scheduleGeneticPreferenceStatements.Add(ScheduleGeneticPreferencesStatements[2]);
+        if (!scheduleOptimizationColumns.Contains("CoursePreferenceWeight"))
+            scheduleGeneticPreferenceStatements.Add(ScheduleGeneticPreferencesStatements[3]);
+        await ApplyMigrationAsync(
+            ScheduleGeneticPreferencesMigration,
+            scheduleGeneticPreferenceStatements,
+            cancellationToken);
+        var geneticSearchColumns = (await db.Database.SqlQueryRaw<string>(
+                "SELECT name AS \"Value\" FROM pragma_table_info('ScheduleOptimizationSettings')")
+            .ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var geneticSearchSettingStatements = new List<string>();
+        if (!geneticSearchColumns.Contains("GeneticPopulationSize"))
+            geneticSearchSettingStatements.Add(ScheduleGeneticSearchSettingsStatements[0]);
+        if (!geneticSearchColumns.Contains("GeneticGenerationCount"))
+            geneticSearchSettingStatements.Add(ScheduleGeneticSearchSettingsStatements[1]);
+        if (!geneticSearchColumns.Contains("GeneticMutationRatePercent"))
+            geneticSearchSettingStatements.Add(ScheduleGeneticSearchSettingsStatements[2]);
+        await ApplyMigrationAsync(
+            ScheduleGeneticSearchSettingsMigration,
+            geneticSearchSettingStatements,
+            cancellationToken);
+        var automaticScheduleJobColumns = (await db.Database.SqlQueryRaw<string>(
+                "SELECT name AS \"Value\" FROM pragma_table_info('AutomaticScheduleJobs')")
+            .ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var automaticScheduleGeneticProgressStatements = new List<string>();
+        if (!automaticScheduleJobColumns.Contains("CurrentGeneration"))
+            automaticScheduleGeneticProgressStatements.Add(
+                AutomaticScheduleGeneticProgressStatements[0]);
+        if (!automaticScheduleJobColumns.Contains("TotalGenerations"))
+            automaticScheduleGeneticProgressStatements.Add(
+                AutomaticScheduleGeneticProgressStatements[1]);
+        await ApplyMigrationAsync(
+            AutomaticScheduleGeneticProgressMigration,
+            automaticScheduleGeneticProgressStatements,
+            cancellationToken);
+        var classroomColumns = (await db.Database.SqlQueryRaw<string>(
+                "SELECT name AS \"Value\" FROM pragma_table_info('Classrooms')")
+            .ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        await ApplyMigrationAsync(
+            ClassroomFloorAccessibilityMigration,
+            classroomColumns.Contains("Floor") ? [] : ClassroomFloorAccessibilityStatements,
             cancellationToken);
     }
 
@@ -3226,6 +3303,55 @@ public sealed class DevelopmentSqliteMigrator(
         """,
         "CREATE UNIQUE INDEX \"IX_StudentAcademicTermStatistics_StudentId_AcademicTermId\" ON \"StudentAcademicTermStatistics\" (\"StudentId\", \"AcademicTermId\");",
         "CREATE INDEX \"IX_StudentAcademicTermStatistics_AcademicTermId\" ON \"StudentAcademicTermStatistics\" (\"AcademicTermId\");"
+    ];
+
+    private static readonly string[] ScheduleOptimizationSettingsStatements =
+    [
+        """
+        CREATE TABLE "ScheduleOptimizationSettings" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_ScheduleOptimizationSettings" PRIMARY KEY,
+            "AcademicTermId" TEXT NOT NULL,
+            "TeacherSameDayWeight" INTEGER NOT NULL,
+            "ClassSameDayWeight" INTEGER NOT NULL,
+            "ClassGapWeight" INTEGER NOT NULL,
+            "ConsecutiveClassWeight" INTEGER NOT NULL,
+            "EarlyPeriodPenalty" INTEGER NOT NULL,
+            "LatePeriodPenalty" INTEGER NOT NULL,
+            "RoomCapacityWasteWeight" INTEGER NOT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_ScheduleOptimizationSettings_AcademicTerms_AcademicTermId"
+                FOREIGN KEY ("AcademicTermId") REFERENCES "AcademicTerms" ("Id")
+                ON DELETE CASCADE
+        );
+        """,
+        "CREATE UNIQUE INDEX \"IX_ScheduleOptimizationSettings_AcademicTermId\" ON \"ScheduleOptimizationSettings\" (\"AcademicTermId\");"
+    ];
+
+    private static readonly string[] ScheduleGeneticPreferencesStatements =
+    [
+        "ALTER TABLE \"TeachingTaskScheduleConstraints\" ADD COLUMN \"PreferredDayOfWeeks\" TEXT NULL;",
+        "ALTER TABLE \"TeachingTaskScheduleConstraints\" ADD COLUMN \"PreferredEarliestPeriod\" INTEGER NULL;",
+        "ALTER TABLE \"TeachingTaskScheduleConstraints\" ADD COLUMN \"PreferredLatestPeriod\" INTEGER NULL;",
+        "ALTER TABLE \"ScheduleOptimizationSettings\" ADD COLUMN \"CoursePreferenceWeight\" INTEGER NOT NULL DEFAULT 180;"
+    ];
+
+    private static readonly string[] ScheduleGeneticSearchSettingsStatements =
+    [
+        "ALTER TABLE \"ScheduleOptimizationSettings\" ADD COLUMN \"GeneticPopulationSize\" INTEGER NOT NULL DEFAULT 32;",
+        "ALTER TABLE \"ScheduleOptimizationSettings\" ADD COLUMN \"GeneticGenerationCount\" INTEGER NOT NULL DEFAULT 80;",
+        "ALTER TABLE \"ScheduleOptimizationSettings\" ADD COLUMN \"GeneticMutationRatePercent\" INTEGER NOT NULL DEFAULT 12;"
+    ];
+
+    private static readonly string[] AutomaticScheduleGeneticProgressStatements =
+    [
+        "ALTER TABLE \"AutomaticScheduleJobs\" ADD COLUMN \"CurrentGeneration\" INTEGER NOT NULL DEFAULT 0;",
+        "ALTER TABLE \"AutomaticScheduleJobs\" ADD COLUMN \"TotalGenerations\" INTEGER NOT NULL DEFAULT 0;"
+    ];
+
+    private static readonly string[] ClassroomFloorAccessibilityStatements =
+    [
+        "ALTER TABLE \"Classrooms\" ADD COLUMN \"Floor\" INTEGER NOT NULL DEFAULT 1;"
     ];
 
     private static readonly string[] ReusableCourseGroupsStatements =

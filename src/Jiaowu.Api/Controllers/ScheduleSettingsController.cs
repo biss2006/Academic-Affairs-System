@@ -14,6 +14,50 @@ namespace Jiaowu.Api.Controllers;
 [Route("api/schedules")]
 public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache) : ControllerBase
 {
+    [HttpGet("optimization-settings")]
+    public async Task<ActionResult> GetOptimizationSettings(
+        Guid academicTermId,
+        CancellationToken cancellationToken)
+    {
+        var settings = await db.ScheduleOptimizationSettings.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.AcademicTermId == academicTermId, cancellationToken)
+            ?? ScheduleOptimizationSettings.CreateDefault(academicTermId);
+        return Ok(ToOptimizationSettingsResponse(settings));
+    }
+
+    [HttpPut("optimization-settings/{academicTermId:guid}")]
+    public async Task<ActionResult> SaveOptimizationSettings(
+        Guid academicTermId,
+        ScheduleOptimizationSettingsRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!await db.AcademicTerms.AnyAsync(
+                x => x.Id == academicTermId && x.IsEnabled,
+                cancellationToken))
+            return ValidationProblem("学期不存在或已停用。");
+
+        var settings = await db.ScheduleOptimizationSettings
+            .FirstOrDefaultAsync(x => x.AcademicTermId == academicTermId, cancellationToken);
+        if (settings is null)
+        {
+            settings = ScheduleOptimizationSettings.CreateDefault(academicTermId);
+            db.ScheduleOptimizationSettings.Add(settings);
+        }
+        settings.TeacherSameDayWeight = request.TeacherSameDayWeight;
+        settings.ClassSameDayWeight = request.ClassSameDayWeight;
+        settings.ClassGapWeight = request.ClassGapWeight;
+        settings.ConsecutiveClassWeight = request.ConsecutiveClassWeight;
+        settings.EarlyPeriodPenalty = request.EarlyPeriodPenalty;
+        settings.LatePeriodPenalty = request.LatePeriodPenalty;
+        settings.RoomCapacityWasteWeight = request.RoomCapacityWasteWeight;
+        settings.CoursePreferenceWeight = request.CoursePreferenceWeight;
+        settings.GeneticPopulationSize = request.GeneticPopulationSize;
+        settings.GeneticGenerationCount = request.GeneticGenerationCount;
+        settings.GeneticMutationRatePercent = request.GeneticMutationRatePercent;
+        await db.SaveChangesAsync(cancellationToken);
+        return Ok(ToOptimizationSettingsResponse(settings));
+    }
+
     [HttpGet("time-slots")]
     public async Task<ActionResult> GetTimeSlots(
         Guid academicTermId,
@@ -31,6 +75,21 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
                 x.IsEnabled
             })
             .ToListAsync(cancellationToken));
+
+    private static object ToOptimizationSettingsResponse(ScheduleOptimizationSettings settings) => new
+    {
+        settings.TeacherSameDayWeight,
+        settings.ClassSameDayWeight,
+        settings.ClassGapWeight,
+        settings.ConsecutiveClassWeight,
+        settings.EarlyPeriodPenalty,
+        settings.LatePeriodPenalty,
+        settings.RoomCapacityWasteWeight,
+        settings.CoursePreferenceWeight,
+        settings.GeneticPopulationSize,
+        settings.GeneticGenerationCount,
+        settings.GeneticMutationRatePercent
+    };
 
     [HttpPut("time-slots/{academicTermId:guid}")]
     public async Task<ActionResult> ReplaceTimeSlots(
@@ -138,6 +197,9 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
                 AllowedDayOfWeeks = ParseDays(constraint?.AllowedDayOfWeeks),
                 constraint?.EarliestPeriod,
                 constraint?.LatestPeriod,
+                PreferredDayOfWeeks = ParseDays(constraint?.PreferredDayOfWeeks),
+                constraint?.PreferredEarliestPeriod,
+                constraint?.PreferredLatestPeriod,
                 AllowedClassroomIds = constraint?.AllowedClassrooms
                     .Select(x => x.ClassroomId) ?? [],
                 AllowedExperimentClassroomIds = constraint?.AllowedExperimentClassrooms
@@ -159,6 +221,12 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
             request.LatestPeriod.HasValue &&
             request.EarliestPeriod > request.LatestPeriod)
             return ValidationProblem("最早节次不能晚于最晚节次。");
+        if (request.PreferredDayOfWeeks?.Any(day => day is < 1 or > 7) == true)
+            return ValidationProblem("偏好上课日必须位于星期一至星期日。");
+        if (request.PreferredEarliestPeriod.HasValue &&
+            request.PreferredLatestPeriod.HasValue &&
+            request.PreferredEarliestPeriod > request.PreferredLatestPeriod)
+            return ValidationProblem("偏好最早节次不能晚于偏好最晚节次。");
         if (!Enum.IsDefined(request.SchedulingMode))
             return ValidationProblem("授课方式无效。");
         var task = await db.TeachingTasks
@@ -271,6 +339,11 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
             : string.Join(',', request.AllowedDayOfWeeks.Distinct().Order());
         constraint.EarliestPeriod = request.EarliestPeriod;
         constraint.LatestPeriod = request.LatestPeriod;
+        constraint.PreferredDayOfWeeks = request.PreferredDayOfWeeks?.Count > 0
+            ? string.Join(',', request.PreferredDayOfWeeks.Distinct().Order())
+            : null;
+        constraint.PreferredEarliestPeriod = request.PreferredEarliestPeriod;
+        constraint.PreferredLatestPeriod = request.PreferredLatestPeriod;
         constraint.AllowedExperimentVenueNatures = request.AllowedExperimentVenueNatures;
         db.TeachingTaskAllowedClassrooms.RemoveRange(constraint.AllowedClassrooms);
         db.TeachingTaskAllowedExperimentClassrooms.RemoveRange(constraint.AllowedExperimentClassrooms);
@@ -515,6 +588,9 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
         constraint.AllowedDayOfWeeks = null;
         constraint.EarliestPeriod = null;
         constraint.LatestPeriod = null;
+        constraint.PreferredDayOfWeeks = null;
+        constraint.PreferredEarliestPeriod = null;
+        constraint.PreferredLatestPeriod = null;
         db.TeachingTaskAllowedClassrooms.RemoveRange(constraint.AllowedClassrooms);
         db.TeachingTaskAllowedExperimentClassrooms.RemoveRange(constraint.AllowedExperimentClassrooms);
         constraint.AllowedClassrooms = [];
@@ -544,6 +620,19 @@ public sealed record ScheduleTimeSlotRequest(
     TimeOnly EndsAt,
     bool IsEnabled);
 
+public sealed record ScheduleOptimizationSettingsRequest(
+    [Range(0, 10_000)] int TeacherSameDayWeight,
+    [Range(0, 10_000)] int ClassSameDayWeight,
+    [Range(0, 10_000)] int ClassGapWeight,
+    [Range(0, 10_000)] int ConsecutiveClassWeight,
+    [Range(0, 10_000)] int EarlyPeriodPenalty,
+    [Range(0, 10_000)] int LatePeriodPenalty,
+    [Range(0, 10_000)] int RoomCapacityWasteWeight,
+    [Range(0, 10_000)] int CoursePreferenceWeight = 180,
+    [Range(12, 64)] int GeneticPopulationSize = 32,
+    [Range(12, 160)] int GeneticGenerationCount = 80,
+    [Range(1, 50)] int GeneticMutationRatePercent = 12);
+
 public sealed record TeachingTaskScheduleConstraintRequest(
     TeachingTaskSchedulingMode SchedulingMode,
     bool RequiresClassroom,
@@ -556,7 +645,10 @@ public sealed record TeachingTaskScheduleConstraintRequest(
     TeachingVenueNature AllowedExperimentVenueNatures = 0,
     IReadOnlyList<Guid>? AllowedExperimentClassroomIds = null,
     Guid? ExperimentRequiredCampusId = null,
-    Guid? ExperimentRequiredBuildingId = null);
+    Guid? ExperimentRequiredBuildingId = null,
+    IReadOnlyList<int>? PreferredDayOfWeeks = null,
+    [Range(1, 30)] int? PreferredEarliestPeriod = null,
+    [Range(1, 30)] int? PreferredLatestPeriod = null);
 
 public sealed record TeachingTaskScheduleConstraintBatchRequest(
     Guid AcademicTermId,
