@@ -532,6 +532,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<TeachingTaskScheduleConstraint>(entity =>
         {
             entity.Property(x => x.AllowedDayOfWeeks).HasMaxLength(20);
+            entity.Property(x => x.PreferredDayOfWeeks).HasMaxLength(20);
             entity.HasIndex(x => x.TeachingTaskId).IsUnique();
             entity.HasOne(x => x.TeachingTask)
                 .WithMany()

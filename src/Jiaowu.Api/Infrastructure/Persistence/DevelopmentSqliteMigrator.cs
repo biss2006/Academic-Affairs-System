@@ -112,6 +112,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20260815_58_student_academic_statistics";
     private const string ScheduleOptimizationSettingsMigration =
         "20260817_59_schedule_optimization_settings";
+    private const string ScheduleGeneticPreferencesMigration =
+        "20260817_60_schedule_genetic_preferences";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -789,6 +791,27 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             ScheduleOptimizationSettingsMigration,
             scheduleOptimizationSettingsExist ? [] : ScheduleOptimizationSettingsStatements,
+            cancellationToken);
+        var scheduleConstraintColumns = (await db.Database.SqlQueryRaw<string>(
+                "SELECT name AS \"Value\" FROM pragma_table_info('TeachingTaskScheduleConstraints')")
+            .ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var scheduleOptimizationColumns = (await db.Database.SqlQueryRaw<string>(
+                "SELECT name AS \"Value\" FROM pragma_table_info('ScheduleOptimizationSettings')")
+            .ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var scheduleGeneticPreferenceStatements = new List<string>();
+        if (!scheduleConstraintColumns.Contains("PreferredDayOfWeeks"))
+            scheduleGeneticPreferenceStatements.Add(ScheduleGeneticPreferencesStatements[0]);
+        if (!scheduleConstraintColumns.Contains("PreferredEarliestPeriod"))
+            scheduleGeneticPreferenceStatements.Add(ScheduleGeneticPreferencesStatements[1]);
+        if (!scheduleConstraintColumns.Contains("PreferredLatestPeriod"))
+            scheduleGeneticPreferenceStatements.Add(ScheduleGeneticPreferencesStatements[2]);
+        if (!scheduleOptimizationColumns.Contains("CoursePreferenceWeight"))
+            scheduleGeneticPreferenceStatements.Add(ScheduleGeneticPreferencesStatements[3]);
+        await ApplyMigrationAsync(
+            ScheduleGeneticPreferencesMigration,
+            scheduleGeneticPreferenceStatements,
             cancellationToken);
     }
 
@@ -3259,6 +3282,14 @@ public sealed class DevelopmentSqliteMigrator(
         );
         """,
         "CREATE UNIQUE INDEX \"IX_ScheduleOptimizationSettings_AcademicTermId\" ON \"ScheduleOptimizationSettings\" (\"AcademicTermId\");"
+    ];
+
+    private static readonly string[] ScheduleGeneticPreferencesStatements =
+    [
+        "ALTER TABLE \"TeachingTaskScheduleConstraints\" ADD COLUMN \"PreferredDayOfWeeks\" TEXT NULL;",
+        "ALTER TABLE \"TeachingTaskScheduleConstraints\" ADD COLUMN \"PreferredEarliestPeriod\" INTEGER NULL;",
+        "ALTER TABLE \"TeachingTaskScheduleConstraints\" ADD COLUMN \"PreferredLatestPeriod\" INTEGER NULL;",
+        "ALTER TABLE \"ScheduleOptimizationSettings\" ADD COLUMN \"CoursePreferenceWeight\" INTEGER NOT NULL DEFAULT 180;"
     ];
 
     private static readonly string[] ReusableCourseGroupsStatements =

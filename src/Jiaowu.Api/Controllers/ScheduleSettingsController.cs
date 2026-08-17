@@ -50,6 +50,7 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
         settings.EarlyPeriodPenalty = request.EarlyPeriodPenalty;
         settings.LatePeriodPenalty = request.LatePeriodPenalty;
         settings.RoomCapacityWasteWeight = request.RoomCapacityWasteWeight;
+        settings.CoursePreferenceWeight = request.CoursePreferenceWeight;
         await db.SaveChangesAsync(cancellationToken);
         return Ok(ToOptimizationSettingsResponse(settings));
     }
@@ -80,7 +81,8 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
         settings.ConsecutiveClassWeight,
         settings.EarlyPeriodPenalty,
         settings.LatePeriodPenalty,
-        settings.RoomCapacityWasteWeight
+        settings.RoomCapacityWasteWeight,
+        settings.CoursePreferenceWeight
     };
 
     [HttpPut("time-slots/{academicTermId:guid}")]
@@ -189,6 +191,9 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
                 AllowedDayOfWeeks = ParseDays(constraint?.AllowedDayOfWeeks),
                 constraint?.EarliestPeriod,
                 constraint?.LatestPeriod,
+                PreferredDayOfWeeks = ParseDays(constraint?.PreferredDayOfWeeks),
+                constraint?.PreferredEarliestPeriod,
+                constraint?.PreferredLatestPeriod,
                 AllowedClassroomIds = constraint?.AllowedClassrooms
                     .Select(x => x.ClassroomId) ?? [],
                 AllowedExperimentClassroomIds = constraint?.AllowedExperimentClassrooms
@@ -210,6 +215,12 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
             request.LatestPeriod.HasValue &&
             request.EarliestPeriod > request.LatestPeriod)
             return ValidationProblem("最早节次不能晚于最晚节次。");
+        if (request.PreferredDayOfWeeks?.Any(day => day is < 1 or > 7) == true)
+            return ValidationProblem("偏好上课日必须位于星期一至星期日。");
+        if (request.PreferredEarliestPeriod.HasValue &&
+            request.PreferredLatestPeriod.HasValue &&
+            request.PreferredEarliestPeriod > request.PreferredLatestPeriod)
+            return ValidationProblem("偏好最早节次不能晚于偏好最晚节次。");
         if (!Enum.IsDefined(request.SchedulingMode))
             return ValidationProblem("授课方式无效。");
         var task = await db.TeachingTasks
@@ -322,6 +333,11 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
             : string.Join(',', request.AllowedDayOfWeeks.Distinct().Order());
         constraint.EarliestPeriod = request.EarliestPeriod;
         constraint.LatestPeriod = request.LatestPeriod;
+        constraint.PreferredDayOfWeeks = request.PreferredDayOfWeeks?.Count > 0
+            ? string.Join(',', request.PreferredDayOfWeeks.Distinct().Order())
+            : null;
+        constraint.PreferredEarliestPeriod = request.PreferredEarliestPeriod;
+        constraint.PreferredLatestPeriod = request.PreferredLatestPeriod;
         constraint.AllowedExperimentVenueNatures = request.AllowedExperimentVenueNatures;
         db.TeachingTaskAllowedClassrooms.RemoveRange(constraint.AllowedClassrooms);
         db.TeachingTaskAllowedExperimentClassrooms.RemoveRange(constraint.AllowedExperimentClassrooms);
@@ -566,6 +582,9 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
         constraint.AllowedDayOfWeeks = null;
         constraint.EarliestPeriod = null;
         constraint.LatestPeriod = null;
+        constraint.PreferredDayOfWeeks = null;
+        constraint.PreferredEarliestPeriod = null;
+        constraint.PreferredLatestPeriod = null;
         db.TeachingTaskAllowedClassrooms.RemoveRange(constraint.AllowedClassrooms);
         db.TeachingTaskAllowedExperimentClassrooms.RemoveRange(constraint.AllowedExperimentClassrooms);
         constraint.AllowedClassrooms = [];
@@ -602,7 +621,8 @@ public sealed record ScheduleOptimizationSettingsRequest(
     [Range(0, 10_000)] int ConsecutiveClassWeight,
     [Range(0, 10_000)] int EarlyPeriodPenalty,
     [Range(0, 10_000)] int LatePeriodPenalty,
-    [Range(0, 10_000)] int RoomCapacityWasteWeight);
+    [Range(0, 10_000)] int RoomCapacityWasteWeight,
+    [Range(0, 10_000)] int CoursePreferenceWeight = 180);
 
 public sealed record TeachingTaskScheduleConstraintRequest(
     TeachingTaskSchedulingMode SchedulingMode,
@@ -616,7 +636,10 @@ public sealed record TeachingTaskScheduleConstraintRequest(
     TeachingVenueNature AllowedExperimentVenueNatures = 0,
     IReadOnlyList<Guid>? AllowedExperimentClassroomIds = null,
     Guid? ExperimentRequiredCampusId = null,
-    Guid? ExperimentRequiredBuildingId = null);
+    Guid? ExperimentRequiredBuildingId = null,
+    IReadOnlyList<int>? PreferredDayOfWeeks = null,
+    [Range(1, 30)] int? PreferredEarliestPeriod = null,
+    [Range(1, 30)] int? PreferredLatestPeriod = null);
 
 public sealed record TeachingTaskScheduleConstraintBatchRequest(
     Guid AcademicTermId,

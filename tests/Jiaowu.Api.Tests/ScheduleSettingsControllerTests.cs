@@ -219,6 +219,9 @@ public sealed class ScheduleSettingsControllerTests
             AllowedDayOfWeeks = "1,3,5",
             EarliestPeriod = 1,
             LatestPeriod = 8,
+            PreferredDayOfWeeks = "2,4",
+            PreferredEarliestPeriod = 3,
+            PreferredLatestPeriod = 6,
             AllowedClassrooms =
             [
                 new TeachingTaskAllowedClassroom { Classroom = classroom }
@@ -243,6 +246,7 @@ public sealed class ScheduleSettingsControllerTests
         Assert.Contains(classroom.Id.ToString(), json);
         Assert.Contains("\"WeeklyHours\":4", json);
         Assert.Contains("\"CoursePracticeHours\":16", json);
+        Assert.Contains("\"PreferredDayOfWeeks\":[2,4]", json);
     }
 
     [Fact]

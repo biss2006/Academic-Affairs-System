@@ -322,21 +322,54 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
         {
             var feasible = candidates.Where(candidate => CanAdd(candidate, state))
                 .OrderBy(candidate => CandidateScore(candidate, state))
-                .Take(8)
                 .ToList();
-            return feasible.Count == 0
-                ? null
-                : CloneEntry(feasible[random.Next(feasible.Count)]);
+            if (feasible.Count == 0) return null;
+            var sampleSize = Math.Clamp((int)Math.Ceiling(feasible.Count / 4d), 1, 8);
+            return CloneEntry(feasible[random.Next(sampleSize)]);
         }
 
-        private int CandidateScore(ScheduleEntry candidate, IReadOnlyList<ScheduleEntry> state) =>
-            CalculateSoftConstraintPenalty(
-                candidate.TeachingTask!,
-                candidate,
-                state,
-                settings,
-                activePeriods.Min(),
-                activePeriods.Max());
+        private int CandidateScore(ScheduleEntry candidate, IReadOnlyList<ScheduleEntry> state)
+        {
+            var task = candidate.TeachingTask!;
+            var room = candidate.ClassroomId is Guid classroomId
+                ? classrooms.FirstOrDefault(item => item.Id == classroomId)
+                : null;
+            var roomWaste = room is null ? 0 : Math.Max(0, room.Capacity - task.Capacity);
+            var sameTaskDay = state.Count(entry =>
+                entry.TeachingTaskId == candidate.TeachingTaskId &&
+                entry.DayOfWeek == candidate.DayOfWeek);
+            var dayLoad = state.Count(entry => entry.DayOfWeek == candidate.DayOfWeek);
+            var experimentGeneralClassroomPenalty =
+                candidate.Kind == ScheduleEntryKind.Experiment &&
+                room?.TeachingVenueNature == TeachingVenueNature.GeneralClassroom
+                    ? 100_000
+                    : 0;
+            constraints.TryGetValue(candidate.TeachingTaskId, out var constraint);
+            var preferredDays = ParsePreferredDays(constraint?.PreferredDayOfWeeks);
+            var preferencePenalty =
+                (preferredDays.Length > 0 && !preferredDays.Contains(candidate.DayOfWeek)
+                    ? settings.CoursePreferenceWeight
+                    : 0) +
+                (constraint?.PreferredEarliestPeriod is int preferredEarliest &&
+                 candidate.StartPeriod < preferredEarliest
+                    ? settings.CoursePreferenceWeight
+                    : 0) +
+                (constraint?.PreferredLatestPeriod is int preferredLatest &&
+                 candidate.StartPeriod + candidate.PeriodCount - 1 > preferredLatest
+                    ? settings.CoursePreferenceWeight
+                    : 0);
+            return sameTaskDay * 1000 + dayLoad * 10 +
+                   roomWaste / 10 * settings.RoomCapacityWasteWeight +
+                   CalculateSoftConstraintPenalty(
+                       task,
+                       candidate,
+                       state,
+                       settings,
+                       activePeriods.Min(),
+                       activePeriods.Max()) +
+                   preferencePenalty +
+                   experimentGeneralClassroomPenalty;
+        }
 
         private int CalculateFitness(IEnumerable<ScheduleEntry?> genes)
         {
@@ -666,6 +699,16 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
             .ToArray();
         return days.Length == 0 ? [1, 2, 3, 4, 5] : days;
     }
+
+    private static int[] ParsePreferredDays(string? value) =>
+        string.IsNullOrWhiteSpace(value)
+            ? []
+            : value.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Select(item => int.TryParse(item, out var day) ? day : 0)
+                .Where(day => day is >= 1 and <= 7)
+                .Distinct()
+                .Order()
+                .ToArray();
 }
 
 public sealed record AutomaticScheduleResult(

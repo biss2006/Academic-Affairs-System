@@ -58,6 +58,7 @@ public sealed class ScheduleOptimizationSettings : EntityBase
     public int EarlyPeriodPenalty { get; set; } = 30;
     public int LatePeriodPenalty { get; set; } = 30;
     public int RoomCapacityWasteWeight { get; set; } = 1;
+    public int CoursePreferenceWeight { get; set; } = 180;
 
     public static ScheduleOptimizationSettings CreateDefault(Guid academicTermId) =>
         new() { AcademicTermId = academicTermId };
@@ -79,6 +80,9 @@ public sealed class TeachingTaskScheduleConstraint : EntityBase
     public string? AllowedDayOfWeeks { get; set; }
     public int? EarliestPeriod { get; set; }
     public int? LatestPeriod { get; set; }
+    public string? PreferredDayOfWeeks { get; set; }
+    public int? PreferredEarliestPeriod { get; set; }
+    public int? PreferredLatestPeriod { get; set; }
     public TeachingVenueNature AllowedExperimentVenueNatures { get; set; }
     public ICollection<TeachingTaskAllowedClassroom> AllowedClassrooms { get; set; } = [];
     public ICollection<TeachingTaskAllowedExperimentClassroom> AllowedExperimentClassrooms { get; set; } = [];

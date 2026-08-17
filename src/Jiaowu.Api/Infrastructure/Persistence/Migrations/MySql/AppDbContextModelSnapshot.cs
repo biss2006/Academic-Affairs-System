@@ -16,7 +16,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.10")
+                .HasAnnotation("ProductVersion", "10.0.11")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.AcademicTerm", b =>
@@ -3827,6 +3827,9 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Property<int>("ConsecutiveClassWeight")
                         .HasColumnType("int");
 
+                    b.Property<int>("CoursePreferenceWeight")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
@@ -4663,6 +4666,16 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .HasColumnType("char(36)");
 
                     b.Property<int?>("LatestPeriod")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PreferredDayOfWeeks")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int?>("PreferredEarliestPeriod")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PreferredLatestPeriod")
                         .HasColumnType("int");
 
                     b.Property<Guid?>("RequiredBuildingId")
