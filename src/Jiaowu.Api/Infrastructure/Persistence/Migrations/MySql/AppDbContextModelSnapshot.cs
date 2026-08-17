@@ -3836,6 +3836,15 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Property<int>("EarlyPeriodPenalty")
                         .HasColumnType("int");
 
+                    b.Property<int>("GeneticGenerationCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("GeneticMutationRatePercent")
+                        .HasColumnType("int");
+
+                    b.Property<int>("GeneticPopulationSize")
+                        .HasColumnType("int");
+
                     b.Property<int>("LatePeriodPenalty")
                         .HasColumnType("int");
 

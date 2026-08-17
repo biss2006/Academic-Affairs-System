@@ -114,6 +114,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20260817_59_schedule_optimization_settings";
     private const string ScheduleGeneticPreferencesMigration =
         "20260817_60_schedule_genetic_preferences";
+    private const string ScheduleGeneticSearchSettingsMigration =
+        "20260817_61_schedule_genetic_search_settings";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -812,6 +814,21 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             ScheduleGeneticPreferencesMigration,
             scheduleGeneticPreferenceStatements,
+            cancellationToken);
+        var geneticSearchColumns = (await db.Database.SqlQueryRaw<string>(
+                "SELECT name AS \"Value\" FROM pragma_table_info('ScheduleOptimizationSettings')")
+            .ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var geneticSearchSettingStatements = new List<string>();
+        if (!geneticSearchColumns.Contains("GeneticPopulationSize"))
+            geneticSearchSettingStatements.Add(ScheduleGeneticSearchSettingsStatements[0]);
+        if (!geneticSearchColumns.Contains("GeneticGenerationCount"))
+            geneticSearchSettingStatements.Add(ScheduleGeneticSearchSettingsStatements[1]);
+        if (!geneticSearchColumns.Contains("GeneticMutationRatePercent"))
+            geneticSearchSettingStatements.Add(ScheduleGeneticSearchSettingsStatements[2]);
+        await ApplyMigrationAsync(
+            ScheduleGeneticSearchSettingsMigration,
+            geneticSearchSettingStatements,
             cancellationToken);
     }
 
@@ -3290,6 +3307,13 @@ public sealed class DevelopmentSqliteMigrator(
         "ALTER TABLE \"TeachingTaskScheduleConstraints\" ADD COLUMN \"PreferredEarliestPeriod\" INTEGER NULL;",
         "ALTER TABLE \"TeachingTaskScheduleConstraints\" ADD COLUMN \"PreferredLatestPeriod\" INTEGER NULL;",
         "ALTER TABLE \"ScheduleOptimizationSettings\" ADD COLUMN \"CoursePreferenceWeight\" INTEGER NOT NULL DEFAULT 180;"
+    ];
+
+    private static readonly string[] ScheduleGeneticSearchSettingsStatements =
+    [
+        "ALTER TABLE \"ScheduleOptimizationSettings\" ADD COLUMN \"GeneticPopulationSize\" INTEGER NOT NULL DEFAULT 32;",
+        "ALTER TABLE \"ScheduleOptimizationSettings\" ADD COLUMN \"GeneticGenerationCount\" INTEGER NOT NULL DEFAULT 80;",
+        "ALTER TABLE \"ScheduleOptimizationSettings\" ADD COLUMN \"GeneticMutationRatePercent\" INTEGER NOT NULL DEFAULT 12;"
     ];
 
     private static readonly string[] ReusableCourseGroupsStatements =

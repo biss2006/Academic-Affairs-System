@@ -52,6 +52,9 @@ public sealed class ScheduleSettingsControllerTests
         Assert.Equal(200, settings.TeacherSameDayWeight);
         Assert.Equal(300, settings.ClassGapWeight);
         Assert.Equal(2, settings.RoomCapacityWasteWeight);
+        Assert.Equal(32, settings.GeneticPopulationSize);
+        Assert.Equal(80, settings.GeneticGenerationCount);
+        Assert.Equal(12, settings.GeneticMutationRatePercent);
     }
 
     [Fact]

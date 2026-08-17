@@ -112,8 +112,6 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
         IReadOnlyList<ScheduleEntry> baselineEntries,
         ScheduleOptimizationSettings settings)
     {
-        private const int MinimumPopulationSize = 18;
-        private const int MaximumPopulationSize = 36;
         private readonly Random random = new();
 
         public GeneticScheduleOptimizationResult Optimize(CancellationToken cancellationToken)
@@ -125,8 +123,8 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
                 return new([], tasks.Count - invalidTaskIds.Count, messages);
 
             var candidates = demands.Select(BuildCandidates).ToList();
-            var populationSize = Math.Clamp(demands.Count * 2, MinimumPopulationSize, MaximumPopulationSize);
-            var generationCount = Math.Clamp(demands.Count * 3, 36, 120);
+            var populationSize = Math.Clamp(settings.GeneticPopulationSize, 12, 64);
+            var generationCount = Math.Clamp(settings.GeneticGenerationCount, 12, 160);
             var population = Enumerable.Range(0, populationSize)
                 .Select(_ => CreateIndividual(demands, candidates, cancellationToken))
                 .ToList();
@@ -296,7 +294,10 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
 
         private void Mutate(GeneticIndividual individual, IReadOnlyList<List<ScheduleEntry>> candidates)
         {
-            var mutationCount = Math.Max(1, individual.Genes.Length / 10);
+            var mutationCount = Math.Max(
+                1,
+                (int)Math.Ceiling(
+                    individual.Genes.Length * settings.GeneticMutationRatePercent / 100d));
             for (var mutation = 0; mutation < mutationCount; mutation++)
             {
                 var index = random.Next(individual.Genes.Length);
