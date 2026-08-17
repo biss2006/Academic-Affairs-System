@@ -59,6 +59,9 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
             .Include(x => x.TeachingTask)
             .ThenInclude(x => x!.Classes)
             .ToListAsync(cancellationToken);
+        var optimization = await db.ScheduleOptimizationSettings.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.AcademicTermId == plan.AcademicTermId, cancellationToken)
+            ?? ScheduleOptimizationSettings.CreateDefault(plan.AcademicTermId);
 
         var created = 0;
         var completedTasks = 0;
@@ -110,6 +113,7 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
                         activePeriods,
                         classrooms,
                         entries,
+                        optimization,
                         cancellationToken);
                     if (candidate is null) break;
 
@@ -160,6 +164,7 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
         HashSet<int> activePeriods,
         IReadOnlyList<Classroom> classrooms,
         IReadOnlyList<ScheduleEntry> entries,
+        ScheduleOptimizationSettings optimization,
         CancellationToken cancellationToken)
     {
         var weekCount = task.EndWeek - task.StartWeek + 1;
@@ -182,6 +187,7 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
                     activePeriods,
                     classrooms,
                     entries,
+                    optimization,
                     cancellationToken);
                 if (candidate is not null) return candidate;
             }
@@ -199,6 +205,7 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
         HashSet<int> activePeriods,
         IReadOnlyList<Classroom> classrooms,
         IReadOnlyList<ScheduleEntry> entries,
+        ScheduleOptimizationSettings optimization,
         CancellationToken cancellationToken)
     {
         var allowedDays = ParseAllowedDays(constraint?.AllowedDayOfWeeks);
@@ -261,7 +268,14 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
                                 ? 100_000
                                 : 0;
                         var score = sameTaskDay * 1000 + dayLoad * 10 + start +
-                                    roomWaste / 10 + startWeek +
+                                    roomWaste / 10 * optimization.RoomCapacityWasteWeight + startWeek +
+                                    CalculateSoftConstraintPenalty(
+                                        task,
+                                        proposed,
+                                        entries,
+                                        optimization,
+                                        activePeriods.Min(),
+                                        activePeriods.Max()) +
                                     experimentGeneralClassroomPenalty;
                         candidates.Add((proposed, score));
                     }
@@ -275,6 +289,53 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
             .Select(x => x.Entry)
             .FirstOrDefault();
     }
+
+    private static int CalculateSoftConstraintPenalty(
+        TeachingTask task,
+        ScheduleEntry proposed,
+        IReadOnlyList<ScheduleEntry> entries,
+        ScheduleOptimizationSettings settings,
+        int firstPeriod,
+        int lastPeriod)
+    {
+        var teacherIds = task.Teachers.Select(x => x.TeacherId).ToHashSet();
+        var classIds = task.Classes.Select(x => x.AdministrativeClassId).ToHashSet();
+        var related = entries.Where(existing =>
+            existing.DayOfWeek == proposed.DayOfWeek &&
+            WeeksOverlap(existing, proposed)).ToList();
+        var teacherEntries = related.Where(existing => existing.TeachingTask!.Teachers
+            .Any(teacher => teacherIds.Contains(teacher.TeacherId))).ToList();
+        var classEntries = related.Where(existing => existing.TeachingTask!.Classes
+            .Any(@class => classIds.Contains(@class.AdministrativeClassId))).ToList();
+        var earlyPenalty = proposed.StartPeriod == firstPeriod ? settings.EarlyPeriodPenalty : 0;
+        var latePenalty = proposed.StartPeriod + proposed.PeriodCount - 1 == lastPeriod
+            ? settings.LatePeriodPenalty
+            : 0;
+        var gapCount = classEntries.Count(existing =>
+            existing.StartPeriod + existing.PeriodCount < proposed.StartPeriod - 1 ||
+            proposed.StartPeriod + proposed.PeriodCount < existing.StartPeriod - 1);
+        var consecutiveCount = classEntries.Count(existing =>
+            existing.StartPeriod + existing.PeriodCount == proposed.StartPeriod ||
+            proposed.StartPeriod + proposed.PeriodCount == existing.StartPeriod);
+        return teacherEntries.Count * settings.TeacherSameDayWeight +
+               classEntries.Count * settings.ClassSameDayWeight +
+               gapCount * settings.ClassGapWeight +
+               consecutiveCount * settings.ConsecutiveClassWeight +
+               earlyPenalty + latePenalty;
+    }
+
+    private static bool WeeksOverlap(ScheduleEntry first, ScheduleEntry second)
+    {
+        var start = Math.Max(first.StartWeek, second.StartWeek);
+        var end = Math.Min(first.EndWeek, second.EndWeek);
+        return Enumerable.Range(start, end - start + 1).Any(week =>
+            IncludesWeek(first.WeekPattern, week) && IncludesWeek(second.WeekPattern, week));
+    }
+
+    private static bool IncludesWeek(WeekPattern pattern, int week) =>
+        pattern == WeekPattern.All ||
+        pattern == WeekPattern.Odd && week % 2 == 1 ||
+        pattern == WeekPattern.Even && week % 2 == 0;
 
     private static IReadOnlyList<Classroom> EligibleRooms(
         TeachingTask task,

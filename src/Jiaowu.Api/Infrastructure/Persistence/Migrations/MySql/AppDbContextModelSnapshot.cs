@@ -3809,6 +3809,50 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.ToTable("ScheduleEntries", (string)null);
                 });
 
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ScheduleOptimizationSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AcademicTermId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("ClassGapWeight")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ClassSameDayWeight")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ConsecutiveClassWeight")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("EarlyPeriodPenalty")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LatePeriodPenalty")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RoomCapacityWasteWeight")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TeacherSameDayWeight")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcademicTermId")
+                        .IsUnique();
+
+                    b.ToTable("ScheduleOptimizationSettings", (string)null);
+                });
+
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.SchedulePlan", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6493,6 +6537,17 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Navigation("SchedulePlan");
 
                     b.Navigation("TeachingTask");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ScheduleOptimizationSettings", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.AcademicTerm", "AcademicTerm")
+                        .WithMany()
+                        .HasForeignKey("AcademicTermId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AcademicTerm");
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.SchedulePlan", b =>

@@ -37,6 +37,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ScheduleEntry> ScheduleEntries => Set<ScheduleEntry>();
     public DbSet<PublishedScheduleOccurrence> PublishedScheduleOccurrences => Set<PublishedScheduleOccurrence>();
     public DbSet<ScheduleTimeSlot> ScheduleTimeSlots => Set<ScheduleTimeSlot>();
+    public DbSet<ScheduleOptimizationSettings> ScheduleOptimizationSettings =>
+        Set<ScheduleOptimizationSettings>();
     public DbSet<TeachingTaskScheduleConstraint> TeachingTaskScheduleConstraints =>
         Set<TeachingTaskScheduleConstraint>();
     public DbSet<TeachingTaskAllowedClassroom> TeachingTaskAllowedClassrooms =>
@@ -512,6 +514,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             entity.Property(x => x.Name).HasMaxLength(40);
             entity.HasIndex(x => new { x.AcademicTermId, x.PeriodNumber }).IsUnique();
+            entity.HasOne(x => x.AcademicTerm)
+                .WithMany()
+                .HasForeignKey(x => x.AcademicTermId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<ScheduleOptimizationSettings>(entity =>
+        {
+            entity.HasIndex(x => x.AcademicTermId).IsUnique();
             entity.HasOne(x => x.AcademicTerm)
                 .WithMany()
                 .HasForeignKey(x => x.AcademicTermId)

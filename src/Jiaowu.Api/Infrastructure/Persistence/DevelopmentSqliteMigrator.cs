@@ -110,6 +110,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20260815_57_retake_only_course_selection_scope";
     private const string StudentAcademicStatisticsMigration =
         "20260815_58_student_academic_statistics";
+    private const string ScheduleOptimizationSettingsMigration =
+        "20260817_59_schedule_optimization_settings";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -779,6 +781,14 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             StudentAcademicStatisticsMigration,
             studentAcademicStatisticsExist ? [] : StudentAcademicStatisticsStatements,
+            cancellationToken);
+        var scheduleOptimizationSettingsExist = await db.Database
+            .SqlQueryRaw<int>(
+                "SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'ScheduleOptimizationSettings'")
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            ScheduleOptimizationSettingsMigration,
+            scheduleOptimizationSettingsExist ? [] : ScheduleOptimizationSettingsStatements,
             cancellationToken);
     }
 
@@ -3226,6 +3236,29 @@ public sealed class DevelopmentSqliteMigrator(
         """,
         "CREATE UNIQUE INDEX \"IX_StudentAcademicTermStatistics_StudentId_AcademicTermId\" ON \"StudentAcademicTermStatistics\" (\"StudentId\", \"AcademicTermId\");",
         "CREATE INDEX \"IX_StudentAcademicTermStatistics_AcademicTermId\" ON \"StudentAcademicTermStatistics\" (\"AcademicTermId\");"
+    ];
+
+    private static readonly string[] ScheduleOptimizationSettingsStatements =
+    [
+        """
+        CREATE TABLE "ScheduleOptimizationSettings" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_ScheduleOptimizationSettings" PRIMARY KEY,
+            "AcademicTermId" TEXT NOT NULL,
+            "TeacherSameDayWeight" INTEGER NOT NULL,
+            "ClassSameDayWeight" INTEGER NOT NULL,
+            "ClassGapWeight" INTEGER NOT NULL,
+            "ConsecutiveClassWeight" INTEGER NOT NULL,
+            "EarlyPeriodPenalty" INTEGER NOT NULL,
+            "LatePeriodPenalty" INTEGER NOT NULL,
+            "RoomCapacityWasteWeight" INTEGER NOT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_ScheduleOptimizationSettings_AcademicTerms_AcademicTermId"
+                FOREIGN KEY ("AcademicTermId") REFERENCES "AcademicTerms" ("Id")
+                ON DELETE CASCADE
+        );
+        """,
+        "CREATE UNIQUE INDEX \"IX_ScheduleOptimizationSettings_AcademicTermId\" ON \"ScheduleOptimizationSettings\" (\"AcademicTermId\");"
     ];
 
     private static readonly string[] ReusableCourseGroupsStatements =
