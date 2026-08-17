@@ -148,7 +148,7 @@ function resetForm(row?: Row) {
     grade: new Date().getFullYear(), counselorUserId: undefined,
     academicYear: `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`,
     season: 'Autumn', startDate: '', endDate: '', isCurrent: false,
-    capacity: 60, roomType: '普通教室', teachingVenueNatures: [1], equipment: '',
+    capacity: 60, floor: 1, roomType: '普通教室', teachingVenueNatures: [1], equipment: '',
   }, row ?? {})
   if (active.value === 'classrooms') {
     const value = venueNatureValue((row as any)?.teachingVenueNature ?? 1)
@@ -540,6 +540,7 @@ watch(
         </el-table-column>
         <el-table-column v-if="active === 'buildings'" prop="campusName" label="所属校区" min-width="140" />
         <el-table-column v-if="active === 'classrooms'" prop="buildingName" label="教学楼" min-width="130" />
+        <el-table-column v-if="active === 'classrooms'" prop="floor" label="楼层" width="80"><template #default="{ row }">{{ row.floor }} 层</template></el-table-column>
         <el-table-column v-if="active === 'classrooms'" prop="capacity" label="容量" width="90" />
         <el-table-column v-if="active === 'classrooms'" label="场地性质" min-width="180">
           <template #default="{ row }">{{ venueNatureLabel(row.teachingVenueNature) }}</template>
@@ -665,6 +666,7 @@ watch(
         </el-form-item>
         <div v-if="active === 'classrooms'" class="form-grid">
           <el-form-item label="容量"><el-input-number v-model="form.capacity" :min="1" :max="1000" /></el-form-item>
+          <el-form-item label="所在楼层"><el-input-number v-model="form.floor" :min="1" :max="99" /></el-form-item>
           <el-form-item label="教室类型"><el-input v-model="form.roomType" /></el-form-item>
         </div>
         <el-form-item v-if="active === 'classrooms'" label="教学场地性质" required>

@@ -118,6 +118,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20260817_61_schedule_genetic_search_settings";
     private const string AutomaticScheduleGeneticProgressMigration =
         "20260817_62_automatic_schedule_genetic_progress";
+    private const string ClassroomFloorAccessibilityMigration =
+        "20260817_63_classroom_floor_accessibility";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -846,6 +848,14 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             AutomaticScheduleGeneticProgressMigration,
             automaticScheduleGeneticProgressStatements,
+            cancellationToken);
+        var classroomColumns = (await db.Database.SqlQueryRaw<string>(
+                "SELECT name AS \"Value\" FROM pragma_table_info('Classrooms')")
+            .ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        await ApplyMigrationAsync(
+            ClassroomFloorAccessibilityMigration,
+            classroomColumns.Contains("Floor") ? [] : ClassroomFloorAccessibilityStatements,
             cancellationToken);
     }
 
@@ -3337,6 +3347,11 @@ public sealed class DevelopmentSqliteMigrator(
     [
         "ALTER TABLE \"AutomaticScheduleJobs\" ADD COLUMN \"CurrentGeneration\" INTEGER NOT NULL DEFAULT 0;",
         "ALTER TABLE \"AutomaticScheduleJobs\" ADD COLUMN \"TotalGenerations\" INTEGER NOT NULL DEFAULT 0;"
+    ];
+
+    private static readonly string[] ClassroomFloorAccessibilityStatements =
+    [
+        "ALTER TABLE \"Classrooms\" ADD COLUMN \"Floor\" INTEGER NOT NULL DEFAULT 1;"
     ];
 
     private static readonly string[] ReusableCourseGroupsStatements =

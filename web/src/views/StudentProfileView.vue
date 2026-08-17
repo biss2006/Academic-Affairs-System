@@ -15,6 +15,10 @@ const genderLabels: Record<string, string> = {
 const statusLabels: Record<string, string> = {
   Active: '在籍', Suspended: '休学', Graduated: '毕业', Withdrawn: '退学',
 }
+const specialTagOptions = [
+  '肢体残疾', '行动不便', '轮椅使用者', '视力障碍', '听力障碍',
+  '言语障碍', '学习支持', '健康关注',
+]
 
 const editableFields = [
   'gender', 'dateOfBirth', 'englishName', 'idCardNumber', 'nationality',
@@ -24,8 +28,18 @@ const editableFields = [
   'emergencyContactPhone', 'specialTags', 'specialNeeds', 'biography',
 ]
 
+function splitSpecialTags(value: unknown) {
+  return typeof value === 'string'
+    ? value.split(/[,，;；、]/).map((item) => item.trim()).filter(Boolean)
+    : []
+}
+
 function copyToForm() {
-  for (const key of editableFields) form[key] = profile[key] ?? ''
+  for (const key of editableFields) {
+    form[key] = key === 'specialTags'
+      ? splitSpecialTags(profile[key])
+      : (profile[key] ?? '')
+  }
 }
 
 async function load() {
@@ -53,7 +67,10 @@ function cancelEdit() {
 async function save() {
   saving.value = true
   try {
-    await http.put('/student/profile', form)
+    await http.put('/student/profile', {
+      ...form,
+      specialTags: (form.specialTags ?? []).join('，'),
+    })
     ElMessage.success('个人信息已保存，无需审核。')
     editing.value = false
     await load()
@@ -133,7 +150,11 @@ onMounted(load)
           <el-form-item label="紧急联系人"><el-input v-model="form.emergencyContactName" maxlength="50" /></el-form-item>
           <el-form-item label="与本人关系"><el-input v-model="form.emergencyContactRelationship" maxlength="30" /></el-form-item>
           <el-form-item label="紧急联系电话"><el-input v-model="form.emergencyContactPhone" maxlength="30" /></el-form-item>
-          <el-form-item label="特殊标记"><el-input v-model="form.specialTags" maxlength="300" placeholder="多个标记可用逗号分隔" /></el-form-item>
+          <el-form-item label="特殊标记">
+            <el-select v-model="form.specialTags" multiple filterable placeholder="请选择需要关注的情况">
+              <el-option v-for="tag in specialTagOptions" :key="tag" :label="tag" :value="tag" />
+            </el-select>
+          </el-form-item>
           <el-form-item label="特殊情况说明" class="span-2"><el-input v-model="form.specialNeeds" type="textarea" :rows="4" maxlength="1000" show-word-limit placeholder="例如学习支持、健康与安全方面需教师留意的事项" /></el-form-item>
           <el-form-item label="个人简介" class="span-2"><el-input v-model="form.biography" type="textarea" :rows="4" maxlength="1000" show-word-limit /></el-form-item>
         </div>

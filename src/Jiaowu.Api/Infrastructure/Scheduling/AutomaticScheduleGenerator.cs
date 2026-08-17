@@ -370,6 +370,10 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
                 room?.TeachingVenueNature == TeachingVenueNature.GeneralClassroom
                     ? 100_000
                     : 0;
+            var accessibilityPenalty = room is not null &&
+                RequiresGroundFloor(task) && room.Floor > 1
+                ? 100_000
+                : 0;
             constraints.TryGetValue(candidate.TeachingTaskId, out var constraint);
             var preferredDays = ParsePreferredDays(constraint?.PreferredDayOfWeeks);
             var preferencePenalty =
@@ -394,6 +398,7 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
                        activePeriods.Min(),
                        activePeriods.Max()) +
                    preferencePenalty +
+                   accessibilityPenalty +
                    experimentGeneralClassroomPenalty;
         }
 
@@ -404,6 +409,19 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
             var score = scheduled.Sum(entry => CandidateScore(entry, baselineEntries.Concat(scheduled)
                 .Where(other => !ReferenceEquals(other, entry)).ToList()));
             return missingPenalty + score;
+        }
+
+        private static bool RequiresGroundFloor(TeachingTask task) => task.Classes
+            .SelectMany(item => item.AdministrativeClass?.Students ?? [])
+            .Any(student => HasMobilityAccessibilityNeed(student.SpecialTags));
+
+        private static bool HasMobilityAccessibilityNeed(string? tags)
+        {
+            if (string.IsNullOrWhiteSpace(tags)) return false;
+            var values = tags.Split([',', '，', ';', '；', '、'], StringSplitOptions.RemoveEmptyEntries)
+                .Select(value => value.Trim());
+            return values.Any(value => value is "肢体残疾" or "行动不便" or "轮椅使用者" ||
+                value.Contains("行动不便", StringComparison.Ordinal));
         }
 
         private int CountCompletedTasks(

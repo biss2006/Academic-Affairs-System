@@ -516,6 +516,11 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Property<string>("Equipment")
                         .HasColumnType("longtext");
 
+                    b.Property<int>("Floor")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.Property<bool>("IsEnabled")
                         .HasColumnType("tinyint(1)");
 

@@ -258,11 +258,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             .HasForeignKey(x => x.CampusId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.Entity<Classroom>()
-            .HasOne(x => x.Building)
-            .WithMany()
-            .HasForeignKey(x => x.BuildingId)
-            .OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<Classroom>(entity =>
+        {
+            entity.Property(x => x.Floor).HasDefaultValue(1);
+            entity.HasOne(x => x.Building)
+                .WithMany()
+                .HasForeignKey(x => x.BuildingId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
 
         builder.Entity<AcademicTerm>(entity =>
         {
