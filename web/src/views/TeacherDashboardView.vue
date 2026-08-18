@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ArrowRight, Calendar, DocumentChecked, Reading } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 import http from '../api/http'
+import AcademicCalendarReminder from '../components/AcademicCalendarReminder.vue'
 
 interface Greeting { title: string; subtitle: string; narrative: string; label: string; insights: Array<{ label: string; value: string; hint: string; tone: string }> }
 interface Sheet { id: string; courseName: string; taskName: string; classNames: string[]; sheet?: { status: string; studentCount: number; completedCount: number } }
@@ -28,6 +29,7 @@ onMounted(load)
 
 <template>
   <div v-loading="loading" class="teacher-cockpit">
+    <AcademicCalendarReminder />
     <el-result v-if="failed" icon="warning" title="教学驾驶舱加载失败" sub-title="请检查服务连接后重新加载。"><template #extra><el-button type="primary" @click="load">重新加载</el-button></template></el-result>
     <template v-else-if="greeting">
       <section class="cockpit-hero">

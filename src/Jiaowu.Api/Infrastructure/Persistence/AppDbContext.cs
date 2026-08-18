@@ -20,6 +20,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ClassroomEquipment> ClassroomEquipment => Set<ClassroomEquipment>();
     public DbSet<ClassroomRepairTicket> ClassroomRepairTickets => Set<ClassroomRepairTicket>();
     public DbSet<AcademicTerm> AcademicTerms => Set<AcademicTerm>();
+    public DbSet<AcademicCalendarEvent> AcademicCalendarEvents => Set<AcademicCalendarEvent>();
     public DbSet<Teacher> Teachers => Set<Teacher>();
     public DbSet<Student> Students => Set<Student>();
     public DbSet<CourseCategory> CourseCategories => Set<CourseCategory>();
@@ -1671,6 +1672,18 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .WithMany(x => x.Notifications)
                 .HasForeignKey(x => x.MessageDispatchId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<AcademicCalendarEvent>(entity =>
+        {
+            entity.Property(x => x.Title).HasMaxLength(120);
+            entity.Property(x => x.Description).HasMaxLength(1000);
+            entity.Property(x => x.AudienceRoles).HasMaxLength(300);
+            entity.HasIndex(x => new { x.AcademicTermId, x.StartsOn });
+            entity.HasIndex(x => new { x.AcademicTermId, x.Source, x.SourceYear, x.StartsOn });
+            entity.HasIndex(x => new { x.IsEnabled, x.StartsOn });
+            entity.HasOne(x => x.AcademicTerm).WithMany()
+                .HasForeignKey(x => x.AcademicTermId).OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<MessageDispatch>(entity =>

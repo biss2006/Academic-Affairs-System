@@ -22,6 +22,7 @@ import http from '../api/http'
 import { useAuthStore } from '../stores/auth'
 import StudentDashboardView from './StudentDashboardView.vue'
 import TeacherDashboardView from './TeacherDashboardView.vue'
+import AcademicCalendarReminder from '../components/AcademicCalendarReminder.vue'
 
 interface DashboardData {
   audience: {
@@ -440,6 +441,7 @@ onMounted(async () => {
     </el-result>
 
     <template v-else-if="data">
+      <AcademicCalendarReminder />
       <section class="overview-hero">
         <div class="overview-heading">
           <div class="scope-line">

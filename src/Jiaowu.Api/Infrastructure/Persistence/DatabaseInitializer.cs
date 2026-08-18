@@ -53,6 +53,10 @@ public sealed class DatabaseInitializer(
         await SeedRolesAsync();
         await SeedAdministratorAsync();
         await SeedCourseCategoriesAsync();
+        if (environment.IsDevelopment())
+        {
+            await SeedAcademicCalendarDemoAsync();
+        }
     }
 
     private async Task SeedRolesAsync()
@@ -181,6 +185,73 @@ public sealed class DatabaseInitializer(
             course.CourseCategoryId = categories[categoryCode].Id;
         }
         await db.SaveChangesAsync();
+    }
+
+    private async Task SeedAcademicCalendarDemoAsync()
+    {
+        var term = await db.AcademicTerms
+            .FirstOrDefaultAsync(item => item.IsCurrent && item.IsEnabled);
+        if (term is null)
+        {
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            term = new AcademicTerm
+            {
+                Code = $"DEMO-{today.Year}-{(today.Month <= 7 ? "SPRING" : "FALL")}",
+                Name = "演示学期",
+                AcademicYear = today.Month <= 7
+                    ? $"{today.Year - 1}-{today.Year}"
+                    : $"{today.Year}-{today.Year + 1}",
+                Season = today.Month <= 7 ? TermSeason.Spring : TermSeason.Autumn,
+                StartDate = today.AddDays(-14),
+                EndDate = today.AddMonths(4),
+                IsCurrent = true,
+                IsEnabled = true
+            };
+            db.AcademicTerms.Add(term);
+            await db.SaveChangesAsync();
+        }
+
+        var now = DateOnly.FromDateTime(DateTime.Today);
+        if (!await db.AcademicCalendarEvents.AnyAsync(item =>
+                item.AcademicTermId == term.Id &&
+                item.Title == "学生选课日程提醒（演示）"))
+        {
+            db.AcademicCalendarEvents.AddRange(
+                new AcademicCalendarEvent
+                {
+                    AcademicTermId = term.Id,
+                    Title = "学生选课日程提醒（演示）",
+                    Kind = AcademicCalendarEventKind.CourseSelection,
+                    StartsOn = now.AddDays(2),
+                    EndsOn = now.AddDays(5),
+                    ReminderDays = 7,
+                    AudienceRoles = SystemRoles.Student,
+                    Description = "仅用于演示临期校历提醒，不会控制选课业务。"
+                },
+                new AcademicCalendarEvent
+                {
+                    AcademicTermId = term.Id,
+                    Title = "教师成绩提交提示（演示）",
+                    Kind = AcademicCalendarEventKind.Grade,
+                    StartsOn = now.AddDays(5),
+                    ReminderDays = 7,
+                    AudienceRoles = SystemRoles.Teacher,
+                    Description = "仅用于演示临期校历提醒，不会限制成绩录入。"
+                },
+                new AcademicCalendarEvent
+                {
+                    AcademicTermId = term.Id,
+                    Title = "期末考试安排说明（演示）",
+                    Kind = AcademicCalendarEventKind.Exam,
+                    StartsOn = now.AddDays(8),
+                    ReminderDays = 10,
+                    AudienceRoles = null,
+                    Description = "面向全部角色的演示日程。"
+                });
+        }
+
+        await db.SaveChangesAsync();
+        logger.LogInformation("已写入学期校历演示日程，仅限 Development 环境。");
     }
 
     private static void EnsureSucceeded(IdentityResult result, string action)

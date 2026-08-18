@@ -4,6 +4,7 @@ import { ArrowRight, Bell, Calendar, Clock, Location, Reading } from '@element-p
 import { useRouter } from 'vue-router'
 import http from '../api/http'
 import { useAuthStore } from '../stores/auth'
+import AcademicCalendarReminder from '../components/AcademicCalendarReminder.vue'
 
 interface TimetableSlot {
   periodNumber: number
@@ -353,6 +354,7 @@ onMounted(loadOverview)
 
 <template>
   <div v-loading="loading" class="student-overview">
+    <AcademicCalendarReminder />
     <section class="student-overview-hero">
       <div class="student-hero-copy">
         <span class="section-kicker">我的学习安排</span>

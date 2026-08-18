@@ -345,6 +345,11 @@ const router = createRouter({
           component: () => import('../views/NotificationCenterView.vue'),
         },
         {
+          path: 'academic-calendar',
+          name: 'academic-calendar',
+          component: () => import('../views/AcademicCalendarView.vue'),
+        },
+        {
           path: 'approvals',
           name: 'approvals',
           component: () => import('../views/ApprovalCenterView.vue'),
