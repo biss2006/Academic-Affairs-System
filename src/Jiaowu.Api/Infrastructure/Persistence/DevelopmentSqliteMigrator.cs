@@ -417,6 +417,14 @@ public sealed class DevelopmentSqliteMigrator(
             evaluationSetupsExist ? [] : TeachingEvaluationStatements,
             cancellationToken);
 
+        var teachingObservationEvaluationsExist = await db.Database
+            .SqlQueryRaw<int>("SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'TeachingObservationEvaluations'")
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            TeachingEvaluationClosedLoopMigration,
+            teachingObservationEvaluationsExist ? [] : TeachingEvaluationClosedLoopStatements,
+            cancellationToken);
+
         var makeupExamsExist = await db.Database
             .SqlQueryRaw<int>("SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'MakeupExamPlans'")
             .AnyAsync(value => value > 0, cancellationToken);
@@ -3369,6 +3377,20 @@ public sealed class DevelopmentSqliteMigrator(
     private static readonly string[] ClassroomFloorAccessibilityStatements =
     [
         "ALTER TABLE \"Classrooms\" ADD COLUMN \"Floor\" INTEGER NOT NULL DEFAULT 1;"
+    ];
+
+    private const string TeachingEvaluationClosedLoopMigration = "TeachingEvaluationClosedLoop";
+
+    private static readonly string[] TeachingEvaluationClosedLoopStatements =
+    [
+        """CREATE TABLE "TeachingObservationEvaluations" ("Id" TEXT NOT NULL, "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL, "AcademicTermId" TEXT NOT NULL, "TeachingTaskId" TEXT NOT NULL, "EvaluatorUserId" TEXT NOT NULL, "Source" TEXT NOT NULL, "Score" INTEGER NOT NULL, "Strengths" TEXT NOT NULL, "Issues" TEXT NOT NULL, "Recommendation" TEXT NOT NULL, "SubmittedAt" TEXT NOT NULL, CONSTRAINT "PK_TeachingObservationEvaluations" PRIMARY KEY ("Id"), CONSTRAINT "FK_TeachingObservationEvaluations_AcademicTerms_AcademicTermId" FOREIGN KEY ("AcademicTermId") REFERENCES "AcademicTerms" ("Id") ON DELETE RESTRICT, CONSTRAINT "FK_TeachingObservationEvaluations_TeachingTasks_TeachingTaskId" FOREIGN KEY ("TeachingTaskId") REFERENCES "TeachingTasks" ("Id") ON DELETE RESTRICT);""",
+        """CREATE INDEX "IX_TeachingObservationEvaluations_AcademicTermId_TeachingTaskId_Source" ON "TeachingObservationEvaluations" ("AcademicTermId", "TeachingTaskId", "Source");""",
+        """CREATE UNIQUE INDEX "IX_TeachingObservationEvaluations_TeachingTaskId_EvaluatorUserId_Source" ON "TeachingObservationEvaluations" ("TeachingTaskId", "EvaluatorUserId", "Source");""",
+        """CREATE TABLE "TeachingImprovementPlans" ("Id" TEXT NOT NULL, "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL, "AcademicTermId" TEXT NOT NULL, "TeachingTaskId" TEXT NOT NULL, "TeacherId" TEXT NOT NULL, "ProblemSummary" TEXT NOT NULL, "Actions" TEXT NOT NULL, "DueDate" TEXT NULL, "Status" TEXT NOT NULL, "SubmittedAt" TEXT NULL, CONSTRAINT "PK_TeachingImprovementPlans" PRIMARY KEY ("Id"), CONSTRAINT "FK_TeachingImprovementPlans_AcademicTerms_AcademicTermId" FOREIGN KEY ("AcademicTermId") REFERENCES "AcademicTerms" ("Id") ON DELETE RESTRICT, CONSTRAINT "FK_TeachingImprovementPlans_Teachers_TeacherId" FOREIGN KEY ("TeacherId") REFERENCES "Teachers" ("Id") ON DELETE RESTRICT, CONSTRAINT "FK_TeachingImprovementPlans_TeachingTasks_TeachingTaskId" FOREIGN KEY ("TeachingTaskId") REFERENCES "TeachingTasks" ("Id") ON DELETE RESTRICT);""",
+        """CREATE INDEX "IX_TeachingImprovementPlans_AcademicTermId_TeacherId_Status" ON "TeachingImprovementPlans" ("AcademicTermId", "TeacherId", "Status");""",
+        """CREATE UNIQUE INDEX "IX_TeachingImprovementPlans_TeachingTaskId_TeacherId" ON "TeachingImprovementPlans" ("TeachingTaskId", "TeacherId");""",
+        """CREATE TABLE "TeachingImprovementReviews" ("Id" TEXT NOT NULL, "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL, "TeachingImprovementPlanId" TEXT NOT NULL, "ReviewerUserId" TEXT NOT NULL, "IsApproved" INTEGER NOT NULL, "Comment" TEXT NOT NULL, "ReviewedAt" TEXT NOT NULL, CONSTRAINT "PK_TeachingImprovementReviews" PRIMARY KEY ("Id"), CONSTRAINT "FK_TeachingImprovementReviews_TeachingImprovementPlans_TeachingImprovementPlanId" FOREIGN KEY ("TeachingImprovementPlanId") REFERENCES "TeachingImprovementPlans" ("Id") ON DELETE CASCADE);""",
+        """CREATE INDEX "IX_TeachingImprovementReviews_TeachingImprovementPlanId_ReviewedAt" ON "TeachingImprovementReviews" ("TeachingImprovementPlanId", "ReviewedAt");"""
     ];
 
     private static readonly string[] CourseEquivalencyRulesAndWaitlistAuditStatements =

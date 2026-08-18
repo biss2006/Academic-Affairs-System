@@ -82,3 +82,50 @@ public sealed class EvaluationScore
 
     public int Score { get; set; }
 }
+
+/// <summary>同行或督导对教学班的独立评价，和学生匿名评教分开留痕。</summary>
+public sealed class TeachingObservationEvaluation : EntityBase
+{
+    public Guid AcademicTermId { get; set; }
+    public AcademicTerm AcademicTerm { get; set; } = null!;
+    public Guid TeachingTaskId { get; set; }
+    public TeachingTask TeachingTask { get; set; } = null!;
+    public Guid EvaluatorUserId { get; set; }
+    public EvaluationSource Source { get; set; }
+    public int Score { get; set; }
+    public string Strengths { get; set; } = string.Empty;
+    public string Issues { get; set; } = string.Empty;
+    public string Recommendation { get; set; } = string.Empty;
+    public DateTime SubmittedAt { get; set; }
+}
+
+public enum EvaluationSource { Peer = 1, Supervision = 2 }
+
+/// <summary>教师针对评价结论形成的改进计划；复评记录挂在计划下。</summary>
+public sealed class TeachingImprovementPlan : EntityBase
+{
+    public Guid AcademicTermId { get; set; }
+    public AcademicTerm AcademicTerm { get; set; } = null!;
+    public Guid TeachingTaskId { get; set; }
+    public TeachingTask TeachingTask { get; set; } = null!;
+    public Guid TeacherId { get; set; }
+    public Teacher Teacher { get; set; } = null!;
+    public string ProblemSummary { get; set; } = string.Empty;
+    public string Actions { get; set; } = string.Empty;
+    public DateOnly? DueDate { get; set; }
+    public ImprovementPlanStatus Status { get; set; } = ImprovementPlanStatus.Draft;
+    public DateTime? SubmittedAt { get; set; }
+    public ICollection<TeachingImprovementReview> Reviews { get; set; } = new List<TeachingImprovementReview>();
+}
+
+public enum ImprovementPlanStatus { Draft = 0, Submitted = 1, InProgress = 2, Completed = 3, Rework = 4, Reviewed = 5 }
+
+public sealed class TeachingImprovementReview : EntityBase
+{
+    public Guid TeachingImprovementPlanId { get; set; }
+    public TeachingImprovementPlan TeachingImprovementPlan { get; set; } = null!;
+    public Guid ReviewerUserId { get; set; }
+    public bool IsApproved { get; set; }
+    public string Comment { get; set; } = string.Empty;
+    public DateTime ReviewedAt { get; set; }
+}
