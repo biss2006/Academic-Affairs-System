@@ -120,6 +120,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20260817_62_automatic_schedule_genetic_progress";
     private const string ClassroomFloorAccessibilityMigration =
         "20260817_63_classroom_floor_accessibility";
+    private const string CourseEquivalencyRulesAndWaitlistAuditMigration =
+        "20260818_64_course_equivalency_rules_and_waitlist_audit";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -857,6 +859,21 @@ public sealed class DevelopmentSqliteMigrator(
             ClassroomFloorAccessibilityMigration,
             classroomColumns.Contains("Floor") ? [] : ClassroomFloorAccessibilityStatements,
             cancellationToken);
+        var enrollmentColumns = (await db.Database.SqlQueryRaw<string>(
+                "SELECT name AS \"Value\" FROM pragma_table_info('CourseEnrollments')")
+            .ToListAsync(cancellationToken)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var equivalencyRuleTableExists = await db.Database.SqlQueryRaw<int>(
+                "SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'CourseEquivalencyRules'")
+            .AnyAsync(value => value > 0, cancellationToken);
+        var substitutionColumns = (await db.Database.SqlQueryRaw<string>(
+                "SELECT name AS \"Value\" FROM pragma_table_info('CourseSubstitutions')")
+            .ToListAsync(cancellationToken)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var equivalencyStatements = new List<string>();
+        if (!equivalencyRuleTableExists) equivalencyStatements.Add(CourseEquivalencyRulesAndWaitlistAuditStatements[0]);
+        if (!substitutionColumns.Contains("CourseEquivalencyRuleId")) equivalencyStatements.Add(CourseEquivalencyRulesAndWaitlistAuditStatements[1]);
+        if (!enrollmentColumns.Contains("WaitlistResolvedAt")) equivalencyStatements.Add(CourseEquivalencyRulesAndWaitlistAuditStatements[2]);
+        if (!enrollmentColumns.Contains("WaitlistResolutionReason")) equivalencyStatements.Add(CourseEquivalencyRulesAndWaitlistAuditStatements[3]);
+        await ApplyMigrationAsync(CourseEquivalencyRulesAndWaitlistAuditMigration, equivalencyStatements, cancellationToken);
     }
 
     private async Task ApplyMigrationAsync(
@@ -3352,6 +3369,26 @@ public sealed class DevelopmentSqliteMigrator(
     private static readonly string[] ClassroomFloorAccessibilityStatements =
     [
         "ALTER TABLE \"Classrooms\" ADD COLUMN \"Floor\" INTEGER NOT NULL DEFAULT 1;"
+    ];
+
+    private static readonly string[] CourseEquivalencyRulesAndWaitlistAuditStatements =
+    [
+        """
+        CREATE TABLE "CourseEquivalencyRules" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_CourseEquivalencyRules" PRIMARY KEY,
+            "OriginalCourseId" TEXT NOT NULL, "SubstituteCourseId" TEXT NOT NULL,
+            "MajorId" TEXT NULL, "EffectiveGrade" INTEGER NULL, "IsEnabled" INTEGER NOT NULL,
+            "Notes" TEXT NULL, "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_CourseEquivalencyRules_OriginalCourse" FOREIGN KEY ("OriginalCourseId") REFERENCES "Courses" ("Id") ON DELETE RESTRICT,
+            CONSTRAINT "FK_CourseEquivalencyRules_SubstituteCourse" FOREIGN KEY ("SubstituteCourseId") REFERENCES "Courses" ("Id") ON DELETE RESTRICT,
+            CONSTRAINT "FK_CourseEquivalencyRules_Major" FOREIGN KEY ("MajorId") REFERENCES "Majors" ("Id") ON DELETE RESTRICT
+        );
+        CREATE UNIQUE INDEX "IX_CourseEquivalencyRules_Scope" ON "CourseEquivalencyRules" ("OriginalCourseId", "SubstituteCourseId", "MajorId", "EffectiveGrade");
+        CREATE INDEX "IX_CourseEquivalencyRules_IsEnabled_OriginalCourseId" ON "CourseEquivalencyRules" ("IsEnabled", "OriginalCourseId");
+        """,
+        "ALTER TABLE \"CourseSubstitutions\" ADD COLUMN \"CourseEquivalencyRuleId\" TEXT NULL;",
+        "ALTER TABLE \"CourseEnrollments\" ADD COLUMN \"WaitlistResolvedAt\" TEXT NULL;",
+        "ALTER TABLE \"CourseEnrollments\" ADD COLUMN \"WaitlistResolutionReason\" TEXT NULL;"
     ];
 
     private static readonly string[] ReusableCourseGroupsStatements =

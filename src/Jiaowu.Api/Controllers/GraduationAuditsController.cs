@@ -216,12 +216,19 @@ public sealed class GraduationAuditsController(
                 x.TotalScore,
                 x.ExamStatus))
             .ToListAsync(token);
+        var substitutions = await db.CourseSubstitutions.AsNoTracking()
+            .Where(x => x.Status == ApprovalStatus.Approved && x.CourseEquivalencyRuleId.HasValue)
+            .Where(x => x.Student!.EnrollmentYear == batch.EnrollmentYear)
+            .Select(x => new { x.StudentId, x.OriginalCourseId, x.SubstituteCourseId, x.CourseEquivalencyRuleId })
+            .ToListAsync(token);
 
         var plansByMajor = plans
             .GroupBy(x => x.MajorId)
             .ToDictionary(group => group.Key, group => group.First());
         var gradesByStudent = grades
             .GroupBy(x => x.StudentId)
+            .ToDictionary(group => group.Key, group => group.ToList());
+        var substitutionsByStudent = substitutions.GroupBy(x => x.StudentId)
             .ToDictionary(group => group.Key, group => group.ToList());
 
         await db.GraduationAuditResults
@@ -239,6 +246,11 @@ public sealed class GraduationAuditsController(
                 .Select(x => x.CourseId)
                 .Distinct()
                 .ToHashSet();
+            foreach (var substitution in substitutionsByStudent.GetValueOrDefault(student.Id) ?? [])
+            {
+                if (passedCourseIds.Contains(substitution.SubstituteCourseId))
+                    passedCourseIds.Add(substitution.OriginalCourseId);
+            }
             var earnedCredits = studentGrades
                 .Where(IsPassed)
                 .GroupBy(x => x.CourseId)

@@ -252,6 +252,12 @@ const router = createRouter({
           },
         },
         {
+          path: 'course-equivalency-rules',
+          name: 'course-equivalency-rules',
+          component: () => import('../views/CourseEquivalencyRulesView.vue'),
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'] },
+        },
+        {
           path: 'course-enrollments',
           name: 'course-enrollments',
           component: () => import('../views/CourseEnrollmentManagementView.vue'),

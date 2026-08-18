@@ -49,6 +49,10 @@ public sealed class CourseEnrollment : EntityBase
     public EnrollmentType EnrollmentType { get; set; } = EnrollmentType.Normal;
     public DateTime EnrolledAt { get; set; } = DateTime.UtcNow;
     public DateTime? WaitlistedAt { get; set; }
+    // Kept after the queue entry leaves the active list so students and staff
+    // can see why a particular candidate did or did not move forward.
+    public DateTime? WaitlistResolvedAt { get; set; }
+    public string? WaitlistResolutionReason { get; set; }
     public DateTime? WithdrawnAt { get; set; }
 }
 

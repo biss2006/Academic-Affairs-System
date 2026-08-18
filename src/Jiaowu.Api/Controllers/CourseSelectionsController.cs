@@ -341,6 +341,8 @@ public sealed class CourseSelectionsController(
                 {
                     enrollment.Status = CourseEnrollmentStatus.Expired;
                     enrollment.WithdrawnAt = now;
+                    enrollment.WaitlistResolvedAt = now;
+                    enrollment.WaitlistResolutionReason = "选课批次已关闭，候补队列未能递补。";
                 }
 
                 var participantGroups = enrollments
@@ -1362,6 +1364,8 @@ public sealed class CourseSelectionsController(
                 x.EnrollmentType,
                 x.EnrolledAt,
                 x.WaitlistedAt,
+                x.WaitlistResolvedAt,
+                x.WaitlistResolutionReason,
                 x.WithdrawnAt,
                 CanWithdraw =
                     (x.Status == CourseEnrollmentStatus.Enrolled ||
@@ -1640,6 +1644,8 @@ public sealed class CourseSelectionsController(
                         ? EnrollmentType.Retake
                         : EnrollmentType.Normal;
                     existing.WaitlistedAt = now;
+                    existing.WaitlistResolvedAt = null;
+                    existing.WaitlistResolutionReason = null;
                     existing.WithdrawnAt = null;
                 }
 
@@ -2259,6 +2265,8 @@ public sealed class CourseSelectionsController(
             {
                 candidate.Status = CourseEnrollmentStatus.Expired;
                 candidate.WithdrawnAt = now;
+                candidate.WaitlistResolvedAt = now;
+                candidate.WaitlistResolutionReason = eligibility.Error;
                 if (candidate.Student!.UserId is Guid invalidUserId)
                 {
                     db.Notifications.Add(new Notification
@@ -2286,6 +2294,8 @@ public sealed class CourseSelectionsController(
                 ? EnrollmentType.Retake
                 : EnrollmentType.Normal;
             candidate.EnrolledAt = now;
+            candidate.WaitlistResolvedAt = now;
+            candidate.WaitlistResolutionReason = "名额释放，已按候补顺位自动递补。";
             candidate.WithdrawnAt = null;
             await ExpireOtherWaitlistsForCourseAsync(
                 candidate.StudentId,
@@ -2334,6 +2344,8 @@ public sealed class CourseSelectionsController(
         {
             waitlist.Status = CourseEnrollmentStatus.Expired;
             waitlist.WithdrawnAt = now;
+            waitlist.WaitlistResolvedAt = now;
+            waitlist.WaitlistResolutionReason = "已在同一课程的其他教学班递补成功。";
         }
     }
 

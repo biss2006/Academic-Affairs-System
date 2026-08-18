@@ -122,6 +122,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<DeferredExam> DeferredExams => Set<DeferredExam>();
     public DbSet<GradeModification> GradeModifications => Set<GradeModification>();
     public DbSet<CourseSubstitution> CourseSubstitutions => Set<CourseSubstitution>();
+    public DbSet<CourseEquivalencyRule> CourseEquivalencyRules => Set<CourseEquivalencyRule>();
     public DbSet<WarningRule> WarningRules => Set<WarningRule>();
     public DbSet<WarningRecord> WarningRecords => Set<WarningRecord>();
     public DbSet<EvaluationSetup> EvaluationSetups => Set<EvaluationSetup>();
@@ -1530,6 +1531,24 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(x => x.OriginalCourseId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.SubstituteCourse).WithMany()
                 .HasForeignKey(x => x.SubstituteCourseId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.CourseEquivalencyRule).WithMany()
+                .HasForeignKey(x => x.CourseEquivalencyRuleId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<CourseEnrollment>(entity =>
+        {
+            entity.Property(x => x.WaitlistResolutionReason).HasMaxLength(500);
+        });
+        builder.Entity<CourseEquivalencyRule>(entity =>
+        {
+            entity.Property(x => x.Notes).HasMaxLength(500);
+            entity.HasIndex(x => new { x.OriginalCourseId, x.SubstituteCourseId, x.MajorId, x.EffectiveGrade }).IsUnique();
+            entity.HasIndex(x => new { x.IsEnabled, x.OriginalCourseId });
+            entity.HasOne(x => x.OriginalCourse).WithMany()
+                .HasForeignKey(x => x.OriginalCourseId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.SubstituteCourse).WithMany()
+                .HasForeignKey(x => x.SubstituteCourseId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Major).WithMany()
+                .HasForeignKey(x => x.MajorId).OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<CourseAdjustment>(entity =>

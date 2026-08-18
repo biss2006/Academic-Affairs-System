@@ -85,6 +85,21 @@ public sealed class StudentCurriculumController(
                 x.GradeSheet.TeachingTask.TaskNumber,
                 x.GradeSheet.PublishedAt ?? x.GradeSheet.UpdatedAt))
             .ToListAsync(cancellationToken);
+        var approvedSubstitutions = await db.CourseSubstitutions.AsNoTracking()
+            .Where(x => x.StudentId == student.Id && x.Status == ApprovalStatus.Approved && x.CourseEquivalencyRuleId.HasValue)
+            .Select(x => new { x.OriginalCourseId, x.SubstituteCourseId })
+            .ToListAsync(cancellationToken);
+        var passedSubstituteCourseIds = await db.GradeRecords.AsNoTracking()
+            .Where(x => x.StudentId == student.Id && x.GradeSheet!.Status == GradeSheetStatus.Published)
+            .Where(x => x.ExamStatus == GradeExamStatus.Exempt || x.TotalScore >= 60)
+            .Select(x => x.GradeSheet!.TeachingTask!.CourseId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        foreach (var substitution in approvedSubstitutions.Where(x => passedSubstituteCourseIds.Contains(x.SubstituteCourseId)))
+        {
+            gradeAttempts.Add(new StudentGradeAttempt(substitution.OriginalCourseId, null, null,
+                GradeExamStatus.Exempt, "课程替代", "等价课程规则", DateTime.UtcNow));
+        }
 
         var currentCourseIds = await db.TeachingTasks.AsNoTracking()
             .Where(task =>

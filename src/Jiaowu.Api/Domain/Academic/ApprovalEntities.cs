@@ -59,12 +59,32 @@ public sealed class CourseSubstitution : EntityBase
     public Course? OriginalCourse { get; set; }
     public Guid SubstituteCourseId { get; set; }
     public Course? SubstituteCourse { get; set; }
+    // The published rule that authorized this exception.  Keeping it on the
+    // application makes later curriculum and audit results explainable even
+    // when course metadata changes.
+    public Guid? CourseEquivalencyRuleId { get; set; }
+    public CourseEquivalencyRule? CourseEquivalencyRule { get; set; }
     public required string Reason { get; set; }
     public ApprovalStatus Status { get; set; } = ApprovalStatus.Submitted;
     public string? ReviewComment { get; set; }
     public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
     public DateTime? ReviewedAt { get; set; }
     public Guid? ReviewedByUserId { get; set; }
+}
+
+// A formal, reusable replacement relationship.  Applications may only use an
+// enabled rule; approval remains a student-specific decision.
+public sealed class CourseEquivalencyRule : EntityBase
+{
+    public Guid OriginalCourseId { get; set; }
+    public Course? OriginalCourse { get; set; }
+    public Guid SubstituteCourseId { get; set; }
+    public Course? SubstituteCourse { get; set; }
+    public Guid? MajorId { get; set; }
+    public Major? Major { get; set; }
+    public int? EffectiveGrade { get; set; }
+    public bool IsEnabled { get; set; } = true;
+    public string? Notes { get; set; }
 }
 
 public enum ApprovalStatus
