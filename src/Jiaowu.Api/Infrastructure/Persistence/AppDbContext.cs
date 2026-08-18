@@ -17,6 +17,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<AdministrativeClass> AdministrativeClasses => Set<AdministrativeClass>();
     public DbSet<Building> Buildings => Set<Building>();
     public DbSet<Classroom> Classrooms => Set<Classroom>();
+    public DbSet<ClassroomEquipment> ClassroomEquipment => Set<ClassroomEquipment>();
+    public DbSet<ClassroomRepairTicket> ClassroomRepairTickets => Set<ClassroomRepairTicket>();
     public DbSet<AcademicTerm> AcademicTerms => Set<AcademicTerm>();
     public DbSet<Teacher> Teachers => Set<Teacher>();
     public DbSet<Student> Students => Set<Student>();
@@ -265,6 +267,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<Classroom>(entity =>
         {
             entity.Property(x => x.Floor).HasDefaultValue(1);
+            entity.Property(x => x.AvailabilityStatus).HasDefaultValue(ClassroomAvailabilityStatus.Normal);
             entity.HasOne(x => x.Building)
                 .WithMany()
                 .HasForeignKey(x => x.BuildingId)
@@ -1536,6 +1539,36 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(x => x.SubstituteCourseId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.CourseEquivalencyRule).WithMany()
                 .HasForeignKey(x => x.CourseEquivalencyRuleId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<ClassroomEquipment>(entity =>
+        {
+            entity.Property(x => x.Name).HasMaxLength(80);
+            entity.Property(x => x.Notes).HasMaxLength(500);
+            entity.HasIndex(x => new { x.ClassroomId, x.IsAvailable });
+            entity.HasOne(x => x.Classroom).WithMany().HasForeignKey(x => x.ClassroomId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<ClassroomRepairTicket>(entity =>
+        {
+            entity.Property(x => x.FaultItem).HasMaxLength(80);
+            entity.Property(x => x.Description).HasMaxLength(2000);
+            entity.Property(x => x.ReporterName).HasMaxLength(50);
+            entity.Property(x => x.ReporterContact).HasMaxLength(100);
+            entity.Property(x => x.RepairResult).HasMaxLength(2000);
+            entity.HasIndex(x => new { x.ClassroomId, x.Status });
+            entity.HasIndex(x => new { x.Status, x.EscalationTeacherNotifiedAt });
+            entity.HasOne(x => x.Classroom).WithMany().HasForeignKey(x => x.ClassroomId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.ClassroomEquipment).WithMany().HasForeignKey(x => x.ClassroomEquipmentId)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(x => x.ReporterUser).WithMany().HasForeignKey(x => x.ReporterUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(x => x.AssignedToUser).WithMany().HasForeignKey(x => x.AssignedToUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(x => x.AssignedByUser).WithMany().HasForeignKey(x => x.AssignedByUserId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         builder.Entity<TeachingObservationEvaluation>(entity =>

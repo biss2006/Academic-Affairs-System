@@ -150,7 +150,7 @@ public sealed class ExperimentsController(
                 .Take(500)
                 .ToListAsync(cancellationToken),
             Classrooms = await db.Classrooms.AsNoTracking()
-                .Where(x => x.IsEnabled)
+                .Where(x => x.IsEnabled && x.AvailabilityStatus == ClassroomAvailabilityStatus.Normal)
                 .OrderBy(x => x.Building!.Campus!.SortOrder)
                 .ThenBy(x => x.Building!.SortOrder)
                 .ThenBy(x => x.SortOrder)
@@ -1599,7 +1599,8 @@ public sealed class ExperimentsController(
 
         var classroom = await db.Classrooms.AsNoTracking()
             .FirstOrDefaultAsync(x =>
-                x.Id == request.ClassroomId && x.IsEnabled,
+                x.Id == request.ClassroomId && x.IsEnabled &&
+                x.AvailabilityStatus == ClassroomAvailabilityStatus.Normal,
                 cancellationToken);
         if (classroom is null) return "实验场地不存在或已停用。";
         if (request.Capacity > classroom.Capacity)

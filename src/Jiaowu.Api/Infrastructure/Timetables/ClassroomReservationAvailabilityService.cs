@@ -15,6 +15,11 @@ public sealed class ClassroomReservationAvailabilityService(AppDbContext db)
         CancellationToken cancellationToken)
     {
         var occupiedIds = new HashSet<Guid>();
+        var unavailableRoomIds = await db.Classrooms.AsNoTracking()
+            .Where(x => x.AvailabilityStatus != ClassroomAvailabilityStatus.Normal)
+            .Select(x => x.Id)
+            .ToListAsync(cancellationToken);
+        occupiedIds.UnionWith(unavailableRoomIds);
         var (week, dayOfWeek) = ResolveTeachingWeek(term, reservationDate);
 
         var hasProjection = await db.PublishedScheduleOccurrences.AsNoTracking()

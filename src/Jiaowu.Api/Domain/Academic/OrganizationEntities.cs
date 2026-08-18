@@ -50,6 +50,14 @@ public sealed class Classroom : CatalogEntity
     public TeachingVenueNature TeachingVenueNature { get; set; } =
         TeachingVenueNature.GeneralClassroom;
     public string? Equipment { get; set; }
+    public ClassroomAvailabilityStatus AvailabilityStatus { get; set; } =
+        ClassroomAvailabilityStatus.Normal;
+}
+
+public enum ClassroomAvailabilityStatus
+{
+    Normal = 1,
+    UnderRepair = 2
 }
 
 [Flags]

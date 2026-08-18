@@ -47,7 +47,7 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
             .Include(x => x.AllowedExperimentClassrooms)
             .ToDictionaryAsync(x => x.TeachingTaskId, cancellationToken);
         var classrooms = await db.Classrooms.AsNoTracking()
-            .Where(x => x.IsEnabled)
+            .Where(x => x.IsEnabled && x.AvailabilityStatus == ClassroomAvailabilityStatus.Normal)
             .Include(x => x.Building)
             .OrderBy(x => x.Capacity)
             .ThenBy(x => x.Name)

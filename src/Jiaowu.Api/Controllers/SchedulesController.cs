@@ -597,9 +597,10 @@ public sealed class SchedulesController(
             classroom = await db.Classrooms.AsNoTracking()
                 .Include(x => x.Building)
                 .FirstOrDefaultAsync(
-                    x => x.Id == request.ClassroomId && x.IsEnabled,
+                    x => x.Id == request.ClassroomId && x.IsEnabled &&
+                         x.AvailabilityStatus == ClassroomAvailabilityStatus.Normal,
                     cancellationToken);
-            if (classroom is null) return ValidationProblem("所选教室不存在或已停用。");
+            if (classroom is null) return ValidationProblem("所选教室不存在、已停用或正在维修。");
             if (request.Kind != ScheduleEntryKind.Experiment &&
                 constraint?.RequiredCampusId is Guid campusId &&
                 classroom.Building!.CampusId != campusId)

@@ -162,6 +162,10 @@ const navigationGroups = computed<NavigationGroup[]>(() => [
         label: hasAnyRole(['CollegeAdmin']) ? '教室借用审核' : '教室借用',
       },
       ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'MaintenanceAdmin', 'MaintenanceStaff']),
+        { path: '/classroom-repairs', label: '教室报修与维修' },
+      ),
+      ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student']),
         {
           path: '/course-selections',

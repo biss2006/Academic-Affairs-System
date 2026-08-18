@@ -557,7 +557,7 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache) : Contr
                 .Select(x => new ClassroomListItem(
                     x.Id, x.Code, x.Name, x.BuildingId, x.Building!.CampusId,
                     x.Building.Name, x.Building.Campus!.Name, x.Capacity,
-                    x.Floor, x.RoomType, x.TeachingVenueNature, x.Equipment,
+                    x.Floor, x.RoomType, x.TeachingVenueNature, x.Equipment, x.AvailabilityStatus,
                     x.IsEnabled, x.SortOrder))
                 .ToListAsync(cancellationToken);
             return Ok(new PagedResult<ClassroomListItem>(
@@ -582,6 +582,7 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache) : Contr
                     x.RoomType,
                     x.TeachingVenueNature,
                     x.Equipment,
+                    x.AvailabilityStatus,
                     x.IsEnabled,
                     x.SortOrder))
                 .ToListAsync(token),
@@ -887,5 +888,6 @@ public sealed record ClassroomListItem(
     string RoomType,
     TeachingVenueNature TeachingVenueNature,
     string? Equipment,
+    ClassroomAvailabilityStatus AvailabilityStatus,
     bool IsEnabled,
     int SortOrder);

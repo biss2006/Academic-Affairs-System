@@ -50,6 +50,12 @@ const router = createRouter({
       meta: { public: true },
     },
     {
+      path: '/classroom-repairs/report/:classroomId',
+      name: 'classroom-repair-report',
+      component: () => import('../views/ClassroomRepairReportView.vue'),
+      meta: { public: true },
+    },
+    {
       path: '/',
       component: AdminLayout,
       children: [
@@ -226,6 +232,12 @@ const router = createRouter({
           path: 'classroom-reservations',
           name: 'classroom-reservations',
           component: () => import('../views/ClassroomReservationsView.vue'),
+        },
+        {
+          path: 'classroom-repairs',
+          name: 'classroom-repairs',
+          component: () => import('../views/ClassroomRepairsView.vue'),
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'MaintenanceAdmin', 'MaintenanceStaff'] },
         },
         {
           path: 'experiments',
