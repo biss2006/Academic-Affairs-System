@@ -82,10 +82,25 @@ public sealed class WarningCheckWorker(IServiceScopeFactory scopeFactory, ILogge
             if (generated.Count > 0)
             {
                 db.WarningRecords.AddRange(generated);
+                var studentInfos = await db.Students.Where(x => generated.Select(w => w.StudentId).Contains(x.Id))
+                    .Select(x => new { x.Id, x.UserId, x.Name, x.AdministrativeClassId }).ToListAsync(ct);
+                var counselorsByClass = await db.AdministrativeClasses
+                    .Where(x => studentInfos.Select(s => s.AdministrativeClassId).Contains(x.Id) && x.CounselorUserId != null)
+                    .Select(x => new { x.Id, CounselorUserId = x.CounselorUserId!.Value })
+                    .ToDictionaryAsync(x => x.Id, x => x.CounselorUserId, ct);
+                var studentsById = studentInfos.ToDictionary(x => x.Id);
+                db.AcademicRiskCases.AddRange(generated
+                    .Where(w => counselorsByClass.ContainsKey(studentsById[w.StudentId].AdministrativeClassId))
+                    .Select(w => new AcademicRiskCase
+                    {
+                        WarningRecord = w, StudentId = w.StudentId,
+                        AssignedCounselorUserId = counselorsByClass[studentsById[w.StudentId].AdministrativeClassId],
+                        FollowUpDueDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(7))
+                    }));
                 await db.SaveChangesAsync(ct);
                 foreach (var w in generated)
                 {
-                    var si = await db.Students.Where(x => x.Id == w.StudentId).Select(x => new { x.UserId, x.Name, x.AdministrativeClassId }).FirstAsync(ct);
+                    var si = studentsById[w.StudentId];
                     if (rule.NotifyStudent && si.UserId.HasValue)
                         await NotificationService.SendAsync(db, si.UserId.Value, "学业预警", w.Detail, "/warnings", ct, NotificationCategory.Warning);
                     if (rule.NotifyCounselor)

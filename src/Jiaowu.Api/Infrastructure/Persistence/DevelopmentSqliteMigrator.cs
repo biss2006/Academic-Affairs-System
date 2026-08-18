@@ -46,6 +46,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20260725_24_approval_tables";
     private const string AcademicWarningsMigration =
         "20260725_25_academic_warnings";
+    private const string AcademicRiskDispositionWorkflowMigration =
+        "20260818_academic_risk_disposition_workflow";
     private const string AcademicTermArchivingMigration =
         "20260726_27_academic_term_archiving";
     private const string CourseSelectionWaitlistMigration =
@@ -407,6 +409,14 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             AcademicWarningsMigration,
             warningRulesExist ? [] : AcademicWarningStatements,
+            cancellationToken);
+
+        var academicRiskCasesExist = await db.Database
+            .SqlQueryRaw<int>("SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'AcademicRiskCases'")
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            AcademicRiskDispositionWorkflowMigration,
+            academicRiskCasesExist ? [] : AcademicRiskDispositionWorkflowStatements,
             cancellationToken);
 
         var evaluationSetupsExist = await db.Database
@@ -3391,6 +3401,16 @@ public sealed class DevelopmentSqliteMigrator(
         """CREATE UNIQUE INDEX "IX_TeachingImprovementPlans_TeachingTaskId_TeacherId" ON "TeachingImprovementPlans" ("TeachingTaskId", "TeacherId");""",
         """CREATE TABLE "TeachingImprovementReviews" ("Id" TEXT NOT NULL, "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL, "TeachingImprovementPlanId" TEXT NOT NULL, "ReviewerUserId" TEXT NOT NULL, "IsApproved" INTEGER NOT NULL, "Comment" TEXT NOT NULL, "ReviewedAt" TEXT NOT NULL, CONSTRAINT "PK_TeachingImprovementReviews" PRIMARY KEY ("Id"), CONSTRAINT "FK_TeachingImprovementReviews_TeachingImprovementPlans_TeachingImprovementPlanId" FOREIGN KEY ("TeachingImprovementPlanId") REFERENCES "TeachingImprovementPlans" ("Id") ON DELETE CASCADE);""",
         """CREATE INDEX "IX_TeachingImprovementReviews_TeachingImprovementPlanId_ReviewedAt" ON "TeachingImprovementReviews" ("TeachingImprovementPlanId", "ReviewedAt");"""
+    ];
+
+    private static readonly string[] AcademicRiskDispositionWorkflowStatements =
+    [
+        """CREATE TABLE \"AcademicRiskCases\" (\"Id\" TEXT NOT NULL CONSTRAINT \"PK_AcademicRiskCases\" PRIMARY KEY, \"WarningRecordId\" TEXT NOT NULL, \"StudentId\" TEXT NOT NULL, \"AssignedCounselorUserId\" TEXT NOT NULL, \"Status\" INTEGER NOT NULL, \"FollowUpDueDate\" TEXT NOT NULL, \"ReviewDate\" TEXT NULL, \"TaskCompletedAt\" TEXT NULL, \"CreatedAt\" TEXT NOT NULL, \"UpdatedAt\" TEXT NOT NULL, CONSTRAINT \"FK_AcademicRiskCases_WarningRecords\" FOREIGN KEY (\"WarningRecordId\") REFERENCES \"WarningRecords\" (\"Id\") ON DELETE CASCADE, CONSTRAINT \"FK_AcademicRiskCases_Students\" FOREIGN KEY (\"StudentId\") REFERENCES \"Students\" (\"Id\") ON DELETE RESTRICT, CONSTRAINT \"FK_AcademicRiskCases_AspNetUsers\" FOREIGN KEY (\"AssignedCounselorUserId\") REFERENCES \"AspNetUsers\" (\"Id\") ON DELETE RESTRICT);""",
+        """CREATE UNIQUE INDEX \"IX_AcademicRiskCases_WarningRecordId\" ON \"AcademicRiskCases\" (\"WarningRecordId\");""",
+        """CREATE INDEX \"IX_AcademicRiskCases_AssignedCounselorUserId_Status_FollowUpDueDate\" ON \"AcademicRiskCases\" (\"AssignedCounselorUserId\", \"Status\", \"FollowUpDueDate\");""",
+        """CREATE INDEX \"IX_AcademicRiskCases_StudentId_Status\" ON \"AcademicRiskCases\" (\"StudentId\", \"Status\");""",
+        """CREATE TABLE \"AcademicRiskCaseEntries\" (\"Id\" TEXT NOT NULL CONSTRAINT \"PK_AcademicRiskCaseEntries\" PRIMARY KEY, \"AcademicRiskCaseId\" TEXT NOT NULL, \"Type\" INTEGER NOT NULL, \"Content\" TEXT NOT NULL, \"OccurredAt\" TEXT NOT NULL, \"RecordedByUserId\" TEXT NOT NULL, \"CreatedAt\" TEXT NOT NULL, \"UpdatedAt\" TEXT NOT NULL, CONSTRAINT \"FK_AcademicRiskCaseEntries_AcademicRiskCases\" FOREIGN KEY (\"AcademicRiskCaseId\") REFERENCES \"AcademicRiskCases\" (\"Id\") ON DELETE CASCADE, CONSTRAINT \"FK_AcademicRiskCaseEntries_AspNetUsers\" FOREIGN KEY (\"RecordedByUserId\") REFERENCES \"AspNetUsers\" (\"Id\") ON DELETE RESTRICT);""",
+        """CREATE INDEX \"IX_AcademicRiskCaseEntries_AcademicRiskCaseId_OccurredAt\" ON \"AcademicRiskCaseEntries\" (\"AcademicRiskCaseId\", \"OccurredAt\");"""
     ];
 
     private static readonly string[] CourseEquivalencyRulesAndWaitlistAuditStatements =

@@ -19,6 +19,89 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                 .HasAnnotation("ProductVersion", "10.0.11")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.AcademicRiskCase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AssignedCounselorUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("FollowUpDueDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("ReviewDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("TaskCompletedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("WarningRecordId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WarningRecordId")
+                        .IsUnique();
+
+                    b.HasIndex("StudentId", "Status");
+
+                    b.HasIndex("AssignedCounselorUserId", "Status", "FollowUpDueDate");
+
+                    b.ToTable("AcademicRiskCases");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.AcademicRiskCaseEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AcademicRiskCaseId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("RecordedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordedByUserId");
+
+                    b.HasIndex("AcademicRiskCaseId", "OccurredAt");
+
+                    b.ToTable("AcademicRiskCaseEntries");
+                });
+
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.AcademicTerm", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5682,6 +5765,52 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.AcademicRiskCase", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Identity.ApplicationUser", "AssignedCounselorUser")
+                        .WithMany()
+                        .HasForeignKey("AssignedCounselorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.WarningRecord", "WarningRecord")
+                        .WithOne("RiskCase")
+                        .HasForeignKey("Jiaowu.Api.Domain.Academic.AcademicRiskCase", "WarningRecordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AssignedCounselorUser");
+
+                    b.Navigation("Student");
+
+                    b.Navigation("WarningRecord");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.AcademicRiskCaseEntry", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.AcademicRiskCase", "AcademicRiskCase")
+                        .WithMany("Entries")
+                        .HasForeignKey("AcademicRiskCaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Identity.ApplicationUser", "RecordedByUser")
+                        .WithMany()
+                        .HasForeignKey("RecordedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AcademicRiskCase");
+
+                    b.Navigation("RecordedByUser");
+                });
+
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.AdministrativeClass", b =>
                 {
                     b.HasOne("Jiaowu.Api.Domain.Identity.ApplicationUser", "CounselorUser")
@@ -7461,6 +7590,11 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.AcademicRiskCase", b =>
+                {
+                    b.Navigation("Entries");
+                });
+
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.AdministrativeClass", b =>
                 {
                     b.Navigation("Students");
@@ -7673,6 +7807,11 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Navigation("AllowedClassrooms");
 
                     b.Navigation("AllowedExperimentClassrooms");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.WarningRecord", b =>
+                {
+                    b.Navigation("RiskCase");
                 });
 #pragma warning restore 612, 618
         }

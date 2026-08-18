@@ -127,6 +127,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<CourseEquivalencyRule> CourseEquivalencyRules => Set<CourseEquivalencyRule>();
     public DbSet<WarningRule> WarningRules => Set<WarningRule>();
     public DbSet<WarningRecord> WarningRecords => Set<WarningRecord>();
+    public DbSet<AcademicRiskCase> AcademicRiskCases => Set<AcademicRiskCase>();
+    public DbSet<AcademicRiskCaseEntry> AcademicRiskCaseEntries => Set<AcademicRiskCaseEntry>();
     public DbSet<EvaluationSetup> EvaluationSetups => Set<EvaluationSetup>();
     public DbSet<EvaluationDimension> EvaluationDimensions => Set<EvaluationDimension>();
     public DbSet<EvaluationRecord> EvaluationRecords => Set<EvaluationRecord>();
@@ -1486,6 +1488,24 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasIndex(x => x.Status);
             entity.HasOne(x => x.Student).WithMany()
                 .HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<AcademicRiskCase>(entity =>
+        {
+            entity.HasIndex(x => x.WarningRecordId).IsUnique();
+            entity.HasIndex(x => new { x.AssignedCounselorUserId, x.Status, x.FollowUpDueDate });
+            entity.HasIndex(x => new { x.StudentId, x.Status });
+            entity.HasOne(x => x.WarningRecord).WithOne(x => x.RiskCase)
+                .HasForeignKey<AcademicRiskCase>(x => x.WarningRecordId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.AssignedCounselorUser).WithMany().HasForeignKey(x => x.AssignedCounselorUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<AcademicRiskCaseEntry>(entity =>
+        {
+            entity.Property(x => x.Content).HasMaxLength(2000);
+            entity.HasIndex(x => new { x.AcademicRiskCaseId, x.OccurredAt });
+            entity.HasOne(x => x.AcademicRiskCase).WithMany(x => x.Entries)
+                .HasForeignKey(x => x.AcademicRiskCaseId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.RecordedByUser).WithMany().HasForeignKey(x => x.RecordedByUserId).OnDelete(DeleteBehavior.Restrict);
         });
 
         // ── Evaluation ──
