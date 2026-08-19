@@ -128,6 +128,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20260817_63_classroom_floor_accessibility";
     private const string CourseEquivalencyRulesAndWaitlistAuditMigration =
         "20260818_64_course_equivalency_rules_and_waitlist_audit";
+    private const string VenueDisplayAnnouncementsMigration =
+        "20260819_65_venue_display_announcements";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -920,6 +922,13 @@ public sealed class DevelopmentSqliteMigrator(
         if (!enrollmentColumns.Contains("WaitlistResolvedAt")) equivalencyStatements.Add(CourseEquivalencyRulesAndWaitlistAuditStatements[2]);
         if (!enrollmentColumns.Contains("WaitlistResolutionReason")) equivalencyStatements.Add(CourseEquivalencyRulesAndWaitlistAuditStatements[3]);
         await ApplyMigrationAsync(CourseEquivalencyRulesAndWaitlistAuditMigration, equivalencyStatements, cancellationToken);
+        var venueDisplayAnnouncementsExist = await db.Database
+            .SqlQueryRaw<int>("SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'VenueDisplayAnnouncements'")
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            VenueDisplayAnnouncementsMigration,
+            venueDisplayAnnouncementsExist ? [] : VenueDisplayAnnouncementStatements,
+            cancellationToken);
     }
 
     private async Task ApplyMigrationAsync(
@@ -3474,6 +3483,21 @@ public sealed class DevelopmentSqliteMigrator(
         "ALTER TABLE \"CourseSubstitutions\" ADD COLUMN \"CourseEquivalencyRuleId\" TEXT NULL;",
         "ALTER TABLE \"CourseEnrollments\" ADD COLUMN \"WaitlistResolvedAt\" TEXT NULL;",
         "ALTER TABLE \"CourseEnrollments\" ADD COLUMN \"WaitlistResolutionReason\" TEXT NULL;"
+    ];
+
+    private static readonly string[] VenueDisplayAnnouncementStatements =
+    [
+        """
+        CREATE TABLE "VenueDisplayAnnouncements" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_VenueDisplayAnnouncements" PRIMARY KEY,
+            "Title" TEXT NOT NULL, "Content" TEXT NOT NULL, "Scope" INTEGER NOT NULL,
+            "TargetId" TEXT NULL, "IsPublished" INTEGER NOT NULL, "IsPinned" INTEGER NOT NULL,
+            "IsUrgent" INTEGER NOT NULL, "Priority" INTEGER NOT NULL,
+            "StartsAt" TEXT NULL, "EndsAt" TEXT NULL, "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL
+        );
+        """,
+        "CREATE INDEX \"IX_VenueDisplayAnnouncements_IsPublished_StartsAt_EndsAt\" ON \"VenueDisplayAnnouncements\" (\"IsPublished\", \"StartsAt\", \"EndsAt\");",
+        "CREATE INDEX \"IX_VenueDisplayAnnouncements_Scope_TargetId_IsPublished\" ON \"VenueDisplayAnnouncements\" (\"Scope\", \"TargetId\", \"IsPublished\");"
     ];
 
     private static readonly string[] ReusableCourseGroupsStatements =

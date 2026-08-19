@@ -21,7 +21,7 @@ public sealed class VenueDisplaysController(
         var term = await CurrentTermAsync(cancellationToken);
         var classroom = await db.Classrooms.AsNoTracking()
             .Where(x => x.Id == classroomId && x.IsEnabled && x.Building!.IsEnabled)
-            .Select(x => new { x.Id, x.Name, x.Code, BuildingName = x.Building!.Name, CampusName = x.Building.Campus!.Name })
+            .Select(x => new { x.Id, x.Name, x.Code, x.BuildingId, CampusId = x.Building!.CampusId, BuildingName = x.Building.Name, CampusName = x.Building.Campus!.Name })
             .FirstOrDefaultAsync(cancellationToken);
         if (classroom is null) return NotFound();
         if (term is null) return Ok(new { Classroom = classroom, Today = DateOnly.FromDateTime(DateTime.Now), Entries = Array.Empty<object>() });
@@ -57,7 +57,8 @@ public sealed class VenueDisplaysController(
             .ToListAsync(cancellationToken);
         entries.AddRange(reservations);
         entries.Sort((left, right) => left.StartPeriod.CompareTo(right.StartPeriod));
-        return Ok(new { Classroom = classroom, Term = term.Name, Today = today, Week = week, Slots = sheet?.Slots ?? [], Entries = entries });
+        var announcements = await GetAnnouncementsAsync(classroom.CampusId, classroom.BuildingId, classroom.Id, cancellationToken);
+        return Ok(new { Classroom = classroom, Term = term.Name, Today = today, Week = week, Slots = sheet?.Slots ?? [], Entries = entries, Announcements = announcements });
     }
 
     [HttpGet("buildings/{buildingId:guid}")]
@@ -65,7 +66,7 @@ public sealed class VenueDisplaysController(
     {
         var term = await CurrentTermAsync(cancellationToken);
         var building = await db.Buildings.AsNoTracking().Where(x => x.Id == buildingId && x.IsEnabled)
-            .Select(x => new { x.Id, x.Name, x.Code, CampusName = x.Campus!.Name }).FirstOrDefaultAsync(cancellationToken);
+            .Select(x => new { x.Id, x.Name, x.Code, x.CampusId, CampusName = x.Campus!.Name }).FirstOrDefaultAsync(cancellationToken);
         if (building is null) return NotFound();
         if (term is null) return Ok(new { Building = building, Today = DateOnly.FromDateTime(DateTime.Now), Slots = Array.Empty<object>(), Rooms = Array.Empty<object>() });
 
@@ -74,10 +75,25 @@ public sealed class VenueDisplaysController(
             .OrderBy(x => x.PeriodNumber).Select(x => new { x.PeriodNumber, x.Name, x.StartsAt, x.EndsAt }).ToListAsync(cancellationToken);
         var rooms = await db.Classrooms.AsNoTracking().Where(x => x.BuildingId == buildingId && x.IsEnabled)
             .OrderBy(x => x.Code).Select(x => new { x.Id, x.Code, x.Name, x.Capacity }).ToListAsync(cancellationToken);
-        var occupied = new Dictionary<int, HashSet<Guid>>();
-        foreach (var slot in slots)
-            occupied[slot.PeriodNumber] = await availabilityService.GetOccupiedClassroomIdsAsync(term, today, slot.PeriodNumber, 1, null, cancellationToken);
-        return Ok(new { Building = building, Term = term.Name, Today = today, Slots = slots, Rooms = rooms.Select(room => new { room.Code, room.Name, room.Capacity, FreePeriods = slots.Where(slot => !occupied[slot.PeriodNumber].Contains(room.Id)).Select(slot => slot.PeriodNumber) }) });
+        var occupied = await availabilityService.GetOccupiedClassroomIdsByPeriodAsync(
+            term, today, slots.Select(slot => slot.PeriodNumber).ToArray(), cancellationToken);
+        var announcements = await GetAnnouncementsAsync(building.CampusId, building.Id, null, cancellationToken);
+        return Ok(new { Building = building, Term = term.Name, Today = today, Slots = slots, Rooms = rooms.Select(room => new { room.Code, room.Name, room.Capacity, FreePeriods = slots.Where(slot => !occupied[slot.PeriodNumber].Contains(room.Id)).Select(slot => slot.PeriodNumber) }), Announcements = announcements });
+    }
+
+    private Task<List<object>> GetAnnouncementsAsync(Guid campusId, Guid buildingId, Guid? classroomId, CancellationToken cancellationToken)
+    {
+        var now = DateTime.UtcNow;
+        return db.VenueDisplayAnnouncements.AsNoTracking()
+            .Where(x => x.IsPublished && (!x.StartsAt.HasValue || x.StartsAt <= now) && (!x.EndsAt.HasValue || x.EndsAt > now) &&
+                (x.Scope == VenueDisplayAnnouncementScope.School ||
+                 x.Scope == VenueDisplayAnnouncementScope.Campus && x.TargetId == campusId ||
+                 x.Scope == VenueDisplayAnnouncementScope.Building && x.TargetId == buildingId ||
+                 classroomId.HasValue && x.Scope == VenueDisplayAnnouncementScope.Classroom && x.TargetId == classroomId))
+            .OrderByDescending(x => x.IsPinned).ThenByDescending(x => x.IsUrgent).ThenByDescending(x => x.Priority).ThenByDescending(x => x.UpdatedAt)
+            .Take(8)
+            .Select(x => (object)new { x.Id, x.Title, x.Content, x.IsPinned, x.IsUrgent })
+            .ToListAsync(cancellationToken);
     }
 
     private Task<AcademicTerm?> CurrentTermAsync(CancellationToken cancellationToken) => db.AcademicTerms.AsNoTracking()

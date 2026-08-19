@@ -226,7 +226,7 @@ const router = createRouter({
           path: 'venue-displays',
           name: 'venue-displays',
           component: () => import('../views/VenueDisplaysView.vue'),
-          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'] },
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin'] },
         },
         {
           path: 'classroom-reservations',

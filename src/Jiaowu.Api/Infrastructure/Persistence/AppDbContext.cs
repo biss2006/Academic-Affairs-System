@@ -19,6 +19,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Classroom> Classrooms => Set<Classroom>();
     public DbSet<ClassroomEquipment> ClassroomEquipment => Set<ClassroomEquipment>();
     public DbSet<ClassroomRepairTicket> ClassroomRepairTickets => Set<ClassroomRepairTicket>();
+    public DbSet<VenueDisplayAnnouncement> VenueDisplayAnnouncements => Set<VenueDisplayAnnouncement>();
     public DbSet<AcademicTerm> AcademicTerms => Set<AcademicTerm>();
     public DbSet<AcademicCalendarEvent> AcademicCalendarEvents => Set<AcademicCalendarEvent>();
     public DbSet<Teacher> Teachers => Set<Teacher>();
@@ -1590,6 +1591,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .OnDelete(DeleteBehavior.SetNull);
             entity.HasOne(x => x.AssignedByUser).WithMany().HasForeignKey(x => x.AssignedByUserId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<VenueDisplayAnnouncement>(entity =>
+        {
+            entity.Property(x => x.Title).HasMaxLength(120);
+            entity.Property(x => x.Content).HasMaxLength(1000);
+            entity.HasIndex(x => new { x.IsPublished, x.StartsAt, x.EndsAt });
+            entity.HasIndex(x => new { x.Scope, x.TargetId, x.IsPublished });
         });
 
         builder.Entity<TeachingObservationEvaluation>(entity =>
