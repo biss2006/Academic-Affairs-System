@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Excel;
+using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -36,7 +37,7 @@ public sealed class UsersExcelController(
                 "教师或学生角色必须填写已存在且未关联其他账号的工号/学号。",
                 "状态填写“启用”或“停用”；整批校验失败时不会写入。"
             ]);
-        return File(bytes, ExcelWorkbookHelper.ContentType, "用户与权限导入模板.xlsx");
+        return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Template("用户与权限", ".xlsx"));
     }
 
     [HttpGet("export")]
@@ -63,7 +64,7 @@ public sealed class UsersExcelController(
         }
         var bytes = ExcelWorkbookHelper.Create("用户与权限", Headers, rows);
         return File(bytes, ExcelWorkbookHelper.ContentType,
-            $"用户与权限-{DateTime.Now:yyyyMMdd-HHmm}.xlsx");
+            DownloadFileName.Export("用户与权限", ".xlsx"));
     }
 
     [HttpPost("import")]

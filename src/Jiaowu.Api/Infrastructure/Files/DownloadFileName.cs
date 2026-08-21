@@ -1,0 +1,44 @@
+namespace Jiaowu.Api.Infrastructure.Files;
+
+/// <summary>
+/// Creates predictable, Windows-safe names for files the browser downloads.
+/// </summary>
+public static class DownloadFileName
+{
+    public static string Export(string title, string extension, params string?[] parts) =>
+        Build(title, extension, includeTimestamp: true, parts);
+
+    public static string Template(string title, string extension, params string?[] parts) =>
+        Build(title, extension, includeTimestamp: false, [.. parts, "导入模板"]);
+
+    public static string Document(string title, string extension, params string?[] parts) =>
+        Build(title, extension, includeTimestamp: false, parts);
+
+    private static string Build(
+        string title,
+        string extension,
+        bool includeTimestamp,
+        IReadOnlyCollection<string?> parts)
+    {
+        var segments = new List<string> { Clean(title) };
+        segments.AddRange(parts.Select(Clean).Where(value => value.Length > 0));
+        if (includeTimestamp)
+            segments.Add(DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+
+        var name = string.Join('-', segments.Where(value => value.Length > 0));
+        if (name.Length > 180) name = name[..180].TrimEnd('.', ' ');
+        return $"{name}{NormalizeExtension(extension)}";
+    }
+
+    private static string Clean(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+        var invalid = Path.GetInvalidFileNameChars();
+        var cleaned = new string(value.Trim().Select(character =>
+            invalid.Contains(character) ? '-' : character).ToArray());
+        return cleaned.Trim('.', ' ');
+    }
+
+    private static string NormalizeExtension(string extension) =>
+        extension.StartsWith('.') ? extension : $".{extension}";
+}

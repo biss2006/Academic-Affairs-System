@@ -6,6 +6,7 @@ using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.CourseSelection;
 using Jiaowu.Api.Infrastructure.Excel;
+using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.Graduation;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Teaching;
@@ -76,7 +77,7 @@ public sealed class CourseSelectionsController(
             "专业", "行政班", "年级", "修读状态", "修读类型", "选入时间", "退选时间", "免修审批"
         ], rows);
         return File(bytes, ExcelWorkbookHelper.ContentType,
-            $"修读课程名单-{DateTime.Now:yyyyMMdd-HHmm}.xlsx");
+            DownloadFileName.Export("修读课程名单", ".xlsx"));
     }
 
     [HttpGet("enrollments/students")]
@@ -137,7 +138,7 @@ public sealed class CourseSelectionsController(
             "学号", "姓名", "专业", "行政班", "年级", "修读课程", "在修学分"
         ], rows);
         return File(bytes, ExcelWorkbookHelper.ContentType,
-            $"学生修读汇总-{DateTime.Now:yyyyMMdd-HHmm}.xlsx");
+            DownloadFileName.Export("学生修读汇总", ".xlsx"));
     }
 
     [HttpGet("rounds")]
@@ -1864,7 +1865,7 @@ public sealed class CourseSelectionsController(
         return File(
             bytes,
             ExcelWorkbookHelper.ContentType,
-            $"教学班名单-{task.TaskNumber}.xlsx");
+            DownloadFileName.Export("教学班名单", ".xlsx", task.TaskNumber));
     }
 
     [HttpGet("offerings/{id:guid}/roster/export.xlsx")]
@@ -1920,7 +1921,7 @@ public sealed class CourseSelectionsController(
                 s.EnrolledAt.ToString("yyyy-MM-dd HH:mm")
             }).ToList<IReadOnlyList<object?>>());
         return File(bytes, ExcelWorkbookHelper.ContentType,
-            $"选课名单-{offering.TaskNumber}.xlsx");
+            DownloadFileName.Export("选课名单", ".xlsx", offering.TaskNumber));
     }
 
     private IQueryable<CourseSelectionOffering> ScopedOfferings()

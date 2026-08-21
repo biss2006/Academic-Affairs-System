@@ -4,6 +4,7 @@ using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Caching;
 using Jiaowu.Api.Infrastructure.Excel;
+using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.OfficialDocuments;
 using Jiaowu.Api.Infrastructure.Timetables;
@@ -356,7 +357,7 @@ public sealed class TimetablesController(
         return File(
             result.Content,
             "text/calendar; charset=utf-8",
-            $"{SafeFileName(user.DisplayName)}-个人教学日历.ics");
+            DownloadFileName.Export("个人教学日历", ".ics", user.DisplayName));
     }
 
     [HttpGet("calendar/{userId:guid}/{accessToken}.ics")]
@@ -510,15 +511,13 @@ public sealed class TimetablesController(
     private ActionResult ExcelFile(TimetableData result)
     {
         var bytes = TimetableExcelExporter.Create(result);
-        var fileName =
-            $"{SafeFileName(result.Subject.Name)}-{SafeFileName(result.Term.Name)}-课表.xlsx";
+        var fileName = DownloadFileName.Export("课表", ".xlsx", result.Subject.Name, result.Term.Name);
         return File(bytes, ExcelWorkbookHelper.ContentType, fileName);
     }
 
     private ActionResult PdfFile(TimetableData result)
     {
-        var fileName =
-            $"{SafeFileName(result.Subject.Name)}-{SafeFileName(result.Term.Name)}-课表.pdf";
+        var fileName = DownloadFileName.Export("课表", ".pdf", result.Subject.Name, result.Term.Name);
         return File(TimetablePdfExporter.Create(result, officialDocumentOptions.FontPath), "application/pdf", fileName);
     }
 

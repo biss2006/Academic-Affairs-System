@@ -5,6 +5,7 @@ using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Excel;
+using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -114,7 +115,8 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
         if (batch is null) return NotFound();
         var headers = HeadersFor(batch);
         var bytes = ExcelWorkbookHelper.Create("其他考试成绩导入", headers, [], ["第一行为表头，请勿修改；每行填写一名学生。", "学号用于自动匹配姓名、学院和班级，参加次数由系统自动计算。"]);
-        return File(bytes, ExcelWorkbookHelper.ContentType, $"其他考试成绩导入模板-{batch.ExamCode ?? batch.Name}.xlsx");
+        return File(bytes, ExcelWorkbookHelper.ContentType,
+            DownloadFileName.Template("其他考试成绩", ".xlsx", batch.ExamCode ?? batch.Name));
     }
 
     [HttpPost("batches/{id:guid}/import")]

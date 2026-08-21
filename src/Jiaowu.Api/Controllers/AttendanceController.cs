@@ -8,6 +8,7 @@ using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Excel;
+using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Teaching;
 using Microsoft.AspNetCore.Authorization;
@@ -566,7 +567,7 @@ public sealed class AttendanceController(
                 statusLabels.GetValueOrDefault(r.Status, "出勤"), r.Notes
             }).ToList<IReadOnlyList<object?>>());
         return File(bytes, ExcelWorkbookHelper.ContentType,
-            $"考勤表-{sheetData.TaskNumber}-{sheetData.AttendanceDate:yyyyMMdd}.xlsx");
+            DownloadFileName.Export("考勤表", ".xlsx", sheetData.TaskNumber, sheetData.AttendanceDate.ToString("yyyyMMdd")));
     }
 
     [HttpGet("tasks/{teachingTaskId:guid}/statistics")]
@@ -596,7 +597,7 @@ public sealed class AttendanceController(
         return File(
             bytes,
             ExcelWorkbookHelper.ContentType,
-            $"课程考勤统计-{statistics.Course.TaskNumber}.xlsx");
+            DownloadFileName.Export("课程考勤统计", ".xlsx", statistics.Course.TaskNumber));
     }
 
     [HttpPost("sheets/{id:guid}/submit")]

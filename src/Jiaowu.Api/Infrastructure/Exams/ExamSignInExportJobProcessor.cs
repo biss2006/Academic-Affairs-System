@@ -1,5 +1,6 @@
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.Teaching;
 using Microsoft.EntityFrameworkCore;
 
@@ -158,7 +159,7 @@ public sealed class ExamSignInExportJobProcessor(
             var bytes = ExamSignInWorkbookExporter.Create(data);
 
             job.Status = ExamSignInExportJobStatus.Succeeded;
-            job.FileName = $"考场签名单-{SanitizeFileName(plan.Name)}.xlsx";
+            job.FileName = DownloadFileName.Export("考场签名单", ".xlsx", plan.Name);
             job.FileBytes = bytes;
             job.FileSize = bytes.Length;
             job.CurrentStep = "生成完成";
