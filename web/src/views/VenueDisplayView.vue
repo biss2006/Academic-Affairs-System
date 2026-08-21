@@ -23,7 +23,7 @@ async function load() {
   if (loading) return
   loading = true
   try {
-    data.value = (await http.get(`/venue-displays/${type.value}s/${id.value}`)).data
+    data.value = (await http.get(`/venue-displays/${type.value}s/${id.value}`, { skipAuthSession: true })).data
     await nextTick()
     fitPage()
   } finally {
