@@ -5,7 +5,8 @@
       "namespace": "android_app",
       "package_name": "edu.mingxu.jiaowu",
       "sha256_cert_fingerprints": [
-        "F3:75:B5:0B:A6:DB:41:C3:24:A8:B4:99:22:39:A2:FF:AF:FA:A7:CE:05:42:A8:AC:38:19:03:18:5F:35:AD:39"
+        "F3:75:B5:0B:A6:DB:41:C3:24:A8:B4:99:22:39:A2:FF:AF:FA:A7:CE:05:42:A8:AC:38:19:03:18:5F:35:AD:39",
+        "F6:BC:84:9B:A6:12:5E:9E:0C:57:D4:B4:62:73:2B:A0:77:BE:28:C2:0E:0F:33:DB:D7:B9:8E:A9:1D:1F:68:EE"
       ]
     }
   }
