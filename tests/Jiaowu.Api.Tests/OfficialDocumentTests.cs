@@ -28,8 +28,9 @@ public sealed class OfficialDocumentTests
         string parameterName)
     {
         var constructor = Assert.Single(requestType.GetConstructors());
-        var parameter = Assert.Single(constructor.GetParameters()
-            .Where(x => x.Name == parameterName));
+        var parameter = Assert.Single(
+            constructor.GetParameters(),
+            x => x.Name == parameterName);
         Assert.NotEmpty(parameter.GetCustomAttributes(typeof(ValidationAttribute), false));
 
         var property = requestType.GetProperty(parameterName);
