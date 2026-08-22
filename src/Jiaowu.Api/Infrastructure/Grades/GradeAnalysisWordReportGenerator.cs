@@ -2,6 +2,7 @@ using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
 using Jiaowu.Api.Controllers;
+using Jiaowu.Api.Infrastructure.Pdf;
 using SkiaSharp;
 using A = DocumentFormat.OpenXml.Drawing;
 using DW = DocumentFormat.OpenXml.Drawing.Wordprocessing;
@@ -21,7 +22,8 @@ public static class GradeAnalysisWordReportGenerator
 
     public static byte[] Generate(
         GradeAnalyticsController.TeachingClassAnalysisReport report,
-        DateTime generatedAt)
+        DateTime generatedAt,
+        string? chineseFontPath = null)
     {
         ArgumentNullException.ThrowIfNull(report.Summary);
         using var stream = new MemoryStream();
@@ -39,7 +41,34 @@ public static class GradeAnalysisWordReportGenerator
             settingsPart.Settings.Save();
             AddStyles(mainPart);
             var headerFooterIds = AddHeaderAndFooter(mainPart);
-            BuildBody(mainPart, report, generatedAt, headerFooterIds);
+            BuildBody(mainPart, report, generatedAt, headerFooterIds, chineseFontPath);
+            mainPart.Document.Save();
+        }
+        return stream.ToArray();
+    }
+
+    public static byte[] Generate(
+        GradeAnalyticsController.CourseOverallAnalysisReport report,
+        DateTime generatedAt,
+        string? chineseFontPath = null)
+    {
+        ArgumentNullException.ThrowIfNull(report.Summary);
+        using var stream = new MemoryStream();
+        using (var document = WordprocessingDocument.Create(stream, WordprocessingDocumentType.Document, true))
+        {
+            document.PackageProperties.Title = $"{report.Summary.CourseName}科目总体成绩分析报告";
+            document.PackageProperties.Subject = "课程总体成绩统计与教学质量分析";
+            document.PackageProperties.Creator = "教务管理系统";
+            document.PackageProperties.Created = generatedAt;
+
+            var mainPart = document.AddMainDocumentPart();
+            mainPart.Document = new Document(new Body());
+            var settingsPart = mainPart.AddNewPart<DocumentSettingsPart>();
+            settingsPart.Settings = new Settings(new EvenAndOddHeaders());
+            settingsPart.Settings.Save();
+            AddStyles(mainPart);
+            var headerFooterIds = AddHeaderAndFooter(mainPart);
+            BuildCourseOverallBody(mainPart, report, generatedAt, headerFooterIds, chineseFontPath);
             mainPart.Document.Save();
         }
         return stream.ToArray();
@@ -49,7 +78,8 @@ public static class GradeAnalysisWordReportGenerator
         MainDocumentPart mainPart,
         GradeAnalyticsController.TeachingClassAnalysisReport report,
         DateTime generatedAt,
-        HeaderFooterIds headerFooterIds)
+        HeaderFooterIds headerFooterIds,
+        string? chineseFontPath)
     {
         var body = mainPart.Document?.Body
             ?? throw new InvalidOperationException("The report document body has not been initialized.");
@@ -57,14 +87,20 @@ public static class GradeAnalysisWordReportGenerator
 
         body.Append(Paragraph("成绩分析报告", 46, true, "000000", 0, 80));
         body.Append(Paragraph($"{report.CourseName} · {report.TaskName}", 28, false, Muted, 0, 220));
-        body.Append(MetadataTable([
+        var metadata = new List<(string Label, string Value)>
+        {
             ("课程", $"{report.CourseCode}  {report.CourseName}"),
             ("教学班", $"{report.TaskNumber}  {report.TaskName}"),
             ("学期", report.TermName),
             ("报告生成", generatedAt.ToString("yyyy-MM-dd HH:mm")),
             ("统计更新", summary.CalculatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")),
             ("统计对象", $"{summary.StudentCount} 份已发布有效成绩")
-        ]));
+        };
+        var administrativeClasses = report.PeerTeachingClasses
+            .FirstOrDefault(x => x.IsSelected)?.ClassNames;
+        if (!string.IsNullOrWhiteSpace(administrativeClasses))
+            metadata.Insert(2, ("行政班组成", administrativeClasses));
+        body.Append(MetadataTable(metadata));
 
         body.Append(Heading("一、分析摘要", 1));
         body.Append(Callout(BuildExecutiveSummary(report)));
@@ -72,7 +108,7 @@ public static class GradeAnalysisWordReportGenerator
 
         body.Append(Heading("二、分数段分布", 1));
         body.Append(Paragraph("图 1  当前教学班各分数段人数", 20, false, Muted, 80, 80));
-        body.Append(ImageParagraph(mainPart, DrawScoreBands(summary.ScoreBands), "分数段分布图", 6.3, 3.0));
+        body.Append(ImageParagraph(mainPart, DrawScoreBands(summary.ScoreBands, chineseFontPath), "分数段分布图", 6.3, 3.0));
         body.Append(DataTable(
             ["分数段", "下限", "上限", "人数", "占比"],
             summary.ScoreBands.Select(x => new[]
@@ -88,7 +124,7 @@ public static class GradeAnalysisWordReportGenerator
         body.Append(Heading("三、同课程教学班对比", 1));
         body.Append(Paragraph("图 2  同学期同课程各教学班平均分", 20, false, Muted, 80, 80));
         var peerChartHeight = Math.Clamp(1.45 + report.PeerTeachingClasses.Count * 0.32, 1.8, 3.35);
-        body.Append(ImageParagraph(mainPart, DrawPeerAverages(report.PeerTeachingClasses), "教学班平均分对比图", 6.3, peerChartHeight));
+        body.Append(ImageParagraph(mainPart, DrawPeerAverages(report.PeerTeachingClasses, chineseFontPath), "教学班平均分对比图", 6.3, peerChartHeight));
         body.Append(DataTable(
             ["教学班 / 教师", "人数", "平均分", "中位数", "标准差", "合格率", "优秀率"],
             report.PeerTeachingClasses.Select(x => new[]
@@ -116,7 +152,7 @@ public static class GradeAnalysisWordReportGenerator
 
         body.Append(Heading("五、历年成绩趋势", 1));
         body.Append(Paragraph("图 3  同课程全校与当前任课教师历年平均分", 20, false, Muted, 80, 80));
-        body.Append(ImageParagraph(mainPart, DrawHistory(report.History), "历年平均分趋势图", 6.3, 3.15));
+        body.Append(ImageParagraph(mainPart, DrawHistory(report.History, chineseFontPath), "历年平均分趋势图", 6.3, 3.15));
         body.Append(DataTable(
             ["学期", "全校人数", "全校平均", "全校合格率", "教师人数", "教师平均", "教师合格率"],
             report.History.Select(x => new[]
@@ -146,6 +182,100 @@ public static class GradeAnalysisWordReportGenerator
             new PageMargin { Top = 1440, Right = 1440, Bottom = 1440, Left = 1440, Header = 708, Footer = 708 }));
     }
 
+    private static void BuildCourseOverallBody(
+        MainDocumentPart mainPart,
+        GradeAnalyticsController.CourseOverallAnalysisReport report,
+        DateTime generatedAt,
+        HeaderFooterIds headerFooterIds,
+        string? chineseFontPath)
+    {
+        var body = mainPart.Document?.Body
+            ?? throw new InvalidOperationException("The report document body has not been initialized.");
+        var summary = report.Summary;
+
+        body.Append(Paragraph("科目总体成绩分析报告", 46, true, "000000", 0, 80));
+        body.Append(Paragraph($"{summary.CourseName} · {summary.CollegeName}", 28, false, Muted, 0, 220));
+        body.Append(MetadataTable([
+            ("课程", $"{summary.CourseCode}  {summary.CourseName}"),
+            ("开课学院", summary.CollegeName),
+            ("覆盖范围", $"{summary.TermCount} 个学期，{summary.TeachingClassCount} 个教学班"),
+            ("报告生成", generatedAt.ToString("yyyy-MM-dd HH:mm")),
+            ("统计更新", summary.CalculatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")),
+            ("统计对象", $"{summary.StudentCount} 份已发布有效成绩")
+        ]));
+
+        body.Append(Heading("一、分析摘要", 1));
+        body.Append(Callout(BuildCourseExecutiveSummary(report)));
+        body.Append(DataTable(
+            ["指标", "结果", "指标", "结果"],
+            [
+                ["最高分", Score(summary.HighestScore), "最低分", Score(summary.LowestScore)],
+                ["平均分", Score(summary.AverageScore), "合格率", Rate(summary.PassRate)],
+                ["合格人数", $"{summary.PassedCount} 人", "优秀率", Rate(summary.ExcellentRate)],
+                ["优秀人数", $"{summary.ExcellentCount} 人", "教学班数", $"{summary.TeachingClassCount} 个"],
+                ["覆盖学期", $"{summary.TermCount} 个", "有效成绩", $"{summary.StudentCount} 份"]
+            ],
+            [1800, 2880, 1800, 2880]));
+
+        body.Append(Heading("二、分数段分布", 1));
+        body.Append(Paragraph("图 1  全部纳入范围内的有效成绩分数段人数", 20, false, Muted, 80, 80));
+        body.Append(ImageParagraph(mainPart, DrawScoreBands(report.Distribution, chineseFontPath), "科目总体分数段分布图", 6.3, 3.0));
+        body.Append(DataTable(
+            ["分数段", "下限", "上限", "人数", "占比"],
+            report.Distribution.Select(x => new[]
+            {
+                x.Label, x.LowerBound.ToString("0.#"), x.UpperBound?.ToString("0.#") ?? "无上限",
+                x.StudentCount.ToString(), Percent(x.StudentCount, summary.StudentCount)
+            }),
+            [1800, 1500, 1500, 1500, 3060]));
+
+        body.Append(Heading("三、各学期成绩趋势", 1));
+        body.Append(DataTable(
+            ["学期", "教学班数", "人数", "平均分", "合格率", "优秀率"],
+            report.Terms.Select(x => new[]
+            {
+                x.TermName, x.TeachingClassCount.ToString(), x.StudentCount.ToString(),
+                Score(x.AverageScore), Rate(x.PassRate), Rate(x.ExcellentRate)
+            }),
+            [2460, 1200, 1050, 1500, 1575, 1575]));
+
+        body.Append(Heading("四、学生来源学院对比", 1));
+        body.Append(Paragraph("按学生所属学院汇总，用于识别不同学生来源群体的表现差异。", 22, false, Muted, 0, 100));
+        body.Append(DataTable(
+            ["学生来源学院", "人数", "平均分", "合格率", "优秀率"],
+            report.StudentOrigins.Select(x => new[]
+            {
+                x.CollegeName, x.StudentCount.ToString(), Score(x.AverageScore),
+                Rate(x.PassRate), Rate(x.ExcellentRate)
+            }),
+            [3600, 1200, 1500, 1530, 1530]));
+
+        body.Append(Heading("五、教学班横向比较", 1));
+        body.Append(DataTable(
+            ["学期 / 教学班", "任课教师", "人数", "平均分", "中位数", "标准差", "合格率", "优秀率"],
+            report.TeachingClasses.Select(x => new[]
+            {
+                $"{x.TermName}\n{x.TaskNumber}  {x.TaskName}", x.TeacherNames, x.StudentCount.ToString(),
+                Score(x.AverageScore), Score(x.MedianScore), x.StandardDeviation.ToString("0.00"),
+                Rate(x.PassRate), Rate(x.ExcellentRate)
+            }),
+            [2150, 1450, 720, 950, 950, 950, 1095, 1095]));
+
+        body.Append(Heading("六、统计口径与使用说明", 1));
+        body.Append(Paragraph("1. 本报告仅统计已正式发布且纳入课程成绩统计任务的有效成绩，不包含草稿、未发布成绩或学生逐人成绩明细。", 22, false, Ink, 0, 80));
+        body.Append(Paragraph("2. 合格率按成绩达到 60 分计算，优秀率按成绩达到 90 分计算；总体平均分、合格率和优秀率均按学生数加权汇总。", 22, false, Ink, 0, 80));
+        body.Append(Paragraph("3. 学生来源学院按学生所属学院划分；教学班比较按已纳入当前筛选范围的开课教学班列示。", 22, false, Ink, 0, 80));
+        body.Append(Paragraph("4. 统计结果用于教学诊断和质量改进，不应脱离样本量、课程难度、考核方式等背景作单一排名或评价。", 22, false, Ink, 0, 80));
+
+        body.Append(new SectionProperties(
+            new HeaderReference { Type = HeaderFooterValues.Default, Id = headerFooterIds.DefaultHeader },
+            new HeaderReference { Type = HeaderFooterValues.Even, Id = headerFooterIds.EvenHeader },
+            new FooterReference { Type = HeaderFooterValues.Default, Id = headerFooterIds.DefaultFooter },
+            new FooterReference { Type = HeaderFooterValues.Even, Id = headerFooterIds.EvenFooter },
+            new PageSize { Width = 12240, Height = 15840 },
+            new PageMargin { Top = 1440, Right = 1440, Bottom = 1440, Left = 1440, Header = 708, Footer = 708 }));
+    }
+
     private static string BuildExecutiveSummary(GradeAnalyticsController.TeachingClassAnalysisReport report)
     {
         var summary = report.Summary!;
@@ -159,6 +289,23 @@ public static class GradeAnalysisWordReportGenerator
         if (report.UniversityDelta is { } delta)
             parts.Add($"与本学期全校同课程相比，平均分{Direction(delta.AverageScoreDifference, "分")}，合格率{Direction(delta.PassRateDifference, "个百分点")}。 ");
         parts.Add($"成绩标准差为 {summary.StandardDeviation:0.00}，分数范围 {Score(summary.LowestScore)}–{Score(summary.HighestScore)}。建议结合分数段、同课程教学班和历年趋势综合研判。 ");
+        return string.Concat(parts);
+    }
+
+    private static string BuildCourseExecutiveSummary(GradeAnalyticsController.CourseOverallAnalysisReport report)
+    {
+        var summary = report.Summary;
+        var mainBand = report.Distribution.OrderByDescending(x => x.StudentCount).FirstOrDefault();
+        var latestTerm = report.Terms.LastOrDefault();
+        var parts = new List<string>
+        {
+            $"本课程共纳入 {summary.StudentCount} 份有效成绩，覆盖 {summary.TermCount} 个学期和 {summary.TeachingClassCount} 个教学班，平均分 {Score(summary.AverageScore)}，合格率 {Rate(summary.PassRate)}，优秀率 {Rate(summary.ExcellentRate)}。"
+        };
+        if (mainBand is not null)
+            parts.Add($"人数最多的分数段为 {mainBand.Label}，共 {mainBand.StudentCount} 人，占 {Percent(mainBand.StudentCount, summary.StudentCount)}。 ");
+        if (latestTerm is not null)
+            parts.Add($"最近纳入学期为 {latestTerm.TermName}，平均分 {Score(latestTerm.AverageScore)}，合格率 {Rate(latestTerm.PassRate)}。 ");
+        parts.Add($"成绩范围为 {Score(summary.LowestScore)}–{Score(summary.HighestScore)}；建议结合学期趋势、学生来源学院和教学班差异综合研判。 ");
         return string.Concat(parts);
     }
 
@@ -372,7 +519,9 @@ public static class GradeAnalysisWordReportGenerator
         return new Footer(footerParagraph);
     }
 
-    private static byte[] DrawScoreBands(IReadOnlyList<GradeAnalyticsController.ScoreBand> rows)
+    private static byte[] DrawScoreBands(
+        IReadOnlyList<GradeAnalyticsController.ScoreBand> rows,
+        string? chineseFontPath)
     {
         return DrawChart(1200, 540, (canvas, typeface) =>
         {
@@ -389,10 +538,12 @@ public static class GradeAnalysisWordReportGenerator
                 DrawText(canvas, typeface, rows[i].StudentCount.ToString(), x + barWidth / 2, 415 - height, 24, Ink, SKTextAlign.Center, true);
                 DrawText(canvas, typeface, rows[i].Label, x + barWidth / 2, 475, 18, Muted, SKTextAlign.Center);
             }
-        });
+        }, chineseFontPath);
     }
 
-    private static byte[] DrawPeerAverages(IReadOnlyList<GradeAnalyticsController.TeachingClassComparison> rows)
+    private static byte[] DrawPeerAverages(
+        IReadOnlyList<GradeAnalyticsController.TeachingClassComparison> rows,
+        string? chineseFontPath)
     {
         var visible = rows.Take(8).ToArray();
         var height = Math.Max(250, 120 + visible.Length * 62);
@@ -414,10 +565,12 @@ public static class GradeAnalysisWordReportGenerator
                 canvas.DrawRoundRect(new SKRect(280, y, 280 + value / 100 * 840, y + 34), 6, 6, fill);
                 DrawText(canvas, typeface, value.ToString("0.0"), 290 + value / 100 * 840, y + 27, 20, Ink, SKTextAlign.Left, true);
             }
-        });
+        }, chineseFontPath);
     }
 
-    private static byte[] DrawHistory(IReadOnlyList<GradeAnalyticsController.HistoricalComparison> rows)
+    private static byte[] DrawHistory(
+        IReadOnlyList<GradeAnalyticsController.HistoricalComparison> rows,
+        string? chineseFontPath)
     {
         return DrawChart(1200, 570, (canvas, typeface) =>
         {
@@ -441,15 +594,19 @@ public static class GradeAnalysisWordReportGenerator
             canvas.DrawLine(940, 520, 985, 520, gold);
             DrawText(canvas, typeface, "同课程全校", 815, 528, 20, Ink);
             DrawText(canvas, typeface, "当前任课教师", 995, 528, 20, Ink);
-        });
+        }, chineseFontPath);
     }
 
-    private static byte[] DrawChart(int width, int height, Action<SKCanvas, SKTypeface> draw)
+    private static byte[] DrawChart(
+        int width,
+        int height,
+        Action<SKCanvas, SKTypeface> draw,
+        string? chineseFontPath)
     {
         using var bitmap = new SKBitmap(width, height);
         using var canvas = new SKCanvas(bitmap);
         canvas.Clear(SKColors.White);
-        using var typeface = SKTypeface.FromFamilyName("Microsoft YaHei") ?? SKTypeface.Default;
+        using var typeface = PdfTypefaceResolver.ResolveChineseTypeface(chineseFontPath);
         draw(canvas, typeface);
         using var image = SKImage.FromBitmap(bitmap);
         using var data = image.Encode(SKEncodedImageFormat.Png, 92);
