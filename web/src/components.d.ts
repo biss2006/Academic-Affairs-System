@@ -14,6 +14,7 @@ declare module 'vue' {
     AcademicCalendarReminder: typeof import('./components/AcademicCalendarReminder.vue')['default']
     AppUpdateManagementPanel: typeof import('./components/AppUpdateManagementPanel.vue')['default']
     ChinesePostalCodeInput: typeof import('./components/ChinesePostalCodeInput.vue')['default']
+    CourseDiscussionPanel: typeof import('./components/CourseDiscussionPanel.vue')['default']
     ElAlert: typeof import('element-plus/es')['ElAlert']
     ElBadge: typeof import('element-plus/es')['ElBadge']
     ElButton: typeof import('element-plus/es')['ElButton']

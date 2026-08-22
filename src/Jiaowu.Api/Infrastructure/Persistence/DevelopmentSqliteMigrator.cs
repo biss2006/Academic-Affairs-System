@@ -130,6 +130,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20260818_64_course_equivalency_rules_and_waitlist_audit";
     private const string VenueDisplayAnnouncementsMigration =
         "20260819_65_venue_display_announcements";
+    private const string GradeAnalyticsCommentsMigration =
+        "20260822_66_grade_analytics_comments";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -928,6 +930,14 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             VenueDisplayAnnouncementsMigration,
             venueDisplayAnnouncementsExist ? [] : VenueDisplayAnnouncementStatements,
+            cancellationToken);
+        var gradeAnalyticsCommentsExist = await db.Database
+            .SqlQueryRaw<int>(
+                "SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'GradeAnalyticsComments'")
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            GradeAnalyticsCommentsMigration,
+            gradeAnalyticsCommentsExist ? [] : GradeAnalyticsCommentStatements,
             cancellationToken);
     }
 
@@ -3498,6 +3508,33 @@ public sealed class DevelopmentSqliteMigrator(
         """,
         "CREATE INDEX \"IX_VenueDisplayAnnouncements_IsPublished_StartsAt_EndsAt\" ON \"VenueDisplayAnnouncements\" (\"IsPublished\", \"StartsAt\", \"EndsAt\");",
         "CREATE INDEX \"IX_VenueDisplayAnnouncements_Scope_TargetId_IsPublished\" ON \"VenueDisplayAnnouncements\" (\"Scope\", \"TargetId\", \"IsPublished\");"
+    ];
+
+    private static readonly string[] GradeAnalyticsCommentStatements =
+    [
+        """
+        CREATE TABLE "GradeAnalyticsComments" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_GradeAnalyticsComments" PRIMARY KEY,
+            "CourseId" TEXT NOT NULL,
+            "ParentCommentId" TEXT NULL,
+            "AuthorUserId" TEXT NOT NULL,
+            "IsAnonymous" INTEGER NOT NULL,
+            "Content" TEXT NOT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_GradeAnalyticsComments_Courses_CourseId"
+                FOREIGN KEY ("CourseId") REFERENCES "Courses" ("Id") ON DELETE RESTRICT,
+            CONSTRAINT "FK_GradeAnalyticsComments_AspNetUsers_AuthorUserId"
+                FOREIGN KEY ("AuthorUserId") REFERENCES "AspNetUsers" ("Id") ON DELETE RESTRICT,
+            CONSTRAINT "FK_GradeAnalyticsComments_ParentCommentId"
+                FOREIGN KEY ("ParentCommentId") REFERENCES "GradeAnalyticsComments" ("Id") ON DELETE CASCADE
+        );
+        """,
+        "CREATE INDEX \"IX_GradeAnalyticsComments_CourseId_CreatedAt_Id\" ON \"GradeAnalyticsComments\" (\"CourseId\", \"CreatedAt\", \"Id\");",
+        "CREATE INDEX \"IX_GradeAnalyticsComments_ParentCommentId_CreatedAt_Id\" ON \"GradeAnalyticsComments\" (\"ParentCommentId\", \"CreatedAt\", \"Id\");",
+        """CREATE TABLE "GradeAnalyticsCommentReactions" ("Id" TEXT NOT NULL CONSTRAINT "PK_GradeAnalyticsCommentReactions" PRIMARY KEY, "CommentId" TEXT NOT NULL, "UserId" TEXT NOT NULL, "Type" INTEGER NOT NULL, "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL, CONSTRAINT "FK_GradeAnalyticsCommentReactions_CommentId" FOREIGN KEY ("CommentId") REFERENCES "GradeAnalyticsComments" ("Id") ON DELETE CASCADE, CONSTRAINT "FK_GradeAnalyticsCommentReactions_UserId" FOREIGN KEY ("UserId") REFERENCES "AspNetUsers" ("Id") ON DELETE RESTRICT);""",
+        "CREATE UNIQUE INDEX \"IX_GradeAnalyticsCommentReactions_CommentId_UserId_Type\" ON \"GradeAnalyticsCommentReactions\" (\"CommentId\", \"UserId\", \"Type\");",
+        "CREATE INDEX \"IX_GradeAnalyticsComments_AuthorUserId\" ON \"GradeAnalyticsComments\" (\"AuthorUserId\");"
     ];
 
     private static readonly string[] ReusableCourseGroupsStatements =

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { Download, Refresh, Search, Setting } from '@element-plus/icons-vue'
+import { Delete, Download, Refresh, Search, Setting } from '@element-plus/icons-vue'
 import * as echarts from 'echarts/core'
 import { BarChart, LineChart } from 'echarts/charts'
 import { AriaComponent, GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
@@ -57,6 +57,23 @@ interface CourseOverviewItem {
   calculatedAt: string
 }
 
+interface GradeAnalyticsComment {
+  id: string
+  content: string
+  isAnonymous: boolean
+  authorName: string
+  createdAt: string
+  canDelete: boolean
+  replyCount: number
+  likeCount: number
+  insightfulCount: number
+  agreeCount: number
+  hasLiked: boolean
+  hasInsightful: boolean
+  hasAgreed: boolean
+  replies?: GradeAnalyticsComment[]
+}
+
 const terms = ref<any[]>([])
 const colleges = ref<any[]>([])
 const auth = useAuthStore()
@@ -95,6 +112,17 @@ const schedule = reactive({
   lastRunAt: null as string | null,
   nextRunAt: null as string | null,
 })
+const comments = ref<GradeAnalyticsComment[]>([])
+const commentsLoading = ref(false)
+const commentSubmitting = ref(false)
+const commentContent = ref('')
+const commentAnonymous = ref(false)
+const commentsHasMore = ref(false)
+const commentsNextCursor = ref<{ createdAt: string; id: string }>()
+const replyDrafts = reactive<Record<string, string>>({})
+const replyAnonymous = reactive<Record<string, boolean>>({})
+const replyOpen = reactive<Record<string, boolean>>({})
+const replyLoading = reactive<Record<string, boolean>>({})
 
 const distributionElement = ref<HTMLElement>()
 const peerAverageElement = ref<HTMLElement>()
@@ -105,6 +133,12 @@ const charts: echarts.ECharts[] = []
 
 const summary = computed(() => report.value?.summary)
 const delta = computed(() => report.value?.universityDelta)
+const commentCourseId = computed(() => analysisMode.value === 'courses'
+  ? selectedCourse.value?.courseId
+  : report.value?.courseId)
+const commentCourseName = computed(() => analysisMode.value === 'courses'
+  ? selectedCourse.value?.courseName
+  : report.value?.courseName)
 const historyMetricMeta = computed(() => ({
   average: { label: '平均分', course: '同课程全校平均', instructor: '当前任课教师历年', suffix: ' 分' },
   passRate: { label: '合格率', course: '同课程全校合格率', instructor: '当前任课教师历年', suffix: '%' },
@@ -156,6 +190,7 @@ async function loadClasses(reset = false) {
     else {
       report.value = undefined
       disposeCharts()
+      await loadComments(true)
     }
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -182,7 +217,10 @@ async function loadCourses(reset = false) {
     courseTotal.value = data.total
     selectedCourse.value = courses.value.find(item => item.courseId === selectedCourse.value?.courseId) ?? courses.value[0]
     if (selectedCourse.value) await loadCourseReport(selectedCourse.value)
-    else courseReport.value = undefined
+    else {
+      courseReport.value = undefined
+      await loadComments(true)
+    }
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
@@ -198,6 +236,7 @@ async function loadCourseReport(item = selectedCourse.value) {
     courseReport.value = (await http.get(`/grade-analytics/courses/${item.courseId}`, {
       params: { academicTermId: termId.value },
     })).data
+    await loadComments(true)
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
@@ -248,6 +287,7 @@ async function loadReport(item = selected.value) {
   reportLoading.value = true
   try {
     report.value = (await http.get(`/grade-analytics/teaching-classes/${item.gradeSheetId}`)).data
+    await loadComments(true)
     await nextTick()
     drawCharts()
   } catch (error) {
@@ -321,6 +361,103 @@ async function exportWordReport() {
   } finally {
     exporting.value = false
   }
+}
+
+async function loadComments(reset = false) {
+  const courseId = commentCourseId.value
+  if (!courseId) {
+    comments.value = []
+    commentsHasMore.value = false
+    commentsNextCursor.value = undefined
+    return
+  }
+  if (reset) {
+    comments.value = []
+    commentsHasMore.value = false
+    commentsNextCursor.value = undefined
+  }
+  commentsLoading.value = true
+  try {
+    const data = (await http.get(`/grade-analytics/courses/${courseId}/comments`, {
+      params: reset || !commentsNextCursor.value ? undefined : {
+        beforeCreatedAt: commentsNextCursor.value.createdAt,
+        beforeId: commentsNextCursor.value.id,
+      },
+    })).data
+    comments.value.push(...data.items)
+    commentsHasMore.value = data.hasMore
+    commentsNextCursor.value = data.nextCursor ?? undefined
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  } finally {
+    commentsLoading.value = false
+  }
+}
+
+async function submitComment() {
+  const courseId = commentCourseId.value
+  if (!courseId) return
+  const content = commentContent.value.trim()
+  if (!content) {
+    ElMessage.warning('请先输入评论内容。')
+    return
+  }
+  commentSubmitting.value = true
+  try {
+    await http.post(`/grade-analytics/courses/${courseId}/comments`, { content, isAnonymous: commentAnonymous.value })
+    commentContent.value = ''
+    await loadComments(true)
+    ElMessage.success(commentAnonymous.value ? '匿名评论已发布。' : '实名评论已发布。')
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  } finally {
+    commentSubmitting.value = false
+  }
+}
+
+async function deleteComment(comment: GradeAnalyticsComment) {
+  try {
+    await ElMessageBox.confirm('删除后不能恢复，确定要删除这条评论吗？', '删除评论', { type: 'warning' })
+    await http.delete(`/grade-analytics/comments/${comment.id}`)
+    comments.value = comments.value.filter(item => item.id !== comment.id)
+    ElMessage.success('评论已删除。')
+  } catch (error) {
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
+  }
+}
+
+async function toggleReaction(comment: GradeAnalyticsComment, type: 'Like' | 'Insightful' | 'Agree') {
+  const courseId = commentCourseId.value
+  if (!courseId) return
+  try {
+    await http.post(`/grade-analytics/courses/${courseId}/comments/${comment.id}/reactions/${type}`)
+    await loadComments(true)
+  } catch (error) { ElMessage.error(apiErrorMessage(error)) }
+}
+
+async function toggleReplies(comment: GradeAnalyticsComment) {
+  replyOpen[comment.id] = !replyOpen[comment.id]
+  if (!replyOpen[comment.id] || comment.replies) return
+  const courseId = commentCourseId.value
+  if (!courseId) return
+  replyLoading[comment.id] = true
+  try { comment.replies = (await http.get(`/grade-analytics/courses/${courseId}/comments/${comment.id}/replies`)).data.items }
+  catch (error) { ElMessage.error(apiErrorMessage(error)) }
+  finally { replyLoading[comment.id] = false }
+}
+
+async function submitReply(comment: GradeAnalyticsComment) {
+  const courseId = commentCourseId.value
+  const content = replyDrafts[comment.id]?.trim()
+  if (!courseId || !content) return
+  try {
+    await http.post(`/grade-analytics/courses/${courseId}/comments/${comment.id}/replies`, { content, isAnonymous: replyAnonymous[comment.id] === true })
+    replyDrafts[comment.id] = ''
+    comment.replies = undefined
+    replyOpen[comment.id] = false
+    await toggleReplies(comment)
+    await loadComments(true)
+  } catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
 
 function baseGrid(left = 48, right = 24) {
@@ -714,6 +851,42 @@ onBeforeUnmount(() => {
         </template>
       </main>
     </section>
+
+    <section v-if="commentCourseId" class="analytics-comments" v-loading="commentsLoading">
+      <header>
+        <div>
+          <span>DISCUSSION</span>
+          <h3>{{ commentCourseName }} · 课程讨论</h3>
+          <p>评论仅属于当前课程。匿名评论会隐藏姓名，但系统仍保留作者以便本人删除和管理员处理。</p>
+        </div>
+        <el-button :icon="Refresh" circle aria-label="刷新评论" @click="loadComments(true)" />
+      </header>
+      <el-input v-model="commentContent" type="textarea" :rows="3" maxlength="1000" show-word-limit placeholder="分享对成绩趋势、教学改进或统计口径的看法" />
+      <div class="comment-compose-actions">
+        <el-checkbox v-model="commentAnonymous">匿名发布</el-checkbox>
+        <el-button type="primary" :loading="commentSubmitting" @click="submitComment">发布评论</el-button>
+      </div>
+      <el-empty v-if="!commentsLoading && !comments.length" :image-size="64" description="还没有评论，来说说你的看法吧" />
+      <ol v-else class="comment-list">
+        <li v-for="comment in comments" :key="comment.id">
+          <div class="comment-meta"><strong>{{ comment.authorName || '未命名用户' }}</strong><span v-if="comment.isAnonymous">匿名</span><time>{{ new Date(comment.createdAt).toLocaleString('zh-CN') }}</time></div>
+          <p>{{ comment.content }}</p>
+          <div class="comment-actions">
+            <el-button text size="small" :type="comment.hasLiked ? 'primary' : 'default'" @click="toggleReaction(comment, 'Like')">赞 {{ comment.likeCount }}</el-button>
+            <el-button text size="small" :type="comment.hasInsightful ? 'primary' : 'default'" @click="toggleReaction(comment, 'Insightful')">有启发 {{ comment.insightfulCount }}</el-button>
+            <el-button text size="small" :type="comment.hasAgreed ? 'primary' : 'default'" @click="toggleReaction(comment, 'Agree')">认同 {{ comment.agreeCount }}</el-button>
+            <el-button text size="small" @click="toggleReplies(comment)">回复{{ comment.replyCount ? ` (${comment.replyCount})` : '' }}</el-button>
+            <el-button v-if="comment.canDelete" text type="danger" size="small" :icon="Delete" @click="deleteComment(comment)">删除</el-button>
+          </div>
+          <div v-if="replyOpen[comment.id]" class="reply-panel" v-loading="replyLoading[comment.id]">
+            <ol v-if="comment.replies?.length" class="reply-list"><li v-for="reply in comment.replies" :key="reply.id"><div class="comment-meta"><strong>{{ reply.authorName }}</strong><span v-if="reply.isAnonymous">匿名</span><time>{{ new Date(reply.createdAt).toLocaleString('zh-CN') }}</time></div><p>{{ reply.content }}</p><el-button v-if="reply.canDelete" text type="danger" size="small" @click="deleteComment(reply)">删除</el-button></li></ol>
+            <el-input v-model="replyDrafts[comment.id]" type="textarea" :rows="2" maxlength="1000" show-word-limit placeholder="回复这条评论" />
+            <div class="reply-compose"><el-checkbox v-model="replyAnonymous[comment.id]">匿名回复</el-checkbox><el-button type="primary" size="small" @click="submitReply(comment)">回复</el-button></div>
+          </div>
+        </li>
+      </ol>
+      <div v-if="commentsHasMore" class="comment-load-more"><el-button :loading="commentsLoading" @click="loadComments()">加载更多评论</el-button></div>
+    </section>
   </div>
 </template>
 
@@ -777,6 +950,25 @@ onBeforeUnmount(() => {
 .detail-card h4 { margin: 0 0 14px; color: var(--ink); font-size: 15px; }
 .teaching-class-detail { margin-top: 18px; }
 .date-metric { font-size: 17px !important; }
+.analytics-comments { margin-top: 26px; padding: 22px; background: #fff; border: 1px solid var(--line); box-shadow: 0 10px 28px rgb(24 50 79 / 5%); }
+.analytics-comments > header { display: flex; justify-content: space-between; gap: 18px; margin-bottom: 16px; }
+.analytics-comments header span { color: #7b8797; font: 10px Consolas, monospace; letter-spacing: .08em; }
+.analytics-comments h3 { margin: 5px 0; color: var(--ink); font-size: 17px; }
+.analytics-comments header p { margin: 0; color: #667085; font-size: 12px; }
+.comment-compose-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.comment-list { display: grid; gap: 0; margin: 18px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.comment-list li { padding: 15px 0; border-bottom: 1px solid var(--line); }
+.comment-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: #667085; font-size: 12px; }
+.comment-meta strong { color: var(--ink); font-size: 13px; }
+.comment-meta span { padding: 2px 6px; color: #75511d; background: #fff6e7; border-radius: 10px; font-size: 10px; }
+.comment-meta time { margin-left: auto; }
+.comment-list p { margin: 9px 0 6px; color: #344054; white-space: pre-wrap; word-break: break-word; }
+.comment-actions, .reply-compose { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.reply-panel { margin-top: 12px; padding: 12px; background: #f7f9fc; border-left: 3px solid #ccd9e9; }
+.reply-list { display: grid; gap: 10px; margin: 0 0 12px; padding: 0; list-style: none; }
+.reply-list li { padding-bottom: 10px; }
+.reply-compose { justify-content: space-between; margin-top: 8px; }
+.comment-load-more { margin-top: 16px; text-align: center; }
 @media (max-width: 1180px) {
   .analytics-shell { grid-template-columns: 240px minmax(0, 1fr); }
   .chart-grid { grid-template-columns: 1fr; }
@@ -793,6 +985,7 @@ onBeforeUnmount(() => {
   .kpi-strip article:nth-child(2n) { border-right: 0; }
   .history-heading, .chart-card header { align-items: flex-start; flex-direction: column; }
   .chart-card header p { text-align: left; }
+  .analytics-comments { padding: 18px 14px; }
 }
 @media (max-width: 520px) {
   .report-heading { flex-direction: column; }

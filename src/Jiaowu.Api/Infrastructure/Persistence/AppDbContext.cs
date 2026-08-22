@@ -89,6 +89,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         Set<TeachingTaskGradeScoreBand>();
     public DbSet<CourseGradeStatisticsRefreshJob> CourseGradeStatisticsRefreshJobs =>
         Set<CourseGradeStatisticsRefreshJob>();
+    public DbSet<GradeAnalyticsComment> GradeAnalyticsComments =>
+        Set<GradeAnalyticsComment>();
+    public DbSet<GradeAnalyticsCommentReaction> GradeAnalyticsCommentReactions =>
+        Set<GradeAnalyticsCommentReaction>();
     public DbSet<StudentAcademicStatistic> StudentAcademicStatistics =>
         Set<StudentAcademicStatistic>();
     public DbSet<StudentAcademicTermStatistic> StudentAcademicTermStatistics =>
@@ -1599,6 +1603,28 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(x => x.Content).HasMaxLength(1000);
             entity.HasIndex(x => new { x.IsPublished, x.StartsAt, x.EndsAt });
             entity.HasIndex(x => new { x.Scope, x.TargetId, x.IsPublished });
+        });
+
+        builder.Entity<GradeAnalyticsComment>(entity =>
+        {
+            entity.Property(x => x.Content).HasMaxLength(1000);
+            entity.HasIndex(x => new { x.CourseId, x.CreatedAt, x.Id });
+            entity.HasIndex(x => new { x.ParentCommentId, x.CreatedAt, x.Id });
+            entity.HasIndex(x => x.AuthorUserId);
+            entity.HasOne<Course>().WithMany()
+                .HasForeignKey(x => x.CourseId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ApplicationUser>().WithMany()
+                .HasForeignKey(x => x.AuthorUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<GradeAnalyticsComment>().WithMany()
+                .HasForeignKey(x => x.ParentCommentId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<GradeAnalyticsCommentReaction>(entity =>
+        {
+            entity.HasIndex(x => new { x.CommentId, x.UserId, x.Type }).IsUnique();
+            entity.HasOne<GradeAnalyticsComment>().WithMany().HasForeignKey(x => x.CommentId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<TeachingObservationEvaluation>(entity =>

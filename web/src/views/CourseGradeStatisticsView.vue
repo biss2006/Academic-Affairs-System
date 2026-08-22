@@ -7,6 +7,7 @@ import { AriaComponent, GridComponent, LegendComponent, TooltipComponent } from 
 import { CanvasRenderer } from 'echarts/renderers'
 import { useRoute, useRouter } from 'vue-router'
 import http, { apiErrorMessage } from '../api/http'
+import CourseDiscussionPanel from '../components/CourseDiscussionPanel.vue'
 
 echarts.use([
   AriaComponent,
@@ -249,6 +250,7 @@ onBeforeUnmount(() => {
       </div>
       <div ref="comparisonChartElement" class="score-chart" />
     </section>
+    <CourseDiscussionPanel v-if="report && rows.length" :sheet-id="String(route.params.sheetId)" :course-name="report.courseName" />
   </div>
 </template>
 
