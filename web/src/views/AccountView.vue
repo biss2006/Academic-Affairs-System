@@ -190,7 +190,7 @@ onMounted(async () => {
 .card-title h2 { margin: 6px 0 0; color: #263445; font-size: 21px; }
 dl { margin: 6px 0 0; }
 dl > div { display: grid; grid-template-columns: 100px 1fr; gap: 18px; padding: 16px 0; border-bottom: 1px solid #f0f2f4; }
-dt { color: #7b8794; font-size: 13px; }
+dt { color: #627184; font-size: 13px; }
 dd { margin: 0; color: #263445; font-weight: 650; }
 .role-list { display: flex; flex-wrap: wrap; gap: 7px; }
 .sso-description { min-height: 54px; margin: 22px 0; color: #65717e; line-height: 1.7; }

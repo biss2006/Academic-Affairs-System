@@ -375,7 +375,7 @@ h2 {
 
 .page-heading p {
   margin-top: 8px;
-  color: #718096;
+  color: #5f6f83;
 }
 
 .query-card {
@@ -432,7 +432,7 @@ h2 {
 .result-heading span,
 .building-groups small,
 .room-item span {
-  color: #718096;
+  color: #5f6f83;
   font-size: 13px;
 }
 

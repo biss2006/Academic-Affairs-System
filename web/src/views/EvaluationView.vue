@@ -396,15 +396,15 @@ onMounted(async () => {
               <el-tag size="small">{{ evalScores[dim.id] ?? 0 }} / {{ dim.maxScore }} 分</el-tag>
             </div>
             <div style="display:flex;align-items:center;gap:8px">
-              <span style="font-size:12px;color:#909399">0</span>
+              <span style="font-size:12px;color:#5f6b7a">0</span>
               <el-slider v-model="evalScores[dim.id]" :max="dim.maxScore" :step="1" show-stops style="flex:1" />
-              <span style="font-size:12px;color:#909399">{{ dim.maxScore }}</span>
+              <span style="font-size:12px;color:#5f6b7a">{{ dim.maxScore }}</span>
             </div>
           </div>
           <el-divider />
           <div style="text-align:center">
             <span style="font-size:24px;font-weight:700;color:#409EFF">{{ evalTotal }}</span>
-            <span style="color:#909399"> / 100 分</span>
+            <span style="color:#5f6b7a"> / 100 分</span>
           </div>
         </template>
         <template #footer>
@@ -485,12 +485,12 @@ onMounted(async () => {
 .eval-task-info { display: flex; flex-direction: column; gap: 2px }
 .eval-task-info b { font-size: 15px }
 .eval-task-info span { font-size: 13px; color: #606266 }
-.eval-task-info small { font-size: 12px; color: #909399 }
+.eval-task-info small { font-size: 12px; color: #5f6b7a }
 
 .eval-header { text-align: center }
 .eval-header b { display: block; font-size: 16px }
 .eval-header span { color: #606266; font-size: 14px }
-.eval-header small { display: block; color: #909399; font-size: 12px }
+.eval-header small { display: block; color: #5f6b7a; font-size: 12px }
 
 .teacher-result-card {
   border: 1px solid #e4e7ed; border-radius: 8px; padding: 16px; margin-bottom: 12px;
@@ -498,16 +498,16 @@ onMounted(async () => {
 .result-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px }
 .result-header b { display: block; font-size: 16px }
 .result-header span { font-size: 13px; color: #606266 }
-.result-header small { display: block; font-size: 12px; color: #909399 }
+.result-header small { display: block; font-size: 12px; color: #5f6b7a }
 .result-total { text-align: right }
 .result-total span { font-size: 28px; font-weight: 700 }
-.result-total small { display: block; font-size: 12px; color: #909399 }
+.result-total small { display: block; font-size: 12px; color: #5f6b7a }
 
 .result-dims { display: flex; flex-direction: column; gap: 8px }
 .result-dim-item { display: flex; align-items: center }
 .result-dim-item > span { width: 80px; font-size: 13px; flex-shrink: 0 }
 .result-dim-item b { font-size: 14px; min-width: 60px; text-align: right }
-.result-dim-item b small { font-size: 11px; color: #909399; font-weight: 400 }
+.result-dim-item b small { font-size: 11px; color: #5f6b7a; font-weight: 400 }
 
 .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px }
 .closure-card { margin-top: 18px }

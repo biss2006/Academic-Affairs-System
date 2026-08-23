@@ -908,7 +908,7 @@ onBeforeUnmount(() => {
 .class-option > * { display: block; }
 .class-option strong { margin: 5px 0; color: var(--ink); font-size: 14px; }
 .class-option small { overflow: hidden; color: #667085; text-overflow: ellipsis; white-space: nowrap; }
-.course-code { color: #7b8797; font: 11px Consolas, monospace; }
+.course-code { color: #5e6e82; font: 11px Consolas, monospace; }
 .option-metrics { margin-top: 9px; color: #667085; font-size: 11px; }
 .option-metrics b { color: var(--blue); font: 700 13px Consolas, monospace; }
 .class-rail :deep(.el-pagination) { justify-content: center; padding: 14px 4px; }
@@ -937,7 +937,7 @@ onBeforeUnmount(() => {
 .chart-card { min-width: 0; padding: 20px 22px; background: #fff; border: 1px solid var(--line); box-shadow: 0 10px 28px rgb(24 50 79 / 5%); }
 .chart-card-wide { grid-column: 1 / -1; }
 .chart-card header { display: flex; min-width: 0; align-items: end; justify-content: space-between; gap: 18px; }
-.chart-card header span { color: #7b8797; font: 10px Consolas, monospace; letter-spacing: .08em; }
+.chart-card header span { color: #5e6e82; font: 10px Consolas, monospace; letter-spacing: .08em; }
 .chart-card h4 { margin: 5px 0 0; color: var(--ink); font-size: 16px; }
 .chart-card header p, .chart-caption { min-width: 0; margin: 0; color: #667085; font-size: 11px; text-align: right; }
 .chart-caption { margin-top: 9px; text-align: left; }
@@ -952,7 +952,7 @@ onBeforeUnmount(() => {
 .date-metric { font-size: 17px !important; }
 .analytics-comments { margin-top: 26px; padding: 22px; background: #fff; border: 1px solid var(--line); box-shadow: 0 10px 28px rgb(24 50 79 / 5%); }
 .analytics-comments > header { display: flex; justify-content: space-between; gap: 18px; margin-bottom: 16px; }
-.analytics-comments header span { color: #7b8797; font: 10px Consolas, monospace; letter-spacing: .08em; }
+.analytics-comments header span { color: #5e6e82; font: 10px Consolas, monospace; letter-spacing: .08em; }
 .analytics-comments h3 { margin: 5px 0; color: var(--ink); font-size: 17px; }
 .analytics-comments header p { margin: 0; color: #667085; font-size: 12px; }
 .comment-compose-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }

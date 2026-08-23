@@ -60,6 +60,10 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           cleanupOutdatedCaches: true,
+          // `skipWaiting()` only activates the new worker. Claiming existing
+          // clients is what fires `controllerchange` in pwa.ts and reloads the
+          // open page immediately after the user confirms the update.
+          clientsClaim: true,
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [

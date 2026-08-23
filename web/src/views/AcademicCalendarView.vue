@@ -777,10 +777,10 @@ onMounted(async () => {
 }
 .range-separator {
   padding: 0 8px;
-  color: #7b8794;
+  color: #627184;
 }
 .form-hint {
-  color: #718096;
+  color: #5f6f83;
   font-size: 13px;
 }
 .holiday-sync-intro {

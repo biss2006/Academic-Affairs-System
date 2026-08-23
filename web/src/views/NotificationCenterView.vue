@@ -1101,7 +1101,7 @@ onMounted(() => load())
 
 .message-main time,
 .sent-card time {
-  color: #94a3b8;
+  color: #62748a;
   font-size: 12px;
 }
 
@@ -1149,7 +1149,7 @@ onMounted(() => load())
   gap: 8px 18px;
   margin-top: auto;
   padding-top: 12px;
-  color: #94a3b8;
+  color: #62748a;
   font-size: 12px;
 }
 
@@ -1500,7 +1500,7 @@ onMounted(() => load())
   display: block;
   width: 100%;
   margin-top: 6px;
-  color: #94a3b8;
+  color: #62748a;
   line-height: 1.5;
 }
 
@@ -1511,7 +1511,7 @@ onMounted(() => load())
 }
 
 .task-option small {
-  color: #94a3b8;
+  color: #62748a;
 }
 
 .editor-form-item :deep(.el-form-item__content) {

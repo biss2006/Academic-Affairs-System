@@ -5,7 +5,7 @@
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   --ink: #182033;
-  --muted: #6d7689;
+  --muted: #59677a;
   --indigo: #233876;
   --indigo-deep: #152550;
   --teal: #087f73;
@@ -1530,6 +1530,9 @@ button { cursor: pointer; }
   --el-border-color: #dfe5ee;
   --el-text-color-primary: #182033;
   --el-text-color-regular: #4f5b6c;
+  --el-text-color-secondary: #5b687a;
+  --el-text-color-placeholder: #637184;
+  --el-text-color-disabled: #566577;
 }
 
 body {

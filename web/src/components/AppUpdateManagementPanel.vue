@@ -422,14 +422,14 @@ onMounted(loadReleases)
 }
 
 .update-heading span {
-  color: #74818a;
+  color: #5f6f7d;
   font-family: "Cascadia Mono", Consolas, monospace;
   font-size: 10px;
   letter-spacing: .09em;
 }
 
 .update-heading h3 { font-size: 17px; margin: 3px 0 4px; }
-.update-heading p { color: #66747e; font-size: 12px; margin: 0; }
+.update-heading p { color: #526273; font-size: 12px; margin: 0; }
 .heading-actions { display: flex; gap: 8px; }
 
 .update-rules {
@@ -443,7 +443,7 @@ onMounted(loadReleases)
 }
 
 .update-rules strong { color: #1f7468; font-size: 11px; }
-.update-rules span { color: #66747e; font-size: 11px; }
+.update-rules span { color: #526273; font-size: 11px; }
 .update-rules span::before { content: "·"; margin-right: 8px; }
 
 .update-filter {
@@ -457,11 +457,11 @@ onMounted(loadReleases)
 .file-name { display: block; font-family: "Cascadia Mono", Consolas, monospace; }
 .version { color: #1f7468; font-size: 13px; }
 .file-name { font-size: 11px; }
-small { color: #74818a; display: block; font-size: 10px; margin-top: 4px; }
+small { color: #5f6f7d; display: block; font-size: 10px; margin-top: 4px; }
 .active-label { color: #1f7468; font-size: 11px; font-weight: 700; }
 .el-table { margin-top: 12px; }
 .cursor-pager { align-items:center; display:flex; gap:10px; justify-content:flex-end; padding:16px 18px; }
-.cursor-pager span { color:#74818a; font-size:11px; }
+.cursor-pager span { color:#5f6f7d; font-size:11px; }
 .form-grid { display: grid; gap: 0 14px; grid-template-columns: 1fr 1fr; }
 .form-grid .el-select { width: 100%; }
 

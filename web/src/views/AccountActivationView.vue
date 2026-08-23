@@ -256,9 +256,9 @@ onMounted(async () => {
 .activation-form { margin-top: 24px; }
 .activation-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .activation-form :deep(.el-select) { width: 100%; }
-.password-rule { margin: -4px 0 18px; color: #738596; font-size: 12px; }
+.password-rule { margin: -4px 0 18px; color: #5d7185; font-size: 12px; }
 .activation-submit { width: 100%; }
-footer { margin-top: 22px; color: #718191; font-size: 13px; text-align: center; }
+footer { margin-top: 22px; color: #5e7084; font-size: 13px; text-align: center; }
 footer a { color: #176b87; font-weight: 700; text-decoration: none; }
 @media (max-width: 640px) {
   .activation-page { padding: 0 14px 28px; }
