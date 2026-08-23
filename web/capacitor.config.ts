@@ -9,9 +9,8 @@ const config: CapacitorConfig = {
     allowMixedContent: true,
   },
   plugins: {
-    CapacitorUpdater: {
+      CapacitorUpdater: {
       autoUpdate: 'off',
-      version: '1.0.0',
       appReadyTimeout: 10000,
       // A 30 MB OTA package can take longer than the plugin default on a
       // mobile network. Manual checking keeps the UI responsive while this
