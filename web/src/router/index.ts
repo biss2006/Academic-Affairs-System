@@ -234,6 +234,19 @@ const router = createRouter({
           component: () => import('../views/ClassroomReservationsView.vue'),
         },
         {
+          path: 'campus-registrations',
+          name: 'campus-registrations',
+          component: () => import('../views/CampusRegistrationsView.vue'),
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student'] },
+        },
+        {
+          path: 'campus-wallets',
+          name: 'campus-wallets',
+          component: () => import('../views/CampusWalletManagementView.vue'),
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'] },
+        },
+        { path: 'tuition', name: 'tuition', component: () => import('../views/TuitionView.vue'), meta: { roles: ['SuperAdmin','AcademicAdmin','Student'] } },
+        {
           path: 'classroom-repairs',
           name: 'classroom-repairs',
           component: () => import('../views/ClassroomRepairsView.vue'),

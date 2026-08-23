@@ -314,8 +314,6 @@ public sealed class MySqlMigrationTests
     }
 
     [Fact]
-<<<<<<< Updated upstream
-=======
     public void Campus_registration_migration_uses_mysql_safe_foreign_key_names()
     {
         using var db = new AppDbContext(CreateMySqlOptions());
@@ -343,7 +341,6 @@ public sealed class MySqlMigrationTests
     }
 
     [Fact]
->>>>>>> Stashed changes
     public void Application_mysql_connections_allow_migration_user_variables()
     {
         var normalized = MySqlConnectionStringPolicy.ForApplication(
