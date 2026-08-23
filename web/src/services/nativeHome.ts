@@ -180,7 +180,7 @@ export async function syncNativeWidgets(force = false) {
     const [timetableResult, examResult, notificationResult, attendanceResult] = await Promise.allSettled([
       http.get('/timetables/mine'),
       http.get('/exams/my-schedule'),
-      http.get('/notifications', { params: { page: 1, pageSize: 3, unreadOnly: true } }),
+      http.get('/notifications', { params: { pageSize: 3, unreadOnly: true } }),
       roles.includes('Student')
         ? http.get('/attendance/open-check-ins')
         : Promise.resolve({ data: [] }),
