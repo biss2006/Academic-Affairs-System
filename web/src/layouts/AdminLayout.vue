@@ -164,6 +164,15 @@ const navigationGroups = computed<NavigationGroup[]>(() => [
         label: hasAnyRole(['CollegeAdmin']) ? '教室借用审核' : '教室借用',
       },
       ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student']),
+        { path: '/campus-registrations', label: isStudent.value ? '校园报名与缴费' : '校园支付与报名' },
+      ),
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin']),
+        { path: '/campus-wallets', label: '学生余额管理' },
+      ),
+      ...whenVisible(hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'Student']), { path: '/tuition', label: isStudent.value ? '我的学费' : '学费管理' }),
+      ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'MaintenanceAdmin', 'MaintenanceStaff']),
         { path: '/classroom-repairs', label: '教室报修与维修' },
       ),
