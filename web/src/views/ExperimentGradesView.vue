@@ -1035,8 +1035,9 @@ onMounted(async () => {
 .workbench-head span { color: #5d7c89; font: 700 10px/1.3 Consolas, monospace; }
 .workbench-head h3 { margin: 5px 0; color: var(--grade-ink); font-size: 21px; }
 .workbench-head p { margin: 0; color: var(--muted); }
-.workbench-status { display: grid; justify-items: end; align-content: center; gap: 7px; }
-.workbench-status small { color: var(--muted); }
+.workbench-status { display: grid; justify-items: end; align-content: center; gap: 8px; }
+.workbench-status :deep(.el-tag) { font-weight: 700; letter-spacing: .02em; }
+.workbench-status small { color: #43596c; font-size: 12px; font-weight: 600; }
 .workbench-metrics { margin: 0 18px; display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid #d9e4e6; background: #fff; }
 .workbench-metrics div { padding: 12px 16px; display: grid; gap: 3px; border-right: 1px solid #e2e9eb; }
 .workbench-metrics div:last-child { border-right: 0; }
