@@ -28,7 +28,6 @@ const activeTab = ref<'inbox' | 'compose' | 'sent'>('inbox')
 const notifications = ref<any[]>([])
 const sentMessages = ref<any[]>([])
 const unreadCount = ref(0)
-const sentTotal = ref(0)
 const loading = ref(false)
 const markingAllRead = ref(false)
 const sending = ref(false)
@@ -39,7 +38,13 @@ const inboxCursors = ref<string[]>([])
 const nextInboxCursor = ref<string>()
 const inboxHasMore = ref(false)
 const sentPage = ref(1)
+const sentCursors = ref<string[]>([])
+const nextSentCursor = ref<string>()
+const sentHasMore = ref(false)
 const recipientPage = ref(1)
+const recipientCursors = ref<string[]>([])
+const nextRecipientCursor = ref<string>()
+const recipientHasMore = ref(false)
 const pageSize = 20
 const recipientPageSize = 30
 const unreadOnly = ref(false)
@@ -169,19 +174,38 @@ async function previousInboxPage() {
 }
 
 async function loadSent(reset = false) {
-  if (reset) sentPage.value = 1
+  if (reset) {
+    sentPage.value = 1
+    sentCursors.value = []
+    nextSentCursor.value = undefined
+  }
   loading.value = true
   try {
     const { data } = await http.get('/notifications/sent', {
-      params: { page: sentPage.value, pageSize },
+      params: { cursor: sentCursors.value.at(-1), pageSize },
     })
     sentMessages.value = data.items
-    sentTotal.value = data.total
+    sentHasMore.value = data.hasMore
+    nextSentCursor.value = data.nextCursor
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
     loading.value = false
   }
+}
+
+async function nextSentPage() {
+  if (!nextSentCursor.value || loading.value) return
+  sentCursors.value.push(nextSentCursor.value)
+  sentPage.value++
+  await loadSent()
+}
+
+async function previousSentPage() {
+  if (!sentCursors.value.length || loading.value) return
+  sentCursors.value.pop()
+  sentPage.value--
+  await loadSent()
 }
 
 async function loadComposer() {
@@ -206,14 +230,18 @@ function recipientParams() {
     administrativeClassId: recipientFilters.administrativeClassId || undefined,
     teachingTaskId: recipientFilters.teachingTaskId || undefined,
     keyword: recipientFilters.keyword.trim() || undefined,
-    page: recipientPage.value,
+    cursor: recipientCursors.value.at(-1),
     pageSize: recipientPageSize,
   }
 }
 
 async function loadRecipients(reset = false) {
   if (!isAdministratorComposer.value) return
-  if (reset) recipientPage.value = 1
+  if (reset) {
+    recipientPage.value = 1
+    recipientCursors.value = []
+    nextRecipientCursor.value = undefined
+  }
   recipientLoading.value = true
   try {
     const { data } = await http.get('/notifications/recipients', {
@@ -221,11 +249,27 @@ async function loadRecipients(reset = false) {
     })
     recipientItems.value = data.items
     recipientTotal.value = data.total
+    recipientHasMore.value = data.hasMore
+    nextRecipientCursor.value = data.nextCursor
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
     recipientLoading.value = false
   }
+}
+
+async function nextRecipientPage() {
+  if (!nextRecipientCursor.value || recipientLoading.value) return
+  recipientCursors.value.push(nextRecipientCursor.value)
+  recipientPage.value++
+  await loadRecipients()
+}
+
+async function previousRecipientPage() {
+  if (!recipientCursors.value.length || recipientLoading.value) return
+  recipientCursors.value.pop()
+  recipientPage.value--
+  await loadRecipients()
 }
 
 async function changeRecipientMode(value: 'Scope' | 'Filtered' | 'Selected') {
@@ -685,16 +729,11 @@ onMounted(() => load())
                   description="没有符合条件的可用账号"
                 />
               </div>
-              <el-pagination
-                v-if="recipientTotal > recipientPageSize"
-                v-model:current-page="recipientPage"
-                small
-                background
-                :page-size="recipientPageSize"
-                :total="recipientTotal"
-                layout="prev, pager, next"
-                @current-change="loadRecipients()"
-              />
+              <div v-if="recipientCursors.length || recipientHasMore" class="cursor-pager">
+                <el-button size="small" :disabled="!recipientCursors.length || recipientLoading" @click="previousRecipientPage">上一批</el-button>
+                <span>第 {{ recipientPage }} 批</span>
+                <el-button size="small" type="primary" :disabled="!recipientHasMore || recipientLoading" @click="nextRecipientPage">下一批</el-button>
+              </div>
             </div>
 
             <div
@@ -828,14 +867,14 @@ onMounted(() => load())
         <el-empty v-if="!loading && !sentMessages.length" description="还没有发送记录" />
       </section>
 
-      <div v-if="sentTotal > pageSize" class="message-pager">
-        <el-pagination
-          v-model:current-page="sentPage"
-          :page-size="pageSize"
-          :total="sentTotal"
-          layout="prev, pager, next, total"
-          @current-change="loadSent()"
-        />
+      <div v-if="sentCursors.length || sentHasMore" class="message-pager">
+        <el-button :disabled="!sentCursors.length || loading" @click="previousSentPage">
+          上一批
+        </el-button>
+        <span>第 {{ sentPage }} 批</span>
+        <el-button type="primary" :disabled="!sentHasMore || loading" @click="nextSentPage">
+          下一批
+        </el-button>
       </div>
     </template>
 

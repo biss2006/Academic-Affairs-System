@@ -213,7 +213,7 @@ public sealed class NotificationsController(
         Guid? administrativeClassId,
         Guid? teachingTaskId,
         string? keyword,
-        int page = 1,
+        string? cursor = null,
         int pageSize = 30,
         CancellationToken cancellationToken = default)
     {
@@ -241,17 +241,22 @@ public sealed class NotificationsController(
         if (filter.Role is not null && !SystemRoles.All.Contains(filter.Role))
             return ValidationProblem("所选身份类型无效。");
 
-        page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 10, 100);
+        if (!CursorToken.TryDecode<RecipientCursor>(cursor, out var after))
+            return BadRequest("收件人游标无效。");
         var source = ApplyRecipientFilter(
             ScopedRecipientQuery(scope, resolvedCollegeId),
             filter);
         var total = await source.CountAsync(cancellationToken);
+        if (after is not null)
+        {
+            source = source.Where(x => x.DisplayName.CompareTo(after.DisplayName) > 0 ||
+                x.DisplayName == after.DisplayName && x.Id.CompareTo(after.Id) > 0);
+        }
         var users = await source
             .OrderBy(x => x.DisplayName)
-            .ThenBy(x => x.UserName)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+            .ThenBy(x => x.Id)
+            .Take(pageSize + 1)
             .Select(user => new
             {
                 user.Id,
@@ -276,6 +281,8 @@ public sealed class NotificationsController(
                     .FirstOrDefault()
             })
             .ToListAsync(cancellationToken);
+        var hasMore = users.Count > pageSize;
+        users = users.Take(pageSize).ToList();
         var userIds = users.Select(x => x.Id).ToArray();
         var roleRows = await db.UserRoles.AsNoTracking()
             .Where(x => userIds.Contains(x.UserId))
@@ -295,6 +302,7 @@ public sealed class NotificationsController(
                 group => group.Key,
                 group => group.Select(x => x.RoleName).Distinct().ToArray());
 
+        var last = users.LastOrDefault();
         return Ok(new
         {
             Items = users.Select(user => new
@@ -308,10 +316,15 @@ public sealed class NotificationsController(
                 Roles = rolesByUser.GetValueOrDefault(user.Id, [])
             }),
             Total = total,
-            Page = page,
+            HasMore = hasMore,
+            NextCursor = hasMore && last is not null
+                ? CursorToken.Encode(new RecipientCursor(last.DisplayName, last.Id))
+                : null,
             PageSize = pageSize
         });
     }
+
+    private sealed record RecipientCursor(string DisplayName, Guid Id);
 
     [HttpPost("send")]
     [Authorize(Roles = Senders)]
@@ -485,20 +498,24 @@ public sealed class NotificationsController(
     [HttpGet("sent")]
     [Authorize(Roles = Senders)]
     public async Task<ActionResult> GetSent(
-        int page = 1,
+        string? cursor = null,
         int pageSize = 20,
         CancellationToken cancellationToken = default)
     {
-        page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
+        if (!CursorToken.TryDecode<NotificationCursor>(cursor, out var after))
+            return BadRequest("已发送消息游标无效。");
         var userId = currentUserDataScope.Current.UserId;
         var source = db.MessageDispatches.AsNoTracking()
             .Where(x => x.SenderUserId == userId);
-        var total = await source.CountAsync(cancellationToken);
-        var items = await source
-            .OrderByDescending(x => x.CreatedAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+        if (after is not null)
+        {
+            source = source.Where(x => x.CreatedAt < after.CreatedAt ||
+                x.CreatedAt == after.CreatedAt && x.Id.CompareTo(after.Id) < 0);
+        }
+        var rows = await source
+            .OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
+            .Take(pageSize + 1)
             .Select(x => new
             {
                 x.Id,
@@ -511,7 +528,18 @@ public sealed class NotificationsController(
                 x.CreatedAt
             })
             .ToListAsync(cancellationToken);
-        return Ok(new { Items = items, Total = total });
+        var hasMore = rows.Count > pageSize;
+        var items = rows.Take(pageSize).ToArray();
+        var last = items.LastOrDefault();
+        return Ok(new
+        {
+            Items = items,
+            HasMore = hasMore,
+            NextCursor = hasMore && last is not null
+                ? CursorToken.Encode(new NotificationCursor(last.CreatedAt, last.Id))
+                : null,
+            PageSize = pageSize
+        });
     }
 
     [HttpPost("{id:guid}/read")]
