@@ -68,6 +68,8 @@ export function apiErrorMessage(error: unknown) {
   if (!axios.isAxiosError(error)) return '操作失败，请稍后重试。'
   const status = error.response?.status
   const data = error.response?.data
+  const message = typeof data?.message === 'string' ? data.message.trim() : ''
+  if (message) return message
   if (data?.errors && typeof data.errors === 'object') {
     const validationMessage = Object.values(data.errors)
       .flat()
