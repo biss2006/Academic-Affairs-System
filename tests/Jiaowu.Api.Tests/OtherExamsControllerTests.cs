@@ -13,7 +13,7 @@ namespace Jiaowu.Api.Tests;
 public sealed class OtherExamsControllerTests
 {
     [Fact]
-    public async Task Batches_AreFilteredAndReturnedByPage()
+    public async Task Batches_AreFilteredAndReturnedByCursorPage()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
@@ -36,11 +36,13 @@ public sealed class OtherExamsControllerTests
 
         var controller = new OtherExamsController(db, new TestDataScope(Guid.NewGuid()));
         var result = Assert.IsType<OkObjectResult>(await controller.GetBatches(
-            keyword: "英语", status: OtherExamBatchStatus.Draft, page: 1,
+            keyword: "英语", status: OtherExamBatchStatus.Draft,
             pageSize: 10, ct: CancellationToken.None));
-        var page = Assert.IsType<PagedResult<object>>(result.Value);
+        var page = Assert.IsType<CursorPagedResult<object>>(result.Value);
         Assert.Equal(10, page.Total);
         Assert.Equal(10, page.Items.Count);
+        Assert.False(page.HasMore);
+        Assert.Null(page.NextCursor);
     }
 
     [Fact]

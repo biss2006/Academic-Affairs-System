@@ -5,7 +5,7 @@ import { apiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
 import http from '../api/http'
 import { isNativeApp } from '../auth/session'
-import { openSsoLogin } from '../services/nativeAppLinks'
+import { beginNativeSsoLogin, openSsoLogin } from '../services/nativeAppLinks'
 
 const route = useRoute()
 const router = useRouter()
@@ -34,9 +34,10 @@ async function startSso() {
   ssoLoading.value = true
   const apiBaseUrl = String(import.meta.env.VITE_API_BASE_URL ?? '/api').replace(/\/$/, '')
   const redirect = String(route.query.redirect ?? '/dashboard')
+  const nativeState = beginNativeSsoLogin()
   try {
     await openSsoLogin(
-      `${apiBaseUrl}/auth/sso/login?returnUrl=${encodeURIComponent(redirect)}&nativeApp=${isNativeApp()}`,
+      `${apiBaseUrl}/auth/sso/login?returnUrl=${encodeURIComponent(redirect)}&nativeApp=${isNativeApp()}${nativeState ? `&nativeState=${encodeURIComponent(nativeState)}` : ''}`,
     )
   } catch (error) {
     ssoLoading.value = false

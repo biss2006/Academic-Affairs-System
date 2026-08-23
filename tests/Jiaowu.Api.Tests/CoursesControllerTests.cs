@@ -52,8 +52,9 @@ public sealed class CoursesControllerTests
         var result = await controller.Get(cancellationToken: CancellationToken.None);
 
         var ok = Assert.IsType<OkObjectResult>(result.Result);
-        var page = Assert.IsType<PagedResult<object>>(ok.Value);
+        var page = Assert.IsType<CursorPagedResult<object>>(ok.Value);
         Assert.Equal(1, page.Total);
+        Assert.False(page.HasMore);
         var items = JsonSerializer.Serialize(page.Items);
         Assert.Contains("OWN-001", items);
         Assert.DoesNotContain("OTHER-001", items);
@@ -174,8 +175,9 @@ public sealed class CoursesControllerTests
         var result = await controller.Get(cancellationToken: CancellationToken.None);
 
         var ok = Assert.IsType<OkObjectResult>(result.Result);
-        var page = Assert.IsType<PagedResult<object>>(ok.Value);
+        var page = Assert.IsType<CursorPagedResult<object>>(ok.Value);
         Assert.Equal(1, page.Total);
+        Assert.False(page.HasMore);
         Assert.Contains("CS102", JsonSerializer.Serialize(page.Items));
     }
 

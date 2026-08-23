@@ -27,6 +27,7 @@ public sealed class SsoController(
 {
     private const string BindingIntentProperty = "sso-binding-intent";
     private const string NativeAppProperty = "sso-native-app";
+    private const string NativeAppStateProperty = "sso-native-app-state";
     private readonly SsoOptions _options = options.Value;
 
     [AllowAnonymous]
@@ -44,6 +45,7 @@ public sealed class SsoController(
         [FromQuery] string? returnUrl = null,
         [FromQuery] string? bindingIntent = null,
         [FromQuery] bool nativeApp = false,
+        [FromQuery] string? nativeState = null,
         CancellationToken cancellationToken = default)
     {
         if (!_options.Enabled)
@@ -52,7 +54,12 @@ public sealed class SsoController(
         var safeReturnUrl = NormalizeReturnUrl(returnUrl);
         var properties = new AuthenticationProperties();
         if (nativeApp)
+        {
+            if (!IsValidNativeState(nativeState))
+                return SsoProblem("原生应用登录校验已失效，请返回应用重新发起登录。", StatusCodes.Status400BadRequest);
             properties.Items[NativeAppProperty] = bool.TrueString;
+            properties.Items[NativeAppStateProperty] = nativeState!;
+        }
         if (!string.IsNullOrWhiteSpace(bindingIntent))
         {
             var targetUserId = await cache.GetStringAsync(
@@ -116,6 +123,10 @@ public sealed class SsoController(
                         externalProperties.Items.TryGetValue(NativeAppProperty, out var nativeAppValue) &&
                         bool.TryParse(nativeAppValue, out var isNativeApp) &&
                         isNativeApp;
+        var nativeState = authentication.Properties is { } nativeProperties &&
+                          nativeProperties.Items.TryGetValue(NativeAppStateProperty, out var storedNativeState)
+            ? storedNativeState
+            : null;
         if (!string.IsNullOrWhiteSpace(bindingIntent))
         {
             var targetUserId = await cache.GetStringAsync(
@@ -165,7 +176,7 @@ public sealed class SsoController(
                 subject;
             await cache.SetStringAsync(
                 BindingCacheKey(bindingCode),
-                JsonSerializer.Serialize(new SsoBindingTicket(subject, externalUserName)),
+                JsonSerializer.Serialize(new SsoBindingTicket(subject, externalUserName, nativeState)),
                 new DistributedCacheEntryOptions
                 {
                     AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5)
@@ -190,7 +201,7 @@ public sealed class SsoController(
             RandomNumberGenerator.GetBytes(32));
         await cache.SetStringAsync(
             ExchangeCacheKey(exchangeCode),
-            user.Id.ToString("D"),
+            JsonSerializer.Serialize(new SsoExchangeTicket(user.Id, nativeState)),
             new DistributedCacheEntryOptions
             {
                 AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(2)
@@ -215,14 +226,25 @@ public sealed class SsoController(
             return SsoProblem("统一身份认证尚未启用。", StatusCodes.Status404NotFound);
 
         var cacheKey = ExchangeCacheKey(request.Code);
-        var userId = await cache.GetStringAsync(cacheKey, cancellationToken);
-        if (userId is null)
+        var ticketJson = await cache.GetStringAsync(cacheKey, cancellationToken);
+        SsoExchangeTicket? ticket;
+        try
+        {
+            ticket = ticketJson is null
+                ? null
+                : JsonSerializer.Deserialize<SsoExchangeTicket>(ticketJson);
+        }
+        catch (JsonException)
+        {
+            ticket = null;
+        }
+        if (ticket is null || !NativeStateMatches(ticket.NativeState, request.NativeState))
             return SsoProblem(
                 "统一身份认证结果已失效，请重新登录。",
                 StatusCodes.Status401Unauthorized);
 
         await cache.RemoveAsync(cacheKey, cancellationToken);
-        var user = await userManager.FindByIdAsync(userId);
+        var user = await userManager.FindByIdAsync(ticket.UserId.ToString("D"));
         if (user is null || !user.IsEnabled || await userManager.IsLockedOutAsync(user))
             return SsoProblem(
                 "本地账号不存在、已停用或已锁定。",
@@ -269,7 +291,7 @@ public sealed class SsoController(
             return SsoProblem("统一身份认证尚未启用。", StatusCodes.Status404NotFound);
 
         var ticket = await ReadBindingTicketAsync(request.Code, cancellationToken);
-        if (ticket is null)
+        if (ticket is null || !NativeStateMatches(ticket.NativeState, request.NativeState))
             return SsoProblem(
                 "账户绑定请求已失效，请重新使用统一身份认证登录。",
                 StatusCodes.Status401Unauthorized);
@@ -353,7 +375,8 @@ public sealed class SsoController(
     [HttpPost("prepare-binding")]
     public async Task<ActionResult<SsoBindingStartResponse>> PrepareBinding(
         CancellationToken cancellationToken,
-        [FromQuery] bool nativeApp = false)
+        [FromQuery] bool nativeApp = false,
+        [FromQuery] string? nativeState = null)
     {
         if (!_options.Enabled)
             return SsoProblem("统一身份认证尚未启用。", StatusCodes.Status404NotFound);
@@ -383,7 +406,8 @@ public sealed class SsoController(
             {
                 returnUrl = "/account",
                 bindingIntent = intentCode,
-                nativeApp
+                nativeApp,
+                nativeState
             })!;
         return new SsoBindingStartResponse(loginUrl);
     }
@@ -427,19 +451,25 @@ public sealed class SsoController(
             ? returnUrl
             : "/dashboard";
 
-    private string BuildFrontendUrl(string path, bool requireAbsoluteUrl = false)
+    private string BuildFrontendUrl(string path, bool nativeApp = false)
     {
-        if (requireAbsoluteUrl && string.IsNullOrWhiteSpace(_options.FrontendBaseUrl))
-        {
-            throw new InvalidOperationException(
-                "原生单点登录需要配置 Sso:FrontendBaseUrl 为已验证的 HTTPS 地址。");
-        }
-
-        return
-        string.IsNullOrWhiteSpace(_options.FrontendBaseUrl)
+        if (nativeApp)
+            return "mingxu://open" + path;
+        return string.IsNullOrWhiteSpace(_options.FrontendBaseUrl)
             ? path
             : _options.FrontendBaseUrl.TrimEnd('/') + path;
     }
+
+    private static bool IsValidNativeState(string? value) =>
+        !string.IsNullOrWhiteSpace(value) && value.Length is >= 32 and <= 200;
+
+    private static bool NativeStateMatches(string? expected, string? actual) =>
+        expected is null
+            ? string.IsNullOrWhiteSpace(actual)
+            : IsValidNativeState(actual) &&
+              CryptographicOperations.FixedTimeEquals(
+                  System.Text.Encoding.UTF8.GetBytes(expected),
+                  System.Text.Encoding.UTF8.GetBytes(actual!));
 
     private RedirectResult RedirectToFrontendError(
         string error,
@@ -543,7 +573,8 @@ public sealed record SsoSettingsResponse(
 
 public sealed record SsoExchangeRequest(
     [Required, MinLength(20), MaxLength(200)] string Code,
-    bool IsNativeApp = false);
+    bool IsNativeApp = false,
+    string? NativeState = null);
 
 public sealed record SsoBindingInfoResponse(
     string ProviderDisplayName,
@@ -553,9 +584,14 @@ public sealed record SsoBindRequest(
     [Required, MinLength(20), MaxLength(200)] string Code,
     [Required, MaxLength(100)] string UserName,
     [Required, MaxLength(100)] string Password,
-    bool IsNativeApp = false);
+    bool IsNativeApp = false,
+    string? NativeState = null);
 
-internal sealed record SsoBindingTicket(string Subject, string ExternalUserName);
+internal sealed record SsoBindingTicket(
+    string Subject,
+    string ExternalUserName,
+    string? NativeState = null);
+internal sealed record SsoExchangeTicket(Guid UserId, string? NativeState);
 
 public sealed record SsoAccountResponse(
     bool Enabled,
