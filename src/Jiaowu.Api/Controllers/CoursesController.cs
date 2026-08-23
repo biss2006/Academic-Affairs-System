@@ -25,8 +25,8 @@ public sealed class CoursesController(
         SystemRoles.CollegeAdmin;
 
     [HttpGet]
-    public async Task<ActionResult<PagedResult<object>>> Get(
-        int page = 1,
+    public async Task<ActionResult<CursorPagedResult<object>>> Get(
+        string? cursor = null,
         int pageSize = 20,
         string? keyword = null,
         Guid? collegeId = null,
@@ -35,8 +35,9 @@ public sealed class CoursesController(
         bool? isEnabled = null,
         CancellationToken cancellationToken = default)
     {
-        page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 10, 100);
+        if (!CursorToken.TryDecode<CourseCursor>(cursor, out var after))
+            return BadRequest("课程游标无效。");
         var scope = currentUserDataScope.Current;
         var canManageAll = scope.IsInRole(SystemRoles.SuperAdmin) ||
                            scope.IsInRole(SystemRoles.AcademicAdmin);
@@ -61,11 +62,18 @@ public sealed class CoursesController(
         }
 
         var total = await source.CountAsync(cancellationToken);
-        var items = await source
+        if (after is not null)
+        {
+            source = source.Where(x => x.SortOrder > after.SortOrder ||
+                x.SortOrder == after.SortOrder &&
+                (x.Code.CompareTo(after.Code) > 0 ||
+                 x.Code == after.Code && x.Id.CompareTo(after.Id) > 0));
+        }
+        var rows = await source
             .OrderBy(x => x.SortOrder)
             .ThenBy(x => x.Code)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+            .ThenBy(x => x.Id)
+            .Take(pageSize + 1)
             .Select(x => new
             {
                 x.Id,
@@ -106,9 +114,16 @@ public sealed class CoursesController(
                      x.Nature == CourseNature.Practice)
             })
             .ToListAsync(cancellationToken);
-
-        return Ok(new PagedResult<object>(items, total, page, pageSize));
+        var hasMore = rows.Count > pageSize;
+        var items = rows.Take(pageSize).ToArray();
+        var last = items.LastOrDefault();
+        return Ok(new CursorPagedResult<object>(items.Cast<object>().ToArray(),
+            hasMore && last is not null
+                ? CursorToken.Encode(new CourseCursor(last.SortOrder, last.Code, last.Id)) : null,
+            hasMore, pageSize, total));
     }
+
+    private sealed record CourseCursor(int SortOrder, string Code, Guid Id);
 
     [HttpGet("options")]
     public async Task<ActionResult<object>> GetOptions(

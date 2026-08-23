@@ -20,6 +20,9 @@ const keyword = ref('')
 const progressFilter = ref('')
 const resultPage = ref(1)
 const resultPageSize = 20
+const resultCursors = ref<string[]>([])
+const nextResultCursor = ref<string>()
+const resultHasMore = ref(false)
 const resultRequestId = ref(0)
 let filterTimer: ReturnType<typeof setTimeout> | undefined
 const batchForm = reactive({
@@ -80,6 +83,8 @@ async function load() {
 }
 async function selectBatch(id: string) {
   resultPage.value = 1
+  resultCursors.value = []
+  nextResultCursor.value = undefined
   await loadBatch(id)
 }
 async function loadBatch(id = selected.value?.id) {
@@ -89,18 +94,34 @@ async function loadBatch(id = selected.value?.id) {
   try {
     const response = await http.get(`/graduation-clearance/batches/${id}`, {
       params: {
-        page: resultPage.value,
+        cursor: resultCursors.value.at(-1),
         pageSize: resultPageSize,
         keyword: keyword.value.trim() || undefined,
         progress: progressFilter.value || undefined,
       },
     })
-    if (requestId === resultRequestId.value) selected.value = response.data
+    if (requestId === resultRequestId.value) {
+      selected.value = response.data
+      resultHasMore.value = response.data.students.hasMore
+      nextResultCursor.value = response.data.students.nextCursor
+    }
   } catch (error) {
     if (requestId === resultRequestId.value) ElMessage.error(apiErrorMessage(error))
   } finally {
     if (requestId === resultRequestId.value) loading.value = false
   }
+}
+async function nextResultPage() {
+  if (!nextResultCursor.value || loading.value) return
+  resultCursors.value.push(nextResultCursor.value)
+  resultPage.value += 1
+  await loadBatch()
+}
+async function previousResultPage() {
+  if (!resultCursors.value.length || loading.value) return
+  resultCursors.value.pop()
+  resultPage.value -= 1
+  await loadBatch()
 }
 function addItem() {
   batchForm.items.push({
@@ -167,6 +188,8 @@ async function closeBatch() {
 
 watch([keyword, progressFilter], () => {
   resultPage.value = 1
+  resultCursors.value = []
+  nextResultCursor.value = undefined
   if (filterTimer) clearTimeout(filterTimer)
   filterTimer = setTimeout(() => loadBatch(), 300)
 })
@@ -250,14 +273,11 @@ onMounted(load)
             </div>
           </article>
           <el-empty v-if="!studentItems.length" description="没有符合筛选条件的离校办理记录" />
-          <el-pagination
-            v-if="studentTotal > resultPageSize"
-            v-model:current-page="resultPage"
-            :page-size="resultPageSize"
-            :total="studentTotal"
-            layout="total, prev, pager, next"
-            @current-change="loadBatch()"
-          />
+          <div v-if="resultCursors.length || resultHasMore" class="cursor-pager">
+            <el-button size="small" :disabled="!resultCursors.length || loading" @click="previousResultPage">上一批</el-button>
+            <span>第 {{ resultPage }} 批，共 {{ studentTotal }} 人</span>
+            <el-button size="small" type="primary" :disabled="!resultHasMore || loading" @click="nextResultPage">下一批</el-button>
+          </div>
         </div>
       </section>
       <el-empty v-else v-loading="loading" description="尚未建立毕业离校批次" />

@@ -28,12 +28,12 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
         OtherExamMetricKind? metricKind = null,
         DateOnly? examDateFrom = null,
         DateOnly? examDateTo = null,
-        int page = 1,
+        string? cursor = null,
         int pageSize = 20,
         CancellationToken ct = default)
     {
-        page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 10, 100);
+        if (!CursorToken.TryDecode<OtherExamBatchCursor>(cursor, out var after)) return BadRequest("无效的游标。");
         var source = db.OtherExamBatches.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(keyword))
         {
@@ -48,11 +48,22 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
         if (examDateFrom.HasValue) source = source.Where(x => x.ExamDate >= examDateFrom.Value);
         if (examDateTo.HasValue) source = source.Where(x => x.ExamDate <= examDateTo.Value);
         var total = await source.CountAsync(ct);
-        var items = await source.OrderByDescending(x => x.ExamDate).ThenByDescending(x => x.CreatedAt)
-        .Skip((page - 1) * pageSize).Take(pageSize)
-        .Select(x => new { x.Id, x.ExamCode, x.Name, x.Organizer, x.ExamDate, x.MetricKind, x.MaxScore, x.LevelOptions, x.Status, x.PublicationCount, x.PublishedAt, ResultCount = x.Results.Count })
+        if (after is not null)
+        {
+            source = source.Where(x => x.ExamDate < after.ExamDate ||
+                (x.ExamDate == after.ExamDate && (x.CreatedAt < after.CreatedAt ||
+                    (x.CreatedAt == after.CreatedAt && x.Id.CompareTo(after.Id) < 0))));
+        }
+        var rows = await source.OrderByDescending(x => x.ExamDate).ThenByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
+        .Take(pageSize + 1)
+        .Select(x => new { x.Id, x.ExamCode, x.Name, x.Organizer, x.ExamDate, x.CreatedAt, x.MetricKind, x.MaxScore, x.LevelOptions, x.Status, x.PublicationCount, x.PublishedAt, ResultCount = x.Results.Count })
         .ToListAsync(ct);
-        return Ok(new PagedResult<object>(items, total, page, pageSize));
+        var hasMore = rows.Count > pageSize;
+        var items = rows.Take(pageSize).ToArray();
+        var last = items.LastOrDefault();
+        return Ok(new CursorPagedResult<object>(items, hasMore && last is not null
+            ? CursorToken.Encode(new OtherExamBatchCursor(last.ExamDate, last.CreatedAt, last.Id)) : null,
+            hasMore, pageSize, total));
     }
 
     [HttpPost("batches")]
@@ -275,3 +286,4 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
 public sealed record CreateOtherExamRequest([Required] string ExamCode, [Required] string Name, DateOnly ExamDate, OtherExamMetricKind MetricKind, decimal? MaxScore, string? LevelOptions, string? Organizer);
 public sealed record ReplaceOtherExamResultsRequest(List<OtherExamResultRequest> Results);
 public sealed record OtherExamResultRequest([Required] string StudentNumber, decimal? Score, string? Level, bool? IsPassed, string? Notes);
+public sealed record OtherExamBatchCursor(DateOnly ExamDate, DateTime CreatedAt, Guid Id);

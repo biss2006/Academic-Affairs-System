@@ -9,6 +9,9 @@ const auth = useAuthStore()
 const loading = ref(false)
 const rows = ref<any[]>([])
 const total = ref(0)
+const cursors = ref<string[]>([])
+const nextCursor = ref<string>()
+const hasMore = ref(false)
 const colleges = ref<any[]>([])
 const categories = ref<any[]>([])
 const courseOptions = ref<any[]>([])
@@ -100,9 +103,9 @@ function resetForm(row?: any) {
 async function load() {
   loading.value = true
   try {
-    const { data } = await http.get('/courses', {
+    const response = await http.get('/courses', {
       params: {
-        page: query.page,
+        cursor: cursors.value.at(-1),
         pageSize: query.pageSize,
         keyword: query.keyword || undefined,
         collegeId: query.collegeId,
@@ -111,13 +114,36 @@ async function load() {
         isEnabled: query.isEnabled,
       },
     })
+    const { data } = response
     rows.value = data.items
-    total.value = data.total
+    total.value = Number(data.total ?? 0)
+    hasMore.value = data.hasMore
+    nextCursor.value = data.nextCursor
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
     loading.value = false
   }
+}
+
+async function nextPage() {
+  if (!nextCursor.value || loading.value) return
+  cursors.value.push(nextCursor.value)
+  query.page++
+  await load()
+}
+
+async function previousPage() {
+  if (!cursors.value.length || loading.value) return
+  cursors.value.pop()
+  query.page--
+  await load()
+}
+
+function resetCursor() {
+  query.page = 1
+  cursors.value = []
+  nextCursor.value = undefined
 }
 
 async function resetFilters() {
@@ -129,6 +155,7 @@ async function resetFilters() {
     nature: undefined,
     isEnabled: undefined,
   })
+  resetCursor()
   await load()
 }
 
@@ -177,7 +204,7 @@ async function handleImport(event: Event) {
     ElMessage.success(
       `导入完成：新增 ${data.created} 门，更新 ${data.updated} 门，共处理 ${data.total} 门。`,
     )
-    query.page = 1
+    resetCursor()
     await load()
     courseOptions.value = (await http.get('/courses/options')).data
   } catch (error) {
@@ -284,7 +311,7 @@ onMounted(async () => {
           :prefix-icon="Search"
           clearable
           placeholder="搜索课程编码、中英文名称"
-          @keyup.enter="query.page = 1; load()"
+          @keyup.enter="resetCursor(); load()"
         />
         <el-select
           v-model="query.collegeId"
@@ -304,7 +331,7 @@ onMounted(async () => {
           <el-option label="启用" :value="true" />
           <el-option label="停用" :value="false" />
         </el-select>
-        <el-button type="primary" @click="query.page = 1; load()">查询</el-button>
+        <el-button type="primary" @click="resetCursor(); load()">查询</el-button>
         <el-button :icon="Refresh" @click="resetFilters">重置</el-button>
       </div>
       <div class="table-toolbar">
@@ -378,13 +405,11 @@ onMounted(async () => {
       </el-table>
       <div class="pagination-bar">
         <span>共 {{ total }} 门</span>
-        <el-pagination
-          v-model:current-page="query.page"
-          :page-size="query.pageSize"
-          :total="total"
-          layout="prev, pager, next"
-          @current-change="load"
-        />
+        <div v-if="cursors.length || hasMore" class="cursor-pager">
+          <el-button :disabled="!cursors.length || loading" @click="previousPage">上一批</el-button>
+          <span>第 {{ query.page }} 批</span>
+          <el-button type="primary" :disabled="!hasMore || loading" @click="nextPage">下一批</el-button>
+        </div>
       </div>
     </section>
 

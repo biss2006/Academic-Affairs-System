@@ -9,6 +9,9 @@ const loading = ref(false)
 const detailLoading = ref(false)
 const plans = ref<any[]>([])
 const total = ref(0)
+const cursors = ref<string[]>([])
+const nextCursor = ref<string>()
+const hasMore = ref(false)
 const selected = ref<any | null>(null)
 const colleges = ref<any[]>([])
 const majors = ref<any[]>([])
@@ -126,11 +129,15 @@ async function loadPlans(keepSelection = true) {
     const { data } = await http.get('/curriculum-plans', {
       params: {
         ...query,
+        page: undefined,
+        cursor: cursors.value.at(-1),
         keyword: query.keyword || undefined,
       },
     })
     plans.value = data.items
     total.value = data.total
+    hasMore.value = data.hasMore
+    nextCursor.value = data.nextCursor
     const targetId = keepSelection && selected.value
       ? selected.value.id
       : plans.value[0]?.id
@@ -144,6 +151,26 @@ async function loadPlans(keepSelection = true) {
   } finally {
     loading.value = false
   }
+}
+
+async function nextPage() {
+  if (!nextCursor.value || loading.value) return
+  cursors.value.push(nextCursor.value)
+  query.page++
+  await loadPlans(false)
+}
+
+async function previousPage() {
+  if (!cursors.value.length || loading.value) return
+  cursors.value.pop()
+  query.page--
+  await loadPlans(false)
+}
+
+function resetCursor() {
+  query.page = 1
+  cursors.value = []
+  nextCursor.value = undefined
 }
 
 async function loadDetail(id: string) {
@@ -257,6 +284,7 @@ function resetFilters() {
     effectiveGrade: undefined,
     status: undefined,
   })
+  resetCursor()
   loadPlans(false)
 }
 
@@ -507,7 +535,7 @@ onMounted(async () => {
     </section>
 
     <section class="curriculum-filter">
-      <el-input v-model="query.keyword" :prefix-icon="Search" clearable placeholder="搜索方案、版本或专业" @keyup.enter="query.page = 1; loadPlans(false)" />
+      <el-input v-model="query.keyword" :prefix-icon="Search" clearable placeholder="搜索方案、版本或专业" @keyup.enter="resetCursor(); loadPlans(false)" />
       <el-select
         v-model="query.effectiveGrade"
         clearable
@@ -530,7 +558,7 @@ onMounted(async () => {
       <el-select v-model="query.status" clearable placeholder="全部状态">
         <el-option v-for="(label, value) in statusLabels" :key="value" :label="label" :value="value" />
       </el-select>
-      <el-button type="primary" @click="query.page = 1; loadPlans(false)">查询</el-button>
+      <el-button type="primary" @click="resetCursor(); loadPlans(false)">查询</el-button>
       <el-button :icon="Refresh" @click="resetFilters">重置</el-button>
     </section>
 
@@ -551,7 +579,7 @@ onMounted(async () => {
         <el-empty v-if="!loading && plans.length === 0" description="暂无培养方案" :image-size="70" />
         <div class="plan-pagination">
           <span>共 {{ total }} 版</span>
-          <el-pagination v-model:current-page="query.page" :page-size="query.pageSize" :total="total" layout="prev, next" @current-change="loadPlans(false)" />
+          <div v-if="cursors.length || hasMore" class="cursor-pager"><el-button size="small" :disabled="!cursors.length || loading" @click="previousPage">上一批</el-button><span>第 {{ query.page }} 批</span><el-button size="small" type="primary" :disabled="!hasMore || loading" @click="nextPage">下一批</el-button></div>
         </div>
       </aside>
 

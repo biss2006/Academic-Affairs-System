@@ -18,6 +18,9 @@ const reviewTarget = ref<any | null>(null)
 const keyword = ref('')
 const conclusionFilter = ref('')
 const resultPage = ref(1)
+const resultCursors = ref<string[]>([])
+const nextResultCursor = ref<string>()
+const resultHasMore = ref(false)
 const resultPageSize = 20
 const resultRequestId = ref(0)
 let filterTimer: ReturnType<typeof setTimeout> | undefined
@@ -61,6 +64,8 @@ async function load() {
 }
 async function selectBatch(id: string) {
   resultPage.value = 1
+  resultCursors.value = []
+  nextResultCursor.value = undefined
   await loadBatch(id)
 }
 async function loadBatch(id = selected.value?.id) {
@@ -70,19 +75,26 @@ async function loadBatch(id = selected.value?.id) {
   try {
     const response = await http.get(`/degree-awards/batches/${id}`, {
       params: {
-        page: resultPage.value,
+        cursor: resultCursors.value.at(-1),
         pageSize: resultPageSize,
         keyword: keyword.value.trim() || undefined,
         conclusion: conclusionFilter.value || undefined,
       },
     })
     if (requestId === resultRequestId.value) selected.value = response.data
+    if (requestId === resultRequestId.value) {
+      resultHasMore.value = response.data.results.hasMore
+      nextResultCursor.value = response.data.results.nextCursor
+    }
   } catch (error) {
     if (requestId === resultRequestId.value) ElMessage.error(apiErrorMessage(error))
   } finally {
     if (requestId === resultRequestId.value) loading.value = false
   }
 }
+
+async function nextResultPage() { if (nextResultCursor.value && !loading.value) { resultCursors.value.push(nextResultCursor.value); resultPage.value++; await loadBatch() } }
+async function previousResultPage() { if (resultCursors.value.length && !loading.value) { resultCursors.value.pop(); resultPage.value--; await loadBatch() } }
 async function createBatch() {
   try {
     const response = await http.post('/degree-awards/batches', batchForm)
@@ -140,6 +152,8 @@ async function publish() {
 
 watch([keyword, conclusionFilter], () => {
   resultPage.value = 1
+  resultCursors.value = []
+  nextResultCursor.value = undefined
   if (filterTimer) clearTimeout(filterTimer)
   filterTimer = setTimeout(() => loadBatch(), 300)
 })
@@ -211,14 +225,7 @@ onMounted(load)
             <el-button v-if="selected.status === 'Draft'" link type="primary" @click="openReview(row)">人工复核</el-button>
           </article>
           <el-empty v-if="!resultItems.length" description="没有符合筛选条件的授予记录" />
-          <el-pagination
-            v-if="resultTotal > resultPageSize"
-            v-model:current-page="resultPage"
-            :page-size="resultPageSize"
-            :total="resultTotal"
-            layout="total, prev, pager, next"
-            @current-change="loadBatch()"
-          />
+          <div v-if="resultCursors.length || resultHasMore" class="cursor-pager"><el-button :disabled="!resultCursors.length || loading" @click="previousResultPage">上一批</el-button><span>第 {{ resultPage }} 批</span><el-button type="primary" :disabled="!resultHasMore || loading" @click="nextResultPage">下一批</el-button></div>
         </div>
       </section>
       <el-empty v-else v-loading="loading" description="尚未建立学位授予批次" />

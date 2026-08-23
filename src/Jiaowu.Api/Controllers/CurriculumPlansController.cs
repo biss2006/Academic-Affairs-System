@@ -24,8 +24,8 @@ public sealed class CurriculumPlansController(
         SystemRoles.CollegeAdmin;
 
     [HttpGet]
-    public async Task<ActionResult<PagedResult<object>>> GetPlans(
-        int page = 1,
+    public async Task<ActionResult<CursorPagedResult<object>>> GetPlans(
+        string? cursor = null,
         int pageSize = 20,
         string? keyword = null,
         Guid? collegeId = null,
@@ -34,8 +34,9 @@ public sealed class CurriculumPlansController(
         CurriculumPlanStatus? status = null,
         CancellationToken cancellationToken = default)
     {
-        page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 10, 100);
+        if (!CursorToken.TryDecode<PlanCursor>(cursor, out var after))
+            return BadRequest("培养方案游标无效。");
         var source = ScopedPlans().AsNoTracking();
         if (collegeId.HasValue)
             source = source.Where(x => x.Major!.CollegeId == collegeId.Value);
@@ -53,11 +54,24 @@ public sealed class CurriculumPlansController(
         }
 
         var total = await source.CountAsync(cancellationToken);
-        var items = await source
+        if (after is not null)
+        {
+            source = source.Where(x => x.EffectiveGrade < after.EffectiveGrade ||
+                x.EffectiveGrade == after.EffectiveGrade &&
+                (x.CreatedAt < after.CreatedAt ||
+                 x.CreatedAt == after.CreatedAt && x.Id.CompareTo(after.Id) < 0));
+        }
+        var keys = await source
             .OrderByDescending(x => x.EffectiveGrade)
             .ThenByDescending(x => x.CreatedAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+            .ThenByDescending(x => x.Id)
+            .Take(pageSize + 1)
+            .Select(x => new { x.Id, x.EffectiveGrade, x.CreatedAt })
+            .ToListAsync(cancellationToken);
+        var hasMore = keys.Count > pageSize;
+        var ids = keys.Take(pageSize).Select(x => x.Id).ToArray();
+        var items = await source.WhereIn(ids, x => x.Id)
+            .OrderByDescending(x => x.EffectiveGrade).ThenByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
             .Select(x => new
             {
                 x.Id,
@@ -76,9 +90,13 @@ public sealed class CurriculumPlansController(
                 x.UpdatedAt
             })
             .ToListAsync(cancellationToken);
-
-        return Ok(new PagedResult<object>(items, total, page, pageSize));
+        var last = keys.Take(pageSize).LastOrDefault();
+        return Ok(new CursorPagedResult<object>(items.Cast<object>().ToArray(),
+            hasMore && last is not null ? CursorToken.Encode(new PlanCursor(last.EffectiveGrade, last.CreatedAt, last.Id)) : null,
+            hasMore, pageSize, total));
     }
+
+    private sealed record PlanCursor(int EffectiveGrade, DateTime CreatedAt, Guid Id);
 
     [HttpGet("filter-options")]
     public async Task<ActionResult> GetFilterOptions(CancellationToken cancellationToken)

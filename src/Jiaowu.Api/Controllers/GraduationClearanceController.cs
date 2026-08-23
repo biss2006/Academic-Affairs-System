@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -62,14 +63,15 @@ public sealed class GraduationClearanceController(
     [Authorize(Roles = Workers)]
     public async Task<ActionResult> GetBatch(
         Guid id,
-        [FromQuery] int page = 1,
+        [FromQuery] string? cursor = null,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? keyword = null,
         [FromQuery] string? progress = null,
         CancellationToken token = default)
     {
-        page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 10, 100);
+        if (!CursorToken.TryDecode<GraduationClearanceStudentCursor>(cursor, out var after))
+            return BadRequest("无效的游标。");
         var normalizedProgress = progress?.Trim();
         if (normalizedProgress is not null and not "Pending" and not "Completed")
             return ValidationProblem("离校办理进度筛选值无效。");
@@ -122,10 +124,12 @@ public sealed class GraduationClearanceController(
                 record.Status == GraduationClearanceRecordStatus.Pending));
 
         var total = await students.CountAsync(token);
-        var studentPage = await students
-            .OrderBy(student => student.StudentNumber)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+        if (after is not null)
+            students = students.Where(student => string.Compare(student.StudentNumber, after.StudentNumber) > 0 ||
+                (student.StudentNumber == after.StudentNumber && student.Id.CompareTo(after.Id) > 0));
+        var studentRows = await students
+            .OrderBy(student => student.StudentNumber).ThenBy(student => student.Id)
+            .Take(pageSize + 1)
             .Select(student => new
             {
                 student.Id,
@@ -134,6 +138,8 @@ public sealed class GraduationClearanceController(
                 ClassName = student.AdministrativeClass!.Name,
                 MajorName = student.AdministrativeClass.Major!.Name
             }).ToListAsync(token);
+        var hasMore = studentRows.Count > pageSize;
+        var studentPage = studentRows.Take(pageSize).ToArray();
         var studentIds = studentPage.Select(student => student.Id).ToArray();
         var pageRecords = await records
             .WhereIn(studentIds, x => x.StudentId)
@@ -175,8 +181,10 @@ public sealed class GraduationClearanceController(
             {
                 Items = studentItems,
                 Total = total,
-                Page = page,
-                PageSize = pageSize
+                PageSize = pageSize,
+                HasMore = hasMore,
+                NextCursor = hasMore && studentPage.LastOrDefault() is { } last
+                    ? CursorToken.Encode(new GraduationClearanceStudentCursor(last.StudentNumber, last.Id)) : null
             }
         });
     }
@@ -390,6 +398,8 @@ public sealed record GraduationClearanceBatchRequest(
     [Range(2000, 2200)] int GraduationYear,
     [MaxLength(500)] string? Notes,
     IReadOnlyList<GraduationClearanceItemRequest> Items);
+
+public sealed record GraduationClearanceStudentCursor(string StudentNumber, Guid Id);
 
 public sealed record GraduationClearanceItemRequest(
     [Required, MinLength(2), MaxLength(30)] string Code,

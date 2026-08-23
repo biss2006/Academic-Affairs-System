@@ -13,6 +13,9 @@ const canGeneratePublic = computed(() => isSuperAdmin.value || isAcademicAdmin.v
 const loading = ref(false)
 const rows = ref<any[]>([])
 const total = ref(0)
+const cursors = ref<string[]>([])
+const nextCursor = ref<string>()
+const hasMore = ref(false)
 const dialogVisible = ref(false)
 const generationDialog = ref(false)
 const generating = ref(false)
@@ -269,6 +272,8 @@ async function load() {
     const { data } = await http.get('/teaching-tasks', {
       params: {
         ...query,
+        page: undefined,
+        cursor: cursors.value.at(-1),
         keyword: query.keyword || undefined,
         teacherKeyword: query.teacherKeyword.trim() || undefined,
         classKeyword: query.classKeyword.trim() || undefined,
@@ -276,6 +281,8 @@ async function load() {
     })
     rows.value = data.items
     total.value = data.total
+    hasMore.value = data.hasMore
+    nextCursor.value = data.nextCursor
     selectedRows.value = []
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -283,6 +290,10 @@ async function load() {
     loading.value = false
   }
 }
+
+async function nextPage() { if (nextCursor.value && !loading.value) { cursors.value.push(nextCursor.value); query.page++; await load() } }
+async function previousPage() { if (cursors.value.length && !loading.value) { cursors.value.pop(); query.page--; await load() } }
+function resetCursor() { query.page = 1; cursors.value = []; nextCursor.value = undefined }
 
 function resetFilters() {
   Object.assign(query, {
@@ -294,6 +305,7 @@ function resetFilters() {
     teacherKeyword: '',
     classKeyword: '',
   })
+  resetCursor()
   load()
 }
 
@@ -616,7 +628,7 @@ onMounted(async () => {
 
     <section class="data-card">
       <div class="filter-bar">
-        <el-input v-model="query.keyword" :prefix-icon="Search" clearable placeholder="搜索任务编号、教学班或课程" @keyup.enter="query.page = 1; load()" />
+        <el-input v-model="query.keyword" :prefix-icon="Search" clearable placeholder="搜索任务编号、教学班或课程" @keyup.enter="resetCursor(); load()" />
         <el-select v-model="query.academicTermId" clearable placeholder="全部学期">
           <el-option v-for="item in terms" :key="item.id" :label="academicTermLabel(item)" :value="item.id" :class="academicTermOptionClass(item)" />
         </el-select>
@@ -626,9 +638,9 @@ onMounted(async () => {
         <el-select v-model="query.status" clearable placeholder="全部状态">
           <el-option v-for="(label, value) in statusLabels" :key="value" :label="label" :value="value" />
         </el-select>
-        <el-input v-model="query.teacherKeyword" :prefix-icon="Search" clearable placeholder="任课教师姓名或工号" @keyup.enter="query.page = 1; load()" />
-        <el-input v-model="query.classKeyword" :prefix-icon="Search" clearable placeholder="行政班、专业或班级代码" @keyup.enter="query.page = 1; load()" />
-        <el-button type="primary" @click="query.page = 1; load()">查询</el-button>
+        <el-input v-model="query.teacherKeyword" :prefix-icon="Search" clearable placeholder="任课教师姓名或工号" @keyup.enter="resetCursor(); load()" />
+        <el-input v-model="query.classKeyword" :prefix-icon="Search" clearable placeholder="行政班、专业或班级代码" @keyup.enter="resetCursor(); load()" />
+        <el-button type="primary" @click="resetCursor(); load()">查询</el-button>
         <el-button :icon="Refresh" @click="resetFilters">重置</el-button>
       </div>
 
@@ -723,7 +735,7 @@ onMounted(async () => {
       </el-table>
       <div class="pagination-bar">
         <span>共 {{ total }} 个教学班</span>
-        <el-pagination v-model:current-page="query.page" :page-size="query.pageSize" :total="total" layout="prev, pager, next" @current-change="load" />
+        <div v-if="cursors.length || hasMore" class="cursor-pager"><el-button :disabled="!cursors.length || loading" @click="previousPage">上一批</el-button><span>第 {{ query.page }} 批</span><el-button type="primary" :disabled="!hasMore || loading" @click="nextPage">下一批</el-button></div>
       </div>
     </section>
 
