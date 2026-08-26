@@ -219,7 +219,7 @@ async function deleteRelease(tableRow: Record<string, unknown>) {
   const row = tableRow as unknown as AppUpdateRelease
   try {
     await ElMessageBox.confirm(
-      `将永久删除更新包 ${row.fileName}。此操作不会影响已安装到设备的版本。`,
+      `将永久删除 ${row.version} 的发布历史和 ZIP 更新包（${row.fileName}）。此操作不会影响已安装到设备的版本，且不可恢复。`,
       '删除更新包',
       {
         type: 'warning',
@@ -228,7 +228,7 @@ async function deleteRelease(tableRow: Record<string, unknown>) {
       },
     )
     await http.delete(`/app-updates/releases/${row.id}`)
-    ElMessage.success('更新包已删除。')
+    ElMessage.success('发布历史和更新包已删除。')
     await loadReleases()
   } catch (error) {
     if (error === 'cancel' || error === 'close') return
