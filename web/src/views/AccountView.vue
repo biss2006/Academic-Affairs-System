@@ -11,6 +11,7 @@ const router = useRouter()
 const auth = useAuthStore()
 const loading = ref(true)
 const actionLoading = ref(false)
+const totp = reactive({ enabled: false, setupUri: '', recoveryCodes: [] as string[] })
 const sso = reactive({
   enabled: false,
   providerDisplayName: '学校统一身份认证',
@@ -35,11 +36,41 @@ async function loadAccount() {
     sso.providerDisplayName = String(data.providerDisplayName || sso.providerDisplayName)
     sso.isBound = Boolean(data.isBound)
     sso.callbackUrl = String(data.callbackUrl || '')
+    const totpResult = await http.get('/auth/security/totp')
+    totp.enabled = Boolean(totpResult.data.enabled)
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
     loading.value = false
   }
+}
+
+async function setupTotp() {
+  try {
+    const result = await ElMessageBox.prompt('请输入当前密码以开始绑定认证器应用。', '启用动态验证码', { inputType: 'password', inputValidator: value => Boolean(value) || '密码不能为空' })
+    actionLoading.value = true
+    const { data } = await http.post('/auth/security/totp/setup', { currentPassword: result.value })
+    totp.setupUri = String(data.otpauthUri)
+    const confirm = await ElMessageBox.prompt(`请在认证器应用中手动添加以下密钥，随后输入 6 位验证码：\n${data.secret}`, '确认动态验证码', { inputValidator: value => Boolean(value) || '验证码不能为空' })
+    const enabled = await http.post('/auth/security/totp/enable', { code: confirm.value })
+    totp.enabled = true
+    totp.recoveryCodes = enabled.data.recoveryCodes
+    ElMessage.success('动态验证码已启用，请立即保存恢复码。')
+  } catch (error) {
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
+  } finally { actionLoading.value = false }
+}
+
+async function disableTotp() {
+  try {
+    const result = await ElMessageBox.prompt('请输入当前密码以关闭动态验证码。', '关闭动态验证码', { inputType: 'password', type: 'warning', inputValidator: value => Boolean(value) || '密码不能为空' })
+    actionLoading.value = true
+    await http.post('/auth/security/totp/disable', { currentPassword: result.value })
+    totp.enabled = false
+    ElMessage.success('动态验证码已关闭。')
+  } catch (error) {
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
+  } finally { actionLoading.value = false }
 }
 
 async function startBinding() {
@@ -128,6 +159,14 @@ onMounted(async () => {
             <dd>{{ auth.user?.effectiveDataScope }}</dd>
           </div>
         </dl>
+      </article>
+
+      <article class="account-card sso-card">
+        <div class="card-title"><div><span>动态验证码</span><h2>认证器应用</h2></div><el-tag :type="totp.enabled ? 'success' : 'info'">{{ totp.enabled ? '已启用' : '未启用' }}</el-tag></div>
+        <p class="sso-description">使用 Microsoft Authenticator、Google Authenticator 等应用生成登录验证码。启用后，密码登录需完成二次验证。</p>
+        <el-button v-if="!totp.enabled" type="primary" :loading="actionLoading" @click="setupTotp">启用动态验证码</el-button>
+        <el-button v-else type="danger" plain :loading="actionLoading" @click="disableTotp">关闭动态验证码</el-button>
+        <el-alert v-if="totp.recoveryCodes.length" title="请立即保存恢复码，每个恢复码只能使用一次。" type="warning" :closable="false" show-icon><template #default><code>{{ totp.recoveryCodes.join('  ') }}</code></template></el-alert>
       </article>
 
       <article v-loading="loading" class="account-card sso-card">

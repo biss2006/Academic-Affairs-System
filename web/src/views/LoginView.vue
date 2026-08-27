@@ -11,17 +11,35 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const loading = ref(false)
+const twoFactorTicket = ref('')
 const ssoLoading = ref(false)
 const sso = reactive({ enabled: false, displayName: '学校统一身份认证' })
 const form = reactive({
   userName: String(route.query.userName ?? ''),
   password: '',
+  totpCode: '',
 })
 
 async function submit() {
   loading.value = true
   try {
-    await auth.login(form.userName, form.password)
+    const result = await auth.login(form.userName, form.password)
+    if (result.twoFactorTicket) {
+      twoFactorTicket.value = result.twoFactorTicket
+      return
+    }
+    await router.replace(String(route.query.redirect ?? '/dashboard'))
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  } finally {
+    loading.value = false
+  }
+}
+
+async function submitTotp() {
+  loading.value = true
+  try {
+    await auth.completeTotpLogin(twoFactorTicket.value, form.totpCode)
     await router.replace(String(route.query.redirect ?? '/dashboard'))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -93,7 +111,7 @@ onMounted(async () => {
     </section>
 
     <section class="login-panel">
-      <form class="login-form" @submit.prevent="submit">
+      <form v-if="!twoFactorTicket" class="login-form" @submit.prevent="submit">
         <div class="form-intro">
           <span>欢迎回来</span>
           <h2>登录教务工作台</h2>
@@ -135,6 +153,15 @@ onMounted(async () => {
         </el-button>
         <router-link class="public-timetable-link" to="/timetable">无需登录，查询班级课表 →</router-link>
         <router-link class="account-activation-link" to="/activate">学生首次登录？自助激活账号 →</router-link>
+      </form>
+      <form v-else class="login-form" @submit.prevent="submitTotp">
+        <div class="form-intro">
+          <span>二次验证</span><h2>输入验证码</h2>
+          <p>请输入认证器应用中的 6 位验证码，也可以使用恢复码。</p>
+        </div>
+        <label><span>验证码</span><el-input v-model="form.totpCode" size="large" inputmode="numeric" autocomplete="one-time-code" /></label>
+        <el-button class="login-submit" type="primary" size="large" native-type="submit" :loading="loading">验证并登录</el-button>
+        <el-button text @click="twoFactorTicket = ''">返回密码登录</el-button>
       </form>
     </section>
   </main>

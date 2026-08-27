@@ -181,6 +181,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<CourseGradeStatisticsRefreshSetting> CourseGradeStatisticsRefreshSettings =>
         Set<CourseGradeStatisticsRefreshSetting>();
     public DbSet<RefreshSession> RefreshSessions => Set<RefreshSession>();
+    public DbSet<PasskeyCredential> PasskeyCredentials => Set<PasskeyCredential>();
 
     protected override void ConfigureConventions(
         ModelConfigurationBuilder configurationBuilder)
@@ -237,6 +238,18 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasOne(x => x.User)
                 .WithMany()
                 .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<PasskeyCredential>(entity =>
+        {
+            entity.Property(x => x.CredentialId).HasMaxLength(2048);
+            entity.Property(x => x.CredentialIdHash).HasMaxLength(64);
+            entity.Property(x => x.FriendlyName).HasMaxLength(100);
+            entity.Property(x => x.Transports).HasMaxLength(200);
+            entity.HasIndex(x => x.CredentialIdHash).IsUnique();
+            entity.HasIndex(x => x.UserId);
+            entity.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
