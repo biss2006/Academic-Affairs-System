@@ -51,10 +51,10 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
     }
 
     [HttpGet("{kind}/export")]
-    public async Task<IActionResult> Export(string kind, CancellationToken cancellationToken)
+    public async Task<IActionResult> Export(string kind, CancellationToken cancellationToken, bool? isArchived = null, string? keyword = null)
     {
         if (!TryGetHeaders(kind, out var headers)) return NotFound();
-        var rows = await GetExportRowsAsync(kind, cancellationToken);
+        var rows = await GetExportRowsAsync(kind, cancellationToken, isArchived, keyword?.Trim());
         var bytes = ExcelWorkbookHelper.Create(KindName(kind), headers, rows);
         return File(bytes, ExcelWorkbookHelper.ContentType,
             DownloadFileName.Export(KindName(kind), ".xlsx"));
@@ -140,7 +140,7 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
 
     private async Task<IReadOnlyList<IReadOnlyList<object?>>> GetExportRowsAsync(
         string kind,
-        CancellationToken cancellationToken) =>
+        CancellationToken cancellationToken, bool? isArchived, string? keyword) =>
         kind.ToLowerInvariant() switch
         {
             "campuses" => (await db.Campuses.AsNoTracking().OrderBy(x => x.Code)
@@ -158,7 +158,10 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
                 .Include(x => x.CounselorUser).OrderBy(x => x.Code).ToListAsync(cancellationToken))
                 .Select(x => Row(x.Code, x.Name, x.Major!.Code, x.Grade,
                     x.CounselorUser?.StaffNumber, x.SortOrder, Status(x.IsEnabled))).ToList(),
-            "terms" => (await db.AcademicTerms.AsNoTracking().OrderByDescending(x => x.StartDate)
+            "terms" => (await db.AcademicTerms.AsNoTracking()
+                .Where(x => !isArchived.HasValue || x.IsArchived == isArchived.Value)
+                .Where(x => keyword == null || keyword == "" || x.Code.Contains(keyword) || x.Name.Contains(keyword))
+                .OrderByDescending(x => x.StartDate)
                 .ToListAsync(cancellationToken))
                 .Select(x => Row(x.Code, x.Name, x.AcademicYear, SeasonName(x.Season),
                     x.StartDate, x.EndDate, YesNo(x.IsCurrent), Status(x.IsEnabled))).ToList(),
@@ -384,6 +387,11 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
                 continue;
             }
             var entity = existing.GetValueOrDefault(code);
+            if (entity?.IsArchived == true)
+            {
+                errors.Add($"第 {row.RowNumber} 行：学期已归档，请先恢复后再导入更新。");
+                continue;
+            }
             if (entity is null)
             {
                 entity = new AcademicTerm

@@ -22,7 +22,7 @@ public sealed class BaseDataControllerTests : IAsyncDisposable
             .Options;
         db = new AppDbContext(options);
         db.Database.EnsureCreated();
-        controller = new BaseDataController(db, NoOpAppCache.Instance);
+        controller = new BaseDataController(db, NoOpAppCache.Instance, new ArchiveTestScope());
     }
 
     [Fact]
@@ -57,6 +57,7 @@ public sealed class BaseDataControllerTests : IAsyncDisposable
         var archiveResult = await controller.ArchiveTerm(
             history.Id, CancellationToken.None);
         Assert.Null(archiveResult.Result);
+        history = archiveResult.Value!;
         Assert.True(history.IsArchived);
         Assert.NotNull(history.ArchivedAt);
         Assert.True(history.IsEnabled);
@@ -64,6 +65,7 @@ public sealed class BaseDataControllerTests : IAsyncDisposable
         var unarchiveResult = await controller.UnarchiveTerm(
             history.Id, CancellationToken.None);
         Assert.Null(unarchiveResult.Result);
+        history = unarchiveResult.Value!;
         Assert.False(history.IsArchived);
         Assert.Null(history.ArchivedAt);
     }

@@ -1,3 +1,5 @@
+using Jiaowu.Api.Infrastructure.Academic;
+using Jiaowu.Api.Infrastructure.Auth;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
@@ -14,7 +16,8 @@ namespace Jiaowu.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/base-data")]
-public sealed class BaseDataController(AppDbContext db, IAppCache cache) : ControllerBase
+public sealed class BaseDataController(AppDbContext db, IAppCache cache,
+    ICurrentUserDataScope? currentUserDataScope = null) : ControllerBase
 {
     private const string Administrators =
         $"{SystemRoles.SuperAdmin},{SystemRoles.AcademicAdmin}";
@@ -435,8 +438,8 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache) : Contr
             return ValidationProblem("学期结束日期必须晚于开始日期。");
         if (entity.IsCurrent && !request.IsCurrent)
             return ConflictProblem("不能直接取消当前学期，请将另一个学期设为当前。");
-        if (request.IsCurrent && entity.IsArchived)
-            return ConflictProblem("已归档学期不能直接设为当前，请先撤销归档。");
+        if (entity.IsArchived)
+            return ConflictProblem("已归档学期请先恢复后再编辑。");
         if (request.IsCurrent && !request.IsEnabled)
             return ValidationProblem("当前学期必须保持启用。");
         if (request.IsCurrent)
@@ -493,26 +496,28 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache) : Contr
             return ConflictProblem("当前学期不能归档，请先切换到新的当前学期。");
         if (entity.IsArchived) return entity;
 
-        entity.IsArchived = true;
-        entity.ArchivedAt = DateTime.UtcNow;
-        await SaveAndInvalidateAsync(cancellationToken);
-        return entity;
+        return await ChangeTermArchiveAsync(id, true, cancellationToken);
     }
 
     [HttpPost("terms/{id:guid}/unarchive")]
     [Authorize(Roles = Administrators)]
-    public async Task<ActionResult<AcademicTerm>> UnarchiveTerm(
-        Guid id,
-        CancellationToken cancellationToken)
-    {
-        var entity = await db.AcademicTerms.FindAsync([id], cancellationToken);
-        if (entity is null) return NotFound();
-        if (!entity.IsArchived) return entity;
+    public Task<ActionResult<AcademicTerm>> UnarchiveTerm(Guid id, CancellationToken cancellationToken) =>
+        ChangeTermArchiveAsync(id, false, cancellationToken);
 
-        entity.IsArchived = false;
-        entity.ArchivedAt = null;
-        await SaveAndInvalidateAsync(cancellationToken);
-        return entity;
+    private async Task<ActionResult<AcademicTerm>> ChangeTermArchiveAsync(Guid id, bool archived, CancellationToken ct)
+    {
+        if (!await db.AcademicTerms.AnyAsync(x => x.Id == id, ct)) return NotFound();
+        var scope = currentUserDataScope ?? new CurrentUserDataScope(new HttpContextAccessor { HttpContext = HttpContext });
+        var service = new ArchiveService(db, scope);
+        try
+        {
+            var result = await service.ChangeAsync("terms", id, archived, archived ? "通过学期管理归档" : "通过学期管理恢复", ct);
+            if (!result.Success) return ConflictProblem(result.Message);
+            await cache.RemoveByTagAsync(AppCacheTags.BaseData, ct);
+            await cache.RemoveByTagAsync(AppCacheTags.Timetables, ct);
+            return (await db.AcademicTerms.FindAsync([id], ct))!;
+        }
+        catch (DbUpdateException) { return ConflictProblem("学期数据已变化，请刷新后重试。"); }
     }
 
     [HttpGet("classrooms")]
@@ -704,6 +709,8 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache) : Contr
         if (entity is null) return NotFound();
         if (entity is AcademicTerm { IsCurrent: true })
             return ConflictProblem("当前学期不能删除，请先切换到其他学期。");
+        if (entity is AcademicTerm { IsArchived: true })
+            return ConflictProblem("已归档学期不能删除，请先恢复。");
         db.Remove(entity);
         try
         {

@@ -175,8 +175,15 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .IsRequired()
                         .HasColumnType("longtext");
 
+                    b.Property<string>("ArchiveReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
                     b.Property<DateTime?>("ArchivedAt")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("ArchivedByUserId")
+                        .HasColumnType("char(36)");
 
                     b.Property<string>("Code")
                         .IsRequired()
@@ -190,6 +197,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .HasColumnType("date");
 
                     b.Property<bool>("IsArchived")
+                        .IsConcurrencyToken()
                         .HasColumnType("tinyint(1)");
 
                     b.Property<bool>("IsCurrent")
@@ -281,6 +289,48 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("IsEnabled", "SortOrder");
 
                     b.ToTable("AdministrativeClasses");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ArchiveEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("ActorName")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Kind", "EntityId", "CreatedAt");
+
+                    b.ToTable("ArchiveEvents");
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.AttendanceCheckInAttempt", b =>
@@ -1234,6 +1284,16 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
 
+                    b.Property<string>("ArchiveReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("ArchivedByUserId")
+                        .HasColumnType("char(36)");
+
                     b.Property<int>("AssessmentMethod")
                         .HasColumnType("int");
 
@@ -1262,6 +1322,10 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Property<string>("EnglishName")
                         .HasMaxLength(150)
                         .HasColumnType("varchar(150)");
+
+                    b.Property<bool>("IsArchived")
+                        .IsConcurrencyToken()
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<bool>("IsEnabled")
                         .HasColumnType("tinyint(1)");
@@ -1295,6 +1359,8 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .IsUnique();
 
                     b.HasIndex("CourseCategoryId");
+
+                    b.HasIndex("IsArchived");
 
                     b.HasIndex("CollegeId", "Nature");
 
@@ -3496,12 +3562,26 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
 
+                    b.Property<string>("ArchiveReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("ArchivedByUserId")
+                        .HasColumnType("char(36)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
                     b.Property<decimal>("FinalWeight")
                         .HasPrecision(5, 1)
                         .HasColumnType("decimal(5,1)");
+
+                    b.Property<bool>("IsArchived")
+                        .IsConcurrencyToken()
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<DateTime?>("PublishedAt")
                         .HasColumnType("datetime(6)");
@@ -3530,6 +3610,8 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .HasColumnType("datetime(6)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("IsArchived");
 
                     b.HasIndex("Status");
 
@@ -4701,6 +4783,16 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Property<Guid>("AdministrativeClassId")
                         .HasColumnType("char(36)");
 
+                    b.Property<string>("ArchiveReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("ArchivedByUserId")
+                        .HasColumnType("char(36)");
+
                     b.Property<string>("Biography")
                         .HasMaxLength(1000)
                         .HasColumnType("varchar(1000)");
@@ -4755,6 +4847,10 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Property<string>("IdCardNumber")
                         .HasMaxLength(30)
                         .HasColumnType("varchar(30)");
+
+                    b.Property<bool>("IsArchived")
+                        .IsConcurrencyToken()
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -4818,6 +4914,8 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasKey("Id");
 
                     b.HasIndex("EnrollmentYear");
+
+                    b.HasIndex("IsArchived");
 
                     b.HasIndex("StudentNumber")
                         .IsUnique();
@@ -4976,6 +5074,16 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
 
+                    b.Property<string>("ArchiveReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("ArchivedByUserId")
+                        .HasColumnType("char(36)");
+
                     b.Property<Guid>("CollegeId")
                         .HasColumnType("char(36)");
 
@@ -4991,6 +5099,10 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.Property<DateTime?>("HireDate")
                         .HasColumnType("date");
+
+                    b.Property<bool>("IsArchived")
+                        .IsConcurrencyToken()
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<bool>("IsExternal")
                         .HasColumnType("tinyint(1)");
@@ -5027,6 +5139,8 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .HasColumnType("char(36)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("IsArchived");
 
                     b.HasIndex("TeacherNumber")
                         .IsUnique();

@@ -13,6 +13,7 @@ declare module 'vue' {
   export interface GlobalComponents {
     AcademicCalendarReminder: typeof import('./components/AcademicCalendarReminder.vue')['default']
     AppUpdateManagementPanel: typeof import('./components/AppUpdateManagementPanel.vue')['default']
+    ArchiveDialog: typeof import('./components/ArchiveDialog.vue')['default']
     ChinesePostalCodeInput: typeof import('./components/ChinesePostalCodeInput.vue')['default']
     CourseDiscussionPanel: typeof import('./components/CourseDiscussionPanel.vue')['default']
     ElAlert: typeof import('element-plus/es')['ElAlert']

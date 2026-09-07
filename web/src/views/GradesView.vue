@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ArchiveDialog from '../components/ArchiveDialog.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import {
   Check,
@@ -38,6 +39,11 @@ const createDialog = ref(false)
 const returnDialog = ref(false)
 const termId = ref<string | undefined>()
 const status = ref<string | undefined>()
+const archiveDialog = ref<InstanceType<typeof ArchiveDialog>>()
+const archiveFilter = ref<boolean | undefined>(false)
+const archiveSelection = ref<string[]>([])
+const canArchive = computed(() => auth.user?.roles.some(r => ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'].includes(r)))
+const selectedArchiveRows = computed(() => archiveSelection.value.map(id => ({ id })))
 const taskKeyword = ref('')
 const teacherKeyword = ref('')
 const classKeyword = ref('')
@@ -168,10 +174,12 @@ async function load(resetPage = false) {
         teacherKeyword: locatingSheet ? undefined : teacherKeyword.value.trim() || undefined,
         classKeyword: locatingSheet ? undefined : classKeyword.value.trim() || undefined,
         sheetId: locatingSheet,
+        isArchived: locatingSheet ? undefined : archiveFilter.value,
         page: taskPage.value,
         pageSize: taskPageSize,
       },
     })).data
+    archiveSelection.value = []
     tasks.value = response.items
     taskTotal.value = response.total
     const preferred = tasks.value.find((item) =>
@@ -234,6 +242,7 @@ async function changeTaskPage(page: number) {
 }
 
 function resetTaskFilters() {
+  archiveFilter.value = false
   taskKeyword.value = ''
   teacherKeyword.value = ''
   classKeyword.value = ''
@@ -619,6 +628,7 @@ onMounted(async () => {
         <el-select v-model="termId" clearable placeholder="全部学期" @change="load(true)">
           <el-option v-for="term in terms" :key="term.id" :label="academicTermLabel(term)" :value="term.id" :class="academicTermOptionClass(term)" />
         </el-select>
+        <el-select v-model="archiveFilter" clearable placeholder="全部归档状态" @change="load(true)"><el-option label="未归档" :value="false" /><el-option label="已归档" :value="true" /></el-select>
         <el-select v-model="status" clearable placeholder="全部状态" @change="load(true)">
           <el-option v-for="(label, value) in statusLabels" :key="value" :label="label" :value="value" />
         </el-select>
@@ -629,6 +639,17 @@ onMounted(async () => {
         <span>共 {{ taskTotal }} 个可管理教学班</span>
       </section>
 
+      <div v-if="canArchive" style="display:flex; gap:8px; flex-wrap:wrap; margin:12px 0">
+        <el-select v-model="archiveSelection" multiple collapse-tags collapse-tags-tooltip placeholder="选择本页成绩单" style="width:260px">
+          <el-option v-for="task in tasks.filter(t => t.sheet)" :key="task.sheet.id" :value="task.sheet.id" :label="`${task.courseName} · ${task.taskNumber}`" />
+        </el-select>
+        <el-button :disabled="!archiveSelection.length" @click="archiveDialog?.open('grades', selectedArchiveRows, true)">批量归档</el-button>
+        <el-button :disabled="!archiveSelection.length" @click="archiveDialog?.open('grades', selectedArchiveRows, false)">批量恢复</el-button>
+        <template v-if="selectedTask?.sheet">
+          <el-button @click="archiveDialog?.open('grades', [selectedTask.sheet], !selectedTask.sheet.isArchived)">{{ selectedTask.sheet.isArchived ? '恢复当前成绩单' : '归档当前成绩单' }}</el-button>
+          <el-button @click="archiveDialog?.showHistory('grades', selectedTask.sheet.id)">归档历史</el-button>
+        </template>
+      </div>
       <section class="grade-workspace" v-loading="loading">
         <aside class="grade-sheet-list">
           <button
@@ -642,7 +663,7 @@ onMounted(async () => {
             <b>{{ task.courseName }}</b>
             <small>{{ task.teacherNames.join('、') }} · {{ task.classNames.join('、') }}</small>
             <i :class="task.sheet?.status?.toLowerCase()">
-              {{ task.sheet ? statusLabels[task.sheet.status] : '未建册' }}
+              {{ task.sheet ? statusLabels[task.sheet.status] : '未建册' }}{{ task.sheet?.isArchived ? ' · 已归档' : '' }}
             </i>
           </button>
           <el-empty v-if="!tasks.length" description="没有可管理的教学班" />
@@ -939,6 +960,7 @@ onMounted(async () => {
       </template>
     </el-dialog>
   </div>
+<ArchiveDialog ref="archiveDialog" @changed="load()" />
 </template>
 
 <style scoped>

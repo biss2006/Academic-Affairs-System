@@ -2,8 +2,14 @@ using Jiaowu.Api.Domain.Common;
 
 namespace Jiaowu.Api.Domain.Academic;
 
-public sealed class GradeSheet : EntityBase
+public sealed class GradeSheet : EntityBase, IArchivable
 {
+    public bool IsArchived { get; set; }
+    public DateTime? ArchivedAt { get; set; }
+    public Guid? ArchivedByUserId { get; set; }
+    [global::System.ComponentModel.DataAnnotations.MaxLength(500)]
+    public string? ArchiveReason { get; set; }
+
     public Guid TeachingTaskId { get; set; }
     public TeachingTask? TeachingTask { get; set; }
     public decimal RegularWeight { get; set; } = 30;

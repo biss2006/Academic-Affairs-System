@@ -956,6 +956,21 @@ public sealed class DevelopmentSqliteMigrator(
             campusWalletAccountsExist ? [] : CampusWalletBalanceStatements, cancellationToken);
         var tuitionExists = await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'TuitionBills'").AnyAsync(value => value > 0, cancellationToken);
         await ApplyMigrationAsync(TuitionBillingMigration, tuitionExists ? [] : TuitionBillingStatements, cancellationToken);
+        var archiveStatements = new List<string>();
+        foreach (var table in new[] { "Teachers", "Students", "Courses", "GradeSheets", "AcademicTerms" })
+        {
+            foreach (var (column, type) in new[] { ("IsArchived", "INTEGER NOT NULL DEFAULT 0"), ("ArchivedAt", "TEXT NULL"), ("ArchivedByUserId", "TEXT NULL"), ("ArchiveReason", "TEXT NULL") })
+            {
+                var exists = await db.Database.SqlQuery<int>(
+                    $"SELECT COUNT(*) AS Value FROM pragma_table_info({table}) WHERE name = {column}")
+                    .AnyAsync(x => x > 0, cancellationToken);
+                if (!exists) archiveStatements.Add($"ALTER TABLE {table} ADD COLUMN {column} {type};");
+            }
+            archiveStatements.Add($"CREATE INDEX IF NOT EXISTS IX_{table}_IsArchived ON {table} (IsArchived);");
+        }
+        archiveStatements.Add("CREATE TABLE IF NOT EXISTS ArchiveEvents (Id TEXT NOT NULL PRIMARY KEY, Kind TEXT NOT NULL, EntityId TEXT NOT NULL, IsArchived INTEGER NOT NULL, ActorUserId TEXT NOT NULL, ActorName TEXT NULL, Reason TEXT NOT NULL, CreatedAt TEXT NOT NULL, UpdatedAt TEXT NOT NULL);");
+        archiveStatements.Add("CREATE INDEX IF NOT EXISTS IX_ArchiveEvents_Kind_EntityId_CreatedAt ON ArchiveEvents (Kind, EntityId, CreatedAt);");
+        await ApplyMigrationAsync("20260905_unified_archiving", archiveStatements, cancellationToken);
     }
 
     private async Task ApplyMigrationAsync(

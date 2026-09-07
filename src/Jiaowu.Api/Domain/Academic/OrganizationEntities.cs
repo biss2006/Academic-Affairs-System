@@ -84,8 +84,12 @@ public static class TeachingVenueNatureRules
         (value & ExperimentTeaching) != 0;
 }
 
-public sealed class AcademicTerm : CatalogEntity
+public sealed class AcademicTerm : CatalogEntity, IArchivable
 {
+    public Guid? ArchivedByUserId { get; set; }
+    [global::System.ComponentModel.DataAnnotations.MaxLength(500)]
+    public string? ArchiveReason { get; set; }
+
     public required string AcademicYear { get; set; }
     public TermSeason Season { get; set; }
     public DateOnly StartDate { get; set; }

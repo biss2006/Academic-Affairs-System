@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ArchiveDialog from '../components/ArchiveDialog.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { Calendar, Document, Download, Key, Plus, Refresh, Search, Upload } from '@element-plus/icons-vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -36,7 +37,10 @@ const editingId = ref('')
 const colleges = ref<any[]>([])
 const majors = ref<any[]>([])
 const classes = ref<any[]>([])
+const archiveDialog = ref<InstanceType<typeof ArchiveDialog>>()
+const archiveSelection = ref<any[]>([])
 const query = reactive({
+  isArchived: false as boolean | undefined,
   page: 1,
   pageSize: 20,
   keyword: '',
@@ -193,11 +197,13 @@ watch(() => form.nationality, () => {
 })
 
 async function load() {
+  archiveSelection.value = []
   loading.value = true
   try {
     const params: Record<string, any> = {
       page: query.page,
       pageSize: query.pageSize,
+      isArchived: query.isArchived,
       keyword: query.keyword || undefined,
       collegeId: query.collegeId,
     }
@@ -235,6 +241,7 @@ async function loadReferences() {
 
 function resetFilters() {
   Object.assign(query, {
+    isArchived: false,
     page: 1,
     keyword: '',
     collegeId: scopedCollegeId.value,
@@ -248,7 +255,8 @@ function resetFilters() {
 
 function exportParams() {
   const params: Record<string, any> = {
-    keyword: query.keyword || undefined,
+    isArchived: query.isArchived,
+      keyword: query.keyword || undefined,
     collegeId: query.collegeId,
   }
   if (active.value === 'teachers') params.teacherStatus = query.status
@@ -468,6 +476,9 @@ watch(active, async () => {
             <el-option v-for="item in filteredClasses" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </template>
+        <el-select v-model="query.isArchived" clearable placeholder="全部归档状态">
+          <el-option label="未归档" :value="false" /><el-option label="已归档" :value="true" />
+        </el-select>
         <el-select v-model="query.status" clearable placeholder="全部状态">
           <el-option
             v-for="(label, value) in active === 'teachers' ? teacherStatusLabels : studentStatusLabels"
@@ -492,7 +503,14 @@ watch(active, async () => {
         <el-button v-if="canExport" :icon="Download" @click="exportRows">导出结果</el-button>
       </div>
 
-      <el-table v-loading="loading" :data="rows" class="data-table registry-table">
+      <div v-if="canManage" style="display:flex; gap:8px; flex-wrap:wrap; margin:12px 0">
+        <el-button :disabled="!archiveSelection.length" @click="archiveDialog?.open(active, archiveSelection, true)">批量归档</el-button>
+        <el-button :disabled="!archiveSelection.length" @click="archiveDialog?.open(active, archiveSelection, false)">批量恢复</el-button>
+        <span>已选 {{ archiveSelection.length }} 条（当前页）</span>
+      </div>
+      <el-table v-loading="loading" :data="rows" class="data-table registry-table" @selection-change="archiveSelection = $event">
+        <el-table-column v-if="canManage" type="selection" width="44" />
+        <el-table-column label="归档状态" width="110"><template #default="{ row }"><el-tag :type="row.isArchived ? 'info' : 'success'">{{ row.isArchived ? '已归档' : '未归档' }}</el-tag></template></el-table-column>
         <el-table-column :label="numberLabel" width="135">
           <template #default="{ row }"><span class="registry-number">{{ active === 'teachers' ? row.teacherNumber : row.studentNumber }}</span></template>
         </el-table-column>
@@ -537,7 +555,7 @@ watch(active, async () => {
         <el-table-column
           v-if="canManage"
           label="操作"
-          :width="active === 'teachers' ? 280 : 145"
+          :width="active === 'teachers' ? 400 : 260"
           fixed="right"
         >
           <template #default="{ row }">
@@ -561,8 +579,10 @@ watch(active, async () => {
             >
               课表
             </el-button>
-            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button link type="danger" @click="remove(row)">删除</el-button>
+            <el-button link type="warning" @click="archiveDialog?.open(active, [{ id: row.id }], !row.isArchived)">{{ row.isArchived ? '恢复' : '归档' }}</el-button>
+            <el-button link @click="archiveDialog?.showHistory(active, row.id)">归档历史</el-button>
+            <el-button link type="primary" :disabled="row.isArchived" @click="openEdit(row)">编辑</el-button>
+            <el-button link type="danger" :disabled="row.isArchived" @click="remove(row)">删除</el-button>
           </template>
         </el-table-column>
         <template #empty><el-empty description="没有符合条件的档案" /></template>
@@ -745,6 +765,7 @@ watch(active, async () => {
       </template>
     </el-dialog>
   </div>
+<ArchiveDialog ref="archiveDialog" @changed="load()" />
 </template>
 
 <style scoped>

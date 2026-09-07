@@ -108,6 +108,7 @@ public sealed class AuthControllerTests
             db,
             userManager,
             new StubAuthSessionService(),
+            new TwoFactorLoginTicketService(new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider()),
             NoOpAppCache.Instance);
         var request = new StudentActivationRequest(
             student.Name,

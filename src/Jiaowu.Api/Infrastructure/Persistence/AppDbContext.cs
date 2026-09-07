@@ -209,9 +209,23 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             .HaveColumnType("datetime(6)");
     }
 
+    public DbSet<ArchiveEvent> ArchiveEvents => Set<ArchiveEvent>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<ArchiveEvent>().HasIndex(x => new { x.Kind, x.EntityId, x.CreatedAt });
+        builder.Entity<Teacher>().HasIndex(x => x.IsArchived);
+        builder.Entity<Teacher>().Property(x => x.IsArchived).IsConcurrencyToken();
+        builder.Entity<Student>().HasIndex(x => x.IsArchived);
+        builder.Entity<Student>().Property(x => x.IsArchived).IsConcurrencyToken();
+        builder.Entity<Course>().HasIndex(x => x.IsArchived);
+        builder.Entity<Course>().Property(x => x.IsArchived).IsConcurrencyToken();
+        builder.Entity<GradeSheet>().HasIndex(x => x.IsArchived);
+        builder.Entity<GradeSheet>().Property(x => x.IsArchived).IsConcurrencyToken();
+        builder.Entity<AcademicTerm>().HasIndex(x => x.IsArchived);
+        builder.Entity<AcademicTerm>().Property(x => x.IsArchived).IsConcurrencyToken();
+
 
         builder.Entity<ApplicationUser>(entity =>
         {

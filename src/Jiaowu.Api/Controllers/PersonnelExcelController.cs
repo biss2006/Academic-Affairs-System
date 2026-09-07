@@ -290,6 +290,11 @@ public sealed class PersonnelExcelController(
                 created++;
             }
             else updated++;
+            if (entity.IsArchived)
+            {
+                errors.Add($"第 {row.RowNumber} 行：记录已归档，请先恢复后再导入更新。");
+                continue;
+            }
             entity.Name = name;
             entity.Gender = gender.Value;
             entity.CollegeId = college.Id;
@@ -362,6 +367,11 @@ public sealed class PersonnelExcelController(
                 created++;
             }
             else updated++;
+            if (entity.IsArchived)
+            {
+                errors.Add($"第 {row.RowNumber} 行：记录已归档，请先恢复后再导入更新。");
+                continue;
+            }
             entity.Name = name;
             entity.Gender = gender.Value;
             entity.AdministrativeClassId = targetClass.Id;
@@ -397,6 +407,7 @@ public sealed class PersonnelExcelController(
         IQueryable<Teacher> source,
         PersonnelQuery query)
     {
+        if (query.IsArchived.HasValue) source = source.Where(x => x.IsArchived == query.IsArchived.Value);
         if (query.CollegeId.HasValue)
             source = source.Where(x => x.CollegeId == query.CollegeId);
         if (query.TeacherStatus.HasValue)
@@ -415,6 +426,7 @@ public sealed class PersonnelExcelController(
         IQueryable<Student> source,
         PersonnelQuery query)
     {
+        if (query.IsArchived.HasValue) source = source.Where(x => x.IsArchived == query.IsArchived.Value);
         if (query.CollegeId.HasValue)
             source = source.Where(x =>
                 x.AdministrativeClass!.Major!.CollegeId == query.CollegeId);

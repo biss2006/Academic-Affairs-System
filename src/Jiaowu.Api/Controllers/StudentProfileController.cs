@@ -70,6 +70,13 @@ public sealed class StudentProfileController(
             x => x.UserId == userId,
             cancellationToken);
         if (student is null) return NotFound();
+        if (student.IsArchived)
+            return Conflict(new ProblemDetails
+            {
+                Title = "无法保存档案",
+                Detail = "学生档案已归档，请联系教务管理员恢复后再修改。",
+                Status = StatusCodes.Status409Conflict
+            });
 
         student.Gender = request.Gender;
         student.DateOfBirth = request.DateOfBirth;

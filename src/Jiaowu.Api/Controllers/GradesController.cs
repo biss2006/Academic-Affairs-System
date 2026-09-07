@@ -56,7 +56,8 @@ public sealed class GradesController(
         Guid? collegeId = null,
         string? teacherKeyword = null,
         string? classKeyword = null,
-        Guid? sheetId = null)
+        Guid? sheetId = null,
+        bool? isArchived = null)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 10, 50);
@@ -64,6 +65,10 @@ public sealed class GradesController(
             .Where(x =>
                 x.Status == TeachingTaskStatus.Published ||
                 x.Status == TeachingTaskStatus.Closed);
+        if (isArchived.HasValue)
+            source = isArchived.Value
+                ? source.Where(x => db.GradeSheets.Any(s => s.TeachingTaskId == x.Id && s.IsArchived))
+                : source.Where(x => !db.GradeSheets.Any(s => s.TeachingTaskId == x.Id && s.IsArchived));
         if (academicTermId.HasValue)
             source = source.Where(x => x.AcademicTermId == academicTermId);
         if (collegeId.HasValue)
@@ -125,6 +130,7 @@ public sealed class GradesController(
                     .Select(sheet => new
                     {
                         sheet.Id,
+                        sheet.IsArchived, sheet.ArchivedAt, sheet.ArchiveReason,
                         sheet.Status,
                         sheet.RegularWeight,
                         sheet.FinalWeight,

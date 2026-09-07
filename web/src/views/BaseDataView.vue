@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ArchiveDialog from '../components/ArchiveDialog.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { Document, Download, Plus, Refresh, Search, Upload } from '@element-plus/icons-vue'
 import { useRoute } from 'vue-router'
@@ -73,6 +74,9 @@ const fileInput = ref<HTMLInputElement>()
 const dialogVisible = ref(false)
 const editingId = ref('')
 const keyword = ref('')
+const archiveDialog = ref<InstanceType<typeof ArchiveDialog>>()
+const archiveSelection = ref<string[]>([])
+const archiveFilter = ref<boolean | undefined>()
 const references = reactive<Record<string, any[]>>({
   campuses: [], colleges: [], majors: [], buildings: [], counselors: [],
 })
@@ -94,8 +98,10 @@ const canManage = computed(() =>
 )
 const filteredRows = computed(() => {
   const q = keyword.value.trim().toLowerCase()
-  if (!q) return rows.value
-  return rows.value.filter((row) =>
+  const source = active.value === 'terms' && archiveFilter.value !== undefined
+    ? rows.value.filter(row => row.isArchived === archiveFilter.value) : rows.value
+  if (!q) return source
+  return source.filter((row) =>
     [row.code, row.name, row.collegeName, row.campusName, row.majorName, row.buildingName]
       .filter(Boolean).some((value) => String(value).toLowerCase().includes(q)),
   )
@@ -105,6 +111,7 @@ const filteredMajors = computed(() => references.majors.filter((item: any) =>
 const filteredBuildings = computed(() => references.buildings.filter((item: any) =>
   !listFilters.campusId || item.campusId === listFilters.campusId))
 const currentPage = ref(1)
+watch(archiveFilter, () => { currentPage.value = 1; archiveSelection.value = [] })
 const pageSize = ref(20)
 const total = ref(0)
 const serverPaged = computed(() =>
@@ -159,6 +166,7 @@ function resetForm(row?: Row) {
 }
 
 async function load(resetPage = true) {
+  archiveSelection.value = []
   loading.value = true
   if (resetPage) currentPage.value = 1
   try {
@@ -237,6 +245,7 @@ async function exportRows() {
     await downloadApiFile(
       `/base-data/${active.value}/export`,
       `${title.value}.xlsx`,
+      { params: active.value === 'terms' ? { isArchived: archiveFilter.value, keyword: keyword.value.trim() || undefined } : undefined },
     )
     ElMessage.success(`${title.value}已导出`)
   } catch (error) {
@@ -336,26 +345,8 @@ async function setCurrentTerm(row: any) {
   }
 }
 
-async function toggleTermArchive(row: any) {
-  const restoring = row.isArchived
-  try {
-    await ElMessageBox.confirm(
-      restoring
-        ? `撤销“${row.name}”的归档状态？撤销后仍作为历史学期显示，可再次设为当前。`
-        : `归档“${row.name}”？归档只降低历史数据的显示优先级，不会冻结成绩更正或补考成绩录入。`,
-      restoring ? '撤销学期归档' : '归档学期',
-      {
-        type: restoring ? 'info' : 'warning',
-        confirmButtonText: restoring ? '撤销归档' : '确认归档',
-        cancelButtonText: '取消',
-      },
-    )
-    await http.post(`/base-data/terms/${row.id}/${restoring ? 'unarchive' : 'archive'}`)
-    ElMessage.success(restoring ? '已撤销归档' : '学期已归档')
-    await load()
-  } catch (error: any) {
-    if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
-  }
+function toggleTermArchive(row: any) {
+  archiveDialog.value?.open('terms', [row], !row.isArchived)
 }
 
 onMounted(async () => {
@@ -418,6 +409,7 @@ watch(
       </nav>
 
       <div class="table-toolbar base-data-toolbar">
+        <el-select v-if="active === 'terms'" v-model="archiveFilter" clearable placeholder="全部归档状态"><el-option label="未归档" :value="false" /><el-option label="已归档" :value="true" /></el-select>
         <el-input v-model="keyword" :prefix-icon="Search" clearable placeholder="搜索编码、名称或所属单位" />
         <template v-if="active === 'classes'">
           <el-select v-model="listFilters.collegeId" clearable placeholder="全部学院" @change="() => { listFilters.majorId = undefined; load() }">
@@ -470,6 +462,13 @@ watch(
         title="切换当前学期只改变默认工作学期；归档需手动执行，归档后仍可处理补考与成绩更正。"
       />
 
+      <div v-if="active === 'terms' && canManage" style="display:flex; gap:8px; flex-wrap:wrap; margin:12px 0">
+        <el-select v-model="archiveSelection" multiple collapse-tags placeholder="选择学期" style="width:260px">
+          <el-option v-for="term in pagedRows" :key="term.id" :value="term.id" :label="term.name" />
+        </el-select>
+        <el-button :disabled="!archiveSelection.length" @click="archiveDialog?.open('terms', archiveSelection.map(id => ({ id })), true)">批量归档</el-button>
+        <el-button :disabled="!archiveSelection.length" @click="archiveDialog?.open('terms', archiveSelection.map(id => ({ id })), false)">批量恢复</el-button>
+      </div>
       <div v-if="active === 'terms'" class="term-mobile-list">
         <article
           v-for="row in pagedRows"
@@ -501,13 +500,14 @@ watch(
               plain
               @click="toggleTermArchive(row)"
             >{{ row.isArchived ? '撤销归档' : '归档' }}</el-button>
-            <el-button size="small" @click="openEdit(row)">编辑</el-button>
+            <el-button size="small" @click="archiveDialog?.showHistory('terms', row.id)">归档历史</el-button>
+            <el-button size="small" :disabled="row.isArchived" @click="openEdit(row)">编辑</el-button>
             <el-button
               v-if="!row.isCurrent"
               size="small"
               type="danger"
               plain
-              @click="remove(row)"
+              :disabled="active === 'terms' && row.isArchived" @click="remove(row)"
             >删除</el-button>
           </footer>
         </article>
@@ -520,6 +520,7 @@ watch(
         class="data-table"
         :class="{ 'term-desktop-table': active === 'terms' }"
       >
+        <el-table-column v-if="active === 'terms' && canManage" label="归档历史" width="110"><template #default="{ row }"><el-button link @click="archiveDialog?.showHistory('terms', row.id)">查看历史</el-button></template></el-table-column>
         <el-table-column prop="code" label="编码" min-width="130" />
         <el-table-column prop="name" label="名称" min-width="180" />
         <el-table-column v-if="active === 'colleges'" prop="campusName" label="所属校区" min-width="140" />
@@ -571,12 +572,12 @@ watch(
                 @click="toggleTermArchive(row)"
               >{{ row.isArchived ? '撤销归档' : '归档' }}</el-button>
             </template>
-            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+            <el-button link type="primary" :disabled="active === 'terms' && row.isArchived" @click="openEdit(row)">编辑</el-button>
             <el-button
               v-if="active !== 'terms' || !row.isCurrent"
               link
               type="danger"
-              @click="remove(row)"
+              :disabled="active === 'terms' && row.isArchived" @click="remove(row)"
             >删除</el-button>
           </template>
         </el-table-column>
@@ -686,4 +687,5 @@ watch(
       </template>
     </el-dialog>
   </div>
+<ArchiveDialog ref="archiveDialog" @changed="archiveSelection = []; load()" />
 </template>

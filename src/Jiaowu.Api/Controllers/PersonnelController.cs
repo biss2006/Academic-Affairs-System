@@ -56,6 +56,7 @@ public sealed class PersonnelController(
         if (query.TeacherStatus.HasValue)
             source = source.Where(x => x.Status == query.TeacherStatus);
 
+        if (query.IsArchived.HasValue) source = source.Where(x => x.IsArchived == query.IsArchived.Value);
         var total = await source.CountAsync(cancellationToken);
         var items = await source
             .OrderBy(x => x.TeacherNumber)
@@ -77,7 +78,7 @@ public sealed class PersonnelController(
                 x.Email,
                 x.Notes,
                 x.UserId,
-                x.CreatedAt
+                x.IsArchived, x.ArchivedAt, x.ArchiveReason, x.CreatedAt
             })
             .ToListAsync(cancellationToken);
 
@@ -124,6 +125,7 @@ public sealed class PersonnelController(
         var validation = await ValidateCollegeAsync(request.CollegeId, cancellationToken);
         if (validation is not null) return validation;
 
+        if (entity.IsArchived) return ConflictProblem("已归档人员请先恢复后再编辑。");
         entity.TeacherNumber = request.TeacherNumber.Trim();
         entity.Name = request.Name.Trim();
         entity.Gender = request.Gender;
@@ -150,6 +152,7 @@ public sealed class PersonnelController(
             return ConflictProblem("教师已关联登录账号，请先解除账号关联后再删除。");
         }
 
+        if (entity.IsArchived) return ConflictProblem("已归档人员不能删除。");
         db.Teachers.Remove(entity);
         return await SaveNoContentAsync(cancellationToken);
     }
@@ -168,7 +171,7 @@ public sealed class PersonnelController(
                 var teacher = await db.Teachers.FindAsync([id], cancellationToken);
                 if (teacher is null) return NotFound();
                 if (!CanAccessCollege(teacher.CollegeId)) return Forbid();
-                if (teacher.Status != TeacherStatus.Active)
+                if (teacher.IsArchived || teacher.Status != TeacherStatus.Active)
                 {
                     return ConflictProblem("仅在职教师可以激活登录账号。");
                 }
@@ -254,6 +257,7 @@ public sealed class PersonnelController(
                 x.StudentNumber.Contains(keyword) || x.Name.Contains(keyword));
         }
 
+        if (query.IsArchived.HasValue) source = source.Where(x => x.IsArchived == query.IsArchived.Value);
         var total = await source.CountAsync(cancellationToken);
         var items = await source
             .OrderBy(x => x.StudentNumber)
@@ -296,7 +300,7 @@ public sealed class PersonnelController(
                 Biography = canReadFullProfile ? x.Biography : null,
                 Notes = canReadFullProfile ? x.Notes : null,
                 x.UserId,
-                x.CreatedAt
+                x.IsArchived, x.ArchivedAt, x.ArchiveReason, x.CreatedAt
             })
             .ToListAsync(cancellationToken);
 
@@ -401,6 +405,7 @@ public sealed class PersonnelController(
         if (!CanAccessCollege(targetClass.CollegeId))
             return Forbid();
 
+        if (entity.IsArchived) return ConflictProblem("已归档人员请先恢复后再编辑。");
         entity.StudentNumber = request.StudentNumber.Trim();
         entity.Name = request.Name.Trim();
         entity.Gender = request.Gender;
@@ -448,6 +453,7 @@ public sealed class PersonnelController(
             return ConflictProblem("学生已关联登录账号，请先解除账号关联后再删除。");
         }
 
+        if (entity.IsArchived) return ConflictProblem("已归档人员不能删除。");
         db.Students.Remove(entity);
         return await SaveNoContentAsync(cancellationToken);
     }
@@ -582,7 +588,8 @@ public sealed record PersonnelQuery(
     Guid? ClassId = null,
     int? EnrollmentYear = null,
     TeacherStatus? TeacherStatus = null,
-    StudentStatus? StudentStatus = null);
+    StudentStatus? StudentStatus = null,
+    bool? IsArchived = null);
 
 public sealed record TeacherRequest(
     [Required, MaxLength(30)] string TeacherNumber,
