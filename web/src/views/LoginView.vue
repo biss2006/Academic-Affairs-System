@@ -13,8 +13,8 @@ const router = useRouter()
 const auth = useAuthStore()
 const loading = ref(false)
 const twoFactorTicket = ref('')
-const captchaTicket = ref('')
-const captchaDeviceId = ref('')
+const captchaId = ref('')
+const captchaCode = ref('')
 const captcha = ref<{ refresh: () => Promise<void> } | null>(null)
 const ssoLoading = ref(false)
 const sso = reactive({ enabled: false, displayName: '学校统一身份认证' })
@@ -27,14 +27,14 @@ const form = reactive({
 async function submit() {
   loading.value = true
   try {
-    const result = await auth.login(form.userName, form.password, captchaTicket.value, captchaDeviceId.value)
+    const result = await auth.login(form.userName, form.password, captchaId.value, captchaCode.value)
     if (result.twoFactorTicket) {
       twoFactorTicket.value = result.twoFactorTicket
       return
     }
     await router.replace(String(route.query.redirect ?? '/dashboard'))
   } catch (error) {
-    captchaTicket.value = ''
+    captchaCode.value = ''
     await captcha.value?.refresh()
     ElMessage.error(apiErrorMessage(error))
   } finally {
@@ -60,9 +60,9 @@ async function startSso() {
   const redirect = String(route.query.redirect ?? '/dashboard')
   const nativeState = beginNativeSsoLogin()
   try {
-    if (!captchaTicket.value) return
+    if (!captchaId.value || !captchaCode.value) return
     await openSsoLogin(
-      `${apiBaseUrl}/auth/sso/login?returnUrl=${encodeURIComponent(redirect)}&nativeApp=${isNativeApp()}&captchaTicket=${encodeURIComponent(captchaTicket.value)}&deviceId=${encodeURIComponent(captchaDeviceId.value)}${nativeState ? `&nativeState=${encodeURIComponent(nativeState)}` : ''}`,
+      `${apiBaseUrl}/auth/sso/login?returnUrl=${encodeURIComponent(redirect)}&nativeApp=${isNativeApp()}&captchaId=${encodeURIComponent(captchaId.value)}&captchaCode=${encodeURIComponent(captchaCode.value)}${nativeState ? `&nativeState=${encodeURIComponent(nativeState)}` : ''}`,
     )
   } catch (error) {
     ssoLoading.value = false
@@ -141,8 +141,7 @@ onMounted(async () => {
         </label>
         <LoginCaptcha
           ref="captcha"
-          @verified="(ticket, deviceId) => { captchaTicket = ticket; captchaDeviceId = deviceId }"
-          @invalidated="captchaTicket = ''"
+          @change="(id, code) => { captchaId = id; captchaCode = code }"
         />
         <el-button
           class="login-submit"
@@ -150,7 +149,7 @@ onMounted(async () => {
           size="large"
           native-type="submit"
           :loading="loading"
-          :disabled="!captchaTicket"
+          :disabled="!captchaId || !captchaCode"
         >
           进入工作台
         </el-button>
@@ -160,7 +159,7 @@ onMounted(async () => {
           class="sso-login-submit"
           size="large"
           :loading="ssoLoading"
-          :disabled="!captchaTicket"
+          :disabled="!captchaId || !captchaCode"
           @click="startSso"
         >
           使用{{ sso.displayName }}登录

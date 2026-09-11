@@ -31,14 +31,14 @@ export const useAuthStore = defineStore('auth', () => {
   async function login(
     userName: string,
     password: string,
-    captchaTicket: string,
-    deviceId: string,
+    captchaId: string,
+    captchaCode: string,
   ): Promise<{ twoFactorTicket?: string }> {
     const { data } = await http.post('/auth/login', {
       userName,
       password,
-      captchaTicket,
-      deviceId,
+      captchaId,
+      captchaCode,
       isNativeApp: isNativeApp(),
     })
     if (data.requiresTotp) return { twoFactorTicket: String(data.twoFactorTicket) }

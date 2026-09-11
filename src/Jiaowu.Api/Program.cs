@@ -19,6 +19,7 @@ using Jiaowu.Api.Infrastructure.Operations;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Scheduling;
 using Jiaowu.Api.Infrastructure.Timetables;
+using Lazy.Captcha.Core;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -392,6 +393,7 @@ builder.Services.AddHybridCache(options =>
     options.MaximumKeyLength = 512;
     options.MaximumPayloadBytes = cacheOptions.MaximumPayloadKilobytes * 1024;
 });
+builder.Services.AddCaptcha(builder.Configuration);
 builder.Services.AddSingleton<IAppCache, HybridAppCache>();
 
 builder.Services
@@ -436,7 +438,6 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthSessionService, AuthSessionService>();
 builder.Services.AddSingleton<ITwoFactorLoginTicketService, TwoFactorLoginTicketService>();
-builder.Services.AddSingleton<ILoginCaptchaService, LoginCaptchaService>();
 builder.Services.AddScoped<ICurrentUserDataScope, CurrentUserDataScope>();
 builder.Services.AddScoped<DatabaseInitializer>();
 builder.Services.AddScoped<DemoDataSeeder>();

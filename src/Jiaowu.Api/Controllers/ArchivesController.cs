@@ -63,7 +63,7 @@ public sealed class ArchivesController(AppDbContext db, ICurrentUserDataScope sc
 }
 
 public sealed record ArchiveBatchRequest(
-    [property: Required, MinLength(1), MaxLength(100)] Guid[] Ids,
+    [param: Required, MinLength(1), MaxLength(100)] Guid[] Ids,
     bool Archived,
-    [property: MaxLength(500)] string? Reason = null);
+    [param: MaxLength(500)] string? Reason = null);
 

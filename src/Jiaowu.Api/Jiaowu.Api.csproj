@@ -16,27 +16,19 @@
   <ItemGroup>
     <Content Remove="wwwroot\**\*" />
     <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
-    <Content
-      Include="..\..\.env.example"
-      Link=".env.example"
-      CopyToPublishDirectory="PreserveNewest" />
-    <Content
-      Include="..\..\versions.props"
-      Link="versions.props"
-      CopyToOutputDirectory="PreserveNewest"
-      CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\.env.example" Link=".env.example" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\versions.props" Link="versions.props" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
-    <AssemblyMetadata
-      Include="SwaggerDocumentVersion"
-      Value="$(JiaowuSwaggerVersion)" />
+    <AssemblyMetadata Include="SwaggerDocumentVersion" Value="$(JiaowuSwaggerVersion)" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="DocumentFormat.OpenXml" Version="3.5.1" />
     <PackageReference Include="Fido2" Version="4.0.1" />
+    <PackageReference Include="Lazy.Captcha.Core" Version="2.2.4" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.11" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.11" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.11" />
@@ -56,22 +48,10 @@
     <PackageReference Include="Swashbuckle.AspNetCore" Version="10.2.3" />
   </ItemGroup>
 
-  <Target
-    Name="BuildVueFrontendForPublish"
-    AfterTargets="ComputeFilesToPublish"
-    Condition="Exists('$(SpaRoot)/package.json')">
-    <Message
-      Condition="'$(BuildFrontendOnPublish)' == 'true'"
-      Importance="high"
-      Text="Building Vue frontend for ASP.NET Core publish..." />
-    <Exec
-      Condition="'$(BuildFrontendOnPublish)' == 'true'"
-      WorkingDirectory="$(SpaRoot)"
-      Command="$(NpmCommand) ci" />
-    <Exec
-      Condition="'$(BuildFrontendOnPublish)' == 'true'"
-      WorkingDirectory="$(SpaRoot)"
-      Command="$(NpmCommand) run build" />
+  <Target Name="BuildVueFrontendForPublish" AfterTargets="ComputeFilesToPublish" Condition="Exists('$(SpaRoot)/package.json')">
+    <Message Condition="'$(BuildFrontendOnPublish)' == 'true'" Importance="high" Text="Building Vue frontend for ASP.NET Core publish..." />
+    <Exec Condition="'$(BuildFrontendOnPublish)' == 'true'" WorkingDirectory="$(SpaRoot)" Command="$(NpmCommand) ci" />
+    <Exec Condition="'$(BuildFrontendOnPublish)' == 'true'" WorkingDirectory="$(SpaRoot)" Command="$(NpmCommand) run build" />
 
     <ItemGroup>
       <FrontendFiles Include="$(MSBuildProjectDirectory)\wwwroot\**\*" />
