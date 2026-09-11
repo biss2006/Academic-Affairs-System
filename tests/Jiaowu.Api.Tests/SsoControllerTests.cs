@@ -187,6 +187,7 @@ public sealed class SsoControllerTests
                 userManager,
                 new StubAuthSessionService(),
                 cache,
+                new LoginCaptchaService(cache),
                 Options.Create(new SsoOptions
                 {
                     Enabled = true,

@@ -20,14 +20,16 @@ const http = axios.create({
   timeout: 15000,
 })
 
+function isAuthenticationRequest(url?: string) {
+  return url?.startsWith('/auth/login') ||
+    url?.endsWith('/auth/refresh') ||
+    url?.endsWith('/auth/logout') ||
+    url?.endsWith('/auth/sso/exchange') ||
+    url?.endsWith('/auth/sso/bind')
+}
+
 http.interceptors.request.use(async (config) => {
-  const isAuthenticationRequest =
-    config.url?.endsWith('/auth/login') ||
-    config.url?.endsWith('/auth/refresh') ||
-    config.url?.endsWith('/auth/logout') ||
-    config.url?.endsWith('/auth/sso/exchange') ||
-    config.url?.endsWith('/auth/sso/bind')
-  if (!isAuthenticationRequest && !config.skipAuthSession) {
+  if (!isAuthenticationRequest(config.url) && !config.skipAuthSession) {
     const activeToken = await refreshIfNeeded(true)
     if (activeToken) markActivity()
   }
@@ -39,15 +41,10 @@ http.interceptors.request.use(async (config) => {
 http.interceptors.response.use(
   (response) => response,
   async (error) => {
-    const isAuthenticationRequest =
-      error.config?.url?.endsWith('/auth/login') ||
-      error.config?.url?.endsWith('/auth/refresh') ||
-      error.config?.url?.endsWith('/auth/logout') ||
-      error.config?.url?.endsWith('/auth/sso/exchange') ||
-      error.config?.url?.endsWith('/auth/sso/bind')
+    const authenticationRequest = isAuthenticationRequest(error.config?.url)
     const retryableConfig = error.config as
       (typeof error.config & { _jiaowuRetried?: boolean }) | undefined
-    if (error.response?.status === 401 && !isAuthenticationRequest && !error.config?.skipAuthSession &&
+    if (error.response?.status === 401 && !authenticationRequest && !error.config?.skipAuthSession &&
       !retryableConfig?._jiaowuRetried) {
       const token = await refreshAuthSession()
       if (token && retryableConfig) {
@@ -56,7 +53,7 @@ http.interceptors.response.use(
         return http.request(retryableConfig)
       }
     }
-    if (error.response?.status === 401 && !isAuthenticationRequest && !error.config?.skipAuthSession) {
+    if (error.response?.status === 401 && !authenticationRequest && !error.config?.skipAuthSession) {
       clearAuthSession()
       goLogin(location.pathname + location.search + location.hash)
     }

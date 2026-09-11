@@ -28,10 +28,17 @@ export const useAuthStore = defineStore('auth', () => {
   const isLoggedIn = computed(() => Boolean(token.value))
   const isSuperAdmin = computed(() => user.value?.roles.includes('SuperAdmin') ?? false)
 
-  async function login(userName: string, password: string): Promise<{ twoFactorTicket?: string }> {
+  async function login(
+    userName: string,
+    password: string,
+    captchaTicket: string,
+    deviceId: string,
+  ): Promise<{ twoFactorTicket?: string }> {
     const { data } = await http.post('/auth/login', {
       userName,
       password,
+      captchaTicket,
+      deviceId,
       isNativeApp: isNativeApp(),
     })
     if (data.requiresTotp) return { twoFactorTicket: String(data.twoFactorTicket) }

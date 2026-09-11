@@ -61,6 +61,7 @@ declare module 'vue' {
     ElTimelineItem: typeof import('element-plus/es')['ElTimelineItem']
     ElTimeSelect: typeof import('element-plus/es')['ElTimeSelect']
     ElUpload: typeof import('element-plus/es')['ElUpload']
+    LoginCaptcha: typeof import('./components/LoginCaptcha.vue')['default']
     NativePlaceCascader: typeof import('./components/NativePlaceCascader.vue')['default']
     NotificationRichTextEditor: typeof import('./components/NotificationRichTextEditor.vue')['default']
     PerformanceReportPanel: typeof import('./components/PerformanceReportPanel.vue')['default']

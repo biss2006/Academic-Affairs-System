@@ -436,6 +436,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthSessionService, AuthSessionService>();
 builder.Services.AddSingleton<ITwoFactorLoginTicketService, TwoFactorLoginTicketService>();
+builder.Services.AddSingleton<ILoginCaptchaService, LoginCaptchaService>();
 builder.Services.AddScoped<ICurrentUserDataScope, CurrentUserDataScope>();
 builder.Services.AddScoped<DatabaseInitializer>();
 builder.Services.AddScoped<DemoDataSeeder>();
