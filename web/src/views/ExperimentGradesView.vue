@@ -692,7 +692,7 @@ onMounted(async () => {
             <el-table-column label="操作" width="130" align="right">
               <template #default="{ row }">
                 <el-button v-if="row.sheet" type="primary" text :icon="EditPen" @click="openDetail(row)">打开成绩单</el-button>
-                <el-button v-else type="primary" text :icon="Plus" @click="openCreate(row)">建立成绩单</el-button>
+                <el-button v-else type="primary" text :icon="Plus" :disabled="row.taskStatus !== 'Published'" @click="openCreate(row)">建立成绩单</el-button>
               </template>
             </el-table-column>
           </el-table>

@@ -89,6 +89,7 @@ public sealed class ExperimentGradesController(
             .GroupBy(x => new
             {
                 x.TeachingTaskId,
+                TaskStatus = x.TeachingTask!.Status,
                 StartDate = x.TeachingTask!.AcademicTerm!.StartDate,
                 x.TeachingTask.TaskNumber
             })
@@ -114,6 +115,7 @@ public sealed class ExperimentGradesController(
                 x.ScheduleWeek,
                 ProjectStatus = x.Status,
                 x.TeachingTaskId,
+                TaskStatus = x.TeachingTask!.Status,
                 x.TeachingTask!.TaskNumber,
                 TaskName = x.TeachingTask.Name,
                 AcademicTermId = x.TeachingTask.AcademicTermId,
@@ -567,7 +569,8 @@ public sealed class ExperimentGradesController(
             .SingleAsync(
                 x => x.Id == sheet.TeachingTaskId,
                 cancellationToken);
-        var canReview = CanReviewCollege(sheet.CourseCollegeId) &&
+        var isTaskOperable = IsTaskOperable(task);
+        var canReview = isTaskOperable && CanReviewCollege(sheet.CourseCollegeId) &&
                         sheet.Status ==
                             ExperimentGradeSheetStatus.Submitted;
         return Ok(new
@@ -603,12 +606,12 @@ public sealed class ExperimentGradesController(
                 sheet.CreatedAt,
                 sheet.UpdatedAt
             },
-            CanEdit = (CanEdit(task) || isBoundInstructor) &&
+            CanEdit = isTaskOperable && (CanEdit(task) || isBoundInstructor) &&
                 sheet.Status is
                     ExperimentGradeSheetStatus.Draft or
                     ExperimentGradeSheetStatus.Returned,
             CanReview = canReview,
-            CanPublish = IsPublisher() &&
+            CanPublish = isTaskOperable && IsPublisher() &&
                 sheet.Status == ExperimentGradeSheetStatus.Approved
         });
     }
@@ -1074,6 +1077,8 @@ public sealed class ExperimentGradesController(
     {
         var sheet = await LoadForWorkflowAsync(id, cancellationToken);
         if (sheet is null) return NotFound();
+        if (!IsTaskOperable(sheet.ExperimentProject!.TeachingTask!))
+            return TaskArchivedProblem();
         var collegeId = sheet.ExperimentProject!.TeachingTask!.Course!.CollegeId;
         if (!CanReviewCollege(collegeId)) return Forbid();
         if (sheet.Status != ExperimentGradeSheetStatus.Submitted)
@@ -1100,6 +1105,8 @@ public sealed class ExperimentGradesController(
     {
         var sheet = await LoadForWorkflowAsync(id, cancellationToken);
         if (sheet is null) return NotFound();
+        if (!IsTaskOperable(sheet.ExperimentProject!.TeachingTask!))
+            return TaskArchivedProblem();
         var collegeId = sheet.ExperimentProject!.TeachingTask!.Course!.CollegeId;
         if (!CanReviewCollege(collegeId)) return Forbid();
         if (sheet.Status != ExperimentGradeSheetStatus.Submitted)
@@ -1127,6 +1134,8 @@ public sealed class ExperimentGradesController(
     {
         var sheet = await LoadForWorkflowAsync(id, cancellationToken);
         if (sheet is null) return NotFound();
+        if (!IsTaskOperable(sheet.ExperimentProject!.TeachingTask!))
+            return TaskArchivedProblem();
         if (!IsPublisher()) return Forbid();
         if (sheet.Status != ExperimentGradeSheetStatus.Approved)
             return ConflictProblem("只有审核通过的实验成绩单可以发布。");
@@ -1291,21 +1300,23 @@ public sealed class ExperimentGradesController(
     }
 
     private bool CanInitialize(TeachingTask task) =>
-        currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin) ||
+        IsTaskOperable(task) &&
+        (currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin) ||
         currentUserDataScope.Current.IsInRole(SystemRoles.AcademicAdmin) ||
         currentUserDataScope.Current.IsInRole(SystemRoles.CollegeAdmin) ||
-        IsAssignedTeacher(task);
+        IsAssignedTeacher(task));
 
     private bool CanEdit(TeachingTask task) =>
-        currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin) ||
-        IsAssignedTeacher(task);
+        IsTaskOperable(task) && (currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin) ||
+                                 IsAssignedTeacher(task));
 
     private bool CanEditBoundSessionRecords(
         ExperimentGradeSheet sheet,
         IReadOnlyCollection<ExperimentGradeRecordRequest> requestedRecords)
     {
         var scope = currentUserDataScope.Current;
-        if (sheet.ExperimentProject!.ArrangementMode != ExperimentArrangementMode.SelfScheduled ||
+        if (!IsTaskOperable(sheet.ExperimentProject!.TeachingTask!) ||
+            sheet.ExperimentProject!.ArrangementMode != ExperimentArrangementMode.SelfScheduled ||
             scope.Scope != DataScope.Self || !scope.IsInRole(SystemRoles.Teacher) ||
             requestedRecords.Count == 0)
             return false;
@@ -1319,6 +1330,12 @@ public sealed class ExperimentGradesController(
     private bool IsAssignedTeacher(TeachingTask task) =>
         task.Teachers.Any(x =>
             x.Teacher?.UserId == currentUserDataScope.Current.UserId);
+
+    private static bool IsTaskOperable(TeachingTask task) =>
+        task.Status == TeachingTaskStatus.Published;
+
+    private ActionResult TaskArchivedProblem() =>
+        ConflictProblem("教学任务已归档，实验成绩仅可查看或导出，不能再操作。");
 
     private bool CanReviewCollege(Guid collegeId)
     {

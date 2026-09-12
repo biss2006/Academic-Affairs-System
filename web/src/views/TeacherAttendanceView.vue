@@ -779,12 +779,12 @@ onUnmounted(() => {
           v-for="task in tasks"
           :key="task.id"
           type="button"
-          :class="{ active: selectedTask?.id === task.id }"
+          :class="{ active: selectedTask?.id === task.id, 'is-archived': task.status === 'Closed' }"
           @click="selectTask(task)"
         >
           <span>{{ task.courseCode }} · {{ task.taskNumber }}</span>
           <b>{{ task.courseName }}</b>
-          <small>{{ task.termName }} · {{ task.studentCount }} 名学生 · {{ task.sheetCount }} 张考勤表</small>
+          <small>{{ task.termName }} · {{ task.studentCount }} 名学生 · {{ task.sheetCount }} 张考勤表{{ task.status === 'Closed' ? ' · 已归档' : '' }}</small>
         </button>
         <el-empty v-if="!tasks.length" description="没有可点名的教学班" />
         <el-pagination
@@ -810,7 +810,7 @@ onUnmounted(() => {
                 <strong>{{ selectedTask.courseName }}</strong>
                 <span>{{ selectedTask.taskNumber }} · {{ selectedTask.studentCount }} 名学生</span>
               </div>
-              <el-button type="primary" :icon="Plus" @click="openCreate">新建考勤表</el-button>
+              <el-button type="primary" :icon="Plus" :disabled="selectedTask.status !== 'Published'" @click="openCreate">新建考勤表</el-button>
             </header>
             <div class="attendance-sheet-filters">
               <el-input
@@ -1344,6 +1344,7 @@ onUnmounted(() => {
   background: #e9f3f5;
   border-left: 3px solid #176b87;
 }
+.attendance-task-list button.is-archived { opacity: .58; }
 .attendance-task-list button > span {
   color: var(--teal);
   font: 700 10px/1.2 Consolas, monospace;

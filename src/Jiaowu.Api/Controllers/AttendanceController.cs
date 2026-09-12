@@ -44,7 +44,8 @@ public sealed class AttendanceController(
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 10, 50);
         var tasks = AccessibleTasks().AsNoTracking()
-            .Where(x => x.Status == TeachingTaskStatus.Published);
+            .Where(x => x.Status == TeachingTaskStatus.Published ||
+                        x.Status == TeachingTaskStatus.Closed);
         if (academicTermId.HasValue)
             tasks = tasks.Where(x => x.AcademicTermId == academicTermId);
         if (!string.IsNullOrWhiteSpace(keyword))
@@ -73,6 +74,7 @@ public sealed class AttendanceController(
             .Select(x => new
             {
                 x.Id,
+                x.Status,
                 x.TaskNumber,
                 x.Name,
                 x.AcademicTermId,
@@ -162,6 +164,8 @@ public sealed class AttendanceController(
         var task = await AccessibleTasks().AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == request.TeachingTaskId, cancellationToken);
         if (task is null) return NotFound();
+        if (!IsTaskOperable(task))
+            return ConflictProblem("教学任务已归档，不能新建考勤表。");
 
         var studentIds = await TeachingTaskRosterQuery
             .ForTask(db, request.TeachingTaskId)
@@ -258,6 +262,7 @@ public sealed class AttendanceController(
                 x.LocationRadiusMeters,
                 x.Notes,
                 x.SubmittedAt,
+                TaskStatus = x.TeachingTask!.Status,
                 TaskNumber = x.TeachingTask!.TaskNumber,
                 TaskName = x.TeachingTask.Name,
                 CourseCode = x.TeachingTask.Course!.Code,
@@ -295,7 +300,8 @@ public sealed class AttendanceController(
         var canManage = await CanManageTaskAsync(
             sheet.TeachingTaskId,
             cancellationToken);
-        var canEdit = sheet.Status == AttendanceSheetStatus.Draft && canManage;
+        var canEdit = sheet.Status == AttendanceSheetStatus.Draft &&
+                      sheet.TaskStatus == TeachingTaskStatus.Published && canManage;
         var now = DateTime.UtcNow;
         var attempts = await db.AttendanceCheckInAttempts.AsNoTracking()
             .Where(x => x.AttendanceSheetId == id)
@@ -758,6 +764,7 @@ public sealed class AttendanceController(
             .Where(x =>
                 x.StudentId == studentId.Value &&
                 x.AttendanceSheet!.Status == AttendanceSheetStatus.Draft &&
+                x.AttendanceSheet.TeachingTask!.Status == TeachingTaskStatus.Published &&
                 x.AttendanceSheet.CheckInMethod == AttendanceCheckInMethod.Location &&
                 x.AttendanceSheet.CheckInStartsAt <= now &&
                 x.AttendanceSheet.CheckInEndsAt >= now)
@@ -791,6 +798,7 @@ public sealed class AttendanceController(
 
         var source = db.AttendanceRecords
             .Include(x => x.AttendanceSheet)
+            .ThenInclude(x => x!.TeachingTask)
             .Where(x => x.StudentId == studentId.Value);
         if (!string.IsNullOrWhiteSpace(request.Token))
         {
@@ -813,6 +821,8 @@ public sealed class AttendanceController(
         var record = await source.FirstOrDefaultAsync(cancellationToken);
         if (record?.AttendanceSheet is null) return NotFound();
         var sheet = record.AttendanceSheet;
+        if (!IsTaskOperable(sheet.TeachingTask!))
+            return ConflictProblem("教学任务已归档，签到活动已停止。");
         var now = DateTime.UtcNow;
 
         async Task<ActionResult> RejectAttemptAsync(
@@ -1011,11 +1021,15 @@ public sealed class AttendanceController(
             return ConflictProblem("当前账号未关联学生档案。");
 
         var record = await db.AttendanceRecords
+            .Include(r => r.AttendanceSheet)
+            .ThenInclude(s => s!.TeachingTask)
             .FirstOrDefaultAsync(r =>
                 r.AttendanceSheetId == request.AttendanceSheetId &&
                 r.StudentId == studentId.Value,
                 cancellationToken);
         if (record is null) return NotFound();
+        if (!IsTaskOperable(record.AttendanceSheet!.TeachingTask!))
+            return ConflictProblem("教学任务已归档，不能提交考勤申诉。");
         if (record.AppealStatus == AttendanceAppealStatus.Pending)
             return ConflictProblem("已有申诉正在处理中。");
         if (record.AppealStatus == AttendanceAppealStatus.Approved)
@@ -1202,10 +1216,14 @@ public sealed class AttendanceController(
     }
 
     private bool CanManageSheet(AttendanceSheet sheet) =>
-        currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin) ||
+        IsTaskOperable(sheet.TeachingTask!) &&
+        (currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin) ||
         currentUserDataScope.Current.IsInRole(SystemRoles.AcademicAdmin) ||
         sheet.TeachingTask!.Teachers.Any(x =>
-            x.Teacher?.UserId == currentUserDataScope.Current.UserId);
+            x.Teacher?.UserId == currentUserDataScope.Current.UserId));
+
+    private static bool IsTaskOperable(TeachingTask task) =>
+        task.Status == TeachingTaskStatus.Published;
 
     private async Task<bool> CanManageTaskAsync(
         Guid teachingTaskId,
