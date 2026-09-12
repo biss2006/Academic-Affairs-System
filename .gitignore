@@ -3,6 +3,8 @@
 **/node_modules/
 **/dist/
 .artifacts/
+.codex-build/
+packages/CaptchaKit/artifacts/
 .vs/
 .vscode/
 *.user

@@ -14,7 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Configuration;
-using Lazy.Captcha.Core;
+using CaptchaKit.AspNetCore;
 
 namespace Jiaowu.Api.Tests;
 
@@ -165,7 +165,7 @@ public sealed class SsoControllerTests
             var services = new ServiceCollection();
             services.AddLogging();
             services.AddDistributedMemoryCache();
-            services.AddCaptcha(new ConfigurationBuilder().Build());
+            services.AddCaptchaKit();
             services.AddDbContext<AppDbContext>(options => options.UseSqlite(connection));
             services
                 .AddIdentityCore<ApplicationUser>()
@@ -190,7 +190,7 @@ public sealed class SsoControllerTests
                 userManager,
                 new StubAuthSessionService(),
                 cache,
-                provider.GetRequiredService<ICaptcha>(),
+                provider.GetRequiredService<ICaptchaKitService>(),
                 Options.Create(new SsoOptions
                 {
                     Enabled = true,
