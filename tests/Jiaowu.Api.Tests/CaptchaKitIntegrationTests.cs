@@ -50,7 +50,7 @@ public sealed class CaptchaKitIntegrationTests
 
         Assert.Contains(CaptchaChallengeType.TextImage, types);
         Assert.Contains(CaptchaChallengeType.Selection, types);
-        Assert.Contains(CaptchaChallengeType.OneClick, types);
+        Assert.Contains(CaptchaChallengeType.MathImage, types);
     }
 
     private sealed class KnownGenerator : ICaptchaGenerator
