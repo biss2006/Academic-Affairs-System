@@ -137,6 +137,7 @@ public sealed class DevelopmentSqliteMigrator(
     private const string CampusWalletBalancesMigration =
         "20260822_68_campus_wallet_balances";
     private const string TuitionBillingMigration = "20260822_69_tuition_billing";
+    private const string PhysicalFitnessMigration = "20260929_70_physical_fitness";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -971,6 +972,13 @@ public sealed class DevelopmentSqliteMigrator(
         archiveStatements.Add("CREATE TABLE IF NOT EXISTS ArchiveEvents (Id TEXT NOT NULL PRIMARY KEY, Kind TEXT NOT NULL, EntityId TEXT NOT NULL, IsArchived INTEGER NOT NULL, ActorUserId TEXT NOT NULL, ActorName TEXT NULL, Reason TEXT NOT NULL, CreatedAt TEXT NOT NULL, UpdatedAt TEXT NOT NULL);");
         archiveStatements.Add("CREATE INDEX IF NOT EXISTS IX_ArchiveEvents_Kind_EntityId_CreatedAt ON ArchiveEvents (Kind, EntityId, CreatedAt);");
         await ApplyMigrationAsync("20260905_unified_archiving", archiveStatements, cancellationToken);
+        var physicalFitnessExists = await db.Database.SqlQueryRaw<int>(
+            "SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'PhysicalTestBatches'")
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            PhysicalFitnessMigration,
+            physicalFitnessExists ? [] : PhysicalFitnessStatements,
+            cancellationToken);
     }
 
     private async Task ApplyMigrationAsync(
@@ -3600,6 +3608,17 @@ public sealed class DevelopmentSqliteMigrator(
         "CREATE UNIQUE INDEX \"IX_TuitionTermSettings_AcademicTermId\" ON \"TuitionTermSettings\" (\"AcademicTermId\");",
         "CREATE UNIQUE INDEX \"IX_TuitionBills_AcademicTermId_StudentId\" ON \"TuitionBills\" (\"AcademicTermId\",\"StudentId\");",
         "CREATE INDEX \"IX_TuitionPayments_TuitionBillId_Item_CreatedAt\" ON \"TuitionPayments\" (\"TuitionBillId\",\"Item\",\"CreatedAt\");"
+    ];
+
+    private static readonly string[] PhysicalFitnessStatements =
+    [
+        """CREATE TABLE IF NOT EXISTS "PhysicalTestBatches" ("Id" TEXT NOT NULL CONSTRAINT "PK_PhysicalTestBatches" PRIMARY KEY, "Name" TEXT NOT NULL, "AcademicYear" TEXT NOT NULL, "TestDate" TEXT NOT NULL, "StandardVersion" TEXT NOT NULL, "Status" INTEGER NOT NULL, "PublicationCount" INTEGER NOT NULL, "PublishedAt" TEXT NULL, "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL);""",
+        """CREATE INDEX IF NOT EXISTS "IX_PhysicalTestBatches_AcademicYear_TestDate" ON "PhysicalTestBatches" ("AcademicYear", "TestDate");""",
+        """CREATE TABLE IF NOT EXISTS "PhysicalTestRecords" ("Id" TEXT NOT NULL CONSTRAINT "PK_PhysicalTestRecords" PRIMARY KEY, "PhysicalTestBatchId" TEXT NOT NULL, "StudentId" TEXT NOT NULL, "GradeLevel" INTEGER NOT NULL, "Status" INTEGER NOT NULL, "SpecialReason" TEXT NULL, "StandardScore" TEXT NULL, "BonusScore" TEXT NULL, "TotalScore" TEXT NULL, "Grade" INTEGER NULL, "CalculatedAt" TEXT NULL, "Notes" TEXT NULL, "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL, CONSTRAINT "FK_PhysicalTestRecords_PhysicalTestBatches_PhysicalTestBatchId" FOREIGN KEY ("PhysicalTestBatchId") REFERENCES "PhysicalTestBatches" ("Id") ON DELETE CASCADE, CONSTRAINT "FK_PhysicalTestRecords_Students_StudentId" FOREIGN KEY ("StudentId") REFERENCES "Students" ("Id") ON DELETE RESTRICT);""",
+        """CREATE UNIQUE INDEX IF NOT EXISTS "IX_PhysicalTestRecords_PhysicalTestBatchId_StudentId" ON "PhysicalTestRecords" ("PhysicalTestBatchId", "StudentId");""",
+        """CREATE INDEX IF NOT EXISTS "IX_PhysicalTestRecords_StudentId_PhysicalTestBatchId" ON "PhysicalTestRecords" ("StudentId", "PhysicalTestBatchId");""",
+        """CREATE TABLE IF NOT EXISTS "PhysicalTestItemResults" ("Id" TEXT NOT NULL CONSTRAINT "PK_PhysicalTestItemResults" PRIMARY KEY, "PhysicalTestRecordId" TEXT NOT NULL, "ItemCode" INTEGER NOT NULL, "Value" TEXT NOT NULL, "Unit" TEXT NOT NULL, "Score" TEXT NULL, "BonusScore" TEXT NOT NULL, "Weight" TEXT NOT NULL, "WeightedScore" TEXT NULL, "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL, CONSTRAINT "FK_PhysicalTestItemResults_PhysicalTestRecords_PhysicalTestRecordId" FOREIGN KEY ("PhysicalTestRecordId") REFERENCES "PhysicalTestRecords" ("Id") ON DELETE CASCADE);""",
+        """CREATE UNIQUE INDEX IF NOT EXISTS "IX_PhysicalTestItemResults_PhysicalTestRecordId_ItemCode" ON "PhysicalTestItemResults" ("PhysicalTestRecordId", "ItemCode");"""
     ];
 
     private static readonly string[] ReusableCourseGroupsStatements =

@@ -333,6 +333,12 @@ const router = createRouter({
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'Student'] },
         },
         {
+          path: 'physical-fitness',
+          name: 'physical-fitness',
+          component: () => import('../views/PhysicalFitnessView.vue'),
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'PhysicalEducationAdmin', 'CollegeAdmin', 'Counselor', 'Student'] },
+        },
+        {
           path: 'exams',
           name: 'exams',
           component: () => import('../views/ExamsView.vue'),

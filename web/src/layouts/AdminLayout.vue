@@ -243,6 +243,16 @@ const navigationGroups = computed<NavigationGroup[]>(() => [
     ],
   },
   {
+    key: 'physical-health',
+    label: '体育健康',
+    items: [
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'PhysicalEducationAdmin', 'CollegeAdmin', 'Counselor', 'Student']),
+        { path: '/physical-fitness', label: isStudent.value ? '我的体测' : '体测管理' },
+      ),
+    ],
+  },
+  {
     key: 'student-status',
     label: '学籍与服务',
     items: [

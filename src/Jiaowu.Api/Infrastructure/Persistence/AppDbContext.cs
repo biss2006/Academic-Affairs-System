@@ -109,6 +109,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         Set<StudentAcademicTermStatistic>();
     public DbSet<OtherExamBatch> OtherExamBatches => Set<OtherExamBatch>();
     public DbSet<OtherExamResult> OtherExamResults => Set<OtherExamResult>();
+    public DbSet<PhysicalTestBatch> PhysicalTestBatches => Set<PhysicalTestBatch>();
+    public DbSet<PhysicalTestRecord> PhysicalTestRecords => Set<PhysicalTestRecord>();
+    public DbSet<PhysicalTestItemResult> PhysicalTestItemResults => Set<PhysicalTestItemResult>();
     public DbSet<AttendanceSheet> AttendanceSheets => Set<AttendanceSheet>();
     public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
     public DbSet<AttendanceCheckInAttempt> AttendanceCheckInAttempts =>
@@ -1516,6 +1519,39 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(x => x.OtherExamBatchId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(x => x.Student).WithMany()
                 .HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<PhysicalTestBatch>(entity =>
+        {
+            entity.Property(x => x.Name).HasMaxLength(150);
+            entity.Property(x => x.AcademicYear).HasMaxLength(20);
+            entity.Property(x => x.StandardVersion).HasMaxLength(100);
+            entity.HasIndex(x => new { x.AcademicYear, x.TestDate });
+        });
+        builder.Entity<PhysicalTestRecord>(entity =>
+        {
+            entity.Property(x => x.SpecialReason).HasMaxLength(500);
+            entity.Property(x => x.Notes).HasMaxLength(500);
+            entity.Property(x => x.StandardScore).HasPrecision(5, 1);
+            entity.Property(x => x.BonusScore).HasPrecision(4, 1);
+            entity.Property(x => x.TotalScore).HasPrecision(5, 1);
+            entity.HasIndex(x => new { x.PhysicalTestBatchId, x.StudentId }).IsUnique();
+            entity.HasIndex(x => new { x.StudentId, x.PhysicalTestBatchId });
+            entity.HasOne(x => x.PhysicalTestBatch).WithMany(x => x.Records)
+                .HasForeignKey(x => x.PhysicalTestBatchId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Student).WithMany()
+                .HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<PhysicalTestItemResult>(entity =>
+        {
+            entity.Property(x => x.Value).HasPrecision(8, 2);
+            entity.Property(x => x.Unit).HasMaxLength(20);
+            entity.Property(x => x.Score).HasPrecision(5, 1);
+            entity.Property(x => x.BonusScore).HasPrecision(4, 1);
+            entity.Property(x => x.Weight).HasPrecision(4, 2);
+            entity.Property(x => x.WeightedScore).HasPrecision(5, 1);
+            entity.HasIndex(x => new { x.PhysicalTestRecordId, x.ItemCode }).IsUnique();
+            entity.HasOne(x => x.PhysicalTestRecord).WithMany(x => x.Items)
+                .HasForeignKey(x => x.PhysicalTestRecordId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<WarningRule>(entity =>
         {
