@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Caching;
+using Jiaowu.Api.Infrastructure.Branding;
 using Jiaowu.Api.Infrastructure.Excel;
 using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -21,7 +22,8 @@ public sealed class TimetablesController(
     TimetableDataService timetableDataService,
     PersonalCalendarService personalCalendarService,
     IAppCache cache,
-    OfficialDocumentOptions officialDocumentOptions) : ControllerBase
+    OfficialDocumentOptions officialDocumentOptions,
+    BrandingOptions brandingOptions) : ControllerBase
 {
     [HttpGet("options")]
     [AllowAnonymous]
@@ -518,7 +520,10 @@ public sealed class TimetablesController(
     private ActionResult PdfFile(TimetableData result)
     {
         var fileName = DownloadFileName.Export("课表", ".pdf", result.Subject.Name, result.Term.Name);
-        return File(TimetablePdfExporter.Create(result, officialDocumentOptions.FontPath), "application/pdf", fileName);
+        return File(
+            TimetablePdfExporter.Create(result, brandingOptions.ShortName, officialDocumentOptions.FontPath),
+            "application/pdf",
+            fileName);
     }
 
     private static string SafeFileName(string value)

@@ -1,6 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import type { Router } from 'vue-router'
 import http from '../api/http'
+import { branding } from '../config/branding'
 
 interface WidgetItem {
   title: string
@@ -144,7 +145,7 @@ function attendanceItems(activities: any[]): WidgetItem[] {
 function notificationItems(notifications: any[]): WidgetItem[] {
   return notifications.filter((item: any) => !item.isRead).slice(0, 3).map((item: any) => ({
     title: String(item.title ?? '教务通知'),
-    subtitle: String(item.senderName ?? '教务系统'),
+    subtitle: String(item.senderName ?? branding.shortName),
     time: item.createdAt ? new Intl.DateTimeFormat('zh-CN', {
       month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
     }).format(new Date(item.createdAt)) : '未读',

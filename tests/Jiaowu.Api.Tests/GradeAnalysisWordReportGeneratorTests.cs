@@ -38,7 +38,7 @@ public sealed class GradeAnalysisWordReportGeneratorTests
             [new(Guid.NewGuid(), "2026-2027 学年第一学期", 100, 76m, 88m, 18m, new(10, 78.5m, 90m, 20m))],
             new(2.5m, 2m, 76m, 88m));
 
-        var bytes = GradeAnalysisWordReportGenerator.Generate(report, now);
+        var bytes = GradeAnalysisWordReportGenerator.Generate(report, now, "测试校园综合服务平台");
 
         Assert.True(bytes.Length > 10_000);
         using var stream = new MemoryStream(bytes);
@@ -74,7 +74,7 @@ public sealed class GradeAnalysisWordReportGeneratorTests
             [new("计算机学院", 18, 80m, 88.89m, 27.78m), new("电子信息学院", 12, 76.3m, 83.33m, 25m)],
             [new(Guid.NewGuid(), Guid.NewGuid(), "2026-2027 学年第一学期", "TASK-01", "程序设计一班", "张老师", 18, 99m, 80.2m, 82m, 52m, 11.2m, 88.89m, 27.78m)]);
 
-        var bytes = GradeAnalysisWordReportGenerator.Generate(report, now);
+        var bytes = GradeAnalysisWordReportGenerator.Generate(report, now, "测试校园综合服务平台");
 
         Assert.True(bytes.Length > 8_000);
         using var stream = new MemoryStream(bytes);

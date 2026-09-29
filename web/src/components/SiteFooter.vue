@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import http from '../api/http'
+import { branding } from '../config/branding'
 
 const currentYear = new Date().getFullYear()
 const frontendVersion = __APP_VERSION__
@@ -19,9 +20,9 @@ onMounted(async () => {
 <template>
   <footer class="site-footer" aria-label="网站版权信息">
     <div class="site-footer-inner">
-      <p>© {{ currentYear }} 明序教务 · 版权所有</p>
+      <p>© {{ currentYear }} {{ branding.shortName }} · 版权所有</p>
       <div class="footer-meta">
-        <span class="footer-note">教务管理与学业服务平台</span>
+        <span class="footer-note">{{ branding.tagline }}</span>
         <span class="footer-versions" aria-live="polite">
           前端 v{{ frontendVersion }} · 后端 v{{ backendVersion ?? '—' }}
         </span>

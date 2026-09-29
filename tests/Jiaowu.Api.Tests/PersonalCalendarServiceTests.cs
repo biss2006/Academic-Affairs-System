@@ -2,6 +2,7 @@ using System.Text;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
+using Jiaowu.Api.Infrastructure.Branding;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Timetables;
 using Microsoft.Data.Sqlite;
@@ -473,5 +474,6 @@ public sealed class PersonalCalendarServiceTests : IAsyncLifetime
         Options.Create(new JwtOptions
         {
             Key = "calendar-test-signing-key-with-at-least-thirty-two-characters"
-        }));
+        }),
+        new BrandingOptions { ShortName = "测试校园" });
 }

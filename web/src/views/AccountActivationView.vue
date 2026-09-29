@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import http, { apiErrorMessage } from '../api/http'
+import { branding } from '../config/branding'
 
 const router = useRouter()
 const loading = ref(false)
@@ -120,7 +121,7 @@ onMounted(async () => {
 <template>
   <main class="activation-page">
     <header class="activation-header">
-      <router-link to="/login">明序教务</router-link>
+      <router-link to="/login">{{ branding.shortName }}</router-link>
       <router-link to="/timetable">班级课表查询</router-link>
     </header>
 

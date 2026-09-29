@@ -172,7 +172,7 @@ public sealed class TimetableExcelExporterTests
         Assert.All(batchWorkbook.Worksheets, worksheet =>
             Assert.Contains("计算机科学 2601 班", worksheet.Cell("A1").GetString()));
 
-        var pdf = TimetablePdfExporter.Create([timetable, timetable]);
+        var pdf = TimetablePdfExporter.Create([timetable, timetable], "测试校园");
         Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(pdf, 0, 4));
         Assert.Contains(System.Text.Encoding.ASCII.GetBytes("%%EOF"), pdf);
         Assert.True(pdf.Length > 2_000, "课表 PDF 必须包含完整课程和非排时课程页面。");

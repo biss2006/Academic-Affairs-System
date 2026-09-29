@@ -14,9 +14,13 @@ public static class TimetablePdfExporter
     private static readonly SKColor Rule = new(206, 220, 226);
     private static readonly SKColor Pale = new(241, 247, 247);
 
-    public static byte[] Create(TimetableData timetable, string? fontPath = null) => Create([timetable], fontPath);
+    public static byte[] Create(TimetableData timetable, string brandShortName, string? fontPath = null) =>
+        Create([timetable], brandShortName, fontPath);
 
-    public static byte[] Create(IReadOnlyCollection<TimetableData> timetables, string? fontPath = null)
+    public static byte[] Create(
+        IReadOnlyCollection<TimetableData> timetables,
+        string brandShortName,
+        string? fontPath = null)
     {
         if (timetables.Count == 0)
             throw new ArgumentException("至少需要一张课表。", nameof(timetables));
@@ -29,9 +33,9 @@ public static class TimetablePdfExporter
         {
             var periods = Periods(timetable);
             foreach (var periodPage in periods.Chunk(9))
-                DrawPage(document, typeface, timetable, periodPage, ++page);
+                DrawPage(document, typeface, timetable, periodPage, ++page, brandShortName);
             foreach (var coursePage in timetable.FlexibleCourses.Chunk(9))
-                DrawFlexibleCoursesPage(document, typeface, timetable, coursePage, ++page);
+                DrawFlexibleCoursesPage(document, typeface, timetable, coursePage, ++page, brandShortName);
         }
         document.Close();
         return stream.ToArray();
@@ -42,7 +46,8 @@ public static class TimetablePdfExporter
         SKTypeface typeface,
         TimetableData timetable,
         IReadOnlyList<int> periods,
-        int page)
+        int page,
+        string brandShortName)
     {
         using var canvas = document.BeginPage(PageWidth, PageHeight);
         canvas.Clear(SKColors.White);
@@ -149,7 +154,7 @@ public static class TimetablePdfExporter
             }
         }
 
-        DrawFooter(canvas, typeface, page, titleRule);
+        DrawFooter(canvas, typeface, page, titleRule, brandShortName);
         document.EndPage();
     }
 
@@ -176,7 +181,8 @@ public static class TimetablePdfExporter
         SKTypeface typeface,
         TimetableData timetable,
         IReadOnlyList<FlexibleCourseDto> courses,
-        int page)
+        int page,
+        string brandShortName)
     {
         using var canvas = document.BeginPage(PageWidth, PageHeight);
         canvas.Clear(SKColors.White);
@@ -212,7 +218,7 @@ public static class TimetablePdfExporter
             canvas.DrawLine(Margin, rowY + rowHeight, PageWidth - Margin, rowY + rowHeight, titleRule);
         }
 
-        DrawFooter(canvas, typeface, page, titleRule);
+        DrawFooter(canvas, typeface, page, titleRule, brandShortName);
         document.EndPage();
     }
 
@@ -297,11 +303,16 @@ public static class TimetablePdfExporter
         canvas.DrawText(text, x, y, align, font, paint);
     }
 
-    private static void DrawFooter(SKCanvas canvas, SKTypeface typeface, int page, SKPaint titleRule)
+    private static void DrawFooter(
+        SKCanvas canvas,
+        SKTypeface typeface,
+        int page,
+        SKPaint titleRule,
+        string brandShortName)
     {
         var footerY = PageHeight - 31;
         canvas.DrawLine(Margin, footerY - 12, PageWidth - Margin, footerY - 12, titleRule);
-        DrawText(canvas, typeface, "明序教务 · 课表导出", Margin, footerY, 7.5f, Muted);
+        DrawText(canvas, typeface, $"{brandShortName} · 课表导出", Margin, footerY, 7.5f, Muted);
         DrawText(canvas, typeface, $"第 {page} 页", PageWidth - Margin, footerY, 7.5f, Muted,
             SKTextAlign.Right);
     }

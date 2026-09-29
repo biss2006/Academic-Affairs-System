@@ -23,6 +23,7 @@ public static class GradeAnalysisWordReportGenerator
     public static byte[] Generate(
         GradeAnalyticsController.TeachingClassAnalysisReport report,
         DateTime generatedAt,
+        string productName,
         string? chineseFontPath = null)
     {
         ArgumentNullException.ThrowIfNull(report.Summary);
@@ -31,7 +32,7 @@ public static class GradeAnalysisWordReportGenerator
         {
             document.PackageProperties.Title = $"{report.CourseName}成绩分析报告";
             document.PackageProperties.Subject = "教学班成绩统计与对比分析";
-            document.PackageProperties.Creator = "教务管理系统";
+            document.PackageProperties.Creator = productName;
             document.PackageProperties.Created = generatedAt;
 
             var mainPart = document.AddMainDocumentPart();
@@ -40,7 +41,7 @@ public static class GradeAnalysisWordReportGenerator
             settingsPart.Settings = new Settings(new EvenAndOddHeaders());
             settingsPart.Settings.Save();
             AddStyles(mainPart);
-            var headerFooterIds = AddHeaderAndFooter(mainPart);
+            var headerFooterIds = AddHeaderAndFooter(mainPart, productName);
             BuildBody(mainPart, report, generatedAt, headerFooterIds, chineseFontPath);
             mainPart.Document.Save();
         }
@@ -50,6 +51,7 @@ public static class GradeAnalysisWordReportGenerator
     public static byte[] Generate(
         GradeAnalyticsController.CourseOverallAnalysisReport report,
         DateTime generatedAt,
+        string productName,
         string? chineseFontPath = null)
     {
         ArgumentNullException.ThrowIfNull(report.Summary);
@@ -58,7 +60,7 @@ public static class GradeAnalysisWordReportGenerator
         {
             document.PackageProperties.Title = $"{report.Summary.CourseName}科目总体成绩分析报告";
             document.PackageProperties.Subject = "课程总体成绩统计与教学质量分析";
-            document.PackageProperties.Creator = "教务管理系统";
+            document.PackageProperties.Creator = productName;
             document.PackageProperties.Created = generatedAt;
 
             var mainPart = document.AddMainDocumentPart();
@@ -67,7 +69,7 @@ public static class GradeAnalysisWordReportGenerator
             settingsPart.Settings = new Settings(new EvenAndOddHeaders());
             settingsPart.Settings.Save();
             AddStyles(mainPart);
-            var headerFooterIds = AddHeaderAndFooter(mainPart);
+            var headerFooterIds = AddHeaderAndFooter(mainPart, productName);
             BuildCourseOverallBody(mainPart, report, generatedAt, headerFooterIds, chineseFontPath);
             mainPart.Document.Save();
         }
@@ -484,13 +486,13 @@ public static class GradeAnalysisWordReportGenerator
         stylesPart.Styles.Save();
     }
 
-    private static HeaderFooterIds AddHeaderAndFooter(MainDocumentPart mainPart)
+    private static HeaderFooterIds AddHeaderAndFooter(MainDocumentPart mainPart, string productName)
     {
         var defaultHeader = mainPart.AddNewPart<HeaderPart>();
-        defaultHeader.Header = CreateHeader();
+        defaultHeader.Header = CreateHeader(productName);
         defaultHeader.Header.Save();
         var evenHeader = mainPart.AddNewPart<HeaderPart>();
-        evenHeader.Header = CreateHeader();
+        evenHeader.Header = CreateHeader(productName);
         evenHeader.Header.Save();
         var defaultFooter = mainPart.AddNewPart<FooterPart>();
         defaultFooter.Footer = CreateFooter();
@@ -505,8 +507,8 @@ public static class GradeAnalysisWordReportGenerator
             mainPart.GetIdOfPart(evenFooter));
     }
 
-    private static Header CreateHeader() =>
-        new(Paragraph("成绩分析报告  |  教务管理系统", 18, false, Muted, 0, 0));
+    private static Header CreateHeader(string productName) =>
+        new(Paragraph($"成绩分析报告  |  {productName}", 18, false, Muted, 0, 0));
 
     private static Footer CreateFooter()
     {

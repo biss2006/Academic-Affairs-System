@@ -1,8 +1,9 @@
 import type { CapacitorConfig } from '@capacitor/cli'
+import { branding } from './branding.config.ts'
 
 const config: CapacitorConfig = {
   appId: 'edu.mingxu.jiaowu',
-  appName: '明序教务',
+  appName: branding.shortName,
   webDir: 'dist',
   bundledWebRuntime: false,
   android: {

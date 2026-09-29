@@ -7,6 +7,7 @@ import http from '../api/http'
 import { isNativeApp } from '../auth/session'
 import { beginNativeSsoLogin, openSsoLogin } from '../services/nativeAppLinks'
 import LoginCaptcha from '../components/LoginCaptcha.vue'
+import { branding } from '../config/branding'
 
 const route = useRoute()
 const router = useRouter()
@@ -73,7 +74,7 @@ async function startSso() {
 const ssoErrors: Record<string, string> = {
   authentication_failed: '统一身份认证未完成，请重新尝试。',
   missing_subject: 'Keycloak 未返回用户唯一标识，请联系管理员检查客户端映射。',
-  account_disabled: '教务系统账号已停用或锁定，请联系管理员。',
+  account_disabled: '平台账号已停用或锁定，请联系管理员。',
   account_link_failed: '统一身份账号绑定失败，请联系管理员。',
   account_update_failed: '登录状态更新失败，请稍后重试。',
   binding_expired: '账户绑定请求已失效，请重新使用统一身份认证登录。',
@@ -101,14 +102,14 @@ onMounted(async () => {
           <span v-for="index in 9" :key="index" />
         </div>
         <div>
-          <strong>明序教务</strong>
-          <small>教务管理与学业服务</small>
+          <strong>{{ branding.shortName }}</strong>
+          <small>{{ branding.tagline }}</small>
         </div>
       </div>
       <div class="story-copy">
-        <span class="eyebrow">大学教务管理平台</span>
-        <h1>让每一项教学安排，<br />都有清晰的来处与去向。</h1>
-        <p>从组织档案开始，逐步连接培养方案、教学任务、排课、选课与成绩。</p>
+        <span class="eyebrow">{{ branding.productName }}</span>
+        <h1>让每一项校园事务，<br />都有清晰的来处与去向。</h1>
+        <p>连接教学运行、学业发展与校园生活，为师生提供一体化服务。</p>
       </div>
       <div class="schedule-signature" aria-hidden="true">
         <div v-for="item in 20" :key="item" :class="{ active: [3, 8, 9, 14, 18].includes(item) }">

@@ -1,3 +1,5 @@
+import { branding } from '../config/branding'
+
 export interface SmartGreeting {
   title: string
   subtitle: string
@@ -65,7 +67,7 @@ export function getSmartGreeting(
     % dailySubtitles.length
 
   return {
-    title: name ? `${name}，${greeting}` : `${greeting}，欢迎使用明序教务`,
+    title: name ? `${name}，${greeting}` : `${greeting}，欢迎使用${branding.shortName}`,
     subtitle: date.getDay() === 0 || date.getDay() === 6
       ? '周末也要记得放松一下，查看安排后从容出发。'
       : dailySubtitles[index],

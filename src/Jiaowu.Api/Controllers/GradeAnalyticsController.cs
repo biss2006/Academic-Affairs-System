@@ -3,6 +3,7 @@ using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Caching;
+using Jiaowu.Api.Infrastructure.Branding;
 using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.OfficialDocuments;
@@ -20,6 +21,7 @@ public sealed class GradeAnalyticsController(
     AppDbContext db,
     ICurrentUserDataScope currentUserDataScope,
     OfficialDocumentOptions officialDocumentOptions,
+    BrandingOptions brandingOptions,
     IAppCache? cache = null) : ControllerBase
 {
     private const string AnalyticsUsers =
@@ -345,7 +347,7 @@ public sealed class GradeAnalyticsController(
         if (report is null) return NotFound();
 
         var content = GradeAnalysisWordReportGenerator.Generate(
-            report, DateTime.Now, officialDocumentOptions.FontPath);
+            report, DateTime.Now, brandingOptions.ProductName, officialDocumentOptions.FontPath);
         var fileName = DownloadFileName.Export("科目总体成绩分析报告", ".docx",
             report.Summary.CourseCode, academicTermId.HasValue ? "指定学期" : "全部学期");
         return File(content,
@@ -622,7 +624,7 @@ public sealed class GradeAnalyticsController(
             });
 
         var content = GradeAnalysisWordReportGenerator.Generate(
-            report, DateTime.Now, officialDocumentOptions.FontPath);
+            report, DateTime.Now, brandingOptions.ProductName, officialDocumentOptions.FontPath);
         var fileName = DownloadFileName.Export("成绩分析报告", ".docx", report.CourseCode, report.TaskNumber);
         return File(
             content,

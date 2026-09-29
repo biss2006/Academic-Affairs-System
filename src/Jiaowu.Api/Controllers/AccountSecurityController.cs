@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Jiaowu.Api.Domain.Identity;
+using Jiaowu.Api.Infrastructure.Branding;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -10,7 +11,9 @@ namespace Jiaowu.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/auth/security")]
-public sealed class AccountSecurityController(UserManager<ApplicationUser> userManager) : ControllerBase
+public sealed class AccountSecurityController(
+    UserManager<ApplicationUser> userManager,
+    BrandingOptions brandingOptions) : ControllerBase
 {
     [HttpGet("totp")]
     public async Task<ActionResult> GetTotpStatus()
@@ -30,7 +33,7 @@ public sealed class AccountSecurityController(UserManager<ApplicationUser> userM
         await userManager.ResetAuthenticatorKeyAsync(user);
         var key = await userManager.GetAuthenticatorKeyAsync(user);
         if (string.IsNullOrWhiteSpace(key)) return Problem("无法创建验证器密钥。");
-        var issuer = "明序教务";
+        var issuer = brandingOptions.ShortName;
         var account = Uri.EscapeDataString(user.UserName ?? user.Id.ToString("D"));
         var label = Uri.EscapeDataString($"{issuer}:{user.UserName}");
         var uri = $"otpauth://totp/{label}?secret={key}&issuer={Uri.EscapeDataString(issuer)}&digits=6";

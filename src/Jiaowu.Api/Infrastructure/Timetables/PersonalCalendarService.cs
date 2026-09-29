@@ -4,6 +4,7 @@ using System.Text;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
+using Jiaowu.Api.Infrastructure.Branding;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +15,8 @@ namespace Jiaowu.Api.Infrastructure.Timetables;
 public sealed class PersonalCalendarService(
     AppDbContext db,
     TimetableDataService timetableDataService,
-    IOptions<JwtOptions> jwtOptions)
+    IOptions<JwtOptions> jwtOptions,
+    BrandingOptions brandingOptions)
 {
     private static readonly TimeSpan ChinaOffset = TimeSpan.FromHours(8);
     private readonly byte[] _signingKey = SHA256.HashData(
@@ -88,7 +90,7 @@ public sealed class PersonalCalendarService(
             .Select(x => x.Id)
             .ToListAsync(cancellationToken);
 
-        var calendarName = $"明序教务 · {user.DisplayName}个人教学日历";
+        var calendarName = $"{brandingOptions.ShortName} · {user.DisplayName}个人教学日历";
         var builder = new IcsBuilder(calendarName);
         foreach (var termId in termIds)
         {

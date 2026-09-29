@@ -15,6 +15,7 @@ import http, { apiErrorMessage } from '../api/http'
 import { downloadApiFile, downloadApiPostFile } from '../api/excel'
 import { useAuthStore } from '../stores/auth'
 import { academicTermLabel, academicTermOptionClass, defaultAcademicTermId } from '../utils/academicTerms'
+import { branding } from '../config/branding'
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -808,7 +809,7 @@ onMounted(async () => {
 <template>
   <main :class="['timetable-page', { 'public-timetable': isPublic }]">
     <header v-if="isPublic" class="public-header">
-      <router-link class="public-brand" to="/timetable">明序教务 · 课表查询</router-link>
+      <router-link class="public-brand" to="/timetable">{{ branding.shortName }} · 课表查询</router-link>
       <router-link class="login-link" to="/login">登录工作台</router-link>
     </header>
 

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Capacitor } from '@capacitor/core'
 import { useAuthStore } from '../stores/auth'
 import { getSmartGreeting } from '../utils/smartGreeting'
+import { branding } from '../config/branding'
 
 const auth = useAuthStore()
 const previewParams = import.meta.env.DEV
@@ -53,7 +54,7 @@ onBeforeUnmount(() => {
         <div class="smart-launch-mark" aria-hidden="true">
           <i v-for="index in 9" :key="index" />
         </div>
-        <span class="smart-launch-brand">明序教务</span>
+        <span class="smart-launch-brand">{{ branding.shortName }}</span>
         <p>{{ greeting.label }}</p>
         <h1>{{ greeting.title }}</h1>
         <small>{{ greeting.subtitle }}</small>

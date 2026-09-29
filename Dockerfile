@@ -3,6 +3,7 @@
 FROM --platform=$BUILDPLATFORM node:24-alpine AS frontend
 WORKDIR /source
 COPY versions.props ./
+COPY src/Jiaowu.Api/appsettings.json ./src/Jiaowu.Api/appsettings.json
 COPY web/package.json web/package-lock.json ./web/
 RUN npm --prefix web ci
 COPY web/ ./web/

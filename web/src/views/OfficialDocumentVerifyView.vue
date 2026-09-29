@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import { CircleCheckFilled, CircleCloseFilled, Search } from '@element-plus/icons-vue'
 import { useRoute, useRouter } from 'vue-router'
 import http, { apiErrorMessage } from '../api/http'
+import { branding } from '../config/branding'
 
 const route = useRoute()
 const router = useRouter()
@@ -63,7 +64,7 @@ watch(
   <main class="verify-page">
     <section class="verify-shell">
       <header>
-        <span>明序大学 · 教务处</span>
+        <span>{{ branding.institutionName }} · 教务处</span>
         <h1>官方电子凭证验真</h1>
         <p>扫描凭证二维码会自动验真，也可以输入 PDF 上印制的唯一凭证编号。</p>
       </header>
@@ -107,7 +108,7 @@ watch(
 
       <footer>
         <p>验真结果以本页面实时状态为准。请核对 PDF 显示的凭证编号与本页一致。</p>
-        <router-link to="/login">返回教务系统</router-link>
+        <router-link to="/login">返回{{ branding.shortName }}</router-link>
       </footer>
     </section>
   </main>

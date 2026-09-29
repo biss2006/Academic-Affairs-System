@@ -155,7 +155,7 @@ jobs:
           files: |
             artifacts/packages/*
           body: |
-            已发布大学教务管理系统 ${{ gitea.ref_name }}：
+            已发布校园综合服务平台 ${{ gitea.ref_name }}：
 
             - Windows x64：`.zip`
             - Linux x64 / ARM64：`.tar.gz`

@@ -22,7 +22,7 @@ function safeRedirect(value: unknown) {
 
 async function submit() {
   if (!form.userName.trim() || !form.password) {
-    ElMessage.warning('请填写现有教务系统账号和密码。')
+    ElMessage.warning('请填写现有平台账号和密码。')
     return
   }
 
@@ -65,20 +65,20 @@ onMounted(async () => {
         <span v-for="index in 9" :key="index" />
       </div>
       <span class="eyebrow">首次使用统一身份认证</span>
-      <h1>绑定现有教务系统账号</h1>
+      <h1>绑定现有平台账号</h1>
       <p class="binding-description">
         已通过{{ binding.providerDisplayName }}验证
         <strong v-if="binding.externalUserName">{{ binding.externalUserName }}</strong>。
-        请输入一次现有教务系统账号和密码，今后即可直接使用单点登录。
+        请输入一次现有平台账号和密码，今后即可直接使用单点登录。
       </p>
 
       <form @submit.prevent="submit">
         <label>
-          <span>教务系统账号</span>
+          <span>平台账号</span>
           <el-input v-model="form.userName" size="large" autocomplete="username" />
         </label>
         <label>
-          <span>教务系统密码</span>
+          <span>平台密码</span>
           <el-input
             v-model="form.password"
             size="large"

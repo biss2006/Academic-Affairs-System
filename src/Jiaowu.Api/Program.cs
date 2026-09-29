@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.BackgroundJobs;
+using Jiaowu.Api.Infrastructure.Branding;
 using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Configuration;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -87,12 +88,21 @@ if (seedDemoData && builder.Environment.IsDevelopment())
 var databaseOptions = builder.Configuration
     .GetSection(DatabaseOptions.SectionName)
     .Get<DatabaseOptions>() ?? new DatabaseOptions();
+var brandingOptions = builder.Configuration
+    .GetSection(BrandingOptions.SectionName)
+    .Get<BrandingOptions>() ?? new BrandingOptions();
+if (!brandingOptions.IsValid())
+{
+    throw new InvalidOperationException(
+        "Branding 品牌配置必须完整填写 BrandName、InstitutionName、ProductName、ShortName、Tagline 和 Description。");
+}
 var cacheOptions = builder.Configuration
     .GetSection(AppCacheOptions.SectionName)
     .Get<AppCacheOptions>() ?? new AppCacheOptions();
 var officialDocumentOptions = builder.Configuration
     .GetSection(OfficialDocumentOptions.SectionName)
     .Get<OfficialDocumentOptions>() ?? new OfficialDocumentOptions();
+officialDocumentOptions.InstitutionName = brandingOptions.InstitutionName;
 var backgroundJobOptions = builder.Configuration
     .GetSection(BackgroundJobOptions.SectionName)
     .Get<BackgroundJobOptions>() ?? new BackgroundJobOptions();
@@ -303,6 +313,7 @@ if (string.IsNullOrWhiteSpace(operationsOptions.BackupDirectory) ||
 }
 
 builder.Services.AddSingleton(databaseOptions);
+builder.Services.AddSingleton(brandingOptions);
 builder.Services.AddSingleton(cacheOptions);
 builder.Services.AddSingleton(officialDocumentOptions);
 builder.Services.AddSingleton(backgroundJobOptions);
@@ -331,6 +342,8 @@ builder.Services.AddHttpClient<HolidayCnClient>(client =>
 });
 builder.Services.Configure<OfficialDocumentOptions>(
     builder.Configuration.GetSection(OfficialDocumentOptions.SectionName));
+builder.Services.PostConfigure<OfficialDocumentOptions>(options =>
+    options.InstitutionName = brandingOptions.InstitutionName);
 builder.Services.AddDbContextPool<AppDbContext>((services, options) =>
 {
     options.AddInterceptors(
@@ -665,7 +678,7 @@ builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc(swaggerDocumentVersion, new OpenApiInfo
     {
-        Title = "大学教务管理系统 API",
+        Title = $"{brandingOptions.ProductName} API",
         Version = swaggerDocumentVersion
     });
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
@@ -714,7 +727,7 @@ app.UseSwaggerUI(options =>
 {
     options.SwaggerEndpoint(
         $"/swagger/{swaggerDocumentVersion}/swagger.json",
-        $"大学教务管理系统 API {swaggerDocumentVersion}");
+        $"{brandingOptions.ProductName} API {swaggerDocumentVersion}");
     options.DocExpansion(DocExpansion.None);
     options.DefaultModelsExpandDepth(-1);
     options.DefaultModelExpandDepth(1);

@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
+using Jiaowu.Api.Infrastructure.Branding;
 using Jiaowu.Api.Infrastructure.Excel;
 using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -20,7 +21,8 @@ public sealed class TimetableManagementController(
     AppDbContext db,
     TimetableDataService timetableDataService,
     ICurrentUserDataScope currentUserDataScope,
-    OfficialDocumentOptions officialDocumentOptions) : ControllerBase
+    OfficialDocumentOptions officialDocumentOptions,
+    BrandingOptions brandingOptions) : ControllerBase
 {
     private const string ManagementRoles =
         SystemRoles.SuperAdmin + "," +
@@ -241,7 +243,10 @@ public sealed class TimetableManagementController(
         }
 
         var fileName = DownloadFileName.Export("课表批量导出", ".pdf", timetables[0].Term.Name);
-        return File(TimetablePdfExporter.Create(timetables, officialDocumentOptions.FontPath), "application/pdf", fileName);
+        return File(
+            TimetablePdfExporter.Create(timetables, brandingOptions.ShortName, officialDocumentOptions.FontPath),
+            "application/pdf",
+            fileName);
     }
 
     [HttpPost("display-links/export.xlsx")]
@@ -299,7 +304,7 @@ public sealed class TimetableManagementController(
 
     private ActionResult PdfFile(TimetableData timetable) =>
         File(
-            TimetablePdfExporter.Create(timetable, officialDocumentOptions.FontPath),
+            TimetablePdfExporter.Create(timetable, brandingOptions.ShortName, officialDocumentOptions.FontPath),
             "application/pdf",
             DownloadFileName.Export("课表", ".pdf", timetable.Subject.Name, timetable.Term.Name));
 }

@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Bell, Operation } from '@element-plus/icons-vue'
 import http from '../api/http'
+import { branding } from '../config/branding'
 import { useAuthStore } from '../stores/auth'
 
 const unreadNotifCount = ref(0)
@@ -356,8 +357,8 @@ onMounted(() => {
             <span v-for="index in 9" :key="index" />
           </div>
           <div>
-            <strong>明序教务</strong>
-            <small>教务管理与学业服务</small>
+            <strong>{{ branding.shortName }}</strong>
+            <small>{{ branding.tagline }}</small>
           </div>
         </div>
 
@@ -421,8 +422,8 @@ onMounted(() => {
             <span v-for="index in 9" :key="index" />
           </div>
           <div>
-            <strong>明序教务</strong>
-            <small>教务管理与学业服务</small>
+            <strong>{{ branding.shortName }}</strong>
+            <small>{{ branding.tagline }}</small>
           </div>
         </div>
         <button type="button" aria-label="关闭导航菜单" @click="mobileMenu = false">×</button>

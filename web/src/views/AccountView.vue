@@ -21,9 +21,9 @@ const sso = reactive({
 
 const ssoErrors: Record<string, string> = {
   binding_intent_expired: '绑定请求已失效，请重新发起绑定。',
-  identity_already_bound: '该统一身份账号已经绑定其他教务系统账号。',
-  account_already_bound: '当前教务系统账号已经绑定其他统一身份账号。',
-  account_disabled: '当前教务系统账号已停用或锁定。',
+  identity_already_bound: '该统一身份账号已经绑定其他平台账号。',
+  account_already_bound: '当前平台账号已经绑定其他统一身份账号。',
+  account_disabled: '当前平台账号已停用或锁定。',
   account_link_failed: '统一身份账户绑定失败，请重新尝试。',
   configuration_error: '统一身份认证回调地址配置不正确，请联系管理员。',
 }
@@ -181,10 +181,10 @@ onMounted(async () => {
         </div>
 
         <p v-if="sso.isBound" class="sso-description">
-          当前教务系统账号已经关联统一身份认证。您可以直接通过 Keycloak 登录。
+          当前平台账号已经关联统一身份认证。您可以直接通过 Keycloak 登录。
         </p>
         <p v-else-if="sso.enabled" class="sso-description">
-          绑定后，即使统一身份用户名与教务系统账号不同，也可以直接登录当前账号。
+          绑定后，即使统一身份用户名与平台账号不同，也可以直接登录当前账号。
         </p>
         <p v-else class="sso-description">管理员尚未启用统一身份认证。</p>
 
