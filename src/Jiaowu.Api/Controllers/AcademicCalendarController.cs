@@ -119,21 +119,23 @@ public sealed class AcademicCalendarController(AppDbContext db, HolidayCnClient 
         catch (InvalidOperationException exception) { return ValidationProblem(exception.Message); }
 
         var existing = await db.AcademicCalendarEvents.Where(item => item.AcademicTermId == request.AcademicTermId && item.Source == AcademicCalendarEventSource.HolidayCn && item.SourceYear == request.Year).ToListAsync(cancellationToken);
+        var ranges = HolidayCnRanges.Group(source.Days);
         db.AcademicCalendarEvents.RemoveRange(existing);
-        db.AcademicCalendarEvents.AddRange(source.Days.Select(day => new AcademicCalendarEvent
+        db.AcademicCalendarEvents.AddRange(ranges.Select(range => new AcademicCalendarEvent
         {
             AcademicTermId = request.AcademicTermId,
-            Title = day.Name,
+            Title = range.Name,
             Kind = AcademicCalendarEventKind.PublicHoliday,
-            StartsOn = day.Date,
-            ReminderDays = day.IsOffDay ? 3 : 0,
-            Description = day.IsOffDay ? "法定节假日或调休休息日" : "调休上班日",
+            StartsOn = range.StartsOn,
+            EndsOn = range.StartsOn == range.EndsOn ? null : range.EndsOn,
+            ReminderDays = range.IsOffDay ? 3 : 0,
+            Description = range.IsOffDay ? "法定节假日或调休休息日" : "调休上班日",
             Source = AcademicCalendarEventSource.HolidayCn,
             SourceYear = request.Year,
-            IsOffDay = day.IsOffDay
+            IsOffDay = range.IsOffDay
         }));
         await db.SaveChangesAsync(cancellationToken);
-        return Ok(new { Year = request.Year, SyncedCount = source.Days.Count, ReplacedCount = existing.Count, source.Papers });
+        return Ok(new { Year = request.Year, SyncedCount = ranges.Count, SourceDayCount = source.Days.Count, ReplacedCount = existing.Count, source.Papers });
     }
 
     private async Task<ActionResult?> ValidateAsync(AcademicCalendarEventRequest request, CancellationToken cancellationToken)
