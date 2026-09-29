@@ -138,7 +138,7 @@ public sealed class AuthController(
     }
 
     [AllowAnonymous]
-    [EnableRateLimiting("public-auth")]
+    [EnableRateLimiting("captcha-challenge")]
     [HttpPost("login/captcha")]
     public async Task<ActionResult<LoginCaptchaResponse>> CreateLoginCaptcha(CancellationToken cancellationToken)
     {
