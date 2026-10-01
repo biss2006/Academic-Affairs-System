@@ -21,6 +21,7 @@ using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Plugins;
 using Jiaowu.Api.Infrastructure.Scheduling;
 using Jiaowu.Api.Infrastructure.Timetables;
+using Jiaowu.Plugin.Abstractions;
 using CaptchaKit.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -125,6 +126,11 @@ var rabbitMqOptions = builder.Configuration
 var ssoOptions = builder.Configuration
     .GetSection(SsoOptions.SectionName)
     .Get<SsoOptions>() ?? new SsoOptions();
+var pluginOptions = builder.Configuration
+    .GetSection(PluginPlatformOptions.SectionName)
+    .Get<PluginPlatformOptions>() ?? new PluginPlatformOptions();
+if (pluginOptions.MaximumPackageMegabytes is < 1 or > 100)
+    throw new InvalidOperationException("Plugins:MaximumPackageMegabytes 必须在 1 到 100 之间。");
 var trustedProxyAddresses = builder.Configuration
     .GetSection("ReverseProxy:TrustedProxies")
     .Get<string[]>() ?? [];
@@ -462,7 +468,12 @@ builder.Services.AddScoped<DatabaseInitializer>();
 builder.Services.AddScoped<DemoDataSeeder>();
 builder.Services.AddScoped<DevelopmentSqliteMigrator>();
 builder.Services.AddSingleton<BuiltInPluginCatalog>();
+builder.Services.AddSingleton(pluginOptions);
+builder.Services.AddScoped<PluginPackageValidator>();
+builder.Services.AddScoped<PluginPackageService>();
 builder.Services.AddScoped<PluginRuntimeService>();
+builder.Services.AddScoped<PluginMigrationRunner>();
+builder.Services.AddScoped<IPluginEventPublisher, PluginEventPublisher>();
 builder.Services.AddScoped<TimetableDataService>();
 builder.Services.AddScoped<PublishedTimetableProjectionService>();
 builder.Services.AddScoped<AutomaticScheduleGenerator>();
@@ -683,9 +694,19 @@ builder.Services.AddExceptionHandler(options =>
     };
 });
 
-builder.Services.AddControllers()
+var pluginStartup = PluginStartupLoader.LoadAndConfigure(
+    builder.Services,
+    builder.Configuration,
+    builder.Environment,
+    pluginOptions);
+builder.Services.AddSingleton(pluginStartup.State);
+builder.Services.AddHostedService<PluginActivationReconciler>();
+builder.Services.AddHostedService<PluginBackgroundTaskWorker>();
+
+var mvcBuilder = builder.Services.AddControllers()
     .AddJsonOptions(options =>
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+pluginStartup.AddApplicationParts(mvcBuilder);
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {

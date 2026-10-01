@@ -1,6 +1,7 @@
 using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 namespace Jiaowu.Api.Infrastructure.Plugins;
 
@@ -13,7 +14,10 @@ public sealed record PluginRuntimeItem(
     bool IsEnabled,
     IReadOnlyList<string> NavigationPaths,
     IReadOnlyList<string> Capabilities,
-    DateTime? StateChangedAt);
+    DateTime? StateChangedAt,
+    string Source,
+    string Status,
+    bool RequiresRestart);
 
 public sealed class PluginRuntimeService(
     AppDbContext db,
@@ -26,18 +30,51 @@ public sealed class PluginRuntimeService(
             .ToDictionaryAsync(x => x.PluginId, StringComparer.OrdinalIgnoreCase,
                 cancellationToken);
 
-        return catalog.All.Select(definition =>
+        var items = catalog.All.Select(definition =>
         {
             installations.TryGetValue(definition.Id, out var installation);
             return ToRuntimeItem(definition, installation);
-        }).ToArray();
+        }).ToList();
+
+        var packageReleases = await db.PluginPackageReleases.AsNoTracking()
+            .Where(x => x.Status == PluginPackageStatus.Active ||
+                x.Status == PluginPackageStatus.PendingActivation ||
+                x.Status == PluginPackageStatus.Failed)
+            .OrderByDescending(x => x.Status == PluginPackageStatus.PendingActivation)
+            .ThenByDescending(x => x.CreatedAt)
+            .ToListAsync(cancellationToken);
+        foreach (var release in packageReleases
+                     .GroupBy(x => x.PluginId, StringComparer.OrdinalIgnoreCase)
+                     .Select(x => x.First()))
+        {
+            installations.TryGetValue(release.PluginId, out var installation);
+            items.Add(new PluginRuntimeItem(
+                release.PluginId,
+                release.Name,
+                release.Description,
+                release.Version,
+                release.Category,
+                installation?.IsEnabled ?? false,
+                [],
+                JsonSerializer.Deserialize<Jiaowu.Plugin.Abstractions.PluginManifest>(
+                    release.ManifestJson)?.Capabilities ?? [],
+                installation?.UpdatedAt ?? release.UpdatedAt,
+                "package",
+                release.Status.ToString(),
+                release.Status == PluginPackageStatus.PendingActivation));
+        }
+        return items;
     }
 
     public async Task<bool> IsEnabledAsync(
         string pluginId,
         CancellationToken cancellationToken = default)
     {
-        if (catalog.Find(pluginId) is null) return false;
+        if (catalog.Find(pluginId) is null &&
+            !await db.PluginPackageReleases.AsNoTracking().AnyAsync(x =>
+                x.PluginId == pluginId && x.Status == PluginPackageStatus.Active,
+                cancellationToken))
+            return false;
         var persisted = await db.PluginInstallations.AsNoTracking()
             .Where(x => x.PluginId == pluginId)
             .Select(x => (bool?)x.IsEnabled)
@@ -52,17 +89,26 @@ public sealed class PluginRuntimeService(
         CancellationToken cancellationToken = default)
     {
         var definition = catalog.Find(pluginId);
-        if (definition is null) return null;
+        var package = definition is null
+            ? await db.PluginPackageReleases.AsNoTracking()
+                .Where(x => x.PluginId == pluginId &&
+                    x.Status == PluginPackageStatus.Active)
+                .OrderByDescending(x => x.CreatedAt)
+                .FirstOrDefaultAsync(cancellationToken)
+            : null;
+        if (definition is null && package is null) return null;
+        var canonicalId = definition?.Id ?? package!.PluginId;
+        var version = definition?.Version ?? package!.Version;
 
         var installation = await db.PluginInstallations.SingleOrDefaultAsync(
-            x => x.PluginId == definition.Id,
+            x => x.PluginId == canonicalId,
             cancellationToken);
         if (installation is null)
         {
             installation = new PluginInstallation
             {
-                PluginId = definition.Id,
-                InstalledVersion = definition.Version,
+                PluginId = canonicalId,
+                InstalledVersion = version,
                 IsEnabled = isEnabled,
                 ChangedByUserId = changedByUserId
             };
@@ -70,14 +116,29 @@ public sealed class PluginRuntimeService(
         }
         else
         {
-            installation.InstalledVersion = definition.Version;
+            installation.InstalledVersion = version;
             installation.IsEnabled = isEnabled;
             installation.ChangedByUserId = changedByUserId;
             installation.UpdatedAt = DateTime.UtcNow;
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        return ToRuntimeItem(definition, installation);
+        if (definition is not null) return ToRuntimeItem(definition, installation);
+        var manifest = JsonSerializer.Deserialize<Jiaowu.Plugin.Abstractions.PluginManifest>(
+            package!.ManifestJson);
+        return new PluginRuntimeItem(
+            package.PluginId,
+            package.Name,
+            package.Description,
+            package.Version,
+            package.Category,
+            installation.IsEnabled,
+            [],
+            manifest?.Capabilities ?? [],
+            installation.UpdatedAt,
+            "package",
+            package.Status.ToString(),
+            false);
     }
 
     private static PluginRuntimeItem ToRuntimeItem(
@@ -92,5 +153,8 @@ public sealed class PluginRuntimeService(
             installation?.IsEnabled ?? true,
             definition.NavigationPaths,
             definition.Capabilities,
-            installation?.UpdatedAt);
+            installation?.UpdatedAt,
+            "built-in",
+            "Active",
+            false);
 }

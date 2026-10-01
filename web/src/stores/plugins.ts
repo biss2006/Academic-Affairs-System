@@ -12,6 +12,9 @@ export interface PluginRuntimeItem {
   navigationPaths: string[]
   capabilities: string[]
   stateChangedAt?: string
+  source: 'built-in' | 'package'
+  status: string
+  requiresRestart: boolean
 }
 
 export const usePluginStore = defineStore('plugins', () => {

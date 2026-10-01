@@ -49,6 +49,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\packages\CaptchaKit\src\CaptchaKit.AspNetCore\CaptchaKit.AspNetCore.csproj" />
+    <ProjectReference Include="..\Jiaowu.Plugin.Abstractions\Jiaowu.Plugin.Abstractions.csproj" />
   </ItemGroup>
 
   <Target Name="BuildVueFrontendForPublish" AfterTargets="ComputeFilesToPublish" Condition="Exists('$(SpaRoot)/package.json')">

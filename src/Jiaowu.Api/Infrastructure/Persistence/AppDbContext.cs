@@ -183,6 +183,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         Set<SystemFeatureSetting>();
     public DbSet<PluginInstallation> PluginInstallations =>
         Set<PluginInstallation>();
+    public DbSet<PluginPackageRelease> PluginPackageReleases =>
+        Set<PluginPackageRelease>();
+    public DbSet<PluginMigrationHistory> PluginMigrationHistory =>
+        Set<PluginMigrationHistory>();
     public DbSet<CourseGradeStatisticsRefreshSetting> CourseGradeStatisticsRefreshSettings =>
         Set<CourseGradeStatisticsRefreshSetting>();
     public DbSet<RefreshSession> RefreshSessions => Set<RefreshSession>();
@@ -1948,6 +1952,32 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(x => x.InstalledVersion).HasMaxLength(32);
             entity.Property(x => x.ChangedByUserId).HasMaxLength(450);
             entity.HasIndex(x => x.PluginId).IsUnique();
+        });
+
+        builder.Entity<PluginPackageRelease>(entity =>
+        {
+            entity.Property(x => x.PluginId).HasMaxLength(100);
+            entity.Property(x => x.Name).HasMaxLength(160);
+            entity.Property(x => x.Description).HasMaxLength(1000);
+            entity.Property(x => x.Category).HasMaxLength(80);
+            entity.Property(x => x.Version).HasMaxLength(40);
+            entity.Property(x => x.PublisherId).HasMaxLength(100);
+            entity.Property(x => x.HostApiVersion).HasMaxLength(20);
+            entity.Property(x => x.Sha256).HasMaxLength(64);
+            entity.Property(x => x.ManifestJson).HasColumnType("longtext");
+            entity.Property(x => x.PackageContent).HasColumnType("longblob");
+            entity.Property(x => x.Signature).HasColumnType("longblob");
+            entity.Property(x => x.CreatedByUserId).HasMaxLength(450);
+            entity.Property(x => x.FailureMessage).HasMaxLength(1000);
+            entity.HasIndex(x => new { x.PluginId, x.Version }).IsUnique();
+            entity.HasIndex(x => new { x.PluginId, x.Status });
+        });
+
+        builder.Entity<PluginMigrationHistory>(entity =>
+        {
+            entity.Property(x => x.PluginId).HasMaxLength(100);
+            entity.Property(x => x.MigrationId).HasMaxLength(120);
+            entity.HasIndex(x => new { x.PluginId, x.MigrationId }).IsUnique();
         });
 
         builder.Entity<CourseGradeStatisticsRefreshSetting>(entity =>
