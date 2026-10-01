@@ -181,6 +181,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         Set<AppUpdateRelease>();
     public DbSet<SystemFeatureSetting> SystemFeatureSettings =>
         Set<SystemFeatureSetting>();
+    public DbSet<PluginInstallation> PluginInstallations =>
+        Set<PluginInstallation>();
     public DbSet<CourseGradeStatisticsRefreshSetting> CourseGradeStatisticsRefreshSettings =>
         Set<CourseGradeStatisticsRefreshSetting>();
     public DbSet<RefreshSession> RefreshSessions => Set<RefreshSession>();
@@ -1938,6 +1940,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             entity.Property(x => x.Key).HasMaxLength(100);
             entity.HasIndex(x => x.Key).IsUnique();
+        });
+
+        builder.Entity<PluginInstallation>(entity =>
+        {
+            entity.Property(x => x.PluginId).HasMaxLength(100);
+            entity.Property(x => x.InstalledVersion).HasMaxLength(32);
+            entity.Property(x => x.ChangedByUserId).HasMaxLength(450);
+            entity.HasIndex(x => x.PluginId).IsUnique();
         });
 
         builder.Entity<CourseGradeStatisticsRefreshSetting>(entity =>

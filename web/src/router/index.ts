@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, createWebHashHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { usePluginStore } from '../stores/plugins'
 import AdminLayout from '../layouts/AdminLayout.vue'
 
 const router = createRouter({
@@ -159,7 +160,7 @@ const router = createRouter({
           path: 'academic-planning',
           name: 'academic-planning',
           component: () => import('../views/AcademicPlanningView.vue'),
-          meta: { roles: ['Student'] },
+          meta: { roles: ['Student'], pluginId: 'mingxu.graduation' },
         },
         {
           path: 'teaching-tasks',
@@ -232,25 +233,26 @@ const router = createRouter({
           path: 'classroom-reservations',
           name: 'classroom-reservations',
           component: () => import('../views/ClassroomReservationsView.vue'),
+          meta: { pluginId: 'mingxu.campus-services' },
         },
         {
           path: 'campus-registrations',
           name: 'campus-registrations',
           component: () => import('../views/CampusRegistrationsView.vue'),
-          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student'] },
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student'], pluginId: 'mingxu.campus-services' },
         },
         {
           path: 'campus-wallets',
           name: 'campus-wallets',
           component: () => import('../views/CampusWalletManagementView.vue'),
-          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'] },
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'], pluginId: 'mingxu.campus-services' },
         },
-        { path: 'tuition', name: 'tuition', component: () => import('../views/TuitionView.vue'), meta: { roles: ['SuperAdmin','AcademicAdmin','Student'] } },
+        { path: 'tuition', name: 'tuition', component: () => import('../views/TuitionView.vue'), meta: { roles: ['SuperAdmin','AcademicAdmin','Student'], pluginId: 'mingxu.campus-services' } },
         {
           path: 'classroom-repairs',
           name: 'classroom-repairs',
           component: () => import('../views/ClassroomRepairsView.vue'),
-          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'MaintenanceAdmin', 'MaintenanceStaff'] },
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'MaintenanceAdmin', 'MaintenanceStaff'], pluginId: 'mingxu.campus-services' },
         },
         {
           path: 'experiments',
@@ -258,6 +260,7 @@ const router = createRouter({
           component: () => import('../views/ExperimentsView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher', 'Student'],
+            pluginId: 'mingxu.experiments',
           },
         },
         {
@@ -266,6 +269,7 @@ const router = createRouter({
           component: () => import('../views/ExperimentGradesView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher', 'Student'],
+            pluginId: 'mingxu.experiments',
           },
         },
         {
@@ -316,6 +320,7 @@ const router = createRouter({
           component: () => import('../views/GradeAnalyticsView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Leader', 'Teacher'],
+            pluginId: 'mingxu.statistics',
           },
         },
         {
@@ -324,31 +329,32 @@ const router = createRouter({
           component: () => import('../views/EventAnalyticsView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Leader'],
+            pluginId: 'mingxu.statistics',
           },
         },
         {
           path: 'other-exams',
           name: 'other-exams',
           component: () => import('../views/OtherExamsView.vue'),
-          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'Student'] },
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'Student'], pluginId: 'mingxu.examinations' },
         },
         {
           path: 'physical-fitness',
           name: 'physical-fitness',
           component: () => import('../views/PhysicalFitnessView.vue'),
-          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'PhysicalEducationAdmin', 'CollegeAdmin', 'Counselor', 'Student'] },
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'PhysicalEducationAdmin', 'CollegeAdmin', 'Counselor', 'Student'], pluginId: 'mingxu.physical-fitness' },
         },
         {
           path: 'exams',
           name: 'exams',
           component: () => import('../views/ExamsView.vue'),
-          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'Teacher', 'Student'] },
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'Teacher', 'Student'], pluginId: 'mingxu.examinations' },
         },
         {
           path: 'makeup-exams',
           name: 'makeup-exams',
           component: () => import('../views/MakeupExamsView.vue'),
-          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'Teacher', 'Student'] },
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'Teacher', 'Student'], pluginId: 'mingxu.examinations' },
         },
         {
           path: 'course-adjustments',
@@ -380,7 +386,7 @@ const router = createRouter({
           path: 'warnings',
           name: 'warnings',
           component: () => import('../views/WarningsView.vue'),
-          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'Counselor', 'Student'] },
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'Counselor', 'Student'], pluginId: 'mingxu.student-services' },
         },
         {
           path: 'student-status-changes',
@@ -388,6 +394,7 @@ const router = createRouter({
           component: () => import('../views/StudentStatusChangesView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Student'],
+            pluginId: 'mingxu.student-services',
           },
         },
         {
@@ -396,6 +403,7 @@ const router = createRouter({
           component: () => import('../views/OfficialDocumentsView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student'],
+            pluginId: 'mingxu.student-services',
           },
         },
         {
@@ -404,6 +412,7 @@ const router = createRouter({
           component: () => import('../views/GraduationAuditsView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student'],
+            pluginId: 'mingxu.graduation',
           },
         },
         {
@@ -412,6 +421,7 @@ const router = createRouter({
           component: () => import('../views/DegreeAwardsView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student'],
+            pluginId: 'mingxu.graduation',
           },
         },
         {
@@ -420,6 +430,7 @@ const router = createRouter({
           component: () => import('../views/GraduationClearanceView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Student'],
+            pluginId: 'mingxu.graduation',
           },
         },
         {
@@ -435,11 +446,18 @@ const router = createRouter({
           meta: { roles: ['SuperAdmin'] },
         },
         {
+          path: 'plugins',
+          name: 'plugins',
+          component: () => import('../views/PluginsView.vue'),
+          meta: { roles: ['SuperAdmin'] },
+        },
+        {
           path: 'evaluations',
           name: 'evaluations',
           component: () => import('../views/EvaluationView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher', 'Student', 'Leader'],
+            pluginId: 'mingxu.evaluations',
           },
         },
         {
@@ -448,6 +466,7 @@ const router = createRouter({
           component: () => import('../views/StatisticsView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Leader'],
+            pluginId: 'mingxu.statistics',
           },
         },
       ],
@@ -456,7 +475,7 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const auth = useAuthStore()
   if (!to.meta.public && !auth.isLoggedIn) {
     return { name: 'login', query: { redirect: to.fullPath } }
@@ -465,6 +484,16 @@ router.beforeEach((to) => {
   const roles = to.meta.roles as string[] | undefined
   if (roles && !roles.some((role) => auth.user?.roles.includes(role))) {
     return { name: 'dashboard' }
+  }
+  const pluginId = to.meta.pluginId as string | undefined
+  if (pluginId) {
+    const plugins = usePluginStore()
+    try {
+      await plugins.load()
+    } catch {
+      // Preserve the existing route when the runtime manifest is temporarily unavailable.
+    }
+    if (!plugins.isEnabled(pluginId)) return { name: 'dashboard' }
   }
 })
 

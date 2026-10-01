@@ -5,6 +5,7 @@ import { Bell, Operation } from '@element-plus/icons-vue'
 import http from '../api/http'
 import { branding } from '../config/branding'
 import { useAuthStore } from '../stores/auth'
+import { usePluginStore } from '../stores/plugins'
 
 const unreadNotifCount = ref(0)
 
@@ -30,6 +31,7 @@ interface NavigationGroup {
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const plugins = usePluginStore()
 const mobileMenu = ref(false)
 
 const roles = computed(() => auth.user?.roles ?? [])
@@ -60,6 +62,13 @@ function hasAnyRole(allowedRoles: string[]) {
 
 function whenVisible(visible: boolean, item: NavigationItem) {
   return visible ? [item] : []
+}
+
+function isNavigationItemEnabled(item: NavigationItem) {
+  const owner = plugins.items.find((plugin) =>
+    plugin.navigationPaths.includes(item.path),
+  )
+  return !owner || owner.isEnabled
 }
 
 const navigationGroups = computed<NavigationGroup[]>(() => [
@@ -120,6 +129,7 @@ const navigationGroups = computed<NavigationGroup[]>(() => [
         { path: '/students', label: '学生档案' },
       ),
       ...whenVisible(auth.isSuperAdmin, { path: '/users', label: '用户与权限' }),
+      ...whenVisible(auth.isSuperAdmin, { path: '/plugins', label: '插件中心' }),
       ...whenVisible(auth.isSuperAdmin, { path: '/operations', label: '运维与审计' }),
     ],
   },
@@ -301,7 +311,12 @@ const navigationGroups = computed<NavigationGroup[]>(() => [
       ),
     ],
   },
-].filter((group) => group.items.length > 0))
+]
+  .map((group) => ({
+    ...group,
+    items: group.items.filter(isNavigationItemEnabled),
+  }))
+  .filter((group) => group.items.length > 0))
 
 const activeGroupKey = computed(
   () => navigationGroups.value.find((group) =>
@@ -328,12 +343,14 @@ const pageTitle = computed(() => {
 })
 
 function signOut() {
+  plugins.reset()
   auth.logout()
   router.push('/login')
 }
 
 onMounted(() => {
   auth.refresh().catch(() => undefined)
+  plugins.load().catch(() => undefined)
   pollUnread()
   setInterval(pollUnread, 60000)
 })
