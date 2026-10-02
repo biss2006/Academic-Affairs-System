@@ -138,6 +138,10 @@ public sealed class DevelopmentSqliteMigrator(
         "20260822_68_campus_wallet_balances";
     private const string TuitionBillingMigration = "20260822_69_tuition_billing";
     private const string PhysicalFitnessMigration = "20260929_70_physical_fitness";
+    private const string UnifiedPluginPlatformMigration =
+        "20261001_71_unified_plugin_platform";
+    private const string PluginPackagesAndSdkMigration =
+        "20261001_72_plugin_packages_and_sdk";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -978,6 +982,14 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             PhysicalFitnessMigration,
             physicalFitnessExists ? [] : PhysicalFitnessStatements,
+            cancellationToken);
+        await ApplyMigrationAsync(
+            UnifiedPluginPlatformMigration,
+            UnifiedPluginPlatformStatements,
+            cancellationToken);
+        await ApplyMigrationAsync(
+            PluginPackagesAndSdkMigration,
+            PluginPackagesAndSdkStatements,
             cancellationToken);
     }
 
@@ -3619,6 +3631,64 @@ public sealed class DevelopmentSqliteMigrator(
         """CREATE INDEX IF NOT EXISTS "IX_PhysicalTestRecords_StudentId_PhysicalTestBatchId" ON "PhysicalTestRecords" ("StudentId", "PhysicalTestBatchId");""",
         """CREATE TABLE IF NOT EXISTS "PhysicalTestItemResults" ("Id" TEXT NOT NULL CONSTRAINT "PK_PhysicalTestItemResults" PRIMARY KEY, "PhysicalTestRecordId" TEXT NOT NULL, "ItemCode" INTEGER NOT NULL, "Value" TEXT NOT NULL, "Unit" TEXT NOT NULL, "Score" TEXT NULL, "BonusScore" TEXT NOT NULL, "Weight" TEXT NOT NULL, "WeightedScore" TEXT NULL, "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL, CONSTRAINT "FK_PhysicalTestItemResults_PhysicalTestRecords_PhysicalTestRecordId" FOREIGN KEY ("PhysicalTestRecordId") REFERENCES "PhysicalTestRecords" ("Id") ON DELETE CASCADE);""",
         """CREATE UNIQUE INDEX IF NOT EXISTS "IX_PhysicalTestItemResults_PhysicalTestRecordId_ItemCode" ON "PhysicalTestItemResults" ("PhysicalTestRecordId", "ItemCode");"""
+    ];
+
+    private static readonly string[] UnifiedPluginPlatformStatements =
+    [
+        """
+        CREATE TABLE IF NOT EXISTS "PluginInstallations" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_PluginInstallations" PRIMARY KEY,
+            "PluginId" TEXT NOT NULL,
+            "InstalledVersion" TEXT NOT NULL,
+            "IsEnabled" INTEGER NOT NULL,
+            "ChangedByUserId" TEXT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL
+        );
+        """,
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS "IX_PluginInstallations_PluginId"
+        ON "PluginInstallations" ("PluginId");
+        """
+    ];
+
+    private static readonly string[] PluginPackagesAndSdkStatements =
+    [
+        """
+        CREATE TABLE IF NOT EXISTS "PluginPackageReleases" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_PluginPackageReleases" PRIMARY KEY,
+            "PluginId" TEXT NOT NULL,
+            "Name" TEXT NOT NULL,
+            "Description" TEXT NOT NULL,
+            "Category" TEXT NOT NULL,
+            "Version" TEXT NOT NULL,
+            "PublisherId" TEXT NOT NULL,
+            "HostApiVersion" TEXT NOT NULL,
+            "Sha256" TEXT NOT NULL,
+            "ManifestJson" TEXT NOT NULL,
+            "PackageContent" BLOB NOT NULL,
+            "Signature" BLOB NOT NULL,
+            "Status" INTEGER NOT NULL,
+            "CreatedByUserId" TEXT NULL,
+            "ActivationRequestedAt" TEXT NULL,
+            "FailureMessage" TEXT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL
+        );
+        """,
+        """CREATE UNIQUE INDEX IF NOT EXISTS "IX_PluginPackageReleases_PluginId_Version" ON "PluginPackageReleases" ("PluginId", "Version");""",
+        """CREATE INDEX IF NOT EXISTS "IX_PluginPackageReleases_PluginId_Status" ON "PluginPackageReleases" ("PluginId", "Status");""",
+        """
+        CREATE TABLE IF NOT EXISTS "PluginMigrationHistory" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_PluginMigrationHistory" PRIMARY KEY,
+            "PluginId" TEXT NOT NULL,
+            "MigrationId" TEXT NOT NULL,
+            "AppliedAt" TEXT NOT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL
+        );
+        """,
+        """CREATE UNIQUE INDEX IF NOT EXISTS "IX_PluginMigrationHistory_PluginId_MigrationId" ON "PluginMigrationHistory" ("PluginId", "MigrationId");"""
     ];
 
     private static readonly string[] ReusableCourseGroupsStatements =

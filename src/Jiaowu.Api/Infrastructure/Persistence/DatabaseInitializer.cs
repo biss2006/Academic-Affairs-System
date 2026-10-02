@@ -1,5 +1,6 @@
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
+using Jiaowu.Api.Infrastructure.Plugins;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,6 +11,7 @@ public sealed class DatabaseInitializer(
     RoleManager<ApplicationRole> roleManager,
     UserManager<ApplicationUser> userManager,
     DevelopmentSqliteMigrator sqliteMigrator,
+    PluginMigrationRunner pluginMigrationRunner,
     DatabaseOptions databaseOptions,
     IConfiguration configuration,
     IHostEnvironment environment,
@@ -43,6 +45,8 @@ public sealed class DatabaseInitializer(
                     "Database:ApplyMigrationsOnStartup=true。");
             }
         }
+
+        await pluginMigrationRunner.ApplyAsync();
 
         if (migrateOnly)
         {

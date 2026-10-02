@@ -22,6 +22,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Jiaowu.Api\Jiaowu.Api.csproj" />
+    <ProjectReference Include="..\..\src\Jiaowu.Plugin.Abstractions\Jiaowu.Plugin.Abstractions.csproj" />
+    <ProjectReference Include="..\..\samples\Jiaowu.SamplePlugin\Jiaowu.SamplePlugin.csproj" />
   </ItemGroup>
 
 </Project>

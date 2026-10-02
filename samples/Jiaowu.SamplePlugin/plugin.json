@@ -1,0 +1,14 @@
+{
+  "id": "sample.hello",
+  "name": "示例问候插件",
+  "description": "演示插件 SDK、受保护 API、数据库迁移和后台任务。",
+  "version": "1.0.0",
+  "publisherId": "school-it",
+  "hostApiVersion": "1",
+  "category": "示例插件",
+  "backendAssembly": "backend/Jiaowu.SamplePlugin.dll",
+  "moduleType": "Jiaowu.SamplePlugin.SamplePluginModule",
+  "capabilities": [
+    "sample.greeting.read"
+  ]
+}
