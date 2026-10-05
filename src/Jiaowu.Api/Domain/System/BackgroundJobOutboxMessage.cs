@@ -34,7 +34,9 @@ public enum BackgroundJobKind
     ExamArrangement = 4,
     ExamSignInExport = 5,
     ExamPublish = 6,
-    CourseGradeStatisticsRefresh = 7
+    CourseGradeStatisticsRefresh = 7,
+    GraduationAuditCalculation = 8,
+    DegreeAwardCalculation = 9
 }
 
 public enum BackgroundJobOutboxState

@@ -11,6 +11,8 @@ public sealed class GraduationAuditBatch : EntityBase
         GraduationAuditBatchStatus.Draft;
     public string? Notes { get; set; }
     public DateTime? CalculatedAt { get; set; }
+    public AuditCalculationStatus CalculationStatus { get; set; }
+    public string? CalculationError { get; set; }
     public DateTime? PublishedAt { get; set; }
     public ICollection<GraduationAuditResult> Results { get; set; } = [];
 }

@@ -2268,6 +2268,13 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Property<DateTime?>("CalculatedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("CalculationError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<int>("CalculationStatus")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
@@ -2275,6 +2282,9 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .IsRequired()
                         .HasMaxLength(80)
                         .HasColumnType("varchar(80)");
+
+                    b.Property<int>("EnrollmentYear")
+                        .HasColumnType("int");
 
                     b.Property<int>("GraduationYear")
                         .HasColumnType("int");
@@ -2335,7 +2345,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
 
-                    b.Property<Guid>("GraduationAuditResultId")
+                    b.Property<Guid?>("GraduationAuditResultId")
                         .HasColumnType("char(36)");
 
                     b.Property<bool>("IsOverridden")
@@ -3629,6 +3639,13 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.Property<DateTime?>("CalculatedAt")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<string>("CalculationError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<int>("CalculationStatus")
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
@@ -7524,8 +7541,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasOne("Jiaowu.Api.Domain.Academic.GraduationAuditResult", "GraduationAuditResult")
                         .WithMany()
                         .HasForeignKey("GraduationAuditResultId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Jiaowu.Api.Domain.Academic.Student", "Student")
                         .WithMany()

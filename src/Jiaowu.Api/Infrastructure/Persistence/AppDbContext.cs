@@ -1400,6 +1400,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             entity.Property(x => x.Name).HasMaxLength(120);
             entity.Property(x => x.Notes).HasMaxLength(500);
+            entity.Property(x => x.CalculationError).HasMaxLength(2000);
             entity.HasIndex(x => new { x.GraduationYear, x.EnrollmentYear });
             entity.HasIndex(x => x.Status);
         });
@@ -1426,6 +1427,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(x => x.DegreeName).HasMaxLength(80);
             entity.Property(x => x.MinimumGradePoint).HasPrecision(3, 2);
             entity.Property(x => x.Notes).HasMaxLength(500);
+            entity.Property(x => x.CalculationError).HasMaxLength(2000);
             entity.HasIndex(x => new { x.GraduationYear, x.Status });
         });
         builder.Entity<DegreeAwardResult>(entity =>

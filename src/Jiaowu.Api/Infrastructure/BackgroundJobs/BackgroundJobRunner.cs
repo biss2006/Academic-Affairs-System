@@ -5,6 +5,8 @@ using Jiaowu.Api.Infrastructure.Exams;
 using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Scheduling;
+using Jiaowu.Api.Controllers;
+using Jiaowu.Api.Infrastructure.Auth;
 using Microsoft.EntityFrameworkCore;
 
 namespace Jiaowu.Api.Infrastructure.BackgroundJobs;
@@ -106,6 +108,14 @@ public sealed class BackgroundJobRunner(
                         .GetRequiredService<CourseGradeStatisticsRefreshJobProcessor>()
                         .ProcessAsync(message.JobId, cancellationToken);
                     break;
+                case BackgroundJobKind.GraduationAuditCalculation:
+                    await ProcessGraduationAuditCalculationAsync(
+                        scope.ServiceProvider, message.JobId, cancellationToken);
+                    break;
+                case BackgroundJobKind.DegreeAwardCalculation:
+                    await ProcessDegreeAwardCalculationAsync(
+                        scope.ServiceProvider, message.JobId, cancellationToken);
+                    break;
                 default:
                     throw new InvalidOperationException(
                         $"Unsupported background job kind '{message.JobKind}'.");
@@ -153,6 +163,38 @@ public sealed class BackgroundJobRunner(
                 // Expected when processing completes or the application stops.
             }
         }
+    }
+
+    private static async Task ProcessGraduationAuditCalculationAsync(
+        IServiceProvider services, Guid batchId, CancellationToken token)
+    {
+        var db = services.GetRequiredService<AppDbContext>();
+        await db.GraduationAuditBatches.Where(x => x.Id == batchId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(x => x.CalculationStatus, AuditCalculationStatus.Running)
+                .SetProperty(x => x.CalculationError, (string?)null), token);
+        var controller = new GraduationAuditsController(
+            db, services.GetRequiredService<ICurrentUserDataScope>());
+        await controller.CalculateNow(batchId, token);
+        await db.GraduationAuditBatches.Where(x => x.Id == batchId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(x => x.CalculationStatus, AuditCalculationStatus.Succeeded), token);
+    }
+
+    private static async Task ProcessDegreeAwardCalculationAsync(
+        IServiceProvider services, Guid batchId, CancellationToken token)
+    {
+        var db = services.GetRequiredService<AppDbContext>();
+        await db.DegreeAwardBatches.Where(x => x.Id == batchId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(x => x.CalculationStatus, AuditCalculationStatus.Running)
+                .SetProperty(x => x.CalculationError, (string?)null), token);
+        var controller = new DegreeAwardsController(
+            db, services.GetRequiredService<ICurrentUserDataScope>());
+        await controller.CalculateNow(batchId, token);
+        await db.DegreeAwardBatches.Where(x => x.Id == batchId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(x => x.CalculationStatus, AuditCalculationStatus.Succeeded), token);
     }
 
     private async Task<(
@@ -326,6 +368,18 @@ public sealed class BackgroundJobRunner(
                             .SetProperty(x => x.ErrorMessage, error)
                             .SetProperty(x => x.CompletedAt, completedAt),
                         cancellationToken);
+                break;
+            case BackgroundJobKind.GraduationAuditCalculation:
+                await db.GraduationAuditBatches.Where(x => x.Id == message.JobId)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(x => x.CalculationStatus, AuditCalculationStatus.Failed)
+                        .SetProperty(x => x.CalculationError, error), cancellationToken);
+                break;
+            case BackgroundJobKind.DegreeAwardCalculation:
+                await db.DegreeAwardBatches.Where(x => x.Id == message.JobId)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(x => x.CalculationStatus, AuditCalculationStatus.Failed)
+                        .SetProperty(x => x.CalculationError, error), cancellationToken);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(

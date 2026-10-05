@@ -1,8 +1,13 @@
 using System.ComponentModel.DataAnnotations;
+using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Graduation;
+using Jiaowu.Api.Infrastructure.Excel;
+using Jiaowu.Api.Infrastructure.Files;
+using Jiaowu.Api.Infrastructure.BackgroundJobs;
+using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -39,6 +44,8 @@ public sealed class GraduationAuditsController(
                 x.Status,
                 x.Notes,
                 x.CalculatedAt,
+                x.CalculationStatus,
+                x.CalculationError,
                 x.PublishedAt,
                 x.CreatedAt,
                 ResultCount = x.Results.Count(result =>
@@ -67,6 +74,8 @@ public sealed class GraduationAuditsController(
         [FromQuery] int pageSize = 20,
         [FromQuery] string? keyword = null,
         [FromQuery] GraduationAuditConclusion? conclusion = null,
+        [FromQuery] Guid? majorId = null,
+        [FromQuery] Guid? administrativeClassId = null,
         CancellationToken token = default)
     {
         page = Math.Max(page, 1);
@@ -81,6 +90,10 @@ public sealed class GraduationAuditsController(
         if (collegeId.HasValue)
             results = results.Where(x =>
                 x.Student!.AdministrativeClass!.Major!.CollegeId == collegeId);
+        if (majorId.HasValue)
+            results = results.Where(x => x.Student!.AdministrativeClass!.MajorId == majorId);
+        if (administrativeClassId.HasValue)
+            results = results.Where(x => x.Student!.AdministrativeClassId == administrativeClassId);
 
         var summary = await results
             .GroupBy(_ => 1)
@@ -143,6 +156,8 @@ public sealed class GraduationAuditsController(
             batch.Status,
             batch.Notes,
             batch.CalculatedAt,
+            batch.CalculationStatus,
+            batch.CalculationError,
             batch.PublishedAt,
             ResultCount = summary?.ResultCount ?? 0,
             EligibleCount = summary?.EligibleCount ?? 0,
@@ -180,7 +195,33 @@ public sealed class GraduationAuditsController(
 
     [HttpPost("batches/{id:guid}/calculate")]
     [Authorize(Roles = Managers)]
-    public async Task<ActionResult> Calculate(Guid id, CancellationToken token)
+    public async Task<ActionResult> QueueCalculation(Guid id, CancellationToken token)
+    {
+        var batch = await db.GraduationAuditBatches.FirstOrDefaultAsync(x => x.Id == id, token);
+        if (batch is null) return NotFound();
+        if (batch.Status != GraduationAuditBatchStatus.Draft) return ConflictProblem("已发布批次不能重新计算。");
+        if (batch.CalculationStatus is AuditCalculationStatus.Queued or AuditCalculationStatus.Running)
+            return ConflictProblem("该批次正在后台计算，请稍候。");
+        batch.CalculationStatus = AuditCalculationStatus.Queued;
+        batch.CalculationError = null;
+        var outbox = await db.BackgroundJobOutboxMessages.FirstOrDefaultAsync(x =>
+            x.JobKind == BackgroundJobKind.GraduationAuditCalculation && x.JobId == id, token);
+        if (outbox is null)
+            db.BackgroundJobOutboxMessages.Add(BackgroundJobOutboxMessage.Create(BackgroundJobKind.GraduationAuditCalculation, id));
+        else
+        {
+            outbox.State = BackgroundJobOutboxState.Pending;
+            outbox.CompletedAt = null;
+            outbox.ProcessingToken = null;
+            outbox.LeaseExpiresAt = null;
+            outbox.LastError = null;
+        }
+        await db.SaveChangesAsync(token);
+        return Accepted(new { batch.Id, batch.CalculationStatus });
+    }
+
+    [NonAction]
+    public async Task<ActionResult> CalculateNow(Guid id, CancellationToken token)
     {
         var batch = await db.GraduationAuditBatches
             .FirstOrDefaultAsync(x => x.Id == id, token);
@@ -346,6 +387,60 @@ public sealed class GraduationAuditsController(
             result.Student!.Status = StudentStatus.Graduated;
         await db.SaveChangesAsync(token);
         return NoContent();
+    }
+
+    [HttpDelete("batches/{id:guid}")]
+    [Authorize(Roles = Managers)]
+    public async Task<ActionResult> Delete(Guid id, CancellationToken token)
+    {
+        var batch = await db.GraduationAuditBatches.FirstOrDefaultAsync(x => x.Id == id, token);
+        if (batch is null) return NotFound();
+        if (batch.Status != GraduationAuditBatchStatus.Draft)
+            return ConflictProblem("已发布批次不能删除。");
+        db.GraduationAuditBatches.Remove(batch);
+        await db.SaveChangesAsync(token);
+        return NoContent();
+    }
+
+    [HttpGet("batches/{id:guid}/export.xlsx")]
+    [Authorize(Roles = Reviewers)]
+    public async Task<ActionResult> Export(
+        Guid id,
+        [FromQuery] string? keyword,
+        [FromQuery] GraduationAuditConclusion? conclusion,
+        [FromQuery] Guid? majorId,
+        [FromQuery] Guid? administrativeClassId,
+        CancellationToken token)
+    {
+        var batch = await db.GraduationAuditBatches.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == id, token);
+        if (batch is null) return NotFound();
+        var results = db.GraduationAuditResults.AsNoTracking()
+            .Where(x => x.GraduationAuditBatchId == id);
+        var collegeId = RestrictedCollegeId();
+        if (collegeId.HasValue)
+            results = results.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == collegeId);
+        if (majorId.HasValue) results = results.Where(x => x.Student!.AdministrativeClass!.MajorId == majorId);
+        if (administrativeClassId.HasValue) results = results.Where(x => x.Student!.AdministrativeClassId == administrativeClassId);
+        var normalizedKeyword = keyword?.Trim();
+        if (!string.IsNullOrWhiteSpace(normalizedKeyword))
+            results = results.Where(x => x.Student!.StudentNumber.Contains(normalizedKeyword) || x.Student.Name.Contains(normalizedKeyword));
+        if (conclusion.HasValue) results = results.Where(x => x.Conclusion == conclusion.Value);
+        var rows = await results.OrderBy(x => x.Student!.StudentNumber).Select(x => new
+        {
+            x.Student!.StudentNumber, x.Student.Name,
+            College = x.Student.AdministrativeClass!.Major!.College!.Name,
+            Major = x.Student.AdministrativeClass.Major!.Name, Class = x.Student.AdministrativeClass.Name,
+            x.RequiredCredits, x.EarnedCredits, x.RequiredCourseCount, x.PassedRequiredCourseCount,
+            x.FailedCourseCount, x.MissingCourseNames, x.Conclusion, x.IsOverridden, x.ReviewComment
+        }).ToListAsync(token);
+        var bytes = ExcelWorkbookHelper.Create("毕业资格审核",
+            ["学号", "姓名", "学院", "专业", "班级", "应修学分", "已获学分", "必修完成", "未解决不及格", "未完成课程", "结论", "人工复核", "复核意见"],
+            rows.Select(x => (IReadOnlyList<object?>)[x.StudentNumber, x.Name, x.College, x.Major, x.Class,
+                x.RequiredCredits, x.EarnedCredits, $"{x.PassedRequiredCourseCount}/{x.RequiredCourseCount}", x.FailedCourseCount,
+                x.MissingCourseNames, x.Conclusion == GraduationAuditConclusion.Eligible ? "符合毕业条件" : "暂不符合",
+                x.IsOverridden ? "是" : "否", x.ReviewComment]).ToList());
+        return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Export("毕业资格审核", ".xlsx", batch.GraduationYear.ToString(), batch.EnrollmentYear.ToString()));
     }
 
     [HttpGet("my-result")]
