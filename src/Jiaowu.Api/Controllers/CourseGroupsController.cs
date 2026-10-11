@@ -41,7 +41,8 @@ public sealed class CourseGroupsController(AppDbContext db) : ControllerBase
                     CourseName = item.Course.Name,
                     item.Course.Credits,
                     item.Course.TotalHours,
-                    item.Course.Nature
+                    item.Course.Nature,
+                    item.RecommendedSemester
                 })
             })
             .ToListAsync(cancellationToken);
@@ -99,8 +100,29 @@ public sealed class CourseGroupsController(AppDbContext db) : ControllerBase
         if (!await db.CourseGroups.AnyAsync(x => x.Id == id, cancellationToken)) return NotFound();
         if (!await db.Courses.AnyAsync(x => x.Id == request.CourseId && x.IsEnabled, cancellationToken))
             return ValidationProblem("所选课程不存在或已停用。");
-        db.CourseGroupCourses.Add(new CourseGroupCourse { CourseGroupId = id, CourseId = request.CourseId });
+        db.CourseGroupCourses.Add(new CourseGroupCourse
+        {
+            CourseGroupId = id,
+            CourseId = request.CourseId,
+            RecommendedSemester = request.RecommendedSemester
+        });
         return await SaveCreatedAsync(id, cancellationToken);
+    }
+
+    [HttpPut("{id:guid}/courses/{courseId:guid}")]
+    [Authorize(Roles = ManageRoles)]
+    public async Task<ActionResult> UpdateCourse(
+        Guid id,
+        Guid courseId,
+        CourseGroupCourseSemesterRequest request,
+        CancellationToken cancellationToken)
+    {
+        var item = await db.CourseGroupCourses.FirstOrDefaultAsync(
+            x => x.CourseGroupId == id && x.CourseId == courseId,
+            cancellationToken);
+        if (item is null) return NotFound();
+        item.RecommendedSemester = request.RecommendedSemester;
+        return await SaveNoContentAsync(cancellationToken);
     }
 
     [HttpDelete("{id:guid}/courses/{courseId:guid}")]
@@ -158,4 +180,9 @@ public sealed record CourseGroupRequest(
     [Required, MaxLength(100)] string Name,
     [MaxLength(500)] string? Description);
 
-public sealed record CourseGroupCourseRequest(Guid CourseId);
+public sealed record CourseGroupCourseRequest(
+    Guid CourseId,
+    [Range(1, 20)] int RecommendedSemester = 1);
+
+public sealed record CourseGroupCourseSemesterRequest(
+    [Range(1, 20)] int RecommendedSemester);

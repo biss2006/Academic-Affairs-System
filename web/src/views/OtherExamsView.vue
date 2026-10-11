@@ -38,6 +38,17 @@ const selectedMetricKind = computed(() => Number(selected.value?.metricKind ?? 0
 const isScoreMetric = computed(() => selectedMetricKind.value === 3)
 const isLevelMetric = computed(() => selectedMetricKind.value === 2)
 const isPassMetric = computed(() => selectedMetricKind.value === 1)
+function metricKindValue(kind: unknown) {
+  if (typeof kind === 'string') return ({ PassFail: 1, Level: 2, Score: 3 } as Record<string, number>)[kind] ?? Number(kind)
+  return Number(kind)
+}
+function batchStatusValue(status: unknown) {
+  if (typeof status === 'string') return ({ Draft: 1, Published: 2 } as Record<string, number>)[status] ?? Number(status)
+  return Number(status)
+}
+function normalizeBatch(batch: any) {
+  return { ...batch, metricKind: metricKindValue(batch.metricKind), status: batchStatusValue(batch.status) }
+}
 
 async function load(resetPage = false) {
   loading.value = true
@@ -60,7 +71,7 @@ async function load(resetPage = false) {
           pageSize: batchPageSize,
         },
       })).data
-      batches.value = response.items
+      batches.value = response.items.map(normalizeBatch)
       batchTotal.value = response.total
       batchHasMore.value = response.hasMore
       nextBatchCursor.value = response.nextCursor
@@ -87,7 +98,7 @@ async function openBatch(row: any, resetPage = true) {
   }
   try {
     const data = (await http.get(`/other-exams/batches/${row.id}`, { params: { cursor: resultCursors.value.at(-1), pageSize: resultPageSize } })).data
-    const metricKind = Number(data.batch.metricKind ?? 3)
+    const metricKind = metricKindValue(data.batch.metricKind)
     data.batch.metricKind = [1, 2, 3].includes(metricKind) ? metricKind : 3
     selected.value = data.batch
     results.value = data.results.items.map((item: any) => ({ ...item, score: item.score ?? null, level: item.level ?? '', notes: item.notes ?? '' }))
@@ -153,8 +164,8 @@ async function importExcel(event: Event) {
   try { await http.post(`/other-exams/batches/${selected.value.id}/import`, data, { headers: { 'Content-Type': 'multipart/form-data' } }); ElMessage.success('其他考试成绩导入成功，未在导入文件中的原有记录已保留'); await openBatch(selected.value, false); await load() }
   catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
-function metricName(kind: number | string) { const value = Number(kind); return value === 1 ? '合格制' : value === 2 ? '等级制' : '分数制' }
-function displayResult(row: any) { return Number(row.metricKind) === 3 ? `${row.score} / ${row.maxScore}` : Number(row.metricKind) === 2 ? row.level : row.isPassed ? '合格' : '不合格' }
+function metricName(kind: number | string) { const value = metricKindValue(kind); return value === 1 ? '合格制' : value === 2 ? '等级制' : '分数制' }
+function displayResult(row: any) { const kind = metricKindValue(row.metricKind); return kind === 3 ? `${row.score} / ${row.maxScore}` : kind === 2 ? row.level : row.isPassed ? '合格' : '不合格' }
 onMounted(load)
 </script>
 

@@ -490,19 +490,20 @@ public sealed class CurriculumPlansController(
     {
         var plan = await ModifiablePlanAsync(planId, cancellationToken);
         if (plan is null) return NotFound();
-        if (request.RecommendedSemester > plan.Major!.SchoolingYears * 2)
-            return ValidationProblem("建议学期超出了该专业学制。");
         if (!await db.CurriculumModules.AnyAsync(
                 x => x.Id == moduleId && x.CurriculumPlanId == planId,
                 cancellationToken))
             return NotFound();
 
-        var courseIds = await db.CourseGroupCourses.AsNoTracking()
+        var groupCourses = await db.CourseGroupCourses.AsNoTracking()
             .Where(x => x.CourseGroupId == groupId && x.Course!.IsEnabled)
-            .Select(x => x.CourseId)
+            .Select(x => new { x.CourseId, x.RecommendedSemester })
             .ToListAsync(cancellationToken);
-        if (courseIds.Count == 0)
+        if (groupCourses.Count == 0)
             return ValidationProblem("课程组不存在，或其中没有可用课程。");
+        if (groupCourses.Any(x => x.RecommendedSemester > plan.Major!.SchoolingYears * 2))
+            return ValidationProblem("课程组中有课程的建议学期超出了该专业学制，请先在课程组中调整。");
+        var courseIds = groupCourses.Select(x => x.CourseId).ToList();
         var existingCourseIds = await db.CurriculumCourses.AsNoTracking()
             .Where(x => x.CurriculumModule!.CurriculumPlanId == planId &&
                         courseIds.Contains(x.CourseId))
@@ -511,11 +512,11 @@ public sealed class CurriculumPlansController(
         if (existingCourseIds.Count > 0)
             return ConflictProblem("课程组中有课程已存在于该培养方案，请先移除重复课程后再导入。");
 
-        db.CurriculumCourses.AddRange(courseIds.Select(courseId => new CurriculumCourse
+        db.CurriculumCourses.AddRange(groupCourses.Select(groupCourse => new CurriculumCourse
         {
             CurriculumModuleId = moduleId,
-            CourseId = courseId,
-            RecommendedSemester = request.RecommendedSemester,
+            CourseId = groupCourse.CourseId,
+            RecommendedSemester = groupCourse.RecommendedSemester,
             Type = request.Type,
             Notes = Normalize(request.Notes)
         }));
@@ -678,6 +679,5 @@ public sealed record CurriculumCourseRequest(
     [MaxLength(500)] string? Notes);
 
 public sealed record CurriculumCourseGroupImportRequest(
-    [Range(1, 20)] int RecommendedSemester,
     CurriculumCourseType Type,
     [MaxLength(500)] string? Notes);

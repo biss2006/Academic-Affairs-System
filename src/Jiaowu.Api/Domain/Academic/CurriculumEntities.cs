@@ -52,6 +52,7 @@ public sealed class CourseGroupCourse : EntityBase
     public CourseGroup? CourseGroup { get; set; }
     public Guid CourseId { get; set; }
     public Course? Course { get; set; }
+    public int RecommendedSemester { get; set; } = 1;
 }
 
 public enum CurriculumPlanStatus

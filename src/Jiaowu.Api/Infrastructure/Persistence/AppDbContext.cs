@@ -649,6 +649,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
         builder.Entity<CourseGroupCourse>(entity =>
         {
+            entity.Property(x => x.RecommendedSemester).HasDefaultValue(1);
             entity.HasIndex(x => new { x.CourseGroupId, x.CourseId }).IsUnique();
             entity.HasOne(x => x.CourseGroup)
                 .WithMany(x => x.Courses)

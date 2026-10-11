@@ -203,7 +203,7 @@ function openCourseGroup(id?: string) {
   Object.assign(courseGroupForm, {
     code: group?.code ?? '', name: group?.name ?? '', description: group?.description ?? '',
   })
-  courseGroupCourseForm.courseId = undefined
+  Object.assign(courseGroupCourseForm, { courseId: undefined, recommendedSemester: 1 })
 }
 
 async function saveCourseGroup() {
@@ -245,6 +245,20 @@ async function addCourseToGroup() {
   } catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
 
+async function updateCourseGroupCourseSemester(course: any) {
+  try {
+    await http.put(
+      `/course-groups/${activeCourseGroupId.value}/courses/${course.courseId}`,
+      { recommendedSemester: course.recommendedSemester },
+    )
+    ElMessage.success('建议学期已更新')
+  } catch (error) {
+    await loadCourseGroups()
+    openCourseGroup(activeCourseGroupId.value)
+    ElMessage.error(apiErrorMessage(error))
+  }
+}
+
 async function removeCourseFromGroup(courseId: string) {
   try {
     await http.delete(`/course-groups/${activeCourseGroupId.value}/courses/${courseId}`)
@@ -256,7 +270,7 @@ async function removeCourseFromGroup(courseId: string) {
 function openCourseGroupImport(moduleId: string) {
   activeModuleId.value = moduleId
   Object.assign(courseGroupImportForm, {
-    courseGroupId: courseGroups.value[0]?.id, recommendedSemester: 1, type: 'Elective', notes: '',
+    courseGroupId: courseGroups.value[0]?.id, type: 'Elective', notes: '',
   })
   courseGroupImportDialog.value = true
 }
@@ -271,7 +285,7 @@ async function importCourseGroup() {
     await http.post(`/curriculum-plans/${selected.value.id}/modules/${activeModuleId.value}/course-groups/${courseGroupImportForm.courseGroupId}`, courseGroupImportForm)
     courseGroupImportDialog.value = false
     await loadDetail(selected.value.id)
-    ElMessage.success('课程组已导入，可按本方案需要继续逐门调整。')
+    ElMessage.success('课程组已按组内课程的建议学期导入。')
   } catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
 
@@ -781,7 +795,7 @@ onMounted(async () => {
     </el-dialog>
 
     <el-dialog v-model="courseGroupImportDialog" title="从课程组添加课程" width="560px">
-      <el-alert type="info" :closable="false" show-icon title="导入后课程会复制到当前方案，可逐门修改建议学期、修读规则和备注，不影响公共课程组。" />
+      <el-alert type="info" :closable="false" show-icon title="导入后课程会按课程组内配置的建议学期复制到当前方案；可继续调整修读规则和备注，不影响公共课程组。" />
       <el-form label-position="top">
         <el-form-item label="课程组" required>
           <el-select v-model="courseGroupImportForm.courseGroupId" filterable>
@@ -789,10 +803,7 @@ onMounted(async () => {
           </el-select>
         </el-form-item>
         <p v-if="importingCourseGroup" class="form-help">将导入：{{ importingCourseGroup.courses.map((course: any) => course.courseName).join('、') }}</p>
-        <div class="form-grid">
-          <el-form-item label="修读规则"><el-select v-model="courseGroupImportForm.type"><el-option v-for="(label, value) in courseTypeLabels" :key="value" :label="label" :value="value" /></el-select></el-form-item>
-          <el-form-item label="建议学期"><el-input-number v-model="courseGroupImportForm.recommendedSemester" :min="1" :max="selected?.schoolingYears * 2" /></el-form-item>
-        </div>
+        <el-form-item label="修读规则"><el-select v-model="courseGroupImportForm.type"><el-option v-for="(label, value) in courseTypeLabels" :key="value" :label="label" :value="value" /></el-select></el-form-item>
         <el-form-item label="统一备注"><el-input v-model="courseGroupImportForm.notes" type="textarea" :rows="2" /></el-form-item>
       </el-form>
       <template #footer><el-button @click="courseGroupImportDialog = false">取消</el-button><el-button type="primary" @click="importCourseGroup">导入课程组</el-button></template>
@@ -816,14 +827,16 @@ onMounted(async () => {
           </el-form>
           <div class="course-group-actions"><el-button type="primary" @click="saveCourseGroup">保存课程组</el-button><el-button v-if="activeCourseGroup" type="danger" plain @click="deleteCourseGroup">删除</el-button></div>
           <div v-if="activeCourseGroup" class="course-group-add">
-            <b>组内课程</b>
+            <b>组内课程（加入时设置建议学期；可在表格中修改）</b>
             <el-select v-model="courseGroupCourseForm.courseId" filterable placeholder="选择课程加入课程组"><el-option v-for="course in courses" :key="course.id" :label="`${course.code} · ${course.name}`" :value="course.id" /></el-select>
+            <el-input-number v-model="courseGroupCourseForm.recommendedSemester" :min="1" :max="20" placeholder="建议学期" aria-label="建议学期" />
             <el-button type="primary" @click="addCourseToGroup">加入</el-button>
           </div>
           <el-table v-if="activeCourseGroup" :data="activeCourseGroup.courses">
             <el-table-column prop="courseCode" label="课程编码" width="120" />
             <el-table-column prop="courseName" label="课程名称" />
             <el-table-column prop="credits" label="学分" width="80" />
+            <el-table-column label="建议学期" width="150"><template #default="{ row }"><el-input-number v-model="row.recommendedSemester" :min="1" :max="20" size="small" @change="updateCourseGroupCourseSemester(row)" /></template></el-table-column>
             <el-table-column label="操作" width="80"><template #default="{ row }"><el-button link type="danger" @click="removeCourseFromGroup(row.courseId)">移除</el-button></template></el-table-column>
           </el-table>
         </main>
