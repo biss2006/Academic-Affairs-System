@@ -142,6 +142,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20261001_71_unified_plugin_platform";
     private const string PluginPackagesAndSdkMigration =
         "20261001_72_plugin_packages_and_sdk";
+    private const string CourseGradeEvaluationMethodsMigration =
+        "20261014_73_course_grade_evaluation_methods";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -990,6 +992,31 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             PluginPackagesAndSdkMigration,
             PluginPackagesAndSdkStatements,
+            cancellationToken);
+        var courseColumns = (await db.Database.SqlQueryRaw<string>(
+                "SELECT name AS \"Value\" FROM pragma_table_info('Courses')")
+            .ToListAsync(cancellationToken)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var gradeSheetColumns = (await db.Database.SqlQueryRaw<string>(
+                "SELECT name AS \"Value\" FROM pragma_table_info('GradeSheets')")
+            .ToListAsync(cancellationToken)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var gradeRecordColumns = (await db.Database.SqlQueryRaw<string>(
+                "SELECT name AS \"Value\" FROM pragma_table_info('GradeRecords')")
+            .ToListAsync(cancellationToken)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var gradeEvaluationStatements = new List<string>();
+        if (!courseColumns.Contains("GradeEvaluationMethod"))
+            gradeEvaluationStatements.Add("ALTER TABLE Courses ADD COLUMN GradeEvaluationMethod INTEGER NOT NULL DEFAULT 1;");
+        if (!gradeSheetColumns.Contains("EvaluationMethod"))
+            gradeEvaluationStatements.Add("ALTER TABLE GradeSheets ADD COLUMN EvaluationMethod INTEGER NOT NULL DEFAULT 1;");
+        if (!gradeRecordColumns.Contains("Result"))
+            gradeEvaluationStatements.Add("ALTER TABLE GradeRecords ADD COLUMN Result INTEGER NULL;");
+        if (!gradeRecordColumns.Contains("IsPassed"))
+        {
+            gradeEvaluationStatements.Add("ALTER TABLE GradeRecords ADD COLUMN IsPassed INTEGER NULL;");
+            gradeEvaluationStatements.Add("UPDATE GradeRecords SET IsPassed = CASE WHEN ExamStatus = 4 THEN 1 WHEN TotalScore >= 60 THEN 1 WHEN TotalScore < 60 THEN 0 ELSE NULL END;");
+        }
+        await ApplyMigrationAsync(
+            CourseGradeEvaluationMethodsMigration,
+            gradeEvaluationStatements,
             cancellationToken);
     }
 

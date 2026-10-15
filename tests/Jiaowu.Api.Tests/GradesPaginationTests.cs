@@ -145,7 +145,7 @@ public sealed class GradesPaginationTests
         using var workbook = new XLWorkbook(stream);
         var worksheet = workbook.Worksheet("成绩导入");
         Assert.Equal(
-            ["学号", "姓名", "班级", "平时成绩", "实验", "期末成绩", "总分（自动计算）", "考试状态", "备注"],
+            ["学号", "姓名", "班级", "平时成绩", "实验", "期末成绩", "总分（自动计算）", "最终评价", "考试状态", "备注"],
             worksheet.Row(1).CellsUsed().Select(cell => cell.GetString()));
         Assert.Contains("D2*20/100", worksheet.Cell("G2").FormulaA1);
         Assert.Contains("E2*20/100", worksheet.Cell("G2").FormulaA1);

@@ -255,7 +255,8 @@ public sealed class GraduationAuditsController(
                 x.GradeSheet.TeachingTask.Course!.Name,
                 x.GradeSheet.TeachingTask.Course.Credits,
                 x.TotalScore,
-                x.ExamStatus))
+                x.ExamStatus,
+                x.IsPassed))
             .ToListAsync(token);
         var substitutions = await db.CourseSubstitutions.AsNoTracking()
             .Where(x => x.Status == ApprovalStatus.Approved && x.CourseEquivalencyRuleId.HasValue)
@@ -487,7 +488,8 @@ public sealed class GraduationAuditsController(
 
     private static bool IsPassed(GradeSnapshot grade) =>
         grade.ExamStatus == GradeExamStatus.Exempt ||
-        grade.TotalScore is decimal score && score >= 60;
+        grade.Passed == true ||
+        grade.Passed is null && grade.TotalScore is decimal score && score >= 60;
 
     private sealed record GradeSnapshot(
         Guid StudentId,
@@ -495,7 +497,8 @@ public sealed class GraduationAuditsController(
         string CourseName,
         decimal Credits,
         decimal? TotalScore,
-        GradeExamStatus ExamStatus);
+        GradeExamStatus ExamStatus,
+        bool? Passed);
 
     private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails
     {

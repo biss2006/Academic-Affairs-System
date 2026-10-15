@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Jiaowu.Api.Domain.Academic;
 using QRCoder;
 using SkiaSharp;
 using Jiaowu.Api.Infrastructure.Pdf;
@@ -238,7 +239,13 @@ public sealed class OfficialDocumentPdfGenerator(
                 row.CourseCode,
                 Ellipsize(typeface, row.CourseName, 8.5f, widths[2] - 8),
                 FormatDecimal(row.Credits),
-                row.Score?.ToString("0.#") ?? "-",
+                row.EvaluationMethod switch
+                {
+                    GradeEvaluationMethod.PassFail => row.Result == GradeResult.Pass
+                        ? "合格" : row.Result == GradeResult.Fail ? "不合格" : "-",
+                    GradeEvaluationMethod.LetterGrade => row.Result?.ToString() ?? "-",
+                    _ => row.Score?.ToString("0.#") ?? "-"
+                },
                 row.GradePoint?.ToString("0.0#") ?? "-",
                 row.ExamStatus
             };

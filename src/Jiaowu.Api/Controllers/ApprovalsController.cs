@@ -271,6 +271,8 @@ public sealed class ApprovalsController(AppDbContext db, ICurrentUserDataScope s
         if (record is null) return NotFound();
         if (record.GradeSheet!.Status != GradeSheetStatus.Published)
             return ConflictProblem("只能修改已发布的成绩。");
+        if (record.GradeSheet.EvaluationMethod != GradeEvaluationMethod.Percentage)
+            return ConflictProblem("合格制或等级制成绩请通过成绩单退回流程修改最终评价。");
         var gm = new GradeModification { GradeRecordId = req.GradeRecordId, CurrentScore = record.TotalScore ?? 0, RequestedScore = req.RequestedScore, Reason = req.Reason.Trim(), ApplicantUserId = scope.Current.UserId };
         db.GradeModifications.Add(gm);
         await db.SaveChangesAsync(ct);
@@ -323,6 +325,7 @@ public sealed class ApprovalsController(AppDbContext db, ICurrentUserDataScope s
         // Auto-apply: update grade record
         gm.GradeRecord!.TotalScore = gm.RequestedScore;
         gm.GradeRecord.GradePoint = GradeCalculator.CalculateGradePoint(gm.RequestedScore);
+        gm.GradeRecord.IsPassed = gm.RequestedScore >= 60;
         await db.SaveChangesAsync(ct);
         await NotificationService.SendAsync(
             db,
@@ -425,7 +428,7 @@ public sealed class ApprovalsController(AppDbContext db, ICurrentUserDataScope s
                 record.GradeSheet!.Status == GradeSheetStatus.Published &&
                 record.GradeSheet.TeachingTask!.CourseId ==
                     req.OriginalCourseId &&
-                record.TotalScore < 60,
+                (record.IsPassed == false || record.IsPassed == null && record.TotalScore < 60),
                 ct);
         var canReplaceOriginal = isAssignedCourse || hasFailedOriginal;
         if (!canReplaceOriginal)
@@ -435,7 +438,7 @@ public sealed class ApprovalsController(AppDbContext db, ICurrentUserDataScope s
                 x.StudentId == sid.Value &&
                 x.GradeSheet!.Status == GradeSheetStatus.Published &&
                 x.GradeSheet.TeachingTask!.CourseId == req.SubstituteCourseId &&
-                x.TotalScore >= 60,
+                (x.IsPassed == true || x.IsPassed == null && x.TotalScore >= 60),
                 ct);
         if (!hasPassedSubstitute)
             return ConflictProblem("替代课程必须具有已发布且及格的成绩。");

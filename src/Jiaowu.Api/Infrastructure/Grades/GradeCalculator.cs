@@ -65,4 +65,57 @@ public static class GradeCalculator
             _ => 0m
         };
     }
+
+    public static bool? CalculatePassed(
+        GradeEvaluationMethod evaluationMethod,
+        decimal? totalScore,
+        GradeResult? result) => evaluationMethod switch
+    {
+        GradeEvaluationMethod.Percentage => totalScore.HasValue
+            ? totalScore.Value >= 60
+            : null,
+        GradeEvaluationMethod.PassFail => result switch
+        {
+            GradeResult.Pass => true,
+            GradeResult.Fail => false,
+            _ => null
+        },
+        GradeEvaluationMethod.LetterGrade => result switch
+        {
+            GradeResult.A or GradeResult.B or GradeResult.C or GradeResult.D => true,
+            GradeResult.E => false,
+            _ => null
+        },
+        _ => null
+    };
+
+    public static decimal? CalculateGradePoint(
+        GradeEvaluationMethod evaluationMethod,
+        decimal? totalScore,
+        GradeResult? result) => evaluationMethod switch
+    {
+        GradeEvaluationMethod.Percentage => CalculateGradePoint(totalScore),
+        // Pass/fail courses award credit but do not participate in GPA.
+        GradeEvaluationMethod.PassFail => null,
+        GradeEvaluationMethod.LetterGrade => result switch
+        {
+            GradeResult.A => 4m,
+            GradeResult.B => 3m,
+            GradeResult.C => 2m,
+            GradeResult.D => 1m,
+            GradeResult.E => 0m,
+            _ => null
+        },
+        _ => null
+    };
+
+    public static bool IsResultValid(
+        GradeEvaluationMethod evaluationMethod,
+        GradeResult? result) => evaluationMethod switch
+    {
+        GradeEvaluationMethod.Percentage => result is null,
+        GradeEvaluationMethod.PassFail => result is GradeResult.Pass or GradeResult.Fail,
+        GradeEvaluationMethod.LetterGrade => result is >= GradeResult.A and <= GradeResult.E,
+        _ => false
+    };
 }

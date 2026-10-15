@@ -398,6 +398,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(x => x.EnglishName).HasMaxLength(150);
             entity.Property(x => x.Credits).HasPrecision(5, 2);
             entity.Property(x => x.Description).HasMaxLength(1000);
+            entity.Property(x => x.GradeEvaluationMethod)
+                .HasDefaultValue(GradeEvaluationMethod.Percentage)
+                .HasSentinel((GradeEvaluationMethod)0);
             entity.HasIndex(x => new { x.CollegeId, x.Nature });
             entity.HasIndex(x => x.CourseCategoryId);
             entity.HasOne(x => x.College)
@@ -1009,6 +1012,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(x => x.RegularWeight).HasPrecision(5, 1);
             entity.Property(x => x.FinalWeight).HasPrecision(5, 1);
             entity.Property(x => x.ReviewComment).HasMaxLength(500);
+            entity.Property(x => x.EvaluationMethod)
+                .HasDefaultValue(GradeEvaluationMethod.Percentage)
+                .HasSentinel((GradeEvaluationMethod)0);
             entity.HasIndex(x => x.TeachingTaskId).IsUnique();
             entity.HasIndex(x => x.Status);
             entity.HasOne(x => x.TeachingTask)

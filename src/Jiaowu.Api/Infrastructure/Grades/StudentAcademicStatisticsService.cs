@@ -40,7 +40,8 @@ public sealed class StudentAcademicStatisticsService(
                 x.GradeSheet!.TeachingTask!.AcademicTermId,
                 x.GradeSheet.TeachingTask.Course!.Credits,
                 x.GradePoint,
-                x.TotalScore))
+                x.TotalScore,
+                x.GradeSheet.EvaluationMethod))
             .ToListAsync(cancellationToken);
         var now = DateTime.UtcNow;
         var allStatistics = rows
@@ -105,7 +106,9 @@ public sealed class StudentAcademicStatisticsService(
         var rows = source.ToArray();
         var gpaRows = rows.Where(x => x.GradePoint.HasValue).ToArray();
         var gpaCredits = gpaRows.Sum(x => x.Credits);
-        var scoreRows = rows.Where(x => x.TotalScore.HasValue).ToArray();
+        var scoreRows = rows.Where(x =>
+            x.EvaluationMethod == GradeEvaluationMethod.Percentage &&
+            x.TotalScore.HasValue).ToArray();
         var scoreCredits = scoreRows.Sum(x => x.Credits);
         return new AcademicMetrics(
             rows.Length,
@@ -123,7 +126,8 @@ public sealed class StudentAcademicStatisticsService(
         Guid AcademicTermId,
         decimal Credits,
         decimal? GradePoint,
-        decimal? TotalScore);
+        decimal? TotalScore,
+        GradeEvaluationMethod EvaluationMethod);
 
     private sealed record AcademicMetrics(
         int CourseCount,

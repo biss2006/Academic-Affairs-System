@@ -80,6 +80,9 @@ public sealed class StudentCurriculumController(
                 x.GradeSheet!.TeachingTask!.CourseId,
                 x.TotalScore,
                 x.GradePoint,
+                x.IsPassed,
+                x.GradeSheet.EvaluationMethod,
+                x.Result,
                 x.ExamStatus,
                 x.GradeSheet.TeachingTask.AcademicTerm!.Name,
                 x.GradeSheet.TeachingTask.TaskNumber,
@@ -91,14 +94,16 @@ public sealed class StudentCurriculumController(
             .ToListAsync(cancellationToken);
         var passedSubstituteCourseIds = await db.GradeRecords.AsNoTracking()
             .Where(x => x.StudentId == student.Id && x.GradeSheet!.Status == GradeSheetStatus.Published)
-            .Where(x => x.ExamStatus == GradeExamStatus.Exempt || x.TotalScore >= 60)
+            .Where(x => x.ExamStatus == GradeExamStatus.Exempt ||
+                        x.IsPassed == true || x.IsPassed == null && x.TotalScore >= 60)
             .Select(x => x.GradeSheet!.TeachingTask!.CourseId)
             .Distinct()
             .ToListAsync(cancellationToken);
         foreach (var substitution in approvedSubstitutions.Where(x => passedSubstituteCourseIds.Contains(x.SubstituteCourseId)))
         {
-            gradeAttempts.Add(new StudentGradeAttempt(substitution.OriginalCourseId, null, null,
-                GradeExamStatus.Exempt, "课程替代", "等价课程规则", DateTime.UtcNow));
+            gradeAttempts.Add(new StudentGradeAttempt(substitution.OriginalCourseId, null, null, true,
+                GradeEvaluationMethod.Percentage, null, GradeExamStatus.Exempt,
+                "课程替代", "等价课程规则", DateTime.UtcNow));
         }
 
         var currentCourseIds = await db.TeachingTasks.AsNoTracking()
@@ -128,11 +133,12 @@ public sealed class StudentCurriculumController(
             var evaluation = StudentCourseProgressRules.Evaluate(
                 attempts.Select(x => new StudentCourseAttemptSnapshot(
                     x.TotalScore,
-                    x.ExamStatus)),
+                    x.ExamStatus,
+                    x.Passed)),
                 currentCourseIdSet.Contains(courseId));
             var displayedAttempt = evaluation.HasPassedAttempt
                 ? attempts.FirstOrDefault(x => StudentCourseProgressRules.IsPassed(
-                    new StudentCourseAttemptSnapshot(x.TotalScore, x.ExamStatus)))
+                    new StudentCourseAttemptSnapshot(x.TotalScore, x.ExamStatus, x.Passed)))
                 : attempts.FirstOrDefault();
             progressByCourse[courseId] = new CourseProgress(
                 evaluation,
@@ -226,6 +232,8 @@ public sealed class StudentCurriculumController(
                                         {
                                             progress.DisplayedAttempt.TotalScore,
                                             progress.DisplayedAttempt.GradePoint,
+                                            progress.DisplayedAttempt.EvaluationMethod,
+                                            progress.DisplayedAttempt.Result,
                                             progress.DisplayedAttempt.ExamStatus,
                                             progress.DisplayedAttempt.TermName,
                                             progress.DisplayedAttempt.TaskNumber,
@@ -250,6 +258,9 @@ public sealed class StudentCurriculumController(
         Guid CourseId,
         decimal? TotalScore,
         decimal? GradePoint,
+        bool? Passed,
+        GradeEvaluationMethod EvaluationMethod,
+        GradeResult? Result,
         GradeExamStatus ExamStatus,
         string TermName,
         string TaskNumber,

@@ -14,7 +14,8 @@ public enum StudentCourseProgressStatus
 
 public sealed record StudentCourseAttemptSnapshot(
     decimal? TotalScore,
-    GradeExamStatus ExamStatus);
+    GradeExamStatus ExamStatus,
+    bool? Passed = null);
 
 public sealed record StudentCourseProgressEvaluation(
     StudentCourseProgressStatus Status,
@@ -54,9 +55,11 @@ public static class StudentCourseProgressRules
 
     public static bool IsPassed(StudentCourseAttemptSnapshot attempt) =>
         attempt.ExamStatus == GradeExamStatus.Exempt ||
-        attempt.TotalScore is decimal score && score >= 60;
+        attempt.Passed == true ||
+        attempt.Passed is null && attempt.TotalScore is decimal score && score >= 60;
 
     public static bool IsFailed(StudentCourseAttemptSnapshot attempt) =>
         attempt.ExamStatus == GradeExamStatus.Absent ||
-        attempt.TotalScore is decimal score && score < 60;
+        attempt.Passed == false ||
+        attempt.Passed is null && attempt.TotalScore is decimal score && score < 60;
 }

@@ -831,6 +831,7 @@ public sealed class MakeupExamsController(
                             ? $"补考合格（原始{entry.Score}分，按60分记）"
                             : $"补考不合格（{entry.Score}分）";
                     }
+                    ApplyEvaluationResult(record);
                 }
             }
         }
@@ -1356,6 +1357,30 @@ public sealed class MakeupExamsController(
         {
             return ConflictProblem("补考场次重复，或关联数据已发生变化。");
         }
+    }
+
+    private static void ApplyEvaluationResult(GradeRecord record)
+    {
+        var method = record.GradeSheet?.EvaluationMethod ??
+            GradeEvaluationMethod.Percentage;
+        record.Result = method switch
+        {
+            GradeEvaluationMethod.PassFail => record.TotalScore >= 60
+                ? GradeResult.Pass : GradeResult.Fail,
+            GradeEvaluationMethod.LetterGrade => record.TotalScore switch
+            {
+                >= 90 => GradeResult.A,
+                >= 80 => GradeResult.B,
+                >= 70 => GradeResult.C,
+                >= 60 => GradeResult.D,
+                _ => GradeResult.E
+            },
+            _ => null
+        };
+        record.IsPassed = GradeCalculator.CalculatePassed(
+            method, record.TotalScore, record.Result);
+        record.GradePoint = GradeCalculator.CalculateGradePoint(
+            method, record.TotalScore, record.Result);
     }
 
     private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails

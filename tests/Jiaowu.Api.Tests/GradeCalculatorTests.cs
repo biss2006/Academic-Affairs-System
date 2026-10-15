@@ -69,4 +69,47 @@ public sealed class GradeCalculatorTests
 
         Assert.Equal(88.6m, total);
     }
+
+    [Theory]
+    [InlineData(GradeResult.A, 4, true)]
+    [InlineData(GradeResult.B, 3, true)]
+    [InlineData(GradeResult.C, 2, true)]
+    [InlineData(GradeResult.D, 1, true)]
+    [InlineData(GradeResult.E, 0, false)]
+    public void Letter_grades_map_to_gpa_and_pass_state(
+        GradeResult result,
+        decimal expectedGradePoint,
+        bool expectedPassed)
+    {
+        Assert.Equal(expectedGradePoint, GradeCalculator.CalculateGradePoint(
+            GradeEvaluationMethod.LetterGrade, 75, result));
+        Assert.Equal(expectedPassed, GradeCalculator.CalculatePassed(
+            GradeEvaluationMethod.LetterGrade, 75, result));
+    }
+
+    [Theory]
+    [InlineData(GradeResult.Pass, true)]
+    [InlineData(GradeResult.Fail, false)]
+    public void Pass_fail_sets_pass_state_but_does_not_create_gpa(
+        GradeResult result,
+        bool expectedPassed)
+    {
+        Assert.Null(GradeCalculator.CalculateGradePoint(
+            GradeEvaluationMethod.PassFail, 90, result));
+        Assert.Equal(expectedPassed, GradeCalculator.CalculatePassed(
+            GradeEvaluationMethod.PassFail, 90, result));
+    }
+
+    [Fact]
+    public void Evaluation_result_must_match_the_selected_method()
+    {
+        Assert.True(GradeCalculator.IsResultValid(
+            GradeEvaluationMethod.Percentage, null));
+        Assert.True(GradeCalculator.IsResultValid(
+            GradeEvaluationMethod.PassFail, GradeResult.Pass));
+        Assert.True(GradeCalculator.IsResultValid(
+            GradeEvaluationMethod.LetterGrade, GradeResult.E));
+        Assert.False(GradeCalculator.IsResultValid(
+            GradeEvaluationMethod.PassFail, GradeResult.A));
+    }
 }

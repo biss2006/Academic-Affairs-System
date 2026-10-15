@@ -119,6 +119,7 @@ public sealed class GradesController(
                 TermName = x.AcademicTerm!.Name,
                 CourseCode = x.Course!.Code,
                 CourseName = x.Course.Name,
+                x.Course.GradeEvaluationMethod,
                 CollegeName = x.Course.College!.Name,
                 x.Course.Credits,
                 TeacherNames = x.Teachers
@@ -132,6 +133,7 @@ public sealed class GradesController(
                         sheet.Id,
                         sheet.IsArchived, sheet.ArchivedAt, sheet.ArchiveReason,
                         sheet.Status,
+                        sheet.EvaluationMethod,
                         sheet.RegularWeight,
                         sheet.FinalWeight,
                         Items = sheet.Items.OrderBy(item => item.SortOrder).Select(item => new
@@ -144,10 +146,12 @@ public sealed class GradesController(
                         }),
                         StudentCount = sheet.Records.Count,
                         CompletedCount = sheet.Records.Count(record =>
+                            record.IsPassed != null ||
                             record.TotalScore != null ||
                             record.ExamStatus != GradeExamStatus.Normal),
                         PassedCount = sheet.Records.Count(record =>
-                            record.TotalScore >= 60),
+                            record.IsPassed == true ||
+                            record.IsPassed == null && record.TotalScore >= 60),
                         sheet.SubmittedAt,
                         sheet.ReviewedAt,
                         sheet.PublishedAt,
@@ -183,6 +187,7 @@ public sealed class GradesController(
         var task = await AccessibleTasks()
             .Include(x => x.Teachers)
             .ThenInclude(x => x.Teacher)
+            .Include(x => x.Course)
             .FirstOrDefaultAsync(x => x.Id == request.TeachingTaskId, cancellationToken);
         if (task is null) return NotFound();
         if (task.Status is not (TeachingTaskStatus.Published or TeachingTaskStatus.Closed))
@@ -204,6 +209,7 @@ public sealed class GradesController(
         var sheet = new GradeSheet
         {
             TeachingTaskId = task.Id,
+            EvaluationMethod = task.Course!.GradeEvaluationMethod,
             RegularWeight = request.RegularWeight,
             FinalWeight = request.FinalWeight,
             Items = items,
@@ -256,6 +262,7 @@ public sealed class GradesController(
                     .Select(item => item.AdministrativeClass!.Name),
                 x.RegularWeight,
                 x.FinalWeight,
+                x.EvaluationMethod,
                 Items = x.Items.OrderBy(item => item.SortOrder).Select(item => new
                 {
                     item.Id,
@@ -306,6 +313,8 @@ public sealed class GradesController(
                     }),
                 record.TotalScore,
                 record.GradePoint,
+                record.Result,
+                record.IsPassed,
                 record.ExamStatus,
                 record.Notes,
                 record.UpdatedAt
@@ -342,6 +351,7 @@ public sealed class GradesController(
                 sheet.ClassNames,
                 sheet.RegularWeight,
                 sheet.FinalWeight,
+                sheet.EvaluationMethod,
                 sheet.Items,
                 sheet.Status,
                 sheet.ReviewComment,
@@ -456,11 +466,22 @@ public sealed class GradesController(
             if (!ValidScore(item.RegularScore) ||
                 !ValidScore(item.FinalScore))
                 return ValidationProblem("成绩必须在 0—100 分之间。");
+            if (item.Result.HasValue &&
+                item.ExamStatus is GradeExamStatus.Normal or GradeExamStatus.Deferred or GradeExamStatus.Makeup &&
+                !GradeCalculator.IsResultValid(sheet.EvaluationMethod, item.Result))
+                return ValidationProblem(sheet.EvaluationMethod == GradeEvaluationMethod.PassFail
+                    ? "合格制成绩必须选择“合格”或“不合格”。"
+                    : sheet.EvaluationMethod == GradeEvaluationMethod.LetterGrade
+                        ? "等级制成绩必须选择 A、B、C、D 或 E。"
+                        : "百分制成绩不能填写等级结果。");
 
             var record = records[item.Id];
             record.RegularScore = item.RegularScore;
             record.FinalScore = item.FinalScore;
             record.ExamStatus = item.ExamStatus;
+            record.Result = item.ExamStatus is GradeExamStatus.Normal or GradeExamStatus.Deferred or GradeExamStatus.Makeup
+                ? item.Result
+                : null;
             record.Notes = Normalize(item.Notes);
 
             if (item.ItemScores is not null)
@@ -576,10 +597,16 @@ public sealed class GradesController(
         foreach (var record in sheet.Records)
             Recalculate(sheet, record);
 
-        if (sheet.Records.Any(x =>
+        if (sheet.EvaluationMethod == GradeEvaluationMethod.Percentage &&
+            sheet.Records.Any(x =>
                 x.ExamStatus == GradeExamStatus.Normal &&
                 !x.TotalScore.HasValue))
             return ConflictProblem("仍有学生缺少必填成绩分项，请补充后再提交。");
+        if (sheet.EvaluationMethod != GradeEvaluationMethod.Percentage &&
+            sheet.Records.Any(x =>
+                x.ExamStatus == GradeExamStatus.Normal &&
+                !GradeCalculator.IsResultValid(sheet.EvaluationMethod, x.Result)))
+            return ConflictProblem("仍有学生未完成最终评价，请先使用定级工具或逐一选择结果。");
         sheet.Status = GradeSheetStatus.Submitted;
         sheet.SubmittedAt = DateTime.UtcNow;
         sheet.ReviewComment = null;
@@ -597,6 +624,61 @@ public sealed class GradesController(
             cancellationToken,
             NotificationCategory.Grade);
         return NoContent();
+    }
+
+    [HttpPost("sheets/{id:guid}/apply-evaluation-tool")]
+    [Authorize(Roles = SheetUsers)]
+    public async Task<ActionResult> ApplyEvaluationTool(
+        Guid id,
+        GradeEvaluationToolRequest request,
+        CancellationToken cancellationToken)
+    {
+        var sheet = await AccessibleSheets()
+            .Include(x => x.Items)
+            .Include(x => x.Records)
+            .ThenInclude(x => x.ItemScores)
+            .Include(x => x.TeachingTask)
+            .ThenInclude(x => x!.Teachers)
+            .ThenInclude(x => x.Teacher)
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (sheet is null) return NotFound();
+        if (!CanEditScores(sheet.TeachingTask!)) return Forbid();
+        if (sheet.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned))
+            return ConflictProblem("只有草稿或已退回成绩单可以使用定级工具。");
+        if (sheet.EvaluationMethod == GradeEvaluationMethod.Percentage)
+            return ConflictProblem("百分制成绩不需要定级工具。");
+        if (request.PassScore is < 0 or > 100 ||
+            request.AMinimum is < 0 or > 100 ||
+            request.BMinimum is < 0 or > 100 ||
+            request.CMinimum is < 0 or > 100 ||
+            request.DMinimum is < 0 or > 100)
+            return ValidationProblem("定级分数线必须在 0—100 分之间。");
+        if (sheet.EvaluationMethod == GradeEvaluationMethod.LetterGrade &&
+            !(request.AMinimum > request.BMinimum &&
+              request.BMinimum > request.CMinimum &&
+              request.CMinimum > request.DMinimum))
+            return ValidationProblem("ABCDE 分数线必须满足 A > B > C > D。");
+
+        var updated = 0;
+        foreach (var record in sheet.Records)
+        {
+            Recalculate(sheet, record);
+            if (record.ExamStatus is not (GradeExamStatus.Normal or GradeExamStatus.Deferred or GradeExamStatus.Makeup) ||
+                record.TotalScore is not decimal score)
+                continue;
+            record.Result = sheet.EvaluationMethod == GradeEvaluationMethod.PassFail
+                ? score >= request.PassScore ? GradeResult.Pass : GradeResult.Fail
+                : score >= request.AMinimum ? GradeResult.A
+                : score >= request.BMinimum ? GradeResult.B
+                : score >= request.CMinimum ? GradeResult.C
+                : score >= request.DMinimum ? GradeResult.D
+                : GradeResult.E;
+            Recalculate(sheet, record);
+            updated++;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return Ok(new { Updated = updated });
     }
 
     [HttpPost("sheets/{id:guid}/approve")]
@@ -739,7 +821,7 @@ public sealed class GradesController(
         var itemNames = sheet.Items.Select(i => i.Name).ToList();
         var headers = new List<string> { "学号", "姓名", "班级", "平时成绩" };
         headers.AddRange(itemNames);
-        headers.AddRange(["期末成绩", "总分（自动计算）", "考试状态", "备注"]);
+        headers.AddRange(["期末成绩", "总分（自动计算）", "最终评价", "考试状态", "备注"]);
 
         var rows = sheet.Records.Select(record =>
         {
@@ -758,6 +840,7 @@ public sealed class GradesController(
             }
             values.Add(record.FinalScore);
             values.Add(null);
+            values.Add(GradeResultName(record.Result));
             values.Add(record.ExamStatus == GradeExamStatus.Normal ? "正常" :
                 record.ExamStatus == GradeExamStatus.Absent ? "缺考" :
                 record.ExamStatus == GradeExamStatus.Deferred ? "缓考" :
@@ -771,6 +854,11 @@ public sealed class GradesController(
             "请勿修改第一行列名；学号、姓名、班级列请勿修改，用于匹配学生。",
             "成绩列填写 0—100 的数值，留空表示暂未录入。",
             "总分（自动计算）列由 Excel 按各部分比例自动计算，仅供填写时预览；上传时系统不会采用该列结果。",
+            sheet.EvaluationMethod == GradeEvaluationMethod.PassFail
+                ? "最终评价填写合格或不合格；也可以导入分数后在系统中使用定级工具。"
+                : sheet.EvaluationMethod == GradeEvaluationMethod.LetterGrade
+                    ? "最终评价填写 A、B、C、D 或 E，其中 E 为不通过；也可以导入分数后在系统中使用定级工具。"
+                    : "百分制无需填写最终评价。",
             "考试状态填写：正常、缺考、缓考 或 免修，留空默认为正常。",
             $"本成绩单共 {sheet.Items.Count} 个分项：{string.Join("、", itemNames)}。",
             "导入后会自动重新计算总评成绩和绩点。"
@@ -780,7 +868,7 @@ public sealed class GradesController(
         var itemColumns = Enumerable.Range(5, sheet.Items.Count).ToArray();
         var finalColumn = regularColumn + itemColumns.Length + 1;
         var totalColumn = finalColumn + 1;
-        var statusColumn = totalColumn + 1;
+        var statusColumn = totalColumn + 2;
         var weightedColumns = new List<(int Column, decimal Weight)> { (regularColumn, sheet.RegularWeight) };
         weightedColumns.AddRange(sheet.Items.Select((item, index) =>
             (itemColumns[index], item.Weight)));
@@ -852,14 +940,14 @@ public sealed class GradesController(
         var itemNames = sheet.Items.Select(i => i.Name).ToList();
         var headers = new List<string> { "学号", "姓名", "班级", "平时成绩" };
         headers.AddRange(itemNames);
-        headers.AddRange(["期末成绩", "总分（自动计算）", "考试状态", "备注"]);
+        headers.AddRange(["期末成绩", "总分（自动计算）", "最终评价", "考试状态", "备注"]);
 
         IReadOnlyList<ExcelRow> rows;
         try
         {
             rows = await ExcelWorkbookHelper.ReadAsync(
                 file,
-                headers.Where(x => x != "总分（自动计算）").ToArray(),
+                headers.Where(x => x is not ("总分（自动计算）" or "最终评价")).ToArray(),
                 cancellationToken);
         }
         catch (InvalidDataException exception)
@@ -933,6 +1021,9 @@ public sealed class GradesController(
             record.RegularScore = regularScore;
             record.FinalScore = finalScore;
             record.ExamStatus = examStatus;
+            record.Result = ParseGradeResult(
+                row["最终评价"], sheet.EvaluationMethod, row.RowNumber, errors);
+            if (errors.Count > 0 && errors[^1].Contains(row.RowNumber.ToString())) continue;
             record.Notes = Normalize(row["备注"]);
 
             foreach (var (itemId, score) in itemScores)
@@ -1010,6 +1101,9 @@ public sealed class GradesController(
                 x.GradeSheet.FinalWeight,
                 x.TotalScore,
                 x.GradePoint,
+                x.GradeSheet.EvaluationMethod,
+                x.Result,
+                x.IsPassed,
                 x.ExamStatus,
                 x.GradeSheet.PublishedAt
             })
@@ -1285,7 +1379,12 @@ public sealed class GradesController(
             sheet.FinalWeight,
             sheet.Items.ToList(),
             record.ExamStatus);
-        record.GradePoint = GradeCalculator.CalculateGradePoint(record.TotalScore);
+        if (record.ExamStatus is not (GradeExamStatus.Normal or GradeExamStatus.Deferred or GradeExamStatus.Makeup))
+            record.Result = null;
+        record.IsPassed = GradeCalculator.CalculatePassed(
+            sheet.EvaluationMethod, record.TotalScore, record.Result);
+        record.GradePoint = GradeCalculator.CalculateGradePoint(
+            sheet.EvaluationMethod, record.TotalScore, record.Result);
     }
 
     private static bool ValidScore(decimal? score) =>
@@ -1350,6 +1449,42 @@ public sealed class GradesController(
     private static string? Normalize(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
+    private static GradeResult? ParseGradeResult(
+        string? value,
+        GradeEvaluationMethod method,
+        int row,
+        List<string> errors)
+    {
+        value = value?.Trim();
+        if (method == GradeEvaluationMethod.Percentage)
+            return null;
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        if (method == GradeEvaluationMethod.PassFail)
+        {
+            if (value is "合格" or "通过") return GradeResult.Pass;
+            if (value is "不合格" or "未通过") return GradeResult.Fail;
+            errors.Add($"第 {row} 行：最终评价请填写合格或不合格。");
+            return null;
+        }
+        if (Enum.TryParse<GradeResult>(value, true, out var result) &&
+            result is >= GradeResult.A and <= GradeResult.E)
+            return result;
+        errors.Add($"第 {row} 行：最终评价请填写 A、B、C、D 或 E。");
+        return null;
+    }
+
+    private static string? GradeResultName(GradeResult? result) => result switch
+    {
+        GradeResult.Pass => "合格",
+        GradeResult.Fail => "不合格",
+        GradeResult.A => "A",
+        GradeResult.B => "B",
+        GradeResult.C => "C",
+        GradeResult.D => "D",
+        GradeResult.E => "E",
+        _ => null
+    };
+
     private static string ColumnLetter(int column)
     {
         var result = string.Empty;
@@ -1387,11 +1522,19 @@ public sealed record GradeRecordRequest(
     decimal? FinalScore,
     IReadOnlyCollection<GradeItemScoreRequest>? ItemScores,
     GradeExamStatus ExamStatus,
-    [MaxLength(300)] string? Notes);
+    [MaxLength(300)] string? Notes,
+    GradeResult? Result = null);
 
 public sealed record GradeItemScoreRequest(
     Guid GradeItemId,
     decimal? Score);
+
+public sealed record GradeEvaluationToolRequest(
+    [Range(typeof(decimal), "0", "100")] decimal PassScore = 60,
+    [Range(typeof(decimal), "0", "100")] decimal AMinimum = 90,
+    [Range(typeof(decimal), "0", "100")] decimal BMinimum = 80,
+    [Range(typeof(decimal), "0", "100")] decimal CMinimum = 70,
+    [Range(typeof(decimal), "0", "100")] decimal DMinimum = 60);
 
 public sealed record ImportExperimentScoresRequest(Guid GradeItemId);
 

@@ -71,6 +71,12 @@ function resultText(course: any) {
   const result = course.latestResult
   if (!result) return '暂无成绩'
   if (result.examStatus === 'Exempt') return `${result.termName} · 免修通过`
+  if (result.evaluationMethod === 'PassFail' && result.result) {
+    return `${result.termName} · ${result.result === 'Pass' ? '合格' : '不合格'}`
+  }
+  if (result.evaluationMethod === 'LetterGrade' && result.result) {
+    return `${result.termName} · ${result.result} · 绩点 ${result.gradePoint ?? '—'}`
+  }
   if (result.totalScore != null) {
     return `${result.termName} · ${result.totalScore} 分 · 绩点 ${result.gradePoint ?? '—'}`
   }

@@ -220,7 +220,8 @@ public sealed class DashboardController(
                 .Where(x => x.ExamStatus == GradeExamStatus.Normal && x.TotalScore.HasValue)
                 .AverageAsync(x => (decimal?)x.TotalScore, cancellationToken);
             var failed = await publishedGrades.CountAsync(x =>
-                x.ExamStatus == GradeExamStatus.Normal && x.TotalScore.HasValue && x.TotalScore < 60,
+                x.ExamStatus == GradeExamStatus.Normal &&
+                (x.IsPassed == false || x.IsPassed == null && x.TotalScore.HasValue && x.TotalScore < 60),
                 cancellationToken);
 
             var subtitle = failed > 0

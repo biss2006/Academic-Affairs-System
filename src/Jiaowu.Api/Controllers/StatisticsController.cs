@@ -371,7 +371,7 @@ public sealed class StatisticsController(
             {
                 collegeName = g.Key.CollegeName,
                 totalRecords = g.Count(),
-                passedRecords = g.Count(r => r.TotalScore != null && r.TotalScore >= 60),
+                passedRecords = g.Count(r => r.IsPassed == true || r.IsPassed == null && r.TotalScore != null && r.TotalScore >= 60),
                 averageScore = g.Where(r => r.TotalScore != null).Average(r => (double?)r.TotalScore) ?? 0,
             })
             .OrderByDescending(x => x.totalRecords)
@@ -491,7 +491,7 @@ public sealed class StatisticsController(
             {
                 collegeName = g.Key.CollegeName,
                 total = g.Count(),
-                passed = g.Count(r => r.TotalScore != null && r.TotalScore >= 60),
+                passed = g.Count(r => r.IsPassed == true || r.IsPassed == null && r.TotalScore != null && r.TotalScore >= 60),
             })
             .ToListAsync(cancellationToken);
 
@@ -509,7 +509,7 @@ public sealed class StatisticsController(
                 courseCode = g.Key.CourseCode,
                 courseName = g.Key.CourseName,
                 total = g.Count(),
-                passed = g.Count(r => r.TotalScore != null && r.TotalScore >= 60),
+                passed = g.Count(r => r.IsPassed == true || r.IsPassed == null && r.TotalScore != null && r.TotalScore >= 60),
             })
             .ToListAsync(cancellationToken);
 
@@ -528,7 +528,7 @@ public sealed class StatisticsController(
             .Where(r => r.GradeSheet!.Status == GradeSheetStatus.Published)
             .Where(r => effectiveCollegeId == null || r.Student!.AdministrativeClass!.Major!.CollegeId == effectiveCollegeId)
             .Where(r => courseId == null || r.GradeSheet!.TeachingTask!.CourseId == courseId)
-            .Select(r => new { r.TotalScore, TermName = r.GradeSheet!.TeachingTask!.AcademicTerm!.Name })
+            .Select(r => new { r.TotalScore, r.IsPassed, TermName = r.GradeSheet!.TeachingTask!.AcademicTerm!.Name })
             .ToListAsync(cancellationToken);
 
         var trendByTerm = termRecords
@@ -536,7 +536,7 @@ public sealed class StatisticsController(
             .Select(g => new
             {
                 termName = g.Key,
-                passRate = Math.Round((double)g.Count(x => x.TotalScore != null && x.TotalScore >= 60) /
+                passRate = Math.Round((double)g.Count(x => x.IsPassed == true || x.IsPassed == null && x.TotalScore != null && x.TotalScore >= 60) /
                     Math.Max(1, g.Count(x => x.TotalScore != null)), 4)
             })
             .OrderBy(x => x.termName)
@@ -549,7 +549,7 @@ public sealed class StatisticsController(
             {
                 nature = g.Key.ToString(),
                 total = g.Count(),
-                passed = g.Count(r => r.TotalScore != null && r.TotalScore >= 60),
+                passed = g.Count(r => r.IsPassed == true || r.IsPassed == null && r.TotalScore != null && r.TotalScore >= 60),
             })
             .ToListAsync(cancellationToken);
 
@@ -561,7 +561,7 @@ public sealed class StatisticsController(
         }).ToList();
 
         var totalRecords = await recordsQuery.CountAsync(cancellationToken);
-        var totalPassed = await recordsQuery.CountAsync(r => r.TotalScore != null && r.TotalScore >= 60, cancellationToken);
+        var totalPassed = await recordsQuery.CountAsync(r => r.IsPassed == true || r.IsPassed == null && r.TotalScore != null && r.TotalScore >= 60, cancellationToken);
 
         return new
         {

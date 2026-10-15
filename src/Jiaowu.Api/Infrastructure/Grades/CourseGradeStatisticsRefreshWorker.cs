@@ -139,14 +139,14 @@ public sealed class CourseGradeStatisticsRefreshScheduler(
         var rows = await db.GradeSheets.AsNoTracking()
             .Where(sheet =>
                 sheet.Status == GradeSheetStatus.Published &&
-                sheet.Records.Any(record => record.TotalScore != null))
+                sheet.Records.Any(record => record.TotalScore != null || record.IsPassed != null))
             .Select(sheet => new RefreshCandidate(
                 sheet.Id,
                 sheet.TeachingTask!.CourseId,
                 sheet.TeachingTask.AcademicTermId,
                 sheet.UpdatedAt,
                 sheet.Records
-                    .Where(record => record.TotalScore != null)
+                    .Where(record => record.TotalScore != null || record.IsPassed != null)
                     .Max(record => record.UpdatedAt),
                 db.TeachingTaskGradeStatistics
                     .Where(statistic => statistic.GradeSheetId == sheet.Id)

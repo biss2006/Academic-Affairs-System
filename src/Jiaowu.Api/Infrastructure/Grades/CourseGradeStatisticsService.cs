@@ -53,6 +53,8 @@ public sealed class CourseGradeStatisticsRefreshJobProcessor(
                     x.GradeSheetId,
                     x.GradeSheet!.TeachingTaskId,
                     x.TotalScore!.Value,
+                    x.IsPassed == true || x.IsPassed == null && x.TotalScore >= 60,
+                    x.Result,
                     x.Student!.AdministrativeClassId,
                     x.Student.AdministrativeClass!.MajorId,
                     x.Student.AdministrativeClass.Major!.CollegeId))
@@ -73,7 +75,7 @@ public sealed class CourseGradeStatisticsRefreshJobProcessor(
                 .Select(group => CreateTeachingTaskStatistic(
                     group.Key.GradeSheetId,
                     group.Key.TeachingTaskId,
-                    group.Select(x => x.Score),
+                    group,
                     target,
                     now))
                 .ToList();
@@ -131,7 +133,7 @@ public sealed class CourseGradeStatisticsRefreshJobProcessor(
         DateTime calculatedAt)
     {
         foreach (var group in groups)
-            target.Add(Create(scope, group.Key, group.Select(x => x.Score), targetInfo, calculatedAt));
+            target.Add(Create(scope, group.Key, group, targetInfo, calculatedAt));
     }
 
     private static void AddUniversityStatistic(
@@ -142,18 +144,19 @@ public sealed class CourseGradeStatisticsRefreshJobProcessor(
     {
         if (scores.Count > 0)
             target.Add(Create(CourseGradeStatisticScope.University, null,
-                scores.Select(x => x.Score), targetInfo, calculatedAt));
+                scores, targetInfo, calculatedAt));
     }
 
     private static CourseGradeStatistic Create(
         CourseGradeStatisticScope scope,
         Guid? scopeEntityId,
-        IEnumerable<decimal> source,
+        IEnumerable<ScoreRow> source,
         StatisticsTarget targetInfo,
         DateTime calculatedAt)
     {
-        var scores = source.ToArray();
-        var passed = scores.Count(x => x >= 60m);
+        var rows = source.ToArray();
+        var scores = rows.Select(x => x.Score).ToArray();
+        var passed = rows.Count(x => x.Passed);
         return new CourseGradeStatistic
         {
             CourseId = targetInfo.CourseId,
@@ -178,13 +181,15 @@ public sealed class CourseGradeStatisticsRefreshJobProcessor(
     private static TeachingTaskGradeStatistic CreateTeachingTaskStatistic(
         Guid gradeSheetId,
         Guid teachingTaskId,
-        IEnumerable<decimal> source,
+        IEnumerable<ScoreRow> source,
         StatisticsTarget targetInfo,
         DateTime calculatedAt)
     {
-        var scores = source.OrderBy(x => x).ToArray();
-        var passed = scores.Count(x => x >= 60m);
-        var excellent = scores.Count(x => x >= 90m);
+        var rows = source.OrderBy(x => x.Score).ToArray();
+        var scores = rows.Select(x => x.Score).ToArray();
+        var passed = rows.Count(x => x.Passed);
+        var excellent = rows.Count(x => x.Result == GradeResult.A ||
+            x.Result == null && x.Score >= 90m);
         var average = scores.Average();
         var middle = scores.Length / 2;
         var median = scores.Length % 2 == 0
@@ -247,6 +252,8 @@ public sealed class CourseGradeStatisticsRefreshJobProcessor(
         Guid GradeSheetId,
         Guid TeachingTaskId,
         decimal Score,
+        bool Passed,
+        GradeResult? Result,
         Guid ClassId,
         Guid MajorId,
         Guid CollegeId);

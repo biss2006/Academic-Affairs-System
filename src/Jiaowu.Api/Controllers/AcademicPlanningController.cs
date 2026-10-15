@@ -438,11 +438,12 @@ public sealed class AcademicPlanningController(
                 x.GradeSheet!.TeachingTask!.CourseId,
                 x.GradeSheet.TeachingTask.Course!.Credits,
                 x.TotalScore,
-                x.ExamStatus))
+                x.ExamStatus,
+                x.IsPassed))
             .ToListAsync(cancellationToken);
         var passedCourseIds = gradeAttempts
             .Where(x => StudentCourseProgressRules.IsPassed(
-                new StudentCourseAttemptSnapshot(x.TotalScore, x.ExamStatus)))
+                new StudentCourseAttemptSnapshot(x.TotalScore, x.ExamStatus, x.Passed)))
             .Select(x => x.CourseId)
             .Distinct()
             .ToHashSet();
@@ -461,7 +462,8 @@ public sealed class AcademicPlanningController(
                 StudentCourseProgressRules.IsPassed(
                     new StudentCourseAttemptSnapshot(
                         x.TotalScore,
-                        x.ExamStatus))))
+                        x.ExamStatus,
+                        x.Passed))))
             .Select(group => group.Key)
             .ToHashSet();
         var earnedCredits = gradeAttempts
@@ -499,7 +501,8 @@ public sealed class AcademicPlanningController(
                 attemptsByCourse.GetValueOrDefault(x.CourseId, [])
                     .Select(attempt => new StudentCourseAttemptSnapshot(
                         attempt.TotalScore,
-                        attempt.ExamStatus)),
+                        attempt.ExamStatus,
+                        attempt.Passed)),
                 inProgressSet.Contains(x.CourseId)).Status);
         var currentTerm = await db.AcademicTerms.AsNoTracking()
             .Where(x => x.IsCurrent)
@@ -584,7 +587,8 @@ public sealed class AcademicPlanningController(
         Guid CourseId,
         decimal Credits,
         decimal? TotalScore,
-        GradeExamStatus ExamStatus);
+        GradeExamStatus ExamStatus,
+        bool? Passed);
 
     private sealed record CourseLabel(
         Guid CourseId,

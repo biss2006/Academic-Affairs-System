@@ -34,7 +34,10 @@ public sealed record OfficialTranscriptRow(
     decimal Credits,
     decimal? Score,
     decimal? GradePoint,
-    string ExamStatus);
+    string ExamStatus,
+    GradeEvaluationMethod EvaluationMethod = GradeEvaluationMethod.Percentage,
+    GradeResult? Result = null,
+    bool? Passed = null);
 
 public sealed record GeneratedOfficialDocument(
     byte[] Content,

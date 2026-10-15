@@ -29,7 +29,7 @@ public sealed class CoursesExcelController(
     [
         "课程编码", "课程名称", "英文名称", "开课学院编码", "课程分类编码",
         "课程性质", "学分", "总学时", "讲授学时", "实践学时",
-        "考核方式", "课程简介", "启用状态", "排序"
+        "考核方式", "成绩评价方式", "课程简介", "启用状态", "排序"
     ];
 
     [HttpGet("template")]
@@ -44,7 +44,7 @@ public sealed class CoursesExcelController(
                 "请勿修改第一行列名；每行填写一门课程，课程编码是全校唯一标识。",
                 "开课学院编码、课程分类编码必须已在系统中存在；课程分类还必须处于启用状态。",
                 "课程性质请填写：通识必修、专业必修、专业选修、通识选修或实践课程。",
-                "考核方式请填写考试或考查；启用状态请填写是或否。",
+                "考核方式请填写考试或考查；成绩评价方式请填写百分制、合格/不合格或ABCDE等级制；启用状态请填写是或否。",
                 "课程编码已存在时更新课程，不存在时新增课程。",
                 "学院管理员只能维护本学院的专业必修、专业选修和实践课程。",
                 "讲授学时与实践学时之和不能超过总学时；整批任一行有误时均不会写入。"
@@ -92,6 +92,7 @@ public sealed class CoursesExcelController(
                 x.LectureHours,
                 x.PracticeHours,
                 AssessmentName(x.AssessmentMethod),
+                GradeEvaluationName(x.GradeEvaluationMethod),
                 x.Description,
                 x.IsEnabled ? "是" : "否",
                 x.SortOrder))
@@ -116,7 +117,7 @@ public sealed class CoursesExcelController(
         {
             rows = await ExcelWorkbookHelper.ReadAsync(
                 file,
-                Headers,
+                Headers.Where(header => header != "成绩评价方式").ToArray(),
                 cancellationToken);
         }
         catch (InvalidDataException exception)
@@ -199,6 +200,7 @@ public sealed class CoursesExcelController(
             var lectureHours = ParseInt(row, "讲授学时", 0, 1000, errors);
             var practiceHours = ParseInt(row, "实践学时", 0, 1000, errors);
             var assessment = ParseAssessment(row, errors);
+            var gradeEvaluation = ParseGradeEvaluation(row, errors);
             var description = Optional(row, "课程简介", 1000, errors);
             var enabled = ParseEnabled(row, errors);
             var sortOrder = ParseInt(row, "排序", 0, int.MaxValue, errors);
@@ -283,6 +285,8 @@ public sealed class CoursesExcelController(
             entity.PracticeHours = practiceHours.Value;
             entity.Nature = nature.Value;
             entity.AssessmentMethod = assessment.Value;
+            if (gradeEvaluation.HasValue)
+                entity.GradeEvaluationMethod = gradeEvaluation.Value;
             entity.Description = description;
             entity.IsEnabled = enabled.Value;
             entity.SortOrder = sortOrder.Value;
@@ -483,6 +487,25 @@ public sealed class CoursesExcelController(
         return null;
     }
 
+    private static GradeEvaluationMethod? ParseGradeEvaluation(
+        ExcelRow row,
+        List<string> errors)
+    {
+        if (!row.Values.ContainsKey("成绩评价方式")) return null;
+        var value = row["成绩评价方式"];
+        if (value == "百分制" ||
+            value.Equals(nameof(GradeEvaluationMethod.Percentage), StringComparison.OrdinalIgnoreCase))
+            return GradeEvaluationMethod.Percentage;
+        if (value is "合格/不合格" or "合格制" ||
+            value.Equals(nameof(GradeEvaluationMethod.PassFail), StringComparison.OrdinalIgnoreCase))
+            return GradeEvaluationMethod.PassFail;
+        if (value is "ABCDE等级制" or "ABCDE 等级制" or "等级制" ||
+            value.Equals(nameof(GradeEvaluationMethod.LetterGrade), StringComparison.OrdinalIgnoreCase))
+            return GradeEvaluationMethod.LetterGrade;
+        errors.Add($"第 {row.RowNumber} 行：“成绩评价方式”请填写百分制、合格/不合格或ABCDE等级制。");
+        return null;
+    }
+
     private static IReadOnlyList<object?> Row(params object?[] values) => values;
 
     private static string NatureName(CourseNature value) => value switch
@@ -496,4 +519,11 @@ public sealed class CoursesExcelController(
 
     private static string AssessmentName(AssessmentMethod value) =>
         value == AssessmentMethod.Examination ? "考试" : "考查";
+
+    private static string GradeEvaluationName(GradeEvaluationMethod value) => value switch
+    {
+        GradeEvaluationMethod.PassFail => "合格/不合格",
+        GradeEvaluationMethod.LetterGrade => "ABCDE等级制",
+        _ => "百分制"
+    };
 }

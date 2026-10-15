@@ -105,7 +105,7 @@ public sealed class MakeupExamEligibilityService(AppDbContext db)
         var failedStudents = await db.GradeRecords.AsNoTracking()
             .Where(x => x.GradeSheetId == gradeSheet.Id &&
                         x.ExamStatus == GradeExamStatus.Normal &&
-                        x.TotalScore < 60)
+                        (x.IsPassed == false || x.IsPassed == null && x.TotalScore < 60))
             .WhereNotIn(enrolledSet, x => x.StudentId)
             .Select(x => new
             {

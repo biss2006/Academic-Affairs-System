@@ -93,6 +93,7 @@ public sealed class CoursesController(
                 x.PracticeHours,
                 x.Nature,
                 x.AssessmentMethod,
+                x.GradeEvaluationMethod,
                 x.Description,
                 PrerequisiteCourseIds = x.Prerequisites
                     .OrderBy(item => item.PrerequisiteCourse!.Code)
@@ -165,7 +166,8 @@ public sealed class CoursesController(
                  x.LectureHours,
                  x.PracticeHours,
                  x.Nature,
-                x.AssessmentMethod
+                x.AssessmentMethod,
+                x.GradeEvaluationMethod
             })
             .ToListAsync(cancellationToken));
     }
@@ -189,6 +191,7 @@ public sealed class CoursesController(
             PracticeHours = request.PracticeHours,
             Nature = request.Nature,
             AssessmentMethod = request.AssessmentMethod,
+            GradeEvaluationMethod = request.GradeEvaluationMethod,
             Description = Normalize(request.Description),
             IsEnabled = request.IsEnabled,
             SortOrder = request.SortOrder
@@ -234,6 +237,7 @@ public sealed class CoursesController(
         entity.PracticeHours = request.PracticeHours;
         entity.Nature = request.Nature;
         entity.AssessmentMethod = request.AssessmentMethod;
+        entity.GradeEvaluationMethod = request.GradeEvaluationMethod;
         entity.Description = Normalize(request.Description);
         entity.IsEnabled = request.IsEnabled;
         entity.SortOrder = request.SortOrder;
@@ -419,4 +423,5 @@ public sealed record CourseRequest(
     [MaxLength(1000)] string? Description,
     bool IsEnabled,
     int SortOrder,
-    IReadOnlyCollection<Guid>? PrerequisiteCourseIds = null);
+    IReadOnlyCollection<Guid>? PrerequisiteCourseIds = null,
+    GradeEvaluationMethod GradeEvaluationMethod = GradeEvaluationMethod.Percentage);

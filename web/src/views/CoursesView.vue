@@ -62,6 +62,11 @@ const assessmentLabels: Record<string, string> = {
   Examination: '考试',
   Assessment: '考查',
 }
+const gradeEvaluationLabels: Record<string, string> = {
+  Percentage: '百分制',
+  PassFail: '合格/不合格',
+  LetterGrade: 'ABCDE 等级制',
+}
 const collegeNatureLabels = computed(() => {
   if (!isCollegeAdmin.value) return natureLabels
   return Object.fromEntries(
@@ -97,6 +102,7 @@ function resetForm(row?: any) {
     practiceHours: 8,
     nature: isCollegeAdmin.value ? 'MajorRequired' : 'GeneralRequired',
     assessmentMethod: 'Examination',
+    gradeEvaluationMethod: 'Percentage',
     description: '',
     prerequisiteCourseIds: [],
     isEnabled: true,
@@ -397,6 +403,9 @@ onMounted(async () => {
         <el-table-column label="考核" width="80">
           <template #default="{ row }">{{ assessmentLabels[row.assessmentMethod] }}</template>
         </el-table-column>
+        <el-table-column label="成绩评价" width="135">
+          <template #default="{ row }">{{ gradeEvaluationLabels[row.gradeEvaluationMethod] }}</template>
+        </el-table-column>
         <el-table-column label="先修课程" min-width="180">
           <template #default="{ row }">
             <span v-if="row.prerequisites?.length" class="prerequisite-list">
@@ -481,6 +490,12 @@ onMounted(async () => {
           <el-form-item label="讲授学时"><el-input-number v-model="form.lectureHours" :min="0" /></el-form-item>
           <el-form-item label="实践学时"><el-input-number v-model="form.practiceHours" :min="0" /></el-form-item>
         </div>
+        <el-form-item label="成绩评价方式">
+          <el-select v-model="form.gradeEvaluationMethod">
+            <el-option v-for="(label, value) in gradeEvaluationLabels" :key="value" :label="label" :value="value" />
+          </el-select>
+          <span class="field-hint">ABCDE 中 A–D 通过、E 不通过，并按 A=4、B=3、C=2、D=1、E=0 计入 GPA；合格制不计 GPA。</span>
+        </el-form-item>
         <el-form-item label="先修课程">
           <el-select
             v-model="form.prerequisiteCourseIds"

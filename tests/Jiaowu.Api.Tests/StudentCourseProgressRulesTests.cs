@@ -6,6 +6,21 @@ namespace Jiaowu.Api.Tests;
 public sealed class StudentCourseProgressRulesTests
 {
     [Fact]
+    public void Persisted_evaluation_result_overrides_numeric_reference_score()
+    {
+        var evaluation = StudentCourseProgressRules.Evaluate(
+            [
+                new StudentCourseAttemptSnapshot(80, GradeExamStatus.Normal, false),
+                new StudentCourseAttemptSnapshot(40, GradeExamStatus.Normal, true)
+            ],
+            false);
+
+        Assert.True(evaluation.HasPassedAttempt);
+        Assert.True(evaluation.HasFailedAttempt);
+        Assert.Equal(StudentCourseProgressStatus.Completed, evaluation.Status);
+    }
+
+    [Fact]
     public void Passed_attempt_takes_precedence_over_other_states()
     {
         var result = StudentCourseProgressRules.Evaluate(

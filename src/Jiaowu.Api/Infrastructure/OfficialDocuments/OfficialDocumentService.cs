@@ -55,7 +55,10 @@ public sealed class OfficialDocumentService(
                     x.GradeSheet.TeachingTask.Course.Credits,
                     x.TotalScore,
                     x.GradePoint,
-                    GradeExamStatusLabel(x.ExamStatus)))
+                    GradeExamStatusLabel(x.ExamStatus),
+                    x.GradeSheet.EvaluationMethod,
+                    x.Result,
+                    x.IsPassed))
                 .ToListAsync(cancellationToken)
             : [];
 
@@ -77,7 +80,8 @@ public sealed class OfficialDocumentService(
             StudentStatusLabel(student.Status));
         var totalCredits = grades.Sum(x => x.Credits);
         var passedGrades = grades
-            .Where(x => x.Score >= 60 || x.ExamStatus == "免修")
+            .Where(x => x.Passed == true ||
+                        x.Passed is null && (x.Score >= 60 || x.ExamStatus == "免修"))
             .ToArray();
         var gpaGrades = grades.Where(x => x.GradePoint.HasValue).ToArray();
         var gpaCredits = gpaGrades.Sum(x => x.Credits);

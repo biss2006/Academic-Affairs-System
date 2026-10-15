@@ -84,6 +84,8 @@ public sealed class Course : CatalogEntity, IArchivable
     public int PracticeHours { get; set; }
     public CourseNature Nature { get; set; }
     public AssessmentMethod AssessmentMethod { get; set; }
+    public GradeEvaluationMethod GradeEvaluationMethod { get; set; } =
+        GradeEvaluationMethod.Percentage;
     public string? Description { get; set; }
     public ICollection<CoursePrerequisite> Prerequisites { get; set; } = [];
     public ICollection<CoursePrerequisite> RequiredByCourses { get; set; } = [];
@@ -137,4 +139,11 @@ public enum AssessmentMethod
 {
     Examination = 1,
     Assessment = 2
+}
+
+public enum GradeEvaluationMethod
+{
+    Percentage = 1,
+    PassFail = 2,
+    LetterGrade = 3
 }

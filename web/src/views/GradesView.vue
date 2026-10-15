@@ -36,6 +36,7 @@ const transcript = ref<any>({ student: null, records: [] })
 const loading = ref(false)
 const detailLoading = ref(false)
 const createDialog = ref(false)
+const evaluationToolDialog = ref(false)
 const returnDialog = ref(false)
 const termId = ref<string | undefined>()
 const status = ref<string | undefined>()
@@ -58,6 +59,13 @@ const createForm = reactive({
   regularWeight: 30,
   finalWeight: 70,
   items: [] as { name: string; weight: number }[],
+})
+const evaluationToolForm = reactive({
+  passScore: 60,
+  aMinimum: 90,
+  bMinimum: 80,
+  cMinimum: 70,
+  dMinimum: 60,
 })
 const newItemName = ref('')
 const newItemWeight = ref(0)
@@ -95,6 +103,19 @@ const examStatusLabels: Record<string, string> = {
   Exempt: '免修',
   Makeup: '补考',
 }
+const evaluationMethodLabels: Record<string, string> = {
+  Percentage: '百分制',
+  PassFail: '合格/不合格',
+  LetterGrade: 'ABCDE 等级制',
+}
+const gradeResultLabels: Record<string, string> = {
+  Pass: '合格',
+  Fail: '不合格',
+  A: 'A', B: 'B', C: 'C', D: 'D', E: 'E',
+}
+const gradeResultOptions = computed(() => detail.value?.evaluationMethod === 'PassFail'
+  ? ['Pass', 'Fail']
+  : ['A', 'B', 'C', 'D', 'E'])
 const itemsWeight = computed(() =>
   createForm.items.reduce((sum, item) => sum + item.weight, 0))
 const weightSum = computed(() =>
@@ -125,7 +146,8 @@ const transcriptGpa = computed(() => {
 })
 const earnedCredits = computed(() =>
   transcript.value.records
-    .filter((record: any) => Number(record.totalScore) >= 60)
+    .filter((record: any) => record.isPassed === true ||
+      (record.isPassed == null && Number(record.totalScore) >= 60))
     .reduce((sum: number, record: any) => sum + Number(record.credits), 0))
 
 function addItem() {
@@ -152,6 +174,7 @@ function removeItem(index: number) {
 }
 
 function openStatistics(record: any) {
+  if (record.evaluationMethod !== 'Percentage') return
   router.push({ name: 'course-grade-statistics', params: { sheetId: record.gradeSheetId } })
 }
 
@@ -295,8 +318,26 @@ function gradeRecordPayload() {
       score: itemScore.score,
     })),
     examStatus: record.examStatus,
+    result: record.result,
     notes: record.notes,
   }))
+}
+
+async function applyEvaluationTool() {
+  try {
+    await http.put(`/grades/sheets/${detail.value.id}/records`, {
+      records: gradeRecordPayload(),
+    })
+    const response = (await http.post(
+      `/grades/sheets/${detail.value.id}/apply-evaluation-tool`,
+      evaluationToolForm,
+    )).data
+    evaluationToolDialog.value = false
+    ElMessage.success(`已为 ${response.updated} 名学生生成最终评价，仍可逐一调整`)
+    await loadDetail()
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  }
 }
 
 function gradeRecordSnapshot() {
@@ -562,9 +603,10 @@ onMounted(async () => {
           v-for="record in transcript.records"
           :key="record.id"
           class="transcript-course-card"
-          role="button"
-          tabindex="0"
-          :aria-label="`查看${record.courseName}成绩分析`"
+          :class="{ clickable: record.evaluationMethod === 'Percentage' }"
+          :role="record.evaluationMethod === 'Percentage' ? 'button' : undefined"
+          :tabindex="record.evaluationMethod === 'Percentage' ? 0 : undefined"
+          :aria-label="record.evaluationMethod === 'Percentage' ? `查看${record.courseName}成绩分析` : undefined"
           @click="openStatistics(record)"
           @keydown.enter="openStatistics(record)"
           @keydown.space.prevent="openStatistics(record)"
@@ -577,20 +619,21 @@ onMounted(async () => {
           <div class="grade-scale">
             <i v-for="tick in 11" :key="tick" />
             <span
-              v-if="record.totalScore != null"
+              v-if="record.evaluationMethod === 'Percentage' && record.totalScore != null"
               :class="scoreClass(record.totalScore)"
               :style="{ left: `${record.totalScore}%` }"
             >{{ record.totalScore }}</span>
           </div>
-          <div class="transcript-result" :class="{ 'is-failed': isFailingScore(record.totalScore) }">
+          <div class="transcript-result" :class="{ 'is-failed': record.isPassed === false }">
             <span>{{ examStatusLabels[record.examStatus] }}</span>
-            <b v-if="record.totalScore != null">{{ record.totalScore }}</b>
+            <b v-if="record.evaluationMethod === 'Percentage' && record.totalScore != null">{{ record.totalScore }}</b>
+            <b v-else-if="record.result">{{ gradeResultLabels[record.result] }}</b>
             <b v-else>—</b>
             <small>绩点 {{ record.gradePoint ?? '—' }}</small>
-            <span class="card-entry">查看成绩分析 <el-icon><ArrowRight /></el-icon></span>
+            <span v-if="record.evaluationMethod === 'Percentage'" class="card-entry">查看成绩分析 <el-icon><ArrowRight /></el-icon></span>
           </div>
           <section
-            v-if="transcriptComponents(record).length"
+            v-if="record.evaluationMethod === 'Percentage' && transcriptComponents(record).length"
             class="grade-breakdown"
             :aria-label="`${record.courseName}的成绩构成`"
           >
@@ -709,6 +752,7 @@ onMounted(async () => {
               <div><span>本页平均</span><b>{{ averageScore }}</b></div>
               <div><span>及格率</span><b>{{ passRate }}</b></div>
               <p>
+                {{ evaluationMethodLabels[detail.evaluationMethod] }} ·
                 平时 {{ detail.regularWeight }}%
                 <template v-if="detail.items?.length">{{ detail.items.map((item: any) => ` · ${item.name} ${item.weight}%`).join('') }}</template>
                 · 期末 {{ detail.finalWeight }}%
@@ -827,6 +871,24 @@ onMounted(async () => {
                     </div>
                   </template>
                 </el-table-column>
+                <el-table-column v-if="detail.evaluationMethod !== 'Percentage'" label="最终评价" width="125">
+                  <template #default="{ row }">
+                    <el-select
+                      v-if="detail.canEdit && ['Normal', 'Deferred', 'Makeup'].includes(row.examStatus)"
+                      v-model="row.result"
+                      clearable
+                      size="small"
+                    >
+                      <el-option
+                        v-for="value in gradeResultOptions"
+                        :key="value"
+                        :label="gradeResultLabels[value]"
+                        :value="value"
+                      />
+                    </el-select>
+                    <b v-else :class="{ 'is-failed': row.isPassed === false }">{{ gradeResultLabels[row.result] ?? '—' }}</b>
+                  </template>
+                </el-table-column>
                 <el-table-column label="考试状态" width="115">
                   <template #default="{ row }">
                     <el-select v-if="detail.canEdit" v-model="row.examStatus" size="small">
@@ -885,6 +947,7 @@ onMounted(async () => {
                 </div>
                 <el-button v-if="detail.canEdit" :icon="Download" @click="downloadTemplate">下载模板</el-button>
                 <el-button v-if="detail.canEdit" :icon="Upload" @click="chooseImportFile">Excel导入</el-button>
+                <el-button v-if="detail.canEdit && detail.evaluationMethod !== 'Percentage'" :icon="Refresh" @click="evaluationToolDialog = true">定级工具</el-button>
                 <el-button v-if="detail.canEdit" :icon="EditPen" @click="saveRecords()">保存成绩</el-button>
                 <el-button v-if="detail.canEdit" type="primary" :icon="Promotion" @click="submitSheet">提交审核</el-button>
                 <el-button v-if="detail.canReview" type="danger" plain @click="openReturn">退回修改</el-button>
@@ -898,6 +961,13 @@ onMounted(async () => {
     </template>
 
     <el-dialog v-model="createDialog" title="建立成绩登记册" width="620px">
+      <el-alert
+        :title="`本课程采用${evaluationMethodLabels[selectedTask?.gradeEvaluationMethod ?? 'Percentage']}`"
+        :description="selectedTask?.gradeEvaluationMethod === 'LetterGrade' ? 'A–D 为通过、E 为不通过；A/B/C/D/E 分别按 4/3/2/1/0 计入 GPA。' : selectedTask?.gradeEvaluationMethod === 'PassFail' ? '合格制课程不计入 GPA。' : '总评按百分制计算绩点。'"
+        type="success"
+        :closable="false"
+        style="margin-bottom:12px"
+      />
       <el-alert title="平时、期末与所有分项的比例必须合计 100%" type="info" :closable="false" />
       <el-form label-position="top" class="grade-weight-form">
         <div class="form-grid three">
@@ -945,6 +1015,33 @@ onMounted(async () => {
       <template #footer>
         <el-button @click="createDialog = false">取消</el-button>
         <el-button type="primary" :disabled="weightSum !== 100" @click="createSheet">建立登记册</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="evaluationToolDialog" title="教师定级工具" width="560px">
+      <el-alert
+        title="按当前成绩构成计算的总分批量生成最终评价，生成后仍可逐一调整。"
+        type="info"
+        :closable="false"
+        style="margin-bottom:16px"
+      />
+      <el-form v-if="detail?.evaluationMethod === 'PassFail'" label-position="top">
+        <el-form-item label="合格线">
+          <el-input-number v-model="evaluationToolForm.passScore" :min="0" :max="100" />
+        </el-form-item>
+      </el-form>
+      <el-form v-else label-position="top">
+        <div class="form-grid">
+          <el-form-item label="A 最低分"><el-input-number v-model="evaluationToolForm.aMinimum" :min="0" :max="100" /></el-form-item>
+          <el-form-item label="B 最低分"><el-input-number v-model="evaluationToolForm.bMinimum" :min="0" :max="100" /></el-form-item>
+          <el-form-item label="C 最低分"><el-input-number v-model="evaluationToolForm.cMinimum" :min="0" :max="100" /></el-form-item>
+          <el-form-item label="D 最低分"><el-input-number v-model="evaluationToolForm.dMinimum" :min="0" :max="100" /></el-form-item>
+        </div>
+        <p class="field-hint">低于 D 最低分自动定为 E；E 为课程不通过。</p>
+      </el-form>
+      <template #footer>
+        <el-button @click="evaluationToolDialog = false">取消</el-button>
+        <el-button type="primary" @click="applyEvaluationTool">批量生成评价</el-button>
       </template>
     </el-dialog>
 
@@ -1002,8 +1099,9 @@ onMounted(async () => {
   padding: 8px;
 }
 .transcript-result.is-failed b { color: #b42318; }
-.transcript-course-card { cursor: pointer; transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
-.transcript-course-card:hover { transform: translateY(-2px); border-color: #91a8c8; box-shadow: 0 10px 24px rgb(31 66 112 / 9%); }
+.transcript-course-card { transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+.transcript-course-card.clickable { cursor: pointer; }
+.transcript-course-card.clickable:hover { transform: translateY(-2px); border-color: #91a8c8; box-shadow: 0 10px 24px rgb(31 66 112 / 9%); }
 .transcript-course-card:focus-visible { outline: 2px solid #315a9b; outline-offset: 3px; }
 .card-entry { display: inline-flex !important; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 8px; color: #315a9b !important; font-size: 10px !important; font-weight: 700; }
 .grade-breakdown {

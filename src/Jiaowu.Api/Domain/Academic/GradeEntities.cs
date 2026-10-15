@@ -14,6 +14,8 @@ public sealed class GradeSheet : EntityBase, IArchivable
     public TeachingTask? TeachingTask { get; set; }
     public decimal RegularWeight { get; set; } = 30;
     public decimal FinalWeight { get; set; } = 70;
+    public GradeEvaluationMethod EvaluationMethod { get; set; } =
+        GradeEvaluationMethod.Percentage;
     public GradeSheetStatus Status { get; set; } = GradeSheetStatus.Draft;
     public string? ReviewComment { get; set; }
     public DateTime? SubmittedAt { get; set; }
@@ -46,6 +48,8 @@ public sealed class GradeRecord : EntityBase
     public decimal? FinalScore { get; set; }
     public decimal? TotalScore { get; set; }
     public decimal? GradePoint { get; set; }
+    public GradeResult? Result { get; set; }
+    public bool? IsPassed { get; set; }
     public GradeExamStatus ExamStatus { get; set; } = GradeExamStatus.Normal;
     public string? Notes { get; set; }
     public ICollection<GradeItemScore> ItemScores { get; set; } = [];
@@ -239,4 +243,15 @@ public enum GradeItemSourceType
 {
     Manual = 1,
     ExperimentSummary = 2
+}
+
+public enum GradeResult
+{
+    Pass = 1,
+    Fail = 2,
+    A = 3,
+    B = 4,
+    C = 5,
+    D = 6,
+    E = 7
 }

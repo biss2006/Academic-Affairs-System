@@ -2078,7 +2078,8 @@ public sealed class CourseSelectionsController(
             .Select(x => new RetakeGradeAttempt(
                 x.GradeSheet!.TeachingTask!.CourseId,
                 x.TotalScore,
-                x.ExamStatus))
+                x.ExamStatus,
+                x.IsPassed))
             .ToListAsync(cancellationToken);
 
         return attempts
@@ -2088,7 +2089,8 @@ public sealed class CourseSelectionsController(
                 var evaluation = StudentCourseProgressRules.Evaluate(
                     group.Select(x => new StudentCourseAttemptSnapshot(
                         x.TotalScore,
-                        x.ExamStatus)),
+                        x.ExamStatus,
+                        x.Passed)),
                     false);
                 return evaluation.HasFailedAttempt && !evaluation.HasPassedAttempt;
             })
@@ -2110,7 +2112,8 @@ public sealed class CourseSelectionsController(
                 x.GradeSheet.TeachingTask.AcademicTermId != targetAcademicTermId)
             .Select(x => new StudentCourseAttemptSnapshot(
                 x.TotalScore,
-                x.ExamStatus))
+                x.ExamStatus,
+                x.IsPassed))
             .ToListAsync(cancellationToken);
         var evaluation = StudentCourseProgressRules.Evaluate(attempts, false);
         return evaluation.HasFailedAttempt && !evaluation.HasPassedAttempt;
@@ -2514,7 +2517,8 @@ public sealed class CourseSelectionsController(
     private sealed record RetakeGradeAttempt(
         Guid CourseId,
         decimal? TotalScore,
-        GradeExamStatus ExamStatus);
+        GradeExamStatus ExamStatus,
+        bool? Passed);
 
     private sealed record TeacherTeachingTaskInfo(
         Guid Id,
