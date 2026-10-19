@@ -85,6 +85,46 @@ public sealed class PhysicalFitnessControllerTests
         Assert.Contains("没有体测记录", Assert.IsType<ProblemDetails>(conflict.Value).Detail);
     }
 
+    [Fact]
+    public async Task GetRecords_ReturnsScopedSummaryAndAttentionFilter()
+    {
+        await using var fixture = await Fixture.CreateAsync(includeSecondCollege: true);
+        fixture.Db.PhysicalTestRecords.AddRange(
+            new PhysicalTestRecord
+            {
+                PhysicalTestBatchId = fixture.Batch.Id,
+                StudentId = fixture.Student.Id,
+                GradeLevel = 1,
+                Status = PhysicalTestRecordStatus.Normal,
+                StandardScore = 56,
+                TotalScore = 56,
+                Grade = PhysicalTestGrade.Fail
+            },
+            new PhysicalTestRecord
+            {
+                PhysicalTestBatchId = fixture.Batch.Id,
+                StudentId = fixture.OtherStudent!.Id,
+                GradeLevel = 1,
+                Status = PhysicalTestRecordStatus.Normal,
+                StandardScore = 82,
+                TotalScore = 82,
+                Grade = PhysicalTestGrade.Good
+            });
+        await fixture.Db.SaveChangesAsync();
+        var controller = new PhysicalFitnessController(fixture.Db, fixture.AllScope);
+
+        var action = Assert.IsType<OkObjectResult>(await controller.GetRecords(
+            fixture.Batch.Id, attentionOnly: true, pageSize: 30, ct: CancellationToken.None));
+        var json = System.Text.Json.JsonSerializer.Serialize(action.Value);
+
+        Assert.Contains(fixture.Student.StudentNumber, json);
+        Assert.DoesNotContain(fixture.OtherStudent.StudentNumber, json);
+        var summary = action.Value!.GetType().GetProperty("Summary")!.GetValue(action.Value)!;
+        Assert.Equal(2, summary.GetType().GetProperty("TotalCount")!.GetValue(summary));
+        Assert.Equal(69m, summary.GetType().GetProperty("AverageScore")!.GetValue(summary));
+        Assert.Equal(50m, summary.GetType().GetProperty("PassRate")!.GetValue(summary));
+    }
+
     private sealed class Fixture : IAsyncDisposable
     {
         private readonly SqliteConnection connection;

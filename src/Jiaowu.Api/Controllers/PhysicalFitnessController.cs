@@ -100,6 +100,8 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
         Guid id,
         string? keyword = null,
         PhysicalTestRecordStatus? status = null,
+        PhysicalTestGrade? grade = null,
+        bool attentionOnly = false,
         string? cursor = null,
         int pageSize = 30,
         CancellationToken ct = default)
@@ -109,16 +111,42 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
         pageSize = Math.Clamp(pageSize, 10, 100);
         if (!CursorToken.TryDecode<PhysicalTestRecordCursor>(cursor, out var after)) return BadRequest("无效的游标。");
         var students = ApplyStudentScope(db.Students.AsNoTracking());
-        var source = from record in db.PhysicalTestRecords.AsNoTracking()
-                     join student in students on record.StudentId equals student.Id
-                     where record.PhysicalTestBatchId == id
-                     select new { record, student };
+        var batchRecords = from record in db.PhysicalTestRecords.AsNoTracking()
+                           join student in students on record.StudentId equals student.Id
+                           where record.PhysicalTestBatchId == id
+                           select new { record, student };
+        var statusDistribution = await batchRecords
+            .GroupBy(x => x.record.Status)
+            .Select(x => new { Status = x.Key, Count = x.Count() })
+            .ToListAsync(ct);
+        var gradeDistribution = await batchRecords
+            .Where(x => x.record.Status == PhysicalTestRecordStatus.Normal && x.record.Grade.HasValue)
+            .GroupBy(x => x.record.Grade!.Value)
+            .Select(x => new { Grade = x.Key, Count = x.Count() })
+            .ToListAsync(ct);
+        var scoreSummary = await batchRecords
+            .Where(x => x.record.Status == PhysicalTestRecordStatus.Normal && x.record.TotalScore.HasValue)
+            .GroupBy(_ => 1)
+            .Select(x => new
+            {
+                Count = x.Count(),
+                AverageScore = x.Average(item => (double)item.record.TotalScore!.Value),
+                HighestScore = x.Max(item => item.record.TotalScore!.Value),
+                PassCount = x.Count(item => item.record.Grade != PhysicalTestGrade.Fail)
+            })
+            .FirstOrDefaultAsync(ct);
+
+        var source = batchRecords;
         if (!string.IsNullOrWhiteSpace(keyword))
         {
             keyword = keyword.Trim();
             source = source.Where(x => x.student.StudentNumber.Contains(keyword) || x.student.Name.Contains(keyword));
         }
         if (status.HasValue) source = source.Where(x => x.record.Status == status.Value);
+        if (grade.HasValue)
+            source = source.Where(x => x.record.Status == PhysicalTestRecordStatus.Normal && x.record.Grade == grade.Value);
+        if (attentionOnly)
+            source = source.Where(x => x.record.Status != PhysicalTestRecordStatus.Normal || x.record.Grade == PhysicalTestGrade.Fail);
         var total = await source.CountAsync(ct);
         if (after is not null)
             source = source.Where(x => string.Compare(x.student.StudentNumber, after.StudentNumber) > 0 ||
@@ -146,6 +174,19 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
         return Ok(new
         {
             Batch = new { batch.Id, batch.Name, batch.AcademicYear, batch.TestDate, batch.StandardVersion, batch.Status, batch.PublicationCount, batch.PublishedAt },
+            Summary = new
+            {
+                TotalCount = statusDistribution.Sum(x => x.Count),
+                ScoredCount = scoreSummary?.Count ?? 0,
+                AverageScore = scoreSummary is null ? (decimal?)null : Math.Round((decimal)scoreSummary.AverageScore, 1),
+                HighestScore = scoreSummary?.HighestScore,
+                PassCount = scoreSummary?.PassCount ?? 0,
+                PassRate = scoreSummary is null || scoreSummary.Count == 0
+                    ? (decimal?)null
+                    : Math.Round(scoreSummary.PassCount * 100m / scoreSummary.Count, 1),
+                StatusDistribution = statusDistribution.OrderBy(x => x.Status),
+                GradeDistribution = gradeDistribution.OrderBy(x => x.Grade)
+            },
             Page = new CursorPagedResult<object>(items,
                 hasMore && last is not null ? CursorToken.Encode(new PhysicalTestRecordCursor(last.StudentNumber, last.Id)) : null,
                 hasMore, pageSize, total)
