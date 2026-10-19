@@ -188,6 +188,10 @@ const navigationGroups = computed<NavigationGroup[]>(() => [
         { path: '/classroom-repairs', label: '教室报修与维修' },
       ),
       ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'DormitoryAdmin', 'CollegeAdmin', 'Counselor', 'Student']),
+        { path: '/dormitory-hygiene', label: isStudent.value ? '我的住宿服务' : '宿舍综合服务' },
+      ),
+      ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student']),
         {
           path: '/course-selections',
@@ -328,6 +332,7 @@ const workspaceLabel = computed(() => {
   if (roles.value.includes('SuperAdmin')) return '系统全域管理'
   if (roles.value.includes('AcademicAdmin')) return '校级教务管理'
   if (roles.value.includes('CollegeAdmin')) return '学院教务管理'
+  if (roles.value.includes('DormitoryAdmin')) return '宿舍管理工作台'
   if (roles.value.includes('Counselor')) return '辅导员班级工作'
   if (roles.value.includes('Teacher')) return '教师教学工作'
   if (roles.value.includes('Student')) return '学生学业服务'

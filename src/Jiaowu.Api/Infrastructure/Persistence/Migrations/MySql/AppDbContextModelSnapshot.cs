@@ -16,7 +16,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.13")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.AcademicCalendarEvent", b =>
@@ -2386,6 +2386,426 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .IsUnique();
 
                     b.ToTable("DegreeAwardResults");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryAllocationBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("AssignedCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Mode")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<int>("RequestedCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.ToTable("DormitoryAllocationBatches");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryApplication", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("CounselorComment")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime?>("CounselorReviewedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("CounselorReviewedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("CurrentBedId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("FinalComment")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime?>("FinalReviewedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("FinalReviewedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("PreferredBuildingId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("PreferredRoomId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("TargetBedId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PreferredBuildingId");
+
+                    b.HasIndex("PreferredRoomId");
+
+                    b.HasIndex("Status", "SubmittedAt");
+
+                    b.HasIndex("StudentId", "Status");
+
+                    b.ToTable("DormitoryApplications");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryBed", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("BedNumber")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("DormitoryRoomId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DormitoryRoomId", "BedNumber")
+                        .IsUnique();
+
+                    b.ToTable("DormitoryBeds");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryBuilding", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("CampusId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("FloorCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("GenderPolicy")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CampusId");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("DormitoryBuildings");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryHygieneBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("InspectionDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Inspector")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<int>("PublicationCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status", "InspectionDate");
+
+                    b.ToTable("DormitoryHygieneBatches");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryHygieneScore", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<decimal>("BeddingScore")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
+
+                    b.Property<decimal>("BelongingsScore")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("DormitoryHygieneBatchId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("DormitoryRoomId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<decimal>("FacilitiesScore")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
+
+                    b.Property<decimal>("FloorScore")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
+
+                    b.Property<int>("Grade")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Issues")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<decimal>("SafetyScore")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
+
+                    b.Property<decimal>("TotalScore")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("decimal(5,1)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DormitoryHygieneBatchId", "DormitoryRoomId")
+                        .IsUnique();
+
+                    b.HasIndex("DormitoryRoomId", "DormitoryHygieneBatchId");
+
+                    b.ToTable("DormitoryHygieneScores");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryOccupancy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CheckInDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("DormitoryBedId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DormitoryBedId")
+                        .IsUnique();
+
+                    b.HasIndex("StudentId")
+                        .IsUnique();
+
+                    b.ToTable("DormitoryOccupancies");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryRoom", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("DormitoryBuildingId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Floor")
+                        .HasColumnType("int");
+
+                    b.Property<int>("GenderPolicy")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("RoomNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DormitoryBuildingId", "RoomNumber")
+                        .IsUnique();
+
+                    b.ToTable("DormitoryRooms");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryStayHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Action")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("DormitoryAllocationBatchId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("DormitoryApplicationId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("FromBedId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("OperatedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("ToBedId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DormitoryAllocationBatchId");
+
+                    b.HasIndex("FromBedId");
+
+                    b.HasIndex("ToBedId");
+
+                    b.HasIndex("StudentId", "OccurredAt");
+
+                    b.ToTable("DormitoryStayHistories");
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.EvaluationDimension", b =>
@@ -7577,6 +7997,144 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Navigation("Student");
                 });
 
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryAllocationBatch", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Identity.ApplicationUser", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedByUser");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryApplication", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.DormitoryBuilding", "PreferredBuilding")
+                        .WithMany()
+                        .HasForeignKey("PreferredBuildingId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.DormitoryRoom", "PreferredRoom")
+                        .WithMany()
+                        .HasForeignKey("PreferredRoomId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("PreferredBuilding");
+
+                    b.Navigation("PreferredRoom");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryBed", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.DormitoryRoom", "DormitoryRoom")
+                        .WithMany("Beds")
+                        .HasForeignKey("DormitoryRoomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("DormitoryRoom");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryBuilding", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.Campus", "Campus")
+                        .WithMany()
+                        .HasForeignKey("CampusId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Campus");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryHygieneScore", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.DormitoryHygieneBatch", "DormitoryHygieneBatch")
+                        .WithMany("Scores")
+                        .HasForeignKey("DormitoryHygieneBatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.DormitoryRoom", "DormitoryRoom")
+                        .WithMany("HygieneScores")
+                        .HasForeignKey("DormitoryRoomId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DormitoryHygieneBatch");
+
+                    b.Navigation("DormitoryRoom");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryOccupancy", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.DormitoryBed", "DormitoryBed")
+                        .WithOne("Occupancy")
+                        .HasForeignKey("Jiaowu.Api.Domain.Academic.DormitoryOccupancy", "DormitoryBedId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DormitoryBed");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryRoom", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.DormitoryBuilding", "DormitoryBuilding")
+                        .WithMany("Rooms")
+                        .HasForeignKey("DormitoryBuildingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DormitoryBuilding");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryStayHistory", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.DormitoryAllocationBatch", "DormitoryAllocationBatch")
+                        .WithMany()
+                        .HasForeignKey("DormitoryAllocationBatchId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.DormitoryBed", "FromBed")
+                        .WithMany()
+                        .HasForeignKey("FromBedId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.DormitoryBed", "ToBed")
+                        .WithMany()
+                        .HasForeignKey("ToBedId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("DormitoryAllocationBatch");
+
+                    b.Navigation("FromBed");
+
+                    b.Navigation("Student");
+
+                    b.Navigation("ToBed");
+                });
+
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.EvaluationDimension", b =>
                 {
                     b.HasOne("Jiaowu.Api.Domain.Academic.EvaluationSetup", "EvaluationSetup")
@@ -9004,6 +9562,28 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DegreeAwardBatch", b =>
                 {
                     b.Navigation("Results");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryBed", b =>
+                {
+                    b.Navigation("Occupancy");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryBuilding", b =>
+                {
+                    b.Navigation("Rooms");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryHygieneBatch", b =>
+                {
+                    b.Navigation("Scores");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryRoom", b =>
+                {
+                    b.Navigation("Beds");
+
+                    b.Navigation("HygieneScores");
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.EvaluationDimension", b =>

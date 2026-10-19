@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from 'vue'
-import { Check, EditPen, Refresh } from '@element-plus/icons-vue'
+import { Check, EditPen, HomeFilled, Refresh } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
 import NativePlaceCascader from '../components/NativePlaceCascader.vue'
 import ChinesePostalCodeInput from '../components/ChinesePostalCodeInput.vue'
@@ -135,6 +135,16 @@ onMounted(load)
       <div><span>行政班 / 学籍</span><b>{{ profile.className }}</b><small>{{ statusLabels[profile.status] }} · {{ profile.enrollmentYear }} 级</small></div>
     </section>
 
+    <section class="dormitory-card">
+      <div class="dormitory-icon"><el-icon><HomeFilled /></el-icon></div>
+      <div class="dormitory-heading"><span>住宿信息</span><b v-if="profile.dormitory">{{ profile.dormitory.buildingName }} · {{ profile.dormitory.roomNumber }}</b><b v-else>暂未分配宿舍</b><small>住宿安排由宿管管理员统一维护，学生不可自行修改。</small></div>
+      <template v-if="profile.dormitory">
+        <div><span>床位号</span><b>{{ profile.dormitory.bedNumber || '未设置' }}</b></div>
+        <div><span>宿舍容量</span><b>{{ profile.dormitory.capacity }} 人</b></div>
+        <div><span>当前入住</span><b>{{ profile.dormitory.occupantCount }} 人</b></div>
+      </template>
+    </section>
+
     <el-form :model="form" label-position="top" class="profile-form" :disabled="!editing">
       <article class="profile-card">
         <header><span>01</span><div><h3>身份与背景</h3><p>除学号和姓名外，可直接维护常用身份信息。</p></div></header>
@@ -194,6 +204,11 @@ onMounted(load)
 .identity-strip > div:last-child { border-right: 0; }
 .identity-strip span, .identity-strip small { color: var(--muted); font-size: 12px; }
 .identity-strip b { color: #263445; }
+.dormitory-card { display: grid; grid-template-columns: auto minmax(220px, 1fr) repeat(3, minmax(100px, .45fr)); gap: 20px; align-items: center; padding: 20px 24px; border: 1px solid #dce9e4; border-radius: 14px; background: linear-gradient(100deg, #f1f8f5, #fff); }
+.dormitory-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: #dcefe7; color: #20705a; font-size: 24px; }
+.dormitory-heading, .dormitory-card > div:not(.dormitory-icon) { display: grid; gap: 4px; }
+.dormitory-card span, .dormitory-card small { color: var(--muted); font-size: 12px; }
+.dormitory-card b { color: #263f38; }
 .profile-form { display: grid; gap: 18px; }
 .profile-card { padding: 24px; border: 1px solid var(--line); border-radius: 14px; background: white; box-shadow: 0 10px 28px rgba(35,57,78,.05); }
 .profile-card > header { display: flex; gap: 14px; margin-bottom: 22px; padding-bottom: 16px; border-bottom: 1px solid #edf0f3; }
@@ -204,6 +219,6 @@ onMounted(load)
 .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 18px; }
 .span-2 { grid-column: span 2; }
 :deep(.el-form.is-disabled .el-input__wrapper), :deep(.el-form.is-disabled .el-textarea__inner) { background: #f8fafb; color: #364655; }
-@media (max-width: 900px) { .identity-strip { grid-template-columns: repeat(2, 1fr); } .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 620px) { .profile-hero { align-items: flex-start; flex-direction: column; padding: 22px; } .profile-actions { justify-content: flex-start; } .identity-strip, .form-grid { grid-template-columns: 1fr; } .identity-strip > div { border-right: 0; border-bottom: 1px solid var(--line); } .span-2 { grid-column: auto; } .profile-card { padding: 18px; } }
+@media (max-width: 900px) { .identity-strip { grid-template-columns: repeat(2, 1fr); } .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dormitory-card { grid-template-columns: auto 1fr 1fr; } }
+@media (max-width: 620px) { .profile-hero { align-items: flex-start; flex-direction: column; padding: 22px; } .profile-actions { justify-content: flex-start; } .identity-strip, .form-grid { grid-template-columns: 1fr; } .identity-strip > div { border-right: 0; border-bottom: 1px solid var(--line); } .span-2 { grid-column: auto; } .profile-card { padding: 18px; } .dormitory-card { grid-template-columns: auto 1fr; } .dormitory-card > div:not(.dormitory-icon):not(.dormitory-heading) { grid-column: 2; } }
 </style>

@@ -69,6 +69,7 @@ public static class EffectiveDataScopeResolver
             [SystemRoles.MaintenanceAdmin] = DataScope.All,
             [SystemRoles.MaintenanceStaff] = DataScope.Self,
             [SystemRoles.PhysicalEducationAdmin] = DataScope.All,
+            [SystemRoles.DormitoryAdmin] = DataScope.All,
             [SystemRoles.CollegeAdmin] = DataScope.College,
             [SystemRoles.Counselor] = DataScope.Class,
             [SystemRoles.Teacher] = DataScope.Self,

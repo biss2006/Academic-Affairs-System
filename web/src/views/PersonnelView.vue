@@ -532,6 +532,15 @@ watch(active, async () => {
         <el-table-column v-if="active === 'students'" prop="className" label="行政班" min-width="155" />
         <el-table-column v-if="active === 'students'" prop="majorName" label="专业" min-width="170" />
         <el-table-column v-if="active === 'students'" prop="enrollmentYear" label="入学年级" width="105" />
+        <el-table-column v-if="active === 'students'" label="住宿信息" min-width="180">
+          <template #default="{ row }">
+            <div v-if="row.dormitoryBuildingName" class="record-name">
+              <b>{{ row.dormitoryBuildingName }} · {{ row.dormitoryRoomNumber }}</b>
+              <span>{{ row.dormitoryBedNumber ? `${row.dormitoryBedNumber}床 · ` : '' }}入住 {{ row.dormitoryOccupantCount }}/{{ row.dormitoryCapacity }} 人</span>
+            </div>
+            <span v-else>未分配</span>
+          </template>
+        </el-table-column>
         <el-table-column v-if="active === 'students'" label="总学分" width="95">
           <template #default="{ row }">{{ row.totalCredits ?? 0 }}</template>
         </el-table-column>
@@ -663,6 +672,12 @@ watch(active, async () => {
               </el-select>
             </el-form-item>
           </div>
+          <el-divider content-position="left">住宿信息</el-divider>
+          <div v-if="form.dormitoryBuildingName" class="form-grid">
+            <el-form-item label="宿舍楼 / 宿舍号"><el-input :model-value="`${form.dormitoryBuildingName} · ${form.dormitoryRoomNumber}`" disabled /></el-form-item>
+            <el-form-item label="床位 / 容量"><el-input :model-value="`${form.dormitoryBedNumber || '未设置床位'} · 入住 ${form.dormitoryOccupantCount}/${form.dormitoryCapacity} 人`" disabled /></el-form-item>
+          </div>
+          <el-alert v-else title="该学生尚未分配宿舍" description="请前往“宿舍卫生管理 → 宿舍与入住”维护住宿安排。" type="info" :closable="false" show-icon />
           <el-form-item label="出生日期"><el-date-picker v-model="form.dateOfBirth" value-format="YYYY-MM-DD" /></el-form-item>
           <el-divider content-position="left">个人资料</el-divider>
           <div class="form-grid">

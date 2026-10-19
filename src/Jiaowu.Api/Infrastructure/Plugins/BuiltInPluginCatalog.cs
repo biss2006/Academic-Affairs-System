@@ -35,16 +35,16 @@ public sealed class BuiltInPluginCatalog
         new(
             "mingxu.campus-services",
             "校园服务与缴费",
-            "提供校园报名、余额、学费、教室借用和报修服务。",
+            "提供校园报名、余额、学费、教室借用、报修和宿舍综合服务。",
             "1.0.0",
             "校园服务",
             [
                 "/campus-registrations", "/campus-wallets", "/tuition",
-                "/classroom-reservations", "/classroom-repairs"
+                "/classroom-reservations", "/classroom-repairs", "/dormitory-hygiene"
             ],
             [
                 "/api/campus-registrations", "/api/tuition",
-                "/api/classroom-reservations", "/api/classroom-repairs"
+                "/api/classroom-reservations", "/api/classroom-repairs", "/api/dormitory-hygiene", "/api/dormitory-services"
             ],
             ["campus-services.use", "campus-payments.manage"]),
         new(

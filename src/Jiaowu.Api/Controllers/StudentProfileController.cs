@@ -54,10 +54,23 @@ public sealed class StudentProfileController(
                 x.EmergencyContactPhone,
                 x.SpecialTags,
                 x.SpecialNeeds,
-                x.Biography))
+                x.Biography,
+                null))
             .SingleOrDefaultAsync(cancellationToken);
 
-        return profile is null ? NotFound() : Ok(profile);
+        if (profile is null) return NotFound();
+        var dormitory = await db.DormitoryOccupancies.AsNoTracking()
+            .Where(occupancy => occupancy.Student!.UserId == userId)
+            .Select(occupancy => new StudentDormitoryInfoDto(
+                occupancy.DormitoryBed!.DormitoryRoomId,
+                occupancy.DormitoryBed.DormitoryRoom!.DormitoryBuilding!.Name,
+                occupancy.DormitoryBed.DormitoryRoom.RoomNumber,
+                occupancy.DormitoryBed.DormitoryRoom.Beds.Count(bed => bed.IsEnabled),
+                occupancy.DormitoryBed.DormitoryRoom.Beds.Count(bed => bed.Occupancy != null),
+                occupancy.DormitoryBed.BedNumber))
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return Ok(profile with { Dormitory = dormitory });
     }
 
     [HttpPut]
@@ -139,7 +152,16 @@ public sealed record StudentProfileDto(
     string? EmergencyContactPhone,
     string? SpecialTags,
     string? SpecialNeeds,
-    string? Biography);
+    string? Biography,
+    StudentDormitoryInfoDto? Dormitory);
+
+public sealed record StudentDormitoryInfoDto(
+    Guid RoomId,
+    string BuildingName,
+    string RoomNumber,
+    int Capacity,
+    int OccupantCount,
+    string? BedNumber);
 
 public sealed record StudentProfileUpdateRequest(
     Gender Gender,

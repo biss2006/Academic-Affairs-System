@@ -63,6 +63,21 @@ public sealed class StudentProfileControllerTests
         await db.SaveChangesAsync();
         db.Add(student);
         await db.SaveChangesAsync();
+        var dormitoryBuilding = new DormitoryBuilding { Code = "M3", Name = "梅园 3 栋", FloorCount = 6 };
+        var dormitory = new DormitoryRoom { DormitoryBuildingId = dormitoryBuilding.Id, RoomNumber = "402", Floor = 4 };
+        var beds = Enumerable.Range(1, 4).Select(number => new DormitoryBed
+        {
+            DormitoryRoomId = dormitory.Id,
+            BedNumber = number.ToString()
+        }).ToArray();
+        db.AddRange(dormitoryBuilding, dormitory);
+        db.AddRange(beds);
+        db.Add(new DormitoryOccupancy
+        {
+            DormitoryBedId = beds[1].Id,
+            StudentId = student.Id,
+        });
+        await db.SaveChangesAsync();
 
         var controller = new StudentProfileController(
             db,
@@ -105,6 +120,16 @@ public sealed class StudentProfileControllerTests
         Assert.Equal("13800000000", updated.Phone);
         Assert.Equal("听力支持, 走读", updated.SpecialTags);
         Assert.Equal("上课时需要靠前座位", updated.SpecialNeeds);
+
+        var getResult = await controller.Get(CancellationToken.None);
+        var profile = Assert.IsType<StudentProfileDto>(
+            Assert.IsType<OkObjectResult>(getResult.Result).Value);
+        Assert.NotNull(profile.Dormitory);
+        Assert.Equal("梅园 3 栋", profile.Dormitory.BuildingName);
+        Assert.Equal("402", profile.Dormitory.RoomNumber);
+        Assert.Equal(4, profile.Dormitory.Capacity);
+        Assert.Equal(1, profile.Dormitory.OccupantCount);
+        Assert.Equal("2", profile.Dormitory.BedNumber);
     }
 
     [Fact]

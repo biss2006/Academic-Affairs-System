@@ -299,6 +299,26 @@ public sealed class PersonnelController(
                 x.SpecialNeeds,
                 Biography = canReadFullProfile ? x.Biography : null,
                 Notes = canReadFullProfile ? x.Notes : null,
+                DormitoryBuildingName = db.DormitoryOccupancies
+                    .Where(occupancy => occupancy.StudentId == x.Id)
+                    .Select(occupancy => occupancy.DormitoryBed!.DormitoryRoom!.DormitoryBuilding!.Name)
+                    .SingleOrDefault(),
+                DormitoryRoomNumber = db.DormitoryOccupancies
+                    .Where(occupancy => occupancy.StudentId == x.Id)
+                    .Select(occupancy => occupancy.DormitoryBed!.DormitoryRoom!.RoomNumber)
+                    .SingleOrDefault(),
+                DormitoryCapacity = db.DormitoryOccupancies
+                    .Where(occupancy => occupancy.StudentId == x.Id)
+                    .Select(occupancy => (int?)occupancy.DormitoryBed!.DormitoryRoom!.Beds.Count(bed => bed.IsEnabled))
+                    .SingleOrDefault(),
+                DormitoryOccupantCount = db.DormitoryOccupancies
+                    .Where(occupancy => occupancy.StudentId == x.Id)
+                    .Select(occupancy => (int?)occupancy.DormitoryBed!.DormitoryRoom!.Beds.Count(bed => bed.Occupancy != null))
+                    .SingleOrDefault(),
+                DormitoryBedNumber = db.DormitoryOccupancies
+                    .Where(occupancy => occupancy.StudentId == x.Id)
+                    .Select(occupancy => occupancy.DormitoryBed!.BedNumber)
+                    .SingleOrDefault(),
                 x.UserId,
                 x.IsArchived, x.ArchivedAt, x.ArchiveReason, x.CreatedAt
             })

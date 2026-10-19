@@ -40,6 +40,7 @@ public static class SystemRoles
     public const string MaintenanceAdmin = "MaintenanceAdmin";
     public const string MaintenanceStaff = "MaintenanceStaff";
     public const string PhysicalEducationAdmin = "PhysicalEducationAdmin";
+    public const string DormitoryAdmin = "DormitoryAdmin";
 
     public static readonly string[] All =
     [
@@ -52,6 +53,7 @@ public static class SystemRoles
         Leader,
         MaintenanceAdmin,
         MaintenanceStaff,
-        PhysicalEducationAdmin
+        PhysicalEducationAdmin,
+        DormitoryAdmin
     ];
 }

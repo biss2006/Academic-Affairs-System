@@ -255,6 +255,12 @@ const router = createRouter({
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'MaintenanceAdmin', 'MaintenanceStaff'], pluginId: 'mingxu.campus-services' },
         },
         {
+          path: 'dormitory-hygiene',
+          name: 'dormitory-hygiene',
+          component: () => import('../views/DormitoryHygieneView.vue'),
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'DormitoryAdmin', 'CollegeAdmin', 'Counselor', 'Student'], pluginId: 'mingxu.campus-services' },
+        },
+        {
           path: 'experiments',
           name: 'experiments',
           component: () => import('../views/ExperimentsView.vue'),

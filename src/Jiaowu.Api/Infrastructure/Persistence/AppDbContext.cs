@@ -112,6 +112,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<PhysicalTestBatch> PhysicalTestBatches => Set<PhysicalTestBatch>();
     public DbSet<PhysicalTestRecord> PhysicalTestRecords => Set<PhysicalTestRecord>();
     public DbSet<PhysicalTestItemResult> PhysicalTestItemResults => Set<PhysicalTestItemResult>();
+    public DbSet<DormitoryBuilding> DormitoryBuildings => Set<DormitoryBuilding>();
+    public DbSet<DormitoryRoom> DormitoryRooms => Set<DormitoryRoom>();
+    public DbSet<DormitoryBed> DormitoryBeds => Set<DormitoryBed>();
+    public DbSet<DormitoryOccupancy> DormitoryOccupancies => Set<DormitoryOccupancy>();
+    public DbSet<DormitoryAllocationBatch> DormitoryAllocationBatches => Set<DormitoryAllocationBatch>();
+    public DbSet<DormitoryStayHistory> DormitoryStayHistories => Set<DormitoryStayHistory>();
+    public DbSet<DormitoryApplication> DormitoryApplications => Set<DormitoryApplication>();
+    public DbSet<DormitoryHygieneBatch> DormitoryHygieneBatches => Set<DormitoryHygieneBatch>();
+    public DbSet<DormitoryHygieneScore> DormitoryHygieneScores => Set<DormitoryHygieneScore>();
     public DbSet<AttendanceSheet> AttendanceSheets => Set<AttendanceSheet>();
     public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
     public DbSet<AttendanceCheckInAttempt> AttendanceCheckInAttempts =>
@@ -1567,6 +1576,97 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasIndex(x => new { x.PhysicalTestRecordId, x.ItemCode }).IsUnique();
             entity.HasOne(x => x.PhysicalTestRecord).WithMany(x => x.Items)
                 .HasForeignKey(x => x.PhysicalTestRecordId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<DormitoryBuilding>(entity =>
+        {
+            entity.Property(x => x.Code).HasMaxLength(30);
+            entity.Property(x => x.Name).HasMaxLength(100);
+            entity.Property(x => x.Notes).HasMaxLength(500);
+            entity.HasIndex(x => x.Code).IsUnique();
+            entity.HasOne(x => x.Campus).WithMany().HasForeignKey(x => x.CampusId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<DormitoryRoom>(entity =>
+        {
+            entity.Property(x => x.RoomNumber).HasMaxLength(30);
+            entity.Property(x => x.Notes).HasMaxLength(500);
+            entity.HasIndex(x => new { x.DormitoryBuildingId, x.RoomNumber }).IsUnique();
+            entity.HasOne(x => x.DormitoryBuilding).WithMany(x => x.Rooms)
+                .HasForeignKey(x => x.DormitoryBuildingId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<DormitoryBed>(entity =>
+        {
+            entity.Property(x => x.BedNumber).HasMaxLength(20);
+            entity.HasIndex(x => new { x.DormitoryRoomId, x.BedNumber }).IsUnique();
+            entity.HasOne(x => x.DormitoryRoom).WithMany(x => x.Beds)
+                .HasForeignKey(x => x.DormitoryRoomId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<DormitoryOccupancy>(entity =>
+        {
+            entity.HasIndex(x => x.StudentId).IsUnique();
+            entity.HasIndex(x => x.DormitoryBedId).IsUnique();
+            entity.HasOne(x => x.DormitoryBed).WithOne(x => x.Occupancy)
+                .HasForeignKey<DormitoryOccupancy>(x => x.DormitoryBedId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Student).WithMany()
+                .HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<DormitoryAllocationBatch>(entity =>
+        {
+            entity.Property(x => x.Name).HasMaxLength(150);
+            entity.HasIndex(x => x.CreatedAt);
+            entity.HasOne(x => x.CreatedByUser).WithMany().HasForeignKey(x => x.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<DormitoryStayHistory>(entity =>
+        {
+            entity.Property(x => x.Reason).HasMaxLength(500);
+            entity.HasIndex(x => new { x.StudentId, x.OccurredAt });
+            entity.HasIndex(x => x.DormitoryAllocationBatchId);
+            entity.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.FromBed).WithMany().HasForeignKey(x => x.FromBedId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.ToBed).WithMany().HasForeignKey(x => x.ToBedId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.DormitoryAllocationBatch).WithMany()
+                .HasForeignKey(x => x.DormitoryAllocationBatchId).OnDelete(DeleteBehavior.SetNull);
+        });
+        builder.Entity<DormitoryApplication>(entity =>
+        {
+            entity.Property(x => x.Reason).HasMaxLength(1000);
+            entity.Property(x => x.CounselorComment).HasMaxLength(500);
+            entity.Property(x => x.FinalComment).HasMaxLength(500);
+            entity.HasIndex(x => new { x.StudentId, x.Status });
+            entity.HasIndex(x => new { x.Status, x.SubmittedAt });
+            entity.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.PreferredBuilding).WithMany().HasForeignKey(x => x.PreferredBuildingId)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(x => x.PreferredRoom).WithMany().HasForeignKey(x => x.PreferredRoomId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+        builder.Entity<DormitoryHygieneBatch>(entity =>
+        {
+            entity.Property(x => x.Name).HasMaxLength(150);
+            entity.Property(x => x.Inspector).HasMaxLength(100);
+            entity.HasIndex(x => new { x.Status, x.InspectionDate });
+        });
+        builder.Entity<DormitoryHygieneScore>(entity =>
+        {
+            entity.Property(x => x.FloorScore).HasPrecision(4, 1);
+            entity.Property(x => x.BeddingScore).HasPrecision(4, 1);
+            entity.Property(x => x.BelongingsScore).HasPrecision(4, 1);
+            entity.Property(x => x.FacilitiesScore).HasPrecision(4, 1);
+            entity.Property(x => x.SafetyScore).HasPrecision(4, 1);
+            entity.Property(x => x.TotalScore).HasPrecision(5, 1);
+            entity.Property(x => x.Issues).HasMaxLength(1000);
+            entity.Property(x => x.Notes).HasMaxLength(500);
+            entity.HasIndex(x => new { x.DormitoryHygieneBatchId, x.DormitoryRoomId }).IsUnique();
+            entity.HasIndex(x => new { x.DormitoryRoomId, x.DormitoryHygieneBatchId });
+            entity.HasOne(x => x.DormitoryHygieneBatch).WithMany(x => x.Scores)
+                .HasForeignKey(x => x.DormitoryHygieneBatchId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.DormitoryRoom).WithMany(x => x.HygieneScores)
+                .HasForeignKey(x => x.DormitoryRoomId).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<WarningRule>(entity =>
         {
