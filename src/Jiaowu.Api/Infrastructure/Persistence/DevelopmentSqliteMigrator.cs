@@ -144,6 +144,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20261001_72_plugin_packages_and_sdk";
     private const string CourseGradeEvaluationMethodsMigration =
         "20261014_73_course_grade_evaluation_methods";
+    private const string UserNavigationPreferencesMigration =
+        "20261020_74_user_navigation_preferences";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -1018,6 +1020,10 @@ public sealed class DevelopmentSqliteMigrator(
             CourseGradeEvaluationMethodsMigration,
             gradeEvaluationStatements,
             cancellationToken);
+        await ApplyMigrationAsync(
+            UserNavigationPreferencesMigration,
+            UserNavigationPreferencesStatements,
+            cancellationToken);
     }
 
     private async Task ApplyMigrationAsync(
@@ -1055,6 +1061,20 @@ public sealed class DevelopmentSqliteMigrator(
             "Applied SQLite development schema migration {MigrationId}.",
             migrationId);
     }
+
+    private static readonly string[] UserNavigationPreferencesStatements =
+    [
+        """
+        CREATE TABLE IF NOT EXISTS "UserNavigationPreferences" (
+            "UserId" TEXT NOT NULL CONSTRAINT "PK_UserNavigationPreferences" PRIMARY KEY,
+            "SchemaVersion" INTEGER NOT NULL,
+            "ConfigurationJson" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_UserNavigationPreferences_AspNetUsers_UserId"
+                FOREIGN KEY ("UserId") REFERENCES "AspNetUsers" ("Id") ON DELETE CASCADE
+        );
+        """
+    ];
 
     private static readonly string[] PeopleAndCoursesStatements =
     [

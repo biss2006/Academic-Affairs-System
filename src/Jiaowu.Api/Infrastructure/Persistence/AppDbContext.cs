@@ -11,6 +11,8 @@ namespace Jiaowu.Api.Infrastructure.Persistence;
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     : IdentityDbContext<ApplicationUser, ApplicationRole, Guid>(options)
 {
+    public DbSet<UserNavigationPreference> UserNavigationPreferences =>
+        Set<UserNavigationPreference>();
     public DbSet<Campus> Campuses => Set<Campus>();
     public DbSet<College> Colleges => Set<College>();
     public DbSet<Major> Majors => Set<Major>();
@@ -251,6 +253,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(x => x.StaffNumber).HasMaxLength(30);
             entity.Property(x => x.CalendarSubscriptionStamp).HasMaxLength(64);
             entity.HasIndex(x => x.StaffNumber);
+        });
+
+        builder.Entity<UserNavigationPreference>(entity =>
+        {
+            entity.HasKey(x => x.UserId);
+            entity.Property(x => x.ConfigurationJson).HasColumnType("text");
+            entity.HasOne(x => x.User)
+                .WithOne()
+                .HasForeignKey<UserNavigationPreference>(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<ApplicationRole>(entity =>

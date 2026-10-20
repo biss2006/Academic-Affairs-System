@@ -187,6 +187,7 @@ public sealed class SsoControllerTests
 
             var cache = provider.GetRequiredService<IDistributedCache>();
             var controller = new SsoController(
+                db,
                 userManager,
                 new StubAuthSessionService(),
                 cache,

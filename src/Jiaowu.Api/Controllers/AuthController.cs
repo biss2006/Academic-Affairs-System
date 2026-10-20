@@ -202,7 +202,7 @@ public sealed class AuthController(
                 ? AuthenticationClientType.App
                 : AuthenticationClientType.Web,
             cancellationToken);
-        return Ok(CreateLoginResponse(session));
+        return Ok(await CreateLoginResponseAsync(db, session, cancellationToken));
     }
 
     [AllowAnonymous]
@@ -232,7 +232,7 @@ public sealed class AuthController(
         var session = await authSessionService.CreateAsync(user, roles,
             isNativeApp ? AuthenticationClientType.App : AuthenticationClientType.Web,
             cancellationToken);
-        return CreateLoginResponse(session);
+        return await CreateLoginResponseAsync(db, session, cancellationToken);
     }
 
     [AllowAnonymous]
@@ -255,7 +255,7 @@ public sealed class AuthController(
             });
         }
 
-        return CreateLoginResponse(session);
+        return await CreateLoginResponseAsync(db, session, cancellationToken);
     }
 
     [AllowAnonymous]
@@ -280,13 +280,17 @@ public sealed class AuthController(
         }
 
         var roles = await userManager.GetRolesAsync(user);
+        var navigationPreference = await NavigationPreferencesController.ReadAsync(
+            db,
+            user.Id);
         return new CurrentUserResponse(
             user.Id,
             user.UserName!,
             user.DisplayName,
             roles,
             user.CollegeId,
-            EffectiveDataScopeResolver.Resolve(roles).ToString());
+            EffectiveDataScopeResolver.Resolve(roles).ToString(),
+            navigationPreference);
     }
 
     private ActionResult IdentityValidationProblem(IdentityResult result)
@@ -316,8 +320,16 @@ public sealed class AuthController(
         Status = StatusCodes.Status401Unauthorized
     };
 
-    internal static LoginResponse CreateLoginResponse(AuthSessionResult session) =>
-        new(
+    internal static async Task<LoginResponse> CreateLoginResponseAsync(
+        AppDbContext db,
+        AuthSessionResult session,
+        CancellationToken cancellationToken = default)
+    {
+        var navigationPreference = await NavigationPreferencesController.ReadAsync(
+            db,
+            session.User.Id,
+            cancellationToken);
+        return new LoginResponse(
             session.AccessToken,
             session.AccessTokenExpiresAt,
             session.RefreshToken,
@@ -328,7 +340,9 @@ public sealed class AuthController(
                 session.User.DisplayName,
                 session.Roles,
                 session.User.CollegeId,
-                EffectiveDataScopeResolver.Resolve(session.Roles).ToString()));
+                EffectiveDataScopeResolver.Resolve(session.Roles).ToString(),
+                navigationPreference));
+    }
 }
 
 public sealed record LoginRequest(
@@ -381,7 +395,8 @@ public sealed record CurrentUserResponse(
     string DisplayName,
     IEnumerable<string> Roles,
     Guid? CollegeId,
-    string EffectiveDataScope);
+    string EffectiveDataScope,
+    NavigationPreferenceResponse NavigationPreference);
 
 public sealed record ActivationOptionsResponse(
     IReadOnlyList<ActivationCollegeOption> Colleges,

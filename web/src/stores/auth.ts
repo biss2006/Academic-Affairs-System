@@ -19,6 +19,13 @@ export interface CurrentUser {
   roles: string[]
   collegeId?: string
   effectiveDataScope: 'Self' | 'Class' | 'College' | 'All'
+  navigationPreference?: NavigationPreference
+}
+
+export interface NavigationPreference {
+  schemaVersion: number
+  isCustomized: boolean
+  favoriteItemIds: string[]
 }
 
 export const useAuthStore = defineStore('auth', () => {
@@ -88,6 +95,29 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.setItem(authStorageKeys.user, JSON.stringify(data))
   }
 
+  async function updateNavigationPreference(favoriteItemIds: string[]) {
+    const { data } = await http.put<NavigationPreference>(
+      '/account/navigation-preference',
+      { favoriteItemIds },
+    )
+    if (user.value) {
+      user.value = { ...user.value, navigationPreference: data }
+      localStorage.setItem(authStorageKeys.user, JSON.stringify(user.value))
+    }
+    return data
+  }
+
+  async function resetNavigationPreference() {
+    const { data } = await http.delete<NavigationPreference>(
+      '/account/navigation-preference',
+    )
+    if (user.value) {
+      user.value = { ...user.value, navigationPreference: data }
+      localStorage.setItem(authStorageKeys.user, JSON.stringify(user.value))
+    }
+    return data
+  }
+
   function logout() {
     const refreshToken = localStorage.getItem(authStorageKeys.refreshToken)
     if (refreshToken) void http.post('/auth/logout', { refreshToken }).catch(() => undefined)
@@ -112,6 +142,8 @@ export const useAuthStore = defineStore('auth', () => {
     exchangeSso,
     bindSso,
     refresh,
+    updateNavigationPreference,
+    resetNavigationPreference,
     logout,
   }
 })

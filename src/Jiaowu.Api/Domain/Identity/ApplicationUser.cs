@@ -14,6 +14,15 @@ public sealed class ApplicationUser : IdentityUser<Guid>
     public DateTime? CalendarSubscriptionCreatedAt { get; set; }
 }
 
+public sealed class UserNavigationPreference
+{
+    public Guid UserId { get; set; }
+    public int SchemaVersion { get; set; } = 1;
+    public required string ConfigurationJson { get; set; }
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public ApplicationUser? User { get; set; }
+}
+
 public sealed class ApplicationRole : IdentityRole<Guid>
 {
     public string? Description { get; set; }
