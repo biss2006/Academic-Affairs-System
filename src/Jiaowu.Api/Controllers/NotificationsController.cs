@@ -158,8 +158,12 @@ public sealed class NotificationsController(
             return Ok(await BuildAdministratorComposerAsync(
                 scope,
                 collegeId.Value,
-                MessageAudienceType.College,
-                $"{college}全院成员",
+                scope.Scope == DataScope.Class
+                    ? MessageAudienceType.Custom
+                    : MessageAudienceType.College,
+                scope.Scope == DataScope.Class
+                    ? "所带行政班成员"
+                    : $"{college}全院成员",
                 cancellationToken));
         }
 
@@ -382,7 +386,9 @@ public sealed class NotificationsController(
                 scope,
                 collegeId.Value,
                 request,
-                $"{collegeName}全院成员",
+                scope.Scope == DataScope.Class
+                    ? "所带行政班成员"
+                    : $"{collegeName}全院成员",
                 cancellationToken);
             if (result.Error is not null) return result.Error;
             audienceType = result.AudienceType;
@@ -625,6 +631,8 @@ public sealed class NotificationsController(
         string audienceName,
         CancellationToken cancellationToken)
     {
+        var counselorOnly = scope.Scope == DataScope.Class &&
+                            scope.IsInRole(SystemRoles.Counselor);
         var colleges = await db.Colleges.AsNoTracking()
             .Where(x => !fixedCollegeId.HasValue || x.Id == fixedCollegeId.Value)
             .OrderBy(x => x.Code)
@@ -633,6 +641,7 @@ public sealed class NotificationsController(
         var administrativeClasses = await db.AdministrativeClasses.AsNoTracking()
             .Where(x =>
                 x.IsEnabled &&
+                (!counselorOnly || x.CounselorUserId == scope.UserId) &&
                 (!fixedCollegeId.HasValue ||
                  x.Major!.CollegeId == fixedCollegeId.Value))
             .OrderByDescending(x => x.Grade)
@@ -649,6 +658,13 @@ public sealed class NotificationsController(
         var teachingTasks = await db.TeachingTasks.AsNoTracking()
             .Where(x =>
                 x.Status != TeachingTaskStatus.Draft &&
+                (!counselorOnly ||
+                 x.Classes.Any(item =>
+                     item.AdministrativeClass!.CounselorUserId == scope.UserId) ||
+                 db.CourseEnrollments.Any(enrollment =>
+                     enrollment.CourseSelectionOffering!.TeachingTaskId == x.Id &&
+                     enrollment.Status == CourseEnrollmentStatus.Enrolled &&
+                     enrollment.Student!.AdministrativeClass!.CounselorUserId == scope.UserId)) &&
                 (!fixedCollegeId.HasValue ||
                  x.Course!.CollegeId == fixedCollegeId.Value))
             .OrderByDescending(x => x.AcademicTerm!.IsCurrent)
@@ -687,6 +703,15 @@ public sealed class NotificationsController(
         var source = db.Users.AsNoTracking()
             .Where(x => x.IsEnabled && x.Id != scope.UserId);
         if (IsSchoolAdministrator(scope)) return source;
+        if (scope.Scope == DataScope.Class && scope.IsInRole(SystemRoles.Counselor))
+        {
+            return source.Where(user =>
+                db.Students.Any(student =>
+                    student.UserId == user.Id &&
+                    student.AdministrativeClass!.CounselorUserId == scope.UserId &&
+                    (!fixedCollegeId.HasValue ||
+                     student.AdministrativeClass.Major!.CollegeId == fixedCollegeId.Value)));
+        }
         if (!fixedCollegeId.HasValue) return source.Where(_ => false);
         var collegeId = fixedCollegeId.Value;
         return source.Where(user =>
@@ -781,7 +806,9 @@ public sealed class NotificationsController(
         if (request.RecipientMode == MessageRecipientMode.Scope)
         {
             return new RecipientResolution(
-                fixedCollegeId.HasValue
+                scope.Scope == DataScope.Class && scope.IsInRole(SystemRoles.Counselor)
+                    ? MessageAudienceType.Custom
+                    : fixedCollegeId.HasValue
                     ? MessageAudienceType.College
                     : MessageAudienceType.School,
                 defaultAudienceName,

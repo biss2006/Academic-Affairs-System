@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
+using Jiaowu.Api.Infrastructure.Caching;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -18,7 +19,8 @@ namespace Jiaowu.Api.Controllers;
 public sealed class UsersController(
     AppDbContext db,
     UserManager<ApplicationUser> userManager,
-    RoleManager<ApplicationRole> roleManager) : ControllerBase
+    RoleManager<ApplicationRole> roleManager,
+    IAppCache cache) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<PagedResult<UserListItem>>> GetUsers(
@@ -105,6 +107,9 @@ public sealed class UsersController(
                     .Select(x => x.RoleName)
                     .OrderBy(x => x)
                     .ToArray());
+        var counselorClassesByUser = await LoadCounselorClassesByUserAsync(
+            userIds,
+            cancellationToken);
 
         var items = users.Select(user => new UserListItem(
             user.Id,
@@ -115,7 +120,10 @@ public sealed class UsersController(
             user.IsEnabled,
             user.LastLoginAt,
             user.CreatedAt,
-            rolesByUser.GetValueOrDefault(user.Id, Array.Empty<string>())))
+            rolesByUser.GetValueOrDefault(user.Id, Array.Empty<string>()),
+            counselorClassesByUser.GetValueOrDefault(
+                user.Id,
+                Array.Empty<CounselorClassSummary>())))
             .ToArray();
         return Ok(new PagedResult<UserListItem>(items, total, page, pageSize));
     }
@@ -176,7 +184,8 @@ public sealed class UsersController(
                         reader.IsDBNull(4) ? null : reader.GetGuid(4),
                         Convert.ToBoolean(reader.GetValue(5)),
                         reader.IsDBNull(6) ? null : reader.GetDateTime(6),
-                        reader.GetDateTime(7), Array.Empty<string>()));
+                        reader.GetDateTime(7), Array.Empty<string>(),
+                        Array.Empty<CounselorClassSummary>()));
                 }
             }
 
@@ -197,9 +206,15 @@ public sealed class UsersController(
                     roles.Add(roleReader.GetString(1));
                 }
             }
+            var counselorClassesByUser = await LoadCounselorClassesByUserAsync(
+                users.Select(x => x.Id).ToArray(),
+                cancellationToken);
             var items = users.Select(user => user with
             {
-                Roles = rolesByUser.GetValueOrDefault(user.Id, []).OrderBy(x => x).ToArray()
+                Roles = rolesByUser.GetValueOrDefault(user.Id, []).OrderBy(x => x).ToArray(),
+                CounselorClasses = counselorClassesByUser.GetValueOrDefault(
+                    user.Id,
+                    Array.Empty<CounselorClassSummary>())
             }).ToArray();
             return new PagedResult<UserListItem>(items, total, page, pageSize);
         }
@@ -228,6 +243,73 @@ public sealed class UsersController(
             .Select(x => new { x.Name, x.Description, x.DataScope })
             .ToListAsync(cancellationToken));
 
+    [HttpGet("counselor-class-options")]
+    public async Task<ActionResult<PagedResult<CounselorClassOption>>> GetCounselorClassOptions(
+        Guid collegeId,
+        string? keyword = null,
+        int page = 1,
+        int pageSize = 50,
+        CancellationToken cancellationToken = default)
+    {
+        if (page < 1 || pageSize is < 1 or > 100)
+            return ValidationProblem("页码必须大于 0，且每页条数应在 1 至 100 之间。");
+
+        var source = db.AdministrativeClasses.AsNoTracking()
+            .Where(x => x.IsEnabled && x.Major!.CollegeId == collegeId);
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            keyword = keyword.Trim();
+            source = source.Where(x =>
+                x.Code.Contains(keyword) ||
+                x.Name.Contains(keyword) ||
+                x.Major!.Name.Contains(keyword));
+        }
+
+        var total = await source.CountAsync(cancellationToken);
+        var items = await source
+            .OrderByDescending(x => x.Grade)
+            .ThenBy(x => x.Code)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(x => new CounselorClassOption(
+                x.Id,
+                x.Code,
+                x.Name,
+                x.Grade,
+                x.Major!.Name,
+                x.Major.CollegeId,
+                x.Major.College!.Name,
+                x.CounselorUserId,
+                x.CounselorName))
+            .ToListAsync(cancellationToken);
+        return Ok(new PagedResult<CounselorClassOption>(items, total, page, pageSize));
+    }
+
+    [HttpGet("{id:guid}/counselor-classes")]
+    public async Task<ActionResult> GetCounselorClasses(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        if (!await db.Users.AsNoTracking().AnyAsync(x => x.Id == id, cancellationToken))
+            return NotFound();
+
+        return Ok(await db.AdministrativeClasses.AsNoTracking()
+            .Where(x => x.CounselorUserId == id)
+            .OrderByDescending(x => x.Grade)
+            .ThenBy(x => x.Code)
+            .Select(x => new
+            {
+                x.Id,
+                x.Code,
+                x.Name,
+                x.Grade,
+                CollegeId = x.Major!.CollegeId,
+                CollegeName = x.Major.College!.Name,
+                MajorName = x.Major.Name
+            })
+            .ToListAsync(cancellationToken));
+    }
+
     [HttpPost]
     public async Task<ActionResult> Create(
         CreateUserRequest request,
@@ -237,6 +319,13 @@ public sealed class UsersController(
         var invalidRoles = ValidateRoles(roles);
         if (invalidRoles is not null) return invalidRoles;
         var staffNumber = Normalize(request.StaffNumber);
+        var counselorClasses = await ResolveCounselorClassesAsync(
+            roles,
+            request.CollegeId,
+            request.CounselorClassIds,
+            null,
+            cancellationToken);
+        if (counselorClasses.Error is not null) return counselorClasses.Error;
         return await db.ExecuteInRetriableTransactionAsync<ActionResult>(
             async transaction =>
             {
@@ -265,8 +354,15 @@ public sealed class UsersController(
                     profiles.Teacher.UserId = user.Id;
                 if (profiles.Student is not null)
                     profiles.Student.UserId = user.Id;
+                ApplyCounselorAssignments(
+                    user,
+                    roles,
+                    request.CounselorClassIds,
+                    counselorClasses.Classes,
+                    []);
                 await db.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
+                await cache.RemoveByTagAsync(AppCacheTags.BaseData, cancellationToken);
                 return CreatedAtAction(
                     nameof(GetUsers),
                     new { id = user.Id },
@@ -299,6 +395,13 @@ public sealed class UsersController(
         var invalidRoles = ValidateRoles(roles);
         if (invalidRoles is not null) return invalidRoles;
         var staffNumber = Normalize(request.StaffNumber);
+        var counselorClasses = await ResolveCounselorClassesAsync(
+            roles,
+            request.CollegeId,
+            request.CounselorClassIds,
+            id,
+            cancellationToken);
+        if (counselorClasses.Error is not null) return counselorClasses.Error;
         return await db.ExecuteInRetriableTransactionAsync<IActionResult>(
             async transaction =>
             {
@@ -344,6 +447,9 @@ public sealed class UsersController(
                 var linkedStudents = await db.Students
                     .Where(x => x.UserId == id)
                     .ToListAsync();
+                var linkedClasses = await db.AdministrativeClasses
+                    .Where(x => x.CounselorUserId == id)
+                    .ToListAsync(cancellationToken);
                 if (!roles.Contains(
                         SystemRoles.Teacher,
                         StringComparer.OrdinalIgnoreCase))
@@ -358,8 +464,15 @@ public sealed class UsersController(
                     profiles.Teacher.UserId = id;
                 if (profiles.Student is not null)
                     profiles.Student.UserId = id;
+                ApplyCounselorAssignments(
+                    user,
+                    roles,
+                    request.CounselorClassIds,
+                    counselorClasses.Classes,
+                    linkedClasses);
                 await db.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
+                await cache.RemoveByTagAsync(AppCacheTags.BaseData, cancellationToken);
                 return NoContent();
             },
             cancellationToken);
@@ -416,6 +529,116 @@ public sealed class UsersController(
         return (teacher, student, null);
     }
 
+    private async Task<IReadOnlyDictionary<Guid, IReadOnlyCollection<CounselorClassSummary>>>
+        LoadCounselorClassesByUserAsync(
+            IReadOnlyCollection<Guid> userIds,
+            CancellationToken cancellationToken)
+    {
+        if (userIds.Count == 0)
+            return new Dictionary<Guid, IReadOnlyCollection<CounselorClassSummary>>();
+
+        var rows = await db.AdministrativeClasses.AsNoTracking()
+            .Where(x => x.CounselorUserId.HasValue &&
+                        userIds.Contains(x.CounselorUserId.Value))
+            .OrderByDescending(x => x.Grade)
+            .ThenBy(x => x.Code)
+            .Select(x => new
+            {
+                UserId = x.CounselorUserId!.Value,
+                Item = new CounselorClassSummary(x.Id, x.Code, x.Name, x.Grade)
+            })
+            .ToListAsync(cancellationToken);
+        return rows
+            .GroupBy(x => x.UserId)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyCollection<CounselorClassSummary>)group
+                    .Select(x => x.Item)
+                    .ToArray());
+    }
+
+    private async Task<(List<AdministrativeClass> Classes, ActionResult? Error)>
+        ResolveCounselorClassesAsync(
+            IReadOnlyCollection<string> roles,
+            Guid? collegeId,
+            IReadOnlyCollection<Guid>? requestedClassIds,
+            Guid? currentUserId,
+            CancellationToken cancellationToken)
+    {
+        var hasCounselorRole = roles.Contains(
+            SystemRoles.Counselor,
+            StringComparer.OrdinalIgnoreCase);
+        if (requestedClassIds is null && (!hasCounselorRole || !currentUserId.HasValue))
+            return ([], null);
+
+        var classIds = requestedClassIds is null
+            ? await db.AdministrativeClasses.AsNoTracking()
+                .Where(x => x.CounselorUserId == currentUserId)
+                .Select(x => x.Id)
+                .ToArrayAsync(cancellationToken)
+            : requestedClassIds.Distinct().ToArray();
+        if (!hasCounselorRole && classIds.Length > 0)
+            return ([], ValidationProblem("只有辅导员角色可以绑定所带行政班。"));
+        if (classIds.Length == 0) return ([], null);
+
+        var classes = await db.AdministrativeClasses
+            .Include(x => x.Major)
+            .Where(x => classIds.Contains(x.Id))
+            .ToListAsync(cancellationToken);
+        if (classes.Count != classIds.Length)
+            return ([], ValidationProblem("所选行政班中包含不存在的记录。"));
+        if (collegeId.HasValue && classes.Any(x => x.Major!.CollegeId != collegeId.Value))
+            return ([], ValidationProblem("辅导员只能绑定所属学院的行政班。"));
+
+        var occupied = classes
+            .Where(x => x.CounselorUserId.HasValue &&
+                        x.CounselorUserId != currentUserId)
+            .Select(x => x.Name)
+            .OrderBy(x => x)
+            .ToArray();
+        if (occupied.Length > 0)
+            return ([], ConflictProblem(
+                $"以下行政班已绑定其他辅导员：{string.Join("、", occupied)}。请先在行政班管理中完成交接。"));
+
+        return (classes, null);
+    }
+
+    private static void ApplyCounselorAssignments(
+        ApplicationUser user,
+        IReadOnlyCollection<string> roles,
+        IReadOnlyCollection<Guid>? requestedClassIds,
+        IReadOnlyCollection<AdministrativeClass> requestedClasses,
+        IReadOnlyCollection<AdministrativeClass> currentlyLinkedClasses)
+    {
+        var hasCounselorRole = roles.Contains(
+            SystemRoles.Counselor,
+            StringComparer.OrdinalIgnoreCase);
+        if (!hasCounselorRole)
+        {
+            foreach (var administrativeClass in currentlyLinkedClasses)
+            {
+                administrativeClass.CounselorUserId = null;
+                administrativeClass.CounselorName = null;
+            }
+            return;
+        }
+
+        // A null value keeps existing assignments for backwards-compatible API clients.
+        if (requestedClassIds is null) return;
+        var selectedIds = requestedClassIds.ToHashSet();
+        foreach (var administrativeClass in currentlyLinkedClasses
+                     .Where(x => !selectedIds.Contains(x.Id)))
+        {
+            administrativeClass.CounselorUserId = null;
+            administrativeClass.CounselorName = null;
+        }
+        foreach (var administrativeClass in requestedClasses)
+        {
+            administrativeClass.CounselorUserId = user.Id;
+            administrativeClass.CounselorName = user.DisplayName;
+        }
+    }
+
     private ActionResult IdentityValidationProblem(IdentityResult result)
     {
         foreach (var error in result.Errors)
@@ -441,7 +664,8 @@ public sealed record CreateUserRequest(
     [Required, MinLength(8), MaxLength(100)] string Password,
     [MaxLength(30)] string? StaffNumber,
     Guid? CollegeId,
-    [MinLength(1)] string[] Roles);
+    [MinLength(1)] string[] Roles,
+    Guid[]? CounselorClassIds = null);
 
 public sealed record SetUserStatusRequest(bool IsEnabled);
 public sealed record UserListItem(
@@ -453,8 +677,21 @@ public sealed record UserListItem(
     bool IsEnabled,
     DateTime? LastLoginAt,
     DateTime CreatedAt,
-    IReadOnlyCollection<string> Roles);
+    IReadOnlyCollection<string> Roles,
+    IReadOnlyCollection<CounselorClassSummary> CounselorClasses);
+public sealed record CounselorClassSummary(Guid Id, string Code, string Name, int Grade);
+public sealed record CounselorClassOption(
+    Guid Id,
+    string Code,
+    string Name,
+    int Grade,
+    string MajorName,
+    Guid CollegeId,
+    string CollegeName,
+    Guid? CounselorUserId,
+    string? CounselorName);
 public sealed record SetRolesRequest(
     [MaxLength(30)] string? StaffNumber,
     Guid? CollegeId,
-    [MinLength(1)] string[] Roles);
+    [MinLength(1)] string[] Roles,
+    Guid[]? CounselorClassIds = null);

@@ -151,13 +151,20 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
             return BadRequest("预警记录游标无效。");
 
         var q = db.WarningRecords.AsNoTracking().AsQueryable();
-        if (scope.Current.Scope == DataScope.College || scope.Current.IsInRole(SystemRoles.Counselor))
+        if (scope.Current.Scope == DataScope.College)
         {
-            var classIds = await db.AdministrativeClasses.Where(c => c.CounselorUserId == scope.Current.UserId).Select(c => c.Id).ToListAsync(ct);
-            if (classIds.Count > 0)
-                q = q.WhereIn(classIds, x => x.Student!.AdministrativeClassId);
-            else if (scope.Current.RestrictedCollegeId.HasValue)
-                q = q.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == scope.Current.RestrictedCollegeId);
+            q = q.Where(x =>
+                x.Student!.AdministrativeClass!.Major!.CollegeId ==
+                scope.Current.RestrictedCollegeId);
+        }
+        else if (scope.Current.Scope == DataScope.Class)
+        {
+            q = q.Where(x =>
+                x.Student!.AdministrativeClass!.CounselorUserId == scope.Current.UserId);
+        }
+        else if (scope.Current.Scope != DataScope.All)
+        {
+            q = q.Where(_ => false);
         }
         if (academicTermId.HasValue) q = q.Where(x => x.AcademicTermId == academicTermId);
         if (type.HasValue) q = q.Where(x => x.Type == type);

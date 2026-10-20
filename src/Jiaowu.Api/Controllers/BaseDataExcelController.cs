@@ -337,6 +337,12 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
             if (counselorNumber is not null &&
                 !counselors.TryGetValue(counselorNumber, out counselor))
                 errors.Add($"第 {row.RowNumber} 行：辅导员工号“{counselorNumber}”不存在或已停用。");
+            if (counselor?.CollegeId is { } counselorCollegeId &&
+                counselorCollegeId != major.CollegeId)
+            {
+                errors.Add($"第 {row.RowNumber} 行：辅导员所属学院与行政班所属学院不一致。");
+                continue;
+            }
             var entity = existing.GetValueOrDefault(code);
             if (entity is null)
             {

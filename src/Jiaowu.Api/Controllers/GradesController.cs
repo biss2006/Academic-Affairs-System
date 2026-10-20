@@ -61,6 +61,9 @@ public sealed class GradesController(
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 10, 50);
+        var currentScope = currentUserDataScope.Current;
+        var counselorOnly = currentScope.Scope == DataScope.Class &&
+                            currentScope.IsInRole(SystemRoles.Counselor);
         var source = AccessibleTasks().AsNoTracking()
             .Where(x =>
                 x.Status == TeachingTaskStatus.Published ||
@@ -144,14 +147,20 @@ public sealed class GradesController(
                             item.SourceType,
                             item.SourceSnapshotAt
                         }),
-                        StudentCount = sheet.Records.Count,
+                        StudentCount = sheet.Records.Count(record =>
+                            !counselorOnly ||
+                            record.Student!.AdministrativeClass!.CounselorUserId == currentScope.UserId),
                         CompletedCount = sheet.Records.Count(record =>
-                            record.IsPassed != null ||
-                            record.TotalScore != null ||
-                            record.ExamStatus != GradeExamStatus.Normal),
+                            (!counselorOnly ||
+                             record.Student!.AdministrativeClass!.CounselorUserId == currentScope.UserId) &&
+                            (record.IsPassed != null ||
+                             record.TotalScore != null ||
+                             record.ExamStatus != GradeExamStatus.Normal)),
                         PassedCount = sheet.Records.Count(record =>
-                            record.IsPassed == true ||
-                            record.IsPassed == null && record.TotalScore >= 60),
+                            (!counselorOnly ||
+                             record.Student!.AdministrativeClass!.CounselorUserId == currentScope.UserId) &&
+                            (record.IsPassed == true ||
+                             record.IsPassed == null && record.TotalScore >= 60)),
                         sheet.SubmittedAt,
                         sheet.ReviewedAt,
                         sheet.PublishedAt,
@@ -284,6 +293,13 @@ public sealed class GradesController(
 
         var recordsSource = db.GradeRecords.AsNoTracking()
             .Where(record => record.GradeSheetId == id);
+        var currentScope = currentUserDataScope.Current;
+        if (currentScope.Scope == DataScope.Class &&
+            currentScope.IsInRole(SystemRoles.Counselor))
+        {
+            recordsSource = recordsSource.Where(record =>
+                record.Student!.AdministrativeClass!.CounselorUserId == currentScope.UserId);
+        }
         if (studentKeyword is not null)
             recordsSource = recordsSource.Where(record =>
                 record.Student!.StudentNumber.Contains(studentKeyword) ||
@@ -327,7 +343,7 @@ public sealed class GradesController(
             .SingleAsync(x => x.Id == sheet.TeachingTaskId, cancellationToken);
 
         // Determine if current user is from the course's college
-        var scope = currentUserDataScope.Current;
+        var scope = currentScope;
         var isCourseCollegeReviewer = IsReviewer() &&
             (scope.Scope == DataScope.All ||
              scope.RestrictedCollegeId == sheet.CourseCollegeId);
@@ -1230,7 +1246,44 @@ public sealed class GradesController(
         Guid? classId = null;
         Guid? majorId = null;
         Guid? collegeId = null;
-        if (scope.IsInRole(SystemRoles.Student))
+        var visibleClasses = new List<(Guid Id, string Name)>();
+        if (scope.Scope == DataScope.College)
+        {
+            collegeId = scope.RestrictedCollegeId;
+            if (collegeId == Guid.Empty || !scope.CanAccessCollege(
+                    await db.Courses.Where(x => x.Id == sheet.CourseId)
+                        .Select(x => x.CollegeId).FirstAsync(cancellationToken)))
+                return Forbid();
+        }
+        else if (scope.Scope == DataScope.Class && scope.IsInRole(SystemRoles.Counselor))
+        {
+            var allowedClassIds = await db.AdministrativeClasses.AsNoTracking()
+                .Where(x => x.CounselorUserId == scope.UserId)
+                .Select(x => x.Id)
+                .ToListAsync(cancellationToken);
+            if (allowedClassIds.Count == 0) return Forbid();
+            var visibleClassRows = await db.GradeRecords.AsNoTracking()
+                .Where(x => x.GradeSheetId == id &&
+                            allowedClassIds.Contains(x.Student!.AdministrativeClassId))
+                .Select(x => new
+                {
+                    Id = x.Student!.AdministrativeClassId,
+                    x.Student.AdministrativeClass!.Name
+                })
+                .Distinct()
+                .OrderBy(x => x.Name)
+                .ToListAsync(cancellationToken);
+            if (visibleClassRows.Count == 0) return Forbid();
+            visibleClasses.AddRange(visibleClassRows.Select(x => (x.Id, x.Name)));
+            // A counselor sees their classes plus the matching major/college
+            // benchmarks, never an unrelated class-level statistic.
+            classId = visibleClassRows.First().Id;
+            majorId = await db.AdministrativeClasses.Where(x => x.Id == classId)
+                .Select(x => x.MajorId).FirstAsync(cancellationToken);
+            collegeId = await db.Majors.Where(x => x.Id == majorId)
+                .Select(x => x.CollegeId).FirstAsync(cancellationToken);
+        }
+        else if (scope.IsInRole(SystemRoles.Student))
         {
             if (sheet.Status != GradeSheetStatus.Published)
                 return NotFound();
@@ -1239,37 +1292,16 @@ public sealed class GradesController(
                 .Select(x => new
                 {
                     x.Student!.AdministrativeClassId,
+                    ClassName = x.Student.AdministrativeClass!.Name,
                     MajorId = x.Student.AdministrativeClass!.MajorId,
                     CollegeId = x.Student.AdministrativeClass.Major!.CollegeId
                 })
                 .FirstOrDefaultAsync(cancellationToken);
             if (student is null) return Forbid();
             classId = student.AdministrativeClassId;
+            visibleClasses.Add((student.AdministrativeClassId, student.ClassName));
             majorId = student.MajorId;
             collegeId = student.CollegeId;
-        }
-        else if (scope.Scope == DataScope.College)
-        {
-            collegeId = scope.RestrictedCollegeId;
-            if (collegeId == Guid.Empty || !scope.CanAccessCollege(
-                    await db.Courses.Where(x => x.Id == sheet.CourseId)
-                        .Select(x => x.CollegeId).FirstAsync(cancellationToken)))
-                return Forbid();
-        }
-        else if (scope.IsInRole(SystemRoles.Counselor))
-        {
-            var allowedClassIds = await db.AdministrativeClasses.AsNoTracking()
-                .Where(x => x.CounselorUserId == scope.UserId)
-                .Select(x => x.Id)
-                .ToListAsync(cancellationToken);
-            if (allowedClassIds.Count == 0) return Forbid();
-            // A counselor sees their classes plus the matching major/college
-            // benchmarks, never an unrelated class-level statistic.
-            classId = allowedClassIds.First();
-            majorId = await db.AdministrativeClasses.Where(x => x.Id == classId)
-                .Select(x => x.MajorId).FirstAsync(cancellationToken);
-            collegeId = await db.Majors.Where(x => x.Id == majorId)
-                .Select(x => x.CollegeId).FirstAsync(cancellationToken);
         }
 
         var cacheKey = AppCacheKeys.CourseGradeStatistics(id);
@@ -1313,6 +1345,12 @@ public sealed class GradesController(
             sheet.CourseName, sheet.CourseCode, sheet.TermName,
             IsRefreshing = !statistics.Any(),
             Class = classId.HasValue ? Find(CourseGradeStatisticScope.AdministrativeClass, classId) : null,
+            Classes = visibleClasses.Select(item => new
+            {
+                ClassId = item.Id,
+                ClassName = item.Name,
+                Statistics = Find(CourseGradeStatisticScope.AdministrativeClass, item.Id)
+            }).Where(item => item.Statistics is not null).ToArray(),
             Major = majorId.HasValue ? Find(CourseGradeStatisticScope.Major, majorId) : null,
             College = collegeId.HasValue ? Find(CourseGradeStatisticScope.College, collegeId) : null,
             University = scope.Scope == DataScope.All || scope.IsInRole(SystemRoles.Student)
@@ -1329,12 +1367,13 @@ public sealed class GradesController(
             return source.Where(x => x.Course!.CollegeId == scope.RestrictedCollegeId);
         if (scope.IsInRole(SystemRoles.Counselor))
         {
-            // Counselor sees grades for courses in their managed classes' college
-            var collegeIds = db.AdministrativeClasses
-                .Where(c => c.CounselorUserId == scope.UserId)
-                .Select(c => c.Major!.CollegeId)
-                .Distinct();
-            return source.Where(x => collegeIds.Contains(x.Course!.CollegeId));
+            return source.Where(task =>
+                task.Classes.Any(item =>
+                    item.AdministrativeClass!.CounselorUserId == scope.UserId) ||
+                db.CourseEnrollments.Any(enrollment =>
+                    enrollment.CourseSelectionOffering!.TeachingTaskId == task.Id &&
+                    enrollment.Status == CourseEnrollmentStatus.Enrolled &&
+                    enrollment.Student!.AdministrativeClass!.CounselorUserId == scope.UserId));
         }
         if (scope.IsInRole(SystemRoles.Teacher))
             return source.Where(x =>

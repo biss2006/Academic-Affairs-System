@@ -29,12 +29,22 @@ const comparisonChartElement = ref<HTMLElement>()
 let chart: echarts.ECharts | undefined
 let comparisonChart: echarts.ECharts | undefined
 
-const rows = computed(() => [
-  { key: 'class', label: '本班', caption: '同班同学', value: report.value?.class },
-  { key: 'major', label: '本专业', caption: '专业学生', value: report.value?.major },
-  { key: 'college', label: '本学院', caption: '学院学生', value: report.value?.college },
-  { key: 'university', label: '本校', caption: '全校学生', value: report.value?.university },
-].filter(item => item.value))
+const rows = computed(() => {
+  const classRows = report.value?.classes?.length
+    ? report.value.classes.map((item: any) => ({
+      key: `class-${item.classId}`,
+      label: item.className,
+      caption: '该行政班学生',
+      value: item.statistics,
+    }))
+    : [{ key: 'class', label: '本班', caption: '同班同学', value: report.value?.class }]
+  return [
+    ...classRows,
+    { key: 'major', label: '本专业', caption: '专业学生', value: report.value?.major },
+    { key: 'college', label: '本学院', caption: '学院学生', value: report.value?.college },
+    { key: 'university', label: '本校', caption: '全校学生', value: report.value?.university },
+  ].filter(item => item.value)
+})
 
 const selectedRow = computed(() => rows.value.find(item => item.key === activeScope.value) ?? rows.value[0])
 const selectedDistribution = computed(() => selectedRow.value?.value.distribution ?? [])

@@ -272,7 +272,7 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache,
                 .Take(pageSize.Value)
                 .Select(x => new AdministrativeClassListItem(
                     x.Id, x.Code, x.Name, x.MajorId, x.Major!.Name,
-                    x.Major.College!.Name, x.Grade, x.CounselorUserId,
+                    x.Major.CollegeId, x.Major.College!.Name, x.Grade, x.CounselorUserId,
                     x.CounselorName, x.IsEnabled, x.SortOrder))
                 .ToListAsync(cancellationToken);
             return Ok(new PagedResult<AdministrativeClassListItem>(
@@ -289,6 +289,7 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache,
                     x.Name,
                     x.MajorId,
                     x.Major!.Name,
+                    x.Major.CollegeId,
                     x.Major.College!.Name,
                     x.Grade,
                     x.CounselorUserId,
@@ -336,6 +337,9 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache,
             cancellationToken);
         if (request.CounselorUserId.HasValue && counselorName is null)
             return ValidationProblem("所选辅导员账号不存在、已停用或没有辅导员角色。");
+        if (!await CounselorBelongsToMajorCollegeAsync(
+                request.CounselorUserId, request.MajorId, cancellationToken))
+            return ValidationProblem("辅导员所属学院与行政班所属学院不一致。");
 
         var entity = new AdministrativeClass
         {
@@ -365,6 +369,9 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache,
             cancellationToken);
         if (request.CounselorUserId.HasValue && counselorName is null)
             return ValidationProblem("所选辅导员账号不存在、已停用或没有辅导员角色。");
+        if (!await CounselorBelongsToMajorCollegeAsync(
+                request.CounselorUserId, request.MajorId, cancellationToken))
+            return ValidationProblem("辅导员所属学院与行政班所属学院不一致。");
         ApplyCatalog(entity, request);
         entity.MajorId = request.MajorId;
         entity.Grade = request.Grade;
@@ -771,6 +778,22 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache,
             .FirstOrDefaultAsync(cancellationToken);
     }
 
+    private async Task<bool> CounselorBelongsToMajorCollegeAsync(
+        Guid? userId,
+        Guid majorId,
+        CancellationToken cancellationToken)
+    {
+        if (!userId.HasValue) return true;
+        var counselorCollegeId = await db.Users.AsNoTracking()
+            .Where(x => x.Id == userId.Value)
+            .Select(x => x.CollegeId)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (!counselorCollegeId.HasValue) return true;
+        return await db.Majors.AsNoTracking().AnyAsync(
+            x => x.Id == majorId && x.CollegeId == counselorCollegeId.Value,
+            cancellationToken);
+    }
+
     private static void ApplyCatalog(CatalogEntity entity, CatalogRequest request)
     {
         entity.Code = request.Code.Trim();
@@ -866,6 +889,7 @@ public sealed record AdministrativeClassListItem(
     string Name,
     Guid MajorId,
     string MajorName,
+    Guid CollegeId,
     string CollegeName,
     int Grade,
     Guid? CounselorUserId,

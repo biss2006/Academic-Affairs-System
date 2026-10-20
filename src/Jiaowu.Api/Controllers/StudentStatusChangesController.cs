@@ -202,17 +202,16 @@ public sealed class StudentStatusChangesController(
     {
         var scope = currentUserDataScope.Current;
         var source = db.StudentStatusChanges.AsQueryable();
-        if (scope.IsInRole(SystemRoles.Student))
-            return source.Where(x => x.Student!.UserId == scope.UserId);
-        if (scope.IsInRole(SystemRoles.Counselor))
+        if (scope.Scope == DataScope.All) return source;
+        if (scope.Scope == DataScope.College)
+            return source.Where(x =>
+                x.Student!.AdministrativeClass!.Major!.CollegeId == scope.RestrictedCollegeId);
+        if (scope.Scope == DataScope.Class)
             return source.Where(x =>
                 x.Student!.AdministrativeClass!.CounselorUserId == scope.UserId);
-        if (scope.IsInRole(SystemRoles.CollegeAdmin))
-            return source.Where(x =>
-                x.Student!.AdministrativeClass!.Major!.CollegeId == scope.CollegeId);
-        if (scope.IsInRole(SystemRoles.AcademicAdmin) ||
-            scope.IsInRole(SystemRoles.SuperAdmin)) return source;
-        return source.Where(_ => false);
+        return scope.IsInRole(SystemRoles.Student)
+            ? source.Where(x => x.Student!.UserId == scope.UserId)
+            : source.Where(_ => false);
     }
 
     private static bool CanReviewCurrentStage(

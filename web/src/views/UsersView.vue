@@ -9,13 +9,21 @@ import { downloadApiFile, importExcel } from '../api/excel'
 interface UserRow {
   id: string; userName: string; displayName: string; staffNumber?: string
   collegeId?: string; roles: string[]; isEnabled: boolean; lastLoginAt?: string
+  counselorClasses: Array<{ id: string; code: string; name: string; grade: number }>
 }
 type DataScope = 'Self' | 'Class' | 'College' | 'All'
 interface Role { name: string; description: string; dataScope: DataScope }
+interface AdministrativeClassOption {
+  id: string; code: string; name: string; grade: number; majorName: string
+  collegeId?: string; collegeName: string; counselorUserId?: string; counselorName?: string
+}
 
 const users = ref<UserRow[]>([])
 const roles = ref<Role[]>([])
 const colleges = ref<any[]>([])
+const administrativeClasses = ref<AdministrativeClassOption[]>([])
+const selectedCounselorClasses = ref<AdministrativeClassOption[]>([])
+const classOptionsLoading = ref(false)
 const loading = ref(false)
 const importing = ref(false)
 const fileInput = ref<HTMLInputElement>()
@@ -27,6 +35,7 @@ const passwordUser = ref<UserRow | null>(null)
 const editingRoles = ref<string[]>([])
 const editingStaffNumber = ref('')
 const editingCollegeId = ref<string>()
+const editingCounselorClassIds = ref<string[]>([])
 const keyword = ref('')
 const roleFilter = ref<string>()
 const collegeFilter = ref<string>()
@@ -39,7 +48,10 @@ const passwordForm = reactive({ newPassword: '', confirmPassword: '' })
 const form = reactive({
   userName: '', displayName: '', password: '', staffNumber: '',
   collegeId: undefined as string | undefined, roles: [] as string[],
+  counselorClassIds: [] as string[],
 })
+const isCreatingCounselor = computed(() => form.roles.includes('Counselor'))
+const isEditingCounselor = computed(() => editingRoles.value.includes('Counselor'))
 const scopePriority: Record<DataScope, number> = {
   Self: 0,
   Class: 1,
@@ -138,9 +150,56 @@ async function handleImport(event: Event) {
 function openCreate() {
   Object.assign(form, {
     userName: '', displayName: '', password: '', staffNumber: '',
-    collegeId: undefined, roles: [],
+    collegeId: undefined, roles: [], counselorClassIds: [],
   })
   dialogVisible.value = true
+}
+
+async function fetchClassOptions(collegeId: string | undefined, keyword = '') {
+  if (!collegeId) return []
+  const response = await http.get('/users/counselor-class-options', {
+    params: { collegeId, keyword: keyword.trim() || undefined, page: 1, pageSize: 100 },
+  })
+  return response.data.items as AdministrativeClassOption[]
+}
+
+async function loadCreateClassOptions(keyword = '') {
+  classOptionsLoading.value = true
+  try {
+    administrativeClasses.value = await fetchClassOptions(form.collegeId, keyword)
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  } finally {
+    classOptionsLoading.value = false
+  }
+}
+
+async function loadEditClassOptions(keyword = '') {
+  classOptionsLoading.value = true
+  try {
+    const options = await fetchClassOptions(editingCollegeId.value, keyword)
+    administrativeClasses.value = [
+      ...selectedCounselorClasses.value,
+      ...options.filter(item => !selectedCounselorClasses.value.some(selected => selected.id === item.id)),
+    ]
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  } finally {
+    classOptionsLoading.value = false
+  }
+}
+
+function changeCreateCollege() {
+  form.counselorClassIds = []
+  administrativeClasses.value = []
+  void loadCreateClassOptions()
+}
+
+function changeEditCollege() {
+  editingCounselorClassIds.value = []
+  selectedCounselorClasses.value = []
+  administrativeClasses.value = []
+  void loadEditClassOptions()
 }
 
 async function create() {
@@ -148,6 +207,7 @@ async function create() {
     await http.post('/users', form)
     ElMessage.success('账号已创建')
     dialogVisible.value = false
+    administrativeClasses.value = []
     await load()
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -164,12 +224,33 @@ async function setStatus(row: any) {
   }
 }
 
-function openRoleEditor(row: any) {
+async function openRoleEditor(row: any) {
   editingUser.value = row
   editingRoles.value = [...row.roles]
   editingStaffNumber.value = row.staffNumber ?? ''
   editingCollegeId.value = row.collegeId
+  editingCounselorClassIds.value = []
+  selectedCounselorClasses.value = []
+  administrativeClasses.value = []
   roleDialogVisible.value = true
+  try {
+    const [assignments, options] = await Promise.all([
+      http.get(`/users/${row.id}/counselor-classes`),
+      fetchClassOptions(row.collegeId),
+    ])
+    selectedCounselorClasses.value = assignments.data.map((item: AdministrativeClassOption) => ({
+      ...item,
+      counselorUserId: row.id,
+      counselorName: row.displayName,
+    }))
+    editingCounselorClassIds.value = selectedCounselorClasses.value.map(item => item.id)
+    administrativeClasses.value = [
+      ...selectedCounselorClasses.value,
+      ...options.filter(item => !selectedCounselorClasses.value.some(selected => selected.id === item.id)),
+    ]
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  }
 }
 
 async function saveRoles() {
@@ -179,9 +260,11 @@ async function saveRoles() {
       staffNumber: editingStaffNumber.value,
       collegeId: editingCollegeId.value,
       roles: editingRoles.value,
+      counselorClassIds: isEditingCounselor.value ? editingCounselorClassIds.value : [],
     })
     ElMessage.success('角色与数据范围已更新')
     roleDialogVisible.value = false
+    administrativeClasses.value = []
     await load()
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -280,6 +363,21 @@ onMounted(load)
             <el-tag v-for="role in row.roles" :key="role" class="role-tag" effect="plain">{{ role }}</el-tag>
           </template>
         </el-table-column>
+        <el-table-column label="所带行政班" min-width="230">
+          <template #default="{ row }">
+            <template v-if="row.counselorClasses?.length">
+              <el-tag
+                v-for="item in row.counselorClasses.slice(0, 3)"
+                :key="item.id"
+                class="role-tag"
+                effect="plain"
+                type="success"
+              >{{ item.name }}</el-tag>
+              <span v-if="row.counselorClasses.length > 3" class="field-help">+{{ row.counselorClasses.length - 3 }} 个</span>
+            </template>
+            <span v-else>—</span>
+          </template>
+        </el-table-column>
         <el-table-column label="最后登录" min-width="170">
           <template #default="{ row }">{{ row.lastLoginAt ? new Date(row.lastLoginAt).toLocaleString() : '尚未登录' }}</template>
         </el-table-column>
@@ -322,7 +420,7 @@ onMounted(load)
           <el-form-item label="工号/学号"><el-input v-model="form.staffNumber" /></el-form-item>
         </div>
         <el-form-item label="所属学院">
-          <el-select v-model="form.collegeId" clearable>
+          <el-select v-model="form.collegeId" clearable @change="changeCreateCollege">
             <el-option v-for="item in colleges" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
@@ -330,6 +428,29 @@ onMounted(load)
           <el-select v-model="form.roles" multiple>
             <el-option v-for="role in roles" :key="role.name" :label="`${role.name} · ${role.description}`" :value="role.name" />
           </el-select>
+        </el-form-item>
+        <el-form-item v-if="isCreatingCounselor" label="所带行政班">
+          <el-select
+            v-model="form.counselorClassIds"
+            multiple
+            filterable
+            remote
+            reserve-keyword
+            collapse-tags
+            :loading="classOptionsLoading"
+            :remote-method="loadCreateClassOptions"
+            :disabled="!form.collegeId"
+            placeholder="输入班级编码、名称或专业搜索"
+          >
+            <el-option
+              v-for="item in administrativeClasses"
+              :key="item.id"
+              :disabled="Boolean(item.counselorUserId)"
+              :label="`${item.grade}级 · ${item.name} · ${item.majorName}${item.counselorName ? `（已绑定${item.counselorName}）` : ''}`"
+              :value="item.id"
+            />
+          </el-select>
+          <span class="field-help">学院仅表示组织归属，辅导员的数据权限严格来自这里选择的行政班。</span>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -379,7 +500,7 @@ onMounted(load)
             <el-input v-model="editingStaffNumber" />
           </el-form-item>
           <el-form-item label="所属学院">
-            <el-select v-model="editingCollegeId" clearable>
+            <el-select v-model="editingCollegeId" clearable @change="changeEditCollege">
               <el-option
                 v-for="item in colleges"
                 :key="item.id"
@@ -399,12 +520,35 @@ onMounted(load)
             />
           </el-select>
         </el-form-item>
+        <el-form-item v-if="isEditingCounselor" label="所带行政班">
+          <el-select
+            v-model="editingCounselorClassIds"
+            multiple
+            filterable
+            remote
+            reserve-keyword
+            collapse-tags
+            :loading="classOptionsLoading"
+            :remote-method="loadEditClassOptions"
+            :disabled="!editingCollegeId"
+            placeholder="输入班级编码、名称或专业搜索"
+          >
+            <el-option
+              v-for="item in administrativeClasses"
+              :key="item.id"
+              :disabled="Boolean(item.counselorUserId && item.counselorUserId !== editingUser?.id)"
+              :label="`${item.grade}级 · ${item.name} · ${item.majorName}${item.counselorName && item.counselorUserId !== editingUser?.id ? `（已绑定${item.counselorName}）` : ''}`"
+              :value="item.id"
+            />
+          </el-select>
+          <span class="field-help">取消选择会解除该班绑定；已由其他辅导员负责的班级需先在行政班管理中完成交接。</span>
+        </el-form-item>
         <el-alert
           :closable="false"
           type="info"
           show-icon
           :title="`保存后有效范围：${editingScope}`"
-          description="多角色账号自动采用最高数据范围。教师或学生角色要求账号的工号/学号能匹配对应档案。"
+          description="学院是组织归属；辅导员权限以所带行政班为准。移除辅导员角色会同步解除全部班级绑定。"
         />
       </el-form>
       <template #footer>

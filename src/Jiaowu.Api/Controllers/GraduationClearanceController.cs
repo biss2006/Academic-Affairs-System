@@ -360,13 +360,14 @@ public sealed class GraduationClearanceController(
     {
         var scope = currentUserDataScope.Current;
         var source = db.GraduationClearanceRecords.AsQueryable();
-        if (scope.IsInRole(SystemRoles.Counselor))
+        if (scope.Scope == DataScope.All) return source;
+        if (scope.Scope == DataScope.College)
+            return source.Where(x =>
+                x.Student!.AdministrativeClass!.Major!.CollegeId == scope.RestrictedCollegeId);
+        if (scope.Scope == DataScope.Class)
             return source.Where(x =>
                 x.Student!.AdministrativeClass!.CounselorUserId == scope.UserId);
-        if (scope.IsInRole(SystemRoles.CollegeAdmin))
-            return source.Where(x =>
-                x.Student!.AdministrativeClass!.Major!.CollegeId == scope.CollegeId);
-        return source;
+        return source.Where(_ => false);
     }
 
     private bool CanManage(GraduationClearanceRecord record)
