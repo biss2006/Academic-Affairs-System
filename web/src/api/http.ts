@@ -55,7 +55,7 @@ http.interceptors.response.use(
     }
     if (error.response?.status === 401 && !authenticationRequest && !error.config?.skipAuthSession) {
       clearAuthSession()
-      goLogin(location.pathname + location.search + location.hash)
+      goLogin()
     }
     return Promise.reject(error)
   },

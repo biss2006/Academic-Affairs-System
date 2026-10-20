@@ -11,7 +11,7 @@ import { initializeAppUpdates } from './services/appUpdates'
 import { initializeNativeHome } from './services/nativeHome'
 import { initializePwa } from './services/pwa'
 import { initializeNativeAppLinks } from './services/nativeAppLinks'
-import { setRouter } from './utils/navigate'
+import { goLogin, setRouter } from './utils/navigate'
 import { initializeAuthSession } from './auth/session'
 
 const app = createApp(App)
@@ -19,8 +19,7 @@ app.use(createPinia())
 app.use(router)
 setRouter(router)
 window.addEventListener('mingxu-session-expired', () => {
-  const returnUrl = location.pathname + location.search + location.hash
-  void router.push({ name: 'login', query: { redirect: returnUrl } })
+  goLogin()
 })
 initializeAuthSession()
 app.mount('#app')

@@ -3,15 +3,11 @@ import { onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { apiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
+import { safeAuthRedirect } from '../utils/navigate'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
-
-function safeRedirect(value: unknown) {
-  const path = String(value ?? '')
-  return path.startsWith('/') && !path.startsWith('//') ? path : '/dashboard'
-}
 
 onMounted(async () => {
   const code = String(route.query.code ?? '')
@@ -22,7 +18,7 @@ onMounted(async () => {
 
   try {
     await auth.exchangeSso(code)
-    await router.replace(safeRedirect(route.query.redirect))
+    await router.replace(safeAuthRedirect(route.query.redirect))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
     await router.replace({ name: 'login', query: { ssoError: 'authentication_failed' } })

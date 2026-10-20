@@ -6,6 +6,7 @@ import { useAuthStore } from '../stores/auth'
 import http from '../api/http'
 import { isNativeApp } from '../auth/session'
 import { beginNativeSsoLogin, openSsoLogin } from '../services/nativeAppLinks'
+import { safeAuthRedirect } from '../utils/navigate'
 import LoginCaptcha from '../components/LoginCaptcha.vue'
 import { branding } from '../config/branding'
 
@@ -33,7 +34,7 @@ async function submit() {
       twoFactorTicket.value = result.twoFactorTicket
       return
     }
-    await router.replace(String(route.query.redirect ?? '/dashboard'))
+    await router.replace(safeAuthRedirect(route.query.redirect))
   } catch (error) {
     captchaCode.value = ''
     await captcha.value?.refresh()
@@ -47,7 +48,7 @@ async function submitTotp() {
   loading.value = true
   try {
     await auth.completeTotpLogin(twoFactorTicket.value, form.totpCode)
-    await router.replace(String(route.query.redirect ?? '/dashboard'))
+    await router.replace(safeAuthRedirect(route.query.redirect))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
@@ -58,7 +59,7 @@ async function submitTotp() {
 async function startSso() {
   ssoLoading.value = true
   const apiBaseUrl = String(import.meta.env.VITE_API_BASE_URL ?? '/api').replace(/\/$/, '')
-  const redirect = String(route.query.redirect ?? '/dashboard')
+  const redirect = safeAuthRedirect(route.query.redirect)
   const nativeState = beginNativeSsoLogin()
   try {
     if (!captchaId.value || !captchaCode.value) return

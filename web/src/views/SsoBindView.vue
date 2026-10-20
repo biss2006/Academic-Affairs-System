@@ -3,6 +3,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import http, { apiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
+import { safeAuthRedirect } from '../utils/navigate'
 
 const route = useRoute()
 const router = useRouter()
@@ -15,11 +16,6 @@ const binding = reactive({
 })
 const form = reactive({ userName: '', password: '' })
 
-function safeRedirect(value: unknown) {
-  const path = String(value ?? '')
-  return path.startsWith('/') && !path.startsWith('//') ? path : '/dashboard'
-}
-
 async function submit() {
   if (!form.userName.trim() || !form.password) {
     ElMessage.warning('请填写现有平台账号和密码。')
@@ -30,7 +26,7 @@ async function submit() {
   try {
     await auth.bindSso(String(route.query.code ?? ''), form.userName, form.password)
     ElMessage.success('账户绑定成功。')
-    await router.replace(safeRedirect(route.query.redirect))
+    await router.replace(safeAuthRedirect(route.query.redirect))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
