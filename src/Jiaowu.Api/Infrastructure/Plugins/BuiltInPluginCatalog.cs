@@ -40,7 +40,8 @@ public sealed class BuiltInPluginCatalog
             "校园服务",
             [
                 "/campus-registrations", "/campus-wallets", "/tuition",
-                "/classroom-reservations", "/classroom-repairs", "/dormitory-hygiene"
+                "/classroom-reservations", "/classroom-repairs", "/dormitory-services", "/dormitory-overview",
+                "/dormitory-buildings", "/dormitory-allocation", "/dormitory-applications", "/dormitory-hygiene-scores"
             ],
             [
                 "/api/campus-registrations", "/api/tuition",

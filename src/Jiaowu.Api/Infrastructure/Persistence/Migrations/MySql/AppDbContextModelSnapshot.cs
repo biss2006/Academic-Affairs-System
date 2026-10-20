@@ -2773,6 +2773,9 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Property<Guid?>("DormitoryApplicationId")
                         .HasColumnType("char(36)");
 
+                    b.Property<DateTime?>("EffectiveDate")
+                        .HasColumnType("date");
+
                     b.Property<Guid?>("FromBedId")
                         .HasColumnType("char(36)");
 
@@ -2802,6 +2805,8 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("FromBedId");
 
                     b.HasIndex("ToBedId");
+
+                    b.HasIndex("StudentId", "EffectiveDate");
 
                     b.HasIndex("StudentId", "OccurredAt");
 

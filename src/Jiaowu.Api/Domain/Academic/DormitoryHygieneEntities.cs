@@ -71,6 +71,7 @@ public sealed class DormitoryStayHistory : EntityBase
     public Guid? DormitoryAllocationBatchId { get; set; }
     public DormitoryAllocationBatch? DormitoryAllocationBatch { get; set; }
     public Guid OperatedByUserId { get; set; }
+    public DateOnly? EffectiveDate { get; set; }
     public DateTime OccurredAt { get; set; } = DateTime.UtcNow;
 }
 

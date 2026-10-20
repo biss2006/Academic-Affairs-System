@@ -188,8 +188,28 @@ const navigationGroups = computed<NavigationGroup[]>(() => [
         { path: '/classroom-repairs', label: '教室报修与维修' },
       ),
       ...whenVisible(
-        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'DormitoryAdmin', 'CollegeAdmin', 'Counselor', 'Student']),
-        { path: '/dormitory-hygiene', label: isStudent.value ? '我的住宿服务' : '宿舍综合服务' },
+        isStudent.value,
+        { path: '/dormitory-services', label: '我的住宿服务' },
+      ),
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'DormitoryAdmin', 'CollegeAdmin', 'Counselor']),
+        { path: '/dormitory-overview', label: '宿舍数据总览' },
+      ),
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'DormitoryAdmin', 'CollegeAdmin', 'Counselor']),
+        { path: '/dormitory-buildings', label: '楼栋与床位管理' },
+      ),
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'DormitoryAdmin']),
+        { path: '/dormitory-allocation', label: '宿舍分配与调宿' },
+      ),
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'DormitoryAdmin', 'CollegeAdmin', 'Counselor']),
+        { path: '/dormitory-applications', label: '住宿申请审批' },
+      ),
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'DormitoryAdmin', 'CollegeAdmin', 'Counselor']),
+        { path: '/dormitory-hygiene-scores', label: '宿舍卫生成绩' },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student']),

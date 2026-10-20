@@ -1621,6 +1621,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             entity.Property(x => x.Reason).HasMaxLength(500);
             entity.HasIndex(x => new { x.StudentId, x.OccurredAt });
+            entity.HasIndex(x => new { x.StudentId, x.EffectiveDate });
             entity.HasIndex(x => x.DormitoryAllocationBatchId);
             entity.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId)
                 .OnDelete(DeleteBehavior.Restrict);

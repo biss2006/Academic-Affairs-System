@@ -100,8 +100,9 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
 
     [HttpGet("batches/{id:guid}/scores")]
     [Authorize(Roles = Viewers)]
-    public async Task<ActionResult> GetScores(Guid id, string? keyword = null, DormitoryHygieneGrade? grade = null,
-        bool attentionOnly = false, int page = 1, int pageSize = 30, CancellationToken ct = default)
+    public async Task<ActionResult> GetScores(Guid id, string? keyword = null, Guid? buildingId = null, int? floor = null,
+        DormitoryHygieneGrade? grade = null, bool attentionOnly = false, int page = 1, int pageSize = 30,
+        CancellationToken ct = default)
     {
         var batch = await db.DormitoryHygieneBatches.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (batch is null) return NotFound();
@@ -119,6 +120,8 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
             UnqualifiedCount = x.Count(v => v.score.Grade == DormitoryHygieneGrade.Unqualified)
         }).FirstOrDefaultAsync(ct);
         var source = all;
+        if (buildingId.HasValue) source = source.Where(x => x.room.DormitoryBuildingId == buildingId.Value);
+        if (floor.HasValue) source = source.Where(x => x.room.Floor == floor.Value);
         if (!string.IsNullOrWhiteSpace(keyword))
         {
             keyword = keyword.Trim();
@@ -131,7 +134,8 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(x => new
             {
-                x.score.Id, x.score.DormitoryRoomId, BuildingName = x.room.DormitoryBuilding!.Name, x.room.RoomNumber,
+                x.score.Id, x.score.DormitoryRoomId, x.room.DormitoryBuildingId,
+                BuildingName = x.room.DormitoryBuilding!.Name, x.room.RoomNumber, x.room.Floor,
                 OccupantCount = x.room.Beds.Count(b => b.Occupancy != null),
                 x.score.FloorScore, x.score.BeddingScore, x.score.BelongingsScore, x.score.FacilitiesScore,
                 x.score.SafetyScore, x.score.TotalScore, x.score.Grade, x.score.Issues, x.score.Notes
@@ -164,6 +168,32 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
         var bytes = ExcelWorkbookHelper.Create("宿舍卫生成绩导入", ImportHeaders, [],
             ["每项满分 20 分，总分由系统自动计算。", "宿舍楼与房间号必须和宿舍档案完全一致。"]);
         return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Template("宿舍卫生成绩", ".xlsx", batch.Name));
+    }
+
+    [HttpGet("batches/{id:guid}/export.xlsx")]
+    [Authorize(Roles = Viewers)]
+    public async Task<IActionResult> Export(Guid id, CancellationToken ct)
+    {
+        var batch = await db.DormitoryHygieneBatches.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (batch is null) return NotFound();
+        var rooms = ApplyRoomScope(db.DormitoryRooms.AsNoTracking());
+        var data = await (from score in db.DormitoryHygieneScores.AsNoTracking()
+                          join room in rooms on score.DormitoryRoomId equals room.Id
+                          where score.DormitoryHygieneBatchId == id
+                          orderby room.DormitoryBuilding!.Code, room.RoomNumber
+                          select new
+                          {
+                              BuildingName = room.DormitoryBuilding!.Name, room.RoomNumber, room.Floor,
+                              score.FloorScore, score.BeddingScore, score.BelongingsScore,
+                              score.FacilitiesScore, score.SafetyScore, score.TotalScore,
+                              score.Grade, score.Issues, score.Notes
+                          }).ToListAsync(ct);
+        string[] headers = ["宿舍楼", "房间号", "楼层", .. ImportHeaders.Skip(2), "总分", "等级"];
+        var rows = data.Select(x => (IReadOnlyList<object?>)
+            [x.BuildingName, x.RoomNumber, x.Floor, x.FloorScore, x.BeddingScore, x.BelongingsScore,
+             x.FacilitiesScore, x.SafetyScore, x.Issues, x.Notes, x.TotalScore, GradeName(x.Grade)]).ToList();
+        var bytes = ExcelWorkbookHelper.Create("宿舍卫生成绩", headers, rows);
+        return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Export("宿舍卫生成绩", ".xlsx", batch.Name));
     }
 
     [HttpPost("batches/{id:guid}/import")]
@@ -223,24 +253,62 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
         var room = await db.DormitoryOccupancies.AsNoTracking().Where(x => x.StudentId == studentId)
             .Select(x => new
             {
+                DormitoryBedId = x.DormitoryBedId,
                 DormitoryRoomId = x.DormitoryBed!.DormitoryRoomId,
                 BuildingName = x.DormitoryBed.DormitoryRoom!.DormitoryBuilding!.Name,
                 x.DormitoryBed.DormitoryRoom.RoomNumber,
                 x.DormitoryBed.BedNumber,
+                x.CheckInDate,
                 Capacity = x.DormitoryBed.DormitoryRoom.Beds.Count(b => b.IsEnabled),
                 OccupantCount = x.DormitoryBed.DormitoryRoom.Beds.Count(b => b.Occupancy != null)
             }).FirstOrDefaultAsync(ct);
-        if (room is null) return Ok(new { Room = (object?)null, Scores = Array.Empty<object>() });
-        var scores = await db.DormitoryHygieneScores.AsNoTracking()
-            .Where(x => x.DormitoryRoomId == room.DormitoryRoomId && x.DormitoryHygieneBatch!.Status == DormitoryHygieneBatchStatus.Published)
-            .OrderByDescending(x => x.DormitoryHygieneBatch!.InspectionDate)
+        var histories = await db.DormitoryStayHistories.AsNoTracking()
+            .Include(x => x.ToBed)!.ThenInclude(x => x!.DormitoryRoom)!.ThenInclude(x => x!.DormitoryBuilding)
+            .Where(x => x.StudentId == studentId)
+            .OrderBy(x => x.EffectiveDate).ThenBy(x => x.OccurredAt).ToListAsync(ct);
+        var stays = new List<StudentStayWindow>();
+        StudentStayWindow? openStay = null;
+        foreach (var history in histories)
+        {
+            var effectiveDate = history.EffectiveDate ?? DateOnly.FromDateTime(history.OccurredAt);
+            if (openStay is not null)
+            {
+                openStay.EndDate = effectiveDate;
+                openStay = null;
+            }
+            if (history.Action is DormitoryStayAction.CheckIn or DormitoryStayAction.Transfer && history.ToBed?.DormitoryRoom is not null)
+            {
+                openStay = new StudentStayWindow(history.ToBedId!.Value, history.ToBed.DormitoryRoomId,
+                    history.ToBed.DormitoryRoom.DormitoryBuilding!.Name, history.ToBed.DormitoryRoom.RoomNumber,
+                    history.ToBed.BedNumber, effectiveDate);
+                stays.Add(openStay);
+            }
+        }
+        if (room is not null && (openStay is null || openStay.BedId != room.DormitoryBedId))
+            stays.Add(new StudentStayWindow(room.DormitoryBedId, room.DormitoryRoomId, room.BuildingName,
+                room.RoomNumber, room.BedNumber, room.CheckInDate));
+        if (stays.Count == 0) return Ok(new { Room = room, Scores = Array.Empty<object>() });
+        var roomIds = stays.Select(x => x.RoomId).Distinct().ToArray();
+        var scoreRows = await db.DormitoryHygieneScores.AsNoTracking()
+            .Where(x => roomIds.Contains(x.DormitoryRoomId) && x.DormitoryHygieneBatch!.Status == DormitoryHygieneBatchStatus.Published)
             .Select(x => new
             {
                 x.Id, x.DormitoryHygieneBatchId, BatchName = x.DormitoryHygieneBatch!.Name,
                 x.DormitoryHygieneBatch.InspectionDate, x.DormitoryHygieneBatch.Inspector,
+                x.DormitoryRoomId,
                 x.FloorScore, x.BeddingScore, x.BelongingsScore, x.FacilitiesScore,
                 x.SafetyScore, x.TotalScore, x.Grade, x.Issues, x.Notes
             }).ToListAsync(ct);
+        var scores = scoreRows.Select(score => new { Score = score, Stay = stays.FirstOrDefault(stay => stay.RoomId == score.DormitoryRoomId &&
+                score.InspectionDate >= stay.StartDate && (!stay.EndDate.HasValue || score.InspectionDate < stay.EndDate.Value)) })
+            .Where(x => x.Stay is not null).OrderByDescending(x => x.Score.InspectionDate)
+            .Select(x => new
+            {
+                x.Score.Id, x.Score.DormitoryHygieneBatchId, x.Score.BatchName, x.Score.InspectionDate, x.Score.Inspector,
+                BuildingName = x.Stay!.BuildingName, x.Stay.RoomNumber, x.Stay.BedNumber,
+                x.Score.FloorScore, x.Score.BeddingScore, x.Score.BelongingsScore, x.Score.FacilitiesScore,
+                x.Score.SafetyScore, x.Score.TotalScore, x.Score.Grade, x.Score.Issues, x.Score.Notes
+            }).ToList();
         return Ok(new { Room = room, Scores = scores });
     }
 
@@ -291,6 +359,8 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
 
     private static DormitoryHygieneGrade GradeFor(decimal score) => score switch
     { >= 90 => DormitoryHygieneGrade.Excellent, >= 80 => DormitoryHygieneGrade.Good, >= 60 => DormitoryHygieneGrade.Qualified, _ => DormitoryHygieneGrade.Unqualified };
+    private static string GradeName(DormitoryHygieneGrade grade) => grade switch
+    { DormitoryHygieneGrade.Excellent => "优秀", DormitoryHygieneGrade.Good => "良好", DormitoryHygieneGrade.Qualified => "合格", _ => "不合格" };
     private static decimal ParseScore(string value, string field, int row, List<string> errors)
     {
         if (decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var score) && score is >= 0 and <= 20) return score;
@@ -301,6 +371,18 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
     private ActionResult ValidationProblem(string detail) => BadRequest(new ValidationProblemDetails { Detail = detail });
     private ActionResult ImportValidationProblem(IReadOnlyList<string> errors) => BadRequest(new ValidationProblemDetails
     { Detail = string.Join("；", errors.Take(20)) + (errors.Count > 20 ? $"；另有 {errors.Count - 20} 项错误" : string.Empty) });
+
+    private sealed class StudentStayWindow(Guid bedId, Guid roomId, string buildingName, string roomNumber,
+        string bedNumber, DateOnly startDate)
+    {
+        public Guid BedId { get; } = bedId;
+        public Guid RoomId { get; } = roomId;
+        public string BuildingName { get; } = buildingName;
+        public string RoomNumber { get; } = roomNumber;
+        public string BedNumber { get; } = bedNumber;
+        public DateOnly StartDate { get; } = startDate;
+        public DateOnly? EndDate { get; set; }
+    }
 }
 
 public sealed record CreateDormitoryHygieneBatchRequest(string Name, DateOnly InspectionDate, string? Inspector);

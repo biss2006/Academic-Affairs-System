@@ -1,10 +1,12 @@
 using System.Text.Json;
+using ClosedXML.Excel;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -88,6 +90,38 @@ public sealed class DormitoryServicesControllerTests
         Assert.Equal(DormitoryApplicationStatus.Approved,
             (await fixture.Db.DormitoryApplications.SingleAsync()).Status);
         Assert.Equal(DormitoryStayAction.Checkout, (await fixture.Db.DormitoryStayHistories.SingleAsync()).Action);
+    }
+
+    [Fact]
+    public async Task ExcelImport_MergesRoomBedAndAssignsStudent_AndExportReturnsWorkbook()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var controller = new DormitoryServicesController(fixture.Db, fixture.ManagerScope);
+        using var workbook = new XLWorkbook();
+        var sheet = workbook.Worksheets.Add("宿舍基础数据");
+        string[] headers = ["楼栋编码", "楼栋名称", "校区编码", "楼层数", "楼栋住宿性别", "楼栋状态",
+            "房间号", "所在楼层", "房间住宿性别", "房间状态", "床位号", "床位状态", "入住学生学号", "入住日期", "备注"];
+        for (var column = 0; column < headers.Length; column++) sheet.Cell(1, column + 1).Value = headers[column];
+        object[] values = ["MY", "梅园", "", 6, "男生", "启用", "103", 1, "男生", "启用", "1", "启用",
+            fixture.UnassignedStudent.StudentNumber, "2026-10-20", "批量导入"];
+        for (var column = 0; column < values.Length; column++) sheet.Cell(2, column + 1).Value = values[column].ToString();
+        await using var stream = new MemoryStream();
+        workbook.SaveAs(stream); stream.Position = 0;
+        var file = new FormFile(stream, 0, stream.Length, "file", "宿舍导入.xlsx");
+
+        Assert.IsType<OkObjectResult>(await controller.ImportExcel(file, CancellationToken.None));
+        fixture.Db.ChangeTracker.Clear();
+        var occupancy = await fixture.Db.DormitoryOccupancies.Include(x => x.DormitoryBed)!.ThenInclude(x => x!.DormitoryRoom)
+            .SingleAsync(x => x.StudentId == fixture.UnassignedStudent.Id);
+        Assert.Equal("103", occupancy.DormitoryBed!.DormitoryRoom!.RoomNumber);
+        Assert.Equal("1", occupancy.DormitoryBed.BedNumber);
+        Assert.Equal(new DateOnly(2026, 10, 20), occupancy.CheckInDate);
+
+        var export = Assert.IsType<FileContentResult>(await controller.ExportExcel(CancellationToken.None));
+        Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", export.ContentType);
+        using var exported = new XLWorkbook(new MemoryStream(export.FileContents));
+        Assert.Equal("宿舍基础数据", exported.Worksheet(1).Name);
+        Assert.True(exported.Worksheet(1).RowsUsed().Count() >= 5);
     }
 
     private sealed class Fixture : IAsyncDisposable
