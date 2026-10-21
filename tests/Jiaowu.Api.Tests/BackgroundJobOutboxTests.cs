@@ -1,5 +1,9 @@
+using System.Text.Json;
+using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
+using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Domain.System;
+using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.BackgroundJobs;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -261,5 +265,86 @@ public sealed class BackgroundJobOutboxTests
             await provider.DisposeAsync();
             File.Delete(databasePath);
         }
+    }
+
+    [Fact]
+    public async Task Runner_processes_dormitory_allocation_preview_job()
+    {
+        var databasePath = Path.Combine(Path.GetTempPath(), $"jiaowu-dorm-job-{Guid.NewGuid():N}.sqlite");
+        var managerId = Guid.NewGuid();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDbContext<AppDbContext>(options => options.UseSqlite($"Data Source={databasePath};Pooling=False"));
+        services.AddSingleton<ICurrentUserDataScope>(new FixedScope(managerId));
+        services.AddSingleton(new BackgroundJobOptions());
+        services.AddSingleton<InMemoryBackgroundJobTransport>();
+        services.AddSingleton<IBackgroundJobTransport>(provider => provider.GetRequiredService<InMemoryBackgroundJobTransport>());
+        services.AddSingleton<BackgroundJobTelemetry>();
+        services.AddSingleton<BackgroundJobRunner>();
+        var provider = services.BuildServiceProvider();
+
+        try
+        {
+            BackgroundJobEnvelope envelope;
+            Guid batchId;
+            Guid expectedBedId;
+            await using (var serviceScope = provider.CreateAsyncScope())
+            {
+                var db = serviceScope.ServiceProvider.GetRequiredService<AppDbContext>();
+                await db.Database.EnsureCreatedAsync();
+                var manager = new ApplicationUser { Id = managerId, UserName = "dorm-job-admin", DisplayName = "宿管" };
+                var college = new College { Code = "DJ", Name = "后台任务学院" };
+                var major = new Major { Code = "DJM", Name = "后台任务专业", CollegeId = college.Id, DegreeType = "工学" };
+                var classRoom = new AdministrativeClass { Code = "DJ2026", Name = "后台任务班", MajorId = major.Id, Grade = 2026 };
+                var student = new Student { StudentNumber = "DJ2026001", Name = "待分配学生", Gender = Gender.Male,
+                    AdministrativeClassId = classRoom.Id, EnrollmentYear = 2026, EnrollmentDate = new DateOnly(2026, 9, 1) };
+                var building = new DormitoryBuilding { Code = "DJ", Name = "任务宿舍", FloorCount = 6, GenderPolicy = DormitoryGenderPolicy.Male };
+                var room = new DormitoryRoom { DormitoryBuildingId = building.Id, RoomNumber = "101", Floor = 1 };
+                var bed = new DormitoryBed { DormitoryRoomId = room.Id, BedNumber = "1" };
+                var batch = new DormitoryAllocationBatch
+                {
+                    Name = "自动分配测试", Mode = DormitoryAllocationMode.Automatic,
+                    Status = DormitoryAllocationBatchStatus.Queued, RequestedCount = 1,
+                    CreatedByUserId = manager.Id,
+                    RequestPayload = JsonSerializer.Serialize(new DormitoryAllocationJobPayload([student.Id], []))
+                };
+                var outbox = BackgroundJobOutboxMessage.Create(BackgroundJobKind.DormitoryAutomaticAllocation, batch.Id);
+                outbox.State = BackgroundJobOutboxState.Published;
+                db.AddRange(manager, college);
+                await db.SaveChangesAsync();
+                db.AddRange(major, building);
+                await db.SaveChangesAsync();
+                db.AddRange(classRoom, room);
+                await db.SaveChangesAsync();
+                db.AddRange(student, bed, batch, outbox);
+                await db.SaveChangesAsync();
+                batchId = batch.Id;
+                expectedBedId = bed.Id;
+                envelope = new BackgroundJobEnvelope(outbox.Id, outbox.JobKind, outbox.JobId);
+            }
+
+            var outcome = await provider.GetRequiredService<BackgroundJobRunner>()
+                .RunAsync(envelope, CancellationToken.None);
+
+            Assert.Equal(BackgroundJobRunOutcome.Completed, outcome.Outcome);
+            await using var assertScope = provider.CreateAsyncScope();
+            var assertDb = assertScope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var persistedBatch = await assertDb.DormitoryAllocationBatches.SingleAsync(x => x.Id == batchId);
+            Assert.Equal(DormitoryAllocationBatchStatus.PreviewReady, persistedBatch.Status);
+            Assert.Contains(expectedBedId.ToString(), persistedBatch.ResultPayload);
+            Assert.Equal(BackgroundJobOutboxState.Completed,
+                (await assertDb.BackgroundJobOutboxMessages.SingleAsync()).State);
+        }
+        finally
+        {
+            await provider.DisposeAsync();
+            File.Delete(databasePath);
+        }
+    }
+
+    private sealed class FixedScope(Guid userId) : ICurrentUserDataScope
+    {
+        public CurrentUserScope Current { get; } = new(userId, "宿管", null, DataScope.All,
+            new HashSet<string>([SystemRoles.DormitoryAdmin]));
     }
 }

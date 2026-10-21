@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { nativePlaceRows } from '../data/nativePlaces.generated'
+import { computed, onMounted, ref, watch } from 'vue'
+import { loadNativePlaceRows } from '../data/nativePlaceData'
 
 const model = defineModel<string>({ default: '' })
 defineProps<{ disabled?: boolean }>()
@@ -12,18 +12,11 @@ type Place = {
   name: string
 }
 
-const places = nativePlaceRows.map(([id, pid, deep, name]) => ({ id, pid, deep, name }))
-const placesById = new Map<number, Place>(places.map((place) => [place.id, place]))
-const childrenByParent = new Map<number, Place[]>()
-
-for (const place of places) {
-  const children = childrenByParent.get(place.pid) ?? []
-  children.push(place)
-  childrenByParent.set(place.pid, children)
-}
-for (const children of childrenByParent.values()) {
-  children.sort((left, right) => left.name.localeCompare(right.name, 'zh-CN'))
-}
+const loading = ref(true)
+const loadError = ref('')
+const places = ref<Place[]>([])
+const placesById = ref(new Map<number, Place>())
+const childrenByParent = ref(new Map<number, Place[]>())
 
 const selectedIds = ref<number[]>([])
 const syncing = ref(false)
@@ -31,9 +24,9 @@ const levelLabels = ['省份', '城市', '区县', '乡镇']
 
 function optionsFor(level: number) {
   return computed(() => {
-    if (level === 0) return childrenByParent.get(0) ?? []
+    if (level === 0) return childrenByParent.value.get(0) ?? []
     const parentId = selectedIds.value[level - 1]
-    return parentId ? (childrenByParent.get(parentId) ?? []) : []
+    return parentId ? (childrenByParent.value.get(parentId) ?? []) : []
   })
 }
 
@@ -44,24 +37,24 @@ const townOptions = optionsFor(3)
 
 function pathFor(place: Place) {
   const path = [place]
-  let parent = placesById.get(place.pid)
+  let parent = placesById.value.get(place.pid)
   while (parent) {
     path.unshift(parent)
-    parent = placesById.get(parent.pid)
+    parent = placesById.value.get(parent.pid)
   }
   return path
 }
 
 function selectedName() {
   return selectedIds.value
-    .map((id) => placesById.get(id)?.name)
+    .map((id) => placesById.value.get(id)?.name)
     .filter((name): name is string => Boolean(name))
     .join(' / ')
 }
 
 function syncFromModel(value: string) {
   const normalized = value.trim()
-  const matched = places.find((place) =>
+  const matched = places.value.find((place) =>
     pathFor(place).map((item) => item.name).join(' / ') === normalized,
   )
   selectedIds.value = matched ? pathFor(matched).map((place) => place.id) : []
@@ -81,11 +74,36 @@ watch(model, (value) => {
     syncing.value = false
   }
 }, { immediate: true })
+
+onMounted(async () => {
+  try {
+    const rows = await loadNativePlaceRows()
+    const loadedPlaces = rows.map(([id, pid, deep, name]) => ({ id, pid, deep, name }))
+    const loadedById = new Map<number, Place>(loadedPlaces.map((place) => [place.id, place]))
+    const loadedChildren = new Map<number, Place[]>()
+    for (const place of loadedPlaces) {
+      const children = loadedChildren.get(place.pid) ?? []
+      children.push(place)
+      loadedChildren.set(place.pid, children)
+    }
+    for (const children of loadedChildren.values()) {
+      children.sort((left, right) => left.name.localeCompare(right.name, 'zh-CN'))
+    }
+    places.value = loadedPlaces
+    placesById.value = loadedById
+    childrenByParent.value = loadedChildren
+    syncFromModel(model.value)
+  } catch {
+    loadError.value = '籍贯数据加载失败'
+  } finally {
+    loading.value = false
+  }
+})
 </script>
 
 <template>
   <div class="native-place-cascader">
-    <el-select :model-value="selectedIds[0]" :placeholder="levelLabels[0]" filterable clearable :disabled="disabled" @update:model-value="(value) => changeLevel(0, value)">
+    <el-select :model-value="selectedIds[0]" :placeholder="levelLabels[0]" filterable clearable :loading="loading" :no-data-text="loadError || '无数据'" :disabled="disabled || loading" @update:model-value="(value) => changeLevel(0, value)">
       <el-option v-for="option in provinceOptions" :key="option.id" :label="option.name" :value="option.id" />
     </el-select>
     <el-select :model-value="selectedIds[1]" :placeholder="levelLabels[1]" filterable clearable :disabled="disabled || !selectedIds[0]" @update:model-value="(value) => changeLevel(1, value)">

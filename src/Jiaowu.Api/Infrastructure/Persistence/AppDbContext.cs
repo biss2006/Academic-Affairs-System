@@ -1625,7 +1625,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<DormitoryAllocationBatch>(entity =>
         {
             entity.Property(x => x.Name).HasMaxLength(150);
+            entity.Property(x => x.RequestPayload).HasColumnType("longtext");
+            entity.Property(x => x.ResultPayload).HasColumnType("longtext");
+            entity.Property(x => x.ErrorMessage).HasMaxLength(2000);
             entity.HasIndex(x => x.CreatedAt);
+            entity.HasIndex(x => new { x.Status, x.CreatedAt });
             entity.HasOne(x => x.CreatedByUser).WithMany().HasForeignKey(x => x.CreatedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
         });

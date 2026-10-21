@@ -51,10 +51,15 @@ public sealed class DormitoryAllocationBatch : EntityBase
 {
     public required string Name { get; set; }
     public DormitoryAllocationMode Mode { get; set; }
+    public DormitoryAllocationBatchStatus Status { get; set; } = DormitoryAllocationBatchStatus.Committed;
     public int RequestedCount { get; set; }
     public int AssignedCount { get; set; }
     public Guid CreatedByUserId { get; set; }
     public ApplicationUser? CreatedByUser { get; set; }
+    public string? RequestPayload { get; set; }
+    public string? ResultPayload { get; set; }
+    public string? ErrorMessage { get; set; }
+    public DateTime? CompletedAt { get; set; }
 }
 
 public sealed class DormitoryStayHistory : EntityBase
@@ -127,6 +132,7 @@ public sealed class DormitoryHygieneScore : EntityBase
 
 public enum DormitoryGenderPolicy { Any = 0, Male = 1, Female = 2 }
 public enum DormitoryAllocationMode { Manual = 1, Automatic = 2 }
+public enum DormitoryAllocationBatchStatus { Queued = 1, Running = 2, PreviewReady = 3, Committed = 4, Failed = 5 }
 public enum DormitoryStayAction { CheckIn = 1, Transfer = 2, Checkout = 3 }
 public enum DormitoryApplicationType { Transfer = 1, Checkout = 2 }
 public enum DormitoryApplicationStatus { Submitted = 1, CounselorApproved = 2, Approved = 3, Rejected = 4, Cancelled = 5 }

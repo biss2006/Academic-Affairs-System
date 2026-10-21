@@ -3,6 +3,7 @@ using ClosedXML.Excel;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
+using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
@@ -20,12 +21,62 @@ public sealed class DormitoryServicesControllerTests
         await using var fixture = await Fixture.CreateAsync();
         var controller = new DormitoryServicesController(fixture.Db, fixture.ManagerScope);
 
-        var result = Assert.IsType<OkObjectResult>(await controller.PreviewAllocation(
-            new DormitoryAllocationPreviewRequest([fixture.UnassignedStudent.Id], []), CancellationToken.None));
-        var json = JsonSerializer.Serialize(result.Value);
+        var result = await controller.BuildAutomaticAssignments(
+            [fixture.UnassignedStudent.Id], [], CancellationToken.None);
+        var json = JsonSerializer.Serialize(result);
 
         Assert.Contains(fixture.SameMajorVacantBed.Id.ToString(), json);
         Assert.Contains("\"RoomNumber\":\"101\"", json);
+    }
+
+    [Fact]
+    public async Task AutomaticPreview_QueuesDurableBackgroundJob()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var controller = new DormitoryServicesController(fixture.Db, fixture.ManagerScope);
+
+        var result = Assert.IsType<AcceptedResult>(await controller.PreviewAllocation(
+            new DormitoryAllocationPreviewRequest([fixture.UnassignedStudent.Id], []), CancellationToken.None));
+
+        var batch = await fixture.Db.DormitoryAllocationBatches.SingleAsync();
+        var outbox = await fixture.Db.BackgroundJobOutboxMessages.SingleAsync();
+        Assert.Equal(DormitoryAllocationBatchStatus.Queued, batch.Status);
+        Assert.Equal(BackgroundJobKind.DormitoryAutomaticAllocation, outbox.JobKind);
+        Assert.Equal(batch.Id, outbox.JobId);
+        Assert.Contains(fixture.UnassignedStudent.Id.ToString(), batch.RequestPayload);
+        Assert.NotNull(result.Value);
+
+        var preview = await controller.BuildAutomaticAssignments(
+            [fixture.UnassignedStudent.Id], [], CancellationToken.None);
+        batch.Status = DormitoryAllocationBatchStatus.PreviewReady;
+        batch.ResultPayload = JsonSerializer.Serialize(preview);
+        await fixture.Db.SaveChangesAsync();
+        var status = Assert.IsType<OkObjectResult>(await controller.GetAllocationJob(
+            batch.Id, CancellationToken.None));
+        Assert.Contains(fixture.SameMajorVacantBed.Id.ToString(), JsonSerializer.Serialize(status.Value));
+    }
+
+    [Fact]
+    public async Task UnassignedStudents_UsesRequestedServerPage()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        for (var index = 10; index < 21; index++)
+            fixture.Db.Add(new Student
+            {
+                StudentNumber = $"2026000{index}", Name = $"待分配 {index}", Gender = Gender.Male,
+                AdministrativeClassId = fixture.UnassignedStudent.AdministrativeClassId,
+                EnrollmentYear = 2026, EnrollmentDate = new DateOnly(2026, 9, 1)
+            });
+        await fixture.Db.SaveChangesAsync();
+        var controller = new DormitoryServicesController(fixture.Db, fixture.ManagerScope);
+
+        var result = Assert.IsType<OkObjectResult>(await controller.GetUnassignedStudents(
+            page: 2, pageSize: 10, ct: CancellationToken.None));
+        using var json = JsonDocument.Parse(JsonSerializer.Serialize(result.Value));
+
+        Assert.Equal(12, json.RootElement.GetProperty("Total").GetInt32());
+        Assert.Equal(2, json.RootElement.GetProperty("Page").GetInt32());
+        Assert.Equal(2, json.RootElement.GetProperty("Items").GetArrayLength());
     }
 
     [Fact]

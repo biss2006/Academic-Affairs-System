@@ -19,6 +19,7 @@ public sealed class BackgroundJobOptions
     public int CourseGradeStatisticsRefreshConcurrency { get; set; } = 1;
     public int GraduationAuditCalculationConcurrency { get; set; } = 1;
     public int DegreeAwardCalculationConcurrency { get; set; } = 1;
+    public int DormitoryAutomaticAllocationConcurrency { get; set; } = 1;
     public string Exchange { get; set; } = "jiaowu.background-jobs";
     public string QueuePrefix { get; set; } = "jiaowu.background-jobs";
     public bool UseQuorumQueues { get; set; } = true;
@@ -42,6 +43,7 @@ public sealed class BackgroundJobOptions
             CourseGradeStatisticsRefreshConcurrency,
         BackgroundJobKind.GraduationAuditCalculation => GraduationAuditCalculationConcurrency,
         BackgroundJobKind.DegreeAwardCalculation => DegreeAwardCalculationConcurrency,
+        BackgroundJobKind.DormitoryAutomaticAllocation => DormitoryAutomaticAllocationConcurrency,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 }

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Diagnostics;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.System;
@@ -116,6 +117,10 @@ public sealed class BackgroundJobRunner(
                     await ProcessDegreeAwardCalculationAsync(
                         scope.ServiceProvider, message.JobId, cancellationToken);
                     break;
+                case BackgroundJobKind.DormitoryAutomaticAllocation:
+                    await ProcessDormitoryAutomaticAllocationAsync(
+                        scope.ServiceProvider, message.JobId, cancellationToken);
+                    break;
                 default:
                     throw new InvalidOperationException(
                         $"Unsupported background job kind '{message.JobKind}'.");
@@ -195,6 +200,35 @@ public sealed class BackgroundJobRunner(
         await db.DegreeAwardBatches.Where(x => x.Id == batchId)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(x => x.CalculationStatus, AuditCalculationStatus.Succeeded), token);
+    }
+
+    private static async Task ProcessDormitoryAutomaticAllocationAsync(
+        IServiceProvider services, Guid batchId, CancellationToken token)
+    {
+        var db = services.GetRequiredService<AppDbContext>();
+        var batch = await db.DormitoryAllocationBatches.FirstOrDefaultAsync(x => x.Id == batchId, token);
+        if (batch is null || batch.Status is DormitoryAllocationBatchStatus.PreviewReady or DormitoryAllocationBatchStatus.Committed)
+            return;
+        batch.Status = DormitoryAllocationBatchStatus.Running;
+        batch.ErrorMessage = null;
+        await db.SaveChangesAsync(token);
+        var payload = JsonSerializer.Deserialize<DormitoryAllocationJobPayload>(batch.RequestPayload ?? "")
+            ?? throw new InvalidDataException("宿舍自动分配任务参数无效。");
+        var controller = new DormitoryServicesController(
+            db, services.GetRequiredService<ICurrentUserDataScope>());
+        var result = await controller.BuildAutomaticAssignments(payload.StudentIds, payload.BuildingIds, token);
+        batch.CompletedAt = DateTime.UtcNow;
+        if (result.Error is not null)
+        {
+            batch.Status = DormitoryAllocationBatchStatus.Failed;
+            batch.ErrorMessage = result.Error;
+        }
+        else
+        {
+            batch.Status = DormitoryAllocationBatchStatus.PreviewReady;
+            batch.ResultPayload = JsonSerializer.Serialize(result);
+        }
+        await db.SaveChangesAsync(token);
     }
 
     private async Task<(
@@ -380,6 +414,15 @@ public sealed class BackgroundJobRunner(
                     .ExecuteUpdateAsync(setters => setters
                         .SetProperty(x => x.CalculationStatus, AuditCalculationStatus.Failed)
                         .SetProperty(x => x.CalculationError, error), cancellationToken);
+                break;
+            case BackgroundJobKind.DormitoryAutomaticAllocation:
+                await db.DormitoryAllocationBatches.Where(x => x.Id == message.JobId &&
+                        x.Status != DormitoryAllocationBatchStatus.PreviewReady &&
+                        x.Status != DormitoryAllocationBatchStatus.Committed)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(x => x.Status, DormitoryAllocationBatchStatus.Failed)
+                        .SetProperty(x => x.ErrorMessage, error)
+                        .SetProperty(x => x.CompletedAt, completedAt), cancellationToken);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(

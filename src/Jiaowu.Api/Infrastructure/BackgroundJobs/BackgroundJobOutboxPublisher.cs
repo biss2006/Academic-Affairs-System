@@ -139,6 +139,16 @@ public sealed class BackgroundJobOutboxPublisher(
                     message.JobId == x.Id))
             .Select(x => x.Id)
             .ToListAsync(cancellationToken);
+        var dormitoryAllocationJobs = await db.DormitoryAllocationBatches.AsNoTracking()
+            .Where(x =>
+                (x.Status == DormitoryAllocationBatchStatus.Queued ||
+                 x.Status == DormitoryAllocationBatchStatus.Running) &&
+                x.Mode == DormitoryAllocationMode.Automatic &&
+                !db.BackgroundJobOutboxMessages.Any(message =>
+                    message.JobKind == BackgroundJobKind.DormitoryAutomaticAllocation &&
+                    message.JobId == x.Id))
+            .Select(x => x.Id)
+            .ToListAsync(cancellationToken);
 
         var missingKeys = automaticJobs
             .Select(id => (BackgroundJobKind.AutomaticSchedule, id))
@@ -154,6 +164,8 @@ public sealed class BackgroundJobOutboxPublisher(
                 (BackgroundJobKind.ExamPublish, id)))
             .Concat(gradeStatisticsJobs.Select(id =>
                 (BackgroundJobKind.CourseGradeStatisticsRefresh, id)))
+            .Concat(dormitoryAllocationJobs.Select(id =>
+                (BackgroundJobKind.DormitoryAutomaticAllocation, id)))
             .ToList();
         foreach (var (kind, jobId) in missingKeys)
         {

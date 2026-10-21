@@ -7,7 +7,7 @@ const nativePlace = defineModel<string>('nativePlace', { default: '' })
 const props = defineProps<{ linked?: boolean; disabled?: boolean }>()
 
 const candidates = ref<string[]>([])
-const suggestedPostcode = computed(() => props.linked === false ? undefined : postcodeForNativePlace(nativePlace.value))
+const suggestedPostcode = ref<string>()
 const lockedPrefix = computed(() => suggestedPostcode.value?.slice(0, 4) ?? '')
 const suffix = computed({
   get: () => lockedPrefix.value && postcode.value.startsWith(lockedPrefix.value) ? postcode.value.slice(4, 6) : '',
@@ -27,14 +27,31 @@ function selectCandidate(value: string) {
   candidates.value = []
 }
 
-watch(suggestedPostcode, (suggested) => {
-  if (!suggested || props.linked === false) return
-  if (!postcode.value.startsWith(suggested.slice(0, 4))) postcode.value = suggested
+let suggestionRequest = 0
+watch([nativePlace, () => props.linked], async ([place, linked]) => {
+  const request = ++suggestionRequest
+  let suggested: string | undefined
+  try {
+    suggested = linked === false ? undefined : await postcodeForNativePlace(place)
+  } catch {
+    suggested = undefined
+  }
+  if (request !== suggestionRequest) return
+  suggestedPostcode.value = suggested
+  if (suggested && !postcode.value.startsWith(suggested.slice(0, 4))) postcode.value = suggested
 }, { immediate: true })
 
-watch(postcode, (value) => {
+let candidatesRequest = 0
+watch(postcode, async (value) => {
+  const request = ++candidatesRequest
   if (props.linked === false || nativePlace.value || lockedPrefix.value) return
-  const matches = nativePlaceCandidatesForPostcode(value)
+  let matches: string[]
+  try {
+    matches = await nativePlaceCandidatesForPostcode(value)
+  } catch {
+    matches = []
+  }
+  if (request !== candidatesRequest || nativePlace.value || postcode.value !== value) return
   candidates.value = matches
   if (matches.length === 1) selectCandidate(matches[0])
 })

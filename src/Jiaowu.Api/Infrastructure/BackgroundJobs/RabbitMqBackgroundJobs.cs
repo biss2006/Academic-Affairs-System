@@ -322,7 +322,8 @@ internal static class RabbitMqBackgroundJobTopology
         BackgroundJobKind.ExamPublish,
         BackgroundJobKind.CourseGradeStatisticsRefresh,
         BackgroundJobKind.GraduationAuditCalculation,
-        BackgroundJobKind.DegreeAwardCalculation
+        BackgroundJobKind.DegreeAwardCalculation,
+        BackgroundJobKind.DormitoryAutomaticAllocation
     ];
 
     public static async Task<IConnection> CreateConnectionAsync(
@@ -424,6 +425,7 @@ internal static class RabbitMqBackgroundJobTopology
         BackgroundJobKind.CourseGradeStatisticsRefresh => "grade-statistics.refresh",
         BackgroundJobKind.GraduationAuditCalculation => "graduation-audit.calculate",
         BackgroundJobKind.DegreeAwardCalculation => "degree-award.calculate",
+        BackgroundJobKind.DormitoryAutomaticAllocation => "dormitory.allocate",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 

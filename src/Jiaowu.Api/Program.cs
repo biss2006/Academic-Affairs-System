@@ -267,6 +267,7 @@ if (backgroundJobOptions.PollIntervalMilliseconds is < 100 or > 30000 ||
     backgroundJobOptions.CourseGradeStatisticsRefreshConcurrency is < 1 or > 16 ||
     backgroundJobOptions.GraduationAuditCalculationConcurrency is < 1 or > 16 ||
     backgroundJobOptions.DegreeAwardCalculationConcurrency is < 1 or > 16 ||
+    backgroundJobOptions.DormitoryAutomaticAllocationConcurrency is < 1 or > 16 ||
     backgroundJobOptions.ProcessingAttemptLimit is < 1 or > 100 ||
     backgroundJobOptions.MaintenanceIntervalSeconds is < 10 or > 3600 ||
     backgroundJobOptions.CompletedRetentionDays is < 1 or > 3650 ||
