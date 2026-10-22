@@ -392,6 +392,12 @@ const router = createRouter({
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'PhysicalEducationAdmin', 'CollegeAdmin', 'Counselor', 'Student'], pluginId: 'mingxu.physical-fitness' },
         },
         {
+          path: 'comprehensive-assessments',
+          name: 'comprehensive-assessments',
+          component: () => import('../views/ComprehensiveAssessmentsView.vue'),
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'StudentAffairsAdmin', 'CollegeAdmin', 'Counselor', 'Leader', 'Student'], pluginId: 'mingxu.comprehensive-assessment' },
+        },
+        {
           path: 'exams',
           name: 'exams',
           component: () => import('../views/ExamsView.vue'),

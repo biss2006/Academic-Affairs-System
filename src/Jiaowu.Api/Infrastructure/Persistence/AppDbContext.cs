@@ -126,6 +126,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<DormitoryHygieneCalculation> DormitoryHygieneCalculations => Set<DormitoryHygieneCalculation>();
     public DbSet<DormitoryHygieneCalculationBatch> DormitoryHygieneCalculationBatches => Set<DormitoryHygieneCalculationBatch>();
     public DbSet<DormitoryHygieneStudentSummary> DormitoryHygieneStudentSummaries => Set<DormitoryHygieneStudentSummary>();
+    public DbSet<ComprehensiveAssessmentScheme> ComprehensiveAssessmentSchemes => Set<ComprehensiveAssessmentScheme>();
+    public DbSet<ComprehensiveAssessmentDimension> ComprehensiveAssessmentDimensions => Set<ComprehensiveAssessmentDimension>();
+    public DbSet<ComprehensiveAssessmentRule> ComprehensiveAssessmentRules => Set<ComprehensiveAssessmentRule>();
+    public DbSet<ComprehensiveAssessmentBatch> ComprehensiveAssessmentBatches => Set<ComprehensiveAssessmentBatch>();
+    public DbSet<ComprehensiveAssessmentDeclaration> ComprehensiveAssessmentDeclarations => Set<ComprehensiveAssessmentDeclaration>();
+    public DbSet<ComprehensiveAssessmentResult> ComprehensiveAssessmentResults => Set<ComprehensiveAssessmentResult>();
+    public DbSet<ComprehensiveAssessmentResultDetail> ComprehensiveAssessmentResultDetails => Set<ComprehensiveAssessmentResultDetail>();
+    public DbSet<ComprehensiveAssessmentAppeal> ComprehensiveAssessmentAppeals => Set<ComprehensiveAssessmentAppeal>();
+    public DbSet<ComprehensiveAssessmentPublication> ComprehensiveAssessmentPublications => Set<ComprehensiveAssessmentPublication>();
     public DbSet<AttendanceSheet> AttendanceSheets => Set<AttendanceSheet>();
     public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
     public DbSet<AttendanceCheckInAttempt> AttendanceCheckInAttempts =>
@@ -1715,6 +1724,120 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasOne(x => x.AcademicTerm).WithMany().HasForeignKey(x => x.AcademicTermId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<ComprehensiveAssessmentScheme>(entity =>
+        {
+            entity.Property(x => x.Name).HasMaxLength(150);
+            entity.Property(x => x.Notes).HasMaxLength(1000);
+            entity.HasIndex(x => new { x.CollegeId, x.Status, x.CreatedAt });
+            entity.HasOne(x => x.College).WithMany().HasForeignKey(x => x.CollegeId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.CreatedByUser).WithMany().HasForeignKey(x => x.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<ComprehensiveAssessmentDimension>(entity =>
+        {
+            entity.Property(x => x.Code).HasMaxLength(50);
+            entity.Property(x => x.Name).HasMaxLength(100);
+            entity.Property(x => x.Weight).HasPrecision(5, 2);
+            entity.Property(x => x.MaxScore).HasPrecision(7, 2);
+            entity.Property(x => x.SettingsJson).HasColumnType("text");
+            entity.HasIndex(x => new { x.ComprehensiveAssessmentSchemeId, x.Code }).IsUnique();
+            entity.HasOne(x => x.Scheme).WithMany(x => x.Dimensions)
+                .HasForeignKey(x => x.ComprehensiveAssessmentSchemeId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<ComprehensiveAssessmentRule>(entity =>
+        {
+            entity.Property(x => x.Category).HasMaxLength(100);
+            entity.Property(x => x.Level).HasMaxLength(100);
+            entity.Property(x => x.Score).HasPrecision(7, 2);
+            entity.Property(x => x.CategoryCap).HasPrecision(7, 2);
+            entity.HasIndex(x => new { x.ComprehensiveAssessmentSchemeId, x.ComprehensiveAssessmentDimensionId, x.Category, x.Level }).IsUnique();
+            entity.HasOne(x => x.Scheme).WithMany(x => x.Rules)
+                .HasForeignKey(x => x.ComprehensiveAssessmentSchemeId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Dimension).WithMany()
+                .HasForeignKey(x => x.ComprehensiveAssessmentDimensionId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<ComprehensiveAssessmentBatch>(entity =>
+        {
+            entity.Property(x => x.Name).HasMaxLength(150);
+            entity.Property(x => x.AcademicYear).HasMaxLength(20);
+            entity.Property(x => x.CalculationError).HasMaxLength(2000);
+            entity.Property(x => x.Notes).HasMaxLength(1000);
+            entity.HasIndex(x => new { x.AcademicYear, x.CollegeId, x.Status, x.CreatedAt });
+            entity.HasOne(x => x.Scheme).WithMany().HasForeignKey(x => x.ComprehensiveAssessmentSchemeId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.AcademicTerm).WithMany().HasForeignKey(x => x.AcademicTermId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.College).WithMany().HasForeignKey(x => x.CollegeId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.CreatedByUser).WithMany().HasForeignKey(x => x.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<ComprehensiveAssessmentDeclaration>(entity =>
+        {
+            entity.Property(x => x.Title).HasMaxLength(200);
+            entity.Property(x => x.Category).HasMaxLength(100);
+            entity.Property(x => x.Level).HasMaxLength(100);
+            entity.Property(x => x.EvidenceDescription).HasMaxLength(1000);
+            entity.Property(x => x.EvidenceUrl).HasMaxLength(500);
+            entity.Property(x => x.ClaimedScore).HasPrecision(7, 2);
+            entity.Property(x => x.ApprovedScore).HasPrecision(7, 2);
+            entity.Property(x => x.CounselorComment).HasMaxLength(500);
+            entity.Property(x => x.CollegeComment).HasMaxLength(500);
+            entity.HasIndex(x => new { x.ComprehensiveAssessmentBatchId, x.StudentId, x.Status });
+            entity.HasIndex(x => new { x.StudentId, x.OccurredOn });
+            entity.HasOne(x => x.Batch).WithMany(x => x.Declarations)
+                .HasForeignKey(x => x.ComprehensiveAssessmentBatchId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Dimension).WithMany().HasForeignKey(x => x.ComprehensiveAssessmentDimensionId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Rule).WithMany().HasForeignKey(x => x.ComprehensiveAssessmentRuleId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+        builder.Entity<ComprehensiveAssessmentResult>(entity =>
+        {
+            entity.Property(x => x.TotalScore).HasPrecision(8, 2);
+            entity.HasIndex(x => new { x.ComprehensiveAssessmentBatchId, x.StudentId }).IsUnique();
+            entity.HasIndex(x => new { x.ComprehensiveAssessmentBatchId, x.ClassRank });
+            entity.HasOne(x => x.Batch).WithMany(x => x.Results)
+                .HasForeignKey(x => x.ComprehensiveAssessmentBatchId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<ComprehensiveAssessmentResultDetail>(entity =>
+        {
+            entity.Property(x => x.RawScore).HasPrecision(8, 2);
+            entity.Property(x => x.WeightedScore).HasPrecision(8, 2);
+            entity.Property(x => x.Explanation).HasMaxLength(1000);
+            entity.Property(x => x.SourceSnapshotJson).HasColumnType("longtext");
+            entity.HasIndex(x => new { x.ComprehensiveAssessmentResultId, x.ComprehensiveAssessmentDimensionId }).IsUnique();
+            entity.HasOne(x => x.Result).WithMany(x => x.Details)
+                .HasForeignKey(x => x.ComprehensiveAssessmentResultId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Dimension).WithMany().HasForeignKey(x => x.ComprehensiveAssessmentDimensionId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<ComprehensiveAssessmentAppeal>(entity =>
+        {
+            entity.Property(x => x.Reason).HasMaxLength(1000);
+            entity.Property(x => x.ReviewComment).HasMaxLength(500);
+            entity.HasIndex(x => new { x.ComprehensiveAssessmentBatchId, x.StudentId, x.Status });
+            entity.HasOne(x => x.Batch).WithMany().HasForeignKey(x => x.ComprehensiveAssessmentBatchId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.ResultDetail).WithMany().HasForeignKey(x => x.ComprehensiveAssessmentResultDetailId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+        builder.Entity<ComprehensiveAssessmentPublication>(entity =>
+        {
+            entity.Property(x => x.Note).HasMaxLength(500);
+            entity.HasIndex(x => new { x.ComprehensiveAssessmentBatchId, x.Version }).IsUnique();
+            entity.HasOne(x => x.Batch).WithMany(x => x.Publications)
+                .HasForeignKey(x => x.ComprehensiveAssessmentBatchId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.PublishedByUser).WithMany().HasForeignKey(x => x.PublishedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<WarningRule>(entity =>

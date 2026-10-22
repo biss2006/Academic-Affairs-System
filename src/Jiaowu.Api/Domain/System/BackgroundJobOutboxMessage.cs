@@ -38,7 +38,8 @@ public enum BackgroundJobKind
     GraduationAuditCalculation = 8,
     DegreeAwardCalculation = 9,
     DormitoryAutomaticAllocation = 10,
-    DormitoryHygieneCalculation = 11
+    DormitoryHygieneCalculation = 11,
+    ComprehensiveAssessmentCalculation = 12
 }
 
 public enum BackgroundJobOutboxState

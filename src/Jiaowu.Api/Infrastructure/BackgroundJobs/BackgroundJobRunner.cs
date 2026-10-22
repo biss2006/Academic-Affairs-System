@@ -9,6 +9,7 @@ using Jiaowu.Api.Infrastructure.Scheduling;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Dormitories;
+using Jiaowu.Api.Infrastructure.Assessments;
 using Microsoft.EntityFrameworkCore;
 
 namespace Jiaowu.Api.Infrastructure.BackgroundJobs;
@@ -125,6 +126,11 @@ public sealed class BackgroundJobRunner(
                 case BackgroundJobKind.DormitoryHygieneCalculation:
                     await scope.ServiceProvider
                         .GetRequiredService<DormitoryHygieneCalculationProcessor>()
+                        .ProcessAsync(message.JobId, cancellationToken);
+                    break;
+                case BackgroundJobKind.ComprehensiveAssessmentCalculation:
+                    await scope.ServiceProvider
+                        .GetRequiredService<ComprehensiveAssessmentCalculationProcessor>()
                         .ProcessAsync(message.JobId, cancellationToken);
                     break;
                 default:
@@ -437,6 +443,13 @@ public sealed class BackgroundJobRunner(
                         .SetProperty(x => x.Status, DormitoryHygieneCalculationStatus.Failed)
                         .SetProperty(x => x.ErrorMessage, error)
                         .SetProperty(x => x.CompletedAt, completedAt), cancellationToken);
+                break;
+            case BackgroundJobKind.ComprehensiveAssessmentCalculation:
+                await db.ComprehensiveAssessmentBatches.Where(x => x.Id == message.JobId &&
+                        x.CalculationStatus != ComprehensiveAssessmentCalculationStatus.Succeeded)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(x => x.CalculationStatus, ComprehensiveAssessmentCalculationStatus.Failed)
+                        .SetProperty(x => x.CalculationError, error), cancellationToken);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(

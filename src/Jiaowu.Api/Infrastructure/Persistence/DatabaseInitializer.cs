@@ -77,7 +77,8 @@ public sealed class DatabaseInitializer(
             [SystemRoles.MaintenanceAdmin] = ("维修部门工单分派与场地状态管理", DataScope.All),
             [SystemRoles.MaintenanceStaff] = ("维修工单处理", DataScope.Self),
             [SystemRoles.PhysicalEducationAdmin] = ("全校学生体质健康测试管理", DataScope.All),
-            [SystemRoles.DormitoryAdmin] = ("全校宿舍档案与卫生检查管理", DataScope.All)
+            [SystemRoles.DormitoryAdmin] = ("全校宿舍档案与卫生检查管理", DataScope.All),
+            [SystemRoles.StudentAffairsAdmin] = ("全校学生综合测评管理", DataScope.All)
         };
 
         foreach (var (name, definition) in roleDefinitions)

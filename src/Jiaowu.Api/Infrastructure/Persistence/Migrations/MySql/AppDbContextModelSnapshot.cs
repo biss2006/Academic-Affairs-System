@@ -1278,6 +1278,522 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.ToTable("Colleges");
                 });
 
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentAppeal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ComprehensiveAssessmentBatchId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("ComprehensiveAssessmentResultDetailId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<string>("ReviewComment")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("ReviewedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ComprehensiveAssessmentResultDetailId");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("ComprehensiveAssessmentBatchId", "StudentId", "Status");
+
+                    b.ToTable("ComprehensiveAssessmentAppeals");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("AcademicTermId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("AcademicYear")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime?>("CalculatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("CalculationError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<int>("CalculationStatus")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("CollegeId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ComprehensiveAssessmentSchemeId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<int>("PublicationCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("PublicityEndsAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("PublicityStartsAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcademicTermId");
+
+                    b.HasIndex("CollegeId");
+
+                    b.HasIndex("ComprehensiveAssessmentSchemeId");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("AcademicYear", "CollegeId", "Status", "CreatedAt");
+
+                    b.ToTable("ComprehensiveAssessmentBatches");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentDeclaration", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<decimal?>("ApprovedScore")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("decimal(7,2)");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<decimal>("ClaimedScore")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("decimal(7,2)");
+
+                    b.Property<string>("CollegeComment")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime?>("CollegeReviewedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("CollegeReviewedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ComprehensiveAssessmentBatchId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ComprehensiveAssessmentDimensionId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("ComprehensiveAssessmentRuleId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("CounselorComment")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime?>("CounselorReviewedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("CounselorReviewedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("EvidenceDescription")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<string>("EvidenceUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("Level")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime>("OccurredOn")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ComprehensiveAssessmentDimensionId");
+
+                    b.HasIndex("ComprehensiveAssessmentRuleId");
+
+                    b.HasIndex("StudentId", "OccurredOn");
+
+                    b.HasIndex("ComprehensiveAssessmentBatchId", "StudentId", "Status");
+
+                    b.ToTable("ComprehensiveAssessmentDeclarations");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentDimension", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<Guid>("ComprehensiveAssessmentSchemeId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsRequired")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<decimal>("MaxScore")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("decimal(7,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("SettingsJson")
+                        .HasColumnType("text");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SourceType")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<decimal>("Weight")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ComprehensiveAssessmentSchemeId", "Code")
+                        .IsUnique();
+
+                    b.ToTable("ComprehensiveAssessmentDimensions");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentPublication", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ComprehensiveAssessmentBatchId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime>("PublishedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("PublishedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PublishedByUserId");
+
+                    b.HasIndex("ComprehensiveAssessmentBatchId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("ComprehensiveAssessmentPublications");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentResult", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CalculatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("ClassRank")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("CollegeRank")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ComprehensiveAssessmentBatchId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("MajorRank")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MissingRequiredDimensionCount")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<decimal>("TotalScore")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("decimal(8,2)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("ComprehensiveAssessmentBatchId", "ClassRank");
+
+                    b.HasIndex("ComprehensiveAssessmentBatchId", "StudentId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ComprehensiveAssessmentResults_ComprehensiveAssessmentBatch~1");
+
+                    b.ToTable("ComprehensiveAssessmentResults");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentResultDetail", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ComprehensiveAssessmentDimensionId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ComprehensiveAssessmentResultId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Explanation")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<decimal?>("RawScore")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("decimal(8,2)");
+
+                    b.Property<string>("SourceSnapshotJson")
+                        .HasColumnType("longtext");
+
+                    b.Property<int>("SourceStatus")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<decimal>("WeightedScore")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("decimal(8,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ComprehensiveAssessmentDimensionId");
+
+                    b.HasIndex("ComprehensiveAssessmentResultId", "ComprehensiveAssessmentDimensionId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ComprehensiveAssessmentResultDetails_ComprehensiveAssessmen~1");
+
+                    b.ToTable("ComprehensiveAssessmentResultDetails");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<decimal?>("CategoryCap")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("decimal(7,2)");
+
+                    b.Property<Guid>("ComprehensiveAssessmentDimensionId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ComprehensiveAssessmentSchemeId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Level")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<decimal>("Score")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("decimal(7,2)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ComprehensiveAssessmentDimensionId");
+
+                    b.HasIndex("ComprehensiveAssessmentSchemeId", "ComprehensiveAssessmentDimensionId", "Category", "Level")
+                        .IsUnique();
+
+                    b.ToTable("ComprehensiveAssessmentRules");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentScheme", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("CollegeId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<int>("PublicityDays")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("RankingScope")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("CollegeId", "Status", "CreatedAt");
+
+                    b.ToTable("ComprehensiveAssessmentSchemes");
+                });
+
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.Course", b =>
                 {
                     b.Property<Guid>("Id")
@@ -7839,6 +8355,205 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Navigation("Campus");
                 });
 
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentAppeal", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentBatch", "Batch")
+                        .WithMany()
+                        .HasForeignKey("ComprehensiveAssessmentBatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentResultDetail", "ResultDetail")
+                        .WithMany()
+                        .HasForeignKey("ComprehensiveAssessmentResultDetailId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Batch");
+
+                    b.Navigation("ResultDetail");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentBatch", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.AcademicTerm", "AcademicTerm")
+                        .WithMany()
+                        .HasForeignKey("AcademicTermId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.College", "College")
+                        .WithMany()
+                        .HasForeignKey("CollegeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentScheme", "Scheme")
+                        .WithMany()
+                        .HasForeignKey("ComprehensiveAssessmentSchemeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Identity.ApplicationUser", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AcademicTerm");
+
+                    b.Navigation("College");
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("Scheme");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentDeclaration", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentBatch", "Batch")
+                        .WithMany("Declarations")
+                        .HasForeignKey("ComprehensiveAssessmentBatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentDimension", "Dimension")
+                        .WithMany()
+                        .HasForeignKey("ComprehensiveAssessmentDimensionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentRule", "Rule")
+                        .WithMany()
+                        .HasForeignKey("ComprehensiveAssessmentRuleId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Batch");
+
+                    b.Navigation("Dimension");
+
+                    b.Navigation("Rule");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentDimension", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentScheme", "Scheme")
+                        .WithMany("Dimensions")
+                        .HasForeignKey("ComprehensiveAssessmentSchemeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Scheme");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentPublication", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentBatch", "Batch")
+                        .WithMany("Publications")
+                        .HasForeignKey("ComprehensiveAssessmentBatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Identity.ApplicationUser", "PublishedByUser")
+                        .WithMany()
+                        .HasForeignKey("PublishedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Batch");
+
+                    b.Navigation("PublishedByUser");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentResult", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentBatch", "Batch")
+                        .WithMany("Results")
+                        .HasForeignKey("ComprehensiveAssessmentBatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Batch");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentResultDetail", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentDimension", "Dimension")
+                        .WithMany()
+                        .HasForeignKey("ComprehensiveAssessmentDimensionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentResult", "Result")
+                        .WithMany("Details")
+                        .HasForeignKey("ComprehensiveAssessmentResultId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_ComprehensiveAssessmentResultDetails_ComprehensiveAssessmen~1");
+
+                    b.Navigation("Dimension");
+
+                    b.Navigation("Result");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentRule", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentDimension", "Dimension")
+                        .WithMany()
+                        .HasForeignKey("ComprehensiveAssessmentDimensionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentScheme", "Scheme")
+                        .WithMany("Rules")
+                        .HasForeignKey("ComprehensiveAssessmentSchemeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Dimension");
+
+                    b.Navigation("Scheme");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentScheme", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.College", "College")
+                        .WithMany()
+                        .HasForeignKey("CollegeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Jiaowu.Api.Domain.Identity.ApplicationUser", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("College");
+
+                    b.Navigation("CreatedByUser");
+                });
+
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.Course", b =>
                 {
                     b.HasOne("Jiaowu.Api.Domain.Academic.College", "College")
@@ -9771,6 +10486,27 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.CampusWalletAccount", b =>
                 {
                     b.Navigation("Transactions");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentBatch", b =>
+                {
+                    b.Navigation("Declarations");
+
+                    b.Navigation("Publications");
+
+                    b.Navigation("Results");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentResult", b =>
+                {
+                    b.Navigation("Details");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ComprehensiveAssessmentScheme", b =>
+                {
+                    b.Navigation("Dimensions");
+
+                    b.Navigation("Rules");
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.Course", b =>

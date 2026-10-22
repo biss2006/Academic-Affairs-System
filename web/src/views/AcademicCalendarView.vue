@@ -56,6 +56,7 @@ const roles = [
   ["MaintenanceStaff", "维修人员"],
   ["PhysicalEducationAdmin", "体测管理员"],
   ["DormitoryAdmin", "宿管管理员"],
+  ["StudentAffairsAdmin", "学工管理员"],
 ];
 const kinds = [
     [1, "选课"],

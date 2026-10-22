@@ -81,6 +81,7 @@ const stableNavigationIds: Record<string, string> = {
   '/exams': 'exams',
   '/makeup-exams': 'makeup-exams',
   '/physical-fitness': 'physical-fitness',
+  '/comprehensive-assessments': 'comprehensive-assessments',
   '/my-profile': 'my-profile',
   '/student-status-changes': 'student-status-changes',
   '/official-documents': 'official-documents',
@@ -365,6 +366,16 @@ const availableNavigationGroups = computed<NavigationGroup[]>(() => [
     ],
   },
   {
+    key: 'student-development',
+    label: '学生发展',
+    items: [
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'StudentAffairsAdmin', 'CollegeAdmin', 'Counselor', 'Leader', 'Student']),
+        { path: '/comprehensive-assessments', label: isStudent.value ? '我的综合测评' : '综合测评' },
+      ),
+    ],
+  },
+  {
     key: 'student-status',
     label: '学籍与服务',
     items: [
@@ -473,6 +484,7 @@ const workspaceLabel = computed(() => {
   if (roles.value.includes('AcademicAdmin')) return '校级教务管理'
   if (roles.value.includes('CollegeAdmin')) return '学院教务管理'
   if (roles.value.includes('DormitoryAdmin')) return '宿舍管理工作台'
+  if (roles.value.includes('StudentAffairsAdmin')) return '学生工作管理台'
   if (roles.value.includes('Counselor')) return '辅导员班级工作'
   if (roles.value.includes('Teacher')) return '教师教学工作'
   if (roles.value.includes('Student')) return '学生学业服务'

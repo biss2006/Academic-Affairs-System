@@ -76,6 +76,15 @@ public sealed class BuiltInPluginCatalog
             ["/api/physical-fitness"],
             ["physical-fitness.read", "physical-fitness.manage"]),
         new(
+            "mingxu.comprehensive-assessment",
+            "学生综合测评",
+            "提供测评方案、材料申报审核、自动汇总、排名、公示和申诉。",
+            "1.0.0",
+            "学生工作",
+            ["/comprehensive-assessments"],
+            ["/api/comprehensive-assessments"],
+            ["comprehensive-assessment.read", "comprehensive-assessment.manage"]),
+        new(
             "mingxu.student-services",
             "学籍与学生服务",
             "提供学籍异动、官方电子凭证和学业预警。",

@@ -158,6 +158,15 @@ public sealed class BackgroundJobOutboxPublisher(
                     message.JobId == x.Id))
             .Select(x => x.Id)
             .ToListAsync(cancellationToken);
+        var comprehensiveAssessmentJobs = await db.ComprehensiveAssessmentBatches.AsNoTracking()
+            .Where(x =>
+                (x.CalculationStatus == ComprehensiveAssessmentCalculationStatus.Queued ||
+                 x.CalculationStatus == ComprehensiveAssessmentCalculationStatus.Running) &&
+                !db.BackgroundJobOutboxMessages.Any(message =>
+                    message.JobKind == BackgroundJobKind.ComprehensiveAssessmentCalculation &&
+                    message.JobId == x.Id))
+            .Select(x => x.Id)
+            .ToListAsync(cancellationToken);
 
         var missingKeys = automaticJobs
             .Select(id => (BackgroundJobKind.AutomaticSchedule, id))
@@ -177,6 +186,8 @@ public sealed class BackgroundJobOutboxPublisher(
                 (BackgroundJobKind.DormitoryAutomaticAllocation, id)))
             .Concat(dormitoryHygieneCalculationJobs.Select(id =>
                 (BackgroundJobKind.DormitoryHygieneCalculation, id)))
+            .Concat(comprehensiveAssessmentJobs.Select(id =>
+                (BackgroundJobKind.ComprehensiveAssessmentCalculation, id)))
             .ToList();
         foreach (var (kind, jobId) in missingKeys)
         {

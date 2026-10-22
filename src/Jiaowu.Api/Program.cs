@@ -269,6 +269,7 @@ if (backgroundJobOptions.PollIntervalMilliseconds is < 100 or > 30000 ||
     backgroundJobOptions.DegreeAwardCalculationConcurrency is < 1 or > 16 ||
     backgroundJobOptions.DormitoryAutomaticAllocationConcurrency is < 1 or > 16 ||
     backgroundJobOptions.DormitoryHygieneCalculationConcurrency is < 1 or > 16 ||
+    backgroundJobOptions.ComprehensiveAssessmentCalculationConcurrency is < 1 or > 16 ||
     backgroundJobOptions.ProcessingAttemptLimit is < 1 or > 100 ||
     backgroundJobOptions.MaintenanceIntervalSeconds is < 10 or > 3600 ||
     backgroundJobOptions.CompletedRetentionDays is < 1 or > 3650 ||
@@ -497,6 +498,7 @@ builder.Services.AddScoped<ExamSignInExportJobProcessor>();
 builder.Services.AddScoped<ExamPublishJobProcessor>();
 builder.Services.AddScoped<CourseGradeStatisticsRefreshJobProcessor>();
 builder.Services.AddScoped<Jiaowu.Api.Infrastructure.Dormitories.DormitoryHygieneCalculationProcessor>();
+builder.Services.AddScoped<Jiaowu.Api.Infrastructure.Assessments.ComprehensiveAssessmentCalculationProcessor>();
 builder.Services.AddScoped<StudentAcademicStatisticsService>();
 builder.Services.AddScoped<CourseGradeStatisticsRefreshScheduler>();
 builder.Services.AddSingleton(TimeProvider.System);
