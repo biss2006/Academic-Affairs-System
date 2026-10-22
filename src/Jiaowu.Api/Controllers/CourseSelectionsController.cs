@@ -91,16 +91,26 @@ public sealed class CourseSelectionsController(
         var total = await matchingStudentIds.CountAsync(cancellationToken);
         var page = Math.Max(1, query.Page);
         var pageSize = Math.Clamp(query.PageSize, 1, 100);
-        var pageStudents = await db.Students.AsNoTracking()
+        var pageStudentQuery = db.Students.AsNoTracking()
             .Where(x => matchingStudentIds.Contains(x.Id))
-            .OrderBy(x => x.StudentNumber).Skip((page - 1) * pageSize).Take(pageSize)
+            .OrderBy(x => x.StudentNumber)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize);
+        var pageStudents = await pageStudentQuery
             .Select(x => new EnrollmentStudentIdentity(
                 x.Id, x.StudentNumber, x.Name, x.AdministrativeClass!.Major!.Name,
                 x.AdministrativeClass.Name, x.AdministrativeClass.Grade))
             .ToListAsync(cancellationToken);
-        var studentIds = pageStudents.Select(x => x.StudentId).ToArray();
+        if (pageStudents.Count == 0)
+        {
+            return Ok(new PagedResult<StudentEnrollmentSummary>([], total, page, pageSize));
+        }
+
+        // MySql.EntityFrameworkCore 10 cannot type-map a parameterized Guid collection.
+        // Keep the paged IDs as a server-side subquery instead of materializing Guid[].
+        var pageStudentIds = pageStudentQuery.Select(x => x.Id);
         var enrollments = await ProjectEnrollments(OrderEnrollments(source.Where(x =>
-                studentIds.Contains(x.StudentId))))
+                pageStudentIds.Contains(x.StudentId))))
             .ToListAsync(cancellationToken);
         var summaries = pageStudents.Select(student =>
         {
@@ -402,6 +412,7 @@ public sealed class CourseSelectionsController(
     {
         var source = ScopedOfferings()
             .AsNoTracking()
+            .AsSplitQuery()
             .Where(x => x.CourseSelectionRoundId == roundId);
         return Ok(await source
             .OrderBy(x => x.TeachingTask!.Course!.Code)

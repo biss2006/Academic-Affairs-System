@@ -1,4 +1,5 @@
 using Jiaowu.Api.Controllers;
+using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -6,11 +7,88 @@ using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Jiaowu.Api.Tests;
 
 public sealed class CourseSelectionsControllerTests
 {
+    [Fact]
+    public async Task Student_enrollment_summaries_return_an_empty_page_without_querying_an_empty_id_collection()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var controller = new CourseSelectionsController(db, new AdminDataScope());
+
+        var result = Assert.IsType<OkObjectResult>(await controller
+            .GetStudentEnrollmentSummaries(
+                new CourseEnrollmentQuery(null, null, null, null, null, null, null,
+                    null, null, null, null),
+                CancellationToken.None));
+        var page = Assert.IsType<PagedResult<StudentEnrollmentSummary>>(result.Value);
+
+        Assert.Empty(page.Items);
+        Assert.Equal(0, page.Total);
+        Assert.Equal(1, page.Page);
+        Assert.Equal(20, page.PageSize);
+    }
+
+    [Fact]
+    public async Task Student_enrollment_summaries_load_paged_enrollments_with_a_database_subquery()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var data = await SeedFullOfferingAsync(db);
+        var controller = new CourseSelectionsController(db, new AdminDataScope());
+
+        var result = Assert.IsType<OkObjectResult>(await controller
+            .GetStudentEnrollmentSummaries(
+                new CourseEnrollmentQuery(null, null, null, null, null, null, null,
+                    null, null, null, null),
+                CancellationToken.None));
+        var page = Assert.IsType<PagedResult<StudentEnrollmentSummary>>(result.Value);
+        var summary = Assert.Single(page.Items);
+
+        Assert.Equal(data.EnrolledStudentId, summary.StudentId);
+        Assert.Equal("2026001", summary.StudentNumber);
+        Assert.Equal(1, summary.CourseCount);
+        Assert.Equal(4, summary.ActiveCredits);
+        Assert.Single(summary.Courses);
+        Assert.Equal(1, page.Total);
+    }
+
+    [Fact]
+    public async Task Offering_projection_uses_split_queries_for_multiple_collections()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .ConfigureWarnings(warnings => warnings.Throw(
+                RelationalEventId.MultipleCollectionIncludeWarning))
+            .Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var data = await SeedFullOfferingAsync(db);
+        var controller = new CourseSelectionsController(db, new AdminDataScope());
+
+        var result = Assert.IsType<OkObjectResult>(await controller.GetOfferings(
+            data.RoundId,
+            CancellationToken.None));
+
+        Assert.NotNull(result.Value);
+    }
+
     [Fact]
     public async Task Withdrawal_skips_invalid_waiter_and_promotes_next_student()
     {
