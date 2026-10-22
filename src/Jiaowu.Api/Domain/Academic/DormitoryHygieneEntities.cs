@@ -126,8 +126,49 @@ public sealed class DormitoryHygieneScore : EntityBase
     public decimal SafetyScore { get; set; }
     public decimal TotalScore { get; set; }
     public DormitoryHygieneGrade Grade { get; set; }
+    public bool IsViolation { get; set; }
     public string? Issues { get; set; }
     public string? Notes { get; set; }
+}
+
+public sealed class DormitoryHygieneCalculation : EntityBase
+{
+    public Guid AcademicTermId { get; set; }
+    public AcademicTerm? AcademicTerm { get; set; }
+    public DormitoryHygieneCalculationStatus Status { get; set; } = DormitoryHygieneCalculationStatus.Queued;
+    public Guid CreatedByUserId { get; set; }
+    public ApplicationUser? CreatedByUser { get; set; }
+    public int SelectedBatchCount { get; set; }
+    public int StudentCount { get; set; }
+    public int StudentWithoutScoreCount { get; set; }
+    public DateTime? StartedAt { get; set; }
+    public DateTime? CompletedAt { get; set; }
+    public string? ErrorMessage { get; set; }
+    public ICollection<DormitoryHygieneCalculationBatch> SelectedBatches { get; set; } = [];
+    public ICollection<DormitoryHygieneStudentSummary> Results { get; set; } = [];
+}
+
+public sealed class DormitoryHygieneCalculationBatch : EntityBase
+{
+    public Guid DormitoryHygieneCalculationId { get; set; }
+    public DormitoryHygieneCalculation? DormitoryHygieneCalculation { get; set; }
+    public Guid DormitoryHygieneBatchId { get; set; }
+    public DormitoryHygieneBatch? DormitoryHygieneBatch { get; set; }
+}
+
+public sealed class DormitoryHygieneStudentSummary : EntityBase
+{
+    public Guid DormitoryHygieneCalculationId { get; set; }
+    public DormitoryHygieneCalculation? DormitoryHygieneCalculation { get; set; }
+    public Guid AcademicTermId { get; set; }
+    public AcademicTerm? AcademicTerm { get; set; }
+    public Guid StudentId { get; set; }
+    public Student? Student { get; set; }
+    public decimal? AverageScore { get; set; }
+    public int ExpectedBatchCount { get; set; }
+    public int IncludedScoreCount { get; set; }
+    public int MissingScoreCount { get; set; }
+    public int ViolationCount { get; set; }
 }
 
 public enum DormitoryGenderPolicy { Any = 0, Male = 1, Female = 2 }
@@ -138,3 +179,4 @@ public enum DormitoryApplicationType { Transfer = 1, Checkout = 2 }
 public enum DormitoryApplicationStatus { Submitted = 1, CounselorApproved = 2, Approved = 3, Rejected = 4, Cancelled = 5 }
 public enum DormitoryHygieneBatchStatus { Draft = 1, Published = 2 }
 public enum DormitoryHygieneGrade { Excellent = 1, Good = 2, Qualified = 3, Unqualified = 4 }
+public enum DormitoryHygieneCalculationStatus { Queued = 1, Running = 2, Succeeded = 3, Failed = 4 }

@@ -3,7 +3,9 @@ using ClosedXML.Excel;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
+using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Auth;
+using Jiaowu.Api.Infrastructure.Dormitories;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
@@ -23,7 +25,7 @@ public sealed class DormitoryHygieneControllerTests
 
         var result = await controller.UpsertScores(fixture.Batch.Id,
             new UpsertDormitoryHygieneScoresRequest([
-                new DormitoryHygieneScoreRequest(fixture.Room.Id, 18, 17, 16, 19, 20, "物品摆放需改进", "已复核")
+                new DormitoryHygieneScoreRequest(fixture.Room.Id, 18, 17, 16, 19, 20, "物品摆放需改进", "已复核", true)
             ]), CancellationToken.None);
 
         Assert.IsType<OkObjectResult>(result);
@@ -31,6 +33,7 @@ public sealed class DormitoryHygieneControllerTests
         var score = await fixture.Db.DormitoryHygieneScores.SingleAsync();
         Assert.Equal(90, score.TotalScore);
         Assert.Equal(DormitoryHygieneGrade.Excellent, score.Grade);
+        Assert.True(score.IsViolation);
         Assert.Equal("物品摆放需改进", score.Issues);
         Assert.Equal(DormitoryHygieneBatchStatus.Published,
             (await fixture.Db.DormitoryHygieneBatches.SingleAsync()).Status);
@@ -57,7 +60,7 @@ public sealed class DormitoryHygieneControllerTests
         published.Status = DormitoryHygieneBatchStatus.Published;
         var draft = new DormitoryHygieneBatch { Name = "未发布检查", InspectionDate = new DateOnly(2026, 10, 19) };
         fixture.Db.DormitoryHygieneScores.AddRange(
-            ScoreFor(published.Id, fixture.Room.Id, 95),
+            ScoreFor(published.Id, fixture.Room.Id, 95, true),
             ScoreFor(draft.Id, fixture.Room.Id, 60));
         fixture.Db.Add(draft);
         await fixture.Db.SaveChangesAsync();
@@ -67,6 +70,7 @@ public sealed class DormitoryHygieneControllerTests
         var json = JsonSerializer.Serialize(result.Value);
 
         Assert.Contains(published.Id.ToString(), json);
+        Assert.Contains("\"IsViolation\":true", json);
         Assert.DoesNotContain(draft.Id.ToString(), json);
     }
 
@@ -119,10 +123,56 @@ public sealed class DormitoryHygieneControllerTests
     }
 
     [Fact]
+    public async Task UpdateBatch_PreservesPublishedState()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        fixture.Batch.Status = DormitoryHygieneBatchStatus.Published;
+        await fixture.Db.SaveChangesAsync();
+        var controller = new DormitoryHygieneController(fixture.Db, fixture.AllScope);
+
+        var result = await controller.UpdateBatch(fixture.Batch.Id,
+            new CreateDormitoryHygieneBatchRequest("第七周复查", new DateOnly(2026, 10, 18), "宿管科"),
+            CancellationToken.None);
+
+        Assert.IsType<OkObjectResult>(result);
+        fixture.Db.ChangeTracker.Clear();
+        var batch = await fixture.Db.DormitoryHygieneBatches.SingleAsync();
+        Assert.Equal("第七周复查", batch.Name);
+        Assert.Equal(new DateOnly(2026, 10, 18), batch.InspectionDate);
+        Assert.Equal("宿管科", batch.Inspector);
+        Assert.Equal(DormitoryHygieneBatchStatus.Published, batch.Status);
+    }
+
+    [Fact]
+    public async Task DeleteBatch_DeletesDraftScoresButRejectsPublishedBatch()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        fixture.Db.Add(ScoreFor(fixture.Batch.Id, fixture.Room.Id, 70));
+        await fixture.Db.SaveChangesAsync();
+        var controller = new DormitoryHygieneController(fixture.Db, fixture.AllScope);
+
+        Assert.IsType<OkObjectResult>(await controller.DeleteBatch(
+            fixture.Batch.Id, CancellationToken.None));
+        Assert.Empty(await fixture.Db.DormitoryHygieneBatches.ToListAsync());
+        Assert.Empty(await fixture.Db.DormitoryHygieneScores.ToListAsync());
+
+        var published = new DormitoryHygieneBatch
+        {
+            Name = "已发布检查", InspectionDate = new DateOnly(2026, 10, 20),
+            Status = DormitoryHygieneBatchStatus.Published
+        };
+        fixture.Db.Add(published);
+        await fixture.Db.SaveChangesAsync();
+        var conflict = Assert.IsType<ConflictObjectResult>(await controller.DeleteBatch(
+            published.Id, CancellationToken.None));
+        Assert.Contains("不能删除", Assert.IsType<ProblemDetails>(conflict.Value).Detail);
+    }
+
+    [Fact]
     public async Task Export_ReturnsCurrentBatchScoresWorkbook()
     {
         await using var fixture = await Fixture.CreateAsync();
-        fixture.Db.Add(ScoreFor(fixture.Batch.Id, fixture.Room.Id, 90));
+        fixture.Db.Add(ScoreFor(fixture.Batch.Id, fixture.Room.Id, 90, true));
         await fixture.Db.SaveChangesAsync();
         var controller = new DormitoryHygieneController(fixture.Db, fixture.AllScope);
 
@@ -132,12 +182,104 @@ public sealed class DormitoryHygieneControllerTests
         var sheet = workbook.Worksheet("宿舍卫生成绩");
         Assert.Equal("宿舍楼", sheet.Cell("A1").GetString());
         Assert.Equal("楼层", sheet.Cell("C1").GetString());
-        Assert.Equal("总分", sheet.Cell("K1").GetString());
-        Assert.Equal(90, sheet.Cell("K2").GetDouble());
-        Assert.Equal("优秀", sheet.Cell("L2").GetString());
+        Assert.Equal("是否违纪", sheet.Cell("I1").GetString());
+        Assert.Equal("是", sheet.Cell("I2").GetString());
+        Assert.Equal("总分", sheet.Cell("L1").GetString());
+        Assert.Equal(90, sheet.Cell("L2").GetDouble());
+        Assert.Equal("优秀", sheet.Cell("M2").GetString());
     }
 
-    private static DormitoryHygieneScore ScoreFor(Guid batchId, Guid roomId, decimal total) => new()
+    [Fact]
+    public async Task CreateCalculation_QueuesSelectedPublishedBatches()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        fixture.Batch.Status = DormitoryHygieneBatchStatus.Published;
+        await fixture.Db.SaveChangesAsync();
+        var controller = new DormitoryHygieneController(fixture.Db, fixture.AllScope);
+
+        var result = await controller.CreateCalculation(
+            new CreateDormitoryHygieneCalculationRequest(fixture.Term.Id, [fixture.Batch.Id]),
+            CancellationToken.None);
+
+        Assert.IsType<AcceptedResult>(result);
+        var calculation = await fixture.Db.DormitoryHygieneCalculations.SingleAsync();
+        Assert.Equal(DormitoryHygieneCalculationStatus.Queued, calculation.Status);
+        Assert.Equal(1, calculation.SelectedBatchCount);
+        Assert.Equal(fixture.Batch.Id,
+            (await fixture.Db.DormitoryHygieneCalculationBatches.SingleAsync()).DormitoryHygieneBatchId);
+        var outbox = await fixture.Db.BackgroundJobOutboxMessages.SingleAsync();
+        Assert.Equal(BackgroundJobKind.DormitoryHygieneCalculation, outbox.JobKind);
+        Assert.Equal(calculation.Id, outbox.JobId);
+    }
+
+    [Fact]
+    public async Task CalculationProcessor_UsesStayWindowsAndTracksMissingScores()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var originalOccupancy = await fixture.Db.DormitoryOccupancies.SingleAsync(x => x.StudentId == fixture.Student.Id);
+        var originalBedId = originalOccupancy.DormitoryBedId;
+        fixture.Db.DormitoryOccupancies.Remove(originalOccupancy);
+        var targetRoom = new DormitoryRoom
+        {
+            DormitoryBuildingId = fixture.Room.DormitoryBuildingId,
+            RoomNumber = "102",
+            Floor = 1
+        };
+        var targetBed = new DormitoryBed { DormitoryRoomId = targetRoom.Id, BedNumber = "1" };
+        var batches = new[]
+        {
+            new DormitoryHygieneBatch { Name = "调宿前", InspectionDate = new DateOnly(2026, 9, 15), Status = DormitoryHygieneBatchStatus.Published },
+            new DormitoryHygieneBatch { Name = "调宿后", InspectionDate = new DateOnly(2026, 10, 15), Status = DormitoryHygieneBatchStatus.Published },
+            new DormitoryHygieneBatch { Name = "缺少宿舍成绩", InspectionDate = new DateOnly(2026, 10, 20), Status = DormitoryHygieneBatchStatus.Published },
+            new DormitoryHygieneBatch { Name = "退宿后", InspectionDate = new DateOnly(2026, 11, 15), Status = DormitoryHygieneBatchStatus.Published }
+        };
+        var calculation = new DormitoryHygieneCalculation
+        {
+            AcademicTermId = fixture.Term.Id,
+            CreatedByUserId = fixture.AllScope.Current.UserId,
+            SelectedBatchCount = batches.Length
+        };
+        fixture.Db.AddRange(targetRoom, targetBed);
+        fixture.Db.AddRange(batches);
+        fixture.Db.AddRange(
+            new DormitoryStayHistory { StudentId = fixture.Student.Id, ToBedId = originalBedId,
+                Action = DormitoryStayAction.CheckIn, EffectiveDate = new DateOnly(2026, 9, 1),
+                OperatedByUserId = fixture.AllScope.Current.UserId },
+            new DormitoryStayHistory { StudentId = fixture.Student.Id, FromBedId = originalBedId, ToBedId = targetBed.Id,
+                Action = DormitoryStayAction.Transfer, EffectiveDate = new DateOnly(2026, 10, 10),
+                OperatedByUserId = fixture.AllScope.Current.UserId },
+            new DormitoryStayHistory { StudentId = fixture.Student.Id, FromBedId = targetBed.Id,
+                Action = DormitoryStayAction.Checkout, EffectiveDate = new DateOnly(2026, 11, 1),
+                OperatedByUserId = fixture.AllScope.Current.UserId },
+            ScoreFor(batches[0].Id, fixture.Room.Id, 90),
+            ScoreFor(batches[1].Id, targetRoom.Id, 70, true),
+            ScoreFor(batches[3].Id, targetRoom.Id, 100),
+            calculation);
+        fixture.Db.DormitoryHygieneCalculationBatches.AddRange(batches.Select(batch =>
+            new DormitoryHygieneCalculationBatch
+            {
+                DormitoryHygieneCalculationId = calculation.Id,
+                DormitoryHygieneBatchId = batch.Id
+            }));
+        await fixture.Db.SaveChangesAsync();
+
+        await new DormitoryHygieneCalculationProcessor(fixture.Db)
+            .ProcessAsync(calculation.Id, CancellationToken.None);
+
+        fixture.Db.ChangeTracker.Clear();
+        var summary = await fixture.Db.DormitoryHygieneStudentSummaries.SingleAsync();
+        Assert.Equal(80m, summary.AverageScore);
+        Assert.Equal(3, summary.ExpectedBatchCount);
+        Assert.Equal(2, summary.IncludedScoreCount);
+        Assert.Equal(1, summary.MissingScoreCount);
+        Assert.Equal(1, summary.ViolationCount);
+        var completed = await fixture.Db.DormitoryHygieneCalculations.SingleAsync();
+        Assert.Equal(DormitoryHygieneCalculationStatus.Succeeded, completed.Status);
+        Assert.Equal(1, completed.StudentCount);
+        Assert.Equal(0, completed.StudentWithoutScoreCount);
+    }
+
+    private static DormitoryHygieneScore ScoreFor(Guid batchId, Guid roomId, decimal total, bool isViolation = false) => new()
     {
         DormitoryHygieneBatchId = batchId,
         DormitoryRoomId = roomId,
@@ -147,6 +289,7 @@ public sealed class DormitoryHygieneControllerTests
         FacilitiesScore = total / 5,
         SafetyScore = total / 5,
         TotalScore = total,
+        IsViolation = isViolation,
         Grade = total >= 90 ? DormitoryHygieneGrade.Excellent : DormitoryHygieneGrade.Qualified
     };
 
@@ -158,12 +301,13 @@ public sealed class DormitoryHygieneControllerTests
         public Student Student { get; }
         public DormitoryRoom? OtherRoom { get; }
         public DormitoryHygieneBatch Batch { get; }
+        public AcademicTerm Term { get; }
         public ICurrentUserDataScope AllScope { get; }
         public ICurrentUserDataScope CollegeScope { get; }
         public ICurrentUserDataScope StudentScope { get; }
 
         private Fixture(SqliteConnection connection, AppDbContext db, DormitoryRoom room, Student student,
-            DormitoryRoom? otherRoom, DormitoryHygieneBatch batch, Guid collegeId, Guid userId)
+            DormitoryRoom? otherRoom, DormitoryHygieneBatch batch, AcademicTerm term, Guid collegeId, Guid userId)
         {
             this.connection = connection;
             Db = db;
@@ -171,7 +315,8 @@ public sealed class DormitoryHygieneControllerTests
             Student = student;
             OtherRoom = otherRoom;
             Batch = batch;
-            AllScope = new TestScope(Guid.NewGuid(), null, DataScope.All, SystemRoles.DormitoryAdmin);
+            Term = term;
+            AllScope = new TestScope(userId, null, DataScope.All, SystemRoles.DormitoryAdmin);
             CollegeScope = new TestScope(Guid.NewGuid(), collegeId, DataScope.College, SystemRoles.CollegeAdmin);
             StudentScope = new TestScope(userId, collegeId, DataScope.Self, SystemRoles.Student);
         }
@@ -184,6 +329,12 @@ public sealed class DormitoryHygieneControllerTests
             await db.Database.EnsureCreatedAsync();
             var userId = Guid.NewGuid();
             var user = new ApplicationUser { Id = userId, UserName = "student", DisplayName = "学生甲" };
+            var term = new AcademicTerm
+            {
+                Code = "2026-AUTUMN", Name = "2026-2027 学年第一学期", AcademicYear = "2026-2027",
+                Season = TermSeason.Autumn, StartDate = new DateOnly(2026, 9, 1), EndDate = new DateOnly(2027, 1, 15),
+                IsCurrent = true
+            };
             var college = new College { Code = "CS", Name = "计算机学院" };
             var major = new Major { Code = "SE", Name = "软件工程", CollegeId = college.Id, DegreeType = "工学" };
             var classRoom = new AdministrativeClass { Code = "SE2026", Name = "软件 2026 级", MajorId = major.Id, Grade = 2026 };
@@ -197,7 +348,7 @@ public sealed class DormitoryHygieneControllerTests
             }).ToArray();
             var occupancy = new DormitoryOccupancy { DormitoryBedId = beds[0].Id, StudentId = student.Id, CheckInDate = new DateOnly(2026, 9, 1) };
             var batch = new DormitoryHygieneBatch { Name = "第七周检查", InspectionDate = new DateOnly(2026, 10, 16) };
-            db.AddRange(user, college, major, classRoom, student, building, room, occupancy, batch);
+            db.AddRange(user, term, college, major, classRoom, student, building, room, occupancy, batch);
             db.AddRange(beds);
             DormitoryRoom? otherRoom = null;
             if (includeSecondCollege)
@@ -218,7 +369,7 @@ public sealed class DormitoryHygieneControllerTests
                 db.AddRange(otherBeds);
             }
             await db.SaveChangesAsync();
-            return new Fixture(connection, db, room, student, otherRoom, batch, college.Id, userId);
+            return new Fixture(connection, db, room, student, otherRoom, batch, term, college.Id, userId);
         }
 
         public async ValueTask DisposeAsync()

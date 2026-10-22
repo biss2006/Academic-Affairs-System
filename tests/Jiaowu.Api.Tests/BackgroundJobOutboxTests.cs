@@ -5,6 +5,7 @@ using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.BackgroundJobs;
+using Jiaowu.Api.Infrastructure.Dormitories;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -332,6 +333,95 @@ public sealed class BackgroundJobOutboxTests
             var persistedBatch = await assertDb.DormitoryAllocationBatches.SingleAsync(x => x.Id == batchId);
             Assert.Equal(DormitoryAllocationBatchStatus.PreviewReady, persistedBatch.Status);
             Assert.Contains(expectedBedId.ToString(), persistedBatch.ResultPayload);
+            Assert.Equal(BackgroundJobOutboxState.Completed,
+                (await assertDb.BackgroundJobOutboxMessages.SingleAsync()).State);
+        }
+        finally
+        {
+            await provider.DisposeAsync();
+            File.Delete(databasePath);
+        }
+    }
+
+    [Fact]
+    public async Task Runner_processes_dormitory_hygiene_calculation_job()
+    {
+        var databasePath = Path.Combine(Path.GetTempPath(), $"jiaowu-dorm-hygiene-job-{Guid.NewGuid():N}.sqlite");
+        var managerId = Guid.NewGuid();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDbContext<AppDbContext>(options => options.UseSqlite($"Data Source={databasePath};Pooling=False"));
+        services.AddScoped<DormitoryHygieneCalculationProcessor>();
+        services.AddSingleton<ICurrentUserDataScope>(new FixedScope(managerId));
+        services.AddSingleton(new BackgroundJobOptions());
+        services.AddSingleton<InMemoryBackgroundJobTransport>();
+        services.AddSingleton<IBackgroundJobTransport>(provider => provider.GetRequiredService<InMemoryBackgroundJobTransport>());
+        services.AddSingleton<BackgroundJobTelemetry>();
+        services.AddSingleton<BackgroundJobRunner>();
+        var provider = services.BuildServiceProvider();
+
+        try
+        {
+            BackgroundJobEnvelope envelope;
+            Guid calculationId;
+            await using (var serviceScope = provider.CreateAsyncScope())
+            {
+                var db = serviceScope.ServiceProvider.GetRequiredService<AppDbContext>();
+                await db.Database.EnsureCreatedAsync();
+                var manager = new ApplicationUser { Id = managerId, UserName = "hygiene-job-admin", DisplayName = "宿管" };
+                var term = new AcademicTerm
+                {
+                    Code = "HYGIENE", Name = "卫生汇总测试学期", AcademicYear = "2026-2027",
+                    Season = TermSeason.Autumn, StartDate = new DateOnly(2026, 9, 1), EndDate = new DateOnly(2027, 1, 15)
+                };
+                var college = new College { Code = "HJ", Name = "汇总任务学院" };
+                var major = new Major { Code = "HJM", Name = "汇总任务专业", CollegeId = college.Id, DegreeType = "工学" };
+                var classRoom = new AdministrativeClass { Code = "HJ2026", Name = "汇总任务班", MajorId = major.Id, Grade = 2026 };
+                var student = new Student { StudentNumber = "HJ2026001", Name = "汇总学生", AdministrativeClassId = classRoom.Id,
+                    EnrollmentYear = 2026, EnrollmentDate = new DateOnly(2026, 9, 1) };
+                var building = new DormitoryBuilding { Code = "HJ", Name = "汇总宿舍", FloorCount = 6 };
+                var room = new DormitoryRoom { DormitoryBuildingId = building.Id, RoomNumber = "101", Floor = 1 };
+                var bed = new DormitoryBed { DormitoryRoomId = room.Id, BedNumber = "1" };
+                var batch = new DormitoryHygieneBatch
+                {
+                    Name = "汇总检查", InspectionDate = new DateOnly(2026, 10, 1), Status = DormitoryHygieneBatchStatus.Published
+                };
+                var calculation = new DormitoryHygieneCalculation
+                {
+                    AcademicTermId = term.Id, CreatedByUserId = manager.Id, SelectedBatchCount = 1
+                };
+                var outbox = BackgroundJobOutboxMessage.Create(BackgroundJobKind.DormitoryHygieneCalculation, calculation.Id);
+                outbox.State = BackgroundJobOutboxState.Published;
+                db.AddRange(manager, term, college);
+                await db.SaveChangesAsync();
+                db.AddRange(major, building);
+                await db.SaveChangesAsync();
+                db.AddRange(classRoom, room);
+                await db.SaveChangesAsync();
+                db.AddRange(student, bed, batch, calculation);
+                await db.SaveChangesAsync();
+                db.AddRange(
+                    new DormitoryOccupancy { StudentId = student.Id, DormitoryBedId = bed.Id, CheckInDate = new DateOnly(2026, 9, 1) },
+                    new DormitoryHygieneScore { DormitoryHygieneBatchId = batch.Id, DormitoryRoomId = room.Id,
+                        FloorScore = 18, BeddingScore = 18, BelongingsScore = 18, FacilitiesScore = 18,
+                        SafetyScore = 18, TotalScore = 90, Grade = DormitoryHygieneGrade.Excellent },
+                    new DormitoryHygieneCalculationBatch { DormitoryHygieneCalculationId = calculation.Id,
+                        DormitoryHygieneBatchId = batch.Id },
+                    outbox);
+                await db.SaveChangesAsync();
+                calculationId = calculation.Id;
+                envelope = new BackgroundJobEnvelope(outbox.Id, outbox.JobKind, outbox.JobId);
+            }
+
+            var outcome = await provider.GetRequiredService<BackgroundJobRunner>()
+                .RunAsync(envelope, CancellationToken.None);
+
+            Assert.Equal(BackgroundJobRunOutcome.Completed, outcome.Outcome);
+            await using var assertScope = provider.CreateAsyncScope();
+            var assertDb = assertScope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.Equal(DormitoryHygieneCalculationStatus.Succeeded,
+                (await assertDb.DormitoryHygieneCalculations.SingleAsync(x => x.Id == calculationId)).Status);
+            Assert.Equal(90m, (await assertDb.DormitoryHygieneStudentSummaries.SingleAsync()).AverageScore);
             Assert.Equal(BackgroundJobOutboxState.Completed,
                 (await assertDb.BackgroundJobOutboxMessages.SingleAsync()).State);
         }

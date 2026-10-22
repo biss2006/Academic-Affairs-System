@@ -2637,6 +2637,83 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.ToTable("DormitoryHygieneBatches");
                 });
 
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryHygieneCalculation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AcademicTermId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<int>("SelectedBatchCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StudentCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StudentWithoutScoreCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("AcademicTermId", "Status", "CreatedAt");
+
+                    b.ToTable("DormitoryHygieneCalculations");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryHygieneCalculationBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("DormitoryHygieneBatchId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("DormitoryHygieneCalculationId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DormitoryHygieneBatchId");
+
+                    b.HasIndex("DormitoryHygieneCalculationId", "DormitoryHygieneBatchId")
+                        .IsUnique();
+
+                    b.ToTable("DormitoryHygieneCalculationBatches");
+                });
+
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryHygieneScore", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2671,6 +2748,9 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Property<int>("Grade")
                         .HasColumnType("int");
 
+                    b.Property<bool>("IsViolation")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("Issues")
                         .HasMaxLength(1000)
                         .HasColumnType("varchar(1000)");
@@ -2698,6 +2778,55 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("DormitoryRoomId", "DormitoryHygieneBatchId");
 
                     b.ToTable("DormitoryHygieneScores");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryHygieneStudentSummary", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AcademicTermId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<decimal?>("AverageScore")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("DormitoryHygieneCalculationId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("ExpectedBatchCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IncludedScoreCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MissingScoreCount")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("ViolationCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("AcademicTermId", "StudentId");
+
+                    b.HasIndex("DormitoryHygieneCalculationId", "StudentId")
+                        .IsUnique();
+
+                    b.ToTable("DormitoryHygieneStudentSummaries");
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryOccupancy", b =>
@@ -8097,6 +8226,44 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Navigation("Campus");
                 });
 
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryHygieneCalculation", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.AcademicTerm", "AcademicTerm")
+                        .WithMany()
+                        .HasForeignKey("AcademicTermId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Identity.ApplicationUser", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AcademicTerm");
+
+                    b.Navigation("CreatedByUser");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryHygieneCalculationBatch", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.DormitoryHygieneBatch", "DormitoryHygieneBatch")
+                        .WithMany()
+                        .HasForeignKey("DormitoryHygieneBatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.DormitoryHygieneCalculation", "DormitoryHygieneCalculation")
+                        .WithMany("SelectedBatches")
+                        .HasForeignKey("DormitoryHygieneCalculationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("DormitoryHygieneBatch");
+
+                    b.Navigation("DormitoryHygieneCalculation");
+                });
+
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryHygieneScore", b =>
                 {
                     b.HasOne("Jiaowu.Api.Domain.Academic.DormitoryHygieneBatch", "DormitoryHygieneBatch")
@@ -8114,6 +8281,33 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Navigation("DormitoryHygieneBatch");
 
                     b.Navigation("DormitoryRoom");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryHygieneStudentSummary", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.AcademicTerm", "AcademicTerm")
+                        .WithMany()
+                        .HasForeignKey("AcademicTermId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.DormitoryHygieneCalculation", "DormitoryHygieneCalculation")
+                        .WithMany("Results")
+                        .HasForeignKey("DormitoryHygieneCalculationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AcademicTerm");
+
+                    b.Navigation("DormitoryHygieneCalculation");
+
+                    b.Navigation("Student");
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryOccupancy", b =>
@@ -9631,6 +9825,13 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryHygieneBatch", b =>
                 {
                     b.Navigation("Scores");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryHygieneCalculation", b =>
+                {
+                    b.Navigation("Results");
+
+                    b.Navigation("SelectedBatches");
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.DormitoryRoom", b =>

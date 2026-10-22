@@ -346,15 +346,24 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
     [HttpGet("unassigned-students")]
     [Authorize(Roles = Managers)]
     public async Task<ActionResult> GetUnassignedStudents(Guid? collegeId = null, Guid? majorId = null,
-        Guid? classId = null, Gender? gender = null, string? keyword = null, int page = 1, int pageSize = 50,
+        Guid? classId = null, [FromQuery] int[]? grades = null, [FromQuery] Guid[]? majorIds = null,
+        [FromQuery] Guid[]? classIds = null, Gender? gender = null, string? keyword = null, int page = 1, int pageSize = 50,
         CancellationToken ct = default)
     {
         page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 10, 200);
+        grades = grades?.Distinct().ToArray();
+        majorIds = majorIds?.Distinct().ToArray();
+        classIds = classIds?.Distinct().ToArray();
+        if (grades?.Length > 100 || majorIds?.Length > 500 || classIds?.Length > 500)
+            return ValidationProblem("年级、专业或班级筛选项过多。");
         var source = db.Students.AsNoTracking().Where(x => x.Status == StudentStatus.Active &&
             !db.DormitoryOccupancies.Any(occupancy => occupancy.StudentId == x.Id));
         if (collegeId.HasValue) source = source.Where(x => x.AdministrativeClass!.Major!.CollegeId == collegeId);
         if (majorId.HasValue) source = source.Where(x => x.AdministrativeClass!.MajorId == majorId);
         if (classId.HasValue) source = source.Where(x => x.AdministrativeClassId == classId);
+        if (grades?.Length > 0) source = source.WhereIn(grades, x => x.AdministrativeClass!.Grade);
+        if (majorIds?.Length > 0) source = source.WhereIn(majorIds, x => x.AdministrativeClass!.MajorId);
+        if (classIds?.Length > 0) source = source.WhereIn(classIds, x => x.AdministrativeClassId);
         if (gender.HasValue) source = source.Where(x => x.Gender == gender);
         if (!string.IsNullOrWhiteSpace(keyword)) { keyword = keyword.Trim(); source = source.Where(x => x.StudentNumber.Contains(keyword) || x.Name.Contains(keyword)); }
         var total = await source.CountAsync(ct);
@@ -365,9 +374,43 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
                 x.Id, x.StudentNumber, x.Name, x.Gender, x.AdministrativeClassId,
                 ClassName = x.AdministrativeClass!.Name, MajorId = x.AdministrativeClass.MajorId,
                 MajorName = x.AdministrativeClass.Major!.Name,
-                CollegeId = x.AdministrativeClass.Major.CollegeId, CollegeName = x.AdministrativeClass.Major.College!.Name
+                CollegeId = x.AdministrativeClass.Major.CollegeId, CollegeName = x.AdministrativeClass.Major.College!.Name,
+                Grade = x.AdministrativeClass.Grade
             }).ToListAsync(ct);
         return Ok(new { Items = items, Total = total, Page = page, PageSize = pageSize });
+    }
+
+    [HttpGet("unassigned-students/filter-options")]
+    [Authorize(Roles = Managers)]
+    public async Task<ActionResult> GetUnassignedStudentFilterOptions(CancellationToken ct)
+    {
+        var classes = await db.AdministrativeClasses.AsNoTracking()
+            .Where(x => x.Students.Any(student => student.Status == StudentStatus.Active &&
+                !db.DormitoryOccupancies.Any(occupancy => occupancy.StudentId == student.Id)))
+            .OrderByDescending(x => x.Grade)
+            .ThenBy(x => x.Major!.Name)
+            .ThenBy(x => x.Name)
+            .Select(x => new
+            {
+                x.Id,
+                x.Name,
+                x.Code,
+                x.Grade,
+                x.MajorId,
+                MajorName = x.Major!.Name
+            })
+            .ToListAsync(ct);
+        var majors = classes
+            .GroupBy(x => new { x.MajorId, x.MajorName })
+            .Select(x => new { Id = x.Key.MajorId, Name = x.Key.MajorName })
+            .OrderBy(x => x.Name)
+            .ToList();
+        return Ok(new
+        {
+            Grades = classes.Select(x => x.Grade).Distinct().OrderByDescending(x => x),
+            Majors = majors,
+            Classes = classes
+        });
     }
 
     [HttpPost("allocations/preview")]
@@ -542,6 +585,32 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
         });
         await db.SaveChangesAsync(ct);
         return NoContent();
+    }
+
+    [HttpPut("occupancies/{studentId:guid}/check-in-date")]
+    [Authorize(Roles = Managers)]
+    public async Task<ActionResult> UpdateCheckInDate(Guid studentId,
+        UpdateDormitoryCheckInDateRequest request, CancellationToken ct)
+    {
+        var occupancy = await db.DormitoryOccupancies
+            .FirstOrDefaultAsync(x => x.StudentId == studentId, ct);
+        if (occupancy is null) return ConflictProblem("该学生当前没有在住宿舍。");
+        var previousDate = occupancy.CheckInDate;
+        occupancy.CheckInDate = request.CheckInDate;
+        var history = await db.DormitoryStayHistories
+            .Where(x => x.StudentId == studentId && x.ToBedId == occupancy.DormitoryBedId &&
+                (x.Action == DormitoryStayAction.CheckIn || x.Action == DormitoryStayAction.Transfer))
+            .OrderByDescending(x => x.OccurredAt)
+            .FirstOrDefaultAsync(ct);
+        if (history is not null) history.EffectiveDate = request.CheckInDate;
+        await db.SaveChangesAsync(ct);
+        return Ok(new
+        {
+            occupancy.StudentId,
+            PreviousCheckInDate = previousDate,
+            occupancy.CheckInDate,
+            HistoryUpdated = history is not null
+        });
     }
 
     [HttpGet("applications")]
@@ -886,6 +955,7 @@ public sealed record DormitoryAllocationItem(Guid StudentId, Guid BedId);
 public sealed record CommitDormitoryAllocationRequest(string? Name, DormitoryAllocationMode Mode, DateOnly CheckInDate,
     string? Reason, IReadOnlyList<DormitoryAllocationItem> Assignments, Guid? JobId = null);
 public sealed record DormitoryTransferRequest(Guid TargetBedId, DateOnly TransferDate, string? Reason);
+public sealed record UpdateDormitoryCheckInDateRequest(DateOnly CheckInDate);
 public sealed record CreateDormitoryApplicationRequest(DormitoryApplicationType Type, Guid? PreferredBuildingId,
     Guid? PreferredRoomId, string Reason);
 public sealed record DormitoryReviewRequest(bool Approved, string? Comment);

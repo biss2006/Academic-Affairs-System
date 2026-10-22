@@ -80,6 +80,58 @@ public sealed class DormitoryServicesControllerTests
     }
 
     [Fact]
+    public async Task UnassignedStudents_SupportsMultiGradeMajorAndClassFilters()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var originalClass = await fixture.Db.AdministrativeClasses
+            .Include(x => x.Major)
+            .SingleAsync(x => x.Id == fixture.UnassignedStudent.AdministrativeClassId);
+        var otherClass = await fixture.Db.AdministrativeClasses
+            .Include(x => x.Major)
+            .SingleAsync(x => x.MajorId != originalClass.MajorId);
+        var previousClass = new AdministrativeClass
+        {
+            Code = "SE2025", Name = "软件 2025 级", MajorId = originalClass.MajorId, Grade = 2025
+        };
+        fixture.Db.Add(previousClass);
+        await fixture.Db.SaveChangesAsync();
+        fixture.Db.AddRange(
+            new Student
+            {
+                StudentNumber = "202600004", Name = "跨专业待分配", Gender = Gender.Male,
+                AdministrativeClassId = otherClass.Id, EnrollmentYear = 2026,
+                EnrollmentDate = new DateOnly(2026, 9, 1)
+            },
+            new Student
+            {
+                StudentNumber = "202500001", Name = "往届待分配", Gender = Gender.Male,
+                AdministrativeClassId = previousClass.Id, EnrollmentYear = 2025,
+                EnrollmentDate = new DateOnly(2025, 9, 1)
+            });
+        await fixture.Db.SaveChangesAsync();
+        var controller = new DormitoryServicesController(fixture.Db, fixture.ManagerScope);
+
+        var result = Assert.IsType<OkObjectResult>(await controller.GetUnassignedStudents(
+            grades: [2025, 2026],
+            majorIds: [originalClass.MajorId, otherClass.MajorId],
+            classIds: [originalClass.Id, otherClass.Id, previousClass.Id],
+            page: 1,
+            pageSize: 50,
+            ct: CancellationToken.None));
+        using var json = JsonDocument.Parse(JsonSerializer.Serialize(result.Value));
+
+        Assert.Equal(3, json.RootElement.GetProperty("Total").GetInt32());
+        Assert.All(json.RootElement.GetProperty("Items").EnumerateArray(), item =>
+            Assert.Contains(item.GetProperty("Grade").GetInt32(), new[] { 2025, 2026 }));
+
+        var options = Assert.IsType<OkObjectResult>(
+            await controller.GetUnassignedStudentFilterOptions(CancellationToken.None));
+        using var optionsJson = JsonDocument.Parse(JsonSerializer.Serialize(options.Value));
+        Assert.Equal(2, optionsJson.RootElement.GetProperty("Grades").GetArrayLength());
+        Assert.Equal(3, optionsJson.RootElement.GetProperty("Classes").GetArrayLength());
+    }
+
+    [Fact]
     public async Task CommitAllocation_CreatesOccupancyBatchAndHistory()
     {
         await using var fixture = await Fixture.CreateAsync();
@@ -97,6 +149,37 @@ public sealed class DormitoryServicesControllerTests
         Assert.Equal(1, await fixture.Db.DormitoryAllocationBatches.CountAsync());
         Assert.Equal(DormitoryStayAction.CheckIn,
             (await fixture.Db.DormitoryStayHistories.SingleAsync(x => x.StudentId == fixture.UnassignedStudent.Id)).Action);
+    }
+
+    [Fact]
+    public async Task UpdateCheckInDate_AllowsPastAndFutureAndKeepsHistoryAligned()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var controller = new DormitoryServicesController(fixture.Db, fixture.ManagerScope);
+        await controller.CommitAllocation(new CommitDormitoryAllocationRequest(
+            "日期修正测试", DormitoryAllocationMode.Manual, new DateOnly(2026, 9, 1), null,
+            [new DormitoryAllocationItem(fixture.UnassignedStudent.Id, fixture.SameMajorVacantBed.Id)]),
+            CancellationToken.None);
+
+        var pastDate = new DateOnly(2025, 8, 20);
+        Assert.IsType<OkObjectResult>(await controller.UpdateCheckInDate(
+            fixture.UnassignedStudent.Id, new UpdateDormitoryCheckInDateRequest(pastDate),
+            CancellationToken.None));
+        fixture.Db.ChangeTracker.Clear();
+        Assert.Equal(pastDate, (await fixture.Db.DormitoryOccupancies.SingleAsync(
+            x => x.StudentId == fixture.UnassignedStudent.Id)).CheckInDate);
+        Assert.Equal(pastDate, (await fixture.Db.DormitoryStayHistories.SingleAsync(
+            x => x.StudentId == fixture.UnassignedStudent.Id)).EffectiveDate);
+
+        var futureDate = new DateOnly(2027, 9, 1);
+        Assert.IsType<OkObjectResult>(await controller.UpdateCheckInDate(
+            fixture.UnassignedStudent.Id, new UpdateDormitoryCheckInDateRequest(futureDate),
+            CancellationToken.None));
+        fixture.Db.ChangeTracker.Clear();
+        Assert.Equal(futureDate, (await fixture.Db.DormitoryOccupancies.SingleAsync(
+            x => x.StudentId == fixture.UnassignedStudent.Id)).CheckInDate);
+        Assert.Equal(futureDate, (await fixture.Db.DormitoryStayHistories.SingleAsync(
+            x => x.StudentId == fixture.UnassignedStudent.Id)).EffectiveDate);
     }
 
     [Fact]

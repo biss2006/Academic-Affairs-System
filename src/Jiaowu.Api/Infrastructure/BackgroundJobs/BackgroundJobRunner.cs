@@ -8,6 +8,7 @@ using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Scheduling;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Infrastructure.Auth;
+using Jiaowu.Api.Infrastructure.Dormitories;
 using Microsoft.EntityFrameworkCore;
 
 namespace Jiaowu.Api.Infrastructure.BackgroundJobs;
@@ -120,6 +121,11 @@ public sealed class BackgroundJobRunner(
                 case BackgroundJobKind.DormitoryAutomaticAllocation:
                     await ProcessDormitoryAutomaticAllocationAsync(
                         scope.ServiceProvider, message.JobId, cancellationToken);
+                    break;
+                case BackgroundJobKind.DormitoryHygieneCalculation:
+                    await scope.ServiceProvider
+                        .GetRequiredService<DormitoryHygieneCalculationProcessor>()
+                        .ProcessAsync(message.JobId, cancellationToken);
                     break;
                 default:
                     throw new InvalidOperationException(
@@ -421,6 +427,14 @@ public sealed class BackgroundJobRunner(
                         x.Status != DormitoryAllocationBatchStatus.Committed)
                     .ExecuteUpdateAsync(setters => setters
                         .SetProperty(x => x.Status, DormitoryAllocationBatchStatus.Failed)
+                        .SetProperty(x => x.ErrorMessage, error)
+                        .SetProperty(x => x.CompletedAt, completedAt), cancellationToken);
+                break;
+            case BackgroundJobKind.DormitoryHygieneCalculation:
+                await db.DormitoryHygieneCalculations.Where(x => x.Id == message.JobId &&
+                        x.Status != DormitoryHygieneCalculationStatus.Succeeded)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(x => x.Status, DormitoryHygieneCalculationStatus.Failed)
                         .SetProperty(x => x.ErrorMessage, error)
                         .SetProperty(x => x.CompletedAt, completedAt), cancellationToken);
                 break;

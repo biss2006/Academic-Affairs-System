@@ -123,6 +123,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<DormitoryApplication> DormitoryApplications => Set<DormitoryApplication>();
     public DbSet<DormitoryHygieneBatch> DormitoryHygieneBatches => Set<DormitoryHygieneBatch>();
     public DbSet<DormitoryHygieneScore> DormitoryHygieneScores => Set<DormitoryHygieneScore>();
+    public DbSet<DormitoryHygieneCalculation> DormitoryHygieneCalculations => Set<DormitoryHygieneCalculation>();
+    public DbSet<DormitoryHygieneCalculationBatch> DormitoryHygieneCalculationBatches => Set<DormitoryHygieneCalculationBatch>();
+    public DbSet<DormitoryHygieneStudentSummary> DormitoryHygieneStudentSummaries => Set<DormitoryHygieneStudentSummary>();
     public DbSet<AttendanceSheet> AttendanceSheets => Set<AttendanceSheet>();
     public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
     public DbSet<AttendanceCheckInAttempt> AttendanceCheckInAttempts =>
@@ -1684,6 +1687,35 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(x => x.DormitoryHygieneBatchId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(x => x.DormitoryRoom).WithMany(x => x.HygieneScores)
                 .HasForeignKey(x => x.DormitoryRoomId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<DormitoryHygieneCalculation>(entity =>
+        {
+            entity.Property(x => x.ErrorMessage).HasMaxLength(2000);
+            entity.HasIndex(x => new { x.AcademicTermId, x.Status, x.CreatedAt });
+            entity.HasOne(x => x.AcademicTerm).WithMany().HasForeignKey(x => x.AcademicTermId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.CreatedByUser).WithMany().HasForeignKey(x => x.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<DormitoryHygieneCalculationBatch>(entity =>
+        {
+            entity.HasIndex(x => new { x.DormitoryHygieneCalculationId, x.DormitoryHygieneBatchId }).IsUnique();
+            entity.HasOne(x => x.DormitoryHygieneCalculation).WithMany(x => x.SelectedBatches)
+                .HasForeignKey(x => x.DormitoryHygieneCalculationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.DormitoryHygieneBatch).WithMany()
+                .HasForeignKey(x => x.DormitoryHygieneBatchId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<DormitoryHygieneStudentSummary>(entity =>
+        {
+            entity.Property(x => x.AverageScore).HasPrecision(5, 2);
+            entity.HasIndex(x => new { x.DormitoryHygieneCalculationId, x.StudentId }).IsUnique();
+            entity.HasIndex(x => new { x.AcademicTermId, x.StudentId });
+            entity.HasOne(x => x.DormitoryHygieneCalculation).WithMany(x => x.Results)
+                .HasForeignKey(x => x.DormitoryHygieneCalculationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.AcademicTerm).WithMany().HasForeignKey(x => x.AcademicTermId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<WarningRule>(entity =>
         {
