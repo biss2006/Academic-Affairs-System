@@ -17,6 +17,7 @@ namespace Jiaowu.Api.Controllers;
 [Route("api/dormitory-services")]
 public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDataScope scope) : ControllerBase
 {
+    private const int ProviderSafeIdBatchSize = 250;
     private const string Managers = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.DormitoryAdmin;
     private const string Viewers = Managers + "," + SystemRoles.CollegeAdmin + "," + SystemRoles.Counselor;
     private const string CounselorReviewers = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.CollegeAdmin + "," + SystemRoles.Counselor;
@@ -420,18 +421,47 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
             return ValidationProblem("同一学生或床位不能在本次分配中重复。");
         var studentIds = request.Assignments.Select(x => x.StudentId).ToArray();
         var bedIds = request.Assignments.Select(x => x.BedId).ToArray();
-        var students = await db.Students.AsNoTracking().Where(x => studentIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
-        var beds = await db.DormitoryBeds.AsNoTracking().Include(x => x.Occupancy).Include(x => x.DormitoryRoom)!.ThenInclude(x => x!.DormitoryBuilding)
-            .Where(x => bedIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
+        var students = new Dictionary<Guid, Student>();
+        foreach (var idBatch in studentIds.Distinct().Chunk(ProviderSafeIdBatchSize))
+        {
+            foreach (var student in await db.Students.AsNoTracking()
+                         .WhereIn(idBatch, x => x.Id)
+                         .ToListAsync(ct))
+                students[student.Id] = student;
+        }
+        var beds = new Dictionary<Guid, DormitoryBed>();
+        foreach (var idBatch in bedIds.Distinct().Chunk(ProviderSafeIdBatchSize))
+        {
+            foreach (var bed in await db.DormitoryBeds.AsNoTracking()
+                         .Include(x => x.Occupancy)
+                         .Include(x => x.DormitoryRoom)!.ThenInclude(x => x!.DormitoryBuilding)
+                         .WhereIn(idBatch, x => x.Id)
+                         .ToListAsync(ct))
+                beds[bed.Id] = bed;
+        }
         if (students.Count != studentIds.Length || beds.Count != bedIds.Length) return ValidationProblem("存在无效的学生或床位。");
-        if (await db.DormitoryOccupancies.AnyAsync(x => studentIds.Contains(x.StudentId), ct) || beds.Values.Any(x => x.Occupancy != null || !x.IsEnabled || !x.DormitoryRoom!.IsEnabled))
+        var alreadyOccupied = false;
+        foreach (var idBatch in studentIds.Distinct().Chunk(ProviderSafeIdBatchSize))
+        {
+            if (!await db.DormitoryOccupancies.AsNoTracking().WhereIn(idBatch, x => x.StudentId).AnyAsync(ct))
+                continue;
+            alreadyOccupied = true;
+            break;
+        }
+        if (alreadyOccupied || beds.Values.Any(x => x.Occupancy != null || !x.IsEnabled || !x.DormitoryRoom!.IsEnabled))
             return ConflictProblem("学生已经入住或床位已被占用，请刷新预览后重试。");
         var roomGroups = request.Assignments.GroupBy(item => beds[item.BedId].DormitoryRoomId).ToList();
         var roomIds = roomGroups.Select(x => x.Key).ToArray();
-        var existingGenderRows = await db.DormitoryOccupancies.AsNoTracking()
-            .Where(x => roomIds.Contains(x.DormitoryBed!.DormitoryRoomId) && !studentIds.Contains(x.StudentId))
-            .Select(x => new { RoomId = x.DormitoryBed!.DormitoryRoomId, x.Student!.Gender })
-            .Where(x => x.Gender != Gender.Unknown).ToListAsync(ct);
+        var existingGenderRows = new List<(Guid RoomId, Gender Gender)>();
+        foreach (var idBatch in roomIds.Distinct().Chunk(ProviderSafeIdBatchSize))
+        {
+            var rows = await db.DormitoryOccupancies.AsNoTracking()
+                .WhereIn(idBatch, x => x.DormitoryBed!.DormitoryRoomId)
+                .Where(x => x.Student!.Gender != Gender.Unknown)
+                .Select(x => new { RoomId = x.DormitoryBed!.DormitoryRoomId, x.Student!.Gender })
+                .ToListAsync(ct);
+            existingGenderRows.AddRange(rows.Select(x => (x.RoomId, x.Gender)));
+        }
         var existingGendersByRoom = existingGenderRows.GroupBy(x => x.RoomId)
             .ToDictionary(x => x.Key, x => x.Select(v => v.Gender).Distinct().ToList());
         foreach (var roomGroup in roomGroups)
@@ -652,35 +682,44 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
     [NonAction]
     public async Task<AllocationPreviewResult> BuildAutomaticAssignments(Guid[] studentIds, IReadOnlyList<Guid> buildingIds, CancellationToken ct)
     {
-        var students = await db.Students.AsNoTracking()
-            .Where(x => studentIds.Contains(x.Id) && x.Status == StudentStatus.Active &&
-                !db.DormitoryOccupancies.Any(o => o.StudentId == x.Id))
-            .Select(x => new AllocationStudentData(x.Id, x.StudentNumber, x.Name, x.Gender,
-                x.AdministrativeClassId, x.AdministrativeClass!.Name, x.AdministrativeClass.MajorId,
-                x.AdministrativeClass.Major!.Name))
-            .ToListAsync(ct);
+        var students = new List<AllocationStudentData>(studentIds.Length);
+        foreach (var idBatch in studentIds.Distinct().Chunk(ProviderSafeIdBatchSize))
+        {
+            var rows = await db.Students.AsNoTracking()
+                .Where(x => x.Status == StudentStatus.Active &&
+                    !db.DormitoryOccupancies.Any(o => o.StudentId == x.Id))
+                .WhereIn(idBatch, x => x.Id)
+                .Select(x => new AllocationStudentData(x.Id, x.StudentNumber, x.Name, x.Gender,
+                    x.AdministrativeClassId, x.AdministrativeClass!.Name, x.AdministrativeClass.MajorId,
+                    x.AdministrativeClass.Major!.Name))
+                .ToListAsync(ct);
+            students.AddRange(rows);
+        }
         if (students.Count != studentIds.Length) return new([], [], "部分学生不存在、不是在籍状态或已经分配宿舍。");
         var bedSource = db.DormitoryBeds.AsNoTracking()
             .Where(x => x.IsEnabled && x.Occupancy == null && x.DormitoryRoom!.IsEnabled && x.DormitoryRoom.DormitoryBuilding!.IsEnabled);
-        if (buildingIds.Count > 0) bedSource = bedSource.Where(x => buildingIds.Contains(x.DormitoryRoom!.DormitoryBuildingId));
-        var beds = await bedSource
-            .OrderBy(x => x.DormitoryRoom!.DormitoryBuilding!.Code)
-            .ThenBy(x => x.DormitoryRoom!.RoomNumber).ThenBy(x => x.BedNumber)
-            .Select(x => new AllocationBedData(x.Id, x.DormitoryRoomId, x.BedNumber,
-                x.DormitoryRoom!.RoomNumber, x.DormitoryRoom.GenderPolicy,
-                x.DormitoryRoom.DormitoryBuilding!.Code, x.DormitoryRoom.DormitoryBuilding.Name,
-                x.DormitoryRoom.DormitoryBuilding.GenderPolicy))
-            .ToListAsync(ct);
-        var roomIds = beds.Select(x => x.RoomId).Distinct().ToArray();
-        List<AllocationOccupantData> occupantRows;
-        if (roomIds.Length == 0)
-            occupantRows = [];
+        var beds = new List<AllocationBedData>();
+        if (buildingIds.Count == 0)
+        {
+            beds.AddRange(await ProjectAllocationBeds(bedSource).ToListAsync(ct));
+        }
         else
-            occupantRows = await db.DormitoryOccupancies.AsNoTracking()
-                .Where(x => roomIds.Contains(x.DormitoryBed!.DormitoryRoomId))
+        {
+            foreach (var idBatch in buildingIds.Distinct().Chunk(ProviderSafeIdBatchSize))
+                beds.AddRange(await ProjectAllocationBeds(
+                    bedSource.WhereIn(idBatch, x => x.DormitoryRoom!.DormitoryBuildingId)).ToListAsync(ct));
+        }
+        beds = beds.OrderBy(x => x.BuildingCode).ThenBy(x => x.RoomNumber).ThenBy(x => x.BedNumber).ToList();
+        var roomIds = beds.Select(x => x.RoomId).Distinct().ToArray();
+        var occupantRows = new List<AllocationOccupantData>();
+        foreach (var idBatch in roomIds.Chunk(ProviderSafeIdBatchSize))
+        {
+            occupantRows.AddRange(await db.DormitoryOccupancies.AsNoTracking()
+                .WhereIn(idBatch, x => x.DormitoryBed!.DormitoryRoomId)
                 .Select(x => new AllocationOccupantData(x.DormitoryBed!.DormitoryRoomId, x.Student!.Gender,
                     x.Student.AdministrativeClass!.MajorId, x.Student.AdministrativeClassId))
-                .ToListAsync(ct);
+                .ToListAsync(ct));
+        }
         var currentOccupants = occupantRows.GroupBy(x => x.RoomId).ToDictionary(x => x.Key, x => x.ToList());
         var assignments = new List<DormitoryAllocationSuggestion>();
         var unassigned = new List<object>();
@@ -716,6 +755,12 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
         }
         return new(assignments, unassigned, null);
     }
+
+    private static IQueryable<AllocationBedData> ProjectAllocationBeds(IQueryable<DormitoryBed> source) =>
+        source.Select(x => new AllocationBedData(x.Id, x.DormitoryRoomId, x.BedNumber,
+            x.DormitoryRoom!.RoomNumber, x.DormitoryRoom.GenderPolicy,
+            x.DormitoryRoom.DormitoryBuilding!.Code, x.DormitoryRoom.DormitoryBuilding.Name,
+            x.DormitoryRoom.DormitoryBuilding.GenderPolicy));
 
     private static bool GenderAllowed(Gender gender, DormitoryRoom room)
     {
