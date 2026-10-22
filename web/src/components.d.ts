@@ -70,6 +70,7 @@ declare module 'vue' {
     RouterView: typeof import('vue-router')['RouterView']
     SiteFooter: typeof import('./components/SiteFooter.vue')['default']
     SmartLaunchScreen: typeof import('./components/SmartLaunchScreen.vue')['default']
+    VacantBedPicker: typeof import('./components/VacantBedPicker.vue')['default']
   }
   export interface GlobalDirectives {
     vLoading: typeof import('element-plus/es')['ElLoadingDirective']

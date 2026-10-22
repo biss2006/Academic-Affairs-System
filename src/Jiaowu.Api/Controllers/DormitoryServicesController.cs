@@ -98,6 +98,46 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
         return Ok(buildings);
     }
 
+    [HttpGet("vacant-beds")]
+    [Authorize(Roles = Managers)]
+    public async Task<ActionResult> GetVacantBeds(Guid? buildingId = null, int? floor = null, Guid? roomId = null,
+        string? keyword = null, int page = 1, int pageSize = 50, CancellationToken ct = default)
+    {
+        page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 10, 200);
+        var scopedRooms = ApplyRoomScope(db.DormitoryRooms.AsNoTracking());
+        var source = db.DormitoryBeds.AsNoTracking()
+            .Where(x => x.IsEnabled && x.Occupancy == null && x.DormitoryRoom!.IsEnabled && x.DormitoryRoom.DormitoryBuilding!.IsEnabled)
+            .Where(x => scope.Current.Scope == DataScope.All || scopedRooms.Any(room => room.Id == x.DormitoryRoomId));
+        if (buildingId.HasValue) source = source.Where(x => x.DormitoryRoom!.DormitoryBuildingId == buildingId);
+        if (floor.HasValue) source = source.Where(x => x.DormitoryRoom!.Floor == floor);
+        if (roomId.HasValue) source = source.Where(x => x.DormitoryRoomId == roomId);
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            keyword = keyword.Trim();
+            source = source.Where(x => x.DormitoryRoom!.DormitoryBuilding!.Name.Contains(keyword) ||
+                x.DormitoryRoom.RoomNumber.Contains(keyword) || x.BedNumber.Contains(keyword));
+        }
+        var total = await source.CountAsync(ct);
+        var items = await source
+            .OrderBy(x => x.DormitoryRoom!.DormitoryBuilding!.Code)
+            .ThenBy(x => x.DormitoryRoom!.Floor)
+            .ThenBy(x => x.DormitoryRoom!.RoomNumber)
+            .ThenBy(x => x.BedNumber)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(x => new
+            {
+                x.Id,
+                BuildingId = x.DormitoryRoom!.DormitoryBuildingId,
+                BuildingName = x.DormitoryRoom.DormitoryBuilding!.Name,
+                RoomId = x.DormitoryRoomId,
+                x.DormitoryRoom!.RoomNumber,
+                Floor = x.DormitoryRoom.Floor,
+                x.BedNumber,
+                Label = x.DormitoryRoom.DormitoryBuilding!.Name + " " + x.DormitoryRoom.RoomNumber + "-" + x.BedNumber
+            }).ToListAsync(ct);
+        return Ok(new { Items = items, Total = total, Page = page, PageSize = pageSize });
+    }
+
     [HttpGet("excel/template.xlsx")]
     [Authorize(Roles = Managers)]
     public IActionResult DownloadExcelTemplate()
@@ -790,37 +830,68 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
                 .ToListAsync(ct));
         }
         var currentOccupants = occupantRows.GroupBy(x => x.RoomId).ToDictionary(x => x.Key, x => x.ToList());
+        // 同一房间内所有床位对同一学生的匹配分数相同，因此按“房间”而非“床位”聚合，
+        // 每个房间只保留第一个可用床位，将单学生的候选扫描从 O(床位数) 降为 O(房间数)。
+        var rooms = beds.GroupBy(x => x.RoomId)
+            .Select(group => new AllocationRoom(group.Key,
+                group.First().BuildingCode, group.First().BuildingName, group.First().RoomNumber,
+                group.First().RoomGenderPolicy, group.First().BuildingGenderPolicy,
+                group.OrderBy(x => x.BedNumber).ToList()))
+            .OrderBy(x => x.BuildingCode).ThenBy(x => x.RoomNumber)
+            .ToList();
+        var currentMajorCounts = currentOccupants.ToDictionary(x => x.Key,
+            x => x.Value.GroupBy(o => o.MajorId).ToDictionary(g => g.Key, g => g.Count()));
+        var currentClassCounts = currentOccupants.ToDictionary(x => x.Key,
+            x => x.Value.GroupBy(o => o.ClassId).ToDictionary(g => g.Key, g => g.Count()));
+        var currentCounts = currentOccupants.ToDictionary(x => x.Key, x => x.Value.Count);
+        var currentLockedGenders = currentOccupants.ToDictionary(x => x.Key,
+            x => FirstKnownGender(x.Value.Select(o => o.Gender)));
+        var virtualMajorCounts = new Dictionary<Guid, Dictionary<Guid, int>>();
+        var virtualClassCounts = new Dictionary<Guid, Dictionary<Guid, int>>();
+        var virtualCounts = new Dictionary<Guid, int>();
+        var virtualLockedGenders = new Dictionary<Guid, Gender?>();
+        var remainingByRoom = rooms.ToDictionary(x => x.RoomId, x => x.Beds.Count);
         var assignments = new List<DormitoryAllocationSuggestion>();
         var unassigned = new List<object>();
         var reservedBeds = new HashSet<Guid>();
-        var virtualAssignments = new Dictionary<Guid, List<AllocationStudentData>>();
         foreach (var student in students.OrderBy(x => x.Gender).ThenBy(x => x.MajorId).ThenBy(x => x.ClassId).ThenBy(x => x.StudentNumber))
         {
-            var eligible = beds.Where(bed => !reservedBeds.Contains(bed.BedId) && GenderAllowed(student.Gender, bed.RoomGenderPolicy, bed.BuildingGenderPolicy))
-                .Where(bed => RoomGenderCompatible(student.Gender,
-                    currentOccupants.GetValueOrDefault(bed.RoomId)?.Select(x => x.Gender),
-                    virtualAssignments.GetValueOrDefault(bed.RoomId)?.Select(x => x.Gender)))
-                .Select(bed => new
-                {
-                    Bed = bed,
-                    Occupants = (currentOccupants.GetValueOrDefault(bed.RoomId)?.Select(x => (x.MajorId, x.ClassId)) ?? [])
-                        .Concat(virtualAssignments.GetValueOrDefault(bed.RoomId)?.Select(x => (x.MajorId, x.ClassId)) ?? []).ToList()
-                })
-                .Select(x => new { x.Bed, Score = x.Occupants.Count(o => o.MajorId == student.MajorId) * 1000 +
-                    x.Occupants.Count(o => o.ClassId == student.ClassId) * 100 + x.Occupants.Count * 10 })
-                .OrderByDescending(x => x.Score).ThenBy(x => x.Bed.BuildingCode)
-                .ThenBy(x => x.Bed.RoomNumber).ThenBy(x => x.Bed.BedNumber).FirstOrDefault();
-            if (eligible is null)
+            AllocationRoom? bestRoom = null;
+            var bestScore = int.MinValue;
+            foreach (var room in rooms)
+            {
+                if (remainingByRoom.GetValueOrDefault(room.RoomId) == 0) continue;
+                if (!GenderAllowed(student.Gender, room.RoomGenderPolicy, room.BuildingGenderPolicy)) continue;
+                if (!GenderCompatible(student.Gender, currentLockedGenders.GetValueOrDefault(room.RoomId))) continue;
+                if (!GenderCompatible(student.Gender, virtualLockedGenders.GetValueOrDefault(room.RoomId))) continue;
+                var majorCount = (currentMajorCounts.GetValueOrDefault(room.RoomId)?.GetValueOrDefault(student.MajorId) ?? 0)
+                    + (virtualMajorCounts.GetValueOrDefault(room.RoomId)?.GetValueOrDefault(student.MajorId) ?? 0);
+                var classCount = (currentClassCounts.GetValueOrDefault(room.RoomId)?.GetValueOrDefault(student.ClassId) ?? 0)
+                    + (virtualClassCounts.GetValueOrDefault(room.RoomId)?.GetValueOrDefault(student.ClassId) ?? 0);
+                var occupantCount = currentCounts.GetValueOrDefault(room.RoomId) + virtualCounts.GetValueOrDefault(room.RoomId);
+                var score = majorCount * 1000 + classCount * 100 + occupantCount * 10;
+                if (score <= bestScore) continue;
+                bestScore = score;
+                bestRoom = room;
+            }
+            if (bestRoom is null)
             {
                 unassigned.Add(new { student.Id, student.StudentNumber, student.Name, Reason = "没有符合性别约束的空床位" });
                 continue;
             }
+            var bed = bestRoom.Beds.First(x => !reservedBeds.Contains(x.BedId));
             assignments.Add(new DormitoryAllocationSuggestion(student.Id, student.StudentNumber, student.Name,
-                student.MajorName, student.ClassName, eligible.Bed.BedId,
-                eligible.Bed.BuildingName, eligible.Bed.RoomNumber, eligible.Bed.BedNumber, eligible.Score));
-            reservedBeds.Add(eligible.Bed.BedId);
-            if (!virtualAssignments.TryGetValue(eligible.Bed.RoomId, out var occupants)) virtualAssignments[eligible.Bed.RoomId] = occupants = [];
-            occupants.Add(student);
+                student.MajorName, student.ClassName, bed.BedId,
+                bestRoom.BuildingName, bestRoom.RoomNumber, bed.BedNumber, bestScore));
+            reservedBeds.Add(bed.BedId);
+            remainingByRoom[bestRoom.RoomId]--;
+            virtualCounts[bestRoom.RoomId] = virtualCounts.GetValueOrDefault(bestRoom.RoomId) + 1;
+            if (!virtualMajorCounts.TryGetValue(bestRoom.RoomId, out var majorCounts)) virtualMajorCounts[bestRoom.RoomId] = majorCounts = [];
+            majorCounts[student.MajorId] = majorCounts.GetValueOrDefault(student.MajorId) + 1;
+            if (!virtualClassCounts.TryGetValue(bestRoom.RoomId, out var classCounts)) virtualClassCounts[bestRoom.RoomId] = classCounts = [];
+            classCounts[student.ClassId] = classCounts.GetValueOrDefault(student.ClassId) + 1;
+            if (student.Gender != Gender.Unknown && !virtualLockedGenders.ContainsKey(bestRoom.RoomId))
+                virtualLockedGenders[bestRoom.RoomId] = student.Gender;
         }
         return new(assignments, unassigned, null);
     }
@@ -839,27 +910,12 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
             policy == DormitoryGenderPolicy.Female && gender == Gender.Female;
     }
 
-    private static bool RoomGenderCompatible(Gender gender, DormitoryRoom room, IReadOnlyList<Student>? virtualStudents)
-    {
-        if (!GenderAllowed(gender, room)) return false;
-        var genders = room.Beds.Where(x => x.Occupancy != null).Select(x => x.Occupancy!.Student!.Gender)
-            .Concat(virtualStudents?.Select(x => x.Gender) ?? []).Where(x => x != Gender.Unknown).Distinct().ToList();
-        return gender == Gender.Unknown ? genders.Count == 0 : genders.Count == 0 || genders.All(x => x == gender);
-    }
-
     private static bool GenderAllowed(Gender gender, DormitoryGenderPolicy roomPolicy, DormitoryGenderPolicy buildingPolicy)
     {
         var policy = roomPolicy != DormitoryGenderPolicy.Any ? roomPolicy : buildingPolicy;
         return policy == DormitoryGenderPolicy.Any ||
             policy == DormitoryGenderPolicy.Male && gender == Gender.Male ||
             policy == DormitoryGenderPolicy.Female && gender == Gender.Female;
-    }
-
-    private static bool RoomGenderCompatible(Gender gender, IEnumerable<Gender>? currentGenders, IEnumerable<Gender>? virtualGenders)
-    {
-        var genders = (currentGenders ?? []).Concat(virtualGenders ?? [])
-            .Where(x => x != Gender.Unknown).Distinct().ToList();
-        return gender == Gender.Unknown ? genders.Count == 0 : genders.Count == 0 || genders.All(x => x == gender);
     }
 
     private async Task<List<Gender>> CurrentRoomGenders(Guid roomId, CancellationToken ct, Guid? excludingStudentId = null) =>
@@ -874,12 +930,26 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
         return gender == Gender.Unknown ? genders.Count == 0 : genders.Count == 0 || genders.All(x => x == gender);
     }
 
+    private static bool GenderCompatible(Gender gender, Gender? lockedGender) =>
+        lockedGender is null || gender != Gender.Unknown && lockedGender == gender;
+
+    private static Gender? FirstKnownGender(IEnumerable<Gender> genders)
+    {
+        foreach (var gender in genders)
+            if (gender != Gender.Unknown)
+                return gender;
+        return null;
+    }
+
     private sealed record AllocationStudentData(Guid Id, string StudentNumber, string Name, Gender Gender,
         Guid ClassId, string ClassName, Guid MajorId, string MajorName);
     private sealed record AllocationBedData(Guid BedId, Guid RoomId, string BedNumber, string RoomNumber,
         DormitoryGenderPolicy RoomGenderPolicy, string BuildingCode, string BuildingName,
         DormitoryGenderPolicy BuildingGenderPolicy);
     private sealed record AllocationOccupantData(Guid RoomId, Gender Gender, Guid MajorId, Guid ClassId);
+    private sealed record AllocationRoom(Guid RoomId, string BuildingCode, string BuildingName, string RoomNumber,
+        DormitoryGenderPolicy RoomGenderPolicy, DormitoryGenderPolicy BuildingGenderPolicy,
+        IReadOnlyList<AllocationBedData> Beds);
 
     private IQueryable<DormitoryRoom> ApplyRoomScope(IQueryable<DormitoryRoom> source)
     {
