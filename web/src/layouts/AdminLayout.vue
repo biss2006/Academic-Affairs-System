@@ -30,6 +30,12 @@ interface NavigationGroup {
   items: NavigationItem[]
 }
 
+interface NavigationCategory {
+  key: string
+  label: string
+  groups: NavigationGroup[]
+}
+
 const stableNavigationIds: Record<string, string> = {
   '/dashboard': 'dashboard',
   '/academic-calendar': 'academic-calendar',
@@ -457,16 +463,63 @@ const favoriteItems = computed(() => {
     .filter((item): item is NavigationItem => Boolean(item))
 })
 
-const navigationGroups = computed<NavigationGroup[]>(() => [
+const navigationCategoryBlueprints = [
+  { key: 'workspace', label: '工作台', groupKeys: ['overview', 'statistics'] },
+  {
+    key: 'teaching',
+    label: '教学管理',
+    groupKeys: ['teaching-construction', 'teaching-operation', 'experiments'],
+  },
+  {
+    key: 'assessment',
+    label: '考试与成绩',
+    groupKeys: ['teaching-assessment', 'examinations'],
+  },
+  {
+    key: 'students',
+    label: '学生事务',
+    groupKeys: [
+      'student-status',
+      'student-development',
+      'physical-health',
+      'dormitory-management',
+      'graduation',
+    ],
+  },
+  { key: 'system', label: '系统管理', groupKeys: ['organization'] },
+] as const
+
+const systemNavigationCategories = computed<NavigationCategory[]>(() => {
+  const groupsByKey = new Map(
+    availableNavigationGroups.value.map((group) => [group.key, group]),
+  )
+  return navigationCategoryBlueprints
+    .map((category) => ({
+      key: category.key,
+      label: category.label,
+      groups: category.groupKeys
+        .map((key) => groupsByKey.get(key))
+        .filter((group): group is NavigationGroup => Boolean(group)),
+    }))
+    .filter((category) => category.groups.length > 0)
+})
+
+const navigationCategories = computed<NavigationCategory[]>(() => [
   ...(favoriteItems.value.length
-    ? [{ key: 'favorites', label: '常用', items: favoriteItems.value }]
+    ? [{
+        key: 'favorites',
+        label: '常用',
+        groups: [{ key: 'favorites', label: '常用功能', items: favoriteItems.value }],
+      }]
     : []),
-  ...availableNavigationGroups.value,
+  ...systemNavigationCategories.value,
 ])
 
-const activeGroupKey = computed(
-  () => availableNavigationGroups.value.find((group) =>
-    group.items.some((item) => item.path === route.path),
+const activeCategoryKey = computed(
+  () => systemNavigationCategories.value.find((category) =>
+    category.groups.some((group) =>
+      group.items.some((item) => item.path === route.path),
+    ),
   )?.key ?? '',
 )
 
@@ -493,9 +546,7 @@ const workspaceLabel = computed(() => {
 
 const pageTitle = computed(() => {
   if (route.path === '/account') return '个人账户'
-  const matchedItem = navigationGroups.value
-    .flatMap((group) => group.items)
-    .find((item) => item.path === route.path)
+  const matchedItem = allNavigationItems.value.find((item) => item.path === route.path)
   return matchedItem?.label ?? '教务管理'
 })
 
@@ -671,24 +722,37 @@ onMounted(() => {
           class="horizontal-menu"
           @select="handleNavigationSelect"
         >
-          <template v-for="group in navigationGroups" :key="group.key">
-            <el-menu-item v-if="group.direct" :index="group.items[0].path">
-              {{ group.label }}
-            </el-menu-item>
+          <template v-for="category in navigationCategories" :key="category.key">
             <el-sub-menu
-              v-else
-              :index="group.key"
+              :index="category.key"
               :show-timeout="80"
               :hide-timeout="180"
+              :popper-class="`navigation-category-popper navigation-category-popper--${category.key}`"
             >
-              <template #title>{{ group.label }}</template>
-              <el-menu-item
-                v-for="item in group.items"
-                :key="item.path"
-                :index="group.key === 'favorites' ? `favorite:${item.path}` : item.path"
-              >
-                {{ item.label }}
-              </el-menu-item>
+              <template #title>{{ category.label }}</template>
+              <template v-for="group in category.groups" :key="group.key">
+                <el-menu-item-group
+                  v-if="!['favorites', 'system'].includes(category.key)"
+                  :title="group.label"
+                >
+                  <el-menu-item
+                    v-for="item in group.items"
+                    :key="item.path"
+                    :index="category.key === 'favorites' ? `favorite:${item.path}` : item.path"
+                  >
+                    {{ item.label }}
+                  </el-menu-item>
+                </el-menu-item-group>
+                <template v-else>
+                  <el-menu-item
+                    v-for="item in group.items"
+                    :key="item.path"
+                    :index="category.key === 'favorites' ? `favorite:${item.path}` : item.path"
+                  >
+                    {{ item.label }}
+                  </el-menu-item>
+                </template>
+              </template>
             </el-sub-menu>
           </template>
         </el-menu>
@@ -716,24 +780,37 @@ onMounted(() => {
 
       <el-menu
         :default-active="route.path"
-        :default-openeds="activeGroupKey ? [activeGroupKey] : []"
+        :default-openeds="activeCategoryKey ? [activeCategoryKey] : []"
         unique-opened
         class="mobile-nav-menu"
         @select="handleNavigationSelect"
       >
-        <template v-for="group in navigationGroups" :key="group.key">
-          <el-menu-item v-if="group.direct" :index="group.items[0].path">
-            {{ group.label }}
-          </el-menu-item>
-          <el-sub-menu v-else :index="group.key">
-            <template #title>{{ group.label }}</template>
-            <el-menu-item
-              v-for="item in group.items"
-              :key="item.path"
-              :index="group.key === 'favorites' ? `favorite:${item.path}` : item.path"
-            >
-              {{ item.label }}
-            </el-menu-item>
+        <template v-for="category in navigationCategories" :key="category.key">
+          <el-sub-menu :index="category.key">
+            <template #title>{{ category.label }}</template>
+            <template v-for="group in category.groups" :key="group.key">
+              <el-menu-item-group
+                v-if="!['favorites', 'system'].includes(category.key)"
+                :title="group.label"
+              >
+                <el-menu-item
+                  v-for="item in group.items"
+                  :key="item.path"
+                  :index="category.key === 'favorites' ? `favorite:${item.path}` : item.path"
+                >
+                  {{ item.label }}
+                </el-menu-item>
+              </el-menu-item-group>
+              <template v-else>
+                <el-menu-item
+                  v-for="item in group.items"
+                  :key="item.path"
+                  :index="category.key === 'favorites' ? `favorite:${item.path}` : item.path"
+                >
+                  {{ item.label }}
+                </el-menu-item>
+              </template>
+            </template>
           </el-sub-menu>
         </template>
       </el-menu>

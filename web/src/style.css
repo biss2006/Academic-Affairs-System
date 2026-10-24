@@ -88,6 +88,27 @@ button { cursor: pointer; }
   font-weight: 650;
 }
 .horizontal-menu .el-sub-menu__icon-arrow { display: none; }
+.navigation-category-popper .el-menu--popup { min-width: 220px; padding: 8px; }
+.navigation-category-popper .el-menu-item-group__title {
+  padding: 10px 12px 5px; color: #7a8799; font-size: 11px; font-weight: 700;
+  letter-spacing: .08em;
+}
+.navigation-category-popper .el-menu-item {
+  min-width: 204px; height: 38px; margin: 2px 0; border-radius: 6px;
+  color: #344054; font-size: 13px;
+}
+.navigation-category-popper .el-menu-item:hover { color: var(--indigo); background: #f3f6fb; }
+.navigation-category-popper .el-menu-item.is-active {
+  color: var(--indigo); background: #edf4f3; font-weight: 650;
+}
+.navigation-category-popper--workspace .el-menu--popup,
+.navigation-category-popper--assessment .el-menu--popup {
+  display: grid; grid-template-columns: repeat(2, minmax(204px, 1fr)); gap: 0 8px;
+}
+.navigation-category-popper--teaching .el-menu--popup,
+.navigation-category-popper--students .el-menu--popup {
+  display: grid; grid-template-columns: repeat(3, minmax(204px, 1fr)); gap: 0 8px;
+}
 .mobile-navigation {
   position: fixed; inset: 0 auto 0 0; z-index: 30; width: 286px;
   display: flex; flex-direction: column; overflow-y: auto; padding-top: var(--safe-area-top);
@@ -127,6 +148,10 @@ button { cursor: pointer; }
 .mobile-nav-menu .el-menu-item.is-active { color: white; background: #2d478d; box-shadow: inset 3px 0 #46c6b5; }
 .mobile-nav-menu .el-sub-menu .el-menu { background: rgba(0,0,0,.1); }
 .mobile-nav-menu .el-sub-menu .el-menu-item { min-width: 0; padding-left: 40px !important; font-size: 12px; }
+.mobile-nav-menu .el-menu-item-group__title {
+  padding: 12px 20px 4px 40px; color: #7f8bb1; font-size: 10px; font-weight: 700;
+  letter-spacing: .08em;
+}
 .main-area { min-width: 0; }
 .menu-toggle {
   width: 38px; height: 38px; border: 1px solid rgba(255,255,255,.18);
