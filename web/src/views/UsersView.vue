@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import {
   Document, Download, EditPen, Key, Plus, Search, Upload,
 } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import http, { apiErrorMessage } from '../api/http'
 import { downloadApiFile, importExcel } from '../api/excel'
 
@@ -12,7 +13,13 @@ interface UserRow {
   counselorClasses: Array<{ id: string; code: string; name: string; grade: number }>
 }
 type DataScope = 'Self' | 'Class' | 'College' | 'All'
-interface Role { name: string; description: string; dataScope: DataScope }
+interface Permission {
+  code: string; name: string; category: string; description: string; sensitive: boolean
+}
+interface Role {
+  name: string; displayName: string; description: string; dataScope: DataScope
+  privileged: boolean; permissions: Permission[]
+}
 interface AdministrativeClassOption {
   id: string; code: string; name: string; grade: number; majorName: string
   collegeId?: string; collegeName: string; counselorUserId?: string; counselorName?: string
@@ -75,6 +82,20 @@ const editingScope = computed(() => {
   )
   return scopeNames[effective]
 })
+const roleByName = computed(() => new Map(roles.value.map(role => [role.name, role])))
+const permissionsFor = (roleNames: string[]) => Array.from(new Map(
+  roleNames.flatMap(name => roleByName.value.get(name)?.permissions ?? [])
+    .map(permission => [permission.code, permission]),
+).values())
+const createPermissions = computed(() => permissionsFor(form.roles))
+const editingPermissions = computed(() => permissionsFor(editingRoles.value))
+const createHasPrivilegedRole = computed(() => form.roles.some(
+  name => roleByName.value.get(name)?.privileged,
+))
+const editingHasPrivilegedRole = computed(() => editingRoles.value.some(
+  name => roleByName.value.get(name)?.privileged,
+))
+const roleLabel = (name: string) => roleByName.value.get(name)?.displayName ?? name
 async function load(resetPage = false) {
   if (resetPage) page.value = 1
   loading.value = true
@@ -204,6 +225,14 @@ function changeEditCollege() {
 
 async function create() {
   try {
+    if (createHasPrivilegedRole.value) {
+      const confirmed = await ElMessageBox.confirm(
+        `将创建高权限账号“${form.displayName || form.userName}”，请确认人员与职责。`,
+        '确认创建高权限账号',
+        { type: 'warning', confirmButtonText: '确认创建', cancelButtonText: '取消' },
+      ).then(() => true).catch(() => false)
+      if (!confirmed) return
+    }
     await http.post('/users', form)
     ElMessage.success('账号已创建')
     dialogVisible.value = false
@@ -216,6 +245,14 @@ async function create() {
 
 async function setStatus(row: any) {
   try {
+    if (row.isEnabled) {
+      const confirmed = await ElMessageBox.confirm(
+        `停用“${row.displayName}”后，其访问令牌与登录会话将失效。`,
+        '确认停用账号',
+        { type: 'warning', confirmButtonText: '确认停用', cancelButtonText: '取消' },
+      ).then(() => true).catch(() => false)
+      if (!confirmed) return
+    }
     await http.put(`/users/${row.id}/status`, { isEnabled: !row.isEnabled })
     ElMessage.success(row.isEnabled ? '账号已停用' : '账号已启用')
     await load()
@@ -256,6 +293,14 @@ async function openRoleEditor(row: any) {
 async function saveRoles() {
   if (!editingUser.value) return
   try {
+    if (editingHasPrivilegedRole.value) {
+      const confirmed = await ElMessageBox.confirm(
+        `将为“${editingUser.value.displayName}”授予高风险平台权限，请确认人员与职责。`,
+        '确认高权限角色',
+        { type: 'warning', confirmButtonText: '确认授权', cancelButtonText: '取消' },
+      ).then(() => true).catch(() => false)
+      if (!confirmed) return
+    }
     await http.put(`/users/${editingUser.value.id}/roles`, {
       staffNumber: editingStaffNumber.value,
       collegeId: editingCollegeId.value,
@@ -307,9 +352,44 @@ onMounted(load)
       <div>
         <span class="section-kicker">IDENTITY & ACCESS</span>
         <h2>用户与权限</h2>
-        <p>账号决定谁能进入系统，角色与学院范围决定能看到哪些数据。</p>
+        <p>统一查看角色能力、有效数据范围和高风险权限；所有授权仍由后端强制执行。</p>
       </div>
       <el-button type="primary" :icon="Plus" @click="openCreate">创建账号</el-button>
+    </section>
+
+    <section class="data-card permission-model-card">
+      <div class="permission-model-heading">
+        <div>
+          <span class="section-kicker">ROLE CAPABILITY MAP</span>
+          <h3>角色权限模型</h3>
+        </div>
+        <el-tag effect="plain">角色叠加取并集 · 数据范围取最高级</el-tag>
+      </div>
+      <el-collapse>
+        <el-collapse-item v-for="role in roles" :key="role.name" :name="role.name">
+          <template #title>
+            <div class="role-model-title">
+              <strong>{{ role.displayName }}</strong>
+              <code>{{ role.name }}</code>
+              <el-tag size="small" effect="plain">{{ scopeNames[role.dataScope] }}</el-tag>
+              <el-tag v-if="role.privileged" size="small" type="danger">高风险</el-tag>
+              <span>{{ role.description }}</span>
+            </div>
+          </template>
+          <div class="permission-list">
+            <el-tooltip
+              v-for="permission in role.permissions"
+              :key="permission.code"
+              :content="permission.description"
+              placement="top"
+            >
+              <el-tag :type="permission.sensitive ? 'danger' : 'info'" effect="plain">
+                {{ permission.name }}
+              </el-tag>
+            </el-tooltip>
+          </div>
+        </el-collapse-item>
+      </el-collapse>
     </section>
 
     <section class="data-card">
@@ -360,7 +440,7 @@ onMounted(load)
         </el-table-column>
         <el-table-column label="角色" min-width="220">
           <template #default="{ row }">
-            <el-tag v-for="role in row.roles" :key="role" class="role-tag" effect="plain">{{ role }}</el-tag>
+            <el-tag v-for="role in row.roles" :key="role" class="role-tag" effect="plain">{{ roleLabel(role) }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column label="所带行政班" min-width="230">
@@ -429,6 +509,15 @@ onMounted(load)
             <el-option v-for="role in roles" :key="role.name" :label="`${role.name} · ${role.description}`" :value="role.name" />
           </el-select>
         </el-form-item>
+        <div v-if="createPermissions.length" class="permission-preview">
+          <span>合并后功能权限</span>
+          <el-tag
+            v-for="permission in createPermissions"
+            :key="permission.code"
+            :type="permission.sensitive ? 'danger' : 'info'"
+            effect="plain"
+          >{{ permission.name }}</el-tag>
+        </div>
         <el-form-item v-if="isCreatingCounselor" label="所带行政班">
           <el-select
             v-model="form.counselorClassIds"
@@ -520,6 +609,15 @@ onMounted(load)
             />
           </el-select>
         </el-form-item>
+        <div v-if="editingPermissions.length" class="permission-preview">
+          <span>合并后功能权限</span>
+          <el-tag
+            v-for="permission in editingPermissions"
+            :key="permission.code"
+            :type="permission.sensitive ? 'danger' : 'info'"
+            effect="plain"
+          >{{ permission.name }}</el-tag>
+        </div>
         <el-form-item v-if="isEditingCounselor" label="所带行政班">
           <el-select
             v-model="editingCounselorClassIds"
@@ -560,3 +658,19 @@ onMounted(load)
     </el-dialog>
   </div>
 </template>
+
+<style scoped>
+.permission-model-card { padding: 18px 22px; }
+.permission-model-heading,
+.role-model-title,
+.permission-list,
+.permission-preview { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.permission-model-heading { justify-content: space-between; margin-bottom: 8px; }
+.permission-model-heading h3 { margin: 4px 0 0; }
+.role-model-title { min-width: 0; padding-right: 10px; }
+.role-model-title code { color: var(--muted); font-size: 12px; }
+.role-model-title > span:last-child { color: var(--muted); font-size: 13px; }
+.permission-list { padding: 4px 8px 12px; }
+.permission-preview { margin: -2px 0 16px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); }
+.permission-preview > span:first-child { width: 100%; color: var(--muted); font-size: 12px; }
+</style>

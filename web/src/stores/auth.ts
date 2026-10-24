@@ -17,6 +17,7 @@ export interface CurrentUser {
   userName: string
   displayName: string
   roles: string[]
+  permissions: string[]
   collegeId?: string
   effectiveDataScope: 'Self' | 'Class' | 'College' | 'All'
   navigationPreference?: NavigationPreference
@@ -34,6 +35,8 @@ export const useAuthStore = defineStore('auth', () => {
   const user = ref<CurrentUser | null>(saved ? JSON.parse(saved) : null)
   const isLoggedIn = computed(() => Boolean(token.value))
   const isSuperAdmin = computed(() => user.value?.roles.includes('SuperAdmin') ?? false)
+  const hasPermission = (permission: string) =>
+    user.value?.permissions?.includes(permission) ?? false
 
   async function login(
     userName: string,
@@ -137,6 +140,7 @@ export const useAuthStore = defineStore('auth', () => {
     user,
     isLoggedIn,
     isSuperAdmin,
+    hasPermission,
     login,
     completeTotpLogin,
     exchangeSso,

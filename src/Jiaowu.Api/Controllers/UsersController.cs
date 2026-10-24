@@ -4,6 +4,7 @@ using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Caching;
+using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -14,7 +15,7 @@ using MySql.Data.MySqlClient;
 namespace Jiaowu.Api.Controllers;
 
 [ApiController]
-[Authorize(Roles = SystemRoles.SuperAdmin)]
+[Authorize(Policy = AppPermissions.UsersManage)]
 [Route("api/users")]
 public sealed class UsersController(
     AppDbContext db,
@@ -237,11 +238,36 @@ public sealed class UsersController(
     }
 
     [HttpGet("roles")]
-    public async Task<ActionResult<object>> GetRoles(CancellationToken cancellationToken) =>
-        Ok(await roleManager.Roles.AsNoTracking()
-            .OrderBy(x => x.Name)
-            .Select(x => new { x.Name, x.Description, x.DataScope })
-            .ToListAsync(cancellationToken));
+    public async Task<ActionResult<object>> GetRoles(CancellationToken cancellationToken)
+    {
+        var persistedRoles = await roleManager.Roles.AsNoTracking()
+            .ToDictionaryAsync(x => x.Name!, StringComparer.OrdinalIgnoreCase, cancellationToken);
+        return Ok(RolePermissionCatalog.Roles.Values
+            .OrderByDescending(x => x.DataScope)
+            .ThenBy(x => x.DisplayName)
+            .Select(definition => new
+            {
+                definition.Name,
+                definition.DisplayName,
+                Description = persistedRoles.GetValueOrDefault(definition.Name)?.Description
+                              ?? definition.Description,
+                DataScope = persistedRoles.GetValueOrDefault(definition.Name)?.DataScope
+                            ?? definition.DataScope,
+                definition.Privileged,
+                Permissions = definition.Permissions.Select(code =>
+                {
+                    var permission = RolePermissionCatalog.Permissions.Single(x => x.Code == code);
+                    return new
+                    {
+                        permission.Code,
+                        permission.Name,
+                        permission.Category,
+                        permission.Description,
+                        permission.Sensitive
+                    };
+                })
+            }));
+    }
 
     [HttpGet("counselor-class-options")]
     public async Task<ActionResult<PagedResult<CounselorClassOption>>> GetCounselorClassOptions(
@@ -382,6 +408,8 @@ public sealed class UsersController(
 
         user.IsEnabled = request.IsEnabled;
         var result = await userManager.UpdateAsync(user);
+        if (!result.Succeeded) return IdentityValidationProblem(result);
+        result = await userManager.UpdateSecurityStampAsync(user);
         return result.Succeeded ? NoContent() : IdentityValidationProblem(result);
     }
 
@@ -471,6 +499,9 @@ public sealed class UsersController(
                     counselorClasses.Classes,
                     linkedClasses);
                 await db.SaveChangesAsync(cancellationToken);
+                var stampResult = await userManager.UpdateSecurityStampAsync(user);
+                if (!stampResult.Succeeded)
+                    return IdentityValidationProblem(stampResult);
                 await transaction.CommitAsync(cancellationToken);
                 await cache.RemoveByTagAsync(AppCacheTags.BaseData, cancellationToken);
                 return NoContent();

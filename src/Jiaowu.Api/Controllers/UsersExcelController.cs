@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
+using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Excel;
 using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -12,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Jiaowu.Api.Controllers;
 
 [ApiController]
-[Authorize(Roles = SystemRoles.SuperAdmin)]
+[Authorize(Policy = AppPermissions.UsersManage)]
 [Route("api/users")]
 public sealed class UsersExcelController(
     AppDbContext db,
@@ -271,6 +272,16 @@ public sealed class UsersExcelController(
                     {
                         await transaction.RollbackAsync(cancellationToken);
                         return IdentityValidationProblem(addResult, plan.RowNumber);
+                    }
+
+                    if (plan.Existing is not null)
+                    {
+                        var stampResult = await userManager.UpdateSecurityStampAsync(user);
+                        if (!stampResult.Succeeded)
+                        {
+                            await transaction.RollbackAsync(cancellationToken);
+                            return IdentityValidationProblem(stampResult, plan.RowNumber);
+                        }
                     }
 
                     foreach (var linked in await db.Teachers

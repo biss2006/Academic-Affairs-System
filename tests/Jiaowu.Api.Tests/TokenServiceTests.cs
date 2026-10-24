@@ -21,7 +21,8 @@ public sealed class TokenServiceTests
         {
             Id = Guid.NewGuid(),
             UserName = "teacher01",
-            DisplayName = "陈老师"
+            DisplayName = "陈老师",
+            SecurityStamp = "permission-version-1"
         };
         var service = new TokenService(options);
 
@@ -32,6 +33,9 @@ public sealed class TokenServiceTests
             x.Type == ClaimTypes.Role && x.Value == SystemRoles.Teacher);
         Assert.Contains(token.Claims, x =>
             x.Type == ClaimTypes.Name && x.Value == "陈老师");
+        Assert.Contains(token.Claims, x =>
+            x.Type == TokenService.SecurityStampClaim &&
+            x.Value == "permission-version-1");
         Assert.InRange(
             result.ExpiresAt,
             DateTime.UtcNow.AddMinutes(9),

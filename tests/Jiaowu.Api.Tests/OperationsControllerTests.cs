@@ -6,6 +6,7 @@ using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.BackgroundJobs;
 using Jiaowu.Api.Infrastructure.Caching;
+using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Operations;
 using Jiaowu.Api.Infrastructure.Observability;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -24,13 +25,13 @@ namespace Jiaowu.Api.Tests;
 public sealed class OperationsControllerTests
 {
     [Fact]
-    public void Controller_is_restricted_to_super_admin()
+    public void Controller_requires_operations_management_permission()
     {
         var authorize = typeof(OperationsController)
             .GetCustomAttribute<AuthorizeAttribute>();
 
         Assert.NotNull(authorize);
-        Assert.Equal(SystemRoles.SuperAdmin, authorize.Roles);
+        Assert.Equal(AppPermissions.OperationsManage, authorize.Policy);
     }
 
     [Fact]

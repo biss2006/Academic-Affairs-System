@@ -3,6 +3,7 @@ using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Plugins;
+using Jiaowu.Api.Infrastructure.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -14,14 +15,14 @@ namespace Jiaowu.Api.Tests;
 public sealed class PluginRuntimeTests
 {
     [Fact]
-    public void Management_endpoints_require_super_admin()
+    public void Management_endpoints_require_plugin_management_permission()
     {
         var method = typeof(PluginsController).GetMethod(
             nameof(PluginsController.SetState));
         var authorize = method?.GetCustomAttribute<AuthorizeAttribute>();
 
         Assert.NotNull(authorize);
-        Assert.Equal(SystemRoles.SuperAdmin, authorize.Roles);
+        Assert.Equal(AppPermissions.PluginsManage, authorize.Policy);
     }
 
     [Fact]

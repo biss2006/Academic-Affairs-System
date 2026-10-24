@@ -490,19 +490,19 @@ const router = createRouter({
           path: 'users',
           name: 'users',
           component: () => import('../views/UsersView.vue'),
-          meta: { roles: ['SuperAdmin'] },
+          meta: { permission: 'identity.users.manage' },
         },
         {
           path: 'operations',
           name: 'operations',
           component: () => import('../views/OperationsConsoleView.vue'),
-          meta: { roles: ['SuperAdmin'] },
+          meta: { permission: 'system.operations.manage' },
         },
         {
           path: 'plugins',
           name: 'plugins',
           component: () => import('../views/PluginsView.vue'),
-          meta: { roles: ['SuperAdmin'] },
+          meta: { permission: 'system.plugins.manage' },
         },
         {
           path: 'evaluations',
@@ -536,6 +536,10 @@ router.beforeEach(async (to) => {
   if (to.name === 'login' && auth.isLoggedIn) return { name: 'dashboard' }
   const roles = to.meta.roles as string[] | undefined
   if (roles && !roles.some((role) => auth.user?.roles.includes(role))) {
+    return { name: 'dashboard' }
+  }
+  const permission = to.meta.permission as string | undefined
+  if (permission && !auth.hasPermission(permission)) {
     return { name: 'dashboard' }
   }
   const pluginId = to.meta.pluginId as string | undefined

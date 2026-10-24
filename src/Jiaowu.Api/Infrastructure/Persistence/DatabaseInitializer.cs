@@ -1,5 +1,6 @@
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
+using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Plugins;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -65,37 +66,33 @@ public sealed class DatabaseInitializer(
 
     private async Task SeedRolesAsync()
     {
-        var roleDefinitions = new Dictionary<string, (string Description, DataScope Scope)>
+        foreach (var definition in RolePermissionCatalog.Roles.Values)
         {
-            [SystemRoles.SuperAdmin] = ("系统配置与全部数据管理", DataScope.All),
-            [SystemRoles.AcademicAdmin] = ("校级教务管理", DataScope.All),
-            [SystemRoles.CollegeAdmin] = ("院系教务管理", DataScope.College),
-            [SystemRoles.Teacher] = ("教师教学工作台", DataScope.Self),
-            [SystemRoles.Counselor] = ("辅导员与班级管理", DataScope.Class),
-            [SystemRoles.Student] = ("学生自助服务", DataScope.Self),
-            [SystemRoles.Leader] = ("校级统计查看", DataScope.All),
-            [SystemRoles.MaintenanceAdmin] = ("维修部门工单分派与场地状态管理", DataScope.All),
-            [SystemRoles.MaintenanceStaff] = ("维修工单处理", DataScope.Self),
-            [SystemRoles.PhysicalEducationAdmin] = ("全校学生体质健康测试管理", DataScope.All),
-            [SystemRoles.DormitoryAdmin] = ("全校宿舍档案与卫生检查管理", DataScope.All),
-            [SystemRoles.StudentAffairsAdmin] = ("全校学生综合测评管理", DataScope.All)
-        };
+            var role = await roleManager.FindByNameAsync(definition.Name);
+            if (role is null)
+            {
+                var createResult = await roleManager.CreateAsync(new ApplicationRole
+                {
+                    Name = definition.Name,
+                    Description = definition.Description,
+                    DataScope = definition.DataScope
+                });
 
-        foreach (var (name, definition) in roleDefinitions)
-        {
-            if (await roleManager.RoleExistsAsync(name))
+                EnsureSucceeded(createResult, $"创建角色 {definition.Name}");
+                continue;
+            }
+
+            if (role.Description == definition.Description &&
+                role.DataScope == definition.DataScope)
             {
                 continue;
             }
 
-            var result = await roleManager.CreateAsync(new ApplicationRole
-            {
-                Name = name,
-                Description = definition.Description,
-                DataScope = definition.Scope
-            });
-
-            EnsureSucceeded(result, $"创建角色 {name}");
+            role.Description = definition.Description;
+            role.DataScope = definition.DataScope;
+            EnsureSucceeded(
+                await roleManager.UpdateAsync(role),
+                $"同步角色 {definition.Name}");
         }
     }
 

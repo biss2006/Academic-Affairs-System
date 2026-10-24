@@ -16,6 +16,7 @@ public sealed record AccessTokenResult(string Token, DateTime ExpiresAt);
 
 public sealed class TokenService(IOptions<JwtOptions> options) : ITokenService
 {
+    public const string SecurityStampClaim = "security_stamp";
     private readonly JwtOptions _options = options.Value;
 
     public AccessTokenResult Create(ApplicationUser user, IEnumerable<string> roles)
@@ -26,7 +27,8 @@ public sealed class TokenService(IOptions<JwtOptions> options) : ITokenService
             new(JwtRegisteredClaimNames.UniqueName, user.UserName ?? string.Empty),
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new(ClaimTypes.Name, user.DisplayName),
-            new("display_name", user.DisplayName)
+            new("display_name", user.DisplayName),
+            new(SecurityStampClaim, user.SecurityStamp ?? string.Empty)
         };
 
         claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));

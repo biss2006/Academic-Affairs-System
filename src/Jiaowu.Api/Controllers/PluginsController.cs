@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Jiaowu.Api.Domain.Identity;
+using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Plugins;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -19,13 +20,13 @@ public sealed class PluginsController(
         Ok(await runtime.GetAllAsync(cancellationToken));
 
     [HttpGet]
-    [Authorize(Roles = SystemRoles.SuperAdmin)]
+    [Authorize(Policy = AppPermissions.PluginsManage)]
     public async Task<ActionResult<IReadOnlyList<PluginRuntimeItem>>> GetAll(
         CancellationToken cancellationToken) =>
         Ok(await runtime.GetAllAsync(cancellationToken));
 
     [HttpPut("{pluginId}/state")]
-    [Authorize(Roles = SystemRoles.SuperAdmin)]
+    [Authorize(Policy = AppPermissions.PluginsManage)]
     public async Task<ActionResult<PluginRuntimeItem>> SetState(
         string pluginId,
         UpdatePluginStateRequest request,
@@ -40,13 +41,13 @@ public sealed class PluginsController(
     }
 
     [HttpGet("packages")]
-    [Authorize(Roles = SystemRoles.SuperAdmin)]
+    [Authorize(Policy = AppPermissions.PluginsManage)]
     public async Task<ActionResult<IReadOnlyList<PluginPackageReleaseItem>>> GetPackages(
         CancellationToken cancellationToken) =>
         Ok(await packages.ListAsync(cancellationToken));
 
     [HttpPost("packages")]
-    [Authorize(Roles = SystemRoles.SuperAdmin)]
+    [Authorize(Policy = AppPermissions.PluginsManage)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(101 * 1024 * 1024)]
     public async Task<ActionResult<PluginPackageReleaseItem>> UploadPackage(
@@ -80,7 +81,7 @@ public sealed class PluginsController(
     }
 
     [HttpPost("packages/{id:guid}/activate")]
-    [Authorize(Roles = SystemRoles.SuperAdmin)]
+    [Authorize(Policy = AppPermissions.PluginsManage)]
     public async Task<ActionResult<PluginPackageReleaseItem>> ActivatePackage(
         Guid id,
         CancellationToken cancellationToken)
@@ -97,7 +98,7 @@ public sealed class PluginsController(
     }
 
     [HttpDelete("packages/{id:guid}")]
-    [Authorize(Roles = SystemRoles.SuperAdmin)]
+    [Authorize(Policy = AppPermissions.PluginsManage)]
     public async Task<IActionResult> DeletePackage(
         Guid id,
         CancellationToken cancellationToken)

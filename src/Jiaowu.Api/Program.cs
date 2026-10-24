@@ -1,5 +1,6 @@
 using System.Text;
 using System.Net;
+using System.Security.Claims;
 using System.Text.Json.Serialization;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Domain.System;
@@ -27,6 +28,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
@@ -548,6 +550,34 @@ var authentication = builder.Services
                 Encoding.UTF8.GetBytes(jwtOptions.Key)),
             ClockSkew = TimeSpan.FromMinutes(1)
         };
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var userId = context.Principal?.FindFirstValue(
+                    System.Security.Claims.ClaimTypes.NameIdentifier);
+                var tokenStamp = context.Principal?.FindFirstValue(
+                    TokenService.SecurityStampClaim);
+                if (string.IsNullOrWhiteSpace(userId) || tokenStamp is null)
+                {
+                    context.Fail("访问令牌缺少权限版本，请重新登录。");
+                    return;
+                }
+
+                var userManager = context.HttpContext.RequestServices
+                    .GetRequiredService<UserManager<ApplicationUser>>();
+                var user = await userManager.FindByIdAsync(userId);
+                if (user is null || !user.IsEnabled ||
+                    await userManager.IsLockedOutAsync(user) ||
+                    !string.Equals(
+                        user.SecurityStamp ?? string.Empty,
+                        tokenStamp,
+                        StringComparison.Ordinal))
+                {
+                    context.Fail("账号状态或权限已经变化，请重新登录。");
+                }
+            }
+        };
     })
     .AddCookie(SsoAuthSchemes.ExternalCookie, options =>
     {
@@ -593,7 +623,25 @@ if (ssoOptions.Enabled)
         };
     });
 }
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    // API endpoints are private by default. Public endpoints must make that
+    // decision explicit with [AllowAnonymous], preventing newly added actions
+    // from being exposed because an attribute was forgotten.
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+
+    foreach (var permission in RolePermissionCatalog.Permissions)
+    {
+        options.AddPolicy(permission.Code, policy =>
+            policy.RequireAuthenticatedUser()
+                .RequireAssertion(context =>
+                    RolePermissionCatalog.HasPermission(
+                        context.User,
+                        permission.Code)));
+    }
+});
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders =
@@ -830,7 +878,7 @@ app.MapFallback(async context =>
     context.Response.Headers.CacheControl = "no-cache,no-store";
     context.Response.ContentType = "text/html; charset=utf-8";
     await context.Response.SendFileAsync(indexPath);
-});
+}).AllowAnonymous();
 
 using (var scope = app.Services.CreateScope())
 {

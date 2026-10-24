@@ -290,6 +290,7 @@ public sealed class AuthController(
             roles,
             user.CollegeId,
             EffectiveDataScopeResolver.Resolve(roles).ToString(),
+            RolePermissionCatalog.ResolvePermissions(roles),
             navigationPreference);
     }
 
@@ -341,6 +342,7 @@ public sealed class AuthController(
                 session.Roles,
                 session.User.CollegeId,
                 EffectiveDataScopeResolver.Resolve(session.Roles).ToString(),
+                RolePermissionCatalog.ResolvePermissions(session.Roles),
                 navigationPreference));
     }
 }
@@ -396,6 +398,7 @@ public sealed record CurrentUserResponse(
     IEnumerable<string> Roles,
     Guid? CollegeId,
     string EffectiveDataScope,
+    IReadOnlyList<string> Permissions,
     NavigationPreferenceResponse NavigationPreference);
 
 public sealed record ActivationOptionsResponse(

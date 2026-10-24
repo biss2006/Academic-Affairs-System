@@ -27,6 +27,49 @@ public sealed class DataScopeTests
     }
 
     [Fact]
+    public void Permission_catalog_merges_multi_role_capabilities_without_duplicates()
+    {
+        var permissions = RolePermissionCatalog.ResolvePermissions(
+            [SystemRoles.AcademicAdmin, SystemRoles.Leader]);
+
+        Assert.Contains(AppPermissions.SchoolAcademicManage, permissions);
+        Assert.Contains(AppPermissions.AnalyticsView, permissions);
+        Assert.Equal(permissions.Count, permissions.Distinct().Count());
+        Assert.DoesNotContain(AppPermissions.UsersManage, permissions);
+    }
+
+    [Theory]
+    [InlineData(SystemRoles.SuperAdmin, AppPermissions.UsersManage, true)]
+    [InlineData(SystemRoles.SuperAdmin, AppPermissions.PluginsManage, true)]
+    [InlineData(SystemRoles.AcademicAdmin, AppPermissions.UsersManage, false)]
+    [InlineData(SystemRoles.Counselor, AppPermissions.CounselorWorkspace, true)]
+    [InlineData(SystemRoles.Counselor, AppPermissions.CollegeAcademicManage, false)]
+    public void Permission_catalog_enforces_role_capabilities(
+        string role,
+        string permission,
+        bool expected)
+    {
+        Assert.Equal(
+            expected,
+            RolePermissionCatalog.HasPermission([role], permission));
+    }
+
+    [Fact]
+    public void Permission_catalog_covers_every_system_role_and_known_permission()
+    {
+        Assert.Equal(
+            SystemRoles.All.OrderBy(x => x),
+            RolePermissionCatalog.Roles.Keys.OrderBy(x => x));
+
+        var knownPermissions = RolePermissionCatalog.Permissions
+            .Select(x => x.Code)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Assert.All(
+            RolePermissionCatalog.Roles.Values.SelectMany(x => x.Permissions),
+            permission => Assert.Contains(permission, knownPermissions));
+    }
+
+    [Fact]
     public void CurrentScope_ReadsIdentityAndCollegeClaims()
     {
         var userId = Guid.NewGuid();

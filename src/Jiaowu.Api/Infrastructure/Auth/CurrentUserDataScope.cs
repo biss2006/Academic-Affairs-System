@@ -60,35 +60,6 @@ public sealed class CurrentUserDataScope(IHttpContextAccessor httpContextAccesso
 
 public static class EffectiveDataScopeResolver
 {
-    private static readonly IReadOnlyDictionary<string, DataScope> RoleScopes =
-        new Dictionary<string, DataScope>(StringComparer.OrdinalIgnoreCase)
-        {
-            [SystemRoles.SuperAdmin] = DataScope.All,
-            [SystemRoles.AcademicAdmin] = DataScope.All,
-            [SystemRoles.Leader] = DataScope.All,
-            [SystemRoles.MaintenanceAdmin] = DataScope.All,
-            [SystemRoles.MaintenanceStaff] = DataScope.Self,
-            [SystemRoles.PhysicalEducationAdmin] = DataScope.All,
-            [SystemRoles.DormitoryAdmin] = DataScope.All,
-            [SystemRoles.StudentAffairsAdmin] = DataScope.All,
-            [SystemRoles.CollegeAdmin] = DataScope.College,
-            [SystemRoles.Counselor] = DataScope.Class,
-            [SystemRoles.Teacher] = DataScope.Self,
-            [SystemRoles.Student] = DataScope.Self
-        };
-
-    public static DataScope Resolve(IEnumerable<string> roles)
-    {
-        var effectiveScope = DataScope.Self;
-        foreach (var role in roles)
-        {
-            if (RoleScopes.TryGetValue(role, out var roleScope) &&
-                roleScope > effectiveScope)
-            {
-                effectiveScope = roleScope;
-            }
-        }
-
-        return effectiveScope;
-    }
+    public static DataScope Resolve(IEnumerable<string> roles) =>
+        RolePermissionCatalog.ResolveDataScope(roles);
 }
