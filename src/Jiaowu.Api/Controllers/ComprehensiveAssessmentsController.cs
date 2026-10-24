@@ -118,26 +118,53 @@ public sealed class ComprehensiveAssessmentsController(
         scheme.RankingScope = request.RankingScope; scheme.PublicityDays = request.PublicityDays;
         scheme.Notes = request.Notes?.Trim();
         if (currentUserDataScope.Current.Scope != DataScope.College) scheme.CollegeId = request.CollegeId;
+        var dimensionsByCode = new Dictionary<string, ComprehensiveAssessmentDimension>(StringComparer.OrdinalIgnoreCase);
         foreach (var input in request.Dimensions.OrderBy(x => x.SortOrder))
-            scheme.Dimensions.Add(new ComprehensiveAssessmentDimension
+        {
+            var dimension = new ComprehensiveAssessmentDimension
             {
+                ComprehensiveAssessmentSchemeId = scheme.Id,
+                Scheme = scheme,
                 Code = input.Code.Trim(), Name = input.Name.Trim(), SourceType = input.SourceType,
                 Weight = input.Weight, MaxScore = input.MaxScore, SortOrder = input.SortOrder,
                 IsRequired = input.IsRequired, SettingsJson = input.SettingsJson
-            });
+            };
+            db.ComprehensiveAssessmentDimensions.Add(dimension);
+            dimensionsByCode.Add(dimension.Code, dimension);
+        }
         foreach (var input in request.Rules.OrderBy(x => x.SortOrder))
         {
-            var dimension = scheme.Dimensions.FirstOrDefault(x => x.Code.Equals(input.DimensionCode.Trim(), StringComparison.OrdinalIgnoreCase));
+            dimensionsByCode.TryGetValue(input.DimensionCode.Trim(), out var dimension);
             if (dimension is null || dimension.SourceType != ComprehensiveAssessmentSourceType.Declaration)
                 return ValidationProblem($"加扣分规则 {input.Category}/{input.Level} 未关联材料申报维度。");
-            scheme.Rules.Add(new ComprehensiveAssessmentRule
+            var rule = new ComprehensiveAssessmentRule
             {
+                ComprehensiveAssessmentSchemeId = scheme.Id,
+                Scheme = scheme,
+                ComprehensiveAssessmentDimensionId = dimension.Id,
                 Dimension = dimension, Category = input.Category.Trim(), Level = input.Level.Trim(),
                 Score = input.Score, CategoryCap = input.CategoryCap, SortOrder = input.SortOrder
-            });
+            };
+            db.ComprehensiveAssessmentRules.Add(rule);
         }
         await db.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
+        return NoContent();
+    }
+
+    [HttpDelete("schemes/{id:guid}")]
+    [Authorize(Roles = SchemeEditors)]
+    public async Task<ActionResult> DeleteScheme(Guid id, CancellationToken token)
+    {
+        var scheme = await EditableSchemes().FirstOrDefaultAsync(x => x.Id == id, token);
+        if (scheme is null) return NotFound();
+        if (scheme.Status != ComprehensiveAssessmentSchemeStatus.Draft)
+            return ConflictProblem("只有草稿方案可以删除，已发布方案必须保留历史版本。");
+        if (await db.ComprehensiveAssessmentBatches.AnyAsync(x => x.ComprehensiveAssessmentSchemeId == id, token))
+            return ConflictProblem("该方案已被测评批次引用，不能删除。");
+
+        db.ComprehensiveAssessmentSchemes.Remove(scheme);
+        await db.SaveChangesAsync(token);
         return NoContent();
     }
 
@@ -164,6 +191,15 @@ public sealed class ComprehensiveAssessmentsController(
             x.PublicityEndsAt, x.PublishedAt, x.PublicationCount, x.Notes,
             SchemeName = x.Scheme!.Name, SchemeVersion = x.Scheme.Version,
             ResultCount = x.Results.Count, DeclarationCount = x.Declarations.Count,
+            PendingDeclarationCount = x.Declarations.Count(d =>
+                d.Status == ComprehensiveAssessmentDeclarationStatus.Submitted ||
+                d.Status == ComprehensiveAssessmentDeclarationStatus.CounselorApproved),
+            PendingAppealCount = db.ComprehensiveAssessmentAppeals.Count(a =>
+                a.ComprehensiveAssessmentBatchId == x.Id &&
+                a.Status == ComprehensiveAssessmentAppealStatus.Submitted),
+            AcceptedAppealCount = db.ComprehensiveAssessmentAppeals.Count(a =>
+                a.ComprehensiveAssessmentBatchId == x.Id &&
+                a.Status == ComprehensiveAssessmentAppealStatus.Approved),
             Dimensions = x.Scheme.Dimensions.OrderBy(d => d.SortOrder).Select(d => new
             { d.Id, d.Name, d.SourceType, d.Weight, d.MaxScore, d.IsRequired }),
             Rules = x.Scheme.Rules.OrderBy(r => r.SortOrder).Select(r => new
@@ -264,10 +300,17 @@ public sealed class ComprehensiveAssessmentsController(
         var batch = await db.ComprehensiveAssessmentBatches.Include(x => x.Publications).FirstOrDefaultAsync(x => x.Id == id, token);
         if (batch is null) return NotFound();
         if (batch.Status != ComprehensiveAssessmentBatchStatus.Publicizing) return ConflictProblem("批次尚未进入公示。");
+        if (batch.CalculationStatus != ComprehensiveAssessmentCalculationStatus.Succeeded)
+            return ConflictProblem("结果需要重新计算并再次公示后才能正式发布。");
         if (batch.PublicityEndsAt > DateTime.UtcNow && !request.Force)
             return ConflictProblem("公示期尚未结束。如确需提前发布，必须明确确认强制发布。");
         if (await db.ComprehensiveAssessmentAppeals.AnyAsync(x => x.ComprehensiveAssessmentBatchId == id && x.Status == ComprehensiveAssessmentAppealStatus.Submitted, token))
             return ConflictProblem("仍有待处理申诉，不能正式发布。");
+        if (await db.ComprehensiveAssessmentAppeals.AnyAsync(x =>
+                x.ComprehensiveAssessmentBatchId == id &&
+                x.Status == ComprehensiveAssessmentAppealStatus.Approved &&
+                x.ReviewedAt >= batch.PublicityStartsAt, token))
+            return ConflictProblem("存在本轮公示期间支持的申诉，请修正数据、重新计算并再次公示。");
         var now = DateTime.UtcNow;
         var isRevision = batch.PublicationCount > 0;
         batch.Status = ComprehensiveAssessmentBatchStatus.Published;
@@ -379,6 +422,8 @@ public sealed class ComprehensiveAssessmentsController(
     {
         var studentId = await RequireCurrentStudentIdAsync(token);
         if (!studentId.HasValue) return NotFound();
+        var requestError = ValidateDeclaration(request);
+        if (requestError is not null) return ValidationProblem(requestError);
         var rule = await db.ComprehensiveAssessmentRules.AsNoTracking().Include(x => x.Dimension).Include(x => x.Scheme)
             .FirstOrDefaultAsync(x => x.Id == request.RuleId, token);
         var batch = await db.ComprehensiveAssessmentBatches.FirstOrDefaultAsync(x => x.Id == request.BatchId, token);
@@ -406,6 +451,88 @@ public sealed class ComprehensiveAssessmentsController(
         return Created(string.Empty, new { declaration.Id });
     }
 
+    [HttpPut("declarations/{id:guid}")]
+    [Authorize(Roles = SystemRoles.Student)]
+    public async Task<ActionResult> UpdateDeclaration(Guid id, ComprehensiveAssessmentDeclarationRequest request, CancellationToken token)
+    {
+        var studentId = await RequireCurrentStudentIdAsync(token);
+        if (!studentId.HasValue) return NotFound();
+        var requestError = ValidateDeclaration(request);
+        if (requestError is not null) return ValidationProblem(requestError);
+        var item = await db.ComprehensiveAssessmentDeclarations.Include(x => x.Batch)
+            .FirstOrDefaultAsync(x => x.Id == id && x.StudentId == studentId, token);
+        if (item is null) return NotFound();
+        if (item.Batch!.Status != ComprehensiveAssessmentBatchStatus.Collecting ||
+            item.Status is not (ComprehensiveAssessmentDeclarationStatus.Draft or ComprehensiveAssessmentDeclarationStatus.Rejected))
+            return ConflictProblem("只有采集期内的草稿或已驳回材料可以修改。");
+        if (request.BatchId != item.ComprehensiveAssessmentBatchId)
+            return ValidationProblem("不能将材料移动到其他测评批次。");
+        var rule = await db.ComprehensiveAssessmentRules.AsNoTracking().FirstOrDefaultAsync(x =>
+            x.Id == request.RuleId &&
+            x.ComprehensiveAssessmentSchemeId == item.Batch.ComprehensiveAssessmentSchemeId, token);
+        if (rule is null) return ValidationProblem("加分规则无效。");
+        if (await db.ComprehensiveAssessmentDeclarations.AnyAsync(x =>
+                x.Id != id && x.ComprehensiveAssessmentBatchId == item.ComprehensiveAssessmentBatchId &&
+                x.StudentId == studentId && x.ComprehensiveAssessmentRuleId == rule.Id &&
+                x.Title == request.Title.Trim() && x.OccurredOn == request.OccurredOn &&
+                x.Status != ComprehensiveAssessmentDeclarationStatus.Rejected &&
+                x.Status != ComprehensiveAssessmentDeclarationStatus.Withdrawn, token))
+            return ConflictProblem("同一批次中已存在相同项目、规则和日期的申报材料。");
+
+        item.ComprehensiveAssessmentDimensionId = rule.ComprehensiveAssessmentDimensionId;
+        item.ComprehensiveAssessmentRuleId = rule.Id;
+        item.Title = request.Title.Trim();
+        item.Category = rule.Category;
+        item.Level = rule.Level;
+        item.OccurredOn = request.OccurredOn;
+        item.EvidenceDescription = request.EvidenceDescription?.Trim();
+        item.EvidenceUrl = request.EvidenceUrl?.Trim();
+        item.ClaimedScore = rule.Score;
+        item.ApprovedScore = null;
+        item.Status = ComprehensiveAssessmentDeclarationStatus.Draft;
+        item.SubmittedAt = null;
+        item.CounselorReviewedByUserId = null;
+        item.CounselorReviewedAt = null;
+        item.CounselorComment = null;
+        item.CollegeReviewedByUserId = null;
+        item.CollegeReviewedAt = null;
+        item.CollegeComment = null;
+        await db.SaveChangesAsync(token);
+        return NoContent();
+    }
+
+    [HttpDelete("declarations/{id:guid}")]
+    [Authorize(Roles = SystemRoles.Student)]
+    public async Task<ActionResult> DeleteDeclaration(Guid id, CancellationToken token)
+    {
+        var studentId = await RequireCurrentStudentIdAsync(token);
+        var item = await db.ComprehensiveAssessmentDeclarations.Include(x => x.Batch)
+            .FirstOrDefaultAsync(x => x.Id == id && x.StudentId == studentId, token);
+        if (item is null) return NotFound();
+        if (item.Batch!.Status != ComprehensiveAssessmentBatchStatus.Collecting ||
+            item.Status != ComprehensiveAssessmentDeclarationStatus.Draft)
+            return ConflictProblem("只有采集期内的草稿可以删除。");
+        db.ComprehensiveAssessmentDeclarations.Remove(item);
+        await db.SaveChangesAsync(token);
+        return NoContent();
+    }
+
+    [HttpPost("declarations/{id:guid}/withdraw")]
+    [Authorize(Roles = SystemRoles.Student)]
+    public async Task<ActionResult> WithdrawDeclaration(Guid id, CancellationToken token)
+    {
+        var studentId = await RequireCurrentStudentIdAsync(token);
+        var item = await db.ComprehensiveAssessmentDeclarations.Include(x => x.Batch)
+            .FirstOrDefaultAsync(x => x.Id == id && x.StudentId == studentId, token);
+        if (item is null) return NotFound();
+        if (item.Batch!.Status != ComprehensiveAssessmentBatchStatus.Collecting ||
+            item.Status != ComprehensiveAssessmentDeclarationStatus.Submitted)
+            return ConflictProblem("只有采集期内尚未审核的材料可以撤回。");
+        item.Status = ComprehensiveAssessmentDeclarationStatus.Withdrawn;
+        await db.SaveChangesAsync(token);
+        return NoContent();
+    }
+
     [HttpPost("declarations/{id:guid}/submit")]
     [Authorize(Roles = SystemRoles.Student)]
     public async Task<ActionResult> SubmitDeclaration(Guid id, CancellationToken token)
@@ -424,11 +551,31 @@ public sealed class ComprehensiveAssessmentsController(
 
     [HttpGet("declarations/pending")]
     [Authorize(Roles = Reviewers)]
-    public async Task<ActionResult> PendingDeclarations(CancellationToken token)
+    public async Task<ActionResult> PendingDeclarations(
+        int page = 1, int pageSize = 30, Guid? batchId = null, string? keyword = null,
+        CancellationToken token = default)
     {
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 10, 100);
         var query = ApplyDeclarationScope(db.ComprehensiveAssessmentDeclarations.AsNoTracking())
             .Where(x => x.Status == ComprehensiveAssessmentDeclarationStatus.Submitted || x.Status == ComprehensiveAssessmentDeclarationStatus.CounselorApproved);
-        return Ok(await DeclarationProjection(query.OrderBy(x => x.SubmittedAt)).ToListAsync(token));
+        var current = currentUserDataScope.Current;
+        query = current.Scope == DataScope.Class && current.IsInRole(SystemRoles.Counselor)
+            ? query.Where(x => x.Status == ComprehensiveAssessmentDeclarationStatus.Submitted)
+            : query.Where(x => x.Status == ComprehensiveAssessmentDeclarationStatus.CounselorApproved);
+        if (batchId.HasValue) query = query.Where(x => x.ComprehensiveAssessmentBatchId == batchId);
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var value = keyword.Trim();
+            query = query.Where(x => x.Student!.StudentNumber.Contains(value) ||
+                                     x.Student.Name.Contains(value) ||
+                                     x.Student.AdministrativeClass!.Name.Contains(value) ||
+                                     x.Title.Contains(value));
+        }
+        var total = await query.CountAsync(token);
+        var items = await DeclarationProjection(query.OrderBy(x => x.SubmittedAt).ThenBy(x => x.Id))
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(token);
+        return Ok(new PagedResult<AssessmentDeclarationView>(items, total, page, pageSize));
     }
 
     [HttpPost("declarations/{id:guid}/review")]
@@ -442,13 +589,14 @@ public sealed class ComprehensiveAssessmentsController(
         if (counselorStage)
         {
             if (item.Status != ComprehensiveAssessmentDeclarationStatus.Submitted) return ConflictProblem("材料不在辅导员初审阶段。");
+            if (!request.Approved && string.IsNullOrWhiteSpace(request.Comment)) return ValidationProblem("驳回时必须填写审核意见。");
             item.CounselorReviewedByUserId = current.UserId; item.CounselorReviewedAt = DateTime.UtcNow;
             item.CounselorComment = request.Comment?.Trim();
             item.Status = request.Approved ? ComprehensiveAssessmentDeclarationStatus.CounselorApproved : ComprehensiveAssessmentDeclarationStatus.Rejected;
         }
         else
         {
-            if (item.Status is not (ComprehensiveAssessmentDeclarationStatus.Submitted or ComprehensiveAssessmentDeclarationStatus.CounselorApproved))
+            if (item.Status != ComprehensiveAssessmentDeclarationStatus.CounselorApproved)
                 return ConflictProblem("材料不在学院复核阶段。");
             if (!request.Approved && string.IsNullOrWhiteSpace(request.Comment)) return ValidationProblem("驳回时必须填写审核意见。");
             if (request.Approved && request.ApprovedScore.HasValue &&
@@ -491,29 +639,52 @@ public sealed class ComprehensiveAssessmentsController(
 
     [HttpGet("appeals")]
     [Authorize(Roles = Reviewers + "," + SystemRoles.Student)]
-    public async Task<ActionResult> GetAppeals(CancellationToken token)
+    public async Task<ActionResult> GetAppeals(
+        int page = 1, int pageSize = 30, Guid? batchId = null,
+        ComprehensiveAssessmentAppealStatus? status = null, string? keyword = null,
+        CancellationToken token = default)
     {
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 10, 100);
         var studentId = currentUserDataScope.Current.Scope == DataScope.Self ? await CurrentStudentIdAsync(token) : null;
         var query = db.ComprehensiveAssessmentAppeals.AsNoTracking();
         query = studentId.HasValue ? query.Where(x => x.StudentId == studentId) : ApplyAppealScope(query);
-        return Ok(await query.OrderByDescending(x => x.CreatedAt).Select(x => new
+        if (batchId.HasValue) query = query.Where(x => x.ComprehensiveAssessmentBatchId == batchId);
+        if (status.HasValue) query = query.Where(x => x.Status == status);
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var value = keyword.Trim();
+            query = query.Where(x => x.Student!.StudentNumber.Contains(value) ||
+                                     x.Student.Name.Contains(value) ||
+                                     x.Student.AdministrativeClass!.Name.Contains(value) ||
+                                     x.Reason.Contains(value));
+        }
+        var total = await query.CountAsync(token);
+        var items = await query.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).Select(x => new
         {
             x.Id, x.ComprehensiveAssessmentBatchId, BatchName = x.Batch!.Name, x.StudentId,
             x.Student!.StudentNumber, x.Student.Name, ClassName = x.Student.AdministrativeClass!.Name,
             x.ComprehensiveAssessmentResultDetailId, DimensionName = x.ResultDetail != null ? x.ResultDetail.Dimension!.Name : null,
             x.Reason, x.Status, x.ReviewComment, x.ReviewedAt, x.CreatedAt
-        }).ToListAsync(token));
+        }).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(token);
+        return Ok(new { Items = items, Total = total, Page = page, PageSize = pageSize });
     }
 
     [HttpPost("appeals/{id:guid}/review")]
     [Authorize(Roles = SchemeEditors)]
     public async Task<ActionResult> ReviewAppeal(Guid id, ReviewAssessmentAppealRequest request, CancellationToken token)
     {
-        var item = await ApplyAppealScope(db.ComprehensiveAssessmentAppeals).FirstOrDefaultAsync(x => x.Id == id, token);
+        var item = await ApplyAppealScope(db.ComprehensiveAssessmentAppeals).Include(x => x.Batch)
+            .FirstOrDefaultAsync(x => x.Id == id, token);
         if (item is null) return NotFound();
         if (item.Status != ComprehensiveAssessmentAppealStatus.Submitted) return ConflictProblem("申诉已经处理。");
         item.Status = request.Approved ? ComprehensiveAssessmentAppealStatus.Approved : ComprehensiveAssessmentAppealStatus.Rejected;
         item.ReviewComment = request.Comment.Trim(); item.ReviewedByUserId = currentUserDataScope.Current.UserId; item.ReviewedAt = DateTime.UtcNow;
+        if (request.Approved)
+        {
+            item.Batch!.CalculationStatus = ComprehensiveAssessmentCalculationStatus.NotStarted;
+            item.Batch.CalculationError = null;
+        }
         await db.SaveChangesAsync(token);
         return NoContent();
     }
@@ -592,16 +763,21 @@ public sealed class ComprehensiveAssessmentsController(
         query.Select(x => new AssessmentDeclarationView(
             x.Id, x.ComprehensiveAssessmentBatchId, x.Batch!.Name, x.StudentId,
             x.Student!.StudentNumber, x.Student.Name, x.Student.AdministrativeClass!.Name,
-            x.ComprehensiveAssessmentDimensionId, x.Dimension!.Name, x.ComprehensiveAssessmentRuleId,
+            x.ComprehensiveAssessmentDimensionId, x.Dimension!.Name, x.Dimension.MaxScore, x.ComprehensiveAssessmentRuleId,
             x.Title, x.Category, x.Level, x.OccurredOn, x.EvidenceDescription, x.EvidenceUrl,
             x.ClaimedScore, x.ApprovedScore, x.Status, x.SubmittedAt, x.CounselorComment, x.CollegeComment, x.CreatedAt));
 
-    private void AddPublication(ComprehensiveAssessmentBatch batch, ComprehensiveAssessmentPublicationType type, string? note, DateTime now) =>
-        batch.Publications.Add(new ComprehensiveAssessmentPublication
+    private void AddPublication(ComprehensiveAssessmentBatch batch, ComprehensiveAssessmentPublicationType type, string? note, DateTime now)
+    {
+        var publication = new ComprehensiveAssessmentPublication
         {
+            ComprehensiveAssessmentBatchId = batch.Id,
             Version = batch.Publications.Count + 1, Type = type,
             PublishedByUserId = currentUserDataScope.Current.UserId, PublishedAt = now, Note = note?.Trim()
-        });
+        };
+        db.ComprehensiveAssessmentPublications.Add(publication);
+        batch.Publications.Add(publication);
+    }
 
     private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails
     {
@@ -627,6 +803,19 @@ public sealed class ComprehensiveAssessmentsController(
         if (request.Rules.Any(x => string.IsNullOrWhiteSpace(x.Category) || string.IsNullOrWhiteSpace(x.Level) ||
                                    !declarationCodes.Contains(x.DimensionCode.Trim())))
             return "每条加扣分规则都必须关联有效的材料申报维度，并填写类别和级别。";
+        return null;
+    }
+
+    private static string? ValidateDeclaration(ComprehensiveAssessmentDeclarationRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Title)) return "项目名称不能为空。";
+        if (request.OccurredOn == default) return "发生日期不能为空。";
+        if (string.IsNullOrWhiteSpace(request.EvidenceDescription) && string.IsNullOrWhiteSpace(request.EvidenceUrl))
+            return "证明说明和证明链接至少填写一项。";
+        if (!string.IsNullOrWhiteSpace(request.EvidenceUrl) &&
+            (!Uri.TryCreate(request.EvidenceUrl.Trim(), UriKind.Absolute, out var uri) ||
+             uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            return "证明链接必须是有效的 HTTP 或 HTTPS 地址。";
         return null;
     }
 }
@@ -658,7 +847,7 @@ public sealed record ReviewAssessmentAppealRequest(bool Approved, [Required, Max
 public sealed record AssessmentDeclarationView(
     Guid Id, Guid ComprehensiveAssessmentBatchId, string BatchName, Guid StudentId,
     string StudentNumber, string Name, string ClassName, Guid ComprehensiveAssessmentDimensionId,
-    string DimensionName, Guid? ComprehensiveAssessmentRuleId, string Title, string Category,
+    string DimensionName, decimal DimensionMaxScore, Guid? ComprehensiveAssessmentRuleId, string Title, string Category,
     string Level, DateOnly OccurredOn, string? EvidenceDescription, string? EvidenceUrl,
     decimal ClaimedScore, decimal? ApprovedScore, ComprehensiveAssessmentDeclarationStatus Status,
     DateTime? SubmittedAt, string? CounselorComment, string? CollegeComment, DateTime CreatedAt);

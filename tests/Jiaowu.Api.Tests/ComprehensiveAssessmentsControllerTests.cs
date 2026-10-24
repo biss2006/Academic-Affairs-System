@@ -1,4 +1,5 @@
 using Jiaowu.Api.Controllers;
+using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Assessments;
@@ -67,10 +68,141 @@ public sealed class ComprehensiveAssessmentsControllerTests
         await fixture.Db.SaveChangesAsync();
         var controller = new ComprehensiveAssessmentsController(fixture.Db, fixture.CounselorScope);
 
-        var response = Assert.IsType<OkObjectResult>(await controller.PendingDeclarations(CancellationToken.None));
-        var items = Assert.IsAssignableFrom<IEnumerable<AssessmentDeclarationView>>(response.Value).ToList();
-        Assert.Single(items);
-        Assert.Equal("本班材料", items[0].Title);
+        var response = Assert.IsType<OkObjectResult>(await controller.PendingDeclarations(token: CancellationToken.None));
+        var page = Assert.IsType<PagedResult<AssessmentDeclarationView>>(response.Value);
+        Assert.Single(page.Items);
+        Assert.Equal("本班材料", page.Items.Single().Title);
+    }
+
+    [Fact]
+    public async Task CollegeReviewer_CannotBypassCounselorStage()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var declaration = Declaration(fixture.Batch.Id, fixture.Student.Id, fixture.DeclarationDimension.Id, "待初审材料");
+        fixture.Db.ComprehensiveAssessmentDeclarations.Add(declaration);
+        await fixture.Db.SaveChangesAsync();
+        var controller = new ComprehensiveAssessmentsController(fixture.Db, fixture.ManagerScope);
+
+        var pendingResponse = Assert.IsType<OkObjectResult>(await controller.PendingDeclarations(token: CancellationToken.None));
+        var page = Assert.IsType<PagedResult<AssessmentDeclarationView>>(pendingResponse.Value);
+        Assert.Empty(page.Items);
+        var reviewResponse = await controller.ReviewDeclaration(declaration.Id,
+            new ReviewAssessmentDeclarationRequest(true, 5, "学院复核"), CancellationToken.None);
+        Assert.IsType<ConflictObjectResult>(reviewResponse);
+    }
+
+    [Fact]
+    public async Task DraftScheme_CanReplaceDimensionsAndRules()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var scheme = fixture.Batch.Scheme!;
+        scheme.Status = ComprehensiveAssessmentSchemeStatus.Draft;
+        scheme.CollegeId = fixture.Batch.CollegeId;
+        await fixture.Db.SaveChangesAsync();
+        var controller = new ComprehensiveAssessmentsController(fixture.Db, fixture.ManagerScope);
+        var request = new ComprehensiveAssessmentSchemeRequest(
+            "本科生综合测评方案", 2, fixture.Batch.CollegeId,
+            ComprehensiveAssessmentRankingScope.AdministrativeClass, 7, null,
+            [
+                new ComprehensiveAssessmentDimensionRequest("academic", "学业表现", ComprehensiveAssessmentSourceType.Academic, 70, 100, 1, true, null),
+                new ComprehensiveAssessmentDimensionRequest("deyu", "德育", ComprehensiveAssessmentSourceType.Declaration, 30, 100, 2, false, null)
+            ],
+            [new ComprehensiveAssessmentRuleRequest("deyu", "志愿服务", "校级", 5, 20, 1)]);
+
+        var response = await controller.UpdateScheme(scheme.Id, request, CancellationToken.None);
+
+        Assert.IsType<NoContentResult>(response);
+        fixture.Db.ChangeTracker.Clear();
+        var saved = await fixture.Db.ComprehensiveAssessmentSchemes.AsNoTracking()
+            .Include(x => x.Dimensions).Include(x => x.Rules).SingleAsync(x => x.Id == scheme.Id);
+        Assert.Equal(2, saved.Version);
+        Assert.Equal(2, saved.Dimensions.Count);
+        Assert.Single(saved.Rules);
+    }
+
+    [Fact]
+    public async Task DraftScheme_CanBeDeletedUnlessReferencedByBatch()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var deletable = new ComprehensiveAssessmentScheme
+        {
+            Name = "待删除草稿", CollegeId = fixture.Batch.CollegeId,
+            CreatedByUserId = fixture.ManagerScope.Current.UserId
+        };
+        var dimension = new ComprehensiveAssessmentDimension
+        {
+            Scheme = deletable, Code = "deyu", Name = "德育",
+            SourceType = ComprehensiveAssessmentSourceType.Declaration,
+            Weight = 100, MaxScore = 100, SortOrder = 1
+        };
+        deletable.Dimensions.Add(dimension);
+        deletable.Rules.Add(new ComprehensiveAssessmentRule
+        {
+            Scheme = deletable, Dimension = dimension,
+            Category = "志愿服务", Level = "校级", Score = 5, SortOrder = 1
+        });
+        fixture.Db.ComprehensiveAssessmentSchemes.Add(deletable);
+        await fixture.Db.SaveChangesAsync();
+        var controller = new ComprehensiveAssessmentsController(fixture.Db, fixture.ManagerScope);
+
+        Assert.IsType<NoContentResult>(await controller.DeleteScheme(deletable.Id, CancellationToken.None));
+        Assert.False(await fixture.Db.ComprehensiveAssessmentSchemes.AnyAsync(x => x.Id == deletable.Id));
+        Assert.False(await fixture.Db.ComprehensiveAssessmentDimensions.AnyAsync(x => x.ComprehensiveAssessmentSchemeId == deletable.Id));
+
+        fixture.Batch.Scheme!.Status = ComprehensiveAssessmentSchemeStatus.Draft;
+        fixture.Batch.Scheme.CollegeId = fixture.Batch.CollegeId;
+        await fixture.Db.SaveChangesAsync();
+        var referencedResponse = await controller.DeleteScheme(fixture.Batch.Scheme.Id, CancellationToken.None);
+        Assert.IsType<ConflictObjectResult>(referencedResponse);
+    }
+
+    [Fact]
+    public async Task ApprovedAppeal_RequiresRecalculationBeforePublication()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        fixture.Batch.Status = ComprehensiveAssessmentBatchStatus.Publicizing;
+        fixture.Batch.CalculationStatus = ComprehensiveAssessmentCalculationStatus.Succeeded;
+        fixture.Batch.PublicityStartsAt = DateTime.UtcNow.AddDays(-1);
+        fixture.Batch.PublicityEndsAt = DateTime.UtcNow.AddDays(1);
+        var appeal = new ComprehensiveAssessmentAppeal
+        {
+            ComprehensiveAssessmentBatchId = fixture.Batch.Id,
+            StudentId = fixture.Student.Id,
+            Reason = "原始数据有误"
+        };
+        fixture.Db.ComprehensiveAssessmentAppeals.Add(appeal);
+        await fixture.Db.SaveChangesAsync();
+        var controller = new ComprehensiveAssessmentsController(fixture.Db, fixture.ManagerScope);
+
+        var reviewResponse = await controller.ReviewAppeal(appeal.Id,
+            new ReviewAssessmentAppealRequest(true, "核验属实"), CancellationToken.None);
+        Assert.IsType<NoContentResult>(reviewResponse);
+        fixture.Db.ChangeTracker.Clear();
+        var batch = (await fixture.Db.ComprehensiveAssessmentBatches.FindAsync(fixture.Batch.Id))!;
+        Assert.Equal(ComprehensiveAssessmentCalculationStatus.NotStarted, batch.CalculationStatus);
+
+        controller = new ComprehensiveAssessmentsController(fixture.Db, fixture.ManagerScope);
+        var publishResponse = await controller.Publish(fixture.Batch.Id,
+            new PublicationRequest("正式发布", true), CancellationToken.None);
+        Assert.IsType<ConflictObjectResult>(publishResponse);
+
+        batch.CalculationStatus = ComprehensiveAssessmentCalculationStatus.Succeeded;
+        batch.CalculatedAt = DateTime.UtcNow;
+        await fixture.Db.SaveChangesAsync();
+        fixture.Db.ChangeTracker.Clear();
+        controller = new ComprehensiveAssessmentsController(fixture.Db, fixture.ManagerScope);
+        publishResponse = await controller.Publish(fixture.Batch.Id,
+            new PublicationRequest("仍是原公示轮次", true), CancellationToken.None);
+        Assert.IsType<ConflictObjectResult>(publishResponse);
+
+        fixture.Db.ChangeTracker.Clear();
+        controller = new ComprehensiveAssessmentsController(fixture.Db, fixture.ManagerScope);
+        Assert.IsType<NoContentResult>(await controller.Publicize(fixture.Batch.Id,
+            new PublicationRequest("申诉修订结果"), CancellationToken.None));
+        fixture.Db.ChangeTracker.Clear();
+        controller = new ComprehensiveAssessmentsController(fixture.Db, fixture.ManagerScope);
+        Assert.IsType<NoContentResult>(await controller.Publish(fixture.Batch.Id,
+            new PublicationRequest("修订结果正式发布", true), CancellationToken.None));
     }
 
     [Fact]
@@ -106,6 +238,7 @@ public sealed class ComprehensiveAssessmentsControllerTests
         public ComprehensiveAssessmentDimension DeclarationDimension { get; }
         public ICurrentUserDataScope CounselorScope { get; }
         public ICurrentUserDataScope StudentScope { get; }
+        public ICurrentUserDataScope ManagerScope { get; }
 
         private Fixture(SqliteConnection connection, AppDbContext db, Student student,
             Student? otherStudent, AcademicTerm term, ComprehensiveAssessmentBatch batch,
@@ -115,6 +248,7 @@ public sealed class ComprehensiveAssessmentsControllerTests
             Term = term; Batch = batch; DeclarationDimension = declarationDimension;
             CounselorScope = new TestScope(counselorId, null, DataScope.Class, SystemRoles.Counselor);
             StudentScope = new TestScope(student.UserId!.Value, null, DataScope.Self, SystemRoles.Student);
+            ManagerScope = new TestScope(batch.CreatedByUserId, batch.CollegeId, DataScope.College, SystemRoles.CollegeAdmin);
         }
 
         public static async Task<Fixture> CreateAsync(bool includeSecondStudent = false, bool secondClass = false)
