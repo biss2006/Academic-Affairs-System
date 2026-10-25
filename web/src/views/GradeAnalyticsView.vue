@@ -72,6 +72,8 @@ interface GradeAnalyticsComment {
   hasInsightful: boolean
   hasAgreed: boolean
   replies?: GradeAnalyticsComment[]
+  repliesHasMore?: boolean
+  repliesNextCursor?: { createdAt: string; id: string }
 }
 
 const terms = ref<any[]>([])
@@ -438,10 +440,20 @@ async function toggleReaction(comment: GradeAnalyticsComment, type: 'Like' | 'In
 async function toggleReplies(comment: GradeAnalyticsComment) {
   replyOpen[comment.id] = !replyOpen[comment.id]
   if (!replyOpen[comment.id] || comment.replies) return
+  await loadReplies(comment, true)
+}
+
+async function loadReplies(comment: GradeAnalyticsComment, reset = false) {
   const courseId = commentCourseId.value
   if (!courseId) return
   replyLoading[comment.id] = true
-  try { comment.replies = (await http.get(`/grade-analytics/courses/${courseId}/comments/${comment.id}/replies`)).data.items }
+  try {
+    const cursor = reset ? undefined : comment.repliesNextCursor
+    const data = (await http.get(`/grade-analytics/courses/${courseId}/comments/${comment.id}/replies`, { params: cursor ? { afterCreatedAt: cursor.createdAt, afterId: cursor.id } : undefined })).data
+    comment.replies = reset ? data.items : [...(comment.replies ?? []), ...data.items]
+    comment.repliesHasMore = data.hasMore
+    comment.repliesNextCursor = data.nextCursor ?? undefined
+  }
   catch (error) { ElMessage.error(apiErrorMessage(error)) }
   finally { replyLoading[comment.id] = false }
 }
@@ -880,6 +892,7 @@ onBeforeUnmount(() => {
           </div>
           <div v-if="replyOpen[comment.id]" class="reply-panel" v-loading="replyLoading[comment.id]">
             <ol v-if="comment.replies?.length" class="reply-list"><li v-for="reply in comment.replies" :key="reply.id"><div class="comment-meta"><strong>{{ reply.authorName }}</strong><span v-if="reply.isAnonymous">匿名</span><time>{{ new Date(reply.createdAt).toLocaleString('zh-CN') }}</time></div><p>{{ reply.content }}</p><el-button v-if="reply.canDelete" text type="danger" size="small" @click="deleteComment(reply)">删除</el-button></li></ol>
+            <el-button v-if="comment.repliesHasMore" text size="small" :loading="replyLoading[comment.id]" @click="loadReplies(comment)">加载更多回复</el-button>
             <el-input v-model="replyDrafts[comment.id]" type="textarea" :rows="2" maxlength="1000" show-word-limit placeholder="回复这条评论" />
             <div class="reply-compose"><el-checkbox v-model="replyAnonymous[comment.id]">匿名回复</el-checkbox><el-button type="primary" size="small" @click="submitReply(comment)">回复</el-button></div>
           </div>

@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Data;
 using System.Text.Json;
+using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Domain.System;
@@ -49,6 +50,19 @@ public sealed class ExperimentsController(
                 x.Course!.Code.Contains(normalizedCourseKeyword) ||
                 x.Course.Name.Contains(normalizedCourseKeyword));
 
+        var scheduleEntries = db.ScheduleEntries.AsNoTracking()
+            .Where(x => x.SchedulePlan!.Status == SchedulePlanStatus.Published &&
+                        x.Kind == ScheduleEntryKind.Experiment &&
+                        x.ClassroomId.HasValue &&
+                        AccessibleTeachingTasks().Select(task => task.Id).Contains(x.TeachingTaskId))
+            .Where(x => !academicTermId.HasValue || x.SchedulePlan!.AcademicTermId == academicTermId.Value)
+            .Where(x => !offeringCollegeId.HasValue || x.TeachingTask!.Course!.CollegeId == offeringCollegeId.Value)
+            .Where(x => normalizedCourseKeyword == null ||
+                        x.TeachingTask!.Course!.Code.Contains(normalizedCourseKeyword) ||
+                        x.TeachingTask.Course.Name.Contains(normalizedCourseKeyword));
+        var taskTotal = await tasks.CountAsync(cancellationToken);
+        var scheduleEntryTotal = await scheduleEntries.CountAsync(cancellationToken);
+
         var periods = db.ScheduleTimeSlots.AsNoTracking()
             .Where(x => x.IsEnabled);
         if (academicTermId.HasValue)
@@ -76,6 +90,8 @@ public sealed class ExperimentsController(
 
         return Ok(new
         {
+            TaskTotal = taskTotal,
+            TasksTruncated = taskTotal > 200,
             Tasks = await tasks
                 .OrderByDescending(x => x.AcademicTerm!.StartDate)
                 .ThenBy(x => x.Course!.Code)
@@ -110,19 +126,9 @@ public sealed class ExperimentsController(
                 .Distinct()
                 .OrderBy(x => x.CollegeName)
                 .ToListAsync(cancellationToken),
-            ScheduleEntries = await db.ScheduleEntries.AsNoTracking()
-                .Where(x => x.SchedulePlan!.Status == SchedulePlanStatus.Published &&
-                            x.Kind == ScheduleEntryKind.Experiment &&
-                            x.ClassroomId.HasValue &&
-                            AccessibleTeachingTasks().Select(task => task.Id)
-                                .Contains(x.TeachingTaskId))
-                .Where(x => !academicTermId.HasValue ||
-                            x.SchedulePlan!.AcademicTermId == academicTermId.Value)
-                .Where(x => !offeringCollegeId.HasValue ||
-                            x.TeachingTask!.Course!.CollegeId == offeringCollegeId.Value)
-                .Where(x => normalizedCourseKeyword == null ||
-                            x.TeachingTask!.Course!.Code.Contains(normalizedCourseKeyword) ||
-                            x.TeachingTask.Course.Name.Contains(normalizedCourseKeyword))
+            ScheduleEntryTotal = scheduleEntryTotal,
+            ScheduleEntriesTruncated = scheduleEntryTotal > 500,
+            ScheduleEntries = await scheduleEntries
                 .OrderBy(x => x.TeachingTask!.Course!.Code)
                 .ThenBy(x => x.TeachingTask!.TaskNumber)
                 .ThenBy(x => x.DayOfWeek)
@@ -1244,7 +1250,9 @@ public sealed class ExperimentsController(
     public async Task<ActionResult> GetProxyBookingStudents(
         Guid id,
         string? keyword,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int page = 1,
+        int pageSize = 20)
     {
         var session = await LoadManagedSessionAsync(id, cancellationToken);
         if (session is null) return NotFound();
@@ -1260,15 +1268,21 @@ public sealed class ExperimentsController(
         var normalizedKeyword = string.IsNullOrWhiteSpace(keyword) ? null : keyword.Trim();
         var roster = await TeachingTaskRosterQuery.LoadForTasksAsync(
             db, [session.ExperimentProject.TeachingTaskId], cancellationToken);
-        return Ok(roster
+        var filtered = roster
             .Where(x => !bookedStudentIds.Contains(x.StudentId))
             .Where(x => normalizedKeyword is null ||
                         x.StudentNumber.Contains(normalizedKeyword) ||
                         x.Name.Contains(normalizedKeyword) ||
                         x.ClassName.Contains(normalizedKeyword))
             .OrderBy(x => x.StudentNumber)
-            .Take(100)
-            .Select(x => new { x.StudentId, x.StudentNumber, x.Name, x.ClassName }));
+            .ThenBy(x => x.StudentId)
+            .ToArray();
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var items = filtered.Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(x => new { x.StudentId, x.StudentNumber, x.Name, x.ClassName })
+            .Cast<object>().ToArray();
+        return Ok(new PagedResult<object>(items, filtered.Length, page, pageSize));
     }
 
     [HttpPost("sessions/{id:guid}/proxy-bookings")]

@@ -140,7 +140,13 @@ async function downloadTemplate() {
 
 async function exportRows() {
   try {
-    await downloadApiFile('/users/export', '用户与权限.xlsx')
+    await downloadApiFile('/users/export', '用户与权限.xlsx', { params: {
+      keyword: keyword.value.trim() || undefined,
+      roleName: roleFilter.value,
+      collegeId: collegeFilter.value,
+      isEnabled: enabledFilter.value,
+      hasLoggedIn: loginFilter.value,
+    } })
     ElMessage.success('用户与权限已导出')
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))

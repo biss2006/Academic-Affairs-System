@@ -27,6 +27,10 @@ const options = reactive({
   classrooms: [] as any[],
   teachers: [] as any[],
   periods: [] as any[],
+  taskTotal: 0,
+  tasksTruncated: false,
+  scheduleEntryTotal: 0,
+  scheduleEntriesTruncated: false,
 })
 const modeFilter = ref('')
 const statusFilter = ref('')
@@ -83,6 +87,9 @@ const proxyBookingStudents = ref<any[]>([])
 const proxyBookingLoading = ref(false)
 const proxyBookingKeyword = ref('')
 const proxyBookingStudentIds = ref<string[]>([])
+const proxyBookingPage = ref(1)
+const proxyBookingPageSize = 20
+const proxyBookingTotal = ref(0)
 
 const selectedTask = computed(() =>
   options.tasks.find((task) => task.id === projectForm.teachingTaskIds[0]),
@@ -618,14 +625,18 @@ async function showParticipants(project: any, session: any) {
   }
 }
 
-async function loadProxyBookingStudents() {
+async function loadProxyBookingStudents(page = proxyBookingPage.value) {
   if (!participantSession.value) return
+  proxyBookingPage.value = page
+  proxyBookingStudentIds.value = []
   proxyBookingLoading.value = true
   try {
-    proxyBookingStudents.value = (await http.get(
+    const { data } = await http.get(
       `/experiments/sessions/${participantSession.value.id}/eligible-students`,
-      { params: { keyword: proxyBookingKeyword.value || undefined } },
-    )).data
+      { params: { keyword: proxyBookingKeyword.value || undefined, page, pageSize: proxyBookingPageSize } },
+    )
+    proxyBookingStudents.value = data.items
+    proxyBookingTotal.value = data.total
   } catch (error) {
     proxyBookingStudents.value = []
     ElMessage.error(apiErrorMessage(error))
@@ -637,6 +648,7 @@ async function loadProxyBookingStudents() {
 async function openProxyBooking() {
   proxyBookingStudentIds.value = []
   proxyBookingKeyword.value = ''
+  proxyBookingPage.value = 1
   proxyBookingDialog.value = true
   await loadProxyBookingStudents()
 }
@@ -719,8 +731,12 @@ async function loadOptions() {
       },
     })
     options.tasks = data.tasks
+    options.taskTotal = data.taskTotal
+    options.tasksTruncated = data.tasksTruncated
     options.colleges = data.colleges
     options.scheduleEntries = data.scheduleEntries
+    options.scheduleEntryTotal = data.scheduleEntryTotal
+    options.scheduleEntriesTruncated = data.scheduleEntriesTruncated
     options.classrooms = data.classrooms
     options.teachers = data.teachers
     options.periods = data.periods
@@ -1117,6 +1133,7 @@ onMounted(async () => {
         />
         <div class="form-section">
           <header><span>PROJECT</span><b>规定实验项目</b></header>
+          <el-alert v-if="options.tasksTruncated || options.scheduleEntriesTruncated" type="warning" :closable="false" show-icon title="匹配结果较多，请使用开课学院和课程名称/代码缩小范围后再选择；系统不会把截断后的列表当作完整数据。" />
           <el-form-item v-if="editingProjectId && projectForm.arrangementMode === 'Centralized'" label="已发布课表中的实验课" required>
             <el-select v-model="projectForm.scheduleEntryId" filterable :disabled="!!editingProjectId" placeholder="选择已安排实验室的实验课" @change="onScheduleEntryChange">
               <el-option
@@ -1515,8 +1532,8 @@ onMounted(async () => {
         show-icon
       />
       <div class="proxy-booking-search">
-        <el-input v-model="proxyBookingKeyword" clearable placeholder="输入学号、姓名或行政班" @keyup.enter="loadProxyBookingStudents" />
-        <el-button @click="loadProxyBookingStudents">查询</el-button>
+        <el-input v-model="proxyBookingKeyword" clearable placeholder="输入学号、姓名或行政班" @keyup.enter="loadProxyBookingStudents(1)" />
+        <el-button @click="loadProxyBookingStudents(1)">查询</el-button>
       </div>
       <el-table
         v-loading="proxyBookingLoading"
@@ -1529,6 +1546,7 @@ onMounted(async () => {
         <el-table-column prop="name" label="姓名" min-width="100" />
         <el-table-column prop="className" label="行政班" min-width="180" />
       </el-table>
+      <el-pagination v-if="proxyBookingTotal > proxyBookingPageSize" background :current-page="proxyBookingPage" :page-size="proxyBookingPageSize" :total="proxyBookingTotal" layout="total, prev, pager, next" @current-change="loadProxyBookingStudents" />
       <el-empty v-if="!proxyBookingLoading && !proxyBookingStudents.length" description="没有可代选的学生" />
       <template #footer>
         <el-button @click="proxyBookingDialog = false">取消</el-button>

@@ -86,20 +86,35 @@ public sealed class CourseDiscussionsController(
     }
 
     [HttpGet("comments/{commentId:guid}/replies")]
-    public async Task<ActionResult> GetReplies(Guid sheetId, Guid commentId, CancellationToken cancellationToken)
+    public async Task<ActionResult> GetReplies(
+        Guid sheetId, Guid commentId, DateTime? afterCreatedAt, Guid? afterId,
+        int pageSize = 30, CancellationToken cancellationToken = default)
     {
         var courseId = await GetAccessibleCourseIdAsync(sheetId, cancellationToken);
         if (!courseId.HasValue) return NotFound();
+        if (afterCreatedAt.HasValue != afterId.HasValue) return BadRequest("回复游标不完整。");
+        pageSize = Math.Clamp(pageSize, 1, 50);
         var userId = currentUserDataScope.Current.UserId;
-        var items = await db.GradeAnalyticsComments.AsNoTracking()
-            .Where(x => x.CourseId == courseId && x.ParentCommentId == commentId)
-            .OrderBy(x => x.CreatedAt).ThenBy(x => x.Id).Take(100)
+        var source = db.GradeAnalyticsComments.AsNoTracking()
+            .Where(x => x.CourseId == courseId && x.ParentCommentId == commentId);
+        if (afterCreatedAt.HasValue)
+        {
+            var cursorAt = afterCreatedAt.Value;
+            var cursorId = afterId!.Value;
+            source = source.Where(x => x.CreatedAt > cursorAt ||
+                x.CreatedAt == cursorAt && x.Id.CompareTo(cursorId) > 0);
+        }
+        var rows = await source.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id).Take(pageSize + 1)
             .Join(db.Users.AsNoTracking(), comment => comment.AuthorUserId, user => user.Id,
                 (comment, user) => new { comment.Id, comment.Content, comment.IsAnonymous, comment.CreatedAt,
                     AuthorName = comment.IsAnonymous ? "匿名用户" : user.DisplayName,
                     CanDelete = comment.AuthorUserId == userId || CanModerate() })
             .ToListAsync(cancellationToken);
-        return Ok(new { Items = items });
+        var hasMore = rows.Count > pageSize;
+        var items = rows.Take(pageSize).ToArray();
+        var last = items.LastOrDefault();
+        return Ok(new { Items = items, HasMore = hasMore,
+            NextCursor = hasMore && last is not null ? new { last.CreatedAt, last.Id } : null });
     }
 
     [HttpPost("comments/{commentId:guid}/replies")]

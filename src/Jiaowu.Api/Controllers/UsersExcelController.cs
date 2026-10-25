@@ -42,12 +42,27 @@ public sealed class UsersExcelController(
     }
 
     [HttpGet("export")]
-    public async Task<IActionResult> Export(CancellationToken cancellationToken)
+    public async Task<IActionResult> Export(
+        string? keyword = null,
+        string? roleName = null,
+        Guid? collegeId = null,
+        bool? isEnabled = null,
+        bool? hasLoggedIn = null,
+        CancellationToken cancellationToken = default)
     {
         var colleges = await db.Colleges.AsNoTracking()
             .ToDictionaryAsync(x => x.Id, x => x.Code, cancellationToken);
-        var users = await userManager.Users.AsNoTracking()
+        var source = userManager.Users.AsNoTracking();
+        if (collegeId.HasValue) source = source.Where(user => user.CollegeId == collegeId.Value);
+        if (isEnabled.HasValue) source = source.Where(user => user.IsEnabled == isEnabled.Value);
+        if (hasLoggedIn.HasValue)
+            source = hasLoggedIn.Value
+                ? source.Where(user => user.LastLoginAt != null)
+                : source.Where(user => user.LastLoginAt == null);
+        var users = await source
             .OrderBy(x => x.UserName).ToListAsync(cancellationToken);
+        var normalizedKeyword = keyword?.Trim();
+        var normalizedRoleName = roleName?.Trim();
         var rows = new List<IReadOnlyList<object?>>();
         foreach (var user in users)
         {
@@ -55,6 +70,13 @@ public sealed class UsersExcelController(
             var roles = identityUser is null
                 ? []
                 : await userManager.GetRolesAsync(identityUser);
+            if (!string.IsNullOrWhiteSpace(normalizedRoleName) &&
+                !roles.Contains(normalizedRoleName, StringComparer.OrdinalIgnoreCase)) continue;
+            if (!string.IsNullOrWhiteSpace(normalizedKeyword) &&
+                !(user.UserName?.Contains(normalizedKeyword, StringComparison.OrdinalIgnoreCase) == true ||
+                  user.DisplayName.Contains(normalizedKeyword, StringComparison.OrdinalIgnoreCase) ||
+                  user.StaffNumber?.Contains(normalizedKeyword, StringComparison.OrdinalIgnoreCase) == true ||
+                  roles.Any(role => role.Contains(normalizedKeyword, StringComparison.OrdinalIgnoreCase)))) continue;
             rows.Add(Row(
                 user.UserName, user.DisplayName, string.Empty, user.StaffNumber,
                 user.CollegeId.HasValue
