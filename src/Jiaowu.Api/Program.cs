@@ -505,6 +505,7 @@ builder.Services.AddScoped<StudentAcademicStatisticsService>();
 builder.Services.AddScoped<CourseGradeStatisticsRefreshScheduler>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<CourseGradeStatisticsRefreshWorker>();
+builder.Services.AddHostedService<Jiaowu.Api.Infrastructure.Assessments.ComprehensiveAssessmentLiveRefreshWorker>();
 builder.Services.AddHostedService<ClickHouseAnalyticsProjectionWorker>();
 builder.Services.AddHostedService<ClassroomRepairNotificationWorker>();
 builder.Services.AddSingleton<BackgroundJobTelemetry>();

@@ -160,8 +160,12 @@ public sealed class BackgroundJobOutboxPublisher(
             .ToListAsync(cancellationToken);
         var comprehensiveAssessmentJobs = await db.ComprehensiveAssessmentBatches.AsNoTracking()
             .Where(x =>
-                (x.CalculationStatus == ComprehensiveAssessmentCalculationStatus.Queued ||
-                 x.CalculationStatus == ComprehensiveAssessmentCalculationStatus.Running) &&
+                ((x.PendingCalculationMode == ComprehensiveAssessmentCalculationMode.Final &&
+                  (x.CalculationStatus == ComprehensiveAssessmentCalculationStatus.Queued ||
+                   x.CalculationStatus == ComprehensiveAssessmentCalculationStatus.Running)) ||
+                 (x.PendingCalculationMode == ComprehensiveAssessmentCalculationMode.Live &&
+                  (x.LiveCalculationStatus == ComprehensiveAssessmentCalculationStatus.Queued ||
+                   x.LiveCalculationStatus == ComprehensiveAssessmentCalculationStatus.Running))) &&
                 !db.BackgroundJobOutboxMessages.Any(message =>
                     message.JobKind == BackgroundJobKind.ComprehensiveAssessmentCalculation &&
                     message.JobId == x.Id))

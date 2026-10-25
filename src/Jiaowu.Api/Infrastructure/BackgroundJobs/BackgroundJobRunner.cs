@@ -445,11 +445,26 @@ public sealed class BackgroundJobRunner(
                         .SetProperty(x => x.CompletedAt, completedAt), cancellationToken);
                 break;
             case BackgroundJobKind.ComprehensiveAssessmentCalculation:
-                await db.ComprehensiveAssessmentBatches.Where(x => x.Id == message.JobId &&
-                        x.CalculationStatus != ComprehensiveAssessmentCalculationStatus.Succeeded)
-                    .ExecuteUpdateAsync(setters => setters
-                        .SetProperty(x => x.CalculationStatus, ComprehensiveAssessmentCalculationStatus.Failed)
-                        .SetProperty(x => x.CalculationError, error), cancellationToken);
+                var calculationMode = await db.ComprehensiveAssessmentBatches.AsNoTracking()
+                    .Where(x => x.Id == message.JobId)
+                    .Select(x => (ComprehensiveAssessmentCalculationMode?)x.PendingCalculationMode)
+                    .FirstOrDefaultAsync(cancellationToken);
+                if (calculationMode == ComprehensiveAssessmentCalculationMode.Live)
+                {
+                    await db.ComprehensiveAssessmentBatches.Where(x => x.Id == message.JobId &&
+                            x.LiveCalculationStatus != ComprehensiveAssessmentCalculationStatus.Succeeded)
+                        .ExecuteUpdateAsync(setters => setters
+                            .SetProperty(x => x.LiveCalculationStatus, ComprehensiveAssessmentCalculationStatus.Failed)
+                            .SetProperty(x => x.LiveCalculationError, error), cancellationToken);
+                }
+                else
+                {
+                    await db.ComprehensiveAssessmentBatches.Where(x => x.Id == message.JobId &&
+                            x.CalculationStatus != ComprehensiveAssessmentCalculationStatus.Succeeded)
+                        .ExecuteUpdateAsync(setters => setters
+                            .SetProperty(x => x.CalculationStatus, ComprehensiveAssessmentCalculationStatus.Failed)
+                            .SetProperty(x => x.CalculationError, error), cancellationToken);
+                }
                 break;
             default:
                 throw new ArgumentOutOfRangeException(

@@ -63,8 +63,16 @@ public sealed class ComprehensiveAssessmentBatch : EntityBase
         ComprehensiveAssessmentBatchStatus.Draft;
     public ComprehensiveAssessmentCalculationStatus CalculationStatus { get; set; } =
         ComprehensiveAssessmentCalculationStatus.NotStarted;
+    public ComprehensiveAssessmentCalculationMode PendingCalculationMode { get; set; } =
+        ComprehensiveAssessmentCalculationMode.Final;
     public string? CalculationError { get; set; }
     public DateTime? CalculatedAt { get; set; }
+    public bool LiveEstimationEnabled { get; set; }
+    public ComprehensiveAssessmentCalculationStatus LiveCalculationStatus { get; set; } =
+        ComprehensiveAssessmentCalculationStatus.NotStarted;
+    public string? LiveCalculationError { get; set; }
+    public DateTime? LiveCalculatedAt { get; set; }
+    public DateTime? PlanPublishedAt { get; set; }
     public DateTime? PublicityStartsAt { get; set; }
     public DateTime? PublicityEndsAt { get; set; }
     public DateTime? PublishedAt { get; set; }
@@ -74,7 +82,86 @@ public sealed class ComprehensiveAssessmentBatch : EntityBase
     public ApplicationUser? CreatedByUser { get; set; }
     public ICollection<ComprehensiveAssessmentDeclaration> Declarations { get; set; } = [];
     public ICollection<ComprehensiveAssessmentResult> Results { get; set; } = [];
+    public ICollection<ComprehensiveAssessmentLiveResult> LiveResults { get; set; } = [];
+    public ICollection<ComprehensiveAssessmentScheduleNode> ScheduleNodes { get; set; } = [];
+    public ICollection<ComprehensiveAssessmentDimensionLock> DimensionLocks { get; set; } = [];
     public ICollection<ComprehensiveAssessmentPublication> Publications { get; set; } = [];
+}
+
+public sealed class ComprehensiveAssessmentScheduleNode : EntityBase
+{
+    public Guid ComprehensiveAssessmentBatchId { get; set; }
+    public ComprehensiveAssessmentBatch? Batch { get; set; }
+    public ComprehensiveAssessmentScheduleNodeType NodeType { get; set; }
+    public DateTime ScheduledAt { get; set; }
+    public ComprehensiveAssessmentScheduleExecutionMode ExecutionMode { get; set; } =
+        ComprehensiveAssessmentScheduleExecutionMode.Manual;
+    public ComprehensiveAssessmentScheduleNodeStatus Status { get; set; } =
+        ComprehensiveAssessmentScheduleNodeStatus.Pending;
+    public DateTime? CompletedAt { get; set; }
+    public Guid? CompletedByUserId { get; set; }
+    public string? Note { get; set; }
+}
+
+public sealed class ComprehensiveAssessmentDimensionLock : EntityBase
+{
+    public Guid ComprehensiveAssessmentBatchId { get; set; }
+    public ComprehensiveAssessmentBatch? Batch { get; set; }
+    public Guid ComprehensiveAssessmentDimensionId { get; set; }
+    public ComprehensiveAssessmentDimension? Dimension { get; set; }
+    public ComprehensiveAssessmentDimensionLockStatus Status { get; set; } =
+        ComprehensiveAssessmentDimensionLockStatus.Live;
+    public DateTime? PlannedLockAt { get; set; }
+    public DateTime? DataCutoffAt { get; set; }
+    public DateTime? LockedAt { get; set; }
+    public Guid? LockedByUserId { get; set; }
+    public int Version { get; set; }
+    public int StudentCount { get; set; }
+    public int MissingCount { get; set; }
+    public int ExemptCount { get; set; }
+    public string? LastError { get; set; }
+    public string? UnlockReason { get; set; }
+    public ICollection<ComprehensiveAssessmentDimensionSnapshot> Snapshots { get; set; } = [];
+}
+
+public sealed class ComprehensiveAssessmentDimensionSnapshot : EntityBase
+{
+    public Guid ComprehensiveAssessmentDimensionLockId { get; set; }
+    public ComprehensiveAssessmentDimensionLock? DimensionLock { get; set; }
+    public Guid StudentId { get; set; }
+    public Student? Student { get; set; }
+    public int Version { get; set; }
+    public ComprehensiveAssessmentSourceStatus SourceStatus { get; set; }
+    public decimal? RawScore { get; set; }
+    public string? Explanation { get; set; }
+    public string? SourceSnapshotJson { get; set; }
+}
+
+public sealed class ComprehensiveAssessmentLiveResult : EntityBase
+{
+    public Guid ComprehensiveAssessmentBatchId { get; set; }
+    public ComprehensiveAssessmentBatch? Batch { get; set; }
+    public Guid StudentId { get; set; }
+    public Student? Student { get; set; }
+    public decimal EstimatedTotalScore { get; set; }
+    public int MissingRequiredDimensionCount { get; set; }
+    public DateTime CalculatedAt { get; set; }
+    public ICollection<ComprehensiveAssessmentLiveResultDetail> Details { get; set; } = [];
+}
+
+public sealed class ComprehensiveAssessmentLiveResultDetail : EntityBase
+{
+    public Guid ComprehensiveAssessmentLiveResultId { get; set; }
+    public ComprehensiveAssessmentLiveResult? Result { get; set; }
+    public Guid ComprehensiveAssessmentDimensionId { get; set; }
+    public ComprehensiveAssessmentDimension? Dimension { get; set; }
+    public ComprehensiveAssessmentSourceStatus SourceStatus { get; set; }
+    public decimal? RawScore { get; set; }
+    public decimal WeightedScore { get; set; }
+    public bool IsLocked { get; set; }
+    public int? LockVersion { get; set; }
+    public string? Explanation { get; set; }
+    public string? SourceSnapshotJson { get; set; }
 }
 
 public sealed class ComprehensiveAssessmentDeclaration : EntityBase
@@ -188,6 +275,25 @@ public enum ComprehensiveAssessmentCalculationStatus
     Succeeded = 3,
     Failed = 4
 }
+public enum ComprehensiveAssessmentCalculationMode { Live = 1, Final = 2 }
+public enum ComprehensiveAssessmentScheduleNodeType
+{
+    PlanPublish = 1,
+    DataStart = 2,
+    DataEnd = 3,
+    DeclarationOpen = 4,
+    DeclarationClose = 5,
+    CounselorReviewDeadline = 6,
+    CollegeReviewDeadline = 7,
+    OverallFreeze = 8,
+    PublicityStart = 9,
+    PublicityEnd = 10,
+    FinalPublish = 11,
+    Archive = 12
+}
+public enum ComprehensiveAssessmentScheduleExecutionMode { Manual = 1, NotifyOnly = 2, Automatic = 3 }
+public enum ComprehensiveAssessmentScheduleNodeStatus { Pending = 1, Completed = 2, Skipped = 3, Failed = 4 }
+public enum ComprehensiveAssessmentDimensionLockStatus { Live = 1, Locking = 2, Locked = 3, Failed = 4 }
 public enum ComprehensiveAssessmentDeclarationStatus
 {
     Draft = 1,

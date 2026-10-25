@@ -11,72 +11,180 @@ public sealed class ComprehensiveAssessmentCalculationProcessor(AppDbContext db)
     {
         var batch = await db.ComprehensiveAssessmentBatches
             .Include(x => x.Scheme).ThenInclude(x => x!.Dimensions)
+            .Include(x => x.DimensionLocks)
             .FirstOrDefaultAsync(x => x.Id == batchId, token);
-        if (batch is null || batch.CalculationStatus == ComprehensiveAssessmentCalculationStatus.Succeeded)
-            return;
+        if (batch is null) return;
+        if (batch.PendingCalculationMode == ComprehensiveAssessmentCalculationMode.Live)
+            await ProcessLiveAsync(batch, token);
+        else
+            await ProcessFinalAsync(batch, token);
+    }
 
+    private async Task ProcessLiveAsync(ComprehensiveAssessmentBatch batch, CancellationToken token)
+    {
+        batch.LiveCalculationStatus = ComprehensiveAssessmentCalculationStatus.Running;
+        batch.LiveCalculationError = null;
+        await db.SaveChangesAsync(token);
+        try
+        {
+            var calculation = await CalculateAsync(batch, token);
+            await using var transaction = await db.Database.BeginTransactionAsync(token);
+            await db.ComprehensiveAssessmentLiveResults
+                .Where(x => x.ComprehensiveAssessmentBatchId == batch.Id).ExecuteDeleteAsync(token);
+            foreach (var chunk in calculation.Results.Chunk(500))
+            {
+                var liveResults = chunk.Select(result => new ComprehensiveAssessmentLiveResult
+                {
+                    ComprehensiveAssessmentBatchId = batch.Id,
+                    StudentId = result.StudentId,
+                    EstimatedTotalScore = result.TotalScore,
+                    MissingRequiredDimensionCount = result.MissingRequiredDimensionCount,
+                    CalculatedAt = calculation.CalculatedAt,
+                    Details = result.Details.Select(detail => new ComprehensiveAssessmentLiveResultDetail
+                    {
+                        ComprehensiveAssessmentDimensionId = detail.ComprehensiveAssessmentDimensionId,
+                        SourceStatus = detail.SourceStatus,
+                        RawScore = detail.RawScore,
+                        WeightedScore = detail.WeightedScore,
+                        IsLocked = calculation.LockedVersions.TryGetValue(detail.ComprehensiveAssessmentDimensionId, out _),
+                        LockVersion = calculation.LockedVersions.GetValueOrDefault(detail.ComprehensiveAssessmentDimensionId),
+                        Explanation = detail.Explanation,
+                        SourceSnapshotJson = detail.SourceSnapshotJson
+                    }).ToList()
+                }).ToArray();
+                db.ComprehensiveAssessmentLiveResults.AddRange(liveResults);
+                await db.SaveChangesAsync(token);
+            }
+            batch.LiveCalculationStatus = ComprehensiveAssessmentCalculationStatus.Succeeded;
+            batch.LiveCalculatedAt = calculation.CalculatedAt;
+            await db.SaveChangesAsync(token);
+            await transaction.CommitAsync(token);
+        }
+        catch (Exception exception)
+        {
+            db.ChangeTracker.Clear();
+            var error = Truncate(exception.Message);
+            await db.ComprehensiveAssessmentBatches.Where(x => x.Id == batch.Id)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.LiveCalculationStatus, ComprehensiveAssessmentCalculationStatus.Failed)
+                    .SetProperty(x => x.LiveCalculationError, error), CancellationToken.None);
+            throw;
+        }
+    }
+
+    private async Task ProcessFinalAsync(ComprehensiveAssessmentBatch batch, CancellationToken token)
+    {
         batch.CalculationStatus = ComprehensiveAssessmentCalculationStatus.Running;
         batch.CalculationError = null;
         await db.SaveChangesAsync(token);
-
         try
         {
-            var dimensions = batch.Scheme!.Dimensions.OrderBy(x => x.SortOrder).ToArray();
-            if (dimensions.Length == 0 || dimensions.Sum(x => x.Weight) != 100)
-                throw new InvalidOperationException("测评方案维度权重之和必须为 100%。");
-
-            var studentsQuery = db.Students.AsNoTracking()
-                .Where(x => !x.IsArchived && (x.Status == StudentStatus.Active || x.Status == StudentStatus.Suspended));
-            if (batch.CollegeId.HasValue)
-                studentsQuery = studentsQuery.Where(x => x.AdministrativeClass!.Major!.CollegeId == batch.CollegeId);
-            var students = await studentsQuery.OrderBy(x => x.StudentNumber)
-                .Select(x => new StudentSnapshot(x.Id, x.StudentNumber, x.AdministrativeClassId,
-                    x.AdministrativeClass!.MajorId, x.AdministrativeClass.Major!.CollegeId))
-                .ToListAsync(token);
-            var studentIds = students.Select(x => x.Id).ToArray();
-
-            var academic = await LoadAcademicAsync(batch, studentIds, token);
-            var physical = await LoadPhysicalAsync(batch, studentIds, token);
-            var dormitory = await LoadDormitoryAsync(batch, studentIds, token);
-            var attendance = await LoadAttendanceAsync(batch, studentIds, token);
-            var declarationRows = await db.ComprehensiveAssessmentDeclarations.AsNoTracking()
-                .Where(x => x.ComprehensiveAssessmentBatchId == batchId &&
-                            x.Status == ComprehensiveAssessmentDeclarationStatus.Approved)
-                .Select(x => new
-                {
-                    x.StudentId, DimensionId = x.ComprehensiveAssessmentDimensionId, x.Category,
-                    Score = x.ApprovedScore ?? x.ClaimedScore,
-                    CategoryCap = x.Rule != null ? x.Rule.CategoryCap : null
-                }).ToListAsync(token);
-            var declarationMap = declarationRows
-                .GroupBy(x => new { x.StudentId, x.DimensionId })
-                .ToDictionary(x => (x.Key.StudentId, x.Key.DimensionId), x =>
-                {
-                    var score = x.GroupBy(item => item.Category).Sum(category =>
-                    {
-                        var total = category.Sum(item => item.Score);
-                        var cap = category.Select(item => item.CategoryCap).FirstOrDefault(value => value.HasValue);
-                        return cap.HasValue ? Math.Min(total, cap.Value) : total;
-                    });
-                    return new DeclarationValue(score, x.Count());
-                });
-
-            await db.ComprehensiveAssessmentResults.Where(x => x.ComprehensiveAssessmentBatchId == batchId)
-                .ExecuteDeleteAsync(token);
-
-            var now = DateTime.UtcNow;
-            var results = new List<ComprehensiveAssessmentResult>(students.Count);
-            foreach (var student in students)
+            if (batch.PlanPublishedAt.HasValue)
             {
-                var result = new ComprehensiveAssessmentResult
+                var dimensionIds = batch.Scheme!.Dimensions.Select(x => x.Id).ToHashSet();
+                var lockedIds = batch.DimensionLocks
+                    .Where(x => x.Status == ComprehensiveAssessmentDimensionLockStatus.Locked)
+                    .Select(x => x.ComprehensiveAssessmentDimensionId).ToHashSet();
+                if (!dimensionIds.IsSubsetOf(lockedIds))
+                    throw new InvalidOperationException("所有测评维度锁定后才能生成正式结果。");
+            }
+            var calculation = await CalculateAsync(batch, token);
+            await using var transaction = await db.Database.BeginTransactionAsync(token);
+            await db.ComprehensiveAssessmentResults.Where(x => x.ComprehensiveAssessmentBatchId == batch.Id)
+                .ExecuteDeleteAsync(token);
+            foreach (var chunk in calculation.Results.Chunk(500))
+            {
+                db.ComprehensiveAssessmentResults.AddRange(chunk);
+                await db.SaveChangesAsync(token);
+            }
+            batch.CalculationStatus = ComprehensiveAssessmentCalculationStatus.Succeeded;
+            batch.CalculatedAt = calculation.CalculatedAt;
+            await db.SaveChangesAsync(token);
+            await transaction.CommitAsync(token);
+        }
+        catch (Exception exception)
+        {
+            db.ChangeTracker.Clear();
+            var error = Truncate(exception.Message);
+            await db.ComprehensiveAssessmentBatches.Where(x => x.Id == batch.Id)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.CalculationStatus, ComprehensiveAssessmentCalculationStatus.Failed)
+                    .SetProperty(x => x.CalculationError, error), CancellationToken.None);
+            throw;
+        }
+    }
+
+    private async Task<CalculationBundle> CalculateAsync(
+        ComprehensiveAssessmentBatch batch, CancellationToken token)
+    {
+        var dimensions = batch.Scheme!.Dimensions.OrderBy(x => x.SortOrder).ToArray();
+        if (dimensions.Length == 0 || dimensions.Sum(x => x.Weight) != 100)
+            throw new InvalidOperationException("测评方案维度权重之和必须为 100%。");
+
+        var studentsQuery = db.Students.AsNoTracking()
+            .Where(x => !x.IsArchived && (x.Status == StudentStatus.Active || x.Status == StudentStatus.Suspended));
+        if (batch.CollegeId.HasValue)
+            studentsQuery = studentsQuery.Where(x => x.AdministrativeClass!.Major!.CollegeId == batch.CollegeId);
+        var students = await studentsQuery.OrderBy(x => x.StudentNumber)
+            .Select(x => new StudentSnapshot(x.Id, x.StudentNumber, x.AdministrativeClassId,
+                x.AdministrativeClass!.MajorId, x.AdministrativeClass.Major!.CollegeId))
+            .ToListAsync(token);
+        var studentIds = students.Select(x => x.Id).ToArray();
+
+        var academic = await LoadAcademicAsync(batch, studentIds, token);
+        var physical = await LoadPhysicalAsync(batch, studentIds, token);
+        var dormitory = await LoadDormitoryAsync(batch, studentIds, token);
+        var attendance = await LoadAttendanceAsync(batch, studentIds, token);
+        var declarationRows = await db.ComprehensiveAssessmentDeclarations.AsNoTracking()
+            .Where(x => x.ComprehensiveAssessmentBatchId == batch.Id &&
+                        x.Status == ComprehensiveAssessmentDeclarationStatus.Approved)
+            .Select(x => new
+            {
+                x.StudentId, DimensionId = x.ComprehensiveAssessmentDimensionId, x.Category,
+                Score = x.ApprovedScore ?? x.ClaimedScore,
+                CategoryCap = x.Rule != null ? x.Rule.CategoryCap : null
+            }).ToListAsync(token);
+        var declarationMap = declarationRows
+            .GroupBy(x => new { x.StudentId, x.DimensionId })
+            .ToDictionary(x => (x.Key.StudentId, x.Key.DimensionId), x =>
+            {
+                var score = x.GroupBy(item => item.Category).Sum(category =>
                 {
-                    ComprehensiveAssessmentBatchId = batchId,
-                    StudentId = student.Id,
-                    CalculatedAt = now
-                };
-                foreach (var dimension in dimensions)
-                {
-                    var source = dimension.SourceType switch
+                    var total = category.Sum(item => item.Score);
+                    var cap = category.Select(item => item.CategoryCap).FirstOrDefault(value => value.HasValue);
+                    return cap.HasValue ? Math.Min(total, cap.Value) : total;
+                });
+                return new DeclarationValue(score, x.Count());
+            });
+        var lockedRows = await db.ComprehensiveAssessmentDimensionSnapshots.AsNoTracking()
+            .Where(x => x.DimensionLock!.ComprehensiveAssessmentBatchId == batch.Id &&
+                        x.DimensionLock.Status == ComprehensiveAssessmentDimensionLockStatus.Locked &&
+                        x.Version == x.DimensionLock.Version)
+            .Select(x => new
+            {
+                x.StudentId, x.DimensionLock!.ComprehensiveAssessmentDimensionId,
+                x.DimensionLock.Version, x.SourceStatus, x.RawScore, x.Explanation, x.SourceSnapshotJson
+            }).ToListAsync(token);
+        var lockedSources = lockedRows.ToDictionary(
+            x => (x.StudentId, x.ComprehensiveAssessmentDimensionId),
+            x => new SourceValue(x.RawScore, x.SourceStatus, x.Explanation ?? "已锁定维度快照。", x.SourceSnapshotJson ?? "{}"));
+        var lockedVersions = lockedRows.GroupBy(x => x.ComprehensiveAssessmentDimensionId)
+            .ToDictionary(x => x.Key, x => x.Max(row => row.Version));
+
+        var now = DateTime.UtcNow;
+        var results = new List<ComprehensiveAssessmentResult>(students.Count);
+        foreach (var student in students)
+        {
+            var result = new ComprehensiveAssessmentResult
+            {
+                ComprehensiveAssessmentBatchId = batch.Id,
+                StudentId = student.Id,
+                CalculatedAt = now
+            };
+            foreach (var dimension in dimensions)
+            {
+                var source = lockedSources.GetValueOrDefault((student.Id, dimension.Id)) ??
+                    dimension.SourceType switch
                     {
                         ComprehensiveAssessmentSourceType.Academic => academic.GetValueOrDefault(student.Id),
                         ComprehensiveAssessmentSourceType.PhysicalFitness => physical.GetValueOrDefault(student.Id),
@@ -85,47 +193,32 @@ public sealed class ComprehensiveAssessmentCalculationProcessor(AppDbContext db)
                         ComprehensiveAssessmentSourceType.Declaration => DeclarationSource(student.Id, dimension, declarationMap),
                         _ => null
                     };
-                    var status = source?.Status ?? ComprehensiveAssessmentSourceStatus.Missing;
-                    var raw = source?.Score;
-                    var weighted = raw.HasValue
-                        ? Math.Round(Math.Clamp(raw.Value, 0, dimension.MaxScore) / dimension.MaxScore * dimension.Weight, 2)
-                        : 0;
-                    result.Details.Add(new ComprehensiveAssessmentResultDetail
-                    {
-                        ComprehensiveAssessmentDimensionId = dimension.Id,
-                        SourceStatus = status,
-                        RawScore = raw,
-                        WeightedScore = weighted,
-                        Explanation = source?.Explanation ?? "没有可用的正式数据。",
-                        SourceSnapshotJson = source?.SnapshotJson
-                    });
-                    result.TotalScore += weighted;
-                    if (dimension.IsRequired && status == ComprehensiveAssessmentSourceStatus.Missing)
-                        result.MissingRequiredDimensionCount++;
-                }
-                result.TotalScore = Math.Round(result.TotalScore, 2);
-                results.Add(result);
+                var status = source?.Status ?? ComprehensiveAssessmentSourceStatus.Missing;
+                var raw = source?.Score;
+                var weighted = raw.HasValue
+                    ? Math.Round(Math.Clamp(raw.Value, 0, dimension.MaxScore) / dimension.MaxScore * dimension.Weight, 2)
+                    : 0;
+                result.Details.Add(new ComprehensiveAssessmentResultDetail
+                {
+                    ComprehensiveAssessmentDimensionId = dimension.Id,
+                    SourceStatus = status,
+                    RawScore = raw,
+                    WeightedScore = weighted,
+                    Explanation = source?.Explanation ?? "没有可用的正式数据。",
+                    SourceSnapshotJson = source?.SnapshotJson
+                });
+                result.TotalScore += weighted;
+                if (dimension.IsRequired && status == ComprehensiveAssessmentSourceStatus.Missing)
+                    result.MissingRequiredDimensionCount++;
             }
-
-            ApplyRanks(results, students, dimensions);
-            foreach (var chunk in results.Chunk(500))
-            {
-                db.ComprehensiveAssessmentResults.AddRange(chunk);
-                await db.SaveChangesAsync(token);
-            }
-
-            batch.CalculationStatus = ComprehensiveAssessmentCalculationStatus.Succeeded;
-            batch.CalculatedAt = now;
-            await db.SaveChangesAsync(token);
+            result.TotalScore = Math.Round(result.TotalScore, 2);
+            results.Add(result);
         }
-        catch (Exception exception)
-        {
-            batch.CalculationStatus = ComprehensiveAssessmentCalculationStatus.Failed;
-            batch.CalculationError = exception.Message.Length > 2000 ? exception.Message[..2000] : exception.Message;
-            await db.SaveChangesAsync(CancellationToken.None);
-            throw;
-        }
+        ApplyRanks(results, students, dimensions);
+        return new CalculationBundle(now, results, lockedVersions);
     }
+
+    private static string Truncate(string value) => value.Length > 2000 ? value[..2000] : value;
 
     private async Task<Dictionary<Guid, SourceValue>> LoadAcademicAsync(
         ComprehensiveAssessmentBatch batch, Guid[] studentIds, CancellationToken token)
@@ -263,6 +356,10 @@ public sealed class ComprehensiveAssessmentCalculationProcessor(AppDbContext db)
     private sealed record StudentSnapshot(Guid Id, string StudentNumber, Guid ClassId, Guid MajorId, Guid CollegeId);
     private sealed record SourceValue(decimal? Score, ComprehensiveAssessmentSourceStatus Status, string Explanation, string SnapshotJson);
     private sealed record DeclarationValue(decimal Score, int Count);
+    private sealed record CalculationBundle(
+        DateTime CalculatedAt,
+        List<ComprehensiveAssessmentResult> Results,
+        IReadOnlyDictionary<Guid, int> LockedVersions);
     private sealed record RankedResult(ComprehensiveAssessmentResult Result, int Rank)
     {
         public int? ClassRank { set => Result.ClassRank = value; }

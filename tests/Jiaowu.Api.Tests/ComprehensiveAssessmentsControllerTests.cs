@@ -59,6 +59,66 @@ public sealed class ComprehensiveAssessmentsControllerTests
     }
 
     [Fact]
+    public async Task LiveCalculation_AndDimensionLock_PreserveFrozenScoreForFinalResult()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var academicStatistic = new StudentAcademicTermStatistic
+        {
+            StudentId = fixture.Student.Id,
+            AcademicTermId = fixture.Term.Id,
+            CourseCount = 6,
+            WeightedAverageScore = 80,
+            AverageScore = 79,
+            CalculatedAt = DateTime.UtcNow
+        };
+        fixture.Db.StudentAcademicTermStatistics.Add(academicStatistic);
+        fixture.Batch.PlanPublishedAt = DateTime.UtcNow;
+        fixture.Batch.LiveEstimationEnabled = true;
+        fixture.Batch.PendingCalculationMode = ComprehensiveAssessmentCalculationMode.Live;
+        fixture.Batch.LiveCalculationStatus = ComprehensiveAssessmentCalculationStatus.Queued;
+        await fixture.Db.SaveChangesAsync();
+
+        var processor = new ComprehensiveAssessmentCalculationProcessor(fixture.Db);
+        await processor.ProcessAsync(fixture.Batch.Id, CancellationToken.None);
+
+        var live = await fixture.Db.ComprehensiveAssessmentLiveResults.Include(x => x.Details)
+            .SingleAsync(x => x.StudentId == fixture.Student.Id);
+        Assert.Equal(48m, live.EstimatedTotalScore);
+        Assert.Empty(await fixture.Db.ComprehensiveAssessmentResults.ToListAsync());
+
+        var controller = new ComprehensiveAssessmentsController(fixture.Db, fixture.ManagerScope);
+        var lockResponse = await controller.LockDimension(
+            fixture.Batch.Id, fixture.AcademicDimension.Id,
+            new LockAssessmentDimensionRequest(), CancellationToken.None);
+        Assert.IsType<OkObjectResult>(lockResponse);
+        lockResponse = await controller.LockDimension(
+            fixture.Batch.Id, fixture.DeclarationDimension.Id,
+            new LockAssessmentDimensionRequest(), CancellationToken.None);
+        Assert.IsType<OkObjectResult>(lockResponse);
+
+        academicStatistic.WeightedAverageScore = 20;
+        fixture.Batch.PendingCalculationMode = ComprehensiveAssessmentCalculationMode.Final;
+        fixture.Batch.CalculationStatus = ComprehensiveAssessmentCalculationStatus.Queued;
+        await fixture.Db.SaveChangesAsync();
+        await processor.ProcessAsync(fixture.Batch.Id, CancellationToken.None);
+
+        fixture.Db.ChangeTracker.Clear();
+        var finalResult = await fixture.Db.ComprehensiveAssessmentResults.Include(x => x.Details)
+            .SingleAsync(x => x.StudentId == fixture.Student.Id);
+        var academicDetail = finalResult.Details.Single(x =>
+            x.ComprehensiveAssessmentDimensionId == fixture.AcademicDimension.Id);
+        Assert.Equal(80m, academicDetail.RawScore);
+        Assert.Equal(48m, finalResult.TotalScore);
+        var dimensionLocks = await fixture.Db.ComprehensiveAssessmentDimensionLocks.ToListAsync();
+        Assert.Equal(2, dimensionLocks.Count);
+        Assert.All(dimensionLocks, dimensionLock =>
+        {
+            Assert.Equal(ComprehensiveAssessmentDimensionLockStatus.Locked, dimensionLock.Status);
+            Assert.Equal(1, dimensionLock.Version);
+        });
+    }
+
+    [Fact]
     public async Task CounselorPendingDeclarations_IsLimitedToAssignedClasses()
     {
         await using var fixture = await Fixture.CreateAsync(includeSecondStudent: true, secondClass: true);
@@ -235,6 +295,7 @@ public sealed class ComprehensiveAssessmentsControllerTests
         public Student? OtherStudent { get; }
         public AcademicTerm Term { get; }
         public ComprehensiveAssessmentBatch Batch { get; }
+        public ComprehensiveAssessmentDimension AcademicDimension { get; }
         public ComprehensiveAssessmentDimension DeclarationDimension { get; }
         public ICurrentUserDataScope CounselorScope { get; }
         public ICurrentUserDataScope StudentScope { get; }
@@ -242,10 +303,12 @@ public sealed class ComprehensiveAssessmentsControllerTests
 
         private Fixture(SqliteConnection connection, AppDbContext db, Student student,
             Student? otherStudent, AcademicTerm term, ComprehensiveAssessmentBatch batch,
+            ComprehensiveAssessmentDimension academicDimension,
             ComprehensiveAssessmentDimension declarationDimension, Guid counselorId)
         {
             this.connection = connection; Db = db; Student = student; OtherStudent = otherStudent;
-            Term = term; Batch = batch; DeclarationDimension = declarationDimension;
+            Term = term; Batch = batch; AcademicDimension = academicDimension;
+            DeclarationDimension = declarationDimension;
             CounselorScope = new TestScope(counselorId, null, DataScope.Class, SystemRoles.Counselor);
             StudentScope = new TestScope(student.UserId!.Value, null, DataScope.Self, SystemRoles.Student);
             ManagerScope = new TestScope(batch.CreatedByUserId, batch.CollegeId, DataScope.College, SystemRoles.CollegeAdmin);
@@ -273,14 +336,14 @@ public sealed class ComprehensiveAssessmentsControllerTests
             var term = new AcademicTerm { Code = "2026-A", Name = "2026-2027 学年第一学期", AcademicYear = "2026-2027", Season = TermSeason.Autumn, StartDate = new DateOnly(2026, 9, 1), EndDate = new DateOnly(2027, 1, 20) };
             var scheme = new ComprehensiveAssessmentScheme { Name = "测试方案", Status = ComprehensiveAssessmentSchemeStatus.Published, CreatedByUserId = manager.Id, PublishedAt = DateTime.UtcNow };
             var academic = new ComprehensiveAssessmentDimension { Scheme = scheme, Code = "academic", Name = "学业表现", SourceType = ComprehensiveAssessmentSourceType.Academic, Weight = 60, MaxScore = 100, SortOrder = 1, IsRequired = true };
-            var declaration = new ComprehensiveAssessmentDimension { Scheme = scheme, Code = "honors", Name = "荣誉实践", SourceType = ComprehensiveAssessmentSourceType.Declaration, Weight = 40, MaxScore = 100, SortOrder = 2 };
+            var declaration = new ComprehensiveAssessmentDimension { Scheme = scheme, Code = "honors", Name = "荣誉实践", SourceType = ComprehensiveAssessmentSourceType.Declaration, Weight = 40, MaxScore = 100, SortOrder = 2, IsRequired = false };
             var batch = new ComprehensiveAssessmentBatch { Scheme = scheme, Name = "2026 综合测评", AcademicYear = "2026-2027", AcademicTermId = term.Id, CollegeId = college.Id, Status = ComprehensiveAssessmentBatchStatus.Reviewing, CreatedByUserId = manager.Id };
             db.AddRange(manager, studentUser, counselor, college, major, assignedClass);
             if (secondClass) db.AddRange(otherCounselor!, otherClass);
             db.AddRange(student, term, scheme, academic, declaration, batch);
             if (otherStudent is not null) db.Add(otherStudent);
             await db.SaveChangesAsync();
-            return new Fixture(connection, db, student, otherStudent, term, batch, declaration, counselorId);
+            return new Fixture(connection, db, student, otherStudent, term, batch, academic, declaration, counselorId);
         }
 
         public async ValueTask DisposeAsync() { await Db.DisposeAsync(); await connection.DisposeAsync(); }

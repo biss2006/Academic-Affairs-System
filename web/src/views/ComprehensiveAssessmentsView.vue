@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { DataAnalysis, Plus, Refresh, Stamp, Trophy } from '@element-plus/icons-vue'
+import { Clock, DataAnalysis, Lock, Plus, Refresh, Stamp, Trophy, Unlock } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
 import { downloadApiFile } from '../api/excel'
 import { useAuthStore } from '../stores/auth'
@@ -26,6 +26,7 @@ const appealTotal = ref(0)
 const appealPage = ref(1)
 const appealKeyword = ref('')
 const myResults = ref<any[]>([])
+const myLiveResults = ref<any[]>([])
 const myDeclarations = ref<any[]>([])
 const selectedBatch = ref<any>()
 const results = ref<any[]>([])
@@ -35,6 +36,8 @@ const resultKeyword = ref('')
 const schemeDialog = ref(false)
 const editingSchemeId = ref('')
 const batchDialog = ref(false)
+const scheduleDialog = ref(false)
+const scheduleTarget = ref<any>()
 const declarationDialog = ref(false)
 const editingDeclarationId = ref('')
 const appealDialog = ref(false)
@@ -63,11 +66,29 @@ const schemeForm = reactive<any>({
     { dimensionCode: 'honors', category: '志愿服务', level: '校级', score: 5, categoryCap: 20, sortOrder: 3 },
   ],
 })
-const batchForm = reactive({ schemeId: '', name: '', academicYear: '', academicTermId: '', notes: '' })
+const batchForm = reactive<any>({
+  schemeId: '', name: '', academicYear: '', academicTermId: '', notes: '', liveEstimationEnabled: true,
+  planPublishAt: '', declarationOpenAt: '', declarationCloseAt: '', counselorDeadlineAt: '',
+  collegeDeadlineAt: '', overallFreezeAt: '', publicityStartAt: '', publicityEndAt: '', finalPublishAt: '',
+})
+const scheduleForm = reactive<any>({ planPublishAt: '', declarationOpenAt: '', declarationCloseAt: '', counselorDeadlineAt: '', collegeDeadlineAt: '', overallFreezeAt: '', publicityStartAt: '', publicityEndAt: '', finalPublishAt: '' })
+const scheduleNodeFields: Array<[number, string]> = [[1, 'planPublishAt'], [4, 'declarationOpenAt'], [5, 'declarationCloseAt'], [6, 'counselorDeadlineAt'], [7, 'collegeDeadlineAt'], [8, 'overallFreezeAt'], [9, 'publicityStartAt'], [10, 'publicityEndAt'], [11, 'finalPublishAt']]
 const declarationForm = reactive({ batchId: '', ruleId: '', title: '', occurredOn: '', evidenceDescription: '', evidenceUrl: '' })
 const appealForm = reactive({ batchId: '', resultDetailId: '', reason: '' })
 
-const collectingBatches = computed(() => batches.value.filter(x => batchStatus(x.status) === 2))
+const scheduleType = (v: any) => enumCode(v, { PlanPublish: 1, DataStart: 2, DataEnd: 3, DeclarationOpen: 4, DeclarationClose: 5, CounselorReviewDeadline: 6, CollegeReviewDeadline: 7, OverallFreeze: 8, PublicityStart: 9, PublicityEnd: 10, FinalPublish: 11, Archive: 12 })
+const lockStatus = (v: any) => enumCode(v, { Live: 1, Locking: 2, Locked: 3, Failed: 4 })
+const scheduleLabels: Record<number, string> = { 1: '方案发布', 4: '材料开放', 5: '材料截止', 6: '辅导员初审截止', 7: '学院复核截止', 8: '总体冻结', 9: '公示开始', 10: '公示结束', 11: '正式发布' }
+const formatDate = (value?: string) => value ? new Date(value).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '未设置'
+const allDimensionsLocked = (batch: any) => Boolean(batch?.dimensionLocks?.length) && batch.dimensionLocks.every((x: any) => lockStatus(x.status) === 3)
+function isDeclarationOpen(batch: any) {
+  const nodes = batch.scheduleNodes ?? []
+  const open = nodes.find((x: any) => scheduleType(x.nodeType) === 4)?.scheduledAt
+  const close = nodes.find((x: any) => scheduleType(x.nodeType) === 5)?.scheduledAt
+  const now = Date.now()
+  return open || close ? (!open || now >= new Date(open).getTime()) && (!close || now <= new Date(close).getTime()) : batchStatus(batch.status) === 2
+}
+const collectingBatches = computed(() => batches.value.filter(isDeclarationOpen))
 const declarationRules = computed(() => batches.value.find(x => x.id === declarationForm.batchId)?.rules ?? [])
 const selectedScheme = computed(() => schemes.value.find(x => x.id === batchForm.schemeId))
 const weightTotal = computed(() => schemeForm.dimensions.reduce((sum: number, x: any) => sum + Number(x.weight || 0), 0))
@@ -77,7 +98,7 @@ async function load() {
   loading.value = true
   await safe(async () => {
     const requests: Promise<any>[] = [http.get('/comprehensive-assessments/batches')]
-    if (isStudent.value) requests.push(http.get('/comprehensive-assessments/mine'), http.get('/comprehensive-assessments/declarations/mine'), http.get('/comprehensive-assessments/appeals', { params: { pageSize: 100 } }))
+    if (isStudent.value) requests.push(http.get('/comprehensive-assessments/mine'), http.get('/comprehensive-assessments/mine/live'), http.get('/comprehensive-assessments/declarations/mine'), http.get('/comprehensive-assessments/appeals', { params: { pageSize: 100 } }))
     else {
       if (canEdit.value) requests.push(http.get('/comprehensive-assessments/schemes'))
       requests.push(
@@ -87,7 +108,7 @@ async function load() {
     }
     const response = await Promise.all(requests)
     batches.value = response[0].data ?? []
-    if (isStudent.value) { myResults.value = response[1].data ?? []; myDeclarations.value = response[2].data ?? []; appeals.value = response[3].data?.items ?? [] }
+    if (isStudent.value) { myResults.value = response[1].data ?? []; myLiveResults.value = response[2].data ?? []; myDeclarations.value = response[3].data ?? []; appeals.value = response[4].data?.items ?? [] }
     else {
       let index = 1
       if (canEdit.value) schemes.value = response[index++].data ?? []
@@ -120,12 +141,65 @@ function addRule() { const dimension = schemeForm.dimensions.find((x: any) => Nu
 async function publishScheme(row: any) { await safe(async () => { await http.post(`/comprehensive-assessments/schemes/${row.id}/publish`); ElMessage.success('方案已发布并锁定版本'); await load() }) }
 async function deleteScheme(row: any) { try { await ElMessageBox.confirm(`确定删除“${row.name} v${row.version}”草稿？方案中的维度和规则也会一并删除。`, '删除草稿方案', { type: 'warning', confirmButtonText: '删除', confirmButtonClass: 'el-button--danger' }); await http.delete(`/comprehensive-assessments/schemes/${row.id}`); ElMessage.success('草稿方案已删除'); await load() } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) } }
 async function createBatch() {
+  const scheduleNodes = scheduleNodeFields.filter(([, field]) => batchForm[field]).map(([nodeType, field]) => ({ nodeType, scheduledAt: batchForm[field], executionMode: 1 }))
+  if (scheduleNodes.some((x, index) => index && new Date(x.scheduledAt) < new Date(scheduleNodes[index - 1].scheduledAt))) return ElMessage.warning('时间节点应按业务流程先后排列')
   saving.value = true
-  await safe(async () => { await http.post('/comprehensive-assessments/batches', { ...batchForm, academicTermId: batchForm.academicTermId || null }); batchDialog.value = false; ElMessage.success('测评批次已建立'); await load() })
+  await safe(async () => {
+    await http.post('/comprehensive-assessments/batches', {
+      schemeId: batchForm.schemeId, name: batchForm.name, academicYear: batchForm.academicYear,
+      academicTermId: batchForm.academicTermId || null, notes: batchForm.notes || null,
+      liveEstimationEnabled: batchForm.liveEstimationEnabled, scheduleNodes,
+      dimensionLocks: (selectedScheme.value?.dimensions ?? []).map((x: any) => ({ dimensionId: x.id, plannedLockAt: batchForm.overallFreezeAt || null })),
+    })
+    batchDialog.value = false; ElMessage.success('学期测评计划已建立'); await load()
+  })
   saving.value = false
 }
-async function changeStatus(row: any, status: number) { await safe(async () => { await http.post(`/comprehensive-assessments/batches/${row.id}/status`, { status }); ElMessage.success(status === 2 ? '材料采集已开放' : '材料采集已结束'); await load() }) }
+function openSchedule(row: any) {
+  scheduleTarget.value = row
+  for (const [nodeType, field] of scheduleNodeFields) scheduleForm[field] = row.scheduleNodes?.find((x: any) => scheduleType(x.nodeType) === nodeType)?.scheduledAt ?? ''
+  scheduleForm.overallFreezeAt ||= row.dimensionLocks?.find((x: any) => x.plannedLockAt)?.plannedLockAt ?? ''
+  scheduleDialog.value = true
+}
+const scheduleNodeCompleted = (nodeType: number) => Boolean(scheduleTarget.value?.scheduleNodes?.some((x: any) => scheduleType(x.nodeType) === nodeType && (x.status === 'Completed' || x.status === 2)))
+async function saveSchedule() {
+  if (!scheduleTarget.value) return
+  const nodes = scheduleNodeFields.filter(([, field]) => scheduleForm[field]).map(([nodeType, field]) => ({ nodeType, scheduledAt: scheduleForm[field], executionMode: 1 }))
+  if (nodes.some((x, index) => index && new Date(x.scheduledAt) < new Date(nodes[index - 1].scheduledAt))) return ElMessage.warning('时间节点应按业务流程先后排列')
+  saving.value = true
+  await safe(async () => {
+    await http.put(`/comprehensive-assessments/batches/${scheduleTarget.value.id}/schedule`, {
+      nodes,
+      dimensionLocks: (scheduleTarget.value.dimensionLocks ?? []).map((x: any) => ({
+        dimensionId: x.comprehensiveAssessmentDimensionId,
+        plannedLockAt: scheduleForm.overallFreezeAt || x.plannedLockAt || null,
+      })),
+    })
+    scheduleDialog.value = false; ElMessage.success('未来时间节点已更新'); await load()
+  })
+  saving.value = false
+}
+function newBatch() {
+  Object.assign(batchForm, { schemeId: schemes.value.find(x => x.status === 'Published' || x.status === 2)?.id ?? '', name: '', academicYear: '', academicTermId: '', notes: '', liveEstimationEnabled: true, planPublishAt: '', declarationOpenAt: '', declarationCloseAt: '', counselorDeadlineAt: '', collegeDeadlineAt: '', overallFreezeAt: '', publicityStartAt: '', publicityEndAt: '', finalPublishAt: '' })
+  batchDialog.value = true
+}
+async function changeStatus(row: any, status: number) { await safe(async () => { await http.post(`/comprehensive-assessments/batches/${row.id}/status`, { status }); ElMessage.success(status === 2 ? '学期方案已发布，实时测算已启动' : '材料采集已结束'); await load() }) }
+async function calculateLive(row: any) { await safe(async () => { await http.post(`/comprehensive-assessments/batches/${row.id}/calculate-live`); ElMessage.success('实时测算任务已进入后台队列'); await load() }) }
 async function calculate(row: any) { await safe(async () => { await http.post(`/comprehensive-assessments/batches/${row.id}/calculate`); ElMessage.success('计算任务已进入后台队列'); await load() }) }
+async function lockDimension(row: any, dimension: any) {
+  try {
+    await ElMessageBox.confirm(`锁定“${dimension.dimensionName}”后，正式评定将使用当前测算快照，不再随源数据变化。`, '锁定维度成绩', { type: 'warning', confirmButtonText: '确认锁定' })
+    await http.post(`/comprehensive-assessments/batches/${row.id}/dimensions/${dimension.comprehensiveAssessmentDimensionId}/lock`, {})
+    ElMessage.success(`${dimension.dimensionName}已锁定`); await load()
+  } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) }
+}
+async function unlockDimension(row: any, dimension: any) {
+  try {
+    const { value } = await ElMessageBox.prompt('解锁会使正式结果失效，并重新进入实时测算。请填写原因。', `解锁${dimension.dimensionName}`, { inputType: 'textarea', inputValidator: v => Boolean(v?.trim()) || '必须填写解锁原因' })
+    await http.post(`/comprehensive-assessments/batches/${row.id}/dimensions/${dimension.comprehensiveAssessmentDimensionId}/unlock`, { reason: value })
+    ElMessage.success(`${dimension.dimensionName}已解锁`); await load()
+  } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) }
+}
 async function publicize(row: any) { await safe(async () => { await http.post(`/comprehensive-assessments/batches/${row.id}/publicize`, { note: '综合测评结果公示' }); ElMessage.success('结果已进入公示期'); await load() }) }
 async function publish(row: any) {
   try { await ElMessageBox.confirm('正式发布后学生可查看最终结果，确认所有申诉均已处理？', '正式发布', { type: 'warning' }); await http.post(`/comprehensive-assessments/batches/${row.id}/publish`, { note: '综合测评正式结果', force: false }); ElMessage.success('综合测评结果已发布'); await load() } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) }
@@ -189,11 +263,21 @@ onMounted(async () => { await Promise.all([load(), loadTerms()]) })
   <main class="assessment-page" v-loading="loading">
     <header class="hero">
       <div><span>STUDENT DEVELOPMENT</span><h1>{{ isStudent ? '我的综合测评' : '综合测评工作台' }}</h1><p>{{ isStudent ? '查看每项分数来源，提交荣誉实践材料，并在公示期提出异议。' : '从规则、采集、审核、计算到公示发布，全过程留痕。' }}</p></div>
-      <div class="hero-score"><Trophy /><b>{{ isStudent && myResults[0] ? myResults[0].totalScore : batches.length }}</b><small>{{ isStudent ? '最新总分' : '测评批次' }}</small></div>
+      <div class="hero-score"><Trophy /><b>{{ isStudent ? (myResults[0]?.totalScore ?? myLiveResults[0]?.estimatedTotalScore ?? '—') : batches.length }}</b><small>{{ isStudent ? (myResults[0] ? '最新正式分' : '当前预估分') : '测评批次' }}</small></div>
     </header>
 
     <template v-if="isStudent">
       <section class="toolbar"><el-button type="primary" :icon="Plus" :disabled="!collectingBatches.length" @click="openDeclaration()">申报加分材料</el-button><el-button :icon="Refresh" @click="load">刷新</el-button></section>
+      <section v-if="myLiveResults.length" class="result-grid live-grid">
+        <article v-for="result in myLiveResults" :key="result.id" class="result-card live-card">
+          <div class="result-head"><div><div class="eyebrow"><span class="pulse-dot"></span>实时预估 · 非正式结果</div><h2>{{ result.batchName }}</h2><small>数据更新于 {{ formatDate(result.calculatedAt) }}</small></div><strong>{{ result.estimatedTotalScore }}</strong></div>
+          <div class="next-node" v-if="result.scheduleNodes?.find((x:any)=>new Date(x.scheduledAt)>new Date())"><Clock/>下一节点：{{ scheduleLabels[scheduleType(result.scheduleNodes.find((x:any)=>new Date(x.scheduledAt)>new Date()).nodeType)] }} · {{ formatDate(result.scheduleNodes.find((x:any)=>new Date(x.scheduledAt)>new Date()).scheduledAt) }}</div>
+          <div v-for="detail in result.details" :key="detail.id" class="dimension-row">
+            <div><b>{{ detail.name }} <el-tag size="small" :type="detail.isLocked?'success':'info'">{{ detail.isLocked ? `已锁定 v${detail.lockVersion}` : '实时' }}</el-tag></b><small>{{ detail.explanation }}</small></div><span>{{ detail.rawScore ?? '—' }} × {{ detail.weight }}%</span><strong>{{ detail.weightedScore }}</strong>
+          </div>
+          <el-alert type="info" :closable="false" title="预估分会随教务、体测、宿舍和审核数据更新；维度锁定后该项不再变化。" />
+        </article>
+      </section>
       <section v-if="myResults.length" class="result-grid">
         <article v-for="result in myResults" :key="result.id" class="result-card">
           <div class="result-head"><div><small>{{ result.academicYear }} · {{ batchStatusLabels[result.status] }}</small><h2>{{ result.batchName }}</h2></div><strong>{{ result.totalScore }}</strong></div>
@@ -205,7 +289,7 @@ onMounted(async () => { await Promise.all([load(), loadTerms()]) })
           <el-alert v-if="result.missingRequiredDimensionCount" type="warning" :closable="false" :title="`有 ${result.missingRequiredDimensionCount} 个必需维度缺少正式数据`" />
         </article>
       </section>
-      <el-empty v-else description="暂无公示或已发布的综合测评结果" />
+      <el-empty v-if="!myResults.length&&!myLiveResults.length" description="暂无进行中或已发布的综合测评结果" />
       <section class="panel"><div class="title"><div><h2>我的申报材料</h2><p>草稿提交后由辅导员初审、学院复核；驳回材料可修改后重新提交。</p></div></div><el-table :data="myDeclarations"><el-table-column prop="title" label="项目" min-width="180"/><el-table-column prop="category" label="类别"/><el-table-column prop="level" label="级别"/><el-table-column prop="claimedScore" label="申报分" width="90"/><el-table-column label="状态" width="140"><template #default="{row}">{{ declarationStatusLabels[row.status] }}</template></el-table-column><el-table-column label="审核意见" min-width="180"><template #default="{row}">{{ row.collegeComment || row.counselorComment || '—' }}</template></el-table-column><el-table-column label="操作" width="190"><template #default="{row}"><template v-if="declarationStatus(row.status)===1"><el-button link @click="openDeclaration(row)">编辑</el-button><el-button link type="primary" @click="submitDeclaration(row)">提交</el-button><el-button link type="danger" @click="deleteDeclaration(row)">删除</el-button></template><el-button v-else-if="declarationStatus(row.status)===2" link type="warning" @click="withdrawDeclaration(row)">撤回</el-button><el-button v-else-if="declarationStatus(row.status)===5" link type="primary" @click="openDeclaration(row)">修改后重报</el-button></template></el-table-column></el-table></section>
     </template>
 
@@ -218,22 +302,37 @@ onMounted(async () => { await Promise.all([load(), loadTerms()]) })
         <el-tab-pane label="公示申诉" name="appeals" />
       </el-tabs>
       <section v-if="activeTab==='batches'" class="panel">
-        <div class="title"><div><h2>测评批次</h2><p>按“采集 → 初审 → 复核计算 → 公示 → 发布”推进；支持申诉后必须重新计算、公示。</p></div><el-button v-if="canEdit" type="primary" :icon="Plus" :disabled="!schemes.some(x => x.status==='Published'||x.status===2)" @click="batchDialog=true">新建批次</el-button></div>
+        <div class="title"><div><h2>学期测评计划</h2><p>学期初发布后持续测算；到节点逐维度锁定，再生成正式结果、公示和发布。</p></div><el-button v-if="canEdit" type="primary" :icon="Plus" :disabled="!schemes.some(x => x.status==='Published'||x.status===2)" @click="newBatch">新建计划</el-button></div>
         <div class="batch-grid"><article v-for="row in batches" :key="row.id">
           <div class="batch-top"><el-tag>{{ batchStatusLabels[row.status] }}</el-tag><small>{{ row.academicYear }}</small></div>
           <h3>{{ row.name }}</h3><p>{{ row.schemeName }} v{{ row.schemeVersion }} · {{ row.collegeName }}</p>
           <div class="stage-track" :data-stage="batchStatus(row.status)"><span>采集</span><span>初审</span><span>核算</span><span>公示</span><span>发布</span></div>
+          <div v-if="row.scheduleNodes?.length" class="schedule-strip">
+            <div v-for="node in row.scheduleNodes" :key="node.id"><i :class="{done:node.status==='Completed'||node.status===2}"></i><span>{{ scheduleLabels[scheduleType(node.nodeType)] ?? '其他节点' }}</span><b>{{ formatDate(node.scheduledAt) }}</b></div>
+          </div>
           <div class="metrics"><span><b>{{ row.resultCount }}</b>结果</span><span><b>{{ row.declarationCount }}</b>申报</span><span :class="{urgent:row.pendingDeclarationCount}"><b>{{ row.pendingDeclarationCount }}</b>待审</span><span :class="{urgent:row.pendingAppealCount}"><b>{{ row.pendingAppealCount }}</b>申诉</span></div>
+          <div v-if="row.dimensionLocks?.length&&row.planPublishedAt" class="lock-board">
+            <div class="lock-board-title"><span><Lock/>维度封存</span><small>{{ row.dimensionLocks.filter((x:any)=>lockStatus(x.status)===3).length }}/{{ row.dimensionLocks.length }} 已锁定</small></div>
+            <div v-for="dimension in row.dimensionLocks" :key="dimension.id" class="lock-row">
+              <div><b>{{ dimension.dimensionName }}</b><small>{{ lockStatus(dimension.status)===3 ? `v${dimension.version} · ${formatDate(dimension.lockedAt)} · ${dimension.studentCount} 人` : dimension.plannedLockAt ? `计划 ${formatDate(dimension.plannedLockAt)}` : '等待锁定' }}</small></div>
+              <el-tag :type="lockStatus(dimension.status)===3?'success':lockStatus(dimension.status)===4?'danger':'info'">{{ lockStatus(dimension.status)===3?'已锁定':lockStatus(dimension.status)===4?'失败':'实时' }}</el-tag>
+              <el-button v-if="canEdit&&lockStatus(dimension.status)!==3" link type="primary" :icon="Lock" :disabled="calculationStatus(row.liveCalculationStatus)!==3" @click="lockDimension(row,dimension)">锁定</el-button>
+              <el-button v-else-if="canPublish" link type="warning" :icon="Unlock" @click="unlockDimension(row,dimension)">解锁</el-button>
+            </div>
+          </div>
           <el-alert v-if="row.acceptedAppealCount && calculationStatus(row.calculationStatus)!==3" class="workflow-alert" type="warning" :closable="false" title="存在已支持申诉：修正源数据后重新计算，并再次公示。" />
           <div class="actions">
-            <el-button v-if="canEdit&&batchStatus(row.status)===1" type="primary" @click="changeStatus(row,2)">开放采集</el-button>
+            <el-button v-if="canEdit&&batchStatus(row.status)===1" type="primary" @click="changeStatus(row,2)">发布学期方案</el-button>
             <el-button v-if="canEdit&&batchStatus(row.status)===2" type="warning" @click="changeStatus(row,3)">结束采集</el-button>
-            <el-button v-if="canEdit&&batchStatus(row.status)>=3&&![1,2].includes(calculationStatus(row.calculationStatus))" @click="calculate(row)">{{batchStatus(row.status)===5?'修订重算':batchStatus(row.status)===4?'申诉后重算':'后台计算'}}</el-button>
+            <el-button v-if="canEdit&&row.planPublishedAt&&![1,2].includes(calculationStatus(row.liveCalculationStatus))" :icon="Refresh" @click="calculateLive(row)">刷新预估</el-button>
+            <el-button v-if="canEdit" :icon="Clock" @click="openSchedule(row)">调整节点</el-button>
+            <el-tooltip :disabled="!row.planPublishedAt||allDimensionsLocked(row)" content="请先锁定全部测评维度"><span><el-button v-if="canEdit&&batchStatus(row.status)>=3&&![1,2].includes(calculationStatus(row.calculationStatus))" :disabled="Boolean(row.planPublishedAt)&&!allDimensionsLocked(row)" @click="calculate(row)">{{batchStatus(row.status)===5?'修订重算':batchStatus(row.status)===4?'申诉后重算':'生成正式结果'}}</el-button></span></el-tooltip>
             <el-button v-if="canEdit&&calculationStatus(row.calculationStatus)===3&&(batchStatus(row.status)===3||(batchStatus(row.status)===4&&new Date(row.calculatedAt)>new Date(row.publicityStartsAt))||(batchStatus(row.status)===5&&new Date(row.calculatedAt)>new Date(row.publishedAt)))" type="success" @click="publicize(row)">{{batchStatus(row.status)===4?'再次公示':batchStatus(row.status)===5?'公示修订结果':'开始公示'}}</el-button>
             <el-button v-if="canPublish&&batchStatus(row.status)===4&&calculationStatus(row.calculationStatus)===3" type="success" :icon="Stamp" @click="publish(row)">正式发布</el-button>
             <el-button v-if="row.resultCount" :icon="DataAnalysis" @click="openResults(row)">查看结果</el-button>
           </div>
           <el-alert v-if="row.calculationError" type="error" :closable="false" :title="row.calculationError" />
+          <el-alert v-if="row.liveCalculationError" type="error" :closable="false" :title="`实时测算失败：${row.liveCalculationError}`" />
         </article></div>
       </section>
       <section v-if="activeTab==='schemes'" class="panel"><div class="title"><div><h2>测评方案</h2><p>发布后锁定版本；新规则应新建版本，不能改写历史结果。</p></div><el-button type="primary" :icon="Plus" @click="newScheme">新建方案</el-button></div><el-table :data="schemes"><el-table-column prop="name" label="方案" min-width="200"/><el-table-column prop="version" label="版本" width="80"/><el-table-column prop="collegeName" label="适用范围"/><el-table-column label="维度与权重" min-width="300"><template #default="{row}"><el-tag v-for="x in row.dimensions" :key="x.id" class="dimension-tag">{{ x.name }} {{ x.weight }}%</el-tag></template></el-table-column><el-table-column label="状态" width="100"><template #default="{row}">{{ row.status==='Published'||row.status===2?'已发布':'草稿' }}</template></el-table-column><el-table-column label="操作" width="190"><template #default="{row}"><template v-if="row.status==='Draft'||row.status===1"><el-button link @click="editScheme(row)">编辑</el-button><el-button link type="primary" @click="publishScheme(row)">发布</el-button><el-button link type="danger" @click="deleteScheme(row)">删除</el-button></template></template></el-table-column></el-table></section>
@@ -251,7 +350,47 @@ onMounted(async () => { await Promise.all([load(), loadTerms()]) })
     </template>
 
     <el-dialog v-model="schemeDialog" :title="editingSchemeId?'编辑综合测评方案':'新建综合测评方案'" width="980px"><el-form label-width="100px"><div class="form-grid"><el-form-item label="方案名称"><el-input v-model="schemeForm.name"/></el-form-item><el-form-item label="版本"><el-input-number v-model="schemeForm.version" :min="1"/></el-form-item><el-form-item label="公示天数"><el-input-number v-model="schemeForm.publicityDays" :min="1" :max="30"/></el-form-item><el-form-item label="权重合计"><el-tag :type="weightTotal===100?'success':'danger'">{{weightTotal}}%</el-tag></el-form-item></div><div class="subhead"><h3>测评维度</h3><el-button link type="primary" @click="addDimension">添加维度</el-button></div><el-table :data="schemeForm.dimensions"><el-table-column label="编码" width="130"><template #default="{row}"><el-input v-model="row.code"/></template></el-table-column><el-table-column label="维度"><template #default="{row}"><el-input v-model="row.name"/></template></el-table-column><el-table-column label="来源"><template #default="{row}"><el-select v-model="row.sourceType"><el-option v-for="x in sourceOptions" :key="x.value" :label="x.label" :value="x.value"/></el-select></template></el-table-column><el-table-column label="权重" width="130"><template #default="{row}"><el-input-number v-model="row.weight" :min="0" :max="100"/></template></el-table-column><el-table-column label="满分" width="130"><template #default="{row}"><el-input-number v-model="row.maxScore" :min="1"/></template></el-table-column><el-table-column label="必需" width="70"><template #default="{row}"><el-switch v-model="row.isRequired"/></template></el-table-column><el-table-column width="60"><template #default="{$index}"><el-button link type="danger" @click="removeDimension($index)">删</el-button></template></el-table-column></el-table><div class="subhead"><h3>材料加分规则</h3><el-button link type="primary" @click="addRule">添加规则</el-button></div><el-table :data="schemeForm.rules"><el-table-column label="所属维度"><template #default="{row}"><el-select v-model="row.dimensionCode"><el-option v-for="x in schemeForm.dimensions.filter((d:any)=>Number(d.sourceType)===5)" :key="x.code" :label="x.name" :value="x.code"/></el-select></template></el-table-column><el-table-column label="类别"><template #default="{row}"><el-input v-model="row.category"/></template></el-table-column><el-table-column label="级别"><template #default="{row}"><el-input v-model="row.level"/></template></el-table-column><el-table-column label="分值"><template #default="{row}"><el-input-number v-model="row.score"/></template></el-table-column><el-table-column label="类别上限"><template #default="{row}"><el-input-number v-model="row.categoryCap" :min="0"/></template></el-table-column><el-table-column width="60"><template #default="{$index}"><el-button link type="danger" @click="schemeForm.rules.splice($index,1)">删</el-button></template></el-table-column></el-table></el-form><template #footer><el-button @click="schemeDialog=false">取消</el-button><el-button type="primary" :loading="saving" @click="createScheme">保存草稿</el-button></template></el-dialog>
-    <el-dialog v-model="batchDialog" title="新建测评批次" width="620px"><el-form label-width="100px"><el-form-item label="测评方案"><el-select v-model="batchForm.schemeId" style="width:100%"><el-option v-for="x in schemes.filter(s=>s.status==='Published'||s.status===2)" :key="x.id" :label="`${x.name} v${x.version}`" :value="x.id"/></el-select></el-form-item><el-form-item label="批次名称"><el-input v-model="batchForm.name"/></el-form-item><el-form-item label="学年"><el-input v-model="batchForm.academicYear" placeholder="如 2026-2027"/></el-form-item><el-form-item label="学期"><el-select v-model="batchForm.academicTermId" clearable style="width:100%"><el-option v-for="x in terms" :key="x.id" :label="x.name" :value="x.id"/></el-select></el-form-item><el-alert v-if="selectedScheme" :closable="false" :title="`将使用 ${selectedScheme.name} v${selectedScheme.version}，创建后按该版本计算。`"/></el-form><template #footer><el-button @click="batchDialog=false">取消</el-button><el-button type="primary" :loading="saving" @click="createBatch">创建</el-button></template></el-dialog>
+    <el-dialog v-model="batchDialog" title="新建学期测评计划" width="820px">
+      <el-form label-width="118px">
+        <div class="form-grid">
+          <el-form-item label="测评方案"><el-select v-model="batchForm.schemeId" style="width:100%"><el-option v-for="x in schemes.filter(s=>s.status==='Published'||s.status===2)" :key="x.id" :label="`${x.name} v${x.version}`" :value="x.id"/></el-select></el-form-item>
+          <el-form-item label="计划名称"><el-input v-model="batchForm.name"/></el-form-item>
+          <el-form-item label="学年"><el-input v-model="batchForm.academicYear" placeholder="如 2026-2027"/></el-form-item>
+          <el-form-item label="学期"><el-select v-model="batchForm.academicTermId" clearable style="width:100%"><el-option v-for="x in terms" :key="x.id" :label="x.name" :value="x.id"/></el-select></el-form-item>
+        </div>
+        <div class="subhead"><h3>时间节点</h3><el-switch v-model="batchForm.liveEstimationEnabled" active-text="学生实时预估"/></div>
+        <div class="schedule-form">
+          <el-form-item label="方案发布时间"><el-date-picker v-model="batchForm.planPublishAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ" placeholder="可立即手动发布"/></el-form-item>
+          <el-form-item label="材料开放"><el-date-picker v-model="batchForm.declarationOpenAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ"/></el-form-item>
+          <el-form-item label="材料截止"><el-date-picker v-model="batchForm.declarationCloseAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ"/></el-form-item>
+          <el-form-item label="辅导员初审"><el-date-picker v-model="batchForm.counselorDeadlineAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ"/></el-form-item>
+          <el-form-item label="学院复核"><el-date-picker v-model="batchForm.collegeDeadlineAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ"/></el-form-item>
+          <el-form-item label="维度总冻结"><el-date-picker v-model="batchForm.overallFreezeAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ"/></el-form-item>
+          <el-form-item label="公示开始"><el-date-picker v-model="batchForm.publicityStartAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ"/></el-form-item>
+          <el-form-item label="公示结束"><el-date-picker v-model="batchForm.publicityEndAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ"/></el-form-item>
+          <el-form-item label="正式发布"><el-date-picker v-model="batchForm.finalPublishAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ"/></el-form-item>
+        </div>
+        <el-alert v-if="selectedScheme" type="info" :closable="false" :title="`使用 ${selectedScheme.name} v${selectedScheme.version}。发布后规则版本保持不变，各维度可按实际进度分别锁定。`"/>
+      </el-form>
+      <template #footer><el-button @click="batchDialog=false">取消</el-button><el-button type="primary" :loading="saving" @click="createBatch">创建计划</el-button></template>
+    </el-dialog>
+    <el-dialog v-model="scheduleDialog" :title="`调整时间节点 · ${scheduleTarget?.name ?? ''}`" width="820px">
+      <el-alert type="info" :closable="false" title="计划发布后只能调整尚未到达的未来节点；已完成节点和已锁定维度不会被改写。"/>
+      <el-form class="schedule-edit-form" label-width="118px">
+        <div class="schedule-form">
+          <el-form-item label="方案发布时间"><el-date-picker v-model="scheduleForm.planPublishAt" :disabled="scheduleNodeCompleted(1)" type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ"/></el-form-item>
+          <el-form-item label="材料开放"><el-date-picker v-model="scheduleForm.declarationOpenAt" :disabled="scheduleNodeCompleted(4)" type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ"/></el-form-item>
+          <el-form-item label="材料截止"><el-date-picker v-model="scheduleForm.declarationCloseAt" :disabled="scheduleNodeCompleted(5)" type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ"/></el-form-item>
+          <el-form-item label="辅导员初审"><el-date-picker v-model="scheduleForm.counselorDeadlineAt" :disabled="scheduleNodeCompleted(6)" type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ"/></el-form-item>
+          <el-form-item label="学院复核"><el-date-picker v-model="scheduleForm.collegeDeadlineAt" :disabled="scheduleNodeCompleted(7)" type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ"/></el-form-item>
+          <el-form-item label="维度总冻结"><el-date-picker v-model="scheduleForm.overallFreezeAt" :disabled="allDimensionsLocked(scheduleTarget)" type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ"/></el-form-item>
+          <el-form-item label="公示开始"><el-date-picker v-model="scheduleForm.publicityStartAt" :disabled="scheduleNodeCompleted(9)" type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ"/></el-form-item>
+          <el-form-item label="公示结束"><el-date-picker v-model="scheduleForm.publicityEndAt" :disabled="scheduleNodeCompleted(10)" type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ"/></el-form-item>
+          <el-form-item label="正式发布"><el-date-picker v-model="scheduleForm.finalPublishAt" :disabled="scheduleNodeCompleted(11)" type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ"/></el-form-item>
+        </div>
+      </el-form>
+      <template #footer><el-button @click="scheduleDialog=false">取消</el-button><el-button type="primary" :loading="saving" @click="saveSchedule">保存调整</el-button></template>
+    </el-dialog>
     <el-dialog v-model="declarationDialog" :title="editingDeclarationId?'修改申报材料':'申报加分材料'" width="620px"><el-form label-width="100px"><el-form-item label="测评批次"><el-select v-model="declarationForm.batchId" :disabled="Boolean(editingDeclarationId)" style="width:100%"><el-option v-for="x in collectingBatches" :key="x.id" :label="x.name" :value="x.id"/></el-select></el-form-item><el-form-item label="项目规则"><el-select v-model="declarationForm.ruleId" style="width:100%"><el-option v-for="x in declarationRules" :key="x.id" :label="`${x.category} · ${x.level}（${x.score} 分）`" :value="x.id"/></el-select></el-form-item><el-form-item label="项目名称"><el-input v-model="declarationForm.title"/></el-form-item><el-form-item label="发生日期"><el-date-picker v-model="declarationForm.occurredOn" type="date" value-format="YYYY-MM-DD"/></el-form-item><el-form-item label="证明说明"><el-input v-model="declarationForm.evidenceDescription" type="textarea" :rows="3" placeholder="证明内容、证书编号或审核时需要核对的信息"/></el-form-item><el-form-item label="证明链接"><el-input v-model="declarationForm.evidenceUrl" placeholder="HTTP/HTTPS 校内材料或可信证明链接"/></el-form-item><el-alert type="info" :closable="false" title="证明说明和证明链接至少填写一项。"/></el-form><template #footer><el-button @click="declarationDialog=false">取消</el-button><el-button type="primary" :loading="saving" @click="createDeclaration">保存草稿</el-button></template></el-dialog>
     <el-dialog v-model="appealDialog" title="提交测评申诉" width="560px"><el-input v-model="appealForm.reason" type="textarea" :rows="5" maxlength="1000" show-word-limit placeholder="请说明数据或计算存在的问题"/><template #footer><el-button @click="appealDialog=false">取消</el-button><el-button type="primary" :loading="saving" @click="submitAppeal">提交申诉</el-button></template></el-dialog>
   </main>
@@ -259,4 +398,5 @@ onMounted(async () => { await Promise.all([load(), loadTerms()]) })
 
 <style scoped>
 .assessment-page{padding:24px;max-width:1500px;margin:auto;color:#172033}.hero{display:flex;justify-content:space-between;align-items:center;padding:30px 34px;border-radius:20px;background:linear-gradient(135deg,#102a43,#15616d 60%,#2c7a7b);color:white;box-shadow:0 18px 45px #0f3d4a2b}.hero span{font-size:11px;letter-spacing:.22em;color:#9fe7dc}.hero h1{margin:7px 0;font-size:30px}.hero p{margin:0;color:#d8f4ef}.hero-score{width:130px;height:108px;border:1px solid #ffffff38;border-radius:18px;background:#ffffff15;display:grid;place-items:center}.hero-score svg{width:24px}.hero-score b{font-size:30px;line-height:1}.hero-score small{color:#d8f4ef}.toolbar{display:flex;gap:10px;margin:20px 0}.panel{background:white;border:1px solid #e5eaf0;border-radius:16px;padding:20px;margin-top:18px;box-shadow:0 8px 25px #102a430d}.title{display:flex;justify-content:space-between;gap:20px;align-items:center;margin-bottom:18px}.title h2{margin:0 0 5px}.title p{margin:0;color:#667085}.result-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(460px,1fr));gap:18px;margin-top:20px}.result-card,.batch-grid article{background:white;border:1px solid #e0e8ed;border-radius:16px;padding:20px;box-shadow:0 8px 25px #102a430d}.result-head,.batch-top{display:flex;justify-content:space-between;align-items:flex-start}.result-head h2{margin:4px 0}.result-head strong{font-size:40px;color:#087f5b}.rank-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}.rank-row span,.metrics span{background:#f1f7f6;padding:10px;border-radius:8px;text-align:center}.dimension-row{display:grid;grid-template-columns:1fr auto 54px auto;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #eef2f4}.dimension-row div{display:flex;flex-direction:column}.dimension-row small{color:#667085;margin-top:3px}.workbench-tabs{margin-top:20px}.batch-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px}.batch-grid h3{margin:13px 0 5px}.batch-grid p{color:#667085}.stage-track{display:grid;grid-template-columns:repeat(5,1fr);position:relative;margin:18px 0 12px;color:#82909f;font-size:12px;text-align:center}.stage-track:before,.stage-track:after{content:"";position:absolute;top:5px;left:10%;right:10%;height:2px;background:#dce6e9}.stage-track:after{right:auto;background:#168276;width:0}.stage-track[data-stage="2"]:after{width:20%}.stage-track[data-stage="3"]:after{width:40%}.stage-track[data-stage="4"]:after{width:60%}.stage-track[data-stage="5"]:after{width:80%}.stage-track span{position:relative;padding-top:17px;z-index:1}.stage-track span:before{content:"";position:absolute;top:0;left:50%;width:10px;height:10px;transform:translateX(-50%);border-radius:50%;background:#dce6e9;box-shadow:0 0 0 3px white}.stage-track[data-stage="1"] span:nth-child(-n+1):before,.stage-track[data-stage="2"] span:nth-child(-n+2):before,.stage-track[data-stage="3"] span:nth-child(-n+3):before,.stage-track[data-stage="4"] span:nth-child(-n+4):before,.stage-track[data-stage="5"] span:nth-child(-n+5):before{background:#168276}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}.metrics span{min-width:0}.metrics span.urgent{background:#fff4e6;color:#b54708}.metrics b{display:block;font-size:20px}.workflow-alert{margin:12px 0}.actions{display:flex;flex-wrap:wrap;gap:8px}.dimension-tag{margin:2px}.search{display:flex;gap:8px}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.subhead{display:flex;align-items:center;justify-content:space-between;margin-top:12px}.el-pagination{margin-top:18px;justify-content:flex-end}@media(max-width:760px){.assessment-page{padding:12px}.hero{padding:22px}.hero-score{display:none}.result-grid{grid-template-columns:1fr}.dimension-row{grid-template-columns:1fr auto}.form-grid{grid-template-columns:1fr}.title{align-items:flex-start;flex-direction:column}.search{width:100%}.batch-grid{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}}
+.live-card{border-color:#8fd4ca;background:linear-gradient(180deg,#f4fffc,#fff 30%);box-shadow:0 14px 35px #087f5b16}.eyebrow{font-size:12px;font-weight:700;color:#087f5b;letter-spacing:.08em}.pulse-dot{display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:#15a37d;box-shadow:0 0 0 5px #15a37d1f}.next-node{display:flex;align-items:center;gap:7px;margin:14px 0;padding:10px 12px;border-radius:10px;background:#eaf8f5;color:#17685f;font-size:13px}.next-node svg{width:16px}.schedule-strip{display:flex;gap:12px;overflow-x:auto;padding:12px 2px;border-top:1px solid #edf2f4;border-bottom:1px solid #edf2f4}.schedule-strip>div{display:grid;grid-template-columns:8px max-content;column-gap:6px;min-width:max-content}.schedule-strip i{width:8px;height:8px;margin-top:4px;border-radius:50%;background:#ccd7dc}.schedule-strip i.done{background:#168276}.schedule-strip span{font-size:12px;color:#344054}.schedule-strip b{grid-column:2;font-size:11px;font-weight:500;color:#84919d}.lock-board{margin:14px 0;border:1px solid #dce9e7;border-radius:12px;overflow:hidden}.lock-board-title,.lock-row{display:flex;align-items:center;gap:10px;padding:10px 12px}.lock-board-title{justify-content:space-between;background:#f1f8f7}.lock-board-title span{display:flex;align-items:center;gap:7px;font-weight:700;color:#175f58}.lock-board-title svg{width:16px}.lock-board-title small{color:#617571}.lock-row{border-top:1px solid #e8efee}.lock-row>div{display:flex;flex:1;flex-direction:column}.lock-row small{margin-top:2px;color:#7b8794}.schedule-form{display:grid;grid-template-columns:repeat(3,1fr);gap:0 12px}.schedule-form :deep(.el-date-editor){width:100%}@media(max-width:900px){.schedule-form{grid-template-columns:1fr 1fr}}@media(max-width:760px){.schedule-form{grid-template-columns:1fr}.lock-row{align-items:flex-start}.schedule-strip{margin-inline:-4px}}
 </style>

@@ -189,6 +189,8 @@ public sealed class ComprehensiveAssessmentsController(
             x.CollegeId, CollegeName = x.College != null ? x.College.Name : "全校", x.Status,
             x.CalculationStatus, x.CalculationError, x.CalculatedAt, x.PublicityStartsAt,
             x.PublicityEndsAt, x.PublishedAt, x.PublicationCount, x.Notes,
+            x.PlanPublishedAt, x.LiveEstimationEnabled, x.LiveCalculationStatus,
+            x.LiveCalculationError, x.LiveCalculatedAt,
             SchemeName = x.Scheme!.Name, SchemeVersion = x.Scheme.Version,
             ResultCount = x.Results.Count, DeclarationCount = x.Declarations.Count,
             PendingDeclarationCount = x.Declarations.Count(d =>
@@ -202,6 +204,15 @@ public sealed class ComprehensiveAssessmentsController(
                 a.Status == ComprehensiveAssessmentAppealStatus.Approved),
             Dimensions = x.Scheme.Dimensions.OrderBy(d => d.SortOrder).Select(d => new
             { d.Id, d.Name, d.SourceType, d.Weight, d.MaxScore, d.IsRequired }),
+            ScheduleNodes = x.ScheduleNodes.OrderBy(n => n.ScheduledAt).Select(n => new
+            { n.Id, n.NodeType, n.ScheduledAt, n.ExecutionMode, n.Status, n.CompletedAt, n.Note }),
+            DimensionLocks = x.DimensionLocks.OrderBy(l => l.Dimension!.SortOrder).Select(l => new
+            {
+                l.Id, l.ComprehensiveAssessmentDimensionId, DimensionName = l.Dimension!.Name,
+                l.Dimension.SourceType, l.Dimension.IsRequired, l.Status, l.PlannedLockAt,
+                l.DataCutoffAt, l.LockedAt, l.Version, l.StudentCount, l.MissingCount,
+                l.ExemptCount, l.LastError, l.UnlockReason
+            }),
             Rules = x.Scheme.Rules.OrderBy(r => r.SortOrder).Select(r => new
             { r.Id, r.ComprehensiveAssessmentDimensionId, DimensionName = r.Dimension!.Name,
                 r.Category, r.Level, r.Score, r.CategoryCap })
@@ -212,7 +223,8 @@ public sealed class ComprehensiveAssessmentsController(
     [Authorize(Roles = SchemeEditors)]
     public async Task<ActionResult> CreateBatch(ComprehensiveAssessmentBatchRequest request, CancellationToken token)
     {
-        var scheme = await ScopedSchemes().AsNoTracking().FirstOrDefaultAsync(x => x.Id == request.SchemeId, token);
+        var scheme = await ScopedSchemes().AsNoTracking().Include(x => x.Dimensions)
+            .FirstOrDefaultAsync(x => x.Id == request.SchemeId, token);
         if (scheme is null) return NotFound("测评方案不存在或不在权限范围内。");
         if (scheme.Status != ComprehensiveAssessmentSchemeStatus.Published) return ConflictProblem("只能使用已发布的测评方案。");
         var collegeId = currentUserDataScope.Current.Scope == DataScope.College
@@ -220,12 +232,37 @@ public sealed class ComprehensiveAssessmentsController(
         if (scheme.CollegeId.HasValue && collegeId != scheme.CollegeId) return ValidationProblem("批次学院必须与方案适用学院一致。");
         if (request.AcademicTermId.HasValue && !await db.AcademicTerms.AnyAsync(x => x.Id == request.AcademicTermId, token))
             return ValidationProblem("学期不存在。");
+        var scheduleError = ValidateSchedule(request.ScheduleNodes ?? []);
+        if (scheduleError is not null) return ValidationProblem(scheduleError);
+        if (request.DimensionLocks?.GroupBy(x => x.DimensionId).Any(x => x.Count() > 1) == true ||
+            request.DimensionLocks?.Any(x => scheme.Dimensions.All(d => d.Id != x.DimensionId)) == true)
+            return ValidationProblem("维度锁定计划包含重复或不属于当前方案的维度。");
         var batch = new ComprehensiveAssessmentBatch
         {
             ComprehensiveAssessmentSchemeId = scheme.Id, Name = request.Name.Trim(),
             AcademicYear = request.AcademicYear.Trim(), AcademicTermId = request.AcademicTermId,
-            CollegeId = collegeId, Notes = request.Notes?.Trim(), CreatedByUserId = currentUserDataScope.Current.UserId
+            CollegeId = collegeId, Notes = request.Notes?.Trim(), CreatedByUserId = currentUserDataScope.Current.UserId,
+            LiveEstimationEnabled = request.LiveEstimationEnabled
         };
+        foreach (var node in request.ScheduleNodes ?? [])
+        {
+            if (batch.ScheduleNodes.Any(x => x.NodeType == node.NodeType))
+                return ValidationProblem($"时间节点 {node.NodeType} 不能重复。");
+            batch.ScheduleNodes.Add(new ComprehensiveAssessmentScheduleNode
+            {
+                NodeType = node.NodeType, ScheduledAt = node.ScheduledAt.UtcDateTime,
+                ExecutionMode = node.ExecutionMode, Note = node.Note?.Trim()
+            });
+        }
+        foreach (var dimension in scheme.Dimensions.OrderBy(x => x.SortOrder))
+        {
+            var plan = request.DimensionLocks?.FirstOrDefault(x => x.DimensionId == dimension.Id);
+            batch.DimensionLocks.Add(new ComprehensiveAssessmentDimensionLock
+            {
+                ComprehensiveAssessmentDimensionId = dimension.Id,
+                PlannedLockAt = plan?.PlannedLockAt?.UtcDateTime
+            });
+        }
         db.ComprehensiveAssessmentBatches.Add(batch);
         await db.SaveChangesAsync(token);
         return Created(string.Empty, new { batch.Id });
@@ -245,8 +282,95 @@ public sealed class ComprehensiveAssessmentsController(
         };
         if (!allowed) return ConflictProblem("批次状态不能按该路径变更。");
         batch.Status = request.Status;
+        if (request.Status == ComprehensiveAssessmentBatchStatus.Collecting)
+        {
+            batch.PlanPublishedAt ??= DateTime.UtcNow;
+            var planNode = await db.ComprehensiveAssessmentScheduleNodes.FirstOrDefaultAsync(x =>
+                x.ComprehensiveAssessmentBatchId == id &&
+                x.NodeType == ComprehensiveAssessmentScheduleNodeType.PlanPublish, token);
+            if (planNode is not null)
+            {
+                planNode.Status = ComprehensiveAssessmentScheduleNodeStatus.Completed;
+                planNode.CompletedAt = DateTime.UtcNow;
+                planNode.CompletedByUserId = currentUserDataScope.Current.UserId;
+            }
+            if (batch.LiveEstimationEnabled)
+            {
+                batch.PendingCalculationMode = ComprehensiveAssessmentCalculationMode.Live;
+                batch.LiveCalculationStatus = ComprehensiveAssessmentCalculationStatus.Queued;
+                await QueueAssessmentJobAsync(batch.Id, token);
+            }
+        }
         await db.SaveChangesAsync(token);
         return NoContent();
+    }
+
+    [HttpPut("batches/{id:guid}/schedule")]
+    [Authorize(Roles = SchemeEditors)]
+    public async Task<ActionResult> UpdateSchedule(Guid id, ComprehensiveAssessmentScheduleRequest request, CancellationToken token)
+    {
+        var batch = await EditableBatches().Include(x => x.ScheduleNodes).Include(x => x.DimensionLocks)
+            .FirstOrDefaultAsync(x => x.Id == id, token);
+        if (batch is null) return NotFound();
+        var scheduleError = ValidateSchedule(request.Nodes);
+        if (scheduleError is not null) return ValidationProblem(scheduleError);
+        if (request.DimensionLocks.GroupBy(x => x.DimensionId).Any(x => x.Count() > 1))
+            return ValidationProblem("同一维度只能配置一个锁定时间。");
+        var now = DateTime.UtcNow;
+        foreach (var input in request.Nodes)
+        {
+            var node = batch.ScheduleNodes.FirstOrDefault(x => x.NodeType == input.NodeType);
+            if (node is not null && node.Status == ComprehensiveAssessmentScheduleNodeStatus.Completed)
+                continue;
+            if (batch.PlanPublishedAt.HasValue && input.ScheduledAt.UtcDateTime <= now &&
+                (node is null || node.ScheduledAt != input.ScheduledAt.UtcDateTime))
+                return ConflictProblem("计划发布后只能调整尚未到达的未来时间节点。");
+            if (node is null)
+            {
+                node = new ComprehensiveAssessmentScheduleNode
+                {
+                    ComprehensiveAssessmentBatchId = batch.Id,
+                    NodeType = input.NodeType,
+                    ScheduledAt = input.ScheduledAt.UtcDateTime
+                };
+                db.ComprehensiveAssessmentScheduleNodes.Add(node);
+            }
+            node.ScheduledAt = input.ScheduledAt.UtcDateTime;
+            node.ExecutionMode = input.ExecutionMode;
+            node.Note = input.Note?.Trim();
+        }
+        foreach (var input in request.DimensionLocks)
+        {
+            var item = batch.DimensionLocks.FirstOrDefault(x => x.ComprehensiveAssessmentDimensionId == input.DimensionId);
+            if (item is null) return ValidationProblem("锁定计划中包含不属于当前批次的维度。");
+            if (item.Status == ComprehensiveAssessmentDimensionLockStatus.Locked) continue;
+            if (batch.PlanPublishedAt.HasValue && input.PlannedLockAt?.UtcDateTime <= now &&
+                item.PlannedLockAt != input.PlannedLockAt?.UtcDateTime)
+                return ConflictProblem("计划发布后只能调整未来的维度锁定时间。");
+            item.PlannedLockAt = input.PlannedLockAt?.UtcDateTime;
+        }
+        await db.SaveChangesAsync(token);
+        return NoContent();
+    }
+
+    [HttpPost("batches/{id:guid}/calculate-live")]
+    [Authorize(Roles = SchemeEditors)]
+    public async Task<ActionResult> QueueLiveCalculation(Guid id, CancellationToken token)
+    {
+        var batch = await EditableBatches().FirstOrDefaultAsync(x => x.Id == id, token);
+        if (batch is null) return NotFound();
+        if (!batch.PlanPublishedAt.HasValue || !batch.LiveEstimationEnabled)
+            return ConflictProblem("请先发布学期测评计划并启用实时测算。");
+        if (batch.CalculationStatus is ComprehensiveAssessmentCalculationStatus.Queued or ComprehensiveAssessmentCalculationStatus.Running)
+            return ConflictProblem("正式结果正在计算，不能同时刷新实时测算。");
+        if (batch.LiveCalculationStatus is ComprehensiveAssessmentCalculationStatus.Queued or ComprehensiveAssessmentCalculationStatus.Running)
+            return ConflictProblem("实时测算任务正在执行。");
+        batch.PendingCalculationMode = ComprehensiveAssessmentCalculationMode.Live;
+        batch.LiveCalculationStatus = ComprehensiveAssessmentCalculationStatus.Queued;
+        batch.LiveCalculationError = null;
+        await QueueAssessmentJobAsync(batch.Id, token);
+        await db.SaveChangesAsync(token);
+        return Accepted(new { batch.Id, batch.LiveCalculationStatus });
     }
 
     [HttpPost("batches/{id:guid}/calculate")]
@@ -259,19 +383,137 @@ public sealed class ComprehensiveAssessmentsController(
             return ConflictProblem("请先结束采集并进入审核阶段。");
         if (batch.CalculationStatus is ComprehensiveAssessmentCalculationStatus.Queued or ComprehensiveAssessmentCalculationStatus.Running)
             return ConflictProblem("该批次正在后台计算。");
+        if (batch.LiveCalculationStatus is ComprehensiveAssessmentCalculationStatus.Queued or ComprehensiveAssessmentCalculationStatus.Running)
+            return ConflictProblem("实时测算正在执行，请稍后再生成正式结果。");
+        if (batch.PlanPublishedAt.HasValue)
+        {
+            var allDimensionIds = await db.ComprehensiveAssessmentDimensions.AsNoTracking()
+                .Where(x => x.ComprehensiveAssessmentSchemeId == batch.ComprehensiveAssessmentSchemeId)
+                .Select(x => x.Id).ToListAsync(token);
+            var lockedDimensionIds = await db.ComprehensiveAssessmentDimensionLocks.AsNoTracking()
+                .Where(x => x.ComprehensiveAssessmentBatchId == id && x.Status == ComprehensiveAssessmentDimensionLockStatus.Locked)
+                .Select(x => x.ComprehensiveAssessmentDimensionId).ToListAsync(token);
+            if (allDimensionIds.Except(lockedDimensionIds).Any())
+                return ConflictProblem("所有测评维度锁定后才能生成正式结果。");
+        }
+        batch.PendingCalculationMode = ComprehensiveAssessmentCalculationMode.Final;
         batch.CalculationStatus = ComprehensiveAssessmentCalculationStatus.Queued;
         batch.CalculationError = null;
-        var outbox = await db.BackgroundJobOutboxMessages.FirstOrDefaultAsync(x =>
-            x.JobKind == BackgroundJobKind.ComprehensiveAssessmentCalculation && x.JobId == id, token);
-        if (outbox is null)
-            db.BackgroundJobOutboxMessages.Add(BackgroundJobOutboxMessage.Create(BackgroundJobKind.ComprehensiveAssessmentCalculation, id));
-        else
-        {
-            outbox.State = BackgroundJobOutboxState.Pending; outbox.CompletedAt = null;
-            outbox.ProcessingToken = null; outbox.LeaseExpiresAt = null; outbox.LastError = null;
-        }
+        await QueueAssessmentJobAsync(id, token);
         await db.SaveChangesAsync(token);
         return Accepted(new { batch.Id, batch.CalculationStatus });
+    }
+
+    [HttpPost("batches/{id:guid}/dimensions/{dimensionId:guid}/lock")]
+    [Authorize(Roles = SchemeEditors)]
+    public async Task<ActionResult> LockDimension(
+        Guid id, Guid dimensionId, LockAssessmentDimensionRequest request, CancellationToken token)
+    {
+        var batch = await EditableBatches().Include(x => x.Scheme).ThenInclude(x => x!.Dimensions)
+            .Include(x => x.DimensionLocks)
+            .FirstOrDefaultAsync(x => x.Id == id, token);
+        if (batch is null) return NotFound();
+        if (!batch.PlanPublishedAt.HasValue)
+            return ConflictProblem("请先发布学期测评计划。");
+        if (batch.CalculationStatus is ComprehensiveAssessmentCalculationStatus.Queued or ComprehensiveAssessmentCalculationStatus.Running)
+            return ConflictProblem("正式结果正在计算，不能锁定维度。");
+        if (batch.LiveCalculationStatus != ComprehensiveAssessmentCalculationStatus.Succeeded)
+            return ConflictProblem("请先完成一次实时测算，再锁定维度。");
+        if (!batch.Scheme!.Dimensions.Any(x => x.Id == dimensionId))
+            return ValidationProblem("该维度不属于当前批次方案。");
+
+        var dimensionLock = batch.DimensionLocks.FirstOrDefault(x =>
+            x.ComprehensiveAssessmentDimensionId == dimensionId);
+        if (dimensionLock is null)
+        {
+            dimensionLock = new ComprehensiveAssessmentDimensionLock
+            {
+                ComprehensiveAssessmentBatchId = batch.Id,
+                ComprehensiveAssessmentDimensionId = dimensionId
+            };
+            db.ComprehensiveAssessmentDimensionLocks.Add(dimensionLock);
+        }
+        if (dimensionLock.Status is ComprehensiveAssessmentDimensionLockStatus.Locked or
+            ComprehensiveAssessmentDimensionLockStatus.Locking)
+            return ConflictProblem("该维度已经锁定或正在锁定。");
+
+        var rows = await db.ComprehensiveAssessmentLiveResultDetails.AsNoTracking()
+            .Where(x => x.Result!.ComprehensiveAssessmentBatchId == id &&
+                        x.ComprehensiveAssessmentDimensionId == dimensionId)
+            .Select(x => new
+            {
+                x.Result!.StudentId, x.SourceStatus, x.RawScore, x.Explanation, x.SourceSnapshotJson
+            }).ToListAsync(token);
+        if (rows.Count == 0) return ConflictProblem("当前实时测算没有可锁定的数据。");
+
+        var nextVersion = dimensionLock.Version + 1;
+        dimensionLock.Status = ComprehensiveAssessmentDimensionLockStatus.Locking;
+        dimensionLock.LastError = null;
+        foreach (var chunk in rows.Chunk(500))
+        {
+            db.ComprehensiveAssessmentDimensionSnapshots.AddRange(chunk.Select(row =>
+                new ComprehensiveAssessmentDimensionSnapshot
+                {
+                    DimensionLock = dimensionLock,
+                    StudentId = row.StudentId,
+                    Version = nextVersion,
+                    SourceStatus = row.SourceStatus,
+                    RawScore = row.RawScore,
+                    Explanation = row.Explanation,
+                    SourceSnapshotJson = row.SourceSnapshotJson
+                }));
+        }
+        var now = DateTime.UtcNow;
+        dimensionLock.Status = ComprehensiveAssessmentDimensionLockStatus.Locked;
+        dimensionLock.Version = nextVersion;
+        dimensionLock.DataCutoffAt = request.DataCutoffAt?.UtcDateTime ?? batch.LiveCalculatedAt ?? now;
+        dimensionLock.LockedAt = now;
+        dimensionLock.LockedByUserId = currentUserDataScope.Current.UserId;
+        dimensionLock.StudentCount = rows.Count;
+        dimensionLock.MissingCount = rows.Count(x => x.SourceStatus == ComprehensiveAssessmentSourceStatus.Missing);
+        dimensionLock.ExemptCount = rows.Count(x => x.SourceStatus == ComprehensiveAssessmentSourceStatus.Exempt);
+        dimensionLock.UnlockReason = null;
+        batch.CalculationStatus = ComprehensiveAssessmentCalculationStatus.NotStarted;
+        batch.CalculationError = null;
+        await db.SaveChangesAsync(token);
+        return Ok(new
+        {
+            dimensionLock.Id, dimensionLock.Status, dimensionLock.Version,
+            dimensionLock.LockedAt, dimensionLock.DataCutoffAt,
+            dimensionLock.StudentCount, dimensionLock.MissingCount, dimensionLock.ExemptCount
+        });
+    }
+
+    [HttpPost("batches/{id:guid}/dimensions/{dimensionId:guid}/unlock")]
+    [Authorize(Roles = Managers)]
+    public async Task<ActionResult> UnlockDimension(
+        Guid id, Guid dimensionId, UnlockAssessmentDimensionRequest request, CancellationToken token)
+    {
+        var batch = await db.ComprehensiveAssessmentBatches.Include(x => x.DimensionLocks)
+            .FirstOrDefaultAsync(x => x.Id == id, token);
+        if (batch is null) return NotFound();
+        if (batch.CalculationStatus is ComprehensiveAssessmentCalculationStatus.Queued or ComprehensiveAssessmentCalculationStatus.Running)
+            return ConflictProblem("正式结果正在计算，不能解锁维度。");
+        var dimensionLock = batch.DimensionLocks.FirstOrDefault(x =>
+            x.ComprehensiveAssessmentDimensionId == dimensionId);
+        if (dimensionLock?.Status != ComprehensiveAssessmentDimensionLockStatus.Locked)
+            return ConflictProblem("该维度当前没有锁定。");
+        dimensionLock.Status = ComprehensiveAssessmentDimensionLockStatus.Live;
+        dimensionLock.UnlockReason = request.Reason.Trim();
+        dimensionLock.LockedAt = null;
+        dimensionLock.LockedByUserId = null;
+        dimensionLock.DataCutoffAt = null;
+        batch.CalculationStatus = ComprehensiveAssessmentCalculationStatus.NotStarted;
+        batch.CalculationError = null;
+        if (batch.LiveEstimationEnabled)
+        {
+            batch.PendingCalculationMode = ComprehensiveAssessmentCalculationMode.Live;
+            batch.LiveCalculationStatus = ComprehensiveAssessmentCalculationStatus.Queued;
+            batch.LiveCalculationError = null;
+            await QueueAssessmentJobAsync(batch.Id, token);
+        }
+        await db.SaveChangesAsync(token);
+        return NoContent();
     }
 
     [HttpPost("batches/{id:guid}/publicize")]
@@ -405,6 +647,33 @@ public sealed class ComprehensiveAssessmentsController(
         return Ok(results);
     }
 
+    [HttpGet("mine/live")]
+    [Authorize(Roles = SystemRoles.Student)]
+    public async Task<ActionResult> MyLive(CancellationToken token)
+    {
+        var studentId = await RequireCurrentStudentIdAsync(token);
+        if (!studentId.HasValue) return NotFound("当前账号未关联学生档案。");
+        var results = await db.ComprehensiveAssessmentLiveResults.AsNoTracking()
+            .Where(x => x.StudentId == studentId && x.Batch!.PlanPublishedAt.HasValue &&
+                        x.Batch.LiveEstimationEnabled && x.Batch.Status != ComprehensiveAssessmentBatchStatus.Published)
+            .OrderByDescending(x => x.Batch!.AcademicYear).ThenByDescending(x => x.Batch!.CreatedAt)
+            .Select(x => new
+            {
+                x.Id, BatchId = x.ComprehensiveAssessmentBatchId, BatchName = x.Batch!.Name,
+                x.Batch.AcademicYear, x.Batch.Status, x.EstimatedTotalScore,
+                x.MissingRequiredDimensionCount, x.CalculatedAt,
+                ScheduleNodes = x.Batch.ScheduleNodes.OrderBy(n => n.ScheduledAt).Select(n => new
+                { n.NodeType, n.ScheduledAt, n.Status }),
+                Details = x.Details.OrderBy(d => d.Dimension!.SortOrder).Select(d => new
+                {
+                    d.Id, d.ComprehensiveAssessmentDimensionId, d.Dimension!.Name,
+                    d.Dimension.SourceType, d.Dimension.Weight, d.SourceStatus, d.RawScore,
+                    d.WeightedScore, d.IsLocked, d.LockVersion, d.Explanation
+                })
+            }).ToListAsync(token);
+        return Ok(results);
+    }
+
     [HttpGet("declarations/mine")]
     [Authorize(Roles = SystemRoles.Student)]
     public async Task<ActionResult> MyDeclarations(CancellationToken token)
@@ -426,10 +695,11 @@ public sealed class ComprehensiveAssessmentsController(
         if (requestError is not null) return ValidationProblem(requestError);
         var rule = await db.ComprehensiveAssessmentRules.AsNoTracking().Include(x => x.Dimension).Include(x => x.Scheme)
             .FirstOrDefaultAsync(x => x.Id == request.RuleId, token);
-        var batch = await db.ComprehensiveAssessmentBatches.FirstOrDefaultAsync(x => x.Id == request.BatchId, token);
+        var batch = await db.ComprehensiveAssessmentBatches.Include(x => x.ScheduleNodes)
+            .FirstOrDefaultAsync(x => x.Id == request.BatchId, token);
         if (batch is null || rule is null || rule.ComprehensiveAssessmentSchemeId != batch.ComprehensiveAssessmentSchemeId)
             return ValidationProblem("批次或加分规则无效。");
-        if (batch.Status != ComprehensiveAssessmentBatchStatus.Collecting) return ConflictProblem("当前批次不在材料采集期。");
+        if (!IsDeclarationWindowOpen(batch, DateTime.UtcNow)) return ConflictProblem("当前批次不在材料申报时间内。");
         if (!await StudentBelongsToBatch(studentId.Value, batch, token)) return Forbid();
         if (await db.ComprehensiveAssessmentDeclarations.AnyAsync(x =>
                 x.ComprehensiveAssessmentBatchId == batch.Id && x.StudentId == studentId &&
@@ -459,17 +729,18 @@ public sealed class ComprehensiveAssessmentsController(
         if (!studentId.HasValue) return NotFound();
         var requestError = ValidateDeclaration(request);
         if (requestError is not null) return ValidationProblem(requestError);
-        var item = await db.ComprehensiveAssessmentDeclarations.Include(x => x.Batch)
+        var item = await db.ComprehensiveAssessmentDeclarations.Include(x => x.Batch).ThenInclude(x => x!.ScheduleNodes)
             .FirstOrDefaultAsync(x => x.Id == id && x.StudentId == studentId, token);
         if (item is null) return NotFound();
-        if (item.Batch!.Status != ComprehensiveAssessmentBatchStatus.Collecting ||
+        var itemBatch = item.Batch!;
+        if (!IsDeclarationWindowOpen(itemBatch, DateTime.UtcNow) ||
             item.Status is not (ComprehensiveAssessmentDeclarationStatus.Draft or ComprehensiveAssessmentDeclarationStatus.Rejected))
             return ConflictProblem("只有采集期内的草稿或已驳回材料可以修改。");
         if (request.BatchId != item.ComprehensiveAssessmentBatchId)
             return ValidationProblem("不能将材料移动到其他测评批次。");
         var rule = await db.ComprehensiveAssessmentRules.AsNoTracking().FirstOrDefaultAsync(x =>
             x.Id == request.RuleId &&
-            x.ComprehensiveAssessmentSchemeId == item.Batch.ComprehensiveAssessmentSchemeId, token);
+            x.ComprehensiveAssessmentSchemeId == itemBatch.ComprehensiveAssessmentSchemeId, token);
         if (rule is null) return ValidationProblem("加分规则无效。");
         if (await db.ComprehensiveAssessmentDeclarations.AnyAsync(x =>
                 x.Id != id && x.ComprehensiveAssessmentBatchId == item.ComprehensiveAssessmentBatchId &&
@@ -506,10 +777,10 @@ public sealed class ComprehensiveAssessmentsController(
     public async Task<ActionResult> DeleteDeclaration(Guid id, CancellationToken token)
     {
         var studentId = await RequireCurrentStudentIdAsync(token);
-        var item = await db.ComprehensiveAssessmentDeclarations.Include(x => x.Batch)
+        var item = await db.ComprehensiveAssessmentDeclarations.Include(x => x.Batch).ThenInclude(x => x!.ScheduleNodes)
             .FirstOrDefaultAsync(x => x.Id == id && x.StudentId == studentId, token);
         if (item is null) return NotFound();
-        if (item.Batch!.Status != ComprehensiveAssessmentBatchStatus.Collecting ||
+        if (!IsDeclarationWindowOpen(item.Batch!, DateTime.UtcNow) ||
             item.Status != ComprehensiveAssessmentDeclarationStatus.Draft)
             return ConflictProblem("只有采集期内的草稿可以删除。");
         db.ComprehensiveAssessmentDeclarations.Remove(item);
@@ -522,10 +793,10 @@ public sealed class ComprehensiveAssessmentsController(
     public async Task<ActionResult> WithdrawDeclaration(Guid id, CancellationToken token)
     {
         var studentId = await RequireCurrentStudentIdAsync(token);
-        var item = await db.ComprehensiveAssessmentDeclarations.Include(x => x.Batch)
+        var item = await db.ComprehensiveAssessmentDeclarations.Include(x => x.Batch).ThenInclude(x => x!.ScheduleNodes)
             .FirstOrDefaultAsync(x => x.Id == id && x.StudentId == studentId, token);
         if (item is null) return NotFound();
-        if (item.Batch!.Status != ComprehensiveAssessmentBatchStatus.Collecting ||
+        if (!IsDeclarationWindowOpen(item.Batch!, DateTime.UtcNow) ||
             item.Status != ComprehensiveAssessmentDeclarationStatus.Submitted)
             return ConflictProblem("只有采集期内尚未审核的材料可以撤回。");
         item.Status = ComprehensiveAssessmentDeclarationStatus.Withdrawn;
@@ -538,10 +809,10 @@ public sealed class ComprehensiveAssessmentsController(
     public async Task<ActionResult> SubmitDeclaration(Guid id, CancellationToken token)
     {
         var studentId = await RequireCurrentStudentIdAsync(token);
-        var item = await db.ComprehensiveAssessmentDeclarations.Include(x => x.Batch)
+        var item = await db.ComprehensiveAssessmentDeclarations.Include(x => x.Batch).ThenInclude(x => x!.ScheduleNodes)
             .FirstOrDefaultAsync(x => x.Id == id && x.StudentId == studentId, token);
         if (item is null) return NotFound();
-        if (item.Batch!.Status != ComprehensiveAssessmentBatchStatus.Collecting || item.Status != ComprehensiveAssessmentDeclarationStatus.Draft)
+        if (!IsDeclarationWindowOpen(item.Batch!, DateTime.UtcNow) || item.Status != ComprehensiveAssessmentDeclarationStatus.Draft)
             return ConflictProblem("该材料当前不能提交。");
         item.Status = ComprehensiveAssessmentDeclarationStatus.Submitted;
         item.SubmittedAt = DateTime.UtcNow;
@@ -759,6 +1030,34 @@ public sealed class ComprehensiveAssessmentsController(
         await db.Students.AsNoTracking().AnyAsync(x => x.Id == studentId &&
             (!batch.CollegeId.HasValue || x.AdministrativeClass!.Major!.CollegeId == batch.CollegeId), token);
 
+    private async Task QueueAssessmentJobAsync(Guid batchId, CancellationToken token)
+    {
+        var outbox = await db.BackgroundJobOutboxMessages.FirstOrDefaultAsync(x =>
+            x.JobKind == BackgroundJobKind.ComprehensiveAssessmentCalculation && x.JobId == batchId, token);
+        if (outbox is null)
+            db.BackgroundJobOutboxMessages.Add(BackgroundJobOutboxMessage.Create(
+                BackgroundJobKind.ComprehensiveAssessmentCalculation, batchId));
+        else
+        {
+            outbox.State = BackgroundJobOutboxState.Pending;
+            outbox.CompletedAt = null;
+            outbox.ProcessingToken = null;
+            outbox.LeaseExpiresAt = null;
+            outbox.LastError = null;
+        }
+    }
+
+    private static bool IsDeclarationWindowOpen(ComprehensiveAssessmentBatch batch, DateTime now)
+    {
+        var open = batch.ScheduleNodes.FirstOrDefault(x =>
+            x.NodeType == ComprehensiveAssessmentScheduleNodeType.DeclarationOpen)?.ScheduledAt;
+        var close = batch.ScheduleNodes.FirstOrDefault(x =>
+            x.NodeType == ComprehensiveAssessmentScheduleNodeType.DeclarationClose)?.ScheduledAt;
+        if (open.HasValue || close.HasValue)
+            return (!open.HasValue || now >= open.Value) && (!close.HasValue || now <= close.Value);
+        return batch.Status == ComprehensiveAssessmentBatchStatus.Collecting;
+    }
+
     private static IQueryable<AssessmentDeclarationView> DeclarationProjection(IQueryable<ComprehensiveAssessmentDeclaration> query) =>
         query.Select(x => new AssessmentDeclarationView(
             x.Id, x.ComprehensiveAssessmentBatchId, x.Batch!.Name, x.StudentId,
@@ -818,6 +1117,20 @@ public sealed class ComprehensiveAssessmentsController(
             return "证明链接必须是有效的 HTTP 或 HTTPS 地址。";
         return null;
     }
+
+    private static string? ValidateSchedule(
+        IReadOnlyList<ComprehensiveAssessmentScheduleNodeRequest> nodes)
+    {
+        if (nodes.GroupBy(x => x.NodeType).Any(x => x.Count() > 1))
+            return "同一类时间节点只能配置一次。";
+        var ordered = nodes.OrderBy(x => x.NodeType).ToArray();
+        for (var index = 1; index < ordered.Length; index++)
+        {
+            if (ordered[index].ScheduledAt < ordered[index - 1].ScheduledAt)
+                return "时间节点必须按测评流程的先后顺序配置。";
+        }
+        return null;
+    }
 }
 
 public sealed record ComprehensiveAssessmentSchemeRequest(
@@ -835,7 +1148,20 @@ public sealed record ComprehensiveAssessmentRuleRequest(
     [Required, MaxLength(100)] string Level, decimal Score, decimal? CategoryCap, int SortOrder);
 public sealed record ComprehensiveAssessmentBatchRequest(
     Guid SchemeId, [Required, MaxLength(150)] string Name, [Required, MaxLength(20)] string AcademicYear,
-    Guid? AcademicTermId, Guid? CollegeId, [MaxLength(1000)] string? Notes);
+    Guid? AcademicTermId, Guid? CollegeId, [MaxLength(1000)] string? Notes,
+    bool LiveEstimationEnabled = true,
+    IReadOnlyList<ComprehensiveAssessmentScheduleNodeRequest>? ScheduleNodes = null,
+    IReadOnlyList<ComprehensiveAssessmentDimensionLockPlanRequest>? DimensionLocks = null);
+public sealed record ComprehensiveAssessmentScheduleNodeRequest(
+    ComprehensiveAssessmentScheduleNodeType NodeType, DateTimeOffset ScheduledAt,
+    ComprehensiveAssessmentScheduleExecutionMode ExecutionMode = ComprehensiveAssessmentScheduleExecutionMode.Manual,
+    [MaxLength(500)] string? Note = null);
+public sealed record ComprehensiveAssessmentDimensionLockPlanRequest(Guid DimensionId, DateTimeOffset? PlannedLockAt);
+public sealed record ComprehensiveAssessmentScheduleRequest(
+    [Required] IReadOnlyList<ComprehensiveAssessmentScheduleNodeRequest> Nodes,
+    [Required] IReadOnlyList<ComprehensiveAssessmentDimensionLockPlanRequest> DimensionLocks);
+public sealed record LockAssessmentDimensionRequest(DateTimeOffset? DataCutoffAt = null);
+public sealed record UnlockAssessmentDimensionRequest([Required, MaxLength(500)] string Reason);
 public sealed record ChangeAssessmentBatchStatusRequest(ComprehensiveAssessmentBatchStatus Status);
 public sealed record PublicationRequest([MaxLength(500)] string? Note, bool Force = false);
 public sealed record ComprehensiveAssessmentDeclarationRequest(
