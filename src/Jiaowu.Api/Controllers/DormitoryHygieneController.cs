@@ -209,22 +209,26 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
 
     [HttpGet("batches/{id:guid}/export.xlsx")]
     [Authorize(Roles = Viewers)]
-    public async Task<IActionResult> Export(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Export(Guid id, CancellationToken ct,
+        Guid? buildingId = null, int? floor = null)
     {
         var batch = await db.DormitoryHygieneBatches.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (batch is null) return NotFound();
         var rooms = ApplyRoomScope(db.DormitoryRooms.AsNoTracking());
-        var data = await (from score in db.DormitoryHygieneScores.AsNoTracking()
-                          join room in rooms on score.DormitoryRoomId equals room.Id
-                          where score.DormitoryHygieneBatchId == id
-                          orderby room.DormitoryBuilding!.Code, room.RoomNumber
-                          select new
-                          {
-                              BuildingName = room.DormitoryBuilding!.Name, room.RoomNumber, room.Floor,
-                              score.FloorScore, score.BeddingScore, score.BelongingsScore,
-                              score.FacilitiesScore, score.SafetyScore, score.TotalScore,
-                               score.Grade, score.IsViolation, score.Issues, score.Notes
-                          }).ToListAsync(ct);
+        var query = from score in db.DormitoryHygieneScores.AsNoTracking()
+                    join room in rooms on score.DormitoryRoomId equals room.Id
+                    where score.DormitoryHygieneBatchId == id
+                    select new { score, room };
+        if (buildingId.HasValue) query = query.Where(x => x.room.DormitoryBuildingId == buildingId.Value);
+        if (floor.HasValue) query = query.Where(x => x.room.Floor == floor.Value);
+        var data = await query.OrderBy(x => x.room.DormitoryBuilding!.Code).ThenBy(x => x.room.RoomNumber)
+            .Select(x => new
+            {
+                BuildingName = x.room.DormitoryBuilding!.Name, x.room.RoomNumber, x.room.Floor,
+                x.score.FloorScore, x.score.BeddingScore, x.score.BelongingsScore,
+                x.score.FacilitiesScore, x.score.SafetyScore, x.score.TotalScore,
+                x.score.Grade, x.score.IsViolation, x.score.Issues, x.score.Notes
+            }).ToListAsync(ct);
         string[] headers = ["宿舍楼", "房间号", "楼层", .. ImportHeaders.Skip(2), "总分", "等级"];
         var rows = data.Select(x => (IReadOnlyList<object?>)
             [x.BuildingName, x.RoomNumber, x.Floor, x.FloorScore, x.BeddingScore, x.BelongingsScore,

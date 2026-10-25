@@ -55,7 +55,11 @@ async function downloadTemplate() {
   catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
 async function exportWallets() {
-  try { await downloadApiFile('/campus-registrations/wallets/export.xlsx', '学生余额.xlsx') }
+  try {
+    await downloadApiFile('/campus-registrations/wallets/export.xlsx', '学生余额.xlsx', {
+      params: { keyword: keyword.value || undefined, ...filters.value },
+    })
+  }
   catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
 async function importFile(event: Event) {

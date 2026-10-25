@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Domain.System;
@@ -656,12 +657,14 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
     [HttpGet("applications")]
     [Authorize(Roles = Viewers)]
     public async Task<ActionResult> GetApplications(DormitoryApplicationStatus? status = null,
-        DormitoryApplicationType? type = null, CancellationToken ct = default)
+        DormitoryApplicationType? type = null, int? page = null, int? pageSize = null,
+        CancellationToken ct = default)
     {
         var source = ApplyApplicationScope(db.DormitoryApplications.AsNoTracking());
         if (status.HasValue) source = source.Where(x => x.Status == status.Value);
         if (type.HasValue) source = source.Where(x => x.Type == type.Value);
-        var items = await source.OrderByDescending(x => x.SubmittedAt).Take(500).Select(x => new
+        var ordered = source.OrderByDescending(x => x.SubmittedAt).ThenByDescending(x => x.Id);
+        var projection = ordered.Select(x => new
         {
             x.Id, x.Type, x.Status, x.Reason, x.SubmittedAt, x.StudentId,
             x.Student!.StudentNumber, StudentName = x.Student.Name,
@@ -671,8 +674,15 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
             PreferredBuildingName = x.PreferredBuilding != null ? x.PreferredBuilding.Name : null,
             PreferredRoomNumber = x.PreferredRoom != null ? x.PreferredRoom.RoomNumber : null,
             x.CounselorComment, x.CounselorReviewedAt, x.FinalComment, x.FinalReviewedAt, x.TargetBedId
-        }).ToListAsync(ct);
-        return Ok(items);
+        });
+        if (!page.HasValue && !pageSize.HasValue) return Ok(await projection.ToListAsync(ct));
+        var normalizedPage = Math.Max(1, page ?? 1);
+        var normalizedPageSize = Math.Clamp(pageSize ?? 20, 1, 100);
+        var total = await source.CountAsync(ct);
+        var items = await projection.Skip((normalizedPage - 1) * normalizedPageSize)
+            .Take(normalizedPageSize).ToListAsync(ct);
+        return Ok(new PagedResult<object>(items.Cast<object>().ToList(), total,
+            normalizedPage, normalizedPageSize));
     }
 
     [HttpGet("applications/mine")]

@@ -3,6 +3,8 @@ using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
+using Jiaowu.Api.Infrastructure.Excel;
+using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -141,6 +143,11 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
     public async Task<ActionResult<CursorPagedResult<WarningRecordListItem>>> GetRecords(
         Guid? academicTermId,
         WarningType? type,
+        string? keyword = null,
+        int? grade = null,
+        Guid? collegeId = null,
+        Guid? majorId = null,
+        Guid? administrativeClassId = null,
         string? cursor = null,
         int pageSize = 20,
         CancellationToken ct = default)
@@ -150,24 +157,18 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
         if (!CursorToken.TryDecode<WarningCursor>(cursor, out var after))
             return BadRequest("预警记录游标无效。");
 
-        var q = db.WarningRecords.AsNoTracking().AsQueryable();
-        if (scope.Current.Scope == DataScope.College)
-        {
-            q = q.Where(x =>
-                x.Student!.AdministrativeClass!.Major!.CollegeId ==
-                scope.Current.RestrictedCollegeId);
-        }
-        else if (scope.Current.Scope == DataScope.Class)
-        {
-            q = q.Where(x =>
-                x.Student!.AdministrativeClass!.CounselorUserId == scope.Current.UserId);
-        }
-        else if (scope.Current.Scope != DataScope.All)
-        {
-            q = q.Where(_ => false);
-        }
+        var q = ScopedWarningRecords();
         if (academicTermId.HasValue) q = q.Where(x => x.AcademicTermId == academicTermId);
         if (type.HasValue) q = q.Where(x => x.Type == type);
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var term = keyword.Trim();
+            q = q.Where(x => x.Student!.StudentNumber.Contains(term) || x.Student.Name.Contains(term));
+        }
+        if (grade.HasValue) q = q.Where(x => x.Student!.AdministrativeClass!.Grade == grade.Value);
+        if (collegeId.HasValue) q = q.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == collegeId.Value);
+        if (majorId.HasValue) q = q.Where(x => x.Student!.AdministrativeClass!.MajorId == majorId.Value);
+        if (administrativeClassId.HasValue) q = q.Where(x => x.Student!.AdministrativeClassId == administrativeClassId.Value);
 
         if (after is not null)
         {
@@ -183,6 +184,9 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
                 x.StudentId,
                 x.Student!.Name,
                 x.Student.StudentNumber,
+                x.Student.AdministrativeClass!.Grade,
+                x.Student.AdministrativeClass.Major!.College!.Name,
+                x.Student.AdministrativeClass.Major.Name,
                 x.Student.AdministrativeClass!.Name,
                 (int)x.Type,
                 (int)x.Status,
@@ -202,6 +206,67 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
                 : null,
             hasMore,
             pageSize));
+    }
+
+    [HttpGet("records/filter-options")]
+    [Authorize(Roles = Managers + "," + SystemRoles.Counselor)]
+    public async Task<ActionResult> GetRecordFilterOptions(Guid? academicTermId, CancellationToken ct)
+    {
+        var records = ScopedWarningRecords();
+        if (academicTermId.HasValue) records = records.Where(x => x.AcademicTermId == academicTermId.Value);
+        var students = records.Select(x => x.Student!).Distinct();
+        return Ok(new
+        {
+            Grades = await students.Select(x => x.AdministrativeClass!.Grade).Distinct().OrderByDescending(x => x).ToListAsync(ct),
+            Colleges = await students.Select(x => new { Id = x.AdministrativeClass!.Major!.CollegeId, x.AdministrativeClass.Major.College!.Name }).Distinct().OrderBy(x => x.Name).ToListAsync(ct),
+            Majors = await students.Select(x => new { Id = x.AdministrativeClass!.MajorId, x.AdministrativeClass.Major!.Name, x.AdministrativeClass.Major.CollegeId }).Distinct().OrderBy(x => x.Name).ToListAsync(ct),
+            Classes = await students.Select(x => new { Id = x.AdministrativeClassId, x.AdministrativeClass!.Name, x.AdministrativeClass.Grade, x.AdministrativeClass.MajorId }).Distinct().OrderByDescending(x => x.Grade).ThenBy(x => x.Name).ToListAsync(ct)
+        });
+    }
+
+    [HttpGet("records/export.xlsx")]
+    [Authorize(Roles = Managers + "," + SystemRoles.Counselor)]
+    public async Task<ActionResult> ExportRecords(
+        Guid? academicTermId, WarningType? type, string? keyword = null, int? grade = null,
+        Guid? collegeId = null, Guid? majorId = null, Guid? administrativeClassId = null,
+        CancellationToken ct = default)
+    {
+        var query = ScopedWarningRecords();
+        if (academicTermId.HasValue) query = query.Where(x => x.AcademicTermId == academicTermId.Value);
+        if (type.HasValue) query = query.Where(x => x.Type == type.Value);
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var term = keyword.Trim();
+            query = query.Where(x => x.Student!.StudentNumber.Contains(term) || x.Student.Name.Contains(term));
+        }
+        if (grade.HasValue) query = query.Where(x => x.Student!.AdministrativeClass!.Grade == grade.Value);
+        if (collegeId.HasValue) query = query.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == collegeId.Value);
+        if (majorId.HasValue) query = query.Where(x => x.Student!.AdministrativeClass!.MajorId == majorId.Value);
+        if (administrativeClassId.HasValue) query = query.Where(x => x.Student!.AdministrativeClassId == administrativeClassId.Value);
+        var data = await query.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).Select(x => new
+        {
+            x.Student!.StudentNumber, x.Student.Name, Grade = x.Student.AdministrativeClass!.Grade,
+            College = x.Student.AdministrativeClass.Major!.College!.Name,
+            Major = x.Student.AdministrativeClass.Major.Name, Class = x.Student.AdministrativeClass.Name,
+            x.Type, x.Status, x.TriggerValue, x.Detail, x.AcknowledgedAt, x.AcknowledgeComment, x.CreatedAt
+        }).ToListAsync(ct);
+        var rows = data.Select(x => (IReadOnlyList<object?>)
+            [x.StudentNumber, x.Name, x.Grade, x.College, x.Major, x.Class, x.Type.ToString(),
+             x.Status.ToString(), x.TriggerValue, x.Detail, x.AcknowledgedAt, x.AcknowledgeComment, x.CreatedAt]).ToList();
+        var bytes = ExcelWorkbookHelper.Create("学业预警记录",
+            ["学号", "姓名", "年级", "学院", "专业", "行政班", "预警类型", "状态", "触发值", "详情", "确认时间", "确认备注", "生成时间"],
+            rows, ["导出内容按当前筛选和账号数据权限生成，不受页面游标分页影响。"]);
+        return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Export("学业预警记录", ".xlsx"));
+    }
+
+    private IQueryable<WarningRecord> ScopedWarningRecords()
+    {
+        var query = db.WarningRecords.AsNoTracking().AsQueryable();
+        if (scope.Current.Scope == DataScope.College)
+            return query.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == scope.Current.RestrictedCollegeId);
+        if (scope.Current.Scope == DataScope.Class)
+            return query.Where(x => x.Student!.AdministrativeClass!.CounselorUserId == scope.Current.UserId);
+        return scope.Current.Scope == DataScope.All ? query : query.Where(_ => false);
     }
 
     private sealed record WarningCursor(DateTime CreatedAt, Guid Id);
@@ -254,7 +319,9 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
     // ═══════════ Confidential risk disposition ═══════════
     [HttpGet("risk-cases")]
     [Authorize(Roles = Managers + "," + SystemRoles.Counselor)]
-    public async Task<ActionResult> GetRiskCases(bool mineOnly = false, CancellationToken ct = default)
+    public async Task<ActionResult> GetRiskCases(
+        bool mineOnly = false, int? page = null, int? pageSize = null,
+        CancellationToken ct = default)
     {
         var current = scope.Current;
         var q = db.AcademicRiskCases.AsNoTracking();
@@ -263,12 +330,18 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
         else if (mineOnly)
             q = q.Where(x => x.AssignedCounselorUserId == current.UserId);
 
-        return Ok(await q.OrderBy(x => x.Status).ThenBy(x => x.FollowUpDueDate)
-            .Select(x => new AcademicRiskCaseListItem(x.Id, x.WarningRecordId, x.StudentId,
+        var ordered = q.OrderBy(x => x.Status).ThenBy(x => x.FollowUpDueDate).ThenBy(x => x.Id);
+        var projection = ordered.Select(x => new AcademicRiskCaseListItem(x.Id, x.WarningRecordId, x.StudentId,
                 x.Student!.Name, x.Student.StudentNumber, x.Student.AdministrativeClass!.Name,
                 (int)x.WarningRecord!.Type, (int)x.Status, x.FollowUpDueDate, x.ReviewDate,
-                x.TaskCompletedAt, x.AssignedCounselorUser!.DisplayName, x.CreatedAt))
-            .ToListAsync(ct));
+                x.TaskCompletedAt, x.AssignedCounselorUser!.DisplayName, x.CreatedAt));
+        if (!page.HasValue && !pageSize.HasValue) return Ok(await projection.ToListAsync(ct));
+        var normalizedPage = Math.Max(1, page ?? 1);
+        var normalizedPageSize = Math.Clamp(pageSize ?? 20, 1, 100);
+        var total = await q.CountAsync(ct);
+        var items = await projection.Skip((normalizedPage - 1) * normalizedPageSize)
+            .Take(normalizedPageSize).ToListAsync(ct);
+        return Ok(new PagedResult<AcademicRiskCaseListItem>(items, total, normalizedPage, normalizedPageSize));
     }
 
     [HttpGet("risk-cases/{id:guid}")]
@@ -415,6 +488,9 @@ public sealed record WarningRecordListItem(
     Guid StudentId,
     string StudentName,
     string StudentNumber,
+    int Grade,
+    string CollegeName,
+    string MajorName,
     string ClassName,
     int Type,
     int Status,

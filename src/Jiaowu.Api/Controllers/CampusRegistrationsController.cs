@@ -216,11 +216,29 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
 
     [HttpGet("wallets/export.xlsx")]
     [Authorize(Roles = Managers)]
-    public async Task<ActionResult> ExportWallets(CancellationToken ct)
+    public async Task<ActionResult> ExportWallets(
+        [FromQuery] string? keyword,
+        [FromQuery] int? grade,
+        [FromQuery] Guid? collegeId,
+        [FromQuery] Guid? majorId,
+        [FromQuery] Guid? administrativeClassId,
+        CancellationToken ct)
     {
         var students = db.Students.AsNoTracking().AsQueryable();
-        if (scope.Current.RestrictedCollegeId is { } collegeId)
-            students = students.Where(x => x.AdministrativeClass!.Major!.CollegeId == collegeId);
+        if (scope.Current.RestrictedCollegeId is { } restrictedCollegeId)
+        {
+            if (collegeId.HasValue && collegeId != restrictedCollegeId) return Forbid();
+            collegeId = restrictedCollegeId;
+        }
+        if (collegeId.HasValue) students = students.Where(x => x.AdministrativeClass!.Major!.CollegeId == collegeId);
+        if (majorId.HasValue) students = students.Where(x => x.AdministrativeClass!.MajorId == majorId);
+        if (administrativeClassId.HasValue) students = students.Where(x => x.AdministrativeClassId == administrativeClassId);
+        if (grade.HasValue) students = students.Where(x => x.AdministrativeClass!.Grade == grade);
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var term = keyword.Trim();
+            students = students.Where(x => x.StudentNumber.Contains(term) || x.Name.Contains(term));
+        }
         var rows = await students.OrderBy(x => x.StudentNumber).Select(x => new { x.StudentNumber, x.Name, CollegeName = x.AdministrativeClass!.Major!.College!.Name, MajorName = x.AdministrativeClass.Major.Name, ClassName = x.AdministrativeClass.Name, Balance = db.CampusWalletAccounts.Where(a => a.StudentId == x.Id).Select(a => (decimal?)a.Balance).FirstOrDefault() ?? 0m }).ToListAsync(ct);
         return File(ExcelWorkbookHelper.Create("学生余额", ["学号", "姓名", "学院", "专业", "行政班", "当前余额"], rows.Select(x => (IReadOnlyList<object?>)[x.StudentNumber, x.Name, x.CollegeName, x.MajorName, x.ClassName, x.Balance])), ExcelWorkbookHelper.ContentType, DownloadFileName.Export("学生余额", ".xlsx"));
     }
@@ -296,9 +314,15 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
 
     [HttpGet("applications/export.xlsx")]
     [Authorize(Roles = Managers)]
-    public async Task<ActionResult> ExportApplications([FromQuery] Guid? projectId, CancellationToken ct)
+    public async Task<ActionResult> ExportApplications(
+        [FromQuery] Guid? projectId,
+        [FromQuery] CampusRegistrationApplicationStatus? status,
+        CancellationToken ct)
     {
-        var rows = await ScopedApplications().AsNoTracking().Where(x => !projectId.HasValue || x.ProjectId == projectId).OrderByDescending(x => x.CreatedAt)
+        var source = ScopedApplications().AsNoTracking();
+        if (projectId.HasValue) source = source.Where(x => x.ProjectId == projectId);
+        if (status.HasValue) source = source.Where(x => x.Status == status);
+        var rows = await source.OrderByDescending(x => x.CreatedAt)
             .Select(x => new { x.Project!.Code, ProjectName = x.Project.Name, x.Student!.StudentNumber, StudentName = x.Student.Name, Status = x.Status.ToString(), x.CreatedAt, Amount = x.PaymentOrder == null ? 0m : x.PaymentOrder.Amount, PaymentStatus = x.PaymentOrder == null ? "—" : x.PaymentOrder.Status.ToString(), x.ReviewComment }).ToListAsync(ct);
         var content = ExcelWorkbookHelper.Create("校园报名与缴费", ["项目编码", "项目名称", "学号", "姓名", "报名状态", "提交时间", "应收金额", "支付状态", "审核意见"], rows.Select(x => (IReadOnlyList<object?>)[x.Code, x.ProjectName, x.StudentNumber, x.StudentName, x.Status, x.CreatedAt, x.Amount, x.PaymentStatus, x.ReviewComment]).ToList());
         return File(content, ExcelWorkbookHelper.ContentType, DownloadFileName.Export("校园报名与缴费", ".xlsx"));

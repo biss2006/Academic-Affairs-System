@@ -101,6 +101,10 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
         string? keyword = null,
         PhysicalTestRecordStatus? status = null,
         PhysicalTestGrade? grade = null,
+        int? studentGrade = null,
+        Guid? collegeId = null,
+        Guid? majorId = null,
+        Guid? administrativeClassId = null,
         bool attentionOnly = false,
         string? cursor = null,
         int pageSize = 30,
@@ -145,6 +149,10 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
         if (status.HasValue) source = source.Where(x => x.record.Status == status.Value);
         if (grade.HasValue)
             source = source.Where(x => x.record.Status == PhysicalTestRecordStatus.Normal && x.record.Grade == grade.Value);
+        if (studentGrade.HasValue) source = source.Where(x => x.student.AdministrativeClass!.Grade == studentGrade.Value);
+        if (collegeId.HasValue) source = source.Where(x => x.student.AdministrativeClass!.Major!.CollegeId == collegeId.Value);
+        if (majorId.HasValue) source = source.Where(x => x.student.AdministrativeClass!.MajorId == majorId.Value);
+        if (administrativeClassId.HasValue) source = source.Where(x => x.student.AdministrativeClassId == administrativeClassId.Value);
         if (attentionOnly)
             source = source.Where(x => x.record.Status != PhysicalTestRecordStatus.Normal || x.record.Grade == PhysicalTestGrade.Fail);
         var total = await source.CountAsync(ct);
@@ -191,6 +199,70 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
                 hasMore && last is not null ? CursorToken.Encode(new PhysicalTestRecordCursor(last.StudentNumber, last.Id)) : null,
                 hasMore, pageSize, total)
         });
+    }
+
+    [HttpGet("batches/{id:guid}/record-filter-options")]
+    [Authorize(Roles = Managers)]
+    public async Task<ActionResult> GetRecordFilterOptions(Guid id, CancellationToken ct)
+    {
+        if (!await db.PhysicalTestBatches.AsNoTracking().AnyAsync(x => x.Id == id, ct)) return NotFound();
+        var students = ApplyStudentScope(db.Students.AsNoTracking())
+            .Where(student => db.PhysicalTestRecords.Any(record => record.PhysicalTestBatchId == id && record.StudentId == student.Id));
+        return Ok(new
+        {
+            Grades = await students.Select(x => x.AdministrativeClass!.Grade).Distinct().OrderByDescending(x => x).ToListAsync(ct),
+            Colleges = await students.Select(x => new { Id = x.AdministrativeClass!.Major!.CollegeId, x.AdministrativeClass.Major.College!.Name }).Distinct().OrderBy(x => x.Name).ToListAsync(ct),
+            Majors = await students.Select(x => new { Id = x.AdministrativeClass!.MajorId, x.AdministrativeClass.Major!.Name, x.AdministrativeClass.Major.CollegeId }).Distinct().OrderBy(x => x.Name).ToListAsync(ct),
+            Classes = await students.Select(x => new { Id = x.AdministrativeClassId, x.AdministrativeClass!.Name, x.AdministrativeClass.Grade, x.AdministrativeClass.MajorId }).Distinct().OrderByDescending(x => x.Grade).ThenBy(x => x.Name).ToListAsync(ct)
+        });
+    }
+
+    [HttpGet("batches/{id:guid}/export.xlsx")]
+    [Authorize(Roles = Managers)]
+    public async Task<ActionResult> ExportRecords(
+        Guid id, string? keyword = null, PhysicalTestRecordStatus? status = null,
+        PhysicalTestGrade? grade = null, int? studentGrade = null, Guid? collegeId = null,
+        Guid? majorId = null, Guid? administrativeClassId = null, bool attentionOnly = false,
+        CancellationToken ct = default)
+    {
+        var batch = await db.PhysicalTestBatches.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (batch is null) return NotFound();
+        var students = ApplyStudentScope(db.Students.AsNoTracking());
+        var source = from record in db.PhysicalTestRecords.AsNoTracking()
+                     join student in students on record.StudentId equals student.Id
+                     where record.PhysicalTestBatchId == id
+                     select new { record, student };
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var term = keyword.Trim();
+            source = source.Where(x => x.student.StudentNumber.Contains(term) || x.student.Name.Contains(term));
+        }
+        if (status.HasValue) source = source.Where(x => x.record.Status == status.Value);
+        if (grade.HasValue) source = source.Where(x => x.record.Status == PhysicalTestRecordStatus.Normal && x.record.Grade == grade.Value);
+        if (studentGrade.HasValue) source = source.Where(x => x.student.AdministrativeClass!.Grade == studentGrade.Value);
+        if (collegeId.HasValue) source = source.Where(x => x.student.AdministrativeClass!.Major!.CollegeId == collegeId.Value);
+        if (majorId.HasValue) source = source.Where(x => x.student.AdministrativeClass!.MajorId == majorId.Value);
+        if (administrativeClassId.HasValue) source = source.Where(x => x.student.AdministrativeClassId == administrativeClassId.Value);
+        if (attentionOnly) source = source.Where(x => x.record.Status != PhysicalTestRecordStatus.Normal || x.record.Grade == PhysicalTestGrade.Fail);
+        var data = await source.OrderBy(x => x.student.StudentNumber).Select(x => new
+        {
+            x.student.StudentNumber, x.student.Name,
+            College = x.student.AdministrativeClass!.Major!.College!.Name,
+            Major = x.student.AdministrativeClass.Major.Name,
+            Class = x.student.AdministrativeClass.Name,
+            StudentGrade = x.student.AdministrativeClass.Grade,
+            x.record.GradeLevel, x.record.Status, x.record.StandardScore, x.record.BonusScore,
+            x.record.TotalScore, x.record.Grade, x.record.SpecialReason, x.record.Notes
+        }).ToListAsync(ct);
+        var rows = data.Select(x => (IReadOnlyList<object?>)
+            [x.StudentNumber, x.Name, x.StudentGrade, x.College, x.Major, x.Class, x.GradeLevel,
+             x.Status.ToString(), x.StandardScore, x.BonusScore, x.TotalScore, x.Grade?.ToString(),
+             x.SpecialReason, x.Notes]).ToList();
+        var bytes = ExcelWorkbookHelper.Create("体测成绩",
+            ["学号", "姓名", "年级", "学院", "专业", "行政班", "大学年级", "体测状态", "标准分", "附加分", "综合成绩", "成绩等级", "特殊原因", "备注"],
+            rows, ["导出内容按当前筛选和账号数据权限生成，不受页面游标分页影响。"]);
+        return File(bytes, ExcelWorkbookHelper.ContentType,
+            DownloadFileName.Export("体测成绩", ".xlsx", batch.AcademicYear, batch.Name));
     }
 
     [HttpGet("students/lookup")]

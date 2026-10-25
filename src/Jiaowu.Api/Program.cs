@@ -720,7 +720,8 @@ builder.Services.AddCors(options =>
         {
             policy.WithOrigins(origins)
                 .AllowAnyHeader()
-                .AllowAnyMethod();
+                .AllowAnyMethod()
+                .WithExposedHeaders("Content-Disposition");
         }
     });
 });

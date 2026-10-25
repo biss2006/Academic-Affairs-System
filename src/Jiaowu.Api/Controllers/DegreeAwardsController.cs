@@ -74,6 +74,8 @@ public sealed class DegreeAwardsController(
         [FromQuery] int pageSize = 20,
         [FromQuery] string? keyword = null,
         [FromQuery] DegreeAwardConclusion? conclusion = null,
+        [FromQuery] int? grade = null,
+        [FromQuery] Guid? collegeId = null,
         [FromQuery] Guid? majorId = null,
         [FromQuery] Guid? administrativeClassId = null,
         CancellationToken token = default)
@@ -84,12 +86,16 @@ public sealed class DegreeAwardsController(
         var batch = await db.DegreeAwardBatches.AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == id, token);
         if (batch is null) return NotFound();
-        var collegeId = RestrictedCollegeId();
+        var restrictedCollegeId = RestrictedCollegeId();
         var source = db.DegreeAwardResults.AsNoTracking()
             .Where(x => x.DegreeAwardBatchId == id);
-        if (collegeId.HasValue)
+        if (restrictedCollegeId.HasValue)
             source = source.Where(x =>
-                x.Student!.AdministrativeClass!.Major!.CollegeId == collegeId);
+                x.Student!.AdministrativeClass!.Major!.CollegeId == restrictedCollegeId);
+        if (grade.HasValue)
+            source = source.Where(x => x.Student!.AdministrativeClass!.Grade == grade);
+        if (collegeId.HasValue)
+            source = source.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == collegeId);
         if (majorId.HasValue)
             source = source.Where(x => x.Student!.AdministrativeClass!.MajorId == majorId);
         if (administrativeClassId.HasValue)
@@ -377,6 +383,8 @@ public sealed class DegreeAwardsController(
         Guid id,
         [FromQuery] string? keyword,
         [FromQuery] DegreeAwardConclusion? conclusion,
+        [FromQuery] int? grade,
+        [FromQuery] Guid? collegeId,
         [FromQuery] Guid? majorId,
         [FromQuery] Guid? administrativeClassId,
         CancellationToken token)
@@ -384,7 +392,9 @@ public sealed class DegreeAwardsController(
         var batch = await db.DegreeAwardBatches.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, token);
         if (batch is null) return NotFound();
         var results = db.DegreeAwardResults.AsNoTracking().Where(x => x.DegreeAwardBatchId == id);
-        var collegeId = RestrictedCollegeId();
+        var restrictedCollegeId = RestrictedCollegeId();
+        if (restrictedCollegeId.HasValue) results = results.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == restrictedCollegeId);
+        if (grade.HasValue) results = results.Where(x => x.Student!.AdministrativeClass!.Grade == grade);
         if (collegeId.HasValue) results = results.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == collegeId);
         if (majorId.HasValue) results = results.Where(x => x.Student!.AdministrativeClass!.MajorId == majorId);
         if (administrativeClassId.HasValue) results = results.Where(x => x.Student!.AdministrativeClassId == administrativeClassId);

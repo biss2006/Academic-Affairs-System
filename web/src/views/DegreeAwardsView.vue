@@ -18,10 +18,19 @@ const reviewDialog = ref(false)
 const reviewTarget = ref<any | null>(null)
 const keyword = ref('')
 const conclusionFilter = ref('')
+const grade = ref<number>()
+const collegeId = ref('')
 const majorId = ref('')
 const administrativeClassId = ref('')
+const colleges = ref<any[]>([])
 const majors = ref<any[]>([])
 const classes = ref<any[]>([])
+const grades = computed(() => [...new Set(classes.value.map((item: any) => item.grade))].sort((a, b) => b - a))
+const filteredMajors = computed(() => majors.value.filter((item: any) => !collegeId.value || item.collegeId === collegeId.value))
+const filteredClasses = computed(() => classes.value.filter((item: any) =>
+  (!grade.value || item.grade === grade.value) &&
+  (!collegeId.value || filteredMajors.value.some((major: any) => major.id === item.majorId)) &&
+  (!majorId.value || item.majorId === majorId.value)))
 const resultPage = ref(1)
 const resultCursors = ref<string[]>([])
 const nextResultCursor = ref<string>()
@@ -58,10 +67,10 @@ async function load() {
       myResult.value = (await http.get('/degree-awards/my-result')).data
       return
     }
-    const [batchResponse, majorResponse, classResponse] = await Promise.all([
-      http.get('/degree-awards/batches'), http.get('/base-data/majors'), http.get('/base-data/classes'),
+    const [batchResponse, collegeResponse, majorResponse, classResponse] = await Promise.all([
+      http.get('/degree-awards/batches'), http.get('/base-data/colleges'), http.get('/base-data/majors'), http.get('/base-data/classes'),
     ])
-    batches.value = batchResponse.data; majors.value = majorResponse.data; classes.value = classResponse.data
+    batches.value = batchResponse.data; colleges.value = collegeResponse.data; majors.value = majorResponse.data; classes.value = classResponse.data
     const batch = batches.value.find((x) => x.id === selected.value?.id) ?? batches.value[0]
     if (batch) await selectBatch(batch.id)
     else selected.value = null
@@ -88,6 +97,8 @@ async function loadBatch(id = selected.value?.id) {
         pageSize: resultPageSize,
         keyword: keyword.value.trim() || undefined,
         conclusion: conclusionFilter.value || undefined,
+        grade: grade.value || undefined,
+        collegeId: collegeId.value || undefined,
         majorId: majorId.value || undefined,
         administrativeClassId: administrativeClassId.value || undefined,
       },
@@ -103,7 +114,9 @@ async function loadBatch(id = selected.value?.id) {
     if (requestId === resultRequestId.value) loading.value = false
   }
 }
-async function exportRows() { try { await downloadApiFile(`/degree-awards/batches/${selected.value.id}/export.xlsx`, '学位授予审核.xlsx', { params: { keyword: keyword.value.trim() || undefined, conclusion: conclusionFilter.value || undefined, majorId: majorId.value || undefined, administrativeClassId: administrativeClassId.value || undefined } }); ElMessage.success('已导出当前筛选范围的全部记录。') } catch (error) { ElMessage.error(apiErrorMessage(error)) } }
+async function exportRows() { try { await downloadApiFile(`/degree-awards/batches/${selected.value.id}/export.xlsx`, '学位授予审核.xlsx', { params: { keyword: keyword.value.trim() || undefined, conclusion: conclusionFilter.value || undefined, grade: grade.value || undefined, collegeId: collegeId.value || undefined, majorId: majorId.value || undefined, administrativeClassId: administrativeClassId.value || undefined } }); ElMessage.success('已导出当前筛选范围的全部记录。') } catch (error) { ElMessage.error(apiErrorMessage(error)) } }
+function onCollegeChange() { majorId.value = ''; administrativeClassId.value = '' }
+function onMajorChange() { administrativeClassId.value = '' }
 async function removeBatch() { try { await ElMessageBox.confirm(`删除草稿批次“${selected.value.name}”及其审核结果？此操作不可恢复。`, '删除授予批次', { type: 'warning', confirmButtonText: '删除' }); await http.delete(`/degree-awards/batches/${selected.value.id}`); ElMessage.success('草稿批次已删除。'); await load() } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) } }
 
 async function nextResultPage() { if (nextResultCursor.value && !loading.value) { resultCursors.value.push(nextResultCursor.value); resultPage.value++; await loadBatch() } }
@@ -164,7 +177,7 @@ async function publish() {
   }
 }
 
-watch([keyword, conclusionFilter, majorId, administrativeClassId], () => {
+watch([keyword, conclusionFilter, grade, collegeId, majorId, administrativeClassId], () => {
   resultPage.value = 1
   resultCursors.value = []
   nextResultCursor.value = undefined
@@ -227,8 +240,10 @@ onMounted(load)
         <div class="graduation-filter">
           <el-input v-model="keyword" clearable placeholder="搜索学号、姓名、专业或班级" />
           <el-select v-model="conclusionFilter" clearable placeholder="全部结论"><el-option label="建议授予" value="Granted" /><el-option label="暂不授予" value="NotGranted" /></el-select>
-          <el-select v-model="majorId" clearable filterable placeholder="全部专业"><el-option v-for="item in majors" :key="item.id" :label="item.name" :value="item.id" /></el-select>
-          <el-select v-model="administrativeClassId" clearable filterable placeholder="全部班级"><el-option v-for="item in classes.filter((x: any) => !majorId || x.majorId === majorId)" :key="item.id" :label="`${item.majorName} · ${item.name}`" :value="item.id" /></el-select>
+          <el-select v-model="grade" clearable placeholder="全部年级"><el-option v-for="item in grades" :key="item" :label="`${item}级`" :value="item" /></el-select>
+          <el-select v-model="collegeId" clearable filterable placeholder="全部学院" @change="onCollegeChange"><el-option v-for="item in colleges" :key="item.id" :label="item.name" :value="item.id" /></el-select>
+          <el-select v-model="majorId" clearable filterable placeholder="全部专业" @change="onMajorChange"><el-option v-for="item in filteredMajors" :key="item.id" :label="item.name" :value="item.id" /></el-select>
+          <el-select v-model="administrativeClassId" clearable filterable placeholder="全部行政班"><el-option v-for="item in filteredClasses" :key="item.id" :label="`${item.majorName} · ${item.name}`" :value="item.id" /></el-select>
           <span>共 {{ resultTotal }} 条</span>
         </div>
         <div class="degree-result-list">

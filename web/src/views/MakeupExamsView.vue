@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { Plus, Promotion, Refresh, UserFilled, Setting, Search, MagicStick } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
+import { fetchAllPagedItems } from '../api/pagination'
 import { useAuthStore } from '../stores/auth'
 import { academicTermLabel, academicTermOptionClass, defaultAcademicTermId } from '../utils/academicTerms'
 
@@ -500,15 +501,15 @@ function stopPolling() {
 onMounted(async () => {
   try {
     if (isManager.value) {
-      const [termRes, roomRes, teacherRes, buildingRes] = await Promise.all([
+      const [termRes, roomRes, teacherItems, buildingRes] = await Promise.all([
         http.get('/base-data/terms'),
         http.get('/base-data/classrooms'),
-        http.get('/personnel/teachers', { params: { page: 1, pageSize: 200, teacherStatus: 'Active' } }),
+        fetchAllPagedItems('/personnel/teachers', { teacherStatus: 'Active' }),
         http.get('/base-data/buildings'),
       ])
       terms.value = termRes.data
       rooms.value = roomRes.data
-      teachers.value = teacherRes.data.items
+      teachers.value = teacherItems
       buildings.value = buildingRes.data
     }
     await load()

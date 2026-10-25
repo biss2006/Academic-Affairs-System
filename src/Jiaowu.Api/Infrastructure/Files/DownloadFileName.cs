@@ -27,11 +27,14 @@ public static class DownloadFileName
     {
         var segments = new List<string> { Clean(title) };
         segments.AddRange(parts.Select(Clean).Where(value => value.Length > 0));
-        if (includeTimestamp)
-            segments.Add(DateTime.Now.ToString("yyyyMMdd-HHmmss"));
-
+        var uniqueSuffix = includeTimestamp
+            ? $"{DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(8)):yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}"[..26].ToUpperInvariant()
+            : null;
         var name = string.Join('-', segments.Where(value => value.Length > 0));
-        if (name.Length > 180) name = name[..180].TrimEnd('.', ' ');
+        var suffixLength = uniqueSuffix is null ? 0 : uniqueSuffix.Length + 1;
+        var maximumBaseLength = Math.Max(1, 180 - suffixLength);
+        if (name.Length > maximumBaseLength) name = name[..maximumBaseLength].TrimEnd('.', ' ', '-');
+        if (uniqueSuffix is not null) name = $"{name}-{uniqueSuffix}";
         return $"{name}{NormalizeExtension(extension)}";
     }
 

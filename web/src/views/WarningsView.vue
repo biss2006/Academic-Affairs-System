@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Check, EditPen, Refresh, Search } from '@element-plus/icons-vue'
+import { Check, Download, EditPen, Refresh, Search } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
+import { downloadApiFile } from '../api/excel'
 import { useAuthStore } from '../stores/auth'
 import { academicTermLabel, academicTermOptionClass, defaultAcademicTermId } from '../utils/academicTerms'
 
@@ -18,15 +19,42 @@ const myRiskCases = ref<any[]>([])
 const loading = ref(false)
 const detecting = ref(false)
 const filterType = ref('')
+const recordKeyword = ref('')
+const recordGrade = ref<number>()
+const recordCollegeId = ref('')
+const recordMajorId = ref('')
+const recordClassId = ref('')
+const recordFilterOptions = ref<any>({ grades: [], colleges: [], majors: [], classes: [] })
 const recordsPage = ref(1)
 const recordsCursors = ref<string[]>([])
 const nextRecordsCursor = ref<string>()
 const recordsHasMore = ref(false)
 const recordsPageSize = 20
+const recordMajors = computed(() => recordFilterOptions.value.majors.filter((item: any) => !recordCollegeId.value || item.collegeId === recordCollegeId.value))
+const recordClasses = computed(() => recordFilterOptions.value.classes.filter((item: any) =>
+  (!recordGrade.value || item.grade === recordGrade.value) &&
+  (!recordMajorId.value ? !recordCollegeId.value || recordMajors.value.some((major: any) => major.id === item.majorId) : item.majorId === recordMajorId.value)))
 const riskCases = ref<any[]>([])
+const riskPage = ref(1)
+const riskPageSize = 20
+const riskTotal = ref(0)
 const riskDialogVisible = ref(false)
 const selectedRiskCase = ref<any>(null)
 const riskEntry = reactive({ type: 1, content: '', occurredAt: '' })
+
+function recordRequestParams(includePage = true) {
+  return {
+    academicTermId: termId.value || undefined,
+    type: filterType.value || undefined,
+    keyword: recordKeyword.value.trim() || undefined,
+    grade: recordGrade.value || undefined,
+    collegeId: recordCollegeId.value || undefined,
+    majorId: recordMajorId.value || undefined,
+    administrativeClassId: recordClassId.value || undefined,
+    cursor: includePage ? recordsCursors.value.at(-1) : undefined,
+    pageSize: includePage ? recordsPageSize : undefined,
+  }
+}
 
 const typeLabels: Record<number, string> = { 1: '不及格学分', 2: '低绩点', 3: '缺勤', 4: '延毕风险' }
 const statusLabels: Record<number, string> = { 1: '生效中', 2: '已确认', 3: '已处理', 4: '已忽略' }
@@ -79,24 +107,40 @@ async function load(resetRecordsPage = false) {
     }
     if (isWarningManager.value || isCounselor.value)
     {
-      const response = await http.get('/warnings/records', {
-        params: {
-          academicTermId: termId.value || undefined,
-          type: filterType.value || undefined,
-          cursor: recordsCursors.value.at(-1),
-          pageSize: recordsPageSize,
-        },
-      })
+      const [response, optionsResponse] = await Promise.all([
+        http.get('/warnings/records', { params: recordRequestParams() }),
+        http.get('/warnings/records/filter-options', { params: { academicTermId: termId.value || undefined } }),
+      ])
       records.value = response.data.items
       recordsHasMore.value = response.data.hasMore
       nextRecordsCursor.value = response.data.nextCursor
-      riskCases.value = (await http.get('/warnings/risk-cases', { params: { mineOnly: isCounselor.value } })).data
+      recordFilterOptions.value = optionsResponse.data
+      const riskResponse = await http.get('/warnings/risk-cases', { params: { mineOnly: isCounselor.value, page: riskPage.value, pageSize: riskPageSize } })
+      riskCases.value = riskResponse.data.items
+      riskTotal.value = riskResponse.data.total
     }
     if (isStudent.value) {
       myWarnings.value = (await http.get('/warnings/my-warnings')).data
       myRiskCases.value = (await http.get('/warnings/my-risk-cases')).data
     }
   } catch (e) { ElMessage.error(apiErrorMessage(e)) } finally { loading.value = false }
+}
+
+function onRecordCollegeChange() {
+  if (recordMajorId.value && !recordMajors.value.some((item: any) => item.id === recordMajorId.value)) recordMajorId.value = ''
+  if (recordClassId.value && !recordClasses.value.some((item: any) => item.id === recordClassId.value)) recordClassId.value = ''
+  load(true)
+}
+
+function onRecordMajorChange() {
+  if (recordClassId.value && !recordClasses.value.some((item: any) => item.id === recordClassId.value)) recordClassId.value = ''
+  load(true)
+}
+
+async function exportRecords() {
+  try {
+    await downloadApiFile('/warnings/records/export.xlsx', '学业预警记录.xlsx', { params: recordRequestParams(false) })
+  } catch (e) { ElMessage.error(apiErrorMessage(e)) }
 }
 
 async function nextRecordsPage() {
@@ -226,13 +270,20 @@ onMounted(async () => {
 
     <!-- Records -->
     <section v-if="isWarningManager || isCounselor" v-loading="loading" class="warn-records">
-      <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
         <h3 style="margin:0">预警记录</h3>
         <el-select v-model="filterType" clearable placeholder="全部类型" @change="load(true)" style="width:140px"><el-option v-for="(v,k) in typeLabels" :key="k" :label="v" :value="Number(k)" /></el-select>
+        <el-input v-model="recordKeyword" clearable placeholder="姓名 / 学号" :prefix-icon="Search" style="width:180px" @keyup.enter="load(true)" @clear="load(true)" />
+        <el-select v-model="recordGrade" clearable placeholder="全部年级" style="width:120px" @change="load(true)"><el-option v-for="item in recordFilterOptions.grades" :key="item" :label="`${item}级`" :value="item" /></el-select>
+        <el-select v-model="recordCollegeId" clearable filterable placeholder="全部学院" style="width:160px" @change="onRecordCollegeChange"><el-option v-for="item in recordFilterOptions.colleges" :key="item.id" :label="item.name" :value="item.id" /></el-select>
+        <el-select v-model="recordMajorId" clearable filterable placeholder="全部专业" style="width:160px" @change="onRecordMajorChange"><el-option v-for="item in recordMajors" :key="item.id" :label="item.name" :value="item.id" /></el-select>
+        <el-select v-model="recordClassId" clearable filterable placeholder="全部行政班" style="width:160px" @change="load(true)"><el-option v-for="item in recordClasses" :key="item.id" :label="item.name" :value="item.id" /></el-select>
+        <el-button type="primary" :icon="Search" @click="load(true)">查询</el-button>
+        <el-button :icon="Download" @click="exportRecords">导出当前筛选</el-button>
       </div>
       <el-table :data="records" size="small" v-if="records.length">
         <el-table-column label="学生" min-width="150"><template #default="{row}"><b>{{ row.studentName }}</b><span style="font-size:11px;color:var(--muted);margin-left:6px">{{ row.studentNumber }}</span></template></el-table-column>
-        <el-table-column label="班级" prop="className" width="120" />
+        <el-table-column label="组织信息" min-width="210"><template #default="{row}"><span>{{ row.className }}</span><p style="margin:0;font-size:11px;color:var(--muted)">{{ row.grade }}级 · {{ row.collegeName }} · {{ row.majorName }}</p></template></el-table-column>
         <el-table-column label="类型" width="100"><template #default="{row}"><el-tag size="small" :type="tagType(row.type)">{{ typeLabels[row.type] }}</el-tag></template></el-table-column>
         <el-table-column label="阈值/详情" min-width="200"><template #default="{row}"><span>{{ row.triggerValue }}</span><p style="margin:0;font-size:11px;color:var(--muted)">{{ row.detail }}</p></template></el-table-column>
         <el-table-column label="状态" width="100"><template #default="{row}"><el-tag size="small" :type="row.status===1?'danger':row.status===2?'success':'info'">{{ statusLabels[row.status] }}</el-tag></template></el-table-column>
@@ -255,6 +306,7 @@ onMounted(async () => {
         <el-table-column label="状态" width="110"><template #default="{row}">{{ ['','待跟进','跟进中','待复核','已结案'][row.status] }}</template></el-table-column>
         <el-table-column label="操作" width="110"><template #default="{row}"><el-button size="small" type="primary" :icon="EditPen" @click="openRiskCase(row)">处置</el-button></template></el-table-column>
       </el-table>
+      <el-pagination v-if="riskTotal > riskPageSize" v-model:current-page="riskPage" :page-size="riskPageSize" :total="riskTotal" layout="total, prev, pager, next" @current-change="load()" />
       <el-empty v-if="!riskCases.length" description="暂无需要跟进的风险任务" :image-size="70" />
     </section>
 

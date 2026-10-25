@@ -252,10 +252,14 @@ public sealed class TimetableManagementController(
     [HttpPost("display-links/export.xlsx")]
     public async Task<ActionResult> ExportDisplayLinks(VenueDisplayLinkExportRequest request, CancellationToken cancellationToken)
     {
-        var classroomIds = request.ClassroomIds.Distinct().Take(200).ToArray();
-        var buildingIds = request.BuildingIds.Distinct().Take(100).ToArray();
+        var classroomIds = request.ClassroomIds.Distinct().ToArray();
+        var buildingIds = request.BuildingIds.Distinct().ToArray();
         if (classroomIds.Length + buildingIds.Length == 0)
             return ValidationProblem("请至少选择一个教室或教学楼。", statusCode: StatusCodes.Status400BadRequest);
+        if (classroomIds.Length > 200)
+            return ValidationProblem("单次最多导出 200 个教室，请缩小选择范围后重试。", statusCode: StatusCodes.Status400BadRequest);
+        if (buildingIds.Length > 100)
+            return ValidationProblem("单次最多导出 100 个教学楼，请缩小选择范围后重试。", statusCode: StatusCodes.Status400BadRequest);
         var classrooms = await db.Classrooms.AsNoTracking().WhereIn(classroomIds, x => x.Id)
             .OrderBy(x => x.Building!.Name).ThenBy(x => x.Code)
             .Select(x => new object?[] { "教室当天课程", x.Building!.Name + " · " + x.Name, "/venue-display/classroom/" + x.Id })

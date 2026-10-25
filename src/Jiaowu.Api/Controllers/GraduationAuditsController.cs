@@ -74,6 +74,8 @@ public sealed class GraduationAuditsController(
         [FromQuery] int pageSize = 20,
         [FromQuery] string? keyword = null,
         [FromQuery] GraduationAuditConclusion? conclusion = null,
+        [FromQuery] int? grade = null,
+        [FromQuery] Guid? collegeId = null,
         [FromQuery] Guid? majorId = null,
         [FromQuery] Guid? administrativeClassId = null,
         CancellationToken token = default)
@@ -84,12 +86,16 @@ public sealed class GraduationAuditsController(
             .FirstOrDefaultAsync(x => x.Id == id, token);
         if (batch is null) return NotFound();
 
-        var collegeId = RestrictedCollegeId();
+        var restrictedCollegeId = RestrictedCollegeId();
         var results = db.GraduationAuditResults.AsNoTracking()
             .Where(x => x.GraduationAuditBatchId == id);
-        if (collegeId.HasValue)
+        if (restrictedCollegeId.HasValue)
             results = results.Where(x =>
-                x.Student!.AdministrativeClass!.Major!.CollegeId == collegeId);
+                x.Student!.AdministrativeClass!.Major!.CollegeId == restrictedCollegeId);
+        if (grade.HasValue)
+            results = results.Where(x => x.Student!.AdministrativeClass!.Grade == grade);
+        if (collegeId.HasValue)
+            results = results.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == collegeId);
         if (majorId.HasValue)
             results = results.Where(x => x.Student!.AdministrativeClass!.MajorId == majorId);
         if (administrativeClassId.HasValue)
@@ -409,6 +415,8 @@ public sealed class GraduationAuditsController(
         Guid id,
         [FromQuery] string? keyword,
         [FromQuery] GraduationAuditConclusion? conclusion,
+        [FromQuery] int? grade,
+        [FromQuery] Guid? collegeId,
         [FromQuery] Guid? majorId,
         [FromQuery] Guid? administrativeClassId,
         CancellationToken token)
@@ -418,9 +426,11 @@ public sealed class GraduationAuditsController(
         if (batch is null) return NotFound();
         var results = db.GraduationAuditResults.AsNoTracking()
             .Where(x => x.GraduationAuditBatchId == id);
-        var collegeId = RestrictedCollegeId();
-        if (collegeId.HasValue)
-            results = results.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == collegeId);
+        var restrictedCollegeId = RestrictedCollegeId();
+        if (restrictedCollegeId.HasValue)
+            results = results.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == restrictedCollegeId);
+        if (grade.HasValue) results = results.Where(x => x.Student!.AdministrativeClass!.Grade == grade);
+        if (collegeId.HasValue) results = results.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == collegeId);
         if (majorId.HasValue) results = results.Where(x => x.Student!.AdministrativeClass!.MajorId == majorId);
         if (administrativeClassId.HasValue) results = results.Where(x => x.Student!.AdministrativeClassId == administrativeClassId);
         var normalizedKeyword = keyword?.Trim();

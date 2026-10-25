@@ -97,7 +97,10 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
 
     [HttpGet("batches/{id:guid}")]
     [Authorize(Roles = Managers)]
-    public async Task<ActionResult> GetBatch(Guid id, string? cursor = null, int pageSize = 30, CancellationToken ct = default)
+    public async Task<ActionResult> GetBatch(
+        Guid id, string? keyword = null, int? grade = null, Guid? collegeId = null,
+        Guid? majorId = null, Guid? administrativeClassId = null,
+        string? cursor = null, int pageSize = 30, CancellationToken ct = default)
     {
         var batch = await db.OtherExamBatches.AsNoTracking().Where(x => x.Id == id)
             .Select(x => new { x.Id, x.ExamCode, x.Name, x.Organizer, x.ExamDate, x.MetricKind, x.MaxScore, x.LevelOptions, x.Status, x.PublicationCount, x.PublishedAt }).FirstOrDefaultAsync(ct);
@@ -105,6 +108,15 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
         pageSize = Math.Clamp(pageSize, 10, 100);
         if (!CursorToken.TryDecode<OtherExamResultCursor>(cursor, out var after)) return BadRequest("无效的游标。");
         var source = db.OtherExamResults.AsNoTracking().Where(x => x.OtherExamBatchId == id);
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var term = keyword.Trim();
+            source = source.Where(x => x.Student!.StudentNumber.Contains(term) || x.Student.Name.Contains(term));
+        }
+        if (grade.HasValue) source = source.Where(x => x.Student!.AdministrativeClass!.Grade == grade.Value);
+        if (collegeId.HasValue) source = source.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == collegeId.Value);
+        if (majorId.HasValue) source = source.Where(x => x.Student!.AdministrativeClass!.MajorId == majorId.Value);
+        if (administrativeClassId.HasValue) source = source.Where(x => x.Student!.AdministrativeClassId == administrativeClassId.Value);
         var total = await source.CountAsync(ct);
         if (after is not null)
         {
@@ -115,7 +127,7 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
             .OrderBy(x => x.Student!.StudentNumber)
             .ThenBy(x => x.Id)
             .Take(pageSize + 1)
-            .Select(x => new { x.Id, x.StudentId, StudentNumber = x.Student!.StudentNumber, StudentName = x.Student.Name, CollegeName = x.Student.AdministrativeClass!.Major!.College!.Name, ClassName = x.Student.AdministrativeClass.Name, x.AttemptNumber, x.Score, x.Level, x.IsPassed, x.Notes }).ToListAsync(ct);
+            .Select(x => new { x.Id, x.StudentId, StudentNumber = x.Student!.StudentNumber, StudentName = x.Student.Name, Grade = x.Student.AdministrativeClass!.Grade, CollegeName = x.Student.AdministrativeClass.Major!.College!.Name, MajorName = x.Student.AdministrativeClass.Major.Name, ClassName = x.Student.AdministrativeClass.Name, x.AttemptNumber, x.Score, x.Level, x.IsPassed, x.Notes }).ToListAsync(ct);
         var hasMore = rows.Count > pageSize;
         var items = rows.Take(pageSize).Cast<object>().ToArray();
         var last = rows.Take(pageSize).LastOrDefault();
@@ -126,6 +138,58 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
                 hasMore && last is not null ? CursorToken.Encode(new OtherExamResultCursor(last.StudentNumber, last.Id)) : null,
                 hasMore, pageSize, total)
         });
+    }
+
+    [HttpGet("batches/{id:guid}/result-filter-options")]
+    [Authorize(Roles = Managers)]
+    public async Task<ActionResult> GetResultFilterOptions(Guid id, CancellationToken ct)
+    {
+        if (!await db.OtherExamBatches.AsNoTracking().AnyAsync(x => x.Id == id, ct)) return NotFound();
+        var students = db.Students.AsNoTracking()
+            .Where(student => db.OtherExamResults.Any(result => result.OtherExamBatchId == id && result.StudentId == student.Id));
+        return Ok(new
+        {
+            Grades = await students.Select(x => x.AdministrativeClass!.Grade).Distinct().OrderByDescending(x => x).ToListAsync(ct),
+            Colleges = await students.Select(x => new { Id = x.AdministrativeClass!.Major!.CollegeId, x.AdministrativeClass.Major.College!.Name }).Distinct().OrderBy(x => x.Name).ToListAsync(ct),
+            Majors = await students.Select(x => new { Id = x.AdministrativeClass!.MajorId, x.AdministrativeClass.Major!.Name, x.AdministrativeClass.Major.CollegeId }).Distinct().OrderBy(x => x.Name).ToListAsync(ct),
+            Classes = await students.Select(x => new { Id = x.AdministrativeClassId, x.AdministrativeClass!.Name, x.AdministrativeClass.Grade, x.AdministrativeClass.MajorId }).Distinct().OrderByDescending(x => x.Grade).ThenBy(x => x.Name).ToListAsync(ct)
+        });
+    }
+
+    [HttpGet("batches/{id:guid}/export.xlsx")]
+    [Authorize(Roles = Managers)]
+    public async Task<ActionResult> ExportResults(
+        Guid id, string? keyword = null, int? grade = null, Guid? collegeId = null,
+        Guid? majorId = null, Guid? administrativeClassId = null,
+        CancellationToken ct = default)
+    {
+        var batch = await db.OtherExamBatches.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (batch is null) return NotFound();
+        var source = db.OtherExamResults.AsNoTracking().Where(x => x.OtherExamBatchId == id);
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var term = keyword.Trim();
+            source = source.Where(x => x.Student!.StudentNumber.Contains(term) || x.Student.Name.Contains(term));
+        }
+        if (grade.HasValue) source = source.Where(x => x.Student!.AdministrativeClass!.Grade == grade.Value);
+        if (collegeId.HasValue) source = source.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == collegeId.Value);
+        if (majorId.HasValue) source = source.Where(x => x.Student!.AdministrativeClass!.MajorId == majorId.Value);
+        if (administrativeClassId.HasValue) source = source.Where(x => x.Student!.AdministrativeClassId == administrativeClassId.Value);
+        var data = await source.OrderBy(x => x.Student!.StudentNumber).Select(x => new
+        {
+            x.Student!.StudentNumber, x.Student.Name, Grade = x.Student.AdministrativeClass!.Grade,
+            College = x.Student.AdministrativeClass.Major!.College!.Name,
+            Major = x.Student.AdministrativeClass.Major.Name, Class = x.Student.AdministrativeClass.Name,
+            x.AttemptNumber, x.Score, x.Level, x.IsPassed, x.Notes
+        }).ToListAsync(ct);
+        var rows = data.Select(x => (IReadOnlyList<object?>)
+            [x.StudentNumber, x.Name, x.Grade, x.College, x.Major, x.Class, x.AttemptNumber,
+             x.Score, x.Level, x.IsPassed.HasValue ? x.IsPassed.Value ? "合格" : "不合格" : null, x.Notes]).ToList();
+        var bytes = ExcelWorkbookHelper.Create("其他考试成绩",
+            ["学号", "姓名", "年级", "学院", "专业", "行政班", "参加次数", "分数", "等级", "合格结果", "备注"],
+            rows, ["导出内容按当前筛选生成，不受页面游标分页影响。"]);
+        return File(bytes, ExcelWorkbookHelper.ContentType,
+            DownloadFileName.Export("其他考试成绩", ".xlsx", batch.ExamCode ?? batch.Name, batch.ExamDate.ToString("yyyyMMdd")));
     }
 
     [HttpPut("batches/{id:guid}/results")]
