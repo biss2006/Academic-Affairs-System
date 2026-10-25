@@ -34,6 +34,9 @@ const results = ref<any[]>([])
 const resultTotal = ref(0)
 const resultPage = ref(1)
 const resultKeyword = ref('')
+const resultFilterBatchId = ref('')
+const resultFilterOptions = ref<any>({ grades: [], colleges: [], majors: [], classes: [] })
+const resultFilters = reactive<any>({ grade: '', collegeId: '', majorId: '', classId: '' })
 const schemeDialog = ref(false)
 const editingSchemeId = ref('')
 const batchDialog = ref(false)
@@ -82,6 +85,10 @@ const lockStatus = (v: any) => enumCode(v, { Live: 1, Locking: 2, Locked: 3, Fai
 const scheduleLabels: Record<number, string> = { 1: '方案发布', 4: '材料开放', 5: '材料截止', 6: '辅导员初审截止', 7: '学院复核截止', 8: '总体冻结', 9: '公示开始', 10: '公示结束', 11: '正式发布' }
 const formatDate = (value?: string) => value ? new Date(value).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '未设置'
 const allDimensionsLocked = (batch: any) => Boolean(batch?.dimensionLocks?.length) && batch.dimensionLocks.every((x: any) => lockStatus(x.status) === 3)
+const resultMajors = computed(() => resultFilterOptions.value.majors.filter((x: any) => !resultFilters.collegeId || x.collegeId === resultFilters.collegeId))
+const resultClasses = computed(() => resultFilterOptions.value.classes.filter((x: any) =>
+  (!resultFilters.grade || x.grade === resultFilters.grade) &&
+  (!resultFilters.majorId ? !resultFilters.collegeId || resultMajors.value.some((m: any) => m.id === x.majorId) : x.majorId === resultFilters.majorId)))
 function isDeclarationOpen(batch: any) {
   const nodes = batch.scheduleNodes ?? []
   const open = nodes.find((x: any) => scheduleType(x.nodeType) === 4)?.scheduledAt
@@ -206,17 +213,42 @@ async function publish(row: any) {
   try { await ElMessageBox.confirm('正式发布后学生可查看最终结果，确认所有申诉均已处理？', '正式发布', { type: 'warning' }); await http.post(`/comprehensive-assessments/batches/${row.id}/publish`, { note: '综合测评正式结果', force: false }); ElMessage.success('综合测评结果已发布'); await load() } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) }
 }
 async function loadResultPage(row: any, page: number, mode: 'live' | 'final') {
-  selectedBatch.value = row; resultMode.value = mode; resultPage.value = page
   await safe(async () => {
+    if (resultFilterBatchId.value !== row.id) {
+      Object.assign(resultFilters, { grade: '', collegeId: '', majorId: '', classId: '' })
+      resultKeyword.value = ''
+      resultFilterOptions.value = (await http.get(`/comprehensive-assessments/batches/${row.id}/result-filter-options`)).data ?? { grades: [], colleges: [], majors: [], classes: [] }
+      resultFilterBatchId.value = row.id
+    }
+    selectedBatch.value = row; resultMode.value = mode; resultPage.value = page
     const path = mode === 'live' ? 'live-results' : 'results'
-    const { data } = await http.get(`/comprehensive-assessments/batches/${row.id}/${path}`, { params: { page, pageSize: 30, keyword: resultKeyword.value || undefined } })
+    const { data } = await http.get(`/comprehensive-assessments/batches/${row.id}/${path}`, { params: resultRequestParams(page) })
     results.value = data.items ?? []; resultTotal.value = data.total ?? 0; activeTab.value = 'results'
   })
 }
+function resultRequestParams(page?: number) {
+  return {
+    page, pageSize: page ? 30 : undefined, keyword: resultKeyword.value || undefined,
+    grade: resultFilters.grade || undefined, collegeId: resultFilters.collegeId || undefined,
+    majorId: resultFilters.majorId || undefined, classId: resultFilters.classId || undefined,
+  }
+}
+function onResultGradeChange() { resultFilters.classId = '' }
+function onResultCollegeChange() { resultFilters.majorId = ''; resultFilters.classId = '' }
+function onResultMajorChange() { resultFilters.classId = '' }
+async function resetResultFilters() { Object.assign(resultFilters, { grade: '', collegeId: '', majorId: '', classId: '' }); resultKeyword.value = ''; await reloadResults(1) }
 async function openResults(row: any, page = 1) { await loadResultPage(row, page, 'final') }
 async function openLiveResults(row: any, page = 1) { await loadResultPage(row, page, 'live') }
 async function reloadResults(page = 1) { if (selectedBatch.value) await loadResultPage(selectedBatch.value, page, resultMode.value) }
-async function exportResults() { if (!selectedBatch.value) return; await safe(async () => { await downloadApiFile(`/comprehensive-assessments/batches/${selectedBatch.value.id}/export.xlsx`, `${selectedBatch.value.name}-综合测评结果.xlsx`) }) }
+async function exportResults() {
+  if (!selectedBatch.value) return
+  await safe(async () => {
+    const path = resultMode.value === 'live' ? 'live-results/export.xlsx' : 'export.xlsx'
+    const suffix = resultMode.value === 'live' ? '综合测评实时预估' : '综合测评正式结果'
+    await downloadApiFile(`/comprehensive-assessments/batches/${selectedBatch.value.id}/${path}`, `${selectedBatch.value.name}-${suffix}.xlsx`, { params: resultRequestParams() })
+    ElMessage.success('已导出当前筛选范围的全部记录')
+  })
+}
 function openDeclaration(row?: any) {
   editingDeclarationId.value = row?.id ?? ''
   Object.assign(declarationForm, row ? {
@@ -354,9 +386,16 @@ onMounted(async () => { await Promise.all([load(), loadTerms()]) })
         <el-pagination v-model:current-page="pendingPage" :page-size="30" :total="pendingTotal" layout="prev, pager, next, total" @current-change="load"/>
       </section>
       <section v-if="activeTab==='results'" class="panel result-review">
-        <div class="title"><div><h2>{{ selectedBatch?.name || '结果复核' }} <el-tag v-if="selectedBatch" :type="resultMode==='live'?'warning':'success'">{{ resultMode==='live'?'实时预估':'正式结果' }}</el-tag></h2><p>{{ resultMode==='live'?'仅用于过程检查，不形成正式排名；展开学生可查看各维度的数据状态。':'统计与排名基于整个授权范围，不受当前分页影响。' }}</p></div><div class="search"><el-input v-model="resultKeyword" placeholder="姓名、学号或班级" clearable @keyup.enter="reloadResults(1)"/><el-button :disabled="!selectedBatch" @click="reloadResults(1)">查询</el-button><el-button v-if="resultMode==='final'" :disabled="!selectedBatch" @click="exportResults">导出</el-button></div></div>
+        <div class="title"><div><h2>{{ selectedBatch?.name || '结果复核' }} <el-tag v-if="selectedBatch" :type="resultMode==='live'?'warning':'success'">{{ resultMode==='live'?'实时预估':'正式结果' }}</el-tag></h2><p>{{ resultMode==='live'?'仅用于过程检查，不形成正式排名；展开学生可查看各维度的数据状态。':'统计与排名基于整个授权范围，不受当前分页影响。' }}</p></div><div class="search"><el-input v-model="resultKeyword" placeholder="姓名、学号或班级" clearable @keyup.enter="reloadResults(1)"/><el-button :disabled="!selectedBatch" @click="reloadResults(1)">查询</el-button><el-button :disabled="!selectedBatch" @click="exportResults">导出当前筛选</el-button></div></div>
         <el-empty v-if="!selectedBatch" description="请从测评批次中选择实时或正式结果"/>
         <template v-else>
+          <div class="result-filter-bar">
+            <el-select v-model="resultFilters.grade" clearable placeholder="全部年级" @change="onResultGradeChange"><el-option v-for="x in resultFilterOptions.grades" :key="x" :label="`${x}级`" :value="x"/></el-select>
+            <el-select v-model="resultFilters.collegeId" clearable placeholder="全部学院" @change="onResultCollegeChange"><el-option v-for="x in resultFilterOptions.colleges" :key="x.collegeId" :label="x.name" :value="x.collegeId"/></el-select>
+            <el-select v-model="resultFilters.majorId" clearable placeholder="全部专业" @change="onResultMajorChange"><el-option v-for="x in resultMajors" :key="x.id" :label="x.name" :value="x.id"/></el-select>
+            <el-select v-model="resultFilters.classId" clearable placeholder="全部行政班"><el-option v-for="x in resultClasses" :key="x.id" :label="x.name" :value="x.id"/></el-select>
+            <el-button type="primary" @click="reloadResults(1)">应用筛选</el-button><el-button @click="resetResultFilters">重置</el-button>
+          </div>
           <el-alert v-if="resultMode==='live'" class="workflow-alert" type="warning" :closable="false" title="实时测算随源数据变化，不显示排名，也不能替代维度锁定和正式评定。"/>
           <el-table :data="results">
             <el-table-column v-if="resultMode==='live'" type="expand" width="48"><template #default="{row}"><div class="live-detail-list"><div v-for="detail in row.details" :key="detail.id"><span><b>{{ detail.name }}</b><small>{{ detail.explanation }}</small></span><span>{{ detail.rawScore ?? '—' }} × {{ detail.weight }}%</span><strong>{{ detail.weightedScore }}</strong><el-tag size="small" :type="detail.isLocked?'success':'info'">{{ detail.isLocked?`已锁定 v${detail.lockVersion}`:'实时' }}</el-tag></div></div></template></el-table-column>
@@ -427,4 +466,5 @@ onMounted(async () => { await Promise.all([load(), loadTerms()]) })
 .assessment-page{padding:24px;max-width:1500px;margin:auto;color:#172033}.hero{display:flex;justify-content:space-between;align-items:center;padding:30px 34px;border-radius:20px;background:linear-gradient(135deg,#102a43,#15616d 60%,#2c7a7b);color:white;box-shadow:0 18px 45px #0f3d4a2b}.hero span{font-size:11px;letter-spacing:.22em;color:#9fe7dc}.hero h1{margin:7px 0;font-size:30px}.hero p{margin:0;color:#d8f4ef}.hero-score{width:130px;height:108px;border:1px solid #ffffff38;border-radius:18px;background:#ffffff15;display:grid;place-items:center}.hero-score svg{width:24px}.hero-score b{font-size:30px;line-height:1}.hero-score small{color:#d8f4ef}.toolbar{display:flex;gap:10px;margin:20px 0}.panel{background:white;border:1px solid #e5eaf0;border-radius:16px;padding:20px;margin-top:18px;box-shadow:0 8px 25px #102a430d}.title{display:flex;justify-content:space-between;gap:20px;align-items:center;margin-bottom:18px}.title h2{margin:0 0 5px}.title p{margin:0;color:#667085}.result-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(460px,1fr));gap:18px;margin-top:20px}.result-card,.batch-grid article{background:white;border:1px solid #e0e8ed;border-radius:16px;padding:20px;box-shadow:0 8px 25px #102a430d}.result-head,.batch-top{display:flex;justify-content:space-between;align-items:flex-start}.result-head h2{margin:4px 0}.result-head strong{font-size:40px;color:#087f5b}.rank-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}.rank-row span,.metrics span{background:#f1f7f6;padding:10px;border-radius:8px;text-align:center}.dimension-row{display:grid;grid-template-columns:1fr auto 54px auto;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #eef2f4}.dimension-row div{display:flex;flex-direction:column}.dimension-row small{color:#667085;margin-top:3px}.workbench-tabs{margin-top:20px}.batch-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px}.batch-grid h3{margin:13px 0 5px}.batch-grid p{color:#667085}.stage-track{display:grid;grid-template-columns:repeat(5,1fr);position:relative;margin:18px 0 12px;color:#82909f;font-size:12px;text-align:center}.stage-track:before,.stage-track:after{content:"";position:absolute;top:5px;left:10%;right:10%;height:2px;background:#dce6e9}.stage-track:after{right:auto;background:#168276;width:0}.stage-track[data-stage="2"]:after{width:20%}.stage-track[data-stage="3"]:after{width:40%}.stage-track[data-stage="4"]:after{width:60%}.stage-track[data-stage="5"]:after{width:80%}.stage-track span{position:relative;padding-top:17px;z-index:1}.stage-track span:before{content:"";position:absolute;top:0;left:50%;width:10px;height:10px;transform:translateX(-50%);border-radius:50%;background:#dce6e9;box-shadow:0 0 0 3px white}.stage-track[data-stage="1"] span:nth-child(-n+1):before,.stage-track[data-stage="2"] span:nth-child(-n+2):before,.stage-track[data-stage="3"] span:nth-child(-n+3):before,.stage-track[data-stage="4"] span:nth-child(-n+4):before,.stage-track[data-stage="5"] span:nth-child(-n+5):before{background:#168276}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}.metrics span{min-width:0}.metrics span.urgent{background:#fff4e6;color:#b54708}.metrics b{display:block;font-size:20px}.workflow-alert{margin:12px 0}.actions{display:flex;flex-wrap:wrap;gap:8px}.dimension-tag{margin:2px}.search{display:flex;gap:8px}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.subhead{display:flex;align-items:center;justify-content:space-between;margin-top:12px}.el-pagination{margin-top:18px;justify-content:flex-end}@media(max-width:760px){.assessment-page{padding:12px}.hero{padding:22px}.hero-score{display:none}.result-grid{grid-template-columns:1fr}.dimension-row{grid-template-columns:1fr auto}.form-grid{grid-template-columns:1fr}.title{align-items:flex-start;flex-direction:column}.search{width:100%}.batch-grid{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}}
 .live-card{border-color:#8fd4ca;background:linear-gradient(180deg,#f4fffc,#fff 30%);box-shadow:0 14px 35px #087f5b16}.eyebrow{font-size:12px;font-weight:700;color:#087f5b;letter-spacing:.08em}.pulse-dot{display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:#15a37d;box-shadow:0 0 0 5px #15a37d1f}.next-node{display:flex;align-items:center;gap:7px;margin:14px 0;padding:10px 12px;border-radius:10px;background:#eaf8f5;color:#17685f;font-size:13px}.next-node svg{width:16px}.schedule-strip{display:flex;gap:12px;overflow-x:auto;padding:12px 2px;border-top:1px solid #edf2f4;border-bottom:1px solid #edf2f4}.schedule-strip>div{display:grid;grid-template-columns:8px max-content;column-gap:6px;min-width:max-content}.schedule-strip i{width:8px;height:8px;margin-top:4px;border-radius:50%;background:#ccd7dc}.schedule-strip i.done{background:#168276}.schedule-strip span{font-size:12px;color:#344054}.schedule-strip b{grid-column:2;font-size:11px;font-weight:500;color:#84919d}.lock-board{margin:14px 0;border:1px solid #dce9e7;border-radius:12px;overflow:hidden}.lock-board-title,.lock-row{display:flex;align-items:center;gap:10px;padding:10px 12px}.lock-board-title{justify-content:space-between;background:#f1f8f7}.lock-board-title span{display:flex;align-items:center;gap:7px;font-weight:700;color:#175f58}.lock-board-title svg{width:16px}.lock-board-title small{color:#617571}.lock-row{border-top:1px solid #e8efee}.lock-row>div{display:flex;flex:1;flex-direction:column}.lock-row small{margin-top:2px;color:#7b8794}.schedule-form{display:grid;grid-template-columns:repeat(3,1fr);gap:0 12px}.schedule-form :deep(.el-date-editor){width:100%}@media(max-width:900px){.schedule-form{grid-template-columns:1fr 1fr}}@media(max-width:760px){.schedule-form{grid-template-columns:1fr}.lock-row{align-items:flex-start}.schedule-strip{margin-inline:-4px}}
 .live-detail-list{padding:8px 18px 14px 48px}.live-detail-list>div{display:grid;grid-template-columns:minmax(220px,1fr) auto 70px 100px;align-items:center;gap:16px;padding:11px 0;border-bottom:1px solid #edf1f3}.live-detail-list>div>span:first-child{display:flex;flex-direction:column}.live-detail-list small{margin-top:3px;color:#667085}.live-detail-list strong{color:#087f5b}@media(max-width:760px){.live-detail-list{padding-left:12px}.live-detail-list>div{grid-template-columns:1fr auto}.live-detail-list>div>span:first-child{grid-column:1/-1}}
+.result-filter-bar{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr)) auto auto;gap:10px;margin:0 0 16px;padding:14px;border:1px solid #e3ebe9;border-radius:12px;background:#f7faf9}@media(max-width:1100px){.result-filter-bar{grid-template-columns:repeat(2,1fr) auto auto}}@media(max-width:760px){.result-filter-bar{grid-template-columns:1fr 1fr}.result-filter-bar .el-button{margin-left:0}}
 </style>

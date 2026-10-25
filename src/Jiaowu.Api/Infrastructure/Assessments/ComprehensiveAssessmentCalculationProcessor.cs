@@ -28,37 +28,42 @@ public sealed class ComprehensiveAssessmentCalculationProcessor(AppDbContext db)
         try
         {
             var calculation = await CalculateAsync(batch, token);
-            await using var transaction = await db.Database.BeginTransactionAsync(token);
-            await db.ComprehensiveAssessmentLiveResults
-                .Where(x => x.ComprehensiveAssessmentBatchId == batch.Id).ExecuteDeleteAsync(token);
-            foreach (var chunk in calculation.Results.Chunk(500))
-            {
-                var liveResults = chunk.Select(result => new ComprehensiveAssessmentLiveResult
+            await db.ExecuteInRetriableTransactionAsync(
+                async transaction =>
                 {
-                    ComprehensiveAssessmentBatchId = batch.Id,
-                    StudentId = result.StudentId,
-                    EstimatedTotalScore = result.TotalScore,
-                    MissingRequiredDimensionCount = result.MissingRequiredDimensionCount,
-                    CalculatedAt = calculation.CalculatedAt,
-                    Details = result.Details.Select(detail => new ComprehensiveAssessmentLiveResultDetail
+                    await db.ComprehensiveAssessmentLiveResults
+                        .Where(x => x.ComprehensiveAssessmentBatchId == batch.Id)
+                        .ExecuteDeleteAsync(token);
+                    foreach (var chunk in calculation.Results.Chunk(500))
                     {
-                        ComprehensiveAssessmentDimensionId = detail.ComprehensiveAssessmentDimensionId,
-                        SourceStatus = detail.SourceStatus,
-                        RawScore = detail.RawScore,
-                        WeightedScore = detail.WeightedScore,
-                        IsLocked = calculation.LockedVersions.TryGetValue(detail.ComprehensiveAssessmentDimensionId, out _),
-                        LockVersion = calculation.LockedVersions.GetValueOrDefault(detail.ComprehensiveAssessmentDimensionId),
-                        Explanation = detail.Explanation,
-                        SourceSnapshotJson = detail.SourceSnapshotJson
-                    }).ToList()
-                }).ToArray();
-                db.ComprehensiveAssessmentLiveResults.AddRange(liveResults);
-                await db.SaveChangesAsync(token);
-            }
-            batch.LiveCalculationStatus = ComprehensiveAssessmentCalculationStatus.Succeeded;
-            batch.LiveCalculatedAt = calculation.CalculatedAt;
-            await db.SaveChangesAsync(token);
-            await transaction.CommitAsync(token);
+                        var liveResults = chunk.Select(result => new ComprehensiveAssessmentLiveResult
+                        {
+                            ComprehensiveAssessmentBatchId = batch.Id,
+                            StudentId = result.StudentId,
+                            EstimatedTotalScore = result.TotalScore,
+                            MissingRequiredDimensionCount = result.MissingRequiredDimensionCount,
+                            CalculatedAt = calculation.CalculatedAt,
+                            Details = result.Details.Select(detail => new ComprehensiveAssessmentLiveResultDetail
+                            {
+                                ComprehensiveAssessmentDimensionId = detail.ComprehensiveAssessmentDimensionId,
+                                SourceStatus = detail.SourceStatus,
+                                RawScore = detail.RawScore,
+                                WeightedScore = detail.WeightedScore,
+                                IsLocked = calculation.LockedVersions.TryGetValue(detail.ComprehensiveAssessmentDimensionId, out _),
+                                LockVersion = calculation.LockedVersions.GetValueOrDefault(detail.ComprehensiveAssessmentDimensionId),
+                                Explanation = detail.Explanation,
+                                SourceSnapshotJson = detail.SourceSnapshotJson
+                            }).ToList()
+                        }).ToArray();
+                        db.ComprehensiveAssessmentLiveResults.AddRange(liveResults);
+                        await db.SaveChangesAsync(token);
+                    }
+                    batch.LiveCalculationStatus = ComprehensiveAssessmentCalculationStatus.Succeeded;
+                    batch.LiveCalculatedAt = calculation.CalculatedAt;
+                    await db.SaveChangesAsync(token);
+                    await transaction.CommitAsync(token);
+                },
+                token);
         }
         catch (Exception exception)
         {
@@ -89,18 +94,23 @@ public sealed class ComprehensiveAssessmentCalculationProcessor(AppDbContext db)
                     throw new InvalidOperationException("所有测评维度锁定后才能生成正式结果。");
             }
             var calculation = await CalculateAsync(batch, token);
-            await using var transaction = await db.Database.BeginTransactionAsync(token);
-            await db.ComprehensiveAssessmentResults.Where(x => x.ComprehensiveAssessmentBatchId == batch.Id)
-                .ExecuteDeleteAsync(token);
-            foreach (var chunk in calculation.Results.Chunk(500))
-            {
-                db.ComprehensiveAssessmentResults.AddRange(chunk);
-                await db.SaveChangesAsync(token);
-            }
-            batch.CalculationStatus = ComprehensiveAssessmentCalculationStatus.Succeeded;
-            batch.CalculatedAt = calculation.CalculatedAt;
-            await db.SaveChangesAsync(token);
-            await transaction.CommitAsync(token);
+            await db.ExecuteInRetriableTransactionAsync(
+                async transaction =>
+                {
+                    await db.ComprehensiveAssessmentResults
+                        .Where(x => x.ComprehensiveAssessmentBatchId == batch.Id)
+                        .ExecuteDeleteAsync(token);
+                    foreach (var chunk in calculation.Results.Chunk(500))
+                    {
+                        db.ComprehensiveAssessmentResults.AddRange(chunk);
+                        await db.SaveChangesAsync(token);
+                    }
+                    batch.CalculationStatus = ComprehensiveAssessmentCalculationStatus.Succeeded;
+                    batch.CalculatedAt = calculation.CalculatedAt;
+                    await db.SaveChangesAsync(token);
+                    await transaction.CommitAsync(token);
+                },
+                token);
         }
         catch (Exception exception)
         {

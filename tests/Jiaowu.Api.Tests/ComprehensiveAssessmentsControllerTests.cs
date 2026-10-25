@@ -1,3 +1,4 @@
+using ClosedXML.Excel;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
@@ -8,6 +9,7 @@ using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Jiaowu.Api.Tests;
 
@@ -119,6 +121,38 @@ public sealed class ComprehensiveAssessmentsControllerTests
     }
 
     [Fact]
+    public async Task LiveAndFinalCalculations_WorkWithRetryingExecutionStrategy()
+    {
+        await using var fixture = await Fixture.CreateAsync(useRetryingExecutionStrategy: true);
+        fixture.Batch.PlanPublishedAt = DateTime.UtcNow;
+        fixture.Batch.LiveEstimationEnabled = true;
+        fixture.Batch.PendingCalculationMode = ComprehensiveAssessmentCalculationMode.Live;
+        fixture.Batch.LiveCalculationStatus = ComprehensiveAssessmentCalculationStatus.Queued;
+        await fixture.Db.SaveChangesAsync();
+
+        Assert.True(fixture.Db.Database.CreateExecutionStrategy().RetriesOnFailure);
+        await new ComprehensiveAssessmentCalculationProcessor(fixture.Db)
+            .ProcessAsync(fixture.Batch.Id, CancellationToken.None);
+
+        Assert.Equal(ComprehensiveAssessmentCalculationStatus.Succeeded,
+            (await fixture.Db.ComprehensiveAssessmentBatches.FindAsync(fixture.Batch.Id))!
+                .LiveCalculationStatus);
+        Assert.Single(await fixture.Db.ComprehensiveAssessmentLiveResults.ToListAsync());
+
+        fixture.Batch.PlanPublishedAt = null;
+        fixture.Batch.PendingCalculationMode = ComprehensiveAssessmentCalculationMode.Final;
+        fixture.Batch.CalculationStatus = ComprehensiveAssessmentCalculationStatus.Queued;
+        await fixture.Db.SaveChangesAsync();
+        await new ComprehensiveAssessmentCalculationProcessor(fixture.Db)
+            .ProcessAsync(fixture.Batch.Id, CancellationToken.None);
+
+        Assert.Equal(ComprehensiveAssessmentCalculationStatus.Succeeded,
+            (await fixture.Db.ComprehensiveAssessmentBatches.FindAsync(fixture.Batch.Id))!
+                .CalculationStatus);
+        Assert.Single(await fixture.Db.ComprehensiveAssessmentResults.ToListAsync());
+    }
+
+    [Fact]
     public async Task CounselorPendingDeclarations_IsLimitedToAssignedClasses()
     {
         await using var fixture = await Fixture.CreateAsync(includeSecondStudent: true, secondClass: true);
@@ -173,6 +207,20 @@ public sealed class ComprehensiveAssessmentsControllerTests
         var collegePage = Assert.IsType<PagedResult<ComprehensiveAssessmentLiveResultView>>(
             collegeResponse.Value);
         Assert.Equal(2, collegePage.Total);
+
+        var filteredResponse = Assert.IsType<OkObjectResult>(await collegeController.GetLiveResults(
+            fixture.Batch.Id, classId: fixture.Student.AdministrativeClassId,
+            token: CancellationToken.None));
+        var filteredPage = Assert.IsType<PagedResult<ComprehensiveAssessmentLiveResultView>>(
+            filteredResponse.Value);
+        Assert.Single(filteredPage.Items);
+        Assert.Equal(fixture.Student.Id, filteredPage.Items.Single().StudentId);
+
+        var export = Assert.IsType<FileContentResult>(await collegeController.ExportLiveResults(
+            fixture.Batch.Id, classId: fixture.Student.AdministrativeClassId,
+            token: CancellationToken.None));
+        using var workbook = new XLWorkbook(new MemoryStream(export.FileContents));
+        Assert.Equal(2, workbook.Worksheet("综合测评实时预估").LastRowUsed()!.RowNumber());
     }
 
     [Fact]
@@ -355,11 +403,19 @@ public sealed class ComprehensiveAssessmentsControllerTests
             ManagerScope = new TestScope(batch.CreatedByUserId, batch.CollegeId, DataScope.College, SystemRoles.CollegeAdmin);
         }
 
-        public static async Task<Fixture> CreateAsync(bool includeSecondStudent = false, bool secondClass = false)
+        public static async Task<Fixture> CreateAsync(
+            bool includeSecondStudent = false,
+            bool secondClass = false,
+            bool useRetryingExecutionStrategy = false)
         {
             var connection = new SqliteConnection("Data Source=:memory:");
             await connection.OpenAsync();
-            var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection);
+            if (useRetryingExecutionStrategy)
+            {
+                options.ReplaceService<IExecutionStrategyFactory, RetryingExecutionStrategyFactory>();
+            }
+            var db = new AppDbContext(options.Options);
             await db.Database.EnsureCreatedAsync();
             var manager = new ApplicationUser { Id = Guid.NewGuid(), UserName = "manager", NormalizedUserName = "MANAGER", DisplayName = "管理员", SecurityStamp = Guid.NewGuid().ToString() };
             var studentUser = new ApplicationUser { Id = Guid.NewGuid(), UserName = "student", NormalizedUserName = "STUDENT", DisplayName = "学生甲", SecurityStamp = Guid.NewGuid().ToString() };
@@ -388,6 +444,19 @@ public sealed class ComprehensiveAssessmentsControllerTests
         }
 
         public async ValueTask DisposeAsync() { await Db.DisposeAsync(); await connection.DisposeAsync(); }
+    }
+
+    private sealed class RetryingExecutionStrategyFactory(
+        ExecutionStrategyDependencies dependencies) : IExecutionStrategyFactory
+    {
+        public IExecutionStrategy Create() => new TestRetryingExecutionStrategy(dependencies);
+    }
+
+    private sealed class TestRetryingExecutionStrategy(
+        ExecutionStrategyDependencies dependencies)
+        : ExecutionStrategy(dependencies, 1, TimeSpan.Zero)
+    {
+        protected override bool ShouldRetryOn(Exception exception) => false;
     }
 
     private sealed class TestScope(Guid userId, Guid? collegeId, DataScope scope, string role) : ICurrentUserDataScope

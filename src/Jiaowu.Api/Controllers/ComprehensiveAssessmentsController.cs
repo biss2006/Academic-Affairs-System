@@ -565,11 +565,18 @@ public sealed class ComprehensiveAssessmentsController(
 
     [HttpGet("batches/{id:guid}/results")]
     [Authorize(Roles = Readers)]
-    public async Task<ActionResult> GetResults(Guid id, int page = 1, int pageSize = 30, string? keyword = null, CancellationToken token = default)
+    public async Task<ActionResult> GetResults(
+        Guid id, int page = 1, int pageSize = 30, string? keyword = null,
+        int? grade = null, Guid? collegeId = null, Guid? majorId = null, Guid? classId = null,
+        CancellationToken token = default)
     {
         if (!await ApplyBatchScope(db.ComprehensiveAssessmentBatches.AsNoTracking()).AnyAsync(x => x.Id == id, token)) return NotFound();
         page = Math.Max(page, 1); pageSize = Math.Clamp(pageSize, 10, 100);
         var query = ApplyResultScope(db.ComprehensiveAssessmentResults.AsNoTracking()).Where(x => x.ComprehensiveAssessmentBatchId == id);
+        if (grade.HasValue) query = query.Where(x => x.Student!.EnrollmentYear == grade);
+        if (collegeId.HasValue) query = query.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == collegeId);
+        if (majorId.HasValue) query = query.Where(x => x.Student!.AdministrativeClass!.MajorId == majorId);
+        if (classId.HasValue) query = query.Where(x => x.Student!.AdministrativeClassId == classId);
         if (!string.IsNullOrWhiteSpace(keyword))
         {
             var value = keyword.Trim();
@@ -594,6 +601,7 @@ public sealed class ComprehensiveAssessmentsController(
     [Authorize(Roles = Readers)]
     public async Task<ActionResult> GetLiveResults(
         Guid id, int page = 1, int pageSize = 30, string? keyword = null,
+        int? grade = null, Guid? collegeId = null, Guid? majorId = null, Guid? classId = null,
         CancellationToken token = default)
     {
         if (!await ApplyBatchScope(db.ComprehensiveAssessmentBatches.AsNoTracking())
@@ -603,6 +611,10 @@ public sealed class ComprehensiveAssessmentsController(
         pageSize = Math.Clamp(pageSize, 10, 100);
         var query = ApplyLiveResultScope(db.ComprehensiveAssessmentLiveResults.AsNoTracking())
             .Where(x => x.ComprehensiveAssessmentBatchId == id);
+        if (grade.HasValue) query = query.Where(x => x.Student!.EnrollmentYear == grade);
+        if (collegeId.HasValue) query = query.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == collegeId);
+        if (majorId.HasValue) query = query.Where(x => x.Student!.AdministrativeClass!.MajorId == majorId);
+        if (classId.HasValue) query = query.Where(x => x.Student!.AdministrativeClassId == classId);
         if (!string.IsNullOrWhiteSpace(keyword))
         {
             var value = keyword.Trim();
@@ -631,29 +643,74 @@ public sealed class ComprehensiveAssessmentsController(
         return Ok(new PagedResult<ComprehensiveAssessmentLiveResultView>(items, total, page, pageSize));
     }
 
+    [HttpGet("batches/{id:guid}/result-filter-options")]
+    [Authorize(Roles = Readers)]
+    public async Task<ActionResult> GetResultFilterOptions(Guid id, CancellationToken token)
+    {
+        var batch = await ApplyBatchScope(db.ComprehensiveAssessmentBatches.AsNoTracking())
+            .FirstOrDefaultAsync(x => x.Id == id, token);
+        if (batch is null) return NotFound();
+        var students = ApplyStudentScope(db.Students.AsNoTracking())
+            .Where(x => !x.IsArchived &&
+                        (x.Status == StudentStatus.Active || x.Status == StudentStatus.Suspended) &&
+                        (!batch.CollegeId.HasValue ||
+                         x.AdministrativeClass!.Major!.CollegeId == batch.CollegeId));
+        return Ok(new
+        {
+            Grades = await students.Select(x => x.EnrollmentYear).Distinct()
+                .OrderByDescending(x => x).ToListAsync(token),
+            Colleges = await students.Select(x => new
+                { x.AdministrativeClass!.Major!.CollegeId, x.AdministrativeClass.Major.College!.Name })
+                .Distinct().OrderBy(x => x.Name).ToListAsync(token),
+            Majors = await students.Select(x => new
+                { Id = x.AdministrativeClass!.MajorId, x.AdministrativeClass.Major!.Name,
+                  x.AdministrativeClass.Major.CollegeId })
+                .Distinct().OrderBy(x => x.Name).ToListAsync(token),
+            Classes = await students.Select(x => new
+                { Id = x.AdministrativeClassId, x.AdministrativeClass!.Name,
+                  x.AdministrativeClass.Grade, x.AdministrativeClass.MajorId })
+                .Distinct().OrderBy(x => x.Grade).ThenBy(x => x.Name).ToListAsync(token)
+        });
+    }
+
     [HttpGet("batches/{id:guid}/export.xlsx")]
     [Authorize(Roles = Readers)]
-    public async Task<ActionResult> ExportResults(Guid id, CancellationToken token)
+    public async Task<ActionResult> ExportResults(
+        Guid id, string? keyword = null, int? grade = null, Guid? collegeId = null,
+        Guid? majorId = null, Guid? classId = null, CancellationToken token = default)
     {
         var batch = await ApplyBatchScope(db.ComprehensiveAssessmentBatches.AsNoTracking())
             .Include(x => x.Scheme).ThenInclude(x => x!.Dimensions)
             .FirstOrDefaultAsync(x => x.Id == id, token);
         if (batch is null) return NotFound();
         var dimensions = batch.Scheme!.Dimensions.OrderBy(x => x.SortOrder).ToArray();
-        var results = await ApplyResultScope(db.ComprehensiveAssessmentResults.AsNoTracking())
+        var results = ApplyResultScope(db.ComprehensiveAssessmentResults.AsNoTracking())
             .Where(x => x.ComprehensiveAssessmentBatchId == id)
             .Include(x => x.Details)
             .Include(x => x.Student).ThenInclude(x => x!.AdministrativeClass).ThenInclude(x => x!.Major).ThenInclude(x => x!.College)
-            .OrderBy(x => x.Student!.AdministrativeClass!.Code).ThenBy(x => x.ClassRank).ThenBy(x => x.Student!.StudentNumber)
-            .ToListAsync(token);
-        var headers = new List<string> { "学号", "姓名", "行政班", "专业", "学院", "总分", "班级排名", "专业排名", "学院排名", "缺失必需维度数" };
+            .AsQueryable();
+        if (grade.HasValue) results = results.Where(x => x.Student!.EnrollmentYear == grade);
+        if (collegeId.HasValue) results = results.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == collegeId);
+        if (majorId.HasValue) results = results.Where(x => x.Student!.AdministrativeClass!.MajorId == majorId);
+        if (classId.HasValue) results = results.Where(x => x.Student!.AdministrativeClassId == classId);
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var value = keyword.Trim();
+            results = results.Where(x => x.Student!.StudentNumber.Contains(value) ||
+                                         x.Student.Name.Contains(value) ||
+                                         x.Student.AdministrativeClass!.Name.Contains(value));
+        }
+        var resultRows = await results.OrderBy(x => x.Student!.AdministrativeClass!.Code)
+            .ThenBy(x => x.ClassRank).ThenBy(x => x.Student!.StudentNumber).ToListAsync(token);
+        var headers = new List<string> { "学号", "姓名", "年级", "行政班", "专业", "学院", "总分", "班级排名", "专业排名", "学院排名", "缺失必需维度数" };
         headers.AddRange(dimensions.Select(x => $"{x.Name}原始分"));
         headers.AddRange(dimensions.Select(x => $"{x.Name}折算分"));
-        var rows = results.Select(result =>
+        var rows = resultRows.Select(result =>
         {
             var values = new List<object?>
             {
-                result.Student!.StudentNumber, result.Student.Name, result.Student.AdministrativeClass!.Name,
+                result.Student!.StudentNumber, result.Student.Name, result.Student.EnrollmentYear,
+                result.Student.AdministrativeClass!.Name,
                 result.Student.AdministrativeClass.Major!.Name, result.Student.AdministrativeClass.Major.College!.Name,
                 result.TotalScore, result.ClassRank, result.MajorRank, result.CollegeRank, result.MissingRequiredDimensionCount
             };
@@ -666,6 +723,66 @@ public sealed class ComprehensiveAssessmentsController(
             ["导出内容只包含当前账号数据权限范围内的学生。", "原始分、折算分及排名均来自本批次最后一次成功计算快照。"]);
         return File(bytes, ExcelWorkbookHelper.ContentType,
             DownloadFileName.Export("综合测评结果", ".xlsx", batch.Name));
+    }
+
+    [HttpGet("batches/{id:guid}/live-results/export.xlsx")]
+    [Authorize(Roles = Readers)]
+    public async Task<ActionResult> ExportLiveResults(
+        Guid id, string? keyword = null, int? grade = null, Guid? collegeId = null,
+        Guid? majorId = null, Guid? classId = null, CancellationToken token = default)
+    {
+        var batch = await ApplyBatchScope(db.ComprehensiveAssessmentBatches.AsNoTracking())
+            .Include(x => x.Scheme).ThenInclude(x => x!.Dimensions)
+            .FirstOrDefaultAsync(x => x.Id == id && x.PlanPublishedAt.HasValue, token);
+        if (batch is null) return NotFound();
+        var dimensions = batch.Scheme!.Dimensions.OrderBy(x => x.SortOrder).ToArray();
+        var query = ApplyLiveResultScope(db.ComprehensiveAssessmentLiveResults.AsNoTracking())
+            .Where(x => x.ComprehensiveAssessmentBatchId == id)
+            .Include(x => x.Details)
+            .Include(x => x.Student).ThenInclude(x => x!.AdministrativeClass)
+                .ThenInclude(x => x!.Major).ThenInclude(x => x!.College)
+            .AsQueryable();
+        if (grade.HasValue) query = query.Where(x => x.Student!.EnrollmentYear == grade);
+        if (collegeId.HasValue) query = query.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == collegeId);
+        if (majorId.HasValue) query = query.Where(x => x.Student!.AdministrativeClass!.MajorId == majorId);
+        if (classId.HasValue) query = query.Where(x => x.Student!.AdministrativeClassId == classId);
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var value = keyword.Trim();
+            query = query.Where(x => x.Student!.StudentNumber.Contains(value) ||
+                                     x.Student.Name.Contains(value) ||
+                                     x.Student.AdministrativeClass!.Name.Contains(value));
+        }
+        var results = await query.OrderBy(x => x.Student!.AdministrativeClass!.Code)
+            .ThenBy(x => x.Student!.StudentNumber).ToListAsync(token);
+        var headers = new List<string>
+            { "学号", "姓名", "年级", "行政班", "专业", "学院", "当前预估分", "缺失必需维度数", "测算时间" };
+        headers.AddRange(dimensions.Select(x => $"{x.Name}原始分"));
+        headers.AddRange(dimensions.Select(x => $"{x.Name}折算分"));
+        headers.AddRange(dimensions.Select(x => $"{x.Name}状态"));
+        var rows = results.Select(result =>
+        {
+            var values = new List<object?>
+            {
+                result.Student!.StudentNumber, result.Student.Name, result.Student.EnrollmentYear,
+                result.Student.AdministrativeClass!.Name, result.Student.AdministrativeClass.Major!.Name,
+                result.Student.AdministrativeClass.Major.College!.Name, result.EstimatedTotalScore,
+                result.MissingRequiredDimensionCount, result.CalculatedAt
+            };
+            var detailMap = result.Details.ToDictionary(x => x.ComprehensiveAssessmentDimensionId);
+            values.AddRange(dimensions.Select(x => detailMap.GetValueOrDefault(x.Id)?.RawScore));
+            values.AddRange(dimensions.Select(x => detailMap.GetValueOrDefault(x.Id)?.WeightedScore));
+            values.AddRange(dimensions.Select(x =>
+            {
+                var detail = detailMap.GetValueOrDefault(x.Id);
+                return detail?.IsLocked == true ? $"已锁定 v{detail.LockVersion}" : "实时";
+            }));
+            return (IReadOnlyList<object?>)values;
+        }).ToList();
+        var bytes = ExcelWorkbookHelper.Create("综合测评实时预估", headers, rows,
+            ["导出内容与当前筛选和账号数据权限一致。", "实时预估不包含正式排名，不能替代维度锁定和正式评定。"]);
+        return File(bytes, ExcelWorkbookHelper.ContentType,
+            DownloadFileName.Export("综合测评实时预估", ".xlsx", batch.Name));
     }
 
     [HttpGet("mine")]
@@ -1052,6 +1169,18 @@ public sealed class ComprehensiveAssessmentsController(
             return query.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == current.CollegeId);
         if (current.Scope == DataScope.Class)
             return query.Where(x => x.Student!.AdministrativeClass!.CounselorUserId == current.UserId);
+        return query;
+    }
+
+    private IQueryable<Student> ApplyStudentScope(IQueryable<Student> query)
+    {
+        var current = currentUserDataScope.Current;
+        if (current.Scope == DataScope.College)
+            return query.Where(x => x.AdministrativeClass!.Major!.CollegeId == current.CollegeId);
+        if (current.Scope == DataScope.Class)
+            return query.Where(x => x.AdministrativeClass!.CounselorUserId == current.UserId);
+        if (current.Scope == DataScope.Self)
+            return query.Where(x => x.UserId == current.UserId);
         return query;
     }
 
