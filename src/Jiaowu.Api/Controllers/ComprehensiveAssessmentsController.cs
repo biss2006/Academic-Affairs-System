@@ -590,6 +590,47 @@ public sealed class ComprehensiveAssessmentsController(
         return Ok(new { Items = items, Total = total, Page = page, PageSize = pageSize });
     }
 
+    [HttpGet("batches/{id:guid}/live-results")]
+    [Authorize(Roles = Readers)]
+    public async Task<ActionResult> GetLiveResults(
+        Guid id, int page = 1, int pageSize = 30, string? keyword = null,
+        CancellationToken token = default)
+    {
+        if (!await ApplyBatchScope(db.ComprehensiveAssessmentBatches.AsNoTracking())
+                .AnyAsync(x => x.Id == id && x.PlanPublishedAt.HasValue, token))
+            return NotFound();
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 10, 100);
+        var query = ApplyLiveResultScope(db.ComprehensiveAssessmentLiveResults.AsNoTracking())
+            .Where(x => x.ComprehensiveAssessmentBatchId == id);
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var value = keyword.Trim();
+            query = query.Where(x => x.Student!.StudentNumber.Contains(value) ||
+                                     x.Student.Name.Contains(value) ||
+                                     x.Student.AdministrativeClass!.Name.Contains(value));
+        }
+        var total = await query.CountAsync(token);
+        var items = await query
+            .OrderBy(x => x.Student!.AdministrativeClass!.Code)
+            .ThenBy(x => x.Student!.StudentNumber)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(x => new ComprehensiveAssessmentLiveResultView(
+                x.Id, x.StudentId, x.Student!.StudentNumber, x.Student.Name,
+                x.Student.AdministrativeClass!.Name,
+                x.Student.AdministrativeClass.Major!.Name,
+                x.Student.AdministrativeClass.Major.College!.Name,
+                x.EstimatedTotalScore, x.MissingRequiredDimensionCount, x.CalculatedAt,
+                x.Details.OrderBy(d => d.Dimension!.SortOrder)
+                    .Select(d => new ComprehensiveAssessmentLiveResultDetailView(
+                        d.Id, d.ComprehensiveAssessmentDimensionId, d.Dimension!.Name,
+                        d.Dimension.SourceType, d.Dimension.Weight, d.SourceStatus,
+                        d.RawScore, d.WeightedScore, d.IsLocked, d.LockVersion,
+                        d.Explanation)).ToList()))
+            .ToListAsync(token);
+        return Ok(new PagedResult<ComprehensiveAssessmentLiveResultView>(items, total, page, pageSize));
+    }
+
     [HttpGet("batches/{id:guid}/export.xlsx")]
     [Authorize(Roles = Readers)]
     public async Task<ActionResult> ExportResults(Guid id, CancellationToken token)
@@ -988,7 +1029,10 @@ public sealed class ComprehensiveAssessmentsController(
     {
         var current = currentUserDataScope.Current;
         if (current.Scope == DataScope.College) return query.Where(x => x.CollegeId == null || x.CollegeId == current.CollegeId);
-        if (current.Scope == DataScope.Class) return query.Where(x => x.CollegeId == null || x.CollegeId == current.CollegeId);
+        if (current.Scope == DataScope.Class)
+            return query.Where(x => x.CollegeId == null || db.AdministrativeClasses.Any(@class =>
+                @class.CounselorUserId == current.UserId &&
+                @class.Major!.CollegeId == x.CollegeId));
         return query;
     }
 
@@ -997,6 +1041,17 @@ public sealed class ComprehensiveAssessmentsController(
         var current = currentUserDataScope.Current;
         if (current.Scope == DataScope.College) return query.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == current.CollegeId);
         if (current.Scope == DataScope.Class) return query.Where(x => x.Student!.AdministrativeClass!.CounselorUserId == current.UserId);
+        return query;
+    }
+
+    private IQueryable<ComprehensiveAssessmentLiveResult> ApplyLiveResultScope(
+        IQueryable<ComprehensiveAssessmentLiveResult> query)
+    {
+        var current = currentUserDataScope.Current;
+        if (current.Scope == DataScope.College)
+            return query.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == current.CollegeId);
+        if (current.Scope == DataScope.Class)
+            return query.Where(x => x.Student!.AdministrativeClass!.CounselorUserId == current.UserId);
         return query;
     }
 
@@ -1177,3 +1232,13 @@ public sealed record AssessmentDeclarationView(
     string Level, DateOnly OccurredOn, string? EvidenceDescription, string? EvidenceUrl,
     decimal ClaimedScore, decimal? ApprovedScore, ComprehensiveAssessmentDeclarationStatus Status,
     DateTime? SubmittedAt, string? CounselorComment, string? CollegeComment, DateTime CreatedAt);
+public sealed record ComprehensiveAssessmentLiveResultView(
+    Guid Id, Guid StudentId, string StudentNumber, string Name, string ClassName,
+    string MajorName, string CollegeName, decimal EstimatedTotalScore,
+    int MissingRequiredDimensionCount, DateTime CalculatedAt,
+    IReadOnlyList<ComprehensiveAssessmentLiveResultDetailView> Details);
+public sealed record ComprehensiveAssessmentLiveResultDetailView(
+    Guid Id, Guid ComprehensiveAssessmentDimensionId, string Name,
+    ComprehensiveAssessmentSourceType SourceType, decimal Weight,
+    ComprehensiveAssessmentSourceStatus SourceStatus, decimal? RawScore,
+    decimal WeightedScore, bool IsLocked, int? LockVersion, string? Explanation);

@@ -135,6 +135,47 @@ public sealed class ComprehensiveAssessmentsControllerTests
     }
 
     [Fact]
+    public async Task LiveResults_ArePagedAndLimitedToTheCounselorsAssignedClasses()
+    {
+        await using var fixture = await Fixture.CreateAsync(includeSecondStudent: true, secondClass: true);
+        fixture.Batch.PlanPublishedAt = DateTime.UtcNow;
+        fixture.Batch.LiveEstimationEnabled = true;
+        fixture.Db.ComprehensiveAssessmentLiveResults.AddRange(
+            new ComprehensiveAssessmentLiveResult
+            {
+                ComprehensiveAssessmentBatchId = fixture.Batch.Id,
+                StudentId = fixture.Student.Id,
+                EstimatedTotalScore = 82,
+                CalculatedAt = DateTime.UtcNow
+            },
+            new ComprehensiveAssessmentLiveResult
+            {
+                ComprehensiveAssessmentBatchId = fixture.Batch.Id,
+                StudentId = fixture.OtherStudent!.Id,
+                EstimatedTotalScore = 91,
+                CalculatedAt = DateTime.UtcNow
+            });
+        await fixture.Db.SaveChangesAsync();
+
+        var counselorController = new ComprehensiveAssessmentsController(
+            fixture.Db, fixture.CounselorScope);
+        var counselorResponse = Assert.IsType<OkObjectResult>(await counselorController.GetLiveResults(
+            fixture.Batch.Id, token: CancellationToken.None));
+        var counselorPage = Assert.IsType<PagedResult<ComprehensiveAssessmentLiveResultView>>(
+            counselorResponse.Value);
+        Assert.Single(counselorPage.Items);
+        Assert.Equal(fixture.Student.Id, counselorPage.Items.Single().StudentId);
+
+        var collegeController = new ComprehensiveAssessmentsController(
+            fixture.Db, fixture.ManagerScope);
+        var collegeResponse = Assert.IsType<OkObjectResult>(await collegeController.GetLiveResults(
+            fixture.Batch.Id, token: CancellationToken.None));
+        var collegePage = Assert.IsType<PagedResult<ComprehensiveAssessmentLiveResultView>>(
+            collegeResponse.Value);
+        Assert.Equal(2, collegePage.Total);
+    }
+
+    [Fact]
     public async Task CollegeReviewer_CannotBypassCounselorStage()
     {
         await using var fixture = await Fixture.CreateAsync();
