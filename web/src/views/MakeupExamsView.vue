@@ -2,7 +2,6 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { Plus, Promotion, Refresh, UserFilled, Setting, Search, MagicStick } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
-import { fetchAllPagedItems } from '../api/pagination'
 import { useAuthStore } from '../stores/auth'
 import { academicTermLabel, academicTermOptionClass, defaultAcademicTermId } from '../utils/academicTerms'
 
@@ -22,6 +21,8 @@ const terms = ref<any[]>([])
 const tasks = ref<any[]>([])
 const rooms = ref<any[]>([])
 const teachers = ref<any[]>([])
+const teacherOptionsLoading = ref(false)
+let teacherOptionsRequestId = 0
 const buildings = ref<any[]>([])
 const timeSlots = ref<any[]>([])
 const loading = ref(false)
@@ -177,7 +178,31 @@ function openSession(existing?: any) {
     invigilatorIds: existing?.invigilatorIds ?? [],
     notes: existing?.notes ?? '',
   })
+  if (existing?.invigilatorIds?.length) {
+    const selected = existing.invigilatorIds.map((id: string, index: number) => ({
+      id, teacherNumber: '', name: existing.invigilatorNames?.[index] ?? '已选教师',
+    }))
+    teachers.value = [...selected, ...teachers.value.filter((item: any) => !existing.invigilatorIds.includes(item.id))]
+  }
   sessionDialog.value = true
+}
+
+async function searchTeacherOptions(keyword = '') {
+  const requestId = ++teacherOptionsRequestId
+  teacherOptionsLoading.value = true
+  try {
+    const { data } = await http.get('/personnel/teachers', { params: {
+      page: 1, pageSize: 50, teacherStatus: 'Active', keyword: keyword.trim() || undefined,
+    } })
+    if (requestId !== teacherOptionsRequestId) return
+    const selectedIds = new Set(sessionForm.invigilatorIds ?? [])
+    const selected = teachers.value.filter((item: any) => selectedIds.has(item.id))
+    teachers.value = [...selected, ...data.items.filter((item: any) => !selectedIds.has(item.id))]
+  } catch (error) { ElMessage.error(apiErrorMessage(error)) }
+  finally { if (requestId === teacherOptionsRequestId) teacherOptionsLoading.value = false }
+}
+function teacherOptionLabel(teacher: any) {
+  return teacher.teacherNumber ? `${teacher.teacherNumber} · ${teacher.name}` : teacher.name
 }
 async function saveSession() {
   try {
@@ -501,15 +526,15 @@ function stopPolling() {
 onMounted(async () => {
   try {
     if (isManager.value) {
-      const [termRes, roomRes, teacherItems, buildingRes] = await Promise.all([
+      const [termRes, roomRes, teacherRes, buildingRes] = await Promise.all([
         http.get('/base-data/terms'),
         http.get('/base-data/classrooms'),
-        fetchAllPagedItems('/personnel/teachers', { teacherStatus: 'Active' }),
+        http.get('/personnel/teachers', { params: { page: 1, pageSize: 50, teacherStatus: 'Active' } }),
         http.get('/base-data/buildings'),
       ])
       terms.value = termRes.data
       rooms.value = roomRes.data
-      teachers.value = teacherItems
+      teachers.value = teacherRes.data.items
       buildings.value = buildingRes.data
     }
     await load()
@@ -803,8 +828,8 @@ onBeforeUnmount(() => {
           </el-select>
         </el-form-item>
         <el-form-item v-if="editingSession" label="监考教师（可留空，由自动编排分配）">
-          <el-select v-model="sessionForm.invigilatorIds" multiple filterable clearable placeholder="留空由自动编排分配">
-            <el-option v-for="x in teachers" :key="x.id" :label="`${x.teacherNumber} · ${x.name}`" :value="x.id" />
+          <el-select v-model="sessionForm.invigilatorIds" multiple filterable remote clearable :remote-method="searchTeacherOptions" :loading="teacherOptionsLoading" placeholder="输入工号或姓名搜索；留空由自动编排分配">
+            <el-option v-for="x in teachers" :key="x.id" :label="teacherOptionLabel(x)" :value="x.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="备注">
