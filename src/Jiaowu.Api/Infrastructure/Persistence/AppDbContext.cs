@@ -2233,7 +2233,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(x => x.Path).HasMaxLength(300);
             entity.Property(x => x.UserName).HasMaxLength(100);
             entity.Property(x => x.IpAddress).HasMaxLength(64);
-            entity.HasIndex(x => x.CreatedAt);
+            entity.Property(x => x.RequestId).HasMaxLength(100);
+            entity.Property(x => x.UserAgent).HasMaxLength(500);
+            entity.Property(x => x.ErrorType).HasMaxLength(200);
+            entity.HasIndex(x => new { x.CreatedAt, x.Id });
+            entity.HasIndex(x => new { x.StatusCode, x.CreatedAt });
+            entity.HasIndex(x => new { x.Method, x.CreatedAt });
+            entity.HasIndex(x => new { x.UserId, x.CreatedAt });
         });
 
         builder.Entity<BackgroundJobOutboxMessage>(entity =>

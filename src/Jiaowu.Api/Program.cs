@@ -845,12 +845,12 @@ app.UseStaticFiles(new StaticFileOptions
     }
 });
 app.UseCors("Web");
+app.UseMiddleware<AuditMiddleware>();
 app.UseRateLimiter();
 app.UseMiddleware<SlowRequestLoggingMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseMiddleware<PluginAvailabilityMiddleware>();
-app.UseMiddleware<AuditMiddleware>();
 app.MapControllers();
 app.MapGet("/health/live", () => Results.Ok(new { Status = "healthy" }))
     .AllowAnonymous();

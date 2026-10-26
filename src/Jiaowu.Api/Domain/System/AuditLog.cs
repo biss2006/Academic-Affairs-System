@@ -10,4 +10,8 @@ public sealed class AuditLog : EntityBase
     public required string Path { get; set; }
     public int StatusCode { get; set; }
     public string? IpAddress { get; set; }
+    public string? RequestId { get; set; }
+    public long DurationMilliseconds { get; set; }
+    public string? UserAgent { get; set; }
+    public string? ErrorType { get; set; }
 }

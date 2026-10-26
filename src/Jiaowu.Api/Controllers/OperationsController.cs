@@ -120,6 +120,7 @@ public sealed class OperationsController(
         [FromQuery] int? statusCode = null,
         [FromQuery] string? userName = null,
         [FromQuery] string? path = null,
+        [FromQuery] string? requestId = null,
         [FromQuery] DateTime? from = null,
         [FromQuery] DateTime? to = null,
         CancellationToken cancellationToken = default)
@@ -148,6 +149,11 @@ public sealed class OperationsController(
             var normalizedPath = path.Trim();
             query = query.Where(x => x.Path.Contains(normalizedPath));
         }
+        if (!string.IsNullOrWhiteSpace(requestId))
+        {
+            var normalizedRequestId = requestId.Trim();
+            query = query.Where(x => x.RequestId == normalizedRequestId);
+        }
         query = query.Where(x =>
             x.CreatedAt >= (from ?? DateTime.UtcNow.AddDays(-1)));
         if (to.HasValue)
@@ -165,6 +171,10 @@ public sealed class OperationsController(
                 x.Path,
                 x.StatusCode,
                 x.IpAddress,
+                x.RequestId,
+                x.DurationMilliseconds,
+                x.UserAgent,
+                x.ErrorType,
                 x.CreatedAt))
             .ToListAsync(cancellationToken);
         return Ok(new PagedResult<AuditLogItem>(items, total, page, pageSize));
@@ -606,6 +616,10 @@ public sealed record AuditLogItem(
     string Path,
     int StatusCode,
     string? IpAddress,
+    string? RequestId,
+    long DurationMilliseconds,
+    string? UserAgent,
+    string? ErrorType,
     DateTime CreatedAt);
 
 public sealed record FailedBackgroundJobItem(
