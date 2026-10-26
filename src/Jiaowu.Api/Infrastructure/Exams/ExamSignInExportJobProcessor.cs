@@ -3,6 +3,7 @@ using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.Teaching;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 namespace Jiaowu.Api.Infrastructure.Exams;
 
@@ -44,7 +45,9 @@ public sealed class ExamSignInExportJobProcessor(
                 return;
             }
 
-            var rooms = await db.ExamRooms.AsNoTracking()
+            var filter = ExamSignInExportFilter.Parse(job.FilterJson);
+
+            var roomQuery = db.ExamRooms.AsNoTracking()
                 .Include(x => x.Course)
                 .Include(x => x.Classroom)
                     .ThenInclude(x => x!.Building)
@@ -56,7 +59,29 @@ public sealed class ExamSignInExportJobProcessor(
                 .Include(x => x.Seats)
                     .ThenInclude(x => x.Student)
                         .ThenInclude(x => x!.AdministrativeClass)
-                .Where(x => x.ExamPlanId == job.PlanId)
+                .Where(x => x.ExamPlanId == job.PlanId);
+            if (filter.StartDate.HasValue)
+                roomQuery = roomQuery.Where(x => x.ExamDate >= filter.StartDate.Value);
+            if (filter.EndDate.HasValue)
+                roomQuery = roomQuery.Where(x => x.ExamDate <= filter.EndDate.Value);
+            if (filter.BuildingId.HasValue)
+                roomQuery = roomQuery.Where(
+                    x => x.Classroom!.BuildingId == filter.BuildingId.Value);
+            if (filter.ClassroomId.HasValue)
+                roomQuery = roomQuery.Where(
+                    x => x.ClassroomId == filter.ClassroomId.Value);
+            if (filter.Keyword is not null)
+            {
+                roomQuery = roomQuery.Where(x =>
+                    x.Course!.Code.Contains(filter.Keyword) ||
+                    x.Course.Name.Contains(filter.Keyword) ||
+                    x.SessionLinks.Any(link =>
+                        link.ExamSession!.TeachingTask!.TaskNumber.Contains(filter.Keyword) ||
+                        link.ExamSession.TeachingTask.Course!.Code.Contains(filter.Keyword) ||
+                        link.ExamSession.TeachingTask.Course.Name.Contains(filter.Keyword)));
+            }
+
+            var rooms = await roomQuery
                 .OrderBy(x => x.ExamDate)
                 .ThenBy(x => x.StartPeriod)
                 .ThenBy(x => x.Classroom!.Building!.Name)
@@ -64,9 +89,31 @@ public sealed class ExamSignInExportJobProcessor(
                 .AsSplitQuery()
                 .ToListAsync(stoppingToken);
 
-            var legacySessions = await db.ExamSessions.AsNoTracking()
+            var legacySessionQuery = db.ExamSessions.AsNoTracking()
                 .Where(x => x.ExamPlanId == job.PlanId)
-                .Where(x => !x.RoomLinks.Any())
+                .Where(x => !x.RoomLinks.Any());
+            if (filter.StartDate.HasValue)
+                legacySessionQuery = legacySessionQuery.Where(
+                    x => x.ExamDate >= filter.StartDate.Value);
+            if (filter.EndDate.HasValue)
+                legacySessionQuery = legacySessionQuery.Where(
+                    x => x.ExamDate <= filter.EndDate.Value);
+            if (filter.BuildingId.HasValue)
+                legacySessionQuery = legacySessionQuery.Where(
+                    x => x.Classroom != null &&
+                         x.Classroom.BuildingId == filter.BuildingId.Value);
+            if (filter.ClassroomId.HasValue)
+                legacySessionQuery = legacySessionQuery.Where(
+                    x => x.ClassroomId == filter.ClassroomId.Value);
+            if (filter.Keyword is not null)
+            {
+                legacySessionQuery = legacySessionQuery.Where(x =>
+                    x.TeachingTask!.TaskNumber.Contains(filter.Keyword) ||
+                    x.TeachingTask.Course!.Code.Contains(filter.Keyword) ||
+                    x.TeachingTask.Course.Name.Contains(filter.Keyword));
+            }
+
+            var legacySessions = await legacySessionQuery
                 .OrderBy(x => x.ExamDate)
                 .ThenBy(x => x.StartPeriod)
                 .Select(session => new
@@ -93,7 +140,11 @@ public sealed class ExamSignInExportJobProcessor(
 
             if (rooms.Count == 0 && legacySessions.Count == 0)
             {
-                await MarkFailedAsync(jobId, "当前考试计划没有可导出的考试场次。");
+                await MarkFailedAsync(
+                    jobId,
+                    filter.HasConditions
+                        ? "没有符合筛选条件的考试场次。"
+                        : "当前考试计划没有可导出的考试场次。");
                 return;
             }
 
@@ -209,5 +260,32 @@ public sealed class ExamSignInExportJobProcessor(
             .Select(c => invalid.Contains(c) ? '_' : c)
             .ToArray()).Trim();
         return normalized.Length > 100 ? normalized[..100] : normalized;
+    }
+}
+
+public sealed record ExamSignInExportFilter(
+    DateOnly? StartDate,
+    DateOnly? EndDate,
+    Guid? BuildingId,
+    Guid? ClassroomId,
+    string? Keyword)
+{
+    public bool HasConditions =>
+        StartDate.HasValue || EndDate.HasValue || BuildingId.HasValue ||
+        ClassroomId.HasValue || Keyword is not null;
+
+    public static ExamSignInExportFilter Parse(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return new(null, null, null, null, null);
+
+        var filter = JsonSerializer.Deserialize<ExamSignInExportFilter>(json)
+            ?? new(null, null, null, null, null);
+        return filter with
+        {
+            Keyword = string.IsNullOrWhiteSpace(filter.Keyword)
+                ? null
+                : filter.Keyword.Trim()
+        };
     }
 }

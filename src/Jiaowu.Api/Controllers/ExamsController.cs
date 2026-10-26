@@ -1156,17 +1156,34 @@ public sealed class ExamsController(
     [Authorize(Roles = Managers)]
     public async Task<ActionResult> StartSignInExport(
         Guid id,
+        ExamSignInExportRequest? request,
         CancellationToken cancellationToken)
     {
+        request ??= new ExamSignInExportRequest();
+        if (request.StartDate.HasValue && request.EndDate.HasValue &&
+            request.StartDate > request.EndDate)
+        {
+            return ValidationProblem("开始日期不能晚于结束日期。");
+        }
+
         var planExists = await db.ExamPlans.AsNoTracking()
             .AnyAsync(x => x.Id == id, cancellationToken);
         if (!planExists) return NotFound();
 
         var userId = currentUserDataScope.Current.UserId;
+        var filter = new ExamSignInExportFilter(
+            request.StartDate,
+            request.EndDate,
+            request.BuildingId,
+            request.ClassroomId,
+            Normalize(request.Keyword));
         var job = new ExamSignInExportJob
         {
             PlanId = id,
             RequestedByUserId = userId == Guid.Empty ? null : userId,
+            FilterJson = filter.HasConditions
+                ? System.Text.Json.JsonSerializer.Serialize(filter)
+                : null,
             CurrentStep = "等待后台生成"
         };
         db.ExamSignInExportJobs.Add(job);
@@ -1773,6 +1790,13 @@ public sealed record ExamAutoArrangeRequest(
     IReadOnlyCollection<Guid>? SessionIds = null,
     bool AssignClassrooms = true,
     bool AssignInvigilators = true);
+
+public sealed record ExamSignInExportRequest(
+    DateOnly? StartDate = null,
+    DateOnly? EndDate = null,
+    Guid? BuildingId = null,
+    Guid? ClassroomId = null,
+    [MaxLength(100)] string? Keyword = null);
 
 public sealed record ExamScheduleResponse(
     Guid Id,

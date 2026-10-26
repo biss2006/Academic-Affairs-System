@@ -146,6 +146,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20261014_73_course_grade_evaluation_methods";
     private const string UserNavigationPreferencesMigration =
         "20261020_74_user_navigation_preferences";
+    private const string ExamSignInExportFiltersMigration =
+        "20261026_75_exam_sign_in_export_filters";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -1023,6 +1025,15 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             UserNavigationPreferencesMigration,
             UserNavigationPreferencesStatements,
+            cancellationToken);
+        var examSignInExportJobColumns = (await db.Database.SqlQueryRaw<string>(
+                "SELECT name AS \"Value\" FROM pragma_table_info('ExamSignInExportJobs')")
+            .ToListAsync(cancellationToken)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        await ApplyMigrationAsync(
+            ExamSignInExportFiltersMigration,
+            examSignInExportJobColumns.Contains("FilterJson")
+                ? []
+                : ["ALTER TABLE ExamSignInExportJobs ADD COLUMN FilterJson TEXT NULL;"],
             cancellationToken);
     }
 

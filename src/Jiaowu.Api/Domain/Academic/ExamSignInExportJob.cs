@@ -8,6 +8,7 @@ public sealed class ExamSignInExportJob : EntityBase
     public ExamSignInExportJobStatus Status { get; set; } =
         ExamSignInExportJobStatus.Queued;
     public Guid? RequestedByUserId { get; set; }
+    public string? FilterJson { get; set; }
     public string? FileName { get; set; }
     public byte[]? FileBytes { get; set; }
     public int FileSize { get; set; }

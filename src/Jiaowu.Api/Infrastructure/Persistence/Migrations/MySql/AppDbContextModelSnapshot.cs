@@ -4256,6 +4256,10 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Property<int>("FileSize")
                         .HasColumnType("int");
 
+                    b.Property<string>("FilterJson")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
                     b.Property<Guid>("PlanId")
                         .HasColumnType("char(36)");
 

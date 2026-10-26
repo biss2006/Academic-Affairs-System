@@ -1369,6 +1369,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<ExamSignInExportJob>(entity =>
         {
             entity.Property(x => x.CurrentStep).HasMaxLength(200);
+            entity.Property(x => x.FilterJson).HasMaxLength(1000);
             entity.Property(x => x.FileName).HasMaxLength(200);
             entity.Property(x => x.ErrorMessage).HasMaxLength(2000);
             entity.HasIndex(x => new { x.PlanId, x.CreatedAt });

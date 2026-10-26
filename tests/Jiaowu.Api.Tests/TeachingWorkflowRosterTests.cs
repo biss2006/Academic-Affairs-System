@@ -377,6 +377,45 @@ public sealed class TeachingWorkflowRosterTests
         var signInSheet = workbook.Worksheets.Single(x => x.Name != "考场汇总");
         Assert.Equal("202601001", signInSheet.Cell("C8").GetString());
         Assert.Equal("周同学", signInSheet.Cell("D8").GetString());
+
+        var filteredExport = Assert.IsType<AcceptedAtActionResult>(
+            await exams.StartSignInExport(
+                examPlan.Id,
+                new ExamSignInExportRequest(
+                    StartDate: new DateOnly(2027, 1, 8),
+                    EndDate: new DateOnly(2027, 1, 8),
+                    BuildingId: building.Id,
+                    ClassroomId: classroom.Id,
+                    Keyword: "CS101"),
+                CancellationToken.None));
+        var filteredExportJobId = (Guid)filteredExport.Value!
+            .GetType().GetProperty("jobId")!.GetValue(filteredExport.Value)!;
+        var exportProcessor = new ExamSignInExportJobProcessor(
+            db,
+            NullLogger<ExamSignInExportJobProcessor>.Instance);
+        await exportProcessor.ProcessAsync(
+            filteredExportJobId,
+            CancellationToken.None);
+        var completedExport = await db.ExamSignInExportJobs
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == filteredExportJobId);
+        Assert.Equal(ExamSignInExportJobStatus.Succeeded, completedExport.Status);
+        Assert.NotNull(completedExport.FileBytes);
+        Assert.Contains("CS101", completedExport.FilterJson);
+
+        var emptyExport = Assert.IsType<AcceptedAtActionResult>(
+            await exams.StartSignInExport(
+                examPlan.Id,
+                new ExamSignInExportRequest(Keyword: "不存在的课程"),
+                CancellationToken.None));
+        var emptyExportJobId = (Guid)emptyExport.Value!
+            .GetType().GetProperty("jobId")!.GetValue(emptyExport.Value)!;
+        await exportProcessor.ProcessAsync(emptyExportJobId, CancellationToken.None);
+        var failedExport = await db.ExamSignInExportJobs
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == emptyExportJobId);
+        Assert.Equal(ExamSignInExportJobStatus.Failed, failedExport.Status);
+        Assert.Equal("没有符合筛选条件的考试场次。", failedExport.ErrorMessage);
     }
 
     private static List<object> ReadItems(ActionResult result)

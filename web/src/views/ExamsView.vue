@@ -38,9 +38,18 @@ const arrangementProgress = computed(() =>
       : arrangementJob.value?.status === 'Succeeded' ? 100 : 0)
 const exportLoading = ref(false)
 const exportJob = ref<any | null>(null)
+const exportDialog = ref(false)
+const exportForm = reactive({
+  dateRange: [] as string[],
+  buildingId: '',
+  classroomId: '',
+  keyword: '',
+})
 let exportPollTimer: ReturnType<typeof setTimeout> | null = null
 const exportJobRunning = computed(() =>
   ['Queued', 'Running'].includes(exportJob.value?.status))
+const exportClassrooms = computed(() => rooms.value.filter((room: any) =>
+  !exportForm.buildingId || room.buildingId === exportForm.buildingId))
 const removeLoading = ref(false)
 const deletePlanLoading = ref(false)
 const planDialog = ref(false)
@@ -508,17 +517,39 @@ async function deleteDraftPlan() {
     deletePlanLoading.value = false
   }
 }
+function openExportDialog() {
+  Object.assign(exportForm, {
+    dateRange: [],
+    buildingId: '',
+    classroomId: '',
+    keyword: '',
+  })
+  exportDialog.value = true
+}
+function changeExportBuilding() {
+  if (!exportClassrooms.value.some((room: any) => room.id === exportForm.classroomId)) {
+    exportForm.classroomId = ''
+  }
+}
 async function exportSignInSheets() {
   if (!selected.value) return
   exportLoading.value = true
   try {
-    const res = await http.post(`/exams/plans/${selected.value.id}/sign-in-export`)
+    const res = await http.post(`/exams/plans/${selected.value.id}/sign-in-export`, {
+      startDate: exportForm.dateRange?.[0] || undefined,
+      endDate: exportForm.dateRange?.[1] || undefined,
+      buildingId: exportForm.buildingId || undefined,
+      classroomId: exportForm.classroomId || undefined,
+      keyword: exportForm.keyword.trim() || undefined,
+    })
     exportJob.value = {
       id: res.data.jobId,
       planId: selected.value.id,
       status: res.data.status,
       currentStep: '等待后台生成',
     }
+    exportDialog.value = false
+    ElMessage.success(res.data.message)
     scheduleExportPoll(true)
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -646,7 +677,7 @@ onBeforeUnmount(() => {
               :icon="Download"
               :loading="exportLoading"
               :disabled="planSessionTotal === 0"
-              @click="exportSignInSheets"
+              @click="openExportDialog"
             >导出考场签名单</el-button>
             <el-button v-if="selected.status === 'Draft'" @click="autoArrange('rooms')" :loading="arrangeLoading" :disabled="arrangementJobRunning">一键分配考场</el-button>
             <el-button v-if="selected.status === 'Draft'" @click="autoArrange('invigilators')" :loading="arrangeLoading" :disabled="arrangementJobRunning">一键分配监考</el-button>
@@ -826,6 +857,66 @@ onBeforeUnmount(() => {
     </section>
 
     <!-- Plan Dialog -->
+    <el-dialog v-model="exportDialog" title="导出考场签名单" width="680px">
+      <el-alert
+        title="可组合筛选要打印的考场；不设置任何条件时仍导出当前计划全部签名单。"
+        type="info"
+        :closable="false"
+        show-icon
+        style="margin-bottom: 18px"
+      />
+      <el-form label-position="top">
+        <el-form-item label="考试日期">
+          <el-date-picker
+            v-model="exportForm.dateRange"
+            type="daterange"
+            value-format="YYYY-MM-DD"
+            range-separator="至"
+            start-placeholder="开始日期"
+            end-placeholder="结束日期"
+            clearable
+          />
+        </el-form-item>
+        <div class="form-grid">
+          <el-form-item label="教学楼">
+            <el-select
+              v-model="exportForm.buildingId"
+              clearable
+              placeholder="全部教学楼"
+              @change="changeExportBuilding"
+            >
+              <el-option v-for="x in buildings" :key="x.id" :label="x.name" :value="x.id" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="考场">
+            <el-select v-model="exportForm.classroomId" clearable filterable placeholder="全部考场">
+              <el-option
+                v-for="x in exportClassrooms"
+                :key="x.id"
+                :label="`${x.buildingName} · ${x.name}`"
+                :value="x.id"
+              />
+            </el-select>
+          </el-form-item>
+        </div>
+        <el-form-item label="课程或教学班">
+          <el-input
+            v-model="exportForm.keyword"
+            clearable
+            maxlength="100"
+            placeholder="输入课程名称、课程号或教学班号"
+            @keyup.enter="exportSignInSheets"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="exportDialog = false">取消</el-button>
+        <el-button type="primary" :loading="exportLoading" @click="exportSignInSheets">
+          开始导出
+        </el-button>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="planDialog" title="新建考试计划" width="600px">
       <el-form label-position="top">
         <el-form-item label="学期">
