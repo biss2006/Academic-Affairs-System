@@ -269,9 +269,10 @@ public sealed class ApprovalsController(AppDbContext db, ICurrentUserDataScope s
     {
         var record = await db.GradeRecords.Include(x => x.GradeSheet).FirstOrDefaultAsync(x => x.Id == req.GradeRecordId, ct);
         if (record is null) return NotFound();
-        if (record.GradeSheet!.Status != GradeSheetStatus.Published)
+        if (!record.PublishedAt.HasValue &&
+            record.GradeSheet!.Status != GradeSheetStatus.Published)
             return ConflictProblem("只能修改已发布的成绩。");
-        if (record.GradeSheet.EvaluationMethod != GradeEvaluationMethod.Percentage)
+        if (record.GradeSheet!.EvaluationMethod != GradeEvaluationMethod.Percentage)
             return ConflictProblem("合格制或等级制成绩请通过成绩单退回流程修改最终评价。");
         var gm = new GradeModification { GradeRecordId = req.GradeRecordId, CurrentScore = record.TotalScore ?? 0, RequestedScore = req.RequestedScore, Reason = req.Reason.Trim(), ApplicantUserId = scope.Current.UserId };
         db.GradeModifications.Add(gm);
@@ -425,8 +426,9 @@ public sealed class ApprovalsController(AppDbContext db, ICurrentUserDataScope s
         var hasFailedOriginal = await db.GradeRecords.AsNoTracking()
             .AnyAsync(record =>
                 record.StudentId == sid.Value &&
-                record.GradeSheet!.Status == GradeSheetStatus.Published &&
-                record.GradeSheet.TeachingTask!.CourseId ==
+                (record.PublishedAt != null ||
+                 record.GradeSheet!.Status == GradeSheetStatus.Published) &&
+                record.GradeSheet!.TeachingTask!.CourseId ==
                     req.OriginalCourseId &&
                 (record.IsPassed == false || record.IsPassed == null && record.TotalScore < 60),
                 ct);
@@ -436,8 +438,9 @@ public sealed class ApprovalsController(AppDbContext db, ICurrentUserDataScope s
         var hasPassedSubstitute = await db.GradeRecords.AsNoTracking()
             .AnyAsync(x =>
                 x.StudentId == sid.Value &&
-                x.GradeSheet!.Status == GradeSheetStatus.Published &&
-                x.GradeSheet.TeachingTask!.CourseId == req.SubstituteCourseId &&
+                (x.PublishedAt != null ||
+                 x.GradeSheet!.Status == GradeSheetStatus.Published) &&
+                x.GradeSheet!.TeachingTask!.CourseId == req.SubstituteCourseId &&
                 (x.IsPassed == true || x.IsPassed == null && x.TotalScore >= 60),
                 ct);
         if (!hasPassedSubstitute)
@@ -548,8 +551,10 @@ public sealed class ApprovalsController(AppDbContext db, ICurrentUserDataScope s
         var sid = await GetStudentIdAsync(ct);
         if (sid is null) return StudentNotFound();
         var grades = await db.GradeRecords.AsNoTracking()
-            .Where(x => x.StudentId == sid && x.GradeSheet!.Status == GradeSheetStatus.Published)
-            .OrderByDescending(x => x.GradeSheet!.PublishedAt)
+            .Where(x => x.StudentId == sid &&
+                        (x.PublishedAt != null ||
+                         x.GradeSheet!.Status == GradeSheetStatus.Published))
+            .OrderByDescending(x => x.PublishedAt ?? x.GradeSheet!.PublishedAt)
             .Select(x => new StudentApprovalGradeOption(
                 x.GradeSheet!.TeachingTask!.CourseId,
                 x.GradeSheet.TeachingTask.Course!.Code,
@@ -560,7 +565,7 @@ public sealed class ApprovalsController(AppDbContext db, ICurrentUserDataScope s
                 x.ExamStatus,
                 x.GradeSheet.TeachingTask.AcademicTerm!.Name,
                 x.GradeSheet.TeachingTask.TaskNumber,
-                x.GradeSheet.PublishedAt))
+                x.PublishedAt ?? x.GradeSheet.PublishedAt))
             .ToListAsync(ct);
         return Ok(grades);
     }
@@ -571,7 +576,9 @@ public sealed class ApprovalsController(AppDbContext db, ICurrentUserDataScope s
     {
         var userId = scope.Current.UserId;
         var records = await db.GradeRecords.AsNoTracking()
-            .Where(x => x.GradeSheet!.Status == GradeSheetStatus.Published && x.GradeSheet.TeachingTask!.Teachers.Any(t => t.Teacher!.UserId == userId))
+            .Where(x => (x.PublishedAt != null ||
+                         x.GradeSheet!.Status == GradeSheetStatus.Published) &&
+                        x.GradeSheet!.TeachingTask!.Teachers.Any(t => t.Teacher!.UserId == userId))
             .Select(x => new { x.Id, StudentName = x.Student!.Name, StudentNumber = x.Student.StudentNumber, CourseName = x.GradeSheet!.TeachingTask!.Course!.Name, x.TotalScore })
             .ToListAsync(ct);
         return Ok(records);

@@ -46,8 +46,9 @@ public sealed class CourseGradeStatisticsRefreshJobProcessor(
             // scores. This prevents an unfinished class from exposing data.
             var scores = await db.GradeRecords.AsNoTracking()
                 .Where(x => x.TotalScore != null &&
-                            x.GradeSheet!.Status == GradeSheetStatus.Published &&
-                            x.GradeSheet.TeachingTask!.CourseId == target.CourseId &&
+                            (x.PublishedAt != null ||
+                             x.GradeSheet!.Status == GradeSheetStatus.Published) &&
+                            x.GradeSheet!.TeachingTask!.CourseId == target.CourseId &&
                             x.GradeSheet.TeachingTask.AcademicTermId == target.AcademicTermId)
                 .Select(x => new ScoreRow(
                     x.GradeSheetId,

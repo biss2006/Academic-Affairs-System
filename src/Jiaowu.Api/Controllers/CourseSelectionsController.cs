@@ -2084,8 +2084,9 @@ public sealed class CourseSelectionsController(
         var attempts = await db.GradeRecords.AsNoTracking()
             .Where(x =>
                 x.StudentId == studentId &&
-                x.GradeSheet!.Status == GradeSheetStatus.Published &&
-                x.GradeSheet.TeachingTask!.AcademicTermId != targetAcademicTermId)
+                (x.PublishedAt != null ||
+                 x.GradeSheet!.Status == GradeSheetStatus.Published) &&
+                x.GradeSheet!.TeachingTask!.AcademicTermId != targetAcademicTermId)
             .Select(x => new RetakeGradeAttempt(
                 x.GradeSheet!.TeachingTask!.CourseId,
                 x.TotalScore,
@@ -2118,8 +2119,9 @@ public sealed class CourseSelectionsController(
         var attempts = await db.GradeRecords.AsNoTracking()
             .Where(x =>
                 x.StudentId == studentId &&
-                x.GradeSheet!.Status == GradeSheetStatus.Published &&
-                x.GradeSheet.TeachingTask!.CourseId == courseId &&
+                (x.PublishedAt != null ||
+                 x.GradeSheet!.Status == GradeSheetStatus.Published) &&
+                x.GradeSheet!.TeachingTask!.CourseId == courseId &&
                 x.GradeSheet.TeachingTask.AcademicTermId != targetAcademicTermId)
             .Select(x => new StudentCourseAttemptSnapshot(
                 x.TotalScore,

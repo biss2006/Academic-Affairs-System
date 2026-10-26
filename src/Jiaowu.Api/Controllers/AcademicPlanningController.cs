@@ -433,7 +433,8 @@ public sealed class AcademicPlanningController(
         var gradeAttempts = await db.GradeRecords.AsNoTracking()
             .Where(x =>
                 x.StudentId == student.Id &&
-                x.GradeSheet!.Status == GradeSheetStatus.Published)
+                (x.PublishedAt != null ||
+                 x.GradeSheet!.Status == GradeSheetStatus.Published))
             .Select(x => new GradeAttempt(
                 x.GradeSheet!.TeachingTask!.CourseId,
                 x.GradeSheet.TeachingTask.Course!.Credits,

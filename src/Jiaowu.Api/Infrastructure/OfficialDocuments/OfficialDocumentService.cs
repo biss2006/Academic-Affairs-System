@@ -45,7 +45,8 @@ public sealed class OfficialDocumentService(
             ? await db.GradeRecords.AsNoTracking()
                 .Where(x =>
                     x.StudentId == studentId &&
-                    x.GradeSheet!.Status == GradeSheetStatus.Published)
+                    (x.PublishedAt != null ||
+                     x.GradeSheet!.Status == GradeSheetStatus.Published))
                 .OrderBy(x => x.GradeSheet!.TeachingTask!.AcademicTerm!.StartDate)
                 .ThenBy(x => x.GradeSheet!.TeachingTask!.Course!.Code)
                 .Select(x => new OfficialTranscriptRow(

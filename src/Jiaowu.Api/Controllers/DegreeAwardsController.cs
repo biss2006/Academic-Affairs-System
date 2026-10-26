@@ -263,7 +263,8 @@ public sealed class DegreeAwardsController(
             .Select(x => x.First())
             .ToDictionary(x => x.StudentId);
         var gradePoints = await db.GradeRecords.AsNoTracking()
-            .Where(x => x.GradeSheet!.Status == GradeSheetStatus.Published &&
+            .Where(x => (x.PublishedAt != null ||
+                         x.GradeSheet!.Status == GradeSheetStatus.Published) &&
                         x.GradePoint.HasValue)
             .Where(x => x.Student!.EnrollmentYear == batch.EnrollmentYear)
             .Select(x => new

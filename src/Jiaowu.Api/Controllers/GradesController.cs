@@ -23,7 +23,8 @@ namespace Jiaowu.Api.Controllers;
 public sealed class GradesController(
     AppDbContext db,
     ICurrentUserDataScope currentUserDataScope,
-    IAppCache? cache = null) : ControllerBase
+    IAppCache? cache = null,
+    StudentAcademicStatisticsService? studentAcademicStatistics = null) : ControllerBase
 {
     private const string SheetUsers =
         SystemRoles.SuperAdmin + "," +
@@ -78,7 +79,9 @@ public sealed class GradesController(
             source = source.Where(x => x.Course!.CollegeId == collegeId.Value);
         if (status.HasValue)
             source = source.Where(x => db.GradeSheets.Any(sheet =>
-                sheet.TeachingTaskId == x.Id && sheet.Status == status.Value));
+                sheet.TeachingTaskId == x.Id &&
+                (sheet.Status == status.Value ||
+                 sheet.SubmissionBatches.Any(batch => batch.Status == status.Value))));
         if (sheetId.HasValue)
             source = source.Where(x => db.GradeSheets.Any(sheet =>
                 sheet.TeachingTaskId == x.Id && sheet.Id == sheetId.Value));
@@ -161,6 +164,12 @@ public sealed class GradesController(
                              record.Student!.AdministrativeClass!.CounselorUserId == currentScope.UserId) &&
                             (record.IsPassed == true ||
                              record.IsPassed == null && record.TotalScore >= 60)),
+                        PendingBatchCount = sheet.SubmissionBatches.Count(batch =>
+                            batch.Status == GradeSheetStatus.Submitted),
+                        ApprovedBatchCount = sheet.SubmissionBatches.Count(batch =>
+                            batch.Status == GradeSheetStatus.Approved),
+                        PartialPublishedStudentCount = sheet.Records.Count(record =>
+                            record.PublishedAt != null),
                         sheet.SubmittedAt,
                         sheet.ReviewedAt,
                         sheet.PublishedAt,
@@ -327,13 +336,47 @@ public sealed class GradesController(
                         itemScore.GradeItem!.Name,
                         itemScore.Score
                     }),
+                ScoreSubmissions = record.ScoreSubmissions
+                    .OrderBy(submission => submission.SubmittedAt)
+                    .Select(submission => new
+                    {
+                        submission.ComponentType,
+                        submission.GradeItemId,
+                        submission.GradeSubmissionBatchId,
+                        submission.SubmittedAt
+                    }),
                 record.TotalScore,
                 record.GradePoint,
                 record.Result,
                 record.IsPassed,
                 record.ExamStatus,
                 record.Notes,
+                record.PublishedAt,
                 record.UpdatedAt
+            })
+            .ToListAsync(cancellationToken);
+
+        var submissionBatches = await db.GradeSubmissionBatches.AsNoTracking()
+            .Where(batch => batch.GradeSheetId == id)
+            .OrderByDescending(batch => batch.SubmittedAt)
+            .Select(batch => new
+            {
+                batch.Id,
+                batch.Status,
+                batch.ReviewComment,
+                batch.SubmittedAt,
+                batch.ReviewedAt,
+                batch.PublishedAt,
+                StudentCount = batch.Records.Count,
+                Students = batch.Records
+                    .OrderBy(item => item.GradeRecord!.Student!.StudentNumber)
+                    .Select(item => new
+                    {
+                        item.GradeRecordId,
+                        item.GradeRecord!.Student!.StudentNumber,
+                        item.GradeRecord.Student.Name
+                    })
+                    .Take(8)
             })
             .ToListAsync(cancellationToken);
 
@@ -378,6 +421,7 @@ public sealed class GradesController(
                 RecordPage = recordPage,
                 RecordPageSize = recordPageSize,
                 Records = records,
+                SubmissionBatches = submissionBatches,
                 sheet.CreatedAt,
                 sheet.UpdatedAt
             },
@@ -385,6 +429,8 @@ public sealed class GradesController(
                 sheet.Status is GradeSheetStatus.Draft or GradeSheetStatus.Returned,
             CanReview = isCourseCollegeReviewer && sheet.Status == GradeSheetStatus.Submitted,
             CanPublish = IsPublisher() && sheet.Status == GradeSheetStatus.Approved,
+            CanReviewBatches = isCourseCollegeReviewer,
+            CanPublishBatches = IsPublisher(),
             NeedsCollegeReview = sheet.CourseCollegeName
         });
     }
@@ -415,6 +461,8 @@ public sealed class GradesController(
             .Include(x => x.Items)
             .Include(x => x.Records)
             .ThenInclude(x => x.ItemScores)
+            .Include(x => x.Records)
+            .ThenInclude(x => x.ScoreSubmissions)
             .Include(x => x.TeachingTask)
             .ThenInclude(x => x!.Teachers)
             .ThenInclude(x => x.Teacher)
@@ -423,6 +471,8 @@ public sealed class GradesController(
         if (!CanEditScores(sheet.TeachingTask!)) return Forbid();
         if (sheet.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned))
             return ConflictProblem("当前状态不能修改成绩构成。");
+        if (sheet.Records.Any(record => record.ScoreSubmissions.Count != 0))
+            return ConflictProblem("已有成绩分项完成分批提交，不能再修改成绩构成。");
 
         sheet.RegularWeight = request.RegularWeight;
         sheet.FinalWeight = request.FinalWeight;
@@ -462,6 +512,10 @@ public sealed class GradesController(
             .Include(x => x.Items)
             .Include(x => x.Records)
             .ThenInclude(x => x.ItemScores)
+            .Include(x => x.Records)
+            .ThenInclude(x => x.ScoreSubmissions)
+            .Include(x => x.Records)
+            .ThenInclude(x => x.Student)
             .Include(x => x.TeachingTask)
             .ThenInclude(x => x!.Teachers)
             .ThenInclude(x => x.Teacher)
@@ -492,6 +546,22 @@ public sealed class GradesController(
                         : "百分制成绩不能填写等级结果。");
 
             var record = records[item.Id];
+            if (record.ScoreSubmissions.Count != 0 &&
+                record.ExamStatus != item.ExamStatus)
+                return ConflictProblem("已有分项提交的学生不能修改考试状态。");
+            if (HasSubmission(record, GradeScoreComponentType.RegularScore) &&
+                record.RegularScore != item.RegularScore)
+                return ConflictProblem("已提交的平时成绩不能修改。");
+            if (HasSubmission(record, GradeScoreComponentType.FinalScore) &&
+                record.FinalScore != item.FinalScore)
+                return ConflictProblem("已提交的期末成绩不能修改。");
+            if (HasSubmission(record, GradeScoreComponentType.FinalEvaluation) &&
+                record.Result != item.Result)
+                return ConflictProblem("已提交的最终评价不能修改。");
+            if (record.ScoreSubmissions.Any(submission =>
+                    submission.GradeSubmissionBatchId.HasValue) &&
+                record.Notes != Normalize(item.Notes))
+                return ConflictProblem("已进入审核发布流程的学生成绩备注不能修改。");
             record.RegularScore = item.RegularScore;
             record.FinalScore = item.FinalScore;
             record.ExamStatus = item.ExamStatus;
@@ -514,6 +584,12 @@ public sealed class GradesController(
                             scoreEntry.GradeItemId,
                             out var existing))
                         continue;
+                    if (HasSubmission(
+                            record,
+                            GradeScoreComponentType.GradeItemScore,
+                            scoreEntry.GradeItemId) &&
+                        existing.Score != scoreEntry.Score)
+                        return ConflictProblem($"已提交的“{gradeItem.Name}”成绩不能修改。");
                     if (gradeItem.SourceType ==
                             GradeItemSourceType.ExperimentSummary &&
                         existing.Score != scoreEntry.Score)
@@ -528,6 +604,303 @@ public sealed class GradesController(
         return await SaveAsync(id, false, cancellationToken);
     }
 
+    [HttpPost("sheets/{id:guid}/partial-submit")]
+    [Authorize(Roles = SheetUsers)]
+    public async Task<ActionResult> PartialSubmit(
+        Guid id,
+        GradePartialSubmitRequest request,
+        CancellationToken cancellationToken)
+    {
+        var sheet = await AccessibleSheets()
+            .Include(x => x.Items)
+            .Include(x => x.Records)
+            .ThenInclude(x => x.ItemScores)
+            .Include(x => x.Records)
+            .ThenInclude(x => x.ScoreSubmissions)
+            .Include(x => x.Records)
+            .ThenInclude(x => x.Student)
+            .Include(x => x.TeachingTask)
+            .ThenInclude(x => x!.Teachers)
+            .ThenInclude(x => x.Teacher)
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (sheet is null) return NotFound();
+        if (!CanEditScores(sheet.TeachingTask!)) return Forbid();
+        if (sheet.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned))
+            return ConflictProblem("只有录入中或已退回的成绩单可以分批提交。");
+
+        var recordIds = request.RecordIds.Distinct().ToHashSet();
+        if (recordIds.Count == 0 || recordIds.Count != request.RecordIds.Count)
+            return ValidationProblem("请选择不重复的学生成绩记录。");
+        var records = sheet.Records.Where(x => recordIds.Contains(x.Id)).ToList();
+        if (records.Count != recordIds.Count)
+            return ValidationProblem("包含不属于当前成绩单的学生记录。");
+
+        var gradeItemIds = (request.GradeItemIds ?? []).Distinct().ToHashSet();
+        if (gradeItemIds.Count != (request.GradeItemIds?.Count ?? 0) ||
+            gradeItemIds.Any(itemId => sheet.Items.All(item => item.Id != itemId)))
+            return ValidationProblem("包含无效或重复的成绩分项。");
+        if (!request.RegularScore && !request.FinalScore &&
+            !request.FinalEvaluation && gradeItemIds.Count == 0)
+            return ValidationProblem("请至少选择一个要提交的成绩分项。");
+        if (request.FinalEvaluation &&
+            sheet.EvaluationMethod == GradeEvaluationMethod.Percentage)
+            return ValidationProblem("百分制成绩没有单独的最终评价分项。");
+
+        foreach (var record in records)
+        {
+            if (request.RegularScore &&
+                record.ExamStatus == GradeExamStatus.Normal &&
+                sheet.RegularWeight > 0 && !record.RegularScore.HasValue)
+                return ConflictProblem($"{record.Student?.Name ?? "所选学生"}缺少平时成绩。");
+            if (request.FinalScore &&
+                record.ExamStatus == GradeExamStatus.Normal &&
+                sheet.FinalWeight > 0 && !record.FinalScore.HasValue)
+                return ConflictProblem($"{record.Student?.Name ?? "所选学生"}缺少期末成绩。");
+            foreach (var gradeItemId in gradeItemIds)
+            {
+                var gradeItem = sheet.Items.Single(item => item.Id == gradeItemId);
+                var score = record.ItemScores.Single(item => item.GradeItemId == gradeItemId);
+                if (record.ExamStatus == GradeExamStatus.Normal &&
+                    gradeItem.Weight > 0 && !score.Score.HasValue)
+                    return ConflictProblem(
+                        $"{record.Student?.Name ?? "所选学生"}缺少“{gradeItem.Name}”成绩。");
+            }
+            if (request.FinalEvaluation &&
+                record.ExamStatus == GradeExamStatus.Normal &&
+                !GradeCalculator.IsResultValid(sheet.EvaluationMethod, record.Result))
+                return ConflictProblem($"{record.Student?.Name ?? "所选学生"}缺少最终评价。");
+        }
+
+        var now = DateTime.UtcNow;
+        var submittedBy = currentUserDataScope.Current.UserId;
+        var added = 0;
+        foreach (var record in records)
+        {
+            added += AddSubmission(record, GradeScoreComponentType.RegularScore,
+                Guid.Empty, request.RegularScore, submittedBy, now);
+            foreach (var gradeItemId in gradeItemIds)
+                added += AddSubmission(record, GradeScoreComponentType.GradeItemScore,
+                    gradeItemId, true, submittedBy, now);
+            added += AddSubmission(record, GradeScoreComponentType.FinalScore,
+                Guid.Empty, request.FinalScore, submittedBy, now);
+            added += AddSubmission(record, GradeScoreComponentType.FinalEvaluation,
+                Guid.Empty, request.FinalEvaluation, submittedBy, now);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return Ok(new { SubmittedRecordCount = records.Count, SubmittedComponentCount = added });
+    }
+
+    [HttpPost("sheets/{id:guid}/submit-records")]
+    [Authorize(Roles = SheetUsers)]
+    public async Task<ActionResult> SubmitRecords(
+        Guid id,
+        GradeRecordBatchRequest request,
+        CancellationToken cancellationToken)
+    {
+        var sheet = await AccessibleSheets()
+            .Include(x => x.Items)
+            .Include(x => x.Records)
+            .ThenInclude(x => x.ItemScores)
+            .Include(x => x.Records)
+            .ThenInclude(x => x.ScoreSubmissions)
+            .Include(x => x.Records)
+            .ThenInclude(x => x.Student)
+            .Include(x => x.TeachingTask)
+            .ThenInclude(x => x!.Course)
+            .Include(x => x.TeachingTask)
+            .ThenInclude(x => x!.Teachers)
+            .ThenInclude(x => x.Teacher)
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (sheet is null) return NotFound();
+        if (!CanEditScores(sheet.TeachingTask!)) return Forbid();
+        if (sheet.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned))
+            return ConflictProblem("当前成绩单状态不能提交部分学生审核。");
+
+        var recordIds = request.RecordIds.Distinct().ToHashSet();
+        if (recordIds.Count == 0 || recordIds.Count != request.RecordIds.Count)
+            return ValidationProblem("请选择不重复的学生成绩记录。");
+        var records = sheet.Records.Where(record => recordIds.Contains(record.Id)).ToList();
+        if (records.Count != recordIds.Count)
+            return ValidationProblem("包含不属于当前成绩单的学生记录。");
+        if (records.Any(record => record.PublishedAt.HasValue))
+            return ConflictProblem("所选学生中包含已发布成绩，不能重复提交。");
+        if (records.Any(record => record.ScoreSubmissions.Any(
+                submission => submission.GradeSubmissionBatchId.HasValue)))
+            return ConflictProblem("所选学生已有成绩批次正在审核或已经发布。");
+
+        foreach (var record in records)
+        {
+            Recalculate(sheet, record);
+            if (sheet.EvaluationMethod == GradeEvaluationMethod.Percentage &&
+                record.ExamStatus == GradeExamStatus.Normal &&
+                !record.TotalScore.HasValue)
+                return ConflictProblem($"{record.Student?.Name ?? "所选学生"}仍缺少必填成绩分项。");
+            if (sheet.EvaluationMethod != GradeEvaluationMethod.Percentage &&
+                record.ExamStatus == GradeExamStatus.Normal &&
+                !GradeCalculator.IsResultValid(sheet.EvaluationMethod, record.Result))
+                return ConflictProblem($"{record.Student?.Name ?? "所选学生"}仍未完成最终评价。");
+        }
+
+        var now = DateTime.UtcNow;
+        var batch = new GradeSubmissionBatch
+        {
+            GradeSheetId = sheet.Id,
+            Status = GradeSheetStatus.Submitted,
+            SubmittedByUserId = currentUserDataScope.Current.UserId,
+            SubmittedAt = now
+        };
+        db.GradeSubmissionBatches.Add(batch);
+        foreach (var record in records)
+        {
+            db.GradeSubmissionBatchRecords.Add(new GradeSubmissionBatchRecord
+            {
+                GradeSubmissionBatchId = batch.Id,
+                GradeRecordId = record.Id
+            });
+            AddSubmission(record, GradeScoreComponentType.RegularScore,
+                Guid.Empty, true, batch.SubmittedByUserId, now, batch.Id);
+            foreach (var gradeItem in sheet.Items)
+                AddSubmission(record, GradeScoreComponentType.GradeItemScore,
+                    gradeItem.Id, true, batch.SubmittedByUserId, now, batch.Id);
+            AddSubmission(record, GradeScoreComponentType.FinalScore,
+                Guid.Empty, true, batch.SubmittedByUserId, now, batch.Id);
+            AddSubmission(record, GradeScoreComponentType.FinalEvaluation,
+                Guid.Empty,
+                sheet.EvaluationMethod != GradeEvaluationMethod.Percentage,
+                batch.SubmittedByUserId,
+                now,
+                batch.Id);
+        }
+        await db.SaveChangesAsync(cancellationToken);
+
+        await NotificationService.SendToRoleAsync(db,
+            SystemRoles.CollegeAdmin,
+            "部分学生成绩待审核",
+            $"《{sheet.TeachingTask!.Course!.Name}》已提交 {records.Count} 名学生的成绩，请及时审核。",
+            sheet.TeachingTask.Course.CollegeId,
+            $"/grades?sheetId={sheet.Id}",
+            cancellationToken,
+            NotificationCategory.Grade);
+        return Ok(new { batch.Id, StudentCount = records.Count });
+    }
+
+    [HttpPost("submission-batches/{batchId:guid}/approve")]
+    [Authorize(Roles = Reviewers)]
+    public async Task<ActionResult> ApproveSubmissionBatch(
+        Guid batchId,
+        CancellationToken cancellationToken)
+    {
+        var batch = await db.GradeSubmissionBatches
+            .Include(x => x.GradeSheet)
+            .ThenInclude(x => x!.TeachingTask)
+            .ThenInclude(x => x!.Course)
+            .ThenInclude(x => x!.College)
+            .FirstOrDefaultAsync(x => x.Id == batchId, cancellationToken);
+        if (batch is null) return NotFound();
+        if (!IsReviewer()) return Forbid();
+        var scope = currentUserDataScope.Current;
+        if (scope.Scope == DataScope.College &&
+            batch.GradeSheet!.TeachingTask!.Course!.CollegeId != scope.RestrictedCollegeId)
+            return ConflictProblem("您只能审核本学院课程的成绩批次。");
+        if (batch.Status != GradeSheetStatus.Submitted)
+            return ConflictProblem("只有待审核的部分成绩批次可以通过审核。");
+
+        batch.Status = GradeSheetStatus.Approved;
+        batch.ReviewedAt = DateTime.UtcNow;
+        batch.ReviewComment = null;
+        await db.SaveChangesAsync(cancellationToken);
+        await NotifyGradeTeachersAsync(
+            batch.GradeSheet!.TeachingTaskId,
+            "部分成绩审核通过",
+            $"《{batch.GradeSheet.TeachingTask!.Course!.Name}》的部分学生成绩已通过学院审核，等待校级发布。",
+            cancellationToken);
+        return NoContent();
+    }
+
+    [HttpPost("submission-batches/{batchId:guid}/return")]
+    [Authorize(Roles = Reviewers)]
+    public async Task<ActionResult> ReturnSubmissionBatch(
+        Guid batchId,
+        GradeReviewRequest request,
+        CancellationToken cancellationToken)
+    {
+        var batch = await db.GradeSubmissionBatches
+            .Include(x => x.GradeSheet)
+            .ThenInclude(x => x!.TeachingTask)
+            .ThenInclude(x => x!.Course)
+            .ThenInclude(x => x!.College)
+            .FirstOrDefaultAsync(x => x.Id == batchId, cancellationToken);
+        if (batch is null) return NotFound();
+        if (!IsReviewer()) return Forbid();
+        var scope = currentUserDataScope.Current;
+        if (scope.Scope == DataScope.College &&
+            batch.GradeSheet!.TeachingTask!.Course!.CollegeId != scope.RestrictedCollegeId)
+            return ConflictProblem("您只能审核本学院课程的成绩批次。");
+        if (batch.Status != GradeSheetStatus.Submitted)
+            return ConflictProblem("只有待审核的部分成绩批次可以退回。");
+        if (string.IsNullOrWhiteSpace(request.Comment))
+            return ValidationProblem("退回时必须填写修改意见。");
+
+        batch.Status = GradeSheetStatus.Returned;
+        batch.ReviewedAt = DateTime.UtcNow;
+        batch.ReviewComment = request.Comment.Trim();
+        await db.GradeScoreSubmissions
+            .Where(x => x.GradeSubmissionBatchId == batchId)
+            .ExecuteDeleteAsync(cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        await NotifyGradeTeachersAsync(
+            batch.GradeSheet!.TeachingTaskId,
+            "部分成绩被退回",
+            $"《{batch.GradeSheet.TeachingTask!.Course!.Name}》的部分学生成绩被退回：{batch.ReviewComment}",
+            cancellationToken);
+        return NoContent();
+    }
+
+    [HttpPost("submission-batches/{batchId:guid}/publish")]
+    [Authorize(Roles = Publishers)]
+    public async Task<ActionResult> PublishSubmissionBatch(
+        Guid batchId,
+        CancellationToken cancellationToken)
+    {
+        var batch = await db.GradeSubmissionBatches
+            .Include(x => x.Records)
+            .ThenInclude(x => x.GradeRecord)
+            .ThenInclude(x => x!.Student)
+            .Include(x => x.GradeSheet)
+            .ThenInclude(x => x!.TeachingTask)
+            .ThenInclude(x => x!.Course)
+            .FirstOrDefaultAsync(x => x.Id == batchId, cancellationToken);
+        if (batch is null) return NotFound();
+        if (!IsPublisher()) return Forbid();
+        if (batch.Status != GradeSheetStatus.Approved)
+            return ConflictProblem("只有审核通过的部分成绩批次可以发布。");
+
+        var now = DateTime.UtcNow;
+        batch.Status = GradeSheetStatus.Published;
+        batch.PublishedAt = now;
+        foreach (var item in batch.Records)
+            item.GradeRecord!.PublishedAt = now;
+        await db.SaveChangesAsync(cancellationToken);
+
+        if (studentAcademicStatistics is not null)
+            await studentAcademicStatistics.RefreshAsync(
+                batch.Records.Select(item => item.GradeRecord!.StudentId).ToArray(),
+                cancellationToken);
+
+        var studentUserIds = batch.Records
+            .Select(item => item.GradeRecord!.Student!.UserId)
+            .Where(userId => userId.HasValue)
+            .Select(userId => userId!.Value)
+            .Distinct()
+            .ToList();
+        await NotificationService.SendToUserIdsAsync(db, studentUserIds,
+            "成绩已发布",
+            $"《{batch.GradeSheet!.TeachingTask!.Course!.Name}》成绩已正式发布，请前往成绩单查看。",
+            "/grades", cancellationToken, NotificationCategory.Grade);
+        return NoContent();
+    }
+
     [HttpPost("sheets/{id:guid}/import-experiment-scores")]
     [Authorize(Roles = SheetUsers)]
     public async Task<ActionResult> ImportExperimentScores(
@@ -539,6 +912,8 @@ public sealed class GradesController(
             .Include(x => x.Items)
             .Include(x => x.Records)
             .ThenInclude(x => x.ItemScores)
+            .Include(x => x.Records)
+            .ThenInclude(x => x.ScoreSubmissions)
             .Include(x => x.TeachingTask)
             .ThenInclude(x => x!.Teachers)
             .ThenInclude(x => x.Teacher)
@@ -554,7 +929,6 @@ public sealed class GradesController(
             x.Id == request.GradeItemId);
         if (targetItem is null)
             return ValidationProblem("请选择当前成绩单中的有效分项。");
-
         var aggregate = await ExperimentGradeAggregationService.CalculateAsync(
             db,
             sheet.TeachingTaskId,
@@ -566,8 +940,17 @@ public sealed class GradesController(
 
         var imported = 0;
         var missing = 0;
+        var locked = 0;
         foreach (var record in sheet.Records)
         {
+            if (HasSubmission(
+                    record,
+                    GradeScoreComponentType.GradeItemScore,
+                    targetItem.Id))
+            {
+                locked++;
+                continue;
+            }
             var targetScore = record.ItemScores.First(x =>
                 x.GradeItemId == targetItem.Id);
             targetScore.Score = aggregate.Scores[record.StudentId];
@@ -584,6 +967,7 @@ public sealed class GradesController(
             aggregate.Projects,
             ImportedCount = imported,
             MissingCount = missing,
+            LockedCount = locked,
             targetItem.SourceSnapshotAt
         });
     }
@@ -596,6 +980,8 @@ public sealed class GradesController(
             .Include(x => x.Items)
             .Include(x => x.Records)
             .ThenInclude(x => x.ItemScores)
+            .Include(x => x.Records)
+            .ThenInclude(x => x.ScoreSubmissions)
             .Include(x => x.TeachingTask)
             .ThenInclude(x => x!.Course)
             .Include(x => x.TeachingTask)
@@ -608,6 +994,12 @@ public sealed class GradesController(
             return ConflictProblem("只有草稿或已退回成绩单可以提交。");
         if (sheet.Records.Count == 0)
             return ConflictProblem("成绩单没有学生记录。");
+        if (await db.GradeSubmissionBatches.AnyAsync(batch =>
+                batch.GradeSheetId == id &&
+                (batch.Status == GradeSheetStatus.Submitted ||
+                 batch.Status == GradeSheetStatus.Approved),
+                cancellationToken))
+            return ConflictProblem("仍有部分学生成绩批次正在审核或等待发布，请处理完成后再提交整单。");
 
         // Final recalculation pass before submit
         foreach (var record in sheet.Records)
@@ -653,6 +1045,8 @@ public sealed class GradesController(
             .Include(x => x.Items)
             .Include(x => x.Records)
             .ThenInclude(x => x.ItemScores)
+            .Include(x => x.Records)
+            .ThenInclude(x => x.ScoreSubmissions)
             .Include(x => x.TeachingTask)
             .ThenInclude(x => x!.Teachers)
             .ThenInclude(x => x.Teacher)
@@ -678,6 +1072,8 @@ public sealed class GradesController(
         var updated = 0;
         foreach (var record in sheet.Records)
         {
+            if (HasSubmission(record, GradeScoreComponentType.FinalEvaluation))
+                continue;
             Recalculate(sheet, record);
             if (record.ExamStatus is not (GradeExamStatus.Normal or GradeExamStatus.Deferred or GradeExamStatus.Makeup) ||
                 record.TotalScore is not decimal score)
@@ -768,6 +1164,10 @@ public sealed class GradesController(
         sheet.Status = GradeSheetStatus.Returned;
         sheet.ReviewedAt = DateTime.UtcNow;
         sheet.ReviewComment = request.Comment.Trim();
+        await db.GradeScoreSubmissions
+            .Where(x => x.GradeRecord!.GradeSheetId == id &&
+                        x.GradeSubmissionBatchId == null)
+            .ExecuteDeleteAsync(cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
 
         var teacherUserIds = await db.TeachingTaskTeachers
@@ -790,6 +1190,7 @@ public sealed class GradesController(
         var sheet = await AccessibleSheets()
             .Include(x => x.TeachingTask)
             .ThenInclude(x => x!.Course)
+            .Include(x => x.Records)
             .FirstOrDefaultAsync(
             x => x.Id == id,
             cancellationToken);
@@ -797,18 +1198,22 @@ public sealed class GradesController(
         if (!IsPublisher()) return Forbid();
         if (sheet.Status != GradeSheetStatus.Approved)
             return ConflictProblem("只有审核通过的成绩单可以发布。");
-        sheet.Status = GradeSheetStatus.Published;
-        sheet.PublishedAt = DateTime.UtcNow;
 
-        // The grade sheet roster is authoritative at publication time. This also
-        // covers students added through approved roster corrections.
+        // Students already released through an earlier partial batch must not
+        // receive a duplicate publication notification when the class finishes.
         var studentUserIds = await db.GradeRecords
-            .Where(x => x.GradeSheetId == sheet.Id)
+            .Where(x => x.GradeSheetId == sheet.Id && x.PublishedAt == null)
             .Select(x => x.Student!.UserId)
             .Where(id => id != null)
             .Select(id => id!.Value)
             .Distinct()
             .ToListAsync(cancellationToken);
+        sheet.Status = GradeSheetStatus.Published;
+        sheet.PublishedAt = DateTime.UtcNow;
+        foreach (var record in sheet.Records)
+            record.PublishedAt ??= sheet.PublishedAt;
+        await db.SaveChangesAsync(cancellationToken);
+
         await NotificationService.SendToUserIdsAsync(db, studentUserIds,
             "成绩已发布",
             $"《{sheet.TeachingTask!.Course!.Name}》成绩已正式发布，请前往成绩单查看。",
@@ -942,6 +1347,8 @@ public sealed class GradesController(
             .Include(x => x.Records)
             .ThenInclude(x => x.ItemScores)
             .Include(x => x.Records)
+            .ThenInclude(x => x.ScoreSubmissions)
+            .Include(x => x.Records)
             .ThenInclude(x => x.Student)
             .ThenInclude(x => x!.AdministrativeClass)
             .Include(x => x.TeachingTask)
@@ -952,7 +1359,6 @@ public sealed class GradesController(
         if (!CanEditScores(sheet.TeachingTask!)) return Forbid();
         if (sheet.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned))
             return ConflictProblem("只有草稿或已退回成绩单可以导入成绩。");
-
         var itemNames = sheet.Items.Select(i => i.Name).ToList();
         var headers = new List<string> { "学号", "姓名", "班级", "平时成绩" };
         headers.AddRange(itemNames);
@@ -1033,14 +1439,38 @@ public sealed class GradesController(
                 }
             }
 
+            var result = ParseGradeResult(
+                row["最终评价"], sheet.EvaluationMethod, row.RowNumber, errors);
+            if (errors.Count > 0 && errors[^1].Contains(row.RowNumber.ToString())) continue;
+            var notes = Normalize(row["备注"]);
+
+            if ((HasSubmission(record, GradeScoreComponentType.RegularScore) &&
+                 record.RegularScore != regularScore) ||
+                (HasSubmission(record, GradeScoreComponentType.FinalScore) &&
+                 record.FinalScore != finalScore) ||
+                (HasSubmission(record, GradeScoreComponentType.FinalEvaluation) &&
+                 record.Result != result) ||
+                (record.ScoreSubmissions.Count != 0 && record.ExamStatus != examStatus) ||
+                (record.ScoreSubmissions.Any(submission =>
+                    submission.GradeSubmissionBatchId.HasValue) && record.Notes != notes) ||
+                itemScores.Any(itemScore =>
+                    HasSubmission(
+                        record,
+                        GradeScoreComponentType.GradeItemScore,
+                        itemScore.GradeItemId) &&
+                    record.ItemScores.First(existing =>
+                        existing.GradeItemId == itemScore.GradeItemId).Score != itemScore.Score))
+            {
+                errors.Add($"第 {row.RowNumber} 行：包含已提交或已发布的成绩，不能覆盖修改。");
+                continue;
+            }
+
             // Apply
             record.RegularScore = regularScore;
             record.FinalScore = finalScore;
             record.ExamStatus = examStatus;
-            record.Result = ParseGradeResult(
-                row["最终评价"], sheet.EvaluationMethod, row.RowNumber, errors);
-            if (errors.Count > 0 && errors[^1].Contains(row.RowNumber.ToString())) continue;
-            record.Notes = Normalize(row["备注"]);
+            record.Result = result;
+            record.Notes = notes;
 
             foreach (var (itemId, score) in itemScores)
             {
@@ -1085,7 +1515,8 @@ public sealed class GradesController(
         var source = db.GradeRecords.AsNoTracking()
             .Where(x =>
                 x.StudentId == student.Id &&
-                x.GradeSheet!.Status == GradeSheetStatus.Published);
+                (x.PublishedAt != null ||
+                 x.GradeSheet!.Status == GradeSheetStatus.Published));
         if (academicTermId.HasValue)
             source = source.Where(x =>
                 x.GradeSheet!.TeachingTask!.AcademicTermId == academicTermId);
@@ -1121,7 +1552,7 @@ public sealed class GradesController(
                 x.Result,
                 x.IsPassed,
                 x.ExamStatus,
-                x.GradeSheet.PublishedAt
+                PublishedAt = x.PublishedAt ?? x.GradeSheet.PublishedAt
             })
             .ToListAsync(cancellationToken);
         return Ok(new { Student = student, Records = records });
@@ -1285,10 +1716,11 @@ public sealed class GradesController(
         }
         else if (scope.IsInRole(SystemRoles.Student))
         {
-            if (sheet.Status != GradeSheetStatus.Published)
-                return NotFound();
             var student = await db.GradeRecords.AsNoTracking()
-                .Where(x => x.GradeSheetId == id && x.Student!.UserId == scope.UserId)
+                .Where(x => x.GradeSheetId == id &&
+                            x.Student!.UserId == scope.UserId &&
+                            (x.PublishedAt != null ||
+                             x.GradeSheet!.Status == GradeSheetStatus.Published))
                 .Select(x => new
                 {
                     x.Student!.AdministrativeClassId,
@@ -1429,6 +1861,70 @@ public sealed class GradesController(
     private static bool ValidScore(decimal? score) =>
         !score.HasValue || score.Value is >= 0 and <= 100;
 
+    private static bool HasSubmission(
+        GradeRecord record,
+        GradeScoreComponentType componentType,
+        Guid gradeItemId = default) =>
+        record.ScoreSubmissions.Any(submission =>
+            submission.ComponentType == componentType &&
+            submission.GradeItemId == gradeItemId);
+
+    private int AddSubmission(
+        GradeRecord record,
+        GradeScoreComponentType componentType,
+        Guid gradeItemId,
+        bool selected,
+        Guid submittedByUserId,
+        DateTime submittedAt,
+        Guid? gradeSubmissionBatchId = null)
+    {
+        if (!selected) return 0;
+        var existing = record.ScoreSubmissions.FirstOrDefault(submission =>
+            submission.ComponentType == componentType &&
+            submission.GradeItemId == gradeItemId);
+        if (existing is not null)
+        {
+            if (gradeSubmissionBatchId.HasValue &&
+                !existing.GradeSubmissionBatchId.HasValue)
+                existing.GradeSubmissionBatchId = gradeSubmissionBatchId;
+            return 0;
+        }
+        var submission = new GradeScoreSubmission
+        {
+            GradeRecordId = record.Id,
+            ComponentType = componentType,
+            GradeItemId = gradeItemId,
+            SubmittedByUserId = submittedByUserId,
+            SubmittedAt = submittedAt,
+            GradeSubmissionBatchId = gradeSubmissionBatchId
+        };
+        record.ScoreSubmissions.Add(submission);
+        db.GradeScoreSubmissions.Add(submission);
+        return 1;
+    }
+
+    private async Task NotifyGradeTeachersAsync(
+        Guid teachingTaskId,
+        string title,
+        string content,
+        CancellationToken cancellationToken)
+    {
+        var teacherUserIds = await db.TeachingTaskTeachers
+            .Where(x => x.TeachingTaskId == teachingTaskId)
+            .Select(x => x.Teacher!.UserId)
+            .Where(id => id != null)
+            .Select(id => id!.Value)
+            .ToListAsync(cancellationToken);
+        await NotificationService.SendToUserIdsAsync(
+            db,
+            teacherUserIds,
+            title,
+            content,
+            "/grades",
+            cancellationToken,
+            NotificationCategory.Grade);
+    }
+
     private async Task<ActionResult> SaveAsync(
         Guid id,
         bool created,
@@ -1567,6 +2063,16 @@ public sealed record GradeRecordRequest(
 public sealed record GradeItemScoreRequest(
     Guid GradeItemId,
     decimal? Score);
+
+public sealed record GradePartialSubmitRequest(
+    IReadOnlyCollection<Guid> RecordIds,
+    bool RegularScore,
+    bool FinalScore,
+    IReadOnlyCollection<Guid>? GradeItemIds,
+    bool FinalEvaluation = false);
+
+public sealed record GradeRecordBatchRequest(
+    [MinLength(1)] IReadOnlyCollection<Guid> RecordIds);
 
 public sealed record GradeEvaluationToolRequest(
     [Range(typeof(decimal), "0", "100")] decimal PassScore = 60,

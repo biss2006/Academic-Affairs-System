@@ -419,7 +419,8 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
         var failedByStudent = await db.GradeRecords.AsNoTracking()
             .Where(record => studentIds.Contains(record.StudentId) &&
                              record.GradeSheet!.TeachingTask!.AcademicTermId == termId &&
-                             record.GradeSheet.Status == GradeSheetStatus.Published &&
+                             (record.PublishedAt != null ||
+                              record.GradeSheet.Status == GradeSheetStatus.Published) &&
                              (record.IsPassed == false || record.IsPassed == null && record.TotalScore < 60))
             .GroupBy(record => record.StudentId)
             .Select(group => new { StudentId = group.Key, Failed = group.Count() })
@@ -445,7 +446,8 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
         var gpaByStudent = await db.GradeRecords.AsNoTracking()
             .Where(record => studentIds.Contains(record.StudentId) &&
                              record.GradeSheet!.TeachingTask!.AcademicTermId == termId &&
-                             record.GradeSheet.Status == GradeSheetStatus.Published &&
+                             (record.PublishedAt != null ||
+                              record.GradeSheet.Status == GradeSheetStatus.Published) &&
                              record.GradePoint != null)
             .GroupBy(record => record.StudentId)
             .Select(group => new { StudentId = group.Key, Gpa = group.Average(record => record.GradePoint!.Value) })
@@ -469,7 +471,7 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
     {
         var studentIds = students.Select(student => student.Id).ToArray();
         var existingStudentIds = await ExistingWarningStudentIdsAsync(rule.Type, termId, ct);
-        var failedByStudent = await db.GradeRecords.AsNoTracking().Where(record => studentIds.Contains(record.StudentId) && record.GradeSheet!.Status == GradeSheetStatus.Published && (record.IsPassed == false || record.IsPassed == null && record.TotalScore < 60)).GroupBy(record => record.StudentId).Select(group => new { StudentId = group.Key, Failed = group.Count() }).ToListAsync(ct);
+        var failedByStudent = await db.GradeRecords.AsNoTracking().Where(record => studentIds.Contains(record.StudentId) && (record.PublishedAt != null || record.GradeSheet!.Status == GradeSheetStatus.Published) && (record.IsPassed == false || record.IsPassed == null && record.TotalScore < 60)).GroupBy(record => record.StudentId).Select(group => new { StudentId = group.Key, Failed = group.Count() }).ToListAsync(ct);
         return failedByStudent.Where(item => item.Failed >= rule.Threshold && !existingStudentIds.Contains(item.StudentId))
             .Select(item => new WarningRecord { StudentId = item.StudentId, Type = rule.Type, TriggerValue = item.Failed, Detail = $"累计不及格 {item.Failed} 门，达到延毕预警阈值 {rule.Threshold} 门。", AcademicTermId = termId }).ToList();
     }

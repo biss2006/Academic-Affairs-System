@@ -251,7 +251,8 @@ public sealed class GraduationAuditsController(
                         x.Status == CurriculumPlanStatus.Published)
             .ToListAsync(token);
         var grades = await db.GradeRecords.AsNoTracking()
-            .Where(x => x.GradeSheet!.Status == GradeSheetStatus.Published)
+            .Where(x => x.PublishedAt != null ||
+                        x.GradeSheet!.Status == GradeSheetStatus.Published)
             .Where(x => x.Student!.EnrollmentYear == batch.EnrollmentYear &&
                         (x.Student.Status == StudentStatus.Active ||
                          x.Student.Status == StudentStatus.Suspended))

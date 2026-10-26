@@ -65,14 +65,14 @@ public sealed class WarningCheckWorker(IServiceScopeFactory scopeFactory, ILogge
                 var w = rule.Type switch
                 {
                     WarningType.FailedCredits => await CountWarning(db, rule, sid, rule.AcademicTermId,
-                        sid => db.GradeRecords.CountAsync(x => x.StudentId == sid && x.GradeSheet!.TeachingTask!.AcademicTermId == rule.AcademicTermId && x.GradeSheet.Status == GradeSheetStatus.Published && (x.IsPassed == false || x.IsPassed == null && x.TotalScore < 60), ct),
+                        sid => db.GradeRecords.CountAsync(x => x.StudentId == sid && x.GradeSheet!.TeachingTask!.AcademicTermId == rule.AcademicTermId && (x.PublishedAt != null || x.GradeSheet.Status == GradeSheetStatus.Published) && (x.IsPassed == false || x.IsPassed == null && x.TotalScore < 60), ct),
                         n => $"不及格课程 {n} 门", ct),
                     WarningType.LowGPA => await GPACheck(db, rule, sid, rule.AcademicTermId, ct),
                     WarningType.Absenteeism => await CountWarning(db, rule, sid, rule.AcademicTermId,
                         sid => db.AttendanceRecords.CountAsync(x => x.StudentId == sid && x.AttendanceSheet!.Status == AttendanceSheetStatus.Submitted && x.AttendanceSheet.TeachingTask!.AcademicTermId == rule.AcademicTermId && (x.Status == AttendanceStatus.Absent || x.Status == AttendanceStatus.Late), ct),
                         n => $"缺勤/迟到 {n} 次", ct),
                     WarningType.GraduationDelay => await CountWarning(db, rule, sid, rule.AcademicTermId,
-                        sid => db.GradeRecords.CountAsync(x => x.StudentId == sid && x.GradeSheet!.Status == GradeSheetStatus.Published && (x.IsPassed == false || x.IsPassed == null && x.TotalScore < 60), ct),
+                        sid => db.GradeRecords.CountAsync(x => x.StudentId == sid && (x.PublishedAt != null || x.GradeSheet!.Status == GradeSheetStatus.Published) && (x.IsPassed == false || x.IsPassed == null && x.TotalScore < 60), ct),
                         n => $"累计不及格 {n} 门", ct),
                     _ => null
                 };
@@ -122,7 +122,7 @@ public sealed class WarningCheckWorker(IServiceScopeFactory scopeFactory, ILogge
 
     private static async Task<WarningRecord?> GPACheck(AppDbContext db, WarningRule rule, Guid sid, Guid termId, CancellationToken ct)
     {
-        var grades = await db.GradeRecords.Where(x => x.StudentId == sid && x.GradeSheet!.TeachingTask!.AcademicTermId == termId && x.GradeSheet.Status == GradeSheetStatus.Published && x.GradePoint != null).ToListAsync(ct);
+        var grades = await db.GradeRecords.Where(x => x.StudentId == sid && x.GradeSheet!.TeachingTask!.AcademicTermId == termId && (x.PublishedAt != null || x.GradeSheet.Status == GradeSheetStatus.Published) && x.GradePoint != null).ToListAsync(ct);
         if (grades.Count == 0) return null;
         var gpa = grades.Average(x => x.GradePoint!.Value);
         return gpa < rule.Threshold ? new WarningRecord { StudentId = sid, Type = WarningType.LowGPA, TriggerValue = Math.Round(gpa, 2), Detail = $"平均绩点 {gpa:F2}，低于预警阈值 {rule.Threshold}。", AcademicTermId = termId } : null;

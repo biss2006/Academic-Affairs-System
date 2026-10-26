@@ -23,6 +23,7 @@ public sealed class GradeSheet : EntityBase, IArchivable
     public DateTime? PublishedAt { get; set; }
     public ICollection<GradeRecord> Records { get; set; } = [];
     public ICollection<GradeItem> Items { get; set; } = [];
+    public ICollection<GradeSubmissionBatch> SubmissionBatches { get; set; } = [];
 }
 
 public sealed class GradeItem : EntityBase
@@ -52,7 +53,10 @@ public sealed class GradeRecord : EntityBase
     public bool? IsPassed { get; set; }
     public GradeExamStatus ExamStatus { get; set; } = GradeExamStatus.Normal;
     public string? Notes { get; set; }
+    public DateTime? PublishedAt { get; set; }
     public ICollection<GradeItemScore> ItemScores { get; set; } = [];
+    public ICollection<GradeScoreSubmission> ScoreSubmissions { get; set; } = [];
+    public ICollection<GradeSubmissionBatchRecord> SubmissionBatches { get; set; } = [];
 }
 
 public sealed class GradeItemScore
@@ -62,6 +66,48 @@ public sealed class GradeItemScore
     public Guid GradeItemId { get; set; }
     public GradeItem? GradeItem { get; set; }
     public decimal? Score { get; set; }
+}
+
+/// <summary>
+/// Records one immutable, teacher-submitted score component. A grade sheet can
+/// remain editable while selected components for selected students are locked.
+/// </summary>
+public sealed class GradeScoreSubmission : EntityBase
+{
+    public Guid GradeRecordId { get; set; }
+    public GradeRecord? GradeRecord { get; set; }
+    public GradeScoreComponentType ComponentType { get; set; }
+    public Guid GradeItemId { get; set; }
+    public Guid SubmittedByUserId { get; set; }
+    public DateTime SubmittedAt { get; set; }
+    public Guid? GradeSubmissionBatchId { get; set; }
+    public GradeSubmissionBatch? GradeSubmissionBatch { get; set; }
+}
+
+/// <summary>
+/// An independently reviewed and published subset of students from one grade
+/// sheet, used when individual results must become official ahead of the class.
+/// </summary>
+public sealed class GradeSubmissionBatch : EntityBase
+{
+    public Guid GradeSheetId { get; set; }
+    public GradeSheet? GradeSheet { get; set; }
+    public GradeSheetStatus Status { get; set; } = GradeSheetStatus.Submitted;
+    public Guid SubmittedByUserId { get; set; }
+    public string? ReviewComment { get; set; }
+    public DateTime SubmittedAt { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+    public DateTime? PublishedAt { get; set; }
+    public ICollection<GradeSubmissionBatchRecord> Records { get; set; } = [];
+    public ICollection<GradeScoreSubmission> ScoreSubmissions { get; set; } = [];
+}
+
+public sealed class GradeSubmissionBatchRecord
+{
+    public Guid GradeSubmissionBatchId { get; set; }
+    public GradeSubmissionBatch? GradeSubmissionBatch { get; set; }
+    public Guid GradeRecordId { get; set; }
+    public GradeRecord? GradeRecord { get; set; }
 }
 
 /// <summary>
@@ -243,6 +289,14 @@ public enum GradeItemSourceType
 {
     Manual = 1,
     ExperimentSummary = 2
+}
+
+public enum GradeScoreComponentType
+{
+    RegularScore = 1,
+    GradeItemScore = 2,
+    FinalScore = 3,
+    FinalEvaluation = 4
 }
 
 public enum GradeResult

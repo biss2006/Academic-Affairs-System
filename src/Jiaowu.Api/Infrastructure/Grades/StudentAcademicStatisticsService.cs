@@ -33,7 +33,8 @@ public sealed class StudentAcademicStatisticsService(
         if (studentIds.Length == 0) return;
 
         var rows = await db.GradeRecords.AsNoTracking()
-            .Where(x => x.GradeSheet!.Status == GradeSheetStatus.Published)
+            .Where(x => x.PublishedAt != null ||
+                        x.GradeSheet!.Status == GradeSheetStatus.Published)
             .WhereIn(studentIds, x => x.StudentId)
             .Select(x => new GradeRow(
                 x.StudentId,

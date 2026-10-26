@@ -93,6 +93,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<GradeRecord> GradeRecords => Set<GradeRecord>();
     public DbSet<GradeItem> GradeItems => Set<GradeItem>();
     public DbSet<GradeItemScore> GradeItemScores => Set<GradeItemScore>();
+    public DbSet<GradeScoreSubmission> GradeScoreSubmissions =>
+        Set<GradeScoreSubmission>();
+    public DbSet<GradeSubmissionBatch> GradeSubmissionBatches =>
+        Set<GradeSubmissionBatch>();
+    public DbSet<GradeSubmissionBatchRecord> GradeSubmissionBatchRecords =>
+        Set<GradeSubmissionBatchRecord>();
     public DbSet<CourseGradeStatistic> CourseGradeStatistics =>
         Set<CourseGradeStatistic>();
     public DbSet<TeachingTaskGradeStatistic> TeachingTaskGradeStatistics =>
@@ -1081,6 +1087,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(x => x.FinalScore).HasPrecision(5, 1);
             entity.Property(x => x.TotalScore).HasPrecision(5, 1);
             entity.Property(x => x.GradePoint).HasPrecision(3, 1);
+            entity.HasIndex(x => x.PublishedAt);
             entity.Property(x => x.Notes).HasMaxLength(300);
             entity.HasIndex(x => new { x.GradeSheetId, x.StudentId }).IsUnique();
             entity.HasIndex(x => new { x.StudentId, x.TotalScore });
@@ -1162,6 +1169,54 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasOne(x => x.TeachingTaskGradeStatistic)
                 .WithMany(x => x.ScoreBands)
                 .HasForeignKey(x => x.TeachingTaskGradeStatisticId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<GradeScoreSubmission>(entity =>
+        {
+            entity.HasIndex(x => new
+            {
+                x.GradeRecordId,
+                x.ComponentType,
+                x.GradeItemId
+            }).IsUnique();
+            entity.HasIndex(x => x.SubmittedByUserId);
+            entity.HasOne(x => x.GradeRecord)
+                .WithMany(x => x.ScoreSubmissions)
+                .HasForeignKey(x => x.GradeRecordId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.GradeSubmissionBatch)
+                .WithMany(x => x.ScoreSubmissions)
+                .HasForeignKey(x => x.GradeSubmissionBatchId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<GradeSubmissionBatch>(entity =>
+        {
+            entity.Property(x => x.ReviewComment).HasMaxLength(500);
+            entity.HasIndex(x => new { x.GradeSheetId, x.Status });
+            entity.HasIndex(x => x.SubmittedByUserId);
+            entity.HasOne(x => x.GradeSheet)
+                .WithMany(x => x.SubmissionBatches)
+                .HasForeignKey(x => x.GradeSheetId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<GradeSubmissionBatchRecord>(entity =>
+        {
+            entity.HasKey(x => new
+            {
+                x.GradeSubmissionBatchId,
+                x.GradeRecordId
+            });
+            entity.HasIndex(x => x.GradeRecordId);
+            entity.HasOne(x => x.GradeSubmissionBatch)
+                .WithMany(x => x.Records)
+                .HasForeignKey(x => x.GradeSubmissionBatchId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.GradeRecord)
+                .WithMany(x => x.SubmissionBatches)
+                .HasForeignKey(x => x.GradeRecordId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

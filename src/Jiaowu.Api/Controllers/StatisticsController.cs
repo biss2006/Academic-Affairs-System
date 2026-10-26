@@ -326,7 +326,8 @@ public sealed class StatisticsController(
         }
 
         var recordsQuery = db.GradeRecords.AsNoTracking()
-            .Where(r => r.GradeSheet!.Status == GradeSheetStatus.Published)
+            .Where(r => r.PublishedAt != null ||
+                        r.GradeSheet!.Status == GradeSheetStatus.Published)
             .Where(r => academicTermId == null || r.GradeSheet!.TeachingTask!.AcademicTermId == academicTermId)
             .Where(r => effectiveCollegeId == null || r.Student!.AdministrativeClass!.Major!.CollegeId == effectiveCollegeId)
             .Where(r => majorId == null || r.Student!.AdministrativeClass!.MajorId == majorId)
@@ -363,7 +364,8 @@ public sealed class StatisticsController(
         };
 
         var passRateByCollege = await db.GradeRecords.AsNoTracking()
-            .Where(r => r.GradeSheet!.Status == GradeSheetStatus.Published)
+            .Where(r => r.PublishedAt != null ||
+                        r.GradeSheet!.Status == GradeSheetStatus.Published)
             .Where(r => academicTermId == null || r.GradeSheet!.TeachingTask!.AcademicTermId == academicTermId)
             .Where(r => effectiveCollegeId == null || r.Student!.AdministrativeClass!.Major!.CollegeId == effectiveCollegeId)
             .GroupBy(r => new { r.Student!.AdministrativeClass!.Major!.CollegeId, CollegeName = r.Student.AdministrativeClass.Major.College!.Name })
@@ -386,7 +388,8 @@ public sealed class StatisticsController(
         }).ToList();
 
         var averageByCourse = await db.GradeRecords.AsNoTracking()
-            .Where(r => r.GradeSheet!.Status == GradeSheetStatus.Published)
+            .Where(r => r.PublishedAt != null ||
+                        r.GradeSheet!.Status == GradeSheetStatus.Published)
             .Where(r => academicTermId == null || r.GradeSheet!.TeachingTask!.AcademicTermId == academicTermId)
             .Where(r => effectiveCollegeId == null || r.GradeSheet!.TeachingTask!.Course!.CollegeId == effectiveCollegeId)
             .GroupBy(r => new { r.GradeSheet!.TeachingTask!.CourseId, CourseName = r.GradeSheet.TeachingTask.Course!.Name })
@@ -480,7 +483,8 @@ public sealed class StatisticsController(
         }
 
         var recordsQuery = db.GradeRecords.AsNoTracking()
-            .Where(r => r.GradeSheet!.Status == GradeSheetStatus.Published)
+            .Where(r => r.PublishedAt != null ||
+                        r.GradeSheet!.Status == GradeSheetStatus.Published)
             .Where(r => academicTermId == null || r.GradeSheet!.TeachingTask!.AcademicTermId == academicTermId)
             .Where(r => effectiveCollegeId == null || r.Student!.AdministrativeClass!.Major!.CollegeId == effectiveCollegeId)
             .Where(r => courseId == null || r.GradeSheet!.TeachingTask!.CourseId == courseId);
@@ -525,7 +529,8 @@ public sealed class StatisticsController(
 
         // trend by term
         var termRecords = await db.GradeRecords.AsNoTracking()
-            .Where(r => r.GradeSheet!.Status == GradeSheetStatus.Published)
+            .Where(r => r.PublishedAt != null ||
+                        r.GradeSheet!.Status == GradeSheetStatus.Published)
             .Where(r => effectiveCollegeId == null || r.Student!.AdministrativeClass!.Major!.CollegeId == effectiveCollegeId)
             .Where(r => courseId == null || r.GradeSheet!.TeachingTask!.CourseId == courseId)
             .Select(r => new { r.TotalScore, r.IsPassed, TermName = r.GradeSheet!.TeachingTask!.AcademicTerm!.Name })

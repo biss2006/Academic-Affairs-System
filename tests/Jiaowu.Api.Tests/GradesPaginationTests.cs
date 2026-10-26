@@ -222,11 +222,19 @@ public sealed class GradesPaginationTests
             Capacity = 60,
             Status = TeachingTaskStatus.Published
         };
+        var studentUser = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = "202601001",
+            NormalizedUserName = "202601001",
+            DisplayName = "学生 1"
+        };
         var student = new Student
         {
             StudentNumber = "202601001",
             Name = "学生 1",
             AdministrativeClassId = administrativeClass.Id,
+            UserId = studentUser.Id,
             EnrollmentYear = 2026,
             EnrollmentDate = new DateOnly(2026, 9, 1)
         };
@@ -259,12 +267,84 @@ public sealed class GradesPaginationTests
             term,
             course,
             task,
+            studentUser,
             student,
             sheet);
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
 
-        var result = await new GradesController(db, new AllScope()).Submit(
+        var controller = new GradesController(db, new AllScope());
+        var recordId = sheet.Records.Single().Id;
+        var partialResult = await controller.PartialSubmit(
+            sheet.Id,
+            new GradePartialSubmitRequest(
+                [recordId],
+                RegularScore: true,
+                FinalScore: false,
+                GradeItemIds: null),
+            CancellationToken.None);
+        Assert.IsType<OkObjectResult>(partialResult);
+        Assert.Equal(
+            GradeScoreComponentType.RegularScore,
+            await db.GradeScoreSubmissions
+                .Where(x => x.GradeRecordId == recordId)
+                .Select(x => x.ComponentType)
+                .SingleAsync());
+
+        var lockedUpdate = await controller.UpdateRecords(
+            sheet.Id,
+            new GradeRecordsRequest(
+            [
+                new GradeRecordRequest(
+                    recordId, 81, 90, null, GradeExamStatus.Normal, null)
+            ]),
+            CancellationToken.None);
+        Assert.IsType<ConflictObjectResult>(lockedUpdate);
+
+        var unlockedUpdate = await controller.UpdateRecords(
+            sheet.Id,
+            new GradeRecordsRequest(
+            [
+                new GradeRecordRequest(
+                    recordId, 80, 91, null, GradeExamStatus.Normal, null)
+            ]),
+            CancellationToken.None);
+        Assert.IsType<NoContentResult>(unlockedUpdate);
+
+        var batchSubmit = await controller.SubmitRecords(
+            sheet.Id,
+            new GradeRecordBatchRequest([recordId]),
+            CancellationToken.None);
+        Assert.IsType<OkObjectResult>(batchSubmit);
+        var batchId = await db.GradeSubmissionBatches
+            .Where(x => x.GradeSheetId == sheet.Id)
+            .Select(x => x.Id)
+            .SingleAsync();
+        var submittedFilter = Assert.IsType<OkObjectResult>(
+            await controller.GetSheets(null, GradeSheetStatus.Submitted));
+        Assert.Equal(
+            1,
+            Assert.IsType<PagedResult<object>>(submittedFilter.Value).Total);
+        Assert.IsType<ConflictObjectResult>(
+            await controller.Submit(sheet.Id, CancellationToken.None));
+        Assert.IsType<NoContentResult>(
+            await controller.ApproveSubmissionBatch(batchId, CancellationToken.None));
+        Assert.IsType<NoContentResult>(
+            await controller.PublishSubmissionBatch(batchId, CancellationToken.None));
+        Assert.Equal(
+            GradeSheetStatus.Draft,
+            await db.GradeSheets.Where(x => x.Id == sheet.Id)
+                .Select(x => x.Status)
+                .SingleAsync());
+        Assert.NotNull(await db.GradeRecords.Where(x => x.Id == recordId)
+            .Select(x => x.PublishedAt)
+            .SingleAsync());
+        var transcriptResult = Assert.IsType<OkObjectResult>(
+            await new GradesController(db, new StudentScope(studentUser.Id))
+                .GetStudentTranscript(null, CancellationToken.None));
+        Assert.Single(ReadItems(transcriptResult.Value!, "Records"));
+
+        var result = await controller.Submit(
             sheet.Id,
             CancellationToken.None);
 
@@ -283,7 +363,7 @@ public sealed class GradesPaginationTests
         var approvedSheet = await db.GradeSheets.SingleAsync(x => x.Id == sheet.Id);
         approvedSheet.Status = GradeSheetStatus.Approved;
         await db.SaveChangesAsync();
-        var publishResult = await new GradesController(db, new AllScope()).Publish(
+        var publishResult = await controller.Publish(
             sheet.Id,
             CancellationToken.None);
 

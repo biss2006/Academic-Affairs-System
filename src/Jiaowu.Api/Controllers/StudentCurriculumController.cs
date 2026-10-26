@@ -74,7 +74,8 @@ public sealed class StudentCurriculumController(
         var gradeAttempts = await db.GradeRecords.AsNoTracking()
             .Where(x =>
                 x.StudentId == student.Id &&
-                x.GradeSheet!.Status == GradeSheetStatus.Published)
+                (x.PublishedAt != null ||
+                 x.GradeSheet!.Status == GradeSheetStatus.Published))
             .WhereIn(planCourseIds, x => x.GradeSheet!.TeachingTask!.CourseId)
             .Select(x => new StudentGradeAttempt(
                 x.GradeSheet!.TeachingTask!.CourseId,
@@ -86,14 +87,16 @@ public sealed class StudentCurriculumController(
                 x.ExamStatus,
                 x.GradeSheet.TeachingTask.AcademicTerm!.Name,
                 x.GradeSheet.TeachingTask.TaskNumber,
-                x.GradeSheet.PublishedAt ?? x.GradeSheet.UpdatedAt))
+                x.PublishedAt ?? x.GradeSheet.PublishedAt ?? x.GradeSheet.UpdatedAt))
             .ToListAsync(cancellationToken);
         var approvedSubstitutions = await db.CourseSubstitutions.AsNoTracking()
             .Where(x => x.StudentId == student.Id && x.Status == ApprovalStatus.Approved && x.CourseEquivalencyRuleId.HasValue)
             .Select(x => new { x.OriginalCourseId, x.SubstituteCourseId })
             .ToListAsync(cancellationToken);
         var passedSubstituteCourseIds = await db.GradeRecords.AsNoTracking()
-            .Where(x => x.StudentId == student.Id && x.GradeSheet!.Status == GradeSheetStatus.Published)
+            .Where(x => x.StudentId == student.Id &&
+                        (x.PublishedAt != null ||
+                         x.GradeSheet!.Status == GradeSheetStatus.Published))
             .Where(x => x.ExamStatus == GradeExamStatus.Exempt ||
                         x.IsPassed == true || x.IsPassed == null && x.TotalScore >= 60)
             .Select(x => x.GradeSheet!.TeachingTask!.CourseId)

@@ -212,9 +212,10 @@ public sealed class DashboardController(
             var selfSelectedCount = taskWorkload.Count(x => !x.IsClassAssigned);
             var publishedGrades = db.GradeRecords.AsNoTracking().Where(x =>
                 x.StudentId == studentId.Value &&
-                x.GradeSheet!.Status == GradeSheetStatus.Published &&
+                (x.PublishedAt != null ||
+                 x.GradeSheet!.Status == GradeSheetStatus.Published) &&
                 currentTermId.HasValue &&
-                x.GradeSheet.TeachingTask!.AcademicTermId == currentTermId.Value);
+                x.GradeSheet!.TeachingTask!.AcademicTermId == currentTermId.Value);
             var gradeCount = await publishedGrades.CountAsync(cancellationToken);
             var average = await publishedGrades
                 .Where(x => x.ExamStatus == GradeExamStatus.Normal && x.TotalScore.HasValue)

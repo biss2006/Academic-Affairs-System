@@ -4919,6 +4919,9 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .HasMaxLength(300)
                         .HasColumnType("varchar(300)");
 
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<decimal?>("RegularScore")
                         .HasPrecision(5, 1)
                         .HasColumnType("decimal(5,1)");
@@ -4938,12 +4941,56 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasKey("Id");
 
+                    b.HasIndex("PublishedAt");
+
                     b.HasIndex("GradeSheetId", "StudentId")
                         .IsUnique();
 
                     b.HasIndex("StudentId", "TotalScore");
 
                     b.ToTable("GradeRecords");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeScoreSubmission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("ComponentType")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("GradeItemId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("GradeRecordId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("GradeSubmissionBatchId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("SubmittedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GradeSubmissionBatchId");
+
+                    b.HasIndex("SubmittedByUserId");
+
+                    b.HasIndex("GradeRecordId", "ComponentType", "GradeItemId")
+                        .IsUnique();
+
+                    b.ToTable("GradeScoreSubmissions");
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeSheet", b =>
@@ -5014,6 +5061,64 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .IsUnique();
 
                     b.ToTable("GradeSheets");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeSubmissionBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("GradeSheetId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ReviewComment")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("SubmittedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubmittedByUserId");
+
+                    b.HasIndex("GradeSheetId", "Status");
+
+                    b.ToTable("GradeSubmissionBatches");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeSubmissionBatchRecord", b =>
+                {
+                    b.Property<Guid>("GradeSubmissionBatchId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("GradeRecordId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("GradeSubmissionBatchId", "GradeRecordId");
+
+                    b.HasIndex("GradeRecordId");
+
+                    b.ToTable("GradeSubmissionBatchRecords");
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GraduationAuditBatch", b =>
@@ -9960,6 +10065,24 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Navigation("Student");
                 });
 
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeScoreSubmission", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.GradeRecord", "GradeRecord")
+                        .WithMany("ScoreSubmissions")
+                        .HasForeignKey("GradeRecordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.GradeSubmissionBatch", "GradeSubmissionBatch")
+                        .WithMany("ScoreSubmissions")
+                        .HasForeignKey("GradeSubmissionBatchId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("GradeRecord");
+
+                    b.Navigation("GradeSubmissionBatch");
+                });
+
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeSheet", b =>
                 {
                     b.HasOne("Jiaowu.Api.Domain.Academic.TeachingTask", "TeachingTask")
@@ -9969,6 +10092,36 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .IsRequired();
 
                     b.Navigation("TeachingTask");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeSubmissionBatch", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.GradeSheet", "GradeSheet")
+                        .WithMany("SubmissionBatches")
+                        .HasForeignKey("GradeSheetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("GradeSheet");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeSubmissionBatchRecord", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.GradeRecord", "GradeRecord")
+                        .WithMany("SubmissionBatches")
+                        .HasForeignKey("GradeRecordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.GradeSubmissionBatch", "GradeSubmissionBatch")
+                        .WithMany("Records")
+                        .HasForeignKey("GradeSubmissionBatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("GradeRecord");
+
+                    b.Navigation("GradeSubmissionBatch");
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GraduationAuditResult", b =>
@@ -11062,6 +11215,10 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeRecord", b =>
                 {
                     b.Navigation("ItemScores");
+
+                    b.Navigation("ScoreSubmissions");
+
+                    b.Navigation("SubmissionBatches");
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeSheet", b =>
@@ -11069,6 +11226,15 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Navigation("Items");
 
                     b.Navigation("Records");
+
+                    b.Navigation("SubmissionBatches");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeSubmissionBatch", b =>
+                {
+                    b.Navigation("Records");
+
+                    b.Navigation("ScoreSubmissions");
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GraduationAuditBatch", b =>
