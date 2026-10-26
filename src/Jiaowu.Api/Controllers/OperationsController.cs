@@ -304,6 +304,30 @@ public sealed class OperationsController(
                 .ToListAsync(cancellationToken));
         }
 
+        if (normalizedKind is null or "ExamSignInExport")
+        {
+            var query = db.ExamSignInExportJobs.AsNoTracking()
+                .Where(x =>
+                    x.Status == ExamSignInExportJobStatus.Failed &&
+                    x.CreatedAt >= effectiveFrom);
+            if (to.HasValue) query = query.Where(x => x.CreatedAt <= to.Value);
+            total += await query.CountAsync(cancellationToken);
+            rows.AddRange(await query
+                .OrderByDescending(x => x.CompletedAt ?? x.UpdatedAt)
+                .Take(take)
+                .Select(x => new FailedBackgroundJobItem(
+                    x.Id,
+                    "ExamSignInExport",
+                    "考试签到表导出",
+                    "考试签到表导出文件",
+                    x.ErrorMessage ?? "任务失败但未记录错误详情。",
+                    x.CreatedAt,
+                    x.StartedAt,
+                    x.CompletedAt,
+                    0))
+                .ToListAsync(cancellationToken));
+        }
+
         if (normalizedKind is null or "ExamPublish")
         {
             var query = db.ExamPublishJobs.AsNoTracking()
@@ -332,6 +356,154 @@ public sealed class OperationsController(
                 .ToListAsync(cancellationToken));
         }
 
+        if (normalizedKind is null or "CourseGradeStatisticsRefresh")
+        {
+            var query = db.CourseGradeStatisticsRefreshJobs.AsNoTracking()
+                .Where(x =>
+                    x.Status == CourseGradeStatisticsRefreshJobStatus.Failed &&
+                    x.CreatedAt >= effectiveFrom);
+            if (to.HasValue) query = query.Where(x => x.CreatedAt <= to.Value);
+            total += await query.CountAsync(cancellationToken);
+            rows.AddRange(await query
+                .OrderByDescending(x => x.CompletedAt ?? x.UpdatedAt)
+                .Take(take)
+                .Select(x => new FailedBackgroundJobItem(
+                    x.Id,
+                    "CourseGradeStatisticsRefresh",
+                    "课程成绩统计刷新",
+                    "课程成绩统计",
+                    x.ErrorMessage ?? "任务失败但未记录错误详情。",
+                    x.CreatedAt,
+                    x.StartedAt,
+                    x.CompletedAt,
+                    0))
+                .ToListAsync(cancellationToken));
+        }
+
+        if (normalizedKind is null or "GraduationAuditCalculation")
+        {
+            var query = db.GraduationAuditBatches.AsNoTracking()
+                .Where(x =>
+                    x.CalculationStatus == AuditCalculationStatus.Failed &&
+                    x.CreatedAt >= effectiveFrom);
+            if (to.HasValue) query = query.Where(x => x.CreatedAt <= to.Value);
+            total += await query.CountAsync(cancellationToken);
+            rows.AddRange(await query
+                .OrderByDescending(x => x.CalculatedAt ?? x.UpdatedAt)
+                .Take(take)
+                .Select(x => new FailedBackgroundJobItem(
+                    x.Id,
+                    "GraduationAuditCalculation",
+                    "毕业资格审核计算",
+                    x.Name,
+                    x.CalculationError ?? "任务失败但未记录错误详情。",
+                    x.CreatedAt,
+                    null,
+                    x.CalculatedAt,
+                    0))
+                .ToListAsync(cancellationToken));
+        }
+
+        if (normalizedKind is null or "DegreeAwardCalculation")
+        {
+            var query = db.DegreeAwardBatches.AsNoTracking()
+                .Where(x =>
+                    x.CalculationStatus == AuditCalculationStatus.Failed &&
+                    x.CreatedAt >= effectiveFrom);
+            if (to.HasValue) query = query.Where(x => x.CreatedAt <= to.Value);
+            total += await query.CountAsync(cancellationToken);
+            rows.AddRange(await query
+                .OrderByDescending(x => x.CalculatedAt ?? x.UpdatedAt)
+                .Take(take)
+                .Select(x => new FailedBackgroundJobItem(
+                    x.Id,
+                    "DegreeAwardCalculation",
+                    "学位授予审核计算",
+                    x.Name,
+                    x.CalculationError ?? "任务失败但未记录错误详情。",
+                    x.CreatedAt,
+                    null,
+                    x.CalculatedAt,
+                    0))
+                .ToListAsync(cancellationToken));
+        }
+
+        if (normalizedKind is null or "DormitoryAutomaticAllocation")
+        {
+            var query = db.DormitoryAllocationBatches.AsNoTracking()
+                .Where(x =>
+                    x.Status == DormitoryAllocationBatchStatus.Failed &&
+                    x.CreatedAt >= effectiveFrom);
+            if (to.HasValue) query = query.Where(x => x.CreatedAt <= to.Value);
+            total += await query.CountAsync(cancellationToken);
+            rows.AddRange(await query
+                .OrderByDescending(x => x.CompletedAt ?? x.UpdatedAt)
+                .Take(take)
+                .Select(x => new FailedBackgroundJobItem(
+                    x.Id,
+                    "DormitoryAutomaticAllocation",
+                    "宿舍自动分配",
+                    x.Name,
+                    x.ErrorMessage ?? "任务失败但未记录错误详情。",
+                    x.CreatedAt,
+                    null,
+                    x.CompletedAt,
+                    0))
+                .ToListAsync(cancellationToken));
+        }
+
+        if (normalizedKind is null or "DormitoryHygieneCalculation")
+        {
+            var query = db.DormitoryHygieneCalculations.AsNoTracking()
+                .Where(x =>
+                    x.Status == DormitoryHygieneCalculationStatus.Failed &&
+                    x.CreatedAt >= effectiveFrom);
+            if (to.HasValue) query = query.Where(x => x.CreatedAt <= to.Value);
+            total += await query.CountAsync(cancellationToken);
+            rows.AddRange(await query
+                .OrderByDescending(x => x.CompletedAt ?? x.UpdatedAt)
+                .Take(take)
+                .Select(x => new FailedBackgroundJobItem(
+                    x.Id,
+                    "DormitoryHygieneCalculation",
+                    "宿舍卫生结果计算",
+                    x.AcademicTerm == null ? "宿舍卫生计算" : x.AcademicTerm.Name,
+                    x.ErrorMessage ?? "任务失败但未记录错误详情。",
+                    x.CreatedAt,
+                    x.StartedAt,
+                    x.CompletedAt,
+                    0))
+                .ToListAsync(cancellationToken));
+        }
+
+        if (normalizedKind is null or "ComprehensiveAssessmentCalculation")
+        {
+            var query = db.ComprehensiveAssessmentBatches.AsNoTracking()
+                .Where(x =>
+                    (x.CalculationStatus == ComprehensiveAssessmentCalculationStatus.Failed ||
+                     x.LiveCalculationStatus == ComprehensiveAssessmentCalculationStatus.Failed) &&
+                    x.CreatedAt >= effectiveFrom);
+            if (to.HasValue) query = query.Where(x => x.CreatedAt <= to.Value);
+            total += await query.CountAsync(cancellationToken);
+            rows.AddRange(await query
+                .OrderByDescending(x =>
+                    x.LiveCalculatedAt ?? x.CalculatedAt ?? x.UpdatedAt)
+                .Take(take)
+                .Select(x => new FailedBackgroundJobItem(
+                    x.Id,
+                    "ComprehensiveAssessmentCalculation",
+                    "综合测评计算",
+                    x.Name,
+                    x.LiveCalculationStatus == ComprehensiveAssessmentCalculationStatus.Failed
+                        ? x.LiveCalculationError ?? "任务失败但未记录错误详情。"
+                        : x.CalculationError ?? "任务失败但未记录错误详情。",
+                    x.CreatedAt,
+                    null,
+                    x.LiveCalculatedAt ?? x.CalculatedAt,
+                    0))
+                .ToListAsync(cancellationToken));
+        }
+
         var pageItems = rows
             .OrderByDescending(x => x.CompletedAt ?? x.CreatedAt)
             .Skip((page - 1) * pageSize)
@@ -340,15 +512,17 @@ public sealed class OperationsController(
         if (pageItems.Length > 0)
         {
             var ids = pageItems.Select(x => x.Id).ToArray();
-            var attempts = await db.BackgroundJobOutboxMessages.AsNoTracking()
+            var attemptRows = await db.BackgroundJobOutboxMessages.AsNoTracking()
                 .WhereIn(ids, x => x.JobId)
-                .Select(x => new { x.JobId, x.ProcessingAttempts })
-                .ToDictionaryAsync(x => x.JobId, x => x.ProcessingAttempts,
-                    cancellationToken);
+                .Select(x => new { x.JobKind, x.JobId, x.ProcessingAttempts })
+                .ToListAsync(cancellationToken);
+            var attempts = attemptRows.ToDictionary(
+                x => (x.JobKind.ToString(), x.JobId),
+                x => x.ProcessingAttempts);
             pageItems = pageItems
                 .Select(x => x with
                 {
-                    ProcessingAttempts = attempts.GetValueOrDefault(x.Id)
+                    ProcessingAttempts = attempts.GetValueOrDefault((x.Kind, x.Id))
                 })
                 .ToArray();
         }
@@ -560,11 +734,47 @@ public sealed class OperationsController(
                 x => x.Status == ExamArrangementJobStatus.Failed &&
                      x.CreatedAt >= from,
                 cancellationToken) +
+        await db.ExamSignInExportJobs.AsNoTracking()
+            .CountAsync(
+                x => x.Status == ExamSignInExportJobStatus.Failed &&
+                     x.CreatedAt >= from,
+                cancellationToken) +
         await db.ExamPublishJobs.AsNoTracking()
             .CountAsync(
-            x => x.Status == ExamPublishJobStatus.Failed &&
-            x.CreatedAt >= from,
-            cancellationToken);
+                x => x.Status == ExamPublishJobStatus.Failed &&
+                     x.CreatedAt >= from,
+                cancellationToken) +
+        await db.CourseGradeStatisticsRefreshJobs.AsNoTracking()
+            .CountAsync(
+                x => x.Status == CourseGradeStatisticsRefreshJobStatus.Failed &&
+                     x.CreatedAt >= from,
+                cancellationToken) +
+        await db.GraduationAuditBatches.AsNoTracking()
+            .CountAsync(
+                x => x.CalculationStatus == AuditCalculationStatus.Failed &&
+                     x.CreatedAt >= from,
+                cancellationToken) +
+        await db.DegreeAwardBatches.AsNoTracking()
+            .CountAsync(
+                x => x.CalculationStatus == AuditCalculationStatus.Failed &&
+                     x.CreatedAt >= from,
+                cancellationToken) +
+        await db.DormitoryAllocationBatches.AsNoTracking()
+            .CountAsync(
+                x => x.Status == DormitoryAllocationBatchStatus.Failed &&
+                     x.CreatedAt >= from,
+                cancellationToken) +
+        await db.DormitoryHygieneCalculations.AsNoTracking()
+            .CountAsync(
+                x => x.Status == DormitoryHygieneCalculationStatus.Failed &&
+                     x.CreatedAt >= from,
+                cancellationToken) +
+        await db.ComprehensiveAssessmentBatches.AsNoTracking()
+            .CountAsync(
+                x => (x.CalculationStatus == ComprehensiveAssessmentCalculationStatus.Failed ||
+                      x.LiveCalculationStatus == ComprehensiveAssessmentCalculationStatus.Failed) &&
+                     x.CreatedAt >= from,
+                cancellationToken);
 
     private async Task<bool> IsSwaggerEnabledAsync(CancellationToken cancellationToken) =>
         await db.SystemFeatureSettings.AsNoTracking()
@@ -598,6 +808,14 @@ public sealed class OperationsController(
             "SchedulePublish" => "SchedulePublish",
             "MakeupExamAuto" => "MakeupExamAuto",
             "ExamArrangement" => "ExamArrangement",
+            "ExamSignInExport" => "ExamSignInExport",
+            "ExamPublish" => "ExamPublish",
+            "CourseGradeStatisticsRefresh" => "CourseGradeStatisticsRefresh",
+            "GraduationAuditCalculation" => "GraduationAuditCalculation",
+            "DegreeAwardCalculation" => "DegreeAwardCalculation",
+            "DormitoryAutomaticAllocation" => "DormitoryAutomaticAllocation",
+            "DormitoryHygieneCalculation" => "DormitoryHygieneCalculation",
+            "ComprehensiveAssessmentCalculation" => "ComprehensiveAssessmentCalculation",
             _ => null
         };
     }

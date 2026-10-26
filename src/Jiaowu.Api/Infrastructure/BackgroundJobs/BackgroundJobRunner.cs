@@ -385,6 +385,22 @@ public sealed class BackgroundJobRunner(
                             .SetProperty(x => x.CompletedAt, completedAt),
                         cancellationToken);
                 break;
+            case BackgroundJobKind.ExamSignInExport:
+                await db.ExamSignInExportJobs
+                    .Where(x =>
+                        x.Id == message.JobId &&
+                        x.Status != ExamSignInExportJobStatus.Succeeded &&
+                        x.Status != ExamSignInExportJobStatus.Failed)
+                    .ExecuteUpdateAsync(
+                        setters => setters
+                            .SetProperty(
+                                x => x.Status,
+                                ExamSignInExportJobStatus.Failed)
+                            .SetProperty(x => x.CurrentStep, "后台处理已停止")
+                            .SetProperty(x => x.ErrorMessage, error)
+                            .SetProperty(x => x.CompletedAt, completedAt),
+                        cancellationToken);
+                break;
             case BackgroundJobKind.ExamPublish:
                 await db.ExamPublishJobs
                     .Where(x =>

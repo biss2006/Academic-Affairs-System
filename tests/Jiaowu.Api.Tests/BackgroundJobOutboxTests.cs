@@ -269,6 +269,71 @@ public sealed class BackgroundJobOutboxTests
     }
 
     [Fact]
+    public async Task Runner_marks_exam_sign_in_export_failed_after_retry_limit()
+    {
+        var databasePath = Path.Combine(
+            Path.GetTempPath(),
+            $"jiaowu-sign-in-export-runner-{Guid.NewGuid():N}.sqlite");
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDbContext<AppDbContext>(options =>
+            options.UseSqlite($"Data Source={databasePath};Pooling=False"));
+        services.AddSingleton(new BackgroundJobOptions());
+        services.AddSingleton<InMemoryBackgroundJobTransport>();
+        services.AddSingleton<IBackgroundJobTransport>(provider =>
+            provider.GetRequiredService<InMemoryBackgroundJobTransport>());
+        services.AddSingleton<BackgroundJobTelemetry>();
+        services.AddSingleton<BackgroundJobRunner>();
+        var provider = services.BuildServiceProvider();
+
+        try
+        {
+            BackgroundJobEnvelope envelope;
+            await using (var scope = provider.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                await db.Database.EnsureCreatedAsync();
+                var job = new ExamSignInExportJob
+                {
+                    PlanId = Guid.NewGuid(),
+                    Status = ExamSignInExportJobStatus.Queued
+                };
+                var outbox = BackgroundJobOutboxMessage.Create(
+                    BackgroundJobKind.ExamSignInExport,
+                    job.Id);
+                outbox.State = BackgroundJobOutboxState.Published;
+                outbox.ProcessingAttempts = 5;
+                db.AddRange(job, outbox);
+                await db.SaveChangesAsync();
+                envelope = new BackgroundJobEnvelope(
+                    outbox.Id,
+                    outbox.JobKind,
+                    outbox.JobId);
+            }
+
+            var result = await provider.GetRequiredService<BackgroundJobRunner>()
+                .RunAsync(envelope, CancellationToken.None);
+
+            Assert.Equal(BackgroundJobRunOutcome.Completed, result.Outcome);
+            await using var assertScope = provider.CreateAsyncScope();
+            var assertDb = assertScope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var persistedJob = await assertDb.ExamSignInExportJobs.SingleAsync();
+            Assert.Equal(ExamSignInExportJobStatus.Failed, persistedJob.Status);
+            Assert.Equal("后台处理已停止", persistedJob.CurrentStep);
+            Assert.Contains("超过 5 次", persistedJob.ErrorMessage);
+            Assert.NotNull(persistedJob.CompletedAt);
+            Assert.Equal(
+                BackgroundJobOutboxState.Completed,
+                (await assertDb.BackgroundJobOutboxMessages.SingleAsync()).State);
+        }
+        finally
+        {
+            await provider.DisposeAsync();
+            File.Delete(databasePath);
+        }
+    }
+
+    [Fact]
     public async Task Runner_processes_dormitory_allocation_preview_job()
     {
         var databasePath = Path.Combine(Path.GetTempPath(), $"jiaowu-dorm-job-{Guid.NewGuid():N}.sqlite");

@@ -101,6 +101,19 @@ public sealed class OperationsControllerTests
                 job.Id);
             outbox.State = BackgroundJobOutboxState.Completed;
             outbox.ProcessingAttempts = 3;
+            var graduationAudit = new GraduationAuditBatch
+            {
+                Name = "2026 届毕业审核",
+                GraduationYear = 2026,
+                EnrollmentYear = 2022,
+                CalculationStatus = AuditCalculationStatus.Failed,
+                CalculationError = "培养方案数据不完整。"
+            };
+            var graduationOutbox = BackgroundJobOutboxMessage.Create(
+                BackgroundJobKind.GraduationAuditCalculation,
+                graduationAudit.Id);
+            graduationOutbox.State = BackgroundJobOutboxState.Completed;
+            graduationOutbox.ProcessingAttempts = 2;
             fixture.Db.AuditLogs.Add(new AuditLog
             {
                 UserName = "root",
@@ -109,7 +122,13 @@ public sealed class OperationsControllerTests
                 StatusCode = 500,
                 IpAddress = "127.0.0.1"
             });
-            fixture.Db.AddRange(term, plan, job, outbox);
+            fixture.Db.AddRange(
+                term,
+                plan,
+                job,
+                outbox,
+                graduationAudit,
+                graduationOutbox);
             await fixture.Db.SaveChangesAsync();
 
             var auditAction = await fixture.Controller.GetAuditLogs(
@@ -124,10 +143,52 @@ public sealed class OperationsControllerTests
             var jobsResult = Assert.IsType<OkObjectResult>(jobsAction.Result);
             var jobsPage =
                 Assert.IsType<PagedResult<FailedBackgroundJobItem>>(jobsResult.Value);
-            var failed = Assert.Single(jobsPage.Items);
-            Assert.Equal("AutomaticSchedule", failed.Kind);
-            Assert.Equal(3, failed.ProcessingAttempts);
-            Assert.Contains("可行解", failed.ErrorMessage);
+            Assert.Equal(2, jobsPage.Total);
+            var scheduleFailure = Assert.Single(
+                jobsPage.Items,
+                x => x.Kind == "AutomaticSchedule");
+            Assert.Equal(3, scheduleFailure.ProcessingAttempts);
+            Assert.Contains("可行解", scheduleFailure.ErrorMessage);
+            var graduationFailure = Assert.Single(
+                jobsPage.Items,
+                x => x.Kind == "GraduationAuditCalculation");
+            Assert.Equal(2, graduationFailure.ProcessingAttempts);
+            Assert.Contains("培养方案", graduationFailure.ErrorMessage);
+        }
+        finally
+        {
+            DeleteTemporaryRoot(root);
+        }
+    }
+
+    [Theory]
+    [InlineData("AutomaticSchedule")]
+    [InlineData("SchedulePublish")]
+    [InlineData("MakeupExamAuto")]
+    [InlineData("ExamArrangement")]
+    [InlineData("ExamSignInExport")]
+    [InlineData("ExamPublish")]
+    [InlineData("CourseGradeStatisticsRefresh")]
+    [InlineData("GraduationAuditCalculation")]
+    [InlineData("DegreeAwardCalculation")]
+    [InlineData("DormitoryAutomaticAllocation")]
+    [InlineData("DormitoryHygieneCalculation")]
+    [InlineData("ComprehensiveAssessmentCalculation")]
+    public async Task Failed_job_query_accepts_every_registered_job_kind(string kind)
+    {
+        var root = CreateTemporaryRoot();
+        try
+        {
+            await using var fixture = await OperationsFixture.CreateAsync(root);
+
+            var action = await fixture.Controller.GetFailedJobs(
+                kind: kind,
+                cancellationToken: CancellationToken.None);
+
+            var result = Assert.IsType<OkObjectResult>(action.Result);
+            var page = Assert.IsType<PagedResult<FailedBackgroundJobItem>>(
+                result.Value);
+            Assert.Empty(page.Items);
         }
         finally
         {

@@ -672,6 +672,14 @@ onMounted(refreshAll)
             <el-option label="课表发布" value="SchedulePublish" />
             <el-option label="补考自动安排" value="MakeupExamAuto" />
             <el-option label="考试与补考编排" value="ExamArrangement" />
+            <el-option label="考试签到表导出" value="ExamSignInExport" />
+            <el-option label="考试与补考发布" value="ExamPublish" />
+            <el-option label="课程成绩统计刷新" value="CourseGradeStatisticsRefresh" />
+            <el-option label="毕业资格审核计算" value="GraduationAuditCalculation" />
+            <el-option label="学位授予审核计算" value="DegreeAwardCalculation" />
+            <el-option label="宿舍自动分配" value="DormitoryAutomaticAllocation" />
+            <el-option label="宿舍卫生结果计算" value="DormitoryHygieneCalculation" />
+            <el-option label="综合测评计算" value="ComprehensiveAssessmentCalculation" />
           </el-select>
           <el-date-picker
             v-model="jobFilter.range"
