@@ -9,6 +9,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import http, { apiErrorMessage } from '../api/http'
 import AppUpdateManagementPanel from '../components/AppUpdateManagementPanel.vue'
 import PerformanceReportPanel from '../components/PerformanceReportPanel.vue'
+import { useAuthStore } from '../stores/auth'
 
 type HealthStatus = 'healthy' | 'warning' | 'unhealthy'
 
@@ -107,6 +108,10 @@ interface SwaggerDocumentationSettings {
 }
 
 const loading = ref(true)
+const auth = useAuthStore()
+const canManageOperations = computed(() =>
+  auth.hasPermission('system.operations.manage'),
+)
 const refreshing = ref(false)
 const backupBusy = ref(false)
 const summary = ref<Summary>()
@@ -420,6 +425,7 @@ onMounted(refreshAll)
       </div>
       <div class="swagger-actions">
         <el-switch
+          v-if="canManageOperations"
           :model-value="swaggerEnabled"
           :loading="swaggerBusy"
           active-text="已开放"
@@ -518,6 +524,7 @@ onMounted(refreshAll)
             <h3>备份与恢复演练</h3>
           </div>
           <el-button
+            v-if="canManageOperations"
             type="primary"
             :loading="backupBusy"
             @click="createBackup"
@@ -559,6 +566,7 @@ onMounted(refreshAll)
                 }}
               </span>
               <el-button
+                v-if="canManageOperations"
                 link
                 type="primary"
                 :disabled="backupBusy"
@@ -575,7 +583,7 @@ onMounted(refreshAll)
       </article>
     </section>
 
-    <AppUpdateManagementPanel />
+    <AppUpdateManagementPanel v-if="canManageOperations" />
 
     <section class="ledger-panel">
       <div class="ledger-tabs" role="tablist" aria-label="审计查询类型">

@@ -211,7 +211,7 @@ const availableNavigationGroups = computed<NavigationGroup[]>(() => [
       ),
       ...whenVisible(auth.hasPermission('identity.users.manage'), { path: '/users', label: '用户与权限' }),
       ...whenVisible(auth.hasPermission('system.plugins.manage'), { path: '/plugins', label: '插件中心' }),
-      ...whenVisible(auth.hasPermission('system.operations.manage'), { path: '/operations', label: '运维与审计' }),
+      ...whenVisible(auth.hasPermission('system.operations.view'), { path: '/operations', label: '运维与审计' }),
     ],
   },
   {

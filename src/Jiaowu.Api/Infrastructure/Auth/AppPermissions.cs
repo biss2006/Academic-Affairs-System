@@ -6,6 +6,7 @@ namespace Jiaowu.Api.Infrastructure.Auth;
 public static class AppPermissions
 {
     public const string UsersManage = "identity.users.manage";
+    public const string OperationsView = "system.operations.view";
     public const string OperationsManage = "system.operations.manage";
     public const string PluginsManage = "system.plugins.manage";
     public const string SchoolAcademicManage = "academic.school.manage";
@@ -41,7 +42,8 @@ public static class RolePermissionCatalog
     public static readonly IReadOnlyList<AppPermissionDefinition> Permissions =
     [
         new(AppPermissions.UsersManage, "用户与权限管理", "平台治理", "创建、停用账号，分配角色并重置密码。", true),
-        new(AppPermissions.OperationsManage, "运维与审计", "平台治理", "查看运行状态、后台任务与访问审计。", true),
+        new(AppPermissions.OperationsView, "运维与审计查看", "平台治理", "查看运行状态、后台任务与访问审计。", true),
+        new(AppPermissions.OperationsManage, "运维控制", "平台治理", "修改平台运行设置并执行备份与恢复演练。", true),
         new(AppPermissions.PluginsManage, "插件管理", "平台治理", "安装、启停和维护平台插件。", true),
         new(AppPermissions.SchoolAcademicManage, "校级教务管理", "教务管理", "维护全校公共教务数据和校级流程。", true),
         new(AppPermissions.CollegeAcademicManage, "院系教务管理", "教务管理", "在所属学院范围内维护专业教务数据。"),
@@ -60,7 +62,8 @@ public static class RolePermissionCatalog
         new Dictionary<string, SystemRoleDefinition>(StringComparer.OrdinalIgnoreCase)
         {
             [SystemRoles.SuperAdmin] = Role(SystemRoles.SuperAdmin, "超级管理员", "系统配置、身份权限与全部数据管理", DataScope.All,
-                true, AppPermissions.UsersManage, AppPermissions.OperationsManage, AppPermissions.PluginsManage,
+                true, AppPermissions.UsersManage, AppPermissions.OperationsView,
+                AppPermissions.OperationsManage, AppPermissions.PluginsManage,
                 AppPermissions.SchoolAcademicManage, AppPermissions.CollegeAcademicManage,
                 AppPermissions.TeachingWorkspace, AppPermissions.CounselorWorkspace,
                 AppPermissions.StudentWorkspace, AppPermissions.AnalyticsView,

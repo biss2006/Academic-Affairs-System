@@ -14,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Jiaowu.Api.Controllers;
 
 [ApiController]
-[Authorize(Policy = AppPermissions.OperationsManage)]
+[Authorize(Policy = AppPermissions.OperationsView)]
 [Route("api/operations")]
 public sealed class OperationsController(
     AppDbContext db,
@@ -86,6 +86,7 @@ public sealed class OperationsController(
         Ok(new SwaggerDocumentationSettings(await IsSwaggerEnabledAsync(cancellationToken)));
 
     [HttpPut("swagger")]
+    [Authorize(Policy = AppPermissions.OperationsManage)]
     public async Task<ActionResult<SwaggerDocumentationSettings>> UpdateSwaggerSettings(
         UpdateSwaggerDocumentationSettings request,
         CancellationToken cancellationToken)
@@ -540,6 +541,7 @@ public sealed class OperationsController(
         Ok(await backupService.ListAsync(cancellationToken));
 
     [HttpPost("backups")]
+    [Authorize(Policy = AppPermissions.OperationsManage)]
     public async Task<ActionResult<BackupArtifact>> CreateBackup(
         CreateBackupRequest request,
         CancellationToken cancellationToken)
@@ -564,6 +566,7 @@ public sealed class OperationsController(
     }
 
     [HttpPost("backups/{backupId}/restore-drill")]
+    [Authorize(Policy = AppPermissions.OperationsManage)]
     public async Task<ActionResult<RestoreDrillResult>> RunRestoreDrill(
         string backupId,
         RestoreDrillRequest request,

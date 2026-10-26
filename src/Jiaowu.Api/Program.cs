@@ -315,6 +315,11 @@ if (backgroundJobOptions.UsesRabbitMq &&
 if (string.IsNullOrWhiteSpace(operationsOptions.BackupDirectory) ||
     operationsOptions.BackupWarningHours is < 1 or > 8760 ||
     operationsOptions.ToolTimeoutMinutes is < 1 or > 240 ||
+    operationsOptions.AuditRetentionDays is < 30 or > 3650 ||
+    operationsOptions.AuditCleanupIntervalHours is < 1 or > 168 ||
+    operationsOptions.AuditCleanupBatchSize is < 100 or > 10000 ||
+    (clickHouseAnalyticsOptions.Enabled &&
+     operationsOptions.AuditRetentionDays < clickHouseAnalyticsOptions.SourceLookbackDays) ||
     string.IsNullOrWhiteSpace(operationsOptions.MySqlDumpPath) ||
     string.IsNullOrWhiteSpace(operationsOptions.MySqlClientPath) ||
     operationsOptions.MySqlAdditionalArguments.Length > 20 ||
@@ -507,6 +512,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<CourseGradeStatisticsRefreshWorker>();
 builder.Services.AddHostedService<Jiaowu.Api.Infrastructure.Assessments.ComprehensiveAssessmentLiveRefreshWorker>();
 builder.Services.AddHostedService<ClickHouseAnalyticsProjectionWorker>();
+builder.Services.AddHostedService<AuditLogRetentionWorker>();
 builder.Services.AddHostedService<ClassroomRepairNotificationWorker>();
 builder.Services.AddSingleton<BackgroundJobTelemetry>();
 builder.Services.AddScoped<BackgroundJobMonitoringService>();

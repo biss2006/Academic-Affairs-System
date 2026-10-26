@@ -583,10 +583,15 @@ Outbox 租约恢复改为按维护周期执行，避免积压发布时每条消�
 
 ### 运维与审计控制台
 
-超级管理员可从“组织与权限 → 运维与审计”查看系统性能，查询写操作日志、三类失败后台
-任务、数据库、缓存与任务通道健康状态，并查看由 5xx、失败/重试任务、健康探针和备份
-时效汇总出的异常告警。查询接口和备份操作均在后端强制要求 `SuperAdmin`，不能只依赖
-前端菜单隐藏。
+具备 `system.operations.view` 权限的账号可从“组织与权限 → 运维与审计”查看系统性能，
+查询写操作与失败请求审计、全部后台任务类型、数据库、缓存与任务通道健康状态，并查看由
+5xx、失败/重试任务、健康探针和备份时效汇总出的异常告警。修改 Swagger 开放状态、创建
+备份和执行恢复演练还必须具备 `system.operations.manage`；前端按钮隐藏不替代后端授权。
+
+审计事件默认保留 365 天，后台按每批 1000 条清理。可通过
+`Operations__AuditRetentionDays`、`Operations__AuditCleanupIntervalHours` 和
+`Operations__AuditCleanupBatchSize` 调整；启用 ClickHouse 分析时，MySQL 审计保留期
+不得短于 ClickHouse 的源数据回看期。
 
 SQLite 开发环境直接使用在线备份 API。MySQL 环境需要在服务器安装 `mysqldump` 与
 `mysql`（容器镜像已包含对应的 `mariadb-dump` 与 `mariadb` 客户端），并配置独立的

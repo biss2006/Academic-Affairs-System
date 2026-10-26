@@ -496,7 +496,7 @@ const router = createRouter({
           path: 'operations',
           name: 'operations',
           component: () => import('../views/OperationsConsoleView.vue'),
-          meta: { permission: 'system.operations.manage' },
+          meta: { permission: 'system.operations.view' },
         },
         {
           path: 'plugins',

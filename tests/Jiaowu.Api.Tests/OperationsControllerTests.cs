@@ -25,13 +25,26 @@ namespace Jiaowu.Api.Tests;
 public sealed class OperationsControllerTests
 {
     [Fact]
-    public void Controller_requires_operations_management_permission()
+    public void Controller_separates_operations_view_and_control_permissions()
     {
         var authorize = typeof(OperationsController)
             .GetCustomAttribute<AuthorizeAttribute>();
 
         Assert.NotNull(authorize);
-        Assert.Equal(AppPermissions.OperationsManage, authorize.Policy);
+        Assert.Equal(AppPermissions.OperationsView, authorize.Policy);
+
+        foreach (var methodName in new[]
+                 {
+                     nameof(OperationsController.UpdateSwaggerSettings),
+                     nameof(OperationsController.CreateBackup),
+                     nameof(OperationsController.RunRestoreDrill)
+                 })
+        {
+            var method = typeof(OperationsController).GetMethod(methodName);
+            var control = method?.GetCustomAttribute<AuthorizeAttribute>();
+            Assert.NotNull(control);
+            Assert.Equal(AppPermissions.OperationsManage, control.Policy);
+        }
     }
 
     [Fact]
