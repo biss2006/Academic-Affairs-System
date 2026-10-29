@@ -3,6 +3,7 @@ using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Teaching;
+using Jiaowu.Api.Infrastructure.Excel;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -91,6 +92,7 @@ public sealed class TeachingMonitoringController(
                 task.Status,
                 task.AcademicTermId,
                 TermName = task.AcademicTerm!.Name,
+                TermEndDate = task.AcademicTerm.EndDate,
                 CollegeId = task.Course!.CollegeId,
                 CollegeName = task.Course.College!.Name,
                 CourseCode = task.Course.Code,
@@ -107,6 +109,15 @@ public sealed class TeachingMonitoringController(
             .ToListAsync(cancellationToken);
 
         var taskIds = pageTasks.Select(task => task.Id).ToArray();
+        var termIds = pageTasks.Select(task => task.AcademicTermId).Distinct().ToArray();
+        var settings = await db.TeachingMonitoringSettings.AsNoTracking()
+            .WhereIn(termIds, x => x.AcademicTermId)
+            .ToDictionaryAsync(x => x.AcademicTermId, cancellationToken);
+        var lastReminders = await db.TeachingMonitoringReminders.AsNoTracking()
+            .WhereIn(taskIds, x => x.TeachingTaskId)
+            .GroupBy(x => x.TeachingTaskId)
+            .Select(group => new { TeachingTaskId = group.Key, SentAt = group.Max(x => x.SentAt) })
+            .ToDictionaryAsync(x => x.TeachingTaskId, x => x.SentAt, cancellationToken);
         var roster = await TeachingTaskRosterQuery.LoadForTasksAsync(
             db, taskIds, cancellationToken);
         var rosterCounts = roster.GroupBy(item => item.TeachingTaskId)
@@ -161,18 +172,37 @@ public sealed class TeachingMonitoringController(
             .ToDictionaryAsync(item => item.TeachingTaskId, cancellationToken);
 
         var summary = await LoadSummaryAsync(source, cancellationToken);
+        var now = DateTime.UtcNow;
         var items = pageTasks.Select(task =>
         {
             gradeSheets.TryGetValue(task.Id, out var grade);
             experimentProgress.TryGetValue(task.Id, out var experiment);
             var expectedStudents = rosterCounts.GetValueOrDefault(task.Id);
+            settings.TryGetValue(task.AcademicTermId, out var setting);
+            var gradeDeadline = setting?.GradeDeadline ??
+                task.TermEndDate.ToDateTime(TimeOnly.MaxValue).AddDays(7);
+            var experimentDeadline = setting?.ExperimentGradeDeadline ??
+                task.TermEndDate.ToDateTime(TimeOnly.MaxValue).AddDays(7);
+            var gradeIncomplete = grade?.Status != GradeSheetStatus.Published;
+            var experimentIncomplete = experiment is { ProjectCount: > 0 } &&
+                experiment.PublishedSheetCount < experiment.ProjectCount;
+            var gradeOverdue = now > gradeDeadline && gradeIncomplete;
+            var experimentOverdue = now > experimentDeadline && experimentIncomplete;
+            var reasons = new List<string>();
+            if (grade?.Status == GradeSheetStatus.Returned) reasons.Add("课程成绩已退回");
+            if (task.Status == TeachingTaskStatus.Closed && gradeIncomplete) reasons.Add("已结课但课程成绩未发布");
+            if (experiment?.ReturnedSheetCount > 0) reasons.Add("实验成绩已退回");
+            if (task.Status == TeachingTaskStatus.Closed && experimentIncomplete) reasons.Add("已结课但实验成绩未全部发布");
+            if (gradeOverdue) reasons.Add($"课程成绩逾期 {Math.Max(1, (now - gradeDeadline).Days)} 天");
+            if (experimentOverdue) reasons.Add($"实验成绩逾期 {Math.Max(1, (now - experimentDeadline).Days)} 天");
             var needsAttention = grade?.Status == GradeSheetStatus.Returned ||
                 task.Status == TeachingTaskStatus.Closed &&
                     grade?.Status != GradeSheetStatus.Published ||
                 experiment?.ReturnedSheetCount > 0 ||
                 task.Status == TeachingTaskStatus.Closed &&
                     experiment is { ProjectCount: > 0 } &&
-                    experiment.PublishedSheetCount < experiment.ProjectCount;
+                    experiment.PublishedSheetCount < experiment.ProjectCount ||
+                gradeOverdue || experimentOverdue;
             return new
             {
                 task.Id,
@@ -187,6 +217,12 @@ public sealed class TeachingMonitoringController(
                 task.CourseName,
                 task.TeacherNames,
                 task.ClassNames,
+                GradeDeadline = gradeDeadline,
+                ExperimentGradeDeadline = experimentDeadline,
+                GradeOverdue = gradeOverdue,
+                ExperimentOverdue = experimentOverdue,
+                AttentionReasons = reasons,
+                LastReminderAt = lastReminders.GetValueOrDefault(task.Id),
                 ExpectedStudentCount = expectedStudents,
                 NeedsAttention = needsAttention,
                 Grade = grade is null ? null : new
@@ -229,7 +265,14 @@ public sealed class TeachingMonitoringController(
             };
         }).ToList();
 
-        return Ok(new { Summary = summary, Items = items, Total = total, Page = page, PageSize = pageSize });
+        var selectedSetting = academicTermId.HasValue
+            ? await GetEffectiveSettingAsync(academicTermId.Value, cancellationToken)
+            : null;
+        var deadlineSummary = academicTermId.HasValue && selectedSetting is not null
+            ? await LoadDeadlineSummaryAsync(source, selectedSetting, now, cancellationToken)
+            : null;
+        return Ok(new { Summary = summary, DeadlineSummary = deadlineSummary, Setting = selectedSetting,
+            Items = items, Total = total, Page = page, PageSize = pageSize });
     }
 
     private async Task<object> LoadSummaryAsync(
@@ -318,6 +361,191 @@ public sealed class TeachingMonitoringController(
         };
     }
 
+    [HttpGet("trends")]
+    public async Task<ActionResult> GetTrends(
+        int termCount = 6,
+        CancellationToken cancellationToken = default)
+    {
+        termCount = Math.Clamp(termCount, 1, 12);
+        var termIds = await db.AcademicTerms.AsNoTracking()
+            .OrderByDescending(x => x.StartDate)
+            .Take(termCount)
+            .Select(x => x.Id)
+            .ToArrayAsync(cancellationToken);
+        var rows = await ScopedTasks().AsNoTracking()
+            .Where(x => termIds.Contains(x.AcademicTermId) &&
+                (x.Status == TeachingTaskStatus.Published || x.Status == TeachingTaskStatus.Closed))
+            .GroupBy(x => new
+            {
+                x.AcademicTermId,
+                TermName = x.AcademicTerm!.Name,
+                x.AcademicTerm.StartDate,
+                CollegeId = x.Course!.CollegeId,
+                CollegeName = x.Course.College!.Name
+            })
+            .Select(group => new
+            {
+                group.Key.AcademicTermId,
+                group.Key.TermName,
+                group.Key.StartDate,
+                group.Key.CollegeId,
+                group.Key.CollegeName,
+                TotalTaskCount = group.Count(),
+                PublishedGradeCount = group.Count(task => db.GradeSheets.Any(sheet =>
+                    sheet.TeachingTaskId == task.Id && sheet.Status == GradeSheetStatus.Published)),
+                ReturnedGradeCount = group.Count(task => db.GradeSheets.Any(sheet =>
+                    sheet.TeachingTaskId == task.Id && sheet.Status == GradeSheetStatus.Returned))
+            })
+            .OrderBy(x => x.StartDate)
+            .ThenBy(x => x.CollegeName)
+            .ToListAsync(cancellationToken);
+        return Ok(rows.Select(x => new
+        {
+            x.AcademicTermId, x.TermName, x.CollegeId, x.CollegeName,
+            x.TotalTaskCount, x.PublishedGradeCount, x.ReturnedGradeCount,
+            MissingGradeCount = x.TotalTaskCount - x.PublishedGradeCount,
+            PublicationRate = Rate(x.PublishedGradeCount, x.TotalTaskCount)
+        }));
+    }
+
+    [HttpPut("settings/{academicTermId:guid}")]
+    [Authorize(Roles = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin)]
+    public async Task<ActionResult> SaveSetting(
+        Guid academicTermId,
+        TeachingMonitoringSettingRequest request,
+        CancellationToken cancellationToken)
+    {
+        var term = await db.AcademicTerms.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == academicTermId, cancellationToken);
+        if (term is null) return NotFound();
+        var earliest = term.StartDate.ToDateTime(TimeOnly.MinValue);
+        if (request.GradeDeadline < earliest || request.ExperimentGradeDeadline < earliest)
+            return ValidationProblem("成绩截止时间不能早于学期开始时间。");
+        if (request.ReminderCooldownHours is < 1 or > 168)
+            return ValidationProblem("催办冷却时间必须在 1 到 168 小时之间。");
+        var setting = await db.TeachingMonitoringSettings
+            .FirstOrDefaultAsync(x => x.AcademicTermId == academicTermId, cancellationToken);
+        if (setting is null)
+        {
+            setting = new TeachingMonitoringSetting { AcademicTermId = academicTermId };
+            db.TeachingMonitoringSettings.Add(setting);
+        }
+        setting.GradeDeadline = request.GradeDeadline.ToUniversalTime();
+        setting.ExperimentGradeDeadline = request.ExperimentGradeDeadline.ToUniversalTime();
+        setting.ReminderCooldownHours = request.ReminderCooldownHours;
+        await db.SaveChangesAsync(cancellationToken);
+        return Ok(await GetEffectiveSettingAsync(academicTermId, cancellationToken));
+    }
+
+    [HttpPost("{teachingTaskId:guid}/remind")]
+    [Authorize(Roles = Managers)]
+    public async Task<ActionResult> Remind(
+        Guid teachingTaskId,
+        TeachingMonitoringReminderRequest request,
+        CancellationToken cancellationToken)
+    {
+        var task = await ScopedTasks()
+            .Include(x => x.Course)
+            .Include(x => x.Teachers).ThenInclude(x => x.Teacher)
+            .FirstOrDefaultAsync(x => x.Id == teachingTaskId, cancellationToken);
+        if (task is null) return NotFound();
+        var setting = await GetEffectiveSettingAsync(task.AcademicTermId, cancellationToken);
+        var cooldownSince = DateTime.UtcNow.AddHours(-setting.ReminderCooldownHours);
+        if (await db.TeachingMonitoringReminders.AnyAsync(x =>
+            x.TeachingTaskId == task.Id && x.Kind == request.Kind && x.SentAt >= cooldownSince,
+            cancellationToken))
+            return ConflictProblem($"同类催办在 {setting.ReminderCooldownHours} 小时内已经发送，请勿重复操作。");
+        var teacherUserIds = task.Teachers.Where(x => x.Teacher?.UserId != null)
+            .Select(x => x.Teacher!.UserId!.Value).Distinct().ToArray();
+        if (teacherUserIds.Length == 0)
+            return ConflictProblem("该教学班没有关联可接收消息的任课教师账号。");
+        var message = string.IsNullOrWhiteSpace(request.Message)
+            ? $"《{task.Course!.Name}》成绩工作尚未完成，请尽快核对、提交并跟进审核发布。"
+            : request.Message.Trim();
+        db.TeachingMonitoringReminders.Add(new TeachingMonitoringReminder
+        {
+            TeachingTaskId = task.Id,
+            Kind = request.Kind,
+            SentByUserId = currentUserDataScope.Current.UserId,
+            Message = message
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        await NotificationService.SendToUserIdsAsync(db, teacherUserIds,
+            "教学监测催办", message, "/grades", cancellationToken, NotificationCategory.Grade);
+        return NoContent();
+    }
+
+    [HttpGet("export")]
+    public async Task<IActionResult> Export(
+        Guid? academicTermId = null,
+        Guid? collegeId = null,
+        string? keyword = null,
+        CancellationToken cancellationToken = default)
+    {
+        keyword = string.IsNullOrWhiteSpace(keyword) ? null : keyword.Trim();
+        var source = ScopedTasks().AsNoTracking().Where(task =>
+            task.Status == TeachingTaskStatus.Published || task.Status == TeachingTaskStatus.Closed);
+        if (academicTermId.HasValue) source = source.Where(x => x.AcademicTermId == academicTermId);
+        if (collegeId.HasValue) source = source.Where(x => x.Course!.CollegeId == collegeId);
+        if (keyword is not null) source = source.Where(x => x.TaskNumber.Contains(keyword) ||
+            x.Name.Contains(keyword) || x.Course!.Code.Contains(keyword) || x.Course.Name.Contains(keyword));
+        var rows = await source.OrderByDescending(x => x.AcademicTerm!.StartDate)
+            .ThenBy(x => x.Course!.Code).ThenBy(x => x.TaskNumber)
+            .Select(x => new
+            {
+                TermName = x.AcademicTerm!.Name, CollegeName = x.Course!.College!.Name,
+                x.Course.Code, CourseName = x.Course.Name, x.TaskNumber,
+                TeacherNames = x.Teachers.OrderByDescending(t => t.IsPrimary)
+                    .Select(t => t.Teacher!.Name).ToArray(),
+                GradeStatus = db.GradeSheets.Where(s => s.TeachingTaskId == x.Id).Select(s => (GradeSheetStatus?)s.Status).FirstOrDefault(),
+                ExperimentCount = db.ExperimentProjects.Count(p => p.TeachingTaskId == x.Id &&
+                    (p.Status == ExperimentProjectStatus.Published || p.Status == ExperimentProjectStatus.Closed)),
+                PublishedExperimentCount = db.ExperimentProjects.Count(p => p.TeachingTaskId == x.Id &&
+                    p.GradeSheet != null && p.GradeSheet.Status == ExperimentGradeSheetStatus.Published)
+            }).Take(5000).ToListAsync(cancellationToken);
+        var data = rows.Select(x => (IReadOnlyList<object?>)
+            [x.TermName, x.CollegeName, x.Code, x.CourseName, x.TaskNumber, string.Join("、", x.TeacherNames),
+             x.GradeStatus?.ToString() ?? "未建成绩单", x.ExperimentCount, x.PublishedExperimentCount]).ToList();
+        var bytes = ExcelWorkbookHelper.Create("教学监测",
+            ["学期", "学院", "课程代码", "课程名称", "教学班号", "任课教师", "课程成绩状态", "实验项目数", "已发布实验成绩数"],
+            data,
+            ["导出数据已按当前账号后端数据范围和页面筛选条件限制。", "最多导出 5000 个教学班。"]);
+        return File(bytes, ExcelWorkbookHelper.ContentType, $"教学监测-{DateTime.Now:yyyyMMddHHmmss}.xlsx");
+    }
+
+    private async Task<TeachingMonitoringSettingDto> GetEffectiveSettingAsync(
+        Guid academicTermId,
+        CancellationToken cancellationToken)
+    {
+        var value = await db.TeachingMonitoringSettings.AsNoTracking()
+            .Where(x => x.AcademicTermId == academicTermId)
+            .Select(x => new TeachingMonitoringSettingDto(x.AcademicTermId, x.GradeDeadline,
+                x.ExperimentGradeDeadline, x.ReminderCooldownHours, true))
+            .FirstOrDefaultAsync(cancellationToken);
+        if (value is not null) return value;
+        var term = await db.AcademicTerms.AsNoTracking().Where(x => x.Id == academicTermId)
+            .Select(x => new { x.Id, x.EndDate }).FirstAsync(cancellationToken);
+        var deadline = term.EndDate.ToDateTime(TimeOnly.MaxValue).AddDays(7);
+        return new TeachingMonitoringSettingDto(term.Id, deadline, deadline, 24, false);
+    }
+
+    private async Task<object> LoadDeadlineSummaryAsync(
+        IQueryable<TeachingTask> tasks,
+        TeachingMonitoringSettingDto setting,
+        DateTime now,
+        CancellationToken cancellationToken)
+    {
+        var courseOverdue = now <= setting.GradeDeadline ? 0 : await tasks.CountAsync(task =>
+            !db.GradeSheets.Any(sheet => sheet.TeachingTaskId == task.Id &&
+                sheet.Status == GradeSheetStatus.Published), cancellationToken);
+        var experimentOverdue = now <= setting.ExperimentGradeDeadline ? 0 : await tasks.CountAsync(task =>
+            db.ExperimentProjects.Any(project => project.TeachingTaskId == task.Id &&
+                (project.Status == ExperimentProjectStatus.Published || project.Status == ExperimentProjectStatus.Closed) &&
+                (project.GradeSheet == null || project.GradeSheet.Status != ExperimentGradeSheetStatus.Published)), cancellationToken);
+        return new { CourseOverdueCount = courseOverdue, ExperimentOverdueCount = experimentOverdue,
+            setting.GradeDeadline, setting.ExperimentGradeDeadline };
+    }
+
     private IQueryable<TeachingTask> ScopedTasks()
     {
         var source = db.TeachingTasks.AsQueryable();
@@ -327,6 +555,13 @@ public sealed class TeachingMonitoringController(
             return source.Where(task => task.Course!.CollegeId == scope.CollegeId.Value);
         return source.Where(_ => false);
     }
+
+    private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails
+    {
+        Title = "无法完成教学监测操作",
+        Detail = detail,
+        Status = StatusCodes.Status409Conflict
+    });
 
     private static decimal Rate(int numerator, int denominator) =>
         denominator == 0
@@ -356,3 +591,19 @@ public sealed class TeachingMonitoringController(
         int CompletedCount,
         DateTime? UpdatedAt);
 }
+
+public sealed record TeachingMonitoringSettingRequest(
+    DateTime GradeDeadline,
+    DateTime ExperimentGradeDeadline,
+    int ReminderCooldownHours);
+
+public sealed record TeachingMonitoringSettingDto(
+    Guid AcademicTermId,
+    DateTime GradeDeadline,
+    DateTime ExperimentGradeDeadline,
+    int ReminderCooldownHours,
+    bool IsCustomized);
+
+public sealed record TeachingMonitoringReminderRequest(
+    TeachingMonitoringReminderKind Kind,
+    [System.ComponentModel.DataAnnotations.MaxLength(500)] string? Message);

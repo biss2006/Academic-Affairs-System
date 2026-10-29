@@ -150,6 +150,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20261026_75_exam_sign_in_export_filters";
     private const string GradeAppealsMigration =
         "20261029_76_grade_appeals";
+    private const string TeachingMonitoringWorkflowMigration =
+        "20261029_77_teaching_monitoring_workflow";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -1043,6 +1045,13 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             GradeAppealsMigration,
             gradeAppealsExist ? [] : GradeAppealStatements,
+            cancellationToken);
+        var teachingMonitoringSettingsExist = await db.Database.SqlQueryRaw<int>(
+            "SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'TeachingMonitoringSettings'")
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            TeachingMonitoringWorkflowMigration,
+            teachingMonitoringSettingsExist ? [] : TeachingMonitoringWorkflowStatements,
             cancellationToken);
     }
 
@@ -3785,6 +3794,37 @@ public sealed class DevelopmentSqliteMigrator(
         """CREATE INDEX "IX_GradeAppeals_GradeRecordId_Status" ON "GradeAppeals" ("GradeRecordId", "Status");""",
         """CREATE INDEX "IX_GradeAppeals_StudentId_SubmittedAt" ON "GradeAppeals" ("StudentId", "SubmittedAt");""",
         """CREATE UNIQUE INDEX "IX_GradeAppeals_GradeModificationId" ON "GradeAppeals" ("GradeModificationId");"""
+    ];
+
+    private static readonly string[] TeachingMonitoringWorkflowStatements =
+    [
+        """
+        CREATE TABLE "TeachingMonitoringSettings" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_TeachingMonitoringSettings" PRIMARY KEY,
+            "AcademicTermId" TEXT NOT NULL,
+            "GradeDeadline" TEXT NOT NULL,
+            "ExperimentGradeDeadline" TEXT NOT NULL,
+            "ReminderCooldownHours" INTEGER NOT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_TeachingMonitoringSettings_AcademicTerms_AcademicTermId" FOREIGN KEY ("AcademicTermId") REFERENCES "AcademicTerms" ("Id") ON DELETE CASCADE
+        );
+        """,
+        """CREATE UNIQUE INDEX "IX_TeachingMonitoringSettings_AcademicTermId" ON "TeachingMonitoringSettings" ("AcademicTermId");""",
+        """
+        CREATE TABLE "TeachingMonitoringReminders" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_TeachingMonitoringReminders" PRIMARY KEY,
+            "TeachingTaskId" TEXT NOT NULL,
+            "Kind" INTEGER NOT NULL,
+            "SentByUserId" TEXT NOT NULL,
+            "SentAt" TEXT NOT NULL,
+            "Message" TEXT NOT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_TeachingMonitoringReminders_TeachingTasks_TeachingTaskId" FOREIGN KEY ("TeachingTaskId") REFERENCES "TeachingTasks" ("Id") ON DELETE CASCADE
+        );
+        """,
+        """CREATE INDEX "IX_TeachingMonitoringReminders_TeachingTaskId_Kind_SentAt" ON "TeachingMonitoringReminders" ("TeachingTaskId", "Kind", "SentAt");"""
     ];
 
     private static readonly string[] ReusableCourseGroupsStatements =

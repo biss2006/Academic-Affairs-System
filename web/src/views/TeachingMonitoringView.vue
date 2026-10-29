@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { Check, DataAnalysis, Refresh, Search, Warning } from '@element-plus/icons-vue'
+import { Bell, Check, DataAnalysis, Download, Refresh, Search, Setting, Warning } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import http, { apiErrorMessage } from '../api/http'
+import { downloadApiFile } from '../api/excel'
 import { useAuthStore } from '../stores/auth'
 import {
   academicTermLabel,
@@ -23,6 +24,11 @@ const summary = ref<any>({
   grade: {},
   experiment: {},
 })
+const deadlineSummary = ref<any>(null)
+const setting = ref<any>(null)
+const trends = ref<any[]>([])
+const settingDialog = ref(false)
+const settingForm = reactive({ gradeDeadline: '', experimentGradeDeadline: '', reminderCooldownHours: 24 })
 const filters = reactive({
   academicTermId: '',
   collegeId: '',
@@ -34,6 +40,9 @@ const filters = reactive({
 
 const canSelectCollege = computed(() =>
   auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin', 'Leader'].includes(role)) ?? false,
+)
+const canConfigure = computed(() =>
+  auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin'].includes(role)) ?? false,
 )
 
 const gradeStatusLabels: Record<string, string> = {
@@ -88,6 +97,8 @@ async function load() {
     items.value = data.items ?? []
     total.value = data.total ?? 0
     summary.value = data.summary ?? summary.value
+    deadlineSummary.value = data.deadlineSummary ?? null
+    setting.value = data.setting ?? null
     filters.page = data.page ?? filters.page
     filters.pageSize = data.pageSize ?? filters.pageSize
   } catch (error) {
@@ -95,6 +106,49 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+async function loadTrends() {
+  trends.value = (await http.get('/teaching-monitoring/trends')).data ?? []
+}
+
+async function exportRows() {
+  try {
+    await downloadApiFile('/teaching-monitoring/export', '教学监测.xlsx', { params: {
+      academicTermId: filters.academicTermId || undefined,
+      collegeId: filters.collegeId || undefined,
+      keyword: filters.keyword.trim() || undefined,
+    } })
+  } catch (error) { ElMessage.error(apiErrorMessage(error)) }
+}
+
+function openSetting() {
+  if (!setting.value) return
+  settingForm.gradeDeadline = setting.value.gradeDeadline.slice(0, 16)
+  settingForm.experimentGradeDeadline = setting.value.experimentGradeDeadline.slice(0, 16)
+  settingForm.reminderCooldownHours = setting.value.reminderCooldownHours
+  settingDialog.value = true
+}
+
+async function saveSetting() {
+  try {
+    await http.put(`/teaching-monitoring/settings/${filters.academicTermId}`, {
+      gradeDeadline: new Date(settingForm.gradeDeadline).toISOString(),
+      experimentGradeDeadline: new Date(settingForm.experimentGradeDeadline).toISOString(),
+      reminderCooldownHours: settingForm.reminderCooldownHours,
+    })
+    settingDialog.value = false
+    ElMessage.success('教学监测截止时间已保存')
+    await load()
+  } catch (error) { ElMessage.error(apiErrorMessage(error)) }
+}
+
+async function remind(row: any) {
+  try {
+    await http.post(`/teaching-monitoring/${row.id}/remind`, { kind: 'All', message: null })
+    ElMessage.success('已向关联任课教师发送催办消息')
+    await load()
+  } catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
 
 function search() {
@@ -128,7 +182,7 @@ onMounted(async () => {
     terms.value = termResponse.data ?? []
     colleges.value = collegeResponse?.data ?? []
     filters.academicTermId = defaultAcademicTermId(terms.value) ?? ''
-    await load()
+    await Promise.all([load(), loadTrends()])
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   }
@@ -143,7 +197,7 @@ onMounted(async () => {
         <h1>教学监测</h1>
         <p>统一查看课程成绩与实验成绩的录入、审核和发布进度，及时发现已退回或结课后仍未发布的教学班。</p>
       </div>
-      <el-button :icon="Refresh" :loading="loading" @click="load">刷新数据</el-button>
+      <div class="hero-actions"><el-button :icon="Download" @click="exportRows">导出</el-button><el-button :icon="Setting" v-if="canConfigure && filters.academicTermId" @click="openSetting">截止时间</el-button><el-button :icon="Refresh" :loading="loading" @click="load">刷新数据</el-button></div>
     </header>
 
     <section class="filter-panel">
@@ -160,6 +214,10 @@ onMounted(async () => {
       <el-button type="primary" :icon="Search" @click="search">查询</el-button>
       <el-button @click="reset">重置</el-button>
     </section>
+
+    <el-alert v-if="deadlineSummary" :type="deadlineSummary.courseOverdueCount || deadlineSummary.experimentOverdueCount ? 'warning' : 'success'" :closable="false" show-icon>
+      <template #title>课程成绩截止 {{ dateTime(deadlineSummary.gradeDeadline) }}，实验成绩截止 {{ dateTime(deadlineSummary.experimentGradeDeadline) }}；当前逾期教学班：课程 {{ deadlineSummary.courseOverdueCount }} 个，实验 {{ deadlineSummary.experimentOverdueCount }} 个。</template>
+    </el-alert>
 
     <section class="summary-grid">
       <article class="summary-card total-card">
@@ -205,6 +263,9 @@ onMounted(async () => {
             <div class="meta-cell"><span>{{ row.teacherNames.join('、') || '未安排教师' }}</span><small>{{ row.classNames.join('、') || '选课学生组成' }}</small></div>
           </template>
         </el-table-column>
+        <el-table-column label="截止与异常" min-width="250">
+          <template #default="{ row }"><div class="deadline-cell"><span :class="{overdue:row.gradeOverdue}">课程 {{ dateTime(row.gradeDeadline) }}</span><span v-if="row.experiment.projectCount" :class="{overdue:row.experimentOverdue}">实验 {{ dateTime(row.experimentGradeDeadline) }}</span><small v-for="reason in row.attentionReasons" :key="reason">{{reason}}</small><small v-if="row.lastReminderAt">最近催办 {{dateTime(row.lastReminderAt)}}</small></div></template>
+        </el-table-column>
         <el-table-column label="课程成绩" min-width="260">
           <template #default="{ row }">
             <div v-if="row.grade" class="progress-cell">
@@ -225,9 +286,9 @@ onMounted(async () => {
             <div v-else class="empty-progress"><span>本教学班无实验项目</span><small>无需维护实验成绩</small></div>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="150" fixed="right">
+        <el-table-column label="操作" width="170" fixed="right">
           <template #default="{ row }">
-            <div class="row-actions"><el-button link type="primary" @click="openGrades(row)">课程成绩</el-button><el-button v-if="row.experiment.projectCount" link type="warning" @click="openExperimentGrades(row)">实验成绩</el-button></div>
+            <div class="row-actions"><el-button link type="primary" @click="openGrades(row)">课程成绩</el-button><el-button v-if="row.experiment.projectCount" link type="warning" @click="openExperimentGrades(row)">实验成绩</el-button><el-button v-if="row.needsAttention" link :icon="Bell" @click="remind(row)">催办教师</el-button></div>
           </template>
         </el-table-column>
       </el-table>
@@ -236,10 +297,13 @@ onMounted(async () => {
       </div>
     </section>
 
+    <section class="trend-panel"><div class="section-title"><div><h2>学院发布趋势</h2><p>最近学期课程成绩发布率，数据仍受当前账号后端范围限制。</p></div></div><el-table :data="trends" max-height="360"><el-table-column prop="termName" label="学期" min-width="150"/><el-table-column prop="collegeName" label="学院" min-width="160"/><el-table-column prop="totalTaskCount" label="教学班" width="90"/><el-table-column prop="publishedGradeCount" label="已发布" width="90"/><el-table-column prop="missingGradeCount" label="未发布" width="90"/><el-table-column label="发布率" min-width="180"><template #default="{row}"><el-progress :percentage="percent(row.publicationRate)" /></template></el-table-column></el-table></section>
+
     <aside class="definition-note">
       <el-icon><Check /></el-icon>
-      <p><b>监测口径：</b>“需跟进”包括成绩被退回，以及教学班已结课但课程成绩或已有实验项目尚未全部发布。正在正常授课、仍处于录入阶段的教学班不会自动判为异常。</p>
+      <p><b>监测口径：</b>“需跟进”包括成绩被退回、超过配置截止时间，以及教学班已结课但课程成绩或已有实验项目尚未全部发布。催办受冷却时间限制，避免重复打扰任课教师。</p>
     </aside>
+    <el-dialog v-model="settingDialog" title="教学监测截止时间" width="560px"><el-form label-position="top"><el-form-item label="课程成绩发布截止时间"><el-date-picker v-model="settingForm.gradeDeadline" type="datetime" value-format="YYYY-MM-DDTHH:mm" /></el-form-item><el-form-item label="实验成绩发布截止时间"><el-date-picker v-model="settingForm.experimentGradeDeadline" type="datetime" value-format="YYYY-MM-DDTHH:mm" /></el-form-item><el-form-item label="同类催办冷却时间（小时）"><el-input-number v-model="settingForm.reminderCooldownHours" :min="1" :max="168" /></el-form-item></el-form><template #footer><el-button @click="settingDialog=false">取消</el-button><el-button type="primary" @click="saveSetting">保存</el-button></template></el-dialog>
   </main>
 </template>
 
@@ -249,6 +313,7 @@ onMounted(async () => {
 .monitor-hero::after { content: ''; position: absolute; width: 250px; height: 250px; right: 8%; top: -170px; border: 34px solid rgba(255,255,255,.06); border-radius: 50%; }
 .monitor-hero h1 { margin: 5px 0 8px; font-size: 28px; letter-spacing: .04em; }
 .monitor-hero p { max-width: 760px; margin: 0; color: #d3e4e3; line-height: 1.75; }
+.hero-actions { position: relative; z-index: 1; display:flex; gap:8px; flex-wrap:wrap; }
 .eyebrow { font: 700 11px/1.2 Consolas, monospace; letter-spacing: .18em; color: #e0b88f; }
 .filter-panel { padding: 16px; display: grid; grid-template-columns: minmax(190px, 1fr) minmax(170px, .8fr) minmax(260px, 1.4fr) auto auto auto; gap: 10px; align-items: center; border: 1px solid var(--line); background: #fff; }
 .summary-grid { display: grid; grid-template-columns: .7fr repeat(3, 1fr); gap: 14px; }
@@ -278,6 +343,7 @@ onMounted(async () => {
 .empty-progress { color: #718081; }
 .row-actions { display: grid; justify-items: start; }
 .row-actions .el-button + .el-button { margin-left: 0; }
+.deadline-cell{display:grid;gap:5px}.deadline-cell span{font-size:12px}.deadline-cell .overdue{color:#b42318;font-weight:700}.deadline-cell small{color:var(--muted)}.trend-panel{border:1px solid var(--line);background:#fff}
 .pagination-row { padding: 16px 20px; display: flex; justify-content: flex-end; border-top: 1px solid var(--line); }
 .definition-note { padding: 14px 17px; display: flex; align-items: flex-start; gap: 10px; color: #496061; border: 1px solid #c9dada; background: #f3f8f7; }
 .definition-note .el-icon { margin-top: 3px; color: #2e7774; }

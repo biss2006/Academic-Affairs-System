@@ -178,6 +178,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<GradeModification> GradeModifications => Set<GradeModification>();
     public DbSet<CourseSubstitution> CourseSubstitutions => Set<CourseSubstitution>();
     public DbSet<GradeAppeal> GradeAppeals => Set<GradeAppeal>();
+    public DbSet<TeachingMonitoringSetting> TeachingMonitoringSettings =>
+        Set<TeachingMonitoringSetting>();
+    public DbSet<TeachingMonitoringReminder> TeachingMonitoringReminders =>
+        Set<TeachingMonitoringReminder>();
     public DbSet<CourseEquivalencyRule> CourseEquivalencyRules => Set<CourseEquivalencyRule>();
     public DbSet<WarningRule> WarningRules => Set<WarningRule>();
     public DbSet<WarningRecord> WarningRecords => Set<WarningRecord>();
@@ -1623,6 +1627,19 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasOne(x => x.GradeModification).WithOne(x => x.GradeAppeal)
                 .HasForeignKey<GradeAppeal>(x => x.GradeModificationId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+        builder.Entity<TeachingMonitoringSetting>(entity =>
+        {
+            entity.HasIndex(x => x.AcademicTermId).IsUnique();
+            entity.HasOne(x => x.AcademicTerm).WithMany()
+                .HasForeignKey(x => x.AcademicTermId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<TeachingMonitoringReminder>(entity =>
+        {
+            entity.Property(x => x.Message).HasMaxLength(500);
+            entity.HasIndex(x => new { x.TeachingTaskId, x.Kind, x.SentAt });
+            entity.HasOne(x => x.TeachingTask).WithMany()
+                .HasForeignKey(x => x.TeachingTaskId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<OtherExamBatch>(entity =>
         {

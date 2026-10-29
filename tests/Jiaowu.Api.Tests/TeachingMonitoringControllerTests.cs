@@ -80,6 +80,48 @@ public sealed class TeachingMonitoringControllerTests
             item.GetProperty("CollegeId").GetGuid().ToString());
     }
 
+    [Fact]
+    public async Task Overview_UsesConfiguredDeadlinesAndExplainsOverdueItems()
+    {
+        await using var fixture = await MonitoringFixture.CreateAsync();
+        fixture.Db.TeachingMonitoringSettings.Add(new TeachingMonitoringSetting
+        {
+            AcademicTermId = fixture.Term.Id,
+            GradeDeadline = DateTime.UtcNow.AddDays(-2),
+            ExperimentGradeDeadline = DateTime.UtcNow.AddDays(-1),
+            ReminderCooldownHours = 12
+        });
+        await fixture.Db.SaveChangesAsync();
+        var controller = new TeachingMonitoringController(fixture.Db, fixture.AllScope);
+
+        var result = Assert.IsType<OkObjectResult>(await controller.GetOverview(
+            fixture.Term.Id, null, "MON-002", true, 1, 20, CancellationToken.None));
+        using var json = JsonDocument.Parse(JsonSerializer.Serialize(result.Value));
+        var item = json.RootElement.GetProperty("Items").EnumerateArray().Single();
+        Assert.True(item.GetProperty("GradeOverdue").GetBoolean());
+        Assert.Contains(item.GetProperty("AttentionReasons").EnumerateArray(),
+            reason => reason.GetString()!.Contains("逾期", StringComparison.Ordinal));
+        Assert.Equal(12, json.RootElement.GetProperty("Setting")
+            .GetProperty("ReminderCooldownHours").GetInt32());
+    }
+
+    [Fact]
+    public async Task Reminder_NotifiesAssignedTeacherAndEnforcesCooldown()
+    {
+        await using var fixture = await MonitoringFixture.CreateAsync();
+        var controller = new TeachingMonitoringController(fixture.Db, fixture.AllScope);
+
+        Assert.IsType<NoContentResult>(await controller.Remind(fixture.ActiveTask.Id,
+            new TeachingMonitoringReminderRequest(TeachingMonitoringReminderKind.All, null),
+            CancellationToken.None));
+        Assert.Contains(fixture.Db.Notifications, x => x.UserId == fixture.TeacherUser.Id);
+
+        var duplicate = await controller.Remind(fixture.ActiveTask.Id,
+            new TeachingMonitoringReminderRequest(TeachingMonitoringReminderKind.All, null),
+            CancellationToken.None);
+        Assert.IsType<ConflictObjectResult>(duplicate);
+    }
+
     private sealed class MonitoringFixture : IAsyncDisposable
     {
         private readonly SqliteConnection connection;
@@ -88,12 +130,16 @@ public sealed class TeachingMonitoringControllerTests
             SqliteConnection connection,
             AppDbContext db,
             AcademicTerm term,
-            College firstCollege)
+            College firstCollege,
+            TeachingTask activeTask,
+            ApplicationUser teacherUser)
         {
             this.connection = connection;
             Db = db;
             Term = term;
             FirstCollege = firstCollege;
+            ActiveTask = activeTask;
+            TeacherUser = teacherUser;
             AllScope = new FixedScope(new CurrentUserScope(
                 Guid.NewGuid(), "校级管理员", null, DataScope.All,
                 new HashSet<string> { SystemRoles.AcademicAdmin }));
@@ -105,6 +151,8 @@ public sealed class TeachingMonitoringControllerTests
         public AppDbContext Db { get; }
         public AcademicTerm Term { get; }
         public College FirstCollege { get; }
+        public TeachingTask ActiveTask { get; }
+        public ApplicationUser TeacherUser { get; }
         public ICurrentUserDataScope AllScope { get; }
         public ICurrentUserDataScope CollegeScope { get; }
 
@@ -162,11 +210,25 @@ public sealed class TeachingMonitoringControllerTests
             var firstStudent = Student("2026001", "学生一", firstClass.Id);
             var secondStudent = Student("2026002", "学生二", firstClass.Id);
             var otherStudent = Student("2026003", "学生三", secondClass.Id);
+            var teacherUser = new ApplicationUser
+            {
+                Id = Guid.NewGuid(), UserName = "T-MON", NormalizedUserName = "T-MON",
+                DisplayName = "监测教师", IsEnabled = true
+            };
+            var teacher = new Teacher
+            {
+                TeacherNumber = "T-MON", Name = "监测教师", UserId = teacherUser.Id,
+                CollegeId = firstCollege.Id, Status = TeacherStatus.Active
+            };
+            activeTask.Teachers.Add(new TeachingTaskTeacher
+            {
+                TeacherId = teacher.Id, IsPrimary = true
+            });
 
             db.AddRange(firstCollege, secondCollege, firstMajor, secondMajor,
                 firstClass, secondClass, firstCourse, secondCourse, term,
                 activeTask, closedTask, otherCollegeTask,
-                firstStudent, secondStudent, otherStudent);
+                firstStudent, secondStudent, otherStudent, teacherUser, teacher);
             await db.SaveChangesAsync();
 
             db.GradeSheets.Add(new GradeSheet
@@ -207,7 +269,7 @@ public sealed class TeachingMonitoringControllerTests
             });
             await db.SaveChangesAsync();
             db.ChangeTracker.Clear();
-            return new MonitoringFixture(connection, db, term, firstCollege);
+            return new MonitoringFixture(connection, db, term, firstCollege, activeTask, teacherUser);
         }
 
         private static Course Course(string code, string name, Guid collegeId) => new()

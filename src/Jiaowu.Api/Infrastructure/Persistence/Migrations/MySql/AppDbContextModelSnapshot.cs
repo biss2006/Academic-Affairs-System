@@ -7026,6 +7026,74 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.ToTable("TeachingImprovementReviews");
                 });
 
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TeachingMonitoringReminder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("SentByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("TeachingTaskId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TeachingTaskId", "Kind", "SentAt");
+
+                    b.ToTable("TeachingMonitoringReminders");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TeachingMonitoringSetting", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AcademicTermId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("ExperimentGradeDeadline")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("GradeDeadline")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("ReminderCooldownHours")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcademicTermId")
+                        .IsUnique();
+
+                    b.ToTable("TeachingMonitoringSettings");
+                });
+
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TeachingObservationEvaluation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -10740,6 +10808,28 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .IsRequired();
 
                     b.Navigation("TeachingImprovementPlan");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TeachingMonitoringReminder", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.TeachingTask", "TeachingTask")
+                        .WithMany()
+                        .HasForeignKey("TeachingTaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("TeachingTask");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TeachingMonitoringSetting", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.AcademicTerm", "AcademicTerm")
+                        .WithMany()
+                        .HasForeignKey("AcademicTermId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AcademicTerm");
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TeachingObservationEvaluation", b =>
