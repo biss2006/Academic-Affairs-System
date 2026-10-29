@@ -50,6 +50,7 @@ const stableNavigationIds: Record<string, string> = {
   '/users': 'users',
   '/plugins': 'plugins',
   '/operations': 'operations',
+  '/data-quality': 'data-quality',
   '/base-data/course-categories': 'base-data.course-categories',
   '/courses': 'courses',
   '/teaching-preferences': 'teaching-preferences',
@@ -213,6 +214,7 @@ const availableNavigationGroups = computed<NavigationGroup[]>(() => [
       ...whenVisible(auth.hasPermission('identity.users.manage'), { path: '/users', label: '用户与权限' }),
       ...whenVisible(auth.hasPermission('system.plugins.manage'), { path: '/plugins', label: '插件中心' }),
       ...whenVisible(auth.hasPermission('system.operations.view'), { path: '/operations', label: '运维与审计' }),
+      ...whenVisible(isTeachingAdmin.value, { path: '/data-quality', label: '导入与数据质量' }),
     ],
   },
   {

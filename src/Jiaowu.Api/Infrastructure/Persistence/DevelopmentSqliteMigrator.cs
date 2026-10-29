@@ -154,6 +154,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20261029_77_teaching_monitoring_workflow";
     private const string MultiChannelNotificationsMigration =
         "20261029_78_multi_channel_notifications";
+    private const string ImportDataQualityCenterMigration =
+        "20261029_79_import_data_quality_center";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -1076,6 +1078,13 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             MultiChannelNotificationsMigration,
             notificationDeliveryStatements,
+            cancellationToken);
+        var importBatchesExist = await db.Database.SqlQueryRaw<int>(
+            "SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'DataImportBatches'")
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            ImportDataQualityCenterMigration,
+            importBatchesExist ? [] : ImportDataQualityCenterStatements,
             cancellationToken);
     }
 
@@ -3913,6 +3922,37 @@ public sealed class DevelopmentSqliteMigrator(
         """CREATE INDEX "IX_NotificationDeliveries_State_NextAttemptAt" ON "NotificationDeliveries" ("State", "NextAttemptAt");""",
         """CREATE INDEX "IX_NotificationDeliveries_UserId_CreatedAt_Id" ON "NotificationDeliveries" ("UserId", "CreatedAt", "Id");""",
         """CREATE INDEX "IX_NotificationDeliveries_WebPushSubscriptionId" ON "NotificationDeliveries" ("WebPushSubscriptionId");"""
+    ];
+
+    private static readonly string[] ImportDataQualityCenterStatements =
+    [
+        """
+        CREATE TABLE "DataImportBatches" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_DataImportBatches" PRIMARY KEY,
+            "Module" TEXT NOT NULL,
+            "Target" TEXT NOT NULL,
+            "FileName" TEXT NOT NULL,
+            "FileSize" INTEGER NOT NULL,
+            "FileSha256" TEXT NOT NULL,
+            "CreatedByUserId" TEXT NOT NULL,
+            "CollegeId" TEXT NULL,
+            "Status" INTEGER NOT NULL,
+            "TotalRows" INTEGER NOT NULL,
+            "CreatedCount" INTEGER NOT NULL,
+            "UpdatedCount" INTEGER NOT NULL,
+            "ErrorCount" INTEGER NOT NULL,
+            "ErrorJson" TEXT NULL,
+            "CompletedAt" TEXT NOT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_DataImportBatches_AspNetUsers_CreatedByUserId" FOREIGN KEY ("CreatedByUserId") REFERENCES "AspNetUsers" ("Id") ON DELETE RESTRICT,
+            CONSTRAINT "FK_DataImportBatches_Colleges_CollegeId" FOREIGN KEY ("CollegeId") REFERENCES "Colleges" ("Id") ON DELETE SET NULL
+        );
+        """,
+        """CREATE INDEX "IX_DataImportBatches_CollegeId_CreatedAt" ON "DataImportBatches" ("CollegeId", "CreatedAt");""",
+        """CREATE INDEX "IX_DataImportBatches_CreatedAt_Id" ON "DataImportBatches" ("CreatedAt", "Id");""",
+        """CREATE INDEX "IX_DataImportBatches_CreatedByUserId_CreatedAt" ON "DataImportBatches" ("CreatedByUserId", "CreatedAt");""",
+        """CREATE INDEX "IX_DataImportBatches_Status_CreatedAt" ON "DataImportBatches" ("Status", "CreatedAt");"""
     ];
 
     private static readonly string[] ReusableCourseGroupsStatements =

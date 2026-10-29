@@ -505,6 +505,12 @@ const router = createRouter({
           meta: { permission: 'system.operations.view' },
         },
         {
+          path: 'data-quality',
+          name: 'data-quality',
+          component: () => import('../views/DataQualityView.vue'),
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'] },
+        },
+        {
           path: 'plugins',
           name: 'plugins',
           component: () => import('../views/PluginsView.vue'),

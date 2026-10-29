@@ -240,6 +240,7 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
 
     [HttpPost("batches/{id:guid}/import")]
     [Authorize(Roles = Managers)]
+    [TrackExcelImport("dormitory-hygiene", "batch", "id")]
     [RequestSizeLimit(10 * 1024 * 1024)]
     public async Task<ActionResult> Import(Guid id, IFormFile file, CancellationToken ct)
     {

@@ -176,6 +176,7 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
 
     [HttpPost("excel/import.xlsx")]
     [Authorize(Roles = Managers)]
+    [TrackExcelImport("dormitory", "allocation")]
     [RequestSizeLimit(10 * 1024 * 1024)]
     public async Task<ActionResult> ImportExcel(IFormFile file, CancellationToken ct)
     {

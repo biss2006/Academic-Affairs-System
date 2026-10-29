@@ -216,6 +216,7 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
 
     [HttpPost("batches/{id:guid}/import")]
     [Authorize(Roles = Managers)]
+    [TrackExcelImport("other-exams", "batch", "id")]
     [RequestSizeLimit(10 * 1024 * 1024)]
     public async Task<ActionResult> Import(Guid id, IFormFile file, CancellationToken ct)
     {

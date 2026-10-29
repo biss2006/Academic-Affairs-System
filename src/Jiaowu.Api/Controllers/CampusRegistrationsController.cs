@@ -245,6 +245,7 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
 
     [HttpPost("wallets/import-adjustments")]
     [Authorize(Roles = Managers)]
+    [TrackExcelImport("campus-wallet", "adjustments")]
     public async Task<ActionResult> ImportWalletAdjustments(IFormFile file, CancellationToken ct)
     {
         IReadOnlyList<ExcelRow> rows;

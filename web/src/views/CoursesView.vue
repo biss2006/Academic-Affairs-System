@@ -214,6 +214,13 @@ async function handleImport(event: Event) {
   if (!file) return
   importing.value = true
   try {
+    const preview = (await importExcel('/courses/import', file, true)).data
+    const confirmed = await ElMessageBox.confirm(
+      `预检通过：将新增 ${preview.created} 门、更新 ${preview.updated} 门，共处理 ${preview.total} 门。确认正式导入？`,
+      '确认导入',
+      { type: 'warning', confirmButtonText: '正式导入', cancelButtonText: '取消' },
+    ).then(() => true).catch(() => false)
+    if (!confirmed) return
     const { data } = await importExcel('/courses/import', file)
     ElMessage.success(
       `导入完成：新增 ${data.created} 门，更新 ${data.updated} 门，共处理 ${data.total} 门。`,

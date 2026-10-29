@@ -1336,6 +1336,7 @@ public sealed class GradesController(
 
     [HttpPost("sheets/{id:guid}/import")]
     [Authorize(Roles = SheetUsers)]
+    [TrackExcelImport("grades", "sheet", "id")]
     [RequestSizeLimit(10 * 1024 * 1024)]
     public async Task<ActionResult> ImportGrades(
         Guid id,

@@ -66,10 +66,11 @@ export async function downloadApiPostFile(
   URL.revokeObjectURL(url)
 }
 
-export async function importExcel(path: string, file: File) {
+export async function importExcel(path: string, file: File, validateOnly = false) {
   const form = new FormData()
   form.append('file', file)
   return http.post(path, form, {
+    params: validateOnly ? { validateOnly: true } : undefined,
     headers: { 'Content-Type': 'multipart/form-data' },
     timeout: 60000,
   })

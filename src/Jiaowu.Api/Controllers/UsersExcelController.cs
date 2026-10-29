@@ -91,10 +91,12 @@ public sealed class UsersExcelController(
     }
 
     [HttpPost("import")]
+    [TrackExcelImport("identity", "users")]
     [RequestSizeLimit(10 * 1024 * 1024)]
     public async Task<ActionResult<ExcelImportResult>> Import(
         IFormFile file,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool validateOnly = false)
     {
         IReadOnlyList<ExcelRow> rows;
         try
@@ -319,8 +321,15 @@ public sealed class UsersExcelController(
                     await db.SaveChangesAsync(cancellationToken);
                 }
 
+                var result = new ExcelImportResult(created, updated, plans.Count);
+                if (validateOnly)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    db.ChangeTracker.Clear();
+                    return Ok(result with { Preview = true });
+                }
                 await transaction.CommitAsync(cancellationToken);
-                return Ok(new ExcelImportResult(created, updated, plans.Count));
+                return Ok(result);
             },
             cancellationToken);
     }

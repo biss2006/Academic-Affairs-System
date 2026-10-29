@@ -186,4 +186,9 @@ public sealed record ExcelRow(
         Values.TryGetValue(header, out var value) ? value.Trim() : string.Empty;
 }
 
-public sealed record ExcelImportResult(int Created, int Updated, int Total);
+public sealed record ExcelImportResult(
+    int Created,
+    int Updated,
+    int Total,
+    bool Preview = false,
+    Guid? BatchId = null);

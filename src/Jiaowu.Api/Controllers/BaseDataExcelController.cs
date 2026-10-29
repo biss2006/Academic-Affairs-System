@@ -75,11 +75,13 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
     }
 
     [HttpPost("{kind}/import")]
+    [TrackExcelImport("base-data", "catalog", "kind")]
     [RequestSizeLimit(10 * 1024 * 1024)]
     public async Task<ActionResult<ExcelImportResult>> Import(
         string kind,
         IFormFile file,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool validateOnly = false)
     {
         if (!TryGetHeaders(kind, out var headers)) return NotFound();
         IReadOnlyList<ExcelRow> rows;
@@ -132,6 +134,12 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
                     }
 
                     await db.SaveChangesAsync(cancellationToken);
+                    if (validateOnly)
+                    {
+                        await transaction.RollbackAsync(cancellationToken);
+                        db.ChangeTracker.Clear();
+                        return Ok(result with { Preview = true });
+                    }
                     await transaction.CommitAsync(cancellationToken);
                     await cache.RemoveByTagAsync(
                         AppCacheTags.BaseData,

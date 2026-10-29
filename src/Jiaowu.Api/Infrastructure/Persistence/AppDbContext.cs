@@ -201,6 +201,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         Set<WebPushSubscription>();
     public DbSet<NotificationDelivery> NotificationDeliveries =>
         Set<NotificationDelivery>();
+    public DbSet<DataImportBatch> DataImportBatches => Set<DataImportBatch>();
     public DbSet<MessageDispatch> MessageDispatches => Set<MessageDispatch>();
     public DbSet<StudentStatusChange> StudentStatusChanges =>
         Set<StudentStatusChange>();
@@ -2337,6 +2338,23 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(x => x.WebPushSubscriptionId).OnDelete(DeleteBehavior.SetNull);
             entity.HasOne<ApplicationUser>().WithMany()
                 .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<DataImportBatch>(entity =>
+        {
+            entity.Property(x => x.Module).HasMaxLength(80);
+            entity.Property(x => x.Target).HasMaxLength(120);
+            entity.Property(x => x.FileName).HasMaxLength(255);
+            entity.Property(x => x.FileSha256).HasMaxLength(64);
+            entity.Property(x => x.ErrorJson).HasColumnType("longtext");
+            entity.HasIndex(x => new { x.CreatedAt, x.Id });
+            entity.HasIndex(x => new { x.Status, x.CreatedAt });
+            entity.HasIndex(x => new { x.CollegeId, x.CreatedAt });
+            entity.HasIndex(x => new { x.CreatedByUserId, x.CreatedAt });
+            entity.HasOne<ApplicationUser>().WithMany()
+                .HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<College>().WithMany()
+                .HasForeignKey(x => x.CollegeId).OnDelete(DeleteBehavior.SetNull);
         });
 
         builder.Entity<AcademicCalendarEvent>(entity =>

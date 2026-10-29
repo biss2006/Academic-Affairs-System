@@ -306,7 +306,15 @@ async function handleImport(event: Event) {
   if (!file) return
   importing.value = true
   try {
-    const { data } = await importExcel(`/personnel/${active.value}/import`, file)
+    const path = `/personnel/${active.value}/import`
+    const preview = (await importExcel(path, file, true)).data
+    const confirmed = await ElMessageBox.confirm(
+      `预检通过：将新增 ${preview.created} 条、更新 ${preview.updated} 条，共处理 ${preview.total} 条。确认正式导入？`,
+      '确认导入',
+      { type: 'warning', confirmButtonText: '正式导入', cancelButtonText: '取消' },
+    ).then(() => true).catch(() => false)
+    if (!confirmed) return
+    const { data } = await importExcel(path, file)
     ElMessage.success(`导入完成：新增 ${data.created} 条，更新 ${data.updated} 条`)
     await load()
   } catch (error) {

@@ -107,10 +107,12 @@ public sealed class CoursesExcelController(
 
     [HttpPost("import")]
     [Authorize(Roles = WriteRoles)]
+    [TrackExcelImport("courses", "course-catalog")]
     [RequestSizeLimit(10 * 1024 * 1024)]
     public async Task<ActionResult<ExcelImportResult>> Import(
         IFormFile file,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool validateOnly = false)
     {
         IReadOnlyList<ExcelRow> rows;
         try
@@ -146,6 +148,12 @@ public sealed class CoursesExcelController(
                     }
 
                     await db.SaveChangesAsync(cancellationToken);
+                    if (validateOnly)
+                    {
+                        await transaction.RollbackAsync(cancellationToken);
+                        db.ChangeTracker.Clear();
+                        return Ok(result with { Preview = true });
+                    }
                     await transaction.CommitAsync(cancellationToken);
                     await cache.RemoveByTagAsync(
                         AppCacheTags.Timetables,

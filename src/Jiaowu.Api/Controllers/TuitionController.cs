@@ -35,6 +35,7 @@ public sealed class TuitionController(AppDbContext db) : ControllerBase
     public IActionResult Template(Guid termId) => File(ExcelWorkbookHelper.Create("学费名单导入", ["学号", "基础学费", "住宿费"], [], ["按学号匹配学生；仅覆盖未缴的基础学费和住宿费。", "已缴项目的差额不会覆盖，将自动记为期末多退少补调整项。"]), ExcelWorkbookHelper.ContentType, DownloadFileName.Template("学费名单", ".xlsx"));
 
     [HttpPost("terms/{termId:guid}/import"), Authorize(Roles = Managers)]
+    [TrackExcelImport("tuition", "term", "termId")]
     public async Task<ActionResult> Import(Guid termId, IFormFile file, CancellationToken ct)
     {
         IReadOnlyList<ExcelRow> rows; try { rows = await ExcelWorkbookHelper.ReadAsync(file, ["学号", "基础学费", "住宿费"], ct); } catch (InvalidDataException ex) { return BadRequest(new { message = ex.Message }); }

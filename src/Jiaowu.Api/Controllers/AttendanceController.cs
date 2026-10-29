@@ -504,6 +504,7 @@ public sealed class AttendanceController(
 
     [HttpPost("sheets/{id:guid}/import")]
     [Authorize(Roles = AttendanceRoles)]
+    [TrackExcelImport("attendance", "sheet", "id")]
     public async Task<ActionResult> Import(
         Guid id,
         IFormFile file,
