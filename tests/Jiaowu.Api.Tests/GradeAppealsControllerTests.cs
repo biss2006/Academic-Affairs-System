@@ -1,0 +1,172 @@
+using Jiaowu.Api.Controllers;
+using Jiaowu.Api.Domain.Academic;
+using Jiaowu.Api.Domain.Identity;
+using Jiaowu.Api.Infrastructure.Auth;
+using Jiaowu.Api.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace Jiaowu.Api.Tests;
+
+public sealed class GradeAppealsControllerTests
+{
+    [Fact]
+    public async Task Student_can_appeal_published_grade_but_not_duplicate_active_appeal()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var controller = fixture.StudentController();
+
+        var created = await controller.Create(
+            new CreateGradeAppealRequest(fixture.Record.Id, "总评成绩与课程公布的分项计算结果不一致"),
+            CancellationToken.None);
+
+        Assert.IsType<CreatedResult>(created);
+        var appeal = Assert.Single(fixture.Db.GradeAppeals);
+        Assert.Equal(fixture.Student.Id, appeal.StudentId);
+        Assert.Equal(GradeAppealStatus.Submitted, appeal.Status);
+
+        var duplicate = await controller.Create(
+            new CreateGradeAppealRequest(fixture.Record.Id, "再次提交同一门课程成绩异议说明"),
+            CancellationToken.None);
+        Assert.IsType<ConflictObjectResult>(duplicate);
+    }
+
+    [Fact]
+    public async Task Assigned_teacher_accepts_appeal_and_creates_linked_modification()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var student = fixture.StudentController();
+        await student.Create(
+            new CreateGradeAppealRequest(fixture.Record.Id, "期末成绩录入值与教师反馈的原始分数不一致"),
+            CancellationToken.None);
+        var appeal = await fixture.Db.GradeAppeals.SingleAsync();
+
+        var result = await fixture.TeacherController().Review(
+            appeal.Id,
+            new ReviewGradeAppealRequest(true, "核对原始试卷后确认录入错误", 88m, null),
+            CancellationToken.None);
+
+        Assert.IsType<NoContentResult>(result);
+        await fixture.Db.Entry(appeal).ReloadAsync();
+        Assert.Equal(GradeAppealStatus.ModificationPending, appeal.Status);
+        var modification = Assert.Single(fixture.Db.GradeModifications);
+        Assert.Equal(88m, modification.RequestedScore);
+        Assert.Equal(appeal.Id, modification.GradeAppeal!.Id);
+    }
+
+    [Fact]
+    public async Task Final_approval_applies_change_and_resolves_appeal()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        await fixture.StudentController().Create(
+            new CreateGradeAppealRequest(fixture.Record.Id, "成绩构成中的期末项目与原始记录不一致"),
+            CancellationToken.None);
+        var appeal = await fixture.Db.GradeAppeals.SingleAsync();
+        await fixture.TeacherController().Review(appeal.Id,
+            new ReviewGradeAppealRequest(true, "复核属实，申请更正总评成绩", 92m, null),
+            CancellationToken.None);
+        var modification = await fixture.Db.GradeModifications.SingleAsync();
+        var approvals = new ApprovalsController(fixture.Db, fixture.ManagerScope);
+
+        Assert.IsType<NoContentResult>(await approvals.CollegeApproveGradeMod(
+            modification.Id, CancellationToken.None));
+        Assert.IsType<NoContentResult>(await approvals.FinalApproveGradeMod(
+            modification.Id, CancellationToken.None));
+
+        fixture.Db.ChangeTracker.Clear();
+        var updatedRecord = await fixture.Db.GradeRecords.FindAsync(fixture.Record.Id);
+        var updatedAppeal = await fixture.Db.GradeAppeals.FindAsync(appeal.Id);
+        Assert.Equal(92m, updatedRecord!.TotalScore);
+        Assert.Equal(4m, updatedRecord.GradePoint);
+        Assert.True(updatedRecord.IsPassed);
+        Assert.Equal(GradeAppealStatus.Resolved, updatedAppeal!.Status);
+        Assert.Contains(fixture.Db.CourseGradeStatisticsRefreshJobs,
+            x => x.GradeSheetId == fixture.Sheet.Id);
+    }
+
+    private sealed class Fixture : IAsyncDisposable
+    {
+        private readonly SqliteConnection connection;
+        private Fixture(SqliteConnection connection, AppDbContext db,
+            Student student, ApplicationUser studentUser, ApplicationUser teacherUser,
+            GradeSheet sheet, GradeRecord record)
+        {
+            this.connection = connection; Db = db; Student = student;
+            StudentUser = studentUser; TeacherUser = teacherUser; Sheet = sheet; Record = record;
+            ManagerScope = Scope(Guid.NewGuid(), DataScope.All, SystemRoles.AcademicAdmin);
+        }
+
+        public AppDbContext Db { get; }
+        public Student Student { get; }
+        public ApplicationUser StudentUser { get; }
+        public ApplicationUser TeacherUser { get; }
+        public GradeSheet Sheet { get; }
+        public GradeRecord Record { get; }
+        public ICurrentUserDataScope ManagerScope { get; }
+
+        public GradeAppealsController StudentController() => new(Db,
+            Scope(StudentUser.Id, DataScope.Self, SystemRoles.Student),
+            Options.Create(new GradeAppealOptions { WindowDays = 14 }));
+
+        public GradeAppealsController TeacherController() => new(Db,
+            Scope(TeacherUser.Id, DataScope.Self, SystemRoles.Teacher),
+            Options.Create(new GradeAppealOptions { WindowDays = 14 }));
+
+        public static async Task<Fixture> CreateAsync()
+        {
+            var connection = new SqliteConnection("Data Source=:memory:");
+            await connection.OpenAsync();
+            var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite(connection).Options);
+            await db.Database.EnsureCreatedAsync();
+            var college = new College { Code = "C01", Name = "计算机学院" };
+            var major = new Major { Code = "M01", Name = "计算机", CollegeId = college.Id, DegreeType = "工学" };
+            var administrativeClass = new AdministrativeClass { Code = "C2026", Name = "计科一班", MajorId = major.Id, Grade = 2026 };
+            var studentUser = User("2026001", "学生一");
+            var teacherUser = User("T001", "教师一");
+            var student = new Student { StudentNumber = "2026001", Name = "学生一", UserId = studentUser.Id,
+                AdministrativeClassId = administrativeClass.Id, EnrollmentYear = 2026,
+                EnrollmentDate = new DateOnly(2026, 9, 1), Status = StudentStatus.Active };
+            var teacher = new Teacher { TeacherNumber = "T001", Name = "教师一", UserId = teacherUser.Id,
+                CollegeId = college.Id, Title = "讲师", HireDate = new DateOnly(2020, 9, 1) };
+            var term = new AcademicTerm { Code = "2026-1", Name = "2026秋", AcademicYear = "2026-2027",
+                Season = TermSeason.Autumn, StartDate = new DateOnly(2026, 9, 1), EndDate = new DateOnly(2027, 1, 20) };
+            var course = new Course { Code = "CS101", Name = "程序设计", CollegeId = college.Id, Credits = 3,
+                TotalHours = 48, LectureHours = 32, PracticeHours = 16,
+                Nature = CourseNature.MajorRequired, AssessmentMethod = AssessmentMethod.Examination };
+            var task = new TeachingTask { TaskNumber = "2026-CS101-01", Name = "程序设计教学班",
+                AcademicTermId = term.Id, CourseId = course.Id, Capacity = 50, Status = TeachingTaskStatus.Published,
+                Teachers = [new TeachingTaskTeacher { TeacherId = teacher.Id, IsPrimary = true }] };
+            var sheet = new GradeSheet { TeachingTaskId = task.Id, Status = GradeSheetStatus.Published,
+                PublishedAt = DateTime.UtcNow.AddDays(-1), EvaluationMethod = GradeEvaluationMethod.Percentage };
+            var record = new GradeRecord { GradeSheetId = sheet.Id, StudentId = student.Id,
+                TotalScore = 80m, GradePoint = 3.3m, IsPassed = true, PublishedAt = sheet.PublishedAt };
+            db.AddRange(college, major, administrativeClass, studentUser, teacherUser, student, teacher,
+                term, course, task, sheet, record);
+            await db.SaveChangesAsync();
+            return new Fixture(connection, db, student, studentUser, teacherUser, sheet, record);
+        }
+
+        private static ApplicationUser User(string name, string displayName) => new()
+        {
+            Id = Guid.NewGuid(), UserName = name, NormalizedUserName = name.ToUpperInvariant(),
+            DisplayName = displayName, IsEnabled = true
+        };
+
+        private static ICurrentUserDataScope Scope(Guid userId, DataScope dataScope, string role) =>
+            new FixedScope(new CurrentUserScope(userId, role, null, dataScope, new HashSet<string> { role }));
+
+        public async ValueTask DisposeAsync()
+        {
+            await Db.DisposeAsync();
+            await connection.DisposeAsync();
+        }
+    }
+
+    private sealed class FixedScope(CurrentUserScope current) : ICurrentUserDataScope
+    {
+        public CurrentUserScope Current { get; } = current;
+    }
+}

@@ -148,6 +148,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20261020_74_user_navigation_preferences";
     private const string ExamSignInExportFiltersMigration =
         "20261026_75_exam_sign_in_export_filters";
+    private const string GradeAppealsMigration =
+        "20261029_76_grade_appeals";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -1034,6 +1036,13 @@ public sealed class DevelopmentSqliteMigrator(
             examSignInExportJobColumns.Contains("FilterJson")
                 ? []
                 : ["ALTER TABLE ExamSignInExportJobs ADD COLUMN FilterJson TEXT NULL;"],
+            cancellationToken);
+        var gradeAppealsExist = await db.Database.SqlQueryRaw<int>(
+            "SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'GradeAppeals'")
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            GradeAppealsMigration,
+            gradeAppealsExist ? [] : GradeAppealStatements,
             cancellationToken);
     }
 
@@ -3747,6 +3756,35 @@ public sealed class DevelopmentSqliteMigrator(
         );
         """,
         """CREATE UNIQUE INDEX IF NOT EXISTS "IX_PluginMigrationHistory_PluginId_MigrationId" ON "PluginMigrationHistory" ("PluginId", "MigrationId");"""
+    ];
+
+    private static readonly string[] GradeAppealStatements =
+    [
+        """ALTER TABLE "GradeModifications" ADD COLUMN "CurrentResult" INTEGER NULL;""",
+        """ALTER TABLE "GradeModifications" ADD COLUMN "RequestedResult" INTEGER NULL;""",
+        """
+        CREATE TABLE "GradeAppeals" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_GradeAppeals" PRIMARY KEY,
+            "GradeRecordId" TEXT NOT NULL,
+            "StudentId" TEXT NOT NULL,
+            "Reason" TEXT NOT NULL,
+            "Status" INTEGER NOT NULL,
+            "TeacherResponse" TEXT NULL,
+            "ReviewedByUserId" TEXT NULL,
+            "SubmittedAt" TEXT NOT NULL,
+            "ReviewedAt" TEXT NULL,
+            "WithdrawnAt" TEXT NULL,
+            "GradeModificationId" TEXT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_GradeAppeals_GradeRecords_GradeRecordId" FOREIGN KEY ("GradeRecordId") REFERENCES "GradeRecords" ("Id") ON DELETE RESTRICT,
+            CONSTRAINT "FK_GradeAppeals_Students_StudentId" FOREIGN KEY ("StudentId") REFERENCES "Students" ("Id") ON DELETE RESTRICT,
+            CONSTRAINT "FK_GradeAppeals_GradeModifications_GradeModificationId" FOREIGN KEY ("GradeModificationId") REFERENCES "GradeModifications" ("Id") ON DELETE SET NULL
+        );
+        """,
+        """CREATE INDEX "IX_GradeAppeals_GradeRecordId_Status" ON "GradeAppeals" ("GradeRecordId", "Status");""",
+        """CREATE INDEX "IX_GradeAppeals_StudentId_SubmittedAt" ON "GradeAppeals" ("StudentId", "SubmittedAt");""",
+        """CREATE UNIQUE INDEX "IX_GradeAppeals_GradeModificationId" ON "GradeAppeals" ("GradeModificationId");"""
     ];
 
     private static readonly string[] ReusableCourseGroupsStatements =

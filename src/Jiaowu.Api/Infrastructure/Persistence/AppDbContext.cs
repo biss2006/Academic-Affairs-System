@@ -177,6 +177,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<DeferredExam> DeferredExams => Set<DeferredExam>();
     public DbSet<GradeModification> GradeModifications => Set<GradeModification>();
     public DbSet<CourseSubstitution> CourseSubstitutions => Set<CourseSubstitution>();
+    public DbSet<GradeAppeal> GradeAppeals => Set<GradeAppeal>();
     public DbSet<CourseEquivalencyRule> CourseEquivalencyRules => Set<CourseEquivalencyRule>();
     public DbSet<WarningRule> WarningRules => Set<WarningRule>();
     public DbSet<WarningRecord> WarningRecords => Set<WarningRecord>();
@@ -1607,6 +1608,21 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasIndex(x => new { x.Status, x.CreatedAt });
             entity.HasOne(x => x.GradeRecord).WithMany()
                 .HasForeignKey(x => x.GradeRecordId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<GradeAppeal>(entity =>
+        {
+            entity.Property(x => x.Reason).HasMaxLength(1000);
+            entity.Property(x => x.TeacherResponse).HasMaxLength(1000);
+            entity.HasIndex(x => new { x.GradeRecordId, x.Status });
+            entity.HasIndex(x => new { x.StudentId, x.SubmittedAt });
+            entity.HasOne(x => x.GradeRecord).WithMany().HasForeignKey(x => x.GradeRecordId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.GradeModification).WithOne(x => x.GradeAppeal)
+                .HasForeignKey<GradeAppeal>(x => x.GradeModificationId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
         builder.Entity<OtherExamBatch>(entity =>
         {

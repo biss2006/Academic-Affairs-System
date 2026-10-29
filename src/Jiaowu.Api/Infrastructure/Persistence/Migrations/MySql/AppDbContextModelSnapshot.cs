@@ -4766,6 +4766,63 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.ToTable("GradeAnalyticsCommentReactions");
                 });
 
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeAppeal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("GradeModificationId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("GradeRecordId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("ReviewedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("TeacherResponse")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("WithdrawnAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GradeModificationId")
+                        .IsUnique();
+
+                    b.HasIndex("GradeRecordId", "Status");
+
+                    b.HasIndex("StudentId", "SubmittedAt");
+
+                    b.ToTable("GradeAppeals");
+                });
+
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4845,6 +4902,9 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<int?>("CurrentResult")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("CurrentScore")
                         .HasPrecision(5, 1)
                         .HasColumnType("decimal(5,1)");
@@ -4862,6 +4922,9 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
+
+                    b.Property<int?>("RequestedResult")
+                        .HasColumnType("int");
 
                     b.Property<decimal>("RequestedScore")
                         .HasPrecision(5, 1)
@@ -10005,6 +10068,32 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeAppeal", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.GradeModification", "GradeModification")
+                        .WithOne("GradeAppeal")
+                        .HasForeignKey("Jiaowu.Api.Domain.Academic.GradeAppeal", "GradeModificationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.GradeRecord", "GradeRecord")
+                        .WithMany()
+                        .HasForeignKey("GradeRecordId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("GradeModification");
+
+                    b.Navigation("GradeRecord");
+
+                    b.Navigation("Student");
+                });
+
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeItem", b =>
                 {
                     b.HasOne("Jiaowu.Api.Domain.Academic.GradeSheet", "GradeSheet")
@@ -11210,6 +11299,11 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeItem", b =>
                 {
                     b.Navigation("Scores");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeModification", b =>
+                {
+                    b.Navigation("GradeAppeal");
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeRecord", b =>

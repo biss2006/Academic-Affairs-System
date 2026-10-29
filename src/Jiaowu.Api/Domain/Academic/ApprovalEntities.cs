@@ -39,6 +39,8 @@ public sealed class GradeModification : EntityBase
     public GradeRecord? GradeRecord { get; set; }
     public decimal CurrentScore { get; set; }
     public decimal RequestedScore { get; set; }
+    public GradeResult? CurrentResult { get; set; }
+    public GradeResult? RequestedResult { get; set; }
     public required string Reason { get; set; }
     public GradeModificationStatus Status { get; set; } = GradeModificationStatus.TeacherSubmitted;
     public string? ReviewComment { get; set; }
@@ -48,6 +50,25 @@ public sealed class GradeModification : EntityBase
     public Guid? CollegeReviewedByUserId { get; set; }
     public DateTime? FinalReviewedAt { get; set; }
     public Guid? FinalReviewedByUserId { get; set; }
+    public GradeAppeal? GradeAppeal { get; set; }
+}
+
+// ═══════════════ 成绩异议（学生发起，教师答复后可转成绩修改） ═══════════════
+public sealed class GradeAppeal : EntityBase
+{
+    public Guid GradeRecordId { get; set; }
+    public GradeRecord? GradeRecord { get; set; }
+    public Guid StudentId { get; set; }
+    public Student? Student { get; set; }
+    public required string Reason { get; set; }
+    public GradeAppealStatus Status { get; set; } = GradeAppealStatus.Submitted;
+    public string? TeacherResponse { get; set; }
+    public Guid? ReviewedByUserId { get; set; }
+    public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? ReviewedAt { get; set; }
+    public DateTime? WithdrawnAt { get; set; }
+    public Guid? GradeModificationId { get; set; }
+    public GradeModification? GradeModification { get; set; }
 }
 
 // ═══════════════ 课程替代 ═══════════════
@@ -100,4 +121,14 @@ public enum GradeModificationStatus
     CollegeApproved = 2,
     Approved = 3,
     Rejected = 4
+}
+
+public enum GradeAppealStatus
+{
+    Submitted = 1,
+    Withdrawn = 2,
+    Rejected = 3,
+    ModificationPending = 4,
+    Resolved = 5,
+    ModificationRejected = 6
 }

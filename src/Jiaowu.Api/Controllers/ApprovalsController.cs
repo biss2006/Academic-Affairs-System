@@ -15,7 +15,10 @@ namespace Jiaowu.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/approvals")]
-public sealed class ApprovalsController(AppDbContext db, ICurrentUserDataScope scope) : ControllerBase
+public sealed class ApprovalsController(
+    AppDbContext db,
+    ICurrentUserDataScope scope,
+    StudentAcademicStatisticsService? studentAcademicStatistics = null) : ControllerBase
 {
     private const string Managers = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.CollegeAdmin;
     private const string Teachers = Managers + "," + SystemRoles.Teacher;
@@ -272,9 +275,27 @@ public sealed class ApprovalsController(AppDbContext db, ICurrentUserDataScope s
         if (!record.PublishedAt.HasValue &&
             record.GradeSheet!.Status != GradeSheetStatus.Published)
             return ConflictProblem("只能修改已发布的成绩。");
-        if (record.GradeSheet!.EvaluationMethod != GradeEvaluationMethod.Percentage)
-            return ConflictProblem("合格制或等级制成绩请通过成绩单退回流程修改最终评价。");
-        var gm = new GradeModification { GradeRecordId = req.GradeRecordId, CurrentScore = record.TotalScore ?? 0, RequestedScore = req.RequestedScore, Reason = req.Reason.Trim(), ApplicantUserId = scope.Current.UserId };
+        if (record.GradeSheet!.EvaluationMethod == GradeEvaluationMethod.Percentage &&
+            req.RequestedScore is not (>= 0 and <= 100))
+            return ValidationProblem("百分制调整后成绩必须在 0 到 100 之间。");
+        if (record.GradeSheet.EvaluationMethod != GradeEvaluationMethod.Percentage &&
+            (!req.RequestedResult.HasValue ||
+             !GradeCalculator.IsResultValid(record.GradeSheet.EvaluationMethod, req.RequestedResult)))
+            return ValidationProblem("调整等级制或通过/不通过制成绩时必须填写有效的最终评价。");
+        if (await db.GradeModifications.AnyAsync(x => x.GradeRecordId == req.GradeRecordId &&
+            (x.Status == GradeModificationStatus.TeacherSubmitted ||
+             x.Status == GradeModificationStatus.CollegeApproved), ct))
+            return ConflictProblem("该成绩已有修改申请在审批中。");
+        var gm = new GradeModification
+        {
+            GradeRecordId = req.GradeRecordId,
+            CurrentScore = record.TotalScore ?? 0,
+            RequestedScore = req.RequestedScore ?? record.TotalScore ?? 0,
+            CurrentResult = record.Result,
+            RequestedResult = req.RequestedResult,
+            Reason = req.Reason.Trim(),
+            ApplicantUserId = scope.Current.UserId
+        };
         db.GradeModifications.Add(gm);
         await db.SaveChangesAsync(ct);
         var gmInfo = await db.GradeModifications.Where(x => x.Id == gm.Id)
@@ -324,10 +345,25 @@ public sealed class ApprovalsController(AppDbContext db, ICurrentUserDataScope s
         if (gm.Status != GradeModificationStatus.CollegeApproved) return ConflictProblem("需先通过学院审核。");
         gm.Status = GradeModificationStatus.Approved; gm.FinalReviewedAt = DateTime.UtcNow; gm.FinalReviewedByUserId = scope.Current.UserId;
         // Auto-apply: update grade record
-        gm.GradeRecord!.TotalScore = gm.RequestedScore;
-        gm.GradeRecord.GradePoint = GradeCalculator.CalculateGradePoint(gm.RequestedScore);
-        gm.GradeRecord.IsPassed = gm.RequestedScore >= 60;
+        var evaluationMethod = gm.GradeRecord!.GradeSheet!.EvaluationMethod;
+        if (evaluationMethod == GradeEvaluationMethod.Percentage)
+        {
+            gm.GradeRecord.TotalScore = gm.RequestedScore;
+            gm.GradeRecord.Result = null;
+        }
+        else
+        {
+            gm.GradeRecord.Result = gm.RequestedResult;
+        }
+        gm.GradeRecord.GradePoint = GradeCalculator.CalculateGradePoint(
+            evaluationMethod, gm.GradeRecord.TotalScore, gm.GradeRecord.Result);
+        gm.GradeRecord.IsPassed = GradeCalculator.CalculatePassed(
+            evaluationMethod, gm.GradeRecord.TotalScore, gm.GradeRecord.Result);
+        var linkedAppeal = await db.GradeAppeals.FirstOrDefaultAsync(
+            x => x.GradeModificationId == gm.Id, ct);
+        if (linkedAppeal is not null) linkedAppeal.Status = GradeAppealStatus.Resolved;
         await db.SaveChangesAsync(ct);
+        await RefreshGradeChangeImpactsAsync(gm.GradeRecord, ct);
         await NotificationService.SendAsync(
             db,
             gm.ApplicantUserId,
@@ -358,9 +394,13 @@ public sealed class ApprovalsController(AppDbContext db, ICurrentUserDataScope s
     {
         var gm = await db.GradeModifications.FindAsync([id], ct);
         if (gm is null) return NotFound();
+        var previousStatus = gm.Status;
         gm.Status = GradeModificationStatus.Rejected; gm.ReviewComment = body.Comment?.Trim();
-        if (gm.Status == GradeModificationStatus.TeacherSubmitted) { gm.CollegeReviewedAt = DateTime.UtcNow; gm.CollegeReviewedByUserId = scope.Current.UserId; }
+        if (previousStatus == GradeModificationStatus.TeacherSubmitted) { gm.CollegeReviewedAt = DateTime.UtcNow; gm.CollegeReviewedByUserId = scope.Current.UserId; }
         else { gm.FinalReviewedAt = DateTime.UtcNow; gm.FinalReviewedByUserId = scope.Current.UserId; }
+        var linkedAppeal = await db.GradeAppeals.FirstOrDefaultAsync(
+            x => x.GradeModificationId == gm.Id, ct);
+        if (linkedAppeal is not null) linkedAppeal.Status = GradeAppealStatus.ModificationRejected;
         await db.SaveChangesAsync(ct);
         await NotificationService.SendAsync(
             db,
@@ -370,7 +410,93 @@ public sealed class ApprovalsController(AppDbContext db, ICurrentUserDataScope s
             "/approvals",
             ct,
             NotificationCategory.Grade);
+        if (linkedAppeal is not null)
+        {
+            var studentUserId = await db.Students.AsNoTracking()
+                .Where(x => x.Id == linkedAppeal.StudentId)
+                .Select(x => x.UserId)
+                .FirstOrDefaultAsync(ct);
+            if (studentUserId.HasValue)
+                await NotificationService.SendAsync(db, studentUserId.Value,
+                    "成绩异议后续审批未通过", gm.ReviewComment ?? "成绩修改审批未通过。",
+                    "/grades", ct, NotificationCategory.Grade);
+        }
         return NoContent();
+    }
+
+    private async Task RefreshGradeChangeImpactsAsync(
+        GradeRecord record,
+        CancellationToken cancellationToken)
+    {
+        if (studentAcademicStatistics is not null)
+            await studentAcademicStatistics.RefreshAsync([record.StudentId], cancellationToken);
+
+        var existingRefresh = await db.CourseGradeStatisticsRefreshJobs
+            .FirstOrDefaultAsync(x => x.GradeSheetId == record.GradeSheetId &&
+                x.Status != CourseGradeStatisticsRefreshJobStatus.Succeeded &&
+                x.Status != CourseGradeStatisticsRefreshJobStatus.Failed, cancellationToken);
+        if (existingRefresh is null)
+        {
+            var job = new CourseGradeStatisticsRefreshJob
+            {
+                GradeSheetId = record.GradeSheetId,
+                Status = CourseGradeStatisticsRefreshJobStatus.Queued
+            };
+            db.CourseGradeStatisticsRefreshJobs.Add(job);
+            db.BackgroundJobOutboxMessages.Add(BackgroundJobOutboxMessage.Create(
+                BackgroundJobKind.CourseGradeStatisticsRefresh, job.Id));
+        }
+
+        var enrollmentYear = await db.Students.AsNoTracking()
+            .Where(x => x.Id == record.StudentId)
+            .Select(x => x.EnrollmentYear)
+            .FirstAsync(cancellationToken);
+        var graduationBatches = await db.GraduationAuditBatches
+            .Where(x => x.EnrollmentYear == enrollmentYear &&
+                x.Status == GraduationAuditBatchStatus.Draft &&
+                x.CalculationStatus != AuditCalculationStatus.Queued &&
+                x.CalculationStatus != AuditCalculationStatus.Running)
+            .ToListAsync(cancellationToken);
+        foreach (var batch in graduationBatches)
+        {
+            batch.CalculationStatus = AuditCalculationStatus.Queued;
+            batch.CalculationError = null;
+            await ResetOutboxAsync(BackgroundJobKind.GraduationAuditCalculation, batch.Id,
+                cancellationToken);
+        }
+        var degreeBatches = await db.DegreeAwardBatches
+            .Where(x => x.EnrollmentYear == enrollmentYear &&
+                x.Status == DegreeAwardBatchStatus.Draft &&
+                x.CalculationStatus != AuditCalculationStatus.Queued &&
+                x.CalculationStatus != AuditCalculationStatus.Running)
+            .ToListAsync(cancellationToken);
+        foreach (var batch in degreeBatches)
+        {
+            batch.CalculationStatus = AuditCalculationStatus.Queued;
+            batch.CalculationError = null;
+            await ResetOutboxAsync(BackgroundJobKind.DegreeAwardCalculation, batch.Id,
+                cancellationToken);
+        }
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task ResetOutboxAsync(
+        BackgroundJobKind kind,
+        Guid jobId,
+        CancellationToken cancellationToken)
+    {
+        var existing = await db.BackgroundJobOutboxMessages.FirstOrDefaultAsync(x =>
+            x.JobKind == kind && x.JobId == jobId, cancellationToken);
+        if (existing is null)
+        {
+            db.BackgroundJobOutboxMessages.Add(BackgroundJobOutboxMessage.Create(kind, jobId));
+            return;
+        }
+        existing.State = BackgroundJobOutboxState.Pending;
+        existing.CompletedAt = null;
+        existing.ProcessingToken = null;
+        existing.LeaseExpiresAt = null;
+        existing.LastError = null;
     }
 
     // ═══════════════ Course Substitution ═══════════════
@@ -669,6 +795,10 @@ public sealed record StudentCourseSubstitutionRecord(
     string SubstituteCourseCode,
     string SubstituteCourseName);
 public sealed record ExemptionRequest(Guid TeachingTaskId, [Required, MaxLength(500)] string Reason);
-public sealed record GradeModRequest(Guid GradeRecordId, decimal RequestedScore, [Required, MaxLength(500)] string Reason);
+public sealed record GradeModRequest(
+    Guid GradeRecordId,
+    decimal? RequestedScore,
+    [Required, MaxLength(500)] string Reason,
+    GradeResult? RequestedResult = null);
 public sealed record SubstitutionRequest(Guid OriginalCourseId, Guid SubstituteCourseId, [Required, MaxLength(500)] string Reason);
 public sealed record ReviewBody([MaxLength(500)] string? Comment);

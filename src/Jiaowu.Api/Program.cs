@@ -2,6 +2,7 @@ using System.Text;
 using System.Net;
 using System.Security.Claims;
 using System.Text.Json.Serialization;
+using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.BackgroundJobs;
@@ -507,6 +508,11 @@ builder.Services.AddScoped<CourseGradeStatisticsRefreshJobProcessor>();
 builder.Services.AddScoped<Jiaowu.Api.Infrastructure.Dormitories.DormitoryHygieneCalculationProcessor>();
 builder.Services.AddScoped<Jiaowu.Api.Infrastructure.Assessments.ComprehensiveAssessmentCalculationProcessor>();
 builder.Services.AddScoped<StudentAcademicStatisticsService>();
+builder.Services.AddOptions<GradeAppealOptions>()
+    .Bind(builder.Configuration.GetSection(GradeAppealOptions.SectionName))
+    .Validate(x => x.WindowDays is >= 1 and <= 180,
+        "GradeAppeals:WindowDays 必须在 1 到 180 天之间。")
+    .ValidateOnStart();
 builder.Services.AddScoped<CourseGradeStatisticsRefreshScheduler>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<CourseGradeStatisticsRefreshWorker>();
