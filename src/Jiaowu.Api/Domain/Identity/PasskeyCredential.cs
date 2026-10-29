@@ -18,3 +18,14 @@ public sealed class PasskeyCredential
     public DateTime? LastUsedAt { get; set; }
     public ApplicationUser? User { get; set; }
 }
+
+/// <summary>Short-lived, single-use WebAuthn ceremony state.</summary>
+public sealed class PasskeyCeremonyState
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public required string TokenHash { get; set; }
+    public required string PayloadJson { get; set; }
+    public DateTime ExpiresAt { get; set; }
+    public DateTime? ConsumedAt { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}

@@ -9,6 +9,7 @@ import { beginNativeSsoLogin, openSsoLogin } from '../services/nativeAppLinks'
 import { safeAuthRedirect } from '../utils/navigate'
 import LoginCaptcha from '../components/LoginCaptcha.vue'
 import { branding } from '../config/branding'
+import { isPasskeyCancellation, passkeysSupported } from '../services/passkeys'
 
 const route = useRoute()
 const router = useRouter()
@@ -19,6 +20,8 @@ const captchaId = ref('')
 const captchaCode = ref('')
 const captcha = ref<{ refresh: () => Promise<void> } | null>(null)
 const ssoLoading = ref(false)
+const passkeyLoading = ref(false)
+const passkey = reactive({ enabled: false, supported: passkeysSupported() })
 const sso = reactive({ enabled: false, displayName: '学校统一身份认证' })
 const form = reactive({
   userName: String(route.query.userName ?? ''),
@@ -72,6 +75,18 @@ async function startSso() {
   }
 }
 
+async function submitPasskey() {
+  passkeyLoading.value = true
+  try {
+    await auth.loginWithPasskey()
+    await router.replace(safeAuthRedirect(route.query.redirect))
+  } catch (error) {
+    if (!isPasskeyCancellation(error)) ElMessage.error(apiErrorMessage(error))
+  } finally {
+    passkeyLoading.value = false
+  }
+}
+
 const ssoErrors: Record<string, string> = {
   authentication_failed: '统一身份认证未完成，请重新尝试。',
   missing_subject: 'Keycloak 未返回用户唯一标识，请联系管理员检查客户端映射。',
@@ -86,6 +101,8 @@ onMounted(async () => {
   const ssoError = String(route.query.ssoError ?? '')
   if (ssoError) ElMessage.error(ssoErrors[ssoError] ?? '统一身份认证失败，请重新尝试。')
   try {
+    const passkeyResult = await http.get('/auth/passkeys/settings')
+    passkey.enabled = Boolean(passkeyResult.data.enabled)
     const { data } = await http.get('/auth/sso/settings')
     sso.enabled = Boolean(data.enabled)
     sso.displayName = String(data.displayName || sso.displayName)
@@ -154,6 +171,16 @@ onMounted(async () => {
           :disabled="!captchaId || !captchaCode"
         >
           进入工作台
+        </el-button>
+        <div v-if="passkey.enabled && passkey.supported" class="login-divider"><span>或</span></div>
+        <el-button
+          v-if="passkey.enabled && passkey.supported"
+          class="sso-login-submit"
+          size="large"
+          :loading="passkeyLoading"
+          @click="submitPasskey"
+        >
+          使用 Passkey 登录
         </el-button>
         <div v-if="sso.enabled" class="login-divider"><span>或</span></div>
         <el-button

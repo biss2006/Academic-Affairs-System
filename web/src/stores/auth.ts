@@ -11,6 +11,7 @@ import {
   clearNativeSsoLoginState,
   nativeSsoLoginState,
 } from '../services/nativeAppLinks'
+import { getPasskey } from '../services/passkeys'
 
 export interface CurrentUser {
   id: string
@@ -60,6 +61,20 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function completeTotpLogin(twoFactorTicket: string, code: string) {
     const { data } = await http.post('/auth/login/totp', { twoFactorTicket, code })
+    token.value = data.token
+    user.value = data.user
+    saveAuthSession(data)
+  }
+
+  async function loginWithPasskey() {
+    const start = await http.post('/auth/passkeys/login/options', {
+      isNativeApp: isNativeApp(),
+    })
+    const credential = await getPasskey(start.data.options)
+    const { data } = await http.post('/auth/passkeys/login/complete', {
+      ceremonyId: start.data.ceremonyId,
+      credential,
+    })
     token.value = data.token
     user.value = data.user
     saveAuthSession(data)
@@ -143,6 +158,7 @@ export const useAuthStore = defineStore('auth', () => {
     hasPermission,
     login,
     completeTotpLogin,
+    loginWithPasskey,
     exchangeSso,
     bindSso,
     refresh,

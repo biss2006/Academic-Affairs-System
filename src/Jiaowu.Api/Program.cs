@@ -27,6 +27,7 @@ using Jiaowu.Api.Infrastructure.Scheduling;
 using Jiaowu.Api.Infrastructure.Timetables;
 using Jiaowu.Plugin.Abstractions;
 using CaptchaKit.AspNetCore;
+using Fido2NetLib;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -474,10 +475,17 @@ builder.Services.Configure<JwtOptions>(
     builder.Configuration.GetSection(JwtOptions.SectionName));
 builder.Services.Configure<SsoOptions>(
     builder.Configuration.GetSection(SsoOptions.SectionName));
+var passkeyOptions = builder.Configuration
+    .GetSection(PasskeyOptions.SectionName).Get<PasskeyOptions>() ?? new PasskeyOptions();
+passkeyOptions.Validate();
+builder.Services.Configure<PasskeyOptions>(
+    builder.Configuration.GetSection(PasskeyOptions.SectionName));
+builder.Services.AddSingleton<IFido2>(new Fido2(passkeyOptions.CreateConfiguration()));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthSessionService, AuthSessionService>();
 builder.Services.AddSingleton<ITwoFactorLoginTicketService, TwoFactorLoginTicketService>();
+builder.Services.AddScoped<IPasskeyCeremonyStore, PasskeyCeremonyStore>();
 builder.Services.AddScoped<ICurrentUserDataScope, CurrentUserDataScope>();
 builder.Services.AddScoped<DatabaseInitializer>();
 builder.Services.AddScoped<DemoDataSeeder>();

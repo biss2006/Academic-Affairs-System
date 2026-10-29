@@ -12,7 +12,7 @@ namespace Jiaowu.Api.Tests;
 public sealed class MySqlMigrationTests
 {
     private const string LatestMigration =
-        "20261029111447_ImportDataQualityCenter";
+        "20261029114951_PasskeyCeremonyStates";
 
     [Fact]
     public void Production_migration_is_discoverable_and_generates_mysql_sql()
@@ -75,6 +75,8 @@ public sealed class MySqlMigrationTests
         Assert.Contains("CREATE TABLE `NotificationDeliveries`", script);
         Assert.Contains("SET `ExternalDeliveryPlannedAt` = UTC_TIMESTAMP(6)", script);
         Assert.Contains("CREATE TABLE `DataImportBatches`", script);
+        Assert.Contains("CREATE TABLE `PasskeyCeremonyStates`", script);
+        Assert.Contains("IX_PasskeyCeremonyStates_TokenHash", script);
     }
 
     [Fact]

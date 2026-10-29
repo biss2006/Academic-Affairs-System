@@ -156,6 +156,8 @@ public sealed class DevelopmentSqliteMigrator(
         "20261029_78_multi_channel_notifications";
     private const string ImportDataQualityCenterMigration =
         "20261029_79_import_data_quality_center";
+    private const string PasskeyCeremonyStatesMigration =
+        "20261029_80_passkey_ceremony_states";
 
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
@@ -1085,6 +1087,13 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             ImportDataQualityCenterMigration,
             importBatchesExist ? [] : ImportDataQualityCenterStatements,
+            cancellationToken);
+        var passkeyCeremoniesExist = await db.Database.SqlQueryRaw<int>(
+            "SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'PasskeyCeremonyStates'")
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            PasskeyCeremonyStatesMigration,
+            passkeyCeremoniesExist ? [] : PasskeyCeremonyStatesStatements,
             cancellationToken);
     }
 
@@ -3953,6 +3962,22 @@ public sealed class DevelopmentSqliteMigrator(
         """CREATE INDEX "IX_DataImportBatches_CreatedAt_Id" ON "DataImportBatches" ("CreatedAt", "Id");""",
         """CREATE INDEX "IX_DataImportBatches_CreatedByUserId_CreatedAt" ON "DataImportBatches" ("CreatedByUserId", "CreatedAt");""",
         """CREATE INDEX "IX_DataImportBatches_Status_CreatedAt" ON "DataImportBatches" ("Status", "CreatedAt");"""
+    ];
+
+    private static readonly string[] PasskeyCeremonyStatesStatements =
+    [
+        """
+        CREATE TABLE "PasskeyCeremonyStates" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_PasskeyCeremonyStates" PRIMARY KEY,
+            "TokenHash" TEXT NOT NULL,
+            "PayloadJson" TEXT NOT NULL,
+            "ExpiresAt" TEXT NOT NULL,
+            "ConsumedAt" TEXT NULL,
+            "CreatedAt" TEXT NOT NULL
+        );
+        """,
+        """CREATE UNIQUE INDEX "IX_PasskeyCeremonyStates_TokenHash" ON "PasskeyCeremonyStates" ("TokenHash");""",
+        """CREATE INDEX "IX_PasskeyCeremonyStates_ExpiresAt" ON "PasskeyCeremonyStates" ("ExpiresAt");"""
     ];
 
     private static readonly string[] ReusableCourseGroupsStatements =
