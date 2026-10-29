@@ -76,6 +76,7 @@ const stableNavigationIds: Record<string, string> = {
   '/course-selections': 'course-selections',
   '/course-enrollments': 'course-enrollments',
   '/teacher-attendance': 'teacher-attendance',
+  '/teaching-monitoring': 'teaching-monitoring',
   '/my-attendance': 'my-attendance',
   '/evaluations': 'evaluations',
   '/teacher-roster': 'teacher-roster',
@@ -312,6 +313,10 @@ const availableNavigationGroups = computed<NavigationGroup[]>(() => [
     key: 'teaching-assessment',
     label: '教学考核',
     items: [
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Leader']),
+        { path: '/teaching-monitoring', label: '教学监测' },
+      ),
       ...whenVisible(isTeacher.value || isTeachingAdmin.value || hasAnyRole(['Counselor']), { path: '/teacher-attendance', label: '教学点名' }),
       ...whenVisible(isStudent.value, { path: '/my-attendance', label: '我的考勤' }),
       {

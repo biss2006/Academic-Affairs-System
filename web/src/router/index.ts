@@ -212,6 +212,12 @@ const router = createRouter({
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher', 'Counselor'] },
         },
         {
+          path: 'teaching-monitoring',
+          name: 'teaching-monitoring',
+          component: () => import('../views/TeachingMonitoringView.vue'),
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Leader'] },
+        },
+        {
           path: 'my-attendance',
           name: 'my-attendance',
           component: () => import('../views/StudentAttendanceView.vue'),
