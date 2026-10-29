@@ -12,7 +12,7 @@ namespace Jiaowu.Api.Tests;
 public sealed class MySqlMigrationTests
 {
     private const string LatestMigration =
-        "20260727133346_ExamArrangementJobs";
+        "20261029020925_TeachingMonitoringWorkflow";
 
     [Fact]
     public void Production_migration_is_discoverable_and_generates_mysql_sql()
@@ -67,6 +67,9 @@ public sealed class MySqlMigrationTests
         Assert.Contains("DEFAULT 1", script);
         Assert.DoesNotContain("0001-01-01", script);
         Assert.DoesNotContain("0000-00-00", script);
+        Assert.Contains("CREATE TABLE `GradeAppeals`", script);
+        Assert.Contains("CREATE TABLE `TeachingMonitoringSettings`", script);
+        Assert.Contains("CREATE TABLE `TeachingMonitoringReminders`", script);
     }
 
     [Fact]

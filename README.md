@@ -792,6 +792,15 @@ dotnet test Jiaowu.slnx --configuration Release
 git diff --check
 ```
 
+候选版本可以运行一键 RC 验收。脚本会保留 Markdown/JSON 报告和发布产物；传入具备建库、迁移和删库权限的 MySQL 8.4 测试连接后，会创建名称受限为 `jiaowu_acceptance_*` 的一次性数据库，执行全部生产迁移、核心查询和二次迁移幂等检查，完成后只删除该临时库。
+
+```powershell
+./scripts/rc-acceptance.ps1 `
+  -MySqlConnectionString 'Server=127.0.0.1;Port=3306;User=root;Password=***;SslMode=None;'
+```
+
+未传 MySQL 连接或使用 `-SkipBrowser` 时，报告结果为 `PARTIAL`，不能作为生产放行依据。Gitea 的 `RC production acceptance` 工作流会在 MySQL 8.4 服务上强制执行真实迁移/查询验收，同时运行关键接口服务端权限矩阵、Chromium 公共页面与鉴权跳转冒烟、Web/Capacitor 构建、依赖审计和发布打包，并将证据作为工作流产物保留。构建和自动化验收仍不等同于生产部署后的 HTTPS、反向代理、外部身份源与真实业务数据验收。
+
 ## 归档策略
 
 人员和课程列表默认显示未归档记录，可切换“已归档”或清空筛选查看全部；成绩管理提供同样的归档筛选。学期管理保留当前和历史学期展示，并可按归档状态筛选。各页面均提供单条、批量归档及恢复，提交前展示阻断事项和处理入口，归档或恢复原因必填，每批最多 100 条。批量请求逐项重新校验和提交，显示每条记录的处理结果。
