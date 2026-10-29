@@ -12,6 +12,66 @@ public sealed class Notification : EntityBase
     public string? LinkUrl { get; set; }
     public Guid? MessageDispatchId { get; set; }
     public MessageDispatch? MessageDispatch { get; set; }
+    public DateTime? ExternalDeliveryPlannedAt { get; set; }
+    public ICollection<NotificationDelivery> Deliveries { get; set; } = [];
+}
+
+public sealed class NotificationPreference : EntityBase
+{
+    public Guid UserId { get; set; }
+    public bool EmailEnabled { get; set; }
+    public bool WebPushEnabled { get; set; }
+    public bool QuietHoursEnabled { get; set; }
+    public int QuietStartMinute { get; set; } = 22 * 60;
+    public int QuietEndMinute { get; set; } = 7 * 60;
+    public string TimeZoneId { get; set; } = "Asia/Shanghai";
+}
+
+public sealed class WebPushSubscription : EntityBase
+{
+    public Guid UserId { get; set; }
+    public required string Endpoint { get; set; }
+    public required string EndpointHash { get; set; }
+    public required string P256dh { get; set; }
+    public required string Auth { get; set; }
+    public string? UserAgent { get; set; }
+    public DateTime? ExpiresAt { get; set; }
+    public DateTime LastSeenAt { get; set; } = DateTime.UtcNow;
+    public ICollection<NotificationDelivery> Deliveries { get; set; } = [];
+}
+
+public sealed class NotificationDelivery : EntityBase
+{
+    public Guid NotificationId { get; set; }
+    public Notification? Notification { get; set; }
+    public Guid UserId { get; set; }
+    public NotificationChannel Channel { get; set; }
+    public Guid? WebPushSubscriptionId { get; set; }
+    public WebPushSubscription? WebPushSubscription { get; set; }
+    public required string TargetKey { get; set; }
+    public NotificationDeliveryState State { get; set; } =
+        NotificationDeliveryState.Pending;
+    public int AttemptCount { get; set; }
+    public DateTime NextAttemptAt { get; set; } = DateTime.UtcNow;
+    public DateTime? LastAttemptAt { get; set; }
+    public DateTime? DeliveredAt { get; set; }
+    public string? ProviderMessageId { get; set; }
+    public string? LastError { get; set; }
+}
+
+public enum NotificationChannel
+{
+    Email = 1,
+    WebPush = 2
+}
+
+public enum NotificationDeliveryState
+{
+    Pending = 1,
+    Processing = 2,
+    Delivered = 3,
+    Failed = 4,
+    Suppressed = 5
 }
 
 public sealed class MessageDispatch : EntityBase

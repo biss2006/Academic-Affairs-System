@@ -1,15 +1,19 @@
 using System.ComponentModel.DataAnnotations;
 using System.Data;
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
+using Jiaowu.Api.Infrastructure.Notifications;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Jiaowu.Api.Controllers;
 
@@ -19,7 +23,8 @@ namespace Jiaowu.Api.Controllers;
 public sealed class NotificationsController(
     AppDbContext db,
     ICurrentUserDataScope currentUserDataScope,
-    ILogger<NotificationsController>? logger = null) : ControllerBase
+    ILogger<NotificationsController>? logger = null,
+    IOptions<NotificationDeliveryOptions>? deliveryOptions = null) : ControllerBase
 {
     private const int MaximumSelectedRecipients = 500;
     private const int NotificationBatchSize = 300;
@@ -29,6 +34,8 @@ public sealed class NotificationsController(
         SystemRoles.CollegeAdmin + "," +
         SystemRoles.Counselor + "," +
         SystemRoles.Teacher;
+    private readonly NotificationDeliveryOptions deliverySettings =
+        deliveryOptions?.Value ?? new NotificationDeliveryOptions();
 
     [HttpGet]
     public async Task<ActionResult> GetNotifications(
@@ -120,6 +127,222 @@ public sealed class NotificationsController(
             .CountAsync(x => x.UserId == userId && !x.IsRead, cancellationToken);
         return Ok(new { Count = count });
     }
+
+    [HttpGet("preferences")]
+    public async Task<ActionResult> GetPreferences(CancellationToken cancellationToken)
+    {
+        var userId = currentUserDataScope.Current.UserId;
+        var preference = await db.NotificationPreferences.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.UserId == userId, cancellationToken);
+        var user = await db.Users.AsNoTracking()
+            .Where(x => x.Id == userId)
+            .Select(x => new { x.Email, x.EmailConfirmed })
+            .SingleAsync(cancellationToken);
+        var subscriptions = await db.WebPushSubscriptions.AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .OrderByDescending(x => x.LastSeenAt)
+            .Select(x => new { x.Id, x.UserAgent, x.LastSeenAt, x.ExpiresAt })
+            .ToListAsync(cancellationToken);
+        return Ok(new
+        {
+            EmailEnabled = preference?.EmailEnabled ?? false,
+            WebPushEnabled = preference?.WebPushEnabled ?? false,
+            QuietHoursEnabled = preference?.QuietHoursEnabled ?? false,
+            QuietStartMinute = preference?.QuietStartMinute ?? 22 * 60,
+            QuietEndMinute = preference?.QuietEndMinute ?? 7 * 60,
+            TimeZoneId = preference?.TimeZoneId ?? "Asia/Shanghai",
+            user.Email,
+            user.EmailConfirmed,
+            EmailProviderEnabled = deliverySettings.Email.Enabled,
+            WebPushProviderEnabled = deliverySettings.WebPush.Enabled,
+            WebPushPublicKey = deliverySettings.WebPush.Enabled
+                ? deliverySettings.WebPush.PublicKey
+                : null,
+            Subscriptions = subscriptions
+        });
+    }
+
+    [HttpPut("preferences")]
+    public async Task<ActionResult> SavePreferences(
+        SaveNotificationPreferenceRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (request.QuietStartMinute is < 0 or >= 24 * 60 ||
+            request.QuietEndMinute is < 0 or >= 24 * 60 ||
+            request.QuietStartMinute == request.QuietEndMinute)
+            return ValidationProblem("静默时段必须是一天内两个不同的有效时间点。");
+        try
+        {
+            _ = TimeZoneInfo.FindSystemTimeZoneById(request.TimeZoneId);
+        }
+        catch (Exception exception) when (
+            exception is TimeZoneNotFoundException or InvalidTimeZoneException)
+        {
+            return ValidationProblem("所选时区无效。");
+        }
+
+        var userId = currentUserDataScope.Current.UserId;
+        var preference = await db.NotificationPreferences
+            .SingleOrDefaultAsync(x => x.UserId == userId, cancellationToken);
+        if (preference is null)
+        {
+            preference = new NotificationPreference { UserId = userId };
+            db.NotificationPreferences.Add(preference);
+        }
+        preference.EmailEnabled = request.EmailEnabled;
+        preference.WebPushEnabled = request.WebPushEnabled;
+        preference.QuietHoursEnabled = request.QuietHoursEnabled;
+        preference.QuietStartMinute = request.QuietStartMinute;
+        preference.QuietEndMinute = request.QuietEndMinute;
+        preference.TimeZoneId = request.TimeZoneId;
+        preference.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(cancellationToken);
+        return NoContent();
+    }
+
+    [HttpPost("push-subscriptions")]
+    public async Task<ActionResult> SavePushSubscription(
+        SaveWebPushSubscriptionRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!deliverySettings.WebPush.Enabled)
+            return ConflictProblem("Web Push 服务尚未配置，暂时不能订阅。");
+        if (!TryValidatePushEndpoint(request.Endpoint, out var endpoint, out var error))
+            return ValidationProblem(error!);
+        if (request.P256dh.Length is < 20 or > 200 || request.Auth.Length is < 8 or > 100)
+            return ValidationProblem("浏览器推送密钥格式无效。");
+        if (request.ExpiresAt.HasValue && request.ExpiresAt <= DateTime.UtcNow)
+            return ValidationProblem("浏览器推送订阅已经过期。");
+
+        var userId = currentUserDataScope.Current.UserId;
+        var endpointHash = Hash(endpoint!.AbsoluteUri);
+        var subscription = await db.WebPushSubscriptions
+            .SingleOrDefaultAsync(x => x.EndpointHash == endpointHash, cancellationToken);
+        if (subscription is not null && subscription.UserId != userId)
+        {
+            await db.NotificationDeliveries
+                .Where(x => x.WebPushSubscriptionId == subscription.Id &&
+                            (x.State == NotificationDeliveryState.Pending ||
+                             x.State == NotificationDeliveryState.Processing))
+                .ExecuteUpdateAsync(updates => updates
+                    .SetProperty(x => x.State, NotificationDeliveryState.Suppressed)
+                    .SetProperty(x => x.LastError,
+                        "浏览器推送订阅已绑定到其他账号。"), cancellationToken);
+            db.WebPushSubscriptions.Remove(subscription);
+            await db.SaveChangesAsync(cancellationToken);
+            subscription = null;
+        }
+        if (subscription is null)
+        {
+            subscription = new WebPushSubscription
+            {
+                UserId = userId,
+                Endpoint = endpoint.AbsoluteUri,
+                EndpointHash = endpointHash,
+                P256dh = request.P256dh,
+                Auth = request.Auth
+            };
+            db.WebPushSubscriptions.Add(subscription);
+        }
+        else
+        {
+            subscription.P256dh = request.P256dh;
+            subscription.Auth = request.Auth;
+        }
+        var userAgent = Request.Headers.UserAgent.ToString();
+        subscription.UserAgent = userAgent[..Math.Min(userAgent.Length, 500)];
+        subscription.ExpiresAt = request.ExpiresAt;
+        subscription.LastSeenAt = DateTime.UtcNow;
+        subscription.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(cancellationToken);
+        return Ok(new { subscription.Id, subscription.LastSeenAt });
+    }
+
+    [HttpDelete("push-subscriptions/{id:guid}")]
+    public async Task<ActionResult> DeletePushSubscription(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var userId = currentUserDataScope.Current.UserId;
+        var subscription = await db.WebPushSubscriptions.SingleOrDefaultAsync(
+            x => x.Id == id && x.UserId == userId, cancellationToken);
+        if (subscription is null) return NotFound();
+        db.WebPushSubscriptions.Remove(subscription);
+        await db.SaveChangesAsync(cancellationToken);
+        return NoContent();
+    }
+
+    [HttpGet("deliveries")]
+    public async Task<ActionResult> GetDeliveries(
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        if (page < 1 || pageSize is < 1 or > 100)
+            return ValidationProblem("page 必须大于 0，pageSize 必须在 1 到 100 之间。");
+        var userId = currentUserDataScope.Current.UserId;
+        var source = db.NotificationDeliveries.AsNoTracking()
+            .Where(x => x.UserId == userId);
+        var total = await source.CountAsync(cancellationToken);
+        var items = await source
+            .OrderByDescending(x => x.CreatedAt)
+            .ThenByDescending(x => x.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(x => new
+            {
+                x.Id,
+                x.NotificationId,
+                Title = x.Notification!.Title,
+                x.Channel,
+                x.State,
+                x.AttemptCount,
+                x.NextAttemptAt,
+                x.LastAttemptAt,
+                x.DeliveredAt,
+                x.LastError,
+                x.CreatedAt
+            })
+            .ToListAsync(cancellationToken);
+        return Ok(new { Items = items, Total = total, Page = page, PageSize = pageSize });
+    }
+
+    private bool TryValidatePushEndpoint(
+        string value,
+        out Uri? endpoint,
+        out string? error)
+    {
+        endpoint = null;
+        error = null;
+        if (!Uri.TryCreate(value, UriKind.Absolute, out endpoint) ||
+            endpoint.Scheme != Uri.UriSchemeHttps ||
+            (!endpoint.IsDefaultPort && endpoint.Port != 443))
+        {
+            error = "推送端点必须使用标准 HTTPS 地址。";
+            return false;
+        }
+        if (IPAddress.TryParse(endpoint.Host, out _) ||
+            endpoint.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
+            endpoint.Host.EndsWith(".local", StringComparison.OrdinalIgnoreCase))
+        {
+            error = "推送端点不能指向本机或 IP 地址。";
+            return false;
+        }
+        var endpointHost = endpoint.Host;
+        var allowed = deliverySettings.WebPush.AllowedEndpointHostSuffixes.Any(suffix =>
+            endpointHost.Equals(suffix, StringComparison.OrdinalIgnoreCase) ||
+            endpointHost.EndsWith($".{suffix}", StringComparison.OrdinalIgnoreCase));
+        if (!allowed)
+        {
+            error = "该浏览器推送服务域名未被服务器允许。";
+            return false;
+        }
+        return true;
+    }
+
+    private static string Hash(string value) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)))
+            .ToLowerInvariant();
 
     [HttpGet("composer")]
     [Authorize(Roles = Senders)]
@@ -965,6 +1188,20 @@ public enum MessageRecipientMode
 }
 
 public sealed record RoleOption(string Value, string Label);
+
+public sealed record SaveNotificationPreferenceRequest(
+    bool EmailEnabled,
+    bool WebPushEnabled,
+    bool QuietHoursEnabled,
+    int QuietStartMinute,
+    int QuietEndMinute,
+    [Required, StringLength(100)] string TimeZoneId);
+
+public sealed record SaveWebPushSubscriptionRequest(
+    [Required, StringLength(2000)] string Endpoint,
+    [Required, StringLength(200)] string P256dh,
+    [Required, StringLength(100)] string Auth,
+    DateTime? ExpiresAt);
 
 internal sealed record RecipientResolution(
     MessageAudienceType AudienceType,

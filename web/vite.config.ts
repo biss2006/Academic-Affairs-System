@@ -56,7 +56,7 @@ export default defineConfig(({ mode }) => {
         // Registration is handled in src/services/pwa.ts so updates can be
         // confirmed before the active session is reloaded.
         injectRegister: false,
-        includeAssets: ['favicon.svg'],
+        includeAssets: ['favicon.svg', 'push-handler.js'],
         manifest: {
           name: branding.productName,
           short_name: branding.shortName,
@@ -78,6 +78,7 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           cleanupOutdatedCaches: true,
+          importScripts: ['/push-handler.js'],
           // `skipWaiting()` only activates the new worker. Claiming existing
           // clients is what fires `controllerchange` in pwa.ts and reloads the
           // open page immediately after the user confirms the update.

@@ -3,6 +3,7 @@ using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Notifications;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
@@ -12,11 +13,172 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace Jiaowu.Api.Tests;
 
 public sealed class NotificationsControllerTests
 {
+    [Fact]
+    public async Task User_can_save_preferences_without_changing_another_account()
+    {
+        await using var fixture = await NotificationFixture.CreateAsync();
+        fixture.Db.NotificationPreferences.Add(new NotificationPreference
+        {
+            UserId = fixture.CollegeRecipient.Id,
+            EmailEnabled = false,
+            WebPushEnabled = true
+        });
+        await fixture.Db.SaveChangesAsync();
+        var controller = new NotificationsController(
+            fixture.Db,
+            new TestDataScope(fixture.Sender.Id, fixture.FirstCollege.Id));
+
+        var result = await controller.SavePreferences(
+            new SaveNotificationPreferenceRequest(
+                true, false, true, 21 * 60, 8 * 60, "Asia/Shanghai"),
+            CancellationToken.None);
+
+        Assert.IsType<NoContentResult>(result);
+        var own = await fixture.Db.NotificationPreferences.SingleAsync(
+            x => x.UserId == fixture.Sender.Id);
+        var other = await fixture.Db.NotificationPreferences.SingleAsync(
+            x => x.UserId == fixture.CollegeRecipient.Id);
+        Assert.True(own.EmailEnabled);
+        Assert.False(own.WebPushEnabled);
+        Assert.Equal(21 * 60, own.QuietStartMinute);
+        Assert.False(other.EmailEnabled);
+        Assert.True(other.WebPushEnabled);
+    }
+
+    [Fact]
+    public async Task Push_subscription_rejects_arbitrary_hosts_and_accepts_allowed_provider()
+    {
+        await using var fixture = await NotificationFixture.CreateAsync();
+        var deliveryOptions = Options.Create(new NotificationDeliveryOptions
+        {
+            WebPush = new WebPushDeliveryOptions
+            {
+                Enabled = true,
+                Subject = "mailto:test@example.edu",
+                PublicKey = "public-key",
+                PrivateKey = "private-key"
+            }
+        });
+        var controller = new NotificationsController(
+            fixture.Db,
+            new TestDataScope(fixture.Sender.Id, fixture.FirstCollege.Id),
+            deliveryOptions: deliveryOptions)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext()
+            }
+        };
+        controller.Request.Headers.UserAgent = "Test Browser";
+
+        var rejected = await controller.SavePushSubscription(
+            new SaveWebPushSubscriptionRequest(
+                "https://example.org/push", new string('p', 32), new string('a', 16), null),
+            CancellationToken.None);
+        var accepted = await controller.SavePushSubscription(
+            new SaveWebPushSubscriptionRequest(
+                "https://fcm.googleapis.com/fcm/send/test", new string('p', 32), new string('a', 16), null),
+            CancellationToken.None);
+
+        Assert.IsType<BadRequestObjectResult>(rejected);
+        Assert.IsType<OkObjectResult>(accepted);
+        var subscription = await fixture.Db.WebPushSubscriptions.SingleAsync();
+        Assert.Equal(fixture.Sender.Id, subscription.UserId);
+        Assert.Equal("Test Browser", subscription.UserAgent);
+    }
+
+    [Fact]
+    public async Task Delivery_worker_records_suppressed_provider_without_losing_inbox_message()
+    {
+        await using var fixture = await NotificationFixture.CreateAsync();
+        fixture.Db.NotificationPreferences.Add(new NotificationPreference
+        {
+            UserId = fixture.Sender.Id,
+            EmailEnabled = true,
+            WebPushEnabled = false
+        });
+        fixture.Db.Notifications.Add(new Notification
+        {
+            UserId = fixture.Sender.Id,
+            Title = "待外部投递",
+            Content = "站内消息必须保留。"
+        });
+        await fixture.Db.SaveChangesAsync();
+        fixture.Db.ChangeTracker.Clear();
+        var services = new ServiceCollection()
+            .AddSingleton(fixture.Db)
+            .BuildServiceProvider();
+        var worker = new NotificationDeliveryWorker(
+            services.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(new NotificationDeliveryOptions()),
+            NullLogger<NotificationDeliveryWorker>.Instance);
+
+        await worker.RunOnceAsync(CancellationToken.None);
+
+        var notification = await fixture.Db.Notifications.SingleAsync();
+        var delivery = await fixture.Db.NotificationDeliveries.SingleAsync();
+        Assert.NotNull(notification.ExternalDeliveryPlannedAt);
+        Assert.Equal(NotificationDeliveryState.Suppressed, delivery.State);
+        Assert.Equal(NotificationChannel.Email, delivery.Channel);
+        Assert.Contains("尚未配置", delivery.LastError);
+    }
+
+    [Fact]
+    public async Task Delivery_worker_keeps_external_channels_opt_in()
+    {
+        await using var fixture = await NotificationFixture.CreateAsync();
+        fixture.Db.Notifications.Add(new Notification
+        {
+            UserId = fixture.Sender.Id,
+            Title = "仅站内提醒",
+            Content = "用户未主动开启外部渠道。"
+        });
+        await fixture.Db.SaveChangesAsync();
+        fixture.Db.ChangeTracker.Clear();
+        var services = new ServiceCollection()
+            .AddSingleton(fixture.Db)
+            .BuildServiceProvider();
+        var worker = new NotificationDeliveryWorker(
+            services.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(new NotificationDeliveryOptions()),
+            NullLogger<NotificationDeliveryWorker>.Instance);
+
+        await worker.RunOnceAsync(CancellationToken.None);
+
+        var notification = await fixture.Db.Notifications.SingleAsync();
+        Assert.NotNull(notification.ExternalDeliveryPlannedAt);
+        Assert.Empty(await fixture.Db.NotificationDeliveries.ToListAsync());
+    }
+
+    [Theory]
+    [InlineData("2026-10-29T13:30:00Z", "2026-10-29T23:00:00Z")]
+    [InlineData("2026-10-28T23:30:00Z", "2026-10-28T23:30:00Z")]
+    public void Quiet_hours_delay_only_notifications_inside_the_window(
+        string nowValue,
+        string expectedValue)
+    {
+        var preference = new NotificationPreference
+        {
+            UserId = Guid.NewGuid(),
+            QuietHoursEnabled = true,
+            QuietStartMinute = 21 * 60,
+            QuietEndMinute = 7 * 60,
+            TimeZoneId = "Asia/Shanghai"
+        };
+
+        var actual = QuietHours.NextAllowedAt(
+            DateTime.Parse(nowValue).ToUniversalTime(), preference);
+
+        Assert.Equal(DateTime.Parse(expectedValue).ToUniversalTime(), actual);
+    }
+
     [Fact]
     public void Send_message_request_validation_metadata_is_compatible_with_mvc_record_binding()
     {

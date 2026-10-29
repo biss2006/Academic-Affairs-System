@@ -206,6 +206,19 @@ Android App 在系统静态启动页之后显示智能问候：优先使用当�
 `web/android` 生成目录。上述能力涉及 Android 原生代码，首次加入或以后修改时必须
 重新构建 App，不能通过前端 OTA 单独下发。
 
+### 邮件与 Web Push 通知
+
+消息中心的站内通知始终立即写入数据库；用户可以另外启用邮件和浏览器 Web Push，并按
+时区设置静默时段。外部渠道由后台投递器异步处理，保留等待、重试、送达、失败或未配置
+等记录，外部服务故障不会回滚或丢失站内消息。Web Push 仅接受配置允许的标准 HTTPS
+浏览器推送端点，不能被用作任意外连地址。
+
+邮件和 Web Push 默认关闭。生产环境通过 `.env.example` 中的
+`NotificationDelivery__Email__*` 与 `NotificationDelivery__WebPush__*` 配置 SMTP 和
+VAPID 密钥；私钥、SMTP 密码不得写入 `appsettings.json` 或提交到仓库。启用 Web Push
+还要求站点使用 HTTPS。这里的 Web Push 面向浏览器/PWA；Capacitor 原生 Android/iOS
+推送仍需各平台的 FCM/APNs 凭据与原生插件，不能把浏览器验收视为原生推送验收。
+
 ## MySQL 8.4 生产部署
 
 非 Development 环境只允许使用 MySQL。构建发布包与数据库配置相互独立：

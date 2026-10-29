@@ -1,5 +1,6 @@
 using System.Text;
 using System.Net;
+using System.Net.Mail;
 using System.Security.Claims;
 using System.Text.Json.Serialization;
 using Jiaowu.Api.Controllers;
@@ -17,6 +18,7 @@ using Jiaowu.Api.Infrastructure.Exams;
 using Jiaowu.Api.Infrastructure.Facilities;
 using Jiaowu.Api.Infrastructure.Middleware;
 using Jiaowu.Api.Infrastructure.Observability;
+using Jiaowu.Api.Infrastructure.Notifications;
 using Jiaowu.Api.Infrastructure.OfficialDocuments;
 using Jiaowu.Api.Infrastructure.Operations;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -514,12 +516,31 @@ builder.Services.AddOptions<GradeAppealOptions>()
         "GradeAppeals:WindowDays 必须在 1 到 180 天之间。")
     .ValidateOnStart();
 builder.Services.AddScoped<CourseGradeStatisticsRefreshScheduler>();
+builder.Services.AddOptions<NotificationDeliveryOptions>()
+    .Bind(builder.Configuration.GetSection(NotificationDeliveryOptions.SectionName))
+    .Validate(x => x.PollSeconds is >= 1 and <= 300 &&
+                   x.BatchSize is >= 1 and <= 1000 &&
+                   x.MaxAttempts is >= 1 and <= 20,
+        "NotificationDelivery 轮询、批量或重试参数超出允许范围。")
+    .Validate(x => !x.Email.Enabled ||
+                   (!string.IsNullOrWhiteSpace(x.Email.Host) &&
+                    x.Email.Port is >= 1 and <= 65535 &&
+                    MailAddress.TryCreate(x.Email.FromAddress, out _)),
+        "启用邮件投递时必须配置有效的 SMTP 主机、端口和发件地址。")
+    .Validate(x => !x.WebPush.Enabled ||
+                   (!string.IsNullOrWhiteSpace(x.WebPush.Subject) &&
+                    !string.IsNullOrWhiteSpace(x.WebPush.PublicKey) &&
+                    !string.IsNullOrWhiteSpace(x.WebPush.PrivateKey) &&
+                    x.WebPush.AllowedEndpointHostSuffixes.Length > 0),
+        "启用 Web Push 时必须配置 VAPID Subject、公私钥和允许的端点域名。")
+    .ValidateOnStart();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<CourseGradeStatisticsRefreshWorker>();
 builder.Services.AddHostedService<Jiaowu.Api.Infrastructure.Assessments.ComprehensiveAssessmentLiveRefreshWorker>();
 builder.Services.AddHostedService<ClickHouseAnalyticsProjectionWorker>();
 builder.Services.AddHostedService<AuditLogRetentionWorker>();
 builder.Services.AddHostedService<ClassroomRepairNotificationWorker>();
+builder.Services.AddHostedService<NotificationDeliveryWorker>();
 builder.Services.AddSingleton<BackgroundJobTelemetry>();
 builder.Services.AddScoped<BackgroundJobMonitoringService>();
 builder.Services.AddScoped<OperationalHealthService>();

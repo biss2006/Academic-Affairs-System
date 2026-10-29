@@ -195,6 +195,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<TeachingImprovementPlan> TeachingImprovementPlans => Set<TeachingImprovementPlan>();
     public DbSet<TeachingImprovementReview> TeachingImprovementReviews => Set<TeachingImprovementReview>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<NotificationPreference> NotificationPreferences =>
+        Set<NotificationPreference>();
+    public DbSet<WebPushSubscription> WebPushSubscriptions =>
+        Set<WebPushSubscription>();
+    public DbSet<NotificationDelivery> NotificationDeliveries =>
+        Set<NotificationDelivery>();
     public DbSet<MessageDispatch> MessageDispatches => Set<MessageDispatch>();
     public DbSet<StudentStatusChange> StudentStatusChanges =>
         Set<StudentStatusChange>();
@@ -2288,10 +2294,49 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasIndex(x => new { x.UserId, x.Category, x.CreatedAt, x.Id });
             entity.HasIndex(x => x.MessageDispatchId);
             entity.HasIndex(x => x.CreatedAt);
+            entity.HasIndex(x => new { x.ExternalDeliveryPlannedAt, x.CreatedAt });
             entity.HasOne(x => x.MessageDispatch)
                 .WithMany(x => x.Notifications)
                 .HasForeignKey(x => x.MessageDispatchId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<NotificationPreference>(entity =>
+        {
+            entity.Property(x => x.TimeZoneId).HasMaxLength(100);
+            entity.HasIndex(x => x.UserId).IsUnique();
+            entity.HasOne<ApplicationUser>().WithMany()
+                .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<WebPushSubscription>(entity =>
+        {
+            entity.Property(x => x.Endpoint).HasColumnType("text");
+            entity.Property(x => x.EndpointHash).HasMaxLength(64);
+            entity.Property(x => x.P256dh).HasMaxLength(200);
+            entity.Property(x => x.Auth).HasMaxLength(100);
+            entity.Property(x => x.UserAgent).HasMaxLength(500);
+            entity.HasIndex(x => x.EndpointHash).IsUnique();
+            entity.HasIndex(x => new { x.UserId, x.LastSeenAt });
+            entity.HasOne<ApplicationUser>().WithMany()
+                .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<NotificationDelivery>(entity =>
+        {
+            entity.Property(x => x.TargetKey).HasMaxLength(64);
+            entity.Property(x => x.ProviderMessageId).HasMaxLength(300);
+            entity.Property(x => x.LastError).HasMaxLength(2000);
+            entity.HasIndex(x => new { x.NotificationId, x.Channel, x.TargetKey })
+                .IsUnique();
+            entity.HasIndex(x => new { x.State, x.NextAttemptAt });
+            entity.HasIndex(x => new { x.UserId, x.CreatedAt, x.Id });
+            entity.HasOne(x => x.Notification).WithMany(x => x.Deliveries)
+                .HasForeignKey(x => x.NotificationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.WebPushSubscription).WithMany(x => x.Deliveries)
+                .HasForeignKey(x => x.WebPushSubscriptionId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne<ApplicationUser>().WithMany()
+                .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<AcademicCalendarEvent>(entity =>

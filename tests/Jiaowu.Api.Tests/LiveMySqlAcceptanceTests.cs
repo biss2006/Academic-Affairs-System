@@ -84,6 +84,7 @@ public sealed class LiveMySqlAcceptanceTests
                 await db.Database.MigrateAsync();
                 Assert.Empty(await db.Database.GetPendingMigrationsAsync());
                 Assert.Equal(0, await db.GradeAppeals.CountAsync());
+                Assert.Equal(0, await db.NotificationDeliveries.CountAsync());
             }
         }
         finally

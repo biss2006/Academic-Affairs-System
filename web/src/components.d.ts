@@ -67,6 +67,7 @@ declare module 'vue' {
     GradeAppealPanel: typeof import('./components/GradeAppealPanel.vue')['default']
     LoginCaptcha: typeof import('./components/LoginCaptcha.vue')['default']
     NativePlaceCascader: typeof import('./components/NativePlaceCascader.vue')['default']
+    NotificationDeliverySettings: typeof import('./components/NotificationDeliverySettings.vue')['default']
     NotificationRichTextEditor: typeof import('./components/NotificationRichTextEditor.vue')['default']
     PerformanceReportPanel: typeof import('./components/PerformanceReportPanel.vue')['default']
     RichMessageContent: typeof import('./components/RichMessageContent.vue')['default']

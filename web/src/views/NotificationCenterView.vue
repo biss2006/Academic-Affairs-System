@@ -9,11 +9,13 @@ import {
   Promotion,
   Refresh,
   Search,
+  Setting,
   User,
 } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 import http, { apiErrorMessage } from '../api/http'
 import RichMessageContent from '../components/RichMessageContent.vue'
+import NotificationDeliverySettings from '../components/NotificationDeliverySettings.vue'
 import { useAuthStore } from '../stores/auth'
 
 const router = useRouter()
@@ -24,7 +26,7 @@ const senderRoles = ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor',
 const canSend = computed(() =>
   auth.user?.roles.some(role => senderRoles.includes(role)) ?? false)
 
-const activeTab = ref<'inbox' | 'compose' | 'sent'>('inbox')
+const activeTab = ref<'inbox' | 'compose' | 'sent' | 'settings'>('inbox')
 const notifications = ref<any[]>([])
 const sentMessages = ref<any[]>([])
 const unreadCount = ref(0)
@@ -306,7 +308,7 @@ function removeSelectedRecipient(recipientId: string) {
     item => item.id !== recipientId)
 }
 
-async function changeTab(tab: 'inbox' | 'compose' | 'sent') {
+async function changeTab(tab: 'inbox' | 'compose' | 'sent' | 'settings') {
   activeTab.value = tab
   if (tab === 'compose') await loadComposer()
   if (tab === 'sent') await loadSent(true)
@@ -447,7 +449,7 @@ onMounted(() => load())
         >
           全部已读
         </el-button>
-        <el-button :icon="Refresh" @click="activeTab === 'sent' ? loadSent() : load()">
+        <el-button v-if="activeTab !== 'settings'" :icon="Refresh" @click="activeTab === 'sent' ? loadSent() : load()">
           刷新
         </el-button>
       </div>
@@ -480,6 +482,14 @@ onMounted(() => load())
       >
         <el-icon><Message /></el-icon>
         已发送
+      </button>
+      <button
+        type="button"
+        :class="{ active: activeTab === 'settings' }"
+        @click="changeTab('settings')"
+      >
+        <el-icon><Setting /></el-icon>
+        通知设置
       </button>
     </section>
 
@@ -848,7 +858,7 @@ onMounted(() => load())
       </div>
     </section>
 
-    <template v-else>
+    <template v-else-if="activeTab === 'sent'">
       <section v-loading="loading" class="sent-list">
         <article v-for="item in sentMessages" :key="item.id" class="sent-card">
           <header>
@@ -877,6 +887,8 @@ onMounted(() => load())
         </el-button>
       </div>
     </template>
+
+    <NotificationDeliverySettings v-else />
 
     <el-dialog
       v-model="selectedNotification"
