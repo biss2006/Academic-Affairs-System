@@ -14,8 +14,9 @@ import {
   supportedLocales,
   type AppLocale,
 } from '../i18n'
+import { localizeNavigationLabel } from '../i18n/navigation'
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 
 const localeOptions = computed(() => supportedLocales.map((value) => ({
   value,
@@ -131,6 +132,12 @@ const draggedFavoriteId = ref('')
 const favoriteLimit = 12
 
 const roles = computed(() => auth.user?.roles ?? [])
+const primaryRoleLabel = computed(() => {
+  const role = roles.value[0]
+  if (!role) return t('shell.staffFallback')
+  const key = `auth.account.role.${role}`
+  return te(key) ? t(key) : role
+})
 const isStudent = computed(() => roles.value.includes('Student'))
 const isTeacher = computed(() => roles.value.includes('Teacher'))
 const isTeachingAdmin = computed(() =>
@@ -457,7 +464,11 @@ const availableNavigationGroups = computed<NavigationGroup[]>(() => [
 ]
   .map((group) => ({
     ...group,
-    items: group.items.filter(isNavigationItemEnabled),
+    label: localizeNavigationLabel(group.label),
+    items: group.items.filter(isNavigationItemEnabled).map((item) => ({
+      ...item,
+      label: localizeNavigationLabel(item.label),
+    })),
   }))
   .filter((group) => group.items.length > 0))
 
@@ -521,7 +532,7 @@ const systemNavigationCategories = computed<NavigationCategory[]>(() => {
   return navigationCategoryBlueprints
     .map((category) => ({
       key: category.key,
-      label: category.label,
+      label: localizeNavigationLabel(category.label),
       groups: category.groupKeys
         .map((key) => groupsByKey.get(key))
         .filter((group): group is NavigationGroup => Boolean(group)),
@@ -533,8 +544,8 @@ const navigationCategories = computed<NavigationCategory[]>(() => [
   ...(favoriteItems.value.length
     ? [{
         key: 'favorites',
-        label: '常用',
-        groups: [{ key: 'favorites', label: '常用功能', items: favoriteItems.value }],
+        label: localizeNavigationLabel('常用'),
+        groups: [{ key: 'favorites', label: localizeNavigationLabel('常用功能'), items: favoriteItems.value }],
       }]
     : []),
   ...systemNavigationCategories.value,
@@ -558,21 +569,21 @@ const isCurrentFavorite = computed(() => {
 })
 
 const workspaceLabel = computed(() => {
-  if (roles.value.includes('SuperAdmin')) return '系统全域管理'
-  if (roles.value.includes('AcademicAdmin')) return '校级教务管理'
-  if (roles.value.includes('CollegeAdmin')) return '学院教务管理'
-  if (roles.value.includes('DormitoryAdmin')) return '宿舍管理工作台'
-  if (roles.value.includes('StudentAffairsAdmin')) return '学生工作管理台'
-  if (roles.value.includes('Counselor')) return '辅导员班级工作'
-  if (roles.value.includes('Teacher')) return '教师教学工作'
-  if (roles.value.includes('Student')) return '学生学业服务'
-  return '教务工作台'
+  if (roles.value.includes('SuperAdmin')) return localizeNavigationLabel('系统全域管理')
+  if (roles.value.includes('AcademicAdmin')) return localizeNavigationLabel('校级教务管理')
+  if (roles.value.includes('CollegeAdmin')) return localizeNavigationLabel('学院教务管理')
+  if (roles.value.includes('DormitoryAdmin')) return localizeNavigationLabel('宿舍管理工作台')
+  if (roles.value.includes('StudentAffairsAdmin')) return localizeNavigationLabel('学生工作管理台')
+  if (roles.value.includes('Counselor')) return localizeNavigationLabel('辅导员班级工作')
+  if (roles.value.includes('Teacher')) return localizeNavigationLabel('教师教学工作')
+  if (roles.value.includes('Student')) return localizeNavigationLabel('学生学业服务')
+  return localizeNavigationLabel('教务工作台')
 })
 
 const pageTitle = computed(() => {
-  if (route.path === '/account') return '个人账户'
+  if (route.path === '/account') return t('shell.account')
   const matchedItem = allNavigationItems.value.find((item) => item.path === route.path)
-  return matchedItem?.label ?? '教务管理'
+  return matchedItem?.label ?? localizeNavigationLabel('教务管理')
 })
 
 function signOut() {
@@ -600,7 +611,7 @@ function toggleDraftFavorite(item: NavigationItem) {
     return
   }
   if (draftFavoriteIds.value.length >= favoriteLimit) {
-    ElMessage.warning(`常用功能最多添加 ${favoriteLimit} 项。`)
+    ElMessage.warning(t('shell.favoritesLimit', { count: favoriteLimit }))
     return
   }
   draftFavoriteIds.value.push(id)
@@ -633,7 +644,7 @@ async function saveFavorites(ids = draftFavoriteIds.value, closeDialog = true) {
   try {
     await auth.updateNavigationPreference(ids)
     if (closeDialog) favoritesDialog.value = false
-    ElMessage.success('常用功能已保存。')
+    ElMessage.success(t('shell.favoritesSaved'))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
@@ -650,7 +661,7 @@ async function toggleCurrentFavorite() {
   if (index >= 0) next.splice(index, 1)
   else {
     if (next.length >= favoriteLimit) {
-      ElMessage.warning(`常用功能最多添加 ${favoriteLimit} 项。`)
+      ElMessage.warning(t('shell.favoritesLimit', { count: favoriteLimit }))
       return
     }
     next.push(id)
@@ -664,7 +675,7 @@ async function resetFavorites() {
     await auth.resetNavigationPreference()
     draftFavoriteIds.value = favoriteItems.value.map(navigationItemId)
     favoritesDialog.value = false
-    ElMessage.success('已恢复当前角色的默认常用功能。')
+    ElMessage.success(t('shell.favoritesRestored'))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
@@ -712,8 +723,8 @@ onMounted(() => {
               type="button"
               class="favorite-page-button"
               :class="{ 'is-favorite': isCurrentFavorite }"
-              :title="isCurrentFavorite ? '从常用中移除' : '添加到常用'"
-              :aria-label="isCurrentFavorite ? '从常用中移除' : '添加到常用'"
+              :title="t(isCurrentFavorite ? 'shell.favoriteRemove' : 'shell.favoriteAdd')"
+              :aria-label="t(isCurrentFavorite ? 'shell.favoriteRemove' : 'shell.favoriteAdd')"
               :disabled="savingFavorites"
               @click="toggleCurrentFavorite"
             >
@@ -726,10 +737,10 @@ onMounted(() => {
           <el-badge :value="unreadNotifCount" :hidden="!unreadNotifCount" :max="99">
             <el-button :icon="Bell" circle text @click="router.push('/notifications')" :title="t('shell.notifications')" />
           </el-badge>
-          <div class="avatar">{{ auth.user?.displayName?.slice(0, 1) ?? '管' }}</div>
+          <div class="avatar">{{ auth.user?.displayName?.slice(0, 1) ?? t('shell.avatarFallback') }}</div>
           <div class="user-copy">
-            <b>{{ auth.user?.displayName ?? '系统管理员' }}</b>
-            <span>{{ auth.user?.roles?.[0] ?? '教务人员' }}</span>
+            <b>{{ auth.user?.displayName ?? t('shell.adminFallback') }}</b>
+            <span>{{ primaryRoleLabel }}</span>
           </div>
           <el-select
             :model-value="currentLocale"
@@ -896,23 +907,23 @@ onMounted(() => {
 
     <el-dialog
       v-model="favoritesDialog"
-      title="管理常用功能"
+      :title="t('shell.favoritesDialog')"
       width="min(880px, calc(100vw - 24px))"
       class="favorites-dialog"
       :close-on-click-modal="!savingFavorites"
       :close-on-press-escape="!savingFavorites"
     >
       <p class="favorites-intro">
-        最多添加 {{ favoriteLimit }} 项。左侧可拖动排序，右侧选择你有权限使用的功能。
+        {{ t('shell.favoritesIntro', { count: favoriteLimit }) }}
       </p>
       <div class="favorites-editor">
-        <section class="selected-favorites" aria-label="已选择的常用功能">
+        <section class="selected-favorites" :aria-label="t('shell.selectedFavorites')">
           <header>
-            <b>已选择</b>
+            <b>{{ t('shell.selected') }}</b>
             <span>{{ draftFavoriteIds.length }}/{{ favoriteLimit }}</span>
           </header>
           <div v-if="!draftFavoriteIds.length" class="favorites-empty">
-            暂未添加常用功能，可以从右侧选择。
+            {{ t('shell.favoritesEmpty') }}
           </div>
           <div
             v-for="(id, index) in draftFavoriteIds"
@@ -927,15 +938,15 @@ onMounted(() => {
             <span class="drag-handle" aria-hidden="true">⋮⋮</span>
             <span>{{ allNavigationItems.find(item => navigationItemId(item) === id)?.label ?? id }}</span>
             <div class="favorite-row-actions">
-              <button type="button" :disabled="index === 0" aria-label="上移" @click="moveDraftFavorite(id, -1)">↑</button>
-              <button type="button" :disabled="index === draftFavoriteIds.length - 1" aria-label="下移" @click="moveDraftFavorite(id, 1)">↓</button>
-              <button type="button" aria-label="移除" @click="draftFavoriteIds.splice(index, 1)">×</button>
+              <button type="button" :disabled="index === 0" :aria-label="t('shell.moveUp')" @click="moveDraftFavorite(id, -1)">↑</button>
+              <button type="button" :disabled="index === draftFavoriteIds.length - 1" :aria-label="t('shell.moveDown')" @click="moveDraftFavorite(id, 1)">↓</button>
+              <button type="button" :aria-label="t('shell.remove')" @click="draftFavoriteIds.splice(index, 1)">×</button>
             </div>
           </div>
         </section>
 
-        <section class="available-favorites" aria-label="可添加的功能">
-          <header><b>全部可用功能</b><span>按业务分组</span></header>
+        <section class="available-favorites" :aria-label="t('shell.availableFavorites')">
+          <header><b>{{ t('shell.allFeatures') }}</b><span>{{ t('shell.grouped') }}</span></header>
           <div v-for="group in availableNavigationGroups" :key="group.key" class="favorite-option-group">
             <strong>{{ group.label }}</strong>
             <div>
@@ -955,9 +966,9 @@ onMounted(() => {
         </section>
       </div>
       <template #footer>
-        <el-button :disabled="savingFavorites" @click="resetFavorites">恢复角色默认</el-button>
-        <el-button :disabled="savingFavorites" @click="favoritesDialog = false">取消</el-button>
-        <el-button type="primary" :loading="savingFavorites" @click="saveFavorites()">保存常用</el-button>
+        <el-button :disabled="savingFavorites" @click="resetFavorites">{{ t('shell.restoreDefaults') }}</el-button>
+        <el-button :disabled="savingFavorites" @click="favoritesDialog = false">{{ t('shell.cancel') }}</el-button>
+        <el-button type="primary" :loading="savingFavorites" @click="saveFavorites()">{{ t('shell.saveFavorites') }}</el-button>
       </template>
     </el-dialog>
   </div>

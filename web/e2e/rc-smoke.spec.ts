@@ -14,6 +14,18 @@ test('login renders branding, credentials and a live captcha challenge', async (
   await expect(page.getByRole('link', { name: /无需登录/ })).toBeVisible()
 })
 
+test('language selection persists across public authentication pages', async ({ page }) => {
+  await page.goto('/login')
+  await page.locator('.locale-switcher .el-select__wrapper').click()
+  await page.getByRole('option', { name: 'English' }).click()
+  await expect(page.getByRole('heading', { name: 'Sign in to your workspace' })).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en-US')
+
+  await page.goto('/activate')
+  await expect(page.getByRole('heading', { name: 'Activate student account' })).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en-US')
+})
+
 test('protected routes preserve the return target when redirecting to login', async ({ page }) => {
   await page.goto('/teaching-monitoring')
   await expect(page).toHaveURL(url =>

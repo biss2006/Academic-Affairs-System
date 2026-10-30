@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { ElMessageBox } from 'element-plus'
+import { translate } from '../i18n'
 
 let updatePromptVisible = false
 
@@ -16,11 +17,11 @@ async function promptToRefresh(registration: ServiceWorkerRegistration) {
   updatePromptVisible = true
   try {
     await ElMessageBox.confirm(
-      '已有新版本准备完成。刷新后将加载新版本，当前未保存的内容请先提交。',
-      '发现应用更新',
+      translate('updates.pwaMessage'),
+      translate('updates.pwaTitle'),
       {
-        confirmButtonText: '立即刷新',
-        cancelButtonText: '稍后',
+        confirmButtonText: translate('updates.refresh'),
+        cancelButtonText: translate('updates.later'),
         type: 'info',
       },
     )

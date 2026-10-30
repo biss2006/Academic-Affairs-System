@@ -1291,7 +1291,8 @@ button { cursor: pointer; }
 .schedule-signature div { aspect-ratio: 2.05; border-right: 1px solid rgba(255,255,255,.18); border-bottom: 1px solid rgba(255,255,255,.18); }
 .schedule-signature div.active { display: grid; place-items: center; color: white; background: rgba(50,193,173,.52); font-size: 10px; }
 .story-foot { margin: 20px 0 0; color: #9da9cc; font-size: 11px; letter-spacing: .08em; }
-.login-panel { display: grid; place-items: center; padding: 45px; }
+.login-panel { position: relative; display: grid; place-items: center; padding: 45px; }
+.login-locale-switcher { position: absolute; top: 22px; right: 24px; }
 .login-form { width: min(390px, 100%); }
 .form-intro { margin-bottom: 36px; }
 .form-intro span { color: var(--teal); font-size: 12px; font-weight: 700; }
@@ -1310,6 +1311,7 @@ button { cursor: pointer; }
 .sso-callback-page p { margin: 0; color: var(--muted); }
 .sso-binding-page { min-height: 100vh; display: grid; place-items: center; padding: 28px; background: radial-gradient(circle at top left, #e3f5f2, transparent 42%), #f4f7fa; }
 .sso-binding-card { width: min(470px, 100%); padding: 38px; border: 1px solid #e3e8ee; border-radius: 18px; background: #fff; box-shadow: 0 20px 55px rgba(35, 57, 78, .12); }
+.binding-locale-switcher { display: block; margin: -12px 0 18px auto; }
 .sso-binding-card .brand-mark { margin-bottom: 24px; }
 .sso-binding-card h1 { margin: 8px 0 12px; font-family: "STZhongsong", "Songti SC", serif; font-size: 28px; }
 .binding-description { margin: 0 0 26px; color: var(--muted); line-height: 1.75; }

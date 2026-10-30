@@ -2,6 +2,7 @@ import { App } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { CapacitorUpdater, type BundleInfo } from '@capgo/capacitor-updater'
 import { ElNotification } from 'element-plus'
+import { translate } from '../i18n'
 import http from '../api/http'
 
 interface AppUpdateCheckResponse {
@@ -87,11 +88,11 @@ async function checkForAppUpdate() {
     await CapacitorUpdater.next({ id: downloaded.id })
 
     ElNotification({
-      title: `新版本 ${data.version} 已就绪`,
+      title: translate('updates.readyTitle', { version: data.version }),
       message:
         (data.releaseNotes
-          ? `${data.releaseNotes} 点击此提示可立即启用。`
-          : '切换到后台或下次启动应用时将自动启用更新；点击此提示可立即启用。'),
+          ? translate('updates.releaseNotes', { notes: data.releaseNotes })
+          : translate('updates.readyMessage')),
       type: 'success',
       duration: 0,
       onClick: () => void applyDownloadedUpdate(downloaded),
@@ -116,11 +117,11 @@ async function applyDownloadedUpdate(bundle: BundleInfo) {
     // deliberate confirmation instead of interrupting unsaved form input.
     await import('element-plus').then(({ ElMessageBox }) =>
       ElMessageBox.confirm(
-        '将重新加载应用以启用已下载的新版本。未保存的内容请先提交。',
-        '启用更新',
+        translate('updates.applyMessage'),
+        translate('updates.applyTitle'),
         {
-          confirmButtonText: '立即启用',
-          cancelButtonText: '稍后',
+          confirmButtonText: translate('updates.applyNow'),
+          cancelButtonText: translate('updates.later'),
           type: 'info',
         },
       ),

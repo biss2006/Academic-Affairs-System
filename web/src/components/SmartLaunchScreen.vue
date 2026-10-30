@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Capacitor } from '@capacitor/core'
 import { useAuthStore } from '../stores/auth'
 import { getSmartGreeting } from '../utils/smartGreeting'
 import { branding } from '../config/branding'
 
 const auth = useAuthStore()
+const { t } = useI18n()
 const previewParams = import.meta.env.DEV
   ? new URLSearchParams(window.location.search)
   : null
@@ -59,7 +61,7 @@ onBeforeUnmount(() => {
         <h1>{{ greeting.title }}</h1>
         <small>{{ greeting.subtitle }}</small>
       </div>
-      <span class="smart-launch-skip">轻触跳过</span>
+      <span class="smart-launch-skip">{{ t('launch.skip') }}</span>
     </section>
   </Transition>
 </template>

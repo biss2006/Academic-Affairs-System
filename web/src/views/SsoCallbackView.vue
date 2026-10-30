@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { apiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
@@ -8,6 +9,7 @@ import { safeAuthRedirect } from '../utils/navigate'
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const { t } = useI18n()
 
 onMounted(async () => {
   const code = String(route.query.code ?? '')
@@ -29,7 +31,7 @@ onMounted(async () => {
 <template>
   <main class="sso-callback-page">
     <el-icon class="is-loading" :size="34"><Loading /></el-icon>
-    <h1>正在完成统一身份认证</h1>
-    <p>请稍候，不要关闭此页面。</p>
+    <h1>{{ t('auth.sso.completing') }}</h1>
+    <p>{{ t('auth.sso.completingHint') }}</p>
   </main>
 </template>

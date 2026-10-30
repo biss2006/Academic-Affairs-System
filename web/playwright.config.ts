@@ -17,6 +17,7 @@ export default defineConfig({
     : 'line',
   use: {
     baseURL,
+    locale: 'zh-CN',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',

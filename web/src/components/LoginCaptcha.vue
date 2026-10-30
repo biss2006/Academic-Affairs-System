@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import http from '../api/http'
 
 interface CaptchaChoice {
@@ -16,6 +17,7 @@ interface CaptchaChallenge {
 }
 
 const emit = defineEmits<{ change: [captchaId: string, captchaCode: string] }>()
+const { t } = useI18n()
 const captcha = ref<CaptchaChallenge | null>(null)
 const code = ref('')
 const loading = ref(false)
@@ -40,20 +42,20 @@ defineExpose({ refresh })
 </script>
 
 <template>
-  <section class="login-captcha" aria-label="验证码">
+  <section class="login-captcha" :aria-label="t('auth.captcha.label')">
     <div class="captcha-heading">
-      <span>验证码</span>
-      <button type="button" :disabled="loading" @click="refresh">换一张</button>
+      <span>{{ t('auth.captcha.label') }}</span>
+      <button type="button" :disabled="loading" @click="refresh">{{ t('auth.captcha.refresh') }}</button>
     </div>
     <div v-loading="loading" class="captcha-input">
       <template v-if="captcha?.type === 'TextImage' || captcha?.type === 'MathImage'">
-        <img v-if="captcha.imageData" :src="captcha.imageData" alt="验证码图片，点击可更换" @click="refresh" />
-        <el-input v-model="code" maxlength="8" autocomplete="off" placeholder="输入图中字符" />
+        <img v-if="captcha.imageData" :src="captcha.imageData" :alt="t('auth.captcha.imageAlt')" @click="refresh" />
+        <el-input v-model="code" maxlength="8" autocomplete="off" :placeholder="t('auth.captcha.placeholder')" />
       </template>
       <div v-else-if="captcha" class="captcha-question">
         <p>{{ captcha.prompt }}</p>
-        <img v-if="captcha.imageData" :src="captcha.imageData" alt="验证码图片，点击可更换" @click="refresh" />
-        <div v-if="captcha.type === 'Selection'" class="captcha-choices" role="group" aria-label="验证码选项">
+        <img v-if="captcha.imageData" :src="captcha.imageData" :alt="t('auth.captcha.imageAlt')" @click="refresh" />
+        <div v-if="captcha.type === 'Selection'" class="captcha-choices" role="group" :aria-label="t('auth.captcha.choices')">
           <el-button
             v-for="choice in captcha.choices ?? []"
             :key="choice.id"
@@ -64,7 +66,7 @@ defineExpose({ refresh })
           </el-button>
         </div>
         <el-button v-else type="primary" :plain="code !== 'CONFIRM'" @click="choose('CONFIRM')">
-          我确认是本人操作
+          {{ t('auth.captcha.confirm') }}
         </el-button>
       </div>
     </div>

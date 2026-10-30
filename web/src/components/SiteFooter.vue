@@ -2,10 +2,12 @@
 import { onMounted, ref } from 'vue'
 import http from '../api/http'
 import { branding } from '../config/branding'
+import { useI18n } from 'vue-i18n'
 
 const currentYear = new Date().getFullYear()
 const frontendVersion = __APP_VERSION__
 const backendVersion = ref<string>()
+const { t } = useI18n()
 
 onMounted(async () => {
   try {
@@ -18,13 +20,13 @@ onMounted(async () => {
 </script>
 
 <template>
-  <footer class="site-footer" aria-label="网站版权信息">
+  <footer class="site-footer" :aria-label="t('footer.aria')">
     <div class="site-footer-inner">
-      <p>© {{ currentYear }} {{ branding.shortName }} · 版权所有</p>
+      <p>{{ t('footer.copyright', { year: currentYear, name: branding.shortName }) }}</p>
       <div class="footer-meta">
         <span class="footer-note">{{ branding.tagline }}</span>
         <span class="footer-versions" aria-live="polite">
-          前端 v{{ frontendVersion }} · 后端 v{{ backendVersion ?? '—' }}
+          {{ t('footer.versions', { frontend: frontendVersion, backend: backendVersion ?? '—' }) }}
         </span>
       </div>
     </div>

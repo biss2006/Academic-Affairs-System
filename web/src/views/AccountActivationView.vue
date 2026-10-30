@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import http, { apiErrorMessage } from '../api/http'
 import { branding } from '../config/branding'
+import LocaleSwitcher from '../components/LocaleSwitcher.vue'
 
 const router = useRouter()
+const { t } = useI18n()
 const loading = ref(false)
 const submitting = ref(false)
 const colleges = ref<any[]>([])
@@ -58,7 +61,7 @@ function validate() {
     !form.grade ||
     !form.administrativeClassId
   ) {
-    ElMessage.warning('请完整填写学生身份信息。')
+    ElMessage.warning(t('auth.activation.incomplete'))
     return false
   }
   if (
@@ -68,11 +71,11 @@ function validate() {
     !/\d/.test(form.password) ||
     !/[^A-Za-z0-9]/.test(form.password)
   ) {
-    ElMessage.warning('密码至少 8 位，并同时包含大小写字母、数字和特殊字符。')
+    ElMessage.warning(t('auth.activation.passwordRule'))
     return false
   }
   if (form.password !== form.confirmPassword) {
-    ElMessage.warning('两次输入的密码不一致。')
+    ElMessage.warning(t('auth.activation.mismatch'))
     return false
   }
   return true
@@ -91,7 +94,7 @@ async function activate() {
       administrativeClassId: form.administrativeClassId,
       password: form.password,
     })
-    ElMessage.success('账号激活成功，请使用学号和新密码登录。')
+    ElMessage.success(t('auth.activation.success'))
     await router.replace({
       name: 'login',
       query: { userName: data.userName, activated: '1' },
@@ -122,34 +125,37 @@ onMounted(async () => {
   <main class="activation-page">
     <header class="activation-header">
       <router-link to="/login">{{ branding.shortName }}</router-link>
-      <router-link to="/timetable">班级课表查询</router-link>
+      <div class="activation-header-actions">
+        <LocaleSwitcher />
+        <router-link to="/timetable">{{ t('auth.activation.timetable') }}</router-link>
+      </div>
     </header>
 
     <section class="activation-card" v-loading="loading">
       <div class="activation-intro">
         <span>STUDENT ACCOUNT ACTIVATION</span>
-        <h1>学生账号自助激活</h1>
-        <p>请按学籍档案如实填写。全部信息匹配后，学号将成为登录账号。</p>
+        <h1>{{ t('auth.activation.title') }}</h1>
+        <p>{{ t('auth.activation.intro') }}</p>
       </div>
 
       <el-alert
         type="info"
         :closable="false"
-        title="每个学号只能激活一次。已激活或忘记密码的账号，请联系教务管理员处理。"
+        :title="t('auth.activation.notice')"
       />
 
       <el-form label-position="top" class="activation-form" @submit.prevent="activate">
         <div class="activation-grid">
-          <el-form-item label="姓名" required>
-            <el-input v-model="form.name" autocomplete="name" placeholder="与学籍档案一致" />
+          <el-form-item :label="t('auth.activation.name')" required>
+            <el-input v-model="form.name" autocomplete="name" :placeholder="t('auth.activation.matchingName')" />
           </el-form-item>
-          <el-form-item label="学号" required>
-            <el-input v-model="form.studentNumber" autocomplete="username" placeholder="完整学号" />
+          <el-form-item :label="t('auth.activation.studentNumber')" required>
+            <el-input v-model="form.studentNumber" autocomplete="username" :placeholder="t('auth.activation.fullNumber')" />
           </el-form-item>
         </div>
         <div class="activation-grid">
-          <el-form-item label="学院" required>
-            <el-select v-model="form.collegeId" filterable placeholder="选择学院">
+          <el-form-item :label="t('auth.activation.college')" required>
+            <el-select v-model="form.collegeId" filterable :placeholder="t('auth.activation.selectCollege')">
               <el-option
                 v-for="item in colleges"
                 :key="item.id"
@@ -158,12 +164,12 @@ onMounted(async () => {
               />
             </el-select>
           </el-form-item>
-          <el-form-item label="专业" required>
+          <el-form-item :label="t('auth.activation.major')" required>
             <el-select
               v-model="form.majorId"
               filterable
               :disabled="!form.collegeId"
-              placeholder="选择专业"
+              :placeholder="t('auth.activation.selectMajor')"
             >
               <el-option
                 v-for="item in availableMajors"
@@ -175,26 +181,26 @@ onMounted(async () => {
           </el-form-item>
         </div>
         <div class="activation-grid">
-          <el-form-item label="年级" required>
+          <el-form-item :label="t('auth.activation.grade')" required>
             <el-select
               v-model="form.grade"
               :disabled="!form.majorId"
-              placeholder="选择年级"
+              :placeholder="t('auth.activation.selectGrade')"
             >
               <el-option
                 v-for="grade in availableGrades"
                 :key="grade"
-                :label="`${grade} 级`"
+                :label="t('auth.activation.gradeOption', { grade })"
                 :value="grade"
               />
             </el-select>
           </el-form-item>
-          <el-form-item label="行政班" required>
+          <el-form-item :label="t('auth.activation.class')" required>
             <el-select
               v-model="form.administrativeClassId"
               filterable
               :disabled="!form.grade"
-              placeholder="选择行政班"
+              :placeholder="t('auth.activation.selectClass')"
             >
               <el-option
                 v-for="item in availableClasses"
@@ -206,7 +212,7 @@ onMounted(async () => {
           </el-form-item>
         </div>
         <div class="activation-grid">
-          <el-form-item label="设置密码" required>
+          <el-form-item :label="t('auth.activation.password')" required>
             <el-input
               v-model="form.password"
               type="password"
@@ -214,7 +220,7 @@ onMounted(async () => {
               autocomplete="new-password"
             />
           </el-form-item>
-          <el-form-item label="确认密码" required>
+          <el-form-item :label="t('auth.activation.confirmPassword')" required>
             <el-input
               v-model="form.confirmPassword"
               type="password"
@@ -224,7 +230,7 @@ onMounted(async () => {
             />
           </el-form-item>
         </div>
-        <p class="password-rule">至少 8 位，须包含大写字母、小写字母、数字和特殊字符。</p>
+        <p class="password-rule">{{ t('auth.activation.passwordRule') }}</p>
         <el-button
           class="activation-submit"
           type="primary"
@@ -232,13 +238,13 @@ onMounted(async () => {
           native-type="submit"
           :loading="submitting"
         >
-          核验信息并激活
+          {{ t('auth.activation.submit') }}
         </el-button>
       </el-form>
 
       <footer>
-        已有账号？
-        <router-link to="/login">返回登录</router-link>
+        {{ t('auth.activation.hasAccount') }}
+        <router-link to="/login">{{ t('auth.activation.back') }}</router-link>
       </footer>
     </section>
   </main>
@@ -249,6 +255,7 @@ onMounted(async () => {
 .activation-header { max-width: 920px; height: 68px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #d7e0e7; }
 .activation-header a { color: #17324d; font-weight: 700; text-decoration: none; }
 .activation-header a:last-child { color: #176b87; font-size: 13px; }
+.activation-header-actions { display: flex; align-items: center; gap: 16px; }
 .activation-card { max-width: 760px; margin: 44px auto 0; padding: 36px 42px; background: #fff; border: 1px solid #d7e0e7; box-shadow: 0 14px 32px rgba(23, 50, 77, .08); }
 .activation-intro { margin-bottom: 22px; }
 .activation-intro span { color: #176b87; font-size: 11px; font-weight: 750; letter-spacing: .12em; }

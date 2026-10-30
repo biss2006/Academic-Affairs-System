@@ -66,6 +66,7 @@ declare module 'vue' {
     ElTooltip: typeof import('element-plus/es')['ElTooltip']
     ElUpload: typeof import('element-plus/es')['ElUpload']
     GradeAppealPanel: typeof import('./components/GradeAppealPanel.vue')['default']
+    LocaleSwitcher: typeof import('./components/LocaleSwitcher.vue')['default']
     LoginCaptcha: typeof import('./components/LoginCaptcha.vue')['default']
     NativePlaceCascader: typeof import('./components/NativePlaceCascader.vue')['default']
     NotificationDeliverySettings: typeof import('./components/NotificationDeliverySettings.vue')['default']

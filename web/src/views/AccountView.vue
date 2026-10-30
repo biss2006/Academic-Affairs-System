@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import http, { apiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
 import { isNativeApp } from '../auth/session'
 import { beginNativeSsoLogin, openSsoLogin } from '../services/nativeAppLinks'
 import { createPasskey, isPasskeyCancellation, passkeysSupported } from '../services/passkeys'
+import { formatDate } from '../i18n/format'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const { t, te } = useI18n()
 const loading = ref(true)
 const actionLoading = ref(false)
 const totp = reactive({ enabled: false, setupUri: '', recoveryCodes: [] as string[] })
@@ -20,18 +23,14 @@ const passkey = reactive({
 })
 const sso = reactive({
   enabled: false,
-  providerDisplayName: '学校统一身份认证',
+  providerDisplayName: '',
   isBound: false,
   callbackUrl: '',
 })
 
-const ssoErrors: Record<string, string> = {
-  binding_intent_expired: '绑定请求已失效，请重新发起绑定。',
-  identity_already_bound: '该统一身份账号已经绑定其他平台账号。',
-  account_already_bound: '当前平台账号已经绑定其他统一身份账号。',
-  account_disabled: '当前平台账号已停用或锁定。',
-  account_link_failed: '统一身份账户绑定失败，请重新尝试。',
-  configuration_error: '统一身份认证回调地址配置不正确，请联系管理员。',
+function translatedCode(prefix: string, value: string) {
+  const key = `${prefix}.${value}`
+  return te(key) ? t(key) : value
 }
 
 async function loadAccount() {
@@ -57,14 +56,14 @@ async function loadAccount() {
 async function addPasskey() {
   try {
     const password = await ElMessageBox.prompt(
-      '请输入当前密码，确认由本人添加新的 Passkey。',
-      '添加 Passkey',
-      { inputType: 'password', inputValidator: value => Boolean(value) || '密码不能为空' },
+      t('auth.account.passkey.passwordPrompt'),
+      t('auth.account.passkey.addTitle'),
+      { inputType: 'password', inputValidator: value => Boolean(value) || t('auth.account.passwordRequired') },
     )
     const name = await ElMessageBox.prompt(
-      '请为这个 Passkey 设置便于识别的名称，例如“办公室电脑”或“手机”。',
-      '命名 Passkey',
-      { inputValue: '我的 Passkey', inputValidator: value => Boolean(value.trim()) || '名称不能为空' },
+      t('auth.account.passkey.namePrompt'),
+      t('auth.account.passkey.nameTitle'),
+      { inputValue: t('auth.account.passkey.defaultName'), inputValidator: value => Boolean(value.trim()) || t('auth.account.nameRequired') },
     )
     actionLoading.value = true
     const start = await http.post('/auth/passkeys/registration/options', {
@@ -76,7 +75,7 @@ async function addPasskey() {
       ceremonyId: start.data.ceremonyId,
       credential,
     })
-    ElMessage.success('Passkey 已添加。')
+    ElMessage.success(t('auth.account.passkey.added'))
     await loadAccount()
   } catch (error) {
     if (error !== 'cancel' && error !== 'close' && !isPasskeyCancellation(error))
@@ -88,9 +87,9 @@ async function addPasskey() {
 
 async function renamePasskey(item: any) {
   try {
-    const result = await ElMessageBox.prompt('请输入新的 Passkey 名称。', '重命名', {
+    const result = await ElMessageBox.prompt(t('auth.account.passkey.renamePrompt'), t('auth.account.passkey.renameTitle'), {
       inputValue: item.friendlyName,
-      inputValidator: value => Boolean(value.trim()) || '名称不能为空',
+      inputValidator: value => Boolean(value.trim()) || t('auth.account.nameRequired'),
     })
     await http.put(`/auth/passkeys/${item.id}`, { friendlyName: result.value.trim() })
     await loadAccount()
@@ -102,12 +101,12 @@ async function renamePasskey(item: any) {
 async function removePasskey(item: any) {
   try {
     const result = await ElMessageBox.prompt(
-      `删除“${item.friendlyName}”后，该设备将不能再使用此 Passkey 登录。请输入当前密码确认。`,
-      '删除 Passkey',
-      { inputType: 'password', type: 'warning', inputValidator: value => Boolean(value) || '密码不能为空' },
+      t('auth.account.passkey.deletePrompt', { name: item.friendlyName }),
+      t('auth.account.passkey.deleteTitle'),
+      { inputType: 'password', type: 'warning', inputValidator: value => Boolean(value) || t('auth.account.passwordRequired') },
     )
     await http.delete(`/auth/passkeys/${item.id}`, { data: { currentPassword: result.value } })
-    ElMessage.success('Passkey 已删除。')
+    ElMessage.success(t('auth.account.passkey.deleted'))
     await loadAccount()
   } catch (error) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
@@ -116,15 +115,15 @@ async function removePasskey(item: any) {
 
 async function setupTotp() {
   try {
-    const result = await ElMessageBox.prompt('请输入当前密码以开始绑定认证器应用。', '启用动态验证码', { inputType: 'password', inputValidator: value => Boolean(value) || '密码不能为空' })
+    const result = await ElMessageBox.prompt(t('auth.account.totp.setupPrompt'), t('auth.account.totp.setupTitle'), { inputType: 'password', inputValidator: value => Boolean(value) || t('auth.account.passwordRequired') })
     actionLoading.value = true
     const { data } = await http.post('/auth/security/totp/setup', { currentPassword: result.value })
     totp.setupUri = String(data.otpauthUri)
-    const confirm = await ElMessageBox.prompt(`请在认证器应用中手动添加以下密钥，随后输入 6 位验证码：\n${data.secret}`, '确认动态验证码', { inputValidator: value => Boolean(value) || '验证码不能为空' })
+    const confirm = await ElMessageBox.prompt(t('auth.account.totp.confirmPrompt', { secret: data.secret }), t('auth.account.totp.confirmTitle'), { inputValidator: value => Boolean(value) || t('auth.account.codeRequired') })
     const enabled = await http.post('/auth/security/totp/enable', { code: confirm.value })
     totp.enabled = true
     totp.recoveryCodes = enabled.data.recoveryCodes
-    ElMessage.success('动态验证码已启用，请立即保存恢复码。')
+    ElMessage.success(t('auth.account.totp.enabledMessage'))
   } catch (error) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
   } finally { actionLoading.value = false }
@@ -132,11 +131,11 @@ async function setupTotp() {
 
 async function disableTotp() {
   try {
-    const result = await ElMessageBox.prompt('请输入当前密码以关闭动态验证码。', '关闭动态验证码', { inputType: 'password', type: 'warning', inputValidator: value => Boolean(value) || '密码不能为空' })
+    const result = await ElMessageBox.prompt(t('auth.account.totp.disablePrompt'), t('auth.account.totp.disable'), { inputType: 'password', type: 'warning', inputValidator: value => Boolean(value) || t('auth.account.passwordRequired') })
     actionLoading.value = true
     await http.post('/auth/security/totp/disable', { currentPassword: result.value })
     totp.enabled = false
-    ElMessage.success('动态验证码已关闭。')
+    ElMessage.success(t('auth.account.totp.disabledMessage'))
   } catch (error) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
   } finally { actionLoading.value = false }
@@ -159,20 +158,20 @@ async function startBinding() {
 async function unbind() {
   try {
     const result = await ElMessageBox.prompt(
-      '解绑后将不能再使用当前统一身份账号登录。请输入教务系统密码确认。',
-      '解除统一身份绑定',
+      t('auth.account.sso.unbindPrompt'),
+      t('auth.account.sso.unbindTitle'),
       {
         inputType: 'password',
-        inputPlaceholder: '请输入教务系统密码',
-        inputValidator: (value) => Boolean(value) || '密码不能为空',
-        confirmButtonText: '确认解绑',
-        cancelButtonText: '取消',
+        inputPlaceholder: t('auth.account.sso.passwordPlaceholder'),
+        inputValidator: (value) => Boolean(value) || t('auth.account.passwordRequired'),
+        confirmButtonText: t('auth.account.sso.confirmUnbind'),
+        cancelButtonText: t('auth.account.cancel'),
         type: 'warning',
       },
     )
     actionLoading.value = true
     await http.post('/auth/sso/unbind', { password: result.value })
-    ElMessage.success('统一身份账户已解绑。')
+    ElMessage.success(t('auth.account.sso.unboundMessage'))
     await loadAccount()
   } catch (error) {
     if (error === 'cancel' || error === 'close') return
@@ -185,7 +184,8 @@ async function unbind() {
 onMounted(async () => {
   const ssoError = String(route.query.ssoError ?? '')
   if (ssoError) {
-    ElMessage.error(ssoErrors[ssoError] ?? '统一身份账户绑定失败，请重新尝试。')
+    const key = `auth.account.ssoErrors.${ssoError}`
+    ElMessage.error(t(te(key) ? key : 'auth.account.ssoErrors.unknown'))
     await router.replace('/account')
   }
   await loadAccount()
@@ -197,78 +197,78 @@ onMounted(async () => {
     <header class="account-heading">
       <div>
         <span class="eyebrow">ACCOUNT &amp; SECURITY</span>
-        <h1>个人账户</h1>
-        <p>管理您的登录身份与单点登录绑定。</p>
+        <h1>{{ t('auth.account.title') }}</h1>
+        <p>{{ t('auth.account.description') }}</p>
       </div>
-      <div class="account-avatar">{{ auth.user?.displayName?.slice(0, 1) ?? '用' }}</div>
+      <div class="account-avatar">{{ auth.user?.displayName?.slice(0, 1) ?? t('auth.account.avatarFallback') }}</div>
     </header>
 
     <div class="account-grid">
       <article class="account-card identity-card">
         <div class="card-title">
           <div>
-            <span>基本信息</span>
+            <span>{{ t('auth.account.basicInfo') }}</span>
             <h2>{{ auth.user?.displayName }}</h2>
           </div>
-          <el-tag type="success" effect="light">账号已启用</el-tag>
+          <el-tag type="success" effect="light">{{ t('auth.account.enabled') }}</el-tag>
         </div>
         <dl>
           <div>
-            <dt>登录账号</dt>
+            <dt>{{ t('auth.account.username') }}</dt>
             <dd>{{ auth.user?.userName }}</dd>
           </div>
           <div>
-            <dt>系统角色</dt>
+            <dt>{{ t('auth.account.roles') }}</dt>
             <dd class="role-list">
-              <el-tag v-for="role in auth.user?.roles" :key="role" effect="plain">{{ role }}</el-tag>
+              <el-tag v-for="role in auth.user?.roles" :key="role" effect="plain">{{ translatedCode('auth.account.role', role) }}</el-tag>
             </dd>
           </div>
           <div>
-            <dt>数据范围</dt>
-            <dd>{{ auth.user?.effectiveDataScope }}</dd>
+            <dt>{{ t('auth.account.dataScope') }}</dt>
+            <dd>{{ translatedCode('auth.account.scope', auth.user?.effectiveDataScope ?? '') }}</dd>
           </div>
         </dl>
       </article>
 
       <article class="account-card sso-card">
-        <div class="card-title"><div><span>动态验证码</span><h2>认证器应用</h2></div><el-tag :type="totp.enabled ? 'success' : 'info'">{{ totp.enabled ? '已启用' : '未启用' }}</el-tag></div>
-        <p class="sso-description">使用 Microsoft Authenticator、Google Authenticator 等应用生成登录验证码。启用后，密码登录需完成二次验证。</p>
-        <el-button v-if="!totp.enabled" type="primary" :loading="actionLoading" @click="setupTotp">启用动态验证码</el-button>
-        <el-button v-else type="danger" plain :loading="actionLoading" @click="disableTotp">关闭动态验证码</el-button>
-        <el-alert v-if="totp.recoveryCodes.length" title="请立即保存恢复码，每个恢复码只能使用一次。" type="warning" :closable="false" show-icon><template #default><code>{{ totp.recoveryCodes.join('  ') }}</code></template></el-alert>
+        <div class="card-title"><div><span>{{ t('auth.account.totp.label') }}</span><h2>{{ t('auth.account.totp.title') }}</h2></div><el-tag :type="totp.enabled ? 'success' : 'info'">{{ t(totp.enabled ? 'auth.account.statusEnabled' : 'auth.account.statusDisabled') }}</el-tag></div>
+        <p class="sso-description">{{ t('auth.account.totp.description') }}</p>
+        <el-button v-if="!totp.enabled" type="primary" :loading="actionLoading" @click="setupTotp">{{ t('auth.account.totp.enable') }}</el-button>
+        <el-button v-else type="danger" plain :loading="actionLoading" @click="disableTotp">{{ t('auth.account.totp.disable') }}</el-button>
+        <el-alert v-if="totp.recoveryCodes.length" :title="t('auth.account.totp.recovery')" type="warning" :closable="false" show-icon><template #default><code>{{ totp.recoveryCodes.join('  ') }}</code></template></el-alert>
       </article>
 
       <article v-loading="loading" class="account-card sso-card passkey-card">
-        <div class="card-title"><div><span>无密码登录</span><h2>Passkey</h2></div><el-tag :type="passkey.enabled ? 'success' : 'warning'">{{ passkey.enabled ? '已启用' : '站点未配置' }}</el-tag></div>
-        <p class="sso-description">使用设备锁屏、指纹或安全密钥完成抗钓鱼登录。密码、动态验证码和统一身份认证仍可作为恢复入口。</p>
-        <el-alert v-if="passkey.enabled && !passkey.supported" type="warning" :closable="false" title="当前浏览器或连接环境不支持 Passkey，请使用支持 WebAuthn 的 HTTPS 浏览器。" />
+        <div class="card-title"><div><span>{{ t('auth.account.passkey.label') }}</span><h2>Passkey</h2></div><el-tag :type="passkey.enabled ? 'success' : 'warning'">{{ t(passkey.enabled ? 'auth.account.statusEnabled' : 'auth.account.notConfigured') }}</el-tag></div>
+        <p class="sso-description">{{ t('auth.account.passkey.description') }}</p>
+        <el-alert v-if="passkey.enabled && !passkey.supported" type="warning" :closable="false" :title="t('auth.account.passkey.unsupported')" />
         <div v-if="passkey.items.length" class="passkey-list">
           <div v-for="item in passkey.items" :key="item.id">
-            <span><b>{{ item.friendlyName }}</b><small>添加于 {{ new Date(item.createdAt).toLocaleDateString('zh-CN') }}<template v-if="item.lastUsedAt"> · 最近使用 {{ new Date(item.lastUsedAt).toLocaleDateString('zh-CN') }}</template></small></span>
-            <span><el-button link @click="renamePasskey(item)">重命名</el-button><el-button link type="danger" @click="removePasskey(item)">删除</el-button></span>
+            <span><b>{{ item.friendlyName }}</b><small>{{ t('auth.account.passkey.addedAt', { date: formatDate(item.createdAt) }) }}<template v-if="item.lastUsedAt"> · {{ t('auth.account.passkey.lastUsed', { date: formatDate(item.lastUsedAt) }) }}</template></small></span>
+            <span><el-button link @click="renamePasskey(item)">{{ t('auth.account.passkey.rename') }}</el-button><el-button link type="danger" @click="removePasskey(item)">{{ t('auth.account.passkey.delete') }}</el-button></span>
           </div>
         </div>
-        <el-button v-if="passkey.enabled && passkey.supported" type="primary" :loading="actionLoading" @click="addPasskey">添加 Passkey</el-button>
+        <el-button v-if="passkey.enabled && passkey.supported" type="primary" :loading="actionLoading" @click="addPasskey">{{ t('auth.account.passkey.add') }}</el-button>
       </article>
 
       <article v-loading="loading" class="account-card sso-card">
         <div class="card-title">
           <div>
-            <span>单点登录</span>
-            <h2>{{ sso.providerDisplayName }}</h2>
+            <span>{{ t('auth.account.sso.label') }}</span>
+            <h2>{{ sso.providerDisplayName || t('auth.sso.defaultProvider') }}</h2>
           </div>
-          <el-tag v-if="sso.isBound" type="success">已绑定</el-tag>
-          <el-tag v-else-if="sso.enabled" type="info">未绑定</el-tag>
-          <el-tag v-else type="warning">未启用</el-tag>
+          <el-tag v-if="sso.isBound" type="success">{{ t('auth.account.bound') }}</el-tag>
+          <el-tag v-else-if="sso.enabled" type="info">{{ t('auth.account.unbound') }}</el-tag>
+          <el-tag v-else type="warning">{{ t('auth.account.statusDisabled') }}</el-tag>
         </div>
 
         <p v-if="sso.isBound" class="sso-description">
-          当前平台账号已经关联统一身份认证。您可以直接通过 Keycloak 登录。
+          {{ t('auth.account.sso.boundDescription') }}
         </p>
         <p v-else-if="sso.enabled" class="sso-description">
-          绑定后，即使统一身份用户名与平台账号不同，也可以直接登录当前账号。
+          {{ t('auth.account.sso.unboundDescription') }}
         </p>
-        <p v-else class="sso-description">管理员尚未启用统一身份认证。</p>
+        <p v-else class="sso-description">{{ t('auth.account.sso.disabledDescription') }}</p>
 
         <el-button
           v-if="sso.enabled && !sso.isBound"
@@ -276,7 +276,7 @@ onMounted(async () => {
           :loading="actionLoading"
           @click="startBinding"
         >
-          绑定统一身份账户
+          {{ t('auth.account.sso.bind') }}
         </el-button>
         <el-button
           v-else-if="sso.isBound"
@@ -285,12 +285,12 @@ onMounted(async () => {
           :loading="actionLoading"
           @click="unbind"
         >
-          解除绑定
+          {{ t('auth.account.sso.unbind') }}
         </el-button>
 
         <details v-if="sso.enabled && sso.callbackUrl" class="callback-details">
-          <summary>管理员配置参考</summary>
-          <p>Keycloak Valid redirect URI 必须与下列地址完全一致：</p>
+          <summary>{{ t('auth.account.sso.adminReference') }}</summary>
+          <p>{{ t('auth.account.sso.redirectHint') }}</p>
           <code>{{ sso.callbackUrl }}</code>
         </details>
       </article>

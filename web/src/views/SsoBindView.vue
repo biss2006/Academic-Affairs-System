@@ -1,31 +1,34 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import http, { apiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
 import { safeAuthRedirect } from '../utils/navigate'
+import LocaleSwitcher from '../components/LocaleSwitcher.vue'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const { t } = useI18n()
 const loading = ref(false)
 const checking = ref(true)
 const binding = reactive({
-  providerDisplayName: '学校统一身份认证',
+  providerDisplayName: '',
   externalUserName: '',
 })
 const form = reactive({ userName: '', password: '' })
 
 async function submit() {
   if (!form.userName.trim() || !form.password) {
-    ElMessage.warning('请填写现有平台账号和密码。')
+    ElMessage.warning(t('auth.sso.required'))
     return
   }
 
   loading.value = true
   try {
     await auth.bindSso(String(route.query.code ?? ''), form.userName, form.password)
-    ElMessage.success('账户绑定成功。')
+    ElMessage.success(t('auth.sso.success'))
     await router.replace(safeAuthRedirect(route.query.redirect))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -57,24 +60,25 @@ onMounted(async () => {
 <template>
   <main class="sso-binding-page">
     <section v-loading="checking" class="sso-binding-card">
+      <LocaleSwitcher class="binding-locale-switcher" />
       <div class="brand-mark" aria-hidden="true">
         <span v-for="index in 9" :key="index" />
       </div>
-      <span class="eyebrow">首次使用统一身份认证</span>
-      <h1>绑定现有平台账号</h1>
+      <span class="eyebrow">{{ t('auth.sso.firstUse') }}</span>
+      <h1>{{ t('auth.sso.bindTitle') }}</h1>
       <p class="binding-description">
-        已通过{{ binding.providerDisplayName }}验证
-        <strong v-if="binding.externalUserName">{{ binding.externalUserName }}</strong>。
-        请输入一次现有平台账号和密码，今后即可直接使用单点登录。
+        {{ t('auth.sso.verified', { provider: binding.providerDisplayName || t('auth.sso.defaultProvider') }) }}
+        <strong v-if="binding.externalUserName">{{ binding.externalUserName }}</strong>{{ t('auth.sso.sentenceEnd') }}
+        {{ t('auth.sso.bindHint') }}
       </p>
 
       <form @submit.prevent="submit">
         <label>
-          <span>平台账号</span>
+          <span>{{ t('auth.sso.account') }}</span>
           <el-input v-model="form.userName" size="large" autocomplete="username" />
         </label>
         <label>
-          <span>平台密码</span>
+          <span>{{ t('auth.sso.password') }}</span>
           <el-input
             v-model="form.password"
             size="large"
@@ -92,14 +96,14 @@ onMounted(async () => {
           :loading="loading"
           :disabled="checking"
         >
-          确认绑定并登录
+          {{ t('auth.sso.bindSubmit') }}
         </el-button>
       </form>
 
       <p class="binding-security-note">
-        绑定只建立登录关联，不会修改您的角色、学院或人员档案。
+        {{ t('auth.sso.securityNote') }}
       </p>
-      <router-link to="/login">取消并返回登录页</router-link>
+      <router-link to="/login">{{ t('auth.sso.cancel') }}</router-link>
     </section>
   </main>
 </template>

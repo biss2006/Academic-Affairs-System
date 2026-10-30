@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { apiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
@@ -10,10 +11,12 @@ import { safeAuthRedirect } from '../utils/navigate'
 import LoginCaptcha from '../components/LoginCaptcha.vue'
 import { branding } from '../config/branding'
 import { isPasskeyCancellation, passkeysSupported } from '../services/passkeys'
+import LocaleSwitcher from '../components/LocaleSwitcher.vue'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const { t, te } = useI18n()
 const loading = ref(false)
 const twoFactorTicket = ref('')
 const captchaId = ref('')
@@ -22,7 +25,8 @@ const captcha = ref<{ refresh: () => Promise<void> } | null>(null)
 const ssoLoading = ref(false)
 const passkeyLoading = ref(false)
 const passkey = reactive({ enabled: false, supported: passkeysSupported() })
-const sso = reactive({ enabled: false, displayName: '学校统一身份认证' })
+const sso = reactive({ enabled: false, displayName: '' })
+const ssoDisplayName = computed(() => sso.displayName || t('auth.sso.defaultProvider'))
 const form = reactive({
   userName: String(route.query.userName ?? ''),
   password: '',
@@ -87,19 +91,12 @@ async function submitPasskey() {
   }
 }
 
-const ssoErrors: Record<string, string> = {
-  authentication_failed: '统一身份认证未完成，请重新尝试。',
-  missing_subject: 'Keycloak 未返回用户唯一标识，请联系管理员检查客户端映射。',
-  account_disabled: '平台账号已停用或锁定，请联系管理员。',
-  account_link_failed: '统一身份账号绑定失败，请联系管理员。',
-  account_update_failed: '登录状态更新失败，请稍后重试。',
-  binding_expired: '账户绑定请求已失效，请重新使用统一身份认证登录。',
-  configuration_error: '统一身份认证回调地址配置不正确，请联系管理员。',
-}
-
 onMounted(async () => {
   const ssoError = String(route.query.ssoError ?? '')
-  if (ssoError) ElMessage.error(ssoErrors[ssoError] ?? '统一身份认证失败，请重新尝试。')
+  if (ssoError) {
+    const key = `auth.ssoErrors.${ssoError}`
+    ElMessage.error(t(te(key) ? key : 'auth.ssoErrors.unknown'))
+  }
   try {
     const passkeyResult = await http.get('/auth/passkeys/settings')
     passkey.enabled = Boolean(passkeyResult.data.enabled)
@@ -126,29 +123,30 @@ onMounted(async () => {
       </div>
       <div class="story-copy">
         <span class="eyebrow">{{ branding.productName }}</span>
-        <h1>让每一项校园事务，<br />都有清晰的来处与去向。</h1>
-        <p>连接教学运行、学业发展与校园生活，为师生提供一体化服务。</p>
+        <h1>{{ t('auth.login.storyTitleLine1') }}<br />{{ t('auth.login.storyTitleLine2') }}</h1>
+        <p>{{ t('auth.login.storyDescription') }}</p>
       </div>
       <div class="schedule-signature" aria-hidden="true">
         <div v-for="item in 20" :key="item" :class="{ active: [3, 8, 9, 14, 18].includes(item) }">
-          <span v-if="[3, 8, 9, 14, 18].includes(item)">教学</span>
+          <span v-if="[3, 8, 9, 14, 18].includes(item)">{{ t('auth.login.scheduleLabel') }}</span>
         </div>
       </div>
     </section>
 
     <section class="login-panel">
+      <LocaleSwitcher class="public-locale-switcher login-locale-switcher" />
       <form v-if="!twoFactorTicket" class="login-form" @submit.prevent="submit">
         <div class="form-intro">
-          <span>欢迎回来</span>
-          <h2>登录教务工作台</h2>
-          <p>学生使用学号、教师使用工号登录；管理人员使用学校分配的账号。</p>
+          <span>{{ t('auth.login.welcome') }}</span>
+          <h2>{{ t('auth.login.title') }}</h2>
+          <p>{{ t('auth.login.hint') }}</p>
         </div>
         <label>
-          <span>账号</span>
+          <span>{{ t('auth.login.username') }}</span>
           <el-input v-model="form.userName" size="large" autocomplete="username" />
         </label>
         <label>
-          <span>密码</span>
+          <span>{{ t('auth.login.password') }}</span>
           <el-input
             v-model="form.password"
             size="large"
@@ -170,9 +168,9 @@ onMounted(async () => {
           :loading="loading"
           :disabled="!captchaId || !captchaCode"
         >
-          进入工作台
+          {{ t('auth.login.submit') }}
         </el-button>
-        <div v-if="passkey.enabled && passkey.supported" class="login-divider"><span>或</span></div>
+        <div v-if="passkey.enabled && passkey.supported" class="login-divider"><span>{{ t('auth.login.or') }}</span></div>
         <el-button
           v-if="passkey.enabled && passkey.supported"
           class="sso-login-submit"
@@ -180,9 +178,9 @@ onMounted(async () => {
           :loading="passkeyLoading"
           @click="submitPasskey"
         >
-          使用 Passkey 登录
+          {{ t('auth.login.passkey') }}
         </el-button>
-        <div v-if="sso.enabled" class="login-divider"><span>或</span></div>
+        <div v-if="sso.enabled" class="login-divider"><span>{{ t('auth.login.or') }}</span></div>
         <el-button
           v-if="sso.enabled"
           class="sso-login-submit"
@@ -191,19 +189,19 @@ onMounted(async () => {
           :disabled="!captchaId || !captchaCode"
           @click="startSso"
         >
-          使用{{ sso.displayName }}登录
+          {{ t('auth.login.sso', { provider: ssoDisplayName }) }}
         </el-button>
-        <router-link class="public-timetable-link" to="/timetable">无需登录，查询班级课表 →</router-link>
-        <router-link class="account-activation-link" to="/activate">学生首次登录？自助激活账号 →</router-link>
+        <router-link class="public-timetable-link" to="/timetable">{{ t('auth.login.publicTimetable') }}</router-link>
+        <router-link class="account-activation-link" to="/activate">{{ t('auth.login.activate') }}</router-link>
       </form>
       <form v-else class="login-form" @submit.prevent="submitTotp">
         <div class="form-intro">
-          <span>二次验证</span><h2>输入验证码</h2>
-          <p>请输入认证器应用中的 6 位验证码，也可以使用恢复码。</p>
+          <span>{{ t('auth.login.twoFactor') }}</span><h2>{{ t('auth.login.verificationTitle') }}</h2>
+          <p>{{ t('auth.login.verificationHint') }}</p>
         </div>
-        <label><span>验证码</span><el-input v-model="form.totpCode" size="large" inputmode="numeric" autocomplete="one-time-code" /></label>
-        <el-button class="login-submit" type="primary" size="large" native-type="submit" :loading="loading">验证并登录</el-button>
-        <el-button text @click="twoFactorTicket = ''">返回密码登录</el-button>
+        <label><span>{{ t('auth.login.verificationCode') }}</span><el-input v-model="form.totpCode" size="large" inputmode="numeric" autocomplete="one-time-code" /></label>
+        <el-button class="login-submit" type="primary" size="large" native-type="submit" :loading="loading">{{ t('auth.login.verify') }}</el-button>
+        <el-button text @click="twoFactorTicket = ''">{{ t('auth.login.back') }}</el-button>
       </form>
     </section>
   </main>
