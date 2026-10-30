@@ -1,4 +1,5 @@
 using Jiaowu.Api.Controllers;
+using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -31,6 +32,37 @@ public sealed class GradeAppealsControllerTests
             new CreateGradeAppealRequest(fixture.Record.Id, "再次提交同一门课程成绩异议说明"),
             CancellationToken.None);
         Assert.IsType<ConflictObjectResult>(duplicate);
+    }
+
+    [Fact]
+    public async Task Review_list_orders_and_pages_before_projecting_items()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var earlier = new GradeAppeal
+        {
+            GradeRecordId = fixture.Record.Id,
+            StudentId = fixture.Student.Id,
+            Reason = "较早提交的成绩异议说明",
+            SubmittedAt = DateTime.UtcNow.AddHours(-1)
+        };
+        var latest = new GradeAppeal
+        {
+            GradeRecordId = fixture.Record.Id,
+            StudentId = fixture.Student.Id,
+            Reason = "最新提交的成绩异议说明",
+            SubmittedAt = DateTime.UtcNow
+        };
+        fixture.Db.GradeAppeals.AddRange(earlier, latest);
+        await fixture.Db.SaveChangesAsync();
+
+        var result = await fixture.ManagerController().GetForReview(
+            keyword: "CS101", page: 1, pageSize: 1,
+            cancellationToken: CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var page = Assert.IsType<PagedResult<GradeAppealListItem>>(ok.Value);
+        Assert.Equal(2, page.Total);
+        Assert.Equal(latest.Id, Assert.Single(page.Items).Id);
     }
 
     [Fact]
@@ -112,6 +144,10 @@ public sealed class GradeAppealsControllerTests
 
         public GradeAppealsController TeacherController() => new(Db,
             Scope(TeacherUser.Id, DataScope.Self, SystemRoles.Teacher),
+            Options.Create(new GradeAppealOptions { WindowDays = 14 }));
+
+        public GradeAppealsController ManagerController() => new(Db,
+            ManagerScope,
             Options.Create(new GradeAppealOptions { WindowDays = 14 }));
 
         public static async Task<Fixture> CreateAsync()

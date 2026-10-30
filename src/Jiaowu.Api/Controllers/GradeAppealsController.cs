@@ -30,8 +30,9 @@ public sealed class GradeAppealsController(
     {
         var studentId = await CurrentStudentIdAsync(cancellationToken);
         if (!studentId.HasValue) return ConflictProblem("当前账号未关联有效学生档案。");
-        return Ok(await Project(db.GradeAppeals.AsNoTracking().Where(x => x.StudentId == studentId))
-            .OrderByDescending(x => x.SubmittedAt)
+        return Ok(await Project(db.GradeAppeals.AsNoTracking()
+            .Where(x => x.StudentId == studentId)
+            .OrderByDescending(x => x.SubmittedAt))
             .ToListAsync(cancellationToken));
     }
 
@@ -55,10 +56,10 @@ public sealed class GradeAppealsController(
                 x.GradeRecord!.GradeSheet!.TeachingTask!.Course!.Code.Contains(keyword) ||
                 x.GradeRecord.GradeSheet.TeachingTask.Course.Name.Contains(keyword));
         var total = await query.CountAsync(cancellationToken);
-        var items = await Project(query)
+        var items = await Project(query
             .OrderByDescending(x => x.SubmittedAt)
             .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+            .Take(pageSize))
             .ToListAsync(cancellationToken);
         return Ok(new PagedResult<GradeAppealListItem>(items, total, page, pageSize));
     }
