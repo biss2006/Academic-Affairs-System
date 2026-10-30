@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Errors.ConstraintConflict.Title" xml:space="preserve"><value>数据约束冲突</value></data>
+  <data name="Errors.ConstraintConflict.Detail" xml:space="preserve"><value>编码可能已存在，或该数据正在被其他业务引用。</value></data>
+  <data name="Errors.Unhandled.Title" xml:space="preserve"><value>服务器处理请求时发生错误</value></data>
+  <data name="Errors.Unhandled.Detail" xml:space="preserve"><value>请稍后重试，并联系系统管理员查看日志。</value></data>
+</root>

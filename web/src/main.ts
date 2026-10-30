@@ -13,10 +13,12 @@ import { initializePwa } from './services/pwa'
 import { initializeNativeAppLinks } from './services/nativeAppLinks'
 import { goLogin, setRouter } from './utils/navigate'
 import { initializeAuthSession } from './auth/session'
+import { i18n } from './i18n'
 
 const app = createApp(App)
 app.use(createPinia())
 app.use(router)
+app.use(i18n)
 setRouter(router)
 window.addEventListener('mingxu-session-expired', () => {
   goLogin()

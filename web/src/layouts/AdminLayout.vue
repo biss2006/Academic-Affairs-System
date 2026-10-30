@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { Bell, Operation } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
@@ -7,6 +8,23 @@ import http, { apiErrorMessage } from '../api/http'
 import { branding } from '../config/branding'
 import { useAuthStore } from '../stores/auth'
 import { usePluginStore } from '../stores/plugins'
+import {
+  currentLocale,
+  setLocale,
+  supportedLocales,
+  type AppLocale,
+} from '../i18n'
+
+const { t } = useI18n()
+
+const localeOptions = computed(() => supportedLocales.map((value) => ({
+  value,
+  label: value === 'zh-CN' ? t('locale.zhCN') : t('locale.enUS'),
+})))
+
+function changeLocale(value: AppLocale) {
+  setLocale(value)
+}
 
 const unreadNotifCount = ref(0)
 
@@ -669,7 +687,7 @@ onMounted(() => {
         <button
           class="menu-toggle mobile-only"
           type="button"
-          aria-label="打开导航菜单"
+          :aria-label="t('shell.openNavigation')"
           @click="mobileMenu = true"
         >
           <el-icon><Operation /></el-icon>
@@ -706,20 +724,34 @@ onMounted(() => {
 
         <div class="user-block">
           <el-badge :value="unreadNotifCount" :hidden="!unreadNotifCount" :max="99">
-            <el-button :icon="Bell" circle text @click="router.push('/notifications')" title="消息中心" />
+            <el-button :icon="Bell" circle text @click="router.push('/notifications')" :title="t('shell.notifications')" />
           </el-badge>
           <div class="avatar">{{ auth.user?.displayName?.slice(0, 1) ?? '管' }}</div>
           <div class="user-copy">
             <b>{{ auth.user?.displayName ?? '系统管理员' }}</b>
             <span>{{ auth.user?.roles?.[0] ?? '教务人员' }}</span>
           </div>
-          <el-button class="desktop-account-action" text @click="openFavoritesDialog">管理常用</el-button>
-          <el-button class="desktop-account-action" text @click="router.push('/account')">个人账户</el-button>
-          <el-button class="desktop-account-action" text @click="signOut">退出</el-button>
+          <el-select
+            :model-value="currentLocale"
+            class="locale-select desktop-locale-select"
+            size="small"
+            :aria-label="t('locale.label')"
+            @update:model-value="changeLocale"
+          >
+            <el-option
+              v-for="option in localeOptions"
+              :key="option.value"
+              :label="option.label"
+              :value="option.value"
+            />
+          </el-select>
+          <el-button class="desktop-account-action" text @click="openFavoritesDialog">{{ t('shell.manageFavorites') }}</el-button>
+          <el-button class="desktop-account-action" text @click="router.push('/account')">{{ t('shell.account') }}</el-button>
+          <el-button class="desktop-account-action" text @click="signOut">{{ t('shell.signOut') }}</el-button>
         </div>
       </div>
 
-      <nav class="desktop-navigation desktop-only" aria-label="主导航">
+      <nav class="desktop-navigation desktop-only" :aria-label="t('shell.mainNavigation')">
         <el-menu
           mode="horizontal"
           menu-trigger="hover"
@@ -777,11 +809,11 @@ onMounted(() => {
             <small>{{ branding.tagline }}</small>
           </div>
         </div>
-        <button type="button" aria-label="关闭导航菜单" @click="mobileMenu = false">×</button>
+        <button type="button" :aria-label="t('shell.closeNavigation')" @click="mobileMenu = false">×</button>
       </div>
 
       <div class="term-stamp">
-        <span>当前工作区</span>
+        <span>{{ t('shell.currentWorkspace') }}</span>
         <b>{{ workspaceLabel }}</b>
       </div>
 
@@ -823,16 +855,32 @@ onMounted(() => {
       </el-menu>
 
       <div class="mobile-account-actions">
+        <div class="mobile-locale-control">
+          <span>{{ t('locale.label') }}</span>
+          <el-select
+            :model-value="currentLocale"
+            class="locale-select"
+            size="small"
+            @update:model-value="changeLocale"
+          >
+            <el-option
+              v-for="option in localeOptions"
+              :key="option.value"
+              :label="option.label"
+              :value="option.value"
+            />
+          </el-select>
+        </div>
         <button type="button" @click="openFavoritesDialog(); mobileMenu = false">
-          <span>管理常用</span>
-          <small>收藏与调整常用功能顺序</small>
+          <span>{{ t('shell.manageFavorites') }}</span>
+          <small>{{ t('shell.favoritesHint') }}</small>
         </button>
         <button type="button" @click="router.push('/account'); mobileMenu = false">
-          <span>个人账户</span>
-          <small>{{ auth.user?.displayName ?? '当前用户' }}</small>
+          <span>{{ t('shell.account') }}</span>
+          <small>{{ auth.user?.displayName ?? t('shell.currentUser') }}</small>
         </button>
         <button type="button" class="mobile-sign-out" @click="signOut">
-          退出登录
+          {{ t('shell.signOutFull') }}
         </button>
       </div>
 

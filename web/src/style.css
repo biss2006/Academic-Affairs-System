@@ -58,6 +58,11 @@ button { cursor: pointer; }
 .workspace-context span { color: #aeb9d8; font-size: 10px; letter-spacing: .08em; }
 .workspace-context b { font-size: 14px; font-weight: 550; letter-spacing: .04em; }
 .user-block { margin-left: auto; display: flex; align-items: center; gap: 11px; }
+.locale-select { width: 116px; }
+.desktop-locale-select { margin-left: 2px; }
+.topbar .locale-select .el-select__wrapper { background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
+.topbar .locale-select .el-select__selected-item,
+.topbar .locale-select .el-select__caret { color: #eef2ff; }
 .avatar { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; color: #123b3e; background: #59d3c1; font-weight: 750; }
 .user-copy b, .user-copy span { display: block; }
 .user-copy b { color: white; font-size: 13px; }
@@ -125,6 +130,8 @@ button { cursor: pointer; }
   justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,.1);
 }
 .mobile-account-actions { margin: auto 20px calc(18px + var(--safe-area-bottom)); padding-top: 14px; display: grid; gap: 8px; border-top: 1px solid rgba(255,255,255,.12); }
+.mobile-locale-control { min-height: 46px; padding: 8px 13px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid rgba(255,255,255,.13); border-radius: 7px; color: #eef2ff; background: rgba(255,255,255,.06); }
+.mobile-locale-control > span { font-size: 13px; font-weight: 650; }
 .mobile-account-actions button { min-height: 46px; padding: 10px 13px; display: flex; align-items: center; justify-content: space-between; border: 1px solid rgba(255,255,255,.13); border-radius: 7px; color: #eef2ff; background: rgba(255,255,255,.06); text-align: left; }
 .mobile-account-actions button:hover { background: rgba(255,255,255,.12); }
 .mobile-account-actions button span { font-size: 13px; font-weight: 650; }

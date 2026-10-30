@@ -66,7 +66,6 @@ export default defineConfig(({ mode }) => {
           display: 'standalone',
           start_url: '/',
           scope: '/',
-          lang: 'zh-CN',
           icons: [
             {
               src: 'favicon.svg',
