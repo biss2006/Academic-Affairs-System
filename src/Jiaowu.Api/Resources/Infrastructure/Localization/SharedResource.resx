@@ -8,4 +8,77 @@
   <data name="Errors.ConstraintConflict.Detail" xml:space="preserve"><value>编码可能已存在，或该数据正在被其他业务引用。</value></data>
   <data name="Errors.Unhandled.Title" xml:space="preserve"><value>服务器处理请求时发生错误</value></data>
   <data name="Errors.Unhandled.Detail" xml:space="preserve"><value>请稍后重试，并联系系统管理员查看日志。</value></data>
+  <data name="Dashboard.Greeting.Title" xml:space="preserve"><value>{0}，{1}</value></data>
+  <data name="Dashboard.Greeting.Morning" xml:space="preserve"><value>早上好</value></data>
+  <data name="Dashboard.Greeting.Noon" xml:space="preserve"><value>中午好</value></data>
+  <data name="Dashboard.Greeting.Afternoon" xml:space="preserve"><value>下午好</value></data>
+  <data name="Dashboard.Greeting.Evening" xml:space="preserve"><value>晚上好</value></data>
+  <data name="Dashboard.Unit.Courses" xml:space="preserve"><value>{0} 门</value></data>
+  <data name="Dashboard.Unit.Credits" xml:space="preserve"><value>共 {0:0.#} 学分</value></data>
+  <data name="Dashboard.Unit.Classes" xml:space="preserve"><value>{0} 个</value></data>
+  <data name="Dashboard.Unit.Hours" xml:space="preserve"><value>预计 {0} 学时</value></data>
+  <data name="Dashboard.Unit.Sheets" xml:space="preserve"><value>{0} 张</value></data>
+  <data name="Dashboard.Unit.Items" xml:space="preserve"><value>{0} 项</value></data>
+  <data name="Dashboard.Student.Label" xml:space="preserve"><value>学习节奏</value></data>
+  <data name="Dashboard.Student.Unbound.Subtitle" xml:space="preserve"><value>绑定学籍后，将为你生成课程与成绩学习概览。</value></data>
+  <data name="Dashboard.Student.Unbound.Narrative" xml:space="preserve"><value>关联学生档案后，可从课程安排、成绩和考试中生成学习状态摘要。</value></data>
+  <data name="Dashboard.Student.Subtitle.Failed" xml:space="preserve"><value>已发布成绩中有 {0} 门课程需要重点关注，建议优先查看课程反馈。</value></data>
+  <data name="Dashboard.Student.Subtitle.Active" xml:space="preserve"><value>本学期已有 {0} 门课程、{1:0.#} 学分进入你的学习安排。</value></data>
+  <data name="Dashboard.Student.Subtitle.Empty" xml:space="preserve"><value>本学期暂未发现为你安排或确认选课的课程，可先查看培养方案和选课安排。</value></data>
+  <data name="Dashboard.Student.Narrative.Empty" xml:space="preserve"><value>你的当前学习安排尚未形成：系统还没有找到行政班已安排课程或已确认选课。</value></data>
+  <data name="Dashboard.Student.Narrative.Failed" xml:space="preserve"><value>本学期已形成 {0} 门课程安排，其中 {1} 个教学班来自行政班安排；已发布成绩中有 {2} 门需要重点关注。</value></data>
+  <data name="Dashboard.Student.Narrative.Published" xml:space="preserve"><value>本学期有 {0} 门课程进入学习安排，已发布 {1} 门成绩，当前没有不及格记录。</value></data>
+  <data name="Dashboard.Student.Narrative.Pending" xml:space="preserve"><value>本学期有 {0} 门课程进入学习安排，包含 {1} 个行政班教学班和 {2} 个自主选课教学班，成绩发布后会在这里更新。</value></data>
+  <data name="Dashboard.Student.Insight.Courses" xml:space="preserve"><value>本学期课程</value></data>
+  <data name="Dashboard.Student.Insight.Published" xml:space="preserve"><value>已发布成绩</value></data>
+  <data name="Dashboard.Student.Insight.Attention" xml:space="preserve"><value>重点关注</value></data>
+  <data name="Dashboard.Student.Average" xml:space="preserve"><value>平均分 {0:0.0}</value></data>
+  <data name="Dashboard.Student.AwaitingGrades" xml:space="preserve"><value>等待成绩发布</value></data>
+  <data name="Dashboard.Student.Attention.Required" xml:space="preserve"><value>建议尽早安排复习与答疑</value></data>
+  <data name="Dashboard.Student.Attention.None" xml:space="preserve"><value>当前无不及格记录</value></data>
+  <data name="Dashboard.Teacher.Label" xml:space="preserve"><value>教学节奏</value></data>
+  <data name="Dashboard.Teacher.Unbound.Subtitle" xml:space="preserve"><value>绑定教师档案后，将为你生成本学期教学负荷概览。</value></data>
+  <data name="Dashboard.Teacher.Unbound.Narrative" xml:space="preserve"><value>关联教师档案后，可从教学班、授课学时和成绩进度生成今日工作摘要。</value></data>
+  <data name="Dashboard.Teacher.Subtitle.Pending" xml:space="preserve"><value>有 {0} 张成绩登记册尚待提交，完成后可进入审核流程。</value></data>
+  <data name="Dashboard.Teacher.Subtitle.Active" xml:space="preserve"><value>本学期承担 {0} 个教学班，预计授课 {1} 学时。</value></data>
+  <data name="Dashboard.Teacher.Subtitle.Empty" xml:space="preserve"><value>本学期暂未分配教学班，请留意教学任务安排。</value></data>
+  <data name="Dashboard.Teacher.Narrative.Pending" xml:space="preserve"><value>你本学期承担 {0} 个教学班，预计授课 {1} 学时；有 {2} 张成绩登记册等待提交。</value></data>
+  <data name="Dashboard.Teacher.Narrative.Clear" xml:space="preserve"><value>你本学期承担 {0} 个教学班，预计授课 {1} 学时，目前没有待提交的成绩登记册。</value></data>
+  <data name="Dashboard.Teacher.Insight.Classes" xml:space="preserve"><value>教学班</value></data>
+  <data name="Dashboard.Teacher.Insight.Pending" xml:space="preserve"><value>待提交成绩</value></data>
+  <data name="Dashboard.Teacher.Insight.Review" xml:space="preserve"><value>审核中成绩</value></data>
+  <data name="Dashboard.Teacher.Pending.Required" xml:space="preserve"><value>请在截止日前完成登记</value></data>
+  <data name="Dashboard.Teacher.Pending.None" xml:space="preserve"><value>当前无需提交</value></data>
+  <data name="Dashboard.Teacher.Review.Pending" xml:space="preserve"><value>等待审核结果</value></data>
+  <data name="Dashboard.Teacher.Review.None" xml:space="preserve"><value>暂无审核中登记册</value></data>
+  <data name="Dashboard.Manager.Label" xml:space="preserve"><value>运行态势</value></data>
+  <data name="Dashboard.Manager.Subtitle.Pending" xml:space="preserve"><value>当前有 {0} 项待办需要跟进，优先处理时效性审核事项。</value></data>
+  <data name="Dashboard.Manager.Subtitle.Active" xml:space="preserve"><value>本学期 {0} 个教学班正在运行，当前没有积压待办。</value></data>
+  <data name="Dashboard.Manager.Subtitle.Empty" xml:space="preserve"><value>当前学期运行数据已就绪，可从教学任务开始推进。</value></data>
+  <data name="Dashboard.Manager.Narrative.Pending" xml:space="preserve"><value>当前教学运行覆盖 {0} 个教学班，其中 {1} 个已进入课表；{2} 项待办正等待处理。</value></data>
+  <data name="Dashboard.Manager.Narrative.Clear" xml:space="preserve"><value>当前教学运行覆盖 {0} 个教学班，其中 {1} 个已进入课表，暂未发现需要你处理的积压事项。</value></data>
+  <data name="Dashboard.Manager.Insight.Pending" xml:space="preserve"><value>当前待办</value></data>
+  <data name="Dashboard.Manager.Insight.Classes" xml:space="preserve"><value>本学期教学班</value></data>
+  <data name="Dashboard.Manager.Insight.Scheduled" xml:space="preserve"><value>已进入课表</value></data>
+  <data name="Dashboard.Manager.Pending.Required" xml:space="preserve"><value>优先处理可操作事项</value></data>
+  <data name="Dashboard.Manager.Pending.None" xml:space="preserve"><value>暂无积压</value></data>
+  <data name="Dashboard.Manager.Scale" xml:space="preserve"><value>教学运行规模</value></data>
+  <data name="Dashboard.Manager.Coverage" xml:space="preserve"><value>覆盖 {0}% 教学班</value></data>
+  <data name="Dashboard.Manager.AwaitingTasks" xml:space="preserve"><value>等待教学任务发布</value></data>
+  <data name="Dashboard.Audience.AllSchool" xml:space="preserve"><value>全校</value></data>
+  <data name="Dashboard.Audience.ThisCollege" xml:space="preserve"><value>本学院</value></data>
+  <data name="Dashboard.Audience.ManagedClasses" xml:space="preserve"><value>所辖班级</value></data>
+  <data name="Dashboard.Audience.PersonalTeaching" xml:space="preserve"><value>个人教学</value></data>
+  <data name="Dashboard.Audience.System.Title" xml:space="preserve"><value>全域教务工作台</value></data>
+  <data name="Dashboard.Audience.System.Description" xml:space="preserve"><value>统筹基础数据、教学运行与系统治理</value></data>
+  <data name="Dashboard.Audience.School.Title" xml:space="preserve"><value>校级教务工作台</value></data>
+  <data name="Dashboard.Audience.School.Description" xml:space="preserve"><value>聚焦跨学院教学运行与校级审核</value></data>
+  <data name="Dashboard.Audience.College.Title" xml:space="preserve"><value>学院教务工作台</value></data>
+  <data name="Dashboard.Audience.College.Description" xml:space="preserve"><value>聚焦本学院教学准备、过程审核与成绩归档</value></data>
+  <data name="Dashboard.Audience.Leadership.Title" xml:space="preserve"><value>教学运行观察台</value></data>
+  <data name="Dashboard.Audience.Leadership.Description" xml:space="preserve"><value>查看全校教学运行与质量数据</value></data>
+  <data name="Dashboard.Audience.Counselor.Title" xml:space="preserve"><value>班级工作台</value></data>
+  <data name="Dashboard.Audience.Counselor.Description" xml:space="preserve"><value>处理学生过程管理与学业支持</value></data>
+  <data name="Dashboard.Audience.Teaching.Title" xml:space="preserve"><value>教学工作台</value></data>
+  <data name="Dashboard.Audience.Teaching.Description" xml:space="preserve"><value>查看课程运行并进入日常教学工作</value></data>
 </root>

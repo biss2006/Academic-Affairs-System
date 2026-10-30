@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { DataAnalysis, Refresh } from '@element-plus/icons-vue'
 import * as echarts from 'echarts/core'
 import { LineChart } from 'echarts/charts'
@@ -10,6 +11,7 @@ import http, { apiErrorMessage } from '../api/http'
 echarts.use([AriaComponent, CanvasRenderer, GridComponent, LegendComponent, LineChart, TooltipComponent])
 
 const loading = ref(false)
+const { locale, t } = useI18n()
 const overview = ref<any | null>(null)
 const trendElement = ref<HTMLElement>()
 let trendChart: echarts.ECharts | undefined
@@ -18,9 +20,9 @@ const metricRows = () => {
   const metrics = overview.value?.metrics
   if (!metrics) return []
   return [
-    { key: 'gpa', label: 'GPA', hint: '绩点按课程学分加权', metric: metrics.gpa },
-    { key: 'weighted', label: '加权平均成绩', hint: '课程总评按课程学分加权', metric: metrics.weightedAverageScore },
-    { key: 'average', label: '平均成绩', hint: '已发布课程总评的算术平均', metric: metrics.averageScore },
+    { key: 'gpa', label: 'GPA', hint: t('academicOverview.metric.gpaHint'), metric: metrics.gpa },
+    { key: 'weighted', label: t('academicOverview.metric.weighted'), hint: t('academicOverview.metric.weightedHint'), metric: metrics.weightedAverageScore },
+    { key: 'average', label: t('academicOverview.metric.average'), hint: t('academicOverview.metric.averageHint'), metric: metrics.averageScore },
   ]
 }
 
@@ -30,7 +32,7 @@ function value(metric: any) {
 
 function rank(rank: any) {
   if (!rank?.peerCount) return '—'
-  return rank.rank == null ? `暂未形成排名（${rank.peerCount} 人）` : `${rank.rank} / ${rank.peerCount}`
+  return rank.rank == null ? t('academicOverview.rankPending', { count: rank.peerCount }) : `${rank.rank} / ${rank.peerCount}`
 }
 
 function drawTrend() {
@@ -44,7 +46,7 @@ function drawTrend() {
     aria: { enabled: true },
     color: ['#315a9b', '#25816e', '#d07a28'],
     grid: { top: 56, right: 54, bottom: 58, left: 54, containLabel: true },
-    legend: { top: 12, data: ['GPA', '加权平均成绩', '平均成绩'] },
+    legend: { top: 12, data: ['GPA', t('academicOverview.metric.weighted'), t('academicOverview.metric.average')] },
     tooltip: {
       trigger: 'axis',
       valueFormatter: (value: number | string) => value == null ? '—' : Number(value).toFixed(2),
@@ -58,12 +60,12 @@ function drawTrend() {
     },
     yAxis: [
       { type: 'value', name: 'GPA', min: 0, max: 4, interval: 1 },
-      { type: 'value', name: '成绩', min: 0, max: 100, interval: 20 },
+      { type: 'value', name: t('academicOverview.scoreAxis'), min: 0, max: 100, interval: 20 },
     ],
     series: [
       { name: 'GPA', type: 'line', yAxisIndex: 0, smooth: true, connectNulls: false, data: trend.map((item: any) => item.gpa), symbolSize: 8 },
-      { name: '加权平均成绩', type: 'line', yAxisIndex: 1, smooth: true, connectNulls: false, data: trend.map((item: any) => item.weightedAverageScore), symbolSize: 8 },
-      { name: '平均成绩', type: 'line', yAxisIndex: 1, smooth: true, connectNulls: false, data: trend.map((item: any) => item.averageScore), symbolSize: 8 },
+      { name: t('academicOverview.metric.weighted'), type: 'line', yAxisIndex: 1, smooth: true, connectNulls: false, data: trend.map((item: any) => item.weightedAverageScore), symbolSize: 8 },
+      { name: t('academicOverview.metric.average'), type: 'line', yAxisIndex: 1, smooth: true, connectNulls: false, data: trend.map((item: any) => item.averageScore), symbolSize: 8 },
     ],
   })
 }
@@ -82,6 +84,10 @@ async function load() {
 }
 
 onMounted(load)
+watch(locale, async () => {
+  await nextTick()
+  drawTrend()
+})
 onMounted(() => window.addEventListener('resize', resizeTrend))
 onBeforeUnmount(() => {
   window.removeEventListener('resize', resizeTrend)
@@ -98,40 +104,40 @@ function resizeTrend() {
     <section class="page-intro">
       <div>
         <span class="section-kicker">ACADEMIC PERFORMANCE</span>
-        <h2>学业成绩总览</h2>
-        <p>汇总所有已正式发布课程的 GPA、加权平均成绩与平均成绩，并显示当前行政班、专业和学院的排名。</p>
+        <h2>{{ t('academicOverview.title') }}</h2>
+        <p>{{ t('academicOverview.description') }}</p>
       </div>
-      <el-button :icon="Refresh" @click="load">刷新</el-button>
+      <el-button :icon="Refresh" @click="load">{{ t('common.refresh') }}</el-button>
     </section>
 
     <section class="overview-note">
       <el-icon><DataAnalysis /></el-icon>
-      <span v-if="overview?.isRefreshing">成绩已发布，学业统计将在管理员设置的定时刷新后更新；完成后点击“刷新”即可查看。</span>
-      <span v-else>本页面按全部学期统计；“本学期成绩”请在学业成绩中查询。排名仅比较至少具备该项有效成绩的学生，并列学生使用相同名次。</span>
+      <span v-if="overview?.isRefreshing">{{ t('academicOverview.refreshing') }}</span>
+      <span v-else>{{ t('academicOverview.note') }}</span>
     </section>
 
     <section class="overview-card">
       <header>
         <div>
           <span>ALL PUBLISHED COURSES</span>
-          <h3>已纳入统计 {{ overview?.courseCount ?? 0 }} 门课程</h3>
+          <h3>{{ t('academicOverview.courseCount', { count: overview?.courseCount ?? 0 }) }}</h3>
         </div>
-        <small>仅纳入已发布成绩单；未完成或未发布成绩不会影响统计。</small>
+        <small>{{ t('academicOverview.publishedOnly') }}</small>
       </header>
-      <el-table :data="metricRows()" class="overview-table" empty-text="暂无可统计的已发布成绩">
-        <el-table-column label="统计指标" min-width="210">
+      <el-table :data="metricRows()" class="overview-table" :empty-text="t('academicOverview.empty')">
+        <el-table-column :label="t('academicOverview.columns.metric')" min-width="210">
           <template #default="{ row }"><strong>{{ row.label }}</strong><small>{{ row.hint }}</small></template>
         </el-table-column>
-        <el-table-column label="我的成绩" min-width="140" align="center">
+        <el-table-column :label="t('academicOverview.columns.score')" min-width="140" align="center">
           <template #default="{ row }"><b class="metric-value">{{ value(row.metric) }}</b></template>
         </el-table-column>
-        <el-table-column label="班级排名" min-width="145" align="center">
+        <el-table-column :label="t('academicOverview.columns.classRank')" min-width="145" align="center">
           <template #default="{ row }">{{ rank(row.metric.classRank) }}</template>
         </el-table-column>
-        <el-table-column label="专业排名" min-width="145" align="center">
+        <el-table-column :label="t('academicOverview.columns.majorRank')" min-width="145" align="center">
           <template #default="{ row }">{{ rank(row.metric.majorRank) }}</template>
         </el-table-column>
-        <el-table-column label="学院排名" min-width="145" align="center">
+        <el-table-column :label="t('academicOverview.columns.collegeRank')" min-width="145" align="center">
           <template #default="{ row }">{{ rank(row.metric.collegeRank) }}</template>
         </el-table-column>
       </el-table>
@@ -141,12 +147,12 @@ function resizeTrend() {
       <header>
         <div>
           <span>TERM-BY-TERM TREND</span>
-          <h3>各学期学业成绩变化</h3>
+          <h3>{{ t('academicOverview.trendTitle') }}</h3>
         </div>
-        <small>GPA 使用左轴（0–4），两项成绩使用右轴（0–100）。</small>
+        <small>{{ t('academicOverview.trendHint') }}</small>
       </header>
       <div v-if="overview?.termTrend?.length" ref="trendElement" class="term-trend-chart" />
-      <el-empty v-else description="暂无可绘制趋势的已发布成绩" />
+      <el-empty v-else :description="t('academicOverview.trendEmpty')" />
     </section>
   </div>
 </template>

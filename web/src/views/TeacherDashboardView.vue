@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ArrowRight, Calendar, DocumentChecked, Reading } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 import http from '../api/http'
@@ -8,11 +9,12 @@ import AcademicCalendarReminder from '../components/AcademicCalendarReminder.vue
 interface Greeting { title: string; subtitle: string; narrative: string; label: string; insights: Array<{ label: string; value: string; hint: string; tone: string }> }
 interface Sheet { id: string; courseName: string; taskName: string; classNames: string[]; sheet?: { status: string; studentCount: number; completedCount: number } }
 const router = useRouter()
+const { t } = useI18n()
 const greeting = ref<Greeting | null>(null)
 const sheets = ref<Sheet[]>([])
 const loading = ref(true)
 const failed = ref(false)
-const statusLabel: Record<string, string> = { Draft: '待登记', Returned: '已退回', Submitted: '审核中', Approved: '已审核', Published: '已发布' }
+const statusLabel = (status?: string) => t(`dashboard.teacher.status.${status ?? 'Draft'}`)
 const progress = (sheet?: Sheet['sheet']) => sheet?.studentCount ? Math.round(sheet.completedCount / sheet.studentCount * 100) : 0
 const pendingSheets = computed(() => sheets.value.filter(x => x.sheet?.status === 'Draft' || x.sheet?.status === 'Returned'))
 async function load() {
@@ -30,22 +32,22 @@ onMounted(load)
 <template>
   <div v-loading="loading" class="teacher-cockpit">
     <AcademicCalendarReminder />
-    <el-result v-if="failed" icon="warning" title="教学驾驶舱加载失败" sub-title="请检查服务连接后重新加载。"><template #extra><el-button type="primary" @click="load">重新加载</el-button></template></el-result>
+    <el-result v-if="failed" icon="warning" :title="t('dashboard.teacher.loadFailed')" :sub-title="t('dashboard.teacher.loadFailedHint')"><template #extra><el-button type="primary" @click="load">{{ t('common.reload') }}</el-button></template></el-result>
     <template v-else-if="greeting">
       <section class="cockpit-hero">
-        <span>教学工作台</span><h2>{{ greeting.title }}</h2><p>{{ greeting.subtitle }}</p><small>{{ greeting.narrative }}</small>
+        <span>{{ t('dashboard.teacher.workspace') }}</span><h2>{{ greeting.title }}</h2><p>{{ greeting.subtitle }}</p><small>{{ greeting.narrative }}</small>
       </section>
       <section class="cockpit-metrics"><article v-for="item in greeting.insights" :key="item.label" :class="item.tone"><span>{{ item.label }}</span><strong>{{ item.value }}</strong><small>{{ item.hint }}</small></article></section>
       <section class="cockpit-grid">
         <article class="cockpit-panel">
-          <header><div><span><el-icon><DocumentChecked /></el-icon> GRADE PROGRESS</span><h3>成绩登记进度</h3></div><button @click="router.push('/grades')">成绩管理 <el-icon><ArrowRight /></el-icon></button></header>
-          <div v-if="pendingSheets.length" class="sheet-list"><button v-for="item in pendingSheets.slice(0, 5)" :key="item.id" @click="router.push('/grades')"><div><b>{{ item.courseName }}</b><small>{{ item.classNames.join('、') || item.taskName }} · {{ statusLabel[item.sheet?.status ?? ''] ?? '待登记' }}</small></div><strong>{{ progress(item.sheet) }}%</strong></button></div>
-          <div v-else class="cockpit-empty"><el-icon><DocumentChecked /></el-icon><b>当前没有待提交成绩</b><span>成绩登记册会在这里按优先级显示。</span></div>
+          <header><div><span><el-icon><DocumentChecked /></el-icon> GRADE PROGRESS</span><h3>{{ t('dashboard.teacher.gradeProgress') }}</h3></div><button @click="router.push('/grades')">{{ t('dashboard.teacher.gradeManagement') }} <el-icon><ArrowRight /></el-icon></button></header>
+          <div v-if="pendingSheets.length" class="sheet-list"><button v-for="item in pendingSheets.slice(0, 5)" :key="item.id" @click="router.push('/grades')"><div><b>{{ item.courseName }}</b><small>{{ item.classNames.join(t('common.listSeparator')) || item.taskName }} · {{ statusLabel(item.sheet?.status) }}</small></div><strong>{{ progress(item.sheet) }}%</strong></button></div>
+          <div v-else class="cockpit-empty"><el-icon><DocumentChecked /></el-icon><b>{{ t('dashboard.teacher.noPendingGrades') }}</b><span>{{ t('dashboard.teacher.noPendingGradesHint') }}</span></div>
         </article>
         <article class="cockpit-panel">
-          <header><div><span><el-icon><Reading /></el-icon> TEACHING CLASSES</span><h3>本学期教学班</h3></div><button @click="router.push('/teaching-tasks')">教学任务 <el-icon><ArrowRight /></el-icon></button></header>
-          <div v-if="sheets.length" class="class-list"><button v-for="item in sheets.slice(0, 5)" :key="item.id" @click="router.push('/grades')"><b>{{ item.courseName }}</b><span>{{ item.classNames.join('、') || item.taskName }}</span><small>{{ item.sheet ? `${item.sheet.studentCount} 人 · 已完成 ${item.sheet.completedCount} 人` : '尚未建立成绩登记册' }}</small></button></div>
-          <div v-else class="cockpit-empty"><el-icon><Calendar /></el-icon><b>本学期暂未分配教学班</b><span>教学任务发布后会自动汇总到这里。</span></div>
+          <header><div><span><el-icon><Reading /></el-icon> TEACHING CLASSES</span><h3>{{ t('dashboard.teacher.termClasses') }}</h3></div><button @click="router.push('/teaching-tasks')">{{ t('dashboard.teacher.teachingTasks') }} <el-icon><ArrowRight /></el-icon></button></header>
+          <div v-if="sheets.length" class="class-list"><button v-for="item in sheets.slice(0, 5)" :key="item.id" @click="router.push('/grades')"><b>{{ item.courseName }}</b><span>{{ item.classNames.join(t('common.listSeparator')) || item.taskName }}</span><small>{{ item.sheet ? t('dashboard.teacher.classProgress', { students: item.sheet.studentCount, completed: item.sheet.completedCount }) : t('dashboard.teacher.noGradeSheet') }}</small></button></div>
+          <div v-else class="cockpit-empty"><el-icon><Calendar /></el-icon><b>{{ t('dashboard.teacher.noClasses') }}</b><span>{{ t('dashboard.teacher.noClassesHint') }}</span></div>
         </article>
       </section>
     </template>

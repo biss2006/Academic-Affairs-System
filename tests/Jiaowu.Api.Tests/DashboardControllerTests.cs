@@ -2,10 +2,14 @@ using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
+using System.Globalization;
+using System.Resources;
 
 namespace Jiaowu.Api.Tests;
 
@@ -20,7 +24,8 @@ public sealed class DashboardControllerTests
             new TestDataScope(
                 database.FirstCollegeId,
                 DataScope.College,
-                SystemRoles.CollegeAdmin));
+                SystemRoles.CollegeAdmin),
+            new TestStringLocalizer());
 
         var result = await controller.Get(CancellationToken.None);
 
@@ -44,7 +49,8 @@ public sealed class DashboardControllerTests
             new TestDataScope(
                 null,
                 DataScope.All,
-                SystemRoles.AcademicAdmin));
+                SystemRoles.AcademicAdmin),
+            new TestStringLocalizer());
 
         var result = await controller.Get(CancellationToken.None);
 
@@ -257,5 +263,27 @@ public sealed class DashboardControllerTests
             collegeId,
             dataScope,
             new HashSet<string> { role });
+    }
+
+    private sealed class TestStringLocalizer : IStringLocalizer<SharedResource>
+    {
+        private static readonly ResourceManager Resources = new(
+            "Jiaowu.Api.Resources.Infrastructure.Localization.SharedResource",
+            typeof(SharedResource).Assembly);
+
+        public LocalizedString this[string name] => Create(name, []);
+
+        public LocalizedString this[string name, params object[] arguments] => Create(name, arguments);
+
+        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) => [];
+
+        private static LocalizedString Create(string name, object[] arguments)
+        {
+            var template = Resources.GetString(name, CultureInfo.CurrentUICulture) ?? name;
+            var value = arguments.Length == 0
+                ? template
+                : string.Format(CultureInfo.CurrentCulture, template, arguments);
+            return new LocalizedString(name, value, resourceNotFound: template == name);
+        }
     }
 }

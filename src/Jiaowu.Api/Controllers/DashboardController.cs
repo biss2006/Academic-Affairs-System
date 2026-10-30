@@ -1,10 +1,12 @@
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 
 namespace Jiaowu.Api.Controllers;
 
@@ -13,8 +15,11 @@ namespace Jiaowu.Api.Controllers;
 [Route("api/dashboard")]
 public sealed class DashboardController(
     AppDbContext db,
-    ICurrentUserDataScope currentUserDataScope) : ControllerBase
+    ICurrentUserDataScope currentUserDataScope,
+    IStringLocalizer<SharedResource> localizer) : ControllerBase
 {
+    private string L(string key, params object[] arguments) => localizer[key, arguments].Value;
+
     [HttpGet]
     public async Task<ActionResult<DashboardResponse>> Get(
         CancellationToken cancellationToken)
@@ -163,8 +168,10 @@ public sealed class DashboardController(
         DashboardPending? pending,
         CancellationToken cancellationToken)
     {
-        var name = string.IsNullOrWhiteSpace(scope.DisplayName) ? "" : $"{scope.DisplayName}，";
         var greeting = GetTimeGreeting();
+        var greetingTitle = string.IsNullOrWhiteSpace(scope.DisplayName)
+            ? greeting
+            : L("Dashboard.Greeting.Title", scope.DisplayName, greeting);
         var isManager = scope.IsInRole(SystemRoles.SuperAdmin) ||
                         scope.IsInRole(SystemRoles.AcademicAdmin) ||
                         scope.IsInRole(SystemRoles.CollegeAdmin) ||
@@ -178,7 +185,7 @@ public sealed class DashboardController(
                 .Select(x => (Guid?)x.Id)
                 .FirstOrDefaultAsync(cancellationToken);
             if (!studentId.HasValue)
-                return new DashboardGreeting("Student", $"{name}{greeting}", "绑定学籍后，将为你生成课程与成绩学习概览。", "学习节奏", "关联学生档案后，可从课程安排、成绩和考试中生成学习状态摘要。", []);
+                return new DashboardGreeting("Student", greetingTitle, L("Dashboard.Student.Unbound.Subtitle"), L("Dashboard.Student.Label"), L("Dashboard.Student.Unbound.Narrative"), []);
 
             var student = await db.Students.AsNoTracking()
                 .Where(x => x.Id == studentId.Value)
@@ -226,22 +233,22 @@ public sealed class DashboardController(
                 cancellationToken);
 
             var subtitle = failed > 0
-                ? $"已发布成绩中有 {failed} 门课程需要重点关注，建议优先查看课程反馈。"
+                ? L("Dashboard.Student.Subtitle.Failed", failed)
                 : courseCount > 0
-                    ? $"本学期已有 {courseCount} 门课程、{courseCredits:0.#} 学分进入你的学习安排。"
-                    : "本学期暂未发现为你安排或确认选课的课程，可先查看培养方案和选课安排。";
+                    ? L("Dashboard.Student.Subtitle.Active", courseCount, courseCredits)
+                    : L("Dashboard.Student.Subtitle.Empty");
             var narrative = courseCount == 0
-                ? "你的当前学习安排尚未形成：系统还没有找到行政班已安排课程或已确认选课。"
+                ? L("Dashboard.Student.Narrative.Empty")
                 : failed > 0
-                    ? $"本学期已形成 {courseCount} 门课程安排，其中 {classAssignedCount} 个教学班来自行政班安排；已发布成绩中有 {failed} 门需要重点关注。"
+                    ? L("Dashboard.Student.Narrative.Failed", courseCount, classAssignedCount, failed)
                     : gradeCount > 0
-                        ? $"本学期有 {courseCount} 门课程进入学习安排，已发布 {gradeCount} 门成绩，当前没有不及格记录。"
-                        : $"本学期有 {courseCount} 门课程进入学习安排，包含 {classAssignedCount} 个行政班教学班和 {selfSelectedCount} 个自主选课教学班，成绩发布后会在这里更新。";
-            return new DashboardGreeting("Student", $"{name}{greeting}", subtitle, "学习节奏", narrative,
+                        ? L("Dashboard.Student.Narrative.Published", courseCount, gradeCount)
+                        : L("Dashboard.Student.Narrative.Pending", courseCount, classAssignedCount, selfSelectedCount);
+            return new DashboardGreeting("Student", greetingTitle, subtitle, L("Dashboard.Student.Label"), narrative,
             [
-                new DashboardGreetingInsight("本学期课程", $"{courseCount} 门", $"共 {courseCredits:0.#} 学分", "calm"),
-                new DashboardGreetingInsight("已发布成绩", $"{gradeCount} 门", average.HasValue ? $"平均分 {average.Value:0.0}" : "等待成绩发布", "calm"),
-                new DashboardGreetingInsight("重点关注", $"{failed} 门", failed > 0 ? "建议尽早安排复习与答疑" : "当前无不及格记录", failed > 0 ? "attention" : "positive")
+                new DashboardGreetingInsight(L("Dashboard.Student.Insight.Courses"), L("Dashboard.Unit.Courses", courseCount), L("Dashboard.Unit.Credits", courseCredits), "calm"),
+                new DashboardGreetingInsight(L("Dashboard.Student.Insight.Published"), L("Dashboard.Unit.Courses", gradeCount), average.HasValue ? L("Dashboard.Student.Average", average.Value) : L("Dashboard.Student.AwaitingGrades"), "calm"),
+                new DashboardGreetingInsight(L("Dashboard.Student.Insight.Attention"), L("Dashboard.Unit.Courses", failed), failed > 0 ? L("Dashboard.Student.Attention.Required") : L("Dashboard.Student.Attention.None"), failed > 0 ? "attention" : "positive")
             ]);
         }
 
@@ -252,7 +259,7 @@ public sealed class DashboardController(
                 .Select(x => (Guid?)x.Id)
                 .FirstOrDefaultAsync(cancellationToken);
             if (!teacherId.HasValue)
-                return new DashboardGreeting("Teacher", $"{name}{greeting}", "绑定教师档案后，将为你生成本学期教学负荷概览。", "教学节奏", "关联教师档案后，可从教学班、授课学时和成绩进度生成今日工作摘要。", []);
+                return new DashboardGreeting("Teacher", greetingTitle, L("Dashboard.Teacher.Unbound.Subtitle"), L("Dashboard.Teacher.Label"), L("Dashboard.Teacher.Unbound.Narrative"), []);
 
             var tasks = db.TeachingTasks.AsNoTracking().Where(x =>
                 currentTermId.HasValue && x.AcademicTermId == currentTermId.Value &&
@@ -268,18 +275,18 @@ public sealed class DashboardController(
                 x.Status == GradeSheetStatus.Returned, cancellationToken);
             var submittedGrades = await gradeSheets.CountAsync(x => x.Status == GradeSheetStatus.Submitted, cancellationToken);
             var subtitle = pendingGrades > 0
-                ? $"有 {pendingGrades} 张成绩登记册尚待提交，完成后可进入审核流程。"
+                ? L("Dashboard.Teacher.Subtitle.Pending", pendingGrades)
                 : teachingClasses > 0
-                    ? $"本学期承担 {teachingClasses} 个教学班，预计授课 {estimatedHours} 学时。"
-                    : "本学期暂未分配教学班，请留意教学任务安排。";
+                    ? L("Dashboard.Teacher.Subtitle.Active", teachingClasses, estimatedHours)
+                    : L("Dashboard.Teacher.Subtitle.Empty");
             var narrative = pendingGrades > 0
-                ? $"你本学期承担 {teachingClasses} 个教学班，预计授课 {estimatedHours} 学时；有 {pendingGrades} 张成绩登记册等待提交。"
-                : $"你本学期承担 {teachingClasses} 个教学班，预计授课 {estimatedHours} 学时，目前没有待提交的成绩登记册。";
-            return new DashboardGreeting("Teacher", $"{name}{greeting}", subtitle, "教学节奏", narrative,
+                ? L("Dashboard.Teacher.Narrative.Pending", teachingClasses, estimatedHours, pendingGrades)
+                : L("Dashboard.Teacher.Narrative.Clear", teachingClasses, estimatedHours);
+            return new DashboardGreeting("Teacher", greetingTitle, subtitle, L("Dashboard.Teacher.Label"), narrative,
             [
-                new DashboardGreetingInsight("教学班", $"{teachingClasses} 个", $"预计 {estimatedHours} 学时", "calm"),
-                new DashboardGreetingInsight("待提交成绩", $"{pendingGrades} 张", pendingGrades > 0 ? "请在截止日前完成登记" : "当前无需提交", pendingGrades > 0 ? "attention" : "positive"),
-                new DashboardGreetingInsight("审核中成绩", $"{submittedGrades} 张", submittedGrades > 0 ? "等待审核结果" : "暂无审核中登记册", "calm")
+                new DashboardGreetingInsight(L("Dashboard.Teacher.Insight.Classes"), L("Dashboard.Unit.Classes", teachingClasses), L("Dashboard.Unit.Hours", estimatedHours), "calm"),
+                new DashboardGreetingInsight(L("Dashboard.Teacher.Insight.Pending"), L("Dashboard.Unit.Sheets", pendingGrades), pendingGrades > 0 ? L("Dashboard.Teacher.Pending.Required") : L("Dashboard.Teacher.Pending.None"), pendingGrades > 0 ? "attention" : "positive"),
+                new DashboardGreetingInsight(L("Dashboard.Teacher.Insight.Review"), L("Dashboard.Unit.Sheets", submittedGrades), submittedGrades > 0 ? L("Dashboard.Teacher.Review.Pending") : L("Dashboard.Teacher.Review.None"), "calm")
             ]);
         }
 
@@ -289,25 +296,25 @@ public sealed class DashboardController(
         var taskCount = counts?.TeachingTasks ?? 0;
         var scheduledCount = counts?.ScheduledTeachingTasks ?? 0;
         var subtitleForManager = actionable > 0
-            ? $"当前有 {actionable} 项待办需要跟进，优先处理时效性审核事项。"
+            ? L("Dashboard.Manager.Subtitle.Pending", actionable)
             : taskCount > 0
-                ? $"本学期 {taskCount} 个教学班正在运行，当前没有积压待办。"
-                : "当前学期运行数据已就绪，可从教学任务开始推进。";
+                ? L("Dashboard.Manager.Subtitle.Active", taskCount)
+                : L("Dashboard.Manager.Subtitle.Empty");
         var managerNarrative = actionable > 0
-            ? $"当前教学运行覆盖 {taskCount} 个教学班，其中 {scheduledCount} 个已进入课表；{actionable} 项待办正等待处理。"
-            : $"当前教学运行覆盖 {taskCount} 个教学班，其中 {scheduledCount} 个已进入课表，暂未发现需要你处理的积压事项。";
-        return new DashboardGreeting("Manager", $"{name}{greeting}", subtitleForManager, "运行态势", managerNarrative,
+            ? L("Dashboard.Manager.Narrative.Pending", taskCount, scheduledCount, actionable)
+            : L("Dashboard.Manager.Narrative.Clear", taskCount, scheduledCount);
+        return new DashboardGreeting("Manager", greetingTitle, subtitleForManager, L("Dashboard.Manager.Label"), managerNarrative,
         [
-            new DashboardGreetingInsight("当前待办", $"{actionable} 项", actionable > 0 ? "优先处理可操作事项" : "暂无积压", actionable > 0 ? "attention" : "positive"),
-            new DashboardGreetingInsight("本学期教学班", $"{taskCount} 个", "教学运行规模", "calm"),
-            new DashboardGreetingInsight("已进入课表", $"{scheduledCount} 个", taskCount > 0 ? $"覆盖 {Math.Round(scheduledCount * 100d / taskCount)}% 教学班" : "等待教学任务发布", "calm")
+            new DashboardGreetingInsight(L("Dashboard.Manager.Insight.Pending"), L("Dashboard.Unit.Items", actionable), actionable > 0 ? L("Dashboard.Manager.Pending.Required") : L("Dashboard.Manager.Pending.None"), actionable > 0 ? "attention" : "positive"),
+            new DashboardGreetingInsight(L("Dashboard.Manager.Insight.Classes"), L("Dashboard.Unit.Classes", taskCount), L("Dashboard.Manager.Scale"), "calm"),
+            new DashboardGreetingInsight(L("Dashboard.Manager.Insight.Scheduled"), L("Dashboard.Unit.Classes", scheduledCount), taskCount > 0 ? L("Dashboard.Manager.Coverage", Math.Round(scheduledCount * 100d / taskCount)) : L("Dashboard.Manager.AwaitingTasks"), "calm")
         ]);
     }
 
-    private static string GetTimeGreeting()
+    private string GetTimeGreeting()
     {
         var hour = DateTime.UtcNow.AddHours(8).Hour;
-        return hour < 11 ? "早上好" : hour < 14 ? "中午好" : hour < 18 ? "下午好" : "晚上好";
+        return hour < 11 ? L("Dashboard.Greeting.Morning") : hour < 14 ? L("Dashboard.Greeting.Noon") : hour < 18 ? L("Dashboard.Greeting.Afternoon") : L("Dashboard.Greeting.Evening");
     }
 
     private async Task<DashboardPending> LoadPendingAsync(
@@ -401,45 +408,45 @@ public sealed class DashboardController(
             generalApprovals);
     }
 
-    private static DashboardAudience BuildAudience(
+    private DashboardAudience BuildAudience(
         CurrentUserScope scope,
         string? collegeName)
     {
         if (scope.IsInRole(SystemRoles.SuperAdmin))
             return new DashboardAudience(
                 "System",
-                "全域教务工作台",
-                "全校",
-                "统筹基础数据、教学运行与系统治理");
+                L("Dashboard.Audience.System.Title"),
+                L("Dashboard.Audience.AllSchool"),
+                L("Dashboard.Audience.System.Description"));
         if (scope.IsInRole(SystemRoles.AcademicAdmin))
             return new DashboardAudience(
                 "School",
-                "校级教务工作台",
-                "全校",
-                "聚焦跨学院教学运行与校级审核");
+                L("Dashboard.Audience.School.Title"),
+                L("Dashboard.Audience.AllSchool"),
+                L("Dashboard.Audience.School.Description"));
         if (scope.IsInRole(SystemRoles.CollegeAdmin))
             return new DashboardAudience(
                 "College",
-                "学院教务工作台",
-                collegeName ?? "本学院",
-                "聚焦本学院教学准备、过程审核与成绩归档");
+                L("Dashboard.Audience.College.Title"),
+                collegeName ?? L("Dashboard.Audience.ThisCollege"),
+                L("Dashboard.Audience.College.Description"));
         if (scope.IsInRole(SystemRoles.Leader))
             return new DashboardAudience(
                 "Leadership",
-                "教学运行观察台",
-                "全校",
-                "查看全校教学运行与质量数据");
+                L("Dashboard.Audience.Leadership.Title"),
+                L("Dashboard.Audience.AllSchool"),
+                L("Dashboard.Audience.Leadership.Description"));
         if (scope.IsInRole(SystemRoles.Counselor))
             return new DashboardAudience(
                 "Counselor",
-                "班级工作台",
-                collegeName ?? "所辖班级",
-                "处理学生过程管理与学业支持");
+                L("Dashboard.Audience.Counselor.Title"),
+                collegeName ?? L("Dashboard.Audience.ManagedClasses"),
+                L("Dashboard.Audience.Counselor.Description"));
         return new DashboardAudience(
             "Teaching",
-            "教学工作台",
-            collegeName ?? "个人教学",
-            "查看课程运行并进入日常教学工作");
+            L("Dashboard.Audience.Teaching.Title"),
+            collegeName ?? L("Dashboard.Audience.PersonalTeaching"),
+            L("Dashboard.Audience.Teaching.Description"));
     }
 }
 

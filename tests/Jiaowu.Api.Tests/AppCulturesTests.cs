@@ -31,4 +31,18 @@ public sealed class AppCulturesTests
 
         Assert.Equal("The server encountered an error", title);
     }
+
+    [Fact]
+    public void SharedResource_ContainsEnglishDashboardMessages()
+    {
+        var resources = new ResourceManager(
+            "Jiaowu.Api.Resources.Infrastructure.Localization.SharedResource",
+            typeof(SharedResource).Assembly);
+
+        var message = resources.GetString(
+            "Dashboard.Teacher.Subtitle.Active",
+            CultureInfo.GetCultureInfo(AppCultures.English));
+
+        Assert.Equal("You are teaching {0} classes this term, with an estimated {1} hours.", message);
+    }
 }

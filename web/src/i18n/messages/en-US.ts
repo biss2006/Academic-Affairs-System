@@ -34,6 +34,24 @@ export default {
     readyTitle: 'Version {version} is ready', releaseNotes: '{notes} Select this notification to apply it now.', readyMessage: 'The update will be applied when the app moves to the background or starts next time. Select this notification to apply it now.', applyMessage: 'The app will reload to apply the downloaded version. Save any unsaved work first.', applyTitle: 'Apply update', applyNow: 'Apply now',
   },
   launch: { skip: 'Tap to skip' },
+  common: { reload: 'Reload', refresh: 'Refresh', listSeparator: ', ' },
+  dashboard: {
+    calendar: { label: 'Schedule reminder', title: 'Upcoming key dates', today: 'Today', inDays: 'In {days} days', viewAll: 'View calendar' },
+    teacher: {
+      loadFailed: 'Teaching dashboard could not load', loadFailedHint: 'Check the service connection and reload.', workspace: 'Teaching workspace',
+      gradeProgress: 'Grade entry progress', gradeManagement: 'Grade management', noPendingGrades: 'No grades are waiting for submission', noPendingGradesHint: 'Grade sheets will appear here in priority order.',
+      termClasses: 'Classes this term', teachingTasks: 'Teaching tasks', classProgress: '{students} students · {completed} completed', noGradeSheet: 'No grade sheet has been created', noClasses: 'No classes assigned this term', noClassesHint: 'Published teaching tasks will be summarized here automatically.',
+      status: { Draft: 'Not entered', Returned: 'Returned', Submitted: 'Under review', Approved: 'Approved', Published: 'Published' },
+    },
+  },
+  academicOverview: {
+    title: 'Academic performance overview', description: 'Summarizes GPA, credit-weighted average, and average score for all officially published courses, with rankings in your class, major, and college.',
+    refreshing: 'New grades have been published. Statistics will update on the administrator-defined schedule; select Refresh when processing is complete.', note: 'This page covers all terms. View Academic Grades for the current term. Rankings include only students with a valid value for the metric, and ties share the same rank.',
+    courseCount: '{count} courses included', publishedOnly: 'Only published grade sheets are included; incomplete or unpublished grades do not affect these statistics.', empty: 'No published grades are available for analysis', rankPending: 'Ranking not available yet ({count} students)', scoreAxis: 'Score',
+    columns: { metric: 'Metric', score: 'My result', classRank: 'Class rank', majorRank: 'Major rank', collegeRank: 'College rank' },
+    metric: { gpaHint: 'Weighted by course credits', weighted: 'Credit-weighted average', weightedHint: 'Final course scores weighted by credits', average: 'Average score', averageHint: 'Arithmetic mean of published final scores' },
+    trendTitle: 'Academic performance by term', trendHint: 'GPA uses the left axis (0–4); scores use the right axis (0–100).', trendEmpty: 'No published grades are available for a trend chart',
+  },
   api: {
     'data.constraint_conflict': 'A data constraint conflict occurred.',
     'server.unhandled_error': 'The server encountered an error while processing the request.',

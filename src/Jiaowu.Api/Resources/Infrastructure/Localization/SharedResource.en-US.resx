@@ -8,4 +8,77 @@
   <data name="Errors.ConstraintConflict.Detail" xml:space="preserve"><value>The code may already exist, or other business data may reference this record.</value></data>
   <data name="Errors.Unhandled.Title" xml:space="preserve"><value>The server encountered an error</value></data>
   <data name="Errors.Unhandled.Detail" xml:space="preserve"><value>Try again later and contact the system administrator if the problem continues.</value></data>
+  <data name="Dashboard.Greeting.Title" xml:space="preserve"><value>{1}, {0}</value></data>
+  <data name="Dashboard.Greeting.Morning" xml:space="preserve"><value>Good morning</value></data>
+  <data name="Dashboard.Greeting.Noon" xml:space="preserve"><value>Good afternoon</value></data>
+  <data name="Dashboard.Greeting.Afternoon" xml:space="preserve"><value>Good afternoon</value></data>
+  <data name="Dashboard.Greeting.Evening" xml:space="preserve"><value>Good evening</value></data>
+  <data name="Dashboard.Unit.Courses" xml:space="preserve"><value>{0} courses</value></data>
+  <data name="Dashboard.Unit.Credits" xml:space="preserve"><value>{0:0.#} credits total</value></data>
+  <data name="Dashboard.Unit.Classes" xml:space="preserve"><value>{0} classes</value></data>
+  <data name="Dashboard.Unit.Hours" xml:space="preserve"><value>{0} estimated hours</value></data>
+  <data name="Dashboard.Unit.Sheets" xml:space="preserve"><value>{0} sheets</value></data>
+  <data name="Dashboard.Unit.Items" xml:space="preserve"><value>{0} items</value></data>
+  <data name="Dashboard.Student.Label" xml:space="preserve"><value>Study progress</value></data>
+  <data name="Dashboard.Student.Unbound.Subtitle" xml:space="preserve"><value>Link your student record to generate a course and grade overview.</value></data>
+  <data name="Dashboard.Student.Unbound.Narrative" xml:space="preserve"><value>After linking your student record, course schedules, grades, and exams will form a learning-status summary.</value></data>
+  <data name="Dashboard.Student.Subtitle.Failed" xml:space="preserve"><value>{0} published courses need attention. Review the course feedback first.</value></data>
+  <data name="Dashboard.Student.Subtitle.Active" xml:space="preserve"><value>{0} courses totaling {1:0.#} credits are in your plan this term.</value></data>
+  <data name="Dashboard.Student.Subtitle.Empty" xml:space="preserve"><value>No assigned or confirmed courses were found this term. Check your curriculum and course-selection schedule.</value></data>
+  <data name="Dashboard.Student.Narrative.Empty" xml:space="preserve"><value>Your current study plan has not formed yet: no class-assigned or confirmed selected courses were found.</value></data>
+  <data name="Dashboard.Student.Narrative.Failed" xml:space="preserve"><value>You have {0} courses this term, including {1} classes assigned through your administrative class; {2} published courses need attention.</value></data>
+  <data name="Dashboard.Student.Narrative.Published" xml:space="preserve"><value>You have {0} courses this term and {1} published grades, with no failing records.</value></data>
+  <data name="Dashboard.Student.Narrative.Pending" xml:space="preserve"><value>You have {0} courses this term, including {1} class-assigned and {2} self-selected classes. This summary will update when grades are published.</value></data>
+  <data name="Dashboard.Student.Insight.Courses" xml:space="preserve"><value>Courses this term</value></data>
+  <data name="Dashboard.Student.Insight.Published" xml:space="preserve"><value>Published grades</value></data>
+  <data name="Dashboard.Student.Insight.Attention" xml:space="preserve"><value>Needs attention</value></data>
+  <data name="Dashboard.Student.Average" xml:space="preserve"><value>Average {0:0.0}</value></data>
+  <data name="Dashboard.Student.AwaitingGrades" xml:space="preserve"><value>Waiting for published grades</value></data>
+  <data name="Dashboard.Student.Attention.Required" xml:space="preserve"><value>Plan review and support early</value></data>
+  <data name="Dashboard.Student.Attention.None" xml:space="preserve"><value>No failing records</value></data>
+  <data name="Dashboard.Teacher.Label" xml:space="preserve"><value>Teaching progress</value></data>
+  <data name="Dashboard.Teacher.Unbound.Subtitle" xml:space="preserve"><value>Link your teacher record to generate this term's workload overview.</value></data>
+  <data name="Dashboard.Teacher.Unbound.Narrative" xml:space="preserve"><value>After linking your teacher record, classes, teaching hours, and grade progress will form a daily work summary.</value></data>
+  <data name="Dashboard.Teacher.Subtitle.Pending" xml:space="preserve"><value>{0} grade sheets are waiting for submission before review.</value></data>
+  <data name="Dashboard.Teacher.Subtitle.Active" xml:space="preserve"><value>You are teaching {0} classes this term, with an estimated {1} hours.</value></data>
+  <data name="Dashboard.Teacher.Subtitle.Empty" xml:space="preserve"><value>No classes are assigned this term. Watch for teaching-task updates.</value></data>
+  <data name="Dashboard.Teacher.Narrative.Pending" xml:space="preserve"><value>You are teaching {0} classes for an estimated {1} hours this term; {2} grade sheets are waiting for submission.</value></data>
+  <data name="Dashboard.Teacher.Narrative.Clear" xml:space="preserve"><value>You are teaching {0} classes for an estimated {1} hours this term, with no grade sheets waiting for submission.</value></data>
+  <data name="Dashboard.Teacher.Insight.Classes" xml:space="preserve"><value>Teaching classes</value></data>
+  <data name="Dashboard.Teacher.Insight.Pending" xml:space="preserve"><value>Grades to submit</value></data>
+  <data name="Dashboard.Teacher.Insight.Review" xml:space="preserve"><value>Grades under review</value></data>
+  <data name="Dashboard.Teacher.Pending.Required" xml:space="preserve"><value>Complete them before the deadline</value></data>
+  <data name="Dashboard.Teacher.Pending.None" xml:space="preserve"><value>No submission needed</value></data>
+  <data name="Dashboard.Teacher.Review.Pending" xml:space="preserve"><value>Waiting for review</value></data>
+  <data name="Dashboard.Teacher.Review.None" xml:space="preserve"><value>No grade sheets under review</value></data>
+  <data name="Dashboard.Manager.Label" xml:space="preserve"><value>Operational status</value></data>
+  <data name="Dashboard.Manager.Subtitle.Pending" xml:space="preserve"><value>{0} items need attention. Prioritize time-sensitive reviews.</value></data>
+  <data name="Dashboard.Manager.Subtitle.Active" xml:space="preserve"><value>{0} classes are running this term, with no outstanding work.</value></data>
+  <data name="Dashboard.Manager.Subtitle.Empty" xml:space="preserve"><value>The current term is ready. Start with teaching tasks.</value></data>
+  <data name="Dashboard.Manager.Narrative.Pending" xml:space="preserve"><value>Operations cover {0} classes, {1} of which are scheduled; {2} items are waiting for action.</value></data>
+  <data name="Dashboard.Manager.Narrative.Clear" xml:space="preserve"><value>Operations cover {0} classes, {1} of which are scheduled, with no outstanding items requiring your attention.</value></data>
+  <data name="Dashboard.Manager.Insight.Pending" xml:space="preserve"><value>Pending work</value></data>
+  <data name="Dashboard.Manager.Insight.Classes" xml:space="preserve"><value>Classes this term</value></data>
+  <data name="Dashboard.Manager.Insight.Scheduled" xml:space="preserve"><value>On the timetable</value></data>
+  <data name="Dashboard.Manager.Pending.Required" xml:space="preserve"><value>Prioritize actionable items</value></data>
+  <data name="Dashboard.Manager.Pending.None" xml:space="preserve"><value>No backlog</value></data>
+  <data name="Dashboard.Manager.Scale" xml:space="preserve"><value>Teaching-operation scale</value></data>
+  <data name="Dashboard.Manager.Coverage" xml:space="preserve"><value>{0}% of classes covered</value></data>
+  <data name="Dashboard.Manager.AwaitingTasks" xml:space="preserve"><value>Waiting for published teaching tasks</value></data>
+  <data name="Dashboard.Audience.AllSchool" xml:space="preserve"><value>School-wide</value></data>
+  <data name="Dashboard.Audience.ThisCollege" xml:space="preserve"><value>This college</value></data>
+  <data name="Dashboard.Audience.ManagedClasses" xml:space="preserve"><value>Assigned classes</value></data>
+  <data name="Dashboard.Audience.PersonalTeaching" xml:space="preserve"><value>My teaching</value></data>
+  <data name="Dashboard.Audience.System.Title" xml:space="preserve"><value>Institution academic workspace</value></data>
+  <data name="Dashboard.Audience.System.Description" xml:space="preserve"><value>Coordinate reference data, teaching operations, and system governance</value></data>
+  <data name="Dashboard.Audience.School.Title" xml:space="preserve"><value>School academic workspace</value></data>
+  <data name="Dashboard.Audience.School.Description" xml:space="preserve"><value>Focus on cross-college teaching operations and school-level reviews</value></data>
+  <data name="Dashboard.Audience.College.Title" xml:space="preserve"><value>College academic workspace</value></data>
+  <data name="Dashboard.Audience.College.Description" xml:space="preserve"><value>Focus on teaching preparation, process reviews, and grade archiving in this college</value></data>
+  <data name="Dashboard.Audience.Leadership.Title" xml:space="preserve"><value>Teaching operations overview</value></data>
+  <data name="Dashboard.Audience.Leadership.Description" xml:space="preserve"><value>View school-wide teaching operations and quality data</value></data>
+  <data name="Dashboard.Audience.Counselor.Title" xml:space="preserve"><value>Class support workspace</value></data>
+  <data name="Dashboard.Audience.Counselor.Description" xml:space="preserve"><value>Support student processes and academic progress</value></data>
+  <data name="Dashboard.Audience.Teaching.Title" xml:space="preserve"><value>Teaching workspace</value></data>
+  <data name="Dashboard.Audience.Teaching.Description" xml:space="preserve"><value>Review course operations and enter daily teaching work</value></data>
 </root>

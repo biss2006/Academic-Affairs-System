@@ -34,6 +34,24 @@ export default {
     readyTitle: '新版本 {version} 已就绪', releaseNotes: '{notes} 点击此提示可立即启用。', readyMessage: '切换到后台或下次启动应用时将自动启用更新；点击此提示可立即启用。', applyMessage: '将重新加载应用以启用已下载的新版本。未保存的内容请先提交。', applyTitle: '启用更新', applyNow: '立即启用',
   },
   launch: { skip: '轻触跳过' },
+  common: { reload: '重新加载', refresh: '刷新', listSeparator: '、' },
+  dashboard: {
+    calendar: { label: '日程提醒', title: '近期关键日程', today: '今天', inDays: '{days} 天后', viewAll: '查看校历' },
+    teacher: {
+      loadFailed: '教学驾驶舱加载失败', loadFailedHint: '请检查服务连接后重新加载。', workspace: '教学工作台',
+      gradeProgress: '成绩登记进度', gradeManagement: '成绩管理', noPendingGrades: '当前没有待提交成绩', noPendingGradesHint: '成绩登记册会在这里按优先级显示。',
+      termClasses: '本学期教学班', teachingTasks: '教学任务', classProgress: '{students} 人 · 已完成 {completed} 人', noGradeSheet: '尚未建立成绩登记册', noClasses: '本学期暂未分配教学班', noClassesHint: '教学任务发布后会自动汇总到这里。',
+      status: { Draft: '待登记', Returned: '已退回', Submitted: '审核中', Approved: '已审核', Published: '已发布' },
+    },
+  },
+  academicOverview: {
+    title: '学业成绩总览', description: '汇总所有已正式发布课程的 GPA、加权平均成绩与平均成绩，并显示当前行政班、专业和学院的排名。',
+    refreshing: '成绩已发布，学业统计将在管理员设置的定时刷新后更新；完成后点击“刷新”即可查看。', note: '本页面按全部学期统计；“本学期成绩”请在学业成绩中查询。排名仅比较至少具备该项有效成绩的学生，并列学生使用相同名次。',
+    courseCount: '已纳入统计 {count} 门课程', publishedOnly: '仅纳入已发布成绩单；未完成或未发布成绩不会影响统计。', empty: '暂无可统计的已发布成绩', rankPending: '暂未形成排名（{count} 人）', scoreAxis: '成绩',
+    columns: { metric: '统计指标', score: '我的成绩', classRank: '班级排名', majorRank: '专业排名', collegeRank: '学院排名' },
+    metric: { gpaHint: '绩点按课程学分加权', weighted: '加权平均成绩', weightedHint: '课程总评按课程学分加权', average: '平均成绩', averageHint: '已发布课程总评的算术平均' },
+    trendTitle: '各学期学业成绩变化', trendHint: 'GPA 使用左轴（0–4），两项成绩使用右轴（0–100）。', trendEmpty: '暂无可绘制趋势的已发布成绩',
+  },
   api: {
     'data.constraint_conflict': '数据约束冲突。',
     'server.unhandled_error': '服务器处理请求时发生错误。',
