@@ -284,7 +284,7 @@ async function doReject() {
       comment: rejectComment.value,
     })
     rejectDialog.value = false
-    ElMessage.success('已退回')
+    ElMessage.success(t('dashboard.teacher.status.Returned'))
     await load()
   } catch (e) { ElMessage.error(apiErrorMessage(e)) }
 }

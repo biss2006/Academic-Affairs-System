@@ -798,7 +798,7 @@ async function withdraw(offering: any) {
       { type: 'warning', confirmButtonText: '确认退选', cancelButtonText: '暂不退选' },
     )
     await http.delete(`/course-selections/student/enrollments/${enrollment.id}`)
-    ElMessage.success('已退选')
+    ElMessage.success(t('enrollmentManagement.statuses.Withdrawn'))
     await selectRound(selectedRound.value)
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))

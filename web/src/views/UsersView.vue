@@ -344,7 +344,7 @@ async function resetPassword() {
     return
   }
   if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-    ElMessage.warning('两次输入的密码不一致。')
+    ElMessage.warning(t('auth.activation.mismatch'))
     return
   }
   try {

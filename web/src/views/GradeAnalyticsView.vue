@@ -404,7 +404,7 @@ async function submitComment() {
   if (!courseId) return
   const content = commentContent.value.trim()
   if (!content) {
-    ElMessage.warning('请先输入评论内容。')
+    ElMessage.warning(t('discussion.messages.enterContent'))
     return
   }
   commentSubmitting.value = true
@@ -425,7 +425,7 @@ async function deleteComment(comment: GradeAnalyticsComment) {
     await ElMessageBox.confirm('删除后不能恢复，确定要删除这条评论吗？', '删除评论', { type: 'warning' })
     await http.delete(`/grade-analytics/comments/${comment.id}`)
     comments.value = comments.value.filter(item => item.id !== comment.id)
-    ElMessage.success('评论已删除。')
+    ElMessage.success(t('discussion.messages.deleted'))
   } catch (error) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
   }

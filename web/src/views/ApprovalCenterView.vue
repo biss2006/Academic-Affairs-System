@@ -325,7 +325,7 @@ async function rejectSubmit() {
     if (ep) {
       await http.post(`${ep}/${rejectItem.value.id}/reject`, { comment: rejectComment.value })
       rejectDialog.value = false
-      ElMessage.success('已驳回')
+      ElMessage.success(t('statusChanges.states.Rejected'))
       await load()
     }
   } catch (e) {

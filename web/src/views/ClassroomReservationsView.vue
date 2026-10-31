@@ -405,7 +405,7 @@ async function rejectReservation(item: Reservation | Record<string, any>) {
     await http.post(`/classroom-reservations/${item.id}/reject`, {
       comment: result.value.trim(),
     })
-    ElMessage.success('申请已驳回。')
+    ElMessage.success(t('statusChanges.messages.rejected'))
     await loadReview()
   } catch (error) {
     if (error === 'cancel' || error === 'close') return

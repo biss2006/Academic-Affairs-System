@@ -75,7 +75,7 @@ function openEdit(setup: any) {
 
 async function saveSetup() {
   if (!setupForm.name.trim()) { ElMessage.warning('请输入方案名称'); return }
-  if (!setupForm.academicTermId) { ElMessage.warning('请选择学期'); return }
+  if (!setupForm.academicTermId) { ElMessage.warning(t('businessLabels.selectTerm')); return }
   if (dimSum.value !== 100) { ElMessage.warning('维度满分必须合计 100'); return }
   try {
     const payload = {
@@ -109,7 +109,7 @@ async function deleteSetup(id: string) {
   try {
     await ElMessageBox.confirm('删除后不可恢复，确定删除？', '删除评教方案', { type: 'warning', confirmButtonText: '删除' })
     await http.delete(`/evaluations/setups/${id}`)
-    ElMessage.success('已删除')
+    ElMessage.success(t('baseData.deleted'))
     await loadSetups()
   } catch (e: any) { if (e !== 'cancel' && e !== 'close') ElMessage.error(apiErrorMessage(e)) }
 }

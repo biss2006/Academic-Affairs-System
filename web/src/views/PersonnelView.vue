@@ -395,7 +395,7 @@ async function activateTeacherAccount() {
     return
   }
   if (activationForm.password !== activationForm.confirmPassword) {
-    ElMessage.warning('两次输入的密码不一致。')
+    ElMessage.warning(t('auth.activation.mismatch'))
     return
   }
 

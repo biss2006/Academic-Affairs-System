@@ -59,20 +59,20 @@ function recordRequestParams(includePage = true) {
   }
 }
 
-const typeLabels: Record<number, string> = { 1: '不及格学分', 2: '低绩点', 3: '缺勤', 4: '延毕风险' }
-const statusLabels: Record<number, string> = { 1: '生效中', 2: '已确认', 3: '已处理', 4: '已忽略' }
+const typeLabels = computed<Record<number, string>>(() => ({ 1: t('warningsPage.failed'), 2: t('warningsPage.lowGpa'), 3: t('warningsPage.absence'), 4: t('warningsPage.delay') }))
+const statusLabels = computed<Record<number, string>>(() => ({ 1: t('warningsPage.active'), 2: t('warningsPage.acknowledged'), 3: t('warningsPage.processed'), 4: t('warningsPage.ignored') }))
 
 function tagType(type: number): 'danger' | 'warning' | 'info' {
   return type === 1 ? 'danger' : type === 2 ? 'warning' : 'info'
 }
 function thresholdUnit(type: number): string {
-  if (type === 1) return '门 不及格'
-  if (type === 2) return 'GPA 下限'
-  if (type === 3) return '次 缺勤/迟到'
-  return '门 累计不及格'
+  if (type === 1) return t('warningsPage.failedUnit')
+  if (type === 2) return t('warningsPage.gpaThreshold')
+  if (type === 3) return t('warningsPage.absenceUnit')
+  return t('warningsPage.cumulativeUnit')
 }
 
-const weekOptions = [{ value: 0, label: '每天' }, { value: 1, label: '周一' }, { value: 2, label: '周二' }, { value: 3, label: '周三' }, { value: 4, label: '周四' }, { value: 5, label: '周五' }, { value: 6, label: '周六' }, { value: 7, label: '周日' }]
+const weekOptions = computed(() => [{ value: 0, label: t('warningsPage.daily') }, { value: 1, label: t('warningsPage.monday') }, { value: 2, label: t('warningsPage.tuesday') }, { value: 3, label: t('warningsPage.wednesday') }, { value: 4, label: t('warningsPage.thursday') }, { value: 5, label: t('warningsPage.friday') }, { value: 6, label: t('warningsPage.saturday') }, { value: 7, label: t('warningsPage.sunday') }])
 
 const ruleRows = reactive([
   { type: 1 as number, name: '不及格学分', threshold: 2, isEnabled: true, notifyStudent: true, notifyCounselor: true, description: '', autoCheckEnabled: false, checkDayOfWeek: 0, checkHour: 8, checkMinute: 0, lastCheckAt: null as string | null },
@@ -142,7 +142,7 @@ function onRecordMajorChange() {
 
 async function exportRecords() {
   try {
-    await downloadApiFile('/warnings/records/export.xlsx', '学业预警记录.xlsx', { params: recordRequestParams(false) })
+    await downloadApiFile('/warnings/records/export.xlsx', t('warningsPage.exportFile'), { params: recordRequestParams(false) })
   } catch (e) { ElMessage.error(apiErrorMessage(e)) }
 }
 
@@ -165,24 +165,24 @@ async function saveRules() {
     const payload = ruleRows.map(r => ({ type: r.type, name: r.name, threshold: r.threshold, isEnabled: r.isEnabled, notifyStudent: r.notifyStudent, notifyCounselor: r.notifyCounselor, description: r.description, autoCheckEnabled: r.autoCheckEnabled, checkDayOfWeek: r.checkDayOfWeek, checkHour: r.checkHour, checkMinute: r.checkMinute }))
     await http.put('/warnings/rules', payload, { params: { academicTermId: termId.value } })
     await load()
-    ElMessage.success('预警规则已保存')
+    ElMessage.success(t('warningsPage.rulesSaved'))
   } catch (e) { ElMessage.error(apiErrorMessage(e)) }
 }
 
 async function detectWarnings() {
   try {
-    await ElMessageBox.confirm('系统将扫描当前学期全部在籍学生，产生的预警将自动通知学生及辅导员。', '执行学业预警检测', { type: 'warning', confirmButtonText: '开始检测' })
+    await ElMessageBox.confirm(t('warningsPage.detectConfirm'), t('warningsPage.detectTitle'), { type: 'warning', confirmButtonText: t('warningsPage.detectStart') })
     detecting.value = true
     const res = await http.post('/warnings/detect', null, { params: { academicTermId: termId.value } })
-    ElMessage.success(`检测完成，生成 ${res.data.generated} 条预警`)
+    ElMessage.success(t('warningsPage.detected', { count: res.data.generated }))
     await load()
   } catch (e: any) { if (e !== 'cancel' && e !== 'close') ElMessage.error(apiErrorMessage(e)) } finally { detecting.value = false }
 }
 
 async function acknowledge(w: any) {
   try {
-    const { value } = await ElMessageBox.prompt('确认已知晓此预警？（可选填备注）', '确认预警', { confirmButtonText: '确认', inputType: 'textarea' })
-    await http.post(`/warnings/${w.id}/acknowledge`, { comment: value || null }); ElMessage.success('已确认'); await load()
+    const { value } = await ElMessageBox.prompt(t('warningsPage.acknowledgePrompt'), t('warningsPage.acknowledgeTitle'), { confirmButtonText: t('warningsPage.confirm'), inputType: 'textarea' })
+    await http.post(`/warnings/${w.id}/acknowledge`, { comment: value || null }); ElMessage.success(t('warningsPage.acknowledged')); await load()
   } catch (e: any) { if (e !== 'cancel' && e !== 'close') ElMessage.error(apiErrorMessage(e)) }
 }
 
@@ -194,14 +194,14 @@ async function saveRiskCase() {
   try {
     const c = selectedRiskCase.value
     await http.put(`/warnings/risk-cases/${c.id}`, { status: c.status, followUpDueDate: c.followUpDueDate, reviewDate: c.reviewDate || null })
-    ElMessage.success('跟进任务已更新'); await load()
+    ElMessage.success(t('warningsPage.taskUpdated')); await load()
   } catch (e) { ElMessage.error(apiErrorMessage(e)) }
 }
 async function addRiskEntry() {
-  if (!riskEntry.content.trim()) { ElMessage.warning('请填写记录内容'); return }
+  if (!riskEntry.content.trim()) { ElMessage.warning(t('warningsPage.contentRequired')); return }
   try {
     await http.post(`/warnings/risk-cases/${selectedRiskCase.value.id}/entries`, { type: riskEntry.type, content: riskEntry.content, occurredAt: riskEntry.occurredAt || null })
-    await openRiskCase(selectedRiskCase.value); await load(); ElMessage.success('处置记录已保存')
+    await openRiskCase(selectedRiskCase.value); await load(); ElMessage.success(t('warningsPage.entrySaved'))
   } catch (e) { ElMessage.error(apiErrorMessage(e)) }
 }
 
@@ -214,7 +214,7 @@ onMounted(async () => {
 <template>
   <div class="page-stack warn-page">
     <section class="page-intro">
-      <div><span class="section-kicker">ACADEMIC WARNING</span><h2>{{ isStudent ? '我的预警' : '学业预警' }}</h2><p>{{ isWarningManager ? '配置预警规则，执行检测，查看预警记录。' : isCounselor ? '查看所管学生的学业预警情况。' : '查看并确认您的学业预警通知。' }}</p></div>
+      <div><span class="section-kicker">ACADEMIC WARNING</span><h2>{{ isStudent ? t('warningsPage.studentTitle') : t('warningsPage.managerTitle') }}</h2><p>{{ isWarningManager ? t('warningsPage.managerDescription') : isCounselor ? t('warningsPage.counselorDescription') : t('warningsPage.studentDescription') }}</p></div>
       <div style="display:flex;gap:8px;align-items:center">
         <el-select v-model="termId" clearable @change="load(true)" style="width:240px"><el-option v-for="t in terms" :key="t.id" :label="academicTermLabel(t)" :value="t.id" :class="academicTermOptionClass(t)" /></el-select>
         <el-button :icon="Refresh" @click="() => load()">{{ t('businessLabels.refresh') }}</el-button>
@@ -224,45 +224,45 @@ onMounted(async () => {
     <!-- Admin: Rule config -->
     <section v-if="isWarningManager && termId" class="warn-rules">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-        <h3 style="margin:0">预警规则配置</h3>
+        <h3 style="margin:0">{{ t('warningsPage.rulesTitle') }}</h3>
         <div>
-          <el-button type="primary" @click="saveRules">保存规则</el-button>
-          <el-button :icon="Search" :loading="detecting" type="warning" @click="detectWarnings">执行检测</el-button>
+          <el-button type="primary" @click="saveRules">{{ t('warningsPage.saveRules') }}</el-button>
+          <el-button :icon="Search" :loading="detecting" type="warning" @click="detectWarnings">{{ t('warningsPage.runDetection') }}</el-button>
         </div>
       </div>
       <el-table :data="ruleRows" size="small">
         <el-table-column :label="t('businessLabels.type')" width="100"><template #default="{row}"><b>{{ row.name }}</b></template></el-table-column>
-        <el-table-column label="阈值" width="160">
+        <el-table-column :label="t('warningsPage.threshold')" width="160">
           <template #default="{row}">
             <el-input-number v-model="row.threshold" :min="1" :max="row.type===4?20:row.type===3?50:10" :precision="row.type===2?1:0" size="small" />
             <span style="margin-left:4px;font-size:12px;color:var(--muted)">{{ thresholdUnit(row.type) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="开关" width="200">
+        <el-table-column :label="t('warningsPage.toggle')" width="200">
           <template #default="{row}">
             <el-switch v-model="row.isEnabled" size="small" :active-text="t('businessLabels.enabled')" style="margin-right:12px" />
           </template>
         </el-table-column>
         <el-table-column :label="t('notificationDelivery.notification')" width="180">
           <template #default="{row}">
-            <el-checkbox v-model="row.notifyStudent" :disabled="!row.isEnabled">学生</el-checkbox>
+            <el-checkbox v-model="row.notifyStudent" :disabled="!row.isEnabled">{{ t('warningsPage.student') }}</el-checkbox>
             <el-checkbox v-model="row.notifyCounselor" :disabled="!row.isEnabled" style="margin-left:8px">{{ t('graduationClearance.roleOptions.counselor') }}</el-checkbox>
           </template>
         </el-table-column>
-        <el-table-column label="自动检测" min-width="290">
+        <el-table-column :label="t('warningsPage.autoDetection')" min-width="290">
           <template #default="{row}">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
               <el-switch v-model="row.autoCheckEnabled" size="small" :disabled="!row.isEnabled" />
               <template v-if="row.autoCheckEnabled">
-                <span style="font-size:11px">每</span>
+                <span style="font-size:11px">{{ t('warningsPage.every') }}</span>
                 <el-select v-model="row.checkDayOfWeek" size="small" style="width:75px">
                   <el-option v-for="o in weekOptions" :key="String(o.value)" :label="o.label" :value="o.value" />
                 </el-select>
                 <el-input-number v-model="row.checkHour" :min="0" :max="23" size="small" :controls="false" style="width:56px" />
-                <span style="font-size:11px">时</span>
+                <span style="font-size:11px">{{ t('warningsPage.hour') }}</span>
                 <el-input-number v-model="row.checkMinute" :min="0" :max="59" size="small" :controls="false" style="width:56px" />
-                <span style="font-size:11px">分</span>
-                <span v-if="row.lastCheckAt" style="font-size:10px;color:var(--muted)">上次: {{ new Date(row.lastCheckAt).toLocaleString(getDisplayLocale()) }}</span>
+                <span style="font-size:11px">{{ t('warningsPage.minute') }}</span>
+                <span v-if="row.lastCheckAt" style="font-size:10px;color:var(--muted)">{{ t('warningsPage.lastRun', { date: new Date(row.lastCheckAt).toLocaleString(getDisplayLocale()) }) }}</span>
               </template>
             </div>
           </template>
@@ -274,10 +274,10 @@ onMounted(async () => {
     <!-- Records -->
     <section v-if="isWarningManager || isCounselor" v-loading="loading" class="warn-records">
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
-        <h3 style="margin:0">预警记录</h3>
+        <h3 style="margin:0">{{ t('warningsPage.recordsTitle') }}</h3>
         <el-select v-model="filterType" clearable :placeholder="t('businessLabels.allTypes')" @change="load(true)" style="width:140px"><el-option v-for="(v,k) in typeLabels" :key="k" :label="v" :value="Number(k)" /></el-select>
-        <el-input v-model="recordKeyword" clearable placeholder="姓名 / 学号" :prefix-icon="Search" style="width:180px" @keyup.enter="load(true)" @clear="load(true)" />
-        <el-select v-model="recordGrade" clearable :placeholder="t('businessLabels.allGrades')" style="width:120px" @change="load(true)"><el-option v-for="item in recordFilterOptions.grades" :key="item" :label="`${item}级`" :value="item" /></el-select>
+        <el-input v-model="recordKeyword" clearable :placeholder="t('warningsPage.studentSearch')" :prefix-icon="Search" style="width:180px" @keyup.enter="load(true)" @clear="load(true)" />
+        <el-select v-model="recordGrade" clearable :placeholder="t('businessLabels.allGrades')" style="width:120px" @change="load(true)"><el-option v-for="item in recordFilterOptions.grades" :key="item" :label="t('warningsPage.grade', { year: item })" :value="item" /></el-select>
         <el-select v-model="recordCollegeId" clearable filterable :placeholder="t('businessLabels.allColleges')" style="width:160px" @change="onRecordCollegeChange"><el-option v-for="item in recordFilterOptions.colleges" :key="item.id" :label="item.name" :value="item.id" /></el-select>
         <el-select v-model="recordMajorId" clearable filterable :placeholder="t('businessLabels.allMajors')" style="width:160px" @change="onRecordMajorChange"><el-option v-for="item in recordMajors" :key="item.id" :label="item.name" :value="item.id" /></el-select>
         <el-select v-model="recordClassId" clearable filterable :placeholder="t('businessLabels.allClasses')" style="width:160px" @change="load(true)"><el-option v-for="item in recordClasses" :key="item.id" :label="item.name" :value="item.id" /></el-select>
@@ -285,32 +285,32 @@ onMounted(async () => {
         <el-button :icon="Download" @click="exportRecords">{{ t('businessLabels.exportFiltered') }}</el-button>
       </div>
       <el-table :data="records" size="small" v-if="records.length">
-        <el-table-column label="学生" min-width="150"><template #default="{row}"><b>{{ row.studentName }}</b><span style="font-size:11px;color:var(--muted);margin-left:6px">{{ row.studentNumber }}</span></template></el-table-column>
-        <el-table-column label="组织信息" min-width="210"><template #default="{row}"><span>{{ row.className }}</span><p style="margin:0;font-size:11px;color:var(--muted)">{{ row.grade }}级 · {{ row.collegeName }} · {{ row.majorName }}</p></template></el-table-column>
+        <el-table-column :label="t('warningsPage.student')" min-width="150"><template #default="{row}"><b>{{ row.studentName }}</b><span style="font-size:11px;color:var(--muted);margin-left:6px">{{ row.studentNumber }}</span></template></el-table-column>
+        <el-table-column :label="t('warningsPage.organization')" min-width="210"><template #default="{row}"><span>{{ row.className }}</span><p style="margin:0;font-size:11px;color:var(--muted)">{{ t('warningsPage.grade', { year: row.grade }) }} · {{ row.collegeName }} · {{ row.majorName }}</p></template></el-table-column>
         <el-table-column :label="t('businessLabels.type')" width="100"><template #default="{row}"><el-tag size="small" :type="tagType(row.type)">{{ typeLabels[row.type] }}</el-tag></template></el-table-column>
-        <el-table-column label="阈值/详情" min-width="200"><template #default="{row}"><span>{{ row.triggerValue }}</span><p style="margin:0;font-size:11px;color:var(--muted)">{{ row.detail }}</p></template></el-table-column>
+        <el-table-column :label="t('warningsPage.details')" min-width="200"><template #default="{row}"><span>{{ row.triggerValue }}</span><p style="margin:0;font-size:11px;color:var(--muted)">{{ row.detail }}</p></template></el-table-column>
         <el-table-column :label="t('businessLabels.status')" width="100"><template #default="{row}"><el-tag size="small" :type="row.status===1?'danger':row.status===2?'success':'info'">{{ statusLabels[row.status] }}</el-tag></template></el-table-column>
       </el-table>
       <div v-if="recordsCursors.length || recordsHasMore" class="table-pagination cursor-pager">
         <el-button :disabled="!recordsCursors.length || loading" @click="previousRecordsPage">{{ t('businessLabels.previous') }}</el-button>
-        <span>第 {{ recordsPage }} 批</span>
+        <span>{{ t('warningsPage.page', { page: recordsPage }) }}</span>
         <el-button type="primary" :disabled="!recordsHasMore || loading" @click="nextRecordsPage">{{ t('businessLabels.next') }}</el-button>
       </div>
-      <el-empty v-if="!records.length" description="暂无预警记录，请先执行检测。" />
+      <el-empty v-if="!records.length" :description="t('warningsPage.emptyRecords')" />
     </section>
 
     <section v-if="isWarningManager || isCounselor" class="risk-tasks">
-      <div class="risk-head"><div><h3>风险处置跟进</h3><p>谈话和帮扶记录为敏感信息，仅被指派辅导员和学业管理人员可见。</p></div><el-tag type="danger">待办 {{ riskCases.filter(x => x.status !== 4).length }}</el-tag></div>
+      <div class="risk-head"><div><h3>{{ t('warningsPage.riskTitle') }}</h3><p>{{ t('warningsPage.privacyHint') }}</p></div><el-tag type="danger">{{ t('warningsPage.pendingCount', { count: riskCases.filter(x => x.status !== 4).length }) }}</el-tag></div>
       <el-table :data="riskCases" size="small">
-        <el-table-column label="学生" min-width="140"><template #default="{row}"><b>{{ row.studentName }}</b><small>{{ row.studentNumber }}</small></template></el-table-column>
-        <el-table-column label="预警类型" width="110"><template #default="{row}">{{ typeLabels[row.warningType] }}</template></el-table-column>
-        <el-table-column label="跟进截止" width="120"><template #default="{row}">{{ row.followUpDueDate }}</template></el-table-column>
-        <el-table-column label="复核日期" width="120"><template #default="{row}">{{ row.reviewDate || '待设置' }}</template></el-table-column>
-        <el-table-column :label="t('businessLabels.status')" width="110"><template #default="{row}">{{ ['','待跟进','跟进中','待复核','已结案'][row.status] }}</template></el-table-column>
-        <el-table-column :label="t('businessLabels.actions')" width="110"><template #default="{row}"><el-button size="small" type="primary" :icon="EditPen" @click="openRiskCase(row)">处置</el-button></template></el-table-column>
+        <el-table-column :label="t('warningsPage.student')" min-width="140"><template #default="{row}"><b>{{ row.studentName }}</b><small>{{ row.studentNumber }}</small></template></el-table-column>
+        <el-table-column :label="t('warningsPage.warningType')" width="110"><template #default="{row}">{{ typeLabels[row.warningType] }}</template></el-table-column>
+        <el-table-column :label="t('warningsPage.followUpDue')" width="120"><template #default="{row}">{{ row.followUpDueDate }}</template></el-table-column>
+        <el-table-column :label="t('warningsPage.reviewDate')" width="120"><template #default="{row}">{{ row.reviewDate || t('warningsPage.unset') }}</template></el-table-column>
+        <el-table-column :label="t('businessLabels.status')" width="110"><template #default="{row}">{{ ['',t('warningsPage.pendingFollowUp'),t('warningsPage.inProgress'),t('warningsPage.pendingReview'),t('warningsPage.closed')][row.status] }}</template></el-table-column>
+        <el-table-column :label="t('businessLabels.actions')" width="110"><template #default="{row}"><el-button size="small" type="primary" :icon="EditPen" @click="openRiskCase(row)">{{ t('warningsPage.intervene') }}</el-button></template></el-table-column>
       </el-table>
       <el-pagination v-if="riskTotal > riskPageSize" v-model:current-page="riskPage" :page-size="riskPageSize" :total="riskTotal" layout="total, prev, pager, next" @current-change="load()" />
-      <el-empty v-if="!riskCases.length" description="暂无需要跟进的风险任务" :image-size="70" />
+      <el-empty v-if="!riskCases.length" :description="t('warningsPage.emptyTasks')" :image-size="70" />
     </section>
 
     <!-- Student -->
@@ -323,24 +323,24 @@ onMounted(async () => {
           <el-button v-if="w.status===1" size="small" type="primary" :icon="Check" @click="acknowledge(w)">{{ t('businessLabels.confirm') }}</el-button>
         </div>
       </article>
-      <el-empty v-if="!myWarnings.length" description="暂无学业预警" />
+      <el-empty v-if="!myWarnings.length" :description="t('warningsPage.emptyWarnings')" />
       <section v-if="myRiskCases.length" class="my-risk-progress">
-        <div><h3>我的帮扶与复核进度</h3><p>这里展示辅导员针对本人的谈话、帮扶和复核记录。</p></div>
+        <div><h3>{{ t('warningsPage.mySupport') }}</h3><p>{{ t('warningsPage.mySupportHint') }}</p></div>
         <article v-for="riskCase in myRiskCases" :key="riskCase.id" class="my-risk-case">
-          <div class="risk-case-dates"><span>跟进截止：{{ riskCase.followUpDueDate }}</span><span>复核日期：{{ riskCase.reviewDate || '待安排' }}</span></div>
-          <el-timeline><el-timeline-item v-for="entry in riskCase.entries" :key="entry.id" :timestamp="new Date(entry.occurredAt).toLocaleString(getDisplayLocale())"><b>{{ ['','谈话记录','帮扶措施','复核记录'][entry.type] }}</b><p>{{ entry.content }}</p><small>记录人：{{ entry.recordedByName }}</small></el-timeline-item></el-timeline>
-          <el-empty v-if="!riskCase.entries.length" description="辅导员暂未填写处置记录" :image-size="55" />
+          <div class="risk-case-dates"><span>{{ t('warningsPage.followUpValue', { date: riskCase.followUpDueDate }) }}</span><span>{{ t('warningsPage.reviewValue', { date: riskCase.reviewDate || t('warningsPage.unscheduled') }) }}</span></div>
+          <el-timeline><el-timeline-item v-for="entry in riskCase.entries" :key="entry.id" :timestamp="new Date(entry.occurredAt).toLocaleString(getDisplayLocale())"><b>{{ ['',t('warningsPage.interview'),t('warningsPage.support'),t('warningsPage.reviewEntry')][entry.type] }}</b><p>{{ entry.content }}</p><small>{{ t('warningsPage.recordedBy', { name: entry.recordedByName }) }}</small></el-timeline-item></el-timeline>
+          <el-empty v-if="!riskCase.entries.length" :description="t('warningsPage.emptyEntries')" :image-size="55" />
         </article>
       </section>
     </section>
   </div>
-  <el-dialog v-model="riskDialogVisible" title="学业风险处置（敏感）" width="680px" destroy-on-close>
+  <el-dialog v-model="riskDialogVisible" :title="t('warningsPage.riskDialog')" width="680px" destroy-on-close>
     <template v-if="selectedRiskCase">
       <p class="risk-warning"><b>{{ selectedRiskCase.studentName }}</b>（{{ selectedRiskCase.studentNumber }}） · {{ selectedRiskCase.warningDetail }}</p>
-      <el-form label-width="90px" class="risk-form"><el-form-item label="跟进状态"><el-select v-model="selectedRiskCase.status"><el-option :value="1" label="待跟进"/><el-option :value="2" label="跟进中"/><el-option :value="3" label="待复核"/><el-option :value="4" label="已结案"/></el-select></el-form-item><el-form-item label="跟进截止"><el-date-picker v-model="selectedRiskCase.followUpDueDate" type="date" value-format="YYYY-MM-DD" /></el-form-item><el-form-item label="复核日期"><el-date-picker v-model="selectedRiskCase.reviewDate" type="date" clearable value-format="YYYY-MM-DD" /></el-form-item><el-form-item><el-button type="primary" @click="saveRiskCase">保存任务</el-button></el-form-item></el-form>
-      <el-divider>新增处置记录</el-divider>
-      <el-form label-width="90px"><el-form-item label="记录类别"><el-radio-group v-model="riskEntry.type"><el-radio :value="1">谈话记录</el-radio><el-radio :value="2">帮扶措施</el-radio><el-radio :value="3">复核记录</el-radio></el-radio-group></el-form-item><el-form-item label="发生时间"><el-date-picker v-model="riskEntry.occurredAt" type="datetime" clearable value-format="YYYY-MM-DDTHH:mm:ss" /></el-form-item><el-form-item label="内容"><el-input v-model="riskEntry.content" type="textarea" maxlength="2000" show-word-limit :rows="4" placeholder="记录谈话要点、帮扶措施或复核结论" /></el-form-item><el-form-item><el-button type="primary" @click="addRiskEntry">{{ t('businessLabels.saveRecords') }}</el-button></el-form-item></el-form>
-      <el-divider>处置历史</el-divider><el-timeline><el-timeline-item v-for="entry in selectedRiskCase.entries" :key="entry.id" :timestamp="new Date(entry.occurredAt).toLocaleString(getDisplayLocale())"><b>{{ ['','谈话记录','帮扶措施','复核记录'][entry.type] }}</b> · {{ entry.recordedByName }}<p>{{ entry.content }}</p></el-timeline-item></el-timeline>
+      <el-form label-width="90px" class="risk-form"><el-form-item :label="t('warningsPage.followUpStatus')"><el-select v-model="selectedRiskCase.status"><el-option :value="1" :label="t('warningsPage.pendingFollowUp')"/><el-option :value="2" :label="t('warningsPage.inProgress')"/><el-option :value="3" :label="t('warningsPage.pendingReview')"/><el-option :value="4" :label="t('warningsPage.closed')"/></el-select></el-form-item><el-form-item :label="t('warningsPage.followUpDue')"><el-date-picker v-model="selectedRiskCase.followUpDueDate" type="date" value-format="YYYY-MM-DD" /></el-form-item><el-form-item :label="t('warningsPage.reviewDate')"><el-date-picker v-model="selectedRiskCase.reviewDate" type="date" clearable value-format="YYYY-MM-DD" /></el-form-item><el-form-item><el-button type="primary" @click="saveRiskCase">{{ t('warningsPage.saveTask') }}</el-button></el-form-item></el-form>
+      <el-divider>{{ t('warningsPage.addEntry') }}</el-divider>
+      <el-form label-width="90px"><el-form-item :label="t('warningsPage.entryType')"><el-radio-group v-model="riskEntry.type"><el-radio :value="1">{{ t('warningsPage.interview') }}</el-radio><el-radio :value="2">{{ t('warningsPage.support') }}</el-radio><el-radio :value="3">{{ t('warningsPage.reviewEntry') }}</el-radio></el-radio-group></el-form-item><el-form-item :label="t('warningsPage.occurredAt')"><el-date-picker v-model="riskEntry.occurredAt" type="datetime" clearable value-format="YYYY-MM-DDTHH:mm:ss" /></el-form-item><el-form-item :label="t('warningsPage.content')"><el-input v-model="riskEntry.content" type="textarea" maxlength="2000" show-word-limit :rows="4" :placeholder="t('warningsPage.entryPlaceholder')" /></el-form-item><el-form-item><el-button type="primary" @click="addRiskEntry">{{ t('businessLabels.saveRecords') }}</el-button></el-form-item></el-form>
+      <el-divider>{{ t('warningsPage.history') }}</el-divider><el-timeline><el-timeline-item v-for="entry in selectedRiskCase.entries" :key="entry.id" :timestamp="new Date(entry.occurredAt).toLocaleString(getDisplayLocale())"><b>{{ ['',t('warningsPage.interview'),t('warningsPage.support'),t('warningsPage.reviewEntry')][entry.type] }}</b> · {{ entry.recordedByName }}<p>{{ entry.content }}</p></el-timeline-item></el-timeline>
     </template>
   </el-dialog>
 </template>
