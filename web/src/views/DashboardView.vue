@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import {
   Calendar,
@@ -95,6 +96,7 @@ interface WarningRecord {
 }
 
 const router = useRouter()
+const { locale, t } = useI18n()
 const auth = useAuthStore()
 const roles = computed(() => auth.user?.roles ?? [])
 const isStudentOverview = computed(() =>
@@ -138,15 +140,15 @@ function startOfDay(value: Date) {
 
 function formatDate(value?: string) {
   const date = parseDateOnly(value)
-  if (!date) return '待设置'
-  return new Intl.DateTimeFormat('zh-CN', {
+  if (!date) return t('dashboard.admin.datePending')
+  return new Intl.DateTimeFormat(locale.value, {
     month: 'long',
     day: 'numeric',
   }).format(date)
 }
 
 function formatNumber(value: number) {
-  return new Intl.NumberFormat('zh-CN').format(value)
+  return new Intl.NumberFormat(locale.value).format(value)
 }
 
 function ratio(value: number, total: number) {
@@ -166,16 +168,16 @@ const termProgress = computed(() => {
 const termContext = computed(() => {
   const start = parseDateOnly(data.value?.currentTerm?.startDate)
   const end = parseDateOnly(data.value?.currentTerm?.endDate)
-  if (!start || !end) return '尚未设置学期日历'
+  if (!start || !end) return t('dashboard.admin.term.calendarMissing')
   const today = startOfDay(now.value)
   const day = 86400000
   if (today < start) {
-    return `距离开学 ${Math.ceil((start.getTime() - today.getTime()) / day)} 天`
+    return t('dashboard.admin.term.startsIn', { days: Math.ceil((start.getTime() - today.getTime()) / day) })
   }
-  if (today > end) return '本学期已结束'
+  if (today > end) return t('dashboard.admin.term.ended')
   const currentWeek = Math.floor((today.getTime() - start.getTime()) / day / 7) + 1
   const totalWeeks = Math.ceil((end.getTime() - start.getTime() + day) / day / 7)
-  return `第 ${currentWeek} 教学周 / 共 ${totalWeeks} 周`
+  return t('dashboard.admin.term.weekProgress', { current: currentWeek, total: totalWeeks })
 })
 
 const pendingTotal = computed(() =>
@@ -188,54 +190,54 @@ const todoItems = computed(() => {
   const items = [
     {
       key: 'teacher-applications',
-      label: '授课资格审核',
-      description: '教师申报的授课科目等待确认',
+      label: t('dashboard.admin.todo.qualifications.label'),
+      description: t('dashboard.admin.todo.qualifications.description'),
       route: '/teaching-preferences',
       count: pending.teacherApplications,
     },
     {
       key: 'grade-sheets',
-      label: '成绩登记审核',
-      description: '教师已提交，等待审核或发布',
+      label: t('dashboard.admin.todo.gradeSheets.label'),
+      description: t('dashboard.admin.todo.gradeSheets.description'),
       route: '/grades',
       count: pending.gradeSheets,
     },
     {
       key: 'course-adjustments',
-      label: '调停课审批',
-      description: '调课、停课、补课或代课申请',
+      label: t('dashboard.admin.todo.adjustments.label'),
+      description: t('dashboard.admin.todo.adjustments.description'),
       route: '/approvals?tab=pending',
       count: pending.courseAdjustments,
     },
     {
       key: 'student-status',
-      label: '学籍异动审核',
+      label: t('dashboard.admin.todo.statusChanges.label'),
       description: data.value?.audience.level === 'College'
-        ? '辅导员已审核，等待学院处理'
-        : '学院已审核，等待校级处理',
+        ? t('dashboard.admin.todo.statusChanges.college')
+        : t('dashboard.admin.todo.statusChanges.school'),
       route: '/student-status-changes',
       count: pending.studentStatusChanges,
     },
     {
       key: 'grade-modifications',
-      label: '成绩修改审核',
+      label: t('dashboard.admin.todo.gradeChanges.label'),
       description: data.value?.audience.level === 'College'
-        ? '教师申请的成绩修改等待学院审核'
-        : '学院已审核，等待校级终审',
+        ? t('dashboard.admin.todo.gradeChanges.college')
+        : t('dashboard.admin.todo.gradeChanges.school'),
       route: '/approvals',
       count: pending.gradeModifications,
     },
     {
       key: 'classroom-reservations',
-      label: '教室借用审核',
-      description: '本学院提交的教室借用申请',
+      label: t('dashboard.admin.todo.rooms.label'),
+      description: t('dashboard.admin.todo.rooms.description'),
       route: '/classroom-reservations',
       count: pending.classroomReservations,
     },
     {
       key: 'general-approvals',
-      label: '其他教学审批',
-      description: '免修、缓考、课程替代或考勤申诉',
+      label: t('dashboard.admin.todo.other.label'),
+      description: t('dashboard.admin.todo.other.description'),
       route: '/approvals',
       count: pending.generalApprovals,
     },
@@ -249,32 +251,32 @@ const adminMetrics = computed(() => {
   return [
     {
       key: 'students',
-      label: '在籍学生',
+      label: t('dashboard.admin.metrics.students'),
       value: formatNumber(counts.students),
-      hint: `${data.value?.audience.scopeName}当前有效学籍`,
+      hint: t('dashboard.admin.metrics.studentsHint', { scope: data.value?.audience.scopeName }),
       route: '/students',
     },
     {
       key: 'tasks',
-      label: '本学期教学班',
+      label: t('dashboard.admin.metrics.classes'),
       value: formatNumber(counts.teachingTasks),
-      hint: `${counts.publishedTeachingTasks} 个已发布`,
+      hint: t('dashboard.admin.metrics.published', { count: counts.publishedTeachingTasks }),
       route: '/teaching-tasks',
     },
     {
       key: 'schedules',
-      label: '已进入课表',
+      label: t('dashboard.admin.metrics.scheduled'),
       value: formatNumber(counts.scheduledTeachingTasks),
-      hint: `覆盖 ${ratio(counts.scheduledTeachingTasks, counts.publishedTeachingTasks)}% 已发布教学班`,
+      hint: t('dashboard.admin.metrics.coverage', { percent: ratio(counts.scheduledTeachingTasks, counts.publishedTeachingTasks) }),
       route: hasRole('SuperAdmin', 'AcademicAdmin') ? '/schedules' : '/class-timetable',
     },
     {
       key: 'enrollments',
-      label: '有效选课',
+      label: t('dashboard.admin.metrics.enrollments'),
       value: formatNumber(counts.courseEnrollments),
       hint: counts.openCourseSelectionRounds > 0
-        ? `${counts.openCourseSelectionRounds} 个选课批次开放中`
-        : '当前无开放选课批次',
+        ? t('dashboard.admin.metrics.roundsOpen', { count: counts.openCourseSelectionRounds })
+        : t('dashboard.admin.metrics.noRounds'),
       route: '/course-selections',
     },
   ]
@@ -283,59 +285,59 @@ const adminMetrics = computed(() => {
 const quickActions = computed<DashboardLink[]>(() => {
   if (hasRole('SuperAdmin')) {
     return [
-      { key: 'organization', label: '组织与学期', description: '维护基础数据', route: '/base-data/organization', icon: School },
-      { key: 'personnel', label: '人员档案', description: '教师与学生', route: '/teachers', icon: UserFilled },
-      { key: 'tasks', label: '教学任务', description: '生成并发布教学班', route: '/teaching-tasks', icon: List },
-      { key: 'schedules', label: '排课与课表', description: '排课、校验与发布', route: '/schedules', icon: Calendar },
-      { key: 'approvals', label: '审批工作台', description: '集中处理业务申请', route: '/approvals', icon: DocumentChecked },
-      { key: 'statistics', label: '统计报表', description: '观察教学质量', route: '/statistics', icon: DataAnalysis },
-      { key: 'operations', label: '运维与审计', description: '任务、日志与系统状态', route: '/operations', icon: Operation },
+      { key: 'organization', label: t('dashboard.admin.actions.organization.label'), description: t('dashboard.admin.actions.organization.description'), route: '/base-data/organization', icon: School },
+      { key: 'personnel', label: t('dashboard.admin.actions.personnel.label'), description: t('dashboard.admin.actions.personnel.description'), route: '/teachers', icon: UserFilled },
+      { key: 'tasks', label: t('dashboard.admin.actions.tasks.label'), description: t('dashboard.admin.actions.tasks.system'), route: '/teaching-tasks', icon: List },
+      { key: 'schedules', label: t('dashboard.admin.actions.schedules.label'), description: t('dashboard.admin.actions.schedules.description'), route: '/schedules', icon: Calendar },
+      { key: 'approvals', label: t('dashboard.admin.actions.approvals.label'), description: t('dashboard.admin.actions.approvals.system'), route: '/approvals', icon: DocumentChecked },
+      { key: 'statistics', label: t('dashboard.admin.actions.statistics.label'), description: t('dashboard.admin.actions.statistics.system'), route: '/statistics', icon: DataAnalysis },
+      { key: 'operations', label: t('dashboard.admin.actions.operations.label'), description: t('dashboard.admin.actions.operations.description'), route: '/operations', icon: Operation },
     ]
   }
   if (hasRole('AcademicAdmin')) {
     return [
-      { key: 'terms', label: '学年学期', description: '维护教学日历', route: '/base-data/terms', icon: Calendar },
-      { key: 'tasks', label: '教学任务', description: '统筹全校开课', route: '/teaching-tasks', icon: List },
-      { key: 'schedules', label: '排课与课表', description: '排课、校验与发布', route: '/schedules', icon: Management },
-      { key: 'selections', label: '选课管理', description: '批次与选课名单', route: '/course-selections', icon: Tickets },
-      { key: 'grades', label: '成绩管理', description: '审核并发布成绩', route: '/grades', icon: Checked },
-      { key: 'exams', label: '考试管理', description: '考试与考场安排', route: '/exams', icon: EditPen },
-      { key: 'approvals', label: '审批工作台', description: '处理校级审核', route: '/approvals', icon: DocumentChecked },
-      { key: 'statistics', label: '统计报表', description: '跨学院教学分析', route: '/statistics', icon: DataAnalysis },
+      { key: 'terms', label: t('dashboard.admin.actions.terms.label'), description: t('dashboard.admin.actions.terms.description'), route: '/base-data/terms', icon: Calendar },
+      { key: 'tasks', label: t('dashboard.admin.actions.tasks.label'), description: t('dashboard.admin.actions.tasks.school'), route: '/teaching-tasks', icon: List },
+      { key: 'schedules', label: t('dashboard.admin.actions.schedules.label'), description: t('dashboard.admin.actions.schedules.description'), route: '/schedules', icon: Management },
+      { key: 'selections', label: t('dashboard.admin.actions.selections.label'), description: t('dashboard.admin.actions.selections.school'), route: '/course-selections', icon: Tickets },
+      { key: 'grades', label: t('dashboard.admin.actions.grades.label'), description: t('dashboard.admin.actions.grades.school'), route: '/grades', icon: Checked },
+      { key: 'exams', label: t('dashboard.admin.actions.exams.label'), description: t('dashboard.admin.actions.exams.description'), route: '/exams', icon: EditPen },
+      { key: 'approvals', label: t('dashboard.admin.actions.approvals.label'), description: t('dashboard.admin.actions.approvals.school'), route: '/approvals', icon: DocumentChecked },
+      { key: 'statistics', label: t('dashboard.admin.actions.statistics.label'), description: t('dashboard.admin.actions.statistics.school'), route: '/statistics', icon: DataAnalysis },
     ]
   }
   if (hasRole('CollegeAdmin')) {
     return [
-      { key: 'personnel', label: '学院人员', description: '教师与学生档案', route: '/teachers', icon: UserFilled },
-      { key: 'qualifications', label: '授课资格', description: '审核教师申报', route: '/teaching-preferences', icon: Checked },
-      { key: 'curriculum', label: '培养方案', description: '维护专业课程结构', route: '/curriculum', icon: Reading },
-      { key: 'tasks', label: '教学任务', description: '落实本学院开课', route: '/teaching-tasks', icon: List },
-      { key: 'selections', label: '选课管理', description: '查看选课与名单', route: '/course-selections', icon: Tickets },
-      { key: 'grades', label: '成绩管理', description: '审核课程成绩', route: '/grades', icon: EditPen },
-      { key: 'rooms', label: '教室借用', description: '审核学院申请', route: '/classroom-reservations', icon: OfficeBuilding },
-      { key: 'approvals', label: '审批工作台', description: '处理学院级审核', route: '/approvals', icon: DocumentChecked },
+      { key: 'personnel', label: t('dashboard.admin.actions.personnel.collegeLabel'), description: t('dashboard.admin.actions.personnel.college'), route: '/teachers', icon: UserFilled },
+      { key: 'qualifications', label: t('dashboard.admin.actions.qualifications.label'), description: t('dashboard.admin.actions.qualifications.description'), route: '/teaching-preferences', icon: Checked },
+      { key: 'curriculum', label: t('dashboard.admin.actions.curriculum.label'), description: t('dashboard.admin.actions.curriculum.description'), route: '/curriculum', icon: Reading },
+      { key: 'tasks', label: t('dashboard.admin.actions.tasks.label'), description: t('dashboard.admin.actions.tasks.college'), route: '/teaching-tasks', icon: List },
+      { key: 'selections', label: t('dashboard.admin.actions.selections.label'), description: t('dashboard.admin.actions.selections.college'), route: '/course-selections', icon: Tickets },
+      { key: 'grades', label: t('dashboard.admin.actions.grades.label'), description: t('dashboard.admin.actions.grades.college'), route: '/grades', icon: EditPen },
+      { key: 'rooms', label: t('dashboard.admin.actions.rooms.label'), description: t('dashboard.admin.actions.rooms.description'), route: '/classroom-reservations', icon: OfficeBuilding },
+      { key: 'approvals', label: t('dashboard.admin.actions.approvals.label'), description: t('dashboard.admin.actions.approvals.college'), route: '/approvals', icon: DocumentChecked },
     ]
   }
   if (hasRole('Leader')) {
     return [
-      { key: 'statistics', label: '统计报表', description: '查看教学运行数据', route: '/statistics', icon: DataAnalysis },
-      { key: 'timetable', label: '课表查询', description: '查看全校课表', route: '/class-timetable', icon: Calendar },
-      { key: 'evaluations', label: '教学评价', description: '查看评价结果', route: '/evaluations', icon: Checked },
+      { key: 'statistics', label: t('dashboard.admin.actions.statistics.label'), description: t('dashboard.admin.actions.statistics.leader'), route: '/statistics', icon: DataAnalysis },
+      { key: 'timetable', label: t('dashboard.admin.actions.timetable.queryLabel'), description: t('dashboard.admin.actions.timetable.school'), route: '/class-timetable', icon: Calendar },
+      { key: 'evaluations', label: t('dashboard.admin.actions.evaluations.label'), description: t('dashboard.admin.actions.evaluations.description'), route: '/evaluations', icon: Checked },
     ]
   }
   if (hasRole('Counselor')) {
     return [
-      { key: 'students', label: '学生档案', description: '查看所带学生', route: '/students', icon: UserFilled },
-      { key: 'attendance', label: '教学点名', description: '查看班级考勤', route: '/teacher-attendance', icon: Checked },
-      { key: 'approvals', label: '审批工作台', description: '处理学生申请', route: '/approvals', icon: DocumentChecked },
-      { key: 'warnings', label: '学业预警', description: '跟进风险学生', route: '/warnings', icon: Warning },
+      { key: 'students', label: t('dashboard.admin.actions.students.label'), description: t('dashboard.admin.actions.students.description'), route: '/students', icon: UserFilled },
+      { key: 'attendance', label: t('dashboard.admin.actions.attendance.label'), description: t('dashboard.admin.actions.attendance.description'), route: '/teacher-attendance', icon: Checked },
+      { key: 'approvals', label: t('dashboard.admin.actions.approvals.label'), description: t('dashboard.admin.actions.approvals.counselor'), route: '/approvals', icon: DocumentChecked },
+      { key: 'warnings', label: t('dashboard.admin.actions.warnings.label'), description: t('dashboard.admin.actions.warnings.description'), route: '/warnings', icon: Warning },
     ]
   }
   return [
-    { key: 'timetable', label: '我的课表', description: '查看近期授课', route: '/my-timetable', icon: Calendar },
-    { key: 'roster', label: '选课名单', description: '查看课程学生', route: '/teacher-roster', icon: UserFilled },
-    { key: 'grades', label: '成绩录入', description: '维护课程成绩', route: '/grades', icon: EditPen },
-    { key: 'approvals', label: '审批工作台', description: '发起与跟踪教学申请', route: '/approvals', icon: DocumentChecked },
+    { key: 'timetable', label: t('dashboard.admin.actions.timetable.myLabel'), description: t('dashboard.admin.actions.timetable.teacher'), route: '/my-timetable', icon: Calendar },
+    { key: 'roster', label: t('dashboard.admin.actions.roster.label'), description: t('dashboard.admin.actions.roster.description'), route: '/teacher-roster', icon: UserFilled },
+    { key: 'grades', label: t('dashboard.admin.actions.grades.entryLabel'), description: t('dashboard.admin.actions.grades.teacher'), route: '/grades', icon: EditPen },
+    { key: 'approvals', label: t('dashboard.admin.actions.approvals.label'), description: t('dashboard.admin.actions.approvals.teacher'), route: '/approvals', icon: DocumentChecked },
   ]
 })
 
@@ -345,38 +347,38 @@ const readiness = computed(() => {
   return [
     {
       key: 'tasks',
-      label: '教学任务发布',
+      label: t('dashboard.admin.readiness.tasks'),
       value: counts.publishedTeachingTasks,
       total: counts.teachingTasks,
       percent: ratio(counts.publishedTeachingTasks, counts.teachingTasks),
       route: '/teaching-tasks',
       note: counts.teachingTasks === 0
-        ? '本学期尚未建立教学任务'
-        : `${counts.teachingTasks - counts.publishedTeachingTasks} 个任务尚未发布`,
+        ? t('dashboard.admin.readiness.noTasks')
+        : t('dashboard.admin.readiness.unpublishedTasks', { count: counts.teachingTasks - counts.publishedTeachingTasks }),
     },
     {
       key: 'schedules',
-      label: '课表覆盖',
+      label: t('dashboard.admin.readiness.schedules'),
       value: counts.scheduledTeachingTasks,
       total: counts.publishedTeachingTasks,
       percent: ratio(counts.scheduledTeachingTasks, counts.publishedTeachingTasks),
       route: hasRole('SuperAdmin', 'AcademicAdmin') ? '/schedules' : '/class-timetable',
       note: counts.publishedTeachingTasks === 0
-        ? '发布教学任务后可安排课表'
-        : `${Math.max(0, counts.publishedTeachingTasks - counts.scheduledTeachingTasks)} 个已发布教学班尚未进入课表`,
+        ? t('dashboard.admin.readiness.scheduleAfterPublish')
+        : t('dashboard.admin.readiness.unscheduledClasses', { count: Math.max(0, counts.publishedTeachingTasks - counts.scheduledTeachingTasks) }),
     },
     {
       key: 'grades',
-      label: '成绩发布',
+      label: t('dashboard.admin.readiness.grades'),
       value: counts.publishedGradeSheets,
       total: counts.gradeSheets,
       percent: ratio(counts.publishedGradeSheets, counts.gradeSheets),
       route: '/grades',
       note: counts.submittedGradeSheets > 0
-        ? `${counts.submittedGradeSheets} 张成绩登记册等待审核`
+        ? t('dashboard.admin.readiness.sheetsWaiting', { count: counts.submittedGradeSheets })
         : counts.gradeSheets === 0
-          ? '本学期尚未生成成绩登记册'
-          : '当前没有待审核成绩',
+          ? t('dashboard.admin.readiness.noSheets')
+          : t('dashboard.admin.readiness.noGradeReviews'),
     },
   ]
 })
@@ -387,10 +389,10 @@ const operationAlerts = computed(() => {
   const alerts = [] as Array<{ level: 'critical' | 'warning'; title: string; detail: string; route: string }>
   const unpublished = counts.teachingTasks - counts.publishedTeachingTasks
   const unscheduled = counts.publishedTeachingTasks - counts.scheduledTeachingTasks
-  if (unpublished > 0) alerts.push({ level: 'warning', title: '教学任务尚未发布', detail: `${unpublished} 个教学班尚未发布，后续排课与选课无法推进。`, route: '/teaching-tasks' })
-  if (unscheduled > 0) alerts.push({ level: 'critical', title: '课表覆盖存在缺口', detail: `${unscheduled} 个已发布教学班尚未进入课表。`, route: hasRole('SuperAdmin', 'AcademicAdmin') ? '/schedules' : '/class-timetable' })
-  if (counts.submittedGradeSheets > 0) alerts.push({ level: 'warning', title: '成绩审核等待处理', detail: `${counts.submittedGradeSheets} 张成绩登记册已提交，等待审核或发布。`, route: '/grades' })
-  if (counts.openCourseSelectionRounds > 0 && counts.courseEnrollments === 0) alerts.push({ level: 'warning', title: '开放选课尚无有效记录', detail: `${counts.openCourseSelectionRounds} 个选课批次开放中，但当前未发现有效选课。`, route: '/course-selections' })
+  if (unpublished > 0) alerts.push({ level: 'warning', title: t('dashboard.admin.alerts.tasksTitle'), detail: t('dashboard.admin.alerts.tasksDetail', { count: unpublished }), route: '/teaching-tasks' })
+  if (unscheduled > 0) alerts.push({ level: 'critical', title: t('dashboard.admin.alerts.scheduleTitle'), detail: t('dashboard.admin.alerts.scheduleDetail', { count: unscheduled }), route: hasRole('SuperAdmin', 'AcademicAdmin') ? '/schedules' : '/class-timetable' })
+  if (counts.submittedGradeSheets > 0) alerts.push({ level: 'warning', title: t('dashboard.admin.alerts.gradesTitle'), detail: t('dashboard.admin.alerts.gradesDetail', { count: counts.submittedGradeSheets }), route: '/grades' })
+  if (counts.openCourseSelectionRounds > 0 && counts.courseEnrollments === 0) alerts.push({ level: 'warning', title: t('dashboard.admin.alerts.selectionTitle'), detail: t('dashboard.admin.alerts.selectionDetail', { count: counts.openCourseSelectionRounds }), route: '/course-selections' })
   return alerts
 })
 
@@ -409,7 +411,7 @@ async function loadDashboard() {
       })).data
     }
   } catch {
-    loadError.value = '教务总览暂时无法加载，请检查服务连接后重试。'
+    loadError.value = t('dashboard.admin.loadFailedHint')
   } finally {
     loading.value = false
   }
@@ -422,6 +424,10 @@ onMounted(async () => {
   }
   await loadDashboard()
 })
+
+watch(locale, async () => {
+  if (!isStudentOverview.value && !isTeacherOverview.value) await loadDashboard()
+})
 </script>
 
 <template>
@@ -432,11 +438,11 @@ onMounted(async () => {
     <el-result
       v-if="loadError"
       icon="warning"
-      title="教务总览加载失败"
+      :title="t('dashboard.admin.loadFailed')"
       :sub-title="loadError"
     >
       <template #extra>
-        <el-button type="primary" @click="loadDashboard">重新加载</el-button>
+        <el-button type="primary" @click="loadDashboard">{{ t('common.reload') }}</el-button>
       </template>
     </el-result>
 
@@ -446,24 +452,24 @@ onMounted(async () => {
         <div class="overview-heading">
           <div class="scope-line">
             <span>{{ data.audience.scopeName }}</span>
-            <i>数据范围</i>
+            <i>{{ t('dashboard.admin.scope') }}</i>
           </div>
-          <p class="overview-eyebrow">教务工作概览</p>
+          <p class="overview-eyebrow">{{ t('dashboard.admin.overview') }}</p>
           <h1>{{ data.greeting.title }}</h1>
           <p class="overview-description">{{ data.greeting.subtitle }}</p>
         </div>
 
         <button class="pending-brief" type="button" @click="router.push(primaryActionRoute)">
-          <span>当前待处理</span>
+          <span>{{ t('dashboard.admin.pending.current') }}</span>
           <strong>{{ pendingTotal }}</strong>
-          <small>{{ pendingTotal > 0 ? '项工作需要跟进' : '暂无积压事项' }}</small>
-          <b>{{ pendingTotal > 0 ? '立即处理' : '进入工作区' }} →</b>
+          <small>{{ pendingTotal > 0 ? t('dashboard.admin.pending.followUp') : t('dashboard.admin.pending.clear') }}</small>
+          <b>{{ pendingTotal > 0 ? t('dashboard.admin.pending.handle') : t('dashboard.admin.pending.enter') }} →</b>
         </button>
 
         <div v-if="data.currentTerm" class="term-ruler">
           <div class="term-ruler-head">
             <div>
-              <span>当前学期</span>
+              <span>{{ t('dashboard.admin.term.current') }}</span>
               <strong>{{ data.currentTerm.name }}</strong>
             </div>
             <b>{{ termContext }}</b>
@@ -473,25 +479,25 @@ onMounted(async () => {
             <i class="term-track-marker" />
           </div>
           <div class="term-dates">
-            <span>{{ formatDate(data.currentTerm.startDate) }} 开学</span>
-            <span>学期进度 {{ termProgress }}%</span>
-            <span>{{ formatDate(data.currentTerm.endDate) }} 结束</span>
+            <span>{{ t('dashboard.admin.term.starts', { date: formatDate(data.currentTerm.startDate) }) }}</span>
+            <span>{{ t('dashboard.admin.term.progress', { percent: termProgress }) }}</span>
+            <span>{{ t('dashboard.admin.term.ends', { date: formatDate(data.currentTerm.endDate) }) }}</span>
           </div>
         </div>
 
         <div v-else class="term-ruler term-ruler-empty">
           <div>
-            <span>当前学期</span>
-            <strong>尚未设置</strong>
+            <span>{{ t('dashboard.admin.term.current') }}</span>
+            <strong>{{ t('dashboard.admin.term.notSet') }}</strong>
           </div>
           <button
             v-if="hasRole('SuperAdmin', 'AcademicAdmin')"
             type="button"
             @click="router.push('/base-data/terms')"
           >
-            去维护学期 →
+            {{ t('dashboard.admin.term.maintain') }} →
           </button>
-          <p v-else>请联系校级教务管理员维护当前学期。</p>
+          <p v-else>{{ t('dashboard.admin.term.contactAdmin') }}</p>
         </div>
       </section>
 
@@ -512,7 +518,7 @@ onMounted(async () => {
 
       <p class="greeting-narrative">{{ data.greeting.narrative }}</p>
 
-      <section class="overview-metrics" aria-label="关键教学数据">
+      <section class="overview-metrics" :aria-label="t('dashboard.admin.metrics.aria')">
         <button
           v-for="metric in adminMetrics"
           :key="metric.key"
@@ -522,50 +528,50 @@ onMounted(async () => {
           <span>{{ metric.label }}</span>
           <strong>{{ metric.value }}</strong>
           <small>{{ metric.hint }}</small>
-          <i>查看详情 →</i>
+          <i>{{ t('dashboard.admin.viewDetails') }} →</i>
         </button>
       </section>
 
       <section class="operation-alerts">
-        <header><div><span>运行提醒</span><h2>需要关注的事项</h2></div><small>{{ operationAlerts.length ? `${operationAlerts.length} 个事项需要关注` : '当前运行平稳' }}</small></header>
+        <header><div><span>{{ t('dashboard.admin.alerts.label') }}</span><h2>{{ t('dashboard.admin.alerts.title') }}</h2></div><small>{{ operationAlerts.length ? t('dashboard.admin.alerts.count', { count: operationAlerts.length }) : t('dashboard.admin.alerts.stable') }}</small></header>
         <div v-if="operationAlerts.length" class="operation-alert-list">
-          <button v-for="alert in operationAlerts" :key="alert.title" :class="alert.level" @click="router.push(alert.route)"><b>{{ alert.title }}</b><span>{{ alert.detail }}</span><i>立即处理 →</i></button>
+          <button v-for="alert in operationAlerts" :key="alert.title" :class="alert.level" @click="router.push(alert.route)"><b>{{ alert.title }}</b><span>{{ alert.detail }}</span><i>{{ t('dashboard.admin.pending.handle') }} →</i></button>
         </div>
-        <p v-else>教学任务、课表与成绩流程当前衔接正常。</p>
+        <p v-else>{{ t('dashboard.admin.alerts.normal') }}</p>
       </section>
 
       <section class="dashboard-work-grid">
         <article v-if="isCounselorDashboard" class="dashboard-panel counselor-radar">
           <header class="panel-heading">
             <div>
-              <span class="panel-index">学业预警</span>
-              <h2>需重点关注的学生</h2>
-              <p>{{ activeCounselorWarnings.length ? `当前有 ${activeCounselorWarnings.length} 条生效预警，按最新记录展示。` : '当前没有生效中的学业预警。' }}</p>
+              <span class="panel-index">{{ t('dashboard.admin.counselor.label') }}</span>
+              <h2>{{ t('dashboard.admin.counselor.title') }}</h2>
+              <p>{{ activeCounselorWarnings.length ? t('dashboard.admin.counselor.count', { count: activeCounselorWarnings.length }) : t('dashboard.admin.counselor.clear') }}</p>
             </div>
-            <button type="button" class="radar-link" @click="router.push('/warnings')">完整预警 →</button>
+            <button type="button" class="radar-link" @click="router.push('/warnings')">{{ t('dashboard.admin.counselor.all') }} →</button>
           </header>
           <div v-if="activeCounselorWarnings.length" class="counselor-risk-list">
             <button v-for="warning in activeCounselorWarnings.slice(0, 4)" :key="warning.id" type="button" @click="router.push('/warnings')">
               <span>{{ warning.className }}</span>
               <b>{{ warning.studentName }}</b>
               <small>{{ warning.detail }}</small>
-              <i>查看 →</i>
+              <i>{{ t('dashboard.admin.view') }} →</i>
             </button>
           </div>
           <div v-else class="todo-empty">
             <el-icon><Checked /></el-icon>
-            <div><b>当前没有重点关注学生</b><span>新的学业预警会自动出现在这里。</span></div>
+            <div><b>{{ t('dashboard.admin.counselor.empty') }}</b><span>{{ t('dashboard.admin.counselor.emptyHint') }}</span></div>
           </div>
         </article>
 
         <article class="dashboard-panel todo-panel">
           <header class="panel-heading">
             <div>
-              <span class="panel-index">待办事项</span>
-              <h2>需要处理</h2>
-              <p>只显示当前角色和数据范围内可处理的事项。</p>
+              <span class="panel-index">{{ t('dashboard.admin.todo.label') }}</span>
+              <h2>{{ t('dashboard.admin.todo.title') }}</h2>
+              <p>{{ t('dashboard.admin.todo.hint') }}</p>
             </div>
-            <span v-if="pendingTotal > 0" class="pending-badge">{{ pendingTotal }} 项</span>
+            <span v-if="pendingTotal > 0" class="pending-badge">{{ t('dashboard.admin.pending.items', { count: pendingTotal }) }}</span>
           </header>
 
           <div v-if="todoItems.length" class="todo-list">
@@ -588,8 +594,8 @@ onMounted(async () => {
           <div v-else class="todo-empty">
             <el-icon><Checked /></el-icon>
             <div>
-              <b>当前没有待处理事项</b>
-              <span>新的审核任务到达后会在这里集中显示。</span>
+              <b>{{ t('dashboard.admin.todo.empty') }}</b>
+              <span>{{ t('dashboard.admin.todo.emptyHint') }}</span>
             </div>
           </div>
         </article>
@@ -597,9 +603,9 @@ onMounted(async () => {
         <article class="dashboard-panel quick-panel">
           <header class="panel-heading">
             <div>
-              <span class="panel-index">常用入口</span>
-              <h2>常用工作</h2>
-              <p>按当前角色整理的高频业务入口。</p>
+              <span class="panel-index">{{ t('dashboard.admin.quick.label') }}</span>
+              <h2>{{ t('dashboard.admin.quick.title') }}</h2>
+              <p>{{ t('dashboard.admin.quick.hint') }}</p>
             </div>
           </header>
 
@@ -624,11 +630,11 @@ onMounted(async () => {
       <section class="dashboard-panel readiness-panel">
         <header class="panel-heading">
           <div>
-            <span class="panel-index">学期进度</span>
-            <h2>本学期教学运行</h2>
-            <p>关注教学任务、课表与成绩流程的完成情况。</p>
+            <span class="panel-index">{{ t('dashboard.admin.readiness.label') }}</span>
+            <h2>{{ t('dashboard.admin.readiness.title') }}</h2>
+            <p>{{ t('dashboard.admin.readiness.hint') }}</p>
           </div>
-          <span class="refresh-time">数据更新于 {{ new Date(data.generatedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) }}</span>
+          <span class="refresh-time">{{ t('dashboard.admin.updatedAt', { time: new Date(data.generatedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) }) }}</span>
         </header>
 
         <div class="readiness-list">
@@ -645,18 +651,15 @@ onMounted(async () => {
             <strong>{{ item.percent }}%</strong>
             <small>{{ item.value }} / {{ item.total }}</small>
             <em>{{ item.note }}</em>
-            <b>查看 →</b>
+            <b>{{ t('dashboard.admin.view') }} →</b>
           </button>
         </div>
 
         <footer class="scope-summary">
-          <span><b>{{ formatNumber(data.counts.teachers) }}</b> 名在岗教师</span>
-          <span><b>{{ formatNumber(data.counts.courses) }}</b> 门启用课程</span>
-          <span><b>{{ formatNumber(data.counts.courseEnrollments) }}</b> 条有效选课</span>
-          <span>
-            <b>{{ data.counts.openCourseSelectionRounds }}</b>
-            个选课批次开放中
-          </span>
+          <span><b>{{ formatNumber(data.counts.teachers) }}</b> {{ t('dashboard.admin.summary.teachers') }}</span>
+          <span><b>{{ formatNumber(data.counts.courses) }}</b> {{ t('dashboard.admin.summary.courses') }}</span>
+          <span><b>{{ formatNumber(data.counts.courseEnrollments) }}</b> {{ t('dashboard.admin.summary.enrollments') }}</span>
+          <span><b>{{ data.counts.openCourseSelectionRounds }}</b> {{ t('dashboard.admin.summary.rounds') }}</span>
         </footer>
       </section>
     </template>

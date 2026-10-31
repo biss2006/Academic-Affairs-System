@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ArrowRight, Bell, Calendar, Clock, Location, Reading } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 import http from '../api/http'
@@ -93,6 +94,7 @@ interface WarningItem {
 }
 
 const router = useRouter()
+const { locale, t, te } = useI18n()
 const auth = useAuthStore()
 const loading = ref(true)
 const failedSections = ref<string[]>([])
@@ -106,33 +108,25 @@ const warnings = ref<WarningItem[]>([])
 const graduation = ref<any>(null)
 const now = ref(new Date())
 
-const categoryLabels: Record<string, string> = {
-  General: '一般通知',
-  Approval: '审核待办',
-  Schedule: '课程变动',
-  Grade: '成绩通知',
-  Attendance: '考勤消息',
-  CourseSelection: '选课消息',
-  Warning: '学业预警',
+const categoryLabel = (category: string) => {
+  const key = `dashboard.student.category.${category}`
+  return te(key) ? t(key) : t('dashboard.student.category.Unknown')
 }
-
-const examStatusLabels: Record<string, string> = {
-  Normal: '正常',
-  Absent: '缺考',
-  Deferred: '缓考',
-  Exempt: '免修',
+const examStatusLabel = (status: string) => {
+  const key = `dashboard.student.examStatus.${status}`
+  return te(key) ? t(key) : status
 }
 
 const greeting = computed(() => {
   const hour = now.value.getHours()
-  if (hour < 11) return '早上好'
-  if (hour < 14) return '中午好'
-  if (hour < 18) return '下午好'
-  return '晚上好'
+  if (hour < 11) return t('dashboard.student.greeting.morning')
+  if (hour < 14) return t('dashboard.student.greeting.noon')
+  if (hour < 18) return t('dashboard.student.greeting.afternoon')
+  return t('dashboard.student.greeting.evening')
 })
 
 const todayLabel = computed(() =>
-  new Intl.DateTimeFormat('zh-CN', {
+  new Intl.DateTimeFormat(locale.value, {
     month: 'long',
     day: 'numeric',
     weekday: 'long',
@@ -186,8 +180,8 @@ const recentGrades = computed(() =>
 
 const activeWarnings = computed(() => warnings.value.filter((warning) => warning.status === 1))
 const radarSummary = computed(() => activeWarnings.value.length
-  ? `发现 ${activeWarnings.value.length} 项需要你关注的学习风险，建议优先处理下方提示。`
-  : '系统暂未发现需要你处理的学业风险，继续保持当前学习节奏。')
+  ? t('dashboard.student.risk.summary', { count: activeWarnings.value.length })
+  : t('dashboard.student.risk.clear'))
 
 function parseDateOnly(value?: string) {
   if (!value) return null
@@ -228,17 +222,17 @@ function courseTime(entry: TimetableEntry) {
   const endsAt = slotTime(endPeriod, 'endsAt')
   return startsAt && endsAt
     ? `${startsAt}—${endsAt}`
-    : `第 ${entry.startPeriod}—${endPeriod} 节`
+    : t('dashboard.student.periodRange', { start: entry.startPeriod, end: endPeriod })
 }
 
 function courseLocation(entry: TimetableEntry) {
-  return [entry.buildingName, entry.classroomName].filter(Boolean).join(' · ') || '地点待定'
+  return [entry.buildingName, entry.classroomName].filter(Boolean).join(' · ') || t('dashboard.student.locationPending')
 }
 
 function formatExamDate(exam: ExamItem) {
   const date = parseDateOnly(exam.examDate)
-  if (!date) return '日期待定'
-  return new Intl.DateTimeFormat('zh-CN', {
+  if (!date) return t('dashboard.student.datePending')
+  return new Intl.DateTimeFormat(locale.value, {
     month: 'numeric',
     day: 'numeric',
     weekday: 'short',
@@ -248,8 +242,8 @@ function formatExamDate(exam: ExamItem) {
 function formatExamTime(exam: ExamItem) {
   const start = new Date(exam.startsAt)
   const end = new Date(exam.endsAt)
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return '时间待定'
-  const formatter = new Intl.DateTimeFormat('zh-CN', {
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return t('dashboard.student.timePending')
+  const formatter = new Intl.DateTimeFormat(locale.value, {
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
@@ -259,11 +253,11 @@ function formatExamTime(exam: ExamItem) {
 
 function examDistance(exam: ExamItem) {
   const date = parseDateOnly(exam.examDate)
-  if (!date) return '待安排'
+  if (!date) return t('dashboard.student.unscheduled')
   const days = Math.round((date.getTime() - startOfDay(now.value).getTime()) / 86400000)
-  if (days === 0) return '今天'
-  if (days === 1) return '明天'
-  return `${days} 天后`
+  if (days === 0) return t('dashboard.student.today')
+  if (days === 1) return t('dashboard.student.tomorrow')
+  return t('dashboard.student.inDays', { days })
 }
 
 function messageTime(value: string) {
@@ -273,18 +267,18 @@ function messageTime(value: string) {
   const messageDay = startOfDay(date)
   const days = Math.round((today.getTime() - messageDay.getTime()) / 86400000)
   if (days === 0) {
-    return new Intl.DateTimeFormat('zh-CN', {
+    return new Intl.DateTimeFormat(locale.value, {
       hour: '2-digit',
       minute: '2-digit',
       hour12: false,
     }).format(date)
   }
-  if (days === 1) return '昨天'
-  return `${date.getMonth() + 1}月${date.getDate()}日`
+  if (days === 1) return t('dashboard.student.yesterday')
+  return new Intl.DateTimeFormat(locale.value, { month: 'short', day: 'numeric' }).format(date)
 }
 
 function gradeDisplay(grade: GradeItem) {
-  if (grade.examStatus !== 'Normal') return examStatusLabels[grade.examStatus] ?? grade.examStatus
+  if (grade.examStatus !== 'Normal') return examStatusLabel(grade.examStatus)
   return grade.totalScore ?? '—'
 }
 
@@ -319,23 +313,23 @@ async function loadOverview() {
   if (results[0].status === 'fulfilled') {
     timetable.value = results[0].value.data
   } else {
-    failedSections.value.push('当日课表')
+    failedSections.value.push('timetable')
   }
   if (results[1].status === 'fulfilled') {
     notifications.value = results[1].value.data.items
     unreadCount.value = results[1].value.data.unreadCount
   } else {
-    failedSections.value.push('消息中心')
+    failedSections.value.push('notifications')
   }
   if (results[2].status === 'fulfilled') {
     exams.value = results[2].value.data
   } else {
-    failedSections.value.push('考试安排')
+    failedSections.value.push('exams')
   }
   if (results[3].status === 'fulfilled') {
     grades.value = results[3].value.data.records
   } else {
-    failedSections.value.push('考试成绩')
+    failedSections.value.push('grades')
   }
   if (results[4].status === 'fulfilled') {
     dashboardGreeting.value = results[4].value.data
@@ -343,13 +337,14 @@ async function loadOverview() {
   if (results[5].status === 'fulfilled') {
     warnings.value = results[5].value.data
   } else {
-    failedSections.value.push('学业风险雷达')
+    failedSections.value.push('warnings')
   }
   if (results[6].status === 'fulfilled') graduation.value = results[6].value.data
   loading.value = false
 }
 
 onMounted(loadOverview)
+watch(locale, loadOverview)
 </script>
 
 <template>
@@ -357,14 +352,14 @@ onMounted(loadOverview)
     <AcademicCalendarReminder />
     <section class="student-overview-hero">
       <div class="student-hero-copy">
-        <span class="section-kicker">我的学习安排</span>
-        <h2>{{ dashboardGreeting?.title ?? `${greeting}，${auth.user?.displayName ?? '同学'}` }}</h2>
+        <span class="section-kicker">{{ t('dashboard.student.myPlan') }}</span>
+        <h2>{{ dashboardGreeting?.title ?? t('dashboard.student.greeting.title', { greeting, name: auth.user?.displayName ?? t('dashboard.student.classmate') }) }}</h2>
         <p>{{ dashboardGreeting?.subtitle ?? todayLabel }}<template v-if="!dashboardGreeting && timetable?.term"> · {{ timetable.term.name }}</template></p>
       </div>
       <div class="today-status">
-        <span>今日课程</span>
+        <span>{{ t('dashboard.student.todayCourses') }}</span>
         <strong>{{ todayCourses.length }}</strong>
-        <small>{{ currentWeek ? `第 ${currentWeek} 教学周` : '当前不在教学周内' }}</small>
+        <small>{{ currentWeek ? t('dashboard.student.teachingWeek', { week: currentWeek }) : t('dashboard.student.outsideTerm') }}</small>
       </div>
     </section>
 
@@ -381,24 +376,24 @@ onMounted(loadOverview)
     <section class="student-risk-radar" :class="{ attention: activeWarnings.length }">
       <header>
         <div>
-          <span class="panel-kicker">学业提醒</span>
-          <h3>学业风险雷达</h3>
+          <span class="panel-kicker">{{ t('dashboard.student.risk.label') }}</span>
+          <h3>{{ t('dashboard.student.risk.title') }}</h3>
         </div>
-        <button type="button" @click="router.push('/warnings')">查看全部 <el-icon><ArrowRight /></el-icon></button>
+        <button type="button" @click="router.push('/warnings')">{{ t('dashboard.student.viewAll') }} <el-icon><ArrowRight /></el-icon></button>
       </header>
       <p>{{ radarSummary }}</p>
       <div v-if="activeWarnings.length" class="risk-list">
         <button v-for="warning in activeWarnings.slice(0, 3)" :key="warning.id" type="button" @click="router.push('/warnings')">
-          <span>{{ categoryLabels.Warning }}</span>
+          <span>{{ categoryLabel('Warning') }}</span>
           <strong>{{ warning.detail }}</strong>
-          <i>去处理 →</i>
+          <i>{{ t('dashboard.student.risk.handle') }} →</i>
         </button>
       </div>
     </section>
 
     <section v-if="graduation?.baseline" class="graduation-nav">
-      <div><span class="panel-kicker">毕业进度</span><h3>毕业导航</h3><p>已完成 {{ graduation.baseline.planCompletedCredits ?? 0 }} 学分，距离培养方案要求还差 {{ graduation.baseline.creditGap ?? 0 }} 学分。</p></div>
-      <button type="button" @click="router.push('/academic-planning')">查看毕业航线 <el-icon><ArrowRight /></el-icon></button>
+      <div><span class="panel-kicker">{{ t('dashboard.student.graduation.label') }}</span><h3>{{ t('dashboard.student.graduation.title') }}</h3><p>{{ t('dashboard.student.graduation.progress', { completed: graduation.baseline.planCompletedCredits ?? 0, gap: graduation.baseline.creditGap ?? 0 }) }}</p></div>
+      <button type="button" @click="router.push('/academic-planning')">{{ t('dashboard.student.graduation.view') }} <el-icon><ArrowRight /></el-icon></button>
     </section>
 
     <el-alert
@@ -406,7 +401,7 @@ onMounted(loadOverview)
       type="warning"
       :closable="false"
       show-icon
-      :title="`${failedSections.join('、')}暂时无法加载，其余内容不受影响。`"
+      :title="t('dashboard.student.partialFailure', { sections: failedSections.map(section => t(`dashboard.student.sections.${section}`)).join(t('common.listSeparator')) })"
     />
 
     <section class="student-overview-grid">
@@ -414,10 +409,10 @@ onMounted(loadOverview)
         <header class="panel-heading">
           <div>
             <span class="panel-kicker"><el-icon><Calendar /></el-icon> TODAY</span>
-            <h3>当日课表</h3>
+            <h3>{{ t('dashboard.student.sections.timetable') }}</h3>
           </div>
           <button type="button" @click="router.push('/my-timetable')">
-            完整课表 <el-icon><ArrowRight /></el-icon>
+            {{ t('dashboard.student.fullTimetable') }} <el-icon><ArrowRight /></el-icon>
           </button>
         </header>
 
@@ -430,7 +425,7 @@ onMounted(loadOverview)
             @click="router.push('/my-timetable')"
           >
             <time>
-              <b>{{ slotTime(entry.startPeriod, 'startsAt') || `第 ${entry.startPeriod} 节` }}</b>
+              <b>{{ slotTime(entry.startPeriod, 'startsAt') || t('dashboard.student.period', { period: entry.startPeriod }) }}</b>
               <span>{{ courseTime(entry) }}</span>
             </time>
             <span class="course-line" aria-hidden="true" />
@@ -440,15 +435,15 @@ onMounted(loadOverview)
               <p>
                 <el-icon><Location /></el-icon>
                 {{ courseLocation(entry) }}
-                <template v-if="entry.teacherNames?.length"> · {{ entry.teacherNames.join('、') }}</template>
+                <template v-if="entry.teacherNames?.length"> · {{ entry.teacherNames.join(t('common.listSeparator')) }}</template>
               </p>
             </div>
           </button>
         </div>
-        <div v-else-if="!failedSections.includes('当日课表')" class="panel-empty schedule-empty">
+        <div v-else-if="!failedSections.includes('timetable')" class="panel-empty schedule-empty">
           <el-icon><Reading /></el-icon>
-          <strong>今天没有课程</strong>
-          <span>{{ currentWeek ? '可以安排自习或处理待办。' : '当前不在教学周内。' }}</span>
+          <strong>{{ t('dashboard.student.noCourses') }}</strong>
+          <span>{{ currentWeek ? t('dashboard.student.noCoursesHint') : t('dashboard.student.outsideTerm') }}</span>
         </div>
       </article>
 
@@ -456,11 +451,11 @@ onMounted(loadOverview)
         <header class="panel-heading">
           <div>
             <span class="panel-kicker"><el-icon><Bell /></el-icon> INBOX</span>
-            <h3>消息中心</h3>
+            <h3>{{ t('dashboard.student.sections.notifications') }}</h3>
           </div>
           <button type="button" @click="router.push('/notifications')">
-            <span v-if="unreadCount" class="unread-count">{{ unreadCount }} 未读</span>
-            全部消息 <el-icon><ArrowRight /></el-icon>
+            <span v-if="unreadCount" class="unread-count">{{ t('dashboard.student.unread', { count: unreadCount }) }}</span>
+            {{ t('dashboard.student.allMessages') }} <el-icon><ArrowRight /></el-icon>
           </button>
         </header>
 
@@ -474,17 +469,17 @@ onMounted(loadOverview)
           >
             <span class="message-dot" />
             <div>
-              <span>{{ categoryLabels[notification.category] ?? '系统消息' }} · {{ notification.senderName }}</span>
+              <span>{{ categoryLabel(notification.category) }} · {{ notification.senderName }}</span>
               <h4>{{ notification.title }}</h4>
               <p>{{ notification.content }}</p>
             </div>
             <time>{{ messageTime(notification.createdAt) }}</time>
           </button>
         </div>
-        <div v-else-if="!failedSections.includes('消息中心')" class="panel-empty">
+        <div v-else-if="!failedSections.includes('notifications')" class="panel-empty">
           <el-icon><Bell /></el-icon>
-          <strong>暂无消息</strong>
-          <span>新的教务通知会显示在这里。</span>
+          <strong>{{ t('dashboard.student.noMessages') }}</strong>
+          <span>{{ t('dashboard.student.noMessagesHint') }}</span>
         </div>
       </article>
 
@@ -492,10 +487,10 @@ onMounted(loadOverview)
         <header class="panel-heading">
           <div>
             <span class="panel-kicker"><el-icon><Clock /></el-icon> UPCOMING</span>
-            <h3>考试安排</h3>
+            <h3>{{ t('dashboard.student.sections.exams') }}</h3>
           </div>
           <button type="button" @click="router.push('/exams')">
-            全部考试 <el-icon><ArrowRight /></el-icon>
+            {{ t('dashboard.student.allExams') }} <el-icon><ArrowRight /></el-icon>
           </button>
         </header>
 
@@ -513,14 +508,14 @@ onMounted(loadOverview)
             <div>
               <span>{{ exam.courseCode }} · {{ formatExamTime(exam) }}</span>
               <h4>{{ exam.courseName }}</h4>
-              <p>{{ [exam.buildingName, exam.classroomName].filter(Boolean).join(' · ') || '考场待定' }}</p>
+              <p>{{ [exam.buildingName, exam.classroomName].filter(Boolean).join(' · ') || t('dashboard.student.examRoomPending') }}</p>
             </div>
           </button>
         </div>
-        <div v-else-if="!failedSections.includes('考试安排')" class="panel-empty">
+        <div v-else-if="!failedSections.includes('exams')" class="panel-empty">
           <el-icon><Calendar /></el-icon>
-          <strong>近期没有考试</strong>
-          <span>已发布的考试安排会显示在这里。</span>
+          <strong>{{ t('dashboard.student.noExams') }}</strong>
+          <span>{{ t('dashboard.student.noExamsHint') }}</span>
         </div>
       </article>
 
@@ -528,10 +523,10 @@ onMounted(loadOverview)
         <header class="panel-heading">
           <div>
             <span class="panel-kicker"><el-icon><Reading /></el-icon> RESULTS</span>
-            <h3>考试成绩</h3>
+            <h3>{{ t('dashboard.student.sections.grades') }}</h3>
           </div>
           <button type="button" @click="router.push('/grades')">
-            全部成绩 <el-icon><ArrowRight /></el-icon>
+            {{ t('dashboard.student.allGrades') }} <el-icon><ArrowRight /></el-icon>
           </button>
         </header>
 
@@ -545,15 +540,15 @@ onMounted(loadOverview)
             <div>
               <span>{{ grade.termName }} · {{ grade.courseCode }}</span>
               <h4>{{ grade.courseName }}</h4>
-              <p>绩点 {{ grade.gradePoint ?? '—' }} · {{ examStatusLabels[grade.examStatus] ?? grade.examStatus }}</p>
+              <p>{{ t('dashboard.student.gradePoint', { value: grade.gradePoint ?? '—' }) }} · {{ examStatusLabel(grade.examStatus) }}</p>
             </div>
             <strong :class="scoreTone(grade)">{{ gradeDisplay(grade) }}</strong>
           </button>
         </div>
-        <div v-else-if="!failedSections.includes('考试成绩')" class="panel-empty">
+        <div v-else-if="!failedSections.includes('grades')" class="panel-empty">
           <el-icon><Reading /></el-icon>
-          <strong>暂无已发布成绩</strong>
-          <span>最新发布的考试成绩会显示在这里。</span>
+          <strong>{{ t('dashboard.student.noGrades') }}</strong>
+          <span>{{ t('dashboard.student.noGradesHint') }}</span>
         </div>
       </article>
     </section>

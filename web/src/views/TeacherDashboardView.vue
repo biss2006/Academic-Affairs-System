@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowRight, Calendar, DocumentChecked, Reading } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
@@ -9,7 +9,7 @@ import AcademicCalendarReminder from '../components/AcademicCalendarReminder.vue
 interface Greeting { title: string; subtitle: string; narrative: string; label: string; insights: Array<{ label: string; value: string; hint: string; tone: string }> }
 interface Sheet { id: string; courseName: string; taskName: string; classNames: string[]; sheet?: { status: string; studentCount: number; completedCount: number } }
 const router = useRouter()
-const { t } = useI18n()
+const { locale, t } = useI18n()
 const greeting = ref<Greeting | null>(null)
 const sheets = ref<Sheet[]>([])
 const loading = ref(true)
@@ -27,6 +27,7 @@ async function load() {
   } catch { failed.value = true } finally { loading.value = false }
 }
 onMounted(load)
+watch(locale, load)
 </script>
 
 <template>
