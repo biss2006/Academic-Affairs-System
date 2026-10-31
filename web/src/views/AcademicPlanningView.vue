@@ -35,7 +35,7 @@ const projected = computed(() => simulation.value?.projected ?? {
   passedRequirementCount: baseline.value.passedRequirementCount ?? 0,
   missingRequirements: baseline.value.missingRequirements ?? [],
   graduationConclusion: 'Ineligible',
-  estimatedGraduationTerm: '等待模拟',
+  estimatedGraduationTerm: t('academicPlanning.waiting'),
   isBeyondStandard: false,
 })
 const modules = computed(() =>
@@ -77,12 +77,42 @@ const termSummaryMap = computed(() =>
     .map((item: any) => [item.semester, item])),
 )
 
+function termLabel(value?: string) {
+  if (!value) return ''
+  const match = /^(\d{4})—(\d{4}) 学年(秋季学期|春季学期)$/.exec(value)
+  return match ? t('academicPlanning.termLabel', { start: match[1], end: match[2], season: t(match[3] === '秋季学期' ? 'academicPlanning.autumn' : 'academicPlanning.spring') }) : value
+}
+
+function serverText(value: string) {
+  const fixed: Record<string, string> = {
+    '计划学期已到，且先修条件已满足': 'suggestionDue', '必修课程，按培养方案顺序推进': 'suggestionRequired',
+    '用于补足培养模块与总学分': 'suggestionElective', '模拟课程按顺利通过计算，不会写入成绩或正式选课。': 'assumptionPass',
+    '当前在读课程按本学期顺利完成计入预测。': 'assumptionCurrent',
+  }
+  if (fixed[value]) return t(`academicPlanning.${fixed[value]}`)
+  const limit = /^预计毕业学期按每学期最多 (\d+(?:\.\d+)?) 学分估算。$/.exec(value)
+  if (limit) return t('academicPlanning.assumptionLimit', { count: limit[1] })
+  const shortage = /^(.*)（还差 (\d+(?:\.\d+)?) 学分）$/.exec(value)
+  if (shortage) return t('academicPlanning.shortage', { module: shortage[1], count: shortage[2] })
+  return value
+}
+
+function planningMessage(item: any) {
+  if (item.type === 'Prerequisite') return t(item.prerequisitePlannedSemester != null ? 'academicPlanning.conflictOrder' : 'academicPlanning.conflictMissing', { course: item.courseName, prerequisite: item.prerequisiteCourseName })
+  if (item.type === 'Workload') {
+    const match = /超过建议上限 (\d+(?:\.\d+)?) 学分/.exec(item.message)
+    if (match) return t('academicPlanning.workload', { semester: item.semester, credits: item.credits, limit: match[1] })
+  }
+  if (item.type === 'EarlyCourse') return t('academicPlanning.early', { course: item.courseName })
+  return item.message
+}
+
 function courseById(courseId: string) {
   return courses.value.find((course) => course.courseId === courseId)
 }
 
 function typeLabel(type: string) {
-  return type === 'Required' ? '指定必修' : '组内选修'
+  return t(type === 'Required' ? 'academicPlanning.required' : 'academicPlanning.elective')
 }
 
 function setCourseSemester(courseId: string, semester?: number) {
@@ -119,7 +149,7 @@ function arrangeSelectedCourses() {
   }
   selectedCourseIds.value = []
   const target = terms.value.find((term) => term.semester === batchSemester.value)
-  ElMessage.success(`已将 ${courseIds.length} 门课程安排到${target?.label ?? `第 ${batchSemester.value} 学期`}`)
+  ElMessage.success(t('academicPlanning.arranged', { count: courseIds.length, term: target ? termLabel(target.label) : t('academicPlanning.semester', { number: batchSemester.value }) }))
 }
 
 function applySuggestion() {
@@ -131,7 +161,7 @@ function applySuggestion() {
     .map((course: any) => course.courseId)
     .filter((courseId: string) => !assigned.value.has(courseId))
   target.courseIds.push(...ids)
-  ElMessage.success(`已把 ${ids.length} 门建议课程安排到下一学期`)
+  ElMessage.success(t('academicPlanning.suggestionsApplied', { count: ids.length }))
 }
 
 function clearPlan() {
@@ -193,17 +223,17 @@ onBeforeUnmount(() => {
       <div>
         <span class="section-kicker">DEGREE FLIGHT PLAN</span>
         <h2>{{ t('studentCurriculum.planning') }}</h2>
-        <p>把未来课程排进学期航线，实时检查培养方案完成度、先修顺序与毕业时间。</p>
+        <p>{{ t('academicPlanning.intro') }}</p>
       </div>
       <div class="page-actions">
-        <el-button :icon="Refresh" @click="load">重置数据</el-button>
+        <el-button :icon="Refresh" @click="load">{{ t('academicPlanning.reset') }}</el-button>
         <el-button
           type="primary"
           :icon="MagicStick"
           :disabled="!payload?.nextSemesterSuggestion?.length"
           @click="applySuggestion"
         >
-          采用下学期建议
+          {{ t('academicPlanning.applySuggestion') }}
         </el-button>
       </div>
     </section>
@@ -211,48 +241,48 @@ onBeforeUnmount(() => {
     <template v-if="payload">
       <section class="planning-cockpit">
         <div class="student-call-sign">
-          <span>{{ payload.student.enrollmentYear }} 级 · {{ payload.student.collegeName }}</span>
-          <h3>{{ payload.student.name }}的毕业航线</h3>
+          <span>{{ t('academicPlanning.studentYear', { year: payload.student.enrollmentYear, college: payload.student.collegeName }) }}</span>
+          <h3>{{ t('academicPlanning.studentPlan', { name: payload.student.name }) }}</h3>
           <p>{{ payload.student.studentNumber }} · {{ payload.student.majorName }} · {{ payload.plan.name }} {{ payload.plan.version }}</p>
         </div>
-        <div class="completion-dial" aria-label="模拟培养方案完成度">
-          <span>方案完成度</span>
+        <div class="completion-dial" :aria-label="t('academicPlanning.completionAria')">
+          <span>{{ t('academicPlanning.completion') }}</span>
           <b>{{ projected.completionRate }}<small>%</small></b>
           <i><em :style="{ width: `${projected.completionRate}%` }" /></i>
         </div>
         <div class="arrival-board">
-          <span>预计毕业</span>
-          <b>{{ projected.estimatedGraduationTerm }}</b>
+          <span>{{ t('academicPlanning.graduation') }}</span>
+          <b>{{ termLabel(projected.estimatedGraduationTerm) }}</b>
           <small :class="{ delayed: projected.isBeyondStandard }">
-            {{ projected.isBeyondStandard ? '超过标准学制' : '标准学制内' }}
+            {{ t(projected.isBeyondStandard ? 'academicPlanning.beyondStandard' : 'academicPlanning.withinStandard') }}
           </small>
         </div>
       </section>
 
-      <section class="planning-metrics" aria-label="毕业模拟摘要">
+      <section class="planning-metrics" :aria-label="t('academicPlanning.summaryAria')">
         <div>
-          <span>已获 / 预计学分</span>
+          <span>{{ t('academicPlanning.earnedProjected') }}</span>
           <b>{{ baseline.earnedCredits }} <small>→</small> {{ projected.earnedCredits }}</b>
         </div>
         <div :class="{ alert: projected.creditGap > 0 }">
-          <span>毕业学分缺口</span>
-          <b>{{ projected.creditGap }}<small> 学分</small></b>
+          <span>{{ t('academicPlanning.creditGap') }}</span>
+          <b>{{ t('academicPlanning.credits', { count: projected.creditGap }) }}</b>
         </div>
         <div>
-          <span>培养要求</span>
-          <b>{{ projected.passedRequirementCount }}<small> / {{ projected.requirementCount }} 项</small></b>
+          <span>{{ t('academicPlanning.requirements') }}</span>
+          <b>{{ t('academicPlanning.requirementsCount', { passed: projected.passedRequirementCount, total: projected.requirementCount }) }}</b>
         </div>
         <div>
-          <span>本次模拟</span>
-          <b>{{ plannedCourseCount }}<small> 门 · {{ plannedCredits }} 学分</small></b>
+          <span>{{ t('academicPlanning.simulation') }}</span>
+          <b>{{ t('academicPlanning.coursesCredits', { count: plannedCourseCount, credits: plannedCredits }) }}</b>
         </div>
       </section>
 
       <section class="next-term-brief">
         <header>
           <span>NEXT TERM ADVICE</span>
-          <h3>下一学期建议</h3>
-          <p>{{ payload.terms[0]?.label }}</p>
+          <h3>{{ t('academicPlanning.nextAdvice') }}</h3>
+          <p>{{ termLabel(payload.terms[0]?.label) }}</p>
         </header>
         <div v-if="payload.nextSemesterSuggestion.length" class="suggestion-list">
           <article
@@ -263,12 +293,12 @@ onBeforeUnmount(() => {
               <span>{{ course.courseCode }} · {{ typeLabel(course.type) }}</span>
               <b>{{ course.courseName }}</b>
             </div>
-            <small>{{ course.credits }} 学分</small>
-            <p>{{ course.reason }}</p>
+            <small>{{ t('academicPlanning.credits', { count: course.credits }) }}</small>
+            <p>{{ serverText(course.reason) }}</p>
           </article>
         </div>
         <p v-else class="no-suggestion">
-          结合当前在读课程、先修条件和培养方案建议学期，下一学期暂无需要额外安排的课程；仍可在下方课程清单模拟其他路径。
+          {{ t('academicPlanning.noSuggestion') }}
         </p>
       </section>
 
@@ -277,15 +307,14 @@ onBeforeUnmount(() => {
         class="official-audit-strip"
       >
         <div>
-          <span>最近正式毕业审核</span>
+          <span>{{ t('academicPlanning.latestAudit') }}</span>
           <b>{{ payload.latestGraduationAudit.batchName }}</b>
           <small>{{ payload.latestGraduationAudit.publishedAt?.slice(0, 10) }}</small>
         </div>
         <p>
-          正式结果：{{ payload.latestGraduationAudit.conclusion === 'Eligible' ? '符合毕业条件' : '暂不符合毕业条件' }}
-          · 已认定 {{ payload.latestGraduationAudit.earnedCredits }} 学分
+          {{ t('academicPlanning.officialResult', { result: t(payload.latestGraduationAudit.conclusion === 'Eligible' ? 'academicPlanning.eligible' : 'academicPlanning.ineligible'), credits: payload.latestGraduationAudit.earnedCredits }) }}
         </p>
-        <em>模拟不会更改正式审核结果</em>
+        <em>{{ t('academicPlanning.auditNote') }}</em>
       </section>
 
       <section
@@ -293,12 +322,12 @@ onBeforeUnmount(() => {
         class="planning-alerts"
       >
         <article v-for="item in simulation.conflicts" :key="`${item.type}-${item.courseId}-${item.prerequisiteCourseId}`">
-          <span>先修冲突</span>
-          <p>{{ item.message }}</p>
+          <span>{{ t('academicPlanning.prerequisiteConflict') }}</span>
+          <p>{{ planningMessage(item) }}</p>
         </article>
         <article v-for="(item, index) in simulation.warnings" :key="`${item.type}-${index}`" class="warning">
-          <span>安排提示</span>
-          <p>{{ item.message }}</p>
+          <span>{{ t('academicPlanning.planningWarning') }}</span>
+          <p>{{ planningMessage(item) }}</p>
         </article>
       </section>
 
@@ -307,7 +336,7 @@ onBeforeUnmount(() => {
           <header>
             <div>
               <span>COURSE MANIFEST</span>
-              <h3>待规划课程</h3>
+              <h3>{{ t('academicPlanning.coursePool') }}</h3>
             </div>
             <b>{{ remainingCourses.length }}</b>
           </header>
@@ -316,9 +345,9 @@ onBeforeUnmount(() => {
               v-model="keyword"
               :prefix-icon="Search"
               clearable
-              placeholder="搜索课程"
+              :placeholder="t('academicPlanning.searchCourses')"
             />
-            <el-select v-model="moduleFilter" clearable placeholder="全部培养模块">
+            <el-select v-model="moduleFilter" clearable :placeholder="t('academicPlanning.allModules')">
               <el-option
                 v-for="module in modules"
                 :key="module.code"
@@ -333,14 +362,14 @@ onBeforeUnmount(() => {
               :indeterminate="selectedCourseIds.some((courseId) => remainingCourses.some((course) => course.courseId === courseId)) && !remainingCourses.every((course) => selectedCourseIds.includes(course.courseId))"
               @change="(selected) => remainingCourses.forEach((course) => setCourseSelected(course.courseId, selected === true))"
             >
-              全选当前结果（已选 {{ selectedCourseIds.length }} 门）
+              {{ t('academicPlanning.selectAll', { count: selectedCourseIds.length }) }}
             </el-checkbox>
             <div>
-              <el-select v-model="batchSemester" placeholder="批量安排到学期">
+              <el-select v-model="batchSemester" :placeholder="t('academicPlanning.batchSemester')">
                 <el-option
                   v-for="term in terms"
                   :key="term.semester"
-                  :label="`第 ${term.semester} 学期 · ${term.label}`"
+                  :label="t('academicPlanning.termOption', { number: term.semester, label: termLabel(term.label) })"
                   :value="term.semester"
                 />
               </el-select>
@@ -349,7 +378,7 @@ onBeforeUnmount(() => {
                 :disabled="!batchSemester || !selectedCourseIds.length"
                 @click="arrangeSelectedCourses"
               >
-                批量安排
+                {{ t('academicPlanning.batchArrange') }}
               </el-button>
             </div>
           </div>
@@ -365,40 +394,40 @@ onBeforeUnmount(() => {
               <div class="course-manifest-line">
                 <el-checkbox
                   :model-value="selectedCourseIds.includes(course.courseId)"
-                  :aria-label="`选择课程 ${course.courseName}`"
+                  :aria-label="t('academicPlanning.selectCourse', { name: course.courseName })"
                   @change="(selected) => setCourseSelected(course.courseId, selected === true)"
                 >
                   {{ course.courseCode }} · {{ course.moduleName }}
                 </el-checkbox>
-                <i>{{ course.credits }} 学分</i>
+                <i>{{ t('academicPlanning.credits', { count: course.credits }) }}</i>
               </div>
               <h4>{{ course.courseName }}</h4>
               <div class="course-flags">
                 <span>{{ typeLabel(course.type) }}</span>
-                <span>建议第 {{ course.recommendedSemester }} 学期</span>
+                <span>{{ t('academicPlanning.recommended', { number: course.recommendedSemester }) }}</span>
                 <span v-if="course.status === 'Failed'" class="failed">{{ t('studentCurriculum.hasFailure') }}</span>
               </div>
               <p v-if="course.prerequisites.length">
-                先修：
+                {{ t('academicPlanning.prerequisites') }}
                 <template v-for="(item, index) in course.prerequisites" :key="item.courseId">
-                  <b :class="{ ready: item.isCompleted || item.isInProgress }">{{ item.courseName }}</b>{{ Number(index) < course.prerequisites.length - 1 ? '、' : '' }}
+                  <b :class="{ ready: item.isCompleted || item.isInProgress }">{{ item.courseName }}</b>{{ Number(index) < course.prerequisites.length - 1 ? t('academicPlanning.separator') : '' }}
                 </template>
               </p>
               <el-select
                 :model-value="assigned.get(course.courseId)"
                 clearable
-                placeholder="安排到学期"
+                :placeholder="t('academicPlanning.scheduleSemester')"
                 @change="setCourseSemester(course.courseId, $event)"
               >
                 <el-option
                   v-for="term in terms"
                   :key="term.semester"
-                  :label="`第 ${term.semester} 学期 · ${term.label}`"
+                  :label="t('academicPlanning.termOption', { number: term.semester, label: termLabel(term.label) })"
                   :value="term.semester"
                 />
               </el-select>
             </article>
-            <el-empty v-if="!remainingCourses.length" description="没有符合条件的待规划课程" />
+            <el-empty v-if="!remainingCourses.length" :description="t('academicPlanning.noCourses')" />
           </div>
         </aside>
 
@@ -406,10 +435,10 @@ onBeforeUnmount(() => {
           <header>
             <div>
               <span>SEMESTER RUNWAY</span>
-              <h3>未来学期航线</h3>
-              <p>课程必须在其先修课程之后；单学期超过 30 学分会标记负荷风险。</p>
+              <h3>{{ t('academicPlanning.futureTerms') }}</h3>
+              <p>{{ t('academicPlanning.futureHint') }}</p>
             </div>
-            <el-button text :icon="Delete" @click="clearPlan">清空安排</el-button>
+            <el-button text :icon="Delete" @click="clearPlan">{{ t('academicPlanning.clear') }}</el-button>
           </header>
 
           <div class="runway-line">
@@ -421,13 +450,13 @@ onBeforeUnmount(() => {
             >
               <div class="semester-marker">
                 <i>{{ term.semester }}</i>
-                <span>{{ term.isBeyondStandard ? '延长学期' : `第 ${term.semester} 学期` }}</span>
+                <span>{{ term.isBeyondStandard ? t('academicPlanning.extended') : t('academicPlanning.semester', { number: term.semester }) }}</span>
               </div>
               <div class="semester-sheet">
                 <header>
                   <div>
-                    <span>{{ term.label }}</span>
-                    <h4>{{ term.semester === payload.plan.nextSemester ? '下一学期' : `未来第 ${term.semester - payload.plan.currentSemester} 学期` }}</h4>
+                    <span>{{ termLabel(term.label) }}</span>
+                    <h4>{{ term.semester === payload.plan.nextSemester ? t('academicPlanning.nextTerm') : t('academicPlanning.futureSemester', { number: term.semester - payload.plan.currentSemester }) }}</h4>
                   </div>
                   <b>
                     {{ termSummaryMap.get(term.semester)?.credits ?? 0 }}
@@ -444,22 +473,22 @@ onBeforeUnmount(() => {
                       <span>{{ courseById(courseId)?.courseCode }} · {{ typeLabel(courseById(courseId)?.type) }}</span>
                       <b>{{ courseById(courseId)?.courseName }}</b>
                     </div>
-                    <small>{{ courseById(courseId)?.credits }} 学分</small>
+                    <small>{{ t('academicPlanning.credits', { count: courseById(courseId)?.credits }) }}</small>
                     <el-button
                       text
                       type="danger"
-                      aria-label="移除课程"
+                      :aria-label="t('academicPlanning.removeCourse')"
                       @click="removeCourse(courseId)"
                     >×</el-button>
                   </article>
                 </div>
-                <p v-else class="empty-semester">尚未安排课程，可从左侧课程清单选择学期。</p>
+                <p v-else class="empty-semester">{{ t('academicPlanning.emptySemester') }}</p>
               </div>
             </article>
             <div class="graduation-gate" :class="{ ready: projected.graduationConclusion === 'Eligible' }">
               <span>GRADUATION GATE</span>
-              <b>{{ projected.graduationConclusion === 'Eligible' ? '模拟达到毕业条件' : '仍有培养要求未完成' }}</b>
-              <p>{{ projected.estimatedGraduationTerm }}</p>
+              <b>{{ t(projected.graduationConclusion === 'Eligible' ? 'academicPlanning.simulationEligible' : 'academicPlanning.simulationIncomplete') }}</b>
+              <p>{{ termLabel(projected.estimatedGraduationTerm) }}</p>
             </div>
           </div>
         </main>
@@ -467,15 +496,15 @@ onBeforeUnmount(() => {
 
       <section class="planning-closeout">
         <div>
-          <span>剩余培养要求</span>
-          <h3>{{ projected.missingRequirements?.length ? `还需完成 ${projected.missingRequirements.length} 项` : '培养要求已覆盖' }}</h3>
+          <span>{{ t('academicPlanning.remaining') }}</span>
+          <h3>{{ projected.missingRequirements?.length ? t('academicPlanning.remainingCount', { count: projected.missingRequirements.length }) : t('academicPlanning.requirementsCovered') }}</h3>
         </div>
         <div class="missing-requirements">
-          <span v-for="item in projected.missingRequirements" :key="item">{{ item }}</span>
-          <em v-if="!projected.missingRequirements?.length">本次模拟已覆盖全部指定课程和课程组要求</em>
+          <span v-for="item in projected.missingRequirements" :key="item">{{ serverText(item) }}</span>
+          <em v-if="!projected.missingRequirements?.length">{{ t('academicPlanning.allCovered') }}</em>
         </div>
         <ul>
-          <li v-for="item in payload.assumptions" :key="item">{{ item }}</li>
+          <li v-for="item in payload.assumptions" :key="item">{{ serverText(item) }}</li>
         </ul>
       </section>
     </template>

@@ -30,6 +30,10 @@ const monitoringSource = readFileSync(new URL('../src/views/TeachingMonitoringVi
 if (/\p{Script=Han}/u.test(monitoringSource.split('<template>')[1]?.split('</template>\n\n<style')[0] ?? '')) {
   hardcoded.push('TeachingMonitoringView.vue')
 }
+const planningSource = readFileSync(new URL('../src/views/AcademicPlanningView.vue', import.meta.url), 'utf8')
+if (/\p{Script=Han}/u.test(planningSource.split('<template>')[1]?.split('</template>\n\n<style')[0] ?? '')) {
+  hardcoded.push('AcademicPlanningView.vue')
+}
 const viewsDirectory = new URL('../src/views/', import.meta.url)
 const fixedLocaleViews = readdirSync(viewsDirectory).filter((name) => name.endsWith('.vue') &&
   /(?:toLocale(?:Date|Time)?String|DateTimeFormat|NumberFormat|Collator)\(['"]zh-CN['"]/.test(readFileSync(new URL(name, viewsDirectory), 'utf8')))
