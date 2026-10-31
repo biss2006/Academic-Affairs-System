@@ -48,13 +48,13 @@ const canConfigure = computed(() =>
   auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin'].includes(role)) ?? false,
 )
 
-const gradeStatusLabels: Record<string, string> = {
-  Draft: '录入中',
-  Submitted: '待审核',
-  Approved: '审核通过',
-  Published: '已发布',
-  Returned: '已退回',
-}
+const gradeStatusLabels = computed<Record<string, string>>(() => ({
+  Draft: t('teachingMonitoring.draft'),
+  Submitted: t('teachingMonitoring.submitted'),
+  Approved: t('teachingMonitoring.approved'),
+  Published: t('teachingMonitoring.published'),
+  Returned: t('teachingMonitoring.returned'),
+}))
 
 type TagType = 'success' | 'info' | 'warning' | 'primary' | 'danger'
 
@@ -68,17 +68,28 @@ function percent(value?: number) {
 
 function experimentStage(row: any): { label: string; type: TagType } {
   const progress = row.experiment
-  if (!progress?.projectCount) return { label: '无实验项目', type: 'info' }
-  if (progress.returnedSheetCount) return { label: `${progress.returnedSheetCount} 项已退回`, type: 'danger' }
-  if (progress.publishedSheetCount === progress.projectCount) return { label: '全部发布', type: 'primary' }
-  if (progress.approvedSheetCount) return { label: `${progress.approvedSheetCount} 项审核通过`, type: 'success' }
-  if (progress.submittedSheetCount) return { label: `${progress.submittedSheetCount} 项待审核`, type: 'warning' }
-  if (progress.sheetCount) return { label: '评分中', type: 'info' }
-  return { label: '尚未建成绩单', type: 'info' }
+  if (!progress?.projectCount) return { label: t('teachingMonitoring.noProjects'), type: 'info' }
+  if (progress.returnedSheetCount) return { label: t('teachingMonitoring.returnedCount', { count: progress.returnedSheetCount }), type: 'danger' }
+  if (progress.publishedSheetCount === progress.projectCount) return { label: t('teachingMonitoring.allPublished'), type: 'primary' }
+  if (progress.approvedSheetCount) return { label: t('teachingMonitoring.approvedCount', { count: progress.approvedSheetCount }), type: 'success' }
+  if (progress.submittedSheetCount) return { label: t('teachingMonitoring.submittedCount', { count: progress.submittedSheetCount }), type: 'warning' }
+  if (progress.sheetCount) return { label: t('teachingMonitoring.scoring'), type: 'info' }
+  return { label: t('teachingMonitoring.noSheetShort'), type: 'info' }
+}
+
+function attentionReason(reason: string) {
+  const fixed: Record<string, string> = {
+    '课程成绩已退回': 'reasonGradeReturned', '已结课但课程成绩未发布': 'reasonGradeClosed',
+    '实验成绩已退回': 'reasonLabReturned', '已结课但实验成绩未全部发布': 'reasonLabClosed',
+  }
+  if (fixed[reason]) return t(`teachingMonitoring.${fixed[reason]}`)
+  const match = /^(课程|实验)成绩逾期 (\d+) 天$/.exec(reason)
+  if (match) return t(`teachingMonitoring.${match[1] === '课程' ? 'reasonGradeOverdue' : 'reasonLabOverdue'}`, { count: Number(match[2]) })
+  return reason
 }
 
 function dateTime(value?: string) {
-  if (!value) return '暂无更新'
+  if (!value) return t('teachingMonitoring.noUpdate')
   return new Intl.DateTimeFormat(getDisplayLocale(), {
     month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
   }).format(new Date(value))
@@ -117,7 +128,7 @@ async function loadTrends() {
 
 async function exportRows() {
   try {
-    await downloadApiFile('/teaching-monitoring/export', '教学监测.xlsx', { params: {
+    await downloadApiFile('/teaching-monitoring/export', t('teachingMonitoring.exportFile'), { params: {
       academicTermId: filters.academicTermId || undefined,
       collegeId: filters.collegeId || undefined,
       keyword: filters.keyword.trim() || undefined,
@@ -141,7 +152,7 @@ async function saveSetting() {
       reminderCooldownHours: settingForm.reminderCooldownHours,
     })
     settingDialog.value = false
-    ElMessage.success('教学监测截止时间已保存')
+    ElMessage.success(t('teachingMonitoring.saved'))
     await load()
   } catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
@@ -149,7 +160,7 @@ async function saveSetting() {
 async function remind(row: any) {
   try {
     await http.post(`/teaching-monitoring/${row.id}/remind`, { kind: 'All', message: null })
-    ElMessage.success('已向关联任课教师发送催办消息')
+    ElMessage.success(t('teachingMonitoring.reminded'))
     await load()
   } catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
@@ -197,10 +208,10 @@ onMounted(async () => {
     <header class="monitor-hero">
       <div>
         <span class="eyebrow">TEACHING OPERATIONS</span>
-        <h1>教学监测</h1>
-        <p>统一查看课程成绩与实验成绩的录入、审核和发布进度，及时发现已退回或结课后仍未发布的教学班。</p>
+        <h1>{{ t('teachingMonitoring.title') }}</h1>
+        <p>{{ t('teachingMonitoring.intro') }}</p>
       </div>
-      <div class="hero-actions"><el-button :icon="Download" @click="exportRows">{{ t('businessLabels.export') }}</el-button><el-button :icon="Setting" v-if="canConfigure && filters.academicTermId" @click="openSetting">截止时间</el-button><el-button :icon="Refresh" :loading="loading" @click="load">刷新数据</el-button></div>
+      <div class="hero-actions"><el-button :icon="Download" @click="exportRows">{{ t('businessLabels.export') }}</el-button><el-button :icon="Setting" v-if="canConfigure && filters.academicTermId" @click="openSetting">{{ t('teachingMonitoring.deadlines') }}</el-button><el-button :icon="Refresh" :loading="loading" @click="load">{{ t('teachingMonitoring.refresh') }}</el-button></div>
     </header>
 
     <section class="filter-panel">
@@ -210,88 +221,88 @@ onMounted(async () => {
       <el-select v-if="canSelectCollege" v-model="filters.collegeId" clearable filterable :placeholder="t('businessLabels.allColleges')" @change="search">
         <el-option v-for="college in colleges" :key="college.id" :label="college.name" :value="college.id" />
       </el-select>
-      <el-input v-model="filters.keyword" clearable placeholder="课程、教学班、教师或行政班" @keyup.enter="search">
+      <el-input v-model="filters.keyword" clearable :placeholder="t('teachingMonitoring.searchPlaceholder')" @keyup.enter="search">
         <template #prefix><el-icon><Search /></el-icon></template>
       </el-input>
-      <el-checkbox v-model="filters.attentionOnly" border @change="search">仅看需跟进</el-checkbox>
+      <el-checkbox v-model="filters.attentionOnly" border @change="search">{{ t('teachingMonitoring.attentionOnly') }}</el-checkbox>
       <el-button type="primary" :icon="Search" @click="search">{{ t('businessLabels.search') }}</el-button>
       <el-button @click="reset">{{ t('businessLabels.reset') }}</el-button>
     </section>
 
     <el-alert v-if="deadlineSummary" :type="deadlineSummary.courseOverdueCount || deadlineSummary.experimentOverdueCount ? 'warning' : 'success'" :closable="false" show-icon>
-      <template #title>课程成绩截止 {{ dateTime(deadlineSummary.gradeDeadline) }}，实验成绩截止 {{ dateTime(deadlineSummary.experimentGradeDeadline) }}；当前逾期教学班：课程 {{ deadlineSummary.courseOverdueCount }} 个，实验 {{ deadlineSummary.experimentOverdueCount }} 个。</template>
+      <template #title>{{ t('teachingMonitoring.deadlineSummary', { grade: dateTime(deadlineSummary.gradeDeadline), experiment: dateTime(deadlineSummary.experimentGradeDeadline), courseCount: deadlineSummary.courseOverdueCount, experimentCount: deadlineSummary.experimentOverdueCount }) }}</template>
     </el-alert>
 
     <section class="summary-grid">
       <article class="summary-card total-card">
         <el-icon><DataAnalysis /></el-icon>
-        <div><span>监测教学班</span><strong>{{ summary.totalTaskCount ?? 0 }}</strong><small>当前筛选范围</small></div>
+        <div><span>{{ t('teachingMonitoring.monitored') }}</span><strong>{{ summary.totalTaskCount ?? 0 }}</strong><small>{{ t('teachingMonitoring.filtered') }}</small></div>
       </article>
       <article class="summary-card">
-        <div class="card-heading"><span>课程成绩发布</span><b>{{ percent(summary.grade?.publicationRate) }}%</b></div>
+        <div class="card-heading"><span>{{ t('teachingMonitoring.coursePublication') }}</span><b>{{ percent(summary.grade?.publicationRate) }}%</b></div>
         <el-progress :percentage="percent(summary.grade?.publicationRate)" :stroke-width="9" :show-text="false" />
-        <p>已发布 {{ summary.grade?.publishedCount ?? 0 }} / {{ summary.totalTaskCount ?? 0 }} 个教学班</p>
-        <small>未建成绩单 {{ summary.grade?.missingSheetCount ?? 0 }} · 待审核 {{ (summary.grade?.submittedCount ?? 0) + (summary.grade?.approvedCount ?? 0) }} · 退回 {{ summary.grade?.returnedCount ?? 0 }}</small>
+        <p>{{ t('teachingMonitoring.publishedClasses', { count: summary.grade?.publishedCount ?? 0, total: summary.totalTaskCount ?? 0 }) }}</p>
+        <small>{{ t('teachingMonitoring.sheetSummary', { missing: summary.grade?.missingSheetCount ?? 0, pending: (summary.grade?.submittedCount ?? 0) + (summary.grade?.approvedCount ?? 0), returned: summary.grade?.returnedCount ?? 0 }) }}</small>
       </article>
       <article class="summary-card">
-        <div class="card-heading"><span>课程成绩录入</span><b>{{ percent(summary.grade?.completionRate) }}%</b></div>
+        <div class="card-heading"><span>{{ t('teachingMonitoring.courseEntry') }}</span><b>{{ percent(summary.grade?.completionRate) }}%</b></div>
         <el-progress :percentage="percent(summary.grade?.completionRate)" :stroke-width="9" :show-text="false" />
-        <p>已完成 {{ summary.grade?.completedCount ?? 0 }} / {{ summary.grade?.recordCount ?? 0 }} 名学生</p>
-        <small>完成指已有最终成绩、评价或特殊考试状态</small>
+        <p>{{ t('teachingMonitoring.completedStudents', { count: summary.grade?.completedCount ?? 0, total: summary.grade?.recordCount ?? 0 }) }}</p>
+        <small>{{ t('teachingMonitoring.completionDefinition') }}</small>
       </article>
       <article class="summary-card experiment-card">
-        <div class="card-heading"><span>实验成绩发布</span><b>{{ percent(summary.experiment?.publicationRate) }}%</b></div>
+        <div class="card-heading"><span>{{ t('teachingMonitoring.labPublication') }}</span><b>{{ percent(summary.experiment?.publicationRate) }}%</b></div>
         <el-progress :percentage="percent(summary.experiment?.publicationRate)" :stroke-width="9" :show-text="false" color="#b96d2e" />
-        <p>已发布 {{ summary.experiment?.publishedCount ?? 0 }} / {{ summary.experiment?.projectCount ?? 0 }} 个实验项目</p>
-        <small>未建成绩单 {{ summary.experiment?.missingSheetCount ?? 0 }} · 待审核 {{ summary.experiment?.pendingReviewCount ?? 0 }} · 退回 {{ summary.experiment?.returnedCount ?? 0 }}</small>
+        <p>{{ t('teachingMonitoring.publishedProjects', { count: summary.experiment?.publishedCount ?? 0, total: summary.experiment?.projectCount ?? 0 }) }}</p>
+        <small>{{ t('teachingMonitoring.sheetSummary', { missing: summary.experiment?.missingSheetCount ?? 0, pending: summary.experiment?.pendingReviewCount ?? 0, returned: summary.experiment?.returnedCount ?? 0 }) }}</small>
       </article>
     </section>
 
     <section class="monitor-list">
       <div class="section-title">
-        <div><h2>教学班进度</h2><p>进度基于服务器端授权范围实时汇总；展开关注标记可优先处理异常项。</p></div>
-        <span>共 {{ total }} 个教学班</span>
+        <div><h2>{{ t('teachingMonitoring.progress') }}</h2><p>{{ t('teachingMonitoring.progressIntro') }}</p></div>
+        <span>{{ t('teachingMonitoring.classCount', { count: total }) }}</span>
       </div>
-      <el-table :data="items" v-loading="loading" row-key="id" empty-text="当前筛选范围内没有教学班">
-        <el-table-column label="教学班" min-width="270" fixed>
+      <el-table :data="items" v-loading="loading" row-key="id" :empty-text="t('teachingMonitoring.noClasses')">
+        <el-table-column :label="t('teachingMonitoring.teachingClass')" min-width="270" fixed>
           <template #default="{ row }">
             <div class="task-cell">
               <div><b>{{ row.courseName }}</b><small>{{ row.courseCode }} · {{ row.taskNumber }}</small></div>
-              <el-tag v-if="row.needsAttention" type="danger" effect="plain" size="small"><el-icon><Warning /></el-icon>需跟进</el-tag>
+              <el-tag v-if="row.needsAttention" type="danger" effect="plain" size="small"><el-icon><Warning /></el-icon>{{ t('teachingMonitoring.needsAttention') }}</el-tag>
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="教师 / 班级" min-width="220">
+        <el-table-column :label="t('teachingMonitoring.teacherClass')" min-width="220">
           <template #default="{ row }">
-            <div class="meta-cell"><span>{{ row.teacherNames.join('、') || '未安排教师' }}</span><small>{{ row.classNames.join('、') || '选课学生组成' }}</small></div>
+            <div class="meta-cell"><span>{{ row.teacherNames.join(t('teachingMonitoring.separator')) || t('teachingMonitoring.noTeacher') }}</span><small>{{ row.classNames.join(t('teachingMonitoring.separator')) || t('teachingMonitoring.enrolledStudents') }}</small></div>
           </template>
         </el-table-column>
-        <el-table-column label="截止与异常" min-width="250">
-          <template #default="{ row }"><div class="deadline-cell"><span :class="{overdue:row.gradeOverdue}">课程 {{ dateTime(row.gradeDeadline) }}</span><span v-if="row.experiment.projectCount" :class="{overdue:row.experimentOverdue}">实验 {{ dateTime(row.experimentGradeDeadline) }}</span><small v-for="reason in row.attentionReasons" :key="reason">{{reason}}</small><small v-if="row.lastReminderAt">最近催办 {{dateTime(row.lastReminderAt)}}</small></div></template>
+        <el-table-column :label="t('teachingMonitoring.deadlineIssues')" min-width="250">
+          <template #default="{ row }"><div class="deadline-cell"><span :class="{overdue:row.gradeOverdue}">{{ t('teachingMonitoring.courseDeadline', { date: dateTime(row.gradeDeadline) }) }}</span><span v-if="row.experiment.projectCount" :class="{overdue:row.experimentOverdue}">{{ t('teachingMonitoring.labDeadline', { date: dateTime(row.experimentGradeDeadline) }) }}</span><small v-for="reason in row.attentionReasons" :key="reason">{{ attentionReason(reason) }}</small><small v-if="row.lastReminderAt">{{ t('teachingMonitoring.lastReminder', { date: dateTime(row.lastReminderAt) }) }}</small></div></template>
         </el-table-column>
         <el-table-column :label="t('dataQuality.modules.grades')" min-width="260">
           <template #default="{ row }">
             <div v-if="row.grade" class="progress-cell">
-              <div><el-tag :type="statusType(row.grade.status)" size="small" effect="plain">{{ gradeStatusLabels[row.grade.status] ?? row.grade.status }}</el-tag><span>{{ row.grade.completedCount }} / {{ row.grade.studentCount }} 人</span></div>
+              <div><el-tag :type="statusType(row.grade.status)" size="small" effect="plain">{{ gradeStatusLabels[row.grade.status] ?? row.grade.status }}</el-tag><span>{{ t('teachingMonitoring.studentProgress', { count: row.grade.completedCount, total: row.grade.studentCount }) }}</span></div>
               <el-progress :percentage="percent(row.grade.completionRate)" :stroke-width="7" />
-              <small>更新于 {{ dateTime(row.grade.updatedAt) }}</small>
+              <small>{{ t('teachingMonitoring.updated', { date: dateTime(row.grade.updatedAt) }) }}</small>
             </div>
-            <div v-else class="empty-progress"><span>尚未建立成绩单</span><small>预计覆盖 {{ row.expectedStudentCount }} 名学生</small></div>
+            <div v-else class="empty-progress"><span>{{ t('teachingMonitoring.noSheet') }}</span><small>{{ t('teachingMonitoring.expected', { count: row.expectedStudentCount }) }}</small></div>
           </template>
         </el-table-column>
         <el-table-column :label="t('dataQuality.modules.experiment-grades')" min-width="280">
           <template #default="{ row }">
             <div v-if="row.experiment.projectCount" class="progress-cell experiment-progress">
-              <div><el-tag :type="experimentStage(row).type" size="small" effect="plain">{{ experimentStage(row).label }}</el-tag><span>{{ row.experiment.completedCount }} / {{ row.experiment.recordCount }} 人次</span></div>
+              <div><el-tag :type="experimentStage(row).type" size="small" effect="plain">{{ experimentStage(row).label }}</el-tag><span>{{ t('teachingMonitoring.labProgress', { count: row.experiment.completedCount, total: row.experiment.recordCount }) }}</span></div>
               <el-progress :percentage="percent(row.experiment.completionRate)" :stroke-width="7" color="#b96d2e" />
-              <small>{{ row.experiment.publishedSheetCount }} / {{ row.experiment.projectCount }} 个项目已发布</small>
+              <small>{{ t('teachingMonitoring.projectsPublished', { count: row.experiment.publishedSheetCount, total: row.experiment.projectCount }) }}</small>
             </div>
-            <div v-else class="empty-progress"><span>本教学班无实验项目</span><small>无需维护实验成绩</small></div>
+            <div v-else class="empty-progress"><span>{{ t('teachingMonitoring.noLabClass') }}</span><small>{{ t('teachingMonitoring.noLabGrades') }}</small></div>
           </template>
         </el-table-column>
         <el-table-column :label="t('businessLabels.actions')" width="170" fixed="right">
           <template #default="{ row }">
-            <div class="row-actions"><el-button link type="primary" @click="openGrades(row)">{{ t('dataQuality.modules.grades') }}</el-button><el-button v-if="row.experiment.projectCount" link type="warning" @click="openExperimentGrades(row)">{{ t('dataQuality.modules.experiment-grades') }}</el-button><el-button v-if="row.needsAttention" link :icon="Bell" @click="remind(row)">催办教师</el-button></div>
+            <div class="row-actions"><el-button link type="primary" @click="openGrades(row)">{{ t('dataQuality.modules.grades') }}</el-button><el-button v-if="row.experiment.projectCount" link type="warning" @click="openExperimentGrades(row)">{{ t('dataQuality.modules.experiment-grades') }}</el-button><el-button v-if="row.needsAttention" link :icon="Bell" @click="remind(row)">{{ t('teachingMonitoring.remind') }}</el-button></div>
           </template>
         </el-table-column>
       </el-table>
@@ -300,13 +311,13 @@ onMounted(async () => {
       </div>
     </section>
 
-    <section class="trend-panel"><div class="section-title"><div><h2>学院发布趋势</h2><p>最近学期课程成绩发布率，数据仍受当前账号后端范围限制。</p></div></div><el-table :data="trends" max-height="360"><el-table-column prop="termName" :label="t('businessLabels.term')" min-width="150"/><el-table-column prop="collegeName" :label="t('businessLabels.college')" min-width="160"/><el-table-column prop="totalTaskCount" label="教学班" width="90"/><el-table-column prop="publishedGradeCount" :label="t('businessLabels.published')" width="90"/><el-table-column prop="missingGradeCount" label="未发布" width="90"/><el-table-column label="发布率" min-width="180"><template #default="{row}"><el-progress :percentage="percent(row.publicationRate)" /></template></el-table-column></el-table></section>
+    <section class="trend-panel"><div class="section-title"><div><h2>{{ t('teachingMonitoring.trends') }}</h2><p>{{ t('teachingMonitoring.trendsIntro') }}</p></div></div><el-table :data="trends" max-height="360"><el-table-column prop="termName" :label="t('businessLabels.term')" min-width="150"/><el-table-column prop="collegeName" :label="t('businessLabels.college')" min-width="160"/><el-table-column prop="totalTaskCount" :label="t('teachingMonitoring.teachingClass')" width="90"/><el-table-column prop="publishedGradeCount" :label="t('businessLabels.published')" width="90"/><el-table-column prop="missingGradeCount" :label="t('teachingMonitoring.unpublished')" width="90"/><el-table-column :label="t('teachingMonitoring.publicationRate')" min-width="180"><template #default="{row}"><el-progress :percentage="percent(row.publicationRate)" /></template></el-table-column></el-table></section>
 
     <aside class="definition-note">
       <el-icon><Check /></el-icon>
-      <p><b>监测口径：</b>“需跟进”包括成绩被退回、超过配置截止时间，以及教学班已结课但课程成绩或已有实验项目尚未全部发布。催办受冷却时间限制，避免重复打扰任课教师。</p>
+      <p><b>{{ t('teachingMonitoring.definitionLabel') }}</b>{{ t('teachingMonitoring.definition') }}</p>
     </aside>
-    <el-dialog v-model="settingDialog" title="教学监测截止时间" width="560px"><el-form label-position="top"><el-form-item label="课程成绩发布截止时间"><el-date-picker v-model="settingForm.gradeDeadline" type="datetime" value-format="YYYY-MM-DDTHH:mm" /></el-form-item><el-form-item label="实验成绩发布截止时间"><el-date-picker v-model="settingForm.experimentGradeDeadline" type="datetime" value-format="YYYY-MM-DDTHH:mm" /></el-form-item><el-form-item label="同类催办冷却时间（小时）"><el-input-number v-model="settingForm.reminderCooldownHours" :min="1" :max="168" /></el-form-item></el-form><template #footer><el-button @click="settingDialog=false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="saveSetting">{{ t('businessLabels.save') }}</el-button></template></el-dialog>
+    <el-dialog v-model="settingDialog" :title="t('teachingMonitoring.settingsTitle')" width="560px"><el-form label-position="top"><el-form-item :label="t('teachingMonitoring.gradeDeadline')"><el-date-picker v-model="settingForm.gradeDeadline" type="datetime" value-format="YYYY-MM-DDTHH:mm" /></el-form-item><el-form-item :label="t('teachingMonitoring.labDeadlineSetting')"><el-date-picker v-model="settingForm.experimentGradeDeadline" type="datetime" value-format="YYYY-MM-DDTHH:mm" /></el-form-item><el-form-item :label="t('teachingMonitoring.cooldown')"><el-input-number v-model="settingForm.reminderCooldownHours" :min="1" :max="168" /></el-form-item></el-form><template #footer><el-button @click="settingDialog=false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="saveSetting">{{ t('businessLabels.save') }}</el-button></template></el-dialog>
   </main>
 </template>
 
