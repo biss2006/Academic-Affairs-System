@@ -87,8 +87,8 @@ const availableClasses = computed(() => {
   const majorIds = new Set(availableMajors.value.map((item) => item.id))
   return classes.value.filter((item) => majorIds.has(item.majorId))
 })
-const pageTitle = computed(() => active.value === 'teachers' ? '教师档案' : '学生档案')
-const numberLabel = computed(() => active.value === 'teachers' ? '工号' : '学号')
+const pageTitle = computed(() => t(active.value === 'teachers' ? 'personnel.teachers' : 'personnel.students'))
+const numberLabel = computed(() => t(active.value === 'teachers' ? 'businessLabels.employeeNumber' : 'businessLabels.studentNumber'))
 const filteredMajors = computed(() =>
   query.collegeId
     ? availableMajors.value.filter((item) => item.collegeId === query.collegeId)
@@ -110,19 +110,20 @@ const filteredClasses = computed(() => {
 })
 const formClasses = computed(() => availableClasses.value)
 
-const genderLabels: Record<string, string> = {
-  Unknown: '未设置', Male: '男', Female: '女',
-}
-const teacherStatusLabels: Record<string, string> = {
-  Active: '在职', OnLeave: '离岗', Retired: '退休', Departed: '离职',
-}
-const studentStatusLabels: Record<string, string> = {
-  Active: '在籍', Suspended: '休学', Graduated: '毕业', Withdrawn: '退学',
-}
+const genderLabels = computed<Record<string, string>>(() => ({
+  Unknown: t('personnel.unknown'), Male: t('personnel.male'), Female: t('personnel.female'),
+}))
+const teacherStatusLabels = computed<Record<string, string>>(() => ({
+  Active: t('personnel.activeTeacher'), OnLeave: t('personnel.onLeave'), Retired: t('personnel.retired'), Departed: t('personnel.departed'),
+}))
+const studentStatusLabels = computed<Record<string, string>>(() => ({
+  Active: t('personnel.activeStudent'), Suspended: t('personnel.suspended'), Graduated: t('personnel.graduated'), Withdrawn: t('personnel.withdrawn'),
+}))
 const specialTagOptions = [
   '肢体残疾', '行动不便', '轮椅使用者', '视力障碍', '听力障碍',
   '言语障碍', '学习支持', '健康关注',
 ]
+const specialTagLabel = (value: string) => t(`studentProfile.specialTags.${specialTagOptions.indexOf(value)}`)
 
 function splitSpecialTags(value: unknown) {
   return typeof value === 'string'
@@ -277,7 +278,7 @@ async function downloadTemplate() {
   try {
     await downloadApiFile(
       `/personnel/${active.value}/template`,
-      `${pageTitle.value}导入模板.xlsx`,
+      t('personnel.templateFile', { title: pageTitle.value }),
     )
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -291,7 +292,7 @@ async function exportRows() {
       `${pageTitle.value}.xlsx`,
       { params: exportParams() },
     )
-    ElMessage.success(`${pageTitle.value}已导出`)
+    ElMessage.success(t('personnel.exported', { title: pageTitle.value }))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   }
@@ -311,13 +312,13 @@ async function handleImport(event: Event) {
     const path = `/personnel/${active.value}/import`
     const preview = (await importExcel(path, file, true)).data
     const confirmed = await ElMessageBox.confirm(
-      `预检通过：将新增 ${preview.created} 条、更新 ${preview.updated} 条，共处理 ${preview.total} 条。确认正式导入？`,
-      '确认导入',
-      { type: 'warning', confirmButtonText: '正式导入', cancelButtonText: '取消' },
+      t('personnel.previewImport', { created: preview.created, updated: preview.updated, total: preview.total }),
+      t('personnel.confirmImport'),
+      { type: 'warning', confirmButtonText: t('personnel.importNow'), cancelButtonText: t('businessLabels.cancel') },
     ).then(() => true).catch(() => false)
     if (!confirmed) return
     const { data } = await importExcel(path, file)
-    ElMessage.success(`导入完成：新增 ${data.created} 条，更新 ${data.updated} 条`)
+    ElMessage.success(t('personnel.imported', { created: data.created, updated: data.updated }))
     await load()
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -341,7 +342,7 @@ function openEdit(row: any) {
 async function save() {
   const number = active.value === 'teachers' ? form.teacherNumber : form.studentNumber
   if (!number?.trim() || !form.name?.trim()) {
-    ElMessage.warning(`请填写${numberLabel.value}和姓名。`)
+    ElMessage.warning(t('personnel.requiredName', { number: numberLabel.value }))
     return
   }
   try {
@@ -351,7 +352,7 @@ async function save() {
       : form
     if (editingId.value) await http.put(`${path}/${editingId.value}`, payload)
     else await http.post(path, payload)
-    ElMessage.success(editingId.value ? '档案已更新' : '档案已建立')
+    ElMessage.success(editingId.value ? t('personnel.updated') : t('personnel.created'))
     dialogVisible.value = false
     await load()
   } catch (error) {
@@ -362,12 +363,12 @@ async function save() {
 async function remove(row: any) {
   try {
     await ElMessageBox.confirm(
-      `确定删除“${row.name}”的${pageTitle.value}吗？`,
-      '删除档案',
-      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
+      t('personnel.deleteConfirm', { name: row.name, title: pageTitle.value }),
+      t('personnel.deleteTitle'),
+      { type: 'warning', confirmButtonText: t('businessLabels.delete'), cancelButtonText: t('businessLabels.cancel') },
     )
     await http.delete(`/personnel/${active.value}/${row.id}`)
-    ElMessage.success('档案已删除')
+    ElMessage.success(t('personnel.deleted'))
     await load()
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
@@ -383,7 +384,7 @@ function openActivation(row: any) {
 
 async function activateTeacherAccount() {
   if (!activationForm.password) {
-    ElMessage.warning('请设置教师的初始密码。')
+    ElMessage.warning(t('personnel.setPassword'))
     return
   }
   if (activationForm.password.length < 8 ||
@@ -391,7 +392,7 @@ async function activateTeacherAccount() {
       !/[A-Z]/.test(activationForm.password) ||
       !/\d/.test(activationForm.password) ||
       !/[^A-Za-z0-9]/.test(activationForm.password)) {
-    ElMessage.warning('密码至少 8 位，并包含大写字母、小写字母、数字和特殊字符。')
+    ElMessage.warning(t('personnel.passwordInvalid'))
     return
   }
   if (activationForm.password !== activationForm.confirmPassword) {
@@ -406,7 +407,7 @@ async function activateTeacherAccount() {
       { password: activationForm.password },
     )
     activationDialog.value = false
-    ElMessage.success(`教师账号 ${data.userName} 已激活`)
+    ElMessage.success(t('personnel.accountActivated', { name: data.userName }))
     await load()
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -437,26 +438,24 @@ watch(active, async () => {
         </span>
         <h2>{{ pageTitle }}</h2>
         <p>
-          {{ active === 'teachers'
-            ? '以工号维护教师归属、职称、任职状态与联系信息。'
-            : '以学号维护学生班级归属、入学信息与学籍状态。' }}
+          {{ t(active === 'teachers' ? 'personnel.teacherIntro' : 'personnel.studentIntro') }}
         </p>
       </div>
       <el-button v-if="canManage" type="primary" :icon="Plus" @click="openCreate">
-        新增{{ pageTitle }}
+        {{ t('personnel.addTitle', { title: pageTitle }) }}
       </el-button>
     </section>
 
     <section class="registry-banner" :class="{ student: active === 'students' }">
       <div>
         <span>{{ active === 'teachers' ? 'STAFF DIRECTORY' : 'STUDENT DIRECTORY' }}</span>
-        <b>{{ active === 'teachers' ? '工号是教师身份与教学任务的唯一索引' : '学号贯穿学籍、选课、成绩与毕业业务' }}</b>
-        <small>当前筛选结果会原样用于 Excel 导出</small>
+        <b>{{ t(active === 'teachers' ? 'personnel.teacherHint' : 'personnel.studentHint') }}</b>
+        <small>{{ t('personnel.exportHint') }}</small>
       </div>
       <div class="registry-total">
-        <span>当前结果</span>
+        <span>{{ t('personnel.currentResults') }}</span>
         <strong>{{ total }}</strong>
-        <small>条档案</small>
+        <small>{{ t('personnel.records') }}</small>
       </div>
     </section>
 
@@ -466,14 +465,14 @@ watch(active, async () => {
           v-model="query.keyword"
           :prefix-icon="Search"
           clearable
-          :placeholder="`搜索${numberLabel}、姓名${active === 'teachers' ? '或职称' : ''}`"
+          :placeholder="t(active === 'teachers' ? 'personnel.searchTeachers' : 'personnel.searchStudents')"
           @keyup.enter="query.page = 1; load()"
         />
         <el-select
           v-model="query.collegeId"
           :clearable="!scopedCollegeId"
           :disabled="Boolean(scopedCollegeId)"
-          :placeholder="scopedCollegeId ? '所属学院' : '全部学院'"
+          :placeholder="scopedCollegeId ? t('personnel.college') : t('businessLabels.allColleges')"
         >
           <el-option v-for="item in availableColleges" :key="item.id" :label="item.name" :value="item.id" />
         </el-select>
@@ -482,7 +481,7 @@ watch(active, async () => {
             <el-option v-for="item in filteredMajors" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
           <el-input-number v-model="query.enrollmentYear" :min="2000" :max="2200" controls-position="right" :placeholder="t('baseData.enrollmentYear')" />
-          <el-select v-model="query.classId" clearable filterable placeholder="全部班级">
+          <el-select v-model="query.classId" clearable filterable :placeholder="t('businessLabels.allClasses')">
             <el-option v-for="item in filteredClasses" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </template>
@@ -516,11 +515,11 @@ watch(active, async () => {
       <div v-if="canManage" style="display:flex; gap:8px; flex-wrap:wrap; margin:12px 0">
         <el-button :disabled="!archiveSelection.length" @click="archiveDialog?.open(active, archiveSelection, true)">{{ t('courses.archiveMany') }}</el-button>
         <el-button :disabled="!archiveSelection.length" @click="archiveDialog?.open(active, archiveSelection, false)">{{ t('courses.restoreMany') }}</el-button>
-        <span>已选 {{ archiveSelection.length }} 条（当前页）</span>
+        <span>{{ t('personnel.selected', { count: archiveSelection.length }) }}</span>
       </div>
       <el-table v-loading="loading" :data="rows" class="data-table registry-table" @selection-change="archiveSelection = $event">
         <el-table-column v-if="canManage" type="selection" width="44" />
-        <el-table-column :label="t('courses.archiveStatus')" width="110"><template #default="{ row }"><el-tag :type="row.isArchived ? 'info' : 'success'">{{ row.isArchived ? '已归档' : '未归档' }}</el-tag></template></el-table-column>
+        <el-table-column :label="t('courses.archiveStatus')" width="110"><template #default="{ row }"><el-tag :type="row.isArchived ? 'info' : 'success'">{{ t(row.isArchived ? 'personnel.archived' : 'personnel.unarchived') }}</el-tag></template></el-table-column>
         <el-table-column :label="numberLabel" width="135">
           <template #default="{ row }"><span class="registry-number">{{ active === 'teachers' ? row.teacherNumber : row.studentNumber }}</span></template>
         </el-table-column>
@@ -532,12 +531,12 @@ watch(active, async () => {
             </div>
           </template>
         </el-table-column>
-        <el-table-column v-if="active === 'teachers'" prop="collegeName" label="所属学院" min-width="150" />
+        <el-table-column v-if="active === 'teachers'" prop="collegeName" :label="t('personnel.college')" min-width="150" />
         <el-table-column v-if="active === 'teachers'" prop="title" :label="t('businessLabels.title')" width="110">
           <template #default="{ row }">{{ row.title || '—' }}</template>
         </el-table-column>
-        <el-table-column v-if="active === 'teachers'" label="教师类别" width="105">
-          <template #default="{ row }">{{ row.isExternal ? '外聘' : '校内' }}</template>
+        <el-table-column v-if="active === 'teachers'" :label="t('personnel.teacherType')" width="105">
+          <template #default="{ row }">{{ t(row.isExternal ? 'personnel.external' : 'personnel.internal') }}</template>
         </el-table-column>
         <el-table-column v-if="active === 'students'" prop="className" :label="t('businessLabels.administrativeClass')" min-width="155" />
         <el-table-column v-if="active === 'students'" prop="majorName" :label="t('businessLabels.major')" min-width="170" />
@@ -546,12 +545,12 @@ watch(active, async () => {
           <template #default="{ row }">
             <div v-if="row.dormitoryBuildingName" class="record-name">
               <b>{{ row.dormitoryBuildingName }} · {{ row.dormitoryRoomNumber }}</b>
-              <span>{{ row.dormitoryBedNumber ? `${row.dormitoryBedNumber}床 · ` : '' }}入住 {{ row.dormitoryOccupantCount }}/{{ row.dormitoryCapacity }} 人</span>
+              <span>{{ row.dormitoryBedNumber ? t('personnel.bedOccupancy', { bed: row.dormitoryBedNumber, count: row.dormitoryOccupantCount, capacity: row.dormitoryCapacity }) : t('personnel.dormOccupancy', { count: row.dormitoryOccupantCount, capacity: row.dormitoryCapacity }) }}</span>
             </div>
             <span v-else>{{ t('baseData.unassigned') }}</span>
           </template>
         </el-table-column>
-        <el-table-column v-if="active === 'students'" label="总学分" width="95">
+        <el-table-column v-if="active === 'students'" :label="t('personnel.totalCredits')" width="95">
           <template #default="{ row }">{{ row.totalCredits ?? 0 }}</template>
         </el-table-column>
         <el-table-column :label="t('businessLabels.status')" width="95">
@@ -564,7 +563,7 @@ watch(active, async () => {
         <el-table-column :label="t('auth.account.username')" width="105">
           <template #default="{ row }">
             <span class="table-status" :class="{ off: !row.userId }">
-              {{ row.userId ? '已激活' : '未激活' }}
+              {{ t(row.userId ? 'personnel.activated' : 'personnel.notActivated') }}
             </span>
           </template>
         </el-table-column>
@@ -586,7 +585,7 @@ watch(active, async () => {
               :disabled="row.status !== 'Active'"
               @click="openActivation(row)"
             >
-              激活账号
+              {{ t('personnel.activateAccount') }}
             </el-button>
             <el-button
               v-if="active === 'teachers'"
@@ -596,19 +595,19 @@ watch(active, async () => {
               :disabled="row.status !== 'Active'"
               @click="viewTimetable(row)"
             >
-              课表
+              {{ t('personnel.timetable') }}
             </el-button>
-            <el-button link type="warning" @click="archiveDialog?.open(active, [{ id: row.id }], !row.isArchived)">{{ row.isArchived ? '恢复' : '归档' }}</el-button>
+            <el-button link type="warning" @click="archiveDialog?.open(active, [{ id: row.id }], !row.isArchived)">{{ t(row.isArchived ? 'personnel.restore' : 'personnel.archive') }}</el-button>
             <el-button link @click="archiveDialog?.showHistory(active, row.id)">{{ t('courses.archiveHistory') }}</el-button>
             <el-button link type="primary" :disabled="row.isArchived" @click="openEdit(row)">{{ t('businessLabels.edit') }}</el-button>
             <el-button link type="danger" :disabled="row.isArchived" @click="remove(row)">{{ t('businessLabels.delete') }}</el-button>
           </template>
         </el-table-column>
-        <template #empty><el-empty description="没有符合条件的档案" /></template>
+        <template #empty><el-empty :description="t('personnel.empty')" /></template>
       </el-table>
 
       <div class="pagination-bar">
-        <span>共 {{ total }} 条</span>
+        <span>{{ t('personnel.total', { count: total }) }}</span>
         <el-pagination
           v-model:current-page="query.page"
           :page-size="query.pageSize"
@@ -619,7 +618,7 @@ watch(active, async () => {
       </div>
     </section>
 
-    <el-dialog v-model="dialogVisible" :title="`${editingId ? '编辑' : '新增'}${pageTitle}`" width="min(860px, 94vw)">
+    <el-dialog v-model="dialogVisible" :title="t(editingId ? 'personnel.editTitle' : 'personnel.addTitle', { title: pageTitle })" width="min(860px, 94vw)">
       <el-form label-position="top" class="entity-form">
         <template v-if="active === 'teachers'">
           <div class="form-grid">
@@ -627,12 +626,12 @@ watch(active, async () => {
             <el-form-item :label="t('businessLabels.name')" required><el-input v-model="form.name" /></el-form-item>
           </div>
           <div class="form-grid">
-            <el-form-item label="所属学院" required>
+            <el-form-item :label="t('personnel.college')" required>
               <el-select v-model="form.collegeId">
                 <el-option v-for="item in availableColleges" :key="item.id" :label="item.name" :value="item.id" />
               </el-select>
             </el-form-item>
-            <el-form-item :label="t('businessLabels.title')"><el-input v-model="form.title" placeholder="教授、副教授、讲师等" /></el-form-item>
+            <el-form-item :label="t('businessLabels.title')"><el-input v-model="form.title" :placeholder="t('personnel.titlePlaceholder')" /></el-form-item>
           </div>
           <div class="form-grid">
             <el-form-item :label="t('businessLabels.gender')">
@@ -640,15 +639,15 @@ watch(active, async () => {
                 <el-option v-for="(label, value) in genderLabels" :key="value" :label="label" :value="value" />
               </el-select>
             </el-form-item>
-            <el-form-item label="任职状态">
+            <el-form-item :label="t('personnel.employmentStatus')">
               <el-select v-model="form.status">
                 <el-option v-for="(label, value) in teacherStatusLabels" :key="value" :label="label" :value="value" />
               </el-select>
             </el-form-item>
           </div>
           <div class="form-grid">
-            <el-form-item label="入职日期"><el-date-picker v-model="form.hireDate" value-format="YYYY-MM-DD" /></el-form-item>
-            <el-form-item label="教师类别"><el-switch v-model="form.isExternal" active-text="外聘" inactive-text="校内" /></el-form-item>
+            <el-form-item :label="t('personnel.hireDate')"><el-date-picker v-model="form.hireDate" value-format="YYYY-MM-DD" /></el-form-item>
+            <el-form-item :label="t('personnel.teacherType')"><el-switch v-model="form.isExternal" :active-text="t('personnel.external')" :inactive-text="t('personnel.internal')" /></el-form-item>
           </div>
         </template>
         <template v-else>
@@ -668,7 +667,7 @@ watch(active, async () => {
           </el-form-item>
           <div class="form-grid">
             <el-form-item :label="t('baseData.enrollmentYear')"><el-input-number v-model="form.enrollmentYear" :min="2000" :max="2200" /></el-form-item>
-            <el-form-item label="入学日期"><el-date-picker v-model="form.enrollmentDate" value-format="YYYY-MM-DD" /></el-form-item>
+            <el-form-item :label="t('personnel.enrollmentDate')"><el-date-picker v-model="form.enrollmentDate" value-format="YYYY-MM-DD" /></el-form-item>
           </div>
           <div class="form-grid">
             <el-form-item :label="t('businessLabels.gender')">
@@ -676,7 +675,7 @@ watch(active, async () => {
                 <el-option v-for="(label, value) in genderLabels" :key="value" :label="label" :value="value" />
               </el-select>
             </el-form-item>
-            <el-form-item label="学籍状态">
+            <el-form-item :label="t('personnel.studentStatus')">
               <el-select v-model="form.status">
                 <el-option v-for="(label, value) in studentStatusLabels" :key="value" :label="label" :value="value" />
               </el-select>
@@ -684,12 +683,12 @@ watch(active, async () => {
           </div>
           <el-divider content-position="left">{{ t('studentProfile.dormitory') }}</el-divider>
           <div v-if="form.dormitoryBuildingName" class="form-grid">
-            <el-form-item label="宿舍楼 / 宿舍号"><el-input :model-value="`${form.dormitoryBuildingName} · ${form.dormitoryRoomNumber}`" disabled /></el-form-item>
-            <el-form-item label="床位 / 容量"><el-input :model-value="`${form.dormitoryBedNumber || '未设置床位'} · 入住 ${form.dormitoryOccupantCount}/${form.dormitoryCapacity} 人`" disabled /></el-form-item>
+            <el-form-item :label="t('personnel.dormRoom')"><el-input :model-value="`${form.dormitoryBuildingName} · ${form.dormitoryRoomNumber}`" disabled /></el-form-item>
+            <el-form-item :label="t('personnel.bedCapacity')"><el-input :model-value="t('personnel.dormInfo', { bed: form.dormitoryBedNumber || t('personnel.noBed'), count: form.dormitoryOccupantCount, capacity: form.dormitoryCapacity })" disabled /></el-form-item>
           </div>
-          <el-alert v-else title="该学生尚未分配宿舍" description="请前往“宿舍卫生管理 → 宿舍与入住”维护住宿安排。" type="info" :closable="false" show-icon />
+          <el-alert v-else :title="t('personnel.noDorm')" :description="t('personnel.dormHint')" type="info" :closable="false" show-icon />
           <el-form-item :label="t('studentProfile.birthDate')"><el-date-picker v-model="form.dateOfBirth" value-format="YYYY-MM-DD" /></el-form-item>
-          <el-divider content-position="left">个人资料</el-divider>
+          <el-divider content-position="left">{{ t('personnel.profile') }}</el-divider>
           <div class="form-grid">
             <el-form-item :label="t('studentProfile.englishName')"><el-input v-model="form.englishName" /></el-form-item>
             <el-form-item :label="t('studentProfile.idNumber')"><el-input v-model="form.idCardNumber" /></el-form-item>
@@ -718,9 +717,9 @@ watch(active, async () => {
             <el-form-item :label="t('studentProfile.relationship')"><el-input v-model="form.emergencyContactRelationship" /></el-form-item>
             <el-form-item :label="t('studentProfile.emergencyPhone')"><el-input v-model="form.emergencyContactPhone" /></el-form-item>
           </div>
-          <el-form-item label="特殊标记">
+          <el-form-item :label="t('personnel.specialTags')">
             <el-select v-model="form.specialTags" multiple filterable :placeholder="t('studentProfile.selectSpecialTag')">
-              <el-option v-for="tag in specialTagOptions" :key="tag" :label="tag" :value="tag" />
+              <el-option v-for="tag in specialTagOptions" :key="tag" :label="specialTagLabel(tag)" :value="tag" />
             </el-select>
           </el-form-item>
           <el-form-item :label="t('studentProfile.specialNeeds')"><el-input v-model="form.specialNeeds" type="textarea" :rows="3" /></el-form-item>
@@ -734,18 +733,18 @@ watch(active, async () => {
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">{{ t('businessLabels.cancel') }}</el-button>
-        <el-button type="primary" @click="save">保存档案</el-button>
+        <el-button type="primary" @click="save">{{ t('personnel.saveRecord') }}</el-button>
       </template>
     </el-dialog>
 
     <el-dialog
       v-model="activationDialog"
-      title="激活教师账号"
+      :title="t('personnel.activationTitle')"
       width="520px"
       @closed="activatingTeacher = null"
     >
       <el-alert
-        title="账号激活后，教师可使用工号和初始密码登录。请通过安全方式将密码交给教师。"
+        :title="t('personnel.activationHint')"
         type="info"
         :closable="false"
         show-icon
@@ -759,16 +758,16 @@ watch(active, async () => {
             <el-input :model-value="activatingTeacher.teacherNumber" disabled />
           </el-form-item>
         </div>
-        <el-form-item label="初始密码" required>
+        <el-form-item :label="t('personnel.initialPassword')" required>
           <el-input
             v-model="activationForm.password"
             type="password"
             show-password
             autocomplete="new-password"
-            placeholder="至少 8 位，含大小写字母、数字和特殊字符"
+            :placeholder="t('personnel.passwordHint')"
           />
         </el-form-item>
-        <el-form-item label="确认初始密码" required>
+        <el-form-item :label="t('personnel.confirmPassword')" required>
           <el-input
             v-model="activationForm.confirmPassword"
             type="password"
@@ -785,7 +784,7 @@ watch(active, async () => {
           :loading="activationLoading"
           @click="activateTeacherAccount"
         >
-          确认激活
+          {{ t('personnel.confirmActivate') }}
         </el-button>
       </template>
     </el-dialog>

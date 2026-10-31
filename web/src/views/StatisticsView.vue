@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-const { t } = useI18n()
+const { t, locale } = useI18n()
 import { nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { Download, Search } from '@element-plus/icons-vue'
 import * as echarts from 'echarts/core'
@@ -29,6 +29,21 @@ function setChart(key: string, inst: echarts.ECharts) {
 }
 function disposeCharts(prefix: string) {
   for (const [k, v] of chartMap) { if (k.startsWith(prefix)) { v.dispose(); chartMap.delete(k) } }
+}
+
+function courseNatureLabel(value: string, fallback: string) {
+  const keys: Record<string, string> = { GeneralRequired: 'generalRequired', MajorRequired: 'majorRequired', MajorElective: 'majorElective', GeneralElective: 'generalElective', Practice: 'practice' }
+  return keys[value] ? t(`courses.${keys[value]}`) : fallback
+}
+
+function studentStatusLabel(value: string) {
+  const keys: Record<string, string> = { Active: 'active', Suspended: 'suspended', Graduated: 'graduated', Withdrawn: 'withdrawn' }
+  return keys[value] ? t(`statisticsStatuses.${keys[value]}`) : value
+}
+
+function scoreBandLabel(range: string, fallback: string) {
+  const keys: Record<string, string> = { '0-59': 'fail', '60-69': 'pass', '70-79': 'average', '80-89': 'good', '90-100': 'excellent' }
+  return keys[range] ? t(`statisticsStatuses.${keys[range]}`) : fallback
 }
 
 onUnmounted(() => { for (const v of chartMap.values()) v.dispose(); chartMap.clear() })
@@ -62,10 +77,10 @@ async function loadStudentStats() {
 function renderStudentCharts(d: any) {
   const key = 'student-'
   disposeCharts(key)
-  renderPie(key + 'college', 'student-college-chart', d.byCollege?.map((x: any) => ({ name: x.collegeName, value: x.count })) ?? [], '各学院学生分布')
-  renderPie(key + 'gender', 'student-gender-chart', d.byGender?.map((x: any) => ({ name: x.gender === 'Male' ? '男' : x.gender === 'Female' ? '女' : x.gender, value: x.count })) ?? [], '性别分布')
-  renderBar(key + 'status', 'student-status-chart', d.byStatus?.map((x: any) => x.status) ?? [], d.byStatus?.map((x: any) => x.count) ?? [], '学籍状态')
-  renderLine(key + 'trend', 'student-trend-chart', d.enrollmentTrend?.map((x: any) => `${x.year}年`) ?? [], d.enrollmentTrend?.map((x: any) => x.count) ?? [], '历年招生趋势')
+  renderPie(key + 'college', 'student-college-chart', d.byCollege?.map((x: any) => ({ name: x.collegeName, value: x.count })) ?? [], t('statisticsPage.studentCollege'))
+  renderPie(key + 'gender', 'student-gender-chart', d.byGender?.map((x: any) => ({ name: x.gender === 'Male' ? t('statisticsPage.male') : x.gender === 'Female' ? t('statisticsPage.female') : x.gender === 'Unknown' ? t('statisticsStatuses.unknown') : x.gender, value: x.count })) ?? [], t('statisticsPage.genderDistribution'))
+  renderBar(key + 'status', 'student-status-chart', d.byStatus?.map((x: any) => studentStatusLabel(x.status)) ?? [], d.byStatus?.map((x: any) => x.count) ?? [], t('statisticsPage.studentStatus'))
+  renderLine(key + 'trend', 'student-trend-chart', d.enrollmentTrend?.map((x: any) => t('statisticsPage.year', { year: x.year })) ?? [], d.enrollmentTrend?.map((x: any) => x.count) ?? [], t('statisticsPage.enrollmentTrend'))
 }
 
 async function loadStudentMajors() {
@@ -107,10 +122,10 @@ async function loadCourseStats() {
 function renderCourseCharts(d: any) {
   const key = 'course-'
   disposeCharts(key)
-  renderBar(key + 'college', 'course-college-chart', d.byCollege?.map((x: any) => x.collegeName) ?? [], d.byCollege?.map((x: any) => x.count) ?? [], '各学院课程数')
-  renderPie(key + 'nature', 'course-nature-chart', d.byNature?.map((x: any) => ({ name: x.natureLabel, value: x.count })) ?? [], '课程性质')
-  renderBar(key + 'credit', 'course-credit-chart', d.creditDistribution?.map((x: any) => x.range) ?? [], d.creditDistribution?.map((x: any) => x.count) ?? [], '学分分布')
-  renderPie(key + 'assessment', 'course-assessment-chart', d.byAssessment?.map((x: any) => ({ name: x.label, value: x.count })) ?? [], '考核方式')
+  renderBar(key + 'college', 'course-college-chart', d.byCollege?.map((x: any) => x.collegeName) ?? [], d.byCollege?.map((x: any) => x.count) ?? [], t('statisticsPage.coursesByCollege'))
+  renderPie(key + 'nature', 'course-nature-chart', d.byNature?.map((x: any) => ({ name: courseNatureLabel(x.nature, x.natureLabel), value: x.count })) ?? [], t('statisticsPage.courseNature'))
+  renderBar(key + 'credit', 'course-credit-chart', d.creditDistribution?.map((x: any) => x.range) ?? [], d.creditDistribution?.map((x: any) => x.count) ?? [], t('statisticsPage.creditDistribution'))
+  renderPie(key + 'assessment', 'course-assessment-chart', d.byAssessment?.map((x: any) => ({ name: x.method === 'Examination' ? t('courses.examination') : x.method === 'Assessment' ? t('courses.assessment') : x.label, value: x.count })) ?? [], t('statisticsPage.assessment'))
 }
 
 // ── 3. Grades ──
@@ -137,12 +152,12 @@ async function loadGradeStats() {
 function renderGradeCharts(d: any) {
   const key = 'grade-'
   disposeCharts(key)
-  renderBar(key + 'score', 'grade-score-chart', d.scoreDistribution?.map((x: any) => x.label) ?? [], d.scoreDistribution?.map((x: any) => x.count) ?? [], '分数段分布')
-  renderBar(key + 'gpa', 'grade-gpa-chart', d.gpaDistribution?.map((x: any) => x.range) ?? [], d.gpaDistribution?.map((x: any) => x.count) ?? [], 'GPA分布')
+  renderBar(key + 'score', 'grade-score-chart', d.scoreDistribution?.map((x: any) => scoreBandLabel(x.range, x.label)) ?? [], d.scoreDistribution?.map((x: any) => x.count) ?? [], t('statisticsPage.scoreDistribution'))
+  renderBar(key + 'gpa', 'grade-gpa-chart', d.gpaDistribution?.map((x: any) => x.range) ?? [], d.gpaDistribution?.map((x: any) => x.count) ?? [], t('statisticsPage.gpaDistribution'))
   const prbc = d.passRateByCollege ?? []
-  renderBarHorizontal(key + 'pr-college', 'grade-pr-college-chart', prbc.map((x: any) => x.collegeName), prbc.map((x: any) => +(x.passRate * 100).toFixed(1)), '各学院通过率(%)')
+  renderBarHorizontal(key + 'pr-college', 'grade-pr-college-chart', prbc.map((x: any) => x.collegeName), prbc.map((x: any) => +(x.passRate * 100).toFixed(1)), t('statisticsPage.collegePassRate'))
   const abc = (d.averageByCourse ?? []).slice(0, 15)
-  renderBarHorizontal(key + 'avg-course', 'grade-avg-course-chart', abc.map((x: any) => x.courseName), abc.map((x: any) => x.averageScore), '课程均分Top15')
+  renderBarHorizontal(key + 'avg-course', 'grade-avg-course-chart', abc.map((x: any) => x.courseName), abc.map((x: any) => x.averageScore), t('statisticsPage.courseAverageTop'))
 }
 
 async function onGradeCollegeChange() {
@@ -182,11 +197,11 @@ function renderPassRateCharts(d: any) {
   const key = 'pr-'
   disposeCharts(key)
   const bc = d.byCollege ?? []
-  renderBar(key + 'college', 'pr-college-chart', bc.map((x: any) => x.collegeName), bc.map((x: any) => +(x.passRate * 100).toFixed(1)), '各学院通过率(%)')
+  renderBar(key + 'college', 'pr-college-chart', bc.map((x: any) => x.collegeName), bc.map((x: any) => +(x.passRate * 100).toFixed(1)), t('statisticsPage.collegePassRate'))
   const bcn = (d.byCourse ?? []).slice(0, 15)
-  renderBar(key + 'course', 'pr-course-chart', bcn.map((x: any) => x.courseName), bcn.map((x: any) => +(x.passRate * 100).toFixed(1)), '课程通过率Top15(%)')
-  renderLine(key + 'trend', 'pr-trend-chart', d.trendByTerm?.map((x: any) => x.termName) ?? [], d.trendByTerm?.map((x: any) => +(x.passRate * 100).toFixed(1)) ?? [], '学期通过率趋势(%)')
-  renderPie(key + 'nature', 'pr-nature-chart', d.passRateByNature?.map((x: any) => ({ name: x.natureLabel, value: x.total })) ?? [], '各性质课程记录数')
+  renderBar(key + 'course', 'pr-course-chart', bcn.map((x: any) => x.courseName), bcn.map((x: any) => +(x.passRate * 100).toFixed(1)), t('statisticsPage.coursePassRateTop'))
+  renderLine(key + 'trend', 'pr-trend-chart', d.trendByTerm?.map((x: any) => x.termName) ?? [], d.trendByTerm?.map((x: any) => +(x.passRate * 100).toFixed(1)) ?? [], t('statisticsPage.termPassTrend'))
+  renderPie(key + 'nature', 'pr-nature-chart', d.passRateByNature?.map((x: any) => ({ name: courseNatureLabel(x.nature, x.natureLabel), value: x.total })) ?? [], t('statisticsPage.natureRecords'))
 }
 
 // ── 5. Teacher Workload ──
@@ -210,11 +225,11 @@ function renderWorkloadCharts(d: any) {
   const key = 'wl-'
   disposeCharts(key)
   const bt = (d.byTeacher ?? []).slice(0, 20)
-  renderBarHorizontal(key + 'teacher', 'wl-teacher-chart', bt.map((x: any) => x.teacherName), bt.map((x: any) => x.totalHours), '教师工作量Top20(学时)')
+  renderBarHorizontal(key + 'teacher', 'wl-teacher-chart', bt.map((x: any) => x.teacherName), bt.map((x: any) => x.totalHours), t('statisticsPage.teacherWorkloadTop'))
   const bcol = d.byCollege ?? []
-  renderBar(key + 'college', 'wl-college-chart', bcol.map((x: any) => x.collegeName), bcol.map((x: any) => x.avgHoursPerTeacher), '各学院人均学时')
+  renderBar(key + 'college', 'wl-college-chart', bcol.map((x: any) => x.collegeName), bcol.map((x: any) => x.avgHoursPerTeacher), t('statisticsPage.collegeHours'))
   const btit = d.byTitle ?? []
-  renderBar(key + 'title', 'wl-title-chart', btit.map((x: any) => x.title), btit.map((x: any) => x.avgHours), '各职称人均学时')
+  renderBar(key + 'title', 'wl-title-chart', btit.map((x: any) => x.title), btit.map((x: any) => x.avgHours), t('statisticsPage.titleHours'))
   // distribute teachers by workload range
   const ranges = [
     { range: '0-50', min: 0, max: 50 },
@@ -224,10 +239,10 @@ function renderWorkloadCharts(d: any) {
     { range: '200+', min: 201, max: 9999 },
   ]
   const dist = ranges.map(r => ({
-    name: r.range + '学时',
+    name: t('statisticsPage.hoursRange', { range: r.range }),
     value: (d.byTeacher ?? []).filter((x: any) => x.totalHours >= r.min && x.totalHours <= r.max).length
   }))
-  renderPie(key + 'dist', 'wl-dist-chart', dist, '工作量分布')
+  renderPie(key + 'dist', 'wl-dist-chart', dist, t('statisticsPage.workloadDistribution'))
 }
 
 // ── 6. Classroom Utilization ──
@@ -253,12 +268,12 @@ function renderClassroomCharts(d: any) {
   const key = 'cr-'
   disposeCharts(key)
   const bb = d.byBuilding ?? []
-  renderBar(key + 'building', 'cr-building-chart', bb.map((x: any) => x.buildingName), bb.map((x: any) => +(x.utilizationRate * 100).toFixed(1)), '各教学楼利用率(%)')
+  renderBar(key + 'building', 'cr-building-chart', bb.map((x: any) => x.buildingName), bb.map((x: any) => +(x.utilizationRate * 100).toFixed(1)), t('statisticsPage.buildingUtilization'))
   const bdow = d.byDayOfWeek ?? []
-  renderBar(key + 'dow', 'cr-dow-chart', bdow.map((x: any) => x.dayLabel), bdow.map((x: any) => +(x.utilizationRate * 100).toFixed(1)), '各工作日利用率(%)')
+  renderBar(key + 'dow', 'cr-dow-chart', bdow.map((x: any) => x.day >= 1 && x.day <= 7 ? t(`freeClassrooms.weekdays.${x.day}`) : x.dayLabel), bdow.map((x: any) => +(x.utilizationRate * 100).toFixed(1)), t('statisticsPage.dayUtilization'))
   const bts = d.byTimeSlot ?? []
-  renderBar(key + 'slot', 'cr-slot-chart', bts.map((x: any) => `第${x.period}节`), bts.map((x: any) => +(x.utilizationRate * 100).toFixed(1)), '各节次利用率(%)')
-  renderBar(key + 'type', 'cr-type-chart', d.byClassroomType?.map((x: any) => x.roomType) ?? [], d.byClassroomType?.map((x: any) => +(x.utilizationRate * 100).toFixed(1)) ?? [], '各教室类型利用率(%)')
+  renderBar(key + 'slot', 'cr-slot-chart', bts.map((x: any) => t('statisticsPage.period', { number: x.period })), bts.map((x: any) => +(x.utilizationRate * 100).toFixed(1)), t('statisticsPage.slotUtilization'))
+  renderBar(key + 'type', 'cr-type-chart', d.byClassroomType?.map((x: any) => x.roomType) ?? [], d.byClassroomType?.map((x: any) => +(x.utilizationRate * 100).toFixed(1)) ?? [], t('statisticsPage.typeUtilization'))
 }
 
 // ── Reusable chart renderers ──
@@ -337,7 +352,7 @@ function buildFilterParams(type: string): any {
   return p
 }
 async function exportStats(type: string) {
-  const labelMap: Record<string, string> = { students: '学生统计', courses: '课程统计', grades: '成绩统计', 'pass-rates': '通过率统计', 'teacher-workload': '教师工作量统计', 'classroom-utilization': '教室利用率统计' }
+  const labelMap: Record<string, string> = { students: t('statisticsPage.students'), courses: t('statisticsPage.courses'), grades: t('statisticsPage.grades'), 'pass-rates': t('statisticsPage.passRates'), 'teacher-workload': t('statisticsPage.workloadExport'), 'classroom-utilization': t('statisticsPage.classroomsExport') }
   await downloadApiFile(`/statistics/${type}/export`, `${labelMap[type] ?? type}.xlsx`, { params: buildFilterParams(type) })
 }
 
@@ -353,8 +368,21 @@ watch(activeTab, async (tab) => {
   }
   const entry = loadMap[tab]
   if (!entry) return
-  if (!entry.stats.value) { await entry.load() } else { await nextTick(); for (const v of chartMap.values()) v.resize() }
+  if (!entry.stats.value) { await entry.load() } else { await nextTick(); renderActiveCharts() }
 })
+
+function renderActiveCharts() {
+  const renderers: Record<string, () => void> = {
+    students: () => studentStats.value && renderStudentCharts(studentStats.value),
+    courses: () => courseStats.value && renderCourseCharts(courseStats.value),
+    grades: () => gradeStats.value && renderGradeCharts(gradeStats.value),
+    'pass-rates': () => passRateStats.value && renderPassRateCharts(passRateStats.value),
+    'teacher-workload': () => workloadStats.value && renderWorkloadCharts(workloadStats.value),
+    'classroom-utilization': () => classroomStats.value && renderClassroomCharts(classroomStats.value),
+  }
+  renderers[activeTab.value]?.()
+}
+watch(locale, async () => { await nextTick(); renderActiveCharts() })
 
 // ── Init ──
 onMounted(async () => {
@@ -381,10 +409,10 @@ onMounted(async () => {
       <div>
         <span class="section-kicker">REPORTS</span>
         <h2>{{ t('dashboard.admin.actions.statistics.label') }}</h2>
-        <p>学生、课程、成绩、教师工作量与教室利用率的数据汇总与可视化分析。</p>
+        <p>{{ t('statisticsPage.intro') }}</p>
       </div>
       <div class="page-actions">
-        <el-select v-model="globalTermId" placeholder="选择学期" style="width:220px" clearable @change="() => { loadStudentStats(); loadGradeStats(); loadPassRateStats(); loadWorkloadStats(); loadClassroomStats() }">
+        <el-select v-model="globalTermId" :placeholder="t('businessLabels.selectTerm')" style="width:220px" clearable @change="() => { loadStudentStats(); loadGradeStats(); loadPassRateStats(); loadWorkloadStats(); loadClassroomStats() }">
           <el-option v-for="t in terms" :key="t.id" :label="academicTermLabel(t)" :value="t.id" :class="academicTermOptionClass(t)" />
         </el-select>
       </div>
@@ -392,7 +420,7 @@ onMounted(async () => {
 
     <el-tabs v-model="activeTab" class="stat-tabs">
       <!-- ═══ 学生统计 ═══ -->
-      <el-tab-pane label="学生统计" name="students">
+      <el-tab-pane :label="t('statisticsPage.students')" name="students">
         <section class="data-card" v-loading="studentLoading">
           <div class="filter-bar">
             <el-select v-model="studentFilter.collegeId" clearable :placeholder="t('businessLabels.college')" @change="onStudentCollegeChange">
@@ -406,7 +434,7 @@ onMounted(async () => {
             </el-select>
             <el-input-number v-model="studentFilter.grade" :min="2010" :max="2030" :placeholder="t('businessLabels.grade')" controls-position="right" style="width:140px" />
             <el-button type="primary" :icon="Search" @click="loadStudentStats">{{ t('businessLabels.search') }}</el-button>
-            <el-button :icon="Download" @click="exportStats('students')">导出Excel</el-button>
+            <el-button :icon="Download" @click="exportStats('students')">{{ t('statisticsPage.excel') }}</el-button>
           </div>
           <div class="chart-grid">
             <div id="student-college-chart" class="chart-box" />
@@ -415,7 +443,7 @@ onMounted(async () => {
             <div id="student-trend-chart" class="chart-box" />
           </div>
           <el-collapse v-if="studentStats">
-            <el-collapse-item title="明细数据">
+            <el-collapse-item :title="t('statisticsPage.details')">
               <el-table :data="studentStats.byCollege ?? []" size="small" max-height="300">
                 <el-table-column prop="collegeName" :label="t('businessLabels.college')" />
                 <el-table-column prop="count" :label="t('eventAnalytics.students')" sortable />
@@ -426,13 +454,13 @@ onMounted(async () => {
       </el-tab-pane>
 
       <!-- ═══ 课程统计 ═══ -->
-      <el-tab-pane label="课程统计" name="courses">
+      <el-tab-pane :label="t('statisticsPage.courses')" name="courses">
         <section class="data-card" v-loading="courseLoading">
           <div class="filter-bar">
             <el-select v-model="courseFilter.collegeId" clearable :placeholder="t('businessLabels.college')">
               <el-option v-for="c in colleges" :key="c.id" :label="c.name" :value="c.id" />
             </el-select>
-            <el-select v-model="courseFilter.categoryId" clearable placeholder="课程类别">
+            <el-select v-model="courseFilter.categoryId" clearable :placeholder="t('statisticsPage.category')">
               <el-option v-for="cat in courseCategories" :key="cat.id" :label="cat.name" :value="cat.id" />
             </el-select>
             <el-select v-model="courseFilter.nature" clearable :placeholder="t('courses.courseNature')">
@@ -440,10 +468,10 @@ onMounted(async () => {
               <el-option :label="t('courses.majorRequired')" value="MajorRequired" />
               <el-option :label="t('courses.majorElective')" value="MajorElective" />
               <el-option :label="t('courses.generalElective')" value="GeneralElective" />
-              <el-option label="实践环节" value="Practice" />
+              <el-option :label="t('statisticsPage.practice')" value="Practice" />
             </el-select>
             <el-button type="primary" :icon="Search" @click="loadCourseStats">{{ t('businessLabels.search') }}</el-button>
-            <el-button :icon="Download" @click="exportStats('courses')">导出Excel</el-button>
+            <el-button :icon="Download" @click="exportStats('courses')">{{ t('statisticsPage.excel') }}</el-button>
           </div>
           <div class="chart-grid">
             <div id="course-college-chart" class="chart-box" />
@@ -452,7 +480,7 @@ onMounted(async () => {
             <div id="course-assessment-chart" class="chart-box" />
           </div>
           <el-collapse v-if="courseStats">
-            <el-collapse-item title="明细数据">
+            <el-collapse-item :title="t('statisticsPage.details')">
               <el-table :data="courseStats.byCollege ?? []" size="small" max-height="300">
                 <el-table-column prop="collegeName" :label="t('businessLabels.college')" />
                 <el-table-column prop="count" :label="t('enrollmentManagement.courseCount')" sortable />
@@ -463,7 +491,7 @@ onMounted(async () => {
       </el-tab-pane>
 
       <!-- ═══ 成绩统计 ═══ -->
-      <el-tab-pane label="成绩统计" name="grades">
+      <el-tab-pane :label="t('statisticsPage.grades')" name="grades">
         <section class="data-card" v-loading="gradeLoading">
           <div class="filter-bar">
             <el-select v-model="gradeFilter.collegeId" clearable :placeholder="t('businessLabels.college')" @change="onGradeCollegeChange">
@@ -476,12 +504,12 @@ onMounted(async () => {
               <el-option v-for="cl in gradeClasses" :key="cl.id" :label="cl.name" :value="cl.id" />
             </el-select>
             <el-button type="primary" :icon="Search" @click="loadGradeStats">{{ t('businessLabels.search') }}</el-button>
-            <el-button :icon="Download" @click="exportStats('grades')">导出Excel</el-button>
+            <el-button :icon="Download" @click="exportStats('grades')">{{ t('statisticsPage.excel') }}</el-button>
           </div>
           <div v-if="gradeStats?.overall" class="metrics-strip">
-            <span class="metric-chip"><b>{{ gradeStats.overall.totalRecords }}</b> 条成绩</span>
-            <span class="metric-chip"><b>{{ gradeStats.overall.averageScore }}</b> 平均分</span>
-            <span class="metric-chip"><b>{{ (gradeStats.overall.passRate * 100).toFixed(1) }}%</b> 通过率</span>
+            <span class="metric-chip">{{ t('statisticsPage.recordsMetric', { count: gradeStats.overall.totalRecords }) }}</span>
+            <span class="metric-chip">{{ t('statisticsPage.averageMetric', { value: gradeStats.overall.averageScore }) }}</span>
+            <span class="metric-chip">{{ t('statisticsPage.passMetric', { value: (gradeStats.overall.passRate * 100).toFixed(1) }) }}</span>
           </div>
           <div class="chart-grid">
             <div id="grade-score-chart" class="chart-box" />
@@ -490,14 +518,14 @@ onMounted(async () => {
             <div id="grade-avg-course-chart" class="chart-box" />
           </div>
           <el-collapse v-if="gradeStats">
-            <el-collapse-item title="各学院通过率明细">
+            <el-collapse-item :title="t('statisticsPage.collegePassDetails')">
               <el-table :data="gradeStats.passRateByCollege ?? []" size="small" max-height="300">
                 <el-table-column prop="collegeName" :label="t('businessLabels.college')" />
                 <el-table-column :label="t('eventAnalytics.passRate')" sortable="custom">
                   <template #default="{ row }">{{ (row.passRate * 100).toFixed(1) }}%</template>
                 </el-table-column>
                 <el-table-column prop="averageScore" :label="t('courseStats.average')" sortable />
-                <el-table-column prop="totalRecords" label="成绩条数" sortable />
+                <el-table-column prop="totalRecords" :label="t('statisticsPage.gradeRecords')" sortable />
               </el-table>
             </el-collapse-item>
           </el-collapse>
@@ -505,18 +533,18 @@ onMounted(async () => {
       </el-tab-pane>
 
       <!-- ═══ 通过率统计 ═══ -->
-      <el-tab-pane label="通过率统计" name="pass-rates">
+      <el-tab-pane :label="t('statisticsPage.passRates')" name="pass-rates">
         <section class="data-card" v-loading="passRateLoading">
           <div class="filter-bar">
             <el-select v-model="passRateFilter.collegeId" clearable :placeholder="t('businessLabels.college')">
               <el-option v-for="c in colleges" :key="c.id" :label="c.name" :value="c.id" />
             </el-select>
             <el-button type="primary" :icon="Search" @click="loadPassRateStats">{{ t('businessLabels.search') }}</el-button>
-            <el-button :icon="Download" @click="exportStats('pass-rates')">导出Excel</el-button>
+            <el-button :icon="Download" @click="exportStats('pass-rates')">{{ t('statisticsPage.excel') }}</el-button>
           </div>
           <div v-if="passRateStats" class="metrics-strip">
-            <span class="metric-chip"><b>{{ (passRateStats.overallPassRate * 100).toFixed(1) }}%</b> 总通过率</span>
-            <span class="metric-chip"><b>{{ passRateStats.totalRecords }}</b> 条成绩</span>
+            <span class="metric-chip">{{ t('statisticsPage.overallPassMetric', { value: (passRateStats.overallPassRate * 100).toFixed(1) }) }}</span>
+            <span class="metric-chip">{{ t('statisticsPage.recordsMetric', { count: passRateStats.totalRecords }) }}</span>
           </div>
           <div class="chart-grid">
             <div id="pr-college-chart" class="chart-box" />
@@ -525,7 +553,7 @@ onMounted(async () => {
             <div id="pr-nature-chart" class="chart-box" />
           </div>
           <el-collapse v-if="passRateStats">
-            <el-collapse-item title="低通过率课程 (底10)">
+            <el-collapse-item :title="t('statisticsPage.lowPassCourses')">
               <el-table :data="passRateStats.byCourseTopFail ?? []" size="small" max-height="300">
                 <el-table-column prop="courseCode" :label="t('businessLabels.courseCode')" />
                 <el-table-column prop="courseName" :label="t('businessLabels.courseName')" />
@@ -540,19 +568,19 @@ onMounted(async () => {
       </el-tab-pane>
 
       <!-- ═══ 教师工作量 ═══ -->
-      <el-tab-pane label="教师工作量" name="teacher-workload">
+      <el-tab-pane :label="t('statisticsPage.workload')" name="teacher-workload">
         <section class="data-card" v-loading="workloadLoading">
           <div class="filter-bar">
             <el-select v-model="workloadFilter.collegeId" clearable :placeholder="t('businessLabels.college')">
               <el-option v-for="c in colleges" :key="c.id" :label="c.name" :value="c.id" />
             </el-select>
             <el-button type="primary" :icon="Search" @click="loadWorkloadStats">{{ t('businessLabels.search') }}</el-button>
-            <el-button :icon="Download" @click="exportStats('teacher-workload')">导出Excel</el-button>
+            <el-button :icon="Download" @click="exportStats('teacher-workload')">{{ t('statisticsPage.excel') }}</el-button>
           </div>
           <div v-if="workloadStats?.totals" class="metrics-strip">
-            <span class="metric-chip"><b>{{ workloadStats.totals.totalTeachers }}</b> 位教师</span>
-            <span class="metric-chip"><b>{{ workloadStats.totals.totalHours }}</b> 总学时</span>
-            <span class="metric-chip"><b>{{ workloadStats.totals.avgHoursPerTeacher }}</b> 人均学时</span>
+            <span class="metric-chip">{{ t('statisticsPage.teachersMetric', { count: workloadStats.totals.totalTeachers }) }}</span>
+            <span class="metric-chip">{{ t('statisticsPage.hoursMetric', { count: workloadStats.totals.totalHours }) }}</span>
+            <span class="metric-chip">{{ t('statisticsPage.averageHoursMetric', { count: workloadStats.totals.avgHoursPerTeacher }) }}</span>
           </div>
           <div class="chart-grid">
             <div id="wl-teacher-chart" class="chart-box" />
@@ -561,7 +589,7 @@ onMounted(async () => {
             <div id="wl-dist-chart" class="chart-box" />
           </div>
           <el-collapse v-if="workloadStats">
-            <el-collapse-item title="教师工作量明细 (Top50)">
+            <el-collapse-item :title="t('statisticsPage.workloadDetails')">
               <el-table :data="(workloadStats.byTeacher ?? []).slice(0, 50)" size="small" max-height="400">
                 <el-table-column prop="teacherName" :label="t('businessLabels.name')" />
                 <el-table-column prop="teacherNumber" :label="t('businessLabels.employeeNumber')" />
@@ -569,7 +597,7 @@ onMounted(async () => {
                 <el-table-column prop="title" :label="t('businessLabels.title')" />
                 <el-table-column prop="totalHours" :label="t('courses.totalHours')" sortable />
                 <el-table-column prop="courseCount" :label="t('enrollmentManagement.courseCount')" sortable />
-                <el-table-column prop="taskCount" label="教学班数" sortable />
+                <el-table-column prop="taskCount" :label="t('statisticsPage.classCount')" sortable />
               </el-table>
             </el-collapse-item>
           </el-collapse>
@@ -577,7 +605,7 @@ onMounted(async () => {
       </el-tab-pane>
 
       <!-- ═══ 教室利用率 ═══ -->
-      <el-tab-pane label="教室利用率" name="classroom-utilization">
+      <el-tab-pane :label="t('statisticsPage.classrooms')" name="classroom-utilization">
         <section class="data-card" v-loading="classroomLoading">
           <div class="filter-bar">
             <el-select v-model="classroomFilter.campusId" clearable :placeholder="t('freeClassrooms.campus')">
@@ -587,11 +615,11 @@ onMounted(async () => {
               <el-option v-for="b in classroomBuildings" :key="b.id" :label="b.name" :value="b.id" />
             </el-select>
             <el-button type="primary" :icon="Search" @click="loadClassroomStats">{{ t('businessLabels.search') }}</el-button>
-            <el-button :icon="Download" @click="exportStats('classroom-utilization')">导出Excel</el-button>
+            <el-button :icon="Download" @click="exportStats('classroom-utilization')">{{ t('statisticsPage.excel') }}</el-button>
           </div>
           <div v-if="classroomStats?.totals" class="metrics-strip">
-            <span class="metric-chip"><b>{{ classroomStats.totals.totalClassrooms }}</b> 间教室</span>
-            <span class="metric-chip"><b>{{ (classroomStats.totals.overallUtilizationRate * 100).toFixed(1) }}%</b> 总利用率</span>
+            <span class="metric-chip">{{ t('statisticsPage.classroomsMetric', { count: classroomStats.totals.totalClassrooms }) }}</span>
+            <span class="metric-chip">{{ t('statisticsPage.overallUtilizationMetric', { value: (classroomStats.totals.overallUtilizationRate * 100).toFixed(1) }) }}</span>
           </div>
           <div class="chart-grid">
             <div id="cr-building-chart" class="chart-box" />
@@ -600,15 +628,15 @@ onMounted(async () => {
             <div id="cr-type-chart" class="chart-box" />
           </div>
           <el-collapse v-if="classroomStats">
-            <el-collapse-item title="各教学楼利用率明细">
+            <el-collapse-item :title="t('statisticsPage.buildingDetails')">
               <el-table :data="classroomStats.byBuilding ?? []" size="small" max-height="300">
                 <el-table-column prop="buildingName" :label="t('businessLabels.building')" />
-                <el-table-column prop="totalClassrooms" label="教室数" sortable />
-                <el-table-column label="利用率" sortable="custom">
+                <el-table-column prop="totalClassrooms" :label="t('statisticsPage.classroomCount')" sortable />
+                <el-table-column :label="t('statisticsPage.utilization')" sortable="custom">
                   <template #default="{ row }">{{ (row.utilizationRate * 100).toFixed(1) }}%</template>
                 </el-table-column>
-                <el-table-column prop="totalUsedPeriods" label="已用节次" sortable />
-                <el-table-column prop="totalAvailablePeriods" label="可用节次" sortable />
+                <el-table-column prop="totalUsedPeriods" :label="t('statisticsPage.usedPeriods')" sortable />
+                <el-table-column prop="totalAvailablePeriods" :label="t('statisticsPage.availablePeriods')" sortable />
               </el-table>
             </el-collapse-item>
           </el-collapse>
