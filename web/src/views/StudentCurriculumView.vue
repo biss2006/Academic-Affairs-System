@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Refresh, Search } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
 
@@ -7,25 +8,11 @@ const loading = ref(false)
 const payload = ref<any>({ student: null, plan: null })
 const keyword = ref('')
 const statusFilter = ref('All')
+const { t } = useI18n()
 
-const statusLabels: Record<string, string> = {
-  Completed: '已完成',
-  InProgress: '在读',
-  Retaking: '重修中',
-  Failed: '未通过',
-  Pending: '待完成',
-  NotStarted: '未修读',
-}
-const typeLabels: Record<string, string> = {
-  Required: '指定必修',
-  Elective: '组内选修',
-}
-const examStatusLabels: Record<string, string> = {
-  Normal: '正常',
-  Absent: '缺考',
-  Deferred: '缓考',
-  Exempt: '免修',
-}
+const statusLabel = (value: string) => t(`studentCurriculum.statuses.${value}`)
+const typeLabel = (value: string) => t(`studentCurriculum.types.${value}`)
+const examStatusLabel = (value: string) => t(`studentCurriculum.examStatuses.${value}`)
 
 const plan = computed(() => payload.value.plan)
 const student = computed(() => payload.value.student)
@@ -69,18 +56,18 @@ async function load() {
 
 function resultText(course: any) {
   const result = course.latestResult
-  if (!result) return '暂无成绩'
-  if (result.examStatus === 'Exempt') return `${result.termName} · 免修通过`
+  if (!result) return t('studentCurriculum.noGrade')
+  if (result.examStatus === 'Exempt') return t('studentCurriculum.exemptResult', { term: result.termName })
   if (result.evaluationMethod === 'PassFail' && result.result) {
-    return `${result.termName} · ${result.result === 'Pass' ? '合格' : '不合格'}`
+    return t('studentCurriculum.passFailResult', { term: result.termName, result: t(result.result === 'Pass' ? 'studentCurriculum.pass' : 'studentCurriculum.fail') })
   }
   if (result.evaluationMethod === 'LetterGrade' && result.result) {
-    return `${result.termName} · ${result.result} · 绩点 ${result.gradePoint ?? '—'}`
+    return t('studentCurriculum.gradedResult', { term: result.termName, result: result.result, point: result.gradePoint ?? '—' })
   }
   if (result.totalScore != null) {
-    return `${result.termName} · ${result.totalScore} 分 · 绩点 ${result.gradePoint ?? '—'}`
+    return t('studentCurriculum.scoreResult', { term: result.termName, score: result.totalScore, point: result.gradePoint ?? '—' })
   }
-  return `${result.termName} · ${examStatusLabels[result.examStatus] ?? '待完成'}`
+  return `${result.termName} · ${examStatusLabel(result.examStatus)}`
 }
 
 onMounted(load)
@@ -91,31 +78,31 @@ onMounted(load)
     <section class="page-intro">
       <div>
         <span class="section-kicker">MY CURRICULUM</span>
-        <h2>我的培养方案</h2>
-        <p>按培养方案核对已完成、在读、重修与尚未通过的课程。</p>
+        <h2>{{ t('studentCurriculum.title') }}</h2>
+        <p>{{ t('studentCurriculum.description') }}</p>
       </div>
       <div class="page-actions">
-        <el-button @click="$router.push('/academic-planning')">学业规划与毕业模拟</el-button>
-        <el-button :icon="Refresh" @click="load">刷新进度</el-button>
+        <el-button @click="$router.push('/academic-planning')">{{ t('studentCurriculum.planning') }}</el-button>
+        <el-button :icon="Refresh" @click="load">{{ t('studentCurriculum.refresh') }}</el-button>
       </div>
     </section>
 
     <section v-if="student" class="student-plan-head">
       <div class="student-plan-identity">
-        <span>{{ student.enrollmentYear }} 级 · {{ student.collegeName }}</span>
+        <span>{{ t('studentCurriculum.gradeCollege', { grade: student.enrollmentYear, college: student.collegeName }) }}</span>
         <h3>{{ student.name }}</h3>
         <p>{{ student.studentNumber }} · {{ student.majorName }} · {{ student.className }}</p>
       </div>
       <div v-if="plan" class="plan-seal">
-        <span>适用方案</span>
+        <span>{{ t('studentCurriculum.applicablePlan') }}</span>
         <b>{{ plan.version }}</b>
-        <small>{{ plan.schoolingYears }} 年制</small>
+        <small>{{ t('studentCurriculum.schoolingYears', { years: plan.schoolingYears }) }}</small>
       </div>
     </section>
 
     <el-empty
       v-if="student && !plan && !loading"
-      :description="payload.message || '尚未匹配已发布的培养方案'"
+      :description="payload.message || t('studentCurriculum.noPlan')"
       class="plan-empty"
     />
 
@@ -124,41 +111,41 @@ onMounted(load)
         <div>
           <span>{{ plan.majorName }}</span>
           <h3>{{ plan.name }}</h3>
-          <p>{{ plan.description || '本页仅展示已正式发布的培养方案及本人实时修读情况。' }}</p>
+          <p>{{ plan.description || t('studentCurriculum.planDescription') }}</p>
         </div>
         <div class="credit-progress">
           <div>
-            <span>已完成学分</span>
+            <span>{{ t('studentCurriculum.completedCredits') }}</span>
             <b>{{ plan.summary.completedCredits }}</b>
             <small>/ {{ plan.totalCredits }}</small>
           </div>
-          <div class="credit-track" aria-label="培养方案学分完成比例">
+          <div class="credit-track" :aria-label="t('studentCurriculum.creditProgress')">
             <i :style="{ width: `${plan.summary.completionRate}%` }" />
           </div>
-          <p>完成度 {{ plan.summary.completionRate }}%</p>
+          <p>{{ t('studentCurriculum.completion', { rate: plan.summary.completionRate }) }}</p>
         </div>
       </section>
 
-      <section class="progress-index" aria-label="课程进度摘要">
+      <section class="progress-index" :aria-label="t('studentCurriculum.progressSummary')">
         <div>
-          <span>方案课程</span>
+          <span>{{ t('studentCurriculum.planCourses') }}</span>
           <b>{{ plan.summary.courseCount }}</b>
-          <small>门</small>
+          <small>{{ t('studentCurriculum.courseUnit') }}</small>
         </div>
         <div class="completed">
-          <span>已完成</span>
+          <span>{{ t('studentCurriculum.completed') }}</span>
           <b>{{ plan.summary.completedCourseCount }}</b>
-          <small>门</small>
+          <small>{{ t('studentCurriculum.courseUnit') }}</small>
         </div>
         <div class="studying">
-          <span>当前在读</span>
+          <span>{{ t('studentCurriculum.inProgress') }}</span>
           <b>{{ plan.summary.inProgressCourseCount }}</b>
-          <small>门</small>
+          <small>{{ t('studentCurriculum.courseUnit') }}</small>
         </div>
         <div class="failed">
-          <span>未通过记录</span>
+          <span>{{ t('studentCurriculum.failedRecords') }}</span>
           <b>{{ plan.summary.failedCourseCount }}</b>
-          <small>门</small>
+          <small>{{ t('studentCurriculum.courseUnit') }}</small>
         </div>
       </section>
 
@@ -167,17 +154,17 @@ onMounted(load)
           v-model="keyword"
           :prefix-icon="Search"
           clearable
-          placeholder="搜索课程编码、名称或分类"
+          :placeholder="t('studentCurriculum.searchPlaceholder')"
         />
-        <el-select v-model="statusFilter" aria-label="按修读状态筛选">
-          <el-option label="全部修读状态" value="All" />
-          <el-option label="已完成" value="Completed" />
-          <el-option label="在读（含重修）" value="InProgress" />
-          <el-option label="未通过（含重修）" value="Failed" />
-          <el-option label="待完成" value="Pending" />
-          <el-option label="未修读" value="NotStarted" />
+        <el-select v-model="statusFilter" :aria-label="t('studentCurriculum.filterAria')">
+          <el-option :label="t('studentCurriculum.allStatuses')" value="All" />
+          <el-option :label="t('studentCurriculum.completed')" value="Completed" />
+          <el-option :label="t('studentCurriculum.inProgressRetake')" value="InProgress" />
+          <el-option :label="t('studentCurriculum.failedRetake')" value="Failed" />
+          <el-option :label="t('studentCurriculum.pending')" value="Pending" />
+          <el-option :label="t('studentCurriculum.notStarted')" value="NotStarted" />
         </el-select>
-        <span>当前显示 {{ visibleCourseCount }} 门</span>
+        <span>{{ t('studentCurriculum.visibleCount', { count: visibleCourseCount }) }}</span>
       </section>
 
       <section class="curriculum-ledger">
@@ -185,18 +172,14 @@ onMounted(load)
           <header>
             <div class="module-code">{{ module.code }}</div>
             <div>
-              <span>培养模块</span>
+              <span>{{ t('studentCurriculum.module') }}</span>
               <h3>{{ module.name }}</h3>
             </div>
-            <p>要求学分 <b>{{ module.requiredCredits }}</b></p>
+            <p>{{ t('studentCurriculum.requiredCredits') }} <b>{{ module.requiredCredits }}</b></p>
           </header>
 
           <div class="course-ledger-head" aria-hidden="true">
-            <span>建议学期</span>
-            <span>课程</span>
-            <span>课程要求</span>
-            <span>学分 / 学时</span>
-            <span>本人进度</span>
+            <span>{{ t('studentCurriculum.recommendedTerm') }}</span><span>{{ t('studentCurriculum.course') }}</span><span>{{ t('studentCurriculum.requirement') }}</span><span>{{ t('studentCurriculum.creditsHours') }}</span><span>{{ t('studentCurriculum.myProgress') }}</span>
           </div>
           <div
             v-for="course in module.courses"
@@ -204,35 +187,35 @@ onMounted(load)
             class="course-ledger-row"
           >
             <div class="semester-cell">
-              <span>第</span><b>{{ course.recommendedSemester }}</b><span>学期</span>
+              <span>{{ t('studentCurriculum.semester', { semester: course.recommendedSemester }) }}</span>
             </div>
             <div class="ledger-course">
-              <span>{{ course.courseCode }} · {{ course.categoryName || '未分类' }}</span>
+              <span>{{ course.courseCode }} · {{ course.categoryName || t('studentCurriculum.uncategorized') }}</span>
               <h4>{{ course.courseName }}</h4>
               <p v-if="course.notes">{{ course.notes }}</p>
             </div>
             <div class="requirement-cell">
-              <b>{{ typeLabels[course.type] }}</b>
-              <span>{{ course.nature === 'Practice' ? '实践课程' : '计划课程' }}</span>
+              <b>{{ typeLabel(course.type) }}</b>
+              <span>{{ t(course.nature === 'Practice' ? 'studentCurriculum.practice' : 'studentCurriculum.planned') }}</span>
             </div>
             <div class="credit-cell">
-              <b>{{ course.credits }}</b><span>学分</span>
-              <small>{{ course.totalHours }} 学时</small>
+              <b>{{ course.credits }}</b><span>{{ t('studentCurriculum.credits') }}</span>
+              <small>{{ t('studentCurriculum.hours', { count: course.totalHours }) }}</small>
             </div>
             <div class="progress-cell">
-              <i :class="course.status">{{ statusLabels[course.status] }}</i>
+              <i :class="course.status">{{ statusLabel(course.status) }}</i>
               <span>{{ resultText(course) }}</span>
               <small
                 v-if="course.hasFailedAttempt && course.status !== 'Failed'"
                 class="failed-history"
-              >有未通过记录</small>
+              >{{ t('studentCurriculum.hasFailure') }}</small>
             </div>
           </div>
         </article>
 
         <el-empty
           v-if="!visibleModules.length"
-          description="没有符合筛选条件的课程"
+          :description="t('studentCurriculum.empty')"
         />
       </section>
     </template>

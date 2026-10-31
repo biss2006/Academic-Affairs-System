@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Connection, Lock, SwitchButton, Upload } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import http, { apiErrorMessage } from '../api/http'
 import { type PluginRuntimeItem, usePluginStore } from '../stores/plugins'
 
 const pluginStore = usePluginStore()
+const { locale, t } = useI18n()
 const loading = ref(true)
 const changingId = ref('')
 const uploading = ref(false)
@@ -68,7 +70,7 @@ function selectFile(event: Event, target: 'package' | 'signature') {
 
 async function uploadPackage() {
   if (!packageFile.value || !signatureFile.value) {
-    ElMessage.warning('请选择插件 ZIP 包和对应的签名文件。')
+    ElMessage.warning(t('plugins.messages.selectFiles'))
     return
   }
   uploading.value = true
@@ -81,7 +83,7 @@ async function uploadPackage() {
     signatureFile.value = undefined
     if (packageInput.value) packageInput.value.value = ''
     if (signatureInput.value) signatureInput.value.value = ''
-    ElMessage.success('签名校验通过，插件包已进入暂存区。')
+    ElMessage.success(t('plugins.messages.staged'))
     await loadPlugins()
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -94,12 +96,11 @@ async function activatePackage(row: unknown) {
   const release = row as PackageRelease
   try {
     await ElMessageBox.confirm(
-      `版本 ${release.version} 将在下次服务重启时激活。当前活动版本会保留，可用同样方式回滚。`,
-      `激活 ${release.name}`,
-      { confirmButtonText: '标记并等待重启', cancelButtonText: '取消', type: 'warning' },
+      t('plugins.messages.activateConfirm', { version: release.version }), t('plugins.messages.activateTitle', { name: release.name }),
+      { confirmButtonText: t('plugins.waitRestart'), cancelButtonText: t('plugins.cancel'), type: 'warning' },
     )
     await http.post(`/plugins/packages/${release.id}/activate`)
-    ElMessage.success('已标记为待激活，请按维护流程重启服务。')
+    ElMessage.success(t('plugins.messages.activationPending'))
     await loadPlugins()
   } catch (error) {
     if (error === 'cancel' || error === 'close') return
@@ -111,12 +112,11 @@ async function deletePackage(row: unknown) {
   const release = row as PackageRelease
   try {
     await ElMessageBox.confirm(
-      `确认删除 ${release.name} ${release.version} 的包记录？`,
-      '删除插件包',
-      { confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning' },
+      t('plugins.messages.deleteConfirm', { name: release.name, version: release.version }), t('plugins.messages.deleteTitle'),
+      { confirmButtonText: t('plugins.delete'), cancelButtonText: t('plugins.cancel'), type: 'warning' },
     )
     await http.delete(`/plugins/packages/${release.id}`)
-    ElMessage.success('插件包记录已删除。')
+    ElMessage.success(t('plugins.messages.deleted'))
     await loadPlugins()
   } catch (error) {
     if (error === 'cancel' || error === 'close') return
@@ -125,13 +125,7 @@ async function deletePackage(row: unknown) {
 }
 
 function packageStatus(status: PackageRelease['status']) {
-  return {
-    Staged: '已暂存',
-    PendingActivation: '待重启激活',
-    Active: '活动版本',
-    Superseded: '历史版本',
-    Failed: '装载失败',
-  }[status]
+  return t(`plugins.packageStatuses.${status}`)
 }
 
 function formatSize(bytes: number) {
@@ -142,16 +136,15 @@ function formatSize(bytes: number) {
 
 async function changeState(plugin: PluginRuntimeItem, value: string | number | boolean) {
   if (typeof value !== 'boolean' || value === plugin.isEnabled) return
-  const action = value ? '启用' : '停用'
+  const action = t(value ? 'plugins.enable' : 'plugins.disable')
   try {
     await ElMessageBox.confirm(
       value
-        ? `启用后，具备原有角色权限的用户将重新看到并可使用“${plugin.name}”。`
-        : `停用后，“${plugin.name}”的菜单、页面和后端接口都会关闭，已有数据不会删除。`,
-      `${action}${plugin.name}`,
+        ? t('plugins.messages.enableConfirm', { name: plugin.name })
+        : t('plugins.messages.disableConfirm', { name: plugin.name }),
+      t('plugins.messages.stateTitle', { action, name: plugin.name }),
       {
-        confirmButtonText: `确认${action}`,
-        cancelButtonText: '取消',
+        confirmButtonText: t('plugins.messages.confirmState', { action }), cancelButtonText: t('plugins.cancel'),
         type: value ? 'success' : 'warning',
       },
     )
@@ -166,7 +159,7 @@ async function changeState(plugin: PluginRuntimeItem, value: string | number | b
       { isEnabled: value },
     )
     pluginStore.update(data)
-    ElMessage.success(`${plugin.name}已${action}。`)
+    ElMessage.success(t('plugins.messages.stateChanged', { name: plugin.name, action }))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
@@ -176,8 +169,8 @@ async function changeState(plugin: PluginRuntimeItem, value: string | number | b
 
 function formatTime(value?: string) {
   return value
-    ? new Date(value).toLocaleString('zh-CN', { hour12: false })
-    : '随当前系统版本安装'
+    ? new Date(value).toLocaleString(locale.value, { hour12: false })
+    : t('plugins.bundled')
 }
 
 onMounted(loadPlugins)
@@ -188,20 +181,18 @@ onMounted(loadPlugins)
     <header class="plugin-heading">
       <div>
         <span>EXTENSION CONTROL PLANE</span>
-        <h2>统一插件平台</h2>
-        <p>集中管理内置业务能力的入口、运行状态和服务端访问边界。</p>
+        <h2>{{ t('plugins.title') }}</h2><p>{{ t('plugins.description') }}</p>
       </div>
       <div class="plugin-summary">
         <strong>{{ enabledCount }}</strong>
-        <span>/ {{ pluginStore.items.length }} 个插件运行中</span>
+        <span>{{ t('plugins.runningCount', { total: pluginStore.items.length }) }}</span>
       </div>
     </header>
 
     <section class="safety-strip">
       <el-icon><Lock /></el-icon>
       <div>
-        <strong>停用不会删除数据</strong>
-        <p>状态变更立即作用于菜单、路由和 API；角色权限与数据范围校验仍由原业务接口负责。</p>
+        <strong>{{ t('plugins.safetyTitle') }}</strong><p>{{ t('plugins.safetyDescription') }}</p>
       </div>
     </section>
 
@@ -209,47 +200,46 @@ onMounted(loadPlugins)
       <div class="package-heading">
         <div>
           <span>SIGNED PACKAGE PIPELINE</span>
-          <h3>签名插件包</h3>
-          <p>上传只进入暂存区；校验通过后仍需标记激活并重启服务。</p>
+          <h3>{{ t('plugins.signedPackages') }}</h3><p>{{ t('plugins.packageDescription') }}</p>
         </div>
         <div class="package-upload">
           <label>
             <input ref="packageInput" type="file" accept=".zip" @change="selectFile($event, 'package')">
-            {{ packageFile?.name || '选择 ZIP 包' }}
+            {{ packageFile?.name || t('plugins.selectZip') }}
           </label>
           <label>
             <input ref="signatureInput" type="file" accept=".sig,.bin" @change="selectFile($event, 'signature')">
-            {{ signatureFile?.name || '选择签名文件' }}
+            {{ signatureFile?.name || t('plugins.selectSignature') }}
           </label>
           <el-button type="primary" :icon="Upload" :loading="uploading" @click="uploadPackage">
-            校验并暂存
+            {{ t('plugins.validateStage') }}
           </el-button>
         </div>
       </div>
-      <el-table :data="packageReleases" empty-text="尚未上传签名插件包">
-        <el-table-column label="插件 / 版本" min-width="210">
+      <el-table :data="packageReleases" :empty-text="t('plugins.noPackages')">
+        <el-table-column :label="t('plugins.pluginVersion')" min-width="210">
           <template #default="{ row }">
             <strong>{{ row.name }}</strong>
             <small>{{ row.pluginId }} · v{{ row.version }}</small>
           </template>
         </el-table-column>
-        <el-table-column label="发布者" min-width="130">
+        <el-table-column :label="t('plugins.publisher')" min-width="130">
           <template #default="{ row }">{{ row.publisherId }}</template>
         </el-table-column>
-        <el-table-column label="校验" min-width="190">
+        <el-table-column :label="t('plugins.verification')" min-width="190">
           <template #default="{ row }">
             <code>API {{ row.hostApiVersion }} · {{ formatSize(row.packageSize) }}</code>
             <small>SHA-256 {{ row.sha256.slice(0, 12) }}…</small>
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="130">
+        <el-table-column :label="t('plugins.status')" width="130">
           <template #default="{ row }">
             <el-tag :type="row.status === 'Active' ? 'success' : row.status === 'Failed' ? 'danger' : row.status === 'PendingActivation' ? 'warning' : 'info'">
               {{ packageStatus(row.status) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="190" fixed="right">
+        <el-table-column :label="t('plugins.actions')" width="190" fixed="right">
           <template #default="{ row }">
             <el-button
               v-if="row.status !== 'Active' && row.status !== 'PendingActivation'"
@@ -257,14 +247,14 @@ onMounted(loadPlugins)
               type="primary"
               @click="activatePackage(row)"
             >
-              {{ row.status === 'Superseded' ? '回滚到此版本' : '激活' }}
+              {{ t(row.status === 'Superseded' ? 'plugins.rollback' : 'plugins.activate') }}
             </el-button>
             <el-button
               v-if="row.status === 'Staged' || row.status === 'Superseded'"
               link
               type="danger"
               @click="deletePackage(row)"
-            >删除</el-button>
+            >{{ t('plugins.delete') }}</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -288,7 +278,7 @@ onMounted(loadPlugins)
             </div>
             <div class="plugin-state">
               <span :class="plugin.isEnabled ? 'online' : 'offline'">
-                {{ plugin.requiresRestart ? '等待重启' : plugin.isEnabled ? '运行中' : '已停用' }}
+                {{ t(plugin.requiresRestart ? 'plugins.awaitingRestart' : plugin.isEnabled ? 'plugins.running' : 'plugins.disabled') }}
               </span>
               <el-switch
                 :model-value="plugin.isEnabled"
@@ -307,7 +297,7 @@ onMounted(loadPlugins)
             </span>
           </div>
           <footer>
-            <span>{{ plugin.navigationPaths.length }} 个页面入口</span>
+            <span>{{ t('plugins.navigationCount', { count: plugin.navigationPaths.length }) }}</span>
             <time>{{ formatTime(plugin.stateChangedAt) }}</time>
           </footer>
         </article>

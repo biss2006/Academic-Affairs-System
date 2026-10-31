@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import http, { apiErrorMessage } from '../api/http'
 
@@ -14,14 +15,12 @@ const reviewDialog = ref(false)
 const selected = ref<any>(null)
 const createForm = reactive({ gradeRecordId: '', reason: '' })
 const reviewForm = reactive({ accepted: false, response: '', requestedScore: undefined as number | undefined, requestedResult: '' })
+const { t } = useI18n()
 
-const statusLabels: Record<string, string> = {
-  Submitted: '待教师处理', Withdrawn: '已撤回', Rejected: '异议未支持',
-  ModificationPending: '成绩修改审批中', Resolved: '已处理并生效',
-  ModificationRejected: '成绩修改未获批准',
-}
+const statusValues = ['Submitted', 'Withdrawn', 'Rejected', 'ModificationPending', 'Resolved', 'ModificationRejected']
+const statusLabel = (value: string) => t(`gradeAppeal.statuses.${value}`)
 const resultOptions = computed(() => selected.value?.evaluationMethod === 'PassFail'
-  ? [{ value: 'Pass', label: '通过' }, { value: 'Fail', label: '不通过' }]
+  ? [{ value: 'Pass', label: t('gradeAppeal.pass') }, { value: 'Fail', label: t('gradeAppeal.fail') }]
   : ['A', 'B', 'C', 'D', 'E'].map(value => ({ value, label: value })))
 
 async function load() {
@@ -52,20 +51,20 @@ function openForRecord(record: any) {
 }
 
 async function submit() {
-  if (createForm.reason.trim().length < 10) return ElMessage.warning('请至少填写 10 个字，说明成绩存在的具体问题')
+  if (createForm.reason.trim().length < 10) return ElMessage.warning(t('gradeAppeal.messages.reasonLength'))
   try {
     await http.post('/grade-appeals', createForm)
     dialog.value = false
-    ElMessage.success('成绩异议已提交，请等待任课教师处理')
+    ElMessage.success(t('gradeAppeal.messages.submitted'))
     await load()
   } catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
 
 async function withdraw(row: any) {
   try {
-    await ElMessageBox.confirm('撤回后如仍在申诉期内可以重新提交，确认撤回？', '撤回成绩异议')
+    await ElMessageBox.confirm(t('gradeAppeal.messages.withdrawConfirm'), t('gradeAppeal.messages.withdrawTitle'))
     await http.post(`/grade-appeals/${row.id}/withdraw`)
-    ElMessage.success('已撤回')
+    ElMessage.success(t('gradeAppeal.messages.withdrawn'))
     await load()
   } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) }
 }
@@ -77,11 +76,11 @@ function openReview(row: any) {
 }
 
 async function review() {
-  if (!reviewForm.response.trim()) return ElMessage.warning('请填写教师处理意见')
+  if (!reviewForm.response.trim()) return ElMessage.warning(t('gradeAppeal.messages.responseRequired'))
   if (reviewForm.accepted && selected.value.evaluationMethod === 'Percentage' && reviewForm.requestedScore == null)
-    return ElMessage.warning('请填写拟调整后的百分制成绩')
+    return ElMessage.warning(t('gradeAppeal.messages.scoreRequired'))
   if (reviewForm.accepted && selected.value.evaluationMethod !== 'Percentage' && !reviewForm.requestedResult)
-    return ElMessage.warning('请选择拟调整后的最终评价')
+    return ElMessage.warning(t('gradeAppeal.messages.resultRequired'))
   try {
     await http.post(`/grade-appeals/${selected.value.id}/review`, {
       accepted: reviewForm.accepted,
@@ -90,7 +89,7 @@ async function review() {
       requestedResult: reviewForm.accepted ? reviewForm.requestedResult || null : null,
     })
     reviewDialog.value = false
-    ElMessage.success(reviewForm.accepted ? '已转入成绩修改审批' : '成绩异议已答复')
+    ElMessage.success(t(reviewForm.accepted ? 'gradeAppeal.messages.modificationPending' : 'gradeAppeal.messages.responded'))
     await load()
   } catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
@@ -102,35 +101,35 @@ onMounted(load)
 <template>
   <section class="appeal-panel" v-loading="loading">
     <header>
-      <div><b>{{ student ? '我的成绩异议' : '成绩异议处理' }}</b><small>{{ student ? '仅可对申诉期内已发布成绩提出异议' : '教师答复后，可将认可的异议转入现有三级成绩修改审批' }}</small></div>
-      <div v-if="!student"><el-select v-model="status" clearable placeholder="全部状态" @change="page=1;load()"><el-option v-for="(label,key) in statusLabels" :key="key" :value="key" :label="label" /></el-select><el-button @click="load">刷新</el-button></div>
+      <div><b>{{ t(student ? 'gradeAppeal.myTitle' : 'gradeAppeal.reviewTitle') }}</b><small>{{ t(student ? 'gradeAppeal.myDescription' : 'gradeAppeal.reviewDescription') }}</small></div>
+      <div v-if="!student"><el-select v-model="status" clearable :placeholder="t('gradeAppeal.allStatuses')" @change="page=1;load()"><el-option v-for="key in statusValues" :key="key" :value="key" :label="statusLabel(key)" /></el-select><el-button @click="load">{{ t('gradeAppeal.refresh') }}</el-button></div>
     </header>
-    <el-table :data="items" empty-text="暂无成绩异议">
-      <el-table-column v-if="!student" label="学生" width="160"><template #default="{row}"><b>{{row.studentName}}</b><br><small>{{row.studentNumber}}</small></template></el-table-column>
-      <el-table-column label="课程" min-width="180"><template #default="{row}"><b>{{row.courseName}}</b><br><small>{{row.courseCode}}</small></template></el-table-column>
-      <el-table-column prop="reason" label="异议理由" min-width="260" show-overflow-tooltip />
-      <el-table-column label="状态" width="150"><template #default="{row}"><el-tag effect="plain">{{statusLabels[row.status] ?? row.status}}</el-tag></template></el-table-column>
-      <el-table-column prop="teacherResponse" label="处理意见" min-width="220" show-overflow-tooltip />
-      <el-table-column label="操作" width="120"><template #default="{row}"><el-button v-if="student && row.status==='Submitted'" link type="danger" @click="withdraw(row)">撤回</el-button><el-button v-if="!student && row.status==='Submitted'" link type="primary" @click="openReview(row)">处理</el-button></template></el-table-column>
+    <el-table :data="items" :empty-text="t('gradeAppeal.empty')">
+      <el-table-column v-if="!student" :label="t('gradeAppeal.student')" width="160"><template #default="{row}"><b>{{row.studentName}}</b><br><small>{{row.studentNumber}}</small></template></el-table-column>
+      <el-table-column :label="t('gradeAppeal.course')" min-width="180"><template #default="{row}"><b>{{row.courseName}}</b><br><small>{{row.courseCode}}</small></template></el-table-column>
+      <el-table-column prop="reason" :label="t('gradeAppeal.reason')" min-width="260" show-overflow-tooltip />
+      <el-table-column :label="t('gradeAppeal.status')" width="150"><template #default="{row}"><el-tag effect="plain">{{statusLabel(row.status)}}</el-tag></template></el-table-column>
+      <el-table-column prop="teacherResponse" :label="t('gradeAppeal.response')" min-width="220" show-overflow-tooltip />
+      <el-table-column :label="t('gradeAppeal.actions')" width="120"><template #default="{row}"><el-button v-if="student && row.status==='Submitted'" link type="danger" @click="withdraw(row)">{{ t('gradeAppeal.withdraw') }}</el-button><el-button v-if="!student && row.status==='Submitted'" link type="primary" @click="openReview(row)">{{ t('gradeAppeal.review') }}</el-button></template></el-table-column>
     </el-table>
     <el-pagination v-if="!student && total>20" v-model:current-page="page" :page-size="20" :total="total" layout="total, prev, pager, next" @change="load" />
   </section>
 
-  <el-dialog v-model="dialog" title="提出成绩异议" width="560px">
-    <p v-if="selected"><b>{{selected.courseName}}</b> · 当前成绩 {{selected.totalScore ?? selected.result ?? '—'}}</p>
-    <el-input v-model="createForm.reason" type="textarea" :rows="5" maxlength="1000" show-word-limit placeholder="请具体说明成绩项目、计算或记录中可能存在的问题" />
-    <template #footer><el-button @click="dialog=false">取消</el-button><el-button type="primary" @click="submit">提交异议</el-button></template>
+  <el-dialog v-model="dialog" :title="t('gradeAppeal.createTitle')" width="560px">
+    <p v-if="selected"><b>{{selected.courseName}}</b> · {{ t('gradeAppeal.currentGrade', { grade: selected.totalScore ?? selected.result ?? '—' }) }}</p>
+    <el-input v-model="createForm.reason" type="textarea" :rows="5" maxlength="1000" show-word-limit :placeholder="t('gradeAppeal.reasonPlaceholder')" />
+    <template #footer><el-button @click="dialog=false">{{ t('gradeAppeal.cancel') }}</el-button><el-button type="primary" @click="submit">{{ t('gradeAppeal.submit') }}</el-button></template>
   </el-dialog>
 
-  <el-dialog v-model="reviewDialog" title="处理成绩异议" width="620px">
-    <el-descriptions v-if="selected" :column="1" border><el-descriptions-item label="学生">{{selected.studentName}}（{{selected.studentNumber}}）</el-descriptions-item><el-descriptions-item label="课程">{{selected.courseName}}</el-descriptions-item><el-descriptions-item label="异议理由">{{selected.reason}}</el-descriptions-item></el-descriptions>
+  <el-dialog v-model="reviewDialog" :title="t('gradeAppeal.handleTitle')" width="620px">
+    <el-descriptions v-if="selected" :column="1" border><el-descriptions-item :label="t('gradeAppeal.student')">{{selected.studentName}}（{{selected.studentNumber}}）</el-descriptions-item><el-descriptions-item :label="t('gradeAppeal.course')">{{selected.courseName}}</el-descriptions-item><el-descriptions-item :label="t('gradeAppeal.reason')">{{selected.reason}}</el-descriptions-item></el-descriptions>
     <el-form label-position="top" class="review-form">
-      <el-form-item label="处理结论"><el-radio-group v-model="reviewForm.accepted"><el-radio-button :value="false">说明后不支持</el-radio-button><el-radio-button :value="true">认可并发起成绩修改</el-radio-button></el-radio-group></el-form-item>
-      <el-form-item v-if="reviewForm.accepted && selected?.evaluationMethod==='Percentage'" label="拟调整后成绩" required><el-input-number v-model="reviewForm.requestedScore" :min="0" :max="100" :precision="1" /></el-form-item>
-      <el-form-item v-if="reviewForm.accepted && selected?.evaluationMethod!=='Percentage'" label="拟调整后评价" required><el-select v-model="reviewForm.requestedResult"><el-option v-for="item in resultOptions" :key="item.value" :value="item.value" :label="item.label" /></el-select></el-form-item>
-      <el-form-item label="教师处理意见" required><el-input v-model="reviewForm.response" type="textarea" :rows="4" maxlength="1000" show-word-limit /></el-form-item>
+      <el-form-item :label="t('gradeAppeal.conclusion')"><el-radio-group v-model="reviewForm.accepted"><el-radio-button :value="false">{{ t('gradeAppeal.reject') }}</el-radio-button><el-radio-button :value="true">{{ t('gradeAppeal.accept') }}</el-radio-button></el-radio-group></el-form-item>
+      <el-form-item v-if="reviewForm.accepted && selected?.evaluationMethod==='Percentage'" :label="t('gradeAppeal.requestedScore')" required><el-input-number v-model="reviewForm.requestedScore" :min="0" :max="100" :precision="1" /></el-form-item>
+      <el-form-item v-if="reviewForm.accepted && selected?.evaluationMethod!=='Percentage'" :label="t('gradeAppeal.requestedResult')" required><el-select v-model="reviewForm.requestedResult"><el-option v-for="item in resultOptions" :key="item.value" :value="item.value" :label="item.label" /></el-select></el-form-item>
+      <el-form-item :label="t('gradeAppeal.teacherResponse')" required><el-input v-model="reviewForm.response" type="textarea" :rows="4" maxlength="1000" show-word-limit /></el-form-item>
     </el-form>
-    <template #footer><el-button @click="reviewDialog=false">取消</el-button><el-button type="primary" @click="review">确认处理</el-button></template>
+    <template #footer><el-button @click="reviewDialog=false">{{ t('gradeAppeal.cancel') }}</el-button><el-button type="primary" @click="review">{{ t('gradeAppeal.confirm') }}</el-button></template>
   </el-dialog>
 </template>
 

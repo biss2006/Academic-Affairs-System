@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Bell, Delete, Message, Refresh } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
 
@@ -17,6 +18,7 @@ const form = reactive({
   quietEnd: '07:00',
   timeZoneId: 'Asia/Shanghai',
 })
+const { locale, t } = useI18n()
 
 const canUseBrowserPush = computed(() =>
   window.isSecureContext &&
@@ -24,14 +26,8 @@ const canUseBrowserPush = computed(() =>
   'serviceWorker' in navigator &&
   'PushManager' in window)
 
-const timeZones = [
-  { value: 'Asia/Shanghai', label: '中国标准时间（上海）' },
-  { value: 'Asia/Hong_Kong', label: '香港时间' },
-  { value: 'Asia/Tokyo', label: '日本时间（东京）' },
-  { value: 'Europe/London', label: '英国时间（伦敦）' },
-  { value: 'America/New_York', label: '美国东部时间（纽约）' },
-  { value: 'UTC', label: 'UTC' },
-]
+const timeZoneValues = ['Asia/Shanghai', 'Asia/Hong_Kong', 'Asia/Tokyo', 'Europe/London', 'America/New_York', 'UTC']
+const timeZones = computed(() => timeZoneValues.map((value, index) => ({ value, label: t(`notificationDelivery.timeZones.${index}`) })))
 
 function minuteToTime(value: number) {
   return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`
@@ -49,17 +45,11 @@ function base64UrlToUint8Array(value: string) {
 }
 
 function channelLabel(value: string) {
-  return value === 'Email' ? '邮件' : 'Web Push'
+  return t(value === 'Email' ? 'notificationDelivery.email' : 'notificationDelivery.webPush')
 }
 
 function stateLabel(value: string) {
-  return ({
-    Pending: '等待投递',
-    Processing: '投递中',
-    Delivered: '已送达',
-    Failed: '失败',
-    Suppressed: '未投递',
-  } as Record<string, string>)[value] ?? value
+  return t(`notificationDelivery.states.${value}`)
 }
 
 function stateType(value: string): 'success' | 'info' | 'warning' | 'primary' | 'danger' {
@@ -107,7 +97,7 @@ async function save(showMessage = true) {
       quietEndMinute: timeToMinute(form.quietEnd),
       timeZoneId: form.timeZoneId,
     })
-    if (showMessage) ElMessage.success('通知偏好已保存')
+    if (showMessage) ElMessage.success(t('notificationDelivery.messages.saved'))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
     throw error
@@ -118,17 +108,17 @@ async function save(showMessage = true) {
 
 async function subscribeBrowser() {
   if (!canUseBrowserPush.value) {
-    ElMessage.warning('当前浏览器或页面环境不支持 Web Push，请使用 HTTPS 打开 PWA。')
+    ElMessage.warning(t('notificationDelivery.messages.unsupported'))
     return
   }
   if (!preferences.value?.webPushProviderEnabled || !preferences.value?.webPushPublicKey) {
-    ElMessage.warning('服务器尚未配置 Web Push。')
+    ElMessage.warning(t('notificationDelivery.messages.notConfigured'))
     return
   }
   subscribing.value = true
   try {
     const permission = await Notification.requestPermission()
-    if (permission !== 'granted') throw new Error('浏览器未授予通知权限。')
+    if (permission !== 'granted') throw new Error(t('notificationDelivery.messages.permissionDenied'))
     const registration = await navigator.serviceWorker.ready
     const existing = await registration.pushManager.getSubscription()
     const subscription = existing ?? await registration.pushManager.subscribe({
@@ -147,7 +137,7 @@ async function subscribeBrowser() {
     form.webPushEnabled = true
     await save(false)
     await load()
-    ElMessage.success('当前浏览器已启用推送通知')
+    ElMessage.success(t('notificationDelivery.messages.enabled'))
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : apiErrorMessage(error))
   } finally {
@@ -159,7 +149,7 @@ async function removeSubscription(id: string) {
   try {
     await http.delete(`/notifications/push-subscriptions/${id}`)
     await load()
-    ElMessage.success('已撤销该浏览器的服务端推送订阅')
+    ElMessage.success(t('notificationDelivery.messages.revoked'))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   }
@@ -173,20 +163,20 @@ onMounted(load)
     <header class="settings-heading">
       <div>
         <span>DELIVERY PREFERENCES</span>
-        <h3>外部通知与静默时段</h3>
-        <p>站内消息始终保留；这里仅控制邮件和浏览器推送，不会削弱业务通知留痕。</p>
+        <h3>{{ t('notificationDelivery.title') }}</h3>
+        <p>{{ t('notificationDelivery.description') }}</p>
       </div>
-      <el-button :icon="Refresh" @click="load">刷新状态</el-button>
+      <el-button :icon="Refresh" @click="load">{{ t('notificationDelivery.refresh') }}</el-button>
     </header>
 
     <div class="settings-grid">
       <article class="channel-card">
         <div class="channel-icon email"><el-icon><Message /></el-icon></div>
         <div>
-          <h4>邮件通知</h4>
-          <p v-if="preferences?.emailConfirmed">发送到 {{ preferences.email }}</p>
-          <p v-else>账号尚未配置并验证邮箱。</p>
-          <small v-if="!preferences?.emailProviderEnabled">服务器 SMTP 尚未启用。</small>
+          <h4>{{ t('notificationDelivery.emailNotifications') }}</h4>
+          <p v-if="preferences?.emailConfirmed">{{ t('notificationDelivery.sendTo', { email: preferences.email }) }}</p>
+          <p v-else>{{ t('notificationDelivery.emailMissing') }}</p>
+          <small v-if="!preferences?.emailProviderEnabled">{{ t('notificationDelivery.smtpDisabled') }}</small>
         </div>
         <el-switch
           v-model="form.emailEnabled"
@@ -197,10 +187,10 @@ onMounted(load)
       <article class="channel-card">
         <div class="channel-icon push"><el-icon><Bell /></el-icon></div>
         <div>
-          <h4>浏览器 Web Push</h4>
-          <p>已登记 {{ preferences?.subscriptions?.length ?? 0 }} 个浏览器订阅。</p>
-          <small v-if="!preferences?.webPushProviderEnabled">服务器 VAPID 尚未配置。</small>
-          <small v-else-if="!canUseBrowserPush">当前页面不是受支持的 HTTPS/PWA 环境。</small>
+          <h4>{{ t('notificationDelivery.browserPush') }}</h4>
+          <p>{{ t('notificationDelivery.subscriptionCount', { count: preferences?.subscriptions?.length ?? 0 }) }}</p>
+          <small v-if="!preferences?.webPushProviderEnabled">{{ t('notificationDelivery.vapidDisabled') }}</small>
+          <small v-else-if="!canUseBrowserPush">{{ t('notificationDelivery.environmentUnsupported') }}</small>
         </div>
         <el-switch
           v-model="form.webPushEnabled"
@@ -213,13 +203,13 @@ onMounted(load)
       <div class="quiet-copy">
         <el-switch v-model="form.quietHoursEnabled" />
         <div>
-          <h4>静默时段</h4>
-          <p>静默期间外部渠道延后投递，站内收件箱仍会立即收到。</p>
+          <h4>{{ t('notificationDelivery.quietHours') }}</h4>
+          <p>{{ t('notificationDelivery.quietDescription') }}</p>
         </div>
       </div>
       <div class="quiet-controls">
         <el-time-select v-model="form.quietStart" start="00:00" step="00:30" end="23:30" :disabled="!form.quietHoursEnabled" />
-        <span>至</span>
+        <span>{{ t('notificationDelivery.to') }}</span>
         <el-time-select v-model="form.quietEnd" start="00:00" step="00:30" end="23:30" :disabled="!form.quietHoursEnabled" />
         <el-select v-model="form.timeZoneId" filterable :disabled="!form.quietHoursEnabled">
           <el-option v-for="item in timeZones" :key="item.value" :value="item.value" :label="item.label" />
@@ -234,34 +224,34 @@ onMounted(load)
         :disabled="!preferences?.webPushProviderEnabled || !canUseBrowserPush"
         @click="subscribeBrowser"
       >
-        启用当前浏览器推送
+        {{ t('notificationDelivery.enableBrowser') }}
       </el-button>
-      <el-button type="success" :loading="saving" @click="save()">保存偏好</el-button>
+      <el-button type="success" :loading="saving" @click="save()">{{ t('notificationDelivery.save') }}</el-button>
     </div>
 
     <div v-if="preferences?.subscriptions?.length" class="subscription-list">
-      <h4>已登记浏览器</h4>
+      <h4>{{ t('notificationDelivery.registeredBrowsers') }}</h4>
       <div v-for="item in preferences.subscriptions" :key="item.id" class="subscription-row">
         <div>
-          <b>{{ item.userAgent || '未知浏览器' }}</b>
-          <small>最近登记：{{ new Date(item.lastSeenAt).toLocaleString('zh-CN') }}</small>
+          <b>{{ item.userAgent || t('notificationDelivery.unknownBrowser') }}</b>
+          <small>{{ t('notificationDelivery.lastSeen', { date: new Date(item.lastSeenAt).toLocaleString(locale) }) }}</small>
         </div>
-        <el-button type="danger" plain :icon="Delete" @click="removeSubscription(item.id)">撤销</el-button>
+        <el-button type="danger" plain :icon="Delete" @click="removeSubscription(item.id)">{{ t('notificationDelivery.revoke') }}</el-button>
       </div>
     </div>
 
     <div class="delivery-log">
       <header>
-        <div><h4>最近投递记录</h4><p>展示当前账号的邮件和 Web Push 送达、延后与失败状态。</p></div>
-        <span>共 {{ deliveryTotal }} 条</span>
+        <div><h4>{{ t('notificationDelivery.recentDeliveries') }}</h4><p>{{ t('notificationDelivery.deliveryDescription') }}</p></div>
+        <span>{{ t('notificationDelivery.deliveryCount', { count: deliveryTotal }) }}</span>
       </header>
-      <el-table :data="deliveries" empty-text="启用外部渠道后，新的通知投递记录会显示在这里">
-        <el-table-column prop="title" label="通知" min-width="220" show-overflow-tooltip />
-        <el-table-column label="渠道" width="110"><template #default="{ row }">{{ channelLabel(row.channel) }}</template></el-table-column>
-        <el-table-column label="状态" width="120"><template #default="{ row }"><el-tag :type="stateType(row.state)">{{ stateLabel(row.state) }}</el-tag></template></el-table-column>
-        <el-table-column prop="attemptCount" label="尝试" width="80" />
-        <el-table-column label="时间" width="190"><template #default="{ row }">{{ new Date(row.deliveredAt || row.nextAttemptAt).toLocaleString('zh-CN') }}</template></el-table-column>
-        <el-table-column prop="lastError" label="说明" min-width="220" show-overflow-tooltip />
+      <el-table :data="deliveries" :empty-text="t('notificationDelivery.empty')">
+        <el-table-column prop="title" :label="t('notificationDelivery.notification')" min-width="220" show-overflow-tooltip />
+        <el-table-column :label="t('notificationDelivery.channel')" width="110"><template #default="{ row }">{{ channelLabel(row.channel) }}</template></el-table-column>
+        <el-table-column :label="t('notificationDelivery.status')" width="120"><template #default="{ row }"><el-tag :type="stateType(row.state)">{{ stateLabel(row.state) }}</el-tag></template></el-table-column>
+        <el-table-column prop="attemptCount" :label="t('notificationDelivery.attempts')" width="80" />
+        <el-table-column :label="t('notificationDelivery.time')" width="190"><template #default="{ row }">{{ new Date(row.deliveredAt || row.nextAttemptAt).toLocaleString(locale) }}</template></el-table-column>
+        <el-table-column prop="lastError" :label="t('notificationDelivery.details')" min-width="220" show-overflow-tooltip />
       </el-table>
     </div>
   </section>
