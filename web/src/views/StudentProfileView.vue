@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Check, EditPen, HomeFilled, Refresh } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
 import NativePlaceCascader from '../components/NativePlaceCascader.vue'
@@ -7,21 +8,19 @@ import ChinesePostalCodeInput from '../components/ChinesePostalCodeInput.vue'
 import { ethnicityOptions, isChineseNationality, nationalityOptions, politicalStatusOptions } from '../data/studentIdentityOptions'
 
 const loading = ref(true)
+const { t } = useI18n()
 const saving = ref(false)
 const editing = ref(false)
 const profile = reactive<Record<string, any>>({})
 const form = reactive<Record<string, any>>({})
 
-const genderLabels: Record<string, string> = {
-  Unknown: '未设置', Male: '男', Female: '女',
-}
-const statusLabels: Record<string, string> = {
-  Active: '在籍', Suspended: '休学', Graduated: '毕业', Withdrawn: '退学',
-}
+const genderLabel = (value: string) => t(`studentProfile.genders.${value}`)
+const statusLabel = (value: string) => t(`studentProfile.statuses.${value}`)
 const specialTagOptions = [
   '肢体残疾', '行动不便', '轮椅使用者', '视力障碍', '听力障碍',
   '言语障碍', '学习支持', '健康关注',
 ]
+const specialTagLabel = (value: string) => t(`studentProfile.specialTags.${specialTagOptions.indexOf(value)}`)
 
 const editableFields = [
   'gender', 'dateOfBirth', 'englishName', 'idCardNumber', 'nationality',
@@ -90,7 +89,7 @@ async function save() {
       ...form,
       specialTags: (form.specialTags ?? []).join('，'),
     })
-    ElMessage.success('个人信息已保存，无需审核。')
+    ElMessage.success(t('studentProfile.saved'))
     editing.value = false
     await load()
   } catch (error) {
@@ -108,84 +107,84 @@ onMounted(load)
     <section class="profile-hero">
       <div>
         <span>STUDENT PROFILE</span>
-        <h2>我的个人信息</h2>
-        <p>完善个人资料、联系方式与需要任课教师关注的特殊情况。</p>
+        <h2>{{ t('studentProfile.title') }}</h2>
+        <p>{{ t('studentProfile.description') }}</p>
       </div>
       <div class="profile-actions">
-        <el-button :icon="Refresh" @click="load">刷新</el-button>
-        <el-button v-if="!editing" type="primary" :icon="EditPen" @click="startEdit">修改信息</el-button>
+        <el-button :icon="Refresh" @click="load">{{ t('studentProfile.refresh') }}</el-button>
+        <el-button v-if="!editing" type="primary" :icon="EditPen" @click="startEdit">{{ t('studentProfile.edit') }}</el-button>
         <template v-else>
-          <el-button @click="cancelEdit">取消</el-button>
-          <el-button type="primary" :icon="Check" :loading="saving" @click="save">直接保存</el-button>
+          <el-button @click="cancelEdit">{{ t('studentProfile.cancel') }}</el-button>
+          <el-button type="primary" :icon="Check" :loading="saving" @click="save">{{ t('studentProfile.save') }}</el-button>
         </template>
       </div>
     </section>
 
     <el-alert
-      title="联系电话、电子邮箱、微信、紧急联系人以及特殊标记/说明会向你的任课教师展示，并写入教学班名单导出文件。"
+      :title="t('studentProfile.visibilityNotice')"
       type="info"
       :closable="false"
       show-icon
     />
 
     <section class="identity-strip">
-      <div><span>学号</span><b>{{ profile.studentNumber }}</b><small>不可自行修改</small></div>
-      <div><span>姓名</span><b>{{ profile.name }}</b><small>不可自行修改</small></div>
-      <div><span>学院 / 专业</span><b>{{ profile.collegeName }}</b><small>{{ profile.majorName }}</small></div>
-      <div><span>行政班 / 学籍</span><b>{{ profile.className }}</b><small>{{ statusLabels[profile.status] }} · {{ profile.enrollmentYear }} 级</small></div>
+      <div><span>{{ t('studentProfile.studentNumber') }}</span><b>{{ profile.studentNumber }}</b><small>{{ t('studentProfile.readonly') }}</small></div>
+      <div><span>{{ t('studentProfile.name') }}</span><b>{{ profile.name }}</b><small>{{ t('studentProfile.readonly') }}</small></div>
+      <div><span>{{ t('studentProfile.collegeMajor') }}</span><b>{{ profile.collegeName }}</b><small>{{ profile.majorName }}</small></div>
+      <div><span>{{ t('studentProfile.classStatus') }}</span><b>{{ profile.className }}</b><small>{{ statusLabel(profile.status) }} · {{ t('studentProfile.grade', { year: profile.enrollmentYear }) }}</small></div>
     </section>
 
     <section class="dormitory-card">
       <div class="dormitory-icon"><el-icon><HomeFilled /></el-icon></div>
-      <div class="dormitory-heading"><span>住宿信息</span><b v-if="profile.dormitory">{{ profile.dormitory.buildingName }} · {{ profile.dormitory.roomNumber }}</b><b v-else>暂未分配宿舍</b><small>住宿安排由宿管管理员统一维护，学生不可自行修改。</small></div>
+      <div class="dormitory-heading"><span>{{ t('studentProfile.dormitory') }}</span><b v-if="profile.dormitory">{{ profile.dormitory.buildingName }} · {{ profile.dormitory.roomNumber }}</b><b v-else>{{ t('studentProfile.noDormitory') }}</b><small>{{ t('studentProfile.dormitoryNotice') }}</small></div>
       <template v-if="profile.dormitory">
-        <div><span>床位号</span><b>{{ profile.dormitory.bedNumber || '未设置' }}</b></div>
-        <div><span>宿舍容量</span><b>{{ profile.dormitory.capacity }} 人</b></div>
-        <div><span>当前入住</span><b>{{ profile.dormitory.occupantCount }} 人</b></div>
+        <div><span>{{ t('studentProfile.bed') }}</span><b>{{ profile.dormitory.bedNumber || t('studentProfile.unset') }}</b></div>
+        <div><span>{{ t('studentProfile.capacity') }}</span><b>{{ t('studentProfile.people', { count: profile.dormitory.capacity }) }}</b></div>
+        <div><span>{{ t('studentProfile.occupants') }}</span><b>{{ t('studentProfile.people', { count: profile.dormitory.occupantCount }) }}</b></div>
       </template>
     </section>
 
     <el-form :model="form" label-position="top" class="profile-form" :disabled="!editing">
       <article class="profile-card">
-        <header><span>01</span><div><h3>身份与背景</h3><p>除学号和姓名外，可直接维护常用身份信息。</p></div></header>
+        <header><span>01</span><div><h3>{{ t('studentProfile.identity') }}</h3><p>{{ t('studentProfile.identityHint') }}</p></div></header>
         <div class="form-grid">
-          <el-form-item label="英文姓名"><el-input v-model="form.englishName" maxlength="100" /></el-form-item>
-          <el-form-item label="性别"><el-select v-model="form.gender"><el-option v-for="(label, value) in genderLabels" :key="value" :label="label" :value="value" /></el-select></el-form-item>
-          <el-form-item label="出生日期"><el-date-picker v-model="form.dateOfBirth" value-format="YYYY-MM-DD" /></el-form-item>
-          <el-form-item label="证件号码"><el-input v-model="form.idCardNumber" maxlength="30" /></el-form-item>
-          <el-form-item label="国籍"><el-select v-model="form.nationality" filterable placeholder="请选择国籍"><el-option v-for="option in nationalityOptions" :key="option" :label="option" :value="option" /></el-select></el-form-item>
-          <el-form-item label="民族"><el-select v-model="form.ethnicity" filterable clearable :disabled="!editing || !isChinese()" placeholder="请选择民族"><el-option v-for="option in ethnicityOptions" :key="option" :label="option" :value="option" /></el-select></el-form-item>
-          <el-form-item label="政治面貌"><el-select v-model="form.politicalStatus" filterable clearable :disabled="!editing || !isChinese()" placeholder="请选择政治面貌"><el-option v-for="option in politicalStatusOptions" :key="option" :label="option" :value="option" /></el-select></el-form-item>
-          <el-form-item label="籍贯" class="span-2"><NativePlaceCascader v-model="form.nativePlace" :disabled="!editing || !isChinese()" /></el-form-item>
+          <el-form-item :label="t('studentProfile.englishName')"><el-input v-model="form.englishName" maxlength="100" /></el-form-item>
+          <el-form-item :label="t('studentProfile.gender')"><el-select v-model="form.gender"><el-option v-for="value in ['Unknown', 'Male', 'Female']" :key="value" :label="genderLabel(value)" :value="value" /></el-select></el-form-item>
+          <el-form-item :label="t('studentProfile.birthDate')"><el-date-picker v-model="form.dateOfBirth" value-format="YYYY-MM-DD" /></el-form-item>
+          <el-form-item :label="t('studentProfile.idNumber')"><el-input v-model="form.idCardNumber" maxlength="30" /></el-form-item>
+          <el-form-item :label="t('studentProfile.nationality')"><el-select v-model="form.nationality" filterable :placeholder="t('studentProfile.selectNationality')"><el-option v-for="option in nationalityOptions" :key="option" :label="option" :value="option" /></el-select></el-form-item>
+          <el-form-item :label="t('studentProfile.ethnicity')"><el-select v-model="form.ethnicity" filterable clearable :disabled="!editing || !isChinese()" :placeholder="t('studentProfile.selectEthnicity')"><el-option v-for="option in ethnicityOptions" :key="option" :label="option" :value="option" /></el-select></el-form-item>
+          <el-form-item :label="t('studentProfile.politicalStatus')"><el-select v-model="form.politicalStatus" filterable clearable :disabled="!editing || !isChinese()" :placeholder="t('studentProfile.selectPoliticalStatus')"><el-option v-for="option in politicalStatusOptions" :key="option" :label="option" :value="option" /></el-select></el-form-item>
+          <el-form-item :label="t('studentProfile.nativePlace')" class="span-2"><NativePlaceCascader v-model="form.nativePlace" :disabled="!editing || !isChinese()" /></el-form-item>
         </div>
       </article>
 
       <article class="profile-card">
-        <header><span>02</span><div><h3>联系方式与地址</h3><p>任课教师仅能看到本区的电话、邮箱和微信。</p></div></header>
+        <header><span>02</span><div><h3>{{ t('studentProfile.contact') }}</h3><p>{{ t('studentProfile.contactHint') }}</p></div></header>
         <div class="form-grid">
-          <el-form-item label="联系电话"><el-input v-model="form.phone" maxlength="30" /></el-form-item>
-          <el-form-item label="电子邮箱"><el-input v-model="form.email" maxlength="100" /></el-form-item>
-          <el-form-item label="微信"><el-input v-model="form.weChat" maxlength="60" /></el-form-item>
+          <el-form-item :label="t('studentProfile.phone')"><el-input v-model="form.phone" maxlength="30" /></el-form-item>
+          <el-form-item :label="t('studentProfile.email')"><el-input v-model="form.email" maxlength="100" /></el-form-item>
+          <el-form-item :label="t('studentProfile.weChat')"><el-input v-model="form.weChat" maxlength="60" /></el-form-item>
           <el-form-item label="QQ"><el-input v-model="form.qq" maxlength="30" /></el-form-item>
-          <el-form-item label="邮政编码"><ChinesePostalCodeInput v-model="form.postalCode" v-model:native-place="form.nativePlace" :linked="isChinese()" :disabled="!editing" /></el-form-item>
-          <el-form-item label="户籍地址" class="span-2"><el-input v-model="form.householdAddress" maxlength="300" /></el-form-item>
-          <el-form-item label="现居住地址" class="span-2"><el-input v-model="form.currentAddress" maxlength="300" /></el-form-item>
+          <el-form-item :label="t('studentProfile.postalCode')"><ChinesePostalCodeInput v-model="form.postalCode" v-model:native-place="form.nativePlace" :linked="isChinese()" :disabled="!editing" /></el-form-item>
+          <el-form-item :label="t('studentProfile.householdAddress')" class="span-2"><el-input v-model="form.householdAddress" maxlength="300" /></el-form-item>
+          <el-form-item :label="t('studentProfile.currentAddress')" class="span-2"><el-input v-model="form.currentAddress" maxlength="300" /></el-form-item>
         </div>
       </article>
 
       <article class="profile-card attention-card">
-        <header><span>03</span><div><h3>紧急联系与特殊标记</h3><p>本区内容会向任课教师展示，请填写真实且必要的信息。</p></div></header>
+        <header><span>03</span><div><h3>{{ t('studentProfile.emergency') }}</h3><p>{{ t('studentProfile.emergencyHint') }}</p></div></header>
         <div class="form-grid">
-          <el-form-item label="紧急联系人"><el-input v-model="form.emergencyContactName" maxlength="50" /></el-form-item>
-          <el-form-item label="与本人关系"><el-input v-model="form.emergencyContactRelationship" maxlength="30" /></el-form-item>
-          <el-form-item label="紧急联系电话"><el-input v-model="form.emergencyContactPhone" maxlength="30" /></el-form-item>
-          <el-form-item label="特殊标记">
-            <el-select v-model="form.specialTags" multiple filterable :disabled="!editing" placeholder="请选择需要关注的情况">
-              <el-option v-for="tag in specialTagOptions" :key="tag" :label="tag" :value="tag" />
+          <el-form-item :label="t('studentProfile.emergencyContact')"><el-input v-model="form.emergencyContactName" maxlength="50" /></el-form-item>
+          <el-form-item :label="t('studentProfile.relationship')"><el-input v-model="form.emergencyContactRelationship" maxlength="30" /></el-form-item>
+          <el-form-item :label="t('studentProfile.emergencyPhone')"><el-input v-model="form.emergencyContactPhone" maxlength="30" /></el-form-item>
+          <el-form-item :label="t('studentProfile.specialTag')">
+            <el-select v-model="form.specialTags" multiple filterable :disabled="!editing" :placeholder="t('studentProfile.selectSpecialTag')">
+              <el-option v-for="tag in specialTagOptions" :key="tag" :label="specialTagLabel(tag)" :value="tag" />
             </el-select>
           </el-form-item>
-          <el-form-item label="特殊情况说明" class="span-2"><el-input v-model="form.specialNeeds" type="textarea" :rows="4" maxlength="1000" show-word-limit placeholder="例如学习支持、健康与安全方面需教师留意的事项" /></el-form-item>
-          <el-form-item label="个人简介" class="span-2"><el-input v-model="form.biography" type="textarea" :rows="4" maxlength="1000" show-word-limit /></el-form-item>
+          <el-form-item :label="t('studentProfile.specialNeeds')" class="span-2"><el-input v-model="form.specialNeeds" type="textarea" :rows="4" maxlength="1000" show-word-limit :placeholder="t('studentProfile.specialNeedsPlaceholder')" /></el-form-item>
+          <el-form-item :label="t('studentProfile.biography')" class="span-2"><el-input v-model="form.biography" type="textarea" :rows="4" maxlength="1000" show-word-limit /></el-form-item>
         </div>
       </article>
     </el-form>
