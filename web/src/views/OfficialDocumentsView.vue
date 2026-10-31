@@ -66,15 +66,15 @@ const issueForm = reactive<{ studentId: string; type: DocumentType; purpose: str
   purpose: '',
 })
 
-const typeLabels: Record<DocumentType, string> = {
-  Transcript: '官方电子成绩单',
-  StudentStatusCertificate: '学籍状态证明',
-}
-const statusLabels: Record<DocumentStatus, string> = {
-  Valid: '有效',
-  Invalidated: '已失效',
-  Superseded: '已重签',
-}
+const typeLabels = computed<Record<DocumentType, string>>(() => ({
+  Transcript: t('officialDocuments.transcript'),
+  StudentStatusCertificate: t('officialDocuments.certificate'),
+}))
+const statusLabels = computed<Record<DocumentStatus, string>>(() => ({
+  Valid: t('officialDocuments.valid'),
+  Invalidated: t('officialDocuments.invalidated'),
+  Superseded: t('officialDocuments.superseded'),
+}))
 
 async function load(resetPage = false) {
   if (resetPage) page.value = 1
@@ -118,7 +118,7 @@ async function openIssue() {
 
 async function issue() {
   if (isManager.value && !issueForm.studentId) {
-    ElMessage.warning('请选择学生。')
+    ElMessage.warning(t('officialDocuments.selectStudent'))
     return
   }
   issuing.value = true
@@ -132,10 +132,10 @@ async function issue() {
     issueDialog.value = false
     ElMessage.success(
       response.data?.reused
-        ? '已为你保留刚申请的同类有效凭证。'
+        ? t('officialDocuments.reused')
         : isManager.value
-          ? '官方凭证已签发。'
-          : '电子凭证已生成，可在列表中下载。',
+          ? t('officialDocuments.issued')
+          : t('officialDocuments.generated'),
     )
     await load()
   } catch (error) {
@@ -166,12 +166,12 @@ async function download(row: OfficialDocumentRow) {
 async function invalidate(row: OfficialDocumentRow) {
   try {
     const { value } = await ElMessageBox.prompt(
-      '失效后学生不能再下载，但已下载文件仍可扫码看到“已失效”。请输入原因。',
-      '确认失效',
-      { inputPattern: /^.{2,500}$/, inputErrorMessage: '原因需为 2-500 个字符', confirmButtonText: '确认失效' },
+      t('officialDocuments.invalidatePrompt'),
+      t('officialDocuments.confirmInvalidate'),
+      { inputPattern: /^.{2,500}$/, inputErrorMessage: t('officialDocuments.reasonLength'), confirmButtonText: t('officialDocuments.confirmInvalidate') },
     )
     await http.post(`/official-documents/${row.id}/invalidate`, { reason: value })
-    ElMessage.success('凭证已失效。')
+    ElMessage.success(t('officialDocuments.invalidateSuccess'))
     await load()
   } catch (error: any) {
     if (error === 'cancel' || error === 'close') return
@@ -182,12 +182,12 @@ async function invalidate(row: OfficialDocumentRow) {
 async function reissue(row: OfficialDocumentRow) {
   try {
     const { value } = await ElMessageBox.prompt(
-      '系统会冻结原凭证并按当前正式数据生成新编号和新二维码。请输入重签原因。',
-      '重签凭证',
-      { inputPattern: /^.{2,500}$/, inputErrorMessage: '原因需为 2-500 个字符', confirmButtonText: '确认重签' },
+      t('officialDocuments.reissuePrompt'),
+      t('officialDocuments.reissueTitle'),
+      { inputPattern: /^.{2,500}$/, inputErrorMessage: t('officialDocuments.reasonLength'), confirmButtonText: t('officialDocuments.confirmReissue') },
     )
     await http.post(`/official-documents/${row.id}/reissue`, { reason: value })
-    ElMessage.success('新凭证已签发，原凭证已标记为被替代。')
+    ElMessage.success(t('officialDocuments.reissueSuccess'))
     await load()
   } catch (error: any) {
     if (error === 'cancel' || error === 'close') return
@@ -235,30 +235,30 @@ onMounted(load)
     <header class="document-hero">
       <div>
         <span>OFFICIAL DOCUMENT SERVICE</span>
-        <h2>{{ isManager ? '官方凭证签发中心' : '电子成绩单与证明' }}</h2>
-        <p>{{ isManager ? '服务端固化签发快照和 PDF，凭证编号唯一，二维码可公开验真。' : '在线申请后即时生成，可下载 PDF，并通过二维码公开验真。' }}</p>
+        <h2>{{ isManager ? t('officialDocuments.managerTitle') : t('officialDocuments.studentTitle') }}</h2>
+        <p>{{ isManager ? t('officialDocuments.managerDescription') : t('officialDocuments.studentDescription') }}</p>
       </div>
       <el-button type="primary" :icon="Plus" @click="openIssue">
-        {{ isManager ? '签发新凭证' : '申请电子凭证' }}
+        {{ isManager ? t('officialDocuments.issueNew') : t('officialDocuments.request') }}
       </el-button>
     </header>
 
     <section class="trust-strip">
-      <div><b>唯一编号</b><span>每次签发独立编号</span></div>
-      <div><b>二维码验真</b><span>实时显示有效状态</span></div>
-      <div><b>下载留痕</b><span>时间、账号与来源可追溯</span></div>
-      <div><b>失效与重签</b><span>旧凭证保留完整链路</span></div>
+      <div><b>{{ t('officialDocuments.uniqueNumber') }}</b><span>{{ t('officialDocuments.uniqueHint') }}</span></div>
+      <div><b>{{ t('officialDocuments.qr') }}</b><span>{{ t('officialDocuments.qrHint') }}</span></div>
+      <div><b>{{ t('officialDocuments.downloadTracking') }}</b><span>{{ t('officialDocuments.downloadHint') }}</span></div>
+      <div><b>{{ t('officialDocuments.lifecycle') }}</b><span>{{ t('officialDocuments.lifecycleHint') }}</span></div>
     </section>
 
     <section class="document-toolbar">
-      <el-select v-model="filters.type" clearable placeholder="全部凭证类型" @change="load(true)">
+      <el-select v-model="filters.type" clearable :placeholder="t('officialDocuments.allTypes')" @change="load(true)">
         <el-option v-for="(label, value) in typeLabels" :key="value" :label="label" :value="value" />
       </el-select>
       <el-select v-model="filters.status" clearable :placeholder="t('businessLabels.allStatus')" @change="load(true)">
         <el-option v-for="(label, value) in statusLabels" :key="value" :label="label" :value="value" />
       </el-select>
       <el-button :icon="Refresh" @click="() => load()">{{ t('businessLabels.refresh') }}</el-button>
-      <span>共 {{ total }} 份凭证</span>
+      <span>{{ t('officialDocuments.total', { count: total }) }}</span>
     </section>
 
     <section class="document-list" v-loading="loading">
@@ -280,26 +280,26 @@ onMounted(load)
             <span>{{ row.studentNumber }} · {{ row.collegeName }}</span>
           </p>
           <p class="document-meta">
-            签发于 {{ formatTime(row.issuedAt) }} · {{ row.issuedByName }}
-            <template v-if="row.purpose"> · 用途：{{ row.purpose }}</template>
+            {{ t('officialDocuments.issuedBy', { date: formatTime(row.issuedAt), name: row.issuedByName }) }}
+            <template v-if="row.purpose"> · {{ t('officialDocuments.purposeValue', { purpose: row.purpose }) }}</template>
           </p>
           <el-alert
             v-if="row.status !== 'Valid'"
-            :title="`${statusLabels[row.status]}：${row.invalidationReason || '未填写原因'}`"
+            :title="t('officialDocuments.statusReason', { status: statusLabels[row.status], reason: row.invalidationReason || t('officialDocuments.missingReason') })"
             type="warning"
             :closable="false"
           />
         </div>
         <div class="document-actions">
-          <el-button v-if="row.status === 'Valid'" type="primary" :icon="Download" @click="download(row)">下载 PDF</el-button>
-          <el-button v-if="isManager" :icon="Search" @click="showHistory(row)">下载记录（{{ row.downloadCount }}）</el-button>
-          <el-button v-if="isManager && row.status === 'Valid'" type="danger" plain @click="invalidate(row)">设为失效</el-button>
-          <el-button v-if="isManager && row.status !== 'Superseded'" type="warning" plain @click="reissue(row)">重签</el-button>
+          <el-button v-if="row.status === 'Valid'" type="primary" :icon="Download" @click="download(row)">{{ t('officialDocuments.downloadPdf') }}</el-button>
+          <el-button v-if="isManager" :icon="Search" @click="showHistory(row)">{{ t('officialDocuments.downloadCount', { count: row.downloadCount }) }}</el-button>
+          <el-button v-if="isManager && row.status === 'Valid'" type="danger" plain @click="invalidate(row)">{{ t('officialDocuments.invalidate') }}</el-button>
+          <el-button v-if="isManager && row.status !== 'Superseded'" type="warning" plain @click="reissue(row)">{{ t('officialDocuments.reissue') }}</el-button>
         </div>
       </article>
       <el-empty
         v-if="!documents.length"
-        :description="isManager ? '暂无符合条件的官方凭证' : '暂无电子凭证，可点击上方按钮在线申请'"
+        :description="isManager ? t('officialDocuments.emptyManager') : t('officialDocuments.emptyStudent')"
       />
       <el-pagination
         v-if="total > pageSize"
@@ -312,22 +312,22 @@ onMounted(load)
       />
     </section>
 
-    <el-dialog v-model="issueDialog" :title="isManager ? '签发官方凭证' : '申请电子凭证'" width="620px">
+    <el-dialog v-model="issueDialog" :title="isManager ? t('officialDocuments.issueTitle') : t('officialDocuments.request')" width="620px">
       <el-alert
         :title="isManager
-          ? '签发后将固化当前正式数据；后续数据修改不会悄悄改变已签发文件。'
-          : '系统将按你的学籍档案即时生成；成绩单仅包含已正式发布的成绩，5 分钟内重复申请同类型、同用途凭证将复用已有文件。'"
+          ? t('officialDocuments.managerNotice')
+          : t('officialDocuments.studentNotice')"
         type="info"
         :closable="false"
       />
       <el-form label-position="top" class="issue-form">
-        <el-form-item v-if="isManager" label="学生" required>
+        <el-form-item v-if="isManager" :label="t('officialDocuments.student')" required>
           <el-select
             v-model="issueForm.studentId"
             filterable
             remote
             :remote-method="loadStudents"
-            placeholder="按姓名或学号搜索"
+            :placeholder="t('officialDocuments.searchStudent')"
             style="width: 100%"
           >
             <el-option
@@ -349,28 +349,28 @@ onMounted(load)
             <el-radio-button value="StudentStatusCertificate">{{ t('documentVerify.types.StudentStatusCertificate') }}</el-radio-button>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="用途（可选）">
-          <el-input v-model="issueForm.purpose" maxlength="200" show-word-limit placeholder="例如：升学申请、实习材料" />
+        <el-form-item :label="t('officialDocuments.purpose')">
+          <el-input v-model="issueForm.purpose" maxlength="200" show-word-limit :placeholder="t('officialDocuments.purposeHint')" />
         </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="issueDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" :loading="issuing" @click="issue">
-          {{ isManager ? '确认签发' : '提交申请' }}
+          {{ isManager ? t('officialDocuments.confirmIssue') : t('officialDocuments.submitRequest') }}
         </el-button>
       </template>
     </el-dialog>
 
-    <el-drawer v-model="historyDrawer" title="凭证下载记录" size="560px">
+    <el-drawer v-model="historyDrawer" :title="t('officialDocuments.history')" size="560px">
       <p class="drawer-number">{{ selectedDocument?.documentNumber }}</p>
       <el-table :data="downloadHistory" v-loading="historyLoading">
-        <el-table-column label="下载人" prop="downloadedByName" min-width="110" />
-        <el-table-column label="下载时间" min-width="165">
+        <el-table-column :label="t('officialDocuments.downloadedBy')" prop="downloadedByName" min-width="110" />
+        <el-table-column :label="t('officialDocuments.downloadTime')" min-width="165">
           <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
         </el-table-column>
-        <el-table-column label="来源 IP" prop="ipAddress" min-width="130" />
+        <el-table-column :label="t('officialDocuments.sourceIp')" prop="ipAddress" min-width="130" />
       </el-table>
-      <el-empty v-if="!historyLoading && !downloadHistory.length" description="尚无下载记录" />
+      <el-empty v-if="!historyLoading && !downloadHistory.length" :description="t('officialDocuments.emptyHistory')" />
       <el-pagination
         v-if="historyTotal > historyPageSize"
         v-model:current-page="historyPage"

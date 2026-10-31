@@ -16,7 +16,7 @@ const missing = [...reference].filter((key) => !candidate.has(key))
 const extra = [...candidate].filter((key) => !reference.has(key))
 
 // Fully migrated pages must not silently reintroduce hardcoded Chinese UI copy.
-const completedViews = ['CoursesView.vue', 'OtherExamsView.vue', 'BaseDataView.vue']
+const completedViews = ['CoursesView.vue', 'OtherExamsView.vue', 'BaseDataView.vue', 'OfficialDocumentsView.vue']
 const hardcoded = completedViews.filter((name) => {
   const file = fileURLToPath(new URL(`../src/views/${name}`, import.meta.url))
   let source = readFileSync(file, 'utf8')
