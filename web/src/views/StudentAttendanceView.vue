@@ -128,7 +128,7 @@ async function loadScannedActivity(token: string) {
   } catch (error: any) {
     scannedActivity.value = null
     if (error?.response?.status === 404) {
-      ElMessage.error('签到码无效，或你不在本次课程名单中。')
+      ElMessage.error(t('attendanceBatch.k19'))
     } else {
       ElMessage.error(apiErrorMessage(error))
     }
@@ -180,7 +180,7 @@ async function scanCheckInCode() {
     })
     const token = extractCheckInToken(result.ScanResult)
     if (!token) {
-      ElMessage.warning('这不是有效的课堂签到二维码。')
+      ElMessage.warning(t('attendanceBatch.k20'))
       return
     }
     await router.replace({ path: route.path, query: { token } })
@@ -188,7 +188,7 @@ async function scanCheckInCode() {
   } catch (error: any) {
     const message = String(error?.message ?? error ?? '')
     if (!/cancel/i.test(message)) {
-      ElMessage.error('无法启动扫码，请在系统设置中允许本应用使用相机。')
+      ElMessage.error(t('attendanceBatch.k21'))
     }
   } finally {
     nativeScanLoading.value = false
@@ -303,14 +303,14 @@ function openAppeal(record: any) {
 }
 
 async function submitAppeal() {
-  if (!appealReason.value.trim()) { ElMessage.warning('请填写申诉原因'); return }
+  if (!appealReason.value.trim()) { ElMessage.warning(t('attendanceBatch.k22')); return }
   try {
     await http.post('/attendance/records/appeal', {
       attendanceSheetId: appealTarget.value.attendanceSheetId,
       reason: appealReason.value,
     })
     appealDialog.value = false
-    ElMessage.success('申诉已提交')
+    ElMessage.success(t('attendanceBatch.k23'))
     await load()
   } catch (e) { ElMessage.error(apiErrorMessage(e)) }
 }
@@ -352,8 +352,8 @@ onUnmounted(() => {
     <section class="page-intro">
       <div>
         <span class="section-kicker">ATTENDANCE RECORD</span>
-        <h2>我的考勤</h2>
-        <p>完成课堂扫码或定位签到，并查看已提交的考勤记录。</p>
+        <h2>{{ t('attendanceBatch.k0') }}</h2>
+        <p>{{ t('attendanceBatch.k1') }}</p>
       </div>
       <div class="intro-actions">
         <el-button
@@ -362,7 +362,7 @@ onUnmounted(() => {
           :icon="Camera"
           :loading="nativeScanLoading"
           @click="scanCheckInCode"
-        >扫码签到</el-button>
+        >{{ t('attendanceBatch.k2') }}</el-button>
         <el-button :icon="Refresh" @click="load">{{ t('businessLabels.refresh') }}</el-button>
       </div>
     </section>
@@ -375,9 +375,9 @@ onUnmounted(() => {
       <header>
         <div>
           <span>LIVE CHECK-IN</span>
-          <strong>待签到</strong>
+          <strong>{{ t('attendanceBatch.k3') }}</strong>
         </div>
-        <small>签到由服务器校验课程名单、有效时间和位置范围</small>
+        <small>{{ t('attendanceBatch.k4') }}</small>
       </header>
 
       <article v-if="scannedActivity" class="scan-ticket">
@@ -393,7 +393,7 @@ onUnmounted(() => {
           <small v-if="scannedActivity.checkInAt">
             已于 {{ formatServerTime(scannedActivity.checkInAt) }} 签到
           </small>
-          <small v-else>请确认课程信息后完成签到</small>
+          <small v-else>{{ t('attendanceBatch.k5') }}</small>
         </div>
         <el-button
           type="primary"
@@ -417,7 +417,7 @@ onUnmounted(() => {
             <small v-if="activity.checkInAt">
               已于 {{ formatServerTime(activity.checkInAt) }} 签到
             </small>
-            <small v-else>将获取一次当前位置用于本次签到</small>
+            <small v-else>{{ t('attendanceBatch.k6') }}</small>
           </div>
           <el-button
             type="primary"
@@ -432,8 +432,8 @@ onUnmounted(() => {
 
     <section class="record-head">
       <div>
-        <strong>课程考勤档案</strong>
-        <span>按课程汇总出勤率，仅统计教师已经提交的考勤结果</span>
+        <strong>{{ t('attendanceBatch.k7') }}</strong>
+        <span>{{ t('attendanceBatch.k8') }}</span>
       </div>
       <span>{{ courseGroups.length }} 门课程 · {{ records.length }} 次点名</span>
     </section>
@@ -447,19 +447,19 @@ onUnmounted(() => {
             <small>{{ course.teacherNames.join('、') || '任课教师未登记' }}</small>
           </div>
           <div class="course-rate" :class="rateTone(course.attendanceRate)">
-            <span>课程出勤率</span>
+            <span>{{ t('attendanceBatch.k9') }}</span>
             <strong>{{ formatRate(course.attendanceRate) }}</strong>
             <small>{{ course.attendedCount }} / {{ course.requiredCount }} 次到课</small>
           </div>
         </header>
 
         <div class="course-summary">
-          <div><b>{{ course.records.length }}</b><span>点名次数</span></div>
+          <div><b>{{ course.records.length }}</b><span>{{ t('attendanceBatch.k10') }}</span></div>
           <div class="present"><b>{{ course.presentCount }}</b><span>{{ t('businessLabels.present') }}</span></div>
           <div class="late"><b>{{ course.lateCount }}</b><span>{{ t('businessLabels.late') }}</span></div>
           <div class="absent"><b>{{ course.absentCount }}</b><span>{{ t('businessLabels.absent') }}</span></div>
           <div><b>{{ course.leaveCount }}</b><span>{{ t('businessLabels.leave') }}</span></div>
-          <div><b>{{ course.excusedCount }}</b><span>免修</span></div>
+          <div><b>{{ course.excusedCount }}</b><span>{{ t('attendanceBatch.k11') }}</span></div>
         </div>
 
         <div class="session-list">
@@ -475,7 +475,7 @@ onUnmounted(() => {
             <div class="session-info">
               <strong>{{ r.sheetName }}</strong>
               <span v-if="r.notes">{{ r.notes }}</span>
-              <span v-else>本次点名没有备注</span>
+              <span v-else>{{ t('attendanceBatch.k12') }}</span>
             </div>
             <div class="session-result">
               <el-tag :type="statusColors[r.status]" size="small">
@@ -500,22 +500,22 @@ onUnmounted(() => {
               plain
               :icon="Warning"
               @click="openAppeal(r)"
-            >申诉</el-button>
+            >{{ t('attendanceBatch.k13') }}</el-button>
           </div>
         </div>
       </article>
-      <el-empty v-if="!courseGroups.length" description="还没有已提交的课程考勤记录" />
+      <el-empty v-if="!courseGroups.length" :description="t('attendanceBatch.k14')" />
     </section>
 
-    <el-dialog v-model="appealDialog" title="考勤申诉" width="500px">
+    <el-dialog v-model="appealDialog" :title="t('attendanceBatch.k15')" width="500px">
       <el-form label-position="top">
-        <el-form-item label="申诉原因" required>
-          <el-input v-model="appealReason" type="textarea" :rows="4" maxlength="500" show-word-limit placeholder="请说明您对该考勤记录的异议原因" />
+        <el-form-item :label="t('attendanceBatch.k16')" required>
+          <el-input v-model="appealReason" type="textarea" :rows="4" maxlength="500" show-word-limit :placeholder="t('attendanceBatch.k17')" />
         </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="appealDialog = false">{{ t('businessLabels.cancel') }}</el-button>
-        <el-button type="primary" @click="submitAppeal">提交申诉</el-button>
+        <el-button type="primary" @click="submitAppeal">{{ t('attendanceBatch.k18') }}</el-button>
       </template>
     </el-dialog>
   </div>

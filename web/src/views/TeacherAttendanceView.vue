@@ -316,12 +316,12 @@ function applyTeacherLocation(position: {
   createForm.value.targetLatitude = Number(position.coords.latitude.toFixed(7))
   createForm.value.targetLongitude = Number(position.coords.longitude.toFixed(7))
   createForm.value.locationAccuracyMeters = Math.round(position.coords.accuracy)
-  ElMessage.success('已获取教师手机当前位置')
+  ElMessage.success(t('attendanceBatch.k58'))
 }
 
 async function createSheet() {
   if (!createForm.value.name.trim()) {
-    ElMessage.warning('请填写考勤表名称。')
+    ElMessage.warning(t('attendanceBatch.k59'))
     return
   }
   if (createForm.value.checkInMethod === 'Location' &&
@@ -494,7 +494,7 @@ async function saveRecords() {
         notes: record.notes,
       })),
     })
-    ElMessage.success('考勤记录已保存')
+    ElMessage.success(t('attendanceBatch.k60'))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   }
@@ -503,7 +503,7 @@ async function saveRecords() {
 async function submitSheet() {
   try {
     await http.post(`/attendance/sheets/${sheetDetail.value.sheet.id}/submit`)
-    ElMessage.success('考勤表已提交')
+    ElMessage.success(t('attendanceBatch.k61'))
     await selectTask(selectedTask.value)
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -516,7 +516,7 @@ async function removeSheet(sheet: any) {
       type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消',
     })
     await http.delete(`/attendance/sheets/${sheet.id}`)
-    ElMessage.success('考勤表已删除')
+    ElMessage.success(t('attendanceBatch.k62'))
     await selectTask(selectedTask.value)
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
@@ -740,7 +740,7 @@ onUnmounted(() => {
       <div>
         <span class="section-kicker">ATTENDANCE</span>
         <h2>{{ t('dashboard.admin.actions.attendance.label') }}</h2>
-        <p>完成课堂点名，并持续查看本课程每位学生的出勤表现。</p>
+        <p>{{ t('attendanceBatch.k24') }}</p>
       </div>
       <el-button :icon="Refresh" @click="() => loadTasks()">{{ t('businessLabels.refresh') }}</el-button>
     </section>
@@ -749,7 +749,7 @@ onUnmounted(() => {
       <el-input
         v-model="taskKeyword"
         clearable
-        placeholder="课程、任务号或教学班"
+        :placeholder="t('attendanceBatch.k25')"
         @keyup.enter="loadTasks(true)"
         @clear="loadTasks(true)"
       />
@@ -759,7 +759,7 @@ onUnmounted(() => {
       <el-input
         v-model="taskClassKeyword"
         clearable
-        placeholder="行政班、专业或班级代码"
+        :placeholder="t('attendanceBatch.k26')"
         @keyup.enter="loadTasks(true)"
         @clear="loadTasks(true)"
       />
@@ -767,8 +767,8 @@ onUnmounted(() => {
       <el-button :icon="Refresh" @click="resetTaskFilters">{{ t('businessLabels.reset') }}</el-button>
       <span>共 {{ taskTotal }} 个教学班</span>
       <el-radio-group v-model="activeMode" class="mode-switch" size="small">
-        <el-radio-button value="rollcall">点名记录</el-radio-button>
-        <el-radio-button value="statistics">课程统计</el-radio-button>
+        <el-radio-button value="rollcall">{{ t('attendanceBatch.k27') }}</el-radio-button>
+        <el-radio-button value="statistics">{{ t('attendanceBatch.k28') }}</el-radio-button>
       </el-radio-group>
     </section>
 
@@ -789,7 +789,7 @@ onUnmounted(() => {
           <b>{{ task.courseName }}</b>
           <small>{{ task.termName }} · {{ task.studentCount }} 名学生 · {{ task.sheetCount }} 张考勤表{{ task.status === 'Closed' ? ' · 已归档' : '' }}</small>
         </button>
-        <el-empty v-if="!tasks.length" description="没有可点名的教学班" />
+        <el-empty v-if="!tasks.length" :description="t('attendanceBatch.k29')" />
         <el-pagination
           v-if="taskTotal > taskPageSize"
           small
@@ -813,24 +813,24 @@ onUnmounted(() => {
                 <strong>{{ selectedTask.courseName }}</strong>
                 <span>{{ selectedTask.taskNumber }} · {{ selectedTask.studentCount }} 名学生</span>
               </div>
-              <el-button type="primary" :icon="Plus" :disabled="selectedTask.status !== 'Published'" @click="openCreate">新建考勤表</el-button>
+              <el-button type="primary" :icon="Plus" :disabled="selectedTask.status !== 'Published'" @click="openCreate">{{ t('attendanceBatch.k30') }}</el-button>
             </header>
             <div class="attendance-sheet-filters">
               <el-input
                 v-model="sheetKeyword"
                 clearable
-                placeholder="考勤表名称或备注"
+                :placeholder="t('attendanceBatch.k31')"
                 @keyup.enter="loadSheets(true)"
                 @clear="loadSheets(true)"
               />
               <el-select v-model="sheetStatus" clearable :placeholder="t('businessLabels.allStatus')" @change="loadSheets(true)">
                 <el-option :label="t('businessLabels.draft')" value="Draft" />
-                <el-option label="已提交" value="Submitted" />
+                <el-option :label="t('attendanceBatch.k32')" value="Submitted" />
               </el-select>
               <el-select v-model="sheetMethod" clearable :placeholder="t('otherExams.allMetrics')" @change="loadSheets(true)">
-                <el-option label="教师点名" value="Manual" />
-                <el-option label="扫码签到" value="QrCode" />
-                <el-option label="定位签到" value="Location" />
+                <el-option :label="t('attendanceBatch.k33')" value="Manual" />
+                <el-option :label="t('attendanceBatch.k2')" value="QrCode" />
+                <el-option :label="t('attendanceBatch.k34')" value="Location" />
               </el-select>
               <el-button :icon="Search" @click="loadSheets(true)">{{ t('businessLabels.filter') }}</el-button>
               <el-button :icon="Refresh" @click="resetSheetFilters">{{ t('businessLabels.reset') }}</el-button>
@@ -872,7 +872,7 @@ onUnmounted(() => {
                   @click.stop="removeSheet(sheet)"
                 >{{ t('businessLabels.delete') }}</el-button>
               </button>
-              <el-empty v-if="!sheets.length" description="尚未创建考勤表，点击右上方按钮新建" />
+              <el-empty v-if="!sheets.length" :description="t('attendanceBatch.k35')" />
             </div>
             <el-pagination
               v-if="sheetTotal > sheetPageSize"
@@ -904,20 +904,20 @@ onUnmounted(() => {
                 size="small"
                 :icon="Grid"
                 @click="showQrCode"
-              >显示签到码</el-button>
+              >{{ t('attendanceBatch.k36') }}</el-button>
               <el-button
                 v-if="sheetDetail.canEdit && isCheckInOpen(sheetDetail.sheet)"
                 size="small"
                 type="warning"
                 plain
                 @click="closeCheckIn"
-              >提前结束</el-button>
+              >{{ t('attendanceBatch.k37') }}</el-button>
               <el-button
                 v-if="sheetDetail.canEdit"
                 size="small"
                 :icon="Upload"
                 @click="chooseImportFile"
-              >导入 Excel</el-button>
+              >{{ t('attendanceBatch.k38') }}</el-button>
               <input
                 ref="fileInput"
                 class="visually-hidden"
@@ -971,10 +971,10 @@ onUnmounted(() => {
             </p>
           </div>
           <div v-if="sheetDetail.canEdit" class="batch-row">
-            <span>批量设置：</span>
-            <el-button size="small" @click="batchStatus('Present')">全部出勤</el-button>
-            <el-button size="small" @click="batchStatus('Absent')">全部缺勤</el-button>
-            <el-button size="small" @click="batchStatus('Late')">全部迟到</el-button>
+            <span>{{ t('attendanceBatch.k39') }}</span>
+            <el-button size="small" @click="batchStatus('Present')">{{ t('attendanceBatch.k40') }}</el-button>
+            <el-button size="small" @click="batchStatus('Absent')">{{ t('attendanceBatch.k41') }}</el-button>
+            <el-button size="small" @click="batchStatus('Late')">{{ t('attendanceBatch.k42') }}</el-button>
             <small>出勤 {{ countStatus('Present') }} · 缺勤 {{ countStatus('Absent') }} · 迟到 {{ countStatus('Late') }} · 请假 {{ countStatus('Leave') }} · 免修 {{ countStatus('Excused') }}</small>
           </div>
           <el-table :data="sheetDetail.sheet.records" class="data-table" size="small">
@@ -984,7 +984,7 @@ onUnmounted(() => {
             <el-table-column :label="t('businessLabels.name')" min-width="110">
               <template #default="{ row }">
                 <span>{{ row.name }}</span>
-                <el-tag v-if="row.isExempt" size="small" type="success" class="student-flag">免修</el-tag>
+                <el-tag v-if="row.isExempt" size="small" type="success" class="student-flag">{{ t('attendanceBatch.k11') }}</el-tag>
                 <el-tag v-if="row.isDeferred" size="small" type="warning" class="student-flag">{{ t('studentCurriculum.examStatuses.Deferred') }}</el-tag>
               </template>
             </el-table-column>
@@ -1003,7 +1003,7 @@ onUnmounted(() => {
             </el-table-column>
             <el-table-column
               v-if="isOnlineMethod(sheetDetail.sheet.checkInMethod)"
-              label="自主签到"
+              :label="t('attendanceBatch.k43')"
               min-width="250"
             >
               <template #default="{ row }">
@@ -1035,7 +1035,7 @@ onUnmounted(() => {
                     共尝试 {{ row.attemptCount }} 次，失败 {{ row.failedAttemptCount }} 次
                   </small>
                 </div>
-                <span v-else class="muted-cell">尚未签到</span>
+                <span v-else class="muted-cell">{{ t('attendanceBatch.k44') }}</span>
               </template>
             </el-table-column>
             <el-table-column :label="t('businessLabels.notes')" min-width="120">
@@ -1058,11 +1058,11 @@ onUnmounted(() => {
         class="attendance-statistics"
         v-loading="statisticsLoading"
       >
-        <el-empty v-if="!selectedTask" description="请选择一个教学班查看统计" />
+        <el-empty v-if="!selectedTask" :description="t('attendanceBatch.k45')" />
         <template v-else-if="statistics">
           <header class="statistics-head">
             <div>
-              <span>课程出勤档案</span>
+              <span>{{ t('attendanceBatch.k46') }}</span>
               <strong>{{ statistics.course.courseName }}</strong>
               <small>{{ statistics.course.courseCode }} · {{ statistics.course.taskNumber }} · {{ statistics.course.termName }}</small>
             </div>
@@ -1073,17 +1073,17 @@ onUnmounted(() => {
 
           <section class="summary-ledger">
             <div class="rate-signal">
-              <span>课程总体出勤率</span>
+              <span>{{ t('attendanceBatch.k48') }}</span>
               <strong>{{ formatRate(statistics.summary.overallAttendanceRate) }}</strong>
-              <small>出勤与迟到计为到课</small>
+              <small>{{ t('attendanceBatch.k49') }}</small>
             </div>
             <div class="summary-facts">
-              <div><b>{{ statistics.summary.studentCount }}</b><span>统计学生</span></div>
-              <div><b>{{ statistics.summary.submittedSheetCount }}</b><span>已提交点名</span></div>
-              <div><b>{{ statistics.summary.perfectAttendanceCount }}</b><span>全勤学生</span></div>
-              <div><b>{{ statistics.summary.abnormalStudentCount }}</b><span>有缺勤或迟到</span></div>
+              <div><b>{{ statistics.summary.studentCount }}</b><span>{{ t('attendanceBatch.k50') }}</span></div>
+              <div><b>{{ statistics.summary.submittedSheetCount }}</b><span>{{ t('attendanceBatch.k51') }}</span></div>
+              <div><b>{{ statistics.summary.perfectAttendanceCount }}</b><span>{{ t('attendanceBatch.k52') }}</span></div>
+              <div><b>{{ statistics.summary.abnormalStudentCount }}</b><span>{{ t('attendanceBatch.k53') }}</span></div>
             </div>
-            <div class="status-rail" aria-label="考勤状态占比">
+            <div class="status-rail" :aria-label="t('attendanceBatch.k54')">
               <span
                 v-for="item in statistics.statusDistribution"
                 :key="item.status"
@@ -1092,7 +1092,7 @@ onUnmounted(() => {
                 :title="`${item.label} ${item.count} 条`"
               />
             </div>
-            <p>仅统计已提交点名；免修不计入应到次数，请假计入应到但不计到课。</p>
+            <p>{{ t('attendanceBatch.k55') }}</p>
           </section>
 
           <template v-if="statistics.summary.submittedSheetCount > 0">
@@ -1135,7 +1135,7 @@ onUnmounted(() => {
                   <el-option v-for="name in classOptions" :key="name" :label="name" :value="name" />
                 </el-select>
                 <el-select v-model="attentionFilter" clearable placeholder="全部学生">
-                  <el-option label="有缺勤或迟到" value="abnormal" />
+                  <el-option :label="t('attendanceBatch.k53')" value="abnormal" />
                   <el-option label="出勤率低于 90%" value="below90" />
                 </el-select>
               </div>
@@ -1170,7 +1170,7 @@ onUnmounted(() => {
                 </template>
               </el-table-column>
               <el-table-column prop="leaveCount" :label="t('businessLabels.leave')" width="72" sortable />
-              <el-table-column prop="excusedCount" label="免修" width="72" sortable />
+              <el-table-column prop="excusedCount" :label="t('attendanceBatch.k11')" width="72" sortable />
               <el-table-column prop="requiredCount" label="应到" width="72" sortable />
             </el-table>
           </section>

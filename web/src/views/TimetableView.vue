@@ -681,7 +681,7 @@ async function enableCalendarSubscription() {
     calendarSubscription.value = normalizeCalendarSubscription((
       await http.post('/timetables/mine/calendar-subscription')
     ).data)
-    ElMessage.success('个人教学日历订阅已启用')
+    ElMessage.success(t('attendanceBatch.k84'))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
@@ -704,7 +704,7 @@ async function rotateCalendarSubscription() {
     calendarSubscription.value = normalizeCalendarSubscription((
       await http.post('/timetables/mine/calendar-subscription/rotate')
     ).data)
-    ElMessage.success('订阅地址已重置')
+    ElMessage.success(t('attendanceBatch.k85'))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
@@ -726,7 +726,7 @@ async function disableCalendarSubscription() {
   try {
     await http.delete('/timetables/mine/calendar-subscription')
     calendarSubscription.value = { isEnabled: false }
-    ElMessage.success('个人教学日历订阅已停用')
+    ElMessage.success(t('attendanceBatch.k86'))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
@@ -750,9 +750,9 @@ async function copyCalendarUrl() {
       document.execCommand('copy')
       input.remove()
     }
-    ElMessage.success('订阅地址已复制')
+    ElMessage.success(t('attendanceBatch.k87'))
   } catch {
-    ElMessage.error('复制失败，请手动选择订阅地址。')
+    ElMessage.error(t('attendanceBatch.k88'))
   }
 }
 
@@ -827,7 +827,7 @@ onMounted(async () => {
         <p v-else>按年级、学院、专业和班级分类查询正式发布的课程与考试安排。</p>
       </div>
       <div class="timetable-filters">
-        <el-select v-model="termId" filterable placeholder="选择学期" @change="onTermChanged">
+        <el-select v-model="termId" filterable :placeholder="t('attendanceBatch.k89')" @change="onTermChanged">
           <el-option
             v-for="term in terms"
             :key="term.id"
@@ -836,7 +836,7 @@ onMounted(async () => {
             :class="academicTermOptionClass(term)"
           />
         </el-select>
-        <el-select v-if="isManager" v-model="planId" placeholder="选择课表版本">
+        <el-select v-if="isManager" v-model="planId" :placeholder="t('attendanceBatch.k90')">
           <el-option
             v-for="item in plans"
             :key="item.id"
@@ -856,9 +856,9 @@ onMounted(async () => {
     <section v-if="!isMine && !isTeacherView" class="resource-filter-panel">
       <div v-if="isManager" class="resource-type-tabs">
         <el-radio-group v-model="resourceType" @change="onResourceTypeChanged">
-          <el-radio-button value="Class">班级课表</el-radio-button>
-          <el-radio-button value="Teacher">教师课表</el-radio-button>
-          <el-radio-button value="Classroom">场地课表</el-radio-button>
+          <el-radio-button value="Class">{{ t('attendanceBatch.k91') }}</el-radio-button>
+          <el-radio-button value="Teacher">{{ t('attendanceBatch.k92') }}</el-radio-button>
+          <el-radio-button value="Classroom">{{ t('attendanceBatch.k93') }}</el-radio-button>
         </el-radio-group>
       </div>
       <div v-if="resourceType === 'Class'" class="hierarchy-filters">
@@ -884,7 +884,7 @@ onMounted(async () => {
         <el-select v-model="collegeId" clearable :placeholder="t('businessLabels.allColleges')" @change="onCollegeChanged">
           <el-option v-for="item in colleges" :key="item.id" :label="item.name" :value="item.id" />
         </el-select>
-        <el-select v-model="teacherId" filterable placeholder="选择教师">
+        <el-select v-model="teacherId" filterable :placeholder="t('attendanceBatch.k94')">
           <el-option
             v-for="item in filteredTeachers"
             :key="item.id"
@@ -897,7 +897,7 @@ onMounted(async () => {
         <el-select v-model="campusId" clearable :placeholder="t('freeClassrooms.allCampuses')" @change="onCampusChanged">
           <el-option v-for="item in campuses" :key="item.id" :label="item.name" :value="item.id" />
         </el-select>
-        <el-select v-model="buildingId" clearable placeholder="全部教学楼" @change="onBuildingChanged">
+        <el-select v-model="buildingId" clearable :placeholder="t('attendanceBatch.k95')" @change="onBuildingChanged">
           <el-option v-for="item in filteredBuildings" :key="item.id" :label="item.name" :value="item.id" />
         </el-select>
         <el-select v-model="classroomId" filterable :placeholder="t('repairManagement.selectClassroom')">
@@ -916,8 +916,8 @@ onMounted(async () => {
       </small>
       <div v-if="isManager" class="batch-export-panel">
         <div class="batch-export-heading">
-          <strong>批量导出</strong>
-          <span>按当前筛选结果多选，最多 100 项</span>
+          <strong>{{ t('attendanceBatch.k96') }}</strong>
+          <span>{{ t('attendanceBatch.k97') }}</span>
         </div>
         <el-select
           v-model="batchResourceIds"
@@ -926,7 +926,7 @@ onMounted(async () => {
           clearable
           collapse-tags
           collapse-tags-tooltip
-          placeholder="选择要批量导出的课表"
+          :placeholder="t('attendanceBatch.k98')"
         >
           <el-option
             v-for="item in batchResources"
@@ -936,8 +936,8 @@ onMounted(async () => {
           />
         </el-select>
         <div class="batch-export-actions">
-          <el-button size="small" @click="selectFilteredResources">全选筛选结果</el-button>
-          <el-button size="small" :disabled="!batchResourceIds.length" @click="batchResourceIds = []">清空</el-button>
+          <el-button size="small" @click="selectFilteredResources">{{ t('attendanceBatch.k99') }}</el-button>
+          <el-button size="small" :disabled="!batchResourceIds.length" @click="batchResourceIds = []">{{ t('attendanceBatch.k100') }}</el-button>
           <span>已选 {{ batchResourceIds.length }} 项</span>
           <el-button
             size="small"
@@ -960,20 +960,20 @@ onMounted(async () => {
       <div v-if="timetable" class="timetable-toolbar">
         <div>
           <el-radio-group v-model="viewMode" size="small">
-            <el-radio-button value="overview">总视图</el-radio-button>
-            <el-radio-button value="week">周视图</el-radio-button>
-            <el-radio-button value="day">日视图</el-radio-button>
+            <el-radio-button value="overview">{{ t('attendanceBatch.k101') }}</el-radio-button>
+            <el-radio-button value="week">{{ t('attendanceBatch.k102') }}</el-radio-button>
+            <el-radio-button value="day">{{ t('attendanceBatch.k103') }}</el-radio-button>
           </el-radio-group>
           <div v-if="viewMode !== 'overview'" class="week-switcher">
             <el-button
               :icon="ArrowLeft"
               circle
               size="small"
-              aria-label="上一周"
+              :aria-label="t('attendanceBatch.k104')"
               :disabled="selectedWeek <= 1"
               @click="changeWeek(-1)"
             />
-            <el-select v-model="selectedWeek" size="small" aria-label="选择教学周">
+            <el-select v-model="selectedWeek" size="small" :aria-label="t('attendanceBatch.k105')">
               <el-option
                 v-for="week in totalWeeks"
                 :key="week"
@@ -985,7 +985,7 @@ onMounted(async () => {
               :icon="ArrowRight"
               circle
               size="small"
-              aria-label="下一周"
+              :aria-label="t('attendanceBatch.k106')"
               :disabled="selectedWeek >= totalWeeks"
               @click="changeWeek(1)"
             />
@@ -1007,7 +1007,7 @@ onMounted(async () => {
             订阅日历
           </el-button>
           <el-button :icon="Download" @click="exportExcel">{{ t('teacherRoster.export') }}</el-button>
-          <el-button :icon="Document" :loading="exportingPdf" @click="exportPdf">导出 PDF</el-button>
+          <el-button :icon="Document" :loading="exportingPdf" @click="exportPdf">{{ t('attendanceBatch.k109') }}</el-button>
         </div>
       </div>
 
@@ -1045,15 +1045,15 @@ onMounted(async () => {
             <template v-if="examEntries.length"> · 已载入 {{ examEntries.length }} 场考试</template>
             <template v-if="experimentEntries.length"> · 已载入 {{ experimentEntries.length }} 场实验</template>
           </span>
-          <span v-else>本学期课表尚未发布</span>
+          <span v-else>{{ t('attendanceBatch.k110') }}</span>
         </div>
        </div>
 
       <section v-if="timetable?.flexibleCourses?.length" class="flexible-courses">
         <div class="flexible-heading">
           <div>
-            <span>非排时课程</span>
-            <strong>不占正常上课时间与场地</strong>
+            <span>{{ t('attendanceBatch.k111') }}</span>
+            <strong>{{ t('attendanceBatch.k112') }}</strong>
           </div>
           <small>共 {{ timetable.flexibleCourses.length }} 门</small>
         </div>
@@ -1085,15 +1085,15 @@ onMounted(async () => {
                 : `本周共 ${weekEntries.length} 项课程、考试与实验安排` }}
             </span>
           </div>
-          <small v-if="viewMode === 'overview'">课程卡片保留起止周与单双周信息</small>
-          <small v-else-if="!weekEntries.length">本周没有课程、考试或实验安排</small>
+          <small v-if="viewMode === 'overview'">{{ t('attendanceBatch.k115') }}</small>
+          <small v-else-if="!weekEntries.length">{{ t('attendanceBatch.k116') }}</small>
         </div>
         <div class="timetable-scroll">
         <div
           class="week-grid"
           :style="{ gridTemplateRows: `48px repeat(${maxPeriods}, 110px)` }"
         >
-          <div class="grid-corner">节次</div>
+          <div class="grid-corner">{{ t('attendanceBatch.k117') }}</div>
           <div v-for="day in 7" :key="`head-${day}`" class="day-head">
             <strong>{{ weekdays[day] }}</strong>
             <small v-if="weekdayDate(day)">{{ weekdayDate(day) }}</small>
@@ -1125,8 +1125,8 @@ onMounted(async () => {
           >
             <strong>
               <span v-if="entry.isExam" class="entry-kind">{{ t('businessLabels.exam') }}</span>
-              <span v-if="entry.isExperiment" class="entry-kind experiment-kind">实验</span>
-              <span v-if="!entry.isExperiment && entry.kind === 'Experiment'" class="entry-kind scheduled-experiment-kind">实验课</span>
+              <span v-if="entry.isExperiment" class="entry-kind experiment-kind">{{ t('attendanceBatch.k118') }}</span>
+              <span v-if="!entry.isExperiment && entry.kind === 'Experiment'" class="entry-kind scheduled-experiment-kind">{{ t('attendanceBatch.k119') }}</span>
               {{ entry.isExperiment ? entry.experimentProjectName : entry.courseName }}
             </strong>
             <span v-if="entry.isExam && entry.examPlanName">{{ entry.examPlanName }}</span>
@@ -1177,8 +1177,8 @@ onMounted(async () => {
           >
             <strong>
               <span v-if="entry.isExam" class="entry-kind">{{ t('businessLabels.exam') }}</span>
-              <span v-if="entry.isExperiment" class="entry-kind experiment-kind">实验</span>
-              <span v-if="!entry.isExperiment && entry.kind === 'Experiment'" class="entry-kind scheduled-experiment-kind">实验课</span>
+              <span v-if="entry.isExperiment" class="entry-kind experiment-kind">{{ t('attendanceBatch.k118') }}</span>
+              <span v-if="!entry.isExperiment && entry.kind === 'Experiment'" class="entry-kind scheduled-experiment-kind">{{ t('attendanceBatch.k119') }}</span>
               {{ entry.isExperiment ? entry.experimentProjectName : entry.courseName }}
             </strong>
             <span v-if="entry.isExam && entry.examPlanName">{{ entry.examPlanName }}</span>
@@ -1189,7 +1189,7 @@ onMounted(async () => {
             <span>{{ location(entry) }}</span>
             <small>{{ entryTiming(entry) }}</small>
           </article>
-          <span v-if="!dayEntries.length" class="day-no-courses">当日无教学安排</span>
+          <span v-if="!dayEntries.length" class="day-no-courses">{{ t('attendanceBatch.k121') }}</span>
         </div>
       </div>
       <el-empty
@@ -1203,7 +1203,7 @@ onMounted(async () => {
         <header>
           <div>
             <span>{{ t('dashboard.student.sections.exams') }}</span>
-            <strong>已发布考试安排</strong>
+            <strong>{{ t('attendanceBatch.k122') }}</strong>
           </div>
           <small>共 {{ sortedExamEntries.length }} 场 · 按考试日期排序</small>
         </header>
@@ -1238,8 +1238,8 @@ onMounted(async () => {
       >
         <header>
           <div>
-            <span>实验安排</span>
-            <strong>个人实验安排</strong>
+            <span>{{ t('attendanceBatch.k123') }}</span>
+            <strong>{{ t('attendanceBatch.k124') }}</strong>
           </div>
           <small>共 {{ sortedExperimentEntries.length }} 场 · 预约变化会自动同步</small>
         </header>
@@ -1268,28 +1268,28 @@ onMounted(async () => {
 
     <el-dialog
       v-model="calendarDialogVisible"
-      title="个人教学日历订阅"
+      :title="t('attendanceBatch.k63')"
       width="640px"
       class="calendar-subscription-dialog"
     >
       <div v-loading="calendarLoading" class="calendar-subscription">
         <template v-if="calendarSubscription?.isEnabled">
           <div class="calendar-status active">
-            <span>实时变动</span>
+            <span>{{ t('attendanceBatch.k64') }}</span>
             <div>
-              <strong>订阅已启用</strong>
-              <small>课表、考试和实验安排变更后，日历客户端会在下次同步时自动更新。</small>
+              <strong>{{ t('attendanceBatch.k65') }}</strong>
+              <small>{{ t('attendanceBatch.k66') }}</small>
             </div>
           </div>
 
           <div class="calendar-url-field">
-            <label>订阅地址</label>
+            <label>{{ t('attendanceBatch.k67') }}</label>
             <el-input :model-value="calendarSubscription.feedUrl" readonly>
               <template #append>
-                <el-button :icon="CopyDocument" aria-label="复制订阅地址" @click="copyCalendarUrl" />
+                <el-button :icon="CopyDocument" :aria-label="t('attendanceBatch.k68')" @click="copyCalendarUrl" />
               </template>
             </el-input>
-            <small>此地址等同于访问密钥，请勿分享到公开群聊或网页。</small>
+            <small>{{ t('attendanceBatch.k69') }}</small>
           </div>
 
           <div class="calendar-actions">
@@ -1306,23 +1306,23 @@ onMounted(async () => {
               :icon="RefreshRight"
               :loading="calendarActionLoading"
               @click="rotateCalendarSubscription"
-            >重置地址</el-button>
+            >{{ t('attendanceBatch.k72') }}</el-button>
             <el-button
               type="danger"
               plain
               :icon="SwitchButton"
               :loading="calendarActionLoading"
               @click="disableCalendarSubscription"
-            >停用订阅</el-button>
+            >{{ t('attendanceBatch.k73') }}</el-button>
           </div>
         </template>
 
         <template v-else-if="calendarSubscription">
           <div class="calendar-status">
-            <span>个人日历</span>
+            <span>{{ t('attendanceBatch.k74') }}</span>
             <div>
-              <strong>将教学安排同步到常用日历</strong>
-              <small>启用后会生成仅属于你的长期订阅地址，可随时重置或停用。</small>
+              <strong>{{ t('attendanceBatch.k75') }}</strong>
+              <small>{{ t('attendanceBatch.k76') }}</small>
             </div>
           </div>
           <el-button
@@ -1330,19 +1330,19 @@ onMounted(async () => {
             :icon="Calendar"
             :loading="calendarActionLoading"
             @click="enableCalendarSubscription"
-          >启用个人日历订阅</el-button>
+          >{{ t('attendanceBatch.k77') }}</el-button>
           <el-button :icon="Download" @click="downloadCalendarSnapshot">
             仅下载一次性 ICS
           </el-button>
         </template>
 
         <div class="calendar-coverage">
-          <strong>自动同步范围</strong>
+          <strong>{{ t('attendanceBatch.k79') }}</strong>
           <ul>
-            <li>已发布课表中的固定课程和调停课后的最新安排</li>
-            <li>学生考试、补考；教师授课、监考和补考监考</li>
-            <li>集中实验及学生本人已预约的自主实验场次</li>
-            <li>非排时课程会在学期首日生成全天提醒</li>
+            <li>{{ t('attendanceBatch.k80') }}</li>
+            <li>{{ t('attendanceBatch.k81') }}</li>
+            <li>{{ t('attendanceBatch.k82') }}</li>
+            <li>{{ t('attendanceBatch.k83') }}</li>
           </ul>
           <p>苹果日历可直接点击订阅；Google 日历、Outlook 可复制地址后选择“通过 URL 添加”。服务需具备外网可访问的 HTTPS 地址才能跨设备同步。</p>
         </div>
