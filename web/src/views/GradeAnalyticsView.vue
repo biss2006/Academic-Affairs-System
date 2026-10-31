@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getDisplayLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
@@ -661,8 +662,8 @@ onBeforeUnmount(() => {
         </el-form-item>
         <el-form-item label="运行状态">
           <div class="schedule-status">
-            <span>上次扫描：{{ schedule.lastRunAt ? new Date(schedule.lastRunAt).toLocaleString('zh-CN') : '尚未运行' }}</span>
-            <span v-if="schedule.isEnabled">下次扫描：{{ schedule.nextRunAt ? new Date(schedule.nextRunAt).toLocaleString('zh-CN') : '启用后将尽快运行' }}</span>
+            <span>上次扫描：{{ schedule.lastRunAt ? new Date(schedule.lastRunAt).toLocaleString(getDisplayLocale()) : '尚未运行' }}</span>
+            <span v-if="schedule.isEnabled">下次扫描：{{ schedule.nextRunAt ? new Date(schedule.nextRunAt).toLocaleString(getDisplayLocale()) : '启用后将尽快运行' }}</span>
           </div>
         </el-form-item>
       </el-form>
@@ -818,7 +819,7 @@ onBeforeUnmount(() => {
             <article><span>优秀率</span><strong>{{ number(courseReport.summary.excellentRate) }}%</strong><small>{{ courseReport.summary.excellentCount }} 人达到 90 分</small></article>
             <article><span>最高 / 最低</span><strong>{{ number(courseReport.summary.highestScore) }} / {{ number(courseReport.summary.lowestScore) }}</strong><small>成绩跨度 {{ number(courseReport.summary.highestScore - courseReport.summary.lowestScore) }}</small></article>
             <article><span>教学班数</span><strong>{{ courseReport.summary.teachingClassCount }}</strong><small>开课教学班</small></article>
-            <article><span>数据更新时间</span><strong class="date-metric">{{ new Date(courseReport.summary.calculatedAt).toLocaleDateString('zh-CN') }}</strong><small>以最后刷新统计为准</small></article>
+            <article><span>数据更新时间</span><strong class="date-metric">{{ new Date(courseReport.summary.calculatedAt).toLocaleDateString(getDisplayLocale()) }}</strong><small>以最后刷新统计为准</small></article>
           </section>
           <section class="detail-grid">
             <article class="detail-card">
@@ -883,7 +884,7 @@ onBeforeUnmount(() => {
       <el-empty v-if="!commentsLoading && !comments.length" :image-size="64" description="还没有评论，来说说你的看法吧" />
       <ol v-else class="comment-list">
         <li v-for="comment in comments" :key="comment.id">
-          <div class="comment-meta"><strong>{{ comment.authorName || '未命名用户' }}</strong><span v-if="comment.isAnonymous">匿名</span><time>{{ new Date(comment.createdAt).toLocaleString('zh-CN') }}</time></div>
+          <div class="comment-meta"><strong>{{ comment.authorName || '未命名用户' }}</strong><span v-if="comment.isAnonymous">匿名</span><time>{{ new Date(comment.createdAt).toLocaleString(getDisplayLocale()) }}</time></div>
           <p>{{ comment.content }}</p>
           <div class="comment-actions">
             <el-button text size="small" :type="comment.hasLiked ? 'primary' : 'default'" @click="toggleReaction(comment, 'Like')">赞 {{ comment.likeCount }}</el-button>
@@ -893,7 +894,7 @@ onBeforeUnmount(() => {
             <el-button v-if="comment.canDelete" text type="danger" size="small" :icon="Delete" @click="deleteComment(comment)">{{ t('businessLabels.delete') }}</el-button>
           </div>
           <div v-if="replyOpen[comment.id]" class="reply-panel" v-loading="replyLoading[comment.id]">
-            <ol v-if="comment.replies?.length" class="reply-list"><li v-for="reply in comment.replies" :key="reply.id"><div class="comment-meta"><strong>{{ reply.authorName }}</strong><span v-if="reply.isAnonymous">匿名</span><time>{{ new Date(reply.createdAt).toLocaleString('zh-CN') }}</time></div><p>{{ reply.content }}</p><el-button v-if="reply.canDelete" text type="danger" size="small" @click="deleteComment(reply)">{{ t('businessLabels.delete') }}</el-button></li></ol>
+            <ol v-if="comment.replies?.length" class="reply-list"><li v-for="reply in comment.replies" :key="reply.id"><div class="comment-meta"><strong>{{ reply.authorName }}</strong><span v-if="reply.isAnonymous">匿名</span><time>{{ new Date(reply.createdAt).toLocaleString(getDisplayLocale()) }}</time></div><p>{{ reply.content }}</p><el-button v-if="reply.canDelete" text type="danger" size="small" @click="deleteComment(reply)">{{ t('businessLabels.delete') }}</el-button></li></ol>
             <el-button v-if="comment.repliesHasMore" text size="small" :loading="replyLoading[comment.id]" @click="loadReplies(comment)">加载更多回复</el-button>
             <el-input v-model="replyDrafts[comment.id]" type="textarea" :rows="2" maxlength="1000" show-word-limit placeholder="回复这条评论" />
             <div class="reply-compose"><el-checkbox v-model="replyAnonymous[comment.id]">匿名回复</el-checkbox><el-button type="primary" size="small" @click="submitReply(comment)">回复</el-button></div>

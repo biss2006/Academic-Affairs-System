@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getDisplayLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { computed, onMounted, ref, watch } from 'vue'
@@ -1030,7 +1031,7 @@ onMounted(async () => {
           <span v-if="timetable.plan">
             {{ timetable.plan.version }} · {{ planStatusLabels[timetable.plan.status] }}
             <template v-if="timetable.plan.publishedAt">
-              · 发布于 {{ new Date(timetable.plan.publishedAt).toLocaleString('zh-CN') }}
+              · 发布于 {{ new Date(timetable.plan.publishedAt).toLocaleString(getDisplayLocale()) }}
             </template>
             <template v-if="examEntries.length">
               · 已融入 {{ examEntries.length }} 场考试

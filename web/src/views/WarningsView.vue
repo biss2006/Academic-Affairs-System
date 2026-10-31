@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getDisplayLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -261,7 +262,7 @@ onMounted(async () => {
                 <span style="font-size:11px">时</span>
                 <el-input-number v-model="row.checkMinute" :min="0" :max="59" size="small" :controls="false" style="width:56px" />
                 <span style="font-size:11px">分</span>
-                <span v-if="row.lastCheckAt" style="font-size:10px;color:var(--muted)">上次: {{ new Date(row.lastCheckAt).toLocaleString('zh-CN') }}</span>
+                <span v-if="row.lastCheckAt" style="font-size:10px;color:var(--muted)">上次: {{ new Date(row.lastCheckAt).toLocaleString(getDisplayLocale()) }}</span>
               </template>
             </div>
           </template>
@@ -316,7 +317,7 @@ onMounted(async () => {
     <section v-if="isStudent" v-loading="loading" class="warn-mine">
       <article v-for="w in myWarnings" :key="w.id" class="warn-card" :class="{ active: w.status===1 }">
         <div><el-tag size="small" :type="(w.type===1?'danger':w.type===2?'warning':'info') as 'danger'|'warning'|'info'">{{ typeLabels[w.type] }}</el-tag></div>
-        <div class="warn-body"><b>{{ w.detail }}</b><small>{{ new Date(w.createdAt).toLocaleString('zh-CN') }}</small></div>
+        <div class="warn-body"><b>{{ w.detail }}</b><small>{{ new Date(w.createdAt).toLocaleString(getDisplayLocale()) }}</small></div>
         <div class="warn-status">
           <el-tag size="small" :type="w.status===1?'danger':w.status===2?'success':'info'">{{ statusLabels[w.status] }}</el-tag>
           <el-button v-if="w.status===1" size="small" type="primary" :icon="Check" @click="acknowledge(w)">{{ t('businessLabels.confirm') }}</el-button>
@@ -327,7 +328,7 @@ onMounted(async () => {
         <div><h3>我的帮扶与复核进度</h3><p>这里展示辅导员针对本人的谈话、帮扶和复核记录。</p></div>
         <article v-for="riskCase in myRiskCases" :key="riskCase.id" class="my-risk-case">
           <div class="risk-case-dates"><span>跟进截止：{{ riskCase.followUpDueDate }}</span><span>复核日期：{{ riskCase.reviewDate || '待安排' }}</span></div>
-          <el-timeline><el-timeline-item v-for="entry in riskCase.entries" :key="entry.id" :timestamp="new Date(entry.occurredAt).toLocaleString('zh-CN')"><b>{{ ['','谈话记录','帮扶措施','复核记录'][entry.type] }}</b><p>{{ entry.content }}</p><small>记录人：{{ entry.recordedByName }}</small></el-timeline-item></el-timeline>
+          <el-timeline><el-timeline-item v-for="entry in riskCase.entries" :key="entry.id" :timestamp="new Date(entry.occurredAt).toLocaleString(getDisplayLocale())"><b>{{ ['','谈话记录','帮扶措施','复核记录'][entry.type] }}</b><p>{{ entry.content }}</p><small>记录人：{{ entry.recordedByName }}</small></el-timeline-item></el-timeline>
           <el-empty v-if="!riskCase.entries.length" description="辅导员暂未填写处置记录" :image-size="55" />
         </article>
       </section>
@@ -339,7 +340,7 @@ onMounted(async () => {
       <el-form label-width="90px" class="risk-form"><el-form-item label="跟进状态"><el-select v-model="selectedRiskCase.status"><el-option :value="1" label="待跟进"/><el-option :value="2" label="跟进中"/><el-option :value="3" label="待复核"/><el-option :value="4" label="已结案"/></el-select></el-form-item><el-form-item label="跟进截止"><el-date-picker v-model="selectedRiskCase.followUpDueDate" type="date" value-format="YYYY-MM-DD" /></el-form-item><el-form-item label="复核日期"><el-date-picker v-model="selectedRiskCase.reviewDate" type="date" clearable value-format="YYYY-MM-DD" /></el-form-item><el-form-item><el-button type="primary" @click="saveRiskCase">保存任务</el-button></el-form-item></el-form>
       <el-divider>新增处置记录</el-divider>
       <el-form label-width="90px"><el-form-item label="记录类别"><el-radio-group v-model="riskEntry.type"><el-radio :value="1">谈话记录</el-radio><el-radio :value="2">帮扶措施</el-radio><el-radio :value="3">复核记录</el-radio></el-radio-group></el-form-item><el-form-item label="发生时间"><el-date-picker v-model="riskEntry.occurredAt" type="datetime" clearable value-format="YYYY-MM-DDTHH:mm:ss" /></el-form-item><el-form-item label="内容"><el-input v-model="riskEntry.content" type="textarea" maxlength="2000" show-word-limit :rows="4" placeholder="记录谈话要点、帮扶措施或复核结论" /></el-form-item><el-form-item><el-button type="primary" @click="addRiskEntry">{{ t('businessLabels.saveRecords') }}</el-button></el-form-item></el-form>
-      <el-divider>处置历史</el-divider><el-timeline><el-timeline-item v-for="entry in selectedRiskCase.entries" :key="entry.id" :timestamp="new Date(entry.occurredAt).toLocaleString('zh-CN')"><b>{{ ['','谈话记录','帮扶措施','复核记录'][entry.type] }}</b> · {{ entry.recordedByName }}<p>{{ entry.content }}</p></el-timeline-item></el-timeline>
+      <el-divider>处置历史</el-divider><el-timeline><el-timeline-item v-for="entry in selectedRiskCase.entries" :key="entry.id" :timestamp="new Date(entry.occurredAt).toLocaleString(getDisplayLocale())"><b>{{ ['','谈话记录','帮扶措施','复核记录'][entry.type] }}</b> · {{ entry.recordedByName }}<p>{{ entry.content }}</p></el-timeline-item></el-timeline>
     </template>
   </el-dialog>
 </template>

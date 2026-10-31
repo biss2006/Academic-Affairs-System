@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getDisplayLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -437,7 +438,7 @@ onMounted(() => {
         <div class="appr-body">
           <b>{{ item.title }}</b>
           <p>{{ item.desc }}</p>
-          <small>{{ item.college }} · {{ new Date(item.time).toLocaleString('zh-CN') }}</small>
+          <small>{{ item.college }} · {{ new Date(item.time).toLocaleString(getDisplayLocale()) }}</small>
         </div>
         <div v-if="actionableApprovalTypes.includes(item.type)" class="appr-actions">
           <el-button size="small" type="danger" plain :icon="Close" @click="openReject(item)">{{ t('businessLabels.reject') }}</el-button>

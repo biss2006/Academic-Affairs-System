@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getDisplayLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
@@ -62,7 +63,7 @@ const enumCode=(v:any,map:any)=>typeof v==='number'?v:(map[v]??Number(v)),gender
 const appStatus=(v:any)=>enumCode(v,{Submitted:1,CounselorApproved:2,Approved:3,Rejected:4,Cancelled:5}),appType=(v:any)=>enumCode(v,{Transfer:1,Checkout:2})
 const appStatusLabel=(v:any)=>({1:'待辅导员审核',2:'待宿管终审',3:'已办结',4:'已驳回',5:'已撤回'} as Record<number,string>)[appStatus(v)]??'未知'
 const grade=(v:any)=>enumCode(v,{Excellent:1,Good:2,Qualified:3,Unqualified:4}),gradeLabel=(v:any)=>({1:'优秀',2:'良好',3:'合格',4:'不合格'} as Record<number,string>)[grade(v)]??'—'
-const fmt=(v?:string)=>v?new Intl.DateTimeFormat('zh-CN').format(new Date(v.length===10?`${v}T00:00:00`:v)):'—'
+const fmt=(v?:string)=>v?new Intl.DateTimeFormat(getDisplayLocale()).format(new Date(v.length===10?`${v}T00:00:00`:v)):'—'
 async function safe(fn:()=>Promise<void>){try{await fn()}catch(e){ElMessage.error(apiErrorMessage(e))}}
 async function load(){loading.value=true;await safe(async()=>{if(isStudent.value){const[h,a]=await Promise.all([http.get('/dormitory-hygiene/mine'),http.get('/dormitory-services/applications/mine'),loadTerms()]);mine.room=h.data.room;mine.scores=h.data.scores??[];myApplications.value=a.data??[];resetStudentCalculator()}else{const tasks=[loadOverview(),loadBuildings(),loadApps(),loadBatches(),loadTerms()];if(canManage.value)tasks.push(loadCalculations());if(activeTab.value==='allocation')tasks.push(loadStudentFilterOptions(),loadStudents());await Promise.all(tasks)}});loading.value=false}
 async function loadTerms(){terms.value=(await http.get('/base-data/terms')).data??[];const preferred=terms.value.find(x=>x.isCurrent)??terms.value.find(x=>x.isEnabled)??terms.value[0];if(preferred){if(!calculationTermId.value)calculationTermId.value=preferred.id;if(!studentTermId.value)studentTermId.value=preferred.id}}

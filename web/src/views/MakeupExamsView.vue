@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getDisplayLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
@@ -98,11 +99,11 @@ const filteredSessions = computed(() => {
 })
 
 function timeText(startsAt: string) {
-  return new Date(startsAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
+  return new Date(startsAt).toLocaleTimeString(getDisplayLocale(), { hour: '2-digit', minute: '2-digit', hour12: false })
 }
 function dateOnlyText(value: string) {
   if (!value) return ''
-  return new Intl.DateTimeFormat('zh-CN', { month: '2-digit', day: '2-digit', weekday: 'short' }).format(new Date(value))
+  return new Intl.DateTimeFormat(getDisplayLocale(), { month: '2-digit', day: '2-digit', weekday: 'short' }).format(new Date(value))
 }
 function periodLabel(session: any) {
   const end = session.startPeriod + session.periodCount - 1

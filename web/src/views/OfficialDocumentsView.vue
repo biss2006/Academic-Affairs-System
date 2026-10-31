@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getDisplayLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -219,7 +220,7 @@ async function loadHistory() {
 }
 
 function formatTime(value?: string) {
-  return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—'
+  return value ? new Date(value).toLocaleString(getDisplayLocale(), { hour12: false }) : '—'
 }
 
 function statusTagType(status: DocumentStatus) {

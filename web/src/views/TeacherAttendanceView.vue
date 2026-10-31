@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getDisplayLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { Capacitor } from '@capacitor/core'
@@ -385,7 +386,7 @@ function serverUtcTime(value: string | null | undefined) {
 }
 
 function formatServerTime(value: string) {
-  return new Date(serverUtcTime(value)).toLocaleTimeString('zh-CN', {
+  return new Date(serverUtcTime(value)).toLocaleTimeString(getDisplayLocale(), {
     hour: '2-digit',
     minute: '2-digit',
   })
@@ -616,7 +617,7 @@ function statusShare(count: number) {
 }
 
 function formatChartDate(value: string) {
-  return new Intl.DateTimeFormat('zh-CN', {
+  return new Intl.DateTimeFormat(getDisplayLocale(), {
     month: 'numeric',
     day: 'numeric',
   }).format(new Date(value))
@@ -850,7 +851,7 @@ onUnmounted(() => {
                       class="method-mark"
                     >{{ methodLabel(sheet.checkInMethod) }}</span>
                   </b>
-                  <span>{{ new Date(sheet.attendanceDate).toLocaleDateString('zh-CN') }}</span>
+                  <span>{{ new Date(sheet.attendanceDate).toLocaleDateString(getDisplayLocale()) }}</span>
                 </div>
                 <div class="sheet-stats">
                   <span
@@ -892,7 +893,7 @@ onUnmounted(() => {
               <strong>{{ sheetDetail.sheet.name }}</strong>
               <span>{{ sheetDetail.sheet.courseCode }} · {{ sheetDetail.sheet.taskNumber }}</span>
               <small>
-                {{ new Date(sheetDetail.sheet.attendanceDate).toLocaleDateString('zh-CN') }}
+                {{ new Date(sheetDetail.sheet.attendanceDate).toLocaleDateString(getDisplayLocale()) }}
                 · {{ methodLabel(sheetDetail.sheet.checkInMethod) }}
                 · {{ isSubmitted(sheetDetail.sheet.status) ? '已提交' : '草稿' }}
               </small>

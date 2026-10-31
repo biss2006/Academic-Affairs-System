@@ -53,34 +53,34 @@ const availableColleges = computed(() =>
 const formColleges = computed(() =>
   availableColleges.value,
 )
-const natureLabels: Record<string, string> = {
-  GeneralRequired: '通识必修',
-  MajorRequired: '专业必修',
-  MajorElective: '专业选修',
-  GeneralElective: '通识选修',
-  Practice: '实践课程',
-}
-const assessmentLabels: Record<string, string> = {
-  Examination: '考试',
-  Assessment: '考查',
-}
-const gradeEvaluationLabels: Record<string, string> = {
-  Percentage: '百分制',
-  PassFail: '合格/不合格',
-  LetterGrade: 'ABCDE 等级制',
-}
+const natureLabels = computed<Record<string, string>>(() => ({
+  GeneralRequired: t('courses.generalRequired'),
+  MajorRequired: t('courses.majorRequired'),
+  MajorElective: t('courses.majorElective'),
+  GeneralElective: t('courses.generalElective'),
+  Practice: t('courses.practice'),
+}))
+const assessmentLabels = computed<Record<string, string>>(() => ({
+  Examination: t('courses.examination'),
+  Assessment: t('courses.assessment'),
+}))
+const gradeEvaluationLabels = computed<Record<string, string>>(() => ({
+  Percentage: t('courses.percentage'),
+  PassFail: t('courses.passFail'),
+  LetterGrade: t('courses.letterGrade'),
+}))
 const collegeNatureLabels = computed(() => {
-  if (!isCollegeAdmin.value) return natureLabels
+  if (!isCollegeAdmin.value) return natureLabels.value
   return Object.fromEntries(
-    Object.entries(natureLabels).filter(([value]) =>
+    Object.entries(natureLabels.value).filter(([value]) =>
       ['MajorRequired', 'MajorElective', 'Practice'].includes(value),
     ),
   )
 })
 const maintenanceScope = computed(() =>
   isCollegeAdmin.value
-    ? `${formColleges.value[0]?.name ?? '所属学院'} · 专业课与实践课`
-    : '全校课程 · 全性质',
+    ? t('courses.collegeScope', { college: formColleges.value[0]?.name ?? t('courses.collegeFallback') })
+    : t('courses.allScope'),
 )
 const prerequisiteOptions = computed(() =>
   courseOptions.value.filter((item) => item.id !== editingId.value),
@@ -187,7 +187,7 @@ function exportParams() {
 
 async function downloadTemplate() {
   try {
-    await downloadApiFile('/courses/template', '课程库导入模板.xlsx')
+    await downloadApiFile('/courses/template', t('courses.templateFile'))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   }
@@ -197,7 +197,7 @@ async function exportRows() {
   try {
     await downloadApiFile(
       '/courses/export',
-      '课程库.xlsx',
+      t('courses.exportFile'),
       { params: exportParams() },
     )
   } catch (error) {
@@ -218,14 +218,14 @@ async function handleImport(event: Event) {
   try {
     const preview = (await importExcel('/courses/import', file, true)).data
     const confirmed = await ElMessageBox.confirm(
-      `预检通过：将新增 ${preview.created} 门、更新 ${preview.updated} 门，共处理 ${preview.total} 门。确认正式导入？`,
-      '确认导入',
-      { type: 'warning', confirmButtonText: '正式导入', cancelButtonText: '取消' },
+      t('courses.importConfirm', { created: preview.created, updated: preview.updated, total: preview.total }),
+      t('courses.confirmImport'),
+      { type: 'warning', confirmButtonText: t('courses.import'), cancelButtonText: t('courses.cancel') },
     ).then(() => true).catch(() => false)
     if (!confirmed) return
     const { data } = await importExcel('/courses/import', file)
     ElMessage.success(
-      `导入完成：新增 ${data.created} 门，更新 ${data.updated} 门，共处理 ${data.total} 门。`,
+      t('courses.imported', { created: data.created, updated: data.updated, total: data.total }),
     )
     resetCursor()
     await load()
@@ -252,17 +252,17 @@ function openEdit(row: any) {
 async function save() {
   if (!form.code?.trim() || !form.name?.trim() ||
       !form.collegeId || !form.courseCategoryId) {
-    ElMessage.warning('请填写课程编码、名称、开课学院和课程分类。')
+    ElMessage.warning(t('courses.requiredFields'))
     return
   }
   if (form.lectureHours + form.practiceHours > form.totalHours) {
-    ElMessage.warning('讲授学时与实践学时之和不能超过总学时。')
+    ElMessage.warning(t('courses.hoursInvalid'))
     return
   }
   try {
     if (editingId.value) await http.put(`/courses/${editingId.value}`, form)
     else await http.post('/courses', form)
-    ElMessage.success(editingId.value ? '课程已更新' : '课程已加入课程库')
+    ElMessage.success(editingId.value ? t('courses.updated') : t('courses.created'))
     dialogVisible.value = false
     await load()
     courseOptions.value = (await http.get('/courses/options')).data
@@ -274,12 +274,12 @@ async function save() {
 async function remove(row: any) {
   try {
     await ElMessageBox.confirm(
-      `确定删除课程“${row.name}”吗？已进入培养方案的课程将无法删除。`,
-      '删除课程',
-      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
+      t('courses.deleteConfirm', { name: row.name }),
+      t('courses.deleteTitle'),
+      { type: 'warning', confirmButtonText: t('courses.delete'), cancelButtonText: t('courses.cancel') },
     )
     await http.delete(`/courses/${row.id}`)
-    ElMessage.success('课程已删除')
+    ElMessage.success(t('courses.deleted'))
     await load()
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
@@ -305,25 +305,25 @@ onMounted(async () => {
     <section class="page-intro">
       <div>
         <span class="section-kicker">COURSE CATALOGUE</span>
-        <h2>课程库</h2>
-        <p>通识课程由校级统筹，专业课与实践课由开课学院维护，统一供培养方案与教学任务引用。</p>
+        <h2>{{ t('courses.title') }}</h2>
+        <p>{{ t('courses.description') }}</p>
       </div>
       <div class="page-actions">
-        <el-button :icon="Download" @click="exportRows">导出结果</el-button>
-        <el-button v-if="canManage" type="primary" :icon="Plus" @click="openCreate">新增课程</el-button>
+        <el-button :icon="Download" @click="exportRows">{{ t('courses.export') }}</el-button>
+        <el-button v-if="canManage" type="primary" :icon="Plus" @click="openCreate">{{ t('courses.newCourse') }}</el-button>
       </div>
     </section>
 
     <section class="course-ledger">
       <div class="ledger-label">
-        <span>当前可见</span>
+        <span>{{ t('courses.visible') }}</span>
         <b>{{ total }}</b>
-        <small>门课程</small>
+        <small>{{ t('courses.coursesUnit') }}</small>
       </div>
       <div class="ledger-rule">
-        <span>维护范围</span>
+        <span>{{ t('courses.scope') }}</span>
         <b>{{ maintenanceScope }}</b>
-        <small>{{ isCollegeAdmin ? '通识课程可查看、可引用' : '负责跨学院标准统筹' }}</small>
+        <small>{{ isCollegeAdmin ? t('courses.collegeScopeHint') : t('courses.schoolScopeHint') }}</small>
       </div>
     </section>
 
@@ -333,29 +333,29 @@ onMounted(async () => {
           v-model="query.keyword"
           :prefix-icon="Search"
           clearable
-          placeholder="搜索课程编码、中英文名称"
+          :placeholder="t('courses.searchPlaceholder')"
           @keyup.enter="resetCursor(); load()"
         />
         <el-select
           v-model="query.collegeId"
           :clearable="!scopedCollegeId"
           :disabled="Boolean(scopedCollegeId)"
-          :placeholder="scopedCollegeId ? '所属开课学院' : '全部开课学院'"
+          :placeholder="scopedCollegeId ? t('courses.ownCollege') : t('courses.allColleges')"
         >
           <el-option v-for="item in availableColleges" :key="item.id" :label="item.name" :value="item.id" />
         </el-select>
-        <el-select v-model="query.categoryId" clearable placeholder="全部课程分类">
+        <el-select v-model="query.categoryId" clearable :placeholder="t('courses.allCategories')">
           <el-option v-for="item in categories" :key="item.id" :label="item.name" :value="item.id" />
         </el-select>
-        <el-select v-model="query.nature" clearable placeholder="全部课程性质">
+        <el-select v-model="query.nature" clearable :placeholder="t('courses.allNatures')">
           <el-option v-for="(label, value) in natureLabels" :key="value" :label="label" :value="value" />
         </el-select>
-        <el-select v-model="query.isArchived" clearable placeholder="全部归档状态">
-          <el-option label="未归档" :value="false" /><el-option label="已归档" :value="true" />
+        <el-select v-model="query.isArchived" clearable :placeholder="t('courses.allArchives')">
+          <el-option :label="t('courses.unarchived')" :value="false" /><el-option :label="t('courses.archived')" :value="true" />
         </el-select>
         <el-select v-model="query.isEnabled" clearable :placeholder="t('businessLabels.allStatus')">
           <el-option :label="t('businessLabels.enabled')" :value="true" />
-          <el-option label="停用" :value="false" />
+          <el-option :label="t('courses.disabled')" :value="false" />
         </el-select>
         <el-button type="primary" @click="resetCursor(); load()">{{ t('businessLabels.search') }}</el-button>
         <el-button :icon="Refresh" @click="resetFilters">{{ t('businessLabels.reset') }}</el-button>
@@ -363,7 +363,7 @@ onMounted(async () => {
       <div class="table-toolbar">
         <template v-if="canManage">
           <el-button :icon="Document" @click="downloadTemplate">{{ t('businessLabels.downloadTemplate') }}</el-button>
-          <el-button :icon="Upload" :loading="importing" @click="chooseImportFile">Excel 导入</el-button>
+          <el-button :icon="Upload" :loading="importing" @click="chooseImportFile">{{ t('courses.excelImport') }}</el-button>
           <input
             ref="importInput"
             class="visually-hidden"
@@ -372,18 +372,18 @@ onMounted(async () => {
             @change="handleImport"
           />
         </template>
-        <span>当前筛选条件会原样用于 Excel 导出 · 共 {{ total }} 门</span>
+        <span>{{ t('courses.exportHint', { total }) }}</span>
       </div>
 
       <div v-if="canManage" style="display:flex; gap:8px; flex-wrap:wrap; margin:12px 0">
-        <el-button :disabled="!archiveSelection.length" @click="archiveDialog?.open('courses', archiveSelection, true)">批量归档</el-button>
-        <el-button :disabled="!archiveSelection.length" @click="archiveDialog?.open('courses', archiveSelection, false)">批量恢复</el-button>
-        <span>已选 {{ archiveSelection.length }} 条（当前页）</span>
+        <el-button :disabled="!archiveSelection.length" @click="archiveDialog?.open('courses', archiveSelection, true)">{{ t('courses.archiveMany') }}</el-button>
+        <el-button :disabled="!archiveSelection.length" @click="archiveDialog?.open('courses', archiveSelection, false)">{{ t('courses.restoreMany') }}</el-button>
+        <span>{{ t('courses.selectedCount', { count: archiveSelection.length }) }}</span>
       </div>
       <el-table v-loading="loading" :data="rows" class="data-table course-table" @selection-change="archiveSelection = $event">
         <el-table-column v-if="canManage" type="selection" width="44" :selectable="canManageRow" />
-        <el-table-column label="归档状态" width="110"><template #default="{ row }"><el-tag :type="row.isArchived ? 'info' : 'success'">{{ row.isArchived ? '已归档' : '未归档' }}</el-tag></template></el-table-column>
-        <el-table-column label="课程编码" width="130">
+        <el-table-column :label="t('courses.archiveStatus')" width="110"><template #default="{ row }"><el-tag :type="row.isArchived ? 'info' : 'success'">{{ row.isArchived ? t('courses.archived') : t('courses.unarchived') }}</el-tag></template></el-table-column>
+        <el-table-column :label="t('courses.code')" width="130">
           <template #default="{ row }"><span class="course-code">{{ row.code }}</span></template>
         </el-table-column>
         <el-table-column :label="t('businessLabels.courseName')" min-width="210">
@@ -394,28 +394,28 @@ onMounted(async () => {
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="collegeName" label="开课学院" min-width="145" />
-        <el-table-column label="课程分类" width="105">
+        <el-table-column prop="collegeName" :label="t('courses.college')" min-width="145" />
+        <el-table-column :label="t('courses.category')" width="105">
           <template #default="{ row }">
-            <span class="course-category">{{ row.categoryName || '未分类' }}</span>
+            <span class="course-category">{{ row.categoryName || t('courses.uncategorized') }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="性质" width="105">
+        <el-table-column :label="t('courses.nature')" width="105">
           <template #default="{ row }">{{ natureLabels[row.nature] }}</template>
         </el-table-column>
-        <el-table-column label="学分/学时" width="120">
-          <template #default="{ row }"><b>{{ row.credits }}</b> 学分 · {{ row.totalHours }} 学时</template>
+        <el-table-column :label="t('courses.creditHours')" width="120">
+          <template #default="{ row }">{{ t('courses.creditsAndHours', { credits: row.credits, hours: row.totalHours }) }}</template>
         </el-table-column>
-        <el-table-column label="学时构成" width="135">
-          <template #default="{ row }">讲授 {{ row.lectureHours }} / 实践 {{ row.practiceHours }}</template>
+        <el-table-column :label="t('courses.hoursComposition')" width="135">
+          <template #default="{ row }">{{ t('courses.hoursBreakdown', { lecture: row.lectureHours, practice: row.practiceHours }) }}</template>
         </el-table-column>
-        <el-table-column label="考核" width="80">
+        <el-table-column :label="t('courses.assessmentLabel')" width="80">
           <template #default="{ row }">{{ assessmentLabels[row.assessmentMethod] }}</template>
         </el-table-column>
-        <el-table-column label="成绩评价" width="135">
+        <el-table-column :label="t('courses.evaluation')" width="135">
           <template #default="{ row }">{{ gradeEvaluationLabels[row.gradeEvaluationMethod] }}</template>
         </el-table-column>
-        <el-table-column label="先修课程" min-width="180">
+        <el-table-column :label="t('courses.prerequisites')" min-width="180">
           <template #default="{ row }">
             <span v-if="row.prerequisites?.length" class="prerequisite-list">
               {{ row.prerequisites.map((item: any) => item.code).join('、') }}
@@ -425,46 +425,46 @@ onMounted(async () => {
         </el-table-column>
         <el-table-column :label="t('businessLabels.status')" width="85">
           <template #default="{ row }">
-            <span class="table-status" :class="{ off: !row.isEnabled }">{{ row.isEnabled ? '启用' : '停用' }}</span>
+            <span class="table-status" :class="{ off: !row.isEnabled }">{{ row.isEnabled ? t('courses.enabled') : t('courses.disabled') }}</span>
           </template>
         </el-table-column>
         <el-table-column v-if="canManage" :label="t('businessLabels.actions')" width="270" fixed="right">
           <template #default="{ row }">
             <template v-if="canManageRow(row)">
-              <el-button link type="warning" @click="archiveDialog?.open('courses', [{ id: row.id }], !row.isArchived)">{{ row.isArchived ? '恢复' : '归档' }}</el-button>
-            <el-button link @click="archiveDialog?.showHistory('courses', row.id)">归档历史</el-button>
+              <el-button link type="warning" @click="archiveDialog?.open('courses', [{ id: row.id }], !row.isArchived)">{{ row.isArchived ? t('courses.restore') : t('courses.archive') }}</el-button>
+            <el-button link @click="archiveDialog?.showHistory('courses', row.id)">{{ t('courses.archiveHistory') }}</el-button>
             <el-button link type="primary" :disabled="row.isArchived" @click="openEdit(row)">{{ t('businessLabels.edit') }}</el-button>
               <el-button link type="danger" :disabled="row.isArchived" @click="remove(row)">{{ t('businessLabels.delete') }}</el-button>
             </template>
-            <span v-else class="muted-action">校级维护</span>
+            <span v-else class="muted-action">{{ t('courses.schoolOnly') }}</span>
           </template>
         </el-table-column>
-        <template #empty><el-empty description="没有符合条件的课程" /></template>
+        <template #empty><el-empty :description="t('courses.empty')" /></template>
       </el-table>
       <div class="pagination-bar">
-        <span>共 {{ total }} 门</span>
+        <span>{{ t('courses.total', { count: total }) }}</span>
         <div v-if="cursors.length || hasMore" class="cursor-pager">
           <el-button :disabled="!cursors.length || loading" @click="previousPage">{{ t('businessLabels.previous') }}</el-button>
-          <span>第 {{ query.page }} 批</span>
+          <span>{{ t('courses.page', { page: query.page }) }}</span>
           <el-button type="primary" :disabled="!hasMore || loading" @click="nextPage">{{ t('businessLabels.next') }}</el-button>
         </div>
       </div>
     </section>
 
-    <el-dialog v-model="dialogVisible" :title="`${editingId ? '编辑' : '新增'}课程`" width="660px">
+    <el-dialog v-model="dialogVisible" :title="t(editingId ? 'courses.editTitle' : 'courses.addTitle')" width="660px">
       <el-form label-position="top" class="entity-form">
         <div class="form-grid">
-          <el-form-item label="课程编码" required><el-input v-model="form.code" placeholder="全校唯一" /></el-form-item>
+          <el-form-item :label="t('courses.code')" required><el-input v-model="form.code" :placeholder="t('courses.uniqueCode')" /></el-form-item>
           <el-form-item :label="t('businessLabels.courseName')" required><el-input v-model="form.name" /></el-form-item>
         </div>
-        <el-form-item label="英文名称"><el-input v-model="form.englishName" /></el-form-item>
+        <el-form-item :label="t('courses.englishName')"><el-input v-model="form.englishName" /></el-form-item>
         <div class="form-grid">
-          <el-form-item label="开课学院" required>
+          <el-form-item :label="t('courses.college')" required>
             <el-select v-model="form.collegeId">
               <el-option v-for="item in formColleges" :key="item.id" :label="item.name" :value="item.id" />
             </el-select>
           </el-form-item>
-          <el-form-item label="课程分类" required>
+          <el-form-item :label="t('courses.category')" required>
             <el-select v-model="form.courseCategoryId" filterable>
               <el-option
                 v-for="item in categories.filter((category) => category.isEnabled)"
@@ -476,43 +476,43 @@ onMounted(async () => {
           </el-form-item>
         </div>
         <div class="form-grid">
-          <el-form-item label="课程性质">
+          <el-form-item :label="t('courses.courseNature')">
             <el-select v-model="form.nature">
               <el-option v-for="(label, value) in collegeNatureLabels" :key="value" :label="label" :value="value" />
             </el-select>
           </el-form-item>
           <div class="taxonomy-note">
-            <b>两个维度</b>
-            <span>分类表示教学领域，性质决定课程在培养方案中的管理方式。</span>
+            <b>{{ t('courses.twoDimensions') }}</b>
+            <span>{{ t('courses.categoryHint') }}</span>
           </div>
         </div>
         <div class="form-grid three">
           <el-form-item :label="t('businessLabels.credits')"><el-input-number v-model="form.credits" :min="0.1" :max="99" :step="0.5" /></el-form-item>
-          <el-form-item label="总学时"><el-input-number v-model="form.totalHours" :min="1" /></el-form-item>
-          <el-form-item label="考核方式">
+          <el-form-item :label="t('courses.totalHours')"><el-input-number v-model="form.totalHours" :min="1" /></el-form-item>
+          <el-form-item :label="t('courses.assessmentMethod')">
             <el-select v-model="form.assessmentMethod">
               <el-option v-for="(label, value) in assessmentLabels" :key="value" :label="label" :value="value" />
             </el-select>
           </el-form-item>
         </div>
         <div class="form-grid">
-          <el-form-item label="讲授学时"><el-input-number v-model="form.lectureHours" :min="0" /></el-form-item>
-          <el-form-item label="实践学时"><el-input-number v-model="form.practiceHours" :min="0" /></el-form-item>
+          <el-form-item :label="t('courses.lectureHours')"><el-input-number v-model="form.lectureHours" :min="0" /></el-form-item>
+          <el-form-item :label="t('courses.practiceHours')"><el-input-number v-model="form.practiceHours" :min="0" /></el-form-item>
         </div>
-        <el-form-item label="成绩评价方式">
+        <el-form-item :label="t('courses.gradeMethod')">
           <el-select v-model="form.gradeEvaluationMethod">
             <el-option v-for="(label, value) in gradeEvaluationLabels" :key="value" :label="label" :value="value" />
           </el-select>
-          <span class="field-hint">ABCDE 中 A–D 通过、E 不通过，并按 A=4、B=3、C=2、D=1、E=0 计入 GPA；合格制不计 GPA。</span>
+          <span class="field-hint">{{ t('courses.gpaHint') }}</span>
         </el-form-item>
-        <el-form-item label="先修课程">
+        <el-form-item :label="t('courses.prerequisites')">
           <el-select
             v-model="form.prerequisiteCourseIds"
             multiple
             filterable
             collapse-tags
             collapse-tags-tooltip
-            placeholder="选择修读本课程前必须通过的课程"
+            :placeholder="t('courses.selectPrerequisites')"
           >
             <el-option
               v-for="item in prerequisiteOptions"
@@ -521,17 +521,17 @@ onMounted(async () => {
               :value="item.id"
             />
           </el-select>
-          <span class="field-hint">学生规划时会检查这些课程是否已经通过，或安排在更早的模拟学期。</span>
+          <span class="field-hint">{{ t('courses.prerequisitesHint') }}</span>
         </el-form-item>
-        <el-form-item label="课程简介"><el-input v-model="form.description" type="textarea" :rows="3" /></el-form-item>
+        <el-form-item :label="t('courses.courseDescription')"><el-input v-model="form.description" type="textarea" :rows="3" /></el-form-item>
         <div class="form-grid compact">
-          <el-form-item label="排序"><el-input-number v-model="form.sortOrder" :min="0" /></el-form-item>
-          <el-form-item :label="t('businessLabels.status')"><el-switch v-model="form.isEnabled" :active-text="t('businessLabels.enabled')" inactive-text="停用" /></el-form-item>
+          <el-form-item :label="t('courses.sortOrder')"><el-input-number v-model="form.sortOrder" :min="0" /></el-form-item>
+          <el-form-item :label="t('businessLabels.status')"><el-switch v-model="form.isEnabled" :active-text="t('businessLabels.enabled')" :inactive-text="t('courses.disabled')" /></el-form-item>
         </div>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">{{ t('businessLabels.cancel') }}</el-button>
-        <el-button type="primary" @click="save">保存课程</el-button>
+        <el-button type="primary" @click="save">{{ t('courses.save') }}</el-button>
       </template>
     </el-dialog>
   </div>

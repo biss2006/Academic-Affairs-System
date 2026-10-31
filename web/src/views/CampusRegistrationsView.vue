@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getDisplayLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -25,7 +26,7 @@ const form = reactive({ code: '', name: '', description: '', registrationStartsA
 const statusLabel: Record<ApplicationStatus, string> = { PendingReview: '待审核', PendingPayment: '待缴费', Confirmed: '已确认', Waitlisted: '候补中', Rejected: '已驳回', Cancelled: '已取消' }
 const statusType: Record<ApplicationStatus, 'warning' | 'success' | 'danger' | 'info'> = { PendingReview: 'warning', PendingPayment: 'warning', Confirmed: 'success', Waitlisted: 'info', Rejected: 'danger', Cancelled: 'info' }
 const projectStatusLabel: Record<ProjectStatus, string> = { Draft: '草稿', Published: '已发布', Closed: '已关闭' }
-const localDateTime = (value?: string) => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—'
+const localDateTime = (value?: string) => value ? new Date(value).toLocaleString(getDisplayLocale(), { hour12: false }) : '—'
 const amount = (value: number) => value === 0 ? '免费' : `¥${value.toFixed(2)}`
 const application = (value: unknown) => value as Application
 function applicationStatus(value: unknown) { const status = value as ApplicationStatus; return { label: statusLabel[status] ?? '未知状态', type: statusType[status] ?? 'info' as const } }

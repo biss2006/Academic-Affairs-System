@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getDisplayLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { computed, defineAsyncComponent, onMounted, reactive, ref } from 'vue'
@@ -543,7 +544,7 @@ onMounted(() => load())
                 <span v-if="notification.isManual" class="manual-label">人工发送</span>
                 <span v-if="!notification.isRead" class="unread-label">未读</span>
               </div>
-              <time>{{ new Date(notification.createdAt).toLocaleString('zh-CN') }}</time>
+              <time>{{ new Date(notification.createdAt).toLocaleString(getDisplayLocale()) }}</time>
             </header>
             <h3>{{ notification.title }}</h3>
             <div class="message-preview">
@@ -867,7 +868,7 @@ onMounted(() => load())
             <span :class="['category-pill', categoryClass(item.category)]">
               {{ categoryLabel(item.category) }}
             </span>
-            <time>{{ new Date(item.createdAt).toLocaleString('zh-CN') }}</time>
+            <time>{{ new Date(item.createdAt).toLocaleString(getDisplayLocale()) }}</time>
           </header>
           <h3>{{ item.title }}</h3>
           <RichMessageContent :content="item.content" rich />
@@ -906,7 +907,7 @@ onMounted(() => load())
           <h3>{{ selectedNotification.title }}</h3>
           <small>
             {{ selectedNotification.senderName }} ·
-            {{ new Date(selectedNotification.createdAt).toLocaleString('zh-CN') }}
+            {{ new Date(selectedNotification.createdAt).toLocaleString(getDisplayLocale()) }}
           </small>
         </div>
       </template>

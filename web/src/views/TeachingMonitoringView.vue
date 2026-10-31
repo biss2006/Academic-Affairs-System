@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getDisplayLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -78,7 +79,7 @@ function experimentStage(row: any): { label: string; type: TagType } {
 
 function dateTime(value?: string) {
   if (!value) return '暂无更新'
-  return new Intl.DateTimeFormat('zh-CN', {
+  return new Intl.DateTimeFormat(getDisplayLocale(), {
     month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
   }).format(new Date(value))
 }

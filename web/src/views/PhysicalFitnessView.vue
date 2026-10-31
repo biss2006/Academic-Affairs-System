@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getDisplayLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -96,7 +97,7 @@ function percentText(value: number | undefined) { return value == null ? '—' :
 function statusType(status: EnumValue) { const code = statusCode(status); return code === 1 ? 'success' : code === 4 ? 'info' : 'warning' }
 function gradeType(grade?: EnumValue): 'success' | 'primary' | 'warning' | 'danger' { const code = gradeCode(grade); return code === 4 ? 'success' : code === 3 ? 'primary' : code === 2 ? 'warning' : 'danger' }
 function duration(value?: number) { if (value == null) return '—'; const seconds = Math.round(Number(value)); return `${Math.floor(seconds / 60)}′${String(seconds % 60).padStart(2, '0')}″` }
-function formatDate(value?: string) { return value ? new Intl.DateTimeFormat('zh-CN').format(new Date(`${value}T00:00:00`)) : '—' }
+function formatDate(value?: string) { return value ? new Intl.DateTimeFormat(getDisplayLocale()).format(new Date(`${value}T00:00:00`)) : '—' }
 function gradePercent(count: number) { return summary.value?.scoredCount ? Math.round(count * 100 / summary.value.scoredCount) : 0 }
 function itemScoreLevel(score?: number) { return score == null ? '暂无评分' : score < 60 ? '需要提升' : score < 80 ? '达标' : score < 90 ? '良好' : '优秀' }
 function itemScoreClass(score?: number) { return score == null ? 'muted' : score < 60 ? 'danger' : score < 80 ? 'warning' : 'success' }

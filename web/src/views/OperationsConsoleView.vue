@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getDisplayLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -188,7 +189,7 @@ const overallStatus = computed<HealthStatus>(() => {
 
 function formatTime(value?: string) {
   if (!value) return '—'
-  return new Date(value).toLocaleString('zh-CN', {
+  return new Date(value).toLocaleString(getDisplayLocale(), {
     hour12: false,
     year: 'numeric',
     month: '2-digit',

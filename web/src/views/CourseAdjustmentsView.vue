@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getDisplayLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -421,7 +422,7 @@ function showSub(type: string) { return type === 'Substitute' }
             <span v-if="!adj.sourceDate && adj.cancelWeek"><b>停课周次：</b>第{{ adj.cancelWeek }}周</span>
             <span v-if="adj.substituteTeacherName"><b>代课教师：</b>{{ adj.substituteTeacherName }}</span>
           </div>
-          <p class="adj-meta"><b>提交时间：</b>{{ new Date(adj.submittedAt).toLocaleString('zh-CN') }}</p>
+          <p class="adj-meta"><b>提交时间：</b>{{ new Date(adj.submittedAt).toLocaleString(getDisplayLocale()) }}</p>
         </div>
         <footer>
           <el-button size="small" type="danger" plain @click="openReject(adj)">退回</el-button>

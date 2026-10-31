@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getDisplayLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -85,7 +86,7 @@ const appealForm = reactive({ batchId: '', resultDetailId: '', reason: '' })
 const scheduleType = (v: any) => enumCode(v, { PlanPublish: 1, DataStart: 2, DataEnd: 3, DeclarationOpen: 4, DeclarationClose: 5, CounselorReviewDeadline: 6, CollegeReviewDeadline: 7, OverallFreeze: 8, PublicityStart: 9, PublicityEnd: 10, FinalPublish: 11, Archive: 12 })
 const lockStatus = (v: any) => enumCode(v, { Live: 1, Locking: 2, Locked: 3, Failed: 4 })
 const scheduleLabels: Record<number, string> = { 1: '方案发布', 4: '材料开放', 5: '材料截止', 6: '辅导员初审截止', 7: '学院复核截止', 8: '总体冻结', 9: '公示开始', 10: '公示结束', 11: '正式发布' }
-const formatDate = (value?: string) => value ? new Date(value).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '未设置'
+const formatDate = (value?: string) => value ? new Date(value).toLocaleString(getDisplayLocale(), { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '未设置'
 const allDimensionsLocked = (batch: any) => Boolean(batch?.dimensionLocks?.length) && batch.dimensionLocks.every((x: any) => lockStatus(x.status) === 3)
 const resultMajors = computed(() => resultFilterOptions.value.majors.filter((x: any) => !resultFilters.collegeId || x.collegeId === resultFilters.collegeId))
 const resultClasses = computed(() => resultFilterOptions.value.classes.filter((x: any) =>

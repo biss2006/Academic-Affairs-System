@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getDisplayLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -316,7 +317,7 @@ const previewConflictNames = computed(() =>
 
 function formatDateTime(value: string) {
   if (!value) return '—'
-  return new Intl.DateTimeFormat('zh-CN', {
+  return new Intl.DateTimeFormat(getDisplayLocale(), {
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',

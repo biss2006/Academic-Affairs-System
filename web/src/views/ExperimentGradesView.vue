@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getDisplayLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -821,7 +822,7 @@ onMounted(async () => {
                     value-format="YYYY-MM-DDTHH:mm:ss"
                     placeholder="未登记"
                   />
-                  <b v-else>{{ row.submittedAt ? new Date(row.submittedAt).toLocaleString('zh-CN') : '未登记' }}</b>
+                  <b v-else>{{ row.submittedAt ? new Date(row.submittedAt).toLocaleString(getDisplayLocale()) : '未登记' }}</b>
                 </label>
                 <label>
                   <span>迟交</span>

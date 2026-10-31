@@ -22,51 +22,51 @@ interface Row {
   [key: string]: unknown
 }
 
-const allTabs: { key: Kind; label: string; hint: string }[] = [
-  { key: 'campuses', label: '校区', hint: '学校的物理校区' },
-  { key: 'colleges', label: '学院', hint: '教学组织单位' },
-  { key: 'majors', label: '专业', hint: '专业与授予学位' },
-  { key: 'classes', label: '行政班', hint: '按年级组织的班级' },
-  { key: 'terms', label: '学期', hint: '教学运行时间轴' },
-  { key: 'buildings', label: '教学楼', hint: '校区内教学建筑' },
-  { key: 'classrooms', label: '教室', hint: '可排课教学空间' },
-  { key: 'course-categories', label: '课程分类', hint: '课程所属教学领域' },
-]
+const allTabs = computed<{ key: Kind; label: string; hint: string }[]>(() => [
+  { key: 'campuses', label: t('baseData.campus'), hint: t('baseData.campusHint') },
+  { key: 'colleges', label: t('baseData.college'), hint: t('baseData.collegeHint') },
+  { key: 'majors', label: t('baseData.major'), hint: t('baseData.majorHint') },
+  { key: 'classes', label: t('baseData.class'), hint: t('baseData.classHint') },
+  { key: 'terms', label: t('baseData.term'), hint: t('baseData.termHint') },
+  { key: 'buildings', label: t('baseData.building'), hint: t('baseData.buildingHint') },
+  { key: 'classrooms', label: t('baseData.classroom'), hint: t('baseData.classroomHint') },
+  { key: 'course-categories', label: t('baseData.category'), hint: t('baseData.categoryHint') },
+])
 
 const auth = useAuthStore()
 const route = useRoute()
-const groups = {
+const groups = computed(() => ({
   organization: {
-    title: '组织机构',
+    title: t('baseData.organization'),
     kicker: 'ORGANIZATION DIRECTORY',
-    description: '维护校区、学院、专业与行政班的稳定组织层级。',
+    description: t('baseData.organizationDescription'),
     kinds: ['campuses', 'colleges', 'majors', 'classes'] as Kind[],
   },
   terms: {
-    title: '学年学期',
+    title: t('baseData.academicTerms'),
     kicker: 'ACADEMIC CALENDAR',
-    description: '集中维护教学年度、学期边界与当前运行学期。',
+    description: t('baseData.termDescription'),
     kinds: ['terms'] as Kind[],
   },
   facilities: {
-    title: '教学场所',
+    title: t('baseData.facilities'),
     kicker: 'TEACHING FACILITIES',
-    description: '按校区和教学楼维护可用于排课的教室资源。',
+    description: t('baseData.facilitiesDescription'),
     kinds: ['buildings', 'classrooms'] as Kind[],
   },
   'course-categories': {
-    title: '课程分类',
+    title: t('baseData.category'),
     kicker: 'COURSE TAXONOMY',
-    description: '统一维护基础课、美育、德育、创新创业等课程教学领域。课程性质与课程分类相互独立。',
+    description: t('baseData.categoryDescription'),
     kinds: ['course-categories'] as Kind[],
   },
-}
+}))
 const group = computed(() => {
-  const key = String(route.meta.baseGroup ?? 'organization') as keyof typeof groups
-  return groups[key] ?? groups.organization
+  const key = String(route.meta.baseGroup ?? 'organization') as keyof typeof groups.value
+  return groups.value[key] ?? groups.value.organization
 })
 const tabs = computed(() =>
-  allTabs.filter((tab) => group.value.kinds.includes(tab.key)),
+  allTabs.value.filter((tab) => group.value.kinds.includes(tab.key)),
 )
 const active = ref<Kind>(group.value.kinds[0])
 const rows = ref<Row[]>([])
@@ -125,15 +125,15 @@ const pagedRows = computed(() => serverPaged.value
       (currentPage.value - 1) * pageSize.value,
       currentPage.value * pageSize.value,
     ))
-const venueNatureOptions = [
-  { value: 1, label: '普通教室' },
-  { value: 2, label: '实验室' },
-  { value: 4, label: '实训室' },
-  { value: 8, label: '计算机机房' },
-  { value: 16, label: '语音室' },
-  { value: 32, label: '体育场地' },
-  { value: 64, label: '艺术场地' },
-]
+const venueNatureOptions = computed(() => [
+  { value: 1, label: t('baseData.generalRoom') },
+  { value: 2, label: t('baseData.laboratory') },
+  { value: 4, label: t('baseData.training') },
+  { value: 8, label: t('baseData.computerLab') },
+  { value: 16, label: t('baseData.languageLab') },
+  { value: 32, label: t('baseData.sports') },
+  { value: 64, label: t('baseData.arts') },
+])
 const venueNatureValue = (value: unknown) => {
   if (typeof value === 'number') return value
   if (typeof value !== 'string') return 0
@@ -143,10 +143,10 @@ const venueNatureValue = (value: unknown) => {
   }
   return value.split(',').reduce((sum, name) => sum | (names[name.trim()] ?? 0), 0)
 }
-const venueNatureLabel = (value: unknown) => venueNatureOptions
+const venueNatureLabel = (value: unknown) => venueNatureOptions.value
   .filter((item) => (venueNatureValue(value) & item.value) !== 0)
   .map((item) => item.label)
-  .join('、') || '未设置'
+  .join(t('baseData.listSeparator')) || t('baseData.unset')
 
 function resetForm(row?: Row) {
   Object.keys(form).forEach((key) => delete form[key])
@@ -161,7 +161,7 @@ function resetForm(row?: Row) {
   }, row ?? {})
   if (active.value === 'classrooms') {
     const value = venueNatureValue((row as any)?.teachingVenueNature ?? 1)
-    form.teachingVenueNatures = venueNatureOptions
+    form.teachingVenueNatures = venueNatureOptions.value
       .filter((item) => (value & item.value) !== 0)
       .map((item) => item.value)
   }
@@ -235,7 +235,7 @@ async function downloadTemplate() {
   try {
     await downloadApiFile(
       `/base-data/${active.value}/template`,
-      `${title.value}导入模板.xlsx`,
+      t('baseData.templateFile', { title: title.value }),
     )
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -267,7 +267,7 @@ async function exportRows() {
       `${title.value}.xlsx`,
       { params },
     )
-    ElMessage.success(`${title.value}已导出`)
+    ElMessage.success(t('baseData.exported', { title: title.value }))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   }
@@ -287,13 +287,13 @@ async function handleImport(event: Event) {
     const path = `/base-data/${active.value}/import`
     const preview = (await importExcel(path, file, true)).data
     const confirmed = await ElMessageBox.confirm(
-      `预检通过：将新增 ${preview.created} 条、更新 ${preview.updated} 条，共处理 ${preview.total} 条。确认正式导入？`,
-      '确认导入',
-      { type: 'warning', confirmButtonText: '正式导入', cancelButtonText: '取消' },
+      t('baseData.importConfirm', { created: preview.created, updated: preview.updated, total: preview.total }),
+      t('baseData.confirmImport'),
+      { type: 'warning', confirmButtonText: t('baseData.import'), cancelButtonText: t('baseData.cancel') },
     ).then(() => true).catch(() => false)
     if (!confirmed) return
     const { data } = await importExcel(path, file)
-    ElMessage.success(`导入完成：新增 ${data.created} 条，更新 ${data.updated} 条`)
+    ElMessage.success(t('baseData.imported', { created: data.created, updated: data.updated }))
     await Promise.all([load(), loadReferences()])
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -316,7 +316,7 @@ function openEdit(row: any) {
 
 async function save() {
   if (!form.code?.trim() || !form.name?.trim()) {
-    ElMessage.warning('请填写编码和名称。')
+    ElMessage.warning(t('baseData.requiredFields'))
     return
   }
   try {
@@ -331,7 +331,7 @@ async function save() {
     } else {
       await http.post(`/base-data/${active.value}`, payload)
     }
-    ElMessage.success(editingId.value ? '已保存修改' : `已新增${title.value}`)
+    ElMessage.success(editingId.value ? t('baseData.saved') : t('baseData.created', { title: title.value }))
     dialogVisible.value = false
     await Promise.all([load(), loadReferences()])
   } catch (error) {
@@ -342,12 +342,12 @@ async function save() {
 async function remove(row: any) {
   try {
     await ElMessageBox.confirm(
-      `确定删除“${row.name}”吗？已被业务引用的数据将无法删除。`,
-      '删除确认',
-      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
+      t('baseData.deleteConfirm', { name: row.name }),
+      t('baseData.deleteTitle'),
+      { type: 'warning', confirmButtonText: t('baseData.delete'), cancelButtonText: t('baseData.cancel') },
     )
     await http.delete(`/base-data/${active.value}/${row.id}`)
-    ElMessage.success('已删除')
+    ElMessage.success(t('baseData.deleted'))
     await load()
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
@@ -361,12 +361,12 @@ function termTableRowClass({ row }: { row: any }) {
 async function setCurrentTerm(row: any) {
   try {
     await ElMessageBox.confirm(
-      `将“${row.name}”切换为当前学期？其他学期会自动转为历史显示，但不会自动归档，也不会冻结成绩和补考。`,
-      '切换当前学期',
-      { type: 'warning', confirmButtonText: '切换为当前', cancelButtonText: '取消' },
+      t('baseData.switchConfirm', { name: row.name }),
+      t('baseData.switchTerm'),
+      { type: 'warning', confirmButtonText: t('baseData.switchCurrent'), cancelButtonText: t('baseData.cancel') },
     )
     await http.post(`/base-data/terms/${row.id}/set-current`)
-    ElMessage.success(`当前学期已切换为“${row.name}”`)
+    ElMessage.success(t('baseData.switched', { name: row.name }))
     await load()
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
@@ -412,7 +412,7 @@ watch(
       </div>
       <div class="page-actions">
         <el-button v-if="canManage" type="primary" :icon="Plus" @click="openCreate">
-          新增{{ title }}
+          {{ t('baseData.addTitle', { title }) }}
         </el-button>
       </div>
     </section>
@@ -422,7 +422,7 @@ watch(
         v-if="tabs.length > 1"
         class="data-tabs"
         :style="{ '--tab-count': tabs.length }"
-        aria-label="基础数据分类"
+        aria-:label="t('baseData.tabsAria')"
       >
         <button
           v-for="tab in tabs"
@@ -437,8 +437,8 @@ watch(
       </nav>
 
       <div class="table-toolbar base-data-toolbar">
-        <el-select v-if="active === 'terms'" v-model="archiveFilter" clearable placeholder="全部归档状态"><el-option label="未归档" :value="false" /><el-option label="已归档" :value="true" /></el-select>
-        <el-input v-model="keyword" :prefix-icon="Search" clearable placeholder="搜索编码、名称或所属单位" />
+        <el-select v-if="active === 'terms'" v-model="archiveFilter" clearable :placeholder="t('baseData.allArchive')"><el-option :label="t('baseData.unarchived')" :value="false" /><el-option :label="t('baseData.archived')" :value="true" /></el-select>
+        <el-input v-model="keyword" :prefix-icon="Search" clearable :placeholder="t('baseData.search')" />
         <template v-if="active === 'classes'">
           <el-select v-model="listFilters.collegeId" clearable :placeholder="t('businessLabels.allColleges')" @change="() => { listFilters.majorId = undefined; load() }">
             <el-option v-for="item in references.colleges" :key="item.id" :label="item.name" :value="item.id" />
@@ -446,30 +446,30 @@ watch(
           <el-select v-model="listFilters.majorId" clearable filterable :placeholder="t('businessLabels.allMajors')" @change="load()">
             <el-option v-for="item in filteredMajors" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
-          <el-input-number v-model="listFilters.grade" :min="1900" :max="2200" controls-position="right" placeholder="入学年级" @change="load()" />
+          <el-input-number v-model="listFilters.grade" :min="1900" :max="2200" controls-position="right" :placeholder="t('baseData.enrollmentYear')" @change="load()" />
         </template>
         <template v-else-if="active === 'classrooms'">
-          <el-select v-model="listFilters.campusId" clearable placeholder="全部校区" @change="() => { listFilters.buildingId = undefined; load() }">
+          <el-select v-model="listFilters.campusId" clearable :placeholder="t('baseData.allCampuses')" @change="() => { listFilters.buildingId = undefined; load() }">
             <el-option v-for="item in references.campuses" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
-          <el-select v-model="listFilters.buildingId" clearable filterable placeholder="全部教学楼" @change="load()">
+          <el-select v-model="listFilters.buildingId" clearable filterable :placeholder="t('baseData.allBuildings')" @change="load()">
             <el-option v-for="item in filteredBuildings" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
-          <el-select v-model="listFilters.teachingVenueNature" clearable placeholder="场地性质" @change="load()">
+          <el-select v-model="listFilters.teachingVenueNature" clearable :placeholder="t('baseData.venueNature')" @change="load()">
             <el-option v-for="item in venueNatureOptions" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
-          <el-input-number v-model="listFilters.minimumCapacity" :min="1" controls-position="right" placeholder="最小容量" @change="load()" />
+          <el-input-number v-model="listFilters.minimumCapacity" :min="1" controls-position="right" :placeholder="t('baseData.minimumCapacity')" @change="load()" />
         </template>
         <el-select v-if="serverPaged" v-model="listFilters.isEnabled" clearable :placeholder="t('businessLabels.allStatus')" @change="load()">
           <el-option :label="t('businessLabels.enabled')" :value="true" />
-          <el-option label="停用" :value="false" />
+          <el-option :label="t('baseData.disabled')" :value="false" />
         </el-select>
         <el-button :icon="Search" @click="load()">{{ t('businessLabels.search') }}</el-button>
         <el-button :icon="Refresh" @click="() => load(false)">{{ t('businessLabels.refresh') }}</el-button>
         <template v-if="canManage">
           <el-button :icon="Document" @click="downloadTemplate">{{ t('businessLabels.downloadTemplate') }}</el-button>
-          <el-button :icon="Upload" :loading="importing" @click="chooseImportFile">Excel 导入</el-button>
-          <el-button :icon="Download" @click="exportRows">导出结果</el-button>
+          <el-button :icon="Upload" :loading="importing" @click="chooseImportFile">{{ t('baseData.excelImport') }}</el-button>
+          <el-button :icon="Download" @click="exportRows">{{ t('baseData.export') }}</el-button>
           <input
             ref="fileInput"
             class="visually-hidden"
@@ -478,7 +478,7 @@ watch(
             @change="handleImport"
           />
         </template>
-        <span>共 {{ serverPaged ? total : filteredRows.length }} 条</span>
+        <span>{{ t('baseData.total', { count: serverPaged ? total : filteredRows.length }) }}</span>
       </div>
 
       <el-alert
@@ -487,15 +487,15 @@ watch(
         type="info"
         :closable="false"
         show-icon
-        title="切换当前学期只改变默认工作学期；归档需手动执行，归档后仍可处理补考与成绩更正。"
+        :title="t('baseData.switchHint')"
       />
 
       <div v-if="active === 'terms' && canManage" style="display:flex; gap:8px; flex-wrap:wrap; margin:12px 0">
-        <el-select v-model="archiveSelection" multiple collapse-tags placeholder="选择学期" style="width:260px">
+        <el-select v-model="archiveSelection" multiple collapse-tags :placeholder="t('baseData.selectTerms')" style="width:260px">
           <el-option v-for="term in pagedRows" :key="term.id" :value="term.id" :label="term.name" />
         </el-select>
-        <el-button :disabled="!archiveSelection.length" @click="archiveDialog?.open('terms', archiveSelection.map(id => ({ id })), true)">批量归档</el-button>
-        <el-button :disabled="!archiveSelection.length" @click="archiveDialog?.open('terms', archiveSelection.map(id => ({ id })), false)">批量恢复</el-button>
+        <el-button :disabled="!archiveSelection.length" @click="archiveDialog?.open('terms', archiveSelection.map(id => ({ id })), true)">{{ t('baseData.archiveMany') }}</el-button>
+        <el-button :disabled="!archiveSelection.length" @click="archiveDialog?.open('terms', archiveSelection.map(id => ({ id })), false)">{{ t('baseData.restoreMany') }}</el-button>
       </div>
       <div v-if="active === 'terms'" class="term-mobile-list">
         <article
@@ -509,9 +509,9 @@ watch(
               <h3>{{ row.name }}</h3>
               <p>{{ row.academicYear }}</p>
             </div>
-            <el-tag v-if="row.isCurrent" type="success">当前</el-tag>
-            <el-tag v-else-if="row.isArchived" type="info">已归档</el-tag>
-            <span v-else class="term-history-label">历史学期</span>
+            <el-tag v-if="row.isCurrent" type="success">{{ t('baseData.current') }}</el-tag>
+            <el-tag v-else-if="row.isArchived" type="info">{{ t('baseData.archived') }}</el-tag>
+            <span v-else class="term-history-label">{{ t('baseData.historical') }}</span>
           </header>
           <footer v-if="canManage">
             <el-button
@@ -520,15 +520,15 @@ watch(
               type="success"
               plain
               @click="setCurrentTerm(row)"
-            >设为当前</el-button>
+            >{{ t('baseData.setCurrent') }}</el-button>
             <el-button
               v-if="!row.isCurrent"
               size="small"
               :type="row.isArchived ? 'primary' : 'warning'"
               plain
               @click="toggleTermArchive(row)"
-            >{{ row.isArchived ? '撤销归档' : '归档' }}</el-button>
-            <el-button size="small" @click="archiveDialog?.showHistory('terms', row.id)">归档历史</el-button>
+            >{{ row.isArchived ? t('baseData.unarchive') : t('baseData.archive') }}</el-button>
+            <el-button size="small" @click="archiveDialog?.showHistory('terms', row.id)">{{ t('baseData.archiveHistory') }}</el-button>
             <el-button size="small" :disabled="row.isArchived" @click="openEdit(row)">{{ t('businessLabels.edit') }}</el-button>
             <el-button
               v-if="!row.isCurrent"
@@ -548,35 +548,35 @@ watch(
         class="data-table"
         :class="{ 'term-desktop-table': active === 'terms' }"
       >
-        <el-table-column v-if="active === 'terms' && canManage" label="归档历史" width="110"><template #default="{ row }"><el-button link @click="archiveDialog?.showHistory('terms', row.id)">查看历史</el-button></template></el-table-column>
-        <el-table-column prop="code" label="编码" min-width="130" />
-        <el-table-column prop="name" label="名称" min-width="180" />
-        <el-table-column v-if="active === 'colleges'" prop="campusName" label="所属校区" min-width="140" />
-        <el-table-column v-if="active === 'majors'" prop="collegeName" label="所属学院" min-width="150" />
-        <el-table-column v-if="active === 'majors'" prop="degreeType" label="学位类型" min-width="120" />
-        <el-table-column v-if="active === 'classes'" prop="majorName" label="所属专业" min-width="170" />
+        <el-table-column v-if="active === 'terms' && canManage" :label="t('baseData.archiveHistory')" width="110"><template #default="{ row }"><el-button link @click="archiveDialog?.showHistory('terms', row.id)">{{ t('baseData.viewHistory') }}</el-button></template></el-table-column>
+        <el-table-column prop="code" :label="t('baseData.code')" min-width="130" />
+        <el-table-column prop="name" :label="t('baseData.name')" min-width="180" />
+        <el-table-column v-if="active === 'colleges'" prop="campusName" :label="t('baseData.parentCampus')" min-width="140" />
+        <el-table-column v-if="active === 'majors'" prop="collegeName" :label="t('baseData.parentCollege')" min-width="150" />
+        <el-table-column v-if="active === 'majors'" prop="degreeType" :label="t('baseData.degreeType')" min-width="120" />
+        <el-table-column v-if="active === 'classes'" prop="majorName" :label="t('baseData.parentMajor')" min-width="170" />
         <el-table-column v-if="active === 'classes'" prop="grade" :label="t('businessLabels.grade')" width="90" />
-        <el-table-column v-if="active === 'classes'" prop="counselorName" label="辅导员" min-width="120">
-          <template #default="{ row }">{{ row.counselorName || '未分配' }}</template>
+        <el-table-column v-if="active === 'classes'" prop="counselorName" :label="t('baseData.counselor')" min-width="120">
+          <template #default="{ row }">{{ row.counselorName || t('baseData.unassigned') }}</template>
         </el-table-column>
-        <el-table-column v-if="active === 'terms'" prop="academicYear" label="学年" width="120" />
-        <el-table-column v-if="active === 'terms'" label="运行状态" width="120">
+        <el-table-column v-if="active === 'terms'" prop="academicYear" :label="t('baseData.academicYear')" width="120" />
+        <el-table-column v-if="active === 'terms'" :label="t('baseData.operationalStatus')" width="120">
           <template #default="{ row }">
-            <el-tag v-if="row.isCurrent" type="success">当前</el-tag>
-            <el-tag v-else-if="row.isArchived" type="info">已归档</el-tag>
-            <span v-else>历史学期</span>
+            <el-tag v-if="row.isCurrent" type="success">{{ t('baseData.current') }}</el-tag>
+            <el-tag v-else-if="row.isArchived" type="info">{{ t('baseData.archived') }}</el-tag>
+            <span v-else>{{ t('baseData.historical') }}</span>
           </template>
         </el-table-column>
-        <el-table-column v-if="active === 'buildings'" prop="campusName" label="所属校区" min-width="140" />
+        <el-table-column v-if="active === 'buildings'" prop="campusName" :label="t('baseData.parentCampus')" min-width="140" />
         <el-table-column v-if="active === 'classrooms'" prop="buildingName" :label="t('businessLabels.building')" min-width="130" />
-        <el-table-column v-if="active === 'classrooms'" prop="floor" label="楼层" width="80"><template #default="{ row }">{{ row.floor }} 层</template></el-table-column>
+        <el-table-column v-if="active === 'classrooms'" prop="floor" :label="t('baseData.floor')" width="80"><template #default="{ row }">{{ t('baseData.floorNumber', { floor: row.floor }) }}</template></el-table-column>
         <el-table-column v-if="active === 'classrooms'" prop="capacity" :label="t('businessLabels.capacity')" width="90" />
-        <el-table-column v-if="active === 'classrooms'" label="场地性质" min-width="180">
+        <el-table-column v-if="active === 'classrooms'" :label="t('baseData.venueNature')" min-width="180">
           <template #default="{ row }">{{ venueNatureLabel(row.teachingVenueNature) }}</template>
         </el-table-column>
         <el-table-column :label="t('businessLabels.status')" width="90">
           <template #default="{ row }">
-            <span class="table-status" :class="{ off: !row.isEnabled }">{{ row.isEnabled ? '启用' : '停用' }}</span>
+            <span class="table-status" :class="{ off: !row.isEnabled }">{{ row.isEnabled ? t('baseData.enabled') : t('baseData.disabled') }}</span>
           </template>
         </el-table-column>
         <el-table-column
@@ -592,13 +592,13 @@ watch(
                 link
                 type="success"
                 @click="setCurrentTerm(row)"
-              >设为当前</el-button>
+              >{{ t('baseData.setCurrent') }}</el-button>
               <el-button
                 v-if="!row.isCurrent"
                 link
                 :type="row.isArchived ? 'primary' : 'warning'"
                 @click="toggleTermArchive(row)"
-              >{{ row.isArchived ? '撤销归档' : '归档' }}</el-button>
+              >{{ row.isArchived ? t('baseData.unarchive') : t('baseData.archive') }}</el-button>
             </template>
             <el-button link type="primary" :disabled="active === 'terms' && row.isArchived" @click="openEdit(row)">{{ t('businessLabels.edit') }}</el-button>
             <el-button
@@ -609,7 +609,7 @@ watch(
             >{{ t('businessLabels.delete') }}</el-button>
           </template>
         </el-table-column>
-        <template #empty><el-empty description="暂无数据，点击右上角开始新增" /></template>
+        <template #empty><el-empty :description="t('baseData.empty')" /></template>
       </el-table>
       <el-pagination
         v-if="(serverPaged ? total : filteredRows.length) > pageSize"
@@ -624,38 +624,38 @@ watch(
       />
     </section>
 
-    <el-dialog v-model="dialogVisible" :title="`${editingId ? '编辑' : '新增'}${title}`" width="560px">
+    <el-dialog v-model="dialogVisible" :title="t(editingId ? 'baseData.editTitle' : 'baseData.addTitle', { title })" width="560px">
       <el-form label-position="top" class="entity-form">
         <div class="form-grid">
-          <el-form-item label="编码" required><el-input v-model="form.code" placeholder="用于唯一识别" /></el-form-item>
-          <el-form-item label="名称" required><el-input v-model="form.name" /></el-form-item>
+          <el-form-item :label="t('baseData.code')" required><el-input v-model="form.code" :placeholder="t('baseData.unique')" /></el-form-item>
+          <el-form-item :label="t('baseData.name')" required><el-input v-model="form.name" /></el-form-item>
         </div>
-        <el-form-item v-if="active === 'campuses'" label="地址">
+        <el-form-item v-if="active === 'campuses'" :label="t('baseData.address')">
           <el-input v-model="form.description" />
         </el-form-item>
-        <el-form-item v-if="active === 'colleges' || active === 'buildings'" label="所属校区">
+        <el-form-item v-if="active === 'colleges' || active === 'buildings'" :label="t('baseData.parentCampus')">
           <el-select v-model="form.campusId" clearable>
             <el-option v-for="item in references.campuses" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
-        <el-form-item v-if="active === 'colleges'" label="学院简称"><el-input v-model="form.shortName" /></el-form-item>
-        <el-form-item v-if="active === 'majors'" label="所属学院" required>
+        <el-form-item v-if="active === 'colleges'" :label="t('baseData.shortName')"><el-input v-model="form.shortName" /></el-form-item>
+        <el-form-item v-if="active === 'majors'" :label="t('baseData.parentCollege')" required>
           <el-select v-model="form.collegeId">
             <el-option v-for="item in references.colleges" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
         <div v-if="active === 'majors'" class="form-grid">
-          <el-form-item label="学位类型"><el-input v-model="form.degreeType" /></el-form-item>
-          <el-form-item label="学制"><el-input-number v-model="form.schoolingYears" :min="1" :max="8" /></el-form-item>
+          <el-form-item :label="t('baseData.degreeType')"><el-input v-model="form.degreeType" /></el-form-item>
+          <el-form-item :label="t('baseData.schoolingYears')"><el-input-number v-model="form.schoolingYears" :min="1" :max="8" /></el-form-item>
         </div>
-        <el-form-item v-if="active === 'classes'" label="所属专业" required>
+        <el-form-item v-if="active === 'classes'" :label="t('baseData.parentMajor')" required>
           <el-select v-model="form.majorId" filterable>
             <el-option v-for="item in references.majors" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
         <div v-if="active === 'classes'" class="form-grid">
           <el-form-item :label="t('businessLabels.grade')"><el-input-number v-model="form.grade" :min="2000" :max="2200" /></el-form-item>
-          <el-form-item label="辅导员账号">
+          <el-form-item :label="t('baseData.counselorAccount')">
             <el-select v-model="form.counselorUserId" clearable filterable>
               <el-option
                 v-for="item in references.counselors"
@@ -668,12 +668,12 @@ watch(
         </div>
         <template v-if="active === 'terms'">
           <div class="form-grid">
-            <el-form-item label="学年"><el-input v-model="form.academicYear" /></el-form-item>
-            <el-form-item label="学期季">
+            <el-form-item :label="t('baseData.academicYear')"><el-input v-model="form.academicYear" /></el-form-item>
+            <el-form-item :label="t('baseData.season')">
               <el-select v-model="form.season">
-                <el-option label="秋季学期" value="Autumn" />
-                <el-option label="春季学期" value="Spring" />
-                <el-option label="夏季学期" value="Summer" />
+                <el-option :label="t('baseData.autumn')" value="Autumn" />
+                <el-option :label="t('baseData.spring')" value="Spring" />
+                <el-option :label="t('baseData.summer')" value="Summer" />
               </el-select>
             </el-form-item>
           </div>
@@ -683,30 +683,30 @@ watch(
           </div>
           <el-form-item>
             <el-checkbox v-model="form.isCurrent" :disabled="form.isArchived">
-              设为当前学期
+              {{ t('baseData.setCurrentTerm') }}
             </el-checkbox>
-            <span v-if="form.isArchived" class="field-help">已归档学期需先撤销归档。</span>
+            <span v-if="form.isArchived" class="field-help">{{ t('baseData.unarchiveFirst') }}</span>
           </el-form-item>
         </template>
-        <el-form-item v-if="active === 'classrooms'" label="所属教学楼" required>
+        <el-form-item v-if="active === 'classrooms'" :label="t('baseData.parentBuilding')" required>
           <el-select v-model="form.buildingId">
             <el-option v-for="item in references.buildings" :key="item.id" :label="`${item.campusName} · ${item.name}`" :value="item.id" />
           </el-select>
         </el-form-item>
         <div v-if="active === 'classrooms'" class="form-grid">
           <el-form-item :label="t('businessLabels.capacity')"><el-input-number v-model="form.capacity" :min="1" :max="1000" /></el-form-item>
-          <el-form-item label="所在楼层"><el-input-number v-model="form.floor" :min="1" :max="99" /></el-form-item>
-          <el-form-item label="教室类型"><el-input v-model="form.roomType" /></el-form-item>
+          <el-form-item :label="t('baseData.locatedFloor')"><el-input-number v-model="form.floor" :min="1" :max="99" /></el-form-item>
+          <el-form-item :label="t('baseData.roomType')"><el-input v-model="form.roomType" /></el-form-item>
         </div>
-        <el-form-item v-if="active === 'classrooms'" label="教学场地性质" required>
+        <el-form-item v-if="active === 'classrooms'" :label="t('baseData.teachingVenueNature')" required>
           <el-checkbox-group v-model="form.teachingVenueNatures">
             <el-checkbox v-for="item in venueNatureOptions" :key="item.value" :value="item.value">{{ item.label }}</el-checkbox>
           </el-checkbox-group>
         </el-form-item>
-        <el-form-item v-if="active === 'classrooms'" label="设备"><el-input v-model="form.equipment" /></el-form-item>
+        <el-form-item v-if="active === 'classrooms'" :label="t('baseData.equipment')"><el-input v-model="form.equipment" /></el-form-item>
         <div class="form-grid compact">
-          <el-form-item label="排序"><el-input-number v-model="form.sortOrder" :min="0" /></el-form-item>
-          <el-form-item :label="t('businessLabels.status')"><el-switch v-model="form.isEnabled" :active-text="t('businessLabels.enabled')" inactive-text="停用" /></el-form-item>
+          <el-form-item :label="t('baseData.sort')"><el-input-number v-model="form.sortOrder" :min="0" /></el-form-item>
+          <el-form-item :label="t('businessLabels.status')"><el-switch v-model="form.isEnabled" :active-text="t('businessLabels.enabled')" :inactive-text="t('baseData.disabled')" /></el-form-item>
         </div>
       </el-form>
       <template #footer>

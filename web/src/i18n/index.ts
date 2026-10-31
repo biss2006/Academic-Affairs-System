@@ -30,6 +30,10 @@ function detectLocale(): AppLocale {
 
 export const currentLocale = ref<AppLocale>(detectLocale())
 
+export function getDisplayLocale(): AppLocale {
+  return currentLocale.value
+}
+
 export const i18n = createI18n({
   legacy: false,
   locale: currentLocale.value,

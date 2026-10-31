@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getDisplayLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { Capacitor } from '@capacitor/core'
@@ -201,7 +202,7 @@ function serverUtcTime(value: string | null | undefined) {
 }
 
 function formatServerTime(value: string) {
-  return new Date(serverUtcTime(value)).toLocaleTimeString('zh-CN', {
+  return new Date(serverUtcTime(value)).toLocaleTimeString(getDisplayLocale(), {
     hour: '2-digit',
     minute: '2-digit',
   })
