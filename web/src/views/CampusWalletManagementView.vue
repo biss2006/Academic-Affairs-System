@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import http, { apiErrorMessage } from '../api/http'
 import { downloadApiFile } from '../api/excel'
@@ -22,9 +23,10 @@ const classes = ref<ClassOption[]>([])
 const filters = ref({ grade: undefined as number | undefined, collegeId: '', majorId: '', administrativeClassId: '' })
 const filteredMajors = computed(() => majors.value.filter(x => !filters.value.collegeId || x.collegeId === filters.value.collegeId))
 const filteredClasses = computed(() => classes.value.filter(x => (!filters.value.majorId || x.majorId === filters.value.majorId) && (!filters.value.grade || x.grade === filters.value.grade)))
-const currency = (value: number) => `¥${value.toFixed(2)}`
+const { locale, t } = useI18n()
+const currency = (value: number) => new Intl.NumberFormat(locale.value, { style: 'currency', currency: 'CNY' }).format(value)
 const walletStudent = (value: unknown) => value as WalletStudent
-const formatTime = (value?: string) => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '从未调整'
+const formatTime = (value?: string) => value ? new Date(value).toLocaleString(locale.value, { hour12: false }) : t('wallet.neverAdjusted')
 
 async function load() {
   loading.value = true
@@ -44,19 +46,19 @@ async function loadOptions() {
 }
 async function adjust(item: WalletStudent) {
   try {
-    const { value: amount } = await ElMessageBox.prompt(`为 ${item.name}（${item.studentNumber}）调整余额；正数充值，负数扣减。`, '调整校园余额', { inputPattern: /^-?\d+(\.\d{1,2})?$/, inputErrorMessage: '请输入金额，最多两位小数' })
-    const { value: reason } = await ElMessageBox.prompt('请填写调整原因。该内容将永久保留在余额流水中。', '调整原因', { inputValidator: value => value.trim() ? true : '必须填写调整原因' })
+    const { value: amount } = await ElMessageBox.prompt(t('wallet.adjustPrompt', { name: item.name, number: item.studentNumber }), t('wallet.adjustTitle'), { inputPattern: /^-?\d+(\.\d{1,2})?$/, inputErrorMessage: t('wallet.amountError') })
+    const { value: reason } = await ElMessageBox.prompt(t('wallet.reasonPrompt'), t('wallet.reasonTitle'), { inputValidator: value => value.trim() ? true : t('wallet.reasonRequired') })
     await http.post(`/campus-registrations/wallets/students/${item.id}/adjust`, { amount: Number(amount), reason })
-    ElMessage.success('余额已调整'); await load()
+    ElMessage.success(t('wallet.adjusted')); await load()
   } catch (error) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) }
 }
 async function downloadTemplate() {
-  try { await downloadApiFile('/campus-registrations/wallets/adjustment-template.xlsx', '学生余额批量调整模板.xlsx') }
+  try { await downloadApiFile('/campus-registrations/wallets/adjustment-template.xlsx', t('wallet.templateFilename')) }
   catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
 async function exportWallets() {
   try {
-    await downloadApiFile('/campus-registrations/wallets/export.xlsx', '学生余额.xlsx', {
+    await downloadApiFile('/campus-registrations/wallets/export.xlsx', t('wallet.exportFilename'), {
       params: { keyword: keyword.value || undefined, ...filters.value },
     })
   }
@@ -65,7 +67,7 @@ async function exportWallets() {
 async function importFile(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]; if (!file) return
   const form = new FormData(); form.append('file', file)
-  try { const { data } = await http.post('/campus-registrations/wallets/import-adjustments', form); ElMessage.success(`已调整 ${data.adjusted} 名学生`); await load() }
+  try { const { data } = await http.post('/campus-registrations/wallets/import-adjustments', form); ElMessage.success(t('wallet.imported', { count: data.adjusted })); await load() }
   catch (error) { ElMessage.error(apiErrorMessage(error)) }
   finally { if (fileInput.value) fileInput.value.value = '' }
 }
@@ -74,23 +76,23 @@ onMounted(async () => { await loadOptions(); await load() })
 
 <template>
   <section class="wallet-page" v-loading="loading">
-    <header><p>FINANCIAL LEDGER</p><h2>学生余额管理</h2><span>独立资金台账，覆盖全部学生；不使用学生档案管理页面。</span></header>
+    <header><p>FINANCIAL LEDGER</p><h2>{{ t('wallet.title') }}</h2><span>{{ t('wallet.description') }}</span></header>
     <el-card>
       <div class="toolbar">
-        <el-input v-model="keyword" clearable placeholder="按学号或姓名搜索" @keyup.enter="page = 1; load()" />
-        <el-select v-model="filters.grade" clearable placeholder="年级" @change="resetDependent('grade')"><el-option v-for="value in [...new Set(classes.map(x => x.grade))].sort()" :key="value" :label="`${value} 级`" :value="value" /></el-select>
-        <el-select v-model="filters.collegeId" clearable placeholder="学院" @change="resetDependent('college')"><el-option v-for="item in colleges" :key="item.id" :label="item.name" :value="item.id" /></el-select>
-        <el-select v-model="filters.majorId" clearable placeholder="专业" @change="resetDependent('major')"><el-option v-for="item in filteredMajors" :key="item.id" :label="item.name" :value="item.id" /></el-select>
-        <el-select v-model="filters.administrativeClassId" clearable placeholder="行政班"><el-option v-for="item in filteredClasses" :key="item.id" :label="`${item.grade}级 ${item.name}`" :value="item.id" /></el-select>
-        <el-button type="primary" @click="page = 1; load()">查询</el-button>
-        <el-button @click="downloadTemplate">下载批量模板</el-button>
-        <el-button @click="fileInput?.click()">导入批量调整</el-button>
-        <el-button @click="exportWallets">导出当前学生余额</el-button>
+        <el-input v-model="keyword" clearable :placeholder="t('wallet.searchPlaceholder')" @keyup.enter="page = 1; load()" />
+        <el-select v-model="filters.grade" clearable :placeholder="t('wallet.grade')" @change="resetDependent('grade')"><el-option v-for="value in [...new Set(classes.map(x => x.grade))].sort()" :key="value" :label="t('wallet.gradeOption', { grade: value })" :value="value" /></el-select>
+        <el-select v-model="filters.collegeId" clearable :placeholder="t('wallet.college')" @change="resetDependent('college')"><el-option v-for="item in colleges" :key="item.id" :label="item.name" :value="item.id" /></el-select>
+        <el-select v-model="filters.majorId" clearable :placeholder="t('wallet.major')" @change="resetDependent('major')"><el-option v-for="item in filteredMajors" :key="item.id" :label="item.name" :value="item.id" /></el-select>
+        <el-select v-model="filters.administrativeClassId" clearable :placeholder="t('wallet.class')"><el-option v-for="item in filteredClasses" :key="item.id" :label="t('wallet.classOption', { grade: item.grade, name: item.name })" :value="item.id" /></el-select>
+        <el-button type="primary" @click="page = 1; load()">{{ t('wallet.search') }}</el-button>
+        <el-button @click="downloadTemplate">{{ t('wallet.downloadTemplate') }}</el-button>
+        <el-button @click="fileInput?.click()">{{ t('wallet.import') }}</el-button>
+        <el-button @click="exportWallets">{{ t('wallet.export') }}</el-button>
         <input ref="fileInput" type="file" accept=".xlsx" hidden @change="importFile" />
       </div>
-      <el-alert type="info" :closable="false" title="批量模板须填写学号、调整金额与调整原因；正数充值，负数扣减。导出包含当前筛选范围内全部学生。" />
-      <el-table :data="items" style="margin-top:16px"><el-table-column label="学生" min-width="210"><template #default="{ row }"><b>{{ walletStudent(row).studentNumber }} · {{ walletStudent(row).name }}</b><small>{{ walletStudent(row).collegeName }} · {{ walletStudent(row).majorName }} · {{ walletStudent(row).className }}</small></template></el-table-column><el-table-column label="当前余额" width="150"><template #default="{ row }"><strong>{{ currency(walletStudent(row).balance) }}</strong></template></el-table-column><el-table-column label="最后变动" width="190"><template #default="{ row }">{{ formatTime(walletStudent(row).lastChangedAt) }}</template></el-table-column><el-table-column label="操作" width="120" fixed="right"><template #default="{ row }"><el-button type="primary" link @click="adjust(walletStudent(row))">调整余额</el-button></template></el-table-column></el-table>
-      <el-empty v-if="items.length === 0" description="没有符合条件的学生" />
+      <el-alert type="info" :closable="false" :title="t('wallet.batchHint')" />
+      <el-table :data="items" style="margin-top:16px"><el-table-column :label="t('wallet.student')" min-width="210"><template #default="{ row }"><b>{{ walletStudent(row).studentNumber }} · {{ walletStudent(row).name }}</b><small>{{ walletStudent(row).collegeName }} · {{ walletStudent(row).majorName }} · {{ walletStudent(row).className }}</small></template></el-table-column><el-table-column :label="t('wallet.balance')" width="150"><template #default="{ row }"><strong>{{ currency(walletStudent(row).balance) }}</strong></template></el-table-column><el-table-column :label="t('wallet.lastChanged')" width="190"><template #default="{ row }">{{ formatTime(walletStudent(row).lastChangedAt) }}</template></el-table-column><el-table-column :label="t('wallet.actions')" width="120" fixed="right"><template #default="{ row }"><el-button type="primary" link @click="adjust(walletStudent(row))">{{ t('wallet.adjust') }}</el-button></template></el-table-column></el-table>
+      <el-empty v-if="items.length === 0" :description="t('wallet.empty')" />
       <el-pagination v-if="total > pageSize" v-model:current-page="page" :total="total" :page-size="pageSize" layout="prev, pager, next" @current-change="load" />
     </el-card>
   </section>

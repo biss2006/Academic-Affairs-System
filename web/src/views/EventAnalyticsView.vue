@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { DataAnalysis, Refresh } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import http, { apiErrorMessage } from '../api/http'
@@ -21,6 +22,7 @@ const range = ref<[Date, Date]>([
   new Date(Date.now() - 29 * 24 * 60 * 60 * 1000),
   new Date(),
 ])
+const { t } = useI18n()
 
 const attendanceTotals = computed(() => attendance.value.reduce((total, row) => total + Number(row.total ?? 0), 0))
 const absentTotals = computed(() => attendance.value.reduce((total, row) => total + Number(row.absent ?? 0), 0))
@@ -45,7 +47,7 @@ async function load() {
     grades.value = overviewResponse.data.grades ?? []
     audit.value = overviewResponse.data.audit ?? []
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error) || '加载运行数据分析失败。')
+    ElMessage.error(apiErrorMessage(error) || t('eventAnalytics.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -59,44 +61,44 @@ onMounted(load)
     <section class="page-intro">
       <div>
         <span class="eyebrow">CLICKHOUSE READ MODEL</span>
-        <h2>运行数据分析</h2>
-        <p>考勤、教学班成绩与访问审计的只读聚合；不会影响教务业务写入。</p>
+        <h2>{{ t('eventAnalytics.title') }}</h2>
+        <p>{{ t('eventAnalytics.description') }}</p>
       </div>
       <div class="actions">
-        <el-date-picker v-model="range" type="daterange" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" :clearable="false" />
-        <el-button type="primary" :icon="Refresh" @click="load">刷新</el-button>
+        <el-date-picker v-model="range" type="daterange" :range-separator="t('eventAnalytics.to')" :start-placeholder="t('eventAnalytics.startDate')" :end-placeholder="t('eventAnalytics.endDate')" :clearable="false" />
+        <el-button type="primary" :icon="Refresh" @click="load">{{ t('eventAnalytics.refresh') }}</el-button>
       </div>
     </section>
 
-    <el-alert v-if="status && !status.enabled" type="warning" :closable="false" show-icon title="ClickHouse 分析未启用">
-      请在服务配置中启用 ClickHouseAnalytics 后再查看分析数据。
+    <el-alert v-if="status && !status.enabled" type="warning" :closable="false" show-icon :title="t('eventAnalytics.disabledTitle')">
+      {{ t('eventAnalytics.disabledDescription') }}
     </el-alert>
 
     <template v-else>
       <section class="metrics">
-        <article><el-icon><DataAnalysis /></el-icon><span>考勤记录</span><b>{{ attendanceTotals.toLocaleString() }}</b></article>
-        <article><el-icon><DataAnalysis /></el-icon><span>缺勤记录</span><b>{{ absentTotals.toLocaleString() }}</b></article>
-        <article v-if="audit.length"><el-icon><DataAnalysis /></el-icon><span>访问审计</span><b>{{ auditTotals.toLocaleString() }}</b></article>
+        <article><el-icon><DataAnalysis /></el-icon><span>{{ t('eventAnalytics.attendanceRecords') }}</span><b>{{ attendanceTotals.toLocaleString() }}</b></article>
+        <article><el-icon><DataAnalysis /></el-icon><span>{{ t('eventAnalytics.absenceRecords') }}</span><b>{{ absentTotals.toLocaleString() }}</b></article>
+        <article v-if="audit.length"><el-icon><DataAnalysis /></el-icon><span>{{ t('eventAnalytics.auditRecords') }}</span><b>{{ auditTotals.toLocaleString() }}</b></article>
       </section>
 
       <section class="analysis-grid">
         <el-card shadow="never">
-          <template #header>每日考勤</template>
-          <el-table :data="attendance" size="small" empty-text="所选范围暂无考勤投影数据">
-            <el-table-column prop="attendanceDate" label="日期" min-width="110" />
-            <el-table-column prop="total" label="总人次" align="right" />
-            <el-table-column prop="present" label="到课" align="right" />
-            <el-table-column prop="absent" label="缺勤" align="right" />
-            <el-table-column prop="late" label="迟到" align="right" />
+          <template #header>{{ t('eventAnalytics.dailyAttendance') }}</template>
+          <el-table :data="attendance" size="small" :empty-text="t('eventAnalytics.noAttendance')">
+            <el-table-column prop="attendanceDate" :label="t('eventAnalytics.date')" min-width="110" />
+            <el-table-column prop="total" :label="t('eventAnalytics.total')" align="right" />
+            <el-table-column prop="present" :label="t('eventAnalytics.present')" align="right" />
+            <el-table-column prop="absent" :label="t('eventAnalytics.absent')" align="right" />
+            <el-table-column prop="late" :label="t('eventAnalytics.late')" align="right" />
           </el-table>
         </el-card>
         <el-card shadow="never">
-          <template #header>学期成绩趋势</template>
-          <el-table :data="grades" size="small" empty-text="暂无已计算的教学班成绩统计">
-            <el-table-column prop="academicTermName" label="学期" min-width="130" />
-            <el-table-column prop="studentCount" label="学生数" align="right" />
-            <el-table-column prop="averageScore" label="加权平均分" align="right" />
-            <el-table-column prop="passRate" label="通过率" align="right">
+          <template #header>{{ t('eventAnalytics.gradeTrend') }}</template>
+          <el-table :data="grades" size="small" :empty-text="t('eventAnalytics.noGrades')">
+            <el-table-column prop="academicTermName" :label="t('eventAnalytics.term')" min-width="130" />
+            <el-table-column prop="studentCount" :label="t('eventAnalytics.students')" align="right" />
+            <el-table-column prop="averageScore" :label="t('eventAnalytics.average')" align="right" />
+            <el-table-column prop="passRate" :label="t('eventAnalytics.passRate')" align="right">
               <template #default="{ row }">{{ (Number(row.passRate) * 100).toFixed(1) }}%</template>
             </el-table-column>
           </el-table>
@@ -104,11 +106,11 @@ onMounted(load)
       </section>
 
       <el-card v-if="audit.length" shadow="never">
-        <template #header>访问审计（仅全校数据范围）</template>
+        <template #header>{{ t('eventAnalytics.auditTitle') }}</template>
         <el-table :data="audit" size="small">
-          <el-table-column prop="date" label="日期" min-width="110" />
-          <el-table-column prop="total" label="操作量" align="right" />
-          <el-table-column prop="failed" label="异常响应" align="right" />
+          <el-table-column prop="date" :label="t('eventAnalytics.date')" min-width="110" />
+          <el-table-column prop="total" :label="t('eventAnalytics.operations')" align="right" />
+          <el-table-column prop="failed" :label="t('eventAnalytics.failures')" align="right" />
         </el-table>
       </el-card>
     </template>

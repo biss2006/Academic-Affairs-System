@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Location, Refresh, Search } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
 import { academicTermLabel, academicTermOptionClass } from '../utils/academicTerms'
@@ -39,15 +40,8 @@ interface FreeClassroom {
   campusName: string
 }
 
-const weekdayOptions = [
-  { value: 1, label: '周一' },
-  { value: 2, label: '周二' },
-  { value: 3, label: '周三' },
-  { value: 4, label: '周四' },
-  { value: 5, label: '周五' },
-  { value: 6, label: '周六' },
-  { value: 7, label: '周日' },
-]
+const { t } = useI18n()
+const weekdayOptions = computed(() => [1, 2, 3, 4, 5, 6, 7].map(value => ({ value, label: t(`freeClassrooms.weekdays.${value}`) })))
 const terms = ref<TermOption[]>([])
 const campuses = ref<PlaceOption[]>([])
 const buildings = ref<PlaceOption[]>([])
@@ -99,12 +93,12 @@ const groupedRooms = computed(() => {
   return [...groups.values()]
 })
 const querySummary = computed(() => {
-  const day = weekdayOptions.find((item) => item.value === form.dayOfWeek)?.label ?? ''
+  const day = weekdayOptions.value.find((item) => item.value === form.dayOfWeek)?.label ?? ''
   const end = form.startPeriod + form.periodCount - 1
   const periods = end === form.startPeriod
-    ? `第 ${form.startPeriod} 节`
-    : `第 ${form.startPeriod}—${end} 节`
-  return `第 ${form.week} 周 · ${day} · ${periods}`
+    ? t('freeClassrooms.period', { period: form.startPeriod })
+    : t('freeClassrooms.periodRange', { start: form.startPeriod, end })
+  return t('freeClassrooms.summary', { week: form.week, day, periods })
 })
 
 function calculateCurrentWeek(term?: TermOption) {
@@ -155,7 +149,7 @@ async function onTermChanged() {
 
 async function searchRooms() {
   if (!form.academicTermId) {
-    ElMessage.warning('请先选择学期。')
+    ElMessage.warning(t('freeClassrooms.selectTermMessage'))
     return
   }
   loading.value = true
@@ -193,16 +187,16 @@ onMounted(async () => {
   <section class="free-room-page">
     <header class="page-heading">
       <div>
-        <span class="eyebrow">STUDENT SERVICE · 空间查询</span>
-        <h2>空闲教室查询</h2>
-        <p>依据已发布课表，查询指定周次和连续节次内没有排课的教学场所。</p>
+        <span class="eyebrow">STUDENT SERVICE · {{ t('freeClassrooms.spaceSearch') }}</span>
+        <h2>{{ t('freeClassrooms.title') }}</h2>
+        <p>{{ t('freeClassrooms.description') }}</p>
       </div>
-      <el-tag type="success" effect="plain">仅使用正式课表</el-tag>
+      <el-tag type="success" effect="plain">{{ t('freeClassrooms.officialOnly') }}</el-tag>
     </header>
 
     <el-card shadow="never" class="query-card">
       <el-form label-position="top" class="query-form">
-        <el-form-item label="学期">
+        <el-form-item :label="t('freeClassrooms.term')">
           <el-select v-model="form.academicTermId" @change="onTermChanged">
             <el-option
               v-for="term in terms"
@@ -213,14 +207,14 @@ onMounted(async () => {
               :disabled="!term.hasPublishedTimetable"
             >
               <span>{{ term.name }}</span>
-              <small v-if="!term.hasPublishedTimetable">尚未发布课表</small>
+              <small v-if="!term.hasPublishedTimetable">{{ t('freeClassrooms.unpublished') }}</small>
             </el-option>
           </el-select>
         </el-form-item>
-        <el-form-item label="周次">
+        <el-form-item :label="t('freeClassrooms.week')">
           <el-input-number v-model="form.week" :min="1" :max="30" />
         </el-form-item>
-        <el-form-item label="星期">
+        <el-form-item :label="t('freeClassrooms.weekday')">
           <el-select v-model="form.dayOfWeek">
             <el-option
               v-for="item in weekdayOptions"
@@ -230,7 +224,7 @@ onMounted(async () => {
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="开始节次">
+        <el-form-item :label="t('freeClassrooms.startPeriod')">
           <el-select v-model="form.startPeriod">
             <el-option
               v-for="slot in availableStartPeriods"
@@ -242,11 +236,11 @@ onMounted(async () => {
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="连续节数">
+        <el-form-item :label="t('freeClassrooms.periodCount')">
           <el-input-number v-model="form.periodCount" :min="1" :max="6" />
         </el-form-item>
-        <el-form-item label="校区">
-          <el-select v-model="form.campusId" clearable placeholder="全部校区" @change="onCampusChanged">
+        <el-form-item :label="t('freeClassrooms.campus')">
+          <el-select v-model="form.campusId" clearable :placeholder="t('freeClassrooms.allCampuses')" @change="onCampusChanged">
             <el-option
               v-for="campus in campuses"
               :key="campus.id"
@@ -255,8 +249,8 @@ onMounted(async () => {
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="教学楼">
-          <el-select v-model="form.buildingId" clearable placeholder="全部教学楼">
+        <el-form-item :label="t('freeClassrooms.building')">
+          <el-select v-model="form.buildingId" clearable :placeholder="t('freeClassrooms.allBuildings')">
             <el-option
               v-for="building in filteredBuildings"
               :key="building.id"
@@ -265,17 +259,17 @@ onMounted(async () => {
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="至少容纳人数">
+        <el-form-item :label="t('freeClassrooms.minimumCapacity')">
           <el-input-number
             v-model="form.minimumCapacity"
             :min="0"
             :max="10000"
-            placeholder="不限"
+            :placeholder="t('freeClassrooms.unlimited')"
           />
         </el-form-item>
         <div class="query-action">
           <el-button type="primary" :icon="Search" :loading="loading" @click="searchRooms">
-            查询空闲教室
+            {{ t('freeClassrooms.search') }}
           </el-button>
         </div>
       </el-form>
@@ -284,14 +278,14 @@ onMounted(async () => {
     <section v-loading="loading" class="result-panel">
       <div class="result-heading">
         <div>
-          <span>查询条件</span>
+          <span>{{ t('freeClassrooms.criteria') }}</span>
           <h3>{{ querySummary }}</h3>
         </div>
         <div v-if="searched" class="result-count">
           <strong>{{ classrooms.length }}</strong>
-          <span>间空闲教室</span>
+          <span>{{ t('freeClassrooms.roomCount') }}</span>
         </div>
-        <el-button v-if="searched" text :icon="Refresh" @click="searchRooms">刷新</el-button>
+        <el-button v-if="searched" text :icon="Refresh" @click="searchRooms">{{ t('freeClassrooms.refresh') }}</el-button>
       </div>
 
       <template v-if="searched && groupedRooms.length">
@@ -303,13 +297,13 @@ onMounted(async () => {
                 <small>{{ group.campusName }}</small>
                 <h4>{{ group.buildingName }}</h4>
               </div>
-              <span>{{ group.rooms.length }} 间</span>
+              <span>{{ t('freeClassrooms.rooms', { count: group.rooms.length }) }}</span>
             </header>
             <div class="room-grid">
               <div v-for="room in group.rooms" :key="room.id" class="room-item">
                 <b>{{ room.name }}</b>
                 <span>{{ room.code }}</span>
-                <em>容纳 {{ room.capacity }} 人</em>
+                <em>{{ t('freeClassrooms.capacity', { count: room.capacity }) }}</em>
               </div>
             </div>
           </article>
@@ -326,9 +320,9 @@ onMounted(async () => {
       </template>
       <el-empty
         v-else-if="searched"
-        description="当前条件下没有空闲教室，可尝试缩短连续节数或调整场地范围。"
+        :description="t('freeClassrooms.empty')"
       />
-      <el-empty v-else description="设置条件后查询空闲教室" />
+      <el-empty v-else :description="t('freeClassrooms.initial')" />
     </section>
   </section>
 </template>

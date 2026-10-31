@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Download, Refresh, Search } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
 import { downloadApiFile } from '../api/excel'
@@ -11,32 +12,17 @@ const total = ref(0)
 const scan = ref<any>()
 const rollbackPolicy = ref('')
 const query = reactive({ page: 1, pageSize: 20, module: '', status: '' })
+const { locale, t } = useI18n()
 
-const moduleOptions = [
-  { value: 'base-data', label: '基础数据' },
-  { value: 'courses', label: '课程库' },
-  { value: 'personnel', label: '教师/学生档案' },
-  { value: 'identity', label: '用户与权限' },
-  { value: 'attendance', label: '考勤' },
-  { value: 'grades', label: '课程成绩' },
-  { value: 'experiment-grades', label: '实验成绩' },
-  { value: 'other-exams', label: '其他考试' },
-  { value: 'physical-fitness', label: '体质测试' },
-  { value: 'dormitory', label: '宿舍分配' },
-  { value: 'dormitory-hygiene', label: '宿舍卫生' },
-  { value: 'campus-wallet', label: '校园钱包' },
-  { value: 'tuition', label: '学费名单' },
-]
+const moduleValues = ['base-data', 'courses', 'personnel', 'identity', 'attendance', 'grades', 'experiment-grades', 'other-exams', 'physical-fitness', 'dormitory', 'dormitory-hygiene', 'campus-wallet', 'tuition']
+const moduleOptions = computed(() => moduleValues.map(value => ({ value, label: t(`dataQuality.modules.${value}`) })))
 
-const statusLabels: Record<string, string> = {
-  PreviewSucceeded: '预检通过', Succeeded: '已导入', Failed: '失败',
-}
+const statusValues = ['PreviewSucceeded', 'Succeeded', 'Failed']
+const statusLabel = (value: string) => t(`dataQuality.statuses.${value}`)
 const statusTypes: Record<string, 'success' | 'warning' | 'danger'> = {
   PreviewSucceeded: 'warning', Succeeded: 'success', Failed: 'danger',
 }
-const severityLabels: Record<string, string> = {
-  error: '错误', warning: '需关注', info: '提示',
-}
+const severityLabel = (value: string) => t(`dataQuality.severities.${value}`)
 
 const totalIssues = computed(() =>
   (scan.value?.errorCount ?? 0) +
@@ -44,7 +30,7 @@ const totalIssues = computed(() =>
   (scan.value?.infoCount ?? 0))
 
 function moduleLabel(value: string) {
-  return moduleOptions.find(item => item.value === value)?.label ?? value
+  return moduleOptions.value.find(item => item.value === value)?.label ?? value
 }
 
 async function loadBatches(reset = false) {
@@ -84,7 +70,7 @@ async function downloadErrors(row: any) {
   try {
     await downloadApiFile(
       `/data-quality/batches/${row.id}/errors.xlsx`,
-      `${moduleLabel(row.module)}-导入错误.xlsx`,
+      t('dataQuality.errorFilename', { module: moduleLabel(row.module) }),
     )
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -99,24 +85,24 @@ onMounted(() => Promise.all([loadBatches(), runScan()]))
     <header class="page-heading">
       <div>
         <p class="eyebrow">DATA QUALITY</p>
-        <h1>导入与数据质量中心</h1>
-        <p>统一查看高风险 Excel 导入批次、下载逐行错误，并检查身份关联和关键编码质量。</p>
+        <h1>{{ t('dataQuality.title') }}</h1>
+        <p>{{ t('dataQuality.description') }}</p>
       </div>
-      <el-button :icon="Refresh" :loading="scanning" @click="runScan">重新扫描</el-button>
+      <el-button :icon="Refresh" :loading="scanning" @click="runScan">{{ t('dataQuality.rescan') }}</el-button>
     </header>
 
     <section class="summary-grid">
-      <article><span>质量问题总数</span><b>{{ totalIssues }}</b><small>按当前账号数据范围统计</small></article>
-      <article class="error"><span>错误</span><b>{{ scan?.errorCount ?? 0 }}</b><small>需要优先处理</small></article>
-      <article class="warning"><span>需关注</span><b>{{ scan?.warningCount ?? 0 }}</b><small>可能影响业务使用</small></article>
-      <article><span>导入批次</span><b>{{ total }}</b><small>含预检、成功与失败</small></article>
+      <article><span>{{ t('dataQuality.totalIssues') }}</span><b>{{ totalIssues }}</b><small>{{ t('dataQuality.currentScope') }}</small></article>
+      <article class="error"><span>{{ t('dataQuality.error') }}</span><b>{{ scan?.errorCount ?? 0 }}</b><small>{{ t('dataQuality.priority') }}</small></article>
+      <article class="warning"><span>{{ t('dataQuality.warning') }}</span><b>{{ scan?.warningCount ?? 0 }}</b><small>{{ t('dataQuality.businessImpact') }}</small></article>
+      <article><span>{{ t('dataQuality.batches') }}</span><b>{{ total }}</b><small>{{ t('dataQuality.batchStatuses') }}</small></article>
     </section>
 
     <section class="panel quality-panel" v-loading="scanning">
-      <header><div><h2>质量检查</h2><p>重复编码、账号身份号、停用账号关联及当前学期检查。</p></div><span>{{ scan?.scope === 'College' ? '学院范围' : '全校范围' }}</span></header>
+      <header><div><h2>{{ t('dataQuality.checks') }}</h2><p>{{ t('dataQuality.checksDescription') }}</p></div><span>{{ scan?.scope === 'College' ? t('dataQuality.collegeScope') : t('dataQuality.schoolScope') }}</span></header>
       <div class="check-grid">
         <article v-for="item in scan?.checks ?? []" :key="item.code" :class="item.severity">
-          <div><b>{{ item.name }}</b><el-tag :type="item.severity === 'error' ? 'danger' : item.severity === 'warning' ? 'warning' : 'info'">{{ severityLabels[item.severity] }}</el-tag></div>
+          <div><b>{{ item.name }}</b><el-tag :type="item.severity === 'error' ? 'danger' : item.severity === 'warning' ? 'warning' : 'info'">{{ severityLabel(item.severity) }}</el-tag></div>
           <strong>{{ item.count }}</strong>
           <p>{{ item.description }}</p>
         </article>
@@ -124,25 +110,25 @@ onMounted(() => Promise.all([loadBatches(), runScan()]))
     </section>
 
     <section class="panel">
-      <header><div><h2>导入批次</h2><p>系统只保存文件名、大小和 SHA-256 指纹，不留存含个人信息的原始 Excel。</p></div></header>
+      <header><div><h2>{{ t('dataQuality.importBatches') }}</h2><p>{{ t('dataQuality.privacyNote') }}</p></div></header>
       <div class="toolbar">
-        <el-select v-model="query.module" clearable placeholder="全部模块">
+        <el-select v-model="query.module" clearable :placeholder="t('dataQuality.allModules')">
           <el-option v-for="item in moduleOptions" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
-        <el-select v-model="query.status" clearable placeholder="全部状态">
-          <el-option v-for="(label, value) in statusLabels" :key="value" :label="label" :value="value" />
+        <el-select v-model="query.status" clearable :placeholder="t('dataQuality.allStatuses')">
+          <el-option v-for="value in statusValues" :key="value" :label="statusLabel(value)" :value="value" />
         </el-select>
-        <el-button :icon="Search" @click="loadBatches(true)">查询</el-button>
+        <el-button :icon="Search" @click="loadBatches(true)">{{ t('dataQuality.search') }}</el-button>
       </div>
       <el-alert class="rollback-note" type="info" :closable="false" show-icon :title="rollbackPolicy" />
-      <el-table v-loading="loading" :data="batches" empty-text="暂无导入批次">
-        <el-table-column label="模块/目标" min-width="190"><template #default="{ row }"><b>{{ moduleLabel(row.module) }}</b><small class="block">{{ row.target }}</small></template></el-table-column>
-        <el-table-column prop="fileName" label="文件" min-width="210" show-overflow-tooltip />
-        <el-table-column label="状态" width="110"><template #default="{ row }"><el-tag :type="statusTypes[row.status]">{{ statusLabels[row.status] ?? row.status }}</el-tag></template></el-table-column>
-        <el-table-column label="结果" width="170"><template #default="{ row }">共 {{ row.totalRows }} · 新增 {{ row.createdCount }} · 更新 {{ row.updatedCount }}</template></el-table-column>
-        <el-table-column label="操作者" width="130"><template #default="{ row }">{{ row.operatorName || row.createdByUserId }}</template></el-table-column>
-        <el-table-column label="完成时间" width="180"><template #default="{ row }">{{ new Date(row.completedAt).toLocaleString('zh-CN') }}</template></el-table-column>
-        <el-table-column label="错误" width="110"><template #default="{ row }"><el-button v-if="row.errorCount" link type="danger" :icon="Download" @click="downloadErrors(row)">{{ row.errorCount }} 条</el-button><span v-else>—</span></template></el-table-column>
+      <el-table v-loading="loading" :data="batches" :empty-text="t('dataQuality.empty')">
+        <el-table-column :label="t('dataQuality.moduleTarget')" min-width="190"><template #default="{ row }"><b>{{ moduleLabel(row.module) }}</b><small class="block">{{ row.target }}</small></template></el-table-column>
+        <el-table-column prop="fileName" :label="t('dataQuality.file')" min-width="210" show-overflow-tooltip />
+        <el-table-column :label="t('dataQuality.status')" width="110"><template #default="{ row }"><el-tag :type="statusTypes[row.status]">{{ statusLabel(row.status) }}</el-tag></template></el-table-column>
+        <el-table-column :label="t('dataQuality.result')" width="190"><template #default="{ row }">{{ t('dataQuality.resultSummary', { total: row.totalRows, created: row.createdCount, updated: row.updatedCount }) }}</template></el-table-column>
+        <el-table-column :label="t('dataQuality.operator')" width="130"><template #default="{ row }">{{ row.operatorName || row.createdByUserId }}</template></el-table-column>
+        <el-table-column :label="t('dataQuality.completedAt')" width="180"><template #default="{ row }">{{ new Date(row.completedAt).toLocaleString(locale) }}</template></el-table-column>
+        <el-table-column :label="t('dataQuality.error')" width="110"><template #default="{ row }"><el-button v-if="row.errorCount" link type="danger" :icon="Download" @click="downloadErrors(row)">{{ t('dataQuality.errorCount', { count: row.errorCount }) }}</el-button><span v-else>—</span></template></el-table-column>
       </el-table>
       <el-pagination v-model:current-page="query.page" v-model:page-size="query.pageSize" :total="total" layout="total, prev, pager, next" @current-change="loadBatches()" />
     </section>

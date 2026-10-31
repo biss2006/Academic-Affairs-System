@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { CircleCheckFilled, CircleCloseFilled, Search } from '@element-plus/icons-vue'
 import { useRoute, useRouter } from 'vue-router'
 import http, { apiErrorMessage } from '../api/http'
@@ -12,16 +13,10 @@ const loading = ref(false)
 const checked = ref(false)
 const error = ref('')
 const result = ref<any>()
+const { locale, t } = useI18n()
 
-const typeLabels: Record<string, string> = {
-  Transcript: '官方电子成绩单',
-  StudentStatusCertificate: '学籍状态证明',
-}
-const statusLabels: Record<string, string> = {
-  Valid: '有效',
-  Invalidated: '已失效',
-  Superseded: '已被重签凭证替代',
-}
+const typeLabel = (value: string) => t(`documentVerify.types.${value}`)
+const statusLabel = (value: string) => t(`documentVerify.statuses.${value}`)
 
 async function verify(value = code.value) {
   const normalized = value.trim()
@@ -45,7 +40,7 @@ async function verify(value = code.value) {
 }
 
 function formatTime(value?: string) {
-  return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—'
+  return value ? new Date(value).toLocaleString(locale.value, { hour12: false }) : '—'
 }
 
 watch(
@@ -64,14 +59,14 @@ watch(
   <main class="verify-page">
     <section class="verify-shell">
       <header>
-        <span>{{ branding.institutionName }} · 教务处</span>
-        <h1>官方电子凭证验真</h1>
-        <p>扫描凭证二维码会自动验真，也可以输入 PDF 上印制的唯一凭证编号。</p>
+        <span>{{ branding.institutionName }} · {{ t('documentVerify.academicOffice') }}</span>
+        <h1>{{ t('documentVerify.title') }}</h1>
+        <p>{{ t('documentVerify.description') }}</p>
       </header>
 
       <div class="verify-search">
-        <el-input v-model="code" size="large" placeholder="请输入凭证编号或验真码" @keyup.enter="verify()" />
-        <el-button type="primary" size="large" :icon="Search" :loading="loading" @click="verify()">立即验真</el-button>
+        <el-input v-model="code" size="large" :placeholder="t('documentVerify.placeholder')" @keyup.enter="verify()" />
+        <el-button type="primary" size="large" :icon="Search" :loading="loading" @click="verify()">{{ t('documentVerify.verify') }}</el-button>
       </div>
 
       <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
@@ -80,35 +75,35 @@ watch(
         <div class="result-state">
           <el-icon><CircleCheckFilled v-if="result?.valid" /><CircleCloseFilled v-else /></el-icon>
           <div v-if="!result?.found">
-            <h2>未查到该凭证</h2>
-            <p>验真码不存在或输入不完整，请核对原始二维码。</p>
+            <h2>{{ t('documentVerify.notFound') }}</h2>
+            <p>{{ t('documentVerify.notFoundHint') }}</p>
           </div>
           <div v-else-if="result.valid">
-            <h2>验真通过 · 凭证有效</h2>
-            <p>该编号由本系统签发，当前未失效、未被替代。</p>
+            <h2>{{ t('documentVerify.valid') }}</h2>
+            <p>{{ t('documentVerify.validHint') }}</p>
           </div>
           <div v-else>
-            <h2>{{ statusLabels[result.status] || '凭证无效' }}</h2>
-            <p>请勿继续将此文件作为有效官方凭证使用。</p>
+            <h2>{{ statusLabel(result.status) || t('documentVerify.invalid') }}</h2>
+            <p>{{ t('documentVerify.invalidHint') }}</p>
           </div>
         </div>
 
         <dl v-if="result?.found">
-          <div><dt>凭证编号</dt><dd>{{ result.documentNumber }}</dd></div>
-          <div><dt>凭证类型</dt><dd>{{ typeLabels[result.type] }}</dd></div>
-          <div><dt>签发单位</dt><dd>{{ result.institutionName }}</dd></div>
-          <div><dt>学生</dt><dd>{{ result.studentName }} · {{ result.studentNumber }}</dd></div>
-          <div><dt>学院专业</dt><dd>{{ result.collegeName }} · {{ result.majorName }}</dd></div>
-          <div><dt>签发时间</dt><dd>{{ formatTime(result.issuedAt) }}</dd></div>
-          <div v-if="result.invalidatedAt"><dt>失效时间</dt><dd>{{ formatTime(result.invalidatedAt) }}</dd></div>
-          <div v-if="result.replacementDocumentNumber"><dt>替代凭证</dt><dd>{{ result.replacementDocumentNumber }}</dd></div>
+          <div><dt>{{ t('documentVerify.number') }}</dt><dd>{{ result.documentNumber }}</dd></div>
+          <div><dt>{{ t('documentVerify.type') }}</dt><dd>{{ typeLabel(result.type) }}</dd></div>
+          <div><dt>{{ t('documentVerify.issuer') }}</dt><dd>{{ result.institutionName }}</dd></div>
+          <div><dt>{{ t('documentVerify.student') }}</dt><dd>{{ result.studentName }} · {{ result.studentNumber }}</dd></div>
+          <div><dt>{{ t('documentVerify.collegeMajor') }}</dt><dd>{{ result.collegeName }} · {{ result.majorName }}</dd></div>
+          <div><dt>{{ t('documentVerify.issuedAt') }}</dt><dd>{{ formatTime(result.issuedAt) }}</dd></div>
+          <div v-if="result.invalidatedAt"><dt>{{ t('documentVerify.invalidatedAt') }}</dt><dd>{{ formatTime(result.invalidatedAt) }}</dd></div>
+          <div v-if="result.replacementDocumentNumber"><dt>{{ t('documentVerify.replacement') }}</dt><dd>{{ result.replacementDocumentNumber }}</dd></div>
           <div class="hash"><dt>PDF SHA-256</dt><dd>{{ result.pdfSha256 }}</dd></div>
         </dl>
       </section>
 
       <footer>
-        <p>验真结果以本页面实时状态为准。请核对 PDF 显示的凭证编号与本页一致。</p>
-        <router-link to="/login">返回{{ branding.shortName }}</router-link>
+        <p>{{ t('documentVerify.footer') }}</p>
+        <router-link to="/login">{{ t('documentVerify.back', { name: branding.shortName }) }}</router-link>
       </footer>
     </section>
   </main>
