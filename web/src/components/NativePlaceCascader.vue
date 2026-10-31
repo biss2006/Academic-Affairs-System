@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { loadNativePlaceRows } from '../data/nativePlaceData'
 
 const model = defineModel<string>({ default: '' })
 defineProps<{ disabled?: boolean }>()
+const { t } = useI18n()
 
 type Place = {
   id: number
@@ -20,7 +22,7 @@ const childrenByParent = ref(new Map<number, Place[]>())
 
 const selectedIds = ref<number[]>([])
 const syncing = ref(false)
-const levelLabels = ['省份', '城市', '区县', '乡镇']
+const levelLabels = computed(() => ['province', 'city', 'district', 'town'].map(level => t(`shared.nativePlace.${level}`)))
 
 function optionsFor(level: number) {
   return computed(() => {
@@ -94,7 +96,7 @@ onMounted(async () => {
     childrenByParent.value = loadedChildren
     syncFromModel(model.value)
   } catch {
-    loadError.value = '籍贯数据加载失败'
+    loadError.value = t('shared.nativePlace.loadFailed')
   } finally {
     loading.value = false
   }
@@ -103,7 +105,7 @@ onMounted(async () => {
 
 <template>
   <div class="native-place-cascader">
-    <el-select :model-value="selectedIds[0]" :placeholder="levelLabels[0]" filterable clearable :loading="loading" :no-data-text="loadError || '无数据'" :disabled="disabled || loading" @update:model-value="(value) => changeLevel(0, value)">
+    <el-select :model-value="selectedIds[0]" :placeholder="levelLabels[0]" filterable clearable :loading="loading" :no-data-text="loadError || t('shared.noData')" :disabled="disabled || loading" @update:model-value="(value) => changeLevel(0, value)">
       <el-option v-for="option in provinceOptions" :key="option.id" :label="option.name" :value="option.id" />
     </el-select>
     <el-select :model-value="selectedIds[1]" :placeholder="levelLabels[1]" filterable clearable :disabled="disabled || !selectedIds[0]" @update:model-value="(value) => changeLevel(1, value)">

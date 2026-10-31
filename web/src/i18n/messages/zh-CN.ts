@@ -100,6 +100,37 @@ export default {
     messages: { selectTerm: '请先选择要写入节假日的学期。', syncConfirm: '将同步 {year} 年节假日，并替换该学期已同步的同年度数据。', synced: '已同步 {count} 个节假日/调休日程，覆盖 {days} 天。', required: '请填写学期、日程名称和开始日期。', saved: '校历日程已保存；它只用于展示和提醒。', deleteConfirm: '删除“{title}”吗？', deleteTitle: '删除日程', deleted: '日程已删除' },
     sync: { title: '同步法定节假日', action: '同步法定节假日', confirm: '确认同步', intro: '从节假日数据源读取指定年份，写入当前选择的学期。再次同步同一年会替换此前同步的数据。', preview: '预览数据', previewHint: '点击预览以加载节假日数据', dayOff: '休息', workday: '调休上班', submit: '同步到当前学期' },
   },
+  shared: {
+    noData: '暂无数据', loadMore: '加载更多',
+    nativePlace: { province: '省份', city: '城市', district: '区县', town: '乡镇', loadFailed: '籍贯数据加载失败。' },
+    editor: { body: '正文', heading: '标题', subheading: '小标题' },
+    postcode: { prefix: '邮政编码前四位', suffixPlaceholder: '后两位', suffix: '邮政编码后两位', sixDigits: '6 位邮政编码', label: '邮政编码', selectDistrict: '请选择匹配的区县。' },
+    bed: { building: '楼栋', floor: '楼层', floorOption: '{floor} 层', room: '房间', roomOption: '{room}（{floor} 层）', search: '搜索', total: '共 {total} 个空床位', loaded: '已加载 {loaded} / {total}' },
+  },
+  equivalency: {
+    title: '课程替代规则', description: '配置原课程与替代课程的等效关系，用于成绩认定和毕业审核。', original: '原课程', substitute: '替代课程', selectCourse: '请选择课程', grade: '适用年级', all: '全部', notes: '备注', create: '新建规则', relationship: '替代关系', scope: '适用范围', allMajors: '全部专业', allGrades: '全部年级', status: '状态', enabled: '已启用', disabled: '已停用', actions: '操作', delete: '删除', cancel: '取消',
+    messages: { selectCourses: '请选择原课程和替代课程。', created: '课程替代规则已创建。', deleteConfirm: '删除后将不再用于成绩认定和毕业审核，确定继续吗？', deleteTitle: '删除课程替代规则', deleted: '课程替代规则已删除。' },
+  },
+  discussion: {
+    title: '课程讨论', description: '仅限已发布该课程成绩的用户参与；匿名会隐藏姓名，但系统保留作者信息以便本人删除和管理员处理。', refresh: '刷新评论', placeholder: '分享对这门课程成绩、学习收获或教学改进的看法', anonymousPublish: '匿名发布', publish: '发布评论', empty: '还没有评论，来说说你的看法吧', unnamed: '未命名用户', anonymous: '匿名', addReaction: '添加表情反应', selectReaction: '选择表情反应', reply: '回复', delete: '删除', loadMoreReplies: '加载更多回复', replyPlaceholder: '回复这条评论', anonymousReply: '匿名回复', loadMoreComments: '加载更多评论',
+    reactions: { Like: '赞', Insightful: '有启发', Agree: '认同', Hooray: '庆祝', Heart: '喜欢', Rocket: '很棒', Eyes: '关注', Laugh: '好笑' },
+    messages: { enterContent: '请先输入评论内容。', anonymousPublished: '匿名评论已发布。', published: '实名评论已发布。', deleteConfirm: '删除后不能恢复，确定要删除这条评论吗？', deleteTitle: '删除评论', deleted: '评论已删除。' },
+  },
+  repairReport: {
+    eyebrow: '教室报修', description: '扫描教室二维码即可提交故障，当前场地：{code}', equipment: '设备', equipmentPlaceholder: '请选择设备', unavailable: '未找到可报修设备', category: '故障分类', categories: { multimedia: '多媒体设备', furniture: '桌椅与家具', utilities: '水电设施', hvac: '空调与通风', other: '其他' }, item: '故障项目', itemPlaceholder: '例如：投影仪、灯具、桌椅', details: '故障描述', detailsPlaceholder: '请描述故障现象、位置及影响', reporter: '报修人', contact: '联系方式', submit: '提交报修',
+    messages: { notFound: '未找到对应教室，请检查二维码是否有效。', required: '请完整填写故障分类、项目和描述。', submitted: '报修已提交，工作人员会尽快处理。' },
+  },
+  archive: {
+    historyTitle: '归档记录', archivePreview: '归档预览', restorePreview: '恢复预览', selectRecords: '请选择要处理的记录。', limit: '单次最多处理 {count} 条记录。', archive: '归档', restore: '恢复', noHistory: '暂无归档记录', previous: '上一页', page: '第 {page} 页', next: '下一页', eligible: '可处理', ineligible: '不可处理', archived: '已归档', notArchived: '未归档', reason: '原因', alreadyTarget: '记录已处于目标状态', handle: '处理', archiveReason: '归档原因', restoreReason: '恢复原因', close: '关闭', confirmArchive: '确认归档', confirmRestore: '确认恢复',
+  },
+  venueDisplay: {
+    smartSpace: '智慧场地', loading: '正在加载场地信息…', currentDay: '今日', currentStatus: '当前状态', noCurrentCourse: '当前无课程', periodRange: '第 {start}–{end} 节', repairQr: '扫码报修', scanRepair: '扫描二维码提交教室设备报修', enlargeQr: '放大二维码', exitFullscreen: '退出全屏', fullscreen: '全屏显示', periodEnd: '第 {period} 节结束', reserved: '已预约', noClasses: '今日无课程安排', borrowHint: '如需临时借用，请联系教务管理人员。', classroom: '教室', free: '空闲', occupied: '使用中', announcements: '场地公告', notice: '公告', urgent: '紧急', pagingHint: '使用左右方向键切换公告', closeQr: '关闭二维码', enlargedQr: '报修二维码', submitTo: '扫码后将向 {room} 提交报修',
+  },
+  venueManager: {
+    title: '场地信息展牌', description: '生成教室与教学楼展屏链接，并为不同地点投放可控、可定时的公开公告。', links: '展牌链接', classroomSchedule: '教室当天课程', selectClassroom: '选择教室', copy: '复制', buildingAvailability: '教学楼空余教室', selectBuilding: '选择教学楼', selectClassrooms: '批量选择教室', selectBuildings: '批量选择教学楼', exportLinks: '导出链接（{count}）', announcements: '展屏公告', publish: '发布公告', empty: '暂无展屏公告', notice: '公告', scope: '投放范围', status: '状态', published: '已发布', draft: '草稿', urgent: '紧急', validity: '有效期', immediately: '立即', to: '至', longTerm: '长期', actions: '操作', edit: '编辑', delete: '删除', cancel: '取消', save: '保存公告', allDisplays: '全部展屏', targetRemoved: '目标已移除', exportFilename: '场地信息展牌链接.xlsx',
+    scopes: { '1': '全校', '2': '校区', '3': '教学楼', '4': '教室' }, scopeOptions: { school: '全校展屏', campus: '指定校区', building: '指定教学楼', classroom: '指定教室' }, dialog: { edit: '编辑展屏公告', publish: '发布展屏公告' }, form: { title: '公告标题', content: '公告内容', target: '投放目标', priority: '优先级', starts: '开始时间', ends: '结束时间', publishNow: '立即发布', pinned: '置顶', urgent: '紧急高亮' },
+    messages: { copied: '展牌链接已复制。', selectExport: '请先选择要导出的展牌链接。', required: '请填写公告标题和内容。', selectTarget: '请选择投放目标。', updated: '公告已更新。', published: '公告已发布。', deleteConfirm: '删除“{title}”后将不再在展屏显示。', deleteTitle: '删除展屏公告', deleted: '公告已删除。' },
+  },
   api: {
     'data.constraint_conflict': '数据约束冲突。',
     'server.unhandled_error': '服务器处理请求时发生错误。',

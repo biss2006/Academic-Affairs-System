@@ -2,9 +2,11 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { useI18n } from 'vue-i18n'
 import http from '../api/http'
 
 const route = useRoute()
+const { t } = useI18n()
 const classroomId = computed(() => String(route.params.classroomId))
 const loading = ref(true)
 const submitting = ref(false)
@@ -18,12 +20,12 @@ async function load() {
     const { data } = await http.get(`/classroom-repairs/report/${classroomId.value}`)
     classroom.value = data.classroom
     equipment.value = data.equipment
-  } catch (_) { ElMessage.error('未找到该教室，请核对二维码。') } finally { loading.value = false }
+  } catch (_) { ElMessage.error(t('repairReport.messages.notFound')) } finally { loading.value = false }
 }
 
 async function submit() {
   if (!form.value.faultItem || !form.value.description || !form.value.reporterName || !form.value.reporterContact) {
-    ElMessage.warning('请完整填写故障现象和联系方式。')
+    ElMessage.warning(t('repairReport.messages.required'))
     return
   }
   submitting.value = true
@@ -32,7 +34,7 @@ async function submit() {
       ...form.value,
       classroomEquipmentId: form.value.classroomEquipmentId || null,
     })
-    ElMessage.success('报修已提交，维修部门将尽快处理。')
+    ElMessage.success(t('repairReport.messages.submitted'))
     form.value = { classroomEquipmentId: '', category: 1, faultItem: '', description: '', reporterName: '', reporterContact: '' }
     await load()
   } finally { submitting.value = false }
@@ -44,31 +46,31 @@ onMounted(load)
 <template>
   <main class="repair-report" v-loading="loading">
     <section v-if="classroom" class="report-card">
-      <p class="eyebrow">教室服务 · 扫码报修</p>
+      <p class="eyebrow">{{ t('repairReport.eyebrow') }}</p>
       <h1>{{ classroom.buildingName }} · {{ classroom.name }}</h1>
-      <p class="subtle">{{ classroom.code }}。提交后将生成维修工单，并提醒受影响的后续授课教师办理调换教室。</p>
+      <p class="subtle">{{ t('repairReport.description', { code: classroom.code }) }}</p>
       <el-form label-position="top" @submit.prevent="submit">
-        <el-form-item label="故障设施">
-          <el-select v-model="form.classroomEquipmentId" clearable placeholder="选择具体设备；基础设施可不选">
-            <el-option v-for="item in equipment" :key="item.id" :label="`${item.name}${item.isAvailable ? '' : '（不可用）'}`" :value="item.id" />
+        <el-form-item :label="t('repairReport.equipment')">
+          <el-select v-model="form.classroomEquipmentId" clearable :placeholder="t('repairReport.equipmentPlaceholder')">
+            <el-option v-for="item in equipment" :key="item.id" :label="`${item.name}${item.isAvailable ? '' : t('repairReport.unavailable')}`" :value="item.id" />
           </el-select>
         </el-form-item>
-        <el-form-item label="故障类型">
+        <el-form-item :label="t('repairReport.category')">
           <el-select v-model="form.category">
-            <el-option label="多媒体（投影仪、幕布、电子白板等）" :value="1" />
-            <el-option label="课桌椅" :value="2" />
-            <el-option label="水、电、暖等基础设施" :value="3" />
-            <el-option label="空调与通风" :value="4" />
-            <el-option label="其他" :value="5" />
+            <el-option :label="t('repairReport.categories.multimedia')" :value="1" />
+            <el-option :label="t('repairReport.categories.furniture')" :value="2" />
+            <el-option :label="t('repairReport.categories.utilities')" :value="3" />
+            <el-option :label="t('repairReport.categories.hvac')" :value="4" />
+            <el-option :label="t('repairReport.categories.other')" :value="5" />
           </el-select>
         </el-form-item>
-        <el-form-item label="故障项目"><el-input v-model="form.faultItem" maxlength="80" placeholder="例如：投影仪无法开机、第三排座椅损坏" /></el-form-item>
-        <el-form-item label="详细说明"><el-input v-model="form.description" type="textarea" :rows="4" maxlength="2000" show-word-limit placeholder="请说明故障表现、位置、发生时间和可能影响，便于针对性维修。" /></el-form-item>
+        <el-form-item :label="t('repairReport.item')"><el-input v-model="form.faultItem" maxlength="80" :placeholder="t('repairReport.itemPlaceholder')" /></el-form-item>
+        <el-form-item :label="t('repairReport.details')"><el-input v-model="form.description" type="textarea" :rows="4" maxlength="2000" show-word-limit :placeholder="t('repairReport.detailsPlaceholder')" /></el-form-item>
         <div class="contact-row">
-          <el-form-item label="报修人"><el-input v-model="form.reporterName" maxlength="50" /></el-form-item>
-          <el-form-item label="联系方式"><el-input v-model="form.reporterContact" maxlength="100" /></el-form-item>
+          <el-form-item :label="t('repairReport.reporter')"><el-input v-model="form.reporterName" maxlength="50" /></el-form-item>
+          <el-form-item :label="t('repairReport.contact')"><el-input v-model="form.reporterContact" maxlength="100" /></el-form-item>
         </div>
-        <el-button type="primary" native-type="submit" :loading="submitting">提交报修</el-button>
+        <el-button type="primary" native-type="submit" :loading="submitting">{{ t('repairReport.submit') }}</el-button>
       </el-form>
     </section>
   </main>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import http from '../api/http'
 
 // 服务端搜索空床位：楼栋/楼层/房间筛选 + 关键字远程搜索 + 分页加载，避免一次性渲染全部床位。
@@ -9,6 +10,7 @@ type BuildingOption = { id: string; name: string; isEnabled: boolean; rooms: Roo
 
 const props = defineProps<{ modelValue?: string; buildings?: BuildingOption[]; excludeIds?: string[] }>()
 const emit = defineEmits<{ (e: 'update:modelValue', v: string): void; (e: 'change', bed: BedOption | null): void }>()
+const { t } = useI18n()
 
 const buildingId = ref<string>()
 const floor = ref<number>()
@@ -98,14 +100,14 @@ function onSelect(value: string) {
 <template>
   <div class="vacant-bed-picker">
     <div class="picker-filters">
-      <el-select v-model="buildingId" clearable filterable placeholder="楼栋" @change="onBuildingChange">
+      <el-select v-model="buildingId" clearable filterable :placeholder="t('shared.bed.building')" @change="onBuildingChange">
         <el-option v-for="b in buildingOptions" :key="b.id" :label="b.name" :value="b.id" />
       </el-select>
-      <el-select v-model="floor" clearable placeholder="楼层" @change="onFloorChange">
-        <el-option v-for="f in floorOptions" :key="f" :label="`${f} 层`" :value="f" />
+      <el-select v-model="floor" clearable :placeholder="t('shared.bed.floor')" @change="onFloorChange">
+        <el-option v-for="f in floorOptions" :key="f" :label="t('shared.bed.floorOption', { floor: f })" :value="f" />
       </el-select>
-      <el-select v-model="roomId" clearable filterable placeholder="房间" @change="onRoomChange">
-        <el-option v-for="r in roomOptions" :key="r.id" :label="`${r.roomNumber}（${r.floor} 层）`" :value="r.id" />
+      <el-select v-model="roomId" clearable filterable :placeholder="t('shared.bed.room')" @change="onRoomChange">
+        <el-option v-for="r in roomOptions" :key="r.id" :label="t('shared.bed.roomOption', { room: r.roomNumber, floor: r.floor })" :value="r.id" />
       </el-select>
     </div>
     <el-select
@@ -115,7 +117,7 @@ function onSelect(value: string) {
       :remote-method="onSearch"
       :loading="loading"
       clearable
-      placeholder="输入楼栋/房间/床位号搜索空床位"
+      :placeholder="t('shared.bed.search')"
       class="bed-select"
       @update:model-value="onSelect"
       @visible-change="onVisible"
@@ -129,8 +131,8 @@ function onSelect(value: string) {
       />
       <template #footer>
         <div class="picker-footer">
-          <span>{{ options.length >= total ? `共 ${total} 个空床位` : `已加载 ${options.length} / ${total}` }}</span>
-          <el-button v-if="options.length < total" link type="primary" @click.stop="loadMore">加载更多</el-button>
+          <span>{{ options.length >= total ? t('shared.bed.total', { total }) : t('shared.bed.loaded', { loaded: options.length, total }) }}</span>
+          <el-button v-if="options.length < total" link type="primary" @click.stop="loadMore">{{ t('shared.loadMore') }}</el-button>
         </div>
       </template>
     </el-select>

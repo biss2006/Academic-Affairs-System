@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import http, { apiErrorMessage } from '../api/http'
 
 const emit = defineEmits<{ changed: [] }>()
+const { locale, t } = useI18n()
 const visible = ref(false)
 const busy = ref(false)
 const kind = ref('')
@@ -16,10 +18,10 @@ const historyId = ref('')
 const historyPage = ref(1)
 const historyMode = ref(false)
 const eligible = computed(() => previews.value.filter(x => !x.error && !x.blockers?.length && x.isArchived !== archived.value))
-const title = computed(() => historyMode.value ? '归档操作历史' : archived.value ? '归档预检查' : '恢复预检查')
+const title = computed(() => historyMode.value ? t('archive.historyTitle') : archived.value ? t('archive.archivePreview') : t('archive.restorePreview'))
 async function open(entityKind: string, rows: { id: string }[], target: boolean) {
-  if (!rows.length) { ElMessage.info('请先选择记录'); return }
-  if (rows.length > 100) { ElMessage.warning('每次最多操作 100 条记录'); return }
+  if (!rows.length) { ElMessage.info(t('archive.selectRecords')); return }
+  if (rows.length > 100) { ElMessage.warning(t('archive.limit')); return }
   kind.value = entityKind
   archived.value = target
   historyMode.value = false
@@ -64,33 +66,33 @@ defineExpose({ open, showHistory })
     <div v-loading="busy" class="archive-content">
       <template v-if="historyMode">
         <article v-for="entry in history" :key="entry.id">
-          <strong>{{ entry.isArchived ? '归档' : '恢复' }} · {{ entry.actorName || entry.actorUserId }}</strong>
-          <p>{{ new Date(entry.createdAt).toLocaleString() }}</p><p>{{ entry.reason }}</p>
+          <strong>{{ entry.isArchived ? t('archive.archive') : t('archive.restore') }} · {{ entry.actorName || entry.actorUserId }}</strong>
+          <p>{{ new Date(entry.createdAt).toLocaleString(locale) }}</p><p>{{ entry.reason }}</p>
         </article>
-        <el-empty v-if="!busy && !history.length" description="暂无操作历史（旧归档记录可能没有操作日志）" />
+        <el-empty v-if="!busy && !history.length" :description="t('archive.noHistory')" />
         <div class="archive-pagination">
-          <el-button :disabled="busy || historyPage === 1" @click="historyPage--; loadHistory()">上一页</el-button>
-          <span>第 {{ historyPage }} 页</span>
-          <el-button :disabled="busy || history.length < 20" @click="historyPage++; loadHistory()">下一页</el-button>
+          <el-button :disabled="busy || historyPage === 1" @click="historyPage--; loadHistory()">{{ t('archive.previous') }}</el-button>
+          <span>{{ t('archive.page', { page: historyPage }) }}</span>
+          <el-button :disabled="busy || history.length < 20" @click="historyPage++; loadHistory()">{{ t('archive.next') }}</el-button>
         </div>
       </template>
       <template v-else>
-        <p>符合条件 {{ eligible.length }} / {{ previews.length }} 条。提交时会再次检查，受阻记录不执行。</p>
+        <p>{{ t('archive.eligible', { eligible: eligible.length, total: previews.length }) }}</p>
         <article v-for="item in previews" :key="item.id">
-          <strong>{{ item.name || '不可操作记录' }}</strong>
+          <strong>{{ item.name || t('archive.ineligible') }}</strong>
           <p v-if="item.error" class="archive-error">{{ item.error }}</p>
           <template v-else>
-            <p>{{ item.isArchived ? '已归档' : '未归档' }}<span v-if="item.archivedAt"> · {{ new Date(item.archivedAt).toLocaleString() }}</span></p>
-            <p v-if="item.archiveReason">归档原因：{{ item.archiveReason }}</p>
-            <p v-if="item.isArchived === archived">已处于目标状态，无需重复操作。</p>
+            <p>{{ item.isArchived ? t('archive.archived') : t('archive.notArchived') }}<span v-if="item.archivedAt"> · {{ new Date(item.archivedAt).toLocaleString(locale) }}</span></p>
+            <p v-if="item.archiveReason">{{ t('archive.reason', { reason: item.archiveReason }) }}</p>
+            <p v-if="item.isArchived === archived">{{ t('archive.alreadyTarget') }}</p>
             <p v-for="(blocker, index) in item.blockers" :key="`b${index}`" class="archive-error">
-              {{ blocker.message }} <router-link v-if="blocker.link" :to="blocker.link" @click="visible = false">前往处理</router-link>
+              {{ blocker.message }} <router-link v-if="blocker.link" :to="blocker.link" @click="visible = false">{{ t('archive.handle') }}</router-link>
             </p>
             <p v-for="(notice, index) in item.notices" :key="`n${index}`">{{ notice.message }}</p>
           </template>
         </article>
         <el-form v-if="!results.length" label-position="top">
-          <el-form-item :label="archived ? '归档原因（必填）' : '恢复原因（必填）'">
+          <el-form-item :label="archived ? t('archive.archiveReason') : t('archive.restoreReason')">
             <el-input v-model="reason" type="textarea" :rows="3" maxlength="500" show-word-limit :disabled="busy" />
           </el-form-item>
         </el-form>
@@ -101,9 +103,9 @@ defineExpose({ open, showHistory })
       </template>
     </div>
     <template #footer>
-      <el-button :disabled="busy" @click="visible = false">关闭</el-button>
+      <el-button :disabled="busy" @click="visible = false">{{ t('archive.close') }}</el-button>
       <el-button v-if="!historyMode && !results.length" type="primary" :loading="busy" :disabled="!reason.trim() || !eligible.length" @click="apply">
-        {{ archived ? '确认归档' : '确认恢复' }}（{{ eligible.length }}）
+        {{ archived ? t('archive.confirmArchive') : t('archive.confirmRestore') }} ({{ eligible.length }})
       </el-button>
     </template>
   </el-dialog>

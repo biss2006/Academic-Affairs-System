@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { Ckeditor } from '@ckeditor/ckeditor5-vue'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   AutoLink,
   BlockQuote,
@@ -30,8 +32,9 @@ import {
 import 'ckeditor5/ckeditor5.css'
 
 const model = defineModel<string>({ required: true })
+const { locale, t } = useI18n()
 
-const editorConfig: EditorConfig = {
+const editorConfig = computed<EditorConfig>(() => ({
   licenseKey: import.meta.env.VITE_CKEDITOR_LICENSE_KEY || 'GPL',
   plugins: [
     Essentials, Paragraph, Heading, Bold, Italic, Link, AutoLink, List, BlockQuote,
@@ -48,9 +51,9 @@ const editorConfig: EditorConfig = {
   },
   heading: {
     options: [
-      { model: 'paragraph', title: '正文', class: 'ck-heading_paragraph' },
-      { model: 'heading2', view: 'h2', title: '标题', class: 'ck-heading_heading2' },
-      { model: 'heading3', view: 'h3', title: '小标题', class: 'ck-heading_heading3' },
+      { model: 'paragraph', title: t('shared.editor.body'), class: 'ck-heading_paragraph' },
+      { model: 'heading2', view: 'h2', title: t('shared.editor.heading'), class: 'ck-heading_heading2' },
+      { model: 'heading3', view: 'h3', title: t('shared.editor.subheading'), class: 'ck-heading_heading3' },
     ],
   },
   link: { addTargetToExternalLinks: true, defaultProtocol: 'https://' },
@@ -67,11 +70,12 @@ const editorConfig: EditorConfig = {
       'tableProperties', 'tableCellProperties',
     ],
   },
-}
+}))
 </script>
 
 <template>
   <Ckeditor
+    :key="locale"
     v-model="model"
     :editor="ClassicEditor"
     :config="editorConfig"

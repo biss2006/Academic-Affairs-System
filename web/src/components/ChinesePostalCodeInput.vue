@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { nativePlaceCandidatesForPostcode, postcodeForNativePlace } from '../data/nativePlaceLookup'
 
 const postcode = defineModel<string>({ default: '' })
 const nativePlace = defineModel<string>('nativePlace', { default: '' })
 const props = defineProps<{ linked?: boolean; disabled?: boolean }>()
+const { t } = useI18n()
 
 const candidates = ref<string[]>([])
 const suggestedPostcode = ref<string>()
@@ -64,12 +66,12 @@ watch(() => props.linked, (linked) => {
 <template>
   <div class="postcode-control">
     <template v-if="linked !== false && lockedPrefix">
-      <el-input :model-value="lockedPrefix" disabled class="postcode-prefix" aria-label="邮政编码前四位" />
-      <el-input v-model="suffix" inputmode="numeric" maxlength="2" :disabled="disabled" placeholder="后两位" aria-label="邮政编码后两位" />
+      <el-input :model-value="lockedPrefix" disabled class="postcode-prefix" :aria-label="t('shared.postcode.prefix')" />
+      <el-input v-model="suffix" inputmode="numeric" maxlength="2" :disabled="disabled" :placeholder="t('shared.postcode.suffixPlaceholder')" :aria-label="t('shared.postcode.suffix')" />
     </template>
-    <el-input v-else-if="linked !== false" :model-value="postcode" inputmode="numeric" maxlength="6" :disabled="disabled" placeholder="6位邮政编码" @update:model-value="updatePostcode" />
-    <el-input v-else v-model="postcode" maxlength="20" :disabled="disabled" placeholder="邮政编码" />
-    <el-select v-if="linked !== false && candidates.length > 1" :disabled="disabled" placeholder="请选择匹配的区县" @update:model-value="selectCandidate">
+    <el-input v-else-if="linked !== false" :model-value="postcode" inputmode="numeric" maxlength="6" :disabled="disabled" :placeholder="t('shared.postcode.sixDigits')" @update:model-value="updatePostcode" />
+    <el-input v-else v-model="postcode" maxlength="20" :disabled="disabled" :placeholder="t('shared.postcode.label')" />
+    <el-select v-if="linked !== false && candidates.length > 1" :disabled="disabled" :placeholder="t('shared.postcode.selectDistrict')" @update:model-value="selectCandidate">
       <el-option v-for="candidate in candidates" :key="candidate" :label="candidate" :value="candidate" />
     </el-select>
   </div>
