@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import ArchiveDialog from '../components/ArchiveDialog.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { Document, Download, Plus, Refresh, Search, Upload } from '@element-plus/icons-vue'
@@ -438,10 +440,10 @@ watch(
         <el-select v-if="active === 'terms'" v-model="archiveFilter" clearable placeholder="全部归档状态"><el-option label="未归档" :value="false" /><el-option label="已归档" :value="true" /></el-select>
         <el-input v-model="keyword" :prefix-icon="Search" clearable placeholder="搜索编码、名称或所属单位" />
         <template v-if="active === 'classes'">
-          <el-select v-model="listFilters.collegeId" clearable placeholder="全部学院" @change="() => { listFilters.majorId = undefined; load() }">
+          <el-select v-model="listFilters.collegeId" clearable :placeholder="t('businessLabels.allColleges')" @change="() => { listFilters.majorId = undefined; load() }">
             <el-option v-for="item in references.colleges" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
-          <el-select v-model="listFilters.majorId" clearable filterable placeholder="全部专业" @change="load()">
+          <el-select v-model="listFilters.majorId" clearable filterable :placeholder="t('businessLabels.allMajors')" @change="load()">
             <el-option v-for="item in filteredMajors" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
           <el-input-number v-model="listFilters.grade" :min="1900" :max="2200" controls-position="right" placeholder="入学年级" @change="load()" />
@@ -458,14 +460,14 @@ watch(
           </el-select>
           <el-input-number v-model="listFilters.minimumCapacity" :min="1" controls-position="right" placeholder="最小容量" @change="load()" />
         </template>
-        <el-select v-if="serverPaged" v-model="listFilters.isEnabled" clearable placeholder="全部状态" @change="load()">
-          <el-option label="启用" :value="true" />
+        <el-select v-if="serverPaged" v-model="listFilters.isEnabled" clearable :placeholder="t('businessLabels.allStatus')" @change="load()">
+          <el-option :label="t('businessLabels.enabled')" :value="true" />
           <el-option label="停用" :value="false" />
         </el-select>
-        <el-button :icon="Search" @click="load()">查询</el-button>
-        <el-button :icon="Refresh" @click="() => load(false)">刷新</el-button>
+        <el-button :icon="Search" @click="load()">{{ t('businessLabels.search') }}</el-button>
+        <el-button :icon="Refresh" @click="() => load(false)">{{ t('businessLabels.refresh') }}</el-button>
         <template v-if="canManage">
-          <el-button :icon="Document" @click="downloadTemplate">下载模板</el-button>
+          <el-button :icon="Document" @click="downloadTemplate">{{ t('businessLabels.downloadTemplate') }}</el-button>
           <el-button :icon="Upload" :loading="importing" @click="chooseImportFile">Excel 导入</el-button>
           <el-button :icon="Download" @click="exportRows">导出结果</el-button>
           <input
@@ -527,14 +529,14 @@ watch(
               @click="toggleTermArchive(row)"
             >{{ row.isArchived ? '撤销归档' : '归档' }}</el-button>
             <el-button size="small" @click="archiveDialog?.showHistory('terms', row.id)">归档历史</el-button>
-            <el-button size="small" :disabled="row.isArchived" @click="openEdit(row)">编辑</el-button>
+            <el-button size="small" :disabled="row.isArchived" @click="openEdit(row)">{{ t('businessLabels.edit') }}</el-button>
             <el-button
               v-if="!row.isCurrent"
               size="small"
               type="danger"
               plain
               :disabled="active === 'terms' && row.isArchived" @click="remove(row)"
-            >删除</el-button>
+            >{{ t('businessLabels.delete') }}</el-button>
           </footer>
         </article>
       </div>
@@ -553,7 +555,7 @@ watch(
         <el-table-column v-if="active === 'majors'" prop="collegeName" label="所属学院" min-width="150" />
         <el-table-column v-if="active === 'majors'" prop="degreeType" label="学位类型" min-width="120" />
         <el-table-column v-if="active === 'classes'" prop="majorName" label="所属专业" min-width="170" />
-        <el-table-column v-if="active === 'classes'" prop="grade" label="年级" width="90" />
+        <el-table-column v-if="active === 'classes'" prop="grade" :label="t('businessLabels.grade')" width="90" />
         <el-table-column v-if="active === 'classes'" prop="counselorName" label="辅导员" min-width="120">
           <template #default="{ row }">{{ row.counselorName || '未分配' }}</template>
         </el-table-column>
@@ -566,20 +568,20 @@ watch(
           </template>
         </el-table-column>
         <el-table-column v-if="active === 'buildings'" prop="campusName" label="所属校区" min-width="140" />
-        <el-table-column v-if="active === 'classrooms'" prop="buildingName" label="教学楼" min-width="130" />
+        <el-table-column v-if="active === 'classrooms'" prop="buildingName" :label="t('businessLabels.building')" min-width="130" />
         <el-table-column v-if="active === 'classrooms'" prop="floor" label="楼层" width="80"><template #default="{ row }">{{ row.floor }} 层</template></el-table-column>
-        <el-table-column v-if="active === 'classrooms'" prop="capacity" label="容量" width="90" />
+        <el-table-column v-if="active === 'classrooms'" prop="capacity" :label="t('businessLabels.capacity')" width="90" />
         <el-table-column v-if="active === 'classrooms'" label="场地性质" min-width="180">
           <template #default="{ row }">{{ venueNatureLabel(row.teachingVenueNature) }}</template>
         </el-table-column>
-        <el-table-column label="状态" width="90">
+        <el-table-column :label="t('businessLabels.status')" width="90">
           <template #default="{ row }">
             <span class="table-status" :class="{ off: !row.isEnabled }">{{ row.isEnabled ? '启用' : '停用' }}</span>
           </template>
         </el-table-column>
         <el-table-column
           v-if="canManage"
-          label="操作"
+          :label="t('businessLabels.actions')"
           :width="active === 'terms' ? 280 : 150"
           fixed="right"
         >
@@ -598,13 +600,13 @@ watch(
                 @click="toggleTermArchive(row)"
               >{{ row.isArchived ? '撤销归档' : '归档' }}</el-button>
             </template>
-            <el-button link type="primary" :disabled="active === 'terms' && row.isArchived" @click="openEdit(row)">编辑</el-button>
+            <el-button link type="primary" :disabled="active === 'terms' && row.isArchived" @click="openEdit(row)">{{ t('businessLabels.edit') }}</el-button>
             <el-button
               v-if="active !== 'terms' || !row.isCurrent"
               link
               type="danger"
               :disabled="active === 'terms' && row.isArchived" @click="remove(row)"
-            >删除</el-button>
+            >{{ t('businessLabels.delete') }}</el-button>
           </template>
         </el-table-column>
         <template #empty><el-empty description="暂无数据，点击右上角开始新增" /></template>
@@ -652,7 +654,7 @@ watch(
           </el-select>
         </el-form-item>
         <div v-if="active === 'classes'" class="form-grid">
-          <el-form-item label="年级"><el-input-number v-model="form.grade" :min="2000" :max="2200" /></el-form-item>
+          <el-form-item :label="t('businessLabels.grade')"><el-input-number v-model="form.grade" :min="2000" :max="2200" /></el-form-item>
           <el-form-item label="辅导员账号">
             <el-select v-model="form.counselorUserId" clearable filterable>
               <el-option
@@ -676,8 +678,8 @@ watch(
             </el-form-item>
           </div>
           <div class="form-grid">
-            <el-form-item label="开始日期"><el-date-picker v-model="form.startDate" value-format="YYYY-MM-DD" /></el-form-item>
-            <el-form-item label="结束日期"><el-date-picker v-model="form.endDate" value-format="YYYY-MM-DD" /></el-form-item>
+            <el-form-item :label="t('businessLabels.startDate')"><el-date-picker v-model="form.startDate" value-format="YYYY-MM-DD" /></el-form-item>
+            <el-form-item :label="t('businessLabels.endDate')"><el-date-picker v-model="form.endDate" value-format="YYYY-MM-DD" /></el-form-item>
           </div>
           <el-form-item>
             <el-checkbox v-model="form.isCurrent" :disabled="form.isArchived">
@@ -692,7 +694,7 @@ watch(
           </el-select>
         </el-form-item>
         <div v-if="active === 'classrooms'" class="form-grid">
-          <el-form-item label="容量"><el-input-number v-model="form.capacity" :min="1" :max="1000" /></el-form-item>
+          <el-form-item :label="t('businessLabels.capacity')"><el-input-number v-model="form.capacity" :min="1" :max="1000" /></el-form-item>
           <el-form-item label="所在楼层"><el-input-number v-model="form.floor" :min="1" :max="99" /></el-form-item>
           <el-form-item label="教室类型"><el-input v-model="form.roomType" /></el-form-item>
         </div>
@@ -704,12 +706,12 @@ watch(
         <el-form-item v-if="active === 'classrooms'" label="设备"><el-input v-model="form.equipment" /></el-form-item>
         <div class="form-grid compact">
           <el-form-item label="排序"><el-input-number v-model="form.sortOrder" :min="0" /></el-form-item>
-          <el-form-item label="状态"><el-switch v-model="form.isEnabled" active-text="启用" inactive-text="停用" /></el-form-item>
+          <el-form-item :label="t('businessLabels.status')"><el-switch v-model="form.isEnabled" :active-text="t('businessLabels.enabled')" inactive-text="停用" /></el-form-item>
         </div>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="save">保存</el-button>
+        <el-button @click="dialogVisible = false">{{ t('businessLabels.cancel') }}</el-button>
+        <el-button type="primary" @click="save">{{ t('businessLabels.save') }}</el-button>
       </template>
     </el-dialog>
   </div>

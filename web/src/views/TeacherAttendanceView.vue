@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { Capacitor } from '@capacitor/core'
 import { Geolocation } from '@capacitor/geolocation'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -739,7 +741,7 @@ onUnmounted(() => {
         <h2>教学点名</h2>
         <p>完成课堂点名，并持续查看本课程每位学生的出勤表现。</p>
       </div>
-      <el-button :icon="Refresh" @click="() => loadTasks()">刷新</el-button>
+      <el-button :icon="Refresh" @click="() => loadTasks()">{{ t('businessLabels.refresh') }}</el-button>
     </section>
 
     <section class="attendance-toolbar">
@@ -750,7 +752,7 @@ onUnmounted(() => {
         @keyup.enter="loadTasks(true)"
         @clear="loadTasks(true)"
       />
-      <el-select v-model="termId" clearable placeholder="全部学期" @change="loadTasks(true)">
+      <el-select v-model="termId" clearable :placeholder="t('businessLabels.allTerms')" @change="loadTasks(true)">
         <el-option v-for="term in terms" :key="term.id" :label="academicTermLabel(term)" :value="term.id" :class="academicTermOptionClass(term)" />
       </el-select>
       <el-input
@@ -760,8 +762,8 @@ onUnmounted(() => {
         @keyup.enter="loadTasks(true)"
         @clear="loadTasks(true)"
       />
-      <el-button :icon="Search" @click="loadTasks(true)">查询</el-button>
-      <el-button :icon="Refresh" @click="resetTaskFilters">重置</el-button>
+      <el-button :icon="Search" @click="loadTasks(true)">{{ t('businessLabels.search') }}</el-button>
+      <el-button :icon="Refresh" @click="resetTaskFilters">{{ t('businessLabels.reset') }}</el-button>
       <span>共 {{ taskTotal }} 个教学班</span>
       <el-radio-group v-model="activeMode" class="mode-switch" size="small">
         <el-radio-button value="rollcall">点名记录</el-radio-button>
@@ -820,8 +822,8 @@ onUnmounted(() => {
                 @keyup.enter="loadSheets(true)"
                 @clear="loadSheets(true)"
               />
-              <el-select v-model="sheetStatus" clearable placeholder="全部状态" @change="loadSheets(true)">
-                <el-option label="草稿" value="Draft" />
+              <el-select v-model="sheetStatus" clearable :placeholder="t('businessLabels.allStatus')" @change="loadSheets(true)">
+                <el-option :label="t('businessLabels.draft')" value="Draft" />
                 <el-option label="已提交" value="Submitted" />
               </el-select>
               <el-select v-model="sheetMethod" clearable placeholder="全部方式" @change="loadSheets(true)">
@@ -829,8 +831,8 @@ onUnmounted(() => {
                 <el-option label="扫码签到" value="QrCode" />
                 <el-option label="定位签到" value="Location" />
               </el-select>
-              <el-button :icon="Search" @click="loadSheets(true)">筛选</el-button>
-              <el-button :icon="Refresh" @click="resetSheetFilters">重置</el-button>
+              <el-button :icon="Search" @click="loadSheets(true)">{{ t('businessLabels.filter') }}</el-button>
+              <el-button :icon="Refresh" @click="resetSheetFilters">{{ t('businessLabels.reset') }}</el-button>
             </div>
             <div class="attendance-sheet-list">
               <button
@@ -867,7 +869,7 @@ onUnmounted(() => {
                   type="danger"
                   size="small"
                   @click.stop="removeSheet(sheet)"
-                >删除</el-button>
+                >{{ t('businessLabels.delete') }}</el-button>
               </button>
               <el-empty v-if="!sheets.length" description="尚未创建考勤表，点击右上方按钮新建" />
             </div>
@@ -929,13 +931,13 @@ onUnmounted(() => {
                 size="small"
                 :icon="Check"
                 @click="saveRecords"
-              >保存</el-button>
+              >{{ t('businessLabels.save') }}</el-button>
               <el-button
                 v-if="sheetDetail.canEdit"
                 type="success"
                 size="small"
                 @click="submitSheet"
-              >提交</el-button>
+              >{{ t('businessLabels.submit') }}</el-button>
             </div>
           </header>
           <div
@@ -975,17 +977,17 @@ onUnmounted(() => {
             <small>出勤 {{ countStatus('Present') }} · 缺勤 {{ countStatus('Absent') }} · 迟到 {{ countStatus('Late') }} · 请假 {{ countStatus('Leave') }} · 免修 {{ countStatus('Excused') }}</small>
           </div>
           <el-table :data="sheetDetail.sheet.records" class="data-table" size="small">
-            <el-table-column label="学号" width="120">
+            <el-table-column :label="t('businessLabels.studentNumber')" width="120">
               <template #default="{ row }"><span class="registry-number">{{ row.studentNumber }}</span></template>
             </el-table-column>
-            <el-table-column label="姓名" min-width="110">
+            <el-table-column :label="t('businessLabels.name')" min-width="110">
               <template #default="{ row }">
                 <span>{{ row.name }}</span>
                 <el-tag v-if="row.isExempt" size="small" type="success" class="student-flag">免修</el-tag>
                 <el-tag v-if="row.isDeferred" size="small" type="warning" class="student-flag">缓考</el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="考勤" width="110">
+            <el-table-column :label="t('businessLabels.attendance')" width="110">
               <template #default="{ row }">
                 <el-select v-if="sheetDetail.canEdit" v-model="row.status" size="small">
                   <el-option
@@ -1035,7 +1037,7 @@ onUnmounted(() => {
                 <span v-else class="muted-cell">尚未签到</span>
               </template>
             </el-table-column>
-            <el-table-column label="备注" min-width="120">
+            <el-table-column :label="t('businessLabels.notes')" min-width="120">
               <template #default="{ row }">
                 <el-input
                   v-if="sheetDetail.canEdit"
@@ -1128,7 +1130,7 @@ onUnmounted(() => {
                   clearable
                   placeholder="搜索学号或姓名"
                 />
-                <el-select v-model="classFilter" clearable placeholder="全部行政班">
+                <el-select v-model="classFilter" clearable :placeholder="t('businessLabels.allClasses')">
                   <el-option v-for="name in classOptions" :key="name" :label="name" :value="name" />
                 </el-select>
                 <el-select v-model="attentionFilter" clearable placeholder="全部学生">
@@ -1138,13 +1140,13 @@ onUnmounted(() => {
               </div>
             </header>
             <el-table :data="filteredStudents" size="small" max-height="520">
-              <el-table-column prop="studentNumber" label="学号" width="128" fixed>
+              <el-table-column prop="studentNumber" :label="t('businessLabels.studentNumber')" width="128" fixed>
                 <template #default="{ row }">
                   <span class="registry-number">{{ row.studentNumber }}</span>
                 </template>
               </el-table-column>
-              <el-table-column prop="studentName" label="姓名" width="105" fixed />
-              <el-table-column prop="className" label="行政班" min-width="145" show-overflow-tooltip />
+              <el-table-column prop="studentName" :label="t('businessLabels.name')" width="105" fixed />
+              <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" min-width="145" show-overflow-tooltip />
               <el-table-column label="出勤率" min-width="180" sortable :sort-method="(a: any, b: any) => (a.attendanceRate ?? 101) - (b.attendanceRate ?? 101)">
                 <template #default="{ row }">
                   <div class="student-rate" :class="rateClass(row.attendanceRate)">
@@ -1153,20 +1155,20 @@ onUnmounted(() => {
                   </div>
                 </template>
               </el-table-column>
-              <el-table-column prop="presentCount" label="出勤" width="72" sortable />
-              <el-table-column prop="absentCount" label="缺勤" width="76" sortable>
+              <el-table-column prop="presentCount" :label="t('businessLabels.present')" width="72" sortable />
+              <el-table-column prop="absentCount" :label="t('businessLabels.absent')" width="76" sortable>
                 <template #default="{ row }">
                   <el-tag v-if="row.absentCount" size="small" type="danger">{{ row.absentCount }}</el-tag>
                   <span v-else>0</span>
                 </template>
               </el-table-column>
-              <el-table-column prop="lateCount" label="迟到" width="76" sortable>
+              <el-table-column prop="lateCount" :label="t('businessLabels.late')" width="76" sortable>
                 <template #default="{ row }">
                   <el-tag v-if="row.lateCount" size="small" type="warning">{{ row.lateCount }}</el-tag>
                   <span v-else>0</span>
                 </template>
               </el-table-column>
-              <el-table-column prop="leaveCount" label="请假" width="72" sortable />
+              <el-table-column prop="leaveCount" :label="t('businessLabels.leave')" width="72" sortable />
               <el-table-column prop="excusedCount" label="免修" width="72" sortable />
               <el-table-column prop="requiredCount" label="应到" width="72" sortable />
             </el-table>
@@ -1252,7 +1254,7 @@ onUnmounted(() => {
         </div>
       </el-form>
       <template #footer>
-        <el-button @click="createDialog = false">取消</el-button>
+        <el-button @click="createDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button
           type="primary"
           :loading="createSubmitting"

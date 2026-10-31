@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { Delete, Download, Plus, Promotion, Refresh, UserFilled, Setting } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
@@ -751,7 +753,7 @@ onBeforeUnmount(() => {
             <el-option label="待补足监考" value="invigilator" />
             <el-option label="已完成分配" value="complete" />
           </el-select>
-          <el-button :loading="sessionLoading" @click="applySessionFilters">查询</el-button>
+          <el-button :loading="sessionLoading" @click="applySessionFilters">{{ t('businessLabels.search') }}</el-button>
           <span>
             本页 {{ filteredSessions.length }} 个，共 {{ sessionTotal }} 个符合条件
             <template v-if="sessionTotal !== planSessionTotal">
@@ -808,8 +810,8 @@ onBeforeUnmount(() => {
             </div>
             <div class="exam-row-actions">
               <el-button link type="primary" @click="showRoster(session)">考生名单</el-button>
-              <el-button v-if="selected.status === 'Draft'" link type="primary" @click="openSession(session)">编辑</el-button>
-              <el-button v-if="selected.status === 'Draft'" link type="danger" @click="removeSession(session)">移除</el-button>
+              <el-button v-if="selected.status === 'Draft'" link type="primary" @click="openSession(session)">{{ t('businessLabels.edit') }}</el-button>
+              <el-button v-if="selected.status === 'Draft'" link type="danger" @click="removeSession(session)">{{ t('businessLabels.remove') }}</el-button>
             </div>
           </article>
           <el-empty
@@ -866,19 +868,19 @@ onBeforeUnmount(() => {
         style="margin-bottom: 18px"
       />
       <el-form label-position="top">
-        <el-form-item label="考试日期">
+        <el-form-item :label="t('businessLabels.examDate')">
           <el-date-picker
             v-model="exportForm.dateRange"
             type="daterange"
             value-format="YYYY-MM-DD"
             range-separator="至"
-            start-placeholder="开始日期"
-            end-placeholder="结束日期"
+            :start-placeholder="t('businessLabels.startDate')"
+            :end-placeholder="t('businessLabels.endDate')"
             clearable
           />
         </el-form-item>
         <div class="form-grid">
-          <el-form-item label="教学楼">
+          <el-form-item :label="t('businessLabels.building')">
             <el-select
               v-model="exportForm.buildingId"
               clearable
@@ -910,7 +912,7 @@ onBeforeUnmount(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="exportDialog = false">取消</el-button>
+        <el-button @click="exportDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" :loading="exportLoading" @click="exportSignInSheets">
           开始导出
         </el-button>
@@ -919,16 +921,16 @@ onBeforeUnmount(() => {
 
     <el-dialog v-model="planDialog" title="新建考试计划" width="600px">
       <el-form label-position="top">
-        <el-form-item label="学期">
+        <el-form-item :label="t('businessLabels.term')">
           <el-select v-model="planForm.academicTermId">
             <el-option v-for="x in terms" :key="x.id" :label="academicTermLabel(x)" :value="x.id" :class="academicTermOptionClass(x)" />
           </el-select>
         </el-form-item>
         <el-form-item label="计划名称"><el-input v-model="planForm.name" maxlength="120" /></el-form-item>
-        <el-form-item label="说明"><el-input v-model="planForm.notes" type="textarea" maxlength="500" /></el-form-item>
+        <el-form-item :label="t('businessLabels.description')"><el-input v-model="planForm.notes" type="textarea" maxlength="500" /></el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="planDialog = false">取消</el-button>
+        <el-button @click="planDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" @click="savePlan">保存草稿</el-button>
       </template>
     </el-dialog>
@@ -967,18 +969,18 @@ onBeforeUnmount(() => {
               </template>
             </el-table-column>
             <el-table-column prop="taskNumber" label="教学班号" width="130" />
-            <el-table-column prop="courseName" label="课程" min-width="150" />
+            <el-table-column prop="courseName" :label="t('businessLabels.course')" min-width="150" />
             <el-table-column prop="collegeName" label="开课单位" min-width="130" />
             <el-table-column label="任课教师" min-width="120">
               <template #default="scope">{{ scope.row.teacherNames?.join('、') || '待定' }}</template>
             </el-table-column>
-            <el-table-column label="行政班" min-width="150">
+            <el-table-column :label="t('businessLabels.administrativeClass')" min-width="150">
               <template #default="scope">{{ scope.row.classNames?.join('、') || '-' }}</template>
             </el-table-column>
           </el-table>
         </template>
         <div class="form-grid">
-          <el-form-item label="考试日期">
+          <el-form-item :label="t('businessLabels.examDate')">
             <el-date-picker v-model="sessionForm.examDate" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" />
           </el-form-item>
           <el-form-item label="起始节次">
@@ -1012,12 +1014,12 @@ onBeforeUnmount(() => {
             <el-option v-for="x in teachers" :key="x.id" :label="teacherOptionLabel(x)" :value="x.id" />
           </el-select>
         </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="sessionForm.notes" maxlength="500" placeholder="可选" />
+        <el-form-item :label="t('businessLabels.notes')">
+          <el-input v-model="sessionForm.notes" maxlength="500" :placeholder="t('businessLabels.optional')" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="sessionDialog = false">取消</el-button>
+        <el-button @click="sessionDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" @click="saveSession">
           {{ editingSession ? '保存修改' : `批量创建 ${selectedTaskIds.length} 个场次` }}
         </el-button>
@@ -1027,12 +1029,12 @@ onBeforeUnmount(() => {
     <!-- Roster Drawer -->
     <el-drawer v-model="rosterDrawer" title="考生名单" size="560px">
       <el-table v-if="roster" :data="roster.students">
-        <el-table-column prop="buildingName" label="教学楼" width="110" />
+        <el-table-column prop="buildingName" :label="t('businessLabels.building')" width="110" />
         <el-table-column prop="classroomName" label="考场" width="90" />
         <el-table-column prop="seatNumber" label="座位号" width="80" />
-        <el-table-column prop="studentNumber" label="学号" width="130" />
-        <el-table-column prop="name" label="姓名" width="90" />
-        <el-table-column prop="className" label="行政班" />
+        <el-table-column prop="studentNumber" :label="t('businessLabels.studentNumber')" width="130" />
+        <el-table-column prop="name" :label="t('businessLabels.name')" width="90" />
+        <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" />
       </el-table>
     </el-drawer>
   </div>

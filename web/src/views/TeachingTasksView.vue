@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Plus, Refresh, Search } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
@@ -629,19 +631,19 @@ onMounted(async () => {
     <section class="data-card">
       <div class="filter-bar">
         <el-input v-model="query.keyword" :prefix-icon="Search" clearable placeholder="搜索任务编号、教学班或课程" @keyup.enter="resetCursor(); load()" />
-        <el-select v-model="query.academicTermId" clearable placeholder="全部学期">
+        <el-select v-model="query.academicTermId" clearable :placeholder="t('businessLabels.allTerms')">
           <el-option v-for="item in terms" :key="item.id" :label="academicTermLabel(item)" :value="item.id" :class="academicTermOptionClass(item)" />
         </el-select>
         <el-select v-model="query.collegeId" clearable placeholder="全部开课学院">
           <el-option v-for="item in courseColleges" :key="item.id" :label="item.name" :value="item.id" />
         </el-select>
-        <el-select v-model="query.status" clearable placeholder="全部状态">
+        <el-select v-model="query.status" clearable :placeholder="t('businessLabels.allStatus')">
           <el-option v-for="(label, value) in statusLabels" :key="value" :label="label" :value="value" />
         </el-select>
         <el-input v-model="query.teacherKeyword" :prefix-icon="Search" clearable placeholder="任课教师姓名或工号" @keyup.enter="resetCursor(); load()" />
         <el-input v-model="query.classKeyword" :prefix-icon="Search" clearable placeholder="行政班、专业或班级代码" @keyup.enter="resetCursor(); load()" />
-        <el-button type="primary" @click="resetCursor(); load()">查询</el-button>
-        <el-button :icon="Refresh" @click="resetFilters">重置</el-button>
+        <el-button type="primary" @click="resetCursor(); load()">{{ t('businessLabels.search') }}</el-button>
+        <el-button :icon="Refresh" @click="resetFilters">{{ t('businessLabels.reset') }}</el-button>
       </div>
 
       <div v-if="selectedRows.length" class="batch-action-bar">
@@ -712,21 +714,21 @@ onMounted(async () => {
         </el-table-column>
         <el-table-column prop="termName" label="开课学期" min-width="180" />
         <el-table-column label="授课教师" min-width="130"><template #default="{ row }">{{ row.teacherNames.join('、') || '未安排' }}</template></el-table-column>
-        <el-table-column label="行政班" min-width="150"><template #default="{ row }">{{ row.classNames.join('、') || '开放选课' }}</template></el-table-column>
+        <el-table-column :label="t('businessLabels.administrativeClass')" min-width="150"><template #default="{ row }">{{ row.classNames.join('、') || '开放选课' }}</template></el-table-column>
         <el-table-column label="人数 / 容量" width="105"><template #default="{ row }">{{ row.studentCount }} / {{ row.capacity }}</template></el-table-column>
-        <el-table-column label="周次" width="105"><template #default="{ row }">{{ row.startWeek }}—{{ row.endWeek }} 周</template></el-table-column>
+        <el-table-column :label="t('businessLabels.week')" width="105"><template #default="{ row }">{{ row.startWeek }}—{{ row.endWeek }} 周</template></el-table-column>
         <el-table-column label="常规 / 实践学时" width="135">
           <template #default="{ row }">{{ row.courseRegularScheduleHours }} / {{ row.coursePracticeHours }}</template>
         </el-table-column>
-        <el-table-column label="状态" width="90"><template #default="{ row }"><span class="table-status" :class="{ off: row.status === 'Closed' }">{{ statusLabels[row.status] }}</span></template></el-table-column>
-        <el-table-column label="操作" width="210" fixed="right">
+        <el-table-column :label="t('businessLabels.status')" width="90"><template #default="{ row }"><span class="table-status" :class="{ off: row.status === 'Closed' }">{{ statusLabels[row.status] }}</span></template></el-table-column>
+        <el-table-column :label="t('businessLabels.actions')" width="210" fixed="right">
           <template #default="{ row }">
-            <el-button v-if="canManageRow(row) && row.status === 'Draft'" link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button v-if="canManageRow(row) && row.status === 'Draft'" link type="success" @click="publish(row)">发布</el-button>
-            <el-button v-if="canManageRow(row) && row.status === 'Draft'" link type="danger" @click="remove(row)">删除</el-button>
+            <el-button v-if="canManageRow(row) && row.status === 'Draft'" link type="primary" @click="openEdit(row)">{{ t('businessLabels.edit') }}</el-button>
+            <el-button v-if="canManageRow(row) && row.status === 'Draft'" link type="success" @click="publish(row)">{{ t('businessLabels.publish') }}</el-button>
+            <el-button v-if="canManageRow(row) && row.status === 'Draft'" link type="danger" @click="remove(row)">{{ t('businessLabels.delete') }}</el-button>
             <el-button v-if="canManageRow(row) && row.status === 'Published'" link type="warning" @click="closeTask(row)">归档</el-button>
             <el-button v-if="canManageRow(row) && row.status === 'Closed'" link type="primary" @click="unarchive(row)">撤销归档</el-button>
-            <el-button v-if="canManageRow(row) && row.status === 'Closed'" link type="danger" @click="remove(row)">删除</el-button>
+            <el-button v-if="canManageRow(row) && row.status === 'Closed'" link type="danger" @click="remove(row)">{{ t('businessLabels.delete') }}</el-button>
             <span v-if="!canManageRow(row) && row.status !== 'Closed'" class="muted-action">只读</span>
             <span v-if="!canManageRow(row) && row.status === 'Closed'" class="muted-action">已归档</span>
           </template>
@@ -735,7 +737,7 @@ onMounted(async () => {
       </el-table>
       <div class="pagination-bar">
         <span>共 {{ total }} 个教学班</span>
-        <div v-if="cursors.length || hasMore" class="cursor-pager"><el-button :disabled="!cursors.length || loading" @click="previousPage">上一批</el-button><span>第 {{ query.page }} 批</span><el-button type="primary" :disabled="!hasMore || loading" @click="nextPage">下一批</el-button></div>
+        <div v-if="cursors.length || hasMore" class="cursor-pager"><el-button :disabled="!cursors.length || loading" @click="previousPage">{{ t('businessLabels.previous') }}</el-button><span>第 {{ query.page }} 批</span><el-button type="primary" :disabled="!hasMore || loading" @click="nextPage">{{ t('businessLabels.next') }}</el-button></div>
       </div>
     </section>
 
@@ -747,7 +749,7 @@ onMounted(async () => {
         </div>
         <div class="form-grid">
           <el-form-item label="开课学期" required><el-select v-model="form.academicTermId" @change="loadManualEligibleTeachers"><el-option v-for="item in terms" :key="item.id" :label="academicTermLabel(item)" :value="item.id" :class="academicTermOptionClass(item)" /></el-select></el-form-item>
-          <el-form-item label="课程" required>
+          <el-form-item :label="t('businessLabels.course')" required>
             <el-select v-model="form.courseId" filterable @change="form.teacherIds = []; form.primaryTeacherId = undefined; loadManualEligibleTeachers()">
               <el-option
                 v-for="item in filteredManageableCourses"
@@ -772,7 +774,7 @@ onMounted(async () => {
           <small>当前显示 {{ filteredManageableCourses.length }} 门可维护课程</small>
         </div>
         <div class="form-grid three">
-          <el-form-item label="容量"><el-input-number v-model="form.capacity" :min="1" /></el-form-item>
+          <el-form-item :label="t('businessLabels.capacity')"><el-input-number v-model="form.capacity" :min="1" /></el-form-item>
           <el-form-item label="开始周"><el-input-number v-model="form.startWeek" :min="1" :max="30" /></el-form-item>
           <el-form-item label="结束周"><el-input-number v-model="form.endWeek" :min="1" :max="30" /></el-form-item>
         </div>
@@ -814,13 +816,13 @@ onMounted(async () => {
           <div class="class-picker">
             <div class="option-filter-grid classes">
               <el-input v-model="manualClassFilters.keyword" clearable placeholder="班级代码、名称或专业" />
-              <el-select v-model="manualClassFilters.collegeId" clearable placeholder="全部学院" @change="onClassCollegeChanged(manualClassFilters)">
+              <el-select v-model="manualClassFilters.collegeId" clearable :placeholder="t('businessLabels.allColleges')" @change="onClassCollegeChanged(manualClassFilters)">
                 <el-option v-for="item in classColleges" :key="item.id" :label="item.name" :value="item.id" />
               </el-select>
-              <el-select v-model="manualClassFilters.majorId" clearable placeholder="全部专业">
+              <el-select v-model="manualClassFilters.majorId" clearable :placeholder="t('businessLabels.allMajors')">
                 <el-option v-for="item in manualClassMajors" :key="item.id" :label="item.name" :value="item.id" />
               </el-select>
-              <el-select v-model="manualClassFilters.grade" clearable placeholder="全部年级">
+              <el-select v-model="manualClassFilters.grade" clearable :placeholder="t('businessLabels.allGrades')">
                 <el-option v-for="grade in classGrades" :key="grade" :label="`${grade} 级`" :value="grade" />
               </el-select>
             </div>
@@ -836,9 +838,9 @@ onMounted(async () => {
             <el-option v-for="item in filteredManualClasses" :key="item.id" :label="`${item.code} · ${item.name}`" :value="item.id" />
           </el-select>
         </el-form-item>
-        <el-form-item label="备注"><el-input v-model="form.notes" type="textarea" :rows="2" /></el-form-item>
+        <el-form-item :label="t('businessLabels.notes')"><el-input v-model="form.notes" type="textarea" :rows="2" /></el-form-item>
       </el-form>
-      <template #footer><el-button @click="dialogVisible = false">取消</el-button><el-button type="primary" @click="save">保存草稿</el-button></template>
+      <template #footer><el-button @click="dialogVisible = false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="save">保存草稿</el-button></template>
     </el-dialog>
 
     <el-dialog v-model="generationDialog" title="公共课合班生成教学任务" width="760px">
@@ -882,13 +884,13 @@ onMounted(async () => {
           <div class="class-picker">
             <div class="option-filter-grid classes">
               <el-input v-model="generationClassFilters.keyword" clearable placeholder="班级代码、名称或专业" />
-              <el-select v-model="generationClassFilters.collegeId" clearable placeholder="全部学院" @change="onClassCollegeChanged(generationClassFilters)">
+              <el-select v-model="generationClassFilters.collegeId" clearable :placeholder="t('businessLabels.allColleges')" @change="onClassCollegeChanged(generationClassFilters)">
                 <el-option v-for="item in classColleges" :key="item.id" :label="item.name" :value="item.id" />
               </el-select>
-              <el-select v-model="generationClassFilters.majorId" clearable placeholder="全部专业">
+              <el-select v-model="generationClassFilters.majorId" clearable :placeholder="t('businessLabels.allMajors')">
                 <el-option v-for="item in generationClassMajors" :key="item.id" :label="item.name" :value="item.id" />
               </el-select>
-              <el-select v-model="generationClassFilters.grade" clearable placeholder="全部年级">
+              <el-select v-model="generationClassFilters.grade" clearable :placeholder="t('businessLabels.allGrades')">
                 <el-option v-for="grade in classGrades" :key="grade" :label="`${grade} 级`" :value="grade" />
               </el-select>
             </div>
@@ -936,7 +938,7 @@ onMounted(async () => {
         </div>
       </el-form>
       <template #footer>
-        <el-button @click="generationDialog = false">取消</el-button>
+        <el-button @click="generationDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" :loading="generating" @click="generatePublicTasks">生成教学任务草稿</el-button>
       </template>
     </el-dialog>

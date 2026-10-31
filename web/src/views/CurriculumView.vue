@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Collection, CopyDocument, Plus, Promotion, Refresh, Search } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
@@ -553,7 +555,7 @@ onMounted(async () => {
       <el-select
         v-model="query.effectiveGrade"
         clearable
-        placeholder="全部年级"
+        :placeholder="t('businessLabels.allGrades')"
       >
         <el-option v-for="grade in availableGrades" :key="grade" :label="`${grade} 级`" :value="grade" />
       </el-select>
@@ -561,19 +563,19 @@ onMounted(async () => {
         v-model="query.collegeId"
         clearable
         :disabled="isCollegeAdmin"
-        placeholder="全部学院"
+        :placeholder="t('businessLabels.allColleges')"
         @change="changeCollege"
       >
         <el-option v-for="item in colleges" :key="item.id" :label="item.name" :value="item.id" />
       </el-select>
-      <el-select v-model="query.majorId" clearable filterable placeholder="全部专业">
+      <el-select v-model="query.majorId" clearable filterable :placeholder="t('businessLabels.allMajors')">
         <el-option v-for="item in filteredMajors" :key="item.id" :label="item.name" :value="item.id" />
       </el-select>
-      <el-select v-model="query.status" clearable placeholder="全部状态">
+      <el-select v-model="query.status" clearable :placeholder="t('businessLabels.allStatus')">
         <el-option v-for="(label, value) in statusLabels" :key="value" :label="label" :value="value" />
       </el-select>
-      <el-button type="primary" @click="resetCursor(); loadPlans(false)">查询</el-button>
-      <el-button :icon="Refresh" @click="resetFilters">重置</el-button>
+      <el-button type="primary" @click="resetCursor(); loadPlans(false)">{{ t('businessLabels.search') }}</el-button>
+      <el-button :icon="Refresh" @click="resetFilters">{{ t('businessLabels.reset') }}</el-button>
     </section>
 
     <div class="curriculum-workspace">
@@ -593,7 +595,7 @@ onMounted(async () => {
         <el-empty v-if="!loading && plans.length === 0" description="暂无培养方案" :image-size="70" />
         <div class="plan-pagination">
           <span>共 {{ total }} 版</span>
-          <div v-if="cursors.length || hasMore" class="cursor-pager"><el-button size="small" :disabled="!cursors.length || loading" @click="previousPage">上一批</el-button><span>第 {{ query.page }} 批</span><el-button size="small" type="primary" :disabled="!hasMore || loading" @click="nextPage">下一批</el-button></div>
+          <div v-if="cursors.length || hasMore" class="cursor-pager"><el-button size="small" :disabled="!cursors.length || loading" @click="previousPage">{{ t('businessLabels.previous') }}</el-button><span>第 {{ query.page }} 批</span><el-button size="small" type="primary" :disabled="!hasMore || loading" @click="nextPage">{{ t('businessLabels.next') }}</el-button></div>
         </div>
       </aside>
 
@@ -607,10 +609,10 @@ onMounted(async () => {
               <p>{{ selected.version }} · 适用 {{ selected.effectiveGrade }} 级 · {{ selected.schoolingYears }} 年制</p>
             </div>
             <div class="plan-actions">
-              <el-button v-if="canEdit" @click="openPlan(selected)">编辑</el-button>
+              <el-button v-if="canEdit" @click="openPlan(selected)">{{ t('businessLabels.edit') }}</el-button>
               <el-button :icon="CopyDocument" @click="openClone">修订并创建草稿</el-button>
-              <el-button v-if="isDraft" type="success" :icon="Promotion" @click="publishPlan">发布</el-button>
-              <el-button v-if="isDraft" type="danger" plain @click="deletePlan">删除</el-button>
+              <el-button v-if="isDraft" type="success" :icon="Promotion" @click="publishPlan">{{ t('businessLabels.publish') }}</el-button>
+              <el-button v-if="isDraft" type="danger" plain @click="deletePlan">{{ t('businessLabels.delete') }}</el-button>
             </div>
           </header>
 
@@ -660,15 +662,15 @@ onMounted(async () => {
                 </template>
               </p>
               <div v-if="canEdit">
-                <el-button link type="primary" @click="openModule(module)">编辑</el-button>
-                <el-button link type="danger" @click="deleteModule(module)">删除</el-button>
+                <el-button link type="primary" @click="openModule(module)">{{ t('businessLabels.edit') }}</el-button>
+                <el-button link type="danger" @click="deleteModule(module)">{{ t('businessLabels.delete') }}</el-button>
                 <el-button size="small" @click="openCourseGroupImport(module.id)">从课程组添加</el-button>
                 <el-button size="small" :icon="Plus" @click="openCourse(module.id)">添加课程</el-button>
               </div>
             </header>
             <el-table :data="module.courses" class="curriculum-course-table">
               <el-table-column prop="courseCode" label="课程编码" width="115" />
-              <el-table-column label="课程名称" min-width="180">
+              <el-table-column :label="t('businessLabels.courseName')" min-width="180">
                 <template #default="{ row }"><b>{{ row.courseName }}</b></template>
               </el-table-column>
               <el-table-column label="类别" width="80">
@@ -677,15 +679,15 @@ onMounted(async () => {
               <el-table-column label="课程分类" width="100">
                 <template #default="{ row }">{{ row.categoryName || '未分类' }}</template>
               </el-table-column>
-              <el-table-column prop="credits" label="学分" width="70" />
-              <el-table-column prop="totalHours" label="学时" width="70" />
+              <el-table-column prop="credits" :label="t('businessLabels.credits')" width="70" />
+              <el-table-column prop="totalHours" :label="t('businessLabels.hours')" width="70" />
               <el-table-column label="建议学期" width="90">
                 <template #default="{ row }">第 {{ row.recommendedSemester }} 学期</template>
               </el-table-column>
-              <el-table-column v-if="canEdit" label="操作" width="120">
+              <el-table-column v-if="canEdit" :label="t('businessLabels.actions')" width="120">
                 <template #default="{ row }">
-                  <el-button link type="primary" @click="openCourse(module.id, row)">编辑</el-button>
-                  <el-button link type="danger" @click="deleteCourse(module.id, row)">移除</el-button>
+                  <el-button link type="primary" @click="openCourse(module.id, row)">{{ t('businessLabels.edit') }}</el-button>
+                  <el-button link type="danger" @click="deleteCourse(module.id, row)">{{ t('businessLabels.remove') }}</el-button>
                 </template>
               </el-table-column>
               <template #empty><el-empty description="该模块尚未配置课程" :image-size="54" /></template>
@@ -714,7 +716,7 @@ onMounted(async () => {
                     <b>{{ course.courseName }}</b>
                     <small>{{ course.courseCode }} · {{ courseTypeLabels[course.type] }}</small>
                   </div>
-                  <strong>{{ course.credits }}<small>学分</small></strong>
+                  <strong>{{ course.credits }}<small>{{ t('businessLabels.credits') }}</small></strong>
                 </li>
               </ul>
               <p v-else class="semester-empty">本学期暂未安排课程</p>
@@ -744,7 +746,7 @@ onMounted(async () => {
         <el-form-item label="毕业总学分要求" required><el-input-number v-model="planForm.totalCredits" :min="0.1" :precision="1" :step="0.5" /></el-form-item>
         <el-form-item label="方案说明"><el-input v-model="planForm.description" type="textarea" :rows="3" /></el-form-item>
       </el-form>
-      <template #footer><el-button @click="planDialog = false">取消</el-button><el-button type="primary" @click="savePlan">保存</el-button></template>
+      <template #footer><el-button @click="planDialog = false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="savePlan">{{ t('businessLabels.save') }}</el-button></template>
     </el-dialog>
 
     <el-dialog v-model="cloneDialog" title="修订培养方案并创建草稿" width="520px">
@@ -756,7 +758,7 @@ onMounted(async () => {
           <el-form-item label="适用入学年级" required><el-input-number v-model="cloneForm.effectiveGrade" :min="2000" :max="2200" /></el-form-item>
         </div>
       </el-form>
-      <template #footer><el-button @click="cloneDialog = false">取消</el-button><el-button type="primary" @click="clonePlan">创建修订草稿</el-button></template>
+      <template #footer><el-button @click="cloneDialog = false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="clonePlan">创建修订草稿</el-button></template>
     </el-dialog>
 
     <el-dialog v-model="moduleDialog" :title="editingModuleId ? '编辑课程模块' : '新增课程模块'" width="520px">
@@ -771,12 +773,12 @@ onMounted(async () => {
           <span class="form-help">体育、英语等课程组填写学生必须从组内修满的学分。</span>
         </el-form-item>
       </el-form>
-      <template #footer><el-button @click="moduleDialog = false">取消</el-button><el-button type="primary" @click="saveModule">保存</el-button></template>
+      <template #footer><el-button @click="moduleDialog = false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="saveModule">{{ t('businessLabels.save') }}</el-button></template>
     </el-dialog>
 
     <el-dialog v-model="courseDialog" :title="editingCourseId ? '编辑方案课程' : '添加方案课程'" width="560px">
       <el-form label-position="top">
-        <el-form-item label="课程" required>
+        <el-form-item :label="t('businessLabels.course')" required>
           <el-select v-model="courseForm.courseId" filterable>
             <el-option v-for="item in courses" :key="item.id" :label="`${item.code} · ${item.name}${item.categoryName ? ` · ${item.categoryName}` : ''}`" :value="item.id" />
           </el-select>
@@ -785,13 +787,13 @@ onMounted(async () => {
           <el-form-item label="修读规则"><el-select v-model="courseForm.type"><el-option v-for="(label, value) in courseTypeLabels" :key="value" :label="label" :value="value" /></el-select></el-form-item>
           <el-form-item label="建议学期"><el-input-number v-model="courseForm.recommendedSemester" :min="1" :max="selected?.schoolingYears * 2" /></el-form-item>
         </div>
-        <el-form-item label="备注"><el-input v-model="courseForm.notes" type="textarea" :rows="2" /></el-form-item>
+        <el-form-item :label="t('businessLabels.notes')"><el-input v-model="courseForm.notes" type="textarea" :rows="2" /></el-form-item>
         <div class="course-rule-help">
           <b>指定必修</b><span>该门课程必须通过</span>
           <b>组内选修</b><span>足球、篮球、英语分层等作为选项，按模块最低学分验收</span>
         </div>
       </el-form>
-      <template #footer><el-button @click="courseDialog = false">取消</el-button><el-button type="primary" @click="saveCourse">保存</el-button></template>
+      <template #footer><el-button @click="courseDialog = false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="saveCourse">{{ t('businessLabels.save') }}</el-button></template>
     </el-dialog>
 
     <el-dialog v-model="courseGroupImportDialog" title="从课程组添加课程" width="560px">
@@ -806,7 +808,7 @@ onMounted(async () => {
         <el-form-item label="修读规则"><el-select v-model="courseGroupImportForm.type"><el-option v-for="(label, value) in courseTypeLabels" :key="value" :label="label" :value="value" /></el-select></el-form-item>
         <el-form-item label="统一备注"><el-input v-model="courseGroupImportForm.notes" type="textarea" :rows="2" /></el-form-item>
       </el-form>
-      <template #footer><el-button @click="courseGroupImportDialog = false">取消</el-button><el-button type="primary" @click="importCourseGroup">导入课程组</el-button></template>
+      <template #footer><el-button @click="courseGroupImportDialog = false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="importCourseGroup">导入课程组</el-button></template>
     </el-dialog>
 
     <el-dialog v-model="courseGroupDialog" title="公共课程组" width="920px">
@@ -823,9 +825,9 @@ onMounted(async () => {
               <el-form-item label="课程组编码" required><el-input v-model="courseGroupForm.code" /></el-form-item>
               <el-form-item label="课程组名称" required><el-input v-model="courseGroupForm.name" /></el-form-item>
             </div>
-            <el-form-item label="说明"><el-input v-model="courseGroupForm.description" type="textarea" :rows="2" /></el-form-item>
+            <el-form-item :label="t('businessLabels.description')"><el-input v-model="courseGroupForm.description" type="textarea" :rows="2" /></el-form-item>
           </el-form>
-          <div class="course-group-actions"><el-button type="primary" @click="saveCourseGroup">保存课程组</el-button><el-button v-if="activeCourseGroup" type="danger" plain @click="deleteCourseGroup">删除</el-button></div>
+          <div class="course-group-actions"><el-button type="primary" @click="saveCourseGroup">保存课程组</el-button><el-button v-if="activeCourseGroup" type="danger" plain @click="deleteCourseGroup">{{ t('businessLabels.delete') }}</el-button></div>
           <div v-if="activeCourseGroup" class="course-group-add">
             <b>组内课程（加入时设置建议学期；可在表格中修改）</b>
             <el-select v-model="courseGroupCourseForm.courseId" filterable placeholder="选择课程加入课程组"><el-option v-for="course in courses" :key="course.id" :label="`${course.code} · ${course.name}`" :value="course.id" /></el-select>
@@ -834,10 +836,10 @@ onMounted(async () => {
           </div>
           <el-table v-if="activeCourseGroup" :data="activeCourseGroup.courses">
             <el-table-column prop="courseCode" label="课程编码" width="120" />
-            <el-table-column prop="courseName" label="课程名称" />
-            <el-table-column prop="credits" label="学分" width="80" />
+            <el-table-column prop="courseName" :label="t('businessLabels.courseName')" />
+            <el-table-column prop="credits" :label="t('businessLabels.credits')" width="80" />
             <el-table-column label="建议学期" width="150"><template #default="{ row }"><el-input-number v-model="row.recommendedSemester" :min="1" :max="20" size="small" @change="updateCourseGroupCourseSemester(row)" /></template></el-table-column>
-            <el-table-column label="操作" width="80"><template #default="{ row }"><el-button link type="danger" @click="removeCourseFromGroup(row.courseId)">移除</el-button></template></el-table-column>
+            <el-table-column :label="t('businessLabels.actions')" width="80"><template #default="{ row }"><el-button link type="danger" @click="removeCourseFromGroup(row.courseId)">{{ t('businessLabels.remove') }}</el-button></template></el-table-column>
           </el-table>
         </main>
       </div>

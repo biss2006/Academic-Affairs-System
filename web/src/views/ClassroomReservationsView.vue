@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import http, { apiErrorMessage } from '../api/http'
@@ -469,7 +471,7 @@ onMounted(async () => {
 
       <el-form label-position="top" :disabled="!applicant">
         <div class="form-grid">
-          <el-form-item label="学期" required>
+          <el-form-item :label="t('businessLabels.term')" required>
             <el-select
               v-model="form.academicTermId"
               placeholder="选择学期"
@@ -539,7 +541,7 @@ onMounted(async () => {
               />
             </el-select>
           </el-form-item>
-          <el-form-item label="教学楼">
+          <el-form-item :label="t('businessLabels.building')">
             <el-select
               v-model="form.buildingId"
               clearable
@@ -587,7 +589,7 @@ onMounted(async () => {
               placeholder="例如：学院学术讲座、班级主题活动"
             />
           </el-form-item>
-          <el-form-item label="联系电话" required>
+          <el-form-item :label="t('businessLabels.phone')" required>
             <el-input
               v-model="form.contactPhone"
               maxlength="30"
@@ -633,24 +635,24 @@ onMounted(async () => {
                   <small>{{ periodText(row) }}</small>
                 </template>
               </el-table-column>
-              <el-table-column label="教室" min-width="190">
+              <el-table-column :label="t('businessLabels.classroom')" min-width="190">
                 <template #default="{ row }">
                   <b>{{ row.buildingName }} · {{ row.classroomName }}</b>
                   <small>{{ row.campusName }} · {{ row.attendeeCount }} 人</small>
                 </template>
               </el-table-column>
               <el-table-column prop="purpose" label="用途" min-width="180" show-overflow-tooltip />
-              <el-table-column label="状态" width="120">
+              <el-table-column :label="t('businessLabels.status')" width="120">
                 <template #default="{ row }">
                   <el-tag :type="statusInfo(row.status).type">
                     {{ statusInfo(row.status).label }}
                   </el-tag>
                 </template>
               </el-table-column>
-              <el-table-column label="审核意见" min-width="170">
+              <el-table-column :label="t('businessLabels.reviewComment')" min-width="170">
                 <template #default="{ row }">{{ row.reviewComment || '—' }}</template>
               </el-table-column>
-              <el-table-column label="操作" width="90" fixed="right">
+              <el-table-column :label="t('businessLabels.actions')" width="90" fixed="right">
                 <template #default="{ row }">
                   <el-button
                     v-if="['Submitted', 'Approved'].includes(row.status)"
@@ -710,11 +712,11 @@ onMounted(async () => {
               style="width: 150px"
               @change="reviewPage = 1; loadReview()"
             >
-              <el-option label="待审核" value="Submitted" />
+              <el-option :label="t('businessLabels.pending')" value="Submitted" />
               <el-option label="已批准" value="Approved" />
-              <el-option label="已驳回" value="Rejected" />
+              <el-option :label="t('businessLabels.rejected')" value="Rejected" />
               <el-option label="已取消" value="Cancelled" />
-              <el-option label="全部状态" value="" />
+              <el-option :label="t('businessLabels.allStatus')" value="" />
             </el-select>
           </div>
           <div v-loading="loading">
@@ -740,18 +742,18 @@ onMounted(async () => {
               <el-table-column label="提交时间" width="170">
                 <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
               </el-table-column>
-              <el-table-column label="状态" width="120">
+              <el-table-column :label="t('businessLabels.status')" width="120">
                 <template #default="{ row }">
                   <el-tag :type="statusInfo(row.status).type">
                     {{ statusInfo(row.status).label }}
                   </el-tag>
                 </template>
               </el-table-column>
-              <el-table-column label="操作" width="150" fixed="right">
+              <el-table-column :label="t('businessLabels.actions')" width="150" fixed="right">
                 <template #default="{ row }">
                   <template v-if="row.status === 'Submitted'">
                     <el-button link type="success" @click="approveReservation(row)">批准</el-button>
-                    <el-button link type="danger" @click="rejectReservation(row)">驳回</el-button>
+                    <el-button link type="danger" @click="rejectReservation(row)">{{ t('businessLabels.reject') }}</el-button>
                   </template>
                   <span v-else>{{ row.reviewComment || '—' }}</span>
                 </template>
@@ -772,7 +774,7 @@ onMounted(async () => {
                 <small>{{ item.attendeeCount }} 人 · {{ item.contactPhone }}</small>
                 <div v-if="item.status === 'Submitted'" class="review-actions">
                   <el-button type="success" @click="approveReservation(item)">批准</el-button>
-                  <el-button type="danger" plain @click="rejectReservation(item)">驳回</el-button>
+                  <el-button type="danger" plain @click="rejectReservation(item)">{{ t('businessLabels.reject') }}</el-button>
                 </div>
                 <blockquote v-else-if="item.reviewComment">{{ item.reviewComment }}</blockquote>
               </article>

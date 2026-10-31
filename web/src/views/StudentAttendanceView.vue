@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { Capacitor } from '@capacitor/core'
 import {
   CapacitorBarcodeScanner,
@@ -360,7 +362,7 @@ onUnmounted(() => {
           :loading="nativeScanLoading"
           @click="scanCheckInCode"
         >扫码签到</el-button>
-        <el-button :icon="Refresh" @click="load">刷新</el-button>
+        <el-button :icon="Refresh" @click="load">{{ t('businessLabels.refresh') }}</el-button>
       </div>
     </section>
 
@@ -452,10 +454,10 @@ onUnmounted(() => {
 
         <div class="course-summary">
           <div><b>{{ course.records.length }}</b><span>点名次数</span></div>
-          <div class="present"><b>{{ course.presentCount }}</b><span>出勤</span></div>
-          <div class="late"><b>{{ course.lateCount }}</b><span>迟到</span></div>
-          <div class="absent"><b>{{ course.absentCount }}</b><span>缺勤</span></div>
-          <div><b>{{ course.leaveCount }}</b><span>请假</span></div>
+          <div class="present"><b>{{ course.presentCount }}</b><span>{{ t('businessLabels.present') }}</span></div>
+          <div class="late"><b>{{ course.lateCount }}</b><span>{{ t('businessLabels.late') }}</span></div>
+          <div class="absent"><b>{{ course.absentCount }}</b><span>{{ t('businessLabels.absent') }}</span></div>
+          <div><b>{{ course.leaveCount }}</b><span>{{ t('businessLabels.leave') }}</span></div>
           <div><b>{{ course.excusedCount }}</b><span>免修</span></div>
         </div>
 
@@ -511,7 +513,7 @@ onUnmounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="appealDialog = false">取消</el-button>
+        <el-button @click="appealDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" @click="submitAppeal">提交申诉</el-button>
       </template>
     </el-dialog>

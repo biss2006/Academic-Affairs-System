@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { Delete, Download, Refresh, Search, Setting } from '@element-plus/icons-vue'
 import * as echarts from 'echarts/core'
@@ -665,13 +667,13 @@ onBeforeUnmount(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="scheduleDialogVisible = false">取消</el-button>
+        <el-button @click="scheduleDialogVisible = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" :loading="scheduleSaving" @click="saveScheduleSettings">保存设置</el-button>
       </template>
     </el-dialog>
 
     <section class="filter-bar">
-      <el-select v-model="termId" clearable placeholder="全部学期" style="width: 240px" @change="reloadCurrent(true)">
+      <el-select v-model="termId" clearable :placeholder="t('businessLabels.allTerms')" style="width: 240px" @change="reloadCurrent(true)">
         <el-option v-for="term in terms" :key="term.id" :label="academicTermLabel(term)" :value="term.id" />
       </el-select>
       <el-select v-model="collegeId" clearable placeholder="全部开课学院" style="width: 190px" @change="reloadCurrent(true)">
@@ -680,8 +682,8 @@ onBeforeUnmount(() => {
       <el-input v-model="keyword" clearable :placeholder="analysisMode === 'courses' ? '课程名称或编号' : '课程、教学班名称或编号'" :prefix-icon="Search" @keyup.enter="reloadCurrent(true)" />
       <el-input v-if="analysisMode === 'classes'" v-model="teacherKeyword" clearable placeholder="任课教师姓名或工号" :prefix-icon="Search" @keyup.enter="loadClasses(true)" @clear="loadClasses(true)" />
       <el-checkbox v-model="riskOnly" @change="reloadCurrent(true)">仅看预警{{ analysisMode === 'courses' ? '科目' : '班' }}</el-checkbox>
-      <el-button type="primary" @click="reloadCurrent(true)">查询</el-button>
-      <el-button :icon="Refresh" @click="resetFilters">重置</el-button>
+      <el-button type="primary" @click="reloadCurrent(true)">{{ t('businessLabels.search') }}</el-button>
+      <el-button :icon="Refresh" @click="resetFilters">{{ t('businessLabels.reset') }}</el-button>
     </section>
 
     <section v-if="analysisMode === 'classes'" class="analytics-shell">
@@ -823,15 +825,15 @@ onBeforeUnmount(() => {
               <h4>分数段分布</h4>
               <el-table :data="courseReport.distribution" size="small" stripe>
                 <el-table-column prop="label" label="分数段" />
-                <el-table-column prop="studentCount" label="人数" align="right" />
+                <el-table-column prop="studentCount" :label="t('businessLabels.count')" align="right" />
                 <el-table-column label="占比" align="right"><template #default="scope">{{ number(scope.row.studentCount / courseReport.summary.studentCount * 100, 1) }}%</template></el-table-column>
               </el-table>
             </article>
             <article class="detail-card">
               <h4>各学期趋势</h4>
               <el-table :data="courseReport.terms" size="small" stripe>
-                <el-table-column prop="termName" label="学期" min-width="110" />
-                <el-table-column prop="studentCount" label="人数" align="right" />
+                <el-table-column prop="termName" :label="t('businessLabels.term')" min-width="110" />
+                <el-table-column prop="studentCount" :label="t('businessLabels.count')" align="right" />
                 <el-table-column label="平均分" align="right"><template #default="scope">{{ number(scope.row.averageScore) }}</template></el-table-column>
                 <el-table-column label="合格率" align="right"><template #default="scope">{{ number(scope.row.passRate) }}%</template></el-table-column>
               </el-table>
@@ -839,8 +841,8 @@ onBeforeUnmount(() => {
             <article class="detail-card">
               <h4>学生来源学院</h4>
               <el-table :data="courseReport.studentOrigins" size="small" stripe>
-                <el-table-column prop="collegeName" label="学院" min-width="110" />
-                <el-table-column prop="studentCount" label="人数" align="right" />
+                <el-table-column prop="collegeName" :label="t('businessLabels.college')" min-width="110" />
+                <el-table-column prop="studentCount" :label="t('businessLabels.count')" align="right" />
                 <el-table-column label="平均分" align="right"><template #default="scope">{{ number(scope.row.averageScore) }}</template></el-table-column>
                 <el-table-column label="合格率" align="right"><template #default="scope">{{ number(scope.row.passRate) }}%</template></el-table-column>
               </el-table>
@@ -849,10 +851,10 @@ onBeforeUnmount(() => {
           <section class="detail-card teaching-class-detail">
             <h4>教学班横向比较</h4>
             <el-table :data="courseReport.teachingClasses" size="small" stripe max-height="360">
-              <el-table-column prop="termName" label="学期" width="110" />
+              <el-table-column prop="termName" :label="t('businessLabels.term')" width="110" />
               <el-table-column prop="taskNumber" label="教学班" width="115" />
               <el-table-column prop="teacherNames" label="任课教师" min-width="110" />
-              <el-table-column prop="studentCount" label="人数" align="right" width="70" />
+              <el-table-column prop="studentCount" :label="t('businessLabels.count')" align="right" width="70" />
               <el-table-column label="平均分" align="right" width="85"><template #default="scope">{{ number(scope.row.averageScore) }}</template></el-table-column>
               <el-table-column label="中位数" align="right" width="85"><template #default="scope">{{ number(scope.row.medianScore) }}</template></el-table-column>
               <el-table-column label="标准差" align="right" width="85"><template #default="scope">{{ number(scope.row.standardDeviation, 2) }}</template></el-table-column>
@@ -888,10 +890,10 @@ onBeforeUnmount(() => {
             <el-button text size="small" :type="comment.hasInsightful ? 'primary' : 'default'" @click="toggleReaction(comment, 'Insightful')">有启发 {{ comment.insightfulCount }}</el-button>
             <el-button text size="small" :type="comment.hasAgreed ? 'primary' : 'default'" @click="toggleReaction(comment, 'Agree')">认同 {{ comment.agreeCount }}</el-button>
             <el-button text size="small" @click="toggleReplies(comment)">回复{{ comment.replyCount ? ` (${comment.replyCount})` : '' }}</el-button>
-            <el-button v-if="comment.canDelete" text type="danger" size="small" :icon="Delete" @click="deleteComment(comment)">删除</el-button>
+            <el-button v-if="comment.canDelete" text type="danger" size="small" :icon="Delete" @click="deleteComment(comment)">{{ t('businessLabels.delete') }}</el-button>
           </div>
           <div v-if="replyOpen[comment.id]" class="reply-panel" v-loading="replyLoading[comment.id]">
-            <ol v-if="comment.replies?.length" class="reply-list"><li v-for="reply in comment.replies" :key="reply.id"><div class="comment-meta"><strong>{{ reply.authorName }}</strong><span v-if="reply.isAnonymous">匿名</span><time>{{ new Date(reply.createdAt).toLocaleString('zh-CN') }}</time></div><p>{{ reply.content }}</p><el-button v-if="reply.canDelete" text type="danger" size="small" @click="deleteComment(reply)">删除</el-button></li></ol>
+            <ol v-if="comment.replies?.length" class="reply-list"><li v-for="reply in comment.replies" :key="reply.id"><div class="comment-meta"><strong>{{ reply.authorName }}</strong><span v-if="reply.isAnonymous">匿名</span><time>{{ new Date(reply.createdAt).toLocaleString('zh-CN') }}</time></div><p>{{ reply.content }}</p><el-button v-if="reply.canDelete" text type="danger" size="small" @click="deleteComment(reply)">{{ t('businessLabels.delete') }}</el-button></li></ol>
             <el-button v-if="comment.repliesHasMore" text size="small" :loading="replyLoading[comment.id]" @click="loadReplies(comment)">加载更多回复</el-button>
             <el-input v-model="replyDrafts[comment.id]" type="textarea" :rows="2" maxlength="1000" show-word-limit placeholder="回复这条评论" />
             <div class="reply-compose"><el-checkbox v-model="replyAnonymous[comment.id]">匿名回复</el-checkbox><el-button type="primary" size="small" @click="submitReply(comment)">回复</el-button></div>

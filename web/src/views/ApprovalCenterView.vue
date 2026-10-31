@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import {
@@ -365,7 +367,7 @@ onMounted(() => {
         <h2>审批工作台</h2>
         <p>{{ isStudent ? '从实际修读课程发起申请，查看审核进度与处理结果。' : isTeacher ? '从一个入口发起教学申请，集中追踪处理进度。' : '集中处理全部教务申请与审核任务。' }}</p>
       </div>
-      <el-button :icon="Refresh" @click="load">刷新</el-button>
+      <el-button :icon="Refresh" @click="load">{{ t('businessLabels.refresh') }}</el-button>
     </section>
 
     <section v-if="isStudent" v-loading="loading" class="application-launcher">
@@ -438,8 +440,8 @@ onMounted(() => {
           <small>{{ item.college }} · {{ new Date(item.time).toLocaleString('zh-CN') }}</small>
         </div>
         <div v-if="actionableApprovalTypes.includes(item.type)" class="appr-actions">
-          <el-button size="small" type="danger" plain :icon="Close" @click="openReject(item)">驳回</el-button>
-          <el-button size="small" type="success" :icon="Check" @click="approveItem(item)">通过</el-button>
+          <el-button size="small" type="danger" plain :icon="Close" @click="openReject(item)">{{ t('businessLabels.reject') }}</el-button>
+          <el-button size="small" type="success" :icon="Check" @click="approveItem(item)">{{ t('businessLabels.approve') }}</el-button>
         </div>
         <div v-else class="appr-actions">
           <el-button
@@ -529,7 +531,7 @@ onMounted(() => {
               <p>列表包含当前学期课程，以及仍未归档且课表已发布的行政班或已选课程。</p>
             </div>
           </div>
-          <el-form-item label="课程" required>
+          <el-form-item :label="t('businessLabels.course')" required>
             <el-input v-model="courseKeyword" :prefix-icon="Search" clearable placeholder="搜索课程名称、代码、教学班号或教师" />
             <div v-if="filteredCourses.length" class="course-picker">
               <button
@@ -648,7 +650,7 @@ onMounted(() => {
           <span v-else-if="selectedOriginal || selectedSubstitute">
             {{ selectedSubstitute?.courseName ?? '请选择替代课程' }} → {{ selectedOriginal?.courseName ?? '请选择被替代课程' }}
           </span>
-          <el-button @click="dialog = false">取消</el-button>
+          <el-button @click="dialog = false">{{ t('businessLabels.cancel') }}</el-button>
           <el-button type="primary" :loading="submitting" @click="submitForm">提交申请</el-button>
         </div>
       </template>
@@ -657,7 +659,7 @@ onMounted(() => {
     <el-dialog v-model="rejectDialog" title="驳回申请" width="min(460px, calc(100vw - 24px))">
       <el-input v-model="rejectComment" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="请填写驳回原因" />
       <template #footer>
-        <el-button @click="rejectDialog = false">取消</el-button>
+        <el-button @click="rejectDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="danger" @click="rejectSubmit">确认驳回</el-button>
       </template>
     </el-dialog>

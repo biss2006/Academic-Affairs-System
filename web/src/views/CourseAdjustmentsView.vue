@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Check, Plus, Refresh } from '@element-plus/icons-vue'
@@ -332,12 +334,12 @@ function showSub(type: string) { return type === 'Substitute' }
       </div>
       <div style="display:flex;gap:8px;align-items:center">
         <el-button v-if="isTeacher" type="primary" :icon="Plus" @click="openCreate">提交申请</el-button>
-        <el-button :icon="Refresh" @click="() => load()">刷新</el-button>
+        <el-button :icon="Refresh" @click="() => load()">{{ t('businessLabels.refresh') }}</el-button>
       </div>
     </section>
 
     <section class="adj-toolbar">
-      <el-select v-model="termId" clearable placeholder="全部学期" @change="() => { load(true); loadTaskOptions() }">
+      <el-select v-model="termId" clearable :placeholder="t('businessLabels.allTerms')" @change="() => { load(true); loadTaskOptions() }">
         <el-option v-for="t in terms" :key="t.id" :label="academicTermLabel(t)" :value="t.id" :class="academicTermOptionClass(t)" />
       </el-select>
       <el-segmented v-model="tab" :options="[
@@ -385,9 +387,9 @@ function showSub(type: string) { return type === 'Substitute' }
       </article>
       <el-empty v-if="!adjustments.length" description="暂无调停课申请" />
       <div v-if="mineCursors.length || mineHasMore" class="table-pagination cursor-pager">
-        <el-button :disabled="!mineCursors.length || loading" @click="previousMinePage">上一批</el-button>
+        <el-button :disabled="!mineCursors.length || loading" @click="previousMinePage">{{ t('businessLabels.previous') }}</el-button>
         <span>第 {{ minePage }} 批</span>
-        <el-button type="primary" :disabled="!mineHasMore || loading" @click="nextMinePage">下一批</el-button>
+        <el-button type="primary" :disabled="!mineHasMore || loading" @click="nextMinePage">{{ t('businessLabels.next') }}</el-button>
       </div>
     </section>
 
@@ -423,14 +425,14 @@ function showSub(type: string) { return type === 'Substitute' }
         </div>
         <footer>
           <el-button size="small" type="danger" plain @click="openReject(adj)">退回</el-button>
-          <el-button size="small" type="success" :icon="Check" @click="doApprove(adj)">通过</el-button>
+          <el-button size="small" type="success" :icon="Check" @click="doApprove(adj)">{{ t('businessLabels.approve') }}</el-button>
         </footer>
       </article>
       <el-empty v-if="!pendingReviews.length" description="暂无待审核申请" />
       <div v-if="reviewCursors.length || reviewHasMore" class="table-pagination cursor-pager">
-        <el-button :disabled="!reviewCursors.length || reviewLoading" @click="previousReviewPage">上一批</el-button>
+        <el-button :disabled="!reviewCursors.length || reviewLoading" @click="previousReviewPage">{{ t('businessLabels.previous') }}</el-button>
         <span>第 {{ reviewPage }} 批</span>
-        <el-button type="primary" :disabled="!reviewHasMore || reviewLoading" @click="nextReviewPage">下一批</el-button>
+        <el-button type="primary" :disabled="!reviewHasMore || reviewLoading" @click="nextReviewPage">{{ t('businessLabels.next') }}</el-button>
       </div>
     </section>
 
@@ -527,7 +529,7 @@ function showSub(type: string) { return type === 'Substitute' }
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialog = false">取消</el-button>
+        <el-button @click="dialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" @click="submit">提交申请</el-button>
       </template>
     </el-dialog>
@@ -540,7 +542,7 @@ function showSub(type: string) { return type === 'Substitute' }
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="rejectDialog = false">取消</el-button>
+        <el-button @click="rejectDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="danger" @click="doReject">确认退回</el-button>
       </template>
     </el-dialog>

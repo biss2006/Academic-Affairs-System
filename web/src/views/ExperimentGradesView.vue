@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import {
   Check,
@@ -529,7 +531,7 @@ onMounted(async () => {
         <p v-if="isStudent">按课程查看各实验项目；实验课总分为项目贡献权重加权平均，也是课程成绩引用的实验部分分数。</p>
         <p v-else>按实验项目建立独立评分方案，审核发布后可选择汇总到课程成绩单。</p>
       </div>
-      <el-button :icon="Refresh" @click="load">刷新</el-button>
+      <el-button :icon="Refresh" @click="load">{{ t('businessLabels.refresh') }}</el-button>
     </section>
 
     <section v-if="!isStudent" class="assessment-flow" aria-label="实验成绩流程">
@@ -602,7 +604,7 @@ onMounted(async () => {
                 <strong class="project-total" :class="projectScoreTone(row)">{{ row.totalScore ?? '—' }}</strong>
               </template>
             </el-table-column>
-            <el-table-column label="结果" width="88" align="center">
+            <el-table-column :label="t('businessLabels.result')" width="88" align="center">
               <template #default="{ row }">
                 <el-tag v-if="row.totalScore != null" :type="row.isPassed ? 'success' : 'danger'" size="small">
                   {{ row.isPassed ? '通过' : '未通过' }}
@@ -618,7 +620,7 @@ onMounted(async () => {
 
     <template v-else>
       <section class="grade-toolbar">
-        <el-select v-model="termId" clearable placeholder="全部学期" @change="projectPage = 1; load()">
+        <el-select v-model="termId" clearable :placeholder="t('businessLabels.allTerms')" @change="projectPage = 1; load()">
           <el-option
             v-for="term in terms"
             :key="term.id"
@@ -647,7 +649,7 @@ onMounted(async () => {
           @keyup.enter="projectPage = 1; load()"
           @clear="projectPage = 1; load()"
         />
-        <el-button type="primary" @click="projectPage = 1; load()">查询</el-button>
+        <el-button type="primary" @click="projectPage = 1; load()">{{ t('businessLabels.search') }}</el-button>
       </section>
 
       <section v-loading="loading" class="grade-course-list">
@@ -689,7 +691,7 @@ onMounted(async () => {
                 <span v-else class="table-muted">尚未建立成绩单</span>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="130" align="right">
+            <el-table-column :label="t('businessLabels.actions')" width="130" align="right">
               <template #default="{ row }">
                 <el-button v-if="row.sheet" type="primary" text :icon="EditPen" @click="openDetail(row)">打开成绩单</el-button>
                 <el-button v-else type="primary" text :icon="Plus" :disabled="row.taskStatus !== 'Published'" @click="openCreate(row)">建立成绩单</el-button>
@@ -756,7 +758,7 @@ onMounted(async () => {
         </div>
       </div>
       <template #footer>
-        <el-button @click="schemeDialog = false">取消</el-button>
+        <el-button @click="schemeDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" @click="saveScheme">{{ editingScheme ? '保存并重置分项' : '建立成绩单' }}</el-button>
       </template>
     </el-dialog>
@@ -796,7 +798,7 @@ onMounted(async () => {
             @keyup.enter="recordPage = 1; loadDetail()"
             @clear="recordPage = 1; loadDetail()"
           />
-          <el-button @click="recordPage = 1; loadDetail()">查询</el-button>
+          <el-button @click="recordPage = 1; loadDetail()">{{ t('businessLabels.search') }}</el-button>
           <el-button v-if="detail.canEdit" :icon="Refresh" @click="syncParticipants">同步参与名单</el-button>
           <el-button v-if="detail.canEdit" :icon="Setting" @click="openSettings">评分方案</el-button>
         </div>
@@ -892,8 +894,8 @@ onMounted(async () => {
           <el-table-column label="安全违规" width="105">
             <template #default="{ row }">
               <el-switch v-if="detail.canEdit" v-model="row.safetyViolation" />
-              <el-tag v-else-if="row.safetyViolation" type="danger" size="small">是</el-tag>
-              <span v-else>否</span>
+              <el-tag v-else-if="row.safetyViolation" type="danger" size="small">{{ t('businessLabels.yes') }}</el-tag>
+              <span v-else>{{ t('businessLabels.no') }}</span>
             </template>
           </el-table-column>
           <el-table-column label="次数" width="90">
@@ -932,7 +934,7 @@ onMounted(async () => {
             </small>
           </div>
           <div>
-            <el-button v-if="detail.canEdit" :icon="Download" @click="downloadTemplate">下载模板</el-button>
+            <el-button v-if="detail.canEdit" :icon="Download" @click="downloadTemplate">{{ t('businessLabels.downloadTemplate') }}</el-button>
             <el-button v-if="detail.canEdit" :icon="Upload" :loading="saving" @click="chooseImportFile">Excel 导入</el-button>
             <el-button v-if="detail.canEdit" :icon="EditPen" :loading="saving" @click="saveRecords()">保存本页</el-button>
             <el-button v-if="detail.canEdit" type="primary" :icon="Promotion" @click="submitSheet">提交审核</el-button>

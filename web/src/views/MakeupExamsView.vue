@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { Plus, Promotion, Refresh, UserFilled, Setting, Search, MagicStick } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
@@ -652,8 +654,8 @@ onBeforeUnmount(() => {
             <div class="exam-row-actions">
               <el-button link type="primary" @click="showRoster(session)">考生名单</el-button>
               <el-button v-if="selected.status === 'Draft'" link type="success" @click="openEnrollment(session)">登记考生</el-button>
-              <el-button v-if="selected.status === 'Draft'" link type="primary" @click="openSession(session)">编辑</el-button>
-              <el-button v-if="selected.status === 'Draft'" link type="danger" @click="removeSession(session)">移除</el-button>
+              <el-button v-if="selected.status === 'Draft'" link type="primary" @click="openSession(session)">{{ t('businessLabels.edit') }}</el-button>
+              <el-button v-if="selected.status === 'Draft'" link type="danger" @click="removeSession(session)">{{ t('businessLabels.remove') }}</el-button>
             </div>
           </article>
           <el-empty v-if="!selected.sessions.length" description="尚未安排补考场次，点击「批量安排场次」开始。" />
@@ -739,16 +741,16 @@ onBeforeUnmount(() => {
     <!-- Plan Dialog -->
     <el-dialog v-model="planDialog" title="新建补考计划" width="600px">
       <el-form label-position="top">
-        <el-form-item label="学期">
+        <el-form-item :label="t('businessLabels.term')">
           <el-select v-model="planForm.academicTermId">
             <el-option v-for="x in terms" :key="x.id" :label="academicTermLabel(x)" :value="x.id" :class="academicTermOptionClass(x)" />
           </el-select>
         </el-form-item>
         <el-form-item label="计划名称"><el-input v-model="planForm.name" maxlength="120" /></el-form-item>
-        <el-form-item label="说明"><el-input v-model="planForm.notes" type="textarea" maxlength="500" /></el-form-item>
+        <el-form-item :label="t('businessLabels.description')"><el-input v-model="planForm.notes" type="textarea" maxlength="500" /></el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="planDialog = false">取消</el-button>
+        <el-button @click="planDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" @click="savePlan">保存草稿</el-button>
       </template>
     </el-dialog>
@@ -787,18 +789,18 @@ onBeforeUnmount(() => {
               </template>
             </el-table-column>
             <el-table-column prop="taskNumber" label="教学班号" width="130" />
-            <el-table-column prop="courseName" label="课程" min-width="150" />
+            <el-table-column prop="courseName" :label="t('businessLabels.course')" min-width="150" />
             <el-table-column prop="collegeName" label="开课单位" min-width="130" />
             <el-table-column label="任课教师" min-width="120">
               <template #default="scope">{{ scope.row.teacherNames?.join('、') || '待定' }}</template>
             </el-table-column>
-            <el-table-column label="行政班" min-width="150">
+            <el-table-column :label="t('businessLabels.administrativeClass')" min-width="150">
               <template #default="scope">{{ scope.row.classNames?.join('、') || '-' }}</template>
             </el-table-column>
           </el-table>
         </template>
         <div class="form-grid">
-          <el-form-item label="考试日期">
+          <el-form-item :label="t('businessLabels.examDate')">
             <el-date-picker v-model="sessionForm.examDate" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" />
           </el-form-item>
           <el-form-item label="起始节次">
@@ -832,12 +834,12 @@ onBeforeUnmount(() => {
             <el-option v-for="x in teachers" :key="x.id" :label="teacherOptionLabel(x)" :value="x.id" />
           </el-select>
         </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="sessionForm.notes" maxlength="500" placeholder="可选" />
+        <el-form-item :label="t('businessLabels.notes')">
+          <el-input v-model="sessionForm.notes" maxlength="500" :placeholder="t('businessLabels.optional')" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="sessionDialog = false">取消</el-button>
+        <el-button @click="sessionDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" @click="saveSession">
           {{ editingSession ? '保存修改' : `批量创建 ${selectedTaskIds.length} 个场次` }}
         </el-button>
@@ -848,15 +850,15 @@ onBeforeUnmount(() => {
     <el-drawer v-model="rosterDrawer" title="考生名单" size="600px">
       <el-table v-if="roster" :data="roster.students">
         <el-table-column prop="seatNumber" label="座位号" width="80" />
-        <el-table-column prop="studentNumber" label="学号" width="120" />
-        <el-table-column prop="name" label="姓名" width="80" />
-        <el-table-column prop="className" label="行政班" width="130" />
+        <el-table-column prop="studentNumber" :label="t('businessLabels.studentNumber')" width="120" />
+        <el-table-column prop="name" :label="t('businessLabels.name')" width="80" />
+        <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" width="130" />
         <el-table-column label="补考原因" width="90">
           <template #default="scope">
             <span>{{ scope.row.reason === 1 ? '不及格' : scope.row.reason === 2 ? '缺考' : scope.row.reason === 3 ? '缓考通过' : '-' }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="成绩" width="70">
+        <el-table-column :label="t('businessLabels.score')" width="70">
           <template #default="scope">
             {{ scope.row.makeupScore ?? '-' }}
           </template>
@@ -872,15 +874,15 @@ onBeforeUnmount(() => {
         <el-button type="primary" :icon="Search" @click="loadEligibleStudents" :loading="eligibleLoading" style="margin-bottom: 12px">查询补考资格</el-button>
         <el-table v-if="eligibleStudents.length" :data="eligibleStudents" @selection-change="onEnrollmentSelection" ref="enrollmentTable">
           <el-table-column type="selection" width="40" />
-          <el-table-column prop="studentNumber" label="学号" width="120" />
-          <el-table-column prop="name" label="姓名" width="80" />
-          <el-table-column prop="className" label="行政班" width="140" />
+          <el-table-column prop="studentNumber" :label="t('businessLabels.studentNumber')" width="120" />
+          <el-table-column prop="name" :label="t('businessLabels.name')" width="80" />
+          <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" width="140" />
           <el-table-column label="补考原因" width="100">
             <template #default="scope">
               <span>{{ scope.row.reason === 1 ? '不及格' : scope.row.reason === 2 ? '缺考' : '缓考通过' }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="详情" min-width="120">
+          <el-table-column :label="t('businessLabels.details')" min-width="120">
             <template #default="scope">
               <span v-if="scope.row.reason === 1 && scope.row.totalScore != null">原始成绩 {{ scope.row.totalScore }}</span>
               <span v-else-if="scope.row.reason === 3">已批准缓考</span>
@@ -891,7 +893,7 @@ onBeforeUnmount(() => {
         <el-empty v-else-if="!eligibleLoading" description="该教学班暂无需要补考的学生，或所有符合资格的学生均已登记。" />
       </div>
       <template #footer>
-        <el-button @click="enrollmentDialog = false">取消</el-button>
+        <el-button @click="enrollmentDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" @click="enrollSelectedStudents" :disabled="!selectedStudentIds.length">登记所选 {{ selectedStudentIds.length }} 名学生</el-button>
       </template>
     </el-dialog>
@@ -902,8 +904,8 @@ onBeforeUnmount(() => {
         <p style="margin-bottom: 12px"><b>{{ scoreSession.courseName }}</b> · {{ dateOnlyText(scoreSession.examDate) }} · {{ scoreSession.enrolledCount }} 名考生</p>
         <el-alert type="warning" title="缓考按正常权重计入平时分；普通补考合格按60分记" :closable="false" style="margin-bottom: 12px" />
         <el-table :data="scoreSession.enrollments" size="small">
-          <el-table-column prop="studentNumber" label="学号" width="120" />
-          <el-table-column prop="name" label="姓名" width="80" />
+          <el-table-column prop="studentNumber" :label="t('businessLabels.studentNumber')" width="120" />
+          <el-table-column prop="name" :label="t('businessLabels.name')" width="80" />
           <el-table-column label="补考原因" width="90">
             <template #default="scope">
               <span>{{ scope.row.reason === 1 ? '不及格' : scope.row.reason === 2 ? '缺考' : '缓考通过' }}</span>
@@ -917,7 +919,7 @@ onBeforeUnmount(() => {
         </el-table>
       </template>
       <template #footer>
-        <el-button @click="scoreDialogVisible = false">取消</el-button>
+        <el-button @click="scoreDialogVisible = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" @click="submitScores" :loading="scoreSaving">保存成绩</el-button>
       </template>
     </el-dialog>

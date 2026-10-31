@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import ArchiveDialog from '../components/ArchiveDialog.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Document, Download, Plus, Refresh, Search, Upload } from '@element-plus/icons-vue'
@@ -351,16 +353,16 @@ onMounted(async () => {
         <el-select v-model="query.isArchived" clearable placeholder="全部归档状态">
           <el-option label="未归档" :value="false" /><el-option label="已归档" :value="true" />
         </el-select>
-        <el-select v-model="query.isEnabled" clearable placeholder="全部状态">
-          <el-option label="启用" :value="true" />
+        <el-select v-model="query.isEnabled" clearable :placeholder="t('businessLabels.allStatus')">
+          <el-option :label="t('businessLabels.enabled')" :value="true" />
           <el-option label="停用" :value="false" />
         </el-select>
-        <el-button type="primary" @click="resetCursor(); load()">查询</el-button>
-        <el-button :icon="Refresh" @click="resetFilters">重置</el-button>
+        <el-button type="primary" @click="resetCursor(); load()">{{ t('businessLabels.search') }}</el-button>
+        <el-button :icon="Refresh" @click="resetFilters">{{ t('businessLabels.reset') }}</el-button>
       </div>
       <div class="table-toolbar">
         <template v-if="canManage">
-          <el-button :icon="Document" @click="downloadTemplate">下载模板</el-button>
+          <el-button :icon="Document" @click="downloadTemplate">{{ t('businessLabels.downloadTemplate') }}</el-button>
           <el-button :icon="Upload" :loading="importing" @click="chooseImportFile">Excel 导入</el-button>
           <input
             ref="importInput"
@@ -384,7 +386,7 @@ onMounted(async () => {
         <el-table-column label="课程编码" width="130">
           <template #default="{ row }"><span class="course-code">{{ row.code }}</span></template>
         </el-table-column>
-        <el-table-column label="课程名称" min-width="210">
+        <el-table-column :label="t('businessLabels.courseName')" min-width="210">
           <template #default="{ row }">
             <div class="course-name">
               <b>{{ row.name }}</b>
@@ -421,18 +423,18 @@ onMounted(async () => {
             <span v-else>—</span>
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="85">
+        <el-table-column :label="t('businessLabels.status')" width="85">
           <template #default="{ row }">
             <span class="table-status" :class="{ off: !row.isEnabled }">{{ row.isEnabled ? '启用' : '停用' }}</span>
           </template>
         </el-table-column>
-        <el-table-column v-if="canManage" label="操作" width="270" fixed="right">
+        <el-table-column v-if="canManage" :label="t('businessLabels.actions')" width="270" fixed="right">
           <template #default="{ row }">
             <template v-if="canManageRow(row)">
               <el-button link type="warning" @click="archiveDialog?.open('courses', [{ id: row.id }], !row.isArchived)">{{ row.isArchived ? '恢复' : '归档' }}</el-button>
             <el-button link @click="archiveDialog?.showHistory('courses', row.id)">归档历史</el-button>
-            <el-button link type="primary" :disabled="row.isArchived" @click="openEdit(row)">编辑</el-button>
-              <el-button link type="danger" :disabled="row.isArchived" @click="remove(row)">删除</el-button>
+            <el-button link type="primary" :disabled="row.isArchived" @click="openEdit(row)">{{ t('businessLabels.edit') }}</el-button>
+              <el-button link type="danger" :disabled="row.isArchived" @click="remove(row)">{{ t('businessLabels.delete') }}</el-button>
             </template>
             <span v-else class="muted-action">校级维护</span>
           </template>
@@ -442,9 +444,9 @@ onMounted(async () => {
       <div class="pagination-bar">
         <span>共 {{ total }} 门</span>
         <div v-if="cursors.length || hasMore" class="cursor-pager">
-          <el-button :disabled="!cursors.length || loading" @click="previousPage">上一批</el-button>
+          <el-button :disabled="!cursors.length || loading" @click="previousPage">{{ t('businessLabels.previous') }}</el-button>
           <span>第 {{ query.page }} 批</span>
-          <el-button type="primary" :disabled="!hasMore || loading" @click="nextPage">下一批</el-button>
+          <el-button type="primary" :disabled="!hasMore || loading" @click="nextPage">{{ t('businessLabels.next') }}</el-button>
         </div>
       </div>
     </section>
@@ -453,7 +455,7 @@ onMounted(async () => {
       <el-form label-position="top" class="entity-form">
         <div class="form-grid">
           <el-form-item label="课程编码" required><el-input v-model="form.code" placeholder="全校唯一" /></el-form-item>
-          <el-form-item label="课程名称" required><el-input v-model="form.name" /></el-form-item>
+          <el-form-item :label="t('businessLabels.courseName')" required><el-input v-model="form.name" /></el-form-item>
         </div>
         <el-form-item label="英文名称"><el-input v-model="form.englishName" /></el-form-item>
         <div class="form-grid">
@@ -485,7 +487,7 @@ onMounted(async () => {
           </div>
         </div>
         <div class="form-grid three">
-          <el-form-item label="学分"><el-input-number v-model="form.credits" :min="0.1" :max="99" :step="0.5" /></el-form-item>
+          <el-form-item :label="t('businessLabels.credits')"><el-input-number v-model="form.credits" :min="0.1" :max="99" :step="0.5" /></el-form-item>
           <el-form-item label="总学时"><el-input-number v-model="form.totalHours" :min="1" /></el-form-item>
           <el-form-item label="考核方式">
             <el-select v-model="form.assessmentMethod">
@@ -524,11 +526,11 @@ onMounted(async () => {
         <el-form-item label="课程简介"><el-input v-model="form.description" type="textarea" :rows="3" /></el-form-item>
         <div class="form-grid compact">
           <el-form-item label="排序"><el-input-number v-model="form.sortOrder" :min="0" /></el-form-item>
-          <el-form-item label="状态"><el-switch v-model="form.isEnabled" active-text="启用" inactive-text="停用" /></el-form-item>
+          <el-form-item :label="t('businessLabels.status')"><el-switch v-model="form.isEnabled" :active-text="t('businessLabels.enabled')" inactive-text="停用" /></el-form-item>
         </div>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button @click="dialogVisible = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" @click="save">保存课程</el-button>
       </template>
     </el-dialog>

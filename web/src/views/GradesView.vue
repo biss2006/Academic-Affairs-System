@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import ArchiveDialog from '../components/ArchiveDialog.vue'
 import GradeAppealPanel from '../components/GradeAppealPanel.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -710,7 +712,7 @@ onMounted(async () => {
         <p v-if="isStudent">独立查询本学期学校已正式发布的课程成绩、学分与绩点；所有课程汇总请查看“学业成绩总览”。</p>
         <p v-else>从教师登记、学院复核到校级发布，支持自定义平时、实验、实习等分项。</p>
       </div>
-      <el-button :icon="Refresh" @click="load()">刷新</el-button>
+      <el-button :icon="Refresh" @click="load()">{{ t('businessLabels.refresh') }}</el-button>
     </section>
 
     <template v-if="isStudent">
@@ -802,17 +804,17 @@ onMounted(async () => {
           @keyup.enter="load(true)"
           @clear="load(true)"
         />
-        <el-select v-model="termId" clearable placeholder="全部学期" @change="load(true)">
+        <el-select v-model="termId" clearable :placeholder="t('businessLabels.allTerms')" @change="load(true)">
           <el-option v-for="term in terms" :key="term.id" :label="academicTermLabel(term)" :value="term.id" :class="academicTermOptionClass(term)" />
         </el-select>
         <el-select v-model="archiveFilter" clearable placeholder="全部归档状态" @change="load(true)"><el-option label="未归档" :value="false" /><el-option label="已归档" :value="true" /></el-select>
-        <el-select v-model="status" clearable placeholder="全部状态" @change="load(true)">
+        <el-select v-model="status" clearable :placeholder="t('businessLabels.allStatus')" @change="load(true)">
           <el-option v-for="(label, value) in statusLabels" :key="value" :label="label" :value="value" />
         </el-select>
         <el-input v-model="teacherKeyword" clearable :prefix-icon="Search" placeholder="任课教师姓名或工号" @keyup.enter="load(true)" @clear="load(true)" />
         <el-input v-model="classKeyword" clearable :prefix-icon="Search" placeholder="行政班、专业或班级代码" @keyup.enter="load(true)" @clear="load(true)" />
-        <el-button :icon="Search" @click="load(true)">查询</el-button>
-        <el-button :icon="Refresh" @click="resetTaskFilters">重置</el-button>
+        <el-button :icon="Search" @click="load(true)">{{ t('businessLabels.search') }}</el-button>
+        <el-button :icon="Refresh" @click="resetTaskFilters">{{ t('businessLabels.reset') }}</el-button>
         <span>共 {{ taskTotal }} 个可管理教学班</span>
       </section>
 
@@ -1108,7 +1110,7 @@ onMounted(async () => {
                     <span v-else>{{ examStatusLabels[row.examStatus] }}</span>
                   </template>
                 </el-table-column>
-                <el-table-column label="备注" min-width="140">
+                <el-table-column :label="t('businessLabels.notes')" min-width="140">
                   <template #default="{ row }">
                     <el-input v-if="detail.canEdit" v-model="row.notes" maxlength="300" size="small" />
                     <span v-else>{{ row.notes || '—' }}</span>
@@ -1156,7 +1158,7 @@ onMounted(async () => {
                   </el-select>
                   <el-button :icon="Refresh" @click="importExperimentScores">导入实验成绩</el-button>
                 </div>
-                <el-button v-if="detail.canEdit" :icon="Download" @click="downloadTemplate">下载模板</el-button>
+                <el-button v-if="detail.canEdit" :icon="Download" @click="downloadTemplate">{{ t('businessLabels.downloadTemplate') }}</el-button>
                 <el-button v-if="detail.canEdit" :icon="Upload" @click="chooseImportFile">Excel导入</el-button>
                 <el-button v-if="detail.canEdit && detail.evaluationMethod !== 'Percentage'" :icon="Refresh" @click="evaluationToolDialog = true">定级工具</el-button>
                 <el-button v-if="detail.canEdit" :icon="EditPen" @click="saveRecords()">保存成绩</el-button>
@@ -1226,7 +1228,7 @@ onMounted(async () => {
         </div>
       </el-form>
       <template #footer>
-        <el-button @click="createDialog = false">取消</el-button>
+        <el-button @click="createDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" :disabled="weightSum !== 100" @click="createSheet">建立登记册</el-button>
       </template>
     </el-dialog>
@@ -1259,7 +1261,7 @@ onMounted(async () => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="partialSubmitDialog = false">取消</el-button>
+        <el-button @click="partialSubmitDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" @click="submitPartialGrades">确认分批提交</el-button>
       </template>
     </el-dialog>
@@ -1286,7 +1288,7 @@ onMounted(async () => {
         <p class="field-hint">低于 D 最低分自动定为 E；E 为课程不通过。</p>
       </el-form>
       <template #footer>
-        <el-button @click="evaluationToolDialog = false">取消</el-button>
+        <el-button @click="evaluationToolDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" @click="applyEvaluationTool">批量生成评价</el-button>
       </template>
     </el-dialog>
@@ -1298,7 +1300,7 @@ onMounted(async () => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="returnDialog = false">取消</el-button>
+        <el-button @click="returnDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="danger" @click="returnSheet">确认退回</el-button>
       </template>
     </el-dialog>

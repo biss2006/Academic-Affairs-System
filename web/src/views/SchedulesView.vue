@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { CopyDocument, EditPen, Plus, Promotion, Refresh, Search, Setting } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
@@ -1126,12 +1128,12 @@ onBeforeUnmount(() => {
 
     <el-dialog v-model="planDialog" :title="editingPlanId ? '编辑排课版本' : '新建排课版本'" width="560px">
       <el-form label-position="top">
-        <el-form-item label="学期" required><el-select v-model="planForm.academicTermId"><el-option v-for="item in terms" :key="item.id" :label="academicTermLabel(item)" :value="item.id" :class="academicTermOptionClass(item)" /></el-select></el-form-item>
+        <el-form-item :label="t('businessLabels.term')" required><el-select v-model="planForm.academicTermId"><el-option v-for="item in terms" :key="item.id" :label="academicTermLabel(item)" :value="item.id" :class="academicTermOptionClass(item)" /></el-select></el-form-item>
         <el-form-item label="版本名称" required><el-input v-model="planForm.name" placeholder="如：第一轮正式课表" /></el-form-item>
         <el-form-item label="版本号" required><el-input v-model="planForm.version" placeholder="如 V1" /></el-form-item>
-        <el-form-item label="备注"><el-input v-model="planForm.notes" type="textarea" :rows="2" /></el-form-item>
+        <el-form-item :label="t('businessLabels.notes')"><el-input v-model="planForm.notes" type="textarea" :rows="2" /></el-form-item>
       </el-form>
-      <template #footer><el-button @click="planDialog = false">取消</el-button><el-button type="primary" @click="savePlan">保存</el-button></template>
+      <template #footer><el-button @click="planDialog = false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="savePlan">{{ t('businessLabels.save') }}</el-button></template>
     </el-dialog>
 
     <el-dialog
@@ -1151,7 +1153,7 @@ onBeforeUnmount(() => {
         <el-form-item label="新版本号" required><el-input v-model="cloneForm.version" /></el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="cloneDialog = false">取消</el-button>
+        <el-button @click="cloneDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" @click="clonePlan">
           {{ revisingPublishedPlan ? '建立修订草稿' : '复制' }}
         </el-button>
@@ -1221,9 +1223,9 @@ onBeforeUnmount(() => {
           <el-form-item label="结束周"><el-input-number v-model="entryForm.endWeek" :min="1" :max="30" /></el-form-item>
           <el-form-item label="单双周"><el-select v-model="entryForm.weekPattern"><el-option v-for="(label, value) in patternLabels" :key="value" :label="label" :value="value" /></el-select></el-form-item>
         </div>
-        <el-form-item label="备注"><el-input v-model="entryForm.notes" type="textarea" :rows="2" /></el-form-item>
+        <el-form-item :label="t('businessLabels.notes')"><el-input v-model="entryForm.notes" type="textarea" :rows="2" /></el-form-item>
       </el-form>
-      <template #footer><el-button @click="entryDialog = false">取消</el-button><el-button type="primary" @click="saveEntry">检查冲突并保存</el-button></template>
+      <template #footer><el-button @click="entryDialog = false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="saveEntry">检查冲突并保存</el-button></template>
     </el-dialog>
 
     <el-drawer v-model="settingsDrawer" title="排课规则与作息" size="760px" class="schedule-settings-drawer">
@@ -1257,7 +1259,7 @@ onBeforeUnmount(() => {
               <template #default="{ row }"><el-switch v-model="row.isEnabled" /></template>
             </el-table-column>
             <el-table-column width="60">
-              <template #default="{ $index }"><el-button link type="danger" @click="timeSlots.splice($index, 1)">移除</el-button></template>
+              <template #default="{ $index }"><el-button link type="danger" @click="timeSlots.splice($index, 1)">{{ t('businessLabels.remove') }}</el-button></template>
             </el-table-column>
           </el-table>
         </el-tab-pane>
@@ -1507,7 +1509,7 @@ onBeforeUnmount(() => {
          </template>
        </el-form>
       <template #footer>
-        <el-button @click="constraintDialog = false">取消</el-button>
+        <el-button @click="constraintDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" @click="saveConstraint">保存约束</el-button>
       </template>
      </el-dialog>
@@ -1658,7 +1660,7 @@ onBeforeUnmount(() => {
         </template>
       </el-form>
       <template #footer>
-        <el-button @click="constraintBatchDialog = false">取消</el-button>
+        <el-button @click="constraintBatchDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" :loading="constraintBatchSaving" @click="saveConstraintBatch">
           修改当前结果
         </el-button>

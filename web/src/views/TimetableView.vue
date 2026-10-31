@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, onMounted, ref, watch } from 'vue'
 import {
   ArrowLeft,
@@ -859,13 +861,13 @@ onMounted(async () => {
         </el-radio-group>
       </div>
       <div v-if="resourceType === 'Class'" class="hierarchy-filters">
-        <el-select v-model="grade" clearable placeholder="全部年级" @change="onGradeChanged">
+        <el-select v-model="grade" clearable :placeholder="t('businessLabels.allGrades')" @change="onGradeChanged">
           <el-option v-for="item in grades" :key="item" :label="`${item} 级`" :value="item" />
         </el-select>
-        <el-select v-model="collegeId" clearable placeholder="全部学院" @change="onCollegeChanged">
+        <el-select v-model="collegeId" clearable :placeholder="t('businessLabels.allColleges')" @change="onCollegeChanged">
           <el-option v-for="item in colleges" :key="item.id" :label="item.name" :value="item.id" />
         </el-select>
-        <el-select v-model="majorId" clearable placeholder="全部专业" @change="onMajorChanged">
+        <el-select v-model="majorId" clearable :placeholder="t('businessLabels.allMajors')" @change="onMajorChanged">
           <el-option v-for="item in filteredMajors" :key="item.id" :label="item.name" :value="item.id" />
         </el-select>
         <el-select v-model="classId" filterable placeholder="选择行政班">
@@ -878,7 +880,7 @@ onMounted(async () => {
         </el-select>
       </div>
       <div v-else-if="resourceType === 'Teacher'" class="hierarchy-filters compact">
-        <el-select v-model="collegeId" clearable placeholder="全部学院" @change="onCollegeChanged">
+        <el-select v-model="collegeId" clearable :placeholder="t('businessLabels.allColleges')" @change="onCollegeChanged">
           <el-option v-for="item in colleges" :key="item.id" :label="item.name" :value="item.id" />
         </el-select>
         <el-select v-model="teacherId" filterable placeholder="选择教师">
@@ -1121,7 +1123,7 @@ onMounted(async () => {
             :style="gridEntryStyle(entry)"
           >
             <strong>
-              <span v-if="entry.isExam" class="entry-kind">考试</span>
+              <span v-if="entry.isExam" class="entry-kind">{{ t('businessLabels.exam') }}</span>
               <span v-if="entry.isExperiment" class="entry-kind experiment-kind">实验</span>
               <span v-if="!entry.isExperiment && entry.kind === 'Experiment'" class="entry-kind scheduled-experiment-kind">实验课</span>
               {{ entry.isExperiment ? entry.experimentProjectName : entry.courseName }}
@@ -1173,7 +1175,7 @@ onMounted(async () => {
             :style="dayEntryStyle(entry)"
           >
             <strong>
-              <span v-if="entry.isExam" class="entry-kind">考试</span>
+              <span v-if="entry.isExam" class="entry-kind">{{ t('businessLabels.exam') }}</span>
               <span v-if="entry.isExperiment" class="entry-kind experiment-kind">实验</span>
               <span v-if="!entry.isExperiment && entry.kind === 'Experiment'" class="entry-kind scheduled-experiment-kind">实验课</span>
               {{ entry.isExperiment ? entry.experimentProjectName : entry.courseName }}

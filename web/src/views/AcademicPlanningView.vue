@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Delete, MagicStick, Refresh, Search } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
@@ -429,7 +431,7 @@ onBeforeUnmount(() => {
                   </div>
                   <b>
                     {{ termSummaryMap.get(term.semester)?.credits ?? 0 }}
-                    <small>学分</small>
+                    <small>{{ t('businessLabels.credits') }}</small>
                   </b>
                 </header>
                 <div v-if="term.courseIds.length" class="scheduled-courses">

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Bell, Check, DataAnalysis, Download, Refresh, Search, Setting, Warning } from '@element-plus/icons-vue'
@@ -197,22 +199,22 @@ onMounted(async () => {
         <h1>教学监测</h1>
         <p>统一查看课程成绩与实验成绩的录入、审核和发布进度，及时发现已退回或结课后仍未发布的教学班。</p>
       </div>
-      <div class="hero-actions"><el-button :icon="Download" @click="exportRows">导出</el-button><el-button :icon="Setting" v-if="canConfigure && filters.academicTermId" @click="openSetting">截止时间</el-button><el-button :icon="Refresh" :loading="loading" @click="load">刷新数据</el-button></div>
+      <div class="hero-actions"><el-button :icon="Download" @click="exportRows">{{ t('businessLabels.export') }}</el-button><el-button :icon="Setting" v-if="canConfigure && filters.academicTermId" @click="openSetting">截止时间</el-button><el-button :icon="Refresh" :loading="loading" @click="load">刷新数据</el-button></div>
     </header>
 
     <section class="filter-panel">
-      <el-select v-model="filters.academicTermId" clearable filterable placeholder="全部学期" @change="search">
+      <el-select v-model="filters.academicTermId" clearable filterable :placeholder="t('businessLabels.allTerms')" @change="search">
         <el-option v-for="term in terms" :key="term.id" :label="academicTermLabel(term)" :value="term.id" :class-name="academicTermOptionClass(term)" />
       </el-select>
-      <el-select v-if="canSelectCollege" v-model="filters.collegeId" clearable filterable placeholder="全部学院" @change="search">
+      <el-select v-if="canSelectCollege" v-model="filters.collegeId" clearable filterable :placeholder="t('businessLabels.allColleges')" @change="search">
         <el-option v-for="college in colleges" :key="college.id" :label="college.name" :value="college.id" />
       </el-select>
       <el-input v-model="filters.keyword" clearable placeholder="课程、教学班、教师或行政班" @keyup.enter="search">
         <template #prefix><el-icon><Search /></el-icon></template>
       </el-input>
       <el-checkbox v-model="filters.attentionOnly" border @change="search">仅看需跟进</el-checkbox>
-      <el-button type="primary" :icon="Search" @click="search">查询</el-button>
-      <el-button @click="reset">重置</el-button>
+      <el-button type="primary" :icon="Search" @click="search">{{ t('businessLabels.search') }}</el-button>
+      <el-button @click="reset">{{ t('businessLabels.reset') }}</el-button>
     </section>
 
     <el-alert v-if="deadlineSummary" :type="deadlineSummary.courseOverdueCount || deadlineSummary.experimentOverdueCount ? 'warning' : 'success'" :closable="false" show-icon>
@@ -286,7 +288,7 @@ onMounted(async () => {
             <div v-else class="empty-progress"><span>本教学班无实验项目</span><small>无需维护实验成绩</small></div>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="170" fixed="right">
+        <el-table-column :label="t('businessLabels.actions')" width="170" fixed="right">
           <template #default="{ row }">
             <div class="row-actions"><el-button link type="primary" @click="openGrades(row)">课程成绩</el-button><el-button v-if="row.experiment.projectCount" link type="warning" @click="openExperimentGrades(row)">实验成绩</el-button><el-button v-if="row.needsAttention" link :icon="Bell" @click="remind(row)">催办教师</el-button></div>
           </template>
@@ -297,13 +299,13 @@ onMounted(async () => {
       </div>
     </section>
 
-    <section class="trend-panel"><div class="section-title"><div><h2>学院发布趋势</h2><p>最近学期课程成绩发布率，数据仍受当前账号后端范围限制。</p></div></div><el-table :data="trends" max-height="360"><el-table-column prop="termName" label="学期" min-width="150"/><el-table-column prop="collegeName" label="学院" min-width="160"/><el-table-column prop="totalTaskCount" label="教学班" width="90"/><el-table-column prop="publishedGradeCount" label="已发布" width="90"/><el-table-column prop="missingGradeCount" label="未发布" width="90"/><el-table-column label="发布率" min-width="180"><template #default="{row}"><el-progress :percentage="percent(row.publicationRate)" /></template></el-table-column></el-table></section>
+    <section class="trend-panel"><div class="section-title"><div><h2>学院发布趋势</h2><p>最近学期课程成绩发布率，数据仍受当前账号后端范围限制。</p></div></div><el-table :data="trends" max-height="360"><el-table-column prop="termName" :label="t('businessLabels.term')" min-width="150"/><el-table-column prop="collegeName" :label="t('businessLabels.college')" min-width="160"/><el-table-column prop="totalTaskCount" label="教学班" width="90"/><el-table-column prop="publishedGradeCount" :label="t('businessLabels.published')" width="90"/><el-table-column prop="missingGradeCount" label="未发布" width="90"/><el-table-column label="发布率" min-width="180"><template #default="{row}"><el-progress :percentage="percent(row.publicationRate)" /></template></el-table-column></el-table></section>
 
     <aside class="definition-note">
       <el-icon><Check /></el-icon>
       <p><b>监测口径：</b>“需跟进”包括成绩被退回、超过配置截止时间，以及教学班已结课但课程成绩或已有实验项目尚未全部发布。催办受冷却时间限制，避免重复打扰任课教师。</p>
     </aside>
-    <el-dialog v-model="settingDialog" title="教学监测截止时间" width="560px"><el-form label-position="top"><el-form-item label="课程成绩发布截止时间"><el-date-picker v-model="settingForm.gradeDeadline" type="datetime" value-format="YYYY-MM-DDTHH:mm" /></el-form-item><el-form-item label="实验成绩发布截止时间"><el-date-picker v-model="settingForm.experimentGradeDeadline" type="datetime" value-format="YYYY-MM-DDTHH:mm" /></el-form-item><el-form-item label="同类催办冷却时间（小时）"><el-input-number v-model="settingForm.reminderCooldownHours" :min="1" :max="168" /></el-form-item></el-form><template #footer><el-button @click="settingDialog=false">取消</el-button><el-button type="primary" @click="saveSetting">保存</el-button></template></el-dialog>
+    <el-dialog v-model="settingDialog" title="教学监测截止时间" width="560px"><el-form label-position="top"><el-form-item label="课程成绩发布截止时间"><el-date-picker v-model="settingForm.gradeDeadline" type="datetime" value-format="YYYY-MM-DDTHH:mm" /></el-form-item><el-form-item label="实验成绩发布截止时间"><el-date-picker v-model="settingForm.experimentGradeDeadline" type="datetime" value-format="YYYY-MM-DDTHH:mm" /></el-form-item><el-form-item label="同类催办冷却时间（小时）"><el-input-number v-model="settingForm.reminderCooldownHours" :min="1" :max="168" /></el-form-item></el-form><template #footer><el-button @click="settingDialog=false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="saveSetting">{{ t('businessLabels.save') }}</el-button></template></el-dialog>
   </main>
 </template>
 

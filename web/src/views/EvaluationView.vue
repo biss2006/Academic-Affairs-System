@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Delete, Edit, Lock, Plus, Unlock } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
@@ -270,8 +272,8 @@ onMounted(async () => {
             </div>
             <el-table :data="setups" :row-class-name="setupRowClass" size="small" empty-text="暂无评教方案">
               <el-table-column prop="name" label="方案名称" min-width="200" />
-              <el-table-column prop="termName" label="学期" width="140" />
-              <el-table-column label="状态" width="90">
+              <el-table-column prop="termName" :label="t('businessLabels.term')" width="140" />
+              <el-table-column :label="t('businessLabels.status')" width="90">
                 <template #default="{ row }">
                   <el-tag :type="row.status === 'Draft' ? 'info' : row.status === 'Open' ? 'success' : 'warning'" size="small">
                     {{ row.status === 'Draft' ? '草稿' : row.status === 'Open' ? '进行中' : '已关闭' }}
@@ -286,12 +288,12 @@ onMounted(async () => {
                 </template>
               </el-table-column>
               <el-table-column prop="recordCount" label="评教数" width="80" />
-              <el-table-column label="操作" width="200" fixed="right" v-if="isAdmin">
+              <el-table-column :label="t('businessLabels.actions')" width="200" fixed="right" v-if="isAdmin">
                 <template #default="{ row }">
-                  <el-button v-if="row.status === 'Draft'" size="small" :icon="Edit" @click="openEdit(row)" text>编辑</el-button>
+                  <el-button v-if="row.status === 'Draft'" size="small" :icon="Edit" @click="openEdit(row)" text>{{ t('businessLabels.edit') }}</el-button>
                   <el-button v-if="row.status === 'Draft'" size="small" type="success" :icon="Unlock" @click="openSetup(row.id)" text>开启</el-button>
-                  <el-button v-if="row.status === 'Open'" size="small" type="danger" :icon="Lock" @click="closeSetup(row.id)" text>关闭</el-button>
-                  <el-button v-if="row.status !== 'Open' && row.recordCount === 0" size="small" type="danger" :icon="Delete" @click="deleteSetup(row.id)" text>删除</el-button>
+                  <el-button v-if="row.status === 'Open'" size="small" type="danger" :icon="Lock" @click="closeSetup(row.id)" text>{{ t('businessLabels.close') }}</el-button>
+                  <el-button v-if="row.status !== 'Open' && row.recordCount === 0" size="small" type="danger" :icon="Delete" @click="deleteSetup(row.id)" text>{{ t('businessLabels.delete') }}</el-button>
                 </template>
               </el-table-column>
             </el-table>
@@ -307,8 +309,8 @@ onMounted(async () => {
             </div>
             <el-table :data="results?.byTask ?? []" size="small" empty-text="暂无评教数据">
               <el-table-column prop="taskNumber" label="教学班号" width="120" />
-              <el-table-column prop="courseName" label="课程" min-width="150" />
-              <el-table-column prop="teacherNames" label="教师" width="100" />
+              <el-table-column prop="courseName" :label="t('businessLabels.course')" min-width="150" />
+              <el-table-column prop="teacherNames" :label="t('businessLabels.teacher')" width="100" />
               <el-table-column prop="collegeName" label="开课学院" width="120" />
               <el-table-column label="总分均分" width="100" sortable="custom">
                 <template #default="{ row }">
@@ -332,7 +334,7 @@ onMounted(async () => {
       <el-dialog v-model="setupDialog" :title="editingSetup ? '编辑评教方案' : '新建评教方案'" width="640px">
         <el-form label-position="top">
           <div class="form-grid">
-            <el-form-item label="学期">
+            <el-form-item :label="t('businessLabels.term')">
               <el-select v-model="setupForm.academicTermId" placeholder="选择学期" :disabled="!!editingSetup">
                 <el-option v-for="t in terms" :key="t.id" :label="academicTermLabel(t)" :value="t.id" :class="academicTermOptionClass(t)" />
               </el-select>
@@ -340,23 +342,23 @@ onMounted(async () => {
             <el-form-item label="方案名称">
               <el-input v-model="setupForm.name" placeholder="如：2026年秋季学期学生评教" maxlength="120" />
             </el-form-item>
-            <el-form-item label="开始时间">
-              <el-date-picker v-model="setupForm.startsAt" type="datetime" placeholder="可选" style="width:100%" />
+            <el-form-item :label="t('businessLabels.startTime')">
+              <el-date-picker v-model="setupForm.startsAt" type="datetime" :placeholder="t('businessLabels.optional')" style="width:100%" />
             </el-form-item>
-            <el-form-item label="结束时间">
-              <el-date-picker v-model="setupForm.endsAt" type="datetime" placeholder="可选" style="width:100%" />
+            <el-form-item :label="t('businessLabels.endTime')">
+              <el-date-picker v-model="setupForm.endsAt" type="datetime" :placeholder="t('businessLabels.optional')" style="width:100%" />
             </el-form-item>
           </div>
           <el-divider>评分维度 <el-tag :type="dimSum === 100 ? 'success' : 'danger'" size="small">{{ dimSum === 100 ? '已平衡 ✓' : '合计 ' + dimSum + '（需为 100）' }}</el-tag></el-divider>
           <div v-for="(dim, idx) in setupForm.dimensions" :key="idx" style="display:flex;gap:8px;margin-bottom:8px;align-items:center">
             <el-input v-model="dim.name" placeholder="维度名称" style="flex:2" maxlength="60" />
-            <el-input-number v-model="dim.maxScore" :min="1" :max="100" placeholder="满分" style="flex:1" />
+            <el-input-number v-model="dim.maxScore" :min="1" :max="100" :placeholder="t('businessLabels.maxScore')" style="flex:1" />
             <el-button :icon="Delete" circle size="small" type="danger" @click="removeDim(idx)" :disabled="setupForm.dimensions.length <= 1" />
           </div>
           <el-button :icon="Plus" size="small" @click="addDim" style="margin-top:4px">添加维度</el-button>
         </el-form>
         <template #footer>
-          <el-button @click="setupDialog = false">取消</el-button>
+          <el-button @click="setupDialog = false">{{ t('businessLabels.cancel') }}</el-button>
           <el-button type="primary" @click="saveSetup" :disabled="dimSum !== 100">保存方案</el-button>
         </template>
       </el-dialog>
@@ -408,7 +410,7 @@ onMounted(async () => {
           </div>
         </template>
         <template #footer>
-          <el-button @click="evalDialog = false">取消</el-button>
+          <el-button @click="evalDialog = false">{{ t('businessLabels.cancel') }}</el-button>
           <el-button type="primary" :loading="evalSubmitting" @click="submitEval">提交评教</el-button>
         </template>
       </el-dialog>
@@ -447,24 +449,24 @@ onMounted(async () => {
       <section class="data-card closure-card">
         <div class="closure-heading"><div><span class="section-kicker">IMPROVEMENT LOOP</span><h3>教学改进计划</h3><p>把评价结论转为可复评的行动。</p></div><el-button type="primary" :icon="Plus" @click="openPlan()">新建计划</el-button></div>
         <el-empty v-if="closurePlans.length === 0" description="暂无改进计划；可针对您承担的教学班建立计划" />
-        <el-table v-else :data="closurePlans" size="small"><el-table-column prop="termName" label="学期" width="120"/><el-table-column prop="courseName" label="课程" min-width="120"/><el-table-column prop="problemSummary" label="问题概述" min-width="180" show-overflow-tooltip/><el-table-column prop="dueDate" label="完成期限" width="110"/><el-table-column label="状态" width="100"><template #default="{ row }"><el-tag>{{ planStatus(row.status) }}</el-tag></template></el-table-column><el-table-column label="操作" width="90"><template #default="{ row }"><el-button v-if="['Submitted','InProgress','Rework'].includes(row.status)" text type="primary" @click="completePlan(row.id)">提交复评</el-button></template></el-table-column></el-table>
+        <el-table v-else :data="closurePlans" size="small"><el-table-column prop="termName" :label="t('businessLabels.term')" width="120"/><el-table-column prop="courseName" :label="t('businessLabels.course')" min-width="120"/><el-table-column prop="problemSummary" label="问题概述" min-width="180" show-overflow-tooltip/><el-table-column prop="dueDate" label="完成期限" width="110"/><el-table-column :label="t('businessLabels.status')" width="100"><template #default="{ row }"><el-tag>{{ planStatus(row.status) }}</el-tag></template></el-table-column><el-table-column :label="t('businessLabels.actions')" width="90"><template #default="{ row }"><el-button v-if="['Submitted','InProgress','Rework'].includes(row.status)" text type="primary" @click="completePlan(row.id)">提交复评</el-button></template></el-table-column></el-table>
       </section>
     </template>
 
     <template v-if="!isStudent && (isStaff || isTeacher || canReview)">
       <section class="data-card closure-card">
         <div class="closure-heading"><div><span class="section-kicker">OBSERVATION</span><h3>同行 / 督导评价</h3><p>观察记录与学生评教并行，避免单一分数决定教学判断。</p></div></div>
-        <el-table :data="closureTasks" size="small" empty-text="当前学期暂无可评价教学班"><el-table-column prop="termName" label="学期" width="110"/><el-table-column prop="courseName" label="课程" min-width="140"/><el-table-column prop="taskNumber" label="教学班" width="110"/><el-table-column label="教师" min-width="120"><template #default="{ row }">{{ row.teacherNames?.join('、') }}</template></el-table-column><el-table-column label="操作" width="100"><template #default="{ row }"><el-button :disabled="row.isMyTeaching" text type="primary" @click="openObservation(row)">{{ row.isMyTeaching ? '本人教学班' : '去评价' }}</el-button></template></el-table-column></el-table>
+        <el-table :data="closureTasks" size="small" empty-text="当前学期暂无可评价教学班"><el-table-column prop="termName" :label="t('businessLabels.term')" width="110"/><el-table-column prop="courseName" :label="t('businessLabels.course')" min-width="140"/><el-table-column prop="taskNumber" label="教学班" width="110"/><el-table-column :label="t('businessLabels.teacher')" min-width="120"><template #default="{ row }">{{ row.teacherNames?.join('、') }}</template></el-table-column><el-table-column :label="t('businessLabels.actions')" width="100"><template #default="{ row }"><el-button :disabled="row.isMyTeaching" text type="primary" @click="openObservation(row)">{{ row.isMyTeaching ? '本人教学班' : '去评价' }}</el-button></template></el-table-column></el-table>
       </section>
       <section v-if="canReview" class="data-card closure-card">
         <div class="closure-heading"><div><span class="section-kicker">SEMESTER TRACKING</span><h3>按学期闭环追踪</h3><p>评价、计划、复评均按学期沉淀，可识别未闭环事项。</p></div><div class="metrics-strip"><span class="metric-chip"><b>{{ closureTracking?.totalPlans ?? 0 }}</b> 项计划</span><span class="metric-chip"><b>{{ closureTracking?.reviewedPlans ?? 0 }}</b> 已复评</span></div></div>
-        <el-table :data="closureTracking?.plans ?? []" size="small" empty-text="暂无改进计划"><el-table-column prop="termName" label="学期" width="120"/><el-table-column prop="teacherName" label="教师" width="100"/><el-table-column prop="courseName" label="课程" min-width="120"/><el-table-column prop="problemSummary" label="改进问题" min-width="170" show-overflow-tooltip/><el-table-column label="状态" width="100"><template #default="{ row }"><el-tag>{{ planStatus(row.status) }}</el-tag></template></el-table-column><el-table-column prop="latestReviewComment" label="最近复评意见" min-width="160" show-overflow-tooltip/><el-table-column label="操作" width="90"><template #default="{ row }"><el-button v-if="row.status === 'Completed'" text type="primary" @click="openReview(row)">复评</el-button></template></el-table-column></el-table>
+        <el-table :data="closureTracking?.plans ?? []" size="small" empty-text="暂无改进计划"><el-table-column prop="termName" :label="t('businessLabels.term')" width="120"/><el-table-column prop="teacherName" :label="t('businessLabels.teacher')" width="100"/><el-table-column prop="courseName" :label="t('businessLabels.course')" min-width="120"/><el-table-column prop="problemSummary" label="改进问题" min-width="170" show-overflow-tooltip/><el-table-column :label="t('businessLabels.status')" width="100"><template #default="{ row }"><el-tag>{{ planStatus(row.status) }}</el-tag></template></el-table-column><el-table-column prop="latestReviewComment" label="最近复评意见" min-width="160" show-overflow-tooltip/><el-table-column :label="t('businessLabels.actions')" width="90"><template #default="{ row }"><el-button v-if="row.status === 'Completed'" text type="primary" @click="openReview(row)">复评</el-button></template></el-table-column></el-table>
       </section>
     </template>
 
-    <el-dialog v-model="observationDialog" title="提交同行 / 督导评价" width="620px"><el-form label-position="top"><el-form-item label="评价类型"><el-radio-group v-model="observationForm.source"><el-radio :value="1" :disabled="!roles.includes('Teacher')">同行评价</el-radio><el-radio :value="2" :disabled="!canReview">督导评价</el-radio></el-radio-group></el-form-item><el-form-item label="综合评分"><el-slider v-model="observationForm.score" :max="100" show-input /></el-form-item><el-form-item label="教学亮点"><el-input v-model="observationForm.strengths" type="textarea" :rows="2" /></el-form-item><el-form-item label="待改进问题"><el-input v-model="observationForm.issues" type="textarea" :rows="2" /></el-form-item><el-form-item label="改进建议" required><el-input v-model="observationForm.recommendation" type="textarea" :rows="3" /></el-form-item></el-form><template #footer><el-button @click="observationDialog=false">取消</el-button><el-button type="primary" @click="submitObservation">提交评价</el-button></template></el-dialog>
-    <el-dialog v-model="planDialog" title="新建教学改进计划" width="620px"><el-form label-position="top"><el-form-item label="教学班" required><el-select v-model="planForm.teachingTaskId" filterable style="width:100%"><el-option v-for="task in closureTasks.filter((x:any) => x.isMyTeaching)" :key="task.id" :value="task.id" :label="`${task.courseName} · ${task.taskNumber}`" /></el-select></el-form-item><el-form-item label="问题概述" required><el-input v-model="planForm.problemSummary" type="textarea" :rows="2" /></el-form-item><el-form-item label="改进措施与证据" required><el-input v-model="planForm.actions" type="textarea" :rows="4" placeholder="说明行动、完成标准和可供复评的证据" /></el-form-item><el-form-item label="完成期限"><el-date-picker v-model="planForm.dueDate" type="date" value-format="YYYY-MM-DD" /></el-form-item></el-form><template #footer><el-button @click="planDialog=false">取消</el-button><el-button type="primary" @click="submitPlan">提交计划</el-button></template></el-dialog>
-    <el-dialog v-model="reviewDialog" title="改进计划复评" width="560px"><p v-if="reviewingPlan">{{ reviewingPlan.courseName }} · {{ reviewingPlan.teacherName }}</p><el-radio-group v-model="reviewForm.isApproved"><el-radio :value="true">通过，形成闭环</el-radio><el-radio :value="false">退回补充改进</el-radio></el-radio-group><el-input v-model="reviewForm.comment" type="textarea" :rows="4" style="margin-top:16px" placeholder="复评意见（必填）"/><template #footer><el-button @click="reviewDialog=false">取消</el-button><el-button type="primary" @click="submitReview">提交复评</el-button></template></el-dialog>
+    <el-dialog v-model="observationDialog" title="提交同行 / 督导评价" width="620px"><el-form label-position="top"><el-form-item label="评价类型"><el-radio-group v-model="observationForm.source"><el-radio :value="1" :disabled="!roles.includes('Teacher')">同行评价</el-radio><el-radio :value="2" :disabled="!canReview">督导评价</el-radio></el-radio-group></el-form-item><el-form-item label="综合评分"><el-slider v-model="observationForm.score" :max="100" show-input /></el-form-item><el-form-item label="教学亮点"><el-input v-model="observationForm.strengths" type="textarea" :rows="2" /></el-form-item><el-form-item label="待改进问题"><el-input v-model="observationForm.issues" type="textarea" :rows="2" /></el-form-item><el-form-item label="改进建议" required><el-input v-model="observationForm.recommendation" type="textarea" :rows="3" /></el-form-item></el-form><template #footer><el-button @click="observationDialog=false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="submitObservation">提交评价</el-button></template></el-dialog>
+    <el-dialog v-model="planDialog" title="新建教学改进计划" width="620px"><el-form label-position="top"><el-form-item label="教学班" required><el-select v-model="planForm.teachingTaskId" filterable style="width:100%"><el-option v-for="task in closureTasks.filter((x:any) => x.isMyTeaching)" :key="task.id" :value="task.id" :label="`${task.courseName} · ${task.taskNumber}`" /></el-select></el-form-item><el-form-item label="问题概述" required><el-input v-model="planForm.problemSummary" type="textarea" :rows="2" /></el-form-item><el-form-item label="改进措施与证据" required><el-input v-model="planForm.actions" type="textarea" :rows="4" placeholder="说明行动、完成标准和可供复评的证据" /></el-form-item><el-form-item label="完成期限"><el-date-picker v-model="planForm.dueDate" type="date" value-format="YYYY-MM-DD" /></el-form-item></el-form><template #footer><el-button @click="planDialog=false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="submitPlan">提交计划</el-button></template></el-dialog>
+    <el-dialog v-model="reviewDialog" title="改进计划复评" width="560px"><p v-if="reviewingPlan">{{ reviewingPlan.courseName }} · {{ reviewingPlan.teacherName }}</p><el-radio-group v-model="reviewForm.isApproved"><el-radio :value="true">通过，形成闭环</el-radio><el-radio :value="false">退回补充改进</el-radio></el-radio-group><el-input v-model="reviewForm.comment" type="textarea" :rows="4" style="margin-top:16px" placeholder="复评意见（必填）"/><template #footer><el-button @click="reviewDialog=false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="submitReview">提交复评</el-button></template></el-dialog>
   </div>
 </template>
 

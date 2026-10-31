@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Download, Plus, Refresh, Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -251,10 +253,10 @@ onMounted(load)
       <el-select v-model="filters.type" clearable placeholder="全部凭证类型" @change="load(true)">
         <el-option v-for="(label, value) in typeLabels" :key="value" :label="label" :value="value" />
       </el-select>
-      <el-select v-model="filters.status" clearable placeholder="全部状态" @change="load(true)">
+      <el-select v-model="filters.status" clearable :placeholder="t('businessLabels.allStatus')" @change="load(true)">
         <el-option v-for="(label, value) in statusLabels" :key="value" :label="label" :value="value" />
       </el-select>
-      <el-button :icon="Refresh" @click="() => load()">刷新</el-button>
+      <el-button :icon="Refresh" @click="() => load()">{{ t('businessLabels.refresh') }}</el-button>
       <span>共 {{ total }} 份凭证</span>
     </section>
 
@@ -351,7 +353,7 @@ onMounted(load)
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="issueDialog = false">取消</el-button>
+        <el-button @click="issueDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" :loading="issuing" @click="issue">
           {{ isManager ? '确认签发' : '提交申请' }}
         </el-button>

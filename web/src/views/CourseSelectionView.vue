@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
 import {
   Calendar,
@@ -964,7 +966,7 @@ onMounted(async () => {
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="学分" width="75" prop="credits" />
+          <el-table-column :label="t('businessLabels.credits')" width="75" prop="credits" />
           <el-table-column label="名单 / 容量" width="145">
             <template #default="{ row }">
               <b class="capacity-number">{{ row.enrolledCount }} / {{ row.capacity }}</b>
@@ -973,7 +975,7 @@ onMounted(async () => {
               </small>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="190" fixed="right">
+          <el-table-column :label="t('businessLabels.actions')" width="190" fixed="right">
             <template #default="{ row }">
               <el-button link type="primary" @click="showRoster(row)">名单管理</el-button>
               <el-button
@@ -981,13 +983,13 @@ onMounted(async () => {
                 link
                 type="primary"
                 @click="openOffering(row)"
-              >编辑</el-button>
+              >{{ t('businessLabels.edit') }}</el-button>
               <el-button
                 v-if="selectedRound.status === 'Draft'"
                 link
                 type="danger"
                 @click="deleteOffering(row)"
-              >移除</el-button>
+              >{{ t('businessLabels.remove') }}</el-button>
             </template>
           </el-table-column>
           <template #empty><el-empty description="本轮尚未加入教学班" /></template>
@@ -1245,7 +1247,7 @@ onMounted(async () => {
               <el-option v-for="term in terms" :key="term.id" :label="academicTermLabel(term)" :value="term.id" :class="academicTermOptionClass(term)" />
             </el-select>
           </el-form-item>
-          <el-form-item label="批次名称" required>
+          <el-form-item :label="t('businessLabels.batchName')" required>
             <el-input v-model="roundForm.name" placeholder="如 第一轮选课" />
           </el-form-item>
         </div>
@@ -1304,12 +1306,12 @@ onMounted(async () => {
           :closable="false"
           title="适用年级会同时限制学生可见批次、自主选课、候补、管理员代选和自动递补；留空表示全部年级。"
         />
-        <el-form-item label="说明">
+        <el-form-item :label="t('businessLabels.description')">
           <el-input v-model="roundForm.notes" type="textarea" :rows="3" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="roundDialog = false">取消</el-button>
+        <el-button @click="roundDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" @click="saveRound">保存草稿</el-button>
       </template>
     </el-dialog>
@@ -1346,13 +1348,13 @@ onMounted(async () => {
             />
           </el-form-item>
         </div>
-        <el-form-item label="说明">
+        <el-form-item :label="t('businessLabels.description')">
           <el-input v-model="offeringForm.notes" type="textarea" :rows="2" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="offeringDialog = false">取消</el-button>
-        <el-button type="primary" @click="saveOffering">保存</el-button>
+        <el-button @click="offeringDialog = false">{{ t('businessLabels.cancel') }}</el-button>
+        <el-button type="primary" @click="saveOffering">{{ t('businessLabels.save') }}</el-button>
       </template>
     </el-dialog>
 
@@ -1406,28 +1408,28 @@ onMounted(async () => {
             @keyup.enter="filterRoster"
             @clear="filterRoster"
           />
-          <el-select v-model="rosterGrade" clearable placeholder="全部年级" @change="filterRoster">
+          <el-select v-model="rosterGrade" clearable :placeholder="t('businessLabels.allGrades')" @change="filterRoster">
             <el-option v-for="grade in roster.filterOptions?.grades" :key="grade" :label="`${grade} 级`" :value="grade" />
           </el-select>
-          <el-select v-model="rosterMajorId" clearable placeholder="全部专业" @change="() => { rosterClassId = undefined; filterRoster() }">
+          <el-select v-model="rosterMajorId" clearable :placeholder="t('businessLabels.allMajors')" @change="() => { rosterClassId = undefined; filterRoster() }">
             <el-option v-for="major in roster.filterOptions?.majors" :key="major.majorId" :label="major.majorName" :value="major.majorId" />
           </el-select>
-          <el-select v-model="rosterClassId" clearable placeholder="全部行政班" @change="filterRoster">
+          <el-select v-model="rosterClassId" clearable :placeholder="t('businessLabels.allClasses')" @change="filterRoster">
             <el-option v-for="item in rosterClasses" :key="item.classId" :label="item.className" :value="item.classId" />
           </el-select>
-          <el-button :icon="Search" @click="filterRoster">查询</el-button>
+          <el-button :icon="Search" @click="filterRoster">{{ t('businessLabels.search') }}</el-button>
         </div>
         <el-table v-loading="rosterLoading" :data="roster.students">
-          <el-table-column prop="studentNumber" label="学号" width="130" />
-          <el-table-column prop="name" label="姓名" width="90" />
-          <el-table-column label="年级" width="80">
+          <el-table-column prop="studentNumber" :label="t('businessLabels.studentNumber')" width="130" />
+          <el-table-column prop="name" :label="t('businessLabels.name')" width="90" />
+          <el-table-column :label="t('businessLabels.grade')" width="80">
             <template #default="{ row }">{{ row.grade }} 级</template>
           </el-table-column>
-          <el-table-column prop="className" label="行政班" min-width="150" />
+          <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" min-width="150" />
           <el-table-column label="选课时间" min-width="130">
             <template #default="{ row }">{{ formatDateTime(row.enrolledAt) }}</template>
           </el-table-column>
-          <el-table-column v-if="roster.canProxyEnroll" label="操作" width="80" fixed="right">
+          <el-table-column v-if="roster.canProxyEnroll" :label="t('businessLabels.actions')" width="80" fixed="right">
             <template #default="{ row }">
               <el-button link type="danger" @click="removeFromRoster(row)">移出</el-button>
             </template>
@@ -1450,18 +1452,18 @@ onMounted(async () => {
           </div>
           <el-table :data="roster.waitlist">
             <el-table-column prop="position" label="顺位" width="70" />
-            <el-table-column prop="studentNumber" label="学号" width="130" />
-            <el-table-column prop="name" label="姓名" width="90" />
-            <el-table-column label="年级" width="80">
+            <el-table-column prop="studentNumber" :label="t('businessLabels.studentNumber')" width="130" />
+            <el-table-column prop="name" :label="t('businessLabels.name')" width="90" />
+            <el-table-column :label="t('businessLabels.grade')" width="80">
               <template #default="{ row }">{{ row.grade }} 级</template>
             </el-table-column>
-            <el-table-column prop="className" label="行政班" min-width="150" />
+            <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" min-width="150" />
             <el-table-column label="候补时间" min-width="130">
               <template #default="{ row }">{{ formatDateTime(row.waitlistedAt) }}</template>
             </el-table-column>
             <el-table-column
               v-if="roster.canManageWaitlist"
-              label="操作"
+              :label="t('businessLabels.actions')"
               width="80"
               fixed="right"
             >
@@ -1505,13 +1507,13 @@ onMounted(async () => {
           @selection-change="onEligibleSelectionChanged"
         >
           <el-table-column type="selection" width="48" />
-          <el-table-column prop="studentNumber" label="学号" width="130" />
-          <el-table-column prop="name" label="姓名" width="90" />
-          <el-table-column label="年级" width="80">
+          <el-table-column prop="studentNumber" :label="t('businessLabels.studentNumber')" width="130" />
+          <el-table-column prop="name" :label="t('businessLabels.name')" width="90" />
+          <el-table-column :label="t('businessLabels.grade')" width="80">
             <template #default="{ row }">{{ row.grade }} 级</template>
           </el-table-column>
-          <el-table-column prop="className" label="行政班" min-width="150" />
-          <el-table-column prop="majorName" label="专业" min-width="150" />
+          <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" min-width="150" />
+          <el-table-column prop="majorName" :label="t('businessLabels.major')" min-width="150" />
           <template #empty><el-empty description="没有可代选的在籍学生" /></template>
         </el-table>
         <el-pagination
@@ -1527,7 +1529,7 @@ onMounted(async () => {
       <template #footer>
         <div class="proxy-dialog-footer">
           <span class="proxy-selected-count">已选择 {{ selectedStudentIds.length }} 人</span>
-          <el-button @click="proxyDialog = false">取消</el-button>
+          <el-button @click="proxyDialog = false">{{ t('businessLabels.cancel') }}</el-button>
           <el-button
             type="primary"
             :loading="proxySubmitting"
@@ -1569,13 +1571,13 @@ onMounted(async () => {
           @selection-change="onEligibleSelectionChanged"
         >
           <el-table-column type="selection" width="48" />
-          <el-table-column prop="studentNumber" label="学号" width="130" />
-          <el-table-column prop="name" label="姓名" width="90" />
-          <el-table-column label="年级" width="80">
+          <el-table-column prop="studentNumber" :label="t('businessLabels.studentNumber')" width="130" />
+          <el-table-column prop="name" :label="t('businessLabels.name')" width="90" />
+          <el-table-column :label="t('businessLabels.grade')" width="80">
             <template #default="{ row }">{{ row.grade }} 级</template>
           </el-table-column>
-          <el-table-column prop="className" label="行政班" min-width="150" />
-          <el-table-column prop="collegeName" label="学院" min-width="120" />
+          <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" min-width="150" />
+          <el-table-column prop="collegeName" :label="t('businessLabels.college')" min-width="120" />
           <template #empty><el-empty description="没有可强制选课的在籍学生" /></template>
         </el-table>
         <el-pagination
@@ -1591,7 +1593,7 @@ onMounted(async () => {
       <template #footer>
         <div class="proxy-dialog-footer">
           <span class="proxy-selected-count">已选择 {{ selectedStudentIds.length }} 人</span>
-          <el-button @click="forceDialog = false">取消</el-button>
+          <el-button @click="forceDialog = false">{{ t('businessLabels.cancel') }}</el-button>
           <el-button
             type="danger"
             :loading="forceSubmitting"

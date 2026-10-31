@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Check, Download, EditPen, Refresh, Search } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
@@ -214,7 +216,7 @@ onMounted(async () => {
       <div><span class="section-kicker">ACADEMIC WARNING</span><h2>{{ isStudent ? '我的预警' : '学业预警' }}</h2><p>{{ isWarningManager ? '配置预警规则，执行检测，查看预警记录。' : isCounselor ? '查看所管学生的学业预警情况。' : '查看并确认您的学业预警通知。' }}</p></div>
       <div style="display:flex;gap:8px;align-items:center">
         <el-select v-model="termId" clearable @change="load(true)" style="width:240px"><el-option v-for="t in terms" :key="t.id" :label="academicTermLabel(t)" :value="t.id" :class="academicTermOptionClass(t)" /></el-select>
-        <el-button :icon="Refresh" @click="() => load()">刷新</el-button>
+        <el-button :icon="Refresh" @click="() => load()">{{ t('businessLabels.refresh') }}</el-button>
       </div>
     </section>
 
@@ -228,7 +230,7 @@ onMounted(async () => {
         </div>
       </div>
       <el-table :data="ruleRows" size="small">
-        <el-table-column label="类型" width="100"><template #default="{row}"><b>{{ row.name }}</b></template></el-table-column>
+        <el-table-column :label="t('businessLabels.type')" width="100"><template #default="{row}"><b>{{ row.name }}</b></template></el-table-column>
         <el-table-column label="阈值" width="160">
           <template #default="{row}">
             <el-input-number v-model="row.threshold" :min="1" :max="row.type===4?20:row.type===3?50:10" :precision="row.type===2?1:0" size="small" />
@@ -237,7 +239,7 @@ onMounted(async () => {
         </el-table-column>
         <el-table-column label="开关" width="200">
           <template #default="{row}">
-            <el-switch v-model="row.isEnabled" size="small" active-text="启用" style="margin-right:12px" />
+            <el-switch v-model="row.isEnabled" size="small" :active-text="t('businessLabels.enabled')" style="margin-right:12px" />
           </template>
         </el-table-column>
         <el-table-column label="通知" width="180">
@@ -264,7 +266,7 @@ onMounted(async () => {
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="说明"><template #default="{row}"><el-input v-model="row.description" size="small" placeholder="可选" maxlength="300" /></template></el-table-column>
+        <el-table-column :label="t('businessLabels.description')"><template #default="{row}"><el-input v-model="row.description" size="small" :placeholder="t('businessLabels.optional')" maxlength="300" /></template></el-table-column>
       </el-table>
     </section>
 
@@ -272,26 +274,26 @@ onMounted(async () => {
     <section v-if="isWarningManager || isCounselor" v-loading="loading" class="warn-records">
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
         <h3 style="margin:0">预警记录</h3>
-        <el-select v-model="filterType" clearable placeholder="全部类型" @change="load(true)" style="width:140px"><el-option v-for="(v,k) in typeLabels" :key="k" :label="v" :value="Number(k)" /></el-select>
+        <el-select v-model="filterType" clearable :placeholder="t('businessLabels.allTypes')" @change="load(true)" style="width:140px"><el-option v-for="(v,k) in typeLabels" :key="k" :label="v" :value="Number(k)" /></el-select>
         <el-input v-model="recordKeyword" clearable placeholder="姓名 / 学号" :prefix-icon="Search" style="width:180px" @keyup.enter="load(true)" @clear="load(true)" />
-        <el-select v-model="recordGrade" clearable placeholder="全部年级" style="width:120px" @change="load(true)"><el-option v-for="item in recordFilterOptions.grades" :key="item" :label="`${item}级`" :value="item" /></el-select>
-        <el-select v-model="recordCollegeId" clearable filterable placeholder="全部学院" style="width:160px" @change="onRecordCollegeChange"><el-option v-for="item in recordFilterOptions.colleges" :key="item.id" :label="item.name" :value="item.id" /></el-select>
-        <el-select v-model="recordMajorId" clearable filterable placeholder="全部专业" style="width:160px" @change="onRecordMajorChange"><el-option v-for="item in recordMajors" :key="item.id" :label="item.name" :value="item.id" /></el-select>
-        <el-select v-model="recordClassId" clearable filterable placeholder="全部行政班" style="width:160px" @change="load(true)"><el-option v-for="item in recordClasses" :key="item.id" :label="item.name" :value="item.id" /></el-select>
-        <el-button type="primary" :icon="Search" @click="load(true)">查询</el-button>
-        <el-button :icon="Download" @click="exportRecords">导出当前筛选</el-button>
+        <el-select v-model="recordGrade" clearable :placeholder="t('businessLabels.allGrades')" style="width:120px" @change="load(true)"><el-option v-for="item in recordFilterOptions.grades" :key="item" :label="`${item}级`" :value="item" /></el-select>
+        <el-select v-model="recordCollegeId" clearable filterable :placeholder="t('businessLabels.allColleges')" style="width:160px" @change="onRecordCollegeChange"><el-option v-for="item in recordFilterOptions.colleges" :key="item.id" :label="item.name" :value="item.id" /></el-select>
+        <el-select v-model="recordMajorId" clearable filterable :placeholder="t('businessLabels.allMajors')" style="width:160px" @change="onRecordMajorChange"><el-option v-for="item in recordMajors" :key="item.id" :label="item.name" :value="item.id" /></el-select>
+        <el-select v-model="recordClassId" clearable filterable :placeholder="t('businessLabels.allClasses')" style="width:160px" @change="load(true)"><el-option v-for="item in recordClasses" :key="item.id" :label="item.name" :value="item.id" /></el-select>
+        <el-button type="primary" :icon="Search" @click="load(true)">{{ t('businessLabels.search') }}</el-button>
+        <el-button :icon="Download" @click="exportRecords">{{ t('businessLabels.exportFiltered') }}</el-button>
       </div>
       <el-table :data="records" size="small" v-if="records.length">
         <el-table-column label="学生" min-width="150"><template #default="{row}"><b>{{ row.studentName }}</b><span style="font-size:11px;color:var(--muted);margin-left:6px">{{ row.studentNumber }}</span></template></el-table-column>
         <el-table-column label="组织信息" min-width="210"><template #default="{row}"><span>{{ row.className }}</span><p style="margin:0;font-size:11px;color:var(--muted)">{{ row.grade }}级 · {{ row.collegeName }} · {{ row.majorName }}</p></template></el-table-column>
-        <el-table-column label="类型" width="100"><template #default="{row}"><el-tag size="small" :type="tagType(row.type)">{{ typeLabels[row.type] }}</el-tag></template></el-table-column>
+        <el-table-column :label="t('businessLabels.type')" width="100"><template #default="{row}"><el-tag size="small" :type="tagType(row.type)">{{ typeLabels[row.type] }}</el-tag></template></el-table-column>
         <el-table-column label="阈值/详情" min-width="200"><template #default="{row}"><span>{{ row.triggerValue }}</span><p style="margin:0;font-size:11px;color:var(--muted)">{{ row.detail }}</p></template></el-table-column>
-        <el-table-column label="状态" width="100"><template #default="{row}"><el-tag size="small" :type="row.status===1?'danger':row.status===2?'success':'info'">{{ statusLabels[row.status] }}</el-tag></template></el-table-column>
+        <el-table-column :label="t('businessLabels.status')" width="100"><template #default="{row}"><el-tag size="small" :type="row.status===1?'danger':row.status===2?'success':'info'">{{ statusLabels[row.status] }}</el-tag></template></el-table-column>
       </el-table>
       <div v-if="recordsCursors.length || recordsHasMore" class="table-pagination cursor-pager">
-        <el-button :disabled="!recordsCursors.length || loading" @click="previousRecordsPage">上一批</el-button>
+        <el-button :disabled="!recordsCursors.length || loading" @click="previousRecordsPage">{{ t('businessLabels.previous') }}</el-button>
         <span>第 {{ recordsPage }} 批</span>
-        <el-button type="primary" :disabled="!recordsHasMore || loading" @click="nextRecordsPage">下一批</el-button>
+        <el-button type="primary" :disabled="!recordsHasMore || loading" @click="nextRecordsPage">{{ t('businessLabels.next') }}</el-button>
       </div>
       <el-empty v-if="!records.length" description="暂无预警记录，请先执行检测。" />
     </section>
@@ -303,8 +305,8 @@ onMounted(async () => {
         <el-table-column label="预警类型" width="110"><template #default="{row}">{{ typeLabels[row.warningType] }}</template></el-table-column>
         <el-table-column label="跟进截止" width="120"><template #default="{row}">{{ row.followUpDueDate }}</template></el-table-column>
         <el-table-column label="复核日期" width="120"><template #default="{row}">{{ row.reviewDate || '待设置' }}</template></el-table-column>
-        <el-table-column label="状态" width="110"><template #default="{row}">{{ ['','待跟进','跟进中','待复核','已结案'][row.status] }}</template></el-table-column>
-        <el-table-column label="操作" width="110"><template #default="{row}"><el-button size="small" type="primary" :icon="EditPen" @click="openRiskCase(row)">处置</el-button></template></el-table-column>
+        <el-table-column :label="t('businessLabels.status')" width="110"><template #default="{row}">{{ ['','待跟进','跟进中','待复核','已结案'][row.status] }}</template></el-table-column>
+        <el-table-column :label="t('businessLabels.actions')" width="110"><template #default="{row}"><el-button size="small" type="primary" :icon="EditPen" @click="openRiskCase(row)">处置</el-button></template></el-table-column>
       </el-table>
       <el-pagination v-if="riskTotal > riskPageSize" v-model:current-page="riskPage" :page-size="riskPageSize" :total="riskTotal" layout="total, prev, pager, next" @current-change="load()" />
       <el-empty v-if="!riskCases.length" description="暂无需要跟进的风险任务" :image-size="70" />
@@ -317,7 +319,7 @@ onMounted(async () => {
         <div class="warn-body"><b>{{ w.detail }}</b><small>{{ new Date(w.createdAt).toLocaleString('zh-CN') }}</small></div>
         <div class="warn-status">
           <el-tag size="small" :type="w.status===1?'danger':w.status===2?'success':'info'">{{ statusLabels[w.status] }}</el-tag>
-          <el-button v-if="w.status===1" size="small" type="primary" :icon="Check" @click="acknowledge(w)">确认</el-button>
+          <el-button v-if="w.status===1" size="small" type="primary" :icon="Check" @click="acknowledge(w)">{{ t('businessLabels.confirm') }}</el-button>
         </div>
       </article>
       <el-empty v-if="!myWarnings.length" description="暂无学业预警" />
@@ -336,7 +338,7 @@ onMounted(async () => {
       <p class="risk-warning"><b>{{ selectedRiskCase.studentName }}</b>（{{ selectedRiskCase.studentNumber }}） · {{ selectedRiskCase.warningDetail }}</p>
       <el-form label-width="90px" class="risk-form"><el-form-item label="跟进状态"><el-select v-model="selectedRiskCase.status"><el-option :value="1" label="待跟进"/><el-option :value="2" label="跟进中"/><el-option :value="3" label="待复核"/><el-option :value="4" label="已结案"/></el-select></el-form-item><el-form-item label="跟进截止"><el-date-picker v-model="selectedRiskCase.followUpDueDate" type="date" value-format="YYYY-MM-DD" /></el-form-item><el-form-item label="复核日期"><el-date-picker v-model="selectedRiskCase.reviewDate" type="date" clearable value-format="YYYY-MM-DD" /></el-form-item><el-form-item><el-button type="primary" @click="saveRiskCase">保存任务</el-button></el-form-item></el-form>
       <el-divider>新增处置记录</el-divider>
-      <el-form label-width="90px"><el-form-item label="记录类别"><el-radio-group v-model="riskEntry.type"><el-radio :value="1">谈话记录</el-radio><el-radio :value="2">帮扶措施</el-radio><el-radio :value="3">复核记录</el-radio></el-radio-group></el-form-item><el-form-item label="发生时间"><el-date-picker v-model="riskEntry.occurredAt" type="datetime" clearable value-format="YYYY-MM-DDTHH:mm:ss" /></el-form-item><el-form-item label="内容"><el-input v-model="riskEntry.content" type="textarea" maxlength="2000" show-word-limit :rows="4" placeholder="记录谈话要点、帮扶措施或复核结论" /></el-form-item><el-form-item><el-button type="primary" @click="addRiskEntry">保存记录</el-button></el-form-item></el-form>
+      <el-form label-width="90px"><el-form-item label="记录类别"><el-radio-group v-model="riskEntry.type"><el-radio :value="1">谈话记录</el-radio><el-radio :value="2">帮扶措施</el-radio><el-radio :value="3">复核记录</el-radio></el-radio-group></el-form-item><el-form-item label="发生时间"><el-date-picker v-model="riskEntry.occurredAt" type="datetime" clearable value-format="YYYY-MM-DDTHH:mm:ss" /></el-form-item><el-form-item label="内容"><el-input v-model="riskEntry.content" type="textarea" maxlength="2000" show-word-limit :rows="4" placeholder="记录谈话要点、帮扶措施或复核结论" /></el-form-item><el-form-item><el-button type="primary" @click="addRiskEntry">{{ t('businessLabels.saveRecords') }}</el-button></el-form-item></el-form>
       <el-divider>处置历史</el-divider><el-timeline><el-timeline-item v-for="entry in selectedRiskCase.entries" :key="entry.id" :timestamp="new Date(entry.occurredAt).toLocaleString('zh-CN')"><b>{{ ['','谈话记录','帮扶措施','复核记录'][entry.type] }}</b> · {{ entry.recordedByName }}<p>{{ entry.content }}</p></el-timeline-item></el-timeline>
     </template>
   </el-dialog>

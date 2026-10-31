@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
 import {
   Document, Download, EditPen, Key, Plus, Search, Upload,
@@ -418,21 +420,21 @@ onMounted(load)
         <el-select v-model="roleFilter" clearable placeholder="全部角色" @change="load(true)">
           <el-option v-for="role in roles" :key="role.name" :label="role.name" :value="role.name" />
         </el-select>
-        <el-select v-model="collegeFilter" clearable placeholder="全部学院" @change="load(true)">
+        <el-select v-model="collegeFilter" clearable :placeholder="t('businessLabels.allColleges')" @change="load(true)">
           <el-option v-for="college in colleges" :key="college.id" :label="college.name" :value="college.id" />
         </el-select>
         <el-select v-model="enabledFilter" clearable placeholder="全部账号状态" @change="load(true)">
-          <el-option label="启用" :value="true" />
+          <el-option :label="t('businessLabels.enabled')" :value="true" />
           <el-option label="停用" :value="false" />
         </el-select>
         <el-select v-model="loginFilter" clearable placeholder="全部登录情况" @change="load(true)">
           <el-option label="已登录过" :value="true" />
           <el-option label="从未登录" :value="false" />
         </el-select>
-        <el-button :icon="Search" @click="load(true)">查询</el-button>
-        <el-button :icon="Document" @click="downloadTemplate">下载模板</el-button>
+        <el-button :icon="Search" @click="load(true)">{{ t('businessLabels.search') }}</el-button>
+        <el-button :icon="Document" @click="downloadTemplate">{{ t('businessLabels.downloadTemplate') }}</el-button>
         <el-button :icon="Upload" :loading="importing" @click="chooseImportFile">Excel 导入</el-button>
-        <el-button :icon="Download" @click="exportRows">导出全部</el-button>
+        <el-button :icon="Download" @click="exportRows">{{ t('businessLabels.exportAll') }}</el-button>
         <input
           ref="fileInput"
           class="visually-hidden"
@@ -447,11 +449,11 @@ onMounted(load)
         :data="users"
       >
         <el-table-column prop="userName" label="账号" min-width="130" />
-        <el-table-column prop="displayName" label="姓名" min-width="120" />
+        <el-table-column prop="displayName" :label="t('businessLabels.name')" min-width="120" />
         <el-table-column prop="staffNumber" label="工号/学号" min-width="130">
           <template #default="{ row }">{{ row.staffNumber || '—' }}</template>
         </el-table-column>
-        <el-table-column label="角色" min-width="220">
+        <el-table-column :label="t('businessLabels.role')" min-width="220">
           <template #default="{ row }">
             <el-tag v-for="role in row.roles" :key="role" class="role-tag" effect="plain">{{ roleLabel(role) }}</el-tag>
           </template>
@@ -474,10 +476,10 @@ onMounted(load)
         <el-table-column label="最后登录" min-width="170">
           <template #default="{ row }">{{ row.lastLoginAt ? new Date(row.lastLoginAt).toLocaleString() : '尚未登录' }}</template>
         </el-table-column>
-        <el-table-column label="状态" width="90">
+        <el-table-column :label="t('businessLabels.status')" width="90">
           <template #default="{ row }"><span class="table-status" :class="{ off: !row.isEnabled }">{{ row.isEnabled ? '启用' : '停用' }}</span></template>
         </el-table-column>
-        <el-table-column label="操作" width="250" fixed="right">
+        <el-table-column :label="t('businessLabels.actions')" width="250" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" :icon="EditPen" @click="openRoleEditor(row)">
               调整角色
@@ -506,7 +508,7 @@ onMounted(load)
       <el-form label-position="top" class="entity-form">
         <div class="form-grid">
           <el-form-item label="登录账号" required><el-input v-model="form.userName" /></el-form-item>
-          <el-form-item label="姓名" required><el-input v-model="form.displayName" /></el-form-item>
+          <el-form-item :label="t('businessLabels.name')" required><el-input v-model="form.displayName" /></el-form-item>
         </div>
         <div class="form-grid">
           <el-form-item label="初始密码" required><el-input v-model="form.password" type="password" show-password /></el-form-item>
@@ -517,7 +519,7 @@ onMounted(load)
             <el-option v-for="item in colleges" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
-        <el-form-item label="角色" required>
+        <el-form-item :label="t('businessLabels.role')" required>
           <el-select v-model="form.roles" multiple>
             <el-option v-for="role in roles" :key="role.name" :label="`${role.name} · ${role.description}`" :value="role.name" />
           </el-select>
@@ -556,7 +558,7 @@ onMounted(load)
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button @click="dialogVisible = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" @click="create">创建账号</el-button>
       </template>
     </el-dialog>
@@ -586,7 +588,7 @@ onMounted(load)
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="passwordDialogVisible = false">取消</el-button>
+        <el-button @click="passwordDialogVisible = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" @click="resetPassword">确认重置</el-button>
       </template>
     </el-dialog>
@@ -612,7 +614,7 @@ onMounted(load)
             </el-select>
           </el-form-item>
         </div>
-        <el-form-item label="角色" required>
+        <el-form-item :label="t('businessLabels.role')" required>
           <el-select v-model="editingRoles" multiple>
             <el-option
               v-for="role in roles"
@@ -663,7 +665,7 @@ onMounted(load)
         />
       </el-form>
       <template #footer>
-        <el-button @click="roleDialogVisible = false">取消</el-button>
+        <el-button @click="roleDialogVisible = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" :disabled="!editingRoles.length" @click="saveRoles">
           保存角色
         </el-button>

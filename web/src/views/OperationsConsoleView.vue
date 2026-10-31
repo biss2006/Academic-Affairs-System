@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
 import {
   CircleCheckFilled,
@@ -617,12 +619,12 @@ onMounted(refreshAll)
           <el-date-picker
             v-model="auditFilter.range"
             type="datetimerange"
-            start-placeholder="开始时间"
-            end-placeholder="结束时间"
+            :start-placeholder="t('businessLabels.startTime')"
+            :end-placeholder="t('businessLabels.endTime')"
             range-separator="至"
           />
-          <el-button type="primary" @click="searchAudit">查询</el-button>
-          <el-button @click="resetAudit">重置</el-button>
+          <el-button type="primary" @click="searchAudit">{{ t('businessLabels.search') }}</el-button>
+          <el-button @click="resetAudit">{{ t('businessLabels.reset') }}</el-button>
         </div>
         <el-table v-loading="auditLoading" :data="auditRows" stripe>
           <el-table-column label="时间" width="172">
@@ -631,13 +633,13 @@ onMounted(refreshAll)
           <el-table-column prop="userName" label="账号" min-width="120">
             <template #default="{ row }">{{ row.userName || '未认证' }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="96">
+          <el-table-column :label="t('businessLabels.actions')" width="96">
             <template #default="{ row }">
               <span class="method-pill">{{ row.method }}</span>
             </template>
           </el-table-column>
           <el-table-column prop="path" label="接口路径" min-width="260" show-overflow-tooltip />
-          <el-table-column label="结果" width="90">
+          <el-table-column :label="t('businessLabels.result')" width="90">
             <template #default="{ row }">
               <el-tag :type="httpStatusType(row.statusCode)" effect="plain">
                 {{ row.statusCode }}
@@ -692,11 +694,11 @@ onMounted(refreshAll)
           <el-date-picker
             v-model="jobFilter.range"
             type="datetimerange"
-            start-placeholder="开始时间"
-            end-placeholder="结束时间"
+            :start-placeholder="t('businessLabels.startTime')"
+            :end-placeholder="t('businessLabels.endTime')"
             range-separator="至"
           />
-          <el-button type="primary" @click="searchJobs">查询</el-button>
+          <el-button type="primary" @click="searchJobs">{{ t('businessLabels.search') }}</el-button>
         </div>
         <div v-loading="jobsLoading" class="job-list">
           <article v-for="job in jobRows" :key="job.id" class="job-row">
