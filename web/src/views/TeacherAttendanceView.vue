@@ -739,7 +739,7 @@ onUnmounted(() => {
     <section class="page-intro">
       <div>
         <span class="section-kicker">ATTENDANCE</span>
-        <h2>教学点名</h2>
+        <h2>{{ t('dashboard.admin.actions.attendance.label') }}</h2>
         <p>完成课堂点名，并持续查看本课程每位学生的出勤表现。</p>
       </div>
       <el-button :icon="Refresh" @click="() => loadTasks()">{{ t('businessLabels.refresh') }}</el-button>
@@ -805,7 +805,7 @@ onUnmounted(() => {
       <template v-if="activeMode === 'rollcall'">
         <main class="attendance-detail">
           <template v-if="!selectedTask">
-            <el-empty description="请选择一个教学班" />
+            <el-empty :description="t('teacherRoster.selectTask')" />
           </template>
           <template v-else>
             <header class="attendance-subhead">
@@ -827,7 +827,7 @@ onUnmounted(() => {
                 <el-option :label="t('businessLabels.draft')" value="Draft" />
                 <el-option label="已提交" value="Submitted" />
               </el-select>
-              <el-select v-model="sheetMethod" clearable placeholder="全部方式" @change="loadSheets(true)">
+              <el-select v-model="sheetMethod" clearable :placeholder="t('otherExams.allMetrics')" @change="loadSheets(true)">
                 <el-option label="教师点名" value="Manual" />
                 <el-option label="扫码签到" value="QrCode" />
                 <el-option label="定位签到" value="Location" />
@@ -925,7 +925,7 @@ onUnmounted(() => {
                 accept=".xlsx"
                 @change="handleImport"
               />
-              <el-button size="small" :icon="Download" @click="exportSheet">导出 Excel</el-button>
+              <el-button size="small" :icon="Download" @click="exportSheet">{{ t('teacherRoster.export') }}</el-button>
               <el-button
                 v-if="sheetDetail.canEdit"
                 type="primary"
@@ -985,7 +985,7 @@ onUnmounted(() => {
               <template #default="{ row }">
                 <span>{{ row.name }}</span>
                 <el-tag v-if="row.isExempt" size="small" type="success" class="student-flag">免修</el-tag>
-                <el-tag v-if="row.isDeferred" size="small" type="warning" class="student-flag">缓考</el-tag>
+                <el-tag v-if="row.isDeferred" size="small" type="warning" class="student-flag">{{ t('studentCurriculum.examStatuses.Deferred') }}</el-tag>
               </template>
             </el-table-column>
             <el-table-column :label="t('businessLabels.attendance')" width="110">

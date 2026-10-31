@@ -936,7 +936,7 @@ onBeforeUnmount(() => {
     <section class="page-intro">
       <div>
         <span class="section-kicker">TIMETABLE BOARD</span>
-        <h2>排课与课表</h2>
+        <h2>{{ t('dashboard.admin.actions.schedules.label') }}</h2>
         <p>用作息时间和课程约束驱动教师、班级、场地自动分配，生成后仍可逐项微调。</p>
       </div>
       <div class="page-actions">
@@ -1162,7 +1162,7 @@ onBeforeUnmount(() => {
 
     <el-dialog v-model="entryDialog" :title="editingEntryId ? '调整排课' : '添加排课'" width="680px">
       <el-form label-position="top">
-        <el-form-item label="教学任务" required>
+        <el-form-item :label="t('dashboard.teacher.teachingTasks')" required>
           <el-select v-model="entryForm.teachingTaskId" filterable @change="changeEntryTask">
             <el-option v-for="item in tasks" :key="item.id" :label="`${item.taskNumber} · ${item.name}`" :value="item.id" />
           </el-select>
@@ -1205,8 +1205,8 @@ onBeforeUnmount(() => {
           </el-select>
         </el-form-item>
         <div class="form-grid three">
-          <el-form-item label="星期"><el-select v-model="entryForm.dayOfWeek"><el-option v-for="day in entryWeekdays" :key="day.value" :label="day.label" :value="day.value" /></el-select></el-form-item>
-          <el-form-item label="开始节次">
+          <el-form-item :label="t('freeClassrooms.weekday')"><el-select v-model="entryForm.dayOfWeek"><el-option v-for="day in entryWeekdays" :key="day.value" :label="day.label" :value="day.value" /></el-select></el-form-item>
+          <el-form-item :label="t('freeClassrooms.startPeriod')">
             <el-select v-model="entryForm.startPeriod">
               <el-option
                 v-for="period in periods"
@@ -1216,7 +1216,7 @@ onBeforeUnmount(() => {
               />
             </el-select>
           </el-form-item>
-          <el-form-item label="连续节数"><el-input-number v-model="entryForm.periodCount" :min="1" :max="6" /></el-form-item>
+          <el-form-item :label="t('freeClassrooms.periodCount')"><el-input-number v-model="entryForm.periodCount" :min="1" :max="6" /></el-form-item>
         </div>
         <div class="form-grid three">
           <el-form-item label="开始周"><el-input-number v-model="entryForm.startWeek" :min="1" :max="30" /></el-form-item>
@@ -1246,7 +1246,7 @@ onBeforeUnmount(() => {
             <el-table-column label="节次" width="100">
               <template #default="{ row }"><el-input-number v-model="row.periodNumber" :min="1" :max="30" controls-position="right" /></template>
             </el-table-column>
-            <el-table-column label="名称" min-width="130">
+            <el-table-column :label="t('baseData.name')" min-width="130">
               <template #default="{ row }"><el-input v-model="row.name" /></template>
             </el-table-column>
             <el-table-column label="上课" width="130">

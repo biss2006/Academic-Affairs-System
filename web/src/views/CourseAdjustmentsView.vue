@@ -334,7 +334,7 @@ function showSub(type: string) { return type === 'Substitute' }
         <p>教师提交调课、停课、补课、代课申请，学院审核后生效并通知相关人员。</p>
       </div>
       <div style="display:flex;gap:8px;align-items:center">
-        <el-button v-if="isTeacher" type="primary" :icon="Plus" @click="openCreate">提交申请</el-button>
+        <el-button v-if="isTeacher" type="primary" :icon="Plus" @click="openCreate">{{ t('statusChanges.submit') }}</el-button>
         <el-button :icon="Refresh" @click="() => load()">{{ t('businessLabels.refresh') }}</el-button>
       </div>
     </section>
@@ -442,7 +442,7 @@ function showSub(type: string) { return type === 'Substitute' }
       <el-form label-position="top" class="adjustment-form">
         <section class="adjustment-step">
           <header><b>1</b><div><h3>选择业务类型</h3><p>每次申请只处理一个具体课次。</p></div></header>
-          <el-form-item label="申请类型" required>
+          <el-form-item :label="t('statusChanges.type')" required>
             <el-segmented v-model="form.type" :options="[
               { label: '调课', value: 'Reschedule' },
               { label: '停课', value: 'Cancel' },
@@ -531,7 +531,7 @@ function showSub(type: string) { return type === 'Substitute' }
       </el-form>
       <template #footer>
         <el-button @click="dialog = false">{{ t('businessLabels.cancel') }}</el-button>
-        <el-button type="primary" @click="submit">提交申请</el-button>
+        <el-button type="primary" @click="submit">{{ t('statusChanges.submit') }}</el-button>
       </template>
     </el-dialog>
 

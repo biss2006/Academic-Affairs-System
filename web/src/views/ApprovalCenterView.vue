@@ -365,7 +365,7 @@ onMounted(() => {
     <section class="page-intro">
       <div>
         <span class="section-kicker">APPROVAL CENTER</span>
-        <h2>审批工作台</h2>
+        <h2>{{ t('dashboard.admin.actions.approvals.label') }}</h2>
         <p>{{ isStudent ? '从实际修读课程发起申请，查看审核进度与处理结果。' : isTeacher ? '从一个入口发起教学申请，集中追踪处理进度。' : '集中处理全部教务申请与审核任务。' }}</p>
       </div>
       <el-button :icon="Refresh" @click="load">{{ t('businessLabels.refresh') }}</el-button>
@@ -596,7 +596,7 @@ onMounted(() => {
             </section>
             <div class="flow-arrow">→</div>
             <section class="substitution-column">
-              <header><span>2</span><div><b>替代课程</b><small>已发布且成绩及格</small></div></header>
+              <header><span>2</span><div><b>{{ t('equivalency.substitute') }}</b><small>已发布且成绩及格</small></div></header>
               <el-input v-model="substituteKeyword" :prefix-icon="Search" clearable placeholder="搜索课程" />
               <div v-if="filteredSubstituteCourses.length" class="mini-course-list">
                 <button
@@ -652,16 +652,16 @@ onMounted(() => {
             {{ selectedSubstitute?.courseName ?? '请选择替代课程' }} → {{ selectedOriginal?.courseName ?? '请选择被替代课程' }}
           </span>
           <el-button @click="dialog = false">{{ t('businessLabels.cancel') }}</el-button>
-          <el-button type="primary" :loading="submitting" @click="submitForm">提交申请</el-button>
+          <el-button type="primary" :loading="submitting" @click="submitForm">{{ t('statusChanges.submit') }}</el-button>
         </div>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="rejectDialog" title="驳回申请" width="min(460px, calc(100vw - 24px))">
+    <el-dialog v-model="rejectDialog" :title="t('statusChanges.rejectTitle')" width="min(460px, calc(100vw - 24px))">
       <el-input v-model="rejectComment" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="请填写驳回原因" />
       <template #footer>
         <el-button @click="rejectDialog = false">{{ t('businessLabels.cancel') }}</el-button>
-        <el-button type="danger" @click="rejectSubmit">确认驳回</el-button>
+        <el-button type="danger" @click="rejectSubmit">{{ t('statusChanges.confirmReject') }}</el-button>
       </template>
     </el-dialog>
   </div>

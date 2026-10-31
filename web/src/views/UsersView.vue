@@ -366,7 +366,7 @@ onMounted(load)
     <section class="page-intro">
       <div>
         <span class="section-kicker">IDENTITY & ACCESS</span>
-        <h2>用户与权限</h2>
+        <h2>{{ t('dataQuality.modules.identity') }}</h2>
         <p>统一查看角色能力、有效数据范围和高风险权限；所有授权仍由后端强制执行。</p>
       </div>
       <el-button type="primary" :icon="Plus" @click="openCreate">创建账号</el-button>
@@ -417,7 +417,7 @@ onMounted(load)
           @clear="load(true)"
           @keyup.enter="load(true)"
         />
-        <el-select v-model="roleFilter" clearable placeholder="全部角色" @change="load(true)">
+        <el-select v-model="roleFilter" clearable :placeholder="t('calendar.allRoles')" @change="load(true)">
           <el-option v-for="role in roles" :key="role.name" :label="role.name" :value="role.name" />
         </el-select>
         <el-select v-model="collegeFilter" clearable :placeholder="t('businessLabels.allColleges')" @change="load(true)">
@@ -433,7 +433,7 @@ onMounted(load)
         </el-select>
         <el-button :icon="Search" @click="load(true)">{{ t('businessLabels.search') }}</el-button>
         <el-button :icon="Document" @click="downloadTemplate">{{ t('businessLabels.downloadTemplate') }}</el-button>
-        <el-button :icon="Upload" :loading="importing" @click="chooseImportFile">Excel 导入</el-button>
+        <el-button :icon="Upload" :loading="importing" @click="chooseImportFile">{{ t('courses.excelImport') }}</el-button>
         <el-button :icon="Download" @click="exportRows">{{ t('businessLabels.exportAll') }}</el-button>
         <input
           ref="fileInput"
@@ -448,7 +448,7 @@ onMounted(load)
         v-loading="loading"
         :data="users"
       >
-        <el-table-column prop="userName" label="账号" min-width="130" />
+        <el-table-column prop="userName" :label="t('auth.login.username')" min-width="130" />
         <el-table-column prop="displayName" :label="t('businessLabels.name')" min-width="120" />
         <el-table-column prop="staffNumber" label="工号/学号" min-width="130">
           <template #default="{ row }">{{ row.staffNumber || '—' }}</template>
@@ -507,7 +507,7 @@ onMounted(load)
     <el-dialog v-model="dialogVisible" title="创建账号" width="540px">
       <el-form label-position="top" class="entity-form">
         <div class="form-grid">
-          <el-form-item label="登录账号" required><el-input v-model="form.userName" /></el-form-item>
+          <el-form-item :label="t('auth.account.username')" required><el-input v-model="form.userName" /></el-form-item>
           <el-form-item :label="t('businessLabels.name')" required><el-input v-model="form.displayName" /></el-form-item>
         </div>
         <div class="form-grid">

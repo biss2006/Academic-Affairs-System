@@ -380,7 +380,7 @@ onMounted(async () => {
     <section class="page-intro">
       <div>
         <span class="section-kicker">REPORTS</span>
-        <h2>统计报表</h2>
+        <h2>{{ t('dashboard.admin.actions.statistics.label') }}</h2>
         <p>学生、课程、成绩、教师工作量与教室利用率的数据汇总与可视化分析。</p>
       </div>
       <div class="page-actions">
@@ -418,7 +418,7 @@ onMounted(async () => {
             <el-collapse-item title="明细数据">
               <el-table :data="studentStats.byCollege ?? []" size="small" max-height="300">
                 <el-table-column prop="collegeName" :label="t('businessLabels.college')" />
-                <el-table-column prop="count" label="学生数" sortable />
+                <el-table-column prop="count" :label="t('eventAnalytics.students')" sortable />
               </el-table>
             </el-collapse-item>
           </el-collapse>
@@ -435,11 +435,11 @@ onMounted(async () => {
             <el-select v-model="courseFilter.categoryId" clearable placeholder="课程类别">
               <el-option v-for="cat in courseCategories" :key="cat.id" :label="cat.name" :value="cat.id" />
             </el-select>
-            <el-select v-model="courseFilter.nature" clearable placeholder="课程性质">
-              <el-option label="通识必修" value="GeneralRequired" />
-              <el-option label="专业必修" value="MajorRequired" />
-              <el-option label="专业选修" value="MajorElective" />
-              <el-option label="通识选修" value="GeneralElective" />
+            <el-select v-model="courseFilter.nature" clearable :placeholder="t('courses.courseNature')">
+              <el-option :label="t('courses.generalRequired')" value="GeneralRequired" />
+              <el-option :label="t('courses.majorRequired')" value="MajorRequired" />
+              <el-option :label="t('courses.majorElective')" value="MajorElective" />
+              <el-option :label="t('courses.generalElective')" value="GeneralElective" />
               <el-option label="实践环节" value="Practice" />
             </el-select>
             <el-button type="primary" :icon="Search" @click="loadCourseStats">{{ t('businessLabels.search') }}</el-button>
@@ -455,7 +455,7 @@ onMounted(async () => {
             <el-collapse-item title="明细数据">
               <el-table :data="courseStats.byCollege ?? []" size="small" max-height="300">
                 <el-table-column prop="collegeName" :label="t('businessLabels.college')" />
-                <el-table-column prop="count" label="课程数" sortable />
+                <el-table-column prop="count" :label="t('enrollmentManagement.courseCount')" sortable />
               </el-table>
             </el-collapse-item>
           </el-collapse>
@@ -493,10 +493,10 @@ onMounted(async () => {
             <el-collapse-item title="各学院通过率明细">
               <el-table :data="gradeStats.passRateByCollege ?? []" size="small" max-height="300">
                 <el-table-column prop="collegeName" :label="t('businessLabels.college')" />
-                <el-table-column label="通过率" sortable="custom">
+                <el-table-column :label="t('eventAnalytics.passRate')" sortable="custom">
                   <template #default="{ row }">{{ (row.passRate * 100).toFixed(1) }}%</template>
                 </el-table-column>
-                <el-table-column prop="averageScore" label="平均分" sortable />
+                <el-table-column prop="averageScore" :label="t('courseStats.average')" sortable />
                 <el-table-column prop="totalRecords" label="成绩条数" sortable />
               </el-table>
             </el-collapse-item>
@@ -529,10 +529,10 @@ onMounted(async () => {
               <el-table :data="passRateStats.byCourseTopFail ?? []" size="small" max-height="300">
                 <el-table-column prop="courseCode" :label="t('businessLabels.courseCode')" />
                 <el-table-column prop="courseName" :label="t('businessLabels.courseName')" />
-                <el-table-column label="通过率" sortable="custom">
+                <el-table-column :label="t('eventAnalytics.passRate')" sortable="custom">
                   <template #default="{ row }">{{ (row.passRate * 100).toFixed(1) }}%</template>
                 </el-table-column>
-                <el-table-column prop="total" label="学生数" sortable />
+                <el-table-column prop="total" :label="t('eventAnalytics.students')" sortable />
               </el-table>
             </el-collapse-item>
           </el-collapse>
@@ -567,8 +567,8 @@ onMounted(async () => {
                 <el-table-column prop="teacherNumber" :label="t('businessLabels.employeeNumber')" />
                 <el-table-column prop="collegeName" :label="t('businessLabels.college')" />
                 <el-table-column prop="title" :label="t('businessLabels.title')" />
-                <el-table-column prop="totalHours" label="总学时" sortable />
-                <el-table-column prop="courseCount" label="课程数" sortable />
+                <el-table-column prop="totalHours" :label="t('courses.totalHours')" sortable />
+                <el-table-column prop="courseCount" :label="t('enrollmentManagement.courseCount')" sortable />
                 <el-table-column prop="taskCount" label="教学班数" sortable />
               </el-table>
             </el-collapse-item>
@@ -580,7 +580,7 @@ onMounted(async () => {
       <el-tab-pane label="教室利用率" name="classroom-utilization">
         <section class="data-card" v-loading="classroomLoading">
           <div class="filter-bar">
-            <el-select v-model="classroomFilter.campusId" clearable placeholder="校区">
+            <el-select v-model="classroomFilter.campusId" clearable :placeholder="t('freeClassrooms.campus')">
               <el-option v-for="c in classroomCampuses" :key="c.id" :label="c.name" :value="c.id" />
             </el-select>
             <el-select v-model="classroomFilter.buildingId" clearable :placeholder="t('businessLabels.building')">

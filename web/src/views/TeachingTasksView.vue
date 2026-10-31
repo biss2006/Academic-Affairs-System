@@ -614,7 +614,7 @@ onMounted(async () => {
     <section class="page-intro">
       <div>
         <span class="section-kicker">TEACHING COMMISSION</span>
-        <h2>教学任务</h2>
+        <h2>{{ t('dashboard.teacher.teachingTasks') }}</h2>
         <p>将学期、课程、授课教师和行政班组合为可排课、可选课的教学班。</p>
       </div>
       <div class="page-actions">
@@ -634,7 +634,7 @@ onMounted(async () => {
         <el-select v-model="query.academicTermId" clearable :placeholder="t('businessLabels.allTerms')">
           <el-option v-for="item in terms" :key="item.id" :label="academicTermLabel(item)" :value="item.id" :class="academicTermOptionClass(item)" />
         </el-select>
-        <el-select v-model="query.collegeId" clearable placeholder="全部开课学院">
+        <el-select v-model="query.collegeId" clearable :placeholder="t('courses.allColleges')">
           <el-option v-for="item in courseColleges" :key="item.id" :label="item.name" :value="item.id" />
         </el-select>
         <el-select v-model="query.status" clearable :placeholder="t('businessLabels.allStatus')">
@@ -726,11 +726,11 @@ onMounted(async () => {
             <el-button v-if="canManageRow(row) && row.status === 'Draft'" link type="primary" @click="openEdit(row)">{{ t('businessLabels.edit') }}</el-button>
             <el-button v-if="canManageRow(row) && row.status === 'Draft'" link type="success" @click="publish(row)">{{ t('businessLabels.publish') }}</el-button>
             <el-button v-if="canManageRow(row) && row.status === 'Draft'" link type="danger" @click="remove(row)">{{ t('businessLabels.delete') }}</el-button>
-            <el-button v-if="canManageRow(row) && row.status === 'Published'" link type="warning" @click="closeTask(row)">归档</el-button>
-            <el-button v-if="canManageRow(row) && row.status === 'Closed'" link type="primary" @click="unarchive(row)">撤销归档</el-button>
+            <el-button v-if="canManageRow(row) && row.status === 'Published'" link type="warning" @click="closeTask(row)">{{ t('archive.archive') }}</el-button>
+            <el-button v-if="canManageRow(row) && row.status === 'Closed'" link type="primary" @click="unarchive(row)">{{ t('baseData.unarchive') }}</el-button>
             <el-button v-if="canManageRow(row) && row.status === 'Closed'" link type="danger" @click="remove(row)">{{ t('businessLabels.delete') }}</el-button>
             <span v-if="!canManageRow(row) && row.status !== 'Closed'" class="muted-action">只读</span>
-            <span v-if="!canManageRow(row) && row.status === 'Closed'" class="muted-action">已归档</span>
+            <span v-if="!canManageRow(row) && row.status === 'Closed'" class="muted-action">{{ t('appUpdates.statuses.Archived') }}</span>
           </template>
         </el-table-column>
         <template #empty><el-empty description="没有符合条件的教学任务" /></template>
@@ -767,7 +767,7 @@ onMounted(async () => {
             <el-select v-model="manualCourseFilters.collegeId" clearable placeholder="全部开课单位">
               <el-option v-for="item in courseColleges" :key="item.id" :label="item.name" :value="item.id" />
             </el-select>
-            <el-select v-model="manualCourseFilters.nature" clearable placeholder="全部课程性质">
+            <el-select v-model="manualCourseFilters.nature" clearable :placeholder="t('courses.allNatures')">
               <el-option v-for="(label, value) in courseNatureLabels" :key="value" :label="label" :value="value" />
             </el-select>
           </div>

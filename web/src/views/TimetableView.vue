@@ -871,7 +871,7 @@ onMounted(async () => {
         <el-select v-model="majorId" clearable :placeholder="t('businessLabels.allMajors')" @change="onMajorChanged">
           <el-option v-for="item in filteredMajors" :key="item.id" :label="item.name" :value="item.id" />
         </el-select>
-        <el-select v-model="classId" filterable placeholder="选择行政班">
+        <el-select v-model="classId" filterable :placeholder="t('auth.activation.selectClass')">
           <el-option
             v-for="item in filteredClasses"
             :key="item.id"
@@ -894,13 +894,13 @@ onMounted(async () => {
         </el-select>
       </div>
       <div v-else class="hierarchy-filters compact">
-        <el-select v-model="campusId" clearable placeholder="全部校区" @change="onCampusChanged">
+        <el-select v-model="campusId" clearable :placeholder="t('freeClassrooms.allCampuses')" @change="onCampusChanged">
           <el-option v-for="item in campuses" :key="item.id" :label="item.name" :value="item.id" />
         </el-select>
         <el-select v-model="buildingId" clearable placeholder="全部教学楼" @change="onBuildingChanged">
           <el-option v-for="item in filteredBuildings" :key="item.id" :label="item.name" :value="item.id" />
         </el-select>
-        <el-select v-model="classroomId" filterable placeholder="选择教室">
+        <el-select v-model="classroomId" filterable :placeholder="t('repairManagement.selectClassroom')">
           <el-option
             v-for="item in filteredClassrooms"
             :key="item.id"
@@ -1006,7 +1006,7 @@ onMounted(async () => {
           <el-button v-if="isMine" :icon="Calendar" @click="openCalendarSubscription">
             订阅日历
           </el-button>
-          <el-button :icon="Download" @click="exportExcel">导出 Excel</el-button>
+          <el-button :icon="Download" @click="exportExcel">{{ t('teacherRoster.export') }}</el-button>
           <el-button :icon="Document" :loading="exportingPdf" @click="exportPdf">导出 PDF</el-button>
         </div>
       </div>
@@ -1202,7 +1202,7 @@ onMounted(async () => {
       <section v-if="viewMode === 'overview' && sortedExamEntries.length" class="exam-overview">
         <header>
           <div>
-            <span>考试安排</span>
+            <span>{{ t('dashboard.student.sections.exams') }}</span>
             <strong>已发布考试安排</strong>
           </div>
           <small>共 {{ sortedExamEntries.length }} 场 · 按考试日期排序</small>

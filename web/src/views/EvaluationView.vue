@@ -311,7 +311,7 @@ onMounted(async () => {
               <el-table-column prop="taskNumber" label="教学班号" width="120" />
               <el-table-column prop="courseName" :label="t('businessLabels.course')" min-width="150" />
               <el-table-column prop="teacherNames" :label="t('businessLabels.teacher')" width="100" />
-              <el-table-column prop="collegeName" label="开课学院" width="120" />
+              <el-table-column prop="collegeName" :label="t('courses.college')" width="120" />
               <el-table-column label="总分均分" width="100" sortable="custom">
                 <template #default="{ row }">
                   <b :style="{ color: row.averageTotal >= 80 ? '#67C23A' : row.averageTotal >= 60 ? '#E6A23C' : '#F56C6C' }">

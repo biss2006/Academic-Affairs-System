@@ -660,7 +660,7 @@ onBeforeUnmount(() => {
           <el-input-number v-model="schedule.batchSize" :min="1" :max="5000" :step="50" :disabled="!schedule.isEnabled" />
           <span class="schedule-unit">个课程学期（同时刷新学业总览）</span>
         </el-form-item>
-        <el-form-item label="运行状态">
+        <el-form-item :label="t('baseData.operationalStatus')">
           <div class="schedule-status">
             <span>上次扫描：{{ schedule.lastRunAt ? new Date(schedule.lastRunAt).toLocaleString(getDisplayLocale()) : '尚未运行' }}</span>
             <span v-if="schedule.isEnabled">下次扫描：{{ schedule.nextRunAt ? new Date(schedule.nextRunAt).toLocaleString(getDisplayLocale()) : '启用后将尽快运行' }}</span>
@@ -677,7 +677,7 @@ onBeforeUnmount(() => {
       <el-select v-model="termId" clearable :placeholder="t('businessLabels.allTerms')" style="width: 240px" @change="reloadCurrent(true)">
         <el-option v-for="term in terms" :key="term.id" :label="academicTermLabel(term)" :value="term.id" />
       </el-select>
-      <el-select v-model="collegeId" clearable placeholder="全部开课学院" style="width: 190px" @change="reloadCurrent(true)">
+      <el-select v-model="collegeId" clearable :placeholder="t('courses.allColleges')" style="width: 190px" @change="reloadCurrent(true)">
         <el-option v-for="college in colleges" :key="college.id" :label="college.name" :value="college.id" />
       </el-select>
       <el-input v-model="keyword" clearable :placeholder="analysisMode === 'courses' ? '课程名称或编号' : '课程、教学班名称或编号'" :prefix-icon="Search" @keyup.enter="reloadCurrent(true)" />
@@ -727,11 +727,11 @@ onBeforeUnmount(() => {
           </header>
 
           <section class="kpi-strip">
-            <article><span>平均分</span><strong>{{ number(summary.averageScore) }}</strong><small>全体有效成绩</small></article>
+            <article><span>{{ t('courseStats.average') }}</span><strong>{{ number(summary.averageScore) }}</strong><small>全体有效成绩</small></article>
             <article><span>中位数</span><strong>{{ number(summary.medianScore) }}</strong><small>降低极端值影响</small></article>
             <article><span>标准差</span><strong>{{ number(summary.standardDeviation, 2) }}</strong><small>越大表示分数越分散</small></article>
             <article><span>最高 / 最低</span><strong>{{ number(summary.highestScore) }} / {{ number(summary.lowestScore) }}</strong><small>成绩跨度 {{ number(summary.highestScore - summary.lowestScore) }}</small></article>
-            <article><span>合格率</span><strong>{{ number(summary.passRate) }}%</strong><small>{{ summary.passedCount }} / {{ summary.studentCount }} 人</small></article>
+            <article><span>{{ t('courseStats.passRate') }}</span><strong>{{ number(summary.passRate) }}%</strong><small>{{ summary.passedCount }} / {{ summary.studentCount }} 人</small></article>
             <article><span>优秀率</span><strong>{{ number(summary.excellentRate) }}%</strong><small>{{ summary.excellentCount }} 人达到 90 分</small></article>
           </section>
 
@@ -763,8 +763,8 @@ onBeforeUnmount(() => {
               <header class="history-heading">
                 <div><span>HISTORICAL COMPARISON</span><h4>当前任课教师与全校同课程历年对比</h4></div>
                 <el-radio-group v-model="historyMetric" size="small">
-                  <el-radio-button value="average">平均分</el-radio-button>
-                  <el-radio-button value="passRate">合格率</el-radio-button>
+                  <el-radio-button value="average">{{ t('courseStats.average') }}</el-radio-button>
+                  <el-radio-button value="passRate">{{ t('courseStats.passRate') }}</el-radio-button>
                   <el-radio-button value="excellentRate">优秀率</el-radio-button>
                 </el-radio-group>
               </header>
@@ -814,8 +814,8 @@ onBeforeUnmount(() => {
             </div>
           </header>
           <section class="kpi-strip">
-            <article><span>平均分</span><strong>{{ number(courseReport.summary.averageScore) }}</strong><small>按学生数加权</small></article>
-            <article><span>合格率</span><strong>{{ number(courseReport.summary.passRate) }}%</strong><small>{{ courseReport.summary.passedCount }} / {{ courseReport.summary.studentCount }} 人</small></article>
+            <article><span>{{ t('courseStats.average') }}</span><strong>{{ number(courseReport.summary.averageScore) }}</strong><small>按学生数加权</small></article>
+            <article><span>{{ t('courseStats.passRate') }}</span><strong>{{ number(courseReport.summary.passRate) }}%</strong><small>{{ courseReport.summary.passedCount }} / {{ courseReport.summary.studentCount }} 人</small></article>
             <article><span>优秀率</span><strong>{{ number(courseReport.summary.excellentRate) }}%</strong><small>{{ courseReport.summary.excellentCount }} 人达到 90 分</small></article>
             <article><span>最高 / 最低</span><strong>{{ number(courseReport.summary.highestScore) }} / {{ number(courseReport.summary.lowestScore) }}</strong><small>成绩跨度 {{ number(courseReport.summary.highestScore - courseReport.summary.lowestScore) }}</small></article>
             <article><span>教学班数</span><strong>{{ courseReport.summary.teachingClassCount }}</strong><small>开课教学班</small></article>
@@ -825,7 +825,7 @@ onBeforeUnmount(() => {
             <article class="detail-card">
               <h4>分数段分布</h4>
               <el-table :data="courseReport.distribution" size="small" stripe>
-                <el-table-column prop="label" label="分数段" />
+                <el-table-column prop="label" :label="t('courseStats.scoreBand')" />
                 <el-table-column prop="studentCount" :label="t('businessLabels.count')" align="right" />
                 <el-table-column label="占比" align="right"><template #default="scope">{{ number(scope.row.studentCount / courseReport.summary.studentCount * 100, 1) }}%</template></el-table-column>
               </el-table>
@@ -835,8 +835,8 @@ onBeforeUnmount(() => {
               <el-table :data="courseReport.terms" size="small" stripe>
                 <el-table-column prop="termName" :label="t('businessLabels.term')" min-width="110" />
                 <el-table-column prop="studentCount" :label="t('businessLabels.count')" align="right" />
-                <el-table-column label="平均分" align="right"><template #default="scope">{{ number(scope.row.averageScore) }}</template></el-table-column>
-                <el-table-column label="合格率" align="right"><template #default="scope">{{ number(scope.row.passRate) }}%</template></el-table-column>
+                <el-table-column :label="t('courseStats.average')" align="right"><template #default="scope">{{ number(scope.row.averageScore) }}</template></el-table-column>
+                <el-table-column :label="t('courseStats.passRate')" align="right"><template #default="scope">{{ number(scope.row.passRate) }}%</template></el-table-column>
               </el-table>
             </article>
             <article class="detail-card">
@@ -844,8 +844,8 @@ onBeforeUnmount(() => {
               <el-table :data="courseReport.studentOrigins" size="small" stripe>
                 <el-table-column prop="collegeName" :label="t('businessLabels.college')" min-width="110" />
                 <el-table-column prop="studentCount" :label="t('businessLabels.count')" align="right" />
-                <el-table-column label="平均分" align="right"><template #default="scope">{{ number(scope.row.averageScore) }}</template></el-table-column>
-                <el-table-column label="合格率" align="right"><template #default="scope">{{ number(scope.row.passRate) }}%</template></el-table-column>
+                <el-table-column :label="t('courseStats.average')" align="right"><template #default="scope">{{ number(scope.row.averageScore) }}</template></el-table-column>
+                <el-table-column :label="t('courseStats.passRate')" align="right"><template #default="scope">{{ number(scope.row.passRate) }}%</template></el-table-column>
               </el-table>
             </article>
           </section>
@@ -856,10 +856,10 @@ onBeforeUnmount(() => {
               <el-table-column prop="taskNumber" label="教学班" width="115" />
               <el-table-column prop="teacherNames" label="任课教师" min-width="110" />
               <el-table-column prop="studentCount" :label="t('businessLabels.count')" align="right" width="70" />
-              <el-table-column label="平均分" align="right" width="85"><template #default="scope">{{ number(scope.row.averageScore) }}</template></el-table-column>
+              <el-table-column :label="t('courseStats.average')" align="right" width="85"><template #default="scope">{{ number(scope.row.averageScore) }}</template></el-table-column>
               <el-table-column label="中位数" align="right" width="85"><template #default="scope">{{ number(scope.row.medianScore) }}</template></el-table-column>
               <el-table-column label="标准差" align="right" width="85"><template #default="scope">{{ number(scope.row.standardDeviation, 2) }}</template></el-table-column>
-              <el-table-column label="合格率" align="right" width="85"><template #default="scope">{{ number(scope.row.passRate) }}%</template></el-table-column>
+              <el-table-column :label="t('courseStats.passRate')" align="right" width="85"><template #default="scope">{{ number(scope.row.passRate) }}%</template></el-table-column>
               <el-table-column label="优秀率" align="right" width="85"><template #default="scope">{{ number(scope.row.excellentRate) }}%</template></el-table-column>
             </el-table>
           </section>
@@ -878,13 +878,13 @@ onBeforeUnmount(() => {
       </header>
       <el-input v-model="commentContent" type="textarea" :rows="3" maxlength="1000" show-word-limit placeholder="分享对成绩趋势、教学改进或统计口径的看法" />
       <div class="comment-compose-actions">
-        <el-checkbox v-model="commentAnonymous">匿名发布</el-checkbox>
-        <el-button type="primary" :loading="commentSubmitting" @click="submitComment">发布评论</el-button>
+        <el-checkbox v-model="commentAnonymous">{{ t('discussion.anonymousPublish') }}</el-checkbox>
+        <el-button type="primary" :loading="commentSubmitting" @click="submitComment">{{ t('discussion.publish') }}</el-button>
       </div>
-      <el-empty v-if="!commentsLoading && !comments.length" :image-size="64" description="还没有评论，来说说你的看法吧" />
+      <el-empty v-if="!commentsLoading && !comments.length" :image-size="64" :description="t('discussion.empty')" />
       <ol v-else class="comment-list">
         <li v-for="comment in comments" :key="comment.id">
-          <div class="comment-meta"><strong>{{ comment.authorName || '未命名用户' }}</strong><span v-if="comment.isAnonymous">匿名</span><time>{{ new Date(comment.createdAt).toLocaleString(getDisplayLocale()) }}</time></div>
+          <div class="comment-meta"><strong>{{ comment.authorName || '未命名用户' }}</strong><span v-if="comment.isAnonymous">{{ t('discussion.anonymous') }}</span><time>{{ new Date(comment.createdAt).toLocaleString(getDisplayLocale()) }}</time></div>
           <p>{{ comment.content }}</p>
           <div class="comment-actions">
             <el-button text size="small" :type="comment.hasLiked ? 'primary' : 'default'" @click="toggleReaction(comment, 'Like')">赞 {{ comment.likeCount }}</el-button>
@@ -894,14 +894,14 @@ onBeforeUnmount(() => {
             <el-button v-if="comment.canDelete" text type="danger" size="small" :icon="Delete" @click="deleteComment(comment)">{{ t('businessLabels.delete') }}</el-button>
           </div>
           <div v-if="replyOpen[comment.id]" class="reply-panel" v-loading="replyLoading[comment.id]">
-            <ol v-if="comment.replies?.length" class="reply-list"><li v-for="reply in comment.replies" :key="reply.id"><div class="comment-meta"><strong>{{ reply.authorName }}</strong><span v-if="reply.isAnonymous">匿名</span><time>{{ new Date(reply.createdAt).toLocaleString(getDisplayLocale()) }}</time></div><p>{{ reply.content }}</p><el-button v-if="reply.canDelete" text type="danger" size="small" @click="deleteComment(reply)">{{ t('businessLabels.delete') }}</el-button></li></ol>
-            <el-button v-if="comment.repliesHasMore" text size="small" :loading="replyLoading[comment.id]" @click="loadReplies(comment)">加载更多回复</el-button>
-            <el-input v-model="replyDrafts[comment.id]" type="textarea" :rows="2" maxlength="1000" show-word-limit placeholder="回复这条评论" />
-            <div class="reply-compose"><el-checkbox v-model="replyAnonymous[comment.id]">匿名回复</el-checkbox><el-button type="primary" size="small" @click="submitReply(comment)">回复</el-button></div>
+            <ol v-if="comment.replies?.length" class="reply-list"><li v-for="reply in comment.replies" :key="reply.id"><div class="comment-meta"><strong>{{ reply.authorName }}</strong><span v-if="reply.isAnonymous">{{ t('discussion.anonymous') }}</span><time>{{ new Date(reply.createdAt).toLocaleString(getDisplayLocale()) }}</time></div><p>{{ reply.content }}</p><el-button v-if="reply.canDelete" text type="danger" size="small" @click="deleteComment(reply)">{{ t('businessLabels.delete') }}</el-button></li></ol>
+            <el-button v-if="comment.repliesHasMore" text size="small" :loading="replyLoading[comment.id]" @click="loadReplies(comment)">{{ t('discussion.loadMoreReplies') }}</el-button>
+            <el-input v-model="replyDrafts[comment.id]" type="textarea" :rows="2" maxlength="1000" show-word-limit :placeholder="t('discussion.replyPlaceholder')" />
+            <div class="reply-compose"><el-checkbox v-model="replyAnonymous[comment.id]">{{ t('discussion.anonymousReply') }}</el-checkbox><el-button type="primary" size="small" @click="submitReply(comment)">{{ t('discussion.reply') }}</el-button></div>
           </div>
         </li>
       </ol>
-      <div v-if="commentsHasMore" class="comment-load-more"><el-button :loading="commentsLoading" @click="loadComments()">加载更多评论</el-button></div>
+      <div v-if="commentsHasMore" class="comment-load-more"><el-button :loading="commentsLoading" @click="loadComments()">{{ t('discussion.loadMoreComments') }}</el-button></div>
     </section>
   </div>
 </template>

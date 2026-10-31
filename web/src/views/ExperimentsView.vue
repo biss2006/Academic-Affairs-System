@@ -869,7 +869,7 @@ onMounted(async () => {
         />
       </el-select>
       <template v-if="!isStudent">
-        <el-select v-model="offeringCollegeId" clearable filterable placeholder="开课学院" @change="searchTaskOptions">
+        <el-select v-model="offeringCollegeId" clearable filterable :placeholder="t('courses.college')" @change="searchTaskOptions">
           <el-option v-for="college in options.colleges" :key="college.collegeId" :label="college.collegeName" :value="college.collegeId" />
         </el-select>
         <el-input v-model="courseKeyword" clearable placeholder="课程名称或编码" @keyup.enter="searchTaskOptions" @clear="searchTaskOptions" />
@@ -883,7 +883,7 @@ onMounted(async () => {
         <el-select v-model="statusFilter" clearable :placeholder="t('businessLabels.allStatus')" @change="load">
           <el-option :label="t('businessLabels.draft')" value="Draft" />
           <el-option label="进行中" value="Published" />
-          <el-option label="已关闭" value="Closed" />
+          <el-option :label="t('graduationClearance.closed')" value="Closed" />
         </el-select>
       </template>
       <span class="result-note">{{ isStudent ? `共 ${projectGroups.length} 门课程、${total} 个实验项目` : `共 ${total} 个教学班课程` }}</span>
@@ -1045,7 +1045,7 @@ onMounted(async () => {
                           <span>{{ session.campusName }} · {{ session.buildingName }} {{ session.classroomName }} · 指导：{{ session.instructorNames?.join('、') || '待指定' }}</span>
                         </div>
                         <el-tag :type="sessionTagType(session)" size="small" effect="plain">余 {{ session.remainingCount }} / {{ session.capacity }}</el-tag>
-                        <el-button v-if="row.myBooking?.experimentSessionId === session.id" size="small" type="success" :icon="Check" disabled>已预约</el-button>
+                        <el-button v-if="row.myBooking?.experimentSessionId === session.id" size="small" type="success" :icon="Check" disabled>{{ t('venueDisplay.reserved') }}</el-button>
                         <el-button v-else size="small" type="primary" plain :disabled="row.status !== 'Published' || row.teachingTaskStatus !== 'Published' || !!row.myBooking || session.remainingCount <= 0" @click="book(row, session)">预约</el-button>
                       </div>
                       <el-empty v-if="!row.sessions.length" :image-size="42" description="暂无有效实验场次" />
@@ -1084,7 +1084,7 @@ onMounted(async () => {
                         <small>{{ session.campusName }} · {{ session.buildingName }} {{ session.classroomName }}</small>
                       </div>
                       <el-tag :type="sessionTagType(session)" size="small" effect="plain">余 {{ session.remainingCount }} / {{ session.capacity }}</el-tag>
-                      <el-button v-if="row.myBooking?.experimentSessionId === session.id" size="small" type="success" disabled>已预约</el-button>
+                      <el-button v-if="row.myBooking?.experimentSessionId === session.id" size="small" type="success" disabled>{{ t('venueDisplay.reserved') }}</el-button>
                       <el-button v-else size="small" type="primary" plain :disabled="row.status !== 'Published' || row.teachingTaskStatus !== 'Published' || !!row.myBooking || session.remainingCount <= 0" @click="book(row, session)">预约</el-button>
                     </article>
                   </div>
@@ -1170,7 +1170,7 @@ onMounted(async () => {
               @change="onTaskChange"
             >
               <div class="task-option-filters">
-                <el-select v-model="offeringCollegeId" clearable filterable placeholder="开课学院" @change="searchTaskOptions">
+                <el-select v-model="offeringCollegeId" clearable filterable :placeholder="t('courses.college')" @change="searchTaskOptions">
                   <el-option v-for="college in options.colleges" :key="college.collegeId" :label="college.collegeName" :value="college.collegeId" />
                 </el-select>
                 <el-input v-model="courseKeyword" clearable placeholder="课程名称或代码" @keyup.enter="searchTaskOptions" />
@@ -1361,7 +1361,7 @@ onMounted(async () => {
               />
             </el-select>
           </el-form-item>
-          <el-form-item label="连续节数" required>
+          <el-form-item :label="t('freeClassrooms.periodCount')" required>
             <el-input-number v-model="sessionForm.periodCount" :min="1" :max="12" />
           </el-form-item>
           <el-form-item label="场次容量" required>

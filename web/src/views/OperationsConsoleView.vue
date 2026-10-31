@@ -432,7 +432,7 @@ onMounted(refreshAll)
           :model-value="swaggerEnabled"
           :loading="swaggerBusy"
           active-text="已开放"
-          inactive-text="已关闭"
+          :inactive-text="t('graduationClearance.closed')"
           @change="updateSwaggerDocumentation"
         />
         <el-button
@@ -628,10 +628,10 @@ onMounted(refreshAll)
           <el-button @click="resetAudit">{{ t('businessLabels.reset') }}</el-button>
         </div>
         <el-table v-loading="auditLoading" :data="auditRows" stripe>
-          <el-table-column label="时间" width="172">
+          <el-table-column :label="t('appUpdates.time')" width="172">
             <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
           </el-table-column>
-          <el-table-column prop="userName" label="账号" min-width="120">
+          <el-table-column prop="userName" :label="t('auth.login.username')" min-width="120">
             <template #default="{ row }">{{ row.userName || '未认证' }}</template>
           </el-table-column>
           <el-table-column :label="t('businessLabels.actions')" width="96">

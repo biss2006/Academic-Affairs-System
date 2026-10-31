@@ -638,7 +638,7 @@ onMounted(async () => {
           v-model="collegeId"
           clearable
           filterable
-          placeholder="全部开课学院"
+          :placeholder="t('courses.allColleges')"
           @change="projectPage = 1; load()"
         >
           <el-option v-for="college in colleges" :key="college.id" :label="college.name" :value="college.id" />
@@ -785,7 +785,7 @@ onMounted(async () => {
         </header>
 
         <section class="workbench-metrics">
-          <div><span>学生数</span><b>{{ detail.recordTotal }}</b></div>
+          <div><span>{{ t('eventAnalytics.students') }}</span><b>{{ detail.recordTotal }}</b></div>
           <div><span>本页平均</span><b>{{ detailAverage }}</b></div>
           <div><span>本页通过</span><b>{{ detailPassed }}</b></div>
           <div><span>评分项</span><b>{{ detail.items.length }}</b></div>
@@ -936,7 +936,7 @@ onMounted(async () => {
           </div>
           <div>
             <el-button v-if="detail.canEdit" :icon="Download" @click="downloadTemplate">{{ t('businessLabels.downloadTemplate') }}</el-button>
-            <el-button v-if="detail.canEdit" :icon="Upload" :loading="saving" @click="chooseImportFile">Excel 导入</el-button>
+            <el-button v-if="detail.canEdit" :icon="Upload" :loading="saving" @click="chooseImportFile">{{ t('courses.excelImport') }}</el-button>
             <el-button v-if="detail.canEdit" :icon="EditPen" :loading="saving" @click="saveRecords()">保存本页</el-button>
             <el-button v-if="detail.canEdit" type="primary" :icon="Promotion" @click="submitSheet">提交审核</el-button>
             <el-button v-if="detail.canReview" type="danger" plain @click="returnSheet">退回修改</el-button>

@@ -243,10 +243,10 @@ onMounted(async () => {
             <el-switch v-model="row.isEnabled" size="small" :active-text="t('businessLabels.enabled')" style="margin-right:12px" />
           </template>
         </el-table-column>
-        <el-table-column label="通知" width="180">
+        <el-table-column :label="t('notificationDelivery.notification')" width="180">
           <template #default="{row}">
             <el-checkbox v-model="row.notifyStudent" :disabled="!row.isEnabled">学生</el-checkbox>
-            <el-checkbox v-model="row.notifyCounselor" :disabled="!row.isEnabled" style="margin-left:8px">辅导员</el-checkbox>
+            <el-checkbox v-model="row.notifyCounselor" :disabled="!row.isEnabled" style="margin-left:8px">{{ t('graduationClearance.roleOptions.counselor') }}</el-checkbox>
           </template>
         </el-table-column>
         <el-table-column label="自动检测" min-width="290">

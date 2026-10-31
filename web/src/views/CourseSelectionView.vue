@@ -1203,7 +1203,7 @@ onMounted(async () => {
               plain
               :disabled="selectedRound.status !== 'Open'"
               @click="withdraw(offering)"
-            >退选</el-button>
+            >{{ t('enrollmentManagement.withdraw') }}</el-button>
             <el-button
               v-else-if="offering.enrollmentStatus === 'Waitlisted'"
               type="warning"
@@ -1276,7 +1276,7 @@ onMounted(async () => {
           </el-form-item>
         </div>
         <div class="form-grid">
-          <el-form-item label="适用年级">
+          <el-form-item :label="t('equivalency.grade')">
             <el-select
               v-model="roundForm.eligibleGrades"
               multiple
@@ -1344,7 +1344,7 @@ onMounted(async () => {
           <el-form-item label="选课对象">
             <el-switch
               v-model="offeringForm.isOpenToAll"
-              active-text="全校学生"
+              :active-text="t('courseStats.universityStudents')"
               inactive-text="教学任务关联班级"
             />
           </el-form-item>

@@ -343,10 +343,10 @@ onMounted(load)
             </el-option>
           </el-select>
         </el-form-item>
-        <el-form-item label="凭证类型" required>
+        <el-form-item :label="t('documentVerify.type')" required>
           <el-radio-group v-model="issueForm.type">
-            <el-radio-button value="Transcript">官方电子成绩单</el-radio-button>
-            <el-radio-button value="StudentStatusCertificate">学籍状态证明</el-radio-button>
+            <el-radio-button value="Transcript">{{ t('documentVerify.types.Transcript') }}</el-radio-button>
+            <el-radio-button value="StudentStatusCertificate">{{ t('documentVerify.types.StudentStatusCertificate') }}</el-radio-button>
           </el-radio-group>
         </el-form-item>
         <el-form-item label="用途（可选）">

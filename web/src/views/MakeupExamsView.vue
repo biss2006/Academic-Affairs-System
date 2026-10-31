@@ -582,7 +582,7 @@ onBeforeUnmount(() => {
             <el-button v-if="selected.status === 'Draft'" :icon="Setting" @click="autoArrange('all')" :loading="arrangeLoading" :disabled="arrangementJobRunning || ['Queued', 'Running'].includes(autoJobStatus ?? '')">一键完成</el-button>
             <el-button v-if="selected.status === 'Draft'" :icon="Plus" :disabled="arrangementJobRunning" @click="openSession()">批量安排场次</el-button>
             <el-button v-if="selected.status === 'Draft'" type="primary" :icon="Promotion" :disabled="arrangementJobRunning" @click="publishPlan">发布计划</el-button>
-            <el-button v-if="selected.status === 'Published'" type="info" @click="archivePlan">归档</el-button>
+            <el-button v-if="selected.status === 'Published'" type="info" @click="archivePlan">{{ t('archive.archive') }}</el-button>
           </div>
         </header>
         <el-alert
@@ -770,7 +770,7 @@ onBeforeUnmount(() => {
             <el-select v-model="taskFilter.collegeId" clearable placeholder="全部开课单位">
               <el-option v-for="x in taskColleges" :key="x.id" :label="x.name" :value="x.id" />
             </el-select>
-            <el-select v-model="taskFilter.courseNature" clearable placeholder="全部课程性质">
+            <el-select v-model="taskFilter.courseNature" clearable :placeholder="t('courses.allNatures')">
               <el-option v-for="(label, value) in courseNatureLabels" :key="value" :label="label" :value="value" />
             </el-select>
           </div>
@@ -887,7 +887,7 @@ onBeforeUnmount(() => {
             <template #default="scope">
               <span v-if="scope.row.reason === 1 && scope.row.totalScore != null">原始成绩 {{ scope.row.totalScore }}</span>
               <span v-else-if="scope.row.reason === 3">已批准缓考</span>
-              <span v-else>缺考</span>
+              <span v-else>{{ t('studentCurriculum.examStatuses.Absent') }}</span>
             </template>
           </el-table-column>
         </el-table>

@@ -269,7 +269,7 @@ onMounted(async () => {
         <el-table-column label="截止与异常" min-width="250">
           <template #default="{ row }"><div class="deadline-cell"><span :class="{overdue:row.gradeOverdue}">课程 {{ dateTime(row.gradeDeadline) }}</span><span v-if="row.experiment.projectCount" :class="{overdue:row.experimentOverdue}">实验 {{ dateTime(row.experimentGradeDeadline) }}</span><small v-for="reason in row.attentionReasons" :key="reason">{{reason}}</small><small v-if="row.lastReminderAt">最近催办 {{dateTime(row.lastReminderAt)}}</small></div></template>
         </el-table-column>
-        <el-table-column label="课程成绩" min-width="260">
+        <el-table-column :label="t('dataQuality.modules.grades')" min-width="260">
           <template #default="{ row }">
             <div v-if="row.grade" class="progress-cell">
               <div><el-tag :type="statusType(row.grade.status)" size="small" effect="plain">{{ gradeStatusLabels[row.grade.status] ?? row.grade.status }}</el-tag><span>{{ row.grade.completedCount }} / {{ row.grade.studentCount }} 人</span></div>
@@ -279,7 +279,7 @@ onMounted(async () => {
             <div v-else class="empty-progress"><span>尚未建立成绩单</span><small>预计覆盖 {{ row.expectedStudentCount }} 名学生</small></div>
           </template>
         </el-table-column>
-        <el-table-column label="实验成绩" min-width="280">
+        <el-table-column :label="t('dataQuality.modules.experiment-grades')" min-width="280">
           <template #default="{ row }">
             <div v-if="row.experiment.projectCount" class="progress-cell experiment-progress">
               <div><el-tag :type="experimentStage(row).type" size="small" effect="plain">{{ experimentStage(row).label }}</el-tag><span>{{ row.experiment.completedCount }} / {{ row.experiment.recordCount }} 人次</span></div>
@@ -291,7 +291,7 @@ onMounted(async () => {
         </el-table-column>
         <el-table-column :label="t('businessLabels.actions')" width="170" fixed="right">
           <template #default="{ row }">
-            <div class="row-actions"><el-button link type="primary" @click="openGrades(row)">课程成绩</el-button><el-button v-if="row.experiment.projectCount" link type="warning" @click="openExperimentGrades(row)">实验成绩</el-button><el-button v-if="row.needsAttention" link :icon="Bell" @click="remind(row)">催办教师</el-button></div>
+            <div class="row-actions"><el-button link type="primary" @click="openGrades(row)">{{ t('dataQuality.modules.grades') }}</el-button><el-button v-if="row.experiment.projectCount" link type="warning" @click="openExperimentGrades(row)">{{ t('dataQuality.modules.experiment-grades') }}</el-button><el-button v-if="row.needsAttention" link :icon="Bell" @click="remind(row)">催办教师</el-button></div>
           </template>
         </el-table-column>
       </el-table>

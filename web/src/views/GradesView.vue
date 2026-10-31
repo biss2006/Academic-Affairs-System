@@ -722,11 +722,11 @@ onMounted(async () => {
           <h3>{{ transcript.student?.name ?? '学生' }}</h3>
           <p>{{ transcript.student?.studentNumber }} · {{ transcript.student?.majorName }} · {{ transcript.student?.className }}</p>
         </div>
-        <span class="current-term-note">当前学期</span>
+        <span class="current-term-note">{{ t('calendar.currentTerm') }}</span>
       </section>
 
       <section class="transcript-ribbon">
-        <div><span>已发布课程</span><b>{{ transcript.records.length }}</b><small>门</small></div>
+        <div><span>已发布课程</span><b>{{ transcript.records.length }}</b><small>{{ t('studentCurriculum.courseUnit') }}</small></div>
         <div><span>获得学分</span><b>{{ earnedCredits }}</b><small>分</small></div>
         <div><span>本学期加权平均绩点</span><b>{{ transcriptGpa }}</b><small>GPA</small></div>
       </section>
@@ -807,7 +807,7 @@ onMounted(async () => {
         <el-select v-model="termId" clearable :placeholder="t('businessLabels.allTerms')" @change="load(true)">
           <el-option v-for="term in terms" :key="term.id" :label="academicTermLabel(term)" :value="term.id" :class="academicTermOptionClass(term)" />
         </el-select>
-        <el-select v-model="archiveFilter" clearable placeholder="全部归档状态" @change="load(true)"><el-option label="未归档" :value="false" /><el-option label="已归档" :value="true" /></el-select>
+        <el-select v-model="archiveFilter" clearable :placeholder="t('courses.allArchives')" @change="load(true)"><el-option :label="t('archive.notArchived')" :value="false" /><el-option :label="t('appUpdates.statuses.Archived')" :value="true" /></el-select>
         <el-select v-model="status" clearable :placeholder="t('businessLabels.allStatus')" @change="load(true)">
           <el-option v-for="(label, value) in statusLabels" :key="value" :label="label" :value="value" />
         </el-select>
@@ -822,11 +822,11 @@ onMounted(async () => {
         <el-select v-model="archiveSelection" multiple collapse-tags collapse-tags-tooltip placeholder="选择本页成绩单" style="width:260px">
           <el-option v-for="task in tasks.filter(t => t.sheet)" :key="task.sheet.id" :value="task.sheet.id" :label="`${task.courseName} · ${task.taskNumber}`" />
         </el-select>
-        <el-button :disabled="!archiveSelection.length" @click="archiveDialog?.open('grades', selectedArchiveRows, true)">批量归档</el-button>
-        <el-button :disabled="!archiveSelection.length" @click="archiveDialog?.open('grades', selectedArchiveRows, false)">批量恢复</el-button>
+        <el-button :disabled="!archiveSelection.length" @click="archiveDialog?.open('grades', selectedArchiveRows, true)">{{ t('courses.archiveMany') }}</el-button>
+        <el-button :disabled="!archiveSelection.length" @click="archiveDialog?.open('grades', selectedArchiveRows, false)">{{ t('courses.restoreMany') }}</el-button>
         <template v-if="selectedTask?.sheet">
           <el-button @click="archiveDialog?.open('grades', [selectedTask.sheet], !selectedTask.sheet.isArchived)">{{ selectedTask.sheet.isArchived ? '恢复当前成绩单' : '归档当前成绩单' }}</el-button>
-          <el-button @click="archiveDialog?.showHistory('grades', selectedTask.sheet.id)">归档历史</el-button>
+          <el-button @click="archiveDialog?.showHistory('grades', selectedTask.sheet.id)">{{ t('courses.archiveHistory') }}</el-button>
         </template>
       </div>
       <section class="grade-workspace" v-loading="loading">
@@ -886,8 +886,8 @@ onMounted(async () => {
             </header>
 
             <section class="grade-register-ruler">
-              <div><span>学生数</span><b>{{ detail.recordTotal }}</b></div>
-              <div><span>已完成</span><b>{{ completedCount }}</b></div>
+              <div><span>{{ t('eventAnalytics.students') }}</span><b>{{ detail.recordTotal }}</b></div>
+              <div><span>{{ t('graduationClearance.statuses.Completed') }}</span><b>{{ completedCount }}</b></div>
               <div><span>本页平均</span><b>{{ averageScore }}</b></div>
               <div><span>及格率</span><b>{{ passRate }}</b></div>
               <p>
@@ -1224,7 +1224,7 @@ onMounted(async () => {
           <el-input v-model="newItemName" placeholder="自定义名称" size="small" style="width:160px" />
           <el-input-number v-model="newItemWeight" :min="0" :max="100" size="small" />
           <span>%</span>
-          <el-button size="small" :icon="Plus" @click="addItem">添加</el-button>
+          <el-button size="small" :icon="Plus" @click="addItem">{{ t('repairManagement.add') }}</el-button>
         </div>
       </el-form>
       <template #footer>

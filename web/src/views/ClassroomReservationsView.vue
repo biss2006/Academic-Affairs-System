@@ -498,7 +498,7 @@ onMounted(async () => {
               @change="invalidateAvailability"
             />
           </el-form-item>
-          <el-form-item label="开始节次" required>
+          <el-form-item :label="t('freeClassrooms.startPeriod')" required>
             <el-select v-model="form.startPeriod" @change="invalidateAvailability">
               <el-option
                 v-for="slot in timeSlots"
@@ -508,7 +508,7 @@ onMounted(async () => {
               />
             </el-select>
           </el-form-item>
-          <el-form-item label="连续节数" required>
+          <el-form-item :label="t('freeClassrooms.periodCount')" required>
             <el-select v-model="form.periodCount" @change="invalidateAvailability">
               <el-option
                 v-for="count in availablePeriodCounts"
@@ -527,11 +527,11 @@ onMounted(async () => {
               @change="invalidateAvailability"
             />
           </el-form-item>
-          <el-form-item label="校区">
+          <el-form-item :label="t('freeClassrooms.campus')">
             <el-select
               v-model="form.campusId"
               clearable
-              placeholder="全部校区"
+              :placeholder="t('freeClassrooms.allCampuses')"
               @change="changeCampus"
             >
               <el-option
@@ -714,9 +714,9 @@ onMounted(async () => {
               @change="reviewPage = 1; loadReview()"
             >
               <el-option :label="t('businessLabels.pending')" value="Submitted" />
-              <el-option label="已批准" value="Approved" />
+              <el-option :label="t('statusChanges.states.Approved')" value="Approved" />
               <el-option :label="t('businessLabels.rejected')" value="Rejected" />
-              <el-option label="已取消" value="Cancelled" />
+              <el-option :label="t('enrollmentManagement.statuses.Cancelled')" value="Cancelled" />
               <el-option :label="t('businessLabels.allStatus')" value="" />
             </el-select>
           </div>

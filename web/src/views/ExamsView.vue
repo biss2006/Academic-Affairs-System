@@ -950,7 +950,7 @@ onBeforeUnmount(() => {
             <el-select v-model="taskFilter.collegeId" clearable placeholder="全部开课单位">
               <el-option v-for="x in taskColleges" :key="x.id" :label="x.name" :value="x.id" />
             </el-select>
-            <el-select v-model="taskFilter.courseNature" clearable placeholder="全部课程性质">
+            <el-select v-model="taskFilter.courseNature" clearable :placeholder="t('courses.allNatures')">
               <el-option v-for="(label, value) in courseNatureLabels" :key="value" :label="label" :value="value" />
             </el-select>
           </div>

@@ -192,7 +192,7 @@ onBeforeUnmount(() => {
     <section class="page-intro">
       <div>
         <span class="section-kicker">DEGREE FLIGHT PLAN</span>
-        <h2>学业规划与毕业模拟</h2>
+        <h2>{{ t('studentCurriculum.planning') }}</h2>
         <p>把未来课程排进学期航线，实时检查培养方案完成度、先修顺序与毕业时间。</p>
       </div>
       <div class="page-actions">
@@ -376,7 +376,7 @@ onBeforeUnmount(() => {
               <div class="course-flags">
                 <span>{{ typeLabel(course.type) }}</span>
                 <span>建议第 {{ course.recommendedSemester }} 学期</span>
-                <span v-if="course.status === 'Failed'" class="failed">有未通过记录</span>
+                <span v-if="course.status === 'Failed'" class="failed">{{ t('studentCurriculum.hasFailure') }}</span>
               </div>
               <p v-if="course.prerequisites.length">
                 先修：
