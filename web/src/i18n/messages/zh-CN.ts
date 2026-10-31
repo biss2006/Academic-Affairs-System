@@ -91,6 +91,15 @@ export default {
     metric: { gpaHint: '绩点按课程学分加权', weighted: '加权平均成绩', weightedHint: '课程总评按课程学分加权', average: '平均成绩', averageHint: '已发布课程总评的算术平均' },
     trendTitle: '各学期学业成绩变化', trendHint: 'GPA 使用左轴（0–4），两项成绩使用右轴（0–100）。', trendEmpty: '暂无可绘制趋势的已发布成绩',
   },
+  calendar: {
+    title: '学期校历', description: '教学日程、法定节假日与临期提醒都落在同一张日历上；仅作提醒，不改变任何业务办理规则。', add: '新增日程', currentTerm: '当前学期', today: '今天', teachingSchedule: '教学日程', due: '临期', info: '这里是校历提醒，不表示您有待办，也不会限制任何业务操作。', monthAgenda: '本月安排', items: '{count} 项', audience: '面向：{audience}', dueReminder: '临期提醒', edit: '编辑', delete: '删除', empty: '本月暂无日程', allRoles: '全部角色', examTitle: '考试：{course}', cancel: '取消', save: '保存',
+    kinds: { course: '选课', grade: '成绩', evaluation: '评教', exam: '考试', graduation: '毕业审核', holiday: '法定节假日', other: '其他' },
+    roles: { SuperAdmin: '超级管理员', AcademicAdmin: '校级教务管理员', CollegeAdmin: '学院教务管理员', Leader: '领导', Counselor: '辅导员', Teacher: '教师', Student: '学生', MaintenanceAdmin: '维修管理员', MaintenanceStaff: '维修人员', PhysicalEducationAdmin: '体测管理员', DormitoryAdmin: '宿管管理员', StudentAffairsAdmin: '学工管理员' },
+    dialog: { edit: '编辑校历日程', add: '新增校历日程' },
+    form: { term: '所属学期', name: '日程名称', type: '日程类型', range: '开始 / 结束', to: '至', reminder: '提前提醒', reminderHint: '天（只控制页面临期提示）', roles: '面向角色', rolesHint: '不选则向所有角色显示。', description: '说明', enabled: '启用' },
+    messages: { selectTerm: '请先选择要写入节假日的学期。', syncConfirm: '将同步 {year} 年节假日，并替换该学期已同步的同年度数据。', synced: '已同步 {count} 个节假日/调休日程，覆盖 {days} 天。', required: '请填写学期、日程名称和开始日期。', saved: '校历日程已保存；它只用于展示和提醒。', deleteConfirm: '删除“{title}”吗？', deleteTitle: '删除日程', deleted: '日程已删除' },
+    sync: { title: '同步法定节假日', action: '同步法定节假日', confirm: '确认同步', intro: '从节假日数据源读取指定年份，写入当前选择的学期。再次同步同一年会替换此前同步的数据。', preview: '预览数据', previewHint: '点击预览以加载节假日数据', dayOff: '休息', workday: '调休上班', submit: '同步到当前学期' },
+  },
   api: {
     'data.constraint_conflict': '数据约束冲突。',
     'server.unhandled_error': '服务器处理请求时发生错误。',
