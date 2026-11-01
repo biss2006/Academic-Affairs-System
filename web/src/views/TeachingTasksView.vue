@@ -794,8 +794,8 @@ onMounted(async () => {
         </div>
         <el-form-item :label="t('batchBusiness.k40')">
           <el-radio-group v-model="form.schedulingMode">
-            <el-radio-button value="Standard">正常排课</el-radio-button>
-            <el-radio-button value="Flexible">非排时课程</el-radio-button>
+            <el-radio-button value="Standard">{{ t('workflowBatch.k23') }}</el-radio-button>
+            <el-radio-button value="Flexible">{{ t('workflowBatch.k2') }}</el-radio-button>
           </el-radio-group>
           <small class="field-hint">
             正常排课会同时安排理论课和实验课；只有无需固定星期、节次和场地的课程才选择“非排时课程”。
@@ -829,7 +829,7 @@ onMounted(async () => {
             <div class="class-picker-actions">
               <span>筛选到 {{ filteredManualClasses.length }} 个班，已选择 {{ form.classIds?.length ?? 0 }} 个</span>
               <div>
-                <el-button link type="primary" @click="selectFilteredClasses(form, filteredManualClasses)">选择筛选结果</el-button>
+                <el-button link type="primary" @click="selectFilteredClasses(form, filteredManualClasses)">{{ t('workflowBatch.k22') }}</el-button>
                 <el-button link @click="clearFilteredClasses(form, filteredManualClasses)">取消筛选结果</el-button>
               </div>
             </div>
@@ -840,7 +840,7 @@ onMounted(async () => {
         </el-form-item>
         <el-form-item :label="t('businessLabels.notes')"><el-input v-model="form.notes" type="textarea" :rows="2" /></el-form-item>
       </el-form>
-      <template #footer><el-button @click="dialogVisible = false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="save">保存草稿</el-button></template>
+      <template #footer><el-button @click="dialogVisible = false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="save">{{ t('workflowBatch.k0') }}</el-button></template>
     </el-dialog>
 
     <el-dialog v-model="generationDialog" title="公共课合班生成教学任务" width="760px">
@@ -897,7 +897,7 @@ onMounted(async () => {
             <div class="class-picker-actions">
               <span>筛选到 {{ filteredGenerationClasses.length }} 个班，已选择 {{ generationForm.classIds?.length ?? 0 }} 个</span>
               <div>
-                <el-button link type="primary" @click="selectFilteredClasses(generationForm, filteredGenerationClasses)">选择筛选结果</el-button>
+                <el-button link type="primary" @click="selectFilteredClasses(generationForm, filteredGenerationClasses)">{{ t('workflowBatch.k22') }}</el-button>
                 <el-button link @click="clearFilteredClasses(generationForm, filteredGenerationClasses)">取消筛选结果</el-button>
               </div>
             </div>

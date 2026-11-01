@@ -558,7 +558,7 @@ onBeforeUnmount(() => {
         <p>{{ isManager ? '为不及格、缺考或缓考通过的学生安排补考，登记考生并录入成绩。' : '查看已发布的补考日程。' }}</p>
       </div>
       <el-button v-if="isManager" type="primary" :icon="Plus" @click="openPlan">新建补考计划</el-button>
-      <el-button v-else :icon="Refresh" @click="load">刷新日程</el-button>
+      <el-button v-else :icon="Refresh" @click="load">{{ t('workflowBatch.k6') }}</el-button>
     </section>
 
     <template v-if="isManager">
@@ -577,11 +577,11 @@ onBeforeUnmount(() => {
           </div>
           <div class="exam-actions">
             <el-button v-if="selected.status === 'Draft'" :icon="MagicStick" type="success" :disabled="arrangementJobRunning" @click="startAutoCreate">一键生成</el-button>
-            <el-button v-if="selected.status === 'Draft'" @click="autoArrange('rooms')" :loading="arrangeLoading" :disabled="arrangementJobRunning || ['Queued', 'Running'].includes(autoJobStatus ?? '')">一键分配考场</el-button>
-            <el-button v-if="selected.status === 'Draft'" @click="autoArrange('invigilators')" :loading="arrangeLoading" :disabled="arrangementJobRunning || ['Queued', 'Running'].includes(autoJobStatus ?? '')">一键分配监考</el-button>
-            <el-button v-if="selected.status === 'Draft'" :icon="Setting" @click="autoArrange('all')" :loading="arrangeLoading" :disabled="arrangementJobRunning || ['Queued', 'Running'].includes(autoJobStatus ?? '')">一键完成</el-button>
-            <el-button v-if="selected.status === 'Draft'" :icon="Plus" :disabled="arrangementJobRunning" @click="openSession()">批量安排场次</el-button>
-            <el-button v-if="selected.status === 'Draft'" type="primary" :icon="Promotion" :disabled="arrangementJobRunning" @click="publishPlan">发布计划</el-button>
+            <el-button v-if="selected.status === 'Draft'" @click="autoArrange('rooms')" :loading="arrangeLoading" :disabled="arrangementJobRunning || ['Queued', 'Running'].includes(autoJobStatus ?? '')">{{ t('workflowBatch.k13') }}</el-button>
+            <el-button v-if="selected.status === 'Draft'" @click="autoArrange('invigilators')" :loading="arrangeLoading" :disabled="arrangementJobRunning || ['Queued', 'Running'].includes(autoJobStatus ?? '')">{{ t('workflowBatch.k10') }}</el-button>
+            <el-button v-if="selected.status === 'Draft'" :icon="Setting" @click="autoArrange('all')" :loading="arrangeLoading" :disabled="arrangementJobRunning || ['Queued', 'Running'].includes(autoJobStatus ?? '')">{{ t('workflowBatch.k12') }}</el-button>
+            <el-button v-if="selected.status === 'Draft'" :icon="Plus" :disabled="arrangementJobRunning" @click="openSession()">{{ t('workflowBatch.k4') }}</el-button>
+            <el-button v-if="selected.status === 'Draft'" type="primary" :icon="Promotion" :disabled="arrangementJobRunning" @click="publishPlan">{{ t('workflowBatch.k7') }}</el-button>
             <el-button v-if="selected.status === 'Published'" type="info" @click="archivePlan">{{ t('archive.archive') }}</el-button>
           </div>
         </header>
@@ -620,8 +620,8 @@ onBeforeUnmount(() => {
           </el-select>
           <span>显示 {{ filteredSessions.length }}/{{ selected.sessions.length }} 个场次</span>
           <template v-if="selected.status === 'Draft'">
-            <el-button link type="primary" @click="selectFilteredSessions">选择筛选结果</el-button>
-            <el-button link @click="clearSessionSelection">清空选择</el-button>
+            <el-button link type="primary" @click="selectFilteredSessions">{{ t('workflowBatch.k22') }}</el-button>
+            <el-button link @click="clearSessionSelection">{{ t('workflowBatch.k9') }}</el-button>
             <el-tag v-if="selectedSessionIds.length" type="info">已选 {{ selectedSessionIds.length }} 个</el-tag>
           </template>
         </div>
@@ -648,7 +648,7 @@ onBeforeUnmount(() => {
               </p>
             </div>
             <div class="exam-staff">
-              <span>监考</span>
+              <span>{{ t('workflowBatch.k11') }}</span>
               <b>{{ session.invigilatorNames.length ? session.invigilatorNames.join('、') : '待分配' }}</b>
               <small>{{ timeText(session.startsAt) }}—{{ timeText(session.endsAt) }}</small>
             </div>
@@ -752,7 +752,7 @@ onBeforeUnmount(() => {
       </el-form>
       <template #footer>
         <el-button @click="planDialog = false">{{ t('businessLabels.cancel') }}</el-button>
-        <el-button type="primary" @click="savePlan">保存草稿</el-button>
+        <el-button type="primary" @click="savePlan">{{ t('workflowBatch.k0') }}</el-button>
       </template>
     </el-dialog>
 
@@ -776,8 +776,8 @@ onBeforeUnmount(() => {
           </div>
           <div class="task-selection-actions">
             <span>可选 {{ filteredTasks.length }} 个，已选 {{ selectedTaskIds.length }} 个</span>
-            <el-button link type="primary" @click="selectFilteredTasks">选择全部筛选结果</el-button>
-            <el-button link @click="clearFilteredTasks">清除筛选结果选择</el-button>
+            <el-button link type="primary" @click="selectFilteredTasks">{{ t('workflowBatch.k8') }}</el-button>
+            <el-button link @click="clearFilteredTasks">{{ t('workflowBatch.k5') }}</el-button>
           </div>
           <el-table :data="filteredTasks" height="260" size="small">
             <el-table-column :label="t('batchBusiness.k33')" width="64">
@@ -921,7 +921,7 @@ onBeforeUnmount(() => {
       </template>
       <template #footer>
         <el-button @click="scoreDialogVisible = false">{{ t('businessLabels.cancel') }}</el-button>
-        <el-button type="primary" @click="submitScores" :loading="scoreSaving">保存成绩</el-button>
+        <el-button type="primary" @click="submitScores" :loading="scoreSaving">{{ t('workflowBatch.k21') }}</el-button>
       </template>
     </el-dialog>
   </div>

@@ -788,7 +788,7 @@ onMounted(async () => {
             </div>
           </section>
         </article>
-        <el-empty v-if="!transcript.records.length" description="本学期暂无已发布成绩" />
+        <el-empty v-if="!transcript.records.length" :description="t('workflowBatch.k129')" />
       </section>
       <GradeAppealPanel ref="gradeAppealPanel" :student="true" :records="transcript.records" />
     </template>
@@ -800,7 +800,7 @@ onMounted(async () => {
           v-model="taskKeyword"
           clearable
           :prefix-icon="Search"
-          placeholder="搜索课程、课程号或教学班号"
+          :placeholder="t('workflowBatch.k130')"
           @keyup.enter="load(true)"
           @clear="load(true)"
         />
@@ -819,7 +819,7 @@ onMounted(async () => {
       </section>
 
       <div v-if="canArchive" style="display:flex; gap:8px; flex-wrap:wrap; margin:12px 0">
-        <el-select v-model="archiveSelection" multiple collapse-tags collapse-tags-tooltip placeholder="选择本页成绩单" style="width:260px">
+        <el-select v-model="archiveSelection" multiple collapse-tags collapse-tags-tooltip :placeholder="t('workflowBatch.k131')" style="width:260px">
           <el-option v-for="task in tasks.filter(t => t.sheet)" :key="task.sheet.id" :value="task.sheet.id" :label="`${task.courseName} · ${task.taskNumber}`" />
         </el-select>
         <el-button :disabled="!archiveSelection.length" @click="archiveDialog?.open('grades', selectedArchiveRows, true)">{{ t('courses.archiveMany') }}</el-button>
@@ -848,7 +848,7 @@ onMounted(async () => {
                <template v-else-if="task.sheet?.partialPublishedStudentCount && task.sheet.status !== 'Published'"> · {{ task.sheet.partialPublishedStudentCount }} 人已提前发布</template>
             </i>
           </button>
-          <el-empty v-if="!tasks.length" description="没有可管理的教学班" />
+          <el-empty v-if="!tasks.length" :description="t('workflowBatch.k132')" />
           <el-pagination
             v-if="taskTotal > taskPageSize"
             class="grade-task-pagination"
@@ -862,12 +862,12 @@ onMounted(async () => {
         </aside>
 
         <main class="grade-register" v-loading="detailLoading">
-          <el-empty v-if="!selectedTask" description="从左侧选择一个教学班，进入对应成绩册" />
+          <el-empty v-if="!selectedTask" :description="t('workflowBatch.k133')" />
           <section v-else-if="!selectedTask.sheet" class="grade-create-empty">
             <el-icon><DocumentChecked /></el-icon>
             <h3>{{ selectedTask.courseName }}</h3>
             <p>{{ selectedTask.taskNumber }} 尚未建立成绩登记册。系统会从有效选课名单生成学生行。</p>
-            <el-button type="primary" :icon="Plus" @click="openCreate">建立成绩登记册</el-button>
+            <el-button type="primary" :icon="Plus" @click="openCreate">{{ t('workflowBatch.k128') }}</el-button>
           </section>
           <template v-else-if="detail">
             <header class="grade-register-head">
@@ -888,8 +888,8 @@ onMounted(async () => {
             <section class="grade-register-ruler">
               <div><span>{{ t('eventAnalytics.students') }}</span><b>{{ detail.recordTotal }}</b></div>
               <div><span>{{ t('graduationClearance.statuses.Completed') }}</span><b>{{ completedCount }}</b></div>
-              <div><span>本页平均</span><b>{{ averageScore }}</b></div>
-              <div><span>及格率</span><b>{{ passRate }}</b></div>
+              <div><span>{{ t('workflowBatch.k17') }}</span><b>{{ averageScore }}</b></div>
+              <div><span>{{ t('workflowBatch.k20') }}</span><b>{{ passRate }}</b></div>
               <p>
                 {{ evaluationMethodLabels[detail.evaluationMethod] }} ·
                 平时 {{ detail.regularWeight }}%
@@ -909,8 +909,8 @@ onMounted(async () => {
             <section v-if="detail.submissionBatches?.length" class="grade-submission-batches">
               <header>
                 <div>
-                  <b>部分学生成绩发布批次</b>
-                  <small>每个批次独立经过学院审核和校级发布</small>
+                  <b>{{ t('workflowBatch.k134') }}</b>
+                  <small>{{ t('workflowBatch.k135') }}</small>
                 </div>
               </header>
               <article v-for="batch in detail.submissionBatches" :key="batch.id">
@@ -934,7 +934,7 @@ onMounted(async () => {
                     size="small"
                     :icon="Check"
                     @click="approveSubmissionBatch(batch)"
-                  >审核通过</el-button>
+                  >{{ t('workflowBatch.k14') }}</el-button>
                   <el-button
                     v-if="detail.canPublishBatches && batch.status === 'Approved'"
                     type="primary"
@@ -955,7 +955,7 @@ onMounted(async () => {
                 @keyup.enter="searchRecords"
                 @clear="searchRecords"
               />
-              <el-button :icon="Search" @click="searchRecords">查找学生</el-button>
+              <el-button :icon="Search" @click="searchRecords">{{ t('workflowBatch.k136') }}</el-button>
               <el-button
                 v-if="detail.canEdit"
                 plain
@@ -967,7 +967,7 @@ onMounted(async () => {
                 type="primary"
                 :disabled="!selectedGradeRecords.length"
                 @click="submitSelectedStudentsForReview"
-              >提交所选学生审核</el-button>
+              >{{ t('workflowBatch.k137') }}</el-button>
               <span>每页最多显示 {{ recordPageSize }} 人，当前第 {{ detail.recordPage }} 页</span>
             </section>
 
@@ -989,7 +989,7 @@ onMounted(async () => {
                     <div class="record-name">
                       <b>{{ row.name }}</b>
                       <span>{{ row.studentNumber }} · {{ row.className }}</span>
-                      <small v-if="row.publishedAt" class="published-record">已提前发布</small>
+                      <small v-if="row.publishedAt" class="published-record">{{ t('workflowBatch.k166') }}</small>
                     </div>
                   </template>
                 </el-table-column>
@@ -1010,7 +1010,7 @@ onMounted(async () => {
                       />
                       <span v-else class="item-score-readonly">
                         {{ row.regularScore ?? '—' }}
-                        <small v-if="isSubmitted(row, 'RegularScore')">已提交</small>
+                        <small v-if="isSubmitted(row, 'RegularScore')">{{ t('workflowBatch.k164') }}</small>
                       </span>
                     </div>
                   </template>
@@ -1038,8 +1038,8 @@ onMounted(async () => {
                       />
                       <span v-else class="item-score-readonly">
                         {{ itemScore(row, item.id)?.score ?? '—' }}
-                        <small v-if="isSubmitted(row, 'GradeItemScore', item.id)">已提交</small>
-                        <small v-else-if="item.sourceType === 'ExperimentSummary'">已锁定</small>
+                        <small v-if="isSubmitted(row, 'GradeItemScore', item.id)">{{ t('workflowBatch.k164') }}</small>
+                        <small v-else-if="item.sourceType === 'ExperimentSummary'">{{ t('workflowBatch.k165') }}</small>
                       </span>
                     </div>
                   </template>
@@ -1061,7 +1061,7 @@ onMounted(async () => {
                       />
                       <span v-else class="item-score-readonly">
                         {{ row.finalScore ?? '—' }}
-                        <small v-if="isSubmitted(row, 'FinalScore')">已提交</small>
+                        <small v-if="isSubmitted(row, 'FinalScore')">{{ t('workflowBatch.k164') }}</small>
                       </span>
                     </div>
                   </template>
@@ -1081,7 +1081,7 @@ onMounted(async () => {
                     </div>
                   </template>
                 </el-table-column>
-                <el-table-column v-if="detail.evaluationMethod !== 'Percentage'" label="最终评价" width="125">
+                <el-table-column v-if="detail.evaluationMethod !== 'Percentage'" :label="t('workflowBatch.k138')" width="125">
                   <template #default="{ row }">
                     <el-select
                       v-if="detail.canEdit && !isSubmitted(row, 'FinalEvaluation') && ['Normal', 'Deferred', 'Makeup'].includes(row.examStatus)"
@@ -1098,11 +1098,11 @@ onMounted(async () => {
                     </el-select>
                     <span v-else class="item-score-readonly">
                       <b :class="{ 'is-failed': row.isPassed === false }">{{ gradeResultLabels[row.result] ?? '—' }}</b>
-                      <small v-if="isSubmitted(row, 'FinalEvaluation')">已提交</small>
+                      <small v-if="isSubmitted(row, 'FinalEvaluation')">{{ t('workflowBatch.k164') }}</small>
                     </span>
                   </template>
                 </el-table-column>
-                <el-table-column label="考试状态" width="115">
+                <el-table-column :label="t('workflowBatch.k139')" width="115">
                   <template #default="{ row }">
                     <el-select v-if="detail.canEdit && !hasSubmittedComponent(row)" v-model="row.examStatus" size="small">
                       <el-option v-for="(label, value) in examStatusLabels" :key="value" :label="label" :value="value" />
@@ -1156,18 +1156,18 @@ onMounted(async () => {
                       :value="item.id"
                     />
                   </el-select>
-                  <el-button :icon="Refresh" @click="importExperimentScores">导入实验成绩</el-button>
+                  <el-button :icon="Refresh" @click="importExperimentScores">{{ t('workflowBatch.k140') }}</el-button>
                 </div>
                 <el-button v-if="detail.canEdit" :icon="Download" @click="downloadTemplate">{{ t('businessLabels.downloadTemplate') }}</el-button>
-                <el-button v-if="detail.canEdit" :icon="Upload" @click="chooseImportFile">Excel导入</el-button>
-                <el-button v-if="detail.canEdit && detail.evaluationMethod !== 'Percentage'" :icon="Refresh" @click="evaluationToolDialog = true">定级工具</el-button>
-                <el-button v-if="detail.canEdit" :icon="EditPen" @click="saveRecords()">保存成绩</el-button>
-                <el-button v-if="detail.canEdit" plain :icon="DocumentChecked" @click="openPartialSubmit">提交所选分项</el-button>
-                <el-button v-if="detail.canEdit" type="primary" plain :icon="Promotion" @click="submitSelectedStudentsForReview">提交所选学生审核</el-button>
-                <el-button v-if="detail.canEdit" type="primary" :icon="Promotion" @click="submitSheet">提交审核</el-button>
-                <el-button v-if="detail.canReview" type="danger" plain @click="openReturn">退回修改</el-button>
-                <el-button v-if="detail.canReview" type="success" :icon="Check" @click="approveSheet">审核通过</el-button>
-                <el-button v-if="detail.canPublish" type="primary" :icon="Promotion" @click="publishSheet">发布成绩</el-button>
+                <el-button v-if="detail.canEdit" :icon="Upload" @click="chooseImportFile">{{ t('workflowBatch.k141') }}</el-button>
+                <el-button v-if="detail.canEdit && detail.evaluationMethod !== 'Percentage'" :icon="Refresh" @click="evaluationToolDialog = true">{{ t('workflowBatch.k142') }}</el-button>
+                <el-button v-if="detail.canEdit" :icon="EditPen" @click="saveRecords()">{{ t('workflowBatch.k21') }}</el-button>
+                <el-button v-if="detail.canEdit" plain :icon="DocumentChecked" @click="openPartialSubmit">{{ t('workflowBatch.k143') }}</el-button>
+                <el-button v-if="detail.canEdit" type="primary" plain :icon="Promotion" @click="submitSelectedStudentsForReview">{{ t('workflowBatch.k137') }}</el-button>
+                <el-button v-if="detail.canEdit" type="primary" :icon="Promotion" @click="submitSheet">{{ t('workflowBatch.k15') }}</el-button>
+                <el-button v-if="detail.canReview" type="danger" plain @click="openReturn">{{ t('workflowBatch.k16') }}</el-button>
+                <el-button v-if="detail.canReview" type="success" :icon="Check" @click="approveSheet">{{ t('workflowBatch.k14') }}</el-button>
+                <el-button v-if="detail.canPublish" type="primary" :icon="Promotion" @click="publishSheet">{{ t('workflowBatch.k18') }}</el-button>
               </div>
             </footer>
           </template>
@@ -1175,7 +1175,7 @@ onMounted(async () => {
       </section>
     </template>
 
-    <el-dialog v-model="createDialog" title="建立成绩登记册" width="620px">
+    <el-dialog v-model="createDialog" :title="t('workflowBatch.k128')" width="620px">
       <el-alert
         :title="`本课程采用${evaluationMethodLabels[selectedTask?.gradeEvaluationMethod ?? 'Percentage']}`"
         :description="selectedTask?.gradeEvaluationMethod === 'LetterGrade' ? 'A–D 为通过、E 为不通过；A/B/C/D/E 分别按 4/3/2/1/0 计入 GPA。' : selectedTask?.gradeEvaluationMethod === 'PassFail' ? '合格制课程不计入 GPA。' : '总评按百分制计算绩点。'"
@@ -1186,25 +1186,25 @@ onMounted(async () => {
       <el-alert title="平时、期末与所有分项的比例必须合计 100%" type="info" :closable="false" />
       <el-form label-position="top" class="grade-weight-form">
         <div class="form-grid three">
-          <el-form-item label="平时成绩 %">
+          <el-form-item :label="t('workflowBatch.k145')">
             <el-input-number v-model="createForm.regularWeight" :min="0" :max="100" />
           </el-form-item>
-          <el-form-item label="期末成绩 %">
+          <el-form-item :label="t('workflowBatch.k146')">
             <el-input-number v-model="createForm.finalWeight" :min="0" :max="100" />
           </el-form-item>
-          <el-form-item label="当前合计">
+          <el-form-item :label="t('workflowBatch.k147')">
             <div class="weight-sum" :class="{ invalid: weightSum !== 100 }">
               <b>{{ weightSum }}%</b>
-              <span v-if="weightSum !== 100">需为 100%</span>
+              <span v-if="weightSum !== 100">{{ t('workflowBatch.k148') }}</span>
               <span v-else class="valid">✓</span>
             </div>
           </el-form-item>
         </div>
 
-        <el-divider>成绩分项（实验、实习、课程设计等）</el-divider>
+        <el-divider>{{ t('workflowBatch.k149') }}</el-divider>
 
         <div class="preset-items">
-          <span>快速添加：</span>
+          <span>{{ t('workflowBatch.k150') }}</span>
           <el-button
             v-for="name in presetItems" :key="name"
             size="small" @click="addPresetItem(name)"
@@ -1221,7 +1221,7 @@ onMounted(async () => {
         </div>
 
         <div class="add-item-row">
-          <el-input v-model="newItemName" placeholder="自定义名称" size="small" style="width:160px" />
+          <el-input v-model="newItemName" :placeholder="t('workflowBatch.k151')" size="small" style="width:160px" />
           <el-input-number v-model="newItemWeight" :min="0" :max="100" size="small" />
           <span>%</span>
           <el-button size="small" :icon="Plus" @click="addItem">{{ t('repairManagement.add') }}</el-button>
@@ -1229,21 +1229,21 @@ onMounted(async () => {
       </el-form>
       <template #footer>
         <el-button @click="createDialog = false">{{ t('businessLabels.cancel') }}</el-button>
-        <el-button type="primary" :disabled="weightSum !== 100" @click="createSheet">建立登记册</el-button>
+        <el-button type="primary" :disabled="weightSum !== 100" @click="createSheet">{{ t('workflowBatch.k152') }}</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="partialSubmitDialog" title="分批提交成绩" width="560px">
+    <el-dialog v-model="partialSubmitDialog" :title="t('workflowBatch.k153')" width="560px">
       <el-alert
         :title="`已选择 ${selectedGradeRecords.length} 名学生`"
-        description="提交后所选学生的对应成绩分项会立即锁定；其他学生和未选分项仍可继续录入。整单提交审核前，学生不会看到这些成绩。"
+        :description="t('workflowBatch.k154')"
         type="info"
         :closable="false"
         show-icon
         style="margin-bottom:16px"
       />
       <el-form label-position="top">
-        <el-form-item label="选择本次提交的成绩分项" required>
+        <el-form-item :label="t('workflowBatch.k155')" required>
           <el-checkbox v-model="partialSubmitForm.regularScore">
             平时成绩（{{ detail?.regularWeight }}%）
           </el-checkbox>
@@ -1256,25 +1256,25 @@ onMounted(async () => {
             期末成绩（{{ detail?.finalWeight }}%）
           </el-checkbox>
           <el-checkbox v-if="detail?.evaluationMethod !== 'Percentage'" v-model="partialSubmitForm.finalEvaluation">
-            最终评价
+            {{ t('workflowBatch.k138') }}
           </el-checkbox>
         </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="partialSubmitDialog = false">{{ t('businessLabels.cancel') }}</el-button>
-        <el-button type="primary" @click="submitPartialGrades">确认分批提交</el-button>
+        <el-button type="primary" @click="submitPartialGrades">{{ t('workflowBatch.k156') }}</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="evaluationToolDialog" title="教师定级工具" width="560px">
+    <el-dialog v-model="evaluationToolDialog" :title="t('workflowBatch.k157')" width="560px">
       <el-alert
-        title="按当前成绩构成计算的总分批量生成最终评价，生成后仍可逐一调整。"
+        :title="t('workflowBatch.k158')"
         type="info"
         :closable="false"
         style="margin-bottom:16px"
       />
       <el-form v-if="detail?.evaluationMethod === 'PassFail'" label-position="top">
-        <el-form-item label="合格线">
+        <el-form-item :label="t('workflowBatch.k159')">
           <el-input-number v-model="evaluationToolForm.passScore" :min="0" :max="100" />
         </el-form-item>
       </el-form>
@@ -1285,23 +1285,23 @@ onMounted(async () => {
           <el-form-item label="C 最低分"><el-input-number v-model="evaluationToolForm.cMinimum" :min="0" :max="100" /></el-form-item>
           <el-form-item label="D 最低分"><el-input-number v-model="evaluationToolForm.dMinimum" :min="0" :max="100" /></el-form-item>
         </div>
-        <p class="field-hint">低于 D 最低分自动定为 E；E 为课程不通过。</p>
+        <p class="field-hint">{{ t('workflowBatch.k160') }}</p>
       </el-form>
       <template #footer>
         <el-button @click="evaluationToolDialog = false">{{ t('businessLabels.cancel') }}</el-button>
-        <el-button type="primary" @click="applyEvaluationTool">批量生成评价</el-button>
+        <el-button type="primary" @click="applyEvaluationTool">{{ t('workflowBatch.k161') }}</el-button>
       </template>
     </el-dialog>
 
     <el-dialog v-model="returnDialog" :title="returnBatchId ? '退回部分学生成绩' : '退回成绩单'" width="560px">
       <el-form label-position="top">
-        <el-form-item label="修改意见" required>
+        <el-form-item :label="t('workflowBatch.k162')" required>
           <el-input v-model="returnComment" type="textarea" :rows="4" maxlength="500" show-word-limit />
         </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="returnDialog = false">{{ t('businessLabels.cancel') }}</el-button>
-        <el-button type="danger" @click="returnSheet">确认退回</el-button>
+        <el-button type="danger" @click="returnSheet">{{ t('workflowBatch.k163') }}</el-button>
       </template>
     </el-dialog>
   </div>

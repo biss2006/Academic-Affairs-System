@@ -1020,7 +1020,7 @@ onBeforeUnmount(() => {
           >
             {{ publishLoading ? '检查并发布中' : '发布课表' }}
           </el-button>
-          <el-button v-if="isDraft" type="danger" plain :disabled="scheduleJobLoading" @click="deletePlan">删除草稿</el-button>
+          <el-button v-if="isDraft" type="danger" plain :disabled="scheduleJobLoading" @click="deletePlan">{{ t('workflowBatch.k1') }}</el-button>
         </div>
       </header>
 
@@ -1356,8 +1356,8 @@ onBeforeUnmount(() => {
                <el-option v-for="item in constraintColleges" :key="item.id" :label="item.name" :value="item.id" />
              </el-select>
              <el-select v-model="constraintFilters.schedulingMode" clearable placeholder="全部授课方式">
-               <el-option label="正常排课" value="Standard" />
-               <el-option label="非排时课程" value="Flexible" />
+               <el-option :label="t('workflowBatch.k23')" value="Standard" />
+               <el-option :label="t('workflowBatch.k2')" value="Flexible" />
              </el-select>
              <el-select v-model="constraintFilters.classroomMode" clearable placeholder="全部场地要求">
                <el-option label="需要教室" value="required" />
@@ -1379,7 +1379,7 @@ onBeforeUnmount(() => {
                  <small>{{ item.collegeName }} · {{ item.teacherNames.join('、') || '未分配教师' }} · {{ item.capacity }} 人</small>
                </div>
                <div class="constraint-badges">
-                 <el-tag v-if="item.schedulingMode === 'Flexible'" type="success">非排时课程</el-tag>
+                 <el-tag v-if="item.schedulingMode === 'Flexible'" type="success">{{ t('workflowBatch.k2') }}</el-tag>
                  <el-tag :type="item.requiresClassroom ? 'primary' : 'info'">
                    {{ item.requiresClassroom ? '占用教室' : '不占教室' }}
                  </el-tag>
@@ -1401,8 +1401,8 @@ onBeforeUnmount(() => {
        <el-form label-position="top">
          <el-form-item :label="t('batchBusiness.k40')">
            <el-radio-group v-model="constraintForm.schedulingMode">
-             <el-radio-button value="Standard">正常排课</el-radio-button>
-             <el-radio-button value="Flexible">非排时课程</el-radio-button>
+             <el-radio-button value="Standard">{{ t('workflowBatch.k23') }}</el-radio-button>
+             <el-radio-button value="Flexible">{{ t('workflowBatch.k2') }}</el-radio-button>
            </el-radio-group>
            <small class="field-hint">非排时课程不进入自动排课，并在班级和个人课表中单独显示。</small>
          </el-form-item>
@@ -1528,8 +1528,8 @@ onBeforeUnmount(() => {
         <el-checkbox v-model="constraintBatchForm.updateSchedulingMode">修改授课方式</el-checkbox>
         <el-form-item v-if="constraintBatchForm.updateSchedulingMode" label="统一授课方式">
           <el-radio-group v-model="constraintBatchForm.schedulingMode">
-            <el-radio-button value="Standard">正常排课</el-radio-button>
-            <el-radio-button value="Flexible">非排时课程</el-radio-button>
+            <el-radio-button value="Standard">{{ t('workflowBatch.k23') }}</el-radio-button>
+            <el-radio-button value="Flexible">{{ t('workflowBatch.k2') }}</el-radio-button>
           </el-radio-group>
         </el-form-item>
         <template v-if="!(constraintBatchForm.updateSchedulingMode && constraintBatchForm.schedulingMode === 'Flexible')">

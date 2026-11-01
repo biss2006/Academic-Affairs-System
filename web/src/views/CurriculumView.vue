@@ -530,7 +530,7 @@ onMounted(async () => {
       </div>
       <div class="page-intro-actions">
         <el-button v-if="canManageCourseGroups" :icon="Collection" @click="openCourseGroups">{{ t('batchBusiness.k133') }}</el-button>
-        <el-button type="primary" :icon="Plus" @click="openPlan()">新建方案</el-button>
+        <el-button type="primary" :icon="Plus" @click="openPlan()">{{ t('workflowBatch.k3') }}</el-button>
       </div>
     </section>
 

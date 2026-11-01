@@ -38,7 +38,7 @@ const viewsDirectory = new URL('../src/views/', import.meta.url)
 const missingBatchReferences = []
 for (const name of readdirSync(viewsDirectory).filter((file) => file.endsWith('.vue'))) {
   const source = readFileSync(new URL(name, viewsDirectory), 'utf8')
-  for (const match of source.matchAll(/t\(['"](batchBusiness\.[^'"]+)['"]/g)) {
+  for (const match of source.matchAll(/t\(['"]((?:batchBusiness|workflowBatch)\.[^'"]+)['"]/g)) {
     if (!reference.has(match[1])) missingBatchReferences.push(`${name}: ${match[1]}`)
   }
 }

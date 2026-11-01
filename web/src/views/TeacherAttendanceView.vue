@@ -1218,7 +1218,7 @@ onUnmounted(() => {
               :step="5"
               controls-position="right"
             />
-            <span class="field-unit">分钟</span>
+            <span class="field-unit">{{ t('workflowBatch.k19') }}</span>
           </el-form-item>
           <template v-if="createForm.checkInMethod === 'Location'">
             <el-form-item :label="t('batchBusiness.k203')" required>

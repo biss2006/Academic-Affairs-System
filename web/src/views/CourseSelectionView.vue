@@ -929,7 +929,7 @@ onMounted(async () => {
             type="danger"
             plain
             @click="deleteRound(selectedRound)"
-          >删除草稿</el-button>
+          >{{ t('workflowBatch.k1') }}</el-button>
         </div>
       </section>
 
@@ -1087,7 +1087,7 @@ onMounted(async () => {
             v-if="flexibleTimetableOfferings.length"
             class="flexible-course-row"
           >
-            <b>非排时课程</b>
+            <b>{{ t('workflowBatch.k2') }}</b>
             <span
               v-for="offering in flexibleTimetableOfferings"
               :key="offering.id"
@@ -1313,7 +1313,7 @@ onMounted(async () => {
       </el-form>
       <template #footer>
         <el-button @click="roundDialog = false">{{ t('businessLabels.cancel') }}</el-button>
-        <el-button type="primary" @click="saveRound">保存草稿</el-button>
+        <el-button type="primary" @click="saveRound">{{ t('workflowBatch.k0') }}</el-button>
       </template>
     </el-dialog>
 

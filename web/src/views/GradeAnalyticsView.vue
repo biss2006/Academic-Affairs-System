@@ -633,32 +633,32 @@ onBeforeUnmount(() => {
     <section class="page-intro analytics-intro">
       <div>
         <span class="section-kicker">TEACHING CLASS ANALYTICS</span>
-        <h2>教学班成绩分析</h2>
-        <p>对比当前教学班、同课程教学班、学生来源范围与历年成绩；统计仅使用已正式发布成绩。</p>
+        <h2>{{ t('workflowBatch.k24') }}</h2>
+        <p>{{ t('workflowBatch.k25') }}</p>
       </div>
       <div class="intro-actions">
-        <el-button v-if="canManageSchedule" :icon="Setting" @click="openScheduleSettings">定时刷新设置</el-button>
-        <el-button :icon="Refresh" @click="refreshStatistics">重新计算当前教学班</el-button>
+        <el-button v-if="canManageSchedule" :icon="Setting" @click="openScheduleSettings">{{ t('workflowBatch.k26') }}</el-button>
+        <el-button :icon="Refresh" @click="refreshStatistics">{{ t('workflowBatch.k27') }}</el-button>
       </div>
     </section>
 
     <el-radio-group v-if="canViewCourseOverview" v-model="analysisMode" class="analysis-mode" @change="switchAnalysisMode(analysisMode)">
-      <el-radio-button value="classes">教学班分析</el-radio-button>
-      <el-radio-button value="courses">科目总体分析</el-radio-button>
+      <el-radio-button value="classes">{{ t('workflowBatch.k28') }}</el-radio-button>
+      <el-radio-button value="courses">{{ t('workflowBatch.k29') }}</el-radio-button>
     </el-radio-group>
 
-    <el-dialog v-model="scheduleDialogVisible" title="成绩统计与学业总览定时刷新" width="520px">
+    <el-dialog v-model="scheduleDialogVisible" :title="t('workflowBatch.k30')" width="520px">
       <el-form v-loading="scheduleLoading" label-width="130px">
-        <el-form-item label="启用定时刷新">
+        <el-form-item :label="t('workflowBatch.k31')">
           <el-switch v-model="schedule.isEnabled" />
         </el-form-item>
-        <el-form-item label="刷新间隔">
+        <el-form-item :label="t('workflowBatch.k32')">
           <el-input-number v-model="schedule.intervalMinutes" :min="1" :max="1440" :disabled="!schedule.isEnabled" />
-          <span class="schedule-unit">分钟</span>
+          <span class="schedule-unit">{{ t('workflowBatch.k19') }}</span>
         </el-form-item>
-        <el-form-item label="单次处理上限">
+        <el-form-item :label="t('workflowBatch.k33')">
           <el-input-number v-model="schedule.batchSize" :min="1" :max="5000" :step="50" :disabled="!schedule.isEnabled" />
-          <span class="schedule-unit">个课程学期（同时刷新学业总览）</span>
+          <span class="schedule-unit">{{ t('workflowBatch.k34') }}</span>
         </el-form-item>
         <el-form-item :label="t('baseData.operationalStatus')">
           <div class="schedule-status">
@@ -669,7 +669,7 @@ onBeforeUnmount(() => {
       </el-form>
       <template #footer>
         <el-button @click="scheduleDialogVisible = false">{{ t('businessLabels.cancel') }}</el-button>
-        <el-button type="primary" :loading="scheduleSaving" @click="saveScheduleSettings">保存设置</el-button>
+        <el-button type="primary" :loading="scheduleSaving" @click="saveScheduleSettings">{{ t('workflowBatch.k35') }}</el-button>
       </template>
     </el-dialog>
 
@@ -689,7 +689,7 @@ onBeforeUnmount(() => {
 
     <section v-if="analysisMode === 'classes'" class="analytics-shell">
       <aside class="class-rail" v-loading="loading">
-        <header><strong>可查看教学班</strong><small>{{ total }} 个已生成统计</small></header>
+        <header><strong>{{ t('workflowBatch.k37') }}</strong><small>{{ total }} 个已生成统计</small></header>
         <button
           v-for="item in classes"
           :key="item.gradeSheetId"
@@ -702,7 +702,7 @@ onBeforeUnmount(() => {
           <small>{{ item.teacherNames.join('、') || '未标注教师' }} · {{ item.studentCount }} 人</small>
           <span class="option-metrics"><b>{{ number(item.averageScore) }}</b> 平均分 · <b>{{ number(item.passRate) }}%</b> 合格</span>
         </button>
-        <el-empty v-if="!loading && !classes.length" :image-size="72" description="当前范围暂无已发布成绩统计" />
+        <el-empty v-if="!loading && !classes.length" :image-size="72" :description="t('workflowBatch.k38')" />
         <el-pagination
           v-if="total > pageSize"
           small layout="prev, pager, next" :total="total" :page-size="pageSize" v-model:current-page="page"
@@ -711,8 +711,8 @@ onBeforeUnmount(() => {
       </aside>
 
       <main class="analysis-canvas" v-loading="reportLoading">
-        <el-empty v-if="!selected" description="请选择一个教学班查看分析" />
-        <el-alert v-else-if="report?.isRefreshing" type="info" :closable="false" title="该教学班统计正在生成，请稍后刷新。" />
+        <el-empty v-if="!selected" :description="t('workflowBatch.k39')" />
+        <el-alert v-else-if="report?.isRefreshing" type="info" :closable="false" :title="t('workflowBatch.k40')" />
         <template v-else-if="summary">
           <header class="report-heading">
             <div>
@@ -721,22 +721,22 @@ onBeforeUnmount(() => {
               <p>{{ report.taskName }} · 数据更新时间 {{ new Date(summary.calculatedAt).toLocaleString() }}</p>
             </div>
             <div class="report-actions">
-              <el-button type="primary" plain :icon="Download" :loading="exporting" @click="exportWordReport">导出 Word 报告</el-button>
-              <div class="sample-stamp"><b>{{ summary.studentCount }}</b><span>有效成绩</span></div>
+              <el-button type="primary" plain :icon="Download" :loading="exporting" @click="exportWordReport">{{ t('workflowBatch.k41') }}</el-button>
+              <div class="sample-stamp"><b>{{ summary.studentCount }}</b><span>{{ t('workflowBatch.k42') }}</span></div>
             </div>
           </header>
 
           <section class="kpi-strip">
-            <article><span>{{ t('courseStats.average') }}</span><strong>{{ number(summary.averageScore) }}</strong><small>全体有效成绩</small></article>
-            <article><span>中位数</span><strong>{{ number(summary.medianScore) }}</strong><small>降低极端值影响</small></article>
-            <article><span>标准差</span><strong>{{ number(summary.standardDeviation, 2) }}</strong><small>越大表示分数越分散</small></article>
-            <article><span>最高 / 最低</span><strong>{{ number(summary.highestScore) }} / {{ number(summary.lowestScore) }}</strong><small>成绩跨度 {{ number(summary.highestScore - summary.lowestScore) }}</small></article>
+            <article><span>{{ t('courseStats.average') }}</span><strong>{{ number(summary.averageScore) }}</strong><small>{{ t('workflowBatch.k43') }}</small></article>
+            <article><span>{{ t('workflowBatch.k44') }}</span><strong>{{ number(summary.medianScore) }}</strong><small>{{ t('workflowBatch.k45') }}</small></article>
+            <article><span>{{ t('workflowBatch.k46') }}</span><strong>{{ number(summary.standardDeviation, 2) }}</strong><small>{{ t('workflowBatch.k47') }}</small></article>
+            <article><span>{{ t('workflowBatch.k48') }}</span><strong>{{ number(summary.highestScore) }} / {{ number(summary.lowestScore) }}</strong><small>成绩跨度 {{ number(summary.highestScore - summary.lowestScore) }}</small></article>
             <article><span>{{ t('courseStats.passRate') }}</span><strong>{{ number(summary.passRate) }}%</strong><small>{{ summary.passedCount }} / {{ summary.studentCount }} 人</small></article>
-            <article><span>优秀率</span><strong>{{ number(summary.excellentRate) }}%</strong><small>{{ summary.excellentCount }} 人达到 90 分</small></article>
+            <article><span>{{ t('workflowBatch.k49') }}</span><strong>{{ number(summary.excellentRate) }}%</strong><small>{{ summary.excellentCount }} 人达到 90 分</small></article>
           </section>
 
           <section v-if="delta" class="benchmark-note">
-            <span>相对本学期全校同课程</span>
+            <span>{{ t('workflowBatch.k50') }}</span>
             <strong :class="{ negative: delta.averageScoreDifference < 0 }">平均分 {{ signed(delta.averageScoreDifference, ' 分') }}</strong>
             <strong :class="{ negative: delta.passRateDifference < 0 }">合格率 {{ signed(delta.passRateDifference, '%') }}</strong>
             <small>全校基准：平均 {{ number(delta.universityAverageScore) }}，合格率 {{ number(delta.universityPassRate) }}%</small>
@@ -744,31 +744,31 @@ onBeforeUnmount(() => {
 
           <section class="chart-grid">
             <article class="chart-card">
-              <header><div><span>DISTRIBUTION</span><h4>本教学班分数段分布</h4></div><p>{{ summary.studentCount }} 人，按五个固定区间统计</p></header>
+              <header><div><span>DISTRIBUTION</span><h4>{{ t('workflowBatch.k51') }}</h4></div><p>{{ summary.studentCount }} 人，按五个固定区间统计</p></header>
               <div ref="distributionElement" class="chart" />
             </article>
             <article class="chart-card">
-              <header><div><span>PEER AVERAGE</span><h4>同课程教学班平均分</h4></div><p>当前教学班使用深色标识</p></header>
+              <header><div><span>PEER AVERAGE</span><h4>{{ t('workflowBatch.k52') }}</h4></div><p>{{ t('workflowBatch.k53') }}</p></header>
               <div ref="peerAverageElement" class="chart" />
             </article>
             <article class="chart-card">
-              <header><div><span>PEER PASS RATE</span><h4>同课程教学班合格率</h4></div><p>同一课程、同一学期横向比较</p></header>
+              <header><div><span>PEER PASS RATE</span><h4>{{ t('workflowBatch.k54') }}</h4></div><p>{{ t('workflowBatch.k55') }}</p></header>
               <div ref="peerPassElement" class="chart" />
             </article>
             <article class="chart-card chart-card-wide">
-              <header><div><span>SCOPE BENCHMARK</span><h4>行政班、专业、学院与全校基准</h4></div><p>对照本教学班学生来源范围，显示分数区间、平均分和合格率</p></header>
+              <header><div><span>SCOPE BENCHMARK</span><h4>{{ t('workflowBatch.k56') }}</h4></div><p>{{ t('workflowBatch.k57') }}</p></header>
               <div ref="benchmarkElement" class="chart chart-large" />
             </article>
             <article class="chart-card chart-card-wide">
               <header class="history-heading">
-                <div><span>HISTORICAL COMPARISON</span><h4>当前任课教师与全校同课程历年对比</h4></div>
+                <div><span>HISTORICAL COMPARISON</span><h4>{{ t('workflowBatch.k58') }}</h4></div>
                 <el-radio-group v-model="historyMetric" size="small">
                   <el-radio-button value="average">{{ t('courseStats.average') }}</el-radio-button>
                   <el-radio-button value="passRate">{{ t('courseStats.passRate') }}</el-radio-button>
-                  <el-radio-button value="excellentRate">优秀率</el-radio-button>
+                  <el-radio-button value="excellentRate">{{ t('workflowBatch.k49') }}</el-radio-button>
                 </el-radio-group>
               </header>
-              <p class="chart-caption">教师序列按当前教学班任课教师在各学期所带同课程教学班加权汇总；全校序列为该课程当期全部已发布成绩。</p>
+              <p class="chart-caption">{{ t('workflowBatch.k59') }}</p>
               <div ref="historyElement" class="chart chart-large" />
             </article>
           </section>
@@ -778,7 +778,7 @@ onBeforeUnmount(() => {
 
     <section v-else class="analytics-shell course-overview-shell">
       <aside class="class-rail" v-loading="loading">
-        <header><strong>可查看科目</strong><small>{{ courseTotal }} 个已生成统计</small></header>
+        <header><strong>{{ t('workflowBatch.k60') }}</strong><small>{{ courseTotal }} 个已生成统计</small></header>
         <button
           v-for="item in courses"
           :key="item.courseId"
@@ -791,7 +791,7 @@ onBeforeUnmount(() => {
           <small>{{ item.teachingClassCount }} 个教学班 · {{ item.studentCount }} 人</small>
           <span class="option-metrics"><b>{{ number(item.averageScore) }}</b> 平均分 · <b>{{ number(item.passRate) }}%</b> 合格</span>
         </button>
-        <el-empty v-if="!loading && !courses.length" :image-size="72" description="当前范围暂无已发布成绩统计" />
+        <el-empty v-if="!loading && !courses.length" :image-size="72" :description="t('workflowBatch.k38')" />
         <el-pagination
           v-if="courseTotal > pageSize"
           small layout="prev, pager, next" :total="courseTotal" :page-size="pageSize" v-model:current-page="coursePage"
@@ -800,7 +800,7 @@ onBeforeUnmount(() => {
       </aside>
 
       <main class="analysis-canvas" v-loading="courseReportLoading">
-        <el-empty v-if="!selectedCourse" description="请选择一个科目查看总体分析" />
+        <el-empty v-if="!selectedCourse" :description="t('workflowBatch.k61')" />
         <template v-else-if="courseReport?.summary">
           <header class="report-heading">
             <div>
@@ -809,29 +809,29 @@ onBeforeUnmount(() => {
               <p>覆盖 {{ courseReport.summary.termCount }} 个学期、{{ courseReport.summary.teachingClassCount }} 个教学班；仅统计已正式发布成绩。</p>
             </div>
             <div class="report-actions">
-              <el-button type="primary" plain :icon="Download" :loading="courseExporting" @click="exportCourseWordReport">导出 Word 报告</el-button>
-              <div class="sample-stamp"><b>{{ courseReport.summary.studentCount }}</b><span>有效成绩</span></div>
+              <el-button type="primary" plain :icon="Download" :loading="courseExporting" @click="exportCourseWordReport">{{ t('workflowBatch.k41') }}</el-button>
+              <div class="sample-stamp"><b>{{ courseReport.summary.studentCount }}</b><span>{{ t('workflowBatch.k42') }}</span></div>
             </div>
           </header>
           <section class="kpi-strip">
-            <article><span>{{ t('courseStats.average') }}</span><strong>{{ number(courseReport.summary.averageScore) }}</strong><small>按学生数加权</small></article>
+            <article><span>{{ t('courseStats.average') }}</span><strong>{{ number(courseReport.summary.averageScore) }}</strong><small>{{ t('workflowBatch.k62') }}</small></article>
             <article><span>{{ t('courseStats.passRate') }}</span><strong>{{ number(courseReport.summary.passRate) }}%</strong><small>{{ courseReport.summary.passedCount }} / {{ courseReport.summary.studentCount }} 人</small></article>
-            <article><span>优秀率</span><strong>{{ number(courseReport.summary.excellentRate) }}%</strong><small>{{ courseReport.summary.excellentCount }} 人达到 90 分</small></article>
-            <article><span>最高 / 最低</span><strong>{{ number(courseReport.summary.highestScore) }} / {{ number(courseReport.summary.lowestScore) }}</strong><small>成绩跨度 {{ number(courseReport.summary.highestScore - courseReport.summary.lowestScore) }}</small></article>
-            <article><span>教学班数</span><strong>{{ courseReport.summary.teachingClassCount }}</strong><small>开课教学班</small></article>
-            <article><span>数据更新时间</span><strong class="date-metric">{{ new Date(courseReport.summary.calculatedAt).toLocaleDateString(getDisplayLocale()) }}</strong><small>以最后刷新统计为准</small></article>
+            <article><span>{{ t('workflowBatch.k49') }}</span><strong>{{ number(courseReport.summary.excellentRate) }}%</strong><small>{{ courseReport.summary.excellentCount }} 人达到 90 分</small></article>
+            <article><span>{{ t('workflowBatch.k48') }}</span><strong>{{ number(courseReport.summary.highestScore) }} / {{ number(courseReport.summary.lowestScore) }}</strong><small>成绩跨度 {{ number(courseReport.summary.highestScore - courseReport.summary.lowestScore) }}</small></article>
+            <article><span>{{ t('workflowBatch.k63') }}</span><strong>{{ courseReport.summary.teachingClassCount }}</strong><small>{{ t('workflowBatch.k64') }}</small></article>
+            <article><span>{{ t('workflowBatch.k65') }}</span><strong class="date-metric">{{ new Date(courseReport.summary.calculatedAt).toLocaleDateString(getDisplayLocale()) }}</strong><small>{{ t('workflowBatch.k66') }}</small></article>
           </section>
           <section class="detail-grid">
             <article class="detail-card">
-              <h4>分数段分布</h4>
+              <h4>{{ t('workflowBatch.k67') }}</h4>
               <el-table :data="courseReport.distribution" size="small" stripe>
                 <el-table-column prop="label" :label="t('courseStats.scoreBand')" />
                 <el-table-column prop="studentCount" :label="t('businessLabels.count')" align="right" />
-                <el-table-column label="占比" align="right"><template #default="scope">{{ number(scope.row.studentCount / courseReport.summary.studentCount * 100, 1) }}%</template></el-table-column>
+                <el-table-column :label="t('workflowBatch.k68')" align="right"><template #default="scope">{{ number(scope.row.studentCount / courseReport.summary.studentCount * 100, 1) }}%</template></el-table-column>
               </el-table>
             </article>
             <article class="detail-card">
-              <h4>各学期趋势</h4>
+              <h4>{{ t('workflowBatch.k69') }}</h4>
               <el-table :data="courseReport.terms" size="small" stripe>
                 <el-table-column prop="termName" :label="t('businessLabels.term')" min-width="110" />
                 <el-table-column prop="studentCount" :label="t('businessLabels.count')" align="right" />
@@ -840,7 +840,7 @@ onBeforeUnmount(() => {
               </el-table>
             </article>
             <article class="detail-card">
-              <h4>学生来源学院</h4>
+              <h4>{{ t('workflowBatch.k70') }}</h4>
               <el-table :data="courseReport.studentOrigins" size="small" stripe>
                 <el-table-column prop="collegeName" :label="t('businessLabels.college')" min-width="110" />
                 <el-table-column prop="studentCount" :label="t('businessLabels.count')" align="right" />
@@ -850,17 +850,17 @@ onBeforeUnmount(() => {
             </article>
           </section>
           <section class="detail-card teaching-class-detail">
-            <h4>教学班横向比较</h4>
+            <h4>{{ t('workflowBatch.k71') }}</h4>
             <el-table :data="courseReport.teachingClasses" size="small" stripe max-height="360">
               <el-table-column prop="termName" :label="t('businessLabels.term')" width="110" />
               <el-table-column prop="taskNumber" :label="t('batchBusiness.k3')" width="115" />
               <el-table-column prop="teacherNames" :label="t('batchBusiness.k2')" min-width="110" />
               <el-table-column prop="studentCount" :label="t('businessLabels.count')" align="right" width="70" />
               <el-table-column :label="t('courseStats.average')" align="right" width="85"><template #default="scope">{{ number(scope.row.averageScore) }}</template></el-table-column>
-              <el-table-column label="中位数" align="right" width="85"><template #default="scope">{{ number(scope.row.medianScore) }}</template></el-table-column>
-              <el-table-column label="标准差" align="right" width="85"><template #default="scope">{{ number(scope.row.standardDeviation, 2) }}</template></el-table-column>
+              <el-table-column :label="t('workflowBatch.k44')" align="right" width="85"><template #default="scope">{{ number(scope.row.medianScore) }}</template></el-table-column>
+              <el-table-column :label="t('workflowBatch.k46')" align="right" width="85"><template #default="scope">{{ number(scope.row.standardDeviation, 2) }}</template></el-table-column>
               <el-table-column :label="t('courseStats.passRate')" align="right" width="85"><template #default="scope">{{ number(scope.row.passRate) }}%</template></el-table-column>
-              <el-table-column label="优秀率" align="right" width="85"><template #default="scope">{{ number(scope.row.excellentRate) }}%</template></el-table-column>
+              <el-table-column :label="t('workflowBatch.k49')" align="right" width="85"><template #default="scope">{{ number(scope.row.excellentRate) }}%</template></el-table-column>
             </el-table>
           </section>
         </template>
@@ -872,11 +872,11 @@ onBeforeUnmount(() => {
         <div>
           <span>DISCUSSION</span>
           <h3>{{ commentCourseName }} · 课程讨论</h3>
-          <p>评论仅属于当前课程。匿名评论会隐藏姓名，但系统仍保留作者以便本人删除和管理员处理。</p>
+          <p>{{ t('workflowBatch.k72') }}</p>
         </div>
-        <el-button :icon="Refresh" circle aria-label="刷新评论" @click="loadComments(true)" />
+        <el-button :icon="Refresh" circle :aria-label="t('workflowBatch.k73')" @click="loadComments(true)" />
       </header>
-      <el-input v-model="commentContent" type="textarea" :rows="3" maxlength="1000" show-word-limit placeholder="分享对成绩趋势、教学改进或统计口径的看法" />
+      <el-input v-model="commentContent" type="textarea" :rows="3" maxlength="1000" show-word-limit :placeholder="t('workflowBatch.k74')" />
       <div class="comment-compose-actions">
         <el-checkbox v-model="commentAnonymous">{{ t('discussion.anonymousPublish') }}</el-checkbox>
         <el-button type="primary" :loading="commentSubmitting" @click="submitComment">{{ t('discussion.publish') }}</el-button>
