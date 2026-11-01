@@ -26,7 +26,7 @@ const hardcoded = completedViews.filter((name) => {
 })
 // These pages retain Chinese API values or editable business defaults in script.
 // Guard their templates separately, ignoring non-rendered comments.
-for (const name of ['TeachingMonitoringView.vue', 'AcademicPlanningView.vue', 'PersonnelView.vue', 'StatisticsView.vue', 'EvaluationView.vue', 'ApprovalCenterView.vue', 'StudentAttendanceView.vue', 'NotificationCenterView.vue']) {
+for (const name of ['TeachingMonitoringView.vue', 'AcademicPlanningView.vue', 'PersonnelView.vue', 'StatisticsView.vue', 'EvaluationView.vue', 'ApprovalCenterView.vue', 'StudentAttendanceView.vue', 'NotificationCenterView.vue', 'GradeAnalyticsView.vue', 'ExperimentGradesView.vue']) {
   const source = readFileSync(new URL(`../src/views/${name}`, import.meta.url), 'utf8')
   const start = source.indexOf('<template>')
   const end = source.lastIndexOf('</template>')

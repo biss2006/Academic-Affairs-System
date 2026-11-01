@@ -537,7 +537,7 @@ onMounted(async () => {
     <section class="maintenance-scope" :aria-label="t('batchBusiness.k115')">
       <div>
         <span>维护主体</span>
-        <b>{{ isCollegeAdmin ? '学院教务' : '校级统筹' }}</b>
+        <b>{{ isCollegeAdmin ? t('graduationClearance.roleOptions.college') : '校级统筹' }}</b>
       </div>
       <div>
         <span>当前范围</span>
@@ -589,7 +589,7 @@ onMounted(async () => {
         >
           <span>{{ plan.majorName }} · {{ plan.effectiveGrade }}级</span>
           <b>{{ plan.name }}</b>
-          <small>{{ plan.version }} · {{ plan.courseCount }} 门课程</small>
+          <small>{{ plan.version }} · {{ plan.courseCount }} {{ t('courses.coursesUnit') }}</small>
           <i :class="plan.status.toLowerCase()">{{ statusLabels[plan.status] }}</i>
         </button>
         <el-empty v-if="!loading && plans.length === 0" :description="t('batchBusiness.k117')" :image-size="70" />
@@ -677,12 +677,12 @@ onMounted(async () => {
                 <template #default="{ row }">{{ courseTypeLabels[row.type] }}</template>
               </el-table-column>
               <el-table-column :label="t('courses.category')" width="100">
-                <template #default="{ row }">{{ row.categoryName || '未分类' }}</template>
+                <template #default="{ row }">{{ row.categoryName || t('courses.uncategorized') }}</template>
               </el-table-column>
               <el-table-column prop="credits" :label="t('businessLabels.credits')" width="70" />
               <el-table-column prop="totalHours" :label="t('businessLabels.hours')" width="70" />
               <el-table-column :label="t('studentCurriculum.recommendedTerm')" width="90">
-                <template #default="{ row }">第 {{ row.recommendedSemester }} 学期</template>
+                <template #default="{ row }">第 {{ row.recommendedSemester }} {{ t('baseData.term') }}</template>
               </el-table-column>
               <el-table-column v-if="canEdit" :label="t('businessLabels.actions')" width="120">
                 <template #default="{ row }">
@@ -701,13 +701,13 @@ onMounted(async () => {
               <header>
                 <div>
                   <span>SEMESTER {{ String(group.semester).padStart(2, '0') }}</span>
-                  <h4>第 {{ group.semester }} 学期</h4>
+                  <h4>第 {{ group.semester }} {{ t('baseData.term') }}</h4>
                 </div>
-                <b>{{ group.courses.length }} 门</b>
+                <b>{{ group.courses.length }} {{ t('studentCurriculum.courseUnit') }}</b>
               </header>
               <div class="semester-summary">
                 <span>{{ group.credits }} 学分</span>
-                <span>{{ group.totalHours }} 学时</span>
+                <span>{{ group.totalHours }} {{ t('businessLabels.hours') }}</span>
               </div>
               <ul v-if="group.courses.length" class="semester-courses">
                 <li v-for="course in group.courses" :key="course.id">
@@ -816,7 +816,7 @@ onMounted(async () => {
         <aside>
           <el-button type="primary" :icon="Plus" @click="openCourseGroup()">新建课程组</el-button>
           <button v-for="group in courseGroups" :key="group.id" type="button" :class="{ active: activeCourseGroupId === group.id }" @click="openCourseGroup(group.id)">
-            <span>{{ group.code }}</span><b>{{ group.name }}</b><small>{{ group.courseCount }} 门课程</small>
+            <span>{{ group.code }}</span><b>{{ group.name }}</b><small>{{ group.courseCount }} {{ t('courses.coursesUnit') }}</small>
           </button>
         </aside>
         <main>

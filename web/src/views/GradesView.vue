@@ -708,7 +708,7 @@ onMounted(async () => {
     <section class="page-intro">
       <div>
         <span class="section-kicker">ACADEMIC RECORD</span>
-        <h2>{{ isStudent ? '本学期课程成绩' : '成绩管理' }}</h2>
+        <h2>{{ isStudent ? '本学期课程成绩' : t('dashboard.admin.actions.grades.label') }}</h2>
         <p v-if="isStudent">独立查询本学期学校已正式发布的课程成绩、学分与绩点；所有课程汇总请查看“学业成绩总览”。</p>
         <p v-else>从教师登记、学院复核到校级发布，支持自定义平时、实验、实习等分项。</p>
       </div>
@@ -880,7 +880,7 @@ onMounted(async () => {
               <div class="status-badge-group">
                 <i :class="detail.status.toLowerCase()">{{ statusLabels[detail.status] }}</i>
                 <small v-if="detail.status === 'Submitted' && detail.needsCollegeReview">
-                  需 {{ detail.needsCollegeReview }} 审核
+                  {{ t('pageTemplate.reviewRequired', { college: detail.needsCollegeReview }) }}
                 </small>
               </div>
             </header>
@@ -927,7 +927,7 @@ onMounted(async () => {
                     plain
                     size="small"
                     @click="openReturnBatch(batch)"
-                  >退回</el-button>
+                  >{{ t('adjustmentBatch.k37') }}</el-button>
                   <el-button
                     v-if="detail.canReviewBatches && batch.status === 'Submitted'"
                     type="success"
@@ -1139,7 +1139,7 @@ onMounted(async () => {
                   开课学院：{{ detail.needsCollegeReview }}
                 </small>
                 <small v-if="detail.canEdit" class="autosave-state">
-                  {{ autoSaveState === 'saving' ? '正在自动保存…' : autoSaveState === 'saved' ? '已自动保存' : autoSaveState === 'error' ? '自动保存失败，请手动保存' : '停止编辑 1 分钟后自动保存' }}
+                  {{ autoSaveState === 'saving' ? t('experimentGradeTemplate.k17') : autoSaveState === 'saved' ? t('experimentGradeTemplate.k18') : autoSaveState === 'error' ? t('experimentGradeTemplate.k19') : t('experimentGradeTemplate.k20') }}
                 </small>
               </div>
               <div class="grade-actions-buttons">

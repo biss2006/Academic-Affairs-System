@@ -857,13 +857,13 @@ onUnmounted(() => {
                   <span
                     v-if="isOnlineMethod(sheet.checkInMethod)"
                     class="checked-in"
-                  >已签到 {{ sheet.checkedInCount }}</span>
-                  <span class="present">出勤 {{ sheet.presentCount }}</span>
+                  >{{ t('studentAttendanceExtra.k19') }} {{ sheet.checkedInCount }}</span>
+                  <span class="present">{{ t('businessLabels.present') }} {{ sheet.presentCount }}</span>
                   <span class="absent" v-if="sheet.absentCount">缺勤 {{ sheet.absentCount }}</span>
-                  <span class="late" v-if="sheet.lateCount">迟到 {{ sheet.lateCount }}</span>
-                  <span class="leave" v-if="sheet.leaveCount">请假 {{ sheet.leaveCount }}</span>
+                  <span class="late" v-if="sheet.lateCount">{{ t('businessLabels.late') }} {{ sheet.lateCount }}</span>
+                  <span class="leave" v-if="sheet.leaveCount">{{ t('businessLabels.leave') }} {{ sheet.leaveCount }}</span>
                 </div>
-                <i>{{ isSubmitted(sheet.status) ? '已提交' : '草稿' }}</i>
+                <i>{{ isSubmitted(sheet.status) ? t('experimentGradeTemplate.k5') : t('adjustmentBatch.k4') }}</i>
                 <el-button
                   v-if="isDraft(sheet.status)"
                   link
@@ -895,7 +895,7 @@ onUnmounted(() => {
               <small>
                 {{ new Date(sheetDetail.sheet.attendanceDate).toLocaleDateString(getDisplayLocale()) }}
                 · {{ methodLabel(sheetDetail.sheet.checkInMethod) }}
-                · {{ isSubmitted(sheetDetail.sheet.status) ? '已提交' : '草稿' }}
+                · {{ isSubmitted(sheetDetail.sheet.status) ? t('experimentGradeTemplate.k5') : t('adjustmentBatch.k4') }}
               </small>
             </div>
             <div class="panel-actions">
@@ -948,7 +948,7 @@ onUnmounted(() => {
           >
             <div class="check-in-signal">
               <span />
-              {{ isCheckInOpen(sheetDetail.sheet) ? '签到进行中' : '签到已结束' }}
+              {{ isCheckInOpen(sheetDetail.sheet) ? '签到进行中' : t('studentAttendanceExtra.k7') }}
             </div>
             <strong>
               {{ sheetDetail.sheet.checkedInCount }}
@@ -967,7 +967,7 @@ onUnmounted(() => {
             >
               <Warning />
               {{ sheetDetail.sheet.riskSummary.riskStudentCount }} 人存在签到风险信号，
-              其中共用设备 {{ sheetDetail.sheet.riskSummary.sharedDeviceStudentCount }} 人
+              其中共用设备 {{ sheetDetail.sheet.riskSummary.sharedDeviceStudentCount }} {{ t('graduationAudits.people') }}
             </p>
           </div>
           <div v-if="sheetDetail.canEdit" class="batch-row">
@@ -975,7 +975,7 @@ onUnmounted(() => {
             <el-button size="small" @click="batchStatus('Present')">{{ t('attendanceBatch.k40') }}</el-button>
             <el-button size="small" @click="batchStatus('Absent')">{{ t('attendanceBatch.k41') }}</el-button>
             <el-button size="small" @click="batchStatus('Late')">{{ t('attendanceBatch.k42') }}</el-button>
-            <small>出勤 {{ countStatus('Present') }} · 缺勤 {{ countStatus('Absent') }} · 迟到 {{ countStatus('Late') }} · 请假 {{ countStatus('Leave') }} · 免修 {{ countStatus('Excused') }}</small>
+            <small>{{ t('businessLabels.present') }} {{ countStatus('Present') }} · 缺勤 {{ countStatus('Absent') }} · 迟到 {{ countStatus('Late') }} · 请假 {{ countStatus('Leave') }} · 免修 {{ countStatus('Excused') }}</small>
           </div>
           <el-table :data="sheetDetail.sheet.records" class="data-table" size="small">
             <el-table-column :label="t('businessLabels.studentNumber')" width="120">
@@ -1020,7 +1020,7 @@ onUnmounted(() => {
                   <small v-if="row.checkInAudit?.ipAddress">
                     IP {{ row.checkInAudit.ipAddress }}
                     <template v-if="row.checkInAudit.sameIpStudentCount > 1">
-                      · 本次同 IP {{ row.checkInAudit.sameIpStudentCount }} 人
+                      · 本次同 IP {{ row.checkInAudit.sameIpStudentCount }} {{ t('graduationAudits.people') }}
                     </template>
                   </small>
                   <div v-if="row.riskFlags?.length" class="check-in-risks">
@@ -1067,7 +1067,7 @@ onUnmounted(() => {
               <small>{{ statistics.course.courseCode }} · {{ statistics.course.taskNumber }} · {{ statistics.course.termName }}</small>
             </div>
             <el-button :icon="Download" type="primary" plain @click="exportStatistics">
-              导出统计 Excel
+              {{ t('attendanceBatch.k47') }}
             </el-button>
           </header>
 

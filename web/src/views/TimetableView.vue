@@ -818,8 +818,8 @@ onMounted(async () => {
 
     <section class="timetable-heading">
       <div>
-        <span class="section-kicker">{{ isMine && isTeacher ? '我的授课安排' : isMine ? '我的课程安排' : isTeacherView ? '教师课表' : isManager ? '课表管理' : '班级课表' }}</span>
-        <h2>{{ isMine && isTeacher ? '我的授课课表' : isMine ? '我的课表' : isTeacherView ? '教师课表' : isManager ? '课表查询中心' : '班级课表查询' }}</h2>
+        <span class="section-kicker">{{ isMine && isTeacher ? '我的授课安排' : isMine ? '我的课程安排' : isTeacherView ? t('attendanceBatch.k92') : isManager ? '课表管理' : t('attendanceBatch.k91') }}</span>
+        <h2>{{ isMine && isTeacher ? '我的授课课表' : isMine ? t('dashboard.admin.actions.timetable.myLabel') : isTeacherView ? t('attendanceBatch.k92') : isManager ? '课表查询中心' : t('auth.activation.timetable') }}</h2>
         <p v-if="isMine && isTeacher">展示本人本学期所有授课安排，仅采用教务处已发布课表。</p>
         <p v-else-if="isMine">行政班课程与本人已选课程统一展示，仅采用教务处已发布课表。</p>
         <p v-else-if="isTeacherView">查看指定教师本学期的授课安排。</p>
@@ -995,7 +995,7 @@ onMounted(async () => {
               :disabled="selectedWeek === currentTermWeek"
               @click="selectedWeek = currentTermWeek"
             >
-              回到本周
+              {{ t('attendanceBatch.k107') }}
             </el-button>
           </div>
           <el-select v-if="viewMode === 'day'" v-model="selectedDay" size="small">
@@ -1004,7 +1004,7 @@ onMounted(async () => {
         </div>
         <div>
           <el-button v-if="isMine" :icon="Calendar" @click="openCalendarSubscription">
-            订阅日历
+            {{ t('attendanceBatch.k108') }}
           </el-button>
           <el-button :icon="Download" @click="exportExcel">{{ t('teacherRoster.export') }}</el-button>
           <el-button :icon="Document" :loading="exportingPdf" @click="exportPdf">{{ t('attendanceBatch.k109') }}</el-button>
@@ -1055,7 +1055,7 @@ onMounted(async () => {
             <span>{{ t('attendanceBatch.k111') }}</span>
             <strong>{{ t('attendanceBatch.k112') }}</strong>
           </div>
-          <small>共 {{ timetable.flexibleCourses.length }} 门</small>
+          <small>共 {{ timetable.flexibleCourses.length }} {{ t('studentCurriculum.courseUnit') }}</small>
         </div>
         <div class="flexible-course-list">
           <article v-for="course in timetable.flexibleCourses" :key="course.id">
@@ -1064,7 +1064,7 @@ onMounted(async () => {
             <p>{{ course.teacherNames.join('、') || '教师待定' }}</p>
             <small>
               第 {{ course.startWeek }}—{{ course.endWeek }} 周 ·
-              每周 {{ course.weeklyHours }} 学时 · 共 {{ course.totalHours }} 学时
+              每周 {{ course.weeklyHours }} 学时 · 共 {{ course.totalHours }} {{ t('businessLabels.hours') }}
             </small>
           </article>
         </div>
@@ -1078,10 +1078,10 @@ onMounted(async () => {
       >
         <div class="view-context">
           <div>
-            <strong>{{ viewMode === 'overview' ? '全学期总览' : selectedWeekLabel }}</strong>
+            <strong>{{ viewMode === 'overview' ? t('attendanceBatch.k113') : selectedWeekLabel }}</strong>
             <span>
               {{ viewMode === 'overview'
-                ? '固定课程按节次展示，考试与实验按日期列于下方'
+                ? t('attendanceBatch.k114')
                 : `本周共 ${weekEntries.length} 项课程、考试与实验安排` }}
             </span>
           </div>
@@ -1294,10 +1294,10 @@ onMounted(async () => {
 
           <div class="calendar-actions">
             <el-button type="primary" :icon="Calendar" @click="openCalendarClient">
-              在日历客户端中订阅
+              {{ t('attendanceBatch.k70') }}
             </el-button>
             <el-button :icon="Download" @click="downloadCalendarSnapshot">
-              下载一次性 ICS
+              {{ t('attendanceBatch.k71') }}
             </el-button>
           </div>
 
@@ -1332,7 +1332,7 @@ onMounted(async () => {
             @click="enableCalendarSubscription"
           >{{ t('attendanceBatch.k77') }}</el-button>
           <el-button :icon="Download" @click="downloadCalendarSnapshot">
-            仅下载一次性 ICS
+            {{ t('attendanceBatch.k78') }}
           </el-button>
         </template>
 

@@ -882,7 +882,7 @@ onMounted(async () => {
         </el-select>
         <el-select v-model="statusFilter" clearable :placeholder="t('businessLabels.allStatus')" @change="load">
           <el-option :label="t('businessLabels.draft')" value="Draft" />
-          <el-option label="进行中" value="Published" />
+          <el-option :label="t('evaluationBatch.k14')" value="Published" />
           <el-option :label="t('graduationClearance.closed')" value="Closed" />
         </el-select>
       </template>
@@ -946,7 +946,7 @@ onMounted(async () => {
                       <div v-for="session in row.sessions" :key="session.id" class="student-session-option">
                         <div><b>{{ formatSessionTime(session) }}</b><span>{{ session.campusName }} · {{ session.buildingName }} {{ session.classroomName }} · 指导：{{ session.instructorNames?.join('、') || '待指定' }}</span></div>
                         <el-button v-if="session.canManage" size="small" text @click="showParticipants(row, session)">预约名单</el-button>
-                        <el-button v-if="session.canManage && session.status !== 'Cancelled'" size="small" text type="danger" :disabled="row.teachingTaskStatus !== 'Published'" @click="cancelSession(row, session)">{{ row.status === 'Draft' ? '删除' : '取消' }}</el-button>
+                        <el-button v-if="session.canManage && session.status !== 'Cancelled'" size="small" text type="danger" :disabled="row.teachingTaskStatus !== 'Published'" @click="cancelSession(row, session)">{{ row.status === 'Draft' ? t('baseData.delete') : t('classroomReservation.cancel') }}</el-button>
                       </div>
                     </div>
                   </el-popover>
@@ -990,7 +990,7 @@ onMounted(async () => {
             <el-table-column type="expand" width="44">
               <template #default="{ row }">
                 <div class="student-project-detail">
-                  <p v-if="row.description"><b>项目说明</b>{{ row.description }}</p>
+                  <p v-if="row.description"><b>{{ t('campusRegistration.projectDescription') }}</b>{{ row.description }}</p>
                   <p v-if="row.requirements"><b>实验要求</b>{{ row.requirements }}</p>
                   <p><b>开放日期</b>{{ row.startDate }} — {{ row.endDate }}</p>
                   <p><b>{{ t('batchBusiness.k2') }}</b>{{ row.teacherNames.join('、') || '待定' }}</p>
@@ -1005,7 +1005,7 @@ onMounted(async () => {
                 </div>
               </template>
             </el-table-column>
-            <el-table-column label="实验安排" min-width="300">
+            <el-table-column :label="t('attendanceBatch.k123')" min-width="300">
               <template #default="{ row }">
                 <div v-if="row.arrangementMode === 'Centralized' && row.scheduleEntry" class="table-schedule">
                   <b>第 {{ row.scheduleEntry.projectWeek ?? `${row.scheduleEntry.startWeek}–${row.scheduleEntry.endWeek}` }} 周 · 星期 {{ row.scheduleEntry.dayOfWeek }} · 第 {{ row.scheduleEntry.startPeriod }}–{{ row.scheduleEntry.startPeriod + row.scheduleEntry.periodCount - 1 }} 节</b>
@@ -1089,7 +1089,7 @@ onMounted(async () => {
                     </article>
                   </div>
                   <span v-else class="table-muted">暂无有效实验场次</span>
-                  <el-button v-if="row.myBooking && row.status === 'Published' && row.teachingTaskStatus === 'Published'" class="mobile-cancel-booking" size="small" text type="danger" @click="cancelBooking(row)">取消预约</el-button>
+                  <el-button v-if="row.myBooking && row.status === 'Published' && row.teachingTaskStatus === 'Published'" class="mobile-cancel-booking" size="small" text type="danger" @click="cancelBooking(row)">{{ t('classroomReservation.cancelReservation') }}</el-button>
                 </template>
               </div>
             </article>
@@ -1203,7 +1203,7 @@ onMounted(async () => {
             </small>
           </el-form-item>
           <div class="form-grid two">
-            <el-form-item label="项目编码" required>
+            <el-form-item :label="t('campusRegistration.projectCode')" required>
               <el-input v-model="projectForm.code" :disabled="correctingPublishedProject" maxlength="40" placeholder="如 LAB-01" />
             </el-form-item>
             <el-form-item v-if="editingProjectId" :label="t('batchBusiness.k10')" required>
@@ -1350,7 +1350,7 @@ onMounted(async () => {
             />
           </el-form-item>
           <el-form-item :label="t('batchBusiness.k6')" required>
-            <el-select v-model="sessionForm.startPeriod" placeholder="选择节次">
+            <el-select v-model="sessionForm.startPeriod" :placeholder="t('adjustmentBatch.k61')">
               <el-option
                 v-for="period in activePeriods"
                 :key="period.periodNumber"

@@ -624,7 +624,7 @@ onMounted(async () => {
     </section>
 
     <section class="task-summary">
-      <div><span>当前结果</span><b>{{ total }}</b><small>个教学班</small></div>
+      <div><span>{{ t('personnel.currentResults') }}</span><b>{{ total }}</b><small>个教学班</small></div>
       <p>{{ responsibilityText }} 发布时还会校验教师授课资格、容量和周次；选修课可不关联行政班。</p>
     </section>
 
@@ -648,7 +648,7 @@ onMounted(async () => {
 
       <div v-if="selectedRows.length" class="batch-action-bar">
         <div>
-          <b>已选择 {{ selectedRows.length }} 个教学任务</b>
+          <b>{{ t('notificationBatch.k56') }} {{ selectedRows.length }} 个教学任务</b>
           <span>可操作：{{ selectedDraftRows.length }} 个草稿，{{ selectedPublishedRows.length }} 个已发布，{{ selectedClosedRows.length }} 个已归档</span>
         </div>
         <div>
@@ -926,7 +926,7 @@ onMounted(async () => {
         >
           <b>{{ generationHoursMatch ? '学时匹配' : '学时不匹配' }}</b>
           <span>
-            当前合计 {{ generationPlannedHours }} 学时；普通课表应安排
+            {{ t('workflowBatch.k147') }} {{ generationPlannedHours }} 学时；普通课表应安排
             {{ regularScheduleHours(selectedGenerationCourse) }} 学时，实践
             {{ selectedGenerationCourse.practiceHours }} 学时由实验管理单独安排。
           </span>

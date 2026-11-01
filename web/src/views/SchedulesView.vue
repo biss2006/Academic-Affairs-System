@@ -1007,7 +1007,7 @@ onBeforeUnmount(() => {
             :disabled="publishLoading"
             @click="autoSchedule"
           >
-            自动排课
+            {{ t('operationsBatch.k55') }}
           </el-button>
           <el-button v-if="isDraft" type="primary" :icon="Plus" :disabled="scheduleJobLoading" @click="openEntry()">添加排课</el-button>
           <el-button
@@ -1088,7 +1088,7 @@ onBeforeUnmount(() => {
 
       <div class="timetable-scroll">
         <div class="timetable-grid">
-          <div class="timetable-corner">节次</div>
+          <div class="timetable-corner">{{ t('attendanceBatch.k117') }}</div>
           <div v-for="day in weekdays" :key="day.value" class="timetable-day">{{ day.label }}</div>
           <template v-for="period in periods" :key="period">
             <div class="timetable-period">
@@ -1110,7 +1110,7 @@ onBeforeUnmount(() => {
                 @click="isDraft && openEntry(entry)"
               >
                 <span>
-                  {{ entry.kind === 'Experiment' ? '实验课' : '理论课' }} ·
+                  {{ entry.kind === 'Experiment' ? t('attendanceBatch.k119') : '理论课' }} ·
                   {{ entry.courseCode }} · {{ patternLabels[entry.weekPattern] }}
                 </span>
                 <b>{{ entry.courseName }}</b>
@@ -1155,7 +1155,7 @@ onBeforeUnmount(() => {
       <template #footer>
         <el-button @click="cloneDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" @click="clonePlan">
-          {{ revisingPublishedPlan ? '建立修订草稿' : '复制' }}
+          {{ revisingPublishedPlan ? '建立修订草稿' : t('venueManager.copy') }}
         </el-button>
       </template>
     </el-dialog>
@@ -1171,7 +1171,7 @@ onBeforeUnmount(() => {
           <el-radio-group v-model="entryForm.kind" @change="changeEntryKind">
             <el-radio-button value="Lecture">理论课</el-radio-button>
             <el-radio-button value="Experiment" :disabled="!selectedTaskConstraint?.coursePracticeHours">
-              实验课
+              {{ t('attendanceBatch.k119') }}
             </el-radio-button>
           </el-radio-group>
         </el-form-item>
@@ -1191,7 +1191,7 @@ onBeforeUnmount(() => {
         />
         <el-form-item
           v-else
-           :label="entryForm.kind === 'Experiment' ? '教学场地' : '教室'"
+           :label="entryForm.kind === 'Experiment' ? t('classroomReservation.kicker') : t('baseData.classroom')"
           required
           :hint="selectedTaskConstraint?.requiredBuildingId ? '仅显示约束范围内教室' : ''"
         >
@@ -1243,7 +1243,7 @@ onBeforeUnmount(() => {
             </div>
           </div>
           <el-table :data="timeSlots" class="settings-table">
-            <el-table-column label="节次" width="100">
+            <el-table-column :label="t('attendanceBatch.k117')" width="100">
               <template #default="{ row }"><el-input-number v-model="row.periodNumber" :min="1" :max="30" controls-position="right" /></template>
             </el-table-column>
             <el-table-column :label="t('baseData.name')" min-width="130">
@@ -1374,9 +1374,9 @@ onBeforeUnmount(() => {
            <div class="constraint-list">
              <article v-for="item in filteredConstraints" :key="item.id">
                <div>
-                 <span>{{ item.taskNumber }} · 每周 {{ item.weeklyHours }} 学时</span>
+                 <span>{{ item.taskNumber }} · 每周 {{ item.weeklyHours }} {{ t('businessLabels.hours') }}</span>
                  <b>{{ item.name }} · {{ item.courseName }}</b>
-                 <small>{{ item.collegeName }} · {{ item.teacherNames.join('、') || '未分配教师' }} · {{ item.capacity }} 人</small>
+                 <small>{{ item.collegeName }} · {{ item.teacherNames.join('、') || '未分配教师' }} · {{ item.capacity }} {{ t('graduationAudits.people') }}</small>
                </div>
                <div class="constraint-badges">
                  <el-tag v-if="item.schedulingMode === 'Flexible'" type="success">{{ t('workflowBatch.k2') }}</el-tag>

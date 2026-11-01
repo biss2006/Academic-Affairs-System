@@ -793,13 +793,13 @@ onBeforeUnmount(() => {
                 <template v-if="sessionRooms(session).length">
                   <span v-for="room in sessionRooms(session)" :key="room.examRoomId" class="exam-room-chip">
                     {{ room.buildingName }} · {{ room.classroomName }}
-                    · 本班{{ room.seatCount }}人/全场{{ room.totalSeatCount }}人
+                    · 本班{{ room.seatCount }}人/全场{{ room.totalSeatCount }}{{ t('graduationAudits.people') }}
                     <el-tag v-if="room.isMixed" size="small" type="success">混排</el-tag>
                   </span>
                 </template>
                 <template v-else-if="session.classroomId">{{ session.buildingName }} · {{ session.classroomName }} · {{ session.classroomCapacity }}座</template>
                 <template v-else><el-tag size="small" type="warning">{{ t('batchBusiness.k23') }}</el-tag></template>
-                · {{ session.studentCount }} 人
+                · {{ session.studentCount }} {{ t('graduationAudits.people') }}
                 <template v-if="session.requiredBuildingName"> · 限{{ session.requiredBuildingName }}</template>
                 <template v-if="session.requiredInvigilatorCount > 1"> · {{ session.requiredInvigilatorCount }}名监考</template>
               </p>
@@ -848,8 +848,8 @@ onBeforeUnmount(() => {
         <div>
           <span>{{ item.courseCode }} · {{ item.taskNumber }}</span>
           <h3>{{ item.courseName }}</h3>
-          <p>{{ item.buildingName ? `${item.buildingName} · ${item.classroomName}` : '考场待定' }}</p>
-          <el-tag v-if="!isTeacher && item.seatNumber" size="small" type="success">座位号 {{ item.seatNumber }}</el-tag>
+          <p>{{ item.buildingName ? `${item.buildingName} · ${item.classroomName}` : t('dashboard.student.examRoomPending') }}</p>
+          <el-tag v-if="!isTeacher && item.seatNumber" size="small" type="success">{{ t('batchBusiness.k28') }} {{ item.seatNumber }}</el-tag>
         </div>
         <footer>
           <el-icon><UserFilled /></el-icon>
@@ -955,7 +955,7 @@ onBeforeUnmount(() => {
             </el-select>
           </div>
           <div class="task-selection-actions">
-            <span>可选 {{ filteredTasks.length }} 个，已选 {{ selectedTaskIds.length }} 个</span>
+            <span>{{ t('businessLabels.optional') }} {{ filteredTasks.length }} 个，已选 {{ selectedTaskIds.length }} 个</span>
             <el-button link type="primary" @click="selectFilteredTasks">{{ t('workflowBatch.k8') }}</el-button>
             <el-button link @click="clearFilteredTasks">{{ t('workflowBatch.k5') }}</el-button>
           </div>
@@ -1022,7 +1022,7 @@ onBeforeUnmount(() => {
       <template #footer>
         <el-button @click="sessionDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" @click="saveSession">
-          {{ editingSession ? '保存修改' : `批量创建 ${selectedTaskIds.length} 个场次` }}
+          {{ editingSession ? t('businessLabels.saveChanges') : `批量创建 ${selectedTaskIds.length} 个场次` }}
         </el-button>
       </template>
     </el-dialog>

@@ -850,7 +850,7 @@ onMounted(async () => {
     <section class="page-intro">
       <div>
         <span class="section-kicker">COURSE REGISTRATION</span>
-        <h2>{{ isStudent ? '学生选课' : '选课管理' }}</h2>
+        <h2>{{ isStudent ? '学生选课' : t('dashboard.admin.actions.selections.label') }}</h2>
         <p v-if="isStudent">在开放时间内安排本学期课程，系统会实时校验容量、学分与上课时间。</p>
         <p v-else>设置选课窗口、投放教学班，并以实时名单掌握教学班容量。</p>
       </div>
@@ -891,7 +891,7 @@ onMounted(async () => {
           <span>SELECTION WINDOW · {{ selectedRound.termName }}</span>
           <h3>{{ selectedRound.name }}</h3>
           <p>
-            选课 {{ formatDateTime(selectedRound.startsAt) }}—{{ formatDateTime(selectedRound.endsAt) }}
+            {{ t('calendar.kinds.course') }} {{ formatDateTime(selectedRound.startsAt) }}—{{ formatDateTime(selectedRound.endsAt) }}
             <em>退课截止 {{ formatDateTime(selectedRound.withdrawalEndsAt) }}</em>
             <em>{{ roundLimitLabel(selectedRound) }}</em>
             <em>{{ scopeLabels[selectedRound.scope] ?? '普通选课' }}</em>
@@ -961,7 +961,7 @@ onMounted(async () => {
               <div class="course-name">
                 <b>{{ row.teacherNames.join('、') || '未安排' }}</b>
                 <span>
-                  {{ row.isOpenToAll ? '全校学生' : row.classNames.join('、') }}
+                  {{ row.isOpenToAll ? t('courseStats.universityStudents') : row.classNames.join('、') }}
                   · {{ roundGradeLabel(selectedRound) }}
                 </span>
               </div>
@@ -972,7 +972,7 @@ onMounted(async () => {
             <template #default="{ row }">
               <b class="capacity-number">{{ row.enrolledCount }} / {{ row.capacity }}</b>
               <small v-if="row.waitlistedCount" class="waitlist-count">
-                候补 {{ row.waitlistedCount }} 人
+                候补 {{ row.waitlistedCount }} {{ t('graduationAudits.people') }}
               </small>
             </template>
           </el-table-column>
@@ -1030,7 +1030,7 @@ onMounted(async () => {
             >
               <div class="timetable-corner">
                 <el-icon><Calendar /></el-icon>
-                节次
+                {{ t('attendanceBatch.k117') }}
               </div>
               <div
                 v-for="day in 7"
@@ -1188,7 +1188,7 @@ onMounted(async () => {
                 <div><i :style="{ width: `${Math.min(100, offering.enrolledCount / offering.capacity * 100)}%` }" /></div>
               </template>
               <small v-if="offering.waitlistedCount">
-                当前候补 {{ offering.waitlistedCount }} 人
+                当前候补 {{ offering.waitlistedCount }} {{ t('graduationAudits.people') }}
               </small>
             </div>
             <el-button
@@ -1367,8 +1367,8 @@ onMounted(async () => {
             <span>{{ roster.courseCode }} · {{ roster.taskNumber }}</span>
             <b>{{ roster.taskName }}</b>
             <small>
-              正式 {{ roster.enrolledCount }} / {{ roster.capacity }} 人
-              <template v-if="roster.waitlistedCount"> · 候补 {{ roster.waitlistedCount }} 人</template>
+              {{ t('appUpdates.channels.Production') }} {{ roster.enrolledCount }} / {{ roster.capacity }} {{ t('graduationAudits.people') }}
+              <template v-if="roster.waitlistedCount"> · 候补 {{ roster.waitlistedCount }} {{ t('graduationAudits.people') }}</template>
             </small>
           </div>
           <div class="roster-actions">
@@ -1488,7 +1488,7 @@ onMounted(async () => {
       <template v-if="roster">
         <div class="proxy-course-note">
           <b>{{ roster.courseName }}</b>
-          <span>{{ roster.taskNumber }} · 当前 {{ roster.enrolledCount }} / {{ roster.capacity }} 人</span>
+          <span>{{ roster.taskNumber }} · 当前 {{ roster.enrolledCount }} / {{ roster.capacity }} {{ t('graduationAudits.people') }}</span>
         </div>
         <div class="proxy-search">
           <el-input
@@ -1529,7 +1529,7 @@ onMounted(async () => {
       </template>
       <template #footer>
         <div class="proxy-dialog-footer">
-          <span class="proxy-selected-count">已选择 {{ selectedStudentIds.length }} 人</span>
+          <span class="proxy-selected-count">{{ t('notificationBatch.k56') }} {{ selectedStudentIds.length }} {{ t('graduationAudits.people') }}</span>
           <el-button @click="proxyDialog = false">{{ t('businessLabels.cancel') }}</el-button>
           <el-button
             type="primary"
@@ -1545,7 +1545,7 @@ onMounted(async () => {
       <template v-if="roster">
         <div class="proxy-course-note">
           <b>{{ roster.courseName }}</b>
-          <span>{{ roster.taskNumber }} · 当前 {{ roster.enrolledCount }} / {{ roster.capacity }} 人</span>
+          <span>{{ roster.taskNumber }} · 当前 {{ roster.enrolledCount }} / {{ roster.capacity }} {{ t('graduationAudits.people') }}</span>
         </div>
         <el-alert
           class="roster-notice"
@@ -1593,7 +1593,7 @@ onMounted(async () => {
       </template>
       <template #footer>
         <div class="proxy-dialog-footer">
-          <span class="proxy-selected-count">已选择 {{ selectedStudentIds.length }} 人</span>
+          <span class="proxy-selected-count">{{ t('notificationBatch.k56') }} {{ selectedStudentIds.length }} {{ t('graduationAudits.people') }}</span>
           <el-button @click="forceDialog = false">{{ t('businessLabels.cancel') }}</el-button>
           <el-button
             type="danger"

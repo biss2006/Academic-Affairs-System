@@ -662,8 +662,8 @@ onBeforeUnmount(() => {
         </el-form-item>
         <el-form-item :label="t('baseData.operationalStatus')">
           <div class="schedule-status">
-            <span>上次扫描：{{ schedule.lastRunAt ? new Date(schedule.lastRunAt).toLocaleString(getDisplayLocale()) : '尚未运行' }}</span>
-            <span v-if="schedule.isEnabled">下次扫描：{{ schedule.nextRunAt ? new Date(schedule.nextRunAt).toLocaleString(getDisplayLocale()) : '启用后将尽快运行' }}</span>
+            <span>{{ t('gradeAnalysisTemplate.k8', { value: schedule.lastRunAt ? new Date(schedule.lastRunAt).toLocaleString(getDisplayLocale()) : t('gradeAnalysisTemplate.k0') }) }}</span>
+            <span v-if="schedule.isEnabled">{{ t('gradeAnalysisTemplate.k9', { value: schedule.nextRunAt ? new Date(schedule.nextRunAt).toLocaleString(getDisplayLocale()) : t('gradeAnalysisTemplate.k1') }) }}</span>
           </div>
         </el-form-item>
       </el-form>
@@ -680,16 +680,16 @@ onBeforeUnmount(() => {
       <el-select v-model="collegeId" clearable :placeholder="t('courses.allColleges')" style="width: 190px" @change="reloadCurrent(true)">
         <el-option v-for="college in colleges" :key="college.id" :label="college.name" :value="college.id" />
       </el-select>
-      <el-input v-model="keyword" clearable :placeholder="analysisMode === 'courses' ? '课程名称或编号' : '课程、教学班名称或编号'" :prefix-icon="Search" @keyup.enter="reloadCurrent(true)" />
+      <el-input v-model="keyword" clearable :placeholder="analysisMode === 'courses' ? t('gradeAnalysisTemplate.k2') : t('gradeAnalysisTemplate.k3')" :prefix-icon="Search" @keyup.enter="reloadCurrent(true)" />
       <el-input v-if="analysisMode === 'classes'" v-model="teacherKeyword" clearable :placeholder="t('batchBusiness.k7')" :prefix-icon="Search" @keyup.enter="loadClasses(true)" @clear="loadClasses(true)" />
-      <el-checkbox v-model="riskOnly" @change="reloadCurrent(true)">仅看预警{{ analysisMode === 'courses' ? '科目' : '班' }}</el-checkbox>
+      <el-checkbox v-model="riskOnly" @change="reloadCurrent(true)">{{ t(analysisMode === 'courses' ? 'gradeAnalysisTemplate.k6' : 'gradeAnalysisTemplate.k7') }}</el-checkbox>
       <el-button type="primary" @click="reloadCurrent(true)">{{ t('businessLabels.search') }}</el-button>
       <el-button :icon="Refresh" @click="resetFilters">{{ t('businessLabels.reset') }}</el-button>
     </section>
 
     <section v-if="analysisMode === 'classes'" class="analytics-shell">
       <aside class="class-rail" v-loading="loading">
-        <header><strong>{{ t('workflowBatch.k37') }}</strong><small>{{ total }} 个已生成统计</small></header>
+        <header><strong>{{ t('workflowBatch.k37') }}</strong><small>{{ t('gradeAnalysisTemplate.k10', { count: total }) }}</small></header>
         <button
           v-for="item in classes"
           :key="item.gradeSheetId"
@@ -699,8 +699,8 @@ onBeforeUnmount(() => {
         >
           <span class="course-code">{{ item.courseCode }} · {{ item.taskNumber }}</span>
           <strong>{{ item.courseName }}</strong>
-          <small>{{ item.teacherNames.join('、') || '未标注教师' }} · {{ item.studentCount }} 人</small>
-          <span class="option-metrics"><b>{{ number(item.averageScore) }}</b> 平均分 · <b>{{ number(item.passRate) }}%</b> 合格</span>
+          <small>{{ t('gradeAnalysisTemplate.k11', { teachers: item.teacherNames.join(t('academicPlanning.separator')) || t('gradeAnalysisTemplate.k4'), count: item.studentCount }) }}</small>
+          <span class="option-metrics">{{ t('gradeAnalysisTemplate.k12', { average: number(item.averageScore), rate: number(item.passRate) }) }}</span>
         </button>
         <el-empty v-if="!loading && !classes.length" :image-size="72" :description="t('workflowBatch.k38')" />
         <el-pagination
@@ -718,7 +718,7 @@ onBeforeUnmount(() => {
             <div>
               <span>{{ report.courseCode }} · {{ report.taskNumber }} · {{ report.termName }}</span>
               <h3>{{ report.courseName }}</h3>
-              <p>{{ report.taskName }} · 数据更新时间 {{ new Date(summary.calculatedAt).toLocaleString() }}</p>
+              <p>{{ t('gradeAnalysisTemplate.k13', { name: report.taskName, time: new Date(summary.calculatedAt).toLocaleString(getDisplayLocale()) }) }}</p>
             </div>
             <div class="report-actions">
               <el-button type="primary" plain :icon="Download" :loading="exporting" @click="exportWordReport">{{ t('workflowBatch.k41') }}</el-button>
@@ -730,21 +730,21 @@ onBeforeUnmount(() => {
             <article><span>{{ t('courseStats.average') }}</span><strong>{{ number(summary.averageScore) }}</strong><small>{{ t('workflowBatch.k43') }}</small></article>
             <article><span>{{ t('workflowBatch.k44') }}</span><strong>{{ number(summary.medianScore) }}</strong><small>{{ t('workflowBatch.k45') }}</small></article>
             <article><span>{{ t('workflowBatch.k46') }}</span><strong>{{ number(summary.standardDeviation, 2) }}</strong><small>{{ t('workflowBatch.k47') }}</small></article>
-            <article><span>{{ t('workflowBatch.k48') }}</span><strong>{{ number(summary.highestScore) }} / {{ number(summary.lowestScore) }}</strong><small>成绩跨度 {{ number(summary.highestScore - summary.lowestScore) }}</small></article>
-            <article><span>{{ t('courseStats.passRate') }}</span><strong>{{ number(summary.passRate) }}%</strong><small>{{ summary.passedCount }} / {{ summary.studentCount }} 人</small></article>
-            <article><span>{{ t('workflowBatch.k49') }}</span><strong>{{ number(summary.excellentRate) }}%</strong><small>{{ summary.excellentCount }} 人达到 90 分</small></article>
+            <article><span>{{ t('workflowBatch.k48') }}</span><strong>{{ number(summary.highestScore) }} / {{ number(summary.lowestScore) }}</strong><small>{{ t('gradeAnalysisTemplate.k14', { value: number(summary.highestScore - summary.lowestScore) }) }}</small></article>
+            <article><span>{{ t('courseStats.passRate') }}</span><strong>{{ number(summary.passRate) }}%</strong><small>{{ summary.passedCount }} / {{ summary.studentCount }} {{ t('graduationAudits.people') }}</small></article>
+            <article><span>{{ t('workflowBatch.k49') }}</span><strong>{{ number(summary.excellentRate) }}%</strong><small>{{ t('gradeAnalysisTemplate.k16', { count: summary.excellentCount }) }}</small></article>
           </section>
 
           <section v-if="delta" class="benchmark-note">
             <span>{{ t('workflowBatch.k50') }}</span>
-            <strong :class="{ negative: delta.averageScoreDifference < 0 }">平均分 {{ signed(delta.averageScoreDifference, ' 分') }}</strong>
-            <strong :class="{ negative: delta.passRateDifference < 0 }">合格率 {{ signed(delta.passRateDifference, '%') }}</strong>
-            <small>全校基准：平均 {{ number(delta.universityAverageScore) }}，合格率 {{ number(delta.universityPassRate) }}%</small>
+            <strong :class="{ negative: delta.averageScoreDifference < 0 }">{{ t('gradeAnalysisTemplate.k17', { value: t('approvalBatch.k84', { score: signed(delta.averageScoreDifference) }) }) }}</strong>
+            <strong :class="{ negative: delta.passRateDifference < 0 }">{{ t('courseStats.passRate') }} {{ signed(delta.passRateDifference, '%') }}</strong>
+            <small>{{ t('gradeAnalysisTemplate.k19', { average: number(delta.universityAverageScore), rate: number(delta.universityPassRate) }) }}</small>
           </section>
 
           <section class="chart-grid">
             <article class="chart-card">
-              <header><div><span>DISTRIBUTION</span><h4>{{ t('workflowBatch.k51') }}</h4></div><p>{{ summary.studentCount }} 人，按五个固定区间统计</p></header>
+              <header><div><span>DISTRIBUTION</span><h4>{{ t('workflowBatch.k51') }}</h4></div><p>{{ t('gradeAnalysisTemplate.k20', { count: summary.studentCount }) }}</p></header>
               <div ref="distributionElement" class="chart" />
             </article>
             <article class="chart-card">
@@ -778,7 +778,7 @@ onBeforeUnmount(() => {
 
     <section v-else class="analytics-shell course-overview-shell">
       <aside class="class-rail" v-loading="loading">
-        <header><strong>{{ t('workflowBatch.k60') }}</strong><small>{{ courseTotal }} 个已生成统计</small></header>
+        <header><strong>{{ t('workflowBatch.k60') }}</strong><small>{{ t('gradeAnalysisTemplate.k10', { count: courseTotal }) }}</small></header>
         <button
           v-for="item in courses"
           :key="item.courseId"
@@ -788,8 +788,8 @@ onBeforeUnmount(() => {
         >
           <span class="course-code">{{ item.courseCode }} · {{ item.collegeName }}</span>
           <strong>{{ item.courseName }}</strong>
-          <small>{{ item.teachingClassCount }} 个教学班 · {{ item.studentCount }} 人</small>
-          <span class="option-metrics"><b>{{ number(item.averageScore) }}</b> 平均分 · <b>{{ number(item.passRate) }}%</b> 合格</span>
+          <small>{{ t('gradeAnalysisTemplate.k21', { classes: item.teachingClassCount, students: item.studentCount }) }}</small>
+          <span class="option-metrics">{{ t('gradeAnalysisTemplate.k12', { average: number(item.averageScore), rate: number(item.passRate) }) }}</span>
         </button>
         <el-empty v-if="!loading && !courses.length" :image-size="72" :description="t('workflowBatch.k38')" />
         <el-pagination
@@ -805,8 +805,8 @@ onBeforeUnmount(() => {
           <header class="report-heading">
             <div>
               <span>{{ courseReport.summary.courseCode }} · {{ courseReport.summary.collegeName }}</span>
-              <h3>{{ courseReport.summary.courseName }} · 科目总体分析</h3>
-              <p>覆盖 {{ courseReport.summary.termCount }} 个学期、{{ courseReport.summary.teachingClassCount }} 个教学班；仅统计已正式发布成绩。</p>
+              <h3>{{ t('gradeAnalysisTemplate.k22', { name: courseReport.summary.courseName }) }}</h3>
+              <p>{{ t('gradeAnalysisTemplate.k23', { terms: courseReport.summary.termCount, classes: courseReport.summary.teachingClassCount }) }}</p>
             </div>
             <div class="report-actions">
               <el-button type="primary" plain :icon="Download" :loading="courseExporting" @click="exportCourseWordReport">{{ t('workflowBatch.k41') }}</el-button>
@@ -815,9 +815,9 @@ onBeforeUnmount(() => {
           </header>
           <section class="kpi-strip">
             <article><span>{{ t('courseStats.average') }}</span><strong>{{ number(courseReport.summary.averageScore) }}</strong><small>{{ t('workflowBatch.k62') }}</small></article>
-            <article><span>{{ t('courseStats.passRate') }}</span><strong>{{ number(courseReport.summary.passRate) }}%</strong><small>{{ courseReport.summary.passedCount }} / {{ courseReport.summary.studentCount }} 人</small></article>
-            <article><span>{{ t('workflowBatch.k49') }}</span><strong>{{ number(courseReport.summary.excellentRate) }}%</strong><small>{{ courseReport.summary.excellentCount }} 人达到 90 分</small></article>
-            <article><span>{{ t('workflowBatch.k48') }}</span><strong>{{ number(courseReport.summary.highestScore) }} / {{ number(courseReport.summary.lowestScore) }}</strong><small>成绩跨度 {{ number(courseReport.summary.highestScore - courseReport.summary.lowestScore) }}</small></article>
+            <article><span>{{ t('courseStats.passRate') }}</span><strong>{{ number(courseReport.summary.passRate) }}%</strong><small>{{ courseReport.summary.passedCount }} / {{ courseReport.summary.studentCount }} {{ t('graduationAudits.people') }}</small></article>
+            <article><span>{{ t('workflowBatch.k49') }}</span><strong>{{ number(courseReport.summary.excellentRate) }}%</strong><small>{{ t('gradeAnalysisTemplate.k16', { count: courseReport.summary.excellentCount }) }}</small></article>
+            <article><span>{{ t('workflowBatch.k48') }}</span><strong>{{ number(courseReport.summary.highestScore) }} / {{ number(courseReport.summary.lowestScore) }}</strong><small>{{ t('gradeAnalysisTemplate.k14', { value: number(courseReport.summary.highestScore - courseReport.summary.lowestScore) }) }}</small></article>
             <article><span>{{ t('workflowBatch.k63') }}</span><strong>{{ courseReport.summary.teachingClassCount }}</strong><small>{{ t('workflowBatch.k64') }}</small></article>
             <article><span>{{ t('workflowBatch.k65') }}</span><strong class="date-metric">{{ new Date(courseReport.summary.calculatedAt).toLocaleDateString(getDisplayLocale()) }}</strong><small>{{ t('workflowBatch.k66') }}</small></article>
           </section>
@@ -871,7 +871,7 @@ onBeforeUnmount(() => {
       <header>
         <div>
           <span>DISCUSSION</span>
-          <h3>{{ commentCourseName }} · 课程讨论</h3>
+          <h3>{{ t('gradeAnalysisTemplate.k24', { name: commentCourseName }) }}</h3>
           <p>{{ t('workflowBatch.k72') }}</p>
         </div>
         <el-button :icon="Refresh" circle :aria-label="t('workflowBatch.k73')" @click="loadComments(true)" />
@@ -884,13 +884,13 @@ onBeforeUnmount(() => {
       <el-empty v-if="!commentsLoading && !comments.length" :image-size="64" :description="t('discussion.empty')" />
       <ol v-else class="comment-list">
         <li v-for="comment in comments" :key="comment.id">
-          <div class="comment-meta"><strong>{{ comment.authorName || '未命名用户' }}</strong><span v-if="comment.isAnonymous">{{ t('discussion.anonymous') }}</span><time>{{ new Date(comment.createdAt).toLocaleString(getDisplayLocale()) }}</time></div>
+          <div class="comment-meta"><strong>{{ comment.authorName || t('gradeAnalysisTemplate.k5') }}</strong><span v-if="comment.isAnonymous">{{ t('discussion.anonymous') }}</span><time>{{ new Date(comment.createdAt).toLocaleString(getDisplayLocale()) }}</time></div>
           <p>{{ comment.content }}</p>
           <div class="comment-actions">
-            <el-button text size="small" :type="comment.hasLiked ? 'primary' : 'default'" @click="toggleReaction(comment, 'Like')">赞 {{ comment.likeCount }}</el-button>
-            <el-button text size="small" :type="comment.hasInsightful ? 'primary' : 'default'" @click="toggleReaction(comment, 'Insightful')">有启发 {{ comment.insightfulCount }}</el-button>
-            <el-button text size="small" :type="comment.hasAgreed ? 'primary' : 'default'" @click="toggleReaction(comment, 'Agree')">认同 {{ comment.agreeCount }}</el-button>
-            <el-button text size="small" @click="toggleReplies(comment)">回复{{ comment.replyCount ? ` (${comment.replyCount})` : '' }}</el-button>
+            <el-button text size="small" :type="comment.hasLiked ? 'primary' : 'default'" @click="toggleReaction(comment, 'Like')">{{ t('discussion.reactions.Like') }} {{ comment.likeCount }}</el-button>
+            <el-button text size="small" :type="comment.hasInsightful ? 'primary' : 'default'" @click="toggleReaction(comment, 'Insightful')">{{ t('discussion.reactions.Insightful') }} {{ comment.insightfulCount }}</el-button>
+            <el-button text size="small" :type="comment.hasAgreed ? 'primary' : 'default'" @click="toggleReaction(comment, 'Agree')">{{ t('discussion.reactions.Agree') }} {{ comment.agreeCount }}</el-button>
+            <el-button text size="small" @click="toggleReplies(comment)">{{ t('discussion.reply') }}{{ comment.replyCount ? ` (${comment.replyCount})` : '' }}</el-button>
             <el-button v-if="comment.canDelete" text type="danger" size="small" :icon="Delete" @click="deleteComment(comment)">{{ t('businessLabels.delete') }}</el-button>
           </div>
           <div v-if="replyOpen[comment.id]" class="reply-panel" v-loading="replyLoading[comment.id]">

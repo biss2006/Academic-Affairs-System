@@ -642,7 +642,7 @@ onBeforeUnmount(() => {
               <p>
                 <template v-if="session.classroomId">{{ session.buildingName }} · {{ session.classroomName }} · {{ session.classroomCapacity }}座</template>
                 <template v-else><el-tag size="small" type="warning">{{ t('batchBusiness.k23') }}</el-tag></template>
-                · {{ session.enrolledCount ?? session.studentCount ?? 0 }} 人
+                · {{ session.enrolledCount ?? session.studentCount ?? 0 }} {{ t('graduationAudits.people') }}
                 <template v-if="session.requiredBuildingName"> · 限{{ session.requiredBuildingName }}</template>
                 <template v-if="session.requiredInvigilatorCount > 1"> · {{ session.requiredInvigilatorCount }}名监考</template>
               </p>
@@ -684,8 +684,8 @@ onBeforeUnmount(() => {
             <span>{{ session.courseCode }} · {{ session.taskNumber }}</span>
             <h4>{{ session.courseName }}</h4>
             <p>
-              {{ session.buildingName ? `${session.buildingName} · ${session.classroomName}` : '考场待定' }}
-              · {{ session.enrolledCount }} 人 · 已录 {{ session.gradedCount }} 人
+              {{ session.buildingName ? `${session.buildingName} · ${session.classroomName}` : t('dashboard.student.examRoomPending') }}
+              · {{ session.enrolledCount }} 人 · 已录 {{ session.gradedCount }} {{ t('graduationAudits.people') }}
             </p>
           </div>
           <div class="exam-row-actions">
@@ -704,10 +704,10 @@ onBeforeUnmount(() => {
         <div>
           <span>{{ item.courseCode }} · {{ item.taskNumber }}</span>
           <h3>{{ item.courseName }}</h3>
-          <p>{{ item.buildingName ? `${item.buildingName} · ${item.classroomName}` : '考场待定' }}</p>
-          <el-tag v-if="item.seatNumber" size="small" type="success">座位号 {{ item.seatNumber }}</el-tag>
+          <p>{{ item.buildingName ? `${item.buildingName} · ${item.classroomName}` : t('dashboard.student.examRoomPending') }}</p>
+          <el-tag v-if="item.seatNumber" size="small" type="success">{{ t('batchBusiness.k28') }} {{ item.seatNumber }}</el-tag>
           <p v-if="item.reason" style="margin-top: 4px">
-            <span>补考原因：{{ item.reason === 1 ? '不及格' : item.reason === 2 ? '缺考' : '缓考通过' }}</span>
+            <span>补考原因：{{ item.reason === 1 ? t('statisticsStatuses.fail') : item.reason === 2 ? t('dashboard.student.examStatus.Absent') : '缓考通过' }}</span>
             <span v-if="item.makeupScore != null"> · 成绩：<b>{{ item.makeupScore }}</b></span>
           </p>
         </div>
@@ -730,7 +730,7 @@ onBeforeUnmount(() => {
         <div>
           <span>{{ item.courseCode }} · {{ item.taskNumber }}</span>
           <h3>{{ item.courseName }}</h3>
-          <p>{{ item.buildingName ? `${item.buildingName} · ${item.classroomName}` : '考场待定' }}</p>
+          <p>{{ item.buildingName ? `${item.buildingName} · ${item.classroomName}` : t('dashboard.student.examRoomPending') }}</p>
         </div>
         <footer>
           <el-icon><UserFilled /></el-icon>
@@ -775,7 +775,7 @@ onBeforeUnmount(() => {
             </el-select>
           </div>
           <div class="task-selection-actions">
-            <span>可选 {{ filteredTasks.length }} 个，已选 {{ selectedTaskIds.length }} 个</span>
+            <span>{{ t('businessLabels.optional') }} {{ filteredTasks.length }} 个，已选 {{ selectedTaskIds.length }} 个</span>
             <el-button link type="primary" @click="selectFilteredTasks">{{ t('workflowBatch.k8') }}</el-button>
             <el-button link @click="clearFilteredTasks">{{ t('workflowBatch.k5') }}</el-button>
           </div>
@@ -842,7 +842,7 @@ onBeforeUnmount(() => {
       <template #footer>
         <el-button @click="sessionDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" @click="saveSession">
-          {{ editingSession ? '保存修改' : `批量创建 ${selectedTaskIds.length} 个场次` }}
+          {{ editingSession ? t('businessLabels.saveChanges') : `批量创建 ${selectedTaskIds.length} 个场次` }}
         </el-button>
       </template>
     </el-dialog>
@@ -856,7 +856,7 @@ onBeforeUnmount(() => {
         <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" width="130" />
         <el-table-column label="补考原因" width="90">
           <template #default="scope">
-            <span>{{ scope.row.reason === 1 ? '不及格' : scope.row.reason === 2 ? '缺考' : scope.row.reason === 3 ? '缓考通过' : '-' }}</span>
+            <span>{{ scope.row.reason === 1 ? t('statisticsStatuses.fail') : scope.row.reason === 2 ? t('dashboard.student.examStatus.Absent') : scope.row.reason === 3 ? '缓考通过' : '-' }}</span>
           </template>
         </el-table-column>
         <el-table-column :label="t('businessLabels.score')" width="70">
@@ -871,7 +871,7 @@ onBeforeUnmount(() => {
     <el-dialog v-model="enrollmentDialog" title="登记补考学生" width="700px">
       <div v-if="enrollmentSession">
         <p><b>{{ enrollmentSession.courseName }}</b> · {{ dateOnlyText(enrollmentSession.examDate) }} {{ periodLabel(enrollmentSession) }}</p>
-        <p style="margin-bottom: 12px">当前已登记：<b>{{ enrollmentSession.enrolledCount ?? enrollmentSession.studentCount }}</b> 人</p>
+        <p style="margin-bottom: 12px">当前已登记：<b>{{ enrollmentSession.enrolledCount ?? enrollmentSession.studentCount }}</b> {{ t('graduationAudits.people') }}</p>
         <el-button type="primary" :icon="Search" @click="loadEligibleStudents" :loading="eligibleLoading" style="margin-bottom: 12px">查询补考资格</el-button>
         <el-table v-if="eligibleStudents.length" :data="eligibleStudents" @selection-change="onEnrollmentSelection" ref="enrollmentTable">
           <el-table-column type="selection" width="40" />
@@ -880,7 +880,7 @@ onBeforeUnmount(() => {
           <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" width="140" />
           <el-table-column label="补考原因" width="100">
             <template #default="scope">
-              <span>{{ scope.row.reason === 1 ? '不及格' : scope.row.reason === 2 ? '缺考' : '缓考通过' }}</span>
+              <span>{{ scope.row.reason === 1 ? t('statisticsStatuses.fail') : scope.row.reason === 2 ? t('dashboard.student.examStatus.Absent') : '缓考通过' }}</span>
             </template>
           </el-table-column>
           <el-table-column :label="t('businessLabels.details')" min-width="120">
@@ -909,7 +909,7 @@ onBeforeUnmount(() => {
           <el-table-column prop="name" :label="t('businessLabels.name')" width="80" />
           <el-table-column label="补考原因" width="90">
             <template #default="scope">
-              <span>{{ scope.row.reason === 1 ? '不及格' : scope.row.reason === 2 ? '缺考' : '缓考通过' }}</span>
+              <span>{{ scope.row.reason === 1 ? t('statisticsStatuses.fail') : scope.row.reason === 2 ? t('dashboard.student.examStatus.Absent') : '缓考通过' }}</span>
             </template>
           </el-table-column>
           <el-table-column label="补考成绩" width="150">
