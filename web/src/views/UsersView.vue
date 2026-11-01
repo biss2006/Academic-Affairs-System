@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-const { t } = useI18n()
+import { getDisplayLocale } from '../i18n'
+const { t, te } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
 import {
   Document, Download, EditPen, Key, Plus, Search, Upload,
@@ -67,12 +68,12 @@ const scopePriority: Record<DataScope, number> = {
   College: 2,
   All: 3,
 }
-const scopeNames: Record<DataScope, string> = {
-  Self: '本人数据',
-  Class: '所带班级',
-  College: '所属学院',
-  All: '全校数据',
-}
+const scopeNames = computed<Record<DataScope, string>>(() => ({
+  Self: t('usersBatch.k0'),
+  Class: t('usersBatch.k1'),
+  College: t('usersBatch.k2'),
+  All: t('usersBatch.k3'),
+}))
 const editingScope = computed(() => {
   const values = roles.value
     .filter((role) => editingRoles.value.includes(role.name))
@@ -82,7 +83,7 @@ const editingScope = computed(() => {
       scopePriority[value] > scopePriority[current] ? value : current,
     'Self',
   )
-  return scopeNames[effective]
+  return scopeNames.value[effective]
 })
 const roleByName = computed(() => new Map(roles.value.map(role => [role.name, role])))
 const permissionsFor = (roleNames: string[]) => Array.from(new Map(
@@ -97,7 +98,11 @@ const createHasPrivilegedRole = computed(() => form.roles.some(
 const editingHasPrivilegedRole = computed(() => editingRoles.value.some(
   name => roleByName.value.get(name)?.privileged,
 ))
-const roleLabel = (name: string) => roleByName.value.get(name)?.displayName ?? name
+const roleLabel = (name: string) => te(`calendar.roles.${name}`) ? t(`calendar.roles.${name}`) : roleByName.value.get(name)?.displayName ?? name
+function classOptionLabel(item: AdministrativeClassOption, assigned: boolean) {
+  return t('usersBatch.k59', { grade: item.grade, name: item.name, major: item.majorName, assignment: assigned ? t('usersBatch.k60', { name: item.counselorName }) : '' })
+}
+
 async function load(resetPage = false) {
   if (resetPage) page.value = 1
   loading.value = true
@@ -134,7 +139,7 @@ async function load(resetPage = false) {
 
 async function downloadTemplate() {
   try {
-    await downloadApiFile('/users/template', '用户与权限导入模板.xlsx')
+    await downloadApiFile('/users/template', t('usersBatch.k4'))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   }
@@ -142,14 +147,14 @@ async function downloadTemplate() {
 
 async function exportRows() {
   try {
-    await downloadApiFile('/users/export', '用户与权限.xlsx', { params: {
+    await downloadApiFile('/users/export', t('usersBatch.k5'), { params: {
       keyword: keyword.value.trim() || undefined,
       roleName: roleFilter.value,
       collegeId: collegeFilter.value,
       isEnabled: enabledFilter.value,
       hasLoggedIn: loginFilter.value,
     } })
-    ElMessage.success('用户与权限已导出')
+    ElMessage.success(t('usersBatch.k6'))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   }
@@ -168,13 +173,13 @@ async function handleImport(event: Event) {
   try {
     const preview = (await importExcel('/users/import', file, true)).data
     const confirmed = await ElMessageBox.confirm(
-      `预检通过：将新增 ${preview.created} 个账号、更新 ${preview.updated} 个账号，共处理 ${preview.total} 个。确认正式导入？`,
-      '确认账号导入',
-      { type: 'warning', confirmButtonText: '正式导入', cancelButtonText: '取消' },
+      t('usersBatch.k51', { created: preview.created, updated: preview.updated, total: preview.total }),
+      t('usersBatch.k7'),
+      { type: 'warning', confirmButtonText: t('usersBatch.k8'), cancelButtonText: t('businessLabels.cancel') },
     ).then(() => true).catch(() => false)
     if (!confirmed) return
     const { data } = await importExcel('/users/import', file)
-    ElMessage.success(`导入完成：新增 ${data.created} 个，更新 ${data.updated} 个`)
+    ElMessage.success(t('usersBatch.k52', { created: data.created, updated: data.updated }))
     await load()
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -242,14 +247,14 @@ async function create() {
   try {
     if (createHasPrivilegedRole.value) {
       const confirmed = await ElMessageBox.confirm(
-        `将创建高权限账号“${form.displayName || form.userName}”，请确认人员与职责。`,
-        '确认创建高权限账号',
-        { type: 'warning', confirmButtonText: '确认创建', cancelButtonText: '取消' },
+        t('usersBatch.k53', { name: form.displayName || form.userName }),
+        t('usersBatch.k9'),
+        { type: 'warning', confirmButtonText: t('usersBatch.k10'), cancelButtonText: t('businessLabels.cancel') },
       ).then(() => true).catch(() => false)
       if (!confirmed) return
     }
     await http.post('/users', form)
-    ElMessage.success('账号已创建')
+    ElMessage.success(t('usersBatch.k11'))
     dialogVisible.value = false
     administrativeClasses.value = []
     await load()
@@ -262,14 +267,14 @@ async function setStatus(row: any) {
   try {
     if (row.isEnabled) {
       const confirmed = await ElMessageBox.confirm(
-        `停用“${row.displayName}”后，其访问令牌与登录会话将失效。`,
-        '确认停用账号',
-        { type: 'warning', confirmButtonText: '确认停用', cancelButtonText: '取消' },
+        t('usersBatch.k54', { name: row.displayName }),
+        t('usersBatch.k12'),
+        { type: 'warning', confirmButtonText: t('usersBatch.k13'), cancelButtonText: t('businessLabels.cancel') },
       ).then(() => true).catch(() => false)
       if (!confirmed) return
     }
     await http.put(`/users/${row.id}/status`, { isEnabled: !row.isEnabled })
-    ElMessage.success(row.isEnabled ? '账号已停用' : '账号已启用')
+    ElMessage.success(row.isEnabled ? t('usersBatch.k14') : t('usersBatch.k15'))
     await load()
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -310,9 +315,9 @@ async function saveRoles() {
   try {
     if (editingHasPrivilegedRole.value) {
       const confirmed = await ElMessageBox.confirm(
-        `将为“${editingUser.value.displayName}”授予高风险平台权限，请确认人员与职责。`,
-        '确认高权限角色',
-        { type: 'warning', confirmButtonText: '确认授权', cancelButtonText: '取消' },
+        t('usersBatch.k55', { name: editingUser.value.displayName }),
+        t('usersBatch.k16'),
+        { type: 'warning', confirmButtonText: t('usersBatch.k17'), cancelButtonText: t('businessLabels.cancel') },
       ).then(() => true).catch(() => false)
       if (!confirmed) return
     }
@@ -322,7 +327,7 @@ async function saveRoles() {
       roles: editingRoles.value,
       counselorClassIds: isEditingCounselor.value ? editingCounselorClassIds.value : [],
     })
-    ElMessage.success('角色与数据范围已更新')
+    ElMessage.success(t('usersBatch.k18'))
     roleDialogVisible.value = false
     administrativeClasses.value = []
     await load()
@@ -340,7 +345,7 @@ function openPasswordReset(row: any) {
 async function resetPassword() {
   if (!passwordUser.value) return
   if (passwordForm.newPassword.length < 8) {
-    ElMessage.warning('新密码至少需要 8 位。')
+    ElMessage.warning(t('usersBatch.k19'))
     return
   }
   if (passwordForm.newPassword !== passwordForm.confirmPassword) {
@@ -351,7 +356,7 @@ async function resetPassword() {
     await http.put(`/users/${passwordUser.value.id}/password`, {
       newPassword: passwordForm.newPassword,
     })
-    ElMessage.success(`已重置 ${passwordUser.value.displayName} 的密码`)
+    ElMessage.success(t('usersBatch.k56', { name: passwordUser.value.displayName }))
     passwordDialogVisible.value = false
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -367,27 +372,27 @@ onMounted(load)
       <div>
         <span class="section-kicker">IDENTITY & ACCESS</span>
         <h2>{{ t('dataQuality.modules.identity') }}</h2>
-        <p>统一查看角色能力、有效数据范围和高风险权限；所有授权仍由后端强制执行。</p>
+        <p>{{ t('usersBatch.k20') }}</p>
       </div>
-      <el-button type="primary" :icon="Plus" @click="openCreate">创建账号</el-button>
+      <el-button type="primary" :icon="Plus" @click="openCreate">{{ t('usersBatch.k21') }}</el-button>
     </section>
 
     <section class="data-card permission-model-card">
       <div class="permission-model-heading">
         <div>
           <span class="section-kicker">ROLE CAPABILITY MAP</span>
-          <h3>角色权限模型</h3>
+          <h3>{{ t('usersBatch.k22') }}</h3>
         </div>
-        <el-tag effect="plain">角色叠加取并集 · 数据范围取最高级</el-tag>
+        <el-tag effect="plain">{{ t('usersBatch.k23') }}</el-tag>
       </div>
       <el-collapse>
         <el-collapse-item v-for="role in roles" :key="role.name" :name="role.name">
           <template #title>
             <div class="role-model-title">
-              <strong>{{ role.displayName }}</strong>
+              <strong>{{ roleLabel(role.name) }}</strong>
               <code>{{ role.name }}</code>
               <el-tag size="small" effect="plain">{{ scopeNames[role.dataScope] }}</el-tag>
-              <el-tag v-if="role.privileged" size="small" type="danger">高风险</el-tag>
+              <el-tag v-if="role.privileged" size="small" type="danger">{{ t('usersBatch.k24') }}</el-tag>
               <span>{{ role.description }}</span>
             </div>
           </template>
@@ -413,7 +418,7 @@ onMounted(load)
           v-model="keyword"
           :prefix-icon="Search"
           clearable
-          placeholder="搜索账号、姓名、工号或角色"
+          :placeholder="t('usersBatch.k25')"
           @clear="load(true)"
           @keyup.enter="load(true)"
         />
@@ -423,13 +428,13 @@ onMounted(load)
         <el-select v-model="collegeFilter" clearable :placeholder="t('businessLabels.allColleges')" @change="load(true)">
           <el-option v-for="college in colleges" :key="college.id" :label="college.name" :value="college.id" />
         </el-select>
-        <el-select v-model="enabledFilter" clearable placeholder="全部账号状态" @change="load(true)">
+        <el-select v-model="enabledFilter" clearable :placeholder="t('usersBatch.k26')" @change="load(true)">
           <el-option :label="t('businessLabels.enabled')" :value="true" />
-          <el-option label="停用" :value="false" />
+          <el-option :label="t('usersBatch.k27')" :value="false" />
         </el-select>
-        <el-select v-model="loginFilter" clearable placeholder="全部登录情况" @change="load(true)">
-          <el-option label="已登录过" :value="true" />
-          <el-option label="从未登录" :value="false" />
+        <el-select v-model="loginFilter" clearable :placeholder="t('usersBatch.k28')" @change="load(true)">
+          <el-option :label="t('usersBatch.k29')" :value="true" />
+          <el-option :label="t('usersBatch.k30')" :value="false" />
         </el-select>
         <el-button :icon="Search" @click="load(true)">{{ t('businessLabels.search') }}</el-button>
         <el-button :icon="Document" @click="downloadTemplate">{{ t('businessLabels.downloadTemplate') }}</el-button>
@@ -442,7 +447,7 @@ onMounted(load)
           accept=".xlsx"
           @change="handleImport"
         />
-        <span>共 {{ total }} 个账号</span>
+        <span>{{ t('usersBatch.k57', { count: total }) }}</span>
       </div>
       <el-table
         v-loading="loading"
@@ -450,7 +455,7 @@ onMounted(load)
       >
         <el-table-column prop="userName" :label="t('auth.login.username')" min-width="130" />
         <el-table-column prop="displayName" :label="t('businessLabels.name')" min-width="120" />
-        <el-table-column prop="staffNumber" label="工号/学号" min-width="130">
+        <el-table-column prop="staffNumber" :label="t('usersBatch.k31')" min-width="130">
           <template #default="{ row }">{{ row.staffNumber || '—' }}</template>
         </el-table-column>
         <el-table-column :label="t('businessLabels.role')" min-width="220">
@@ -458,7 +463,7 @@ onMounted(load)
             <el-tag v-for="role in row.roles" :key="role" class="role-tag" effect="plain">{{ roleLabel(role) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="所带行政班" min-width="230">
+        <el-table-column :label="t('usersBatch.k32')" min-width="230">
           <template #default="{ row }">
             <template v-if="row.counselorClasses?.length">
               <el-tag
@@ -468,27 +473,27 @@ onMounted(load)
                 effect="plain"
                 type="success"
               >{{ item.name }}</el-tag>
-              <span v-if="row.counselorClasses.length > 3" class="field-help">+{{ row.counselorClasses.length - 3 }} 个</span>
+              <span v-if="row.counselorClasses.length > 3" class="field-help">{{ t('usersBatch.k58', { count: row.counselorClasses.length - 3 }) }}</span>
             </template>
             <span v-else>—</span>
           </template>
         </el-table-column>
-        <el-table-column label="最后登录" min-width="170">
-          <template #default="{ row }">{{ row.lastLoginAt ? new Date(row.lastLoginAt).toLocaleString() : '尚未登录' }}</template>
+        <el-table-column :label="t('usersBatch.k33')" min-width="170">
+          <template #default="{ row }">{{ row.lastLoginAt ? new Date(row.lastLoginAt).toLocaleString(getDisplayLocale()) : t('usersBatch.k34') }}</template>
         </el-table-column>
         <el-table-column :label="t('businessLabels.status')" width="90">
-          <template #default="{ row }"><span class="table-status" :class="{ off: !row.isEnabled }">{{ row.isEnabled ? '启用' : '停用' }}</span></template>
+          <template #default="{ row }"><span class="table-status" :class="{ off: !row.isEnabled }">{{ row.isEnabled ? t('usersBatch.k35') : t('usersBatch.k27') }}</span></template>
         </el-table-column>
         <el-table-column :label="t('businessLabels.actions')" width="250" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" :icon="EditPen" @click="openRoleEditor(row)">
-              调整角色
+              {{ t('usersBatch.k36') }}
             </el-button>
             <el-button link type="primary" :icon="Key" @click="openPasswordReset(row)">
-              重置密码
+              {{ t('usersBatch.k37') }}
             </el-button>
             <el-button link :type="row.isEnabled ? 'danger' : 'primary'" @click="setStatus(row)">
-              {{ row.isEnabled ? '停用' : '启用' }}
+              {{ row.isEnabled ? t('usersBatch.k27') : t('usersBatch.k35') }}
             </el-button>
           </template>
         </el-table-column>
@@ -504,17 +509,17 @@ onMounted(load)
       />
     </section>
 
-    <el-dialog v-model="dialogVisible" title="创建账号" width="540px">
+    <el-dialog v-model="dialogVisible" :title="t('usersBatch.k21')" width="540px">
       <el-form label-position="top" class="entity-form">
         <div class="form-grid">
           <el-form-item :label="t('auth.account.username')" required><el-input v-model="form.userName" /></el-form-item>
           <el-form-item :label="t('businessLabels.name')" required><el-input v-model="form.displayName" /></el-form-item>
         </div>
         <div class="form-grid">
-          <el-form-item label="初始密码" required><el-input v-model="form.password" type="password" show-password /></el-form-item>
-          <el-form-item label="工号/学号"><el-input v-model="form.staffNumber" /></el-form-item>
+          <el-form-item :label="t('usersBatch.k38')" required><el-input v-model="form.password" type="password" show-password /></el-form-item>
+          <el-form-item :label="t('usersBatch.k31')"><el-input v-model="form.staffNumber" /></el-form-item>
         </div>
-        <el-form-item label="所属学院">
+        <el-form-item :label="t('usersBatch.k2')">
           <el-select v-model="form.collegeId" clearable @change="changeCreateCollege">
             <el-option v-for="item in colleges" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
@@ -525,7 +530,7 @@ onMounted(load)
           </el-select>
         </el-form-item>
         <div v-if="createPermissions.length" class="permission-preview">
-          <span>合并后功能权限</span>
+          <span>{{ t('usersBatch.k39') }}</span>
           <el-tag
             v-for="permission in createPermissions"
             :key="permission.code"
@@ -533,7 +538,7 @@ onMounted(load)
             effect="plain"
           >{{ permission.name }}</el-tag>
         </div>
-        <el-form-item v-if="isCreatingCounselor" label="所带行政班">
+        <el-form-item v-if="isCreatingCounselor" :label="t('usersBatch.k32')">
           <el-select
             v-model="form.counselorClassIds"
             multiple
@@ -544,26 +549,26 @@ onMounted(load)
             :loading="classOptionsLoading"
             :remote-method="loadCreateClassOptions"
             :disabled="!form.collegeId"
-            placeholder="输入班级编码、名称或专业搜索"
+            :placeholder="t('usersBatch.k40')"
           >
             <el-option
               v-for="item in administrativeClasses"
               :key="item.id"
               :disabled="Boolean(item.counselorUserId)"
-              :label="`${item.grade}级 · ${item.name} · ${item.majorName}${item.counselorName ? `（已绑定${item.counselorName}）` : ''}`"
+              :label="classOptionLabel(item, Boolean(item.counselorName))"
               :value="item.id"
             />
           </el-select>
-          <span class="field-help">学院仅表示组织归属，辅导员的数据权限严格来自这里选择的行政班。</span>
+          <span class="field-help">{{ t('usersBatch.k41') }}</span>
         </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">{{ t('businessLabels.cancel') }}</el-button>
-        <el-button type="primary" @click="create">创建账号</el-button>
+        <el-button type="primary" @click="create">{{ t('usersBatch.k21') }}</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="passwordDialogVisible" title="重置密码" width="460px">
+    <el-dialog v-model="passwordDialogVisible" :title="t('usersBatch.k37')" width="460px">
       <div v-if="passwordUser" class="role-editor-summary">
         <strong>{{ passwordUser.displayName }}</strong>
         <span>{{ passwordUser.userName }}</span>
@@ -572,13 +577,13 @@ onMounted(load)
         :closable="false"
         type="warning"
         show-icon
-        title="保存后旧密码立即失效，请通过安全渠道通知本人。"
+        :title="t('usersBatch.k42')"
       />
       <el-form label-position="top" class="entity-form password-reset-form">
-        <el-form-item label="新密码" required>
+        <el-form-item :label="t('usersBatch.k43')" required>
           <el-input v-model="passwordForm.newPassword" type="password" show-password />
         </el-form-item>
-        <el-form-item label="再次输入新密码" required>
+        <el-form-item :label="t('usersBatch.k44')" required>
           <el-input
             v-model="passwordForm.confirmPassword"
             type="password"
@@ -589,21 +594,21 @@ onMounted(load)
       </el-form>
       <template #footer>
         <el-button @click="passwordDialogVisible = false">{{ t('businessLabels.cancel') }}</el-button>
-        <el-button type="primary" @click="resetPassword">确认重置</el-button>
+        <el-button type="primary" @click="resetPassword">{{ t('usersBatch.k45') }}</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="roleDialogVisible" title="调整角色与数据范围" width="540px">
+    <el-dialog v-model="roleDialogVisible" :title="t('usersBatch.k46')" width="540px">
       <div v-if="editingUser" class="role-editor-summary">
         <strong>{{ editingUser.displayName }}</strong>
-        <span>{{ editingUser.userName }} · {{ editingUser.staffNumber || '未关联工号/学号' }}</span>
+        <span>{{ editingUser.userName }} · {{ editingUser.staffNumber || t('usersBatch.k47') }}</span>
       </div>
       <el-form label-position="top" class="entity-form">
         <div class="form-grid">
-          <el-form-item label="工号/学号">
+          <el-form-item :label="t('usersBatch.k31')">
             <el-input v-model="editingStaffNumber" />
           </el-form-item>
-          <el-form-item label="所属学院">
+          <el-form-item :label="t('usersBatch.k2')">
             <el-select v-model="editingCollegeId" clearable @change="changeEditCollege">
               <el-option
                 v-for="item in colleges"
@@ -625,7 +630,7 @@ onMounted(load)
           </el-select>
         </el-form-item>
         <div v-if="editingPermissions.length" class="permission-preview">
-          <span>合并后功能权限</span>
+          <span>{{ t('usersBatch.k39') }}</span>
           <el-tag
             v-for="permission in editingPermissions"
             :key="permission.code"
@@ -633,7 +638,7 @@ onMounted(load)
             effect="plain"
           >{{ permission.name }}</el-tag>
         </div>
-        <el-form-item v-if="isEditingCounselor" label="所带行政班">
+        <el-form-item v-if="isEditingCounselor" :label="t('usersBatch.k32')">
           <el-select
             v-model="editingCounselorClassIds"
             multiple
@@ -644,30 +649,30 @@ onMounted(load)
             :loading="classOptionsLoading"
             :remote-method="loadEditClassOptions"
             :disabled="!editingCollegeId"
-            placeholder="输入班级编码、名称或专业搜索"
+            :placeholder="t('usersBatch.k40')"
           >
             <el-option
               v-for="item in administrativeClasses"
               :key="item.id"
               :disabled="Boolean(item.counselorUserId && item.counselorUserId !== editingUser?.id)"
-              :label="`${item.grade}级 · ${item.name} · ${item.majorName}${item.counselorName && item.counselorUserId !== editingUser?.id ? `（已绑定${item.counselorName}）` : ''}`"
+              :label="classOptionLabel(item, Boolean(item.counselorName && item.counselorUserId !== editingUser?.id))"
               :value="item.id"
             />
           </el-select>
-          <span class="field-help">取消选择会解除该班绑定；已由其他辅导员负责的班级需先在行政班管理中完成交接。</span>
+          <span class="field-help">{{ t('usersBatch.k48') }}</span>
         </el-form-item>
         <el-alert
           :closable="false"
           type="info"
           show-icon
-          :title="`保存后有效范围：${editingScope}`"
-          description="学院是组织归属；辅导员权限以所带行政班为准。移除辅导员角色会同步解除全部班级绑定。"
+          :title="t('usersBatch.k61', { scope: editingScope })"
+          :description="t('usersBatch.k49')"
         />
       </el-form>
       <template #footer>
         <el-button @click="roleDialogVisible = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" :disabled="!editingRoles.length" @click="saveRoles">
-          保存角色
+          {{ t('usersBatch.k50') }}
         </el-button>
       </template>
     </el-dialog>

@@ -154,7 +154,7 @@ const healthTrack = computed(() => {
     ...components,
     {
       key: 'backup',
-      label: '可恢复备份',
+      label: t('operationsBatch.k0'),
       backend: backup?.provider?.toLowerCase() ?? 'none',
       status: !backup
         ? 'unhealthy'
@@ -164,12 +164,12 @@ const healthTrack = computed(() => {
             ? 'unhealthy'
             : 'warning',
       detail: !backup
-        ? '尚未创建备份。'
+        ? t('operationsBatch.k1')
         : backup.lastDrillSucceeded === true
-          ? '最近备份已通过隔离恢复演练。'
+          ? t('operationsBatch.k2')
           : backup.lastDrillSucceeded === false
-            ? backup.lastDrillDetail ?? '恢复演练失败。'
-            : '备份存在，但尚未执行恢复演练。',
+            ? backup.lastDrillDetail ?? t('operationsBatch.k3')
+            : t('operationsBatch.k4'),
     } as HealthComponent,
   ]
 })
@@ -208,7 +208,7 @@ function formatBytes(value: number) {
 }
 
 function healthLabel(status: HealthStatus) {
-  return status === 'healthy' ? '正常' : status === 'warning' ? '注意' : '异常'
+  return status === 'healthy' ? t('operationsBatch.k5') : status === 'warning' ? t('operationsBatch.k6') : t('operationsBatch.k7')
 }
 
 function statusClass(status: HealthStatus) {
@@ -243,7 +243,7 @@ async function updateSwaggerDocumentation(value: string | number | boolean) {
       { isEnabled },
     )
     swaggerEnabled.value = data.isEnabled
-    ElMessage.success(data.isEnabled ? 'Swagger 文档已开放。' : 'Swagger 文档已关闭。')
+    ElMessage.success(data.isEnabled ? t('operationsBatch.k8') : t('operationsBatch.k9'))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
@@ -347,13 +347,13 @@ function searchJobs() {
 async function createBackup() {
   try {
     const { value } = await ElMessageBox.prompt(
-      '可填写本次备份的变更窗口、发布版本或值班说明。',
-      '创建数据库备份',
+      t('operationsBatch.k10'),
+      t('operationsBatch.k11'),
       {
-        confirmButtonText: '开始备份',
-        cancelButtonText: '取消',
-        inputPlaceholder: '选填，最多 200 字',
-        inputValidator: (text) => text.length <= 200 || '说明不能超过 200 字。',
+        confirmButtonText: t('operationsBatch.k12'),
+        cancelButtonText: t('businessLabels.cancel'),
+        inputPlaceholder: t('operationsBatch.k13'),
+        inputValidator: (text) => text.length <= 200 || t('operationsBatch.k14'),
       },
     )
     backupBusy.value = true
@@ -362,7 +362,7 @@ async function createBackup() {
       { note: value?.trim() || null },
       { timeout: 30 * 60 * 1000 },
     )
-    ElMessage.success('数据库备份已创建。')
+    ElMessage.success(t('operationsBatch.k15'))
     await loadSummary()
   } catch (error) {
     if (error === 'cancel' || error === 'close') return
@@ -375,12 +375,12 @@ async function createBackup() {
 async function runDrill(backup: BackupArtifact) {
   try {
     await ElMessageBox.confirm(
-      `将把“${backup.fileName}”恢复到隔离数据库并执行完整性检查。当前业务数据库不会被覆盖。`,
-      '运行恢复演练',
+      t('operationsBatch.k68', { name: backup.fileName }),
+      t('operationsBatch.k16'),
       {
         type: 'warning',
-        confirmButtonText: '开始隔离演练',
-        cancelButtonText: '取消',
+        confirmButtonText: t('operationsBatch.k17'),
+        cancelButtonText: t('businessLabels.cancel'),
       },
     )
     backupBusy.value = true
@@ -408,22 +408,22 @@ onMounted(refreshAll)
     <header class="console-heading">
       <div>
         <span class="console-kicker">SYSTEM WATCH / {{ formatTime(summary?.generatedAt) }}</span>
-        <h2>运维与审计控制台</h2>
-        <p>检查系统是否可用、任务为何失败，以及备份能否真正恢复。</p>
+        <h2>{{ t('operationsBatch.k18') }}</h2>
+        <p>{{ t('operationsBatch.k19') }}</p>
       </div>
       <el-button :icon="Refresh" :loading="refreshing" @click="refreshAll">
-        刷新状态
+        {{ t('operationsBatch.k20') }}
       </el-button>
     </header>
 
     <section class="swagger-panel">
       <div>
         <span>API DOCUMENTATION</span>
-        <h3>Swagger 文档</h3>
+        <h3>{{ t('operationsBatch.k21') }}</h3>
         <p>
           {{ swaggerEnabled
-            ? '文档与 OpenAPI 定义当前已对外开放。'
-            : '文档当前关闭，访问 /swagger 将返回 404。' }}
+            ? t('operationsBatch.k22')
+            : t('operationsBatch.k23') }}
         </p>
       </div>
       <div class="swagger-actions">
@@ -431,7 +431,7 @@ onMounted(refreshAll)
           v-if="canManageOperations"
           :model-value="swaggerEnabled"
           :loading="swaggerBusy"
-          active-text="已开放"
+          :active-text="t('operationsBatch.k24')"
           :inactive-text="t('graduationClearance.closed')"
           @change="updateSwaggerDocumentation"
         />
@@ -441,20 +441,19 @@ onMounted(refreshAll)
           plain
           @click="openSwaggerDocumentation"
         >
-          打开文档
+          {{ t('operationsBatch.k25') }}
         </el-button>
       </div>
     </section>
 
-    <section class="signal-board" aria-label="系统健康链路">
+    <section class="signal-board" :aria-label="t('operationsBatch.k26')">
       <div class="signal-summary">
-        <span>当前值守结论</span>
+        <span>{{ t('operationsBatch.k27') }}</span>
         <strong :class="statusClass(overallStatus)">
           {{ healthLabel(overallStatus) }}
         </strong>
         <p>
-          {{ summary?.counters.criticalAlerts ?? 0 }} 个严重告警 ·
-          {{ summary?.counters.auditEvents24Hours ?? 0 }} 条审计事件 / 24h
+          {{ t('operationsBatch.k69', { alerts: summary?.counters.criticalAlerts ?? 0, events: summary?.counters.auditEvents24Hours ?? 0 }) }}
         </p>
       </div>
       <div class="signal-track">
@@ -489,7 +488,7 @@ onMounted(refreshAll)
         <div class="panel-heading">
           <div>
             <span>EXCEPTION QUEUE</span>
-            <h3>异常告警</h3>
+            <h3>{{ t('operationsBatch.k28') }}</h3>
           </div>
           <em>{{ summary?.alerts.length ?? 0 }}</em>
         </div>
@@ -514,8 +513,8 @@ onMounted(refreshAll)
         <div v-else class="clear-state">
           <el-icon><CircleCheckFilled /></el-icon>
           <div>
-            <strong>当前没有异常告警</strong>
-            <p>健康探针、失败任务与备份时效均在允许范围内。</p>
+            <strong>{{ t('operationsBatch.k29') }}</strong>
+            <p>{{ t('operationsBatch.k30') }}</p>
           </div>
         </div>
       </article>
@@ -524,7 +523,7 @@ onMounted(refreshAll)
         <div class="panel-heading">
           <div>
             <span>RECOVERY READINESS</span>
-            <h3>备份与恢复演练</h3>
+            <h3>{{ t('operationsBatch.k31') }}</h3>
           </div>
           <el-button
             v-if="canManageOperations"
@@ -532,11 +531,11 @@ onMounted(refreshAll)
             :loading="backupBusy"
             @click="createBackup"
           >
-            创建备份
+            {{ t('operationsBatch.k32') }}
           </el-button>
         </div>
         <p class="backup-rule">
-          恢复演练只使用隔离数据库；校验失败的备份不会进入业务库。
+          {{ t('operationsBatch.k33') }}
         </p>
         <div v-if="backups.length" class="backup-list">
           <div v-for="backup in backups.slice(0, 5)" :key="backup.id" class="backup-row">
@@ -546,7 +545,7 @@ onMounted(refreshAll)
             </div>
             <div class="backup-copy">
               <strong>{{ backup.fileName }}</strong>
-              <p>{{ backup.note || '无备份说明' }}</p>
+              <p>{{ backup.note || t('operationsBatch.k34') }}</p>
               <small>
                 {{ formatTime(backup.createdAt) }} · SHA-256
                 {{ backup.sha256.slice(0, 10) }}…
@@ -562,10 +561,10 @@ onMounted(refreshAll)
               >
                 {{
                   backup.lastDrillSucceeded === true
-                    ? '演练通过'
+                    ? t('operationsBatch.k35')
                     : backup.lastDrillSucceeded === false
-                      ? '演练失败'
-                      : '待演练'
+                      ? t('operationsBatch.k36')
+                      : t('operationsBatch.k37')
                 }}
               </span>
               <el-button
@@ -575,13 +574,13 @@ onMounted(refreshAll)
                 :disabled="backupBusy"
                 @click="runDrill(backup)"
               >
-                运行恢复演练
+                {{ t('operationsBatch.k16') }}
               </el-button>
             </div>
           </div>
         </div>
         <div v-else class="empty-backup">
-          尚无备份。创建首个备份后，立即运行一次恢复演练。
+          {{ t('operationsBatch.k38') }}
         </div>
       </article>
     </section>
@@ -589,13 +588,13 @@ onMounted(refreshAll)
     <AppUpdateManagementPanel v-if="canManageOperations" />
 
     <section class="ledger-panel">
-      <div class="ledger-tabs" role="tablist" aria-label="审计查询类型">
+      <div class="ledger-tabs" role="tablist" :aria-label="t('operationsBatch.k39')">
         <button
           type="button"
           :class="{ active: activeLedger === 'audit' }"
           @click="activeLedger = 'audit'"
         >
-          操作日志
+          {{ t('operationsBatch.k40') }}
           <span>{{ auditTotal }}</span>
         </button>
         <button
@@ -603,26 +602,26 @@ onMounted(refreshAll)
           :class="{ active: activeLedger === 'jobs' }"
           @click="activeLedger = 'jobs'"
         >
-          失败后台任务
+          {{ t('operationsBatch.k41') }}
           <span>{{ jobTotal }}</span>
         </button>
       </div>
 
       <div v-if="activeLedger === 'audit'" class="ledger-content">
         <div class="query-strip">
-          <el-select v-model="auditFilter.method" clearable placeholder="请求方法">
+          <el-select v-model="auditFilter.method" clearable :placeholder="t('operationsBatch.k42')">
             <el-option v-for="method in ['POST', 'PUT', 'PATCH', 'DELETE']" :key="method" :value="method" />
           </el-select>
-          <el-input v-model="auditFilter.statusCode" clearable placeholder="状态码，如 500" />
-          <el-input v-model="auditFilter.userName" clearable placeholder="操作账号" />
-          <el-input v-model="auditFilter.path" clearable placeholder="接口路径" />
-          <el-input v-model="auditFilter.requestId" clearable placeholder="请求标识" />
+          <el-input v-model="auditFilter.statusCode" clearable :placeholder="t('operationsBatch.k43')" />
+          <el-input v-model="auditFilter.userName" clearable :placeholder="t('operationsBatch.k44')" />
+          <el-input v-model="auditFilter.path" clearable :placeholder="t('operationsBatch.k45')" />
+          <el-input v-model="auditFilter.requestId" clearable :placeholder="t('operationsBatch.k46')" />
           <el-date-picker
             v-model="auditFilter.range"
             type="datetimerange"
             :start-placeholder="t('businessLabels.startTime')"
             :end-placeholder="t('businessLabels.endTime')"
-            range-separator="至"
+            :range-separator="t('operationsBatch.k47')"
           />
           <el-button type="primary" @click="searchAudit">{{ t('businessLabels.search') }}</el-button>
           <el-button @click="resetAudit">{{ t('businessLabels.reset') }}</el-button>
@@ -632,14 +631,14 @@ onMounted(refreshAll)
             <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
           </el-table-column>
           <el-table-column prop="userName" :label="t('auth.login.username')" min-width="120">
-            <template #default="{ row }">{{ row.userName || '未认证' }}</template>
+            <template #default="{ row }">{{ row.userName || t('operationsBatch.k48') }}</template>
           </el-table-column>
           <el-table-column :label="t('businessLabels.actions')" width="96">
             <template #default="{ row }">
               <span class="method-pill">{{ row.method }}</span>
             </template>
           </el-table-column>
-          <el-table-column prop="path" label="接口路径" min-width="260" show-overflow-tooltip />
+          <el-table-column prop="path" :label="t('operationsBatch.k45')" min-width="260" show-overflow-tooltip />
           <el-table-column :label="t('businessLabels.result')" width="90">
             <template #default="{ row }">
               <el-tag :type="httpStatusType(row.statusCode)" effect="plain">
@@ -647,23 +646,23 @@ onMounted(refreshAll)
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="耗时" width="96">
+          <el-table-column :label="t('operationsBatch.k49')" width="96">
             <template #default="{ row }">{{ row.durationMilliseconds }} ms</template>
           </el-table-column>
-          <el-table-column prop="ipAddress" label="来源 IP" width="142">
+          <el-table-column prop="ipAddress" :label="t('operationsBatch.k50')" width="142">
             <template #default="{ row }">{{ row.ipAddress || '—' }}</template>
           </el-table-column>
-          <el-table-column label="请求标识" min-width="160" show-overflow-tooltip>
+          <el-table-column :label="t('operationsBatch.k46')" min-width="160" show-overflow-tooltip>
             <template #default="{ row }">{{ row.requestId || '—' }}</template>
           </el-table-column>
-          <el-table-column label="客户端" min-width="180" show-overflow-tooltip>
+          <el-table-column :label="t('operationsBatch.k51')" min-width="180" show-overflow-tooltip>
             <template #default="{ row }">{{ row.userAgent || '—' }}</template>
           </el-table-column>
-          <el-table-column label="异常类型" min-width="150" show-overflow-tooltip>
+          <el-table-column :label="t('operationsBatch.k52')" min-width="150" show-overflow-tooltip>
             <template #default="{ row }">{{ row.errorType || '—' }}</template>
           </el-table-column>
           <template #empty>
-            <span>该时间范围内没有匹配的写操作或失败请求。</span>
+            <span>{{ t('operationsBatch.k53') }}</span>
           </template>
         </el-table>
         <el-pagination
@@ -678,26 +677,26 @@ onMounted(refreshAll)
 
       <div v-else class="ledger-content">
         <div class="query-strip jobs-query">
-          <el-select v-model="jobFilter.kind" clearable placeholder="任务类型">
-            <el-option label="自动排课" value="AutomaticSchedule" />
-            <el-option label="课表发布" value="SchedulePublish" />
-            <el-option label="补考自动安排" value="MakeupExamAuto" />
-            <el-option label="考试与补考编排" value="ExamArrangement" />
-            <el-option label="考试签到表导出" value="ExamSignInExport" />
-            <el-option label="考试与补考发布" value="ExamPublish" />
-            <el-option label="课程成绩统计刷新" value="CourseGradeStatisticsRefresh" />
-            <el-option label="毕业资格审核计算" value="GraduationAuditCalculation" />
-            <el-option label="学位授予审核计算" value="DegreeAwardCalculation" />
-            <el-option label="宿舍自动分配" value="DormitoryAutomaticAllocation" />
-            <el-option label="宿舍卫生结果计算" value="DormitoryHygieneCalculation" />
-            <el-option label="综合测评计算" value="ComprehensiveAssessmentCalculation" />
+          <el-select v-model="jobFilter.kind" clearable :placeholder="t('operationsBatch.k54')">
+            <el-option :label="t('operationsBatch.k55')" value="AutomaticSchedule" />
+            <el-option :label="t('operationsBatch.k56')" value="SchedulePublish" />
+            <el-option :label="t('operationsBatch.k57')" value="MakeupExamAuto" />
+            <el-option :label="t('operationsBatch.k58')" value="ExamArrangement" />
+            <el-option :label="t('operationsBatch.k59')" value="ExamSignInExport" />
+            <el-option :label="t('operationsBatch.k60')" value="ExamPublish" />
+            <el-option :label="t('operationsBatch.k61')" value="CourseGradeStatisticsRefresh" />
+            <el-option :label="t('operationsBatch.k62')" value="GraduationAuditCalculation" />
+            <el-option :label="t('operationsBatch.k63')" value="DegreeAwardCalculation" />
+            <el-option :label="t('operationsBatch.k64')" value="DormitoryAutomaticAllocation" />
+            <el-option :label="t('operationsBatch.k65')" value="DormitoryHygieneCalculation" />
+            <el-option :label="t('operationsBatch.k66')" value="ComprehensiveAssessmentCalculation" />
           </el-select>
           <el-date-picker
             v-model="jobFilter.range"
             type="datetimerange"
             :start-placeholder="t('businessLabels.startTime')"
             :end-placeholder="t('businessLabels.endTime')"
-            range-separator="至"
+            :range-separator="t('operationsBatch.k47')"
           />
           <el-button type="primary" @click="searchJobs">{{ t('businessLabels.search') }}</el-button>
         </div>
@@ -706,13 +705,13 @@ onMounted(refreshAll)
             <div>
               <span>{{ job.kindLabel }}</span>
               <strong>{{ job.context }}</strong>
-              <small>任务 {{ job.id }} · 已尝试 {{ job.processingAttempts }} 次</small>
+              <small>{{ t('operationsBatch.k70', { id: job.id, count: job.processingAttempts }) }}</small>
             </div>
             <p>{{ job.errorMessage }}</p>
             <time>{{ formatTime(job.completedAt || job.createdAt) }}</time>
           </article>
           <div v-if="!jobsLoading && !jobRows.length" class="jobs-empty">
-            该时间范围内没有失败的后台任务。
+            {{ t('operationsBatch.k67') }}
           </div>
         </div>
         <el-pagination
