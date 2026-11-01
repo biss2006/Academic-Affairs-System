@@ -32,15 +32,15 @@ const appealDialog = ref(false)
 const appealTarget = ref<any>(null)
 const appealReason = ref('')
 
-const statusLabels: Record<string, string> = {
-  Present: '出勤', Absent: '缺勤', Late: '迟到', Leave: '请假', Excused: '免修',
-}
+const statusLabels = computed<Record<string, string>>(() => ({
+  Present: t('businessLabels.present'), Absent: t('businessLabels.absent'), Late: t('businessLabels.late'), Leave: t('businessLabels.leave'), Excused: t('attendanceBatch.k11'),
+}))
 const statusColors: Record<string, 'success' | 'danger' | 'warning' | 'info' | undefined> = {
   Present: 'success', Absent: 'danger', Late: 'warning', Leave: 'info', Excused: undefined,
 }
-const appealStatusLabels: Record<string, string> = {
-  None: '', Pending: '申诉中', Approved: '已通过', Rejected: '已驳回',
-}
+const appealStatusLabels = computed<Record<string, string>>(() => ({
+  None: '', Pending: t('studentAttendanceExtra.k0'), Approved: t('studentAttendanceExtra.k1'), Rejected: t('studentAttendanceExtra.k2'),
+}))
 
 function getOrCreateAttendanceDeviceId() {
   const storageKey = 'jiaowu_attendance_device_id'
@@ -171,12 +171,12 @@ async function scanCheckInCode() {
   try {
     const result = await CapacitorBarcodeScanner.scanBarcode({
       hint: CapacitorBarcodeScannerTypeHint.QR_CODE,
-      scanInstructions: '请扫描教师展示的课堂签到二维码',
+      scanInstructions: t('studentAttendanceExtra.k3'),
       cameraDirection: CapacitorBarcodeScannerCameraDirection.BACK,
       scanOrientation: CapacitorBarcodeScannerScanOrientation.ADAPTIVE,
-      cancelButtonAccessibilityLabel: '取消扫码',
-      torchButtonOnAccessibilityLabel: '关闭手电筒',
-      torchButtonOffAccessibilityLabel: '打开手电筒',
+      cancelButtonAccessibilityLabel: t('studentAttendanceExtra.k4'),
+      torchButtonOnAccessibilityLabel: t('studentAttendanceExtra.k5'),
+      torchButtonOffAccessibilityLabel: t('studentAttendanceExtra.k6'),
     })
     const token = extractCheckInToken(result.ScanResult)
     if (!token) {
@@ -211,10 +211,10 @@ function formatServerTime(value: string) {
 function remainingLabel(activity: any) {
   if (!activity?.checkInEndsAt) return ''
   const remaining = serverUtcTime(activity.checkInEndsAt) - now.value
-  if (remaining <= 0) return '签到已结束'
+  if (remaining <= 0) return t('studentAttendanceExtra.k7')
   const minutes = Math.floor(remaining / 60000)
   const seconds = Math.floor((remaining % 60000) / 1000)
-  return `${minutes}分${String(seconds).padStart(2, '0')}秒后结束`
+  return t('studentAttendanceExtra.k8', { minutes, seconds: String(seconds).padStart(2, '0') })
 }
 
 async function confirmQrCheckIn() {
@@ -226,7 +226,7 @@ async function confirmQrCheckIn() {
       token,
       ...deviceAuditPayload(),
     })
-    ElMessage.success(data.alreadyCheckedIn ? '你已完成本次签到' : '签到成功')
+    ElMessage.success(data.alreadyCheckedIn ? t('studentAttendanceExtra.k9') : t('studentAttendanceExtra.k10'))
     await router.replace({ path: route.path, query: {} })
     await load()
   } catch (error) {
@@ -273,20 +273,18 @@ async function locationCheckIn(activity: any) {
       ...deviceAuditPayload(),
     })
     ElMessage.success(data.alreadyCheckedIn
-      ? '你已完成本次签到'
-      : `签到成功${data.checkInDistanceMeters === null
-        ? ''
-        : `，距签到点约 ${Math.round(data.checkInDistanceMeters)} 米`}`)
+      ? t('studentAttendanceExtra.k9')
+      : data.checkInDistanceMeters == null ? t('studentAttendanceExtra.k10') : t('studentAttendanceExtra.k11', { distance: Math.round(data.checkInDistanceMeters) }))
     await load()
   } catch (error: any) {
     if (!error?.response) {
       const message = error?.code === 1
         ? isNativeApp
-          ? '定位权限被拒绝，请在系统设置中允许本应用获取精确位置。'
-          : '定位权限被拒绝，请在浏览器中允许本网站获取位置。'
+          ? t('studentAttendanceExtra.k12')
+          : t('studentAttendanceExtra.k13')
         : error?.code === 3
-          ? '获取位置超时，请移到信号较好的位置后重试。'
-          : '无法获取当前位置，请检查手机定位服务后重试。'
+          ? t('studentAttendanceExtra.k14')
+          : t('studentAttendanceExtra.k15')
       ElMessage.error(message)
     } else {
       ElMessage.error(apiErrorMessage(error))
@@ -320,7 +318,7 @@ function canAppeal(record: any) {
 }
 
 function formatRate(value: number | null) {
-  return value === null ? '暂无' : `${value.toFixed(1)}%`
+  return value === null ? t('studentAttendanceExtra.k16') : `${value.toFixed(1)}%`
 }
 
 function rateTone(value: number | null) {
@@ -333,7 +331,7 @@ function rateTone(value: number | null) {
 function recordDate(value: string) {
   const date = new Date(value)
   return {
-    month: `${date.getMonth() + 1}月`,
+    month: new Intl.DateTimeFormat(getDisplayLocale(), { month: 'short' }).format(date),
     day: String(date.getDate()).padStart(2, '0'),
   }
 }
@@ -385,13 +383,13 @@ onUnmounted(() => {
         <div class="ticket-course">
           <span>{{ scannedActivity.courseCode }} · {{ scannedActivity.taskNumber }}</span>
           <strong>{{ scannedActivity.courseName }}</strong>
-          <p>{{ scannedActivity.sheetName }} · 扫码签到</p>
+          <p>{{ scannedActivity.sheetName }} · {{ t('studentAttendanceExtra.k17') }}</p>
         </div>
         <div class="ticket-time">
           <Clock />
           <b>{{ remainingLabel(scannedActivity) }}</b>
           <small v-if="scannedActivity.checkInAt">
-            已于 {{ formatServerTime(scannedActivity.checkInAt) }} 签到
+            {{ t('studentAttendanceExtra.k18', { time: formatServerTime(scannedActivity.checkInAt) }) }}
           </small>
           <small v-else>{{ t('attendanceBatch.k5') }}</small>
         </div>
@@ -401,7 +399,7 @@ onUnmounted(() => {
           :disabled="!scannedActivity.isOpen || Boolean(scannedActivity.checkInAt)"
           :loading="checkInTargetId === scannedActivity.sheetId"
           @click="confirmQrCheckIn"
-        >{{ scannedActivity.checkInAt ? '已签到' : scannedActivity.isOpen ? '确认签到' : '签到已结束' }}</el-button>
+        >{{ scannedActivity.checkInAt ? t('studentAttendanceExtra.k19') : scannedActivity.isOpen ? t('studentAttendanceExtra.k20') : t('studentAttendanceExtra.k7') }}</el-button>
       </article>
 
       <div v-if="openActivities.length" class="location-list">
@@ -410,12 +408,12 @@ onUnmounted(() => {
           <div>
             <span>{{ activity.courseCode }} · {{ activity.taskNumber }}</span>
             <strong>{{ activity.courseName }}</strong>
-            <p>{{ activity.sheetName }} · {{ activity.locationRadiusMeters }} 米范围内</p>
+            <p>{{ activity.sheetName }} · {{ t('studentAttendanceExtra.k21', { radius: activity.locationRadiusMeters }) }}</p>
           </div>
           <div class="location-clock">
             <b>{{ remainingLabel(activity) }}</b>
             <small v-if="activity.checkInAt">
-              已于 {{ formatServerTime(activity.checkInAt) }} 签到
+              {{ t('studentAttendanceExtra.k18', { time: formatServerTime(activity.checkInAt) }) }}
             </small>
             <small v-else>{{ t('attendanceBatch.k6') }}</small>
           </div>
@@ -425,7 +423,7 @@ onUnmounted(() => {
             :disabled="Boolean(activity.checkInAt)"
             :loading="checkInTargetId === activity.sheetId"
             @click="locationCheckIn(activity)"
-          >{{ activity.checkInAt ? '已签到' : '定位并签到' }}</el-button>
+          >{{ activity.checkInAt ? t('studentAttendanceExtra.k19') : t('studentAttendanceExtra.k22') }}</el-button>
         </article>
       </div>
     </section>
@@ -435,7 +433,7 @@ onUnmounted(() => {
         <strong>{{ t('attendanceBatch.k7') }}</strong>
         <span>{{ t('attendanceBatch.k8') }}</span>
       </div>
-      <span>{{ courseGroups.length }} 门课程 · {{ records.length }} 次点名</span>
+      <span>{{ t('studentAttendanceExtra.k23', { courses: courseGroups.length, sessions: records.length }) }}</span>
     </section>
 
     <section v-loading="loading" class="course-archive">
@@ -444,12 +442,12 @@ onUnmounted(() => {
           <div class="course-identity">
             <span>{{ course.courseCode }} · {{ course.taskNumber }}</span>
             <h3>{{ course.courseName }}</h3>
-            <small>{{ course.teacherNames.join('、') || '任课教师未登记' }}</small>
+            <small>{{ course.teacherNames.join(t('academicPlanning.separator')) || t('studentAttendanceExtra.k24') }}</small>
           </div>
           <div class="course-rate" :class="rateTone(course.attendanceRate)">
             <span>{{ t('attendanceBatch.k9') }}</span>
             <strong>{{ formatRate(course.attendanceRate) }}</strong>
-            <small>{{ course.attendedCount }} / {{ course.requiredCount }} 次到课</small>
+            <small>{{ t('studentAttendanceExtra.k25', { attended: course.attendedCount, required: course.requiredCount }) }}</small>
           </div>
         </header>
 
