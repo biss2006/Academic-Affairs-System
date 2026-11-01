@@ -873,8 +873,8 @@ onMounted(async () => {
           <el-option v-for="college in options.colleges" :key="college.collegeId" :label="college.collegeName" :value="college.collegeId" />
         </el-select>
         <el-input v-model="courseKeyword" clearable placeholder="课程名称或编码" @keyup.enter="searchTaskOptions" @clear="searchTaskOptions" />
-        <el-input v-model="classKeyword" clearable placeholder="教学班" @keyup.enter="searchTaskOptions" @clear="searchTaskOptions" />
-        <el-input v-model="teacherKeyword" clearable placeholder="任课教师" @keyup.enter="searchTaskOptions" @clear="searchTaskOptions" />
+        <el-input v-model="classKeyword" clearable :placeholder="t('batchBusiness.k3')" @keyup.enter="searchTaskOptions" @clear="searchTaskOptions" />
+        <el-input v-model="teacherKeyword" clearable :placeholder="t('batchBusiness.k2')" @keyup.enter="searchTaskOptions" @clear="searchTaskOptions" />
         <el-input v-model="taskKeyword" clearable placeholder="教学任务号" @keyup.enter="searchTaskOptions" @clear="searchTaskOptions" />
         <el-select v-model="modeFilter" clearable placeholder="全部安排方式" @change="load">
           <el-option label="集中安排" value="Centralized" />
@@ -923,7 +923,7 @@ onMounted(async () => {
                 />
               </template>
             </el-table-column>
-            <el-table-column label="实验项目" min-width="220">
+            <el-table-column :label="t('batchBusiness.k38')" min-width="220">
               <template #default="{ row }">
                 <div class="table-project-name">
                   <b>{{ row.code }} · {{ row.name }}</b>
@@ -993,11 +993,11 @@ onMounted(async () => {
                   <p v-if="row.description"><b>项目说明</b>{{ row.description }}</p>
                   <p v-if="row.requirements"><b>实验要求</b>{{ row.requirements }}</p>
                   <p><b>开放日期</b>{{ row.startDate }} — {{ row.endDate }}</p>
-                  <p><b>任课教师</b>{{ row.teacherNames.join('、') || '待定' }}</p>
+                  <p><b>{{ t('batchBusiness.k2') }}</b>{{ row.teacherNames.join('、') || '待定' }}</p>
                 </div>
               </template>
             </el-table-column>
-            <el-table-column label="实验项目" min-width="210">
+            <el-table-column :label="t('batchBusiness.k38')" min-width="210">
               <template #default="{ row }">
                 <div class="table-project-name">
                   <b>{{ row.code }} · {{ row.name }}</b>
@@ -1206,7 +1206,7 @@ onMounted(async () => {
             <el-form-item label="项目编码" required>
               <el-input v-model="projectForm.code" :disabled="correctingPublishedProject" maxlength="40" placeholder="如 LAB-01" />
             </el-form-item>
-            <el-form-item v-if="editingProjectId" label="项目名称" required>
+            <el-form-item v-if="editingProjectId" :label="t('batchBusiness.k10')" required>
               <el-input v-model="projectForm.name" maxlength="120" placeholder="如 数据库事务与并发实验" />
             </el-form-item>
           </div>
@@ -1346,10 +1346,10 @@ onMounted(async () => {
               v-model="sessionForm.sessionDate"
               type="date"
               value-format="YYYY-MM-DD"
-              placeholder="选择日期"
+              :placeholder="t('batchBusiness.k5')"
             />
           </el-form-item>
-          <el-form-item label="起始节次" required>
+          <el-form-item :label="t('batchBusiness.k6')" required>
             <el-select v-model="sessionForm.startPeriod" placeholder="选择节次">
               <el-option
                 v-for="period in activePeriods"
@@ -1452,7 +1452,7 @@ onMounted(async () => {
               value-format="YYYY-MM-DD"
               placeholder="实验日期"
             />
-            <el-select v-model="row.startPeriod" placeholder="起始节次">
+            <el-select v-model="row.startPeriod" :placeholder="t('batchBusiness.k6')">
               <el-option
                 v-for="period in periodsForProject(row.projectId)"
                 :key="period.periodNumber"
@@ -1534,7 +1534,7 @@ onMounted(async () => {
         show-icon
       />
       <div class="proxy-booking-search">
-        <el-input v-model="proxyBookingKeyword" clearable placeholder="输入学号、姓名或行政班" @keyup.enter="loadProxyBookingStudents(1)" />
+        <el-input v-model="proxyBookingKeyword" clearable :placeholder="t('batchBusiness.k11')" @keyup.enter="loadProxyBookingStudents(1)" />
         <el-button @click="loadProxyBookingStudents(1)">{{ t('businessLabels.search') }}</el-button>
       </div>
       <el-table

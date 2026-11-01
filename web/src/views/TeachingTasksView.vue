@@ -640,8 +640,8 @@ onMounted(async () => {
         <el-select v-model="query.status" clearable :placeholder="t('businessLabels.allStatus')">
           <el-option v-for="(label, value) in statusLabels" :key="value" :label="label" :value="value" />
         </el-select>
-        <el-input v-model="query.teacherKeyword" :prefix-icon="Search" clearable placeholder="任课教师姓名或工号" @keyup.enter="resetCursor(); load()" />
-        <el-input v-model="query.classKeyword" :prefix-icon="Search" clearable placeholder="行政班、专业或班级代码" @keyup.enter="resetCursor(); load()" />
+        <el-input v-model="query.teacherKeyword" :prefix-icon="Search" clearable :placeholder="t('batchBusiness.k7')" @keyup.enter="resetCursor(); load()" />
+        <el-input v-model="query.classKeyword" :prefix-icon="Search" clearable :placeholder="t('batchBusiness.k39')" @keyup.enter="resetCursor(); load()" />
         <el-button type="primary" @click="resetCursor(); load()">{{ t('businessLabels.search') }}</el-button>
         <el-button :icon="Refresh" @click="resetFilters">{{ t('businessLabels.reset') }}</el-button>
       </div>
@@ -703,7 +703,7 @@ onMounted(async () => {
       >
         <el-table-column type="selection" width="48" :selectable="rowSelectable" />
         <el-table-column label="任务编号" width="155"><template #default="{ row }"><span class="registry-number">{{ row.taskNumber }}</span></template></el-table-column>
-        <el-table-column label="教学班 / 课程" min-width="230">
+        <el-table-column :label="t('batchBusiness.k12')" min-width="230">
           <template #default="{ row }">
             <div class="course-name">
               <b>{{ row.name }}</b>
@@ -712,7 +712,7 @@ onMounted(async () => {
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="termName" label="开课学期" min-width="180" />
+        <el-table-column prop="termName" :label="t('batchBusiness.k13')" min-width="180" />
         <el-table-column label="授课教师" min-width="130"><template #default="{ row }">{{ row.teacherNames.join('、') || '未安排' }}</template></el-table-column>
         <el-table-column :label="t('businessLabels.administrativeClass')" min-width="150"><template #default="{ row }">{{ row.classNames.join('、') || '开放选课' }}</template></el-table-column>
         <el-table-column label="人数 / 容量" width="105"><template #default="{ row }">{{ row.studentCount }} / {{ row.capacity }}</template></el-table-column>
@@ -745,10 +745,10 @@ onMounted(async () => {
       <el-form label-position="top">
         <div class="form-grid">
           <el-form-item label="任务编号" required><el-input v-model="form.taskNumber" placeholder="如 2026-1-CS101-01" /></el-form-item>
-          <el-form-item label="教学班名称" required><el-input v-model="form.name" /></el-form-item>
+          <el-form-item :label="t('batchBusiness.k238')" required><el-input v-model="form.name" /></el-form-item>
         </div>
         <div class="form-grid">
-          <el-form-item label="开课学期" required><el-select v-model="form.academicTermId" @change="loadManualEligibleTeachers"><el-option v-for="item in terms" :key="item.id" :label="academicTermLabel(item)" :value="item.id" :class="academicTermOptionClass(item)" /></el-select></el-form-item>
+          <el-form-item :label="t('batchBusiness.k13')" required><el-select v-model="form.academicTermId" @change="loadManualEligibleTeachers"><el-option v-for="item in terms" :key="item.id" :label="academicTermLabel(item)" :value="item.id" :class="academicTermOptionClass(item)" /></el-select></el-form-item>
           <el-form-item :label="t('businessLabels.course')" required>
             <el-select v-model="form.courseId" filterable @change="form.teacherIds = []; form.primaryTeacherId = undefined; loadManualEligibleTeachers()">
               <el-option
@@ -764,7 +764,7 @@ onMounted(async () => {
           <span class="option-filter-title">筛选课程</span>
           <div class="option-filter-grid course">
             <el-input v-model="manualCourseFilters.keyword" clearable placeholder="课程代码或名称" />
-            <el-select v-model="manualCourseFilters.collegeId" clearable placeholder="全部开课单位">
+            <el-select v-model="manualCourseFilters.collegeId" clearable :placeholder="t('batchBusiness.k1')">
               <el-option v-for="item in courseColleges" :key="item.id" :label="item.name" :value="item.id" />
             </el-select>
             <el-select v-model="manualCourseFilters.nature" clearable :placeholder="t('courses.allNatures')">
@@ -775,8 +775,8 @@ onMounted(async () => {
         </div>
         <div class="form-grid three">
           <el-form-item :label="t('businessLabels.capacity')"><el-input-number v-model="form.capacity" :min="1" /></el-form-item>
-          <el-form-item label="开始周"><el-input-number v-model="form.startWeek" :min="1" :max="30" /></el-form-item>
-          <el-form-item label="结束周"><el-input-number v-model="form.endWeek" :min="1" :max="30" /></el-form-item>
+          <el-form-item :label="t('batchBusiness.k41')"><el-input-number v-model="form.startWeek" :min="1" :max="30" /></el-form-item>
+          <el-form-item :label="t('batchBusiness.k42')"><el-input-number v-model="form.endWeek" :min="1" :max="30" /></el-form-item>
         </div>
          <el-form-item label="周学时"><el-input-number v-model="form.weeklyHours" :min="1" :max="40" /></el-form-item>
         <div
@@ -792,7 +792,7 @@ onMounted(async () => {
             </template>
           </span>
         </div>
-        <el-form-item label="授课方式">
+        <el-form-item :label="t('batchBusiness.k40')">
           <el-radio-group v-model="form.schedulingMode">
             <el-radio-button value="Standard">正常排课</el-radio-button>
             <el-radio-button value="Flexible">非排时课程</el-radio-button>
@@ -849,7 +849,7 @@ onMounted(async () => {
       </div>
       <el-form label-position="top">
         <div class="form-grid">
-          <el-form-item label="开课学期" required>
+          <el-form-item :label="t('batchBusiness.k13')" required>
             <el-select v-model="generationForm.academicTermId" @change="loadEligibleTeachers">
               <el-option v-for="item in terms" :key="item.id" :label="academicTermLabel(item)" :value="item.id" :class="academicTermOptionClass(item)" />
             </el-select>
@@ -864,7 +864,7 @@ onMounted(async () => {
           <span class="option-filter-title">筛选公共课程</span>
           <div class="option-filter-grid course compact">
             <el-input v-model="generationCourseFilters.keyword" clearable placeholder="课程代码或名称" />
-            <el-select v-model="generationCourseFilters.collegeId" clearable placeholder="全部开课单位">
+            <el-select v-model="generationCourseFilters.collegeId" clearable :placeholder="t('batchBusiness.k1')">
               <el-option v-for="item in courseColleges" :key="item.id" :label="item.name" :value="item.id" />
             </el-select>
           </div>
@@ -910,10 +910,10 @@ onMounted(async () => {
           <el-form-item label="每个教学班合并行政班数">
             <el-input-number v-model="generationForm.classesPerTask" :min="1" :max="10" />
           </el-form-item>
-          <el-form-item label="开始周">
+          <el-form-item :label="t('batchBusiness.k41')">
             <el-input-number v-model="generationForm.startWeek" :min="1" :max="30" />
           </el-form-item>
-          <el-form-item label="结束周">
+          <el-form-item :label="t('batchBusiness.k42')">
             <el-input-number v-model="generationForm.endWeek" :min="1" :max="30" />
           </el-form-item>
         </div>

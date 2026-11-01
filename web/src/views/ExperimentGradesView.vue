@@ -536,7 +536,7 @@ onMounted(async () => {
     </section>
 
     <section v-if="!isStudent" class="assessment-flow" aria-label="实验成绩流程">
-      <div><span>PROJECT</span><b>实验项目</b><small>集中安排 / 自主预约</small></div>
+      <div><span>PROJECT</span><b>{{ t('batchBusiness.k38') }}</b><small>集中安排 / 自主预约</small></div>
       <i>→</i>
       <div><span>RUBRIC</span><b>独立评分</b><small>操作 · 结果 · 报告 · 规范</small></div>
       <i>→</i>
@@ -580,7 +580,7 @@ onMounted(async () => {
                 </div>
               </template>
             </el-table-column>
-            <el-table-column label="实验项目" min-width="220">
+            <el-table-column :label="t('batchBusiness.k38')" min-width="220">
               <template #default="{ row }">
                 <div class="student-grade-project">
                   <b>{{ row.projectCode }} · {{ row.projectName }}</b>
@@ -675,7 +675,7 @@ onMounted(async () => {
             </div>
           </header>
           <el-table :data="course.projects" size="small" class="course-project-table">
-            <el-table-column label="实验项目" min-width="260">
+            <el-table-column :label="t('batchBusiness.k38')" min-width="260">
               <template #default="{ row }">
                 <div class="course-project-name">
                   <b>{{ row.code }} · {{ row.name }}</b>
@@ -851,7 +851,7 @@ onMounted(async () => {
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="学生" fixed min-width="180">
+          <el-table-column :label="t('batchBusiness.k0')" fixed min-width="180">
             <template #default="{ row }">
               <b>{{ row.name }}</b>
               <small class="student-line">{{ row.studentNumber }} · {{ row.className }}</small>

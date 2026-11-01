@@ -612,11 +612,11 @@ onBeforeUnmount(() => {
           </el-alert>
         </div>
         <div class="exam-filter-bar">
-          <el-input v-model="sessionFilter.keyword" clearable placeholder="筛选课程、课程号或教学班号" />
-          <el-select v-model="sessionFilter.allocation" clearable placeholder="全部分配状态">
-            <el-option label="待分配考场" value="room" />
-            <el-option label="待补足监考" value="invigilator" />
-            <el-option label="已完成分配" value="complete" />
+          <el-input v-model="sessionFilter.keyword" clearable :placeholder="t('batchBusiness.k30')" />
+          <el-select v-model="sessionFilter.allocation" clearable :placeholder="t('batchBusiness.k36')">
+            <el-option :label="t('batchBusiness.k23')" value="room" />
+            <el-option :label="t('batchBusiness.k27')" value="invigilator" />
+            <el-option :label="t('batchBusiness.k37')" value="complete" />
           </el-select>
           <span>显示 {{ filteredSessions.length }}/{{ selected.sessions.length }} 个场次</span>
           <template v-if="selected.status === 'Draft'">
@@ -632,7 +632,7 @@ onBeforeUnmount(() => {
                 v-if="selected.status === 'Draft'"
                 :model-value="selectedSessionIds.includes(session.id)"
                 @change="toggleSessionSelection(session.id, Boolean($event))"
-              >选择</el-checkbox>
+              >{{ t('batchBusiness.k33') }}</el-checkbox>
               <b>{{ dateOnlyText(session.examDate) }}</b>
               <span>{{ periodLabel(session) }}</span>
             </time>
@@ -641,7 +641,7 @@ onBeforeUnmount(() => {
               <h4>{{ session.courseName }}</h4>
               <p>
                 <template v-if="session.classroomId">{{ session.buildingName }} · {{ session.classroomName }} · {{ session.classroomCapacity }}座</template>
-                <template v-else><el-tag size="small" type="warning">待分配考场</el-tag></template>
+                <template v-else><el-tag size="small" type="warning">{{ t('batchBusiness.k23') }}</el-tag></template>
                 · {{ session.enrolledCount ?? session.studentCount ?? 0 }} 人
                 <template v-if="session.requiredBuildingName"> · 限{{ session.requiredBuildingName }}</template>
                 <template v-if="session.requiredInvigilatorCount > 1"> · {{ session.requiredInvigilatorCount }}名监考</template>
@@ -653,7 +653,7 @@ onBeforeUnmount(() => {
               <small>{{ timeText(session.startsAt) }}—{{ timeText(session.endsAt) }}</small>
             </div>
             <div class="exam-row-actions">
-              <el-button link type="primary" @click="showRoster(session)">考生名单</el-button>
+              <el-button link type="primary" @click="showRoster(session)">{{ t('batchBusiness.k35') }}</el-button>
               <el-button v-if="selected.status === 'Draft'" link type="success" @click="openEnrollment(session)">登记考生</el-button>
               <el-button v-if="selected.status === 'Draft'" link type="primary" @click="openSession(session)">{{ t('businessLabels.edit') }}</el-button>
               <el-button v-if="selected.status === 'Draft'" link type="danger" @click="removeSession(session)">{{ t('businessLabels.remove') }}</el-button>
@@ -747,7 +747,7 @@ onBeforeUnmount(() => {
             <el-option v-for="x in terms" :key="x.id" :label="academicTermLabel(x)" :value="x.id" :class="academicTermOptionClass(x)" />
           </el-select>
         </el-form-item>
-        <el-form-item label="计划名称"><el-input v-model="planForm.name" maxlength="120" /></el-form-item>
+        <el-form-item :label="t('batchBusiness.k4')"><el-input v-model="planForm.name" maxlength="120" /></el-form-item>
         <el-form-item :label="t('businessLabels.description')"><el-input v-model="planForm.notes" type="textarea" maxlength="500" /></el-form-item>
       </el-form>
       <template #footer>
@@ -759,15 +759,15 @@ onBeforeUnmount(() => {
     <!-- Session Dialog -->
     <el-dialog v-model="sessionDialog" :title="editingSession ? '编辑补考场次' : '批量安排补考场次'" width="960px" top="3vh">
       <el-form label-position="top">
-        <el-form-item v-if="editingSession" label="教学班">
-          <el-select v-model="sessionForm.teachingTaskId" filterable placeholder="选择教学班">
+        <el-form-item v-if="editingSession" :label="t('batchBusiness.k3')">
+          <el-select v-model="sessionForm.teachingTaskId" filterable :placeholder="t('batchBusiness.k32')">
             <el-option v-for="x in tasks" :key="x.id" :label="`${x.taskNumber} · ${x.courseName}`" :value="x.id" />
           </el-select>
         </el-form-item>
         <template v-else>
           <div class="task-filter-grid">
-            <el-input v-model="taskFilter.keyword" clearable placeholder="课程、教学班、教师或行政班" />
-            <el-select v-model="taskFilter.collegeId" clearable placeholder="全部开课单位">
+            <el-input v-model="taskFilter.keyword" clearable :placeholder="t('batchBusiness.k31')" />
+            <el-select v-model="taskFilter.collegeId" clearable :placeholder="t('batchBusiness.k1')">
               <el-option v-for="x in taskColleges" :key="x.id" :label="x.name" :value="x.id" />
             </el-select>
             <el-select v-model="taskFilter.courseNature" clearable :placeholder="t('courses.allNatures')">
@@ -780,7 +780,7 @@ onBeforeUnmount(() => {
             <el-button link @click="clearFilteredTasks">清除筛选结果选择</el-button>
           </div>
           <el-table :data="filteredTasks" height="260" size="small">
-            <el-table-column label="选择" width="64">
+            <el-table-column :label="t('batchBusiness.k33')" width="64">
               <template #default="scope">
                 <el-checkbox
                   :model-value="selectedTaskIds.includes(scope.row.id)"
@@ -789,10 +789,10 @@ onBeforeUnmount(() => {
                 />
               </template>
             </el-table-column>
-            <el-table-column prop="taskNumber" label="教学班号" width="130" />
+            <el-table-column prop="taskNumber" :label="t('batchBusiness.k26')" width="130" />
             <el-table-column prop="courseName" :label="t('businessLabels.course')" min-width="150" />
-            <el-table-column prop="collegeName" label="开课单位" min-width="130" />
-            <el-table-column label="任课教师" min-width="120">
+            <el-table-column prop="collegeName" :label="t('batchBusiness.k34')" min-width="130" />
+            <el-table-column :label="t('batchBusiness.k2')" min-width="120">
               <template #default="scope">{{ scope.row.teacherNames?.join('、') || '待定' }}</template>
             </el-table-column>
             <el-table-column :label="t('businessLabels.administrativeClass')" min-width="150">
@@ -802,36 +802,36 @@ onBeforeUnmount(() => {
         </template>
         <div class="form-grid">
           <el-form-item :label="t('businessLabels.examDate')">
-            <el-date-picker v-model="sessionForm.examDate" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" />
+            <el-date-picker v-model="sessionForm.examDate" type="date" value-format="YYYY-MM-DD" :placeholder="t('batchBusiness.k5')" />
           </el-form-item>
-          <el-form-item label="起始节次">
+          <el-form-item :label="t('batchBusiness.k6')">
             <el-select v-model="sessionForm.startPeriod">
               <el-option v-for="opt in periodOptions()" :key="opt.value" :label="opt.label" :value="opt.value" />
             </el-select>
           </el-form-item>
-          <el-form-item label="持续节数">
+          <el-form-item :label="t('batchBusiness.k29')">
             <el-select v-model="sessionForm.periodCount">
               <el-option v-for="opt in periodCountOptions()" :key="opt.value" :label="opt.label" :value="opt.value" />
             </el-select>
           </el-form-item>
         </div>
         <div class="form-grid">
-          <el-form-item label="教学楼限制">
-            <el-select v-model="sessionForm.requiredBuildingIds" multiple clearable placeholder="不限教学楼">
+          <el-form-item :label="t('batchBusiness.k21')">
+            <el-select v-model="sessionForm.requiredBuildingIds" multiple clearable :placeholder="t('batchBusiness.k19')">
               <el-option v-for="x in buildings" :key="x.id" :label="x.name" :value="x.id" />
             </el-select>
           </el-form-item>
-          <el-form-item label="监考人数">
+          <el-form-item :label="t('batchBusiness.k24')">
             <el-input-number v-model="sessionForm.requiredInvigilatorCount" :min="1" :max="10" />
           </el-form-item>
         </div>
-        <el-form-item v-if="editingSession" label="考场（可留空，由自动编排分配）">
-          <el-select v-model="sessionForm.classroomId" clearable filterable placeholder="留空由自动编排分配">
+        <el-form-item v-if="editingSession" :label="t('batchBusiness.k22')">
+          <el-select v-model="sessionForm.classroomId" clearable filterable :placeholder="t('batchBusiness.k25')">
             <el-option v-for="x in filteredRooms()" :key="x.id" :label="classroomLabel(x)" :value="x.id" />
           </el-select>
         </el-form-item>
-        <el-form-item v-if="editingSession" label="监考教师（可留空，由自动编排分配）">
-          <el-select v-model="sessionForm.invigilatorIds" multiple filterable remote clearable :remote-method="searchTeacherOptions" :loading="teacherOptionsLoading" placeholder="输入工号或姓名搜索；留空由自动编排分配">
+        <el-form-item v-if="editingSession" :label="t('batchBusiness.k18')">
+          <el-select v-model="sessionForm.invigilatorIds" multiple filterable remote clearable :remote-method="searchTeacherOptions" :loading="teacherOptionsLoading" :placeholder="t('batchBusiness.k20')">
             <el-option v-for="x in teachers" :key="x.id" :label="teacherOptionLabel(x)" :value="x.id" />
           </el-select>
         </el-form-item>
@@ -848,9 +848,9 @@ onBeforeUnmount(() => {
     </el-dialog>
 
     <!-- Roster Drawer -->
-    <el-drawer v-model="rosterDrawer" title="考生名单" size="600px">
+    <el-drawer v-model="rosterDrawer" :title="t('batchBusiness.k35')" size="600px">
       <el-table v-if="roster" :data="roster.students">
-        <el-table-column prop="seatNumber" label="座位号" width="80" />
+        <el-table-column prop="seatNumber" :label="t('batchBusiness.k28')" width="80" />
         <el-table-column prop="studentNumber" :label="t('businessLabels.studentNumber')" width="120" />
         <el-table-column prop="name" :label="t('businessLabels.name')" width="80" />
         <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" width="130" />

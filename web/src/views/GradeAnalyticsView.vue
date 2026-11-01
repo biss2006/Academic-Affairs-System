@@ -681,7 +681,7 @@ onBeforeUnmount(() => {
         <el-option v-for="college in colleges" :key="college.id" :label="college.name" :value="college.id" />
       </el-select>
       <el-input v-model="keyword" clearable :placeholder="analysisMode === 'courses' ? '课程名称或编号' : '课程、教学班名称或编号'" :prefix-icon="Search" @keyup.enter="reloadCurrent(true)" />
-      <el-input v-if="analysisMode === 'classes'" v-model="teacherKeyword" clearable placeholder="任课教师姓名或工号" :prefix-icon="Search" @keyup.enter="loadClasses(true)" @clear="loadClasses(true)" />
+      <el-input v-if="analysisMode === 'classes'" v-model="teacherKeyword" clearable :placeholder="t('batchBusiness.k7')" :prefix-icon="Search" @keyup.enter="loadClasses(true)" @clear="loadClasses(true)" />
       <el-checkbox v-model="riskOnly" @change="reloadCurrent(true)">仅看预警{{ analysisMode === 'courses' ? '科目' : '班' }}</el-checkbox>
       <el-button type="primary" @click="reloadCurrent(true)">{{ t('businessLabels.search') }}</el-button>
       <el-button :icon="Refresh" @click="resetFilters">{{ t('businessLabels.reset') }}</el-button>
@@ -853,8 +853,8 @@ onBeforeUnmount(() => {
             <h4>教学班横向比较</h4>
             <el-table :data="courseReport.teachingClasses" size="small" stripe max-height="360">
               <el-table-column prop="termName" :label="t('businessLabels.term')" width="110" />
-              <el-table-column prop="taskNumber" label="教学班" width="115" />
-              <el-table-column prop="teacherNames" label="任课教师" min-width="110" />
+              <el-table-column prop="taskNumber" :label="t('batchBusiness.k3')" width="115" />
+              <el-table-column prop="teacherNames" :label="t('batchBusiness.k2')" min-width="110" />
               <el-table-column prop="studentCount" :label="t('businessLabels.count')" align="right" width="70" />
               <el-table-column :label="t('courseStats.average')" align="right" width="85"><template #default="scope">{{ number(scope.row.averageScore) }}</template></el-table-column>
               <el-table-column label="中位数" align="right" width="85"><template #default="scope">{{ number(scope.row.medianScore) }}</template></el-table-column>

@@ -1129,14 +1129,14 @@ onUnmounted(() => {
                   v-model="studentKeyword"
                   :prefix-icon="Search"
                   clearable
-                  placeholder="搜索学号或姓名"
+                  :placeholder="t('batchBusiness.k193')"
                 />
                 <el-select v-model="classFilter" clearable :placeholder="t('businessLabels.allClasses')">
                   <el-option v-for="name in classOptions" :key="name" :label="name" :value="name" />
                 </el-select>
-                <el-select v-model="attentionFilter" clearable placeholder="全部学生">
+                <el-select v-model="attentionFilter" clearable :placeholder="t('batchBusiness.k194')">
                   <el-option :label="t('attendanceBatch.k53')" value="abnormal" />
-                  <el-option label="出勤率低于 90%" value="below90" />
+                  <el-option :label="t('batchBusiness.k195')" value="below90" />
                 </el-select>
               </div>
             </header>
@@ -1148,7 +1148,7 @@ onUnmounted(() => {
               </el-table-column>
               <el-table-column prop="studentName" :label="t('businessLabels.name')" width="105" fixed />
               <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" min-width="145" show-overflow-tooltip />
-              <el-table-column label="出勤率" min-width="180" sortable :sort-method="(a: any, b: any) => (a.attendanceRate ?? 101) - (b.attendanceRate ?? 101)">
+              <el-table-column :label="t('batchBusiness.k196')" min-width="180" sortable :sort-method="(a: any, b: any) => (a.attendanceRate ?? 101) - (b.attendanceRate ?? 101)">
                 <template #default="{ row }">
                   <div class="student-rate" :class="rateClass(row.attendanceRate)">
                     <div><span :style="{ width: `${row.attendanceRate ?? 0}%` }" /></div>
@@ -1171,26 +1171,26 @@ onUnmounted(() => {
               </el-table-column>
               <el-table-column prop="leaveCount" :label="t('businessLabels.leave')" width="72" sortable />
               <el-table-column prop="excusedCount" :label="t('attendanceBatch.k11')" width="72" sortable />
-              <el-table-column prop="requiredCount" label="应到" width="72" sortable />
+              <el-table-column prop="requiredCount" :label="t('batchBusiness.k197')" width="72" sortable />
             </el-table>
           </section>
         </template>
       </main>
     </section>
 
-    <el-dialog v-model="createDialog" title="发起课堂考勤" width="620px">
+    <el-dialog v-model="createDialog" :title="t('batchBusiness.k198')" width="620px">
       <el-form label-position="top">
-        <el-form-item label="考勤名称" required>
+        <el-form-item :label="t('batchBusiness.k199')" required>
           <el-input v-model="createForm.name" placeholder="如：第3周课堂点名" maxlength="120" />
         </el-form-item>
-        <el-form-item label="考勤日期" required>
+        <el-form-item :label="t('batchBusiness.k200')" required>
           <el-date-picker
             v-model="createForm.attendanceDate"
             value-format="YYYY-MM-DD"
             class="full-width"
           />
         </el-form-item>
-        <el-form-item label="签到方式" required>
+        <el-form-item :label="t('batchBusiness.k201')" required>
           <div class="method-options">
             <button
               v-for="method in [
@@ -1210,7 +1210,7 @@ onUnmounted(() => {
           </div>
         </el-form-item>
         <div v-if="createForm.checkInMethod !== 'Manual'" class="online-settings">
-          <el-form-item label="签到时长" required>
+          <el-form-item :label="t('batchBusiness.k202')" required>
             <el-input-number
               v-model="createForm.checkInDurationMinutes"
               :min="1"
@@ -1221,7 +1221,7 @@ onUnmounted(() => {
             <span class="field-unit">分钟</span>
           </el-form-item>
           <template v-if="createForm.checkInMethod === 'Location'">
-            <el-form-item label="有效范围" required>
+            <el-form-item :label="t('batchBusiness.k203')" required>
               <el-input-number
                 v-model="createForm.locationRadiusMeters"
                 :min="20"
@@ -1267,7 +1267,7 @@ onUnmounted(() => {
     <el-dialog
       v-model="qrDialog"
       class="qr-dialog"
-      title="课堂扫码签到"
+      :title="t('batchBusiness.k204')"
       width="520px"
       align-center
       @closed="stopQrRefresh"
@@ -1278,7 +1278,7 @@ onUnmounted(() => {
           <strong>{{ sheetDetail.sheet.name }}</strong>
           <small>{{ sheetDetail.sheet.courseName }}</small>
         </div>
-        <img :src="qrDataUrl" alt="课堂签到二维码" />
+        <img :src="qrDataUrl" :alt="t('batchBusiness.k205')" />
         <div class="qr-status" :class="{ ended: !isCheckInOpen(sheetDetail.sheet) }">
           <span />
           {{ isCheckInOpen(sheetDetail.sheet)

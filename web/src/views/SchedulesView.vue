@@ -946,7 +946,7 @@ onBeforeUnmount(() => {
     </section>
 
     <section class="schedule-toolbar">
-      <el-select v-model="termId" placeholder="选择学期" @change="changeTerm">
+      <el-select v-model="termId" :placeholder="t('batchBusiness.k16')" @change="changeTerm">
         <el-option v-for="item in terms" :key="item.id" :label="academicTermLabel(item)" :value="item.id" :class="academicTermOptionClass(item)" />
       </el-select>
       <div class="schedule-version-strip">
@@ -1130,7 +1130,7 @@ onBeforeUnmount(() => {
       <el-form label-position="top">
         <el-form-item :label="t('businessLabels.term')" required><el-select v-model="planForm.academicTermId"><el-option v-for="item in terms" :key="item.id" :label="academicTermLabel(item)" :value="item.id" :class="academicTermOptionClass(item)" /></el-select></el-form-item>
         <el-form-item label="版本名称" required><el-input v-model="planForm.name" placeholder="如：第一轮正式课表" /></el-form-item>
-        <el-form-item label="版本号" required><el-input v-model="planForm.version" placeholder="如 V1" /></el-form-item>
+        <el-form-item :label="t('batchBusiness.k14')" required><el-input v-model="planForm.version" placeholder="如 V1" /></el-form-item>
         <el-form-item :label="t('businessLabels.notes')"><el-input v-model="planForm.notes" type="textarea" :rows="2" /></el-form-item>
       </el-form>
       <template #footer><el-button @click="planDialog = false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="savePlan">{{ t('businessLabels.save') }}</el-button></template>
@@ -1150,7 +1150,7 @@ onBeforeUnmount(() => {
       />
       <el-form label-position="top">
         <el-form-item label="新版本名称" required><el-input v-model="cloneForm.name" /></el-form-item>
-        <el-form-item label="新版本号" required><el-input v-model="cloneForm.version" /></el-form-item>
+        <el-form-item :label="t('batchBusiness.k15')" required><el-input v-model="cloneForm.version" /></el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="cloneDialog = false">{{ t('businessLabels.cancel') }}</el-button>
@@ -1219,8 +1219,8 @@ onBeforeUnmount(() => {
           <el-form-item :label="t('freeClassrooms.periodCount')"><el-input-number v-model="entryForm.periodCount" :min="1" :max="6" /></el-form-item>
         </div>
         <div class="form-grid three">
-          <el-form-item label="开始周"><el-input-number v-model="entryForm.startWeek" :min="1" :max="30" /></el-form-item>
-          <el-form-item label="结束周"><el-input-number v-model="entryForm.endWeek" :min="1" :max="30" /></el-form-item>
+          <el-form-item :label="t('batchBusiness.k41')"><el-input-number v-model="entryForm.startWeek" :min="1" :max="30" /></el-form-item>
+          <el-form-item :label="t('batchBusiness.k42')"><el-input-number v-model="entryForm.endWeek" :min="1" :max="30" /></el-form-item>
           <el-form-item label="单双周"><el-select v-model="entryForm.weekPattern"><el-option v-for="(label, value) in patternLabels" :key="value" :label="label" :value="value" /></el-select></el-form-item>
         </div>
         <el-form-item :label="t('businessLabels.notes')"><el-input v-model="entryForm.notes" type="textarea" :rows="2" /></el-form-item>
@@ -1352,7 +1352,7 @@ onBeforeUnmount(() => {
                placeholder="任务、课程或教师"
                :prefix-icon="Search"
              />
-             <el-select v-model="constraintFilters.collegeId" clearable placeholder="全部开课单位">
+             <el-select v-model="constraintFilters.collegeId" clearable :placeholder="t('batchBusiness.k1')">
                <el-option v-for="item in constraintColleges" :key="item.id" :label="item.name" :value="item.id" />
              </el-select>
              <el-select v-model="constraintFilters.schedulingMode" clearable placeholder="全部授课方式">
@@ -1399,7 +1399,7 @@ onBeforeUnmount(() => {
     <el-dialog v-model="constraintDialog" title="设置课程排课约束" width="720px">
        <div class="constraint-title">{{ constraintForm.title }}</div>
        <el-form label-position="top">
-         <el-form-item label="授课方式">
+         <el-form-item :label="t('batchBusiness.k40')">
            <el-radio-group v-model="constraintForm.schedulingMode">
              <el-radio-button value="Standard">正常排课</el-radio-button>
              <el-radio-button value="Flexible">非排时课程</el-radio-button>

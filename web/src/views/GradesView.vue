@@ -771,7 +771,7 @@ onMounted(async () => {
             class="grade-breakdown"
             :aria-label="`${record.courseName}的成绩构成`"
           >
-            <div class="grade-breakdown-label">成绩构成</div>
+            <div class="grade-breakdown-label">{{ t('batchBusiness.k227') }}</div>
             <div class="grade-formula">
               <template v-for="(component, index) in transcriptComponents(record)" :key="`${component.name}-${index}`">
                 <div class="grade-formula-component">
@@ -782,7 +782,7 @@ onMounted(async () => {
               </template>
               <span class="formula-operator equals">=</span>
               <div class="grade-formula-total">
-                <span>总分</span>
+                <span>{{ t('batchBusiness.k166') }}</span>
                 <strong>{{ formatScore(record.totalScore) }}</strong>
               </div>
             </div>
@@ -811,8 +811,8 @@ onMounted(async () => {
         <el-select v-model="status" clearable :placeholder="t('businessLabels.allStatus')" @change="load(true)">
           <el-option v-for="(label, value) in statusLabels" :key="value" :label="label" :value="value" />
         </el-select>
-        <el-input v-model="teacherKeyword" clearable :prefix-icon="Search" placeholder="任课教师姓名或工号" @keyup.enter="load(true)" @clear="load(true)" />
-        <el-input v-model="classKeyword" clearable :prefix-icon="Search" placeholder="行政班、专业或班级代码" @keyup.enter="load(true)" @clear="load(true)" />
+        <el-input v-model="teacherKeyword" clearable :prefix-icon="Search" :placeholder="t('batchBusiness.k7')" @keyup.enter="load(true)" @clear="load(true)" />
+        <el-input v-model="classKeyword" clearable :prefix-icon="Search" :placeholder="t('batchBusiness.k39')" @keyup.enter="load(true)" @clear="load(true)" />
         <el-button :icon="Search" @click="load(true)">{{ t('businessLabels.search') }}</el-button>
         <el-button :icon="Refresh" @click="resetTaskFilters">{{ t('businessLabels.reset') }}</el-button>
         <span>共 {{ taskTotal }} 个可管理教学班</span>
@@ -941,7 +941,7 @@ onMounted(async () => {
                     size="small"
                     :icon="Promotion"
                     @click="publishSubmissionBatch(batch)"
-                  >正式发布</el-button>
+                  >{{ t('batchBusiness.k80') }}</el-button>
                 </div>
               </article>
             </section>
@@ -984,7 +984,7 @@ onMounted(async () => {
                   width="44"
                   :selectable="canSelectGradeRecord"
                 />
-                <el-table-column label="学生" fixed min-width="165">
+                <el-table-column :label="t('batchBusiness.k0')" fixed min-width="165">
                   <template #default="{ row }">
                     <div class="record-name">
                       <b>{{ row.name }}</b>

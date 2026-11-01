@@ -948,7 +948,7 @@ onMounted(async () => {
           >加入教学班</el-button>
         </div>
         <el-table :data="offerings" class="data-table">
-          <el-table-column label="教学班 / 课程" min-width="260">
+          <el-table-column :label="t('batchBusiness.k12')" min-width="260">
             <template #default="{ row }">
               <div class="course-name">
                 <b>{{ row.taskName }}</b>
@@ -968,7 +968,7 @@ onMounted(async () => {
             </template>
           </el-table-column>
           <el-table-column :label="t('businessLabels.credits')" width="75" prop="credits" />
-          <el-table-column label="名单 / 容量" width="145">
+          <el-table-column :label="t('batchBusiness.k88')" width="145">
             <template #default="{ row }">
               <b class="capacity-number">{{ row.enrolledCount }} / {{ row.capacity }}</b>
               <small v-if="row.waitlistedCount" class="waitlist-count">
@@ -993,7 +993,7 @@ onMounted(async () => {
               >{{ t('businessLabels.remove') }}</el-button>
             </template>
           </el-table-column>
-          <template #empty><el-empty description="本轮尚未加入教学班" /></template>
+          <template #empty><el-empty :description="t('batchBusiness.k89')" /></template>
         </el-table>
       </section>
 
@@ -1112,7 +1112,7 @@ onMounted(async () => {
               v-model="offeringKeyword"
               :prefix-icon="Search"
               clearable
-              placeholder="搜索课程代码、课程名称、教学班或教师"
+              :placeholder="t('batchBusiness.k90')"
             />
             <el-segmented
               v-model="offeringStatus"
@@ -1234,7 +1234,7 @@ onMounted(async () => {
       </template>
     </template>
 
-    <el-empty v-else-if="!loading" description="暂无选课批次" />
+    <el-empty v-else-if="!loading" :description="t('batchBusiness.k91')" />
 
     <el-dialog
       v-model="roundDialog"
@@ -1243,7 +1243,7 @@ onMounted(async () => {
     >
       <el-form label-position="top">
         <div class="form-grid">
-          <el-form-item label="开课学期" required>
+          <el-form-item :label="t('batchBusiness.k13')" required>
             <el-select v-model="roundForm.academicTermId">
               <el-option v-for="term in terms" :key="term.id" :label="academicTermLabel(term)" :value="term.id" :class="academicTermOptionClass(term)" />
             </el-select>
@@ -1252,7 +1252,7 @@ onMounted(async () => {
             <el-input v-model="roundForm.name" placeholder="如 第一轮选课" />
           </el-form-item>
         </div>
-        <el-form-item label="选课类型" required>
+        <el-form-item :label="t('batchBusiness.k92')" required>
           <el-radio-group v-model="roundForm.scope">
             <el-radio value="All">普通选课</el-radio>
             <el-radio value="RetakeOnly">仅限重修</el-radio>
@@ -1260,18 +1260,18 @@ onMounted(async () => {
           <div class="form-hint">仅限重修批次独立按本批次时间开放和关闭，只有历史成绩未通过且尚未通过的学生可见并办理。</div>
         </el-form-item>
         <div class="form-grid">
-          <el-form-item label="选课开始时间" required>
+          <el-form-item :label="t('batchBusiness.k93')" required>
             <el-date-picker v-model="roundForm.startsAt" type="datetime" value-format="YYYY-MM-DD HH:mm:ss" />
           </el-form-item>
-          <el-form-item label="选课结束时间" required>
+          <el-form-item :label="t('batchBusiness.k94')" required>
             <el-date-picker v-model="roundForm.endsAt" type="datetime" value-format="YYYY-MM-DD HH:mm:ss" />
           </el-form-item>
         </div>
         <div class="form-grid">
-          <el-form-item label="退课截止时间" required>
+          <el-form-item :label="t('batchBusiness.k95')" required>
             <el-date-picker v-model="roundForm.withdrawalEndsAt" type="datetime" value-format="YYYY-MM-DD HH:mm:ss" />
           </el-form-item>
-          <el-form-item label="本轮学分上限">
+          <el-form-item :label="t('batchBusiness.k96')">
             <el-input-number v-model="roundForm.maxCredits" :min="0.5" :max="99" :step="0.5" />
           </el-form-item>
         </div>
@@ -1283,7 +1283,7 @@ onMounted(async () => {
               collapse-tags
               collapse-tags-tooltip
               clearable
-              placeholder="不选择表示全部年级"
+              :placeholder="t('batchBusiness.k97')"
             >
               <el-option
                 v-for="grade in gradeOptions"
@@ -1293,12 +1293,12 @@ onMounted(async () => {
               />
             </el-select>
           </el-form-item>
-          <el-form-item label="最多课程门数">
+          <el-form-item :label="t('batchBusiness.k98')">
             <el-input-number
               v-model="roundForm.maxCourseCount"
               :min="1"
               :max="100"
-              placeholder="不限制"
+              :placeholder="t('batchBusiness.k99')"
             />
           </el-form-item>
         </div>
@@ -1323,7 +1323,7 @@ onMounted(async () => {
       width="620px"
     >
       <el-form label-position="top">
-        <el-form-item label="已发布教学班" required>
+        <el-form-item :label="t('batchBusiness.k100')" required>
           <el-select
             v-model="offeringForm.teachingTaskId"
             filterable
@@ -1338,10 +1338,10 @@ onMounted(async () => {
           </el-select>
         </el-form-item>
         <div class="form-grid compact">
-          <el-form-item label="选课容量">
+          <el-form-item :label="t('batchBusiness.k101')">
             <el-input-number v-model="offeringForm.capacity" :min="1" />
           </el-form-item>
-          <el-form-item label="选课对象">
+          <el-form-item :label="t('batchBusiness.k102')">
             <el-switch
               v-model="offeringForm.isOpenToAll"
               :active-text="t('courseStats.universityStudents')"
@@ -1359,7 +1359,7 @@ onMounted(async () => {
       </template>
     </el-dialog>
 
-    <el-drawer v-model="rosterDrawer" title="教学班名单管理" size="720px">
+    <el-drawer v-model="rosterDrawer" :title="t('batchBusiness.k103')" size="720px">
       <template v-if="roster">
         <div class="roster-summary">
           <el-icon><UserFilled /></el-icon>
@@ -1405,7 +1405,7 @@ onMounted(async () => {
           <el-input
             v-model="rosterKeyword"
             clearable
-            placeholder="按学号、姓名或行政班筛选"
+            :placeholder="t('batchBusiness.k104')"
             @keyup.enter="filterRoster"
             @clear="filterRoster"
           />
@@ -1427,7 +1427,7 @@ onMounted(async () => {
             <template #default="{ row }">{{ row.grade }} 级</template>
           </el-table-column>
           <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" min-width="150" />
-          <el-table-column label="选课时间" min-width="130">
+          <el-table-column :label="t('batchBusiness.k105')" min-width="130">
             <template #default="{ row }">{{ formatDateTime(row.enrolledAt) }}</template>
           </el-table-column>
           <el-table-column v-if="roster.canProxyEnroll" :label="t('businessLabels.actions')" width="80" fixed="right">
@@ -1435,7 +1435,7 @@ onMounted(async () => {
               <el-button link type="danger" @click="removeFromRoster(row)">移出</el-button>
             </template>
           </el-table-column>
-          <template #empty><el-empty description="暂无学生选课" /></template>
+          <template #empty><el-empty :description="t('batchBusiness.k106')" /></template>
         </el-table>
         <el-pagination
           v-if="roster.studentTotal > rosterPageSize"
@@ -1452,14 +1452,14 @@ onMounted(async () => {
             <small>退课释放名额后，系统按顺位重新校验并自动递补</small>
           </div>
           <el-table :data="roster.waitlist">
-            <el-table-column prop="position" label="顺位" width="70" />
+            <el-table-column prop="position" :label="t('batchBusiness.k107')" width="70" />
             <el-table-column prop="studentNumber" :label="t('businessLabels.studentNumber')" width="130" />
             <el-table-column prop="name" :label="t('businessLabels.name')" width="90" />
             <el-table-column :label="t('businessLabels.grade')" width="80">
               <template #default="{ row }">{{ row.grade }} 级</template>
             </el-table-column>
             <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" min-width="150" />
-            <el-table-column label="候补时间" min-width="130">
+            <el-table-column :label="t('batchBusiness.k108')" min-width="130">
               <template #default="{ row }">{{ formatDateTime(row.waitlistedAt) }}</template>
             </el-table-column>
             <el-table-column
@@ -1472,7 +1472,7 @@ onMounted(async () => {
                 <el-button link type="danger" @click="removeFromWaitlist(row)">移出</el-button>
               </template>
             </el-table-column>
-            <template #empty><el-empty description="暂无候补学生" /></template>
+            <template #empty><el-empty :description="t('batchBusiness.k109')" /></template>
           </el-table>
           <el-pagination
             v-if="roster.waitlistTotal > rosterPageSize"
@@ -1484,7 +1484,7 @@ onMounted(async () => {
       </template>
     </el-drawer>
 
-    <el-dialog v-model="proxyDialog" title="公共必修课代选" width="760px">
+    <el-dialog v-model="proxyDialog" :title="t('batchBusiness.k110')" width="760px">
       <template v-if="roster">
         <div class="proxy-course-note">
           <b>{{ roster.courseName }}</b>
@@ -1494,7 +1494,7 @@ onMounted(async () => {
           <el-input
             v-model="studentKeyword"
             clearable
-            placeholder="输入学号、姓名或行政班"
+            :placeholder="t('batchBusiness.k11')"
             @keyup.enter="loadEligibleStudents(1)"
             @clear="loadEligibleStudents(1)"
           />
@@ -1515,7 +1515,7 @@ onMounted(async () => {
           </el-table-column>
           <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" min-width="150" />
           <el-table-column prop="majorName" :label="t('businessLabels.major')" min-width="150" />
-          <template #empty><el-empty description="没有可代选的在籍学生" /></template>
+          <template #empty><el-empty :description="t('batchBusiness.k111')" /></template>
         </el-table>
         <el-pagination
           v-if="eligibleTotal > 20"
@@ -1541,7 +1541,7 @@ onMounted(async () => {
       </template>
     </el-dialog>
 
-    <el-dialog v-model="forceDialog" title="强制选课（忽略所有限制）" width="760px">
+    <el-dialog v-model="forceDialog" :title="t('batchBusiness.k112')" width="760px">
       <template v-if="roster">
         <div class="proxy-course-note">
           <b>{{ roster.courseName }}</b>
@@ -1558,7 +1558,7 @@ onMounted(async () => {
             v-model="studentKeyword"
             clearable
             :prefix-icon="Search"
-            placeholder="学号、姓名或班级"
+            :placeholder="t('batchBusiness.k113')"
             @keyup.enter="loadForceEligibleStudents(1)"
             @clear="loadForceEligibleStudents(1)"
           />
@@ -1579,7 +1579,7 @@ onMounted(async () => {
           </el-table-column>
           <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" min-width="150" />
           <el-table-column prop="collegeName" :label="t('businessLabels.college')" min-width="120" />
-          <template #empty><el-empty description="没有可强制选课的在籍学生" /></template>
+          <template #empty><el-empty :description="t('batchBusiness.k114')" /></template>
         </el-table>
         <el-pagination
           v-if="eligibleTotal > 20"
