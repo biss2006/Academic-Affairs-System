@@ -99,11 +99,11 @@ const form = reactive({
 })
 
 const dialogTitle = computed(() => ({
-  exemption: '发起免修申请',
-  deferred: '发起缓考申请',
-  gradeMod: '成绩修改申请',
-  substitution: '发起课程替代申请',
-}[dialogType.value] ?? '发起申请'))
+  exemption: t('approvalBatch.k0'),
+  deferred: t('approvalBatch.k1'),
+  gradeMod: t('approvalBatch.k2'),
+  substitution: t('approvalBatch.k3'),
+}[dialogType.value] ?? t('approvalBatch.k4')))
 
 const actionableApprovalTypes = ['CourseExemption', 'DeferredExam', 'CourseSubstitution', 'CourseAdjustment']
 
@@ -151,7 +151,7 @@ const substitutionTargets = computed<SubstitutionTarget[]>(() => {
         courseName: grade.courseName,
         credits: grade.credits,
         source: 'failed',
-        detail: `${grade.academicTermName} · ${grade.totalScore} 分`,
+        detail: `${grade.academicTermName} · ${t('approvalBatch.k84', { score: grade.totalScore })}`,
       })
     }
   }
@@ -245,14 +245,14 @@ function openDialog(type: string) {
 
 async function submitForm() {
   if (!form.reason.trim()) {
-    ElMessage.warning('请填写申请原因')
+    ElMessage.warning(t('approvalBatch.k5'))
     return
   }
   submitting.value = true
   try {
     if (dialogType.value === 'exemption') {
       if (!form.teachingTaskId) {
-        ElMessage.warning('请选择申请免修的课程')
+        ElMessage.warning(t('approvalBatch.k6'))
         return
       }
       await http.post('/approvals/exemptions', {
@@ -261,7 +261,7 @@ async function submitForm() {
       })
     } else if (dialogType.value === 'deferred') {
       if (!form.teachingTaskId) {
-        ElMessage.warning('请选择申请缓考的课程')
+        ElMessage.warning(t('approvalBatch.k7'))
         return
       }
       await http.post('/approvals/deferred', {
@@ -270,7 +270,7 @@ async function submitForm() {
       })
     } else if (dialogType.value === 'gradeMod') {
       if (!form.gradeRecordId) {
-        ElMessage.warning('请选择成绩记录')
+        ElMessage.warning(t('approvalBatch.k8'))
         return
       }
       await http.post('/approvals/grade-modifications', {
@@ -280,7 +280,7 @@ async function submitForm() {
       })
     } else if (dialogType.value === 'substitution') {
       if (!form.originalCourseId || !form.substituteCourseId) {
-        ElMessage.warning('请完整选择被替代课程和替代课程')
+        ElMessage.warning(t('approvalBatch.k9'))
         return
       }
       await http.post('/approvals/substitutions', {
@@ -290,7 +290,7 @@ async function submitForm() {
       })
     }
     dialog.value = false
-    ElMessage.success('申请已提交')
+    ElMessage.success(t('approvalBatch.k10'))
     await load()
   } catch (e) {
     ElMessage.error(apiErrorMessage(e))
@@ -304,7 +304,7 @@ async function approveItem(item: any) {
     const ep = approvalEndpoint(item.type)
     if (ep) {
       await http.post(`${ep}/${item.id}/approve`)
-      ElMessage.success('已通过')
+      ElMessage.success(t('approvalBatch.k11'))
       await load()
     }
   } catch (e) {
@@ -341,8 +341,20 @@ function approvalEndpoint(type: string) {
   return segment ? `/approvals/${segment}` : ''
 }
 
+function approvalLabel(item: any) {
+  const types: Record<string, string> = {
+    CourseExemption: 'k69', DeferredExam: 'k70', GradeModification: 'k71',
+    CourseSubstitution: 'k72', StudentStatusChange: 'k73', GradeSheet: 'k74', AttendanceAppeal: 'k75',
+  }
+  if (item.type === 'CourseAdjustment') {
+    const adjustments: Record<string, string> = { '调课': 'k0', '停课': 'k1', '补课': 'k2', '代课': 'k3' }
+    return adjustments[item.label] ? t(`adjustmentBatch.${adjustments[item.label]}`) : item.label
+  }
+  return types[item.type] ? t(`approvalBatch.${types[item.type]}`) : item.label
+}
+
 function statusText(status: string) {
-  return status === 'Submitted' ? '待审核' : status === 'Approved' ? '已通过' : '已驳回'
+  return status === 'Submitted' ? t('approvalBatch.k12') : status === 'Approved' ? t('approvalBatch.k11') : t('approvalBatch.k13')
 }
 
 function statusType(status: string) {
@@ -350,8 +362,8 @@ function statusType(status: string) {
 }
 
 function courseScheduleText(course: CourseOption) {
-  if (course.schedulingMode === 'Flexible') return '非排时课程'
-  return course.hasPublishedSchedule ? '课表已发布' : '等待课表发布'
+  if (course.schedulingMode === 'Flexible') return t('approvalBatch.k14')
+  return course.hasPublishedSchedule ? t('approvalBatch.k15') : t('approvalBatch.k16')
 }
 
 onMounted(() => {
@@ -366,7 +378,7 @@ onMounted(() => {
       <div>
         <span class="section-kicker">APPROVAL CENTER</span>
         <h2>{{ t('dashboard.admin.actions.approvals.label') }}</h2>
-        <p>{{ isStudent ? '从实际修读课程发起申请，查看审核进度与处理结果。' : isTeacher ? '从一个入口发起教学申请，集中追踪处理进度。' : '集中处理全部教务申请与审核任务。' }}</p>
+        <p>{{ isStudent ? t('approvalBatch.k17') : isTeacher ? t('approvalBatch.k18') : t('approvalBatch.k19') }}</p>
       </div>
       <el-button :icon="Refresh" @click="load">{{ t('businessLabels.refresh') }}</el-button>
     </section>
@@ -376,28 +388,28 @@ onMounted(() => {
         <span class="launch-icon"><DocumentChecked /></span>
         <span class="launch-copy">
           <small>COURSE EXEMPTION</small>
-          <b>申请免修</b>
-          <em>从当前或已发布课表的修读课程中选择</em>
+          <b>{{ t('approvalBatch.k20') }}</b>
+          <em>{{ t('approvalBatch.k21') }}</em>
         </span>
-        <span class="launch-meta">{{ enrolledCourses.length }} 门可选 <Plus /></span>
+        <span class="launch-meta">{{ t('approvalBatch.k78', { count: enrolledCourses.length }) }} <Plus /></span>
       </button>
       <button class="launch-card deferred" type="button" @click="openDialog('deferred')">
         <span class="launch-icon"><Clock /></span>
         <span class="launch-copy">
           <small>DEFERRED EXAM</small>
-          <b>申请缓考</b>
-          <em>课程与教学班信息一并提交</em>
+          <b>{{ t('approvalBatch.k22') }}</b>
+          <em>{{ t('approvalBatch.k23') }}</em>
         </span>
-        <span class="launch-meta">{{ enrolledCourses.length }} 门可选 <Plus /></span>
+        <span class="launch-meta">{{ t('approvalBatch.k78', { count: enrolledCourses.length }) }} <Plus /></span>
       </button>
       <button class="launch-card substitution" type="button" @click="openDialog('substitution')">
         <span class="launch-icon"><Switch /></span>
         <span class="launch-copy">
           <small>COURSE SUBSTITUTION</small>
-          <b>申请课程替代</b>
-          <em>修读中或未通过课程 → 已通过课程</em>
+          <b>{{ t('approvalBatch.k24') }}</b>
+          <em>{{ t('approvalBatch.k25') }}</em>
         </span>
-        <span class="launch-meta">{{ passedGrades.length }} 门可替代 <Plus /></span>
+        <span class="launch-meta">{{ t('approvalBatch.k79', { count: passedGrades.length }) }} <Plus /></span>
       </button>
     </section>
 
@@ -406,19 +418,19 @@ onMounted(() => {
         <span class="launch-icon"><Switch /></span>
         <span class="launch-copy">
           <small>COURSE ADJUSTMENT</small>
-          <b>发起调停课</b>
-          <em>调课、停课、补课、代课统一从审批工作台发起</em>
+          <b>{{ t('approvalBatch.k26') }}</b>
+          <em>{{ t('approvalBatch.k27') }}</em>
         </span>
-        <span class="launch-meta">填写申请 <Plus /></span>
+        <span class="launch-meta">{{ t('approvalBatch.k28') }} <Plus /></span>
       </button>
       <button class="launch-card grade-modification" type="button" @click="openDialog('gradeMod')">
         <span class="launch-icon"><DocumentChecked /></span>
         <span class="launch-copy">
           <small>GRADE MODIFICATION</small>
-          <b>发起成绩修改</b>
-          <em>提交成绩修正依据，进入同一审批队列</em>
+          <b>{{ t('approvalBatch.k29') }}</b>
+          <em>{{ t('approvalBatch.k30') }}</em>
         </span>
-        <span class="launch-meta">填写申请 <Plus /></span>
+        <span class="launch-meta">{{ t('approvalBatch.k28') }} <Plus /></span>
       </button>
     </section>
 
@@ -426,15 +438,15 @@ onMounted(() => {
       <el-segmented
         v-model="tab"
         :options="[
-          ...(isManager ? [{ label: `待审批 (${pendingTotal})`, value: 'pending' }] : []),
-          { label: `我的记录${isStudent ? ` (${recordCount})` : ''}`, value: 'mine' },
+          ...(isManager ? [{ label: t('approvalBatch.k80', { count: pendingTotal }), value: 'pending' }] : []),
+          { label: isStudent ? t('approvalBatch.k82', { count: recordCount }) : t('approvalBatch.k81'), value: 'mine' },
         ]"
       />
     </div>
 
     <section v-if="tab === 'pending'" v-loading="loading" class="appr-list">
       <article v-for="item in pending" :key="`${item.type}-${item.id}`" class="appr-card">
-        <el-tag size="small" :type="item.label === '考勤申诉' ? 'warning' : 'primary'">{{ item.label }}</el-tag>
+        <el-tag size="small" :type="item.type === 'AttendanceAppeal' ? 'warning' : 'primary'">{{ approvalLabel(item) }}</el-tag>
         <div class="appr-body">
           <b>{{ item.title }}</b>
           <p>{{ item.desc }}</p>
@@ -451,11 +463,11 @@ onMounted(() => {
             type="primary"
             @click="$router.push(item.type==='StudentStatusChange'?'/student-status-changes':item.type==='GradeSheet'?'/grades':'/teacher-attendance')"
           >
-            查看 →
+            {{ t('approvalBatch.k76') }}
           </el-button>
         </div>
       </article>
-      <el-empty v-if="!pending.length" description="暂无待审批" />
+      <el-empty v-if="!pending.length" :description="t('approvalBatch.k31')" />
       <el-pagination
         v-if="pendingTotal > pendingPageSize"
         v-model:current-page="pendingPage"
@@ -471,50 +483,50 @@ onMounted(() => {
       <template v-if="isStudent">
         <div v-if="recordCount" class="record-columns">
           <section class="record-group">
-            <header><span class="record-mark exemption"></span><b>免修申请</b><em>{{ myExemptions.length }}</em></header>
+            <header><span class="record-mark exemption"></span><b>{{ t('approvalBatch.k32') }}</b><em>{{ myExemptions.length }}</em></header>
             <div class="appr-list">
               <article v-for="item in myExemptions" :key="item.id" class="appr-card compact">
                 <el-tag size="small" :type="statusType(item.status)">{{ statusText(item.status) }}</el-tag>
                 <div class="appr-body">
                   <b>{{ item.courseName }}</b>
                   <p>{{ item.reason }}</p>
-                  <small v-if="item.reviewComment">审核意见：{{ item.reviewComment }}</small>
+                  <small v-if="item.reviewComment">{{ t('approvalBatch.k77', { comment: item.reviewComment }) }}</small>
                 </div>
               </article>
-              <p v-if="!myExemptions.length" class="record-empty">尚未提交免修申请</p>
+              <p v-if="!myExemptions.length" class="record-empty">{{ t('approvalBatch.k33') }}</p>
             </div>
           </section>
           <section class="record-group">
-            <header><span class="record-mark deferred"></span><b>缓考申请</b><em>{{ myDeferred.length }}</em></header>
+            <header><span class="record-mark deferred"></span><b>{{ t('approvalBatch.k34') }}</b><em>{{ myDeferred.length }}</em></header>
             <div class="appr-list">
               <article v-for="item in myDeferred" :key="item.id" class="appr-card compact">
                 <el-tag size="small" :type="statusType(item.status)">{{ statusText(item.status) }}</el-tag>
                 <div class="appr-body">
                   <b>{{ item.courseName }}</b>
                   <p>{{ item.reason }}</p>
-                  <small v-if="item.reviewComment">审核意见：{{ item.reviewComment }}</small>
+                  <small v-if="item.reviewComment">{{ t('approvalBatch.k77', { comment: item.reviewComment }) }}</small>
                 </div>
               </article>
-              <p v-if="!myDeferred.length" class="record-empty">尚未提交缓考申请</p>
+              <p v-if="!myDeferred.length" class="record-empty">{{ t('approvalBatch.k35') }}</p>
             </div>
           </section>
           <section class="record-group substitution-records">
-            <header><span class="record-mark substitution"></span><b>课程替代申请</b><em>{{ mySubstitutions.length }}</em></header>
+            <header><span class="record-mark substitution"></span><b>{{ t('approvalBatch.k36') }}</b><em>{{ mySubstitutions.length }}</em></header>
             <div class="appr-list">
               <article v-for="item in mySubstitutions" :key="item.id" class="appr-card compact">
                 <el-tag size="small" :type="statusType(item.status)">{{ statusText(item.status) }}</el-tag>
                 <div class="appr-body">
                   <b>{{ item.substituteCourseCode }} {{ item.substituteCourseName }} → {{ item.originalCourseCode }} {{ item.originalCourseName }}</b>
                   <p>{{ item.reason }}</p>
-                  <small v-if="item.reviewComment">审核意见：{{ item.reviewComment }}</small>
+                  <small v-if="item.reviewComment">{{ t('approvalBatch.k77', { comment: item.reviewComment }) }}</small>
                 </div>
               </article>
-              <p v-if="!mySubstitutions.length" class="record-empty">尚未提交课程替代申请</p>
+              <p v-if="!mySubstitutions.length" class="record-empty">{{ t('approvalBatch.k37') }}</p>
             </div>
           </section>
         </div>
-        <el-empty v-else description="还没有申请记录">
-          <el-button type="primary" @click="openDialog('exemption')">发起第一项申请</el-button>
+        <el-empty v-else :description="t('approvalBatch.k38')">
+          <el-button type="primary" @click="openDialog('exemption')">{{ t('approvalBatch.k39') }}</el-button>
         </el-empty>
       </template>
     </section>
@@ -528,12 +540,12 @@ onMounted(() => {
               <Clock v-else />
             </span>
             <div>
-              <b>{{ dialogType === 'exemption' ? '选择申请免修的教学班' : '选择申请缓考的教学班' }}</b>
-              <p>列表包含当前学期课程，以及仍未归档且课表已发布的行政班或已选课程。</p>
+              <b>{{ dialogType === 'exemption' ? t('approvalBatch.k40') : t('approvalBatch.k41') }}</b>
+              <p>{{ t('approvalBatch.k42') }}</p>
             </div>
           </div>
           <el-form-item :label="t('businessLabels.course')" required>
-            <el-input v-model="courseKeyword" :prefix-icon="Search" clearable placeholder="搜索课程名称、代码、教学班号或教师" />
+            <el-input v-model="courseKeyword" :prefix-icon="Search" clearable :placeholder="t('approvalBatch.k43')" />
             <div v-if="filteredCourses.length" class="course-picker">
               <button
                 v-for="course in filteredCourses"
@@ -546,7 +558,7 @@ onMounted(() => {
                 <span class="course-main">
                   <b>{{ course.courseName }}</b>
                   <small>{{ course.taskNumber }} · {{ course.academicTermName }}</small>
-                  <em>{{ course.teacherNames.length ? course.teacherNames.join('、') : '教师待定' }} · {{ course.credits }} 学分</em>
+                  <em>{{ t('approvalBatch.k85', { teacher: course.teacherNames.length ? course.teacherNames.join(t('academicPlanning.separator')) : t('approvalBatch.k44'), credits: course.credits }) }}</em>
                 </span>
                 <span :class="['schedule-state', { ready: course.hasPublishedSchedule || course.schedulingMode === 'Flexible' }]">
                   {{ courseScheduleText(course) }}
@@ -556,11 +568,11 @@ onMounted(() => {
             </div>
             <el-empty
               v-else
-              :description="enrolledCourses.length ? '没有匹配的课程' : '暂无可申请课程'"
+              :description="enrolledCourses.length ? t('approvalBatch.k45') : t('approvalBatch.k46')"
               :image-size="76"
             >
               <p v-if="!enrolledCourses.length" class="empty-explanation">
-                课程需为已发布教学任务，并分配到您的行政班或已完成选课；当前学期课程或已发布课表的课程均会显示。
+                {{ t('approvalBatch.k47') }}
               </p>
             </el-empty>
           </el-form-item>
@@ -568,16 +580,16 @@ onMounted(() => {
 
         <template v-if="dialogType === 'substitution'">
           <el-alert
-            title="替代关系须同时满足两个条件"
-            description="被替代课程应为当前或已发布课表的修读课程，或已有未通过成绩的课程；替代课程必须已有正式发布且不低于 60 分的成绩。"
+            :title="t('approvalBatch.k48')"
+            :description="t('approvalBatch.k49')"
             type="info"
             :closable="false"
             show-icon
           />
           <div class="substitution-flow">
             <section class="substitution-column">
-              <header><span>1</span><div><b>被替代课程</b><small>修读课程 / 历史未通过</small></div></header>
-              <el-input v-model="originalKeyword" :prefix-icon="Search" clearable placeholder="搜索课程" />
+              <header><span>1</span><div><b>{{ t('approvalBatch.k50') }}</b><small>{{ t('approvalBatch.k51') }}</small></div></header>
+              <el-input v-model="originalKeyword" :prefix-icon="Search" clearable :placeholder="t('approvalBatch.k52')" />
               <div v-if="filteredOriginalCourses.length" class="mini-course-list">
                 <button
                   v-for="course in filteredOriginalCourses"
@@ -586,18 +598,18 @@ onMounted(() => {
                   :class="{ selected: form.originalCourseId === course.courseId }"
                   @click="selectOriginal(course.courseId)"
                 >
-                  <span><b>{{ course.courseCode }} · {{ course.courseName }}</b><small>{{ course.detail }} · {{ course.credits }} 学分</small></span>
+                  <span><b>{{ course.courseCode }} · {{ course.courseName }}</b><small>{{ course.detail }} · {{ t('approvalBatch.k83', { count: course.credits }) }}</small></span>
                   <el-tag size="small" :type="course.source === 'assigned' ? 'primary' : 'danger'">
-                    {{ course.source === 'assigned' ? '修读' : '未通过' }}
+                    {{ course.source === 'assigned' ? t('approvalBatch.k53') : t('approvalBatch.k54') }}
                   </el-tag>
                 </button>
               </div>
-              <el-empty v-else :image-size="62" description="暂无可被替代课程" />
+              <el-empty v-else :image-size="62" :description="t('approvalBatch.k55')" />
             </section>
             <div class="flow-arrow">→</div>
             <section class="substitution-column">
-              <header><span>2</span><div><b>{{ t('equivalency.substitute') }}</b><small>已发布且成绩及格</small></div></header>
-              <el-input v-model="substituteKeyword" :prefix-icon="Search" clearable placeholder="搜索课程" />
+              <header><span>2</span><div><b>{{ t('equivalency.substitute') }}</b><small>{{ t('approvalBatch.k56') }}</small></div></header>
+              <el-input v-model="substituteKeyword" :prefix-icon="Search" clearable :placeholder="t('approvalBatch.k52')" />
               <div v-if="filteredSubstituteCourses.length" class="mini-course-list">
                 <button
                   v-for="course in filteredSubstituteCourses"
@@ -607,41 +619,41 @@ onMounted(() => {
                   :class="{ selected: form.substituteCourseId === course.courseId }"
                   @click="form.substituteCourseId = course.courseId"
                 >
-                  <span><b>{{ course.courseCode }} · {{ course.courseName }}</b><small>{{ course.academicTermName }} · {{ course.credits }} 学分</small></span>
-                  <strong>{{ course.totalScore }}<small>分</small></strong>
+                  <span><b>{{ course.courseCode }} · {{ course.courseName }}</b><small>{{ course.academicTermName }} · {{ t('approvalBatch.k83', { count: course.credits }) }}</small></span>
+                  <strong>{{ course.totalScore }}<small>{{ t('approvalBatch.k86') }}</small></strong>
                 </button>
               </div>
-              <el-empty v-else :image-size="62" description="暂无已通过课程">
-                <p class="empty-explanation">已排课但尚未发布成绩的课程不属于可替代课程。</p>
+              <el-empty v-else :image-size="62" :description="t('approvalBatch.k57')">
+                <p class="empty-explanation">{{ t('approvalBatch.k58') }}</p>
               </el-empty>
             </section>
           </div>
         </template>
 
         <template v-if="dialogType === 'gradeMod'">
-          <el-form-item label="成绩记录" required>
-            <el-select v-model="form.gradeRecordId" filterable placeholder="选择已发布成绩">
+          <el-form-item :label="t('approvalBatch.k59')" required>
+            <el-select v-model="form.gradeRecordId" filterable :placeholder="t('approvalBatch.k60')">
               <el-option
                 v-for="record in gradeRecords"
                 :key="record.id"
-                :label="`${record.studentName}(${record.studentNumber}) — ${record.courseName} — ${record.totalScore}分`"
+                :label="`${record.studentName}(${record.studentNumber}) — ${record.courseName} — ${t('approvalBatch.k84', { score: record.totalScore })}`"
                 :value="record.id"
               />
             </el-select>
           </el-form-item>
-          <el-form-item label="修改为" required>
+          <el-form-item :label="t('approvalBatch.k61')" required>
             <el-input-number v-model="form.requestedScore" :min="0" :max="100" />
           </el-form-item>
         </template>
 
-        <el-form-item class="reason-field" label="申请原因" required>
+        <el-form-item class="reason-field" :label="t('approvalBatch.k62')" required>
           <el-input
             v-model="form.reason"
             type="textarea"
             :rows="4"
             maxlength="500"
             show-word-limit
-            :placeholder="dialogType === 'deferred' ? '请说明无法按时参加考试的原因及相关情况' : dialogType === 'substitution' ? '请说明两门课程在内容、学分或培养要求上的对应关系' : '请说明申请依据及相关情况'"
+            :placeholder="dialogType === 'deferred' ? t('approvalBatch.k63') : dialogType === 'substitution' ? t('approvalBatch.k64') : t('approvalBatch.k65')"
           />
         </el-form-item>
       </el-form>
@@ -649,7 +661,7 @@ onMounted(() => {
         <div class="dialog-footer">
           <span v-if="selectedCourse">{{ selectedCourse.courseCode }} · {{ selectedCourse.courseName }}</span>
           <span v-else-if="selectedOriginal || selectedSubstitute">
-            {{ selectedSubstitute?.courseName ?? '请选择替代课程' }} → {{ selectedOriginal?.courseName ?? '请选择被替代课程' }}
+            {{ selectedSubstitute?.courseName ?? t('approvalBatch.k66') }} → {{ selectedOriginal?.courseName ?? t('approvalBatch.k67') }}
           </span>
           <el-button @click="dialog = false">{{ t('businessLabels.cancel') }}</el-button>
           <el-button type="primary" :loading="submitting" @click="submitForm">{{ t('statusChanges.submit') }}</el-button>
@@ -658,7 +670,7 @@ onMounted(() => {
     </el-dialog>
 
     <el-dialog v-model="rejectDialog" :title="t('statusChanges.rejectTitle')" width="min(460px, calc(100vw - 24px))">
-      <el-input v-model="rejectComment" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="请填写驳回原因" />
+      <el-input v-model="rejectComment" type="textarea" :rows="3" maxlength="500" show-word-limit :placeholder="t('approvalBatch.k68')" />
       <template #footer>
         <el-button @click="rejectDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="danger" @click="rejectSubmit">{{ t('statusChanges.confirmReject') }}</el-button>

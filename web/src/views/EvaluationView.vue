@@ -74,9 +74,9 @@ function openEdit(setup: any) {
 }
 
 async function saveSetup() {
-  if (!setupForm.name.trim()) { ElMessage.warning('请输入方案名称'); return }
+  if (!setupForm.name.trim()) { ElMessage.warning(t('evaluationBatch.k0')); return }
   if (!setupForm.academicTermId) { ElMessage.warning(t('businessLabels.selectTerm')); return }
-  if (dimSum.value !== 100) { ElMessage.warning('维度满分必须合计 100'); return }
+  if (dimSum.value !== 100) { ElMessage.warning(t('evaluationBatch.k1')); return }
   try {
     const payload = {
       academicTermId: setupForm.academicTermId,
@@ -87,10 +87,10 @@ async function saveSetup() {
     }
     if (editingSetup.value) {
       await http.put(`/evaluations/setups/${editingSetup.value.id}`, payload)
-      ElMessage.success('方案已更新')
+      ElMessage.success(t('evaluationBatch.k2'))
     } else {
       await http.post('/evaluations/setups', payload)
-      ElMessage.success('方案已创建')
+      ElMessage.success(t('evaluationBatch.k3'))
     }
     setupDialog.value = false
     await loadSetups()
@@ -98,16 +98,16 @@ async function saveSetup() {
 }
 
 async function openSetup(id: string) {
-  try { await http.post(`/evaluations/setups/${id}/open`); ElMessage.success('已开启评教'); await loadSetups() }
+  try { await http.post(`/evaluations/setups/${id}/open`); ElMessage.success(t('evaluationBatch.k4')); await loadSetups() }
   catch (e) { ElMessage.error(apiErrorMessage(e)) }
 }
 async function closeSetup(id: string) {
-  try { await http.post(`/evaluations/setups/${id}/close`); ElMessage.success('已关闭评教'); await loadSetups() }
+  try { await http.post(`/evaluations/setups/${id}/close`); ElMessage.success(t('evaluationBatch.k5')); await loadSetups() }
   catch (e) { ElMessage.error(apiErrorMessage(e)) }
 }
 async function deleteSetup(id: string) {
   try {
-    await ElMessageBox.confirm('删除后不可恢复，确定删除？', '删除评教方案', { type: 'warning', confirmButtonText: '删除' })
+    await ElMessageBox.confirm(t('evaluationBatch.k6'), t('evaluationBatch.k7'), { type: 'warning', confirmButtonText: t('businessLabels.delete') })
     await http.delete(`/evaluations/setups/${id}`)
     ElMessage.success(t('baseData.deleted'))
     await loadSetups()
@@ -167,7 +167,7 @@ async function submitEval() {
         score: evalScores.value[d.id] ?? 0,
       })),
     })
-    ElMessage.success('评教提交成功，感谢您的反馈！')
+    ElMessage.success(t('evaluationBatch.k8'))
     evalDialog.value = false
     await loadStudentTasks()
   } catch (e) { ElMessage.error(apiErrorMessage(e)) }
@@ -216,26 +216,26 @@ function openObservation(task: any) {
   observationDialog.value = true
 }
 async function submitObservation() {
-  try { await http.post('/evaluations/closure/observations', observationForm); ElMessage.success('评价已纳入教学改进闭环'); observationDialog.value = false; await loadClosure() }
+  try { await http.post('/evaluations/closure/observations', observationForm); ElMessage.success(t('evaluationBatch.k9')); observationDialog.value = false; await loadClosure() }
   catch (e) { ElMessage.error(apiErrorMessage(e)) }
 }
 function openPlan(task?: any) {
   Object.assign(planForm, { teachingTaskId: task?.id ?? '', problemSummary: '', actions: '', dueDate: '' }); planDialog.value = true
 }
 async function submitPlan() {
-  try { await http.post('/evaluations/closure/plans', { ...planForm, dueDate: planForm.dueDate || null }); ElMessage.success('改进计划已提交'); planDialog.value = false; await loadClosure() }
+  try { await http.post('/evaluations/closure/plans', { ...planForm, dueDate: planForm.dueDate || null }); ElMessage.success(t('evaluationBatch.k10')); planDialog.value = false; await loadClosure() }
   catch (e) { ElMessage.error(apiErrorMessage(e)) }
 }
 async function completePlan(id: string) {
-  try { await http.post(`/evaluations/closure/plans/${id}/complete`); ElMessage.success('已提交复评'); await loadClosure() }
+  try { await http.post(`/evaluations/closure/plans/${id}/complete`); ElMessage.success(t('evaluationBatch.k11')); await loadClosure() }
   catch (e) { ElMessage.error(apiErrorMessage(e)) }
 }
 function openReview(plan: any) { reviewingPlan.value = plan; Object.assign(reviewForm, { isApproved: true, comment: '' }); reviewDialog.value = true }
 async function submitReview() {
-  try { await http.post(`/evaluations/closure/plans/${reviewingPlan.value.id}/review`, reviewForm); ElMessage.success('复评已完成'); reviewDialog.value = false; await loadClosure() }
+  try { await http.post(`/evaluations/closure/plans/${reviewingPlan.value.id}/review`, reviewForm); ElMessage.success(t('evaluationBatch.k12')); reviewDialog.value = false; await loadClosure() }
   catch (e) { ElMessage.error(apiErrorMessage(e)) }
 }
-function planStatus(status: string) { return ({ Draft: '草稿', Submitted: '待落实', InProgress: '进行中', Completed: '待复评', Rework: '需返工', Reviewed: '复评通过' } as Record<string, string>)[status] ?? status }
+function planStatus(status: string) { return ({ Draft: t('businessLabels.draft'), Submitted: t('evaluationBatch.k13'), InProgress: t('evaluationBatch.k14'), Completed: t('evaluationBatch.k15'), Rework: t('evaluationBatch.k16'), Reviewed: t('evaluationBatch.k17') } as Record<string, string>)[status] ?? status }
 
 // ── Init ──
 onMounted(async () => {
@@ -255,43 +255,43 @@ onMounted(async () => {
     <section class="page-intro">
       <div>
         <span class="section-kicker">EVALUATION</span>
-        <h2>{{ isStudent ? '学生评教' : isTeacher ? '评教结果' : '教学评价' }}</h2>
-        <p v-if="isStudent">请对本学期修读的每门课程进行客观评价，每门课满分 100 分。</p>
-        <p v-else-if="isTeacher">查看您所授课程的学生评教平均分。</p>
-        <p v-else>管理评教方案，查看评教结果统计。</p>
+        <h2>{{ isStudent ? t('evaluationBatch.k18') : isTeacher ? t('evaluationBatch.k19') : t('evaluationBatch.k20') }}</h2>
+        <p v-if="isStudent">{{ t('evaluationBatch.k21') }}</p>
+        <p v-else-if="isTeacher">{{ t('evaluationBatch.k22') }}</p>
+        <p v-else>{{ t('evaluationBatch.k23') }}</p>
       </div>
     </section>
 
     <!-- ═══ Admin / Staff: Manage Setups ═══ -->
     <template v-if="isAdmin || isStaff">
       <el-tabs v-model="resultSetupId" @tab-change="loadResults">
-        <el-tab-pane label="评教方案" name="">
+        <el-tab-pane :label="t('evaluationBatch.k24')" name="">
           <section class="data-card" v-loading="setupLoading">
             <div style="display:flex;justify-content:flex-end;margin-bottom:12px">
-              <el-button v-if="isAdmin" type="primary" :icon="Plus" @click="openCreate">新建方案</el-button>
+              <el-button v-if="isAdmin" type="primary" :icon="Plus" @click="openCreate">{{ t('evaluationBatch.k25') }}</el-button>
             </div>
-            <el-table :data="setups" :row-class-name="setupRowClass" size="small" empty-text="暂无评教方案">
-              <el-table-column prop="name" label="方案名称" min-width="200" />
+            <el-table :data="setups" :row-class-name="setupRowClass" size="small" :empty-text="t('evaluationBatch.k26')">
+              <el-table-column prop="name" :label="t('evaluationBatch.k27')" min-width="200" />
               <el-table-column prop="termName" :label="t('businessLabels.term')" width="140" />
               <el-table-column :label="t('businessLabels.status')" width="90">
                 <template #default="{ row }">
                   <el-tag :type="row.status === 'Draft' ? 'info' : row.status === 'Open' ? 'success' : 'warning'" size="small">
-                    {{ row.status === 'Draft' ? '草稿' : row.status === 'Open' ? '进行中' : '已关闭' }}
+                    {{ row.status === 'Draft' ? t('businessLabels.draft') : row.status === 'Open' ? t('evaluationBatch.k14') : t('evaluationBatch.k28') }}
                   </el-tag>
                 </template>
               </el-table-column>
-              <el-table-column label="维度" min-width="200">
+              <el-table-column :label="t('evaluationBatch.k29')" min-width="200">
                 <template #default="{ row }">
                   <span v-for="d in row.dimensions" :key="d.id">
-                    <el-tag size="small" style="margin:1px">{{ d.name }}({{ d.maxScore }}分)</el-tag>
+                    <el-tag size="small" style="margin:1px">{{ d.name }} ({{ d.maxScore }})</el-tag>
                   </span>
                 </template>
               </el-table-column>
-              <el-table-column prop="recordCount" label="评教数" width="80" />
+              <el-table-column prop="recordCount" :label="t('evaluationBatch.k30')" width="80" />
               <el-table-column :label="t('businessLabels.actions')" width="200" fixed="right" v-if="isAdmin">
                 <template #default="{ row }">
                   <el-button v-if="row.status === 'Draft'" size="small" :icon="Edit" @click="openEdit(row)" text>{{ t('businessLabels.edit') }}</el-button>
-                  <el-button v-if="row.status === 'Draft'" size="small" type="success" :icon="Unlock" @click="openSetup(row.id)" text>开启</el-button>
+                  <el-button v-if="row.status === 'Draft'" size="small" type="success" :icon="Unlock" @click="openSetup(row.id)" text>{{ t('evaluationBatch.k31') }}</el-button>
                   <el-button v-if="row.status === 'Open'" size="small" type="danger" :icon="Lock" @click="closeSetup(row.id)" text>{{ t('businessLabels.close') }}</el-button>
                   <el-button v-if="row.status !== 'Open' && row.recordCount === 0" size="small" type="danger" :icon="Delete" @click="deleteSetup(row.id)" text>{{ t('businessLabels.delete') }}</el-button>
                 </template>
@@ -303,16 +303,16 @@ onMounted(async () => {
         <el-tab-pane v-for="s in setups.filter((x: any) => x.status !== 'Draft')" :key="s.id" :label="s.name" :name="s.id">
           <section class="data-card" v-loading="resultLoading">
             <div class="metrics-strip" v-if="results">
-              <span class="metric-chip"><b>{{ results.totalRecords }}</b> 条评教</span>
-              <span class="metric-chip"><b>{{ results.distinctTasks }}</b> 个教学班</span>
-              <span class="metric-chip"><b>{{ results.distinctStudents }}</b> 名学生</span>
+              <span class="metric-chip">{{ t('evaluationBatch.k89', { count: results.totalRecords }) }}</span>
+              <span class="metric-chip">{{ t('evaluationBatch.k90', { count: results.distinctTasks }) }}</span>
+              <span class="metric-chip">{{ t('evaluationBatch.k91', { count: results.distinctStudents }) }}</span>
             </div>
-            <el-table :data="results?.byTask ?? []" size="small" empty-text="暂无评教数据">
-              <el-table-column prop="taskNumber" label="教学班号" width="120" />
+            <el-table :data="results?.byTask ?? []" size="small" :empty-text="t('evaluationBatch.k32')">
+              <el-table-column prop="taskNumber" :label="t('evaluationBatch.k33')" width="120" />
               <el-table-column prop="courseName" :label="t('businessLabels.course')" min-width="150" />
               <el-table-column prop="teacherNames" :label="t('businessLabels.teacher')" width="100" />
               <el-table-column prop="collegeName" :label="t('courses.college')" width="120" />
-              <el-table-column label="总分均分" width="100" sortable="custom">
+              <el-table-column :label="t('evaluationBatch.k34')" width="100" sortable="custom">
                 <template #default="{ row }">
                   <b :style="{ color: row.averageTotal >= 80 ? '#67C23A' : row.averageTotal >= 60 ? '#E6A23C' : '#F56C6C' }">
                     {{ row.averageTotal }}
@@ -324,23 +324,23 @@ onMounted(async () => {
                   {{ (row.dimensions?.find((x: any) => x.dimensionName === dim.name))?.averageScore ?? '-' }}
                 </template>
               </el-table-column>
-              <el-table-column prop="studentCount" label="评教人数" width="80" />
+              <el-table-column prop="studentCount" :label="t('evaluationBatch.k35')" width="80" />
             </el-table>
           </section>
         </el-tab-pane>
       </el-tabs>
 
       <!-- Setup Dialog -->
-      <el-dialog v-model="setupDialog" :title="editingSetup ? '编辑评教方案' : '新建评教方案'" width="640px">
+      <el-dialog v-model="setupDialog" :title="editingSetup ? t('evaluationBatch.k36') : t('evaluationBatch.k37')" width="640px">
         <el-form label-position="top">
           <div class="form-grid">
             <el-form-item :label="t('businessLabels.term')">
-              <el-select v-model="setupForm.academicTermId" placeholder="选择学期" :disabled="!!editingSetup">
+              <el-select v-model="setupForm.academicTermId" :placeholder="t('businessLabels.selectTerm')" :disabled="!!editingSetup">
                 <el-option v-for="t in terms" :key="t.id" :label="academicTermLabel(t)" :value="t.id" :class="academicTermOptionClass(t)" />
               </el-select>
             </el-form-item>
-            <el-form-item label="方案名称">
-              <el-input v-model="setupForm.name" placeholder="如：2026年秋季学期学生评教" maxlength="120" />
+            <el-form-item :label="t('evaluationBatch.k27')">
+              <el-input v-model="setupForm.name" :placeholder="t('evaluationBatch.k38')" maxlength="120" />
             </el-form-item>
             <el-form-item :label="t('businessLabels.startTime')">
               <el-date-picker v-model="setupForm.startsAt" type="datetime" :placeholder="t('businessLabels.optional')" style="width:100%" />
@@ -349,17 +349,17 @@ onMounted(async () => {
               <el-date-picker v-model="setupForm.endsAt" type="datetime" :placeholder="t('businessLabels.optional')" style="width:100%" />
             </el-form-item>
           </div>
-          <el-divider>评分维度 <el-tag :type="dimSum === 100 ? 'success' : 'danger'" size="small">{{ dimSum === 100 ? '已平衡 ✓' : '合计 ' + dimSum + '（需为 100）' }}</el-tag></el-divider>
+          <el-divider>{{ t('evaluationBatch.k39') }} <el-tag :type="dimSum === 100 ? 'success' : 'danger'" size="small">{{ dimSum === 100 ? t('evaluationBatch.k40') : t('evaluationBatch.k41', { count: dimSum }) }}</el-tag></el-divider>
           <div v-for="(dim, idx) in setupForm.dimensions" :key="idx" style="display:flex;gap:8px;margin-bottom:8px;align-items:center">
-            <el-input v-model="dim.name" placeholder="维度名称" style="flex:2" maxlength="60" />
+            <el-input v-model="dim.name" :placeholder="t('evaluationBatch.k42')" style="flex:2" maxlength="60" />
             <el-input-number v-model="dim.maxScore" :min="1" :max="100" :placeholder="t('businessLabels.maxScore')" style="flex:1" />
             <el-button :icon="Delete" circle size="small" type="danger" @click="removeDim(idx)" :disabled="setupForm.dimensions.length <= 1" />
           </div>
-          <el-button :icon="Plus" size="small" @click="addDim" style="margin-top:4px">添加维度</el-button>
+          <el-button :icon="Plus" size="small" @click="addDim" style="margin-top:4px">{{ t('evaluationBatch.k43') }}</el-button>
         </el-form>
         <template #footer>
           <el-button @click="setupDialog = false">{{ t('businessLabels.cancel') }}</el-button>
-          <el-button type="primary" @click="saveSetup" :disabled="dimSum !== 100">保存方案</el-button>
+          <el-button type="primary" @click="saveSetup" :disabled="dimSum !== 100">{{ t('evaluationBatch.k44') }}</el-button>
         </template>
       </el-dialog>
     </template>
@@ -367,7 +367,7 @@ onMounted(async () => {
     <!-- ═══ Student: Evaluate ═══ -->
     <template v-if="isStudent">
       <section class="data-card" v-loading="studentLoading">
-        <el-empty v-if="studentTasks.length === 0" description="暂无可评教的课程" />
+        <el-empty v-if="studentTasks.length === 0" :description="t('evaluationBatch.k45')" />
         <div v-else class="eval-task-list">
           <article v-for="task in studentTasks" :key="task.teachingTaskId" class="eval-task-card">
             <div class="eval-task-info">
@@ -376,15 +376,15 @@ onMounted(async () => {
               <small>{{ task.taskNumber }}</small>
             </div>
             <div class="eval-task-action">
-              <el-tag v-if="task.isEvaluated" type="success" size="small">已评教</el-tag>
-              <el-button v-else type="primary" :icon="Edit" @click="openEval(task)" size="small">去评教</el-button>
+              <el-tag v-if="task.isEvaluated" type="success" size="small">{{ t('evaluationBatch.k46') }}</el-tag>
+              <el-button v-else type="primary" :icon="Edit" @click="openEval(task)" size="small">{{ t('evaluationBatch.k47') }}</el-button>
             </div>
           </article>
         </div>
       </section>
 
       <!-- Eval Dialog -->
-      <el-dialog v-model="evalDialog" title="学生评教" width="580px" :close-on-click-modal="false">
+      <el-dialog v-model="evalDialog" :title="t('evaluationBatch.k18')" width="580px" :close-on-click-modal="false">
         <template v-if="evalFormData">
           <div class="eval-header">
             <b>{{ evalFormData.task.courseName }}</b>
@@ -395,7 +395,7 @@ onMounted(async () => {
           <div v-for="dim in evalFormData.dimensions" :key="dim.id" style="margin-bottom:20px">
             <div style="display:flex;justify-content:space-between;margin-bottom:6px">
               <b>{{ dim.name }}</b>
-              <el-tag size="small">{{ evalScores[dim.id] ?? 0 }} / {{ dim.maxScore }} 分</el-tag>
+              <el-tag size="small">{{ t('evaluationBatch.k48', { score: evalScores[dim.id] ?? 0, max: dim.maxScore }) }}</el-tag>
             </div>
             <div style="display:flex;align-items:center;gap:8px">
               <span style="font-size:12px;color:#5f6b7a">0</span>
@@ -406,12 +406,12 @@ onMounted(async () => {
           <el-divider />
           <div style="text-align:center">
             <span style="font-size:24px;font-weight:700;color:#409EFF">{{ evalTotal }}</span>
-            <span style="color:#5f6b7a"> / 100 分</span>
+            <span style="color:#5f6b7a">{{ t('evaluationBatch.k49') }}</span>
           </div>
         </template>
         <template #footer>
           <el-button @click="evalDialog = false">{{ t('businessLabels.cancel') }}</el-button>
-          <el-button type="primary" :loading="evalSubmitting" @click="submitEval">提交评教</el-button>
+          <el-button type="primary" :loading="evalSubmitting" @click="submitEval">{{ t('evaluationBatch.k50') }}</el-button>
         </template>
       </el-dialog>
     </template>
@@ -419,7 +419,7 @@ onMounted(async () => {
     <!-- ═══ Teacher: Results ═══ -->
     <template v-if="isTeacher">
       <section class="data-card" v-loading="teacherLoading">
-        <el-empty v-if="teacherResults.length === 0" description="暂无评教结果" />
+        <el-empty v-if="teacherResults.length === 0" :description="t('evaluationBatch.k51')" />
         <div v-else>
           <article v-for="item in teacherResults" :key="item.task.id" class="teacher-result-card">
             <div class="result-header">
@@ -432,7 +432,7 @@ onMounted(async () => {
                 <span :style="{ color: item.averageTotal >= 80 ? '#67C23A' : item.averageTotal >= 60 ? '#E6A23C' : '#F56C6C' }">
                   {{ item.averageTotal }}
                 </span>
-                <small>/ 100 · {{ item.studentCount }} 人参评</small>
+                <small>{{ t('evaluationBatch.k52', { count: item.studentCount }) }}</small>
               </div>
             </div>
             <div class="result-dims">
@@ -447,26 +447,26 @@ onMounted(async () => {
       </section>
 
       <section class="data-card closure-card">
-        <div class="closure-heading"><div><span class="section-kicker">IMPROVEMENT LOOP</span><h3>教学改进计划</h3><p>把评价结论转为可复评的行动。</p></div><el-button type="primary" :icon="Plus" @click="openPlan()">新建计划</el-button></div>
-        <el-empty v-if="closurePlans.length === 0" description="暂无改进计划；可针对您承担的教学班建立计划" />
-        <el-table v-else :data="closurePlans" size="small"><el-table-column prop="termName" :label="t('businessLabels.term')" width="120"/><el-table-column prop="courseName" :label="t('businessLabels.course')" min-width="120"/><el-table-column prop="problemSummary" label="问题概述" min-width="180" show-overflow-tooltip/><el-table-column prop="dueDate" label="完成期限" width="110"/><el-table-column :label="t('businessLabels.status')" width="100"><template #default="{ row }"><el-tag>{{ planStatus(row.status) }}</el-tag></template></el-table-column><el-table-column :label="t('businessLabels.actions')" width="90"><template #default="{ row }"><el-button v-if="['Submitted','InProgress','Rework'].includes(row.status)" text type="primary" @click="completePlan(row.id)">提交复评</el-button></template></el-table-column></el-table>
+        <div class="closure-heading"><div><span class="section-kicker">IMPROVEMENT LOOP</span><h3>{{ t('evaluationBatch.k53') }}</h3><p>{{ t('evaluationBatch.k54') }}</p></div><el-button type="primary" :icon="Plus" @click="openPlan()">{{ t('evaluationBatch.k55') }}</el-button></div>
+        <el-empty v-if="closurePlans.length === 0" :description="t('evaluationBatch.k56')" />
+        <el-table v-else :data="closurePlans" size="small"><el-table-column prop="termName" :label="t('businessLabels.term')" width="120"/><el-table-column prop="courseName" :label="t('businessLabels.course')" min-width="120"/><el-table-column prop="problemSummary" :label="t('evaluationBatch.k57')" min-width="180" show-overflow-tooltip/><el-table-column prop="dueDate" :label="t('evaluationBatch.k58')" width="110"/><el-table-column :label="t('businessLabels.status')" width="100"><template #default="{ row }"><el-tag>{{ planStatus(row.status) }}</el-tag></template></el-table-column><el-table-column :label="t('businessLabels.actions')" width="90"><template #default="{ row }"><el-button v-if="['Submitted','InProgress','Rework'].includes(row.status)" text type="primary" @click="completePlan(row.id)">{{ t('evaluationBatch.k59') }}</el-button></template></el-table-column></el-table>
       </section>
     </template>
 
     <template v-if="!isStudent && (isStaff || isTeacher || canReview)">
       <section class="data-card closure-card">
-        <div class="closure-heading"><div><span class="section-kicker">OBSERVATION</span><h3>同行 / 督导评价</h3><p>观察记录与学生评教并行，避免单一分数决定教学判断。</p></div></div>
-        <el-table :data="closureTasks" size="small" empty-text="当前学期暂无可评价教学班"><el-table-column prop="termName" :label="t('businessLabels.term')" width="110"/><el-table-column prop="courseName" :label="t('businessLabels.course')" min-width="140"/><el-table-column prop="taskNumber" label="教学班" width="110"/><el-table-column :label="t('businessLabels.teacher')" min-width="120"><template #default="{ row }">{{ row.teacherNames?.join('、') }}</template></el-table-column><el-table-column :label="t('businessLabels.actions')" width="100"><template #default="{ row }"><el-button :disabled="row.isMyTeaching" text type="primary" @click="openObservation(row)">{{ row.isMyTeaching ? '本人教学班' : '去评价' }}</el-button></template></el-table-column></el-table>
+        <div class="closure-heading"><div><span class="section-kicker">OBSERVATION</span><h3>{{ t('evaluationBatch.k60') }}</h3><p>{{ t('evaluationBatch.k61') }}</p></div></div>
+        <el-table :data="closureTasks" size="small" :empty-text="t('evaluationBatch.k62')"><el-table-column prop="termName" :label="t('businessLabels.term')" width="110"/><el-table-column prop="courseName" :label="t('businessLabels.course')" min-width="140"/><el-table-column prop="taskNumber" :label="t('evaluationBatch.k63')" width="110"/><el-table-column :label="t('businessLabels.teacher')" min-width="120"><template #default="{ row }">{{ row.teacherNames?.join('、') }}</template></el-table-column><el-table-column :label="t('businessLabels.actions')" width="100"><template #default="{ row }"><el-button :disabled="row.isMyTeaching" text type="primary" @click="openObservation(row)">{{ row.isMyTeaching ? t('evaluationBatch.k64') : t('evaluationBatch.k65') }}</el-button></template></el-table-column></el-table>
       </section>
       <section v-if="canReview" class="data-card closure-card">
-        <div class="closure-heading"><div><span class="section-kicker">SEMESTER TRACKING</span><h3>按学期闭环追踪</h3><p>评价、计划、复评均按学期沉淀，可识别未闭环事项。</p></div><div class="metrics-strip"><span class="metric-chip"><b>{{ closureTracking?.totalPlans ?? 0 }}</b> 项计划</span><span class="metric-chip"><b>{{ closureTracking?.reviewedPlans ?? 0 }}</b> 已复评</span></div></div>
-        <el-table :data="closureTracking?.plans ?? []" size="small" empty-text="暂无改进计划"><el-table-column prop="termName" :label="t('businessLabels.term')" width="120"/><el-table-column prop="teacherName" :label="t('businessLabels.teacher')" width="100"/><el-table-column prop="courseName" :label="t('businessLabels.course')" min-width="120"/><el-table-column prop="problemSummary" label="改进问题" min-width="170" show-overflow-tooltip/><el-table-column :label="t('businessLabels.status')" width="100"><template #default="{ row }"><el-tag>{{ planStatus(row.status) }}</el-tag></template></el-table-column><el-table-column prop="latestReviewComment" label="最近复评意见" min-width="160" show-overflow-tooltip/><el-table-column :label="t('businessLabels.actions')" width="90"><template #default="{ row }"><el-button v-if="row.status === 'Completed'" text type="primary" @click="openReview(row)">复评</el-button></template></el-table-column></el-table>
+        <div class="closure-heading"><div><span class="section-kicker">SEMESTER TRACKING</span><h3>{{ t('evaluationBatch.k66') }}</h3><p>{{ t('evaluationBatch.k67') }}</p></div><div class="metrics-strip"><span class="metric-chip">{{ t('evaluationBatch.k92', { count: closureTracking?.totalPlans ?? 0 }) }}</span><span class="metric-chip">{{ t('evaluationBatch.k93', { count: closureTracking?.reviewedPlans ?? 0 }) }}</span></div></div>
+        <el-table :data="closureTracking?.plans ?? []" size="small" :empty-text="t('evaluationBatch.k68')"><el-table-column prop="termName" :label="t('businessLabels.term')" width="120"/><el-table-column prop="teacherName" :label="t('businessLabels.teacher')" width="100"/><el-table-column prop="courseName" :label="t('businessLabels.course')" min-width="120"/><el-table-column prop="problemSummary" :label="t('evaluationBatch.k69')" min-width="170" show-overflow-tooltip/><el-table-column :label="t('businessLabels.status')" width="100"><template #default="{ row }"><el-tag>{{ planStatus(row.status) }}</el-tag></template></el-table-column><el-table-column prop="latestReviewComment" :label="t('evaluationBatch.k70')" min-width="160" show-overflow-tooltip/><el-table-column :label="t('businessLabels.actions')" width="90"><template #default="{ row }"><el-button v-if="row.status === 'Completed'" text type="primary" @click="openReview(row)">{{ t('evaluationBatch.k71') }}</el-button></template></el-table-column></el-table>
       </section>
     </template>
 
-    <el-dialog v-model="observationDialog" title="提交同行 / 督导评价" width="620px"><el-form label-position="top"><el-form-item label="评价类型"><el-radio-group v-model="observationForm.source"><el-radio :value="1" :disabled="!roles.includes('Teacher')">同行评价</el-radio><el-radio :value="2" :disabled="!canReview">督导评价</el-radio></el-radio-group></el-form-item><el-form-item label="综合评分"><el-slider v-model="observationForm.score" :max="100" show-input /></el-form-item><el-form-item label="教学亮点"><el-input v-model="observationForm.strengths" type="textarea" :rows="2" /></el-form-item><el-form-item label="待改进问题"><el-input v-model="observationForm.issues" type="textarea" :rows="2" /></el-form-item><el-form-item label="改进建议" required><el-input v-model="observationForm.recommendation" type="textarea" :rows="3" /></el-form-item></el-form><template #footer><el-button @click="observationDialog=false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="submitObservation">提交评价</el-button></template></el-dialog>
-    <el-dialog v-model="planDialog" title="新建教学改进计划" width="620px"><el-form label-position="top"><el-form-item label="教学班" required><el-select v-model="planForm.teachingTaskId" filterable style="width:100%"><el-option v-for="task in closureTasks.filter((x:any) => x.isMyTeaching)" :key="task.id" :value="task.id" :label="`${task.courseName} · ${task.taskNumber}`" /></el-select></el-form-item><el-form-item label="问题概述" required><el-input v-model="planForm.problemSummary" type="textarea" :rows="2" /></el-form-item><el-form-item label="改进措施与证据" required><el-input v-model="planForm.actions" type="textarea" :rows="4" placeholder="说明行动、完成标准和可供复评的证据" /></el-form-item><el-form-item label="完成期限"><el-date-picker v-model="planForm.dueDate" type="date" value-format="YYYY-MM-DD" /></el-form-item></el-form><template #footer><el-button @click="planDialog=false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="submitPlan">提交计划</el-button></template></el-dialog>
-    <el-dialog v-model="reviewDialog" title="改进计划复评" width="560px"><p v-if="reviewingPlan">{{ reviewingPlan.courseName }} · {{ reviewingPlan.teacherName }}</p><el-radio-group v-model="reviewForm.isApproved"><el-radio :value="true">通过，形成闭环</el-radio><el-radio :value="false">退回补充改进</el-radio></el-radio-group><el-input v-model="reviewForm.comment" type="textarea" :rows="4" style="margin-top:16px" placeholder="复评意见（必填）"/><template #footer><el-button @click="reviewDialog=false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="submitReview">提交复评</el-button></template></el-dialog>
+    <el-dialog v-model="observationDialog" :title="t('evaluationBatch.k72')" width="620px"><el-form label-position="top"><el-form-item :label="t('evaluationBatch.k73')"><el-radio-group v-model="observationForm.source"><el-radio :value="1" :disabled="!roles.includes('Teacher')">{{ t('evaluationBatch.k74') }}</el-radio><el-radio :value="2" :disabled="!canReview">{{ t('evaluationBatch.k75') }}</el-radio></el-radio-group></el-form-item><el-form-item :label="t('evaluationBatch.k76')"><el-slider v-model="observationForm.score" :max="100" show-input /></el-form-item><el-form-item :label="t('evaluationBatch.k77')"><el-input v-model="observationForm.strengths" type="textarea" :rows="2" /></el-form-item><el-form-item :label="t('evaluationBatch.k78')"><el-input v-model="observationForm.issues" type="textarea" :rows="2" /></el-form-item><el-form-item :label="t('evaluationBatch.k79')" required><el-input v-model="observationForm.recommendation" type="textarea" :rows="3" /></el-form-item></el-form><template #footer><el-button @click="observationDialog=false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="submitObservation">{{ t('evaluationBatch.k80') }}</el-button></template></el-dialog>
+    <el-dialog v-model="planDialog" :title="t('evaluationBatch.k81')" width="620px"><el-form label-position="top"><el-form-item :label="t('evaluationBatch.k63')" required><el-select v-model="planForm.teachingTaskId" filterable style="width:100%"><el-option v-for="task in closureTasks.filter((x:any) => x.isMyTeaching)" :key="task.id" :value="task.id" :label="`${task.courseName} · ${task.taskNumber}`" /></el-select></el-form-item><el-form-item :label="t('evaluationBatch.k57')" required><el-input v-model="planForm.problemSummary" type="textarea" :rows="2" /></el-form-item><el-form-item :label="t('evaluationBatch.k82')" required><el-input v-model="planForm.actions" type="textarea" :rows="4" :placeholder="t('evaluationBatch.k83')" /></el-form-item><el-form-item :label="t('evaluationBatch.k58')"><el-date-picker v-model="planForm.dueDate" type="date" value-format="YYYY-MM-DD" /></el-form-item></el-form><template #footer><el-button @click="planDialog=false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="submitPlan">{{ t('evaluationBatch.k84') }}</el-button></template></el-dialog>
+    <el-dialog v-model="reviewDialog" :title="t('evaluationBatch.k85')" width="560px"><p v-if="reviewingPlan">{{ reviewingPlan.courseName }} · {{ reviewingPlan.teacherName }}</p><el-radio-group v-model="reviewForm.isApproved"><el-radio :value="true">{{ t('evaluationBatch.k86') }}</el-radio><el-radio :value="false">{{ t('evaluationBatch.k87') }}</el-radio></el-radio-group><el-input v-model="reviewForm.comment" type="textarea" :rows="4" style="margin-top:16px" :placeholder="t('evaluationBatch.k88')"/><template #footer><el-button @click="reviewDialog=false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="submitReview">{{ t('evaluationBatch.k59') }}</el-button></template></el-dialog>
   </div>
 </template>
 

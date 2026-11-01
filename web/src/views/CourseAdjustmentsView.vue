@@ -65,8 +65,8 @@ const form = reactive({
   cancelDate: '' as string,
 })
 
-const typeLabels: Record<string, string> = { Reschedule: '调课', Cancel: '停课', Makeup: '补课', Substitute: '代课' }
-const statusLabels: Record<string, string> = { Draft: '草稿', Submitted: '待审核', Approved: '已通过', Rejected: '已退回' }
+const typeLabels = computed<Record<string, string>>(() => ({ Reschedule: t('adjustmentBatch.k0'), Cancel: t('adjustmentBatch.k1'), Makeup: t('adjustmentBatch.k2'), Substitute: t('adjustmentBatch.k3') }))
+const statusLabels = computed<Record<string, string>>(() => ({ Draft: t('adjustmentBatch.k4'), Submitted: t('adjustmentBatch.k5'), Approved: t('adjustmentBatch.k6'), Rejected: t('adjustmentBatch.k7') }))
 const statusColors: Record<string, 'info' | 'warning' | 'success' | 'danger'> = { Draft: 'info', Submitted: 'warning', Approved: 'success', Rejected: 'danger' }
 const sourceRequired = computed(() => ['Reschedule', 'Cancel', 'Makeup'].includes(form.type))
 const selectedSession = computed(() =>
@@ -76,10 +76,10 @@ function periodOptions() {
   if (periods.value.length) {
     return periods.value.map(item => ({
       value: item.periodNumber,
-      label: `第 ${item.periodNumber} 节 · ${item.name} ${item.startsAt}–${item.endsAt}`,
+      label: t('adjustmentBatch.k75', { number: item.periodNumber, name: item.name, start: item.startsAt, end: item.endsAt }),
     }))
   }
-  return Array.from({ length: 12 }, (_, i) => ({ value: i + 1, label: `第 ${i + 1} 节` }))
+  return Array.from({ length: 12 }, (_, i) => ({ value: i + 1, label: t('adjustmentBatch.k74', { number: i + 1 }) }))
 }
 
 function sessionKey(session: any) {
@@ -87,15 +87,15 @@ function sessionKey(session: any) {
 }
 
 function weekdayLabel(day: number) {
-  return ['','一','二','三','四','五','六','日'][day]
+  return day >= 1 && day <= 7 ? t(`freeClassrooms.weekdays.${day}`) : String(day)
 }
 
 function sessionLabel(session: any) {
   const end = session.startPeriod + session.periodCount - 1
   const room = session.classroomName
     ? ` · ${session.buildingName ?? ''}${session.classroomName}`
-    : ' · 无固定教室'
-  return `第 ${session.week} 周 · ${session.date} 周${weekdayLabel(session.dayOfWeek)} · 第 ${session.startPeriod}–${end} 节${room}`
+    : ` · ${t('adjustmentBatch.k20')}`
+  return t('adjustmentBatch.k76', { week: session.week, date: session.date, day: weekdayLabel(session.dayOfWeek), start: session.startPeriod, end, room })
 }
 
 async function load(resetPages = false) {
@@ -219,12 +219,12 @@ function selectSession() {
 }
 
 async function submit() {
-  if (!form.teachingTaskId) { ElMessage.warning('请选择教学班'); return }
-  if (sourceRequired.value && !selectedSession.value) { ElMessage.warning('请选择要处理的原课次'); return }
-  if (selectedSession.value?.hasExistingAdjustment) { ElMessage.warning('该课次已有调停课记录，请选择其他课次'); return }
-  if (['Reschedule', 'Makeup'].includes(form.type) && !form.targetDate) { ElMessage.warning('请选择目标日期'); return }
-  if (['Reschedule', 'Makeup'].includes(form.type) && !form.startPeriod) { ElMessage.warning('请选择目标节次'); return }
-  if (!form.reason.trim()) { ElMessage.warning('请填写申请原因'); return }
+  if (!form.teachingTaskId) { ElMessage.warning(t('adjustmentBatch.k8')); return }
+  if (sourceRequired.value && !selectedSession.value) { ElMessage.warning(t('adjustmentBatch.k9')); return }
+  if (selectedSession.value?.hasExistingAdjustment) { ElMessage.warning(t('adjustmentBatch.k10')); return }
+  if (['Reschedule', 'Makeup'].includes(form.type) && !form.targetDate) { ElMessage.warning(t('adjustmentBatch.k11')); return }
+  if (['Reschedule', 'Makeup'].includes(form.type) && !form.startPeriod) { ElMessage.warning(t('adjustmentBatch.k12')); return }
+  if (!form.reason.trim()) { ElMessage.warning(t('adjustmentBatch.k13')); return }
   try {
     await http.post('/course-adjustments', {
       ...form,
@@ -238,7 +238,7 @@ async function submit() {
       cancelDate: form.cancelDate || null,
     })
     dialog.value = false
-    ElMessage.success('申请已提交')
+    ElMessage.success(t('adjustmentBatch.k14'))
     await load()
   } catch (e) { ElMessage.error(apiErrorMessage(e)) }
 }
@@ -258,7 +258,7 @@ async function loadTaskOptions() {
 async function doSubmit(adj: any) {
   try {
     await http.post(`/course-adjustments/${adj.id}/submit`)
-    ElMessage.success('已提交审核')
+    ElMessage.success(t('adjustmentBatch.k15'))
     await load()
   } catch (e) { ElMessage.error(apiErrorMessage(e)) }
 }
@@ -266,7 +266,7 @@ async function doSubmit(adj: any) {
 async function doApprove(adj: any) {
   try {
     await http.post(`/course-adjustments/${adj.id}/approve`)
-    ElMessage.success('已通过')
+    ElMessage.success(t('adjustmentBatch.k6'))
     await load()
   } catch (e) { ElMessage.error(apiErrorMessage(e)) }
 }
@@ -330,8 +330,8 @@ function showSub(type: string) { return type === 'Substitute' }
     <section class="page-intro">
       <div>
         <span class="section-kicker">COURSE ADJUSTMENT</span>
-        <h2>调停课管理</h2>
-        <p>教师提交调课、停课、补课、代课申请，学院审核后生效并通知相关人员。</p>
+        <h2>{{ t('adjustmentBatch.k16') }}</h2>
+        <p>{{ t('adjustmentBatch.k17') }}</p>
       </div>
       <div style="display:flex;gap:8px;align-items:center">
         <el-button v-if="isTeacher" type="primary" :icon="Plus" @click="openCreate">{{ t('statusChanges.submit') }}</el-button>
@@ -344,8 +344,8 @@ function showSub(type: string) { return type === 'Substitute' }
         <el-option v-for="t in terms" :key="t.id" :label="academicTermLabel(t)" :value="t.id" :class="academicTermOptionClass(t)" />
       </el-select>
       <el-segmented v-model="tab" :options="[
-        ...(isTeacher ? [{ label: '我的申请', value: 'mine' }] : []),
-        ...(isManager ? [{ label: '待审核', value: 'reviews' }] : []),
+        ...(isTeacher ? [{ label: t('adjustmentBatch.k18'), value: 'mine' }] : []),
+        ...(isManager ? [{ label: t('adjustmentBatch.k5'), value: 'reviews' }] : []),
       ]" />
     </section>
 
@@ -366,30 +366,30 @@ function showSub(type: string) { return type === 'Substitute' }
           </div>
         </header>
         <div class="adj-body">
-          <p v-if="adj.reason"><b>原因：</b>{{ adj.reason }}</p>
+          <p v-if="adj.reason"><b>{{ t('adjustmentBatch.k26') }}</b>{{ adj.reason }}</p>
           <div v-if="adj.sourceDate" class="adjustment-route">
-            <div><small>原课次</small><b>第 {{ adj.sourceWeek }} 周 · {{ adj.sourceDate }} · 第 {{ adj.sourceStartPeriod }}–{{ adj.sourceStartPeriod + adj.sourcePeriodCount - 1 }} 节</b><span>{{ adj.sourceClassroomName || '无固定教室' }}</span></div>
+            <div><small>{{ t('adjustmentBatch.k19') }}</small><b>{{ t('adjustmentBatch.k77', { week: adj.sourceWeek, date: adj.sourceDate, start: adj.sourceStartPeriod, end: adj.sourceStartPeriod + adj.sourcePeriodCount - 1 }) }}</b><span>{{ adj.sourceClassroomName || t('adjustmentBatch.k20') }}</span></div>
             <i>{{ adj.type === 'Cancel' ? '×' : '→' }}</i>
-            <div v-if="adj.type !== 'Cancel'"><small>{{ adj.type === 'Makeup' ? '新增补课' : '调整至' }}</small><b>{{ adj.targetDate }} · 第 {{ adj.startPeriod }}–{{ adj.startPeriod + adj.periodCount - 1 }} 节</b><span>{{ adj.classroomName ? `${adj.buildingName} ${adj.classroomName}` : adj.sourceClassroomName || '无固定教室' }}</span></div>
-            <div v-else><small>处理结果</small><b>仅停掉本次课程</b><span>其他周次保持不变</span></div>
+            <div v-if="adj.type !== 'Cancel'"><small>{{ adj.type === 'Makeup' ? t('adjustmentBatch.k21') : t('adjustmentBatch.k22') }}</small><b>{{ t('adjustmentBatch.k78', { date: adj.targetDate, start: adj.startPeriod, end: adj.startPeriod + adj.periodCount - 1 }) }}</b><span>{{ adj.classroomName ? `${adj.buildingName} ${adj.classroomName}` : adj.sourceClassroomName || t('adjustmentBatch.k20') }}</span></div>
+            <div v-else><small>{{ t('adjustmentBatch.k23') }}</small><b>{{ t('adjustmentBatch.k24') }}</b><span>{{ t('adjustmentBatch.k25') }}</span></div>
           </div>
           <div class="adj-details">
-            <span v-if="!adj.sourceDate && adj.targetDate"><b>日期：</b>{{ adj.targetDate }}</span>
-            <span v-if="!adj.sourceDate && adj.dayOfWeek"><b>星期：</b>周{{ weekdayLabel(adj.dayOfWeek) }}</span>
-            <span v-if="!adj.sourceDate && adj.startPeriod"><b>节次：</b>第{{ adj.startPeriod }}–{{ adj.startPeriod + adj.periodCount - 1 }}节</span>
-            <span v-if="!adj.sourceDate && adj.cancelWeek"><b>停课周次：</b>第{{ adj.cancelWeek }}周</span>
-            <span v-if="adj.substituteTeacherName"><b>代课教师：</b>{{ adj.substituteTeacherName }}</span>
+            <span v-if="!adj.sourceDate && adj.targetDate"><b>{{ t('adjustmentBatch.k27') }}</b>{{ adj.targetDate }}</span>
+            <span v-if="!adj.sourceDate && adj.dayOfWeek"><b>{{ t('adjustmentBatch.k28') }}</b>{{ weekdayLabel(adj.dayOfWeek) }}</span>
+            <span v-if="!adj.sourceDate && adj.startPeriod"><b>{{ t('adjustmentBatch.k29') }}</b>{{ t('adjustmentBatch.k79', { start: adj.startPeriod, end: adj.startPeriod + adj.periodCount - 1 }) }}</span>
+            <span v-if="!adj.sourceDate && adj.cancelWeek"><b>{{ t('adjustmentBatch.k30') }}</b>{{ t('adjustmentBatch.k80', { week: adj.cancelWeek }) }}</span>
+            <span v-if="adj.substituteTeacherName"><b>{{ t('adjustmentBatch.k31') }}</b>{{ adj.substituteTeacherName }}</span>
           </div>
-          <el-alert v-if="adj.reviewComment" :title="`审核意见：${adj.reviewComment}`" type="warning" :closable="false" show-icon />
+          <el-alert v-if="adj.reviewComment" :title="t('adjustmentBatch.k33', { comment: adj.reviewComment })" type="warning" :closable="false" show-icon />
         </div>
         <footer v-if="adj.status === 'Draft'">
-          <el-button size="small" type="primary" @click="doSubmit(adj)">提交审核</el-button>
+          <el-button size="small" type="primary" @click="doSubmit(adj)">{{ t('adjustmentBatch.k34') }}</el-button>
         </footer>
       </article>
-      <el-empty v-if="!adjustments.length" description="暂无调停课申请" />
+      <el-empty v-if="!adjustments.length" :description="t('adjustmentBatch.k35')" />
       <div v-if="mineCursors.length || mineHasMore" class="table-pagination cursor-pager">
         <el-button :disabled="!mineCursors.length || loading" @click="previousMinePage">{{ t('businessLabels.previous') }}</el-button>
-        <span>第 {{ minePage }} 批</span>
+        <span>{{ t('adjustmentBatch.k82', { page: minePage }) }}</span>
         <el-button type="primary" :disabled="!mineHasMore || loading" @click="nextMinePage">{{ t('businessLabels.next') }}</el-button>
       </div>
     </section>
@@ -408,65 +408,65 @@ function showSub(type: string) { return type === 'Substitute' }
           </el-tag>
         </header>
         <div class="adj-body">
-          <p><b>原因：</b>{{ adj.reason }}</p>
+          <p><b>{{ t('adjustmentBatch.k26') }}</b>{{ adj.reason }}</p>
           <div v-if="adj.sourceDate" class="adjustment-route">
-            <div><small>原课次</small><b>第 {{ adj.sourceWeek }} 周 · {{ adj.sourceDate }} · 第 {{ adj.sourceStartPeriod }}–{{ adj.sourceStartPeriod + adj.sourcePeriodCount - 1 }} 节</b><span>{{ adj.sourceClassroomName || '无固定教室' }}</span></div>
+            <div><small>{{ t('adjustmentBatch.k19') }}</small><b>{{ t('adjustmentBatch.k77', { week: adj.sourceWeek, date: adj.sourceDate, start: adj.sourceStartPeriod, end: adj.sourceStartPeriod + adj.sourcePeriodCount - 1 }) }}</b><span>{{ adj.sourceClassroomName || t('adjustmentBatch.k20') }}</span></div>
             <i>{{ adj.type === 'Cancel' ? '×' : '→' }}</i>
-            <div v-if="adj.type !== 'Cancel'"><small>{{ adj.type === 'Makeup' ? '新增补课' : '调整至' }}</small><b>{{ adj.targetDate }} · 第 {{ adj.startPeriod }}–{{ adj.startPeriod + adj.periodCount - 1 }} 节</b><span>{{ adj.classroomName ? `${adj.buildingName} ${adj.classroomName}` : adj.sourceClassroomName || '无固定教室' }}</span></div>
-            <div v-else><small>处理结果</small><b>仅停掉本次课程</b><span>其他周次保持不变</span></div>
+            <div v-if="adj.type !== 'Cancel'"><small>{{ adj.type === 'Makeup' ? t('adjustmentBatch.k21') : t('adjustmentBatch.k22') }}</small><b>{{ t('adjustmentBatch.k78', { date: adj.targetDate, start: adj.startPeriod, end: adj.startPeriod + adj.periodCount - 1 }) }}</b><span>{{ adj.classroomName ? `${adj.buildingName} ${adj.classroomName}` : adj.sourceClassroomName || t('adjustmentBatch.k20') }}</span></div>
+            <div v-else><small>{{ t('adjustmentBatch.k23') }}</small><b>{{ t('adjustmentBatch.k24') }}</b><span>{{ t('adjustmentBatch.k25') }}</span></div>
           </div>
           <div class="adj-details">
-            <span v-if="!adj.sourceDate && adj.targetDate"><b>日期：</b>{{ adj.targetDate }}</span>
-            <span v-if="!adj.sourceDate && adj.dayOfWeek"><b>星期：</b>周{{ weekdayLabel(adj.dayOfWeek) }}</span>
-            <span v-if="!adj.sourceDate && adj.startPeriod"><b>节次：</b>第{{ adj.startPeriod }}–{{ adj.startPeriod + adj.periodCount - 1 }}节</span>
-            <span v-if="!adj.sourceDate && adj.cancelWeek"><b>停课周次：</b>第{{ adj.cancelWeek }}周</span>
-            <span v-if="adj.substituteTeacherName"><b>代课教师：</b>{{ adj.substituteTeacherName }}</span>
+            <span v-if="!adj.sourceDate && adj.targetDate"><b>{{ t('adjustmentBatch.k27') }}</b>{{ adj.targetDate }}</span>
+            <span v-if="!adj.sourceDate && adj.dayOfWeek"><b>{{ t('adjustmentBatch.k28') }}</b>{{ weekdayLabel(adj.dayOfWeek) }}</span>
+            <span v-if="!adj.sourceDate && adj.startPeriod"><b>{{ t('adjustmentBatch.k29') }}</b>{{ t('adjustmentBatch.k79', { start: adj.startPeriod, end: adj.startPeriod + adj.periodCount - 1 }) }}</span>
+            <span v-if="!adj.sourceDate && adj.cancelWeek"><b>{{ t('adjustmentBatch.k30') }}</b>{{ t('adjustmentBatch.k80', { week: adj.cancelWeek }) }}</span>
+            <span v-if="adj.substituteTeacherName"><b>{{ t('adjustmentBatch.k31') }}</b>{{ adj.substituteTeacherName }}</span>
           </div>
-          <p class="adj-meta"><b>提交时间：</b>{{ new Date(adj.submittedAt).toLocaleString(getDisplayLocale()) }}</p>
+          <p class="adj-meta"><b>{{ t('adjustmentBatch.k32') }}</b>{{ new Date(adj.submittedAt).toLocaleString(getDisplayLocale()) }}</p>
         </div>
         <footer>
-          <el-button size="small" type="danger" plain @click="openReject(adj)">退回</el-button>
+          <el-button size="small" type="danger" plain @click="openReject(adj)">{{ t('adjustmentBatch.k37') }}</el-button>
           <el-button size="small" type="success" :icon="Check" @click="doApprove(adj)">{{ t('businessLabels.approve') }}</el-button>
         </footer>
       </article>
-      <el-empty v-if="!pendingReviews.length" description="暂无待审核申请" />
+      <el-empty v-if="!pendingReviews.length" :description="t('adjustmentBatch.k36')" />
       <div v-if="reviewCursors.length || reviewHasMore" class="table-pagination cursor-pager">
         <el-button :disabled="!reviewCursors.length || reviewLoading" @click="previousReviewPage">{{ t('businessLabels.previous') }}</el-button>
-        <span>第 {{ reviewPage }} 批</span>
+        <span>{{ t('adjustmentBatch.k82', { page: reviewPage }) }}</span>
         <el-button type="primary" :disabled="!reviewHasMore || reviewLoading" @click="nextReviewPage">{{ t('businessLabels.next') }}</el-button>
       </div>
     </section>
 
     <!-- Create dialog -->
-    <el-dialog v-model="dialog" title="发起单次课程调整" width="760px" top="4vh" class="adjustment-dialog">
+    <el-dialog v-model="dialog" :title="t('adjustmentBatch.k38')" width="760px" top="4vh" class="adjustment-dialog">
       <el-form label-position="top" class="adjustment-form">
         <section class="adjustment-step">
-          <header><b>1</b><div><h3>选择业务类型</h3><p>每次申请只处理一个具体课次。</p></div></header>
+          <header><b>1</b><div><h3>{{ t('adjustmentBatch.k39') }}</h3><p>{{ t('adjustmentBatch.k40') }}</p></div></header>
           <el-form-item :label="t('statusChanges.type')" required>
             <el-segmented v-model="form.type" :options="[
-              { label: '调课', value: 'Reschedule' },
-              { label: '停课', value: 'Cancel' },
-              { label: '补课', value: 'Makeup' },
-              { label: '代课', value: 'Substitute' },
+              { label: t('adjustmentBatch.k0'), value: 'Reschedule' },
+              { label: t('adjustmentBatch.k1'), value: 'Cancel' },
+              { label: t('adjustmentBatch.k2'), value: 'Makeup' },
+              { label: t('adjustmentBatch.k3'), value: 'Substitute' },
             ]" @change="changeType" />
           </el-form-item>
           <el-alert
-            :title="form.type === 'Reschedule' ? '把原课次移到另一个日期和节次，原时间不再上课。' : form.type === 'Cancel' ? '只停掉选中的这一次课，不影响其他周次。' : form.type === 'Makeup' ? '保留原课次，另外增加一次补课。' : '为教学班增加代课教师。'"
+            :title="form.type === 'Reschedule' ? t('adjustmentBatch.k41') : form.type === 'Cancel' ? t('adjustmentBatch.k42') : form.type === 'Makeup' ? t('adjustmentBatch.k43') : t('adjustmentBatch.k44')"
             type="info" :closable="false"
           />
         </section>
 
         <section class="adjustment-step">
-          <header><b>2</b><div><h3>锁定原课次</h3><p>从已发布课表中选择，不再手填周次和星期。</p></div></header>
-          <el-form-item label="教学班" required>
-            <el-select v-model="form.teachingTaskId" filterable placeholder="选择本人承担的教学班" @change="loadSessionOptions">
+          <header><b>2</b><div><h3>{{ t('adjustmentBatch.k45') }}</h3><p>{{ t('adjustmentBatch.k46') }}</p></div></header>
+          <el-form-item :label="t('adjustmentBatch.k47')" required>
+            <el-select v-model="form.teachingTaskId" filterable :placeholder="t('adjustmentBatch.k48')" @change="loadSessionOptions">
               <el-option v-for="t in tasks" :key="t.id" :label="`${t.taskNumber} · ${t.courseName}`" :value="t.id" />
             </el-select>
           </el-form-item>
-          <el-form-item v-if="sourceRequired" label="原课次" required>
+          <el-form-item v-if="sourceRequired" :label="t('adjustmentBatch.k19')" required>
             <el-select
               v-model="form.sourceKey" filterable :loading="sessionLoading"
-              placeholder="选择第几周、哪一天、哪一节课" @change="selectSession"
+              :placeholder="t('adjustmentBatch.k49')" @change="selectSession"
             >
               <el-option
                 v-for="session in sessionOptions" :key="sessionKey(session)"
@@ -474,39 +474,39 @@ function showSub(type: string) { return type === 'Substitute' }
                 :disabled="session.hasExistingAdjustment"
               >
                 <span>{{ sessionLabel(session) }}</span>
-                <small v-if="session.hasExistingAdjustment" class="session-used">已有申请</small>
+                <small v-if="session.hasExistingAdjustment" class="session-used">{{ t('adjustmentBatch.k50') }}</small>
               </el-option>
             </el-select>
           </el-form-item>
-          <el-empty v-if="form.teachingTaskId && sourceRequired && !sessionLoading && !sessionOptions.length" description="该教学班没有可用的已发布课次" :image-size="56" />
+          <el-empty v-if="form.teachingTaskId && sourceRequired && !sessionLoading && !sessionOptions.length" :description="t('adjustmentBatch.k51')" :image-size="56" />
         </section>
 
         <section v-if="showTarget(form.type)" class="adjustment-step target-step">
-          <header><b>3</b><div><h3>{{ form.type === 'Reschedule' ? '安排调课后课次' : '安排补课课次' }}</h3><p>课程时长沿用原课次，系统会在审批时检查教师、班级和教室冲突。</p></div></header>
+          <header><b>3</b><div><h3>{{ form.type === 'Reschedule' ? t('adjustmentBatch.k52') : t('adjustmentBatch.k53') }}</h3><p>{{ t('adjustmentBatch.k54') }}</p></div></header>
           <div class="source-target-strip" v-if="selectedSession">
-            <div><span>原课次</span><strong>{{ sessionLabel(selectedSession) }}</strong></div>
+            <div><span>{{ t('adjustmentBatch.k19') }}</span><strong>{{ sessionLabel(selectedSession) }}</strong></div>
             <i>→</i>
-            <div><span>目标课次</span><strong>{{ form.targetDate || '待选日期' }} · {{ form.startPeriod ? `第 ${form.startPeriod} 节起` : '待选节次' }}</strong></div>
+            <div><span>{{ t('adjustmentBatch.k55') }}</span><strong>{{ form.targetDate || t('adjustmentBatch.k56') }} · {{ form.startPeriod ? t('adjustmentBatch.k81', { number: form.startPeriod }) : t('adjustmentBatch.k57') }}</strong></div>
           </div>
           <div class="form-grid two">
-            <el-form-item label="目标日期" required>
+            <el-form-item :label="t('adjustmentBatch.k58')" required>
               <el-date-picker
                 v-model="form.targetDate" type="date" value-format="YYYY-MM-DD"
                 :disabled-date="(date: Date) => sessionTask && (date < new Date(`${sessionTask.termStartDate}T00:00:00`) || date > new Date(`${sessionTask.termEndDate}T23:59:59`))"
-                placeholder="选择本学期内日期"
+                :placeholder="t('adjustmentBatch.k59')"
               />
             </el-form-item>
-            <el-form-item label="目标起始节次" required>
-              <el-select v-model="form.startPeriod" placeholder="选择节次">
+            <el-form-item :label="t('adjustmentBatch.k60')" required>
+              <el-select v-model="form.startPeriod" :placeholder="t('adjustmentBatch.k61')">
                 <el-option v-for="o in periodOptions()" :key="o.value" :label="o.label" :value="o.value" />
               </el-select>
             </el-form-item>
           </div>
-          <el-form-item label="目标教室">
-            <el-select v-model="form.classroomId" clearable filterable placeholder="留空则沿用原教室">
+          <el-form-item :label="t('adjustmentBatch.k62')">
+            <el-select v-model="form.classroomId" clearable filterable :placeholder="t('adjustmentBatch.k63')">
               <el-option
                 v-for="room in classrooms" :key="room.id"
-                :label="`${room.campusName} · ${room.buildingName} ${room.name} · ${room.capacity} 人`"
+                :label="`${room.campusName} · ${room.buildingName} ${room.name} · ${t('adjustmentBatch.k83', { count: room.capacity })}`"
                 :value="room.id"
               />
             </el-select>
@@ -515,18 +515,18 @@ function showSub(type: string) { return type === 'Substitute' }
 
         <template v-if="showSub(form.type)">
           <section class="adjustment-step">
-            <header><b>3</b><div><h3>选择代课教师</h3><p>代课教师必须为在职教师。</p></div></header>
-            <el-form-item label="代课教师" required>
-              <el-select v-model="form.substituteTeacherId" filterable placeholder="选择代课教师" />
+            <header><b>3</b><div><h3>{{ t('adjustmentBatch.k64') }}</h3><p>{{ t('adjustmentBatch.k65') }}</p></div></header>
+            <el-form-item :label="t('adjustmentBatch.k66')" required>
+              <el-select v-model="form.substituteTeacherId" filterable :placeholder="t('adjustmentBatch.k64')" />
             </el-form-item>
           </section>
         </template>
 
-        <el-form-item label="申请原因" required class="reason-field">
-          <el-input v-model="form.reason" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="请详细说明调停课原因" />
+        <el-form-item :label="t('adjustmentBatch.k67')" required class="reason-field">
+          <el-input v-model="form.reason" type="textarea" :rows="3" maxlength="500" show-word-limit :placeholder="t('adjustmentBatch.k68')" />
         </el-form-item>
         <el-form-item>
-          <el-checkbox v-model="form.submit">提交后直接送审</el-checkbox>
+          <el-checkbox v-model="form.submit">{{ t('adjustmentBatch.k69') }}</el-checkbox>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -536,15 +536,15 @@ function showSub(type: string) { return type === 'Substitute' }
     </el-dialog>
 
     <!-- Reject dialog -->
-    <el-dialog v-model="rejectDialog" title="退回申请" width="500px">
+    <el-dialog v-model="rejectDialog" :title="t('adjustmentBatch.k70')" width="500px">
       <el-form label-position="top">
-        <el-form-item label="退回意见">
-          <el-input v-model="rejectComment" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="请说明退回原因" />
+        <el-form-item :label="t('adjustmentBatch.k71')">
+          <el-input v-model="rejectComment" type="textarea" :rows="3" maxlength="500" show-word-limit :placeholder="t('adjustmentBatch.k72')" />
         </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="rejectDialog = false">{{ t('businessLabels.cancel') }}</el-button>
-        <el-button type="danger" @click="doReject">确认退回</el-button>
+        <el-button type="danger" @click="doReject">{{ t('adjustmentBatch.k73') }}</el-button>
       </template>
     </el-dialog>
   </div>
