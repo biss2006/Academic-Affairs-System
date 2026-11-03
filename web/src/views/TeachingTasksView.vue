@@ -62,18 +62,18 @@ const generationClassFilters = reactive({
 })
 const eligibleTeachers = ref<any[]>([])
 const manualEligibleTeachers = ref<any[]>([])
-const statusLabels: Record<string, string> = {
-  Draft: '草稿',
-  Published: '已发布',
-  Closed: '已归档',
-}
-const courseNatureLabels: Record<string, string> = {
-  GeneralRequired: '公共必修',
-  GeneralElective: '公共选修',
-  MajorRequired: '专业必修',
-  MajorElective: '专业选修',
-  Practice: '实践教学',
-}
+const statusLabels = computed<Record<string, string>>(() => ({
+  Draft: t('teachingTasksScript.k0'),
+  Published: t('teachingTasksScript.k1'),
+  Closed: t('teachingTasksScript.k2'),
+}))
+const courseNatureLabels = computed<Record<string, string>>(() => ({
+  GeneralRequired: t('teachingTasksScript.k3'),
+  GeneralElective: t('teachingTasksScript.k4'),
+  MajorRequired: t('teachingTasksScript.k5'),
+  MajorElective: t('teachingTasksScript.k6'),
+  Practice: t('teachingTasksScript.k7'),
+}))
 const availableClasses = computed(() => {
   const enabled = classes.value.filter((item) => item.isEnabled)
   if (!auth.user?.roles.includes('CollegeAdmin') || !auth.user.collegeId) return enabled
@@ -186,12 +186,12 @@ const selectedClosedRows = computed(() =>
   selectedRows.value.filter((item) => item.status === 'Closed'),
 )
 const responsibilityText = computed(() => {
-  if (isSuperAdmin.value) return '超级管理员可处理全部教学任务，并保留跨层级纠错权限。'
+  if (isSuperAdmin.value) return t('teachingTasksScript.k8')
   if (isAcademicAdmin.value && isCollegeAdmin.value) {
-    return '兼岗账号负责校级公共课，以及本学院开设的专业必修、专业选修和实践课程。'
+    return t('teachingTasksScript.k9')
   }
-  if (isCollegeAdmin.value) return '学院负责本院专业必修、专业选修和实践课程的教学任务。'
-  return '校级教务负责公共必修和公共选修课程；专业课教学任务由课程所属学院维护。'
+  if (isCollegeAdmin.value) return t('teachingTasksScript.k10')
+  return t('teachingTasksScript.k11')
 })
 const generationGroupCount = computed(() =>
   Math.ceil((generationForm.classIds?.length ?? 0) / (generationForm.classesPerTask || 1)),
@@ -375,23 +375,23 @@ function onTeachersChanged(values: string[]) {
 
 async function save() {
   if (!form.taskNumber?.trim() || !form.name?.trim() || !form.academicTermId || !form.courseId) {
-    ElMessage.warning('请填写任务编号、名称、学期和课程。')
+    ElMessage.warning(t('teachingTasksScript.k12'))
     return
   }
   if (form.startWeek > form.endWeek) {
-    ElMessage.warning('开始周不能晚于结束周。')
+    ElMessage.warning(t('teachingTasksScript.k13'))
     return
   }
   if (!hoursMatch.value) {
     ElMessage.warning(
-      `该课程理论课和实验课共应安排 ${selectedCourseTargetHours.value} 学时，当前安排合计 ${plannedHours.value} 学时。`,
+      t('teachingTasksScript.hours', { target: selectedCourseTargetHours.value, planned: plannedHours.value }),
     )
     return
   }
   try {
     if (editingId.value) await http.put(`/teaching-tasks/${editingId.value}`, form)
     else await http.post('/teaching-tasks', form)
-    ElMessage.success(editingId.value ? '教学任务已更新' : '教学任务草稿已创建')
+    ElMessage.success(editingId.value ? t('teachingTasksScript.k14') : t('teachingTasksScript.k15'))
     dialogVisible.value = false
     await load()
   } catch (error) {
@@ -404,17 +404,17 @@ async function remove(row: any) {
   try {
     await ElMessageBox.confirm(
       isArchived
-        ? `将永久删除已归档教学任务“${row.name}”。如任务已被排课、选课、成绩或考试引用，系统会拒绝删除。确定继续吗？`
-        : `确定删除教学任务草稿“${row.name}”吗？`,
-      isArchived ? '删除已归档任务' : '删除草稿',
+        ? t('teachingTasksScript.deleteArchived', { name: row.name })
+        : t('teachingTasksScript.deleteDraft', { name: row.name }),
+      isArchived ? t('teachingTasksScript.k16') : t('teachingTasksScript.k17'),
       {
         type: 'error',
-        confirmButtonText: '确认删除',
-        cancelButtonText: '取消',
+        confirmButtonText: t('teachingTasksScript.k18'),
+        cancelButtonText: t('teachingTasksScript.k19'),
       },
     )
     await http.delete(`/teaching-tasks/${row.id}`)
-    ElMessage.success(isArchived ? '已归档教学任务已删除' : '教学任务草稿已删除')
+    ElMessage.success(isArchived ? t('teachingTasksScript.k20') : t('teachingTasksScript.k21'))
     await load()
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
@@ -424,12 +424,12 @@ async function remove(row: any) {
 async function publish(row: any) {
   try {
     await ElMessageBox.confirm(
-      '发布后任务将锁定，并可进入排课与选课流程。确定发布吗？',
-      '发布教学任务',
-      { type: 'warning', confirmButtonText: '发布', cancelButtonText: '取消' },
+      t('teachingTasksScript.k22'),
+      t('teachingTasksScript.k23'),
+      { type: 'warning', confirmButtonText: t('teachingTasksScript.k24'), cancelButtonText: t('teachingTasksScript.k19') },
     )
     await http.post(`/teaching-tasks/${row.id}/publish`)
-    ElMessage.success('教学任务已发布')
+    ElMessage.success(t('teachingTasksScript.k25'))
     await load()
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
@@ -438,13 +438,13 @@ async function publish(row: any) {
 
 async function closeTask(row: any) {
   try {
-    await ElMessageBox.confirm('归档后将停止后续选课和排课调整，确定继续吗？', '归档教学任务', {
+    await ElMessageBox.confirm(t('teachingTasksScript.k26'), t('teachingTasksScript.k27'), {
       type: 'warning',
-      confirmButtonText: '确认归档',
-      cancelButtonText: '取消',
+      confirmButtonText: t('teachingTasksScript.k28'),
+      cancelButtonText: t('teachingTasksScript.k19'),
     })
     await http.post(`/teaching-tasks/${row.id}/close`)
-    ElMessage.success('教学任务已归档')
+    ElMessage.success(t('teachingTasksScript.k29'))
     await load()
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
@@ -454,16 +454,16 @@ async function closeTask(row: any) {
 async function unarchive(row: any) {
   try {
     await ElMessageBox.confirm(
-      '撤销归档后，教学任务将恢复为已发布状态，并重新进入相关业务流程。确定继续吗？',
-      '撤销教学任务归档',
+      t('teachingTasksScript.k30'),
+      t('teachingTasksScript.k31'),
       {
         type: 'warning',
-        confirmButtonText: '撤销归档',
-        cancelButtonText: '取消',
+        confirmButtonText: t('teachingTasksScript.k32'),
+        cancelButtonText: t('teachingTasksScript.k19'),
       },
     )
     await http.post(`/teaching-tasks/${row.id}/unarchive`)
-    ElMessage.success('教学任务已撤销归档')
+    ElMessage.success(t('teachingTasksScript.k33'))
     await load()
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
@@ -479,33 +479,33 @@ async function batchAction(
     targets.every((item) => item.status === 'Closed')
   const descriptions = {
     Publish: {
-      title: '批量发布教学任务',
-      message: `将发布选中的 ${targets.length} 个草稿。发布前会逐项校验教师资格、行政班和容量，确定继续吗？`,
-      confirmButtonText: '批量发布',
-      success: '教学任务已批量发布',
+      title: t('teachingTasksScript.k34'),
+      message: t('teachingTasksScript.publishBatch', { count: targets.length }),
+      confirmButtonText: t('teachingTasksScript.k35'),
+      success: t('teachingTasksScript.k36'),
       type: 'warning',
     },
     Delete: {
-      title: deletingArchived ? '批量删除已归档任务' : '批量删除教学任务草稿',
+      title: deletingArchived ? t('teachingTasksScript.k37') : t('teachingTasksScript.k38'),
       message: deletingArchived
-        ? `将永久删除选中的 ${targets.length} 个已归档任务。已被后续业务引用的任务会拒绝删除，此操作不可撤销。确定继续吗？`
-        : `将永久删除选中的 ${targets.length} 个草稿，此操作不可撤销。确定继续吗？`,
-      confirmButtonText: '批量删除',
-      success: deletingArchived ? '已归档教学任务已批量删除' : '教学任务草稿已批量删除',
+        ? t('teachingTasksScript.deleteArchivedBatch', { count: targets.length })
+        : t('teachingTasksScript.deleteDraftBatch', { count: targets.length }),
+      confirmButtonText: t('teachingTasksScript.k39'),
+      success: deletingArchived ? t('teachingTasksScript.k40') : t('teachingTasksScript.k41'),
       type: 'error',
     },
     Archive: {
-      title: '批量归档教学任务',
-      message: `将选中的 ${targets.length} 个已发布任务结课并归档，后续将停止选课和排课调整。确定继续吗？`,
-      confirmButtonText: '批量归档',
-      success: '教学任务已批量归档',
+      title: t('teachingTasksScript.k42'),
+      message: t('teachingTasksScript.archiveBatch', { count: targets.length }),
+      confirmButtonText: t('teachingTasksScript.k43'),
+      success: t('teachingTasksScript.k44'),
       type: 'warning',
     },
     Unarchive: {
-      title: '批量撤销教学任务归档',
-      message: `将选中的 ${targets.length} 个已归档任务恢复为已发布状态，并重新进入相关业务流程。确定继续吗？`,
-      confirmButtonText: '批量撤销归档',
-      success: '教学任务已批量撤销归档',
+      title: t('teachingTasksScript.k45'),
+      message: t('teachingTasksScript.restoreBatch', { count: targets.length }),
+      confirmButtonText: t('teachingTasksScript.k46'),
+      success: t('teachingTasksScript.k47'),
       type: 'warning',
     },
   } as const
@@ -514,13 +514,13 @@ async function batchAction(
     await ElMessageBox.confirm(description.message, description.title, {
       type: description.type,
       confirmButtonText: description.confirmButtonText,
-      cancelButtonText: '取消',
+      cancelButtonText: t('teachingTasksScript.k19'),
     })
     const { data } = await http.post('/teaching-tasks/batch', {
       operation,
       ids: targets.map((item) => item.id),
     })
-    ElMessage.success(`${description.success}，共 ${data.affectedCount} 个`)
+    ElMessage.success(t('teachingTasksScript.affected', { message: description.success, count: data.affectedCount }))
     await load()
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
@@ -562,29 +562,29 @@ async function generatePublicTasks() {
   if (!generationForm.academicTermId ||
       !generationForm.courseId ||
       !generationForm.classIds?.length) {
-    ElMessage.warning('请选择学期、公共课和需要合班的行政班。')
+    ElMessage.warning(t('teachingTasksScript.k48'))
     return
   }
   if (!eligibleTeachers.value.length) {
-    ElMessage.warning('该课程还没有审核通过的可授课教师。')
+    ElMessage.warning(t('teachingTasksScript.k49'))
     return
   }
   if (!generationHoursMatch.value) {
     ElMessage.warning(
-      `该课程理论课和实验课共应安排 ${selectedGenerationCourse.value?.totalHours ?? 0} 学时，当前安排合计 ${generationPlannedHours.value} 学时。`,
+      t('teachingTasksScript.hours', { target: selectedGenerationCourse.value?.totalHours ?? 0, planned: generationPlannedHours.value }),
     )
     return
   }
   try {
     await ElMessageBox.confirm(
-      `将 ${generationForm.classIds.length} 个行政班分成 ${generationGroupCount.value} 个教学班，并在 ${eligibleTeachers.value.length} 名合格教师中随机均衡分配。生成结果为草稿，确定继续吗？`,
-      '批量生成公共课教学任务',
-      { type: 'warning', confirmButtonText: '生成草稿', cancelButtonText: '取消' },
+      t('teachingTasksScript.generate', { classes: generationForm.classIds.length, groups: generationGroupCount.value, teachers: eligibleTeachers.value.length }),
+      t('teachingTasksScript.k50'),
+      { type: 'warning', confirmButtonText: t('teachingTasksScript.k51'), cancelButtonText: t('teachingTasksScript.k19') },
     )
     generating.value = true
     const { data } = await http.post('/teaching-tasks/generate-public-course', generationForm)
     generationDialog.value = false
-    ElMessage.success(`已生成 ${data.createdCount} 个教学任务草稿`)
+    ElMessage.success(t('teachingTasksScript.generated', { count: data.createdCount }))
     await load()
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))

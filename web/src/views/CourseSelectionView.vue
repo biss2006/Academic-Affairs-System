@@ -63,21 +63,21 @@ const previewOfferingId = ref('')
 const roundForm = reactive<Record<string, any>>({})
 const offeringForm = reactive<Record<string, any>>({})
 
-const statusLabels: Record<string, string> = {
-  Draft: '草稿',
-  Open: '开放中',
-  Closed: '已关闭',
-}
-const scopeLabels: Record<string, string> = {
-  All: '普通选课',
-  RetakeOnly: '仅限重修',
-}
-const patternLabels: Record<string, string> = {
-  All: '每周',
-  Odd: '单周',
-  Even: '双周',
-}
-const weekdayLabels = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日']
+const statusLabels = computed<Record<string, string>>(() => ({
+  Draft: t('courseSelectionScript.k0'),
+  Open: t('courseSelectionScript.k1'),
+  Closed: t('courseSelectionScript.k2'),
+}))
+const scopeLabels = computed<Record<string, string>>(() => ({
+  All: t('courseSelectionScript.k3'),
+  RetakeOnly: t('courseSelectionScript.k4'),
+}))
+const patternLabels = computed<Record<string, string>>(() => ({
+  All: t('courseSelectionScript.k5'),
+  Odd: t('courseSelectionScript.k6'),
+  Even: t('courseSelectionScript.k7'),
+}))
+const weekdayLabels = computed(() => ['', t('courseSelectionScript.k8'), t('courseSelectionScript.k9'), t('courseSelectionScript.k10'), t('courseSelectionScript.k11'), t('courseSelectionScript.k12'), t('courseSelectionScript.k13'), t('courseSelectionScript.k14')])
 const selectedCredits = computed(() =>
   offerings.value
     .filter((item) => item.enrollmentStatus === 'Enrolled')
@@ -142,23 +142,23 @@ function conflictingSelectedCourses(offering: any) {
 
 function offeringEligibilityReason(offering: any) {
   if (['Enrolled', 'Waitlisted'].includes(offering.enrollmentStatus)) return ''
-  if (!selectedRound.value?.isAvailableNow) return '当前不在选课开放时间内'
-  if (!offering.isFlexible && !(offering.schedules ?? []).length) return '正式课表尚未发布'
+  if (!selectedRound.value?.isAvailableNow) return t('courseSelectionScript.k15')
+  if (!offering.isFlexible && !(offering.schedules ?? []).length) return t('courseSelectionScript.k16')
   if (!offering.isRetake && selectedOfferings.value.some((item) =>
     item.id !== offering.id && item.courseCode === offering.courseCode,
-  )) return '本学期已选择同一课程'
+  )) return t('courseSelectionScript.k17')
   if (selectedRound.value.maxCourseCount
     && selectedCount.value >= Number(selectedRound.value.maxCourseCount)) {
-    return `已达到本轮最多 ${selectedRound.value.maxCourseCount} 门课程限制`
+    return t('courseSelectionScript.maxCourses', { count: selectedRound.value.maxCourseCount })
   }
   if (selectedCredits.value + Number(offering.credits) > Number(selectedRound.value.maxCredits)) {
-    return `选择后将超过 ${selectedRound.value.maxCredits} 学分上限`
+    return t('courseSelectionScript.maxCredits', { count: selectedRound.value.maxCredits })
   }
   const conflicts = conflictingSelectedCourses(offering)
   if (conflicts.length) {
-    if (!offering.isRetake) return `与已选”${conflicts.join('、')}”时间冲突`
+    if (!offering.isRetake) return t('courseSelectionScript.conflict', { courses: conflicts.join(', ') })
     // Retake: calculate overlap (client-side rough estimate)
-    if (!calcRetakeOverlapOk(offering)) return `重修时间冲突超过 50%，无法选课`
+    if (!calcRetakeOverlapOk(offering)) return t('courseSelectionScript.k18')
     return '' // retake with acceptable overlap
   }
   return ''
@@ -177,7 +177,7 @@ function isOfferingFull(offering: any) {
 function offeringBlockReason(offering: any) {
   const eligibilityReason = offeringEligibilityReason(offering)
   if (eligibilityReason) return eligibilityReason
-  if (isOfferingFull(offering)) return '教学班名额已满，可加入候补'
+  if (isOfferingFull(offering)) return t('courseSelectionScript.k19')
   return ''
 }
 
@@ -328,14 +328,14 @@ function formatDateTime(value: string) {
 
 function roundGradeLabel(round: any) {
   const grades = (round?.eligibleGrades ?? []).map(Number)
-  return grades.length ? grades.map((grade: number) => `${grade} 级`).join('、') : '全部年级'
+  return grades.length ? grades.map((grade: number) => t('courseSelectionScript.year', { year: grade })).join('、') : t('courseSelectionScript.k20')
 }
 
 function roundLimitLabel(round: any) {
   const courseLimit = round?.maxCourseCount
-    ? `最多 ${round.maxCourseCount} 门`
-    : '课程门数不限'
-  return `${roundGradeLabel(round)} · ${courseLimit} · 最多 ${round.maxCredits} 学分`
+    ? t('courseSelectionScript.courseLimit', { count: round.maxCourseCount })
+    : t('courseSelectionScript.k21')
+  return t('courseSelectionScript.round', { grades: roundGradeLabel(round), limit: courseLimit, credits: round.maxCredits })
 }
 
 function toPickerValue(value: string) {
@@ -351,9 +351,9 @@ function toIso(value: string) {
 
 function formatSchedule(schedule: any) {
   const periods = schedule.periodCount === 1
-    ? `第 ${schedule.startPeriod} 节`
-    : `第 ${schedule.startPeriod}—${schedule.startPeriod + schedule.periodCount - 1} 节`
-  return `${weekdayLabels[schedule.dayOfWeek]} ${periods} · ${schedule.startWeek}—${schedule.endWeek} 周${patternLabels[schedule.weekPattern] === '每周' ? '' : ` · ${patternLabels[schedule.weekPattern]}`} · ${schedule.classroomName}`
+    ? t('courseSelectionScript.onePeriod', { start: schedule.startPeriod })
+    : t('courseSelectionScript.periods', { start: schedule.startPeriod, end: schedule.startPeriod + schedule.periodCount - 1 })
+  return t('courseSelectionScript.schedule', { day: weekdayLabels.value[schedule.dayOfWeek], periods, start: schedule.startWeek, end: schedule.endWeek, pattern: schedule.weekPattern === 'All' ? '' : ` · ${patternLabels.value[schedule.weekPattern]}`, room: schedule.classroomName })
 }
 
 async function loadRounds(keepSelection = true) {
@@ -441,7 +441,7 @@ function openRound(round?: any) {
 
 async function saveRound() {
   if (!roundForm.academicTermId || !roundForm.name?.trim()) {
-    ElMessage.warning('请选择学期并填写批次名称。')
+    ElMessage.warning(t('courseSelectionScript.k22'))
     return
   }
   try {
@@ -459,7 +459,7 @@ async function saveRound() {
       await http.post('/course-selections/rounds', payload)
     }
     roundDialog.value = false
-    ElMessage.success(editingRoundId.value ? '选课批次已更新' : '选课批次草稿已创建')
+    ElMessage.success(editingRoundId.value ? t('courseSelectionScript.k23') : t('courseSelectionScript.k24'))
     await loadRounds(false)
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -468,7 +468,7 @@ async function saveRound() {
 
 async function deleteRound(round: any) {
   try {
-    await ElMessageBox.confirm(`删除选课批次“${round.name}”？`, '删除草稿', {
+    await ElMessageBox.confirm(t('courseSelectionScript.delete', { name: round.name }), t('courseSelectionScript.k25'), {
       type: 'warning',
     })
     await http.delete(`/course-selections/rounds/${round.id}`)
@@ -481,12 +481,12 @@ async function deleteRound(round: any) {
 async function openSelection(round: any) {
   try {
     await ElMessageBox.confirm(
-      '开放后批次及教学班配置将锁定，学生可在设置的时间窗口内选课。',
-      '开放选课',
-      { type: 'warning', confirmButtonText: '确认开放', cancelButtonText: '取消' },
+      t('courseSelectionScript.k26'),
+      t('courseSelectionScript.k27'),
+      { type: 'warning', confirmButtonText: t('courseSelectionScript.k28'), cancelButtonText: t('courseSelectionScript.k29') },
     )
     await http.post(`/course-selections/rounds/${round.id}/open`)
-    ElMessage.success('选课批次已开放')
+    ElMessage.success(t('courseSelectionScript.k30'))
     await loadRounds()
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
@@ -496,12 +496,12 @@ async function openSelection(round: any) {
 async function closeSelection(round: any) {
   try {
     await ElMessageBox.confirm(
-      '关闭后学生将不能继续选课或退课，系统会向本轮参与学生发送最终选课结果。',
-      '关闭选课',
-      { type: 'warning', confirmButtonText: '确认关闭', cancelButtonText: '取消' },
+      t('courseSelectionScript.k31'),
+      t('courseSelectionScript.k32'),
+      { type: 'warning', confirmButtonText: t('courseSelectionScript.k33'), cancelButtonText: t('courseSelectionScript.k29') },
     )
     const { data } = await http.post(`/course-selections/rounds/${round.id}/close`)
-    ElMessage.success(`选课批次已关闭，已向 ${data.notifiedStudentCount} 名学生发送结果通知`)
+    ElMessage.success(t('courseSelectionScript.closed', { count: data.notifiedStudentCount }))
     await loadRounds()
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
@@ -526,7 +526,7 @@ function onTaskChanged(taskId: string) {
 
 async function saveOffering() {
   if (!offeringForm.teachingTaskId) {
-    ElMessage.warning('请选择要进入选课的教学班。')
+    ElMessage.warning(t('courseSelectionScript.k34'))
     return
   }
   try {
@@ -537,7 +537,7 @@ async function saveOffering() {
       await http.post(base, offeringForm)
     }
     offeringDialog.value = false
-    ElMessage.success(editingOfferingId.value ? '教学班配置已更新' : '教学班已加入本轮选课')
+    ElMessage.success(editingOfferingId.value ? t('courseSelectionScript.k35') : t('courseSelectionScript.k36'))
     await selectRound(selectedRound.value)
     await loadRounds()
   } catch (error) {
@@ -547,7 +547,7 @@ async function saveOffering() {
 
 async function deleteOffering(offering: any) {
   try {
-    await ElMessageBox.confirm(`从本轮移除“${offering.taskName}”？`, '移除教学班', {
+    await ElMessageBox.confirm(t('courseSelectionScript.removeOffering', { name: offering.taskName }), t('courseSelectionScript.k37'), {
       type: 'warning',
     })
     await http.delete(
@@ -638,7 +638,7 @@ function onEligibleSelectionChanged(rows: any[]) {
 
 async function proxyEnroll() {
   if (!roster.value || selectedStudentIds.value.length === 0) {
-    ElMessage.warning('请至少选择一名学生。')
+    ElMessage.warning(t('courseSelectionScript.k38'))
     return
   }
   proxySubmitting.value = true
@@ -647,7 +647,7 @@ async function proxyEnroll() {
       `/course-selections/offerings/${roster.value.id}/admin-enrollments`,
       { studentIds: selectedStudentIds.value },
     )
-    ElMessage.success(`已为 ${data.enrolledCount} 名学生完成代选`)
+    ElMessage.success(t('courseSelectionScript.enrolled', { count: data.enrolledCount }))
     proxyDialog.value = false
     await loadRoster(roster.value.id)
     if (selectedRound.value) await selectRound(selectedRound.value)
@@ -696,7 +696,7 @@ async function loadForceEligibleStudents(page = eligiblePage.value) {
 
 async function forceEnrollSubmit() {
   if (!roster.value || selectedStudentIds.value.length === 0) {
-    ElMessage.warning('请至少选择一名学生。')
+    ElMessage.warning(t('courseSelectionScript.k38'))
     return
   }
   forceSubmitting.value = true
@@ -705,7 +705,7 @@ async function forceEnrollSubmit() {
       `/course-selections/offerings/${roster.value.id}/force-enroll`,
       { studentIds: selectedStudentIds.value },
     )
-    ElMessage.success(`已强制选入 ${data.enrolledCount} 名学生（忽略所有限制）`)
+    ElMessage.success(t('courseSelectionScript.forced', { count: data.enrolledCount }))
     forceDialog.value = false
     await loadRoster(roster.value.id)
     if (selectedRound.value) await selectRound(selectedRound.value)
@@ -720,14 +720,14 @@ async function removeFromRoster(student: any) {
   if (!roster.value) return
   try {
     await ElMessageBox.confirm(
-      `确认将 ${student.studentNumber} ${student.name} 移出“${roster.value.courseName}”教学班名单？`,
-      '调整教学班名单',
-      { type: 'warning', confirmButtonText: '确认移出', cancelButtonText: '取消' },
+      t('courseSelectionScript.removeStudent', { number: student.studentNumber, name: student.name, course: roster.value.courseName }),
+      t('courseSelectionScript.k39'),
+      { type: 'warning', confirmButtonText: t('courseSelectionScript.k40'), cancelButtonText: t('courseSelectionScript.k29') },
     )
     await http.delete(
       `/course-selections/offerings/${roster.value.id}/admin-enrollments/${student.id}`,
     )
-    ElMessage.success('已移出教学班名单')
+    ElMessage.success(t('courseSelectionScript.k41'))
     await loadRoster(roster.value.id)
     if (selectedRound.value) await selectRound(selectedRound.value)
   } catch (error: any) {
@@ -739,14 +739,14 @@ async function removeFromWaitlist(student: any) {
   if (!roster.value) return
   try {
     await ElMessageBox.confirm(
-      `确认将 ${student.studentNumber} ${student.name} 移出“${roster.value.courseName}”候补队列？`,
-      '调整候补队列',
-      { type: 'warning', confirmButtonText: '确认移出', cancelButtonText: '取消' },
+      t('courseSelectionScript.removeWaitlist', { number: student.studentNumber, name: student.name, course: roster.value.courseName }),
+      t('courseSelectionScript.k42'),
+      { type: 'warning', confirmButtonText: t('courseSelectionScript.k40'), cancelButtonText: t('courseSelectionScript.k29') },
     )
     await http.delete(
       `/course-selections/offerings/${roster.value.id}/waitlist/${student.id}`,
     )
-    ElMessage.success('已移出候补队列')
+    ElMessage.success(t('courseSelectionScript.k43'))
     await loadRoster(roster.value.id)
     if (selectedRound.value) await selectRound(selectedRound.value)
   } catch (error: any) {
@@ -759,7 +759,7 @@ async function enroll(offering: any) {
     await http.post('/course-selections/student/enrollments', {
       offeringId: offering.id,
     })
-    ElMessage.success(`已选“${offering.courseName}”`)
+    ElMessage.success(t('courseSelectionScript.selected', { course: offering.courseName }))
     await selectRound(selectedRound.value)
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -771,7 +771,7 @@ async function joinWaitlist(offering: any) {
     const { data } = await http.post('/course-selections/student/waitlist', {
       offeringId: offering.id,
     })
-    ElMessage.success(`已加入“${offering.courseName}”候补，当前第 ${data.position} 位`)
+    ElMessage.success(t('courseSelectionScript.waitlisted', { course: offering.courseName, position: data.position }))
     await selectRound(selectedRound.value)
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -793,9 +793,9 @@ async function withdraw(offering: any) {
   if (!enrollment) return
   try {
     await ElMessageBox.confirm(
-      `确定退选“${offering.courseName}”吗？名额释放后可能被其他同学选择。`,
-      '确认退课',
-      { type: 'warning', confirmButtonText: '确认退选', cancelButtonText: '暂不退选' },
+      t('courseSelectionScript.withdraw', { course: offering.courseName }),
+      t('courseSelectionScript.k44'),
+      { type: 'warning', confirmButtonText: t('courseSelectionScript.k45'), cancelButtonText: t('courseSelectionScript.k46') },
     )
     await http.delete(`/course-selections/student/enrollments/${enrollment.id}`)
     ElMessage.success(t('enrollmentManagement.statuses.Withdrawn'))
@@ -814,12 +814,12 @@ async function cancelWaitlist(offering: any) {
   if (!enrollment) return
   try {
     await ElMessageBox.confirm(
-      `确定取消“${offering.courseName}”候补吗？取消后将失去当前顺位。`,
-      '取消候补',
-      { type: 'warning', confirmButtonText: '确认取消', cancelButtonText: '继续候补' },
+      t('courseSelectionScript.cancelWaitlist', { course: offering.courseName }),
+      t('courseSelectionScript.k47'),
+      { type: 'warning', confirmButtonText: t('courseSelectionScript.k48'), cancelButtonText: t('courseSelectionScript.k49') },
     )
     await http.delete(`/course-selections/student/enrollments/${enrollment.id}`)
-    ElMessage.success('已取消候补')
+    ElMessage.success(t('courseSelectionScript.k50'))
     await selectRound(selectedRound.value)
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))

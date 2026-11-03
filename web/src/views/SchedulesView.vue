@@ -61,21 +61,21 @@ const constraintFilters = reactive({
 let autoPollTimer: ReturnType<typeof setTimeout> | undefined
 let publishPollTimer: ReturnType<typeof setTimeout> | undefined
 
-const weekdays = [
-  { value: 1, label: '星期一' },
-  { value: 2, label: '星期二' },
-  { value: 3, label: '星期三' },
-  { value: 4, label: '星期四' },
-  { value: 5, label: '星期五' },
-  { value: 6, label: '星期六' },
-  { value: 7, label: '星期日' },
-]
-const experimentVenueNatures = [
-  { value: 1, label: '普通教室' }, { value: 2, label: '实验室' },
-  { value: 4, label: '实训室' }, { value: 8, label: '计算机机房' },
-  { value: 16, label: '语音室' }, { value: 32, label: '体育场地' },
-  { value: 64, label: '艺术场地' },
-]
+const weekdays = computed(() => [
+  { value: 1, label: t('schedulesScript.k0') },
+  { value: 2, label: t('schedulesScript.k1') },
+  { value: 3, label: t('schedulesScript.k2') },
+  { value: 4, label: t('schedulesScript.k3') },
+  { value: 5, label: t('schedulesScript.k4') },
+  { value: 6, label: t('schedulesScript.k5') },
+  { value: 7, label: t('schedulesScript.k6') },
+])
+const experimentVenueNatures = computed(() => [
+  { value: 1, label: t('schedulesScript.k7') }, { value: 2, label: t('schedulesScript.k8') },
+  { value: 4, label: t('schedulesScript.k9') }, { value: 8, label: t('schedulesScript.k10') },
+  { value: 16, label: t('schedulesScript.k11') }, { value: 32, label: t('schedulesScript.k12') },
+  { value: 64, label: t('schedulesScript.k13') },
+])
 const venueNatureValue = (value: unknown) => {
   if (typeof value === 'number') return value
   if (typeof value !== 'string') return 0
@@ -91,16 +91,16 @@ const periods = computed(() => {
     .map((item) => item.periodNumber)
   return configured.length ? configured : Array.from({ length: 12 }, (_, index) => index + 1)
 })
-const statusLabels: Record<string, string> = {
-  Draft: '草稿',
-  Published: '已发布',
-  Archived: '已归档',
-}
-const patternLabels: Record<string, string> = {
-  All: '每周',
-  Odd: '单周',
-  Even: '双周',
-}
+const statusLabels = computed<Record<string, string>>(() => ({
+  Draft: t('schedulesScript.k14'),
+  Published: t('schedulesScript.k15'),
+  Archived: t('schedulesScript.k16'),
+}))
+const patternLabels = computed<Record<string, string>>(() => ({
+  All: t('schedulesScript.k17'),
+  Odd: t('schedulesScript.k18'),
+  Even: t('schedulesScript.k19'),
+}))
 const isDraft = computed(() => selected.value?.status === 'Draft')
 const autoLoading = computed(() =>
   autoJob.value?.status === 'Queued' || autoJob.value?.status === 'Running',
@@ -123,17 +123,17 @@ const autoProgressStatus = computed(() => {
 })
 const autoStatusText = computed(() => {
   if (!autoJob.value) return ''
-  if (autoJob.value.status === 'Queued') return '任务已进入队列，等待后台执行'
+  if (autoJob.value.status === 'Queued') return t('schedulesScript.k20')
   if (autoJob.value.status === 'Running') {
     if (autoJob.value.totalGenerations) {
-      return `遗传算法正在搜索第 ${autoJob.value.currentGeneration}/${autoJob.value.totalGenerations} 代`
+      return t('schedulesScript.generation', { current: autoJob.value.currentGeneration, total: autoJob.value.totalGenerations })
     }
-    return `正在处理 ${autoJob.value.processedTasks}/${autoJob.value.totalTasks} 个教学班，已规划 ${autoJob.value.createdEntries} 条安排`
+    return t('schedulesScript.processing', { processed: autoJob.value.processedTasks, total: autoJob.value.totalTasks, entries: autoJob.value.createdEntries })
   }
   if (autoJob.value.status === 'Succeeded') {
-    return `后台排课已完成，共生成 ${autoJob.value.createdEntries} 条安排`
+    return t('schedulesScript.complete', { entries: autoJob.value.createdEntries })
   }
-  return autoJob.value.errorMessage || '后台排课失败，请稍后重试'
+  return autoJob.value.errorMessage || t('schedulesScript.k21')
 })
 const publishProgress = computed(() => {
   if (!publishJob.value?.totalSteps) return 0
@@ -149,12 +149,12 @@ const publishProgressStatus = computed(() => {
 })
 const publishStatusText = computed(() => {
   if (!publishJob.value) return ''
-  if (publishJob.value.status === 'Queued') return '发布任务已进入队列，等待后台检查'
+  if (publishJob.value.status === 'Queued') return t('schedulesScript.k22')
   if (publishJob.value.status === 'Running') {
-    return publishJob.value.currentStep || '正在检查并发布课表'
+    return publishJob.value.currentStep || t('schedulesScript.k23')
   }
-  if (publishJob.value.status === 'Succeeded') return '检查已通过，课表发布成功'
-  return publishJob.value.errorMessage || '课表检查未通过'
+  if (publishJob.value.status === 'Succeeded') return t('schedulesScript.k24')
+  return publishJob.value.errorMessage || t('schedulesScript.k25')
 })
 const selectedTaskConstraint = computed(() =>
   constraints.value.find((item) => item.id === entryForm.teachingTaskId),
@@ -179,8 +179,8 @@ const entryClassrooms = computed(() =>
 const entryWeekdays = computed(() => {
   const allowedDays = selectedTaskConstraint.value?.allowedDayOfWeeks ?? []
   return allowedDays.length
-    ? weekdays.filter((day) => allowedDays.includes(day.value))
-    : weekdays
+    ? weekdays.value.filter((day) => allowedDays.includes(day.value))
+    : weekdays.value
 })
 const constraintColleges = computed(() => {
   const result = new Map<string, string>()
@@ -296,7 +296,7 @@ function entriesAt(day: number, period: number) {
 
 function timeLabel(period: number) {
   const slot = timeSlots.value.find((item) => item.periodNumber === period)
-  return slot ? `${slot.startsAt}—${slot.endsAt}` : `第 ${period} 节`
+  return slot ? `${slot.startsAt}—${slot.endsAt}` : t('schedulesScript.period', { period })
 }
 
 async function loadSchedulingSettings() {
@@ -327,7 +327,7 @@ async function saveOptimizationSettings() {
       optimizationSettings,
     )
     Object.assign(optimizationSettings, data)
-    ElMessage.success('自动排课优化策略已保存')
+    ElMessage.success(t('schedulesScript.k26'))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
@@ -368,7 +368,7 @@ function addTimeSlot() {
 async function saveTimeSlots() {
   try {
     await http.put(`/schedules/time-slots/${termId.value}`, timeSlots.value)
-    ElMessage.success('上课时间表已保存')
+    ElMessage.success(t('schedulesScript.k27'))
     await loadSchedulingSettings()
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -388,7 +388,7 @@ function openConstraint(item: any) {
     experimentRequiredBuildingId: item.experimentRequiredBuildingId,
     allowedClassroomIds: [...item.allowedClassroomIds],
     allowedExperimentClassroomIds: [...item.allowedExperimentClassroomIds],
-    allowedExperimentVenueNatures: experimentVenueNatures
+    allowedExperimentVenueNatures: experimentVenueNatures.value
       .filter((nature) => (Number(item.allowedExperimentVenueNatures) & nature.value) !== 0)
       .map((nature) => nature.value),
     allowedDayOfWeeks: item.allowedDayOfWeeks.length
@@ -425,7 +425,7 @@ async function saveConstraint() {
     }
     await http.put(`/schedules/constraints/${constraintForm.teachingTaskId}`, payload)
     constraintDialog.value = false
-    ElMessage.success('排课约束已保存')
+    ElMessage.success(t('schedulesScript.k28'))
     await loadSchedulingSettings()
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -444,7 +444,7 @@ function resetConstraintFilters() {
 
 function openConstraintBatch() {
   if (!filteredConstraints.value.length) {
-    ElMessage.warning('当前筛选结果中没有可修改的教学任务。')
+    ElMessage.warning(t('schedulesScript.k29'))
     return
   }
   Object.keys(constraintBatchForm).forEach((key) => delete constraintBatchForm[key])
@@ -478,15 +478,15 @@ async function saveConstraintBatch() {
        !constraintBatchForm.updateExperimentClassroomScope &&
       !constraintBatchForm.updateDays &&
       !constraintBatchForm.updatePeriodRange) {
-    ElMessage.warning('请至少勾选一项需要批量修改的设置。')
+    ElMessage.warning(t('schedulesScript.k30'))
     return
   }
   const targets = [...filteredConstraints.value]
   try {
     await ElMessageBox.confirm(
-      `将修改当前筛选到的 ${targets.length} 个教学任务，确定继续吗？`,
-      '批量修改排课约束',
-      { type: 'warning', confirmButtonText: '修改当前结果', cancelButtonText: '取消' },
+      t('schedulesScript.confirmBulk', { count: targets.length }),
+      t('schedulesScript.k31'),
+      { type: 'warning', confirmButtonText: t('schedulesScript.k32'), cancelButtonText: t('schedulesScript.k33') },
     )
     constraintBatchSaving.value = true
     const flexible = constraintBatchForm.updateSchedulingMode &&
@@ -543,7 +543,7 @@ async function saveConstraintBatch() {
         : null,
     })
     constraintBatchDialog.value = false
-    ElMessage.success(`已批量更新 ${data.affectedCount} 个教学任务`)
+    ElMessage.success(t('schedulesScript.updated', { count: data.affectedCount }))
     await loadSchedulingSettings()
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
@@ -560,14 +560,14 @@ function openManualHandling() {
 async function autoSchedule() {
   try {
     await ElMessageBox.confirm(
-      '系统会保留当前手工安排，同时补齐理论课和实验课。实验课仅使用实验室、实训室、机房等场地；生成后仍可手工调整。',
-      '开始自动排课',
-      { type: 'warning', confirmButtonText: '生成排课', cancelButtonText: '取消' },
+      t('schedulesScript.k34'),
+      t('schedulesScript.k35'),
+      { type: 'warning', confirmButtonText: t('schedulesScript.k36'), cancelButtonText: t('schedulesScript.k33') },
     )
     const planId = selected.value.id
     const { data } = await http.post(`/schedules/plans/${planId}/auto-schedule`)
     autoJob.value = data
-    ElMessage.success('自动排课任务已提交，可留在当前页面查看进度')
+    ElMessage.success(t('schedulesScript.k37'))
     scheduleAutoSchedulePoll(data.id, planId)
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
@@ -595,10 +595,10 @@ async function pollPublishJob(jobId: string, planId: string) {
     }
     clearPublishPoll()
     if (data.status === 'Succeeded') {
-      ElMessage.success('课表检查通过，已发布')
+      ElMessage.success(t('schedulesScript.k38'))
       await loadPlans()
     } else {
-      ElMessage.error(data.errorMessage || '课表检查未通过，请调整后重试')
+      ElMessage.error(data.errorMessage || t('schedulesScript.k39'))
     }
   } catch {
     if (selected.value?.id === planId) {
@@ -644,13 +644,13 @@ async function pollAutoScheduleJob(jobId: string, planId: string) {
       if (summary) summary.entryCount = selected.value.entries.length
       if (data.messages.length) {
         ElMessage.warning(
-          `后台排课完成，已生成 ${data.createdEntries} 条安排，仍有 ${data.messages.length} 个任务需人工处理`,
+          t('schedulesScript.completeManual', { entries: data.createdEntries, tasks: data.messages.length }),
         )
       } else {
-        ElMessage.success(`后台排课完成，共生成 ${data.createdEntries} 条安排`)
+        ElMessage.success(t('schedulesScript.complete', { entries: data.createdEntries }))
       }
     } else {
-      ElMessage.error(data.errorMessage || '后台排课失败，请稍后重试')
+      ElMessage.error(data.errorMessage || t('schedulesScript.k21'))
     }
   } catch {
     if (selected.value?.id === planId) {
@@ -724,7 +724,7 @@ function openPlan(plan?: any) {
 
 async function savePlan() {
   if (!planForm.academicTermId || !planForm.name?.trim() || !planForm.version?.trim()) {
-    ElMessage.warning('请填写学期、版本名称和版本号。')
+    ElMessage.warning(t('schedulesScript.k40'))
     return
   }
   try {
@@ -758,8 +758,8 @@ async function clonePlan() {
     cloneDialog.value = false
     ElMessage.success(
       revisingPublishedPlan.value
-        ? '已建立修订草稿，原已发布课表继续生效'
-        : '已复制为可调整的草稿版本',
+        ? t('schedulesScript.k41')
+        : t('schedulesScript.k42'),
     )
     await loadPlans(false)
     if (data.id && selected.value?.id !== data.id) await loadDetail(data.id)
@@ -771,14 +771,14 @@ async function clonePlan() {
 async function publishPlan() {
   try {
     await ElMessageBox.confirm(
-      '系统将再次检查全部教师、行政班和教室冲突；发布后本版本锁定并替换旧课表，后续仍可通过“发布后修改”建立修订版。',
-      '发布课表',
-      { type: 'warning', confirmButtonText: '检查并发布', cancelButtonText: '取消' },
+      t('schedulesScript.k43'),
+      t('schedulesScript.k44'),
+      { type: 'warning', confirmButtonText: t('schedulesScript.k45'), cancelButtonText: t('schedulesScript.k33') },
     )
     const planId = selected.value.id
     const { data } = await http.post(`/schedules/plans/${planId}/publish`)
     publishJob.value = data
-    ElMessage.success('检查并发布任务已提交，可在当前页面查看进度')
+    ElMessage.success(t('schedulesScript.k46'))
     schedulePublishPoll(data.id, planId)
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
@@ -787,7 +787,7 @@ async function publishPlan() {
 
 async function deletePlan() {
   try {
-    await ElMessageBox.confirm('删除该草稿及全部排课条目？', '删除排课草稿', {
+    await ElMessageBox.confirm(t('schedulesScript.k47'), t('schedulesScript.k48'), {
       type: 'warning',
     })
     await http.delete(`/schedules/plans/${selected.value.id}`)
@@ -855,9 +855,9 @@ async function preflightSchedule() {
   try {
     const { data } = await http.get(`/schedules/plans/${selected.value.id}/preflight`)
     const message = data.unscheduledTasks
-      ? `尚有 ${data.unscheduledTasks} 个教学班未安排：\n${data.messages.join('\n')}`
-      : '当前草稿已覆盖全部需要排课的教学班。'
-    await ElMessageBox.alert(message, `排课前检查 · 已覆盖 ${data.scheduledTasks}/${data.totalTasks}`, { confirmButtonText: '知道了' })
+      ? t('schedulesScript.unscheduled', { count: data.unscheduledTasks, messages: data.messages.join('\n') })
+      : t('schedulesScript.k49')
+    await ElMessageBox.alert(message, t('schedulesScript.checkTitle', { scheduled: data.scheduledTasks, total: data.totalTasks }), { confirmButtonText: t('schedulesScript.k50') })
   } catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
 
@@ -866,7 +866,7 @@ async function saveEntry() {
       ((entryForm.kind === 'Experiment' ||
         selectedTaskConstraint.value?.requiresClassroom !== false) &&
         !entryForm.classroomId)) {
-    ElMessage.warning('请选择教学任务，并按课程要求选择教室。')
+    ElMessage.warning(t('schedulesScript.k51'))
     return
   }
   const task = selectedTaskConstraint.value
@@ -875,13 +875,13 @@ async function saveEntry() {
     entryForm.endWeek > task.endWeek
   )) {
     ElMessage.warning(
-      `排课周次必须位于该教学任务的第 ${task.startWeek}—${task.endWeek} 周内。`,
+      t('schedulesScript.weekRange', { start: task.startWeek, end: task.endWeek }),
     )
     return
   }
   if (task?.allowedDayOfWeeks?.length &&
       !task.allowedDayOfWeeks.includes(entryForm.dayOfWeek)) {
-    ElMessage.warning('所选星期不在该教学任务允许的上课日内。')
+    ElMessage.warning(t('schedulesScript.k52'))
     return
   }
   if (entryForm.kind !== 'Experiment' &&
@@ -891,7 +891,7 @@ async function saveEntry() {
     if (editingEntryId.value) await http.put(`${base}/${editingEntryId.value}`, entryForm)
     else await http.post(base, entryForm)
     entryDialog.value = false
-    ElMessage.success(editingEntryId.value ? '排课已调整' : '排课已添加')
+    ElMessage.success(editingEntryId.value ? t('schedulesScript.k53') : t('schedulesScript.k54'))
     await loadDetail(selected.value.id)
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -900,7 +900,7 @@ async function saveEntry() {
 
 async function deleteEntry(entry: any) {
   try {
-    await ElMessageBox.confirm(`移除“${entry.taskName}”的这条安排？`, '移除排课', {
+    await ElMessageBox.confirm(t('schedulesScript.remove', { name: entry.taskName }), t('schedulesScript.k55'), {
       type: 'warning',
     })
     await http.delete(`/schedules/plans/${selected.value.id}/entries/${entry.id}`)

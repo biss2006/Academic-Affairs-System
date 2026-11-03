@@ -72,13 +72,13 @@ const schemeForm = reactive({
   items: [] as Array<{ name: string; kind: string; weight: number }>,
 })
 
-const statusLabels: Record<string, string> = {
-  Draft: '录入中',
-  Submitted: '待审核',
-  Approved: '审核通过',
-  Published: '已发布',
-  Returned: '已退回',
-}
+const statusLabels = computed<Record<string, string>>(() => ({
+  Draft: t('experimentGradesScript.k0'),
+  Submitted: t('experimentGradesScript.k1'),
+  Approved: t('experimentGradesScript.k2'),
+  Published: t('experimentGradesScript.k3'),
+  Returned: t('experimentGradesScript.k4'),
+}))
 const statusTypes: Record<string, string> = {
   Draft: 'info',
   Submitted: 'warning',
@@ -86,38 +86,38 @@ const statusTypes: Record<string, string> = {
   Published: 'primary',
   Returned: 'danger',
 }
-const participationLabels: Record<string, string> = {
-  Pending: '待登记',
-  Completed: '已完成',
-  Absent: '缺席',
-  Excused: '请假',
-  Makeup: '补做',
-  Exempt: '免做',
-}
-const kindLabels: Record<string, string> = {
-  Operation: '实验操作',
-  Report: '实验报告',
-  Result: '实验结果',
-  Defense: '答辩',
-  Attendance: '到场情况',
-  Safety: '安全规范',
-  Other: '其他',
-}
-const modeLabels: Record<string, string> = {
-  Centralized: '集中安排',
-  SelfScheduled: '自主预约',
-}
-const weekdayLabels = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日']
+const participationLabels = computed<Record<string, string>>(() => ({
+  Pending: t('experimentGradesScript.k5'),
+  Completed: t('experimentGradesScript.k6'),
+  Absent: t('experimentGradesScript.k7'),
+  Excused: t('experimentGradesScript.k8'),
+  Makeup: t('experimentGradesScript.k9'),
+  Exempt: t('experimentGradesScript.k10'),
+}))
+const kindLabels = computed<Record<string, string>>(() => ({
+  Operation: t('experimentGradesScript.k11'),
+  Report: t('experimentGradesScript.k12'),
+  Result: t('experimentGradesScript.k13'),
+  Defense: t('experimentGradesScript.k14'),
+  Attendance: t('experimentGradesScript.k15'),
+  Safety: t('experimentGradesScript.k16'),
+  Other: t('experimentGradesScript.k17'),
+}))
+const modeLabels = computed<Record<string, string>>(() => ({
+  Centralized: t('experimentGradesScript.k18'),
+  SelfScheduled: t('experimentGradesScript.k19'),
+}))
+const weekdayLabels = computed(() => ['', t('experimentGradesScript.k20'), t('experimentGradesScript.k21'), t('experimentGradesScript.k22'), t('experimentGradesScript.k23'), t('experimentGradesScript.k24'), t('experimentGradesScript.k25'), t('experimentGradesScript.k26')])
 
 function projectScheduleLabel(project: any) {
   const entry = project.scheduleEntry
-  if (!entry) return modeLabels[project.arrangementMode] ?? '待安排'
+  if (!entry) return modeLabels.value[project.arrangementMode] ?? t('experimentGradesScript.k27')
   const week = project.scheduleWeek ?? '—'
   const endPeriod = entry.startPeriod + entry.periodCount - 1
   const periods = entry.periodCount === 1
-    ? `第 ${entry.startPeriod} 节`
-    : `第 ${entry.startPeriod}—${endPeriod} 节`
-  return `第 ${week} 周 · ${weekdayLabels[entry.dayOfWeek] ?? `周${entry.dayOfWeek}`} · ${periods}`
+    ? t('experimentGradesScript.period', { start: entry.startPeriod })
+    : t('experimentGradesScript.periods', { start: entry.startPeriod, end: endPeriod })
+  return t('experimentGradesScript.schedule', { week, day: weekdayLabels.value[entry.dayOfWeek] ?? t('experimentGradesScript.weekday', { day: entry.dayOfWeek }), periods })
 }
 
 const schemeWeightTotal = computed(() =>
@@ -182,7 +182,7 @@ async function saveScheme() {
   if (!schemeForm.items.length ||
       schemeForm.items.some((item) => !item.name.trim() || Number(item.weight) <= 0) ||
       schemeWeightTotal.value !== 100) {
-    ElMessage.warning('请完整填写评分项，且权重合计必须为 100%')
+    ElMessage.warning(t('experimentGradesScript.k28'))
     return
   }
   try {
@@ -197,14 +197,14 @@ async function saveScheme() {
     }
     if (editingScheme.value) {
       await http.put(`/experiment-grades/sheets/${schemeProject.value.sheet.id}/settings`, payload)
-      ElMessage.success('实验评分方案已更新，原分项成绩已清空')
+      ElMessage.success(t('experimentGradesScript.k29'))
       await loadDetail()
     } else {
       await http.post('/experiment-grades/sheets', {
         experimentProjectId: schemeProject.value.id,
         ...payload,
       })
-      ElMessage.success('实验成绩单已建立')
+      ElMessage.success(t('experimentGradesScript.k30'))
       await load()
     }
     schemeDialog.value = false
@@ -348,7 +348,7 @@ async function saveRecords(automatic = false) {
     savedRecordSnapshot = snapshot
     if (automatic) autoSaveState.value = 'saved'
     else {
-      ElMessage.success('本页实验成绩已保存')
+      ElMessage.success(t('experimentGradesScript.k31'))
       await loadDetail()
     }
   } catch (error) {
@@ -375,7 +375,7 @@ function downloadTemplate() {
   if (!detail.value) return
   downloadApiFile(
     `/experiment-grades/sheets/${detail.value.id}/template`,
-    '实验成绩导入模板.xlsx',
+    t('experimentGradesScript.k32'),
   )
 }
 
@@ -383,9 +383,9 @@ async function exportCourseScores(course: any) {
   try {
     await downloadApiFile(
       `/experiment-grades/teaching-tasks/${course.teachingTaskId}/export.xlsx`,
-      `${course.courseCode}-${course.taskNumber}-课程实验成绩.xlsx`,
+      t('experimentGradesScript.courseFile', { course: course.courseCode, task: course.taskNumber }),
     )
-    ElMessage.success('课程实验成绩已导出')
+    ElMessage.success(t('experimentGradesScript.k33'))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   }
@@ -405,7 +405,7 @@ async function handleImport(event: Event) {
       `/experiment-grades/sheets/${detail.value.id}/import`,
       file,
     )
-    ElMessage.success(`导入完成：已更新 ${result.data.updated} 条实验成绩记录`)
+    ElMessage.success(t('experimentGradesScript.imported', { count: result.data.updated }))
     await loadDetail()
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -422,7 +422,7 @@ async function syncParticipants() {
       `/experiment-grades/sheets/${detail.value.id}/sync-participants`,
     )).data
     ElMessage.success(
-      `名单已同步：新增 ${result.added} 人，移除 ${result.removed} 人，当前 ${result.total} 人`,
+      t('experimentGradesScript.synced', { added: result.added, removed: result.removed, total: result.total }),
     )
     recordPage.value = 1
     await loadDetail()
@@ -435,12 +435,12 @@ async function syncParticipants() {
 async function submitSheet() {
   try {
     await ElMessageBox.confirm(
-      '提交后教师不能继续修改，学院审核退回后方可重新录入。',
-      '提交实验成绩审核',
-      { confirmButtonText: '确认提交', cancelButtonText: '继续检查', type: 'warning' },
+      t('experimentGradesScript.k34'),
+      t('experimentGradesScript.k35'),
+      { confirmButtonText: t('experimentGradesScript.k36'), cancelButtonText: t('experimentGradesScript.k37'), type: 'warning' },
     )
     await http.post(`/experiment-grades/sheets/${detail.value.id}/submit`)
-    ElMessage.success('实验成绩已提交审核')
+    ElMessage.success(t('experimentGradesScript.k38'))
     await loadDetail()
     await load()
   } catch (error: any) {
@@ -452,7 +452,7 @@ async function submitSheet() {
 async function approveSheet() {
   try {
     await http.post(`/experiment-grades/sheets/${detail.value.id}/approve`)
-    ElMessage.success('实验成绩审核通过')
+    ElMessage.success(t('experimentGradesScript.k39'))
     await loadDetail()
     await load()
   } catch (error) {
@@ -463,19 +463,19 @@ async function approveSheet() {
 async function returnSheet() {
   try {
     const { value } = await ElMessageBox.prompt(
-      '请填写教师需要修正的具体内容。',
-      '退回实验成绩',
+      t('experimentGradesScript.k40'),
+      t('experimentGradesScript.k41'),
       {
-        confirmButtonText: '确认退回',
-        cancelButtonText: '取消',
+        confirmButtonText: t('experimentGradesScript.k42'),
+        cancelButtonText: t('experimentGradesScript.k43'),
         inputType: 'textarea',
-        inputValidator: (value) => value.trim() ? true : '必须填写退回意见',
+        inputValidator: (value) => value.trim() ? true : t('experimentGradesScript.k44'),
       },
     )
     await http.post(`/experiment-grades/sheets/${detail.value.id}/return`, {
       comment: value,
     })
-    ElMessage.success('实验成绩已退回')
+    ElMessage.success(t('experimentGradesScript.k45'))
     await loadDetail()
     await load()
   } catch (error: any) {
@@ -487,12 +487,12 @@ async function returnSheet() {
 async function publishSheet() {
   try {
     await ElMessageBox.confirm(
-      '发布后学生可查看各评分项和实验总评，课程成绩也可以导入这份结果。',
-      '发布实验成绩',
-      { confirmButtonText: '确认发布', cancelButtonText: '暂不发布', type: 'warning' },
+      t('experimentGradesScript.k46'),
+      t('experimentGradesScript.k47'),
+      { confirmButtonText: t('experimentGradesScript.k48'), cancelButtonText: t('experimentGradesScript.k49'), type: 'warning' },
     )
     await http.post(`/experiment-grades/sheets/${detail.value.id}/publish`)
-    ElMessage.success('实验成绩已向学生发布')
+    ElMessage.success(t('experimentGradesScript.k50'))
     await loadDetail()
     await load()
   } catch (error: any) {

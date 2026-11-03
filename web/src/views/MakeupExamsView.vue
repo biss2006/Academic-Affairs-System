@@ -54,16 +54,16 @@ const planForm = reactive<Record<string, any>>({})
 const sessionForm = reactive<Record<string, any>>({})
 const taskFilter = reactive({ keyword: '', collegeId: '', courseNature: '' })
 const sessionFilter = reactive({ keyword: '', allocation: '' })
-const statusLabels: Record<string, string> = {
-  Draft: '草稿', Published: '已发布', Archived: '已归档',
-}
-const courseNatureLabels: Record<string, string> = {
-  GeneralRequired: '公共必修',
-  GeneralElective: '公共选修',
-  MajorRequired: '专业必修',
-  MajorElective: '专业选修',
-  Practice: '实践教学',
-}
+const statusLabels = computed<Record<string, string>>(() => ({
+  Draft: t('examsScript.k0'), Published: t('examsScript.k1'), Archived: t('examsScript.k2'),
+}))
+const courseNatureLabels = computed<Record<string, string>>(() => ({
+  GeneralRequired: t('examsScript.k3'),
+  GeneralElective: t('examsScript.k4'),
+  MajorRequired: t('examsScript.k5'),
+  MajorElective: t('examsScript.k6'),
+  Practice: t('examsScript.k7'),
+}))
 const taskColleges = computed(() => {
   const values = new Map<string, string>()
   tasks.value.forEach((task: any) => values.set(task.collegeId, task.collegeName))
@@ -110,7 +110,7 @@ function periodLabel(session: any) {
   const startSlot = timeSlots.value.find((s: any) => s.periodNumber === session.startPeriod)
   const endSlot = timeSlots.value.find((s: any) => s.periodNumber === end)
   const timeRange = startSlot && endSlot ? `${startSlot.startsAt}—${endSlot.endsAt}` : ''
-  return `第 ${session.startPeriod}-${end} 节${timeRange ? ' · ' + timeRange : ''}`
+  return t('examsScript.periodRange', { start: session.startPeriod, end, time: timeRange ? ' · ' + timeRange : '' })
 }
 
 async function load() {
@@ -183,7 +183,7 @@ function openSession(existing?: any) {
   })
   if (existing?.invigilatorIds?.length) {
     const selected = existing.invigilatorIds.map((id: string, index: number) => ({
-      id, teacherNumber: '', name: existing.invigilatorNames?.[index] ?? '已选教师',
+      id, teacherNumber: '', name: existing.invigilatorNames?.[index] ?? t('examsScript.k11'),
     }))
     teachers.value = [...selected, ...teachers.value.filter((item: any) => !existing.invigilatorIds.includes(item.id))]
   }
@@ -214,7 +214,7 @@ async function saveSession() {
       await http.put(`/makeup-exams/plans/${selected.value.id}/sessions/${editingSession.value.id}`, payload)
     } else {
       if (selectedTaskIds.value.length === 0) {
-        ElMessage.warning('请至少选择一个教学班')
+        ElMessage.warning(t('examsScript.k12'))
         return
       }
       const res = await http.post(`/makeup-exams/plans/${selected.value.id}/sessions/batch`, {
@@ -227,7 +227,7 @@ async function saveSession() {
         requiredInvigilatorCount: payload.requiredInvigilatorCount,
         notes: payload.notes,
       })
-      ElMessage.success(`已批量创建 ${res.data.createdCount} 个补考场次`)
+      ElMessage.success(t('examsScript.createdMakeups', { count: res.data.createdCount }))
     }
     sessionDialog.value = false
     editingSession.value = null
@@ -236,7 +236,7 @@ async function saveSession() {
 }
 async function removeSession(row: any) {
   try {
-    await ElMessageBox.confirm(`移除"${row.courseName}"补考场次？`, '移除补考场次', { type: 'warning' })
+    await ElMessageBox.confirm(t('examsScript.removeMakeup', { name: row.courseName }), t('examsScript.k38'), { type: 'warning' })
     await http.delete(`/makeup-exams/plans/${selected.value.id}/sessions/${row.id}`)
     await selectPlan(selected.value.id)
   } catch (error: any) {
@@ -255,7 +255,7 @@ function clearFilteredTasks() {
 }
 function toggleTaskSelection(id: string, checked: boolean) {
   if (checked && selectedTaskIds.value.length >= 100) {
-    ElMessage.warning('一次最多选择100个教学班')
+    ElMessage.warning(t('examsScript.k17'))
     return
   }
   selectedTaskIds.value = checked
@@ -276,13 +276,13 @@ function toggleSessionSelection(id: string, checked: boolean) {
 async function autoArrange(mode: 'rooms' | 'invigilators' | 'all') {
   try {
     const target = selectedSessionIds.value.length
-      ? `所选 ${selectedSessionIds.value.length} 个场次`
-      : '当前计划全部场次'
-    const action = mode === 'rooms' ? '分配考场'
-      : mode === 'invigilators' ? '分配监考教师' : '分配考场和监考教师'
+      ? t('examsScript.selected', { count: selectedSessionIds.value.length })
+      : t('examsScript.k19')
+    const action = mode === 'rooms' ? t('examsScript.k20')
+      : mode === 'invigilators' ? t('examsScript.k21') : t('examsScript.k22')
     await ElMessageBox.confirm(
-      `系统将为${target}${action}，已有安排不会被覆盖。`,
-      `一键${action}`, { type: 'info', confirmButtonText: '开始分配' })
+      t('examsScript.assignMakeup', { target, action }),
+      t('examsScript.assignTitle', { action }), { type: 'info', confirmButtonText: t('examsScript.k25') })
     arrangeLoading.value = true
     const res = await http.post(`/makeup-exams/plans/${selected.value.id}/auto-arrange`, {
       sessionIds: selectedSessionIds.value,
@@ -293,7 +293,7 @@ async function autoArrange(mode: 'rooms' | 'invigilators' | 'all') {
       id: res.data.jobId,
       planId: selected.value.id,
       status: res.data.status,
-      currentStep: '等待后台编排',
+      currentStep: t('examsScript.k26'),
     }
     ElMessage.success(res.data.message)
     scheduleArrangementPoll(true)
@@ -343,9 +343,9 @@ async function pollArrangementJob(notifyTerminal: boolean) {
     if (job.status === 'Succeeded') {
       const planId = selected.value?.id
       if (planId) await selectPlan(planId)
-      if (notifyTerminal) ElMessage.success(job.resultMessage || '补考编排完成')
+      if (notifyTerminal) ElMessage.success(job.resultMessage || t('examsScript.k39'))
     } else if (notifyTerminal) {
-      ElMessage.error(job.errorMessage || '补考编排失败')
+      ElMessage.error(job.errorMessage || t('examsScript.k40'))
     }
   } catch {
     if (selected.value?.id === planId &&
@@ -362,8 +362,8 @@ function stopArrangementPolling() {
 }
 async function publishPlan() {
   try {
-    await ElMessageBox.confirm('发布后考试时间、考场与监考安排将锁定。', '发布补考计划', {
-      type: 'warning', confirmButtonText: '确认发布',
+    await ElMessageBox.confirm(t('examsScript.k29'), t('examsScript.k41'), {
+      type: 'warning', confirmButtonText: t('examsScript.k31'),
     })
     await http.post(`/makeup-exams/plans/${selected.value.id}/publish`)
     await load()
@@ -379,13 +379,13 @@ async function showRoster(row: any) {
 }
 function periodOptions() {
   const max = timeSlots.value.length > 0 ? timeSlots.value[timeSlots.value.length - 1].periodNumber : 12
-  return Array.from({ length: max }, (_, i) => ({ value: i + 1, label: `第 ${i + 1} 节` }))
+  return Array.from({ length: max }, (_, i) => ({ value: i + 1, label: t('examsScript.period', { number: i + 1 }) }))
 }
 function periodCountOptions() {
-  return [1, 2, 3, 4].map(n => ({ value: n, label: `${n} 小节` }))
+  return [1, 2, 3, 4].map(n => ({ value: n, label: t('examsScript.subperiod', { number: n }) }))
 }
 function classroomLabel(room: any) {
-  return `${room.name} · ${room.capacity}座 · ${room.buildingName}`
+  return t('examsScript.room', { name: room.name, capacity: room.capacity, building: room.buildingName })
 }
 function filteredRooms() {
   if (!sessionForm.requiredBuildingIds || sessionForm.requiredBuildingIds.length === 0) return rooms.value
@@ -421,15 +421,15 @@ async function enrollSelectedStudents() {
     await http.post(`/makeup-exams/sessions/${enrollmentSession.value.id}/enroll`, {
       studentIds: selectedStudentIds.value,
     })
-    ElMessage.success(`已登记 ${selectedStudentIds.value.length} 名学生`)
+    ElMessage.success(t('examsScript.enrolled', { count: selectedStudentIds.value.length }))
     enrollmentDialog.value = false
     await selectPlan(selected.value.id)
   } catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
 async function archivePlan() {
   try {
-    await ElMessageBox.confirm('归档后将不再对学生和教师显示。', '归档补考计划', {
-      type: 'info', confirmButtonText: '确认归档',
+    await ElMessageBox.confirm(t('examsScript.k42'), t('examsScript.k43'), {
+      type: 'info', confirmButtonText: t('examsScript.k44'),
     })
     await http.post(`/makeup-exams/plans/${selected.value.id}/archive`)
     await load()
@@ -457,11 +457,11 @@ async function submitScores() {
   const entries = Object.entries(scoreMap)
     .filter(([, v]) => v !== null && v !== undefined)
     .map(([studentId, score]) => ({ studentId, score: Number(score) }))
-  if (entries.length === 0) { ElMessage.warning('没有可保存的成绩'); return }
+  if (entries.length === 0) { ElMessage.warning(t('examsScript.k45')); return }
   scoreSaving.value = true
   try {
     await http.put(`/makeup-exams/sessions/${scoreSession.value.id}/scores`, entries)
-    ElMessage.success(`已保存 ${entries.length} 条补考成绩（缓考按正常权重计入平时分）`)
+    ElMessage.success(t('examsScript.saved', { count: entries.length }))
     scoreDialogVisible.value = false
     await load()
   } catch (error) { ElMessage.error(apiErrorMessage(error)) }
@@ -478,13 +478,13 @@ let pollTimer: ReturnType<typeof setInterval> | null = null
 async function startAutoCreate() {
   try {
     await ElMessageBox.confirm(
-      '系统将自动扫描所有已发布教学任务，查询需补考的学生，创建补考场次并登记学生。不同补考科目可混编在同一考场。',
-      '一键生成补考安排', { type: 'info', confirmButtonText: '开始生成' })
+      t('examsScript.k46'),
+      t('examsScript.k47'), { type: 'info', confirmButtonText: t('examsScript.k48') })
     const res = await http.post(`/makeup-exams/plans/${selected.value.id}/auto-create`)
     autoJobId.value = res.data.jobId
     autoJobStatus.value = 'Queued'
     autoJobProgress.value = 0
-    autoJobMessage.value = '任务已提交，正在排队...'
+    autoJobMessage.value = t('examsScript.k49')
     startPolling()
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
@@ -506,10 +506,10 @@ async function pollAutoJob() {
       autoJobProgress.value = Math.round((job.processedCourses / job.totalCourses) * 100)
     }
     autoJobMessage.value = job.status === 'Succeeded'
-      ? `已完成：${job.createdSessions} 个补考场次，${job.enrolledStudents} 名学生`
+      ? t('examsScript.autoSuccess', { sessions: job.createdSessions, students: job.enrolledStudents })
       : job.status === 'Failed'
-        ? `失败：${job.errorMessage || '未知错误'}`
-        : `处理中：${job.processedCourses}/${job.totalCourses} 门课程`
+        ? t('examsScript.autoFailed', { error: job.errorMessage || t('examsScript.k50') })
+        : t('examsScript.autoProgress', { processed: job.processedCourses, total: job.totalCourses })
     if (job.status === 'Succeeded' || job.status === 'Failed') {
       stopPolling()
       if (job.status === 'Succeeded') {

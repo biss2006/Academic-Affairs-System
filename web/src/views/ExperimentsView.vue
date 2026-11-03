@@ -159,22 +159,22 @@ const activePeriods = computed(() =>
 )
 const experimentClassrooms = computed(() => options.classrooms)
 
-const modeMeta: Record<string, { label: string; note: string }> = {
+const modeMeta = computed<Record<string, { label: string; note: string }>>(() => ({
   Centralized: {
-    label: '集中安排',
-    note: '像课程一样统一到场，无需学生预约',
+    label: t('experimentsScript.k0'),
+    note: t('experimentsScript.k1'),
   },
   SelfScheduled: {
-    label: '自行安排',
-    note: '规定实验项目，学生从开放场次中预约',
+    label: t('experimentsScript.k2'),
+    note: t('experimentsScript.k3'),
   },
-}
+}))
 
-const statusLabels: Record<string, string> = {
-  Draft: '草稿',
-  Published: '进行中',
-  Closed: '已关闭',
-}
+const statusLabels = computed<Record<string, string>>(() => ({
+  Draft: t('experimentsScript.k4'),
+  Published: t('experimentsScript.k5'),
+  Closed: t('experimentsScript.k6'),
+}))
 
 function resetProjectForm() {
   editingProjectId.value = ''
@@ -209,8 +209,8 @@ function onScheduleEntryChange() {
 }
 
 function formatScheduleEntry(entry: any) {
-  const classes = entry.classNames?.join('、') || '选课学生'
-  return `${entry.courseCode} · ${entry.courseName} · ${entry.taskNumber} · ${classes} · 星期 ${entry.dayOfWeek} 第 ${entry.startPeriod}–${entry.startPeriod + entry.periodCount - 1} 节 · ${entry.campusName} ${entry.buildingName} ${entry.classroomName}`
+  const classes = entry.classNames?.join('、') || t('experimentsScript.k7')
+  return t('experimentsScript.entry', { code: entry.courseCode, course: entry.courseName, task: entry.taskNumber, classes, day: entry.dayOfWeek, start: entry.startPeriod, end: entry.startPeriod + entry.periodCount - 1, campus: entry.campusName, building: entry.buildingName, room: entry.classroomName })
 }
 
 function openCreateProject() {
@@ -260,8 +260,8 @@ async function saveProject() {
     || !hasValidName || projectForm.dates.length !== 2
     || (projectForm.arrangementMode === 'SelfScheduled' && projectForm.selectionTimes.length !== 2)) {
     ElMessage.warning(projectForm.arrangementMode === 'Centralized' && editingProjectId.value
-      ? '请选择课表实验课，并填写项目编码、名称和开放日期'
-      : '请填写教学任务、项目编码、名称、开放日期和选课时间')
+      ? t('experimentsScript.k8')
+      : t('experimentsScript.k9'))
     return
   }
   const payload = {
@@ -289,10 +289,10 @@ async function saveProject() {
         description: projectForm.description || null,
         requirements: projectForm.requirements || null,
       })
-      ElMessage.success('已修正已发布项目的教学内容，并通知学生查看')
+      ElMessage.success(t('experimentsScript.k10'))
     } else if (editingProjectId.value) {
       await http.put(`/experiments/${editingProjectId.value}`, payload)
-      ElMessage.success('实验项目已更新')
+      ElMessage.success(t('experimentsScript.k11'))
     } else {
       await http.post('/experiments/batch', {
         ...payload,
@@ -302,8 +302,8 @@ async function saveProject() {
         generateSequentialNames: projectForm.nameMode === 'Sequence',
       })
       ElMessage.success(projectForm.arrangementMode === 'Centralized'
-        ? `已按 ${projectForm.teachingTaskIds.length} 个教学班的全部实验课生成项目`
-        : `已为 ${projectForm.teachingTaskIds.length} 个教学任务创建 ${projectForm.teachingTaskIds.length * payload.projectCount} 个自选实验项目`)
+        ? t('experimentsScript.createdCentral', { count: projectForm.teachingTaskIds.length })
+        : t('experimentsScript.createdOpen', { tasks: projectForm.teachingTaskIds.length, projects: projectForm.teachingTaskIds.length * payload.projectCount }))
     }
     projectDialog.value = false
     await load()
@@ -370,7 +370,7 @@ function applyFirstBatchTime() {
     row.startPeriod = first.startPeriod
     row.periodCount = first.periodCount
   })
-  ElMessage.success('已套用首行的日期和节次，请分别选择不冲突的实验室')
+  ElMessage.success(t('experimentsScript.k12'))
 }
 
 function batchProject(projectId: string) {
@@ -386,13 +386,13 @@ function periodsForProject(projectId: string) {
 
 async function saveBatchSessions() {
   if (!batchSessionRows.value.length) {
-    ElMessage.warning('请至少选择一个实验项目')
+    ElMessage.warning(t('experimentsScript.k13'))
     return
   }
   if (batchSessionRows.value.some((row) =>
     !row.classroomId || !row.sessionDate || !row.startPeriod || !row.periodCount || !row.instructorTeacherIds?.length,
   )) {
-    ElMessage.warning('请完整填写每个项目的日期、节次、实验室、指导老师和容量')
+    ElMessage.warning(t('experimentsScript.k14'))
     return
   }
   try {
@@ -400,7 +400,7 @@ async function saveBatchSessions() {
       items: batchSessionRows.value,
     })
     batchSessionDialog.value = false
-    ElMessage.success(`已批量安排 ${batchSessionRows.value.length} 个实验场次`)
+    ElMessage.success(t('experimentsScript.scheduled', { count: batchSessionRows.value.length }))
     await load()
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -427,13 +427,13 @@ function openSession(project: any) {
 async function saveSession() {
   if (!selectedProject.value || !sessionForm.classroomId
     || !sessionForm.sessionDate || !sessionForm.startPeriod || !sessionForm.instructorTeacherIds.length) {
-    ElMessage.warning('请选择实验日期、节次、实验室和指导老师')
+    ElMessage.warning(t('experimentsScript.k15'))
     return
   }
   try {
     await http.post(`/experiments/${selectedProject.value.id}/sessions`, sessionForm)
     sessionDialog.value = false
-    ElMessage.success('实验场次已安排')
+    ElMessage.success(t('experimentsScript.k16'))
     await load()
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -444,13 +444,13 @@ async function publishProject(project: any) {
   try {
     await ElMessageBox.confirm(
       project.arrangementMode === 'Centralized'
-        ? '发布后，教学任务名单中的学生将直接看到全部集中实验场次。'
-        : '发布后，教学任务名单中的学生可以立即预约开放场次。',
-      `发布“${project.name}”`,
-      { confirmButtonText: '确认发布', cancelButtonText: '暂不发布', type: 'warning' },
+        ? t('experimentsScript.k17')
+        : t('experimentsScript.k18'),
+      t('experimentsScript.publishTitle', { name: project.name }),
+      { confirmButtonText: t('experimentsScript.k19'), cancelButtonText: t('experimentsScript.k20'), type: 'warning' },
     )
     await http.post(`/experiments/${project.id}/publish`)
-    ElMessage.success('实验项目已发布')
+    ElMessage.success(t('experimentsScript.k21'))
     await load()
   } catch (error: any) {
     if (error === 'cancel' || error === 'close') return
@@ -461,12 +461,12 @@ async function publishProject(project: any) {
 async function closeProject(project: any) {
   try {
     await ElMessageBox.confirm(
-      '关闭后保留已有安排和预约记录，但学生不能再预约新场次。',
-      `关闭“${project.name}”`,
-      { confirmButtonText: '确认关闭', cancelButtonText: '取消', type: 'warning' },
+      t('experimentsScript.k22'),
+      t('experimentsScript.closeTitle', { name: project.name }),
+      { confirmButtonText: t('experimentsScript.k23'), cancelButtonText: t('experimentsScript.k24'), type: 'warning' },
     )
     await http.post(`/experiments/${project.id}/close`)
-    ElMessage.success('实验项目已关闭')
+    ElMessage.success(t('experimentsScript.k25'))
     await load()
   } catch (error: any) {
     if (error === 'cancel' || error === 'close') return
@@ -477,12 +477,12 @@ async function closeProject(project: any) {
 async function deleteProject(project: any) {
   try {
     await ElMessageBox.confirm(
-      '草稿项目及其未发布场次将一并删除。',
-      `删除“${project.name}”`,
-      { confirmButtonText: '删除', cancelButtonText: '取消', type: 'error' },
+      t('experimentsScript.k26'),
+      t('experimentsScript.deleteTitle', { name: project.name }),
+      { confirmButtonText: t('experimentsScript.k27'), cancelButtonText: t('experimentsScript.k24'), type: 'error' },
     )
     await http.delete(`/experiments/${project.id}`)
-    ElMessage.success('实验项目已删除')
+    ElMessage.success(t('experimentsScript.k28'))
     await load()
   } catch (error: any) {
     if (error === 'cancel' || error === 'close') return
@@ -510,12 +510,12 @@ function openBatchRename() {
 async function saveBatchRename() {
   const names = projectNameLines(batchRenameNames.value)
   if (names.length !== batchRenameProjectIds.value.length) {
-    ElMessage.warning(`已选 ${batchRenameProjectIds.value.length} 个项目，请粘贴 ${batchRenameProjectIds.value.length} 行项目名称`)
+    ElMessage.warning(t('experimentsScript.renameHelp', { count: batchRenameProjectIds.value.length }))
     return
   }
   try {
     await http.put('/experiments/batch/names', { projectIds: batchRenameProjectIds.value, names })
-    ElMessage.success('实验项目名称已批量更新')
+    ElMessage.success(t('experimentsScript.k29'))
     batchRenameDialog.value = false
     await load()
   } catch (error) {
@@ -541,12 +541,12 @@ async function publishSelectedProjects() {
   if (!ids.length) return
   try {
     await ElMessageBox.confirm(
-      `将发布选中的 ${ids.length} 个草稿实验项目，并通知对应学生。`,
-      '批量发布实验项目',
-      { confirmButtonText: '确认发布', cancelButtonText: '取消', type: 'warning' },
+      t('experimentsScript.publishBatch', { count: ids.length }),
+      t('experimentsScript.k30'),
+      { confirmButtonText: t('experimentsScript.k19'), cancelButtonText: t('experimentsScript.k24'), type: 'warning' },
     )
     const { data } = await http.post('/experiments/batch/publish', { projectIds: ids })
-    ElMessage.success(`已提交 ${ids.length} 个实验项目的后台发布任务`)
+    ElMessage.success(t('experimentsScript.publishJobs', { count: ids.length }))
     selectedProjectIds.value = []
     void pollPublishJob(data.jobId)
   } catch (error: any) {
@@ -559,12 +559,12 @@ async function pollPublishJob(jobId: string) {
   try {
     const { data } = await http.get(`/experiments/batch/publish-jobs/${jobId}`)
     if (data.status === 'Succeeded') {
-      ElMessage.success('实验项目已完成发布')
+      ElMessage.success(t('experimentsScript.k31'))
       await load()
       return
     }
     if (data.status === 'Failed') {
-      ElMessage.error(data.errorMessage || '实验项目发布失败')
+      ElMessage.error(data.errorMessage || t('experimentsScript.k32'))
       await load()
       return
     }
@@ -579,12 +579,12 @@ async function deleteSelectedProjects() {
   if (!ids.length) return
   try {
     await ElMessageBox.confirm(
-      `将删除选中的 ${ids.length} 个草稿实验项目及其未发布场次。`,
-      '批量删除实验项目',
-      { confirmButtonText: '删除', cancelButtonText: '取消', type: 'error' },
+      t('experimentsScript.deleteBatch', { count: ids.length }),
+      t('experimentsScript.k33'),
+      { confirmButtonText: t('experimentsScript.k27'), cancelButtonText: t('experimentsScript.k24'), type: 'error' },
     )
     await http.delete('/experiments/batch', { data: { projectIds: ids } })
-    ElMessage.success(`已删除 ${ids.length} 个实验项目`)
+    ElMessage.success(t('experimentsScript.deleted', { count: ids.length }))
     selectedProjectIds.value = []
     await load()
   } catch (error: any) {
@@ -597,13 +597,13 @@ async function cancelSession(project: any, session: any) {
   try {
     await ElMessageBox.confirm(
       project.status === 'Draft'
-        ? '该未发布场次将直接删除。'
-        : '该场次将被取消；已有学生预约也会取消并收到通知。',
-      `${project.status === 'Draft' ? '删除' : '取消'} ${formatSessionTime(session)}`,
-      { confirmButtonText: '确认', cancelButtonText: '返回', type: 'warning' },
+        ? t('experimentsScript.k34')
+        : t('experimentsScript.k35'),
+      t('experimentsScript.sessionTitle', { action: project.status === 'Draft' ? t('experimentsScript.k27') : t('experimentsScript.k24'), time: formatSessionTime(session) }),
+      { confirmButtonText: t('experimentsScript.k36'), cancelButtonText: t('experimentsScript.k37'), type: 'warning' },
     )
     await http.delete(`/experiments/sessions/${session.id}`)
-    ElMessage.success(project.status === 'Draft' ? '场次已删除' : '场次已取消')
+    ElMessage.success(project.status === 'Draft' ? t('experimentsScript.k38') : t('experimentsScript.k39'))
     await load()
   } catch (error: any) {
     if (error === 'cancel' || error === 'close') return
@@ -657,14 +657,14 @@ async function openProxyBooking() {
 
 async function saveProxyBooking() {
   if (!participantSession.value || !proxyBookingStudentIds.value.length) {
-    ElMessage.warning('请选择需要代选场次的学生')
+    ElMessage.warning(t('experimentsScript.k40'))
     return
   }
   try {
     const { data } = await http.post(`/experiments/sessions/${participantSession.value.id}/proxy-bookings/batch`, {
       studentIds: proxyBookingStudentIds.value,
     })
-    ElMessage.success(`已为 ${data.bookedCount} 名学生代选实验场次`)
+    ElMessage.success(t('experimentsScript.proxy', { count: data.bookedCount }))
     proxyBookingDialog.value = false
     await showParticipants(participantSession.value.project, participantSession.value)
   } catch (error) {
@@ -676,11 +676,11 @@ async function book(project: any, session: any) {
   try {
     await ElMessageBox.confirm(
       `${formatSessionTime(session)} · ${session.campusName} ${session.buildingName} ${session.classroomName}`,
-      `预约“${project.name}”`,
-      { confirmButtonText: '确认预约', cancelButtonText: '再看看', type: 'info' },
+      t('experimentsScript.bookTitle', { name: project.name }),
+      { confirmButtonText: t('experimentsScript.k41'), cancelButtonText: t('experimentsScript.k42'), type: 'info' },
     )
     await http.post(`/experiments/sessions/${session.id}/book`)
-    ElMessage.success('实验场次已预约')
+    ElMessage.success(t('experimentsScript.k43'))
     await load()
   } catch (error: any) {
     if (error === 'cancel' || error === 'close') return
@@ -692,12 +692,12 @@ async function cancelBooking(project: any) {
   if (!project.myBooking) return
   try {
     await ElMessageBox.confirm(
-      '取消后名额会立即释放，您可以重新选择该项目的其他场次。',
-      `取消“${project.name}”预约`,
-      { confirmButtonText: '取消预约', cancelButtonText: '保留预约', type: 'warning' },
+      t('experimentsScript.k44'),
+      t('experimentsScript.cancelTitle', { name: project.name }),
+      { confirmButtonText: t('experimentsScript.k45'), cancelButtonText: t('experimentsScript.k46'), type: 'warning' },
     )
     await http.delete(`/experiments/bookings/${project.myBooking.id}`)
-    ElMessage.success('预约已取消')
+    ElMessage.success(t('experimentsScript.k47'))
     await load()
   } catch (error: any) {
     if (error === 'cancel' || error === 'close') return
@@ -706,7 +706,7 @@ async function cancelBooking(project: any) {
 }
 
 function formatSessionTime(session: any) {
-  return `${session.sessionDate} · 第 ${session.startPeriod}–${session.startPeriod + session.periodCount - 1} 节`
+  return t('experimentsScript.sessionTime', { date: session.sessionDate, start: session.startPeriod, end: session.startPeriod + session.periodCount - 1 })
 }
 
 function selectedSession(project: any) {

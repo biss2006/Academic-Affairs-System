@@ -34,6 +34,7 @@ const count = (status) => rows.filter((row) => row.status === status).length
 console.log('# 前端页面 i18n 进度\n')
 console.log('此表按 `web/src/views` 下的 Vue 页面文件整理，是静态扫描快照，不代表完整翻译或验收。')
 console.log('使用 `cd web && node scripts/i18n-progress.mjs` 可重新生成表格；更新此文件时同时核对实际界面和相关接口。\n')
+console.log('此前检出中文的 22 个页面的保留项和核对结论见 [页面中文字符串核对记录](i18n-page-review.md)。\n')
 console.log(`共 ${rows.length} 个页面：模板仍检出中文 ${count('模板待核对')} 个；模板未检出、脚本字符串仍需核对 ${count('模板未检出，脚本待核对')} 个；模板与脚本字符串均未检出 ${count('未检出中文，待验收')} 个。\n`)
 console.log('- “模板中文行”统计去除 HTML 注释后，包含汉字的模板行数；一行可能包含多个文案，也可能是业务数据或条件表达式。')
 console.log('- “脚本中文字符串行”统计 TypeScript 字符串和模板字符串中包含汉字的行数，不包括普通注释；其中可能是可编辑默认值、协议兼容映射或其他非界面文本。')

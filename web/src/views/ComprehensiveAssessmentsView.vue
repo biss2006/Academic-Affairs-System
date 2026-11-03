@@ -50,9 +50,9 @@ const editingDeclarationId = ref('')
 const appealDialog = ref(false)
 const reviewTarget = ref<any>()
 
-const sourceOptions = [{ value: 1, label: '学业表现' }, { value: 2, label: '体育健康' }, { value: 3, label: '宿舍卫生' }, { value: 4, label: '日常考勤' }, { value: 5, label: '材料申报' }]
-const batchStatusLabels: Record<string | number, string> = { 1: '草稿', 2: '材料采集中', 3: '审核计算', 4: '公示中', 5: '已发布', Draft: '草稿', Collecting: '材料采集中', Reviewing: '审核计算', Publicizing: '公示中', Published: '已发布' }
-const declarationStatusLabels: Record<string | number, string> = { 1: '草稿', 2: '待辅导员初审', 3: '待学院复核', 4: '已通过', 5: '已驳回', 6: '已撤回', Draft: '草稿', Submitted: '待辅导员初审', CounselorApproved: '待学院复核', Approved: '已通过', Rejected: '已驳回', Withdrawn: '已撤回' }
+const sourceOptions = computed(() => [{ value: 1, label: t('assessmentScript.k0') }, { value: 2, label: t('assessmentScript.k1') }, { value: 3, label: t('assessmentScript.k2') }, { value: 4, label: t('assessmentScript.k3') }, { value: 5, label: t('assessmentScript.k4') }])
+const batchStatusLabels = computed<Record<string | number, string>>(() => ({ 1: t('assessmentScript.k5'), 2: t('assessmentScript.k6'), 3: t('assessmentScript.k7'), 4: t('assessmentScript.k8'), 5: t('assessmentScript.k9'), Draft: t('assessmentScript.k5'), Collecting: t('assessmentScript.k6'), Reviewing: t('assessmentScript.k7'), Publicizing: t('assessmentScript.k8'), Published: t('assessmentScript.k9') }))
+const declarationStatusLabels = computed<Record<string | number, string>>(() => ({ 1: t('assessmentScript.k5'), 2: t('assessmentScript.k10'), 3: t('assessmentScript.k11'), 4: t('assessmentScript.k12'), 5: t('assessmentScript.k13'), 6: t('assessmentScript.k14'), Draft: t('assessmentScript.k5'), Submitted: t('assessmentScript.k10'), CounselorApproved: t('assessmentScript.k11'), Approved: t('assessmentScript.k12'), Rejected: t('assessmentScript.k13'), Withdrawn: t('assessmentScript.k14') }))
 const enumCode = (v: any, map: Record<string, number>) => typeof v === 'number' ? v : map[String(v)] ?? 0
 const batchStatus = (v: any) => enumCode(v, { Draft: 1, Collecting: 2, Reviewing: 3, Publicizing: 4, Published: 5 })
 const calculationStatus = (v: any) => enumCode(v, { NotStarted: 0, Queued: 1, Running: 2, Succeeded: 3, Failed: 4 })
@@ -85,8 +85,8 @@ const appealForm = reactive({ batchId: '', resultDetailId: '', reason: '' })
 
 const scheduleType = (v: any) => enumCode(v, { PlanPublish: 1, DataStart: 2, DataEnd: 3, DeclarationOpen: 4, DeclarationClose: 5, CounselorReviewDeadline: 6, CollegeReviewDeadline: 7, OverallFreeze: 8, PublicityStart: 9, PublicityEnd: 10, FinalPublish: 11, Archive: 12 })
 const lockStatus = (v: any) => enumCode(v, { Live: 1, Locking: 2, Locked: 3, Failed: 4 })
-const scheduleLabels: Record<number, string> = { 1: '方案发布', 4: '材料开放', 5: '材料截止', 6: '辅导员初审截止', 7: '学院复核截止', 8: '总体冻结', 9: '公示开始', 10: '公示结束', 11: '正式发布' }
-const formatDate = (value?: string) => value ? new Date(value).toLocaleString(getDisplayLocale(), { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '未设置'
+const scheduleLabels = computed<Record<number, string>>(() => ({ 1: t('assessmentScript.k15'), 4: t('assessmentScript.k16'), 5: t('assessmentScript.k17'), 6: t('assessmentScript.k18'), 7: t('assessmentScript.k19'), 8: t('assessmentScript.k20'), 9: t('assessmentScript.k21'), 10: t('assessmentScript.k22'), 11: t('assessmentScript.k23') }))
+const formatDate = (value?: string) => value ? new Date(value).toLocaleString(getDisplayLocale(), { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : t('assessmentScript.k24')
 const allDimensionsLocked = (batch: any) => Boolean(batch?.dimensionLocks?.length) && batch.dimensionLocks.every((x: any) => lockStatus(x.status) === 3)
 const resultMajors = computed(() => resultFilterOptions.value.majors.filter((x: any) => !resultFilters.collegeId || x.collegeId === resultFilters.collegeId))
 const resultClasses = computed(() => resultFilterOptions.value.classes.filter((x: any) =>
@@ -135,9 +135,9 @@ async function load() {
 }
 async function loadTerms() { if (!canEdit.value) return; await safe(async () => { terms.value = (await http.get('/base-data/terms')).data ?? [] }) }
 async function createScheme() {
-  if (weightTotal.value !== 100) return ElMessage.warning('维度权重合计必须为 100%')
+  if (weightTotal.value !== 100) return ElMessage.warning(t('assessmentScript.k25'))
   saving.value = true
-  await safe(async () => { editingSchemeId.value ? await http.put(`/comprehensive-assessments/schemes/${editingSchemeId.value}`, schemeForm) : await http.post('/comprehensive-assessments/schemes', schemeForm); schemeDialog.value = false; ElMessage.success(editingSchemeId.value ? '测评方案已更新' : '测评方案已保存为草稿'); await load() })
+  await safe(async () => { editingSchemeId.value ? await http.put(`/comprehensive-assessments/schemes/${editingSchemeId.value}`, schemeForm) : await http.post('/comprehensive-assessments/schemes', schemeForm); schemeDialog.value = false; ElMessage.success(editingSchemeId.value ? t('assessmentScript.k26') : t('assessmentScript.k27')); await load() })
   saving.value = false
 }
 function newScheme() { editingSchemeId.value = ''; schemeDialog.value = true }
@@ -148,12 +148,12 @@ function editScheme(row: any) {
 }
 function addDimension() { const index = schemeForm.dimensions.length + 1; schemeForm.dimensions.push({ code: `custom-${index}`, name: '自定义维度', sourceType: 5, weight: 0, maxScore: 100, sortOrder: index, isRequired: false }) }
 function removeDimension(index: number) { const [removed] = schemeForm.dimensions.splice(index, 1); schemeForm.rules = schemeForm.rules.filter((x: any) => x.dimensionCode !== removed.code) }
-function addRule() { const dimension = schemeForm.dimensions.find((x: any) => Number(x.sourceType) === 5); if (!dimension) return ElMessage.warning('请先添加“材料申报”来源的维度'); schemeForm.rules.push({ dimensionCode: dimension.code, category: '新类别', level: '校级', score: 0, categoryCap: 20, sortOrder: schemeForm.rules.length + 1 }) }
-async function publishScheme(row: any) { await safe(async () => { await http.post(`/comprehensive-assessments/schemes/${row.id}/publish`); ElMessage.success('方案已发布并锁定版本'); await load() }) }
-async function deleteScheme(row: any) { try { await ElMessageBox.confirm(`确定删除“${row.name} v${row.version}”草稿？方案中的维度和规则也会一并删除。`, '删除草稿方案', { type: 'warning', confirmButtonText: '删除', confirmButtonClass: 'el-button--danger' }); await http.delete(`/comprehensive-assessments/schemes/${row.id}`); ElMessage.success('草稿方案已删除'); await load() } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) } }
+function addRule() { const dimension = schemeForm.dimensions.find((x: any) => Number(x.sourceType) === 5); if (!dimension) return ElMessage.warning(t('assessmentScript.k28')); schemeForm.rules.push({ dimensionCode: dimension.code, category: '新类别', level: '校级', score: 0, categoryCap: 20, sortOrder: schemeForm.rules.length + 1 }) }
+async function publishScheme(row: any) { await safe(async () => { await http.post(`/comprehensive-assessments/schemes/${row.id}/publish`); ElMessage.success(t('assessmentScript.k29')); await load() }) }
+async function deleteScheme(row: any) { try { await ElMessageBox.confirm(t('assessmentScript.deleteScheme', { name: row.name, version: row.version }), t('assessmentScript.k30'), { type: 'warning', confirmButtonText: t('assessmentScript.k31'), confirmButtonClass: 'el-button--danger' }); await http.delete(`/comprehensive-assessments/schemes/${row.id}`); ElMessage.success(t('assessmentScript.k32')); await load() } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) } }
 async function createBatch() {
   const scheduleNodes = scheduleNodeFields.filter(([, field]) => batchForm[field]).map(([nodeType, field]) => ({ nodeType, scheduledAt: batchForm[field], executionMode: 1 }))
-  if (scheduleNodes.some((x, index) => index && new Date(x.scheduledAt) < new Date(scheduleNodes[index - 1].scheduledAt))) return ElMessage.warning('时间节点应按业务流程先后排列')
+  if (scheduleNodes.some((x, index) => index && new Date(x.scheduledAt) < new Date(scheduleNodes[index - 1].scheduledAt))) return ElMessage.warning(t('assessmentScript.k33'))
   saving.value = true
   await safe(async () => {
     await http.post('/comprehensive-assessments/batches', {
@@ -162,7 +162,7 @@ async function createBatch() {
       liveEstimationEnabled: batchForm.liveEstimationEnabled, scheduleNodes,
       dimensionLocks: (selectedScheme.value?.dimensions ?? []).map((x: any) => ({ dimensionId: x.id, plannedLockAt: batchForm.overallFreezeAt || null })),
     })
-    batchDialog.value = false; ElMessage.success('学期测评计划已建立'); await load()
+    batchDialog.value = false; ElMessage.success(t('assessmentScript.k34')); await load()
   })
   saving.value = false
 }
@@ -176,7 +176,7 @@ const scheduleNodeCompleted = (nodeType: number) => Boolean(scheduleTarget.value
 async function saveSchedule() {
   if (!scheduleTarget.value) return
   const nodes = scheduleNodeFields.filter(([, field]) => scheduleForm[field]).map(([nodeType, field]) => ({ nodeType, scheduledAt: scheduleForm[field], executionMode: 1 }))
-  if (nodes.some((x, index) => index && new Date(x.scheduledAt) < new Date(nodes[index - 1].scheduledAt))) return ElMessage.warning('时间节点应按业务流程先后排列')
+  if (nodes.some((x, index) => index && new Date(x.scheduledAt) < new Date(nodes[index - 1].scheduledAt))) return ElMessage.warning(t('assessmentScript.k33'))
   saving.value = true
   await safe(async () => {
     await http.put(`/comprehensive-assessments/batches/${scheduleTarget.value.id}/schedule`, {
@@ -186,7 +186,7 @@ async function saveSchedule() {
         plannedLockAt: scheduleForm.overallFreezeAt || x.plannedLockAt || null,
       })),
     })
-    scheduleDialog.value = false; ElMessage.success('未来时间节点已更新'); await load()
+    scheduleDialog.value = false; ElMessage.success(t('assessmentScript.k35')); await load()
   })
   saving.value = false
 }
@@ -194,26 +194,26 @@ function newBatch() {
   Object.assign(batchForm, { schemeId: schemes.value.find(x => x.status === 'Published' || x.status === 2)?.id ?? '', name: '', academicYear: '', academicTermId: '', notes: '', liveEstimationEnabled: true, planPublishAt: '', declarationOpenAt: '', declarationCloseAt: '', counselorDeadlineAt: '', collegeDeadlineAt: '', overallFreezeAt: '', publicityStartAt: '', publicityEndAt: '', finalPublishAt: '' })
   batchDialog.value = true
 }
-async function changeStatus(row: any, status: number) { await safe(async () => { await http.post(`/comprehensive-assessments/batches/${row.id}/status`, { status }); ElMessage.success(status === 2 ? '学期方案已发布，实时测算已启动' : '材料采集已结束'); await load() }) }
-async function calculateLive(row: any) { await safe(async () => { await http.post(`/comprehensive-assessments/batches/${row.id}/calculate-live`); ElMessage.success('实时测算任务已进入后台队列'); await load() }) }
-async function calculate(row: any) { await safe(async () => { await http.post(`/comprehensive-assessments/batches/${row.id}/calculate`); ElMessage.success('计算任务已进入后台队列'); await load() }) }
+async function changeStatus(row: any, status: number) { await safe(async () => { await http.post(`/comprehensive-assessments/batches/${row.id}/status`, { status }); ElMessage.success(status === 2 ? t('assessmentScript.k36') : t('assessmentScript.k37')); await load() }) }
+async function calculateLive(row: any) { await safe(async () => { await http.post(`/comprehensive-assessments/batches/${row.id}/calculate-live`); ElMessage.success(t('assessmentScript.k38')); await load() }) }
+async function calculate(row: any) { await safe(async () => { await http.post(`/comprehensive-assessments/batches/${row.id}/calculate`); ElMessage.success(t('assessmentScript.k39')); await load() }) }
 async function lockDimension(row: any, dimension: any) {
   try {
-    await ElMessageBox.confirm(`锁定“${dimension.dimensionName}”后，正式评定将使用当前测算快照，不再随源数据变化。`, '锁定维度成绩', { type: 'warning', confirmButtonText: '确认锁定' })
+    await ElMessageBox.confirm(t('assessmentScript.lock', { name: dimension.dimensionName }), t('assessmentScript.k40'), { type: 'warning', confirmButtonText: t('assessmentScript.k41') })
     await http.post(`/comprehensive-assessments/batches/${row.id}/dimensions/${dimension.comprehensiveAssessmentDimensionId}/lock`, {})
-    ElMessage.success(`${dimension.dimensionName}已锁定`); await load()
+    ElMessage.success(t('assessmentScript.locked', { name: dimension.dimensionName })); await load()
   } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) }
 }
 async function unlockDimension(row: any, dimension: any) {
   try {
-    const { value } = await ElMessageBox.prompt('解锁会使正式结果失效，并重新进入实时测算。请填写原因。', `解锁${dimension.dimensionName}`, { inputType: 'textarea', inputValidator: v => Boolean(v?.trim()) || '必须填写解锁原因' })
+    const { value } = await ElMessageBox.prompt(t('assessmentScript.k42'), t('assessmentScript.unlock', { name: dimension.dimensionName }), { inputType: 'textarea', inputValidator: v => Boolean(v?.trim()) || t('assessmentScript.k43') })
     await http.post(`/comprehensive-assessments/batches/${row.id}/dimensions/${dimension.comprehensiveAssessmentDimensionId}/unlock`, { reason: value })
-    ElMessage.success(`${dimension.dimensionName}已解锁`); await load()
+    ElMessage.success(t('assessmentScript.unlocked', { name: dimension.dimensionName })); await load()
   } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) }
 }
-async function publicize(row: any) { await safe(async () => { await http.post(`/comprehensive-assessments/batches/${row.id}/publicize`, { note: '综合测评结果公示' }); ElMessage.success('结果已进入公示期'); await load() }) }
+async function publicize(row: any) { await safe(async () => { await http.post(`/comprehensive-assessments/batches/${row.id}/publicize`, { note: '综合测评结果公示' }); ElMessage.success(t('assessmentScript.k44')); await load() }) }
 async function publish(row: any) {
-  try { await ElMessageBox.confirm('正式发布后学生可查看最终结果，确认所有申诉均已处理？', '正式发布', { type: 'warning' }); await http.post(`/comprehensive-assessments/batches/${row.id}/publish`, { note: '综合测评正式结果', force: false }); ElMessage.success('综合测评结果已发布'); await load() } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) }
+  try { await ElMessageBox.confirm(t('assessmentScript.k45'), t('assessmentScript.k23'), { type: 'warning' }); await http.post(`/comprehensive-assessments/batches/${row.id}/publish`, { note: '综合测评正式结果', force: false }); ElMessage.success(t('assessmentScript.k46')); await load() } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) }
 }
 async function loadResultPage(row: any, page: number, mode: 'live' | 'final') {
   await safe(async () => {
@@ -247,9 +247,9 @@ async function exportResults() {
   if (!selectedBatch.value) return
   await safe(async () => {
     const path = resultMode.value === 'live' ? 'live-results/export.xlsx' : 'export.xlsx'
-    const suffix = resultMode.value === 'live' ? '综合测评实时预估' : '综合测评正式结果'
+    const suffix = resultMode.value === 'live' ? t('assessmentScript.k47') : t('assessmentScript.k48')
     await downloadApiFile(`/comprehensive-assessments/batches/${selectedBatch.value.id}/${path}`, `${selectedBatch.value.name}-${suffix}.xlsx`, { params: resultRequestParams() })
-    ElMessage.success('已导出当前筛选范围的全部记录')
+    ElMessage.success(t('assessmentScript.k49'))
   })
 }
 function openDeclaration(row?: any) {
@@ -268,39 +268,39 @@ function openDeclaration(row?: any) {
   declarationDialog.value = true
 }
 async function createDeclaration() {
-  if (!declarationForm.evidenceDescription.trim() && !declarationForm.evidenceUrl.trim()) return ElMessage.warning('证明说明和证明链接至少填写一项')
+  if (!declarationForm.evidenceDescription.trim() && !declarationForm.evidenceUrl.trim()) return ElMessage.warning(t('assessmentScript.k50'))
   saving.value = true
   await safe(async () => {
     if (editingDeclarationId.value) await http.put(`/comprehensive-assessments/declarations/${editingDeclarationId.value}`, declarationForm)
     else await http.post('/comprehensive-assessments/declarations', declarationForm)
     declarationDialog.value = false
-    ElMessage.success(editingDeclarationId.value ? '材料草稿已更新' : '材料草稿已保存')
+    ElMessage.success(editingDeclarationId.value ? t('assessmentScript.k51') : t('assessmentScript.k52'))
     await load()
   })
   saving.value = false
 }
-async function submitDeclaration(row: any) { await safe(async () => { await http.post(`/comprehensive-assessments/declarations/${row.id}/submit`); ElMessage.success('材料已提交审核'); await load() }) }
-async function withdrawDeclaration(row: any) { try { await ElMessageBox.confirm('撤回后该材料不会进入审核，本次记录仍会保留。', '撤回材料', { type: 'warning' }); await http.post(`/comprehensive-assessments/declarations/${row.id}/withdraw`); ElMessage.success('材料已撤回'); await load() } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) } }
-async function deleteDeclaration(row: any) { try { await ElMessageBox.confirm('确定删除这份草稿？删除后无法恢复。', '删除草稿', { type: 'warning' }); await http.delete(`/comprehensive-assessments/declarations/${row.id}`); ElMessage.success('草稿已删除'); await load() } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) } }
+async function submitDeclaration(row: any) { await safe(async () => { await http.post(`/comprehensive-assessments/declarations/${row.id}/submit`); ElMessage.success(t('assessmentScript.k53')); await load() }) }
+async function withdrawDeclaration(row: any) { try { await ElMessageBox.confirm(t('assessmentScript.k54'), t('assessmentScript.k55'), { type: 'warning' }); await http.post(`/comprehensive-assessments/declarations/${row.id}/withdraw`); ElMessage.success(t('assessmentScript.k56')); await load() } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) } }
+async function deleteDeclaration(row: any) { try { await ElMessageBox.confirm(t('assessmentScript.k57'), t('assessmentScript.k58'), { type: 'warning' }); await http.delete(`/comprehensive-assessments/declarations/${row.id}`); ElMessage.success(t('assessmentScript.k59')); await load() } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) } }
 async function review(row: any, approved: boolean) {
   reviewTarget.value = row
   try {
     let approvedScore = row.claimedScore
     if (approved && declarationStatus(row.status) === 3) {
-      const scoreResult = await ElMessageBox.prompt(`规则申报 ${row.claimedScore} 分，可在 ±${row.dimensionMaxScore} 分范围内核定。`, '核定分值', {
+      const scoreResult = await ElMessageBox.prompt(t('assessmentScript.scorePrompt', { score: row.claimedScore, maximum: row.dimensionMaxScore }), t('assessmentScript.k60'), {
         inputType: 'number', inputValue: String(row.claimedScore),
-        inputValidator: value => Number.isFinite(Number(value)) && Math.abs(Number(value)) <= Number(row.dimensionMaxScore) || `分值必须在 ±${row.dimensionMaxScore} 分范围内`,
+        inputValidator: value => Number.isFinite(Number(value)) && Math.abs(Number(value)) <= Number(row.dimensionMaxScore) || t('assessmentScript.scoreValidation', { maximum: row.dimensionMaxScore }),
       })
       approvedScore = Number(scoreResult.value)
     }
-    const { value } = await ElMessageBox.prompt(approved ? '可填写审核意见；学院复核时可在意见中说明调分依据。' : '请填写驳回原因', approved ? '审核通过' : '驳回材料', { inputType: 'textarea', inputValidator: v => approved || Boolean(v?.trim()) || '驳回时必须填写原因' })
+    const { value } = await ElMessageBox.prompt(approved ? t('assessmentScript.k61') : t('assessmentScript.k62'), approved ? t('assessmentScript.k63') : t('assessmentScript.k64'), { inputType: 'textarea', inputValidator: v => approved || Boolean(v?.trim()) || t('assessmentScript.k65') })
     await http.post(`/comprehensive-assessments/declarations/${row.id}/review`, { approved, approvedScore: approved ? approvedScore : null, comment: value })
-    ElMessage.success('审核结果已保存'); await load()
+    ElMessage.success(t('assessmentScript.k66')); await load()
   } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) }
 }
 function openAppeal(result: any, detail?: any) { Object.assign(appealForm, { batchId: result.batchId, resultDetailId: detail?.id ?? '', reason: '' }); appealDialog.value = true }
-async function submitAppeal() { saving.value = true; await safe(async () => { await http.post('/comprehensive-assessments/appeals', { ...appealForm, resultDetailId: appealForm.resultDetailId || null }); appealDialog.value = false; ElMessage.success('申诉已提交'); await load() }); saving.value = false }
-async function reviewAppeal(row: any, approved: boolean) { try { const { value } = await ElMessageBox.prompt(approved ? '支持后必须修正源数据，重新计算并再次公示。请填写处理依据。' : '请填写驳回依据。', approved ? '支持申诉' : '驳回申诉', { inputType: 'textarea', inputValidator: v => Boolean(v?.trim()) || '必须填写处理意见' }); await http.post(`/comprehensive-assessments/appeals/${row.id}/review`, { approved, comment: value }); ElMessage.success(approved ? '已支持申诉，请修正数据并重新计算' : '申诉已驳回'); await load() } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) } }
+async function submitAppeal() { saving.value = true; await safe(async () => { await http.post('/comprehensive-assessments/appeals', { ...appealForm, resultDetailId: appealForm.resultDetailId || null }); appealDialog.value = false; ElMessage.success(t('assessmentScript.k67')); await load() }); saving.value = false }
+async function reviewAppeal(row: any, approved: boolean) { try { const { value } = await ElMessageBox.prompt(approved ? t('assessmentScript.k68') : t('assessmentScript.k69'), approved ? t('assessmentScript.k70') : t('assessmentScript.k71'), { inputType: 'textarea', inputValidator: v => Boolean(v?.trim()) || t('assessmentScript.k72') }); await http.post(`/comprehensive-assessments/appeals/${row.id}/review`, { approved, comment: value }); ElMessage.success(approved ? t('assessmentScript.k73') : t('assessmentScript.k74')); await load() } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) } }
 
 onMounted(async () => { await Promise.all([load(), loadTerms()]) })
 </script>

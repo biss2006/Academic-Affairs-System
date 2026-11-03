@@ -66,16 +66,16 @@ const planForm = reactive<Record<string, any>>({})
 const sessionForm = reactive<Record<string, any>>({})
 const taskFilter = reactive({ keyword: '', collegeId: '', courseNature: '' })
 const sessionFilter = reactive({ keyword: '', allocation: '' })
-const statusLabels: Record<string, string> = {
-  Draft: '草稿', Published: '已发布', Archived: '已归档',
-}
-const courseNatureLabels: Record<string, string> = {
-  GeneralRequired: '公共必修',
-  GeneralElective: '公共选修',
-  MajorRequired: '专业必修',
-  MajorElective: '专业选修',
-  Practice: '实践教学',
-}
+const statusLabels = computed<Record<string, string>>(() => ({
+  Draft: t('examsScript.k0'), Published: t('examsScript.k1'), Archived: t('examsScript.k2'),
+}))
+const courseNatureLabels = computed<Record<string, string>>(() => ({
+  GeneralRequired: t('examsScript.k3'),
+  GeneralElective: t('examsScript.k4'),
+  MajorRequired: t('examsScript.k5'),
+  MajorElective: t('examsScript.k6'),
+  Practice: t('examsScript.k7'),
+}))
 const taskColleges = computed(() => {
   const values = new Map<string, string>()
   tasks.value.forEach((task: any) => values.set(task.collegeId, task.collegeName))
@@ -125,7 +125,7 @@ function periodLabel(session: any) {
   const startSlot = timeSlots.value.find((s: any) => s.periodNumber === session.startPeriod)
   const endSlot = timeSlots.value.find((s: any) => s.periodNumber === end)
   const timeRange = startSlot && endSlot ? `${startSlot.startsAt}—${endSlot.endsAt}` : ''
-  return `第 ${session.startPeriod}-${end} 节${timeRange ? ' · ' + timeRange : ''}`
+  return t('examsScript.periodRange', { start: session.startPeriod, end, time: timeRange ? ' · ' + timeRange : '' })
 }
 
 async function load() {
@@ -244,9 +244,9 @@ async function openSession(existing?: any) {
   if (existing && sessionRooms(existing).length > 0) {
     try {
       await ElMessageBox.confirm(
-        '修改该教学班的课程或考试时间会清除相关混排考场和座位，需要重新执行考场编排。',
-        '修改混排场次',
-        { type: 'warning', confirmButtonText: '继续修改' },
+        t('examsScript.k8'),
+        t('examsScript.k9'),
+        { type: 'warning', confirmButtonText: t('examsScript.k10') },
       )
     } catch {
       return
@@ -270,7 +270,7 @@ async function openSession(existing?: any) {
   })
   if (existing?.invigilatorIds?.length) {
     const selected = existing.invigilatorIds.map((id: string, index: number) => ({
-      id, teacherNumber: '', name: existing.invigilatorNames?.[index] ?? '已选教师',
+      id, teacherNumber: '', name: existing.invigilatorNames?.[index] ?? t('examsScript.k11'),
     }))
     teachers.value = [...selected, ...teachers.value.filter((item: any) => !existing.invigilatorIds.includes(item.id))]
   }
@@ -301,7 +301,7 @@ async function saveSession() {
       await http.put(`/exams/plans/${selected.value.id}/sessions/${editingSession.value.id}`, payload)
     } else {
       if (selectedTaskIds.value.length === 0) {
-        ElMessage.warning('请至少选择一个教学班')
+        ElMessage.warning(t('examsScript.k12'))
         return
       }
       const res = await http.post(`/exams/plans/${selected.value.id}/sessions/batch`, {
@@ -314,7 +314,7 @@ async function saveSession() {
         requiredInvigilatorCount: payload.requiredInvigilatorCount,
         notes: payload.notes,
       })
-      ElMessage.success(`已批量创建 ${res.data.createdCount} 个考试场次`)
+      ElMessage.success(t('examsScript.createdExams', { count: res.data.createdCount }))
     }
     sessionDialog.value = false
     editingSession.value = null
@@ -323,7 +323,7 @@ async function saveSession() {
 }
 async function removeSession(row: any) {
   try {
-    await ElMessageBox.confirm(`移除"${row.courseName}"考试场次？`, '移除场次', { type: 'warning' })
+    await ElMessageBox.confirm(t('examsScript.removeExam', { name: row.courseName }), t('examsScript.k13'), { type: 'warning' })
     await http.delete(`/exams/plans/${selected.value.id}/sessions/${row.id}`)
     selectedSessionIds.value = selectedSessionIds.value.filter(id => id !== row.id)
     await reloadSelectedPlan()
@@ -335,16 +335,16 @@ async function removeSelectedSessions() {
   if (!selected.value || selectedSessionIds.value.length === 0) return
   const count = selectedSessionIds.value.length
   if (count > 100) {
-    ElMessage.warning('一次最多移除100个考试场次，请分批选择')
+    ElMessage.warning(t('examsScript.k14'))
     return
   }
   try {
     await ElMessageBox.confirm(
-      `确定从当前考试计划移除已选的 ${count} 个考试场次吗？`,
-      '批量移除考试场次',
+      t('examsScript.removeCount', { count }),
+      t('examsScript.k15'),
       {
         type: 'warning',
-        confirmButtonText: '确认移除',
+        confirmButtonText: t('examsScript.k16'),
       },
     )
     removeLoading.value = true
@@ -352,7 +352,7 @@ async function removeSelectedSessions() {
       `/exams/plans/${selected.value.id}/sessions/batch-remove`,
       { sessionIds: selectedSessionIds.value },
     )
-    ElMessage.success(`已移除 ${res.data.removedCount} 个考试场次`)
+    ElMessage.success(t('examsScript.removed', { count: res.data.removedCount }))
     selectedSessionIds.value = []
     await reloadSelectedPlan()
   } catch (error: any) {
@@ -373,7 +373,7 @@ function clearFilteredTasks() {
 }
 function toggleTaskSelection(id: string, checked: boolean) {
   if (checked && selectedTaskIds.value.length >= 100) {
-    ElMessage.warning('一次最多选择100个教学班')
+    ElMessage.warning(t('examsScript.k17'))
     return
   }
   selectedTaskIds.value = checked
@@ -386,7 +386,7 @@ function selectFilteredSessions() {
     ...filteredSessions.value.map((session: any) => session.id),
   ]))
   if (selectedIds.length > 100) {
-    ElMessage.warning('一次最多选择100个考试场次')
+    ElMessage.warning(t('examsScript.k18'))
   }
   selectedSessionIds.value = selectedIds.slice(0, 100)
 }
@@ -401,16 +401,16 @@ function toggleSessionSelection(id: string, checked: boolean) {
 async function autoArrange(mode: 'rooms' | 'invigilators' | 'all') {
   try {
     const target = selectedSessionIds.value.length
-      ? `所选 ${selectedSessionIds.value.length} 个场次`
-      : '当前计划全部场次'
-    const action = mode === 'rooms' ? '分配考场'
-      : mode === 'invigilators' ? '分配监考教师' : '分配考场和监考教师'
+      ? t('examsScript.selected', { count: selectedSessionIds.value.length })
+      : t('examsScript.k19')
+    const action = mode === 'rooms' ? t('examsScript.k20')
+      : mode === 'invigilators' ? t('examsScript.k21') : t('examsScript.k22')
     const arrangementNotice = mode === 'invigilators'
-      ? '已有考场和座位不会改变。'
-      : '系统会按同一课程、同一时间生成完整混排组，并重建相关考场和座位。'
+      ? t('examsScript.k23')
+      : t('examsScript.k24')
     await ElMessageBox.confirm(
-      `系统将为${target}${action}。${arrangementNotice}`,
-      `一键${action}`, { type: 'info', confirmButtonText: '开始分配' })
+      t('examsScript.assignExam', { target, action, notice: arrangementNotice }),
+      t('examsScript.assignTitle', { action }), { type: 'info', confirmButtonText: t('examsScript.k25') })
     arrangeLoading.value = true
     const res = await http.post(`/exams/plans/${selected.value.id}/auto-arrange`, {
       sessionIds: selectedSessionIds.value,
@@ -421,7 +421,7 @@ async function autoArrange(mode: 'rooms' | 'invigilators' | 'all') {
       id: res.data.jobId,
       planId: selected.value.id,
       status: res.data.status,
-      currentStep: '等待后台编排',
+      currentStep: t('examsScript.k26'),
     }
     ElMessage.success(res.data.message)
     scheduleArrangementPoll(true)
@@ -469,9 +469,9 @@ async function pollArrangementJob(notifyTerminal: boolean) {
     if (job.status === 'Succeeded') {
       selectedSessionIds.value = []
       await reloadSelectedPlan()
-      if (notifyTerminal) ElMessage.success(job.resultMessage || '考试编排完成')
+      if (notifyTerminal) ElMessage.success(job.resultMessage || t('examsScript.k27'))
     } else if (notifyTerminal) {
-      ElMessage.error(job.errorMessage || '考试编排失败')
+      ElMessage.error(job.errorMessage || t('examsScript.k28'))
     }
   } catch {
     if (selected.value?.id === planId &&
@@ -488,8 +488,8 @@ function stopArrangementPolling() {
 }
 async function publishPlan() {
   try {
-    await ElMessageBox.confirm('发布后考试时间、考场与监考安排将锁定。', '发布考试计划', {
-      type: 'warning', confirmButtonText: '确认发布',
+    await ElMessageBox.confirm(t('examsScript.k29'), t('examsScript.k30'), {
+      type: 'warning', confirmButtonText: t('examsScript.k31'),
     })
     await http.post(`/exams/plans/${selected.value.id}/publish`)
     await load()
@@ -501,16 +501,16 @@ async function deleteDraftPlan() {
   if (!selected.value || selected.value.status !== 'Draft') return
   try {
     await ElMessageBox.confirm(
-      `确定删除草稿考试计划“${selected.value.name}”吗？计划内 ${planSessionTotal.value} 个考试场次也会一并删除，此操作无法撤销。`,
-      '删除考试计划',
+      t('examsScript.deletePlan', { name: selected.value.name, count: planSessionTotal.value }),
+      t('examsScript.k32'),
       {
         type: 'warning',
-        confirmButtonText: '删除草稿',
+        confirmButtonText: t('examsScript.k33'),
       },
     )
     deletePlanLoading.value = true
     await http.delete(`/exams/plans/${selected.value.id}`)
-    ElMessage.success('草稿考试计划已删除')
+    ElMessage.success(t('examsScript.k34'))
     selected.value = null
     selectedSessionIds.value = []
     await load()
@@ -549,7 +549,7 @@ async function exportSignInSheets() {
       id: res.data.jobId,
       planId: selected.value.id,
       status: res.data.status,
-      currentStep: '等待后台生成',
+      currentStep: t('examsScript.k35'),
     }
     exportDialog.value = false
     ElMessage.success(res.data.message)
@@ -583,11 +583,11 @@ async function pollExportJob(notifyTerminal: boolean) {
     if (job.status === 'Succeeded') {
       await downloadApiFile(
         `/exams/sign-in-exports/${jobId}/download`,
-        job.fileName || `考场签名单.xlsx`,
+        job.fileName || t('examsScript.signFile'),
       )
-      if (notifyTerminal) ElMessage.success('考场签名单已导出')
+      if (notifyTerminal) ElMessage.success(t('examsScript.k36'))
     } else if (notifyTerminal) {
-      ElMessage.error(job.errorMessage || '考场签名单导出失败')
+      ElMessage.error(job.errorMessage || t('examsScript.k37'))
     }
   } catch {
     if (selected.value?.id === planId && exportJob.value?.id === jobId) {
@@ -609,13 +609,13 @@ async function showRoster(row: any) {
 }
 function periodOptions() {
   const max = timeSlots.value.length > 0 ? timeSlots.value[timeSlots.value.length - 1].periodNumber : 12
-  return Array.from({ length: max }, (_, i) => ({ value: i + 1, label: `第 ${i + 1} 节` }))
+  return Array.from({ length: max }, (_, i) => ({ value: i + 1, label: t('examsScript.period', { number: i + 1 }) }))
 }
 function periodCountOptions() {
-  return [1, 2, 3, 4].map(n => ({ value: n, label: `${n} 小节` }))
+  return [1, 2, 3, 4].map(n => ({ value: n, label: t('examsScript.subperiod', { number: n }) }))
 }
 function classroomLabel(room: any) {
-  return `${room.name} · ${room.capacity}座 · ${room.buildingName}`
+  return t('examsScript.room', { name: room.name, capacity: room.capacity, building: room.buildingName })
 }
 function filteredRooms() {
   if (!sessionForm.requiredBuildingIds || sessionForm.requiredBuildingIds.length === 0) return rooms.value

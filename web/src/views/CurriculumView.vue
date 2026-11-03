@@ -50,15 +50,15 @@ const courseGroupForm = reactive<Record<string, any>>({})
 const courseGroupCourseForm = reactive<Record<string, any>>({})
 const courseGroupImportForm = reactive<Record<string, any>>({})
 
-const statusLabels: Record<string, string> = {
-  Draft: '草稿',
-  Published: '已发布',
-  Archived: '已归档',
-}
-const courseTypeLabels: Record<string, string> = {
-  Required: '指定必修',
-  Elective: '组内选修',
-}
+const statusLabels = computed<Record<string, string>>(() => ({
+  Draft: t('curriculumScript.k0'),
+  Published: t('curriculumScript.k1'),
+  Archived: t('curriculumScript.k2'),
+}))
+const courseTypeLabels = computed<Record<string, string>>(() => ({
+  Required: t('curriculumScript.k3'),
+  Elective: t('curriculumScript.k4'),
+}))
 const isCollegeAdmin = computed(() => auth.user?.roles.includes('CollegeAdmin') ?? false)
 const canManageCourseGroups = computed(() =>
   auth.user?.roles.some((role) => role === 'SuperAdmin' || role === 'AcademicAdmin') ?? false,
@@ -77,8 +77,8 @@ const availableGrades = computed(() =>
 )
 const maintenanceScope = computed(() =>
   isCollegeAdmin.value
-    ? colleges.value[0]?.name ?? '所属学院'
-    : '全校各学院',
+    ? colleges.value[0]?.name ?? t('curriculumScript.k5')
+    : t('curriculumScript.k6'),
 )
 const isDraft = computed(() => selected.value?.status === 'Draft')
 const isPublished = computed(() => selected.value?.status === 'Published')
@@ -210,7 +210,7 @@ function openCourseGroup(id?: string) {
 
 async function saveCourseGroup() {
   if (!courseGroupForm.code?.trim() || !courseGroupForm.name?.trim()) {
-    ElMessage.warning('请填写课程组编码和名称。')
+    ElMessage.warning(t('curriculumScript.k7'))
     return
   }
   try {
@@ -222,14 +222,14 @@ async function saveCourseGroup() {
     }
     await loadCourseGroups()
     openCourseGroup(activeCourseGroupId.value)
-    ElMessage.success('课程组已保存')
+    ElMessage.success(t('curriculumScript.k8'))
   } catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
 
 async function deleteCourseGroup() {
   if (!activeCourseGroup.value) return
   try {
-    await ElMessageBox.confirm(`确定删除课程组“${activeCourseGroup.value.name}”吗？`, '删除课程组', { type: 'warning' })
+    await ElMessageBox.confirm(t('curriculumScript.deleteGroup', { name: activeCourseGroup.value.name }), t('curriculumScript.k9'), { type: 'warning' })
     await http.delete(`/course-groups/${activeCourseGroupId.value}`)
     await loadCourseGroups()
     openCourseGroup()
@@ -253,7 +253,7 @@ async function updateCourseGroupCourseSemester(course: any) {
       `/course-groups/${activeCourseGroupId.value}/courses/${course.courseId}`,
       { recommendedSemester: course.recommendedSemester },
     )
-    ElMessage.success('建议学期已更新')
+    ElMessage.success(t('curriculumScript.k10'))
   } catch (error) {
     await loadCourseGroups()
     openCourseGroup(activeCourseGroupId.value)
@@ -279,15 +279,15 @@ function openCourseGroupImport(moduleId: string) {
 
 async function importCourseGroup() {
   if (!courseGroupImportForm.courseGroupId) {
-    ElMessage.warning('请选择课程组。')
+    ElMessage.warning(t('curriculumScript.k11'))
     return
   }
-  if (!await confirmPublishedChange('课程组导入')) return
+  if (!await confirmPublishedChange(t('curriculumScript.k12'))) return
   try {
     await http.post(`/curriculum-plans/${selected.value.id}/modules/${activeModuleId.value}/course-groups/${courseGroupImportForm.courseGroupId}`, courseGroupImportForm)
     courseGroupImportDialog.value = false
     await loadDetail(selected.value.id)
-    ElMessage.success('课程组已按组内课程的建议学期导入。')
+    ElMessage.success(t('curriculumScript.k13'))
   } catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
 
@@ -330,12 +330,12 @@ async function confirmPublishedChange(action: string) {
   if (!isPublished.value) return true
   try {
     await ElMessageBox.confirm(
-      `${action}保存后会立即影响学生端培养方案展示及毕业审核依据。确定继续吗？`,
-      '修改已发布方案',
+      t('curriculumScript.publishedChange', { action }),
+      t('curriculumScript.k14'),
       {
         type: 'warning',
-        confirmButtonText: '确认修改',
-        cancelButtonText: '取消',
+        confirmButtonText: t('curriculumScript.k15'),
+        cancelButtonText: t('curriculumScript.k16'),
       },
     )
     return true
@@ -346,17 +346,17 @@ async function confirmPublishedChange(action: string) {
 
 async function savePlan() {
   if (!planForm.majorId || !planForm.name?.trim() || !planForm.version?.trim()) {
-    ElMessage.warning('请填写专业、方案名称和版本号。')
+    ElMessage.warning(t('curriculumScript.k17'))
     return
   }
-  if (editingPlanId.value && !await confirmPublishedChange('方案信息')) return
+  if (editingPlanId.value && !await confirmPublishedChange(t('curriculumScript.k18'))) return
   try {
     if (editingPlanId.value) {
       await http.put(`/curriculum-plans/${editingPlanId.value}`, planForm)
     } else {
       await http.post('/curriculum-plans', planForm)
     }
-    ElMessage.success(editingPlanId.value ? '方案信息已更新' : '培养方案草稿已创建')
+    ElMessage.success(editingPlanId.value ? t('curriculumScript.k19') : t('curriculumScript.k20'))
     planDialog.value = false
     await loadPlans(false)
   } catch (error) {
@@ -376,7 +376,7 @@ function openClone() {
 async function clonePlan() {
   try {
     await http.post(`/curriculum-plans/${selected.value.id}/clone`, cloneForm)
-    ElMessage.success('已复制为新的草稿版本')
+    ElMessage.success(t('curriculumScript.k21'))
     cloneDialog.value = false
     await loadPlans(false)
   } catch (error) {
@@ -387,12 +387,12 @@ async function clonePlan() {
 async function publishPlan() {
   try {
     await ElMessageBox.confirm(
-      '发布后该版本将成为学生端展示和毕业审核依据，并自动归档同专业、同年级的旧发布版本。已发布方案仍可调整课程内容，但适用专业、年级和版本号不可更改。确定发布吗？',
-      '发布培养方案',
-      { type: 'warning', confirmButtonText: '确认发布', cancelButtonText: '取消' },
+      t('curriculumScript.k22'),
+      t('curriculumScript.k23'),
+      { type: 'warning', confirmButtonText: t('curriculumScript.k24'), cancelButtonText: t('curriculumScript.k16') },
     )
     await http.post(`/curriculum-plans/${selected.value.id}/publish`)
-    ElMessage.success('培养方案已发布')
+    ElMessage.success(t('curriculumScript.publishedSuccess'))
     await loadPlans()
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
@@ -401,13 +401,13 @@ async function publishPlan() {
 
 async function deletePlan() {
   try {
-    await ElMessageBox.confirm('确定删除这份草稿及其全部课程配置吗？', '删除草稿', {
+    await ElMessageBox.confirm(t('curriculumScript.k25'), t('curriculumScript.k26'), {
       type: 'warning',
-      confirmButtonText: '删除',
-      cancelButtonText: '取消',
+      confirmButtonText: t('curriculumScript.k27'),
+      cancelButtonText: t('curriculumScript.k16'),
     })
     await http.delete(`/curriculum-plans/${selected.value.id}`)
-    ElMessage.success('草稿已删除')
+    ElMessage.success(t('curriculumScript.k28'))
     await loadPlans(false)
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
@@ -427,10 +427,10 @@ function openModule(module?: any) {
 
 async function saveModule() {
   if (!moduleForm.code?.trim() || !moduleForm.name?.trim()) {
-    ElMessage.warning('请填写模块编码和名称。')
+    ElMessage.warning(t('curriculumScript.k29'))
     return
   }
-  if (!await confirmPublishedChange('课程模块')) return
+  if (!await confirmPublishedChange(t('curriculumScript.k30'))) return
   try {
     const base = `/curriculum-plans/${selected.value.id}/modules`
     if (editingModuleId.value) await http.put(`${base}/${editingModuleId.value}`, moduleForm)
@@ -445,9 +445,9 @@ async function saveModule() {
 async function deleteModule(module: any) {
   try {
     const impact = isPublished.value
-      ? '删除后会立即影响学生端展示及毕业审核。'
+      ? t('curriculumScript.k31')
       : ''
-    await ElMessageBox.confirm(`删除“${module.name}”及其中课程？${impact}`, '删除课程模块', {
+    await ElMessageBox.confirm(t('curriculumScript.deleteModule', { name: module.name, impact }), t('curriculumScript.k32'), {
       type: 'warning',
     })
     await http.delete(`/curriculum-plans/${selected.value.id}/modules/${module.id}`)
@@ -471,10 +471,10 @@ function openCourse(moduleId: string, item?: any) {
 
 async function saveCourse() {
   if (!courseForm.courseId) {
-    ElMessage.warning('请选择课程。')
+    ElMessage.warning(t('curriculumScript.k33'))
     return
   }
-  if (!await confirmPublishedChange('方案课程')) return
+  if (!await confirmPublishedChange(t('curriculumScript.k34'))) return
   try {
     const base = `/curriculum-plans/${selected.value.id}/modules/${activeModuleId.value}/courses`
     if (editingCourseId.value) await http.put(`${base}/${editingCourseId.value}`, courseForm)
@@ -489,9 +489,9 @@ async function saveCourse() {
 async function deleteCourse(moduleId: string, item: any) {
   try {
     const impact = isPublished.value
-      ? '移除后会立即影响学生端展示及毕业审核。'
+      ? t('curriculumScript.k35')
       : ''
-    await ElMessageBox.confirm(`从方案中移除“${item.courseName}”？${impact}`, '移除课程', {
+    await ElMessageBox.confirm(t('curriculumScript.removeCourse', { name: item.courseName, impact }), t('curriculumScript.k36'), {
       type: 'warning',
     })
     await http.delete(

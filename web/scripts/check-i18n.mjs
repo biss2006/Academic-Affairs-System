@@ -16,7 +16,7 @@ const missing = [...reference].filter((key) => !candidate.has(key))
 const extra = [...candidate].filter((key) => !reference.has(key))
 
 // Fully migrated pages must not silently reintroduce hardcoded Chinese UI copy.
-const completedViews = ['CoursesView.vue', 'OtherExamsView.vue', 'BaseDataView.vue', 'OfficialDocumentsView.vue', 'CampusRegistrationsView.vue', 'ClassroomReservationsView.vue', 'CourseAdjustmentsView.vue', 'UsersView.vue', 'OperationsConsoleView.vue', 'PhysicalFitnessView.vue', 'TeacherAttendanceView.vue', 'TimetableView.vue', 'GradeAnalyticsView.vue']
+const completedViews = ['CoursesView.vue', 'OtherExamsView.vue', 'BaseDataView.vue', 'OfficialDocumentsView.vue', 'CampusRegistrationsView.vue', 'ClassroomReservationsView.vue', 'CourseAdjustmentsView.vue', 'UsersView.vue', 'OperationsConsoleView.vue', 'PhysicalFitnessView.vue', 'TeacherAttendanceView.vue', 'TimetableView.vue', 'GradeAnalyticsView.vue', 'CourseSelectionView.vue', 'ExamsView.vue', 'ExperimentsView.vue', 'MakeupExamsView.vue', 'TeachingTasksView.vue']
 const hardcoded = completedViews.filter((name) => {
   const file = fileURLToPath(new URL(`../src/views/${name}`, import.meta.url))
   let source = readFileSync(file, 'utf8')
@@ -38,7 +38,7 @@ const viewsDirectory = new URL('../src/views/', import.meta.url)
 const missingBatchReferences = []
 for (const name of readdirSync(viewsDirectory).filter((file) => file.endsWith('.vue'))) {
   const source = readFileSync(new URL(name, viewsDirectory), 'utf8')
-  for (const match of source.matchAll(/t\(['"]((?:batchBusiness|workflowBatch|timetableTemplate|teacherAttendanceTemplate|gradesTemplate|examsTemplate|curriculumTemplate|fitnessTemplate|selectionTemplate|teachingTaskTemplate|assessmentTemplate|dormTemplate|dormTemplateCounts|experimentsTemplate|experimentsDynamic|schedulesTemplate|schedulesDynamic|physicalFitnessScript|teacherAttendanceScript|timetableScript|dormScript|gradeAnalyticsScript)\.[^'"]+)['"]/g)) {
+  for (const match of source.matchAll(/t\(['"]((?:batchBusiness|workflowBatch|timetableTemplate|teacherAttendanceTemplate|gradesTemplate|examsTemplate|curriculumTemplate|fitnessTemplate|selectionTemplate|teachingTaskTemplate|assessmentTemplate|dormTemplate|dormTemplateCounts|experimentsTemplate|experimentsDynamic|schedulesTemplate|schedulesDynamic|physicalFitnessScript|teacherAttendanceScript|timetableScript|dormScript|gradeAnalyticsScript|examsScript|experimentGradesScript|curriculumScript|teachingTasksScript|courseSelectionScript|experimentsScript|gradesScript|schedulesScript|assessmentScript)\.[^'"]+)['"]/g)) {
     if (!reference.has(match[1])) missingBatchReferences.push(`${name}: ${match[1]}`)
   }
 }

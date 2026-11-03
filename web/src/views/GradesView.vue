@@ -95,37 +95,37 @@ const targetSheetId = computed(() => {
 
 const presetItems = ['实验', '实习', '课程设计', '作业', '课堂表现', '期中']
 
-const statusLabels: Record<string, string> = {
-  Draft: '录入中',
-  Submitted: '待审核',
-  Approved: '审核通过',
-  Published: '已发布',
-  Returned: '已退回',
-}
-const statusMeta: Record<string, { icon: string; description: string }> = {
-  Draft: { icon: '📝', description: '教师正在录入成绩' },
-  Submitted: { icon: '📤', description: '已提交，等待开课学院审核' },
-  Approved: { icon: '✅', description: '学院审核通过，待校级发布' },
-  Published: { icon: '📢', description: '成绩已向学生发布' },
-  Returned: { icon: '↩️', description: '学院退回，需教师修改后重新提交' },
-}
-const examStatusLabels: Record<string, string> = {
-  Normal: '正常',
-  Absent: '缺考',
-  Deferred: '缓考',
-  Exempt: '免修',
-  Makeup: '补考',
-}
-const evaluationMethodLabels: Record<string, string> = {
-  Percentage: '百分制',
-  PassFail: '合格/不合格',
-  LetterGrade: 'ABCDE 等级制',
-}
-const gradeResultLabels: Record<string, string> = {
-  Pass: '合格',
-  Fail: '不合格',
+const statusLabels = computed<Record<string, string>>(() => ({
+  Draft: t('gradesScript.k0'),
+  Submitted: t('gradesScript.k1'),
+  Approved: t('gradesScript.k2'),
+  Published: t('gradesScript.k3'),
+  Returned: t('gradesScript.k4'),
+}))
+const statusMeta = computed<Record<string, { icon: string; description: string }>>(() => ({
+  Draft: { icon: '📝', description: t('gradesScript.k5') },
+  Submitted: { icon: '📤', description: t('gradesScript.k6') },
+  Approved: { icon: '✅', description: t('gradesScript.k7') },
+  Published: { icon: '📢', description: t('gradesScript.k8') },
+  Returned: { icon: '↩️', description: t('gradesScript.k9') },
+}))
+const examStatusLabels = computed<Record<string, string>>(() => ({
+  Normal: t('gradesScript.k10'),
+  Absent: t('gradesScript.k11'),
+  Deferred: t('gradesScript.k12'),
+  Exempt: t('gradesScript.k13'),
+  Makeup: t('gradesScript.k14'),
+}))
+const evaluationMethodLabels = computed<Record<string, string>>(() => ({
+  Percentage: t('gradesScript.k15'),
+  PassFail: t('gradesScript.k16'),
+  LetterGrade: t('gradesScript.k17'),
+}))
+const gradeResultLabels = computed<Record<string, string>>(() => ({
+  Pass: t('gradesScript.k18'),
+  Fail: t('gradesScript.k19'),
   A: 'A', B: 'B', C: 'C', D: 'D', E: 'E',
-}
+}))
 const gradeResultOptions = computed(() => detail.value?.evaluationMethod === 'PassFail'
   ? ['Pass', 'Fail']
   : ['A', 'B', 'C', 'D', 'E'])
@@ -166,7 +166,7 @@ const earnedCredits = computed(() =>
 function addItem() {
   const name = newItemName.value.trim() || '自定义分项'
   if (createForm.items.some(item => item.name === name)) {
-    ElMessage.warning('分项名称不能重复。')
+    ElMessage.warning(t('gradesScript.k20'))
     return
   }
   createForm.items.push({ name, weight: newItemWeight.value || 0 })
@@ -176,7 +176,7 @@ function addItem() {
 
 function addPresetItem(name: string) {
   if (createForm.items.some(item => item.name === name)) {
-    ElMessage.warning('该分项已存在。')
+    ElMessage.warning(t('gradesScript.k21'))
     return
   }
   createForm.items.push({ name, weight: 0 })
@@ -306,7 +306,7 @@ function openCreate() {
 
 async function createSheet() {
   if (weightSum.value !== 100) {
-    ElMessage.warning(`平时、期末与所有分项的比例必须合计 100%（当前 ${weightSum.value}%）。`)
+    ElMessage.warning(t('gradesScript.weights', { weight: weightSum.value }))
     return
   }
   try {
@@ -317,7 +317,7 @@ async function createSheet() {
       items: createForm.items.map(item => ({ name: item.name, weight: item.weight })),
     })
     createDialog.value = false
-    ElMessage.success('成绩登记册已建立')
+    ElMessage.success(t('gradesScript.k22'))
     await load()
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -359,7 +359,7 @@ function canSelectGradeRecord(record: any) {
 
 function openPartialSubmit() {
   if (!selectedGradeRecords.value.length) {
-    ElMessage.warning('请先勾选要分批提交的学生。')
+    ElMessage.warning(t('gradesScript.k23'))
     return
   }
   partialSubmitForm.regularScore = true
@@ -373,7 +373,7 @@ async function submitPartialGrades() {
   const hasComponent = partialSubmitForm.regularScore || partialSubmitForm.finalScore ||
     partialSubmitForm.gradeItemIds.length > 0 || partialSubmitForm.finalEvaluation
   if (!hasComponent) {
-    ElMessage.warning('请至少选择一个成绩分项。')
+    ElMessage.warning(t('gradesScript.k24'))
     return
   }
   try {
@@ -387,7 +387,7 @@ async function submitPartialGrades() {
       finalEvaluation: partialSubmitForm.finalEvaluation,
     })).data
     partialSubmitDialog.value = false
-    ElMessage.success(`已锁定 ${result.submittedRecordCount} 名学生的 ${result.submittedComponentCount} 个成绩单元`)
+    ElMessage.success(t('gradesScript.locked', { students: result.submittedRecordCount, components: result.submittedComponentCount }))
     await loadDetail()
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -396,21 +396,21 @@ async function submitPartialGrades() {
 
 async function submitSelectedStudentsForReview() {
   if (!selectedGradeRecords.value.length) {
-    ElMessage.warning('请先勾选需要提前发布成绩的学生。')
+    ElMessage.warning(t('gradesScript.k25'))
     return
   }
   try {
     await ElMessageBox.confirm(
-      `将提交 ${selectedGradeRecords.value.length} 名学生的完整成绩，之后依次进入学院审核和校级发布。确定继续？`,
-      '提交部分学生成绩审核',
-      { type: 'warning', confirmButtonText: '确认提交审核', cancelButtonText: '取消' },
+      t('gradesScript.submitBatch', { count: selectedGradeRecords.value.length }),
+      t('gradesScript.k26'),
+      { type: 'warning', confirmButtonText: t('gradesScript.k27'), cancelButtonText: t('gradesScript.k28') },
     )
     const records = gradeRecordPayload()
     await http.put(`/grades/sheets/${detail.value.id}/records`, { records })
     await http.post(`/grades/sheets/${detail.value.id}/submit-records`, {
       recordIds: selectedGradeRecords.value.map(record => record.id),
     })
-    ElMessage.success('所选学生成绩已提交学院审核')
+    ElMessage.success(t('gradesScript.k29'))
     await loadDetail()
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
@@ -420,7 +420,7 @@ async function submitSelectedStudentsForReview() {
 async function approveSubmissionBatch(batch: any) {
   try {
     await http.post(`/grades/submission-batches/${batch.id}/approve`)
-    ElMessage.success('该批学生成绩已通过学院审核')
+    ElMessage.success(t('gradesScript.k30'))
     await loadDetail()
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -436,12 +436,12 @@ function openReturnBatch(batch: any) {
 async function publishSubmissionBatch(batch: any) {
   try {
     await ElMessageBox.confirm(
-      `发布后，该批 ${batch.studentCount} 名学生将立即看到成绩并计入正式学业结果。确定发布？`,
-      '发布部分学生成绩',
-      { type: 'warning', confirmButtonText: '确认发布', cancelButtonText: '取消' },
+      t('gradesScript.publishBatch', { count: batch.studentCount }),
+      t('gradesScript.k31'),
+      { type: 'warning', confirmButtonText: t('gradesScript.k32'), cancelButtonText: t('gradesScript.k28') },
     )
     await http.post(`/grades/submission-batches/${batch.id}/publish`)
-    ElMessage.success('该批学生成绩已正式发布')
+    ElMessage.success(t('gradesScript.k33'))
     await loadDetail()
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
@@ -458,7 +458,7 @@ async function applyEvaluationTool() {
       evaluationToolForm,
     )).data
     evaluationToolDialog.value = false
-    ElMessage.success(`已为 ${response.updated} 名学生生成最终评价，仍可逐一调整`)
+    ElMessage.success(t('gradesScript.evaluations', { count: response.updated }))
     await loadDetail()
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -491,7 +491,7 @@ async function saveRecords(automatic = false) {
     savedRecordSnapshot = snapshot
     if (automatic) autoSaveState.value = 'saved'
     else {
-      ElMessage.success('成绩已保存并重新计算总评')
+      ElMessage.success(t('gradesScript.k34'))
       await loadDetail()
     }
   } catch (error) {
@@ -512,7 +512,7 @@ watch(targetSheetId, async () => {
 
 async function importExperimentScores() {
   if (!experimentGradeItemId.value) {
-    ElMessage.warning('请先选择用于承接实验成绩的课程成绩项。')
+    ElMessage.warning(t('gradesScript.k35'))
     return
   }
 
@@ -522,13 +522,13 @@ async function importExperimentScores() {
       { gradeItemId: experimentGradeItemId.value },
     )).data
     const missingHint = result.missingCount > 0
-      ? `；${result.missingCount} 名学生因实验成绩尚未完整发布而保持空白`
+      ? t('gradesScript.missing', { count: result.missingCount })
       : ''
     const lockedHint = result.lockedCount > 0
-      ? `；${result.lockedCount} 名已提交学生保持原成绩`
+      ? t('gradesScript.lockedHint', { count: result.lockedCount })
       : ''
     ElMessage.success(
-      `已从 ${result.publishedProjectCount} 个实验项目导入 ${result.importedCount} 名学生的成绩快照${missingHint}${lockedHint}`,
+      t('gradesScript.importLab', { projects: result.publishedProjectCount, students: result.importedCount, missing: missingHint, locked: lockedHint }),
     )
     await loadDetail()
   } catch (error) {
@@ -539,12 +539,12 @@ async function importExperimentScores() {
 async function submitSheet() {
   try {
     await ElMessageBox.confirm(
-      '提交后成绩将锁定并进入学院审核，确认所有学生成绩已经核对？',
-      '提交成绩',
-      { type: 'warning', confirmButtonText: '确认提交', cancelButtonText: '继续检查' },
+      t('gradesScript.k36'),
+      t('gradesScript.k37'),
+      { type: 'warning', confirmButtonText: t('gradesScript.k38'), cancelButtonText: t('gradesScript.k39') },
     )
     await http.post(`/grades/sheets/${detail.value.id}/submit`)
-    ElMessage.success('成绩单已提交审核')
+    ElMessage.success(t('gradesScript.k40'))
     await load()
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
@@ -556,7 +556,7 @@ const importFileInput = ref<HTMLInputElement>()
 function downloadTemplate() {
   downloadApiFile(
     `/grades/sheets/${detail.value.id}/template`,
-    '成绩导入模板.xlsx',
+    t('gradesScript.k41'),
   )
 }
 
@@ -573,7 +573,7 @@ async function handleImport(event: Event) {
       `/grades/sheets/${detail.value.id}/import`,
       file,
     )
-    ElMessage.success(`导入完成：已更新 ${result.data.updated} 条成绩记录`)
+    ElMessage.success(t('gradesScript.imported', { count: result.data.updated }))
     await loadDetail()
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -585,7 +585,7 @@ async function handleImport(event: Event) {
 async function approveSheet() {
   try {
     await http.post(`/grades/sheets/${detail.value.id}/approve`)
-    ElMessage.success('成绩单已通过审核')
+    ElMessage.success(t('gradesScript.k42'))
     await load()
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -600,7 +600,7 @@ function openReturn() {
 
 async function returnSheet() {
   if (!returnComment.value.trim()) {
-    ElMessage.warning('请填写需要教师修改的具体内容。')
+    ElMessage.warning(t('gradesScript.k43'))
     return
   }
   try {
@@ -611,7 +611,7 @@ async function returnSheet() {
       comment: returnComment.value,
     })
     returnDialog.value = false
-    ElMessage.success(returnBatchId.value ? '该批学生成绩已退回教师修改' : '成绩单已退回教师修改')
+    ElMessage.success(returnBatchId.value ? t('gradesScript.k44') : t('gradesScript.k45'))
     if (returnBatchId.value) await loadDetail()
     else await load()
   } catch (error) {
@@ -622,12 +622,12 @@ async function returnSheet() {
 async function publishSheet() {
   try {
     await ElMessageBox.confirm(
-      '发布后学生即可查看成绩，当前版本将锁定。确定发布？',
-      '发布成绩',
-      { type: 'warning', confirmButtonText: '确认发布', cancelButtonText: '取消' },
+      t('gradesScript.k46'),
+      t('gradesScript.k47'),
+      { type: 'warning', confirmButtonText: t('gradesScript.k32'), cancelButtonText: t('gradesScript.k28') },
     )
     await http.post(`/grades/sheets/${detail.value.id}/publish`)
-    ElMessage.success('成绩已向学生发布')
+    ElMessage.success(t('gradesScript.k8'))
     await load()
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
@@ -647,13 +647,13 @@ function isFailingScore(score: number | string | null | undefined) {
 
 function transcriptComponents(record: any) {
   return [
-    { name: '平时分', weight: record.regularWeight, score: record.regularScore },
+    { name: t('gradesScript.k48'), weight: record.regularWeight, score: record.regularScore },
     ...(record.itemScores ?? []).map((item: any) => ({
       name: item.name,
       weight: item.weight,
       score: item.score,
     })),
-    { name: '期末分', weight: record.finalWeight, score: record.finalScore },
+    { name: t('gradesScript.k49'), weight: record.finalWeight, score: record.finalScore },
   ].filter((item) => Number(item.weight) > 0)
 }
 
@@ -1206,9 +1206,9 @@ onMounted(async () => {
         <div class="preset-items">
           <span>{{ t('workflowBatch.k150') }}</span>
           <el-button
-            v-for="name in presetItems" :key="name"
+            v-for="(name, index) in presetItems" :key="name"
             size="small" @click="addPresetItem(name)"
-          >{{ name }}</el-button>
+          >{{ t(`gradesScript.preset${index}`) }}</el-button>
         </div>
 
         <div v-if="createForm.items.length" class="item-list">
