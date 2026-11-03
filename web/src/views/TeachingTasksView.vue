@@ -615,22 +615,22 @@ onMounted(async () => {
       <div>
         <span class="section-kicker">TEACHING COMMISSION</span>
         <h2>{{ t('dashboard.teacher.teachingTasks') }}</h2>
-        <p>将学期、课程、授课教师和行政班组合为可排课、可选课的教学班。</p>
+        <p>{{ t('teachingTaskTemplate.k0') }}</p>
       </div>
       <div class="page-actions">
-        <el-button v-if="canGeneratePublic" @click="openGeneration">公共课合班生成</el-button>
-        <el-button type="primary" :icon="Plus" @click="openCreate">新建教学任务</el-button>
+        <el-button v-if="canGeneratePublic" @click="openGeneration">{{ t('teachingTaskTemplate.k1') }}</el-button>
+        <el-button type="primary" :icon="Plus" @click="openCreate">{{ t('teachingTaskTemplate.k2') }}</el-button>
       </div>
     </section>
 
     <section class="task-summary">
-      <div><span>{{ t('personnel.currentResults') }}</span><b>{{ total }}</b><small>个教学班</small></div>
-      <p>{{ responsibilityText }} 发布时还会校验教师授课资格、容量和周次；选修课可不关联行政班。</p>
+      <div><span>{{ t('personnel.currentResults') }}</span>{{ t('teachingTaskTemplate.k35', { count: total }) }}</div>
+      <p>{{ responsibilityText }} {{ t('teachingTaskTemplate.k3') }}</p>
     </section>
 
     <section class="data-card">
       <div class="filter-bar">
-        <el-input v-model="query.keyword" :prefix-icon="Search" clearable placeholder="搜索任务编号、教学班或课程" @keyup.enter="resetCursor(); load()" />
+        <el-input v-model="query.keyword" :prefix-icon="Search" clearable :placeholder="t('teachingTaskTemplate.k4')" @keyup.enter="resetCursor(); load()" />
         <el-select v-model="query.academicTermId" clearable :placeholder="t('businessLabels.allTerms')">
           <el-option v-for="item in terms" :key="item.id" :label="academicTermLabel(item)" :value="item.id" :class="academicTermOptionClass(item)" />
         </el-select>
@@ -648,8 +648,8 @@ onMounted(async () => {
 
       <div v-if="selectedRows.length" class="batch-action-bar">
         <div>
-          <b>{{ t('notificationBatch.k56') }} {{ selectedRows.length }} 个教学任务</b>
-          <span>可操作：{{ selectedDraftRows.length }} 个草稿，{{ selectedPublishedRows.length }} 个已发布，{{ selectedClosedRows.length }} 个已归档</span>
+          <b>{{ t('teachingTaskTemplate.k36', { count: selectedRows.length }) }}</b>
+          <span>{{ t('teachingTaskTemplate.k37', { draft: selectedDraftRows.length, published: selectedPublishedRows.length, archived: selectedClosedRows.length }) }}</span>
         </div>
         <div>
           <el-button
@@ -658,7 +658,7 @@ onMounted(async () => {
             :disabled="!selectedDraftRows.length"
             @click="batchAction('Publish', selectedDraftRows)"
           >
-            发布草稿（{{ selectedDraftRows.length }}）
+            {{ t('teachingTaskTemplate.k38', { count: selectedDraftRows.length }) }}
           </el-button>
           <el-button
             type="danger"
@@ -666,7 +666,7 @@ onMounted(async () => {
             :disabled="!selectedDraftRows.length"
             @click="batchAction('Delete', selectedDraftRows)"
           >
-            删除草稿（{{ selectedDraftRows.length }}）
+            {{ t('teachingTaskTemplate.k39', { count: selectedDraftRows.length }) }}
           </el-button>
           <el-button
             type="warning"
@@ -674,7 +674,7 @@ onMounted(async () => {
             :disabled="!selectedPublishedRows.length"
             @click="batchAction('Archive', selectedPublishedRows)"
           >
-            归档已发布（{{ selectedPublishedRows.length }}）
+            {{ t('teachingTaskTemplate.k40', { count: selectedPublishedRows.length }) }}
           </el-button>
           <el-button
             type="primary"
@@ -682,7 +682,7 @@ onMounted(async () => {
             :disabled="!selectedClosedRows.length"
             @click="batchAction('Unarchive', selectedClosedRows)"
           >
-            撤销归档（{{ selectedClosedRows.length }}）
+            {{ t('teachingTaskTemplate.k41', { count: selectedClosedRows.length }) }}
           </el-button>
           <el-button
             type="danger"
@@ -690,7 +690,7 @@ onMounted(async () => {
             :disabled="!selectedClosedRows.length"
             @click="batchAction('Delete', selectedClosedRows)"
           >
-            删除已归档（{{ selectedClosedRows.length }}）
+            {{ t('teachingTaskTemplate.k42', { count: selectedClosedRows.length }) }}
           </el-button>
         </div>
       </div>
@@ -702,22 +702,22 @@ onMounted(async () => {
         @selection-change="onTaskSelectionChanged"
       >
         <el-table-column type="selection" width="48" :selectable="rowSelectable" />
-        <el-table-column label="任务编号" width="155"><template #default="{ row }"><span class="registry-number">{{ row.taskNumber }}</span></template></el-table-column>
+        <el-table-column :label="t('teachingTaskTemplate.k5')" width="155"><template #default="{ row }"><span class="registry-number">{{ row.taskNumber }}</span></template></el-table-column>
         <el-table-column :label="t('batchBusiness.k12')" min-width="230">
           <template #default="{ row }">
             <div class="course-name">
               <b>{{ row.name }}</b>
               <span>{{ row.courseCode }} · {{ row.courseName }}</span>
-              <small>{{ ['GeneralRequired', 'GeneralElective'].includes(row.courseNature) ? '校级教务负责' : '开课学院负责' }}</small>
+              <small>{{ ['GeneralRequired', 'GeneralElective'].includes(row.courseNature) ? t('teachingTaskTemplate.k6') : t('teachingTaskTemplate.k7') }}</small>
             </div>
           </template>
         </el-table-column>
         <el-table-column prop="termName" :label="t('batchBusiness.k13')" min-width="180" />
-        <el-table-column label="授课教师" min-width="130"><template #default="{ row }">{{ row.teacherNames.join('、') || '未安排' }}</template></el-table-column>
-        <el-table-column :label="t('businessLabels.administrativeClass')" min-width="150"><template #default="{ row }">{{ row.classNames.join('、') || '开放选课' }}</template></el-table-column>
-        <el-table-column label="人数 / 容量" width="105"><template #default="{ row }">{{ row.studentCount }} / {{ row.capacity }}</template></el-table-column>
-        <el-table-column :label="t('businessLabels.week')" width="105"><template #default="{ row }">{{ row.startWeek }}—{{ row.endWeek }} 周</template></el-table-column>
-        <el-table-column label="常规 / 实践学时" width="135">
+        <el-table-column :label="t('teachingTaskTemplate.k8')" min-width="130"><template #default="{ row }">{{ row.teacherNames.join(t('academicPlanning.separator')) || t('teachingTaskTemplate.k9') }}</template></el-table-column>
+        <el-table-column :label="t('businessLabels.administrativeClass')" min-width="150"><template #default="{ row }">{{ row.classNames.join(t('academicPlanning.separator')) || t('teachingTaskTemplate.k10') }}</template></el-table-column>
+        <el-table-column :label="t('teachingTaskTemplate.k11')" width="105"><template #default="{ row }">{{ row.studentCount }} / {{ row.capacity }}</template></el-table-column>
+        <el-table-column :label="t('businessLabels.week')" width="105"><template #default="{ row }">{{ t('teachingTaskTemplate.k43', { start: row.startWeek, end: row.endWeek }) }}</template></el-table-column>
+        <el-table-column :label="t('teachingTaskTemplate.k12')" width="135">
           <template #default="{ row }">{{ row.courseRegularScheduleHours }} / {{ row.coursePracticeHours }}</template>
         </el-table-column>
         <el-table-column :label="t('businessLabels.status')" width="90"><template #default="{ row }"><span class="table-status" :class="{ off: row.status === 'Closed' }">{{ statusLabels[row.status] }}</span></template></el-table-column>
@@ -729,22 +729,22 @@ onMounted(async () => {
             <el-button v-if="canManageRow(row) && row.status === 'Published'" link type="warning" @click="closeTask(row)">{{ t('archive.archive') }}</el-button>
             <el-button v-if="canManageRow(row) && row.status === 'Closed'" link type="primary" @click="unarchive(row)">{{ t('baseData.unarchive') }}</el-button>
             <el-button v-if="canManageRow(row) && row.status === 'Closed'" link type="danger" @click="remove(row)">{{ t('businessLabels.delete') }}</el-button>
-            <span v-if="!canManageRow(row) && row.status !== 'Closed'" class="muted-action">只读</span>
+            <span v-if="!canManageRow(row) && row.status !== 'Closed'" class="muted-action">{{ t('teachingTaskTemplate.k13') }}</span>
             <span v-if="!canManageRow(row) && row.status === 'Closed'" class="muted-action">{{ t('appUpdates.statuses.Archived') }}</span>
           </template>
         </el-table-column>
-        <template #empty><el-empty description="没有符合条件的教学任务" /></template>
+        <template #empty><el-empty :description="t('teachingTaskTemplate.k14')" /></template>
       </el-table>
       <div class="pagination-bar">
-        <span>共 {{ total }} 个教学班</span>
-        <div v-if="cursors.length || hasMore" class="cursor-pager"><el-button :disabled="!cursors.length || loading" @click="previousPage">{{ t('businessLabels.previous') }}</el-button><span>第 {{ query.page }} 批</span><el-button type="primary" :disabled="!hasMore || loading" @click="nextPage">{{ t('businessLabels.next') }}</el-button></div>
+        <span>{{ t('teachingTaskTemplate.k35', { count: total }) }}</span>
+        <div v-if="cursors.length || hasMore" class="cursor-pager"><el-button :disabled="!cursors.length || loading" @click="previousPage">{{ t('businessLabels.previous') }}</el-button><span>{{ t('teachingTaskTemplate.k45', { page: query.page }) }}</span><el-button type="primary" :disabled="!hasMore || loading" @click="nextPage">{{ t('businessLabels.next') }}</el-button></div>
       </div>
     </section>
 
-    <el-dialog v-model="dialogVisible" :title="editingId ? '编辑教学任务' : '新建教学任务'" width="720px">
+    <el-dialog v-model="dialogVisible" :title="editingId ? t('teachingTaskTemplate.k15') : t('teachingTaskTemplate.k2')" width="720px">
       <el-form label-position="top">
         <div class="form-grid">
-          <el-form-item label="任务编号" required><el-input v-model="form.taskNumber" placeholder="如 2026-1-CS101-01" /></el-form-item>
+          <el-form-item :label="t('teachingTaskTemplate.k5')" required><el-input v-model="form.taskNumber" :placeholder="t('teachingTaskTemplate.k16')" /></el-form-item>
           <el-form-item :label="t('batchBusiness.k238')" required><el-input v-model="form.name" /></el-form-item>
         </div>
         <div class="form-grid">
@@ -754,16 +754,16 @@ onMounted(async () => {
               <el-option
                 v-for="item in filteredManageableCourses"
                 :key="item.id"
-                :label="`${item.code} · ${item.name}（常规 ${regularScheduleHours(item)} / 实践 ${item.practiceHours} 学时）`"
+                :label="t('teachingTaskTemplate.k46', { code: item.code, name: item.name, regular: regularScheduleHours(item), practice: item.practiceHours })"
                 :value="item.id"
               />
             </el-select>
           </el-form-item>
         </div>
         <div class="option-filter-panel">
-          <span class="option-filter-title">筛选课程</span>
+          <span class="option-filter-title">{{ t('teachingTaskTemplate.k17') }}</span>
           <div class="option-filter-grid course">
-            <el-input v-model="manualCourseFilters.keyword" clearable placeholder="课程代码或名称" />
+            <el-input v-model="manualCourseFilters.keyword" clearable :placeholder="t('teachingTaskTemplate.k18')" />
             <el-select v-model="manualCourseFilters.collegeId" clearable :placeholder="t('batchBusiness.k1')">
               <el-option v-for="item in courseColleges" :key="item.id" :label="item.name" :value="item.id" />
             </el-select>
@@ -771,24 +771,23 @@ onMounted(async () => {
               <el-option v-for="(label, value) in courseNatureLabels" :key="value" :label="label" :value="value" />
             </el-select>
           </div>
-          <small>当前显示 {{ filteredManageableCourses.length }} 门可维护课程</small>
+          <small>{{ t('teachingTaskTemplate.k47', { count: filteredManageableCourses.length }) }}</small>
         </div>
         <div class="form-grid three">
           <el-form-item :label="t('businessLabels.capacity')"><el-input-number v-model="form.capacity" :min="1" /></el-form-item>
           <el-form-item :label="t('batchBusiness.k41')"><el-input-number v-model="form.startWeek" :min="1" :max="30" /></el-form-item>
           <el-form-item :label="t('batchBusiness.k42')"><el-input-number v-model="form.endWeek" :min="1" :max="30" /></el-form-item>
         </div>
-         <el-form-item label="周学时"><el-input-number v-model="form.weeklyHours" :min="1" :max="40" /></el-form-item>
+         <el-form-item :label="t('teachingTaskTemplate.k19')"><el-input-number v-model="form.weeklyHours" :min="1" :max="40" /></el-form-item>
         <div
           v-if="selectedCourse"
           :class="['hours-validation', { invalid: !hoursMatch }]"
         >
-          <b>{{ hoursMatch ? '学时匹配' : '学时不匹配' }}</b>
+          <b>{{ hoursMatch ? t('teachingTaskTemplate.k20') : t('teachingTaskTemplate.k21') }}</b>
           <span>
-            第 {{ form.startWeek }}—{{ form.endWeek }} 周 × 每周 {{ form.weeklyHours }} 学时
-            = {{ plannedHours }} 学时；当前授课方式应计 {{ selectedCourseTargetHours }} 学时。
+            {{ t('teachingTaskTemplate.k48', { weeks: form.endWeek - form.startWeek + 1, weekly: form.weeklyHours, total: plannedHours, expected: selectedCourseTargetHours }) }}
             <template v-if="form.schedulingMode === 'Standard'">
-              实践 {{ selectedCourse.practiceHours }} 学时由实验管理单独安排。
+              {{ t('teachingTaskTemplate.k49', { hours: selectedCourse.practiceHours }) }}
             </template>
           </span>
         </div>
@@ -798,24 +797,24 @@ onMounted(async () => {
             <el-radio-button value="Flexible">{{ t('workflowBatch.k2') }}</el-radio-button>
           </el-radio-group>
           <small class="field-hint">
-            正常排课会同时安排理论课和实验课；只有无需固定星期、节次和场地的课程才选择“非排时课程”。
+            {{ t('teachingTaskTemplate.k22') }}
           </small>
         </el-form-item>
-        <el-form-item label="授课教师">
+        <el-form-item :label="t('teachingTaskTemplate.k8')">
           <el-select v-model="form.teacherIds" multiple filterable @change="onTeachersChanged">
             <el-option v-for="item in assignableTeachers" :key="item.id" :label="`${item.teacherNumber} · ${item.name}`" :value="item.id" />
           </el-select>
-          <small v-if="selectedCourse" class="field-hint">仅显示本学期已审核通过或由学院直接分配的授课资格教师。</small>
+          <small v-if="selectedCourse" class="field-hint">{{ t('teachingTaskTemplate.k23') }}</small>
         </el-form-item>
-        <el-form-item label="主讲教师">
+        <el-form-item :label="t('teachingTaskTemplate.k24')">
           <el-select v-model="form.primaryTeacherId" clearable :disabled="!form.teacherIds?.length">
             <el-option v-for="item in selectedTeachers" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
-        <el-form-item label="关联行政班（选修课可留空）">
+        <el-form-item :label="t('teachingTaskTemplate.k25')">
           <div class="class-picker">
             <div class="option-filter-grid classes">
-              <el-input v-model="manualClassFilters.keyword" clearable placeholder="班级代码、名称或专业" />
+              <el-input v-model="manualClassFilters.keyword" clearable :placeholder="t('teachingTaskTemplate.k26')" />
               <el-select v-model="manualClassFilters.collegeId" clearable :placeholder="t('businessLabels.allColleges')" @change="onClassCollegeChanged(manualClassFilters)">
                 <el-option v-for="item in classColleges" :key="item.id" :label="item.name" :value="item.id" />
               </el-select>
@@ -823,14 +822,14 @@ onMounted(async () => {
                 <el-option v-for="item in manualClassMajors" :key="item.id" :label="item.name" :value="item.id" />
               </el-select>
               <el-select v-model="manualClassFilters.grade" clearable :placeholder="t('businessLabels.allGrades')">
-                <el-option v-for="grade in classGrades" :key="grade" :label="`${grade} 级`" :value="grade" />
+                <el-option v-for="grade in classGrades" :key="grade" :label="t('timetableTemplate.k25', { year: grade })" :value="grade" />
               </el-select>
             </div>
             <div class="class-picker-actions">
-              <span>筛选到 {{ filteredManualClasses.length }} 个班，已选择 {{ form.classIds?.length ?? 0 }} 个</span>
+              <span>{{ t('teachingTaskTemplate.k50', { filtered: filteredManualClasses.length, selected: form.classIds?.length ?? 0 }) }}</span>
               <div>
                 <el-button link type="primary" @click="selectFilteredClasses(form, filteredManualClasses)">{{ t('workflowBatch.k22') }}</el-button>
-                <el-button link @click="clearFilteredClasses(form, filteredManualClasses)">取消筛选结果</el-button>
+                <el-button link @click="clearFilteredClasses(form, filteredManualClasses)">{{ t('teachingTaskTemplate.k27') }}</el-button>
               </div>
             </div>
           </div>
@@ -843,9 +842,9 @@ onMounted(async () => {
       <template #footer><el-button @click="dialogVisible = false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="save">{{ t('workflowBatch.k0') }}</el-button></template>
     </el-dialog>
 
-    <el-dialog v-model="generationDialog" title="公共课合班生成教学任务" width="760px">
+    <el-dialog v-model="generationDialog" :title="t('teachingTaskTemplate.k28')" width="760px">
       <div class="generation-notice">
-        行政班按编码顺序分组；教师只从学院审核通过的名单中选择，并优先分配给本学期教学任务较少的教师。
+        {{ t('teachingTaskTemplate.k29') }}
       </div>
       <el-form label-position="top">
         <div class="form-grid">
@@ -854,36 +853,36 @@ onMounted(async () => {
               <el-option v-for="item in terms" :key="item.id" :label="academicTermLabel(item)" :value="item.id" :class="academicTermOptionClass(item)" />
             </el-select>
           </el-form-item>
-          <el-form-item label="公共课程" required>
+          <el-form-item :label="t('teachingTaskTemplate.k30')" required>
             <el-select v-model="generationForm.courseId" filterable @change="loadEligibleTeachers">
               <el-option v-for="item in filteredPublicCourses" :key="item.id" :label="`${item.code} · ${item.name}`" :value="item.id" />
             </el-select>
           </el-form-item>
         </div>
         <div class="option-filter-panel">
-          <span class="option-filter-title">筛选公共课程</span>
+          <span class="option-filter-title">{{ t('teachingTaskTemplate.k31') }}</span>
           <div class="option-filter-grid course compact">
-            <el-input v-model="generationCourseFilters.keyword" clearable placeholder="课程代码或名称" />
+            <el-input v-model="generationCourseFilters.keyword" clearable :placeholder="t('teachingTaskTemplate.k18')" />
             <el-select v-model="generationCourseFilters.collegeId" clearable :placeholder="t('batchBusiness.k1')">
               <el-option v-for="item in courseColleges" :key="item.id" :label="item.name" :value="item.id" />
             </el-select>
           </div>
-          <small>当前显示 {{ filteredPublicCourses.length }} 门公共课程</small>
+          <small>{{ t('teachingTaskTemplate.k51', { count: filteredPublicCourses.length }) }}</small>
         </div>
         <el-alert
-          :title="eligibleTeachers.length ? `已有 ${eligibleTeachers.length} 名教师审核通过` : '请选择课程查看可分配教师'"
+          :title="eligibleTeachers.length ? t('teachingTaskTemplate.k52', { count: eligibleTeachers.length }) : t('teachingTaskTemplate.k53')"
           :type="eligibleTeachers.length ? 'success' : 'warning'"
           :closable="false"
           show-icon
         >
           <template #default>
-            <span v-if="eligibleTeachers.length">{{ eligibleTeachers.map((item) => item.name).join('、') }}</span>
+            <span v-if="eligibleTeachers.length">{{ eligibleTeachers.map((item) => item.name).join(t('academicPlanning.separator')) }}</span>
           </template>
         </el-alert>
-        <el-form-item label="参与合班的行政班" required style="margin-top: 16px">
+        <el-form-item :label="t('teachingTaskTemplate.k32')" required style="margin-top: 16px">
           <div class="class-picker">
             <div class="option-filter-grid classes">
-              <el-input v-model="generationClassFilters.keyword" clearable placeholder="班级代码、名称或专业" />
+              <el-input v-model="generationClassFilters.keyword" clearable :placeholder="t('teachingTaskTemplate.k26')" />
               <el-select v-model="generationClassFilters.collegeId" clearable :placeholder="t('businessLabels.allColleges')" @change="onClassCollegeChanged(generationClassFilters)">
                 <el-option v-for="item in classColleges" :key="item.id" :label="item.name" :value="item.id" />
               </el-select>
@@ -891,14 +890,14 @@ onMounted(async () => {
                 <el-option v-for="item in generationClassMajors" :key="item.id" :label="item.name" :value="item.id" />
               </el-select>
               <el-select v-model="generationClassFilters.grade" clearable :placeholder="t('businessLabels.allGrades')">
-                <el-option v-for="grade in classGrades" :key="grade" :label="`${grade} 级`" :value="grade" />
+                <el-option v-for="grade in classGrades" :key="grade" :label="t('timetableTemplate.k25', { year: grade })" :value="grade" />
               </el-select>
             </div>
             <div class="class-picker-actions">
-              <span>筛选到 {{ filteredGenerationClasses.length }} 个班，已选择 {{ generationForm.classIds?.length ?? 0 }} 个</span>
+              <span>{{ t('teachingTaskTemplate.k50', { filtered: filteredGenerationClasses.length, selected: generationForm.classIds?.length ?? 0 }) }}</span>
               <div>
                 <el-button link type="primary" @click="selectFilteredClasses(generationForm, filteredGenerationClasses)">{{ t('workflowBatch.k22') }}</el-button>
-                <el-button link @click="clearFilteredClasses(generationForm, filteredGenerationClasses)">取消筛选结果</el-button>
+                <el-button link @click="clearFilteredClasses(generationForm, filteredGenerationClasses)">{{ t('teachingTaskTemplate.k27') }}</el-button>
               </div>
             </div>
           </div>
@@ -907,7 +906,7 @@ onMounted(async () => {
           </el-select>
         </el-form-item>
         <div class="form-grid three">
-          <el-form-item label="每个教学班合并行政班数">
+          <el-form-item :label="t('teachingTaskTemplate.k33')">
             <el-input-number v-model="generationForm.classesPerTask" :min="1" :max="10" />
           </el-form-item>
           <el-form-item :label="t('batchBusiness.k41')">
@@ -917,29 +916,25 @@ onMounted(async () => {
             <el-input-number v-model="generationForm.endWeek" :min="1" :max="30" />
           </el-form-item>
         </div>
-         <el-form-item label="周学时">
+         <el-form-item :label="t('teachingTaskTemplate.k19')">
            <el-input-number v-model="generationForm.weeklyHours" :min="1" :max="40" />
          </el-form-item>
         <div
           v-if="selectedGenerationCourse"
           :class="['hours-validation', { invalid: !generationHoursMatch }]"
         >
-          <b>{{ generationHoursMatch ? '学时匹配' : '学时不匹配' }}</b>
+          <b>{{ generationHoursMatch ? t('teachingTaskTemplate.k20') : t('teachingTaskTemplate.k21') }}</b>
           <span>
-            {{ t('workflowBatch.k147') }} {{ generationPlannedHours }} 学时；普通课表应安排
-            {{ regularScheduleHours(selectedGenerationCourse) }} 学时，实践
-            {{ selectedGenerationCourse.practiceHours }} 学时由实验管理单独安排。
+            {{ t('teachingTaskTemplate.k54', { weeks: generationForm.endWeek - generationForm.startWeek + 1, weekly: generationForm.weeklyHours, total: generationPlannedHours, expected: regularScheduleHours(selectedGenerationCourse), practice: selectedGenerationCourse.practiceHours }) }}
           </span>
         </div>
         <div class="generation-preview">
-          <span>预计生成</span>
-          <b>{{ generationGroupCount }}</b>
-          <small>个教学任务草稿</small>
+          {{ t('teachingTaskTemplate.k55', { count: generationGroupCount }) }}
         </div>
       </el-form>
       <template #footer>
         <el-button @click="generationDialog = false">{{ t('businessLabels.cancel') }}</el-button>
-        <el-button type="primary" :loading="generating" @click="generatePublicTasks">生成教学任务草稿</el-button>
+        <el-button type="primary" :loading="generating" @click="generatePublicTasks">{{ t('teachingTaskTemplate.k34') }}</el-button>
       </template>
     </el-dialog>
   </div>

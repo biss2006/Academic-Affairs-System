@@ -765,7 +765,7 @@ onUnmounted(() => {
       />
       <el-button :icon="Search" @click="loadTasks(true)">{{ t('businessLabels.search') }}</el-button>
       <el-button :icon="Refresh" @click="resetTaskFilters">{{ t('businessLabels.reset') }}</el-button>
-      <span>共 {{ taskTotal }} 个教学班</span>
+      <span>{{ t('teacherAttendanceTemplate.k27', { count: taskTotal }) }}</span>
       <el-radio-group v-model="activeMode" class="mode-switch" size="small">
         <el-radio-button value="rollcall">{{ t('attendanceBatch.k27') }}</el-radio-button>
         <el-radio-button value="statistics">{{ t('attendanceBatch.k28') }}</el-radio-button>
@@ -787,7 +787,7 @@ onUnmounted(() => {
         >
           <span>{{ task.courseCode }} · {{ task.taskNumber }}</span>
           <b>{{ task.courseName }}</b>
-          <small>{{ task.termName }} · {{ task.studentCount }} 名学生 · {{ task.sheetCount }} 张考勤表{{ task.status === 'Closed' ? ' · 已归档' : '' }}</small>
+          <small>{{ t('teacherAttendanceTemplate.k28', { term: task.termName, students: task.studentCount, sheets: task.sheetCount, archived: task.status === 'Closed' ? t('teacherAttendanceTemplate.k29') : '' }) }}</small>
         </button>
         <el-empty v-if="!tasks.length" :description="t('attendanceBatch.k29')" />
         <el-pagination
@@ -811,7 +811,7 @@ onUnmounted(() => {
             <header class="attendance-subhead">
               <div>
                 <strong>{{ selectedTask.courseName }}</strong>
-                <span>{{ selectedTask.taskNumber }} · {{ selectedTask.studentCount }} 名学生</span>
+                <span>{{ t('teacherAttendanceTemplate.k30', { task: selectedTask.taskNumber, count: selectedTask.studentCount }) }}</span>
               </div>
               <el-button type="primary" :icon="Plus" :disabled="selectedTask.status !== 'Published'" @click="openCreate">{{ t('attendanceBatch.k30') }}</el-button>
             </header>
@@ -859,7 +859,7 @@ onUnmounted(() => {
                     class="checked-in"
                   >{{ t('studentAttendanceExtra.k19') }} {{ sheet.checkedInCount }}</span>
                   <span class="present">{{ t('businessLabels.present') }} {{ sheet.presentCount }}</span>
-                  <span class="absent" v-if="sheet.absentCount">缺勤 {{ sheet.absentCount }}</span>
+                  <span class="absent" v-if="sheet.absentCount">{{ t('businessLabels.absent') }} {{ sheet.absentCount }}</span>
                   <span class="late" v-if="sheet.lateCount">{{ t('businessLabels.late') }} {{ sheet.lateCount }}</span>
                   <span class="leave" v-if="sheet.leaveCount">{{ t('businessLabels.leave') }} {{ sheet.leaveCount }}</span>
                 </div>
@@ -948,17 +948,17 @@ onUnmounted(() => {
           >
             <div class="check-in-signal">
               <span />
-              {{ isCheckInOpen(sheetDetail.sheet) ? '签到进行中' : t('studentAttendanceExtra.k7') }}
+              {{ isCheckInOpen(sheetDetail.sheet) ? t('teacherAttendanceTemplate.k0') : t('studentAttendanceExtra.k7') }}
             </div>
             <strong>
               {{ sheetDetail.sheet.checkedInCount }}
-              <small>/ {{ sheetDetail.sheet.records.length }} 人已自主签到</small>
+              <small>{{ t('teacherAttendanceTemplate.k31', { count: sheetDetail.sheet.records.length }) }}</small>
             </strong>
             <p>
               <Clock />
               {{ remainingLabel(sheetDetail.sheet) }}
               <template v-if="sheetDetail.sheet.locationRadiusMeters">
-                · 签到点 {{ sheetDetail.sheet.locationRadiusMeters }} 米内有效
+                {{ t('teacherAttendanceTemplate.k32', { radius: sheetDetail.sheet.locationRadiusMeters }) }}
               </template>
             </p>
             <p
@@ -966,8 +966,7 @@ onUnmounted(() => {
               class="risk-summary"
             >
               <Warning />
-              {{ sheetDetail.sheet.riskSummary.riskStudentCount }} 人存在签到风险信号，
-              其中共用设备 {{ sheetDetail.sheet.riskSummary.sharedDeviceStudentCount }} {{ t('graduationAudits.people') }}
+              {{ t('teacherAttendanceTemplate.k33', { risk: sheetDetail.sheet.riskSummary.riskStudentCount, shared: sheetDetail.sheet.riskSummary.sharedDeviceStudentCount }) }}
             </p>
           </div>
           <div v-if="sheetDetail.canEdit" class="batch-row">
@@ -975,7 +974,7 @@ onUnmounted(() => {
             <el-button size="small" @click="batchStatus('Present')">{{ t('attendanceBatch.k40') }}</el-button>
             <el-button size="small" @click="batchStatus('Absent')">{{ t('attendanceBatch.k41') }}</el-button>
             <el-button size="small" @click="batchStatus('Late')">{{ t('attendanceBatch.k42') }}</el-button>
-            <small>{{ t('businessLabels.present') }} {{ countStatus('Present') }} · 缺勤 {{ countStatus('Absent') }} · 迟到 {{ countStatus('Late') }} · 请假 {{ countStatus('Leave') }} · 免修 {{ countStatus('Excused') }}</small>
+            <small>{{ t('teacherAttendanceTemplate.k34', { present: countStatus('Present'), absent: countStatus('Absent'), late: countStatus('Late'), leave: countStatus('Leave'), excused: countStatus('Excused') }) }}</small>
           </div>
           <el-table :data="sheetDetail.sheet.records" class="data-table" size="small">
             <el-table-column :label="t('businessLabels.studentNumber')" width="120">
@@ -1011,16 +1010,16 @@ onUnmounted(() => {
                   <b>{{ methodLabel(row.checkedInMethod) }}</b>
                   <span>{{ formatServerTime(row.checkInAt) }}</span>
                   <small v-if="row.checkInDistanceMeters !== null">
-                    距签到点 {{ Math.round(row.checkInDistanceMeters) }} 米
+                    {{ t('teacherAttendanceTemplate.k35', { distance: Math.round(row.checkInDistanceMeters) }) }}
                   </small>
                   <small v-if="row.checkInAudit">
                     {{ devicePlatformLabel(row.checkInAudit.devicePlatform) }}
-                    · 设备 {{ row.checkInAudit.deviceCode || '未识别' }}
+                    {{ t('teacherAttendanceTemplate.k36', { device: row.checkInAudit.deviceCode || t('teacherAttendanceTemplate.k1') }) }}
                   </small>
                   <small v-if="row.checkInAudit?.ipAddress">
                     IP {{ row.checkInAudit.ipAddress }}
                     <template v-if="row.checkInAudit.sameIpStudentCount > 1">
-                      · 本次同 IP {{ row.checkInAudit.sameIpStudentCount }} {{ t('graduationAudits.people') }}
+                      {{ t('teacherAttendanceTemplate.k37', { count: row.checkInAudit.sameIpStudentCount }) }}
                     </template>
                   </small>
                   <div v-if="row.riskFlags?.length" class="check-in-risks">
@@ -1032,7 +1031,7 @@ onUnmounted(() => {
                     >{{ riskLabels[flag] || flag }}</el-tag>
                   </div>
                   <small v-if="row.failedAttemptCount">
-                    共尝试 {{ row.attemptCount }} 次，失败 {{ row.failedAttemptCount }} 次
+                    {{ t('teacherAttendanceTemplate.k38', { attempts: row.attemptCount, failed: row.failedAttemptCount }) }}
                   </small>
                 </div>
                 <span v-else class="muted-cell">{{ t('attendanceBatch.k44') }}</span>
@@ -1089,7 +1088,7 @@ onUnmounted(() => {
                 :key="item.status"
                 :class="distributionClass(item.status)"
                 :style="{ width: statusShare(item.count) }"
-                :title="`${item.label} ${item.count} 条`"
+                :title="t('teacherAttendanceTemplate.k39', { label: item.label, count: item.count })"
               />
             </div>
             <p>{{ t('attendanceBatch.k55') }}</p>
@@ -1099,30 +1098,30 @@ onUnmounted(() => {
             <section class="statistics-charts">
               <article>
                 <header>
-                  <strong>考勤状态构成</strong>
-                  <span>累计 {{ statistics.summary.recordCount }} 条记录</span>
+                  <strong>{{ t('teacherAttendanceTemplate.k21') }}</strong>
+                  <span>{{ t('teacherAttendanceTemplate.k40', { count: statistics.summary.recordCount }) }}</span>
                 </header>
                 <div ref="statusChartEl" class="statistics-chart" />
               </article>
               <article>
                 <header>
-                  <strong>历次点名出勤率</strong>
-                  <span>按点名日期顺序展示</span>
+                  <strong>{{ t('teacherAttendanceTemplate.k22') }}</strong>
+                  <span>{{ t('teacherAttendanceTemplate.k23') }}</span>
                 </header>
                 <div ref="trendChartEl" class="statistics-chart" />
               </article>
             </section>
           </template>
           <div v-else class="statistics-empty">
-            <strong>还没有可统计的数据</strong>
-            <span>提交第一张考勤表后，这里会生成状态分布和出勤率趋势。</span>
+            <strong>{{ t('teacherAttendanceTemplate.k24') }}</strong>
+            <span>{{ t('teacherAttendanceTemplate.k25') }}</span>
           </div>
 
           <section class="student-statistics">
             <header>
               <div>
-                <strong>学生出勤明细</strong>
-                <span>当前显示 {{ filteredStudents.length }} / {{ statistics.students.length }} 人，默认从低出勤率开始</span>
+                <strong>{{ t('teacherAttendanceTemplate.k26') }}</strong>
+                <span>{{ t('teacherAttendanceTemplate.k41', { shown: filteredStudents.length, total: statistics.students.length }) }}</span>
               </div>
               <div class="student-filters">
                 <el-input
@@ -1181,7 +1180,7 @@ onUnmounted(() => {
     <el-dialog v-model="createDialog" :title="t('batchBusiness.k198')" width="620px">
       <el-form label-position="top">
         <el-form-item :label="t('batchBusiness.k199')" required>
-          <el-input v-model="createForm.name" placeholder="如：第3周课堂点名" maxlength="120" />
+          <el-input v-model="createForm.name" :placeholder="t('teacherAttendanceTemplate.k2')" maxlength="120" />
         </el-form-item>
         <el-form-item :label="t('batchBusiness.k200')" required>
           <el-date-picker
@@ -1194,9 +1193,9 @@ onUnmounted(() => {
           <div class="method-options">
             <button
               v-for="method in [
-                { value: 'Manual', icon: Check, name: '教师点名', hint: '逐人确认，可随时修改' },
-                { value: 'QrCode', icon: Grid, name: '扫码签到', hint: '投屏二维码，学生登录后签到' },
-                { value: 'Location', icon: Location, name: '定位签到', hint: '在指定签到点范围内签到' },
+                { value: 'Manual', icon: Check, name: t('teacherAttendanceTemplate.k3'), hint: t('teacherAttendanceTemplate.k4') },
+                { value: 'QrCode', icon: Grid, name: t('teacherAttendanceTemplate.k5'), hint: t('teacherAttendanceTemplate.k6') },
+                { value: 'Location', icon: Location, name: t('teacherAttendanceTemplate.k7'), hint: t('teacherAttendanceTemplate.k8') },
               ]"
               :key="method.value"
               type="button"
@@ -1229,27 +1228,27 @@ onUnmounted(() => {
                 :step="10"
                 controls-position="right"
               />
-              <span class="field-unit">米</span>
+              <span class="field-unit">{{ t('teacherAttendanceTemplate.k9') }}</span>
             </el-form-item>
             <div class="location-anchor">
               <div>
                 <Location />
                 <p>
-                  <b>教师当前位置作为签到点</b>
+                  <b>{{ t('teacherAttendanceTemplate.k10') }}</b>
                   <span v-if="createForm.targetLatitude !== null">
-                    已定位，精度约 {{ createForm.locationAccuracyMeters }} 米
+                    {{ t('teacherAttendanceTemplate.k42', { accuracy: createForm.locationAccuracyMeters }) }}
                   </span>
                   <span v-else>
                     {{ isNativeApp
-                      ? '创建前需要允许 App 获取精确位置'
-                      : '电脑无定位时，请改用教师手机 App 发起' }}
+                      ? t('teacherAttendanceTemplate.k11')
+                      : t('teacherAttendanceTemplate.k12') }}
                   </span>
                 </p>
               </div>
               <el-button
                 :loading="teacherLocationLoading"
                 @click="captureTeacherLocation"
-              >{{ createForm.targetLatitude === null ? '获取位置' : '重新定位' }}</el-button>
+              >{{ createForm.targetLatitude === null ? t('teacherAttendanceTemplate.k13') : t('teacherAttendanceTemplate.k14') }}</el-button>
             </div>
           </template>
         </div>
@@ -1260,7 +1259,7 @@ onUnmounted(() => {
           type="primary"
           :loading="createSubmitting"
           @click="createSheet"
-        >{{ createForm.checkInMethod === 'Manual' ? '建立考勤表' : '立即发起签到' }}</el-button>
+        >{{ createForm.checkInMethod === 'Manual' ? t('teacherAttendanceTemplate.k15') : t('teacherAttendanceTemplate.k16') }}</el-button>
       </template>
     </el-dialog>
 
@@ -1282,10 +1281,10 @@ onUnmounted(() => {
         <div class="qr-status" :class="{ ended: !isCheckInOpen(sheetDetail.sheet) }">
           <span />
           {{ isCheckInOpen(sheetDetail.sheet)
-            ? `动态二维码 · ${qrChallengeRemainingLabel()}`
-            : '本次签到已结束' }}
+            ? t('teacherAttendanceTemplate.k43', { remaining: qrChallengeRemainingLabel() })
+            : t('teacherAttendanceTemplate.k17') }}
         </div>
-        <p>二维码每 10 秒自动刷新，过期截图和旧链接不能签到</p>
+        <p>{{ t('teacherAttendanceTemplate.k18') }}</p>
       </div>
       <template #footer>
         <el-button
@@ -1293,8 +1292,8 @@ onUnmounted(() => {
           type="warning"
           plain
           @click="closeCheckIn"
-        >提前结束签到</el-button>
-        <el-button type="primary" @click="qrDialog = false">完成</el-button>
+        >{{ t('teacherAttendanceTemplate.k19') }}</el-button>
+        <el-button type="primary" @click="qrDialog = false">{{ t('teacherAttendanceTemplate.k20') }}</el-button>
       </template>
     </el-dialog>
   </div>

@@ -850,14 +850,14 @@ onMounted(async () => {
     <section class="page-intro">
       <div>
         <span class="section-kicker">COURSE REGISTRATION</span>
-        <h2>{{ isStudent ? '学生选课' : t('dashboard.admin.actions.selections.label') }}</h2>
-        <p v-if="isStudent">在开放时间内安排本学期课程，系统会实时校验容量、学分与上课时间。</p>
-        <p v-else>设置选课窗口、投放教学班，并以实时名单掌握教学班容量。</p>
+        <h2>{{ isStudent ? t('selectionTemplate.k0') : t('dashboard.admin.actions.selections.label') }}</h2>
+        <p v-if="isStudent">{{ t('selectionTemplate.k1') }}</p>
+        <p v-else>{{ t('selectionTemplate.k2') }}</p>
       </div>
       <el-button v-if="canManageRounds" type="primary" :icon="Plus" @click="openRound()">
-        新建选课批次
+        {{ t('selectionTemplate.k3') }}
       </el-button>
-      <el-button v-else :icon="Refresh" @click="loadRounds()">刷新名额</el-button>
+      <el-button v-else :icon="Refresh" @click="loadRounds()">{{ t('selectionTemplate.k4') }}</el-button>
     </section>
 
     <section v-if="rounds.length" class="selection-round-strip" v-loading="loading">
@@ -876,7 +876,7 @@ onMounted(async () => {
         <b>{{ round.name }}</b>
         <small>{{ formatDateTime(round.startsAt) }} — {{ formatDateTime(round.endsAt) }}</small>
         <small>{{ roundLimitLabel(round) }}</small>
-        <small>{{ scopeLabels[round.scope] ?? '普通选课' }}</small>
+        <small>{{ scopeLabels[round.scope] ?? t('selectionTemplate.k5') }}</small>
         <i :class="round.status.toLowerCase()">{{ statusLabels[round.status] }}</i>
       </button>
     </section>
@@ -885,45 +885,44 @@ onMounted(async () => {
       <section class="selection-window">
         <div class="window-seal">
           <el-icon><Clock /></el-icon>
-          <span>{{ selectedRound.isAvailableNow ? '正在开放' : statusLabels[selectedRound.status] }}</span>
+          <span>{{ selectedRound.isAvailableNow ? t('selectionTemplate.k6') : statusLabels[selectedRound.status] }}</span>
         </div>
         <div class="window-copy">
           <span>SELECTION WINDOW · {{ selectedRound.termName }}</span>
           <h3>{{ selectedRound.name }}</h3>
           <p>
             {{ t('calendar.kinds.course') }} {{ formatDateTime(selectedRound.startsAt) }}—{{ formatDateTime(selectedRound.endsAt) }}
-            <em>退课截止 {{ formatDateTime(selectedRound.withdrawalEndsAt) }}</em>
+            <em>{{ t('selectionTemplate.k58', { time: formatDateTime(selectedRound.withdrawalEndsAt) }) }}</em>
             <em>{{ roundLimitLabel(selectedRound) }}</em>
-            <em>{{ scopeLabels[selectedRound.scope] ?? '普通选课' }}</em>
+            <em>{{ scopeLabels[selectedRound.scope] ?? t('selectionTemplate.k5') }}</em>
           </p>
         </div>
         <div v-if="isStudent" class="credit-meter">
           <div>
-            <span>已选学分</span>
+            <span>{{ t('selectionTemplate.k7') }}</span>
             <b>{{ selectedCredits }}</b>
             <small>/ {{ selectedRound.maxCredits }}</small>
           </div>
           <div class="credit-track"><i :style="{ width: `${creditPercent}%` }" /></div>
           <p>
-            {{ selectedCount }}{{ selectedRound.maxCourseCount ? ` / ${selectedRound.maxCourseCount}` : '' }} 门课程
-            · 剩余可选 {{ Math.max(0, selectedRound.maxCredits - selectedCredits) }} 学分
+            {{ t('selectionTemplate.k59', { selected: selectedCount, max: selectedRound.maxCourseCount ? ` / ${selectedRound.maxCourseCount}` : '', credits: Math.max(0, selectedRound.maxCredits - selectedCredits) }) }}
           </p>
         </div>
         <div v-else class="round-actions">
           <el-button
             v-if="canManageRounds && selectedRound.status === 'Draft'"
             @click="openRound(selectedRound)"
-          >编辑批次</el-button>
+          >{{ t('selectionTemplate.k8') }}</el-button>
           <el-button
             v-if="canManageRounds && selectedRound.status === 'Draft'"
             type="success"
             @click="openSelection(selectedRound)"
-          >开放选课</el-button>
+          >{{ t('selectionTemplate.k9') }}</el-button>
           <el-button
             v-if="canManageRounds && selectedRound.status === 'Open'"
             type="warning"
             @click="closeSelection(selectedRound)"
-          >关闭选课</el-button>
+          >{{ t('selectionTemplate.k10') }}</el-button>
           <el-button
             v-if="canManageRounds && selectedRound.status === 'Draft'"
             type="danger"
@@ -937,15 +936,15 @@ onMounted(async () => {
         <div class="selection-ledger-head">
           <div>
             <span>OFFERING LEDGER</span>
-            <h3>本轮教学班</h3>
-            <p>{{ offerings.length }} 个教学班 · 开放后配置锁定，名单随学生选退实时更新</p>
+            <h3>{{ t('selectionTemplate.k11') }}</h3>
+            <p>{{ t('selectionTemplate.k60', { count: offerings.length }) }}</p>
           </div>
           <el-button
             v-if="selectedRound.status === 'Draft'"
             type="primary"
             :icon="Plus"
             @click="openOffering()"
-          >加入教学班</el-button>
+          >{{ t('selectionTemplate.k12') }}</el-button>
         </div>
         <el-table :data="offerings" class="data-table">
           <el-table-column :label="t('batchBusiness.k12')" min-width="260">
@@ -956,12 +955,12 @@ onMounted(async () => {
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="教师 / 行政班" min-width="200">
+          <el-table-column :label="t('selectionTemplate.k13')" min-width="200">
             <template #default="{ row }">
               <div class="course-name">
-                <b>{{ row.teacherNames.join('、') || '未安排' }}</b>
+                <b>{{ row.teacherNames.join(t('academicPlanning.separator')) || t('selectionTemplate.k14') }}</b>
                 <span>
-                  {{ row.isOpenToAll ? t('courseStats.universityStudents') : row.classNames.join('、') }}
+                  {{ row.isOpenToAll ? t('courseStats.universityStudents') : row.classNames.join(t('academicPlanning.separator')) }}
                   · {{ roundGradeLabel(selectedRound) }}
                 </span>
               </div>
@@ -972,13 +971,13 @@ onMounted(async () => {
             <template #default="{ row }">
               <b class="capacity-number">{{ row.enrolledCount }} / {{ row.capacity }}</b>
               <small v-if="row.waitlistedCount" class="waitlist-count">
-                候补 {{ row.waitlistedCount }} {{ t('graduationAudits.people') }}
+                {{ t('selectionTemplate.k61', { count: row.waitlistedCount }) }}
               </small>
             </template>
           </el-table-column>
           <el-table-column :label="t('businessLabels.actions')" width="190" fixed="right">
             <template #default="{ row }">
-              <el-button link type="primary" @click="showRoster(row)">名单管理</el-button>
+              <el-button link type="primary" @click="showRoster(row)">{{ t('selectionTemplate.k15') }}</el-button>
               <el-button
                 v-if="selectedRound.status === 'Draft'"
                 link
@@ -1002,11 +1001,11 @@ onMounted(async () => {
           <div class="selection-timetable-head">
             <div>
               <span>WEEKLY ARRANGEMENT</span>
-              <h3>已选课程表</h3>
+              <h3>{{ t('selectionTemplate.k16') }}</h3>
               <p>
-                {{ selectedCount ? `已排入 ${selectedCount} 门课程` : '选择课程后将在此形成周课表' }}
+                {{ selectedCount ? t('selectionTemplate.k62', { count: selectedCount }) : t('selectionTemplate.k17') }}
                 <template v-if="previewOffering">
-                  · 正在试排“{{ previewOffering.courseName }}”
+                  {{ t('selectionTemplate.k63', { name: previewOffering.courseName }) }}
                 </template>
               </p>
             </div>
@@ -1014,14 +1013,14 @@ onMounted(async () => {
               v-if="previewOffering"
               plain
               @click="previewOfferingId = ''"
-            >结束试排</el-button>
+            >{{ t('selectionTemplate.k18') }}</el-button>
           </div>
           <el-alert
             v-if="previewConflictNames.length"
             class="selection-preview-alert"
             type="error"
             :closable="false"
-            :title="`试排课程与“${previewConflictNames.join('、')}”时间冲突，不能同时选择。`"
+            :title="t('selectionTemplate.k64', { names: previewConflictNames.join(t('academicPlanning.separator')) })"
           />
           <div class="selection-timetable-scroll">
             <div
@@ -1045,7 +1044,7 @@ onMounted(async () => {
                 :style="{ gridColumn: 1, gridRow: period + 1 }"
               >
                 <b>{{ period }}</b>
-                <span>第 {{ period }} 节</span>
+                <span>{{ t('selectionTemplate.k65', { period }) }}</span>
               </div>
               <div
                 v-for="cell in timetableCells"
@@ -1075,8 +1074,8 @@ onMounted(async () => {
                 >
                   <b>{{ entry.courseName }}</b>
                   <span>
-                    {{ entry.startWeek }}—{{ entry.endWeek }} 周
-                    {{ patternLabels[entry.weekPattern] === '每周' ? '' : patternLabels[entry.weekPattern] }}
+                    {{ t('selectionTemplate.k66', { start: entry.startWeek, end: entry.endWeek }) }}
+                    {{ entry.weekPattern === 'All' ? '' : patternLabels[entry.weekPattern] }}
                   </span>
                   <small>{{ entry.classroomName }}</small>
                 </article>
@@ -1093,7 +1092,7 @@ onMounted(async () => {
               :key="offering.id"
               :class="{ preview: offering.id === previewOfferingId }"
             >
-              {{ offering.courseName }} · 不占固定节次与教室
+              {{ t('selectionTemplate.k67', { course: offering.courseName }) }}
             </span>
           </div>
         </section>
@@ -1102,8 +1101,8 @@ onMounted(async () => {
           <div class="selection-catalog-head">
             <div>
               <span>AVAILABLE CLASSES</span>
-              <h3>本轮可选教学班</h3>
-              <p>先试排再选课；可用“重修可选”仅查看历史成绩未通过、且尚未通过的课程。提交时服务端会再次校验。</p>
+              <h3>{{ t('selectionTemplate.k19') }}</h3>
+              <p>{{ t('selectionTemplate.k20') }}</p>
             </div>
             <b>{{ filteredOfferings.length }} / {{ offerings.length }}</b>
           </div>
@@ -1117,12 +1116,12 @@ onMounted(async () => {
             <el-segmented
               v-model="offeringStatus"
               :options="[
-                { label: '全部', value: 'All' },
-                { label: '可选', value: 'Selectable' },
-                { label: '重修可选', value: 'Retake' },
-                { label: '候补', value: 'Waitlisted' },
-                { label: '已选', value: 'Selected' },
-                { label: '受限', value: 'Blocked' },
+                { label: t('selectionTemplate.k21'), value: 'All' },
+                { label: t('selectionTemplate.k22'), value: 'Selectable' },
+                { label: t('selectionTemplate.k23'), value: 'Retake' },
+                { label: t('selectionTemplate.k24'), value: 'Waitlisted' },
+                { label: t('selectionTemplate.k25'), value: 'Selected' },
+                { label: t('selectionTemplate.k26'), value: 'Blocked' },
               ]"
             />
           </div>
@@ -1148,18 +1147,18 @@ onMounted(async () => {
               <span>{{ offering.courseCode }} · {{ offering.taskNumber }}</span>
               <h3>{{ offering.courseName }}</h3>
               <p>
-                {{ offering.teacherNames.join('、') || '教师待定' }} · {{ offering.credits }} 学分
-                <el-tag v-if="offering.isRetake && offering.enrollmentStatus !== 'Enrolled'" size="small" type="warning" effect="plain" style="margin-left:6px">重修可选</el-tag>
+                {{ t('selectionTemplate.k68', { teachers: offering.teacherNames.join(t('academicPlanning.separator')) || t('selectionTemplate.k27'), credits: offering.credits }) }}
+                <el-tag v-if="offering.isRetake && offering.enrollmentStatus !== 'Enrolled'" size="small" type="warning" effect="plain" style="margin-left:6px">{{ t('selectionTemplate.k23') }}</el-tag>
               </p>
             </div>
             <i v-if="offering.enrollmentStatus === 'Enrolled'" class="selected-mark">
-              <el-icon><CircleCheck /></el-icon> 已选
+              <el-icon><CircleCheck /></el-icon> {{ t('selectionTemplate.k25') }}
             </i>
             <el-tag
               v-else-if="offering.enrollmentStatus === 'Waitlisted'"
               type="warning"
               effect="dark"
-            >候补第 {{ offering.waitlistPosition }} 位</el-tag>
+            >{{ t('selectionTemplate.k69', { position: offering.waitlistPosition }) }}</el-tag>
           </header>
           <div class="ticket-schedules">
             <div v-for="schedule in (offering.schedules ?? [])" :key="formatSchedule(schedule)">
@@ -1167,9 +1166,9 @@ onMounted(async () => {
               <span>{{ formatSchedule(schedule) }}</span>
             </div>
             <span v-if="offering.isFlexible" class="schedule-missing">
-              非排时课程 · 不占正常时间与场地
+              {{ t('selectionTemplate.k28') }}
             </span>
-            <span v-else-if="!(offering.schedules ?? []).length" class="schedule-missing">课表尚未发布</span>
+            <span v-else-if="!(offering.schedules ?? []).length" class="schedule-missing">{{ t('selectionTemplate.k29') }}</span>
           </div>
           <div
             v-if="!['Enrolled', 'Waitlisted'].includes(offering.enrollmentStatus) && offeringBlockReason(offering)"
@@ -1180,15 +1179,15 @@ onMounted(async () => {
           <footer>
             <div class="seat-meter">
               <template v-if="offering.isRetake && offering.enrollmentStatus !== 'Enrolled'">
-                <span>剩余 {{ Math.max(0, Math.ceil(offering.capacity * 1.15) - offering.enrolledCount) }} / {{ Math.ceil(offering.capacity * 1.15) }} 席 <em>(重修扩容)</em></span>
+                <span>{{ t('selectionTemplate.k70', { remaining: Math.max(0, Math.ceil(offering.capacity * 1.15) - offering.enrolledCount), capacity: Math.ceil(offering.capacity * 1.15) }) }}</span>
                 <div><i :style="{ width: `${Math.min(100, offering.enrolledCount / (Math.ceil(offering.capacity * 1.15)) * 100)}%` }" /></div>
               </template>
               <template v-else>
-                <span>剩余 {{ Math.max(0, offering.capacity - offering.enrolledCount) }} / {{ offering.capacity }} 席</span>
+                <span>{{ t('selectionTemplate.k71', { remaining: Math.max(0, offering.capacity - offering.enrolledCount), capacity: offering.capacity }) }}</span>
                 <div><i :style="{ width: `${Math.min(100, offering.enrolledCount / offering.capacity * 100)}%` }" /></div>
               </template>
               <small v-if="offering.waitlistedCount">
-                当前候补 {{ offering.waitlistedCount }} {{ t('graduationAudits.people') }}
+                {{ t('selectionTemplate.k72', { count: offering.waitlistedCount }) }}
               </small>
             </div>
             <el-button
@@ -1196,7 +1195,7 @@ onMounted(async () => {
               text
               :type="offering.id === previewOfferingId ? 'warning' : 'primary'"
               @click="togglePreview(offering)"
-            >{{ offering.id === previewOfferingId ? '取消试排' : '课表试排' }}</el-button>
+            >{{ offering.id === previewOfferingId ? t('selectionTemplate.k30') : t('selectionTemplate.k31') }}</el-button>
             <el-button
               v-if="offering.enrollmentStatus === 'Enrolled'"
               type="danger"
@@ -1210,25 +1209,25 @@ onMounted(async () => {
               plain
               :disabled="selectedRound.status !== 'Open'"
               @click="cancelWaitlist(offering)"
-            >取消候补</el-button>
+            >{{ t('selectionTemplate.k32') }}</el-button>
             <el-button
               v-else-if="isOfferingFull(offering) && !offeringEligibilityReason(offering)"
               type="warning"
               @click="joinWaitlist(offering)"
-            >{{ offering.isRetake ? '重修候补' : '加入候补' }}</el-button>
+            >{{ offering.isRetake ? t('selectionTemplate.k33') : t('selectionTemplate.k34') }}</el-button>
             <el-button
               v-else
               type="primary"
               :disabled="Boolean(offeringEligibilityReason(offering))"
               @click="enroll(offering)"
             >{{ offering.enrollmentStatus === 'Withdrawn'
-              ? '重新选择'
-              : offering.isRetake ? '重修选课' : '选择课程' }}</el-button>
+              ? t('selectionTemplate.k35')
+              : offering.isRetake ? t('selectionTemplate.k36') : t('selectionTemplate.k37') }}</el-button>
           </footer>
         </article>
         <el-empty
           v-if="!filteredOfferings.length"
-          :description="offerings.length ? '没有符合当前筛选条件的教学班' : '本轮没有适合你所在班级的课程'"
+          :description="offerings.length ? t('selectionTemplate.k38') : t('selectionTemplate.k39')"
         />
         </section>
       </template>
@@ -1238,7 +1237,7 @@ onMounted(async () => {
 
     <el-dialog
       v-model="roundDialog"
-      :title="editingRoundId ? '编辑选课批次' : '新建选课批次'"
+      :title="editingRoundId ? t('selectionTemplate.k40') : t('selectionTemplate.k3')"
       width="720px"
     >
       <el-form label-position="top">
@@ -1249,15 +1248,15 @@ onMounted(async () => {
             </el-select>
           </el-form-item>
           <el-form-item :label="t('businessLabels.batchName')" required>
-            <el-input v-model="roundForm.name" placeholder="如 第一轮选课" />
+            <el-input v-model="roundForm.name" :placeholder="t('selectionTemplate.k41')" />
           </el-form-item>
         </div>
         <el-form-item :label="t('batchBusiness.k92')" required>
           <el-radio-group v-model="roundForm.scope">
-            <el-radio value="All">普通选课</el-radio>
-            <el-radio value="RetakeOnly">仅限重修</el-radio>
+            <el-radio value="All">{{ t('selectionTemplate.k5') }}</el-radio>
+            <el-radio value="RetakeOnly">{{ t('selectionTemplate.k42') }}</el-radio>
           </el-radio-group>
-          <div class="form-hint">仅限重修批次独立按本批次时间开放和关闭，只有历史成绩未通过且尚未通过的学生可见并办理。</div>
+          <div class="form-hint">{{ t('selectionTemplate.k43') }}</div>
         </el-form-item>
         <div class="form-grid">
           <el-form-item :label="t('batchBusiness.k93')" required>
@@ -1288,7 +1287,7 @@ onMounted(async () => {
               <el-option
                 v-for="grade in gradeOptions"
                 :key="grade"
-                :label="`${grade} 级`"
+                :label="t('selectionTemplate.k73', { year: grade })"
                 :value="grade"
               />
             </el-select>
@@ -1305,7 +1304,7 @@ onMounted(async () => {
         <el-alert
           type="info"
           :closable="false"
-          title="适用年级会同时限制学生可见批次、自主选课、候补、管理员代选和自动递补；留空表示全部年级。"
+          :title="t('selectionTemplate.k44')"
         />
         <el-form-item :label="t('businessLabels.description')">
           <el-input v-model="roundForm.notes" type="textarea" :rows="3" />
@@ -1319,7 +1318,7 @@ onMounted(async () => {
 
     <el-dialog
       v-model="offeringDialog"
-      :title="editingOfferingId ? '编辑教学班配置' : '加入教学班'"
+      :title="editingOfferingId ? t('selectionTemplate.k45') : t('selectionTemplate.k12')"
       width="620px"
     >
       <el-form label-position="top">
@@ -1332,7 +1331,7 @@ onMounted(async () => {
             <el-option
               v-for="task in selectableTasks"
               :key="task.id"
-              :label="`${task.taskNumber} · ${task.courseCode} ${task.courseName}${task.schedulingMode === 'Flexible' ? '（非排时）' : ''}`"
+              :label="`${task.taskNumber} · ${task.courseCode} ${task.courseName}${task.schedulingMode === 'Flexible' ? t('selectionTemplate.k74') : ''}`"
               :value="task.id"
             />
           </el-select>
@@ -1345,7 +1344,7 @@ onMounted(async () => {
             <el-switch
               v-model="offeringForm.isOpenToAll"
               :active-text="t('courseStats.universityStudents')"
-              inactive-text="教学任务关联班级"
+              :inactive-text="t('selectionTemplate.k46')"
             />
           </el-form-item>
         </div>
@@ -1368,7 +1367,7 @@ onMounted(async () => {
             <b>{{ roster.taskName }}</b>
             <small>
               {{ t('appUpdates.channels.Production') }} {{ roster.enrolledCount }} / {{ roster.capacity }} {{ t('graduationAudits.people') }}
-              <template v-if="roster.waitlistedCount"> · 候补 {{ roster.waitlistedCount }} {{ t('graduationAudits.people') }}</template>
+              <template v-if="roster.waitlistedCount">{{ t('selectionTemplate.k75', { count: roster.waitlistedCount }) }}</template>
             </small>
           </div>
           <div class="roster-actions">
@@ -1377,14 +1376,14 @@ onMounted(async () => {
               type="primary"
               :icon="Plus"
               @click="openProxyEnrollment"
-            >代选学生</el-button>
+            >{{ t('selectionTemplate.k47') }}</el-button>
             <el-button
               v-if="isManager"
               type="danger"
               plain
               :icon="Plus"
               @click="openForceEnrollment"
-            >强制选课</el-button>
+            >{{ t('selectionTemplate.k48') }}</el-button>
           </div>
         </div>
         <el-alert
@@ -1392,14 +1391,14 @@ onMounted(async () => {
           class="roster-notice"
           type="info"
           :closable="false"
-          title="公共必修课支持校级教务代选；系统仍会校验年级范围、教学班容量、课程门数、学分上限、重复课程和课表冲突。"
+          :title="t('selectionTemplate.k49')"
         />
         <el-alert
           v-if="isManager"
           class="roster-notice force-notice"
           type="warning"
           :closable="false"
-          title="强制选课将忽略容量、时间冲突、学分上限和重复课程等限制，直接加入名单。"
+          :title="t('selectionTemplate.k50')"
         />
         <div class="roster-filter">
           <el-input
@@ -1410,7 +1409,7 @@ onMounted(async () => {
             @clear="filterRoster"
           />
           <el-select v-model="rosterGrade" clearable :placeholder="t('businessLabels.allGrades')" @change="filterRoster">
-            <el-option v-for="grade in roster.filterOptions?.grades" :key="grade" :label="`${grade} 级`" :value="grade" />
+            <el-option v-for="grade in roster.filterOptions?.grades" :key="grade" :label="t('selectionTemplate.k73', { year: grade })" :value="grade" />
           </el-select>
           <el-select v-model="rosterMajorId" clearable :placeholder="t('businessLabels.allMajors')" @change="() => { rosterClassId = undefined; filterRoster() }">
             <el-option v-for="major in roster.filterOptions?.majors" :key="major.majorId" :label="major.majorName" :value="major.majorId" />
@@ -1424,7 +1423,7 @@ onMounted(async () => {
           <el-table-column prop="studentNumber" :label="t('businessLabels.studentNumber')" width="130" />
           <el-table-column prop="name" :label="t('businessLabels.name')" width="90" />
           <el-table-column :label="t('businessLabels.grade')" width="80">
-            <template #default="{ row }">{{ row.grade }} 级</template>
+            <template #default="{ row }">{{ t('selectionTemplate.k73', { year: row.grade }) }}</template>
           </el-table-column>
           <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" min-width="150" />
           <el-table-column :label="t('batchBusiness.k105')" min-width="130">
@@ -1432,7 +1431,7 @@ onMounted(async () => {
           </el-table-column>
           <el-table-column v-if="roster.canProxyEnroll" :label="t('businessLabels.actions')" width="80" fixed="right">
             <template #default="{ row }">
-              <el-button link type="danger" @click="removeFromRoster(row)">移出</el-button>
+              <el-button link type="danger" @click="removeFromRoster(row)">{{ t('selectionTemplate.k51') }}</el-button>
             </template>
           </el-table-column>
           <template #empty><el-empty :description="t('batchBusiness.k106')" /></template>
@@ -1447,16 +1446,16 @@ onMounted(async () => {
           <div class="waitlist-panel-head">
             <div>
               <span>WAITLIST</span>
-              <b>候补队列</b>
+              <b>{{ t('selectionTemplate.k52') }}</b>
             </div>
-            <small>退课释放名额后，系统按顺位重新校验并自动递补</small>
+            <small>{{ t('selectionTemplate.k53') }}</small>
           </div>
           <el-table :data="roster.waitlist">
             <el-table-column prop="position" :label="t('batchBusiness.k107')" width="70" />
             <el-table-column prop="studentNumber" :label="t('businessLabels.studentNumber')" width="130" />
             <el-table-column prop="name" :label="t('businessLabels.name')" width="90" />
             <el-table-column :label="t('businessLabels.grade')" width="80">
-              <template #default="{ row }">{{ row.grade }} 级</template>
+              <template #default="{ row }">{{ t('selectionTemplate.k73', { year: row.grade }) }}</template>
             </el-table-column>
             <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" min-width="150" />
             <el-table-column :label="t('batchBusiness.k108')" min-width="130">
@@ -1469,7 +1468,7 @@ onMounted(async () => {
               fixed="right"
             >
               <template #default="{ row }">
-                <el-button link type="danger" @click="removeFromWaitlist(row)">移出</el-button>
+                <el-button link type="danger" @click="removeFromWaitlist(row)">{{ t('selectionTemplate.k51') }}</el-button>
               </template>
             </el-table-column>
             <template #empty><el-empty :description="t('batchBusiness.k109')" /></template>
@@ -1488,7 +1487,7 @@ onMounted(async () => {
       <template v-if="roster">
         <div class="proxy-course-note">
           <b>{{ roster.courseName }}</b>
-          <span>{{ roster.taskNumber }} · 当前 {{ roster.enrolledCount }} / {{ roster.capacity }} {{ t('graduationAudits.people') }}</span>
+          <span>{{ roster.taskNumber }}{{ t('selectionTemplate.k76', { count: `${roster.enrolledCount} / ${roster.capacity}` }) }}</span>
         </div>
         <div class="proxy-search">
           <el-input
@@ -1498,7 +1497,7 @@ onMounted(async () => {
             @keyup.enter="loadEligibleStudents(1)"
             @clear="loadEligibleStudents(1)"
           />
-          <el-button type="primary" @click="loadEligibleStudents(1)">查询学生</el-button>
+          <el-button type="primary" @click="loadEligibleStudents(1)">{{ t('selectionTemplate.k54') }}</el-button>
         </div>
         <el-table
           v-loading="eligibleLoading"
@@ -1511,7 +1510,7 @@ onMounted(async () => {
           <el-table-column prop="studentNumber" :label="t('businessLabels.studentNumber')" width="130" />
           <el-table-column prop="name" :label="t('businessLabels.name')" width="90" />
           <el-table-column :label="t('businessLabels.grade')" width="80">
-            <template #default="{ row }">{{ row.grade }} 级</template>
+            <template #default="{ row }">{{ t('selectionTemplate.k73', { year: row.grade }) }}</template>
           </el-table-column>
           <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" min-width="150" />
           <el-table-column prop="majorName" :label="t('businessLabels.major')" min-width="150" />
@@ -1536,7 +1535,7 @@ onMounted(async () => {
             :loading="proxySubmitting"
             :disabled="selectedStudentIds.length === 0"
             @click="proxyEnroll"
-          >确认代选</el-button>
+          >{{ t('selectionTemplate.k55') }}</el-button>
         </div>
       </template>
     </el-dialog>
@@ -1545,13 +1544,13 @@ onMounted(async () => {
       <template v-if="roster">
         <div class="proxy-course-note">
           <b>{{ roster.courseName }}</b>
-          <span>{{ roster.taskNumber }} · 当前 {{ roster.enrolledCount }} / {{ roster.capacity }} {{ t('graduationAudits.people') }}</span>
+          <span>{{ roster.taskNumber }}{{ t('selectionTemplate.k76', { count: `${roster.enrolledCount} / ${roster.capacity}` }) }}</span>
         </div>
         <el-alert
           class="roster-notice"
           type="error"
           :closable="false"
-          title="强制选课将忽略容量、时间冲突、学分上限、重复课程等全部限制，请谨慎操作。"
+          :title="t('selectionTemplate.k56')"
         />
         <div class="proxy-search" style="margin-top:12px">
           <el-input
@@ -1562,7 +1561,7 @@ onMounted(async () => {
             @keyup.enter="loadForceEligibleStudents(1)"
             @clear="loadForceEligibleStudents(1)"
           />
-          <el-button type="primary" @click="loadForceEligibleStudents(1)">查询学生</el-button>
+          <el-button type="primary" @click="loadForceEligibleStudents(1)">{{ t('selectionTemplate.k54') }}</el-button>
         </div>
         <el-table
           v-loading="eligibleLoading"
@@ -1575,7 +1574,7 @@ onMounted(async () => {
           <el-table-column prop="studentNumber" :label="t('businessLabels.studentNumber')" width="130" />
           <el-table-column prop="name" :label="t('businessLabels.name')" width="90" />
           <el-table-column :label="t('businessLabels.grade')" width="80">
-            <template #default="{ row }">{{ row.grade }} 级</template>
+            <template #default="{ row }">{{ t('selectionTemplate.k73', { year: row.grade }) }}</template>
           </el-table-column>
           <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" min-width="150" />
           <el-table-column prop="collegeName" :label="t('businessLabels.college')" min-width="120" />
@@ -1600,7 +1599,7 @@ onMounted(async () => {
             :loading="forceSubmitting"
             :disabled="selectedStudentIds.length === 0"
             @click="forceEnrollSubmit"
-          >确认强制选课</el-button>
+          >{{ t('selectionTemplate.k57') }}</el-button>
         </div>
       </template>
     </el-dialog>

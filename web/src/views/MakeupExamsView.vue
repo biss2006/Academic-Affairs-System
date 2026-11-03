@@ -554,10 +554,10 @@ onBeforeUnmount(() => {
     <section class="page-intro">
       <div>
         <span class="section-kicker">MAKE-UP EXAMINATION</span>
-        <h2>{{ isManager ? '补考安排' : isTeacher ? '补考监考' : '我的补考' }}</h2>
-        <p>{{ isManager ? '为不及格、缺考或缓考通过的学生安排补考，登记考生并录入成绩。' : '查看已发布的补考日程。' }}</p>
+        <h2>{{ isManager ? t('examsTemplate.k31') : isTeacher ? t('examsTemplate.k32') : t('examsTemplate.k33') }}</h2>
+        <p>{{ isManager ? t('examsTemplate.k34') : t('examsTemplate.k35') }}</p>
       </div>
-      <el-button v-if="isManager" type="primary" :icon="Plus" @click="openPlan">新建补考计划</el-button>
+      <el-button v-if="isManager" type="primary" :icon="Plus" @click="openPlan">{{ t('examsTemplate.k48') }}</el-button>
       <el-button v-else :icon="Refresh" @click="load">{{ t('workflowBatch.k6') }}</el-button>
     </section>
 
@@ -565,7 +565,7 @@ onBeforeUnmount(() => {
       <section class="exam-plan-strip">
         <button v-for="plan in plans" :key="plan.id" :class="{ active: selected?.id === plan.id, 'historical-record': !plan.termIsCurrent && !plan.termIsArchived, 'archived-record': plan.termIsArchived }" @click="selectPlan(plan.id)">
           <span>{{ plan.termName }}</span><b>{{ plan.name }}</b>
-          <small>{{ plan.sessionCount }} 个场次</small><i>{{ statusLabels[plan.status] }}</i>
+          <small>{{ t('examsTemplate.k59', { count: plan.sessionCount }) }}</small><i>{{ statusLabels[plan.status] }}</i>
         </button>
       </section>
       <section v-if="selected" class="exam-board" v-loading="loading">
@@ -573,10 +573,10 @@ onBeforeUnmount(() => {
           <div>
             <span>MAKE-UP EXAM TIMELINE</span>
             <h3>{{ selected.name }}</h3>
-            <p>{{ selected.termName }} · {{ selected.sessions.length }} 个补考场次</p>
+            <p>{{ t('examsTemplate.k61', { term: selected.termName, count: selected.sessions.length }) }}</p>
           </div>
           <div class="exam-actions">
-            <el-button v-if="selected.status === 'Draft'" :icon="MagicStick" type="success" :disabled="arrangementJobRunning" @click="startAutoCreate">一键生成</el-button>
+            <el-button v-if="selected.status === 'Draft'" :icon="MagicStick" type="success" :disabled="arrangementJobRunning" @click="startAutoCreate">{{ t('examsTemplate.k37') }}</el-button>
             <el-button v-if="selected.status === 'Draft'" @click="autoArrange('rooms')" :loading="arrangeLoading" :disabled="arrangementJobRunning || ['Queued', 'Running'].includes(autoJobStatus ?? '')">{{ t('workflowBatch.k13') }}</el-button>
             <el-button v-if="selected.status === 'Draft'" @click="autoArrange('invigilators')" :loading="arrangeLoading" :disabled="arrangementJobRunning || ['Queued', 'Running'].includes(autoJobStatus ?? '')">{{ t('workflowBatch.k10') }}</el-button>
             <el-button v-if="selected.status === 'Draft'" :icon="Setting" @click="autoArrange('all')" :loading="arrangeLoading" :disabled="arrangementJobRunning || ['Queued', 'Running'].includes(autoJobStatus ?? '')">{{ t('workflowBatch.k12') }}</el-button>
@@ -587,14 +587,14 @@ onBeforeUnmount(() => {
         </header>
         <el-alert
           v-if="arrangementJob"
-          :title="arrangementJob.status === 'Failed' ? '后台编排失败' : arrangementJob.status === 'Succeeded' ? '后台编排完成' : '后台正在编排补考'"
+          :title="arrangementJob.status === 'Failed' ? t('examsTemplate.k7') : arrangementJob.status === 'Succeeded' ? t('examsTemplate.k8') : t('examsTemplate.k38')"
           :type="arrangementJob.status === 'Failed' ? 'error' : arrangementJob.status === 'Succeeded' ? 'success' : 'info'"
           :closable="false"
           show-icon
           style="margin-bottom: 16px"
         >
           <template #default>
-            <p>{{ arrangementJob.errorMessage || arrangementJob.resultMessage || arrangementJob.currentStep || '等待后台任务处理' }}</p>
+            <p>{{ arrangementJob.errorMessage || arrangementJob.resultMessage || arrangementJob.currentStep || t('examsTemplate.k10') }}</p>
             <el-progress
               v-if="arrangementJobRunning"
               :percentage="arrangementProgress"
@@ -618,11 +618,11 @@ onBeforeUnmount(() => {
             <el-option :label="t('batchBusiness.k27')" value="invigilator" />
             <el-option :label="t('batchBusiness.k37')" value="complete" />
           </el-select>
-          <span>显示 {{ filteredSessions.length }}/{{ selected.sessions.length }} 个场次</span>
+          <span>{{ t('examsTemplate.k71', { shown: filteredSessions.length, total: selected.sessions.length }) }}</span>
           <template v-if="selected.status === 'Draft'">
             <el-button link type="primary" @click="selectFilteredSessions">{{ t('workflowBatch.k22') }}</el-button>
             <el-button link @click="clearSessionSelection">{{ t('workflowBatch.k9') }}</el-button>
-            <el-tag v-if="selectedSessionIds.length" type="info">已选 {{ selectedSessionIds.length }} 个</el-tag>
+            <el-tag v-if="selectedSessionIds.length" type="info">{{ t('examsTemplate.k64', { count: selectedSessionIds.length }) }}</el-tag>
           </template>
         </div>
         <div class="exam-timeline">
@@ -640,27 +640,27 @@ onBeforeUnmount(() => {
               <span>{{ session.courseCode }} · {{ session.taskNumber }}</span>
               <h4>{{ session.courseName }}</h4>
               <p>
-                <template v-if="session.classroomId">{{ session.buildingName }} · {{ session.classroomName }} · {{ session.classroomCapacity }}座</template>
+                <template v-if="session.classroomId">{{ session.buildingName }} · {{ session.classroomName }} · {{ t('examsTemplate.k66', { capacity: session.classroomCapacity }) }}</template>
                 <template v-else><el-tag size="small" type="warning">{{ t('batchBusiness.k23') }}</el-tag></template>
                 · {{ session.enrolledCount ?? session.studentCount ?? 0 }} {{ t('graduationAudits.people') }}
-                <template v-if="session.requiredBuildingName"> · 限{{ session.requiredBuildingName }}</template>
-                <template v-if="session.requiredInvigilatorCount > 1"> · {{ session.requiredInvigilatorCount }}名监考</template>
+                <template v-if="session.requiredBuildingName">{{ t('examsTemplate.k67', { building: session.requiredBuildingName }) }}</template>
+                <template v-if="session.requiredInvigilatorCount > 1">{{ t('examsTemplate.k68', { count: session.requiredInvigilatorCount }) }}</template>
               </p>
             </div>
             <div class="exam-staff">
               <span>{{ t('workflowBatch.k11') }}</span>
-              <b>{{ session.invigilatorNames.length ? session.invigilatorNames.join('、') : '待分配' }}</b>
+              <b>{{ session.invigilatorNames.length ? session.invigilatorNames.join(t('academicPlanning.separator')) : t('examsTemplate.k17') }}</b>
               <small>{{ timeText(session.startsAt) }}—{{ timeText(session.endsAt) }}</small>
             </div>
             <div class="exam-row-actions">
               <el-button link type="primary" @click="showRoster(session)">{{ t('batchBusiness.k35') }}</el-button>
-              <el-button v-if="selected.status === 'Draft'" link type="success" @click="openEnrollment(session)">登记考生</el-button>
+              <el-button v-if="selected.status === 'Draft'" link type="success" @click="openEnrollment(session)">{{ t('examsTemplate.k39') }}</el-button>
               <el-button v-if="selected.status === 'Draft'" link type="primary" @click="openSession(session)">{{ t('businessLabels.edit') }}</el-button>
               <el-button v-if="selected.status === 'Draft'" link type="danger" @click="removeSession(session)">{{ t('businessLabels.remove') }}</el-button>
             </div>
           </article>
-          <el-empty v-if="!selected.sessions.length" description="尚未安排补考场次，点击「批量安排场次」开始。" />
-          <el-empty v-else-if="!filteredSessions.length" description="没有符合筛选条件的补考场次" />
+          <el-empty v-if="!selected.sessions.length" :description="t('examsTemplate.k40')" />
+          <el-empty v-else-if="!filteredSessions.length" :description="t('examsTemplate.k41')" />
         </div>
       </section>
     </template>
@@ -670,8 +670,8 @@ onBeforeUnmount(() => {
       <header>
         <div>
           <span>MAKE-UP EXAM GRADING</span>
-          <h3>任课补考成绩录入</h3>
-          <p>缓考按正常权重计入平时分；普通补考合格按60分记入最终成绩。</p>
+          <h3>{{ t('examsTemplate.k42') }}</h3>
+          <p>{{ t('examsTemplate.k43') }}</p>
         </div>
       </header>
       <div class="exam-timeline">
@@ -685,11 +685,11 @@ onBeforeUnmount(() => {
             <h4>{{ session.courseName }}</h4>
             <p>
               {{ session.buildingName ? `${session.buildingName} · ${session.classroomName}` : t('dashboard.student.examRoomPending') }}
-              · {{ session.enrolledCount }} 人 · 已录 {{ session.gradedCount }} {{ t('graduationAudits.people') }}
+              {{ t('examsTemplate.k72', { count: session.enrolledCount, graded: session.gradedCount }) }}
             </p>
           </div>
           <div class="exam-row-actions">
-            <el-button type="warning" @click="openScoreDialog(session)">录入成绩</el-button>
+            <el-button type="warning" @click="openScoreDialog(session)">{{ t('examsTemplate.k44') }}</el-button>
           </div>
         </article>
       </div>
@@ -707,21 +707,21 @@ onBeforeUnmount(() => {
           <p>{{ item.buildingName ? `${item.buildingName} · ${item.classroomName}` : t('dashboard.student.examRoomPending') }}</p>
           <el-tag v-if="item.seatNumber" size="small" type="success">{{ t('batchBusiness.k28') }} {{ item.seatNumber }}</el-tag>
           <p v-if="item.reason" style="margin-top: 4px">
-            <span>补考原因：{{ item.reason === 1 ? t('statisticsStatuses.fail') : item.reason === 2 ? t('dashboard.student.examStatus.Absent') : '缓考通过' }}</span>
-            <span v-if="item.makeupScore != null"> · 成绩：<b>{{ item.makeupScore }}</b></span>
+            <span>{{ t('examsTemplate.k73', { reason: item.reason === 1 ? t('statisticsStatuses.fail') : item.reason === 2 ? t('dashboard.student.examStatus.Absent') : t('examsTemplate.k45') }) }}</span>
+            <span v-if="item.makeupScore != null">{{ t('examsTemplate.k74') }}<b>{{ item.makeupScore }}</b></span>
           </p>
         </div>
         <footer>
           <el-icon><UserFilled /></el-icon>
-          监考：{{ item.invigilatorNames?.join('、') || '待定' }}
+          {{ t('examsTemplate.k70', { names: item.invigilatorNames?.join(t('academicPlanning.separator')) || t('examsTemplate.k20') }) }}
         </footer>
       </article>
-      <el-empty v-if="!personal.length" description="暂无已发布补考安排" />
+      <el-empty v-if="!personal.length" :description="t('examsTemplate.k46')" />
     </section>
 
     <!-- Teacher invigilation schedule -->
     <section v-if="isTeacher && personal.length" class="exam-ticket-grid" v-loading="loading" style="margin-top: 0">
-      <h3 style="margin-bottom: 16px; font-size: 16px; color: #666">补考监考安排</h3>
+      <h3 style="margin-bottom: 16px; font-size: 16px; color: #666">{{ t('examsTemplate.k47') }}</h3>
       <article v-for="item in personal" :key="'inv-' + item.id">
         <div class="exam-ticket-date">
           <b>{{ dateOnlyText(item.examDate) }}</b>
@@ -734,13 +734,13 @@ onBeforeUnmount(() => {
         </div>
         <footer>
           <el-icon><UserFilled /></el-icon>
-          {{ item.enrolledCount ?? item.studentCount ?? 0 }} 名考生
+          {{ t('examsTemplate.k69', { count: item.enrolledCount ?? item.studentCount ?? 0 }) }}
         </footer>
       </article>
     </section>
 
     <!-- Plan Dialog -->
-    <el-dialog v-model="planDialog" title="新建补考计划" width="600px">
+    <el-dialog v-model="planDialog" :title="t('examsTemplate.k48')" width="600px">
       <el-form label-position="top">
         <el-form-item :label="t('businessLabels.term')">
           <el-select v-model="planForm.academicTermId">
@@ -757,7 +757,7 @@ onBeforeUnmount(() => {
     </el-dialog>
 
     <!-- Session Dialog -->
-    <el-dialog v-model="sessionDialog" :title="editingSession ? '编辑补考场次' : '批量安排补考场次'" width="960px" top="3vh">
+    <el-dialog v-model="sessionDialog" :title="editingSession ? t('examsTemplate.k49') : t('examsTemplate.k50')" width="960px" top="3vh">
       <el-form label-position="top">
         <el-form-item v-if="editingSession" :label="t('batchBusiness.k3')">
           <el-select v-model="sessionForm.teachingTaskId" filterable :placeholder="t('batchBusiness.k32')">
@@ -775,7 +775,7 @@ onBeforeUnmount(() => {
             </el-select>
           </div>
           <div class="task-selection-actions">
-            <span>{{ t('businessLabels.optional') }} {{ filteredTasks.length }} 个，已选 {{ selectedTaskIds.length }} 个</span>
+            <span>{{ t('examsTemplate.k75', { available: filteredTasks.length, selected: selectedTaskIds.length }) }}</span>
             <el-button link type="primary" @click="selectFilteredTasks">{{ t('workflowBatch.k8') }}</el-button>
             <el-button link @click="clearFilteredTasks">{{ t('workflowBatch.k5') }}</el-button>
           </div>
@@ -793,10 +793,10 @@ onBeforeUnmount(() => {
             <el-table-column prop="courseName" :label="t('businessLabels.course')" min-width="150" />
             <el-table-column prop="collegeName" :label="t('batchBusiness.k34')" min-width="130" />
             <el-table-column :label="t('batchBusiness.k2')" min-width="120">
-              <template #default="scope">{{ scope.row.teacherNames?.join('、') || '待定' }}</template>
+              <template #default="scope">{{ scope.row.teacherNames?.join(t('academicPlanning.separator')) || t('examsTemplate.k20') }}</template>
             </el-table-column>
             <el-table-column :label="t('businessLabels.administrativeClass')" min-width="150">
-              <template #default="scope">{{ scope.row.classNames?.join('、') || '-' }}</template>
+              <template #default="scope">{{ scope.row.classNames?.join(t('academicPlanning.separator')) || '-' }}</template>
             </el-table-column>
           </el-table>
         </template>
@@ -842,7 +842,7 @@ onBeforeUnmount(() => {
       <template #footer>
         <el-button @click="sessionDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" @click="saveSession">
-          {{ editingSession ? t('businessLabels.saveChanges') : `批量创建 ${selectedTaskIds.length} 个场次` }}
+          {{ editingSession ? t('businessLabels.saveChanges') : t('examsTemplate.k76', { count: selectedTaskIds.length }) }}
         </el-button>
       </template>
     </el-dialog>
@@ -854,9 +854,9 @@ onBeforeUnmount(() => {
         <el-table-column prop="studentNumber" :label="t('businessLabels.studentNumber')" width="120" />
         <el-table-column prop="name" :label="t('businessLabels.name')" width="80" />
         <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" width="130" />
-        <el-table-column label="补考原因" width="90">
+        <el-table-column :label="t('examsTemplate.k51')" width="90">
           <template #default="scope">
-            <span>{{ scope.row.reason === 1 ? t('statisticsStatuses.fail') : scope.row.reason === 2 ? t('dashboard.student.examStatus.Absent') : scope.row.reason === 3 ? '缓考通过' : '-' }}</span>
+            <span>{{ scope.row.reason === 1 ? t('statisticsStatuses.fail') : scope.row.reason === 2 ? t('dashboard.student.examStatus.Absent') : scope.row.reason === 3 ? t('examsTemplate.k45') : '-' }}</span>
           </template>
         </el-table-column>
         <el-table-column :label="t('businessLabels.score')" width="70">
@@ -868,51 +868,51 @@ onBeforeUnmount(() => {
     </el-drawer>
 
     <!-- Enrollment Dialog -->
-    <el-dialog v-model="enrollmentDialog" title="登记补考学生" width="700px">
+    <el-dialog v-model="enrollmentDialog" :title="t('examsTemplate.k52')" width="700px">
       <div v-if="enrollmentSession">
         <p><b>{{ enrollmentSession.courseName }}</b> · {{ dateOnlyText(enrollmentSession.examDate) }} {{ periodLabel(enrollmentSession) }}</p>
-        <p style="margin-bottom: 12px">当前已登记：<b>{{ enrollmentSession.enrolledCount ?? enrollmentSession.studentCount }}</b> {{ t('graduationAudits.people') }}</p>
-        <el-button type="primary" :icon="Search" @click="loadEligibleStudents" :loading="eligibleLoading" style="margin-bottom: 12px">查询补考资格</el-button>
+        <p style="margin-bottom: 12px">{{ t('examsTemplate.k77', { count: enrollmentSession.enrolledCount ?? enrollmentSession.studentCount }) }}</p>
+        <el-button type="primary" :icon="Search" @click="loadEligibleStudents" :loading="eligibleLoading" style="margin-bottom: 12px">{{ t('examsTemplate.k53') }}</el-button>
         <el-table v-if="eligibleStudents.length" :data="eligibleStudents" @selection-change="onEnrollmentSelection" ref="enrollmentTable">
           <el-table-column type="selection" width="40" />
           <el-table-column prop="studentNumber" :label="t('businessLabels.studentNumber')" width="120" />
           <el-table-column prop="name" :label="t('businessLabels.name')" width="80" />
           <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" width="140" />
-          <el-table-column label="补考原因" width="100">
+          <el-table-column :label="t('examsTemplate.k51')" width="100">
             <template #default="scope">
-              <span>{{ scope.row.reason === 1 ? t('statisticsStatuses.fail') : scope.row.reason === 2 ? t('dashboard.student.examStatus.Absent') : '缓考通过' }}</span>
+              <span>{{ scope.row.reason === 1 ? t('statisticsStatuses.fail') : scope.row.reason === 2 ? t('dashboard.student.examStatus.Absent') : t('examsTemplate.k45') }}</span>
             </template>
           </el-table-column>
           <el-table-column :label="t('businessLabels.details')" min-width="120">
             <template #default="scope">
-              <span v-if="scope.row.reason === 1 && scope.row.totalScore != null">原始成绩 {{ scope.row.totalScore }}</span>
-              <span v-else-if="scope.row.reason === 3">已批准缓考</span>
+              <span v-if="scope.row.reason === 1 && scope.row.totalScore != null">{{ t('examsTemplate.k78', { score: scope.row.totalScore }) }}</span>
+              <span v-else-if="scope.row.reason === 3">{{ t('examsTemplate.k54') }}</span>
               <span v-else>{{ t('studentCurriculum.examStatuses.Absent') }}</span>
             </template>
           </el-table-column>
         </el-table>
-        <el-empty v-else-if="!eligibleLoading" description="该教学班暂无需要补考的学生，或所有符合资格的学生均已登记。" />
+        <el-empty v-else-if="!eligibleLoading" :description="t('examsTemplate.k55')" />
       </div>
       <template #footer>
         <el-button @click="enrollmentDialog = false">{{ t('businessLabels.cancel') }}</el-button>
-        <el-button type="primary" @click="enrollSelectedStudents" :disabled="!selectedStudentIds.length">登记所选 {{ selectedStudentIds.length }} 名学生</el-button>
+        <el-button type="primary" @click="enrollSelectedStudents" :disabled="!selectedStudentIds.length">{{ t('examsTemplate.k79', { count: selectedStudentIds.length }) }}</el-button>
       </template>
     </el-dialog>
 
     <!-- Score Dialog (teacher) -->
-    <el-dialog v-model="scoreDialogVisible" title="录入补考成绩" width="680px">
+    <el-dialog v-model="scoreDialogVisible" :title="t('examsTemplate.k56')" width="680px">
       <template v-if="scoreSession">
-        <p style="margin-bottom: 12px"><b>{{ scoreSession.courseName }}</b> · {{ dateOnlyText(scoreSession.examDate) }} · {{ scoreSession.enrolledCount }} 名考生</p>
-        <el-alert type="warning" title="缓考按正常权重计入平时分；普通补考合格按60分记" :closable="false" style="margin-bottom: 12px" />
+        <p style="margin-bottom: 12px"><b>{{ scoreSession.courseName }}</b> · {{ dateOnlyText(scoreSession.examDate) }} · {{ t('examsTemplate.k69', { count: scoreSession.enrolledCount }) }}</p>
+        <el-alert type="warning" :title="t('examsTemplate.k57')" :closable="false" style="margin-bottom: 12px" />
         <el-table :data="scoreSession.enrollments" size="small">
           <el-table-column prop="studentNumber" :label="t('businessLabels.studentNumber')" width="120" />
           <el-table-column prop="name" :label="t('businessLabels.name')" width="80" />
-          <el-table-column label="补考原因" width="90">
+          <el-table-column :label="t('examsTemplate.k51')" width="90">
             <template #default="scope">
-              <span>{{ scope.row.reason === 1 ? t('statisticsStatuses.fail') : scope.row.reason === 2 ? t('dashboard.student.examStatus.Absent') : '缓考通过' }}</span>
+              <span>{{ scope.row.reason === 1 ? t('statisticsStatuses.fail') : scope.row.reason === 2 ? t('dashboard.student.examStatus.Absent') : t('examsTemplate.k45') }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="补考成绩" width="150">
+          <el-table-column :label="t('examsTemplate.k58')" width="150">
             <template #default="scope">
               <el-input-number :model-value="scoreMap[scope.row.studentId]" @update:model-value="onScoreInput(scope.row.studentId, $event)" :min="0" :max="100" :precision="1" size="small" controls-position="right" placeholder="0-100" />
             </template>

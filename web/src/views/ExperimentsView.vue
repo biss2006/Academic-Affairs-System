@@ -829,32 +829,32 @@ onMounted(async () => {
     <section class="page-intro experiment-intro">
       <div>
         <span class="section-kicker">LABORATORY OPERATIONS</span>
-        <h2>{{ isStudent ? '我的实验' : '实验管理' }}</h2>
-        <p v-if="isStudent">查看统一安排的实验课次，或为规定实验项目选择适合自己的开放时段。</p>
-        <p v-else>集中实验直接绑定已发布课表；仅自主预约实验需要在此开放场次。</p>
+        <h2>{{ isStudent ? t('experimentsDynamic.myLabs') : t('experimentsDynamic.manage') }}</h2>
+        <p v-if="isStudent">{{ t('experimentsTemplate.k0') }}</p>
+        <p v-else>{{ t('experimentsTemplate.k1') }}</p>
       </div>
       <div class="intro-actions">
         <el-button v-if="!isStudent" :icon="Calendar" @click="openBatchSession">
-          批量开放场次
+          {{ t('experimentsTemplate.k2') }}
         </el-button>
         <el-button v-if="!isStudent" type="primary" :icon="Plus" @click="openCreateProject">
-          批量设置实验任务
+          {{ t('experimentsTemplate.k3') }}
         </el-button>
         <el-button :icon="Refresh" @click="load">{{ t('businessLabels.refresh') }}</el-button>
       </div>
     </section>
 
-    <section v-if="!isStudent" class="lab-rail" aria-label="实验安排方式说明">
+    <section v-if="!isStudent" class="lab-rail" aria-:label="t('experimentsTemplate.k4')">
       <article class="rail-lane centralized">
-        <span class="rail-code">FIXED / 集中</span>
-        <b>统一课次</b>
-        <p>面向整个教学任务名单，时间和实验室固定，像上课一样按安排到场。</p>
+        <span class="rail-code">{{ t('experimentsTemplate.k5') }}</span>
+        <b>{{ t('experimentsTemplate.k6') }}</b>
+        <p>{{ t('experimentsTemplate.k7') }}</p>
       </article>
       <div class="rail-switch" aria-hidden="true"><i /><i /></div>
       <article class="rail-lane flexible">
-        <span class="rail-code">OPEN / 自主</span>
-        <b>开放预约</b>
-        <p>实验内容保持一致，学生在容量允许的场次中选择时间，每个项目限约一次。</p>
+        <span class="rail-code">{{ t('experimentsTemplate.k8') }}</span>
+        <b>{{ t('experimentsTemplate.k9') }}</b>
+        <p>{{ t('experimentsTemplate.k10') }}</p>
       </article>
     </section>
 
@@ -872,13 +872,13 @@ onMounted(async () => {
         <el-select v-model="offeringCollegeId" clearable filterable :placeholder="t('courses.college')" @change="searchTaskOptions">
           <el-option v-for="college in options.colleges" :key="college.collegeId" :label="college.collegeName" :value="college.collegeId" />
         </el-select>
-        <el-input v-model="courseKeyword" clearable placeholder="课程名称或编码" @keyup.enter="searchTaskOptions" @clear="searchTaskOptions" />
+        <el-input v-model="courseKeyword" clearable :placeholder="t('experimentsTemplate.k11')" @keyup.enter="searchTaskOptions" @clear="searchTaskOptions" />
         <el-input v-model="classKeyword" clearable :placeholder="t('batchBusiness.k3')" @keyup.enter="searchTaskOptions" @clear="searchTaskOptions" />
         <el-input v-model="teacherKeyword" clearable :placeholder="t('batchBusiness.k2')" @keyup.enter="searchTaskOptions" @clear="searchTaskOptions" />
-        <el-input v-model="taskKeyword" clearable placeholder="教学任务号" @keyup.enter="searchTaskOptions" @clear="searchTaskOptions" />
-        <el-select v-model="modeFilter" clearable placeholder="全部安排方式" @change="load">
-          <el-option label="集中安排" value="Centralized" />
-          <el-option label="自行安排" value="SelfScheduled" />
+        <el-input v-model="taskKeyword" clearable :placeholder="t('experimentsTemplate.k12')" @keyup.enter="searchTaskOptions" @clear="searchTaskOptions" />
+        <el-select v-model="modeFilter" clearable :placeholder="t('experimentsTemplate.k13')" @change="load">
+          <el-option :label="t('experimentsTemplate.k14')" value="Centralized" />
+          <el-option :label="t('experimentsTemplate.k15')" value="SelfScheduled" />
         </el-select>
         <el-select v-model="statusFilter" clearable :placeholder="t('businessLabels.allStatus')" @change="load">
           <el-option :label="t('businessLabels.draft')" value="Draft" />
@@ -886,17 +886,17 @@ onMounted(async () => {
           <el-option :label="t('graduationClearance.closed')" value="Closed" />
         </el-select>
       </template>
-      <span class="result-note">{{ isStudent ? `共 ${projectGroups.length} 门课程、${total} 个实验项目` : `共 ${total} 个教学班课程` }}</span>
+      <span class="result-note">{{ isStudent ? t('experimentsDynamic.studentCount', { courses: projectGroups.length, projects: total }) : t('experimentsDynamic.classCount', { count: total }) }}</span>
     </section>
 
     <section v-if="!isStudent" class="experiment-batch-bar">
       <el-checkbox :model-value="allPageDraftSelected" :indeterminate="!!draftSelectedProjectIds.length && !allPageDraftSelected" @change="togglePageDraftSelection">
-        选中当前页全部草稿
+        {{ t('experimentsTemplate.k16') }}
       </el-checkbox>
-      <span>已选 {{ draftSelectedProjectIds.length }} 个草稿项目</span>
-      <el-button size="small" :disabled="!draftSelectedProjectIds.length" @click="openBatchRename">批量改名</el-button>
-      <el-button size="small" type="primary" :disabled="!draftSelectedProjectIds.length" @click="publishSelectedProjects">批量发布</el-button>
-      <el-button size="small" type="danger" plain :disabled="!draftSelectedProjectIds.length" @click="deleteSelectedProjects">批量删除</el-button>
+      <span>{{ t('experimentsDynamic.selectedDrafts', { count: draftSelectedProjectIds.length }) }}</span>
+      <el-button size="small" :disabled="!draftSelectedProjectIds.length" @click="openBatchRename">{{ t('experimentsTemplate.k17') }}</el-button>
+      <el-button size="small" type="primary" :disabled="!draftSelectedProjectIds.length" @click="publishSelectedProjects">{{ t('experimentsTemplate.k18') }}</el-button>
+      <el-button size="small" type="danger" plain :disabled="!draftSelectedProjectIds.length" @click="deleteSelectedProjects">{{ t('experimentsTemplate.k19') }}</el-button>
     </section>
 
     <section v-loading="loading" class="project-list">
@@ -908,7 +908,7 @@ onMounted(async () => {
           </div>
           <div class="project-group-task">
             <b>{{ group.taskNumbers.join('、') }}</b>
-            <span>{{ group.classNames?.join('、') || '选课学生' }}</span>
+            <span>{{ group.classNames?.join('、') || t('experimentsDynamic.students') }}</span>
           </div>
         </header>
         <div class="project-group-projects">
@@ -919,7 +919,7 @@ onMounted(async () => {
                   v-if="row.status === 'Draft'"
                   :model-value="selectedProjectIds.includes(row.id)"
                   @change="toggleProjectSelection(row.id, $event)"
-                  aria-label="选择实验项目"
+                  aria-:label="t('experimentsTemplate.k20')"
                 />
               </template>
             </el-table-column>
@@ -931,30 +931,30 @@ onMounted(async () => {
                 </div>
               </template>
             </el-table-column>
-            <el-table-column label="实验课次 / 场次" min-width="280">
+            <el-table-column :label="t('experimentsTemplate.k21')" min-width="280">
               <template #default="{ row }">
                 <div v-if="row.arrangementMode === 'Centralized' && row.scheduleEntry" class="table-schedule">
-                  <b>第 {{ row.scheduleEntry.projectWeek ?? `${row.scheduleEntry.startWeek}–${row.scheduleEntry.endWeek}` }} 周 · 星期 {{ row.scheduleEntry.dayOfWeek }} · 第 {{ row.scheduleEntry.startPeriod }}–{{ row.scheduleEntry.startPeriod + row.scheduleEntry.periodCount - 1 }} 节</b>
+                  <b>{{ t('experimentsDynamic.schedule', { week: row.scheduleEntry.projectWeek ?? `${row.scheduleEntry.startWeek}–${row.scheduleEntry.endWeek}`, day: row.scheduleEntry.dayOfWeek, start: row.scheduleEntry.startPeriod, end: row.scheduleEntry.startPeriod + row.scheduleEntry.periodCount - 1 }) }}</b>
                   <small>{{ row.scheduleEntry.campusName }} · {{ row.scheduleEntry.buildingName }} {{ row.scheduleEntry.classroomName }}</small>
                 </div>
                 <div v-else-if="row.sessions.length" class="table-schedule">
-                  <b>{{ row.sessions.length }} 个开放场次</b>
+                  <b>{{ t('experimentsDynamic.openSessions', { count: row.sessions.length }) }}</b>
                   <small>{{ row.sessions.map((session: any) => formatSessionTime(session)).join('；') }}</small>
                   <el-popover placement="bottom" :width="520" trigger="click">
-                    <template #reference><el-button size="small" text :icon="User">查看场次与名单</el-button></template>
+                    <template #reference><el-button size="small" text :icon="User">{{ t('experimentsTemplate.k22') }}</el-button></template>
                     <div class="student-session-menu">
                       <div v-for="session in row.sessions" :key="session.id" class="student-session-option">
-                        <div><b>{{ formatSessionTime(session) }}</b><span>{{ session.campusName }} · {{ session.buildingName }} {{ session.classroomName }} · 指导：{{ session.instructorNames?.join('、') || '待指定' }}</span></div>
-                        <el-button v-if="session.canManage" size="small" text @click="showParticipants(row, session)">预约名单</el-button>
+                        <div><b>{{ formatSessionTime(session) }}</b><span>{{ t('experimentsDynamic.instructor', { campus: session.campusName, building: session.buildingName, room: session.classroomName, teachers: session.instructorNames?.join('、') || t('experimentsDynamic.unassigned') }) }}</span></div>
+                        <el-button v-if="session.canManage" size="small" text @click="showParticipants(row, session)">{{ t('experimentsTemplate.k23') }}</el-button>
                         <el-button v-if="session.canManage && session.status !== 'Cancelled'" size="small" text type="danger" :disabled="row.teachingTaskStatus !== 'Published'" @click="cancelSession(row, session)">{{ row.status === 'Draft' ? t('baseData.delete') : t('classroomReservation.cancel') }}</el-button>
                       </div>
                     </div>
                   </el-popover>
                 </div>
-                <span v-else class="table-muted">尚未安排</span>
+                <span v-else class="table-muted">{{ t('experimentsTemplate.k24') }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="方式" width="100" align="center">
+            <el-table-column :label="t('experimentsTemplate.k25')" width="100" align="center">
               <template #default="{ row }"><el-tag :type="row.arrangementMode === 'Centralized' ? 'primary' : 'success'" effect="plain">{{ modeMeta[row.arrangementMode].label }}</el-tag></template>
             </el-table-column>
             <el-table-column :label="t('businessLabels.status')" width="88" align="center">
@@ -973,8 +973,8 @@ onMounted(async () => {
                   >{{ t('businessLabels.publish') }}</el-button>
                 </template>
                 <template v-else-if="row.status === 'Published'">
-                  <el-button size="small" text :disabled="row.teachingTaskStatus !== 'Published'" @click="openCorrectPublishedProject(row)">修正内容</el-button>
-                  <el-button size="small" text :disabled="row.teachingTaskStatus !== 'Published'" @click="closeProject(row)">关闭项目</el-button>
+                  <el-button size="small" text :disabled="row.teachingTaskStatus !== 'Published'" @click="openCorrectPublishedProject(row)">{{ t('experimentsTemplate.k26') }}</el-button>
+                  <el-button size="small" text :disabled="row.teachingTaskStatus !== 'Published'" @click="closeProject(row)">{{ t('experimentsTemplate.k27') }}</el-button>
                 </template>
                 <el-button
                   v-if="row.status !== 'Closed' && row.arrangementMode === 'SelfScheduled'"
@@ -982,7 +982,7 @@ onMounted(async () => {
                   text
                   type="primary"
                   @click="openSession(row)"
-                >安排场次</el-button>
+                >{{ t('experimentsTemplate.k28') }}</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -991,9 +991,9 @@ onMounted(async () => {
               <template #default="{ row }">
                 <div class="student-project-detail">
                   <p v-if="row.description"><b>{{ t('campusRegistration.projectDescription') }}</b>{{ row.description }}</p>
-                  <p v-if="row.requirements"><b>实验要求</b>{{ row.requirements }}</p>
-                  <p><b>开放日期</b>{{ row.startDate }} — {{ row.endDate }}</p>
-                  <p><b>{{ t('batchBusiness.k2') }}</b>{{ row.teacherNames.join('、') || '待定' }}</p>
+                  <p v-if="row.requirements"><b>{{ t('experimentsTemplate.k29') }}</b>{{ row.requirements }}</p>
+                  <p><b>{{ t('experimentsTemplate.k30') }}</b>{{ row.startDate }} — {{ row.endDate }}</p>
+                  <p><b>{{ t('batchBusiness.k2') }}</b>{{ row.teacherNames.join('、') || t('experimentsDynamic.pending') }}</p>
                 </div>
               </template>
             </el-table-column>
@@ -1008,7 +1008,7 @@ onMounted(async () => {
             <el-table-column :label="t('attendanceBatch.k123')" min-width="300">
               <template #default="{ row }">
                 <div v-if="row.arrangementMode === 'Centralized' && row.scheduleEntry" class="table-schedule">
-                  <b>第 {{ row.scheduleEntry.projectWeek ?? `${row.scheduleEntry.startWeek}–${row.scheduleEntry.endWeek}` }} 周 · 星期 {{ row.scheduleEntry.dayOfWeek }} · 第 {{ row.scheduleEntry.startPeriod }}–{{ row.scheduleEntry.startPeriod + row.scheduleEntry.periodCount - 1 }} 节</b>
+                  <b>{{ t('experimentsDynamic.schedule', { week: row.scheduleEntry.projectWeek ?? `${row.scheduleEntry.startWeek}–${row.scheduleEntry.endWeek}`, day: row.scheduleEntry.dayOfWeek, start: row.scheduleEntry.startPeriod, end: row.scheduleEntry.startPeriod + row.scheduleEntry.periodCount - 1 }) }}</b>
                   <small>{{ row.scheduleEntry.campusName }} · {{ row.scheduleEntry.buildingName }} {{ row.scheduleEntry.classroomName }}</small>
                 </div>
                 <div v-else-if="row.myBooking && selectedSession(row)" class="table-schedule is-booked">
@@ -1016,44 +1016,44 @@ onMounted(async () => {
                   <small>{{ selectedSession(row).campusName }} · {{ selectedSession(row).buildingName }} {{ selectedSession(row).classroomName }}</small>
                 </div>
                 <div v-else-if="row.sessions.length" class="table-schedule">
-                  <b>{{ row.sessions.length }} 个可选场次</b>
-                  <small>尚未预约，请在右侧选择实验时间</small>
+                  <b>{{ t('experimentsDynamic.availableSessions', { count: row.sessions.length }) }}</b>
+                  <small>{{ t('experimentsTemplate.k31') }}</small>
                 </div>
-                <span v-else class="table-muted">暂无有效实验安排</span>
+                <span v-else class="table-muted">{{ t('experimentsTemplate.k32') }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="方式" width="100" align="center">
+            <el-table-column :label="t('experimentsTemplate.k25')" width="100" align="center">
               <template #default="{ row }"><el-tag :type="row.arrangementMode === 'Centralized' ? 'primary' : 'success'" effect="plain" size="small">{{ modeMeta[row.arrangementMode].label }}</el-tag></template>
             </el-table-column>
             <el-table-column :label="t('businessLabels.status')" width="88" align="center">
               <template #default="{ row }"><el-tag :type="row.status === 'Published' ? 'success' : 'info'" size="small">{{ statusLabels[row.status] }}</el-tag></template>
             </el-table-column>
-            <el-table-column label="预约操作" width="190" fixed="right" align="right">
+            <el-table-column :label="t('experimentsTemplate.k33')" width="190" fixed="right" align="right">
               <template #default="{ row }">
                 <template v-if="row.arrangementMode === 'SelfScheduled'">
                   <el-popover placement="bottom-end" :width="540" trigger="click">
                     <template #reference>
                       <el-button size="small" :type="row.myBooking ? 'success' : 'primary'" plain>
-                        {{ row.myBooking ? '查看场次' : '选择场次' }}
+                        {{ row.myBooking ? t('experimentsDynamic.viewSession') : t('experimentsDynamic.selectSession') }}
                       </el-button>
                     </template>
                     <div class="student-session-menu">
-                      <header><b>{{ row.code }} · {{ row.name }}</b><span>每个实验项目限约一个场次</span></header>
+                      <header><b>{{ row.code }} · {{ row.name }}</b><span>{{ t('experimentsTemplate.k34') }}</span></header>
                       <div v-for="session in row.sessions" :key="session.id" class="student-session-option" :class="{ 'is-selected': row.myBooking?.experimentSessionId === session.id }">
                         <div>
                           <b>{{ formatSessionTime(session) }}</b>
-                          <span>{{ session.campusName }} · {{ session.buildingName }} {{ session.classroomName }} · 指导：{{ session.instructorNames?.join('、') || '待指定' }}</span>
+                          <span>{{ t('experimentsDynamic.instructor', { campus: session.campusName, building: session.buildingName, room: session.classroomName, teachers: session.instructorNames?.join('、') || t('experimentsDynamic.unassigned') }) }}</span>
                         </div>
-                        <el-tag :type="sessionTagType(session)" size="small" effect="plain">余 {{ session.remainingCount }} / {{ session.capacity }}</el-tag>
+                        <el-tag :type="sessionTagType(session)" size="small" effect="plain">{{ t('experimentsDynamic.remaining', { remaining: session.remainingCount, capacity: session.capacity }) }}</el-tag>
                         <el-button v-if="row.myBooking?.experimentSessionId === session.id" size="small" type="success" :icon="Check" disabled>{{ t('venueDisplay.reserved') }}</el-button>
-                        <el-button v-else size="small" type="primary" plain :disabled="row.status !== 'Published' || row.teachingTaskStatus !== 'Published' || !!row.myBooking || session.remainingCount <= 0" @click="book(row, session)">预约</el-button>
+                        <el-button v-else size="small" type="primary" plain :disabled="row.status !== 'Published' || row.teachingTaskStatus !== 'Published' || !!row.myBooking || session.remainingCount <= 0" @click="book(row, session)">{{ t('experimentsTemplate.k35') }}</el-button>
                       </div>
-                      <el-empty v-if="!row.sessions.length" :image-size="42" description="暂无有效实验场次" />
+                      <el-empty v-if="!row.sessions.length" :image-size="42" :description="t('experimentsTemplate.k36')" />
                     </div>
                   </el-popover>
                   <el-button v-if="row.myBooking && row.status === 'Published' && row.teachingTaskStatus === 'Published'" size="small" text type="danger" @click="cancelBooking(row)">{{ t('businessLabels.cancel') }}</el-button>
                 </template>
-                <span v-else class="table-muted">无需预约</span>
+                <span v-else class="table-muted">{{ t('experimentsTemplate.k37') }}</span>
               </template>
             </el-table-column>
           </el-table>
@@ -1071,24 +1071,24 @@ onMounted(async () => {
               <p>{{ row.description || modeMeta[row.arrangementMode].note }}</p>
               <div class="mobile-project-arrangement">
                 <template v-if="row.arrangementMode === 'Centralized' && row.scheduleEntry">
-                  <b>统一安排</b>
-                  <span>第 {{ row.scheduleEntry.projectWeek ?? `${row.scheduleEntry.startWeek}–${row.scheduleEntry.endWeek}` }} 周 · 星期 {{ row.scheduleEntry.dayOfWeek }} · 第 {{ row.scheduleEntry.startPeriod }}–{{ row.scheduleEntry.startPeriod + row.scheduleEntry.periodCount - 1 }} 节</span>
+                  <b>{{ t('experimentsTemplate.k38') }}</b>
+                  <span>{{ t('experimentsDynamic.schedule', { week: row.scheduleEntry.projectWeek ?? `${row.scheduleEntry.startWeek}–${row.scheduleEntry.endWeek}`, day: row.scheduleEntry.dayOfWeek, start: row.scheduleEntry.startPeriod, end: row.scheduleEntry.startPeriod + row.scheduleEntry.periodCount - 1 }) }}</span>
                   <small>{{ row.scheduleEntry.campusName }} · {{ row.scheduleEntry.buildingName }} {{ row.scheduleEntry.classroomName }}</small>
                 </template>
                 <template v-else-if="row.arrangementMode === 'SelfScheduled'">
-                  <b>{{ row.myBooking ? '已预约场次' : '选择实验场次' }}</b>
+                  <b>{{ row.myBooking ? t('experimentsDynamic.bookedSession') : t('experimentsDynamic.selectLabSession') }}</b>
                   <div v-if="row.sessions.length" class="mobile-session-list">
                     <article v-for="session in row.sessions" :key="session.id" :class="{ 'is-selected': row.myBooking?.experimentSessionId === session.id }">
                       <div>
                         <strong>{{ formatSessionTime(session) }}</strong>
                         <small>{{ session.campusName }} · {{ session.buildingName }} {{ session.classroomName }}</small>
                       </div>
-                      <el-tag :type="sessionTagType(session)" size="small" effect="plain">余 {{ session.remainingCount }} / {{ session.capacity }}</el-tag>
+                      <el-tag :type="sessionTagType(session)" size="small" effect="plain">{{ t('experimentsDynamic.remaining', { remaining: session.remainingCount, capacity: session.capacity }) }}</el-tag>
                       <el-button v-if="row.myBooking?.experimentSessionId === session.id" size="small" type="success" disabled>{{ t('venueDisplay.reserved') }}</el-button>
-                      <el-button v-else size="small" type="primary" plain :disabled="row.status !== 'Published' || row.teachingTaskStatus !== 'Published' || !!row.myBooking || session.remainingCount <= 0" @click="book(row, session)">预约</el-button>
+                      <el-button v-else size="small" type="primary" plain :disabled="row.status !== 'Published' || row.teachingTaskStatus !== 'Published' || !!row.myBooking || session.remainingCount <= 0" @click="book(row, session)">{{ t('experimentsTemplate.k35') }}</el-button>
                     </article>
                   </div>
-                  <span v-else class="table-muted">暂无有效实验场次</span>
+                  <span v-else class="table-muted">{{ t('experimentsTemplate.k36') }}</span>
                   <el-button v-if="row.myBooking && row.status === 'Published' && row.teachingTaskStatus === 'Published'" class="mobile-cancel-booking" size="small" text type="danger" @click="cancelBooking(row)">{{ t('classroomReservation.cancelReservation') }}</el-button>
                 </template>
               </div>
@@ -1099,10 +1099,10 @@ onMounted(async () => {
 
       <el-empty
         v-if="!loading && !projects.length"
-        :description="isStudent ? '当前学期没有已发布的实验项目' : '当前筛选条件下暂无实验项目'"
+        :description="isStudent ? t('experimentsDynamic.noPublished') : t('experimentsDynamic.noMatches')"
       >
         <el-button v-if="!isStudent" type="primary" @click="openCreateProject">
-          新建第一个实验项目
+          {{ t('experimentsTemplate.k39') }}
         </el-button>
       </el-empty>
     </section>
@@ -1122,22 +1122,22 @@ onMounted(async () => {
 
     <el-dialog
       v-model="projectDialog"
-      :title="correctingPublishedProject ? '修正已发布实验项目内容' : editingProjectId ? '编辑实验项目' : '批量设置实验任务'"
+      :title="correctingPublishedProject ? t('experimentsDynamic.correctProject') : editingProjectId ? t('experimentsDynamic.editProject') : t('experimentsDynamic.bulkTasks')"
       width="720px"
       top="5vh"
     >
       <el-form label-position="top" class="experiment-form">
         <el-alert
           v-if="correctingPublishedProject"
-          title="已发布项目仅可修正名称、实验内容和到场要求；编码、安排方式、课表绑定及开放日期保持不变。保存后将通知相关学生。"
+          :title="t('experimentsTemplate.k40')"
           type="info"
           :closable="false"
         />
         <div class="form-section">
-          <header><span>PROJECT</span><b>规定实验项目</b></header>
-          <el-alert v-if="options.tasksTruncated || options.scheduleEntriesTruncated" type="warning" :closable="false" show-icon title="匹配结果较多，请使用开课学院和课程名称/代码缩小范围后再选择；系统不会把截断后的列表当作完整数据。" />
-          <el-form-item v-if="editingProjectId && projectForm.arrangementMode === 'Centralized'" label="已发布课表中的实验课" required>
-            <el-select v-model="projectForm.scheduleEntryId" filterable :disabled="!!editingProjectId" placeholder="选择已安排实验室的实验课" @change="onScheduleEntryChange">
+          <header><span>PROJECT</span><b>{{ t('experimentsTemplate.k41') }}</b></header>
+          <el-alert v-if="options.tasksTruncated || options.scheduleEntriesTruncated" type="warning" :closable="false" show-icon :title="t('experimentsTemplate.k42')" />
+          <el-form-item v-if="editingProjectId && projectForm.arrangementMode === 'Centralized'" :label="t('experimentsTemplate.k43')" required>
+            <el-select v-model="projectForm.scheduleEntryId" filterable :disabled="!!editingProjectId" :placeholder="t('experimentsTemplate.k44')" @change="onScheduleEntryChange">
               <el-option
                 v-for="entry in options.scheduleEntries"
                 :key="entry.id"
@@ -1145,15 +1145,15 @@ onMounted(async () => {
                 :value="entry.id"
               />
             </el-select>
-            <small class="form-help">显示当前管理范围内全部已发布、已安排实验室的实验课；集中实验复用其时间和实验室，不会再生成独立实验场次。</small>
+            <small class="form-help">{{ t('experimentsTemplate.k45') }}</small>
           </el-form-item>
-          <el-form-item v-else :label="editingProjectId ? '所属教学任务' : '适用教学班（可多选）'" required>
+          <el-form-item v-else :label="editingProjectId ? t('experimentsDynamic.task') : t('experimentsDynamic.classes')" required>
             <el-select
               v-if="editingProjectId"
               v-model="projectForm.teachingTaskIds"
               filterable
               disabled
-              placeholder="所属教学任务"
+              :placeholder="t('experimentsTemplate.k46')"
               @change="onTaskChange"
             >
               <el-option
@@ -1173,7 +1173,7 @@ onMounted(async () => {
                 <el-select v-model="offeringCollegeId" clearable filterable :placeholder="t('courses.college')" @change="searchTaskOptions">
                   <el-option v-for="college in options.colleges" :key="college.collegeId" :label="college.collegeName" :value="college.collegeId" />
                 </el-select>
-                <el-input v-model="courseKeyword" clearable placeholder="课程名称或代码" @keyup.enter="searchTaskOptions" />
+                <el-input v-model="courseKeyword" clearable :placeholder="t('experimentsTemplate.k47')" @keyup.enter="searchTaskOptions" />
                 <el-button @click="searchTaskOptions">{{ t('businessLabels.search') }}</el-button>
               </div>
               <section v-for="group in taskGroups" :key="group.key" class="task-picker-course">
@@ -1195,102 +1195,102 @@ onMounted(async () => {
                   </el-checkbox>
                 </div>
               </section>
-              <el-empty v-if="!taskGroups.length" :image-size="46" description="没有匹配的已发布教学班，请调整筛选条件" />
+              <el-empty v-if="!taskGroups.length" :image-size="46" :description="t('experimentsTemplate.k48')" />
             </el-checkbox-group>
             <small v-if="!editingProjectId" class="form-help">
-              <template v-if="projectForm.arrangementMode === 'Centralized'">已选 {{ projectForm.teachingTaskIds.length }} 个教学班；系统会为每个教学班的全部已发布实验课生成项目。</template>
-              <template v-else>自行安排不写入课表；只能勾选同一学期、同一课程。每个项目都可另行设置多个可预约场次。</template>
+              <template v-if="projectForm.arrangementMode === 'Centralized'">{{ t('experimentsDynamic.selectedClasses', { count: projectForm.teachingTaskIds.length }) }}</template>
+              <template v-else>{{ t('experimentsTemplate.k49') }}</template>
             </small>
           </el-form-item>
           <div class="form-grid two">
             <el-form-item :label="t('campusRegistration.projectCode')" required>
-              <el-input v-model="projectForm.code" :disabled="correctingPublishedProject" maxlength="40" placeholder="如 LAB-01" />
+              <el-input v-model="projectForm.code" :disabled="correctingPublishedProject" maxlength="40" :placeholder="t('experimentsTemplate.k50')" />
             </el-form-item>
             <el-form-item v-if="editingProjectId" :label="t('batchBusiness.k10')" required>
-              <el-input v-model="projectForm.name" maxlength="120" placeholder="如 数据库事务与并发实验" />
+              <el-input v-model="projectForm.name" maxlength="120" :placeholder="t('experimentsTemplate.k51')" />
             </el-form-item>
           </div>
           <template v-if="!editingProjectId">
-            <el-form-item label="项目命名方式" required>
+            <el-form-item :label="t('experimentsTemplate.k52')" required>
               <el-radio-group v-model="projectForm.nameMode">
-                <el-radio-button value="Sequence">自动生成顺序号</el-radio-button>
-                <el-radio-button value="InputNames">逐行粘贴名称</el-radio-button>
+                <el-radio-button value="Sequence">{{ t('experimentsTemplate.k53') }}</el-radio-button>
+                <el-radio-button value="InputNames">{{ t('experimentsTemplate.k54') }}</el-radio-button>
               </el-radio-group>
             </el-form-item>
-            <el-form-item v-if="projectForm.nameMode === 'Sequence'" label="项目名称前缀" required>
-              <el-input v-model="projectForm.name" maxlength="116" placeholder="如 数据库实验；将生成“数据库实验 01、数据库实验 02”" />
+            <el-form-item v-if="projectForm.nameMode === 'Sequence'" :label="t('experimentsTemplate.k55')" required>
+              <el-input v-model="projectForm.name" maxlength="116" :placeholder="t('experimentsTemplate.k56')" />
             </el-form-item>
-            <el-form-item v-if="projectForm.arrangementMode === 'SelfScheduled' && projectForm.nameMode === 'Sequence'" label="生成项目数" required>
+            <el-form-item v-if="projectForm.arrangementMode === 'SelfScheduled' && projectForm.nameMode === 'Sequence'" :label="t('experimentsTemplate.k57')" required>
               <el-input-number v-model="projectForm.projectCount" :min="1" :max="100" />
-              <small class="form-help">同一门课程会生成 {{ projectForm.projectCount }} 个自选项目；编码和名称均自动追加顺序号。</small>
+              <small class="form-help">{{ t('experimentsDynamic.projectCount', { count: projectForm.projectCount }) }}</small>
             </el-form-item>
-            <el-form-item v-else label="实验项目名称" required>
+            <el-form-item v-else :label="t('experimentsTemplate.k58')" required>
               <el-input
                 v-model="projectForm.projectNames"
                 type="textarea"
                 :rows="6"
                 maxlength="120000"
-                placeholder="每行一个名称，可直接从 Excel 粘贴；系统按实际生成顺序逐行对应"
+                :placeholder="t('experimentsTemplate.k59')"
               />
-              <small class="form-help">已输入 {{ projectNameLines(projectForm.projectNames).length }} 行有效名称；同一门课程将按这些名称生成多个自选项目。</small>
+              <small class="form-help">{{ t('experimentsDynamic.nameCount', { count: projectNameLines(projectForm.projectNames).length }) }}</small>
             </el-form-item>
           </template>
         </div>
 
         <div class="form-section">
-          <header><span>ROUTE</span><b>选择运行轨道</b></header>
+          <header><span>ROUTE</span><b>{{ t('experimentsTemplate.k60') }}</b></header>
            <el-radio-group v-model="projectForm.arrangementMode" class="mode-choice" :disabled="!!editingProjectId || correctingPublishedProject">
             <el-radio-button value="Centralized">
-              <b>集中安排</b><small>复用已发布课表的实验课</small>
+              <b>{{ t('experimentsTemplate.k14') }}</b><small>{{ t('experimentsTemplate.k61') }}</small>
             </el-radio-button>
             <el-radio-button value="SelfScheduled">
-              <b>自行安排</b><small>开放多个场次，学生自主预约</small>
+              <b>{{ t('experimentsTemplate.k15') }}</b><small>{{ t('experimentsTemplate.k62') }}</small>
             </el-radio-button>
           </el-radio-group>
-          <el-form-item label="项目开放日期" required>
+          <el-form-item :label="t('experimentsTemplate.k63')" required>
             <el-date-picker
               v-model="projectForm.dates"
               :disabled="correctingPublishedProject"
               type="daterange"
               value-format="YYYY-MM-DD"
-              range-separator="至"
+              :range-separator="t('experimentsTemplate.k64')"
               :start-placeholder="t('businessLabels.startDate')"
               :end-placeholder="t('businessLabels.endDate')"
             />
           </el-form-item>
-          <el-form-item v-if="projectForm.arrangementMode === 'SelfScheduled'" label="学生选课时间" required>
+          <el-form-item v-if="projectForm.arrangementMode === 'SelfScheduled'" :label="t('experimentsTemplate.k65')" required>
             <el-date-picker
               v-model="projectForm.selectionTimes"
               type="datetimerange"
               value-format="YYYY-MM-DDTHH:mm:ss"
-              range-separator="至"
-              start-placeholder="开始选课"
-              end-placeholder="截至选课"
+              :range-separator="t('experimentsTemplate.k64')"
+              start-:placeholder="t('experimentsTemplate.k66')"
+              end-:placeholder="t('experimentsTemplate.k67')"
             />
-            <small class="form-help">仅在此时间段内，学生可以从该项目的有效实验场次中选择一次；退选或场次取消后可重新选择。</small>
+            <small class="form-help">{{ t('experimentsTemplate.k68') }}</small>
           </el-form-item>
         </div>
 
         <div class="form-section">
-          <header><span>BRIEF</span><b>说明学生要完成什么</b></header>
-          <el-form-item label="实验内容">
+          <header><span>BRIEF</span><b>{{ t('experimentsTemplate.k69') }}</b></header>
+          <el-form-item :label="t('experimentsTemplate.k70')">
             <el-input
               v-model="projectForm.description"
               type="textarea"
               :rows="3"
               maxlength="1000"
               show-word-limit
-              placeholder="说明实验目标、任务和成果"
+              :placeholder="t('experimentsTemplate.k71')"
             />
           </el-form-item>
-          <el-form-item label="到场与准备要求">
+          <el-form-item :label="t('experimentsTemplate.k72')">
             <el-input
               v-model="projectForm.requirements"
               type="textarea"
               :rows="2"
               maxlength="1000"
               show-word-limit
-              placeholder="如携带材料、安装软件、分组要求"
+              :placeholder="t('experimentsTemplate.k73')"
             />
           </el-form-item>
         </div>
@@ -1299,19 +1299,19 @@ onMounted(async () => {
         <el-button @click="projectDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" @click="saveProject">
           {{ correctingPublishedProject
-            ? '保存修正'
+            ? t('experimentsDynamic.saveCorrection')
             : editingProjectId
-            ? '保存项目'
+            ? t('experimentsDynamic.saveProject')
             : projectForm.teachingTaskIds.length
-              ? `创建 ${projectForm.teachingTaskIds.length} 个项目`
-              : '创建项目' }}
+              ? t('experimentsDynamic.createProjects', { count: projectForm.teachingTaskIds.length })
+              : t('experimentsDynamic.createProject') }}
         </el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="batchRenameDialog" title="批量修改实验项目名称" width="680px">
+    <el-dialog v-model="batchRenameDialog" :title="t('experimentsTemplate.k74')" width="680px">
       <el-alert
-        :title="`已选择 ${batchRenameProjects.length} 个草稿项目。请按下方显示顺序，每行填写一个名称。`"
+        :title="t('experimentsDynamic.renameHelp', { count: batchRenameProjects.length })"
         type="info"
         :closable="false"
         show-icon
@@ -1319,29 +1319,29 @@ onMounted(async () => {
       <ol class="batch-rename-preview">
         <li v-for="project in batchRenameProjects" :key="project.id">{{ project.code }} · {{ project.name }}</li>
       </ol>
-      <el-input v-model="batchRenameNames" type="textarea" :rows="Math.min(12, Math.max(5, batchRenameProjects.length))" maxlength="12000" placeholder="每行一个实验项目名称" />
+      <el-input v-model="batchRenameNames" type="textarea" :rows="Math.min(12, Math.max(5, batchRenameProjects.length))" maxlength="12000" :placeholder="t('experimentsTemplate.k75')" />
       <template #footer>
         <el-button @click="batchRenameDialog = false">{{ t('businessLabels.cancel') }}</el-button>
-        <el-button type="primary" @click="saveBatchRename">保存名称</el-button>
+        <el-button type="primary" @click="saveBatchRename">{{ t('experimentsTemplate.k76') }}</el-button>
       </template>
     </el-dialog>
 
     <el-dialog
       v-model="sessionDialog"
-      :title="`安排场次 · ${selectedProject?.name ?? ''}`"
+      :title="t('experimentsDynamic.sessionTitle', { name: selectedProject?.name ?? '' })"
       width="650px"
     >
       <el-form label-position="top" class="experiment-form">
         <el-alert
           :title="selectedProject?.arrangementMode === 'Centralized'
-            ? '系统会检查实验室、任课教师和行政班的课表冲突。'
-            : '系统会检查实验室占用；学生预约时再检查个人课表和其他实验。'"
+            ? t('experimentsDynamic.centralConflict')
+            : t('experimentsDynamic.openConflict')"
           type="info"
           :closable="false"
           show-icon
         />
         <div class="form-grid two">
-          <el-form-item label="实验日期" required>
+          <el-form-item :label="t('experimentsTemplate.k77')" required>
             <el-date-picker
               v-model="sessionForm.sessionDate"
               type="date"
@@ -1364,22 +1364,22 @@ onMounted(async () => {
           <el-form-item :label="t('freeClassrooms.periodCount')" required>
             <el-input-number v-model="sessionForm.periodCount" :min="1" :max="12" />
           </el-form-item>
-          <el-form-item label="场次容量" required>
+          <el-form-item :label="t('experimentsTemplate.k78')" required>
             <el-input-number v-model="sessionForm.capacity" :min="1" :max="10000" />
           </el-form-item>
         </div>
-        <el-form-item label="实验场地" required>
-          <el-select v-model="sessionForm.classroomId" filterable placeholder="选择教学场地">
+        <el-form-item :label="t('experimentsTemplate.k79')" required>
+          <el-select v-model="sessionForm.classroomId" filterable :placeholder="t('experimentsTemplate.k80')">
             <el-option
               v-for="room in experimentClassrooms"
               :key="room.id"
-              :label="`${room.campusName} · ${room.buildingName} ${room.name} · ${room.capacity} 人`"
+              :label="t('experimentsDynamic.room', { campus: room.campusName, building: room.buildingName, name: room.name, capacity: room.capacity })"
               :value="room.id"
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="指导老师（可多选）" required>
-          <el-select v-model="sessionForm.instructorTeacherIds" multiple filterable placeholder="选择该教学任务的指导老师">
+        <el-form-item :label="t('experimentsTemplate.k81')" required>
+          <el-select v-model="sessionForm.instructorTeacherIds" multiple filterable :placeholder="t('experimentsTemplate.k82')">
             <el-option
               v-for="teacher in instructorsForSelectedProject()"
               :key="teacher.teacherId"
@@ -1388,41 +1388,41 @@ onMounted(async () => {
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="场次备注">
+        <el-form-item :label="t('experimentsTemplate.k83')">
           <el-input
             v-model="sessionForm.notes"
             maxlength="500"
-            placeholder="如分组、设备或材料说明"
+            :placeholder="t('experimentsTemplate.k84')"
           />
         </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="sessionDialog = false">{{ t('businessLabels.cancel') }}</el-button>
-        <el-button type="primary" @click="saveSession">保存场次</el-button>
+        <el-button type="primary" @click="saveSession">{{ t('experimentsTemplate.k85') }}</el-button>
       </template>
     </el-dialog>
 
     <el-dialog
       v-model="batchSessionDialog"
-      title="批量安排实验场次"
+      :title="t('experimentsTemplate.k86')"
       width="min(1180px, 94vw)"
       top="4vh"
     >
       <el-alert
-        title="一次提交整批排课；系统会逐条检查管理范围、开放日期、实验室、课表、教师和班级冲突，任何一条失败都不会写入本批次。"
+        :title="t('experimentsTemplate.k87')"
         type="info"
         :closable="false"
         show-icon
       />
       <el-form label-position="top" class="batch-session-form">
-        <el-form-item label="选择实验项目" required>
+        <el-form-item :label="t('experimentsTemplate.k20')" required>
           <el-select
             v-model="batchSessionProjectIds"
             multiple
             filterable
             collapse-tags
             collapse-tags-tooltip
-            placeholder="选择需要一起排课的实验项目"
+            :placeholder="t('experimentsTemplate.k88')"
             @change="syncBatchSessionRows"
           >
             <el-option
@@ -1434,8 +1434,8 @@ onMounted(async () => {
           </el-select>
         </el-form-item>
         <div v-if="batchSessionRows.length" class="batch-session-tools">
-          <span>共 {{ batchSessionRows.length }} 条候选时段；可为同一项目追加多个时段。</span>
-          <el-button size="small" @click="applyFirstBatchTime">套用首行日期与节次</el-button>
+          <span>{{ t('experimentsDynamic.candidate', { count: batchSessionRows.length }) }}</span>
+          <el-button size="small" @click="applyFirstBatchTime">{{ t('experimentsTemplate.k89') }}</el-button>
         </div>
         <div class="batch-session-table">
           <article v-for="(row, index) in batchSessionRows" :key="row.rowKey" class="batch-session-row">
@@ -1443,14 +1443,14 @@ onMounted(async () => {
               <span>{{ index + 1 }}</span>
               <div>
                 <b>{{ batchProject(row.projectId)?.name }}</b>
-                <small>{{ batchProject(row.projectId)?.taskNumber }} · {{ batchProject(row.projectId)?.classNames.join('、') || '选课学生' }}</small>
+                <small>{{ batchProject(row.projectId)?.taskNumber }} · {{ batchProject(row.projectId)?.classNames.join('、') || t('experimentsDynamic.students') }}</small>
               </div>
             </div>
             <el-date-picker
               v-model="row.sessionDate"
               type="date"
               value-format="YYYY-MM-DD"
-              placeholder="实验日期"
+              :placeholder="t('experimentsTemplate.k77')"
             />
             <el-select v-model="row.startPeriod" :placeholder="t('batchBusiness.k6')">
               <el-option
@@ -1461,15 +1461,15 @@ onMounted(async () => {
               />
             </el-select>
             <el-input-number v-model="row.periodCount" :min="1" :max="12" controls-position="right" />
-            <el-select v-model="row.classroomId" filterable placeholder="实验场地">
+            <el-select v-model="row.classroomId" filterable :placeholder="t('experimentsTemplate.k79')">
               <el-option
                 v-for="room in experimentClassrooms"
                 :key="room.id"
-                :label="`${room.campusName} · ${room.buildingName} ${room.name} · ${room.capacity} 人`"
+                :label="t('experimentsDynamic.room', { campus: room.campusName, building: room.buildingName, name: room.name, capacity: room.capacity })"
                 :value="room.id"
               />
             </el-select>
-            <el-select v-model="row.instructorTeacherIds" multiple filterable collapse-tags placeholder="指导老师">
+            <el-select v-model="row.instructorTeacherIds" multiple filterable collapse-tags :placeholder="t('experimentsTemplate.k90')">
               <el-option
                 v-for="teacher in instructorsForProject(row.projectId)"
                 :key="teacher.teacherId"
@@ -1479,56 +1479,56 @@ onMounted(async () => {
             </el-select>
             <el-input-number v-model="row.capacity" :min="1" :max="10000" controls-position="right" />
             <span class="batch-session-actions">
-              <el-button size="small" text type="primary" @click="addBatchSessionRow(row.projectId, row)">追加时段</el-button>
+              <el-button size="small" text type="primary" @click="addBatchSessionRow(row.projectId, row)">{{ t('experimentsTemplate.k91') }}</el-button>
               <el-button size="small" text type="danger" @click="removeBatchSessionRow(row)">{{ t('businessLabels.remove') }}</el-button>
             </span>
           </article>
         </div>
-        <el-empty v-if="!batchSessionRows.length" :image-size="60" description="选择实验项目后，在同一张表中完成排课" />
+        <el-empty v-if="!batchSessionRows.length" :image-size="60" :description="t('experimentsTemplate.k92')" />
       </el-form>
       <template #footer>
         <el-button @click="batchSessionDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" :disabled="!batchSessionRows.length" @click="saveBatchSessions">
-          提交整批排课
+          {{ t('experimentsTemplate.k93') }}
         </el-button>
       </template>
     </el-dialog>
 
     <el-dialog
       v-model="participantsDialog"
-      :title="`${participantSession?.project?.arrangementMode === 'Centralized' ? '应到名单' : '预约名单'} · ${participantSession ? formatSessionTime(participantSession) : ''}`"
+      :title="t('experimentsDynamic.participants', { label: participantSession?.project?.arrangementMode === 'Centralized' ? t('experimentsDynamic.expected') : t('experimentsDynamic.bookings'), time: participantSession ? formatSessionTime(participantSession) : '' })"
       width="680px"
     >
       <el-table v-loading="participantsLoading" :data="participants" max-height="480">
         <el-table-column prop="studentNumber" :label="t('businessLabels.studentNumber')" min-width="130" />
         <el-table-column prop="name" :label="t('businessLabels.name')" min-width="100" />
         <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" min-width="160" />
-        <el-table-column label="参与方式" width="110">
+        <el-table-column :label="t('experimentsTemplate.k94')" width="110">
           <template #default="{ row }">
             <el-tag
               :type="row.participationType === 'Centralized' ? 'primary' : 'success'"
               size="small"
               effect="plain"
             >
-              {{ row.participationType === 'Centralized' ? '统一安排' : '学生预约' }}
+              {{ row.participationType === 'Centralized' ? t('experimentsDynamic.scheduled') : t('experimentsDynamic.studentBooking') }}
             </el-tag>
           </template>
         </el-table-column>
       </el-table>
-      <el-empty v-if="!participantsLoading && !participants.length" description="当前没有学生名单" />
+      <el-empty v-if="!participantsLoading && !participants.length" :description="t('experimentsTemplate.k96')" />
       <template #footer>
         <el-button
           v-if="participantSession?.project?.arrangementMode === 'SelfScheduled'"
           type="primary"
           @click="openProxyBooking"
-        >教师代选</el-button>
+        >{{ t('experimentsTemplate.k97') }}</el-button>
         <el-button @click="participantsDialog = false">{{ t('businessLabels.close') }}</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="proxyBookingDialog" title="教师代选实验场次" width="620px">
+    <el-dialog v-model="proxyBookingDialog" :title="t('experimentsTemplate.k98')" width="620px">
       <el-alert
-        title="代选不受学生自主预约时间窗口限制，但仍校验教学任务名单、场次容量和学生课表/其他实验冲突。"
+        :title="t('experimentsTemplate.k99')"
         type="info"
         :closable="false"
         show-icon
@@ -1549,11 +1549,11 @@ onMounted(async () => {
         <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" min-width="180" />
       </el-table>
       <el-pagination v-if="proxyBookingTotal > proxyBookingPageSize" background :current-page="proxyBookingPage" :page-size="proxyBookingPageSize" :total="proxyBookingTotal" layout="total, prev, pager, next" @current-change="loadProxyBookingStudents" />
-      <el-empty v-if="!proxyBookingLoading && !proxyBookingStudents.length" description="没有可代选的学生" />
+      <el-empty v-if="!proxyBookingLoading && !proxyBookingStudents.length" :description="t('experimentsTemplate.k100')" />
       <template #footer>
         <el-button @click="proxyBookingDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" :disabled="!proxyBookingStudentIds.length" @click="saveProxyBooking">
-          确认代选（{{ proxyBookingStudentIds.length }}）
+          {{ t('experimentsDynamic.confirmProxy', { count: proxyBookingStudentIds.length }) }}
         </el-button>
       </template>
     </el-dialog>

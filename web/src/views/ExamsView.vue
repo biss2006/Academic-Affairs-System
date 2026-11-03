@@ -654,10 +654,10 @@ onBeforeUnmount(() => {
     <section class="page-intro">
       <div>
         <span class="section-kicker">EXAMINATION OFFICE</span>
-        <h2>{{ isManager ? '考试安排与考场' : isTeacher ? '我的监考' : '我的考试' }}</h2>
-        <p>{{ isManager ? '基于课表节次安排考试，同课程教学班混排考场并自动匹配监考教师。' : '查看学校已经正式发布的考试日程。' }}</p>
+        <h2>{{ isManager ? t('examsTemplate.k0') : isTeacher ? t('examsTemplate.k1') : t('examsTemplate.k2') }}</h2>
+        <p>{{ isManager ? t('examsTemplate.k3') : t('examsTemplate.k4') }}</p>
       </div>
-      <el-button v-if="isManager" type="primary" :icon="Plus" @click="openPlan">新建考试计划</el-button>
+      <el-button v-if="isManager" type="primary" :icon="Plus" @click="openPlan">{{ t('examsTemplate.k5') }}</el-button>
       <el-button v-else :icon="Refresh" @click="load">{{ t('workflowBatch.k6') }}</el-button>
     </section>
 
@@ -665,7 +665,7 @@ onBeforeUnmount(() => {
       <section class="exam-plan-strip">
         <button v-for="plan in plans" :key="plan.id" :class="{ active: selected?.id === plan.id, 'historical-record': !plan.termIsCurrent && !plan.termIsArchived, 'archived-record': plan.termIsArchived }" @click="selectPlan(plan.id)">
           <span>{{ plan.termName }}</span><b>{{ plan.name }}</b>
-          <small>{{ plan.sessionCount }} 个场次</small><i>{{ statusLabels[plan.status] }}</i>
+          <small>{{ t('examsTemplate.k59', { count: plan.sessionCount }) }}</small><i>{{ statusLabels[plan.status] }}</i>
         </button>
       </section>
       <section v-if="selected" class="exam-board" v-loading="loading">
@@ -673,7 +673,7 @@ onBeforeUnmount(() => {
           <div>
             <span>EXAM TIMELINE</span>
             <h3>{{ selected.name }}</h3>
-            <p>{{ selected.termName }} · {{ planSessionTotal }} 个考试场次</p>
+            <p>{{ t('examsTemplate.k60', { term: selected.termName, count: planSessionTotal }) }}</p>
           </div>
           <div class="exam-actions">
             <el-button
@@ -681,7 +681,7 @@ onBeforeUnmount(() => {
               :loading="exportLoading"
               :disabled="planSessionTotal === 0"
               @click="openExportDialog"
-            >导出考场签名单</el-button>
+            >{{ t('examsTemplate.k6') }}</el-button>
             <el-button v-if="selected.status === 'Draft'" @click="autoArrange('rooms')" :loading="arrangeLoading" :disabled="arrangementJobRunning">{{ t('workflowBatch.k13') }}</el-button>
             <el-button v-if="selected.status === 'Draft'" @click="autoArrange('invigilators')" :loading="arrangeLoading" :disabled="arrangementJobRunning">{{ t('workflowBatch.k10') }}</el-button>
             <el-button v-if="selected.status === 'Draft'" :icon="Setting" @click="autoArrange('all')" :loading="arrangeLoading" :disabled="arrangementJobRunning">{{ t('workflowBatch.k12') }}</el-button>
@@ -700,14 +700,14 @@ onBeforeUnmount(() => {
         </header>
         <el-alert
           v-if="arrangementJob"
-          :title="arrangementJob.status === 'Failed' ? '后台编排失败' : arrangementJob.status === 'Succeeded' ? '后台编排完成' : '后台正在编排考试'"
+          :title="arrangementJob.status === 'Failed' ? t('examsTemplate.k7') : arrangementJob.status === 'Succeeded' ? t('examsTemplate.k8') : t('examsTemplate.k9')"
           :type="arrangementJob.status === 'Failed' ? 'error' : arrangementJob.status === 'Succeeded' ? 'success' : 'info'"
           :closable="false"
           show-icon
           style="margin-bottom: 16px"
         >
           <template #default>
-            <p>{{ arrangementJob.errorMessage || arrangementJob.resultMessage || arrangementJob.currentStep || '等待后台任务处理' }}</p>
+            <p>{{ arrangementJob.errorMessage || arrangementJob.resultMessage || arrangementJob.currentStep || t('examsTemplate.k10') }}</p>
             <el-progress
               v-if="arrangementJobRunning"
               :percentage="arrangementProgress"
@@ -719,14 +719,14 @@ onBeforeUnmount(() => {
         </el-alert>
         <el-alert
           v-if="exportJob"
-          :title="exportJob.status === 'Failed' ? '签名单导出失败' : exportJob.status === 'Succeeded' ? '签名单导出完成' : '正在生成考场签名单'"
+          :title="exportJob.status === 'Failed' ? t('examsTemplate.k11') : exportJob.status === 'Succeeded' ? t('examsTemplate.k12') : t('examsTemplate.k13')"
           :type="exportJob.status === 'Failed' ? 'error' : exportJob.status === 'Succeeded' ? 'success' : 'info'"
           :closable="false"
           show-icon
           style="margin-bottom: 16px"
         >
           <template #default>
-            <p>{{ exportJob.errorMessage || exportJob.currentStep || '等待后台任务处理' }}</p>
+            <p>{{ exportJob.errorMessage || exportJob.currentStep || t('examsTemplate.k10') }}</p>
             <el-progress
               v-if="exportJobRunning"
               :percentage="exportJob.status === 'Running' ? 60 : 10"
@@ -756,15 +756,15 @@ onBeforeUnmount(() => {
           </el-select>
           <el-button :loading="sessionLoading" @click="applySessionFilters">{{ t('businessLabels.search') }}</el-button>
           <span>
-            本页 {{ filteredSessions.length }} 个，共 {{ sessionTotal }} 个符合条件
+            {{ t('examsTemplate.k62', { shown: filteredSessions.length, total: sessionTotal }) }}
             <template v-if="sessionTotal !== planSessionTotal">
-              （计划共 {{ planSessionTotal }} 个）
+              {{ t('examsTemplate.k63', { count: planSessionTotal }) }}
             </template>
           </span>
           <template v-if="selected.status === 'Draft'">
-            <el-button link type="primary" @click="selectFilteredSessions">选择本页</el-button>
+            <el-button link type="primary" @click="selectFilteredSessions">{{ t('examsTemplate.k14') }}</el-button>
             <el-button link @click="clearSessionSelection">{{ t('workflowBatch.k9') }}</el-button>
-            <el-tag v-if="selectedSessionIds.length" type="info">已选 {{ selectedSessionIds.length }} 个</el-tag>
+            <el-tag v-if="selectedSessionIds.length" type="info">{{ t('examsTemplate.k64', { count: selectedSessionIds.length }) }}</el-tag>
             <el-button
               type="danger"
               plain
@@ -772,7 +772,7 @@ onBeforeUnmount(() => {
               :loading="removeLoading"
               :disabled="selectedSessionIds.length === 0"
               @click="removeSelectedSessions"
-            >批量移除已选场次</el-button>
+            >{{ t('examsTemplate.k15') }}</el-button>
           </template>
         </div>
         <div class="exam-timeline" v-loading="sessionLoading">
@@ -793,20 +793,20 @@ onBeforeUnmount(() => {
                 <template v-if="sessionRooms(session).length">
                   <span v-for="room in sessionRooms(session)" :key="room.examRoomId" class="exam-room-chip">
                     {{ room.buildingName }} · {{ room.classroomName }}
-                    · 本班{{ room.seatCount }}人/全场{{ room.totalSeatCount }}{{ t('graduationAudits.people') }}
-                    <el-tag v-if="room.isMixed" size="small" type="success">混排</el-tag>
+                    · {{ t('examsTemplate.k65', { classCount: room.seatCount, totalCount: room.totalSeatCount }) }}
+                    <el-tag v-if="room.isMixed" size="small" type="success">{{ t('examsTemplate.k16') }}</el-tag>
                   </span>
                 </template>
-                <template v-else-if="session.classroomId">{{ session.buildingName }} · {{ session.classroomName }} · {{ session.classroomCapacity }}座</template>
+                <template v-else-if="session.classroomId">{{ session.buildingName }} · {{ session.classroomName }} · {{ t('examsTemplate.k66', { capacity: session.classroomCapacity }) }}</template>
                 <template v-else><el-tag size="small" type="warning">{{ t('batchBusiness.k23') }}</el-tag></template>
                 · {{ session.studentCount }} {{ t('graduationAudits.people') }}
-                <template v-if="session.requiredBuildingName"> · 限{{ session.requiredBuildingName }}</template>
-                <template v-if="session.requiredInvigilatorCount > 1"> · {{ session.requiredInvigilatorCount }}名监考</template>
+                <template v-if="session.requiredBuildingName">{{ t('examsTemplate.k67', { building: session.requiredBuildingName }) }}</template>
+                <template v-if="session.requiredInvigilatorCount > 1">{{ t('examsTemplate.k68', { count: session.requiredInvigilatorCount }) }}</template>
               </p>
             </div>
             <div class="exam-staff">
               <span>{{ t('workflowBatch.k11') }}</span>
-              <b>{{ sessionInvigilatorNames(session).length ? sessionInvigilatorNames(session).join('、') : '待分配' }}</b>
+              <b>{{ sessionInvigilatorNames(session).length ? sessionInvigilatorNames(session).join(t('academicPlanning.separator')) : t('examsTemplate.k17') }}</b>
               <small>{{ timeText(session.startsAt) }}—{{ timeText(session.endsAt) }}</small>
             </div>
             <div class="exam-row-actions">
@@ -817,11 +817,11 @@ onBeforeUnmount(() => {
           </article>
           <el-empty
             v-if="planSessionTotal === 0"
-            description="尚未安排考试场次，点击「批量安排场次」开始。"
+            :description="t('examsTemplate.k18')"
           />
           <el-empty
             v-else-if="sessionTotal === 0"
-            description="没有符合筛选条件的考试场次"
+            :description="t('examsTemplate.k19')"
           />
         </div>
         <el-pagination
@@ -853,16 +853,16 @@ onBeforeUnmount(() => {
         </div>
         <footer>
           <el-icon><UserFilled /></el-icon>
-          {{ isTeacher ? `${item.studentCount} 名考生` : `监考：${item.invigilatorNames.join('、') || '待定'}` }}
+          {{ isTeacher ? t('examsTemplate.k69', { count: item.studentCount }) : t('examsTemplate.k70', { names: item.invigilatorNames.join(t('academicPlanning.separator')) || t('examsTemplate.k20') }) }}
         </footer>
       </article>
-      <el-empty v-if="!personal.length" description="暂无已发布考试安排" />
+      <el-empty v-if="!personal.length" :description="t('examsTemplate.k21')" />
     </section>
 
     <!-- Plan Dialog -->
-    <el-dialog v-model="exportDialog" title="导出考场签名单" width="680px">
+    <el-dialog v-model="exportDialog" :title="t('examsTemplate.k6')" width="680px">
       <el-alert
-        title="可组合筛选要打印的考场；不设置任何条件时仍导出当前计划全部签名单。"
+        :title="t('examsTemplate.k22')"
         type="info"
         :closable="false"
         show-icon
@@ -874,7 +874,7 @@ onBeforeUnmount(() => {
             v-model="exportForm.dateRange"
             type="daterange"
             value-format="YYYY-MM-DD"
-            range-separator="至"
+            :range-separator="t('examsTemplate.k23')"
             :start-placeholder="t('businessLabels.startDate')"
             :end-placeholder="t('businessLabels.endDate')"
             clearable
@@ -885,14 +885,14 @@ onBeforeUnmount(() => {
             <el-select
               v-model="exportForm.buildingId"
               clearable
-              placeholder="全部教学楼"
+              :placeholder="t('examsTemplate.k24')"
               @change="changeExportBuilding"
             >
               <el-option v-for="x in buildings" :key="x.id" :label="x.name" :value="x.id" />
             </el-select>
           </el-form-item>
           <el-form-item :label="t('batchBusiness.k213')">
-            <el-select v-model="exportForm.classroomId" clearable filterable placeholder="全部考场">
+            <el-select v-model="exportForm.classroomId" clearable filterable :placeholder="t('examsTemplate.k25')">
               <el-option
                 v-for="x in exportClassrooms"
                 :key="x.id"
@@ -902,12 +902,12 @@ onBeforeUnmount(() => {
             </el-select>
           </el-form-item>
         </div>
-        <el-form-item label="课程或教学班">
+        <el-form-item :label="t('examsTemplate.k26')">
           <el-input
             v-model="exportForm.keyword"
             clearable
             maxlength="100"
-            placeholder="输入课程名称、课程号或教学班号"
+            :placeholder="t('examsTemplate.k27')"
             @keyup.enter="exportSignInSheets"
           />
         </el-form-item>
@@ -915,12 +915,12 @@ onBeforeUnmount(() => {
       <template #footer>
         <el-button @click="exportDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" :loading="exportLoading" @click="exportSignInSheets">
-          开始导出
+          {{ t('examsTemplate.k28') }}
         </el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="planDialog" title="新建考试计划" width="600px">
+    <el-dialog v-model="planDialog" :title="t('examsTemplate.k5')" width="600px">
       <el-form label-position="top">
         <el-form-item :label="t('businessLabels.term')">
           <el-select v-model="planForm.academicTermId">
@@ -937,7 +937,7 @@ onBeforeUnmount(() => {
     </el-dialog>
 
     <!-- Session Dialog -->
-    <el-dialog v-model="sessionDialog" :title="editingSession ? '编辑考试场次' : '批量安排考试场次'" width="960px" top="3vh">
+    <el-dialog v-model="sessionDialog" :title="editingSession ? t('examsTemplate.k29') : t('examsTemplate.k30')" width="960px" top="3vh">
       <el-form label-position="top">
         <el-form-item v-if="editingSession" :label="t('batchBusiness.k3')">
           <el-select v-model="sessionForm.teachingTaskId" filterable :placeholder="t('batchBusiness.k32')">
@@ -955,7 +955,7 @@ onBeforeUnmount(() => {
             </el-select>
           </div>
           <div class="task-selection-actions">
-            <span>{{ t('businessLabels.optional') }} {{ filteredTasks.length }} 个，已选 {{ selectedTaskIds.length }} 个</span>
+            <span>{{ t('examsTemplate.k75', { available: filteredTasks.length, selected: selectedTaskIds.length }) }}</span>
             <el-button link type="primary" @click="selectFilteredTasks">{{ t('workflowBatch.k8') }}</el-button>
             <el-button link @click="clearFilteredTasks">{{ t('workflowBatch.k5') }}</el-button>
           </div>
@@ -973,10 +973,10 @@ onBeforeUnmount(() => {
             <el-table-column prop="courseName" :label="t('businessLabels.course')" min-width="150" />
             <el-table-column prop="collegeName" :label="t('batchBusiness.k34')" min-width="130" />
             <el-table-column :label="t('batchBusiness.k2')" min-width="120">
-              <template #default="scope">{{ scope.row.teacherNames?.join('、') || '待定' }}</template>
+              <template #default="scope">{{ scope.row.teacherNames?.join(t('academicPlanning.separator')) || t('examsTemplate.k20') }}</template>
             </el-table-column>
             <el-table-column :label="t('businessLabels.administrativeClass')" min-width="150">
-              <template #default="scope">{{ scope.row.classNames?.join('、') || '-' }}</template>
+              <template #default="scope">{{ scope.row.classNames?.join(t('academicPlanning.separator')) || '-' }}</template>
             </el-table-column>
           </el-table>
         </template>
@@ -1022,7 +1022,7 @@ onBeforeUnmount(() => {
       <template #footer>
         <el-button @click="sessionDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" @click="saveSession">
-          {{ editingSession ? t('businessLabels.saveChanges') : `批量创建 ${selectedTaskIds.length} 个场次` }}
+          {{ editingSession ? t('businessLabels.saveChanges') : t('examsTemplate.k76', { count: selectedTaskIds.length }) }}
         </el-button>
       </template>
     </el-dialog>

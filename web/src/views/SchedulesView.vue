@@ -937,11 +937,11 @@ onBeforeUnmount(() => {
       <div>
         <span class="section-kicker">TIMETABLE BOARD</span>
         <h2>{{ t('dashboard.admin.actions.schedules.label') }}</h2>
-        <p>用作息时间和课程约束驱动教师、班级、场地自动分配，生成后仍可逐项微调。</p>
+        <p>{{ t('schedulesTemplate.k0') }}</p>
       </div>
       <div class="page-actions">
-        <el-button :icon="Setting" @click="settingsDrawer = true">排课规则与作息</el-button>
-        <el-button type="primary" :icon="Plus" @click="openPlan()">新建排课版本</el-button>
+        <el-button :icon="Setting" @click="settingsDrawer = true">{{ t('schedulesTemplate.k1') }}</el-button>
+        <el-button type="primary" :icon="Plus" @click="openPlan()">{{ t('schedulesTemplate.k23') }}</el-button>
       </div>
     </section>
 
@@ -959,9 +959,9 @@ onBeforeUnmount(() => {
         >
           <b>{{ plan.version }}</b>
           <span>{{ statusLabels[plan.status] }}</span>
-          <small>{{ plan.entryCount }} 条安排</small>
+          <small>{{ t('schedulesDynamic.entries', { count: plan.entryCount }) }}</small>
         </button>
-        <span v-if="plans.length === 0">该学期还没有排课版本</span>
+        <span v-if="plans.length === 0">{{ t('schedulesTemplate.k3') }}</span>
       </div>
     </section>
 
@@ -970,10 +970,10 @@ onBeforeUnmount(() => {
         <div>
           <span>{{ selected.termName }} · {{ selected.version }}</span>
           <h3>{{ selected.name }}</h3>
-          <p>共 {{ selected.entries.length }} 条安排 · {{ statusLabels[selected.status] }}</p>
+          <p>{{ t('schedulesDynamic.entriesStatus', { count: selected.entries.length, status: statusLabels[selected.status] }) }}</p>
         </div>
         <div class="plan-actions">
-          <el-button v-if="isDraft" :disabled="scheduleJobLoading" @click="openPlan(selected)">编辑版本</el-button>
+          <el-button v-if="isDraft" :disabled="scheduleJobLoading" @click="openPlan(selected)">{{ t('schedulesTemplate.k4') }}</el-button>
           <el-button
             v-if="selected.status === 'Published'"
             type="warning"
@@ -981,7 +981,7 @@ onBeforeUnmount(() => {
             :icon="EditPen"
             @click="openClone"
           >
-            发布后修改
+            {{ t('schedulesTemplate.k5') }}
           </el-button>
           <el-button
             v-else
@@ -989,14 +989,14 @@ onBeforeUnmount(() => {
             :disabled="scheduleJobLoading"
             @click="openClone"
           >
-            复制调整
+            {{ t('schedulesTemplate.k6') }}
           </el-button>
           <el-button
             v-if="isDraft"
             :disabled="scheduleJobLoading"
             @click="preflightSchedule"
           >
-            排课前检查
+            {{ t('schedulesTemplate.k7') }}
           </el-button>
           <el-button
             v-if="isDraft"
@@ -1009,7 +1009,7 @@ onBeforeUnmount(() => {
           >
             {{ t('operationsBatch.k55') }}
           </el-button>
-          <el-button v-if="isDraft" type="primary" :icon="Plus" :disabled="scheduleJobLoading" @click="openEntry()">添加排课</el-button>
+          <el-button v-if="isDraft" type="primary" :icon="Plus" :disabled="scheduleJobLoading" @click="openEntry()">{{ t('schedulesTemplate.k8') }}</el-button>
           <el-button
             v-if="isDraft"
             type="success"
@@ -1018,7 +1018,7 @@ onBeforeUnmount(() => {
             :disabled="autoLoading"
             @click="publishPlan"
           >
-            {{ publishLoading ? '检查并发布中' : '发布课表' }}
+            {{ publishLoading ? t('schedulesTemplate.k9') : t('schedulesTemplate.k10') }}
           </el-button>
           <el-button v-if="isDraft" type="danger" plain :disabled="scheduleJobLoading" @click="deletePlan">{{ t('workflowBatch.k1') }}</el-button>
         </div>
@@ -1032,10 +1032,10 @@ onBeforeUnmount(() => {
         <div>
           <b>{{ autoStatusText }}</b>
           <span v-if="autoJob.status === 'Running'">
-            后台运行中，离开页面不会中断任务
+            {{ t('schedulesTemplate.k11') }}
           </span>
           <span v-else-if="autoJob.status === 'Succeeded' && autoJob.messages.length">
-            {{ autoJob.messages.length }} 个教学任务仍需人工处理
+            {{ t('schedulesDynamic.manual', { count: autoJob.messages.length }) }}
           </span>
         </div>
         <el-progress
@@ -1049,9 +1049,9 @@ onBeforeUnmount(() => {
           class="auto-schedule-issues"
         >
           <div class="auto-schedule-issues-head">
-            <b>未完成任务与处理建议</b>
+            <b>{{ t('schedulesTemplate.k12') }}</b>
             <el-button size="small" type="warning" plain @click="openManualHandling">
-              检查排课约束
+              {{ t('schedulesTemplate.k13') }}
             </el-button>
           </div>
           <ol>
@@ -1067,9 +1067,9 @@ onBeforeUnmount(() => {
       >
         <div>
           <b>{{ publishStatusText }}</b>
-          <span v-if="publishLoading">后台运行中，离开页面不会中断任务</span>
+          <span v-if="publishLoading">{{ t('schedulesTemplate.k11') }}</span>
           <span v-else-if="publishJob.status === 'Failed'">
-            草稿未发布，请根据上方原因调整后重试
+            {{ t('schedulesTemplate.k14') }}
           </span>
         </div>
         <el-progress
@@ -1081,9 +1081,9 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="schedule-search">
-        <el-input v-model="keyword" :prefix-icon="Search" clearable placeholder="筛选课程、教师、行政班或教室" />
-        <el-button :icon="Refresh" @click="keyword = ''">清除筛选</el-button>
-        <span>单双周和周次范围显示在课程卡片内</span>
+        <el-input v-model="keyword" :prefix-icon="Search" clearable :placeholder="t('schedulesTemplate.k15')" />
+        <el-button :icon="Refresh" @click="keyword = ''">{{ t('schedulesTemplate.k16') }}</el-button>
+        <span>{{ t('schedulesTemplate.k17') }}</span>
       </div>
 
       <div class="timetable-scroll">
@@ -1110,27 +1110,27 @@ onBeforeUnmount(() => {
                 @click="isDraft && openEntry(entry)"
               >
                 <span>
-                  {{ entry.kind === 'Experiment' ? t('attendanceBatch.k119') : '理论课' }} ·
+                  {{ entry.kind === 'Experiment' ? t('attendanceBatch.k119') : t('schedulesTemplate.k18') }} ·
                   {{ entry.courseCode }} · {{ patternLabels[entry.weekPattern] }}
                 </span>
                 <b>{{ entry.courseName }}</b>
-                <small>{{ entry.teacherNames.join('、') }} · {{ entry.classroomName || '不占用教室' }}</small>
-                <i>{{ entry.startWeek }}—{{ entry.endWeek }} 周 / 连上 {{ entry.periodCount }} 节</i>
+                <small>{{ entry.teacherNames.join('、') }} · {{ entry.classroomName || t('schedulesTemplate.k19') }}</small>
+                <i>{{ t('schedulesDynamic.weekPeriods', { start: entry.startWeek, end: entry.endWeek, count: entry.periodCount }) }}</i>
                 <button v-if="isDraft" type="button" @click.stop="deleteEntry(entry)">×</button>
               </article>
-              <span v-if="isDraft && entriesAt(day.value, period).length === 0" class="cell-add">双击添加</span>
+              <span v-if="isDraft && entriesAt(day.value, period).length === 0" class="cell-add">{{ t('schedulesTemplate.k20') }}</span>
             </div>
           </template>
         </div>
       </div>
     </section>
-    <el-empty v-else description="请选择或新建一个排课版本" />
+    <el-empty v-else :description="t('schedulesTemplate.k21')" />
 
-    <el-dialog v-model="planDialog" :title="editingPlanId ? '编辑排课版本' : '新建排课版本'" width="560px">
+    <el-dialog v-model="planDialog" :title="editingPlanId ? t('schedulesTemplate.k22') : t('schedulesTemplate.k23')" width="560px">
       <el-form label-position="top">
         <el-form-item :label="t('businessLabels.term')" required><el-select v-model="planForm.academicTermId"><el-option v-for="item in terms" :key="item.id" :label="academicTermLabel(item)" :value="item.id" :class="academicTermOptionClass(item)" /></el-select></el-form-item>
-        <el-form-item label="版本名称" required><el-input v-model="planForm.name" placeholder="如：第一轮正式课表" /></el-form-item>
-        <el-form-item :label="t('batchBusiness.k14')" required><el-input v-model="planForm.version" placeholder="如 V1" /></el-form-item>
+        <el-form-item :label="t('schedulesTemplate.k24')" required><el-input v-model="planForm.name" :placeholder="t('schedulesTemplate.k25')" /></el-form-item>
+        <el-form-item :label="t('batchBusiness.k14')" required><el-input v-model="planForm.version" :placeholder="t('schedulesDynamic.versionExample')" /></el-form-item>
         <el-form-item :label="t('businessLabels.notes')"><el-input v-model="planForm.notes" type="textarea" :rows="2" /></el-form-item>
       </el-form>
       <template #footer><el-button @click="planDialog = false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="savePlan">{{ t('businessLabels.save') }}</el-button></template>
@@ -1138,38 +1138,38 @@ onBeforeUnmount(() => {
 
     <el-dialog
       v-model="cloneDialog"
-      :title="revisingPublishedPlan ? '发布后修改课表' : '复制排课版本'"
+      :title="revisingPublishedPlan ? t('schedulesTemplate.k26') : t('schedulesTemplate.k27')"
       width="520px"
     >
       <el-alert
         v-if="revisingPublishedPlan"
-        title="系统会建立一份可编辑的修订草稿；原课表在修订版重新发布前继续生效，不会影响教师和学生查课。"
+        :title="t('schedulesTemplate.k28')"
         type="info"
         :closable="false"
         show-icon
       />
       <el-form label-position="top">
-        <el-form-item label="新版本名称" required><el-input v-model="cloneForm.name" /></el-form-item>
+        <el-form-item :label="t('schedulesTemplate.k29')" required><el-input v-model="cloneForm.name" /></el-form-item>
         <el-form-item :label="t('batchBusiness.k15')" required><el-input v-model="cloneForm.version" /></el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="cloneDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" @click="clonePlan">
-          {{ revisingPublishedPlan ? '建立修订草稿' : t('venueManager.copy') }}
+          {{ revisingPublishedPlan ? t('schedulesTemplate.k30') : t('venueManager.copy') }}
         </el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="entryDialog" :title="editingEntryId ? '调整排课' : '添加排课'" width="680px">
+    <el-dialog v-model="entryDialog" :title="editingEntryId ? t('schedulesTemplate.k31') : t('schedulesTemplate.k8')" width="680px">
       <el-form label-position="top">
         <el-form-item :label="t('dashboard.teacher.teachingTasks')" required>
           <el-select v-model="entryForm.teachingTaskId" filterable @change="changeEntryTask">
             <el-option v-for="item in tasks" :key="item.id" :label="`${item.taskNumber} · ${item.name}`" :value="item.id" />
           </el-select>
         </el-form-item>
-        <el-form-item label="课次类型" required>
+        <el-form-item :label="t('schedulesTemplate.k32')" required>
           <el-radio-group v-model="entryForm.kind" @change="changeEntryKind">
-            <el-radio-button value="Lecture">理论课</el-radio-button>
+            <el-radio-button value="Lecture">{{ t('schedulesTemplate.k18') }}</el-radio-button>
             <el-radio-button value="Experiment" :disabled="!selectedTaskConstraint?.coursePracticeHours">
               {{ t('attendanceBatch.k119') }}
             </el-radio-button>
@@ -1177,14 +1177,14 @@ onBeforeUnmount(() => {
         </el-form-item>
         <el-alert
           v-if="selectedTaskConstraint"
-          :title="`课程共 ${selectedTaskConstraint.courseTotalHours} 学时：理论 ${selectedTaskConstraint.courseTotalHours - selectedTaskConstraint.coursePracticeHours} 学时、实验 ${selectedTaskConstraint.coursePracticeHours} 学时，均须在本课表排足；可排第 ${selectedTaskConstraint.startWeek}—${selectedTaskConstraint.endWeek} 周；允许上课日：${entryWeekdays.map((day) => day.label).join('、')}`"
+          :title="t('schedulesDynamic.constraint', { total: selectedTaskConstraint.courseTotalHours, theory: selectedTaskConstraint.courseTotalHours - selectedTaskConstraint.coursePracticeHours, practice: selectedTaskConstraint.coursePracticeHours, start: selectedTaskConstraint.startWeek, end: selectedTaskConstraint.endWeek, days: entryWeekdays.map((day) => day.label).join(', ') })"
           type="info"
           :closable="false"
           show-icon
         />
         <el-alert
           v-if="selectedTaskConstraint?.requiresClassroom === false && entryForm.kind !== 'Experiment'"
-          title="该课程不占用教室，仍会校验教师和行政班时间冲突。"
+          :title="t('schedulesTemplate.k33')"
           type="info"
           :closable="false"
           show-icon
@@ -1193,13 +1193,13 @@ onBeforeUnmount(() => {
           v-else
            :label="entryForm.kind === 'Experiment' ? t('classroomReservation.kicker') : t('baseData.classroom')"
           required
-          :hint="selectedTaskConstraint?.requiredBuildingId ? '仅显示约束范围内教室' : ''"
+          :hint="selectedTaskConstraint?.requiredBuildingId ? t('schedulesTemplate.k34') : ''"
         >
           <el-select v-model="entryForm.classroomId" filterable>
             <el-option
               v-for="item in entryClassrooms"
               :key="item.id"
-              :label="`${item.campusName} / ${item.buildingName} / ${item.name}（${item.roomType}，${item.capacity}人）`"
+              :label="t('schedulesDynamic.roomFull', { campus: item.campusName, building: item.buildingName, name: item.name, type: item.roomType, capacity: item.capacity })"
               :value="item.id"
             />
           </el-select>
@@ -1211,7 +1211,7 @@ onBeforeUnmount(() => {
               <el-option
                 v-for="period in periods"
                 :key="period"
-                :label="`第 ${period} 节 · ${timeLabel(period)}`"
+                :label="t('schedulesDynamic.periodTime', { period, time: timeLabel(period) })"
                 :value="period"
               />
             </el-select>
@@ -1221,25 +1221,25 @@ onBeforeUnmount(() => {
         <div class="form-grid three">
           <el-form-item :label="t('batchBusiness.k41')"><el-input-number v-model="entryForm.startWeek" :min="1" :max="30" /></el-form-item>
           <el-form-item :label="t('batchBusiness.k42')"><el-input-number v-model="entryForm.endWeek" :min="1" :max="30" /></el-form-item>
-          <el-form-item label="单双周"><el-select v-model="entryForm.weekPattern"><el-option v-for="(label, value) in patternLabels" :key="value" :label="label" :value="value" /></el-select></el-form-item>
+          <el-form-item :label="t('schedulesTemplate.k35')"><el-select v-model="entryForm.weekPattern"><el-option v-for="(label, value) in patternLabels" :key="value" :label="label" :value="value" /></el-select></el-form-item>
         </div>
         <el-form-item :label="t('businessLabels.notes')"><el-input v-model="entryForm.notes" type="textarea" :rows="2" /></el-form-item>
       </el-form>
-      <template #footer><el-button @click="entryDialog = false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="saveEntry">检查冲突并保存</el-button></template>
+      <template #footer><el-button @click="entryDialog = false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="saveEntry">{{ t('schedulesTemplate.k36') }}</el-button></template>
     </el-dialog>
 
-    <el-drawer v-model="settingsDrawer" title="排课规则与作息" size="760px" class="schedule-settings-drawer">
+    <el-drawer v-model="settingsDrawer" :title="t('schedulesTemplate.k1')" size="760px" class="schedule-settings-drawer">
       <el-tabs v-model="settingsTab">
-        <el-tab-pane label="上课时间表" name="time">
+        <el-tab-pane :label="t('schedulesTemplate.k37')" name="time">
           <div class="settings-lead">
             <div>
-              <b>上课时间表</b>
-              <span>当前学期的节次、上下课时间和可排课状态。自动排课只使用启用节次。</span>
+              <b>{{ t('schedulesTemplate.k37') }}</b>
+              <span>{{ t('schedulesTemplate.k38') }}</span>
             </div>
             <div>
-              <el-button v-if="!timeSlots.length" @click="initializeTimeSlots">载入常用作息</el-button>
-              <el-button @click="addTimeSlot">增加节次</el-button>
-              <el-button type="primary" @click="saveTimeSlots">保存时间表</el-button>
+              <el-button v-if="!timeSlots.length" @click="initializeTimeSlots">{{ t('schedulesTemplate.k39') }}</el-button>
+              <el-button @click="addTimeSlot">{{ t('schedulesTemplate.k40') }}</el-button>
+              <el-button type="primary" @click="saveTimeSlots">{{ t('schedulesTemplate.k41') }}</el-button>
             </div>
           </div>
           <el-table :data="timeSlots" class="settings-table">
@@ -1249,13 +1249,13 @@ onBeforeUnmount(() => {
             <el-table-column :label="t('baseData.name')" min-width="130">
               <template #default="{ row }"><el-input v-model="row.name" /></template>
             </el-table-column>
-            <el-table-column label="上课" width="130">
+            <el-table-column :label="t('schedulesTemplate.k42')" width="130">
               <template #default="{ row }"><el-time-select v-model="row.startsAt" start="06:00" step="00:05" end="23:00" /></template>
             </el-table-column>
-            <el-table-column label="下课" width="130">
+            <el-table-column :label="t('schedulesTemplate.k43')" width="130">
               <template #default="{ row }"><el-time-select v-model="row.endsAt" start="06:00" step="00:05" end="23:00" /></template>
             </el-table-column>
-            <el-table-column label="可排课" width="90">
+            <el-table-column :label="t('schedulesTemplate.k44')" width="90">
               <template #default="{ row }"><el-switch v-model="row.isEnabled" /></template>
             </el-table-column>
             <el-table-column width="60">
@@ -1264,139 +1264,139 @@ onBeforeUnmount(() => {
           </el-table>
         </el-tab-pane>
 
-        <el-tab-pane label="自动排课优化" name="optimization">
+        <el-tab-pane :label="t('schedulesTemplate.k45')" name="optimization">
           <div class="settings-lead">
             <div>
-              <b>遗传算法优化策略</b>
-              <span>自动排课以遗传算法搜索全局方案；硬约束始终优先，数值越高越会规避对应情况。设为 0 可关闭该偏好。</span>
+              <b>{{ t('schedulesTemplate.k46') }}</b>
+              <span>{{ t('schedulesTemplate.k47') }}</span>
             </div>
             <el-button type="primary" :loading="optimizationSaving" @click="saveOptimizationSettings">
-              保存优化策略
+              {{ t('schedulesTemplate.k48') }}
             </el-button>
           </div>
           <el-alert
-            title="这些设置仅影响之后新提交的自动排课任务，不会改动已生成或已发布的课程安排。"
+            :title="t('schedulesTemplate.k49')"
             type="info"
             :closable="false"
             show-icon
           />
           <el-form label-position="top" class="optimization-form">
          <div class="form-grid">
-              <el-form-item label="教师同日课次惩罚">
+              <el-form-item :label="t('schedulesTemplate.k50')">
                 <el-input-number v-model="optimizationSettings.teacherSameDayWeight" :min="0" :max="10000" />
-                <small class="field-hint">优先将同一教师的课程分散到不同日期。</small>
+                <small class="field-hint">{{ t('schedulesTemplate.k51') }}</small>
               </el-form-item>
-              <el-form-item label="行政班同日课次惩罚">
+              <el-form-item :label="t('schedulesTemplate.k52')">
                 <el-input-number v-model="optimizationSettings.classSameDayWeight" :min="0" :max="10000" />
-                <small class="field-hint">避免某个行政班的课程过度集中在同一天。</small>
+                <small class="field-hint">{{ t('schedulesTemplate.k53') }}</small>
               </el-form-item>
-              <el-form-item label="行政班空档惩罚">
+              <el-form-item :label="t('schedulesTemplate.k54')">
                 <el-input-number v-model="optimizationSettings.classGapWeight" :min="0" :max="10000" />
-                <small class="field-hint">优先安排在同日已有课程相邻的时段，减少等待空档。</small>
+                <small class="field-hint">{{ t('schedulesTemplate.k55') }}</small>
               </el-form-item>
-              <el-form-item label="行政班连堂惩罚">
+              <el-form-item :label="t('schedulesTemplate.k56')">
                 <el-input-number v-model="optimizationSettings.consecutiveClassWeight" :min="0" :max="10000" />
-                <small class="field-hint">避免不同课程紧邻造成连续上课；课程自身双节安排不受影响。</small>
+                <small class="field-hint">{{ t('schedulesTemplate.k57') }}</small>
               </el-form-item>
-              <el-form-item label="首节课惩罚">
+              <el-form-item :label="t('schedulesTemplate.k58')">
                 <el-input-number v-model="optimizationSettings.earlyPeriodPenalty" :min="0" :max="10000" />
-                <small class="field-hint">在可选候选中降低排到当天首节的概率。</small>
+                <small class="field-hint">{{ t('schedulesTemplate.k59') }}</small>
               </el-form-item>
-              <el-form-item label="末节课惩罚">
+              <el-form-item :label="t('schedulesTemplate.k60')">
                 <el-input-number v-model="optimizationSettings.latePeriodPenalty" :min="0" :max="10000" />
-                <small class="field-hint">在可选候选中降低排到当天末节的概率。</small>
+                <small class="field-hint">{{ t('schedulesTemplate.k61') }}</small>
               </el-form-item>
-              <el-form-item label="教室容量冗余权重">
+              <el-form-item :label="t('schedulesTemplate.k62')">
                 <el-input-number v-model="optimizationSettings.roomCapacityWasteWeight" :min="0" :max="10000" />
-                <small class="field-hint">优先使用容量更贴合教学班人数的可用教室。</small>
+                <small class="field-hint">{{ t('schedulesTemplate.k63') }}</small>
               </el-form-item>
-              <el-form-item label="课程偏好权重">
+              <el-form-item :label="t('schedulesTemplate.k64')">
                 <el-input-number v-model="optimizationSettings.coursePreferenceWeight" :min="0" :max="10000" />
-                <small class="field-hint">课程设置了偏好日期或节次时，优先满足该偏好。</small>
+                <small class="field-hint">{{ t('schedulesTemplate.k65') }}</small>
               </el-form-item>
-              <el-form-item label="遗传算法种群规模">
+              <el-form-item :label="t('schedulesTemplate.k66')">
                 <el-input-number v-model="optimizationSettings.geneticPopulationSize" :min="12" :max="64" />
-                <small class="field-hint">每代保留的候选方案数；提高会增加搜索广度和运行时间。</small>
+                <small class="field-hint">{{ t('schedulesTemplate.k67') }}</small>
               </el-form-item>
-              <el-form-item label="遗传算法迭代代数">
+              <el-form-item :label="t('schedulesTemplate.k68')">
                 <el-input-number v-model="optimizationSettings.geneticGenerationCount" :min="12" :max="160" />
-                <small class="field-hint">迭代越多越有机会改善全局方案，但任务耗时会增加。</small>
+                <small class="field-hint">{{ t('schedulesTemplate.k69') }}</small>
               </el-form-item>
-              <el-form-item label="遗传算法变异率（%）">
+              <el-form-item :label="t('schedulesTemplate.k70')">
                 <el-input-number v-model="optimizationSettings.geneticMutationRatePercent" :min="1" :max="50" />
-                <small class="field-hint">每代随机调整的课次比例，用于跳出局部最优。</small>
+                <small class="field-hint">{{ t('schedulesTemplate.k71') }}</small>
               </el-form-item>
             </div>
           </el-form>
         </el-tab-pane>
 
-         <el-tab-pane label="课程排课约束" name="constraints">
+         <el-tab-pane :label="t('schedulesTemplate.k72')" name="constraints">
            <div class="settings-lead">
              <div>
-               <b>课程排课约束</b>
-               <span>筛选后可批量修改当前结果；非排时课程不占用正常时间和场地。</span>
+               <b>{{ t('schedulesTemplate.k72') }}</b>
+               <span>{{ t('schedulesTemplate.k73') }}</span>
              </div>
              <div>
-               <el-button @click="resetConstraintFilters">重置筛选</el-button>
+               <el-button @click="resetConstraintFilters">{{ t('schedulesTemplate.k74') }}</el-button>
                <el-button
                  type="primary"
                  :disabled="!filteredConstraints.length"
                  @click="openConstraintBatch"
-               >批量修改当前结果（{{ filteredConstraints.length }}）</el-button>
+               >{{ t('schedulesDynamic.bulkTitle', { count: filteredConstraints.length }) }}</el-button>
              </div>
            </div>
            <div class="constraint-filter-grid">
              <el-input
                v-model="constraintFilters.keyword"
                clearable
-               placeholder="任务、课程或教师"
+               :placeholder="t('schedulesTemplate.k75')"
                :prefix-icon="Search"
              />
              <el-select v-model="constraintFilters.collegeId" clearable :placeholder="t('batchBusiness.k1')">
                <el-option v-for="item in constraintColleges" :key="item.id" :label="item.name" :value="item.id" />
              </el-select>
-             <el-select v-model="constraintFilters.schedulingMode" clearable placeholder="全部授课方式">
+             <el-select v-model="constraintFilters.schedulingMode" clearable :placeholder="t('schedulesTemplate.k76')">
                <el-option :label="t('workflowBatch.k23')" value="Standard" />
                <el-option :label="t('workflowBatch.k2')" value="Flexible" />
              </el-select>
-             <el-select v-model="constraintFilters.classroomMode" clearable placeholder="全部场地要求">
-               <el-option label="需要教室" value="required" />
-               <el-option label="不占教室" value="not-required" />
+             <el-select v-model="constraintFilters.classroomMode" clearable :placeholder="t('schedulesTemplate.k77')">
+               <el-option :label="t('schedulesTemplate.k78')" value="required" />
+               <el-option :label="t('schedulesTemplate.k79')" value="not-required" />
              </el-select>
-             <el-select v-model="constraintFilters.constraintState" clearable placeholder="全部约束状态">
-               <el-option label="已自定义约束" value="custom" />
-               <el-option label="使用默认约束" value="default" />
+             <el-select v-model="constraintFilters.constraintState" clearable :placeholder="t('schedulesTemplate.k80')">
+               <el-option :label="t('schedulesTemplate.k81')" value="custom" />
+               <el-option :label="t('schedulesTemplate.k82')" value="default" />
              </el-select>
            </div>
            <div class="constraint-result-summary">
-             共 {{ constraints.length }} 个教学任务，当前显示 {{ filteredConstraints.length }} 个
+             {{ t('schedulesDynamic.taskCounts', { total: constraints.length, shown: filteredConstraints.length }) }}
            </div>
            <div class="constraint-list">
              <article v-for="item in filteredConstraints" :key="item.id">
                <div>
-                 <span>{{ item.taskNumber }} · 每周 {{ item.weeklyHours }} {{ t('businessLabels.hours') }}</span>
+                 <span>{{ t('schedulesDynamic.weeklyHours', { number: item.taskNumber, hours: item.weeklyHours }) }}</span>
                  <b>{{ item.name }} · {{ item.courseName }}</b>
-                 <small>{{ item.collegeName }} · {{ item.teacherNames.join('、') || '未分配教师' }} · {{ item.capacity }} {{ t('graduationAudits.people') }}</small>
+                 <small>{{ item.collegeName }} · {{ item.teacherNames.join('、') || t('schedulesTemplate.k83') }} · {{ item.capacity }} {{ t('graduationAudits.people') }}</small>
                </div>
                <div class="constraint-badges">
                  <el-tag v-if="item.schedulingMode === 'Flexible'" type="success">{{ t('workflowBatch.k2') }}</el-tag>
                  <el-tag :type="item.requiresClassroom ? 'primary' : 'info'">
-                   {{ item.requiresClassroom ? '占用教室' : '不占教室' }}
+                   {{ item.requiresClassroom ? t('schedulesTemplate.k84') : t('schedulesTemplate.k79') }}
                  </el-tag>
-                <el-tag v-if="item.requiredBuildingId" type="warning">限定教学楼</el-tag>
+                <el-tag v-if="item.requiredBuildingId" type="warning">{{ t('schedulesTemplate.k85') }}</el-tag>
                 <el-tag v-if="item.allowedClassroomIds.length" type="warning">
-                  指定 {{ item.allowedClassroomIds.length }} 间教室
+                  {{ t('schedulesDynamic.specifiedRooms', { count: item.allowedClassroomIds.length }) }}
                 </el-tag>
               </div>
-               <el-button @click="openConstraint(item)">设置约束</el-button>
+               <el-button @click="openConstraint(item)">{{ t('schedulesTemplate.k86') }}</el-button>
              </article>
-             <el-empty v-if="!filteredConstraints.length" description="没有符合当前筛选条件的教学任务" />
+             <el-empty v-if="!filteredConstraints.length" :description="t('schedulesTemplate.k87')" />
            </div>
         </el-tab-pane>
       </el-tabs>
     </el-drawer>
 
-    <el-dialog v-model="constraintDialog" title="设置课程排课约束" width="720px">
+    <el-dialog v-model="constraintDialog" :title="t('schedulesTemplate.k88')" width="720px">
        <div class="constraint-title">{{ constraintForm.title }}</div>
        <el-form label-position="top">
          <el-form-item :label="t('batchBusiness.k40')">
@@ -1404,105 +1404,105 @@ onBeforeUnmount(() => {
              <el-radio-button value="Standard">{{ t('workflowBatch.k23') }}</el-radio-button>
              <el-radio-button value="Flexible">{{ t('workflowBatch.k2') }}</el-radio-button>
            </el-radio-group>
-           <small class="field-hint">非排时课程不进入自动排课，并在班级和个人课表中单独显示。</small>
+           <small class="field-hint">{{ t('schedulesTemplate.k89') }}</small>
          </el-form-item>
          <template v-if="constraintForm.schedulingMode === 'Standard'">
          <el-form-item>
           <el-switch
             v-model="constraintForm.requiresClassroom"
-            active-text="需要占用教室"
-            inactive-text="不占用教室"
+            :active-text="t('schedulesTemplate.k90')"
+            in:active-text="t('schedulesTemplate.k19')"
           />
         </el-form-item>
         <template v-if="constraintForm.requiresClassroom">
           <div class="form-grid">
-            <el-form-item label="限定校区">
+            <el-form-item :label="t('schedulesTemplate.k91')">
               <el-select v-model="constraintForm.requiredCampusId" clearable @change="constraintForm.requiredBuildingId = undefined; constraintForm.allowedClassroomIds = []">
                 <el-option v-for="item in campuses" :key="item.id" :label="item.name" :value="item.id" />
               </el-select>
             </el-form-item>
-            <el-form-item label="限定教学楼">
+            <el-form-item :label="t('schedulesTemplate.k85')">
               <el-select v-model="constraintForm.requiredBuildingId" clearable @change="constraintForm.allowedClassroomIds = []">
                 <el-option v-for="item in filteredBuildings" :key="item.id" :label="item.name" :value="item.id" />
               </el-select>
             </el-form-item>
           </div>
-           <el-form-item label="指定可用教室">
+           <el-form-item :label="t('schedulesTemplate.k92')">
             <el-select v-model="constraintForm.allowedClassroomIds" multiple filterable collapse-tags>
               <el-option
                 v-for="item in filteredClassrooms"
                 :key="item.id"
-                :label="`${item.buildingName} / ${item.name}（${item.capacity}人）`"
+                :label="t('schedulesDynamic.room', { building: item.buildingName, name: item.name, capacity: item.capacity })"
                 :value="item.id"
               />
             </el-select>
            </el-form-item>
-            <el-form-item label="实验课允许的场地性质">
+            <el-form-item :label="t('schedulesTemplate.k93')">
              <el-checkbox-group v-model="constraintForm.allowedExperimentVenueNatures">
                <el-checkbox v-for="nature in experimentVenueNatures" :key="nature.value" :value="nature.value">{{ nature.label }}</el-checkbox>
              </el-checkbox-group>
-              <small class="field-hint">仅约束实验课；不勾选时可使用全部实验教学场地。</small>
+              <small class="field-hint">{{ t('schedulesTemplate.k94') }}</small>
             </el-form-item>
             <section v-if="constraintForm.coursePracticeHours" class="experiment-classroom-scope">
-              <div class="experiment-classroom-scope__title">实验课指定可用场地</div>
+              <div class="experiment-classroom-scope__title">{{ t('schedulesTemplate.k95') }}</div>
               <div class="form-grid">
-                <el-form-item label="实验课限定校区">
+                <el-form-item :label="t('schedulesTemplate.k96')">
                   <el-select v-model="constraintForm.experimentRequiredCampusId" clearable @change="constraintForm.experimentRequiredBuildingId = undefined; constraintForm.allowedExperimentClassroomIds = []">
                     <el-option v-for="item in campuses" :key="item.id" :label="item.name" :value="item.id" />
                   </el-select>
                 </el-form-item>
-                <el-form-item label="实验课限定教学楼">
+                <el-form-item :label="t('schedulesTemplate.k97')">
                   <el-select v-model="constraintForm.experimentRequiredBuildingId" clearable @change="constraintForm.allowedExperimentClassroomIds = []">
                     <el-option v-for="item in filteredExperimentBuildings" :key="item.id" :label="item.name" :value="item.id" />
                   </el-select>
                 </el-form-item>
               </div>
-              <el-form-item label="实验课指定可用场地">
+              <el-form-item :label="t('schedulesTemplate.k95')">
                 <el-select v-model="constraintForm.allowedExperimentClassroomIds" multiple filterable collapse-tags>
                   <el-option
                     v-for="item in filteredExperimentClassrooms"
                     :key="item.id"
-                    :label="`${item.buildingName} / ${item.name}（${item.roomType}，${item.capacity}人）`"
+                    :label="t('schedulesDynamic.roomType', { building: item.buildingName, name: item.name, type: item.roomType, capacity: item.capacity })"
                     :value="item.id"
                   />
                 </el-select>
-                <small class="field-hint">可在上方场地性质范围内指定实验室；不选择时按场地性质自动筛选。</small>
+                <small class="field-hint">{{ t('schedulesTemplate.k98') }}</small>
               </el-form-item>
             </section>
         </template>
-        <el-form-item label="允许上课日">
+        <el-form-item :label="t('schedulesTemplate.k99')">
           <el-checkbox-group v-model="constraintForm.allowedDayOfWeeks">
             <el-checkbox v-for="day in weekdays" :key="day.value" :value="day.value">{{ day.label }}</el-checkbox>
           </el-checkbox-group>
         </el-form-item>
         <div class="form-grid">
-          <el-form-item label="最早开始节次">
+          <el-form-item :label="t('schedulesTemplate.k100')">
             <el-select v-model="constraintForm.earliestPeriod" clearable>
-              <el-option v-for="period in periods" :key="period" :label="`第 ${period} 节 · ${timeLabel(period)}`" :value="period" />
+              <el-option v-for="period in periods" :key="period" :label="t('schedulesDynamic.periodTime', { period, time: timeLabel(period) })" :value="period" />
             </el-select>
           </el-form-item>
-          <el-form-item label="最晚结束节次">
+          <el-form-item :label="t('schedulesTemplate.k101')">
             <el-select v-model="constraintForm.latestPeriod" clearable>
-              <el-option v-for="period in periods" :key="period" :label="`第 ${period} 节 · ${timeLabel(period)}`" :value="period" />
+              <el-option v-for="period in periods" :key="period" :label="t('schedulesDynamic.periodTime', { period, time: timeLabel(period) })" :value="period" />
             </el-select>
           </el-form-item>
          </div>
-         <el-divider content-position="left">排课偏好（可不填）</el-divider>
-         <el-form-item label="优先上课日">
+         <el-divider content-position="left">{{ t('schedulesTemplate.k102') }}</el-divider>
+         <el-form-item :label="t('schedulesTemplate.k103')">
            <el-checkbox-group v-model="constraintForm.preferredDayOfWeeks">
              <el-checkbox v-for="day in weekdays" :key="day.value" :value="day.value">{{ day.label }}</el-checkbox>
            </el-checkbox-group>
-           <small class="field-hint">不是硬限制；无冲突的前提下，遗传算法会优先选择这些日期。</small>
+           <small class="field-hint">{{ t('schedulesTemplate.k104') }}</small>
          </el-form-item>
          <div class="form-grid">
-           <el-form-item label="偏好最早开始节次">
+           <el-form-item :label="t('schedulesTemplate.k105')">
              <el-select v-model="constraintForm.preferredEarliestPeriod" clearable>
-               <el-option v-for="period in periods" :key="period" :label="`第 ${period} 节 · ${timeLabel(period)}`" :value="period" />
+               <el-option v-for="period in periods" :key="period" :label="t('schedulesDynamic.periodTime', { period, time: timeLabel(period) })" :value="period" />
              </el-select>
            </el-form-item>
-           <el-form-item label="偏好最晚结束节次">
+           <el-form-item :label="t('schedulesTemplate.k106')">
              <el-select v-model="constraintForm.preferredLatestPeriod" clearable>
-               <el-option v-for="period in periods" :key="period" :label="`第 ${period} 节 · ${timeLabel(period)}`" :value="period" />
+               <el-option v-for="period in periods" :key="period" :label="t('schedulesDynamic.periodTime', { period, time: timeLabel(period) })" :value="period" />
              </el-select>
            </el-form-item>
          </div>
@@ -1510,51 +1510,51 @@ onBeforeUnmount(() => {
        </el-form>
       <template #footer>
         <el-button @click="constraintDialog = false">{{ t('businessLabels.cancel') }}</el-button>
-        <el-button type="primary" @click="saveConstraint">保存约束</el-button>
+        <el-button type="primary" @click="saveConstraint">{{ t('schedulesTemplate.k107') }}</el-button>
       </template>
      </el-dialog>
 
-    <el-dialog v-model="constraintBatchDialog" title="批量修改当前筛选结果" width="720px">
+    <el-dialog v-model="constraintBatchDialog" :title="t('schedulesTemplate.k108')" width="720px">
       <div class="constraint-title">
-        将作用于当前筛选到的 {{ filteredConstraints.length }} 个教学任务
+        {{ t('schedulesDynamic.affects', { count: filteredConstraints.length }) }}
       </div>
       <el-alert
-        title="仅勾选需要修改的项目，未勾选的设置保持原值。"
+        :title="t('schedulesTemplate.k109')"
         type="info"
         :closable="false"
         show-icon
       />
       <el-form label-position="top" class="constraint-batch-form">
-        <el-checkbox v-model="constraintBatchForm.updateSchedulingMode">修改授课方式</el-checkbox>
-        <el-form-item v-if="constraintBatchForm.updateSchedulingMode" label="统一授课方式">
+        <el-checkbox v-model="constraintBatchForm.updateSchedulingMode">{{ t('schedulesTemplate.k110') }}</el-checkbox>
+        <el-form-item v-if="constraintBatchForm.updateSchedulingMode" :label="t('schedulesTemplate.k111')">
           <el-radio-group v-model="constraintBatchForm.schedulingMode">
             <el-radio-button value="Standard">{{ t('workflowBatch.k23') }}</el-radio-button>
             <el-radio-button value="Flexible">{{ t('workflowBatch.k2') }}</el-radio-button>
           </el-radio-group>
         </el-form-item>
         <template v-if="!(constraintBatchForm.updateSchedulingMode && constraintBatchForm.schedulingMode === 'Flexible')">
-          <el-checkbox v-model="constraintBatchForm.updateRequiresClassroom">修改场地要求</el-checkbox>
-          <el-form-item v-if="constraintBatchForm.updateRequiresClassroom" label="统一场地要求">
+          <el-checkbox v-model="constraintBatchForm.updateRequiresClassroom">{{ t('schedulesTemplate.k112') }}</el-checkbox>
+          <el-form-item v-if="constraintBatchForm.updateRequiresClassroom" :label="t('schedulesTemplate.k113')">
             <el-switch
               v-model="constraintBatchForm.requiresClassroom"
-              active-text="需要占用教室"
-              inactive-text="不占用教室"
+              :active-text="t('schedulesTemplate.k90')"
+              in:active-text="t('schedulesTemplate.k19')"
               @change="!constraintBatchForm.requiresClassroom && (constraintBatchForm.updateClassroomScope = false)"
             />
           </el-form-item>
           <template v-if="!(constraintBatchForm.updateRequiresClassroom && !constraintBatchForm.requiresClassroom)">
             <el-checkbox v-model="constraintBatchForm.updateClassroomScope">
-              批量指定教室范围
+              {{ t('schedulesTemplate.k114') }}
             </el-checkbox>
              <div v-if="constraintBatchForm.updateClassroomScope" class="batch-classroom-scope">
               <el-alert
-                title="将统一设置为需要教室；校区、教学楼和教室均不选择时，表示清除原有限定并允许系统自动分配。"
+                :title="t('schedulesTemplate.k115')"
                 type="warning"
                 :closable="false"
                 show-icon
               />
               <div class="form-grid">
-                <el-form-item label="统一限定校区">
+                <el-form-item :label="t('schedulesTemplate.k116')">
                   <el-select
                     v-model="constraintBatchForm.requiredCampusId"
                     clearable
@@ -1563,7 +1563,7 @@ onBeforeUnmount(() => {
                     <el-option v-for="item in campuses" :key="item.id" :label="item.name" :value="item.id" />
                   </el-select>
                 </el-form-item>
-                <el-form-item label="统一限定教学楼">
+                <el-form-item :label="t('schedulesTemplate.k117')">
                   <el-select
                     v-model="constraintBatchForm.requiredBuildingId"
                     clearable
@@ -1573,19 +1573,19 @@ onBeforeUnmount(() => {
                   </el-select>
                 </el-form-item>
              </div>
-              <el-form-item label="统一指定可用教室">
+              <el-form-item :label="t('schedulesTemplate.k118')">
                 <el-select
                   v-model="constraintBatchForm.allowedClassroomIds"
                   multiple
                   filterable
                   collapse-tags
                   collapse-tags-tooltip
-                  placeholder="不选择则允许范围内任意教室"
+                  :placeholder="t('schedulesTemplate.k119')"
                 >
                   <el-option
                     v-for="item in batchFilteredClassrooms"
                     :key="item.id"
-                    :label="`${item.buildingName} / ${item.name}（${item.capacity}人）`"
+                    :label="t('schedulesDynamic.room', { building: item.buildingName, name: item.name, capacity: item.capacity })"
                     :value="item.id"
                   />
                 </el-select>
@@ -1593,22 +1593,22 @@ onBeforeUnmount(() => {
             </div>
           </template>
           <el-checkbox v-model="constraintBatchForm.updateExperimentClassroomScope">
-            批量指定实验课场地
+            {{ t('schedulesTemplate.k120') }}
           </el-checkbox>
           <div v-if="constraintBatchForm.updateExperimentClassroomScope" class="batch-classroom-scope">
             <el-alert
-              title="仅作用于含实验学时的教学任务；不选择具体场地时，按场地性质自动分配。"
+              :title="t('schedulesTemplate.k121')"
               type="warning"
               :closable="false"
               show-icon
             />
-            <el-form-item label="统一实验课允许的场地性质">
+            <el-form-item :label="t('schedulesTemplate.k122')">
               <el-checkbox-group v-model="constraintBatchForm.allowedExperimentVenueNatures">
                 <el-checkbox v-for="nature in experimentVenueNatures" :key="nature.value" :value="nature.value">{{ nature.label }}</el-checkbox>
               </el-checkbox-group>
             </el-form-item>
             <div class="form-grid">
-              <el-form-item label="统一实验课限定校区">
+              <el-form-item :label="t('schedulesTemplate.k123')">
                 <el-select
                   v-model="constraintBatchForm.experimentRequiredCampusId"
                   clearable
@@ -1617,7 +1617,7 @@ onBeforeUnmount(() => {
                   <el-option v-for="item in campuses" :key="item.id" :label="item.name" :value="item.id" />
                 </el-select>
               </el-form-item>
-              <el-form-item label="统一实验课限定教学楼">
+              <el-form-item :label="t('schedulesTemplate.k124')">
                 <el-select
                   v-model="constraintBatchForm.experimentRequiredBuildingId"
                   clearable
@@ -1627,33 +1627,33 @@ onBeforeUnmount(() => {
                 </el-select>
               </el-form-item>
             </div>
-            <el-form-item label="统一实验课指定可用场地">
-              <el-select v-model="constraintBatchForm.allowedExperimentClassroomIds" multiple filterable collapse-tags placeholder="不选择则允许符合性质的任意实验场地">
+            <el-form-item :label="t('schedulesTemplate.k125')">
+              <el-select v-model="constraintBatchForm.allowedExperimentClassroomIds" multiple filterable collapse-tags :placeholder="t('schedulesTemplate.k126')">
                 <el-option
                   v-for="item in batchFilteredExperimentClassrooms"
                   :key="item.id"
-                  :label="`${item.buildingName} / ${item.name}（${item.roomType}，${item.capacity}人）`"
+                  :label="t('schedulesDynamic.roomType', { building: item.buildingName, name: item.name, type: item.roomType, capacity: item.capacity })"
                   :value="item.id"
                 />
               </el-select>
             </el-form-item>
           </div>
-          <el-checkbox v-model="constraintBatchForm.updateDays">修改允许上课日</el-checkbox>
-          <el-form-item v-if="constraintBatchForm.updateDays" label="统一允许上课日">
+          <el-checkbox v-model="constraintBatchForm.updateDays">{{ t('schedulesTemplate.k127') }}</el-checkbox>
+          <el-form-item v-if="constraintBatchForm.updateDays" :label="t('schedulesTemplate.k128')">
             <el-checkbox-group v-model="constraintBatchForm.allowedDayOfWeeks">
               <el-checkbox v-for="day in weekdays" :key="day.value" :value="day.value">{{ day.label }}</el-checkbox>
             </el-checkbox-group>
           </el-form-item>
-          <el-checkbox v-model="constraintBatchForm.updatePeriodRange">修改节次范围</el-checkbox>
+          <el-checkbox v-model="constraintBatchForm.updatePeriodRange">{{ t('schedulesTemplate.k129') }}</el-checkbox>
           <div v-if="constraintBatchForm.updatePeriodRange" class="form-grid">
-            <el-form-item label="统一最早开始节次">
+            <el-form-item :label="t('schedulesTemplate.k130')">
               <el-select v-model="constraintBatchForm.earliestPeriod" clearable>
-                <el-option v-for="period in periods" :key="period" :label="`第 ${period} 节`" :value="period" />
+                <el-option v-for="period in periods" :key="period" :label="t('schedulesDynamic.period', { period })" :value="period" />
               </el-select>
             </el-form-item>
-            <el-form-item label="统一最晚结束节次">
+            <el-form-item :label="t('schedulesTemplate.k131')">
               <el-select v-model="constraintBatchForm.latestPeriod" clearable>
-                <el-option v-for="period in periods" :key="period" :label="`第 ${period} 节`" :value="period" />
+                <el-option v-for="period in periods" :key="period" :label="t('schedulesDynamic.period', { period })" :value="period" />
               </el-select>
             </el-form-item>
           </div>
@@ -1662,7 +1662,7 @@ onBeforeUnmount(() => {
       <template #footer>
         <el-button @click="constraintBatchDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" :loading="constraintBatchSaving" @click="saveConstraintBatch">
-          修改当前结果
+          {{ t('schedulesTemplate.k132') }}
         </el-button>
       </template>
     </el-dialog>

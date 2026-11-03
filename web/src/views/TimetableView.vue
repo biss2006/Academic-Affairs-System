@@ -812,26 +812,26 @@ onMounted(async () => {
 <template>
   <main :class="['timetable-page', { 'public-timetable': isPublic }]">
     <header v-if="isPublic" class="public-header">
-      <router-link class="public-brand" to="/timetable">{{ branding.shortName }} · 课表查询</router-link>
-      <router-link class="login-link" to="/login">登录工作台</router-link>
+      <router-link class="public-brand" to="/timetable">{{ t('timetableTemplate.k23', { name: branding.shortName }) }}</router-link>
+      <router-link class="login-link" to="/login">{{ t('timetableTemplate.k24') }}</router-link>
     </header>
 
     <section class="timetable-heading">
       <div>
-        <span class="section-kicker">{{ isMine && isTeacher ? '我的授课安排' : isMine ? '我的课程安排' : isTeacherView ? t('attendanceBatch.k92') : isManager ? '课表管理' : t('attendanceBatch.k91') }}</span>
-        <h2>{{ isMine && isTeacher ? '我的授课课表' : isMine ? t('dashboard.admin.actions.timetable.myLabel') : isTeacherView ? t('attendanceBatch.k92') : isManager ? '课表查询中心' : t('auth.activation.timetable') }}</h2>
-        <p v-if="isMine && isTeacher">展示本人本学期所有授课安排，仅采用教务处已发布课表。</p>
-        <p v-else-if="isMine">行政班课程与本人已选课程统一展示，仅采用教务处已发布课表。</p>
-        <p v-else-if="isTeacherView">查看指定教师本学期的授课安排。</p>
-        <p v-else-if="isManager">查询班级、教师与场地课表，可切换草稿或正式发布版本。</p>
-        <p v-else>按年级、学院、专业和班级分类查询正式发布的课程与考试安排。</p>
+        <span class="section-kicker">{{ isMine && isTeacher ? t('timetableTemplate.k0') : isMine ? t('timetableTemplate.k1') : isTeacherView ? t('attendanceBatch.k92') : isManager ? t('timetableTemplate.k2') : t('attendanceBatch.k91') }}</span>
+        <h2>{{ isMine && isTeacher ? t('timetableTemplate.k3') : isMine ? t('dashboard.admin.actions.timetable.myLabel') : isTeacherView ? t('attendanceBatch.k92') : isManager ? t('timetableTemplate.k4') : t('auth.activation.timetable') }}</h2>
+        <p v-if="isMine && isTeacher">{{ t('timetableTemplate.k5') }}</p>
+        <p v-else-if="isMine">{{ t('timetableTemplate.k6') }}</p>
+        <p v-else-if="isTeacherView">{{ t('timetableTemplate.k7') }}</p>
+        <p v-else-if="isManager">{{ t('timetableTemplate.k8') }}</p>
+        <p v-else>{{ t('timetableTemplate.k9') }}</p>
       </div>
       <div class="timetable-filters">
         <el-select v-model="termId" filterable :placeholder="t('attendanceBatch.k89')" @change="onTermChanged">
           <el-option
             v-for="term in terms"
             :key="term.id"
-            :label="`${academicTermLabel(term)}${!isManager && !term.hasPublishedTimetable ? '（未发布）' : ''}`"
+            :label="`${academicTermLabel(term)}${!isManager && !term.hasPublishedTimetable ? t('timetableTemplate.k10') : ''}`"
             :value="term.id"
             :class="academicTermOptionClass(term)"
           />
@@ -863,7 +863,7 @@ onMounted(async () => {
       </div>
       <div v-if="resourceType === 'Class'" class="hierarchy-filters">
         <el-select v-model="grade" clearable :placeholder="t('businessLabels.allGrades')" @change="onGradeChanged">
-          <el-option v-for="item in grades" :key="item" :label="`${item} 级`" :value="item" />
+          <el-option v-for="item in grades" :key="item" :label="t('timetableTemplate.k25', { year: item })" :value="item" />
         </el-select>
         <el-select v-model="collegeId" clearable :placeholder="t('businessLabels.allColleges')" @change="onCollegeChanged">
           <el-option v-for="item in colleges" :key="item.id" :label="item.name" :value="item.id" />
@@ -904,15 +904,13 @@ onMounted(async () => {
           <el-option
             v-for="item in filteredClassrooms"
             :key="item.id"
-            :label="`${item.buildingName} · ${item.name}（${item.capacity} 人）`"
+            :label="t('timetableTemplate.k26', { building: item.buildingName, name: item.name, capacity: item.capacity })"
             :value="item.id"
           />
         </el-select>
       </div>
       <small>
-        当前可选：
-        {{ resourceType === 'Class' ? filteredClasses.length : resourceType === 'Teacher' ? filteredTeachers.length : filteredClassrooms.length }}
-        项
+        {{ t('timetableTemplate.k27', { count: resourceType === 'Class' ? filteredClasses.length : resourceType === 'Teacher' ? filteredTeachers.length : filteredClassrooms.length }) }}
       </small>
       <div v-if="isManager" class="batch-export-panel">
         <div class="batch-export-heading">
@@ -938,20 +936,20 @@ onMounted(async () => {
         <div class="batch-export-actions">
           <el-button size="small" @click="selectFilteredResources">{{ t('attendanceBatch.k99') }}</el-button>
           <el-button size="small" :disabled="!batchResourceIds.length" @click="batchResourceIds = []">{{ t('attendanceBatch.k100') }}</el-button>
-          <span>已选 {{ batchResourceIds.length }} 项</span>
+          <span>{{ t('timetableTemplate.k28', { count: batchResourceIds.length }) }}</span>
           <el-button
             size="small"
             type="primary"
             :loading="batchExporting"
             :disabled="!batchResourceIds.length"
             @click="exportBatchExcel"
-          >批量导出 Excel</el-button>
+          >{{ t('timetableTemplate.k20') }}</el-button>
           <el-button
             size="small"
             :loading="batchExporting"
             :disabled="!batchResourceIds.length"
             @click="exportBatchPdf"
-          >批量导出 PDF</el-button>
+          >{{ t('timetableTemplate.k21') }}</el-button>
         </div>
       </div>
     </section>
@@ -1031,19 +1029,19 @@ onMounted(async () => {
           <span v-if="timetable.plan">
             {{ timetable.plan.version }} · {{ planStatusLabels[timetable.plan.status] }}
             <template v-if="timetable.plan.publishedAt">
-              · 发布于 {{ new Date(timetable.plan.publishedAt).toLocaleString(getDisplayLocale()) }}
+              {{ t('timetableTemplate.k29', { time: new Date(timetable.plan.publishedAt).toLocaleString(getDisplayLocale()) }) }}
             </template>
             <template v-if="examEntries.length">
-              · 已融入 {{ examEntries.length }} 场考试
+              {{ t('timetableTemplate.k30', { count: examEntries.length }) }}
             </template>
             <template v-if="experimentEntries.length">
-              · 已融入 {{ experimentEntries.length }} 场实验
+              {{ t('timetableTemplate.k31', { count: experimentEntries.length }) }}
             </template>
           </span>
           <span v-else-if="examEntries.length || experimentEntries.length">
-            固定课表尚未发布
-            <template v-if="examEntries.length"> · 已载入 {{ examEntries.length }} 场考试</template>
-            <template v-if="experimentEntries.length"> · 已载入 {{ experimentEntries.length }} 场实验</template>
+            {{ t('timetableTemplate.k19') }}
+            <template v-if="examEntries.length"> {{ t('timetableTemplate.k32', { count: examEntries.length }) }}</template>
+            <template v-if="experimentEntries.length"> {{ t('timetableTemplate.k33', { count: experimentEntries.length }) }}</template>
           </span>
           <span v-else>{{ t('attendanceBatch.k110') }}</span>
         </div>
@@ -1055,16 +1053,15 @@ onMounted(async () => {
             <span>{{ t('attendanceBatch.k111') }}</span>
             <strong>{{ t('attendanceBatch.k112') }}</strong>
           </div>
-          <small>共 {{ timetable.flexibleCourses.length }} {{ t('studentCurriculum.courseUnit') }}</small>
+          <small>{{ t('timetableTemplate.k34', { count: timetable.flexibleCourses.length }) }}</small>
         </div>
         <div class="flexible-course-list">
           <article v-for="course in timetable.flexibleCourses" :key="course.id">
             <span>{{ course.courseCode }} · {{ course.taskNumber }}</span>
             <strong>{{ course.courseName }}</strong>
-            <p>{{ course.teacherNames.join('、') || '教师待定' }}</p>
+            <p>{{ course.teacherNames.join(t('academicPlanning.separator')) || t('timetableTemplate.k11') }}</p>
             <small>
-              第 {{ course.startWeek }}—{{ course.endWeek }} 周 ·
-              每周 {{ course.weeklyHours }} 学时 · 共 {{ course.totalHours }} {{ t('businessLabels.hours') }}
+              {{ t('timetableTemplate.k35', { start: course.startWeek, end: course.endWeek, weekly: course.weeklyHours, total: course.totalHours }) }}
             </small>
           </article>
         </div>
@@ -1082,7 +1079,7 @@ onMounted(async () => {
             <span>
               {{ viewMode === 'overview'
                 ? t('attendanceBatch.k114')
-                : `本周共 ${weekEntries.length} 项课程、考试与实验安排` }}
+                : t('timetableTemplate.k36', { count: weekEntries.length }) }}
             </span>
           </div>
           <small v-if="viewMode === 'overview'">{{ t('attendanceBatch.k115') }}</small>
@@ -1100,7 +1097,7 @@ onMounted(async () => {
           </div>
           <template v-for="period in maxPeriods" :key="`period-${period}`">
             <div class="period-head" :style="{ gridRow: String(period + 1) }">
-              <strong>第 {{ period }} 节</strong>
+              <strong>{{ t('timetableTemplate.k37', { period }) }}</strong>
               <span v-if="slotMap.get(period)">
                 {{ formatTime(slotMap.get(period).startsAt) }}—{{ formatTime(slotMap.get(period).endsAt) }}
               </span>
@@ -1133,7 +1130,7 @@ onMounted(async () => {
             <span v-if="entry.isExperiment">
               {{ entry.courseName }} · {{ experimentMode(entry) }}
             </span>
-            <span>{{ entry.teacherNames.join('、') || '教师待定' }}</span>
+            <span>{{ entry.teacherNames.join(t('academicPlanning.separator')) || t('timetableTemplate.k11') }}</span>
             <span>{{ location(entry) }}</span>
             <small>{{ entryTiming(entry) }}</small>
           </article>
@@ -1146,7 +1143,7 @@ onMounted(async () => {
             <strong>{{ weekdays[selectedDay] }} · {{ selectedDayDate }}</strong>
             <small>{{ selectedWeekLabel }}</small>
           </div>
-          <span>共 {{ dayEntries.length }} 项安排 · 连续课程按实际节数占格</span>
+          <span>{{ t('timetableTemplate.k38', { count: dayEntries.length }) }}</span>
         </header>
         <div
           class="day-grid"
@@ -1154,7 +1151,7 @@ onMounted(async () => {
         >
           <template v-for="period in maxPeriods" :key="`day-${period}`">
           <div class="day-period-label" :style="{ gridRow: String(period) }">
-            <strong>第 {{ period }} 节</strong>
+            <strong>{{ t('timetableTemplate.k37', { period }) }}</strong>
             <span v-if="slotMap.get(period)">
               {{ formatTime(slotMap.get(period).startsAt) }}—{{ formatTime(slotMap.get(period).endsAt) }}
             </span>
@@ -1185,7 +1182,7 @@ onMounted(async () => {
             <span v-if="entry.isExperiment">
               {{ entry.courseName }} · {{ experimentMode(entry) }}
             </span>
-            <span>{{ entry.teacherNames.join('、') || '教师待定' }}</span>
+            <span>{{ entry.teacherNames.join(t('academicPlanning.separator')) || t('timetableTemplate.k11') }}</span>
             <span>{{ location(entry) }}</span>
             <small>{{ entryTiming(entry) }}</small>
           </article>
@@ -1195,8 +1192,8 @@ onMounted(async () => {
       <el-empty
         v-else-if="timetable && !loading && !hasTimedEntries && !timetable.flexibleCourses?.length"
         :description="timetable.plan
-          ? '该课表暂时没有课程、考试或实验安排'
-          : '所选学期尚未发布课表、考试或实验安排'"
+          ? t('timetableTemplate.k12')
+          : t('timetableTemplate.k13')"
       />
 
       <section v-if="viewMode === 'overview' && sortedExamEntries.length" class="exam-overview">
@@ -1205,28 +1202,26 @@ onMounted(async () => {
             <span>{{ t('dashboard.student.sections.exams') }}</span>
             <strong>{{ t('attendanceBatch.k122') }}</strong>
           </div>
-          <small>共 {{ sortedExamEntries.length }} 场 · 按考试日期排序</small>
+          <small>{{ t('timetableTemplate.k39', { count: sortedExamEntries.length }) }}</small>
         </header>
         <div class="exam-overview-list">
           <article v-for="entry in sortedExamEntries" :key="entryKey(entry)">
             <div class="exam-date">
               <strong>{{ formatExamDate(entry.examDate) }}</strong>
               <span>{{ weekdays[entry.dayOfWeek] }}</span>
-              <small>第 {{ entry.startWeek }} 周</small>
+              <small>{{ t('timetableTemplate.k40', { week: entry.startWeek }) }}</small>
             </div>
             <div class="exam-summary">
-              <span>{{ entry.courseCode }} · {{ entry.examPlanName || '已发布考试' }}</span>
+              <span>{{ entry.courseCode }} · {{ entry.examPlanName || t('timetableTemplate.k14') }}</span>
               <strong>{{ entry.courseName }}</strong>
               <p>{{ location(entry) }}</p>
               <small>
-                第 {{ entry.startWeek }} 周 ·
-                第 {{ entry.startPeriod }}—{{ entry.startPeriod + entry.periodCount - 1 }} 节
+                {{ t('timetableTemplate.k41', { week: entry.startWeek, start: entry.startPeriod, end: entry.startPeriod + entry.periodCount - 1 }) }}
               </small>
               <small v-if="entry.examRoomCount > 1">
-                任课教师：{{ entry.teacherNames.join('、') || '待定' }} ·
-                学生登录后可查看本人考场及监考教师
+                {{ t('timetableTemplate.k42', { teachers: entry.teacherNames.join(t('academicPlanning.separator')) || t('timetableTemplate.k15') }) }}
               </small>
-              <small v-else>{{ entry.teacherNames.join('、') || '监考教师待定' }}</small>
+              <small v-else>{{ entry.teacherNames.join(t('academicPlanning.separator')) || t('timetableTemplate.k16') }}</small>
             </div>
           </article>
         </div>
@@ -1241,24 +1236,23 @@ onMounted(async () => {
             <span>{{ t('attendanceBatch.k123') }}</span>
             <strong>{{ t('attendanceBatch.k124') }}</strong>
           </div>
-          <small>共 {{ sortedExperimentEntries.length }} 场 · 预约变化会自动同步</small>
+          <small>{{ t('timetableTemplate.k43', { count: sortedExperimentEntries.length }) }}</small>
         </header>
         <div class="exam-overview-list">
           <article v-for="entry in sortedExperimentEntries" :key="entryKey(entry)">
             <div class="exam-date">
-              <strong>{{ formatActivityDate(entry.experimentDate, '日期待定') }}</strong>
+              <strong>{{ formatActivityDate(entry.experimentDate, t('timetableTemplate.k17')) }}</strong>
               <span>{{ weekdays[entry.dayOfWeek] }}</span>
-              <small>第 {{ entry.startWeek }} 周</small>
+              <small>{{ t('timetableTemplate.k40', { week: entry.startWeek }) }}</small>
             </div>
             <div class="exam-summary">
               <span>{{ entry.experimentProjectCode }} · {{ experimentMode(entry) }}</span>
               <strong>{{ entry.experimentProjectName }}</strong>
               <p>{{ entry.courseName }} · {{ location(entry) }}</p>
               <small>
-                第 {{ entry.startWeek }} 周 ·
-                第 {{ entry.startPeriod }}—{{ entry.startPeriod + entry.periodCount - 1 }} 节
+                {{ t('timetableTemplate.k41', { week: entry.startWeek, start: entry.startPeriod, end: entry.startPeriod + entry.periodCount - 1 }) }}
               </small>
-              <small>{{ entry.teacherNames.join('、') || '实验教师待定' }}</small>
+              <small>{{ entry.teacherNames.join(t('academicPlanning.separator')) || t('timetableTemplate.k18') }}</small>
             </div>
           </article>
         </div>
@@ -1344,7 +1338,7 @@ onMounted(async () => {
             <li>{{ t('attendanceBatch.k82') }}</li>
             <li>{{ t('attendanceBatch.k83') }}</li>
           </ul>
-          <p>苹果日历可直接点击订阅；Google 日历、Outlook 可复制地址后选择“通过 URL 添加”。服务需具备外网可访问的 HTTPS 地址才能跨设备同步。</p>
+          <p>{{ t('timetableTemplate.k22') }}</p>
         </div>
       </div>
     </el-dialog>
