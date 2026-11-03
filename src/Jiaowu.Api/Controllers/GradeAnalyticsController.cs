@@ -11,6 +11,7 @@ using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Globalization;
 
 namespace Jiaowu.Api.Controllers;
 
@@ -599,7 +600,7 @@ public sealed class GradeAnalyticsController(
             AppCacheProfile.Analytics,
             [AppCacheTags.CourseGradeStatistics],
             cancellationToken);
-        return Ok(report);
+        return Ok(LocalizeBenchmarks(report));
     }
 
     [HttpGet("teaching-classes/{gradeSheetId:guid}/report.docx")]
@@ -872,6 +873,28 @@ public sealed class GradeAnalyticsController(
         AddBenchmark(rows, statistics, CourseGradeStatisticScope.University,
             null, "全校", "全校同课程");
         return rows.ToArray();
+    }
+
+    private static TeachingClassAnalysisReport LocalizeBenchmarks(TeachingClassAnalysisReport report)
+    {
+        if (!CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.Equals("en", StringComparison.OrdinalIgnoreCase))
+            return report;
+
+        return report with
+        {
+            ScopeBenchmarks = report.ScopeBenchmarks.Select(item => item with
+            {
+                Scope = item.Scope switch
+                {
+                    "行政班" => "Class",
+                    "专业" => "Major",
+                    "学院" => "College",
+                    "全校" => "University",
+                    _ => item.Scope
+                },
+                Name = item.Scope == "全校" && item.Name == "全校同课程" ? "University course" : item.Name
+            }).ToArray()
+        };
     }
 
     private static void AddBenchmark(

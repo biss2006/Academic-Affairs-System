@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { getDisplayLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
-const { t } = useI18n()
+const { t, locale } = useI18n()
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { Delete, Download, Refresh, Search, Setting } from '@element-plus/icons-vue'
 import * as echarts from 'echarts/core'
@@ -145,9 +145,9 @@ const commentCourseName = computed(() => analysisMode.value === 'courses'
   ? selectedCourse.value?.courseName
   : report.value?.courseName)
 const historyMetricMeta = computed(() => ({
-  average: { label: '平均分', course: '同课程全校平均', instructor: '当前任课教师历年', suffix: ' 分' },
-  passRate: { label: '合格率', course: '同课程全校合格率', instructor: '当前任课教师历年', suffix: '%' },
-  excellentRate: { label: '优秀率', course: '同课程全校优秀率', instructor: '当前任课教师历年', suffix: '%' },
+  average: { label: t('gradeAnalyticsScript.k0'), course: t('gradeAnalyticsScript.k1'), instructor: t('gradeAnalyticsScript.k2'), suffix: t('gradeAnalyticsScript.pointSuffix') },
+  passRate: { label: t('gradeAnalyticsScript.k3'), course: t('gradeAnalyticsScript.k4'), instructor: t('gradeAnalyticsScript.k2'), suffix: '%' },
+  excellentRate: { label: t('gradeAnalyticsScript.k5'), course: t('gradeAnalyticsScript.k6'), instructor: t('gradeAnalyticsScript.k2'), suffix: '%' },
 }[historyMetric.value]))
 
 function number(value: unknown, digits = 1) {
@@ -255,10 +255,10 @@ async function exportCourseWordReport() {
   try {
     await downloadApiFile(
       `/grade-analytics/courses/${selectedCourse.value.courseId}/report.docx`,
-      `${selectedCourse.value.courseCode}-科目总体成绩分析报告.docx`,
+      t('gradeAnalyticsScript.courseReport', { code: selectedCourse.value.courseCode }),
       { params: { academicTermId: termId.value } },
     )
-    ElMessage.success('科目总体成绩分析 Word 报告已导出。')
+    ElMessage.success(t('gradeAnalyticsScript.k7'))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
@@ -310,7 +310,7 @@ async function refreshStatistics() {
   reportLoading.value = true
   try {
     await http.post(`/grade-analytics/teaching-classes/${selected.value.gradeSheetId}/refresh`)
-    ElMessage.success('已提交统计刷新任务。')
+    ElMessage.success(t('gradeAnalyticsScript.k8'))
     window.setTimeout(() => loadClasses(), 900)
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -343,7 +343,7 @@ async function saveScheduleSettings() {
       intervalSeconds: schedule.intervalMinutes * 60,
       batchSize: schedule.batchSize,
     })
-    ElMessage.success('成绩统计与学业总览定时刷新设置已保存')
+    ElMessage.success(t('gradeAnalyticsScript.k9'))
     scheduleDialogVisible.value = false
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -358,9 +358,9 @@ async function exportWordReport() {
   try {
     await downloadApiFile(
       `/grade-analytics/teaching-classes/${selected.value.gradeSheetId}/report.docx`,
-      `${selected.value.courseCode}-${selected.value.taskNumber}-成绩分析报告.docx`,
+      t('gradeAnalyticsScript.classReport', { code: selected.value.courseCode, task: selected.value.taskNumber }),
     )
-    ElMessage.success('成绩分析报告已导出。')
+    ElMessage.success(t('gradeAnalyticsScript.k10'))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
@@ -412,7 +412,7 @@ async function submitComment() {
     await http.post(`/grade-analytics/courses/${courseId}/comments`, { content, isAnonymous: commentAnonymous.value })
     commentContent.value = ''
     await loadComments(true)
-    ElMessage.success(commentAnonymous.value ? '匿名评论已发布。' : '实名评论已发布。')
+    ElMessage.success(commentAnonymous.value ? t('gradeAnalyticsScript.k11') : t('gradeAnalyticsScript.k12'))
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
@@ -422,7 +422,7 @@ async function submitComment() {
 
 async function deleteComment(comment: GradeAnalyticsComment) {
   try {
-    await ElMessageBox.confirm('删除后不能恢复，确定要删除这条评论吗？', '删除评论', { type: 'warning' })
+    await ElMessageBox.confirm(t('gradeAnalyticsScript.k13'), t('gradeAnalyticsScript.k14'), { type: 'warning' })
     await http.delete(`/grade-analytics/comments/${comment.id}`)
     comments.value = comments.value.filter(item => item.id !== comment.id)
     ElMessage.success(t('discussion.messages.deleted'))
@@ -489,26 +489,26 @@ function drawCharts() {
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
     grid: baseGrid(),
     xAxis: { type: 'category', data: summary.value.scoreBands.map((x: any) => x.label), axisTick: { show: false } },
-    yAxis: { type: 'value', minInterval: 1, name: '人数', splitLine: { lineStyle: { color: '#edf1f6' } } },
+    yAxis: { type: 'value', minInterval: 1, name: t('gradeAnalyticsScript.k15'), splitLine: { lineStyle: { color: '#edf1f6' } } },
     series: [{
-      name: '人数', type: 'bar', barMaxWidth: 54,
+      name: t('gradeAnalyticsScript.k15'), type: 'bar', barMaxWidth: 54,
       data: summary.value.scoreBands.map((x: any, index: number) => ({
         value: x.studentCount,
         itemStyle: { color: ['#b9c6d8', '#95a9c5', '#6f8db5', '#496f9f', '#204f87'][index] },
       })),
-      label: { show: true, position: 'top', formatter: (p: any) => `${p.value} 人` },
+      label: { show: true, position: 'top', formatter: (p: any) => t('gradeAnalyticsScript.people', { count: p.value }) },
       itemStyle: { borderRadius: [4, 4, 0, 0] },
     }],
   })
 
   const peers = report.value.peerTeachingClasses ?? []
-  const peerNames = peers.map((x: any) => `${x.taskNumber} · ${x.teacherNames || '未标注教师'}`)
+  const peerNames = peers.map((x: any) => `${x.taskNumber} · ${x.teacherNames || t('gradeAnalyticsScript.k16')}`)
   const peerAverage = createChart(peerAverageElement.value)
   peerAverage?.setOption({
     aria: { enabled: true, decal: { show: true } },
-    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (v: any) => `${number(v)} 分` },
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (v: any) => t('gradeAnalyticsScript.points', { value: number(v) }) },
     grid: baseGrid(20, 36),
-    xAxis: { type: 'value', min: 0, max: 100, name: '平均分', splitLine: { lineStyle: { color: '#edf1f6' } } },
+    xAxis: { type: 'value', min: 0, max: 100, name: t('gradeAnalyticsScript.k0'), splitLine: { lineStyle: { color: '#edf1f6' } } },
     yAxis: { type: 'category', inverse: true, data: peerNames, axisTick: { show: false }, axisLabel: { width: 150, overflow: 'truncate' } },
     series: [{
       type: 'bar', barMaxWidth: 24,
@@ -523,7 +523,7 @@ function drawCharts() {
     aria: { enabled: true, decal: { show: true } },
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (v: any) => `${number(v)}%` },
     grid: baseGrid(20, 42),
-    xAxis: { type: 'value', min: 0, max: 100, name: '合格率', axisLabel: { formatter: '{value}%' }, splitLine: { lineStyle: { color: '#edf1f6' } } },
+    xAxis: { type: 'value', min: 0, max: 100, name: t('gradeAnalyticsScript.k3'), axisLabel: { formatter: '{value}%' }, splitLine: { lineStyle: { color: '#edf1f6' } } },
     yAxis: { type: 'category', inverse: true, data: peerNames, axisTick: { show: false }, axisLabel: { width: 150, overflow: 'truncate' } },
     series: [{
       type: 'bar', barMaxWidth: 18,
@@ -541,21 +541,21 @@ function drawCharts() {
       trigger: 'axis',
       formatter: (params: any) => {
         const item = benchmarks[params[0]?.dataIndex ?? 0]
-        return `<b>${item.scope} · ${item.name}</b><br/>样本　${item.studentCount} 人<br/>最高分　${number(item.highestScore)}<br/>平均分　${number(item.averageScore)}<br/>最低分　${number(item.lowestScore)}<br/>合格率　${number(item.passRate)}%`
+        return t('gradeAnalyticsScript.benchmarkTooltip', { scope: item.scope, name: item.name, count: item.studentCount, highest: number(item.highestScore), average: number(item.averageScore), lowest: number(item.lowestScore), pass: number(item.passRate) })
       },
     },
-    legend: { top: 0, data: ['分数区间', '平均分', '合格率'] },
+    legend: { top: 0, data: [t('gradeAnalyticsScript.k17'), t('gradeAnalyticsScript.k0'), t('gradeAnalyticsScript.k3')] },
     grid: { left: 30, right: 54, top: 58, bottom: 52, containLabel: true },
     xAxis: { type: 'category', data: benchmarks.map((x: any) => `${x.scope}\n${x.name}`), axisTick: { show: false } },
     yAxis: [
-      { type: 'value', min: 0, max: 100, name: '分数', splitLine: { lineStyle: { color: '#edf1f6' } } },
-      { type: 'value', min: 0, max: 100, name: '合格率', axisLabel: { formatter: '{value}%' }, splitLine: { show: false } },
+      { type: 'value', min: 0, max: 100, name: t('gradeAnalyticsScript.k18'), splitLine: { lineStyle: { color: '#edf1f6' } } },
+      { type: 'value', min: 0, max: 100, name: t('gradeAnalyticsScript.k3'), axisLabel: { formatter: '{value}%' }, splitLine: { show: false } },
     ],
     series: [
-      { name: '区间起点', type: 'bar', stack: 'range', silent: true, itemStyle: { color: 'transparent' }, data: benchmarks.map((x: any) => x.lowestScore) },
-      { name: '分数区间', type: 'bar', stack: 'range', barWidth: 20, itemStyle: { color: '#a7b8cf', borderRadius: 6 }, data: benchmarks.map((x: any) => x.highestScore - x.lowestScore) },
-      { name: '平均分', type: 'line', symbolSize: 9, lineStyle: { color: '#204f87', width: 3 }, itemStyle: { color: '#204f87' }, data: benchmarks.map((x: any) => x.averageScore) },
-      { name: '合格率', type: 'line', yAxisIndex: 1, symbol: 'diamond', symbolSize: 9, lineStyle: { color: '#b8732d', type: 'dashed', width: 2 }, itemStyle: { color: '#b8732d' }, data: benchmarks.map((x: any) => x.passRate) },
+      { name: t('gradeAnalyticsScript.k19'), type: 'bar', stack: 'range', silent: true, itemStyle: { color: 'transparent' }, data: benchmarks.map((x: any) => x.lowestScore) },
+      { name: t('gradeAnalyticsScript.k17'), type: 'bar', stack: 'range', barWidth: 20, itemStyle: { color: '#a7b8cf', borderRadius: 6 }, data: benchmarks.map((x: any) => x.highestScore - x.lowestScore) },
+      { name: t('gradeAnalyticsScript.k0'), type: 'line', symbolSize: 9, lineStyle: { color: '#204f87', width: 3 }, itemStyle: { color: '#204f87' }, data: benchmarks.map((x: any) => x.averageScore) },
+      { name: t('gradeAnalyticsScript.k3'), type: 'line', yAxisIndex: 1, symbol: 'diamond', symbolSize: 9, lineStyle: { color: '#b8732d', type: 'dashed', width: 2 }, itemStyle: { color: '#b8732d' }, data: benchmarks.map((x: any) => x.passRate) },
     ],
   })
 
@@ -600,6 +600,11 @@ function drawHistoryChart() {
 function resizeCharts() {
   charts.forEach(chart => chart.resize())
 }
+
+watch(locale, async () => {
+  await nextTick()
+  if (summary.value) drawCharts()
+})
 
 watch(historyMetric, async () => {
   await nextTick()

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { getDisplayLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
-const { t } = useI18n()
+const { t, locale } = useI18n()
 import { Capacitor } from '@capacitor/core'
 import { Geolocation } from '@capacitor/geolocation'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -87,23 +87,23 @@ const chartInstances: echarts.ECharts[] = []
 let clockTimer: number | undefined
 let qrRefreshTimer: number | undefined
 
-const statusOptions = [
-  { value: 'Present', label: '出勤' },
-  { value: 'Absent', label: '缺勤' },
-  { value: 'Late', label: '迟到' },
-  { value: 'Leave', label: '请假' },
-  { value: 'Excused', label: '免修' },
-]
+const statusOptions = computed(() => [
+  { value: 'Present', label: t('teacherAttendanceScript.k0') },
+  { value: 'Absent', label: t('teacherAttendanceScript.k1') },
+  { value: 'Late', label: t('teacherAttendanceScript.k2') },
+  { value: 'Leave', label: t('teacherAttendanceScript.k3') },
+  { value: 'Excused', label: t('teacherAttendanceScript.k4') },
+])
 const numericStatusNames: Record<number, string> = {
   1: 'Present', 2: 'Absent', 3: 'Late', 4: 'Leave', 5: 'Excused',
 }
-const statusLabels: Record<string, string> = Object.fromEntries(
-  statusOptions.map(item => [item.value, item.label]),
-)
+const statusLabels = computed<Record<string, string>>(() => Object.fromEntries(
+  statusOptions.value.map(item => [item.value, item.label]),
+))
 
 const classOptions = computed(() => {
   const names = (statistics.value?.students ?? []).map((item: any) => item.className)
-  return [...new Set<string>(names)].sort((a, b) => a.localeCompare(b, 'zh-CN'))
+  return [...new Set<string>(names)].sort((a, b) => a.localeCompare(b, getDisplayLocale()))
 })
 
 const filteredStudents = computed(() => {
@@ -274,8 +274,8 @@ async function captureTeacherLocation() {
       return true
     } catch (error: any) {
       const message = error?.code === 1
-        ? '定位权限被拒绝，请在系统设置中允许本应用获取精确位置。'
-        : '暂时无法获取位置，请检查手机定位服务后重试。'
+        ? t('teacherAttendanceScript.k5')
+        : t('teacherAttendanceScript.k6')
       ElMessage.error(message)
       return false
     } finally {
@@ -283,7 +283,7 @@ async function captureTeacherLocation() {
     }
   }
   if (!navigator.geolocation) {
-    ElMessage.error('当前电脑没有可用定位，请改用教师手机 App 发起定位签到。')
+    ElMessage.error(t('teacherAttendanceScript.k7'))
     return false
   }
   teacherLocationLoading.value = true
@@ -299,10 +299,10 @@ async function captureTeacherLocation() {
     return true
   } catch (error: any) {
     const message = error?.code === 1
-      ? '定位权限被拒绝，请在浏览器地址栏中允许本网站使用位置信息。'
+      ? t('teacherAttendanceScript.k8')
       : error?.code === 3
-        ? '获取位置超时，请移到信号较好的位置后重试。'
-        : '暂时无法获取位置，请检查系统定位服务。'
+        ? t('teacherAttendanceScript.k9')
+        : t('teacherAttendanceScript.k10')
     ElMessage.error(message)
     return false
   } finally {
@@ -350,8 +350,8 @@ async function createSheet() {
     })
     createDialog.value = false
     ElMessage.success(createForm.value.checkInMethod === 'Manual'
-      ? '考勤表已建立'
-      : '签到活动已发起')
+      ? t('teacherAttendanceScript.k11')
+      : t('teacherAttendanceScript.k12'))
     await selectTask(selectedTask.value)
     const createdSheet = sheets.value.find((sheet: any) => sheet.id === data.id)
     if (createdSheet) {
@@ -370,9 +370,9 @@ function isOnlineMethod(method: string | number) {
 }
 
 function methodLabel(method: string | number) {
-  if (method === 'QrCode' || method === 2) return '扫码签到'
-  if (method === 'Location' || method === 3) return '定位签到'
-  return '教师点名'
+  if (method === 'QrCode' || method === 2) return t('teacherAttendanceScript.k13')
+  if (method === 'Location' || method === 3) return t('teacherAttendanceScript.k14')
+  return t('teacherAttendanceScript.k15')
 }
 
 function isQrCode(method: string | number) {
@@ -402,10 +402,10 @@ function isCheckInOpen(sheet: any) {
 function remainingLabel(sheet: any) {
   if (!sheet?.checkInEndsAt) return ''
   const remaining = serverUtcTime(sheet.checkInEndsAt) - now.value
-  if (remaining <= 0) return '签到已结束'
+  if (remaining <= 0) return t('teacherAttendanceScript.k16')
   const minutes = Math.floor(remaining / 60000)
   const seconds = Math.floor((remaining % 60000) / 1000)
-  return `${minutes}分${String(seconds).padStart(2, '0')}秒后结束`
+  return t('teacherAttendanceScript.countdown', { minutes, seconds: String(seconds).padStart(2, '0') })
 }
 
 async function refreshQrCode(showError: boolean) {
@@ -449,33 +449,33 @@ function stopQrRefresh() {
 
 function qrChallengeRemainingLabel() {
   const seconds = Math.max(0, Math.ceil((qrChallengeExpiresAt.value - now.value) / 1000))
-  return `${seconds} 秒内有效`
+  return t('teacherAttendanceScript.validSeconds', { seconds })
 }
 
-const riskLabels: Record<string, string> = {
-  SharedDevice: '多人共用设备',
-  HighFrequency: '高频尝试',
-  RepeatedFailures: '多次失败',
-  MissingDeviceId: '缺少设备标识',
-}
+const riskLabels = computed<Record<string, string>>(() => ({
+  SharedDevice: t('teacherAttendanceScript.k17'),
+  HighFrequency: t('teacherAttendanceScript.k18'),
+  RepeatedFailures: t('teacherAttendanceScript.k19'),
+  MissingDeviceId: t('teacherAttendanceScript.k20'),
+}))
 
 function devicePlatformLabel(value: string | null | undefined) {
   if (value === 'android') return 'Android App'
   if (value === 'ios') return 'iOS App'
-  if (value === 'web') return '浏览器'
-  return value || '未知设备'
+  if (value === 'web') return t('teacherAttendanceScript.k21')
+  return value || t('teacherAttendanceScript.k22')
 }
 
 async function closeCheckIn() {
   if (!sheetDetail.value?.sheet) return
   try {
     await ElMessageBox.confirm(
-      '提前结束后，学生将不能再扫码或定位签到，仍可由教师调整名单。',
-      '提前结束签到',
-      { type: 'warning', confirmButtonText: '结束签到', cancelButtonText: '继续签到' },
+      t('teacherAttendanceScript.k23'),
+      t('teacherAttendanceScript.k24'),
+      { type: 'warning', confirmButtonText: t('teacherAttendanceScript.k25'), cancelButtonText: t('teacherAttendanceScript.k26') },
     )
     await http.post(`/attendance/sheets/${sheetDetail.value.sheet.id}/close-check-in`)
-    ElMessage.success('签到已结束')
+    ElMessage.success(t('teacherAttendanceScript.k16'))
     qrDialog.value = false
     stopQrRefresh()
     await selectTask(selectedTask.value)
@@ -512,8 +512,8 @@ async function submitSheet() {
 
 async function removeSheet(sheet: any) {
   try {
-    await ElMessageBox.confirm(`确定删除考勤表“${sheet.name}”吗？`, '删除考勤表', {
-      type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消',
+    await ElMessageBox.confirm(t('teacherAttendanceScript.deleteQuestion', { name: sheet.name }), t('teacherAttendanceScript.k27'), {
+      type: 'warning', confirmButtonText: t('teacherAttendanceScript.k28'), cancelButtonText: t('teacherAttendanceScript.k29'),
     })
     await http.delete(`/attendance/sheets/${sheet.id}`)
     ElMessage.success(t('attendanceBatch.k62'))
@@ -537,7 +537,7 @@ async function handleImport(event: Event) {
       `/attendance/sheets/${sheetDetail.value.sheet.id}/import`,
       file,
     )
-    ElMessage.success(`已从 Excel 更新 ${data.updated} 条考勤记录`)
+    ElMessage.success(t('teacherAttendanceScript.updated', { count: data.updated }))
     await selectSheet(selectedSheet.value)
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -549,7 +549,7 @@ async function exportSheet() {
   try {
     await downloadApiFile(
       `/attendance/sheets/${selectedSheet.value.id}/export.xlsx`,
-      `考勤表-${selectedSheet.value.name}.xlsx`,
+      t('teacherAttendanceScript.sheetFile', { name: selectedSheet.value.name }),
     )
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -561,7 +561,7 @@ async function exportStatistics() {
   try {
     await downloadApiFile(
       `/attendance/tasks/${selectedTask.value.id}/statistics.xlsx`,
-      `课程考勤统计-${selectedTask.value.taskNumber}.xlsx`,
+      t('teacherAttendanceScript.statisticsFile', { number: selectedTask.value.taskNumber }),
     )
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -573,7 +573,7 @@ function normalizeStatus(status: string | number) {
 }
 
 function statusLabel(status: string | number) {
-  return statusLabels[normalizeStatus(status)] ?? '未知'
+  return statusLabels.value[normalizeStatus(status)] ?? t('teacherAttendanceScript.k30')
 }
 
 function isSubmitted(status: string | number) {
@@ -601,7 +601,7 @@ function distributionClass(status: string | number) {
 }
 
 function formatRate(value: number | null | undefined) {
-  return value === null || value === undefined ? '暂无' : `${value.toFixed(1)}%`
+  return value === null || value === undefined ? t('teacherAttendanceScript.k31') : `${value.toFixed(1)}%`
 }
 
 function rateClass(value: number | null) {
@@ -638,7 +638,7 @@ function renderStatisticsCharts() {
       color: palette,
       tooltip: {
         trigger: 'item',
-        formatter: '{b}<br/>{c} 条 · {d}%',
+        formatter: `{b}<br/>{c} ${t('teacherAttendanceScript.chartCount')} · {d}%`,
       },
       legend: {
         bottom: 0,
@@ -647,7 +647,7 @@ function renderStatisticsCharts() {
         textStyle: { color: '#5f6b7a', fontSize: 11 },
       },
       series: [{
-        name: '考勤状态',
+        name: t('teacherAttendanceScript.k32'),
         type: 'pie',
         radius: ['54%', '74%'],
         center: ['50%', '44%'],
@@ -660,7 +660,7 @@ function renderStatisticsCharts() {
         },
         labelLine: { length: 10, length2: 8 },
         data: statistics.value.statusDistribution.map((item: any) => ({
-          name: item.label,
+          name: statusLabel(item.status),
           value: item.count,
         })),
       }],
@@ -674,7 +674,7 @@ function renderStatisticsCharts() {
       color: ['#176b87'],
       tooltip: {
         trigger: 'axis',
-        valueFormatter: (value: any) => value === null ? '暂无' : `${value}%`,
+        valueFormatter: (value: any) => value === null ? t('teacherAttendanceScript.k31') : `${value}%`,
       },
       grid: { left: 42, right: 18, top: 18, bottom: 48 },
       xAxis: {
@@ -693,7 +693,7 @@ function renderStatisticsCharts() {
         splitLine: { lineStyle: { color: '#edf0f4' } },
       },
       series: [{
-        name: '出勤率',
+        name: t('teacherAttendanceScript.k33'),
         type: 'line',
         smooth: 0.25,
         symbolSize: 7,
@@ -715,6 +715,13 @@ watch(activeMode, async mode => {
     await loadStatistics()
   } else {
     disposeCharts()
+  }
+})
+
+watch(locale, async () => {
+  if (activeMode.value === 'statistics' && statistics.value) {
+    await nextTick()
+    renderStatisticsCharts()
   }
 })
 
@@ -1088,7 +1095,7 @@ onUnmounted(() => {
                 :key="item.status"
                 :class="distributionClass(item.status)"
                 :style="{ width: statusShare(item.count) }"
-                :title="t('teacherAttendanceTemplate.k39', { label: item.label, count: item.count })"
+                :title="t('teacherAttendanceTemplate.k39', { label: statusLabel(item.status), count: item.count })"
               />
             </div>
             <p>{{ t('attendanceBatch.k55') }}</p>

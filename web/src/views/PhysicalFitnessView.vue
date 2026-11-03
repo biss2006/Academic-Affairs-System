@@ -53,9 +53,9 @@ const studentInfo = ref<any>()
 const batchForm = reactive({ name: '', academicYear: currentAcademicYear(), testDate: new Date().toISOString().slice(0, 10) })
 const recordForm = reactive(emptyRecord())
 
-const statusLabels: Record<number, string> = { 1: '正常', 2: '缺测', 3: '缓测', 4: '免测' }
-const gradeLabels: Record<number, string> = { 1: '不及格', 2: '及格', 3: '良好', 4: '优秀' }
-const itemLabels: Record<number, string> = { 3: 'BMI', 4: '肺活量', 5: '50 米跑', 6: '坐位体前屈', 7: '立定跳远', 8: '力量项目', 9: '耐力跑' }
+const statusLabels = computed<Record<number, string>>(() => ({ 1: t('physicalFitnessScript.k0'), 2: t('physicalFitnessScript.k1'), 3: t('physicalFitnessScript.k2'), 4: t('physicalFitnessScript.k3') }))
+const gradeLabels = computed<Record<number, string>>(() => ({ 1: t('physicalFitnessScript.k4'), 2: t('physicalFitnessScript.k5'), 3: t('physicalFitnessScript.k6'), 4: t('physicalFitnessScript.k7') }))
+const itemLabels = computed<Record<number, string>>(() => ({ 3: 'BMI', 4: t('physicalFitnessScript.k8'), 5: t('physicalFitnessScript.k9'), 6: t('physicalFitnessScript.k10'), 7: t('physicalFitnessScript.k11'), 8: t('physicalFitnessScript.k12'), 9: t('physicalFitnessScript.k13') }))
 const enumMaps = {
   batch: { Draft: 1, Published: 2 }, status: { Normal: 1, Missing: 2, Deferred: 3, Exempt: 4 },
   grade: { Fail: 1, Pass: 2, Good: 3, Excellent: 4 },
@@ -68,7 +68,7 @@ const latestNormal = computed(() => mine.value.find(record => statusCode(record.
 const normalHistory = computed(() => mine.value.filter(record => statusCode(record.status) === 1 && record.totalScore != null))
 const scoreChange = computed(() => normalHistory.value.length < 2 ? undefined : Number(normalHistory.value[0].totalScore) - Number(normalHistory.value[1].totalScore))
 const weakestItems = computed(() => (latestNormal.value?.items ?? []).filter((item: Item) => itemCode(item.itemCode) >= 3 && item.score != null).sort((a: Item, b: Item) => Number(a.score) - Number(b.score)).slice(0, 2))
-const gradeDistribution = computed(() => [4, 3, 2, 1].map(grade => ({ grade, label: gradeLabels[grade], count: summary.value?.gradeDistribution.find(item => gradeCode(item.grade) === grade)?.count ?? 0 })))
+const gradeDistribution = computed(() => [4, 3, 2, 1].map(grade => ({ grade, label: gradeLabels.value[grade], count: summary.value?.gradeDistribution.find(item => gradeCode(item.grade) === grade)?.count ?? 0 })))
 const specialCount = computed(() => (summary.value?.statusDistribution ?? []).filter(item => statusCode(item.status) !== 1).reduce((sum, item) => sum + item.count, 0))
 const recordMajors = computed(() => recordFilterOptions.value.majors.filter((item: any) => !recordCollegeId.value || item.collegeId === recordCollegeId.value))
 const recordClasses = computed(() => recordFilterOptions.value.classes.filter((item: any) =>
@@ -99,9 +99,9 @@ function gradeType(grade?: EnumValue): 'success' | 'primary' | 'warning' | 'dang
 function duration(value?: number) { if (value == null) return '—'; const seconds = Math.round(Number(value)); return `${Math.floor(seconds / 60)}′${String(seconds % 60).padStart(2, '0')}″` }
 function formatDate(value?: string) { return value ? new Intl.DateTimeFormat(getDisplayLocale()).format(new Date(`${value}T00:00:00`)) : '—' }
 function gradePercent(count: number) { return summary.value?.scoredCount ? Math.round(count * 100 / summary.value.scoredCount) : 0 }
-function itemScoreLevel(score?: number) { return score == null ? '暂无评分' : score < 60 ? '需要提升' : score < 80 ? '达标' : score < 90 ? '良好' : '优秀' }
+function itemScoreLevel(score?: number) { return score == null ? t('physicalFitnessScript.k14') : score < 60 ? t('physicalFitnessScript.k15') : score < 80 ? t('physicalFitnessScript.k16') : score < 90 ? t('physicalFitnessScript.k6') : t('physicalFitnessScript.k7') }
 function itemScoreClass(score?: number) { return score == null ? 'muted' : score < 60 ? 'danger' : score < 80 ? 'warning' : 'success' }
-function genderLabel(value: EnumValue) { return genderCode(value) === 1 ? '男' : genderCode(value) === 2 ? '女' : '未维护' }
+function genderLabel(value: EnumValue) { return genderCode(value) === 1 ? t('physicalFitnessScript.k17') : genderCode(value) === 2 ? t('physicalFitnessScript.k18') : t('physicalFitnessScript.k19') }
 
 async function load(reset = false) {
   loading.value = true
@@ -130,15 +130,15 @@ function recordRequestParams(includePage: boolean) { return { keyword: recordKey
 function onRecordCollegeChange() { recordMajorId.value = ''; recordClassId.value = '' }
 function onRecordMajorChange() { recordClassId.value = '' }
 function resetRecordFilters() { recordKeyword.value = ''; recordStatus.value = undefined; recordGrade.value = undefined; recordStudentGrade.value = undefined; recordCollegeId.value = ''; recordMajorId.value = ''; recordClassId.value = ''; attentionOnly.value = false; if (selected.value) void openBatch(selected.value) }
-async function exportRecords() { if (!selected.value) return; try { await downloadApiFile(`/physical-fitness/batches/${selected.value.id}/export.xlsx`, `${selected.value.name}-体测成绩.xlsx`, { params: recordRequestParams(false) }); ElMessage.success('已导出当前筛选范围的全部体测成绩') } catch (error) { ElMessage.error(apiErrorMessage(error)) } }
+async function exportRecords() { if (!selected.value) return; try { await downloadApiFile(`/physical-fitness/batches/${selected.value.id}/export.xlsx`, t('physicalFitnessScript.recordFile', { name: selected.value.name }), { params: recordRequestParams(false) }); ElMessage.success(t('physicalFitnessScript.k20')) } catch (error) { ElMessage.error(apiErrorMessage(error)) } }
 async function nextBatch() { if (!nextBatchCursor.value) return; batchCursors.value.push(nextBatchCursor.value); batchPage.value++; await load() }
 async function previousBatch() { if (!batchCursors.value.length) return; batchCursors.value.pop(); batchPage.value--; await load() }
 async function nextRecords() { if (!nextRecordCursor.value) return; recordCursors.value.push(nextRecordCursor.value); recordPage.value++; await openBatch(selected.value, false) }
 async function previousRecords() { if (!recordCursors.value.length) return; recordCursors.value.pop(); recordPage.value--; await openBatch(selected.value, false) }
 async function createBatch() {
-  if (!batchForm.name.trim() || !/^\d{4}-\d{4}$/.test(batchForm.academicYear) || !batchForm.testDate) { ElMessage.warning('请完整填写批次名称、学年和测试日期'); return }
+  if (!batchForm.name.trim() || !/^\d{4}-\d{4}$/.test(batchForm.academicYear) || !batchForm.testDate) { ElMessage.warning(t('physicalFitnessScript.k21')); return }
   saving.value = true
-  try { await http.post('/physical-fitness/batches', batchForm); batchDialog.value = false; batchForm.name = ''; ElMessage.success('体测批次已建立'); await load(true) }
+  try { await http.post('/physical-fitness/batches', batchForm); batchDialog.value = false; batchForm.name = ''; ElMessage.success(t('physicalFitnessScript.k22')); await load(true) }
   catch (error) { ElMessage.error(apiErrorMessage(error)) } finally { saving.value = false }
 }
 function editRecord(row?: any) {
@@ -146,18 +146,18 @@ function editRecord(row?: any) {
   if (row) { Object.assign(recordForm, { id: row.id, studentNumber: row.studentNumber, status: statusCode(row.status), gradeLevel: row.gradeLevel, heightCm: itemValue(row, 1), weightKg: itemValue(row, 2), vitalCapacityMl: itemValue(row, 4), sprint50MSeconds: itemValue(row, 5), sitAndReachCm: itemValue(row, 6), standingLongJumpCm: itemValue(row, 7), strengthCount: itemValue(row, 8), enduranceRunSeconds: itemValue(row, 9), specialReason: row.specialReason ?? '', notes: row.notes ?? '' }); studentInfo.value = row }
   recordDialog.value = true
 }
-async function lookupStudent() { studentInfo.value = undefined; if (!recordForm.studentNumber.trim()) return; try { studentInfo.value = (await http.get('/physical-fitness/students/lookup', { params: { studentNumber: recordForm.studentNumber.trim() } })).data } catch { ElMessage.warning('未找到该学生，或该学生不在你的数据范围内') } }
-function validateRecord() { if (!recordForm.studentNumber.trim()) return '请填写学号'; if (recordForm.status === 1 && [recordForm.heightCm, recordForm.weightKg, recordForm.vitalCapacityMl, recordForm.sprint50MSeconds, recordForm.sitAndReachCm, recordForm.standingLongJumpCm, recordForm.strengthCount, recordForm.enduranceRunSeconds].some(value => value == null)) return '正常体测记录需要填写全部八项测试数据'; if ([3, 4].includes(recordForm.status) && !recordForm.specialReason.trim()) return '缓测或免测必须填写原因' }
+async function lookupStudent() { studentInfo.value = undefined; if (!recordForm.studentNumber.trim()) return; try { studentInfo.value = (await http.get('/physical-fitness/students/lookup', { params: { studentNumber: recordForm.studentNumber.trim() } })).data } catch { ElMessage.warning(t('physicalFitnessScript.k23')) } }
+function validateRecord() { if (!recordForm.studentNumber.trim()) return t('physicalFitnessScript.k24'); if (recordForm.status === 1 && [recordForm.heightCm, recordForm.weightKg, recordForm.vitalCapacityMl, recordForm.sprint50MSeconds, recordForm.sitAndReachCm, recordForm.standingLongJumpCm, recordForm.strengthCount, recordForm.enduranceRunSeconds].some(value => value == null)) return t('physicalFitnessScript.k25'); if ([3, 4].includes(recordForm.status) && !recordForm.specialReason.trim()) return t('physicalFitnessScript.k26') }
 async function saveRecord() {
   const validation = validateRecord(); if (validation) { ElMessage.warning(validation); return }
   saving.value = true
-  try { await http.put(`/physical-fitness/batches/${selected.value.id}/records`, { records: [{ ...recordForm, id: undefined }] }); recordDialog.value = false; ElMessage.success(recordForm.status === 1 ? '记录已保存并重新计分' : '特殊状态已保存'); await openBatch(selected.value); await load() }
+  try { await http.put(`/physical-fitness/batches/${selected.value.id}/records`, { records: [{ ...recordForm, id: undefined }] }); recordDialog.value = false; ElMessage.success(recordForm.status === 1 ? t('physicalFitnessScript.k27') : t('physicalFitnessScript.k28')); await openBatch(selected.value); await load() }
   catch (error) { ElMessage.error(apiErrorMessage(error)) } finally { saving.value = false }
 }
-async function removeRecord(row: any) { try { await ElMessageBox.confirm(`确认删除 ${row.name} 的本批次体测记录？删除后批次会回到草稿状态。`, '删除记录', { type: 'warning', confirmButtonText: '确认删除' }); await http.delete(`/physical-fitness/records/${row.id}`); ElMessage.success('记录已删除'); await openBatch(selected.value); await load() } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) } }
-async function downloadTemplate() { try { await downloadApiFile(`/physical-fitness/batches/${selected.value.id}/template`, `体测数据-${selected.value.academicYear}.xlsx`) } catch (error) { ElMessage.error(apiErrorMessage(error)) } }
-async function importExcel(event: Event) { const input = event.target as HTMLInputElement; const file = input.files?.[0]; input.value = ''; if (!file) return; const body = new FormData(); body.append('file', file); saving.value = true; try { await http.post(`/physical-fitness/batches/${selected.value.id}/import`, body, { headers: { 'Content-Type': 'multipart/form-data' } }); ElMessage.success('体测数据导入并计分完成'); await openBatch(selected.value); await load() } catch (error) { ElMessage.error(apiErrorMessage(error)) } finally { saving.value = false } }
-async function publish() { saving.value = true; try { await http.post(`/physical-fitness/batches/${selected.value.id}/publish`); publishDialog.value = false; ElMessage.success('体测结果已发布，学生现在可以查看'); await openBatch(selected.value); await load() } catch (error) { ElMessage.error(apiErrorMessage(error)) } finally { saving.value = false } }
+async function removeRecord(row: any) { try { await ElMessageBox.confirm(t('physicalFitnessScript.deleteQuestion', { name: row.name }), t('physicalFitnessScript.k29'), { type: 'warning', confirmButtonText: t('physicalFitnessScript.k30') }); await http.delete(`/physical-fitness/records/${row.id}`); ElMessage.success(t('physicalFitnessScript.k31')); await openBatch(selected.value); await load() } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) } }
+async function downloadTemplate() { try { await downloadApiFile(`/physical-fitness/batches/${selected.value.id}/template`, t('physicalFitnessScript.templateFile', { year: selected.value.academicYear })) } catch (error) { ElMessage.error(apiErrorMessage(error)) } }
+async function importExcel(event: Event) { const input = event.target as HTMLInputElement; const file = input.files?.[0]; input.value = ''; if (!file) return; const body = new FormData(); body.append('file', file); saving.value = true; try { await http.post(`/physical-fitness/batches/${selected.value.id}/import`, body, { headers: { 'Content-Type': 'multipart/form-data' } }); ElMessage.success(t('physicalFitnessScript.k32')); await openBatch(selected.value); await load() } catch (error) { ElMessage.error(apiErrorMessage(error)) } finally { saving.value = false } }
+async function publish() { saving.value = true; try { await http.post(`/physical-fitness/batches/${selected.value.id}/publish`); publishDialog.value = false; ElMessage.success(t('physicalFitnessScript.k33')); await openBatch(selected.value); await load() } catch (error) { ElMessage.error(apiErrorMessage(error)) } finally { saving.value = false } }
 onMounted(() => load())
 </script>
 

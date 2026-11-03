@@ -67,17 +67,17 @@ const viewMode = ref<'overview' | 'week' | 'day'>('week')
 const selectedWeek = ref(1)
 const selectedDay = ref(1)
 const loadedTermId = ref('')
-const weekdays = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日']
-const patternLabels: Record<string, string> = { All: '每周', Odd: '单周', Even: '双周' }
-const planStatusLabels: Record<string, string> = {
-  Draft: '草稿',
-  Published: '已发布',
-  Archived: '已归档',
-}
-const experimentModeLabels: Record<string, string> = {
-  Centralized: '集中安排',
-  SelfScheduled: '自主预约',
-}
+const weekdays = computed(() => ['', t('timetableScript.k0'), t('timetableScript.k1'), t('timetableScript.k2'), t('timetableScript.k3'), t('timetableScript.k4'), t('timetableScript.k5'), t('timetableScript.k6')])
+const patternLabels = computed<Record<string, string>>(() => ({ All: t('timetableScript.k7'), Odd: t('timetableScript.k8'), Even: t('timetableScript.k9') }))
+const planStatusLabels = computed<Record<string, string>>(() => ({
+  Draft: t('timetableScript.k10'),
+  Published: t('timetableScript.k11'),
+  Archived: t('timetableScript.k12'),
+}))
+const experimentModeLabels = computed<Record<string, string>>(() => ({
+  Centralized: t('timetableScript.k13'),
+  SelfScheduled: t('timetableScript.k14'),
+}))
 
 const grades = computed(() =>
   [...new Set(classes.value.map((item) => item.grade))].sort((a, b) => b - a),
@@ -249,8 +249,8 @@ function dayEntryStyle(entry: any) {
 }
 
 function weeks(entry: any) {
-  const pattern = patternLabels[entry.weekPattern]
-  return `${entry.startWeek}—${entry.endWeek}周${pattern === '每周' ? '' : ` · ${pattern}`}`
+  const pattern = patternLabels.value[entry.weekPattern]
+  return t('timetableScript.weeks', { start: entry.startWeek, end: entry.endWeek, pattern: entry.weekPattern === 'All' ? '' : ` · ${pattern}` })
 }
 
 function entryKey(entry: any) {
@@ -259,26 +259,26 @@ function entryKey(entry: any) {
 }
 
 function entryTiming(entry: any) {
-  const periods = `第 ${entry.startPeriod}—${entry.startPeriod + entry.periodCount - 1} 节`
+  const periods = t('timetableScript.periods', { start: entry.startPeriod, end: entry.startPeriod + entry.periodCount - 1 })
   if (entry.isExperiment) {
-    return `${formatActivityDate(entry.experimentDate, '实验日期待定')} · ${periods}`
+    return `${formatActivityDate(entry.experimentDate, t('timetableScript.k15'))} · ${periods}`
   }
   return entry.isExam
-    ? `${formatActivityDate(entry.examDate, '考试日期待定')} · ${periods}`
+    ? `${formatActivityDate(entry.examDate, t('timetableScript.k16'))} · ${periods}`
     : `${weeks(entry)} · ${periods}`
 }
 
 function formatExamDate(value?: string) {
-  return formatActivityDate(value, '考试日期待定')
+  return formatActivityDate(value, t('timetableScript.k16'))
 }
 
-function formatActivityDate(value?: string, fallback = '日期待定') {
+function formatActivityDate(value?: string, fallback = t('timetableScript.k17')) {
   const date = parseDate(value)
-  return date ? `${date.getMonth() + 1}月${date.getDate()}日` : fallback
+  return date ? new Intl.DateTimeFormat(getDisplayLocale(), { month: 'numeric', day: 'numeric' }).format(date) : fallback
 }
 
 function experimentMode(entry: any) {
-  return experimentModeLabels[entry.experimentArrangementMode] ?? '实验安排'
+  return experimentModeLabels.value[entry.experimentArrangementMode] ?? t('timetableScript.k18')
 }
 
 function location(entry: any) {
@@ -298,16 +298,16 @@ function addDays(date: Date, days: number) {
 }
 
 function formatMonthDay(date: Date) {
-  return `${date.getMonth() + 1}月${date.getDate()}日`
+  return new Intl.DateTimeFormat(getDisplayLocale(), { month: 'numeric', day: 'numeric' }).format(date)
 }
 
 function weekLabel(week: number) {
-  if (!termMonday.value) return `第 ${week} 周`
+  if (!termMonday.value) return t('timetableScript.weekOnly', { week })
   const start = addDays(termMonday.value, (week - 1) * 7)
   const termEnd = parseDate(timetable.value?.term?.endDate)
   const calculatedEnd = addDays(start, 6)
   const end = termEnd && calculatedEnd > termEnd ? termEnd : calculatedEnd
-  return `第 ${week} 周 · ${formatMonthDay(start)}—${formatMonthDay(end)}`
+  return t('timetableScript.weekRange', { week, start: formatMonthDay(start), end: formatMonthDay(end) })
 }
 
 function weekdayDate(day: number) {
@@ -507,7 +507,7 @@ function resourceLabel(item: any) {
 
 function selectFilteredResources() {
   if (batchResources.value.length > 100) {
-    ElMessage.warning('单次最多导出 100 项，请进一步缩小筛选范围。')
+    ElMessage.warning(t('timetableScript.k19'))
     return
   }
   batchResourceIds.value = batchResources.value.map((item: any) => item.id)
@@ -515,7 +515,7 @@ function selectFilteredResources() {
 
 function batchExportPayload() {
   if (!batchResourceIds.value.length) {
-    ElMessage.warning('请先从筛选结果中选择要导出的课表。')
+    ElMessage.warning(t('timetableScript.k20'))
     return null
   }
   return {
@@ -534,7 +534,7 @@ async function exportBatchExcel() {
     await downloadApiPostFile(
       '/timetables/management/export/batch.xlsx',
       payload,
-      `课表批量导出-${terms.value.find((item: any) => item.id === termId.value)?.name ?? ''}.xlsx`,
+      t('timetableScript.batchExcel', { term: terms.value.find((item: any) => item.id === termId.value)?.name ?? '' }),
     )
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -551,10 +551,10 @@ async function exportBatchPdf() {
     await downloadApiPostFile(
       '/timetables/management/export/batch.pdf',
       payload,
-      `课表批量导出-${terms.value.find((item: any) => item.id === termId.value)?.name ?? ''}.pdf`,
+      t('timetableScript.batchPdf', { term: terms.value.find((item: any) => item.id === termId.value)?.name ?? '' }),
     )
   } catch (error) {
-    ElMessage.error(`PDF 导出失败：${apiErrorMessage(error)}`)
+    ElMessage.error(t('timetableScript.pdfError', { error: apiErrorMessage(error) }))
   } finally {
     batchExporting.value = false
   }
@@ -607,12 +607,12 @@ async function exportExcel() {
     if (isMine.value) {
       await downloadApiFile(
         `/timetables/mine/export.xlsx?academicTermId=${termId.value}`,
-        '我的课表.xlsx',
+        t('timetableScript.mineExcel'),
       )
     } else if (isTeacherView.value && teacherIdParam.value) {
       await downloadApiFile(
         `/timetables/teachers/${teacherIdParam.value}/export.xlsx?academicTermId=${termId.value}`,
-        `${timetable.value?.subject?.name ?? '教师'}课表.xlsx`,
+        t('timetableScript.teacherExcel', { name: timetable.value?.subject?.name ?? t('timetableScript.teacher') }),
       )
     } else if (isManager.value) {
       const query = new URLSearchParams({
@@ -623,12 +623,12 @@ async function exportExcel() {
       if (planId.value) query.set('schedulePlanId', planId.value)
       await downloadApiFile(
         `/timetables/management/export.xlsx?${query}`,
-        `${timetable.value?.subject?.name ?? '课表'}.xlsx`,
+        t('timetableScript.subjectExcel', { name: timetable.value?.subject?.name ?? t('timetableScript.timetable') }),
       )
     } else {
       await downloadApiFile(
         `/timetables/classes/${classId.value}/export.xlsx?academicTermId=${termId.value}`,
-        `${timetable.value?.subject?.name ?? '班级'}课表.xlsx`,
+        t('timetableScript.teacherExcel', { name: timetable.value?.subject?.name ?? t('timetableScript.class') }),
       )
     }
   } catch (error) {
@@ -640,9 +640,9 @@ async function exportPdf() {
   exportingPdf.value = true
   try {
     if (isMine.value) {
-      await downloadApiFile(`/timetables/mine/export.pdf?academicTermId=${termId.value}`, '我的课表.pdf')
+      await downloadApiFile(`/timetables/mine/export.pdf?academicTermId=${termId.value}`, t('timetableScript.minePdf'))
     } else if (isTeacherView.value && teacherIdParam.value) {
-      await downloadApiFile(`/timetables/teachers/${teacherIdParam.value}/export.pdf?academicTermId=${termId.value}`, '教师课表.pdf')
+      await downloadApiFile(`/timetables/teachers/${teacherIdParam.value}/export.pdf?academicTermId=${termId.value}`, t('timetableScript.teacherPdf'))
     } else if (isManager.value) {
       const query = new URLSearchParams({
         resourceType: resourceType.value,
@@ -650,12 +650,12 @@ async function exportPdf() {
         academicTermId: termId.value,
       })
       if (planId.value) query.set('schedulePlanId', planId.value)
-      await downloadApiFile(`/timetables/management/export.pdf?${query}`, '课表.pdf')
+      await downloadApiFile(`/timetables/management/export.pdf?${query}`, t('timetableScript.genericPdf'))
     } else {
-      await downloadApiFile(`/timetables/classes/${classId.value}/export.pdf?academicTermId=${termId.value}`, '班级课表.pdf')
+      await downloadApiFile(`/timetables/classes/${classId.value}/export.pdf?academicTermId=${termId.value}`, t('timetableScript.classPdf'))
     }
   } catch (error) {
-    ElMessage.error(`PDF 导出失败：${apiErrorMessage(error)}`)
+    ElMessage.error(t('timetableScript.pdfError', { error: apiErrorMessage(error) }))
   } finally {
     exportingPdf.value = false
   }
@@ -692,9 +692,9 @@ async function enableCalendarSubscription() {
 async function rotateCalendarSubscription() {
   try {
     await ElMessageBox.confirm(
-      '重置后，已添加到日历客户端的旧地址会立即失效，需要使用新地址重新订阅。',
-      '重置订阅地址',
-      { type: 'warning', confirmButtonText: '确认重置', cancelButtonText: '取消' },
+      t('timetableScript.k21'),
+      t('timetableScript.k22'),
+      { type: 'warning', confirmButtonText: t('timetableScript.k23'), cancelButtonText: t('timetableScript.k24') },
     )
   } catch {
     return
@@ -715,9 +715,9 @@ async function rotateCalendarSubscription() {
 async function disableCalendarSubscription() {
   try {
     await ElMessageBox.confirm(
-      '停用后，所有日历客户端都无法再通过当前地址获取教学安排。',
-      '停用日历订阅',
-      { type: 'warning', confirmButtonText: '确认停用', cancelButtonText: '取消' },
+      t('timetableScript.k25'),
+      t('timetableScript.k26'),
+      { type: 'warning', confirmButtonText: t('timetableScript.k27'), cancelButtonText: t('timetableScript.k24') },
     )
   } catch {
     return
@@ -781,7 +781,7 @@ async function downloadCalendarSnapshot() {
   try {
     await downloadApiFile(
       '/timetables/mine/calendar.ics',
-      '个人教学日历.ics',
+      t('timetableScript.calendar'),
     )
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
