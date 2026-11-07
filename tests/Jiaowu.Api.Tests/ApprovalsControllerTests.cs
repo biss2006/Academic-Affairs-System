@@ -14,6 +14,55 @@ namespace Jiaowu.Api.Tests;
 public sealed class ApprovalsControllerTests
 {
     [Fact]
+    public async Task Grade_change_progress_keeps_college_and_final_decisions_distinct()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var sheet = new GradeSheet { TeachingTaskId = fixture.CurrentTask.Id };
+        var record = new GradeRecord { GradeSheetId = sheet.Id, StudentId = fixture.Student.Id };
+        var submitted = DateTime.UtcNow.AddDays(-1);
+        var change = new GradeModification
+        {
+            GradeRecordId = record.Id, ApplicantUserId = Guid.NewGuid(), Reason = "更正依据",
+            Status = GradeModificationStatus.Rejected, SubmittedAt = submitted,
+            CollegeReviewedAt = submitted.AddHours(1), FinalReviewedAt = submitted.AddHours(2),
+            ReviewComment = "校级未通过"
+        };
+        fixture.Db.AddRange(sheet, record, change);
+        await fixture.Db.SaveChangesAsync();
+        var controller = new ApprovalsController(fixture.Db, new ManagerDataScope());
+        var response = await controller.GetProgress("GradeModification", change.Id, CancellationToken.None);
+        var result = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(response.Result).Value);
+        Assert.Equal(new[] { "submitted", "collegeApproved", "finalRejected" }, result.Steps.Select(x => x.Kind));
+        Assert.Null(result.Steps[1].Comment);
+        Assert.Equal("校级未通过", result.Steps[2].Comment);
+    }
+
+    [Fact]
+    public async Task Progress_uses_recorded_events_and_enforces_access()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var submitted = DateTime.UtcNow.AddHours(-2);
+        var reviewed = submitted.AddHours(1);
+        var exemption = new CourseExemption
+        {
+            StudentId = fixture.Student.Id, TeachingTaskId = fixture.CurrentTask.Id,
+            Reason = "申请免修", SubmittedAt = submitted, ReviewedAt = reviewed,
+            Status = ApprovalStatus.Rejected, ReviewComment = "材料不足"
+        };
+        fixture.Db.CourseExemptions.Add(exemption);
+        await fixture.Db.SaveChangesAsync();
+
+        var response = await fixture.Controller.GetProgress("CourseExemption", exemption.Id, CancellationToken.None);
+        var progress = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(response.Result).Value);
+        Assert.Equal(new[] { "submitted", "rejected" }, progress.Steps.Select(x => x.Kind));
+        Assert.Equal("材料不足", progress.Steps[1].Comment);
+        var outsider = new ApprovalsController(fixture.Db, new StudentDataScope(Guid.NewGuid()));
+        Assert.IsType<NotFoundResult>((await outsider.GetProgress("CourseExemption", exemption.Id, CancellationToken.None)).Result);
+        var otherCollege = new ApprovalsController(fixture.Db, new CollegeDataScope(Guid.NewGuid()));
+        Assert.IsType<NotFoundResult>((await otherCollege.GetProgress("CourseExemption", exemption.Id, CancellationToken.None)).Result);
+    }
+
+    [Fact]
     public async Task Counselor_queue_shows_the_status_change_stage_and_type()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();

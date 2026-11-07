@@ -1,4 +1,5 @@
 export default {
+  approvalProgress: { title: '办理进度', submitted: '已提交', approved: '审核通过', rejected: '审核驳回', collegeApproved: '学院审核通过', collegeRejected: '学院审核驳回', finalApproved: '校级审核通过', finalRejected: '校级审核驳回' },
   approvalCenterAdjustment: '调停课',
   approvalCenterClearance: '毕业离校办理',
   approvalCenterCounselorStage: '辅导员审核',

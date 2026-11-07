@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-const cases: { type: string; stage: string | null; secondaryId?: string; endpoint: string; body: Record<string, unknown>; reject?: boolean }[] = [
+const cases: { type: string; stage: string | null; secondaryId?: string; endpoint: string; body: Record<string, unknown> | null; reject?: boolean; progress?: boolean }[] = [
   { type: 'AttendanceAppeal', stage: null, secondaryId: 'sheet-1', endpoint: '/api/attendance/appeals/sheet-1/item-1/review', body: { approve: true, comment: null } },
   { type: 'StudentStatusChange', stage: 'final', endpoint: '/api/student-status-changes/item-1/review', body: { approved: true, comment: null } },
   { type: 'TeacherCourseApplication', stage: null, endpoint: '/api/teacher-course-applications/item-1/review', body: { status: 'Approved', reviewComment: null } },
@@ -9,6 +9,7 @@ const cases: { type: string; stage: string | null; secondaryId?: string; endpoin
   { type: 'DormitoryApplication', stage: 'counselor', endpoint: '/api/dormitory-services/applications/item-1/counselor-review', body: { approved: true, comment: null } },
   { type: 'AttendanceAppeal', stage: null, secondaryId: 'sheet-1', endpoint: '/api/attendance/appeals/sheet-1/item-1/review', body: { approve: false, comment: '理由不充分' }, reject: true },
   { type: 'TeacherCourseApplication', stage: null, endpoint: '/api/teacher-course-applications/item-1/review', body: { status: 'Rejected', reviewComment: '理由不充分' }, reject: true },
+  { type: 'CourseExemption', stage: null, endpoint: '/api/approvals/exemptions/item-1/approve', body: null, progress: true },
 ]
 
 for (const scenario of cases) test(`${scenario.type} can be ${scenario.reject ? 'rejected' : 'approved'} from the approval center`, async ({ page }) => {
@@ -34,6 +35,8 @@ for (const scenario of cases) test(`${scenario.type} can be ${scenario.reject ? 
       reviewed = true
       return route.fulfill({ status: 204 })
     }
+    if (url.pathname === '/api/approvals/progress/CourseExemption/item-1')
+      return route.fulfill({ json: { type: scenario.type, id: 'item-1', steps: [{ kind: 'submitted', time: '2026-11-01T00:00:00Z', comment: null }] } })
     if (url.pathname === '/api/auth/me') return route.fulfill({ json: user })
     if (url.pathname === '/api/plugins/runtime') return route.fulfill({ json: [] })
     return route.fulfill({ json: {} })
@@ -41,6 +44,12 @@ for (const scenario of cases) test(`${scenario.type} can be ${scenario.reject ? 
   await page.goto('/approvals')
   const card = page.locator('.appr-card').filter({ hasText: '申请事由' })
   await expect(card).toBeVisible()
+  if (scenario.progress) {
+    await card.getByRole('button', { name: '办理进度' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByText('已提交')).toBeVisible()
+    await dialog.locator('.el-dialog__headerbtn').click()
+  }
   if (scenario.reject) {
     await card.getByRole('button', { name: '驳回' }).click()
     const dialog = page.getByRole('dialog')

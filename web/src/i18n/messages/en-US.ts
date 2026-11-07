@@ -1,4 +1,5 @@
 export default {
+  approvalProgress: { title: 'Progress', submitted: 'Submitted', approved: 'Approved', rejected: 'Rejected', collegeApproved: 'College review approved', collegeRejected: 'College review rejected', finalApproved: 'Final review approved', finalRejected: 'Final review rejected' },
   approvalCenterAdjustment: 'Class adjustment',
   approvalCenterClearance: 'Graduation clearance',
   approvalCenterCounselorStage: 'Counselor review',
