@@ -430,7 +430,7 @@ const availableNavigationGroups = computed<NavigationGroup[]>(() => [
         { path: '/official-documents', label: isStudent.value ? '电子成绩单与证明' : '官方凭证签发' },
       ),
       ...whenVisible(
-        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Teacher', 'Student']),
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Teacher', 'Student', 'DormitoryAdmin', 'StudentAffairsAdmin', 'Leader']),
         { path: '/approvals', label: '审批工作台' },
       ),
       ...whenVisible(

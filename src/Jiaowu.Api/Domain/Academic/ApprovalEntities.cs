@@ -5,6 +5,7 @@ namespace Jiaowu.Api.Domain.Academic;
 // ═══════════════ 免修 ═══════════════
 public sealed class CourseExemption : EntityBase
 {
+    public string? ReviewerRoleSnapshot { get; set; }
     public Guid StudentId { get; set; }
     public Student? Student { get; set; }
     public Guid TeachingTaskId { get; set; }
@@ -20,6 +21,7 @@ public sealed class CourseExemption : EntityBase
 // ═══════════════ 缓考 ═══════════════
 public sealed class DeferredExam : EntityBase
 {
+    public string? ReviewerRoleSnapshot { get; set; }
     public Guid StudentId { get; set; }
     public Student? Student { get; set; }
     public Guid TeachingTaskId { get; set; }
@@ -74,6 +76,7 @@ public sealed class GradeAppeal : EntityBase
 // ═══════════════ 课程替代 ═══════════════
 public sealed class CourseSubstitution : EntityBase
 {
+    public string? ReviewerRoleSnapshot { get; set; }
     public Guid StudentId { get; set; }
     public Student? Student { get; set; }
     public Guid OriginalCourseId { get; set; }
@@ -91,6 +94,13 @@ public sealed class CourseSubstitution : EntityBase
     public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
     public DateTime? ReviewedAt { get; set; }
     public Guid? ReviewedByUserId { get; set; }
+}
+
+// Applies only to new requests. Existing requests retain their role snapshot.
+public sealed class ApprovalRouteSetting : EntityBase
+{
+    public required string Type { get; set; }
+    public required string ReviewerRole { get; set; }
 }
 
 // A formal, reusable replacement relationship.  Applications may only use an

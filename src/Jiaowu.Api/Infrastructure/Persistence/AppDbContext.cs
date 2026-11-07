@@ -14,6 +14,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<UserNavigationPreference> UserNavigationPreferences =>
         Set<UserNavigationPreference>();
     public DbSet<Campus> Campuses => Set<Campus>();
+    public DbSet<ApprovalRouteSetting> ApprovalRouteSettings => Set<ApprovalRouteSetting>();
     public DbSet<College> Colleges => Set<College>();
     public DbSet<Major> Majors => Set<Major>();
     public DbSet<AdministrativeClass> AdministrativeClasses => Set<AdministrativeClass>();
@@ -1599,6 +1600,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
         builder.Entity<CourseExemption>(entity =>
         {
+            entity.Property(x => x.ReviewerRoleSnapshot).HasMaxLength(32);
             entity.Property(x => x.Reason).HasMaxLength(500);
             entity.Property(x => x.ReviewComment).HasMaxLength(500);
             entity.HasIndex(x => new { x.Status, x.CreatedAt });
@@ -1610,6 +1612,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         });
         builder.Entity<DeferredExam>(entity =>
         {
+            entity.Property(x => x.ReviewerRoleSnapshot).HasMaxLength(32);
             entity.Property(x => x.Reason).HasMaxLength(500);
             entity.Property(x => x.ReviewComment).HasMaxLength(500);
             entity.HasIndex(x => new { x.Status, x.CreatedAt });
@@ -2154,6 +2157,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
         builder.Entity<CourseSubstitution>(entity =>
         {
+            entity.Property(x => x.ReviewerRoleSnapshot).HasMaxLength(32);
             entity.Property(x => x.Reason).HasMaxLength(500);
             entity.Property(x => x.ReviewComment).HasMaxLength(500);
             entity.HasIndex(x => new { x.Status, x.CreatedAt });
@@ -2166,6 +2170,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(x => x.SubstituteCourseId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.CourseEquivalencyRule).WithMany()
                 .HasForeignKey(x => x.CourseEquivalencyRuleId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<ApprovalRouteSetting>(entity =>
+        {
+            entity.Property(x => x.Type).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.ReviewerRole).HasMaxLength(32).IsRequired();
+            entity.HasIndex(x => x.Type).IsUnique();
         });
 
         builder.Entity<ClassroomEquipment>(entity =>

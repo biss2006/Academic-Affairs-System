@@ -291,6 +291,36 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.ToTable("AdministrativeClasses");
                 });
 
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ApprovalRouteSetting", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ReviewerRole")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Type")
+                        .IsUnique();
+
+                    b.ToTable("ApprovalRouteSettings");
+                });
+
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ArchiveEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2423,6 +2453,10 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Property<Guid?>("ReviewedByUserId")
                         .HasColumnType("char(36)");
 
+                    b.Property<string>("ReviewerRoleSnapshot")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
@@ -2845,6 +2879,10 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Property<Guid?>("ReviewedByUserId")
                         .HasColumnType("char(36)");
 
+                    b.Property<string>("ReviewerRoleSnapshot")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
@@ -3104,6 +3142,10 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.Property<Guid?>("ReviewedByUserId")
                         .HasColumnType("char(36)");
+
+                    b.Property<string>("ReviewerRoleSnapshot")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
 
                     b.Property<int>("Status")
                         .HasColumnType("int");

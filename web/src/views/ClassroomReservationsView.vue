@@ -3,6 +3,7 @@ import { getDisplayLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import http, { apiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
@@ -96,7 +97,8 @@ const auth = useAuthStore()
 const isCollegeAdmin = computed(() =>
   auth.user?.roles.includes('CollegeAdmin') ?? false,
 )
-const activeTab = ref<'mine' | 'review'>('mine')
+const route = useRoute()
+const activeTab = ref<'mine' | 'review'>(route.query.tab === 'review' && isCollegeAdmin.value ? 'review' : 'mine')
 const loading = ref(false)
 const submitting = ref(false)
 const availabilityLoading = ref(false)
@@ -430,7 +432,7 @@ function formatDateTime(value?: string) {
 
 onMounted(async () => {
   try {
-    await Promise.all([loadOptions(), loadMine()])
+    await Promise.all([loadOptions(), loadMine(), ...(activeTab.value === 'review' ? [loadReview()] : [])])
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   }

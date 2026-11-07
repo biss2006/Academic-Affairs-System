@@ -44,6 +44,7 @@ public sealed class DevelopmentSqliteMigrator(
         "20260726_26_attendance_check_in";
     private const string ApprovalTablesMigration =
         "20260725_24_approval_tables";
+    private const string ApprovalRouteSettingsMigration = "20261107_approval_route_settings";
     private const string AcademicWarningsMigration =
         "20260725_25_academic_warnings";
     private const string AcademicRiskDispositionWorkflowMigration =
@@ -950,6 +951,19 @@ public sealed class DevelopmentSqliteMigrator(
         if (!enrollmentColumns.Contains("WaitlistResolvedAt")) equivalencyStatements.Add(CourseEquivalencyRulesAndWaitlistAuditStatements[2]);
         if (!enrollmentColumns.Contains("WaitlistResolutionReason")) equivalencyStatements.Add(CourseEquivalencyRulesAndWaitlistAuditStatements[3]);
         await ApplyMigrationAsync(CourseEquivalencyRulesAndWaitlistAuditMigration, equivalencyStatements, cancellationToken);
+        var routeStatements = new List<string>
+        {
+            "CREATE TABLE IF NOT EXISTS \"ApprovalRouteSettings\" (\"Id\" TEXT NOT NULL PRIMARY KEY, \"Type\" TEXT NOT NULL, \"ReviewerRole\" TEXT NOT NULL, \"CreatedAt\" TEXT NOT NULL, \"UpdatedAt\" TEXT NOT NULL);",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ApprovalRouteSettings_Type\" ON \"ApprovalRouteSettings\" (\"Type\");"
+        };
+        foreach (var table in new[] { "CourseExemptions", "DeferredExams", "CourseSubstitutions" })
+        {
+            var columns = await db.Database.SqlQuery<string>($"SELECT name AS \"Value\" FROM pragma_table_info({table})")
+                .ToListAsync(cancellationToken);
+            if (!columns.Contains("ReviewerRoleSnapshot", StringComparer.OrdinalIgnoreCase))
+                routeStatements.Add($"ALTER TABLE \"{table}\" ADD COLUMN \"ReviewerRoleSnapshot\" TEXT NULL;");
+        }
+        await ApplyMigrationAsync(ApprovalRouteSettingsMigration, routeStatements, cancellationToken);
         var venueDisplayAnnouncementsExist = await db.Database
             .SqlQueryRaw<int>("SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'VenueDisplayAnnouncements'")
             .AnyAsync(value => value > 0, cancellationToken);
