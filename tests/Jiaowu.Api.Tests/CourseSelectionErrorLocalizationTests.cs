@@ -38,4 +38,19 @@ public sealed class CourseSelectionErrorLocalizationTests
         }
         finally { CultureInfo.CurrentUICulture = original; }
     }
+
+    [Fact]
+    public void DynamicEligibilityMessageUsesTheRequestLanguage()
+    {
+        var method = typeof(CourseSelectionsController).GetMethod("SelectionMessage", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var original = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            Assert.Equal("You have reached the limit of 3 courses.", method.Invoke(null, ["你已达到最多 3 门课程限制。", "You have reached the limit of 3 courses."]));
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("zh-CN");
+            Assert.Equal("你已达到最多 3 门课程限制。", method.Invoke(null, ["你已达到最多 3 门课程限制。", "You have reached the limit of 3 courses."]));
+        }
+        finally { CultureInfo.CurrentUICulture = original; }
+    }
 }
