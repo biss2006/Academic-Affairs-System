@@ -1,5 +1,5 @@
 export default {
-  approvalProgress: { title: 'Progress', submitted: 'Submitted', approved: 'Approved', rejected: 'Rejected', collegeApproved: 'College review approved', collegeRejected: 'College review rejected', finalApproved: 'Final review approved', finalRejected: 'Final review rejected' },
+  approvalProgress: { title: 'Progress', submitted: 'Submitted', approved: 'Approved', rejected: 'Rejected', cancelled: 'Withdrawn', counselorApproved: 'Counselor review approved', counselorRejected: 'Counselor review rejected', collegeApproved: 'College review approved', collegeRejected: 'College review rejected', finalApproved: 'Final review approved', finalRejected: 'Final review rejected', legacyReviewed: 'Most recent review', incomplete: 'Earlier review details are unavailable for this request.' },
   approvalCenterAdjustment: 'Class adjustment',
   approvalCenterClearance: 'Graduation clearance',
   approvalCenterCounselorStage: 'Counselor review',

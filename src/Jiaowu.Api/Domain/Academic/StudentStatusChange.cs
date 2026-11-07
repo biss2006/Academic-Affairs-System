@@ -18,6 +18,17 @@ public sealed class StudentStatusChange : EntityBase
     public DateTime? ApprovedAt { get; set; }
 }
 
+public sealed class StudentStatusChangeEvent : EntityBase
+{
+    public Guid StudentStatusChangeId { get; set; }
+    public StudentStatusChange? StudentStatusChange { get; set; }
+    public StudentStatusChangeState FromState { get; set; }
+    public StudentStatusChangeState ToState { get; set; }
+    public Guid ActorUserId { get; set; }
+    public DateTime OccurredAt { get; set; }
+    public string? Comment { get; set; }
+}
+
 public enum StudentStatusChangeType
 {
     Suspension = 1,

@@ -61,6 +61,7 @@ public sealed class ApprovalsController(
         var manager = current.IsInRole(SystemRoles.SuperAdmin) || current.IsInRole(SystemRoles.AcademicAdmin) || current.IsInRole(SystemRoles.CollegeAdmin);
         var userId = current.UserId;
         var steps = new List<ApprovalProgressStep>();
+        var historyIncomplete = false;
 
         switch (type)
         {
@@ -103,10 +104,52 @@ public sealed class ApprovalsController(
                     steps.Add(new(item.Status == GradeModificationStatus.Rejected ? "finalRejected" : "finalApproved", finalTime, item.ReviewComment));
                 break;
             }
+            case "StudentStatusChange":
+            {
+                var query = db.StudentStatusChanges.AsNoTracking().Where(x => x.Id == id);
+                if (manager || current.IsInRole(SystemRoles.Counselor))
+                {
+                    if (current.Scope == DataScope.College)
+                        query = query.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId);
+                    else if (current.Scope == DataScope.Class)
+                        query = query.Where(x => x.Student!.AdministrativeClass!.CounselorUserId == userId);
+                    else if (current.Scope != DataScope.All)
+                        query = query.Where(x => x.Student!.UserId == userId);
+                }
+                else query = query.Where(x => x.Student!.UserId == userId);
+                var item = await query.FirstOrDefaultAsync(ct);
+                if (item is null) return NotFound();
+                steps.Add(new("submitted", item.SubmittedAt, null));
+                var events = await db.StudentStatusChangeEvents.AsNoTracking()
+                    .Where(x => x.StudentStatusChangeId == id)
+                    .OrderBy(x => x.FromState).ThenBy(x => x.OccurredAt).ThenBy(x => x.Id).ToListAsync(ct);
+                var expected = StudentStatusChangeState.Submitted;
+                foreach (var entry in events)
+                {
+                    if (entry.FromState != expected) historyIncomplete = true;
+                    var kind = entry.ToState switch
+                    {
+                        StudentStatusChangeState.CounselorApproved => "counselorApproved",
+                        StudentStatusChangeState.CollegeApproved => "collegeApproved",
+                        StudentStatusChangeState.Approved => "finalApproved",
+                        StudentStatusChangeState.Cancelled => "cancelled",
+                        StudentStatusChangeState.Rejected when entry.FromState == StudentStatusChangeState.Submitted => "counselorRejected",
+                        StudentStatusChangeState.Rejected when entry.FromState == StudentStatusChangeState.CounselorApproved => "collegeRejected",
+                        StudentStatusChangeState.Rejected when entry.FromState == StudentStatusChangeState.CollegeApproved => "finalRejected",
+                        _ => "legacyReviewed"
+                    };
+                    steps.Add(new(kind, entry.OccurredAt, entry.Comment));
+                    expected = entry.ToState;
+                }
+                if (expected != item.State) historyIncomplete = true;
+                if (events.Count == 0 && item.ReviewedAt is { } lastReview && item.State != StudentStatusChangeState.Submitted)
+                    steps.Add(new(item.State == StudentStatusChangeState.Cancelled ? "cancelled" : "legacyReviewed", lastReview, item.ReviewComment));
+                break;
+            }
             default:
                 return NotFound();
         }
-        return Ok(new ApprovalProgressResponse(type, id, steps));
+        return Ok(new ApprovalProgressResponse(type, id, steps, historyIncomplete));
     }
 
     private static void AddSingleApprovalSteps(List<ApprovalProgressStep> steps, DateTime submittedAt, DateTime? reviewedAt, ApprovalStatus status, string? comment)
@@ -1086,7 +1129,7 @@ public sealed record ApprovalItem(Guid Id, string Type, string Label, string Tit
 public sealed record ApprovalPendingResult(IReadOnlyCollection<ApprovalItem> Items, int Total, int Page, int PageSize, IReadOnlyDictionary<string, int> Counts);
 public sealed record ApprovalRouteSettingRequest([Required] string ReviewerRole);
 public sealed record ApprovalProgressStep(string Kind, DateTime Time, string? Comment);
-public sealed record ApprovalProgressResponse(string Type, Guid Id, IReadOnlyList<ApprovalProgressStep> Steps);
+public sealed record ApprovalProgressResponse(string Type, Guid Id, IReadOnlyList<ApprovalProgressStep> Steps, bool HistoryIncomplete = false);
 
 internal static class ApprovalOrderingExtensions
 {

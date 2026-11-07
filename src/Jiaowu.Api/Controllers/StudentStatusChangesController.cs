@@ -148,6 +148,9 @@ public sealed class StudentStatusChangesController(
         if (!CanReviewCurrentStage(scope, change.State))
             return ConflictProblem("当前角色或审核阶段不允许执行该操作。");
 
+        var fromState = change.State;
+        var reviewedAt = DateTime.UtcNow;
+
         if (!request.Approved)
         {
             if (string.IsNullOrWhiteSpace(request.Comment))
@@ -171,13 +174,19 @@ public sealed class StudentStatusChangesController(
         {
             change.State = StudentStatusChangeState.Approved;
             change.Student!.Status = change.TargetStatus;
-            change.ApprovedAt = DateTime.UtcNow;
+            change.ApprovedAt = reviewedAt;
         }
         else return ConflictProblem("当前角色或审核阶段不允许执行该操作。");
 
         change.ReviewComment = request.Comment?.Trim();
-        change.ReviewedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(token);
+        change.ReviewedAt = reviewedAt;
+        db.StudentStatusChangeEvents.Add(new StudentStatusChangeEvent
+        {
+            StudentStatusChangeId = change.Id, FromState = fromState, ToState = change.State,
+            ActorUserId = scope.UserId, OccurredAt = reviewedAt, Comment = change.ReviewComment
+        });
+        try { await db.SaveChangesAsync(token); }
+        catch (DbUpdateConcurrencyException) { return ConflictProblem("申请状态已发生变化，请刷新后重试。"); }
         return NoContent();
     }
 
@@ -192,9 +201,16 @@ public sealed class StudentStatusChangesController(
         if (change.State != StudentStatusChangeState.Submitted)
             return ConflictProblem("只有尚未进入审核的申请可以撤回。");
 
+        var cancelledAt = DateTime.UtcNow;
         change.State = StudentStatusChangeState.Cancelled;
-        change.ReviewedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(token);
+        change.ReviewedAt = cancelledAt;
+        db.StudentStatusChangeEvents.Add(new StudentStatusChangeEvent
+        {
+            StudentStatusChangeId = change.Id, FromState = StudentStatusChangeState.Submitted,
+            ToState = StudentStatusChangeState.Cancelled, ActorUserId = userId, OccurredAt = cancelledAt
+        });
+        try { await db.SaveChangesAsync(token); }
+        catch (DbUpdateConcurrencyException) { return ConflictProblem("申请状态已发生变化，请刷新后重试。"); }
         return NoContent();
     }
 

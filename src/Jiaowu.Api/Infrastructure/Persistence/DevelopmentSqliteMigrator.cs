@@ -16,6 +16,7 @@ public sealed class DevelopmentSqliteMigrator(
     private const string ExamsMigration = "20260724_08_exams";
     private const string AttendanceMigration = "20260724_08b_attendance";
     private const string StudentStatusChangesMigration = "20260724_09_student_status_changes";
+    private const string StudentStatusChangeHistoryMigration = "20261107_student_status_change_history";
     private const string GraduationAuditsMigration = "20260724_10_graduation_audits";
     private const string DegreeAwardsMigration = "20260724_11_degree_awards";
     private const string GraduationClearanceMigration = "20260724_12_graduation_clearance";
@@ -218,6 +219,10 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             StudentStatusChangesMigration,
             StudentStatusChangesStatements,
+            cancellationToken);
+        await ApplyMigrationAsync(
+            StudentStatusChangeHistoryMigration,
+            StudentStatusChangeHistoryStatements,
             cancellationToken);
         await ApplyMigrationAsync(
             GraduationAuditsMigration,
@@ -1859,6 +1864,22 @@ public sealed class DevelopmentSqliteMigrator(
         );
         """,
         """CREATE INDEX IF NOT EXISTS "IX_StudentStatusChanges_StudentId_State" ON "StudentStatusChanges" ("StudentId", "State");"""
+    ];
+
+    private static readonly string[] StudentStatusChangeHistoryStatements =
+    [
+        """
+        CREATE TABLE IF NOT EXISTS "StudentStatusChangeEvents" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_StudentStatusChangeEvents" PRIMARY KEY,
+            "StudentStatusChangeId" TEXT NOT NULL, "FromState" INTEGER NOT NULL,
+            "ToState" INTEGER NOT NULL, "ActorUserId" TEXT NOT NULL,
+            "OccurredAt" TEXT NOT NULL, "Comment" TEXT NULL,
+            "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL,
+            CONSTRAINT "FK_StudentStatusChangeEvents_StudentStatusChanges_StudentStatusChangeId"
+              FOREIGN KEY ("StudentStatusChangeId") REFERENCES "StudentStatusChanges" ("Id") ON DELETE CASCADE
+        );
+        """,
+        """CREATE INDEX IF NOT EXISTS "IX_StudentStatusChangeEvents_StudentStatusChangeId_OccurredAt" ON "StudentStatusChangeEvents" ("StudentStatusChangeId", "OccurredAt");"""
     ];
 
     private static readonly string[] GraduationAuditsStatements =

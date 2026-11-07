@@ -206,6 +206,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<MessageDispatch> MessageDispatches => Set<MessageDispatch>();
     public DbSet<StudentStatusChange> StudentStatusChanges =>
         Set<StudentStatusChange>();
+    public DbSet<StudentStatusChangeEvent> StudentStatusChangeEvents =>
+        Set<StudentStatusChangeEvent>();
     public DbSet<GraduationAuditBatch> GraduationAuditBatches =>
         Set<GraduationAuditBatch>();
     public DbSet<GraduationAuditResult> GraduationAuditResults =>
@@ -1513,11 +1515,20 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         });
         builder.Entity<StudentStatusChange>(entity =>
         {
+            entity.Property(x => x.State).IsConcurrencyToken();
             entity.Property(x => x.Reason).HasMaxLength(1000);
             entity.Property(x => x.ReviewComment).HasMaxLength(500);
             entity.HasIndex(x => new { x.StudentId, x.State });
             entity.HasOne(x => x.Student).WithMany()
                 .HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<StudentStatusChangeEvent>(entity =>
+        {
+            entity.Property(x => x.Comment).HasMaxLength(500);
+            entity.HasIndex(x => new { x.StudentStatusChangeId, x.OccurredAt });
+            entity.HasOne(x => x.StudentStatusChange).WithMany()
+                .HasForeignKey(x => x.StudentStatusChangeId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<GraduationAuditBatch>(entity =>
         {

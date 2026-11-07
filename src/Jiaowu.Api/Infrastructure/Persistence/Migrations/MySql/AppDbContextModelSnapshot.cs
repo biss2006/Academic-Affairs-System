@@ -7002,6 +7002,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .HasColumnType("datetime(6)");
 
                     b.Property<int>("State")
+                        .IsConcurrencyToken()
                         .HasColumnType("int");
 
                     b.Property<Guid>("StudentId")
@@ -7024,6 +7025,44 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasIndex("StudentId", "State");
 
                     b.ToTable("StudentStatusChanges");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentStatusChangeEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("FromState")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("StudentStatusChangeId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("ToState")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentStatusChangeId", "OccurredAt");
+
+                    b.ToTable("StudentStatusChangeEvents");
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.Teacher", b =>
@@ -11088,6 +11127,17 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .IsRequired();
 
                     b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentStatusChangeEvent", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.StudentStatusChange", "StudentStatusChange")
+                        .WithMany()
+                        .HasForeignKey("StudentStatusChangeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("StudentStatusChange");
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.Teacher", b =>

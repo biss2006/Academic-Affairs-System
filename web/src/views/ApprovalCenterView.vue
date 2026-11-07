@@ -95,7 +95,8 @@ const workflowSaving = ref('')
 const progressDialog = ref(false)
 const progressSteps = ref<{ kind: string; time: string; comment?: string | null }[]>([])
 const progressType = ref('')
-const progressTypes = new Set(['CourseExemption', 'DeferredExam', 'CourseSubstitution', 'GradeModification'])
+const progressIncomplete = ref(false)
+const progressTypes = new Set(['CourseExemption', 'DeferredExam', 'CourseSubstitution', 'GradeModification', 'StudentStatusChange'])
 
 const enrolledCourses = ref<CourseOption[]>([])
 const gradeRecords = ref<any[]>([])
@@ -346,13 +347,15 @@ async function openProgress(type: string, id: string) {
     const { data } = await http.get(`/approvals/progress/${type}/${id}`)
     progressType.value = type
     progressSteps.value = data.steps
+    progressIncomplete.value = data.historyIncomplete ?? false
     progressDialog.value = true
   } catch (e) { ElMessage.error(apiErrorMessage(e)) }
 }
 
 function progressLabel(kind: string) {
   const labels: Record<string, string> = {
-    submitted: 'submitted', approved: 'approved', rejected: 'rejected',
+    submitted: 'submitted', approved: 'approved', rejected: 'rejected', cancelled: 'cancelled',
+    counselorApproved: 'counselorApproved', counselorRejected: 'counselorRejected', legacyReviewed: 'legacyReviewed',
     collegeApproved: 'collegeApproved', collegeRejected: 'collegeRejected',
     finalApproved: 'finalApproved', finalRejected: 'finalRejected',
   }
@@ -495,9 +498,11 @@ function courseScheduleText(course: CourseOption) {
   return course.hasPublishedSchedule ? t('approvalBatch.k15') : t('approvalBatch.k16')
 }
 
-onMounted(() => {
+onMounted(async () => {
   if (isManager.value && (route.query.tab === 'pending' || targetApprovalId.value)) tab.value = 'pending'
-  return load()
+  await load()
+  if (route.query.progressType === 'StudentStatusChange' && typeof route.query.progressId === 'string')
+    await openProgress('StudentStatusChange', route.query.progressId)
 })
 </script>
 
@@ -529,6 +534,7 @@ onMounted(() => {
     </el-dialog>
 
     <el-dialog v-model="progressDialog" :title="`${approvalLabel({ type: progressType })} · ${t('approvalProgress.title')}`" width="min(520px, 95vw)">
+      <el-alert v-if="progressIncomplete" :title="t('approvalProgress.incomplete')" type="info" :closable="false" show-icon />
       <ol class="approval-progress">
         <li v-for="(step, index) in progressSteps" :key="index">
           <strong>{{ progressLabel(step.kind) }}</strong>

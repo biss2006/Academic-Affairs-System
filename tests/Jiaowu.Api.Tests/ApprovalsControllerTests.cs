@@ -14,6 +14,107 @@ namespace Jiaowu.Api.Tests;
 public sealed class ApprovalsControllerTests
 {
     [Fact]
+    public async Task Student_status_cancellation_is_recorded_in_progress()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var change = new StudentStatusChange { StudentId = fixture.Student.Id, Reason = "撤回申请", State = StudentStatusChangeState.Submitted };
+        fixture.Db.StudentStatusChanges.Add(change);
+        await fixture.Db.SaveChangesAsync();
+        var controller = new StudentStatusChangesController(fixture.Db, new StudentDataScope(fixture.Student.UserId!.Value));
+        Assert.IsType<NoContentResult>(await controller.Cancel(change.Id, CancellationToken.None));
+        var response = await fixture.Controller.GetProgress("StudentStatusChange", change.Id, CancellationToken.None);
+        var progress = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(response.Result).Value);
+        Assert.False(progress.HistoryIncomplete);
+        Assert.Equal(new[] { "submitted", "cancelled" }, progress.Steps.Select(x => x.Kind));
+    }
+
+    [Fact]
+    public async Task Student_status_concurrent_review_does_not_persist_a_stale_event()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var change = new StudentStatusChange { StudentId = fixture.Student.Id, Reason = "并发测试", State = StudentStatusChangeState.Submitted };
+        fixture.Db.StudentStatusChanges.Add(change);
+        await fixture.Db.SaveChangesAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(fixture.Db.Database.GetDbConnection()).Options;
+        await using var other = new AppDbContext(options);
+        var stale = await other.StudentStatusChanges.SingleAsync(x => x.Id == change.Id);
+        change.State = StudentStatusChangeState.CounselorApproved;
+        await fixture.Db.SaveChangesAsync();
+        stale.State = StudentStatusChangeState.Rejected;
+        other.StudentStatusChangeEvents.Add(new StudentStatusChangeEvent
+        {
+            StudentStatusChangeId = change.Id, FromState = StudentStatusChangeState.Submitted,
+            ToState = StudentStatusChangeState.Rejected, ActorUserId = Guid.NewGuid(), OccurredAt = DateTime.UtcNow
+        });
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => other.SaveChangesAsync());
+        Assert.Equal(0, await fixture.Db.StudentStatusChangeEvents.CountAsync());
+    }
+
+    [Fact]
+    public async Task Sqlite_student_status_history_upgrade_is_repeatable()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        await fixture.Db.Database.ExecuteSqlRawAsync("DROP TABLE StudentStatusChangeEvents");
+        var migrator = new DevelopmentSqliteMigrator(fixture.Db, NullLogger<DevelopmentSqliteMigrator>.Instance);
+        await migrator.MigrateAsync();
+        await migrator.MigrateAsync();
+        Assert.Equal(0, await fixture.Db.StudentStatusChangeEvents.CountAsync());
+        Assert.NotNull(await fixture.Db.Students.FindAsync(fixture.Student.Id));
+    }
+
+    [Fact]
+    public async Task Student_status_progress_records_each_review_atomically()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var counselorId = Guid.NewGuid();
+        fixture.Db.Users.Add(new ApplicationUser { Id = counselorId, UserName = "history-counselor", DisplayName = "辅导员" });
+        var studentClass = await fixture.Db.AdministrativeClasses.FindAsync(fixture.Student.AdministrativeClassId);
+        studentClass!.CounselorUserId = counselorId;
+        var change = new StudentStatusChange
+        {
+            StudentId = fixture.Student.Id, Type = StudentStatusChangeType.Suspension,
+            OriginalStatus = StudentStatus.Active, TargetStatus = StudentStatus.Suspended,
+            Reason = "需要休学", State = StudentStatusChangeState.Submitted
+        };
+        fixture.Db.StudentStatusChanges.Add(change);
+        await fixture.Db.SaveChangesAsync();
+
+        var counselor = new StudentStatusChangesController(fixture.Db, new CounselorDataScope(counselorId));
+        var college = new StudentStatusChangesController(fixture.Db, new CollegeDataScope(fixture.CurrentCourse.CollegeId));
+        var academic = new StudentStatusChangesController(fixture.Db, new ManagerDataScope());
+        Assert.IsType<NoContentResult>(await counselor.Review(change.Id, new StudentStatusReviewRequest(true, "辅导员意见"), CancellationToken.None));
+        Assert.IsType<NoContentResult>(await college.Review(change.Id, new StudentStatusReviewRequest(true, "学院意见"), CancellationToken.None));
+        Assert.IsType<NoContentResult>(await academic.Review(change.Id, new StudentStatusReviewRequest(true, "校级意见"), CancellationToken.None));
+        Assert.Equal(StudentStatus.Suspended, fixture.Student.Status);
+        var response = await fixture.Controller.GetProgress("StudentStatusChange", change.Id, CancellationToken.None);
+        var progress = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(response.Result).Value);
+        Assert.False(progress.HistoryIncomplete);
+        Assert.Equal(new[] { "submitted", "counselorApproved", "collegeApproved", "finalApproved" }, progress.Steps.Select(x => x.Kind));
+        Assert.Equal(new[] { "辅导员意见", "学院意见", "校级意见" }, progress.Steps.Skip(1).Select(x => x.Comment));
+        Assert.Equal(3, await fixture.Db.StudentStatusChangeEvents.CountAsync());
+        var outsider = new ApprovalsController(fixture.Db, new CounselorDataScope(Guid.NewGuid()));
+        Assert.IsType<NotFoundResult>((await outsider.GetProgress("StudentStatusChange", change.Id, CancellationToken.None)).Result);
+    }
+
+    [Fact]
+    public async Task Legacy_student_status_progress_discloses_missing_history()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var change = new StudentStatusChange
+        {
+            StudentId = fixture.Student.Id, Reason = "历史申请", State = StudentStatusChangeState.CollegeApproved,
+            SubmittedAt = DateTime.UtcNow.AddDays(-2), ReviewedAt = DateTime.UtcNow.AddDays(-1), ReviewComment = "最近一次意见"
+        };
+        fixture.Db.StudentStatusChanges.Add(change);
+        await fixture.Db.SaveChangesAsync();
+        var response = await fixture.Controller.GetProgress("StudentStatusChange", change.Id, CancellationToken.None);
+        var progress = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(response.Result).Value);
+        Assert.True(progress.HistoryIncomplete);
+        Assert.Equal(new[] { "submitted", "legacyReviewed" }, progress.Steps.Select(x => x.Kind));
+        Assert.Equal("最近一次意见", progress.Steps[1].Comment);
+    }
+
+    [Fact]
     public async Task Grade_change_progress_keeps_college_and_final_decisions_distinct()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();
