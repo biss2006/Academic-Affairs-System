@@ -1,0 +1,53 @@
+import { expect, test } from '@playwright/test'
+
+const cases: { type: string; stage: string | null; secondaryId?: string; endpoint: string; body: Record<string, unknown>; reject?: boolean }[] = [
+  { type: 'AttendanceAppeal', stage: null, secondaryId: 'sheet-1', endpoint: '/api/attendance/appeals/sheet-1/item-1/review', body: { approve: true, comment: null } },
+  { type: 'StudentStatusChange', stage: 'final', endpoint: '/api/student-status-changes/item-1/review', body: { approved: true, comment: null } },
+  { type: 'TeacherCourseApplication', stage: null, endpoint: '/api/teacher-course-applications/item-1/review', body: { status: 'Approved', reviewComment: null } },
+  { type: 'ClassroomReservation', stage: null, endpoint: '/api/classroom-reservations/item-1/approve', body: { comment: null } },
+  { type: 'CampusRegistration', stage: null, endpoint: '/api/campus-registrations/applications/item-1/review', body: { approved: true, comment: null } },
+  { type: 'DormitoryApplication', stage: 'counselor', endpoint: '/api/dormitory-services/applications/item-1/counselor-review', body: { approved: true, comment: null } },
+  { type: 'AttendanceAppeal', stage: null, secondaryId: 'sheet-1', endpoint: '/api/attendance/appeals/sheet-1/item-1/review', body: { approve: false, comment: '理由不充分' }, reject: true },
+  { type: 'TeacherCourseApplication', stage: null, endpoint: '/api/teacher-course-applications/item-1/review', body: { status: 'Rejected', reviewComment: '理由不充分' }, reject: true },
+]
+
+for (const scenario of cases) test(`${scenario.type} can be ${scenario.reject ? 'rejected' : 'approved'} from the approval center`, async ({ page }) => {
+  const pageErrors: string[] = []
+  page.on('pageerror', error => pageErrors.push(error.message))
+  const user = { id: 'reviewer', userName: 'reviewer', displayName: '审核员', roles: ['AcademicAdmin'], permissions: [], effectiveDataScope: 'All' }
+  await page.addInitScript((savedUser) => {
+    localStorage.setItem('jiaowu_token', 'test-token')
+    localStorage.setItem('jiaowu_user', JSON.stringify(savedUser))
+    localStorage.setItem('jiaowu_access_expires_at', '2099-01-01T00:00:00Z')
+    localStorage.setItem('jiaowu_session_expires_at', '2099-01-01T00:00:00Z')
+  }, user)
+  let reviewed = false
+  await page.route(url => url.pathname.startsWith('/api/'), async route => {
+    const url = new URL(route.request().url())
+    if (url.pathname === '/api/approvals/pending') {
+      const items = reviewed ? [] : [{ id: 'item-1', secondaryId: scenario.secondaryId, type: scenario.type, stage: scenario.stage, label: '申请', title: '学生 — 《课程》', desc: '申请事由', time: '2026-11-01T00:00:00Z', college: '学院' }]
+      return route.fulfill({ json: { items, total: items.length, page: 1, pageSize: 20, counts: reviewed ? {} : { [scenario.type]: 1 } } })
+    }
+    if (url.pathname === scenario.endpoint) {
+      expect(route.request().method()).toBe('POST')
+      expect(route.request().postDataJSON()).toEqual(scenario.body)
+      reviewed = true
+      return route.fulfill({ status: 204 })
+    }
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: user })
+    if (url.pathname === '/api/plugins/runtime') return route.fulfill({ json: [] })
+    return route.fulfill({ json: {} })
+  })
+  await page.goto('/approvals')
+  const card = page.locator('.appr-card').filter({ hasText: '申请事由' })
+  await expect(card).toBeVisible()
+  if (scenario.reject) {
+    await card.getByRole('button', { name: '驳回' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.locator('textarea').fill('理由不充分')
+    await dialog.getByRole('button', { name: '确认驳回' }).click()
+  } else await card.getByRole('button', { name: '通过' }).click()
+  await expect(card).toHaveCount(0)
+  expect(reviewed).toBe(true)
+  expect(pageErrors).toEqual([])
+})
