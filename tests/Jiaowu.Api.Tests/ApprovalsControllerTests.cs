@@ -672,8 +672,20 @@ public sealed class ApprovalsControllerTests
         var scope = new CollegeDataScope(fixture.CurrentCourse.CollegeId);
         var authorized = new StudentStatusChangesController(fixture.Db, scope);
         Assert.IsType<CreatedResult>(await authorized.ReportStudentDischarge(fixture.Student.Id,
-            new StudentDischargeReportRequest(today, "代为登记"), CancellationToken.None));
-        Assert.Equal(scope.Current.UserId, (await fixture.Db.StudentMilitaryDischargeReports.SingleAsync()).ReportedByUserId);
+            new StudentDischargeReportRequest(today.AddDays(-1), "代为登记"), CancellationToken.None));
+        Assert.IsType<CreatedResult>(await authorized.ReportStudentDischarge(fixture.Student.Id,
+            new StudentDischargeReportRequest(today, "更正登记"), CancellationToken.None));
+        Assert.All(await fixture.Db.StudentMilitaryDischargeReports.ToListAsync(), report => Assert.Equal(scope.Current.UserId, report.ReportedByUserId));
+        var deadlines = Assert.IsType<OkObjectResult>(await authorized.GetDischargeDeadlines(CancellationToken.None));
+        using var deadlineJson = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(deadlines.Value,
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
+        Assert.Equal(1, deadlineJson.RootElement.GetArrayLength());
+        Assert.Equal(fixture.Student.Id, deadlineJson.RootElement[0].GetProperty("studentId").GetGuid());
+        Assert.Equal(today.ToString("yyyy-MM-dd"), deadlineJson.RootElement[0].GetProperty("dischargeDate").GetString());
+        var otherDeadlines = Assert.IsType<OkObjectResult>(await outsider.GetDischargeDeadlines(CancellationToken.None));
+        using var otherJson = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(otherDeadlines.Value,
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
+        Assert.Equal(0, otherJson.RootElement.GetArrayLength());
     }
 
     [Fact]

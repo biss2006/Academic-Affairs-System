@@ -34,6 +34,7 @@ const correctionForm = reactive({ targetStatus: '', targetClassId: '', reason: '
 const dischargeDialog = ref(false)
 const dischargeForProxy = ref(false)
 const dischargeReports = ref<any[]>([])
+const dischargeDeadlines = ref<any[]>([])
 const dischargeForm = reactive({ dischargeDate: '', notes: '' })
 const loading = ref(false)
 const applyDialog = ref(false)
@@ -133,6 +134,7 @@ async function load(resetPage = false) {
     actionableTotal.value = changeResponse.data.actionableTotal
     finishedTotal.value = changeResponse.data.finishedTotal
     if (optionResponse) options.value = optionResponse.data
+    if (canApplyForStudent.value) await loadDischargeDeadlines()
     if (changes.value.length === 0 && page.value > 1) {
       page.value--
       await load()
@@ -142,6 +144,10 @@ async function load(resetPage = false) {
   } finally {
     loading.value = false
   }
+}
+async function loadDischargeDeadlines() {
+  try { dischargeDeadlines.value = (await http.get('/student-status-changes/discharge-deadlines')).data }
+  catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
 function openApply(proxy = false) {
   proxyApply.value = proxy
@@ -189,6 +195,11 @@ async function openDischargeReport(forProxy: boolean) {
     dischargeDialog.value = true
   } catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
+async function manageDischargeDeadline(row: any) {
+  proxyStudentId.value = row.studentId
+  await selectProxyStudent(row.studentId)
+  if (proxyOptions.value?.requiresDischargeDate) await openDischargeReport(true)
+}
 async function submitDischargeReport() {
   if (!dischargeForm.dischargeDate) { ElMessage.warning(t('statusChangeImpact.dischargeDateRequired')); return }
   const path = dischargeForProxy.value ? `/student-status-changes/students/${proxyStudentId.value}/discharge-reports` : '/student-status-changes/discharge-reports'
@@ -196,7 +207,10 @@ async function submitDischargeReport() {
     await http.post(path, dischargeForm)
     dischargeDialog.value = false
     ElMessage.success(t('statusChangeImpact.dischargeRecorded'))
-    if (dischargeForProxy.value) await selectProxyStudent(proxyStudentId.value)
+    if (dischargeForProxy.value) {
+      await selectProxyStudent(proxyStudentId.value)
+      await loadDischargeDeadlines()
+    }
     else await load()
   } catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
@@ -379,6 +393,20 @@ onMounted(async () => {
 
     <section v-if="!isStudent" class="status-review-summary">
       <div><span>{{ t('statusChanges.actionable') }}</span><b>{{ actionableTotal }}</b><small>{{ t('statusChanges.itemUnit') }}</small></div><div><span>{{ t('statusChanges.total') }}</span><b>{{ total }}</b><small>{{ t('statusChanges.itemUnit') }}</small></div><div><span>{{ t('statusChanges.finished') }}</span><b>{{ finishedTotal }}</b><small>{{ t('statusChanges.itemUnit') }}</small></div><p>{{ t('statusChanges.securityNote') }}</p>
+    </section>
+
+    <section v-if="canApplyForStudent && dischargeDeadlines.length" class="status-folio-list">
+      <article>
+        <h3>{{ t('statusChangeImpact.deadlinesTitle') }}</h3>
+        <p>{{ t('statusChangeImpact.deadlinesHint') }}</p>
+        <el-table :data="dischargeDeadlines" max-height="360">
+          <el-table-column :label="t('statusChangeImpact.proxyStudent')"><template #default="scope">{{ scope.row.studentNumber }} · {{ scope.row.studentName }} · {{ scope.row.className }}</template></el-table-column>
+          <el-table-column prop="dischargeDate" :label="t('statusChangeImpact.dischargeDate')" />
+          <el-table-column prop="retainedUntil" :label="t('statusChangeImpact.referenceDate')" />
+          <el-table-column :label="t('statusChangeImpact.deadlineState')"><template #default="scope"><el-tag :type="scope.row.daysRemaining <= 90 ? 'warning' : 'info'">{{ t(scope.row.daysRemaining <= 90 ? 'statusChangeImpact.deadlineReview' : 'statusChangeImpact.deadlineTracked') }}</el-tag></template></el-table-column>
+          <el-table-column><template #default="scope"><el-button link @click="manageDischargeDeadline(scope.row)">{{ t('statusChangeImpact.dischargeReport') }}</el-button></template></el-table-column>
+        </el-table>
+      </article>
     </section>
 
     <section class="status-folio-list" v-loading="loading">
