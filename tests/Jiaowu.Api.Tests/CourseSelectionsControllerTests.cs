@@ -15,6 +15,33 @@ namespace Jiaowu.Api.Tests;
 public sealed class CourseSelectionsControllerTests
 {
     [Fact]
+    public async Task Suspension_releases_seat_and_promotes_waitlisted_student_in_same_transaction()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var data = await SeedFullOfferingAsync(db);
+        var waiter = new CourseSelectionsController(db, new StudentDataScope(data.FirstWaiterUserId));
+        Assert.IsType<AcceptedResult>(await waiter.JoinWaitlist(new StudentEnrollmentRequest(data.OfferingId), CancellationToken.None));
+        var termId = await db.CourseSelectionRounds.Where(x => x.Id == data.RoundId).Select(x => x.AcademicTermId).SingleAsync();
+        var student = await db.Students.FindAsync(data.EnrolledStudentId);
+        var change = new StudentStatusChange { StudentId = student!.Id, Type = StudentStatusChangeType.Suspension,
+            OriginalStatus = StudentStatus.Active, TargetStatus = StudentStatus.Suspended,
+            Reason = "申请休学", State = StudentStatusChangeState.CollegeApproved,
+            AffectedTermId = termId, OriginalClassId = student.AdministrativeClassId };
+        db.StudentStatusChanges.Add(change);
+        await db.SaveChangesAsync();
+        var statusController = new StudentStatusChangesController(db, new AdminDataScope());
+        Assert.IsType<NoContentResult>(await statusController.Review(change.Id, new StudentStatusReviewRequest(true, null), CancellationToken.None));
+        Assert.Equal(CourseEnrollmentStatus.Withdrawn, (await db.CourseEnrollments.FindAsync(data.EnrollmentId))!.Status);
+        Assert.Equal(CourseEnrollmentStatus.Enrolled, await db.CourseEnrollments.Where(x =>
+            x.CourseSelectionOfferingId == data.OfferingId && x.StudentId == data.FirstWaiterStudentId)
+            .Select(x => x.Status).SingleAsync());
+    }
+
+    [Fact]
     public async Task Force_enrollment_without_failed_history_is_normal_not_retake()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");

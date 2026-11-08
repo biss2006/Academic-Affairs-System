@@ -2266,7 +2266,7 @@ public sealed class CourseSelectionsController(
         return new(isRetake, null);
     }
 
-    private async Task<CourseEnrollment?> PromoteNextWaitlistedAsync(
+    internal async Task<CourseEnrollment?> PromoteNextWaitlistedAsync(
         CourseSelectionOffering offering,
         CancellationToken cancellationToken)
     {

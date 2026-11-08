@@ -116,7 +116,7 @@ async function submitApply() {
     ElMessage.warning(t('statusChanges.messages.invalidApplication'))
     return
   }
-  if (['Suspension', 'Withdrawal', 'Enlistment'].includes(applyForm.type) && !applyForm.affectedTermId) {
+  if (!applyForm.affectedTermId) {
     ElMessage.warning(t('statusChangeImpact.affectedTermRequired'))
     return
   }
@@ -133,7 +133,7 @@ async function submitApply() {
     return
   }
   try {
-    await http.post('/student-status-changes', { ...applyForm, affectedTermId: ['Suspension', 'Withdrawal', 'Enlistment'].includes(applyForm.type) ? applyForm.affectedTermId : null, targetClassId: applyForm.type === 'Resumption' ? applyForm.targetClassId : null, serviceStartDate: applyForm.type === 'Enlistment' ? applyForm.serviceStartDate : null, dischargeDate: applyForm.type === 'Resumption' && applyForm.dischargeDate ? applyForm.dischargeDate : null })
+    await http.post('/student-status-changes', { ...applyForm, affectedTermId: applyForm.affectedTermId, targetClassId: applyForm.type === 'Resumption' ? applyForm.targetClassId : null, serviceStartDate: applyForm.type === 'Enlistment' ? applyForm.serviceStartDate : null, dischargeDate: applyForm.type === 'Resumption' && applyForm.dischargeDate ? applyForm.dischargeDate : null })
     applyDialog.value = false
     ElMessage.success(t('statusChanges.messages.submitted'))
     await load(true)
@@ -251,7 +251,7 @@ onMounted(async () => {
         <div class="folio-reason">
           <span>{{ t('statusChanges.reason') }}</span>
           <p>{{ change.reason }}</p>
-          <p v-if="change.affectedTermName">{{ t('statusChangeImpact.affectedTerm') }}: {{ change.affectedTermName }}</p>
+          <p v-if="change.affectedTermName">{{ t(change.type === 'Resumption' ? 'statusChangeImpact.resumptionTerm' : 'statusChangeImpact.affectedTerm') }}: {{ change.affectedTermName }}</p>
           <p v-if="change.targetClassName">{{ t('statusChangeImpact.targetClass') }}: {{ change.originalClassName }} → {{ change.targetClassName }}</p>
           <p v-if="change.serviceStartDate">{{ t('statusChangeImpact.serviceDate') }}: {{ change.serviceStartDate }}</p>
           <p v-if="change.dischargeDate">{{ t('statusChangeImpact.dischargeDate') }}: {{ change.dischargeDate }}</p>
@@ -300,11 +300,11 @@ onMounted(async () => {
         </el-form-item>
         <el-form-item :label="t('statusChanges.reason')"><el-input v-model="applyForm.reason" type="textarea" :rows="6" maxlength="1000" show-word-limit :placeholder="t('statusChanges.reasonPlaceholder')" />
         </el-form-item>
-        <el-form-item v-if="['Suspension', 'Withdrawal', 'Enlistment'].includes(applyForm.type)" :label="t('statusChangeImpact.affectedTerm')">
+        <el-form-item :label="t(applyForm.type === 'Resumption' ? 'statusChangeImpact.resumptionTerm' : 'statusChangeImpact.affectedTerm')">
           <el-select v-model="applyForm.affectedTermId" :placeholder="t('statusChangeImpact.affectedTermRequired')" style="width: 100%">
             <el-option v-for="term in terms" :key="term.id" :label="term.name" :value="term.id" />
           </el-select>
-          <small>{{ t('statusChangeImpact.affectedTermHint') }}</small>
+          <small>{{ t(applyForm.type === 'Resumption' ? 'statusChangeImpact.resumptionTermHint' : 'statusChangeImpact.affectedTermHint') }}</small>
         </el-form-item>
         <el-form-item v-if="applyForm.type === 'Resumption'" :label="t('statusChangeImpact.targetClass')">
           <el-select v-model="applyForm.targetClassId" filterable :placeholder="t('statusChangeImpact.targetClassRequired')" style="width: 100%">

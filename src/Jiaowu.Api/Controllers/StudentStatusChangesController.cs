@@ -159,12 +159,12 @@ public sealed class StudentStatusChangesController(
                     request.DischargeDate < lastEnlistment.ServiceStartDate))
                 return ValidationProblem("退役复学须填写不晚于今天且不早于入伍日期的退役日期。");
         }
-        if (request.Type is StudentStatusChangeType.Suspension or StudentStatusChangeType.Withdrawal or StudentStatusChangeType.Enlistment)
+        if (request.Type is StudentStatusChangeType.Suspension or StudentStatusChangeType.Withdrawal or StudentStatusChangeType.Enlistment or StudentStatusChangeType.Resumption)
         {
             var term = await db.AcademicTerms.AsNoTracking().FirstOrDefaultAsync(
                 x => x.Id == request.AffectedTermId, token);
             if (term is null)
-                return ValidationProblem("休学或退学申请必须选择有效的受影响学期。");
+                return ValidationProblem("申请必须选择有效的生效学期。");
             if (term.StartDate > DateOnly.FromDateTime(DateTime.UtcNow))
                 return ValidationProblem("异动当前在批准后立即生效，不能选择尚未开始的学期。");
         }
@@ -223,6 +223,7 @@ public sealed class StudentStatusChangesController(
 
         var fromState = change.State;
         var reviewedAt = DateTime.UtcNow;
+        var releasedOfferingIds = new HashSet<Guid>();
 
         if (!request.Approved)
         {
@@ -256,6 +257,35 @@ public sealed class StudentStatusChangesController(
                 var targetClass = await db.AdministrativeClasses.FirstOrDefaultAsync(x => x.Id == change.TargetClassId &&
                     x.IsEnabled && x.MajorId == originalMajor, token);
                 if (targetClass is null) return ConflictProblem("复学目标班级已不可用或不属于原专业。");
+                if (!change.AffectedTermId.HasValue)
+                    return ConflictProblem("复学申请缺少生效学期，请驳回后重新提交。");
+                var resumptionTerm = await db.AcademicTerms.AsNoTracking().SingleAsync(x => x.Id == change.AffectedTermId, token);
+                if (resumptionTerm.StartDate > DateOnly.FromDateTime(DateTime.UtcNow))
+                    return ConflictProblem("复学批准后立即生效，不能选择尚未开始的学期。");
+                var previousLeave = await db.StudentStatusChanges.AsNoTracking()
+                    .Where(x => x.StudentId == change.StudentId && x.State == StudentStatusChangeState.Approved &&
+                        (x.Type == StudentStatusChangeType.Suspension || x.Type == StudentStatusChangeType.Enlistment) && x.AffectedTermId != null)
+                    .OrderByDescending(x => x.ApprovedAt).Select(x => new { x.AffectedTerm!.StartDate })
+                    .FirstOrDefaultAsync(token);
+                if (previousLeave is null && targetClass.Id != change.Student.AdministrativeClassId)
+                    return ConflictProblem("缺少带起始学期的休学或入伍记录，无法安全调整复学班级，请先核实历史学籍。");
+                if (previousLeave != null)
+                {
+                    if (resumptionTerm.StartDate < previousLeave.StartDate)
+                        return ConflictProblem("复学生效学期不能早于休学或入伍起始学期。");
+                    var missedTaskIds = await db.TeachingTasks.AsNoTracking()
+                        .Where(x => x.AcademicTerm!.StartDate >= previousLeave.StartDate &&
+                            x.AcademicTerm.StartDate < resumptionTerm.StartDate &&
+                            x.Classes.Any(c => c.AdministrativeClassId == targetClass.Id) &&
+                            !db.GradeRecords.Any(g => g.StudentId == change.StudentId && g.GradeSheet!.TeachingTaskId == x.Id) &&
+                            !db.StudentStatusChangeCourseEffects.Any(e => e.StudentId == change.StudentId && e.TeachingTaskId == x.Id))
+                        .Select(x => x.Id).ToListAsync(token);
+                    foreach (var taskId in missedTaskIds)
+                        db.StudentStatusChangeCourseEffects.Add(new StudentStatusChangeCourseEffect
+                        {
+                            StudentStatusChangeId = change.Id, StudentId = change.StudentId, TeachingTaskId = taskId
+                        });
+                }
                 change.Student.AdministrativeClassId = targetClass.Id;
             }
             if (change.Type is StudentStatusChangeType.Suspension or StudentStatusChangeType.Withdrawal or StudentStatusChangeType.Enlistment)
@@ -297,6 +327,7 @@ public sealed class StudentStatusChangesController(
                     }
                     else
                     {
+                        releasedOfferingIds.Add(enrollment.CourseSelectionOfferingId);
                         enrollment.Status = CourseEnrollmentStatus.Withdrawn;
                         enrollment.WithdrawnAt = reviewedAt;
                     }
@@ -317,6 +348,17 @@ public sealed class StudentStatusChangesController(
         });
         try { await db.SaveChangesAsync(token); }
         catch (DbUpdateConcurrencyException) { return ConflictProblem("申请状态已发生变化，请刷新后重试。"); }
+        if (releasedOfferingIds.Count > 0)
+        {
+            var offerings = await db.CourseSelectionOfferings
+                .Include(x => x.CourseSelectionRound).ThenInclude(x => x!.EligibleGrades)
+                .Include(x => x.TeachingTask).ThenInclude(x => x!.Course)
+                .Where(x => releasedOfferingIds.Contains(x.Id)).ToListAsync(token);
+            var selections = new CourseSelectionsController(db, currentUserDataScope);
+            foreach (var offering in offerings)
+                await selections.PromoteNextWaitlistedAsync(offering, token);
+            await db.SaveChangesAsync(token);
+        }
         return NoContent();
     }
 

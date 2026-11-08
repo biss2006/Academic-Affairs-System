@@ -451,7 +451,8 @@ public sealed class ApprovalsControllerTests
         Assert.Equal(StudentStatus.Retained, (await fixture.Db.Students.FindAsync(fixture.Student.Id))!.Status);
         var resumption = new StudentStatusChange { StudentId = fixture.Student.Id, Type = StudentStatusChangeType.Resumption,
             OriginalStatus = StudentStatus.Retained, TargetStatus = StudentStatus.Active, Reason = "退役后申请复学",
-            State = StudentStatusChangeState.CollegeApproved, OriginalClassId = fixture.Student.AdministrativeClassId, TargetClassId = targetClass.Id };
+            State = StudentStatusChangeState.CollegeApproved, OriginalClassId = fixture.Student.AdministrativeClassId, TargetClassId = targetClass.Id,
+            AffectedTermId = fixture.CurrentTerm.Id };
         fixture.Db.Add(resumption);
         await fixture.Db.SaveChangesAsync();
         Assert.IsType<NoContentResult>(await manager.Review(resumption.Id, new StudentStatusReviewRequest(true, null), CancellationToken.None));
@@ -472,7 +473,7 @@ public sealed class ApprovalsControllerTests
         await fixture.Db.SaveChangesAsync();
         var controller = new StudentStatusChangesController(fixture.Db, new StudentDataScope(fixture.Student.UserId!.Value));
         var result = await controller.Create(new StudentStatusChangeRequest(StudentStatusChangeType.Resumption,
-            "休学期满申请办理复学", TargetClassId: otherClass.Id), CancellationToken.None);
+            "休学期满申请办理复学", fixture.CurrentTerm.Id, TargetClassId: otherClass.Id), CancellationToken.None);
         Assert.IsAssignableFrom<ProblemDetails>(Assert.IsType<ObjectResult>(result).Value);
         Assert.Empty(await fixture.Db.StudentStatusChanges.ToListAsync());
     }
@@ -489,6 +490,32 @@ public sealed class ApprovalsControllerTests
             "应征入伍申请保留学籍", fixture.CurrentTerm.Id, ServiceStartDate: new DateOnly(2026, 9, 10)), CancellationToken.None);
         Assert.IsType<CreatedResult>(valid);
         Assert.Equal(new DateOnly(2026, 9, 10), (await fixture.Db.StudentStatusChanges.SingleAsync()).ServiceStartDate);
+    }
+
+    [Fact]
+    public async Task Resumption_does_not_add_missed_target_class_tasks_from_leave_period()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        fixture.Student.Status = StudentStatus.Suspended;
+        var previousTerm = new AcademicTerm { Code = "2025-2", Name = "上学期", AcademicYear = "2025-2026",
+            Season = TermSeason.Spring, StartDate = new DateOnly(2026, 2, 20), EndDate = new DateOnly(2026, 7, 1) };
+        var targetClass = new AdministrativeClass { Code = "CS2027-X", Name = "复学班", Grade = 2027,
+            MajorId = (await fixture.Db.AdministrativeClasses.FindAsync(fixture.Student.AdministrativeClassId))!.MajorId };
+        var missedTask = new TeachingTask { TaskNumber = "PAST-1", Name = "休学期间课程", CourseId = fixture.CurrentCourse.Id,
+            AcademicTermId = previousTerm.Id, Capacity = 30,
+            Classes = [new TeachingTaskClass { AdministrativeClassId = targetClass.Id }] };
+        var leave = new StudentStatusChange { StudentId = fixture.Student.Id, Type = StudentStatusChangeType.Suspension,
+            OriginalStatus = StudentStatus.Active, TargetStatus = StudentStatus.Suspended, Reason = "休学", State = StudentStatusChangeState.Approved,
+            AffectedTermId = previousTerm.Id, ApprovedAt = DateTime.UtcNow.AddMonths(-3) };
+        var resume = new StudentStatusChange { StudentId = fixture.Student.Id, Type = StudentStatusChangeType.Resumption,
+            OriginalStatus = StudentStatus.Suspended, TargetStatus = StudentStatus.Active, Reason = "复学", State = StudentStatusChangeState.CollegeApproved,
+            AffectedTermId = fixture.CurrentTerm.Id, OriginalClassId = fixture.Student.AdministrativeClassId, TargetClassId = targetClass.Id };
+        fixture.Db.AddRange(previousTerm, targetClass, missedTask, leave, resume);
+        await fixture.Db.SaveChangesAsync();
+        var controller = new StudentStatusChangesController(fixture.Db, new ManagerDataScope());
+        Assert.IsType<NoContentResult>(await controller.Review(resume.Id, new StudentStatusReviewRequest(true, null), CancellationToken.None));
+        Assert.Contains(await fixture.Db.StudentStatusChangeCourseEffects.ToListAsync(), x => x.TeachingTaskId == missedTask.Id);
+        Assert.Empty(await Jiaowu.Api.Infrastructure.Teaching.TeachingTaskRosterQuery.ForTask(fixture.Db, missedTask.Id).ToListAsync());
     }
 
     [Fact]
