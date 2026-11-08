@@ -67,7 +67,10 @@ public sealed class ApprovalsController(
         {
             case "CourseExemption":
             {
-                var query = manager ? Scoped<CourseExemption>(x => x.Id == id) : db.CourseExemptions.AsNoTracking().Where(x => x.Id == id && x.Student!.UserId == userId);
+                var restrictedCollegeId = current.RestrictedCollegeId;
+                var allColleges = manager && current.Scope == DataScope.All;
+                var query = db.CourseExemptions.AsNoTracking().Where(x => x.Id == id &&
+                    (x.Student!.UserId == userId || (manager && (allColleges || x.TeachingTask!.Course!.CollegeId == restrictedCollegeId))));
                 var item = await query.FirstOrDefaultAsync(ct);
                 if (item is null) return NotFound();
                 AddSingleApprovalSteps(steps, item.SubmittedAt, item.ReviewedAt, item.Status, item.ReviewComment);
@@ -75,7 +78,10 @@ public sealed class ApprovalsController(
             }
             case "DeferredExam":
             {
-                var query = manager ? Scoped<DeferredExam>(x => x.Id == id) : db.DeferredExams.AsNoTracking().Where(x => x.Id == id && x.Student!.UserId == userId);
+                var restrictedCollegeId = current.RestrictedCollegeId;
+                var allColleges = manager && current.Scope == DataScope.All;
+                var query = db.DeferredExams.AsNoTracking().Where(x => x.Id == id &&
+                    (x.Student!.UserId == userId || (manager && (allColleges || x.TeachingTask!.Course!.CollegeId == restrictedCollegeId))));
                 var item = await query.FirstOrDefaultAsync(ct);
                 if (item is null) return NotFound();
                 AddSingleApprovalSteps(steps, item.SubmittedAt, item.ReviewedAt, item.Status, item.ReviewComment);
@@ -83,7 +89,10 @@ public sealed class ApprovalsController(
             }
             case "CourseSubstitution":
             {
-                var query = manager ? Scoped<CourseSubstitution>(x => x.Id == id) : db.CourseSubstitutions.AsNoTracking().Where(x => x.Id == id && x.Student!.UserId == userId);
+                var restrictedCollegeId = current.RestrictedCollegeId;
+                var allColleges = manager && current.Scope == DataScope.All;
+                var query = db.CourseSubstitutions.AsNoTracking().Where(x => x.Id == id &&
+                    (x.Student!.UserId == userId || (manager && (allColleges || x.Student.AdministrativeClass!.Major!.CollegeId == restrictedCollegeId))));
                 var item = await query.FirstOrDefaultAsync(ct);
                 if (item is null) return NotFound();
                 AddSingleApprovalSteps(steps, item.SubmittedAt, item.ReviewedAt, item.Status, item.ReviewComment);
@@ -91,7 +100,10 @@ public sealed class ApprovalsController(
             }
             case "GradeModification":
             {
-                var query = manager ? Scoped<GradeModification>(x => x.Id == id) : db.GradeModifications.AsNoTracking().Where(x => x.Id == id && x.ApplicantUserId == userId);
+                var restrictedCollegeId = current.RestrictedCollegeId;
+                var allColleges = manager && current.Scope == DataScope.All;
+                var query = db.GradeModifications.AsNoTracking().Where(x => x.Id == id &&
+                    (x.ApplicantUserId == userId || (manager && (allColleges || x.GradeRecord!.GradeSheet!.TeachingTask!.Course!.CollegeId == restrictedCollegeId))));
                 var item = await query.FirstOrDefaultAsync(ct);
                 if (item is null) return NotFound();
                 steps.Add(new("submitted", item.SubmittedAt, item.Reason));
@@ -104,15 +116,95 @@ public sealed class ApprovalsController(
                     steps.Add(new(item.Status == GradeModificationStatus.Rejected ? "finalRejected" : "finalApproved", finalTime, item.ReviewComment));
                 break;
             }
+            case "TeacherCourseApplication":
+            {
+                var query = db.TeacherCourseApplications.AsNoTracking().Where(x => x.Id == id);
+                if (manager)
+                {
+                    if (current.RestrictedCollegeId is { } collegeId)
+                        query = query.Where(x => x.Teacher!.CollegeId == collegeId || x.Teacher.UserId == userId);
+                }
+                else query = query.Where(x => x.Teacher!.UserId == userId);
+                var item = await query.FirstOrDefaultAsync(ct);
+                if (item is null) return NotFound();
+                steps.Add(new("started", item.SubmittedAt, null));
+                if (item.ReviewedAt is { } time && item.Status is TeacherCourseApplicationStatus.Approved or TeacherCourseApplicationStatus.Rejected)
+                    steps.Add(new(item.Status == TeacherCourseApplicationStatus.Approved ? "approved" : "rejected", time, item.ReviewComment));
+                if ((item.Status is TeacherCourseApplicationStatus.Approved or TeacherCourseApplicationStatus.Rejected) && item.ReviewedAt is null ||
+                    item.Status == TeacherCourseApplicationStatus.Withdrawn)
+                    historyIncomplete = true;
+                break;
+            }
+            case "ClassroomReservation":
+            {
+                var collegeId = current.CollegeId;
+                var canReview = current.IsInRole(SystemRoles.CollegeAdmin) && collegeId.HasValue;
+                var item = await db.ClassroomReservations.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id &&
+                    (x.ApplicantUserId == userId || (canReview && x.ApplicantCollegeId == collegeId)), ct);
+                if (item is null) return NotFound();
+                steps.Add(new("submitted", item.CreatedAt, null));
+                if (item.ReviewedAt is { } time && item.Status is ClassroomReservationStatus.Approved or ClassroomReservationStatus.Rejected or ClassroomReservationStatus.Cancelled)
+                    steps.Add(new(item.Status == ClassroomReservationStatus.Rejected ? "rejected" : "approved", time, item.ReviewComment));
+                if (item.CancelledAt is { } cancelledAt && item.Status == ClassroomReservationStatus.Cancelled)
+                    steps.Add(new("cancelled", cancelledAt, null));
+                if ((item.Status is ClassroomReservationStatus.Approved or ClassroomReservationStatus.Rejected) && item.ReviewedAt is null ||
+                    item.Status == ClassroomReservationStatus.Cancelled && item.CancelledAt is null)
+                    historyIncomplete = true;
+                break;
+            }
+            case "CourseAdjustment":
+            {
+                var restrictedCollegeId = current.RestrictedCollegeId;
+                var allColleges = manager && current.Scope == DataScope.All;
+                var query = db.CourseAdjustments.AsNoTracking().Where(x => x.Id == id &&
+                    (x.ApplicantUserId == userId || (manager && (allColleges || x.TeachingTask!.Course!.CollegeId == restrictedCollegeId))));
+                var item = await query.FirstOrDefaultAsync(ct);
+                if (item is null) return NotFound();
+                if (item.SubmittedAt is { } submittedAt) steps.Add(new("submitted", submittedAt, null));
+                else if (item.Status == CourseAdjustmentStatus.Draft) steps.Add(new("created", item.CreatedAt, null));
+                else historyIncomplete = true;
+                if (item.ReviewedAt is { } reviewedAt && item.Status is CourseAdjustmentStatus.Approved or CourseAdjustmentStatus.Rejected)
+                    steps.Add(new(item.Status == CourseAdjustmentStatus.Approved ? "approved" : "rejected", reviewedAt, item.ReviewComment));
+                else if (item.Status is CourseAdjustmentStatus.Approved or CourseAdjustmentStatus.Rejected) historyIncomplete = true;
+                break;
+            }
+            case "DormitoryApplication":
+            {
+                var viewer = manager || current.IsInRole(SystemRoles.DormitoryAdmin) || current.IsInRole(SystemRoles.Counselor);
+                var query = db.DormitoryApplications.AsNoTracking().Where(x => x.Id == id);
+                if (!viewer) query = query.Where(x => x.Student!.UserId == userId);
+                else if (current.Scope == DataScope.College)
+                    query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId);
+                else if (current.Scope == DataScope.Class)
+                    query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.CounselorUserId == userId);
+                else if (current.Scope != DataScope.All)
+                    query = query.Where(x => x.Student!.UserId == userId);
+                var item = await query.FirstOrDefaultAsync(ct);
+                if (item is null) return NotFound();
+                steps.Add(new("submitted", item.SubmittedAt, null));
+                if (item.CounselorReviewedAt is { } counselorAt)
+                {
+                    var rejected = item.Status == DormitoryApplicationStatus.Rejected && item.FinalReviewedAt is null;
+                    steps.Add(new(rejected ? "counselorRejected" : "counselorApproved", counselorAt, item.CounselorComment));
+                }
+                if (item.FinalReviewedAt is { } finalAt && item.Status is DormitoryApplicationStatus.Approved or DormitoryApplicationStatus.Rejected)
+                    steps.Add(new(item.Status == DormitoryApplicationStatus.Approved ? "dormitoryApproved" : "dormitoryRejected", finalAt, item.FinalComment));
+                if (item.Status == DormitoryApplicationStatus.Cancelled ||
+                    item.Status == DormitoryApplicationStatus.CounselorApproved && item.CounselorReviewedAt is null ||
+                    item.Status == DormitoryApplicationStatus.Approved && (item.CounselorReviewedAt is null || item.FinalReviewedAt is null) ||
+                    item.Status == DormitoryApplicationStatus.Rejected && item.CounselorReviewedAt is null)
+                    historyIncomplete = true;
+                break;
+            }
             case "StudentStatusChange":
             {
                 var query = db.StudentStatusChanges.AsNoTracking().Where(x => x.Id == id);
                 if (manager || current.IsInRole(SystemRoles.Counselor))
                 {
                     if (current.Scope == DataScope.College)
-                        query = query.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId);
+                        query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId);
                     else if (current.Scope == DataScope.Class)
-                        query = query.Where(x => x.Student!.AdministrativeClass!.CounselorUserId == userId);
+                        query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.CounselorUserId == userId);
                     else if (current.Scope != DataScope.All)
                         query = query.Where(x => x.Student!.UserId == userId);
                 }

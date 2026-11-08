@@ -14,6 +14,109 @@ namespace Jiaowu.Api.Tests;
 public sealed class ApprovalsControllerTests
 {
     [Fact]
+    public async Task Classroom_progress_preserves_approval_and_later_cancellation_with_role_scope()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var campus = new Campus { Code = "CAMP", Name = "校区" };
+        var building = new Building { Code = "BLD", Name = "教学楼", CampusId = campus.Id };
+        var room = new Classroom { Code = "R1", Name = "教室", BuildingId = building.Id };
+        var created = DateTime.UtcNow.AddHours(-3);
+        var reservation = new ClassroomReservation
+        {
+            ApplicantUserId = fixture.Student.UserId!.Value, ApplicantName = fixture.Student.Name,
+            ApplicantCollegeId = fixture.CurrentCourse.CollegeId, AcademicTermId = fixture.CurrentTerm.Id,
+            ClassroomId = room.Id, Purpose = "活动", ContactPhone = "123456", Status = ClassroomReservationStatus.Cancelled,
+            CreatedAt = created, ReviewedAt = created.AddHours(1), CancelledAt = created.AddHours(2), ReviewComment = "同意"
+        };
+        fixture.Db.AddRange(campus, building, room, reservation);
+        await fixture.Db.SaveChangesAsync();
+        var own = await fixture.Controller.GetProgress("ClassroomReservation", reservation.Id, CancellationToken.None);
+        var progress = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(own.Result).Value);
+        Assert.Equal(new[] { "submitted", "approved", "cancelled" }, progress.Steps.Select(x => x.Kind));
+        Assert.False(progress.HistoryIncomplete);
+        var otherCollege = new ApprovalsController(fixture.Db, new CollegeDataScope(Guid.NewGuid()));
+        Assert.IsType<NotFoundResult>((await otherCollege.GetProgress("ClassroomReservation", reservation.Id, CancellationToken.None)).Result);
+        var superOnly = new ApprovalsController(fixture.Db, new ManagerDataScope());
+        Assert.IsType<NotFoundResult>((await superOnly.GetProgress("ClassroomReservation", reservation.Id, CancellationToken.None)).Result);
+    }
+
+    [Fact]
+    public async Task Dormitory_progress_uses_recorded_stage_decisions_and_scoped_access()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var submitted = DateTime.UtcNow.AddDays(-1);
+        var application = new DormitoryApplication
+        {
+            StudentId = fixture.Student.Id, Reason = "住宿申请", Status = DormitoryApplicationStatus.Rejected,
+            SubmittedAt = submitted, CounselorReviewedAt = submitted.AddHours(1), CounselorComment = "初审同意",
+            FinalReviewedAt = submitted.AddHours(2), FinalComment = "床位不足"
+        };
+        fixture.Db.DormitoryApplications.Add(application);
+        await fixture.Db.SaveChangesAsync();
+        var response = await fixture.Controller.GetProgress("DormitoryApplication", application.Id, CancellationToken.None);
+        var result = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(response.Result).Value);
+        Assert.Equal(new[] { "submitted", "counselorApproved", "dormitoryRejected" }, result.Steps.Select(x => x.Kind));
+        Assert.Equal("床位不足", result.Steps[2].Comment);
+        var outsider = new ApprovalsController(fixture.Db, new CounselorDataScope(Guid.NewGuid()));
+        Assert.IsType<NotFoundResult>((await outsider.GetProgress("DormitoryApplication", application.Id, CancellationToken.None)).Result);
+        var dualRole = new ApprovalsController(fixture.Db, new DualRoleDataScope(fixture.Student.UserId!.Value));
+        Assert.IsType<OkObjectResult>((await dualRole.GetProgress("DormitoryApplication", application.Id, CancellationToken.None)).Result);
+        application.Status = DormitoryApplicationStatus.Cancelled;
+        application.CounselorReviewedAt = null;
+        application.FinalReviewedAt = null;
+        await fixture.Db.SaveChangesAsync();
+        var cancelled = await fixture.Controller.GetProgress("DormitoryApplication", application.Id, CancellationToken.None);
+        var cancelledProgress = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(cancelled.Result).Value);
+        Assert.True(cancelledProgress.HistoryIncomplete);
+        Assert.Equal("submitted", Assert.Single(cancelledProgress.Steps).Kind);
+    }
+
+    [Fact]
+    public async Task Teacher_course_progress_is_visible_only_to_owner_or_scoped_manager()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var teacher = new Teacher { TeacherNumber = "T-HISTORY", Name = "教师", CollegeId = fixture.CurrentCourse.CollegeId, UserId = fixture.Student.UserId };
+        var application = new TeacherCourseApplication
+        {
+            TeacherId = teacher.Id, CourseId = fixture.CurrentCourse.Id, AcademicTermId = fixture.CurrentTerm.Id,
+            Status = TeacherCourseApplicationStatus.Rejected, ReviewedAt = DateTime.UtcNow, ReviewComment = "不符合条件"
+        };
+        fixture.Db.AddRange(teacher, application);
+        await fixture.Db.SaveChangesAsync();
+        var response = await fixture.Controller.GetProgress("TeacherCourseApplication", application.Id, CancellationToken.None);
+        var result = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(response.Result).Value);
+        Assert.Equal(new[] { "started", "rejected" }, result.Steps.Select(x => x.Kind));
+        var otherCollege = new ApprovalsController(fixture.Db, new CollegeDataScope(Guid.NewGuid()));
+        Assert.IsType<NotFoundResult>((await otherCollege.GetProgress("TeacherCourseApplication", application.Id, CancellationToken.None)).Result);
+        var sameCollege = new ApprovalsController(fixture.Db, new CollegeDataScope(fixture.CurrentCourse.CollegeId));
+        Assert.IsType<OkObjectResult>((await sameCollege.GetProgress("TeacherCourseApplication", application.Id, CancellationToken.None)).Result);
+        var dualRole = new ApprovalsController(fixture.Db, new DualRoleDataScope(fixture.Student.UserId!.Value));
+        Assert.IsType<OkObjectResult>((await dualRole.GetProgress("TeacherCourseApplication", application.Id, CancellationToken.None)).Result);
+        application.Status = TeacherCourseApplicationStatus.Withdrawn;
+        application.ReviewedAt = null;
+        await fixture.Db.SaveChangesAsync();
+        var withdrawn = await fixture.Controller.GetProgress("TeacherCourseApplication", application.Id, CancellationToken.None);
+        var withdrawnProgress = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(withdrawn.Result).Value);
+        Assert.True(withdrawnProgress.HistoryIncomplete);
+        Assert.Equal("started", Assert.Single(withdrawnProgress.Steps).Kind);
+    }
+
+    [Fact]
+    public async Task Adjustment_draft_does_not_claim_it_was_submitted()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var draft = new CourseAdjustment { TeachingTaskId = fixture.CurrentTask.Id, ApplicantUserId = fixture.Student.UserId!.Value, Status = CourseAdjustmentStatus.Draft };
+        fixture.Db.CourseAdjustments.Add(draft);
+        await fixture.Db.SaveChangesAsync();
+        var response = await fixture.Controller.GetProgress("CourseAdjustment", draft.Id, CancellationToken.None);
+        var result = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(response.Result).Value);
+        Assert.Equal("created", Assert.Single(result.Steps).Kind);
+        Assert.False(result.HistoryIncomplete);
+        var dualRole = new ApprovalsController(fixture.Db, new DualRoleDataScope(fixture.Student.UserId!.Value));
+        Assert.IsType<OkObjectResult>((await dualRole.GetProgress("CourseAdjustment", draft.Id, CancellationToken.None)).Result);
+    }
+
+    [Fact]
     public void Overdue_filter_translates_with_mysql_provider()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
@@ -127,6 +230,8 @@ public sealed class ApprovalsControllerTests
         Assert.Equal(3, await fixture.Db.StudentStatusChangeEvents.CountAsync());
         var outsider = new ApprovalsController(fixture.Db, new CounselorDataScope(Guid.NewGuid()));
         Assert.IsType<NotFoundResult>((await outsider.GetProgress("StudentStatusChange", change.Id, CancellationToken.None)).Result);
+        var dualRole = new ApprovalsController(fixture.Db, new DualRoleDataScope(fixture.Student.UserId!.Value));
+        Assert.IsType<OkObjectResult>((await dualRole.GetProgress("StudentStatusChange", change.Id, CancellationToken.None)).Result);
     }
 
     [Fact]
@@ -169,6 +274,9 @@ public sealed class ApprovalsControllerTests
         Assert.Equal(new[] { "submitted", "collegeApproved", "finalRejected" }, result.Steps.Select(x => x.Kind));
         Assert.Null(result.Steps[1].Comment);
         Assert.Equal("校级未通过", result.Steps[2].Comment);
+        var applicantWithOtherCollegeRole = new ApprovalsController(fixture.Db, new DualRoleDataScope(change.ApplicantUserId));
+        Assert.IsType<OkObjectResult>((await applicantWithOtherCollegeRole.GetProgress("GradeModification", change.Id, CancellationToken.None)).Result);
+        Assert.IsType<NotFoundResult>((await fixture.Controller.GetProgress("GradeModification", change.Id, CancellationToken.None)).Result);
     }
 
     [Fact]
@@ -194,6 +302,8 @@ public sealed class ApprovalsControllerTests
         Assert.IsType<NotFoundResult>((await outsider.GetProgress("CourseExemption", exemption.Id, CancellationToken.None)).Result);
         var otherCollege = new ApprovalsController(fixture.Db, new CollegeDataScope(Guid.NewGuid()));
         Assert.IsType<NotFoundResult>((await otherCollege.GetProgress("CourseExemption", exemption.Id, CancellationToken.None)).Result);
+        var dualRole = new ApprovalsController(fixture.Db, new DualRoleDataScope(fixture.Student.UserId!.Value));
+        Assert.IsType<OkObjectResult>((await dualRole.GetProgress("CourseExemption", exemption.Id, CancellationToken.None)).Result);
     }
 
     [Fact]
@@ -694,5 +804,12 @@ public sealed class ApprovalsControllerTests
         public CurrentUserScope Current { get; } = new(
             userId, "辅导员", null, DataScope.Class,
             new HashSet<string>([SystemRoles.Counselor]));
+    }
+
+    private sealed class DualRoleDataScope(Guid userId) : ICurrentUserDataScope
+    {
+        public CurrentUserScope Current { get; } = new(
+            userId, "多角色用户", Guid.NewGuid(), DataScope.College,
+            new HashSet<string>([SystemRoles.CollegeAdmin, SystemRoles.Student, SystemRoles.Teacher]));
     }
 }

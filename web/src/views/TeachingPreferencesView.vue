@@ -232,8 +232,9 @@ onMounted(async () => {
         <el-table-column :label="t('teachingPreferences.reviewComment')" min-width="160">
           <template #default="{ row }">{{ row.reviewComment || '—' }}</template>
         </el-table-column>
-        <el-table-column :label="t('teachingPreferences.actions')" width="110" fixed="right">
+        <el-table-column :label="t('teachingPreferences.actions')" width="180" fixed="right">
           <template #default="{ row }">
+            <el-button link type="primary" @click="$router.push({ path: '/approvals', query: { progressType: 'TeacherCourseApplication', progressId: row.id } })">{{ t('approvalProgress.title') }}</el-button>
             <el-button v-if="isTeacher && row.status === 'Pending'" link type="danger" @click="withdraw(row)">{{ t('teachingPreferences.withdraw') }}</el-button><el-button v-if="!isTeacher && row.status === 'Pending'" link type="primary" @click="openReview(row)">{{ t('teachingPreferences.review') }}</el-button><span v-if="row.status !== 'Pending'" class="muted-action">{{ t('teachingPreferences.processed') }}</span>
           </template>
         </el-table-column>

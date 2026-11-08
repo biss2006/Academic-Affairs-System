@@ -381,6 +381,7 @@ function showSub(type: string) { return type === 'Substitute' }
             <span v-if="adj.substituteTeacherName"><b>{{ t('adjustmentBatch.k31') }}</b>{{ adj.substituteTeacherName }}</span>
           </div>
           <el-alert v-if="adj.reviewComment" :title="t('adjustmentBatch.k33', { comment: adj.reviewComment })" type="warning" :closable="false" show-icon />
+          <el-button text type="primary" @click="$router.push({ path: '/approvals', query: { progressType: 'CourseAdjustment', progressId: adj.id } })">{{ t('approvalProgress.title') }}</el-button>
         </div>
         <footer v-if="adj.status === 'Draft'">
           <el-button size="small" type="primary" @click="doSubmit(adj)">{{ t('adjustmentBatch.k34') }}</el-button>

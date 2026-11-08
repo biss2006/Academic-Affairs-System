@@ -99,7 +99,7 @@ const progressDialog = ref(false)
 const progressSteps = ref<{ kind: string; time: string; comment?: string | null }[]>([])
 const progressType = ref('')
 const progressIncomplete = ref(false)
-const progressTypes = new Set(['CourseExemption', 'DeferredExam', 'CourseSubstitution', 'GradeModification', 'StudentStatusChange'])
+const progressTypes = new Set(['CourseExemption', 'DeferredExam', 'CourseSubstitution', 'GradeModification', 'StudentStatusChange', 'TeacherCourseApplication', 'ClassroomReservation', 'CourseAdjustment', 'DormitoryApplication'])
 
 const enrolledCourses = ref<CourseOption[]>([])
 const gradeRecords = ref<any[]>([])
@@ -366,10 +366,10 @@ async function openProgress(type: string, id: string) {
 
 function progressLabel(kind: string) {
   const labels: Record<string, string> = {
-    submitted: 'submitted', approved: 'approved', rejected: 'rejected', cancelled: 'cancelled',
+    submitted: 'submitted', started: 'started', created: 'created', approved: 'approved', rejected: 'rejected', cancelled: 'cancelled',
     counselorApproved: 'counselorApproved', counselorRejected: 'counselorRejected', legacyReviewed: 'legacyReviewed',
     collegeApproved: 'collegeApproved', collegeRejected: 'collegeRejected',
-    finalApproved: 'finalApproved', finalRejected: 'finalRejected',
+    finalApproved: 'finalApproved', finalRejected: 'finalRejected', dormitoryApproved: 'dormitoryApproved', dormitoryRejected: 'dormitoryRejected',
   }
   return t(`approvalProgress.${labels[kind] ?? 'submitted'}`)
 }
@@ -455,7 +455,7 @@ function approvalLabel(item: any) {
   if (extra[item.type]) return t(`approvalCenterExtra.${extra[item.type]}`)
   if (item.type === 'CourseAdjustment') {
     const adjustments: Record<string, string> = { '调课': 'k0', '停课': 'k1', '补课': 'k2', '代课': 'k3' }
-    return adjustments[item.label] ? t(`adjustmentBatch.${adjustments[item.label]}`) : item.label
+    return adjustments[item.label] ? t(`adjustmentBatch.${adjustments[item.label]}`) : item.label || t('approvalCenterAdjustment')
   }
   return types[item.type] ? t(`approvalBatch.${types[item.type]}`) : item.label
 }
@@ -520,8 +520,8 @@ function courseScheduleText(course: CourseOption) {
 onMounted(async () => {
   if (isManager.value && (route.query.tab === 'pending' || targetApprovalId.value)) tab.value = 'pending'
   await load()
-  if (route.query.progressType === 'StudentStatusChange' && typeof route.query.progressId === 'string')
-    await openProgress('StudentStatusChange', route.query.progressId)
+  if (typeof route.query.progressType === 'string' && progressTypes.has(route.query.progressType) && typeof route.query.progressId === 'string')
+    await openProgress(route.query.progressType, route.query.progressId)
 })
 </script>
 
@@ -554,6 +554,7 @@ onMounted(async () => {
 
     <el-dialog v-model="progressDialog" :title="`${approvalLabel({ type: progressType })} · ${t('approvalProgress.title')}`" width="min(520px, 95vw)">
       <el-alert v-if="progressIncomplete" :title="t('approvalProgress.incomplete')" type="info" :closable="false" show-icon />
+      <el-alert v-if="progressType === 'TeacherCourseApplication'" :title="t('approvalTeacherCurrentCycle')" type="info" :closable="false" show-icon />
       <ol class="approval-progress">
         <li v-for="(step, index) in progressSteps" :key="index">
           <strong>{{ progressLabel(step.kind) }}</strong>
@@ -654,6 +655,7 @@ onMounted(async () => {
           <el-button size="small" type="success" :disabled="reviewInProgress" :icon="Check" @click="approveItem(item)">{{ t('businessLabels.approve') }}</el-button>
         </div>
         <div v-else-if="approvalRoute(item.type)" class="appr-actions">
+          <el-button v-if="progressTypes.has(item.type)" size="small" text type="primary" @click="openProgress(item.type, item.id)">{{ t('approvalProgress.title') }}</el-button>
           <el-button
             size="small"
             text

@@ -655,8 +655,9 @@ onMounted(async () => {
               <el-table-column :label="t('businessLabels.reviewComment')" min-width="170">
                 <template #default="{ row }">{{ row.reviewComment || '—' }}</template>
               </el-table-column>
-              <el-table-column :label="t('businessLabels.actions')" width="90" fixed="right">
+              <el-table-column :label="t('businessLabels.actions')" width="160" fixed="right">
                 <template #default="{ row }">
+                  <el-button link type="primary" @click="$router.push({ path: '/approvals', query: { progressType: 'ClassroomReservation', progressId: row.id } })">{{ t('approvalProgress.title') }}</el-button>
                   <el-button
                     v-if="['Submitted', 'Approved'].includes(row.status)"
                     link
@@ -682,6 +683,7 @@ onMounted(async () => {
                 <p>{{ item.purpose }}</p>
                 <small>{{ t('classroomReservation.attendeesPhone', { count: item.attendeeCount, phone: item.contactPhone }) }}</small>
                 <blockquote v-if="item.reviewComment">{{ item.reviewComment }}</blockquote>
+                <el-button text type="primary" @click="$router.push({ path: '/approvals', query: { progressType: 'ClassroomReservation', progressId: item.id } })">{{ t('approvalProgress.title') }}</el-button>
                 <el-button
                   v-if="['Submitted', 'Approved'].includes(item.status)"
                   type="danger"

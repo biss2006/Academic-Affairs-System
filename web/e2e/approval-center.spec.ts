@@ -3,13 +3,14 @@ import { expect, test } from '@playwright/test'
 const cases: { type: string; stage: string | null; secondaryId?: string; endpoint: string; body: Record<string, unknown> | null; reject?: boolean; progress?: boolean }[] = [
   { type: 'AttendanceAppeal', stage: null, secondaryId: 'sheet-1', endpoint: '/api/attendance/appeals/sheet-1/item-1/review', body: { approve: true, comment: null } },
   { type: 'StudentStatusChange', stage: 'final', endpoint: '/api/student-status-changes/item-1/review', body: { approved: true, comment: null }, progress: true },
-  { type: 'TeacherCourseApplication', stage: null, endpoint: '/api/teacher-course-applications/item-1/review', body: { status: 'Approved', reviewComment: null } },
-  { type: 'ClassroomReservation', stage: null, endpoint: '/api/classroom-reservations/item-1/approve', body: { comment: null } },
+  { type: 'TeacherCourseApplication', stage: null, endpoint: '/api/teacher-course-applications/item-1/review', body: { status: 'Approved', reviewComment: null }, progress: true },
+  { type: 'ClassroomReservation', stage: null, endpoint: '/api/classroom-reservations/item-1/approve', body: { comment: null }, progress: true },
   { type: 'CampusRegistration', stage: null, endpoint: '/api/campus-registrations/applications/item-1/review', body: { approved: true, comment: null } },
-  { type: 'DormitoryApplication', stage: 'counselor', endpoint: '/api/dormitory-services/applications/item-1/counselor-review', body: { approved: true, comment: null } },
+  { type: 'DormitoryApplication', stage: 'counselor', endpoint: '/api/dormitory-services/applications/item-1/counselor-review', body: { approved: true, comment: null }, progress: true },
   { type: 'AttendanceAppeal', stage: null, secondaryId: 'sheet-1', endpoint: '/api/attendance/appeals/sheet-1/item-1/review', body: { approve: false, comment: '理由不充分' }, reject: true },
   { type: 'TeacherCourseApplication', stage: null, endpoint: '/api/teacher-course-applications/item-1/review', body: { status: 'Rejected', reviewComment: '理由不充分' }, reject: true },
   { type: 'CourseExemption', stage: null, endpoint: '/api/approvals/exemptions/item-1/approve', body: null, progress: true },
+  { type: 'CourseAdjustment', stage: null, endpoint: '/api/course-adjustments/item-1/approve', body: null, progress: true },
 ]
 
 for (const scenario of cases) test(`${scenario.type} can be ${scenario.reject ? 'rejected' : 'approved'} from the approval center`, async ({ page }) => {
@@ -41,7 +42,7 @@ for (const scenario of cases) test(`${scenario.type} can be ${scenario.reject ? 
       return route.fulfill({ status: 204 })
     }
     if (url.pathname === `/api/approvals/progress/${scenario.type}/item-1`)
-      return route.fulfill({ json: { type: scenario.type, id: 'item-1', historyIncomplete: scenario.type === 'StudentStatusChange', steps: [{ kind: 'submitted', time: '2026-11-01T00:00:00Z', comment: null }] } })
+      return route.fulfill({ json: { type: scenario.type, id: 'item-1', historyIncomplete: scenario.type === 'StudentStatusChange', steps: [{ kind: scenario.type === 'TeacherCourseApplication' ? 'started' : 'submitted', time: '2026-11-01T00:00:00Z', comment: null }] } })
     if (url.pathname === '/api/auth/me') return route.fulfill({ json: user })
     if (url.pathname === '/api/plugins/runtime') return route.fulfill({ json: [] })
     return route.fulfill({ json: {} })
@@ -57,8 +58,8 @@ for (const scenario of cases) test(`${scenario.type} can be ${scenario.reject ? 
   if (scenario.progress) {
     await card.getByRole('button', { name: '办理进度' }).click()
     const dialog = page.getByRole('dialog')
-    await expect(dialog.getByText('已提交')).toBeVisible()
-    if (scenario.type === 'StudentStatusChange') await expect(dialog.getByText('该申请较早的审核详情未留存。')).toBeVisible()
+    await expect(dialog.getByText(scenario.type === 'TeacherCourseApplication' ? '本次申报开始' : '已提交')).toBeVisible()
+    if (scenario.type === 'StudentStatusChange') await expect(dialog.getByText('该申请部分办理详情未留存。')).toBeVisible()
     await dialog.locator('.el-dialog__headerbtn').click()
   }
   if (scenario.reject) {
