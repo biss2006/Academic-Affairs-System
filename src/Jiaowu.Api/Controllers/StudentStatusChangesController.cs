@@ -439,6 +439,8 @@ public sealed class StudentStatusChangesController(
                 await db.CourseEnrollments.AnyAsync(x => x.StudentId == studentId, token) ||
                 await db.GradeRecords.AnyAsync(x => x.StudentId == studentId, token) ||
                 await db.ExperimentGradeRecords.AnyAsync(x => x.StudentId == studentId, token) ||
+                await db.ExperimentBookings.AnyAsync(x => x.StudentId == studentId, token) ||
+                await db.ExperimentCourseGrades.AnyAsync(x => x.StudentId == studentId, token) ||
                 await db.AttendanceRecords.AnyAsync(x => x.StudentId == studentId, token) ||
                 await db.AttendanceCheckInAttempts.AnyAsync(x => x.StudentId == studentId, token) ||
                 await db.ExamSeats.AnyAsync(x => x.StudentId == studentId, token) ||
@@ -448,6 +450,11 @@ public sealed class StudentStatusChangesController(
                 await db.DeferredExams.AnyAsync(x => x.StudentId == studentId, token) ||
                 await db.CourseSubstitutions.AnyAsync(x => x.StudentId == studentId, token) ||
                 await db.GraduationAuditResults.AnyAsync(x => x.StudentId == studentId, token) ||
+                await db.DegreeAwardResults.AnyAsync(x => x.StudentId == studentId, token) ||
+                await db.GraduationClearanceRecords.AnyAsync(x => x.StudentId == studentId, token) ||
+                await db.OfficialDocuments.AnyAsync(x => x.StudentId == studentId, token) ||
+                await db.StudentAcademicStatistics.AnyAsync(x => x.StudentId == studentId, token) ||
+                await db.StudentAcademicTermStatistics.AnyAsync(x => x.StudentId == studentId, token) ||
                 await db.StudentMilitaryDischargeReports.AnyAsync(x => x.StudentId == studentId, token) ||
                 await db.StudentStatusChanges.AnyAsync(x => x.StudentId == studentId && x.Type != StudentStatusChangeType.DataCorrection, token))
                 return ConflictProblem("该学生或相关班级已有教学、考试或学籍异动记录，不能直接纠错；请按学籍异动流程处理并核对历史数据。");

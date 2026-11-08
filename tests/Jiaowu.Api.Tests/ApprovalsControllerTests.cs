@@ -51,6 +51,22 @@ public sealed class ApprovalsControllerTests
         Assert.Equal(manager.Current.UserId, (await fixture.Db.StudentStatusChangeEvents.SingleAsync()).ActorUserId);
         Assert.IsType<ConflictObjectResult>(await controller.CorrectUnlinkedStudent(fixture.Student.Id, request, CancellationToken.None));
     }
+
+    [Fact]
+    public async Task Registry_correction_does_not_overwrite_a_student_with_an_issued_document()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        fixture.Db.TeachingTaskClasses.RemoveRange(await fixture.Db.TeachingTaskClasses.ToListAsync());
+        fixture.Db.OfficialDocuments.Add(new OfficialDocument { StudentId = fixture.Student.Id,
+            DocumentNumber = "DOC-1", VerificationCodeHash = "hash", IssuedByUserId = fixture.Student.UserId!.Value,
+            SnapshotJson = "{}", PdfContent = [1], PdfSha256 = "hash" });
+        await fixture.Db.SaveChangesAsync();
+        var controller = new StudentStatusChangesController(fixture.Db, new ManagerDataScope());
+        var request = new StudentStatusCorrectionRequest(StudentStatus.Active, fixture.Student.AdministrativeClassId,
+            StudentStatus.Suspended, fixture.Student.AdministrativeClassId, "原始录入信息错误需要更正");
+        Assert.IsType<ConflictObjectResult>(await controller.CorrectUnlinkedStudent(fixture.Student.Id, request, CancellationToken.None));
+        Assert.Equal(StudentStatus.Active, (await fixture.Db.Students.FindAsync(fixture.Student.Id))!.Status);
+    }
     [Fact]
     public async Task Grade_progress_does_not_reuse_a_previous_review_after_resubmission()
     {
