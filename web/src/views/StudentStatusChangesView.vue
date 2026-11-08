@@ -43,6 +43,9 @@ const classes = ref<any[]>([])
 const courseImpact = ref<any[]>([])
 const impactLoading = ref(false)
 const impactError = ref(false)
+const acknowledgeDraftArchive = ref(false)
+const archiveDialog = ref(false)
+const archivedGrades = ref<any[]>([])
 const reviewForm = reactive({ comment: '' })
 const page = ref(1)
 const total = ref(0)
@@ -64,6 +67,8 @@ const targetClasses = computed(() => classes.value.filter(item => {
 const typeLabel = (value: string) => t(`statusChanges.types.${value}`)
 const statusLabel = (value: string) => t(`statusChanges.statuses.${value}`)
 const stateLabel = (value: string) => t(`statusChanges.states.${value}`)
+const passedLabel = (value: boolean | null) => value == null ? '—' : t(value ? 'studentCurriculum.pass' : 'studentCurriculum.fail')
+const resultLabel = (value: string | null) => value === 'Pass' ? t('studentCurriculum.pass') : value === 'Fail' ? t('studentCurriculum.fail') : value ?? '—'
 const steps = computed(() => ['Submitted', 'CounselorApproved', 'CollegeApproved'].map(state => ({ state, label: t(`statusChanges.steps.${state}`) })))
 function dateText(value?: string) {
   if (!value) return '—'
@@ -260,6 +265,7 @@ async function openReview(change: any, approved: boolean, receiving = false) {
   reviewDialog.value = true
   courseImpact.value = []
   impactError.value = false
+  acknowledgeDraftArchive.value = false
   if (approved && ['Suspension', 'Withdrawal', 'Enlistment', 'Demotion', 'ClassTransfer', 'MajorTransfer'].includes(change.type)) {
     impactLoading.value = true
     try {
@@ -282,6 +288,7 @@ async function submitReview() {
     await http.post(`/student-status-changes/${selected.value.id}/${receivingReview.value ? 'receiving-college-review' : 'review'}`, {
       approved: reviewApproved.value,
       comment: reviewForm.comment,
+      acknowledgeDraftGradeArchive: acknowledgeDraftArchive.value,
     })
     reviewDialog.value = false
     ElMessage.success(t(reviewApproved.value ? 'statusChanges.messages.approved' : 'statusChanges.messages.rejected'))
@@ -289,6 +296,12 @@ async function submitReview() {
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   }
+}
+async function showArchivedGrades(change: any) {
+  try {
+    archivedGrades.value = (await http.get(`/student-status-changes/${change.id}/archived-grades`)).data
+    archiveDialog.value = true
+  } catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
 
 onMounted(async () => {
@@ -376,6 +389,7 @@ onMounted(async () => {
           <div v-else class="review-comment"><span>{{ t('statusChanges.processId') }}</span><b>{{ change.id.slice(0, 8).toUpperCase() }}</b></div>
           <div class="folio-actions">
             <el-button @click="$router.push({ path: '/approvals', query: { progressType: 'StudentStatusChange', progressId: change.id } })">{{ t('approvalProgress.title') }}</el-button>
+            <el-button v-if="change.state === 'Approved' && change.type !== 'DataCorrection'" @click="showArchivedGrades(change)">{{ t('statusChangeImpact.viewArchivedGrades') }}</el-button>
             <el-button v-if="isStudent && change.state === 'Submitted'" type="danger" plain @click="cancel(change)">{{ t('statusChanges.cancelApplication') }}</el-button>
             <template v-if="canReview(change)">
               <el-button :icon="Close" type="danger" plain @click="openReview(change, false)">{{ t('statusChanges.reject') }}</el-button><el-button :icon="Stamp" type="primary" @click="openReview(change, true)">{{ t('statusChanges.approve') }}</el-button>
@@ -471,20 +485,46 @@ onMounted(async () => {
           <h4>{{ t('statusChangeImpact.courseImpact') }}</h4>
           <p>{{ t('statusChangeImpact.courseImpactHint') }}</p>
           <el-table :data="courseImpact" max-height="260">
+            <el-table-column type="expand">
+              <template #default="scope">
+                <div v-if="scope.row.grade" class="grade-impact-detail">
+                  <p>{{ t('statusChangeImpact.gradeSummary', { regular: scope.row.grade.regularScore ?? '—', final: scope.row.grade.finalScore ?? '—', total: scope.row.grade.totalScore ?? '—', exam: t(`studentCurriculum.examStatuses.${scope.row.grade.examStatus}`) }) }}</p>
+                  <p>{{ t('statusChangeImpact.gradeResult', { result: resultLabel(scope.row.grade.result), passed: passedLabel(scope.row.grade.isPassed), point: scope.row.grade.gradePoint ?? '—' }) }}</p>
+                  <p>{{ t('statusChangeImpact.gradeWeights', { method: t(`statusChangeImpact.evaluation.${scope.row.grade.evaluationMethod}`), regular: scope.row.grade.regularWeight, final: scope.row.grade.finalWeight }) }}</p>
+                  <p v-for="item in scope.row.grade.items" :key="item.gradeItemId">{{ item.name }} ({{ item.weight }}%): {{ item.score ?? '—' }}</p>
+                  <p v-if="scope.row.grade.notes">{{ scope.row.grade.notes }}</p>
+                </div>
+              </template>
+            </el-table-column>
             <el-table-column prop="termName" :label="t('statusChangeImpact.affectedTerm')" />
             <el-table-column prop="taskName" :label="t('statusChangeImpact.course')" />
             <el-table-column :label="t('statusChangeImpact.disposition')">
               <template #default="scope">{{ t(`statusChangeImpact.impact.${scope.row.disposition}`) }}</template>
             </el-table-column>
           </el-table>
+          <el-checkbox v-if="!receivingReview && selected?.state === 'CollegeApproved' && courseImpact.some(x => x.disposition === 'ArchiveDraftGrade')" v-model="acknowledgeDraftArchive">
+            {{ t('statusChangeImpact.acknowledgeDraftArchive') }}
+          </el-checkbox>
         </div>
         <el-form-item :label="t(reviewApproved ? 'statusChanges.optionalComment' : 'statusChanges.requiredReason')">
           <el-input v-model="reviewForm.comment" type="textarea" :rows="4" maxlength="500" show-word-limit />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="reviewDialog = false">{{ t('statusChanges.cancel') }}</el-button><el-button :disabled="reviewApproved && (impactLoading || impactError || (selected?.state === 'CollegeApproved' && courseImpact.some(x => x.disposition === 'ReviewRequired')))" :type="reviewApproved ? 'primary' : 'danger'" @click="submitReview">{{ t(reviewApproved ? 'statusChanges.confirmApprove' : 'statusChanges.confirmReject') }}</el-button>
+        <el-button @click="reviewDialog = false">{{ t('statusChanges.cancel') }}</el-button><el-button :disabled="reviewApproved && (impactLoading || impactError || (selected?.state === 'CollegeApproved' && courseImpact.some(x => x.disposition === 'ReviewRequired')) || (!receivingReview && selected?.state === 'CollegeApproved' && courseImpact.some(x => x.disposition === 'ArchiveDraftGrade') && !acknowledgeDraftArchive))" :type="reviewApproved ? 'primary' : 'danger'" @click="submitReview">{{ t(reviewApproved ? 'statusChanges.confirmApprove' : 'statusChanges.confirmReject') }}</el-button>
       </template>
+    </el-dialog>
+    <el-dialog v-model="archiveDialog" :title="t('statusChangeImpact.viewArchivedGrades')" width="680px">
+      <el-empty v-if="!archivedGrades.length" :description="t('statusChangeImpact.noArchivedGrades')" />
+      <div v-for="entry in archivedGrades" :key="entry.id" class="grade-impact-detail">
+        <h4>{{ entry.taskName }}</h4>
+        <p>{{ t('statusChangeImpact.archiveTime', { date: dateText(entry.archivedAt), actor: entry.archivedByUserId }) }}</p>
+        <p>{{ t('statusChangeImpact.gradeSummary', { regular: entry.snapshot.regularScore ?? '—', final: entry.snapshot.finalScore ?? '—', total: entry.snapshot.totalScore ?? '—', exam: t(`studentCurriculum.examStatuses.${entry.snapshot.examStatus}`) }) }}</p>
+        <p>{{ t('statusChangeImpact.gradeResult', { result: resultLabel(entry.snapshot.result), passed: passedLabel(entry.snapshot.isPassed), point: entry.snapshot.gradePoint ?? '—' }) }}</p>
+        <p>{{ t('statusChangeImpact.gradeWeights', { method: t(`statusChangeImpact.evaluation.${entry.snapshot.sheet.evaluationMethod}`), regular: entry.snapshot.sheet.regularWeight, final: entry.snapshot.sheet.finalWeight }) }}</p>
+        <p v-for="item in entry.snapshot.items" :key="item.gradeItemId">{{ item.name }} ({{ item.weight }}%): {{ item.score ?? '—' }}</p>
+        <p v-if="entry.snapshot.notes">{{ entry.snapshot.notes }}</p>
+      </div>
     </el-dialog>
   </div>
 </template>

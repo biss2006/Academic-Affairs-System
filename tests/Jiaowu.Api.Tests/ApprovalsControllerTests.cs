@@ -472,6 +472,57 @@ public sealed class ApprovalsControllerTests
     }
 
     [Fact]
+    public async Task Suspension_requires_explicit_confirmation_and_archives_editable_draft_grade()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var change = new StudentStatusChange { StudentId = fixture.Student.Id, Type = StudentStatusChangeType.Suspension,
+            OriginalStatus = StudentStatus.Active, TargetStatus = StudentStatus.Suspended, Reason = "因病申请休学",
+            State = StudentStatusChangeState.CollegeApproved, AffectedTermId = fixture.CurrentTerm.Id };
+        var item = new GradeItem { Name = "实验", Weight = 100 };
+        var row = new GradeRecord { StudentId = fixture.Student.Id, RegularScore = 40, Notes = "尚未完成",
+            ItemScores = [new GradeItemScore { GradeItemId = item.Id, Score = 35 }] };
+        fixture.Db.AddRange(change, new GradeSheet { TeachingTaskId = fixture.CurrentTask.Id, Items = [item], Records = [row] });
+        await fixture.Db.SaveChangesAsync();
+        var manager = new ManagerDataScope();
+        var controller = new StudentStatusChangesController(fixture.Db, manager);
+        var impactResponse = Assert.IsType<OkObjectResult>(await controller.GetCourseImpact(change.Id, CancellationToken.None));
+        using var impactJson = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(impactResponse.Value,
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
+        Assert.Equal("ArchiveDraftGrade", impactJson.RootElement.GetProperty("items")[0].GetProperty("disposition").GetString());
+        Assert.Equal(40, impactJson.RootElement.GetProperty("items")[0].GetProperty("grade").GetProperty("regularScore").GetDecimal());
+        Assert.IsType<ConflictObjectResult>(await controller.Review(change.Id, new StudentStatusReviewRequest(true, null), CancellationToken.None));
+        Assert.NotNull(await fixture.Db.GradeRecords.FindAsync(row.Id));
+        Assert.IsType<NoContentResult>(await controller.Review(change.Id, new StudentStatusReviewRequest(true, null, true), CancellationToken.None));
+        Assert.Null(await fixture.Db.GradeRecords.FindAsync(row.Id));
+        var archive = await fixture.Db.StudentStatusChangeGradeArchives.SingleAsync();
+        Assert.Equal(row.Id, archive.OriginalGradeRecordId);
+        Assert.Equal(manager.Current.UserId, archive.ArchivedByUserId);
+        using var snapshot = System.Text.Json.JsonDocument.Parse(archive.SnapshotJson);
+        Assert.Equal(40, snapshot.RootElement.GetProperty("regularScore").GetDecimal());
+        Assert.Equal(35, snapshot.RootElement.GetProperty("items")[0].GetProperty("score").GetDecimal());
+        Assert.Equal(100, snapshot.RootElement.GetProperty("items")[0].GetProperty("weight").GetDecimal());
+        Assert.Equal("Percentage", snapshot.RootElement.GetProperty("sheet").GetProperty("evaluationMethod").GetString());
+        Assert.Single(await fixture.Db.StudentStatusChangeCourseEffects.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Suspension_never_auto_archives_a_submitted_grade_even_with_confirmation()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var change = new StudentStatusChange { StudentId = fixture.Student.Id, Type = StudentStatusChangeType.Suspension,
+            OriginalStatus = StudentStatus.Active, TargetStatus = StudentStatus.Suspended, Reason = "因病申请休学",
+            State = StudentStatusChangeState.CollegeApproved, AffectedTermId = fixture.CurrentTerm.Id };
+        var row = new GradeRecord { StudentId = fixture.Student.Id, RegularScore = 40 };
+        fixture.Db.AddRange(change, new GradeSheet { TeachingTaskId = fixture.CurrentTask.Id,
+            Status = GradeSheetStatus.Submitted, Records = [row] });
+        await fixture.Db.SaveChangesAsync();
+        var controller = new StudentStatusChangesController(fixture.Db, new ManagerDataScope());
+        Assert.IsType<ConflictObjectResult>(await controller.Review(change.Id, new StudentStatusReviewRequest(true, null, true), CancellationToken.None));
+        Assert.NotNull(await fixture.Db.GradeRecords.FindAsync(row.Id));
+        Assert.Empty(await fixture.Db.StudentStatusChangeGradeArchives.ToListAsync());
+    }
+
+    [Fact]
     public async Task Suspension_removes_only_empty_draft_grade_rows_and_keeps_an_audit_effect()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();

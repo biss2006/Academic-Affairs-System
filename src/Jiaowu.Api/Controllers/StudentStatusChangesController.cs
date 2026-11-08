@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Data;
+using System.Text.Json;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -167,6 +168,21 @@ public sealed class StudentStatusChangesController(
         return Ok(new { Items = items });
     }
 
+    [HttpGet("{id:guid}/archived-grades")]
+    public async Task<ActionResult> GetArchivedGrades(Guid id, CancellationToken token)
+    {
+        if (!await ScopedChanges().AnyAsync(x => x.Id == id, token)) return NotFound();
+        var archives = await db.StudentStatusChangeGradeArchives.AsNoTracking()
+            .Where(x => x.StudentStatusChangeId == id)
+            .OrderBy(x => x.ArchivedAt)
+            .Select(x => new { x.Id, x.TeachingTaskId, x.GradeSheetId, x.OriginalGradeRecordId,
+                TaskName = db.TeachingTasks.Where(task => task.Id == x.TeachingTaskId).Select(task => task.Name).FirstOrDefault(),
+                x.ArchivedByUserId, x.ArchivedAt, x.SnapshotJson })
+            .ToListAsync(token);
+        return Ok(archives.Select(x => new { x.Id, x.TeachingTaskId, x.TaskName, x.GradeSheetId, x.OriginalGradeRecordId,
+            x.ArchivedByUserId, x.ArchivedAt, Snapshot = JsonSerializer.Deserialize<JsonElement>(x.SnapshotJson) }));
+    }
+
     [HttpPost]
     [Authorize(Roles = SystemRoles.Student)]
     public async Task<ActionResult> Create(
@@ -301,8 +317,16 @@ public sealed class StudentStatusChangesController(
             if (await db.TeachingTaskClasses.AnyAsync(x => x.AdministrativeClassId == student.AdministrativeClassId || x.AdministrativeClassId == request.TargetClassId, token) ||
                 await db.CourseEnrollments.AnyAsync(x => x.StudentId == studentId, token) ||
                 await db.GradeRecords.AnyAsync(x => x.StudentId == studentId, token) ||
+                await db.ExperimentGradeRecords.AnyAsync(x => x.StudentId == studentId, token) ||
                 await db.AttendanceRecords.AnyAsync(x => x.StudentId == studentId, token) ||
+                await db.AttendanceCheckInAttempts.AnyAsync(x => x.StudentId == studentId, token) ||
                 await db.ExamSeats.AnyAsync(x => x.StudentId == studentId, token) ||
+                await db.OtherExamResults.AnyAsync(x => x.StudentId == studentId, token) ||
+                await db.MakeupExamEnrollments.AnyAsync(x => x.StudentId == studentId, token) ||
+                await db.CourseExemptions.AnyAsync(x => x.StudentId == studentId, token) ||
+                await db.DeferredExams.AnyAsync(x => x.StudentId == studentId, token) ||
+                await db.CourseSubstitutions.AnyAsync(x => x.StudentId == studentId, token) ||
+                await db.GraduationAuditResults.AnyAsync(x => x.StudentId == studentId, token) ||
                 await db.StudentStatusChanges.AnyAsync(x => x.StudentId == studentId && x.Type != StudentStatusChangeType.DataCorrection, token))
                 return ConflictProblem("该学生或相关班级已有教学、考试或学籍异动记录，不能直接纠错；请按学籍异动流程处理并核对历史数据。");
             var now = DateTime.UtcNow;
@@ -480,13 +504,41 @@ public sealed class StudentStatusChangesController(
                 var impact = await GetCourseImpactAsync(change, token);
                 if (impact.Any(x => x.Disposition == "ReviewRequired"))
                     return ConflictProblem("存在未发布或异常考核成绩，请先处理成绩后再批准。请查看课程影响预览。");
-                var excludedTaskIds = impact.Where(x => x.Disposition is "Remove" or "RemoveEmptyGrade")
+                if (impact.Any(x => x.Disposition == "ArchiveDraftGrade") && !request.AcknowledgeDraftGradeArchive)
+                    return ConflictProblem("存在未提交的成绩，请先核对课程影响并确认归档原成绩。");
+                var excludedTaskIds = impact.Where(x => x.Disposition is "Remove" or "RemoveEmptyGrade" or "ArchiveDraftGrade")
                     .Select(x => x.TeachingTaskId).ToArray();
                 var emptyGradeTaskIds = impact.Where(x => x.Disposition == "RemoveEmptyGrade")
                     .Select(x => x.TeachingTaskId).ToArray();
                 var emptyGrades = await db.GradeRecords.Where(x => x.StudentId == change.StudentId &&
                     emptyGradeTaskIds.Contains(x.GradeSheet!.TeachingTaskId)).ToListAsync(token);
                 db.GradeRecords.RemoveRange(emptyGrades);
+                var draftGradeTaskIds = impact.Where(x => x.Disposition == "ArchiveDraftGrade")
+                    .Select(x => x.TeachingTaskId).ToArray();
+                var draftGrades = await db.GradeRecords.Include(x => x.GradeSheet)
+                    .Include(x => x.ItemScores).ThenInclude(x => x.GradeItem)
+                    .Where(x => x.StudentId == change.StudentId && draftGradeTaskIds.Contains(x.GradeSheet!.TeachingTaskId))
+                    .ToListAsync(token);
+                foreach (var grade in draftGrades)
+                {
+                    var snapshot = new
+                    {
+                        grade.RegularScore, grade.FinalScore, grade.TotalScore, grade.GradePoint,
+                        Result = grade.Result?.ToString(), grade.IsPassed, ExamStatus = grade.ExamStatus.ToString(), grade.Notes,
+                        Sheet = new { grade.GradeSheet!.RegularWeight, grade.GradeSheet.FinalWeight,
+                            EvaluationMethod = grade.GradeSheet.EvaluationMethod.ToString(), Status = grade.GradeSheet.Status.ToString() },
+                        Items = grade.ItemScores.Select(x => new { x.GradeItemId, Name = x.GradeItem!.Name, x.GradeItem.Weight,
+                            x.GradeItem.SortOrder, SourceType = x.GradeItem.SourceType.ToString(), x.Score }).ToArray()
+                    };
+                    db.StudentStatusChangeGradeArchives.Add(new StudentStatusChangeGradeArchive
+                    {
+                        StudentStatusChangeId = change.Id, StudentId = change.StudentId,
+                        TeachingTaskId = grade.GradeSheet!.TeachingTaskId, GradeSheetId = grade.GradeSheetId,
+                        OriginalGradeRecordId = grade.Id, ArchivedByUserId = scope.UserId, ArchivedAt = reviewedAt,
+                        SnapshotJson = JsonSerializer.Serialize(snapshot, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+                    });
+                }
+                db.GradeRecords.RemoveRange(draftGrades);
                 var existingEffects = await db.StudentStatusChangeCourseEffects
                     .Where(x => x.StudentId == change.StudentId && excludedTaskIds.Contains(x.TeachingTaskId))
                     .Select(x => x.TeachingTaskId).ToListAsync(token);
@@ -578,6 +630,7 @@ public sealed class StudentStatusChangesController(
         var grades = await db.GradeRecords.AsNoTracking()
             .Where(x => x.StudentId == studentId && ids.Contains(x.GradeSheet!.TeachingTaskId))
             .Select(x => new { x.Id, x.GradeSheet!.TeachingTaskId, x.PublishedAt, SheetStatus = x.GradeSheet.Status,
+                x.GradeSheet.RegularWeight, x.GradeSheet.FinalWeight, x.GradeSheet.EvaluationMethod,
                 x.ExamStatus, x.RegularScore, x.FinalScore, x.TotalScore, x.GradePoint, x.IsPassed, x.Result, x.Notes,
                 HasScores = x.ItemScores.Any(s => s.Score != null),
                 HasSubmissions = x.ScoreSubmissions.Any() || x.SubmissionBatches.Any(),
@@ -585,6 +638,9 @@ public sealed class StudentStatusChangesController(
                     db.GradeAppeals.Any(a => a.GradeRecordId == x.Id) ||
                     db.MakeupExamEnrollments.Any(e => e.SourceGradeRecordId == x.Id) })
             .ToListAsync(token);
+        var gradeIds = grades.Select(x => x.Id).ToArray();
+        var itemScores = await db.GradeItemScores.AsNoTracking().Where(x => gradeIds.Contains(x.GradeRecordId))
+            .Select(x => new { x.GradeRecordId, x.GradeItemId, Name = x.GradeItem!.Name, x.GradeItem.Weight, x.Score }).ToListAsync(token);
         return tasks.Select(task =>
         {
             var records = grades.Where(x => x.TeachingTaskId == task.Id).ToArray();
@@ -597,8 +653,16 @@ public sealed class StudentStatusChangesController(
                     x.ExamStatus == GradeExamStatus.Normal && x.RegularScore == null && x.FinalScore == null &&
                     x.TotalScore == null && x.GradePoint == null && x.IsPassed == null && x.Result == null &&
                     x.Notes == null && !x.HasScores && !x.HasSubmissions && !x.HasReferences)
-                    ? "RemoveEmptyGrade" : "ReviewRequired";
-            return new CourseImpactItem(task.Id, task.Name, task.TermName, disposition);
+                    ? "RemoveEmptyGrade" : records.All(x => x.PublishedAt == null &&
+                        x.SheetStatus is GradeSheetStatus.Draft or GradeSheetStatus.Returned &&
+                        !x.HasSubmissions && !x.HasReferences) ? "ArchiveDraftGrade" : "ReviewRequired";
+            var grade = records.FirstOrDefault();
+            var preview = grade is null ? null : new CourseImpactGrade(grade.RegularScore, grade.FinalScore,
+                grade.TotalScore, grade.GradePoint, grade.Result?.ToString(), grade.IsPassed, grade.ExamStatus.ToString(), grade.Notes,
+                grade.RegularWeight, grade.FinalWeight, grade.EvaluationMethod.ToString(),
+                itemScores.Where(x => x.GradeRecordId == grade.Id)
+                    .Select(x => new CourseImpactItemScore(x.GradeItemId, x.Name, x.Weight, x.Score)).ToArray());
+            return new CourseImpactItem(task.Id, task.Name, task.TermName, disposition, preview);
         }).ToList();
     }
 
@@ -742,11 +806,16 @@ public sealed record StudentStatusChangeRequest(
     DateOnly? ServiceStartDate = null,
     DateOnly? DischargeDate = null);
 
-public sealed record CourseImpactItem(Guid TeachingTaskId, string TaskName, string TermName, string Disposition);
+public sealed record CourseImpactItem(Guid TeachingTaskId, string TaskName, string TermName, string Disposition, CourseImpactGrade? Grade = null);
+public sealed record CourseImpactGrade(decimal? RegularScore, decimal? FinalScore, decimal? TotalScore, decimal? GradePoint,
+    string? Result, bool? IsPassed, string ExamStatus, string? Notes, decimal RegularWeight, decimal FinalWeight,
+    string EvaluationMethod, IReadOnlyCollection<CourseImpactItemScore> Items);
+public sealed record CourseImpactItemScore(Guid GradeItemId, string Name, decimal Weight, decimal? Score);
 
 public sealed record StudentStatusReviewRequest(
     bool Approved,
-    [MaxLength(500)] string? Comment);
+    [MaxLength(500)] string? Comment,
+    bool AcknowledgeDraftGradeArchive = false);
 
 public sealed record StudentStatusCorrectionRequest(
     StudentStatus ExpectedStatus, Guid ExpectedClassId, StudentStatus TargetStatus, Guid TargetClassId,

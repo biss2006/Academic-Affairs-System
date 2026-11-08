@@ -42,6 +42,21 @@ public sealed class StudentStatusChangeCourseEffect : EntityBase
     public Guid TeachingTaskId { get; set; }
 }
 
+// Immutable snapshot of an editable, unpublished grade row removed when an
+// authorized reviewer confirms its handling as part of a status change.
+public sealed class StudentStatusChangeGradeArchive : EntityBase
+{
+    public Guid StudentStatusChangeId { get; set; }
+    public StudentStatusChange? StudentStatusChange { get; set; }
+    public Guid StudentId { get; set; }
+    public Guid TeachingTaskId { get; set; }
+    public Guid GradeSheetId { get; set; }
+    public Guid OriginalGradeRecordId { get; set; }
+    public Guid ArchivedByUserId { get; set; }
+    public DateTime ArchivedAt { get; set; }
+    public required string SnapshotJson { get; set; }
+}
+
 public sealed class StudentStatusChangeEvent : EntityBase
 {
     public Guid StudentStatusChangeId { get; set; }

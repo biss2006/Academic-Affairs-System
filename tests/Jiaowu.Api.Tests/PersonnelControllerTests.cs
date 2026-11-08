@@ -5,10 +5,12 @@ using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Caching;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using ClosedXML.Excel;
 
 namespace Jiaowu.Api.Tests;
 
@@ -36,6 +38,41 @@ public sealed class PersonnelControllerTests
         Assert.IsType<ConflictObjectResult>(await controller.UpdateStudent(student.Id, request, CancellationToken.None));
         Assert.Equal("原名", (await db.Students.FindAsync(student.Id))!.Name);
         Assert.Equal(StudentStatus.Active, student.Status);
+    }
+
+    [Fact]
+    public async Task Student_import_rejects_status_changes_and_rolls_back_the_whole_batch()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var college = new College { Code = "C", Name = "学院" };
+        var major = new Major { Code = "M", Name = "专业", CollegeId = college.Id, DegreeType = "工学" };
+        var studentClass = new AdministrativeClass { Code = "M26", Name = "班级", Grade = 2026, MajorId = major.Id };
+        var student = new Student { StudentNumber = "2026001", Name = "原名", EnrollmentYear = 2026,
+            EnrollmentDate = new DateOnly(2026, 9, 1), AdministrativeClassId = studentClass.Id };
+        db.AddRange(college, major, studentClass, student);
+        await db.SaveChangesAsync();
+        var controller = new PersonnelExcelController(db, new TestDataScope(college.Id), NoOpAppCache.Instance);
+        var template = Assert.IsType<FileContentResult>(controller.DownloadTemplate("students"));
+        using var workbook = new XLWorkbook(new MemoryStream(template.FileContents));
+        var sheet = workbook.Worksheets.First(x => x.Name != "填写说明");
+        var rows = new[] { new[] { "2026001", "新名", "男", "M26", "2026", "2026-09-01", "休学" },
+            new[] { "2026002", "新学生", "男", "M26", "2026", "2026-09-01", "在籍" } };
+        for (var row = 0; row < rows.Length; row++)
+            for (var column = 0; column < rows[row].Length; column++)
+                sheet.Cell(row + 2, column + 1).Value = rows[row][column];
+        await using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        stream.Position = 0;
+        var response = await controller.Import("students", new FormFile(stream, 0, stream.Length, "file", "students.xlsx"), CancellationToken.None);
+        Assert.IsType<ValidationProblemDetails>(Assert.IsType<ObjectResult>(response.Result).Value);
+        db.ChangeTracker.Clear();
+        var saved = Assert.Single(await db.Students.AsNoTracking().ToListAsync());
+        Assert.Equal("原名", saved.Name);
+        Assert.Equal(StudentStatus.Active, saved.Status);
     }
 
     [Fact]

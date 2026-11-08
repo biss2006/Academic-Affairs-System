@@ -7135,6 +7135,57 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.ToTable("StudentStatusChangeEvents");
                 });
 
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentStatusChangeGradeArchive", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("ArchivedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("ArchivedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("GradeSheetId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("OriginalGradeRecordId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("StudentStatusChangeId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("TeachingTaskId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GradeSheetId");
+
+                    b.HasIndex("TeachingTaskId");
+
+                    b.HasIndex("StudentId", "TeachingTaskId");
+
+                    b.HasIndex("StudentStatusChangeId", "OriginalGradeRecordId")
+                        .IsUnique();
+
+                    b.ToTable("StudentStatusChangeGradeArchives");
+                });
+
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.Teacher", b =>
                 {
                     b.Property<Guid>("Id")
@@ -11249,6 +11300,35 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .WithMany()
                         .HasForeignKey("StudentStatusChangeId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("StudentStatusChange");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentStatusChangeGradeArchive", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.GradeSheet", null)
+                        .WithMany()
+                        .HasForeignKey("GradeSheetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.StudentStatusChange", "StudentStatusChange")
+                        .WithMany()
+                        .HasForeignKey("StudentStatusChangeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.TeachingTask", null)
+                        .WithMany()
+                        .HasForeignKey("TeachingTaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("StudentStatusChange");
