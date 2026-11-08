@@ -519,6 +519,31 @@ public sealed class ApprovalsControllerTests
     }
 
     [Fact]
+    public async Task Demotion_removes_original_class_tasks_but_keeps_shared_tasks_and_enrollment_year()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var originalClass = await fixture.Db.AdministrativeClasses.FindAsync(fixture.Student.AdministrativeClassId);
+        var targetClass = new AdministrativeClass { Code = "CS2027-D", Name = "降级班", Grade = 2027, MajorId = originalClass!.MajorId };
+        var sharedTask = new TeachingTask { TaskNumber = "SHARED", Name = "共用教学班", CourseId = fixture.SubstituteCourse.Id,
+            AcademicTermId = fixture.CurrentTerm.Id, Capacity = 30, Classes = [
+                new TeachingTaskClass { AdministrativeClassId = originalClass.Id },
+                new TeachingTaskClass { AdministrativeClassId = targetClass.Id }] };
+        var change = new StudentStatusChange { StudentId = fixture.Student.Id, Type = StudentStatusChangeType.Demotion,
+            OriginalStatus = StudentStatus.Active, TargetStatus = StudentStatus.Active, Reason = "降级申请", State = StudentStatusChangeState.CollegeApproved,
+            AffectedTermId = fixture.CurrentTerm.Id, OriginalClassId = originalClass.Id, TargetClassId = targetClass.Id };
+        fixture.Db.AddRange(targetClass, sharedTask, change);
+        await fixture.Db.SaveChangesAsync();
+        var controller = new StudentStatusChangesController(fixture.Db, new ManagerDataScope());
+        Assert.IsType<NoContentResult>(await controller.Review(change.Id, new StudentStatusReviewRequest(true, null), CancellationToken.None));
+        var student = await fixture.Db.Students.FindAsync(fixture.Student.Id);
+        Assert.Equal(targetClass.Id, student!.AdministrativeClassId);
+        Assert.Equal(2026, student.EnrollmentYear);
+        var effects = await fixture.Db.StudentStatusChangeCourseEffects.ToListAsync();
+        Assert.Contains(effects, x => x.TeachingTaskId == fixture.CurrentTask.Id);
+        Assert.DoesNotContain(effects, x => x.TeachingTaskId == sharedTask.Id);
+    }
+
+    [Fact]
     public async Task Legacy_student_status_progress_discloses_missing_history()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();

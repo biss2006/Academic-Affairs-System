@@ -88,6 +88,7 @@ public sealed class StudentStatusChangesController(
             {
                 StudentStatusChangeType.Suspension,
                 StudentStatusChangeType.Enlistment,
+                StudentStatusChangeType.Demotion,
                 StudentStatusChangeType.Withdrawal
             },
             StudentStatus.Suspended or StudentStatus.Retained => new[]
@@ -105,7 +106,8 @@ public sealed class StudentStatusChangesController(
         var hasEnlistment = student.Status == StudentStatus.Retained && await db.StudentStatusChanges.AnyAsync(x =>
             x.StudentId == student.Id && x.Type == StudentStatusChangeType.Enlistment && x.State == StudentStatusChangeState.Approved, token);
         return Ok(new { student.Status, Types = types, HasPending = hasPending,
-            CurrentClassId = student.AdministrativeClassId, MajorId = student.AdministrativeClass!.MajorId, RequiresDischargeDate = hasEnlistment });
+            CurrentClassId = student.AdministrativeClassId, MajorId = student.AdministrativeClass!.MajorId,
+            CurrentGrade = student.AdministrativeClass.Grade, RequiresDischargeDate = hasEnlistment });
     }
 
     [HttpGet("{id:guid}/course-impact")]
@@ -114,7 +116,7 @@ public sealed class StudentStatusChangesController(
         var change = await ScopedChanges().Include(x => x.Student)
             .FirstOrDefaultAsync(x => x.Id == id, token);
         if (change is null) return NotFound();
-        if (change.Type is not (StudentStatusChangeType.Suspension or StudentStatusChangeType.Withdrawal or StudentStatusChangeType.Enlistment))
+        if (change.Type is not (StudentStatusChangeType.Suspension or StudentStatusChangeType.Withdrawal or StudentStatusChangeType.Enlistment or StudentStatusChangeType.Demotion))
             return Ok(new { Items = Array.Empty<CourseImpactItem>() });
         if (change.AffectedTermId is null)
             return ConflictProblem("该申请缺少受影响学期，请重新提交申请。");
@@ -139,6 +141,8 @@ public sealed class StudentStatusChangesController(
                 StudentStatus.Suspended,
             StudentStatusChangeType.Enlistment when student.Status == StudentStatus.Active =>
                 StudentStatus.Retained,
+            StudentStatusChangeType.Demotion when student.Status == StudentStatus.Active =>
+                StudentStatus.Active,
             StudentStatusChangeType.Resumption when student.Status is StudentStatus.Suspended or StudentStatus.Retained =>
                 StudentStatus.Active,
             StudentStatusChangeType.Withdrawal when student.Status is StudentStatus.Active or StudentStatus.Suspended or StudentStatus.Retained =>
@@ -159,7 +163,7 @@ public sealed class StudentStatusChangesController(
                     request.DischargeDate < lastEnlistment.ServiceStartDate))
                 return ValidationProblem("退役复学须填写不晚于今天且不早于入伍日期的退役日期。");
         }
-        if (request.Type is StudentStatusChangeType.Suspension or StudentStatusChangeType.Withdrawal or StudentStatusChangeType.Enlistment or StudentStatusChangeType.Resumption)
+        if (request.Type is StudentStatusChangeType.Suspension or StudentStatusChangeType.Withdrawal or StudentStatusChangeType.Enlistment or StudentStatusChangeType.Resumption or StudentStatusChangeType.Demotion)
         {
             var term = await db.AcademicTerms.AsNoTracking().FirstOrDefaultAsync(
                 x => x.Id == request.AffectedTermId, token);
@@ -168,14 +172,16 @@ public sealed class StudentStatusChangesController(
             if (term.StartDate > DateOnly.FromDateTime(DateTime.UtcNow))
                 return ValidationProblem("异动当前在批准后立即生效，不能选择尚未开始的学期。");
         }
-        if (request.Type == StudentStatusChangeType.Resumption)
+        if (request.Type is StudentStatusChangeType.Resumption or StudentStatusChangeType.Demotion)
         {
             var originalClass = await db.AdministrativeClasses.AsNoTracking()
                 .SingleAsync(x => x.Id == student.AdministrativeClassId, token);
             var targetClass = await db.AdministrativeClasses.AsNoTracking()
                 .FirstOrDefaultAsync(x => x.Id == request.TargetClassId && x.IsEnabled, token);
             if (targetClass is null || targetClass.MajorId != originalClass.MajorId)
-                return ValidationProblem("复学须选择本专业的有效目标班级；跨专业调整需另行审批。");
+                return ValidationProblem("须选择本专业的有效目标班级；跨专业调整需另行审批。");
+            if (request.Type == StudentStatusChangeType.Demotion && targetClass.Grade <= originalClass.Grade)
+                return ValidationProblem("降级目标班级须属于本专业的较低年级。");
         }
         if (await db.StudentStatusChanges.AnyAsync(x => x.StudentId == student.Id &&
                 x.State != StudentStatusChangeState.Approved &&
@@ -188,7 +194,7 @@ public sealed class StudentStatusChangesController(
             OriginalStatus = student.Status, TargetStatus = target.Value,
             Reason = request.Reason.Trim(), AffectedTermId = request.AffectedTermId,
             OriginalClassId = student.AdministrativeClassId,
-            TargetClassId = request.Type == StudentStatusChangeType.Resumption ? request.TargetClassId : null,
+            TargetClassId = request.Type is StudentStatusChangeType.Resumption or StudentStatusChangeType.Demotion ? request.TargetClassId : null,
             ServiceStartDate = request.Type == StudentStatusChangeType.Enlistment ? request.ServiceStartDate : null,
             DischargeDate = request.Type == StudentStatusChangeType.Resumption ? request.DischargeDate : null
         };
@@ -288,7 +294,14 @@ public sealed class StudentStatusChangesController(
                 }
                 change.Student.AdministrativeClassId = targetClass.Id;
             }
-            if (change.Type is StudentStatusChangeType.Suspension or StudentStatusChangeType.Withdrawal or StudentStatusChangeType.Enlistment)
+            if (change.Type == StudentStatusChangeType.Demotion)
+            {
+                var originalClass = await db.AdministrativeClasses.AsNoTracking().SingleAsync(x => x.Id == change.Student.AdministrativeClassId, token);
+                var targetClass = await db.AdministrativeClasses.AsNoTracking().FirstOrDefaultAsync(x => x.Id == change.TargetClassId &&
+                    x.IsEnabled && x.MajorId == originalClass.MajorId && x.Grade > originalClass.Grade, token);
+                if (targetClass is null) return ConflictProblem("降级目标班级已不可用或不符合年级要求。");
+            }
+            if (change.Type is StudentStatusChangeType.Suspension or StudentStatusChangeType.Withdrawal or StudentStatusChangeType.Enlistment or StudentStatusChangeType.Demotion)
             {
                 if (change.AffectedTermId is null)
                     return ConflictProblem("该申请缺少受影响学期，请驳回后重新提交。");
@@ -332,6 +345,19 @@ public sealed class StudentStatusChangesController(
                         enrollment.WithdrawnAt = reviewedAt;
                     }
                 }
+                if (change.Type == StudentStatusChangeType.Demotion)
+                {
+                    var start = (await db.AcademicTerms.AsNoTracking().SingleAsync(x => x.Id == change.AffectedTermId, token)).StartDate;
+                    var oldTargetTasks = await db.TeachingTasks.AsNoTracking().Where(x => x.AcademicTerm!.StartDate < start &&
+                        x.Classes.Any(c => c.AdministrativeClassId == change.TargetClassId) &&
+                        !db.GradeRecords.Any(g => g.StudentId == change.StudentId && g.GradeSheet!.TeachingTaskId == x.Id) &&
+                        !db.StudentStatusChangeCourseEffects.Any(e => e.StudentId == change.StudentId && e.TeachingTaskId == x.Id))
+                        .Select(x => x.Id).ToListAsync(token);
+                    foreach (var taskId in oldTargetTasks)
+                        db.StudentStatusChangeCourseEffects.Add(new StudentStatusChangeCourseEffect
+                        { StudentStatusChangeId = change.Id, StudentId = change.StudentId, TeachingTaskId = taskId });
+                    change.Student.AdministrativeClassId = change.TargetClassId!.Value;
+                }
             }
             change.State = StudentStatusChangeState.Approved;
             change.Student!.Status = change.TargetStatus;
@@ -367,9 +393,14 @@ public sealed class StudentStatusChangesController(
         var term = await db.AcademicTerms.AsNoTracking().SingleAsync(x => x.Id == change.AffectedTermId, token);
         var studentId = change.StudentId;
         var classId = change.Student!.AdministrativeClassId;
+        var isDemotion = change.Type == StudentStatusChangeType.Demotion;
+        var targetClassId = change.TargetClassId;
         var tasks = await db.TeachingTasks.AsNoTracking()
             .Where(x => x.AcademicTerm!.StartDate >= term.StartDate &&
-                (x.Classes.Any(c => c.AdministrativeClassId == classId) ||
+                (isDemotion
+                ? x.Classes.Any(c => c.AdministrativeClassId == classId) &&
+                  !x.Classes.Any(c => c.AdministrativeClassId == targetClassId)
+                : x.Classes.Any(c => c.AdministrativeClassId == classId) ||
                  db.CourseEnrollments.Any(e => e.StudentId == studentId &&
                     e.CourseSelectionOffering!.TeachingTaskId == x.Id &&
                     (e.Status == CourseEnrollmentStatus.Enrolled || e.Status == CourseEnrollmentStatus.Waitlisted))))

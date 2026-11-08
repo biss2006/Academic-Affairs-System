@@ -52,7 +52,8 @@ public enum StudentStatusChangeType
     Suspension = 1,
     Resumption = 2,
     Withdrawal = 3,
-    Enlistment = 4
+    Enlistment = 4,
+    Demotion = 5
 }
 
 public enum StudentStatusChangeState
