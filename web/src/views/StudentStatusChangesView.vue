@@ -23,8 +23,9 @@ const applyDialog = ref(false)
 const reviewDialog = ref(false)
 const selected = ref<any | null>(null)
 const reviewApproved = ref(true)
-const applyForm = reactive({ type: '', reason: '', affectedTermId: '' })
+const applyForm = reactive({ type: '', reason: '', affectedTermId: '', targetClassId: '', serviceStartDate: '', dischargeDate: '' })
 const terms = ref<any[]>([])
+const classes = ref<any[]>([])
 const courseImpact = ref<any[]>([])
 const impactLoading = ref(false)
 const impactError = ref(false)
@@ -105,6 +106,9 @@ function openApply() {
   applyForm.type = options.value?.types?.[0] ?? ''
   applyForm.reason = ''
   applyForm.affectedTermId = terms.value.find(x => x.isCurrent)?.id ?? ''
+  applyForm.targetClassId = options.value?.currentClassId ?? ''
+  applyForm.serviceStartDate = ''
+  applyForm.dischargeDate = ''
   applyDialog.value = true
 }
 async function submitApply() {
@@ -112,12 +116,24 @@ async function submitApply() {
     ElMessage.warning(t('statusChanges.messages.invalidApplication'))
     return
   }
-  if (['Suspension', 'Withdrawal'].includes(applyForm.type) && !applyForm.affectedTermId) {
+  if (['Suspension', 'Withdrawal', 'Enlistment'].includes(applyForm.type) && !applyForm.affectedTermId) {
     ElMessage.warning(t('statusChangeImpact.affectedTermRequired'))
     return
   }
+  if (applyForm.type === 'Resumption' && !applyForm.targetClassId) {
+    ElMessage.warning(t('statusChangeImpact.targetClassRequired'))
+    return
+  }
+  if (applyForm.type === 'Enlistment' && !applyForm.serviceStartDate) {
+    ElMessage.warning(t('statusChangeImpact.serviceDateRequired'))
+    return
+  }
+  if (applyForm.type === 'Resumption' && options.value?.requiresDischargeDate && !applyForm.dischargeDate) {
+    ElMessage.warning(t('statusChangeImpact.dischargeDateRequired'))
+    return
+  }
   try {
-    await http.post('/student-status-changes', { ...applyForm, affectedTermId: ['Suspension', 'Withdrawal'].includes(applyForm.type) ? applyForm.affectedTermId : null })
+    await http.post('/student-status-changes', { ...applyForm, affectedTermId: ['Suspension', 'Withdrawal', 'Enlistment'].includes(applyForm.type) ? applyForm.affectedTermId : null, targetClassId: applyForm.type === 'Resumption' ? applyForm.targetClassId : null, serviceStartDate: applyForm.type === 'Enlistment' ? applyForm.serviceStartDate : null, dischargeDate: applyForm.type === 'Resumption' && applyForm.dischargeDate ? applyForm.dischargeDate : null })
     applyDialog.value = false
     ElMessage.success(t('statusChanges.messages.submitted'))
     await load(true)
@@ -144,7 +160,7 @@ async function openReview(change: any, approved: boolean) {
   reviewDialog.value = true
   courseImpact.value = []
   impactError.value = false
-  if (approved && ['Suspension', 'Withdrawal'].includes(change.type)) {
+  if (approved && ['Suspension', 'Withdrawal', 'Enlistment'].includes(change.type)) {
     impactLoading.value = true
     try {
       const response = await http.get(`/student-status-changes/${change.id}/course-impact`)
@@ -177,7 +193,11 @@ async function submitReview() {
 
 onMounted(async () => {
   if (isStudent.value) {
-    try { terms.value = (await http.get('/base-data/terms')).data }
+    try {
+      const [termResponse, classResponse] = await Promise.all([http.get('/base-data/terms'), http.get('/base-data/classes')])
+      terms.value = termResponse.data
+      classes.value = classResponse.data
+    }
     catch (error) { ElMessage.error(apiErrorMessage(error)) }
   }
   await load()
@@ -232,6 +252,9 @@ onMounted(async () => {
           <span>{{ t('statusChanges.reason') }}</span>
           <p>{{ change.reason }}</p>
           <p v-if="change.affectedTermName">{{ t('statusChangeImpact.affectedTerm') }}: {{ change.affectedTermName }}</p>
+          <p v-if="change.targetClassName">{{ t('statusChangeImpact.targetClass') }}: {{ change.originalClassName }} → {{ change.targetClassName }}</p>
+          <p v-if="change.serviceStartDate">{{ t('statusChangeImpact.serviceDate') }}: {{ change.serviceStartDate }}</p>
+          <p v-if="change.dischargeDate">{{ t('statusChangeImpact.dischargeDate') }}: {{ change.dischargeDate }}</p>
         </div>
 
         <div class="approval-track">
@@ -277,11 +300,23 @@ onMounted(async () => {
         </el-form-item>
         <el-form-item :label="t('statusChanges.reason')"><el-input v-model="applyForm.reason" type="textarea" :rows="6" maxlength="1000" show-word-limit :placeholder="t('statusChanges.reasonPlaceholder')" />
         </el-form-item>
-        <el-form-item v-if="['Suspension', 'Withdrawal'].includes(applyForm.type)" :label="t('statusChangeImpact.affectedTerm')">
+        <el-form-item v-if="['Suspension', 'Withdrawal', 'Enlistment'].includes(applyForm.type)" :label="t('statusChangeImpact.affectedTerm')">
           <el-select v-model="applyForm.affectedTermId" :placeholder="t('statusChangeImpact.affectedTermRequired')" style="width: 100%">
             <el-option v-for="term in terms" :key="term.id" :label="term.name" :value="term.id" />
           </el-select>
           <small>{{ t('statusChangeImpact.affectedTermHint') }}</small>
+        </el-form-item>
+        <el-form-item v-if="applyForm.type === 'Resumption'" :label="t('statusChangeImpact.targetClass')">
+          <el-select v-model="applyForm.targetClassId" filterable :placeholder="t('statusChangeImpact.targetClassRequired')" style="width: 100%">
+            <el-option v-for="item in classes.filter(x => x.majorId === options?.majorId && x.isEnabled)" :key="item.id" :label="`${item.grade} · ${item.name}`" :value="item.id" />
+          </el-select>
+          <small>{{ t('statusChangeImpact.targetClassHint') }}</small>
+        </el-form-item>
+        <el-form-item v-if="applyForm.type === 'Enlistment'" :label="t('statusChangeImpact.serviceDate')">
+          <el-date-picker v-model="applyForm.serviceStartDate" type="date" value-format="YYYY-MM-DD" />
+        </el-form-item>
+        <el-form-item v-if="applyForm.type === 'Resumption' && options?.requiresDischargeDate" :label="t('statusChangeImpact.dischargeDate')">
+          <el-date-picker v-model="applyForm.dischargeDate" type="date" value-format="YYYY-MM-DD" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -296,7 +331,7 @@ onMounted(async () => {
         <p>{{ selected.collegeName }} · {{ selected.className }}</p>
       </div>
       <el-form label-position="top">
-        <div v-if="reviewApproved && ['Suspension', 'Withdrawal'].includes(selected?.type)" v-loading="impactLoading">
+        <div v-if="reviewApproved && ['Suspension', 'Withdrawal', 'Enlistment'].includes(selected?.type)" v-loading="impactLoading">
           <h4>{{ t('statusChangeImpact.courseImpact') }}</h4>
           <p>{{ t('statusChangeImpact.courseImpactHint') }}</p>
           <el-table :data="courseImpact" max-height="260">

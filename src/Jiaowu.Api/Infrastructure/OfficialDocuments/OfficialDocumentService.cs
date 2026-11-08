@@ -151,6 +151,7 @@ public sealed class OfficialDocumentService(
     {
         StudentStatus.Active => "在读",
         StudentStatus.Suspended => "休学",
+        StudentStatus.Retained => "保留学籍",
         StudentStatus.Graduated => "已毕业",
         StudentStatus.Withdrawn => "退学",
         _ => "未知"

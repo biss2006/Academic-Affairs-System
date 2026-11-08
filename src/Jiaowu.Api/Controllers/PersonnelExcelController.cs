@@ -585,11 +585,13 @@ public sealed class PersonnelExcelController(
             return StudentStatus.Active;
         if (value == "休学" || value.Equals("Suspended", StringComparison.OrdinalIgnoreCase))
             return StudentStatus.Suspended;
+        if (value == "保留学籍" || value.Equals("Retained", StringComparison.OrdinalIgnoreCase))
+            return StudentStatus.Retained;
         if (value == "毕业" || value.Equals("Graduated", StringComparison.OrdinalIgnoreCase))
             return StudentStatus.Graduated;
         if (value == "退学" || value.Equals("Withdrawn", StringComparison.OrdinalIgnoreCase))
             return StudentStatus.Withdrawn;
-        errors.Add($"第 {row.RowNumber} 行：“学籍状态”请填写在籍、休学、毕业或退学。");
+        errors.Add($"第 {row.RowNumber} 行：“学籍状态”请填写在籍、休学、保留学籍、毕业或退学。");
         return null;
     }
 
@@ -622,6 +624,7 @@ public sealed class PersonnelExcelController(
     {
         StudentStatus.Active => "在籍",
         StudentStatus.Suspended => "休学",
+        StudentStatus.Retained => "保留学籍",
         StudentStatus.Graduated => "毕业",
         _ => "退学"
     };

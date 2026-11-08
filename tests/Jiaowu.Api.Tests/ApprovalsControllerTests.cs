@@ -435,6 +435,63 @@ public sealed class ApprovalsControllerTests
     }
 
     [Fact]
+    public async Task Enlistment_retains_status_and_resumption_assigns_approved_class()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var targetClass = new AdministrativeClass { Code = "CS2027-01", Name = "计科 2027-1 班",
+            MajorId = (await fixture.Db.AdministrativeClasses.FindAsync(fixture.Student.AdministrativeClassId))!.MajorId, Grade = 2027 };
+        var enlistment = new StudentStatusChange { StudentId = fixture.Student.Id, Type = StudentStatusChangeType.Enlistment,
+            OriginalStatus = StudentStatus.Active, TargetStatus = StudentStatus.Retained, Reason = "应征入伍保留学籍",
+            State = StudentStatusChangeState.CollegeApproved, AffectedTermId = fixture.CurrentTerm.Id,
+            OriginalClassId = fixture.Student.AdministrativeClassId };
+        fixture.Db.AddRange(targetClass, enlistment);
+        await fixture.Db.SaveChangesAsync();
+        var manager = new StudentStatusChangesController(fixture.Db, new ManagerDataScope());
+        Assert.IsType<NoContentResult>(await manager.Review(enlistment.Id, new StudentStatusReviewRequest(true, null), CancellationToken.None));
+        Assert.Equal(StudentStatus.Retained, (await fixture.Db.Students.FindAsync(fixture.Student.Id))!.Status);
+        var resumption = new StudentStatusChange { StudentId = fixture.Student.Id, Type = StudentStatusChangeType.Resumption,
+            OriginalStatus = StudentStatus.Retained, TargetStatus = StudentStatus.Active, Reason = "退役后申请复学",
+            State = StudentStatusChangeState.CollegeApproved, OriginalClassId = fixture.Student.AdministrativeClassId, TargetClassId = targetClass.Id };
+        fixture.Db.Add(resumption);
+        await fixture.Db.SaveChangesAsync();
+        Assert.IsType<NoContentResult>(await manager.Review(resumption.Id, new StudentStatusReviewRequest(true, null), CancellationToken.None));
+        var student = await fixture.Db.Students.FindAsync(fixture.Student.Id);
+        Assert.Equal(StudentStatus.Active, student!.Status);
+        Assert.Equal(targetClass.Id, student.AdministrativeClassId);
+        Assert.Equal(2026, student.EnrollmentYear);
+    }
+
+    [Fact]
+    public async Task Resumption_rejects_a_target_class_in_another_major()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        fixture.Student.Status = StudentStatus.Suspended;
+        var otherMajor = new Major { Code = "OTHER", Name = "其他专业", CollegeId = fixture.CurrentCourse.CollegeId, DegreeType = "工学" };
+        var otherClass = new AdministrativeClass { Code = "OTHER27", Name = "其他班", MajorId = otherMajor.Id, Grade = 2027 };
+        fixture.Db.AddRange(otherMajor, otherClass);
+        await fixture.Db.SaveChangesAsync();
+        var controller = new StudentStatusChangesController(fixture.Db, new StudentDataScope(fixture.Student.UserId!.Value));
+        var result = await controller.Create(new StudentStatusChangeRequest(StudentStatusChangeType.Resumption,
+            "休学期满申请办理复学", TargetClassId: otherClass.Id), CancellationToken.None);
+        Assert.IsAssignableFrom<ProblemDetails>(Assert.IsType<ObjectResult>(result).Value);
+        Assert.Empty(await fixture.Db.StudentStatusChanges.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Enlistment_application_requires_a_service_date()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var controller = new StudentStatusChangesController(fixture.Db, new StudentDataScope(fixture.Student.UserId!.Value));
+        var invalid = await controller.Create(new StudentStatusChangeRequest(StudentStatusChangeType.Enlistment,
+            "应征入伍申请保留学籍", fixture.CurrentTerm.Id), CancellationToken.None);
+        Assert.IsAssignableFrom<ProblemDetails>(Assert.IsType<ObjectResult>(invalid).Value);
+        var valid = await controller.Create(new StudentStatusChangeRequest(StudentStatusChangeType.Enlistment,
+            "应征入伍申请保留学籍", fixture.CurrentTerm.Id, ServiceStartDate: new DateOnly(2026, 9, 10)), CancellationToken.None);
+        Assert.IsType<CreatedResult>(valid);
+        Assert.Equal(new DateOnly(2026, 9, 10), (await fixture.Db.StudentStatusChanges.SingleAsync()).ServiceStartDate);
+    }
+
+    [Fact]
     public async Task Legacy_student_status_progress_discloses_missing_history()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();

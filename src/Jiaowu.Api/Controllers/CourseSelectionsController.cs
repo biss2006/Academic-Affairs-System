@@ -1816,14 +1816,15 @@ public sealed class CourseSelectionsController(
                 CourseName = x.Course.Name,
                 x.Capacity,
                 StudentCount = db.Students.Count(student =>
-                    (student.Status == StudentStatus.Active &&
-                     x.Classes.Any(assignment =>
+                    student.Status == StudentStatus.Active &&
+                    !db.StudentStatusChangeCourseEffects.Any(effect => effect.StudentId == student.Id && effect.TeachingTaskId == x.Id) &&
+                    (x.Classes.Any(assignment =>
                          assignment.AdministrativeClassId ==
-                         student.AdministrativeClassId)) ||
+                         student.AdministrativeClassId) ||
                     db.CourseEnrollments.Any(enrollment =>
                         enrollment.StudentId == student.Id &&
                         enrollment.Status == CourseEnrollmentStatus.Enrolled &&
-                        enrollment.CourseSelectionOffering!.TeachingTaskId == x.Id))
+                        enrollment.CourseSelectionOffering!.TeachingTaskId == x.Id)))
             })
             .ToListAsync(cancellationToken));
     }

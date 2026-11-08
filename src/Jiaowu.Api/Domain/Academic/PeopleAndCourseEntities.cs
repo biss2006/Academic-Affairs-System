@@ -123,7 +123,8 @@ public enum StudentStatus
     Active = 1,
     Suspended = 2,
     Graduated = 3,
-    Withdrawn = 4
+    Withdrawn = 4,
+    Retained = 5
 }
 
 public enum CourseNature

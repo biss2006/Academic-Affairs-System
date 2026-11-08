@@ -37,6 +37,7 @@ function courseNatureLabel(value: string, fallback: string) {
 }
 
 function studentStatusLabel(value: string) {
+  if (value === 'Retained') return t('statusChangeImpact.retained')
   const keys: Record<string, string> = { Active: 'active', Suspended: 'suspended', Graduated: 'graduated', Withdrawn: 'withdrawn' }
   return keys[value] ? t(`statisticsStatuses.${keys[value]}`) : value
 }

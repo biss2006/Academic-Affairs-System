@@ -117,7 +117,7 @@ const teacherStatusLabels = computed<Record<string, string>>(() => ({
   Active: t('personnel.activeTeacher'), OnLeave: t('personnel.onLeave'), Retired: t('personnel.retired'), Departed: t('personnel.departed'),
 }))
 const studentStatusLabels = computed<Record<string, string>>(() => ({
-  Active: t('personnel.activeStudent'), Suspended: t('personnel.suspended'), Graduated: t('personnel.graduated'), Withdrawn: t('personnel.withdrawn'),
+  Active: t('personnel.activeStudent'), Suspended: t('personnel.suspended'), Retained: t('statusChangeImpact.retained'), Graduated: t('personnel.graduated'), Withdrawn: t('personnel.withdrawn'),
 }))
 const specialTagOptions = [
   '肢体残疾', '行动不便', '轮椅使用者', '视力障碍', '听力障碍',

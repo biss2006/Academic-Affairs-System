@@ -6989,6 +6989,12 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("DischargeDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("OriginalClassId")
+                        .HasColumnType("char(36)");
+
                     b.Property<int>("OriginalStatus")
                         .HasColumnType("int");
 
@@ -7004,6 +7010,9 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Property<DateTime?>("ReviewedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("ServiceStartDate")
+                        .HasColumnType("date");
+
                     b.Property<int>("State")
                         .IsConcurrencyToken()
                         .HasColumnType("int");
@@ -7013,6 +7022,9 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.Property<DateTime>("SubmittedAt")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("TargetClassId")
+                        .HasColumnType("char(36)");
 
                     b.Property<int>("TargetStatus")
                         .HasColumnType("int");
@@ -7026,6 +7038,10 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.HasKey("Id");
 
                     b.HasIndex("AffectedTermId");
+
+                    b.HasIndex("OriginalClassId");
+
+                    b.HasIndex("TargetClassId");
 
                     b.HasIndex("StudentId", "State");
 
@@ -11163,15 +11179,29 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .HasForeignKey("AffectedTermId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Jiaowu.Api.Domain.Academic.AdministrativeClass", "OriginalClass")
+                        .WithMany()
+                        .HasForeignKey("OriginalClassId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Jiaowu.Api.Domain.Academic.Student", "Student")
                         .WithMany()
                         .HasForeignKey("StudentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Jiaowu.Api.Domain.Academic.AdministrativeClass", "TargetClass")
+                        .WithMany()
+                        .HasForeignKey("TargetClassId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("AffectedTerm");
 
+                    b.Navigation("OriginalClass");
+
                     b.Navigation("Student");
+
+                    b.Navigation("TargetClass");
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentStatusChangeCourseEffect", b =>

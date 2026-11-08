@@ -18,6 +18,8 @@ public sealed class DevelopmentSqliteMigrator(
     private const string StudentStatusChangesMigration = "20260724_09_student_status_changes";
     private const string StudentStatusChangeHistoryMigration = "20261107_student_status_change_history";
     private const string StudentStatusCourseEffectsMigration = "20261108_student_status_course_effects";
+    private const string StudentStatusClassTransitionMigration = "20261108_student_status_class_transition";
+    private const string StudentStatusServiceDatesMigration = "20261108_student_status_service_dates";
     private const string GraduationAuditsMigration = "20260724_10_graduation_audits";
     private const string DegreeAwardsMigration = "20260724_11_degree_awards";
     private const string GraduationClearanceMigration = "20260724_12_graduation_clearance";
@@ -231,6 +233,22 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(StudentStatusCourseEffectsMigration,
             affectedTermColumnExists ? StudentStatusCourseEffectsStatements.Skip(1) : StudentStatusCourseEffectsStatements,
             cancellationToken);
+        var existingStatusColumns = await db.Database.SqlQueryRaw<string>(
+            """SELECT name AS "Value" FROM pragma_table_info('StudentStatusChanges')""").ToListAsync(cancellationToken);
+        var classTransitionStatements = new List<string>();
+        if (!existingStatusColumns.Contains("OriginalClassId"))
+            classTransitionStatements.Add("""ALTER TABLE "StudentStatusChanges" ADD COLUMN "OriginalClassId" TEXT NULL REFERENCES "AdministrativeClasses" ("Id") ON DELETE RESTRICT;""");
+        if (!existingStatusColumns.Contains("TargetClassId"))
+            classTransitionStatements.Add("""ALTER TABLE "StudentStatusChanges" ADD COLUMN "TargetClassId" TEXT NULL REFERENCES "AdministrativeClasses" ("Id") ON DELETE RESTRICT;""");
+        classTransitionStatements.Add("""CREATE INDEX IF NOT EXISTS "IX_StudentStatusChanges_OriginalClassId" ON "StudentStatusChanges" ("OriginalClassId");""");
+        classTransitionStatements.Add("""CREATE INDEX IF NOT EXISTS "IX_StudentStatusChanges_TargetClassId" ON "StudentStatusChanges" ("TargetClassId");""");
+        await ApplyMigrationAsync(StudentStatusClassTransitionMigration, classTransitionStatements, cancellationToken);
+        var serviceDateStatements = new List<string>();
+        if (!existingStatusColumns.Contains("ServiceStartDate"))
+            serviceDateStatements.Add("""ALTER TABLE "StudentStatusChanges" ADD COLUMN "ServiceStartDate" TEXT NULL;""");
+        if (!existingStatusColumns.Contains("DischargeDate"))
+            serviceDateStatements.Add("""ALTER TABLE "StudentStatusChanges" ADD COLUMN "DischargeDate" TEXT NULL;""");
+        await ApplyMigrationAsync(StudentStatusServiceDatesMigration, serviceDateStatements, cancellationToken);
         await ApplyMigrationAsync(
             GraduationAuditsMigration,
             GraduationAuditsStatements,

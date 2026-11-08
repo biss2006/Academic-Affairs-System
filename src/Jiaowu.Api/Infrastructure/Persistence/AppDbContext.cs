@@ -1525,6 +1525,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.AffectedTerm).WithMany()
                 .HasForeignKey(x => x.AffectedTermId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.OriginalClass).WithMany()
+                .HasForeignKey(x => x.OriginalClassId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.TargetClass).WithMany()
+                .HasForeignKey(x => x.TargetClassId).OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<StudentStatusChangeCourseEffect>(entity =>

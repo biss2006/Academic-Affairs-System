@@ -18,6 +18,12 @@ public sealed class StudentStatusChange : EntityBase
     public DateTime? ApprovedAt { get; set; }
     public Guid? AffectedTermId { get; set; }
     public AcademicTerm? AffectedTerm { get; set; }
+    public Guid? OriginalClassId { get; set; }
+    public AdministrativeClass? OriginalClass { get; set; }
+    public Guid? TargetClassId { get; set; }
+    public AdministrativeClass? TargetClass { get; set; }
+    public DateOnly? ServiceStartDate { get; set; }
+    public DateOnly? DischargeDate { get; set; }
 }
 
 // A durable exclusion prevents a class assignment from reintroducing a course
@@ -45,7 +51,8 @@ public enum StudentStatusChangeType
 {
     Suspension = 1,
     Resumption = 2,
-    Withdrawal = 3
+    Withdrawal = 3,
+    Enlistment = 4
 }
 
 public enum StudentStatusChangeState
