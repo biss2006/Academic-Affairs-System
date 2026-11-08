@@ -283,7 +283,9 @@ public sealed class ApprovalsController(
                     if (current.Scope == DataScope.College)
                         query = query.Where(x => x.Student!.UserId == userId || (x.OriginalClass != null
                             ? x.OriginalClass.Major!.CollegeId == current.RestrictedCollegeId
-                            : x.Student.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId));
+                            : x.Student.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId) ||
+                            current.IsInRole(SystemRoles.CollegeAdmin) && x.Type == StudentStatusChangeType.MajorTransfer && x.TargetClass!.Major!.CollegeId == current.RestrictedCollegeId &&
+                            (x.State == StudentStatusChangeState.CollegeApproved || x.State == StudentStatusChangeState.Approved || x.State == StudentStatusChangeState.Rejected));
                     else if (current.Scope == DataScope.Class)
                         query = query.Where(x => x.Student!.UserId == userId ||
                             (x.OriginalClass != null ? x.OriginalClass.CounselorUserId : x.Student.AdministrativeClass!.CounselorUserId) == userId ||
@@ -302,6 +304,8 @@ public sealed class ApprovalsController(
                 foreach (var entry in events)
                 {
                     if (entry.FromState != expected) historyIncomplete = true;
+                    if (entry.FromState == StudentStatusChangeState.CollegeApproved && item.ReceivingCollegeReviewedAt is { } receivingAt && entry.ToState == StudentStatusChangeState.Approved)
+                        steps.Add(new("receivingCollegeApproved", receivingAt, item.ReceivingCollegeReviewComment));
                     var kind = entry.ToState switch
                     {
                         StudentStatusChangeState.CounselorApproved => "counselorApproved",
@@ -310,12 +314,15 @@ public sealed class ApprovalsController(
                         StudentStatusChangeState.Cancelled => "cancelled",
                         StudentStatusChangeState.Rejected when entry.FromState == StudentStatusChangeState.Submitted => "counselorRejected",
                         StudentStatusChangeState.Rejected when entry.FromState == StudentStatusChangeState.CounselorApproved => "collegeRejected",
+                        StudentStatusChangeState.Rejected when entry.FromState == StudentStatusChangeState.CollegeApproved && item.ReceivingCollegeReviewerId == entry.ActorUserId && item.ReceivingCollegeReviewedAt == entry.OccurredAt => "receivingCollegeRejected",
                         StudentStatusChangeState.Rejected when entry.FromState == StudentStatusChangeState.CollegeApproved => "finalRejected",
                         _ => "legacyReviewed"
                     };
                     steps.Add(new(kind, entry.OccurredAt, entry.Comment));
                     expected = entry.ToState;
                 }
+                if (item.State == StudentStatusChangeState.CollegeApproved && item.ReceivingCollegeReviewedAt is { } receivingReviewAt)
+                    steps.Add(new("receivingCollegeApproved", receivingReviewAt, item.ReceivingCollegeReviewComment));
                 if (expected != item.State) historyIncomplete = true;
                 if (events.Count == 0 && item.ReviewedAt is { } lastReview && item.State != StudentStatusChangeState.Submitted)
                     steps.Add(new(item.State == StudentStatusChangeState.Cancelled ? "cancelled" : "legacyReviewed", lastReview, item.ReviewComment));
@@ -1363,7 +1370,7 @@ public sealed class ApprovalsController(
     private async Task NotifyCollege(GradeModification gm, CancellationToken ct) { await NotificationService.SendToRoleAsync(db, SystemRoles.CollegeAdmin, "成绩修改待审核", $"{gm.GradeRecord!.Student!.Name} — 《{gm.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name}》{gm.CurrentScore}→{gm.RequestedScore}", cancellationToken: ct, category: NotificationCategory.Grade); }
     private async Task NotifyRole(string role, string title, string content, CancellationToken ct) { await NotificationService.SendToRoleAsync(db, role, title, content, cancellationToken: ct, category: NotificationCategory.Approval); }
 
-    private static string SSCLabel(StudentStatusChangeType t) => t switch { StudentStatusChangeType.Suspension => "休学", StudentStatusChangeType.Resumption => "复学", StudentStatusChangeType.Withdrawal => "退学", StudentStatusChangeType.Enlistment => "入伍保留学籍", StudentStatusChangeType.Demotion => "降级", StudentStatusChangeType.ClassTransfer => "转班", StudentStatusChangeType.MajorTransfer => "院内转专业", _ => "异动" };
+    private static string SSCLabel(StudentStatusChangeType t) => t switch { StudentStatusChangeType.Suspension => "休学", StudentStatusChangeType.Resumption => "复学", StudentStatusChangeType.Withdrawal => "退学", StudentStatusChangeType.Enlistment => "入伍保留学籍", StudentStatusChangeType.Demotion => "降级", StudentStatusChangeType.ClassTransfer => "转班", StudentStatusChangeType.MajorTransfer => "转专业", _ => "异动" };
     private static string CALabel(CourseAdjustmentType t) => t switch { CourseAdjustmentType.Reschedule => "调课", CourseAdjustmentType.Cancel => "停课", CourseAdjustmentType.Makeup => "补课", CourseAdjustmentType.Substitute => "代课", _ => "调停课" };
     private ActionResult ConflictProblem(string d) => Conflict(new ProblemDetails { Title = "无法完成", Detail = d, Status = 409 });
 }

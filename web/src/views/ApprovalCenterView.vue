@@ -368,7 +368,7 @@ function progressLabel(kind: string) {
   const labels: Record<string, string> = {
     submitted: 'submitted', started: 'started', created: 'created', approved: 'approved', rejected: 'rejected', returned: 'returned', published: 'published', cancelled: 'cancelled',
     counselorApproved: 'counselorApproved', counselorRejected: 'counselorRejected', legacyReviewed: 'legacyReviewed',
-    collegeApproved: 'collegeApproved', collegeRejected: 'collegeRejected',
+    collegeApproved: 'collegeApproved', collegeRejected: 'collegeRejected', receivingCollegeApproved: 'receivingCollegeApproved', receivingCollegeRejected: 'receivingCollegeRejected',
     finalApproved: 'finalApproved', finalRejected: 'finalRejected', dormitoryApproved: 'dormitoryApproved', dormitoryRejected: 'dormitoryRejected',
   }
   return t(`approvalProgress.${labels[kind] ?? 'submitted'}`)

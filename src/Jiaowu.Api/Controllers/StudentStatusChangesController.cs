@@ -35,6 +35,12 @@ public sealed class StudentStatusChangesController(
             (change.State == StudentStatusChangeState.CounselorApproved &&
              userScope.IsInRole(SystemRoles.CollegeAdmin)) ||
             (change.State == StudentStatusChangeState.CollegeApproved &&
+             change.Type == StudentStatusChangeType.MajorTransfer &&
+             change.ReceivingCollegeReviewedAt == null &&
+             change.OriginalClass!.Major!.CollegeId != change.TargetClass!.Major!.CollegeId &&
+             userScope.IsInRole(SystemRoles.CollegeAdmin) &&
+             (userScope.Scope == DataScope.All || change.TargetClass.Major.CollegeId == userScope.RestrictedCollegeId)) ||
+            (change.State == StudentStatusChangeState.CollegeApproved &&
              (userScope.IsInRole(SystemRoles.AcademicAdmin) ||
               userScope.IsInRole(SystemRoles.SuperAdmin))), token);
         var finishedTotal = await source.CountAsync(change =>
@@ -66,7 +72,10 @@ public sealed class StudentStatusChangesController(
                 x.AffectedTerm == null ? null : x.AffectedTerm.Name,
                 x.OriginalClass == null ? null : x.OriginalClass.Name,
                 x.TargetClass == null ? null : x.TargetClass.Name,
-                x.ServiceStartDate, x.DischargeDate))
+                x.ServiceStartDate, x.DischargeDate,
+                x.OriginalClass == null ? x.Student.AdministrativeClass.Major!.CollegeId : x.OriginalClass.Major!.CollegeId,
+                x.TargetClass == null ? null : (Guid?)x.TargetClass.Major!.CollegeId,
+                x.ReceivingCollegeId, x.ReceivingCollegeReviewerId, x.ReceivingCollegeReviewedAt, x.ReceivingCollegeReviewComment))
             .ToListAsync(token);
         return Ok(new StudentStatusChangePage(
             items, total, page, pageSize, actionableTotal, finishedTotal));
@@ -186,7 +195,7 @@ public sealed class StudentStatusChangesController(
                 .Include(x => x.Major)
                 .FirstOrDefaultAsync(x => x.Id == request.TargetClassId && x.IsEnabled, token);
             if (targetClass is null || !ValidTargetClass(request.Type, originalClass, targetClass))
-                return ValidationProblem("目标班级不符合异动类型要求；跨学院转专业须另行办理。");
+                return ValidationProblem("目标班级不符合异动类型要求。");
             if (request.Type == StudentStatusChangeType.Demotion && targetClass.Grade <= originalClass.Grade)
                 return ValidationProblem("降级目标班级须属于本专业的较低年级。");
         }
@@ -222,6 +231,48 @@ public sealed class StudentStatusChangesController(
             var result = await ReviewCore(id, request, token);
             if (result is NoContentResult) await transaction.CommitAsync(token);
             return result;
+        }, token, IsolationLevel.Serializable);
+    }
+
+    [HttpPost("{id:guid}/receiving-college-review")]
+    [Authorize(Roles = SystemRoles.CollegeAdmin)]
+    public async Task<ActionResult> ReviewReceivingCollege(Guid id, StudentStatusReviewRequest request, CancellationToken token)
+    {
+        return await db.ExecuteInRetriableTransactionAsync<ActionResult>(async transaction =>
+        {
+            db.ChangeTracker.Clear();
+            var change = await db.StudentStatusChanges.Include(x => x.OriginalClass).ThenInclude(x => x!.Major)
+                .Include(x => x.TargetClass).ThenInclude(x => x!.Major)
+                .FirstOrDefaultAsync(x => x.Id == id, token);
+            if (change is null) return NotFound();
+            var scope = currentUserDataScope.Current;
+            if (!scope.IsInRole(SystemRoles.CollegeAdmin) || change.Type != StudentStatusChangeType.MajorTransfer ||
+                change.OriginalClass?.Major is null || change.TargetClass?.Major is null ||
+                change.OriginalClass.Major.CollegeId == change.TargetClass.Major.CollegeId ||
+                (scope.Scope != DataScope.All && (scope.Scope != DataScope.College || scope.RestrictedCollegeId != change.TargetClass.Major.CollegeId)))
+                return Forbid();
+            if (change.State != StudentStatusChangeState.CollegeApproved || change.ReceivingCollegeReviewedAt != null)
+                return ConflictProblem("当前申请不在待转入学院审核阶段。");
+            if (!request.Approved && string.IsNullOrWhiteSpace(request.Comment))
+                return ValidationProblem("转入学院驳回时必须填写审核意见。");
+            var now = DateTime.UtcNow;
+            change.ReceivingCollegeId = change.TargetClass.Major.CollegeId;
+            change.ReceivingCollegeReviewerId = scope.UserId;
+            change.ReceivingCollegeReviewedAt = now;
+            change.ReceivingCollegeReviewComment = request.Comment?.Trim();
+            if (!request.Approved)
+            {
+                change.State = StudentStatusChangeState.Rejected;
+                change.ReviewedAt = now;
+                change.ReviewComment = change.ReceivingCollegeReviewComment;
+                db.StudentStatusChangeEvents.Add(new StudentStatusChangeEvent { StudentStatusChangeId = change.Id,
+                    FromState = StudentStatusChangeState.CollegeApproved, ToState = StudentStatusChangeState.Rejected,
+                    ActorUserId = scope.UserId, OccurredAt = now, Comment = change.ReceivingCollegeReviewComment });
+            }
+            try { await db.SaveChangesAsync(token); }
+            catch (DbUpdateConcurrencyException) { return ConflictProblem("申请状态已发生变化，请刷新后重试。"); }
+            await transaction.CommitAsync(token);
+            return NoContent();
         }, token, IsolationLevel.Serializable);
     }
 
@@ -307,6 +358,9 @@ public sealed class StudentStatusChangesController(
                 var targetClass = await db.AdministrativeClasses.AsNoTracking().Include(x => x.Major).FirstOrDefaultAsync(x => x.Id == change.TargetClassId && x.IsEnabled, token);
                 if (targetClass is null || !ValidTargetClass(change.Type, originalClass, targetClass))
                     return ConflictProblem("目标班级已不可用或不符合异动要求。");
+                if (change.Type == StudentStatusChangeType.MajorTransfer && targetClass.Major!.CollegeId != originalClass.Major!.CollegeId &&
+                    (change.ReceivingCollegeReviewedAt is null || change.ReceivingCollegeId != targetClass.Major.CollegeId))
+                    return ConflictProblem("跨学院转专业须先经当前转入学院审核同意。");
             }
             if (change.Type is StudentStatusChangeType.Suspension or StudentStatusChangeType.Withdrawal or StudentStatusChangeType.Enlistment or StudentStatusChangeType.Demotion or StudentStatusChangeType.ClassTransfer or StudentStatusChangeType.MajorTransfer)
             {
@@ -472,8 +526,11 @@ public sealed class StudentStatusChangesController(
         if (scope.Scope == DataScope.All) return source;
         if (scope.Scope == DataScope.College)
             return source.Where(x =>
-                x.OriginalClass != null ? x.OriginalClass.Major!.CollegeId == scope.RestrictedCollegeId :
-                x.Student!.AdministrativeClass!.Major!.CollegeId == scope.RestrictedCollegeId);
+                (x.OriginalClass != null ? x.OriginalClass.Major!.CollegeId == scope.RestrictedCollegeId :
+                x.Student!.AdministrativeClass!.Major!.CollegeId == scope.RestrictedCollegeId) ||
+                scope.IsInRole(SystemRoles.CollegeAdmin) && x.Type == StudentStatusChangeType.MajorTransfer && x.TargetClass != null &&
+                x.TargetClass.Major!.CollegeId == scope.RestrictedCollegeId &&
+                (x.State == StudentStatusChangeState.CollegeApproved || x.State == StudentStatusChangeState.Approved || x.State == StudentStatusChangeState.Rejected));
         if (scope.Scope == DataScope.Class)
             return source.Where(x =>
                 (x.OriginalClass != null ? x.OriginalClass.CounselorUserId :
@@ -504,7 +561,7 @@ public sealed class StudentStatusChangesController(
         StudentStatusChangeType.Resumption => target.MajorId == original.MajorId,
         StudentStatusChangeType.Demotion => target.MajorId == original.MajorId && target.Grade > original.Grade,
         StudentStatusChangeType.ClassTransfer => target.Id != original.Id && target.MajorId == original.MajorId && target.Grade == original.Grade,
-        StudentStatusChangeType.MajorTransfer => target.MajorId != original.MajorId && target.Major!.CollegeId == original.Major!.CollegeId,
+        StudentStatusChangeType.MajorTransfer => target.MajorId != original.MajorId,
         _ => false
     };
 
@@ -544,7 +601,13 @@ public sealed record StudentStatusChangeListItem(
     string? OriginalClassName,
     string? TargetClassName,
     DateOnly? ServiceStartDate,
-    DateOnly? DischargeDate);
+    DateOnly? DischargeDate,
+    Guid OriginalCollegeId,
+    Guid? TargetCollegeId,
+    Guid? ReceivingCollegeId,
+    Guid? ReceivingCollegeReviewerId,
+    DateTime? ReceivingCollegeReviewedAt,
+    string? ReceivingCollegeReviewComment);
 
 public sealed record StudentStatusChangeRequest(
     StudentStatusChangeType Type,

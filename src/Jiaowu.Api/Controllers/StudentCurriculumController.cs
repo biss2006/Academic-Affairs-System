@@ -113,6 +113,8 @@ public sealed class StudentCurriculumController(
             .Where(task =>
                 task.Status == TeachingTaskStatus.Published &&
                 task.AcademicTerm!.IsCurrent &&
+                student.Status == StudentStatus.Active &&
+                !db.StudentStatusChangeCourseEffects.Any(effect => effect.StudentId == student.Id && effect.TeachingTaskId == task.Id) &&
                 (task.Classes.Any(item =>
                      item.AdministrativeClassId == student.AdministrativeClassId) ||
                  db.CourseEnrollments.Any(enrollment =>

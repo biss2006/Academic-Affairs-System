@@ -7003,6 +7003,19 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .HasMaxLength(1000)
                         .HasColumnType("varchar(1000)");
 
+                    b.Property<Guid?>("ReceivingCollegeId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("ReceivingCollegeReviewComment")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime?>("ReceivingCollegeReviewedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("ReceivingCollegeReviewerId")
+                        .HasColumnType("char(36)");
+
                     b.Property<string>("ReviewComment")
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");

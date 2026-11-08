@@ -24,6 +24,11 @@ public sealed class StudentStatusChange : EntityBase
     public AdministrativeClass? TargetClass { get; set; }
     public DateOnly? ServiceStartDate { get; set; }
     public DateOnly? DischargeDate { get; set; }
+    public Guid? ReceivingCollegeId { get; set; }
+    public Guid? ReceivingCollegeReviewerId { get; set; }
+    public DateTime? ReceivingCollegeReviewedAt { get; set; }
+    [global::System.ComponentModel.DataAnnotations.MaxLength(500)]
+    public string? ReceivingCollegeReviewComment { get; set; }
 }
 
 // A durable exclusion prevents a class assignment from reintroducing a course

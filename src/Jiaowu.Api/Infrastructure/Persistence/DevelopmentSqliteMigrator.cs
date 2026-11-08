@@ -20,6 +20,7 @@ public sealed class DevelopmentSqliteMigrator(
     private const string StudentStatusCourseEffectsMigration = "20261108_student_status_course_effects";
     private const string StudentStatusClassTransitionMigration = "20261108_student_status_class_transition";
     private const string StudentStatusServiceDatesMigration = "20261108_student_status_service_dates";
+    private const string StudentStatusReceivingCollegeMigration = "20261108_student_status_receiving_college";
     private const string GraduationAuditsMigration = "20260724_10_graduation_audits";
     private const string DegreeAwardsMigration = "20260724_11_degree_awards";
     private const string GraduationClearanceMigration = "20260724_12_graduation_clearance";
@@ -249,6 +250,16 @@ public sealed class DevelopmentSqliteMigrator(
         if (!existingStatusColumns.Contains("DischargeDate"))
             serviceDateStatements.Add("""ALTER TABLE "StudentStatusChanges" ADD COLUMN "DischargeDate" TEXT NULL;""");
         await ApplyMigrationAsync(StudentStatusServiceDatesMigration, serviceDateStatements, cancellationToken);
+        var receivingCollegeStatements = new List<string>();
+        if (!existingStatusColumns.Contains("ReceivingCollegeId"))
+            receivingCollegeStatements.Add("""ALTER TABLE "StudentStatusChanges" ADD COLUMN "ReceivingCollegeId" TEXT NULL;""");
+        if (!existingStatusColumns.Contains("ReceivingCollegeReviewerId"))
+            receivingCollegeStatements.Add("""ALTER TABLE "StudentStatusChanges" ADD COLUMN "ReceivingCollegeReviewerId" TEXT NULL;""");
+        if (!existingStatusColumns.Contains("ReceivingCollegeReviewedAt"))
+            receivingCollegeStatements.Add("""ALTER TABLE "StudentStatusChanges" ADD COLUMN "ReceivingCollegeReviewedAt" TEXT NULL;""");
+        if (!existingStatusColumns.Contains("ReceivingCollegeReviewComment"))
+            receivingCollegeStatements.Add("""ALTER TABLE "StudentStatusChanges" ADD COLUMN "ReceivingCollegeReviewComment" TEXT NULL;""");
+        await ApplyMigrationAsync(StudentStatusReceivingCollegeMigration, receivingCollegeStatements, cancellationToken);
         await ApplyMigrationAsync(
             GraduationAuditsMigration,
             GraduationAuditsStatements,

@@ -385,6 +385,28 @@ public sealed class ApprovalsControllerTests
     }
 
     [Fact]
+    public async Task Curriculum_does_not_report_an_excluded_class_as_in_progress_or_failed()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var classRecord = await fixture.Db.AdministrativeClasses.FindAsync(fixture.Student.AdministrativeClassId);
+        var plan = new CurriculumPlan { MajorId = classRecord!.MajorId, Name = "方案", Version = "1", EffectiveGrade = classRecord.Grade,
+            Status = CurriculumPlanStatus.Published, Modules = [new CurriculumModule { Code = "M", Name = "模块",
+                Courses = [new CurriculumCourse { CourseId = fixture.CurrentCourse.Id, RecommendedSemester = 1, Type = CurriculumCourseType.Required }] }] };
+        var change = new StudentStatusChange { StudentId = fixture.Student.Id, Type = StudentStatusChangeType.Suspension,
+            OriginalStatus = StudentStatus.Active, TargetStatus = StudentStatus.Suspended, Reason = "休学", State = StudentStatusChangeState.Approved };
+        fixture.Db.AddRange(plan, change, new StudentStatusChangeCourseEffect { StudentStatusChangeId = change.Id,
+            StudentId = fixture.Student.Id, TeachingTaskId = fixture.CurrentTask.Id });
+        await fixture.Db.SaveChangesAsync();
+        var controller = new StudentCurriculumController(fixture.Db, new StudentDataScope(fixture.Student.UserId!.Value));
+        var response = Assert.IsType<OkObjectResult>(await controller.GetMine(CancellationToken.None));
+        using var json = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(response.Value,
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
+        var summary = json.RootElement.GetProperty("plan").GetProperty("summary");
+        Assert.Equal(0, summary.GetProperty("inProgressCourseCount").GetInt32());
+        Assert.Equal(0, summary.GetProperty("failedCourseCount").GetInt32());
+    }
+
+    [Fact]
     public async Task Suspension_is_blocked_when_an_unpublished_grade_needs_review()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();
@@ -566,7 +588,7 @@ public sealed class ApprovalsControllerTests
     }
 
     [Fact]
-    public async Task Cross_college_major_transfer_is_not_accepted_by_same_college_workflow()
+    public async Task Cross_college_transfer_requires_receiving_college_approval_before_final_review()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();
         var college = new College { Code = "OTHER-C", Name = "其他学院" };
@@ -577,8 +599,45 @@ public sealed class ApprovalsControllerTests
         var applicant = new StudentStatusChangesController(fixture.Db, new StudentDataScope(fixture.Student.UserId!.Value));
         var result = await applicant.Create(new StudentStatusChangeRequest(StudentStatusChangeType.MajorTransfer,
             "申请转入其他学院专业", fixture.CurrentTerm.Id, target.Id), CancellationToken.None);
-        Assert.IsAssignableFrom<ProblemDetails>(Assert.IsType<ObjectResult>(result).Value);
-        Assert.Empty(await fixture.Db.StudentStatusChanges.ToListAsync());
+        Assert.IsType<CreatedResult>(result);
+        var change = await fixture.Db.StudentStatusChanges.SingleAsync();
+        change.State = StudentStatusChangeState.CollegeApproved;
+        await fixture.Db.SaveChangesAsync();
+        var originalCollege = new StudentStatusChangesController(fixture.Db, new CollegeDataScope(fixture.CurrentCourse.CollegeId));
+        var receivingCollege = new StudentStatusChangesController(fixture.Db, new CollegeDataScope(college.Id));
+        var reviewer = new StudentStatusChangesController(fixture.Db, new ManagerDataScope());
+        var pageResponse = await receivingCollege.Get(token: CancellationToken.None);
+        var page = Assert.IsType<StudentStatusChangePage>(Assert.IsType<OkObjectResult>(pageResponse.Result).Value);
+        Assert.Single(page.Items);
+        Assert.Equal(1, page.ActionableTotal);
+        Assert.IsType<ForbidResult>(await originalCollege.ReviewReceivingCollege(change.Id, new StudentStatusReviewRequest(true, null), CancellationToken.None));
+        Assert.IsType<ConflictObjectResult>(await reviewer.Review(change.Id, new StudentStatusReviewRequest(true, null), CancellationToken.None));
+        Assert.IsType<NoContentResult>(await receivingCollege.ReviewReceivingCollege(change.Id, new StudentStatusReviewRequest(true, "同意接收"), CancellationToken.None));
+        Assert.IsType<NoContentResult>(await reviewer.Review(change.Id, new StudentStatusReviewRequest(true, null), CancellationToken.None));
+        Assert.Equal(target.Id, (await fixture.Db.Students.FindAsync(fixture.Student.Id))!.AdministrativeClassId);
+        Assert.Equal(college.Id, (await fixture.Db.StudentStatusChanges.SingleAsync()).ReceivingCollegeId);
+    }
+
+    [Fact]
+    public async Task Receiving_college_can_reject_a_transfer_with_a_reason()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var college = new College { Code = "RECV", Name = "转入学院" };
+        var major = new Major { Code = "RECV-M", Name = "转入专业", CollegeId = college.Id, DegreeType = "工学" };
+        var target = new AdministrativeClass { Code = "RECV-26", Name = "转入班", MajorId = major.Id, Grade = 2026 };
+        var change = new StudentStatusChange { StudentId = fixture.Student.Id, Type = StudentStatusChangeType.MajorTransfer,
+            OriginalStatus = StudentStatus.Active, TargetStatus = StudentStatus.Active, Reason = "转专业申请",
+            State = StudentStatusChangeState.CollegeApproved, AffectedTermId = fixture.CurrentTerm.Id,
+            OriginalClassId = fixture.Student.AdministrativeClassId, TargetClassId = target.Id };
+        fixture.Db.AddRange(college, major, target, change);
+        await fixture.Db.SaveChangesAsync();
+        var receiver = new StudentStatusChangesController(fixture.Db, new CollegeDataScope(college.Id));
+        Assert.IsType<NoContentResult>(await receiver.ReviewReceivingCollege(change.Id, new StudentStatusReviewRequest(false, "不符合接收条件"), CancellationToken.None));
+        var saved = await fixture.Db.StudentStatusChanges.SingleAsync();
+        Assert.Equal(StudentStatusChangeState.Rejected, saved.State);
+        Assert.Equal("不符合接收条件", saved.ReceivingCollegeReviewComment);
+        Assert.Equal(StudentStatus.Active, (await fixture.Db.Students.FindAsync(fixture.Student.Id))!.Status);
+        Assert.Empty(await fixture.Db.StudentStatusChangeCourseEffects.ToListAsync());
     }
 
     [Fact]
