@@ -27,6 +27,7 @@ const visibleModules = computed(() => {
             .toLowerCase()
             .includes(normalizedKeyword)
         const matchesStatus = statusFilter.value === 'All' ||
+          statusFilter.value === 'CatchUp' && course.isCatchUp ||
           statusFilter.value === 'InProgress' &&
             ['InProgress', 'Retaking'].includes(course.status) ||
           statusFilter.value === 'Failed' &&
@@ -163,6 +164,7 @@ onMounted(load)
           <el-option :label="t('studentCurriculum.failedRetake')" value="Failed" />
           <el-option :label="t('studentCurriculum.pending')" value="Pending" />
           <el-option :label="t('studentCurriculum.notStarted')" value="NotStarted" />
+          <el-option :label="t('statusChangeImpact.catchUpFilter')" value="CatchUp" />
         </el-select>
         <span>{{ t('studentCurriculum.visibleCount', { count: visibleCourseCount }) }}</span>
       </section>
@@ -204,6 +206,7 @@ onMounted(load)
             </div>
             <div class="progress-cell">
               <i :class="course.status">{{ statusLabel(course.status) }}</i>
+              <small v-if="course.isCatchUp">{{ t(course.status === 'InProgress' ? 'statusChangeImpact.catchUpInProgress' : 'statusChangeImpact.catchUpNeeded') }}</small>
               <span>{{ resultText(course) }}</span>
               <small
                 v-if="course.hasFailedAttempt && course.status !== 'Failed'"

@@ -126,6 +126,10 @@ public sealed class StudentCurriculumController(
             .Distinct()
             .ToListAsync(cancellationToken);
         var currentCourseIdSet = currentCourseIds.ToHashSet();
+        var interruptedCourseIds = (await (from effect in db.StudentStatusChangeCourseEffects.AsNoTracking()
+            join task in db.TeachingTasks.AsNoTracking() on effect.TeachingTaskId equals task.Id
+            where effect.StudentId == student.Id && planCourseIds.Contains(task.CourseId)
+            select task.CourseId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
         var attemptsByCourse = gradeAttempts
             .GroupBy(x => x.CourseId)
             .ToDictionary(x => x.Key, x => x.OrderByDescending(
@@ -231,6 +235,8 @@ public sealed class StudentCurriculumController(
                                     progress.Evaluation.Status,
                                     progress.Evaluation.HasFailedAttempt,
                                     progress.Evaluation.HasPassedAttempt,
+                                    IsCatchUp = interruptedCourseIds.Contains(item.CourseId) &&
+                                        !attemptsByCourse.ContainsKey(item.CourseId),
                                     LatestResult = progress.DisplayedAttempt is null
                                         ? null
                                         : new

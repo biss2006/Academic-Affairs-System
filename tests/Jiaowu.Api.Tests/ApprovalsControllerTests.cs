@@ -404,6 +404,17 @@ public sealed class ApprovalsControllerTests
         var summary = json.RootElement.GetProperty("plan").GetProperty("summary");
         Assert.Equal(0, summary.GetProperty("inProgressCourseCount").GetInt32());
         Assert.Equal(0, summary.GetProperty("failedCourseCount").GetInt32());
+        var course = json.RootElement.GetProperty("plan").GetProperty("modules")[0].GetProperty("courses")[0];
+        Assert.True(course.GetProperty("isCatchUp").GetBoolean());
+        fixture.Db.GradeSheets.Add(new GradeSheet { TeachingTaskId = fixture.CurrentTask.Id, Status = GradeSheetStatus.Published,
+            Records = [new GradeRecord { StudentId = fixture.Student.Id, TotalScore = 55, IsPassed = false, PublishedAt = DateTime.UtcNow }] });
+        await fixture.Db.SaveChangesAsync();
+        var failedResponse = Assert.IsType<OkObjectResult>(await controller.GetMine(CancellationToken.None));
+        using var failedJson = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(failedResponse.Value,
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
+        var failedCourse = failedJson.RootElement.GetProperty("plan").GetProperty("modules")[0].GetProperty("courses")[0];
+        Assert.False(failedCourse.GetProperty("isCatchUp").GetBoolean());
+        Assert.True(failedCourse.GetProperty("hasFailedAttempt").GetBoolean());
     }
 
     [Fact]
