@@ -146,12 +146,89 @@ public sealed class StudentStatusChangesController(
             (x.State == StudentStatusChangeState.Submitted ||
              x.State == StudentStatusChangeState.CounselorApproved ||
              x.State == StudentStatusChangeState.CollegeApproved), token);
-        var hasEnlistment = student.Status == StudentStatus.Retained && await db.StudentStatusChanges.AnyAsync(x =>
-            x.StudentId == student.Id && x.Type == StudentStatusChangeType.Enlistment && x.State == StudentStatusChangeState.Approved, token);
+        var enlistment = student.Status == StudentStatus.Retained
+            ? await db.StudentStatusChanges.AsNoTracking().Where(x => x.StudentId == student.Id &&
+                x.Type == StudentStatusChangeType.Enlistment && x.State == StudentStatusChangeState.Approved)
+                .OrderByDescending(x => x.ApprovedAt).Select(x => new { x.Id, x.ServiceStartDate }).FirstOrDefaultAsync(token)
+            : null;
+        var report = enlistment is null ? null : await db.StudentMilitaryDischargeReports.AsNoTracking()
+            .Where(x => x.StudentId == student.Id && x.EnlistmentChangeId == enlistment.Id)
+            .OrderByDescending(x => x.ReportedAt).ThenByDescending(x => x.Id)
+            .Select(x => new { x.DischargeDate, x.ReportedAt }).FirstOrDefaultAsync(token);
+        var retainedUntil = report?.DischargeDate.AddYears(2);
         return new { student.Status, Types = types, HasPending = hasPending,
             CurrentClassId = student.AdministrativeClassId, MajorId = student.AdministrativeClass!.MajorId,
             CurrentGrade = student.AdministrativeClass.Grade, CollegeId = student.AdministrativeClass.Major!.CollegeId,
-            RequiresDischargeDate = hasEnlistment };
+            RequiresDischargeDate = enlistment is not null, DischargeDate = report?.DischargeDate,
+            DischargeReportedAt = report?.ReportedAt, RetainedUntil = retainedUntil,
+            RetentionDaysRemaining = retainedUntil?.DayNumber - DateOnly.FromDateTime(DateTime.UtcNow).DayNumber };
+    }
+
+    [HttpGet("discharge-reports")]
+    [Authorize(Roles = SystemRoles.Student)]
+    public async Task<ActionResult> GetMyDischargeReports(CancellationToken token)
+    {
+        var userId = currentUserDataScope.Current.UserId;
+        var student = await db.Students.AsNoTracking().FirstOrDefaultAsync(x => x.UserId == userId, token);
+        return student is null ? ConflictProblem("当前账号未关联学生档案。") : Ok(await LoadDischargeReportsAsync(student.Id, token));
+    }
+
+    [HttpGet("students/{studentId:guid}/discharge-reports")]
+    [Authorize(Roles = SystemRoles.Counselor + "," + SystemRoles.CollegeAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.SuperAdmin)]
+    public async Task<ActionResult> GetStudentDischargeReports(Guid studentId, CancellationToken token)
+    {
+        if (!await ScopedStudents().AnyAsync(x => x.Id == studentId, token)) return NotFound();
+        return Ok(await LoadDischargeReportsAsync(studentId, token));
+    }
+
+    private async Task<object> LoadDischargeReportsAsync(Guid studentId, CancellationToken token) =>
+        await db.StudentMilitaryDischargeReports.AsNoTracking().Where(x => x.StudentId == studentId)
+            .OrderByDescending(x => x.ReportedAt).ThenByDescending(x => x.Id)
+            .Select(x => new { x.Id, x.DischargeDate, x.ReportedAt, x.ReportedByUserId, x.Notes,
+                ReportedByName = db.Users.Where(u => u.Id == x.ReportedByUserId).Select(u => u.DisplayName).FirstOrDefault(),
+                ServiceStartDate = x.EnlistmentChange!.ServiceStartDate })
+            .ToListAsync(token);
+
+    [HttpPost("discharge-reports")]
+    [Authorize(Roles = SystemRoles.Student)]
+    public async Task<ActionResult> ReportMyDischarge(StudentDischargeReportRequest request, CancellationToken token) =>
+        await RecordDischargeAsync(null, request, token);
+
+    [HttpPost("students/{studentId:guid}/discharge-reports")]
+    [Authorize(Roles = SystemRoles.Counselor + "," + SystemRoles.CollegeAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.SuperAdmin)]
+    public async Task<ActionResult> ReportStudentDischarge(Guid studentId, StudentDischargeReportRequest request, CancellationToken token) =>
+        await RecordDischargeAsync(studentId, request, token);
+
+    private async Task<ActionResult> RecordDischargeAsync(Guid? studentId, StudentDischargeReportRequest request, CancellationToken token)
+    {
+        var scope = currentUserDataScope.Current;
+        if (studentId is null && !scope.IsInRole(SystemRoles.Student)) return Forbid();
+        if (request.DischargeDate == default || request.DischargeDate > DateOnly.FromDateTime(DateTime.UtcNow) || request.Notes?.Length > 500)
+            return ValidationProblem("请填写不晚于今天的有效退役日期，备注不超过 500 字。");
+        return await db.ExecuteInRetriableTransactionAsync<ActionResult>(async transaction =>
+        {
+            db.ChangeTracker.Clear();
+            var student = studentId.HasValue
+                ? await ScopedStudents().FirstOrDefaultAsync(x => x.Id == studentId.Value, token)
+                : await db.Students.FirstOrDefaultAsync(x => x.UserId == scope.UserId, token);
+            if (student is null) return NotFound();
+            if (student.IsArchived || student.Status != StudentStatus.Retained)
+                return ConflictProblem("仅保留学籍期间可以登记退役信息。");
+            var enlistment = await db.StudentStatusChanges.AsNoTracking().Where(x => x.StudentId == student.Id &&
+                x.Type == StudentStatusChangeType.Enlistment && x.State == StudentStatusChangeState.Approved)
+                .OrderByDescending(x => x.ApprovedAt).FirstOrDefaultAsync(token);
+            if (enlistment?.ServiceStartDate is null)
+                return ConflictProblem("缺少已批准的入伍日期，需先核实历史学籍记录。");
+            if (request.DischargeDate < enlistment.ServiceStartDate)
+                return ValidationProblem("退役日期不能早于入伍日期。");
+            var report = new StudentMilitaryDischargeReport { StudentId = student.Id, EnlistmentChangeId = enlistment.Id,
+                DischargeDate = request.DischargeDate, ReportedByUserId = scope.UserId, ReportedAt = DateTime.UtcNow,
+                Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim() };
+            db.StudentMilitaryDischargeReports.Add(report);
+            await db.SaveChangesAsync(token);
+            await transaction.CommitAsync(token);
+            return Created(string.Empty, new { report.Id, report.DischargeDate, RetainedUntil = report.DischargeDate.AddYears(2) });
+        }, token, IsolationLevel.Serializable);
     }
 
     [HttpGet("{id:guid}/course-impact")]
@@ -241,6 +318,8 @@ public sealed class StudentStatusChangesController(
         if (request.Type == StudentStatusChangeType.Enlistment &&
             (!request.ServiceStartDate.HasValue || request.ServiceStartDate > today))
             return ValidationProblem("入伍保留学籍须填写不晚于今天的入伍日期。");
+        if (request.Type == StudentStatusChangeType.Enlistment && request.ServiceStartDate < student.EnrollmentDate)
+            return ValidationProblem("在校生入伍日期不能早于入学日期；新生保留入学资格需另行办理。");
         if (request.Type == StudentStatusChangeType.Resumption && student.Status == StudentStatus.Retained)
         {
             var lastEnlistment = await db.StudentStatusChanges.AsNoTracking()
@@ -249,6 +328,15 @@ public sealed class StudentStatusChangesController(
             if (lastEnlistment is not null && (!request.DischargeDate.HasValue || request.DischargeDate > today ||
                     request.DischargeDate < lastEnlistment.ServiceStartDate))
                 return ValidationProblem("退役复学须填写不晚于今天且不早于入伍日期的退役日期。");
+            if (lastEnlistment is not null)
+            {
+                var latestReport = await db.StudentMilitaryDischargeReports.AsNoTracking().Where(x =>
+                        x.StudentId == student.Id && x.EnlistmentChangeId == lastEnlistment.Id)
+                    .OrderByDescending(x => x.ReportedAt).ThenByDescending(x => x.Id)
+                    .FirstOrDefaultAsync(token);
+                if (latestReport is not null && latestReport.DischargeDate != request.DischargeDate)
+                    return ConflictProblem("复学申请的退役日期与最新登记不一致，请先更正退役登记。");
+            }
         }
         if (request.Type is StudentStatusChangeType.Suspension or StudentStatusChangeType.Withdrawal or StudentStatusChangeType.Enlistment or StudentStatusChangeType.Resumption or StudentStatusChangeType.Demotion or StudentStatusChangeType.ClassTransfer or StudentStatusChangeType.MajorTransfer)
         {
@@ -327,6 +415,7 @@ public sealed class StudentStatusChangesController(
                 await db.DeferredExams.AnyAsync(x => x.StudentId == studentId, token) ||
                 await db.CourseSubstitutions.AnyAsync(x => x.StudentId == studentId, token) ||
                 await db.GraduationAuditResults.AnyAsync(x => x.StudentId == studentId, token) ||
+                await db.StudentMilitaryDischargeReports.AnyAsync(x => x.StudentId == studentId, token) ||
                 await db.StudentStatusChanges.AnyAsync(x => x.StudentId == studentId && x.Type != StudentStatusChangeType.DataCorrection, token))
                 return ConflictProblem("该学生或相关班级已有教学、考试或学籍异动记录，不能直接纠错；请按学籍异动流程处理并核对历史数据。");
             var now = DateTime.UtcNow;
@@ -445,6 +534,21 @@ public sealed class StudentStatusChangesController(
                 return ConflictProblem("学生学籍状态已发生变化，请重新核对申请。");
             if (change.OriginalClassId.HasValue && change.Student.AdministrativeClassId != change.OriginalClassId)
                 return ConflictProblem("学生班级已发生变化，请重新核对申请。");
+            if (change.Type == StudentStatusChangeType.Resumption && change.OriginalStatus == StudentStatus.Retained)
+            {
+                var enlistmentId = await db.StudentStatusChanges.AsNoTracking()
+                    .Where(x => x.StudentId == change.StudentId && x.Type == StudentStatusChangeType.Enlistment &&
+                        x.State == StudentStatusChangeState.Approved)
+                    .OrderByDescending(x => x.ApprovedAt).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(token);
+                if (enlistmentId.HasValue)
+                {
+                    var latestReport = await db.StudentMilitaryDischargeReports.AsNoTracking()
+                        .Where(x => x.StudentId == change.StudentId && x.EnlistmentChangeId == enlistmentId)
+                        .OrderByDescending(x => x.ReportedAt).ThenByDescending(x => x.Id).FirstOrDefaultAsync(token);
+                    if (latestReport is not null && latestReport.DischargeDate != change.DischargeDate)
+                        return ConflictProblem("退役日期登记已变化，请驳回申请并重新提交。");
+                }
+            }
             if (change.Type == StudentStatusChangeType.Resumption && change.TargetClassId.HasValue)
             {
                 var originalMajor = await db.AdministrativeClasses.Where(x => x.Id == change.Student.AdministrativeClassId)
@@ -820,3 +924,5 @@ public sealed record StudentStatusReviewRequest(
 public sealed record StudentStatusCorrectionRequest(
     StudentStatus ExpectedStatus, Guid ExpectedClassId, StudentStatus TargetStatus, Guid TargetClassId,
     [Required, MinLength(10), MaxLength(1000)] string Reason);
+
+public sealed record StudentDischargeReportRequest(DateOnly DischargeDate, [MaxLength(500)] string? Notes);

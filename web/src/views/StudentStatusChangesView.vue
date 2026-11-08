@@ -31,6 +31,10 @@ const correctionDialog = ref(false)
 const correctionStudentId = ref('')
 const correctionOptions = ref<any | null>(null)
 const correctionForm = reactive({ targetStatus: '', targetClassId: '', reason: '' })
+const dischargeDialog = ref(false)
+const dischargeForProxy = ref(false)
+const dischargeReports = ref<any[]>([])
+const dischargeForm = reactive({ dischargeDate: '', notes: '' })
 const loading = ref(false)
 const applyDialog = ref(false)
 const reviewDialog = ref(false)
@@ -149,7 +153,7 @@ function openApply(proxy = false) {
   applyForm.affectedTermId = terms.value.find(x => x.isCurrent)?.id ?? ''
   applyForm.targetClassId = formOptions.value?.currentClassId ?? ''
   applyForm.serviceStartDate = ''
-  applyForm.dischargeDate = ''
+  applyForm.dischargeDate = formOptions.value?.dischargeDate ?? ''
   applyDialog.value = true
 }
 async function searchStudents(keyword: string) {
@@ -171,7 +175,30 @@ async function selectProxyStudent(studentId: string) {
     if (proxyStudentId.value !== studentId) return
     proxyOptions.value = result.data
     applyForm.type = proxyOptions.value?.types?.[0] ?? ''
+    applyForm.dischargeDate = proxyOptions.value?.dischargeDate ?? ''
   } catch (error) { if (proxyStudentId.value === studentId) ElMessage.error(apiErrorMessage(error)) }
+}
+async function openDischargeReport(forProxy: boolean) {
+  dischargeForProxy.value = forProxy
+  const selectedOptions = forProxy ? proxyOptions.value : options.value
+  dischargeForm.dischargeDate = selectedOptions?.dischargeDate ?? ''
+  dischargeForm.notes = ''
+  const path = forProxy ? `/student-status-changes/students/${proxyStudentId.value}/discharge-reports` : '/student-status-changes/discharge-reports'
+  try {
+    dischargeReports.value = (await http.get(path)).data
+    dischargeDialog.value = true
+  } catch (error) { ElMessage.error(apiErrorMessage(error)) }
+}
+async function submitDischargeReport() {
+  if (!dischargeForm.dischargeDate) { ElMessage.warning(t('statusChangeImpact.dischargeDateRequired')); return }
+  const path = dischargeForProxy.value ? `/student-status-changes/students/${proxyStudentId.value}/discharge-reports` : '/student-status-changes/discharge-reports'
+  try {
+    await http.post(path, dischargeForm)
+    dischargeDialog.value = false
+    ElMessage.success(t('statusChangeImpact.dischargeRecorded'))
+    if (dischargeForProxy.value) await selectProxyStudent(proxyStudentId.value)
+    else await load()
+  } catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
 function openCorrection() {
   correctionStudentId.value = ''
@@ -342,6 +369,11 @@ onMounted(async () => {
       </div>
       <div class="status-available">
         <span>{{ t('statusChanges.availableTypes') }}</span><strong v-for="type in options.types" :key="type">{{ typeLabel(type) }}</strong><em v-if="!options.types.length">{{ t('statusChanges.noAvailableTypes') }}</em>
+        <template v-if="options.requiresDischargeDate">
+          <p v-if="options.dischargeDate">{{ t('statusChangeImpact.retentionUntil', { date: options.retainedUntil }) }}</p>
+          <p v-if="options.dischargeDate && options.retentionDaysRemaining <= 90">{{ t('statusChangeImpact.retentionReview') }}</p>
+          <el-button @click="openDischargeReport(false)">{{ t('statusChangeImpact.dischargeReport') }}</el-button>
+        </template>
       </div>
     </section>
 
@@ -420,6 +452,10 @@ onMounted(async () => {
             <el-option v-for="item in studentSearch" :key="item.id" :value="item.id" :label="`${item.studentNumber} · ${item.name} · ${item.className}`" />
           </el-select>
           <small v-if="proxyOptions?.hasPending">{{ t('statusChanges.pendingHint') }}</small>
+          <template v-if="proxyOptions?.requiresDischargeDate">
+            <small v-if="proxyOptions.dischargeDate">{{ t('statusChangeImpact.retentionUntil', { date: proxyOptions.retainedUntil }) }}</small>
+            <el-button @click="openDischargeReport(true)">{{ t('statusChangeImpact.dischargeReport') }}</el-button>
+          </template>
         </el-form-item>
         <el-form-item :label="t('statusChanges.type')">
           <el-radio-group v-model="applyForm.type">
@@ -450,6 +486,21 @@ onMounted(async () => {
       <template #footer>
         <el-button @click="applyDialog = false">{{ t('statusChanges.cancel') }}</el-button><el-button type="primary" @click="submitApply">{{ t('statusChanges.submit') }}</el-button>
       </template>
+    </el-dialog>
+
+    <el-dialog v-model="dischargeDialog" :title="t('statusChangeImpact.dischargeReport')" width="620px">
+      <el-alert :title="t('statusChangeImpact.dischargeReportHint')" type="info" :closable="false" show-icon />
+      <el-form label-position="top">
+        <el-form-item :label="t('statusChangeImpact.dischargeDate')" required><el-date-picker v-model="dischargeForm.dischargeDate" type="date" value-format="YYYY-MM-DD" /></el-form-item>
+        <el-form-item :label="t('statusChangeImpact.dischargeNotes')"><el-input v-model="dischargeForm.notes" type="textarea" maxlength="500" show-word-limit /></el-form-item>
+      </el-form>
+      <el-table :data="dischargeReports" max-height="220">
+        <el-table-column prop="dischargeDate" :label="t('statusChangeImpact.dischargeDate')" />
+        <el-table-column :label="t('statusChangeImpact.reportedAt')"><template #default="scope">{{ dateText(scope.row.reportedAt) }}</template></el-table-column>
+        <el-table-column :label="t('statusChangeImpact.reportedBy')"><template #default="scope">{{ scope.row.reportedByName || scope.row.reportedByUserId }}</template></el-table-column>
+        <el-table-column prop="notes" :label="t('statusChangeImpact.dischargeNotes')" />
+      </el-table>
+      <template #footer><el-button @click="dischargeDialog = false">{{ t('statusChanges.cancel') }}</el-button><el-button type="primary" @click="submitDischargeReport">{{ t('statusChangeImpact.recordDischarge') }}</el-button></template>
     </el-dialog>
 
     <el-dialog v-model="correctionDialog" :title="t('statusChangeImpact.correctionTitle')" width="620px">

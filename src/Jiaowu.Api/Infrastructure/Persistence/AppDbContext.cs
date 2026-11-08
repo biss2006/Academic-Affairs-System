@@ -210,6 +210,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         Set<StudentStatusChangeCourseEffect>();
     public DbSet<StudentStatusChangeGradeArchive> StudentStatusChangeGradeArchives =>
         Set<StudentStatusChangeGradeArchive>();
+    public DbSet<StudentMilitaryDischargeReport> StudentMilitaryDischargeReports =>
+        Set<StudentMilitaryDischargeReport>();
     public DbSet<StudentStatusChangeEvent> StudentStatusChangeEvents =>
         Set<StudentStatusChangeEvent>();
     public DbSet<GraduationAuditBatch> GraduationAuditBatches =>
@@ -1551,6 +1553,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<TeachingTask>().WithMany().HasForeignKey(x => x.TeachingTaskId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<GradeSheet>().WithMany().HasForeignKey(x => x.GradeSheetId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<StudentMilitaryDischargeReport>(entity =>
+        {
+            entity.HasIndex(x => new { x.StudentId, x.ReportedAt });
+            entity.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.EnlistmentChange).WithMany().HasForeignKey(x => x.EnlistmentChangeId).OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<StudentStatusChangeEvent>(entity =>

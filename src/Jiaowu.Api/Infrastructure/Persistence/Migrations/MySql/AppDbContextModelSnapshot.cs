@@ -6974,6 +6974,46 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.ToTable("StudentAcademicTermStatistics");
                 });
 
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentMilitaryDischargeReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("DischargeDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("EnlistmentChangeId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime>("ReportedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("ReportedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EnlistmentChangeId");
+
+                    b.HasIndex("StudentId", "ReportedAt");
+
+                    b.ToTable("StudentMilitaryDischargeReports");
+                });
+
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentStatusChange", b =>
                 {
                     b.Property<Guid>("Id")
@@ -11237,6 +11277,23 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Navigation("AcademicTerm");
 
                     b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentMilitaryDischargeReport", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.StudentStatusChange", "EnlistmentChange")
+                        .WithMany()
+                        .HasForeignKey("EnlistmentChangeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("EnlistmentChange");
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentStatusChange", b =>

@@ -608,10 +608,72 @@ public sealed class ApprovalsControllerTests
         var invalid = await controller.Create(new StudentStatusChangeRequest(StudentStatusChangeType.Enlistment,
             "应征入伍申请保留学籍", fixture.CurrentTerm.Id), CancellationToken.None);
         Assert.IsAssignableFrom<ProblemDetails>(Assert.IsType<ObjectResult>(invalid).Value);
+        var beforeEnrollment = await controller.Create(new StudentStatusChangeRequest(StudentStatusChangeType.Enlistment,
+            "应征入伍申请保留学籍", fixture.CurrentTerm.Id, ServiceStartDate: fixture.Student.EnrollmentDate.AddDays(-1)), CancellationToken.None);
+        Assert.IsAssignableFrom<ProblemDetails>(Assert.IsType<ObjectResult>(beforeEnrollment).Value);
         var valid = await controller.Create(new StudentStatusChangeRequest(StudentStatusChangeType.Enlistment,
             "应征入伍申请保留学籍", fixture.CurrentTerm.Id, ServiceStartDate: new DateOnly(2026, 9, 10)), CancellationToken.None);
         Assert.IsType<CreatedResult>(valid);
         Assert.Equal(new DateOnly(2026, 9, 10), (await fixture.Db.StudentStatusChanges.SingleAsync()).ServiceStartDate);
+    }
+
+    [Fact]
+    public async Task Discharge_reports_keep_history_and_resumption_uses_latest_reported_date()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        fixture.Student.Status = StudentStatus.Retained;
+        var enlistment = new StudentStatusChange { StudentId = fixture.Student.Id, Type = StudentStatusChangeType.Enlistment,
+            OriginalStatus = StudentStatus.Active, TargetStatus = StudentStatus.Retained, Reason = "应征入伍",
+            State = StudentStatusChangeState.Approved, ServiceStartDate = today.AddMonths(-4), ApprovedAt = DateTime.UtcNow.AddMonths(-4) };
+        fixture.Db.StudentStatusChanges.Add(enlistment);
+        await fixture.Db.SaveChangesAsync();
+        var controller = new StudentStatusChangesController(fixture.Db, new StudentDataScope(fixture.Student.UserId!.Value));
+        Assert.IsAssignableFrom<ProblemDetails>(Assert.IsType<ObjectResult>(await controller.ReportMyDischarge(
+            new StudentDischargeReportRequest(today.AddDays(1), null), CancellationToken.None)).Value);
+        var firstDate = today.AddMonths(-2);
+        var correctedDate = today.AddMonths(-1);
+        Assert.IsType<CreatedResult>(await controller.ReportMyDischarge(new StudentDischargeReportRequest(firstDate, "首次登记"), CancellationToken.None));
+        Assert.IsType<CreatedResult>(await controller.ReportMyDischarge(new StudentDischargeReportRequest(correctedDate, "更正日期"), CancellationToken.None));
+        Assert.Equal(2, await fixture.Db.StudentMilitaryDischargeReports.CountAsync());
+        var options = Assert.IsType<OkObjectResult>(await controller.GetOptions(CancellationToken.None));
+        using var json = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(options.Value,
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
+        Assert.Equal(correctedDate.ToString("yyyy-MM-dd"), json.RootElement.GetProperty("dischargeDate").GetString());
+        Assert.Equal(correctedDate.AddYears(2).ToString("yyyy-MM-dd"), json.RootElement.GetProperty("retainedUntil").GetString());
+        Assert.Equal(StudentStatus.Retained, (await fixture.Db.Students.FindAsync(fixture.Student.Id))!.Status);
+        var invalid = new StudentStatusChangeRequest(StudentStatusChangeType.Resumption, "退役后申请恢复学籍", fixture.CurrentTerm.Id,
+            fixture.Student.AdministrativeClassId, DischargeDate: firstDate);
+        Assert.IsType<ConflictObjectResult>(await controller.Create(invalid, CancellationToken.None));
+        var valid = invalid with { DischargeDate = correctedDate };
+        Assert.IsType<CreatedResult>(await controller.Create(valid, CancellationToken.None));
+        var resumption = await fixture.Db.StudentStatusChanges.SingleAsync(x => x.Type == StudentStatusChangeType.Resumption);
+        resumption.State = StudentStatusChangeState.CollegeApproved;
+        await fixture.Db.SaveChangesAsync();
+        Assert.IsType<CreatedResult>(await controller.ReportMyDischarge(new StudentDischargeReportRequest(today, "再次更正"), CancellationToken.None));
+        var reviewer = new StudentStatusChangesController(fixture.Db, new ManagerDataScope());
+        Assert.IsType<ConflictObjectResult>(await reviewer.Review(resumption.Id, new StudentStatusReviewRequest(true, null), CancellationToken.None));
+        Assert.Equal(StudentStatus.Retained, (await fixture.Db.Students.FindAsync(fixture.Student.Id))!.Status);
+    }
+
+    [Fact]
+    public async Task Staff_discharge_report_respects_student_college_scope()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        fixture.Student.Status = StudentStatus.Retained;
+        fixture.Db.StudentStatusChanges.Add(new StudentStatusChange { StudentId = fixture.Student.Id,
+            Type = StudentStatusChangeType.Enlistment, OriginalStatus = StudentStatus.Active, TargetStatus = StudentStatus.Retained,
+            Reason = "入伍", State = StudentStatusChangeState.Approved, ServiceStartDate = today.AddMonths(-3), ApprovedAt = DateTime.UtcNow.AddMonths(-3) });
+        await fixture.Db.SaveChangesAsync();
+        var outsider = new StudentStatusChangesController(fixture.Db, new CollegeDataScope(Guid.NewGuid()));
+        Assert.IsType<NotFoundResult>(await outsider.ReportStudentDischarge(fixture.Student.Id,
+            new StudentDischargeReportRequest(today, null), CancellationToken.None));
+        var scope = new CollegeDataScope(fixture.CurrentCourse.CollegeId);
+        var authorized = new StudentStatusChangesController(fixture.Db, scope);
+        Assert.IsType<CreatedResult>(await authorized.ReportStudentDischarge(fixture.Student.Id,
+            new StudentDischargeReportRequest(today, "代为登记"), CancellationToken.None));
+        Assert.Equal(scope.Current.UserId, (await fixture.Db.StudentMilitaryDischargeReports.SingleAsync()).ReportedByUserId);
     }
 
     [Fact]

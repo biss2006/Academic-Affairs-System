@@ -57,6 +57,20 @@ public sealed class StudentStatusChangeGradeArchive : EntityBase
     public required string SnapshotJson { get; set; }
 }
 
+// Reports are append-only: correcting a reported date creates another record.
+// They do not by themselves approve resumption or change student status.
+public sealed class StudentMilitaryDischargeReport : EntityBase
+{
+    public Guid StudentId { get; set; }
+    public Guid EnlistmentChangeId { get; set; }
+    public StudentStatusChange? EnlistmentChange { get; set; }
+    public DateOnly DischargeDate { get; set; }
+    public Guid ReportedByUserId { get; set; }
+    public DateTime ReportedAt { get; set; }
+    [global::System.ComponentModel.DataAnnotations.MaxLength(500)]
+    public string? Notes { get; set; }
+}
+
 public sealed class StudentStatusChangeEvent : EntityBase
 {
     public Guid StudentStatusChangeId { get; set; }

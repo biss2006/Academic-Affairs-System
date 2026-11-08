@@ -23,6 +23,7 @@ public sealed class DevelopmentSqliteMigrator(
     private const string StudentStatusReceivingCollegeMigration = "20261108_student_status_receiving_college";
     private const string StudentStatusInitiatorMigration = "20261108_student_status_initiator";
     private const string StudentStatusGradeArchiveMigration = "20261108_student_status_grade_archive";
+    private const string StudentMilitaryDischargeMigration = "20261108_student_military_discharge";
     private const string GraduationAuditsMigration = "20260724_10_graduation_audits";
     private const string DegreeAwardsMigration = "20260724_11_degree_awards";
     private const string GraduationClearanceMigration = "20260724_12_graduation_clearance";
@@ -266,6 +267,7 @@ public sealed class DevelopmentSqliteMigrator(
             existingStatusColumns.Contains("SubmittedByUserId") ? [] :
                 ["""ALTER TABLE "StudentStatusChanges" ADD COLUMN "SubmittedByUserId" TEXT NULL;"""], cancellationToken);
         await ApplyMigrationAsync(StudentStatusGradeArchiveMigration, StudentStatusGradeArchiveStatements, cancellationToken);
+        await ApplyMigrationAsync(StudentMilitaryDischargeMigration, StudentMilitaryDischargeStatements, cancellationToken);
         await ApplyMigrationAsync(
             GraduationAuditsMigration,
             GraduationAuditsStatements,
@@ -1971,6 +1973,27 @@ public sealed class DevelopmentSqliteMigrator(
         """CREATE INDEX IF NOT EXISTS "IX_StudentStatusChangeGradeArchives_StudentId_TeachingTaskId" ON "StudentStatusChangeGradeArchives" ("StudentId", "TeachingTaskId");""",
         """CREATE INDEX IF NOT EXISTS "IX_StudentStatusChangeGradeArchives_TeachingTaskId" ON "StudentStatusChangeGradeArchives" ("TeachingTaskId");""",
         """CREATE INDEX IF NOT EXISTS "IX_StudentStatusChangeGradeArchives_GradeSheetId" ON "StudentStatusChangeGradeArchives" ("GradeSheetId");"""
+    ];
+
+    private static readonly string[] StudentMilitaryDischargeStatements =
+    [
+        """
+        CREATE TABLE IF NOT EXISTS "StudentMilitaryDischargeReports" (
+            "Id" TEXT NOT NULL PRIMARY KEY,
+            "StudentId" TEXT NOT NULL,
+            "EnlistmentChangeId" TEXT NOT NULL,
+            "DischargeDate" TEXT NOT NULL,
+            "ReportedByUserId" TEXT NOT NULL,
+            "ReportedAt" TEXT NOT NULL,
+            "Notes" TEXT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            FOREIGN KEY ("StudentId") REFERENCES "Students" ("Id") ON DELETE RESTRICT,
+            FOREIGN KEY ("EnlistmentChangeId") REFERENCES "StudentStatusChanges" ("Id") ON DELETE RESTRICT
+        );
+        """,
+        """CREATE INDEX IF NOT EXISTS "IX_StudentMilitaryDischargeReports_StudentId_ReportedAt" ON "StudentMilitaryDischargeReports" ("StudentId", "ReportedAt");""",
+        """CREATE INDEX IF NOT EXISTS "IX_StudentMilitaryDischargeReports_EnlistmentChangeId" ON "StudentMilitaryDischargeReports" ("EnlistmentChangeId");"""
     ];
 
     private static readonly string[] GraduationAuditsStatements =
