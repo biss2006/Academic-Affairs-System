@@ -23,9 +23,14 @@ for (const scenario of cases) test(`${scenario.type} can be ${scenario.reject ? 
     localStorage.setItem('jiaowu_session_expires_at', '2099-01-01T00:00:00Z')
   }, user)
   let reviewed = false
+  let overdueRequested = false
   await page.route(url => url.pathname.startsWith('/api/'), async route => {
     const url = new URL(route.request().url())
     if (url.pathname === '/api/approvals/pending') {
+      if (url.searchParams.has('overdueHours')) {
+        expect(url.searchParams.get('overdueHours')).toBe('72')
+        overdueRequested = true
+      }
       const items = reviewed ? [] : [{ id: 'item-1', secondaryId: scenario.secondaryId, type: scenario.type, stage: scenario.stage, label: '申请', title: '学生 — 《课程》', desc: '申请事由', time: '2026-11-01T00:00:00Z', college: '学院' }]
       return route.fulfill({ json: { items, total: items.length, page: 1, pageSize: 20, counts: reviewed ? {} : { [scenario.type]: 1 } } })
     }
@@ -44,6 +49,11 @@ for (const scenario of cases) test(`${scenario.type} can be ${scenario.reject ? 
   await page.goto('/approvals')
   const card = page.locator('.appr-card').filter({ hasText: '申请事由' })
   await expect(card).toBeVisible()
+  if (scenario.type === 'AttendanceAppeal' && !scenario.reject) {
+    await page.locator('.approval-overdue-filter .el-switch').click()
+    await expect.poll(() => overdueRequested).toBe(true)
+    await expect(page.getByText('按每条事项显示的时间计算，阈值保存在当前浏览器。')).toBeVisible()
+  }
   if (scenario.progress) {
     await card.getByRole('button', { name: '办理进度' }).click()
     const dialog = page.getByRole('dialog')

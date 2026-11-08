@@ -14,6 +14,39 @@ namespace Jiaowu.Api.Tests;
 public sealed class ApprovalsControllerTests
 {
     [Fact]
+    public void Overdue_filter_translates_with_mysql_provider()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseMySQL("Server=localhost;Database=design;User=design;Password=unused")
+            .Options;
+        using var db = new AppDbContext(options);
+        var sql = db.GradeSheets.WhereApprovalBefore(x => x.SubmittedAt ?? x.CreatedAt, DateTime.UtcNow).ToQueryString();
+        Assert.Contains("COALESCE", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("WHERE", sql, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Overdue_filter_applies_before_counts_and_pagination()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        fixture.Db.AddRange(
+            new CourseExemption { StudentId = fixture.Student.Id, TeachingTaskId = fixture.CurrentTask.Id, Reason = "已等待", SubmittedAt = DateTime.UtcNow.AddHours(-100) },
+            new DeferredExam { StudentId = fixture.Student.Id, TeachingTaskId = fixture.CurrentTask.Id, Reason = "刚提交", SubmittedAt = DateTime.UtcNow.AddHours(-4) },
+            new GradeSheet { TeachingTaskId = fixture.CurrentTask.Id, Status = GradeSheetStatus.Submitted, SubmittedAt = null, CreatedAt = DateTime.UtcNow.AddHours(-80) });
+        await fixture.Db.SaveChangesAsync();
+        var controller = new ApprovalsController(fixture.Db, new ManagerDataScope());
+        var response = await controller.GetPending(1, 1, CancellationToken.None, oldestFirst: true, overdueHours: 72);
+        var result = Assert.IsType<ApprovalPendingResult>(Assert.IsType<OkObjectResult>(response.Result).Value);
+        Assert.Equal(2, result.Total);
+        Assert.Equal("CourseExemption", Assert.Single(result.Items).Type);
+        Assert.Equal(1, result.Counts["CourseExemption"]);
+        Assert.Equal(1, result.Counts["GradeSheet"]);
+        Assert.False(result.Counts.ContainsKey("DeferredExam"));
+        var invalid = await controller.GetPending(1, 20, CancellationToken.None, overdueHours: 0);
+        Assert.IsType<ObjectResult>(invalid.Result);
+    }
+
+    [Fact]
     public async Task Student_status_cancellation_is_recorded_in_progress()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();

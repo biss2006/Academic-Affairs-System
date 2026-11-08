@@ -69,6 +69,9 @@ const oldestPending = ref<any | null>(null)
 const oldestFirst = ref(false)
 const selectedPendingType = ref('')
 const pendingCounts = ref<Record<string, number>>({})
+const storedOverdueHours = Number(localStorage.getItem('jiaowu_approval_overdue_hours'))
+const overdueHours = ref(Number.isInteger(storedOverdueHours) && storedOverdueHours >= 1 && storedOverdueHours <= 8760 ? storedOverdueHours : 72)
+const overdueOnly = ref(false)
 const targetApprovalType = computed(() => {
   const value = route.query.type
   return typeof value === 'string' ? value : undefined
@@ -200,7 +203,9 @@ const selectedSubstitute = computed(() =>
 const recordCount = computed(() =>
   myExemptions.value.length + myDeferred.value.length + mySubstitutions.value.length)
 
+let loadSequence = 0
 async function load() {
+  const sequence = ++loadSequence
   loading.value = true
   try {
     if (isApprover.value) {
@@ -208,13 +213,15 @@ async function load() {
         const { data } = await http.get(
           `/approvals/pending/${targetApprovalType.value}/${targetApprovalId.value}`,
         )
+        if (sequence !== loadSequence) return
         pending.value = [data]
         pendingTotal.value = 1
         pendingCounts.value = {}
       } else {
         const { data } = await http.get('/approvals/pending', {
-          params: { page: pendingPage.value, pageSize: pendingPageSize, oldestFirst: oldestFirst.value, type: selectedPendingType.value || undefined },
+          params: { page: pendingPage.value, pageSize: pendingPageSize, oldestFirst: oldestFirst.value, type: selectedPendingType.value || undefined, overdueHours: overdueOnly.value ? overdueHours.value : undefined },
         })
+        if (sequence !== loadSequence) return
         pending.value = data.items
         pendingTotal.value = data.total
         pendingCounts.value = data.counts ?? {}
@@ -233,17 +240,22 @@ async function load() {
         http.get('/approvals/deferred/mine'),
         http.get('/approvals/substitutions/mine'),
       ])
+      if (sequence !== loadSequence) return
       enrolledCourses.value = courses.data
       myGrades.value = grades.data
       myExemptions.value = ex.data
       myDeferred.value = df.data
       mySubstitutions.value = substitutions.data
     }
-    if (isTeacher.value) gradeRecords.value = (await http.get('/approvals/grade-records')).data
+    if (isTeacher.value) {
+      const { data } = await http.get('/approvals/grade-records')
+      if (sequence !== loadSequence) return
+      gradeRecords.value = data
+    }
   } catch (e) {
-    ElMessage.error(apiErrorMessage(e))
+    if (sequence === loadSequence) ElMessage.error(apiErrorMessage(e))
   } finally {
-    loading.value = false
+    if (sequence === loadSequence) loading.value = false
   }
 }
 
@@ -459,6 +471,13 @@ function selectPendingType(type: string) {
   void load()
 }
 
+function updateOverdueHours(value: number | undefined) {
+  if (!value || !Number.isInteger(value) || value < 1 || value > 8760) return
+  overdueHours.value = value
+  localStorage.setItem('jiaowu_approval_overdue_hours', String(value))
+  if (overdueOnly.value) { pendingPage.value = 1; void load() }
+}
+
 function approvalStageLabel(stage: string) {
   if (stage === 'counselor') return t('approvalCenterCounselorStage')
   if (stage === 'dormitory') return t('approvalCenterDormitoryStage')
@@ -609,7 +628,13 @@ onMounted(async () => {
       <div class="approval-monitor">
         <span>{{ t('approvalCenterExtra.pendingTotal', { count: pendingTotal }) }}</span>
         <span v-if="oldestPending">{{ t('approvalCenterExtra.oldest', { title: oldestPending.title, time: new Date(oldestPending.time).toLocaleString(getDisplayLocale()) }) }}</span>
-        <el-switch v-model="oldestFirst" :active-text="t('approvalCenterExtra.oldestFirst')" @change="pendingPage = 1; load()" />
+        <el-switch v-model="oldestFirst" :disabled="!!targetApprovalId" :active-text="t('approvalCenterExtra.oldestFirst')" @change="pendingPage = 1; load()" />
+        <div class="approval-overdue-filter">
+          <el-switch v-model="overdueOnly" :disabled="!!targetApprovalId" :active-text="t('approvalOverdue.only')" @change="pendingPage = 1; load()" />
+          <el-input-number :model-value="overdueHours" :disabled="!!targetApprovalId" :min="1" :max="8760" :step="1" :precision="0" size="small" @change="updateOverdueHours" />
+          <span>{{ t('approvalOverdue.hours') }}</span>
+        </div>
+        <small v-if="overdueOnly">{{ t('approvalOverdue.hint') }}</small>
         <div v-if="Object.keys(pendingCounts).length" class="approval-monitor-counts">
           <el-button size="small" :type="selectedPendingType ? 'default' : 'primary'" @click="selectPendingType('')">{{ t('approvalCenterAllTypes') }}</el-button>
           <el-button v-for="(count, type) in pendingCounts" :key="type" size="small" :type="selectedPendingType === type ? 'primary' : 'default'" @click="selectPendingType(String(type))">{{ approvalCountLabel(String(type)) }} · {{ count }}</el-button>
@@ -924,6 +949,7 @@ onMounted(async () => {
 .approval-monitor { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 12px 16px; color: #475467; background: #f3f6fb; border-radius: 10px; font-size: 13px; }
 .approval-monitor .el-switch { margin-left: auto; }
 .approval-monitor-counts { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: 6px; }
+.approval-overdue-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .approval-progress { display: grid; gap: 18px; padding-left: 24px; }
 .approval-progress li { padding-left: 4px; }
 .approval-progress time { display: block; margin-top: 4px; color: #667085; font-size: 12px; }

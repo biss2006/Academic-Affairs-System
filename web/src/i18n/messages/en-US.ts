@@ -1,4 +1,5 @@
 export default {
+  approvalOverdue: { only: 'Waiting longer than', hours: 'hours', hint: 'Measured from the time shown on each item. The threshold is saved in this browser.' },
   approvalProgress: { title: 'Progress', submitted: 'Submitted', approved: 'Approved', rejected: 'Rejected', cancelled: 'Withdrawn', counselorApproved: 'Counselor review approved', counselorRejected: 'Counselor review rejected', collegeApproved: 'College review approved', collegeRejected: 'College review rejected', finalApproved: 'Final review approved', finalRejected: 'Final review rejected', legacyReviewed: 'Most recent review', incomplete: 'Earlier review details are unavailable for this request.' },
   approvalCenterAdjustment: 'Class adjustment',
   approvalCenterClearance: 'Graduation clearance',
