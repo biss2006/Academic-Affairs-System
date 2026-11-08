@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Data;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -60,7 +61,9 @@ public sealed class StudentStatusChangesController(
                 x.ReviewComment,
                 x.SubmittedAt,
                 x.ReviewedAt,
-                x.ApprovedAt))
+                x.ApprovedAt,
+                x.AffectedTermId,
+                x.AffectedTerm == null ? null : x.AffectedTerm.Name))
             .ToListAsync(token);
         return Ok(new StudentStatusChangePage(
             items, total, page, pageSize, actionableTotal, finishedTotal));
@@ -97,6 +100,20 @@ public sealed class StudentStatusChangesController(
         return Ok(new { student.Status, Types = types, HasPending = hasPending });
     }
 
+    [HttpGet("{id:guid}/course-impact")]
+    public async Task<ActionResult> GetCourseImpact(Guid id, CancellationToken token)
+    {
+        var change = await ScopedChanges().Include(x => x.Student)
+            .FirstOrDefaultAsync(x => x.Id == id, token);
+        if (change is null) return NotFound();
+        if (change.Type is not (StudentStatusChangeType.Suspension or StudentStatusChangeType.Withdrawal))
+            return Ok(new { Items = Array.Empty<CourseImpactItem>() });
+        if (change.AffectedTermId is null)
+            return ConflictProblem("该申请缺少受影响学期，请重新提交申请。");
+        var items = await GetCourseImpactAsync(change, token);
+        return Ok(new { Items = items });
+    }
+
     [HttpPost]
     [Authorize(Roles = SystemRoles.Student)]
     public async Task<ActionResult> Create(
@@ -119,6 +136,15 @@ public sealed class StudentStatusChangesController(
             _ => (StudentStatus?)null
         };
         if (!target.HasValue) return ConflictProblem("当前学籍状态不能申请该类异动。");
+        if (request.Type is StudentStatusChangeType.Suspension or StudentStatusChangeType.Withdrawal)
+        {
+            var term = await db.AcademicTerms.AsNoTracking().FirstOrDefaultAsync(
+                x => x.Id == request.AffectedTermId, token);
+            if (term is null)
+                return ValidationProblem("休学或退学申请必须选择有效的受影响学期。");
+            if (term.StartDate > DateOnly.FromDateTime(DateTime.UtcNow))
+                return ValidationProblem("异动当前在批准后立即生效，不能选择尚未开始的学期。");
+        }
         if (await db.StudentStatusChanges.AnyAsync(x => x.StudentId == student.Id &&
                 x.State != StudentStatusChangeState.Approved &&
                 x.State != StudentStatusChangeState.Rejected &&
@@ -128,7 +154,7 @@ public sealed class StudentStatusChangesController(
         {
             StudentId = student.Id, Type = request.Type,
             OriginalStatus = student.Status, TargetStatus = target.Value,
-            Reason = request.Reason.Trim()
+            Reason = request.Reason.Trim(), AffectedTermId = request.AffectedTermId
         };
         db.StudentStatusChanges.Add(change);
         await db.SaveChangesAsync(token);
@@ -140,6 +166,17 @@ public sealed class StudentStatusChangesController(
         Guid id,
         StudentStatusReviewRequest request,
         CancellationToken token)
+    {
+        return await db.ExecuteInRetriableTransactionAsync<ActionResult>(async transaction =>
+        {
+            db.ChangeTracker.Clear();
+            var result = await ReviewCore(id, request, token);
+            if (result is NoContentResult) await transaction.CommitAsync(token);
+            return result;
+        }, token, IsolationLevel.Serializable);
+    }
+
+    private async Task<ActionResult> ReviewCore(Guid id, StudentStatusReviewRequest request, CancellationToken token)
     {
         var change = await ScopedChanges().Include(x => x.Student)
             .FirstOrDefaultAsync(x => x.Id == id, token);
@@ -172,6 +209,47 @@ public sealed class StudentStatusChangesController(
                   scope.IsInRole(SystemRoles.SuperAdmin)) &&
                  change.State == StudentStatusChangeState.CollegeApproved)
         {
+            if (change.Student!.Status != change.OriginalStatus)
+                return ConflictProblem("学生学籍状态已发生变化，请重新核对申请。");
+            if (change.Type is StudentStatusChangeType.Suspension or StudentStatusChangeType.Withdrawal)
+            {
+                if (change.AffectedTermId is null)
+                    return ConflictProblem("该申请缺少受影响学期，请驳回后重新提交。");
+                var today = DateOnly.FromDateTime(DateTime.UtcNow);
+                if (await db.AcademicTerms.AnyAsync(x => x.Id == change.AffectedTermId &&
+                        x.StartDate > today, token))
+                    return ConflictProblem("异动批准后立即生效，不能选择尚未开始的学期。");
+                var impact = await GetCourseImpactAsync(change, token);
+                if (impact.Any(x => x.Disposition == "ReviewRequired"))
+                    return ConflictProblem("存在未发布或异常考核成绩，请先处理成绩后再批准。请查看课程影响预览。");
+                var excludedTaskIds = impact.Where(x => x.Disposition == "Remove")
+                    .Select(x => x.TeachingTaskId).ToArray();
+                var existingEffects = await db.StudentStatusChangeCourseEffects
+                    .Where(x => x.StudentId == change.StudentId && excludedTaskIds.Contains(x.TeachingTaskId))
+                    .Select(x => x.TeachingTaskId).ToListAsync(token);
+                foreach (var taskId in excludedTaskIds.Except(existingEffects))
+                    db.StudentStatusChangeCourseEffects.Add(new StudentStatusChangeCourseEffect
+                    {
+                        StudentStatusChangeId = change.Id, StudentId = change.StudentId, TeachingTaskId = taskId
+                    });
+                var enrollments = await db.CourseEnrollments.Where(x => x.StudentId == change.StudentId &&
+                    (x.Status == CourseEnrollmentStatus.Enrolled || x.Status == CourseEnrollmentStatus.Waitlisted) &&
+                    excludedTaskIds.Contains(x.CourseSelectionOffering!.TeachingTaskId)).ToListAsync(token);
+                foreach (var enrollment in enrollments)
+                {
+                    if (enrollment.Status == CourseEnrollmentStatus.Waitlisted)
+                    {
+                        enrollment.Status = CourseEnrollmentStatus.Cancelled;
+                        enrollment.WaitlistResolvedAt = reviewedAt;
+                        enrollment.WaitlistResolutionReason = "因学籍异动退出";
+                    }
+                    else
+                    {
+                        enrollment.Status = CourseEnrollmentStatus.Withdrawn;
+                        enrollment.WithdrawnAt = reviewedAt;
+                    }
+                }
+            }
             change.State = StudentStatusChangeState.Approved;
             change.Student!.Status = change.TargetStatus;
             change.ApprovedAt = reviewedAt;
@@ -188,6 +266,36 @@ public sealed class StudentStatusChangesController(
         try { await db.SaveChangesAsync(token); }
         catch (DbUpdateConcurrencyException) { return ConflictProblem("申请状态已发生变化，请刷新后重试。"); }
         return NoContent();
+    }
+
+    private async Task<List<CourseImpactItem>> GetCourseImpactAsync(StudentStatusChange change, CancellationToken token)
+    {
+        var term = await db.AcademicTerms.AsNoTracking().SingleAsync(x => x.Id == change.AffectedTermId, token);
+        var studentId = change.StudentId;
+        var classId = change.Student!.AdministrativeClassId;
+        var tasks = await db.TeachingTasks.AsNoTracking()
+            .Where(x => x.AcademicTerm!.StartDate >= term.StartDate &&
+                (x.Classes.Any(c => c.AdministrativeClassId == classId) ||
+                 db.CourseEnrollments.Any(e => e.StudentId == studentId &&
+                    e.CourseSelectionOffering!.TeachingTaskId == x.Id &&
+                    (e.Status == CourseEnrollmentStatus.Enrolled || e.Status == CourseEnrollmentStatus.Waitlisted))))
+            .Select(x => new { x.Id, x.Name, TermName = x.AcademicTerm!.Name })
+            .ToListAsync(token);
+        var ids = tasks.Select(x => x.Id).ToArray();
+        var grades = await db.GradeRecords.AsNoTracking()
+            .Where(x => x.StudentId == studentId && ids.Contains(x.GradeSheet!.TeachingTaskId))
+            .Select(x => new { x.GradeSheet!.TeachingTaskId, x.PublishedAt, SheetStatus = x.GradeSheet.Status,
+                x.ExamStatus, x.TotalScore, x.IsPassed, x.Result })
+            .ToListAsync(token);
+        return tasks.Select(task =>
+        {
+            var records = grades.Where(x => x.TeachingTaskId == task.Id).ToArray();
+            var disposition = records.Length == 0 ? "Remove" : records.All(x =>
+                (x.PublishedAt != null || x.SheetStatus == GradeSheetStatus.Published) &&
+                x.ExamStatus is GradeExamStatus.Normal or GradeExamStatus.Makeup or GradeExamStatus.Exempt &&
+                (x.TotalScore != null || x.IsPassed != null || x.Result != null)) ? "KeepGrade" : "ReviewRequired";
+            return new CourseImpactItem(task.Id, task.Name, task.TermName, disposition);
+        }).ToList();
     }
 
     [HttpPost("{id:guid}/cancel")]
@@ -275,11 +383,16 @@ public sealed record StudentStatusChangeListItem(
     string? ReviewComment,
     DateTime SubmittedAt,
     DateTime? ReviewedAt,
-    DateTime? ApprovedAt);
+    DateTime? ApprovedAt,
+    Guid? AffectedTermId,
+    string? AffectedTermName);
 
 public sealed record StudentStatusChangeRequest(
     StudentStatusChangeType Type,
-    [Required, MinLength(10), MaxLength(1000)] string Reason);
+    [Required, MinLength(10), MaxLength(1000)] string Reason,
+    Guid? AffectedTermId = null);
+
+public sealed record CourseImpactItem(Guid TeachingTaskId, string TaskName, string TermName, string Disposition);
 
 public sealed record StudentStatusReviewRequest(
     bool Approved,

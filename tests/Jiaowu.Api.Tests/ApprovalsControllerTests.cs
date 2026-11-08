@@ -337,7 +337,8 @@ public sealed class ApprovalsControllerTests
         {
             StudentId = fixture.Student.Id, Type = StudentStatusChangeType.Suspension,
             OriginalStatus = StudentStatus.Active, TargetStatus = StudentStatus.Suspended,
-            Reason = "需要休学", State = StudentStatusChangeState.Submitted
+            Reason = "需要休学", State = StudentStatusChangeState.Submitted,
+            AffectedTermId = fixture.CurrentTerm.Id
         };
         fixture.Db.StudentStatusChanges.Add(change);
         await fixture.Db.SaveChangesAsync();
@@ -348,7 +349,7 @@ public sealed class ApprovalsControllerTests
         Assert.IsType<NoContentResult>(await counselor.Review(change.Id, new StudentStatusReviewRequest(true, "辅导员意见"), CancellationToken.None));
         Assert.IsType<NoContentResult>(await college.Review(change.Id, new StudentStatusReviewRequest(true, "学院意见"), CancellationToken.None));
         Assert.IsType<NoContentResult>(await academic.Review(change.Id, new StudentStatusReviewRequest(true, "校级意见"), CancellationToken.None));
-        Assert.Equal(StudentStatus.Suspended, fixture.Student.Status);
+        Assert.Equal(StudentStatus.Suspended, (await fixture.Db.Students.FindAsync(fixture.Student.Id))!.Status);
         var response = await fixture.Controller.GetProgress("StudentStatusChange", change.Id, CancellationToken.None);
         var progress = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(response.Result).Value);
         Assert.False(progress.HistoryIncomplete);
@@ -359,6 +360,61 @@ public sealed class ApprovalsControllerTests
         Assert.IsType<NotFoundResult>((await outsider.GetProgress("StudentStatusChange", change.Id, CancellationToken.None)).Result);
         var dualRole = new ApprovalsController(fixture.Db, new DualRoleDataScope(fixture.Student.UserId!.Value));
         Assert.IsType<OkObjectResult>((await dualRole.GetProgress("StudentStatusChange", change.Id, CancellationToken.None)).Result);
+    }
+
+    [Fact]
+    public async Task Suspension_withdraws_unfinished_enrollment_and_excludes_class_roster_after_resumption()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var round = new CourseSelectionRound { AcademicTermId = fixture.CurrentTerm.Id, Name = "选课" };
+        var offering = new CourseSelectionOffering { CourseSelectionRoundId = round.Id, TeachingTaskId = fixture.CurrentTask.Id, Capacity = 20 };
+        var enrollment = new CourseEnrollment { CourseSelectionOfferingId = offering.Id, StudentId = fixture.Student.Id };
+        var change = new StudentStatusChange { StudentId = fixture.Student.Id, Type = StudentStatusChangeType.Suspension,
+            OriginalStatus = StudentStatus.Active, TargetStatus = StudentStatus.Suspended, Reason = "因病申请休学",
+            State = StudentStatusChangeState.CollegeApproved, AffectedTermId = fixture.CurrentTerm.Id };
+        fixture.Db.AddRange(round, offering, enrollment, change);
+        await fixture.Db.SaveChangesAsync();
+        var controller = new StudentStatusChangesController(fixture.Db, new ManagerDataScope());
+        Assert.IsType<NoContentResult>(await controller.Review(change.Id, new StudentStatusReviewRequest(true, null), CancellationToken.None));
+        Assert.Equal(CourseEnrollmentStatus.Withdrawn, (await fixture.Db.CourseEnrollments.FindAsync(enrollment.Id))!.Status);
+        Assert.Single(await fixture.Db.StudentStatusChangeCourseEffects.ToListAsync());
+        var student = await fixture.Db.Students.FindAsync(fixture.Student.Id);
+        student!.Status = StudentStatus.Active;
+        await fixture.Db.SaveChangesAsync();
+        Assert.Empty(await Jiaowu.Api.Infrastructure.Teaching.TeachingTaskRosterQuery.ForTask(fixture.Db, fixture.CurrentTask.Id).ToListAsync());
+    }
+
+    [Fact]
+    public async Task Suspension_is_blocked_when_an_unpublished_grade_needs_review()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var change = new StudentStatusChange { StudentId = fixture.Student.Id, Type = StudentStatusChangeType.Suspension,
+            OriginalStatus = StudentStatus.Active, TargetStatus = StudentStatus.Suspended, Reason = "因病申请休学",
+            State = StudentStatusChangeState.CollegeApproved, AffectedTermId = fixture.CurrentTerm.Id };
+        fixture.Db.AddRange(change, new GradeSheet { TeachingTaskId = fixture.CurrentTask.Id,
+            Records = [new GradeRecord { StudentId = fixture.Student.Id, RegularScore = 40 }] });
+        await fixture.Db.SaveChangesAsync();
+        var controller = new StudentStatusChangesController(fixture.Db, new ManagerDataScope());
+        Assert.IsType<ConflictObjectResult>(await controller.Review(change.Id, new StudentStatusReviewRequest(true, null), CancellationToken.None));
+        Assert.Equal(StudentStatus.Active, (await fixture.Db.Students.FindAsync(fixture.Student.Id))!.Status);
+        Assert.Empty(await fixture.Db.StudentStatusChangeCourseEffects.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Suspension_preserves_an_official_completed_grade()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var change = new StudentStatusChange { StudentId = fixture.Student.Id, Type = StudentStatusChangeType.Suspension,
+            OriginalStatus = StudentStatus.Active, TargetStatus = StudentStatus.Suspended, Reason = "因病申请休学",
+            State = StudentStatusChangeState.CollegeApproved, AffectedTermId = fixture.CurrentTerm.Id };
+        var record = new GradeRecord { StudentId = fixture.Student.Id, TotalScore = 80, IsPassed = true, PublishedAt = DateTime.UtcNow };
+        fixture.Db.AddRange(change, new GradeSheet { TeachingTaskId = fixture.CurrentTask.Id,
+            Status = GradeSheetStatus.Published, Records = [record] });
+        await fixture.Db.SaveChangesAsync();
+        var controller = new StudentStatusChangesController(fixture.Db, new ManagerDataScope());
+        Assert.IsType<NoContentResult>(await controller.Review(change.Id, new StudentStatusReviewRequest(true, null), CancellationToken.None));
+        Assert.Equal(80, (await fixture.Db.GradeRecords.FindAsync(record.Id))!.TotalScore);
+        Assert.Empty(await fixture.Db.StudentStatusChangeCourseEffects.ToListAsync());
     }
 
     [Fact]

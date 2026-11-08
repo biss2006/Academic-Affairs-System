@@ -825,6 +825,9 @@ public sealed class CourseSelectionsController(
                     .ToListAsync(cancellationToken);
                 if (students.Count != studentIds.Length)
                     return ValidationProblem("存在无效的学生档案。");
+                if (await db.StudentStatusChangeCourseEffects.AnyAsync(x =>
+                        studentIds.Contains(x.StudentId) && x.TeachingTaskId == task.Id, cancellationToken))
+                    return ConflictProblem("部分学生已因学籍异动退出该教学班，不能重新选入。");
                 var inactive = students.FirstOrDefault(x => x.Status != StudentStatus.Active);
                 if (inactive is not null)
                     return ConflictProblem(SelectionMessage($"学生 {inactive.StudentNumber} {inactive.Name} 当前不是在籍状态。", $"Student {inactive.StudentNumber} {inactive.Name} is not currently active."));
@@ -1027,6 +1030,11 @@ public sealed class CourseSelectionsController(
                     .ToListAsync(cancellationToken);
                 if (students.Count != studentIds.Length)
                     return ValidationProblem("存在无效的学生档案。");
+                if (students.Any(x => x.Status != StudentStatus.Active))
+                    return ConflictProblem("只有在籍学生可以办理强制选课。");
+                if (await db.StudentStatusChangeCourseEffects.AnyAsync(x =>
+                        studentIds.Contains(x.StudentId) && x.TeachingTaskId == task.Id, cancellationToken))
+                    return ConflictProblem("部分学生已因学籍异动退出该教学班，不能重新选入。");
 
                 var existingEnrollments = await db.CourseEnrollments
                     .Where(x => x.CourseSelectionOfferingId == offeringId)
@@ -1045,6 +1053,8 @@ public sealed class CourseSelectionsController(
                 var enrolled = 0;
                 foreach (var student in students)
                 {
+                    var isRetake = await IsEligibleForRetakeAsync(
+                        student.Id, task.CourseId, round.AcademicTermId, cancellationToken);
                     var enrollment = existingEnrollments
                         .FirstOrDefault(x => x.StudentId == student.Id);
                     if (enrollment is null)
@@ -1053,7 +1063,7 @@ public sealed class CourseSelectionsController(
                         {
                             CourseSelectionOfferingId = offeringId,
                             StudentId = student.Id,
-                            EnrollmentType = EnrollmentType.Retake,
+                            EnrollmentType = isRetake ? EnrollmentType.Retake : EnrollmentType.Normal,
                             EnrolledAt = now
                         };
                         db.CourseEnrollments.Add(enrollment);
@@ -1064,7 +1074,7 @@ public sealed class CourseSelectionsController(
                         enrollment.EnrolledAt = now;
                         enrollment.WaitlistedAt = null;
                         enrollment.WithdrawnAt = null;
-                        enrollment.EnrollmentType = EnrollmentType.Retake;
+                        enrollment.EnrollmentType = isRetake ? EnrollmentType.Retake : EnrollmentType.Normal;
                     }
                     await ExpireOtherWaitlistsForCourseAsync(
                         student.Id,
@@ -1416,6 +1426,9 @@ public sealed class CourseSelectionsController(
                 if (offering is null) return NotFound();
                 var round = offering.CourseSelectionRound!;
                 var task = offering.TeachingTask!;
+                if (await db.StudentStatusChangeCourseEffects.AnyAsync(x =>
+                        x.StudentId == student.Id && x.TeachingTaskId == task.Id, cancellationToken))
+                    return ConflictProblem("该教学班已因学籍异动退出，请选择其他教学班。");
                 var now = DateTime.UtcNow;
                 if (!CourseSelectionRules.IsSelectionOpen(round, now))
                     return ConflictProblem("当前不在该选课批次的开放时间内。");
@@ -2140,6 +2153,9 @@ public sealed class CourseSelectionsController(
         var task = offering.TeachingTask!;
         if (student.Status != StudentStatus.Active)
             return new(false, "只有在籍学生可以选课或候补。");
+        if (await db.StudentStatusChangeCourseEffects.AnyAsync(x =>
+                x.StudentId == student.Id && x.TeachingTaskId == task.Id, cancellationToken))
+            return new(false, "该教学班已因学籍异动退出，请选择其他教学班。");
         if (task.Status != TeachingTaskStatus.Published)
             return new(false, "该教学班当前不可选。");
         if (!CourseSelectionRules.IsGradeEligible(

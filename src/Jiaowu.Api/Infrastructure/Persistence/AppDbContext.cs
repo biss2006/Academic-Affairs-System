@@ -206,6 +206,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<MessageDispatch> MessageDispatches => Set<MessageDispatch>();
     public DbSet<StudentStatusChange> StudentStatusChanges =>
         Set<StudentStatusChange>();
+    public DbSet<StudentStatusChangeCourseEffect> StudentStatusChangeCourseEffects =>
+        Set<StudentStatusChangeCourseEffect>();
     public DbSet<StudentStatusChangeEvent> StudentStatusChangeEvents =>
         Set<StudentStatusChangeEvent>();
     public DbSet<GraduationAuditBatch> GraduationAuditBatches =>
@@ -1521,6 +1523,17 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasIndex(x => new { x.StudentId, x.State });
             entity.HasOne(x => x.Student).WithMany()
                 .HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.AffectedTerm).WithMany()
+                .HasForeignKey(x => x.AffectedTermId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<StudentStatusChangeCourseEffect>(entity =>
+        {
+            entity.HasIndex(x => new { x.StudentId, x.TeachingTaskId }).IsUnique();
+            entity.HasOne(x => x.StudentStatusChange).WithMany()
+                .HasForeignKey(x => x.StudentStatusChangeId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<TeachingTask>().WithMany().HasForeignKey(x => x.TeachingTaskId).OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<StudentStatusChangeEvent>(entity =>

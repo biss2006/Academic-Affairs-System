@@ -17,6 +17,7 @@ public sealed class DevelopmentSqliteMigrator(
     private const string AttendanceMigration = "20260724_08b_attendance";
     private const string StudentStatusChangesMigration = "20260724_09_student_status_changes";
     private const string StudentStatusChangeHistoryMigration = "20261107_student_status_change_history";
+    private const string StudentStatusCourseEffectsMigration = "20261108_student_status_course_effects";
     private const string GraduationAuditsMigration = "20260724_10_graduation_audits";
     private const string DegreeAwardsMigration = "20260724_11_degree_awards";
     private const string GraduationClearanceMigration = "20260724_12_graduation_clearance";
@@ -223,6 +224,12 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             StudentStatusChangeHistoryMigration,
             StudentStatusChangeHistoryStatements,
+            cancellationToken);
+        var affectedTermColumnExists = await db.Database.SqlQueryRaw<int>(
+            """SELECT COUNT(*) AS "Value" FROM pragma_table_info('StudentStatusChanges') WHERE name = 'AffectedTermId'""")
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(StudentStatusCourseEffectsMigration,
+            affectedTermColumnExists ? StudentStatusCourseEffectsStatements.Skip(1) : StudentStatusCourseEffectsStatements,
             cancellationToken);
         await ApplyMigrationAsync(
             GraduationAuditsMigration,
@@ -1880,6 +1887,28 @@ public sealed class DevelopmentSqliteMigrator(
         );
         """,
         """CREATE INDEX IF NOT EXISTS "IX_StudentStatusChangeEvents_StudentStatusChangeId_OccurredAt" ON "StudentStatusChangeEvents" ("StudentStatusChangeId", "OccurredAt");"""
+    ];
+
+    private static readonly string[] StudentStatusCourseEffectsStatements =
+    [
+        """ALTER TABLE "StudentStatusChanges" ADD COLUMN "AffectedTermId" TEXT NULL REFERENCES "AcademicTerms" ("Id") ON DELETE RESTRICT;""",
+        """CREATE INDEX IF NOT EXISTS "IX_StudentStatusChanges_AffectedTermId" ON "StudentStatusChanges" ("AffectedTermId");""",
+        """
+        CREATE TABLE IF NOT EXISTS "StudentStatusChangeCourseEffects" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_StudentStatusChangeCourseEffects" PRIMARY KEY,
+            "StudentStatusChangeId" TEXT NOT NULL,
+            "StudentId" TEXT NOT NULL,
+            "TeachingTaskId" TEXT NOT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            FOREIGN KEY ("StudentStatusChangeId") REFERENCES "StudentStatusChanges" ("Id") ON DELETE RESTRICT,
+            FOREIGN KEY ("StudentId") REFERENCES "Students" ("Id") ON DELETE RESTRICT,
+            FOREIGN KEY ("TeachingTaskId") REFERENCES "TeachingTasks" ("Id") ON DELETE RESTRICT
+        );
+        """,
+        """CREATE UNIQUE INDEX IF NOT EXISTS "IX_StudentStatusChangeCourseEffects_StudentId_TeachingTaskId" ON "StudentStatusChangeCourseEffects" ("StudentId", "TeachingTaskId");""",
+        """CREATE INDEX IF NOT EXISTS "IX_StudentStatusChangeCourseEffects_StudentStatusChangeId" ON "StudentStatusChangeCourseEffects" ("StudentStatusChangeId");""",
+        """CREATE INDEX IF NOT EXISTS "IX_StudentStatusChangeCourseEffects_TeachingTaskId" ON "StudentStatusChangeCourseEffects" ("TeachingTaskId");"""
     ];
 
     private static readonly string[] GraduationAuditsStatements =

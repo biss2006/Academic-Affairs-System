@@ -6980,6 +6980,9 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
 
+                    b.Property<Guid?>("AffectedTermId")
+                        .HasColumnType("char(36)");
+
                     b.Property<DateTime?>("ApprovedAt")
                         .HasColumnType("datetime(6)");
 
@@ -7022,9 +7025,44 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AffectedTermId");
+
                     b.HasIndex("StudentId", "State");
 
                     b.ToTable("StudentStatusChanges");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentStatusChangeCourseEffect", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("StudentStatusChangeId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("TeachingTaskId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentStatusChangeId");
+
+                    b.HasIndex("TeachingTaskId");
+
+                    b.HasIndex("StudentId", "TeachingTaskId")
+                        .IsUnique();
+
+                    b.ToTable("StudentStatusChangeCourseEffects");
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentStatusChangeEvent", b =>
@@ -11120,13 +11158,43 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentStatusChange", b =>
                 {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.AcademicTerm", "AffectedTerm")
+                        .WithMany()
+                        .HasForeignKey("AffectedTermId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Jiaowu.Api.Domain.Academic.Student", "Student")
                         .WithMany()
                         .HasForeignKey("StudentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.Navigation("AffectedTerm");
+
                     b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentStatusChangeCourseEffect", b =>
+                {
+                    b.HasOne("Jiaowu.Api.Domain.Academic.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.StudentStatusChange", "StudentStatusChange")
+                        .WithMany()
+                        .HasForeignKey("StudentStatusChangeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Jiaowu.Api.Domain.Academic.TeachingTask", null)
+                        .WithMany()
+                        .HasForeignKey("TeachingTaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("StudentStatusChange");
                 });
 
             modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentStatusChangeEvent", b =>

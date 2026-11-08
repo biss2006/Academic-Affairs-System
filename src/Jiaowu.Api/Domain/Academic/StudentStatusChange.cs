@@ -16,6 +16,18 @@ public sealed class StudentStatusChange : EntityBase
     public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
     public DateTime? ReviewedAt { get; set; }
     public DateTime? ApprovedAt { get; set; }
+    public Guid? AffectedTermId { get; set; }
+    public AcademicTerm? AffectedTerm { get; set; }
+}
+
+// A durable exclusion prevents a class assignment from reintroducing a course
+// after the student resumes study. It is also the audit trail for the removal.
+public sealed class StudentStatusChangeCourseEffect : EntityBase
+{
+    public Guid StudentStatusChangeId { get; set; }
+    public StudentStatusChange? StudentStatusChange { get; set; }
+    public Guid StudentId { get; set; }
+    public Guid TeachingTaskId { get; set; }
 }
 
 public sealed class StudentStatusChangeEvent : EntityBase

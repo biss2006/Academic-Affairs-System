@@ -8,14 +8,16 @@ public static class TeachingTaskRosterQuery
 {
     public static IQueryable<Student> ForTask(AppDbContext db, Guid teachingTaskId) =>
         db.Students.Where(student =>
-            (student.Status == StudentStatus.Active &&
-             db.TeachingTaskClasses.Any(assignment =>
+            student.Status == StudentStatus.Active &&
+            !db.StudentStatusChangeCourseEffects.Any(effect =>
+                effect.StudentId == student.Id && effect.TeachingTaskId == teachingTaskId) &&
+            (db.TeachingTaskClasses.Any(assignment =>
                  assignment.TeachingTaskId == teachingTaskId &&
-                 assignment.AdministrativeClassId == student.AdministrativeClassId)) ||
+                 assignment.AdministrativeClassId == student.AdministrativeClassId) ||
             db.CourseEnrollments.Any(enrollment =>
                 enrollment.StudentId == student.Id &&
                 enrollment.Status == CourseEnrollmentStatus.Enrolled &&
-                enrollment.CourseSelectionOffering!.TeachingTaskId == teachingTaskId));
+                enrollment.CourseSelectionOffering!.TeachingTaskId == teachingTaskId)));
 
     public static IQueryable<Guid> TaskIdsForStudent(AppDbContext db, Guid studentId)
     {
@@ -31,10 +33,13 @@ public static class TeachingTaskRosterQuery
         var enrolledTaskIds = db.CourseEnrollments
             .Where(enrollment =>
                 enrollment.StudentId == studentId &&
-                enrollment.Status == CourseEnrollmentStatus.Enrolled)
+                enrollment.Status == CourseEnrollmentStatus.Enrolled &&
+                enrollment.Student!.Status == StudentStatus.Active)
             .Select(enrollment =>
                 enrollment.CourseSelectionOffering!.TeachingTaskId);
-        return classTaskIds.Concat(enrolledTaskIds).Distinct();
+        return classTaskIds.Concat(enrolledTaskIds).Distinct()
+            .Where(taskId => !db.StudentStatusChangeCourseEffects.Any(effect =>
+                effect.StudentId == studentId && effect.TeachingTaskId == taskId));
     }
 
     public static async Task<IReadOnlyList<TeachingTaskRosterEntry>> LoadForTasksAsync(
@@ -72,7 +77,8 @@ public static class TeachingTaskRosterQuery
                 .ToListAsync(cancellationToken);
 
         var enrolledStudents = await db.CourseEnrollments.AsNoTracking()
-            .Where(x => x.Status == CourseEnrollmentStatus.Enrolled)
+            .Where(x => x.Status == CourseEnrollmentStatus.Enrolled &&
+                        x.Student!.Status == StudentStatus.Active)
             .WhereIn(taskIds, x => x.CourseSelectionOffering!.TeachingTaskId)
             .Select(x => new TeachingTaskRosterEntry(
                 x.CourseSelectionOffering!.TeachingTaskId,
@@ -99,6 +105,13 @@ public static class TeachingTaskRosterQuery
                         student.ClassName));
             }
         }
+
+        var exclusions = await db.StudentStatusChangeCourseEffects.AsNoTracking()
+            .WhereIn(taskIds, x => x.TeachingTaskId)
+            .Select(x => new { x.TeachingTaskId, x.StudentId })
+            .ToListAsync(cancellationToken);
+        foreach (var exclusion in exclusions)
+            result.Remove((exclusion.TeachingTaskId, exclusion.StudentId));
 
         return result.Values
             .OrderBy(x => x.TeachingTaskId)

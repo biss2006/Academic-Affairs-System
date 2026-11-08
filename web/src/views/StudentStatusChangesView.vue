@@ -23,7 +23,11 @@ const applyDialog = ref(false)
 const reviewDialog = ref(false)
 const selected = ref<any | null>(null)
 const reviewApproved = ref(true)
-const applyForm = reactive({ type: '', reason: '' })
+const applyForm = reactive({ type: '', reason: '', affectedTermId: '' })
+const terms = ref<any[]>([])
+const courseImpact = ref<any[]>([])
+const impactLoading = ref(false)
+const impactError = ref(false)
 const reviewForm = reactive({ comment: '' })
 const page = ref(1)
 const total = ref(0)
@@ -100,6 +104,7 @@ async function load(resetPage = false) {
 function openApply() {
   applyForm.type = options.value?.types?.[0] ?? ''
   applyForm.reason = ''
+  applyForm.affectedTermId = terms.value.find(x => x.isCurrent)?.id ?? ''
   applyDialog.value = true
 }
 async function submitApply() {
@@ -107,8 +112,12 @@ async function submitApply() {
     ElMessage.warning(t('statusChanges.messages.invalidApplication'))
     return
   }
+  if (['Suspension', 'Withdrawal'].includes(applyForm.type) && !applyForm.affectedTermId) {
+    ElMessage.warning(t('statusChangeImpact.affectedTermRequired'))
+    return
+  }
   try {
-    await http.post('/student-status-changes', applyForm)
+    await http.post('/student-status-changes', { ...applyForm, affectedTermId: ['Suspension', 'Withdrawal'].includes(applyForm.type) ? applyForm.affectedTermId : null })
     applyDialog.value = false
     ElMessage.success(t('statusChanges.messages.submitted'))
     await load(true)
@@ -128,11 +137,25 @@ async function cancel(change: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
   }
 }
-function openReview(change: any, approved: boolean) {
+async function openReview(change: any, approved: boolean) {
   selected.value = change
   reviewApproved.value = approved
   reviewForm.comment = ''
   reviewDialog.value = true
+  courseImpact.value = []
+  impactError.value = false
+  if (approved && ['Suspension', 'Withdrawal'].includes(change.type)) {
+    impactLoading.value = true
+    try {
+      const response = await http.get(`/student-status-changes/${change.id}/course-impact`)
+      courseImpact.value = response.data.items
+    } catch (error) {
+      impactError.value = true
+      ElMessage.error(apiErrorMessage(error))
+    } finally {
+      impactLoading.value = false
+    }
+  }
 }
 async function submitReview() {
   if (!reviewApproved.value && !reviewForm.comment.trim()) {
@@ -152,7 +175,13 @@ async function submitReview() {
   }
 }
 
-onMounted(load)
+onMounted(async () => {
+  if (isStudent.value) {
+    try { terms.value = (await http.get('/base-data/terms')).data }
+    catch (error) { ElMessage.error(apiErrorMessage(error)) }
+  }
+  await load()
+})
 </script>
 
 <template>
@@ -202,6 +231,7 @@ onMounted(load)
         <div class="folio-reason">
           <span>{{ t('statusChanges.reason') }}</span>
           <p>{{ change.reason }}</p>
+          <p v-if="change.affectedTermName">{{ t('statusChangeImpact.affectedTerm') }}: {{ change.affectedTermName }}</p>
         </div>
 
         <div class="approval-track">
@@ -247,6 +277,12 @@ onMounted(load)
         </el-form-item>
         <el-form-item :label="t('statusChanges.reason')"><el-input v-model="applyForm.reason" type="textarea" :rows="6" maxlength="1000" show-word-limit :placeholder="t('statusChanges.reasonPlaceholder')" />
         </el-form-item>
+        <el-form-item v-if="['Suspension', 'Withdrawal'].includes(applyForm.type)" :label="t('statusChangeImpact.affectedTerm')">
+          <el-select v-model="applyForm.affectedTermId" :placeholder="t('statusChangeImpact.affectedTermRequired')" style="width: 100%">
+            <el-option v-for="term in terms" :key="term.id" :label="term.name" :value="term.id" />
+          </el-select>
+          <small>{{ t('statusChangeImpact.affectedTermHint') }}</small>
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="applyDialog = false">{{ t('statusChanges.cancel') }}</el-button><el-button type="primary" @click="submitApply">{{ t('statusChanges.submit') }}</el-button>
@@ -260,12 +296,23 @@ onMounted(load)
         <p>{{ selected.collegeName }} · {{ selected.className }}</p>
       </div>
       <el-form label-position="top">
+        <div v-if="reviewApproved && ['Suspension', 'Withdrawal'].includes(selected?.type)" v-loading="impactLoading">
+          <h4>{{ t('statusChangeImpact.courseImpact') }}</h4>
+          <p>{{ t('statusChangeImpact.courseImpactHint') }}</p>
+          <el-table :data="courseImpact" max-height="260">
+            <el-table-column prop="termName" :label="t('statusChangeImpact.affectedTerm')" />
+            <el-table-column prop="taskName" :label="t('statusChangeImpact.course')" />
+            <el-table-column :label="t('statusChangeImpact.disposition')">
+              <template #default="scope">{{ t(`statusChangeImpact.impact.${scope.row.disposition}`) }}</template>
+            </el-table-column>
+          </el-table>
+        </div>
         <el-form-item :label="t(reviewApproved ? 'statusChanges.optionalComment' : 'statusChanges.requiredReason')">
           <el-input v-model="reviewForm.comment" type="textarea" :rows="4" maxlength="500" show-word-limit />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="reviewDialog = false">{{ t('statusChanges.cancel') }}</el-button><el-button :type="reviewApproved ? 'primary' : 'danger'" @click="submitReview">{{ t(reviewApproved ? 'statusChanges.confirmApprove' : 'statusChanges.confirmReject') }}</el-button>
+        <el-button @click="reviewDialog = false">{{ t('statusChanges.cancel') }}</el-button><el-button :disabled="reviewApproved && (impactLoading || impactError || (selected?.state === 'CollegeApproved' && courseImpact.some(x => x.disposition === 'ReviewRequired')))" :type="reviewApproved ? 'primary' : 'danger'" @click="submitReview">{{ t(reviewApproved ? 'statusChanges.confirmApprove' : 'statusChanges.confirmReject') }}</el-button>
       </template>
     </el-dialog>
   </div>

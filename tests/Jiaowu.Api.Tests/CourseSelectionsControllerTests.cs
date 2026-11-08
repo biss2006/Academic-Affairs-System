@@ -4,6 +4,7 @@ using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Teaching;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +14,74 @@ namespace Jiaowu.Api.Tests;
 
 public sealed class CourseSelectionsControllerTests
 {
+    [Fact]
+    public async Task Force_enrollment_without_failed_history_is_normal_not_retake()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var data = await SeedFullOfferingAsync(db);
+        var controller = new CourseSelectionsController(db, new AdminDataScope());
+        Assert.IsType<OkObjectResult>(await controller.ForceEnroll(data.OfferingId,
+            new ForceEnrollmentRequest([data.FirstWaiterStudentId]), CancellationToken.None));
+        Assert.Equal(EnrollmentType.Normal, await db.CourseEnrollments
+            .Where(x => x.StudentId == data.FirstWaiterStudentId && x.CourseSelectionOfferingId == data.OfferingId)
+            .Select(x => x.EnrollmentType).SingleAsync());
+    }
+
+    [Fact]
+    public async Task Suspended_student_with_existing_enrollment_is_excluded_from_all_live_roster_queries()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var data = await SeedFullOfferingAsync(db);
+        var taskId = await db.CourseSelectionOfferings.Where(x => x.Id == data.OfferingId)
+            .Select(x => x.TeachingTaskId).SingleAsync();
+        var student = await db.Students.FindAsync(data.EnrolledStudentId);
+        Assert.Contains(student!.Id, await TeachingTaskRosterQuery.ForTask(db, taskId).Select(x => x.Id).ToListAsync());
+        student.Status = StudentStatus.Suspended;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        Assert.DoesNotContain(data.EnrolledStudentId, await TeachingTaskRosterQuery.ForTask(db, taskId).Select(x => x.Id).ToListAsync());
+        Assert.DoesNotContain(taskId, await TeachingTaskRosterQuery.TaskIdsForStudent(db, data.EnrolledStudentId).ToListAsync());
+        var roster = await TeachingTaskRosterQuery.LoadForTasksAsync(db, [taskId], CancellationToken.None);
+        Assert.DoesNotContain(roster, x => x.StudentId == data.EnrolledStudentId);
+    }
+
+    [Fact]
+    public async Task Resumed_student_without_a_published_failed_attempt_is_not_treated_as_a_retake()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var data = await SeedFullOfferingAsync(db);
+        var student = await db.Students.FindAsync(data.FirstWaiterStudentId);
+        var selectionOffering = await db.CourseSelectionOfferings.FindAsync(data.OfferingId);
+        selectionOffering!.Capacity = 2;
+        student!.Status = StudentStatus.Suspended;
+        await db.SaveChangesAsync();
+        student.Status = StudentStatus.Active;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var controller = new CourseSelectionsController(db, new StudentDataScope(data.FirstWaiterUserId));
+        var result = Assert.IsType<OkObjectResult>(await controller.GetStudentOptions(data.RoundId, CancellationToken.None));
+        var offering = Assert.Single(ReadProperty<IEnumerable<StudentOfferingDto>>(result.Value, "Offerings"));
+        Assert.False(offering.IsRetake);
+        Assert.IsType<CreatedResult>(await controller.Enroll(new StudentEnrollmentRequest(data.OfferingId), CancellationToken.None));
+        Assert.Equal(EnrollmentType.Normal, await db.CourseEnrollments
+            .Where(x => x.StudentId == data.FirstWaiterStudentId && x.CourseSelectionOfferingId == data.OfferingId)
+            .Select(x => x.EnrollmentType).SingleAsync());
+    }
+
     [Fact]
     public async Task Student_enrollment_summaries_return_an_empty_page_without_querying_an_empty_id_collection()
     {
