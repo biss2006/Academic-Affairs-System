@@ -196,6 +196,85 @@ public sealed class ApprovalsController(
                     historyIncomplete = true;
                 break;
             }
+            case "GradeSheet":
+            {
+                var tasks = AccessibleGradeProgressTasks();
+                var item = await db.GradeSheets.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id &&
+                    tasks.Any(task => task.Id == x.TeachingTaskId), ct);
+                if (item is null) return NotFound();
+                historyIncomplete = AddGradeProgressSteps(steps, item.Status.ToString(), item.CreatedAt,
+                    item.SubmittedAt, item.ReviewedAt, item.PublishedAt, item.ReviewComment);
+                break;
+            }
+            case "GradeSubmissionBatch":
+            {
+                var tasks = AccessibleGradeProgressTasks();
+                var item = await db.GradeSubmissionBatches.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id &&
+                    tasks.Any(task => task.Id == x.GradeSheet!.TeachingTaskId), ct);
+                if (item is null) return NotFound();
+                historyIncomplete = AddGradeProgressSteps(steps, item.Status.ToString(), item.CreatedAt,
+                    item.SubmittedAt, item.ReviewedAt, item.PublishedAt, item.ReviewComment);
+                break;
+            }
+            case "ExperimentGradeSheet":
+            {
+                var projects = AccessibleExperimentProgressProjects();
+                var item = await db.ExperimentGradeSheets.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id &&
+                    projects.Any(project => project.Id == x.ExperimentProjectId), ct);
+                if (item is null) return NotFound();
+                historyIncomplete = AddGradeProgressSteps(steps, item.Status.ToString(), item.CreatedAt,
+                    item.SubmittedAt, item.ReviewedAt, item.PublishedAt, item.ReviewComment);
+                break;
+            }
+            case "AssessmentDeclaration":
+            {
+                var viewer = manager || current.IsInRole(SystemRoles.StudentAffairsAdmin) || current.IsInRole(SystemRoles.Counselor);
+                var query = db.ComprehensiveAssessmentDeclarations.AsNoTracking().Where(x => x.Id == id);
+                if (!viewer) query = query.Where(x => x.Student!.UserId == userId);
+                else if (current.Scope == DataScope.College)
+                    query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId);
+                else if (current.Scope == DataScope.Class)
+                    query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.CounselorUserId == userId);
+                else if (current.Scope != DataScope.All)
+                    query = query.Where(x => x.Student!.UserId == userId);
+                var item = await query.FirstOrDefaultAsync(ct);
+                if (item is null) return NotFound();
+                if (item.SubmittedAt is { } submittedAt) steps.Add(new("submitted", submittedAt, null));
+                else if (item.Status == ComprehensiveAssessmentDeclarationStatus.Draft) steps.Add(new("created", item.CreatedAt, null));
+                else historyIncomplete = true;
+                if (item.CounselorReviewedAt is { } counselorAt && item.Status is ComprehensiveAssessmentDeclarationStatus.CounselorApproved or ComprehensiveAssessmentDeclarationStatus.Approved or ComprehensiveAssessmentDeclarationStatus.Rejected)
+                {
+                    var rejected = item.Status == ComprehensiveAssessmentDeclarationStatus.Rejected && item.CollegeReviewedAt is null;
+                    steps.Add(new(rejected ? "counselorRejected" : "counselorApproved", counselorAt, item.CounselorComment));
+                }
+                if (item.CollegeReviewedAt is { } collegeAt && item.Status is ComprehensiveAssessmentDeclarationStatus.Approved or ComprehensiveAssessmentDeclarationStatus.Rejected)
+                    steps.Add(new(item.Status == ComprehensiveAssessmentDeclarationStatus.Approved ? "collegeApproved" : "collegeRejected", collegeAt, item.CollegeComment));
+                if (item.Status == ComprehensiveAssessmentDeclarationStatus.Withdrawn ||
+                    item.Status == ComprehensiveAssessmentDeclarationStatus.CounselorApproved && item.CounselorReviewedAt is null ||
+                    item.Status == ComprehensiveAssessmentDeclarationStatus.Approved && (item.CounselorReviewedAt is null || item.CollegeReviewedAt is null) ||
+                    item.Status == ComprehensiveAssessmentDeclarationStatus.Rejected && item.CounselorReviewedAt is null)
+                    historyIncomplete = true;
+                break;
+            }
+            case "AssessmentAppeal":
+            {
+                var viewer = manager || current.IsInRole(SystemRoles.StudentAffairsAdmin) || current.IsInRole(SystemRoles.Counselor);
+                var query = db.ComprehensiveAssessmentAppeals.AsNoTracking().Where(x => x.Id == id);
+                if (!viewer) query = query.Where(x => x.Student!.UserId == userId);
+                else if (current.Scope == DataScope.College)
+                    query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId);
+                else if (current.Scope == DataScope.Class)
+                    query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.CounselorUserId == userId);
+                else if (current.Scope != DataScope.All)
+                    query = query.Where(x => x.Student!.UserId == userId);
+                var item = await query.FirstOrDefaultAsync(ct);
+                if (item is null) return NotFound();
+                steps.Add(new("submitted", item.CreatedAt, null));
+                if (item.ReviewedAt is { } reviewedAt && item.Status is ComprehensiveAssessmentAppealStatus.Approved or ComprehensiveAssessmentAppealStatus.Rejected)
+                    steps.Add(new(item.Status == ComprehensiveAssessmentAppealStatus.Approved ? "approved" : "rejected", reviewedAt, item.ReviewComment));
+                else if (item.Status is ComprehensiveAssessmentAppealStatus.Approved or ComprehensiveAssessmentAppealStatus.Rejected) historyIncomplete = true;
+                break;
+            }
             case "StudentStatusChange":
             {
                 var query = db.StudentStatusChanges.AsNoTracking().Where(x => x.Id == id);
@@ -249,6 +328,70 @@ public sealed class ApprovalsController(
         steps.Add(new("submitted", submittedAt, null));
         if (reviewedAt is { } time && status is ApprovalStatus.Approved or ApprovalStatus.Rejected)
             steps.Add(new(status == ApprovalStatus.Approved ? "approved" : "rejected", time, comment));
+    }
+
+    private static bool AddGradeProgressSteps(List<ApprovalProgressStep> steps, string status, DateTime createdAt,
+        DateTime? submittedAt, DateTime? reviewedAt, DateTime? publishedAt, string? comment)
+    {
+        var incomplete = false;
+        if (submittedAt is { } submission) steps.Add(new("submitted", submission, null));
+        else if (status == "Draft") steps.Add(new("created", createdAt, null));
+        else incomplete = true;
+        if (status is "Returned" or "Approved" or "Published")
+        {
+            if (reviewedAt is { } review && (!submittedAt.HasValue || review >= submittedAt.Value))
+                steps.Add(new(status == "Returned" ? "returned" : "approved", review, comment));
+            else incomplete = true;
+        }
+        if (status == "Submitted" && reviewedAt.HasValue) incomplete = true;
+        if (status == "Published")
+        {
+            if (publishedAt is { } published && (!submittedAt.HasValue || published >= submittedAt.Value) &&
+                (!reviewedAt.HasValue || published >= reviewedAt.Value))
+                steps.Add(new("published", published, null));
+            else incomplete = true;
+        }
+        return incomplete;
+    }
+
+    private IQueryable<TeachingTask> AccessibleGradeProgressTasks()
+    {
+        var current = scope.Current;
+        var tasks = db.TeachingTasks.AsNoTracking();
+        if (!current.IsInRole(SystemRoles.SuperAdmin) && !current.IsInRole(SystemRoles.AcademicAdmin) &&
+            !current.IsInRole(SystemRoles.CollegeAdmin) && !current.IsInRole(SystemRoles.Counselor) && !current.IsInRole(SystemRoles.Teacher))
+            return tasks.Where(_ => false);
+        if (current.Scope == DataScope.All) return tasks;
+        if (current.Scope == DataScope.College)
+            return tasks.Where(x => x.Course!.CollegeId == current.RestrictedCollegeId);
+        if (current.IsInRole(SystemRoles.Counselor))
+            return tasks.Where(x => x.Classes.Any(c => c.AdministrativeClass!.CounselorUserId == current.UserId) ||
+                db.CourseEnrollments.Any(e => e.CourseSelectionOffering!.TeachingTaskId == x.Id &&
+                    e.Status == CourseEnrollmentStatus.Enrolled && e.Student!.AdministrativeClass!.CounselorUserId == current.UserId));
+        if (current.IsInRole(SystemRoles.Teacher))
+            return tasks.Where(x => x.Teachers.Any(t => t.Teacher!.UserId == current.UserId));
+        return tasks.Where(_ => false);
+    }
+
+    private IQueryable<ExperimentProject> AccessibleExperimentProgressProjects()
+    {
+        var current = scope.Current;
+        var projects = db.ExperimentProjects.AsNoTracking();
+        if (!current.IsInRole(SystemRoles.SuperAdmin) && !current.IsInRole(SystemRoles.AcademicAdmin) &&
+            !current.IsInRole(SystemRoles.CollegeAdmin) && !current.IsInRole(SystemRoles.Teacher))
+            return projects.Where(_ => false);
+        if (current.Scope == DataScope.Self && current.IsInRole(SystemRoles.Teacher))
+            return projects.Where(x => (x.ArrangementMode == ExperimentArrangementMode.Centralized &&
+                                         x.TeachingTask!.Teachers.Any(t => t.Teacher!.UserId == current.UserId)) ||
+                                        (x.ArrangementMode == ExperimentArrangementMode.SelfScheduled &&
+                                         x.Sessions.Any(s => s.Instructors.Any(t => t.Teacher!.UserId == current.UserId))));
+        if (current.Scope == DataScope.All) return projects;
+        if (current.Scope == DataScope.College)
+            return projects.Where(x => x.TeachingTask!.Course!.CollegeId == current.RestrictedCollegeId ||
+                                       x.TeachingTask.Teachers.Any(t => t.Teacher!.CollegeId == current.RestrictedCollegeId));
+        if (current.IsInRole(SystemRoles.Teacher))
+            return projects.Where(x => x.TeachingTask!.Teachers.Any(t => t.Teacher!.UserId == current.UserId));
+        return projects.Where(_ => false);
     }
 
     // ═══════════════ Aggregated pending ═══════════════

@@ -1,7 +1,8 @@
 export default {
+  approvalCurrentCycleOnly: '这里只展示当前提交轮次。',
   approvalTeacherCurrentCycle: '这里只展示当前课程申报轮次。',
   approvalOverdue: { only: '只看等待超过', hours: '小时', hint: '按每条事项显示的时间计算，阈值保存在当前浏览器。' },
-  approvalProgress: { title: '办理进度', submitted: '已提交', started: '本次申报开始', created: '已创建草稿', approved: '审核通过', rejected: '审核驳回', cancelled: '已撤回', counselorApproved: '辅导员审核通过', counselorRejected: '辅导员审核驳回', collegeApproved: '学院审核通过', collegeRejected: '学院审核驳回', finalApproved: '校级审核通过', finalRejected: '校级审核驳回', dormitoryApproved: '宿舍管理审核通过', dormitoryRejected: '宿舍管理审核驳回', legacyReviewed: '最近一次审核', incomplete: '该申请部分办理详情未留存。' },
+  approvalProgress: { title: '办理进度', submitted: '已提交', started: '本次申报开始', created: '已创建草稿', approved: '审核通过', rejected: '审核驳回', returned: '已退回修改', published: '已发布', cancelled: '已撤回', counselorApproved: '辅导员审核通过', counselorRejected: '辅导员审核驳回', collegeApproved: '学院审核通过', collegeRejected: '学院审核驳回', finalApproved: '校级审核通过', finalRejected: '校级审核驳回', dormitoryApproved: '宿舍管理审核通过', dormitoryRejected: '宿舍管理审核驳回', legacyReviewed: '最近一次审核', incomplete: '该申请部分办理详情未留存。' },
   approvalCenterAdjustment: '调停课',
   approvalCenterClearance: '毕业离校办理',
   approvalCenterCounselorStage: '辅导员审核',

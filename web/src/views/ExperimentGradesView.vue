@@ -935,6 +935,7 @@ onMounted(async () => {
             </small>
           </div>
           <div>
+            <el-button text type="primary" @click="$router.push({ path: '/approvals', query: { progressType: 'ExperimentGradeSheet', progressId: detail.id } })">{{ t('approvalProgress.title') }}</el-button>
             <el-button v-if="detail.canEdit" :icon="Download" @click="downloadTemplate">{{ t('businessLabels.downloadTemplate') }}</el-button>
             <el-button v-if="detail.canEdit" :icon="Upload" :loading="saving" @click="chooseImportFile">{{ t('courses.excelImport') }}</el-button>
             <el-button v-if="detail.canEdit" :icon="EditPen" :loading="saving" @click="saveRecords()">{{ t('workflowBatch.k127') }}</el-button>

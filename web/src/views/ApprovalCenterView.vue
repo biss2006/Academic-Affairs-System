@@ -99,7 +99,7 @@ const progressDialog = ref(false)
 const progressSteps = ref<{ kind: string; time: string; comment?: string | null }[]>([])
 const progressType = ref('')
 const progressIncomplete = ref(false)
-const progressTypes = new Set(['CourseExemption', 'DeferredExam', 'CourseSubstitution', 'GradeModification', 'StudentStatusChange', 'TeacherCourseApplication', 'ClassroomReservation', 'CourseAdjustment', 'DormitoryApplication'])
+const progressTypes = new Set(['CourseExemption', 'DeferredExam', 'CourseSubstitution', 'GradeModification', 'StudentStatusChange', 'TeacherCourseApplication', 'ClassroomReservation', 'CourseAdjustment', 'DormitoryApplication', 'GradeSheet', 'GradeSubmissionBatch', 'ExperimentGradeSheet', 'AssessmentDeclaration', 'AssessmentAppeal'])
 
 const enrolledCourses = ref<CourseOption[]>([])
 const gradeRecords = ref<any[]>([])
@@ -366,7 +366,7 @@ async function openProgress(type: string, id: string) {
 
 function progressLabel(kind: string) {
   const labels: Record<string, string> = {
-    submitted: 'submitted', started: 'started', created: 'created', approved: 'approved', rejected: 'rejected', cancelled: 'cancelled',
+    submitted: 'submitted', started: 'started', created: 'created', approved: 'approved', rejected: 'rejected', returned: 'returned', published: 'published', cancelled: 'cancelled',
     counselorApproved: 'counselorApproved', counselorRejected: 'counselorRejected', legacyReviewed: 'legacyReviewed',
     collegeApproved: 'collegeApproved', collegeRejected: 'collegeRejected',
     finalApproved: 'finalApproved', finalRejected: 'finalRejected', dormitoryApproved: 'dormitoryApproved', dormitoryRejected: 'dormitoryRejected',
@@ -555,6 +555,7 @@ onMounted(async () => {
     <el-dialog v-model="progressDialog" :title="`${approvalLabel({ type: progressType })} · ${t('approvalProgress.title')}`" width="min(520px, 95vw)">
       <el-alert v-if="progressIncomplete" :title="t('approvalProgress.incomplete')" type="info" :closable="false" show-icon />
       <el-alert v-if="progressType === 'TeacherCourseApplication'" :title="t('approvalTeacherCurrentCycle')" type="info" :closable="false" show-icon />
+      <el-alert v-if="['GradeSheet', 'GradeSubmissionBatch', 'ExperimentGradeSheet', 'AssessmentDeclaration'].includes(progressType)" :title="t('approvalCurrentCycleOnly')" type="info" :closable="false" show-icon />
       <ol class="approval-progress">
         <li v-for="(step, index) in progressSteps" :key="index">
           <strong>{{ progressLabel(step.kind) }}</strong>
@@ -963,7 +964,7 @@ onMounted(async () => {
 .appr-body b { display: block; margin-bottom: 4px; font-size: 13px; }
 .appr-body p { margin: 0 0 4px; color: #606266; font-size: 12px; line-height: 1.55; }
 .appr-body small { color: var(--muted); font-size: 10px; }
-.appr-actions { display: flex; flex-shrink: 0; gap: 6px; }
+.appr-actions { display: flex; flex-wrap: wrap; flex-shrink: 0; gap: 6px; }
 
 .record-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .record-group { padding: 16px; background: #f8fafc; border: 1px solid #e5e9f0; border-radius: 12px; }

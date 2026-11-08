@@ -879,6 +879,7 @@ onMounted(async () => {
               </div>
               <div class="status-badge-group">
                 <i :class="detail.status.toLowerCase()">{{ statusLabels[detail.status] }}</i>
+                <el-button text type="primary" @click="$router.push({ path: '/approvals', query: { progressType: 'GradeSheet', progressId: detail.id } })">{{ t('approvalProgress.title') }}</el-button>
                 <small v-if="detail.status === 'Submitted' && detail.needsCollegeReview">
                   {{ t('pageTemplate.reviewRequired', { college: detail.needsCollegeReview }) }}
                 </small>
@@ -921,6 +922,7 @@ onMounted(async () => {
                   <small v-if="batch.reviewComment">{{ t('gradesTemplate.k40', { comment: batch.reviewComment }) }}</small>
                 </div>
                 <div class="batch-actions">
+                  <el-button text type="primary" size="small" @click="$router.push({ path: '/approvals', query: { progressType: 'GradeSubmissionBatch', progressId: batch.id } })">{{ t('approvalProgress.title') }}</el-button>
                   <el-button
                     v-if="detail.canReviewBatches && batch.status === 'Submitted'"
                     type="danger"

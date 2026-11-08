@@ -14,6 +14,133 @@ namespace Jiaowu.Api.Tests;
 public sealed class ApprovalsControllerTests
 {
     [Fact]
+    public async Task Grade_progress_does_not_reuse_a_previous_review_after_resubmission()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var submitted = DateTime.UtcNow.AddHours(-2);
+        var sheet = new GradeSheet { TeachingTaskId = fixture.CurrentTask.Id, Status = GradeSheetStatus.Submitted,
+            SubmittedAt = submitted, ReviewedAt = submitted.AddHours(-1), ReviewComment = "旧意见" };
+        var batch = new GradeSubmissionBatch { GradeSheetId = sheet.Id, SubmittedByUserId = Guid.NewGuid(),
+            Status = GradeSheetStatus.Returned, SubmittedAt = submitted, ReviewedAt = submitted.AddHours(1), ReviewComment = "需要修改" };
+        fixture.Db.AddRange(sheet, batch);
+        await fixture.Db.SaveChangesAsync();
+        var manager = new ApprovalsController(fixture.Db, new ManagerDataScope());
+        var response = await manager.GetProgress("GradeSheet", sheet.Id, CancellationToken.None);
+        var progress = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(response.Result).Value);
+        Assert.True(progress.HistoryIncomplete);
+        Assert.Equal("submitted", Assert.Single(progress.Steps).Kind);
+        var batchResult = await manager.GetProgress("GradeSubmissionBatch", batch.Id, CancellationToken.None);
+        var batchProgress = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(batchResult.Result).Value);
+        Assert.Equal(new[] { "submitted", "returned" }, batchProgress.Steps.Select(x => x.Kind));
+        Assert.Equal("需要修改", batchProgress.Steps[1].Comment);
+        Assert.IsType<NotFoundResult>((await fixture.Controller.GetProgress("GradeSheet", sheet.Id, CancellationToken.None)).Result);
+        var otherCollege = new ApprovalsController(fixture.Db, new CollegeDataScope(Guid.NewGuid()));
+        Assert.IsType<NotFoundResult>((await otherCollege.GetProgress("GradeSubmissionBatch", batch.Id, CancellationToken.None)).Result);
+        var counselorId = Guid.NewGuid();
+        fixture.Db.Users.Add(new ApplicationUser { Id = counselorId, UserName = "grade-counselor", DisplayName = "辅导员" });
+        var studentClass = await fixture.Db.AdministrativeClasses.FindAsync(fixture.Student.AdministrativeClassId);
+        studentClass!.CounselorUserId = counselorId;
+        await fixture.Db.SaveChangesAsync();
+        var counselor = new ApprovalsController(fixture.Db, new CounselorDataScope(counselorId));
+        Assert.IsType<OkObjectResult>((await counselor.GetProgress("GradeSheet", sheet.Id, CancellationToken.None)).Result);
+        Assert.IsType<OkObjectResult>((await counselor.GetProgress("GradeSubmissionBatch", batch.Id, CancellationToken.None)).Result);
+        var otherCounselor = new ApprovalsController(fixture.Db, new CounselorDataScope(Guid.NewGuid()));
+        Assert.IsType<NotFoundResult>((await otherCounselor.GetProgress("GradeSheet", sheet.Id, CancellationToken.None)).Result);
+
+        sheet.Status = GradeSheetStatus.Published;
+        sheet.ReviewedAt = submitted.AddMinutes(30);
+        sheet.PublishedAt = submitted.AddHours(1);
+        sheet.ReviewComment = null;
+        await fixture.Db.SaveChangesAsync();
+        response = await manager.GetProgress("GradeSheet", sheet.Id, CancellationToken.None);
+        progress = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(response.Result).Value);
+        Assert.False(progress.HistoryIncomplete);
+        Assert.Equal(new[] { "submitted", "approved", "published" }, progress.Steps.Select(x => x.Kind));
+    }
+
+    [Fact]
+    public async Task Experiment_grade_progress_is_restricted_to_the_assigned_instructor()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var teacher = new Teacher { TeacherNumber = "EXP-TEACHER", Name = "实验教师", CollegeId = fixture.CurrentCourse.CollegeId, UserId = fixture.Student.UserId };
+        var taskTeacher = new TeachingTaskTeacher { TeachingTaskId = fixture.CurrentTask.Id, TeacherId = teacher.Id };
+        var project = new ExperimentProject { TeachingTaskId = fixture.CurrentTask.Id, Code = "EXP", Name = "实验", ArrangementMode = ExperimentArrangementMode.Centralized };
+        var submitted = DateTime.UtcNow.AddHours(-2);
+        var sheet = new ExperimentGradeSheet { ExperimentProjectId = project.Id, Status = ExperimentGradeSheetStatus.Returned,
+            SubmittedAt = submitted, ReviewedAt = submitted.AddHours(1), ReviewComment = "请补材料" };
+        var courseSheet = new GradeSheet { TeachingTaskId = fixture.CurrentTask.Id, Status = GradeSheetStatus.Submitted, SubmittedAt = submitted };
+        fixture.Db.AddRange(teacher, taskTeacher, project, sheet, courseSheet);
+        await fixture.Db.SaveChangesAsync();
+        var assigned = new ApprovalsController(fixture.Db, new TeacherDataScope(fixture.Student.UserId!.Value));
+        var response = await assigned.GetProgress("ExperimentGradeSheet", sheet.Id, CancellationToken.None);
+        var progress = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(response.Result).Value);
+        Assert.Equal(new[] { "submitted", "returned" }, progress.Steps.Select(x => x.Kind));
+        Assert.IsType<OkObjectResult>((await assigned.GetProgress("GradeSheet", courseSheet.Id, CancellationToken.None)).Result);
+        var outsider = new ApprovalsController(fixture.Db, new TeacherDataScope(Guid.NewGuid()));
+        Assert.IsType<NotFoundResult>((await outsider.GetProgress("ExperimentGradeSheet", sheet.Id, CancellationToken.None)).Result);
+        Assert.IsType<NotFoundResult>((await outsider.GetProgress("GradeSheet", courseSheet.Id, CancellationToken.None)).Result);
+        Assert.IsType<NotFoundResult>((await fixture.Controller.GetProgress("ExperimentGradeSheet", sheet.Id, CancellationToken.None)).Result);
+
+        var otherUser = new ApplicationUser { Id = Guid.NewGuid(), UserName = "non-instructor", DisplayName = "其他教师" };
+        var otherTeacher = new Teacher { TeacherNumber = "NON-INSTRUCTOR", Name = "其他教师", CollegeId = fixture.CurrentCourse.CollegeId, UserId = otherUser.Id };
+        var campus = new Campus { Code = "EXP-CAMP", Name = "校区" };
+        var building = new Building { Code = "EXP-BLD", Name = "实验楼", CampusId = campus.Id };
+        var classroom = new Classroom { Code = "EXP-R1", Name = "实验室", BuildingId = building.Id };
+        var selfProject = new ExperimentProject { TeachingTaskId = fixture.CurrentTask.Id, Code = "SELF", Name = "自排实验", ArrangementMode = ExperimentArrangementMode.SelfScheduled };
+        var session = new ExperimentSession { ExperimentProjectId = selfProject.Id, ClassroomId = classroom.Id };
+        var instructor = new ExperimentSessionInstructor { ExperimentSessionId = session.Id, TeacherId = teacher.Id };
+        var selfSheet = new ExperimentGradeSheet { ExperimentProjectId = selfProject.Id, Status = ExperimentGradeSheetStatus.Submitted, SubmittedAt = submitted };
+        fixture.Db.AddRange(otherUser, otherTeacher, campus, building, classroom, selfProject, session, instructor, selfSheet,
+            new TeachingTaskTeacher { TeachingTaskId = fixture.CurrentTask.Id, TeacherId = otherTeacher.Id });
+        await fixture.Db.SaveChangesAsync();
+        Assert.IsType<OkObjectResult>((await assigned.GetProgress("ExperimentGradeSheet", selfSheet.Id, CancellationToken.None)).Result);
+        var taskTeacherOnly = new ApprovalsController(fixture.Db, new TeacherDataScope(otherUser.Id));
+        Assert.IsType<NotFoundResult>((await taskTeacherOnly.GetProgress("ExperimentGradeSheet", selfSheet.Id, CancellationToken.None)).Result);
+    }
+
+    [Fact]
+    public async Task Assessment_progress_shows_recorded_reviews_and_enforces_scope()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var userId = fixture.Student.UserId!.Value;
+        var scheme = new ComprehensiveAssessmentScheme { Name = "方案", CreatedByUserId = userId };
+        var dimension = new ComprehensiveAssessmentDimension { ComprehensiveAssessmentSchemeId = scheme.Id, Code = "D", Name = "维度" };
+        var batch = new ComprehensiveAssessmentBatch { ComprehensiveAssessmentSchemeId = scheme.Id, Name = "批次", AcademicYear = "2026-2027", CreatedByUserId = userId };
+        var submitted = DateTime.UtcNow.AddDays(-1);
+        var declaration = new ComprehensiveAssessmentDeclaration
+        {
+            ComprehensiveAssessmentBatchId = batch.Id, ComprehensiveAssessmentDimensionId = dimension.Id,
+            StudentId = fixture.Student.Id, Title = "材料", Category = "类别", Level = "等级",
+            Status = ComprehensiveAssessmentDeclarationStatus.Rejected, SubmittedAt = submitted,
+            CounselorReviewedAt = submitted.AddHours(1), CounselorComment = "初审通过",
+            CollegeReviewedAt = submitted.AddHours(2), CollegeComment = "证据不足"
+        };
+        var appeal = new ComprehensiveAssessmentAppeal { ComprehensiveAssessmentBatchId = batch.Id, StudentId = fixture.Student.Id,
+            Reason = "成绩异议", Status = ComprehensiveAssessmentAppealStatus.Approved, CreatedAt = submitted,
+            ReviewedAt = submitted.AddHours(1), ReviewComment = "同意" };
+        fixture.Db.AddRange(scheme, dimension, batch, declaration, appeal);
+        await fixture.Db.SaveChangesAsync();
+        var response = await fixture.Controller.GetProgress("AssessmentDeclaration", declaration.Id, CancellationToken.None);
+        var progress = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(response.Result).Value);
+        Assert.Equal(new[] { "submitted", "counselorApproved", "collegeRejected" }, progress.Steps.Select(x => x.Kind));
+        Assert.Equal("证据不足", progress.Steps[2].Comment);
+        var appealResponse = await fixture.Controller.GetProgress("AssessmentAppeal", appeal.Id, CancellationToken.None);
+        var appealProgress = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(appealResponse.Result).Value);
+        Assert.Equal(new[] { "submitted", "approved" }, appealProgress.Steps.Select(x => x.Kind));
+        var outsider = new ApprovalsController(fixture.Db, new CounselorDataScope(Guid.NewGuid()));
+        Assert.IsType<NotFoundResult>((await outsider.GetProgress("AssessmentDeclaration", declaration.Id, CancellationToken.None)).Result);
+        Assert.IsType<NotFoundResult>((await outsider.GetProgress("AssessmentAppeal", appeal.Id, CancellationToken.None)).Result);
+        declaration.Status = ComprehensiveAssessmentDeclarationStatus.Withdrawn;
+        declaration.CounselorReviewedAt = null;
+        declaration.CollegeReviewedAt = null;
+        await fixture.Db.SaveChangesAsync();
+        response = await fixture.Controller.GetProgress("AssessmentDeclaration", declaration.Id, CancellationToken.None);
+        progress = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(response.Result).Value);
+        Assert.True(progress.HistoryIncomplete);
+        Assert.Equal("submitted", Assert.Single(progress.Steps).Kind);
+    }
+
+    [Fact]
     public async Task Classroom_progress_preserves_approval_and_later_cancellation_with_role_scope()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();
@@ -804,6 +931,13 @@ public sealed class ApprovalsControllerTests
         public CurrentUserScope Current { get; } = new(
             userId, "辅导员", null, DataScope.Class,
             new HashSet<string>([SystemRoles.Counselor]));
+    }
+
+    private sealed class TeacherDataScope(Guid userId) : ICurrentUserDataScope
+    {
+        public CurrentUserScope Current { get; } = new(
+            userId, "教师", null, DataScope.Self,
+            new HashSet<string>([SystemRoles.Teacher]));
     }
 
     private sealed class DualRoleDataScope(Guid userId) : ICurrentUserDataScope

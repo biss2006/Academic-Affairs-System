@@ -14,6 +14,7 @@ const cases: { type: string; stage: string | null; secondaryId?: string; endpoin
 ]
 
 for (const scenario of cases) test(`${scenario.type} can be ${scenario.reject ? 'rejected' : 'approved'} from the approval center`, async ({ page }) => {
+  if (scenario.type === 'StudentStatusChange') await page.setViewportSize({ width: 360, height: 800 })
   const pageErrors: string[] = []
   page.on('pageerror', error => pageErrors.push(error.message))
   const user = { id: 'reviewer', userName: 'reviewer', displayName: '审核员', roles: ['AcademicAdmin'], permissions: [], effectiveDataScope: 'All' }
@@ -50,6 +51,15 @@ for (const scenario of cases) test(`${scenario.type} can be ${scenario.reject ? 
   await page.goto('/approvals')
   const card = page.locator('.appr-card').filter({ hasText: '申请事由' })
   await expect(card).toBeVisible()
+  if (scenario.type === 'StudentStatusChange') {
+    const cardBox = await card.boundingBox()
+    expect(cardBox).not.toBeNull()
+    for (const button of await card.locator('.appr-actions button').all()) {
+      const box = await button.boundingBox()
+      expect(box).not.toBeNull()
+      expect(box!.x + box!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width + 1)
+    }
+  }
   if (scenario.type === 'AttendanceAppeal' && !scenario.reject) {
     await page.locator('.approval-overdue-filter .el-switch').click()
     await expect.poll(() => overdueRequested).toBe(true)
@@ -93,4 +103,38 @@ test('a student can open status change progress from a link', async ({ page }) =
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText('辅导员审核通过')).toBeVisible()
   await expect(dialog.getByText('同意')).toBeVisible()
+})
+
+for (const scenario of [
+  { type: 'GradeSheet', kind: 'returned', label: '已退回修改', cycle: true },
+  { type: 'GradeSubmissionBatch', kind: 'approved', label: '审核通过', cycle: true },
+  { type: 'ExperimentGradeSheet', kind: 'published', label: '已发布', cycle: true },
+  { type: 'AssessmentDeclaration', kind: 'counselorApproved', label: '辅导员审核通过', cycle: true },
+  { type: 'AssessmentAppeal', kind: 'rejected', label: '审核驳回', cycle: false },
+]) test(`${scenario.type} shows its recorded progress`, async ({ page }) => {
+  const user = { id: 'reviewer', userName: 'reviewer', displayName: '审核员', roles: ['AcademicAdmin'], permissions: [], effectiveDataScope: 'All' }
+  await page.addInitScript((savedUser) => {
+    localStorage.setItem('jiaowu_token', 'test-token')
+    localStorage.setItem('jiaowu_user', JSON.stringify(savedUser))
+    localStorage.setItem('jiaowu_access_expires_at', '2099-01-01T00:00:00Z')
+    localStorage.setItem('jiaowu_session_expires_at', '2099-01-01T00:00:00Z')
+  }, user)
+  await page.route(url => url.pathname.startsWith('/api/'), async route => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/approvals/pending') {
+      const item = { id: 'item-1', type: scenario.type, label: '申请', title: '课程', desc: '测试进度', time: '2026-11-01T00:00:00Z', college: '学院' }
+      return route.fulfill({ json: { items: [item], total: 1, page: 1, pageSize: 20, counts: { [scenario.type]: 1 } } })
+    }
+    if (path === `/api/approvals/progress/${scenario.type}/item-1`)
+      return route.fulfill({ json: { type: scenario.type, id: 'item-1', historyIncomplete: false, steps: [{ kind: 'submitted', time: '2026-11-01T00:00:00Z' }, { kind: scenario.kind, time: '2026-11-02T00:00:00Z', comment: '审核意见' }] } })
+    if (path === '/api/auth/me') return route.fulfill({ json: user })
+    if (path === '/api/plugins/runtime') return route.fulfill({ json: [] })
+    return route.fulfill({ json: {} })
+  })
+  await page.goto('/approvals')
+  await page.locator('.appr-card').filter({ hasText: '测试进度' }).getByRole('button', { name: '办理进度' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText(scenario.label)).toBeVisible()
+  await expect(dialog.getByText('审核意见')).toBeVisible()
+  if (scenario.cycle) await expect(dialog.getByText('这里只展示当前提交轮次。')).toBeVisible()
 })
