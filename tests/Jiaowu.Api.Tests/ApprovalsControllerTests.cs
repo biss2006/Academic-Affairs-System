@@ -544,6 +544,44 @@ public sealed class ApprovalsControllerTests
     }
 
     [Fact]
+    public async Task Same_college_major_transfer_records_new_class_and_retains_original_enrollment_year()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var major = new Major { Code = "NEW", Name = "新专业", CollegeId = fixture.CurrentCourse.CollegeId, DegreeType = "工学" };
+        var target = new AdministrativeClass { Code = "NEW26", Name = "新专业班", MajorId = major.Id, Grade = 2026 };
+        fixture.Db.AddRange(major, target);
+        await fixture.Db.SaveChangesAsync();
+        var applicant = new StudentStatusChangesController(fixture.Db, new StudentDataScope(fixture.Student.UserId!.Value));
+        Assert.IsType<CreatedResult>(await applicant.Create(new StudentStatusChangeRequest(StudentStatusChangeType.MajorTransfer,
+            "申请转入本学院的新专业", fixture.CurrentTerm.Id, target.Id), CancellationToken.None));
+        var change = await fixture.Db.StudentStatusChanges.SingleAsync();
+        change.State = StudentStatusChangeState.CollegeApproved;
+        await fixture.Db.SaveChangesAsync();
+        var reviewer = new StudentStatusChangesController(fixture.Db, new ManagerDataScope());
+        Assert.IsType<NoContentResult>(await reviewer.Review(change.Id, new StudentStatusReviewRequest(true, null), CancellationToken.None));
+        var student = await fixture.Db.Students.FindAsync(fixture.Student.Id);
+        Assert.Equal(target.Id, student!.AdministrativeClassId);
+        Assert.Equal(2026, student.EnrollmentYear);
+        Assert.Contains(await fixture.Db.StudentStatusChangeCourseEffects.ToListAsync(), x => x.TeachingTaskId == fixture.CurrentTask.Id);
+    }
+
+    [Fact]
+    public async Task Cross_college_major_transfer_is_not_accepted_by_same_college_workflow()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var college = new College { Code = "OTHER-C", Name = "其他学院" };
+        var major = new Major { Code = "OTHER-M", Name = "其他专业", CollegeId = college.Id, DegreeType = "工学" };
+        var target = new AdministrativeClass { Code = "OTHER-26", Name = "其他班", MajorId = major.Id, Grade = 2026 };
+        fixture.Db.AddRange(college, major, target);
+        await fixture.Db.SaveChangesAsync();
+        var applicant = new StudentStatusChangesController(fixture.Db, new StudentDataScope(fixture.Student.UserId!.Value));
+        var result = await applicant.Create(new StudentStatusChangeRequest(StudentStatusChangeType.MajorTransfer,
+            "申请转入其他学院专业", fixture.CurrentTerm.Id, target.Id), CancellationToken.None);
+        Assert.IsAssignableFrom<ProblemDetails>(Assert.IsType<ObjectResult>(result).Value);
+        Assert.Empty(await fixture.Db.StudentStatusChanges.ToListAsync());
+    }
+
+    [Fact]
     public async Task Legacy_student_status_progress_discloses_missing_history()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();
