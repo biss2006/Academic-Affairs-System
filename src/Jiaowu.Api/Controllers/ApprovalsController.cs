@@ -1150,13 +1150,13 @@ public sealed class ApprovalsController(
         if (!hasPassedSubstitute)
             return ConflictProblem("替代课程必须具有已发布且及格的成绩。");
         var applicant = await db.Students.AsNoTracking().Where(x => x.Id == sid.Value)
-            .Select(x => new { MajorId = x.AdministrativeClass!.MajorId, x.EnrollmentYear })
+            .Select(x => new { MajorId = x.AdministrativeClass!.MajorId, Grade = x.AdministrativeClass.Grade })
             .FirstAsync(ct);
         var rule = await db.CourseEquivalencyRules.AsNoTracking()
             .Where(x => x.IsEnabled && x.OriginalCourseId == req.OriginalCourseId &&
                         x.SubstituteCourseId == req.SubstituteCourseId)
             .Where(x => !x.MajorId.HasValue || x.MajorId == applicant.MajorId)
-            .Where(x => !x.EffectiveGrade.HasValue || x.EffectiveGrade == applicant.EnrollmentYear)
+            .Where(x => !x.EffectiveGrade.HasValue || x.EffectiveGrade == applicant.Grade)
             .OrderByDescending(x => x.MajorId.HasValue)
             .ThenByDescending(x => x.EffectiveGrade.HasValue)
             .FirstOrDefaultAsync(ct);

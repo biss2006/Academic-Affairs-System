@@ -401,6 +401,23 @@ public sealed class ApprovalsControllerTests
     }
 
     [Fact]
+    public async Task Suspension_removes_only_empty_draft_grade_rows_and_keeps_an_audit_effect()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var change = new StudentStatusChange { StudentId = fixture.Student.Id, Type = StudentStatusChangeType.Suspension,
+            OriginalStatus = StudentStatus.Active, TargetStatus = StudentStatus.Suspended, Reason = "因病申请休学",
+            State = StudentStatusChangeState.CollegeApproved, AffectedTermId = fixture.CurrentTerm.Id };
+        var item = new GradeItem { Name = "平时成绩", Weight = 100 };
+        var row = new GradeRecord { StudentId = fixture.Student.Id, ItemScores = [new GradeItemScore { GradeItemId = item.Id }] };
+        fixture.Db.AddRange(change, new GradeSheet { TeachingTaskId = fixture.CurrentTask.Id, Items = [item], Records = [row] });
+        await fixture.Db.SaveChangesAsync();
+        var controller = new StudentStatusChangesController(fixture.Db, new ManagerDataScope());
+        Assert.IsType<NoContentResult>(await controller.Review(change.Id, new StudentStatusReviewRequest(true, null), CancellationToken.None));
+        Assert.Null(await fixture.Db.GradeRecords.FindAsync(row.Id));
+        Assert.Equal(fixture.CurrentTask.Id, (await fixture.Db.StudentStatusChangeCourseEffects.SingleAsync()).TeachingTaskId);
+    }
+
+    [Fact]
     public async Task Suspension_preserves_an_official_completed_grade()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();

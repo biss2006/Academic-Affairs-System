@@ -50,7 +50,7 @@ public sealed class StudentCurriculumController(
             .ThenInclude(x => x!.CourseCategory)
             .Where(x =>
                 x.MajorId == student.AdministrativeClass.MajorId &&
-                x.EffectiveGrade == student.EnrollmentYear &&
+                x.EffectiveGrade == student.AdministrativeClass.Grade &&
                 x.Status == CurriculumPlanStatus.Published)
             .OrderByDescending(x => x.PublishedAt)
             .FirstOrDefaultAsync(cancellationToken);
@@ -62,7 +62,7 @@ public sealed class StudentCurriculumController(
                 Student = studentProfile,
                 Plan = (object?)null,
                 Message =
-                    $"{student.EnrollmentYear} 级{student.AdministrativeClass.Major.Name}尚未发布培养方案。"
+                    $"{student.AdministrativeClass.Grade} 级{student.AdministrativeClass.Major.Name}尚未发布培养方案。"
             });
         }
 

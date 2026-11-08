@@ -243,11 +243,12 @@ public sealed class GraduationAuditsController(
                          x.Status == StudentStatus.Suspended))
             .OrderBy(x => x.StudentNumber)
             .ToListAsync(token);
+        var planGrades = students.Select(x => x.AdministrativeClass!.Grade).Distinct().ToArray();
         var plans = await db.CurriculumPlans.AsNoTracking()
             .Include(x => x.Modules)
             .ThenInclude(x => x.Courses)
             .ThenInclude(x => x.Course)
-            .Where(x => x.EffectiveGrade == batch.EnrollmentYear &&
+            .Where(x => planGrades.Contains(x.EffectiveGrade) &&
                         x.Status == CurriculumPlanStatus.Published)
             .ToListAsync(token);
         var grades = await db.GradeRecords.AsNoTracking()
@@ -272,7 +273,7 @@ public sealed class GraduationAuditsController(
             .ToListAsync(token);
 
         var plansByMajor = plans
-            .GroupBy(x => x.MajorId)
+            .GroupBy(x => (x.MajorId, x.EffectiveGrade))
             .ToDictionary(group => group.Key, group => group.First());
         var gradesByStudent = grades
             .GroupBy(x => x.StudentId)
@@ -287,7 +288,7 @@ public sealed class GraduationAuditsController(
         foreach (var student in students)
         {
             plansByMajor.TryGetValue(
-                student.AdministrativeClass!.MajorId,
+                (student.AdministrativeClass!.MajorId, student.AdministrativeClass.Grade),
                 out var plan);
             var studentGrades = gradesByStudent.GetValueOrDefault(student.Id) ?? [];
             var passedCourseIds = studentGrades

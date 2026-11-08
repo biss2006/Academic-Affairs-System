@@ -222,8 +222,13 @@ public sealed class StudentStatusChangesController(
                 var impact = await GetCourseImpactAsync(change, token);
                 if (impact.Any(x => x.Disposition == "ReviewRequired"))
                     return ConflictProblem("存在未发布或异常考核成绩，请先处理成绩后再批准。请查看课程影响预览。");
-                var excludedTaskIds = impact.Where(x => x.Disposition == "Remove")
+                var excludedTaskIds = impact.Where(x => x.Disposition is "Remove" or "RemoveEmptyGrade")
                     .Select(x => x.TeachingTaskId).ToArray();
+                var emptyGradeTaskIds = impact.Where(x => x.Disposition == "RemoveEmptyGrade")
+                    .Select(x => x.TeachingTaskId).ToArray();
+                var emptyGrades = await db.GradeRecords.Where(x => x.StudentId == change.StudentId &&
+                    emptyGradeTaskIds.Contains(x.GradeSheet!.TeachingTaskId)).ToListAsync(token);
+                db.GradeRecords.RemoveRange(emptyGrades);
                 var existingEffects = await db.StudentStatusChangeCourseEffects
                     .Where(x => x.StudentId == change.StudentId && excludedTaskIds.Contains(x.TeachingTaskId))
                     .Select(x => x.TeachingTaskId).ToListAsync(token);
@@ -284,8 +289,13 @@ public sealed class StudentStatusChangesController(
         var ids = tasks.Select(x => x.Id).ToArray();
         var grades = await db.GradeRecords.AsNoTracking()
             .Where(x => x.StudentId == studentId && ids.Contains(x.GradeSheet!.TeachingTaskId))
-            .Select(x => new { x.GradeSheet!.TeachingTaskId, x.PublishedAt, SheetStatus = x.GradeSheet.Status,
-                x.ExamStatus, x.TotalScore, x.IsPassed, x.Result })
+            .Select(x => new { x.Id, x.GradeSheet!.TeachingTaskId, x.PublishedAt, SheetStatus = x.GradeSheet.Status,
+                x.ExamStatus, x.RegularScore, x.FinalScore, x.TotalScore, x.GradePoint, x.IsPassed, x.Result, x.Notes,
+                HasScores = x.ItemScores.Any(s => s.Score != null),
+                HasSubmissions = x.ScoreSubmissions.Any() || x.SubmissionBatches.Any(),
+                HasReferences = db.GradeModifications.Any(m => m.GradeRecordId == x.Id) ||
+                    db.GradeAppeals.Any(a => a.GradeRecordId == x.Id) ||
+                    db.MakeupExamEnrollments.Any(e => e.SourceGradeRecordId == x.Id) })
             .ToListAsync(token);
         return tasks.Select(task =>
         {
@@ -293,7 +303,13 @@ public sealed class StudentStatusChangesController(
             var disposition = records.Length == 0 ? "Remove" : records.All(x =>
                 (x.PublishedAt != null || x.SheetStatus == GradeSheetStatus.Published) &&
                 x.ExamStatus is GradeExamStatus.Normal or GradeExamStatus.Makeup or GradeExamStatus.Exempt &&
-                (x.TotalScore != null || x.IsPassed != null || x.Result != null)) ? "KeepGrade" : "ReviewRequired";
+                (x.TotalScore != null || x.IsPassed != null || x.Result != null)) ? "KeepGrade" :
+                records.All(x => x.PublishedAt == null &&
+                    x.SheetStatus is GradeSheetStatus.Draft or GradeSheetStatus.Returned &&
+                    x.ExamStatus == GradeExamStatus.Normal && x.RegularScore == null && x.FinalScore == null &&
+                    x.TotalScore == null && x.GradePoint == null && x.IsPassed == null && x.Result == null &&
+                    x.Notes == null && !x.HasScores && !x.HasSubmissions && !x.HasReferences)
+                    ? "RemoveEmptyGrade" : "ReviewRequired";
             return new CourseImpactItem(task.Id, task.Name, task.TermName, disposition);
         }).ToList();
     }

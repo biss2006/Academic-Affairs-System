@@ -73,7 +73,7 @@ public sealed class ArchiveService(AppDbContext db, ICurrentUserDataScope user)
                 {
                     if (await db.TeachingTasks.AnyAsync(x => x.CourseId == id && x.Status != TeachingTaskStatus.Closed, ct))
                         blockers.Add(new("仍有草稿或未结课教学任务。", "/teaching-tasks"));
-                    if (await db.CurriculumCourses.AnyAsync(x => x.CourseId == id && x.CurriculumModule!.CurriculumPlan!.Status == CurriculumPlanStatus.Published && db.Students.Any(s => s.Status == StudentStatus.Active && s.EnrollmentYear == x.CurriculumModule.CurriculumPlan.EffectiveGrade && s.AdministrativeClass!.MajorId == x.CurriculumModule.CurriculumPlan.MajorId), ct))
+                    if (await db.CurriculumCourses.AnyAsync(x => x.CourseId == id && x.CurriculumModule!.CurriculumPlan!.Status == CurriculumPlanStatus.Published && db.Students.Any(s => s.Status == StudentStatus.Active && s.AdministrativeClass!.Grade == x.CurriculumModule.CurriculumPlan.EffectiveGrade && s.AdministrativeClass.MajorId == x.CurriculumModule.CurriculumPlan.MajorId), ct))
                         blockers.Add(new("在读学生适用的已发布培养方案仍使用该课程。", "/curriculum"));
                 }
                 notices.Add(new("归档后不可用于新开课；历史教学、成绩及培养方案引用保留，启停状态不变。"));

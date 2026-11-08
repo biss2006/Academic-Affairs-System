@@ -115,7 +115,7 @@ public sealed class AcademicPlanningController(
                 {
                     Semester = semester,
                     Label = FormatSemester(
-                        context.Student.EnrollmentYear,
+                        context.Student.AdministrativeClass!.Grade,
                         semester),
                     IsBeyondStandard =
                         semester > context.Plan.Major.SchoolingYears * 2
@@ -348,7 +348,7 @@ public sealed class AcademicPlanningController(
                 GraduationConclusion = conclusion,
                 EstimatedGraduationSemester = estimatedSemester,
                 EstimatedGraduationTerm = FormatSemester(
-                    context.Student.EnrollmentYear,
+                    context.Student.AdministrativeClass!.Grade,
                     estimatedSemester),
                 IsBeyondStandard =
                     estimatedSemester >
@@ -364,7 +364,7 @@ public sealed class AcademicPlanningController(
                 {
                     term.Semester,
                     Label = FormatSemester(
-                        context.Student.EnrollmentYear,
+                        context.Student.AdministrativeClass!.Grade,
                         term.Semester),
                     CourseCount = term.CourseIds.Count,
                     Credits = term.CourseIds.Sum(courseId =>
@@ -397,7 +397,7 @@ public sealed class AcademicPlanningController(
             .ThenInclude(x => x.PrerequisiteCourse)
             .Where(x =>
                 x.MajorId == student.AdministrativeClass!.MajorId &&
-                x.EffectiveGrade == student.EnrollmentYear &&
+                x.EffectiveGrade == student.AdministrativeClass.Grade &&
                 x.Status == CurriculumPlanStatus.Published)
             .OrderByDescending(x => x.PublishedAt)
             .FirstOrDefaultAsync(cancellationToken);
@@ -405,7 +405,7 @@ public sealed class AcademicPlanningController(
             return new LoadResult(
                 null,
                 ConflictProblem(
-                    $"{student.EnrollmentYear} 级{student.AdministrativeClass!.Major!.Name}尚未发布培养方案。"));
+                    $"{student.AdministrativeClass!.Grade} 级{student.AdministrativeClass.Major!.Name}尚未发布培养方案。"));
 
         var courses = plan.Modules
             .SelectMany(module => module.Courses.Select(item =>
@@ -510,7 +510,7 @@ public sealed class AcademicPlanningController(
             .OrderByDescending(x => x.StartDate)
             .FirstOrDefaultAsync(cancellationToken);
         var currentSemester = CalculateCurrentSemester(
-            student.EnrollmentYear,
+            student.AdministrativeClass!.Grade,
             currentTerm);
         var snapshots = courses.Select(x =>
             new AcademicPlanningCourseSnapshot(

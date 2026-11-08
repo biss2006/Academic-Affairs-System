@@ -13,6 +13,30 @@ namespace Jiaowu.Api.Tests;
 public sealed class GraduationAuditsControllerTests
 {
     [Fact]
+    public async Task Calculate_uses_current_class_grade_for_plan_without_changing_enrollment_year()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var college = new College { Code = "C", Name = "学院" };
+        var major = new Major { Code = "M", Name = "专业", CollegeId = college.Id, DegreeType = "工学" };
+        var classRecord = new AdministrativeClass { Code = "M27", Name = "降级班", MajorId = major.Id, Grade = 2027 };
+        var student = new Student { StudentNumber = "2026001", Name = "学生", AdministrativeClassId = classRecord.Id,
+            EnrollmentYear = 2026, EnrollmentDate = new DateOnly(2026, 9, 1) };
+        var oldPlan = new CurriculumPlan { MajorId = major.Id, Name = "原方案", Version = "1", EffectiveGrade = 2026, Status = CurriculumPlanStatus.Published };
+        var targetPlan = new CurriculumPlan { MajorId = major.Id, Name = "降级后方案", Version = "1", EffectiveGrade = 2027, Status = CurriculumPlanStatus.Published };
+        var batch = new GraduationAuditBatch { Name = "毕业审核", EnrollmentYear = 2026, GraduationYear = 2031 };
+        db.AddRange(college, major, classRecord, student, oldPlan, targetPlan, batch);
+        await db.SaveChangesAsync();
+        var controller = new GraduationAuditsController(db, new AllDataScope());
+        Assert.IsType<OkObjectResult>(await controller.CalculateNow(batch.Id, CancellationToken.None));
+        Assert.Equal(targetPlan.Id, (await db.GraduationAuditResults.SingleAsync()).CurriculumPlanId);
+        Assert.Equal(2026, (await db.Students.SingleAsync()).EnrollmentYear);
+    }
+
+    [Fact]
     public async Task GetBatch_ReturnsPagedResultsAndWholeBatchSummary()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
