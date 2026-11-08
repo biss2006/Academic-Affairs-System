@@ -7036,6 +7036,9 @@ namespace Jiaowu.Api.Infrastructure.Persistence.Migrations.MySql
                     b.Property<DateTime>("SubmittedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<Guid?>("SubmittedByUserId")
+                        .HasColumnType("char(36)");
+
                     b.Property<Guid?>("TargetClassId")
                         .HasColumnType("char(36)");
 

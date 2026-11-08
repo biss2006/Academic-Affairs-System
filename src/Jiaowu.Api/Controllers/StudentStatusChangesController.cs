@@ -68,6 +68,9 @@ public sealed class StudentStatusChangesController(
                 x.SubmittedAt,
                 x.ReviewedAt,
                 x.ApprovedAt,
+                x.SubmittedByUserId,
+                db.Users.Where(u => u.Id == x.SubmittedByUserId).Select(u => u.DisplayName).FirstOrDefault(),
+                x.Student.UserId,
                 x.AffectedTermId,
                 x.AffectedTerm == null ? null : x.AffectedTerm.Name,
                 x.OriginalClass == null ? null : x.OriginalClass.Name,
@@ -91,6 +94,34 @@ public sealed class StudentStatusChangesController(
             .FirstOrDefaultAsync(x => x.UserId == userId, token);
         if (student is null) return ConflictProblem("当前账号未关联学生档案。");
 
+        return Ok(await BuildOptionsAsync(student, token));
+    }
+
+    [HttpGet("students/search")]
+    [Authorize(Roles = SystemRoles.Counselor + "," + SystemRoles.CollegeAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.SuperAdmin)]
+    public async Task<ActionResult> SearchStudents(string? keyword, CancellationToken token)
+    {
+        keyword = keyword?.Trim();
+        if (string.IsNullOrEmpty(keyword) || keyword.Length < 2)
+            return ValidationProblem("请输入至少两个字符的学号或姓名。");
+        return Ok(await ScopedStudents().AsNoTracking().Where(x => !x.IsArchived &&
+                (x.StudentNumber.Contains(keyword) || x.Name.Contains(keyword)))
+            .OrderBy(x => x.StudentNumber).Take(20)
+            .Select(x => new { x.Id, x.StudentNumber, x.Name, ClassName = x.AdministrativeClass!.Name })
+            .ToListAsync(token));
+    }
+
+    [HttpGet("students/{studentId:guid}/options")]
+    [Authorize(Roles = SystemRoles.Counselor + "," + SystemRoles.CollegeAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.SuperAdmin)]
+    public async Task<ActionResult> GetStudentOptions(Guid studentId, CancellationToken token)
+    {
+        var student = await ScopedStudents().AsNoTracking().Include(x => x.AdministrativeClass).ThenInclude(x => x!.Major)
+            .FirstOrDefaultAsync(x => x.Id == studentId && !x.IsArchived, token);
+        return student is null ? NotFound() : Ok(await BuildOptionsAsync(student, token));
+    }
+
+    private async Task<object> BuildOptionsAsync(Student student, CancellationToken token)
+    {
         var types = student.Status switch
         {
             StudentStatus.Active => new[]
@@ -116,10 +147,10 @@ public sealed class StudentStatusChangesController(
              x.State == StudentStatusChangeState.CollegeApproved), token);
         var hasEnlistment = student.Status == StudentStatus.Retained && await db.StudentStatusChanges.AnyAsync(x =>
             x.StudentId == student.Id && x.Type == StudentStatusChangeType.Enlistment && x.State == StudentStatusChangeState.Approved, token);
-        return Ok(new { student.Status, Types = types, HasPending = hasPending,
+        return new { student.Status, Types = types, HasPending = hasPending,
             CurrentClassId = student.AdministrativeClassId, MajorId = student.AdministrativeClass!.MajorId,
             CurrentGrade = student.AdministrativeClass.Grade, CollegeId = student.AdministrativeClass.Major!.CollegeId,
-            RequiresDischargeDate = hasEnlistment });
+            RequiresDischargeDate = hasEnlistment };
     }
 
     [HttpGet("{id:guid}/course-impact")]
@@ -143,8 +174,34 @@ public sealed class StudentStatusChangesController(
         CancellationToken token)
     {
         var userId = currentUserDataScope.Current.UserId;
-        var student = await db.Students.FirstOrDefaultAsync(x => x.UserId == userId, token);
-        if (student is null) return ConflictProblem("当前账号未关联学生档案。");
+        return await db.ExecuteInRetriableTransactionAsync<ActionResult>(async transaction =>
+        {
+            db.ChangeTracker.Clear();
+            var student = await db.Students.FirstOrDefaultAsync(x => x.UserId == userId, token);
+            if (student is null) return ConflictProblem("当前账号未关联学生档案。");
+            var result = await CreateForStudentAsync(student, request, userId, token);
+            if (result is CreatedResult) await transaction.CommitAsync(token);
+            return result;
+        }, token, IsolationLevel.Serializable);
+    }
+
+    [HttpPost("students/{studentId:guid}")]
+    [Authorize(Roles = SystemRoles.Counselor + "," + SystemRoles.CollegeAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.SuperAdmin)]
+    public async Task<ActionResult> CreateForStudent(Guid studentId, StudentStatusChangeRequest request, CancellationToken token)
+    {
+        return await db.ExecuteInRetriableTransactionAsync<ActionResult>(async transaction =>
+        {
+            db.ChangeTracker.Clear();
+            var student = await ScopedStudents().FirstOrDefaultAsync(x => x.Id == studentId, token);
+            if (student is null) return NotFound();
+            var result = await CreateForStudentAsync(student, request, currentUserDataScope.Current.UserId, token);
+            if (result is CreatedResult) await transaction.CommitAsync(token);
+            return result;
+        }, token, IsolationLevel.Serializable);
+    }
+
+    private async Task<ActionResult> CreateForStudentAsync(Student student, StudentStatusChangeRequest request, Guid actorId, CancellationToken token)
+    {
         if (student.IsArchived)
             return ConflictProblem("学生档案已归档，不能发起新的学籍异动。");
         var target = request.Type switch
@@ -206,7 +263,7 @@ public sealed class StudentStatusChangesController(
             return ConflictProblem("已有一项学籍异动正在审核中。");
         var change = new StudentStatusChange
         {
-            StudentId = student.Id, Type = request.Type,
+            StudentId = student.Id, Type = request.Type, SubmittedByUserId = actorId,
             OriginalStatus = student.Status, TargetStatus = target.Value,
             Reason = request.Reason.Trim(), AffectedTermId = request.AffectedTermId,
             OriginalClassId = student.AdministrativeClassId,
@@ -217,6 +274,56 @@ public sealed class StudentStatusChangesController(
         db.StudentStatusChanges.Add(change);
         await db.SaveChangesAsync(token);
         return Created(string.Empty, new { change.Id });
+    }
+
+    [HttpPost("students/{studentId:guid}/data-correction")]
+    [Authorize(Roles = SystemRoles.AcademicAdmin + "," + SystemRoles.SuperAdmin)]
+    public async Task<ActionResult> CorrectUnlinkedStudent(Guid studentId, StudentStatusCorrectionRequest request, CancellationToken token)
+    {
+        var scope = currentUserDataScope.Current;
+        if (scope.Scope != DataScope.All || !(scope.IsInRole(SystemRoles.AcademicAdmin) || scope.IsInRole(SystemRoles.SuperAdmin)))
+            return Forbid();
+        if (string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length < 10 || request.Reason.Trim().Length > 1000 ||
+            !Enum.IsDefined(request.ExpectedStatus) || !Enum.IsDefined(request.TargetStatus))
+            return ValidationProblem("请填写至少 10 个字的纠错原因，并选择有效的学籍状态。");
+        return await db.ExecuteInRetriableTransactionAsync<ActionResult>(async transaction =>
+        {
+            db.ChangeTracker.Clear();
+            var student = await db.Students.FirstOrDefaultAsync(x => x.Id == studentId, token);
+            if (student is null) return NotFound();
+            if (student.IsArchived) return ConflictProblem("学生档案已归档，不能直接纠错。");
+            if (student.Status != request.ExpectedStatus || student.AdministrativeClassId != request.ExpectedClassId)
+                return ConflictProblem("学籍状态或班级已变化，请刷新后重新核对。");
+            if (student.Status == request.TargetStatus && student.AdministrativeClassId == request.TargetClassId)
+                return ValidationProblem("纠错前后的状态和班级没有变化。");
+            if (!await db.AdministrativeClasses.AnyAsync(x => x.Id == request.TargetClassId && x.IsEnabled, token))
+                return ValidationProblem("目标班级不存在或不可用。");
+            if (await db.TeachingTaskClasses.AnyAsync(x => x.AdministrativeClassId == student.AdministrativeClassId || x.AdministrativeClassId == request.TargetClassId, token) ||
+                await db.CourseEnrollments.AnyAsync(x => x.StudentId == studentId, token) ||
+                await db.GradeRecords.AnyAsync(x => x.StudentId == studentId, token) ||
+                await db.AttendanceRecords.AnyAsync(x => x.StudentId == studentId, token) ||
+                await db.ExamSeats.AnyAsync(x => x.StudentId == studentId, token) ||
+                await db.StudentStatusChanges.AnyAsync(x => x.StudentId == studentId && x.Type != StudentStatusChangeType.DataCorrection, token))
+                return ConflictProblem("该学生或相关班级已有教学、考试或学籍异动记录，不能直接纠错；请按学籍异动流程处理并核对历史数据。");
+            var now = DateTime.UtcNow;
+            var change = new StudentStatusChange
+            {
+                StudentId = studentId, Type = StudentStatusChangeType.DataCorrection,
+                OriginalStatus = student.Status, TargetStatus = request.TargetStatus,
+                OriginalClassId = student.AdministrativeClassId, TargetClassId = request.TargetClassId,
+                Reason = request.Reason.Trim(), SubmittedByUserId = scope.UserId,
+                State = StudentStatusChangeState.Approved, SubmittedAt = now, ReviewedAt = now, ApprovedAt = now
+            };
+            db.StudentStatusChanges.Add(change);
+            db.StudentStatusChangeEvents.Add(new StudentStatusChangeEvent { StudentStatusChangeId = change.Id,
+                FromState = StudentStatusChangeState.Submitted, ToState = StudentStatusChangeState.Approved,
+                ActorUserId = scope.UserId, OccurredAt = now, Comment = change.Reason });
+            student.Status = request.TargetStatus;
+            student.AdministrativeClassId = request.TargetClassId;
+            await db.SaveChangesAsync(token);
+            await transaction.CommitAsync(token);
+            return NoContent();
+        }, token, IsolationLevel.Serializable);
     }
 
     [HttpPost("{id:guid}/review")]
@@ -541,6 +648,21 @@ public sealed class StudentStatusChangesController(
             : source.Where(_ => false);
     }
 
+    private IQueryable<Student> ScopedStudents()
+    {
+        var scope = currentUserDataScope.Current;
+        if (!scope.IsInRole(SystemRoles.Counselor) && !scope.IsInRole(SystemRoles.CollegeAdmin) &&
+            !scope.IsInRole(SystemRoles.AcademicAdmin) && !scope.IsInRole(SystemRoles.SuperAdmin))
+            return db.Students.Where(_ => false);
+        return scope.Scope switch
+        {
+            DataScope.All => db.Students,
+            DataScope.College => db.Students.Where(x => x.AdministrativeClass!.Major!.CollegeId == scope.RestrictedCollegeId),
+            DataScope.Class when scope.IsInRole(SystemRoles.Counselor) => db.Students.Where(x => x.AdministrativeClass!.CounselorUserId == scope.UserId),
+            _ => db.Students.Where(_ => false)
+        };
+    }
+
     private static bool CanReviewCurrentStage(
         CurrentUserScope scope,
         StudentStatusChangeState state) =>
@@ -596,6 +718,9 @@ public sealed record StudentStatusChangeListItem(
     DateTime SubmittedAt,
     DateTime? ReviewedAt,
     DateTime? ApprovedAt,
+    Guid? SubmittedByUserId,
+    string? SubmittedByName,
+    Guid? StudentUserId,
     Guid? AffectedTermId,
     string? AffectedTermName,
     string? OriginalClassName,
@@ -622,3 +747,7 @@ public sealed record CourseImpactItem(Guid TeachingTaskId, string TaskName, stri
 public sealed record StudentStatusReviewRequest(
     bool Approved,
     [MaxLength(500)] string? Comment);
+
+public sealed record StudentStatusCorrectionRequest(
+    StudentStatus ExpectedStatus, Guid ExpectedClassId, StudentStatus TargetStatus, Guid TargetClassId,
+    [Required, MinLength(10), MaxLength(1000)] string Reason);

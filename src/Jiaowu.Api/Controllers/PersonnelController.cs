@@ -426,6 +426,8 @@ public sealed class PersonnelController(
             return Forbid();
 
         if (entity.IsArchived) return ConflictProblem("已归档人员请先恢复后再编辑。");
+        if (entity.Status != request.Status || entity.AdministrativeClassId != request.AdministrativeClassId)
+            return ConflictProblem("现有学生的学籍状态或行政班不能在档案编辑中直接修改，请通过学籍异动或档案纠错办理。");
         entity.StudentNumber = request.StudentNumber.Trim();
         entity.Name = request.Name.Trim();
         entity.Gender = request.Gender;

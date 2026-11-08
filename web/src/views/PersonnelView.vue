@@ -656,7 +656,7 @@ watch(active, async () => {
             <el-form-item :label="t('businessLabels.name')" required><el-input v-model="form.name" /></el-form-item>
           </div>
           <el-form-item :label="t('businessLabels.administrativeClass')" required>
-            <el-select v-model="form.administrativeClassId" filterable>
+            <el-select v-model="form.administrativeClassId" filterable :disabled="Boolean(editingId)">
               <el-option
                 v-for="item in formClasses"
                 :key="item.id"
@@ -676,11 +676,12 @@ watch(active, async () => {
               </el-select>
             </el-form-item>
             <el-form-item :label="t('personnel.studentStatus')">
-              <el-select v-model="form.status">
+              <el-select v-model="form.status" :disabled="Boolean(editingId)">
                 <el-option v-for="(label, value) in studentStatusLabels" :key="value" :label="label" :value="value" />
               </el-select>
             </el-form-item>
           </div>
+          <el-alert v-if="editingId" :title="t('statusChangeImpact.registryGuard')" type="info" :closable="false" show-icon />
           <el-divider content-position="left">{{ t('studentProfile.dormitory') }}</el-divider>
           <div v-if="form.dormitoryBuildingName" class="form-grid">
             <el-form-item :label="t('personnel.dormRoom')"><el-input :model-value="`${form.dormitoryBuildingName} · ${form.dormitoryRoomNumber}`" disabled /></el-form-item>

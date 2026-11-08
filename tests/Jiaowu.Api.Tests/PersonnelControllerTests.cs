@@ -15,6 +15,30 @@ namespace Jiaowu.Api.Tests;
 public sealed class PersonnelControllerTests
 {
     [Fact]
+    public async Task Student_update_rejects_status_or_class_changes_without_altering_other_fields()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var college = new College { Code = "C", Name = "学院" };
+        var major = new Major { Code = "M", Name = "专业", CollegeId = college.Id, DegreeType = "工学" };
+        var studentClass = new AdministrativeClass { Code = "M26", Name = "班级", Grade = 2026, MajorId = major.Id };
+        var student = new Student { StudentNumber = "2026001", Name = "原名", EnrollmentYear = 2026,
+            EnrollmentDate = new DateOnly(2026, 9, 1), AdministrativeClassId = studentClass.Id };
+        db.AddRange(college, major, studentClass, student);
+        await db.SaveChangesAsync();
+        var controller = new PersonnelController(db, new TestDataScope(college.Id), null!, NoOpAppCache.Instance);
+        var request = new StudentRequest(student.StudentNumber, "新名", Gender.Unknown, studentClass.Id,
+            2026, student.EnrollmentDate, StudentStatus.Suspended, null, null, null, null, null, null,
+            null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        Assert.IsType<ConflictObjectResult>(await controller.UpdateStudent(student.Id, request, CancellationToken.None));
+        Assert.Equal("原名", (await db.Students.FindAsync(student.Id))!.Name);
+        Assert.Equal(StudentStatus.Active, student.Status);
+    }
+
+    [Fact]
     public async Task ActivateTeacherAccount_CreatesAndLinksTeacherLogin()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");

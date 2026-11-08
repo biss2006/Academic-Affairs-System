@@ -14,6 +14,7 @@ public sealed class StudentStatusChange : EntityBase
         StudentStatusChangeState.Submitted;
     public string? ReviewComment { get; set; }
     public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
+    public Guid? SubmittedByUserId { get; set; }
     public DateTime? ReviewedAt { get; set; }
     public DateTime? ApprovedAt { get; set; }
     public Guid? AffectedTermId { get; set; }
@@ -60,7 +61,8 @@ public enum StudentStatusChangeType
     Enlistment = 4,
     Demotion = 5,
     ClassTransfer = 6,
-    MajorTransfer = 7
+    MajorTransfer = 7,
+    DataCorrection = 8
 }
 
 public enum StudentStatusChangeState

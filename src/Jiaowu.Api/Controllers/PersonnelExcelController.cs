@@ -361,6 +361,11 @@ public sealed class PersonnelExcelController(
                 errors.Add($"第 {row.RowNumber} 行：学号“{number}”已属于无权维护的学院。");
                 continue;
             }
+            if (entity is not null && (entity.Status != status.Value || entity.AdministrativeClassId != targetClass.Id))
+            {
+                errors.Add($"第 {row.RowNumber} 行：已有学生的学籍状态或行政班不能通过导入直接修改，请通过学籍异动或档案纠错办理。");
+                continue;
+            }
             if (entity is null)
             {
                 entity = new Student

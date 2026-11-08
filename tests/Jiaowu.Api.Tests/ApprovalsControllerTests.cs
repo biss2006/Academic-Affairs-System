@@ -14,6 +14,44 @@ namespace Jiaowu.Api.Tests;
 public sealed class ApprovalsControllerTests
 {
     [Fact]
+    public async Task Staff_can_apply_for_student_within_scope_and_actor_is_recorded()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var managerScope = new CollegeDataScope(fixture.CurrentCourse.CollegeId);
+        var controller = new StudentStatusChangesController(fixture.Db, managerScope);
+        var response = await controller.CreateForStudent(fixture.Student.Id,
+            new StudentStatusChangeRequest(StudentStatusChangeType.Suspension, "因特殊情况代学生申请休学", fixture.CurrentTerm.Id), CancellationToken.None);
+        Assert.IsType<CreatedResult>(response);
+        var change = await fixture.Db.StudentStatusChanges.SingleAsync();
+        Assert.Equal(managerScope.Current.UserId, change.SubmittedByUserId);
+        Assert.Equal(StudentStatusChangeState.Submitted, change.State);
+        Assert.Equal(StudentStatus.Active, (await fixture.Db.Students.FindAsync(fixture.Student.Id))!.Status);
+        var outsider = new StudentStatusChangesController(fixture.Db, new CollegeDataScope(Guid.NewGuid()));
+        Assert.IsType<NotFoundResult>(await outsider.CreateForStudent(fixture.Student.Id,
+            new StudentStatusChangeRequest(StudentStatusChangeType.Suspension, "无权代办学生休学申请", fixture.CurrentTerm.Id), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Registry_correction_is_audited_and_rejects_students_with_teaching_links()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var manager = new ManagerDataScope();
+        var controller = new StudentStatusChangesController(fixture.Db, manager);
+        var request = new StudentStatusCorrectionRequest(StudentStatus.Active, fixture.Student.AdministrativeClassId,
+            StudentStatus.Suspended, fixture.Student.AdministrativeClassId, "原始录入信息错误需要更正");
+        Assert.IsType<ConflictObjectResult>(await controller.CorrectUnlinkedStudent(fixture.Student.Id, request, CancellationToken.None));
+        Assert.Empty(await fixture.Db.StudentStatusChanges.ToListAsync());
+        fixture.Db.TeachingTaskClasses.RemoveRange(await fixture.Db.TeachingTaskClasses.ToListAsync());
+        await fixture.Db.SaveChangesAsync();
+        Assert.IsType<NoContentResult>(await controller.CorrectUnlinkedStudent(fixture.Student.Id, request, CancellationToken.None));
+        var recorded = await fixture.Db.StudentStatusChanges.SingleAsync();
+        Assert.Equal(StudentStatusChangeType.DataCorrection, recorded.Type);
+        Assert.Equal(manager.Current.UserId, recorded.SubmittedByUserId);
+        Assert.Equal(StudentStatus.Suspended, (await fixture.Db.Students.FindAsync(fixture.Student.Id))!.Status);
+        Assert.Equal(manager.Current.UserId, (await fixture.Db.StudentStatusChangeEvents.SingleAsync()).ActorUserId);
+        Assert.IsType<ConflictObjectResult>(await controller.CorrectUnlinkedStudent(fixture.Student.Id, request, CancellationToken.None));
+    }
+    [Fact]
     public async Task Grade_progress_does_not_reuse_a_previous_review_after_resubmission()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();
