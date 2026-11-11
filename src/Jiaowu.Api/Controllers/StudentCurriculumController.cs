@@ -3,6 +3,7 @@ using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Graduation;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Teaching;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -109,27 +110,24 @@ public sealed class StudentCurriculumController(
                 "课程替代", "等价课程规则", DateTime.UtcNow));
         }
 
+        var rosterTaskIds = TeachingTaskRosterQuery.TaskIdsForStudent(db, student.Id);
         var currentCourseIds = await db.TeachingTasks.AsNoTracking()
             .Where(task =>
                 task.Status == TeachingTaskStatus.Published &&
                 task.AcademicTerm!.IsCurrent &&
-                student.Status == StudentStatus.Active &&
-                !db.StudentStatusChangeCourseEffects.Any(effect => effect.StudentId == student.Id && effect.TeachingTaskId == task.Id) &&
-                (task.Classes.Any(item =>
-                     item.AdministrativeClassId == student.AdministrativeClassId) ||
-                 db.CourseEnrollments.Any(enrollment =>
-                     enrollment.StudentId == student.Id &&
-                      enrollment.Status == CourseEnrollmentStatus.Enrolled &&
-                      enrollment.CourseSelectionOffering!.TeachingTaskId == task.Id)))
+                rosterTaskIds.Contains(task.Id))
             .WhereIn(planCourseIds, task => task.CourseId)
             .Select(x => x.CourseId)
             .Distinct()
             .ToListAsync(cancellationToken);
         var currentCourseIdSet = currentCourseIds.ToHashSet();
-        var interruptedCourseIds = (await (from effect in db.StudentStatusChangeCourseEffects.AsNoTracking()
-            join task in db.TeachingTasks.AsNoTracking() on effect.TeachingTaskId equals task.Id
-            where effect.StudentId == student.Id && planCourseIds.Contains(task.CourseId)
-            select task.CourseId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
+        var blockedTaskIds = TeachingTaskRosterQuery.BlockedTaskIdsForStudent(db, student.Id);
+        var interruptedCourseIds = (await db.TeachingTasks.AsNoTracking()
+            .Where(task => blockedTaskIds.Contains(task.Id) && planCourseIds.Contains(task.CourseId) &&
+                (db.StudentStatusChangeCourseEffects.Any(effect => effect.StudentId == student.Id && effect.TeachingTaskId == task.Id) ||
+                 task.Classes.Any(assignment => assignment.AdministrativeClassId == student.AdministrativeClassId) ||
+                 db.CourseEnrollments.Any(enrollment => enrollment.StudentId == student.Id && enrollment.CourseSelectionOffering!.TeachingTaskId == task.Id)))
+            .Select(task => task.CourseId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
         var attemptsByCourse = gradeAttempts
             .GroupBy(x => x.CourseId)
             .ToDictionary(x => x.Key, x => x.OrderByDescending(

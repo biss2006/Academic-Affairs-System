@@ -24,6 +24,8 @@ public sealed class DevelopmentSqliteMigrator(
     private const string StudentStatusInitiatorMigration = "20261108_student_status_initiator";
     private const string StudentStatusGradeArchiveMigration = "20261108_student_status_grade_archive";
     private const string StudentMilitaryDischargeMigration = "20261108_student_military_discharge";
+    private const string StudentStatusExperimentEffectMigration = "20261111_student_status_experiment_effect";
+    private const string StudentStatusExperimentAuditMigration = "20261111_student_status_experiment_audit";
     private const string GraduationAuditsMigration = "20260724_10_graduation_audits";
     private const string DegreeAwardsMigration = "20260724_11_degree_awards";
     private const string GraduationClearanceMigration = "20260724_12_graduation_clearance";
@@ -268,6 +270,15 @@ public sealed class DevelopmentSqliteMigrator(
                 ["""ALTER TABLE "StudentStatusChanges" ADD COLUMN "SubmittedByUserId" TEXT NULL;"""], cancellationToken);
         await ApplyMigrationAsync(StudentStatusGradeArchiveMigration, StudentStatusGradeArchiveStatements, cancellationToken);
         await ApplyMigrationAsync(StudentMilitaryDischargeMigration, StudentMilitaryDischargeStatements, cancellationToken);
+        await ApplyMigrationAsync(StudentStatusExperimentEffectMigration, StudentStatusExperimentEffectStatements, cancellationToken);
+        var experimentEffectColumns = await db.Database.SqlQueryRaw<string>(
+            """SELECT name AS "Value" FROM pragma_table_info('StudentStatusChangeExperimentEffects')""").ToListAsync(cancellationToken);
+        var experimentAuditStatements = new List<string>();
+        if (!experimentEffectColumns.Contains("CancelledByUserId"))
+            experimentAuditStatements.Add("""ALTER TABLE "StudentStatusChangeExperimentEffects" ADD COLUMN "CancelledByUserId" TEXT NULL;""");
+        if (!experimentEffectColumns.Contains("Reason"))
+            experimentAuditStatements.Add("""ALTER TABLE "StudentStatusChangeExperimentEffects" ADD COLUMN "Reason" TEXT NULL;""");
+        await ApplyMigrationAsync(StudentStatusExperimentAuditMigration, experimentAuditStatements, cancellationToken);
         await ApplyMigrationAsync(
             GraduationAuditsMigration,
             GraduationAuditsStatements,
@@ -1994,6 +2005,30 @@ public sealed class DevelopmentSqliteMigrator(
         """,
         """CREATE INDEX IF NOT EXISTS "IX_StudentMilitaryDischargeReports_StudentId_ReportedAt" ON "StudentMilitaryDischargeReports" ("StudentId", "ReportedAt");""",
         """CREATE INDEX IF NOT EXISTS "IX_StudentMilitaryDischargeReports_EnlistmentChangeId" ON "StudentMilitaryDischargeReports" ("EnlistmentChangeId");"""
+    ];
+
+    private static readonly string[] StudentStatusExperimentEffectStatements =
+    [
+        """
+        CREATE TABLE IF NOT EXISTS "StudentStatusChangeExperimentEffects" (
+            "Id" TEXT NOT NULL PRIMARY KEY,
+            "StudentStatusChangeId" TEXT NOT NULL,
+            "ExperimentBookingId" TEXT NOT NULL,
+            "ExperimentSessionId" TEXT NOT NULL,
+            "StudentId" TEXT NOT NULL,
+            "CancelledAt" TEXT NOT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            FOREIGN KEY ("StudentStatusChangeId") REFERENCES "StudentStatusChanges" ("Id") ON DELETE RESTRICT,
+            FOREIGN KEY ("ExperimentBookingId") REFERENCES "ExperimentBookings" ("Id") ON DELETE RESTRICT,
+            FOREIGN KEY ("ExperimentSessionId") REFERENCES "ExperimentSessions" ("Id") ON DELETE RESTRICT,
+            FOREIGN KEY ("StudentId") REFERENCES "Students" ("Id") ON DELETE RESTRICT
+        );
+        """,
+        """CREATE UNIQUE INDEX IF NOT EXISTS "IX_StudentStatusChangeExperimentEffects_StudentStatusChangeId_ExperimentBookingId" ON "StudentStatusChangeExperimentEffects" ("StudentStatusChangeId", "ExperimentBookingId");""",
+        """CREATE INDEX IF NOT EXISTS "IX_StudentStatusChangeExperimentEffects_ExperimentBookingId" ON "StudentStatusChangeExperimentEffects" ("ExperimentBookingId");""",
+        """CREATE INDEX IF NOT EXISTS "IX_StudentStatusChangeExperimentEffects_ExperimentSessionId" ON "StudentStatusChangeExperimentEffects" ("ExperimentSessionId");""",
+        """CREATE INDEX IF NOT EXISTS "IX_StudentStatusChangeExperimentEffects_StudentId" ON "StudentStatusChangeExperimentEffects" ("StudentId");"""
     ];
 
     private static readonly string[] GraduationAuditsStatements =

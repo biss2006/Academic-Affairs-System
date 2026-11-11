@@ -69,6 +69,7 @@ public sealed class AttendanceController(
                 item.AdministrativeClass.Major!.Name.Contains(classKeyword)));
         }
         var total = await tasks.CountAsync(cancellationToken);
+        var interruptedPairs = TeachingTaskRosterQuery.InterruptedPairs(db);
         var result = await tasks
             .OrderBy(x => x.Course!.Code)
             .ThenBy(x => x.TaskNumber)
@@ -89,6 +90,7 @@ public sealed class AttendanceController(
                      student.AdministrativeClass!.CounselorUserId == scope.UserId) &&
                     student.Status == StudentStatus.Active &&
                     !db.StudentStatusChangeCourseEffects.Any(effect => effect.StudentId == student.Id && effect.TeachingTaskId == x.Id) &&
+                    !interruptedPairs.Any(pair => pair.StudentId == student.Id && pair.TeachingTaskId == x.Id) &&
                     (x.Classes.Any(assignment =>
                          assignment.AdministrativeClassId ==
                          student.AdministrativeClassId) ||

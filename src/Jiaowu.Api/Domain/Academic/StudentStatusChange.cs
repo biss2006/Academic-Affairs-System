@@ -71,6 +71,19 @@ public sealed class StudentMilitaryDischargeReport : EntityBase
     public string? Notes { get; set; }
 }
 
+public sealed class StudentStatusChangeExperimentEffect : EntityBase
+{
+    public Guid StudentStatusChangeId { get; set; }
+    public StudentStatusChange? StudentStatusChange { get; set; }
+    public Guid ExperimentBookingId { get; set; }
+    public Guid ExperimentSessionId { get; set; }
+    public Guid StudentId { get; set; }
+    public DateTime CancelledAt { get; set; }
+    public Guid? CancelledByUserId { get; set; }
+    [global::System.ComponentModel.DataAnnotations.MaxLength(500)]
+    public string? Reason { get; set; }
+}
+
 public sealed class StudentStatusChangeEvent : EntityBase
 {
     public Guid StudentStatusChangeId { get; set; }

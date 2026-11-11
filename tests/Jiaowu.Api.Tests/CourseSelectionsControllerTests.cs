@@ -15,6 +15,33 @@ namespace Jiaowu.Api.Tests;
 public sealed class CourseSelectionsControllerTests
 {
     [Fact]
+    public async Task Retroactively_created_leave_term_offering_cannot_be_selected_or_force_enrolled()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var data = await SeedFullOfferingAsync(db);
+        var termId = await db.CourseSelectionRounds.Where(x => x.Id == data.RoundId).Select(x => x.AcademicTermId).SingleAsync();
+        var laterTerm = new AcademicTerm { Code = "LATER", Name = "复学学期", AcademicYear = "2027-2028",
+            Season = TermSeason.Spring, StartDate = new DateOnly(2027, 2, 20), EndDate = new DateOnly(2027, 7, 1) };
+        var leave = new StudentStatusChange { StudentId = data.FirstWaiterStudentId, Type = StudentStatusChangeType.Suspension,
+            OriginalStatus = StudentStatus.Active, TargetStatus = StudentStatus.Suspended, Reason = "休学",
+            State = StudentStatusChangeState.Approved, AffectedTermId = termId, ApprovedAt = DateTime.UtcNow.AddMonths(-3) };
+        var resumption = new StudentStatusChange { StudentId = data.FirstWaiterStudentId, Type = StudentStatusChangeType.Resumption,
+            OriginalStatus = StudentStatus.Suspended, TargetStatus = StudentStatus.Active, Reason = "复学",
+            State = StudentStatusChangeState.Approved, AffectedTermId = laterTerm.Id, ApprovedAt = DateTime.UtcNow.AddMonths(-1) };
+        db.AddRange(laterTerm, leave, resumption);
+        await db.SaveChangesAsync();
+        var student = new CourseSelectionsController(db, new StudentDataScope(data.FirstWaiterUserId));
+        Assert.IsType<ConflictObjectResult>(await student.JoinWaitlist(new StudentEnrollmentRequest(data.OfferingId), CancellationToken.None));
+        var staff = new CourseSelectionsController(db, new AdminDataScope());
+        Assert.IsType<ConflictObjectResult>(await staff.ForceEnroll(data.OfferingId,
+            new ForceEnrollmentRequest([data.FirstWaiterStudentId]), CancellationToken.None));
+    }
+
+    [Fact]
     public async Task Suspension_releases_seat_and_promotes_waitlisted_student_in_same_transaction()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");

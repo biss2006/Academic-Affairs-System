@@ -3,6 +3,7 @@ using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Teaching;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -191,16 +192,12 @@ public sealed class DashboardController(
                 .Where(x => x.Id == studentId.Value)
                 .Select(x => new { x.AdministrativeClassId })
                 .FirstAsync(cancellationToken);
+            var rosterTaskIds = TeachingTaskRosterQuery.TaskIdsForStudent(db, studentId.Value);
             var currentTasks = db.TeachingTasks.AsNoTracking().Where(task =>
                 currentTermId.HasValue &&
                 task.AcademicTermId == currentTermId.Value &&
                 task.Status == TeachingTaskStatus.Published &&
-                (task.Classes.Any(item =>
-                     item.AdministrativeClassId == student.AdministrativeClassId) ||
-                 db.CourseEnrollments.Any(enrollment =>
-                     enrollment.StudentId == studentId.Value &&
-                     enrollment.Status == CourseEnrollmentStatus.Enrolled &&
-                     enrollment.CourseSelectionOffering!.TeachingTaskId == task.Id)));
+                rosterTaskIds.Contains(task.Id));
             var taskWorkload = await currentTasks.Select(task => new
             {
                 task.Id,

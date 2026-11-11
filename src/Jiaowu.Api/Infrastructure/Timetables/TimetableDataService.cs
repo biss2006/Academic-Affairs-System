@@ -48,17 +48,8 @@ public sealed class TimetableDataService(AppDbContext db)
                 case TimetableResourceType.Class:
                     if (studentId.HasValue)
                     {
-                        var selectedTaskIds = db.CourseEnrollments.AsNoTracking()
-                            .Where(x =>
-                                x.StudentId == studentId.Value &&
-                                x.Status == CourseEnrollmentStatus.Enrolled &&
-                                x.CourseSelectionOffering!.CourseSelectionRound!
-                                    .AcademicTermId == term.Id)
-                            .Select(x => x.CourseSelectionOffering!.TeachingTaskId);
-                        source = source.Where(x =>
-                            x.TeachingTask!.Classes.Any(item =>
-                                item.AdministrativeClassId == resourceId) ||
-                            selectedTaskIds.Contains(x.TeachingTaskId));
+                        var rosterTaskIds = TeachingTaskRosterQuery.TaskIdsForStudent(db, studentId.Value);
+                        source = source.Where(x => rosterTaskIds.Contains(x.TeachingTaskId));
                     }
                     else
                     {
@@ -274,16 +265,8 @@ public sealed class TimetableDataService(AppDbContext db)
         }
         else if (studentId.HasValue)
         {
-            var selectedTaskIds = db.CourseEnrollments.AsNoTracking()
-                .Where(x =>
-                    x.StudentId == studentId.Value &&
-                    x.Status == CourseEnrollmentStatus.Enrolled &&
-                    x.CourseSelectionOffering!.CourseSelectionRound!
-                        .AcademicTermId == academicTermId)
-                .Select(x => x.CourseSelectionOffering!.TeachingTaskId);
-            source = source.Where(x =>
-                x.Classes.Any(item => item.AdministrativeClassId == resourceId) ||
-                selectedTaskIds.Contains(x.Id));
+            var rosterTaskIds = TeachingTaskRosterQuery.TaskIdsForStudent(db, studentId.Value);
+            source = source.Where(x => rosterTaskIds.Contains(x.Id));
         }
         else
         {
@@ -334,6 +317,11 @@ public sealed class TimetableDataService(AppDbContext db)
 
         legacyQuery = ApplyLegacyResourceFilter(
             legacyQuery, resourceType, resourceId, studentId);
+        if (resourceType == TimetableResourceType.Class && studentId.HasValue)
+        {
+            var rosterTaskIds = TeachingTaskRosterQuery.TaskIdsForStudent(db, studentId.Value);
+            legacyQuery = legacyQuery.Where(x => rosterTaskIds.Contains(x.TeachingTaskId));
+        }
 
         var legacySessions = await legacyQuery
             .TagWith("Timetable.LoadLegacyExamEntries")
@@ -377,6 +365,11 @@ public sealed class TimetableDataService(AppDbContext db)
                 link.ExamRoom.ExamPlan.Status == ExamPlanStatus.Published);
         mixedQuery = ApplyMixedResourceFilter(
             mixedQuery, resourceType, resourceId, studentId);
+        if (resourceType == TimetableResourceType.Class && studentId.HasValue)
+        {
+            var blockedTaskIds = TeachingTaskRosterQuery.BlockedTaskIdsForStudent(db, studentId.Value);
+            mixedQuery = mixedQuery.Where(x => !blockedTaskIds.Contains(x.ExamSession!.TeachingTaskId));
+        }
 
         var mixedSessions = await mixedQuery
             .TagWith("Timetable.LoadMixedExamEntries")
@@ -433,10 +426,13 @@ public sealed class TimetableDataService(AppDbContext db)
     {
         if (resourceType != TimetableResourceType.Class || !studentId.HasValue)
             return [];
+        if (!await db.Students.AnyAsync(x => x.Id == studentId.Value && x.Status == StudentStatus.Active, cancellationToken))
+            return [];
 
         var rosterTaskIds = TeachingTaskRosterQuery.TaskIdsForStudent(
             db,
             studentId.Value);
+        var blockedTaskIds = TeachingTaskRosterQuery.BlockedTaskIdsForStudent(db, studentId.Value);
         var sessions = await db.ExperimentSessions.AsNoTracking()
             .TagWith("Timetable.LoadExperimentEntries")
             .AsSplitQuery()
@@ -447,16 +443,14 @@ public sealed class TimetableDataService(AppDbContext db)
                  x.ExperimentProject.Status ==
                     ExperimentProjectStatus.Closed) &&
                 x.Status == ExperimentSessionStatus.Scheduled)
-            .Where(x =>
-                (x.ExperimentProject!.ArrangementMode ==
-                    ExperimentArrangementMode.Centralized &&
-                 rosterTaskIds.Contains(
-                     x.ExperimentProject.TeachingTaskId)) ||
+            .Where(x => !blockedTaskIds.Contains(x.ExperimentProject!.TeachingTaskId) &&
+                (x.ExperimentProject.ArrangementMode ==
+                    ExperimentArrangementMode.Centralized && rosterTaskIds.Contains(x.ExperimentProject.TeachingTaskId) ||
                 (x.ExperimentProject.ArrangementMode ==
                     ExperimentArrangementMode.SelfScheduled &&
                  x.Bookings.Any(booking =>
                      booking.StudentId == studentId.Value &&
-                     booking.Status == ExperimentBookingStatus.Booked)))
+                     booking.Status == ExperimentBookingStatus.Booked))))
             .OrderBy(x => x.SessionDate)
             .ThenBy(x => x.StartPeriod)
             .ThenBy(x => x.ExperimentProject!.Code)

@@ -293,6 +293,91 @@ public sealed class StudentStatusChangesController(
             x.ArchivedByUserId, x.ArchivedAt, Snapshot = JsonSerializer.Deserialize<JsonElement>(x.SnapshotJson) }));
     }
 
+    [HttpGet("{id:guid}/experiment-effects")]
+    public async Task<ActionResult> GetExperimentEffects(Guid id, CancellationToken token)
+    {
+        if (!await ScopedChanges().AnyAsync(x => x.Id == id, token)) return NotFound();
+        return Ok(await db.StudentStatusChangeExperimentEffects.AsNoTracking()
+            .Where(x => x.StudentStatusChangeId == id)
+            .OrderBy(x => x.CancelledAt)
+            .Select(x => new { x.Id, x.ExperimentBookingId, x.ExperimentSessionId, x.CancelledAt, x.CancelledByUserId, x.Reason,
+                SessionDate = db.ExperimentSessions.Where(session => session.Id == x.ExperimentSessionId)
+                    .Select(session => (DateOnly?)session.SessionDate).FirstOrDefault(),
+                ProjectName = db.ExperimentSessions.Where(session => session.Id == x.ExperimentSessionId)
+                    .Select(session => session.ExperimentProject!.Name).FirstOrDefault(),
+                TaskName = db.ExperimentSessions.Where(session => session.Id == x.ExperimentSessionId)
+                    .Select(session => session.ExperimentProject!.TeachingTask!.Name).FirstOrDefault() })
+            .ToListAsync(token));
+    }
+
+    [HttpGet("{id:guid}/experiment-follow-up")]
+    public async Task<ActionResult> GetExperimentFollowUp(Guid id, CancellationToken token)
+    {
+        var change = await ScopedChanges().AsNoTracking().Include(x => x.AffectedTerm)
+            .FirstOrDefaultAsync(x => x.Id == id, token);
+        if (change is null) return NotFound();
+        if (change.State != StudentStatusChangeState.Approved || change.AffectedTerm is null) return Ok(Array.Empty<object>());
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(8));
+        return Ok(await FollowUpBookings(change, today).AsNoTracking().Select(x => new
+        {
+            BookingId = x.Id, x.ExperimentSessionId, SessionDate = x.ExperimentSession!.SessionDate,
+            x.ExperimentSession.StartPeriod, x.ExperimentSession.PeriodCount,
+            ProjectName = x.ExperimentProject!.Name, TaskName = x.ExperimentProject.TeachingTask!.Name
+        }).ToListAsync(token));
+    }
+
+    [HttpPost("{id:guid}/experiment-follow-up/{bookingId:guid}/cancel")]
+    [Authorize(Roles = SystemRoles.CollegeAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.SuperAdmin)]
+    public async Task<ActionResult> CancelFollowUpExperiment(Guid id, Guid bookingId, StudentExperimentCancellationRequest request, CancellationToken token)
+    {
+        var scope = currentUserDataScope.Current;
+        if (!(scope.IsInRole(SystemRoles.CollegeAdmin) || scope.IsInRole(SystemRoles.AcademicAdmin) || scope.IsInRole(SystemRoles.SuperAdmin))) return Forbid();
+        if (string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length is < 10 or > 500)
+            return ValidationProblem("请填写 10 至 500 字的取消原因。");
+        return await db.ExecuteInRetriableTransactionAsync<ActionResult>(async transaction =>
+        {
+            db.ChangeTracker.Clear();
+            var change = await ScopedChanges().Include(x => x.AffectedTerm).FirstOrDefaultAsync(x => x.Id == id, token);
+            if (change is null) return NotFound();
+            if (change.State != StudentStatusChangeState.Approved || change.AffectedTerm is null)
+                return ConflictProblem("只有已生效且具有起始学期的异动可以处理预约。");
+            var now = DateTime.UtcNow;
+            var today = DateOnly.FromDateTime(now.AddHours(8));
+            var booking = await FollowUpBookings(change, today).Include(x => x.ExperimentSession)
+                .Include(x => x.ExperimentProject).ThenInclude(x => x!.TeachingTask).ThenInclude(x => x!.Course)
+                .FirstOrDefaultAsync(x => x.Id == bookingId, token);
+            if (booking is null) return ConflictProblem("预约已取消、已过期或不属于本次异动范围。");
+            if (!scope.CanAccessCollege(booking.ExperimentProject!.TeachingTask!.Course!.CollegeId)) return Forbid();
+            if (await db.StudentStatusChangeExperimentEffects.AnyAsync(x => x.StudentStatusChangeId == id && x.ExperimentBookingId == bookingId, token))
+                return ConflictProblem("该预约已由本次异动处理过，不能重复取消。");
+            booking.Status = ExperimentBookingStatus.Cancelled;
+            booking.CancelledAt = now;
+            booking.ExperimentSession!.ReservedCount = await db.ExperimentBookings.CountAsync(x =>
+                x.ExperimentSessionId == booking.ExperimentSessionId && x.Status == ExperimentBookingStatus.Booked && x.Id != booking.Id, token);
+            db.StudentStatusChangeExperimentEffects.Add(new StudentStatusChangeExperimentEffect
+            {
+                StudentStatusChangeId = id, ExperimentBookingId = booking.Id, ExperimentSessionId = booking.ExperimentSessionId,
+                StudentId = booking.StudentId, CancelledAt = now, CancelledByUserId = scope.UserId, Reason = request.Reason.Trim()
+            });
+            await db.SaveChangesAsync(token);
+            await transaction.CommitAsync(token);
+            return NoContent();
+        }, token, IsolationLevel.Serializable);
+    }
+
+    private IQueryable<ExperimentBooking> FollowUpBookings(StudentStatusChange change, DateOnly today)
+    {
+        var source = db.ExperimentBookings.Where(x => x.StudentId == change.StudentId && x.Status == ExperimentBookingStatus.Booked &&
+            x.ExperimentSession!.Status == ExperimentSessionStatus.Scheduled && x.ExperimentSession.SessionDate >= today);
+        if (change.Type is StudentStatusChangeType.Suspension or StudentStatusChangeType.Enlistment or StudentStatusChangeType.Withdrawal)
+        {
+            var termStart = change.AffectedTerm!.StartDate;
+            return source.Where(x => x.ExperimentProject!.TeachingTask!.AcademicTerm!.StartDate >= termStart);
+        }
+        return source.Where(x => db.StudentStatusChangeCourseEffects.Any(effect => effect.StudentStatusChangeId == change.Id &&
+            effect.TeachingTaskId == x.ExperimentProject!.TeachingTaskId));
+    }
+
     [HttpPost]
     [Authorize(Roles = SystemRoles.Student)]
     public async Task<ActionResult> Create(
@@ -709,6 +794,35 @@ public sealed class StudentStatusChangesController(
                         enrollment.WithdrawnAt = reviewedAt;
                     }
                 }
+                // Preserve historical and same-day experiment attendance. Future
+                // bookings affected by the change are cancelled and seats released.
+                var localToday = DateOnly.FromDateTime(reviewedAt.AddHours(8));
+                var bookingTaskIds = change.Type is StudentStatusChangeType.Suspension or StudentStatusChangeType.Enlistment or StudentStatusChangeType.Withdrawal
+                    ? impact.Select(x => x.TeachingTaskId).ToArray() : excludedTaskIds;
+                var futureBookings = await db.ExperimentBookings.Include(x => x.ExperimentSession)
+                    .Where(x => x.StudentId == change.StudentId && x.Status == ExperimentBookingStatus.Booked &&
+                        x.ExperimentSession!.Status == ExperimentSessionStatus.Scheduled && x.ExperimentSession.SessionDate > localToday &&
+                        bookingTaskIds.Contains(x.ExperimentProject!.TeachingTaskId))
+                    .ToListAsync(token);
+                var cancelledBookingIds = futureBookings.Select(x => x.Id).ToArray();
+                var affectedSessionIds = futureBookings.Select(x => x.ExperimentSessionId).Distinct().ToArray();
+                var remainingCounts = await db.ExperimentBookings.AsNoTracking()
+                    .Where(x => affectedSessionIds.Contains(x.ExperimentSessionId) &&
+                        x.Status == ExperimentBookingStatus.Booked && !cancelledBookingIds.Contains(x.Id))
+                    .GroupBy(x => x.ExperimentSessionId).Select(group => new { SessionId = group.Key, Count = group.Count() })
+                    .ToDictionaryAsync(x => x.SessionId, x => x.Count, token);
+                foreach (var booking in futureBookings)
+                {
+                    db.StudentStatusChangeExperimentEffects.Add(new StudentStatusChangeExperimentEffect
+                    {
+                        StudentStatusChangeId = change.Id, ExperimentBookingId = booking.Id,
+                        ExperimentSessionId = booking.ExperimentSessionId, StudentId = booking.StudentId, CancelledAt = reviewedAt,
+                        CancelledByUserId = scope.UserId, Reason = "学籍异动终审自动取消"
+                    });
+                    booking.Status = ExperimentBookingStatus.Cancelled;
+                    booking.CancelledAt = reviewedAt;
+                    booking.ExperimentSession!.ReservedCount = remainingCounts.GetValueOrDefault(booking.ExperimentSessionId);
+                }
                 if (change.Type is StudentStatusChangeType.Demotion or StudentStatusChangeType.ClassTransfer or StudentStatusChangeType.MajorTransfer)
                 {
                     var start = (await db.AcademicTerms.AsNoTracking().SingleAsync(x => x.Id == change.AffectedTermId, token)).StartDate;
@@ -785,6 +899,14 @@ public sealed class StudentStatusChangesController(
         var gradeIds = grades.Select(x => x.Id).ToArray();
         var itemScores = await db.GradeItemScores.AsNoTracking().Where(x => gradeIds.Contains(x.GradeRecordId))
             .Select(x => new { x.GradeRecordId, x.GradeItemId, Name = x.GradeItem!.Name, x.GradeItem.Weight, x.Score }).ToListAsync(token);
+        var localToday = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(8));
+        var futureBookingCounts = await db.ExperimentBookings.AsNoTracking()
+            .Where(x => x.StudentId == studentId && x.Status == ExperimentBookingStatus.Booked &&
+                x.ExperimentSession!.Status == ExperimentSessionStatus.Scheduled && x.ExperimentSession.SessionDate > localToday &&
+                ids.Contains(x.ExperimentProject!.TeachingTaskId))
+            .GroupBy(x => x.ExperimentProject!.TeachingTaskId)
+            .Select(group => new { TaskId = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(x => x.TaskId, x => x.Count, token);
         return tasks.Select(task =>
         {
             var records = grades.Where(x => x.TeachingTaskId == task.Id).ToArray();
@@ -806,7 +928,7 @@ public sealed class StudentStatusChangesController(
                 grade.RegularWeight, grade.FinalWeight, grade.EvaluationMethod.ToString(),
                 itemScores.Where(x => x.GradeRecordId == grade.Id)
                     .Select(x => new CourseImpactItemScore(x.GradeItemId, x.Name, x.Weight, x.Score)).ToArray());
-            return new CourseImpactItem(task.Id, task.Name, task.TermName, disposition, preview);
+            return new CourseImpactItem(task.Id, task.Name, task.TermName, disposition, preview, futureBookingCounts.GetValueOrDefault(task.Id));
         }).ToList();
     }
 
@@ -950,7 +1072,7 @@ public sealed record StudentStatusChangeRequest(
     DateOnly? ServiceStartDate = null,
     DateOnly? DischargeDate = null);
 
-public sealed record CourseImpactItem(Guid TeachingTaskId, string TaskName, string TermName, string Disposition, CourseImpactGrade? Grade = null);
+public sealed record CourseImpactItem(Guid TeachingTaskId, string TaskName, string TermName, string Disposition, CourseImpactGrade? Grade = null, int FutureExperimentBookings = 0);
 public sealed record CourseImpactGrade(decimal? RegularScore, decimal? FinalScore, decimal? TotalScore, decimal? GradePoint,
     string? Result, bool? IsPassed, string ExamStatus, string? Notes, decimal RegularWeight, decimal FinalWeight,
     string EvaluationMethod, IReadOnlyCollection<CourseImpactItemScore> Items);
@@ -966,3 +1088,4 @@ public sealed record StudentStatusCorrectionRequest(
     [Required, MinLength(10), MaxLength(1000)] string Reason);
 
 public sealed record StudentDischargeReportRequest(DateOnly DischargeDate, [MaxLength(500)] string? Notes);
+public sealed record StudentExperimentCancellationRequest([Required, MinLength(10), MaxLength(500)] string Reason);

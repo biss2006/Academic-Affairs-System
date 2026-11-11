@@ -191,6 +191,21 @@ public sealed class ExamArrangementServiceTests
         Assert.Contains(
             studentExam.ClassroomName,
             new[] { seed.LargeClassroom.Name, seed.SmallClassroom.Name });
+
+        var studentTaskId = await db.ExamSeats.AsNoTracking().Where(x => x.StudentId == student.Id)
+            .Select(x => x.ExamSession!.TeachingTaskId).FirstAsync();
+        var statusChange = new StudentStatusChange { StudentId = student.Id, Type = StudentStatusChangeType.Suspension,
+            OriginalStatus = StudentStatus.Active, TargetStatus = StudentStatus.Suspended, Reason = "休学",
+            State = StudentStatusChangeState.Approved };
+        db.AddRange(statusChange, new StudentStatusChangeCourseEffect { StudentStatusChangeId = statusChange.Id,
+            StudentId = student.Id, TeachingTaskId = studentTaskId });
+        await db.SaveChangesAsync();
+        var updatedTimetable = await timetableService.BuildAsync(TimetableResourceType.Class, student.AdministrativeClassId,
+            seed.Term.Id, null, false, student.Id, new TimetableStudentDto(student.StudentNumber, student.Name), CancellationToken.None);
+        Assert.Empty(updatedTimetable!.ExamEntries);
+        var unchangedClassTimetable = await timetableService.BuildAsync(TimetableResourceType.Class, student.AdministrativeClassId,
+            seed.Term.Id, null, false, null, null, CancellationToken.None);
+        Assert.Single(unchangedClassTimetable!.ExamEntries);
     }
 
     [Fact]

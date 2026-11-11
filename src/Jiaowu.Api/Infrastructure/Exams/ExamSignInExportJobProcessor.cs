@@ -153,6 +153,12 @@ public sealed class ExamSignInExportJobProcessor(
                 legacySessions.Select(x => x.TeachingTaskId),
                 stoppingToken);
             var studentsByTask = roster.ToLookup(x => x.TeachingTaskId);
+            var seatSessionIds = rooms.SelectMany(room => room.Seats).Select(seat => seat.ExamSessionId).Distinct().ToArray();
+            var taskBySession = seatSessionIds.Length == 0 ? new Dictionary<Guid, Guid>() :
+                await db.ExamSessions.AsNoTracking().WhereIn(seatSessionIds, session => session.Id)
+                    .ToDictionaryAsync(session => session.Id, session => session.TeachingTaskId, stoppingToken);
+            var blockedSeats = await TeachingTaskRosterQuery.LoadBlockedPairsAsync(db, taskBySession.Values,
+                rooms.SelectMany(room => room.Seats).Select(seat => seat.StudentId), stoppingToken);
 
             var sheets = rooms.Select(room => new ExamSignInSessionData(
                     room.Id,
@@ -175,6 +181,8 @@ public sealed class ExamSignInExportJobProcessor(
                         .Select(item => item.Teacher!.Name)
                         .ToList(),
                     room.Seats
+                        .Where(seat => taskBySession.TryGetValue(seat.ExamSessionId, out var taskId) &&
+                            !blockedSeats.Contains((taskId, seat.StudentId)))
                         .OrderBy(seat => seat.SeatNumber)
                         .Select(seat => new ExamSignInStudentData(
                             seat.StudentId,

@@ -439,6 +439,85 @@ public sealed class ApprovalsControllerTests
     }
 
     [Fact]
+    public async Task Suspension_cancels_future_lab_bookings_and_preserves_today_and_other_students()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(8));
+        var campus = new Campus { Code = "LAB-C", Name = "校区" };
+        var building = new Building { Code = "LAB-B", Name = "实验楼", CampusId = campus.Id };
+        var room = new Classroom { Code = "LAB-R", Name = "实验室", BuildingId = building.Id, Capacity = 20 };
+        var project = new ExperimentProject { Code = "LAB-P", Name = "实验项目", TeachingTaskId = fixture.CurrentTask.Id,
+            ArrangementMode = ExperimentArrangementMode.SelfScheduled, StartDate = today, EndDate = today.AddDays(2), Status = ExperimentProjectStatus.Published };
+        var completedTask = new TeachingTask { TaskNumber = "LAB-COMPLETED", Name = "已完成课程", CourseId = fixture.SubstituteCourse.Id,
+            AcademicTermId = fixture.CurrentTerm.Id, Capacity = 20, Status = TeachingTaskStatus.Published,
+            Classes = [new TeachingTaskClass { AdministrativeClassId = fixture.Student.AdministrativeClassId }] };
+        var completedGrade = new GradeRecord { StudentId = fixture.Student.Id, TotalScore = 85, IsPassed = true, PublishedAt = DateTime.UtcNow.AddDays(-1) };
+        var completedSheet = new GradeSheet { TeachingTaskId = completedTask.Id, Status = GradeSheetStatus.Published, Records = [completedGrade] };
+        var completedProject = new ExperimentProject { Code = "LAB-COMPLETED", Name = "已完成课程预约", TeachingTaskId = completedTask.Id,
+            ArrangementMode = ExperimentArrangementMode.SelfScheduled, StartDate = today, EndDate = today.AddDays(2), Status = ExperimentProjectStatus.Published };
+        var completedSession = new ExperimentSession { ExperimentProjectId = completedProject.Id, ClassroomId = room.Id,
+            SessionDate = today.AddDays(1), StartPeriod = 3, PeriodCount = 2, Capacity = 20, ReservedCount = 1 };
+        var completedBooking = new ExperimentBooking { StudentId = fixture.Student.Id, ExperimentProjectId = completedProject.Id,
+            ExperimentSessionId = completedSession.Id };
+        var todayProject = new ExperimentProject { Code = "LAB-TODAY", Name = "当日实验", TeachingTaskId = fixture.CurrentTask.Id,
+            ArrangementMode = ExperimentArrangementMode.SelfScheduled, StartDate = today, EndDate = today, Status = ExperimentProjectStatus.Published };
+        var pastProject = new ExperimentProject { Code = "LAB-PAST", Name = "历史实验", TeachingTaskId = fixture.CurrentTask.Id,
+            ArrangementMode = ExperimentArrangementMode.SelfScheduled, StartDate = today.AddDays(-1), EndDate = today.AddDays(-1), Status = ExperimentProjectStatus.Published };
+        var future = new ExperimentSession { ExperimentProjectId = project.Id, ClassroomId = room.Id, SessionDate = today.AddDays(1),
+            StartPeriod = 1, PeriodCount = 2, Capacity = 20, ReservedCount = 2 };
+        var current = new ExperimentSession { ExperimentProjectId = todayProject.Id, ClassroomId = room.Id, SessionDate = today,
+            StartPeriod = 1, PeriodCount = 2, Capacity = 20, ReservedCount = 1 };
+        var past = new ExperimentSession { ExperimentProjectId = pastProject.Id, ClassroomId = room.Id, SessionDate = today.AddDays(-1),
+            StartPeriod = 1, PeriodCount = 2, Capacity = 20, ReservedCount = 1 };
+        var other = new Student { StudentNumber = "OTHER-LAB", Name = "另一学生", AdministrativeClassId = fixture.Student.AdministrativeClassId,
+            EnrollmentYear = 2026, EnrollmentDate = fixture.Student.EnrollmentDate };
+        var futureBooking = new ExperimentBooking { StudentId = fixture.Student.Id, ExperimentProjectId = project.Id, ExperimentSessionId = future.Id };
+        var todayBooking = new ExperimentBooking { StudentId = fixture.Student.Id, ExperimentProjectId = todayProject.Id, ExperimentSessionId = current.Id };
+        var pastBooking = new ExperimentBooking { StudentId = fixture.Student.Id, ExperimentProjectId = pastProject.Id, ExperimentSessionId = past.Id };
+        var otherBooking = new ExperimentBooking { StudentId = other.Id, ExperimentProjectId = project.Id, ExperimentSessionId = future.Id };
+        var change = new StudentStatusChange { StudentId = fixture.Student.Id, Type = StudentStatusChangeType.Suspension,
+            OriginalStatus = StudentStatus.Active, TargetStatus = StudentStatus.Suspended, Reason = "申请休学",
+            State = StudentStatusChangeState.CollegeApproved, AffectedTermId = fixture.CurrentTerm.Id };
+        fixture.Db.AddRange(campus, building, room, project, todayProject, pastProject, future, current, past, other, futureBooking, todayBooking, pastBooking,
+            otherBooking, completedTask, completedSheet, completedProject, completedSession, completedBooking, change);
+        await fixture.Db.SaveChangesAsync();
+        var controller = new StudentStatusChangesController(fixture.Db, new ManagerDataScope());
+        var impact = Assert.IsType<OkObjectResult>(await controller.GetCourseImpact(change.Id, CancellationToken.None));
+        using var json = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(impact.Value,
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
+        var courseImpact = json.RootElement.GetProperty("items").EnumerateArray().Single(item => item.GetProperty("teachingTaskId").GetGuid() == fixture.CurrentTask.Id);
+        Assert.Equal(1, courseImpact.GetProperty("futureExperimentBookings").GetInt32());
+        Assert.IsType<NoContentResult>(await controller.Review(change.Id, new StudentStatusReviewRequest(true, null), CancellationToken.None));
+        Assert.Equal(ExperimentBookingStatus.Cancelled, (await fixture.Db.ExperimentBookings.FindAsync(futureBooking.Id))!.Status);
+        Assert.Equal(ExperimentBookingStatus.Booked, (await fixture.Db.ExperimentBookings.FindAsync(todayBooking.Id))!.Status);
+        Assert.Equal(ExperimentBookingStatus.Booked, (await fixture.Db.ExperimentBookings.FindAsync(otherBooking.Id))!.Status);
+        Assert.Equal(1, (await fixture.Db.ExperimentSessions.FindAsync(future.Id))!.ReservedCount);
+        Assert.Equal(ExperimentBookingStatus.Cancelled, (await fixture.Db.ExperimentBookings.FindAsync(completedBooking.Id))!.Status);
+        Assert.Equal(0, (await fixture.Db.ExperimentSessions.FindAsync(completedSession.Id))!.ReservedCount);
+        Assert.Equal(85, (await fixture.Db.GradeRecords.FindAsync(completedGrade.Id))!.TotalScore);
+        var effects = await fixture.Db.StudentStatusChangeExperimentEffects.OrderBy(x => x.ExperimentBookingId).ToListAsync();
+        Assert.Equal(2, effects.Count);
+        Assert.Contains(effects, effect => effect.ExperimentBookingId == futureBooking.Id && effect.ExperimentSessionId == future.Id);
+        Assert.Contains(effects, effect => effect.ExperimentBookingId == completedBooking.Id && effect.ExperimentSessionId == completedSession.Id);
+        Assert.IsType<OkObjectResult>(await controller.GetExperimentEffects(change.Id, CancellationToken.None));
+        var followUp = Assert.IsType<OkObjectResult>(await controller.GetExperimentFollowUp(change.Id, CancellationToken.None));
+        using var followUpJson = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(followUp.Value,
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
+        Assert.Equal(todayBooking.Id, Assert.Single(followUpJson.RootElement.EnumerateArray()).GetProperty("bookingId").GetGuid());
+        var outsider = new StudentStatusChangesController(fixture.Db, new CollegeDataScope(Guid.NewGuid()));
+        Assert.IsType<NotFoundResult>(await outsider.CancelFollowUpExperiment(change.Id, todayBooking.Id,
+            new StudentExperimentCancellationRequest("经核实当日实验尚未开始"), CancellationToken.None));
+        Assert.IsType<ConflictObjectResult>(await controller.CancelFollowUpExperiment(change.Id, pastBooking.Id,
+            new StudentExperimentCancellationRequest("经核实当日实验尚未开始"), CancellationToken.None));
+        Assert.IsType<NoContentResult>(await controller.CancelFollowUpExperiment(change.Id, todayBooking.Id,
+            new StudentExperimentCancellationRequest("经核实当日实验尚未开始"), CancellationToken.None));
+        Assert.Equal(ExperimentBookingStatus.Booked, (await fixture.Db.ExperimentBookings.FindAsync(pastBooking.Id))!.Status);
+        Assert.Equal(ExperimentBookingStatus.Cancelled, (await fixture.Db.ExperimentBookings.FindAsync(todayBooking.Id))!.Status);
+        Assert.Equal(0, (await fixture.Db.ExperimentSessions.FindAsync(current.Id))!.ReservedCount);
+        Assert.Equal("经核实当日实验尚未开始", (await fixture.Db.StudentStatusChangeExperimentEffects.SingleAsync(x => x.ExperimentBookingId == todayBooking.Id)).Reason);
+    }
+
+    [Fact]
     public async Task Curriculum_does_not_report_an_excluded_class_as_in_progress_or_failed()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();
@@ -728,6 +807,75 @@ public sealed class ApprovalsControllerTests
         Assert.IsType<NoContentResult>(await controller.Review(resume.Id, new StudentStatusReviewRequest(true, null), CancellationToken.None));
         Assert.Contains(await fixture.Db.StudentStatusChangeCourseEffects.ToListAsync(), x => x.TeachingTaskId == missedTask.Id);
         Assert.Empty(await Jiaowu.Api.Infrastructure.Teaching.TeachingTaskRosterQuery.ForTask(fixture.Db, missedTask.Id).ToListAsync());
+    }
+
+    [Fact]
+    public async Task Tasks_added_after_resumption_are_excluded_when_their_term_falls_in_leave()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var leaveTerm = new AcademicTerm { Code = "2025-2-LATE", Name = "休学学期", AcademicYear = "2025-2026",
+            Season = TermSeason.Spring, StartDate = new DateOnly(2026, 2, 20), EndDate = new DateOnly(2026, 7, 1) };
+        var leave = new StudentStatusChange { StudentId = fixture.Student.Id, Type = StudentStatusChangeType.Suspension,
+            OriginalStatus = StudentStatus.Active, TargetStatus = StudentStatus.Suspended, Reason = "休学",
+            State = StudentStatusChangeState.Approved, AffectedTermId = leaveTerm.Id, ApprovedAt = DateTime.UtcNow.AddMonths(-3) };
+        var resumption = new StudentStatusChange { StudentId = fixture.Student.Id, Type = StudentStatusChangeType.Resumption,
+            OriginalStatus = StudentStatus.Suspended, TargetStatus = StudentStatus.Active, Reason = "复学",
+            State = StudentStatusChangeState.Approved, AffectedTermId = fixture.CurrentTerm.Id, ApprovedAt = DateTime.UtcNow.AddMonths(-1) };
+        var lateTask = new TeachingTask { TaskNumber = "LATE-TASK", Name = "之后补建的教学班", CourseId = fixture.CurrentCourse.Id,
+            AcademicTermId = leaveTerm.Id, Capacity = 30, Status = TeachingTaskStatus.Published,
+            Classes = [new TeachingTaskClass { AdministrativeClassId = fixture.Student.AdministrativeClassId }] };
+        var unrelatedTask = new TeachingTask { TaskNumber = "UNRELATED-TASK", Name = "无关联教学班", CourseId = fixture.SubstituteCourse.Id,
+            AcademicTermId = leaveTerm.Id, Capacity = 30, Status = TeachingTaskStatus.Published };
+        var completedCourse = new Course { Code = "DONE", Name = "已完成课程", CollegeId = fixture.CurrentCourse.CollegeId };
+        var completedTask = new TeachingTask { TaskNumber = "DONE-TASK", Name = "已完成教学班", CourseId = completedCourse.Id,
+            AcademicTermId = leaveTerm.Id, Capacity = 30, Status = TeachingTaskStatus.Closed,
+            Classes = [new TeachingTaskClass { AdministrativeClassId = fixture.Student.AdministrativeClassId }] };
+        var completedSheet = new GradeSheet { TeachingTaskId = completedTask.Id, Status = GradeSheetStatus.Published,
+            PublishedAt = DateTime.UtcNow.AddMonths(-4), Records = [new GradeRecord { StudentId = fixture.Student.Id,
+                TotalScore = 87, IsPassed = true, CreatedAt = DateTime.UtcNow.AddMonths(-5), PublishedAt = DateTime.UtcNow.AddMonths(-4) }] };
+        var lateGradeCourse = new Course { Code = "LATE-GRADE", Name = "休学后发布成绩", CollegeId = fixture.CurrentCourse.CollegeId };
+        var lateGradeTask = new TeachingTask { TaskNumber = "LATE-GRADE-TASK", Name = "休学后发布成绩的教学班", CourseId = lateGradeCourse.Id,
+            AcademicTermId = leaveTerm.Id, Capacity = 30, Status = TeachingTaskStatus.Published,
+            Classes = [new TeachingTaskClass { AdministrativeClassId = fixture.Student.AdministrativeClassId }] };
+        var lateGradeSheet = new GradeSheet { TeachingTaskId = lateGradeTask.Id, Status = GradeSheetStatus.Published,
+            PublishedAt = DateTime.UtcNow.AddMonths(-4), Records = [new GradeRecord { StudentId = fixture.Student.Id,
+                TotalScore = 80, IsPassed = true, PublishedAt = DateTime.UtcNow.AddMonths(-2) }] };
+        fixture.Db.AddRange(leaveTerm, leave, resumption, lateTask, unrelatedTask, completedCourse, completedTask,
+            completedSheet, lateGradeCourse, lateGradeTask, lateGradeSheet);
+        await fixture.Db.SaveChangesAsync();
+        var query = Jiaowu.Api.Infrastructure.Teaching.TeachingTaskRosterQuery.ForTask(fixture.Db, lateTask.Id);
+        Assert.Empty(await query.ToListAsync());
+        Assert.Single(await Jiaowu.Api.Infrastructure.Teaching.TeachingTaskRosterQuery.ForTask(fixture.Db, fixture.CurrentTask.Id).ToListAsync());
+        Assert.Single(await Jiaowu.Api.Infrastructure.Teaching.TeachingTaskRosterQuery.ForTask(fixture.Db, completedTask.Id).ToListAsync());
+        Assert.Empty(await Jiaowu.Api.Infrastructure.Teaching.TeachingTaskRosterQuery.ForTask(fixture.Db, lateGradeTask.Id).ToListAsync());
+        var taskIds = await Jiaowu.Api.Infrastructure.Teaching.TeachingTaskRosterQuery.TaskIdsForStudent(fixture.Db, fixture.Student.Id).ToListAsync();
+        Assert.DoesNotContain(lateTask.Id, taskIds);
+        Assert.Contains(fixture.CurrentTask.Id, taskIds);
+        var roster = await Jiaowu.Api.Infrastructure.Teaching.TeachingTaskRosterQuery.LoadForTasksAsync(fixture.Db,
+            [lateTask.Id, fixture.CurrentTask.Id, completedTask.Id], CancellationToken.None);
+        Assert.DoesNotContain(roster, x => x.TeachingTaskId == lateTask.Id && x.StudentId == fixture.Student.Id);
+        Assert.Contains(roster, x => x.TeachingTaskId == fixture.CurrentTask.Id && x.StudentId == fixture.Student.Id);
+        Assert.Contains(roster, x => x.TeachingTaskId == completedTask.Id && x.StudentId == fixture.Student.Id);
+        var studentClass = await fixture.Db.AdministrativeClasses.FindAsync(fixture.Student.AdministrativeClassId);
+        fixture.Db.CurriculumPlans.Add(new CurriculumPlan { MajorId = studentClass!.MajorId, Name = "复学方案", Version = "1",
+            EffectiveGrade = studentClass.Grade, Status = CurriculumPlanStatus.Published,
+            Modules = [new CurriculumModule { Code = "M", Name = "模块", Courses = [new CurriculumCourse {
+                CourseId = fixture.CurrentCourse.Id, RecommendedSemester = 1, Type = CurriculumCourseType.Required },
+                new CurriculumCourse { CourseId = fixture.SubstituteCourse.Id, RecommendedSemester = 2, Type = CurriculumCourseType.Required }] }] });
+        await fixture.Db.SaveChangesAsync();
+        var curriculum = new StudentCurriculumController(fixture.Db, new StudentDataScope(fixture.Student.UserId!.Value));
+        var curriculumResult = Assert.IsType<OkObjectResult>(await curriculum.GetMine(CancellationToken.None));
+        using var curriculumJson = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(curriculumResult.Value,
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
+        var course = curriculumJson.RootElement.GetProperty("plan").GetProperty("modules")[0].GetProperty("courses")[0];
+        Assert.True(course.GetProperty("isCatchUp").GetBoolean());
+        Assert.False(course.GetProperty("hasFailedAttempt").GetBoolean());
+        Assert.False(curriculumJson.RootElement.GetProperty("plan").GetProperty("modules")[0].GetProperty("courses")[1].GetProperty("isCatchUp").GetBoolean());
+        fixture.Db.StudentStatusChanges.Add(new StudentStatusChange { StudentId = fixture.Student.Id, Type = StudentStatusChangeType.Suspension,
+            OriginalStatus = StudentStatus.Active, TargetStatus = StudentStatus.Suspended, Reason = "再次休学",
+            State = StudentStatusChangeState.Approved, AffectedTermId = fixture.CurrentTerm.Id, ApprovedAt = DateTime.UtcNow });
+        await fixture.Db.SaveChangesAsync();
+        Assert.Empty(await Jiaowu.Api.Infrastructure.Teaching.TeachingTaskRosterQuery.ForTask(fixture.Db, fixture.CurrentTask.Id).ToListAsync());
     }
 
     [Fact]

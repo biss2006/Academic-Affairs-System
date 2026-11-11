@@ -416,6 +416,31 @@ public sealed class TeachingWorkflowRosterTests
             .SingleAsync(x => x.Id == emptyExportJobId);
         Assert.Equal(ExamSignInExportJobStatus.Failed, failedExport.Status);
         Assert.Equal("没有符合筛选条件的考试场次。", failedExport.ErrorMessage);
+
+        // Keep the published seat assignment for audit, but exclude the student
+        // from live rosters and both sign-in exports after a status change.
+        var statusChange = new StudentStatusChange { StudentId = student.Id, Type = StudentStatusChangeType.Suspension,
+            OriginalStatus = StudentStatus.Active, TargetStatus = StudentStatus.Suspended, Reason = "休学",
+            State = StudentStatusChangeState.Approved };
+        db.AddRange(statusChange, new StudentStatusChangeCourseEffect { StudentStatusChangeId = statusChange.Id,
+            StudentId = student.Id, TeachingTaskId = task.Id });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var filteredRoster = Assert.IsType<OkObjectResult>(await exams.GetRoster(examSessionId, CancellationToken.None));
+        Assert.Empty(ReadEnumerableProperty(filteredRoster.Value!, "Students"));
+        Assert.Empty(ReadItems(await studentExams.GetMySchedule(CancellationToken.None)));
+        Assert.Equal(1, await db.ExamSeats.CountAsync(x => x.StudentId == student.Id));
+        var filteredFile = Assert.IsType<FileContentResult>(await exams.ExportSignInSheets(examPlan.Id, CancellationToken.None));
+        using var filteredWorkbook = new XLWorkbook(new MemoryStream(filteredFile.FileContents));
+        Assert.DoesNotContain(filteredWorkbook.Worksheets.SelectMany(sheet => sheet.CellsUsed()), cell => cell.GetString() == student.StudentNumber);
+        var newExport = Assert.IsType<AcceptedAtActionResult>(await exams.StartSignInExport(examPlan.Id,
+            new ExamSignInExportRequest(Keyword: "CS101"), CancellationToken.None));
+        var newJobId = (Guid)newExport.Value!.GetType().GetProperty("jobId")!.GetValue(newExport.Value)!;
+        await exportProcessor.ProcessAsync(newJobId, CancellationToken.None);
+        var newJob = await db.ExamSignInExportJobs.AsNoTracking().SingleAsync(x => x.Id == newJobId);
+        Assert.Equal(ExamSignInExportJobStatus.Succeeded, newJob.Status);
+        using var newWorkbook = new XLWorkbook(new MemoryStream(newJob.FileBytes!));
+        Assert.DoesNotContain(newWorkbook.Worksheets.SelectMany(sheet => sheet.CellsUsed()), cell => cell.GetString() == student.StudentNumber);
     }
 
     private static List<object> ReadItems(ActionResult result)

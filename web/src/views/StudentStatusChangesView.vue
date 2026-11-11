@@ -51,6 +51,11 @@ const impactError = ref(false)
 const acknowledgeDraftArchive = ref(false)
 const archiveDialog = ref(false)
 const archivedGrades = ref<any[]>([])
+const experimentEffectsDialog = ref(false)
+const experimentEffects = ref<any[]>([])
+const experimentFollowUps = ref<any[]>([])
+const experimentChange = ref<any | null>(null)
+const canCancelExperiment = computed(() => (auth.user?.roles ?? []).some(role => ['CollegeAdmin', 'AcademicAdmin', 'SuperAdmin'].includes(role)))
 const reviewForm = reactive({ comment: '' })
 const page = ref(1)
 const total = ref(0)
@@ -344,6 +349,32 @@ async function showArchivedGrades(change: any) {
     archiveDialog.value = true
   } catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
+async function showExperimentEffects(change: any) {
+  try {
+    const [effectResponse, followUpResponse] = await Promise.all([
+      http.get(`/student-status-changes/${change.id}/experiment-effects`),
+      http.get(`/student-status-changes/${change.id}/experiment-follow-up`),
+    ])
+    experimentEffects.value = effectResponse.data
+    experimentFollowUps.value = followUpResponse.data
+    experimentChange.value = change
+    experimentEffectsDialog.value = true
+  } catch (error) { ElMessage.error(apiErrorMessage(error)) }
+}
+async function cancelFollowUpExperiment(booking: any) {
+  try {
+    const result = await ElMessageBox.prompt(t('statusChangeImpact.manualExperimentPrompt'), t('statusChangeImpact.manualExperimentCancel'), {
+      inputType: 'textarea',
+      inputValidator: (value: string) => value.trim().length >= 10 && value.trim().length <= 500 || t('statusChangeImpact.manualExperimentReasonRequired'),
+      confirmButtonText: t('statusChangeImpact.manualExperimentCancel'), cancelButtonText: t('statusChanges.cancel'),
+    })
+    await http.post(`/student-status-changes/${experimentChange.value.id}/experiment-follow-up/${booking.bookingId}/cancel`, { reason: result.value })
+    ElMessage.success(t('statusChangeImpact.manualExperimentCancelled'))
+    await showExperimentEffects(experimentChange.value)
+  } catch (error: any) {
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
+  }
+}
 
 onMounted(async () => {
   if (isStudent.value || canApplyForStudent.value) {
@@ -450,6 +481,7 @@ onMounted(async () => {
           <div class="folio-actions">
             <el-button @click="$router.push({ path: '/approvals', query: { progressType: 'StudentStatusChange', progressId: change.id } })">{{ t('approvalProgress.title') }}</el-button>
             <el-button v-if="change.state === 'Approved' && change.type !== 'DataCorrection'" @click="showArchivedGrades(change)">{{ t('statusChangeImpact.viewArchivedGrades') }}</el-button>
+            <el-button v-if="change.state === 'Approved' && change.type !== 'DataCorrection'" @click="showExperimentEffects(change)">{{ t('statusChangeImpact.viewExperimentEffects') }}</el-button>
             <el-button v-if="isStudent && change.state === 'Submitted'" type="danger" plain @click="cancel(change)">{{ t('statusChanges.cancelApplication') }}</el-button>
             <template v-if="canReview(change)">
               <el-button :icon="Close" type="danger" plain @click="openReview(change, false)">{{ t('statusChanges.reject') }}</el-button><el-button :icon="Stamp" type="primary" @click="openReview(change, true)">{{ t('statusChanges.approve') }}</el-button>
@@ -563,6 +595,7 @@ onMounted(async () => {
         <div v-if="reviewApproved && ['Suspension', 'Withdrawal', 'Enlistment', 'Demotion', 'ClassTransfer', 'MajorTransfer'].includes(selected?.type)" v-loading="impactLoading">
           <h4>{{ t('statusChangeImpact.courseImpact') }}</h4>
           <p>{{ t('statusChangeImpact.courseImpactHint') }}</p>
+          <p>{{ t('statusChangeImpact.experimentBookingHint') }}</p>
           <el-table :data="courseImpact" max-height="260">
             <el-table-column type="expand">
               <template #default="scope">
@@ -577,6 +610,7 @@ onMounted(async () => {
             </el-table-column>
             <el-table-column prop="termName" :label="t('statusChangeImpact.affectedTerm')" />
             <el-table-column prop="taskName" :label="t('statusChangeImpact.course')" />
+            <el-table-column prop="futureExperimentBookings" :label="t('statusChangeImpact.futureExperimentBookings')" width="125" />
             <el-table-column :label="t('statusChangeImpact.disposition')">
               <template #default="scope">{{ t(`statusChangeImpact.impact.${scope.row.disposition}`) }}</template>
             </el-table-column>
@@ -604,6 +638,26 @@ onMounted(async () => {
         <p v-for="item in entry.snapshot.items" :key="item.gradeItemId">{{ item.name }} ({{ item.weight }}%): {{ item.score ?? '—' }}</p>
         <p v-if="entry.snapshot.notes">{{ entry.snapshot.notes }}</p>
       </div>
+    </el-dialog>
+    <el-dialog v-model="experimentEffectsDialog" :title="t('statusChangeImpact.viewExperimentEffects')" width="680px">
+      <el-empty v-if="!experimentEffects.length" :description="t('statusChangeImpact.noExperimentEffects')" />
+      <el-table v-else :data="experimentEffects">
+        <el-table-column prop="taskName" :label="t('statusChangeImpact.course')" />
+        <el-table-column prop="projectName" :label="t('statusChangeImpact.experimentProject')" />
+        <el-table-column prop="sessionDate" :label="t('statusChangeImpact.experimentDate')" />
+        <el-table-column :label="t('statusChangeImpact.experimentCancelledAt')"><template #default="scope">{{ dateText(scope.row.cancelledAt) }}</template></el-table-column>
+        <el-table-column prop="reason" :label="t('statusChangeImpact.manualExperimentReason')" />
+      </el-table>
+      <template v-if="experimentFollowUps.length">
+        <h4>{{ t('statusChangeImpact.experimentFollowUp') }}</h4>
+        <p>{{ t('statusChangeImpact.experimentFollowUpHint') }}</p>
+        <el-table :data="experimentFollowUps">
+          <el-table-column prop="projectName" :label="t('statusChangeImpact.experimentProject')" />
+          <el-table-column prop="sessionDate" :label="t('statusChangeImpact.experimentDate')" />
+          <el-table-column :label="t('statusChangeImpact.experimentPeriods')"><template #default="scope">{{ scope.row.startPeriod }}–{{ scope.row.startPeriod + scope.row.periodCount - 1 }}</template></el-table-column>
+          <el-table-column v-if="canCancelExperiment"><template #default="scope"><el-button link type="danger" @click="cancelFollowUpExperiment(scope.row)">{{ t('statusChangeImpact.manualExperimentCancel') }}</el-button></template></el-table-column>
+        </el-table>
+      </template>
     </el-dialog>
   </div>
 </template>

@@ -825,8 +825,8 @@ public sealed class CourseSelectionsController(
                     .ToListAsync(cancellationToken);
                 if (students.Count != studentIds.Length)
                     return ValidationProblem("存在无效的学生档案。");
-                if (await db.StudentStatusChangeCourseEffects.AnyAsync(x =>
-                        studentIds.Contains(x.StudentId) && x.TeachingTaskId == task.Id, cancellationToken))
+                if (await TeachingTaskRosterQuery.BlockedStudentIdsForTask(db, task.Id)
+                        .AnyAsync(studentId => studentIds.Contains(studentId), cancellationToken))
                     return ConflictProblem("部分学生已因学籍异动退出该教学班，不能重新选入。");
                 var inactive = students.FirstOrDefault(x => x.Status != StudentStatus.Active);
                 if (inactive is not null)
@@ -1032,8 +1032,8 @@ public sealed class CourseSelectionsController(
                     return ValidationProblem("存在无效的学生档案。");
                 if (students.Any(x => x.Status != StudentStatus.Active))
                     return ConflictProblem("只有在籍学生可以办理强制选课。");
-                if (await db.StudentStatusChangeCourseEffects.AnyAsync(x =>
-                        studentIds.Contains(x.StudentId) && x.TeachingTaskId == task.Id, cancellationToken))
+                if (await TeachingTaskRosterQuery.BlockedStudentIdsForTask(db, task.Id)
+                        .AnyAsync(studentId => studentIds.Contains(studentId), cancellationToken))
                     return ConflictProblem("部分学生已因学籍异动退出该教学班，不能重新选入。");
 
                 var existingEnrollments = await db.CourseEnrollments
@@ -1426,8 +1426,8 @@ public sealed class CourseSelectionsController(
                 if (offering is null) return NotFound();
                 var round = offering.CourseSelectionRound!;
                 var task = offering.TeachingTask!;
-                if (await db.StudentStatusChangeCourseEffects.AnyAsync(x =>
-                        x.StudentId == student.Id && x.TeachingTaskId == task.Id, cancellationToken))
+                if (await TeachingTaskRosterQuery.BlockedStudentIdsForTask(db, task.Id)
+                        .ContainsAsync(student.Id, cancellationToken))
                     return ConflictProblem("该教学班已因学籍异动退出，请选择其他教学班。");
                 var now = DateTime.UtcNow;
                 if (!CourseSelectionRules.IsSelectionOpen(round, now))
@@ -1801,6 +1801,7 @@ public sealed class CourseSelectionsController(
         if (academicTermId.HasValue)
             source = source.Where(x => x.AcademicTermId == academicTermId);
 
+        var interruptedPairs = TeachingTaskRosterQuery.InterruptedPairs(db);
         return Ok(await source
             .OrderByDescending(x => x.AcademicTerm!.StartDate)
             .ThenBy(x => x.Course!.Code)
@@ -1818,6 +1819,7 @@ public sealed class CourseSelectionsController(
                 StudentCount = db.Students.Count(student =>
                     student.Status == StudentStatus.Active &&
                     !db.StudentStatusChangeCourseEffects.Any(effect => effect.StudentId == student.Id && effect.TeachingTaskId == x.Id) &&
+                    !interruptedPairs.Any(pair => pair.StudentId == student.Id && pair.TeachingTaskId == x.Id) &&
                     (x.Classes.Any(assignment =>
                          assignment.AdministrativeClassId ==
                          student.AdministrativeClassId) ||
@@ -2154,8 +2156,8 @@ public sealed class CourseSelectionsController(
         var task = offering.TeachingTask!;
         if (student.Status != StudentStatus.Active)
             return new(false, "只有在籍学生可以选课或候补。");
-        if (await db.StudentStatusChangeCourseEffects.AnyAsync(x =>
-                x.StudentId == student.Id && x.TeachingTaskId == task.Id, cancellationToken))
+        if (await TeachingTaskRosterQuery.BlockedStudentIdsForTask(db, task.Id)
+                .ContainsAsync(student.Id, cancellationToken))
             return new(false, "该教学班已因学籍异动退出，请选择其他教学班。");
         if (task.Status != TeachingTaskStatus.Published)
             return new(false, "该教学班当前不可选。");

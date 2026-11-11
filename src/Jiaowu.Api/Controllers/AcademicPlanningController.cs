@@ -4,6 +4,7 @@ using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Graduation;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Teaching;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -472,20 +473,12 @@ public sealed class AcademicPlanningController(
             .GroupBy(x => x.CourseId)
             .Sum(group => group.Max(x => x.Credits));
 
+        var rosterTaskIds = TeachingTaskRosterQuery.TaskIdsForStudent(db, student.Id);
         var inProgressCourseIds = await db.TeachingTasks.AsNoTracking()
             .Where(task =>
                 task.Status == TeachingTaskStatus.Published &&
                 task.AcademicTerm!.IsCurrent &&
-                student.Status == StudentStatus.Active &&
-                !db.StudentStatusChangeCourseEffects.Any(effect => effect.StudentId == student.Id && effect.TeachingTaskId == task.Id) &&
-                (task.Classes.Any(item =>
-                     item.AdministrativeClassId ==
-                     student.AdministrativeClassId) ||
-                 db.CourseEnrollments.Any(enrollment =>
-                     enrollment.StudentId == student.Id &&
-                     enrollment.Status == CourseEnrollmentStatus.Enrolled &&
-                     enrollment.CourseSelectionOffering!.TeachingTaskId ==
-                     task.Id)))
+                rosterTaskIds.Contains(task.Id))
             .Select(x => x.CourseId)
             .Distinct()
             .ToListAsync(cancellationToken);
