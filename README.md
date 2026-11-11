@@ -12,7 +12,7 @@
   <a href="LICENSE"><img alt="License: GPL v3" src="https://img.shields.io/badge/License-GPL%20v3-blue.svg"></a>
 </p>
 
-> 生产路径采用 ASP.NET Core + Vue 3；`web-react` 是并行迁移中的验证项目，尚未替代 `web`。详见 [前端迁移说明](#项目结构)。
+> 系统前端采用 Vue 3，生产入口为 `web`。
 
 ## 快速导航
 
@@ -79,7 +79,6 @@
 ├─ src/                 ASP.NET Core API、领域服务与插件抽象
 ├─ tests/               后端自动化测试
 ├─ web/                 当前生产前端（Vue 3）
-├─ web-react/           React 并行迁移与验证，不作为当前生产入口
 ├─ packages/CaptchaKit/ CAPTCHA 子模块
 ├─ Academic-Affairs-System.wiki/ 独立 Wiki 子模块（使用、部署与开发手册）
 ├─ deploy/              systemd 等部署资源
