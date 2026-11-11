@@ -16,10 +16,12 @@ COPY global.json ./
 COPY versions.props ./
 COPY .env.example ./
 COPY src/Jiaowu.Api/Jiaowu.Api.csproj ./src/Jiaowu.Api/
+COPY src/Jiaowu.Plugin.Abstractions/Jiaowu.Plugin.Abstractions.csproj ./src/Jiaowu.Plugin.Abstractions/
 COPY packages/CaptchaKit/src/CaptchaKit.Core/CaptchaKit.Core.csproj ./packages/CaptchaKit/src/CaptchaKit.Core/
 COPY packages/CaptchaKit/src/CaptchaKit.AspNetCore/CaptchaKit.AspNetCore.csproj ./packages/CaptchaKit/src/CaptchaKit.AspNetCore/
 RUN dotnet restore ./src/Jiaowu.Api/Jiaowu.Api.csproj --arch "$TARGETARCH"
 COPY src/Jiaowu.Api/ ./src/Jiaowu.Api/
+COPY src/Jiaowu.Plugin.Abstractions/ ./src/Jiaowu.Plugin.Abstractions/
 COPY packages/CaptchaKit/ ./packages/CaptchaKit/
 COPY --from=frontend /source/src/Jiaowu.Api/wwwroot/ ./src/Jiaowu.Api/wwwroot/
 RUN dotnet publish ./src/Jiaowu.Api/Jiaowu.Api.csproj \
