@@ -4,7 +4,7 @@
 
 ## 创建插件
 
-插件项目面向 `net10.0`，引用 `src/Jiaowu.Plugin.Abstractions`。可以从 `samples/Jiaowu.SamplePlugin` 复制起步。入口类型必须实现 `IJiaowuPluginModule`：
+插件项目面向 `net11.0`，引用 `src/Jiaowu.Plugin.Abstractions`。可以从 `samples/Jiaowu.SamplePlugin` 复制起步。入口类型必须实现 `IJiaowuPluginModule`：
 
 ```csharp
 public sealed class MyPluginModule : IJiaowuPluginModule
