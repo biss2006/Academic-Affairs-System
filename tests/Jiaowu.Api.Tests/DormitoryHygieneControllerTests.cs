@@ -46,10 +46,14 @@ public sealed class DormitoryHygieneControllerTests
         var controller = new DormitoryHygieneController(fixture.Db, fixture.CollegeScope);
 
         var result = Assert.IsType<OkObjectResult>(await controller.GetRooms(pageSize: 30, ct: CancellationToken.None));
-        var json = JsonSerializer.Serialize(result.Value);
+        using var json = JsonDocument.Parse(JsonSerializer.Serialize(result.Value));
+        var roomNumbers = json.RootElement.GetProperty("Items")
+            .EnumerateArray()
+            .Select(room => room.GetProperty("RoomNumber").GetString())
+            .ToArray();
 
-        Assert.Contains(fixture.Room.RoomNumber, json);
-        Assert.DoesNotContain(fixture.OtherRoom!.RoomNumber, json);
+        Assert.Contains(fixture.Room.RoomNumber, roomNumbers);
+        Assert.DoesNotContain(fixture.OtherRoom!.RoomNumber, roomNumbers);
     }
 
     [Fact]
