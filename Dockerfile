@@ -9,7 +9,7 @@ RUN npm --prefix web ci
 COPY web/ ./web/
 RUN npm --prefix web run build
 
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0-alpine AS build
 ARG TARGETARCH
 WORKDIR /source
 COPY global.json ./
@@ -34,7 +34,7 @@ RUN dotnet publish ./src/Jiaowu.Api/Jiaowu.Api.csproj \
     -p:DebugSymbols=false \
     -p:DebugType=None
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS final
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-alpine AS final
 WORKDIR /app
 ENV ASPNETCORE_ENVIRONMENT=Production \
     ASPNETCORE_HTTP_PORTS=8080 \
