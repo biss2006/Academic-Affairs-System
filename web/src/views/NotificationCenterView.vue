@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { getDisplayLocale } from '../i18n'
-import { useI18n } from 'vue-i18n'
-const { t } = useI18n()
-import { computed, defineAsyncComponent, onMounted, reactive, ref } from 'vue'
+import { getDisplayLocale } from "../i18n";
+import { useI18n } from "vue-i18n";
+const { t } = useI18n();
+import { computed, defineAsyncComponent, onMounted, reactive, ref } from "vue";
 import {
   Bell,
   Check,
@@ -14,137 +14,182 @@ import {
   Search,
   Setting,
   User,
-} from '@element-plus/icons-vue'
-import { useRouter } from 'vue-router'
-import http, { apiErrorMessage } from '../api/http'
-import RichMessageContent from '../components/RichMessageContent.vue'
-import NotificationDeliverySettings from '../components/NotificationDeliverySettings.vue'
-import { useAuthStore } from '../stores/auth'
+} from "@element-plus/icons-vue";
+import { useRouter } from "vue-router";
+import http, { apiErrorMessage } from "../api/http";
+import RichMessageContent from "../components/RichMessageContent.vue";
+import NotificationDeliverySettings from "../components/NotificationDeliverySettings.vue";
+import { useAuthStore } from "../stores/auth";
 
-const router = useRouter()
-const auth = useAuthStore()
+const router = useRouter();
+const auth = useAuthStore();
 const NotificationRichTextEditor = defineAsyncComponent(
-  () => import('../components/NotificationRichTextEditor.vue'))
-const senderRoles = ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Teacher']
-const canSend = computed(() =>
-  auth.user?.roles.some(role => senderRoles.includes(role)) ?? false)
+  () => import("../components/NotificationRichTextEditor.vue"),
+);
+const senderRoles = [
+  "SuperAdmin",
+  "AcademicAdmin",
+  "CollegeAdmin",
+  "Counselor",
+  "Teacher",
+];
+const canSend = computed(
+  () => auth.user?.roles.some((role) => senderRoles.includes(role)) ?? false,
+);
 
-const activeTab = ref<'inbox' | 'compose' | 'sent' | 'settings'>('inbox')
-const notifications = ref<any[]>([])
-const sentMessages = ref<any[]>([])
-const unreadCount = ref(0)
-const loading = ref(false)
-const markingAllRead = ref(false)
-const sending = ref(false)
-const composerLoading = ref(false)
-const recipientLoading = ref(false)
-const page = ref(1)
-const inboxCursors = ref<string[]>([])
-const nextInboxCursor = ref<string>()
-const inboxHasMore = ref(false)
-const sentPage = ref(1)
-const sentCursors = ref<string[]>([])
-const nextSentCursor = ref<string>()
-const sentHasMore = ref(false)
-const recipientPage = ref(1)
-const recipientCursors = ref<string[]>([])
-const nextRecipientCursor = ref<string>()
-const recipientHasMore = ref(false)
-const pageSize = 20
-const recipientPageSize = 30
-const unreadOnly = ref(false)
-const category = ref<string>()
-const keyword = ref('')
-const composer = ref<any>(null)
-const recipientMode = ref<'Scope' | 'Filtered' | 'Selected'>('Scope')
-const recipientItems = ref<any[]>([])
-const recipientTotal = ref(0)
-const selectedRecipients = ref<any[]>([])
-const selectedNotification = ref<any>(null)
+const activeTab = ref<"inbox" | "compose" | "sent" | "settings">("inbox");
+const notifications = ref<any[]>([]);
+const sentMessages = ref<any[]>([]);
+const unreadCount = ref(0);
+const loading = ref(false);
+const markingAllRead = ref(false);
+const sending = ref(false);
+const composerLoading = ref(false);
+const recipientLoading = ref(false);
+const page = ref(1);
+const inboxCursors = ref<string[]>([]);
+const nextInboxCursor = ref<string>();
+const inboxHasMore = ref(false);
+const sentPage = ref(1);
+const sentCursors = ref<string[]>([]);
+const nextSentCursor = ref<string>();
+const sentHasMore = ref(false);
+const recipientPage = ref(1);
+const recipientCursors = ref<string[]>([]);
+const nextRecipientCursor = ref<string>();
+const recipientHasMore = ref(false);
+const pageSize = 20;
+const recipientPageSize = 30;
+const unreadOnly = ref(false);
+const category = ref<string>();
+const keyword = ref("");
+const composer = ref<any>(null);
+const recipientMode = ref<"Scope" | "Filtered" | "Selected">("Scope");
+const recipientItems = ref<any[]>([]);
+const recipientTotal = ref(0);
+const selectedRecipients = ref<any[]>([]);
+const selectedNotification = ref<any>(null);
 
 const messageForm = reactive({
   teachingTaskId: undefined as string | undefined,
-  title: '',
-  content: '',
-})
+  title: "",
+  content: "",
+});
 
 const recipientFilters = reactive({
   collegeId: undefined as string | undefined,
   role: undefined as string | undefined,
   administrativeClassId: undefined as string | undefined,
   teachingTaskId: undefined as string | undefined,
-  keyword: '',
-})
+  keyword: "",
+});
 
-const categories = computed<Record<string, { label: string; className: string }>>(() => ({
-  General: { label: t('notificationBatch.k0'), className: 'general' },
-  Approval: { label: t('notificationBatch.k1'), className: 'approval' },
-  Schedule: { label: t('notificationBatch.k2'), className: 'schedule' },
-  Grade: { label: t('notificationBatch.k3'), className: 'grade' },
-  Attendance: { label: t('notificationBatch.k4'), className: 'attendance' },
-  CourseSelection: { label: t('notificationBatch.k5'), className: 'selection' },
-  Warning: { label: t('notificationBatch.k6'), className: 'warning' },
-}))
+const categories = computed<
+  Record<string, { label: string; className: string }>
+>(() => ({
+  General: {
+    label: t("notificationBatch.generalNotice"),
+    className: "general",
+  },
+  Approval: {
+    label: t("notificationBatch.pendingReview"),
+    className: "approval",
+  },
+  Schedule: {
+    label: t("notificationBatch.courseChanges"),
+    className: "schedule",
+  },
+  Grade: { label: t("notificationBatch.gradeNotice"), className: "grade" },
+  Attendance: {
+    label: t("notificationBatch.attendanceNotice"),
+    className: "attendance",
+  },
+  CourseSelection: {
+    label: t("notificationBatch.courseSelectionNotice"),
+    className: "selection",
+  },
+  Warning: {
+    label: t("notificationBatch.academicWarning"),
+    className: "warning",
+  },
+}));
 
 const selectedTask = computed(() =>
   composer.value?.teachingTasks?.find(
-    (task: any) => task.id === messageForm.teachingTaskId))
-const isAdministratorComposer = computed(() => composer.value?.canFilterRecipients === true)
+    (task: any) => task.id === messageForm.teachingTaskId,
+  ),
+);
+const isAdministratorComposer = computed(
+  () => composer.value?.canFilterRecipients === true,
+);
 const recipientCount = computed(() => {
-  if (composer.value?.audienceType === 'TeachingTask') {
-    return selectedTask.value?.recipientCount ?? 0
+  if (composer.value?.audienceType === "TeachingTask") {
+    return selectedTask.value?.recipientCount ?? 0;
   }
-  if (recipientMode.value === 'Filtered') return recipientTotal.value
-  if (recipientMode.value === 'Selected') return selectedRecipients.value.length
-  return composer.value?.recipientCount ?? 0
-})
+  if (recipientMode.value === "Filtered") return recipientTotal.value;
+  if (recipientMode.value === "Selected")
+    return selectedRecipients.value.length;
+  return composer.value?.recipientCount ?? 0;
+});
 const audienceName = computed(() => {
-  if (composer.value?.audienceType === 'TeachingTask') {
+  if (composer.value?.audienceType === "TeachingTask") {
     return selectedTask.value
       ? `${selectedTask.value.taskNumber} · ${selectedTask.value.courseName}`
-      : t('notificationBatch.k7')
+      : t("notificationBatch.selectATeachingClass");
   }
-  if (recipientMode.value === 'Filtered') return t('notificationBatch.k8')
-  if (recipientMode.value === 'Selected') {
+  if (recipientMode.value === "Filtered")
+    return t("notificationBatch.currentFilteredResults");
+  if (recipientMode.value === "Selected") {
     return selectedRecipients.value.length
-      ? t('notificationBatch.k71', { count: selectedRecipients.value.length })
-      : t('notificationBatch.k9')
+      ? t("notificationBatch.countSelectedRecipients", {
+          count: selectedRecipients.value.length,
+        })
+      : t("notificationBatch.noRecipientsSelected");
   }
-  return composer.value?.audienceName ?? t('notificationBatch.k10')
-})
+  return (
+    composer.value?.audienceName ?? t("notificationBatch.loadingRecipientScope")
+  );
+});
 const visibleClasses = computed(() =>
   (composer.value?.administrativeClasses ?? []).filter(
-    (item: any) => !recipientFilters.collegeId ||
-      item.collegeId === recipientFilters.collegeId))
+    (item: any) =>
+      !recipientFilters.collegeId ||
+      item.collegeId === recipientFilters.collegeId,
+  ),
+);
 const visibleTasks = computed(() =>
   (composer.value?.teachingTasks ?? []).filter(
-    (item: any) => !recipientFilters.collegeId ||
-      item.collegeId === recipientFilters.collegeId))
-const selectedRecipientIds = computed(() =>
-  new Set(selectedRecipients.value.map(item => item.id)))
+    (item: any) =>
+      !recipientFilters.collegeId ||
+      item.collegeId === recipientFilters.collegeId,
+  ),
+);
+const selectedRecipientIds = computed(
+  () => new Set(selectedRecipients.value.map((item) => item.id)),
+);
 const editorTextLength = computed(() => {
-  const holder = document.createElement('div')
-  holder.innerHTML = messageForm.content
-  return (holder.textContent ?? '').replace(/\u00a0/g, ' ').trim().length
-})
+  const holder = document.createElement("div");
+  holder.innerHTML = messageForm.content;
+  return (holder.textContent ?? "").replace(/\u00a0/g, " ").trim().length;
+});
 
 function categoryLabel(value: string) {
-  return categories.value[value]?.label ?? t('notificationBatch.k11')
+  return categories.value[value]?.label ?? t("notificationBatch.systemMessage");
 }
 
 function categoryClass(value: string) {
-  return categories.value[value]?.className ?? 'general'
+  return categories.value[value]?.className ?? "general";
 }
 
 async function load(reset = false) {
   if (reset) {
-    page.value = 1
-    inboxCursors.value = []
-    nextInboxCursor.value = undefined
+    page.value = 1;
+    inboxCursors.value = [];
+    nextInboxCursor.value = undefined;
   }
-  loading.value = true
+  loading.value = true;
   try {
-    const { data } = await http.get('/notifications', {
+    const { data } = await http.get("/notifications", {
       params: {
         cursor: inboxCursors.value.at(-1),
         pageSize,
@@ -152,79 +197,79 @@ async function load(reset = false) {
         category: category.value || undefined,
         keyword: keyword.value.trim() || undefined,
       },
-    })
-    notifications.value = data.items
-    inboxHasMore.value = data.hasMore
-    nextInboxCursor.value = data.nextCursor
-    unreadCount.value = data.unreadCount
+    });
+    notifications.value = data.items;
+    inboxHasMore.value = data.hasMore;
+    nextInboxCursor.value = data.nextCursor;
+    unreadCount.value = data.unreadCount;
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    ElMessage.error(apiErrorMessage(error));
   } finally {
-    loading.value = false
+    loading.value = false;
   }
 }
 
 async function nextInboxPage() {
-  if (!nextInboxCursor.value || loading.value) return
-  inboxCursors.value.push(nextInboxCursor.value)
-  page.value++
-  await load()
+  if (!nextInboxCursor.value || loading.value) return;
+  inboxCursors.value.push(nextInboxCursor.value);
+  page.value++;
+  await load();
 }
 
 async function previousInboxPage() {
-  if (!inboxCursors.value.length || loading.value) return
-  inboxCursors.value.pop()
-  page.value--
-  await load()
+  if (!inboxCursors.value.length || loading.value) return;
+  inboxCursors.value.pop();
+  page.value--;
+  await load();
 }
 
 async function loadSent(reset = false) {
   if (reset) {
-    sentPage.value = 1
-    sentCursors.value = []
-    nextSentCursor.value = undefined
+    sentPage.value = 1;
+    sentCursors.value = [];
+    nextSentCursor.value = undefined;
   }
-  loading.value = true
+  loading.value = true;
   try {
-    const { data } = await http.get('/notifications/sent', {
+    const { data } = await http.get("/notifications/sent", {
       params: { cursor: sentCursors.value.at(-1), pageSize },
-    })
-    sentMessages.value = data.items
-    sentHasMore.value = data.hasMore
-    nextSentCursor.value = data.nextCursor
+    });
+    sentMessages.value = data.items;
+    sentHasMore.value = data.hasMore;
+    nextSentCursor.value = data.nextCursor;
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    ElMessage.error(apiErrorMessage(error));
   } finally {
-    loading.value = false
+    loading.value = false;
   }
 }
 
 async function nextSentPage() {
-  if (!nextSentCursor.value || loading.value) return
-  sentCursors.value.push(nextSentCursor.value)
-  sentPage.value++
-  await loadSent()
+  if (!nextSentCursor.value || loading.value) return;
+  sentCursors.value.push(nextSentCursor.value);
+  sentPage.value++;
+  await loadSent();
 }
 
 async function previousSentPage() {
-  if (!sentCursors.value.length || loading.value) return
-  sentCursors.value.pop()
-  sentPage.value--
-  await loadSent()
+  if (!sentCursors.value.length || loading.value) return;
+  sentCursors.value.pop();
+  sentPage.value--;
+  await loadSent();
 }
 
 async function loadComposer() {
-  if (!canSend.value || composer.value) return
-  composerLoading.value = true
+  if (!canSend.value || composer.value) return;
+  composerLoading.value = true;
   try {
-    composer.value = (await http.get('/notifications/composer')).data
+    composer.value = (await http.get("/notifications/composer")).data;
     if (composer.value?.canFilterRecipients) {
-      await loadRecipients(true)
+      await loadRecipients(true);
     }
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    ElMessage.error(apiErrorMessage(error));
   } finally {
-    composerLoading.value = false
+    composerLoading.value = false;
   }
 }
 
@@ -237,202 +282,231 @@ function recipientParams() {
     keyword: recipientFilters.keyword.trim() || undefined,
     cursor: recipientCursors.value.at(-1),
     pageSize: recipientPageSize,
-  }
+  };
 }
 
 async function loadRecipients(reset = false) {
-  if (!isAdministratorComposer.value) return
+  if (!isAdministratorComposer.value) return;
   if (reset) {
-    recipientPage.value = 1
-    recipientCursors.value = []
-    nextRecipientCursor.value = undefined
+    recipientPage.value = 1;
+    recipientCursors.value = [];
+    nextRecipientCursor.value = undefined;
   }
-  recipientLoading.value = true
+  recipientLoading.value = true;
   try {
-    const { data } = await http.get('/notifications/recipients', {
+    const { data } = await http.get("/notifications/recipients", {
       params: recipientParams(),
-    })
-    recipientItems.value = data.items
-    recipientTotal.value = data.total
-    recipientHasMore.value = data.hasMore
-    nextRecipientCursor.value = data.nextCursor
+    });
+    recipientItems.value = data.items;
+    recipientTotal.value = data.total;
+    recipientHasMore.value = data.hasMore;
+    nextRecipientCursor.value = data.nextCursor;
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    ElMessage.error(apiErrorMessage(error));
   } finally {
-    recipientLoading.value = false
+    recipientLoading.value = false;
   }
 }
 
 async function nextRecipientPage() {
-  if (!nextRecipientCursor.value || recipientLoading.value) return
-  recipientCursors.value.push(nextRecipientCursor.value)
-  recipientPage.value++
-  await loadRecipients()
+  if (!nextRecipientCursor.value || recipientLoading.value) return;
+  recipientCursors.value.push(nextRecipientCursor.value);
+  recipientPage.value++;
+  await loadRecipients();
 }
 
 async function previousRecipientPage() {
-  if (!recipientCursors.value.length || recipientLoading.value) return
-  recipientCursors.value.pop()
-  recipientPage.value--
-  await loadRecipients()
+  if (!recipientCursors.value.length || recipientLoading.value) return;
+  recipientCursors.value.pop();
+  recipientPage.value--;
+  await loadRecipients();
 }
 
-async function changeRecipientMode(value: 'Scope' | 'Filtered' | 'Selected') {
-  recipientMode.value = value
-  if (value !== 'Scope') await loadRecipients(true)
+async function changeRecipientMode(value: "Scope" | "Filtered" | "Selected") {
+  recipientMode.value = value;
+  if (value !== "Scope") await loadRecipients(true);
 }
 
 function onCollegeChange() {
-  recipientFilters.administrativeClassId = undefined
-  recipientFilters.teachingTaskId = undefined
-  loadRecipients(true)
+  recipientFilters.administrativeClassId = undefined;
+  recipientFilters.teachingTaskId = undefined;
+  loadRecipients(true);
 }
 
 function isRecipientSelected(recipient: any) {
-  return selectedRecipientIds.value.has(recipient.id)
+  return selectedRecipientIds.value.has(recipient.id);
 }
 
 function toggleRecipient(recipient: any) {
   if (isRecipientSelected(recipient)) {
     selectedRecipients.value = selectedRecipients.value.filter(
-      item => item.id !== recipient.id)
-    return
+      (item) => item.id !== recipient.id,
+    );
+    return;
   }
-  const maximum = composer.value?.maximumSelectedRecipients ?? 500
+  const maximum = composer.value?.maximumSelectedRecipients ?? 500;
   if (selectedRecipients.value.length >= maximum) {
-    ElMessage.warning(t('notificationBatch.k72', { count: maximum }))
-    return
+    ElMessage.warning(
+      t("notificationBatch.atMostCountRecipientsCanBeSelectedPerMessage", {
+        count: maximum,
+      }),
+    );
+    return;
   }
-  selectedRecipients.value = [...selectedRecipients.value, recipient]
+  selectedRecipients.value = [...selectedRecipients.value, recipient];
 }
 
 function removeSelectedRecipient(recipientId: string) {
   selectedRecipients.value = selectedRecipients.value.filter(
-    item => item.id !== recipientId)
+    (item) => item.id !== recipientId,
+  );
 }
 
-async function changeTab(tab: 'inbox' | 'compose' | 'sent' | 'settings') {
-  activeTab.value = tab
-  if (tab === 'compose') await loadComposer()
-  if (tab === 'sent') await loadSent(true)
+async function changeTab(tab: "inbox" | "compose" | "sent" | "settings") {
+  activeTab.value = tab;
+  if (tab === "compose") await loadComposer();
+  if (tab === "sent") await loadSent(true);
 }
 
 async function markRead(notification: any) {
-  if (notification.isRead) return
+  if (notification.isRead) return;
   try {
-    await http.post(`/notifications/${notification.id}/read`)
-    notification.isRead = true
-    unreadCount.value = Math.max(0, unreadCount.value - 1)
+    await http.post(`/notifications/${notification.id}/read`);
+    notification.isRead = true;
+    unreadCount.value = Math.max(0, unreadCount.value - 1);
   } catch {
     // Keep navigation available even when the read receipt cannot be saved.
   }
 }
 
 async function openNotification(notification: any) {
-  await markRead(notification)
+  await markRead(notification);
   if (notification.linkUrl) {
-    await router.push(notification.linkUrl)
-    return
+    await router.push(notification.linkUrl);
+    return;
   }
-  selectedNotification.value = notification
+  selectedNotification.value = notification;
 }
 
 async function markAllRead() {
-  if (markingAllRead.value) return
-  markingAllRead.value = true
+  if (markingAllRead.value) return;
+  markingAllRead.value = true;
   try {
-    await http.post('/notifications/read-all')
-    notifications.value.forEach(notification => {
-      notification.isRead = true
-    })
-    unreadCount.value = 0
-    ElMessage.success(t('notificationBatch.k12'))
+    await http.post("/notifications/read-all");
+    notifications.value.forEach((notification) => {
+      notification.isRead = true;
+    });
+    unreadCount.value = 0;
+    ElMessage.success(t("notificationBatch.allMessagesMarkedAsRead"));
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    ElMessage.error(apiErrorMessage(error));
   } finally {
-    markingAllRead.value = false
+    markingAllRead.value = false;
   }
 }
 
 async function sendMessage() {
   if (!messageForm.title.trim()) {
-    ElMessage.warning(t('notificationBatch.k13'))
-    return
+    ElMessage.warning(t("notificationBatch.enterAMessageTitle"));
+    return;
   }
   if (!editorTextLength.value) {
-    ElMessage.warning(t('notificationBatch.k14'))
-    return
+    ElMessage.warning(t("notificationBatch.enterTheMessageContent"));
+    return;
   }
-  if (composer.value?.audienceType === 'TeachingTask' &&
-      !messageForm.teachingTaskId) {
-    ElMessage.warning(t('notificationBatch.k15'))
-    return
+  if (
+    composer.value?.audienceType === "TeachingTask" &&
+    !messageForm.teachingTaskId
+  ) {
+    ElMessage.warning(
+      t("notificationBatch.selectATeachingClassToReceiveTheMessage"),
+    );
+    return;
   }
   if (!recipientCount.value) {
-    ElMessage.warning(t('notificationBatch.k16'))
-    return
+    ElMessage.warning(
+      t("notificationBatch.noAccountsInThisScopeCanReceiveMessages"),
+    );
+    return;
   }
 
   try {
     await ElMessageBox.confirm(
-      t('notificationBatch.k73', { audience: audienceName.value, count: recipientCount.value }),
-      t('notificationBatch.k17'),
+      t(
+        "notificationBatch.thisMessageWillBeSentToCountAccountsInAudienceAndCannotBeRecalled",
+        { audience: audienceName.value, count: recipientCount.value },
+      ),
+      t("notificationBatch.confirmSending"),
       {
-        type: 'warning',
-        confirmButtonText: t('notificationBatch.k18'),
-        cancelButtonText: t('notificationBatch.k19'),
+        type: "warning",
+        confirmButtonText: t("notificationBatch.confirmSend"),
+        cancelButtonText: t("notificationBatch.continueEditing"),
       },
-    )
-    sending.value = true
-    const { data } = await http.post('/notifications/send', {
+    );
+    sending.value = true;
+    const { data } = await http.post("/notifications/send", {
       title: messageForm.title,
       content: messageForm.content,
       teachingTaskId: messageForm.teachingTaskId || null,
       recipientMode: isAdministratorComposer.value
         ? recipientMode.value
-        : 'Scope',
-      recipientFilter: recipientMode.value === 'Filtered'
-        ? {
-            collegeId: recipientFilters.collegeId || null,
-            role: recipientFilters.role || null,
-            administrativeClassId:
-              recipientFilters.administrativeClassId || null,
-            teachingTaskId: recipientFilters.teachingTaskId || null,
-            keyword: recipientFilters.keyword.trim() || null,
-          }
-        : null,
-      recipientUserIds: recipientMode.value === 'Selected'
-        ? selectedRecipients.value.map(item => item.id)
-        : [],
-    })
-    ElMessage.success(t('notificationBatch.k74', { count: data.recipientCount }))
-    messageForm.title = ''
-    messageForm.content = ''
-    selectedRecipients.value = []
-    await changeTab('sent')
+        : "Scope",
+      recipientFilter:
+        recipientMode.value === "Filtered"
+          ? {
+              collegeId: recipientFilters.collegeId || null,
+              role: recipientFilters.role || null,
+              administrativeClassId:
+                recipientFilters.administrativeClassId || null,
+              teachingTaskId: recipientFilters.teachingTaskId || null,
+              keyword: recipientFilters.keyword.trim() || null,
+            }
+          : null,
+      recipientUserIds:
+        recipientMode.value === "Selected"
+          ? selectedRecipients.value.map((item) => item.id)
+          : [],
+    });
+    ElMessage.success(
+      t("notificationBatch.sentToCountAccounts", {
+        count: data.recipientCount,
+      }),
+    );
+    messageForm.title = "";
+    messageForm.content = "";
+    selectedRecipients.value = [];
+    await changeTab("sent");
   } catch (error: any) {
-    if (error !== 'cancel' && error !== 'close') {
-      ElMessage.error(apiErrorMessage(error))
+    if (error !== "cancel" && error !== "close") {
+      ElMessage.error(apiErrorMessage(error));
     }
   } finally {
-    sending.value = false
+    sending.value = false;
   }
 }
 
-onMounted(() => load())
+onMounted(() => load());
 </script>
 
 <template>
   <div class="page-stack message-center">
     <section class="page-intro message-intro">
       <div>
-        <span class="section-kicker">{{ t('notificationBatch.k20') }}</span>
-        <h2>{{ t('notificationBatch.k20') }}</h2>
-        <p>{{ t('notificationBatch.k21') }}</p>
+        <span class="section-kicker">{{
+          t("notificationBatch.messageCenter")
+        }}</span>
+        <h2>{{ t("notificationBatch.messageCenter") }}</h2>
+        <p>
+          {{
+            t(
+              "notificationBatch.viewSystemNoticesReviewTasksCourseChangesAndGradeMessagesInOnePlace",
+            )
+          }}
+        </p>
       </div>
       <div class="intro-actions">
         <div class="unread-summary" :class="{ quiet: !unreadCount }">
-          <span>{{ t('notificationBatch.k22') }}</span>
+          <span>{{ t("notificationBatch.unreadMessages") }}</span>
           <b>{{ unreadCount }}</b>
         </div>
         <el-button
@@ -441,31 +515,42 @@ onMounted(() => load())
           :icon="EditPen"
           @click="changeTab('compose')"
         >
-          {{ t('notificationBatch.k23') }}
+          {{ t("notificationBatch.compose") }}
         </el-button>
         <el-button
           :icon="Check"
           :loading="markingAllRead"
           :disabled="!unreadCount"
-          :title="unreadCount ? t('notificationBatch.k24') : t('notificationBatch.k25')"
+          :title="
+            unreadCount
+              ? t('notificationBatch.markAllUnreadMessagesAsRead')
+              : t('notificationBatch.noUnreadMessages')
+          "
           @click="markAllRead"
         >
-          {{ t('notificationBatch.k26') }}
+          {{ t("notificationBatch.markAllAsRead") }}
         </el-button>
-        <el-button v-if="activeTab !== 'settings'" :icon="Refresh" @click="activeTab === 'sent' ? loadSent() : load()">
-          {{ t('notificationBatch.k27') }}
+        <el-button
+          v-if="activeTab !== 'settings'"
+          :icon="Refresh"
+          @click="activeTab === 'sent' ? loadSent() : load()"
+        >
+          {{ t("notificationBatch.refresh") }}
         </el-button>
       </div>
     </section>
 
-    <section class="center-switcher" :aria-label="t('notificationBatch.k28')">
+    <section
+      class="center-switcher"
+      :aria-label="t('notificationBatch.messageCenterNavigation')"
+    >
       <button
         type="button"
         :class="{ active: activeTab === 'inbox' }"
         @click="changeTab('inbox')"
       >
         <el-icon><Bell /></el-icon>
-        {{ t('notificationBatch.k29') }}
+        {{ t("notificationBatch.inbox") }}
         <span v-if="unreadCount">{{ unreadCount }}</span>
       </button>
       <button
@@ -475,7 +560,7 @@ onMounted(() => load())
         @click="changeTab('compose')"
       >
         <el-icon><Promotion /></el-icon>
-        {{ t('notificationBatch.k23') }}
+        {{ t("notificationBatch.compose") }}
       </button>
       <button
         v-if="canSend"
@@ -484,7 +569,7 @@ onMounted(() => load())
         @click="changeTab('sent')"
       >
         <el-icon><Message /></el-icon>
-        {{ t('notificationBatch.k30') }}
+        {{ t("notificationBatch.sent") }}
       </button>
       <button
         type="button"
@@ -492,7 +577,7 @@ onMounted(() => load())
         @click="changeTab('settings')"
       >
         <el-icon><Setting /></el-icon>
-        {{ t('notificationBatch.k31') }}
+        {{ t("notificationBatch.notificationSettings") }}
       </button>
     </section>
 
@@ -515,11 +600,13 @@ onMounted(() => load())
           v-model="keyword"
           clearable
           :prefix-icon="Search"
-          :placeholder="t('notificationBatch.k32')"
+          :placeholder="t('notificationBatch.searchTitleOrContent')"
           @keyup.enter="load(true)"
           @clear="load(true)"
         />
-        <el-checkbox v-model="unreadOnly" @change="load(true)">{{ t('notificationBatch.k33') }}</el-checkbox>
+        <el-checkbox v-model="unreadOnly" @change="load(true)">{{
+          t("notificationBatch.unreadOnly")
+        }}</el-checkbox>
       </section>
 
       <section v-loading="loading" class="message-list">
@@ -540,11 +627,21 @@ onMounted(() => load())
           <div class="message-main">
             <header>
               <div class="message-labels">
-                <span class="category-label">{{ categoryLabel(notification.category) }}</span>
-                <span v-if="notification.isManual" class="manual-label">{{ t('notificationBatch.k34') }}</span>
-                <span v-if="!notification.isRead" class="unread-label">{{ t('notificationBatch.k35') }}</span>
+                <span class="category-label">{{
+                  categoryLabel(notification.category)
+                }}</span>
+                <span v-if="notification.isManual" class="manual-label">{{
+                  t("notificationBatch.manuallySent")
+                }}</span>
+                <span v-if="!notification.isRead" class="unread-label">{{
+                  t("notificationBatch.unread")
+                }}</span>
               </div>
-              <time>{{ new Date(notification.createdAt).toLocaleString(getDisplayLocale()) }}</time>
+              <time>{{
+                new Date(notification.createdAt).toLocaleString(
+                  getDisplayLocale(),
+                )
+              }}</time>
             </header>
             <h3>{{ notification.title }}</h3>
             <div class="message-preview">
@@ -554,27 +651,48 @@ onMounted(() => load())
               />
             </div>
             <footer>
-              <span>{{ t('notificationBatch.k75', { name: notification.senderName }) }}</span>
+              <span>{{
+                t("notificationBatch.fromName", {
+                  name: notification.senderName,
+                })
+              }}</span>
               <span v-if="notification.audienceName">
-                {{ t('notificationBatch.k76', { audience: notification.audienceName }) }}
+                {{
+                  t("notificationBatch.audienceAudience", {
+                    audience: notification.audienceName,
+                  })
+                }}
               </span>
-              <span v-if="notification.linkUrl" class="open-link">{{ t('notificationBatch.k36') }}</span>
+              <span v-if="notification.linkUrl" class="open-link">{{
+                t("notificationBatch.viewDetails")
+              }}</span>
             </footer>
           </div>
         </article>
         <el-empty
           v-if="!loading && !notifications.length"
-          :description="unreadOnly ? t('notificationBatch.k37') : t('notificationBatch.k38')"
+          :description="
+            unreadOnly
+              ? t('notificationBatch.noUnreadMessagesMatchTheFilters')
+              : t('notificationBatch.noMessagesMatchTheFilters')
+          "
         />
       </section>
 
       <div v-if="inboxCursors.length || inboxHasMore" class="message-pager">
-        <el-button :disabled="!inboxCursors.length || loading" @click="previousInboxPage">
-          {{ t('notificationBatch.k39') }}
+        <el-button
+          :disabled="!inboxCursors.length || loading"
+          @click="previousInboxPage"
+        >
+          {{ t("notificationBatch.previousBatch") }}
         </el-button>
-        <span>{{ t('notificationBatch.k77', { page: page }) }}</span>
-        <el-button type="primary" :disabled="!inboxHasMore || loading" @click="nextInboxPage">
-          {{ t('notificationBatch.k40') }}
+        <span>{{ t("notificationBatch.batchPage", { page: page }) }}</span>
+        <el-button
+          type="primary"
+          :disabled="!inboxHasMore || loading"
+          @click="nextInboxPage"
+        >
+          {{ t("notificationBatch.nextBatch") }}
         </el-button>
       </div>
     </template>
@@ -586,14 +704,22 @@ onMounted(() => load())
     >
       <header class="compose-overview">
         <div>
-          <span class="panel-kicker">{{ t('notificationBatch.k41') }}</span>
-          <h3>{{ t('notificationBatch.k42') }}</h3>
-          <p>{{ t('notificationBatch.k43') }}</p>
+          <span class="panel-kicker">{{
+            t("notificationBatch.recipientScope")
+          }}</span>
+          <h3>{{ t("notificationBatch.composeAndSendAMessage") }}</h3>
+          <p>
+            {{
+              t(
+                "notificationBatch.recipientsAreLimitedByYourDataPermissionsMessagesCannotBeRecalledAfterSending",
+              )
+            }}
+          </p>
         </div>
         <div class="delivery-summary">
           <span>{{ audienceName }}</span>
           <b>{{ recipientCount }}</b>
-          <small>{{ t('notificationBatch.k44') }}</small>
+          <small>{{ t("notificationBatch.recipientAccounts") }}</small>
         </div>
       </header>
 
@@ -604,7 +730,7 @@ onMounted(() => load())
               <el-icon><User /></el-icon>
               <span>01</span>
             </div>
-            <h3>{{ t('notificationBatch.k45') }}</h3>
+            <h3>{{ t("notificationBatch.selectRecipients") }}</h3>
           </div>
 
           <template v-if="isAdministratorComposer">
@@ -612,9 +738,18 @@ onMounted(() => load())
               :model-value="recipientMode"
               class="recipient-mode"
               :options="[
-                { label: t('notificationBatch.k46'), value: 'Scope' },
-                { label: t('notificationBatch.k47'), value: 'Filtered' },
-                { label: t('notificationBatch.k48'), value: 'Selected' },
+                {
+                  label: t('notificationBatch.allInPermittedScope'),
+                  value: 'Scope',
+                },
+                {
+                  label: t('notificationBatch.filterRecipients'),
+                  value: 'Filtered',
+                },
+                {
+                  label: t('notificationBatch.selectIndividuals'),
+                  value: 'Selected',
+                },
               ]"
               @change="changeRecipientMode"
             />
@@ -622,8 +757,14 @@ onMounted(() => load())
             <div v-if="recipientMode !== 'Scope'" class="recipient-filter">
               <div class="filter-heading">
                 <el-icon><Filter /></el-icon>
-                <span>{{ t('notificationBatch.k49') }}</span>
-                <small>{{ t('notificationBatch.k78', { count: recipientTotal }) }}</small>
+                <span>{{
+                  t("notificationBatch.filterCandidateAccounts")
+                }}</span>
+                <small>{{
+                  t("notificationBatch.countMatchingAccounts", {
+                    count: recipientTotal,
+                  })
+                }}</small>
               </div>
               <div class="filter-grid">
                 <el-select
@@ -644,7 +785,7 @@ onMounted(() => load())
                 <el-select
                   v-model="recipientFilters.role"
                   clearable
-                  :placeholder="t('notificationBatch.k50')"
+                  :placeholder="t('notificationBatch.allRoles')"
                   @change="loadRecipients(true)"
                 >
                   <el-option
@@ -665,14 +806,19 @@ onMounted(() => load())
                     v-for="item in visibleClasses"
                     :key="item.id"
                     :value="item.id"
-                    :label="t('notificationBatch.k79', { year: item.grade, name: item.name })"
+                    :label="
+                      t('notificationBatch.enrolledYearName', {
+                        year: item.grade,
+                        name: item.name,
+                      })
+                    "
                   />
                 </el-select>
                 <el-select
                   v-model="recipientFilters.teachingTaskId"
                   clearable
                   filterable
-                  :placeholder="t('notificationBatch.k51')"
+                  :placeholder="t('notificationBatch.allTeachingClasses')"
                   @change="loadRecipients(true)"
                 >
                   <el-option
@@ -686,12 +832,16 @@ onMounted(() => load())
                   v-model="recipientFilters.keyword"
                   clearable
                   :prefix-icon="Search"
-                  :placeholder="t('notificationBatch.k52')"
+                  :placeholder="
+                    t(
+                      'notificationBatch.nameStudentNumberEmployeeNumberOrAccount',
+                    )
+                  "
                   @keyup.enter="loadRecipients(true)"
                   @clear="loadRecipients(true)"
                 />
                 <el-button :icon="Search" @click="loadRecipients(true)">
-                  {{ t('notificationBatch.k53') }}
+                  {{ t("notificationBatch.search") }}
                 </el-button>
               </div>
             </div>
@@ -699,15 +849,15 @@ onMounted(() => load())
             <div v-if="recipientMode === 'Scope'" class="scope-notice">
               <strong>{{ composer.audienceName }}</strong>
               <span>
-                {{ t('notificationBatch.k54') }}
+                {{
+                  t(
+                    "notificationBatch.thisIncludesEveryEnabledAccountInYourPermittedScopeUseFiltersOrSelectIndividualsToNarrowTheAudience",
+                  )
+                }}
               </span>
             </div>
 
-            <div
-              v-else
-              v-loading="recipientLoading"
-              class="recipient-results"
-            >
+            <div v-else v-loading="recipientLoading" class="recipient-results">
               <div class="recipient-list">
                 <button
                   v-for="recipient in recipientItems"
@@ -731,21 +881,49 @@ onMounted(() => load())
                     </small>
                   </span>
                   <span class="recipient-meta">
-                    {{ recipient.collegeName || t('notificationBatch.k55') }}
+                    {{
+                      recipient.collegeName ||
+                      t("notificationBatch.universityAccount")
+                    }}
                   </span>
-                  <span v-if="recipientMode === 'Selected'" class="recipient-check">
-                    {{ isRecipientSelected(recipient) ? t('notificationBatch.k56') : t('notificationBatch.k57') }}
+                  <span
+                    v-if="recipientMode === 'Selected'"
+                    class="recipient-check"
+                  >
+                    {{
+                      isRecipientSelected(recipient)
+                        ? t("notificationBatch.selected")
+                        : t("notificationBatch.select")
+                    }}
                   </span>
                 </button>
                 <el-empty
                   v-if="!recipientLoading && !recipientItems.length"
-                  :description="t('notificationBatch.k58')"
+                  :description="
+                    t('notificationBatch.noEligibleAccountsMatchTheFilters')
+                  "
                 />
               </div>
-              <div v-if="recipientCursors.length || recipientHasMore" class="cursor-pager">
-                <el-button size="small" :disabled="!recipientCursors.length || recipientLoading" @click="previousRecipientPage">{{ t('businessLabels.previous') }}</el-button>
-                <span>{{ t('notificationBatch.k77', { page: recipientPage }) }}</span>
-                <el-button size="small" type="primary" :disabled="!recipientHasMore || recipientLoading" @click="nextRecipientPage">{{ t('businessLabels.next') }}</el-button>
+              <div
+                v-if="recipientCursors.length || recipientHasMore"
+                class="cursor-pager"
+              >
+                <el-button
+                  size="small"
+                  :disabled="!recipientCursors.length || recipientLoading"
+                  @click="previousRecipientPage"
+                  >{{ t("businessLabels.previous") }}</el-button
+                >
+                <span>{{
+                  t("notificationBatch.batchPage", { page: recipientPage })
+                }}</span>
+                <el-button
+                  size="small"
+                  type="primary"
+                  :disabled="!recipientHasMore || recipientLoading"
+                  @click="nextRecipientPage"
+                  >{{ t("businessLabels.next") }}</el-button
+                >
               </div>
             </div>
 
@@ -754,8 +932,14 @@ onMounted(() => load())
               class="selected-recipient-strip"
             >
               <header>
-                <b>{{ t('notificationBatch.k80', { count: selectedRecipients.length }) }}</b>
-                <button type="button" @click="selectedRecipients = []">{{ t('notificationBatch.k59') }}</button>
+                <b>{{
+                  t("notificationBatch.countSelected", {
+                    count: selectedRecipients.length,
+                  })
+                }}</b>
+                <button type="button" @click="selectedRecipients = []">
+                  {{ t("notificationBatch.clear") }}
+                </button>
               </header>
               <div>
                 <span
@@ -765,14 +949,22 @@ onMounted(() => load())
                   {{ recipient.displayName }}
                   <button
                     type="button"
-                    :aria-label="t('notificationBatch.k81', { name: recipient.displayName })"
+                    :aria-label="
+                      t('notificationBatch.removeName', {
+                        name: recipient.displayName,
+                      })
+                    "
                     @click="removeSelectedRecipient(recipient.id)"
                   >
                     ×
                   </button>
                 </span>
                 <small v-if="selectedRecipients.length > 12">
-                  {{ t('notificationBatch.k82', { count: selectedRecipients.length - 12 }) }}
+                  {{
+                    t("notificationBatch.countMore", {
+                      count: selectedRecipients.length - 12,
+                    })
+                  }}
                 </small>
               </div>
             </div>
@@ -780,28 +972,39 @@ onMounted(() => load())
 
           <el-form-item
             v-else
-            :label="t('notificationBatch.k60')"
+            :label="t('notificationBatch.recipientTeachingClass')"
             required
           >
             <el-select
               v-model="messageForm.teachingTaskId"
               filterable
-              :placeholder="t('notificationBatch.k61')"
+              :placeholder="t('notificationBatch.selectATeachingClassYouTeach')"
             >
               <el-option
                 v-for="task in composer?.teachingTasks ?? []"
                 :key="task.id"
                 :value="task.id"
-                :label="`${task.taskNumber} · ${task.courseName} (${t('notificationBatch.k83', { count: task.recipientCount })})`"
+                :label="`${task.taskNumber} · ${task.courseName} (${t('notificationBatch.countPeople', { count: task.recipientCount })})`"
               >
                 <div class="task-option">
                   <span>{{ task.taskNumber }} · {{ task.courseName }}</span>
-                  <small>{{ task.termName }} · {{ t('notificationBatch.k83', { count: task.recipientCount }) }}</small>
+                  <small
+                    >{{ task.termName }} ·
+                    {{
+                      t("notificationBatch.countPeople", {
+                        count: task.recipientCount,
+                      })
+                    }}</small
+                  >
                 </div>
               </el-option>
             </el-select>
             <small class="field-help">
-              {{ t('notificationBatch.k62') }}
+              {{
+                t(
+                  "notificationBatch.teachersCanSendMessagesOnlyToActiveStudentAccountsInTheirOwnTeachingClasses",
+                )
+              }}
             </small>
           </el-form-item>
         </section>
@@ -812,40 +1015,61 @@ onMounted(() => load())
               <el-icon><EditPen /></el-icon>
               <span>02</span>
             </div>
-            <h3>{{ t('notificationBatch.k63') }}</h3>
+            <h3>{{ t("notificationBatch.editMessage") }}</h3>
           </div>
 
           <div class="compose-heading">
-          <div>
-              <span>{{ t('notificationBatch.k64') }}</span>
-              <small>{{ t('notificationBatch.k65') }}</small>
-          </div>
+            <div>
+              <span>{{ t("notificationBatch.generalNotice2") }}</span>
+              <small>{{
+                t(
+                  "notificationBatch.gradeCourseSelectionAndOtherWorkflowNotificationsAreStillSentAutomatically",
+                )
+              }}</small>
+            </div>
           </div>
 
-          <el-form-item :label="t('notificationBatch.k66')" required>
+          <el-form-item :label="t('notificationBatch.messageTitle')" required>
             <el-input
               v-model="messageForm.title"
               maxlength="200"
               show-word-limit
-              :placeholder="t('notificationBatch.k67')"
+              :placeholder="
+                t('notificationBatch.summarizeTheMatterInOneSentence')
+              "
             />
           </el-form-item>
 
-          <el-form-item :label="t('notificationBatch.k68')" required class="editor-form-item">
-            <NotificationRichTextEditor
-              v-model="messageForm.content"
-            />
+          <el-form-item
+            :label="t('notificationBatch.messageContent')"
+            required
+            class="editor-form-item"
+          >
+            <NotificationRichTextEditor v-model="messageForm.content" />
             <div class="editor-footnote">
-              <span>{{ t('notificationBatch.k69') }}</span>
+              <span>{{
+                t(
+                  "notificationBatch.tablesLinksAndExternalImagesAreSupportedUseHTTPSImageURLsLocalFilesAreNotUploaded",
+                )
+              }}</span>
               <b :class="{ warning: messageForm.content.length > 18000 }">
-                {{ t('notificationBatch.k84', { chars: editorTextLength, length: messageForm.content.length }) }}
+                {{
+                  t("notificationBatch.charsCharactersSourceLength20000", {
+                    chars: editorTextLength,
+                    length: messageForm.content.length,
+                  })
+                }}
               </b>
             </div>
           </el-form-item>
 
           <div class="compose-actions">
             <span>
-              {{ t('notificationBatch.k85', { count: recipientCount }) }}
+              {{
+                t("notificationBatch.willBeSentToCountAccounts", {
+                  count: recipientCount,
+                })
+              }}
               <small>{{ audienceName }}</small>
             </span>
             <el-button
@@ -854,7 +1078,7 @@ onMounted(() => load())
               :loading="sending"
               @click="sendMessage"
             >
-              {{ t('notificationBatch.k18') }}
+              {{ t("notificationBatch.confirmSend") }}
             </el-button>
           </div>
         </el-form>
@@ -868,25 +1092,41 @@ onMounted(() => load())
             <span :class="['category-pill', categoryClass(item.category)]">
               {{ categoryLabel(item.category) }}
             </span>
-            <time>{{ new Date(item.createdAt).toLocaleString(getDisplayLocale()) }}</time>
+            <time>{{
+              new Date(item.createdAt).toLocaleString(getDisplayLocale())
+            }}</time>
           </header>
           <h3>{{ item.title }}</h3>
           <RichMessageContent :content="item.content" rich />
           <footer>
             <span>{{ item.audienceName }}</span>
-            <b>{{ t('notificationBatch.k86', { count: item.recipientCount }) }}</b>
+            <b>{{
+              t("notificationBatch.countRecipientAccounts", {
+                count: item.recipientCount,
+              })
+            }}</b>
           </footer>
         </article>
-        <el-empty v-if="!loading && !sentMessages.length" :description="t('notificationBatch.k70')" />
+        <el-empty
+          v-if="!loading && !sentMessages.length"
+          :description="t('notificationBatch.noSentMessagesYet')"
+        />
       </section>
 
       <div v-if="sentCursors.length || sentHasMore" class="message-pager">
-        <el-button :disabled="!sentCursors.length || loading" @click="previousSentPage">
-          {{ t('notificationBatch.k39') }}
+        <el-button
+          :disabled="!sentCursors.length || loading"
+          @click="previousSentPage"
+        >
+          {{ t("notificationBatch.previousBatch") }}
         </el-button>
-        <span>{{ t('notificationBatch.k77', { page: sentPage }) }}</span>
-        <el-button type="primary" :disabled="!sentHasMore || loading" @click="nextSentPage">
-          {{ t('notificationBatch.k40') }}
+        <span>{{ t("notificationBatch.batchPage", { page: sentPage }) }}</span>
+        <el-button
+          type="primary"
+          :disabled="!sentHasMore || loading"
+          @click="nextSentPage"
+        >
+          {{ t("notificationBatch.nextBatch") }}
         </el-button>
       </div>
     </template>
@@ -901,13 +1141,22 @@ onMounted(() => load())
     >
       <template #header>
         <div v-if="selectedNotification" class="message-detail-heading">
-          <span :class="['category-pill', categoryClass(selectedNotification.category)]">
+          <span
+            :class="[
+              'category-pill',
+              categoryClass(selectedNotification.category),
+            ]"
+          >
             {{ categoryLabel(selectedNotification.category) }}
           </span>
           <h3>{{ selectedNotification.title }}</h3>
           <small>
             {{ selectedNotification.senderName }} ·
-            {{ new Date(selectedNotification.createdAt).toLocaleString(getDisplayLocale()) }}
+            {{
+              new Date(selectedNotification.createdAt).toLocaleString(
+                getDisplayLocale(),
+              )
+            }}
           </small>
         </div>
       </template>
@@ -1033,7 +1282,10 @@ onMounted(() => load())
   border: 1px solid var(--message-line);
   border-radius: 0;
   cursor: pointer;
-  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .message-card:hover {
@@ -1058,12 +1310,24 @@ onMounted(() => load())
   background: #64748b;
 }
 
-.message-card.approval .category-rail { background: #d97706; }
-.message-card.schedule .category-rail { background: #7c3aed; }
-.message-card.grade .category-rail { background: #059669; }
-.message-card.attendance .category-rail { background: #db2777; }
-.message-card.selection .category-rail { background: #0891b2; }
-.message-card.warning .category-rail { background: #dc2626; }
+.message-card.approval .category-rail {
+  background: #d97706;
+}
+.message-card.schedule .category-rail {
+  background: #7c3aed;
+}
+.message-card.grade .category-rail {
+  background: #059669;
+}
+.message-card.attendance .category-rail {
+  background: #db2777;
+}
+.message-card.selection .category-rail {
+  background: #0891b2;
+}
+.message-card.warning .category-rail {
+  background: #dc2626;
+}
 
 .message-main {
   display: flex;
@@ -1210,8 +1474,10 @@ onMounted(() => load())
 
 .panel-kicker {
   color: var(--teal);
-  font: 700 9px/1.2 Consolas, monospace;
-  letter-spacing: .14em;
+  font:
+    700 9px/1.2 Consolas,
+    monospace;
+  letter-spacing: 0.14em;
 }
 
 .delivery-summary {
@@ -1235,7 +1501,9 @@ onMounted(() => load())
 
 .delivery-summary b {
   color: var(--indigo);
-  font: 700 27px/1 Consolas, monospace;
+  font:
+    700 27px/1 Consolas,
+    monospace;
 }
 
 .delivery-summary small {
@@ -1245,7 +1513,7 @@ onMounted(() => load())
 
 .compose-workspace {
   display: grid;
-  grid-template-columns: minmax(420px, .95fr) minmax(480px, 1.05fr);
+  grid-template-columns: minmax(420px, 0.95fr) minmax(480px, 1.05fr);
   min-height: 650px;
 }
 
@@ -1284,7 +1552,9 @@ onMounted(() => load())
   padding: 1px 3px;
   color: #fff;
   background: var(--teal);
-  font: 700 8px/1 Consolas, monospace;
+  font:
+    700 8px/1 Consolas,
+    monospace;
 }
 
 .workspace-heading h3 {
@@ -1593,7 +1863,9 @@ onMounted(() => load())
 
 .compose-actions span b {
   color: var(--indigo);
-  font: 700 16px/1 Consolas, monospace;
+  font:
+    700 16px/1 Consolas,
+    monospace;
 }
 
 .compose-actions span small {

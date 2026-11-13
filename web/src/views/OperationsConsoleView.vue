@@ -1,429 +1,463 @@
 <script setup lang="ts">
-import { getDisplayLocale } from '../i18n'
-import { useI18n } from 'vue-i18n'
-const { t } = useI18n()
-import { computed, onMounted, reactive, ref } from 'vue'
+import { getDisplayLocale } from "../i18n";
+import { useI18n } from "vue-i18n";
+const { t } = useI18n();
+import { computed, onMounted, reactive, ref } from "vue";
 import {
   CircleCheckFilled,
   Refresh,
   WarningFilled,
-} from '@element-plus/icons-vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import http, { apiErrorMessage } from '../api/http'
-import AppUpdateManagementPanel from '../components/AppUpdateManagementPanel.vue'
-import PerformanceReportPanel from '../components/PerformanceReportPanel.vue'
-import { useAuthStore } from '../stores/auth'
+} from "@element-plus/icons-vue";
+import { ElMessage, ElMessageBox } from "element-plus";
+import http, { apiErrorMessage } from "../api/http";
+import AppUpdateManagementPanel from "../components/AppUpdateManagementPanel.vue";
+import PerformanceReportPanel from "../components/PerformanceReportPanel.vue";
+import { useAuthStore } from "../stores/auth";
 
-type HealthStatus = 'healthy' | 'warning' | 'unhealthy'
+type HealthStatus = "healthy" | "warning" | "unhealthy";
 
 interface HealthComponent {
-  key: string
-  label: string
-  status: HealthStatus
-  backend: string
-  latencyMilliseconds?: number
-  detail: string
+  key: string;
+  label: string;
+  status: HealthStatus;
+  backend: string;
+  latencyMilliseconds?: number;
+  detail: string;
 }
 
 interface OperationalAlert {
-  id: string
-  severity: 'critical' | 'warning'
-  source: string
-  title: string
-  detail: string
-  occurredAt: string
+  id: string;
+  severity: "critical" | "warning";
+  source: string;
+  title: string;
+  detail: string;
+  occurredAt: string;
 }
 
 interface BackupArtifact {
-  id: string
-  fileName: string
-  provider: string
-  createdAt: string
-  sizeBytes: number
-  sha256: string
-  note?: string
-  lastDrillAt?: string
-  lastDrillSucceeded?: boolean
-  lastDrillDetail?: string
-  lastDrillDurationMilliseconds?: number
+  id: string;
+  fileName: string;
+  provider: string;
+  createdAt: string;
+  sizeBytes: number;
+  sha256: string;
+  note?: string;
+  lastDrillAt?: string;
+  lastDrillSucceeded?: boolean;
+  lastDrillDetail?: string;
+  lastDrillDurationMilliseconds?: number;
 }
 
 interface Summary {
-  generatedAt: string
+  generatedAt: string;
   health: {
-    checkedAt: string
-    overallStatus: HealthStatus
-    components: HealthComponent[]
+    checkedAt: string;
+    overallStatus: HealthStatus;
+    components: HealthComponent[];
     backlog?: {
-      pending: number
-      publishing: number
-      published: number
-      processing: number
-      expiredLeases: number
-      oldestUnfinishedAgeSeconds?: number
-    }
-  }
+      pending: number;
+      publishing: number;
+      published: number;
+      processing: number;
+      expiredLeases: number;
+      oldestUnfinishedAgeSeconds?: number;
+    };
+  };
   counters: {
-    auditEvents24Hours: number
-    serverErrors24Hours: number
-    failedJobs7Days: number
-    criticalAlerts: number
-  }
-  alerts: OperationalAlert[]
-  latestBackup?: BackupArtifact
+    auditEvents24Hours: number;
+    serverErrors24Hours: number;
+    failedJobs7Days: number;
+    criticalAlerts: number;
+  };
+  alerts: OperationalAlert[];
+  latestBackup?: BackupArtifact;
 }
 
 interface AuditLog {
-  id: string
-  userName?: string
-  method: string
-  path: string
-  statusCode: number
-  ipAddress?: string
-  requestId?: string
-  durationMilliseconds: number
-  userAgent?: string
-  errorType?: string
-  createdAt: string
+  id: string;
+  userName?: string;
+  method: string;
+  path: string;
+  statusCode: number;
+  ipAddress?: string;
+  requestId?: string;
+  durationMilliseconds: number;
+  userAgent?: string;
+  errorType?: string;
+  createdAt: string;
 }
 
 interface FailedJob {
-  id: string
-  kind: string
-  kindLabel: string
-  context: string
-  errorMessage: string
-  createdAt: string
-  startedAt?: string
-  completedAt?: string
-  processingAttempts: number
+  id: string;
+  kind: string;
+  kindLabel: string;
+  context: string;
+  errorMessage: string;
+  createdAt: string;
+  startedAt?: string;
+  completedAt?: string;
+  processingAttempts: number;
 }
 
 interface PageResult<T> {
-  items: T[]
-  total: number
-  page: number
-  pageSize: number
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
 }
 
 interface SwaggerDocumentationSettings {
-  isEnabled: boolean
+  isEnabled: boolean;
 }
 
-const loading = ref(true)
-const auth = useAuthStore()
+const loading = ref(true);
+const auth = useAuthStore();
 const canManageOperations = computed(() =>
-  auth.hasPermission('system.operations.manage'),
-)
-const refreshing = ref(false)
-const backupBusy = ref(false)
-const summary = ref<Summary>()
-const backups = ref<BackupArtifact[]>([])
-const activeLedger = ref<'audit' | 'jobs'>('audit')
-const swaggerEnabled = ref(false)
-const swaggerBusy = ref(false)
+  auth.hasPermission("system.operations.manage"),
+);
+const refreshing = ref(false);
+const backupBusy = ref(false);
+const summary = ref<Summary>();
+const backups = ref<BackupArtifact[]>([]);
+const activeLedger = ref<"audit" | "jobs">("audit");
+const swaggerEnabled = ref(false);
+const swaggerBusy = ref(false);
 
-const auditLoading = ref(false)
-const auditRows = ref<AuditLog[]>([])
-const auditTotal = ref(0)
+const auditLoading = ref(false);
+const auditRows = ref<AuditLog[]>([]);
+const auditTotal = ref(0);
 const auditFilter = reactive({
   page: 1,
   pageSize: 20,
-  method: '',
-  statusCode: '',
-  userName: '',
-  path: '',
-  requestId: '',
+  method: "",
+  statusCode: "",
+  userName: "",
+  path: "",
+  requestId: "",
   range: [] as Date[],
-})
+});
 
-const jobsLoading = ref(false)
-const jobRows = ref<FailedJob[]>([])
-const jobTotal = ref(0)
+const jobsLoading = ref(false);
+const jobRows = ref<FailedJob[]>([]);
+const jobTotal = ref(0);
 const jobFilter = reactive({
   page: 1,
   pageSize: 20,
-  kind: '',
+  kind: "",
   range: [] as Date[],
-})
+});
 
 const healthTrack = computed(() => {
-  const components = summary.value?.health.components ?? []
-  const backup = summary.value?.latestBackup
+  const components = summary.value?.health.components ?? [];
+  const backup = summary.value?.latestBackup;
   return [
     ...components,
     {
-      key: 'backup',
-      label: t('operationsBatch.k0'),
-      backend: backup?.provider?.toLowerCase() ?? 'none',
+      key: "backup",
+      label: t("operationsBatch.recoverableBackup"),
+      backend: backup?.provider?.toLowerCase() ?? "none",
       status: !backup
-        ? 'unhealthy'
+        ? "unhealthy"
         : backup.lastDrillSucceeded === true
-          ? 'healthy'
+          ? "healthy"
           : backup.lastDrillSucceeded === false
-            ? 'unhealthy'
-            : 'warning',
+            ? "unhealthy"
+            : "warning",
       detail: !backup
-        ? t('operationsBatch.k1')
+        ? t("operationsBatch.noBackupHasBeenCreated")
         : backup.lastDrillSucceeded === true
-          ? t('operationsBatch.k2')
+          ? t("operationsBatch.theLatestBackupPassedAnIsolatedRestoreDrill")
           : backup.lastDrillSucceeded === false
-            ? backup.lastDrillDetail ?? t('operationsBatch.k3')
-            : t('operationsBatch.k4'),
+            ? (backup.lastDrillDetail ??
+              t("operationsBatch.restoreDrillFailed"))
+            : t("operationsBatch.aBackupExistsButNoRestoreDrillHasBeenRun"),
     } as HealthComponent,
-  ]
-})
+  ];
+});
 
 const overallStatus = computed<HealthStatus>(() => {
-  if (!summary.value) return 'warning'
+  if (!summary.value) return "warning";
   if (
-    summary.value.health.overallStatus === 'unhealthy' ||
-    summary.value.alerts.some((alert) => alert.severity === 'critical')
-  ) return 'unhealthy'
+    summary.value.health.overallStatus === "unhealthy" ||
+    summary.value.alerts.some((alert) => alert.severity === "critical")
+  )
+    return "unhealthy";
   if (
-    summary.value.health.overallStatus === 'warning' ||
+    summary.value.health.overallStatus === "warning" ||
     summary.value.alerts.length > 0
-  ) return 'warning'
-  return 'healthy'
-})
+  )
+    return "warning";
+  return "healthy";
+});
 
 function formatTime(value?: string) {
-  if (!value) return '—'
+  if (!value) return "—";
   return new Date(value).toLocaleString(getDisplayLocale(), {
     hour12: false,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  })
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
 }
 
 function formatBytes(value: number) {
-  if (value < 1024) return `${value} B`
-  if (value < 1024 ** 2) return `${(value / 1024).toFixed(1)} KB`
-  if (value < 1024 ** 3) return `${(value / 1024 ** 2).toFixed(1)} MB`
-  return `${(value / 1024 ** 3).toFixed(2)} GB`
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 ** 2) return `${(value / 1024).toFixed(1)} KB`;
+  if (value < 1024 ** 3) return `${(value / 1024 ** 2).toFixed(1)} MB`;
+  return `${(value / 1024 ** 3).toFixed(2)} GB`;
 }
 
 function healthLabel(status: HealthStatus) {
-  return status === 'healthy' ? t('operationsBatch.k5') : status === 'warning' ? t('operationsBatch.k6') : t('operationsBatch.k7')
+  return status === "healthy"
+    ? t("operationsBatch.healthy")
+    : status === "warning"
+      ? t("operationsBatch.warning")
+      : t("operationsBatch.unhealthy");
 }
 
 function statusClass(status: HealthStatus) {
-  return `is-${status}`
+  return `is-${status}`;
 }
 
 function httpStatusType(status: number) {
-  if (status >= 500) return 'danger'
-  if (status >= 400) return 'warning'
-  if (status >= 300) return 'info'
-  return 'success'
+  if (status >= 500) return "danger";
+  if (status >= 400) return "warning";
+  if (status >= 300) return "info";
+  return "success";
 }
 
 async function loadSummary() {
-  const [{ data: summaryData }, { data: backupData }, { data: swaggerData }] = await Promise.all([
-    http.get<Summary>('/operations/summary'),
-    http.get<BackupArtifact[]>('/operations/backups'),
-    http.get<SwaggerDocumentationSettings>('/operations/swagger'),
-  ])
-  summary.value = summaryData
-  backups.value = backupData
-  swaggerEnabled.value = swaggerData.isEnabled
+  const [{ data: summaryData }, { data: backupData }, { data: swaggerData }] =
+    await Promise.all([
+      http.get<Summary>("/operations/summary"),
+      http.get<BackupArtifact[]>("/operations/backups"),
+      http.get<SwaggerDocumentationSettings>("/operations/swagger"),
+    ]);
+  summary.value = summaryData;
+  backups.value = backupData;
+  swaggerEnabled.value = swaggerData.isEnabled;
 }
 
 async function updateSwaggerDocumentation(value: string | number | boolean) {
-  if (typeof value !== 'boolean') return
-  const isEnabled = value
-  swaggerBusy.value = true
+  if (typeof value !== "boolean") return;
+  const isEnabled = value;
+  swaggerBusy.value = true;
   try {
     const { data } = await http.put<SwaggerDocumentationSettings>(
-      '/operations/swagger',
+      "/operations/swagger",
       { isEnabled },
-    )
-    swaggerEnabled.value = data.isEnabled
-    ElMessage.success(data.isEnabled ? t('operationsBatch.k8') : t('operationsBatch.k9'))
+    );
+    swaggerEnabled.value = data.isEnabled;
+    ElMessage.success(
+      data.isEnabled
+        ? t("operationsBatch.swaggerDocumentationEnabled")
+        : t("operationsBatch.swaggerDocumentationDisabled"),
+    );
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    ElMessage.error(apiErrorMessage(error));
   } finally {
-    swaggerBusy.value = false
+    swaggerBusy.value = false;
   }
 }
 
 function openSwaggerDocumentation() {
-  window.open('/swagger', '_blank', 'noopener')
+  window.open("/swagger", "_blank", "noopener");
 }
 
 async function loadAudit() {
-  auditLoading.value = true
+  auditLoading.value = true;
   try {
     const params: Record<string, string | number> = {
       page: auditFilter.page,
       pageSize: auditFilter.pageSize,
-    }
-    if (auditFilter.method) params.method = auditFilter.method
-    if (auditFilter.statusCode) params.statusCode = Number(auditFilter.statusCode)
-    if (auditFilter.userName.trim()) params.userName = auditFilter.userName.trim()
-    if (auditFilter.path.trim()) params.path = auditFilter.path.trim()
-    if (auditFilter.requestId.trim()) params.requestId = auditFilter.requestId.trim()
+    };
+    if (auditFilter.method) params.method = auditFilter.method;
+    if (auditFilter.statusCode)
+      params.statusCode = Number(auditFilter.statusCode);
+    if (auditFilter.userName.trim())
+      params.userName = auditFilter.userName.trim();
+    if (auditFilter.path.trim()) params.path = auditFilter.path.trim();
+    if (auditFilter.requestId.trim())
+      params.requestId = auditFilter.requestId.trim();
     if (auditFilter.range.length === 2) {
-      params.from = auditFilter.range[0].toISOString()
-      params.to = auditFilter.range[1].toISOString()
+      params.from = auditFilter.range[0].toISOString();
+      params.to = auditFilter.range[1].toISOString();
     }
     const { data } = await http.get<PageResult<AuditLog>>(
-      '/operations/audit-logs',
+      "/operations/audit-logs",
       { params },
-    )
-    auditRows.value = data.items
-    auditTotal.value = data.total
+    );
+    auditRows.value = data.items;
+    auditTotal.value = data.total;
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    ElMessage.error(apiErrorMessage(error));
   } finally {
-    auditLoading.value = false
+    auditLoading.value = false;
   }
 }
 
 async function loadJobs() {
-  jobsLoading.value = true
+  jobsLoading.value = true;
   try {
     const params: Record<string, string | number> = {
       page: jobFilter.page,
       pageSize: jobFilter.pageSize,
-    }
-    if (jobFilter.kind) params.kind = jobFilter.kind
+    };
+    if (jobFilter.kind) params.kind = jobFilter.kind;
     if (jobFilter.range.length === 2) {
-      params.from = jobFilter.range[0].toISOString()
-      params.to = jobFilter.range[1].toISOString()
+      params.from = jobFilter.range[0].toISOString();
+      params.to = jobFilter.range[1].toISOString();
     }
     const { data } = await http.get<PageResult<FailedJob>>(
-      '/operations/failed-jobs',
+      "/operations/failed-jobs",
       { params },
-    )
-    jobRows.value = data.items
-    jobTotal.value = data.total
+    );
+    jobRows.value = data.items;
+    jobTotal.value = data.total;
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    ElMessage.error(apiErrorMessage(error));
   } finally {
-    jobsLoading.value = false
+    jobsLoading.value = false;
   }
 }
 
 async function refreshAll() {
-  refreshing.value = true
+  refreshing.value = true;
   try {
-    await Promise.all([loadSummary(), loadAudit(), loadJobs()])
+    await Promise.all([loadSummary(), loadAudit(), loadJobs()]);
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    ElMessage.error(apiErrorMessage(error));
   } finally {
-    refreshing.value = false
-    loading.value = false
+    refreshing.value = false;
+    loading.value = false;
   }
 }
 
 function searchAudit() {
-  auditFilter.page = 1
-  loadAudit()
+  auditFilter.page = 1;
+  loadAudit();
 }
 
 function resetAudit() {
   Object.assign(auditFilter, {
     page: 1,
-    method: '',
-    statusCode: '',
-    userName: '',
-    path: '',
-    requestId: '',
+    method: "",
+    statusCode: "",
+    userName: "",
+    path: "",
+    requestId: "",
     range: [],
-  })
-  loadAudit()
+  });
+  loadAudit();
 }
 
 function searchJobs() {
-  jobFilter.page = 1
-  loadJobs()
+  jobFilter.page = 1;
+  loadJobs();
 }
 
 async function createBackup() {
   try {
     const { value } = await ElMessageBox.prompt(
-      t('operationsBatch.k10'),
-      t('operationsBatch.k11'),
+      t(
+        "operationsBatch.optionallyDescribeTheChangeWindowReleaseVersionOrShiftNotesForThisBackup",
+      ),
+      t("operationsBatch.createDatabaseBackup"),
       {
-        confirmButtonText: t('operationsBatch.k12'),
-        cancelButtonText: t('businessLabels.cancel'),
-        inputPlaceholder: t('operationsBatch.k13'),
-        inputValidator: (text) => text.length <= 200 || t('operationsBatch.k14'),
+        confirmButtonText: t("operationsBatch.startBackup"),
+        cancelButtonText: t("businessLabels.cancel"),
+        inputPlaceholder: t("operationsBatch.optionalUpTo200Characters"),
+        inputValidator: (text) =>
+          text.length <= 200 ||
+          t("operationsBatch.theNoteCannotExceed200Characters"),
       },
-    )
-    backupBusy.value = true
+    );
+    backupBusy.value = true;
     await http.post(
-      '/operations/backups',
+      "/operations/backups",
       { note: value?.trim() || null },
       { timeout: 30 * 60 * 1000 },
-    )
-    ElMessage.success(t('operationsBatch.k15'))
-    await loadSummary()
+    );
+    ElMessage.success(t("operationsBatch.databaseBackupCreated"));
+    await loadSummary();
   } catch (error) {
-    if (error === 'cancel' || error === 'close') return
-    ElMessage.error(apiErrorMessage(error))
+    if (error === "cancel" || error === "close") return;
+    ElMessage.error(apiErrorMessage(error));
   } finally {
-    backupBusy.value = false
+    backupBusy.value = false;
   }
 }
 
 async function runDrill(backup: BackupArtifact) {
   try {
     await ElMessageBox.confirm(
-      t('operationsBatch.k68', { name: backup.fileName }),
-      t('operationsBatch.k16'),
+      t(
+        "operationsBatch.nameWillBeRestoredToAnIsolatedDatabaseForIntegrityChecksTheOperationalDatabaseWillNotBeOverwritten",
+        { name: backup.fileName },
+      ),
+      t("operationsBatch.runRestoreDrill"),
       {
-        type: 'warning',
-        confirmButtonText: t('operationsBatch.k17'),
-        cancelButtonText: t('businessLabels.cancel'),
+        type: "warning",
+        confirmButtonText: t("operationsBatch.startIsolatedDrill"),
+        cancelButtonText: t("businessLabels.cancel"),
       },
-    )
-    backupBusy.value = true
+    );
+    backupBusy.value = true;
     const { data } = await http.post(
       `/operations/backups/${backup.id}/restore-drill`,
-      { confirmation: 'RESTORE_DRILL' },
+      { confirmation: "RESTORE_DRILL" },
       { timeout: 30 * 60 * 1000 },
-    )
-    if (data.succeeded) ElMessage.success(data.detail)
-    else ElMessage.error(data.detail)
-    await loadSummary()
+    );
+    if (data.succeeded) ElMessage.success(data.detail);
+    else ElMessage.error(data.detail);
+    await loadSummary();
   } catch (error) {
-    if (error === 'cancel' || error === 'close') return
-    ElMessage.error(apiErrorMessage(error))
+    if (error === "cancel" || error === "close") return;
+    ElMessage.error(apiErrorMessage(error));
   } finally {
-    backupBusy.value = false
+    backupBusy.value = false;
   }
 }
 
-onMounted(refreshAll)
+onMounted(refreshAll);
 </script>
 
 <template>
   <main v-loading="loading" class="operations-console">
     <header class="console-heading">
       <div>
-        <span class="console-kicker">SYSTEM WATCH / {{ formatTime(summary?.generatedAt) }}</span>
-        <h2>{{ t('operationsBatch.k18') }}</h2>
-        <p>{{ t('operationsBatch.k19') }}</p>
+        <span class="console-kicker"
+          >SYSTEM WATCH / {{ formatTime(summary?.generatedAt) }}</span
+        >
+        <h2>{{ t("operationsBatch.operationsAndAuditConsole") }}</h2>
+        <p>
+          {{
+            t(
+              "operationsBatch.checkSystemAvailabilityFailedJobsAndBackupRecoverability",
+            )
+          }}
+        </p>
       </div>
       <el-button :icon="Refresh" :loading="refreshing" @click="refreshAll">
-        {{ t('operationsBatch.k20') }}
+        {{ t("operationsBatch.refreshStatus") }}
       </el-button>
     </header>
 
     <section class="swagger-panel">
       <div>
         <span>API DOCUMENTATION</span>
-        <h3>{{ t('operationsBatch.k21') }}</h3>
+        <h3>{{ t("operationsBatch.swaggerDocumentation") }}</h3>
         <p>
-          {{ swaggerEnabled
-            ? t('operationsBatch.k22')
-            : t('operationsBatch.k23') }}
+          {{
+            swaggerEnabled
+              ? t(
+                  "operationsBatch.documentationAndOpenAPIDefinitionsAreCurrentlyAccessible",
+                )
+              : t("operationsBatch.documentationIsDisabledSwaggerReturns404")
+          }}
         </p>
       </div>
       <div class="swagger-actions">
@@ -431,7 +465,7 @@ onMounted(refreshAll)
           v-if="canManageOperations"
           :model-value="swaggerEnabled"
           :loading="swaggerBusy"
-          :active-text="t('operationsBatch.k24')"
+          :active-text="t('operationsBatch.open')"
           :inactive-text="t('graduationClearance.closed')"
           @change="updateSwaggerDocumentation"
         />
@@ -441,19 +475,27 @@ onMounted(refreshAll)
           plain
           @click="openSwaggerDocumentation"
         >
-          {{ t('operationsBatch.k25') }}
+          {{ t("operationsBatch.openDocumentation") }}
         </el-button>
       </div>
     </section>
 
-    <section class="signal-board" :aria-label="t('operationsBatch.k26')">
+    <section
+      class="signal-board"
+      :aria-label="t('operationsBatch.systemHealth')"
+    >
       <div class="signal-summary">
-        <span>{{ t('operationsBatch.k27') }}</span>
+        <span>{{ t("operationsBatch.currentOperationalStatus") }}</span>
         <strong :class="statusClass(overallStatus)">
           {{ healthLabel(overallStatus) }}
         </strong>
         <p>
-          {{ t('operationsBatch.k69', { alerts: summary?.counters.criticalAlerts ?? 0, events: summary?.counters.auditEvents24Hours ?? 0 }) }}
+          {{
+            t("operationsBatch.alertsCriticalAlertsEventsAuditEvents24h", {
+              alerts: summary?.counters.criticalAlerts ?? 0,
+              events: summary?.counters.auditEvents24Hours ?? 0,
+            })
+          }}
         </p>
       </div>
       <div class="signal-track">
@@ -488,7 +530,7 @@ onMounted(refreshAll)
         <div class="panel-heading">
           <div>
             <span>EXCEPTION QUEUE</span>
-            <h3>{{ t('operationsBatch.k28') }}</h3>
+            <h3>{{ t("operationsBatch.alerts") }}</h3>
           </div>
           <em>{{ summary?.alerts.length ?? 0 }}</em>
         </div>
@@ -506,15 +548,24 @@ onMounted(refreshAll)
             <div>
               <strong>{{ alert.title }}</strong>
               <p>{{ alert.detail }}</p>
-              <small>{{ alert.source.toUpperCase() }} · {{ formatTime(alert.occurredAt) }}</small>
+              <small
+                >{{ alert.source.toUpperCase() }} ·
+                {{ formatTime(alert.occurredAt) }}</small
+              >
             </div>
           </div>
         </div>
         <div v-else class="clear-state">
           <el-icon><CircleCheckFilled /></el-icon>
           <div>
-            <strong>{{ t('operationsBatch.k29') }}</strong>
-            <p>{{ t('operationsBatch.k30') }}</p>
+            <strong>{{ t("operationsBatch.noActiveAlerts") }}</strong>
+            <p>
+              {{
+                t(
+                  "operationsBatch.healthChecksFailedJobsAndBackupFreshnessAreWithinAcceptableLimits",
+                )
+              }}
+            </p>
           </div>
         </div>
       </article>
@@ -523,7 +574,7 @@ onMounted(refreshAll)
         <div class="panel-heading">
           <div>
             <span>RECOVERY READINESS</span>
-            <h3>{{ t('operationsBatch.k31') }}</h3>
+            <h3>{{ t("operationsBatch.backupsAndRestoreDrills") }}</h3>
           </div>
           <el-button
             v-if="canManageOperations"
@@ -531,21 +582,29 @@ onMounted(refreshAll)
             :loading="backupBusy"
             @click="createBackup"
           >
-            {{ t('operationsBatch.k32') }}
+            {{ t("operationsBatch.createBackup") }}
           </el-button>
         </div>
         <p class="backup-rule">
-          {{ t('operationsBatch.k33') }}
+          {{
+            t(
+              "operationsBatch.restoreDrillsUseAnIsolatedDatabaseBackupsThatFailValidationAreNotAppliedToTheOperationalDatabase",
+            )
+          }}
         </p>
         <div v-if="backups.length" class="backup-list">
-          <div v-for="backup in backups.slice(0, 5)" :key="backup.id" class="backup-row">
+          <div
+            v-for="backup in backups.slice(0, 5)"
+            :key="backup.id"
+            class="backup-row"
+          >
             <div class="backup-stamp">
               <span>{{ backup.provider }}</span>
               <b>{{ formatBytes(backup.sizeBytes) }}</b>
             </div>
             <div class="backup-copy">
               <strong>{{ backup.fileName }}</strong>
-              <p>{{ backup.note || t('operationsBatch.k34') }}</p>
+              <p>{{ backup.note || t("operationsBatch.noBackupNote") }}</p>
               <small>
                 {{ formatTime(backup.createdAt) }} · SHA-256
                 {{ backup.sha256.slice(0, 10) }}…
@@ -553,18 +612,20 @@ onMounted(refreshAll)
             </div>
             <div class="drill-state">
               <span
-                :class="backup.lastDrillSucceeded === true
-                  ? 'passed'
-                  : backup.lastDrillSucceeded === false
-                    ? 'failed'
-                    : 'pending'"
+                :class="
+                  backup.lastDrillSucceeded === true
+                    ? 'passed'
+                    : backup.lastDrillSucceeded === false
+                      ? 'failed'
+                      : 'pending'
+                "
               >
                 {{
                   backup.lastDrillSucceeded === true
-                    ? t('operationsBatch.k35')
+                    ? t("operationsBatch.drillPassed")
                     : backup.lastDrillSucceeded === false
-                      ? t('operationsBatch.k36')
-                      : t('operationsBatch.k37')
+                      ? t("operationsBatch.drillFailed")
+                      : t("operationsBatch.drillPending")
                 }}
               </span>
               <el-button
@@ -574,13 +635,17 @@ onMounted(refreshAll)
                 :disabled="backupBusy"
                 @click="runDrill(backup)"
               >
-                {{ t('operationsBatch.k16') }}
+                {{ t("operationsBatch.runRestoreDrill") }}
               </el-button>
             </div>
           </div>
         </div>
         <div v-else class="empty-backup">
-          {{ t('operationsBatch.k38') }}
+          {{
+            t(
+              "operationsBatch.noBackupsYetRunARestoreDrillAfterCreatingTheFirstBackup",
+            )
+          }}
         </div>
       </article>
     </section>
@@ -588,13 +653,17 @@ onMounted(refreshAll)
     <AppUpdateManagementPanel v-if="canManageOperations" />
 
     <section class="ledger-panel">
-      <div class="ledger-tabs" role="tablist" :aria-label="t('operationsBatch.k39')">
+      <div
+        class="ledger-tabs"
+        role="tablist"
+        :aria-label="t('operationsBatch.auditQueryType')"
+      >
         <button
           type="button"
           :class="{ active: activeLedger === 'audit' }"
           @click="activeLedger = 'audit'"
         >
-          {{ t('operationsBatch.k40') }}
+          {{ t("operationsBatch.operationLog") }}
           <span>{{ auditTotal }}</span>
         </button>
         <button
@@ -602,43 +671,84 @@ onMounted(refreshAll)
           :class="{ active: activeLedger === 'jobs' }"
           @click="activeLedger = 'jobs'"
         >
-          {{ t('operationsBatch.k41') }}
+          {{ t("operationsBatch.failedBackgroundJobs") }}
           <span>{{ jobTotal }}</span>
         </button>
       </div>
 
       <div v-if="activeLedger === 'audit'" class="ledger-content">
         <div class="query-strip">
-          <el-select v-model="auditFilter.method" clearable :placeholder="t('operationsBatch.k42')">
-            <el-option v-for="method in ['POST', 'PUT', 'PATCH', 'DELETE']" :key="method" :value="method" />
+          <el-select
+            v-model="auditFilter.method"
+            clearable
+            :placeholder="t('operationsBatch.requestMethod')"
+          >
+            <el-option
+              v-for="method in ['POST', 'PUT', 'PATCH', 'DELETE']"
+              :key="method"
+              :value="method"
+            />
           </el-select>
-          <el-input v-model="auditFilter.statusCode" clearable :placeholder="t('operationsBatch.k43')" />
-          <el-input v-model="auditFilter.userName" clearable :placeholder="t('operationsBatch.k44')" />
-          <el-input v-model="auditFilter.path" clearable :placeholder="t('operationsBatch.k45')" />
-          <el-input v-model="auditFilter.requestId" clearable :placeholder="t('operationsBatch.k46')" />
+          <el-input
+            v-model="auditFilter.statusCode"
+            clearable
+            :placeholder="t('operationsBatch.statusCodeEG500')"
+          />
+          <el-input
+            v-model="auditFilter.userName"
+            clearable
+            :placeholder="t('operationsBatch.account')"
+          />
+          <el-input
+            v-model="auditFilter.path"
+            clearable
+            :placeholder="t('operationsBatch.apiPath')"
+          />
+          <el-input
+            v-model="auditFilter.requestId"
+            clearable
+            :placeholder="t('operationsBatch.requestID')"
+          />
           <el-date-picker
             v-model="auditFilter.range"
             type="datetimerange"
             :start-placeholder="t('businessLabels.startTime')"
             :end-placeholder="t('businessLabels.endTime')"
-            :range-separator="t('operationsBatch.k47')"
+            :range-separator="t('operationsBatch.to')"
           />
-          <el-button type="primary" @click="searchAudit">{{ t('businessLabels.search') }}</el-button>
-          <el-button @click="resetAudit">{{ t('businessLabels.reset') }}</el-button>
+          <el-button type="primary" @click="searchAudit">{{
+            t("businessLabels.search")
+          }}</el-button>
+          <el-button @click="resetAudit">{{
+            t("businessLabels.reset")
+          }}</el-button>
         </div>
         <el-table v-loading="auditLoading" :data="auditRows" stripe>
           <el-table-column :label="t('appUpdates.time')" width="172">
-            <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
+            <template #default="{ row }">{{
+              formatTime(row.createdAt)
+            }}</template>
           </el-table-column>
-          <el-table-column prop="userName" :label="t('auth.login.username')" min-width="120">
-            <template #default="{ row }">{{ row.userName || t('operationsBatch.k48') }}</template>
+          <el-table-column
+            prop="userName"
+            :label="t('auth.login.username')"
+            min-width="120"
+          >
+            <template #default="{ row }">{{
+              row.userName || t("operationsBatch.unauthenticated")
+            }}</template>
           </el-table-column>
           <el-table-column :label="t('businessLabels.actions')" width="96">
             <template #default="{ row }">
               <span class="method-pill">{{ row.method }}</span>
             </template>
           </el-table-column>
-          <el-table-column prop="path" :label="t('operationsBatch.k45')" min-width="260" show-overflow-tooltip />
+          <el-table-column
+            prop="path"
+            :label="t('operationsBatch.apiPath')"
+            min-width="260"
+            show-overflow-tooltip
+          />
           <el-table-column :label="t('businessLabels.result')" width="90">
             <template #default="{ row }">
               <el-tag :type="httpStatusType(row.statusCode)" effect="plain">
@@ -646,23 +756,45 @@ onMounted(refreshAll)
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column :label="t('operationsBatch.k49')" width="96">
-            <template #default="{ row }">{{ row.durationMilliseconds }} ms</template>
+          <el-table-column :label="t('operationsBatch.duration')" width="96">
+            <template #default="{ row }"
+              >{{ row.durationMilliseconds }} ms</template
+            >
           </el-table-column>
-          <el-table-column prop="ipAddress" :label="t('operationsBatch.k50')" width="142">
-            <template #default="{ row }">{{ row.ipAddress || '—' }}</template>
+          <el-table-column
+            prop="ipAddress"
+            :label="t('operationsBatch.sourceIP')"
+            width="142"
+          >
+            <template #default="{ row }">{{ row.ipAddress || "—" }}</template>
           </el-table-column>
-          <el-table-column :label="t('operationsBatch.k46')" min-width="160" show-overflow-tooltip>
-            <template #default="{ row }">{{ row.requestId || '—' }}</template>
+          <el-table-column
+            :label="t('operationsBatch.requestID')"
+            min-width="160"
+            show-overflow-tooltip
+          >
+            <template #default="{ row }">{{ row.requestId || "—" }}</template>
           </el-table-column>
-          <el-table-column :label="t('operationsBatch.k51')" min-width="180" show-overflow-tooltip>
-            <template #default="{ row }">{{ row.userAgent || '—' }}</template>
+          <el-table-column
+            :label="t('operationsBatch.client')"
+            min-width="180"
+            show-overflow-tooltip
+          >
+            <template #default="{ row }">{{ row.userAgent || "—" }}</template>
           </el-table-column>
-          <el-table-column :label="t('operationsBatch.k52')" min-width="150" show-overflow-tooltip>
-            <template #default="{ row }">{{ row.errorType || '—' }}</template>
+          <el-table-column
+            :label="t('operationsBatch.exceptionType')"
+            min-width="150"
+            show-overflow-tooltip
+          >
+            <template #default="{ row }">{{ row.errorType || "—" }}</template>
           </el-table-column>
           <template #empty>
-            <span>{{ t('operationsBatch.k53') }}</span>
+            <span>{{
+              t(
+                "operationsBatch.noMatchingWriteOperationsOrFailedRequestsInThisTimeRange",
+              )
+            }}</span>
           </template>
         </el-table>
         <el-pagination
@@ -677,41 +809,88 @@ onMounted(refreshAll)
 
       <div v-else class="ledger-content">
         <div class="query-strip jobs-query">
-          <el-select v-model="jobFilter.kind" clearable :placeholder="t('operationsBatch.k54')">
-            <el-option :label="t('operationsBatch.k55')" value="AutomaticSchedule" />
-            <el-option :label="t('operationsBatch.k56')" value="SchedulePublish" />
-            <el-option :label="t('operationsBatch.k57')" value="MakeupExamAuto" />
-            <el-option :label="t('operationsBatch.k58')" value="ExamArrangement" />
-            <el-option :label="t('operationsBatch.k59')" value="ExamSignInExport" />
-            <el-option :label="t('operationsBatch.k60')" value="ExamPublish" />
-            <el-option :label="t('operationsBatch.k61')" value="CourseGradeStatisticsRefresh" />
-            <el-option :label="t('operationsBatch.k62')" value="GraduationAuditCalculation" />
-            <el-option :label="t('operationsBatch.k63')" value="DegreeAwardCalculation" />
-            <el-option :label="t('operationsBatch.k64')" value="DormitoryAutomaticAllocation" />
-            <el-option :label="t('operationsBatch.k65')" value="DormitoryHygieneCalculation" />
-            <el-option :label="t('operationsBatch.k66')" value="ComprehensiveAssessmentCalculation" />
+          <el-select
+            v-model="jobFilter.kind"
+            clearable
+            :placeholder="t('operationsBatch.jobType')"
+          >
+            <el-option
+              :label="t('operationsBatch.automaticScheduling')"
+              value="AutomaticSchedule"
+            />
+            <el-option
+              :label="t('operationsBatch.timetablePublication')"
+              value="SchedulePublish"
+            />
+            <el-option
+              :label="t('operationsBatch.automaticMakeupExamScheduling')"
+              value="MakeupExamAuto"
+            />
+            <el-option
+              :label="t('operationsBatch.examAndMakeupExamScheduling')"
+              value="ExamArrangement"
+            />
+            <el-option
+              :label="t('operationsBatch.examSignInExport')"
+              value="ExamSignInExport"
+            />
+            <el-option
+              :label="t('operationsBatch.examAndMakeupExamPublication')"
+              value="ExamPublish"
+            />
+            <el-option
+              :label="t('operationsBatch.courseGradeStatisticsRefresh')"
+              value="CourseGradeStatisticsRefresh"
+            />
+            <el-option
+              :label="t('operationsBatch.graduationAuditCalculation')"
+              value="GraduationAuditCalculation"
+            />
+            <el-option
+              :label="t('operationsBatch.degreeAwardAuditCalculation')"
+              value="DegreeAwardCalculation"
+            />
+            <el-option
+              :label="t('operationsBatch.automaticDormitoryAllocation')"
+              value="DormitoryAutomaticAllocation"
+            />
+            <el-option
+              :label="t('operationsBatch.dormitoryHygieneCalculation')"
+              value="DormitoryHygieneCalculation"
+            />
+            <el-option
+              :label="t('operationsBatch.comprehensiveAssessmentCalculation')"
+              value="ComprehensiveAssessmentCalculation"
+            />
           </el-select>
           <el-date-picker
             v-model="jobFilter.range"
             type="datetimerange"
             :start-placeholder="t('businessLabels.startTime')"
             :end-placeholder="t('businessLabels.endTime')"
-            :range-separator="t('operationsBatch.k47')"
+            :range-separator="t('operationsBatch.to')"
           />
-          <el-button type="primary" @click="searchJobs">{{ t('businessLabels.search') }}</el-button>
+          <el-button type="primary" @click="searchJobs">{{
+            t("businessLabels.search")
+          }}</el-button>
         </div>
         <div v-loading="jobsLoading" class="job-list">
           <article v-for="job in jobRows" :key="job.id" class="job-row">
             <div>
               <span>{{ job.kindLabel }}</span>
               <strong>{{ job.context }}</strong>
-              <small>{{ t('operationsBatch.k70', { id: job.id, count: job.processingAttempts }) }}</small>
+              <small>{{
+                t("operationsBatch.jobIdCountAttempts", {
+                  id: job.id,
+                  count: job.processingAttempts,
+                })
+              }}</small>
             </div>
             <p>{{ job.errorMessage }}</p>
             <time>{{ formatTime(job.completedAt || job.createdAt) }}</time>
           </article>
           <div v-if="!jobsLoading && !jobRows.length" class="jobs-empty">
-            {{ t('operationsBatch.k67') }}
+            {{ t("operationsBatch.noFailedBackgroundJobsInThisTimeRange") }}
           </div>
         </div>
         <el-pagination
@@ -782,12 +961,22 @@ onMounted(refreshAll)
   color: var(--signal);
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: .08em;
+  letter-spacing: 0.08em;
 }
 
-.swagger-panel h3 { margin: 4px 0; }
-.swagger-panel p { color: var(--muted); margin: 0; }
-.swagger-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 12px; }
+.swagger-panel h3 {
+  margin: 4px 0;
+}
+.swagger-panel p {
+  color: var(--muted);
+  margin: 0;
+}
+.swagger-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
 
 .console-kicker,
 .panel-heading span,
@@ -799,14 +988,14 @@ onMounted(refreshAll)
   color: #74818a;
   font-family: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
   font-size: 10px;
-  letter-spacing: .09em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
 }
 
 .console-heading h2 {
   font-size: clamp(25px, 3vw, 38px);
   font-weight: 720;
-  letter-spacing: -.04em;
+  letter-spacing: -0.04em;
   line-height: 1;
   margin: 8px 0 9px;
 }
@@ -825,10 +1014,11 @@ onMounted(refreshAll)
 
 .signal-board {
   background:
-    linear-gradient(90deg, rgba(31, 116, 104, .06) 1px, transparent 1px) 0 0 / 42px 100%,
+    linear-gradient(90deg, rgba(31, 116, 104, 0.06) 1px, transparent 1px) 0 0 /
+      42px 100%,
     var(--panel);
   border: 1px solid #cfd8d8;
-  box-shadow: 0 12px 30px rgba(33, 51, 59, .06);
+  box-shadow: 0 12px 30px rgba(33, 51, 59, 0.06);
   min-height: 184px;
 }
 
@@ -839,12 +1029,14 @@ onMounted(refreshAll)
   padding: 25px;
 }
 
-.signal-summary > span { color: #aebdc2; }
+.signal-summary > span {
+  color: #aebdc2;
+}
 
 .signal-summary strong {
   display: block;
   font-size: 34px;
-  letter-spacing: -.05em;
+  letter-spacing: -0.05em;
   margin: 28px 0 9px;
 }
 
@@ -902,8 +1094,16 @@ onMounted(refreshAll)
   width: 24px;
 }
 
-.signal-node.is-warning .signal-mark span { background: #fbf0dd; border-color: #dfc092; color: var(--warning); }
-.signal-node.is-unhealthy .signal-mark span { background: #fae7e5; border-color: #d7aaa6; color: var(--danger); }
+.signal-node.is-warning .signal-mark span {
+  background: #fbf0dd;
+  border-color: #dfc092;
+  color: var(--warning);
+}
+.signal-node.is-unhealthy .signal-mark span {
+  background: #fae7e5;
+  border-color: #d7aaa6;
+  color: var(--danger);
+}
 
 .signal-node h3 {
   font-size: 15px;
@@ -923,9 +1123,15 @@ onMounted(refreshAll)
   margin-top: 10px;
 }
 
-.is-warning { color: var(--warning) !important; }
-.is-unhealthy { color: var(--danger) !important; }
-.is-healthy { color: var(--signal) !important; }
+.is-warning {
+  color: var(--warning) !important;
+}
+.is-unhealthy {
+  color: var(--danger) !important;
+}
+.is-healthy {
+  color: var(--signal) !important;
+}
 
 .console-split {
   align-items: stretch;
@@ -939,8 +1145,13 @@ onMounted(refreshAll)
   border: 1px solid var(--line);
 }
 
-.alerts-panel { flex: 0 0 min(38%, 460px); }
-.backup-panel { flex: 1; min-width: 0; }
+.alerts-panel {
+  flex: 0 0 min(38%, 460px);
+}
+.backup-panel {
+  flex: 1;
+  min-width: 0;
+}
 
 .panel-heading {
   align-items: center;
@@ -968,7 +1179,10 @@ onMounted(refreshAll)
   width: 30px;
 }
 
-.alert-list { max-height: 365px; overflow: auto; }
+.alert-list {
+  max-height: 365px;
+  overflow: auto;
+}
 
 .alert-row {
   align-items: flex-start;
@@ -977,11 +1191,27 @@ onMounted(refreshAll)
   padding: 15px 18px;
 }
 
-.alert-row:last-child { border-bottom: 0; }
-.alert-row > .el-icon { color: var(--warning); font-size: 17px; margin-top: 2px; }
-.alert-row.is-critical > .el-icon { color: var(--danger); }
-.alert-row strong { display: block; font-size: 13px; line-height: 1.45; }
-.alert-row p { font-size: 11px; line-height: 1.55; margin: 4px 0 7px; }
+.alert-row:last-child {
+  border-bottom: 0;
+}
+.alert-row > .el-icon {
+  color: var(--warning);
+  font-size: 17px;
+  margin-top: 2px;
+}
+.alert-row.is-critical > .el-icon {
+  color: var(--danger);
+}
+.alert-row strong {
+  display: block;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.alert-row p {
+  font-size: 11px;
+  line-height: 1.55;
+  margin: 4px 0 7px;
+}
 
 .clear-state {
   align-items: flex-start;
@@ -990,9 +1220,17 @@ onMounted(refreshAll)
   padding: 30px 20px;
 }
 
-.clear-state .el-icon { color: var(--signal); font-size: 22px; }
-.clear-state strong { font-size: 14px; }
-.clear-state p { font-size: 12px; margin-top: 5px; }
+.clear-state .el-icon {
+  color: var(--signal);
+  font-size: 22px;
+}
+.clear-state strong {
+  font-size: 14px;
+}
+.clear-state p {
+  font-size: 12px;
+  margin-top: 5px;
+}
 
 .backup-rule {
   background: #f5f8f7;
@@ -1001,7 +1239,10 @@ onMounted(refreshAll)
   padding: 10px 18px;
 }
 
-.backup-list { max-height: 324px; overflow: auto; }
+.backup-list {
+  max-height: 324px;
+  overflow: auto;
+}
 
 .backup-row {
   align-items: center;
@@ -1010,7 +1251,9 @@ onMounted(refreshAll)
   padding: 13px 18px;
 }
 
-.backup-row:last-child { border-bottom: 0; }
+.backup-row:last-child {
+  border-bottom: 0;
+}
 
 .backup-stamp {
   border-right: 1px solid var(--line);
@@ -1026,17 +1269,54 @@ onMounted(refreshAll)
   text-transform: uppercase;
 }
 
-.backup-stamp b { display: block; font-size: 12px; margin-top: 5px; }
-.backup-copy { flex: 1; min-width: 0; }
-.backup-copy strong { display: block; font-family: "Cascadia Mono", Consolas, monospace; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.backup-copy p { font-size: 11px; margin: 5px 0; }
-.backup-copy small { font-size: 9px; }
-.drill-state { flex: 0 0 112px; text-align: right; }
-.drill-state > span { display: block; font-size: 10px; font-weight: 700; margin-bottom: 3px; }
-.drill-state .passed { color: var(--signal); }
-.drill-state .failed { color: var(--danger); }
-.drill-state .pending { color: var(--warning); }
-.empty-backup { color: var(--muted); font-size: 12px; padding: 30px 18px; }
+.backup-stamp b {
+  display: block;
+  font-size: 12px;
+  margin-top: 5px;
+}
+.backup-copy {
+  flex: 1;
+  min-width: 0;
+}
+.backup-copy strong {
+  display: block;
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.backup-copy p {
+  font-size: 11px;
+  margin: 5px 0;
+}
+.backup-copy small {
+  font-size: 9px;
+}
+.drill-state {
+  flex: 0 0 112px;
+  text-align: right;
+}
+.drill-state > span {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+.drill-state .passed {
+  color: var(--signal);
+}
+.drill-state .failed {
+  color: var(--danger);
+}
+.drill-state .pending {
+  color: var(--warning);
+}
+.empty-backup {
+  color: var(--muted);
+  font-size: 12px;
+  padding: 30px 18px;
+}
 
 .ledger-tabs {
   border-bottom: 1px solid var(--line);
@@ -1065,27 +1345,54 @@ onMounted(refreshAll)
   position: absolute;
   transform: scaleX(0);
   transform-origin: left;
-  transition: transform .18s ease;
+  transition: transform 0.18s ease;
   width: 100%;
 }
 
-.ledger-tabs button.active { color: var(--ink); }
-.ledger-tabs button.active::after { transform: scaleX(1); }
-.ledger-tabs span { background: #edf1f1; border-radius: 10px; font-size: 10px; margin-left: 6px; padding: 2px 6px; }
-.ledger-content { padding: 16px 18px 18px; }
+.ledger-tabs button.active {
+  color: var(--ink);
+}
+.ledger-tabs button.active::after {
+  transform: scaleX(1);
+}
+.ledger-tabs span {
+  background: #edf1f1;
+  border-radius: 10px;
+  font-size: 10px;
+  margin-left: 6px;
+  padding: 2px 6px;
+}
+.ledger-content {
+  padding: 16px 18px 18px;
+}
 
 .query-strip {
   display: grid;
   gap: 9px;
-  grid-template-columns: 110px 120px 140px minmax(150px, 1fr) minmax(150px, 1fr) 320px auto auto;
+  grid-template-columns: 110px 120px 140px minmax(150px, 1fr) minmax(
+      150px,
+      1fr
+    ) 320px auto auto;
   margin-bottom: 14px;
 }
 
-.jobs-query { grid-template-columns: 180px 360px auto; }
-.method-pill { color: #355b65; font-family: "Cascadia Mono", Consolas, monospace; font-size: 11px; font-weight: 700; }
-.el-pagination { justify-content: flex-end; margin-top: 16px; }
+.jobs-query {
+  grid-template-columns: 180px 360px auto;
+}
+.method-pill {
+  color: #355b65;
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+}
+.el-pagination {
+  justify-content: flex-end;
+  margin-top: 16px;
+}
 
-.job-list { min-height: 180px; }
+.job-list {
+  min-height: 180px;
+}
 
 .job-row {
   align-items: flex-start;
@@ -1094,61 +1401,180 @@ onMounted(refreshAll)
   padding: 15px 4px;
 }
 
-.job-row > div { flex: 0 0 260px; }
-.job-row span { color: var(--danger); display: block; font-size: 10px; font-weight: 750; letter-spacing: .06em; }
-.job-row strong { display: block; font-size: 13px; margin: 5px 0; }
-.job-row small { display: block; font-size: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.job-row p { flex: 1; font-size: 12px; line-height: 1.6; }
-.job-row time { color: var(--muted); flex: 0 0 150px; font-family: "Cascadia Mono", Consolas, monospace; font-size: 10px; text-align: right; }
-.jobs-empty { color: var(--muted); font-size: 12px; padding: 34px 4px; text-align: center; }
+.job-row > div {
+  flex: 0 0 260px;
+}
+.job-row span {
+  color: var(--danger);
+  display: block;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+}
+.job-row strong {
+  display: block;
+  font-size: 13px;
+  margin: 5px 0;
+}
+.job-row small {
+  display: block;
+  font-size: 9px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.job-row p {
+  flex: 1;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.job-row time {
+  color: var(--muted);
+  flex: 0 0 150px;
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 10px;
+  text-align: right;
+}
+.jobs-empty {
+  color: var(--muted);
+  font-size: 12px;
+  padding: 34px 4px;
+  text-align: center;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .ledger-tabs button::after { transition: none; }
+  .ledger-tabs button::after {
+    transition: none;
+  }
 }
 
 @media (max-width: 1180px) {
-  .signal-track { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 18px; }
-  .signal-node:nth-child(2)::after { display: none; }
-  .query-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .query-strip .el-date-editor { grid-column: span 2; width: 100%; }
-  .jobs-query { grid-template-columns: 180px minmax(300px, 1fr) auto; }
+  .signal-track {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 18px;
+  }
+  .signal-node:nth-child(2)::after {
+    display: none;
+  }
+  .query-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .query-strip .el-date-editor {
+    grid-column: span 2;
+    width: 100%;
+  }
+  .jobs-query {
+    grid-template-columns: 180px minmax(300px, 1fr) auto;
+  }
 }
 
 @media (max-width: 820px) {
   .signal-board,
-  .console-split { display: block; }
-  .signal-summary { padding: 20px; }
-  .signal-summary strong { margin-top: 16px; }
-  .signal-track { padding: 18px 8px; }
-  .alerts-panel { margin-bottom: 18px; }
-  .job-row { display: grid; gap: 8px; grid-template-columns: 1fr auto; }
+  .console-split {
+    display: block;
+  }
+  .signal-summary {
+    padding: 20px;
+  }
+  .signal-summary strong {
+    margin-top: 16px;
+  }
+  .signal-track {
+    padding: 18px 8px;
+  }
+  .alerts-panel {
+    margin-bottom: 18px;
+  }
+  .job-row {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: 1fr auto;
+  }
   .job-row > div,
   .job-row p,
-  .job-row time { grid-column: 1 / -1; text-align: left; }
+  .job-row time {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
 }
 
 @media (max-width: 560px) {
-  .operations-console { gap: 12px; }
-  .console-heading { align-items: flex-start; gap: 14px; }
-  .swagger-panel { align-items: flex-start; flex-direction: column; }
-  .console-heading p { font-size: 12px; line-height: 1.5; }
-  .signal-track { display: block; }
-  .signal-node { border-bottom: 1px solid #e4e9ea; padding: 13px 12px; }
-  .signal-node:last-child { border-bottom: 0; }
-  .signal-node::after { display: none !important; }
-  .signal-mark { float: left; margin: 0 12px 26px 0; }
-  .signal-node p { min-height: 0; }
-  .panel-heading { align-items: flex-start; gap: 12px; }
-  .backup-row { align-items: flex-start; flex-wrap: wrap; }
-  .backup-copy { min-width: calc(100% - 100px); }
-  .drill-state { display: flex; flex: 1 0 100%; justify-content: space-between; text-align: left; }
+  .operations-console {
+    gap: 12px;
+  }
+  .console-heading {
+    align-items: flex-start;
+    gap: 14px;
+  }
+  .swagger-panel {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .console-heading p {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .signal-track {
+    display: block;
+  }
+  .signal-node {
+    border-bottom: 1px solid #e4e9ea;
+    padding: 13px 12px;
+  }
+  .signal-node:last-child {
+    border-bottom: 0;
+  }
+  .signal-node::after {
+    display: none !important;
+  }
+  .signal-mark {
+    float: left;
+    margin: 0 12px 26px 0;
+  }
+  .signal-node p {
+    min-height: 0;
+  }
+  .panel-heading {
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .backup-row {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .backup-copy {
+    min-width: calc(100% - 100px);
+  }
+  .drill-state {
+    display: flex;
+    flex: 1 0 100%;
+    justify-content: space-between;
+    text-align: left;
+  }
   .query-strip,
-  .jobs-query { display: flex; flex-wrap: wrap; }
-  .query-strip > * { flex: 1 1 140px; }
-  .query-strip .el-date-editor { flex-basis: 100%; max-width: 100%; width: 100%; }
+  .jobs-query {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .query-strip > * {
+    flex: 1 1 140px;
+  }
+  .query-strip .el-date-editor {
+    flex-basis: 100%;
+    max-width: 100%;
+    width: 100%;
+  }
   .ledger-panel,
-  .ledger-content { min-width: 0; overflow: hidden; }
-  .ledger-content { padding: 12px; }
-  .el-pagination { justify-content: center; overflow: auto; }
+  .ledger-content {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .ledger-content {
+    padding: 12px;
+  }
+  .el-pagination {
+    justify-content: center;
+    overflow: auto;
+  }
 }
 </style>
