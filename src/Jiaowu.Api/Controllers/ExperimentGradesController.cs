@@ -8,10 +8,12 @@ using Jiaowu.Api.Infrastructure.Excel;
 using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Teaching;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 
 namespace Jiaowu.Api.Controllers;
 
@@ -20,8 +22,34 @@ namespace Jiaowu.Api.Controllers;
 [Route("api/experiment-grades")]
 public sealed class ExperimentGradesController(
     AppDbContext db,
-    ICurrentUserDataScope currentUserDataScope) : ControllerBase
+    ICurrentUserDataScope currentUserDataScope,
+    IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
+    private static readonly IReadOnlyDictionary<string, string> ExperimentGradesErrorKeys = new Dictionary<string, string>
+    {
+        ["当前账号未关联有效学生档案。"] = "ExperimentGrades.StudentProfile.NotLinked",
+        ["只有已发布或已关闭实验项目可以建立成绩单。"] = "ExperimentGrades.Sheet.ProjectMustBePublishedOrClosed",
+        ["该实验项目已经建立成绩单。"] = "ExperimentGrades.Sheet.AlreadyExists",
+        ["实验项目当前没有可评分学生。"] = "ExperimentGrades.Sheet.NoStudentsToGrade",
+        ["当前状态不能修改实验评分方案。"] = "ExperimentGrades.Settings.CannotEditCurrentState",
+        ["成绩单提交后不能继续修改。"] = "ExperimentGrades.Sheet.SubmittedCannotEdit",
+        ["包含无效或重复的实验成绩记录。"] = "ExperimentGrades.Records.InvalidOrDuplicate",
+        ["实验尝试次数应在 1—20 次之间。"] = "ExperimentGrades.Records.AttemptCountRange",
+        ["包含无效、重复或超出 0—100 分的评分项。"] = "ExperimentGrades.Items.InvalidDuplicateOrOutOfRange",
+        ["只有录入中或已退回实验成绩单可以导入成绩。"] = "ExperimentGrades.Import.DraftOrReturnedOnly",
+        ["Excel 中没有可导入的实验成绩数据。"] = "ExperimentGrades.Import.NoData",
+        ["成绩单提交后不能同步参与学生。"] = "ExperimentGrades.Participants.SubmittedCannotSync",
+        ["只有草稿或已退回实验成绩单可以提交。"] = "ExperimentGrades.Sheet.DraftOrReturnedOnly",
+        ["实验成绩单没有学生记录。"] = "ExperimentGrades.Sheet.NoStudentRecords",
+        ["仍有学生未登记实验参与状态。"] = "ExperimentGrades.Participants.StatusRequired",
+        ["仍有已完成或补做学生缺少必填评分项。"] = "ExperimentGrades.Items.RequiredMissing",
+        ["只有待审核实验成绩单可以通过审核。"] = "ExperimentGrades.Review.PendingOnlyApprove",
+        ["只有待审核实验成绩单可以退回。"] = "ExperimentGrades.Review.PendingOnlyReturn",
+        ["退回时必须填写修改意见。"] = "ExperimentGrades.Review.CommentRequired",
+        ["只有审核通过的实验成绩单可以发布。"] = "ExperimentGrades.Publish.ApprovedOnly",
+        ["教学任务已归档，实验成绩仅可查看或导出，不能再操作。"] = "ExperimentGrades.Task.ArchivedReadOnly",
+    };
+
     private const string Managers =
         SystemRoles.SuperAdmin + "," +
         SystemRoles.AcademicAdmin + "," +
@@ -1398,15 +1426,15 @@ public sealed class ExperimentGradesController(
 
     private static string ParticipationLabel(
         ExperimentParticipationStatus status) => status switch
-    {
-        ExperimentParticipationStatus.Pending => "待登记",
-        ExperimentParticipationStatus.Completed => "已完成",
-        ExperimentParticipationStatus.Absent => "缺席",
-        ExperimentParticipationStatus.Excused => "请假",
-        ExperimentParticipationStatus.Makeup => "补做",
-        ExperimentParticipationStatus.Exempt => "免做",
-        _ => "待登记"
-    };
+        {
+            ExperimentParticipationStatus.Pending => "待登记",
+            ExperimentParticipationStatus.Completed => "已完成",
+            ExperimentParticipationStatus.Absent => "缺席",
+            ExperimentParticipationStatus.Excused => "请假",
+            ExperimentParticipationStatus.Makeup => "补做",
+            ExperimentParticipationStatus.Exempt => "免做",
+            _ => "待登记"
+        };
 
     private static string SheetStatusLabel(ExperimentGradeSheetStatus status) =>
         status switch
@@ -1467,9 +1495,9 @@ public sealed class ExperimentGradesController(
 
     private ActionResult ImportValidationProblem(IReadOnlyList<string> errors)
     {
-        foreach (var error in errors.Take(50)) ModelState.AddModelError("file", error);
+        foreach (var error in errors.Take(50)) ModelState.AddModelError("file", LocalizeExperimentGradeImportError(error));
         if (errors.Count > 50)
-            ModelState.AddModelError("file", $"另有 {errors.Count - 50} 条错误未显示。");
+            ModelState.AddModelError("file", SharedResourceText.Get(localizer, "ExperimentGrades.Import.MoreErrors", errors.Count - 50));
         return ValidationProblem(ModelState);
     }
 
@@ -1488,13 +1516,48 @@ public sealed class ExperimentGradesController(
     private static string? Normalize(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
+    private string LocalizeExperimentGradeImportError(string error)
+    {
+        if (System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "en")
+            return error;
+
+        var rowMatch = System.Text.RegularExpressions.Regex.Match(error, "^第 (?<row>\\d+) 行：(?<detail>.*)$");
+        if (!rowMatch.Success) return error;
+        var row = int.Parse(rowMatch.Groups["row"].Value, System.Globalization.CultureInfo.InvariantCulture);
+        var detail = rowMatch.Groups["detail"].Value;
+
+        if (detail == "学号不能为空。")
+            return SharedResourceText.Get(localizer, "ExperimentGrades.Import.Row.StudentNumberRequired", row);
+        var studentMatch = System.Text.RegularExpressions.Regex.Match(detail, "^学号“(?<number>.+)”不在本实验成绩单中。$");
+        if (studentMatch.Success)
+            return SharedResourceText.Get(localizer, "ExperimentGrades.Import.Row.StudentNotInSheet", row, studentMatch.Groups["number"].Value);
+        if (detail == "“参与状态”请填写待登记、已完成、缺席、请假、补做或免做。")
+            return SharedResourceText.Get(localizer, "ExperimentGrades.Import.Row.ParticipationStatusInvalid", row);
+        if (detail == "“安全违规”请填写是或否。")
+            return SharedResourceText.Get(localizer, "ExperimentGrades.Import.Row.SafetyViolationInvalid", row);
+        if (detail == "“实验次数”请填写 1—20 的整数。")
+            return SharedResourceText.Get(localizer, "ExperimentGrades.Import.Row.AttemptCountInvalid", row);
+        var numberMatch = System.Text.RegularExpressions.Regex.Match(detail, "^“(?<header>.+)”请填写 (?<min>\\d+)—(?<max>\\d+) 的数值或留空。$");
+        if (numberMatch.Success)
+            return SharedResourceText.Get(localizer, "ExperimentGrades.Import.Row.NumberInvalid", row, numberMatch.Groups["header"].Value,
+                int.Parse(numberMatch.Groups["min"].Value, System.Globalization.CultureInfo.InvariantCulture),
+                int.Parse(numberMatch.Groups["max"].Value, System.Globalization.CultureInfo.InvariantCulture));
+        return error;
+    }
+
     private ActionResult ConflictProblem(string detail) =>
         Conflict(new ProblemDetails
         {
-            Title = "无法完成实验成绩操作",
-            Detail = detail,
+            Title = SharedResourceText.Get(localizer, "ExperimentGrades.Errors.Title"),
+            Detail = LocalizeExperimentGradeMessage(detail),
             Status = StatusCodes.Status409Conflict
         });
+
+    private ActionResult ValidationProblem(string detail) =>
+        base.ValidationProblem(detail: LocalizeExperimentGradeMessage(detail));
+
+    private string LocalizeExperimentGradeMessage(string detail) =>
+        ExperimentGradesErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
 
     private sealed record ExperimentParticipantSeed(
         Guid StudentId,

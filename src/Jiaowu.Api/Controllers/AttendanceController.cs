@@ -10,10 +10,12 @@ using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Excel;
 using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Teaching;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 
 namespace Jiaowu.Api.Controllers;
 
@@ -22,8 +24,35 @@ namespace Jiaowu.Api.Controllers;
 [Route("api/attendance")]
 public sealed class AttendanceController(
     AppDbContext db,
-    ICurrentUserDataScope currentUserDataScope) : ControllerBase
+    ICurrentUserDataScope currentUserDataScope,
+    IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
+    private static readonly IReadOnlyDictionary<string, string> AttendanceErrorKeys = new Dictionary<string, string>
+    {
+        ["教学任务已归档，不能新建考勤表。"] = "Attendance.Task.ArchivedCannotCreate",
+        ["该教学班没有有效学生。"] = "Attendance.Class.NoActiveStudents",
+        ["不支持该签到方式。"] = "Attendance.CheckIn.MethodUnsupported",
+        ["签到时长应为 1 至 180 分钟。"] = "Attendance.CheckIn.DurationRange",
+        ["请获取有效的签到位置。"] = "Attendance.CheckIn.LocationRequired",
+        ["定位签到范围应为 20 至 1000 米。"] = "Attendance.CheckIn.RadiusRange",
+        ["考勤表已提交，不能修改。"] = "Attendance.Sheet.SubmittedCannotEdit",
+        ["考勤表已提交，不能导入。"] = "Attendance.Sheet.SubmittedCannotImport",
+        ["考勤表已提交。"] = "Attendance.Sheet.AlreadySubmitted",
+        ["考勤表已提交，签到活动已经结束。"] = "Attendance.Sheet.SubmittedCheckInEnded",
+        ["普通点名没有在线签到活动。"] = "Attendance.Sheet.NoOnlineCheckIn",
+        ["该考勤表不是扫码签到。"] = "Attendance.Sheet.NotQrCheckIn",
+        ["签到尚未开始或已经结束。"] = "Attendance.CheckIn.NotOpen",
+        ["当前账号未关联学生档案。"] = "Attendance.StudentProfile.NotLinked",
+        ["缺少签到活动信息。"] = "Attendance.CheckIn.ActivityMissing",
+        ["教学任务已归档，签到活动已停止。"] = "Attendance.Task.ArchivedCheckInStopped",
+        ["教学任务已归档，不能提交考勤申诉。"] = "Attendance.Appeal.TaskArchived",
+        ["已有申诉正在处理中。"] = "Attendance.Appeal.AlreadyPending",
+        ["该考勤记录申诉已通过。"] = "Attendance.Appeal.AlreadyApproved",
+        ["当前账号未关联任何班级。"] = "Attendance.Counselor.NoClassesLinked",
+        ["您不是该班级的辅导员。"] = "Attendance.Counselor.NotAssignedToClass",
+        ["该申诉不在待处理状态。"] = "Attendance.Appeal.NotPending",
+    };
+
     private const string AttendanceRoles =
         SystemRoles.SuperAdmin + "," +
         SystemRoles.AcademicAdmin + "," +
@@ -1750,10 +1779,13 @@ public sealed class AttendanceController(
     private ActionResult ConflictProblem(string detail) =>
         Conflict(new ProblemDetails
         {
-            Title = "无法完成考勤操作",
-            Detail = detail,
+            Title = SharedResourceText.Get(localizer, "Attendance.Errors.Title"),
+            Detail = LocalizeAttendanceMessage(detail),
             Status = StatusCodes.Status409Conflict
         });
+
+    private string LocalizeAttendanceMessage(string detail) =>
+        AttendanceErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
 }
 
 public sealed record AttendanceSheetRequest(

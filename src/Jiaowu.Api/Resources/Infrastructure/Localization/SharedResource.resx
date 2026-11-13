@@ -374,4 +374,56 @@
   <data name="MakeupExams.Enrollment.ExistingMakeupExams" xml:space="preserve"><value>以下学生该时段已有其他补考：{0}</value></data>
   <data name="MakeupExams.Timetable.StartPeriodUnconfigured" xml:space="preserve"><value>起始节次 {0} 不在已配置的时间表中。</value></data>
   <data name="MakeupExams.Timetable.EndPeriodUnconfigured" xml:space="preserve"><value>结束节次 {0} 不在已配置的时间表中。</value></data>
+  <data name="Attendance.Task.ArchivedCannotCreate" xml:space="preserve"><value>教学任务已归档，不能新建考勤表。</value></data>
+  <data name="Attendance.Class.NoActiveStudents" xml:space="preserve"><value>该教学班没有有效学生。</value></data>
+  <data name="Attendance.CheckIn.MethodUnsupported" xml:space="preserve"><value>不支持该签到方式。</value></data>
+  <data name="Attendance.CheckIn.DurationRange" xml:space="preserve"><value>签到时长应为 1 至 180 分钟。</value></data>
+  <data name="Attendance.CheckIn.LocationRequired" xml:space="preserve"><value>请获取有效的签到位置。</value></data>
+  <data name="Attendance.CheckIn.RadiusRange" xml:space="preserve"><value>定位签到范围应为 20 至 1000 米。</value></data>
+  <data name="Attendance.Sheet.SubmittedCannotEdit" xml:space="preserve"><value>考勤表已提交，不能修改。</value></data>
+  <data name="Attendance.Sheet.SubmittedCannotImport" xml:space="preserve"><value>考勤表已提交，不能导入。</value></data>
+  <data name="Attendance.Sheet.AlreadySubmitted" xml:space="preserve"><value>考勤表已提交。</value></data>
+  <data name="Attendance.Sheet.SubmittedCheckInEnded" xml:space="preserve"><value>考勤表已提交，签到活动已经结束。</value></data>
+  <data name="Attendance.Sheet.NoOnlineCheckIn" xml:space="preserve"><value>普通点名没有在线签到活动。</value></data>
+  <data name="Attendance.Sheet.NotQrCheckIn" xml:space="preserve"><value>该考勤表不是扫码签到。</value></data>
+  <data name="Attendance.CheckIn.NotOpen" xml:space="preserve"><value>签到尚未开始或已经结束。</value></data>
+  <data name="Attendance.StudentProfile.NotLinked" xml:space="preserve"><value>当前账号未关联学生档案。</value></data>
+  <data name="Attendance.CheckIn.ActivityMissing" xml:space="preserve"><value>缺少签到活动信息。</value></data>
+  <data name="Attendance.Task.ArchivedCheckInStopped" xml:space="preserve"><value>教学任务已归档，签到活动已停止。</value></data>
+  <data name="Attendance.Appeal.TaskArchived" xml:space="preserve"><value>教学任务已归档，不能提交考勤申诉。</value></data>
+  <data name="Attendance.Appeal.AlreadyPending" xml:space="preserve"><value>已有申诉正在处理中。</value></data>
+  <data name="Attendance.Appeal.AlreadyApproved" xml:space="preserve"><value>该考勤记录申诉已通过。</value></data>
+  <data name="Attendance.Counselor.NoClassesLinked" xml:space="preserve"><value>当前账号未关联任何班级。</value></data>
+  <data name="Attendance.Counselor.NotAssignedToClass" xml:space="preserve"><value>您不是该班级的辅导员。</value></data>
+  <data name="Attendance.Appeal.NotPending" xml:space="preserve"><value>该申诉不在待处理状态。</value></data>
+  <data name="Attendance.Errors.Title" xml:space="preserve"><value>无法完成考勤操作</value></data>
+  <data name="ExperimentGrades.StudentProfile.NotLinked" xml:space="preserve"><value>当前账号未关联有效学生档案。</value></data>
+  <data name="ExperimentGrades.Sheet.ProjectMustBePublishedOrClosed" xml:space="preserve"><value>只有已发布或已关闭实验项目可以建立成绩单。</value></data>
+  <data name="ExperimentGrades.Sheet.AlreadyExists" xml:space="preserve"><value>该实验项目已经建立成绩单。</value></data>
+  <data name="ExperimentGrades.Sheet.NoStudentsToGrade" xml:space="preserve"><value>实验项目当前没有可评分学生。</value></data>
+  <data name="ExperimentGrades.Settings.CannotEditCurrentState" xml:space="preserve"><value>当前状态不能修改实验评分方案。</value></data>
+  <data name="ExperimentGrades.Sheet.SubmittedCannotEdit" xml:space="preserve"><value>成绩单提交后不能继续修改。</value></data>
+  <data name="ExperimentGrades.Records.InvalidOrDuplicate" xml:space="preserve"><value>包含无效或重复的实验成绩记录。</value></data>
+  <data name="ExperimentGrades.Records.AttemptCountRange" xml:space="preserve"><value>实验尝试次数应在 1—20 次之间。</value></data>
+  <data name="ExperimentGrades.Items.InvalidDuplicateOrOutOfRange" xml:space="preserve"><value>包含无效、重复或超出 0—100 分的评分项。</value></data>
+  <data name="ExperimentGrades.Import.DraftOrReturnedOnly" xml:space="preserve"><value>只有录入中或已退回实验成绩单可以导入成绩。</value></data>
+  <data name="ExperimentGrades.Import.NoData" xml:space="preserve"><value>Excel 中没有可导入的实验成绩数据。</value></data>
+  <data name="ExperimentGrades.Participants.SubmittedCannotSync" xml:space="preserve"><value>成绩单提交后不能同步参与学生。</value></data>
+  <data name="ExperimentGrades.Sheet.DraftOrReturnedOnly" xml:space="preserve"><value>只有草稿或已退回实验成绩单可以提交。</value></data>
+  <data name="ExperimentGrades.Sheet.NoStudentRecords" xml:space="preserve"><value>实验成绩单没有学生记录。</value></data>
+  <data name="ExperimentGrades.Participants.StatusRequired" xml:space="preserve"><value>仍有学生未登记实验参与状态。</value></data>
+  <data name="ExperimentGrades.Items.RequiredMissing" xml:space="preserve"><value>仍有已完成或补做学生缺少必填评分项。</value></data>
+  <data name="ExperimentGrades.Review.PendingOnlyApprove" xml:space="preserve"><value>只有待审核实验成绩单可以通过审核。</value></data>
+  <data name="ExperimentGrades.Review.PendingOnlyReturn" xml:space="preserve"><value>只有待审核实验成绩单可以退回。</value></data>
+  <data name="ExperimentGrades.Review.CommentRequired" xml:space="preserve"><value>退回时必须填写修改意见。</value></data>
+  <data name="ExperimentGrades.Publish.ApprovedOnly" xml:space="preserve"><value>只有审核通过的实验成绩单可以发布。</value></data>
+  <data name="ExperimentGrades.Task.ArchivedReadOnly" xml:space="preserve"><value>教学任务已归档，实验成绩仅可查看或导出，不能再操作。</value></data>
+  <data name="ExperimentGrades.Errors.Title" xml:space="preserve"><value>无法完成实验成绩操作</value></data>
+  <data name="ExperimentGrades.Import.Row.StudentNumberRequired" xml:space="preserve"><value>第 {0} 行：学号不能为空。</value></data>
+  <data name="ExperimentGrades.Import.Row.StudentNotInSheet" xml:space="preserve"><value>第 {0} 行：学号“{1}”不在本实验成绩单中。</value></data>
+  <data name="ExperimentGrades.Import.Row.ParticipationStatusInvalid" xml:space="preserve"><value>第 {0} 行：“参与状态”请填写待登记、已完成、缺席、请假、补做或免做。</value></data>
+  <data name="ExperimentGrades.Import.Row.SafetyViolationInvalid" xml:space="preserve"><value>第 {0} 行：“安全违规”请填写是或否。</value></data>
+  <data name="ExperimentGrades.Import.Row.AttemptCountInvalid" xml:space="preserve"><value>第 {0} 行：“实验次数”请填写 1—20 的整数。</value></data>
+  <data name="ExperimentGrades.Import.Row.NumberInvalid" xml:space="preserve"><value>第 {0} 行：“{1}”请填写 {2:0}—{3:0} 的数值或留空。</value></data>
+  <data name="ExperimentGrades.Import.MoreErrors" xml:space="preserve"><value>另有 {0} 条错误未显示。</value></data>
 </root>
