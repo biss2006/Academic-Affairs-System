@@ -6,17 +6,39 @@ using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Excel;
 using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Localization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 
 namespace Jiaowu.Api.Controllers;
 
 [ApiController]
 [Authorize]
 [Route("api/dormitory-hygiene")]
-public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserDataScope scope) : ControllerBase
+public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserDataScope scope,
+    IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
+    private static readonly IReadOnlyDictionary<string, string> DormitoryHygieneErrorKeys = new Dictionary<string, string>
+    {
+        ["批次名称不能为空且不能超过 150 个字符。"] = "DormitoryHygiene.Batch.NameRequired",
+        ["检查人员不能超过 100 个字符。"] = "DormitoryHygiene.Batch.InspectorMaxLength",
+        ["已发布的检查批次不能删除，可修改批次信息或成绩后重新发布。"] = "DormitoryHygiene.Batch.PublishedCannotDelete",
+        ["单次应提交 1 到 2000 条宿舍成绩。"] = "DormitoryHygiene.Scores.CountRange",
+        ["Excel 中没有可导入的宿舍成绩。"] = "DormitoryHygiene.Import.NoData",
+        ["没有宿舍成绩，不能发布。"] = "DormitoryHygiene.Batch.NoScoresToPublish",
+        ["请选择 1 到 500 个检查批次。"] = "DormitoryHygiene.Summary.BatchCountRange",
+        ["所选学期不存在。"] = "DormitoryHygiene.Term.NotFound",
+        ["只能选择目标学期日期范围内的已发布检查批次。"] = "DormitoryHygiene.Summary.PublishedBatchesInTermOnly",
+        ["该学期已有正在排队或计算中的汇总任务，请等待任务完成。"] = "DormitoryHygiene.Summary.AlreadyRunning",
+        ["当前账号未关联有效学生档案。"] = "DormitoryHygiene.StudentProfile.NotLinked",
+        ["本次提交中宿舍不能重复。"] = "DormitoryHygiene.Scores.DuplicateRoom",
+        ["存在不存在的宿舍，请刷新宿舍档案后重试。"] = "DormitoryHygiene.Scores.RoomNotFound",
+        ["每个卫生分项必须在 0 到 20 分之间。"] = "DormitoryHygiene.Scores.Range",
+        ["问题说明不能超过 1000 个字符，备注不能超过 500 个字符。"] = "DormitoryHygiene.Scores.TextLength",
+    };
+
     private const string Managers = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.DormitoryAdmin;
     private const string Viewers = Managers + "," + SystemRoles.CollegeAdmin + "," + SystemRoles.Counselor;
     private static readonly string[] ImportHeaders =
@@ -44,12 +66,18 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(x => new
             {
-                x.Id, BuildingName = x.DormitoryBuilding!.Name, x.RoomNumber, x.Floor,
+                x.Id,
+                BuildingName = x.DormitoryBuilding!.Name,
+                x.RoomNumber,
+                x.Floor,
                 Capacity = x.Beds.Count(b => b.IsEnabled),
-                OccupantCount = x.Beds.Count(b => b.Occupancy != null), x.Notes,
+                OccupantCount = x.Beds.Count(b => b.Occupancy != null),
+                x.Notes,
                 Occupants = x.Beds.Where(b => b.Occupancy != null).OrderBy(b => b.BedNumber).Select(b => new
                 {
-                    b.Occupancy!.StudentId, b.Occupancy.Student!.StudentNumber, b.Occupancy.Student.Name,
+                    b.Occupancy!.StudentId,
+                    b.Occupancy.Student!.StudentNumber,
+                    b.Occupancy.Student.Name,
                     BedNumber = b.BedNumber,
                     CollegeName = b.Occupancy.Student.AdministrativeClass!.Major!.College!.Name,
                     ClassName = b.Occupancy.Student.AdministrativeClass.Name
@@ -78,7 +106,13 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(x => new
             {
-                x.Id, x.Name, x.InspectionDate, x.Inspector, x.Status, x.PublicationCount, x.PublishedAt,
+                x.Id,
+                x.Name,
+                x.InspectionDate,
+                x.Inspector,
+                x.Status,
+                x.PublicationCount,
+                x.PublishedAt,
                 ScoreCount = x.Scores.Count(s => rooms.Any(r => r.Id == s.DormitoryRoomId)),
                 ViolationCount = x.Scores.Count(s => s.IsViolation && rooms.Any(r => r.Id == s.DormitoryRoomId)),
                 AverageScore = x.Scores.Where(s => rooms.Any(r => r.Id == s.DormitoryRoomId))
@@ -150,7 +184,8 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
                   select new { score, room };
         var summary = await all.GroupBy(_ => 1).Select(x => new
         {
-            TotalCount = x.Count(), AverageScore = Math.Round(x.Average(v => v.score.TotalScore), 1),
+            TotalCount = x.Count(),
+            AverageScore = Math.Round(x.Average(v => v.score.TotalScore), 1),
             ExcellentCount = x.Count(v => v.score.Grade == DormitoryHygieneGrade.Excellent),
             UnqualifiedCount = x.Count(v => v.score.Grade == DormitoryHygieneGrade.Unqualified),
             ViolationCount = x.Count(v => v.score.IsViolation)
@@ -171,11 +206,23 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(x => new
             {
-                x.score.Id, x.score.DormitoryRoomId, x.room.DormitoryBuildingId,
-                BuildingName = x.room.DormitoryBuilding!.Name, x.room.RoomNumber, x.room.Floor,
+                x.score.Id,
+                x.score.DormitoryRoomId,
+                x.room.DormitoryBuildingId,
+                BuildingName = x.room.DormitoryBuilding!.Name,
+                x.room.RoomNumber,
+                x.room.Floor,
                 OccupantCount = x.room.Beds.Count(b => b.Occupancy != null),
-                x.score.FloorScore, x.score.BeddingScore, x.score.BelongingsScore, x.score.FacilitiesScore,
-                x.score.SafetyScore, x.score.TotalScore, x.score.Grade, x.score.IsViolation, x.score.Issues, x.score.Notes
+                x.score.FloorScore,
+                x.score.BeddingScore,
+                x.score.BelongingsScore,
+                x.score.FacilitiesScore,
+                x.score.SafetyScore,
+                x.score.TotalScore,
+                x.score.Grade,
+                x.score.IsViolation,
+                x.score.Issues,
+                x.score.Notes
             }).ToListAsync(ct);
         return Ok(new
         {
@@ -224,10 +271,19 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
         var data = await query.OrderBy(x => x.room.DormitoryBuilding!.Code).ThenBy(x => x.room.RoomNumber)
             .Select(x => new
             {
-                BuildingName = x.room.DormitoryBuilding!.Name, x.room.RoomNumber, x.room.Floor,
-                x.score.FloorScore, x.score.BeddingScore, x.score.BelongingsScore,
-                x.score.FacilitiesScore, x.score.SafetyScore, x.score.TotalScore,
-                x.score.Grade, x.score.IsViolation, x.score.Issues, x.score.Notes
+                BuildingName = x.room.DormitoryBuilding!.Name,
+                x.room.RoomNumber,
+                x.room.Floor,
+                x.score.FloorScore,
+                x.score.BeddingScore,
+                x.score.BelongingsScore,
+                x.score.FacilitiesScore,
+                x.score.SafetyScore,
+                x.score.TotalScore,
+                x.score.Grade,
+                x.score.IsViolation,
+                x.score.Issues,
+                x.score.Notes
             }).ToListAsync(ct);
         string[] headers = ["宿舍楼", "房间号", "楼层", .. ImportHeaders.Skip(2), "总分", "等级"];
         var rows = data.Select(x => (IReadOnlyList<object?>)
@@ -303,7 +359,10 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
             .OrderBy(x => x.InspectionDate).ThenBy(x => x.Name)
             .Select(x => new
             {
-                x.Id, x.Name, x.InspectionDate, x.Inspector,
+                x.Id,
+                x.Name,
+                x.InspectionDate,
+                x.Inspector,
                 ScoreCount = x.Scores.Count,
                 AverageScore = x.Scores.Select(s => (decimal?)s.TotalScore).Average(),
                 ViolationCount = x.Scores.Count(s => s.IsViolation)
@@ -325,9 +384,17 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(x => new
             {
-                x.Id, x.AcademicTermId, TermName = x.AcademicTerm!.Name, x.Status,
-                x.SelectedBatchCount, x.StudentCount, x.StudentWithoutScoreCount,
-                x.StartedAt, x.CompletedAt, x.ErrorMessage, x.CreatedAt,
+                x.Id,
+                x.AcademicTermId,
+                TermName = x.AcademicTerm!.Name,
+                x.Status,
+                x.SelectedBatchCount,
+                x.StudentCount,
+                x.StudentWithoutScoreCount,
+                x.StartedAt,
+                x.CompletedAt,
+                x.ErrorMessage,
+                x.CreatedAt,
                 CreatedBy = x.CreatedByUser!.DisplayName,
                 BatchNames = x.SelectedBatches.OrderBy(b => b.DormitoryHygieneBatch!.InspectionDate)
                     .Select(b => b.DormitoryHygieneBatch!.Name).ToList()
@@ -344,12 +411,21 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
             .Where(x => x.Id == id)
             .Select(x => new
             {
-                x.Id, x.AcademicTermId, TermName = x.AcademicTerm!.Name, x.Status,
-                x.SelectedBatchCount, x.StudentCount, x.StudentWithoutScoreCount,
-                x.StartedAt, x.CompletedAt, x.ErrorMessage, x.CreatedAt,
+                x.Id,
+                x.AcademicTermId,
+                TermName = x.AcademicTerm!.Name,
+                x.Status,
+                x.SelectedBatchCount,
+                x.StudentCount,
+                x.StudentWithoutScoreCount,
+                x.StartedAt,
+                x.CompletedAt,
+                x.ErrorMessage,
+                x.CreatedAt,
                 Batches = x.SelectedBatches.OrderBy(b => b.DormitoryHygieneBatch!.InspectionDate).Select(b => new
                 {
-                    b.DormitoryHygieneBatchId, b.DormitoryHygieneBatch!.Name,
+                    b.DormitoryHygieneBatchId,
+                    b.DormitoryHygieneBatch!.Name,
                     b.DormitoryHygieneBatch.InspectionDate
                 }).ToList()
             }).FirstOrDefaultAsync(ct);
@@ -368,11 +444,16 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(x => new
             {
-                x.StudentId, x.Student!.StudentNumber, x.Student.Name,
+                x.StudentId,
+                x.Student!.StudentNumber,
+                x.Student.Name,
                 ClassName = x.Student.AdministrativeClass!.Name,
                 MajorName = x.Student.AdministrativeClass.Major!.Name,
-                x.AverageScore, x.ExpectedBatchCount, x.IncludedScoreCount,
-                x.MissingScoreCount, x.ViolationCount
+                x.AverageScore,
+                x.ExpectedBatchCount,
+                x.IncludedScoreCount,
+                x.MissingScoreCount,
+                x.ViolationCount
             }).ToListAsync(ct);
         return Ok(new { Calculation = calculation, Results = new { Items = items, Page = page, PageSize = pageSize, Total = total } });
     }
@@ -464,21 +545,50 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
             .Where(x => roomIds.Contains(x.DormitoryRoomId) && x.DormitoryHygieneBatch!.Status == DormitoryHygieneBatchStatus.Published)
             .Select(x => new
             {
-                x.Id, x.DormitoryHygieneBatchId, BatchName = x.DormitoryHygieneBatch!.Name,
-                x.DormitoryHygieneBatch.InspectionDate, x.DormitoryHygieneBatch.Inspector,
+                x.Id,
+                x.DormitoryHygieneBatchId,
+                BatchName = x.DormitoryHygieneBatch!.Name,
+                x.DormitoryHygieneBatch.InspectionDate,
+                x.DormitoryHygieneBatch.Inspector,
                 x.DormitoryRoomId,
-                x.FloorScore, x.BeddingScore, x.BelongingsScore, x.FacilitiesScore,
-                x.SafetyScore, x.TotalScore, x.Grade, x.IsViolation, x.Issues, x.Notes
+                x.FloorScore,
+                x.BeddingScore,
+                x.BelongingsScore,
+                x.FacilitiesScore,
+                x.SafetyScore,
+                x.TotalScore,
+                x.Grade,
+                x.IsViolation,
+                x.Issues,
+                x.Notes
             }).ToListAsync(ct);
-        var scores = scoreRows.Select(score => new { Score = score, Stay = stays.FirstOrDefault(stay => stay.RoomId == score.DormitoryRoomId &&
-                score.InspectionDate >= stay.StartDate && (!stay.EndDate.HasValue || score.InspectionDate < stay.EndDate.Value)) })
+        var scores = scoreRows.Select(score => new
+        {
+            Score = score,
+            Stay = stays.FirstOrDefault(stay => stay.RoomId == score.DormitoryRoomId &&
+                score.InspectionDate >= stay.StartDate && (!stay.EndDate.HasValue || score.InspectionDate < stay.EndDate.Value))
+        })
             .Where(x => x.Stay is not null).OrderByDescending(x => x.Score.InspectionDate)
             .Select(x => new
             {
-                x.Score.Id, x.Score.DormitoryHygieneBatchId, x.Score.BatchName, x.Score.InspectionDate, x.Score.Inspector,
-                BuildingName = x.Stay!.BuildingName, x.Stay.RoomNumber, x.Stay.BedNumber,
-                x.Score.FloorScore, x.Score.BeddingScore, x.Score.BelongingsScore, x.Score.FacilitiesScore,
-                x.Score.SafetyScore, x.Score.TotalScore, x.Score.Grade, x.Score.IsViolation, x.Score.Issues, x.Score.Notes
+                x.Score.Id,
+                x.Score.DormitoryHygieneBatchId,
+                x.Score.BatchName,
+                x.Score.InspectionDate,
+                x.Score.Inspector,
+                BuildingName = x.Stay!.BuildingName,
+                x.Stay.RoomNumber,
+                x.Stay.BedNumber,
+                x.Score.FloorScore,
+                x.Score.BeddingScore,
+                x.Score.BelongingsScore,
+                x.Score.FacilitiesScore,
+                x.Score.SafetyScore,
+                x.Score.TotalScore,
+                x.Score.Grade,
+                x.Score.IsViolation,
+                x.Score.Issues,
+                x.Score.Notes
             }).ToList();
         return Ok(new { Room = room, Scores = scores });
     }
@@ -547,8 +657,11 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
         return false;
     }
     private static string? Normalize(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-    private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails { Status = 409, Detail = detail });
-    private ActionResult ValidationProblem(string detail) => BadRequest(new ValidationProblemDetails { Detail = detail });
+    private string LocalizeDormitoryHygieneMessage(string detail) =>
+        DormitoryHygieneErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
+
+    private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails { Status = 409, Detail = LocalizeDormitoryHygieneMessage(detail) });
+    private ActionResult ValidationProblem(string detail) => BadRequest(new ValidationProblemDetails { Detail = LocalizeDormitoryHygieneMessage(detail) });
     private ActionResult ImportValidationProblem(IReadOnlyList<string> errors) => BadRequest(new ValidationProblemDetails
     { Detail = string.Join("；", errors.Take(20)) + (errors.Count > 20 ? $"；另有 {errors.Count - 20} 项错误" : string.Empty) });
 

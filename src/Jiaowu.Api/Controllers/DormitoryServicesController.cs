@@ -7,17 +7,62 @@ using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Excel;
 using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Localization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 
 namespace Jiaowu.Api.Controllers;
 
 [ApiController]
 [Authorize]
 [Route("api/dormitory-services")]
-public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDataScope scope) : ControllerBase
+public sealed class DormitoryServicesController(
+    AppDbContext db,
+    ICurrentUserDataScope scope,
+    IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
+    private static readonly IReadOnlyDictionary<string, string> DormitoryServicesErrorKeys = new Dictionary<string, string>
+    {
+        ["Excel 中没有可导入的数据。"] = "DormitoryServices.Import.NoData",
+        ["楼栋编码已经存在。"] = "DormitoryServices.Building.CodeExists",
+        ["校区不存在。"] = "DormitoryServices.Campus.NotFound",
+        ["宿舍楼不存在。"] = "DormitoryServices.Building.NotFound",
+        ["该楼栋内已经存在此房间号。"] = "DormitoryServices.Room.NumberExists",
+        ["床位应为 1 到 20 个不重复、长度不超过 20 的编号。"] = "DormitoryServices.Bed.NumberCountRange",
+        ["不能删除已有学生入住的床位，请先办理调宿或退宿。"] = "DormitoryServices.Bed.OccupiedCannotDelete",
+        ["年级、专业或班级筛选项过多。"] = "DormitoryServices.Filters.TooMany",
+        ["请选择 1 到 2000 名待分配学生。"] = "DormitoryServices.Allocation.StudentCountRange",
+        ["单次应提交 1 到 2000 条分配结果。"] = "DormitoryServices.Allocation.ResultCountRange",
+        ["同一学生或床位不能在本次分配中重复。"] = "DormitoryServices.Allocation.DuplicateStudentOrBed",
+        ["存在无效的学生或床位。"] = "DormitoryServices.Allocation.InvalidStudentOrBed",
+        ["学生已经入住或床位已被占用，请刷新预览后重试。"] = "DormitoryServices.Allocation.OccupancyChanged",
+        ["同一宿舍不能同时分配不同性别的学生。"] = "DormitoryServices.Allocation.MixedGenderRoom",
+        ["分配结果包含性别不匹配的宿舍。"] = "DormitoryServices.Allocation.GenderMismatch",
+        ["自动分配任务尚未完成或已经提交。"] = "DormitoryServices.Allocation.JobNotReady",
+        ["该学生当前没有在住宿舍。"] = "DormitoryServices.Occupancy.NotHoused",
+        ["目标床位不存在、已停用或已被占用。"] = "DormitoryServices.Bed.Unavailable",
+        ["目标宿舍与学生性别不匹配。"] = "DormitoryServices.Room.GenderMismatch",
+        ["当前账号未关联有效学生档案。"] = "DormitoryServices.StudentProfile.NotLinked",
+        ["当前没有在住宿舍，不能提交调宿或退宿申请。"] = "DormitoryServices.Application.NoCurrentOccupancy",
+        ["申请类型无效。"] = "DormitoryServices.Application.TypeInvalid",
+        ["申请原因不能为空且不能超过 1000 个字符。"] = "DormitoryServices.Application.ReasonRequired",
+        ["你已有一条正在办理的住宿申请。"] = "DormitoryServices.Application.AlreadyPending",
+        ["申请当前状态不能进行辅导员审核。"] = "DormitoryServices.Application.NotAtCounselorReview",
+        ["申请尚未通过辅导员审核。"] = "DormitoryServices.Application.CounselorApprovalRequired",
+        ["学生住宿状态已变化，请核对后处理。"] = "DormitoryServices.Application.OccupancyChanged",
+        ["批准调宿申请时必须选择目标床位。"] = "DormitoryServices.Application.TargetBedRequired",
+        ["目标床位不可用。"] = "DormitoryServices.Application.TargetBedUnavailable",
+        ["当前状态不能撤回申请。"] = "DormitoryServices.Application.CannotWithdraw",
+        ["楼栋编码和名称不能为空且不能超过长度限制。"] = "DormitoryServices.Building.CodeNameLength",
+        ["楼层数必须在 1 到 100 之间。"] = "DormitoryServices.Building.FloorCountRange",
+        ["住宿性别规则无效。"] = "DormitoryServices.GenderPolicy.Invalid",
+        ["房间号不能为空且不能超过 30 个字符。"] = "DormitoryServices.Room.NumberLength",
+        ["楼层必须在 1 到 100 之间。"] = "DormitoryServices.Room.FloorRange",
+        ["床位数必须在 1 到 20 之间。"] = "DormitoryServices.Room.BedCountRange",
+    };
+
     private const int ProviderSafeIdBatchSize = 250;
     private const string Managers = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.DormitoryAdmin;
     private const string Viewers = Managers + "," + SystemRoles.CollegeAdmin + "," + SystemRoles.Counselor;
@@ -35,7 +80,9 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
             .OrderBy(building => building.Code)
             .Select(building => new
             {
-                building.Id, building.Code, building.Name,
+                building.Id,
+                building.Code,
+                building.Name,
                 RoomCount = building.Rooms.Count(room => room.IsEnabled && (scope.Current.Scope == DataScope.All || rooms.Any(r => r.Id == room.Id))),
                 BedCount = building.Rooms.Where(room => room.IsEnabled && (scope.Current.Scope == DataScope.All || rooms.Any(r => r.Id == room.Id)))
                     .SelectMany(room => room.Beds).Count(bed => bed.IsEnabled),
@@ -56,7 +103,9 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
         {
             BuildingCount = buildingStats.Count,
             RoomCount = buildingStats.Sum(x => x.RoomCount),
-            BedCount = beds, OccupiedCount = occupied, VacantCount = beds - occupied,
+            BedCount = beds,
+            OccupiedCount = occupied,
+            VacantCount = beds - occupied,
             OccupancyRate = beds == 0 ? 0 : Math.Round(occupied * 100m / beds, 1),
             VacancyRate = beds == 0 ? 0 : Math.Round((beds - occupied) * 100m / beds, 1),
             UnassignedStudentCount = unassignedStudents,
@@ -75,21 +124,37 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
             .OrderBy(x => x.Code)
             .Select(x => new
             {
-                x.Id, x.Code, x.Name, x.CampusId, CampusName = x.Campus != null ? x.Campus.Name : null,
-                x.FloorCount, x.GenderPolicy, x.IsEnabled, x.Notes,
+                x.Id,
+                x.Code,
+                x.Name,
+                x.CampusId,
+                CampusName = x.Campus != null ? x.Campus.Name : null,
+                x.FloorCount,
+                x.GenderPolicy,
+                x.IsEnabled,
+                x.Notes,
                 Rooms = x.Rooms.Where(room => scope.Current.Scope == DataScope.All || scopedRooms.Any(r => r.Id == room.Id))
                     .OrderBy(room => room.Floor).ThenBy(room => room.RoomNumber).Select(room => new
                     {
-                        room.Id, room.RoomNumber, room.Floor, room.GenderPolicy, room.IsEnabled, room.Notes,
+                        room.Id,
+                        room.RoomNumber,
+                        room.Floor,
+                        room.GenderPolicy,
+                        room.IsEnabled,
+                        room.Notes,
                         Capacity = room.Beds.Count(bed => bed.IsEnabled),
                         OccupiedCount = room.Beds.Count(bed => bed.IsEnabled && bed.Occupancy != null),
                         Beds = room.Beds.OrderBy(bed => bed.BedNumber).Select(bed => new
                         {
-                            bed.Id, bed.BedNumber, bed.IsEnabled,
+                            bed.Id,
+                            bed.BedNumber,
+                            bed.IsEnabled,
                             Occupant = bed.Occupancy == null ? null : new
                             {
-                                bed.Occupancy.StudentId, bed.Occupancy.Student!.StudentNumber,
-                                bed.Occupancy.Student.Name, bed.Occupancy.CheckInDate,
+                                bed.Occupancy.StudentId,
+                                bed.Occupancy.Student!.StudentNumber,
+                                bed.Occupancy.Student.Name,
+                                bed.Occupancy.CheckInDate,
                                 MajorName = bed.Occupancy.Student.AdministrativeClass!.Major!.Name,
                                 ClassName = bed.Occupancy.Student.AdministrativeClass.Name
                             }
@@ -258,8 +323,16 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
                 {
                     if (occupancy.DormitoryBedId != bed.Id)
                     {
-                        db.Add(new DormitoryStayHistory { StudentId = student.Id, FromBedId = occupancy.DormitoryBedId, ToBedId = bed.Id,
-                            Action = DormitoryStayAction.Transfer, EffectiveDate = checkInDate, Reason = "Excel 批量调宿", OperatedByUserId = scope.Current.UserId });
+                        db.Add(new DormitoryStayHistory
+                        {
+                            StudentId = student.Id,
+                            FromBedId = occupancy.DormitoryBedId,
+                            ToBedId = bed.Id,
+                            Action = DormitoryStayAction.Transfer,
+                            EffectiveDate = checkInDate,
+                            Reason = "Excel 批量调宿",
+                            OperatedByUserId = scope.Current.UserId
+                        });
                         occupancy.DormitoryBedId = bed.Id; assigned++;
                     }
                     occupancy.CheckInDate = checkInDate;
@@ -268,8 +341,15 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
                 {
                     occupancy = new DormitoryOccupancy { StudentId = student.Id, DormitoryBedId = bed.Id, CheckInDate = checkInDate };
                     db.Add(occupancy); occupancies[student.Id] = occupancy; bed.Occupancy = occupancy; assigned++;
-                    db.Add(new DormitoryStayHistory { StudentId = student.Id, ToBedId = bed.Id, Action = DormitoryStayAction.CheckIn,
-                        EffectiveDate = checkInDate, Reason = "Excel 批量分配", OperatedByUserId = scope.Current.UserId });
+                    db.Add(new DormitoryStayHistory
+                    {
+                        StudentId = student.Id,
+                        ToBedId = bed.Id,
+                        Action = DormitoryStayAction.CheckIn,
+                        EffectiveDate = checkInDate,
+                        Reason = "Excel 批量分配",
+                        OperatedByUserId = scope.Current.UserId
+                    });
                 }
             }
             var studentsById = students.Values.ToDictionary(x => x.Id);
@@ -285,7 +365,7 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
             if (errors.Count > 0)
             {
                 await transaction.RollbackAsync(ct);
-                return BadRequest(new ValidationProblemDetails { Title = "导入校验失败", Detail = string.Join("\n", errors.Take(50)) });
+                return BadRequest(new ValidationProblemDetails { Title = SharedResourceText.Get(localizer, "DormitoryServices.Import.ValidationFailed"), Detail = string.Join("\n", errors.Take(50)) });
             }
             await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct);
             return Ok(new { CreatedBuildings = createdBuildings, CreatedRooms = createdRooms, CreatedBeds = createdBeds, Assigned = assigned, Updated = updated, Total = rows.Count });
@@ -303,9 +383,13 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
         if (request.CampusId.HasValue && !await db.Campuses.AnyAsync(x => x.Id == request.CampusId, ct)) return ValidationProblem("校区不存在。");
         var building = new DormitoryBuilding
         {
-            Code = code, Name = request.Name.Trim(), CampusId = request.CampusId,
-            FloorCount = request.FloorCount, GenderPolicy = request.GenderPolicy,
-            IsEnabled = request.IsEnabled, Notes = Normalize(request.Notes)
+            Code = code,
+            Name = request.Name.Trim(),
+            CampusId = request.CampusId,
+            FloorCount = request.FloorCount,
+            GenderPolicy = request.GenderPolicy,
+            IsEnabled = request.IsEnabled,
+            Notes = Normalize(request.Notes)
         };
         db.Add(building);
         await db.SaveChangesAsync(ct);
@@ -342,8 +426,12 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
             return ConflictProblem("该楼栋内已经存在此房间号。");
         var room = new DormitoryRoom
         {
-            DormitoryBuildingId = request.BuildingId, RoomNumber = roomNumber, Floor = request.Floor,
-            GenderPolicy = request.GenderPolicy, IsEnabled = request.IsEnabled, Notes = Normalize(request.Notes)
+            DormitoryBuildingId = request.BuildingId,
+            RoomNumber = roomNumber,
+            Floor = request.Floor,
+            GenderPolicy = request.GenderPolicy,
+            IsEnabled = request.IsEnabled,
+            Notes = Normalize(request.Notes)
         };
         for (var i = 1; i <= request.BedCount; i++) room.Beds.Add(new DormitoryBed { BedNumber = i.ToString() });
         db.Add(room);
@@ -413,10 +501,16 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(x => new
             {
-                x.Id, x.StudentNumber, x.Name, x.Gender, x.AdministrativeClassId,
-                ClassName = x.AdministrativeClass!.Name, MajorId = x.AdministrativeClass.MajorId,
+                x.Id,
+                x.StudentNumber,
+                x.Name,
+                x.Gender,
+                x.AdministrativeClassId,
+                ClassName = x.AdministrativeClass!.Name,
+                MajorId = x.AdministrativeClass.MajorId,
                 MajorName = x.AdministrativeClass.Major!.Name,
-                CollegeId = x.AdministrativeClass.Major.CollegeId, CollegeName = x.AdministrativeClass.Major.College!.Name,
+                CollegeId = x.AdministrativeClass.Major.CollegeId,
+                CollegeName = x.AdministrativeClass.Major.College!.Name,
                 Grade = x.AdministrativeClass.Grade
             }).ToListAsync(ct);
         return Ok(new { Items = items, Total = total, Page = page, PageSize = pageSize });
@@ -491,8 +585,12 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
             result = JsonSerializer.Deserialize<AllocationPreviewResult>(batch.ResultPayload);
         return Ok(new
         {
-            JobId = batch.Id, batch.Status, batch.RequestedCount, batch.ErrorMessage,
-            Assignments = result?.Assignments ?? [], Unassigned = result?.Unassigned ?? []
+            JobId = batch.Id,
+            batch.Status,
+            batch.RequestedCount,
+            batch.ErrorMessage,
+            Assignments = result?.Assignments ?? [],
+            Unassigned = result?.Unassigned ?? []
         });
     }
 
@@ -581,10 +679,13 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
         {
             batch = new DormitoryAllocationBatch
             {
-                Name = Normalize(request.Name) ?? $"宿舍分配 {DateTime.Now:yyyy-MM-dd HH:mm}", Mode = request.Mode,
+                Name = Normalize(request.Name) ?? $"宿舍分配 {DateTime.Now:yyyy-MM-dd HH:mm}",
+                Mode = request.Mode,
                 Status = DormitoryAllocationBatchStatus.Committed,
-                RequestedCount = request.Assignments.Count, AssignedCount = request.Assignments.Count,
-                CreatedByUserId = scope.Current.UserId, CompletedAt = DateTime.UtcNow
+                RequestedCount = request.Assignments.Count,
+                AssignedCount = request.Assignments.Count,
+                CreatedByUserId = scope.Current.UserId,
+                CompletedAt = DateTime.UtcNow
             };
             db.Add(batch);
         }
@@ -593,9 +694,12 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
             db.Add(new DormitoryOccupancy { StudentId = item.StudentId, DormitoryBedId = item.BedId, CheckInDate = request.CheckInDate });
             db.Add(new DormitoryStayHistory
             {
-                StudentId = item.StudentId, ToBedId = item.BedId, Action = DormitoryStayAction.CheckIn,
+                StudentId = item.StudentId,
+                ToBedId = item.BedId,
+                Action = DormitoryStayAction.CheckIn,
                 EffectiveDate = request.CheckInDate,
-                Reason = Normalize(request.Reason) ?? "批量宿舍分配", DormitoryAllocationBatchId = batch.Id,
+                Reason = Normalize(request.Reason) ?? "批量宿舍分配",
+                DormitoryAllocationBatchId = batch.Id,
                 OperatedByUserId = scope.Current.UserId
             });
         }
@@ -621,8 +725,12 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
         occupancy.CheckInDate = request.TransferDate;
         db.Add(new DormitoryStayHistory
         {
-            StudentId = studentId, FromBedId = fromBedId, ToBedId = target.Id,
-            Action = DormitoryStayAction.Transfer, EffectiveDate = request.TransferDate, Reason = Normalize(request.Reason),
+            StudentId = studentId,
+            FromBedId = fromBedId,
+            ToBedId = target.Id,
+            Action = DormitoryStayAction.Transfer,
+            EffectiveDate = request.TransferDate,
+            Reason = Normalize(request.Reason),
             OperatedByUserId = scope.Current.UserId
         });
         await db.SaveChangesAsync(ct);
@@ -667,14 +775,24 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
         var ordered = source.OrderByDescending(x => x.SubmittedAt).ThenByDescending(x => x.Id);
         var projection = ordered.Select(x => new
         {
-            x.Id, x.Type, x.Status, x.Reason, x.SubmittedAt, x.StudentId,
-            x.Student!.StudentNumber, StudentName = x.Student.Name,
+            x.Id,
+            x.Type,
+            x.Status,
+            x.Reason,
+            x.SubmittedAt,
+            x.StudentId,
+            x.Student!.StudentNumber,
+            StudentName = x.Student.Name,
             CollegeName = x.Student.AdministrativeClass!.Major!.College!.Name,
             ClassName = x.Student.AdministrativeClass.Name,
             Current = db.DormitoryBeds.Where(b => b.Id == x.CurrentBedId).Select(b => b.DormitoryRoom!.DormitoryBuilding!.Name + " " + b.DormitoryRoom.RoomNumber + "-" + b.BedNumber).FirstOrDefault(),
             PreferredBuildingName = x.PreferredBuilding != null ? x.PreferredBuilding.Name : null,
             PreferredRoomNumber = x.PreferredRoom != null ? x.PreferredRoom.RoomNumber : null,
-            x.CounselorComment, x.CounselorReviewedAt, x.FinalComment, x.FinalReviewedAt, x.TargetBedId
+            x.CounselorComment,
+            x.CounselorReviewedAt,
+            x.FinalComment,
+            x.FinalReviewedAt,
+            x.TargetBedId
         });
         if (!page.HasValue && !pageSize.HasValue) return Ok(await projection.ToListAsync(ct));
         var normalizedPage = Math.Max(1, page ?? 1);
@@ -695,10 +813,16 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
         var items = await db.DormitoryApplications.AsNoTracking().Where(x => x.StudentId == studentId)
             .OrderByDescending(x => x.SubmittedAt).Select(x => new
             {
-                x.Id, x.Type, x.Status, x.Reason, x.SubmittedAt,
+                x.Id,
+                x.Type,
+                x.Status,
+                x.Reason,
+                x.SubmittedAt,
                 PreferredBuildingName = x.PreferredBuilding != null ? x.PreferredBuilding.Name : null,
                 PreferredRoomNumber = x.PreferredRoom != null ? x.PreferredRoom.RoomNumber : null,
-                x.CounselorComment, x.FinalComment, x.FinalReviewedAt
+                x.CounselorComment,
+                x.FinalComment,
+                x.FinalReviewedAt
             }).ToListAsync(ct);
         return Ok(items);
     }
@@ -719,7 +843,9 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
             return ConflictProblem("你已有一条正在办理的住宿申请。");
         var application = new DormitoryApplication
         {
-            StudentId = studentId.Value, Type = request.Type, CurrentBedId = occupancy.DormitoryBedId,
+            StudentId = studentId.Value,
+            Type = request.Type,
+            CurrentBedId = occupancy.DormitoryBedId,
             PreferredBuildingId = request.Type == DormitoryApplicationType.Transfer ? request.PreferredBuildingId : null,
             PreferredRoomId = request.Type == DormitoryApplicationType.Transfer ? request.PreferredRoomId : null,
             Reason = reason
@@ -777,10 +903,14 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
         application.Status = DormitoryApplicationStatus.Approved;
         db.Add(new DormitoryStayHistory
         {
-            StudentId = application.StudentId, FromBedId = fromBedId, ToBedId = toBedId,
+            StudentId = application.StudentId,
+            FromBedId = fromBedId,
+            ToBedId = toBedId,
             Action = application.Type == DormitoryApplicationType.Transfer ? DormitoryStayAction.Transfer : DormitoryStayAction.Checkout,
             EffectiveDate = DateOnly.FromDateTime(DateTime.Today),
-            Reason = application.Reason, DormitoryApplicationId = application.Id, OperatedByUserId = scope.Current.UserId
+            Reason = application.Reason,
+            DormitoryApplicationId = application.Id,
+            OperatedByUserId = scope.Current.UserId
         });
         await db.SaveChangesAsync(ct);
         return NoContent();
@@ -1018,8 +1148,11 @@ public sealed class DormitoryServicesController(AppDbContext db, ICurrentUserDat
     }
     private static bool TryPositiveInt(string value, int maximum, out int result) =>
         int.TryParse(value, out result) && result >= 1 && result <= maximum;
-    private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails { Status = 409, Detail = detail });
-    private ActionResult ValidationProblem(string detail) => BadRequest(new ValidationProblemDetails { Detail = detail });
+    private string LocalizeDormitoryServicesMessage(string detail) =>
+        DormitoryServicesErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
+
+    private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails { Status = 409, Detail = LocalizeDormitoryServicesMessage(detail) });
+    private ActionResult ValidationProblem(string detail) => BadRequest(new ValidationProblemDetails { Detail = LocalizeDormitoryServicesMessage(detail) });
 }
 
 public sealed record DormitoryBuildingRequest(string Code, string Name, Guid? CampusId, int FloorCount,
