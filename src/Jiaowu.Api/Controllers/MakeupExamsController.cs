@@ -6,9 +6,11 @@ using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Exams;
 using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Localization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 
 namespace Jiaowu.Api.Controllers;
 
@@ -18,8 +20,46 @@ namespace Jiaowu.Api.Controllers;
 public sealed class MakeupExamsController(
     AppDbContext db,
     ICurrentUserDataScope currentUserDataScope,
-    MakeupExamEligibilityService eligibilityService) : ControllerBase
+    MakeupExamEligibilityService eligibilityService,
+    IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
+    private static readonly IReadOnlyDictionary<string, string> MakeupExamsErrorKeys = new Dictionary<string, string>
+    {
+        ["所选学期不存在或已停用。"] = "MakeupExams.TermUnavailable",
+        ["补考计划正在后台编排，完成后才能发布。"] = "MakeupExams.Plan.WaitForArrangementBeforePublish",
+        ["补考计划正在后台发布，请等待任务完成。"] = "MakeupExams.Plan.PublishAlreadyRunning",
+        ["只有草稿补考计划可以发布。"] = "MakeupExams.Plan.DraftOnlyForPublish",
+        ["至少安排一个考试场次后才能发布。"] = "MakeupExams.Plan.SessionRequiredForPublish",
+        ["补考计划正在后台编排，暂时不能归档。"] = "MakeupExams.Plan.ArrangementRunningCannotArchive",
+        ["只有已发布的补考计划可以归档。"] = "MakeupExams.Plan.PublishedOnlyForArchive",
+        ["补考计划正在后台编排，暂时不能调整场次。"] = "MakeupExams.Plan.ArrangementRunningCannotEditSessions",
+        ["已发布的补考计划不能调整场次。"] = "MakeupExams.Plan.PublishedCannotEditSessions",
+        ["请至少选择一个教学班。"] = "MakeupExams.Sessions.TeachingClassRequired",
+        ["一次最多选择100个教学班。"] = "MakeupExams.Sessions.TeachingClassLimit",
+        ["所选教学班包含不存在、跨学期或未发布的教学班。"] = "MakeupExams.Sessions.InvalidTeachingClasses",
+        ["批量创建补考场次失败，关联数据可能已发生变化。"] = "MakeupExams.Sessions.BatchCreateFailed",
+        ["请至少选择分配考场或分配监考教师。"] = "MakeupExams.Assignments.RoomOrInvigilatorRequired",
+        ["一次最多处理100个补考场次。"] = "MakeupExams.Assignments.BatchLimit",
+        ["只有草稿状态的补考计划可以自动编排。"] = "MakeupExams.Plan.DraftOnlyForAutomaticArrangement",
+        ["所选场次不存在或不属于当前补考计划。"] = "MakeupExams.Session.NotInPlan",
+        ["该计划正在自动生成补考场次，请完成后再编排。"] = "MakeupExams.Plan.GenerationRunningCannotArrange",
+        ["只有草稿状态的补考计划可以自动生成。"] = "MakeupExams.Plan.DraftOnlyForAutomaticGeneration",
+        ["该计划正在自动编排，请完成后再自动生成场次。"] = "MakeupExams.Plan.ArrangementRunningCannotGenerate",
+        ["已发布的补考计划不能调整登记。"] = "MakeupExams.Enrollment.PublishedCannotEdit",
+        ["所选学生均已登记或无效。"] = "MakeupExams.Enrollment.NoValidStudents",
+        ["只有已发布的补考计划可以录入成绩。"] = "MakeupExams.Grades.PublishedPlanRequired",
+        ["存在无法关联原课程成绩的补考考生，不能录入补考成绩。请先建立该教学班成绩单后重试。"] = "MakeupExams.Grades.SourceGradeSheetRequired",
+        ["当前账号未关联学生档案。"] = "MakeupExams.StudentProfile.NotLinked",
+        ["当前学期未配置上课时间表，请先在排课设置中配置节次时间。"] = "MakeupExams.Term.PeriodsNotConfigured",
+        ["考试开始时间必须早于结束时间。"] = "MakeupExams.Session.InvalidTimeRange",
+        ["教学班与补考计划必须属于同一学期。"] = "MakeupExams.Session.TermMismatch",
+        ["所选考场不存在或已停用。"] = "MakeupExams.Room.Unavailable",
+        ["存在无效监考教师。"] = "MakeupExams.Invigilator.Invalid",
+        ["该时段考场已被占用。"] = "MakeupExams.Room.TimeSlotOccupied",
+        ["监考教师在该时段已有补考任务。"] = "MakeupExams.Invigilator.TimeSlotOccupied",
+        ["补考场次重复，或关联数据已发生变化。"] = "MakeupExams.Session.DuplicateOrChanged",
+    };
+
     private const string Managers =
         SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin;
     private const string ScoreEnterers =
@@ -319,7 +359,7 @@ public sealed class MakeupExamsController(
             .Select(x => x.TeachingTaskId)
             .ToListAsync(cancellationToken);
         if (duplicateTaskIds.Count > 0)
-            return ConflictProblem($"所选教学班中有 {duplicateTaskIds.Count} 个已在当前补考计划中安排。");
+            return ConflictProblem(SharedResourceText.Get(localizer, "MakeupExams.Sessions.DuplicateCount", duplicateTaskIds.Count));
 
         foreach (var taskId in taskIds)
         {
@@ -665,7 +705,7 @@ public sealed class MakeupExamsController(
 
         var invalidIds = validIds.Where(sid => !eligibleIds.Contains(sid)).ToList();
         if (invalidIds.Count > 0)
-            return ConflictProblem($"{invalidIds.Count} 名学生不符合补考资格。");
+            return ConflictProblem(SharedResourceText.Get(localizer, "MakeupExams.Enrollment.IneligibleCount", invalidIds.Count));
 
         // Check for time conflicts with other makeup sessions
         var conflictIds = await db.MakeupExamEnrollments.AsNoTracking()
@@ -682,8 +722,10 @@ public sealed class MakeupExamsController(
                 .WhereIn(conflictIds, s => s.Id)
                 .Select(s => s.StudentNumber)
                 .ToListAsync(cancellationToken);
-            return ConflictProblem(
-                $"以下学生该时段已有其他补考：{string.Join("、", conflictNumbers)}");
+            return ConflictProblem(SharedResourceText.Get(
+                localizer,
+                "MakeupExams.Enrollment.ExistingMakeupExams",
+                string.Join(", ", conflictNumbers)));
         }
 
         foreach (var studentId in validIds)
@@ -1191,7 +1233,7 @@ public sealed class MakeupExamsController(
 
         if (startSlot is null)
             return (default, default,
-                ValidationProblem($"起始节次 {startPeriod} 不在已配置的时间表中。"));
+                ValidationProblem(SharedResourceText.Get(localizer, "MakeupExams.Timetable.StartPeriodUnconfigured", startPeriod)));
         if (endSlot is null)
             return (default, default,
                 ValidationProblem(
@@ -1385,10 +1427,17 @@ public sealed class MakeupExamsController(
 
     private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails
     {
-        Title = "无法完成补考操作",
-        Detail = detail,
+        Title = SharedResourceText.Get(localizer, "MakeupExams.Errors.Title"),
+        Detail = LocalizeMakeupExamsMessage(detail),
         Status = StatusCodes.Status409Conflict
     });
+
+    private ActionResult ValidationProblem(string detail) =>
+        base.ValidationProblem(detail: LocalizeMakeupExamsMessage(detail));
+
+    private string LocalizeMakeupExamsMessage(string detail) =>
+        MakeupExamsErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
+
     private static string? Normalize(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     private static string? SerializeBuildingIds(IReadOnlyCollection<Guid>? ids) =>
