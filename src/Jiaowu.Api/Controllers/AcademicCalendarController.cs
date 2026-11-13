@@ -4,18 +4,34 @@ using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.AcademicCalendar;
+using Jiaowu.Api.Infrastructure.Localization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 
 namespace Jiaowu.Api.Controllers;
 
 [ApiController]
 [Authorize]
 [Route("api/academic-calendar")]
-public sealed class AcademicCalendarController(AppDbContext db, HolidayCnClient holidayCnClient) : ControllerBase
+public sealed class AcademicCalendarController(
+    AppDbContext db,
+    HolidayCnClient holidayCnClient,
+    IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
     private const string Managers = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin;
+
+    private static readonly IReadOnlyDictionary<string, string> ErrorKeys = new Dictionary<string, string>
+    {
+        ["年份必须在 2000 至 2100 之间。"] = "AcademicCalendar.Year.Range",
+        ["无法获取节假日数据，请检查网络后重试。"] = "AcademicCalendar.Holiday.SourceUnavailable",
+        ["学期不存在或已停用。"] = "AcademicCalendar.Term.Unavailable",
+        ["结束日期不能早于开始日期。"] = "AcademicCalendar.Event.EndBeforeStart",
+        ["包含无效的目标角色。"] = "AcademicCalendar.AudienceRole.Invalid",
+        ["节假日数据格式无效或该年份暂无数据。"] = "AcademicCalendar.Holiday.DataInvalid",
+        ["节假日数据包含无效日期。"] = "AcademicCalendar.Holiday.DateInvalid",
+    };
 
     [HttpGet]
     public async Task<ActionResult> GetMyCalendar(Guid? academicTermId, CancellationToken cancellationToken)
@@ -145,6 +161,15 @@ public sealed class AcademicCalendarController(AppDbContext db, HolidayCnClient 
         if (request.AudienceRoles.Any(role => !KnownRoles.Contains(role))) return ValidationProblem("包含无效的目标角色。");
         return null;
     }
+
+    private ActionResult ValidationProblem(string detail) =>
+        base.ValidationProblem(detail: LocalizeMessage(detail));
+
+    private ActionResult Problem(string detail, int statusCode) =>
+        base.Problem(detail: LocalizeMessage(detail), statusCode: statusCode);
+
+    private string LocalizeMessage(string detail) =>
+        ErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
 
     private static readonly HashSet<string> KnownRoles = [SystemRoles.SuperAdmin, SystemRoles.AcademicAdmin, SystemRoles.CollegeAdmin, SystemRoles.Leader, SystemRoles.Counselor, SystemRoles.Teacher, SystemRoles.Student, SystemRoles.MaintenanceAdmin, SystemRoles.MaintenanceStaff, SystemRoles.PhysicalEducationAdmin, SystemRoles.DormitoryAdmin, SystemRoles.StudentAffairsAdmin];
     private static bool IsForRoles(string? audienceRoles, HashSet<string> roles) => string.IsNullOrWhiteSpace(audienceRoles) || audienceRoles.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(roles.Contains);

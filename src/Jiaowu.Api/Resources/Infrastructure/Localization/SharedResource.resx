@@ -640,4 +640,12 @@
   <data name="该课程组合未配置适用的等价课程规则，暂不能申请替代。" xml:space="preserve"><value>Approvals.Substitution.EquivalencyRuleMissing</value></data>
   <data name="该课程已有替代申请在审核中。" xml:space="preserve"><value>Approvals.Substitution.AlreadyPending</value></data>
   <data name="无法完成" xml:space="preserve"><value>Approvals.Errors.Title</value></data>
+  <data name="AcademicCalendar.Errors.Title" xml:space="preserve"><value>无法完成校历操作</value></data>
+  <data name="AcademicCalendar.Year.Range" xml:space="preserve"><value>年份必须在 2000 至 2100 之间。</value></data>
+  <data name="AcademicCalendar.Holiday.SourceUnavailable" xml:space="preserve"><value>无法获取节假日数据，请检查网络后重试。</value></data>
+  <data name="AcademicCalendar.Term.Unavailable" xml:space="preserve"><value>学期不存在或已停用。</value></data>
+  <data name="AcademicCalendar.Event.EndBeforeStart" xml:space="preserve"><value>结束日期不能早于开始日期。</value></data>
+  <data name="AcademicCalendar.AudienceRole.Invalid" xml:space="preserve"><value>包含无效的目标角色。</value></data>
+  <data name="AcademicCalendar.Holiday.DataInvalid" xml:space="preserve"><value>节假日数据格式无效或该年份暂无数据。</value></data>
+  <data name="AcademicCalendar.Holiday.DateInvalid" xml:space="preserve"><value>节假日数据包含无效日期。</value></data>
 </root>
