@@ -1,15 +1,19 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Scheduling;
 using Jiaowu.Api.Infrastructure.Teaching;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 
 namespace Jiaowu.Api.Controllers;
 
@@ -17,8 +21,39 @@ namespace Jiaowu.Api.Controllers;
 [Authorize(Roles = ManagementRoles)]
 [Route("api/schedules")]
 public sealed class SchedulesController(
-    AppDbContext db) : ControllerBase
+    AppDbContext db,
+    IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
+    private static readonly IReadOnlyDictionary<string, string> ScheduleErrorKeys = new Dictionary<string, string>
+    {
+        ["所选学期不存在或已停用。"] = "Schedules.Term.Unavailable",
+        ["已发布或已归档的排课版本不可直接修改。"] = "Schedules.Plan.NotEditable",
+        ["仅草稿排课版本可以删除。"] = "Schedules.Plan.DeleteDraftOnly",
+        ["只有草稿排课版本可以发布。"] = "Schedules.Plan.PublishDraftOnly",
+        ["排课版本中至少需要一条课表安排。"] = "Schedules.Plan.EntryRequired",
+        ["开始周不能晚于结束周。"] = "Schedules.Entry.InvalidWeekRange",
+        ["请先维护该学期的上课时间表。"] = "Schedules.Term.PeriodsRequired",
+        ["所选节次包含未启用或不存在的上课时间。"] = "Schedules.Entry.InvalidPeriods",
+        ["只能安排同一学期内已发布的教学任务。"] = "Schedules.Entry.PublishedTasksSameTerm",
+        ["非排时课程不进入正常课表，无需设置星期、节次或教室。"] = "Schedules.Entry.FlexibleCourseNoPeriods",
+        ["排课周次必须位于教学任务的授课周次内。"] = "Schedules.Entry.WeeksOutsideTask",
+        ["该课程需要占用教室，请选择教室。"] = "Schedules.Entry.ClassroomRequired",
+        ["该课程已设置为不占用教室，请清空教室。"] = "Schedules.Entry.ClassroomNotAllowed",
+        ["所选星期不在该教学任务允许的上课日内。"] = "Schedules.Entry.InvalidWeekday",
+        ["所选教室不存在、已停用或正在维修。"] = "Schedules.Entry.ClassroomUnavailable",
+        ["所选教室不在该课程指定的校区。"] = "Schedules.Entry.WrongCourseCampus",
+        ["所选教室不在该课程指定的教学楼。"] = "Schedules.Entry.WrongCourseBuilding",
+        ["所选场地不在该实验课指定的校区。"] = "Schedules.Entry.WrongExperimentCampus",
+        ["所选场地不在该实验课指定的教学楼。"] = "Schedules.Entry.WrongExperimentBuilding",
+        ["所选教室不在该课程指定的教室范围内。"] = "Schedules.Entry.ClassroomOutsideAllowedSet",
+        ["所选场地不在该实验课允许的教学场地性质范围内。"] = "Schedules.Entry.VenueNatureNotAllowed",
+        ["所选场地不在该实验课指定的场地范围内。"] = "Schedules.Entry.VenueOutsideAllowedSet",
+        ["排课版本重复，或关联数据已失效。"] = "Schedules.Plan.DuplicateOrInvalidReferences",
+        ["自动排课正在后台运行，请等待任务完成后再修改该排课版本。"] = "Schedules.Plan.AutomaticJobRunning",
+        ["课表正在后台检查并发布，请等待任务完成后再修改。"] = "Schedules.Plan.PublishJobRunning",
+        ["后台任务正在处理该排课版本，请等待任务完成后再修改。"] = "Schedules.Plan.BackgroundJobRunning",
+    };
+
     private const string ManagementRoles =
         SystemRoles.SuperAdmin + "," +
         SystemRoles.AcademicAdmin;
@@ -226,7 +261,7 @@ public sealed class SchedulesController(
         {
             if (existing.SchedulePlanId != id)
                 return ConflictProblem(
-                    "同一学期已有课表正在后台检查并发布，请等待任务完成。");
+                    SharedResourceText.Get(localizer, "Schedules.PublishJob.OtherTermPublishing"));
             return AcceptedAtAction(
                 nameof(GetSchedulePublishJob),
                 new { jobId = existing.Id },
@@ -262,7 +297,7 @@ public sealed class SchedulesController(
                 throw;
             if (existing.SchedulePlanId != id)
                 return ConflictProblem(
-                    "同一学期已有课表正在后台检查并发布，请等待任务完成。");
+                    SharedResourceText.Get(localizer, "Schedules.PublishJob.OtherTermPublishing"));
             return AcceptedAtAction(
                 nameof(GetSchedulePublishJob),
                 new { jobId = existing.Id },
@@ -522,22 +557,21 @@ public sealed class SchedulesController(
             .ThenInclude(x => x!.Students)
             .Include(x => x.Course)
             .FirstOrDefaultAsync(x => x.Id == request.TeachingTaskId, cancellationToken);
-         if (task is null ||
-             task.Status != TeachingTaskStatus.Published ||
-             task.AcademicTermId != plan.AcademicTermId)
-             return ValidationProblem("只能安排同一学期内已发布的教学任务。");
-         if (task.SchedulingMode == TeachingTaskSchedulingMode.Flexible)
-             return ValidationProblem("非排时课程不进入正常课表，无需设置星期、节次或教室。");
+        if (task is null ||
+            task.Status != TeachingTaskStatus.Published ||
+            task.AcademicTermId != plan.AcademicTermId)
+            return ValidationProblem("只能安排同一学期内已发布的教学任务。");
+        if (task.SchedulingMode == TeachingTaskSchedulingMode.Flexible)
+            return ValidationProblem("非排时课程不进入正常课表，无需设置星期、节次或教室。");
         if (request.StartWeek < task.StartWeek || request.EndWeek > task.EndWeek)
             return ValidationProblem("排课周次必须位于教学任务的授课周次内。");
         var targetHours = TeachingTaskHours.TargetHours(
             task.Course!,
             request.Kind);
         if (targetHours == 0)
-            return ValidationProblem(
-                request.Kind == ScheduleEntryKind.Experiment
-                    ? "该课程没有实践学时，不能安排实验课。"
-                    : "该课程没有理论学时，不能安排理论课。");
+            return ValidationProblem(SharedResourceText.Get(localizer, request.Kind == ScheduleEntryKind.Experiment
+                ? "Schedules.Entry.NoPracticeHours"
+                : "Schedules.Entry.NoTheoryHours"));
         var existingEntries = await db.ScheduleEntries.AsNoTracking()
             .Where(x =>
                 x.SchedulePlanId == plan.Id &&
@@ -564,10 +598,12 @@ public sealed class SchedulesController(
             request.WeekPattern,
             request.PeriodCount);
         if (existingHours + proposedHours > targetHours)
-            return ValidationProblem(
-                $"该教学任务{(request.Kind == ScheduleEntryKind.Experiment ? "实验" : "理论")}课" +
-                $"共需 {targetHours} 学时；当前操作后将达到 " +
-                $"{existingHours + proposedHours} 学时。");
+        {
+            var kind = SharedResourceText.Get(localizer, request.Kind == ScheduleEntryKind.Experiment
+                ? "Schedules.Entry.Kind.Experiment"
+                : "Schedules.Entry.Kind.Theory");
+            return ValidationProblem(SharedResourceText.Get(localizer, "Schedules.Entry.HoursExceeded", kind, targetHours, existingHours + proposedHours));
+        }
 
         var constraint = await db.TeachingTaskScheduleConstraints.AsNoTracking()
             .Include(x => x.AllowedClassrooms)
@@ -586,10 +622,10 @@ public sealed class SchedulesController(
             return ValidationProblem("所选星期不在该教学任务允许的上课日内。");
         if (constraint?.EarliestPeriod is int earliest &&
             request.StartPeriod < earliest)
-            return ValidationProblem($"该教学任务最早只能从第 {earliest} 节开始。");
+            return ValidationProblem(SharedResourceText.Get(localizer, "Schedules.Entry.EarliestPeriod", earliest));
         if (constraint?.LatestPeriod is int latest &&
             request.StartPeriod + request.PeriodCount - 1 > latest)
-            return ValidationProblem($"该教学任务最晚必须在第 {latest} 节结束。");
+            return ValidationProblem(SharedResourceText.Get(localizer, "Schedules.Entry.LatestPeriod", latest));
 
         Classroom? classroom = null;
         if (request.ClassroomId.HasValue)
@@ -641,8 +677,7 @@ public sealed class SchedulesController(
                 student.Status == StudentStatus.Active));
         var requiredCapacity = Math.Max(task.Capacity, studentCount);
         if (classroom is not null && requiredCapacity > classroom.Capacity)
-            return ConflictProblem(
-                $"教室容量不足：教学任务容量为 {requiredCapacity} 人，教室仅容纳 {classroom.Capacity} 人。");
+            return ConflictProblem(SharedResourceText.Get(localizer, "Schedules.Entry.ClassroomCapacityExceeded", requiredCapacity, classroom.Capacity));
 
         var candidates = await db.ScheduleEntries.AsNoTracking()
             .Where(x =>
@@ -665,8 +700,7 @@ public sealed class SchedulesController(
             if (!ScheduleConflictDetector.TimeOverlaps(candidate, proposed)) continue;
             var reason = ScheduleConflictDetector.ConflictReason(candidate, proposed);
             if (reason is not null)
-                return ConflictProblem(
-                    $"与“{candidate.TeachingTask!.Name}”发生{reason}冲突。");
+                return ConflictProblem(SharedResourceText.Get(localizer, "Schedules.Entry.TaskConflict", candidate.TeachingTask!.Name, LocalizeConflictReason(reason)));
         }
         return null;
     }
@@ -714,10 +748,38 @@ public sealed class SchedulesController(
     private ActionResult ConflictProblem(string detail) =>
         Conflict(new ProblemDetails
         {
-            Title = "排课冲突",
-            Detail = detail,
+            Title = SharedResourceText.Get(localizer, "Schedules.Errors.Title"),
+            Detail = LocalizeScheduleMessage(detail),
             Status = StatusCodes.Status409Conflict
         });
+
+    private ActionResult ValidationProblem(string detail) =>
+        base.ValidationProblem(detail: LocalizeScheduleMessage(detail));
+
+    private string LocalizeScheduleMessage(string detail) =>
+        ScheduleErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : LocalizeStoredScheduleMessage(detail);
+
+    private string LocalizeConflictReason(string? reason) => reason switch
+    {
+        "教室" => SharedResourceText.Get(localizer, "Schedules.Conflict.Classroom"),
+        "教师" => SharedResourceText.Get(localizer, "Schedules.Conflict.Teacher"),
+        "行政班" => SharedResourceText.Get(localizer, "Schedules.Conflict.AdministrativeClass"),
+        _ => reason ?? string.Empty
+    };
+
+    private string LocalizeStoredScheduleMessage(string message)
+    {
+        if (CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "en") return message;
+        var match = Regex.Match(message, "^“(?<first>.+)”与“(?<second>.+)”存在(?<reason>教室|教师|行政班)冲突。$");
+        return match.Success
+            ? SharedResourceText.Get(
+                localizer,
+                "Schedules.Job.Conflict",
+                match.Groups["first"].Value,
+                match.Groups["second"].Value,
+                LocalizeConflictReason(match.Groups["reason"].Value))
+            : message;
+    }
 
     private ActionResult AutomaticScheduleRunningProblem() =>
         ConflictProblem("自动排课正在后台运行，请等待任务完成后再修改该排课版本。");
@@ -728,12 +790,13 @@ public sealed class SchedulesController(
     private ActionResult ScheduleJobRunningProblem() =>
         ConflictProblem("后台任务正在处理该排课版本，请等待任务完成后再修改。");
 
-    private static AutomaticScheduleJobResponse ToResponse(AutomaticScheduleJob job)
+    private AutomaticScheduleJobResponse ToResponse(AutomaticScheduleJob job)
     {
         IReadOnlyList<string> messages = [];
         if (!string.IsNullOrWhiteSpace(job.MessagesJson))
         {
             messages = JsonSerializer.Deserialize<string[]>(job.MessagesJson) ?? [];
+            messages = messages.Select(LocalizeStoredScheduleMessage).ToArray();
         }
 
         return new(

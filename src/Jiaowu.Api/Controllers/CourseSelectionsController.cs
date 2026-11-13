@@ -8,12 +8,14 @@ using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.CourseSelection;
 using Jiaowu.Api.Infrastructure.Excel;
 using Jiaowu.Api.Infrastructure.Files;
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Graduation;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Teaching;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 
 namespace Jiaowu.Api.Controllers;
 
@@ -22,7 +24,8 @@ namespace Jiaowu.Api.Controllers;
 [Route("api/course-selections")]
 public sealed class CourseSelectionsController(
     AppDbContext db,
-    ICurrentUserDataScope currentUserDataScope) : ControllerBase
+    ICurrentUserDataScope currentUserDataScope,
+    IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
     private const string RoundManagers =
         SystemRoles.SuperAdmin + "," +
@@ -134,8 +137,15 @@ public sealed class CourseSelectionsController(
         var items = await ProjectEnrollments(OrderEnrollments(
                 ApplyEnrollmentFilters(ScopedEnrollments(), query)))
             .ToListAsync(cancellationToken);
-        var rows = items.GroupBy(x => new { x.StudentId, x.StudentNumber, x.StudentName,
-                x.MajorName, x.ClassName, x.Grade })
+        var rows = items.GroupBy(x => new
+        {
+            x.StudentId,
+            x.StudentNumber,
+            x.StudentName,
+            x.MajorName,
+            x.ClassName,
+            x.Grade
+        })
             .OrderBy(x => x.Key.StudentNumber)
             .Select(group => (IReadOnlyList<object?>)[
                 group.Key.StudentNumber, group.Key.StudentName, group.Key.MajorName,
@@ -2532,73 +2542,79 @@ public sealed class CourseSelectionsController(
     private ActionResult ProfileNotFound() =>
         ConflictProblem("当前账号未关联有效学生档案，请联系教务管理员。");
 
-    private static readonly IReadOnlyDictionary<string, string> EnglishErrors = new Dictionary<string, string>
+    private static readonly IReadOnlyDictionary<string, string> ErrorResourceKeys = new Dictionary<string, string>
     {
-        ["只有草稿选课批次可以修改。"] = "Only draft enrollment rounds can be edited.",
-        ["只有草稿选课批次可以删除。"] = "Only draft enrollment rounds can be deleted.",
-        ["只有草稿选课批次可以开放。"] = "Only draft enrollment rounds can be opened.",
-        ["至少配置一个可选教学班后才能开放。"] = "Add at least one teaching class before opening enrollment.",
-        ["只有开放中的选课批次可以关闭。"] = "Only open enrollment rounds can be closed.",
-        ["选课批次开放后不能调整教学班。"] = "Teaching classes cannot be changed after the enrollment round opens.",
-        ["管理员代选仅适用于公共必修课。"] = "Administrative enrollment is only available for required general courses.",
-        ["选课批次开放后才能办理。"] = "This action is only available after enrollment opens.",
-        ["请至少选择一名学生。"] = "Select at least one student.",
-        ["单次最多可为 100 名学生代选。"] = "At most 100 students can be enrolled at once.",
-        ["选课批次开放后才能办理管理员代选。"] = "Administrative enrollment is only available after the round opens.",
-        ["该教学班当前不可办理代选。"] = "Administrative enrollment is unavailable for this class.",
-        ["存在无效的学生档案。"] = "The selection contains invalid student records.",
-        ["该教学班尚未发布课表，暂时不能办理代选。"] = "The class timetable is not published; administrative enrollment is unavailable.",
-        ["单次最多可为 100 名学生强制选课。"] = "At most 100 students can be force-enrolled at once.",
-        ["选课批次开放后才能办理强制选课。"] = "Force enrollment is only available after the round opens.",
-        ["该教学班当前不可选。"] = "This teaching class is currently unavailable for enrollment.",
-        ["管理员名单调整仅适用于公共必修课。"] = "Administrative roster changes are only available for required general courses.",
-        ["该教学班当前不可调整名单。"] = "The roster for this class cannot currently be changed.",
-        ["该学生已不在教学班名单中。"] = "The student is no longer on this class roster.",
-        ["只有在籍学生可以选课。"] = "Only active students can enroll in courses.",
-        ["只有在籍学生可以选课或候补。"] = "Only active students can enroll or join a waitlist.",
-        ["你不属于该教学班的选课对象。"] = "You are not eligible to enroll in this class.",
-        ["该批次仅限有未通过历史成绩的学生办理重修选课或候补。"] = "Only students retaking a previously failed course can enroll or join a waitlist in this round.",
-        ["该教学班尚未发布课表，暂时不能选课或候补。"] = "The class timetable is not published; enrollment and waitlisting are unavailable.",
-        ["当前不在该选课批次的开放时间内。"] = "The enrollment round is not currently open.",
-        ["你所在的年级不属于本轮选课对象。"] = "Your year is not eligible for this enrollment round.",
-        ["该批次仅限有未通过历史成绩的学生办理重修选课。"] = "This round is limited to students retaking a previously failed course.",
-        ["你已经选择了该教学班。"] = "You are already enrolled in this class.",
-        ["该教学班名额已满。"] = "This teaching class is full.",
-        ["同一学期不能重复选择相同课程。"] = "You cannot select the same course twice in one term.",
-        ["该教学班尚未发布课表，暂时不能选课。"] = "The class timetable is not published; enrollment is unavailable.",
-        ["该教学班与已选课程的上课时间冲突。"] = "This class conflicts with a course you have already selected.",
-        ["你已经在该教学班的候补队列中。"] = "You are already on this class waitlist.",
-        ["你已在本学期同一课程的其他教学班候补。"] = "You are already waitlisted for another class of this course in this term.",
-        ["该教学班当前仍有名额，请直接选择课程。"] = "This class still has places; enroll directly.",
-        ["该课程已经退选或候补已经结束。"] = "The course has already been dropped or the waitlist has ended.",
-        ["当前批次已停止退课和候补调整。"] = "This round no longer permits withdrawals or waitlist changes.",
-        ["所选教学班不存在或超出数据范围。"] = "The selected teaching class does not exist or is outside your data scope.",
-        ["教学班与选课批次必须属于同一学期。"] = "The teaching class and enrollment round must belong to the same term.",
-        ["只有已发布的教学班可以进入选课。"] = "Only published teaching classes can be offered for enrollment.",
-        ["选课开始时间必须早于结束时间。"] = "Enrollment must start before it ends.",
-        ["退课截止时间不能早于选课结束时间。"] = "The withdrawal deadline cannot be earlier than the enrollment end time.",
-        ["选课批次类型无效。"] = "The enrollment round type is invalid.",
-        ["单个选课批次最多配置 20 个适用年级。"] = "An enrollment round can specify at most 20 eligible years.",
-        ["适用年级必须在 2000—2200 之间。"] = "Eligible years must be between 2000 and 2200.",
-        ["所选学期不存在或已停用。"] = "The selected term does not exist or is disabled.",
-        ["记录重复、容量已变化，或关联数据已失效。"] = "The record is duplicated, capacity has changed, or related data is no longer valid.",
-        ["当前账号未关联有效学生档案，请联系教务管理员。"] = "The current account is not linked to an active student record. Contact academic administration.",
+        ["只有草稿选课批次可以修改。"] = "CourseSelection.Errors.OnlyDraftEnrollmentRoundsCanBeEdited",
+        ["只有草稿选课批次可以删除。"] = "CourseSelection.Errors.OnlyDraftEnrollmentRoundsCanBeDeleted",
+        ["只有草稿选课批次可以开放。"] = "CourseSelection.Errors.OnlyDraftEnrollmentRoundsCanBeOpened",
+        ["至少配置一个可选教学班后才能开放。"] = "CourseSelection.Errors.AddAtLeastOneTeachingClassBeforeOpeningEnrollment",
+        ["只有开放中的选课批次可以关闭。"] = "CourseSelection.Errors.OnlyOpenEnrollmentRoundsCanBeClosed",
+        ["选课批次开放后不能调整教学班。"] = "CourseSelection.Errors.TeachingClassesCannotBeChangedAfterTheEnrollmentRoundOpens",
+        ["管理员代选仅适用于公共必修课。"] = "CourseSelection.Errors.AdministrativeEnrollmentIsOnlyAvailableForRequiredGeneralCourses",
+        ["选课批次开放后才能办理。"] = "CourseSelection.Errors.ThisActionIsOnlyAvailableAfterEnrollmentOpens",
+        ["请至少选择一名学生。"] = "CourseSelection.Errors.SelectAtLeastOneStudent",
+        ["单次最多可为 100 名学生代选。"] = "CourseSelection.Errors.AtMost100StudentsCanBeEnrolledAtOnce",
+        ["选课批次开放后才能办理管理员代选。"] = "CourseSelection.Errors.AdministrativeEnrollmentIsOnlyAvailableAfterTheRoundOpens",
+        ["该教学班当前不可办理代选。"] = "CourseSelection.Errors.AdministrativeEnrollmentIsUnavailableForThisClass",
+        ["存在无效的学生档案。"] = "CourseSelection.Errors.TheSelectionContainsInvalidStudentRecords",
+        ["该教学班尚未发布课表，暂时不能办理代选。"] = "CourseSelection.Errors.TheClassTimetableIsNotPublishedAdministrativeEnrollmentIsUnavailable",
+        ["单次最多可为 100 名学生强制选课。"] = "CourseSelection.Errors.AtMost100StudentsCanBeForceEnrolledAtOnce",
+        ["选课批次开放后才能办理强制选课。"] = "CourseSelection.Errors.ForceEnrollmentIsOnlyAvailableAfterTheRoundOpens",
+        ["该教学班当前不可选。"] = "CourseSelection.Errors.ThisTeachingClassIsCurrentlyUnavailableForEnrollment",
+        ["管理员名单调整仅适用于公共必修课。"] = "CourseSelection.Errors.AdministrativeRosterChangesAreOnlyAvailableForRequiredGeneralCourses",
+        ["该教学班当前不可调整名单。"] = "CourseSelection.Errors.TheRosterForThisClassCannotCurrentlyBeChanged",
+        ["该学生已不在教学班名单中。"] = "CourseSelection.Errors.TheStudentIsNoLongerOnThisClassRoster",
+        ["只有在籍学生可以选课。"] = "CourseSelection.Errors.OnlyActiveStudentsCanEnrollInCourses",
+        ["只有在籍学生可以选课或候补。"] = "CourseSelection.Errors.OnlyActiveStudentsCanEnrollOrJoinAWaitlist",
+        ["你不属于该教学班的选课对象。"] = "CourseSelection.Errors.YouAreNotEligibleToEnrollInThisClass",
+        ["该批次仅限有未通过历史成绩的学生办理重修选课或候补。"] = "CourseSelection.Errors.OnlyStudentsRetakingAPreviouslyFailedCourseCanEnrollOrJoinAWaitlistInThisRound",
+        ["该教学班尚未发布课表，暂时不能选课或候补。"] = "CourseSelection.Errors.TheClassTimetableIsNotPublishedEnrollmentAndWaitlistingAreUnavailable",
+        ["当前不在该选课批次的开放时间内。"] = "CourseSelection.Errors.TheEnrollmentRoundIsNotCurrentlyOpen",
+        ["你所在的年级不属于本轮选课对象。"] = "CourseSelection.Errors.YourYearIsNotEligibleForThisEnrollmentRound",
+        ["该批次仅限有未通过历史成绩的学生办理重修选课。"] = "CourseSelection.Errors.ThisRoundIsLimitedToStudentsRetakingAPreviouslyFailedCourse",
+        ["你已经选择了该教学班。"] = "CourseSelection.Errors.YouAreAlreadyEnrolledInThisClass",
+        ["该教学班名额已满。"] = "CourseSelection.Errors.ThisTeachingClassIsFull",
+        ["同一学期不能重复选择相同课程。"] = "CourseSelection.Errors.YouCannotSelectTheSameCourseTwiceInOneTerm",
+        ["该教学班尚未发布课表，暂时不能选课。"] = "CourseSelection.Errors.TheClassTimetableIsNotPublishedEnrollmentIsUnavailable",
+        ["该教学班与已选课程的上课时间冲突。"] = "CourseSelection.Errors.ThisClassConflictsWithACourseYouHaveAlreadySelected",
+        ["你已经在该教学班的候补队列中。"] = "CourseSelection.Errors.YouAreAlreadyOnThisClassWaitlist",
+        ["你已在本学期同一课程的其他教学班候补。"] = "CourseSelection.Errors.YouAreAlreadyWaitlistedForAnotherClassOfThisCourseInThisTerm",
+        ["该教学班当前仍有名额，请直接选择课程。"] = "CourseSelection.Errors.ThisClassStillHasPlacesEnrollDirectly",
+        ["该课程已经退选或候补已经结束。"] = "CourseSelection.Errors.TheCourseHasAlreadyBeenDroppedOrTheWaitlistHasEnded",
+        ["当前批次已停止退课和候补调整。"] = "CourseSelection.Errors.ThisRoundNoLongerPermitsWithdrawalsOrWaitlistChanges",
+        ["所选教学班不存在或超出数据范围。"] = "CourseSelection.Errors.TheSelectedTeachingClassDoesNotExistOrIsOutsideYourDataScope",
+        ["教学班与选课批次必须属于同一学期。"] = "CourseSelection.Errors.TheTeachingClassAndEnrollmentRoundMustBelongToTheSameTerm",
+        ["只有已发布的教学班可以进入选课。"] = "CourseSelection.Errors.OnlyPublishedTeachingClassesCanBeOfferedForEnrollment",
+        ["选课开始时间必须早于结束时间。"] = "CourseSelection.Errors.EnrollmentMustStartBeforeItEnds",
+        ["退课截止时间不能早于选课结束时间。"] = "CourseSelection.Errors.TheWithdrawalDeadlineCannotBeEarlierThanTheEnrollmentEndTime",
+        ["选课批次类型无效。"] = "CourseSelection.Errors.TheEnrollmentRoundTypeIsInvalid",
+        ["单个选课批次最多配置 20 个适用年级。"] = "CourseSelection.Errors.AnEnrollmentRoundCanSpecifyAtMost20EligibleYears",
+        ["适用年级必须在 2000—2200 之间。"] = "CourseSelection.Errors.EligibleYearsMustBeBetween2000And2200",
+        ["所选学期不存在或已停用。"] = "CourseSelection.Errors.TheSelectedTermDoesNotExistOrIsDisabled",
+        ["记录重复、容量已变化，或关联数据已失效。"] = "CourseSelection.Errors.TheRecordIsDuplicatedCapacityHasChangedOrRelatedDataIsNoLongerValid",
+        ["当前账号未关联有效学生档案，请联系教务管理员。"] = "CourseSelection.Errors.TheCurrentAccountIsNotLinkedToAnActiveStudentRecordContactAcademicAdministration",
     };
 
     private static string SelectionMessage(string chinese, string english) =>
         CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en" ? english : chinese;
 
     private static string LocalizeSelectionError(string detail) =>
-        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en" && EnglishErrors.TryGetValue(detail, out var translated)
-            ? translated : detail;
+        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en" && ErrorResourceKeys.TryGetValue(detail, out var key)
+            ? SharedResourceText.Get(null, key)
+            : detail;
 
-    private ActionResult ValidationProblem(string detail) => base.ValidationProblem(detail: LocalizeSelectionError(detail));
+    private string LocalizeSelectionErrorForRequest(string detail) =>
+        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en" && ErrorResourceKeys.TryGetValue(detail, out var key)
+            ? SharedResourceText.Get(localizer, key)
+            : detail;
+
+    private ActionResult ValidationProblem(string detail) => base.ValidationProblem(detail: LocalizeSelectionErrorForRequest(detail));
 
     private ActionResult ConflictProblem(string detail) =>
         Conflict(new ProblemDetails
         {
-            Title = SelectionMessage("无法完成选课操作", "Course enrollment could not be completed"),
-            Detail = LocalizeSelectionError(detail),
+            Title = SharedResourceText.Get(localizer, "CourseSelection.Errors.OperationFailedTitle"),
+            Detail = LocalizeSelectionErrorForRequest(detail),
             Status = StatusCodes.Status409Conflict
         });
 

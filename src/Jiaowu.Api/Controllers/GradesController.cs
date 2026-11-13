@@ -8,12 +8,14 @@ using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Caching;
 using Jiaowu.Api.Infrastructure.Excel;
 using Jiaowu.Api.Infrastructure.Files;
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Teaching;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 
 namespace Jiaowu.Api.Controllers;
 
@@ -24,7 +26,8 @@ public sealed class GradesController(
     AppDbContext db,
     ICurrentUserDataScope currentUserDataScope,
     IAppCache? cache = null,
-    StudentAcademicStatisticsService? studentAcademicStatistics = null) : ControllerBase
+    StudentAcademicStatisticsService? studentAcademicStatistics = null,
+    IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
     private const string SheetUsers =
         SystemRoles.SuperAdmin + "," +
@@ -137,7 +140,9 @@ public sealed class GradesController(
                     .Select(sheet => new
                     {
                         sheet.Id,
-                        sheet.IsArchived, sheet.ArchivedAt, sheet.ArchiveReason,
+                        sheet.IsArchived,
+                        sheet.ArchivedAt,
+                        sheet.ArchiveReason,
                         sheet.Status,
                         sheet.EvaluationMethod,
                         sheet.RegularWeight,
@@ -191,8 +196,8 @@ public sealed class GradesController(
             .Select((item, index) => new GradeItem
             {
                 Name = item.Name.Trim(),
-                 Weight = item.Weight,
-                 SortOrder = index
+                Weight = item.Weight,
+                SortOrder = index
             })
             .ToList() ?? [];
 
@@ -446,8 +451,8 @@ public sealed class GradesController(
             .Select((item, index) => new GradeItem
             {
                 Name = item.Name.Trim(),
-                 Weight = item.Weight,
-                 SortOrder = index
+                Weight = item.Weight,
+                SortOrder = index
             })
             .ToList() ?? [];
 
@@ -1745,10 +1750,19 @@ public sealed class GradesController(
                             x.AcademicTermId == sheet.AcademicTermId);
             return await source.Select(x => new
             {
-                x.Scope, x.ScopeEntityId, x.StudentCount, x.PassedCount,
-                x.Below60Count, x.From60To69Count, x.From70To79Count,
-                x.From80To89Count, x.From90To100Count,
-                x.HighestScore, x.AverageScore, x.LowestScore, x.PassRate,
+                x.Scope,
+                x.ScopeEntityId,
+                x.StudentCount,
+                x.PassedCount,
+                x.Below60Count,
+                x.From60To69Count,
+                x.From70To79Count,
+                x.From80To89Count,
+                x.From90To100Count,
+                x.HighestScore,
+                x.AverageScore,
+                x.LowestScore,
+                x.PassRate,
                 x.CalculatedAt
             }).ToListAsync(token);
         }, AppCacheProfile.Analytics,
@@ -1760,8 +1774,14 @@ public sealed class GradesController(
                 x.ScopeEntityId == entityId);
             return item is null ? null : new
             {
-                item.Scope, item.ScopeEntityId, item.StudentCount, item.PassedCount,
-                item.HighestScore, item.AverageScore, item.LowestScore, item.PassRate,
+                item.Scope,
+                item.ScopeEntityId,
+                item.StudentCount,
+                item.PassedCount,
+                item.HighestScore,
+                item.AverageScore,
+                item.LowestScore,
+                item.PassRate,
                 item.CalculatedAt,
                 Distribution = new[]
                 {
@@ -1775,7 +1795,9 @@ public sealed class GradesController(
         }
         return Ok(new
         {
-            sheet.CourseName, sheet.CourseCode, sheet.TermName,
+            sheet.CourseName,
+            sheet.CourseCode,
+            sheet.TermName,
             IsRefreshing = !statistics.Any(),
             Class = classId.HasValue ? Find(CourseGradeStatisticScope.AdministrativeClass, classId) : null,
             Classes = visibleClasses.Select(item => new
@@ -1942,74 +1964,75 @@ public sealed class GradesController(
         }
     }
 
-    private static readonly Dictionary<string, string> EnglishErrors = new()
+    private static readonly IReadOnlyDictionary<string, string> ErrorResourceKeys = new Dictionary<string, string>
     {
-        ["平时、期末与所有分项的比例必须合计 100%。"] = "Coursework, final exam and component weights must total 100%.",
-        ["只有已发布或已结课的教学班可以建立成绩单。"] = "Only published or completed teaching classes can have a grade sheet.",
-        ["该教学班已经建立成绩单。"] = "A grade sheet already exists for this teaching class.",
-        ["教学班当前没有有效学生，无法建立成绩单。"] = "The teaching class has no eligible students for a grade sheet.",
-        ["当前状态不能修改成绩构成。"] = "The grade structure cannot be changed in the current state.",
-        ["已有成绩分项完成分批提交，不能再修改成绩构成。"] = "The grade structure cannot be changed after components have been submitted.",
-        ["成绩单提交后不能继续修改。"] = "The grade sheet cannot be changed after submission.",
-        ["包含无效或重复的成绩记录。"] = "The request contains invalid or duplicate grade records.",
-        ["成绩必须在 0—100 分之间。"] = "Grades must be between 0 and 100.",
-        ["合格制成绩必须选择“合格”或“不合格”。"] = "For pass/fail grading, select Pass or Fail.",
-        ["等级制成绩必须选择 A、B、C、D 或 E。"] = "For letter grading, select A, B, C, D or E.",
-        ["百分制成绩不能填写等级结果。"] = "Letter results cannot be entered for percentage grading.",
-        ["已有分项提交的学生不能修改考试状态。"] = "Exam status cannot be changed after a component is submitted.",
-        ["已提交的平时成绩不能修改。"] = "Submitted coursework grades cannot be changed.",
-        ["已提交的期末成绩不能修改。"] = "Submitted final exam grades cannot be changed.",
-        ["已提交的最终评价不能修改。"] = "Submitted final evaluations cannot be changed.",
-        ["已进入审核发布流程的学生成绩备注不能修改。"] = "Notes cannot be changed after grades enter the review and publication process.",
-        ["分项成绩必须在 0—100 分之间。"] = "Component grades must be between 0 and 100.",
-        ["请选择不重复的学生成绩记录。"] = "Select distinct student grade records.",
-        ["包含不属于当前成绩单的学生记录。"] = "Some student records do not belong to this grade sheet.",
-        ["包含无效或重复的成绩分项。"] = "The request contains invalid or duplicate grade components.",
-        ["请至少选择一个要提交的成绩分项。"] = "Select at least one grade component to submit.",
-        ["只有录入中或已退回的成绩单可以分批提交。"] = "Only draft or returned grade sheets can be submitted in batches.",
-        ["百分制成绩没有单独的最终评价分项。"] = "Percentage grading has no separate final evaluation component.",
-        ["当前成绩单状态不能提交部分学生审核。"] = "Selected student grades cannot be submitted in the current state.",
-        ["所选学生中包含已发布成绩，不能重复提交。"] = "Selected students include published grades that cannot be resubmitted.",
-        ["所选学生已有成绩批次正在审核或已经发布。"] = "A selected student's grade batch is already under review or published.",
-        ["您只能审核本学院课程的成绩批次。"] = "You can only review grade batches for your college's courses.",
-        ["只有待审核的部分成绩批次可以通过审核。"] = "Only partial grade batches awaiting review can be approved.",
-        ["只有待审核的部分成绩批次可以退回。"] = "Only partial grade batches awaiting review can be returned.",
-        ["只有审核通过的部分成绩批次可以发布。"] = "Only approved partial grade batches can be published.",
-        ["只有草稿或已退回成绩单可以提交。"] = "Only draft or returned grade sheets can be submitted.",
-        ["仍有部分学生成绩批次正在审核或等待发布，请处理完成后再提交整单。"] = "Some student grade batches are still under review or awaiting publication. Complete them before submitting the full sheet.",
-        ["仍有学生缺少必填成绩分项，请补充后再提交。"] = "Some students are missing required grade components. Complete them before submitting.",
-        ["仍有学生未完成最终评价，请先使用定级工具或逐一选择结果。"] = "Some students lack a final evaluation. Use the grading tool or select each result first.",
-        ["只有草稿或已退回成绩单可以使用定级工具。"] = "The grading tool is only available for draft or returned grade sheets.",
-        ["百分制成绩不需要定级工具。"] = "Percentage grading does not require the grading tool.",
-        ["只有草稿或已退回成绩单可以导入成绩。"] = "Grades can only be imported into draft or returned grade sheets.",
-        ["成绩单已存在，或关联学生与教学班已发生变化。"] = "The grade sheet already exists, or its students or teaching class have changed.",
-        ["退回时必须填写修改意见。"] = "Enter revision comments when returning grades.",
-        ["只有审核通过的成绩单可以发布。"] = "Only approved grade sheets can be published.",
-        ["只有待审核成绩单可以通过审核。"] = "Only grade sheets awaiting review can be approved.",
-        ["只有待审核成绩单可以退回。"] = "Only grade sheets awaiting review can be returned.",
-        ["成绩单提交后不能导入实验成绩。"] = "Lab grades cannot be imported after submission.",
-        ["该教学任务尚无已发布的实验项目成绩，无法导入。"] = "There are no published lab project grades to import for this teaching task.",
-        ["请选择当前成绩单中的有效分项。"] = "Select a valid component from the current grade sheet.",
-        ["成绩单没有学生记录。"] = "The grade sheet has no student records.",
-        ["当前账号未关联有效学生档案。"] = "The current account is not linked to a valid student record.",
-        ["Excel 中没有可导入的成绩数据。"] = "The Excel file contains no grades to import.",
-        ["定级分数线必须在 0—100 分之间。"] = "Grade thresholds must be between 0 and 100.",
-        ["ABCDE 分数线必须满足 A > B > C > D。"] = "ABCDE thresholds must satisfy A > B > C > D."
+        ["平时、期末与所有分项的比例必须合计 100%。"] = "Grades.Errors.CourseworkFinalExamAndComponentWeightsMustTotal100",
+        ["只有已发布或已结课的教学班可以建立成绩单。"] = "Grades.Errors.OnlyPublishedOrCompletedTeachingClassesCanHaveAGradeSheet",
+        ["该教学班已经建立成绩单。"] = "Grades.Errors.AGradeSheetAlreadyExistsForThisTeachingClass",
+        ["教学班当前没有有效学生，无法建立成绩单。"] = "Grades.Errors.TheTeachingClassHasNoEligibleStudentsForAGradeSheet",
+        ["当前状态不能修改成绩构成。"] = "Grades.Errors.TheGradeStructureCannotBeChangedInTheCurrentState",
+        ["已有成绩分项完成分批提交，不能再修改成绩构成。"] = "Grades.Errors.TheGradeStructureCannotBeChangedAfterComponentsHaveBeenSubmitted",
+        ["成绩单提交后不能继续修改。"] = "Grades.Errors.TheGradeSheetCannotBeChangedAfterSubmission",
+        ["包含无效或重复的成绩记录。"] = "Grades.Errors.TheRequestContainsInvalidOrDuplicateGradeRecords",
+        ["成绩必须在 0—100 分之间。"] = "Grades.Errors.GradesMustBeBetween0And100",
+        ["合格制成绩必须选择“合格”或“不合格”。"] = "Grades.Errors.ForPassFailGradingSelectPassOrFail",
+        ["等级制成绩必须选择 A、B、C、D 或 E。"] = "Grades.Errors.ForLetterGradingSelectABCDOrE",
+        ["百分制成绩不能填写等级结果。"] = "Grades.Errors.LetterResultsCannotBeEnteredForPercentageGrading",
+        ["已有分项提交的学生不能修改考试状态。"] = "Grades.Errors.ExamStatusCannotBeChangedAfterAComponentIsSubmitted",
+        ["已提交的平时成绩不能修改。"] = "Grades.Errors.SubmittedCourseworkGradesCannotBeChanged",
+        ["已提交的期末成绩不能修改。"] = "Grades.Errors.SubmittedFinalExamGradesCannotBeChanged",
+        ["已提交的最终评价不能修改。"] = "Grades.Errors.SubmittedFinalEvaluationsCannotBeChanged",
+        ["已进入审核发布流程的学生成绩备注不能修改。"] = "Grades.Errors.NotesCannotBeChangedAfterGradesEnterTheReviewAndPublicationProcess",
+        ["分项成绩必须在 0—100 分之间。"] = "Grades.Errors.ComponentGradesMustBeBetween0And100",
+        ["请选择不重复的学生成绩记录。"] = "Grades.Errors.SelectDistinctStudentGradeRecords",
+        ["包含不属于当前成绩单的学生记录。"] = "Grades.Errors.SomeStudentRecordsDoNotBelongToThisGradeSheet",
+        ["包含无效或重复的成绩分项。"] = "Grades.Errors.TheRequestContainsInvalidOrDuplicateGradeComponents",
+        ["请至少选择一个要提交的成绩分项。"] = "Grades.Errors.SelectAtLeastOneGradeComponentToSubmit",
+        ["只有录入中或已退回的成绩单可以分批提交。"] = "Grades.Errors.OnlyDraftOrReturnedGradeSheetsCanBeSubmittedInBatches",
+        ["百分制成绩没有单独的最终评价分项。"] = "Grades.Errors.PercentageGradingHasNoSeparateFinalEvaluationComponent",
+        ["当前成绩单状态不能提交部分学生审核。"] = "Grades.Errors.SelectedStudentGradesCannotBeSubmittedInTheCurrentState",
+        ["所选学生中包含已发布成绩，不能重复提交。"] = "Grades.Errors.SelectedStudentsIncludePublishedGradesThatCannotBeResubmitted",
+        ["所选学生已有成绩批次正在审核或已经发布。"] = "Grades.Errors.ASelectedStudentSGradeBatchIsAlreadyUnderReviewOrPublished",
+        ["您只能审核本学院课程的成绩批次。"] = "Grades.Errors.YouCanOnlyReviewGradeBatchesForYourCollegeSCourses",
+        ["只有待审核的部分成绩批次可以通过审核。"] = "Grades.Errors.OnlyPartialGradeBatchesAwaitingReviewCanBeApproved",
+        ["只有待审核的部分成绩批次可以退回。"] = "Grades.Errors.OnlyPartialGradeBatchesAwaitingReviewCanBeReturned",
+        ["只有审核通过的部分成绩批次可以发布。"] = "Grades.Errors.OnlyApprovedPartialGradeBatchesCanBePublished",
+        ["只有草稿或已退回成绩单可以提交。"] = "Grades.Errors.OnlyDraftOrReturnedGradeSheetsCanBeSubmitted",
+        ["仍有部分学生成绩批次正在审核或等待发布，请处理完成后再提交整单。"] = "Grades.Errors.SomeStudentGradeBatchesAreStillUnderReviewOrAwaitingPublicationCompleteThemBeforeSubmittingTheFullSheet",
+        ["仍有学生缺少必填成绩分项，请补充后再提交。"] = "Grades.Errors.SomeStudentsAreMissingRequiredGradeComponentsCompleteThemBeforeSubmitting",
+        ["仍有学生未完成最终评价，请先使用定级工具或逐一选择结果。"] = "Grades.Errors.SomeStudentsLackAFinalEvaluationUseTheGradingToolOrSelectEachResultFirst",
+        ["只有草稿或已退回成绩单可以使用定级工具。"] = "Grades.Errors.TheGradingToolIsOnlyAvailableForDraftOrReturnedGradeSheets",
+        ["百分制成绩不需要定级工具。"] = "Grades.Errors.PercentageGradingDoesNotRequireTheGradingTool",
+        ["只有草稿或已退回成绩单可以导入成绩。"] = "Grades.Errors.GradesCanOnlyBeImportedIntoDraftOrReturnedGradeSheets",
+        ["成绩单已存在，或关联学生与教学班已发生变化。"] = "Grades.Errors.TheGradeSheetAlreadyExistsOrItsStudentsOrTeachingClassHaveChanged",
+        ["退回时必须填写修改意见。"] = "Grades.Errors.EnterRevisionCommentsWhenReturningGrades",
+        ["只有审核通过的成绩单可以发布。"] = "Grades.Errors.OnlyApprovedGradeSheetsCanBePublished",
+        ["只有待审核成绩单可以通过审核。"] = "Grades.Errors.OnlyGradeSheetsAwaitingReviewCanBeApproved",
+        ["只有待审核成绩单可以退回。"] = "Grades.Errors.OnlyGradeSheetsAwaitingReviewCanBeReturned",
+        ["成绩单提交后不能导入实验成绩。"] = "Grades.Errors.LabGradesCannotBeImportedAfterSubmission",
+        ["该教学任务尚无已发布的实验项目成绩，无法导入。"] = "Grades.Errors.ThereAreNoPublishedLabProjectGradesToImportForThisTeachingTask",
+        ["请选择当前成绩单中的有效分项。"] = "Grades.Errors.SelectAValidComponentFromTheCurrentGradeSheet",
+        ["成绩单没有学生记录。"] = "Grades.Errors.TheGradeSheetHasNoStudentRecords",
+        ["当前账号未关联有效学生档案。"] = "Grades.Errors.TheCurrentAccountIsNotLinkedToAValidStudentRecord",
+        ["Excel 中没有可导入的成绩数据。"] = "Grades.Errors.TheExcelFileContainsNoGradesToImport",
+        ["定级分数线必须在 0—100 分之间。"] = "Grades.Errors.GradeThresholdsMustBeBetween0And100",
+        ["ABCDE 分数线必须满足 A > B > C > D。"] = "Grades.Errors.ABCDEThresholdsMustSatisfyABCD",
     };
 
     private static string GradeMessage(string chinese, string english) =>
         CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en" ? english : chinese;
 
-    private static string LocalizeGradeError(string detail) =>
-        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en" && EnglishErrors.TryGetValue(detail, out var translated)
-            ? translated : detail;
+    private string LocalizeGradeError(string detail) =>
+        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en" && ErrorResourceKeys.TryGetValue(detail, out var key)
+            ? SharedResourceText.Get(localizer, key)
+            : detail;
 
     private ActionResult ValidationProblem(string detail) => base.ValidationProblem(detail: LocalizeGradeError(detail));
 
     private ActionResult ConflictProblem(string detail) =>
         Conflict(new ProblemDetails
         {
-            Title = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en" ? "Grade operation could not be completed" : "无法完成成绩操作",
+            Title = SharedResourceText.Get(localizer, "Grades.Errors.OperationFailedTitle"),
             Detail = LocalizeGradeError(detail),
             Status = StatusCodes.Status409Conflict
         });

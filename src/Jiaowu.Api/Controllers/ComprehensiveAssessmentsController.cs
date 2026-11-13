@@ -7,9 +7,11 @@ using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Excel;
 using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Localization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 
 namespace Jiaowu.Api.Controllers;
 
@@ -18,8 +20,79 @@ namespace Jiaowu.Api.Controllers;
 [Route("api/comprehensive-assessments")]
 public sealed class ComprehensiveAssessmentsController(
     AppDbContext db,
-    ICurrentUserDataScope currentUserDataScope) : ControllerBase
+    ICurrentUserDataScope currentUserDataScope,
+    IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
+    private static readonly IReadOnlyDictionary<string, string> AssessmentErrorKeys = new Dictionary<string, string>
+    {
+        ["只有草稿方案可以发布。"] = "Assessments.Scheme.DraftCanPublish",
+        ["已发布方案不能原地修改，请新建版本。"] = "Assessments.Scheme.PublishedCreateVersion",
+        ["只有草稿方案可以删除，已发布方案必须保留历史版本。"] = "Assessments.Scheme.DraftCanDelete",
+        ["该方案已被测评批次引用，不能删除。"] = "Assessments.Scheme.InUseCannotDelete",
+        ["只能使用已发布的测评方案。"] = "Assessments.Scheme.MustBePublished",
+        ["批次学院必须与方案适用学院一致。"] = "Assessments.Batch.CollegeMustMatchScheme",
+        ["学期不存在。"] = "Assessments.Term.NotFound",
+        ["维度锁定计划包含重复或不属于当前方案的维度。"] = "Assessments.LockPlan.InvalidDimensions",
+        ["批次状态不能按该路径变更。"] = "Assessments.Batch.InvalidTransition",
+        ["同一维度只能配置一个锁定时间。"] = "Assessments.LockPlan.OneTimePerDimension",
+        ["计划发布后只能调整尚未到达的未来时间节点。"] = "Assessments.Schedule.FutureNodesOnly",
+        ["锁定计划中包含不属于当前批次的维度。"] = "Assessments.LockPlan.DimensionOutsideBatch",
+        ["计划发布后只能调整未来的维度锁定时间。"] = "Assessments.LockPlan.FutureLocksOnly",
+        ["请先发布学期测评计划并启用实时测算。"] = "Assessments.LiveCalculation.PublishPlanFirst",
+        ["正式结果正在计算，不能同时刷新实时测算。"] = "Assessments.LiveCalculation.OfficialCalculationInProgress",
+        ["实时测算任务正在执行。"] = "Assessments.LiveCalculation.AlreadyRunning",
+        ["请先结束采集并进入审核阶段。"] = "Assessments.Review.EndCollectionFirst",
+        ["该批次正在后台计算。"] = "Assessments.Batch.CalculationInProgress",
+        ["实时测算正在执行，请稍后再生成正式结果。"] = "Assessments.OfficialResults.WaitForLiveCalculation",
+        ["所有测评维度锁定后才能生成正式结果。"] = "Assessments.OfficialResults.LockAllDimensions",
+        ["请先发布学期测评计划。"] = "Assessments.LockDimension.PublishPlanFirst",
+        ["正式结果正在计算，不能锁定维度。"] = "Assessments.LockDimension.OfficialCalculationInProgress",
+        ["请先完成一次实时测算，再锁定维度。"] = "Assessments.LockDimension.CalculateFirst",
+        ["该维度不属于当前批次方案。"] = "Assessments.Dimension.NotInBatchScheme",
+        ["该维度已经锁定或正在锁定。"] = "Assessments.Dimension.AlreadyLocked",
+        ["当前实时测算没有可锁定的数据。"] = "Assessments.Dimension.NoLiveDataToLock",
+        ["正式结果正在计算，不能解锁维度。"] = "Assessments.Unlock.OfficialCalculationInProgress",
+        ["该维度当前没有锁定。"] = "Assessments.Dimension.NotLocked",
+        ["测评结果尚未计算完成。"] = "Assessments.Results.CalculationIncomplete",
+        ["当前批次不能进入公示。"] = "Assessments.PublicReview.BatchCannotEnter",
+        ["批次尚未进入公示。"] = "Assessments.PublicReview.NotStarted",
+        ["结果需要重新计算并再次公示后才能正式发布。"] = "Assessments.Publish.RecalculateAndRepublish",
+        ["公示期尚未结束。如确需提前发布，必须明确确认强制发布。"] = "Assessments.Publish.ConfirmEarlyPublication",
+        ["仍有待处理申诉，不能正式发布。"] = "Assessments.Publish.AppealsPending",
+        ["存在本轮公示期间支持的申诉，请修正数据、重新计算并再次公示。"] = "Assessments.Publish.AcceptedAppealsRequireRepublish",
+        ["批次或加分规则无效。"] = "Assessments.Declaration.InvalidBatchOrRule",
+        ["当前批次不在材料申报时间内。"] = "Assessments.Declaration.WindowClosed",
+        ["同一批次中已存在相同项目、规则和日期的申报材料。"] = "Assessments.Declaration.Duplicate",
+        ["只有采集期内的草稿或已驳回材料可以修改。"] = "Assessments.Declaration.EditableOnlyDuringCollection",
+        ["不能将材料移动到其他测评批次。"] = "Assessments.Declaration.CannotMoveBetweenBatches",
+        ["加分规则无效。"] = "Assessments.Declaration.InvalidRule",
+        ["只有采集期内的草稿可以删除。"] = "Assessments.Declaration.DeleteDraftDuringCollection",
+        ["只有采集期内尚未审核的材料可以撤回。"] = "Assessments.Declaration.WithdrawUnreviewedDuringCollection",
+        ["该材料当前不能提交。"] = "Assessments.Declaration.CannotSubmit",
+        ["材料不在辅导员初审阶段。"] = "Assessments.Declaration.NotInCounselorReview",
+        ["驳回时必须填写审核意见。"] = "Assessments.Review.CommentRequired",
+        ["材料不在学院复核阶段。"] = "Assessments.Declaration.NotInCollegeReview",
+        ["复核分值不能超过所属维度满分的绝对值。"] = "Assessments.Review.ScoreExceedsDimensionMaximum",
+        ["当前不在结果公示申诉期。"] = "Assessments.Appeal.WindowClosed",
+        ["申诉明细不属于当前学生的本批次结果。"] = "Assessments.Appeal.DetailNotOwned",
+        ["该批次已有待处理申诉。"] = "Assessments.Appeal.AlreadyPending",
+        ["申诉已经处理。"] = "Assessments.Appeal.AlreadyReviewed",
+        ["方案名称不能为空。"] = "Assessments.Scheme.NameRequired",
+        ["方案版本必须大于 0。"] = "Assessments.Scheme.VersionPositive",
+        ["公示天数必须为 1 至 30 天。"] = "Assessments.Scheme.PublicityDaysRange",
+        ["至少需要一个测评维度。"] = "Assessments.Scheme.DimensionRequired",
+        ["维度权重之和必须为 100%。"] = "Assessments.Scheme.WeightsTotal100",
+        ["维度编码、名称、权重或满分设置无效。"] = "Assessments.Scheme.InvalidDimension",
+        ["维度编码不能重复。"] = "Assessments.Scheme.DuplicateDimensionCode",
+        ["每条加扣分规则都必须关联有效的材料申报维度，并填写类别和级别。"] = "Assessments.Scheme.InvalidRule",
+        ["项目名称不能为空。"] = "Assessments.Declaration.TitleRequired",
+        ["发生日期不能为空。"] = "Assessments.Declaration.DateRequired",
+        ["证明说明和证明链接至少填写一项。"] = "Assessments.Declaration.EvidenceRequired",
+        ["证明链接必须是有效的 HTTP 或 HTTPS 地址。"] = "Assessments.Declaration.EvidenceUrlInvalid",
+        ["同一类时间节点只能配置一次。"] = "Assessments.Schedule.DuplicateNodeType",
+        ["时间节点必须按测评流程的先后顺序配置。"] = "Assessments.Schedule.InvalidOrder",
+    };
+
     private const string Managers = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.StudentAffairsAdmin;
     private const string SchemeEditors = Managers + "," + SystemRoles.CollegeAdmin;
     private const string Reviewers = SchemeEditors + "," + SystemRoles.Counselor;
@@ -35,8 +108,16 @@ public sealed class ComprehensiveAssessmentsController(
             x.CollegeId == null && x.Status == ComprehensiveAssessmentSchemeStatus.Published);
         return Ok(await query.OrderByDescending(x => x.CreatedAt).Select(x => new
         {
-            x.Id, x.Name, x.Version, x.CollegeId, CollegeName = x.College != null ? x.College.Name : "全校",
-            x.Status, x.RankingScope, x.PublicityDays, x.Notes, x.PublishedAt,
+            x.Id,
+            x.Name,
+            x.Version,
+            x.CollegeId,
+            CollegeName = x.College != null ? x.College.Name : "全校",
+            x.Status,
+            x.RankingScope,
+            x.PublicityDays,
+            x.Notes,
+            x.PublishedAt,
             Dimensions = x.Dimensions.OrderBy(d => d.SortOrder).Select(d => new
             { d.Id, d.Code, d.Name, d.SourceType, d.Weight, d.MaxScore, d.IsRequired, d.SortOrder }),
             Rules = x.Rules.OrderBy(r => r.SortOrder).Select(r => new
@@ -57,26 +138,39 @@ public sealed class ComprehensiveAssessmentsController(
 
         var scheme = new ComprehensiveAssessmentScheme
         {
-            Name = request.Name.Trim(), Version = request.Version, CollegeId = collegeId,
-            RankingScope = request.RankingScope, PublicityDays = request.PublicityDays,
-            Notes = request.Notes?.Trim(), CreatedByUserId = currentUserDataScope.Current.UserId
+            Name = request.Name.Trim(),
+            Version = request.Version,
+            CollegeId = collegeId,
+            RankingScope = request.RankingScope,
+            PublicityDays = request.PublicityDays,
+            Notes = request.Notes?.Trim(),
+            CreatedByUserId = currentUserDataScope.Current.UserId
         };
         foreach (var input in request.Dimensions.OrderBy(x => x.SortOrder))
             scheme.Dimensions.Add(new ComprehensiveAssessmentDimension
             {
-                Code = input.Code.Trim(), Name = input.Name.Trim(), SourceType = input.SourceType,
-                Weight = input.Weight, MaxScore = input.MaxScore, SortOrder = input.SortOrder,
-                IsRequired = input.IsRequired, SettingsJson = input.SettingsJson
+                Code = input.Code.Trim(),
+                Name = input.Name.Trim(),
+                SourceType = input.SourceType,
+                Weight = input.Weight,
+                MaxScore = input.MaxScore,
+                SortOrder = input.SortOrder,
+                IsRequired = input.IsRequired,
+                SettingsJson = input.SettingsJson
             });
         foreach (var input in request.Rules.OrderBy(x => x.SortOrder))
         {
             var dimension = scheme.Dimensions.FirstOrDefault(x => x.Code.Equals(input.DimensionCode.Trim(), StringComparison.OrdinalIgnoreCase));
             if (dimension is null || dimension.SourceType != ComprehensiveAssessmentSourceType.Declaration)
-                return ValidationProblem($"加扣分规则 {input.Category}/{input.Level} 未关联材料申报维度。");
+                return ValidationProblem(SharedResourceText.Get(localizer, "Assessments.Rule.MissingDeclarationDimension", input.Category, input.Level));
             scheme.Rules.Add(new ComprehensiveAssessmentRule
             {
-                Dimension = dimension, Category = input.Category.Trim(), Level = input.Level.Trim(),
-                Score = input.Score, CategoryCap = input.CategoryCap, SortOrder = input.SortOrder
+                Dimension = dimension,
+                Category = input.Category.Trim(),
+                Level = input.Level.Trim(),
+                Score = input.Score,
+                CategoryCap = input.CategoryCap,
+                SortOrder = input.SortOrder
             });
         }
         db.ComprehensiveAssessmentSchemes.Add(scheme);
@@ -125,9 +219,14 @@ public sealed class ComprehensiveAssessmentsController(
             {
                 ComprehensiveAssessmentSchemeId = scheme.Id,
                 Scheme = scheme,
-                Code = input.Code.Trim(), Name = input.Name.Trim(), SourceType = input.SourceType,
-                Weight = input.Weight, MaxScore = input.MaxScore, SortOrder = input.SortOrder,
-                IsRequired = input.IsRequired, SettingsJson = input.SettingsJson
+                Code = input.Code.Trim(),
+                Name = input.Name.Trim(),
+                SourceType = input.SourceType,
+                Weight = input.Weight,
+                MaxScore = input.MaxScore,
+                SortOrder = input.SortOrder,
+                IsRequired = input.IsRequired,
+                SettingsJson = input.SettingsJson
             };
             db.ComprehensiveAssessmentDimensions.Add(dimension);
             dimensionsByCode.Add(dimension.Code, dimension);
@@ -136,14 +235,18 @@ public sealed class ComprehensiveAssessmentsController(
         {
             dimensionsByCode.TryGetValue(input.DimensionCode.Trim(), out var dimension);
             if (dimension is null || dimension.SourceType != ComprehensiveAssessmentSourceType.Declaration)
-                return ValidationProblem($"加扣分规则 {input.Category}/{input.Level} 未关联材料申报维度。");
+                return ValidationProblem(SharedResourceText.Get(localizer, "Assessments.Rule.MissingDeclarationDimension", input.Category, input.Level));
             var rule = new ComprehensiveAssessmentRule
             {
                 ComprehensiveAssessmentSchemeId = scheme.Id,
                 Scheme = scheme,
                 ComprehensiveAssessmentDimensionId = dimension.Id,
-                Dimension = dimension, Category = input.Category.Trim(), Level = input.Level.Trim(),
-                Score = input.Score, CategoryCap = input.CategoryCap, SortOrder = input.SortOrder
+                Dimension = dimension,
+                Category = input.Category.Trim(),
+                Level = input.Level.Trim(),
+                Score = input.Score,
+                CategoryCap = input.CategoryCap,
+                SortOrder = input.SortOrder
             };
             db.ComprehensiveAssessmentRules.Add(rule);
         }
@@ -185,14 +288,31 @@ public sealed class ComprehensiveAssessmentsController(
         else query = ApplyBatchScope(query);
         return Ok(await query.OrderByDescending(x => x.CreatedAt).Select(x => new
         {
-            x.Id, x.Name, x.AcademicYear, x.AcademicTermId, TermName = x.AcademicTerm != null ? x.AcademicTerm.Name : null,
-            x.CollegeId, CollegeName = x.College != null ? x.College.Name : "全校", x.Status,
-            x.CalculationStatus, x.CalculationError, x.CalculatedAt, x.PublicityStartsAt,
-            x.PublicityEndsAt, x.PublishedAt, x.PublicationCount, x.Notes,
-            x.PlanPublishedAt, x.LiveEstimationEnabled, x.LiveCalculationStatus,
-            x.LiveCalculationError, x.LiveCalculatedAt,
-            SchemeName = x.Scheme!.Name, SchemeVersion = x.Scheme.Version,
-            ResultCount = x.Results.Count, DeclarationCount = x.Declarations.Count,
+            x.Id,
+            x.Name,
+            x.AcademicYear,
+            x.AcademicTermId,
+            TermName = x.AcademicTerm != null ? x.AcademicTerm.Name : null,
+            x.CollegeId,
+            CollegeName = x.College != null ? x.College.Name : "全校",
+            x.Status,
+            x.CalculationStatus,
+            x.CalculationError,
+            x.CalculatedAt,
+            x.PublicityStartsAt,
+            x.PublicityEndsAt,
+            x.PublishedAt,
+            x.PublicationCount,
+            x.Notes,
+            x.PlanPublishedAt,
+            x.LiveEstimationEnabled,
+            x.LiveCalculationStatus,
+            x.LiveCalculationError,
+            x.LiveCalculatedAt,
+            SchemeName = x.Scheme!.Name,
+            SchemeVersion = x.Scheme.Version,
+            ResultCount = x.Results.Count,
+            DeclarationCount = x.Declarations.Count,
             PendingDeclarationCount = x.Declarations.Count(d =>
                 d.Status == ComprehensiveAssessmentDeclarationStatus.Submitted ||
                 d.Status == ComprehensiveAssessmentDeclarationStatus.CounselorApproved),
@@ -208,14 +328,32 @@ public sealed class ComprehensiveAssessmentsController(
             { n.Id, n.NodeType, n.ScheduledAt, n.ExecutionMode, n.Status, n.CompletedAt, n.Note }),
             DimensionLocks = x.DimensionLocks.OrderBy(l => l.Dimension!.SortOrder).Select(l => new
             {
-                l.Id, l.ComprehensiveAssessmentDimensionId, DimensionName = l.Dimension!.Name,
-                l.Dimension.SourceType, l.Dimension.IsRequired, l.Status, l.PlannedLockAt,
-                l.DataCutoffAt, l.LockedAt, l.Version, l.StudentCount, l.MissingCount,
-                l.ExemptCount, l.LastError, l.UnlockReason
+                l.Id,
+                l.ComprehensiveAssessmentDimensionId,
+                DimensionName = l.Dimension!.Name,
+                l.Dimension.SourceType,
+                l.Dimension.IsRequired,
+                l.Status,
+                l.PlannedLockAt,
+                l.DataCutoffAt,
+                l.LockedAt,
+                l.Version,
+                l.StudentCount,
+                l.MissingCount,
+                l.ExemptCount,
+                l.LastError,
+                l.UnlockReason
             }),
             Rules = x.Scheme.Rules.OrderBy(r => r.SortOrder).Select(r => new
-            { r.Id, r.ComprehensiveAssessmentDimensionId, DimensionName = r.Dimension!.Name,
-                r.Category, r.Level, r.Score, r.CategoryCap })
+            {
+                r.Id,
+                r.ComprehensiveAssessmentDimensionId,
+                DimensionName = r.Dimension!.Name,
+                r.Category,
+                r.Level,
+                r.Score,
+                r.CategoryCap
+            })
         }).ToListAsync(token));
     }
 
@@ -239,19 +377,25 @@ public sealed class ComprehensiveAssessmentsController(
             return ValidationProblem("维度锁定计划包含重复或不属于当前方案的维度。");
         var batch = new ComprehensiveAssessmentBatch
         {
-            ComprehensiveAssessmentSchemeId = scheme.Id, Name = request.Name.Trim(),
-            AcademicYear = request.AcademicYear.Trim(), AcademicTermId = request.AcademicTermId,
-            CollegeId = collegeId, Notes = request.Notes?.Trim(), CreatedByUserId = currentUserDataScope.Current.UserId,
+            ComprehensiveAssessmentSchemeId = scheme.Id,
+            Name = request.Name.Trim(),
+            AcademicYear = request.AcademicYear.Trim(),
+            AcademicTermId = request.AcademicTermId,
+            CollegeId = collegeId,
+            Notes = request.Notes?.Trim(),
+            CreatedByUserId = currentUserDataScope.Current.UserId,
             LiveEstimationEnabled = request.LiveEstimationEnabled
         };
         foreach (var node in request.ScheduleNodes ?? [])
         {
             if (batch.ScheduleNodes.Any(x => x.NodeType == node.NodeType))
-                return ValidationProblem($"时间节点 {node.NodeType} 不能重复。");
+                return ValidationProblem(SharedResourceText.Get(localizer, "Assessments.Schedule.DuplicateNodeType", node.NodeType));
             batch.ScheduleNodes.Add(new ComprehensiveAssessmentScheduleNode
             {
-                NodeType = node.NodeType, ScheduledAt = node.ScheduledAt.UtcDateTime,
-                ExecutionMode = node.ExecutionMode, Note = node.Note?.Trim()
+                NodeType = node.NodeType,
+                ScheduledAt = node.ScheduledAt.UtcDateTime,
+                ExecutionMode = node.ExecutionMode,
+                Note = node.Note?.Trim()
             });
         }
         foreach (var dimension in scheme.Dimensions.OrderBy(x => x.SortOrder))
@@ -442,7 +586,11 @@ public sealed class ComprehensiveAssessmentsController(
                         x.ComprehensiveAssessmentDimensionId == dimensionId)
             .Select(x => new
             {
-                x.Result!.StudentId, x.SourceStatus, x.RawScore, x.Explanation, x.SourceSnapshotJson
+                x.Result!.StudentId,
+                x.SourceStatus,
+                x.RawScore,
+                x.Explanation,
+                x.SourceSnapshotJson
             }).ToListAsync(token);
         if (rows.Count == 0) return ConflictProblem("当前实时测算没有可锁定的数据。");
 
@@ -478,9 +626,14 @@ public sealed class ComprehensiveAssessmentsController(
         await db.SaveChangesAsync(token);
         return Ok(new
         {
-            dimensionLock.Id, dimensionLock.Status, dimensionLock.Version,
-            dimensionLock.LockedAt, dimensionLock.DataCutoffAt,
-            dimensionLock.StudentCount, dimensionLock.MissingCount, dimensionLock.ExemptCount
+            dimensionLock.Id,
+            dimensionLock.Status,
+            dimensionLock.Version,
+            dimensionLock.LockedAt,
+            dimensionLock.DataCutoffAt,
+            dimensionLock.StudentCount,
+            dimensionLock.MissingCount,
+            dimensionLock.ExemptCount
         });
     }
 
@@ -586,13 +739,29 @@ public sealed class ComprehensiveAssessmentsController(
         var items = await query.OrderBy(x => x.ClassRank).ThenBy(x => x.Student!.StudentNumber)
             .Skip((page - 1) * pageSize).Take(pageSize).Select(x => new
             {
-                x.Id, x.StudentId, x.Student!.StudentNumber, x.Student.Name,
-                ClassName = x.Student.AdministrativeClass!.Name, MajorName = x.Student.AdministrativeClass.Major!.Name,
+                x.Id,
+                x.StudentId,
+                x.Student!.StudentNumber,
+                x.Student.Name,
+                ClassName = x.Student.AdministrativeClass!.Name,
+                MajorName = x.Student.AdministrativeClass.Major!.Name,
                 CollegeName = x.Student.AdministrativeClass.Major.College!.Name,
-                x.TotalScore, x.ClassRank, x.MajorRank, x.CollegeRank, x.MissingRequiredDimensionCount,
+                x.TotalScore,
+                x.ClassRank,
+                x.MajorRank,
+                x.CollegeRank,
+                x.MissingRequiredDimensionCount,
                 Details = x.Details.OrderBy(d => d.Dimension!.SortOrder).Select(d => new
-                { d.Id, d.ComprehensiveAssessmentDimensionId, d.Dimension!.Name, d.Dimension.SourceType,
-                    d.SourceStatus, d.RawScore, d.WeightedScore, d.Explanation })
+                {
+                    d.Id,
+                    d.ComprehensiveAssessmentDimensionId,
+                    d.Dimension!.Name,
+                    d.Dimension.SourceType,
+                    d.SourceStatus,
+                    d.RawScore,
+                    d.WeightedScore,
+                    d.Explanation
+                })
             }).ToListAsync(token);
         return Ok(new { Items = items, Total = total, Page = page, PageSize = pageSize });
     }
@@ -660,15 +829,22 @@ public sealed class ComprehensiveAssessmentsController(
             Grades = await students.Select(x => x.EnrollmentYear).Distinct()
                 .OrderByDescending(x => x).ToListAsync(token),
             Colleges = await students.Select(x => new
-                { x.AdministrativeClass!.Major!.CollegeId, x.AdministrativeClass.Major.College!.Name })
+            { x.AdministrativeClass!.Major!.CollegeId, x.AdministrativeClass.Major.College!.Name })
                 .Distinct().OrderBy(x => x.Name).ToListAsync(token),
             Majors = await students.Select(x => new
-                { Id = x.AdministrativeClass!.MajorId, x.AdministrativeClass.Major!.Name,
-                  x.AdministrativeClass.Major.CollegeId })
+            {
+                Id = x.AdministrativeClass!.MajorId,
+                x.AdministrativeClass.Major!.Name,
+                x.AdministrativeClass.Major.CollegeId
+            })
                 .Distinct().OrderBy(x => x.Name).ToListAsync(token),
             Classes = await students.Select(x => new
-                { Id = x.AdministrativeClassId, x.AdministrativeClass!.Name,
-                  x.AdministrativeClass.Grade, x.AdministrativeClass.MajorId })
+            {
+                Id = x.AdministrativeClassId,
+                x.AdministrativeClass!.Name,
+                x.AdministrativeClass.Grade,
+                x.AdministrativeClass.MajorId
+            })
                 .Distinct().OrderBy(x => x.Grade).ThenBy(x => x.Name).ToListAsync(token)
         });
     }
@@ -796,9 +972,19 @@ public sealed class ComprehensiveAssessmentsController(
             .OrderByDescending(x => x.Batch!.AcademicYear).ThenByDescending(x => x.Batch!.CreatedAt)
             .Select(x => new
             {
-                x.Id, BatchId = x.ComprehensiveAssessmentBatchId, BatchName = x.Batch!.Name, x.Batch.AcademicYear,
-                x.Batch.Status, x.Batch.PublicityStartsAt, x.Batch.PublicityEndsAt, x.Batch.PublishedAt,
-                x.TotalScore, x.ClassRank, x.MajorRank, x.CollegeRank, x.MissingRequiredDimensionCount,
+                x.Id,
+                BatchId = x.ComprehensiveAssessmentBatchId,
+                BatchName = x.Batch!.Name,
+                x.Batch.AcademicYear,
+                x.Batch.Status,
+                x.Batch.PublicityStartsAt,
+                x.Batch.PublicityEndsAt,
+                x.Batch.PublishedAt,
+                x.TotalScore,
+                x.ClassRank,
+                x.MajorRank,
+                x.CollegeRank,
+                x.MissingRequiredDimensionCount,
                 Details = x.Details.OrderBy(d => d.Dimension!.SortOrder).Select(d => new
                 { d.Id, d.Dimension!.Name, d.Dimension.SourceType, d.Dimension.Weight, d.SourceStatus, d.RawScore, d.WeightedScore, d.Explanation })
             }).ToListAsync(token);
@@ -817,16 +1003,29 @@ public sealed class ComprehensiveAssessmentsController(
             .OrderByDescending(x => x.Batch!.AcademicYear).ThenByDescending(x => x.Batch!.CreatedAt)
             .Select(x => new
             {
-                x.Id, BatchId = x.ComprehensiveAssessmentBatchId, BatchName = x.Batch!.Name,
-                x.Batch.AcademicYear, x.Batch.Status, x.EstimatedTotalScore,
-                x.MissingRequiredDimensionCount, x.CalculatedAt,
+                x.Id,
+                BatchId = x.ComprehensiveAssessmentBatchId,
+                BatchName = x.Batch!.Name,
+                x.Batch.AcademicYear,
+                x.Batch.Status,
+                x.EstimatedTotalScore,
+                x.MissingRequiredDimensionCount,
+                x.CalculatedAt,
                 ScheduleNodes = x.Batch.ScheduleNodes.OrderBy(n => n.ScheduledAt).Select(n => new
                 { n.NodeType, n.ScheduledAt, n.Status }),
                 Details = x.Details.OrderBy(d => d.Dimension!.SortOrder).Select(d => new
                 {
-                    d.Id, d.ComprehensiveAssessmentDimensionId, d.Dimension!.Name,
-                    d.Dimension.SourceType, d.Dimension.Weight, d.SourceStatus, d.RawScore,
-                    d.WeightedScore, d.IsLocked, d.LockVersion, d.Explanation
+                    d.Id,
+                    d.ComprehensiveAssessmentDimensionId,
+                    d.Dimension!.Name,
+                    d.Dimension.SourceType,
+                    d.Dimension.Weight,
+                    d.SourceStatus,
+                    d.RawScore,
+                    d.WeightedScore,
+                    d.IsLocked,
+                    d.LockVersion,
+                    d.Explanation
                 })
             }).ToListAsync(token);
         return Ok(results);
@@ -868,11 +1067,17 @@ public sealed class ComprehensiveAssessmentsController(
             return ConflictProblem("同一批次中已存在相同项目、规则和日期的申报材料。");
         var declaration = new ComprehensiveAssessmentDeclaration
         {
-            ComprehensiveAssessmentBatchId = batch.Id, StudentId = studentId.Value,
+            ComprehensiveAssessmentBatchId = batch.Id,
+            StudentId = studentId.Value,
             ComprehensiveAssessmentDimensionId = rule.ComprehensiveAssessmentDimensionId,
-            ComprehensiveAssessmentRuleId = rule.Id, Title = request.Title.Trim(), Category = rule.Category,
-            Level = rule.Level, OccurredOn = request.OccurredOn, EvidenceDescription = request.EvidenceDescription?.Trim(),
-            EvidenceUrl = request.EvidenceUrl?.Trim(), ClaimedScore = rule.Score
+            ComprehensiveAssessmentRuleId = rule.Id,
+            Title = request.Title.Trim(),
+            Category = rule.Category,
+            Level = rule.Level,
+            OccurredOn = request.OccurredOn,
+            EvidenceDescription = request.EvidenceDescription?.Trim(),
+            EvidenceUrl = request.EvidenceUrl?.Trim(),
+            ClaimedScore = rule.Score
         };
         db.ComprehensiveAssessmentDeclarations.Add(declaration);
         await db.SaveChangesAsync(token);
@@ -1058,8 +1263,10 @@ public sealed class ComprehensiveAssessmentsController(
             return ConflictProblem("该批次已有待处理申诉。");
         var appeal = new ComprehensiveAssessmentAppeal
         {
-            ComprehensiveAssessmentBatchId = batch.Id, StudentId = studentId.Value,
-            ComprehensiveAssessmentResultDetailId = request.ResultDetailId, Reason = request.Reason.Trim()
+            ComprehensiveAssessmentBatchId = batch.Id,
+            StudentId = studentId.Value,
+            ComprehensiveAssessmentResultDetailId = request.ResultDetailId,
+            Reason = request.Reason.Trim()
         };
         db.ComprehensiveAssessmentAppeals.Add(appeal);
         await db.SaveChangesAsync(token);
@@ -1091,10 +1298,20 @@ public sealed class ComprehensiveAssessmentsController(
         var total = await query.CountAsync(token);
         var items = await query.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).Select(x => new
         {
-            x.Id, x.ComprehensiveAssessmentBatchId, BatchName = x.Batch!.Name, x.StudentId,
-            x.Student!.StudentNumber, x.Student.Name, ClassName = x.Student.AdministrativeClass!.Name,
-            x.ComprehensiveAssessmentResultDetailId, DimensionName = x.ResultDetail != null ? x.ResultDetail.Dimension!.Name : null,
-            x.Reason, x.Status, x.ReviewComment, x.ReviewedAt, x.CreatedAt
+            x.Id,
+            x.ComprehensiveAssessmentBatchId,
+            BatchName = x.Batch!.Name,
+            x.StudentId,
+            x.Student!.StudentNumber,
+            x.Student.Name,
+            ClassName = x.Student.AdministrativeClass!.Name,
+            x.ComprehensiveAssessmentResultDetailId,
+            DimensionName = x.ResultDetail != null ? x.ResultDetail.Dimension!.Name : null,
+            x.Reason,
+            x.Status,
+            x.ReviewComment,
+            x.ReviewedAt,
+            x.CreatedAt
         }).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(token);
         return Ok(new { Items = items, Total = total, Page = page, PageSize = pageSize });
     }
@@ -1255,8 +1472,11 @@ public sealed class ComprehensiveAssessmentsController(
         var publication = new ComprehensiveAssessmentPublication
         {
             ComprehensiveAssessmentBatchId = batch.Id,
-            Version = batch.Publications.Count + 1, Type = type,
-            PublishedByUserId = currentUserDataScope.Current.UserId, PublishedAt = now, Note = note?.Trim()
+            Version = batch.Publications.Count + 1,
+            Type = type,
+            PublishedByUserId = currentUserDataScope.Current.UserId,
+            PublishedAt = now,
+            Note = note?.Trim()
         };
         db.ComprehensiveAssessmentPublications.Add(publication);
         batch.Publications.Add(publication);
@@ -1265,9 +1485,15 @@ public sealed class ComprehensiveAssessmentsController(
     private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails
     {
         Status = StatusCodes.Status409Conflict,
-        Title = "无法完成",
-        Detail = detail
+        Title = SharedResourceText.Get(localizer, "Assessments.Errors.Title"),
+        Detail = LocalizeAssessmentMessage(detail)
     });
+
+    private ActionResult ValidationProblem(string detail) =>
+        base.ValidationProblem(detail: LocalizeAssessmentMessage(detail));
+
+    private string LocalizeAssessmentMessage(string detail) =>
+        AssessmentErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
 
     private static string? ValidateScheme(ComprehensiveAssessmentSchemeRequest request)
     {

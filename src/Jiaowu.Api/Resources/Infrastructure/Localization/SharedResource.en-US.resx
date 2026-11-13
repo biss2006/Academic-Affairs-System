@@ -81,4 +81,215 @@
   <data name="Dashboard.Audience.Counselor.Description" xml:space="preserve"><value>Support student processes and academic progress</value></data>
   <data name="Dashboard.Audience.Teaching.Title" xml:space="preserve"><value>Teaching workspace</value></data>
   <data name="Dashboard.Audience.Teaching.Description" xml:space="preserve"><value>Review course operations and enter daily teaching work</value></data>
+  <data name="Grades.Errors.CourseworkFinalExamAndComponentWeightsMustTotal100" xml:space="preserve"><value>Coursework, final exam and component weights must total 100%.</value></data>
+  <data name="Grades.Errors.OnlyPublishedOrCompletedTeachingClassesCanHaveAGradeSheet" xml:space="preserve"><value>Only published or completed teaching classes can have a grade sheet.</value></data>
+  <data name="Grades.Errors.AGradeSheetAlreadyExistsForThisTeachingClass" xml:space="preserve"><value>A grade sheet already exists for this teaching class.</value></data>
+  <data name="Grades.Errors.TheTeachingClassHasNoEligibleStudentsForAGradeSheet" xml:space="preserve"><value>The teaching class has no eligible students for a grade sheet.</value></data>
+  <data name="Grades.Errors.TheGradeStructureCannotBeChangedInTheCurrentState" xml:space="preserve"><value>The grade structure cannot be changed in the current state.</value></data>
+  <data name="Grades.Errors.TheGradeStructureCannotBeChangedAfterComponentsHaveBeenSubmitted" xml:space="preserve"><value>The grade structure cannot be changed after components have been submitted.</value></data>
+  <data name="Grades.Errors.TheGradeSheetCannotBeChangedAfterSubmission" xml:space="preserve"><value>The grade sheet cannot be changed after submission.</value></data>
+  <data name="Grades.Errors.TheRequestContainsInvalidOrDuplicateGradeRecords" xml:space="preserve"><value>The request contains invalid or duplicate grade records.</value></data>
+  <data name="Grades.Errors.GradesMustBeBetween0And100" xml:space="preserve"><value>Grades must be between 0 and 100.</value></data>
+  <data name="Grades.Errors.ForPassFailGradingSelectPassOrFail" xml:space="preserve"><value>For pass/fail grading, select Pass or Fail.</value></data>
+  <data name="Grades.Errors.ForLetterGradingSelectABCDOrE" xml:space="preserve"><value>For letter grading, select A, B, C, D or E.</value></data>
+  <data name="Grades.Errors.LetterResultsCannotBeEnteredForPercentageGrading" xml:space="preserve"><value>Letter results cannot be entered for percentage grading.</value></data>
+  <data name="Grades.Errors.ExamStatusCannotBeChangedAfterAComponentIsSubmitted" xml:space="preserve"><value>Exam status cannot be changed after a component is submitted.</value></data>
+  <data name="Grades.Errors.SubmittedCourseworkGradesCannotBeChanged" xml:space="preserve"><value>Submitted coursework grades cannot be changed.</value></data>
+  <data name="Grades.Errors.SubmittedFinalExamGradesCannotBeChanged" xml:space="preserve"><value>Submitted final exam grades cannot be changed.</value></data>
+  <data name="Grades.Errors.SubmittedFinalEvaluationsCannotBeChanged" xml:space="preserve"><value>Submitted final evaluations cannot be changed.</value></data>
+  <data name="Grades.Errors.NotesCannotBeChangedAfterGradesEnterTheReviewAndPublicationProcess" xml:space="preserve"><value>Notes cannot be changed after grades enter the review and publication process.</value></data>
+  <data name="Grades.Errors.ComponentGradesMustBeBetween0And100" xml:space="preserve"><value>Component grades must be between 0 and 100.</value></data>
+  <data name="Grades.Errors.SelectDistinctStudentGradeRecords" xml:space="preserve"><value>Select distinct student grade records.</value></data>
+  <data name="Grades.Errors.SomeStudentRecordsDoNotBelongToThisGradeSheet" xml:space="preserve"><value>Some student records do not belong to this grade sheet.</value></data>
+  <data name="Grades.Errors.TheRequestContainsInvalidOrDuplicateGradeComponents" xml:space="preserve"><value>The request contains invalid or duplicate grade components.</value></data>
+  <data name="Grades.Errors.SelectAtLeastOneGradeComponentToSubmit" xml:space="preserve"><value>Select at least one grade component to submit.</value></data>
+  <data name="Grades.Errors.OnlyDraftOrReturnedGradeSheetsCanBeSubmittedInBatches" xml:space="preserve"><value>Only draft or returned grade sheets can be submitted in batches.</value></data>
+  <data name="Grades.Errors.PercentageGradingHasNoSeparateFinalEvaluationComponent" xml:space="preserve"><value>Percentage grading has no separate final evaluation component.</value></data>
+  <data name="Grades.Errors.SelectedStudentGradesCannotBeSubmittedInTheCurrentState" xml:space="preserve"><value>Selected student grades cannot be submitted in the current state.</value></data>
+  <data name="Grades.Errors.SelectedStudentsIncludePublishedGradesThatCannotBeResubmitted" xml:space="preserve"><value>Selected students include published grades that cannot be resubmitted.</value></data>
+  <data name="Grades.Errors.ASelectedStudentSGradeBatchIsAlreadyUnderReviewOrPublished" xml:space="preserve"><value>A selected student's grade batch is already under review or published.</value></data>
+  <data name="Grades.Errors.YouCanOnlyReviewGradeBatchesForYourCollegeSCourses" xml:space="preserve"><value>You can only review grade batches for your college's courses.</value></data>
+  <data name="Grades.Errors.OnlyPartialGradeBatchesAwaitingReviewCanBeApproved" xml:space="preserve"><value>Only partial grade batches awaiting review can be approved.</value></data>
+  <data name="Grades.Errors.OnlyPartialGradeBatchesAwaitingReviewCanBeReturned" xml:space="preserve"><value>Only partial grade batches awaiting review can be returned.</value></data>
+  <data name="Grades.Errors.OnlyApprovedPartialGradeBatchesCanBePublished" xml:space="preserve"><value>Only approved partial grade batches can be published.</value></data>
+  <data name="Grades.Errors.OnlyDraftOrReturnedGradeSheetsCanBeSubmitted" xml:space="preserve"><value>Only draft or returned grade sheets can be submitted.</value></data>
+  <data name="Grades.Errors.SomeStudentGradeBatchesAreStillUnderReviewOrAwaitingPublicationCompleteThemBeforeSubmittingTheFullSheet" xml:space="preserve"><value>Some student grade batches are still under review or awaiting publication. Complete them before submitting the full sheet.</value></data>
+  <data name="Grades.Errors.SomeStudentsAreMissingRequiredGradeComponentsCompleteThemBeforeSubmitting" xml:space="preserve"><value>Some students are missing required grade components. Complete them before submitting.</value></data>
+  <data name="Grades.Errors.SomeStudentsLackAFinalEvaluationUseTheGradingToolOrSelectEachResultFirst" xml:space="preserve"><value>Some students lack a final evaluation. Use the grading tool or select each result first.</value></data>
+  <data name="Grades.Errors.TheGradingToolIsOnlyAvailableForDraftOrReturnedGradeSheets" xml:space="preserve"><value>The grading tool is only available for draft or returned grade sheets.</value></data>
+  <data name="Grades.Errors.PercentageGradingDoesNotRequireTheGradingTool" xml:space="preserve"><value>Percentage grading does not require the grading tool.</value></data>
+  <data name="Grades.Errors.GradesCanOnlyBeImportedIntoDraftOrReturnedGradeSheets" xml:space="preserve"><value>Grades can only be imported into draft or returned grade sheets.</value></data>
+  <data name="Grades.Errors.TheGradeSheetAlreadyExistsOrItsStudentsOrTeachingClassHaveChanged" xml:space="preserve"><value>The grade sheet already exists, or its students or teaching class have changed.</value></data>
+  <data name="Grades.Errors.EnterRevisionCommentsWhenReturningGrades" xml:space="preserve"><value>Enter revision comments when returning grades.</value></data>
+  <data name="Grades.Errors.OnlyApprovedGradeSheetsCanBePublished" xml:space="preserve"><value>Only approved grade sheets can be published.</value></data>
+  <data name="Grades.Errors.OnlyGradeSheetsAwaitingReviewCanBeApproved" xml:space="preserve"><value>Only grade sheets awaiting review can be approved.</value></data>
+  <data name="Grades.Errors.OnlyGradeSheetsAwaitingReviewCanBeReturned" xml:space="preserve"><value>Only grade sheets awaiting review can be returned.</value></data>
+  <data name="Grades.Errors.LabGradesCannotBeImportedAfterSubmission" xml:space="preserve"><value>Lab grades cannot be imported after submission.</value></data>
+  <data name="Grades.Errors.ThereAreNoPublishedLabProjectGradesToImportForThisTeachingTask" xml:space="preserve"><value>There are no published lab project grades to import for this teaching task.</value></data>
+  <data name="Grades.Errors.SelectAValidComponentFromTheCurrentGradeSheet" xml:space="preserve"><value>Select a valid component from the current grade sheet.</value></data>
+  <data name="Grades.Errors.TheGradeSheetHasNoStudentRecords" xml:space="preserve"><value>The grade sheet has no student records.</value></data>
+  <data name="Grades.Errors.TheCurrentAccountIsNotLinkedToAValidStudentRecord" xml:space="preserve"><value>The current account is not linked to a valid student record.</value></data>
+  <data name="Grades.Errors.TheExcelFileContainsNoGradesToImport" xml:space="preserve"><value>The Excel file contains no grades to import.</value></data>
+  <data name="Grades.Errors.GradeThresholdsMustBeBetween0And100" xml:space="preserve"><value>Grade thresholds must be between 0 and 100.</value></data>
+  <data name="Grades.Errors.ABCDEThresholdsMustSatisfyABCD" xml:space="preserve"><value>ABCDE thresholds must satisfy A &gt; B &gt; C &gt; D.</value></data>
+  <data name="Grades.Errors.OperationFailedTitle" xml:space="preserve"><value>Grade operation could not be completed</value></data>
+  <data name="CourseSelection.Errors.OnlyDraftEnrollmentRoundsCanBeEdited" xml:space="preserve"><value>Only draft enrollment rounds can be edited.</value></data>
+  <data name="CourseSelection.Errors.OnlyDraftEnrollmentRoundsCanBeDeleted" xml:space="preserve"><value>Only draft enrollment rounds can be deleted.</value></data>
+  <data name="CourseSelection.Errors.OnlyDraftEnrollmentRoundsCanBeOpened" xml:space="preserve"><value>Only draft enrollment rounds can be opened.</value></data>
+  <data name="CourseSelection.Errors.AddAtLeastOneTeachingClassBeforeOpeningEnrollment" xml:space="preserve"><value>Add at least one teaching class before opening enrollment.</value></data>
+  <data name="CourseSelection.Errors.OnlyOpenEnrollmentRoundsCanBeClosed" xml:space="preserve"><value>Only open enrollment rounds can be closed.</value></data>
+  <data name="CourseSelection.Errors.TeachingClassesCannotBeChangedAfterTheEnrollmentRoundOpens" xml:space="preserve"><value>Teaching classes cannot be changed after the enrollment round opens.</value></data>
+  <data name="CourseSelection.Errors.AdministrativeEnrollmentIsOnlyAvailableForRequiredGeneralCourses" xml:space="preserve"><value>Administrative enrollment is only available for required general courses.</value></data>
+  <data name="CourseSelection.Errors.ThisActionIsOnlyAvailableAfterEnrollmentOpens" xml:space="preserve"><value>This action is only available after enrollment opens.</value></data>
+  <data name="CourseSelection.Errors.SelectAtLeastOneStudent" xml:space="preserve"><value>Select at least one student.</value></data>
+  <data name="CourseSelection.Errors.AtMost100StudentsCanBeEnrolledAtOnce" xml:space="preserve"><value>At most 100 students can be enrolled at once.</value></data>
+  <data name="CourseSelection.Errors.AdministrativeEnrollmentIsOnlyAvailableAfterTheRoundOpens" xml:space="preserve"><value>Administrative enrollment is only available after the round opens.</value></data>
+  <data name="CourseSelection.Errors.AdministrativeEnrollmentIsUnavailableForThisClass" xml:space="preserve"><value>Administrative enrollment is unavailable for this class.</value></data>
+  <data name="CourseSelection.Errors.TheSelectionContainsInvalidStudentRecords" xml:space="preserve"><value>The selection contains invalid student records.</value></data>
+  <data name="CourseSelection.Errors.TheClassTimetableIsNotPublishedAdministrativeEnrollmentIsUnavailable" xml:space="preserve"><value>The class timetable is not published; administrative enrollment is unavailable.</value></data>
+  <data name="CourseSelection.Errors.AtMost100StudentsCanBeForceEnrolledAtOnce" xml:space="preserve"><value>At most 100 students can be force-enrolled at once.</value></data>
+  <data name="CourseSelection.Errors.ForceEnrollmentIsOnlyAvailableAfterTheRoundOpens" xml:space="preserve"><value>Force enrollment is only available after the round opens.</value></data>
+  <data name="CourseSelection.Errors.ThisTeachingClassIsCurrentlyUnavailableForEnrollment" xml:space="preserve"><value>This teaching class is currently unavailable for enrollment.</value></data>
+  <data name="CourseSelection.Errors.AdministrativeRosterChangesAreOnlyAvailableForRequiredGeneralCourses" xml:space="preserve"><value>Administrative roster changes are only available for required general courses.</value></data>
+  <data name="CourseSelection.Errors.TheRosterForThisClassCannotCurrentlyBeChanged" xml:space="preserve"><value>The roster for this class cannot currently be changed.</value></data>
+  <data name="CourseSelection.Errors.TheStudentIsNoLongerOnThisClassRoster" xml:space="preserve"><value>The student is no longer on this class roster.</value></data>
+  <data name="CourseSelection.Errors.OnlyActiveStudentsCanEnrollInCourses" xml:space="preserve"><value>Only active students can enroll in courses.</value></data>
+  <data name="CourseSelection.Errors.OnlyActiveStudentsCanEnrollOrJoinAWaitlist" xml:space="preserve"><value>Only active students can enroll or join a waitlist.</value></data>
+  <data name="CourseSelection.Errors.YouAreNotEligibleToEnrollInThisClass" xml:space="preserve"><value>You are not eligible to enroll in this class.</value></data>
+  <data name="CourseSelection.Errors.OnlyStudentsRetakingAPreviouslyFailedCourseCanEnrollOrJoinAWaitlistInThisRound" xml:space="preserve"><value>Only students retaking a previously failed course can enroll or join a waitlist in this round.</value></data>
+  <data name="CourseSelection.Errors.TheClassTimetableIsNotPublishedEnrollmentAndWaitlistingAreUnavailable" xml:space="preserve"><value>The class timetable is not published; enrollment and waitlisting are unavailable.</value></data>
+  <data name="CourseSelection.Errors.TheEnrollmentRoundIsNotCurrentlyOpen" xml:space="preserve"><value>The enrollment round is not currently open.</value></data>
+  <data name="CourseSelection.Errors.YourYearIsNotEligibleForThisEnrollmentRound" xml:space="preserve"><value>Your year is not eligible for this enrollment round.</value></data>
+  <data name="CourseSelection.Errors.ThisRoundIsLimitedToStudentsRetakingAPreviouslyFailedCourse" xml:space="preserve"><value>This round is limited to students retaking a previously failed course.</value></data>
+  <data name="CourseSelection.Errors.YouAreAlreadyEnrolledInThisClass" xml:space="preserve"><value>You are already enrolled in this class.</value></data>
+  <data name="CourseSelection.Errors.ThisTeachingClassIsFull" xml:space="preserve"><value>This teaching class is full.</value></data>
+  <data name="CourseSelection.Errors.YouCannotSelectTheSameCourseTwiceInOneTerm" xml:space="preserve"><value>You cannot select the same course twice in one term.</value></data>
+  <data name="CourseSelection.Errors.TheClassTimetableIsNotPublishedEnrollmentIsUnavailable" xml:space="preserve"><value>The class timetable is not published; enrollment is unavailable.</value></data>
+  <data name="CourseSelection.Errors.ThisClassConflictsWithACourseYouHaveAlreadySelected" xml:space="preserve"><value>This class conflicts with a course you have already selected.</value></data>
+  <data name="CourseSelection.Errors.YouAreAlreadyOnThisClassWaitlist" xml:space="preserve"><value>You are already on this class waitlist.</value></data>
+  <data name="CourseSelection.Errors.YouAreAlreadyWaitlistedForAnotherClassOfThisCourseInThisTerm" xml:space="preserve"><value>You are already waitlisted for another class of this course in this term.</value></data>
+  <data name="CourseSelection.Errors.ThisClassStillHasPlacesEnrollDirectly" xml:space="preserve"><value>This class still has places; enroll directly.</value></data>
+  <data name="CourseSelection.Errors.TheCourseHasAlreadyBeenDroppedOrTheWaitlistHasEnded" xml:space="preserve"><value>The course has already been dropped or the waitlist has ended.</value></data>
+  <data name="CourseSelection.Errors.ThisRoundNoLongerPermitsWithdrawalsOrWaitlistChanges" xml:space="preserve"><value>This round no longer permits withdrawals or waitlist changes.</value></data>
+  <data name="CourseSelection.Errors.TheSelectedTeachingClassDoesNotExistOrIsOutsideYourDataScope" xml:space="preserve"><value>The selected teaching class does not exist or is outside your data scope.</value></data>
+  <data name="CourseSelection.Errors.TheTeachingClassAndEnrollmentRoundMustBelongToTheSameTerm" xml:space="preserve"><value>The teaching class and enrollment round must belong to the same term.</value></data>
+  <data name="CourseSelection.Errors.OnlyPublishedTeachingClassesCanBeOfferedForEnrollment" xml:space="preserve"><value>Only published teaching classes can be offered for enrollment.</value></data>
+  <data name="CourseSelection.Errors.EnrollmentMustStartBeforeItEnds" xml:space="preserve"><value>Enrollment must start before it ends.</value></data>
+  <data name="CourseSelection.Errors.TheWithdrawalDeadlineCannotBeEarlierThanTheEnrollmentEndTime" xml:space="preserve"><value>The withdrawal deadline cannot be earlier than the enrollment end time.</value></data>
+  <data name="CourseSelection.Errors.TheEnrollmentRoundTypeIsInvalid" xml:space="preserve"><value>The enrollment round type is invalid.</value></data>
+  <data name="CourseSelection.Errors.AnEnrollmentRoundCanSpecifyAtMost20EligibleYears" xml:space="preserve"><value>An enrollment round can specify at most 20 eligible years.</value></data>
+  <data name="CourseSelection.Errors.EligibleYearsMustBeBetween2000And2200" xml:space="preserve"><value>Eligible years must be between 2000 and 2200.</value></data>
+  <data name="CourseSelection.Errors.TheSelectedTermDoesNotExistOrIsDisabled" xml:space="preserve"><value>The selected term does not exist or is disabled.</value></data>
+  <data name="CourseSelection.Errors.TheRecordIsDuplicatedCapacityHasChangedOrRelatedDataIsNoLongerValid" xml:space="preserve"><value>The record is duplicated, capacity has changed, or related data is no longer valid.</value></data>
+  <data name="CourseSelection.Errors.TheCurrentAccountIsNotLinkedToAnActiveStudentRecordContactAcademicAdministration" xml:space="preserve"><value>The current account is not linked to an active student record. Contact academic administration.</value></data>
+  <data name="CourseSelection.Errors.OperationFailedTitle" xml:space="preserve"><value>Course enrollment could not be completed</value></data>
+  <data name="Assessments.Scheme.DraftCanPublish" xml:space="preserve"><value>Only draft schemes can be published.</value></data>
+  <data name="Assessments.Scheme.PublishedCreateVersion" xml:space="preserve"><value>Published schemes cannot be edited in place. Create a new version.</value></data>
+  <data name="Assessments.Scheme.DraftCanDelete" xml:space="preserve"><value>Only draft schemes can be deleted. Published schemes must be retained as history.</value></data>
+  <data name="Assessments.Scheme.InUseCannotDelete" xml:space="preserve"><value>This scheme is used by an assessment batch and cannot be deleted.</value></data>
+  <data name="Assessments.Scheme.MustBePublished" xml:space="preserve"><value>Only published assessment schemes can be used.</value></data>
+  <data name="Assessments.Batch.CollegeMustMatchScheme" xml:space="preserve"><value>The batch college must match the college assigned to the scheme.</value></data>
+  <data name="Assessments.Term.NotFound" xml:space="preserve"><value>The term does not exist.</value></data>
+  <data name="Assessments.LockPlan.InvalidDimensions" xml:space="preserve"><value>The lock plan contains duplicate dimensions or dimensions outside the current scheme.</value></data>
+  <data name="Assessments.Batch.InvalidTransition" xml:space="preserve"><value>The batch cannot transition to the requested status.</value></data>
+  <data name="Assessments.LockPlan.OneTimePerDimension" xml:space="preserve"><value>Only one lock time can be set for each dimension.</value></data>
+  <data name="Assessments.Schedule.FutureNodesOnly" xml:space="preserve"><value>After publishing, only future milestones can be changed.</value></data>
+  <data name="Assessments.LockPlan.DimensionOutsideBatch" xml:space="preserve"><value>The lock plan contains a dimension that is not part of this batch.</value></data>
+  <data name="Assessments.LockPlan.FutureLocksOnly" xml:space="preserve"><value>After publishing, only future dimension lock times can be changed.</value></data>
+  <data name="Assessments.LiveCalculation.PublishPlanFirst" xml:space="preserve"><value>Publish the term assessment plan and enable live calculation first.</value></data>
+  <data name="Assessments.LiveCalculation.OfficialCalculationInProgress" xml:space="preserve"><value>Live calculation cannot be refreshed while official results are being calculated.</value></data>
+  <data name="Assessments.LiveCalculation.AlreadyRunning" xml:space="preserve"><value>A live calculation is already running.</value></data>
+  <data name="Assessments.Review.EndCollectionFirst" xml:space="preserve"><value>End evidence collection and enter the review stage first.</value></data>
+  <data name="Assessments.Batch.CalculationInProgress" xml:space="preserve"><value>This batch is being calculated in the background.</value></data>
+  <data name="Assessments.OfficialResults.WaitForLiveCalculation" xml:space="preserve"><value>Wait for live calculation to finish before generating official results.</value></data>
+  <data name="Assessments.OfficialResults.LockAllDimensions" xml:space="preserve"><value>Lock all assessment dimensions before generating official results.</value></data>
+  <data name="Assessments.LockDimension.PublishPlanFirst" xml:space="preserve"><value>Publish the term assessment plan first.</value></data>
+  <data name="Assessments.LockDimension.OfficialCalculationInProgress" xml:space="preserve"><value>Dimensions cannot be locked while official results are being calculated.</value></data>
+  <data name="Assessments.LockDimension.CalculateFirst" xml:space="preserve"><value>Complete a live calculation before locking dimensions.</value></data>
+  <data name="Assessments.Dimension.NotInBatchScheme" xml:space="preserve"><value>This dimension is not part of the current batch scheme.</value></data>
+  <data name="Assessments.Dimension.AlreadyLocked" xml:space="preserve"><value>This dimension is already locked or is being locked.</value></data>
+  <data name="Assessments.Dimension.NoLiveDataToLock" xml:space="preserve"><value>The current live calculation has no data to lock.</value></data>
+  <data name="Assessments.Unlock.OfficialCalculationInProgress" xml:space="preserve"><value>Dimensions cannot be unlocked while official results are being calculated.</value></data>
+  <data name="Assessments.Dimension.NotLocked" xml:space="preserve"><value>This dimension is not currently locked.</value></data>
+  <data name="Assessments.Results.CalculationIncomplete" xml:space="preserve"><value>Assessment results have not finished calculating.</value></data>
+  <data name="Assessments.PublicReview.BatchCannotEnter" xml:space="preserve"><value>This batch cannot enter public review.</value></data>
+  <data name="Assessments.PublicReview.NotStarted" xml:space="preserve"><value>The batch has not entered public review.</value></data>
+  <data name="Assessments.Publish.RecalculateAndRepublish" xml:space="preserve"><value>Recalculate and repeat public review before publishing the official results.</value></data>
+  <data name="Assessments.Publish.ConfirmEarlyPublication" xml:space="preserve"><value>The public review period has not ended. Explicitly confirm early publication if it is necessary.</value></data>
+  <data name="Assessments.Publish.AppealsPending" xml:space="preserve"><value>Official results cannot be published while appeals are pending.</value></data>
+  <data name="Assessments.Publish.AcceptedAppealsRequireRepublish" xml:space="preserve"><value>Some appeals were accepted during this public review. Correct the data, recalculate and repeat public review.</value></data>
+  <data name="Assessments.Declaration.InvalidBatchOrRule" xml:space="preserve"><value>The batch or scoring rule is invalid.</value></data>
+  <data name="Assessments.Declaration.WindowClosed" xml:space="preserve"><value>The current batch is outside the evidence submission period.</value></data>
+  <data name="Assessments.Declaration.Duplicate" xml:space="preserve"><value>An evidence submission with the same item, rule and date already exists in this batch.</value></data>
+  <data name="Assessments.Declaration.EditableOnlyDuringCollection" xml:space="preserve"><value>Only drafts or rejected submissions can be edited during evidence collection.</value></data>
+  <data name="Assessments.Declaration.CannotMoveBetweenBatches" xml:space="preserve"><value>Evidence cannot be moved to another assessment batch.</value></data>
+  <data name="Assessments.Declaration.InvalidRule" xml:space="preserve"><value>The scoring rule is invalid.</value></data>
+  <data name="Assessments.Declaration.DeleteDraftDuringCollection" xml:space="preserve"><value>Only drafts can be deleted during evidence collection.</value></data>
+  <data name="Assessments.Declaration.WithdrawUnreviewedDuringCollection" xml:space="preserve"><value>Only unreviewed submissions can be withdrawn during evidence collection.</value></data>
+  <data name="Assessments.Declaration.CannotSubmit" xml:space="preserve"><value>This evidence cannot be submitted in its current state.</value></data>
+  <data name="Assessments.Declaration.NotInCounselorReview" xml:space="preserve"><value>This evidence is not awaiting counselor review.</value></data>
+  <data name="Assessments.Review.CommentRequired" xml:space="preserve"><value>Enter a review comment when rejecting a submission.</value></data>
+  <data name="Assessments.Declaration.NotInCollegeReview" xml:space="preserve"><value>This evidence is not awaiting college review.</value></data>
+  <data name="Assessments.Review.ScoreExceedsDimensionMaximum" xml:space="preserve"><value>The reviewed score cannot exceed the absolute maximum score for this dimension.</value></data>
+  <data name="Assessments.Appeal.WindowClosed" xml:space="preserve"><value>The appeal period for public results is not open.</value></data>
+  <data name="Assessments.Appeal.DetailNotOwned" xml:space="preserve"><value>This appeal detail does not belong to the current student’s result in this batch.</value></data>
+  <data name="Assessments.Appeal.AlreadyPending" xml:space="preserve"><value>This batch already has a pending appeal.</value></data>
+  <data name="Assessments.Appeal.AlreadyReviewed" xml:space="preserve"><value>This appeal has already been reviewed.</value></data>
+  <data name="Assessments.Scheme.NameRequired" xml:space="preserve"><value>Enter a scheme name.</value></data>
+  <data name="Assessments.Scheme.VersionPositive" xml:space="preserve"><value>The scheme version must be greater than 0.</value></data>
+  <data name="Assessments.Scheme.PublicityDaysRange" xml:space="preserve"><value>The public review period must be between 1 and 30 days.</value></data>
+  <data name="Assessments.Scheme.DimensionRequired" xml:space="preserve"><value>Add at least one assessment dimension.</value></data>
+  <data name="Assessments.Scheme.WeightsTotal100" xml:space="preserve"><value>Dimension weights must total 100%.</value></data>
+  <data name="Assessments.Scheme.InvalidDimension" xml:space="preserve"><value>A dimension code, name, weight or maximum score is invalid.</value></data>
+  <data name="Assessments.Scheme.DuplicateDimensionCode" xml:space="preserve"><value>Dimension codes must be unique.</value></data>
+  <data name="Assessments.Scheme.InvalidRule" xml:space="preserve"><value>Each scoring rule must reference a valid evidence dimension and include a category and level.</value></data>
+  <data name="Assessments.Declaration.TitleRequired" xml:space="preserve"><value>Enter an item name.</value></data>
+  <data name="Assessments.Declaration.DateRequired" xml:space="preserve"><value>Enter the date of occurrence.</value></data>
+  <data name="Assessments.Declaration.EvidenceRequired" xml:space="preserve"><value>Enter an evidence description or link.</value></data>
+  <data name="Assessments.Declaration.EvidenceUrlInvalid" xml:space="preserve"><value>Enter a valid HTTP or HTTPS evidence URL.</value></data>
+  <data name="Assessments.Schedule.DuplicateNodeType" xml:space="preserve"><value>Each milestone type can be configured only once.</value></data>
+  <data name="Assessments.Schedule.InvalidOrder" xml:space="preserve"><value>Configure milestones in assessment workflow order.</value></data>
+  <data name="Assessments.Errors.Title" xml:space="preserve"><value>The request could not be completed</value></data>
+  <data name="Schedules.Term.Unavailable" xml:space="preserve"><value>The selected term does not exist or is disabled.</value></data>
+  <data name="Schedules.Plan.NotEditable" xml:space="preserve"><value>Published or archived schedule versions cannot be edited directly.</value></data>
+  <data name="Schedules.Plan.DeleteDraftOnly" xml:space="preserve"><value>Only draft schedule versions can be deleted.</value></data>
+  <data name="Schedules.Plan.PublishDraftOnly" xml:space="preserve"><value>Only draft schedule versions can be published.</value></data>
+  <data name="Schedules.Plan.EntryRequired" xml:space="preserve"><value>Add at least one timetable entry to the schedule version.</value></data>
+  <data name="Schedules.Entry.InvalidWeekRange" xml:space="preserve"><value>The start week cannot be later than the end week.</value></data>
+  <data name="Schedules.Term.PeriodsRequired" xml:space="preserve"><value>Set up the class periods for this term first.</value></data>
+  <data name="Schedules.Entry.InvalidPeriods" xml:space="preserve"><value>The selected periods include disabled or nonexistent class periods.</value></data>
+  <data name="Schedules.Entry.PublishedTasksSameTerm" xml:space="preserve"><value>Only published teaching tasks from the same term can be scheduled.</value></data>
+  <data name="Schedules.Entry.FlexibleCourseNoPeriods" xml:space="preserve"><value>Flexible courses do not appear on the regular timetable; day, period and classroom are not required.</value></data>
+  <data name="Schedules.Entry.WeeksOutsideTask" xml:space="preserve"><value>Scheduled weeks must fall within the teaching task weeks.</value></data>
+  <data name="Schedules.Entry.ClassroomRequired" xml:space="preserve"><value>Select a classroom for this course.</value></data>
+  <data name="Schedules.Entry.ClassroomNotAllowed" xml:space="preserve"><value>This course is configured without a classroom. Clear the classroom selection.</value></data>
+  <data name="Schedules.Entry.InvalidWeekday" xml:space="preserve"><value>The selected day is not allowed for this teaching task.</value></data>
+  <data name="Schedules.Entry.ClassroomUnavailable" xml:space="preserve"><value>The selected classroom does not exist, is disabled or is under maintenance.</value></data>
+  <data name="Schedules.Entry.WrongCourseCampus" xml:space="preserve"><value>The selected classroom is not on the campus assigned to this course.</value></data>
+  <data name="Schedules.Entry.WrongCourseBuilding" xml:space="preserve"><value>The selected classroom is not in the building assigned to this course.</value></data>
+  <data name="Schedules.Entry.WrongExperimentCampus" xml:space="preserve"><value>The selected venue is not on the campus assigned to this lab class.</value></data>
+  <data name="Schedules.Entry.WrongExperimentBuilding" xml:space="preserve"><value>The selected venue is not in the building assigned to this lab class.</value></data>
+  <data name="Schedules.Entry.ClassroomOutsideAllowedSet" xml:space="preserve"><value>The selected classroom is outside the set allowed for this course.</value></data>
+  <data name="Schedules.Entry.VenueNatureNotAllowed" xml:space="preserve"><value>The selected venue type is not allowed for this lab class.</value></data>
+  <data name="Schedules.Entry.VenueOutsideAllowedSet" xml:space="preserve"><value>The selected venue is outside the set allowed for this lab class.</value></data>
+  <data name="Schedules.Plan.DuplicateOrInvalidReferences" xml:space="preserve"><value>The schedule version is duplicated or related data is no longer valid.</value></data>
+  <data name="Schedules.Plan.AutomaticJobRunning" xml:space="preserve"><value>Automatic scheduling is running. Wait for it to finish before editing this schedule version.</value></data>
+  <data name="Schedules.Plan.PublishJobRunning" xml:space="preserve"><value>The timetable is being checked and published. Wait for the task to finish before editing.</value></data>
+  <data name="Schedules.Plan.BackgroundJobRunning" xml:space="preserve"><value>A background task is processing this schedule version. Wait for it to finish before editing.</value></data>
+  <data name="Schedules.Errors.Title" xml:space="preserve"><value>Schedule conflict</value></data>
+  <data name="Assessments.Rule.MissingDeclarationDimension" xml:space="preserve"><value>Scoring rule {0}/{1} is not linked to an evidence submission dimension.</value></data>
+  <data name="Schedules.Entry.EarliestPeriod" xml:space="preserve"><value>This teaching task can start no earlier than period {0}.</value></data>
+  <data name="Schedules.Entry.LatestPeriod" xml:space="preserve"><value>This teaching task must end by period {0}.</value></data>
+  <data name="Schedules.Entry.HoursExceeded" xml:space="preserve"><value>This teaching task requires {1} {0} hours; this change would bring the total to {2} hours.</value></data>
+  <data name="Schedules.Entry.Kind.Experiment" xml:space="preserve"><value>lab</value></data>
+  <data name="Schedules.Entry.Kind.Theory" xml:space="preserve"><value>theory</value></data>
+  <data name="Schedules.Entry.NoPracticeHours" xml:space="preserve"><value>This course has no practical hours and cannot be scheduled as a lab class.</value></data>
+  <data name="Schedules.Entry.NoTheoryHours" xml:space="preserve"><value>This course has no theory hours and cannot be scheduled as a theory class.</value></data>
+  <data name="Schedules.Entry.ClassroomCapacityExceeded" xml:space="preserve"><value>The classroom is too small: the teaching task capacity is {0}, but the classroom holds only {1}.</value></data>
+  <data name="Schedules.Entry.TaskConflict" xml:space="preserve"><value>This entry conflicts with “{0}” because of an {1} conflict.</value></data>
+  <data name="Schedules.Conflict.Classroom" xml:space="preserve"><value>classroom</value></data>
+  <data name="Schedules.Conflict.Teacher" xml:space="preserve"><value>teacher</value></data>
+  <data name="Schedules.Conflict.AdministrativeClass" xml:space="preserve"><value>administrative class</value></data>
+  <data name="Schedules.Job.Conflict" xml:space="preserve"><value>“{0}” and “{1}” have a {2} conflict.</value></data>
+  <data name="Schedules.PublishJob.OtherTermPublishing" xml:space="preserve"><value>A timetable for the same term is already being checked and published. Wait for it to finish.</value></data>
 </root>
