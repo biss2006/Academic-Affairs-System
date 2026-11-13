@@ -668,4 +668,12 @@
   <data name="BaseData.Term.CurrentCannotDelete" xml:space="preserve"><value>Switch to another term before deleting the current term.</value></data>
   <data name="BaseData.Term.ArchivedCannotDelete" xml:space="preserve"><value>Restore the archived term before deleting it.</value></data>
   <data name="BaseData.Delete.HasReferences" xml:space="preserve"><value>This data is referenced by other business records. Disable it or remove related records before deleting it.</value></data>
+  <data name="GraduationAudits.Errors.Title" xml:space="preserve"><value>The graduation audit operation could not be completed</value></data>
+  <data name="GraduationAudits.EnrollmentYear.AfterGraduation" xml:space="preserve"><value>Enrollment year cannot be later than the graduation year.</value></data>
+  <data name="GraduationAudits.Batch.PublishedCannotRecalculate" xml:space="preserve"><value>A published batch cannot be recalculated.</value></data>
+  <data name="GraduationAudits.Batch.CalculationInProgress" xml:space="preserve"><value>This batch is being calculated in the background. Please wait.</value></data>
+  <data name="GraduationAudits.Result.PublishedCannotEdit" xml:space="preserve"><value>Published audit results cannot be edited.</value></data>
+  <data name="GraduationAudits.Batch.AlreadyPublished" xml:space="preserve"><value>This batch has already been published.</value></data>
+  <data name="GraduationAudits.Batch.CalculateBeforePublish" xml:space="preserve"><value>Calculate graduation eligibility before publishing results.</value></data>
+  <data name="GraduationAudits.Batch.PublishedCannotDelete" xml:space="preserve"><value>A published batch cannot be deleted.</value></data>
 </root>

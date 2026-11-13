@@ -9,9 +9,11 @@ using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.BackgroundJobs;
 using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Localization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 
 namespace Jiaowu.Api.Controllers;
 
@@ -20,8 +22,20 @@ namespace Jiaowu.Api.Controllers;
 [Route("api/graduation-audits")]
 public sealed class GraduationAuditsController(
     AppDbContext db,
-    ICurrentUserDataScope currentUserDataScope) : ControllerBase
+    ICurrentUserDataScope currentUserDataScope,
+    IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
+    private static readonly IReadOnlyDictionary<string, string> ErrorKeys = new Dictionary<string, string>
+    {
+        ["入学年级不能晚于毕业年份。"] = "GraduationAudits.EnrollmentYear.AfterGraduation",
+        ["已发布批次不能重新计算。"] = "GraduationAudits.Batch.PublishedCannotRecalculate",
+        ["该批次正在后台计算，请稍候。"] = "GraduationAudits.Batch.CalculationInProgress",
+        ["已发布的审核结果不能修改。"] = "GraduationAudits.Result.PublishedCannotEdit",
+        ["该批次已经发布。"] = "GraduationAudits.Batch.AlreadyPublished",
+        ["请先计算毕业资格，再发布结果。"] = "GraduationAudits.Batch.CalculateBeforePublish",
+        ["已发布批次不能删除。"] = "GraduationAudits.Batch.PublishedCannotDelete",
+    };
+
     private const string Managers =
         SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin;
     private const string Reviewers =
@@ -441,11 +455,20 @@ public sealed class GraduationAuditsController(
         if (conclusion.HasValue) results = results.Where(x => x.Conclusion == conclusion.Value);
         var rows = await results.OrderBy(x => x.Student!.StudentNumber).Select(x => new
         {
-            x.Student!.StudentNumber, x.Student.Name,
+            x.Student!.StudentNumber,
+            x.Student.Name,
             College = x.Student.AdministrativeClass!.Major!.College!.Name,
-            Major = x.Student.AdministrativeClass.Major!.Name, Class = x.Student.AdministrativeClass.Name,
-            x.RequiredCredits, x.EarnedCredits, x.RequiredCourseCount, x.PassedRequiredCourseCount,
-            x.FailedCourseCount, x.MissingCourseNames, x.Conclusion, x.IsOverridden, x.ReviewComment
+            Major = x.Student.AdministrativeClass.Major!.Name,
+            Class = x.Student.AdministrativeClass.Name,
+            x.RequiredCredits,
+            x.EarnedCredits,
+            x.RequiredCourseCount,
+            x.PassedRequiredCourseCount,
+            x.FailedCourseCount,
+            x.MissingCourseNames,
+            x.Conclusion,
+            x.IsOverridden,
+            x.ReviewComment
         }).ToListAsync(token);
         var bytes = ExcelWorkbookHelper.Create("毕业资格审核",
             ["学号", "姓名", "学院", "专业", "班级", "应修学分", "已获学分", "必修完成", "未解决不及格", "未完成课程", "结论", "人工复核", "复核意见"],
@@ -512,10 +535,16 @@ public sealed class GraduationAuditsController(
         GradeExamStatus ExamStatus,
         bool? Passed);
 
+    private ActionResult ValidationProblem(string detail) =>
+        base.ValidationProblem(detail: LocalizeMessage(detail));
+
+    private string LocalizeMessage(string detail) =>
+        ErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
+
     private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails
     {
-        Title = "无法完成毕业审核操作",
-        Detail = detail,
+        Title = SharedResourceText.Get(localizer, "GraduationAudits.Errors.Title"),
+        Detail = LocalizeMessage(detail),
         Status = StatusCodes.Status409Conflict
     });
 }
