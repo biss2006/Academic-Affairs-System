@@ -426,4 +426,63 @@
   <data name="ExperimentGrades.Import.Row.AttemptCountInvalid" xml:space="preserve"><value>第 {0} 行：“实验次数”请填写 1—20 的整数。</value></data>
   <data name="ExperimentGrades.Import.Row.NumberInvalid" xml:space="preserve"><value>第 {0} 行：“{1}”请填写 {2:0}—{3:0} 的数值或留空。</value></data>
   <data name="ExperimentGrades.Import.MoreErrors" xml:space="preserve"><value>另有 {0} 条错误未显示。</value></data>
+  <data name="Experiments.Project.NameCountMismatch" xml:space="preserve"><value>已填写 {0} 个项目名称，请将生成项目数设为相同数量。</value></data>
+  <data name="Experiments.Project.NameCountMismatchWithGenerated" xml:space="preserve"><value>已填写 {0} 个项目名称，但本次将生成 {1} 个实验项目；请确保每行对应一个项目。</value></data>
+  <data name="Experiments.Project.CodeConflictsWithTasks" xml:space="preserve"><value>以下教学任务已存在实验项目编码 {0}：{1}。</value></data>
+  <data name="Experiments.Student.Inactive" xml:space="preserve"><value>学生 {0} {1} 当前不是在籍状态。</value></data>
+  <data name="Experiments.Student.OutOfRoster" xml:space="preserve"><value>学生 {0} {1} 不在本实验项目的教学任务名单内。</value></data>
+  <data name="Experiments.Student.AlreadyBookedThisSession" xml:space="preserve"><value>学生 {0} {1} 已预约本实验场次。</value></data>
+  <data name="Experiments.Student.AlreadyBookedOtherSession" xml:space="preserve"><value>学生 {0} {1} 已预约本实验项目的其他场次。</value></data>
+  <data name="Experiments.Student.ScheduleConflict" xml:space="preserve"><value>学生 {0} {1}：{2}</value></data>
+  <data name="Experiments.Session.RemainingSeats" xml:space="preserve"><value>该实验场次仅剩 {0} 个名额，无法完成本次代选。</value></data>
+  <data name="Experiments.Errors.Title" xml:space="preserve"><value>无法完成操作</value></data>
+  <data name="Experiments.StudentProfile.NotLinked" xml:space="preserve"><value>当前账号未关联有效学生档案。</value></data>
+  <data name="Experiments.Task.Unavailable" xml:space="preserve"><value>教学任务不存在、未发布或不在当前管理范围内。</value></data>
+  <data name="Experiments.Project.DuplicateCode" xml:space="preserve"><value>该教学任务下已存在相同实验项目编码。</value></data>
+  <data name="Experiments.Task.Required" xml:space="preserve"><value>请至少选择一个教学任务。</value></data>
+  <data name="Experiments.Task.BatchLimit" xml:space="preserve"><value>单次最多为 100 个教学任务创建实验项目。</value></data>
+  <data name="Experiments.Task.BatchUnavailable" xml:space="preserve"><value>部分教学任务不存在、未发布或不在当前管理范围内。</value></data>
+  <data name="Experiments.Task.SameTermAndCourseRequired" xml:space="preserve"><value>批量设置仅支持同一学期、同一课程的教学任务。</value></data>
+  <data name="Experiments.Project.GenerationCountRange" xml:space="preserve"><value>自行安排一次可生成 1 至 100 个实验项目。</value></data>
+  <data name="Experiments.Project.TotalGenerationLimit" xml:space="preserve"><value>本次最多生成 1000 个自行安排实验项目，请缩小教学任务或项目数量。</value></data>
+  <data name="Experiments.Project.CodePrefixTooLong" xml:space="preserve"><value>项目编码前缀过长，无法追加顺序号。</value></data>
+  <data name="Experiments.Project.LabClassesNeedScheduling" xml:space="preserve"><value>所选教学班中包含未排入实验室的已发布实验课，请先完成课表安排。</value></data>
+  <data name="Experiments.Project.LegacyPublishedCannotSplit" xml:space="preserve"><value>存在旧版已发布实验项目，不能自动拆分为每周项目；请先关闭后重新设置。</value></data>
+  <data name="Experiments.Project.DuplicateCodeAndWeek" xml:space="preserve"><value>所选实验课中已存在相同实验项目编码和周次，不能重复生成。</value></data>
+  <data name="Experiments.Project.NamesNotAllowedWithSequence" xml:space="preserve"><value>自动生成顺序号时无需填写逐行项目名称。</value></data>
+  <data name="Experiments.Project.NamePrefixTooLong" xml:space="preserve"><value>项目名称前缀过长，无法追加顺序号。</value></data>
+  <data name="Experiments.Project.NameLength" xml:space="preserve"><value>每个实验项目名称均不能为空，且不能超过 120 个字符。</value></data>
+  <data name="Experiments.Project.DraftOnlyForEdit" xml:space="preserve"><value>只有草稿实验项目可以修改。</value></data>
+  <data name="Experiments.Project.TaskCannotChange" xml:space="preserve"><value>创建后不能更换实验项目所属教学任务。</value></data>
+  <data name="Experiments.Project.DraftOnlyForDelete" xml:space="preserve"><value>只有草稿实验项目可以删除。</value></data>
+  <data name="Experiments.Project.PublishedOnlyForContentEdit" xml:space="preserve"><value>只有已发布实验项目可以修正教学内容。</value></data>
+  <data name="Experiments.Project.NameRequired" xml:space="preserve"><value>请填写实验项目名称。</value></data>
+  <data name="Experiments.Project.SelectionCountRange" xml:space="preserve"><value>请选择 1 至 100 个实验项目。</value></data>
+  <data name="Experiments.Project.NamePerSelectionRequired" xml:space="preserve"><value>请为每个已选实验项目填写一个名称，每行一个且数量必须一致。</value></data>
+  <data name="Experiments.Project.BulkRenameDraftOnly" xml:space="preserve"><value>批量修改名称只能包含草稿实验项目。</value></data>
+  <data name="Experiments.Project.BulkDeleteDraftOnly" xml:space="preserve"><value>批量删除只能包含草稿实验项目。</value></data>
+  <data name="Experiments.Project.DraftOnlyForPublish" xml:space="preserve"><value>只有草稿实验项目可以发布。</value></data>
+  <data name="Experiments.Project.SessionOutsideOpenWindow" xml:space="preserve"><value>存在不在项目开放日期范围内的实验场次。</value></data>
+  <data name="Experiments.Project.EnrollmentWindowRequired" xml:space="preserve"><value>请先设置有效的开始选课和截至选课时间。</value></data>
+  <data name="Experiments.Session.InstructorRequired" xml:space="preserve"><value>请为每个有效实验场次至少指定一位指导老师。</value></data>
+  <data name="Experiments.Project.PublishedOnlyForClose" xml:space="preserve"><value>只有已发布实验项目可以关闭。</value></data>
+  <data name="Experiments.Project.ClosedCannotAddSessions" xml:space="preserve"><value>已关闭实验项目不能再增加场次。</value></data>
+  <data name="Experiments.Project.CentralizedUsesTimetable" xml:space="preserve"><value>集中安排的实验项目直接使用已发布课表中的实验课，不能在此重复排时派地点。</value></data>
+  <data name="Experiments.Session.AtLeastOneRequired" xml:space="preserve"><value>请至少添加一条实验排课。</value></data>
+  <data name="Experiments.Session.BatchLimit" xml:space="preserve"><value>单次最多安排 100 条实验场次。</value></data>
+  <data name="Experiments.Session.ProjectRequired" xml:space="preserve"><value>实验项目不能为空。</value></data>
+  <data name="Experiments.Enrollment.CentralizedNoProxyBooking" xml:space="preserve"><value>集中安排实验无需代选场次。</value></data>
+  <data name="Experiments.Enrollment.PublishedSelfScheduledOnly" xml:space="preserve"><value>只能为已发布的自行安排实验场次代选学生。</value></data>
+  <data name="Experiments.Student.Unavailable" xml:space="preserve"><value>学生不存在或不在学。</value></data>
+  <data name="Experiments.Student.NotOnRoster" xml:space="preserve"><value>该学生不在本实验项目的教学任务名单内。</value></data>
+  <data name="Experiments.Booking.OtherSessionExists" xml:space="preserve"><value>该学生已预约本实验项目的其他场次。</value></data>
+  <data name="Experiments.Session.Full" xml:space="preserve"><value>该实验场次名额已满，请选择其他时间。</value></data>
+  <data name="Experiments.Student.Required" xml:space="preserve"><value>请至少选择一名学生。</value></data>
+  <data name="Experiments.Student.ProxyEnrollmentLimit" xml:space="preserve"><value>单次最多可代选 100 名学生。</value></data>
+  <data name="Experiments.Student.InvalidRecords" xml:space="preserve"><value>存在无效的学生档案。</value></data>
+  <data name="Experiments.Booking.OutsideEnrollmentWindow" xml:space="preserve"><value>当前不在该实验项目的选课时间范围内。</value></data>
+  <data name="Experiments.Booking.SessionEnded" xml:space="preserve"><value>该实验场次已经结束，不能预约。</value></data>
+  <data name="Experiments.Booking.ExistingBooking" xml:space="preserve"><value>该实验项目已有预约，请先取消原预约。</value></data>
+  <data name="Experiments.Task.ArchivedReadOnly" xml:space="preserve"><value>教学任务已归档，实验项目、场次和预约仅可查看，不能再操作。</value></data>
+  <data name="Experiments.Enrollment.CentralizedNoBooking" xml:space="preserve"><value>集中安排实验无需学生预约。</value></data>
 </root>
