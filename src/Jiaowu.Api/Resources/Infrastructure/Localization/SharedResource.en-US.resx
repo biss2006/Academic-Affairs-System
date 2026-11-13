@@ -648,4 +648,24 @@
   <data name="AcademicCalendar.AudienceRole.Invalid" xml:space="preserve"><value>The audience contains an invalid role.</value></data>
   <data name="AcademicCalendar.Holiday.DataInvalid" xml:space="preserve"><value>Holiday data is invalid or unavailable for this year.</value></data>
   <data name="AcademicCalendar.Holiday.DateInvalid" xml:space="preserve"><value>Holiday data contains an invalid date.</value></data>
+  <data name="BaseData.Errors.Title" xml:space="preserve"><value>Unable to complete the current operation</value></data>
+  <data name="BaseData.Delete.Title" xml:space="preserve"><value>Unable to delete</value></data>
+  <data name="BaseData.Campus.NotFound" xml:space="preserve"><value>The selected campus does not exist.</value></data>
+  <data name="BaseData.College.NotFound" xml:space="preserve"><value>The selected college does not exist.</value></data>
+  <data name="BaseData.Pagination.Invalid" xml:space="preserve"><value>Page must be greater than 0 and page size must be between 1 and 100.</value></data>
+  <data name="BaseData.Major.NotFound" xml:space="preserve"><value>The selected major does not exist.</value></data>
+  <data name="BaseData.Counselor.Unavailable" xml:space="preserve"><value>The selected counselor account does not exist, is disabled, or lacks the counselor role.</value></data>
+  <data name="BaseData.Counselor.CollegeMismatch" xml:space="preserve"><value>The counselor’s college does not match the administrative class.</value></data>
+  <data name="BaseData.Term.DateRangeInvalid" xml:space="preserve"><value>The term end date must be later than its start date.</value></data>
+  <data name="BaseData.Term.CurrentMustBeEnabled" xml:space="preserve"><value>The current term must remain enabled.</value></data>
+  <data name="BaseData.Term.CurrentCannotDisable" xml:space="preserve"><value>You cannot disable the current term directly. Set another term as current first.</value></data>
+  <data name="BaseData.Term.ArchivedCannotEdit" xml:space="preserve"><value>Restore the archived term before editing it.</value></data>
+  <data name="BaseData.Term.ArchivedCannotBeCurrent" xml:space="preserve"><value>Restore the archived term before setting it as current.</value></data>
+  <data name="BaseData.Term.DisabledCannotBeCurrent" xml:space="preserve"><value>Enable the term before setting it as current.</value></data>
+  <data name="BaseData.Term.CurrentCannotArchive" xml:space="preserve"><value>Switch to a new current term before archiving this term.</value></data>
+  <data name="BaseData.Term.Changed" xml:space="preserve"><value>Term data has changed. Refresh and try again.</value></data>
+  <data name="BaseData.Building.NotFound" xml:space="preserve"><value>The selected building does not exist.</value></data>
+  <data name="BaseData.Term.CurrentCannotDelete" xml:space="preserve"><value>Switch to another term before deleting the current term.</value></data>
+  <data name="BaseData.Term.ArchivedCannotDelete" xml:space="preserve"><value>Restore the archived term before deleting it.</value></data>
+  <data name="BaseData.Delete.HasReferences" xml:space="preserve"><value>This data is referenced by other business records. Disable it or remove related records before deleting it.</value></data>
 </root>

@@ -648,4 +648,24 @@
   <data name="AcademicCalendar.AudienceRole.Invalid" xml:space="preserve"><value>包含无效的目标角色。</value></data>
   <data name="AcademicCalendar.Holiday.DataInvalid" xml:space="preserve"><value>节假日数据格式无效或该年份暂无数据。</value></data>
   <data name="AcademicCalendar.Holiday.DateInvalid" xml:space="preserve"><value>节假日数据包含无效日期。</value></data>
+  <data name="BaseData.Errors.Title" xml:space="preserve"><value>当前操作无法完成</value></data>
+  <data name="BaseData.Delete.Title" xml:space="preserve"><value>无法删除</value></data>
+  <data name="BaseData.Campus.NotFound" xml:space="preserve"><value>所选校区不存在。</value></data>
+  <data name="BaseData.College.NotFound" xml:space="preserve"><value>所选学院不存在。</value></data>
+  <data name="BaseData.Pagination.Invalid" xml:space="preserve"><value>页码必须大于 0，且每页条数应在 1 至 100 之间。</value></data>
+  <data name="BaseData.Major.NotFound" xml:space="preserve"><value>所选专业不存在。</value></data>
+  <data name="BaseData.Counselor.Unavailable" xml:space="preserve"><value>所选辅导员账号不存在、已停用或没有辅导员角色。</value></data>
+  <data name="BaseData.Counselor.CollegeMismatch" xml:space="preserve"><value>辅导员所属学院与行政班所属学院不一致。</value></data>
+  <data name="BaseData.Term.DateRangeInvalid" xml:space="preserve"><value>学期结束日期必须晚于开始日期。</value></data>
+  <data name="BaseData.Term.CurrentMustBeEnabled" xml:space="preserve"><value>当前学期必须保持启用。</value></data>
+  <data name="BaseData.Term.CurrentCannotDisable" xml:space="preserve"><value>不能直接取消当前学期，请将另一个学期设为当前。</value></data>
+  <data name="BaseData.Term.ArchivedCannotEdit" xml:space="preserve"><value>已归档学期请先恢复后再编辑。</value></data>
+  <data name="BaseData.Term.ArchivedCannotBeCurrent" xml:space="preserve"><value>已归档学期不能直接设为当前，请先撤销归档。</value></data>
+  <data name="BaseData.Term.DisabledCannotBeCurrent" xml:space="preserve"><value>停用学期不能设为当前，请先启用。</value></data>
+  <data name="BaseData.Term.CurrentCannotArchive" xml:space="preserve"><value>当前学期不能归档，请先切换到新的当前学期。</value></data>
+  <data name="BaseData.Term.Changed" xml:space="preserve"><value>学期数据已变化，请刷新后重试。</value></data>
+  <data name="BaseData.Building.NotFound" xml:space="preserve"><value>所选教学楼不存在。</value></data>
+  <data name="BaseData.Term.CurrentCannotDelete" xml:space="preserve"><value>当前学期不能删除，请先切换到其他学期。</value></data>
+  <data name="BaseData.Term.ArchivedCannotDelete" xml:space="preserve"><value>已归档学期不能删除，请先恢复。</value></data>
+  <data name="BaseData.Delete.HasReferences" xml:space="preserve"><value>该数据已被其他业务引用，请先停用，或移除关联数据后再删除。</value></data>
 </root>
