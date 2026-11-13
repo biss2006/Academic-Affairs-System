@@ -4,12 +4,14 @@ using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Timetables;
 using Jiaowu.Api.Infrastructure.Scheduling;
 using Jiaowu.Api.Infrastructure.Teaching;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 
 namespace Jiaowu.Api.Controllers;
 
@@ -18,8 +20,30 @@ namespace Jiaowu.Api.Controllers;
 [Route("api/course-adjustments")]
 public sealed class CourseAdjustmentsController(
     AppDbContext db,
-    ICurrentUserDataScope currentUserDataScope) : ControllerBase
+    ICurrentUserDataScope currentUserDataScope,
+    IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
+    private static readonly IReadOnlyDictionary<string, string> CourseAdjustmentsErrorKeys = new Dictionary<string, string>
+    {
+        ["每批条数应在 1 至 100 之间。"] = "CourseAdjustments.PageSize.Range",
+        ["调停课申请游标无效。"] = "CourseAdjustments.Cursor.Invalid",
+        ["待审核调停课游标无效。"] = "CourseAdjustments.PendingCursor.Invalid",
+        ["只有草稿可以提交。"] = "CourseAdjustments.Application.DraftOnlyForSubmit",
+        ["只能审核本学院课程的调停课申请。"] = "CourseAdjustments.Review.CollegeScopeOnly",
+        ["只有待审核的申请可以审批。"] = "CourseAdjustments.Review.PendingOnlyApprove",
+        ["只有待审核的申请可以退回。"] = "CourseAdjustments.Review.PendingOnlyReturn",
+        ["教学班不存在或未发布。"] = "CourseAdjustments.Task.Unavailable",
+        ["请选择起始节次。"] = "CourseAdjustments.Schedule.StartPeriodRequired",
+        ["请选择代课教师。"] = "CourseAdjustments.SubstituteTeacher.Required",
+        ["代课教师不存在或已离职。"] = "CourseAdjustments.SubstituteTeacher.Unavailable",
+        ["请选择当前已发布课表中的具体原课次。"] = "CourseAdjustments.Schedule.SourceOccurrenceRequired",
+        ["该课次已有待审核或已通过的调停课记录。"] = "CourseAdjustments.Schedule.AdjustmentAlreadyExists",
+        ["目标日期必须在本学期起止日期内。"] = "CourseAdjustments.Schedule.DateOutsideTerm",
+        ["目标教室不存在、已停用或正在维修。"] = "CourseAdjustments.Room.Unavailable",
+        ["原课次已不在当前发布课表中，请退回后重新选择。"] = "CourseAdjustments.Schedule.SourceOccurrenceNoLongerPublished",
+        ["目标上课日期或节次不完整。"] = "CourseAdjustments.Schedule.TargetIncomplete",
+    };
+
     private const string Applicants =
         SystemRoles.SuperAdmin + "," +
         SystemRoles.AcademicAdmin + "," +
@@ -184,7 +208,7 @@ public sealed class CourseAdjustmentsController(
         if (pageSize is < 1 or > 100)
             return ValidationProblem("每批条数应在 1 至 100 之间。");
         if (!CursorToken.TryDecode<CreatedCursor>(cursor, out var after))
-            return BadRequest("调停课申请游标无效。");
+            return BadRequest(SharedResourceText.Get(localizer, "CourseAdjustments.Cursor.Invalid"));
 
         var userId = currentUserDataScope.Current.UserId;
         var source = db.CourseAdjustments.AsNoTracking()
@@ -232,7 +256,7 @@ public sealed class CourseAdjustmentsController(
         if (pageSize is < 1 or > 100)
             return ValidationProblem("每批条数应在 1 至 100 之间。");
         if (!CursorToken.TryDecode<SubmittedCursor>(cursor, out var after))
-            return BadRequest("待审核调停课游标无效。");
+            return BadRequest(SharedResourceText.Get(localizer, "CourseAdjustments.PendingCursor.Invalid"));
 
         var scope = currentUserDataScope.Current;
         var source = db.CourseAdjustments.AsNoTracking()
@@ -790,18 +814,18 @@ public sealed class CourseAdjustmentsController(
         ScheduleEntry source,
         int startWeek,
         int endWeek) => new()
-    {
-        SchedulePlanId = source.SchedulePlanId,
-        TeachingTaskId = source.TeachingTaskId,
-        ClassroomId = source.ClassroomId,
-        DayOfWeek = source.DayOfWeek,
-        StartPeriod = source.StartPeriod,
-        PeriodCount = source.PeriodCount,
-        StartWeek = startWeek,
-        EndWeek = endWeek,
-        WeekPattern = source.WeekPattern,
-        Notes = source.Notes
-    };
+        {
+            SchedulePlanId = source.SchedulePlanId,
+            TeachingTaskId = source.TeachingTaskId,
+            ClassroomId = source.ClassroomId,
+            DayOfWeek = source.DayOfWeek,
+            StartPeriod = source.StartPeriod,
+            PeriodCount = source.PeriodCount,
+            StartWeek = startWeek,
+            EndWeek = endWeek,
+            WeekPattern = source.WeekPattern,
+            Notes = source.Notes
+        };
 
     private static bool RequiresSourceOccurrence(CourseAdjustmentType type) =>
         type is CourseAdjustmentType.Reschedule or
@@ -852,46 +876,46 @@ public sealed class CourseAdjustmentsController(
 
     private System.Linq.Expressions.Expression<
         Func<CourseAdjustment, object>> AdjustmentProjection() => x => new
-    {
-        x.Id,
-        x.TeachingTaskId,
-        x.TeachingTask!.TaskNumber,
-        TaskName = x.TeachingTask.Name,
-        CourseCode = x.TeachingTask.Course!.Code,
-        CourseName = x.TeachingTask.Course.Name,
-        CollegeName = x.TeachingTask.Course.College!.Name,
-        TeacherNames = x.TeachingTask.Teachers
+        {
+            x.Id,
+            x.TeachingTaskId,
+            x.TeachingTask!.TaskNumber,
+            TaskName = x.TeachingTask.Name,
+            CourseCode = x.TeachingTask.Course!.Code,
+            CourseName = x.TeachingTask.Course.Name,
+            CollegeName = x.TeachingTask.Course.College!.Name,
+            TeacherNames = x.TeachingTask.Teachers
             .OrderByDescending(t => t.IsPrimary)
             .Select(t => t.Teacher!.Name),
-        x.Type,
-        x.Status,
-        x.Reason,
-        x.ReviewComment,
-        x.SourceScheduleEntryId,
-        x.SourceWeek,
-        x.SourceDate,
-        x.SourceStartPeriod,
-        x.SourcePeriodCount,
-        SourceClassroomName = x.SourceClassroomId == null
+            x.Type,
+            x.Status,
+            x.Reason,
+            x.ReviewComment,
+            x.SourceScheduleEntryId,
+            x.SourceWeek,
+            x.SourceDate,
+            x.SourceStartPeriod,
+            x.SourcePeriodCount,
+            SourceClassroomName = x.SourceClassroomId == null
             ? null
             : db.Classrooms
                 .Where(room => room.Id == x.SourceClassroomId)
                 .Select(room => room.Building!.Name + " " + room.Name)
                 .FirstOrDefault(),
-        x.TargetDate,
-        x.DayOfWeek,
-        x.StartPeriod,
-        x.PeriodCount,
-        ClassroomName = x.Classroom != null ? x.Classroom.Name : null,
-        BuildingName = x.Classroom != null ? x.Classroom.Building!.Name : null,
-        SubstituteTeacherName = x.SubstituteTeacher != null ? x.SubstituteTeacher.Name : null,
-        x.CancelWeek,
-        x.CancelDate,
-        x.ApplicantUserId,
-        x.SubmittedAt,
-        x.ReviewedAt,
-        x.CreatedAt
-    };
+            x.TargetDate,
+            x.DayOfWeek,
+            x.StartPeriod,
+            x.PeriodCount,
+            ClassroomName = x.Classroom != null ? x.Classroom.Name : null,
+            BuildingName = x.Classroom != null ? x.Classroom.Building!.Name : null,
+            SubstituteTeacherName = x.SubstituteTeacher != null ? x.SubstituteTeacher.Name : null,
+            x.CancelWeek,
+            x.CancelDate,
+            x.ApplicantUserId,
+            x.SubmittedAt,
+            x.ReviewedAt,
+            x.CreatedAt
+        };
 
     private sealed record SourceOccurrence(
         ScheduleEntry Entry,
@@ -902,10 +926,16 @@ public sealed class CourseAdjustmentsController(
     private ActionResult ConflictProblem(string detail) =>
         Conflict(new ProblemDetails
         {
-            Title = "无法完成操作",
-            Detail = detail,
+            Title = SharedResourceText.Get(localizer, "CourseAdjustments.Errors.Title"),
+            Detail = LocalizeCourseAdjustmentMessage(detail),
             Status = StatusCodes.Status409Conflict
         });
+
+    private ActionResult ValidationProblem(string detail) =>
+        base.ValidationProblem(detail: LocalizeCourseAdjustmentMessage(detail));
+
+    private string LocalizeCourseAdjustmentMessage(string detail) =>
+        CourseAdjustmentsErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
 }
 
 // ═══════════════ Request records ═══════════════

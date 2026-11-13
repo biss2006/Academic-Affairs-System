@@ -536,4 +536,39 @@
   <data name="DormitoryServices.Room.NumberLength" xml:space="preserve"><value>DormitoryServices.Room.NumberLength</value></data>
   <data name="DormitoryServices.Room.FloorRange" xml:space="preserve"><value>DormitoryServices.Room.FloorRange</value></data>
   <data name="DormitoryServices.Room.BedCountRange" xml:space="preserve"><value>DormitoryServices.Room.BedCountRange</value></data>
+  <data name="请填写借用用途。" xml:space="preserve"><value>ClassroomReservations.Application.PurposeRequired</value></data>
+  <data name="请填写联系电话。" xml:space="preserve"><value>ClassroomReservations.Application.PhoneRequired</value></data>
+  <data name="所选教室在该时段已有课程、考试或已批准预约。" xml:space="preserve"><value>ClassroomReservations.Room.UnavailableAtTime</value></data>
+  <data name="您已提交过同一教室、重叠时段的申请。" xml:space="preserve"><value>ClassroomReservations.Application.OverlappingDuplicate</value></data>
+  <data name="当前状态不能取消。" xml:space="preserve"><value>ClassroomReservations.Application.CannotCancelCurrentState</value></data>
+  <data name="已过期的预约不能取消。" xml:space="preserve"><value>ClassroomReservations.Application.ExpiredCannotCancel</value></data>
+  <data name="驳回时必须填写审核意见。" xml:space="preserve"><value>ClassroomReservations.Review.CommentRequired</value></data>
+  <data name="该申请已处理，不能重复审核。" xml:space="preserve"><value>ClassroomReservations.Review.AlreadyProcessed</value></data>
+  <data name="预约日期已过，不能批准。" xml:space="preserve"><value>ClassroomReservations.Review.DatePassed</value></data>
+  <data name="预约范围包含不存在的节次。" xml:space="preserve"><value>ClassroomReservations.Periods.NotFound</value></data>
+  <data name="预约范围包含不存在或未启用的节次。" xml:space="preserve"><value>ClassroomReservations.Periods.Unavailable</value></data>
+  <data name="学院管理员账号未配置所属学院，无法审核。" xml:space="preserve"><value>ClassroomReservations.Review.CollegeNotConfigured</value></data>
+  <data name="无法完成教室预约" xml:space="preserve"><value>ClassroomReservations.Errors.Title</value></data>
+  <data name="每批条数应在 1 至 100 之间。" xml:space="preserve"><value>CourseAdjustments.PageSize.Range</value></data>
+  <data name="调停课申请游标无效。" xml:space="preserve"><value>CourseAdjustments.Cursor.Invalid</value></data>
+  <data name="待审核调停课游标无效。" xml:space="preserve"><value>CourseAdjustments.PendingCursor.Invalid</value></data>
+  <data name="只有草稿可以提交。" xml:space="preserve"><value>CourseAdjustments.Application.DraftOnlyForSubmit</value></data>
+  <data name="只能审核本学院课程的调停课申请。" xml:space="preserve"><value>CourseAdjustments.Review.CollegeScopeOnly</value></data>
+  <data name="只有待审核的申请可以审批。" xml:space="preserve"><value>CourseAdjustments.Review.PendingOnlyApprove</value></data>
+  <data name="只有待审核的申请可以退回。" xml:space="preserve"><value>CourseAdjustments.Review.PendingOnlyReturn</value></data>
+  <data name="教学班不存在或未发布。" xml:space="preserve"><value>CourseAdjustments.Task.Unavailable</value></data>
+  <data name="请选择起始节次。" xml:space="preserve"><value>CourseAdjustments.Schedule.StartPeriodRequired</value></data>
+  <data name="请选择代课教师。" xml:space="preserve"><value>CourseAdjustments.SubstituteTeacher.Required</value></data>
+  <data name="代课教师不存在或已离职。" xml:space="preserve"><value>CourseAdjustments.SubstituteTeacher.Unavailable</value></data>
+  <data name="请选择当前已发布课表中的具体原课次。" xml:space="preserve"><value>CourseAdjustments.Schedule.SourceOccurrenceRequired</value></data>
+  <data name="该课次已有待审核或已通过的调停课记录。" xml:space="preserve"><value>CourseAdjustments.Schedule.AdjustmentAlreadyExists</value></data>
+  <data name="目标日期必须在本学期起止日期内。" xml:space="preserve"><value>CourseAdjustments.Schedule.DateOutsideTerm</value></data>
+  <data name="目标教室不存在、已停用或正在维修。" xml:space="preserve"><value>CourseAdjustments.Room.Unavailable</value></data>
+  <data name="原课次已不在当前发布课表中，请退回后重新选择。" xml:space="preserve"><value>CourseAdjustments.Schedule.SourceOccurrenceNoLongerPublished</value></data>
+  <data name="目标上课日期或节次不完整。" xml:space="preserve"><value>CourseAdjustments.Schedule.TargetIncomplete</value></data>
+  <data name="无法完成操作" xml:space="preserve"><value>CourseAdjustments.Errors.Title</value></data>
+  <data name="ClassroomReservations.Room.CapacityExceeded" xml:space="preserve"><value>申请人数超过教室容量（{0} 人）。</value></data>
+  <data name="ClassroomReservations.Review.ApplicantCountExceedsCapacity" xml:space="preserve"><value>申请人数已超过教室当前容量，不能批准。</value></data>
+  <data name="ClassroomReservations.Date.CannotBeInPast" xml:space="preserve"><value>预约日期不能早于今天。</value></data>
+  <data name="ClassroomReservations.Date.OutsideTerm" xml:space="preserve"><value>预约日期不在所选学期范围内。</value></data>
 </root>

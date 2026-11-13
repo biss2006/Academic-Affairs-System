@@ -5,10 +5,12 @@ using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Timetables;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 
 namespace Jiaowu.Api.Controllers;
 
@@ -18,8 +20,28 @@ namespace Jiaowu.Api.Controllers;
 public sealed class ClassroomReservationsController(
     AppDbContext db,
     ICurrentUserDataScope scope,
-    ClassroomReservationAvailabilityService availabilityService) : ControllerBase
+    ClassroomReservationAvailabilityService availabilityService,
+    IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
+    private static readonly IReadOnlyDictionary<string, string> ClassroomReservationsErrorKeys = new Dictionary<string, string>
+    {
+        ["请填写借用用途。"] = "ClassroomReservations.Application.PurposeRequired",
+        ["请填写联系电话。"] = "ClassroomReservations.Application.PhoneRequired",
+        ["所选教室在该时段已有课程、考试或已批准预约。"] = "ClassroomReservations.Room.UnavailableAtTime",
+        ["您已提交过同一教室、重叠时段的申请。"] = "ClassroomReservations.Application.OverlappingDuplicate",
+        ["当前状态不能取消。"] = "ClassroomReservations.Application.CannotCancelCurrentState",
+        ["已过期的预约不能取消。"] = "ClassroomReservations.Application.ExpiredCannotCancel",
+        ["驳回时必须填写审核意见。"] = "ClassroomReservations.Review.CommentRequired",
+        ["该申请已处理，不能重复审核。"] = "ClassroomReservations.Review.AlreadyProcessed",
+        ["预约日期已过，不能批准。"] = "ClassroomReservations.Review.DatePassed",
+        ["预约范围包含不存在的节次。"] = "ClassroomReservations.Periods.NotFound",
+        ["预约范围包含不存在或未启用的节次。"] = "ClassroomReservations.Periods.Unavailable",
+        ["学院管理员账号未配置所属学院，无法审核。"] = "ClassroomReservations.Review.CollegeNotConfigured",
+        ["申请人数已超过教室当前容量，不能批准。"] = "ClassroomReservations.Review.ApplicantCountExceedsCapacity",
+        ["预约日期不能早于今天。"] = "ClassroomReservations.Date.CannotBeInPast",
+        ["预约日期不在所选学期范围内。"] = "ClassroomReservations.Date.OutsideTerm",
+    };
+
     [HttpGet("options")]
     public async Task<ActionResult> GetOptions(
         Guid? academicTermId,
@@ -623,10 +645,16 @@ public sealed class ClassroomReservationsController(
     private ActionResult ConflictProblem(string detail) =>
         Conflict(new ProblemDetails
         {
-            Title = "无法完成教室预约",
-            Detail = detail,
+            Title = SharedResourceText.Get(localizer, "ClassroomReservations.Errors.Title"),
+            Detail = LocalizeClassroomReservationMessage(detail),
             Status = StatusCodes.Status409Conflict
         });
+
+    private ActionResult ValidationProblem(string detail) =>
+        base.ValidationProblem(detail: LocalizeClassroomReservationMessage(detail));
+
+    private string LocalizeClassroomReservationMessage(string detail) =>
+        ClassroomReservationsErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
 
     private static string? Normalize(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();

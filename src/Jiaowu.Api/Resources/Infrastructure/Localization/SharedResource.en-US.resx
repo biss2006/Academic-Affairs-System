@@ -536,4 +536,39 @@
   <data name="DormitoryServices.Room.NumberLength" xml:space="preserve"><value>The room number is required and must be no longer than 30 characters.</value></data>
   <data name="DormitoryServices.Room.FloorRange" xml:space="preserve"><value>The floor must be between 1 and 100.</value></data>
   <data name="DormitoryServices.Room.BedCountRange" xml:space="preserve"><value>The number of beds must be between 1 and 20.</value></data>
+  <data name="请填写借用用途。" xml:space="preserve"><value>Enter the purpose of the reservation.</value></data>
+  <data name="请填写联系电话。" xml:space="preserve"><value>Enter a contact phone number.</value></data>
+  <data name="所选教室在该时段已有课程、考试或已批准预约。" xml:space="preserve"><value>The selected room already has a class, exam or approved reservation at this time.</value></data>
+  <data name="您已提交过同一教室、重叠时段的申请。" xml:space="preserve"><value>You already have a reservation request for this room at an overlapping time.</value></data>
+  <data name="当前状态不能取消。" xml:space="preserve"><value>The reservation cannot be cancelled in its current state.</value></data>
+  <data name="已过期的预约不能取消。" xml:space="preserve"><value>Expired reservations cannot be cancelled.</value></data>
+  <data name="驳回时必须填写审核意见。" xml:space="preserve"><value>Enter a review comment when rejecting the request.</value></data>
+  <data name="该申请已处理，不能重复审核。" xml:space="preserve"><value>This request has already been processed and cannot be reviewed again.</value></data>
+  <data name="预约日期已过，不能批准。" xml:space="preserve"><value>A reservation date in the past cannot be approved.</value></data>
+  <data name="预约范围包含不存在的节次。" xml:space="preserve"><value>The reservation includes a class period that does not exist.</value></data>
+  <data name="预约范围包含不存在或未启用的节次。" xml:space="preserve"><value>The reservation includes a nonexistent or disabled class period.</value></data>
+  <data name="学院管理员账号未配置所属学院，无法审核。" xml:space="preserve"><value>The college administrator account has no college assigned and cannot review requests.</value></data>
+  <data name="无法完成教室预约" xml:space="preserve"><value>Classroom reservation could not be completed</value></data>
+  <data name="每批条数应在 1 至 100 之间。" xml:space="preserve"><value>The page size must be between 1 and 100.</value></data>
+  <data name="调停课申请游标无效。" xml:space="preserve"><value>The course adjustment cursor is invalid.</value></data>
+  <data name="待审核调停课游标无效。" xml:space="preserve"><value>The pending course adjustment cursor is invalid.</value></data>
+  <data name="只有草稿可以提交。" xml:space="preserve"><value>Only draft requests can be submitted.</value></data>
+  <data name="只能审核本学院课程的调停课申请。" xml:space="preserve"><value>You can only review course adjustment requests for your college.</value></data>
+  <data name="只有待审核的申请可以审批。" xml:space="preserve"><value>Only requests awaiting review can be approved.</value></data>
+  <data name="只有待审核的申请可以退回。" xml:space="preserve"><value>Only requests awaiting review can be returned.</value></data>
+  <data name="教学班不存在或未发布。" xml:space="preserve"><value>The teaching class does not exist or is unpublished.</value></data>
+  <data name="请选择起始节次。" xml:space="preserve"><value>Select a starting period.</value></data>
+  <data name="请选择代课教师。" xml:space="preserve"><value>Select a substitute teacher.</value></data>
+  <data name="代课教师不存在或已离职。" xml:space="preserve"><value>The substitute teacher does not exist or is no longer active.</value></data>
+  <data name="请选择当前已发布课表中的具体原课次。" xml:space="preserve"><value>Select the specific original class occurrence from the published timetable.</value></data>
+  <data name="该课次已有待审核或已通过的调停课记录。" xml:space="preserve"><value>This class occurrence already has a pending or approved adjustment.</value></data>
+  <data name="目标日期必须在本学期起止日期内。" xml:space="preserve"><value>The target date must fall within the term.</value></data>
+  <data name="目标教室不存在、已停用或正在维修。" xml:space="preserve"><value>The target room does not exist, is disabled or is under maintenance.</value></data>
+  <data name="原课次已不在当前发布课表中，请退回后重新选择。" xml:space="preserve"><value>The original class is no longer on the published timetable. Return the request and select it again.</value></data>
+  <data name="目标上课日期或节次不完整。" xml:space="preserve"><value>The target class date or period is incomplete.</value></data>
+  <data name="无法完成操作" xml:space="preserve"><value>The operation could not be completed</value></data>
+  <data name="ClassroomReservations.Room.CapacityExceeded" xml:space="preserve"><value>The number of applicants exceeds the room capacity of {0}.</value></data>
+  <data name="ClassroomReservations.Review.ApplicantCountExceedsCapacity" xml:space="preserve"><value>The number of applicants exceeds the current room capacity, so the reservation cannot be approved.</value></data>
+  <data name="ClassroomReservations.Date.CannotBeInPast" xml:space="preserve"><value>The reservation date cannot be in the past.</value></data>
+  <data name="ClassroomReservations.Date.OutsideTerm" xml:space="preserve"><value>The reservation date is outside the selected term.</value></data>
 </root>
