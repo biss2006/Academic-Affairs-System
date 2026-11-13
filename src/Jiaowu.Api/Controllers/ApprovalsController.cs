@@ -6,9 +6,11 @@ using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Localization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 
 namespace Jiaowu.Api.Controllers;
 
@@ -18,8 +20,32 @@ namespace Jiaowu.Api.Controllers;
 public sealed class ApprovalsController(
     AppDbContext db,
     ICurrentUserDataScope scope,
-    StudentAcademicStatisticsService? studentAcademicStatistics = null) : ControllerBase
+    StudentAcademicStatisticsService? studentAcademicStatistics = null,
+    IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
+    private static readonly IReadOnlyDictionary<string, string> ApprovalsErrorKeys = new Dictionary<string, string>
+    {
+        ["审批类型或审核角色无效。"] = "Approvals.Workflow.TypeOrRoleInvalid",
+        ["page 必须大于 0，pageSize 必须在 1 到 100 之间，且分页窗口不能超过 100000 条。"] = "Approvals.Pagination.Invalid",
+        ["等待时长必须在 1 到 8760 小时之间。"] = "Approvals.Settings.WaitDurationRange",
+        ["该课程不在您当前或已发布课表的修读课程中，请刷新课程列表后重试。"] = "Approvals.Course.NotInCurrentSchedule",
+        ["该课程已有免修申请在审核中。"] = "Approvals.Exemption.AlreadyPending",
+        ["申请已处理，不能重复审核。"] = "Approvals.Request.AlreadyProcessed",
+        ["该课程已有缓考申请在审核中。"] = "Approvals.DeferredExam.AlreadyPending",
+        ["只能修改已发布的成绩。"] = "Approvals.GradeModification.PublishedOnly",
+        ["百分制调整后成绩必须在 0 到 100 之间。"] = "Approvals.GradeModification.ScoreRange",
+        ["调整等级制或通过/不通过制成绩时必须填写有效的最终评价。"] = "Approvals.GradeModification.FinalResultRequired",
+        ["该成绩已有修改申请在审批中。"] = "Approvals.GradeModification.AlreadyPending",
+        ["状态不正确。"] = "Approvals.GradeModification.InvalidState",
+        ["需先通过学院审核。"] = "Approvals.GradeModification.CollegeApprovalRequired",
+        ["当前角色或阶段不能驳回该申请。"] = "Approvals.Request.RejectionNotAllowed",
+        ["被替代课程和替代课程不能相同。"] = "Approvals.Substitution.CoursesMustDiffer",
+        ["被替代课程必须是当前或已发布课表的修读课程，或已有未通过成绩的课程。"] = "Approvals.Substitution.OriginalCourseRequired",
+        ["替代课程必须具有已发布且及格的成绩。"] = "Approvals.Substitution.PassingPublishedGradeRequired",
+        ["该课程组合未配置适用的等价课程规则，暂不能申请替代。"] = "Approvals.Substitution.EquivalencyRuleMissing",
+        ["该课程已有替代申请在审核中。"] = "Approvals.Substitution.AlreadyPending",
+    };
+
     private const string Managers = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.CollegeAdmin;
     private const string Teachers = Managers + "," + SystemRoles.Teacher;
     private const string Students = Managers + "," + SystemRoles.Student;
@@ -66,268 +92,268 @@ public sealed class ApprovalsController(
         switch (type)
         {
             case "CourseExemption":
-            {
-                var restrictedCollegeId = current.RestrictedCollegeId;
-                var allColleges = manager && current.Scope == DataScope.All;
-                var query = db.CourseExemptions.AsNoTracking().Where(x => x.Id == id &&
-                    (x.Student!.UserId == userId || (manager && (allColleges || x.TeachingTask!.Course!.CollegeId == restrictedCollegeId))));
-                var item = await query.FirstOrDefaultAsync(ct);
-                if (item is null) return NotFound();
-                AddSingleApprovalSteps(steps, item.SubmittedAt, item.ReviewedAt, item.Status, item.ReviewComment);
-                break;
-            }
+                {
+                    var restrictedCollegeId = current.RestrictedCollegeId;
+                    var allColleges = manager && current.Scope == DataScope.All;
+                    var query = db.CourseExemptions.AsNoTracking().Where(x => x.Id == id &&
+                        (x.Student!.UserId == userId || (manager && (allColleges || x.TeachingTask!.Course!.CollegeId == restrictedCollegeId))));
+                    var item = await query.FirstOrDefaultAsync(ct);
+                    if (item is null) return NotFound();
+                    AddSingleApprovalSteps(steps, item.SubmittedAt, item.ReviewedAt, item.Status, item.ReviewComment);
+                    break;
+                }
             case "DeferredExam":
-            {
-                var restrictedCollegeId = current.RestrictedCollegeId;
-                var allColleges = manager && current.Scope == DataScope.All;
-                var query = db.DeferredExams.AsNoTracking().Where(x => x.Id == id &&
-                    (x.Student!.UserId == userId || (manager && (allColleges || x.TeachingTask!.Course!.CollegeId == restrictedCollegeId))));
-                var item = await query.FirstOrDefaultAsync(ct);
-                if (item is null) return NotFound();
-                AddSingleApprovalSteps(steps, item.SubmittedAt, item.ReviewedAt, item.Status, item.ReviewComment);
-                break;
-            }
+                {
+                    var restrictedCollegeId = current.RestrictedCollegeId;
+                    var allColleges = manager && current.Scope == DataScope.All;
+                    var query = db.DeferredExams.AsNoTracking().Where(x => x.Id == id &&
+                        (x.Student!.UserId == userId || (manager && (allColleges || x.TeachingTask!.Course!.CollegeId == restrictedCollegeId))));
+                    var item = await query.FirstOrDefaultAsync(ct);
+                    if (item is null) return NotFound();
+                    AddSingleApprovalSteps(steps, item.SubmittedAt, item.ReviewedAt, item.Status, item.ReviewComment);
+                    break;
+                }
             case "CourseSubstitution":
-            {
-                var restrictedCollegeId = current.RestrictedCollegeId;
-                var allColleges = manager && current.Scope == DataScope.All;
-                var query = db.CourseSubstitutions.AsNoTracking().Where(x => x.Id == id &&
-                    (x.Student!.UserId == userId || (manager && (allColleges || x.Student.AdministrativeClass!.Major!.CollegeId == restrictedCollegeId))));
-                var item = await query.FirstOrDefaultAsync(ct);
-                if (item is null) return NotFound();
-                AddSingleApprovalSteps(steps, item.SubmittedAt, item.ReviewedAt, item.Status, item.ReviewComment);
-                break;
-            }
+                {
+                    var restrictedCollegeId = current.RestrictedCollegeId;
+                    var allColleges = manager && current.Scope == DataScope.All;
+                    var query = db.CourseSubstitutions.AsNoTracking().Where(x => x.Id == id &&
+                        (x.Student!.UserId == userId || (manager && (allColleges || x.Student.AdministrativeClass!.Major!.CollegeId == restrictedCollegeId))));
+                    var item = await query.FirstOrDefaultAsync(ct);
+                    if (item is null) return NotFound();
+                    AddSingleApprovalSteps(steps, item.SubmittedAt, item.ReviewedAt, item.Status, item.ReviewComment);
+                    break;
+                }
             case "GradeModification":
-            {
-                var restrictedCollegeId = current.RestrictedCollegeId;
-                var allColleges = manager && current.Scope == DataScope.All;
-                var query = db.GradeModifications.AsNoTracking().Where(x => x.Id == id &&
-                    (x.ApplicantUserId == userId || (manager && (allColleges || x.GradeRecord!.GradeSheet!.TeachingTask!.Course!.CollegeId == restrictedCollegeId))));
-                var item = await query.FirstOrDefaultAsync(ct);
-                if (item is null) return NotFound();
-                steps.Add(new("submitted", item.SubmittedAt, item.Reason));
-                if (item.CollegeReviewedAt is { } collegeTime)
                 {
-                    var rejected = item.Status == GradeModificationStatus.Rejected && item.FinalReviewedAt is null;
-                    steps.Add(new(rejected ? "collegeRejected" : "collegeApproved", collegeTime, rejected ? item.ReviewComment : null));
+                    var restrictedCollegeId = current.RestrictedCollegeId;
+                    var allColleges = manager && current.Scope == DataScope.All;
+                    var query = db.GradeModifications.AsNoTracking().Where(x => x.Id == id &&
+                        (x.ApplicantUserId == userId || (manager && (allColleges || x.GradeRecord!.GradeSheet!.TeachingTask!.Course!.CollegeId == restrictedCollegeId))));
+                    var item = await query.FirstOrDefaultAsync(ct);
+                    if (item is null) return NotFound();
+                    steps.Add(new("submitted", item.SubmittedAt, item.Reason));
+                    if (item.CollegeReviewedAt is { } collegeTime)
+                    {
+                        var rejected = item.Status == GradeModificationStatus.Rejected && item.FinalReviewedAt is null;
+                        steps.Add(new(rejected ? "collegeRejected" : "collegeApproved", collegeTime, rejected ? item.ReviewComment : null));
+                    }
+                    if (item.FinalReviewedAt is { } finalTime)
+                        steps.Add(new(item.Status == GradeModificationStatus.Rejected ? "finalRejected" : "finalApproved", finalTime, item.ReviewComment));
+                    break;
                 }
-                if (item.FinalReviewedAt is { } finalTime)
-                    steps.Add(new(item.Status == GradeModificationStatus.Rejected ? "finalRejected" : "finalApproved", finalTime, item.ReviewComment));
-                break;
-            }
             case "TeacherCourseApplication":
-            {
-                var query = db.TeacherCourseApplications.AsNoTracking().Where(x => x.Id == id);
-                if (manager)
                 {
-                    if (current.RestrictedCollegeId is { } collegeId)
-                        query = query.Where(x => x.Teacher!.CollegeId == collegeId || x.Teacher.UserId == userId);
+                    var query = db.TeacherCourseApplications.AsNoTracking().Where(x => x.Id == id);
+                    if (manager)
+                    {
+                        if (current.RestrictedCollegeId is { } collegeId)
+                            query = query.Where(x => x.Teacher!.CollegeId == collegeId || x.Teacher.UserId == userId);
+                    }
+                    else query = query.Where(x => x.Teacher!.UserId == userId);
+                    var item = await query.FirstOrDefaultAsync(ct);
+                    if (item is null) return NotFound();
+                    steps.Add(new("started", item.SubmittedAt, null));
+                    if (item.ReviewedAt is { } time && item.Status is TeacherCourseApplicationStatus.Approved or TeacherCourseApplicationStatus.Rejected)
+                        steps.Add(new(item.Status == TeacherCourseApplicationStatus.Approved ? "approved" : "rejected", time, item.ReviewComment));
+                    if ((item.Status is TeacherCourseApplicationStatus.Approved or TeacherCourseApplicationStatus.Rejected) && item.ReviewedAt is null ||
+                        item.Status == TeacherCourseApplicationStatus.Withdrawn)
+                        historyIncomplete = true;
+                    break;
                 }
-                else query = query.Where(x => x.Teacher!.UserId == userId);
-                var item = await query.FirstOrDefaultAsync(ct);
-                if (item is null) return NotFound();
-                steps.Add(new("started", item.SubmittedAt, null));
-                if (item.ReviewedAt is { } time && item.Status is TeacherCourseApplicationStatus.Approved or TeacherCourseApplicationStatus.Rejected)
-                    steps.Add(new(item.Status == TeacherCourseApplicationStatus.Approved ? "approved" : "rejected", time, item.ReviewComment));
-                if ((item.Status is TeacherCourseApplicationStatus.Approved or TeacherCourseApplicationStatus.Rejected) && item.ReviewedAt is null ||
-                    item.Status == TeacherCourseApplicationStatus.Withdrawn)
-                    historyIncomplete = true;
-                break;
-            }
             case "ClassroomReservation":
-            {
-                var collegeId = current.CollegeId;
-                var canReview = current.IsInRole(SystemRoles.CollegeAdmin) && collegeId.HasValue;
-                var item = await db.ClassroomReservations.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id &&
-                    (x.ApplicantUserId == userId || (canReview && x.ApplicantCollegeId == collegeId)), ct);
-                if (item is null) return NotFound();
-                steps.Add(new("submitted", item.CreatedAt, null));
-                if (item.ReviewedAt is { } time && item.Status is ClassroomReservationStatus.Approved or ClassroomReservationStatus.Rejected or ClassroomReservationStatus.Cancelled)
-                    steps.Add(new(item.Status == ClassroomReservationStatus.Rejected ? "rejected" : "approved", time, item.ReviewComment));
-                if (item.CancelledAt is { } cancelledAt && item.Status == ClassroomReservationStatus.Cancelled)
-                    steps.Add(new("cancelled", cancelledAt, null));
-                if ((item.Status is ClassroomReservationStatus.Approved or ClassroomReservationStatus.Rejected) && item.ReviewedAt is null ||
-                    item.Status == ClassroomReservationStatus.Cancelled && item.CancelledAt is null)
-                    historyIncomplete = true;
-                break;
-            }
+                {
+                    var collegeId = current.CollegeId;
+                    var canReview = current.IsInRole(SystemRoles.CollegeAdmin) && collegeId.HasValue;
+                    var item = await db.ClassroomReservations.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id &&
+                        (x.ApplicantUserId == userId || (canReview && x.ApplicantCollegeId == collegeId)), ct);
+                    if (item is null) return NotFound();
+                    steps.Add(new("submitted", item.CreatedAt, null));
+                    if (item.ReviewedAt is { } time && item.Status is ClassroomReservationStatus.Approved or ClassroomReservationStatus.Rejected or ClassroomReservationStatus.Cancelled)
+                        steps.Add(new(item.Status == ClassroomReservationStatus.Rejected ? "rejected" : "approved", time, item.ReviewComment));
+                    if (item.CancelledAt is { } cancelledAt && item.Status == ClassroomReservationStatus.Cancelled)
+                        steps.Add(new("cancelled", cancelledAt, null));
+                    if ((item.Status is ClassroomReservationStatus.Approved or ClassroomReservationStatus.Rejected) && item.ReviewedAt is null ||
+                        item.Status == ClassroomReservationStatus.Cancelled && item.CancelledAt is null)
+                        historyIncomplete = true;
+                    break;
+                }
             case "CourseAdjustment":
-            {
-                var restrictedCollegeId = current.RestrictedCollegeId;
-                var allColleges = manager && current.Scope == DataScope.All;
-                var query = db.CourseAdjustments.AsNoTracking().Where(x => x.Id == id &&
-                    (x.ApplicantUserId == userId || (manager && (allColleges || x.TeachingTask!.Course!.CollegeId == restrictedCollegeId))));
-                var item = await query.FirstOrDefaultAsync(ct);
-                if (item is null) return NotFound();
-                if (item.SubmittedAt is { } submittedAt) steps.Add(new("submitted", submittedAt, null));
-                else if (item.Status == CourseAdjustmentStatus.Draft) steps.Add(new("created", item.CreatedAt, null));
-                else historyIncomplete = true;
-                if (item.ReviewedAt is { } reviewedAt && item.Status is CourseAdjustmentStatus.Approved or CourseAdjustmentStatus.Rejected)
-                    steps.Add(new(item.Status == CourseAdjustmentStatus.Approved ? "approved" : "rejected", reviewedAt, item.ReviewComment));
-                else if (item.Status is CourseAdjustmentStatus.Approved or CourseAdjustmentStatus.Rejected) historyIncomplete = true;
-                break;
-            }
+                {
+                    var restrictedCollegeId = current.RestrictedCollegeId;
+                    var allColleges = manager && current.Scope == DataScope.All;
+                    var query = db.CourseAdjustments.AsNoTracking().Where(x => x.Id == id &&
+                        (x.ApplicantUserId == userId || (manager && (allColleges || x.TeachingTask!.Course!.CollegeId == restrictedCollegeId))));
+                    var item = await query.FirstOrDefaultAsync(ct);
+                    if (item is null) return NotFound();
+                    if (item.SubmittedAt is { } submittedAt) steps.Add(new("submitted", submittedAt, null));
+                    else if (item.Status == CourseAdjustmentStatus.Draft) steps.Add(new("created", item.CreatedAt, null));
+                    else historyIncomplete = true;
+                    if (item.ReviewedAt is { } reviewedAt && item.Status is CourseAdjustmentStatus.Approved or CourseAdjustmentStatus.Rejected)
+                        steps.Add(new(item.Status == CourseAdjustmentStatus.Approved ? "approved" : "rejected", reviewedAt, item.ReviewComment));
+                    else if (item.Status is CourseAdjustmentStatus.Approved or CourseAdjustmentStatus.Rejected) historyIncomplete = true;
+                    break;
+                }
             case "DormitoryApplication":
-            {
-                var viewer = manager || current.IsInRole(SystemRoles.DormitoryAdmin) || current.IsInRole(SystemRoles.Counselor);
-                var query = db.DormitoryApplications.AsNoTracking().Where(x => x.Id == id);
-                if (!viewer) query = query.Where(x => x.Student!.UserId == userId);
-                else if (current.Scope == DataScope.College)
-                    query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId);
-                else if (current.Scope == DataScope.Class)
-                    query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.CounselorUserId == userId);
-                else if (current.Scope != DataScope.All)
-                    query = query.Where(x => x.Student!.UserId == userId);
-                var item = await query.FirstOrDefaultAsync(ct);
-                if (item is null) return NotFound();
-                steps.Add(new("submitted", item.SubmittedAt, null));
-                if (item.CounselorReviewedAt is { } counselorAt)
                 {
-                    var rejected = item.Status == DormitoryApplicationStatus.Rejected && item.FinalReviewedAt is null;
-                    steps.Add(new(rejected ? "counselorRejected" : "counselorApproved", counselorAt, item.CounselorComment));
-                }
-                if (item.FinalReviewedAt is { } finalAt && item.Status is DormitoryApplicationStatus.Approved or DormitoryApplicationStatus.Rejected)
-                    steps.Add(new(item.Status == DormitoryApplicationStatus.Approved ? "dormitoryApproved" : "dormitoryRejected", finalAt, item.FinalComment));
-                if (item.Status == DormitoryApplicationStatus.Cancelled ||
-                    item.Status == DormitoryApplicationStatus.CounselorApproved && item.CounselorReviewedAt is null ||
-                    item.Status == DormitoryApplicationStatus.Approved && (item.CounselorReviewedAt is null || item.FinalReviewedAt is null) ||
-                    item.Status == DormitoryApplicationStatus.Rejected && item.CounselorReviewedAt is null)
-                    historyIncomplete = true;
-                break;
-            }
-            case "GradeSheet":
-            {
-                var tasks = AccessibleGradeProgressTasks();
-                var item = await db.GradeSheets.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id &&
-                    tasks.Any(task => task.Id == x.TeachingTaskId), ct);
-                if (item is null) return NotFound();
-                historyIncomplete = AddGradeProgressSteps(steps, item.Status.ToString(), item.CreatedAt,
-                    item.SubmittedAt, item.ReviewedAt, item.PublishedAt, item.ReviewComment);
-                break;
-            }
-            case "GradeSubmissionBatch":
-            {
-                var tasks = AccessibleGradeProgressTasks();
-                var item = await db.GradeSubmissionBatches.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id &&
-                    tasks.Any(task => task.Id == x.GradeSheet!.TeachingTaskId), ct);
-                if (item is null) return NotFound();
-                historyIncomplete = AddGradeProgressSteps(steps, item.Status.ToString(), item.CreatedAt,
-                    item.SubmittedAt, item.ReviewedAt, item.PublishedAt, item.ReviewComment);
-                break;
-            }
-            case "ExperimentGradeSheet":
-            {
-                var projects = AccessibleExperimentProgressProjects();
-                var item = await db.ExperimentGradeSheets.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id &&
-                    projects.Any(project => project.Id == x.ExperimentProjectId), ct);
-                if (item is null) return NotFound();
-                historyIncomplete = AddGradeProgressSteps(steps, item.Status.ToString(), item.CreatedAt,
-                    item.SubmittedAt, item.ReviewedAt, item.PublishedAt, item.ReviewComment);
-                break;
-            }
-            case "AssessmentDeclaration":
-            {
-                var viewer = manager || current.IsInRole(SystemRoles.StudentAffairsAdmin) || current.IsInRole(SystemRoles.Counselor);
-                var query = db.ComprehensiveAssessmentDeclarations.AsNoTracking().Where(x => x.Id == id);
-                if (!viewer) query = query.Where(x => x.Student!.UserId == userId);
-                else if (current.Scope == DataScope.College)
-                    query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId);
-                else if (current.Scope == DataScope.Class)
-                    query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.CounselorUserId == userId);
-                else if (current.Scope != DataScope.All)
-                    query = query.Where(x => x.Student!.UserId == userId);
-                var item = await query.FirstOrDefaultAsync(ct);
-                if (item is null) return NotFound();
-                if (item.SubmittedAt is { } submittedAt) steps.Add(new("submitted", submittedAt, null));
-                else if (item.Status == ComprehensiveAssessmentDeclarationStatus.Draft) steps.Add(new("created", item.CreatedAt, null));
-                else historyIncomplete = true;
-                if (item.CounselorReviewedAt is { } counselorAt && item.Status is ComprehensiveAssessmentDeclarationStatus.CounselorApproved or ComprehensiveAssessmentDeclarationStatus.Approved or ComprehensiveAssessmentDeclarationStatus.Rejected)
-                {
-                    var rejected = item.Status == ComprehensiveAssessmentDeclarationStatus.Rejected && item.CollegeReviewedAt is null;
-                    steps.Add(new(rejected ? "counselorRejected" : "counselorApproved", counselorAt, item.CounselorComment));
-                }
-                if (item.CollegeReviewedAt is { } collegeAt && item.Status is ComprehensiveAssessmentDeclarationStatus.Approved or ComprehensiveAssessmentDeclarationStatus.Rejected)
-                    steps.Add(new(item.Status == ComprehensiveAssessmentDeclarationStatus.Approved ? "collegeApproved" : "collegeRejected", collegeAt, item.CollegeComment));
-                if (item.Status == ComprehensiveAssessmentDeclarationStatus.Withdrawn ||
-                    item.Status == ComprehensiveAssessmentDeclarationStatus.CounselorApproved && item.CounselorReviewedAt is null ||
-                    item.Status == ComprehensiveAssessmentDeclarationStatus.Approved && (item.CounselorReviewedAt is null || item.CollegeReviewedAt is null) ||
-                    item.Status == ComprehensiveAssessmentDeclarationStatus.Rejected && item.CounselorReviewedAt is null)
-                    historyIncomplete = true;
-                break;
-            }
-            case "AssessmentAppeal":
-            {
-                var viewer = manager || current.IsInRole(SystemRoles.StudentAffairsAdmin) || current.IsInRole(SystemRoles.Counselor);
-                var query = db.ComprehensiveAssessmentAppeals.AsNoTracking().Where(x => x.Id == id);
-                if (!viewer) query = query.Where(x => x.Student!.UserId == userId);
-                else if (current.Scope == DataScope.College)
-                    query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId);
-                else if (current.Scope == DataScope.Class)
-                    query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.CounselorUserId == userId);
-                else if (current.Scope != DataScope.All)
-                    query = query.Where(x => x.Student!.UserId == userId);
-                var item = await query.FirstOrDefaultAsync(ct);
-                if (item is null) return NotFound();
-                steps.Add(new("submitted", item.CreatedAt, null));
-                if (item.ReviewedAt is { } reviewedAt && item.Status is ComprehensiveAssessmentAppealStatus.Approved or ComprehensiveAssessmentAppealStatus.Rejected)
-                    steps.Add(new(item.Status == ComprehensiveAssessmentAppealStatus.Approved ? "approved" : "rejected", reviewedAt, item.ReviewComment));
-                else if (item.Status is ComprehensiveAssessmentAppealStatus.Approved or ComprehensiveAssessmentAppealStatus.Rejected) historyIncomplete = true;
-                break;
-            }
-            case "StudentStatusChange":
-            {
-                var query = db.StudentStatusChanges.AsNoTracking().Where(x => x.Id == id);
-                if (manager || current.IsInRole(SystemRoles.Counselor))
-                {
-                    if (current.Scope == DataScope.College)
-                        query = query.Where(x => x.Student!.UserId == userId || (x.OriginalClass != null
-                            ? x.OriginalClass.Major!.CollegeId == current.RestrictedCollegeId
-                            : x.Student.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId) ||
-                            current.IsInRole(SystemRoles.CollegeAdmin) && x.Type == StudentStatusChangeType.MajorTransfer && x.TargetClass!.Major!.CollegeId == current.RestrictedCollegeId &&
-                            (x.State == StudentStatusChangeState.CollegeApproved || x.State == StudentStatusChangeState.Approved || x.State == StudentStatusChangeState.Rejected));
+                    var viewer = manager || current.IsInRole(SystemRoles.DormitoryAdmin) || current.IsInRole(SystemRoles.Counselor);
+                    var query = db.DormitoryApplications.AsNoTracking().Where(x => x.Id == id);
+                    if (!viewer) query = query.Where(x => x.Student!.UserId == userId);
+                    else if (current.Scope == DataScope.College)
+                        query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId);
                     else if (current.Scope == DataScope.Class)
-                        query = query.Where(x => x.Student!.UserId == userId ||
-                            (x.OriginalClass != null ? x.OriginalClass.CounselorUserId : x.Student.AdministrativeClass!.CounselorUserId) == userId ||
-                            x.State == StudentStatusChangeState.Approved && x.TargetClass != null && x.TargetClass.CounselorUserId == userId);
+                        query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.CounselorUserId == userId);
                     else if (current.Scope != DataScope.All)
                         query = query.Where(x => x.Student!.UserId == userId);
-                }
-                else query = query.Where(x => x.Student!.UserId == userId);
-                var item = await query.FirstOrDefaultAsync(ct);
-                if (item is null) return NotFound();
-                steps.Add(new("submitted", item.SubmittedAt, null));
-                var events = await db.StudentStatusChangeEvents.AsNoTracking()
-                    .Where(x => x.StudentStatusChangeId == id)
-                    .OrderBy(x => x.FromState).ThenBy(x => x.OccurredAt).ThenBy(x => x.Id).ToListAsync(ct);
-                var expected = StudentStatusChangeState.Submitted;
-                foreach (var entry in events)
-                {
-                    if (entry.FromState != expected) historyIncomplete = true;
-                    if (entry.FromState == StudentStatusChangeState.CollegeApproved && item.ReceivingCollegeReviewedAt is { } receivingAt && entry.ToState == StudentStatusChangeState.Approved)
-                        steps.Add(new("receivingCollegeApproved", receivingAt, item.ReceivingCollegeReviewComment));
-                    var kind = entry.ToState switch
+                    var item = await query.FirstOrDefaultAsync(ct);
+                    if (item is null) return NotFound();
+                    steps.Add(new("submitted", item.SubmittedAt, null));
+                    if (item.CounselorReviewedAt is { } counselorAt)
                     {
-                        StudentStatusChangeState.CounselorApproved => "counselorApproved",
-                        StudentStatusChangeState.CollegeApproved => "collegeApproved",
-                        StudentStatusChangeState.Approved => "finalApproved",
-                        StudentStatusChangeState.Cancelled => "cancelled",
-                        StudentStatusChangeState.Rejected when entry.FromState == StudentStatusChangeState.Submitted => "counselorRejected",
-                        StudentStatusChangeState.Rejected when entry.FromState == StudentStatusChangeState.CounselorApproved => "collegeRejected",
-                        StudentStatusChangeState.Rejected when entry.FromState == StudentStatusChangeState.CollegeApproved && item.ReceivingCollegeReviewerId == entry.ActorUserId && item.ReceivingCollegeReviewedAt == entry.OccurredAt => "receivingCollegeRejected",
-                        StudentStatusChangeState.Rejected when entry.FromState == StudentStatusChangeState.CollegeApproved => "finalRejected",
-                        _ => "legacyReviewed"
-                    };
-                    steps.Add(new(kind, entry.OccurredAt, entry.Comment));
-                    expected = entry.ToState;
+                        var rejected = item.Status == DormitoryApplicationStatus.Rejected && item.FinalReviewedAt is null;
+                        steps.Add(new(rejected ? "counselorRejected" : "counselorApproved", counselorAt, item.CounselorComment));
+                    }
+                    if (item.FinalReviewedAt is { } finalAt && item.Status is DormitoryApplicationStatus.Approved or DormitoryApplicationStatus.Rejected)
+                        steps.Add(new(item.Status == DormitoryApplicationStatus.Approved ? "dormitoryApproved" : "dormitoryRejected", finalAt, item.FinalComment));
+                    if (item.Status == DormitoryApplicationStatus.Cancelled ||
+                        item.Status == DormitoryApplicationStatus.CounselorApproved && item.CounselorReviewedAt is null ||
+                        item.Status == DormitoryApplicationStatus.Approved && (item.CounselorReviewedAt is null || item.FinalReviewedAt is null) ||
+                        item.Status == DormitoryApplicationStatus.Rejected && item.CounselorReviewedAt is null)
+                        historyIncomplete = true;
+                    break;
                 }
-                if (item.State == StudentStatusChangeState.CollegeApproved && item.ReceivingCollegeReviewedAt is { } receivingReviewAt)
-                    steps.Add(new("receivingCollegeApproved", receivingReviewAt, item.ReceivingCollegeReviewComment));
-                if (expected != item.State) historyIncomplete = true;
-                if (events.Count == 0 && item.ReviewedAt is { } lastReview && item.State != StudentStatusChangeState.Submitted)
-                    steps.Add(new(item.State == StudentStatusChangeState.Cancelled ? "cancelled" : "legacyReviewed", lastReview, item.ReviewComment));
-                break;
-            }
+            case "GradeSheet":
+                {
+                    var tasks = AccessibleGradeProgressTasks();
+                    var item = await db.GradeSheets.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id &&
+                        tasks.Any(task => task.Id == x.TeachingTaskId), ct);
+                    if (item is null) return NotFound();
+                    historyIncomplete = AddGradeProgressSteps(steps, item.Status.ToString(), item.CreatedAt,
+                        item.SubmittedAt, item.ReviewedAt, item.PublishedAt, item.ReviewComment);
+                    break;
+                }
+            case "GradeSubmissionBatch":
+                {
+                    var tasks = AccessibleGradeProgressTasks();
+                    var item = await db.GradeSubmissionBatches.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id &&
+                        tasks.Any(task => task.Id == x.GradeSheet!.TeachingTaskId), ct);
+                    if (item is null) return NotFound();
+                    historyIncomplete = AddGradeProgressSteps(steps, item.Status.ToString(), item.CreatedAt,
+                        item.SubmittedAt, item.ReviewedAt, item.PublishedAt, item.ReviewComment);
+                    break;
+                }
+            case "ExperimentGradeSheet":
+                {
+                    var projects = AccessibleExperimentProgressProjects();
+                    var item = await db.ExperimentGradeSheets.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id &&
+                        projects.Any(project => project.Id == x.ExperimentProjectId), ct);
+                    if (item is null) return NotFound();
+                    historyIncomplete = AddGradeProgressSteps(steps, item.Status.ToString(), item.CreatedAt,
+                        item.SubmittedAt, item.ReviewedAt, item.PublishedAt, item.ReviewComment);
+                    break;
+                }
+            case "AssessmentDeclaration":
+                {
+                    var viewer = manager || current.IsInRole(SystemRoles.StudentAffairsAdmin) || current.IsInRole(SystemRoles.Counselor);
+                    var query = db.ComprehensiveAssessmentDeclarations.AsNoTracking().Where(x => x.Id == id);
+                    if (!viewer) query = query.Where(x => x.Student!.UserId == userId);
+                    else if (current.Scope == DataScope.College)
+                        query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId);
+                    else if (current.Scope == DataScope.Class)
+                        query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.CounselorUserId == userId);
+                    else if (current.Scope != DataScope.All)
+                        query = query.Where(x => x.Student!.UserId == userId);
+                    var item = await query.FirstOrDefaultAsync(ct);
+                    if (item is null) return NotFound();
+                    if (item.SubmittedAt is { } submittedAt) steps.Add(new("submitted", submittedAt, null));
+                    else if (item.Status == ComprehensiveAssessmentDeclarationStatus.Draft) steps.Add(new("created", item.CreatedAt, null));
+                    else historyIncomplete = true;
+                    if (item.CounselorReviewedAt is { } counselorAt && item.Status is ComprehensiveAssessmentDeclarationStatus.CounselorApproved or ComprehensiveAssessmentDeclarationStatus.Approved or ComprehensiveAssessmentDeclarationStatus.Rejected)
+                    {
+                        var rejected = item.Status == ComprehensiveAssessmentDeclarationStatus.Rejected && item.CollegeReviewedAt is null;
+                        steps.Add(new(rejected ? "counselorRejected" : "counselorApproved", counselorAt, item.CounselorComment));
+                    }
+                    if (item.CollegeReviewedAt is { } collegeAt && item.Status is ComprehensiveAssessmentDeclarationStatus.Approved or ComprehensiveAssessmentDeclarationStatus.Rejected)
+                        steps.Add(new(item.Status == ComprehensiveAssessmentDeclarationStatus.Approved ? "collegeApproved" : "collegeRejected", collegeAt, item.CollegeComment));
+                    if (item.Status == ComprehensiveAssessmentDeclarationStatus.Withdrawn ||
+                        item.Status == ComprehensiveAssessmentDeclarationStatus.CounselorApproved && item.CounselorReviewedAt is null ||
+                        item.Status == ComprehensiveAssessmentDeclarationStatus.Approved && (item.CounselorReviewedAt is null || item.CollegeReviewedAt is null) ||
+                        item.Status == ComprehensiveAssessmentDeclarationStatus.Rejected && item.CounselorReviewedAt is null)
+                        historyIncomplete = true;
+                    break;
+                }
+            case "AssessmentAppeal":
+                {
+                    var viewer = manager || current.IsInRole(SystemRoles.StudentAffairsAdmin) || current.IsInRole(SystemRoles.Counselor);
+                    var query = db.ComprehensiveAssessmentAppeals.AsNoTracking().Where(x => x.Id == id);
+                    if (!viewer) query = query.Where(x => x.Student!.UserId == userId);
+                    else if (current.Scope == DataScope.College)
+                        query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId);
+                    else if (current.Scope == DataScope.Class)
+                        query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.CounselorUserId == userId);
+                    else if (current.Scope != DataScope.All)
+                        query = query.Where(x => x.Student!.UserId == userId);
+                    var item = await query.FirstOrDefaultAsync(ct);
+                    if (item is null) return NotFound();
+                    steps.Add(new("submitted", item.CreatedAt, null));
+                    if (item.ReviewedAt is { } reviewedAt && item.Status is ComprehensiveAssessmentAppealStatus.Approved or ComprehensiveAssessmentAppealStatus.Rejected)
+                        steps.Add(new(item.Status == ComprehensiveAssessmentAppealStatus.Approved ? "approved" : "rejected", reviewedAt, item.ReviewComment));
+                    else if (item.Status is ComprehensiveAssessmentAppealStatus.Approved or ComprehensiveAssessmentAppealStatus.Rejected) historyIncomplete = true;
+                    break;
+                }
+            case "StudentStatusChange":
+                {
+                    var query = db.StudentStatusChanges.AsNoTracking().Where(x => x.Id == id);
+                    if (manager || current.IsInRole(SystemRoles.Counselor))
+                    {
+                        if (current.Scope == DataScope.College)
+                            query = query.Where(x => x.Student!.UserId == userId || (x.OriginalClass != null
+                                ? x.OriginalClass.Major!.CollegeId == current.RestrictedCollegeId
+                                : x.Student.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId) ||
+                                current.IsInRole(SystemRoles.CollegeAdmin) && x.Type == StudentStatusChangeType.MajorTransfer && x.TargetClass!.Major!.CollegeId == current.RestrictedCollegeId &&
+                                (x.State == StudentStatusChangeState.CollegeApproved || x.State == StudentStatusChangeState.Approved || x.State == StudentStatusChangeState.Rejected));
+                        else if (current.Scope == DataScope.Class)
+                            query = query.Where(x => x.Student!.UserId == userId ||
+                                (x.OriginalClass != null ? x.OriginalClass.CounselorUserId : x.Student.AdministrativeClass!.CounselorUserId) == userId ||
+                                x.State == StudentStatusChangeState.Approved && x.TargetClass != null && x.TargetClass.CounselorUserId == userId);
+                        else if (current.Scope != DataScope.All)
+                            query = query.Where(x => x.Student!.UserId == userId);
+                    }
+                    else query = query.Where(x => x.Student!.UserId == userId);
+                    var item = await query.FirstOrDefaultAsync(ct);
+                    if (item is null) return NotFound();
+                    steps.Add(new("submitted", item.SubmittedAt, null));
+                    var events = await db.StudentStatusChangeEvents.AsNoTracking()
+                        .Where(x => x.StudentStatusChangeId == id)
+                        .OrderBy(x => x.FromState).ThenBy(x => x.OccurredAt).ThenBy(x => x.Id).ToListAsync(ct);
+                    var expected = StudentStatusChangeState.Submitted;
+                    foreach (var entry in events)
+                    {
+                        if (entry.FromState != expected) historyIncomplete = true;
+                        if (entry.FromState == StudentStatusChangeState.CollegeApproved && item.ReceivingCollegeReviewedAt is { } receivingAt && entry.ToState == StudentStatusChangeState.Approved)
+                            steps.Add(new("receivingCollegeApproved", receivingAt, item.ReceivingCollegeReviewComment));
+                        var kind = entry.ToState switch
+                        {
+                            StudentStatusChangeState.CounselorApproved => "counselorApproved",
+                            StudentStatusChangeState.CollegeApproved => "collegeApproved",
+                            StudentStatusChangeState.Approved => "finalApproved",
+                            StudentStatusChangeState.Cancelled => "cancelled",
+                            StudentStatusChangeState.Rejected when entry.FromState == StudentStatusChangeState.Submitted => "counselorRejected",
+                            StudentStatusChangeState.Rejected when entry.FromState == StudentStatusChangeState.CounselorApproved => "collegeRejected",
+                            StudentStatusChangeState.Rejected when entry.FromState == StudentStatusChangeState.CollegeApproved && item.ReceivingCollegeReviewerId == entry.ActorUserId && item.ReceivingCollegeReviewedAt == entry.OccurredAt => "receivingCollegeRejected",
+                            StudentStatusChangeState.Rejected when entry.FromState == StudentStatusChangeState.CollegeApproved => "finalRejected",
+                            _ => "legacyReviewed"
+                        };
+                        steps.Add(new(kind, entry.OccurredAt, entry.Comment));
+                        expected = entry.ToState;
+                    }
+                    if (item.State == StudentStatusChangeState.CollegeApproved && item.ReceivingCollegeReviewedAt is { } receivingReviewAt)
+                        steps.Add(new("receivingCollegeApproved", receivingReviewAt, item.ReceivingCollegeReviewComment));
+                    if (expected != item.State) historyIncomplete = true;
+                    if (events.Count == 0 && item.ReviewedAt is { } lastReview && item.State != StudentStatusChangeState.Submitted)
+                        steps.Add(new(item.State == StudentStatusChangeState.Cancelled ? "cancelled" : "legacyReviewed", lastReview, item.ReviewComment));
+                    break;
+                }
             default:
                 return NotFound();
         }
@@ -435,133 +461,133 @@ public sealed class ApprovalsController(
         var isManager = current.IsInRole(SystemRoles.SuperAdmin) || current.IsInRole(SystemRoles.AcademicAdmin) || current.IsInRole(SystemRoles.CollegeAdmin);
         if (isManager)
         {
-        var super = current.IsInRole(SystemRoles.SuperAdmin);
-        var college = current.IsInRole(SystemRoles.CollegeAdmin);
-        var academic = current.IsInRole(SystemRoles.AcademicAdmin);
-        var exemptions = Scoped<CourseExemption>(x => x.Status == ApprovalStatus.Submitted && (super || x.ReviewerRoleSnapshot == null || x.ReviewerRoleSnapshot == "AnyManager" || (college && x.ReviewerRoleSnapshot == SystemRoles.CollegeAdmin) || (academic && x.ReviewerRoleSnapshot == SystemRoles.AcademicAdmin)));
-        var deferred = Scoped<DeferredExam>(x => x.Status == ApprovalStatus.Submitted && (super || x.ReviewerRoleSnapshot == null || x.ReviewerRoleSnapshot == "AnyManager" || (college && x.ReviewerRoleSnapshot == SystemRoles.CollegeAdmin) || (academic && x.ReviewerRoleSnapshot == SystemRoles.AcademicAdmin)));
-        var substitutions = Scoped<CourseSubstitution>(x => x.Status == ApprovalStatus.Submitted && (super || x.ReviewerRoleSnapshot == null || x.ReviewerRoleSnapshot == "AnyManager" || (college && x.ReviewerRoleSnapshot == SystemRoles.CollegeAdmin) || (academic && x.ReviewerRoleSnapshot == SystemRoles.AcademicAdmin)));
+            var super = current.IsInRole(SystemRoles.SuperAdmin);
+            var college = current.IsInRole(SystemRoles.CollegeAdmin);
+            var academic = current.IsInRole(SystemRoles.AcademicAdmin);
+            var exemptions = Scoped<CourseExemption>(x => x.Status == ApprovalStatus.Submitted && (super || x.ReviewerRoleSnapshot == null || x.ReviewerRoleSnapshot == "AnyManager" || (college && x.ReviewerRoleSnapshot == SystemRoles.CollegeAdmin) || (academic && x.ReviewerRoleSnapshot == SystemRoles.AcademicAdmin)));
+            var deferred = Scoped<DeferredExam>(x => x.Status == ApprovalStatus.Submitted && (super || x.ReviewerRoleSnapshot == null || x.ReviewerRoleSnapshot == "AnyManager" || (college && x.ReviewerRoleSnapshot == SystemRoles.CollegeAdmin) || (academic && x.ReviewerRoleSnapshot == SystemRoles.AcademicAdmin)));
+            var substitutions = Scoped<CourseSubstitution>(x => x.Status == ApprovalStatus.Submitted && (super || x.ReviewerRoleSnapshot == null || x.ReviewerRoleSnapshot == "AnyManager" || (college && x.ReviewerRoleSnapshot == SystemRoles.CollegeAdmin) || (academic && x.ReviewerRoleSnapshot == SystemRoles.AcademicAdmin)));
 
-        items.AddRange(await exemptions
-            .WhereApprovalBefore(x => x.SubmittedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
-            .Select(x => new ApprovalItem(x.Id, "CourseExemption", "免修", $"{x.Student!.Name} — 《{x.TeachingTask!.Course!.Name}》", x.Reason, x.SubmittedAt, x.TeachingTask.Course!.College!.Name))
-            .ToListAsync(ct));
-        AddCount("CourseExemption", await exemptions.WhereApprovalBefore(x => x.SubmittedAt, cutoff).CountAsync(ct));
+            items.AddRange(await exemptions
+                .WhereApprovalBefore(x => x.SubmittedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
+                .Select(x => new ApprovalItem(x.Id, "CourseExemption", "免修", $"{x.Student!.Name} — 《{x.TeachingTask!.Course!.Name}》", x.Reason, x.SubmittedAt, x.TeachingTask.Course!.College!.Name))
+                .ToListAsync(ct));
+            AddCount("CourseExemption", await exemptions.WhereApprovalBefore(x => x.SubmittedAt, cutoff).CountAsync(ct));
 
-        items.AddRange(await deferred
-            .WhereApprovalBefore(x => x.SubmittedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
-            .Select(x => new ApprovalItem(x.Id, "DeferredExam", "缓考", $"{x.Student!.Name} — 《{x.TeachingTask!.Course!.Name}》", x.Reason, x.SubmittedAt, x.TeachingTask.Course!.College!.Name))
-            .ToListAsync(ct));
-        AddCount("DeferredExam", await deferred.WhereApprovalBefore(x => x.SubmittedAt, cutoff).CountAsync(ct));
+            items.AddRange(await deferred
+                .WhereApprovalBefore(x => x.SubmittedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
+                .Select(x => new ApprovalItem(x.Id, "DeferredExam", "缓考", $"{x.Student!.Name} — 《{x.TeachingTask!.Course!.Name}》", x.Reason, x.SubmittedAt, x.TeachingTask.Course!.College!.Name))
+                .ToListAsync(ct));
+            AddCount("DeferredExam", await deferred.WhereApprovalBefore(x => x.SubmittedAt, cutoff).CountAsync(ct));
 
-        var canFinalReview = scope.Current.IsInRole(SystemRoles.SuperAdmin) || scope.Current.IsInRole(SystemRoles.AcademicAdmin);
-        items.AddRange(await Scoped<GradeModification>(x => x.Status == GradeModificationStatus.TeacherSubmitted || (canFinalReview && x.Status == GradeModificationStatus.CollegeApproved))
-            .WhereApprovalBefore(x => x.SubmittedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
-            .Select(x => new ApprovalItem(x.Id, "GradeModification", "成绩修改", $"{x.GradeRecord!.Student!.Name} — 《{x.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name}》", $"{x.CurrentScore} → {x.RequestedScore}：{x.Reason}", x.SubmittedAt, x.GradeRecord.GradeSheet.TeachingTask.Course!.College!.Name, x.Status == GradeModificationStatus.TeacherSubmitted ? "college" : "final"))
-            .ToListAsync(ct));
-        AddCount("GradeModification", await Scoped<GradeModification>(x => x.Status == GradeModificationStatus.TeacherSubmitted || (canFinalReview && x.Status == GradeModificationStatus.CollegeApproved)).WhereApprovalBefore(x => x.SubmittedAt, cutoff).CountAsync(ct));
+            var canFinalReview = scope.Current.IsInRole(SystemRoles.SuperAdmin) || scope.Current.IsInRole(SystemRoles.AcademicAdmin);
+            items.AddRange(await Scoped<GradeModification>(x => x.Status == GradeModificationStatus.TeacherSubmitted || (canFinalReview && x.Status == GradeModificationStatus.CollegeApproved))
+                .WhereApprovalBefore(x => x.SubmittedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
+                .Select(x => new ApprovalItem(x.Id, "GradeModification", "成绩修改", $"{x.GradeRecord!.Student!.Name} — 《{x.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name}》", $"{x.CurrentScore} → {x.RequestedScore}：{x.Reason}", x.SubmittedAt, x.GradeRecord.GradeSheet.TeachingTask.Course!.College!.Name, x.Status == GradeModificationStatus.TeacherSubmitted ? "college" : "final"))
+                .ToListAsync(ct));
+            AddCount("GradeModification", await Scoped<GradeModification>(x => x.Status == GradeModificationStatus.TeacherSubmitted || (canFinalReview && x.Status == GradeModificationStatus.CollegeApproved)).WhereApprovalBefore(x => x.SubmittedAt, cutoff).CountAsync(ct));
 
-        items.AddRange(await substitutions
-            .WhereApprovalBefore(x => x.SubmittedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
-            .Select(x => new ApprovalItem(x.Id, "CourseSubstitution", "课程替代", $"{x.Student!.Name}：{x.SubstituteCourse!.Name} → {x.OriginalCourse!.Name}", x.Reason, x.SubmittedAt, x.Student.AdministrativeClass!.Major!.College!.Name))
-            .ToListAsync(ct));
-        AddCount("CourseSubstitution", await substitutions.WhereApprovalBefore(x => x.SubmittedAt, cutoff).CountAsync(ct));
+            items.AddRange(await substitutions
+                .WhereApprovalBefore(x => x.SubmittedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
+                .Select(x => new ApprovalItem(x.Id, "CourseSubstitution", "课程替代", $"{x.Student!.Name}：{x.SubstituteCourse!.Name} → {x.OriginalCourse!.Name}", x.Reason, x.SubmittedAt, x.Student.AdministrativeClass!.Major!.College!.Name))
+                .ToListAsync(ct));
+            AddCount("CourseSubstitution", await substitutions.WhereApprovalBefore(x => x.SubmittedAt, cutoff).CountAsync(ct));
 
-        var canCollegeReview = scope.Current.IsInRole(SystemRoles.CollegeAdmin);
-        items.AddRange(await Scoped<StudentStatusChange>(x => (canCollegeReview && x.State == StudentStatusChangeState.CounselorApproved) || (canFinalReview && x.State == StudentStatusChangeState.CollegeApproved))
-            .WhereApprovalBefore(x => x.SubmittedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
-            .Select(x => new ApprovalItem(x.Id, "StudentStatusChange", "学籍异动", $"{x.Student!.Name} — {SSCLabel(x.Type)}", x.Reason, x.SubmittedAt, x.Student.AdministrativeClass!.Major!.College!.Name, x.State == StudentStatusChangeState.CounselorApproved ? "college" : "final"))
-            .ToListAsync(ct));
-        AddCount("StudentStatusChange", await Scoped<StudentStatusChange>(x => (canCollegeReview && x.State == StudentStatusChangeState.CounselorApproved) || (canFinalReview && x.State == StudentStatusChangeState.CollegeApproved)).WhereApprovalBefore(x => x.SubmittedAt, cutoff).CountAsync(ct));
+            var canCollegeReview = scope.Current.IsInRole(SystemRoles.CollegeAdmin);
+            items.AddRange(await Scoped<StudentStatusChange>(x => (canCollegeReview && x.State == StudentStatusChangeState.CounselorApproved) || (canFinalReview && x.State == StudentStatusChangeState.CollegeApproved))
+                .WhereApprovalBefore(x => x.SubmittedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
+                .Select(x => new ApprovalItem(x.Id, "StudentStatusChange", "学籍异动", $"{x.Student!.Name} — {SSCLabel(x.Type)}", x.Reason, x.SubmittedAt, x.Student.AdministrativeClass!.Major!.College!.Name, x.State == StudentStatusChangeState.CounselorApproved ? "college" : "final"))
+                .ToListAsync(ct));
+            AddCount("StudentStatusChange", await Scoped<StudentStatusChange>(x => (canCollegeReview && x.State == StudentStatusChangeState.CounselorApproved) || (canFinalReview && x.State == StudentStatusChangeState.CollegeApproved)).WhereApprovalBefore(x => x.SubmittedAt, cutoff).CountAsync(ct));
 
-        items.AddRange(await Scoped<CourseAdjustment>(x => x.Status == CourseAdjustmentStatus.Submitted)
-            .WhereApprovalBefore(x => x.SubmittedAt ?? x.CreatedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt ?? x.CreatedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
-            .Select(x => new ApprovalItem(x.Id, "CourseAdjustment", CALabel(x.Type), $"《{x.TeachingTask!.Course!.Name}》", x.Reason, x.SubmittedAt ?? x.CreatedAt, x.TeachingTask.Course.College!.Name))
-            .ToListAsync(ct));
-        AddCount("CourseAdjustment", await Scoped<CourseAdjustment>(x => x.Status == CourseAdjustmentStatus.Submitted).WhereApprovalBefore(x => x.SubmittedAt ?? x.CreatedAt, cutoff).CountAsync(ct));
+            items.AddRange(await Scoped<CourseAdjustment>(x => x.Status == CourseAdjustmentStatus.Submitted)
+                .WhereApprovalBefore(x => x.SubmittedAt ?? x.CreatedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt ?? x.CreatedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
+                .Select(x => new ApprovalItem(x.Id, "CourseAdjustment", CALabel(x.Type), $"《{x.TeachingTask!.Course!.Name}》", x.Reason, x.SubmittedAt ?? x.CreatedAt, x.TeachingTask.Course.College!.Name))
+                .ToListAsync(ct));
+            AddCount("CourseAdjustment", await Scoped<CourseAdjustment>(x => x.Status == CourseAdjustmentStatus.Submitted).WhereApprovalBefore(x => x.SubmittedAt ?? x.CreatedAt, cutoff).CountAsync(ct));
 
-        items.AddRange(await Scoped<GradeSheet>(x => x.Status == GradeSheetStatus.Submitted)
-            .WhereApprovalBefore(x => x.SubmittedAt ?? x.CreatedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt ?? x.CreatedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
-            .Select(x => new ApprovalItem(x.Id, "GradeSheet", "成绩审核", $"《{x.TeachingTask!.Course!.Name}》— {x.Records.Count}人", "教师已提交成绩", x.SubmittedAt ?? x.CreatedAt, x.TeachingTask.Course.College!.Name))
-            .ToListAsync(ct));
-        AddCount("GradeSheet", await Scoped<GradeSheet>(x => x.Status == GradeSheetStatus.Submitted).WhereApprovalBefore(x => x.SubmittedAt ?? x.CreatedAt, cutoff).CountAsync(ct));
+            items.AddRange(await Scoped<GradeSheet>(x => x.Status == GradeSheetStatus.Submitted)
+                .WhereApprovalBefore(x => x.SubmittedAt ?? x.CreatedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt ?? x.CreatedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
+                .Select(x => new ApprovalItem(x.Id, "GradeSheet", "成绩审核", $"《{x.TeachingTask!.Course!.Name}》— {x.Records.Count}人", "教师已提交成绩", x.SubmittedAt ?? x.CreatedAt, x.TeachingTask.Course.College!.Name))
+                .ToListAsync(ct));
+            AddCount("GradeSheet", await Scoped<GradeSheet>(x => x.Status == GradeSheetStatus.Submitted).WhereApprovalBefore(x => x.SubmittedAt ?? x.CreatedAt, cutoff).CountAsync(ct));
 
-        var attendance = db.AttendanceRecords.AsNoTracking().Where(x => x.AppealStatus == AttendanceAppealStatus.Pending && x.AttendanceSheet!.TeachingTask!.Status == TeachingTaskStatus.Published);
-        if (!canFinalReview)
-            attendance = attendance.Where(x => x.AttendanceSheet!.TeachingTask!.Teachers.Any(t => t.Teacher!.UserId == current.UserId));
-        items.AddRange(await attendance
-            .WhereApprovalBefore(x => x.AppealSubmittedAt ?? x.AttendanceSheet!.CreatedAt, cutoff).OrderByApprovalTime(x => x.AppealSubmittedAt ?? x.AttendanceSheet!.CreatedAt, oldestFirst).ThenBy(x => x.StudentId).ThenBy(x => x.AttendanceSheetId).Take(take)
-            .Select(x => new ApprovalItem(x.StudentId, "AttendanceAppeal", "考勤申诉", $"{x.Student!.Name} — 《{x.AttendanceSheet!.TeachingTask!.Course!.Name}》", x.AppealReason ?? "", x.AppealSubmittedAt ?? x.AttendanceSheet.CreatedAt, x.Student.AdministrativeClass!.Major!.College!.Name, null, x.AttendanceSheetId))
-            .ToListAsync(ct));
-        AddCount("AttendanceAppeal", await attendance.WhereApprovalBefore(x => x.AppealSubmittedAt ?? x.AttendanceSheet!.CreatedAt, cutoff).CountAsync(ct));
+            var attendance = db.AttendanceRecords.AsNoTracking().Where(x => x.AppealStatus == AttendanceAppealStatus.Pending && x.AttendanceSheet!.TeachingTask!.Status == TeachingTaskStatus.Published);
+            if (!canFinalReview)
+                attendance = attendance.Where(x => x.AttendanceSheet!.TeachingTask!.Teachers.Any(t => t.Teacher!.UserId == current.UserId));
+            items.AddRange(await attendance
+                .WhereApprovalBefore(x => x.AppealSubmittedAt ?? x.AttendanceSheet!.CreatedAt, cutoff).OrderByApprovalTime(x => x.AppealSubmittedAt ?? x.AttendanceSheet!.CreatedAt, oldestFirst).ThenBy(x => x.StudentId).ThenBy(x => x.AttendanceSheetId).Take(take)
+                .Select(x => new ApprovalItem(x.StudentId, "AttendanceAppeal", "考勤申诉", $"{x.Student!.Name} — 《{x.AttendanceSheet!.TeachingTask!.Course!.Name}》", x.AppealReason ?? "", x.AppealSubmittedAt ?? x.AttendanceSheet.CreatedAt, x.Student.AdministrativeClass!.Major!.College!.Name, null, x.AttendanceSheetId))
+                .ToListAsync(ct));
+            AddCount("AttendanceAppeal", await attendance.WhereApprovalBefore(x => x.AppealSubmittedAt ?? x.AttendanceSheet!.CreatedAt, cutoff).CountAsync(ct));
 
-        var applications = db.TeacherCourseApplications.AsNoTracking()
-            .Where(x => x.Status == TeacherCourseApplicationStatus.Pending);
-        if (scope.Current.RestrictedCollegeId is { } teacherCollegeId)
-            applications = applications.Where(x => x.Teacher!.CollegeId == teacherCollegeId);
-        items.AddRange(await applications.WhereApprovalBefore(x => x.SubmittedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
-            .Select(x => new ApprovalItem(x.Id, "TeacherCourseApplication", "课程申报",
-                $"{x.Teacher!.Name} — 《{x.Course!.Name}》", x.Statement ?? "",
-                x.SubmittedAt, x.Teacher.College!.Name)).ToListAsync(ct));
-        AddCount("TeacherCourseApplication", await applications.WhereApprovalBefore(x => x.SubmittedAt, cutoff).CountAsync(ct));
+            var applications = db.TeacherCourseApplications.AsNoTracking()
+                .Where(x => x.Status == TeacherCourseApplicationStatus.Pending);
+            if (scope.Current.RestrictedCollegeId is { } teacherCollegeId)
+                applications = applications.Where(x => x.Teacher!.CollegeId == teacherCollegeId);
+            items.AddRange(await applications.WhereApprovalBefore(x => x.SubmittedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
+                .Select(x => new ApprovalItem(x.Id, "TeacherCourseApplication", "课程申报",
+                    $"{x.Teacher!.Name} — 《{x.Course!.Name}》", x.Statement ?? "",
+                    x.SubmittedAt, x.Teacher.College!.Name)).ToListAsync(ct));
+            AddCount("TeacherCourseApplication", await applications.WhereApprovalBefore(x => x.SubmittedAt, cutoff).CountAsync(ct));
 
-        // This workflow is restricted to the applicant's college even for users
-        // who also hold a system-wide role.
-        if (scope.Current.IsInRole(SystemRoles.CollegeAdmin) && scope.Current.CollegeId is { } collegeId)
-        {
-            var reservations = db.ClassroomReservations.AsNoTracking().Where(x =>
-                x.Status == ClassroomReservationStatus.Submitted && x.ApplicantCollegeId == collegeId);
-            items.AddRange(await reservations.WhereApprovalBefore(x => x.CreatedAt, cutoff).OrderByApprovalTime(x => x.CreatedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
-                .Select(x => new ApprovalItem(x.Id, "ClassroomReservation", "教室借用",
-                    $"{x.ApplicantName} — {x.Classroom!.Name}", x.Purpose,
-                    x.CreatedAt, x.ApplicantCollege!.Name)).ToListAsync(ct));
-            AddCount("ClassroomReservation", await reservations.WhereApprovalBefore(x => x.CreatedAt, cutoff).CountAsync(ct));
-        }
+            // This workflow is restricted to the applicant's college even for users
+            // who also hold a system-wide role.
+            if (scope.Current.IsInRole(SystemRoles.CollegeAdmin) && scope.Current.CollegeId is { } collegeId)
+            {
+                var reservations = db.ClassroomReservations.AsNoTracking().Where(x =>
+                    x.Status == ClassroomReservationStatus.Submitted && x.ApplicantCollegeId == collegeId);
+                items.AddRange(await reservations.WhereApprovalBefore(x => x.CreatedAt, cutoff).OrderByApprovalTime(x => x.CreatedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
+                    .Select(x => new ApprovalItem(x.Id, "ClassroomReservation", "教室借用",
+                        $"{x.ApplicantName} — {x.Classroom!.Name}", x.Purpose,
+                        x.CreatedAt, x.ApplicantCollege!.Name)).ToListAsync(ct));
+                AddCount("ClassroomReservation", await reservations.WhereApprovalBefore(x => x.CreatedAt, cutoff).CountAsync(ct));
+            }
 
-        var gradeBatches = Scoped<GradeSubmissionBatch>(x => x.Status == GradeSheetStatus.Submitted);
-        items.AddRange(await gradeBatches.WhereApprovalBefore(x => x.SubmittedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
-            .Select(x => new ApprovalItem(x.Id, "GradeSubmissionBatch", "部分成绩审核",
-                $"《{x.GradeSheet!.TeachingTask!.Course!.Name}》", "部分学生成绩待审核",
-                x.SubmittedAt, x.GradeSheet.TeachingTask.Course.College!.Name)).ToListAsync(ct));
-        AddCount("GradeSubmissionBatch", await gradeBatches.WhereApprovalBefore(x => x.SubmittedAt, cutoff).CountAsync(ct));
+            var gradeBatches = Scoped<GradeSubmissionBatch>(x => x.Status == GradeSheetStatus.Submitted);
+            items.AddRange(await gradeBatches.WhereApprovalBefore(x => x.SubmittedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
+                .Select(x => new ApprovalItem(x.Id, "GradeSubmissionBatch", "部分成绩审核",
+                    $"《{x.GradeSheet!.TeachingTask!.Course!.Name}》", "部分学生成绩待审核",
+                    x.SubmittedAt, x.GradeSheet.TeachingTask.Course.College!.Name)).ToListAsync(ct));
+            AddCount("GradeSubmissionBatch", await gradeBatches.WhereApprovalBefore(x => x.SubmittedAt, cutoff).CountAsync(ct));
 
-        var experimentGrades = Scoped<ExperimentGradeSheet>(x => x.Status == ExperimentGradeSheetStatus.Submitted && x.ExperimentProject!.TeachingTask!.Status == TeachingTaskStatus.Published);
-        items.AddRange(await experimentGrades.WhereApprovalBefore(x => x.SubmittedAt ?? x.CreatedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt ?? x.CreatedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
-            .Select(x => new ApprovalItem(x.Id, "ExperimentGradeSheet", "实验成绩审核",
-                x.ExperimentProject!.Name, "实验成绩待审核", x.SubmittedAt ?? x.CreatedAt,
-                x.ExperimentProject.TeachingTask!.Course!.College!.Name)).ToListAsync(ct));
-        AddCount("ExperimentGradeSheet", await experimentGrades.WhereApprovalBefore(x => x.SubmittedAt ?? x.CreatedAt, cutoff).CountAsync(ct));
+            var experimentGrades = Scoped<ExperimentGradeSheet>(x => x.Status == ExperimentGradeSheetStatus.Submitted && x.ExperimentProject!.TeachingTask!.Status == TeachingTaskStatus.Published);
+            items.AddRange(await experimentGrades.WhereApprovalBefore(x => x.SubmittedAt ?? x.CreatedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt ?? x.CreatedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
+                .Select(x => new ApprovalItem(x.Id, "ExperimentGradeSheet", "实验成绩审核",
+                    x.ExperimentProject!.Name, "实验成绩待审核", x.SubmittedAt ?? x.CreatedAt,
+                    x.ExperimentProject.TeachingTask!.Course!.College!.Name)).ToListAsync(ct));
+            AddCount("ExperimentGradeSheet", await experimentGrades.WhereApprovalBefore(x => x.SubmittedAt ?? x.CreatedAt, cutoff).CountAsync(ct));
 
-        var campusApplications = Scoped<CampusRegistrationApplication>(x => x.Status == CampusRegistrationApplicationStatus.PendingReview);
-        items.AddRange(await campusApplications.WhereApprovalBefore(x => x.CreatedAt, cutoff).OrderByApprovalTime(x => x.CreatedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
-            .Select(x => new ApprovalItem(x.Id, "CampusRegistration", "校园报名审核",
-                $"{x.Student!.Name} — {x.Project!.Name}", x.ApplicantNote ?? "", x.CreatedAt,
-                x.Project.College != null ? x.Project.College.Name : "全校")).ToListAsync(ct));
-        AddCount("CampusRegistration", await campusApplications.WhereApprovalBefore(x => x.CreatedAt, cutoff).CountAsync(ct));
+            var campusApplications = Scoped<CampusRegistrationApplication>(x => x.Status == CampusRegistrationApplicationStatus.PendingReview);
+            items.AddRange(await campusApplications.WhereApprovalBefore(x => x.CreatedAt, cutoff).OrderByApprovalTime(x => x.CreatedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
+                .Select(x => new ApprovalItem(x.Id, "CampusRegistration", "校园报名审核",
+                    $"{x.Student!.Name} — {x.Project!.Name}", x.ApplicantNote ?? "", x.CreatedAt,
+                    x.Project.College != null ? x.Project.College.Name : "全校")).ToListAsync(ct));
+            AddCount("CampusRegistration", await campusApplications.WhereApprovalBefore(x => x.CreatedAt, cutoff).CountAsync(ct));
 
-        {
-            var canDormFinal = canFinalReview || current.IsInRole(SystemRoles.DormitoryAdmin);
-            var dormApplications = Scoped<DormitoryApplication>(x => x.Status == DormitoryApplicationStatus.Submitted || (canDormFinal && x.Status == DormitoryApplicationStatus.CounselorApproved));
-            items.AddRange(await dormApplications.WhereApprovalBefore(x => x.SubmittedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
-                .Select(x => new ApprovalItem(x.Id, "DormitoryApplication", "住宿申请",
-                    x.Student!.Name, x.Reason, x.SubmittedAt,
-                    x.Student.AdministrativeClass!.Major!.College!.Name, x.Status == DormitoryApplicationStatus.Submitted ? "counselor" : "dormitory")).ToListAsync(ct));
-            AddCount("DormitoryApplication", await dormApplications.WhereApprovalBefore(x => x.SubmittedAt, cutoff).CountAsync(ct));
-        }
+            {
+                var canDormFinal = canFinalReview || current.IsInRole(SystemRoles.DormitoryAdmin);
+                var dormApplications = Scoped<DormitoryApplication>(x => x.Status == DormitoryApplicationStatus.Submitted || (canDormFinal && x.Status == DormitoryApplicationStatus.CounselorApproved));
+                items.AddRange(await dormApplications.WhereApprovalBefore(x => x.SubmittedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
+                    .Select(x => new ApprovalItem(x.Id, "DormitoryApplication", "住宿申请",
+                        x.Student!.Name, x.Reason, x.SubmittedAt,
+                        x.Student.AdministrativeClass!.Major!.College!.Name, x.Status == DormitoryApplicationStatus.Submitted ? "counselor" : "dormitory")).ToListAsync(ct));
+                AddCount("DormitoryApplication", await dormApplications.WhereApprovalBefore(x => x.SubmittedAt, cutoff).CountAsync(ct));
+            }
 
-        var declarations = Scoped<ComprehensiveAssessmentDeclaration>(x => x.Status == ComprehensiveAssessmentDeclarationStatus.CounselorApproved);
-        items.AddRange(await declarations.WhereApprovalBefore(x => x.SubmittedAt ?? x.CreatedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt ?? x.CreatedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
-            .Select(x => new ApprovalItem(x.Id, "AssessmentDeclaration", "综合测评材料复核",
-                $"{x.Student!.Name} — {x.Title}", x.Category, x.SubmittedAt ?? x.CreatedAt,
-                x.Student.AdministrativeClass!.Major!.College!.Name, "college")).ToListAsync(ct));
-        AddCount("AssessmentDeclaration", await declarations.WhereApprovalBefore(x => x.SubmittedAt ?? x.CreatedAt, cutoff).CountAsync(ct));
+            var declarations = Scoped<ComprehensiveAssessmentDeclaration>(x => x.Status == ComprehensiveAssessmentDeclarationStatus.CounselorApproved);
+            items.AddRange(await declarations.WhereApprovalBefore(x => x.SubmittedAt ?? x.CreatedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt ?? x.CreatedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
+                .Select(x => new ApprovalItem(x.Id, "AssessmentDeclaration", "综合测评材料复核",
+                    $"{x.Student!.Name} — {x.Title}", x.Category, x.SubmittedAt ?? x.CreatedAt,
+                    x.Student.AdministrativeClass!.Major!.College!.Name, "college")).ToListAsync(ct));
+            AddCount("AssessmentDeclaration", await declarations.WhereApprovalBefore(x => x.SubmittedAt ?? x.CreatedAt, cutoff).CountAsync(ct));
 
-        var assessmentAppeals = Scoped<ComprehensiveAssessmentAppeal>(x => x.Status == ComprehensiveAssessmentAppealStatus.Submitted);
-        items.AddRange(await assessmentAppeals.WhereApprovalBefore(x => x.CreatedAt, cutoff).OrderByApprovalTime(x => x.CreatedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
-            .Select(x => new ApprovalItem(x.Id, "AssessmentAppeal", "综合测评申诉",
-                x.Student!.Name, x.Reason, x.CreatedAt,
-                x.Student.AdministrativeClass!.Major!.College!.Name)).ToListAsync(ct));
-        AddCount("AssessmentAppeal", await assessmentAppeals.WhereApprovalBefore(x => x.CreatedAt, cutoff).CountAsync(ct));
+            var assessmentAppeals = Scoped<ComprehensiveAssessmentAppeal>(x => x.Status == ComprehensiveAssessmentAppealStatus.Submitted);
+            items.AddRange(await assessmentAppeals.WhereApprovalBefore(x => x.CreatedAt, cutoff).OrderByApprovalTime(x => x.CreatedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
+                .Select(x => new ApprovalItem(x.Id, "AssessmentAppeal", "综合测评申诉",
+                    x.Student!.Name, x.Reason, x.CreatedAt,
+                    x.Student.AdministrativeClass!.Major!.College!.Name)).ToListAsync(ct));
+            AddCount("AssessmentAppeal", await assessmentAppeals.WhereApprovalBefore(x => x.CreatedAt, cutoff).CountAsync(ct));
         }
 
         if (current.IsInRole(SystemRoles.Counselor))
@@ -1372,7 +1398,18 @@ public sealed class ApprovalsController(
 
     private static string SSCLabel(StudentStatusChangeType t) => t switch { StudentStatusChangeType.Suspension => "休学", StudentStatusChangeType.Resumption => "复学", StudentStatusChangeType.Withdrawal => "退学", StudentStatusChangeType.Enlistment => "入伍保留学籍", StudentStatusChangeType.Demotion => "降级", StudentStatusChangeType.ClassTransfer => "转班", StudentStatusChangeType.MajorTransfer => "转专业", StudentStatusChangeType.DataCorrection => "档案纠错", _ => "异动" };
     private static string CALabel(CourseAdjustmentType t) => t switch { CourseAdjustmentType.Reschedule => "调课", CourseAdjustmentType.Cancel => "停课", CourseAdjustmentType.Makeup => "补课", CourseAdjustmentType.Substitute => "代课", _ => "调停课" };
-    private ActionResult ConflictProblem(string d) => Conflict(new ProblemDetails { Title = "无法完成", Detail = d, Status = 409 });
+    private ActionResult ConflictProblem(string d) => Conflict(new ProblemDetails
+    {
+        Title = SharedResourceText.Get(localizer, "Approvals.Errors.Title"),
+        Detail = LocalizeApprovalMessage(d),
+        Status = 409
+    });
+
+    private ActionResult ValidationProblem(string detail) =>
+        base.ValidationProblem(detail: LocalizeApprovalMessage(detail));
+
+    private string LocalizeApprovalMessage(string detail) =>
+        ApprovalsErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
 }
 
 public sealed record ApprovalItem(Guid Id, string Type, string Label, string Title, string Desc, DateTime Time, string College, string? Stage = null, Guid? SecondaryId = null);

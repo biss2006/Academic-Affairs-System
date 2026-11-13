@@ -571,4 +571,73 @@
   <data name="ClassroomReservations.Review.ApplicantCountExceedsCapacity" xml:space="preserve"><value>The number of applicants exceeds the current room capacity, so the reservation cannot be approved.</value></data>
   <data name="ClassroomReservations.Date.CannotBeInPast" xml:space="preserve"><value>The reservation date cannot be in the past.</value></data>
   <data name="ClassroomReservations.Date.OutsideTerm" xml:space="preserve"><value>The reservation date is outside the selected term.</value></data>
+  <data name="页码必须大于 0，且每页条数应在 1 至 100 之间。" xml:space="preserve"><value>Page must be greater than 0 and page size must be between 1 and 100.</value></data>
+  <data name="当前账号未关联学生档案。" xml:space="preserve"><value>The current account is not linked to a student record.</value></data>
+  <data name="请输入至少两个字符的学号或姓名。" xml:space="preserve"><value>Enter at least two characters of a student number or name.</value></data>
+  <data name="请填写不晚于今天的有效退役日期，备注不超过 500 字。" xml:space="preserve"><value>Enter a valid discharge date no later than today. Notes must be 500 characters or fewer.</value></data>
+  <data name="仅保留学籍期间可以登记退役信息。" xml:space="preserve"><value>Discharge information can only be recorded while student status is retained.</value></data>
+  <data name="缺少已批准的入伍日期，需先核实历史学籍记录。" xml:space="preserve"><value>There is no approved enlistment date. Verify the student history first.</value></data>
+  <data name="退役日期不能早于入伍日期。" xml:space="preserve"><value>The discharge date cannot be earlier than the enlistment date.</value></data>
+  <data name="该申请缺少受影响学期，请重新提交申请。" xml:space="preserve"><value>This application has no affected term. Submit it again.</value></data>
+  <data name="请填写 10 至 500 字的取消原因。" xml:space="preserve"><value>Enter a cancellation reason between 10 and 500 characters.</value></data>
+  <data name="只有已生效且具有起始学期的异动可以处理预约。" xml:space="preserve"><value>Bookings can only be processed for an effective status change with a start term.</value></data>
+  <data name="预约已取消、已过期或不属于本次异动范围。" xml:space="preserve"><value>The booking is cancelled, expired or outside the scope of this status change.</value></data>
+  <data name="该预约已由本次异动处理过，不能重复取消。" xml:space="preserve"><value>This booking was already processed for this status change.</value></data>
+  <data name="学生档案已归档，不能发起新的学籍异动。" xml:space="preserve"><value>An archived student record cannot start a new status change.</value></data>
+  <data name="当前学籍状态不能申请该类异动。" xml:space="preserve"><value>This type of status change is not available for the current student status.</value></data>
+  <data name="入伍保留学籍须填写不晚于今天的入伍日期。" xml:space="preserve"><value>Enter an enlistment date no later than today to retain student status.</value></data>
+  <data name="在校生入伍日期不能早于入学日期；新生保留入学资格需另行办理。" xml:space="preserve"><value>For an enrolled student, the enlistment date cannot be earlier than the enrollment date. New students must apply separately to retain admission eligibility.</value></data>
+  <data name="退役复学须填写不晚于今天且不早于入伍日期的退役日期。" xml:space="preserve"><value>Enter a discharge date no later than today and no earlier than the enlistment date.</value></data>
+  <data name="复学申请的退役日期与最新登记不一致，请先更正退役登记。" xml:space="preserve"><value>The discharge date in this resumption request differs from the latest record. Correct the discharge record first.</value></data>
+  <data name="申请必须选择有效的生效学期。" xml:space="preserve"><value>Select a valid effective term.</value></data>
+  <data name="异动当前在批准后立即生效，不能选择尚未开始的学期。" xml:space="preserve"><value>This change takes effect upon approval. Select a term that has already started.</value></data>
+  <data name="目标班级不符合异动类型要求。" xml:space="preserve"><value>The target class does not meet the requirements for this change type.</value></data>
+  <data name="降级目标班级须属于本专业的较低年级。" xml:space="preserve"><value>The demotion target must be a lower year in the same major.</value></data>
+  <data name="已有一项学籍异动正在审核中。" xml:space="preserve"><value>A student status change is already under review.</value></data>
+  <data name="请填写至少 10 个字的纠错原因，并选择有效的学籍状态。" xml:space="preserve"><value>Enter a correction reason of at least 10 characters and select a valid student status.</value></data>
+  <data name="学生档案已归档，不能直接纠错。" xml:space="preserve"><value>An archived student record cannot be corrected directly.</value></data>
+  <data name="学籍状态或班级已变化，请刷新后重新核对。" xml:space="preserve"><value>The student status or class has changed. Refresh and review it again.</value></data>
+  <data name="纠错前后的状态和班级没有变化。" xml:space="preserve"><value>The status and class are unchanged by this correction.</value></data>
+  <data name="目标班级不存在或不可用。" xml:space="preserve"><value>The target class does not exist or is unavailable.</value></data>
+  <data name="该学生或相关班级已有教学、考试或学籍异动记录，不能直接纠错；请按学籍异动流程处理并核对历史数据。" xml:space="preserve"><value>This student or class has teaching, exam or status change records, so it cannot be corrected directly. Use the status change process and verify the history.</value></data>
+  <data name="当前申请不在待转入学院审核阶段。" xml:space="preserve"><value>This application is not awaiting review by the receiving college.</value></data>
+  <data name="转入学院驳回时必须填写审核意见。" xml:space="preserve"><value>Enter a review comment when the receiving college rejects the application.</value></data>
+  <data name="申请状态已发生变化，请刷新后重试。" xml:space="preserve"><value>The application status has changed. Refresh and try again.</value></data>
+  <data name="当前角色或审核阶段不允许执行该操作。" xml:space="preserve"><value>Your role or the current review stage does not allow this action.</value></data>
+  <data name="学生学籍状态已发生变化，请重新核对申请。" xml:space="preserve"><value>The student status has changed. Review the application again.</value></data>
+  <data name="学生班级已发生变化，请重新核对申请。" xml:space="preserve"><value>The student class has changed. Review the application again.</value></data>
+  <data name="退役日期登记已变化，请驳回申请并重新提交。" xml:space="preserve"><value>The discharge record has changed. Reject the application and submit it again.</value></data>
+  <data name="复学目标班级已不可用或不属于原专业。" xml:space="preserve"><value>The resumption target class is unavailable or is not in the original major.</value></data>
+  <data name="复学申请缺少生效学期，请驳回后重新提交。" xml:space="preserve"><value>The resumption application has no effective term. Reject it and submit again.</value></data>
+  <data name="复学批准后立即生效，不能选择尚未开始的学期。" xml:space="preserve"><value>Resumption takes effect upon approval. Select a term that has already started.</value></data>
+  <data name="缺少带起始学期的休学或入伍记录，无法安全调整复学班级，请先核实历史学籍。" xml:space="preserve"><value>A suspension or enlistment record with a start term is missing. Verify the student history before changing the resumption class.</value></data>
+  <data name="复学生效学期不能早于休学或入伍起始学期。" xml:space="preserve"><value>The resumption term cannot be earlier than the suspension or enlistment start term.</value></data>
+  <data name="目标班级已不可用或不符合异动要求。" xml:space="preserve"><value>The target class is unavailable or does not meet the change requirements.</value></data>
+  <data name="跨学院转专业须先经当前转入学院审核同意。" xml:space="preserve"><value>An inter-college major transfer requires approval from the receiving college first.</value></data>
+  <data name="该申请缺少受影响学期，请驳回后重新提交。" xml:space="preserve"><value>This application has no affected term. Reject it and submit it again.</value></data>
+  <data name="异动批准后立即生效，不能选择尚未开始的学期。" xml:space="preserve"><value>The change takes effect upon approval. Select a term that has already started.</value></data>
+  <data name="存在未发布或异常考核成绩，请先处理成绩后再批准。请查看课程影响预览。" xml:space="preserve"><value>Some grades are unpublished or abnormal. Review the course impact and resolve them before approval.</value></data>
+  <data name="存在未提交的成绩，请先核对课程影响并确认归档原成绩。" xml:space="preserve"><value>Some grades have not been submitted. Review the course impact and confirm the original grades should be archived.</value></data>
+  <data name="只有尚未进入审核的申请可以撤回。" xml:space="preserve"><value>Only applications that have not entered review can be withdrawn.</value></data>
+  <data name="无法完成学籍异动操作" xml:space="preserve"><value>Student status change could not be completed</value></data>
+  <data name="审批类型或审核角色无效。" xml:space="preserve"><value>The approval type or reviewer role is invalid.</value></data>
+  <data name="page 必须大于 0，pageSize 必须在 1 到 100 之间，且分页窗口不能超过 100000 条。" xml:space="preserve"><value>Page must be greater than 0, pageSize must be between 1 and 100, and the pagination window cannot exceed 100,000 records.</value></data>
+  <data name="等待时长必须在 1 到 8760 小时之间。" xml:space="preserve"><value>The waiting threshold must be between 1 and 8,760 hours.</value></data>
+  <data name="该课程不在您当前或已发布课表的修读课程中，请刷新课程列表后重试。" xml:space="preserve"><value>This course is not in your current or published timetable. Refresh the course list and try again.</value></data>
+  <data name="该课程已有免修申请在审核中。" xml:space="preserve"><value>An exemption request for this course is already under review.</value></data>
+  <data name="申请已处理，不能重复审核。" xml:space="preserve"><value>This request has already been processed and cannot be reviewed again.</value></data>
+  <data name="该课程已有缓考申请在审核中。" xml:space="preserve"><value>A deferred exam request for this course is already under review.</value></data>
+  <data name="只能修改已发布的成绩。" xml:space="preserve"><value>Only published grades can be modified.</value></data>
+  <data name="百分制调整后成绩必须在 0 到 100 之间。" xml:space="preserve"><value>An adjusted percentage score must be between 0 and 100.</value></data>
+  <data name="调整等级制或通过/不通过制成绩时必须填写有效的最终评价。" xml:space="preserve"><value>Enter a valid final result when adjusting letter-grade or pass/fail grades.</value></data>
+  <data name="该成绩已有修改申请在审批中。" xml:space="preserve"><value>A modification request for this grade is already under review.</value></data>
+  <data name="状态不正确。" xml:space="preserve"><value>The current status is invalid for this action.</value></data>
+  <data name="需先通过学院审核。" xml:space="preserve"><value>College approval is required first.</value></data>
+  <data name="当前角色或阶段不能驳回该申请。" xml:space="preserve"><value>Your role or the current stage does not allow this request to be rejected.</value></data>
+  <data name="被替代课程和替代课程不能相同。" xml:space="preserve"><value>The original and substitute courses must be different.</value></data>
+  <data name="被替代课程必须是当前或已发布课表的修读课程，或已有未通过成绩的课程。" xml:space="preserve"><value>The original course must be in your current or published timetable, or have a failing grade.</value></data>
+  <data name="替代课程必须具有已发布且及格的成绩。" xml:space="preserve"><value>The substitute course must have a published passing grade.</value></data>
+  <data name="该课程组合未配置适用的等价课程规则，暂不能申请替代。" xml:space="preserve"><value>No applicable course equivalency rule is configured for this pair, so substitution cannot be requested.</value></data>
+  <data name="该课程已有替代申请在审核中。" xml:space="preserve"><value>A substitution request for this course is already under review.</value></data>
+  <data name="无法完成" xml:space="preserve"><value>The approval request could not be completed</value></data>
 </root>

@@ -5,9 +5,11 @@ using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Localization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 
 namespace Jiaowu.Api.Controllers;
 
@@ -16,8 +18,61 @@ namespace Jiaowu.Api.Controllers;
 [Route("api/student-status-changes")]
 public sealed class StudentStatusChangesController(
     AppDbContext db,
-    ICurrentUserDataScope currentUserDataScope) : ControllerBase
+    ICurrentUserDataScope currentUserDataScope,
+    IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
+    private static readonly IReadOnlyDictionary<string, string> StudentStatusChangesErrorKeys = new Dictionary<string, string>
+    {
+        ["页码必须大于 0，且每页条数应在 1 至 100 之间。"] = "StudentStatusChanges.Page.Range",
+        ["当前账号未关联学生档案。"] = "StudentStatusChanges.StudentProfile.NotLinked",
+        ["请输入至少两个字符的学号或姓名。"] = "StudentStatusChanges.Search.MinimumLength",
+        ["请填写不晚于今天的有效退役日期，备注不超过 500 字。"] = "StudentStatusChanges.Discharge.InvalidDate",
+        ["仅保留学籍期间可以登记退役信息。"] = "StudentStatusChanges.Discharge.RetainedStatusRequired",
+        ["缺少已批准的入伍日期，需先核实历史学籍记录。"] = "StudentStatusChanges.Discharge.EnlistmentDateMissing",
+        ["退役日期不能早于入伍日期。"] = "StudentStatusChanges.Discharge.DateBeforeEnlistment",
+        ["该申请缺少受影响学期，请重新提交申请。"] = "StudentStatusChanges.Application.TermMissing",
+        ["请填写 10 至 500 字的取消原因。"] = "StudentStatusChanges.Application.CancelReasonLength",
+        ["只有已生效且具有起始学期的异动可以处理预约。"] = "StudentStatusChanges.Booking.ChangeNotEffective",
+        ["预约已取消、已过期或不属于本次异动范围。"] = "StudentStatusChanges.Booking.Unavailable",
+        ["该预约已由本次异动处理过，不能重复取消。"] = "StudentStatusChanges.Booking.AlreadyProcessed",
+        ["学生档案已归档，不能发起新的学籍异动。"] = "StudentStatusChanges.Student.Archived",
+        ["当前学籍状态不能申请该类异动。"] = "StudentStatusChanges.Application.InvalidForCurrentStatus",
+        ["入伍保留学籍须填写不晚于今天的入伍日期。"] = "StudentStatusChanges.Enlistment.DateRequired",
+        ["在校生入伍日期不能早于入学日期；新生保留入学资格需另行办理。"] = "StudentStatusChanges.Enlistment.DateBeforeEnrollment",
+        ["退役复学须填写不晚于今天且不早于入伍日期的退役日期。"] = "StudentStatusChanges.Resumption.DischargeDateRequired",
+        ["复学申请的退役日期与最新登记不一致，请先更正退役登记。"] = "StudentStatusChanges.Resumption.DischargeDateMismatch",
+        ["申请必须选择有效的生效学期。"] = "StudentStatusChanges.Application.EffectiveTermRequired",
+        ["异动当前在批准后立即生效，不能选择尚未开始的学期。"] = "StudentStatusChanges.Application.FutureTermNotAllowed",
+        ["目标班级不符合异动类型要求。"] = "StudentStatusChanges.Application.TargetClassInvalid",
+        ["降级目标班级须属于本专业的较低年级。"] = "StudentStatusChanges.Application.DemotionTargetGrade",
+        ["已有一项学籍异动正在审核中。"] = "StudentStatusChanges.Application.AlreadyPending",
+        ["请填写至少 10 个字的纠错原因，并选择有效的学籍状态。"] = "StudentStatusChanges.Correction.ReasonAndStatusRequired",
+        ["学生档案已归档，不能直接纠错。"] = "StudentStatusChanges.Correction.ArchivedStudent",
+        ["学籍状态或班级已变化，请刷新后重新核对。"] = "StudentStatusChanges.Correction.RecordChanged",
+        ["纠错前后的状态和班级没有变化。"] = "StudentStatusChanges.Correction.NoChanges",
+        ["目标班级不存在或不可用。"] = "StudentStatusChanges.Correction.TargetClassUnavailable",
+        ["该学生或相关班级已有教学、考试或学籍异动记录，不能直接纠错；请按学籍异动流程处理并核对历史数据。"] = "StudentStatusChanges.Correction.HasRelatedRecords",
+        ["当前申请不在待转入学院审核阶段。"] = "StudentStatusChanges.Review.NotAtReceivingCollege",
+        ["转入学院驳回时必须填写审核意见。"] = "StudentStatusChanges.Review.ReceivingCollegeCommentRequired",
+        ["申请状态已发生变化，请刷新后重试。"] = "StudentStatusChanges.Application.StateChanged",
+        ["当前角色或审核阶段不允许执行该操作。"] = "StudentStatusChanges.Review.ActionNotAllowed",
+        ["学生学籍状态已发生变化，请重新核对申请。"] = "StudentStatusChanges.Review.StudentStatusChanged",
+        ["学生班级已发生变化，请重新核对申请。"] = "StudentStatusChanges.Review.StudentClassChanged",
+        ["退役日期登记已变化，请驳回申请并重新提交。"] = "StudentStatusChanges.Review.DischargeRecordChanged",
+        ["复学目标班级已不可用或不属于原专业。"] = "StudentStatusChanges.Resumption.TargetClassUnavailable",
+        ["复学申请缺少生效学期，请驳回后重新提交。"] = "StudentStatusChanges.Resumption.EffectiveTermMissing",
+        ["复学批准后立即生效，不能选择尚未开始的学期。"] = "StudentStatusChanges.Resumption.FutureTermNotAllowed",
+        ["缺少带起始学期的休学或入伍记录，无法安全调整复学班级，请先核实历史学籍。"] = "StudentStatusChanges.Resumption.HistoryMissing",
+        ["复学生效学期不能早于休学或入伍起始学期。"] = "StudentStatusChanges.Resumption.TermBeforeSuspension",
+        ["目标班级已不可用或不符合异动要求。"] = "StudentStatusChanges.Review.TargetClassUnavailable",
+        ["跨学院转专业须先经当前转入学院审核同意。"] = "StudentStatusChanges.Review.ReceivingCollegeApprovalRequired",
+        ["该申请缺少受影响学期，请驳回后重新提交。"] = "StudentStatusChanges.Review.TermMissing",
+        ["异动批准后立即生效，不能选择尚未开始的学期。"] = "StudentStatusChanges.Review.FutureTermNotAllowed",
+        ["存在未发布或异常考核成绩，请先处理成绩后再批准。请查看课程影响预览。"] = "StudentStatusChanges.Review.UnpublishedGrades",
+        ["存在未提交的成绩，请先核对课程影响并确认归档原成绩。"] = "StudentStatusChanges.Review.UnsubmittedGrades",
+        ["只有尚未进入审核的申请可以撤回。"] = "StudentStatusChanges.Application.WithdrawBeforeReviewOnly",
+    };
+
     [HttpGet]
     public async Task<ActionResult<StudentStatusChangePage>> Get(
         int page = 1,
@@ -131,7 +186,9 @@ public sealed class StudentStatusChangesController(
             .Take(100)
             .Select(report => new
             {
-                report.StudentId, report.DischargeDate, report.ReportedAt,
+                report.StudentId,
+                report.DischargeDate,
+                report.ReportedAt,
                 StudentNumber = db.Students.Where(student => student.Id == report.StudentId).Select(student => student.StudentNumber).FirstOrDefault(),
                 StudentName = db.Students.Where(student => student.Id == report.StudentId).Select(student => student.Name).FirstOrDefault(),
                 ClassName = db.Students.Where(student => student.Id == report.StudentId).Select(student => student.AdministrativeClass!.Name).FirstOrDefault()
@@ -139,8 +196,13 @@ public sealed class StudentStatusChangesController(
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         return Ok(reports.Select(report => new
         {
-            report.StudentId, report.StudentNumber, report.StudentName, report.ClassName, report.DischargeDate,
-            report.ReportedAt, RetainedUntil = report.DischargeDate.AddYears(2),
+            report.StudentId,
+            report.StudentNumber,
+            report.StudentName,
+            report.ClassName,
+            report.DischargeDate,
+            report.ReportedAt,
+            RetainedUntil = report.DischargeDate.AddYears(2),
             DaysRemaining = report.DischargeDate.AddYears(2).DayNumber - today.DayNumber
         }));
     }
@@ -189,12 +251,21 @@ public sealed class StudentStatusChangesController(
             .OrderByDescending(x => x.ReportedAt).ThenByDescending(x => x.Id)
             .Select(x => new { x.DischargeDate, x.ReportedAt }).FirstOrDefaultAsync(token);
         var retainedUntil = report?.DischargeDate.AddYears(2);
-        return new { student.Status, Types = types, HasPending = hasPending,
-            CurrentClassId = student.AdministrativeClassId, MajorId = student.AdministrativeClass!.MajorId,
-            CurrentGrade = student.AdministrativeClass.Grade, CollegeId = student.AdministrativeClass.Major!.CollegeId,
-            RequiresDischargeDate = enlistment is not null, DischargeDate = report?.DischargeDate,
-            DischargeReportedAt = report?.ReportedAt, RetainedUntil = retainedUntil,
-            RetentionDaysRemaining = retainedUntil?.DayNumber - DateOnly.FromDateTime(DateTime.UtcNow).DayNumber };
+        return new
+        {
+            student.Status,
+            Types = types,
+            HasPending = hasPending,
+            CurrentClassId = student.AdministrativeClassId,
+            MajorId = student.AdministrativeClass!.MajorId,
+            CurrentGrade = student.AdministrativeClass.Grade,
+            CollegeId = student.AdministrativeClass.Major!.CollegeId,
+            RequiresDischargeDate = enlistment is not null,
+            DischargeDate = report?.DischargeDate,
+            DischargeReportedAt = report?.ReportedAt,
+            RetainedUntil = retainedUntil,
+            RetentionDaysRemaining = retainedUntil?.DayNumber - DateOnly.FromDateTime(DateTime.UtcNow).DayNumber
+        };
     }
 
     [HttpGet("discharge-reports")]
@@ -217,9 +288,16 @@ public sealed class StudentStatusChangesController(
     private async Task<object> LoadDischargeReportsAsync(Guid studentId, CancellationToken token) =>
         await db.StudentMilitaryDischargeReports.AsNoTracking().Where(x => x.StudentId == studentId)
             .OrderByDescending(x => x.ReportedAt).ThenByDescending(x => x.Id)
-            .Select(x => new { x.Id, x.DischargeDate, x.ReportedAt, x.ReportedByUserId, x.Notes,
+            .Select(x => new
+            {
+                x.Id,
+                x.DischargeDate,
+                x.ReportedAt,
+                x.ReportedByUserId,
+                x.Notes,
                 ReportedByName = db.Users.Where(u => u.Id == x.ReportedByUserId).Select(u => u.DisplayName).FirstOrDefault(),
-                ServiceStartDate = x.EnlistmentChange!.ServiceStartDate })
+                ServiceStartDate = x.EnlistmentChange!.ServiceStartDate
+            })
             .ToListAsync(token);
 
     [HttpPost("discharge-reports")]
@@ -254,9 +332,15 @@ public sealed class StudentStatusChangesController(
                 return ConflictProblem("缺少已批准的入伍日期，需先核实历史学籍记录。");
             if (request.DischargeDate < enlistment.ServiceStartDate)
                 return ValidationProblem("退役日期不能早于入伍日期。");
-            var report = new StudentMilitaryDischargeReport { StudentId = student.Id, EnlistmentChangeId = enlistment.Id,
-                DischargeDate = request.DischargeDate, ReportedByUserId = scope.UserId, ReportedAt = DateTime.UtcNow,
-                Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim() };
+            var report = new StudentMilitaryDischargeReport
+            {
+                StudentId = student.Id,
+                EnlistmentChangeId = enlistment.Id,
+                DischargeDate = request.DischargeDate,
+                ReportedByUserId = scope.UserId,
+                ReportedAt = DateTime.UtcNow,
+                Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim()
+            };
             db.StudentMilitaryDischargeReports.Add(report);
             await db.SaveChangesAsync(token);
             await transaction.CommitAsync(token);
@@ -285,12 +369,29 @@ public sealed class StudentStatusChangesController(
         var archives = await db.StudentStatusChangeGradeArchives.AsNoTracking()
             .Where(x => x.StudentStatusChangeId == id)
             .OrderBy(x => x.ArchivedAt)
-            .Select(x => new { x.Id, x.TeachingTaskId, x.GradeSheetId, x.OriginalGradeRecordId,
+            .Select(x => new
+            {
+                x.Id,
+                x.TeachingTaskId,
+                x.GradeSheetId,
+                x.OriginalGradeRecordId,
                 TaskName = db.TeachingTasks.Where(task => task.Id == x.TeachingTaskId).Select(task => task.Name).FirstOrDefault(),
-                x.ArchivedByUserId, x.ArchivedAt, x.SnapshotJson })
+                x.ArchivedByUserId,
+                x.ArchivedAt,
+                x.SnapshotJson
+            })
             .ToListAsync(token);
-        return Ok(archives.Select(x => new { x.Id, x.TeachingTaskId, x.TaskName, x.GradeSheetId, x.OriginalGradeRecordId,
-            x.ArchivedByUserId, x.ArchivedAt, Snapshot = JsonSerializer.Deserialize<JsonElement>(x.SnapshotJson) }));
+        return Ok(archives.Select(x => new
+        {
+            x.Id,
+            x.TeachingTaskId,
+            x.TaskName,
+            x.GradeSheetId,
+            x.OriginalGradeRecordId,
+            x.ArchivedByUserId,
+            x.ArchivedAt,
+            Snapshot = JsonSerializer.Deserialize<JsonElement>(x.SnapshotJson)
+        }));
     }
 
     [HttpGet("{id:guid}/experiment-effects")]
@@ -300,13 +401,21 @@ public sealed class StudentStatusChangesController(
         return Ok(await db.StudentStatusChangeExperimentEffects.AsNoTracking()
             .Where(x => x.StudentStatusChangeId == id)
             .OrderBy(x => x.CancelledAt)
-            .Select(x => new { x.Id, x.ExperimentBookingId, x.ExperimentSessionId, x.CancelledAt, x.CancelledByUserId, x.Reason,
+            .Select(x => new
+            {
+                x.Id,
+                x.ExperimentBookingId,
+                x.ExperimentSessionId,
+                x.CancelledAt,
+                x.CancelledByUserId,
+                x.Reason,
                 SessionDate = db.ExperimentSessions.Where(session => session.Id == x.ExperimentSessionId)
                     .Select(session => (DateOnly?)session.SessionDate).FirstOrDefault(),
                 ProjectName = db.ExperimentSessions.Where(session => session.Id == x.ExperimentSessionId)
                     .Select(session => session.ExperimentProject!.Name).FirstOrDefault(),
                 TaskName = db.ExperimentSessions.Where(session => session.Id == x.ExperimentSessionId)
-                    .Select(session => session.ExperimentProject!.TeachingTask!.Name).FirstOrDefault() })
+                    .Select(session => session.ExperimentProject!.TeachingTask!.Name).FirstOrDefault()
+            })
             .ToListAsync(token));
     }
 
@@ -320,9 +429,13 @@ public sealed class StudentStatusChangesController(
         var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(8));
         return Ok(await FollowUpBookings(change, today).AsNoTracking().Select(x => new
         {
-            BookingId = x.Id, x.ExperimentSessionId, SessionDate = x.ExperimentSession!.SessionDate,
-            x.ExperimentSession.StartPeriod, x.ExperimentSession.PeriodCount,
-            ProjectName = x.ExperimentProject!.Name, TaskName = x.ExperimentProject.TeachingTask!.Name
+            BookingId = x.Id,
+            x.ExperimentSessionId,
+            SessionDate = x.ExperimentSession!.SessionDate,
+            x.ExperimentSession.StartPeriod,
+            x.ExperimentSession.PeriodCount,
+            ProjectName = x.ExperimentProject!.Name,
+            TaskName = x.ExperimentProject.TeachingTask!.Name
         }).ToListAsync(token));
     }
 
@@ -356,8 +469,13 @@ public sealed class StudentStatusChangesController(
                 x.ExperimentSessionId == booking.ExperimentSessionId && x.Status == ExperimentBookingStatus.Booked && x.Id != booking.Id, token);
             db.StudentStatusChangeExperimentEffects.Add(new StudentStatusChangeExperimentEffect
             {
-                StudentStatusChangeId = id, ExperimentBookingId = booking.Id, ExperimentSessionId = booking.ExperimentSessionId,
-                StudentId = booking.StudentId, CancelledAt = now, CancelledByUserId = scope.UserId, Reason = request.Reason.Trim()
+                StudentStatusChangeId = id,
+                ExperimentBookingId = booking.Id,
+                ExperimentSessionId = booking.ExperimentSessionId,
+                StudentId = booking.StudentId,
+                CancelledAt = now,
+                CancelledByUserId = scope.UserId,
+                Reason = request.Reason.Trim()
             });
             await db.SaveChangesAsync(token);
             await transaction.CommitAsync(token);
@@ -485,9 +603,13 @@ public sealed class StudentStatusChangesController(
             return ConflictProblem("已有一项学籍异动正在审核中。");
         var change = new StudentStatusChange
         {
-            StudentId = student.Id, Type = request.Type, SubmittedByUserId = actorId,
-            OriginalStatus = student.Status, TargetStatus = target.Value,
-            Reason = request.Reason.Trim(), AffectedTermId = request.AffectedTermId,
+            StudentId = student.Id,
+            Type = request.Type,
+            SubmittedByUserId = actorId,
+            OriginalStatus = student.Status,
+            TargetStatus = target.Value,
+            Reason = request.Reason.Trim(),
+            AffectedTermId = request.AffectedTermId,
             OriginalClassId = student.AdministrativeClassId,
             TargetClassId = request.Type is StudentStatusChangeType.Resumption or StudentStatusChangeType.Demotion or StudentStatusChangeType.ClassTransfer or StudentStatusChangeType.MajorTransfer ? request.TargetClassId : null,
             ServiceStartDate = request.Type == StudentStatusChangeType.Enlistment ? request.ServiceStartDate : null,
@@ -546,16 +668,29 @@ public sealed class StudentStatusChangesController(
             var now = DateTime.UtcNow;
             var change = new StudentStatusChange
             {
-                StudentId = studentId, Type = StudentStatusChangeType.DataCorrection,
-                OriginalStatus = student.Status, TargetStatus = request.TargetStatus,
-                OriginalClassId = student.AdministrativeClassId, TargetClassId = request.TargetClassId,
-                Reason = request.Reason.Trim(), SubmittedByUserId = scope.UserId,
-                State = StudentStatusChangeState.Approved, SubmittedAt = now, ReviewedAt = now, ApprovedAt = now
+                StudentId = studentId,
+                Type = StudentStatusChangeType.DataCorrection,
+                OriginalStatus = student.Status,
+                TargetStatus = request.TargetStatus,
+                OriginalClassId = student.AdministrativeClassId,
+                TargetClassId = request.TargetClassId,
+                Reason = request.Reason.Trim(),
+                SubmittedByUserId = scope.UserId,
+                State = StudentStatusChangeState.Approved,
+                SubmittedAt = now,
+                ReviewedAt = now,
+                ApprovedAt = now
             };
             db.StudentStatusChanges.Add(change);
-            db.StudentStatusChangeEvents.Add(new StudentStatusChangeEvent { StudentStatusChangeId = change.Id,
-                FromState = StudentStatusChangeState.Submitted, ToState = StudentStatusChangeState.Approved,
-                ActorUserId = scope.UserId, OccurredAt = now, Comment = change.Reason });
+            db.StudentStatusChangeEvents.Add(new StudentStatusChangeEvent
+            {
+                StudentStatusChangeId = change.Id,
+                FromState = StudentStatusChangeState.Submitted,
+                ToState = StudentStatusChangeState.Approved,
+                ActorUserId = scope.UserId,
+                OccurredAt = now,
+                Comment = change.Reason
+            });
             student.Status = request.TargetStatus;
             student.AdministrativeClassId = request.TargetClassId;
             await db.SaveChangesAsync(token);
@@ -610,9 +745,15 @@ public sealed class StudentStatusChangesController(
                 change.State = StudentStatusChangeState.Rejected;
                 change.ReviewedAt = now;
                 change.ReviewComment = change.ReceivingCollegeReviewComment;
-                db.StudentStatusChangeEvents.Add(new StudentStatusChangeEvent { StudentStatusChangeId = change.Id,
-                    FromState = StudentStatusChangeState.CollegeApproved, ToState = StudentStatusChangeState.Rejected,
-                    ActorUserId = scope.UserId, OccurredAt = now, Comment = change.ReceivingCollegeReviewComment });
+                db.StudentStatusChangeEvents.Add(new StudentStatusChangeEvent
+                {
+                    StudentStatusChangeId = change.Id,
+                    FromState = StudentStatusChangeState.CollegeApproved,
+                    ToState = StudentStatusChangeState.Rejected,
+                    ActorUserId = scope.UserId,
+                    OccurredAt = now,
+                    Comment = change.ReceivingCollegeReviewComment
+                });
             }
             try { await db.SaveChangesAsync(token); }
             catch (DbUpdateConcurrencyException) { return ConflictProblem("申请状态已发生变化，请刷新后重试。"); }
@@ -707,7 +848,9 @@ public sealed class StudentStatusChangesController(
                     foreach (var taskId in missedTaskIds)
                         db.StudentStatusChangeCourseEffects.Add(new StudentStatusChangeCourseEffect
                         {
-                            StudentStatusChangeId = change.Id, StudentId = change.StudentId, TeachingTaskId = taskId
+                            StudentStatusChangeId = change.Id,
+                            StudentId = change.StudentId,
+                            TeachingTaskId = taskId
                         });
                 }
                 change.Student.AdministrativeClassId = targetClass.Id;
@@ -752,18 +895,40 @@ public sealed class StudentStatusChangesController(
                 {
                     var snapshot = new
                     {
-                        grade.RegularScore, grade.FinalScore, grade.TotalScore, grade.GradePoint,
-                        Result = grade.Result?.ToString(), grade.IsPassed, ExamStatus = grade.ExamStatus.ToString(), grade.Notes,
-                        Sheet = new { grade.GradeSheet!.RegularWeight, grade.GradeSheet.FinalWeight,
-                            EvaluationMethod = grade.GradeSheet.EvaluationMethod.ToString(), Status = grade.GradeSheet.Status.ToString() },
-                        Items = grade.ItemScores.Select(x => new { x.GradeItemId, Name = x.GradeItem!.Name, x.GradeItem.Weight,
-                            x.GradeItem.SortOrder, SourceType = x.GradeItem.SourceType.ToString(), x.Score }).ToArray()
+                        grade.RegularScore,
+                        grade.FinalScore,
+                        grade.TotalScore,
+                        grade.GradePoint,
+                        Result = grade.Result?.ToString(),
+                        grade.IsPassed,
+                        ExamStatus = grade.ExamStatus.ToString(),
+                        grade.Notes,
+                        Sheet = new
+                        {
+                            grade.GradeSheet!.RegularWeight,
+                            grade.GradeSheet.FinalWeight,
+                            EvaluationMethod = grade.GradeSheet.EvaluationMethod.ToString(),
+                            Status = grade.GradeSheet.Status.ToString()
+                        },
+                        Items = grade.ItemScores.Select(x => new
+                        {
+                            x.GradeItemId,
+                            Name = x.GradeItem!.Name,
+                            x.GradeItem.Weight,
+                            x.GradeItem.SortOrder,
+                            SourceType = x.GradeItem.SourceType.ToString(),
+                            x.Score
+                        }).ToArray()
                     };
                     db.StudentStatusChangeGradeArchives.Add(new StudentStatusChangeGradeArchive
                     {
-                        StudentStatusChangeId = change.Id, StudentId = change.StudentId,
-                        TeachingTaskId = grade.GradeSheet!.TeachingTaskId, GradeSheetId = grade.GradeSheetId,
-                        OriginalGradeRecordId = grade.Id, ArchivedByUserId = scope.UserId, ArchivedAt = reviewedAt,
+                        StudentStatusChangeId = change.Id,
+                        StudentId = change.StudentId,
+                        TeachingTaskId = grade.GradeSheet!.TeachingTaskId,
+                        GradeSheetId = grade.GradeSheetId,
+                        OriginalGradeRecordId = grade.Id,
+                        ArchivedByUserId = scope.UserId,
+                        ArchivedAt = reviewedAt,
                         SnapshotJson = JsonSerializer.Serialize(snapshot, new JsonSerializerOptions(JsonSerializerDefaults.Web))
                     });
                 }
@@ -774,7 +939,9 @@ public sealed class StudentStatusChangesController(
                 foreach (var taskId in excludedTaskIds.Except(existingEffects))
                     db.StudentStatusChangeCourseEffects.Add(new StudentStatusChangeCourseEffect
                     {
-                        StudentStatusChangeId = change.Id, StudentId = change.StudentId, TeachingTaskId = taskId
+                        StudentStatusChangeId = change.Id,
+                        StudentId = change.StudentId,
+                        TeachingTaskId = taskId
                     });
                 var enrollments = await db.CourseEnrollments.Where(x => x.StudentId == change.StudentId &&
                     (x.Status == CourseEnrollmentStatus.Enrolled || x.Status == CourseEnrollmentStatus.Waitlisted) &&
@@ -815,9 +982,13 @@ public sealed class StudentStatusChangesController(
                 {
                     db.StudentStatusChangeExperimentEffects.Add(new StudentStatusChangeExperimentEffect
                     {
-                        StudentStatusChangeId = change.Id, ExperimentBookingId = booking.Id,
-                        ExperimentSessionId = booking.ExperimentSessionId, StudentId = booking.StudentId, CancelledAt = reviewedAt,
-                        CancelledByUserId = scope.UserId, Reason = "学籍异动终审自动取消"
+                        StudentStatusChangeId = change.Id,
+                        ExperimentBookingId = booking.Id,
+                        ExperimentSessionId = booking.ExperimentSessionId,
+                        StudentId = booking.StudentId,
+                        CancelledAt = reviewedAt,
+                        CancelledByUserId = scope.UserId,
+                        Reason = "学籍异动终审自动取消"
                     });
                     booking.Status = ExperimentBookingStatus.Cancelled;
                     booking.CancelledAt = reviewedAt;
@@ -847,8 +1018,12 @@ public sealed class StudentStatusChangesController(
         change.ReviewedAt = reviewedAt;
         db.StudentStatusChangeEvents.Add(new StudentStatusChangeEvent
         {
-            StudentStatusChangeId = change.Id, FromState = fromState, ToState = change.State,
-            ActorUserId = scope.UserId, OccurredAt = reviewedAt, Comment = change.ReviewComment
+            StudentStatusChangeId = change.Id,
+            FromState = fromState,
+            ToState = change.State,
+            ActorUserId = scope.UserId,
+            OccurredAt = reviewedAt,
+            Comment = change.ReviewComment
         });
         try { await db.SaveChangesAsync(token); }
         catch (DbUpdateConcurrencyException) { return ConflictProblem("申请状态已发生变化，请刷新后重试。"); }
@@ -887,14 +1062,29 @@ public sealed class StudentStatusChangesController(
         var ids = tasks.Select(x => x.Id).ToArray();
         var grades = await db.GradeRecords.AsNoTracking()
             .Where(x => x.StudentId == studentId && ids.Contains(x.GradeSheet!.TeachingTaskId))
-            .Select(x => new { x.Id, x.GradeSheet!.TeachingTaskId, x.PublishedAt, SheetStatus = x.GradeSheet.Status,
-                x.GradeSheet.RegularWeight, x.GradeSheet.FinalWeight, x.GradeSheet.EvaluationMethod,
-                x.ExamStatus, x.RegularScore, x.FinalScore, x.TotalScore, x.GradePoint, x.IsPassed, x.Result, x.Notes,
+            .Select(x => new
+            {
+                x.Id,
+                x.GradeSheet!.TeachingTaskId,
+                x.PublishedAt,
+                SheetStatus = x.GradeSheet.Status,
+                x.GradeSheet.RegularWeight,
+                x.GradeSheet.FinalWeight,
+                x.GradeSheet.EvaluationMethod,
+                x.ExamStatus,
+                x.RegularScore,
+                x.FinalScore,
+                x.TotalScore,
+                x.GradePoint,
+                x.IsPassed,
+                x.Result,
+                x.Notes,
                 HasScores = x.ItemScores.Any(s => s.Score != null),
                 HasSubmissions = x.ScoreSubmissions.Any() || x.SubmissionBatches.Any(),
                 HasReferences = db.GradeModifications.Any(m => m.GradeRecordId == x.Id) ||
                     db.GradeAppeals.Any(a => a.GradeRecordId == x.Id) ||
-                    db.MakeupExamEnrollments.Any(e => e.SourceGradeRecordId == x.Id) })
+                    db.MakeupExamEnrollments.Any(e => e.SourceGradeRecordId == x.Id)
+            })
             .ToListAsync(token);
         var gradeIds = grades.Select(x => x.Id).ToArray();
         var itemScores = await db.GradeItemScores.AsNoTracking().Where(x => gradeIds.Contains(x.GradeRecordId))
@@ -948,8 +1138,11 @@ public sealed class StudentStatusChangesController(
         change.ReviewedAt = cancelledAt;
         db.StudentStatusChangeEvents.Add(new StudentStatusChangeEvent
         {
-            StudentStatusChangeId = change.Id, FromState = StudentStatusChangeState.Submitted,
-            ToState = StudentStatusChangeState.Cancelled, ActorUserId = userId, OccurredAt = cancelledAt
+            StudentStatusChangeId = change.Id,
+            FromState = StudentStatusChangeState.Submitted,
+            ToState = StudentStatusChangeState.Cancelled,
+            ActorUserId = userId,
+            OccurredAt = cancelledAt
         });
         try { await db.SaveChangesAsync(token); }
         catch (DbUpdateConcurrencyException) { return ConflictProblem("申请状态已发生变化，请刷新后重试。"); }
@@ -1019,9 +1212,17 @@ public sealed class StudentStatusChangesController(
 
     private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails
     {
-        Title = "无法完成学籍异动操作", Detail = detail,
+        Title = SharedResourceText.Get(localizer, "StudentStatusChanges.Errors.Title"),
+        Detail = LocalizeStudentStatusChangeMessage(detail),
         Status = StatusCodes.Status409Conflict
     });
+
+    private ActionResult ValidationProblem(string detail) =>
+        base.ValidationProblem(detail: LocalizeStudentStatusChangeMessage(detail));
+
+    private string LocalizeStudentStatusChangeMessage(string detail) =>
+        StudentStatusChangesErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
+
 }
 
 public sealed record StudentStatusChangePage(
