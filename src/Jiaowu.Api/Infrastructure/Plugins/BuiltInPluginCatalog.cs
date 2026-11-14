@@ -44,7 +44,7 @@ public sealed class BuiltInPluginCatalog
                 "/dormitory-buildings", "/dormitory-allocation", "/dormitory-applications", "/dormitory-hygiene-scores"
             ],
             [
-                "/api/campus-registrations", "/api/tuition",
+                "/api/campus-registrations", "/api/tuition", "/api/fee-catalog",
                 "/api/classroom-reservations", "/api/classroom-repairs", "/api/dormitory-hygiene", "/api/dormitory-services"
             ],
             ["campus-services.use", "campus-payments.manage"]),

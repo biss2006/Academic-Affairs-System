@@ -1064,6 +1064,13 @@ public sealed class DevelopmentSqliteMigrator(
             campusWalletAccountsExist ? [] : CampusWalletBalanceStatements, cancellationToken);
         var tuitionExists = await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'TuitionBills'").AnyAsync(value => value > 0, cancellationToken);
         await ApplyMigrationAsync(TuitionBillingMigration, tuitionExists ? [] : TuitionBillingStatements, cancellationToken);
+        await ApplyMigrationAsync("20261114_fee_catalog", [
+            """CREATE TABLE IF NOT EXISTS "FeeCatalogItems" ("Id" TEXT NOT NULL PRIMARY KEY, "Name" TEXT NOT NULL, "Description" TEXT NULL, "PresetAmountsJson" TEXT NOT NULL, "AllowCustomAmount" INTEGER NOT NULL, "IsEnabled" INTEGER NOT NULL, "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL);""",
+            """CREATE TABLE IF NOT EXISTS "FeeCatalogPayments" ("Id" TEXT NOT NULL PRIMARY KEY, "FeeCatalogItemId" TEXT NOT NULL, "StudentId" TEXT NOT NULL, "RequestId" TEXT NOT NULL, "ItemName" TEXT NOT NULL, "Amount" TEXT NOT NULL, "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL, FOREIGN KEY("FeeCatalogItemId") REFERENCES "FeeCatalogItems"("Id") ON DELETE RESTRICT, FOREIGN KEY("StudentId") REFERENCES "Students"("Id") ON DELETE RESTRICT);""",
+            """CREATE INDEX IF NOT EXISTS "IX_FeeCatalogPayments_FeeCatalogItemId" ON "FeeCatalogPayments" ("FeeCatalogItemId");""",
+            """CREATE INDEX IF NOT EXISTS "IX_FeeCatalogPayments_StudentId_CreatedAt" ON "FeeCatalogPayments" ("StudentId", "CreatedAt");""",
+            """CREATE UNIQUE INDEX IF NOT EXISTS "IX_FeeCatalogPayments_StudentId_RequestId" ON "FeeCatalogPayments" ("StudentId", "RequestId");"""
+        ], cancellationToken);
         var archiveStatements = new List<string>();
         foreach (var table in new[] { "Teachers", "Students", "Courses", "GradeSheets", "AcademicTerms" })
         {

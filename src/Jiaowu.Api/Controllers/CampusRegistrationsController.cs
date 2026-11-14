@@ -139,7 +139,8 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
             Type = CampusWalletTransactionType.AdministratorAdjustment, Reason = request.Reason.Trim(),
             OperatedByUserId = scope.Current.UserId
         });
-        await db.SaveChangesAsync(ct);
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException) { return Conflict(new { message = "余额已发生变化，请刷新后重试。" }); }
         return Ok(new { balance = wallet.Balance });
     }
 
@@ -261,7 +262,9 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
         var accounts = await db.CampusWalletAccounts.Where(x => inputs.Select(i => students[i.Number].Id).Contains(x.StudentId)).ToDictionaryAsync(x => x.StudentId, ct);
         foreach (var input in inputs) { var student = students[input.Number]; if (!accounts.TryGetValue(student.Id, out var account)) { account = new CampusWalletAccount { StudentId = student.Id }; db.CampusWalletAccounts.Add(account); accounts[student.Id] = account; } var balance = account.Balance + input.Amount; if (balance < 0) { errors.Add($"学号 {input.Number} 调整后余额不能小于零。"); continue; } account.Balance = balance; db.CampusWalletTransactions.Add(new CampusWalletTransaction { WalletAccount = account, Amount = input.Amount, BalanceAfter = balance, Type = CampusWalletTransactionType.AdministratorAdjustment, Reason = input.Reason, OperatedByUserId = scope.Current.UserId }); }
         if (errors.Count > 0) return BadRequest(new { message = string.Join("；", errors) });
-        await db.SaveChangesAsync(ct); return Ok(new { adjusted = inputs.Count });
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException) { return Conflict(new { message = "余额已发生变化，请重新导入。" }); }
+        return Ok(new { adjusted = inputs.Count });
     }
 
     [HttpPost("applications/{id:guid}/cancel")]

@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261114133055_AttendanceExamEligibility";
+    public override string LastMigrationId => "20261114134801_FeeCatalog";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1031,6 +1031,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("char(36)");
 
                 b.Property<decimal>("Balance")
+                    .IsConcurrencyToken()
                     .HasPrecision(10, 2)
                     .HasColumnType("decimal(10,2)");
 
@@ -4962,6 +4963,85 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("ExperimentSessionInstructors");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.FeeCatalogItem", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("char(36)");
+
+                b.Property<bool>("AllowCustomAmount")
+                    .HasColumnType("tinyint(1)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(500)
+                    .HasColumnType("varchar(500)");
+
+                b.Property<bool>("IsEnabled")
+                    .HasColumnType("tinyint(1)");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("varchar(100)");
+
+                b.Property<string>("PresetAmountsJson")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("varchar(2000)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.HasKey("Id");
+
+                b.ToTable("FeeCatalogItems");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.FeeCatalogPayment", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("char(36)");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(10, 2)
+                    .HasColumnType("decimal(10,2)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<Guid>("FeeCatalogItemId")
+                    .HasColumnType("char(36)");
+
+                b.Property<string>("ItemName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("varchar(100)");
+
+                b.Property<Guid>("RequestId")
+                    .HasColumnType("char(36)");
+
+                b.Property<Guid>("StudentId")
+                    .HasColumnType("char(36)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("FeeCatalogItemId");
+
+                b.HasIndex("StudentId", "CreatedAt");
+
+                b.HasIndex("StudentId", "RequestId")
+                    .IsUnique();
+
+                b.ToTable("FeeCatalogPayments");
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeAnalyticsComment", b =>
@@ -10902,6 +10982,25 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("ExperimentSession");
 
                 b.Navigation("Teacher");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.FeeCatalogPayment", b =>
+            {
+                b.HasOne("Jiaowu.Api.Domain.Academic.FeeCatalogItem", "FeeCatalogItem")
+                    .WithMany()
+                    .HasForeignKey("FeeCatalogItemId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Jiaowu.Api.Domain.Academic.Student", "Student")
+                    .WithMany()
+                    .HasForeignKey("StudentId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("FeeCatalogItem");
+
+                b.Navigation("Student");
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GradeAnalyticsComment", b =>

@@ -26,7 +26,7 @@ public sealed class TuitionController(AppDbContext db) : ControllerBase
         if (!await db.AcademicTerms.AnyAsync(x => x.Id == termId, ct)) return NotFound();
         var setting = await db.TuitionTermSettings.SingleOrDefaultAsync(x => x.AcademicTermId == termId, ct);
         if (setting is null) { setting = new TuitionTermSetting { AcademicTermId = termId, CreditUnitPrice = request.CreditUnitPrice }; db.TuitionTermSettings.Add(setting); }
-        else if (setting.Status != TuitionTermStatus.Draft) return Conflict(new { message = "学分费已锁定，不能修改单价。" });
+        else if (setting.Status is TuitionTermStatus.Closed or TuitionTermStatus.Reconciliation) return Conflict(new { message = "学期已进入结算或关闭，不能修改单价。" });
         else setting.CreditUnitPrice = request.CreditUnitPrice;
         await db.SaveChangesAsync(ct); return NoContent();
     }
@@ -74,11 +74,21 @@ public sealed class TuitionController(AppDbContext db) : ControllerBase
     {
         var setting = await db.TuitionTermSettings.SingleOrDefaultAsync(x => x.AcademicTermId == termId, ct);
         if (setting is null) return BadRequest(new { message = "请先设定每学分金额。" });
-        if (setting.Status != TuitionTermStatus.Draft) return Conflict(new { message = "学分费已经锁定。" });
+        if (setting.Status is TuitionTermStatus.Closed or TuitionTermStatus.Reconciliation) return Conflict(new { message = "学期已进入结算或关闭，不能重新计算学分费。" });
         if (await db.CourseSelectionRounds.AnyAsync(x => x.AcademicTermId == termId && x.Status != CourseSelectionRoundStatus.Closed, ct)) return Conflict(new { message = "本学期仍有未结束的选课轮次，不能锁定学分费。" });
         var credits = await db.CourseEnrollments.Where(x => x.CourseSelectionOffering!.CourseSelectionRound!.AcademicTermId == termId && x.Status == CourseEnrollmentStatus.Enrolled).GroupBy(x => x.StudentId).Select(x => new { StudentId = x.Key, Credits = x.Sum(e => e.CourseSelectionOffering!.TeachingTask!.Course!.Credits) }).ToListAsync(ct);
-        foreach (var credit in credits) { var bill = await db.TuitionBills.SingleOrDefaultAsync(x => x.AcademicTermId == termId && x.StudentId == credit.StudentId, ct); if (bill is null) { bill = new TuitionBill { AcademicTermId = termId, StudentId = credit.StudentId }; db.TuitionBills.Add(bill); } bill.CreditCount = credit.Credits; bill.CreditFee = credit.Credits * setting.CreditUnitPrice; }
-        setting.Status = TuitionTermStatus.CreditsLocked; setting.CreditsLockedAt = DateTime.UtcNow;
+        var bills = await db.TuitionBills.Where(x => x.AcademicTermId == termId).ToDictionaryAsync(x => x.StudentId, ct);
+        var creditsByStudent = credits.ToDictionary(x => x.StudentId, x => x.Credits);
+        foreach (var bill in bills.Values)
+        {
+            bill.CreditCount = creditsByStudent.GetValueOrDefault(bill.StudentId);
+            bill.CreditFee = decimal.Round(bill.CreditCount * setting.CreditUnitPrice, 2, MidpointRounding.AwayFromZero);
+        }
+        foreach (var credit in credits.Where(x => !bills.ContainsKey(x.StudentId)))
+            db.TuitionBills.Add(new TuitionBill { AcademicTermId = termId, StudentId = credit.StudentId, CreditCount = credit.Credits, CreditFee = decimal.Round(credit.Credits * setting.CreditUnitPrice, 2, MidpointRounding.AwayFromZero) });
+        if (setting.Status == TuitionTermStatus.Draft) setting.Status = TuitionTermStatus.CreditsLocked;
+        setting.CreditsLockedAt = DateTime.UtcNow;
+        if (Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var operatorId)) setting.CreditsLockedByUserId = operatorId;
         await db.SaveChangesAsync(ct); return Ok(new { locked = credits.Count });
     }
 
@@ -112,24 +122,84 @@ public sealed class TuitionController(AppDbContext db) : ControllerBase
         return Ok(await db.TuitionBills.AsNoTracking().Where(x => x.Student!.UserId == userId).OrderByDescending(x => x.AcademicTerm!.StartDate).Select(x => new { x.Id, TermName = x.AcademicTerm!.Name, x.BaseTuition, x.AccommodationFee, x.CreditCount, x.CreditFee, x.ReconciliationAdjustment, x.BasePaid, x.AccommodationPaid, x.CreditPaid, x.AdjustmentPaid, IsPayable = db.TuitionTermSettings.Any(s => s.AcademicTermId == x.AcademicTermId && s.Status == TuitionTermStatus.OpenForPayment) }).ToListAsync(ct));
     }
 
-    [HttpPost("bills/{billId:guid}/items/{item}/pay-balance"), Authorize(Roles = SystemRoles.Student)]
-    public async Task<ActionResult> PayBalance(Guid billId, TuitionFeeItem item, CancellationToken ct)
+    [HttpGet("mine/payments"), Authorize(Roles = SystemRoles.Student)]
+    public async Task<ActionResult> MyPayments(CancellationToken ct)
     {
         if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Forbid();
-        var bill = await db.TuitionBills.Include(x => x.Student).SingleOrDefaultAsync(x => x.Id == billId && x.Student!.UserId == userId, ct);
-        if (bill is null) return NotFound();
-        if (!await db.TuitionTermSettings.AnyAsync(x => x.AcademicTermId == bill.AcademicTermId && x.Status == TuitionTermStatus.OpenForPayment, ct)) return Conflict(new { message = "当前学期尚未开放缴费。" });
-        var due = Due(bill, item); if (due <= 0) return Conflict(new { message = "该项目没有待缴金额。" });
-        var wallet = await db.CampusWalletAccounts.SingleOrDefaultAsync(x => x.StudentId == bill.StudentId, ct); if (wallet is null || wallet.Balance < due) return Conflict(new { message = "校园余额不足。" });
-        wallet.Balance -= due; AddPaid(bill, item, due); db.TuitionPayments.Add(new TuitionPayment { TuitionBillId = bill.Id, Item = item, Amount = due, Method = TuitionPaymentMethod.Balance, ConfirmedByUserId = userId, ConfirmedAt = DateTime.UtcNow }); await db.SaveChangesAsync(ct); return NoContent();
+        return Ok(await db.TuitionPayments.AsNoTracking().Where(x => x.TuitionBill!.Student!.UserId == userId)
+            .OrderByDescending(x => x.ConfirmedAt)
+            .Select(x => new { x.Id, TermName = x.TuitionBill!.AcademicTerm!.Name, x.Item, x.Amount, x.Method, x.ConfirmedAt }).ToListAsync(ct));
+    }
+
+    [HttpPost("bills/{billId:guid}/items/{item}/pay-balance"), Authorize(Roles = SystemRoles.Student)]
+    public Task<ActionResult> PayBalance(Guid billId, TuitionFeeItem item, CancellationToken ct) => ChargeBalance(billId, item, true, ct);
+
+    [HttpPost("bills/{billId:guid}/items/{item}/charge-balance"), Authorize(Roles = Managers)]
+    public Task<ActionResult> ChargeStudentBalance(Guid billId, TuitionFeeItem item, CancellationToken ct) => ChargeBalance(billId, item, false, ct);
+
+    private async Task<ActionResult> ChargeBalance(Guid billId, TuitionFeeItem item, bool student, CancellationToken ct)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Forbid();
+        if (!Enum.IsDefined(item)) return BadRequest();
+        return await db.ExecuteInRetriableTransactionAsync<ActionResult>(async transaction =>
+        {
+            db.ChangeTracker.Clear();
+            var bill = await db.TuitionBills.AsNoTracking().Include(x => x.Student).SingleOrDefaultAsync(x => x.Id == billId && (!student || x.Student!.UserId == userId), ct);
+            if (bill is null) return NotFound();
+            if (!await db.TuitionTermSettings.AnyAsync(x => x.AcademicTermId == bill.AcademicTermId && x.Status == TuitionTermStatus.OpenForPayment, ct)) return Conflict(new { message = "当前学期尚未开放缴费。" });
+            var due = Due(bill, item);
+            if (due <= 0) return Conflict(new { message = "该项目没有待缴金额。" });
+            var now = DateTime.UtcNow;
+            var changed = await MarkPaidAsync(bill, item, due, ct);
+            if (changed != 1) return Conflict(new { message = "账单已发生变化，请刷新后重试。" });
+            var wallet = await WalletDebit.TryDebitAsync(db, bill.StudentId, due, userId, $"学费缴纳：{ItemName(item)}", ct);
+            if (!wallet) return Conflict(new { message = "校园余额不足。" });
+            db.TuitionPayments.Add(new TuitionPayment { TuitionBillId = bill.Id, Item = item, Amount = due, Method = TuitionPaymentMethod.Balance, ConfirmedByUserId = userId, ConfirmedAt = now });
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return NoContent();
+        }, ct);
     }
 
     [HttpPost("bills/{billId:guid}/items/{item}/confirm-offline"), Authorize(Roles = Managers)]
     public async Task<ActionResult> ConfirmOffline(Guid billId, TuitionFeeItem item, OfflineTuitionPaymentRequest request, CancellationToken ct)
-    { var bill = await db.TuitionBills.FindAsync([billId], ct); if (bill is null) return NotFound(); var due = Due(bill, item); if (due <= 0) return Conflict(new { message = "该项目没有待缴金额。" }); AddPaid(bill, item, due); db.TuitionPayments.Add(new TuitionPayment { TuitionBillId = bill.Id, Item = item, Amount = due, Method = TuitionPaymentMethod.Offline, ReferenceNumber = request.ReferenceNumber?.Trim(), ConfirmedByUserId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!), ConfirmedAt = DateTime.UtcNow }); await db.SaveChangesAsync(ct); return NoContent(); }
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Forbid();
+        if (!Enum.IsDefined(item)) return BadRequest();
+        if (request.ReferenceNumber?.Trim().Length > 100) return BadRequest(new { message = "凭证号不能超过 100 个字符。" });
+        return await db.ExecuteInRetriableTransactionAsync<ActionResult>(async transaction =>
+        {
+            db.ChangeTracker.Clear();
+            var bill = await db.TuitionBills.AsNoTracking().SingleOrDefaultAsync(x => x.Id == billId, ct);
+            if (bill is null) return NotFound();
+            var due = Due(bill, item);
+            if (due <= 0) return Conflict(new { message = "该项目没有待缴金额。" });
+            if (await MarkPaidAsync(bill, item, due, ct) != 1) return Conflict(new { message = "账单已发生变化，请刷新后重试。" });
+            db.TuitionPayments.Add(new TuitionPayment { TuitionBillId = bill.Id, Item = item, Amount = due, Method = TuitionPaymentMethod.Offline, ReferenceNumber = request.ReferenceNumber?.Trim(), ConfirmedByUserId = userId, ConfirmedAt = DateTime.UtcNow });
+            await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct); return NoContent();
+        }, ct);
+    }
 
+    private Task<int> MarkPaidAsync(TuitionBill bill, TuitionFeeItem item, decimal due, CancellationToken ct)
+    {
+        var bills = db.TuitionBills.Where(x => x.Id == bill.Id);
+        var now = DateTime.UtcNow;
+        return item switch
+        {
+            TuitionFeeItem.BaseTuition => bills.Where(x => x.BaseTuition == bill.BaseTuition && x.BasePaid == bill.BasePaid).ExecuteUpdateAsync(s => s.SetProperty(x => x.BasePaid, x => x.BasePaid + due).SetProperty(x => x.UpdatedAt, now), ct),
+            TuitionFeeItem.CreditFee => bills.Where(x => x.CreditFee == bill.CreditFee && x.CreditPaid == bill.CreditPaid).ExecuteUpdateAsync(s => s.SetProperty(x => x.CreditPaid, x => x.CreditPaid + due).SetProperty(x => x.UpdatedAt, now), ct),
+            TuitionFeeItem.AccommodationFee => bills.Where(x => x.AccommodationFee == bill.AccommodationFee && x.AccommodationPaid == bill.AccommodationPaid).ExecuteUpdateAsync(s => s.SetProperty(x => x.AccommodationPaid, x => x.AccommodationPaid + due).SetProperty(x => x.UpdatedAt, now), ct),
+            TuitionFeeItem.ReconciliationAdjustment => bills.Where(x => x.ReconciliationAdjustment == bill.ReconciliationAdjustment && x.AdjustmentPaid == bill.AdjustmentPaid).ExecuteUpdateAsync(s => s.SetProperty(x => x.AdjustmentPaid, x => x.AdjustmentPaid + due).SetProperty(x => x.UpdatedAt, now), ct),
+            _ => Task.FromResult(0)
+        };
+    }
+
+    private static string ItemName(TuitionFeeItem item) => item switch
+    {
+        TuitionFeeItem.BaseTuition => "基础学费", TuitionFeeItem.CreditFee => "学分费",
+        TuitionFeeItem.AccommodationFee => "住宿费", TuitionFeeItem.ReconciliationAdjustment => "结算调整", _ => "学费"
+    };
     private static decimal Due(TuitionBill b, TuitionFeeItem item) => item switch { TuitionFeeItem.BaseTuition => b.BaseTuition - b.BasePaid, TuitionFeeItem.AccommodationFee => b.AccommodationFee - b.AccommodationPaid, TuitionFeeItem.CreditFee => b.CreditFee - b.CreditPaid, TuitionFeeItem.ReconciliationAdjustment => b.ReconciliationAdjustment - b.AdjustmentPaid, _ => 0 };
-    private static void AddPaid(TuitionBill b, TuitionFeeItem item, decimal amount) { if (item == TuitionFeeItem.BaseTuition) b.BasePaid += amount; else if (item == TuitionFeeItem.AccommodationFee) b.AccommodationPaid += amount; else if (item == TuitionFeeItem.CreditFee) b.CreditPaid += amount; else b.AdjustmentPaid += amount; }
 }
 
 public sealed record TuitionPriceRequest(decimal CreditUnitPrice);

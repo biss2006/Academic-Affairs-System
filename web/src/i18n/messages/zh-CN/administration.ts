@@ -1,4 +1,7 @@
 export default {
+  feeCatalog: {
+    title: "项目缴费", create: "新建收费项目", edit: "编辑收费项目", name: "项目名称", description: "项目说明", presets: "预置金额", presetsHint: "预置金额（用逗号分隔）", custom: "允许自定义金额", status: "状态", enabled: "启用", disabled: "停用", yes: "是", no: "否", actions: "操作", selectAmount: "请选择或输入金额", pay: "余额缴费", history: "项目缴费记录（最近 500 条）", amount: "金额", time: "缴费时间", cancel: "取消", save: "保存", invalid: "请填写名称和有效金额，并至少设置一种缴费金额。", saved: "收费项目已保存。", paid: "缴费成功。", confirmPay: "确认从余额划扣 {amount}，缴纳 {name}？", charge: "余额划扣", confirmCharge: "确认从 {name} 的余额划扣 {amount}？", myBill: "我的账单", tuitionHistory: "学费缴费记录", method: "缴费方式", items: { BaseTuition: "基础学费", CreditFee: "学分费", AccommodationFee: "住宿费", ReconciliationAdjustment: "结算调整" }, methods: { Offline: "线下", Balance: "余额" }
+  },
   personnel: {
     teachers: "教师档案",
     students: "学生档案",
@@ -1059,10 +1062,11 @@ export default {
     savePrice: "保存学分单价",
     downloadTemplate: "下载账单模板",
     importFees: "导入基础费/住宿费",
-    lockCredits: "锁定选课并计算学分费",
+    overpaid: "超缴 {amount}，待对账处理",
+    lockCredits: "计算/重新计算学分费",
     openPayment: "开放学生缴费",
     workflow:
-      "操作顺序：上传基础学费与住宿费 → 设置每学分金额 → 选课结束后锁定学分费 → 开放缴费；期末对账后逐人录入多退少补。",
+      "上传基础学费与住宿费并设置学分单价；选课结束后可多次计算学分费，已缴金额保留，超缴金额需对账处理。",
     searchPlaceholder: "按学号或姓名筛选账单",
     search: "查询",
     empty: "该范围暂无学费账单，请先导入名单和费用。",
@@ -1098,7 +1102,7 @@ export default {
       invalidPrice: "请输入有效的每学分金额。",
       priceSaved: "每学分金额已保存。",
       imported: "已导入或更新 {count} 条学费账单。",
-      creditsLocked: "已按锁定选课学分生成学分费。",
+      creditsLocked: "已重新计算学分费，原有缴费记录保留。",
       paymentOpened: "该学期已开放缴费。",
       reconciled: "对账调整已保存。",
       paid: "余额支付成功。",

@@ -1,4 +1,7 @@
 export default {
+  feeCatalog: {
+    title: "Fees", create: "New fee", edit: "Edit fee", name: "Fee name", description: "Description", presets: "Preset amounts", presetsHint: "Preset amounts (comma separated)", custom: "Allow custom amount", status: "Status", enabled: "Enabled", disabled: "Disabled", yes: "Yes", no: "No", actions: "Actions", selectAmount: "Select or enter an amount", pay: "Pay from balance", history: "Fee payment history (latest 500)", amount: "Amount", time: "Payment time", cancel: "Cancel", save: "Save", invalid: "Enter a name and valid amount, and enable at least one payment amount.", saved: "Fee saved.", paid: "Payment completed.", confirmPay: "Pay {amount} for {name} from your balance?", charge: "Charge balance", confirmCharge: "Charge {amount} from {name}'s balance?", myBill: "My bills", tuitionHistory: "Tuition payment history", method: "Payment method", items: { BaseTuition: "Base tuition", CreditFee: "Credit fee", AccommodationFee: "Accommodation", ReconciliationAdjustment: "Adjustment" }, methods: { Offline: "Offline", Balance: "Balance" }
+  },
   personnel: {
     teachers: "Teacher records",
     students: "Student records",
@@ -1127,10 +1130,11 @@ export default {
     savePrice: "Save credit price",
     downloadTemplate: "Download bill template",
     importFees: "Import base/accommodation fees",
-    lockCredits: "Lock enrollments and calculate credit fees",
+    overpaid: "Overpaid {amount}; reconciliation required",
+    lockCredits: "Calculate / recalculate credit fees",
     openPayment: "Open student payments",
     workflow:
-      "Workflow: upload base tuition and accommodation fees → set the credit price → lock credit fees after enrollment closes → open payments; enter individual final adjustments after reconciliation.",
+      "Upload base tuition and accommodation fees and set the credit price. Recalculate after enrollment closes; existing payments are retained and overpayments require reconciliation.",
     searchPlaceholder: "Filter by student number or name",
     search: "Search",
     empty: "No tuition bills in this scope. Import the roster and fees first.",
@@ -1166,7 +1170,7 @@ export default {
       invalidPrice: "Enter a valid price per credit.",
       priceSaved: "Price per credit saved.",
       imported: "Imported or updated {count} tuition bills.",
-      creditsLocked: "Credit fees generated from locked enrollment credits.",
+      creditsLocked: "Credit fees recalculated; existing payments are retained.",
       paymentOpened: "Payments opened for this term.",
       reconciled: "Reconciliation adjustment saved.",
       paid: "Balance payment completed.",
