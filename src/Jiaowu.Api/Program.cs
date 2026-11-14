@@ -382,7 +382,7 @@ builder.Services.Configure<OfficialDocumentOptions>(
     builder.Configuration.GetSection(OfficialDocumentOptions.SectionName));
 builder.Services.PostConfigure<OfficialDocumentOptions>(options =>
     options.InstitutionName = brandingOptions.InstitutionName);
-builder.Services.AddDbContextPool<AppDbContext>((services, options) =>
+builder.Services.AddDbContext<AppDbContext>((services, options) =>
 {
     options.AddInterceptors(
         services.GetRequiredService<DatabaseCommandTelemetryInterceptor>());
