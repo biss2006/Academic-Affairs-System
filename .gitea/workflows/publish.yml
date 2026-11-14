@@ -18,6 +18,7 @@ env:
 jobs:
   publish:
     name: Test, package and publish
+    if: gitea.ref_type != 'tag' || !contains(gitea.ref_name, '-beta')
     runs-on: ubuntu-latest
     permissions:
       code: read

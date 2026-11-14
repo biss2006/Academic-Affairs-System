@@ -647,8 +647,8 @@ SQLite 开发环境直接使用在线备份 API。MySQL 环境需要在服务器
 
 ## 跨平台发布与 Docker
 
-`.gitea/workflows/publish.yml` 只在推送 `v*` 标签或手动运行时执行，普通分支 push
-不会触发耗时发布。默认生成以下自包含程序包，目标服务器无需另装 .NET：
+`.gitea/workflows/publish.yml` 在推送 `v*` 标签或手动运行时执行，beta 标签由单独的
+工作流处理。默认生成以下依赖框架的程序包，目标服务器需要安装匹配版本的 ASP.NET Core Runtime：
 
 - Windows x64：`.zip`
 - Linux x64、Linux ARM64：`.tar.gz`
@@ -668,6 +668,11 @@ git.biss.click/biss/academic-affairs-system
 仓库的 Actions 权限必须允许内置 `GITEA_TOKEN` 写入 Packages 和 Releases。版本标签
 会创建 Gitea Release；手动运行只保留工作流产物并推送
 `manual-<run-number>`、`sha-<commit>` 镜像标签。
+
+Beta 构建使用 `.gitea/workflows/beta.yml`：推送 `v*-beta*` 标签（例如
+`v3.1.0-beta.1`）或在 Gitea Actions 中手动运行。工作流构建前端并发布、打包后端，
+不运行测试，也不构建 Docker 镜像；压缩包和校验文件作为工作流产物保存，不创建
+Release。手动运行默认版本为 `0.0.0-beta.<run-number>`，也可启用扩展平台。
 
 ### 简单 Compose：连接外部 MySQL
 
