@@ -1195,7 +1195,7 @@ public sealed class DevelopmentSqliteMigrator(
             await db.Database.ExecuteSqlRawAsync(statement, cancellationToken);
         }
 
-        await db.Database.ExecuteSqlInterpolatedAsync(
+        await db.Database.ExecuteSqlAsync(
             $"""
              INSERT INTO "__DevelopmentSchemaHistory" ("MigrationId", "AppliedAt")
              VALUES ({migrationId}, {DateTime.UtcNow});
