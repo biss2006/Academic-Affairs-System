@@ -1253,12 +1253,7 @@ public sealed class ComprehensiveAssessmentsController(
     {
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 10, 100);
-        var query = ApplyDeclarationScope(db.ComprehensiveAssessmentDeclarations.AsNoTracking())
-            .Where(x => x.Status == ComprehensiveAssessmentDeclarationStatus.Submitted || x.Status == ComprehensiveAssessmentDeclarationStatus.CounselorApproved);
-        var current = currentUserDataScope.Current;
-        query = current.Scope == DataScope.Class && current.IsInRole(SystemRoles.Counselor)
-            ? query.Where(x => x.Status == ComprehensiveAssessmentDeclarationStatus.Submitted)
-            : query.Where(x => x.Status == ComprehensiveAssessmentDeclarationStatus.CounselorApproved);
+        var query = PendingDeclarationScope(db.ComprehensiveAssessmentDeclarations.AsNoTracking());
         if (batchId.HasValue) query = query.Where(x => x.ComprehensiveAssessmentBatchId == batchId);
         if (!string.IsNullOrWhiteSpace(keyword))
         {
@@ -1278,10 +1273,10 @@ public sealed class ComprehensiveAssessmentsController(
     [Authorize(Roles = Reviewers)]
     public async Task<ActionResult> ReviewDeclaration(Guid id, ReviewAssessmentDeclarationRequest request, CancellationToken token)
     {
-        var item = await ApplyDeclarationScope(db.ComprehensiveAssessmentDeclarations).Include(x => x.Dimension).FirstOrDefaultAsync(x => x.Id == id, token);
+        var item = await PendingDeclarationScope(db.ComprehensiveAssessmentDeclarations).Include(x => x.Dimension).FirstOrDefaultAsync(x => x.Id == id, token);
         if (item is null) return NotFound();
         var current = currentUserDataScope.Current;
-        var counselorStage = current.Scope == DataScope.Class && current.IsInRole(SystemRoles.Counselor);
+        var counselorStage = item.Status == ComprehensiveAssessmentDeclarationStatus.Submitted;
         if (counselorStage)
         {
             if (item.Status != ComprehensiveAssessmentDeclarationStatus.Submitted) return ConflictProblem("材料不在辅导员初审阶段。");
@@ -1469,6 +1464,20 @@ public sealed class ComprehensiveAssessmentsController(
         if (current.Scope == DataScope.College) return query.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == current.CollegeId);
         if (current.Scope == DataScope.Class) return query.Where(x => x.Student!.AdministrativeClass!.CounselorUserId == current.UserId);
         return query;
+    }
+
+    private IQueryable<ComprehensiveAssessmentDeclaration> PendingDeclarationScope(IQueryable<ComprehensiveAssessmentDeclaration> query)
+    {
+        var current = currentUserDataScope.Current;
+        var counselor = current.IsInRole(SystemRoles.Counselor);
+        var schoolReviewer = current.IsInRole(SystemRoles.SuperAdmin) ||
+            current.IsInRole(SystemRoles.AcademicAdmin) || current.IsInRole(SystemRoles.StudentAffairsAdmin);
+        var collegeReviewer = current.IsInRole(SystemRoles.CollegeAdmin) && current.CollegeId.HasValue;
+        return query.Where(x =>
+            (counselor && x.Status == ComprehensiveAssessmentDeclarationStatus.Submitted &&
+             x.Student!.AdministrativeClass!.CounselorUserId == current.UserId) ||
+            ((schoolReviewer || (collegeReviewer && x.Student!.AdministrativeClass!.Major!.CollegeId == current.CollegeId)) &&
+             x.Status == ComprehensiveAssessmentDeclarationStatus.CounselorApproved));
     }
 
     private IQueryable<ComprehensiveAssessmentAppeal> ApplyAppealScope(IQueryable<ComprehensiveAssessmentAppeal> query)

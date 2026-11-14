@@ -4,6 +4,7 @@ using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
+using Jiaowu.Api.Infrastructure.Caching;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
@@ -13,6 +14,21 @@ namespace Jiaowu.Api.Tests;
 
 public sealed class CounselorDataScopeTests
 {
+    [Fact]
+    public async Task PhysicalEducationAdminCounselor_CourseCatalogExcludesUnrelatedCourses()
+    {
+        await using var fixture = await CounselorFixture.CreateAsync();
+        var course = await fixture.Db.Courses.SingleAsync();
+        fixture.Db.Courses.Add(new Course { Code = "UNRELATED", Name = "其他课程", CollegeId = course.CollegeId,
+            Credits = 2, TotalHours = 32, Nature = CourseNature.MajorRequired });
+        await fixture.Db.SaveChangesAsync();
+        var controller = new CoursesController(fixture.Db, fixture.Scope, NoOpAppCache.Instance);
+        var result = await controller.Get(cancellationToken: CancellationToken.None);
+        var page = Assert.IsType<CursorPagedResult<object>>(Assert.IsType<OkObjectResult>(result.Result).Value);
+        var json = JsonSerializer.Serialize(page.Items);
+        Assert.Contains("COURSE-1", json);
+        Assert.DoesNotContain("UNRELATED", json);
+    }
     [Fact]
     public async Task Counselor_message_scope_contains_only_managed_class_students()
     {
@@ -138,8 +154,8 @@ public sealed class CounselorDataScopeTests
                 userId,
                 "测试辅导员",
                 collegeId,
-                DataScope.Class,
-                new HashSet<string>([SystemRoles.Counselor]));
+                EffectiveDataScopeResolver.Resolve([SystemRoles.Counselor, SystemRoles.PhysicalEducationAdmin]),
+                new HashSet<string>([SystemRoles.Counselor, SystemRoles.PhysicalEducationAdmin]));
         }
 
         public CurrentUserScope Current { get; }

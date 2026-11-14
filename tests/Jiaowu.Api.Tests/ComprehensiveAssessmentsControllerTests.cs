@@ -254,6 +254,35 @@ public sealed class ComprehensiveAssessmentsControllerTests
     }
 
     [Fact]
+    public async Task CounselorWithCollegeRole_CanReviewAssignedInitialAndCollegeFinalStages()
+    {
+        await using var fixture = await Fixture.CreateAsync(includeSecondStudent: true, secondClass: true);
+        var assigned = Declaration(fixture.Batch.Id, fixture.Student.Id, fixture.DeclarationDimension.Id, "本班初审");
+        var other = Declaration(fixture.Batch.Id, fixture.OtherStudent!.Id, fixture.DeclarationDimension.Id, "其他班初审");
+        var final = Declaration(fixture.Batch.Id, fixture.OtherStudent.Id, fixture.DeclarationDimension.Id, "学院复核");
+        final.Status = ComprehensiveAssessmentDeclarationStatus.CounselorApproved;
+        fixture.Db.ComprehensiveAssessmentDeclarations.AddRange(assigned, other, final);
+        await fixture.Db.SaveChangesAsync();
+        var scope = new TestScope(fixture.CounselorScope.Current.UserId, fixture.Batch.CollegeId,
+            DataScope.College, SystemRoles.Counselor, SystemRoles.CollegeAdmin);
+        var controller = new ComprehensiveAssessmentsController(fixture.Db, scope);
+
+        var response = Assert.IsType<OkObjectResult>(await controller.PendingDeclarations(token: CancellationToken.None));
+        var page = Assert.IsType<PagedResult<AssessmentDeclarationView>>(response.Value);
+        Assert.Equal(2, page.Total);
+        Assert.Contains(page.Items, x => x.Id == assigned.Id);
+        Assert.Contains(page.Items, x => x.Id == final.Id);
+        Assert.DoesNotContain(page.Items, x => x.Id == other.Id);
+
+        var request = new ReviewAssessmentDeclarationRequest(true, null, null);
+        Assert.IsType<NotFoundResult>(await controller.ReviewDeclaration(other.Id, request, CancellationToken.None));
+        Assert.IsType<NoContentResult>(await controller.ReviewDeclaration(assigned.Id, request, CancellationToken.None));
+        Assert.Equal(ComprehensiveAssessmentDeclarationStatus.CounselorApproved, assigned.Status);
+        Assert.IsType<NoContentResult>(await controller.ReviewDeclaration(final.Id, request, CancellationToken.None));
+        Assert.Equal(ComprehensiveAssessmentDeclarationStatus.Approved, final.Status);
+    }
+
+    [Fact]
     public async Task LiveResults_ArePagedAndLimitedToTheCounselorsAssignedClasses()
     {
         await using var fixture = await Fixture.CreateAsync(includeSecondStudent: true, secondClass: true);
@@ -277,7 +306,9 @@ public sealed class ComprehensiveAssessmentsControllerTests
         await fixture.Db.SaveChangesAsync();
 
         var counselorController = new ComprehensiveAssessmentsController(
-            fixture.Db, fixture.CounselorScope);
+            fixture.Db, new TestScope(fixture.CounselorScope.Current.UserId, null,
+                EffectiveDataScopeResolver.Resolve([SystemRoles.Counselor, SystemRoles.PhysicalEducationAdmin]),
+                SystemRoles.Counselor, SystemRoles.PhysicalEducationAdmin));
         var counselorResponse = Assert.IsType<OkObjectResult>(await counselorController.GetLiveResults(
             fixture.Batch.Id, token: CancellationToken.None));
         var counselorPage = Assert.IsType<PagedResult<ComprehensiveAssessmentLiveResultView>>(
@@ -322,7 +353,7 @@ public sealed class ComprehensiveAssessmentsControllerTests
         Assert.Empty(page.Items);
         var reviewResponse = await controller.ReviewDeclaration(declaration.Id,
             new ReviewAssessmentDeclarationRequest(true, 5, "学院复核"), CancellationToken.None);
-        Assert.IsType<ConflictObjectResult>(reviewResponse);
+        Assert.IsType<NotFoundResult>(reviewResponse);
     }
 
     [Fact]
@@ -544,8 +575,8 @@ public sealed class ComprehensiveAssessmentsControllerTests
         protected override bool ShouldRetryOn(Exception exception) => false;
     }
 
-    private sealed class TestScope(Guid userId, Guid? collegeId, DataScope scope, string role) : ICurrentUserDataScope
+    private sealed class TestScope(Guid userId, Guid? collegeId, DataScope scope, params string[] roles) : ICurrentUserDataScope
     {
-        public CurrentUserScope Current { get; } = new(userId, "测试用户", collegeId, scope, new HashSet<string>([role]));
+        public CurrentUserScope Current { get; } = new(userId, "测试用户", collegeId, scope, new HashSet<string>(roles));
     }
 }

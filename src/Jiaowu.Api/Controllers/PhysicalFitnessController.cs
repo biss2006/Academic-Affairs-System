@@ -516,7 +516,7 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
     private IQueryable<Student> ApplyStudentScope(IQueryable<Student> source)
     {
         var current = scope.Current;
-        if (current.Scope == DataScope.All) return source;
+        if (current.IsInRole(SystemRoles.PhysicalEducationAdmin) || current.Scope == DataScope.All) return source;
         if (current.Scope == DataScope.College)
             return source.Where(x => x.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId);
         if (current.Scope == DataScope.Class)

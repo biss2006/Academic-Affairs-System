@@ -1157,7 +1157,7 @@ onMounted(async () => {
               $router.push({
                 path: approvalRoute(item.type),
                 query:
-                  item.type === 'ClassroomReservation' ? { tab: 'review' } : {},
+                  item.type === 'ClassroomReservation' ? { tab: 'review' } : item.type === 'AssessmentDeclaration' ? { tab: 'reviews' } : item.type === 'AssessmentAppeal' ? { tab: 'appeals' } : {},
               })
             "
             >{{ t("approvalBatch.view") }}</el-button
@@ -1197,7 +1197,7 @@ onMounted(async () => {
               $router.push({
                 path: approvalRoute(item.type),
                 query:
-                  item.type === 'ClassroomReservation' ? { tab: 'review' } : {},
+                  item.type === 'ClassroomReservation' ? { tab: 'review' } : item.type === 'AssessmentDeclaration' ? { tab: 'reviews' } : item.type === 'AssessmentAppeal' ? { tab: 'appeals' } : {},
               })
             "
           >

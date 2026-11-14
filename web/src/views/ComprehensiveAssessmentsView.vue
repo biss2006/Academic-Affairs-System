@@ -2,7 +2,8 @@
 import { getDisplayLocale } from "../i18n";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
   Clock,
@@ -20,6 +21,7 @@ import { useAuthStore } from "../stores/auth";
 import ApprovalAttachmentPicker from "../components/ApprovalAttachmentPicker.vue";
 
 const auth = useAuthStore();
+const route = useRoute();
 const roles = computed(() => auth.user?.roles ?? []);
 const isStudent = computed(
   () =>
@@ -50,6 +52,9 @@ const canPublish = computed(() =>
   ),
 );
 const activeTab = ref("batches");
+watch(() => route.query.tab, (tab) => {
+  if (tab === "reviews" || tab === "appeals") activeTab.value = tab;
+}, { immediate: true });
 const loading = ref(false);
 const saving = ref(false);
 const schemes = ref<any[]>([]);
@@ -316,6 +321,11 @@ const scheduleLabels = computed<Record<number, string>>(() => ({
   10: t("assessmentScript.publicReviewEnds"),
   11: t("assessmentScript.finalPublication"),
 }));
+const scheduleNow = ref(Date.now());
+let scheduleClock: ReturnType<typeof setInterval> | undefined;
+const scheduleNodeArrived = (node: any) =>
+  Number.isFinite(new Date(node.scheduledAt).getTime()) &&
+  new Date(node.scheduledAt).getTime() <= scheduleNow.value;
 const formatDate = (value?: string) =>
   value
     ? new Date(value).toLocaleString(getDisplayLocale(), {
@@ -1099,8 +1109,10 @@ async function reviewAppeal(row: any, approved: boolean) {
 }
 
 onMounted(async () => {
+  scheduleClock = setInterval(() => { scheduleNow.value = Date.now(); }, 60_000);
   await Promise.all([load(), loadTerms()]);
 });
+onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
 </script>
 
 <template>
@@ -1462,7 +1474,9 @@ onMounted(async () => {
                 <i
                   :class="{
                     done: node.status === 'Completed' || node.status === 2,
+                    arrived: row.planPublishedAt && scheduleNodeArrived(node) && node.status !== 'Completed' && node.status !== 2,
                   }"
+                  :title="node.status === 'Completed' || node.status === 2 ? t('assessmentScript.milestoneCompleted') : row.planPublishedAt && scheduleNodeArrived(node) ? t('assessmentScript.milestoneTimeReached') : t('assessmentScript.milestoneUpcoming')"
                 ></i
                 ><span>{{
                   scheduleLabels[scheduleType(node.nodeType)] ??
@@ -1471,6 +1485,7 @@ onMounted(async () => {
                 ><b>{{ formatDate(node.scheduledAt) }}</b>
               </div>
             </div>
+            <small v-if="row.scheduleNodes?.length" class="schedule-legend">{{ t('assessmentScript.milestoneLegend') }}</small>
             <div class="metrics">
               <span
                 ><b>{{ row.resultCount }}</b
@@ -2956,6 +2971,11 @@ onMounted(async () => {
 .schedule-strip i.done {
   background: #168276;
 }
+.schedule-strip i.arrived {
+  box-sizing: border-box;
+  border: 2px solid #168276;
+  background: transparent;
+}
 .schedule-strip span {
   font-size: 12px;
   color: #344054;
@@ -2965,6 +2985,12 @@ onMounted(async () => {
   font-size: 11px;
   font-weight: 500;
   color: #84919d;
+}
+.schedule-legend {
+  display: block;
+  margin-top: 4px;
+  color: #667780;
+  font-size: 11px;
 }
 .lock-board {
   margin: 14px 0;

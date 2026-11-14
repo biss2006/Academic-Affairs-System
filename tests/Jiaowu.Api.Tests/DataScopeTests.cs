@@ -14,6 +14,10 @@ public sealed class DataScopeTests
     [InlineData(SystemRoles.CollegeAdmin, SystemRoles.Counselor, DataScope.College)]
     [InlineData(SystemRoles.SuperAdmin, SystemRoles.CollegeAdmin, DataScope.All)]
     [InlineData(SystemRoles.AcademicAdmin, SystemRoles.Student, DataScope.All)]
+    [InlineData(SystemRoles.Counselor, SystemRoles.PhysicalEducationAdmin, DataScope.Class)]
+    [InlineData(SystemRoles.Teacher, SystemRoles.PhysicalEducationAdmin, DataScope.Self)]
+    [InlineData(SystemRoles.CollegeAdmin, SystemRoles.PhysicalEducationAdmin, DataScope.College)]
+    [InlineData(SystemRoles.PhysicalEducationAdmin, null, DataScope.Self)]
     public void Resolver_UsesHighestScope(
         string firstRole,
         string? secondRole,

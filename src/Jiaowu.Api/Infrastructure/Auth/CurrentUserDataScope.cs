@@ -60,6 +60,9 @@ public sealed class CurrentUserDataScope(IHttpContextAccessor httpContextAccesso
 
 public static class EffectiveDataScopeResolver
 {
+    // Physical education administrators have school-wide scope only in the
+    // physical-fitness domain, not in unrelated academic or student data.
     public static DataScope Resolve(IEnumerable<string> roles) =>
-        RolePermissionCatalog.ResolveDataScope(roles);
+        RolePermissionCatalog.ResolveDataScope(roles.Where(role =>
+            !string.Equals(role, SystemRoles.PhysicalEducationAdmin, StringComparison.OrdinalIgnoreCase)));
 }

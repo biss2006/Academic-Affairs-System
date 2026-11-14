@@ -74,6 +74,23 @@ public sealed class PhysicalFitnessControllerTests
     }
 
     [Fact]
+    public async Task PhysicalEducationAdminWithCounselorRole_CanSeeSchoolWidePhysicalRecords()
+    {
+        await using var fixture = await Fixture.CreateAsync(includeSecondCollege: true);
+        fixture.Db.PhysicalTestRecords.AddRange(
+            new PhysicalTestRecord { PhysicalTestBatchId = fixture.Batch.Id, StudentId = fixture.Student.Id, GradeLevel = 1, Status = PhysicalTestRecordStatus.Exempt, SpecialReason = "测试" },
+            new PhysicalTestRecord { PhysicalTestBatchId = fixture.Batch.Id, StudentId = fixture.OtherStudent!.Id, GradeLevel = 1, Status = PhysicalTestRecordStatus.Exempt, SpecialReason = "测试" });
+        await fixture.Db.SaveChangesAsync();
+        var scope = new TestScope(null, EffectiveDataScopeResolver.Resolve([SystemRoles.Counselor, SystemRoles.PhysicalEducationAdmin]),
+            SystemRoles.Counselor, SystemRoles.PhysicalEducationAdmin);
+        var controller = new PhysicalFitnessController(fixture.Db, scope);
+        var action = Assert.IsType<OkObjectResult>(await controller.GetRecords(fixture.Batch.Id, pageSize: 30, ct: CancellationToken.None));
+        var json = System.Text.Json.JsonSerializer.Serialize(action.Value);
+        Assert.Contains(fixture.Student.StudentNumber, json);
+        Assert.Contains(fixture.OtherStudent.StudentNumber, json);
+    }
+
+    [Fact]
     public async Task Publish_RejectsEmptyBatch()
     {
         await using var fixture = await Fixture.CreateAsync();
@@ -182,9 +199,9 @@ public sealed class PhysicalFitnessControllerTests
         }
     }
 
-    private sealed class TestScope(Guid? collegeId, DataScope dataScope, string role) : ICurrentUserDataScope
+    private sealed class TestScope(Guid? collegeId, DataScope dataScope, params string[] roles) : ICurrentUserDataScope
     {
         public CurrentUserScope Current { get; } = new(
-            Guid.NewGuid(), "测试用户", collegeId, dataScope, new HashSet<string>([role]));
+            Guid.NewGuid(), "测试用户", collegeId, dataScope, new HashSet<string>(roles));
     }
 }
