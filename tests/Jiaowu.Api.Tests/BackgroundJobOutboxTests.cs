@@ -233,6 +233,7 @@ public sealed class BackgroundJobOutboxTests
                     job.Id);
                 outbox.State = BackgroundJobOutboxState.Published;
                 outbox.ProcessingAttempts = 5;
+                outbox.LastError = "原始处理错误";
                 db.AddRange(term, plan, job, outbox);
                 await db.SaveChangesAsync();
                 envelope = new BackgroundJobEnvelope(
@@ -256,6 +257,7 @@ public sealed class BackgroundJobOutboxTests
             Assert.Null(persistedOutbox.ProcessingToken);
             Assert.Null(persistedOutbox.LeaseExpiresAt);
             Assert.Equal(6, persistedOutbox.ProcessingAttempts);
+            Assert.Equal("原始处理错误", persistedOutbox.LastError);
             var persistedJob = await assertDb.AutomaticScheduleJobs.SingleAsync();
             Assert.Equal(AutomaticScheduleJobStatus.Failed, persistedJob.Status);
             Assert.Null(persistedJob.ActiveSchedulePlanId);

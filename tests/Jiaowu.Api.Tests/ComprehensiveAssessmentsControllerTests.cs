@@ -3,6 +3,7 @@ using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
+using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Assessments;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -20,6 +21,25 @@ namespace Jiaowu.Api.Tests;
 
 public sealed class ComprehensiveAssessmentsControllerTests
 {
+    [Fact]
+    public async Task Manual_recalculation_resets_previous_attempts()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        fixture.Batch.CalculationStatus = ComprehensiveAssessmentCalculationStatus.Failed;
+        var outbox = BackgroundJobOutboxMessage.Create(BackgroundJobKind.ComprehensiveAssessmentCalculation, fixture.Batch.Id);
+        outbox.State = BackgroundJobOutboxState.Completed;
+        outbox.ProcessingAttempts = 29110;
+        outbox.LastError = "旧错误";
+        fixture.Db.BackgroundJobOutboxMessages.Add(outbox);
+        await fixture.Db.SaveChangesAsync();
+
+        var controller = new ComprehensiveAssessmentsController(fixture.Db, fixture.ManagerScope);
+        Assert.IsType<AcceptedResult>(await controller.QueueCalculation(fixture.Batch.Id, CancellationToken.None));
+        Assert.Equal(0, outbox.ProcessingAttempts);
+        Assert.Null(outbox.LastError);
+        Assert.Equal(BackgroundJobOutboxState.Pending, outbox.State);
+    }
+
     [Fact]
     public async Task Declaration_accepts_attachment_as_evidence_and_obeys_reader_scope()
     {

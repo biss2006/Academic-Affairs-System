@@ -56,7 +56,7 @@ public sealed class BackgroundJobRunner(
         {
             await MarkJobRetryLimitExceededAsync(message, cancellationToken);
             await MarkCompletedAsync(message.OutboxMessageId, token,
-                cancellationToken);
+                cancellationToken, clearError: false);
             telemetry.RecordProcessing(
                 message.JobKind,
                 "retry-limit",
@@ -275,8 +275,7 @@ public sealed class BackgroundJobRunner(
                     .SetProperty(x => x.LeaseExpiresAt, leaseExpiresAt)
                     .SetProperty(
                         x => x.ProcessingAttempts,
-                        x => x.ProcessingAttempts + 1)
-                    .SetProperty(x => x.LastError, (string?)null),
+                        x => x.ProcessingAttempts + 1),
                 cancellationToken);
         if (claimed == 1)
         {
@@ -471,7 +470,7 @@ public sealed class BackgroundJobRunner(
                             x.LiveCalculationStatus != ComprehensiveAssessmentCalculationStatus.Succeeded)
                         .ExecuteUpdateAsync(setters => setters
                             .SetProperty(x => x.LiveCalculationStatus, ComprehensiveAssessmentCalculationStatus.Failed)
-                            .SetProperty(x => x.LiveCalculationError, error), cancellationToken);
+                            .SetProperty(x => x.LiveCalculationError, x => x.LiveCalculationError ?? error), cancellationToken);
                 }
                 else
                 {
@@ -479,7 +478,7 @@ public sealed class BackgroundJobRunner(
                             x.CalculationStatus != ComprehensiveAssessmentCalculationStatus.Succeeded)
                         .ExecuteUpdateAsync(setters => setters
                             .SetProperty(x => x.CalculationStatus, ComprehensiveAssessmentCalculationStatus.Failed)
-                            .SetProperty(x => x.CalculationError, error), cancellationToken);
+                            .SetProperty(x => x.CalculationError, x => x.CalculationError ?? error), cancellationToken);
                 }
                 break;
             default:
@@ -523,7 +522,8 @@ public sealed class BackgroundJobRunner(
     private async Task MarkCompletedAsync(
         Guid outboxMessageId,
         Guid token,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool clearError = true)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -537,7 +537,8 @@ public sealed class BackgroundJobRunner(
                     .SetProperty(x => x.State, BackgroundJobOutboxState.Completed)
                     .SetProperty(x => x.CompletedAt, DateTime.UtcNow)
                     .SetProperty(x => x.ProcessingToken, (Guid?)null)
-                    .SetProperty(x => x.LeaseExpiresAt, (DateTime?)null),
+                    .SetProperty(x => x.LeaseExpiresAt, (DateTime?)null)
+                    .SetProperty(x => x.LastError, x => clearError ? null : x.LastError),
                 cancellationToken);
     }
 

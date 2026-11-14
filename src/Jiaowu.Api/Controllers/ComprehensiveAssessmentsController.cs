@@ -1507,6 +1507,7 @@ public sealed class ComprehensiveAssessmentsController(
             outbox.ProcessingToken = null;
             outbox.LeaseExpiresAt = null;
             outbox.LastError = null;
+            outbox.ProcessingAttempts = 0;
         }
     }
 

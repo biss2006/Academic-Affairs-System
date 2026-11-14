@@ -515,15 +515,19 @@ public sealed class OperationsController(
             var ids = pageItems.Select(x => x.Id).ToArray();
             var attemptRows = await db.BackgroundJobOutboxMessages.AsNoTracking()
                 .WhereIn(ids, x => x.JobId)
-                .Select(x => new { x.JobKind, x.JobId, x.ProcessingAttempts })
+                .Select(x => new { x.JobKind, x.JobId, x.ProcessingAttempts, x.LastError })
                 .ToListAsync(cancellationToken);
             var attempts = attemptRows.ToDictionary(
                 x => (x.JobKind.ToString(), x.JobId),
-                x => x.ProcessingAttempts);
+                x => new { x.ProcessingAttempts, x.LastError });
             pageItems = pageItems
                 .Select(x => x with
                 {
-                    ProcessingAttempts = attempts.GetValueOrDefault((x.Kind, x.Id))
+                    ProcessingAttempts = attempts.GetValueOrDefault((x.Kind, x.Id))?.ProcessingAttempts ?? 0,
+                    ErrorMessage = x.Kind == nameof(BackgroundJobKind.ComprehensiveAssessmentCalculation) &&
+                        !string.IsNullOrWhiteSpace(attempts.GetValueOrDefault((x.Kind, x.Id))?.LastError)
+                            ? attempts[(x.Kind, x.Id)].LastError!
+                            : x.ErrorMessage
                 })
                 .ToArray();
         }

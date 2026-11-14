@@ -48,6 +48,7 @@ public sealed class ComprehensiveAssessmentLiveRefreshWorker(
                         x.CalculationStatus != ComprehensiveAssessmentCalculationStatus.Running &&
                         x.LiveCalculationStatus != ComprehensiveAssessmentCalculationStatus.Queued &&
                         x.LiveCalculationStatus != ComprehensiveAssessmentCalculationStatus.Running &&
+                        x.LiveCalculationStatus != ComprehensiveAssessmentCalculationStatus.Failed &&
                         (!x.LiveCalculatedAt.HasValue || x.LiveCalculatedAt < staleBefore) &&
                         x.DimensionLocks.Any(d => d.Status != ComprehensiveAssessmentDimensionLockStatus.Locked))
             .OrderBy(x => x.LiveCalculatedAt)
@@ -76,6 +77,7 @@ public sealed class ComprehensiveAssessmentLiveRefreshWorker(
             outbox.ProcessingToken = null;
             outbox.LeaseExpiresAt = null;
             outbox.LastError = null;
+            outbox.ProcessingAttempts = 0;
         }
         await db.SaveChangesAsync(token);
         logger.LogInformation("Queued {Count} comprehensive assessment live refresh jobs.", batches.Count);
