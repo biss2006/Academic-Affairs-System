@@ -999,9 +999,11 @@ public sealed class ExamsController(
 
         var hasAssignedSeats = await db.ExamSeats.AnyAsync(x => x.ExamSessionId == id, cancellationToken);
         var blockedStudents = TeachingTaskRosterQuery.BlockedStudentIdsForTask(db, session.TeachingTaskId);
+        var excludedStudents = db.CourseExemptions.Where(x => x.TeachingTaskId == session.TeachingTaskId && x.Status == ApprovalStatus.Approved).Select(x => x.StudentId)
+            .Union(db.DeferredExams.Where(x => x.TeachingTaskId == session.TeachingTaskId && x.Status == ApprovalStatus.Approved).Select(x => x.StudentId));
         var assignedStudents = await db.ExamSeats.AsNoTracking()
             .Where(x => x.ExamSessionId == id)
-            .Where(x => !blockedStudents.Contains(x.StudentId))
+            .Where(x => !blockedStudents.Contains(x.StudentId) && !excludedStudents.Contains(x.StudentId))
             .OrderBy(x => x.ExamRoom!.Classroom!.Building!.Name)
             .ThenBy(x => x.ExamRoom!.Classroom!.Name)
             .ThenBy(x => x.SeatNumber)
@@ -1049,6 +1051,7 @@ public sealed class ExamsController(
             db,
             [session.TeachingTaskId],
             cancellationToken);
+        var excludedIds = (await excludedStudents.ToListAsync(cancellationToken)).ToHashSet();
 
         return Ok(new
         {
@@ -1065,7 +1068,7 @@ public sealed class ExamsController(
                 student.Name,
                 student.ClassName,
                 SeatNumber = (index + 1).ToString("D3")
-            })
+            }).Where(student => !excludedIds.Contains(student.StudentId))
         });
     }
 
@@ -1144,6 +1147,8 @@ public sealed class ExamsController(
                 .ToDictionaryAsync(session => session.Id, session => session.TeachingTaskId, cancellationToken);
         var blockedSeats = await TeachingTaskRosterQuery.LoadBlockedPairsAsync(db,
             taskBySession.Values, rooms.SelectMany(room => room.Seats).Select(seat => seat.StudentId), cancellationToken);
+        var approvalExclusions = await ExamApprovalExclusions.LoadAsync(db,
+            taskBySession.Values.Concat(legacySessions.Select(x => x.TeachingTaskId)), cancellationToken);
         var sheets = rooms.Select(room => new ExamSignInSessionData(
                 room.Id,
                 room.ExamDate,
@@ -1165,7 +1170,7 @@ public sealed class ExamsController(
                     .ToList(),
                 room.Seats
                     .Where(seat => taskBySession.TryGetValue(seat.ExamSessionId, out var taskId) &&
-                        !blockedSeats.Contains((taskId, seat.StudentId)))
+                        !blockedSeats.Contains((taskId, seat.StudentId)) && !approvalExclusions.Contains((taskId, seat.StudentId)))
                     .OrderBy(seat => seat.SeatNumber)
                     .Select(seat => new ExamSignInStudentData(
                         seat.StudentId,
@@ -1191,7 +1196,7 @@ public sealed class ExamsController(
                         student.StudentNumber,
                         student.Name,
                         student.ClassName,
-                        index + 1))
+                        index + 1)).Where(student => !approvalExclusions.Contains((session.TeachingTaskId, student.StudentId)))
                     .ToList())))
             .ToList();
         var data = new ExamSignInWorkbookData(
@@ -1323,11 +1328,13 @@ public sealed class ExamsController(
                 return ConflictProblem("当前账号未关联学生档案。");
 
             var blockedTaskIds = TeachingTaskRosterQuery.BlockedTaskIdsForStudent(db, studentId.Value);
+            var excludedTaskIds = ExamApprovalExclusions.TaskIdsForStudent(db, studentId.Value);
             var assignedSchedule = await db.ExamSeats.AsNoTracking()
                 .Where(x =>
                     x.StudentId == studentId.Value &&
                     x.ExamRoom!.ExamPlan!.Status == ExamPlanStatus.Published &&
-                    !blockedTaskIds.Contains(x.ExamSession!.TeachingTaskId))
+                    !blockedTaskIds.Contains(x.ExamSession!.TeachingTaskId) &&
+                    !excludedTaskIds.Contains(x.ExamSession.TeachingTaskId))
                 .Select(x => new
                 {
                     x.ExamSessionId,
@@ -1354,7 +1361,7 @@ public sealed class ExamsController(
             var legacySchedule = await db.ExamSessions.AsNoTracking()
                 .Where(x => x.ExamPlan!.Status == ExamPlanStatus.Published &&
                     !x.RoomLinks.Any() &&
-                    rosterTaskIds.Contains(x.TeachingTaskId))
+                    rosterTaskIds.Contains(x.TeachingTaskId) && !excludedTaskIds.Contains(x.TeachingTaskId))
                 .OrderBy(x => x.ExamDate).ThenBy(x => x.StartPeriod)
                 .Select(x => new
                 {

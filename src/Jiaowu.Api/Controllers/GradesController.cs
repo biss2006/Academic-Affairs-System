@@ -229,6 +229,22 @@ public sealed class GradesController(
         if (studentIds.Count == 0)
             return ConflictProblem("教学班当前没有有效学生，无法建立成绩单。");
 
+        // Applications can be approved before the grade sheet exists. Apply the
+        // most recent approval when the student's initial record is created.
+        var exemptions = await db.CourseExemptions.AsNoTracking()
+            .Where(x => x.TeachingTaskId == task.Id && x.Status == ApprovalStatus.Approved)
+            .Select(x => new { x.StudentId, x.ReviewedAt })
+            .ToListAsync(cancellationToken);
+        var deferred = await db.DeferredExams.AsNoTracking()
+            .Where(x => x.TeachingTaskId == task.Id && x.Status == ApprovalStatus.Approved)
+            .Select(x => new { x.StudentId, x.ReviewedAt })
+            .ToListAsync(cancellationToken);
+        var approvedStatuses = exemptions
+            .Select(x => (x.StudentId, x.ReviewedAt, Status: GradeExamStatus.Exempt))
+            .Concat(deferred.Select(x => (x.StudentId, x.ReviewedAt, Status: GradeExamStatus.Deferred)))
+            .GroupBy(x => x.StudentId)
+            .ToDictionary(x => x.Key, x => x.OrderByDescending(a => a.ReviewedAt).First().Status);
+
         var sheet = new GradeSheet
         {
             TeachingTaskId = task.Id,
@@ -239,6 +255,7 @@ public sealed class GradesController(
             Records = studentIds.Select(studentId => new GradeRecord
             {
                 StudentId = studentId,
+                ExamStatus = approvedStatuses.GetValueOrDefault(studentId, GradeExamStatus.Normal),
                 ItemScores = items.Select(item => new GradeItemScore
                 {
                     GradeItemId = item.Id
