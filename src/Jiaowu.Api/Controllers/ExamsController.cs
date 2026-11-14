@@ -1000,7 +1000,8 @@ public sealed class ExamsController(
         var hasAssignedSeats = await db.ExamSeats.AnyAsync(x => x.ExamSessionId == id, cancellationToken);
         var blockedStudents = TeachingTaskRosterQuery.BlockedStudentIdsForTask(db, session.TeachingTaskId);
         var excludedStudents = db.CourseExemptions.Where(x => x.TeachingTaskId == session.TeachingTaskId && x.Status == ApprovalStatus.Approved).Select(x => x.StudentId)
-            .Union(db.DeferredExams.Where(x => x.TeachingTaskId == session.TeachingTaskId && x.Status == ApprovalStatus.Approved).Select(x => x.StudentId));
+            .Union(db.DeferredExams.Where(x => x.TeachingTaskId == session.TeachingTaskId && x.Status == ApprovalStatus.Approved).Select(x => x.StudentId))
+            .Union(db.ExamEligibilityDecisions.Where(x => x.TeachingTaskId == session.TeachingTaskId && x.Cancelled).Select(x => x.StudentId));
         var assignedStudents = await db.ExamSeats.AsNoTracking()
             .Where(x => x.ExamSessionId == id)
             .Where(x => !blockedStudents.Contains(x.StudentId) && !excludedStudents.Contains(x.StudentId))

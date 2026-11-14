@@ -152,6 +152,7 @@ const examStatusLabels = computed<Record<string, string>>(() => ({
   Deferred: t("gradesScript.deferred"),
   Exempt: t("gradesScript.exempt"),
   Makeup: t("gradesScript.makeup"),
+  Disqualified: t("gradesScript.disqualified"),
 }));
 const evaluationMethodLabels = computed<Record<string, string>>(() => ({
   Percentage: t("gradesScript.percentage"),
@@ -410,7 +411,7 @@ async function createSheet() {
 }
 
 function gradeRecordPayload() {
-  return detail.value.records.map((record: any) => ({
+  return detail.value.records.filter((record: any) => record.examStatus !== "Disqualified").map((record: any) => ({
     id: record.id,
     regularScore: record.regularScore,
     finalScore: record.finalScore,
@@ -1778,7 +1779,7 @@ onMounted(async () => {
                 >
                   <template #default="{ row }">
                     <el-select
-                      v-if="detail.canEdit && !hasSubmittedComponent(row)"
+                      v-if="detail.canEdit && !hasSubmittedComponent(row) && row.examStatus !== 'Disqualified'"
                       v-model="row.examStatus"
                       size="small"
                     >
@@ -1787,6 +1788,7 @@ onMounted(async () => {
                         :key="value"
                         :label="label"
                         :value="value"
+                        :disabled="value === 'Disqualified'"
                       />
                     </el-select>
                     <span v-else>{{ examStatusLabels[row.examStatus] }}</span>
@@ -1798,7 +1800,7 @@ onMounted(async () => {
                 >
                   <template #default="{ row }">
                     <el-input
-                      v-if="detail.canEdit"
+                      v-if="detail.canEdit && row.examStatus !== 'Disqualified'"
                       v-model="row.notes"
                       maxlength="300"
                       size="small"

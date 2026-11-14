@@ -912,6 +912,7 @@ export default {
       Deferred: "缓考",
       Exempt: "免修",
       Makeup: "补考",
+      Disqualified: "取消考试资格",
     },
   },
   courseStats: {

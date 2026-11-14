@@ -23,6 +23,7 @@ export default {
     deferred: "Deferred",
     exempt: "Exempt",
     makeup: "Makeup",
+    disqualified: "Exam disqualified",
     percentage: "Percentage",
     passFail: "Pass/fail",
     abcdeLetterGrades: "ABCDE letter grades",

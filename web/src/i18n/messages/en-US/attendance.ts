@@ -1,4 +1,7 @@
 export default {
+  examEligibility: {
+    title: "Exam eligibility review", confirm: "Confirm exam eligibility", cancelPrompt: "{name}: cancel exam eligibility (retake required, no makeup exam). Enter a reason:", exemptPrompt: "{name}: exempt or restore exam eligibility. Enter a reason:", commentRequired: "Enter a reason", saved: "Saved", periodPrompt: "Enter the number of class periods (1–24):", editPeriods: "Edit class periods", periodError: "Enter an integer from 1 to 24", periodEdit: "Periods: {count} (edit)", periods: "Class periods", explanation: "Only submitted attendance counts. The teacher reviews students with more than 3 absent periods or leave exceeding two thirds of planned course hours. A disqualified student cannot sit the exam or a makeup exam and must retake the course.", hours: "Absent / leave / total hours", cancelled: "Disqualified", exempted: "Exempted", pending: "Awaiting review", normal: "Normal", cancel: "Disqualify", restore: "Exempt / restore"
+  },
   teacherAttendanceScript: {
     present: "Present",
     absent: "Absent",

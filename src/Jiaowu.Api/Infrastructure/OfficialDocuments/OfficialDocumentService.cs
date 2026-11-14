@@ -164,6 +164,7 @@ public sealed class OfficialDocumentService(
         GradeExamStatus.Deferred => "缓考",
         GradeExamStatus.Exempt => "免修",
         GradeExamStatus.Makeup => "补考",
+        GradeExamStatus.Disqualified => "取消考试资格",
         _ => "未知"
     };
 }

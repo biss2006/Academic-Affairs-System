@@ -15,6 +15,8 @@ public sealed class DevelopmentSqliteMigrator(
     private const string GradesMigration = "20260724_07_grades";
     private const string ExamsMigration = "20260724_08_exams";
     private const string AttendanceMigration = "20260724_08b_attendance";
+    private const string AttendancePeriodCountMigration = "20261114_attendance_period_count";
+    private const string ExamEligibilityDecisionMigration = "20261114_exam_eligibility_decision";
     private const string StudentStatusChangesMigration = "20260724_09_student_status_changes";
     private const string StudentStatusChangeHistoryMigration = "20261107_student_status_change_history";
     private const string StudentStatusCourseEffectsMigration = "20261108_student_status_course_effects";
@@ -395,6 +397,17 @@ public sealed class DevelopmentSqliteMigrator(
             AttendanceMigration,
             attendanceSheetsExist ? [] : AttendanceStatements,
             cancellationToken);
+
+        var attendancePeriodCountExists = await db.Database.SqlQueryRaw<int>(
+            "SELECT COUNT(*) AS \"Value\" FROM pragma_table_info('AttendanceSheets') WHERE name = 'PeriodCount'")
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(AttendancePeriodCountMigration, attendancePeriodCountExists ? [] :
+            ["ALTER TABLE \"AttendanceSheets\" ADD COLUMN \"PeriodCount\" INTEGER NOT NULL DEFAULT 1;"], cancellationToken);
+        var examEligibilityDecisionExists = await db.Database.SqlQueryRaw<int>(
+            "SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'ExamEligibilityDecisions'")
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(ExamEligibilityDecisionMigration, examEligibilityDecisionExists ? [] :
+            ["CREATE TABLE \"ExamEligibilityDecisions\" (\"TeachingTaskId\" TEXT NOT NULL, \"StudentId\" TEXT NOT NULL, \"Cancelled\" INTEGER NOT NULL, \"PreviousExamStatus\" INTEGER NULL, \"PreviousGradeResult\" INTEGER NULL, \"Comment\" TEXT NULL, \"ReviewedByUserId\" TEXT NOT NULL, \"ReviewedAt\" TEXT NOT NULL, PRIMARY KEY (\"TeachingTaskId\", \"StudentId\"), FOREIGN KEY (\"TeachingTaskId\") REFERENCES \"TeachingTasks\" (\"Id\") ON DELETE RESTRICT, FOREIGN KEY (\"StudentId\") REFERENCES \"Students\" (\"Id\") ON DELETE RESTRICT);"], cancellationToken);
 
         var examSchedulingOptimizationExists = await db.Database
             .SqlQueryRaw<int>(

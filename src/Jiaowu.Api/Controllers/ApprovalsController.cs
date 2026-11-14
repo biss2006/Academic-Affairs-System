@@ -806,12 +806,14 @@ public sealed class ApprovalsController(
         if (!CanReviewSnapshot(ex.ReviewerRoleSnapshot)) return Forbid();
         if (ex.Status != ApprovalStatus.Submitted) return ConflictProblem("申请已处理，不能重复审核。");
         ex.Status = ApprovalStatus.Approved; ex.ReviewedAt = DateTime.UtcNow; ex.ReviewedByUserId = scope.Current.UserId;
+        var eligibility = await db.ExamEligibilityDecisions.FirstOrDefaultAsync(x => x.TeachingTaskId == ex.TeachingTaskId && x.StudentId == ex.StudentId && x.Cancelled, ct);
+        if (eligibility is not null) { eligibility.PreviousExamStatus = GradeExamStatus.Exempt; eligibility.PreviousGradeResult = null; }
         // Auto-apply: mark grade record as exempt
         var sheet = await db.GradeSheets.FirstOrDefaultAsync(x => x.TeachingTaskId == ex.TeachingTaskId, ct);
         if (sheet is not null)
         {
             var record = await db.GradeRecords.FirstOrDefaultAsync(x => x.GradeSheetId == sheet.Id && x.StudentId == ex.StudentId, ct);
-            if (record is not null) { record.ExamStatus = GradeExamStatus.Exempt; record.RegularScore = null; record.FinalScore = null; record.TotalScore = null; record.GradePoint = null; }
+            if (record is not null && record.ExamStatus != GradeExamStatus.Disqualified) { record.ExamStatus = GradeExamStatus.Exempt; record.RegularScore = null; record.FinalScore = null; record.TotalScore = null; record.GradePoint = null; }
         }
         await db.SaveChangesAsync(ct);
         await NotifyStudent(ex.StudentId, "免修申请已通过", $"《{ex.TeachingTask!.Course!.Name}》免修已批准。", ct);
@@ -893,12 +895,14 @@ public sealed class ApprovalsController(
         if (!CanReviewSnapshot(d.ReviewerRoleSnapshot)) return Forbid();
         if (d.Status != ApprovalStatus.Submitted) return ConflictProblem("申请已处理，不能重复审核。");
         d.Status = ApprovalStatus.Approved; d.ReviewedAt = DateTime.UtcNow; d.ReviewedByUserId = scope.Current.UserId;
+        var eligibility = await db.ExamEligibilityDecisions.FirstOrDefaultAsync(x => x.TeachingTaskId == d.TeachingTaskId && x.StudentId == d.StudentId && x.Cancelled, ct);
+        if (eligibility is not null) eligibility.PreviousExamStatus = GradeExamStatus.Deferred;
         // Auto-apply: set grade record to deferred
         var sheet = await db.GradeSheets.FirstOrDefaultAsync(x => x.TeachingTaskId == d.TeachingTaskId, ct);
         if (sheet is not null)
         {
             var record = await db.GradeRecords.FirstOrDefaultAsync(x => x.GradeSheetId == sheet.Id && x.StudentId == d.StudentId, ct);
-            if (record is not null) record.ExamStatus = GradeExamStatus.Deferred;
+            if (record is not null && record.ExamStatus != GradeExamStatus.Disqualified) record.ExamStatus = GradeExamStatus.Deferred;
         }
         await db.SaveChangesAsync(ct);
         await NotifyStudent(d.StudentId, "缓考申请已通过", $"《{d.TeachingTask!.Course!.Name}》缓考已批准。", ct);

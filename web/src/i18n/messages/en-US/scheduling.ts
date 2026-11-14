@@ -949,6 +949,7 @@ export default {
       Deferred: "Deferred",
       Exempt: "Exempt",
       Makeup: "Makeup exam",
+      Disqualified: "Exam disqualified",
     },
   },
   courseStats: {

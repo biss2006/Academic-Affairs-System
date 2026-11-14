@@ -129,6 +129,10 @@ public sealed class MakeupExamEligibilityService(AppDbContext db)
             }
         }
 
+        var cancelledIds = await db.ExamEligibilityDecisions.AsNoTracking()
+            .Where(x => x.TeachingTaskId == teachingTaskId && x.Cancelled)
+            .Select(x => x.StudentId).ToListAsync(cancellationToken);
+        foreach (var id in cancelledIds) results.Remove(id);
         return [.. results.Values.OrderBy(x => x.StudentNumber)];
     }
 }

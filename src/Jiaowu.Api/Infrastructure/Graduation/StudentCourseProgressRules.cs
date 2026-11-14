@@ -60,6 +60,7 @@ public static class StudentCourseProgressRules
 
     public static bool IsFailed(StudentCourseAttemptSnapshot attempt) =>
         attempt.ExamStatus == GradeExamStatus.Absent ||
+        attempt.ExamStatus == GradeExamStatus.Disqualified ||
         attempt.Passed == false ||
         attempt.Passed is null && attempt.TotalScore is decimal score && score < 60;
 }

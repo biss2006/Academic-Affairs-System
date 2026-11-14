@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261114073302_AssessmentDeclarationConcurrency";
+    public override string LastMigrationId => "20261114133055_AttendanceExamEligibility";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -646,6 +646,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Notes")
                     .HasMaxLength(500)
                     .HasColumnType("varchar(500)");
+
+                b.Property<int>("PeriodCount")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int")
+                    .HasDefaultValue(1);
 
                 b.Property<int>("Status")
                     .HasColumnType("int");
@@ -4178,6 +4183,40 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("IX_ExamArrangementJobs_Kind_Plan_CreatedAt");
 
                 b.ToTable("ExamArrangementJobs");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ExamEligibilityDecision", b =>
+            {
+                b.Property<Guid>("TeachingTaskId")
+                    .HasColumnType("char(36)");
+
+                b.Property<Guid>("StudentId")
+                    .HasColumnType("char(36)");
+
+                b.Property<bool>("Cancelled")
+                    .HasColumnType("tinyint(1)");
+
+                b.Property<string>("Comment")
+                    .HasMaxLength(500)
+                    .HasColumnType("varchar(500)");
+
+                b.Property<int?>("PreviousExamStatus")
+                    .HasColumnType("int");
+
+                b.Property<int?>("PreviousGradeResult")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("ReviewedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<Guid>("ReviewedByUserId")
+                    .HasColumnType("char(36)");
+
+                b.HasKey("TeachingTaskId", "StudentId");
+
+                b.HasIndex("StudentId");
+
+                b.ToTable("ExamEligibilityDecisions");
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ExamPlan", b =>
@@ -10520,6 +10559,25 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("AcademicTerm");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ExamEligibilityDecision", b =>
+            {
+                b.HasOne("Jiaowu.Api.Domain.Academic.Student", "Student")
+                    .WithMany()
+                    .HasForeignKey("StudentId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Jiaowu.Api.Domain.Academic.TeachingTask", "TeachingTask")
+                    .WithMany()
+                    .HasForeignKey("TeachingTaskId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Student");
+
+                b.Navigation("TeachingTask");
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ExamPlan", b =>

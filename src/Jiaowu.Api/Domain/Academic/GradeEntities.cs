@@ -282,7 +282,8 @@ public enum GradeExamStatus
     Absent = 2,
     Deferred = 3,
     Exempt = 4,
-    Makeup = 5
+    Makeup = 5,
+    Disqualified = 6
 }
 
 public enum GradeItemSourceType

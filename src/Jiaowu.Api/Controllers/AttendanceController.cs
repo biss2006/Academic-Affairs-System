@@ -9,6 +9,7 @@ using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Excel;
 using Jiaowu.Api.Infrastructure.Files;
+using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Teaching;
@@ -177,6 +178,7 @@ public sealed class AttendanceController(
                 x.Id,
                 x.Name,
                 x.AttendanceDate,
+                x.PeriodCount,
                 x.Status,
                 x.CheckInMethod,
                 x.CheckInStartsAt,
@@ -261,6 +263,7 @@ public sealed class AttendanceController(
             TeachingTaskId = request.TeachingTaskId,
             Name = request.Name.Trim(),
             AttendanceDate = request.AttendanceDate,
+            PeriodCount = request.PeriodCount,
             CheckInMethod = checkInMethod,
             CheckInToken = checkInToken,
             CheckInStartsAt = checkInMethod == AttendanceCheckInMethod.Manual
@@ -311,6 +314,7 @@ public sealed class AttendanceController(
                 x.TeachingTaskId,
                 x.Name,
                 x.AttendanceDate,
+                x.PeriodCount,
                 x.Status,
                 x.CheckInMethod,
                 x.CheckInStartsAt,
@@ -468,6 +472,7 @@ public sealed class AttendanceController(
                 sheet.TeachingTaskId,
                 sheet.Name,
                 sheet.AttendanceDate,
+                sheet.PeriodCount,
                 sheet.Status,
                 sheet.CheckInMethod,
                 sheet.CheckInStartsAt,
@@ -499,7 +504,8 @@ public sealed class AttendanceController(
                              x.RiskFlags.Contains("RepeatedFailures"))
                 }
             },
-            CanEdit = canEdit
+            CanEdit = canEdit,
+            CanManagePeriods = canManage
         });
     }
 
@@ -1262,6 +1268,106 @@ public sealed class AttendanceController(
         return NoContent();
     }
 
+    [HttpPut("sheets/{id:guid}/period-count")]
+    [Authorize(Roles = AttendanceRoles)]
+    public async Task<ActionResult> SetPeriodCount(Guid id, AttendancePeriodCountRequest request, CancellationToken ct)
+    {
+        var sheet = await db.AttendanceSheets.Include(x => x.TeachingTask).FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (sheet is null || !await AccessibleTasks().AnyAsync(x => x.Id == sheet.TeachingTaskId, ct)) return NotFound();
+        if (!await CanManageTaskAsync(sheet.TeachingTaskId, ct)) return Forbid();
+        sheet.PeriodCount = request.PeriodCount;
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    [HttpGet("tasks/{taskId:guid}/exam-eligibility")]
+    [Authorize(Roles = AttendanceRoles)]
+    public async Task<ActionResult> GetExamEligibility(Guid taskId, CancellationToken ct)
+    {
+        var task = await AccessibleTasks().AsNoTracking().Where(x => x.Id == taskId)
+            .Select(x => new { x.Id, x.Course!.TotalHours }).FirstOrDefaultAsync(ct);
+        if (task is null) return NotFound();
+        if (!await CanManageTaskAsync(taskId, ct)) return Forbid();
+        var roster = await TeachingTaskRosterQuery.LoadForTasksAsync(db, [taskId], ct);
+        var records = await db.AttendanceRecords.AsNoTracking()
+            .Where(x => x.AttendanceSheet!.TeachingTaskId == taskId && x.AttendanceSheet.Status == AttendanceSheetStatus.Submitted)
+            .Select(x => new { x.StudentId, x.Status, x.AttendanceSheet!.PeriodCount }).ToListAsync(ct);
+        var decisions = await db.ExamEligibilityDecisions.AsNoTracking().Where(x => x.TeachingTaskId == taskId).ToListAsync(ct);
+        return Ok(roster.Select(student => {
+            var rows = records.Where(x => x.StudentId == student.StudentId).ToList();
+            var absent = rows.Where(x => x.Status == AttendanceStatus.Absent).Sum(x => x.PeriodCount);
+            var leave = rows.Where(x => x.Status == AttendanceStatus.Leave).Sum(x => x.PeriodCount);
+            var decision = decisions.FirstOrDefault(x => x.StudentId == student.StudentId);
+            return new { student.StudentId, student.StudentNumber, student.Name, student.ClassName, AbsentPeriods = absent,
+                LeavePeriods = leave, TotalHours = task.TotalHours, EligibleForReview = absent > 3 || (task.TotalHours > 0 && leave * 3 > task.TotalHours * 2),
+                Cancelled = (bool?)decision?.Cancelled, decision?.Comment, decision?.ReviewedAt };
+        }));
+    }
+
+    [HttpPut("tasks/{taskId:guid}/exam-eligibility/{studentId:guid}")]
+    [Authorize(Roles = AttendanceRoles)]
+    public async Task<ActionResult> ReviewExamEligibility(Guid taskId, Guid studentId, ExamEligibilityReviewRequest request, CancellationToken ct)
+    {
+        var task = await AccessibleTasks().AsNoTracking().Where(x => x.Id == taskId)
+            .Select(x => new { x.Id, x.Course!.TotalHours }).FirstOrDefaultAsync(ct);
+        if (task is null) return NotFound();
+        if (!await CanManageTaskAsync(taskId, ct)) return Forbid();
+        if (!await TeachingTaskRosterQuery.ForTask(db, taskId).AnyAsync(x => x.Id == studentId, ct)) return NotFound();
+        var records = await db.AttendanceRecords.AsNoTracking().Where(x => x.StudentId == studentId &&
+            x.AttendanceSheet!.TeachingTaskId == taskId && x.AttendanceSheet.Status == AttendanceSheetStatus.Submitted)
+            .Select(x => new { x.Status, x.AttendanceSheet!.PeriodCount }).ToListAsync(ct);
+        var absent = records.Where(x => x.Status == AttendanceStatus.Absent).Sum(x => x.PeriodCount);
+        var leave = records.Where(x => x.Status == AttendanceStatus.Leave).Sum(x => x.PeriodCount);
+        if (request.Cancelled && !(absent > 3 || (task.TotalHours > 0 && leave * 3 > task.TotalHours * 2)))
+            return ConflictProblem("该学生尚未达到考勤取消考试资格条件。");
+        if (request.Cancelled && await db.MakeupExamEnrollments.AnyAsync(x => x.StudentId == studentId && x.MakeupExamSession!.TeachingTaskId == taskId && x.MakeupExamSession.MakeupExamPlan!.Status != MakeupExamPlanStatus.Archived, ct))
+            return ConflictProblem("该学生已有补考安排，请先处理补考安排。");
+        if (request.Cancelled && await db.GradeRecords.AnyAsync(x => x.StudentId == studentId &&
+            x.GradeSheet!.TeachingTaskId == taskId && (x.PublishedAt != null || x.GradeSheet.Status != GradeSheetStatus.Draft && x.GradeSheet.Status != GradeSheetStatus.Returned || x.ScoreSubmissions.Any()), ct))
+            return ConflictProblem("该学生成绩已提交或发布，请先处理成绩后再取消考试资格。");
+        var decision = await db.ExamEligibilityDecisions.FindAsync([taskId, studentId], ct);
+        if (decision is null) { decision = new ExamEligibilityDecision { TeachingTaskId = taskId, StudentId = studentId }; db.ExamEligibilityDecisions.Add(decision); }
+        var grade = await db.GradeRecords.Include(x => x.ItemScores).Include(x => x.GradeSheet).ThenInclude(x => x!.Items)
+            .FirstOrDefaultAsync(x => x.StudentId == studentId && x.GradeSheet!.TeachingTaskId == taskId, ct);
+        if (grade is not null)
+        {
+            if (grade.GradeSheet!.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned) ||
+                await db.Set<GradeScoreSubmission>().AnyAsync(x => x.GradeRecordId == grade.Id, ct))
+                return ConflictProblem("该学生成绩已提交或发布，请先处理成绩后再修改考试资格。");
+            if (request.Cancelled)
+            {
+                if (grade.ExamStatus != GradeExamStatus.Disqualified)
+                {
+                    decision.PreviousExamStatus = grade.ExamStatus;
+                    decision.PreviousGradeResult = grade.Result;
+                }
+                grade.ExamStatus = GradeExamStatus.Disqualified;
+                grade.TotalScore = null; grade.GradePoint = null; grade.IsPassed = null; grade.Result = null;
+            }
+            else if (grade.ExamStatus == GradeExamStatus.Disqualified)
+            {
+                var previous = decision.PreviousExamStatus;
+                if (previous is null)
+                {
+                    var exemption = await db.CourseExemptions.AsNoTracking().Where(x => x.StudentId == studentId && x.TeachingTaskId == taskId && x.Status == ApprovalStatus.Approved).OrderByDescending(x => x.ReviewedAt).Select(x => x.ReviewedAt).FirstOrDefaultAsync(ct);
+                    var deferred = await db.DeferredExams.AsNoTracking().Where(x => x.StudentId == studentId && x.TeachingTaskId == taskId && x.Status == ApprovalStatus.Approved).OrderByDescending(x => x.ReviewedAt).Select(x => x.ReviewedAt).FirstOrDefaultAsync(ct);
+                    previous = exemption.HasValue && (!deferred.HasValue || exemption >= deferred) ? GradeExamStatus.Exempt : deferred.HasValue ? GradeExamStatus.Deferred : GradeExamStatus.Normal;
+                }
+                grade.ExamStatus = previous.Value;
+                grade.Result = decision.PreviousGradeResult;
+                grade.TotalScore = GradeCalculator.CalculateTotal(grade.RegularScore, grade.FinalScore, grade.ItemScores.ToList(), grade.GradeSheet.RegularWeight, grade.GradeSheet.FinalWeight, grade.GradeSheet.Items.ToList(), grade.ExamStatus);
+                grade.IsPassed = GradeCalculator.CalculatePassed(grade.GradeSheet.EvaluationMethod, grade.TotalScore, grade.Result);
+                grade.GradePoint = GradeCalculator.CalculateGradePoint(grade.GradeSheet.EvaluationMethod, grade.TotalScore, grade.Result);
+            }
+        }
+        decision.Cancelled = request.Cancelled;
+        decision.Comment = Normalize(request.Comment);
+        decision.ReviewedByUserId = currentUserDataScope.Current.UserId;
+        decision.ReviewedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
     private IQueryable<TeachingTask> AccessibleTasks()
     {
         var source = db.TeachingTasks.AsQueryable();
@@ -1799,7 +1905,11 @@ public sealed record AttendanceSheetRequest(
     [Range(1, 180)] int? CheckInDurationMinutes,
     [Range(-90, 90)] decimal? TargetLatitude,
     [Range(-180, 180)] decimal? TargetLongitude,
-    [Range(20, 1000)] int? LocationRadiusMeters);
+    [Range(20, 1000)] int? LocationRadiusMeters,
+    [Range(1, 24)] int PeriodCount = 1);
+
+public sealed record AttendancePeriodCountRequest([Range(1, 24)] int PeriodCount);
+public sealed record ExamEligibilityReviewRequest(bool Cancelled, [MaxLength(500)] string? Comment);
 
 public sealed record AttendanceRecordsRequest(
     IReadOnlyCollection<AttendanceRecordRequest> Records);

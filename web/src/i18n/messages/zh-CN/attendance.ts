@@ -1,4 +1,7 @@
 export default {
+  examEligibility: {
+    title: "考试资格审核", confirm: "考试资格确认", cancelPrompt: "{name}：确认取消考试资格（不得补考，只能重修）。请输入处理说明：", exemptPrompt: "{name}：确认豁免或恢复考试资格。请输入处理说明：", commentRequired: "请输入处理说明", saved: "已保存", periodPrompt: "请输入本次点名对应的课时数（1–24）：", editPeriods: "修改课时数", periodError: "请输入 1 至 24 的整数", periodEdit: "课时：{count}（修改）", periods: "本次课时数", explanation: "仅统计已提交考勤。旷课超过 3 节或请假超过课程总学时的 2/3 时，由教师确认取消资格或豁免。取消后不得参加该课程考试和补考，只能重修。", hours: "旷课 / 请假 / 总学时", cancelled: "已取消", exempted: "已豁免", pending: "待教师确认", normal: "正常", cancel: "取消资格", restore: "豁免 / 恢复"
+  },
   teacherAttendanceScript: {
     present: "出勤",
     absent: "缺勤",

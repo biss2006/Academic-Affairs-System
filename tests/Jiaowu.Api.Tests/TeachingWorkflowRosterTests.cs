@@ -228,6 +228,9 @@ public sealed class TeachingWorkflowRosterTests
         Assert.Equal(1, await db.AttendanceRecords.CountAsync());
 
         db.ChangeTracker.Clear();
+        db.ExamEligibilityDecisions.Add(new ExamEligibilityDecision { TeachingTaskId = task.Id, StudentId = student.Id,
+            Cancelled = true, ReviewedAt = DateTime.UtcNow, ReviewedByUserId = teacherUserId });
+        await db.SaveChangesAsync();
         var grades = new GradesController(db, scope);
         var gradeResult = await grades.CreateSheet(
             new GradeSheetRequest(task.Id, 40, 60, []),
@@ -235,6 +238,9 @@ public sealed class TeachingWorkflowRosterTests
         Assert.IsType<CreatedResult>(gradeResult);
         Assert.Equal(1, await db.GradeRecords.CountAsync());
         var originalGradeRecord = await db.GradeRecords.SingleAsync();
+        Assert.Equal(GradeExamStatus.Disqualified, originalGradeRecord.ExamStatus);
+        db.ExamEligibilityDecisions.Remove(await db.ExamEligibilityDecisions.SingleAsync());
+        originalGradeRecord.ExamStatus = GradeExamStatus.Normal;
         originalGradeRecord.RegularScore = 80;
         await db.SaveChangesAsync();
 
@@ -354,13 +360,13 @@ public sealed class TeachingWorkflowRosterTests
         var examSessionId = examPlan.Sessions.Single().Id;
         var rosterResult = Assert.IsType<OkObjectResult>(
             await exams.GetRoster(examSessionId, CancellationToken.None));
-        Assert.Single(ReadEnumerableProperty(rosterResult.Value!, "Students"));
+        Assert.Empty(ReadEnumerableProperty(rosterResult.Value!, "Students"));
 
         var studentExams = new ExamsController(
             db,
             new StudentDataScope(studentUserId),
             NoOpAppCache.Instance);
-        Assert.Single(ReadItems(
+        Assert.Empty(ReadItems(
             await studentExams.GetMySchedule(CancellationToken.None)));
         var teacherExams = new ExamsController(
             db,
@@ -375,8 +381,8 @@ public sealed class TeachingWorkflowRosterTests
         using var workbook = new XLWorkbook(workbookStream);
         Assert.Equal(2, workbook.Worksheets.Count);
         var signInSheet = workbook.Worksheets.Single(x => x.Name != "考场汇总");
-        Assert.Equal("202601001", signInSheet.Cell("C8").GetString());
-        Assert.Equal("周同学", signInSheet.Cell("D8").GetString());
+        Assert.NotEqual("202601001", signInSheet.Cell("C8").GetString());
+        Assert.NotEqual("周同学", signInSheet.Cell("D8").GetString());
 
         var filteredExport = Assert.IsType<AcceptedAtActionResult>(
             await exams.StartSignInExport(

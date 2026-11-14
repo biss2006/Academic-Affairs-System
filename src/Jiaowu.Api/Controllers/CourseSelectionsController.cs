@@ -2123,6 +2123,9 @@ public sealed class CourseSelectionsController(
                 x.IsPassed))
             .ToListAsync(cancellationToken);
 
+        var cancelledCourseIds = await db.ExamEligibilityDecisions.AsNoTracking()
+            .Where(x => x.StudentId == studentId && x.Cancelled && x.TeachingTask!.AcademicTermId != targetAcademicTermId)
+            .Select(x => x.TeachingTask!.CourseId).Distinct().ToListAsync(cancellationToken);
         return attempts
             .GroupBy(x => x.CourseId)
             .Where(group =>
@@ -2133,9 +2136,10 @@ public sealed class CourseSelectionsController(
                         x.ExamStatus,
                         x.Passed)),
                     false);
-                return evaluation.HasFailedAttempt && !evaluation.HasPassedAttempt;
+                return (evaluation.HasFailedAttempt || cancelledCourseIds.Contains(group.Key)) && !evaluation.HasPassedAttempt;
             })
             .Select(group => group.Key)
+            .Concat(cancelledCourseIds.Where(id => attempts.All(x => x.CourseId != id)))
             .ToHashSet();
     }
 
@@ -2158,7 +2162,10 @@ public sealed class CourseSelectionsController(
                 x.IsPassed))
             .ToListAsync(cancellationToken);
         var evaluation = StudentCourseProgressRules.Evaluate(attempts, false);
-        return evaluation.HasFailedAttempt && !evaluation.HasPassedAttempt;
+        var cancelled = await db.ExamEligibilityDecisions.AsNoTracking().AnyAsync(x =>
+            x.StudentId == studentId && x.Cancelled && x.TeachingTask!.CourseId == courseId &&
+            x.TeachingTask.AcademicTermId != targetAcademicTermId, cancellationToken);
+        return (evaluation.HasFailedAttempt || cancelled) && !evaluation.HasPassedAttempt;
     }
 
     private async Task<EnrollmentEligibility> EvaluateEnrollmentEligibilityAsync(

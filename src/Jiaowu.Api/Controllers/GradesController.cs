@@ -244,6 +244,9 @@ public sealed class GradesController(
             .Concat(deferred.Select(x => (x.StudentId, x.ReviewedAt, Status: GradeExamStatus.Deferred)))
             .GroupBy(x => x.StudentId)
             .ToDictionary(x => x.Key, x => x.OrderByDescending(a => a.ReviewedAt).First().Status);
+        var disqualifiedIds = await db.ExamEligibilityDecisions.AsNoTracking()
+            .Where(x => x.TeachingTaskId == task.Id && x.Cancelled).Select(x => x.StudentId).ToListAsync(cancellationToken);
+        foreach (var studentId in disqualifiedIds) approvedStatuses[studentId] = GradeExamStatus.Disqualified;
 
         var sheet = new GradeSheet
         {
@@ -568,6 +571,8 @@ public sealed class GradesController(
                         : "百分制成绩不能填写等级结果。");
 
             var record = records[item.Id];
+            if (record.ExamStatus == GradeExamStatus.Disqualified || item.ExamStatus == GradeExamStatus.Disqualified)
+                return ConflictProblem("取消考试资格的学生成绩由考勤资格审核管理，不能在此修改。");
             if (record.ScoreSubmissions.Count != 0 &&
                 record.ExamStatus != item.ExamStatus)
                 return ConflictProblem("已有分项提交的学生不能修改考试状态。");
@@ -1288,7 +1293,8 @@ public sealed class GradesController(
             values.Add(record.ExamStatus == GradeExamStatus.Normal ? "正常" :
                 record.ExamStatus == GradeExamStatus.Absent ? "缺考" :
                 record.ExamStatus == GradeExamStatus.Deferred ? "缓考" :
-                record.ExamStatus == GradeExamStatus.Exempt ? "免修" : "正常");
+                record.ExamStatus == GradeExamStatus.Exempt ? "免修" :
+                record.ExamStatus == GradeExamStatus.Disqualified ? "取消考试资格" : "正常");
             values.Add(record.Notes);
             return (IReadOnlyList<object?>)values;
         }).ToList();
@@ -1423,6 +1429,12 @@ public sealed class GradesController(
             if (!studentMap.TryGetValue(studentNumber, out var record))
             {
                 errors.Add(GradeMessage($"第 {row.RowNumber} 行：学号“{studentNumber}”不在本成绩单中。", $"Row {row.RowNumber}: student number “{studentNumber}” is not on this grade sheet."));
+                continue;
+            }
+            if (record.ExamStatus == GradeExamStatus.Disqualified)
+            {
+                if (row["考试状态"]?.Trim() != "取消考试资格")
+                    errors.Add(GradeMessage($"第 {row.RowNumber} 行：该学生已取消考试资格，不能导入成绩。", $"Row {row.RowNumber}: the student is disqualified from the exam."));
                 continue;
             }
 

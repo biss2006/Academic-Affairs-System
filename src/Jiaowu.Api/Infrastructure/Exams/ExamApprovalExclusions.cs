@@ -10,6 +10,8 @@ public static class ExamApprovalExclusions
         db.CourseExemptions.Where(x => x.StudentId == studentId && x.Status == ApprovalStatus.Approved)
             .Select(x => x.TeachingTaskId)
             .Union(db.DeferredExams.Where(x => x.StudentId == studentId && x.Status == ApprovalStatus.Approved)
+                .Select(x => x.TeachingTaskId))
+            .Union(db.ExamEligibilityDecisions.Where(x => x.StudentId == studentId && x.Cancelled)
                 .Select(x => x.TeachingTaskId));
 
     public static async Task<HashSet<(Guid TeachingTaskId, Guid StudentId)>> LoadAsync(
@@ -23,6 +25,8 @@ public static class ExamApprovalExclusions
         var deferred = await db.DeferredExams.AsNoTracking().WhereIn(ids, x => x.TeachingTaskId)
             .Where(x => x.Status == ApprovalStatus.Approved)
             .Select(x => new { x.TeachingTaskId, x.StudentId }).ToListAsync(token);
-        return exemptions.Concat(deferred).Select(x => (x.TeachingTaskId, x.StudentId)).ToHashSet();
+        var cancelled = await db.ExamEligibilityDecisions.AsNoTracking().WhereIn(ids, x => x.TeachingTaskId)
+            .Where(x => x.Cancelled).Select(x => new { x.TeachingTaskId, x.StudentId }).ToListAsync(token);
+        return exemptions.Concat(deferred).Concat(cancelled).Select(x => (x.TeachingTaskId, x.StudentId)).ToHashSet();
     }
 }

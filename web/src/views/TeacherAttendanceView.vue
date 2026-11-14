@@ -54,6 +54,8 @@ const selectedSheet = ref<any>(null);
 const sheetDetail = ref<any>(null);
 const statistics = ref<any>(null);
 const createDialog = ref(false);
+const eligibilityDialog = ref(false);
+const eligibilityRows = ref<any[]>([]);
 const qrDialog = ref(false);
 const createSubmitting = ref(false);
 const teacherLocationLoading = ref(false);
@@ -84,6 +86,7 @@ const trendChartEl = ref<HTMLElement>();
 const createForm = ref({
   name: "",
   attendanceDate: "",
+  periodCount: 1,
   checkInMethod: "Manual",
   checkInDurationMinutes: 15,
   targetLatitude: null as number | null,
@@ -274,10 +277,41 @@ async function loadStatistics() {
   }
 }
 
+async function loadEligibility() {
+  try {
+    eligibilityRows.value = (await http.get(`/attendance/tasks/${selectedTask.value.id}/exam-eligibility`)).data;
+    eligibilityDialog.value = true;
+  } catch (error) { ElMessage.error(apiErrorMessage(error)); }
+}
+
+async function reviewEligibility(row: any, cancelled: boolean) {
+  try {
+    const result = await ElMessageBox.prompt(
+      t(cancelled ? 'examEligibility.cancelPrompt' : 'examEligibility.exemptPrompt', { name: row.name }),
+      t('examEligibility.confirm'), { inputType: 'textarea', inputValidator: (value: string) => !!value?.trim() || t('examEligibility.commentRequired') });
+    await http.put(`/attendance/tasks/${selectedTask.value.id}/exam-eligibility/${row.studentId}`, { cancelled, comment: result.value });
+    await loadEligibility();
+    ElMessage.success(t('examEligibility.saved'));
+  } catch (error) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)); }
+}
+
+async function changePeriodCount() {
+  try {
+    const result = await ElMessageBox.prompt(t('examEligibility.periodPrompt'), t('examEligibility.editPeriods'), {
+      inputValue: String(sheetDetail.value.sheet.periodCount), inputPattern: /^(?:[1-9]|1\d|2[0-4])$/, inputErrorMessage: t('examEligibility.periodError'),
+    });
+    await http.put(`/attendance/sheets/${selectedSheet.value.id}/period-count`, { periodCount: Number(result.value) });
+    await selectSheet(selectedSheet.value);
+    await loadSheets();
+    ElMessage.success(t('examEligibility.saved'));
+  } catch (error) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)); }
+}
+
 function openCreate() {
   createForm.value = {
     name: "",
     attendanceDate: new Date().toISOString().slice(0, 10),
+    periodCount: 1,
     checkInMethod: "Manual",
     checkInDurationMinutes: 15,
     targetLatitude: null,
@@ -395,6 +429,7 @@ async function createSheet() {
       teachingTaskId: selectedTask.value.id,
       name: createForm.value.name,
       attendanceDate: new Date(createForm.value.attendanceDate).toISOString(),
+      periodCount: createForm.value.periodCount,
       checkInMethod: createForm.value.checkInMethod,
       checkInDurationMinutes:
         createForm.value.checkInMethod === "Manual"
@@ -936,6 +971,7 @@ onUnmounted(() => {
           t("attendanceBatch.courseStatistics")
         }}</el-radio-button>
       </el-radio-group>
+      <el-button v-if="selectedTask" size="small" @click="loadEligibility">{{ t('examEligibility.title') }}</el-button>
     </section>
 
     <section
@@ -1178,6 +1214,7 @@ onUnmounted(() => {
               </small>
             </div>
             <div class="panel-actions">
+              <el-button v-if="sheetDetail.canManagePeriods" size="small" @click="changePeriodCount">{{ t('examEligibility.periodEdit', { count: sheetDetail.sheet.periodCount }) }}</el-button>
               <el-button
                 v-if="
                   sheetDetail.canEdit &&
@@ -1712,6 +1749,17 @@ onUnmounted(() => {
       </main>
     </section>
 
+    <el-dialog v-model="eligibilityDialog" :title="t('examEligibility.title')" width="900px">
+      <p>{{ t('examEligibility.explanation') }}</p>
+      <el-table :data="eligibilityRows" max-height="500">
+        <el-table-column prop="studentNumber" :label="t('businessLabels.studentNumber')" width="125" />
+        <el-table-column prop="name" :label="t('businessLabels.name')" width="100" />
+        <el-table-column prop="className" :label="t('businessLabels.administrativeClass')" min-width="120" />
+        <el-table-column :label="t('examEligibility.hours')" width="175"><template #default="{ row }">{{ row.absentPeriods }} / {{ row.leavePeriods }} / {{ row.totalHours }}</template></el-table-column>
+        <el-table-column :label="t('businessLabels.status')" width="130"><template #default="{ row }">{{ t(row.cancelled === true ? 'examEligibility.cancelled' : row.cancelled === false ? 'examEligibility.exempted' : row.eligibleForReview ? 'examEligibility.pending' : 'examEligibility.normal') }}</template></el-table-column>
+        <el-table-column :label="t('businessLabels.actions')" width="180"><template #default="{ row }"><el-button v-if="row.eligibleForReview && row.cancelled !== true" link type="danger" @click="reviewEligibility(row, true)">{{ t('examEligibility.cancel') }}</el-button><el-button v-if="row.eligibleForReview || row.cancelled === true" link type="primary" @click="reviewEligibility(row, false)">{{ t('examEligibility.restore') }}</el-button></template></el-table-column>
+      </el-table>
+    </el-dialog>
     <el-dialog
       v-model="createDialog"
       :title="t('batchBusiness.startClassroomAttendance')"
@@ -1733,6 +1781,9 @@ onUnmounted(() => {
             value-format="YYYY-MM-DD"
             class="full-width"
           />
+        </el-form-item>
+        <el-form-item :label="t('examEligibility.periods')" required>
+          <el-input-number v-model="createForm.periodCount" :min="1" :max="24" />
         </el-form-item>
         <el-form-item :label="t('batchBusiness.checkInMethod')" required>
           <div class="method-options">

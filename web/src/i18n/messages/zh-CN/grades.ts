@@ -23,6 +23,7 @@ export default {
     deferred: "缓考",
     exempt: "免修",
     makeup: "补考",
+    disqualified: "取消考试资格",
     percentage: "百分制",
     passFail: "合格/不合格",
     abcdeLetterGrades: "ABCDE 等级制",

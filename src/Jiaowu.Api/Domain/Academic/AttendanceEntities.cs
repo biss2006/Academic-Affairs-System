@@ -8,6 +8,7 @@ public sealed class AttendanceSheet : EntityBase
     public TeachingTask? TeachingTask { get; set; }
     public required string Name { get; set; }
     public DateTime AttendanceDate { get; set; }
+    public int PeriodCount { get; set; } = 1;
     public AttendanceSheetStatus Status { get; set; } = AttendanceSheetStatus.Draft;
     public AttendanceCheckInMethod CheckInMethod { get; set; } =
         AttendanceCheckInMethod.Manual;
@@ -21,6 +22,20 @@ public sealed class AttendanceSheet : EntityBase
     public DateTime? SubmittedAt { get; set; }
     public ICollection<AttendanceRecord> Records { get; set; } = [];
     public ICollection<AttendanceCheckInAttempt> CheckInAttempts { get; set; } = [];
+}
+
+public sealed class ExamEligibilityDecision
+{
+    public Guid TeachingTaskId { get; set; }
+    public TeachingTask? TeachingTask { get; set; }
+    public Guid StudentId { get; set; }
+    public Student? Student { get; set; }
+    public bool Cancelled { get; set; }
+    public GradeExamStatus? PreviousExamStatus { get; set; }
+    public GradeResult? PreviousGradeResult { get; set; }
+    public string? Comment { get; set; }
+    public Guid ReviewedByUserId { get; set; }
+    public DateTime ReviewedAt { get; set; }
 }
 
 public sealed class AttendanceRecord

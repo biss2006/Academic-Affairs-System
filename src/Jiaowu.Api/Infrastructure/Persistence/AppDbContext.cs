@@ -151,6 +151,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ComprehensiveAssessmentAppeal> ComprehensiveAssessmentAppeals => Set<ComprehensiveAssessmentAppeal>();
     public DbSet<ComprehensiveAssessmentPublication> ComprehensiveAssessmentPublications => Set<ComprehensiveAssessmentPublication>();
     public DbSet<AttendanceSheet> AttendanceSheets => Set<AttendanceSheet>();
+    public DbSet<ExamEligibilityDecision> ExamEligibilityDecisions => Set<ExamEligibilityDecision>();
     public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
     public DbSet<AttendanceCheckInAttempt> AttendanceCheckInAttempts =>
         Set<AttendanceCheckInAttempt>();
@@ -1291,6 +1292,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
         builder.Entity<AttendanceSheet>(entity =>
         {
+            entity.Property(x => x.PeriodCount).HasDefaultValue(1);
             entity.Property(x => x.Name).HasMaxLength(120);
             entity.Property(x => x.CheckInToken).HasMaxLength(64);
             entity.Property(x => x.TargetLatitude).HasPrecision(10, 7);
@@ -1302,6 +1304,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .WithMany()
                 .HasForeignKey(x => x.TeachingTaskId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<ExamEligibilityDecision>(entity =>
+        {
+            entity.HasKey(x => new { x.TeachingTaskId, x.StudentId });
+            entity.Property(x => x.Comment).HasMaxLength(500);
+            entity.HasOne(x => x.TeachingTask).WithMany().HasForeignKey(x => x.TeachingTaskId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<AttendanceRecord>(entity =>

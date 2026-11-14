@@ -202,6 +202,47 @@ public sealed class AttendanceControllerTests
             3,
             workbook.Worksheet("历次点名趋势").LastRowUsed()!.RowNumber());
 
+        db.Set<TeachingTaskClass>().Add(new TeachingTaskClass { TeachingTaskId = task.Id, AdministrativeClassId = administrativeClass.Id });
+        var gradeSheet = new GradeSheet { TeachingTaskId = task.Id, RegularWeight = 40, FinalWeight = 60,
+            Records = [new GradeRecord { StudentId = firstStudent.Id, RegularScore = 80, FinalScore = 70, TotalScore = 74, ExamStatus = GradeExamStatus.Deferred }] };
+        db.GradeSheets.Add(gradeSheet);
+        var thresholdSheet = new AttendanceSheet
+        {
+            TeachingTaskId = task.Id, Name = "课时测试", AttendanceDate = DateTime.UtcNow,
+            Status = AttendanceSheetStatus.Submitted, PeriodCount = 3,
+            Records = [new AttendanceRecord { StudentId = firstStudent.Id, Status = AttendanceStatus.Absent }]
+        };
+        db.AttendanceSheets.Add(thresholdSheet);
+        await db.SaveChangesAsync();
+        Assert.IsType<ConflictObjectResult>(await controller.ReviewExamEligibility(task.Id, firstStudent.Id,
+            new ExamEligibilityReviewRequest(true, "考勤"), CancellationToken.None));
+        thresholdSheet.PeriodCount = 4;
+        await db.SaveChangesAsync();
+        Assert.IsType<NoContentResult>(await controller.ReviewExamEligibility(task.Id, firstStudent.Id,
+            new ExamEligibilityReviewRequest(true, "考勤"), CancellationToken.None));
+        Assert.Equal(GradeExamStatus.Disqualified, gradeSheet.Records.Single().ExamStatus);
+        Assert.Null(gradeSheet.Records.Single().TotalScore);
+        Assert.True(await Jiaowu.Api.Infrastructure.Exams.ExamApprovalExclusions.TaskIdsForStudent(db, firstStudent.Id)
+            .ContainsAsync(task.Id));
+        Assert.IsType<NoContentResult>(await controller.ReviewExamEligibility(task.Id, firstStudent.Id,
+            new ExamEligibilityReviewRequest(false, "豁免"), CancellationToken.None));
+        Assert.Equal(GradeExamStatus.Deferred, gradeSheet.Records.Single().ExamStatus);
+        Assert.Equal(74, gradeSheet.Records.Single().TotalScore);
+        Assert.False(await Jiaowu.Api.Infrastructure.Exams.ExamApprovalExclusions.TaskIdsForStudent(db, firstStudent.Id)
+            .ContainsAsync(task.Id));
+        course.TotalHours = 6;
+        thresholdSheet.Records.Single().Status = AttendanceStatus.Leave;
+        await db.SaveChangesAsync();
+        Assert.IsType<ConflictObjectResult>(await controller.ReviewExamEligibility(task.Id, firstStudent.Id,
+            new ExamEligibilityReviewRequest(true, "请假"), CancellationToken.None));
+        thresholdSheet.PeriodCount = 5;
+        await db.SaveChangesAsync();
+        Assert.IsType<NoContentResult>(await controller.ReviewExamEligibility(task.Id, firstStudent.Id,
+            new ExamEligibilityReviewRequest(true, "请假"), CancellationToken.None));
+        course.TotalHours = 64;
+        db.AttendanceSheets.Remove(thresholdSheet);
+        await db.SaveChangesAsync();
+
         var now = DateTime.UtcNow;
         var qrRecord = new AttendanceRecord
         {
