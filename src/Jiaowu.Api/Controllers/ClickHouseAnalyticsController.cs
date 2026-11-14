@@ -71,7 +71,20 @@ public sealed class ClickHouseAnalyticsController(
                        sum(studentCount) AS totalStudentCount,
                        sum(averageScore * studentCount) AS totalWeightedScore,
                        sum(passedCount) AS totalPassedCount
-                FROM {options.Database}.gradeStatistics FINAL
+                FROM
+                (
+                    SELECT gradeSheetId,
+                           latest.1 AS academicTermId, latest.2 AS academicTermName,
+                           latest.3 AS collegeId, latest.4 AS studentCount,
+                           latest.5 AS averageScore, latest.6 AS passedCount
+                    FROM
+                    (
+                        SELECT gradeSheetId,
+                               argMax(tuple(academicTermId, academicTermName, collegeId, studentCount, averageScore, passedCount), projectedAt) AS latest
+                        FROM {options.Database}.gradeStatistics
+                        GROUP BY gradeSheetId
+                    )
+                )
                 WHERE 1 = 1{collegeFilter}
                 GROUP BY academicTermId
             ) AS gradeTotals

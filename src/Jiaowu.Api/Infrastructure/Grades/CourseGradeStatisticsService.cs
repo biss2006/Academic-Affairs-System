@@ -61,6 +61,12 @@ public sealed class CourseGradeStatisticsRefreshJobProcessor(
                     x.Student.AdministrativeClass.Major!.CollegeId))
                 .ToListAsync(cancellationToken);
 
+            await db.ExecuteInRetriableTransactionAsync(async transaction =>
+            {
+            // A retry must not reuse entities accepted by a failed SaveChanges.
+            db.ChangeTracker.Clear();
+            var currentJob = await db.CourseGradeStatisticsRefreshJobs
+                .FirstAsync(x => x.Id == jobId, cancellationToken);
             var now = DateTime.UtcNow;
             var rebuilt = new List<CourseGradeStatistic>();
             AddStatistics(CourseGradeStatisticScope.AdministrativeClass,
@@ -106,9 +112,11 @@ public sealed class CourseGradeStatisticsRefreshJobProcessor(
             if (rebuiltTeachingTasks.Count > 0)
                 db.TeachingTaskGradeStatistics.AddRange(rebuiltTeachingTasks);
 
-            job.Status = CourseGradeStatisticsRefreshJobStatus.Succeeded;
-            job.CompletedAt = now;
+            currentJob.Status = CourseGradeStatisticsRefreshJobStatus.Succeeded;
+            currentJob.CompletedAt = now;
             await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            }, cancellationToken);
             await cache.RemoveByTagAsync(AppCacheTags.CourseGradeStatistics,
                 cancellationToken);
             await studentAcademicStatistics.RefreshForGradeSheetAsync(
@@ -117,8 +125,11 @@ public sealed class CourseGradeStatisticsRefreshJobProcessor(
         }
         catch (Exception exception)
         {
-            job.Status = CourseGradeStatisticsRefreshJobStatus.Failed;
-            job.ErrorMessage = exception.GetBaseException().Message[..Math.Min(2000,
+            db.ChangeTracker.Clear();
+            var failedJob = await db.CourseGradeStatisticsRefreshJobs
+                .FirstAsync(x => x.Id == jobId, CancellationToken.None);
+            failedJob.Status = CourseGradeStatisticsRefreshJobStatus.Failed;
+            failedJob.ErrorMessage = exception.GetBaseException().Message[..Math.Min(2000,
                 exception.GetBaseException().Message.Length)];
             await db.SaveChangesAsync(CancellationToken.None);
             logger.LogError(exception, "Course grade statistics refresh {JobId} failed.", jobId);

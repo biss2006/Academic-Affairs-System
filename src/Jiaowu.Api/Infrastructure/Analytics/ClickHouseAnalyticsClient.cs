@@ -78,8 +78,36 @@ public sealed class ClickHouseAnalyticsClient(
     {
         if (rows.Count == 0) return;
         var payload = JsonSerializer.Serialize(rows, JsonOptions);
+        // Compare against ClickHouse itself, rather than a process-local cache. A
+        // failed insert, application restart, or a rebuilt analytics database is
+        // therefore retried naturally on the next projection pass.
+        var (schema, columns, keys) = table switch
+        {
+            "auditEvents" => (
+                "id UUID, occurredAt DateTime64(3, 'UTC'), userId Nullable(UUID), method String, path String, statusCode UInt16, ipAddress Nullable(String), projectedAt DateTime64(3, 'UTC')",
+                "id,occurredAt,userId,method,path,statusCode,ipAddress", "id"),
+            "attendanceRecords" => (
+                "attendanceSheetId UUID, studentId UUID, attendanceDate Date, teachingTaskId UUID, academicTermId UUID, collegeId UUID, status UInt8, checkInAt Nullable(DateTime64(3, 'UTC')), checkedInMethod Nullable(UInt8), appealStatus UInt8, projectedAt DateTime64(3, 'UTC')",
+                "attendanceSheetId,studentId,attendanceDate,teachingTaskId,academicTermId,collegeId,status,checkInAt,checkedInMethod,appealStatus", "attendanceSheetId,studentId"),
+            "gradeStatistics" => (
+                "gradeSheetId UUID, teachingTaskId UUID, courseId UUID, academicTermId UUID, collegeId UUID, academicTermName String, studentCount UInt32, passedCount UInt32, excellentCount UInt32, averageScore Decimal(8,2), passRate Decimal(8,4), excellentRate Decimal(8,4), calculatedAt DateTime64(3, 'UTC'), projectedAt DateTime64(3, 'UTC')",
+                "gradeSheetId,teachingTaskId,courseId,academicTermId,collegeId,academicTermName,studentCount,passedCount,excellentCount,averageScore,passRate,excellentRate,calculatedAt", "gradeSheetId"),
+            _ => throw new ArgumentOutOfRangeException(nameof(table))
+        };
+        var fields = columns.Split(',');
+        var join = string.Join(" AND ", keys.Split(',').Select(key => $"incoming.{key} = existing.{key}"));
+        var projectedFields = string.Join(",", fields.Select(field => $"incoming.{field}"));
         await ExecuteAsync(
-            $"INSERT INTO {options.Database}.{table} FORMAT JSONEachRow\n{ToJsonLines(payload)}",
+            $"""
+            INSERT INTO {options.Database}.{table} ({columns},projectedAt)
+            SELECT {projectedFields},incoming.projectedAt
+            FROM (SELECT *, cityHash64(tuple({columns})) AS fingerprint FROM input('{schema.Replace("'", "\\'")}')) AS incoming
+            LEFT ANTI JOIN
+            (SELECT {keys}, cityHash64(argMax(tuple({columns}), projectedAt)) AS fingerprint FROM {options.Database}.{table} GROUP BY {keys}) AS existing
+            ON {join} AND incoming.fingerprint = existing.fingerprint
+            FORMAT JSONEachRow
+            {ToJsonLines(payload)}
+            """,
             cancellationToken);
     }
 
@@ -92,6 +120,20 @@ public sealed class ClickHouseAnalyticsClient(
         using var document = JsonDocument.Parse(content);
         return document.RootElement.GetProperty("data")
             .EnumerateArray().Select(x => x.Clone()).ToArray();
+    }
+
+    public Task DeleteMissingAsync(string table, IReadOnlyCollection<(Guid First, Guid Second)> keys,
+        DateTime cutoff, CancellationToken cancellationToken)
+    {
+        if (keys.Count == 0) return Task.CompletedTask;
+        var predicate = table switch
+        {
+            "auditEvents" => $"id IN ({string.Join(',', keys.Select(x => $"toUUID('{x.First:D}')"))})",
+            "gradeStatistics" => $"gradeSheetId IN ({string.Join(',', keys.Select(x => $"toUUID('{x.First:D}')"))})",
+            "attendanceRecords" => $"(attendanceSheetId, studentId) IN ({string.Join(',', keys.Select(x => $"(toUUID('{x.First:D}'),toUUID('{x.Second:D}'))"))})",
+            _ => throw new ArgumentOutOfRangeException(nameof(table))
+        };
+        return ExecuteAsync($"ALTER TABLE {options.Database}.{table} DELETE WHERE ({predicate}) AND projectedAt < toDateTime64('{cutoff:yyyy-MM-dd HH:mm:ss.fff}', 3, 'UTC') SETTINGS mutations_sync = 1", cancellationToken);
     }
 
     private async Task ExecuteAsync(string sql, CancellationToken cancellationToken)

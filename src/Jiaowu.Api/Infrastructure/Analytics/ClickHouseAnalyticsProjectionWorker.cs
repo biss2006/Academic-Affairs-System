@@ -7,7 +7,7 @@ namespace Jiaowu.Api.Infrastructure.Analytics;
 /// <summary>
 /// Projects MySQL facts to ClickHouse. The projection is deliberately
 /// best-effort: business writes never depend on an analytics database.
-/// ReplacingMergeTree plus FINAL reads make repeated lookback batches safe.
+/// Each batch is compared with the latest stored values before insertion.
 /// </summary>
 public sealed class ClickHouseAnalyticsProjectionWorker(
     IServiceScopeFactory scopeFactory,
@@ -52,9 +52,49 @@ public sealed class ClickHouseAnalyticsProjectionWorker(
         var auditCount = await ProjectAuditsAsync(db, from, projectedAt, cancellationToken);
         var attendanceCount = await ProjectAttendanceAsync(db, from.Date, projectedAt, cancellationToken);
         var gradeCount = await ProjectGradesAsync(db, projectedAt, cancellationToken);
+        foreach (var table in new[] { "auditEvents", "attendanceRecords", "gradeStatistics" })
+            await ReconcileDeletesAsync(db, table, projectedAt, cancellationToken);
         logger.LogInformation(
             "ClickHouse 分析投影完成：审计 {AuditCount}，考勤 {AttendanceCount}，成绩 {GradeCount}。",
             auditCount, attendanceCount, gradeCount);
+    }
+
+    private async Task ReconcileDeletesAsync(AppDbContext db, string table, DateTime cutoff, CancellationToken token)
+    {
+        var firstColumn = table switch { "auditEvents" => "id", "attendanceRecords" => "attendanceSheetId", "gradeStatistics" => "gradeSheetId", _ => throw new ArgumentOutOfRangeException(nameof(table)) };
+        var pair = table == "attendanceRecords";
+        var columns = pair ? $"{firstColumn},studentId" : firstColumn;
+        (Guid First, Guid Second)? cursor = null;
+        while (true)
+        {
+            var where = cursor is null ? "" : pair
+                ? $"WHERE ({firstColumn},studentId) > (toUUID('{cursor.Value.First:D}'),toUUID('{cursor.Value.Second:D}'))"
+                : $"WHERE {firstColumn} > toUUID('{cursor.Value.First:D}')";
+            var second = pair ? ", toString(studentId) AS second" : "";
+            var rows = await client.QueryAsync($"SELECT toString({firstColumn}) AS first{second} FROM {options.Database}.{table} {where} GROUP BY {columns} ORDER BY {columns} LIMIT {options.BatchSize}", token);
+            if (rows.Length == 0) return;
+            var keys = rows.Select(row => (First: Guid.Parse(row.GetProperty("first").GetString()!), Second: pair ? Guid.Parse(row.GetProperty("second").GetString()!) : Guid.Empty)).ToArray();
+            var ids = keys.Select(x => x.First).Distinct().ToArray();
+            HashSet<(Guid First, Guid Second)> existing;
+            if (pair)
+            {
+                var students = keys.Select(x => x.Second).Distinct().ToArray();
+                var found = await db.AttendanceRecords.AsNoTracking().Where(x => ids.Contains(x.AttendanceSheetId) && students.Contains(x.StudentId)).Select(x => new { x.AttendanceSheetId, x.StudentId }).ToListAsync(token);
+                existing = found.Select(x => (x.AttendanceSheetId, x.StudentId)).ToHashSet();
+            }
+            else if (table == "auditEvents")
+            {
+                var found = await db.AuditLogs.AsNoTracking().Where(x => ids.Contains(x.Id)).Select(x => x.Id).ToListAsync(token);
+                existing = found.Select(x => (x, Guid.Empty)).ToHashSet();
+            }
+            else
+            {
+                var found = await db.TeachingTaskGradeStatistics.AsNoTracking().Where(x => ids.Contains(x.GradeSheetId)).Select(x => x.GradeSheetId).ToListAsync(token);
+                existing = found.Select(x => (x, Guid.Empty)).ToHashSet();
+            }
+            await client.DeleteMissingAsync(table, keys.Where(key => !existing.Contains(key)).ToArray(), cutoff, token);
+            cursor = keys[^1];
+        }
     }
 
     private async Task<int> ProjectAuditsAsync(AppDbContext db, DateTime from, DateTime projectedAt, CancellationToken cancellationToken)
