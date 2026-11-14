@@ -1,0 +1,85 @@
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import http, { apiErrorMessage } from '../api/http'
+
+const props = defineProps<{ student: boolean; manager: boolean }>()
+const { locale } = useI18n()
+const zh = computed(() => locale.value.startsWith('zh'))
+const tr = (cn: string, en: string) => zh.value ? cn : en
+const types: Record<string, [string, string]> = { Sick: ['病假', 'Sick leave'], Personal: ['事假', 'Personal leave'], Official: ['公假', 'Official leave'], Bereavement: ['丧假', 'Bereavement leave'], Other: ['其他', 'Other'] }
+const statuses: Record<string, [string, string]> = { Submitted: ['待审核', 'Pending'], Approved: ['已通过', 'Approved'], Rejected: ['已驳回', 'Rejected'], Withdrawn: ['已撤回', 'Withdrawn'] }
+const label = (map: Record<string, [string, string]>, key: string) => map[key]?.[zh.value ? 0 : 1] ?? key
+const form = reactive({ type: 'Sick', startAt: '', endAt: '', reason: '' })
+const rows = ref<any[]>([])
+const dialog = ref(false)
+const busy = ref(false)
+const formatTime = (value: string) => new Date(value.endsWith('Z') ? value : value + 'Z').toLocaleString()
+async function load() {
+  try { rows.value = (await http.get(props.student ? '/student-leaves/mine' : '/student-leaves/pending')).data }
+  catch (e) { ElMessage.error(apiErrorMessage(e) || tr('加载请假记录失败', 'Could not load leave requests')) }
+}
+async function submit() {
+  if (!form.startAt || !form.endAt || !form.reason.trim() || new Date(form.endAt) <= new Date(form.startAt)) {
+    ElMessage.warning(tr('请填写有效的起止时间和事由', 'Enter a valid time range and reason')); return
+  }
+  busy.value = true
+  try {
+    await http.post('/student-leaves', { ...form, startAt: new Date(form.startAt).toISOString(), endAt: new Date(form.endAt).toISOString() })
+    dialog.value = false; form.reason = ''; form.startAt = ''; form.endAt = ''; await load()
+    ElMessage.success(tr('申请已提交', 'Request submitted'))
+  } catch (e) { ElMessage.error(apiErrorMessage(e) || tr('提交失败', 'Submission failed')) } finally { busy.value = false }
+}
+async function withdraw(row: any) {
+  try { await ElMessageBox.confirm(tr('确定撤回该申请？', 'Withdraw this request?')); await http.post(`/student-leaves/${row.id}/withdraw`); await load() }
+  catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(apiErrorMessage(e) || tr('撤回失败', 'Could not withdraw')) }
+}
+async function review(row: any, approved: boolean) {
+  try {
+    const result = await ElMessageBox.prompt(tr('请填写审核意见（驳回时必填）', 'Review comment (required when rejecting)'), tr('审核请假', 'Review leave'), {
+      inputValidator: (value: string) => approved || !!value?.trim() || tr('请填写驳回原因', 'Enter a reason'), inputType: 'textarea',
+    })
+    await http.post(`/student-leaves/${row.id}/review`, { approved, comment: result.value }); await load()
+    ElMessage.success(tr('审核完成', 'Review saved'))
+  } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(apiErrorMessage(e) || tr('审核失败', 'Review failed')) }
+}
+onMounted(load)
+</script>
+
+<template>
+  <section class="leave-panel">
+    <div class="leave-heading"><div><h2>{{ tr('学生请假', 'Student leave') }}</h2><p>{{ tr('请假审批通过后，考勤仍由教师按实际情况登记。', 'Attendance is recorded separately by the teacher.') }}</p></div>
+      <el-button v-if="student" type="primary" @click="dialog = true">{{ tr('申请请假', 'Request leave') }}</el-button>
+      <el-button v-else @click="load">{{ tr('刷新', 'Refresh') }}</el-button>
+    </div>
+    <el-table :data="rows" :empty-text="tr('暂无请假记录', 'No leave requests')">
+      <el-table-column v-if="manager && !student" prop="studentName" :label="tr('学生', 'Student')" min-width="100" />
+      <el-table-column v-if="manager && !student" prop="studentNumber" :label="tr('学号', 'Student number')" min-width="120" />
+      <el-table-column :label="tr('类型', 'Type')" min-width="100"><template #default="{ row }">{{ label(types, row.type) }}</template></el-table-column>
+      <el-table-column :label="tr('起止时间', 'Period')" min-width="240"><template #default="{ row }">{{ formatTime(row.startAt) }} — {{ formatTime(row.endAt) }}</template></el-table-column>
+      <el-table-column prop="reason" :label="tr('事由', 'Reason')" min-width="150" show-overflow-tooltip />
+      <el-table-column v-if="student" :label="tr('状态', 'Status')" min-width="100"><template #default="{ row }">{{ label(statuses, row.status) }}</template></el-table-column>
+      <el-table-column v-if="student" prop="reviewComment" :label="tr('审核意见', 'Review comment')" min-width="120" show-overflow-tooltip />
+      <el-table-column :label="tr('操作', 'Actions')" min-width="150"><template #default="{ row }">
+        <el-button v-if="student && row.status === 'Submitted'" link @click="withdraw(row)">{{ tr('撤回', 'Withdraw') }}</el-button>
+        <template v-if="manager && !student"><el-button link type="primary" @click="review(row, true)">{{ tr('通过', 'Approve') }}</el-button><el-button link type="danger" @click="review(row, false)">{{ tr('驳回', 'Reject') }}</el-button></template>
+      </template></el-table-column>
+    </el-table>
+    <el-dialog v-model="dialog" :title="tr('申请请假', 'Request leave')" width="min(560px, 95vw)">
+      <el-form label-position="top">
+        <el-form-item :label="tr('请假类型', 'Leave type')"><el-select v-model="form.type"><el-option v-for="(_, key) in types" :key="key" :value="key" :label="label(types, key)" /></el-select></el-form-item>
+        <el-form-item :label="tr('开始时间', 'Start')"><el-date-picker v-model="form.startAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" /></el-form-item>
+        <el-form-item :label="tr('结束时间', 'End')"><el-date-picker v-model="form.endAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" /></el-form-item>
+        <el-form-item :label="tr('请假事由', 'Reason')"><el-input v-model="form.reason" type="textarea" maxlength="500" show-word-limit /></el-form-item>
+      </el-form>
+      <template #footer><el-button @click="dialog = false">{{ tr('取消', 'Cancel') }}</el-button><el-button type="primary" :loading="busy" @click="submit">{{ tr('提交', 'Submit') }}</el-button></template>
+    </el-dialog>
+  </section>
+</template>
+
+<style scoped>
+.leave-panel { padding: 20px; margin: 20px 0; background: var(--el-bg-color); border: 1px solid var(--el-border-color-light); border-radius: 12px; }
+.leave-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.leave-heading h2 { margin: 0; font-size: 18px; }.leave-heading p { color: var(--el-text-color-secondary); font-size: 13px; }
+</style>

@@ -2,6 +2,23 @@ using Jiaowu.Api.Domain.Common;
 
 namespace Jiaowu.Api.Domain.Academic;
 
+public sealed class StudentLeave : EntityBase
+{
+    public Guid StudentId { get; set; }
+    public Student? Student { get; set; }
+    public StudentLeaveType Type { get; set; }
+    public DateTime StartAt { get; set; }
+    public DateTime EndAt { get; set; }
+    public required string Reason { get; set; }
+    public StudentLeaveStatus Status { get; set; } = StudentLeaveStatus.Submitted;
+    public string? ReviewComment { get; set; }
+    public Guid? ReviewedByUserId { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+}
+
+public enum StudentLeaveType { Sick = 1, Personal = 2, Official = 3, Bereavement = 4, Other = 5 }
+public enum StudentLeaveStatus { Submitted = 1, Approved = 2, Rejected = 3, Withdrawn = 4 }
+
 // ═══════════════ 免修 ═══════════════
 public sealed class CourseExemption : EntityBase
 {

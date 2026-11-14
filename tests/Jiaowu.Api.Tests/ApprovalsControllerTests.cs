@@ -14,6 +14,25 @@ namespace Jiaowu.Api.Tests;
 public sealed class ApprovalsControllerTests
 {
     [Fact]
+    public async Task Student_leave_is_scoped_and_only_pending_requests_can_be_reviewed_or_withdrawn()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var student = new StudentLeavesController(fixture.Db, new StudentDataScope(fixture.Student.UserId!.Value));
+        var start = DateTimeOffset.UtcNow;
+        Assert.IsType<BadRequestObjectResult>(await student.Create(new(StudentLeaveType.Sick, start, start, "病假"), CancellationToken.None));
+        Assert.IsType<OkObjectResult>(await student.Create(new(StudentLeaveType.Sick, start, start.AddDays(1), "病假"), CancellationToken.None));
+        var leave = await fixture.Db.StudentLeaves.SingleAsync();
+        var outsider = new StudentLeavesController(fixture.Db, new CollegeDataScope(Guid.NewGuid()));
+        Assert.IsType<ConflictObjectResult>(await outsider.Review(leave.Id, new(true, null), CancellationToken.None));
+        var manager = new StudentLeavesController(fixture.Db, new ManagerDataScope());
+        Assert.IsType<BadRequestObjectResult>(await manager.Review(leave.Id, new(false, " "), CancellationToken.None));
+        Assert.IsType<NoContentResult>(await manager.Review(leave.Id, new(true, "同意"), CancellationToken.None));
+        Assert.IsType<ConflictObjectResult>(await student.Withdraw(leave.Id, CancellationToken.None));
+        Assert.IsType<ConflictObjectResult>(await manager.Review(leave.Id, new(false, "重复审核"), CancellationToken.None));
+        fixture.Db.ChangeTracker.Clear();
+        Assert.Equal(StudentLeaveStatus.Approved, (await fixture.Db.StudentLeaves.SingleAsync()).Status);
+    }
+    [Fact]
     public async Task Staff_can_apply_for_student_within_scope_and_actor_is_recorded()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();

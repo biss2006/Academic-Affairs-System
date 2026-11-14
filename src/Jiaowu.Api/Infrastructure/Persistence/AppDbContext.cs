@@ -178,6 +178,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<DeferredExam> DeferredExams => Set<DeferredExam>();
     public DbSet<GradeModification> GradeModifications => Set<GradeModification>();
     public DbSet<CourseSubstitution> CourseSubstitutions => Set<CourseSubstitution>();
+    public DbSet<StudentLeave> StudentLeaves => Set<StudentLeave>();
     public DbSet<GradeAppeal> GradeAppeals => Set<GradeAppeal>();
     public DbSet<TeachingMonitoringSetting> TeachingMonitoringSettings =>
         Set<TeachingMonitoringSetting>();
@@ -2214,6 +2215,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(x => x.EvaluationRecordId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(x => x.EvaluationDimension).WithMany(x => x.Scores)
                 .HasForeignKey(x => x.EvaluationDimensionId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<StudentLeave>(entity =>
+        {
+            entity.Property(x => x.Reason).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.ReviewComment).HasMaxLength(500);
+            entity.HasIndex(x => new { x.StudentId, x.CreatedAt });
+            entity.HasIndex(x => new { x.Status, x.CreatedAt });
+            entity.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<CourseSubstitution>(entity =>

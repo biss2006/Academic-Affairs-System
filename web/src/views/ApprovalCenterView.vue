@@ -16,6 +16,7 @@ import {
 } from "@element-plus/icons-vue";
 import http, { apiErrorMessage } from "../api/http";
 import { useAuthStore } from "../stores/auth";
+import StudentLeavePanel from "../components/StudentLeavePanel.vue";
 
 interface CourseOption {
   teachingTaskId: string;
@@ -858,6 +859,8 @@ onMounted(async () => {
         </li>
       </ol>
     </el-dialog>
+
+    <StudentLeavePanel v-if="isStudent || isManager" :student="!!isStudent" :manager="isManager" />
 
     <section v-if="isStudent" v-loading="loading" class="application-launcher">
       <button
