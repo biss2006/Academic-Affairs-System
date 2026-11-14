@@ -353,6 +353,7 @@ public sealed class GradeAnalyticsController(
 
     [HttpGet("courses/{courseId:guid}/report.docx")]
     [Authorize(Roles = OverallAnalyticsUsers)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")]
     public async Task<ActionResult> ExportCourseOverallAnalysisReport(
         Guid courseId,
         Guid? academicTermId,
@@ -604,6 +605,7 @@ public sealed class GradeAnalyticsController(
     }
 
     [HttpGet("teaching-classes/{gradeSheetId:guid}/report.docx")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")]
     public async Task<ActionResult> ExportTeachingClassAnalysisReport(
         Guid gradeSheetId,
         CancellationToken cancellationToken)

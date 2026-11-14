@@ -851,6 +851,7 @@ public sealed class ComprehensiveAssessmentsController(
 
     [HttpGet("batches/{id:guid}/export.xlsx")]
     [Authorize(Roles = Readers)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportResults(
         Guid id, string? keyword = null, int? grade = null, Guid? collegeId = null,
         Guid? majorId = null, Guid? classId = null, CancellationToken token = default)
@@ -903,6 +904,7 @@ public sealed class ComprehensiveAssessmentsController(
 
     [HttpGet("batches/{id:guid}/live-results/export.xlsx")]
     [Authorize(Roles = Readers)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportLiveResults(
         Guid id, string? keyword = null, int? grade = null, Guid? collegeId = null,
         Guid? majorId = null, Guid? classId = null, CancellationToken token = default)

@@ -427,6 +427,7 @@ public sealed class GraduationAuditsController(
 
     [HttpGet("batches/{id:guid}/export.xlsx")]
     [Authorize(Roles = Reviewers)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> Export(
         Guid id,
         [FromQuery] string? keyword,

@@ -209,6 +209,7 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
 
     [HttpGet("wallets/adjustment-template.xlsx")]
     [Authorize(Roles = Managers)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public IActionResult DownloadWalletAdjustmentTemplate() => File(
         ExcelWorkbookHelper.Create("余额批量调整", ["学号", "调整金额", "调整原因"], [],
             ["调整金额：正数充值，负数扣减；调整后余额不得小于零。", "每行都会生成独立余额流水，调整原因必填。"]),
@@ -216,6 +217,7 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
 
     [HttpGet("wallets/export.xlsx")]
     [Authorize(Roles = Managers)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportWallets(
         [FromQuery] string? keyword,
         [FromQuery] int? grade,
@@ -315,6 +317,7 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
 
     [HttpGet("applications/export.xlsx")]
     [Authorize(Roles = Managers)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportApplications(
         [FromQuery] Guid? projectId,
         [FromQuery] CampusRegistrationApplicationStatus? status,

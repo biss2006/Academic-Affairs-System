@@ -158,6 +158,7 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
 
     [HttpGet("batches/{id:guid}/export.xlsx")]
     [Authorize(Roles = Managers)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportResults(
         Guid id, string? keyword = null, int? grade = null, Guid? collegeId = null,
         Guid? majorId = null, Guid? administrativeClassId = null,
@@ -204,6 +205,7 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
 
     [HttpGet("batches/{id:guid}/template")]
     [Authorize(Roles = Managers)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<IActionResult> DownloadTemplate(Guid id, CancellationToken ct)
     {
         var batch = await db.OtherExamBatches.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);

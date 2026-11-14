@@ -34,6 +34,7 @@ public sealed class CoursesExcelController(
 
     [HttpGet("template")]
     [Authorize(Roles = WriteRoles)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public IActionResult DownloadTemplate()
     {
         var bytes = ExcelWorkbookHelper.Create(
@@ -56,6 +57,7 @@ public sealed class CoursesExcelController(
     }
 
     [HttpGet("export")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<IActionResult> Export(
         string? keyword = null,
         Guid? collegeId = null,

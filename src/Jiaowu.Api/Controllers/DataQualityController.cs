@@ -73,6 +73,7 @@ public sealed class DataQualityController(
     }
 
     [HttpGet("batches/{id:guid}/errors.xlsx")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<IActionResult> DownloadErrors(
         Guid id,
         CancellationToken cancellationToken)

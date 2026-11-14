@@ -1071,6 +1071,7 @@ public sealed class ExamsController(
 
     [HttpGet("plans/{id:guid}/sign-in-sheets.xlsx")]
     [Authorize(Roles = Managers)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportSignInSheets(
         Guid id,
         CancellationToken cancellationToken)
@@ -1287,6 +1288,7 @@ public sealed class ExamsController(
 
     [HttpGet("sign-in-exports/{jobId:guid}/download")]
     [Authorize(Roles = Managers)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> DownloadSignInExport(
         Guid jobId,
         CancellationToken cancellationToken)

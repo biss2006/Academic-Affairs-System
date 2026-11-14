@@ -91,6 +91,7 @@ public sealed class TimetablesController(
 
     [HttpGet("teachers/{teacherId:guid}/export.xlsx")]
     [AllowAnonymous]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportTeacherTimetable(
         Guid teacherId,
         Guid? academicTermId,
@@ -107,6 +108,7 @@ public sealed class TimetablesController(
 
     [HttpGet("teachers/{teacherId:guid}/export.pdf")]
     [AllowAnonymous]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "application/pdf")]
     public async Task<ActionResult> ExportTeacherTimetablePdf(
         Guid teacherId,
         Guid? academicTermId,
@@ -122,6 +124,7 @@ public sealed class TimetablesController(
 
     [HttpGet("classes/{classId:guid}/export.xlsx")]
     [AllowAnonymous]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportClassTimetable(
         Guid classId,
         Guid? academicTermId,
@@ -138,6 +141,7 @@ public sealed class TimetablesController(
 
     [HttpGet("classes/{classId:guid}/export.pdf")]
     [AllowAnonymous]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "application/pdf")]
     public async Task<ActionResult> ExportClassTimetablePdf(
         Guid classId,
         Guid? academicTermId,
@@ -208,6 +212,7 @@ public sealed class TimetablesController(
 
     [HttpGet("mine/export.xlsx")]
     [Authorize(Roles = SystemRoles.Student + "," + SystemRoles.Teacher)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportMyTimetable(
         Guid? academicTermId,
         CancellationToken cancellationToken)
@@ -264,6 +269,7 @@ public sealed class TimetablesController(
 
     [HttpGet("mine/export.pdf")]
     [Authorize(Roles = SystemRoles.Student + "," + SystemRoles.Teacher)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "application/pdf")]
     public async Task<ActionResult> ExportMyTimetablePdf(
         Guid? academicTermId,
         CancellationToken cancellationToken)
@@ -349,6 +355,7 @@ public sealed class TimetablesController(
 
     [HttpGet("mine/calendar.ics")]
     [Authorize(Roles = SystemRoles.Student + "," + SystemRoles.Teacher)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "text/calendar; charset=utf-8")]
     public async Task<ActionResult> DownloadMyCalendar(
         CancellationToken cancellationToken)
     {
@@ -364,6 +371,7 @@ public sealed class TimetablesController(
 
     [HttpGet("calendar/{userId:guid}/{accessToken}.ics")]
     [AllowAnonymous]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "text/calendar; charset=utf-8")]
     public async Task<ActionResult> GetCalendarFeed(
         Guid userId,
         string accessToken,

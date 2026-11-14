@@ -58,6 +58,7 @@ public sealed class PersonnelExcelController(
 
     [HttpGet("{kind}/template")]
     [Authorize(Roles = WriteRoles)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public IActionResult DownloadTemplate(string kind)
     {
         if (!TryGetHeaders(kind, out var headers)) return NotFound();
@@ -80,6 +81,7 @@ public sealed class PersonnelExcelController(
 
     [HttpGet("{kind}/export")]
     [Authorize(Roles = ExportRoles)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<IActionResult> Export(
         string kind,
         [FromQuery] PersonnelQuery query,
@@ -126,6 +128,7 @@ public sealed class PersonnelExcelController(
 
     [HttpGet("students/current-courses/export")]
     [Authorize(Roles = ExportRoles)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<IActionResult> ExportStudentCurrentCourses(
         [FromQuery] PersonnelQuery query,
         [FromQuery] Guid[]? studentIds,

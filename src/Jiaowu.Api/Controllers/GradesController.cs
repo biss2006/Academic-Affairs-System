@@ -1228,6 +1228,7 @@ public sealed class GradesController(
 
     [HttpGet("sheets/{id:guid}/template")]
     [Authorize(Roles = SheetUsers)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<IActionResult> DownloadTemplate(
         Guid id,
         CancellationToken cancellationToken)

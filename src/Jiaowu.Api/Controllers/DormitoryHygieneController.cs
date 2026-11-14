@@ -245,6 +245,7 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
 
     [HttpGet("batches/{id:guid}/template")]
     [Authorize(Roles = Managers)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<IActionResult> DownloadTemplate(Guid id, CancellationToken ct)
     {
         var batch = await db.DormitoryHygieneBatches.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
@@ -256,6 +257,7 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
 
     [HttpGet("batches/{id:guid}/export.xlsx")]
     [Authorize(Roles = Viewers)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<IActionResult> Export(Guid id, CancellationToken ct,
         Guid? buildingId = null, int? floor = null)
     {

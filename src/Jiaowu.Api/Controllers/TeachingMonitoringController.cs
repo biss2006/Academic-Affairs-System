@@ -476,6 +476,7 @@ public sealed class TeachingMonitoringController(
     }
 
     [HttpGet("export")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<IActionResult> Export(
         Guid? academicTermId = null,
         Guid? collegeId = null,

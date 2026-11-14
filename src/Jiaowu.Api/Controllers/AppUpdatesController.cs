@@ -85,6 +85,7 @@ public sealed partial class AppUpdatesController(AppDbContext db) : ControllerBa
     [AllowAnonymous]
     [EnableRateLimiting("app-updates")]
     [HttpGet("releases/{id:guid}/bundle")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "application/zip")]
     public async Task<IActionResult> DownloadBundle(
         Guid id,
         CancellationToken cancellationToken)

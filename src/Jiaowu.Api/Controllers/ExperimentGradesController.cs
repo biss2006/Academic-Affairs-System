@@ -222,6 +222,7 @@ public sealed class ExperimentGradesController(
 
     [HttpGet("teaching-tasks/{teachingTaskId:guid}/export.xlsx")]
     [Authorize(Roles = Managers)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<IActionResult> ExportTeachingTaskScores(
         Guid teachingTaskId,
         CancellationToken cancellationToken)
@@ -783,6 +784,7 @@ public sealed class ExperimentGradesController(
 
     [HttpGet("sheets/{id:guid}/template")]
     [Authorize(Roles = Managers)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<IActionResult> DownloadTemplate(
         Guid id,
         CancellationToken cancellationToken)

@@ -205,6 +205,7 @@ public sealed class OfficialDocumentsController(
 
     [HttpGet("{id:guid}/download")]
     [Authorize(Roles = Readers)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "application/pdf")]
     public async Task<IActionResult> Download(Guid id, CancellationToken cancellationToken)
     {
         var document = await AccessibleDocuments()

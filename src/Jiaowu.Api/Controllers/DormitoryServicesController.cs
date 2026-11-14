@@ -206,6 +206,7 @@ public sealed class DormitoryServicesController(
 
     [HttpGet("excel/template.xlsx")]
     [Authorize(Roles = Managers)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public IActionResult DownloadExcelTemplate()
     {
         var bytes = ExcelWorkbookHelper.Create("宿舍基础数据", ExcelHeaders, [],
@@ -221,6 +222,7 @@ public sealed class DormitoryServicesController(
 
     [HttpGet("excel/export.xlsx")]
     [Authorize(Roles = Managers)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<IActionResult> ExportExcel(CancellationToken ct)
     {
         var rows = await db.DormitoryBeds.AsNoTracking().OrderBy(x => x.DormitoryRoom!.DormitoryBuilding!.Code)

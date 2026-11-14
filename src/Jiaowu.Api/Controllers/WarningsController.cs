@@ -226,6 +226,7 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
 
     [HttpGet("records/export.xlsx")]
     [Authorize(Roles = Managers + "," + SystemRoles.Counselor)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportRecords(
         Guid? academicTermId, WarningType? type, string? keyword = null, int? grade = null,
         Guid? collegeId = null, Guid? majorId = null, Guid? administrativeClassId = null,

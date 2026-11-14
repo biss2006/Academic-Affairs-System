@@ -156,6 +156,7 @@ public sealed class TimetableManagementController(
     }
 
     [HttpGet("export.xlsx")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> Export(
         TimetableResourceType resourceType,
         Guid resourceId,
@@ -176,6 +177,7 @@ public sealed class TimetableManagementController(
     }
 
     [HttpPost("export/batch.xlsx")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportBatch(
         TimetableBatchExportRequest request,
         CancellationToken cancellationToken)
@@ -221,6 +223,7 @@ public sealed class TimetableManagementController(
     }
 
     [HttpPost("export/batch.pdf")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "application/pdf")]
     public async Task<ActionResult> ExportBatchPdf(
         TimetableBatchExportRequest request,
         CancellationToken cancellationToken)
@@ -250,6 +253,7 @@ public sealed class TimetableManagementController(
     }
 
     [HttpPost("display-links/export.xlsx")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportDisplayLinks(VenueDisplayLinkExportRequest request, CancellationToken cancellationToken)
     {
         var classroomIds = request.ClassroomIds.Distinct().ToArray();

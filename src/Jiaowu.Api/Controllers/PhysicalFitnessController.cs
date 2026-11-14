@@ -219,6 +219,7 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
 
     [HttpGet("batches/{id:guid}/export.xlsx")]
     [Authorize(Roles = Managers)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportRecords(
         Guid id, string? keyword = null, PhysicalTestRecordStatus? status = null,
         PhysicalTestGrade? grade = null, int? studentGrade = null, Guid? collegeId = null,
@@ -309,6 +310,7 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
 
     [HttpGet("batches/{id:guid}/template")]
     [Authorize(Roles = Managers)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> Template(Guid id, CancellationToken ct)
     {
         var batch = await db.PhysicalTestBatches.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);

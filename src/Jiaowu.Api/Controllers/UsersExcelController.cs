@@ -25,6 +25,7 @@ public sealed class UsersExcelController(
     ];
 
     [HttpGet("template")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public IActionResult DownloadTemplate()
     {
         var bytes = ExcelWorkbookHelper.Create(
@@ -42,6 +43,7 @@ public sealed class UsersExcelController(
     }
 
     [HttpGet("export")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<IActionResult> Export(
         string? keyword = null,
         string? roleName = null,

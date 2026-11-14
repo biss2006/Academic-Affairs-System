@@ -33,6 +33,7 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
         };
 
     [HttpGet("{kind}/template")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public IActionResult DownloadTemplate(string kind)
     {
         if (!TryGetHeaders(kind, out var headers)) return NotFound();
@@ -51,6 +52,7 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
     }
 
     [HttpGet("{kind}/export")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<IActionResult> Export(
         string kind,
         CancellationToken cancellationToken,

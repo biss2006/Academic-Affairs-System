@@ -588,6 +588,7 @@ public sealed class AttendanceController(
 
     [HttpGet("sheets/{id:guid}/export.xlsx")]
     [Authorize(Roles = AttendanceRoles)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> Export(Guid id, CancellationToken cancellationToken)
     {
         var scope = currentUserDataScope.Current;
@@ -656,6 +657,7 @@ public sealed class AttendanceController(
 
     [HttpGet("tasks/{teachingTaskId:guid}/statistics.xlsx")]
     [Authorize(Roles = AttendanceRoles)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportTaskStatistics(
         Guid teachingTaskId,
         CancellationToken cancellationToken)

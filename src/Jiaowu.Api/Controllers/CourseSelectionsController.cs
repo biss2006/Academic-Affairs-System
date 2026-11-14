@@ -63,6 +63,7 @@ public sealed class CourseSelectionsController(
 
     [HttpGet("enrollments/export.xlsx")]
     [Authorize(Roles = OfferingManagers)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportEnrollments(
         [FromQuery] CourseEnrollmentQuery query,
         CancellationToken cancellationToken)
@@ -130,6 +131,7 @@ public sealed class CourseSelectionsController(
 
     [HttpGet("enrollments/students/export.xlsx")]
     [Authorize(Roles = OfferingManagers)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportStudentEnrollmentSummaries(
         [FromQuery] CourseEnrollmentQuery query,
         CancellationToken cancellationToken)
@@ -1866,6 +1868,7 @@ public sealed class CourseSelectionsController(
 
     [HttpGet("teaching-tasks/{id:guid}/roster/export.xlsx")]
     [Authorize(Roles = SystemRoles.Teacher)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportTeachingTaskRoster(
         Guid id,
         CancellationToken cancellationToken)
@@ -1906,6 +1909,7 @@ public sealed class CourseSelectionsController(
 
     [HttpGet("offerings/{id:guid}/roster/export.xlsx")]
     [Authorize(Roles = RosterReaders)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportRoster(
         Guid id,
         CancellationToken cancellationToken)
