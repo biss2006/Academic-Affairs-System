@@ -15,6 +15,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         Set<UserNavigationPreference>();
     public DbSet<Campus> Campuses => Set<Campus>();
     public DbSet<ApprovalRouteSetting> ApprovalRouteSettings => Set<ApprovalRouteSetting>();
+    public DbSet<ApprovalAttachmentPolicy> ApprovalAttachmentPolicies => Set<ApprovalAttachmentPolicy>();
+    public DbSet<ApprovalAttachment> ApprovalAttachments => Set<ApprovalAttachment>();
+    public DbSet<ApprovalAttachmentStorageSetting> ApprovalAttachmentStorageSettings => Set<ApprovalAttachmentStorageSetting>();
     public DbSet<College> Colleges => Set<College>();
     public DbSet<Major> Majors => Set<Major>();
     public DbSet<AdministrativeClass> AdministrativeClasses => Set<AdministrativeClass>();
@@ -2248,6 +2251,27 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(x => x.Type).HasMaxLength(40).IsRequired();
             entity.Property(x => x.ReviewerRole).HasMaxLength(32).IsRequired();
             entity.HasIndex(x => x.Type).IsUnique();
+        });
+
+        builder.Entity<ApprovalAttachmentPolicy>(entity =>
+        {
+            entity.Property(x => x.ApprovalType).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.AllowedExtensions).HasMaxLength(500).IsRequired();
+            entity.HasIndex(x => x.ApprovalType).IsUnique();
+        });
+
+        builder.Entity<ApprovalAttachment>(entity =>
+        {
+            entity.Property(x => x.ApprovalType).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.FileName).HasMaxLength(255).IsRequired();
+            entity.Property(x => x.StorageProvider).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.StorageKey).HasMaxLength(80).IsRequired();
+            entity.HasIndex(x => new { x.ApprovalType, x.ApprovalId });
+        });
+
+        builder.Entity<ApprovalAttachmentStorageSetting>(entity =>
+        {
+            entity.Property(x => x.Provider).HasMaxLength(16).IsRequired();
         });
 
         builder.Entity<ClassroomEquipment>(entity =>

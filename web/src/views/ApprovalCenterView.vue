@@ -129,6 +129,10 @@ const reviewInProgress = ref(false);
 const workflowDialog = ref(false);
 const workflowSettings = ref<{ type: string; reviewerRole: string }[]>([]);
 const workflowSaving = ref("");
+const attachmentSettingsDialog = ref(false);
+const attachmentPolicies = ref<{ approvalType: string; allowedExtensions: string; maxFileBytes: number; maxFileCount: number }[]>([]);
+const attachmentPolicySaving = ref("");
+const attachmentText = (cn: string, en: string) => getDisplayLocale().startsWith("zh") ? cn : en;
 const progressDialog = ref(false);
 const progressSteps = ref<
   { kind: string; time: string; comment?: string | null }[]
@@ -475,6 +479,22 @@ async function openWorkflowSettings() {
   }
 }
 
+async function openAttachmentSettings() {
+  try {
+    attachmentPolicies.value = (await http.get('/approval-attachment-policies')).data;
+    attachmentSettingsDialog.value = true;
+  } catch (e) { ElMessage.error(apiErrorMessage(e)); }
+}
+
+async function saveAttachmentPolicy(policy: any) {
+  attachmentPolicySaving.value = policy.approvalType;
+  try {
+    await http.put(`/approval-attachment-policies/${policy.approvalType}`, policy);
+    ElMessage.success(attachmentText('设置已保存', 'Settings saved'));
+  } catch (e) { ElMessage.error(apiErrorMessage(e)); }
+  finally { attachmentPolicySaving.value = ''; }
+}
+
 async function openProgress(type: string, id: string) {
   try {
     const { data } = await http.get(`/approvals/progress/${type}/${id}`);
@@ -771,6 +791,7 @@ onMounted(async () => {
         </p>
       </div>
       <div>
+        <el-button v-if="isSuperAdmin" @click="openAttachmentSettings">{{ attachmentText('附件规则', 'Attachment rules') }}</el-button>
         <el-button v-if="isSuperAdmin" @click="openWorkflowSettings">{{
           t("approvalCenterExtra.settings")
         }}</el-button>
@@ -779,6 +800,18 @@ onMounted(async () => {
         }}</el-button>
       </div>
     </section>
+
+    <el-dialog v-model="attachmentSettingsDialog" :title="attachmentText('审批附件规则', 'Approval attachment rules')" width="min(960px, 95vw)">
+      <el-alert :title="attachmentText('附件上传功能尚未接入，当前规则暂不生效。', 'Attachment uploads are not connected yet; these rules are not enforced.')" type="warning" :closable="false" />
+      <p>{{ attachmentText('按审批业务配置允许的文件扩展名、单个文件的最大字节数和附件数量。', 'Configure allowed extensions, maximum bytes per file, and number of attachments for each approval type.') }}</p>
+      <el-table :data="attachmentPolicies">
+        <el-table-column :label="attachmentText('审批业务', 'Approval type')" min-width="160"><template #default="{ row }">{{ approvalLabel({ type: row.approvalType }) }}</template></el-table-column>
+        <el-table-column :label="attachmentText('允许的扩展名（逗号分隔）', 'Extensions (comma separated)')" min-width="220"><template #default="{ row }"><el-input v-model="row.allowedExtensions" /></template></el-table-column>
+        <el-table-column :label="attachmentText('单文件大小（字节）', 'Maximum bytes')" min-width="180"><template #default="{ row }"><el-input-number v-model="row.maxFileBytes" :min="1" :max="104857600" :controls="false" /></template></el-table-column>
+        <el-table-column :label="attachmentText('数量', 'Count')" min-width="140"><template #default="{ row }"><el-input-number v-model="row.maxFileCount" :min="1" :max="20" /></template></el-table-column>
+        <el-table-column :label="attachmentText('操作', 'Action')" width="90"><template #default="{ row }"><el-button link type="primary" :loading="attachmentPolicySaving === row.approvalType" :disabled="!!attachmentPolicySaving" @click="saveAttachmentPolicy(row)">{{ t('businessLabels.save') }}</el-button></template></el-table-column>
+      </el-table>
+    </el-dialog>
 
     <el-dialog
       v-model="workflowDialog"

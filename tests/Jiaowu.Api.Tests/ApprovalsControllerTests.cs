@@ -3,6 +3,7 @@ using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
+using Jiaowu.Api.Infrastructure.Attachments;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
@@ -13,6 +14,33 @@ namespace Jiaowu.Api.Tests;
 
 public sealed class ApprovalsControllerTests
 {
+    [Fact]
+    public async Task Attachment_policies_are_validated_and_isolated_by_approval_type()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var controller = new ApprovalAttachmentPoliciesController(fixture.Db);
+        Assert.IsType<BadRequestObjectResult>(await controller.Put("StudentLeave", new(".pdf,../exe", 1024, 2), CancellationToken.None));
+        Assert.IsType<BadRequestObjectResult>(await controller.Put("StudentLeave", new(".pdf", 104_857_601, 2), CancellationToken.None));
+        Assert.IsType<NotFoundResult>(await controller.Put("Unknown", new(".pdf", 1024, 2), CancellationToken.None));
+        Assert.IsType<NoContentResult>(await controller.Put("StudentLeave", new(".PDF, .jpg,.pdf", 1024, 2), CancellationToken.None));
+        var saved = await fixture.Db.ApprovalAttachmentPolicies.SingleAsync();
+        Assert.Equal(".pdf,.jpg", saved.AllowedExtensions);
+        Assert.Equal(1024, saved.MaxFileBytes);
+        Assert.Equal(2, saved.MaxFileCount);
+        Assert.Equal(10 * 1024 * 1024, ApprovalAttachmentPoliciesController.Default("DeferredExam").MaxFileBytes);
+    }
+
+    [Fact]
+    public void Attachment_validation_checks_name_extension_size_and_count()
+    {
+        var policy = ApprovalAttachmentPoliciesController.Default("StudentLeave");
+        Assert.Equal(AttachmentValidationError.None, ApprovalAttachmentValidation.Validate(policy, "证据.PDF", 1024, 0));
+        Assert.Equal(AttachmentValidationError.InvalidName, ApprovalAttachmentValidation.Validate(policy, "../secret.pdf", 1024, 0));
+        Assert.Equal(AttachmentValidationError.ExtensionNotAllowed, ApprovalAttachmentValidation.Validate(policy, "evidence.pdf.exe", 1024, 0));
+        Assert.Equal(AttachmentValidationError.EmptyFile, ApprovalAttachmentValidation.Validate(policy, "evidence.pdf", 0, 0));
+        Assert.Equal(AttachmentValidationError.FileTooLarge, ApprovalAttachmentValidation.Validate(policy, "evidence.pdf", policy.MaxFileBytes + 1, 0));
+        Assert.Equal(AttachmentValidationError.TooManyFiles, ApprovalAttachmentValidation.Validate(policy, "evidence.pdf", 1, policy.MaxFileCount));
+    }
     [Fact]
     public async Task Student_leave_is_scoped_and_only_pending_requests_can_be_reviewed_or_withdrawn()
     {

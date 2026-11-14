@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261114070002_StudentLeave";
+    public override string LastMigrationId => "20261114070821_ApprovalAttachments";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -294,6 +294,112 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("IsEnabled", "SortOrder");
 
                 b.ToTable("AdministrativeClasses");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ApprovalAttachment", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("char(36)");
+
+                b.Property<Guid>("ApprovalId")
+                    .HasColumnType("char(36)");
+
+                b.Property<string>("ApprovalType")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("varchar(64)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<string>("FileName")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("varchar(255)");
+
+                b.Property<long>("Length")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("StorageKey")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("varchar(80)");
+
+                b.Property<string>("StorageProvider")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("varchar(16)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<Guid>("UploadedByUserId")
+                    .HasColumnType("char(36)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ApprovalType", "ApprovalId");
+
+                b.ToTable("ApprovalAttachments");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ApprovalAttachmentPolicy", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("char(36)");
+
+                b.Property<string>("AllowedExtensions")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("varchar(500)");
+
+                b.Property<string>("ApprovalType")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("varchar(64)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<long>("MaxFileBytes")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("MaxFileCount")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ApprovalType")
+                    .IsUnique();
+
+                b.ToTable("ApprovalAttachmentPolicies");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ApprovalAttachmentStorageSetting", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("char(36)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<string>("Provider")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("varchar(16)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.HasKey("Id");
+
+                b.ToTable("ApprovalAttachmentStorageSettings");
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ApprovalRouteSetting", b =>
