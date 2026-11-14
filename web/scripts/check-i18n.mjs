@@ -36,8 +36,12 @@ for (const name of ['TeachingMonitoringView.vue', 'AcademicPlanningView.vue', 'P
 }
 const viewsDirectory = new URL('../src/views/', import.meta.url)
 const missingBatchReferences = []
+const numericPlaceholderReferences = []
 for (const name of readdirSync(viewsDirectory).filter((file) => file.endsWith('.vue'))) {
   const source = readFileSync(new URL(name, viewsDirectory), 'utf8')
+  for (const match of source.matchAll(/(?:^|[.\"'])k\d+(?=[.\"']|$)/gm)) {
+    numericPlaceholderReferences.push(`${name}: ${match[0].trim()}`)
+  }
   for (const match of source.matchAll(/t\(['"]((?:batchBusiness|workflowBatch|timetableTemplate|teacherAttendanceTemplate|gradesTemplate|examsTemplate|curriculumTemplate|fitnessTemplate|selectionTemplate|teachingTaskTemplate|assessmentTemplate|dormTemplate|dormTemplateCounts|experimentsTemplate|experimentsDynamic|schedulesTemplate|schedulesDynamic|physicalFitnessScript|teacherAttendanceScript|timetableScript|dormScript|gradeAnalyticsScript|examsScript|experimentGradesScript|curriculumScript|teachingTasksScript|courseSelectionScript|experimentsScript|gradesScript|schedulesScript|assessmentScript)\.[^'"]+)['"]/g)) {
     if (!reference.has(match[1])) missingBatchReferences.push(`${name}: ${match[1]}`)
   }
@@ -55,13 +59,14 @@ const english = new Map(values(enUS))
 const placeholders = (value) => [...new Set([...String(value).matchAll(/\{(\w+)\}/g)].map((match) => match[1]))].sort().join(',')
 const mismatched = values(zhCN).filter(([key, value]) => candidate.has(key) && placeholders(value) !== placeholders(english.get(key))).map(([key]) => key)
 
-if (missing.length || extra.length || hardcoded.length || mismatched.length || fixedLocaleViews.length || missingBatchReferences.length) {
+if (missing.length || extra.length || hardcoded.length || mismatched.length || fixedLocaleViews.length || missingBatchReferences.length || numericPlaceholderReferences.length) {
   if (missing.length) console.error(`en-US missing keys:\n${missing.join('\n')}`)
   if (extra.length) console.error(`en-US extra keys:\n${extra.join('\n')}`)
   if (hardcoded.length) console.error(`Hardcoded Chinese in completed views:\n${hardcoded.join('\n')}`)
   if (mismatched.length) console.error(`Interpolation parameters differ:\n${mismatched.join('\n')}`)
   if (fixedLocaleViews.length) console.error(`Fixed Chinese display formats:\n${fixedLocaleViews.join('\n')}`)
   if (missingBatchReferences.length) console.error(`Missing batch translations:\n${missingBatchReferences.join('\n')}`)
+  if (numericPlaceholderReferences.length) console.error(`Numeric placeholder i18n references:\n${numericPlaceholderReferences.join('\n')}`)
   process.exitCode = 1
 } else {
   console.log(`i18n catalogs match (${reference.size} keys).`)

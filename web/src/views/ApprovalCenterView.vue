@@ -621,13 +621,13 @@ function approvalEndpoint(type: string) {
 
 function approvalLabel(item: any) {
   const types: Record<string, string> = {
-    CourseExemption: "k69",
-    DeferredExam: "k70",
-    GradeModification: "k71",
-    CourseSubstitution: "k72",
-    StudentStatusChange: "k73",
-    GradeSheet: "k74",
-    AttendanceAppeal: "k75",
+    CourseExemption: "courseExemption",
+    DeferredExam: "deferredExam",
+    GradeModification: "gradeChange",
+    CourseSubstitution: "courseSubstitution",
+    StudentStatusChange: "studentStatusChange",
+    GradeSheet: "gradeReview",
+    AttendanceAppeal: "attendanceAppeal",
   };
   if (item.type === "TeacherCourseApplication")
     return t("approvalCenterExtra.teacherCourse");
@@ -648,10 +648,10 @@ function approvalLabel(item: any) {
   if (extra[item.type]) return t(`approvalCenterExtra.${extra[item.type]}`);
   if (item.type === "CourseAdjustment") {
     const adjustments: Record<string, string> = {
-      调课: "k0",
-      停课: "k1",
-      补课: "k2",
-      代课: "k3",
+      调课: "reschedule",
+      停课: "cancelClass",
+      补课: "makeupClass",
+      代课: "substituteTeacher",
     };
     return adjustments[item.label]
       ? t(`adjustmentBatch.${adjustments[item.label]}`)

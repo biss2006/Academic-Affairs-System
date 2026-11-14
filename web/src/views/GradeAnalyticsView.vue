@@ -1100,8 +1100,8 @@ onBeforeUnmount(() => {
       <el-checkbox v-model="riskOnly" @change="reloadCurrent(true)">{{
         t(
           analysisMode === "courses"
-            ? "gradeAnalysisTemplate.k6"
-            : "gradeAnalysisTemplate.k7",
+            ? "gradeAnalysisTemplate.showFlaggedCoursesOnly"
+            : "gradeAnalysisTemplate.showFlaggedClassesOnly",
         )
       }}</el-checkbox>
       <el-button type="primary" @click="reloadCurrent(true)">{{

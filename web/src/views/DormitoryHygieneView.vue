@@ -721,7 +721,7 @@ async function automatic() {
   saving.value = true;
   assignments.value = [];
   allocationJobId.value = undefined;
-  allocationJobStatus.value = "dormScript.k37";
+  allocationJobStatus.value = "dormScript.jobQueued";
   await safe(async () => {
     const { data } = await http.post(
       "/dormitory-services/allocations/preview",
@@ -745,13 +745,13 @@ async function automatic() {
       });
       allocationJobStatus.value =
         status === 1
-          ? "dormScript.k37"
+          ? "dormScript.jobQueued"
           : status === 2
-            ? "dormScript.k38"
+            ? "dormScript.calculatingInBackground"
             : status === 3
-              ? "dormScript.k39"
+              ? "dormScript.previewGenerated"
               : status === 5
-                ? "dormScript.k40"
+                ? "dormScript.calculationFailed"
                 : "";
       if (status === 3) {
         assignments.value = job.assignments ?? [];
