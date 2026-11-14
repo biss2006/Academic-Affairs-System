@@ -7,8 +7,21 @@ namespace Jiaowu.Api.Infrastructure.Attachments;
 // Configuration is supplied by the host; secrets must not be persisted in the database.
 public sealed class ApprovalAttachmentStorage(IConfiguration configuration, IWebHostEnvironment environment)
 {
-    private string LocalRoot => Path.GetFullPath(configuration["Attachments:LocalPath"] ??
-        Path.Combine(environment.ContentRootPath, "data", "attachments"), environment.ContentRootPath);
+    private string LocalRoot
+    {
+        get
+        {
+            var root = Path.GetFullPath(configuration["Attachments:LocalPath"] ??
+                Path.Combine(environment.ContentRootPath, "data", "attachments"), environment.ContentRootPath);
+            if (!string.IsNullOrEmpty(environment.WebRootPath))
+            {
+                var relative = Path.GetRelativePath(Path.GetFullPath(environment.WebRootPath), root);
+                if (relative == "." || relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) && !Path.IsPathRooted(relative))
+                    throw new InvalidOperationException("Attachment storage must not be inside the web root.");
+            }
+            return root;
+        }
+    }
 
     private AmazonS3Client CreateS3Client()
     {

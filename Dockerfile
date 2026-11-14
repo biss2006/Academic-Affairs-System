@@ -54,8 +54,8 @@ RUN adduser \
     --no-create-home \
     --uid "${UID}" \
     appuser
-RUN mkdir -p /var/lib/jiaowu/backups \
-    && chown appuser:appuser /var/lib/jiaowu/backups \
+RUN mkdir -p /var/lib/jiaowu/backups /var/lib/jiaowu/attachments \
+    && chown appuser:appuser /var/lib/jiaowu/backups /var/lib/jiaowu/attachments \
     && chmod 700 /var/lib/jiaowu/backups
 VOLUME ["/var/lib/jiaowu/backups"]
 USER appuser

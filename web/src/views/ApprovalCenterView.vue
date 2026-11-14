@@ -132,6 +132,8 @@ const workflowSaving = ref("");
 const attachmentSettingsDialog = ref(false);
 const attachmentPolicies = ref<{ approvalType: string; allowedExtensions: string; maxFileBytes: number; maxFileCount: number }[]>([]);
 const attachmentPolicySaving = ref("");
+const attachmentStorage = ref({ provider: 'Local', s3Configured: false });
+const attachmentStorageSaving = ref(false);
 const attachmentText = (cn: string, en: string) => getDisplayLocale().startsWith("zh") ? cn : en;
 const progressDialog = ref(false);
 const progressSteps = ref<
@@ -482,8 +484,16 @@ async function openWorkflowSettings() {
 async function openAttachmentSettings() {
   try {
     attachmentPolicies.value = (await http.get('/approval-attachment-policies')).data;
+    attachmentStorage.value = (await http.get('/approval-attachment-storage')).data;
     attachmentSettingsDialog.value = true;
   } catch (e) { ElMessage.error(apiErrorMessage(e)); }
+}
+
+async function saveAttachmentStorage() {
+  attachmentStorageSaving.value = true;
+  try { await http.put('/approval-attachment-storage', { provider: attachmentStorage.value.provider }); ElMessage.success(attachmentText('设置已保存', 'Settings saved')); }
+  catch (e) { ElMessage.error(apiErrorMessage(e)); }
+  finally { attachmentStorageSaving.value = false; }
 }
 
 async function saveAttachmentPolicy(policy: any) {
@@ -802,7 +812,16 @@ onMounted(async () => {
     </section>
 
     <el-dialog v-model="attachmentSettingsDialog" :title="attachmentText('审批附件规则', 'Approval attachment rules')" width="min(960px, 95vw)">
-      <el-alert :title="attachmentText('附件上传功能尚未接入，当前规则暂不生效。', 'Attachment uploads are not connected yet; these rules are not enforced.')" type="warning" :closable="false" />
+      <el-alert :title="attachmentText('目前仅学生请假已接入附件，其他业务的规则尚不生效。', 'Attachments are currently available only for student leave; rules for other types are not yet enforced.')" type="warning" :closable="false" />
+      <div class="workflow-setting-row">
+        <strong>{{ attachmentText('新附件存储方式', 'Storage for new attachments') }}</strong>
+        <el-select v-model="attachmentStorage.provider">
+          <el-option :label="attachmentText('本地存储', 'Local storage')" value="Local" />
+          <el-option :label="attachmentText('S3 兼容存储', 'S3-compatible storage')" value="S3" :disabled="!attachmentStorage.s3Configured" />
+        </el-select>
+        <el-button :loading="attachmentStorageSaving" @click="saveAttachmentStorage">{{ t('businessLabels.save') }}</el-button>
+      </div>
+      <p>{{ attachmentText('S3 地址和凭据通过服务器配置提供；切换方式后，原附件仍从原存储读取。', 'Configure S3 endpoint and credentials on the server. Existing attachments continue to use their original storage.') }}</p>
       <p>{{ attachmentText('按审批业务配置允许的文件扩展名、单个文件的最大字节数和附件数量。', 'Configure allowed extensions, maximum bytes per file, and number of attachments for each approval type.') }}</p>
       <el-table :data="attachmentPolicies">
         <el-table-column :label="attachmentText('审批业务', 'Approval type')" min-width="160"><template #default="{ row }">{{ approvalLabel({ type: row.approvalType }) }}</template></el-table-column>

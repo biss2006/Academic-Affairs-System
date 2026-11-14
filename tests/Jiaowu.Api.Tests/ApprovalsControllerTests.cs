@@ -9,6 +9,10 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 
 namespace Jiaowu.Api.Tests;
 
@@ -40,6 +44,52 @@ public sealed class ApprovalsControllerTests
         Assert.Equal(AttachmentValidationError.EmptyFile, ApprovalAttachmentValidation.Validate(policy, "evidence.pdf", 0, 0));
         Assert.Equal(AttachmentValidationError.FileTooLarge, ApprovalAttachmentValidation.Validate(policy, "evidence.pdf", policy.MaxFileBytes + 1, 0));
         Assert.Equal(AttachmentValidationError.TooManyFiles, ApprovalAttachmentValidation.Validate(policy, "evidence.pdf", 1, policy.MaxFileCount));
+    }
+
+    [Fact]
+    public async Task Leave_attachments_are_saved_with_the_application_and_scoped_to_its_readers()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var directory = Path.Combine(Path.GetTempPath(), "jiaowu-attachment-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Attachments:LocalPath"] = directory }).Build();
+            var environment = new AttachmentTestEnvironment { ContentRootPath = directory };
+            var student = new StudentLeaveAttachmentsController(fixture.Db, new StudentDataScope(fixture.Student.UserId!.Value), config, environment, NullLogger<StudentLeaveAttachmentsController>.Instance);
+            var start = DateTimeOffset.UtcNow;
+            var invalid = new FormFile(new MemoryStream([1]), 0, 1, "files", "proof.exe");
+            Assert.IsType<BadRequestObjectResult>(await student.Create(new CreateLeaveWithAttachments { Type = StudentLeaveType.Sick, StartAt = start, EndAt = start.AddDays(1), Reason = "病假", Files = [invalid] }, CancellationToken.None));
+            Assert.Empty(await fixture.Db.StudentLeaves.ToListAsync());
+            Assert.Empty(Directory.GetFiles(directory));
+            var file = new FormFile(new MemoryStream([1, 2, 3]), 0, 3, "files", "proof.pdf");
+            var result = await student.Create(new CreateLeaveWithAttachments { Type = StudentLeaveType.Sick, StartAt = start, EndAt = start.AddDays(1), Reason = "病假", Files = [file] }, CancellationToken.None);
+            Assert.IsType<OkObjectResult>(result);
+            var leave = await fixture.Db.StudentLeaves.SingleAsync();
+            var attachment = await fixture.Db.ApprovalAttachments.SingleAsync();
+            Assert.Equal(leave.Id, attachment.ApprovalId);
+            Assert.True(File.Exists(Path.Combine(directory, attachment.StorageKey)));
+            var outsider = new StudentLeaveAttachmentsController(fixture.Db, new CollegeDataScope(Guid.NewGuid()), config, environment, NullLogger<StudentLeaveAttachmentsController>.Instance);
+            Assert.IsType<NotFoundResult>(await outsider.List(leave.Id, CancellationToken.None));
+            var manager = new StudentLeaveAttachmentsController(fixture.Db, new ManagerDataScope(), config, environment, NullLogger<StudentLeaveAttachmentsController>.Instance);
+            Assert.IsType<OkObjectResult>(await manager.List(leave.Id, CancellationToken.None));
+            var context = new DefaultHttpContext();
+            context.Response.Body = new MemoryStream();
+            manager.ControllerContext = new ControllerContext { HttpContext = context };
+            Assert.IsType<EmptyResult>(await manager.Download(leave.Id, attachment.Id, CancellationToken.None));
+            Assert.Equal(new byte[] { 1, 2, 3 }, ((MemoryStream)context.Response.Body).ToArray());
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
+    private sealed class AttachmentTestEnvironment : IWebHostEnvironment
+    {
+        public string ApplicationName { get; set; } = "Jiaowu.Api.Tests";
+        public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
+        public string WebRootPath { get; set; } = "";
+        public string EnvironmentName { get; set; } = "Development";
+        public string ContentRootPath { get; set; } = "";
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
     }
     [Fact]
     public async Task Student_leave_is_scoped_and_only_pending_requests_can_be_reviewed_or_withdrawn()

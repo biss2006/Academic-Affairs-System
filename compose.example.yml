@@ -10,6 +10,12 @@ x-jiaowu-environment: &jiaowu-environment
   ASPNETCORE_ENVIRONMENT: Production
   ASPNETCORE_HTTP_PORTS: "8080"
   Database__Provider: MySql
+  Attachments__LocalPath: /var/lib/jiaowu/attachments
+  Attachments__S3__Endpoint: "${ATTACHMENTS_S3_ENDPOINT:-}"
+  Attachments__S3__Region: "${ATTACHMENTS_S3_REGION:-}"
+  Attachments__S3__Bucket: "${ATTACHMENTS_S3_BUCKET:-}"
+  Attachments__S3__AccessKey: "${ATTACHMENTS_S3_ACCESS_KEY:-}"
+  Attachments__S3__SecretKey: "${ATTACHMENTS_S3_SECRET_KEY:-}"
   Database__ApplyMigrationsOnStartup: "false"
   Database__CommandTimeoutSeconds: "30"
   ConnectionStrings__MySql: "Server=mysql;Port=3306;Database=${MYSQL_DATABASE:-jiaowu_demo};User=${MYSQL_USER:-jiaowu};Password=${MYSQL_PASSWORD:?请在 .env.docker 中设置 MYSQL_PASSWORD};SslMode=Disabled;"
@@ -169,6 +175,7 @@ services:
     init: true
     volumes:
       - backup-data:/var/lib/jiaowu/backups
+      - attachment-data:/var/lib/jiaowu/attachments
     logging: *json-logging
 
   # 工具型一次性服务：普通 docker compose up 不会执行它。
@@ -194,3 +201,4 @@ volumes:
   clickhouse-data:
   rabbitmq-data:
   backup-data:
+  attachment-data:

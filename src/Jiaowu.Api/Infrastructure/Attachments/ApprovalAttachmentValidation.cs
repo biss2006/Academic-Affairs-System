@@ -9,7 +9,7 @@ public static class ApprovalAttachmentValidation
     public static AttachmentValidationError Validate(ApprovalAttachmentPolicy policy, string fileName, long length, int existingCount)
     {
         if (string.IsNullOrWhiteSpace(fileName) || fileName.Length > 255 || fileName is "." or ".." ||
-            fileName.IndexOfAny(['/', '\\', '\0', '\r', '\n']) >= 0)
+            fileName.IndexOfAny(['/', '\\']) >= 0 || fileName.Any(char.IsControl))
             return AttachmentValidationError.InvalidName;
         if (length <= 0) return AttachmentValidationError.EmptyFile;
         if (length > policy.MaxFileBytes) return AttachmentValidationError.FileTooLarge;
