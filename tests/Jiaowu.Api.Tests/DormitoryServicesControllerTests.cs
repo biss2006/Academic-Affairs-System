@@ -16,6 +16,18 @@ namespace Jiaowu.Api.Tests;
 public sealed class DormitoryServicesControllerTests
 {
     [Fact]
+    public async Task DormitoryManager_WithNonGlobalDefaultScope_SeesBuildingsAndVacantBeds()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var controller = new DormitoryServicesController(fixture.Db, fixture.ManagerScope);
+        var buildings = Assert.IsType<OkObjectResult>(await controller.GetBuildings(CancellationToken.None));
+        Assert.Contains("101", JsonSerializer.Serialize(buildings.Value));
+        var overview = Assert.IsType<OkObjectResult>(await controller.GetOverview(CancellationToken.None));
+        Assert.Contains("\"BuildingCount\":1", JsonSerializer.Serialize(overview.Value));
+        var beds = Assert.IsType<OkObjectResult>(await controller.GetVacantBeds(ct: CancellationToken.None));
+        Assert.Contains(fixture.SameMajorVacantBed.Id.ToString(), JsonSerializer.Serialize(beds.Value));
+    }
+    [Fact]
     public async Task AutomaticPreview_PrefersRoomWithSameMajorOccupant()
     {
         await using var fixture = await Fixture.CreateAsync();
@@ -281,7 +293,7 @@ public sealed class DormitoryServicesControllerTests
             ResidentBed = residentBed;
             SameMajorVacantBed = sameMajorVacantBed;
             TransferTargetBed = transferTargetBed;
-            ManagerScope = new TestScope(manager.Id, null, DataScope.All, SystemRoles.DormitoryAdmin);
+            ManagerScope = new TestScope(manager.Id, null, EffectiveDataScopeResolver.Resolve([SystemRoles.DormitoryAdmin]), SystemRoles.DormitoryAdmin);
             StudentScope = new TestScope(studentUser.Id, null, DataScope.Self, SystemRoles.Student);
         }
 

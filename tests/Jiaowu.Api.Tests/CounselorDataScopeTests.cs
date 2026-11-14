@@ -14,15 +14,20 @@ namespace Jiaowu.Api.Tests;
 
 public sealed class CounselorDataScopeTests
 {
-    [Fact]
-    public async Task PhysicalEducationAdminCounselor_CourseCatalogExcludesUnrelatedCourses()
+    [Theory]
+    [InlineData(SystemRoles.PhysicalEducationAdmin)]
+    [InlineData(SystemRoles.DormitoryAdmin)]
+    [InlineData(SystemRoles.MaintenanceAdmin)]
+    [InlineData(SystemRoles.StudentAffairsAdmin)]
+    public async Task SpecialistAdminCounselor_CourseCatalogExcludesUnrelatedCourses(string specialistRole)
     {
         await using var fixture = await CounselorFixture.CreateAsync();
         var course = await fixture.Db.Courses.SingleAsync();
         fixture.Db.Courses.Add(new Course { Code = "UNRELATED", Name = "其他课程", CollegeId = course.CollegeId,
             Credits = 2, TotalHours = 32, Nature = CourseNature.MajorRequired });
         await fixture.Db.SaveChangesAsync();
-        var controller = new CoursesController(fixture.Db, fixture.Scope, NoOpAppCache.Instance);
+        var scope = new CounselorScope(fixture.Scope.Current.UserId, fixture.Scope.Current.CollegeId!.Value, specialistRole);
+        var controller = new CoursesController(fixture.Db, scope, NoOpAppCache.Instance);
         var result = await controller.Get(cancellationToken: CancellationToken.None);
         var page = Assert.IsType<CursorPagedResult<object>>(Assert.IsType<OkObjectResult>(result.Result).Value);
         var json = JsonSerializer.Serialize(page.Items);
@@ -82,11 +87,16 @@ public sealed class CounselorDataScopeTests
         Assert.IsType<ForbidResult>(createResult);
     }
 
-    [Fact]
-    public async Task Counselor_grade_access_excludes_unmanaged_tasks_and_students()
+    [Theory]
+    [InlineData(SystemRoles.PhysicalEducationAdmin)]
+    [InlineData(SystemRoles.DormitoryAdmin)]
+    [InlineData(SystemRoles.MaintenanceAdmin)]
+    [InlineData(SystemRoles.StudentAffairsAdmin)]
+    public async Task Counselor_grade_access_excludes_unmanaged_tasks_and_students(string specialistRole)
     {
         await using var fixture = await CounselorFixture.CreateAsync();
-        var controller = new GradesController(fixture.Db, fixture.Scope);
+        var scope = new CounselorScope(fixture.Scope.Current.UserId, fixture.Scope.Current.CollegeId!.Value, specialistRole);
+        var controller = new GradesController(fixture.Db, scope);
 
         var sheetsResult = Assert.IsType<OkObjectResult>(await controller.GetSheets(
             fixture.Term.Id, null, page: 1, pageSize: 20,
@@ -148,14 +158,14 @@ public sealed class CounselorDataScopeTests
 
     private sealed class CounselorScope : ICurrentUserDataScope
     {
-        public CounselorScope(Guid userId, Guid collegeId)
+        public CounselorScope(Guid userId, Guid collegeId, string specialistRole = SystemRoles.PhysicalEducationAdmin)
         {
             Current = new CurrentUserScope(
                 userId,
                 "测试辅导员",
                 collegeId,
-                EffectiveDataScopeResolver.Resolve([SystemRoles.Counselor, SystemRoles.PhysicalEducationAdmin]),
-                new HashSet<string>([SystemRoles.Counselor, SystemRoles.PhysicalEducationAdmin]));
+                EffectiveDataScopeResolver.Resolve([SystemRoles.Counselor, specialistRole]),
+                new HashSet<string>([SystemRoles.Counselor, specialistRole]));
         }
 
         public CurrentUserScope Current { get; }

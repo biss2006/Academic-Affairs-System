@@ -99,6 +99,15 @@ public sealed class ComprehensiveAssessmentsController(
     private const string Reviewers = SchemeEditors + "," + SystemRoles.Counselor;
     private const string Readers = Reviewers + "," + SystemRoles.Leader;
 
+    private CurrentUserScope AssessmentScope
+    {
+        get
+        {
+            var current = currentUserDataScope.Current;
+            return current.IsInRole(SystemRoles.StudentAffairsAdmin) ? current with { Scope = DataScope.All } : current;
+        }
+    }
+
     [HttpGet("schemes")]
     [Authorize(Roles = SchemeEditors)]
     public async Task<ActionResult> GetSchemes(CancellationToken token)
@@ -132,9 +141,9 @@ public sealed class ComprehensiveAssessmentsController(
     {
         var error = ValidateScheme(request);
         if (error is not null) return ValidationProblem(error);
-        var collegeId = currentUserDataScope.Current.Scope == DataScope.College
-            ? currentUserDataScope.Current.CollegeId : request.CollegeId;
-        if (currentUserDataScope.Current.Scope == DataScope.College && !collegeId.HasValue)
+        var collegeId = AssessmentScope.Scope == DataScope.College
+            ? AssessmentScope.CollegeId : request.CollegeId;
+        if (AssessmentScope.Scope == DataScope.College && !collegeId.HasValue)
             return Forbid();
 
         var scheme = new ComprehensiveAssessmentScheme
@@ -145,7 +154,7 @@ public sealed class ComprehensiveAssessmentsController(
             RankingScope = request.RankingScope,
             PublicityDays = request.PublicityDays,
             Notes = request.Notes?.Trim(),
-            CreatedByUserId = currentUserDataScope.Current.UserId
+            CreatedByUserId = AssessmentScope.UserId
         };
         foreach (var input in request.Dimensions.OrderBy(x => x.SortOrder))
             scheme.Dimensions.Add(new ComprehensiveAssessmentDimension
@@ -212,7 +221,7 @@ public sealed class ComprehensiveAssessmentsController(
         scheme.Name = request.Name.Trim(); scheme.Version = request.Version;
         scheme.RankingScope = request.RankingScope; scheme.PublicityDays = request.PublicityDays;
         scheme.Notes = request.Notes?.Trim();
-        if (currentUserDataScope.Current.Scope != DataScope.College) scheme.CollegeId = request.CollegeId;
+        if (AssessmentScope.Scope != DataScope.College) scheme.CollegeId = request.CollegeId;
         var dimensionsByCode = new Dictionary<string, ComprehensiveAssessmentDimension>(StringComparer.OrdinalIgnoreCase);
         foreach (var input in request.Dimensions.OrderBy(x => x.SortOrder))
         {
@@ -276,7 +285,7 @@ public sealed class ComprehensiveAssessmentsController(
     [Authorize(Roles = Readers + "," + SystemRoles.Student)]
     public async Task<ActionResult> GetBatches(CancellationToken token)
     {
-        var studentId = currentUserDataScope.Current.Scope == DataScope.Self ? await CurrentStudentIdAsync(token) : null;
+        var studentId = AssessmentScope.Scope == DataScope.Self ? await CurrentStudentIdAsync(token) : null;
         var query = db.ComprehensiveAssessmentBatches.AsNoTracking();
         if (studentId.HasValue)
         {
@@ -366,8 +375,8 @@ public sealed class ComprehensiveAssessmentsController(
             .FirstOrDefaultAsync(x => x.Id == request.SchemeId, token);
         if (scheme is null) return NotFound("测评方案不存在或不在权限范围内。");
         if (scheme.Status != ComprehensiveAssessmentSchemeStatus.Published) return ConflictProblem("只能使用已发布的测评方案。");
-        var collegeId = currentUserDataScope.Current.Scope == DataScope.College
-            ? currentUserDataScope.Current.CollegeId : request.CollegeId ?? scheme.CollegeId;
+        var collegeId = AssessmentScope.Scope == DataScope.College
+            ? AssessmentScope.CollegeId : request.CollegeId ?? scheme.CollegeId;
         if (scheme.CollegeId.HasValue && collegeId != scheme.CollegeId) return ValidationProblem("批次学院必须与方案适用学院一致。");
         if (request.AcademicTermId.HasValue && !await db.AcademicTerms.AnyAsync(x => x.Id == request.AcademicTermId, token))
             return ValidationProblem("学期不存在。");
@@ -384,7 +393,7 @@ public sealed class ComprehensiveAssessmentsController(
             AcademicTermId = request.AcademicTermId,
             CollegeId = collegeId,
             Notes = request.Notes?.Trim(),
-            CreatedByUserId = currentUserDataScope.Current.UserId,
+            CreatedByUserId = AssessmentScope.UserId,
             LiveEstimationEnabled = request.LiveEstimationEnabled
         };
         foreach (var node in request.ScheduleNodes ?? [])
@@ -437,7 +446,7 @@ public sealed class ComprehensiveAssessmentsController(
             {
                 planNode.Status = ComprehensiveAssessmentScheduleNodeStatus.Completed;
                 planNode.CompletedAt = DateTime.UtcNow;
-                planNode.CompletedByUserId = currentUserDataScope.Current.UserId;
+                planNode.CompletedByUserId = AssessmentScope.UserId;
             }
             if (batch.LiveEstimationEnabled)
             {
@@ -617,7 +626,7 @@ public sealed class ComprehensiveAssessmentsController(
         dimensionLock.Version = nextVersion;
         dimensionLock.DataCutoffAt = request.DataCutoffAt?.UtcDateTime ?? batch.LiveCalculatedAt ?? now;
         dimensionLock.LockedAt = now;
-        dimensionLock.LockedByUserId = currentUserDataScope.Current.UserId;
+        dimensionLock.LockedByUserId = AssessmentScope.UserId;
         dimensionLock.StudentCount = rows.Count;
         dimensionLock.MissingCount = rows.Count(x => x.SourceStatus == ComprehensiveAssessmentSourceStatus.Missing);
         dimensionLock.ExemptCount = rows.Count(x => x.SourceStatus == ComprehensiveAssessmentSourceStatus.Exempt);
@@ -1099,7 +1108,7 @@ public sealed class ComprehensiveAssessmentsController(
         };
         if (prepared is not null && files is not null)
         {
-            var error = await prepared.PrepareAsync(db, "AssessmentDeclaration", declaration.Id, currentUserDataScope.Current.UserId, files, token);
+            var error = await prepared.PrepareAsync(db, "AssessmentDeclaration", declaration.Id, AssessmentScope.UserId, files, token);
             if (error is not null) return BadRequest(new { message = error });
         }
         db.ComprehensiveAssessmentDeclarations.Add(declaration);
@@ -1156,7 +1165,7 @@ public sealed class ComprehensiveAssessmentsController(
 
         if (prepared is not null && files is not null)
         {
-            var error = await prepared.PrepareAsync(db, "AssessmentDeclaration", item.Id, currentUserDataScope.Current.UserId, files, token, existingCount);
+            var error = await prepared.PrepareAsync(db, "AssessmentDeclaration", item.Id, AssessmentScope.UserId, files, token, existingCount);
             if (error is not null) return BadRequest(new { message = error });
         }
 
@@ -1275,7 +1284,7 @@ public sealed class ComprehensiveAssessmentsController(
     {
         var item = await PendingDeclarationScope(db.ComprehensiveAssessmentDeclarations).Include(x => x.Dimension).FirstOrDefaultAsync(x => x.Id == id, token);
         if (item is null) return NotFound();
-        var current = currentUserDataScope.Current;
+        var current = AssessmentScope;
         var counselorStage = item.Status == ComprehensiveAssessmentDeclarationStatus.Submitted;
         if (counselorStage)
         {
@@ -1339,7 +1348,7 @@ public sealed class ComprehensiveAssessmentsController(
     {
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 10, 100);
-        var studentId = currentUserDataScope.Current.Scope == DataScope.Self ? await CurrentStudentIdAsync(token) : null;
+        var studentId = AssessmentScope.Scope == DataScope.Self ? await CurrentStudentIdAsync(token) : null;
         var query = db.ComprehensiveAssessmentAppeals.AsNoTracking();
         query = studentId.HasValue ? query.Where(x => x.StudentId == studentId) : ApplyAppealScope(query);
         if (batchId.HasValue) query = query.Where(x => x.ComprehensiveAssessmentBatchId == batchId);
@@ -1382,7 +1391,7 @@ public sealed class ComprehensiveAssessmentsController(
         if (item is null) return NotFound();
         if (item.Status != ComprehensiveAssessmentAppealStatus.Submitted) return ConflictProblem("申诉已经处理。");
         item.Status = request.Approved ? ComprehensiveAssessmentAppealStatus.Approved : ComprehensiveAssessmentAppealStatus.Rejected;
-        item.ReviewComment = request.Comment.Trim(); item.ReviewedByUserId = currentUserDataScope.Current.UserId; item.ReviewedAt = DateTime.UtcNow;
+        item.ReviewComment = request.Comment.Trim(); item.ReviewedByUserId = AssessmentScope.UserId; item.ReviewedAt = DateTime.UtcNow;
         if (request.Approved)
         {
             item.Batch!.CalculationStatus = ComprehensiveAssessmentCalculationStatus.NotStarted;
@@ -1402,7 +1411,7 @@ public sealed class ComprehensiveAssessmentsController(
     private IQueryable<ComprehensiveAssessmentBatch> ScopedBatches() => ApplyBatchScope(db.ComprehensiveAssessmentBatches);
     private IQueryable<ComprehensiveAssessmentScheme> EditableSchemes()
     {
-        var current = currentUserDataScope.Current;
+        var current = AssessmentScope;
         return current.Scope == DataScope.College
             ? db.ComprehensiveAssessmentSchemes.Where(x => x.CollegeId == current.CollegeId)
             : db.ComprehensiveAssessmentSchemes;
@@ -1410,7 +1419,7 @@ public sealed class ComprehensiveAssessmentsController(
 
     private IQueryable<ComprehensiveAssessmentBatch> EditableBatches()
     {
-        var current = currentUserDataScope.Current;
+        var current = AssessmentScope;
         return current.Scope == DataScope.College
             ? db.ComprehensiveAssessmentBatches.Where(x => x.CollegeId == current.CollegeId)
             : db.ComprehensiveAssessmentBatches;
@@ -1418,7 +1427,7 @@ public sealed class ComprehensiveAssessmentsController(
 
     private IQueryable<ComprehensiveAssessmentBatch> ApplyBatchScope(IQueryable<ComprehensiveAssessmentBatch> query)
     {
-        var current = currentUserDataScope.Current;
+        var current = AssessmentScope;
         if (current.Scope == DataScope.College) return query.Where(x => x.CollegeId == null || x.CollegeId == current.CollegeId);
         if (current.Scope == DataScope.Class)
             return query.Where(x => x.CollegeId == null || db.AdministrativeClasses.Any(@class =>
@@ -1429,7 +1438,7 @@ public sealed class ComprehensiveAssessmentsController(
 
     private IQueryable<ComprehensiveAssessmentResult> ApplyResultScope(IQueryable<ComprehensiveAssessmentResult> query)
     {
-        var current = currentUserDataScope.Current;
+        var current = AssessmentScope;
         if (current.Scope == DataScope.College) return query.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == current.CollegeId);
         if (current.Scope == DataScope.Class) return query.Where(x => x.Student!.AdministrativeClass!.CounselorUserId == current.UserId);
         return query;
@@ -1438,7 +1447,7 @@ public sealed class ComprehensiveAssessmentsController(
     private IQueryable<ComprehensiveAssessmentLiveResult> ApplyLiveResultScope(
         IQueryable<ComprehensiveAssessmentLiveResult> query)
     {
-        var current = currentUserDataScope.Current;
+        var current = AssessmentScope;
         if (current.Scope == DataScope.College)
             return query.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == current.CollegeId);
         if (current.Scope == DataScope.Class)
@@ -1448,7 +1457,7 @@ public sealed class ComprehensiveAssessmentsController(
 
     private IQueryable<Student> ApplyStudentScope(IQueryable<Student> query)
     {
-        var current = currentUserDataScope.Current;
+        var current = AssessmentScope;
         if (current.Scope == DataScope.College)
             return query.Where(x => x.AdministrativeClass!.Major!.CollegeId == current.CollegeId);
         if (current.Scope == DataScope.Class)
@@ -1460,7 +1469,7 @@ public sealed class ComprehensiveAssessmentsController(
 
     private IQueryable<ComprehensiveAssessmentDeclaration> ApplyDeclarationScope(IQueryable<ComprehensiveAssessmentDeclaration> query)
     {
-        var current = currentUserDataScope.Current;
+        var current = AssessmentScope;
         if (current.Scope == DataScope.College) return query.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == current.CollegeId);
         if (current.Scope == DataScope.Class) return query.Where(x => x.Student!.AdministrativeClass!.CounselorUserId == current.UserId);
         return query;
@@ -1468,7 +1477,7 @@ public sealed class ComprehensiveAssessmentsController(
 
     private IQueryable<ComprehensiveAssessmentDeclaration> PendingDeclarationScope(IQueryable<ComprehensiveAssessmentDeclaration> query)
     {
-        var current = currentUserDataScope.Current;
+        var current = AssessmentScope;
         var counselor = current.IsInRole(SystemRoles.Counselor);
         var schoolReviewer = current.IsInRole(SystemRoles.SuperAdmin) ||
             current.IsInRole(SystemRoles.AcademicAdmin) || current.IsInRole(SystemRoles.StudentAffairsAdmin);
@@ -1482,19 +1491,19 @@ public sealed class ComprehensiveAssessmentsController(
 
     private IQueryable<ComprehensiveAssessmentAppeal> ApplyAppealScope(IQueryable<ComprehensiveAssessmentAppeal> query)
     {
-        var current = currentUserDataScope.Current;
+        var current = AssessmentScope;
         if (current.Scope == DataScope.College) return query.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == current.CollegeId);
         if (current.Scope == DataScope.Class) return query.Where(x => x.Student!.AdministrativeClass!.CounselorUserId == current.UserId);
         return query;
     }
 
-    private Guid? RestrictedCollegeId() => currentUserDataScope.Current.Scope == DataScope.College
-        ? currentUserDataScope.Current.CollegeId ?? Guid.Empty : null;
+    private Guid? RestrictedCollegeId() => AssessmentScope.Scope == DataScope.College
+        ? AssessmentScope.CollegeId ?? Guid.Empty : null;
 
     private async Task<Guid?> CurrentStudentIdAsync(CancellationToken token)
     {
-        if (!currentUserDataScope.Current.IsInRole(SystemRoles.Student)) return null;
-        return await db.Students.AsNoTracking().Where(x => x.UserId == currentUserDataScope.Current.UserId).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(token);
+        if (!AssessmentScope.IsInRole(SystemRoles.Student)) return null;
+        return await db.Students.AsNoTracking().Where(x => x.UserId == AssessmentScope.UserId).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(token);
     }
     private Task<Guid?> RequireCurrentStudentIdAsync(CancellationToken token) => CurrentStudentIdAsync(token);
 
@@ -1546,7 +1555,7 @@ public sealed class ComprehensiveAssessmentsController(
             ComprehensiveAssessmentBatchId = batch.Id,
             Version = batch.Publications.Count + 1,
             Type = type,
-            PublishedByUserId = currentUserDataScope.Current.UserId,
+            PublishedByUserId = AssessmentScope.UserId,
             PublishedAt = now,
             Note = note?.Trim()
         };

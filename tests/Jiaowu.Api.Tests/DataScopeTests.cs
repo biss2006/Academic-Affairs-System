@@ -18,6 +18,17 @@ public sealed class DataScopeTests
     [InlineData(SystemRoles.Teacher, SystemRoles.PhysicalEducationAdmin, DataScope.Self)]
     [InlineData(SystemRoles.CollegeAdmin, SystemRoles.PhysicalEducationAdmin, DataScope.College)]
     [InlineData(SystemRoles.PhysicalEducationAdmin, null, DataScope.Self)]
+    [InlineData(SystemRoles.Counselor, SystemRoles.DormitoryAdmin, DataScope.Class)]
+    [InlineData(SystemRoles.Counselor, SystemRoles.MaintenanceAdmin, DataScope.Class)]
+    [InlineData(SystemRoles.Teacher, SystemRoles.DormitoryAdmin, DataScope.Self)]
+    [InlineData(SystemRoles.Teacher, SystemRoles.MaintenanceAdmin, DataScope.Self)]
+    [InlineData(SystemRoles.CollegeAdmin, SystemRoles.DormitoryAdmin, DataScope.College)]
+    [InlineData(SystemRoles.CollegeAdmin, SystemRoles.MaintenanceAdmin, DataScope.College)]
+    [InlineData(SystemRoles.DormitoryAdmin, null, DataScope.Self)]
+    [InlineData(SystemRoles.MaintenanceAdmin, null, DataScope.Self)]
+    [InlineData(SystemRoles.StudentAffairsAdmin, null, DataScope.Self)]
+    [InlineData(SystemRoles.Counselor, SystemRoles.StudentAffairsAdmin, DataScope.Class)]
+    [InlineData(SystemRoles.CollegeAdmin, SystemRoles.StudentAffairsAdmin, DataScope.College)]
     public void Resolver_UsesHighestScope(
         string firstRole,
         string? secondRole,

@@ -319,6 +319,31 @@ public sealed class ApprovalsControllerTests
         Assert.Equal("submitted", Assert.Single(progress.Steps).Kind);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StudentAffairsAdmin_SeesAssessmentWorkAcrossColleges(bool alsoCollegeAdmin)
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var scheme = new ComprehensiveAssessmentScheme { Name = "方案", CreatedByUserId = fixture.Student.UserId!.Value };
+        var dimension = new ComprehensiveAssessmentDimension { ComprehensiveAssessmentSchemeId = scheme.Id, Code = "D", Name = "维度" };
+        var batch = new ComprehensiveAssessmentBatch { ComprehensiveAssessmentSchemeId = scheme.Id, Name = "批次", AcademicYear = "2026-2027", CreatedByUserId = fixture.Student.UserId.Value };
+        var declaration = new ComprehensiveAssessmentDeclaration { ComprehensiveAssessmentBatchId = batch.Id, ComprehensiveAssessmentDimensionId = dimension.Id,
+            StudentId = fixture.Student.Id, Title = "材料", Category = "类别", Level = "等级", Status = ComprehensiveAssessmentDeclarationStatus.CounselorApproved, SubmittedAt = DateTime.UtcNow };
+        var appeal = new ComprehensiveAssessmentAppeal { ComprehensiveAssessmentBatchId = batch.Id, StudentId = fixture.Student.Id,
+            Reason = "成绩异议", Status = ComprehensiveAssessmentAppealStatus.Submitted };
+        fixture.Db.AddRange(scheme, dimension, batch, declaration, appeal);
+        await fixture.Db.SaveChangesAsync();
+        var roles = alsoCollegeAdmin ? new[] { SystemRoles.StudentAffairsAdmin, SystemRoles.CollegeAdmin } : [SystemRoles.StudentAffairsAdmin];
+        var controller = new ApprovalsController(fixture.Db, new SpecialistDataScope(Guid.NewGuid(), Guid.NewGuid(), roles));
+        var pending = await controller.GetPending(1, 20, CancellationToken.None);
+        var result = Assert.IsType<ApprovalPendingResult>(Assert.IsType<OkObjectResult>(pending.Result).Value);
+        Assert.Single(result.Items, x => x.Id == declaration.Id);
+        Assert.Single(result.Items, x => x.Id == appeal.Id);
+        Assert.IsType<OkObjectResult>((await controller.GetProgress("AssessmentDeclaration", declaration.Id, CancellationToken.None)).Result);
+        Assert.IsType<OkObjectResult>((await controller.GetProgress("AssessmentAppeal", appeal.Id, CancellationToken.None)).Result);
+    }
+
     [Fact]
     public async Task Classroom_progress_preserves_approval_and_later_cancellation_with_role_scope()
     {
@@ -375,6 +400,27 @@ public sealed class ApprovalsControllerTests
         var cancelledProgress = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(cancelled.Result).Value);
         Assert.True(cancelledProgress.HistoryIncomplete);
         Assert.Equal("submitted", Assert.Single(cancelledProgress.Steps).Kind);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DormitoryAdmin_SeesFinalReviewAcrossCollegesAndProgress(bool alsoCollegeAdmin)
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var application = new DormitoryApplication
+        {
+            StudentId = fixture.Student.Id, Reason = "住宿申请", Status = DormitoryApplicationStatus.CounselorApproved,
+            SubmittedAt = DateTime.UtcNow.AddHours(-1), CounselorReviewedAt = DateTime.UtcNow
+        };
+        fixture.Db.DormitoryApplications.Add(application);
+        await fixture.Db.SaveChangesAsync();
+        var roles = alsoCollegeAdmin ? new[] { SystemRoles.DormitoryAdmin, SystemRoles.CollegeAdmin } : [SystemRoles.DormitoryAdmin];
+        var controller = new ApprovalsController(fixture.Db, new SpecialistDataScope(Guid.NewGuid(), Guid.NewGuid(), roles));
+        var pending = await controller.GetPending(1, 20, CancellationToken.None, type: "DormitoryApplication");
+        var result = Assert.IsType<ApprovalPendingResult>(Assert.IsType<OkObjectResult>(pending.Result).Value);
+        Assert.Contains(result.Items, x => x.Id == application.Id && x.Stage == "dormitory");
+        Assert.IsType<OkObjectResult>((await controller.GetProgress("DormitoryApplication", application.Id, CancellationToken.None)).Result);
     }
 
     [Fact]
@@ -1649,6 +1695,12 @@ public sealed class ApprovalsControllerTests
             null,
             DataScope.Self,
             new HashSet<string>([SystemRoles.Student]));
+    }
+
+    private sealed class SpecialistDataScope(Guid userId, Guid? collegeId, string[] roles) : ICurrentUserDataScope
+    {
+        public CurrentUserScope Current { get; } = new(userId, "专项管理员", collegeId,
+            EffectiveDataScopeResolver.Resolve(roles), new HashSet<string>(roles));
     }
 
     private sealed class ManagerDataScope : ICurrentUserDataScope

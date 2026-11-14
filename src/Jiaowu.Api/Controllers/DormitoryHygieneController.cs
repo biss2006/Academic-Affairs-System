@@ -633,7 +633,7 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
     private IQueryable<DormitoryRoom> ApplyRoomScope(IQueryable<DormitoryRoom> source)
     {
         var current = scope.Current;
-        if (current.Scope == DataScope.All) return source;
+        if (current.IsInRole(SystemRoles.DormitoryAdmin) || current.Scope == DataScope.All) return source;
         if (current.Scope == DataScope.College)
             return source.Where(x => x.Beds.Any(b => b.Occupancy != null && b.Occupancy.Student!.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId));
         if (current.Scope == DataScope.Class)

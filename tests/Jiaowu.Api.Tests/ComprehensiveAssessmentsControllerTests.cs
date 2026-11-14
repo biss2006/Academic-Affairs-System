@@ -282,8 +282,11 @@ public sealed class ComprehensiveAssessmentsControllerTests
         Assert.Equal(ComprehensiveAssessmentDeclarationStatus.Approved, final.Status);
     }
 
-    [Fact]
-    public async Task LiveResults_ArePagedAndLimitedToTheCounselorsAssignedClasses()
+    [Theory]
+    [InlineData(SystemRoles.PhysicalEducationAdmin)]
+    [InlineData(SystemRoles.DormitoryAdmin)]
+    [InlineData(SystemRoles.MaintenanceAdmin)]
+    public async Task LiveResults_ArePagedAndLimitedToTheCounselorsAssignedClasses(string specialistRole)
     {
         await using var fixture = await Fixture.CreateAsync(includeSecondStudent: true, secondClass: true);
         fixture.Batch.PlanPublishedAt = DateTime.UtcNow;
@@ -307,8 +310,8 @@ public sealed class ComprehensiveAssessmentsControllerTests
 
         var counselorController = new ComprehensiveAssessmentsController(
             fixture.Db, new TestScope(fixture.CounselorScope.Current.UserId, null,
-                EffectiveDataScopeResolver.Resolve([SystemRoles.Counselor, SystemRoles.PhysicalEducationAdmin]),
-                SystemRoles.Counselor, SystemRoles.PhysicalEducationAdmin));
+                EffectiveDataScopeResolver.Resolve([SystemRoles.Counselor, specialistRole]),
+                SystemRoles.Counselor, specialistRole));
         var counselorResponse = Assert.IsType<OkObjectResult>(await counselorController.GetLiveResults(
             fixture.Batch.Id, token: CancellationToken.None));
         var counselorPage = Assert.IsType<PagedResult<ComprehensiveAssessmentLiveResultView>>(
@@ -323,6 +326,13 @@ public sealed class ComprehensiveAssessmentsControllerTests
         var collegePage = Assert.IsType<PagedResult<ComprehensiveAssessmentLiveResultView>>(
             collegeResponse.Value);
         Assert.Equal(2, collegePage.Total);
+
+        var affairsRoles = new[] { SystemRoles.StudentAffairsAdmin, SystemRoles.Counselor };
+        var affairsController = new ComprehensiveAssessmentsController(fixture.Db,
+            new TestScope(Guid.NewGuid(), null, EffectiveDataScopeResolver.Resolve(affairsRoles), affairsRoles));
+        var affairsResponse = Assert.IsType<OkObjectResult>(await affairsController.GetLiveResults(
+            fixture.Batch.Id, token: CancellationToken.None));
+        Assert.Equal(2, Assert.IsType<PagedResult<ComprehensiveAssessmentLiveResultView>>(affairsResponse.Value).Total);
 
         var filteredResponse = Assert.IsType<OkObjectResult>(await collegeController.GetLiveResults(
             fixture.Batch.Id, classId: fixture.Student.AdministrativeClassId,

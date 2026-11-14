@@ -67,6 +67,14 @@ public sealed class DormitoryServicesController(
     private const string Managers = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.DormitoryAdmin;
     private const string Viewers = Managers + "," + SystemRoles.CollegeAdmin + "," + SystemRoles.Counselor;
     private const string CounselorReviewers = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.CollegeAdmin + "," + SystemRoles.Counselor;
+    private CurrentUserScope DormitoryScope
+    {
+        get
+        {
+            var current = scope.Current;
+            return current.IsInRole(SystemRoles.DormitoryAdmin) ? current with { Scope = DataScope.All } : current;
+        }
+    }
     private static readonly string[] ExcelHeaders = ["楼栋编码", "楼栋名称", "校区编码", "楼层数", "楼栋住宿性别", "楼栋状态",
         "房间号", "所在楼层", "房间住宿性别", "房间状态", "床位号", "床位状态", "入住学生学号", "入住日期", "备注"];
 
@@ -75,27 +83,28 @@ public sealed class DormitoryServicesController(
     public async Task<ActionResult> GetOverview(CancellationToken ct)
     {
         var rooms = ApplyRoomScope(db.DormitoryRooms.AsNoTracking());
+        var allRooms = DormitoryScope.Scope == DataScope.All;
         var buildingStats = await db.DormitoryBuildings.AsNoTracking()
-            .Where(building => rooms.Any(room => room.DormitoryBuildingId == building.Id) || scope.Current.Scope == DataScope.All)
+            .Where(building => rooms.Any(room => room.DormitoryBuildingId == building.Id) || allRooms)
             .OrderBy(building => building.Code)
             .Select(building => new
             {
                 building.Id,
                 building.Code,
                 building.Name,
-                RoomCount = building.Rooms.Count(room => room.IsEnabled && (scope.Current.Scope == DataScope.All || rooms.Any(r => r.Id == room.Id))),
-                BedCount = building.Rooms.Where(room => room.IsEnabled && (scope.Current.Scope == DataScope.All || rooms.Any(r => r.Id == room.Id)))
+                RoomCount = building.Rooms.Count(room => room.IsEnabled && (allRooms || rooms.Any(r => r.Id == room.Id))),
+                BedCount = building.Rooms.Where(room => room.IsEnabled && (allRooms || rooms.Any(r => r.Id == room.Id)))
                     .SelectMany(room => room.Beds).Count(bed => bed.IsEnabled),
-                OccupiedCount = building.Rooms.Where(room => room.IsEnabled && (scope.Current.Scope == DataScope.All || rooms.Any(r => r.Id == room.Id)))
+                OccupiedCount = building.Rooms.Where(room => room.IsEnabled && (allRooms || rooms.Any(r => r.Id == room.Id)))
                     .SelectMany(room => room.Beds).Count(bed => bed.IsEnabled && bed.Occupancy != null),
-                MaleCount = building.Rooms.SelectMany(room => room.Beds).Count(bed => bed.Occupancy != null && bed.Occupancy.Student!.Gender == Gender.Male),
-                FemaleCount = building.Rooms.SelectMany(room => room.Beds).Count(bed => bed.Occupancy != null && bed.Occupancy.Student!.Gender == Gender.Female)
+                MaleCount = building.Rooms.Where(room => allRooms || rooms.Any(r => r.Id == room.Id)).SelectMany(room => room.Beds).Count(bed => bed.Occupancy != null && bed.Occupancy.Student!.Gender == Gender.Male),
+                FemaleCount = building.Rooms.Where(room => allRooms || rooms.Any(r => r.Id == room.Id)).SelectMany(room => room.Beds).Count(bed => bed.Occupancy != null && bed.Occupancy.Student!.Gender == Gender.Female)
             }).ToListAsync(ct);
         var beds = buildingStats.Sum(x => x.BedCount);
         var occupied = buildingStats.Sum(x => x.OccupiedCount);
         var pendingApplications = await ApplyApplicationScope(db.DormitoryApplications.AsNoTracking())
             .CountAsync(x => x.Status == DormitoryApplicationStatus.Submitted || x.Status == DormitoryApplicationStatus.CounselorApproved, ct);
-        var unassignedStudents = scope.Current.Scope == DataScope.All
+        var unassignedStudents = allRooms
             ? await db.Students.AsNoTracking().CountAsync(student => student.Status == StudentStatus.Active &&
                 !db.DormitoryOccupancies.Any(occupancy => occupancy.StudentId == student.Id), ct)
             : 0;
@@ -119,8 +128,9 @@ public sealed class DormitoryServicesController(
     public async Task<ActionResult> GetBuildings(CancellationToken ct)
     {
         var scopedRooms = ApplyRoomScope(db.DormitoryRooms.AsNoTracking());
+        var allRooms = DormitoryScope.Scope == DataScope.All;
         var buildings = await db.DormitoryBuildings.AsNoTracking()
-            .Where(x => scope.Current.Scope == DataScope.All || scopedRooms.Any(room => room.DormitoryBuildingId == x.Id))
+            .Where(x => allRooms || scopedRooms.Any(room => room.DormitoryBuildingId == x.Id))
             .OrderBy(x => x.Code)
             .Select(x => new
             {
@@ -133,7 +143,7 @@ public sealed class DormitoryServicesController(
                 x.GenderPolicy,
                 x.IsEnabled,
                 x.Notes,
-                Rooms = x.Rooms.Where(room => scope.Current.Scope == DataScope.All || scopedRooms.Any(r => r.Id == room.Id))
+                Rooms = x.Rooms.Where(room => allRooms || scopedRooms.Any(r => r.Id == room.Id))
                     .OrderBy(room => room.Floor).ThenBy(room => room.RoomNumber).Select(room => new
                     {
                         room.Id,
@@ -171,9 +181,10 @@ public sealed class DormitoryServicesController(
     {
         page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 10, 200);
         var scopedRooms = ApplyRoomScope(db.DormitoryRooms.AsNoTracking());
+        var allRooms = DormitoryScope.Scope == DataScope.All;
         var source = db.DormitoryBeds.AsNoTracking()
             .Where(x => x.IsEnabled && x.Occupancy == null && x.DormitoryRoom!.IsEnabled && x.DormitoryRoom.DormitoryBuilding!.IsEnabled)
-            .Where(x => scope.Current.Scope == DataScope.All || scopedRooms.Any(room => room.Id == x.DormitoryRoomId));
+            .Where(x => allRooms || scopedRooms.Any(room => room.Id == x.DormitoryRoomId));
         if (buildingId.HasValue) source = source.Where(x => x.DormitoryRoom!.DormitoryBuildingId == buildingId);
         if (floor.HasValue) source = source.Where(x => x.DormitoryRoom!.Floor == floor);
         if (roomId.HasValue) source = source.Where(x => x.DormitoryRoomId == roomId);
@@ -1096,7 +1107,7 @@ public sealed class DormitoryServicesController(
 
     private IQueryable<DormitoryRoom> ApplyRoomScope(IQueryable<DormitoryRoom> source)
     {
-        var current = scope.Current;
+        var current = DormitoryScope;
         if (current.Scope == DataScope.All) return source;
         if (current.Scope == DataScope.College)
             return source.Where(x => x.Beds.Any(b => b.Occupancy != null && b.Occupancy.Student!.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId));
@@ -1107,7 +1118,7 @@ public sealed class DormitoryServicesController(
 
     private IQueryable<DormitoryApplication> ApplyApplicationScope(IQueryable<DormitoryApplication> source)
     {
-        var current = scope.Current;
+        var current = DormitoryScope;
         if (current.Scope == DataScope.All) return source;
         if (current.Scope == DataScope.College) return source.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId);
         if (current.Scope == DataScope.Class) return source.Where(x => x.Student!.AdministrativeClass!.CounselorUserId == current.UserId);

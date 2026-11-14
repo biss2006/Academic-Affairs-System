@@ -57,6 +57,17 @@ public sealed class DormitoryHygieneControllerTests
     }
 
     [Fact]
+    public async Task DormitoryManager_WithNonGlobalDefaultScope_SeesAllRooms()
+    {
+        await using var fixture = await Fixture.CreateAsync(includeSecondCollege: true);
+        var controller = new DormitoryHygieneController(fixture.Db, fixture.AllScope);
+        var result = Assert.IsType<OkObjectResult>(await controller.GetRooms(pageSize: 30, ct: CancellationToken.None));
+        var json = JsonSerializer.Serialize(result.Value);
+        Assert.Contains(fixture.Room.RoomNumber, json);
+        Assert.Contains(fixture.OtherRoom!.RoomNumber, json);
+    }
+
+    [Fact]
     public async Task Mine_ReturnsOnlyPublishedScoresForCurrentDormitory()
     {
         await using var fixture = await Fixture.CreateAsync();
@@ -320,7 +331,7 @@ public sealed class DormitoryHygieneControllerTests
             OtherRoom = otherRoom;
             Batch = batch;
             Term = term;
-            AllScope = new TestScope(userId, null, DataScope.All, SystemRoles.DormitoryAdmin);
+            AllScope = new TestScope(userId, null, EffectiveDataScopeResolver.Resolve([SystemRoles.DormitoryAdmin]), SystemRoles.DormitoryAdmin);
             CollegeScope = new TestScope(Guid.NewGuid(), collegeId, DataScope.College, SystemRoles.CollegeAdmin);
             StudentScope = new TestScope(userId, collegeId, DataScope.Self, SystemRoles.Student);
         }

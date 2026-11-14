@@ -200,11 +200,11 @@ public sealed class ApprovalsController(
                     var viewer = manager || current.IsInRole(SystemRoles.DormitoryAdmin) || current.IsInRole(SystemRoles.Counselor);
                     var query = db.DormitoryApplications.AsNoTracking().Where(x => x.Id == id);
                     if (!viewer) query = query.Where(x => x.Student!.UserId == userId);
-                    else if (current.Scope == DataScope.College)
+                    else if (!current.IsInRole(SystemRoles.DormitoryAdmin) && current.Scope == DataScope.College)
                         query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId);
-                    else if (current.Scope == DataScope.Class)
+                    else if (!current.IsInRole(SystemRoles.DormitoryAdmin) && current.Scope == DataScope.Class)
                         query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.CounselorUserId == userId);
-                    else if (current.Scope != DataScope.All)
+                    else if (!current.IsInRole(SystemRoles.DormitoryAdmin) && current.Scope != DataScope.All)
                         query = query.Where(x => x.Student!.UserId == userId);
                     var item = await query.FirstOrDefaultAsync(ct);
                     if (item is null) return NotFound();
@@ -258,11 +258,11 @@ public sealed class ApprovalsController(
                     var viewer = manager || current.IsInRole(SystemRoles.StudentAffairsAdmin) || current.IsInRole(SystemRoles.Counselor);
                     var query = db.ComprehensiveAssessmentDeclarations.AsNoTracking().Where(x => x.Id == id);
                     if (!viewer) query = query.Where(x => x.Student!.UserId == userId);
-                    else if (current.Scope == DataScope.College)
+                    else if (!current.IsInRole(SystemRoles.StudentAffairsAdmin) && current.Scope == DataScope.College)
                         query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId);
-                    else if (current.Scope == DataScope.Class)
+                    else if (!current.IsInRole(SystemRoles.StudentAffairsAdmin) && current.Scope == DataScope.Class)
                         query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.CounselorUserId == userId);
-                    else if (current.Scope != DataScope.All)
+                    else if (!current.IsInRole(SystemRoles.StudentAffairsAdmin) && current.Scope != DataScope.All)
                         query = query.Where(x => x.Student!.UserId == userId);
                     var item = await query.FirstOrDefaultAsync(ct);
                     if (item is null) return NotFound();
@@ -288,11 +288,11 @@ public sealed class ApprovalsController(
                     var viewer = manager || current.IsInRole(SystemRoles.StudentAffairsAdmin) || current.IsInRole(SystemRoles.Counselor);
                     var query = db.ComprehensiveAssessmentAppeals.AsNoTracking().Where(x => x.Id == id);
                     if (!viewer) query = query.Where(x => x.Student!.UserId == userId);
-                    else if (current.Scope == DataScope.College)
+                    else if (!current.IsInRole(SystemRoles.StudentAffairsAdmin) && current.Scope == DataScope.College)
                         query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId);
-                    else if (current.Scope == DataScope.Class)
+                    else if (!current.IsInRole(SystemRoles.StudentAffairsAdmin) && current.Scope == DataScope.Class)
                         query = query.Where(x => x.Student!.UserId == userId || x.Student.AdministrativeClass!.CounselorUserId == userId);
-                    else if (current.Scope != DataScope.All)
+                    else if (!current.IsInRole(SystemRoles.StudentAffairsAdmin) && current.Scope != DataScope.All)
                         query = query.Where(x => x.Student!.UserId == userId);
                     var item = await query.FirstOrDefaultAsync(ct);
                     if (item is null) return NotFound();
@@ -567,7 +567,7 @@ public sealed class ApprovalsController(
             AddCount("CampusRegistration", await campusApplications.WhereApprovalBefore(x => x.CreatedAt, cutoff).CountAsync(ct));
 
             {
-                var canDormFinal = canFinalReview || current.IsInRole(SystemRoles.DormitoryAdmin);
+                var canDormFinal = canFinalReview;
                 var dormApplications = Scoped<DormitoryApplication>(x => x.Status == DormitoryApplicationStatus.Submitted || (canDormFinal && x.Status == DormitoryApplicationStatus.CounselorApproved));
                 items.AddRange(await dormApplications.WhereApprovalBefore(x => x.SubmittedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
                     .Select(x => new ApprovalItem(x.Id, "DormitoryApplication", "住宿申请",
@@ -576,19 +576,22 @@ public sealed class ApprovalsController(
                 AddCount("DormitoryApplication", await dormApplications.WhereApprovalBefore(x => x.SubmittedAt, cutoff).CountAsync(ct));
             }
 
-            var declarations = Scoped<ComprehensiveAssessmentDeclaration>(x => x.Status == ComprehensiveAssessmentDeclarationStatus.CounselorApproved);
-            items.AddRange(await declarations.WhereApprovalBefore(x => x.SubmittedAt ?? x.CreatedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt ?? x.CreatedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
-                .Select(x => new ApprovalItem(x.Id, "AssessmentDeclaration", "综合测评材料复核",
-                    $"{x.Student!.Name} — {x.Title}", x.Category, x.SubmittedAt ?? x.CreatedAt,
-                    x.Student.AdministrativeClass!.Major!.College!.Name, "college")).ToListAsync(ct));
-            AddCount("AssessmentDeclaration", await declarations.WhereApprovalBefore(x => x.SubmittedAt ?? x.CreatedAt, cutoff).CountAsync(ct));
+            if (!current.IsInRole(SystemRoles.StudentAffairsAdmin) || canFinalReview)
+            {
+                var declarations = Scoped<ComprehensiveAssessmentDeclaration>(x => x.Status == ComprehensiveAssessmentDeclarationStatus.CounselorApproved);
+                items.AddRange(await declarations.WhereApprovalBefore(x => x.SubmittedAt ?? x.CreatedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt ?? x.CreatedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
+                    .Select(x => new ApprovalItem(x.Id, "AssessmentDeclaration", "综合测评材料复核",
+                        $"{x.Student!.Name} — {x.Title}", x.Category, x.SubmittedAt ?? x.CreatedAt,
+                        x.Student.AdministrativeClass!.Major!.College!.Name, "college")).ToListAsync(ct));
+                AddCount("AssessmentDeclaration", await declarations.WhereApprovalBefore(x => x.SubmittedAt ?? x.CreatedAt, cutoff).CountAsync(ct));
 
-            var assessmentAppeals = Scoped<ComprehensiveAssessmentAppeal>(x => x.Status == ComprehensiveAssessmentAppealStatus.Submitted);
-            items.AddRange(await assessmentAppeals.WhereApprovalBefore(x => x.CreatedAt, cutoff).OrderByApprovalTime(x => x.CreatedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
-                .Select(x => new ApprovalItem(x.Id, "AssessmentAppeal", "综合测评申诉",
-                    x.Student!.Name, x.Reason, x.CreatedAt,
-                    x.Student.AdministrativeClass!.Major!.College!.Name)).ToListAsync(ct));
-            AddCount("AssessmentAppeal", await assessmentAppeals.WhereApprovalBefore(x => x.CreatedAt, cutoff).CountAsync(ct));
+                var assessmentAppeals = Scoped<ComprehensiveAssessmentAppeal>(x => x.Status == ComprehensiveAssessmentAppealStatus.Submitted);
+                items.AddRange(await assessmentAppeals.WhereApprovalBefore(x => x.CreatedAt, cutoff).OrderByApprovalTime(x => x.CreatedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
+                    .Select(x => new ApprovalItem(x.Id, "AssessmentAppeal", "综合测评申诉",
+                        x.Student!.Name, x.Reason, x.CreatedAt,
+                        x.Student.AdministrativeClass!.Major!.College!.Name)).ToListAsync(ct));
+                AddCount("AssessmentAppeal", await assessmentAppeals.WhereApprovalBefore(x => x.CreatedAt, cutoff).CountAsync(ct));
+            }
         }
 
         if (current.IsInRole(SystemRoles.Counselor))
@@ -632,20 +635,22 @@ public sealed class ApprovalsController(
             AddCount("GradeAppeal", await gradeAppeals.WhereApprovalBefore(x => x.SubmittedAt, cutoff).CountAsync(ct));
         }
 
-        if (current.IsInRole(SystemRoles.DormitoryAdmin) && !isManager)
+        if (current.IsInRole(SystemRoles.DormitoryAdmin) &&
+            !current.IsInRole(SystemRoles.SuperAdmin) && !current.IsInRole(SystemRoles.AcademicAdmin))
         {
-            var dorm = Scoped<DormitoryApplication>(x => x.Status == DormitoryApplicationStatus.CounselorApproved);
+            var dorm = db.DormitoryApplications.AsNoTracking().Where(x => x.Status == DormitoryApplicationStatus.CounselorApproved);
             items.AddRange(await dorm.WhereApprovalBefore(x => x.SubmittedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
                 .Select(x => new ApprovalItem(x.Id, "DormitoryApplication", "住宿申请", x.Student!.Name, x.Reason, x.SubmittedAt, x.Student.AdministrativeClass!.Major!.College!.Name, "dormitory")).ToListAsync(ct));
             AddCount("DormitoryApplication", await dorm.WhereApprovalBefore(x => x.SubmittedAt, cutoff).CountAsync(ct));
         }
-        if (current.IsInRole(SystemRoles.StudentAffairsAdmin) && !isManager)
+        if (current.IsInRole(SystemRoles.StudentAffairsAdmin) &&
+            !current.IsInRole(SystemRoles.SuperAdmin) && !current.IsInRole(SystemRoles.AcademicAdmin))
         {
-            var declarations = Scoped<ComprehensiveAssessmentDeclaration>(x => x.Status == ComprehensiveAssessmentDeclarationStatus.CounselorApproved);
+            var declarations = db.ComprehensiveAssessmentDeclarations.AsNoTracking().Where(x => x.Status == ComprehensiveAssessmentDeclarationStatus.CounselorApproved);
             items.AddRange(await declarations.WhereApprovalBefore(x => x.SubmittedAt ?? x.CreatedAt, cutoff).OrderByApprovalTime(x => x.SubmittedAt ?? x.CreatedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
                 .Select(x => new ApprovalItem(x.Id, "AssessmentDeclaration", "综合测评材料复核", $"{x.Student!.Name} — {x.Title}", x.Category, x.SubmittedAt ?? x.CreatedAt, x.Student.AdministrativeClass!.Major!.College!.Name, "college")).ToListAsync(ct));
             AddCount("AssessmentDeclaration", await declarations.WhereApprovalBefore(x => x.SubmittedAt ?? x.CreatedAt, cutoff).CountAsync(ct));
-            var appeals = Scoped<ComprehensiveAssessmentAppeal>(x => x.Status == ComprehensiveAssessmentAppealStatus.Submitted);
+            var appeals = db.ComprehensiveAssessmentAppeals.AsNoTracking().Where(x => x.Status == ComprehensiveAssessmentAppealStatus.Submitted);
             items.AddRange(await appeals.WhereApprovalBefore(x => x.CreatedAt, cutoff).OrderByApprovalTime(x => x.CreatedAt, oldestFirst).ThenBy(x => x.Id).Take(take)
                 .Select(x => new ApprovalItem(x.Id, "AssessmentAppeal", "综合测评申诉", x.Student!.Name, x.Reason, x.CreatedAt, x.Student.AdministrativeClass!.Major!.College!.Name)).ToListAsync(ct));
             AddCount("AssessmentAppeal", await appeals.WhereApprovalBefore(x => x.CreatedAt, cutoff).CountAsync(ct));
