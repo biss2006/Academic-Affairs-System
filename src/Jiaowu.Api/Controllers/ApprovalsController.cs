@@ -4,6 +4,7 @@ using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Auth;
+using Jiaowu.Api.Infrastructure.Attachments;
 using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Localization;
@@ -751,8 +752,21 @@ public sealed class ApprovalsController(
 
     [HttpPost("exemptions")]
     [Authorize(Roles = SystemRoles.Student)]
-    public async Task<ActionResult> ApplyExemption(ExemptionRequest req, CancellationToken ct)
+    public Task<ActionResult> ApplyExemption(ExemptionRequest req, CancellationToken ct) => ApplyExemptionCore(req, null, null, ct);
+
+    [HttpPost("exemptions-with-attachments")]
+    [Authorize(Roles = SystemRoles.Student)]
+    [RequestSizeLimit(105_000_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 105_000_000)]
+    public Task<ActionResult> ApplyExemptionWithAttachments([FromForm] CourseApplicationWithAttachments req,
+        [FromServices] IConfiguration configuration, [FromServices] IWebHostEnvironment environment,
+        [FromServices] ILogger<ApprovalsController> logger, CancellationToken ct) =>
+        ApplyExemptionCore(new ExemptionRequest(req.TeachingTaskId, req.Reason), req.Files,
+            new PreparedApprovalAttachments(configuration, environment, logger), ct);
+
+    private async Task<ActionResult> ApplyExemptionCore(ExemptionRequest req, IReadOnlyList<IFormFile>? files, PreparedApprovalAttachments? upload, CancellationToken ct)
     {
+        await using var prepared = upload;
         var studentId = await GetStudentIdAsync(ct);
         if (studentId is null) return StudentNotFound();
         if (!await IsStudentCourseAvailableForApplicationAsync(
@@ -761,8 +775,15 @@ public sealed class ApprovalsController(
         if (await db.CourseExemptions.AnyAsync(x => x.StudentId == studentId && x.TeachingTaskId == req.TeachingTaskId && x.Status == ApprovalStatus.Submitted, ct))
             return ConflictProblem("该课程已有免修申请在审核中。");
         var ex = new CourseExemption { StudentId = studentId.Value, TeachingTaskId = req.TeachingTaskId, Reason = req.Reason.Trim(), ReviewerRoleSnapshot = await ReviewerRoleForNewRequest("CourseExemption", ct) };
+        if (prepared is not null && files is not null)
+        {
+            var error = await prepared.PrepareAsync(db, "CourseExemption", ex.Id, scope.Current.UserId, files, ct);
+            if (error is not null) return BadRequest(new { message = error });
+        }
         db.CourseExemptions.Add(ex);
+        prepared?.MarkSaveStarted();
         await db.SaveChangesAsync(ct);
+        prepared?.MarkSaved();
         // Reload to get nav properties for notification
         var info = await db.CourseExemptions.Where(x => x.Id == ex.Id)
             .Select(x => new { StudentName = x.Student!.Name, CourseName = x.TeachingTask!.Course!.Name })
@@ -819,8 +840,21 @@ public sealed class ApprovalsController(
 
     [HttpPost("deferred")]
     [Authorize(Roles = SystemRoles.Student)]
-    public async Task<ActionResult> ApplyDeferred(ExemptionRequest req, CancellationToken ct)
+    public Task<ActionResult> ApplyDeferred(ExemptionRequest req, CancellationToken ct) => ApplyDeferredCore(req, null, null, ct);
+
+    [HttpPost("deferred-with-attachments")]
+    [Authorize(Roles = SystemRoles.Student)]
+    [RequestSizeLimit(105_000_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 105_000_000)]
+    public Task<ActionResult> ApplyDeferredWithAttachments([FromForm] CourseApplicationWithAttachments req,
+        [FromServices] IConfiguration configuration, [FromServices] IWebHostEnvironment environment,
+        [FromServices] ILogger<ApprovalsController> logger, CancellationToken ct) =>
+        ApplyDeferredCore(new ExemptionRequest(req.TeachingTaskId, req.Reason), req.Files,
+            new PreparedApprovalAttachments(configuration, environment, logger), ct);
+
+    private async Task<ActionResult> ApplyDeferredCore(ExemptionRequest req, IReadOnlyList<IFormFile>? files, PreparedApprovalAttachments? upload, CancellationToken ct)
     {
+        await using var prepared = upload;
         var sid = await GetStudentIdAsync(ct);
         if (sid is null) return StudentNotFound();
         if (!await IsStudentCourseAvailableForApplicationAsync(
@@ -829,8 +863,15 @@ public sealed class ApprovalsController(
         if (await db.DeferredExams.AnyAsync(x => x.StudentId == sid && x.TeachingTaskId == req.TeachingTaskId && x.Status == ApprovalStatus.Submitted, ct))
             return ConflictProblem("该课程已有缓考申请在审核中。");
         var d = new DeferredExam { StudentId = sid.Value, TeachingTaskId = req.TeachingTaskId, Reason = req.Reason.Trim(), ReviewerRoleSnapshot = await ReviewerRoleForNewRequest("DeferredExam", ct) };
+        if (prepared is not null && files is not null)
+        {
+            var error = await prepared.PrepareAsync(db, "DeferredExam", d.Id, scope.Current.UserId, files, ct);
+            if (error is not null) return BadRequest(new { message = error });
+        }
         db.DeferredExams.Add(d);
+        prepared?.MarkSaveStarted();
         await db.SaveChangesAsync(ct);
+        prepared?.MarkSaved();
         var info = await db.DeferredExams.Where(x => x.Id == d.Id)
             .Select(x => new { StudentName = x.Student!.Name, CourseName = x.TeachingTask!.Course!.Name })
             .FirstAsync(ct);
@@ -1471,6 +1512,12 @@ public sealed record StudentCourseSubstitutionRecord(
     string SubstituteCourseCode,
     string SubstituteCourseName);
 public sealed record ExemptionRequest(Guid TeachingTaskId, [Required, MaxLength(500)] string Reason);
+public sealed class CourseApplicationWithAttachments
+{
+    public Guid TeachingTaskId { get; init; }
+    [Required, MaxLength(500)] public string Reason { get; init; } = "";
+    public List<IFormFile> Files { get; init; } = [];
+}
 public sealed record GradeModRequest(
     Guid GradeRecordId,
     decimal? RequestedScore,

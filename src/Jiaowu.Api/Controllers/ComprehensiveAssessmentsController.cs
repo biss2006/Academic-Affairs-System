@@ -4,6 +4,7 @@ using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Auth;
+using Jiaowu.Api.Infrastructure.Attachments;
 using Jiaowu.Api.Infrastructure.Excel;
 using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -1046,11 +1047,26 @@ public sealed class ComprehensiveAssessmentsController(
 
     [HttpPost("declarations")]
     [Authorize(Roles = SystemRoles.Student)]
-    public async Task<ActionResult> CreateDeclaration(ComprehensiveAssessmentDeclarationRequest request, CancellationToken token)
+    public Task<ActionResult> CreateDeclaration(ComprehensiveAssessmentDeclarationRequest request, CancellationToken token) => CreateDeclarationCore(request, null, null, token);
+
+    [HttpPost("declarations-with-attachments")]
+    [Authorize(Roles = SystemRoles.Student)]
+    [RequestSizeLimit(105_000_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 105_000_000)]
+    public Task<ActionResult> CreateDeclarationWithAttachments([FromForm] AssessmentDeclarationWithAttachments request,
+        [FromServices] IConfiguration configuration, [FromServices] IWebHostEnvironment environment,
+        [FromServices] ILogger<ComprehensiveAssessmentsController> logger, CancellationToken token) =>
+        CreateDeclarationCore(new ComprehensiveAssessmentDeclarationRequest(request.BatchId, request.RuleId, request.Title,
+            request.OccurredOn, request.EvidenceDescription, request.EvidenceUrl), request.Files,
+            new PreparedApprovalAttachments(configuration, environment, logger), token);
+
+    private async Task<ActionResult> CreateDeclarationCore(ComprehensiveAssessmentDeclarationRequest request,
+        IReadOnlyList<IFormFile>? files, PreparedApprovalAttachments? upload, CancellationToken token)
     {
+        await using var prepared = upload;
         var studentId = await RequireCurrentStudentIdAsync(token);
         if (!studentId.HasValue) return NotFound();
-        var requestError = ValidateDeclaration(request);
+        var requestError = ValidateDeclaration(request, files?.Count > 0);
         if (requestError is not null) return ValidationProblem(requestError);
         var rule = await db.ComprehensiveAssessmentRules.AsNoTracking().Include(x => x.Dimension).Include(x => x.Scheme)
             .FirstOrDefaultAsync(x => x.Id == request.RuleId, token);
@@ -1081,22 +1097,45 @@ public sealed class ComprehensiveAssessmentsController(
             EvidenceUrl = request.EvidenceUrl?.Trim(),
             ClaimedScore = rule.Score
         };
+        if (prepared is not null && files is not null)
+        {
+            var error = await prepared.PrepareAsync(db, "AssessmentDeclaration", declaration.Id, currentUserDataScope.Current.UserId, files, token);
+            if (error is not null) return BadRequest(new { message = error });
+        }
         db.ComprehensiveAssessmentDeclarations.Add(declaration);
+        prepared?.MarkSaveStarted();
         await db.SaveChangesAsync(token);
+        prepared?.MarkSaved();
         return Created(string.Empty, new { declaration.Id });
     }
 
     [HttpPut("declarations/{id:guid}")]
     [Authorize(Roles = SystemRoles.Student)]
-    public async Task<ActionResult> UpdateDeclaration(Guid id, ComprehensiveAssessmentDeclarationRequest request, CancellationToken token)
+    public Task<ActionResult> UpdateDeclaration(Guid id, ComprehensiveAssessmentDeclarationRequest request, CancellationToken token) => UpdateDeclarationCore(id, request, null, null, token);
+
+    [HttpPut("declarations/{id:guid}/with-attachments")]
+    [Authorize(Roles = SystemRoles.Student)]
+    [RequestSizeLimit(105_000_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 105_000_000)]
+    public Task<ActionResult> UpdateDeclarationWithAttachments(Guid id, [FromForm] AssessmentDeclarationWithAttachments request,
+        [FromServices] IConfiguration configuration, [FromServices] IWebHostEnvironment environment,
+        [FromServices] ILogger<ComprehensiveAssessmentsController> logger, CancellationToken token) =>
+        UpdateDeclarationCore(id, new ComprehensiveAssessmentDeclarationRequest(request.BatchId, request.RuleId, request.Title,
+            request.OccurredOn, request.EvidenceDescription, request.EvidenceUrl), request.Files,
+            new PreparedApprovalAttachments(configuration, environment, logger), token);
+
+    private async Task<ActionResult> UpdateDeclarationCore(Guid id, ComprehensiveAssessmentDeclarationRequest request,
+        IReadOnlyList<IFormFile>? files, PreparedApprovalAttachments? upload, CancellationToken token)
     {
+        await using var prepared = upload;
         var studentId = await RequireCurrentStudentIdAsync(token);
         if (!studentId.HasValue) return NotFound();
-        var requestError = ValidateDeclaration(request);
-        if (requestError is not null) return ValidationProblem(requestError);
         var item = await db.ComprehensiveAssessmentDeclarations.Include(x => x.Batch).ThenInclude(x => x!.ScheduleNodes)
             .FirstOrDefaultAsync(x => x.Id == id && x.StudentId == studentId, token);
         if (item is null) return NotFound();
+        var existingCount = await db.ApprovalAttachments.AsNoTracking().CountAsync(x => x.ApprovalType == "AssessmentDeclaration" && x.ApprovalId == id, token);
+        var requestError = ValidateDeclaration(request, existingCount > 0 || files?.Count > 0);
+        if (requestError is not null) return ValidationProblem(requestError);
         var itemBatch = item.Batch!;
         if (!IsDeclarationWindowOpen(itemBatch, DateTime.UtcNow) ||
             item.Status is not (ComprehensiveAssessmentDeclarationStatus.Draft or ComprehensiveAssessmentDeclarationStatus.Rejected))
@@ -1114,6 +1153,12 @@ public sealed class ComprehensiveAssessmentsController(
                 x.Status != ComprehensiveAssessmentDeclarationStatus.Rejected &&
                 x.Status != ComprehensiveAssessmentDeclarationStatus.Withdrawn, token))
             return ConflictProblem("同一批次中已存在相同项目、规则和日期的申报材料。");
+
+        if (prepared is not null && files is not null)
+        {
+            var error = await prepared.PrepareAsync(db, "AssessmentDeclaration", item.Id, currentUserDataScope.Current.UserId, files, token, existingCount);
+            if (error is not null) return BadRequest(new { message = error });
+        }
 
         item.ComprehensiveAssessmentDimensionId = rule.ComprehensiveAssessmentDimensionId;
         item.ComprehensiveAssessmentRuleId = rule.Id;
@@ -1133,7 +1178,11 @@ public sealed class ComprehensiveAssessmentsController(
         item.CollegeReviewedByUserId = null;
         item.CollegeReviewedAt = null;
         item.CollegeComment = null;
-        await db.SaveChangesAsync(token);
+        item.UpdatedAt = DateTime.UtcNow;
+        prepared?.MarkSaveStarted();
+        try { await db.SaveChangesAsync(token); }
+        catch (DbUpdateConcurrencyException) { return Conflict(new { message = "材料状态已变化，请刷新后重试。" }); }
+        prepared?.MarkSaved();
         return NoContent();
     }
 
@@ -1148,8 +1197,19 @@ public sealed class ComprehensiveAssessmentsController(
         if (!IsDeclarationWindowOpen(item.Batch!, DateTime.UtcNow) ||
             item.Status != ComprehensiveAssessmentDeclarationStatus.Draft)
             return ConflictProblem("只有采集期内的草稿可以删除。");
+        var attachments = await db.ApprovalAttachments.Where(x => x.ApprovalType == "AssessmentDeclaration" && x.ApprovalId == id).ToListAsync(token);
+        db.ApprovalAttachments.RemoveRange(attachments);
         db.ComprehensiveAssessmentDeclarations.Remove(item);
         await db.SaveChangesAsync(token);
+        if (attachments.Count > 0 && HttpContext?.RequestServices is { } services &&
+            services.GetService<IConfiguration>() is { } configuration && services.GetService<IWebHostEnvironment>() is { } environment)
+        {
+            var storage = new ApprovalAttachmentStorage(configuration, environment);
+            var logger = services.GetService<ILogger<ComprehensiveAssessmentsController>>();
+            foreach (var attachment in attachments)
+                try { await storage.DeleteAsync(attachment.StorageProvider, attachment.StorageKey, CancellationToken.None); }
+                catch (Exception ex) { logger?.LogError(ex, "Failed to remove deleted declaration attachment {StorageKey}.", attachment.StorageKey); }
+        }
         return NoContent();
     }
 
@@ -1517,11 +1577,11 @@ public sealed class ComprehensiveAssessmentsController(
         return null;
     }
 
-    private static string? ValidateDeclaration(ComprehensiveAssessmentDeclarationRequest request)
+    private static string? ValidateDeclaration(ComprehensiveAssessmentDeclarationRequest request, bool hasAttachments = false)
     {
         if (string.IsNullOrWhiteSpace(request.Title)) return "项目名称不能为空。";
         if (request.OccurredOn == default) return "发生日期不能为空。";
-        if (string.IsNullOrWhiteSpace(request.EvidenceDescription) && string.IsNullOrWhiteSpace(request.EvidenceUrl))
+        if (!hasAttachments && string.IsNullOrWhiteSpace(request.EvidenceDescription) && string.IsNullOrWhiteSpace(request.EvidenceUrl))
             return "证明说明和证明链接至少填写一项。";
         if (!string.IsNullOrWhiteSpace(request.EvidenceUrl) &&
             (!Uri.TryCreate(request.EvidenceUrl.Trim(), UriKind.Absolute, out var uri) ||
@@ -1579,6 +1639,16 @@ public sealed record PublicationRequest([MaxLength(500)] string? Note, bool Forc
 public sealed record ComprehensiveAssessmentDeclarationRequest(
     Guid BatchId, Guid RuleId, [Required, MaxLength(200)] string Title, DateOnly OccurredOn,
     [MaxLength(1000)] string? EvidenceDescription, [MaxLength(500)] string? EvidenceUrl);
+public sealed class AssessmentDeclarationWithAttachments
+{
+    public Guid BatchId { get; init; }
+    public Guid RuleId { get; init; }
+    [Required, MaxLength(200)] public string Title { get; init; } = "";
+    public DateOnly OccurredOn { get; init; }
+    [MaxLength(1000)] public string? EvidenceDescription { get; init; }
+    [MaxLength(500)] public string? EvidenceUrl { get; init; }
+    public List<IFormFile> Files { get; init; } = [];
+}
 public sealed record ReviewAssessmentDeclarationRequest(bool Approved, decimal? ApprovedScore, [MaxLength(500)] string? Comment);
 public sealed record ComprehensiveAssessmentAppealRequest(Guid BatchId, Guid? ResultDetailId, [Required, MaxLength(1000)] string Reason);
 public sealed record ReviewAssessmentAppealRequest(bool Approved, [Required, MaxLength(500)] string Comment);

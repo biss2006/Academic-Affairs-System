@@ -10,11 +10,76 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Jiaowu.Api.Tests;
 
 public sealed class ComprehensiveAssessmentsControllerTests
 {
+    [Fact]
+    public async Task Declaration_accepts_attachment_as_evidence_and_obeys_reader_scope()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        fixture.Batch.Status = ComprehensiveAssessmentBatchStatus.Collecting;
+        var rule = new ComprehensiveAssessmentRule { ComprehensiveAssessmentSchemeId = fixture.Batch.ComprehensiveAssessmentSchemeId,
+            ComprehensiveAssessmentDimensionId = fixture.DeclarationDimension.Id, Category = "竞赛", Level = "省级", Score = 5 };
+        fixture.Db.ComprehensiveAssessmentRules.Add(rule);
+        await fixture.Db.SaveChangesAsync();
+        var directory = Path.Combine(Path.GetTempPath(), "jiaowu-assessment-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Attachments:LocalPath"] = directory }).Build();
+            var environment = new AttachmentTestEnvironment { ContentRootPath = directory };
+            var controller = new ComprehensiveAssessmentsController(fixture.Db, fixture.StudentScope);
+            var request = new AssessmentDeclarationWithAttachments { BatchId = fixture.Batch.Id, RuleId = rule.Id, Title = "获奖",
+                OccurredOn = new DateOnly(2026, 10, 1), Files = [new FormFile(new MemoryStream([1, 2]), 0, 2, "files", "proof.pdf")] };
+            Assert.IsType<CreatedResult>(await controller.CreateDeclarationWithAttachments(request, config, environment, NullLogger<ComprehensiveAssessmentsController>.Instance, CancellationToken.None));
+            var declaration = await fixture.Db.ComprehensiveAssessmentDeclarations.SingleAsync();
+            Assert.Single(await fixture.Db.ApprovalAttachments.ToListAsync());
+            var reader = new ApprovalAttachmentsController(fixture.Db, fixture.StudentScope, config, environment);
+            var outsider = new ApprovalAttachmentsController(fixture.Db, new TestScope(Guid.NewGuid(), null, DataScope.Self, SystemRoles.Student), config, environment);
+            Assert.IsType<OkObjectResult>(await reader.List("AssessmentDeclaration", declaration.Id, CancellationToken.None));
+            Assert.IsType<NotFoundResult>(await outsider.List("AssessmentDeclaration", declaration.Id, CancellationToken.None));
+            Assert.IsType<NoContentResult>(await controller.SubmitDeclaration(declaration.Id, CancellationToken.None));
+            Assert.IsType<ConflictObjectResult>(await controller.UpdateDeclarationWithAttachments(declaration.Id, request, config, environment, NullLogger<ComprehensiveAssessmentsController>.Instance, CancellationToken.None));
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
+    [Fact]
+    public async Task Declaration_edit_does_not_overwrite_concurrent_submission()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var draft = Declaration(fixture.Batch.Id, fixture.Student.Id, fixture.DeclarationDimension.Id, "草稿");
+        draft.Status = ComprehensiveAssessmentDeclarationStatus.Draft;
+        fixture.Db.ComprehensiveAssessmentDeclarations.Add(draft);
+        await fixture.Db.SaveChangesAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(fixture.Db.Database.GetDbConnection()).Options;
+        await using var submitDb = new AppDbContext(options);
+        await using var editDb = new AppDbContext(options);
+        var submitted = await submitDb.ComprehensiveAssessmentDeclarations.SingleAsync(x => x.Id == draft.Id);
+        var edited = await editDb.ComprehensiveAssessmentDeclarations.SingleAsync(x => x.Id == draft.Id);
+        submitted.Status = ComprehensiveAssessmentDeclarationStatus.Submitted;
+        await submitDb.SaveChangesAsync();
+        edited.Title = "修改后的材料";
+        edited.UpdatedAt = DateTime.UtcNow;
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => editDb.SaveChangesAsync());
+    }
+
+    private sealed class AttachmentTestEnvironment : IWebHostEnvironment
+    {
+        public string ApplicationName { get; set; } = "Jiaowu.Api.Tests";
+        public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
+        public string WebRootPath { get; set; } = "";
+        public string EnvironmentName { get; set; } = "Development";
+        public string ContentRootPath { get; set; } = "";
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
+    }
     [Fact]
     public async Task Calculation_UsesPublishedSnapshotsAndApprovedDeclarations()
     {

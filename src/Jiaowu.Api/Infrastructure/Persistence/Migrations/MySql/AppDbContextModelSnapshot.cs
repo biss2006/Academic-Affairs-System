@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261114070821_ApprovalAttachments";
+    public override string LastMigrationId => "20261114073302_AssessmentDeclarationConcurrency";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1638,6 +1638,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("date");
 
                 b.Property<int>("Status")
+                    .IsConcurrencyToken()
                     .HasColumnType("int");
 
                 b.Property<Guid>("StudentId")
@@ -1652,6 +1653,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("varchar(200)");
 
                 b.Property<DateTime>("UpdatedAt")
+                    .IsConcurrencyToken()
                     .HasColumnType("datetime(6)");
 
                 b.HasKey("Id");

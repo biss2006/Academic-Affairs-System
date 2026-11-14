@@ -82,6 +82,34 @@ public sealed class ApprovalsControllerTests
         finally { Directory.Delete(directory, true); }
     }
 
+    [Fact]
+    public async Task Course_applications_save_attachments_and_limit_access()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var directory = Path.Combine(Path.GetTempPath(), "jiaowu-attachment-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Attachments:LocalPath"] = directory }).Build();
+            var environment = new AttachmentTestEnvironment { ContentRootPath = directory };
+            CourseApplicationWithAttachments Form(string name) => new() { TeachingTaskId = fixture.CurrentTask.Id, Reason = "申请", Files = [new FormFile(new MemoryStream([1, 2]), 0, 2, "files", name)] };
+            Assert.IsType<BadRequestObjectResult>(await fixture.Controller.ApplyExemptionWithAttachments(Form("invalid.exe"), config, environment, NullLogger<ApprovalsController>.Instance, CancellationToken.None));
+            Assert.Empty(await fixture.Db.CourseExemptions.ToListAsync());
+            Assert.IsType<CreatedResult>(await fixture.Controller.ApplyExemptionWithAttachments(Form("proof.pdf"), config, environment, NullLogger<ApprovalsController>.Instance, CancellationToken.None));
+            Assert.IsType<CreatedResult>(await fixture.Controller.ApplyDeferredWithAttachments(Form("proof.jpg"), config, environment, NullLogger<ApprovalsController>.Instance, CancellationToken.None));
+            var exemption = await fixture.Db.CourseExemptions.SingleAsync();
+            var deferred = await fixture.Db.DeferredExams.SingleAsync();
+            Assert.Equal(2, await fixture.Db.ApprovalAttachments.CountAsync());
+            var applicant = new ApprovalAttachmentsController(fixture.Db, new StudentDataScope(fixture.Student.UserId!.Value), config, environment);
+            var outsider = new ApprovalAttachmentsController(fixture.Db, new StudentDataScope(Guid.NewGuid()), config, environment);
+            Assert.IsType<OkObjectResult>(await applicant.List("CourseExemption", exemption.Id, CancellationToken.None));
+            Assert.IsType<OkObjectResult>(await applicant.List("DeferredExam", deferred.Id, CancellationToken.None));
+            Assert.IsType<NotFoundResult>(await outsider.List("CourseExemption", exemption.Id, CancellationToken.None));
+            Assert.IsType<NotFoundResult>(await outsider.List("DeferredExam", deferred.Id, CancellationToken.None));
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
     private sealed class AttachmentTestEnvironment : IWebHostEnvironment
     {
         public string ApplicationName { get; set; } = "Jiaowu.Api.Tests";

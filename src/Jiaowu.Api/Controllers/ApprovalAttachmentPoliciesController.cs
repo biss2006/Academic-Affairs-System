@@ -16,11 +16,7 @@ public sealed class ApprovalAttachmentPoliciesController(AppDbContext db) : Cont
 {
     public static readonly string[] Types =
     [
-        "CourseExemption", "DeferredExam", "CourseSubstitution", "GradeModification",
-        "StudentStatusChange", "StudentLeave", "TeacherCourseApplication", "ClassroomReservation",
-        "CourseAdjustment", "DormitoryApplication", "GradeSheet", "GradeSubmissionBatch",
-        "ExperimentGradeSheet", "AssessmentDeclaration", "AssessmentAppeal",
-        "CampusRegistration", "AttendanceAppeal"
+        "CourseExemption", "DeferredExam", "StudentLeave", "AssessmentDeclaration"
     ];
 
     [HttpGet]

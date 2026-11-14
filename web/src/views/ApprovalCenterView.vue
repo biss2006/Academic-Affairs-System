@@ -17,6 +17,8 @@ import {
 import http, { apiErrorMessage } from "../api/http";
 import { useAuthStore } from "../stores/auth";
 import StudentLeavePanel from "../components/StudentLeavePanel.vue";
+import ApprovalAttachmentPicker from "../components/ApprovalAttachmentPicker.vue";
+import ApprovalAttachmentList from "../components/ApprovalAttachmentList.vue";
 
 interface CourseOption {
   teachingTaskId: string;
@@ -140,6 +142,8 @@ const progressSteps = ref<
   { kind: string; time: string; comment?: string | null }[]
 >([]);
 const progressType = ref("");
+const progressId = ref("");
+const courseAttachments = ref<File[]>([]);
 const progressIncomplete = ref(false);
 const progressTypes = new Set([
   "CourseExemption",
@@ -381,6 +385,7 @@ async function load() {
 
 function openDialog(type: string) {
   dialogType.value = type;
+  courseAttachments.value = [];
   courseKeyword.value = "";
   originalKeyword.value = "";
   substituteKeyword.value = "";
@@ -407,19 +412,15 @@ async function submitForm() {
         ElMessage.warning(t("approvalBatch.selectACourseForExemption"));
         return;
       }
-      await http.post("/approvals/exemptions", {
-        teachingTaskId: form.teachingTaskId,
-        reason: form.reason,
-      });
+      const body = new FormData(); body.append('teachingTaskId', form.teachingTaskId); body.append('reason', form.reason); courseAttachments.value.forEach(file => body.append('files', file));
+      await http.post("/approvals/exemptions-with-attachments", body, { timeout: 120000 });
     } else if (dialogType.value === "deferred") {
       if (!form.teachingTaskId) {
         ElMessage.warning(t("approvalBatch.selectACourseForADeferredExam"));
         return;
       }
-      await http.post("/approvals/deferred", {
-        teachingTaskId: form.teachingTaskId,
-        reason: form.reason,
-      });
+      const body = new FormData(); body.append('teachingTaskId', form.teachingTaskId); body.append('reason', form.reason); courseAttachments.value.forEach(file => body.append('files', file));
+      await http.post("/approvals/deferred-with-attachments", body, { timeout: 120000 });
     } else if (dialogType.value === "gradeMod") {
       if (!form.gradeRecordId) {
         ElMessage.warning(t("approvalBatch.selectAGradeRecord"));
@@ -509,6 +510,7 @@ async function openProgress(type: string, id: string) {
   try {
     const { data } = await http.get(`/approvals/progress/${type}/${id}`);
     progressType.value = type;
+    progressId.value = id;
     progressSteps.value = data.steps;
     progressIncomplete.value = data.historyIncomplete ?? false;
     progressDialog.value = true;
@@ -812,7 +814,6 @@ onMounted(async () => {
     </section>
 
     <el-dialog v-model="attachmentSettingsDialog" :title="attachmentText('审批附件规则', 'Approval attachment rules')" width="min(960px, 95vw)">
-      <el-alert :title="attachmentText('目前仅学生请假已接入附件，其他业务的规则尚不生效。', 'Attachments are currently available only for student leave; rules for other types are not yet enforced.')" type="warning" :closable="false" />
       <div class="workflow-setting-row">
         <strong>{{ attachmentText('新附件存储方式', 'Storage for new attachments') }}</strong>
         <el-select v-model="attachmentStorage.provider">
@@ -910,6 +911,7 @@ onMounted(async () => {
           <p v-if="step.comment">{{ step.comment }}</p>
         </li>
       </ol>
+      <ApprovalAttachmentList v-if="progressDialog && ['CourseExemption', 'DeferredExam', 'AssessmentDeclaration'].includes(progressType)" :key="`${progressType}-${progressId}`" :type="progressType" :id="progressId" />
     </el-dialog>
 
     <StudentLeavePanel v-if="isStudent || isManager" :student="!!isStudent" :manager="isManager" />
@@ -1633,6 +1635,9 @@ onMounted(async () => {
                     )
             "
           />
+        </el-form-item>
+        <el-form-item v-if="dialog && (dialogType === 'exemption' || dialogType === 'deferred')" :label="attachmentText('附件', 'Attachments')">
+          <ApprovalAttachmentPicker :key="dialogType" :type="dialogType === 'exemption' ? 'CourseExemption' : 'DeferredExam'" @change="courseAttachments = $event" />
         </el-form-item>
       </el-form>
       <template #footer>

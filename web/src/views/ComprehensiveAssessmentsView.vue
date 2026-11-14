@@ -17,6 +17,7 @@ import {
 import http, { apiErrorMessage } from "../api/http";
 import { downloadApiFile } from "../api/excel";
 import { useAuthStore } from "../stores/auth";
+import ApprovalAttachmentPicker from "../components/ApprovalAttachmentPicker.vue";
 
 const auth = useAuthStore();
 const roles = computed(() => auth.user?.roles ?? []);
@@ -90,6 +91,7 @@ const batchDialog = ref(false);
 const scheduleDialog = ref(false);
 const scheduleTarget = ref<any>();
 const declarationDialog = ref(false);
+const declarationAttachments = ref<File[]>([]);
 const editingDeclarationId = ref("");
 const appealDialog = ref(false);
 const reviewTarget = ref<any>();
@@ -891,6 +893,7 @@ async function exportResults() {
   });
 }
 function openDeclaration(row?: any) {
+  declarationAttachments.value = [];
   editingDeclarationId.value = row?.id ?? "";
   Object.assign(
     declarationForm,
@@ -917,23 +920,23 @@ function openDeclaration(row?: any) {
 async function createDeclaration() {
   if (
     !declarationForm.evidenceDescription.trim() &&
-    !declarationForm.evidenceUrl.trim()
+    !declarationForm.evidenceUrl.trim() &&
+    !declarationAttachments.value.length && !editingDeclarationId.value
   )
     return ElMessage.warning(
       t("assessmentScript.enterADescriptionOrALinkToEvidence"),
     );
   saving.value = true;
   await safe(async () => {
+    const body = new FormData();
+    body.append('batchId', declarationForm.batchId); body.append('ruleId', declarationForm.ruleId); body.append('title', declarationForm.title);
+    body.append('occurredOn', declarationForm.occurredOn); body.append('evidenceDescription', declarationForm.evidenceDescription); body.append('evidenceUrl', declarationForm.evidenceUrl);
+    declarationAttachments.value.forEach(file => body.append('files', file));
     if (editingDeclarationId.value)
-      await http.put(
-        `/comprehensive-assessments/declarations/${editingDeclarationId.value}`,
-        declarationForm,
-      );
-    else
-      await http.post(
-        "/comprehensive-assessments/declarations",
-        declarationForm,
-      );
+      await http.put(`/comprehensive-assessments/declarations/${editingDeclarationId.value}/with-attachments`, body, { timeout: 120000 });
+    else {
+      await http.post('/comprehensive-assessments/declarations-with-attachments', body, { timeout: 120000 });
+    }
     declarationDialog.value = false;
     ElMessage.success(
       editingDeclarationId.value
@@ -2564,11 +2567,13 @@ onMounted(async () => {
                 'assessmentTemplate.httpHTTPSLinkToInstitutionalMaterialsOrTrustedEvidence',
               )
             " /></el-form-item
-        ><el-alert
+        ><el-form-item v-if="declarationDialog" :label="getDisplayLocale().startsWith('zh') ? '证明附件（编辑时新增）' : 'Evidence attachments (add when editing)'">
+          <ApprovalAttachmentPicker type="AssessmentDeclaration" @change="declarationAttachments = $event" />
+        </el-form-item><el-alert
           type="info"
           :closable="false"
           :title="
-            t('batchBusiness.enterAnEvidenceDescriptionOrLink')
+            getDisplayLocale().startsWith('zh') ? '请填写证明说明、证明链接或上传附件。' : 'Provide an evidence description, a link, or an attachment.'
           " /></el-form
       ><template #footer
         ><el-button @click="declarationDialog = false">{{

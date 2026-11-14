@@ -2010,6 +2010,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         });
         builder.Entity<ComprehensiveAssessmentDeclaration>(entity =>
         {
+            entity.Property(x => x.Status).IsConcurrencyToken();
+            entity.Property(x => x.UpdatedAt).IsConcurrencyToken();
             entity.Property(x => x.Title).HasMaxLength(200);
             entity.Property(x => x.Category).HasMaxLength(100);
             entity.Property(x => x.Level).HasMaxLength(100);
