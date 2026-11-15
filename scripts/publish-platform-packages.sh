@@ -4,6 +4,17 @@ set -euo pipefail
 version="${1:?Usage: publish-platform-packages.sh <version> [output-dir] [default|all]}"
 output_dir="${2:-artifacts/packages}"
 profile="${3:-default}"
+signing_key="${JIAOWU_PACKAGE_SIGNING_KEY:-}"
+
+if [[ -z "$signing_key" || ! -f "$signing_key" ]]; then
+  echo "Set JIAOWU_PACKAGE_SIGNING_KEY to the offline-protected PEM private key used to sign releases." >&2
+  exit 2
+fi
+if ! command -v openssl >/dev/null 2>&1; then
+  echo "OpenSSL is required to sign release packages." >&2
+  exit 2
+fi
+signing_key="$(realpath "$signing_key")"
 
 case "$profile" in
   default)
@@ -69,4 +80,9 @@ done
     -printf '%f\n' |
     sort |
     xargs sha256sum > SHA256SUMS
+  openssl dgst -sha256 -sign "$signing_key" \
+    -out SHA256SUMS.sig SHA256SUMS
 )
+
+cp "$script_dir/verify-platform-packages.sh" "$output_dir/verify-platform-packages.sh"
+cp "$script_dir/Verify-PlatformPackages.ps1" "$output_dir/Verify-PlatformPackages.ps1"

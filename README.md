@@ -655,6 +655,25 @@ SQLite 开发环境直接使用在线备份 API。MySQL 环境需要在服务器
 - Windows x64：`.zip`
 - Linux x64、Linux ARM64：`.tar.gz`
 - `SHA256SUMS`：所有压缩包的 SHA-256 校验值
+- `SHA256SUMS.sig`：对校验清单的 RSA-SHA256 数字签名，可验证清单由发布密钥签发
+
+发布工作流要求在 Gitea 配置 `PACKAGE_SIGNING_PRIVATE_KEY_BASE64` Secret（将 PEM 私钥
+Base64 编码后存入）。私钥应离线保管或仅供受控发布环境使用，不能提交到仓库。公钥必须
+通过独立可信渠道分发并固定保存；不能直接信任与压缩包放在一起的公钥。下载后，在 Bash
+环境或 Windows PowerShell 中运行（两个验证脚本都随发布产物提供）：
+
+```powershell
+.\Verify-PlatformPackages.ps1 -PackageDirectory <下载目录> -TrustedPublicKey <可信发布公钥.pem>
+```
+
+Linux/macOS 的 Bash 环境运行：
+
+```bash
+bash <下载目录>/verify-platform-packages.sh <下载目录> <可信发布公钥.pem>
+```
+
+脚本先验证 `SHA256SUMS.sig`，通过后再校验清单内所有压缩包的 SHA-256。任一步失败都应
+停止安装或部署。公钥应由管理员通过已认证渠道发给用户，或预先安装在受信任设备上。
 
 手动运行时启用 `include_extended_platforms`，还会生成 Windows ARM64、macOS x64
 和 macOS ARM64。Windows 使用 `Jiaowu.Api.exe` 启动，Linux/macOS 使用
