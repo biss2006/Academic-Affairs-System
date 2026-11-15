@@ -1075,6 +1075,7 @@ export default {
     startedAt: "Repair started",
     completedAt: "Completed at",
     result: "Repair result",
+    assignNotice: "Confirming the assignment marks the classroom and affected equipment unavailable and notifies affected teachers.",
     assignTitle: "Assign technician",
     selectWorker: "Select a technician",
     cancel: "Cancel",

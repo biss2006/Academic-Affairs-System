@@ -1016,6 +1016,7 @@ export default {
     startedAt: "开始维修",
     completedAt: "完成时间",
     result: "维修结果",
+    assignNotice: "确认分派后，教室将标记为维修中，相关设备标记为不可用，并通知受影响教师。",
     assignTitle: "分派维修员",
     selectWorker: "选择维修员",
     cancel: "取消",

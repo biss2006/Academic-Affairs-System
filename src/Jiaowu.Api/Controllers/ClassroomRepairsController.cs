@@ -6,6 +6,7 @@ using Jiaowu.Api.Infrastructure.Facilities;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using QRCoder;
 
@@ -15,7 +16,8 @@ namespace Jiaowu.Api.Controllers;
 [Route("api/classroom-repairs")]
 public sealed class ClassroomRepairsController(
     AppDbContext db,
-    ClassroomRepairNotificationService notificationService) : ControllerBase
+    ClassroomRepairNotificationService notificationService,
+    ILogger<ClassroomRepairsController> logger) : ControllerBase
 {
     private const string Managers = SystemRoles.SuperAdmin + "," +
                                     SystemRoles.AcademicAdmin + "," +
@@ -55,6 +57,7 @@ public sealed class ClassroomRepairsController(
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting("classroom-repair-report")]
     [HttpPost("report/{classroomId:guid}")]
     public async Task<ActionResult> Create(
         Guid classroomId,
@@ -81,15 +84,12 @@ public sealed class ClassroomRepairsController(
             ReporterContact = request.ReporterContact.Trim(),
             ReporterUserId = CurrentUserId()
         };
-        classroom.AvailabilityStatus = ClassroomAvailabilityStatus.UnderRepair;
-        if (equipment is not null) equipment.IsAvailable = false;
         db.ClassroomRepairTickets.Add(ticket);
         await db.SaveChangesAsync(cancellationToken);
         await NotificationService.SendToRoleAsync(db, SystemRoles.MaintenanceAdmin,
             "新增教室维修工单", $"{classroom.Name}：{ticket.FaultItem}，请尽快分派维修员。",
             linkUrl: "/classroom-repairs", cancellationToken: cancellationToken,
             category: NotificationCategory.Schedule);
-        await notificationService.NotifyInitialTeachersAsync(ticket, cancellationToken);
         return Created($"api/classroom-repairs/{ticket.Id}", new { ticket.Id });
     }
 
@@ -148,11 +148,31 @@ public sealed class ClassroomRepairsController(
                                         role.Name == SystemRoles.MaintenanceStaff
                                   select user.Id).AnyAsync(cancellationToken);
         if (!workerExists) return ValidationProblem("所选人员不是启用的维修员。");
+        var firstConfirmation = ticket.Status == ClassroomRepairTicketStatus.Submitted;
+        if (firstConfirmation)
+        {
+            var classroom = await db.Classrooms.FindAsync([ticket.ClassroomId], cancellationToken);
+            if (classroom is null) return NotFound();
+            classroom.AvailabilityStatus = ClassroomAvailabilityStatus.UnderRepair;
+            if (ticket.ClassroomEquipmentId.HasValue)
+            {
+                var equipment = await db.ClassroomEquipment.FindAsync([ticket.ClassroomEquipmentId.Value], cancellationToken);
+                if (equipment is not null) equipment.IsAvailable = false;
+            }
+        }
         ticket.AssignedToUserId = request.AssignedToUserId;
         ticket.AssignedByUserId = CurrentUserId();
         ticket.AssignedAt = DateTime.UtcNow;
         ticket.Status = ClassroomRepairTicketStatus.Assigned;
         await db.SaveChangesAsync(cancellationToken);
+        if (firstConfirmation)
+        {
+            try { await notificationService.NotifyInitialTeachersAsync(ticket, cancellationToken); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Initial teacher notification failed for repair ticket {TicketId}; the notification worker will retry.", ticket.Id);
+            }
+        }
         await NotificationService.SendAsync(db, request.AssignedToUserId, "维修工单已分派",
             $"工单“{ticket.FaultItem}”已分派给您，请及时处理。", "/classroom-repairs", cancellationToken,
             NotificationCategory.Schedule);
@@ -180,21 +200,35 @@ public sealed class ClassroomRepairsController(
         var ticket = await FindWorkerTicketAsync(id, cancellationToken);
         if (ticket is null) return Forbid();
         if (ticket.Status == ClassroomRepairTicketStatus.Completed) return Conflict("工单已完成。");
+        // Older submitted tickets already marked resources unavailable when first reported.
+        var wasConfirmed = ticket.Status is ClassroomRepairTicketStatus.Assigned or ClassroomRepairTicketStatus.InProgress ||
+            (ticket.Status == ClassroomRepairTicketStatus.Submitted && ticket.InitialTeacherNotifiedAt.HasValue);
         ticket.Status = ClassroomRepairTicketStatus.Completed;
         ticket.CompletedAt = DateTime.UtcNow;
         ticket.RepairResult = request.RepairResult.Trim();
-        if (ticket.ClassroomEquipmentId.HasValue)
+        if (wasConfirmed && ticket.ClassroomEquipmentId.HasValue)
         {
-            var equipment = await db.ClassroomEquipment.FindAsync([ticket.ClassroomEquipmentId.Value], cancellationToken);
-            if (equipment is not null) equipment.IsAvailable = true;
+            var hasOtherEquipmentRepair = await db.ClassroomRepairTickets.AnyAsync(x =>
+                x.Id != ticket.Id && x.ClassroomEquipmentId == ticket.ClassroomEquipmentId &&
+                (x.Status == ClassroomRepairTicketStatus.Assigned || x.Status == ClassroomRepairTicketStatus.InProgress ||
+                 (x.Status == ClassroomRepairTicketStatus.Submitted && x.InitialTeacherNotifiedAt != null)), cancellationToken);
+            if (!hasOtherEquipmentRepair)
+            {
+                var equipment = await db.ClassroomEquipment.FindAsync([ticket.ClassroomEquipmentId.Value], cancellationToken);
+                if (equipment is not null) equipment.IsAvailable = true;
+            }
         }
-        var hasOpenTicket = await db.ClassroomRepairTickets.AnyAsync(x =>
-            x.ClassroomId == ticket.ClassroomId && x.Id != ticket.Id &&
-            x.Status != ClassroomRepairTicketStatus.Completed, cancellationToken);
-        if (!hasOpenTicket)
+        if (wasConfirmed)
         {
-            var classroom = await db.Classrooms.FindAsync([ticket.ClassroomId], cancellationToken);
-            if (classroom is not null) classroom.AvailabilityStatus = ClassroomAvailabilityStatus.Normal;
+            var hasOtherConfirmedRepair = await db.ClassroomRepairTickets.AnyAsync(x =>
+                x.ClassroomId == ticket.ClassroomId && x.Id != ticket.Id &&
+                (x.Status == ClassroomRepairTicketStatus.Assigned || x.Status == ClassroomRepairTicketStatus.InProgress ||
+                 (x.Status == ClassroomRepairTicketStatus.Submitted && x.InitialTeacherNotifiedAt != null)), cancellationToken);
+            if (!hasOtherConfirmedRepair)
+            {
+                var classroom = await db.Classrooms.FindAsync([ticket.ClassroomId], cancellationToken);
+                if (classroom is not null) classroom.AvailabilityStatus = ClassroomAvailabilityStatus.Normal;
+            }
         }
         await db.SaveChangesAsync(cancellationToken);
         return NoContent();

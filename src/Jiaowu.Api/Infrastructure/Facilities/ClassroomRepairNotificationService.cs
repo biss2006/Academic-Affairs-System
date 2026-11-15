@@ -13,7 +13,7 @@ public sealed class ClassroomRepairNotificationService(AppDbContext db)
         CancellationToken cancellationToken)
     {
         if (ticket.InitialTeacherNotifiedAt.HasValue) return;
-        var reportDate = ChinaToday(ticket.CreatedAt);
+        var reportDate = ChinaToday(ticket.AssignedAt ?? ticket.CreatedAt);
         await NotifyTeachersAsync(ticket, reportDate.AddDays(1), reportDate.AddDays(2), cancellationToken);
         ticket.InitialTeacherNotifiedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
@@ -24,14 +24,14 @@ public sealed class ClassroomRepairNotificationService(AppDbContext db)
         var now = ChinaNow();
         if (now.TimeOfDay < new TimeSpan(18, 0, 0)) return 0;
         var tickets = await db.ClassroomRepairTickets
-            .Where(x => x.Status != ClassroomRepairTicketStatus.Completed &&
+            .Where(x => (x.Status == ClassroomRepairTicketStatus.Assigned || x.Status == ClassroomRepairTicketStatus.InProgress) &&
                         x.InitialTeacherNotifiedAt != null &&
                         x.EscalationTeacherNotifiedAt == null)
             .ToListAsync(cancellationToken);
         var sent = 0;
         foreach (var ticket in tickets)
         {
-            var reportDate = ChinaToday(ticket.CreatedAt);
+            var reportDate = ChinaToday(ticket.AssignedAt ?? ticket.CreatedAt);
             if (now.Date < reportDate.AddDays(2).ToDateTime(TimeOnly.MinValue)) continue;
             await NotifyTeachersAsync(ticket, reportDate.AddDays(3), reportDate.AddDays(4), cancellationToken);
             ticket.EscalationTeacherNotifiedAt = DateTime.UtcNow;
@@ -98,6 +98,17 @@ public sealed class ClassroomRepairNotificationWorker(
             {
                 await using var scope = scopeFactory.CreateAsyncScope();
                 var service = scope.ServiceProvider.GetRequiredService<ClassroomRepairNotificationService>();
+                var pending = await scope.ServiceProvider.GetRequiredService<AppDbContext>().ClassroomRepairTickets
+                    .Where(x => (x.Status == ClassroomRepairTicketStatus.Assigned || x.Status == ClassroomRepairTicketStatus.InProgress) && x.InitialTeacherNotifiedAt == null)
+                    .ToListAsync(stoppingToken);
+                foreach (var ticket in pending)
+                {
+                    try { await service.NotifyInitialTeachersAsync(ticket, stoppingToken); }
+                    catch (Exception exception) when (exception is not OperationCanceledException)
+                    {
+                        logger.LogWarning(exception, "Failed to retry initial teacher notification for repair ticket {TicketId}.", ticket.Id);
+                    }
+                }
                 var count = await service.NotifyEscalatedTeachersAsync(stoppingToken);
                 if (count > 0) logger.LogInformation("Sent repair escalation notifications for {Count} tickets.", count);
             }
