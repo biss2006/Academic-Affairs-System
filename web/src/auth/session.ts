@@ -6,6 +6,7 @@ const REFRESH_TOKEN_KEY = 'jiaowu_refresh_token'
 const ACCESS_EXPIRES_KEY = 'jiaowu_access_expires_at'
 const SESSION_EXPIRES_KEY = 'jiaowu_session_expires_at'
 const USER_KEY = 'jiaowu_user'
+const SESSION_EPOCH_KEY = 'jiaowu_session_epoch'
 const LAST_ACTIVITY_KEY = 'jiaowu_last_activity_at'
 const WEB_IDLE_MILLISECONDS = 30 * 60 * 1000
 const REFRESH_AHEAD_MILLISECONDS = 60 * 1000
@@ -27,7 +28,10 @@ export function saveAuthSession(payload: AuthSessionPayload, recordActivity = tr
   localStorage.setItem(ACCESS_EXPIRES_KEY, payload.accessTokenExpiresAt)
   localStorage.setItem(SESSION_EXPIRES_KEY, payload.sessionExpiresAt)
   localStorage.setItem(USER_KEY, JSON.stringify(payload.user))
-  if (recordActivity) markActivity()
+  if (recordActivity) {
+    localStorage.setItem(SESSION_EPOCH_KEY, Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'))
+    markActivity()
+  }
   window.dispatchEvent(new Event('mingxu-auth-changed'))
 }
 
@@ -37,6 +41,7 @@ export function clearAuthSession(notifyExpired = false) {
   localStorage.removeItem(ACCESS_EXPIRES_KEY)
   localStorage.removeItem(SESSION_EXPIRES_KEY)
   localStorage.removeItem(USER_KEY)
+  localStorage.removeItem(SESSION_EPOCH_KEY)
   localStorage.removeItem(LAST_ACTIVITY_KEY)
   window.dispatchEvent(new Event('mingxu-auth-changed'))
   if (notifyExpired) window.dispatchEvent(new Event('mingxu-session-expired'))
@@ -73,6 +78,8 @@ export function refreshAuthSession(): Promise<string | null> {
     { refreshToken },
     { timeout: 15000 },
   ).then(({ data }) => {
+    // Logout or a different login may have replaced this session while refresh was in flight.
+    if (localStorage.getItem(REFRESH_TOKEN_KEY) !== refreshToken) return null
     saveAuthSession(data, false)
     return data.token
   }).catch((error: unknown) => {
@@ -164,4 +171,5 @@ export const authStorageKeys = {
   token: TOKEN_KEY,
   refreshToken: REFRESH_TOKEN_KEY,
   user: USER_KEY,
+  sessionEpoch: SESSION_EPOCH_KEY,
 }

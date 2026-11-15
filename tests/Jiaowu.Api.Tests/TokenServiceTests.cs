@@ -26,7 +26,8 @@ public sealed class TokenServiceTests
         };
         var service = new TokenService(options);
 
-        var result = service.Create(user, [SystemRoles.Teacher]);
+        var sessionId = Guid.NewGuid();
+        var result = service.Create(user, [SystemRoles.Teacher], sessionId);
         var token = new JwtSecurityTokenHandler().ReadJwtToken(result.Token);
 
         Assert.Contains(token.Claims, x =>
@@ -36,6 +37,7 @@ public sealed class TokenServiceTests
         Assert.Contains(token.Claims, x =>
             x.Type == TokenService.SecurityStampClaim &&
             x.Value == "permission-version-1");
+        Assert.Contains(token.Claims, x => x.Type == TokenService.SessionIdClaim && x.Value == sessionId.ToString("D"));
         Assert.InRange(
             result.ExpiresAt,
             DateTime.UtcNow.AddMinutes(9),

@@ -9,7 +9,7 @@ namespace Jiaowu.Api.Infrastructure.Auth;
 
 public interface ITokenService
 {
-    AccessTokenResult Create(ApplicationUser user, IEnumerable<string> roles);
+    AccessTokenResult Create(ApplicationUser user, IEnumerable<string> roles, Guid sessionId);
 }
 
 public sealed record AccessTokenResult(string Token, DateTime ExpiresAt);
@@ -17,9 +17,10 @@ public sealed record AccessTokenResult(string Token, DateTime ExpiresAt);
 public sealed class TokenService(IOptions<JwtOptions> options) : ITokenService
 {
     public const string SecurityStampClaim = "security_stamp";
+    public const string SessionIdClaim = "session_id";
     private readonly JwtOptions _options = options.Value;
 
-    public AccessTokenResult Create(ApplicationUser user, IEnumerable<string> roles)
+    public AccessTokenResult Create(ApplicationUser user, IEnumerable<string> roles, Guid sessionId)
     {
         var claims = new List<Claim>
         {
@@ -28,7 +29,8 @@ public sealed class TokenService(IOptions<JwtOptions> options) : ITokenService
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new(ClaimTypes.Name, user.DisplayName),
             new("display_name", user.DisplayName),
-            new(SecurityStampClaim, user.SecurityStamp ?? string.Empty)
+            new(SecurityStampClaim, user.SecurityStamp ?? string.Empty),
+            new(SessionIdClaim, sessionId.ToString("D"))
         };
 
         claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));

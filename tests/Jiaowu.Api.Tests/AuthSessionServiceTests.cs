@@ -1,3 +1,4 @@
+using System.IdentityModel.Tokens.Jwt;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -33,6 +34,40 @@ public sealed class AuthSessionServiceTests
         Assert.NotEqual(issued.RefreshToken, refreshed.RefreshToken);
         Assert.Null(await fixture.Service.RefreshAsync(issued.RefreshToken));
         Assert.Equal(1, await fixture.Db.RefreshSessions.CountAsync(x => x.RevokedAt == null));
+    }
+
+    [Fact]
+    public async Task Access_sessions_are_revoked_on_rotation_and_logout_without_affecting_other_devices()
+    {
+        await using var fixture = await SessionFixture.CreateAsync();
+        var first = await fixture.Service.CreateAsync(fixture.User, [SystemRoles.Student], AuthenticationClientType.Web);
+        var other = await fixture.Service.CreateAsync(fixture.User, [SystemRoles.Student], AuthenticationClientType.App);
+        var validator = new AccessSessionValidator(fixture.Db);
+        var userId = fixture.User.Id.ToString("D");
+        static string SessionId(string token) => new JwtSecurityTokenHandler().ReadJwtToken(token)
+            .Claims.Single(x => x.Type == TokenService.SessionIdClaim).Value;
+        Assert.True(await validator.IsActiveAsync(userId, SessionId(first.AccessToken)));
+        Assert.True(await validator.IsActiveAsync(userId, SessionId(other.AccessToken)));
+        Assert.False(await validator.IsActiveAsync(Guid.NewGuid().ToString("D"), SessionId(first.AccessToken)));
+        Assert.False(await validator.IsActiveAsync(userId, null));
+
+        var refreshed = Assert.IsType<AuthSessionResult>(await fixture.Service.RefreshAsync(first.RefreshToken));
+        Assert.False(await validator.IsActiveAsync(userId, SessionId(first.AccessToken)));
+        Assert.True(await validator.IsActiveAsync(userId, SessionId(refreshed.AccessToken)));
+
+        // Logout with a token captured before rotation must also revoke the replacement.
+        await fixture.Service.RevokeAsync(first.RefreshToken);
+        Assert.False(await validator.IsActiveAsync(userId, SessionId(refreshed.AccessToken)));
+        Assert.Null(await fixture.Service.RefreshAsync(refreshed.RefreshToken));
+        Assert.True(await validator.IsActiveAsync(userId, SessionId(other.AccessToken)));
+        await fixture.Service.RevokeAsync(other.RefreshToken);
+        Assert.False(await validator.IsActiveAsync(userId, SessionId(other.AccessToken)));
+
+        var expired = await fixture.Service.CreateAsync(fixture.User, [SystemRoles.Student], AuthenticationClientType.Web);
+        var expiredId = Guid.Parse(SessionId(expired.AccessToken));
+        await fixture.Db.RefreshSessions.Where(x => x.Id == expiredId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.ExpiresAt, DateTime.UtcNow.AddSeconds(-1)));
+        Assert.False(await validator.IsActiveAsync(userId, SessionId(expired.AccessToken)));
     }
 
     [Fact]

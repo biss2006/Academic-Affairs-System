@@ -13,6 +13,7 @@ declare module 'axios' {
   export interface AxiosRequestConfig {
     // Public kiosk pages must remain usable when this browser has an expired login session.
     skipAuthSession?: boolean
+    _jiaowuSessionEpoch?: string | null
   }
 }
 
@@ -36,7 +37,10 @@ http.interceptors.request.use(async (config) => {
     if (activeToken) markActivity()
   }
   const token = localStorage.getItem(authStorageKeys.token)
-  if (token && !config.skipAuthSession) config.headers.Authorization = `Bearer ${token}`
+  if (token && !config.skipAuthSession) {
+    config.headers.Authorization = `Bearer ${token}`
+    config._jiaowuSessionEpoch = localStorage.getItem(authStorageKeys.sessionEpoch)
+  }
   return config
 })
 
@@ -47,8 +51,21 @@ http.interceptors.response.use(
     const retryableConfig = error.config as
       (typeof error.config & { _jiaowuRetried?: boolean }) | undefined
     if (error.response?.status === 401 && !authenticationRequest && !error.config?.skipAuthSession &&
+      (retryableConfig?._jiaowuSessionEpoch ?? null) !== localStorage.getItem(authStorageKeys.sessionEpoch)) {
+      return Promise.reject(error)
+    }
+    if (error.response?.status === 401 && !authenticationRequest && !error.config?.skipAuthSession &&
       !retryableConfig?._jiaowuRetried) {
+      const currentToken = localStorage.getItem(authStorageKeys.token)
+      const requestToken = String(retryableConfig?.headers?.Authorization ?? '')
+      if (currentToken && retryableConfig && requestToken !== `Bearer ${currentToken}`) {
+        retryableConfig._jiaowuRetried = true
+        retryableConfig.headers.Authorization = `Bearer ${currentToken}`
+        return http.request(retryableConfig)
+      }
       const token = await refreshAuthSession()
+      if ((retryableConfig?._jiaowuSessionEpoch ?? null) !== localStorage.getItem(authStorageKeys.sessionEpoch))
+        return Promise.reject(error)
       if (token && retryableConfig) {
         retryableConfig._jiaowuRetried = true
         retryableConfig.headers.Authorization = `Bearer ${token}`

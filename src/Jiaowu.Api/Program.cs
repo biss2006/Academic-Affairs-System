@@ -498,6 +498,7 @@ builder.Services.Configure<PasskeyOptions>(
 builder.Services.AddSingleton<IFido2>(new Fido2(passkeyOptions.CreateConfiguration()));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITokenService, TokenService>();
+builder.Services.AddScoped<AccessSessionValidator>();
 builder.Services.AddScoped<IAuthSessionService, AuthSessionService>();
 builder.Services.AddSingleton<ITwoFactorLoginTicketService, TwoFactorLoginTicketService>();
 builder.Services.AddSingleton<StudentActivationTicketService>();
@@ -633,7 +634,13 @@ var authentication = builder.Services
                         StringComparison.Ordinal))
                 {
                     context.Fail("账号状态或权限已经变化，请重新登录。");
+                    return;
                 }
+
+                var sessionId = context.Principal?.FindFirstValue(TokenService.SessionIdClaim);
+                var sessionValidator = context.HttpContext.RequestServices.GetRequiredService<AccessSessionValidator>();
+                if (!await sessionValidator.IsActiveAsync(userId, sessionId, context.HttpContext.RequestAborted))
+                    context.Fail("登录会话已失效，请重新登录。");
             }
         };
     })

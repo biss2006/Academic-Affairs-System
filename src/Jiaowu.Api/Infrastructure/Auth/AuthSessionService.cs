@@ -64,7 +64,7 @@ public sealed class AuthSessionService(
         db.RefreshSessions.Add(session);
         await db.SaveChangesAsync(cancellationToken);
 
-        return BuildResult(user, roleList, rawRefreshToken, session.ExpiresAt);
+        return BuildResult(user, roleList, rawRefreshToken, session.ExpiresAt, session.Id);
     }
 
     public async Task<AuthSessionResult?> RefreshAsync(
@@ -123,7 +123,7 @@ public sealed class AuthSessionService(
         if (!rotated) return null;
 
         var roles = await userManager.GetRolesAsync(user);
-        return BuildResult(user, roles.ToList(), newRawToken, replacement.ExpiresAt);
+        return BuildResult(user, roles.ToList(), newRawToken, replacement.ExpiresAt, replacement.Id);
     }
 
     public async Task RevokeAsync(
@@ -131,21 +131,34 @@ public sealed class AuthSessionService(
         CancellationToken cancellationToken = default)
     {
         var tokenHash = HashToken(refreshToken);
-        var now = DateTime.UtcNow;
-        await db.RefreshSessions
-            .Where(x => x.TokenHash == tokenHash && x.RevokedAt == null)
-            .ExecuteUpdateAsync(
-                setters => setters.SetProperty(x => x.RevokedAt, now),
-                cancellationToken);
+        var sessionId = await db.RefreshSessions.AsNoTracking()
+            .Where(x => x.TokenHash == tokenHash)
+            .Select(x => (Guid?)x.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+        // A refresh may have rotated the submitted token while logout was in flight.
+        // Follow its replacement chain and atomically revoke the current leaf.
+        while (sessionId.HasValue)
+        {
+            var now = DateTime.UtcNow;
+            var updated = await db.RefreshSessions
+                .Where(x => x.Id == sessionId.Value && x.RevokedAt == null)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.RevokedAt, now), cancellationToken);
+            if (updated == 1) return;
+            sessionId = await db.RefreshSessions.AsNoTracking()
+                .Where(x => x.Id == sessionId.Value)
+                .Select(x => x.ReplacedBySessionId)
+                .SingleOrDefaultAsync(cancellationToken);
+        }
     }
 
     private AuthSessionResult BuildResult(
         ApplicationUser user,
         IReadOnlyList<string> roles,
         string refreshToken,
-        DateTime sessionExpiresAt)
+        DateTime sessionExpiresAt,
+        Guid sessionId)
     {
-        var accessToken = tokenService.Create(user, roles);
+        var accessToken = tokenService.Create(user, roles, sessionId);
         return new AuthSessionResult(
             accessToken.Token,
             accessToken.ExpiresAt,
