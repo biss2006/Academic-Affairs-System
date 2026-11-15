@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -40,6 +41,21 @@ public sealed class AuthControllerTests
             CancellationToken.None);
 
         Assert.Equal(1, await db.Colleges.CountAsync());
+    }
+
+    [Fact]
+    public void StudentActivationTicket_RejectsTamperingAndExpiredTickets()
+    {
+        var provider = new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider();
+        var tickets = new StudentActivationTicketService(provider);
+        var studentId = Guid.NewGuid();
+        var valid = tickets.Create(studentId, 42);
+        Assert.True(tickets.Matches(valid, studentId, 42));
+        Assert.False(tickets.Matches(valid, studentId, 43));
+        Assert.False(tickets.Matches(valid + "x", studentId, 42));
+        var protector = provider.CreateProtector("Jiaowu.Auth.StudentActivation.v1").ToTimeLimitedDataProtector();
+        var expired = protector.Protect($"{studentId:D}|42|nonce", DateTimeOffset.UtcNow.AddMinutes(-1));
+        Assert.False(tickets.Matches(expired, studentId, 42));
     }
 
     [Fact]
@@ -108,13 +124,28 @@ public sealed class AuthControllerTests
         var userManager = scope.ServiceProvider
             .GetRequiredService<UserManager<ApplicationUser>>();
         Assert.True(db.Database.CreateExecutionStrategy().RetriesOnFailure);
+        var activationTickets = new StudentActivationTicketService(new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider());
         var controller = new AuthController(
             db,
             userManager,
             new StubAuthSessionService(),
             new TwoFactorLoginTicketService(new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider()),
+            activationTickets,
             scope.ServiceProvider.GetRequiredService<ICaptchaKitService>(),
             NoOpAppCache.Instance);
+        var foreignIssuer = new StudentActivationTicketsController(db,
+            new TestScope(new CurrentUserScope(Guid.NewGuid(), null, Guid.NewGuid(), DataScope.College, new HashSet<string> { SystemRoles.CollegeAdmin })),
+            activationTickets);
+        Assert.IsType<NotFoundResult>(await foreignIssuer.Create(student.Id, CancellationToken.None));
+        var issuer = new StudentActivationTicketsController(db,
+            new TestScope(new CurrentUserScope(Guid.NewGuid(), null, college.Id, DataScope.College, new HashSet<string> { SystemRoles.CollegeAdmin })),
+            activationTickets)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext() }
+        };
+        var issued = Assert.IsType<OkObjectResult>(await issuer.Create(student.Id, CancellationToken.None));
+        var ticket = Assert.IsType<string>(issued.Value!.GetType().GetProperty("Ticket")!.GetValue(issued.Value));
+        Assert.Equal("no-store", issuer.Response.Headers.CacheControl.ToString());
         var request = new StudentActivationRequest(
             student.Name,
             student.StudentNumber,
@@ -122,7 +153,12 @@ public sealed class AuthControllerTests
             major.Id,
             administrativeClass.Grade,
             administrativeClass.Id,
-            "Student@123");
+            "Student@123",
+            ticket);
+
+        var invalid = await controller.ActivateStudent(request with { ActivationTicket = activationTickets.Create(Guid.NewGuid(), student.UpdatedAt.Ticks) }, CancellationToken.None);
+        Assert.IsType<ObjectResult>(invalid);
+        Assert.Null(await userManager.FindByNameAsync(student.StudentNumber));
 
         var result = await controller.ActivateStudent(request, CancellationToken.None);
 
@@ -134,7 +170,12 @@ public sealed class AuthControllerTests
         Assert.True(await userManager.IsInRoleAsync(user, SystemRoles.Student));
         await db.Entry(student).ReloadAsync();
         Assert.Equal(user.Id, student.UserId);
+        var replay = await controller.ActivateStudent(request, CancellationToken.None);
+        Assert.Equal(400, Assert.IsType<ObjectResult>(replay).StatusCode);
+        Assert.IsType<ConflictObjectResult>(await issuer.Create(student.Id, CancellationToken.None));
     }
+
+    private sealed record TestScope(CurrentUserScope Current) : ICurrentUserDataScope;
 
     private sealed class RetryingExecutionStrategyFactory(
         ExecutionStrategyDependencies dependencies) : IExecutionStrategyFactory

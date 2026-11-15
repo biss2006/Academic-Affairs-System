@@ -21,6 +21,7 @@ public sealed class AuthController(
     UserManager<ApplicationUser> userManager,
     IAuthSessionService authSessionService,
     ITwoFactorLoginTicketService twoFactorTickets,
+    StudentActivationTicketService activationTickets,
     ICaptchaKitService captcha,
     IAppCache cache) : ControllerBase
 {
@@ -84,7 +85,7 @@ public sealed class AuthController(
                 .Include(x => x.AdministrativeClass)
                 .ThenInclude(x => x!.Major)
                 .FirstOrDefaultAsync(x =>
-                        x.Status == StudentStatus.Active &&
+                        x.Status == StudentStatus.Active && !x.IsArchived &&
                         x.Name == name &&
                         x.StudentNumber == studentNumber &&
                         x.EnrollmentYear == request.Grade &&
@@ -97,6 +98,8 @@ public sealed class AuthController(
                 return ActivationProblem(
                     "填写的信息与在籍学生档案不完全一致，请核对后重试。",
                     StatusCodes.Status400BadRequest);
+            if (!activationTickets.Matches(request.ActivationTicket, student.Id, student.UpdatedAt.Ticks))
+                return ActivationProblem("激活凭据无效或已过期，请联系管理员。", StatusCodes.Status400BadRequest);
             if (student.UserId.HasValue)
                 return ActivationProblem(
                     "该学号已经激活，请直接登录；如忘记密码请联系管理员重置。",
@@ -382,7 +385,8 @@ public sealed record StudentActivationRequest(
     Guid MajorId,
     [Range(2000, 2200)] int Grade,
     Guid AdministrativeClassId,
-    [Required, MinLength(8), MaxLength(100)] string Password);
+    [Required, MinLength(8), MaxLength(100)] string Password,
+    [Required, MaxLength(1024)] string ActivationTicket);
 
 public sealed record LoginResponse(
     string Token,

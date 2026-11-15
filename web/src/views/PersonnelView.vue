@@ -2,7 +2,7 @@
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import ArchiveDialog from '../components/ArchiveDialog.vue'
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, h, onMounted, reactive, ref, watch } from 'vue'
 import { Calendar, Document, Download, Key, Plus, Refresh, Search, Upload } from '@element-plus/icons-vue'
 import { useRoute, useRouter } from 'vue-router'
 import http, { apiErrorMessage } from '../api/http'
@@ -375,6 +375,20 @@ async function remove(row: any) {
   }
 }
 
+async function issueStudentTicket(row: any) {
+  try {
+    const { data } = await http.post(`/student-activation-tickets/${row.id}`)
+    await ElMessageBox.alert(h('div', [
+      h('p', t('auth.activation.ticketDelivery')),
+      h('textarea', { value: data.ticket, readonly: true, rows: 5, style: 'width:100%;resize:vertical;overflow-wrap:anywhere' }),
+    ]), t('auth.activation.ticket'), {
+      confirmButtonText: t('auth.activation.ticketAcknowledged'),
+    })
+  } catch (error) {
+    if (error !== 'confirm' && error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
+  }
+}
+
 function openActivation(row: any) {
   activatingTeacher.value = row
   activationForm.password = ''
@@ -577,6 +591,10 @@ watch(active, async () => {
           fixed="right"
         >
           <template #default="{ row }">
+            <el-button v-if="active === 'students' && !row.userId" link type="success" :icon="Key"
+              :disabled="row.status !== 'Active' || row.isArchived" @click="issueStudentTicket(row)">
+              {{ t('auth.activation.issueTicket') }}
+            </el-button>
             <el-button
               v-if="active === 'teachers' && !row.userId"
               link

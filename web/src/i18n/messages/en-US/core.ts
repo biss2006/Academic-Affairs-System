@@ -1151,10 +1151,14 @@ export default {
       unknown: "Single sign-on failed. Please try again.",
     },
     activation: {
+      ticket: "Activation credential",
+      issueTicket: "Issue activation credential",
+      ticketDelivery: "Deliver this credential through a trusted channel. It expires after 24 hours or when the record changes or the account is activated. Issuing another credential does not revoke previous ones.",
+      ticketAcknowledged: "Noted",
       timetable: "Class timetable",
       title: "Activate student account",
       intro:
-        "Enter the information exactly as it appears in your student record. Your student number will become your sign-in account after verification.",
+        "Enter your student record details and the activation credential provided by an administrator.",
       notice:
         "Each student number can be activated once. Contact an academic administrator if the account is already active or you forgot the password.",
       name: "Name",

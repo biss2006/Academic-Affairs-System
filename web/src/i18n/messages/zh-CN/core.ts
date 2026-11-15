@@ -1064,9 +1064,13 @@ export default {
       unknown: "统一身份认证失败，请重新尝试。",
     },
     activation: {
+      ticket: "激活凭据",
+      issueTicket: "签发激活凭据",
+      ticketDelivery: "请通过可信渠道将下方凭据交给该学生。凭据 24 小时内有效，档案修改或账号激活后失效；再次签发不会撤销之前的凭据。",
+      ticketAcknowledged: "已记录",
       timetable: "班级课表查询",
       title: "学生账号自助激活",
-      intro: "请按学籍档案如实填写。全部信息匹配后，学号将成为登录账号。",
+      intro: "请按学籍档案填写信息，并输入管理员提供的激活凭据。",
       notice:
         "每个学号只能激活一次。已激活或忘记密码的账号，请联系教务管理员处理。",
       name: "姓名",

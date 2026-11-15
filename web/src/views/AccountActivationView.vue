@@ -22,6 +22,7 @@ const form = reactive({
   administrativeClassId: '',
   password: '',
   confirmPassword: '',
+  activationTicket: '',
 })
 
 const availableMajors = computed(() =>
@@ -59,7 +60,8 @@ function validate() {
     !form.collegeId ||
     !form.majorId ||
     !form.grade ||
-    !form.administrativeClassId
+    !form.administrativeClassId ||
+    !form.activationTicket.trim()
   ) {
     ElMessage.warning(t('auth.activation.incomplete'))
     return false
@@ -93,6 +95,7 @@ async function activate() {
       grade: form.grade,
       administrativeClassId: form.administrativeClassId,
       password: form.password,
+      activationTicket: form.activationTicket.trim(),
     })
     ElMessage.success(t('auth.activation.success'))
     await router.replace({
@@ -211,6 +214,9 @@ onMounted(async () => {
             </el-select>
           </el-form-item>
         </div>
+        <el-form-item :label="t('auth.activation.ticket')" required>
+          <el-input v-model="form.activationTicket" type="password" show-password autocomplete="off" />
+        </el-form-item>
         <div class="activation-grid">
           <el-form-item :label="t('auth.activation.password')" required>
             <el-input
