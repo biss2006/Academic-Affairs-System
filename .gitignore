@@ -21,3 +21,4 @@ src/Jiaowu.Api/wwwroot/
 certs/
 publish/
 tools/Jiaowu.LicenseTool/
+/license-keys/
