@@ -1357,7 +1357,11 @@ public sealed class GradesController(
                     failingScoreFormat.Font.FontColor =
                         ClosedXML.Excel.XLColor.FromHtml("#B42318");
                 }
-            });
+            }, validateTemplate: true,
+            evaluationOptions: sheet.EvaluationMethod == GradeEvaluationMethod.PassFail
+                ? ["合格", "不合格"]
+                : sheet.EvaluationMethod == GradeEvaluationMethod.LetterGrade
+                    ? ["A", "B", "C", "D", "E"] : null);
         var taskName = sheet.TeachingTask!.Name;
         return File(bytes, ExcelWorkbookHelper.ContentType,
             DownloadFileName.Template("成绩", ".xlsx", taskName));

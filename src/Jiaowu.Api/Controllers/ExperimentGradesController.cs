@@ -853,7 +853,7 @@ public sealed class ExperimentGradesController(
                     format.Fill.BackgroundColor = ClosedXML.Excel.XLColor.FromHtml("#FDECEC");
                     format.Font.FontColor = ClosedXML.Excel.XLColor.FromHtml("#B42318");
                 }
-            });
+            }, validateTemplate: true);
         var project = sheet.ExperimentProject!;
         var task = project.TeachingTask!;
         var course = await db.Courses.AsNoTracking()

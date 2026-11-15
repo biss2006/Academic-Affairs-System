@@ -38,7 +38,7 @@ public sealed class UsersExcelController(
                 "新账号必须填写不少于 8 位的初始密码；更新账号时密码留空表示不修改。",
                 "教师或学生角色必须填写已存在且未关联其他账号的工号/学号。",
                 "状态填写“启用”或“停用”；整批校验失败时不会写入。"
-            ]);
+            ], validateTemplate: true);
         return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Template("用户与权限", ".xlsx"));
     }
 

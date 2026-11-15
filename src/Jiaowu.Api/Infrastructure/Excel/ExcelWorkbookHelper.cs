@@ -12,7 +12,10 @@ public static class ExcelWorkbookHelper
         IReadOnlyList<string> headers,
         IEnumerable<IReadOnlyList<object?>> rows,
         IReadOnlyList<string>? instructions = null,
-        Action<IXLWorksheet, int>? configureRow = null)
+        Action<IXLWorksheet, int>? configureRow = null,
+        bool validateTemplate = false,
+        IReadOnlyList<string>? evaluationOptions = null,
+        decimal? maximumScore = null)
     {
         using var workbook = new XLWorkbook();
         var sheet = workbook.Worksheets.Add(sheetName);
@@ -58,6 +61,9 @@ public static class ExcelWorkbookHelper
             guide.Column(1).Width = 92;
             guide.Style.Alignment.WrapText = true;
         }
+
+        if (validateTemplate)
+            ExcelTemplateValidation.Apply(sheetName, sheet, headers, evaluationOptions, maximumScore);
 
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);

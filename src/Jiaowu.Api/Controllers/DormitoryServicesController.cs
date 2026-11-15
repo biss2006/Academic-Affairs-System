@@ -227,7 +227,7 @@ public sealed class DormitoryServicesController(
             "入住学生学号和入住日期可留空；填写学号时会新增入住或将该学生调至目标床位。",
             "导入采用合并更新：文件中已有编码会更新，不存在则新增；未出现在文件中的楼栋、房间、床位和入住记录不会删除。",
             "整批数据先校验，任一行有误时均不会写入；单次最多 2000 行。"
-        ]);
+        ], validateTemplate: true);
         return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Template("宿舍基础数据与入住关系", ".xlsx"));
     }
 

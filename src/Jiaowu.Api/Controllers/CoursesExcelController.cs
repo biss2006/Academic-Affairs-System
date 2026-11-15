@@ -49,7 +49,7 @@ public sealed class CoursesExcelController(
                 "课程编码已存在时更新课程，不存在时新增课程。",
                 "学院管理员只能维护本学院的专业必修、专业选修和实践课程。",
                 "讲授学时与实践学时之和不能超过总学时；整批任一行有误时均不会写入。"
-            ]);
+            ], validateTemplate: true);
         return File(
             bytes,
             ExcelWorkbookHelper.ContentType,

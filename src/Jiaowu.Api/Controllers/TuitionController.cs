@@ -33,7 +33,7 @@ public sealed class TuitionController(AppDbContext db) : ControllerBase
 
     [HttpGet("terms/{termId:guid}/import-template.xlsx"), Authorize(Roles = Managers)]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
-    public IActionResult Template(Guid termId) => File(ExcelWorkbookHelper.Create("学费名单导入", ["学号", "基础学费", "住宿费"], [], ["按学号匹配学生；仅覆盖未缴的基础学费和住宿费。", "已缴项目的差额不会覆盖，将自动记为期末多退少补调整项。"]), ExcelWorkbookHelper.ContentType, DownloadFileName.Template("学费名单", ".xlsx"));
+    public IActionResult Template(Guid termId) => File(ExcelWorkbookHelper.Create("学费名单导入", ["学号", "基础学费", "住宿费"], [], ["按学号匹配学生；仅覆盖未缴的基础学费和住宿费。", "已缴项目的差额不会覆盖，将自动记为期末多退少补调整项。"], validateTemplate: true), ExcelWorkbookHelper.ContentType, DownloadFileName.Template("学费名单", ".xlsx"));
 
     [HttpPost("terms/{termId:guid}/import"), Authorize(Roles = Managers)]
     [TrackExcelImport("tuition", "term", "termId")]

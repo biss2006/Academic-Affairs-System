@@ -644,7 +644,7 @@ public sealed class AttendanceController(
             {
                 r.StudentNumber, r.Name, r.ClassName,
                 statusLabels.GetValueOrDefault(r.Status, "出勤"), r.Notes
-            }).ToList<IReadOnlyList<object?>>());
+            }).ToList<IReadOnlyList<object?>>(), validateTemplate: true);
         return File(bytes, ExcelWorkbookHelper.ContentType,
             DownloadFileName.Export("考勤表", ".xlsx", sheetData.TaskNumber, sheetData.AttendanceDate.ToString("yyyyMMdd")));
     }

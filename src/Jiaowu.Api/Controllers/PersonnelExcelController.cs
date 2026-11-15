@@ -74,7 +74,7 @@ public sealed class PersonnelExcelController(
                 "编号已存在时更新档案，不存在时新增档案。",
                 "日期填写为 yyyy-MM-dd；不适用的可选字段可以留空。",
                 "整批数据会先校验，任一行有误时均不会写入。"
-            ]);
+            ], validateTemplate: true);
         return File(bytes, ExcelWorkbookHelper.ContentType,
             DownloadFileName.Template(RegistryName(kind), ".xlsx"));
     }

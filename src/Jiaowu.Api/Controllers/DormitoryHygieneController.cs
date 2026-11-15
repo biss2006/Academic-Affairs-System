@@ -251,7 +251,7 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
         var batch = await db.DormitoryHygieneBatches.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (batch is null) return NotFound();
         var bytes = ExcelWorkbookHelper.Create("宿舍卫生成绩导入", ImportHeaders, [],
-            ["每项满分 20 分，总分由系统自动计算。", "宿舍楼与房间号必须和宿舍档案完全一致。", "是否违纪填写“是”或“否”，留空按“否”处理。"]);
+            ["每项满分 20 分，总分由系统自动计算。", "宿舍楼与房间号必须和宿舍档案完全一致。", "是否违纪填写“是”或“否”，留空按“否”处理。"], validateTemplate: true);
         return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Template("宿舍卫生成绩", ".xlsx", batch.Name));
     }
 

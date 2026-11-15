@@ -47,7 +47,7 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
                 "关联字段填写对应数据的编码，请先导入上级基础数据。",
                 "状态填写“启用”或“停用”；是/否字段填写“是”或“否”。",
                 "整批数据会先校验，任一行有误时均不会写入。"
-            ]);
+            ], validateTemplate: true);
         return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Template(KindName(kind), ".xlsx"));
     }
 

@@ -211,7 +211,7 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
         var batch = await db.OtherExamBatches.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (batch is null) return NotFound();
         var headers = HeadersFor(batch);
-        var bytes = ExcelWorkbookHelper.Create("其他考试成绩导入", headers, [], ["第一行为表头，请勿修改；每行填写一名学生。", "学号用于自动匹配姓名、学院和班级，参加次数由系统自动计算。"]);
+        var bytes = ExcelWorkbookHelper.Create("其他考试成绩导入", headers, [], ["第一行为表头，请勿修改；每行填写一名学生。", "学号用于自动匹配姓名、学院和班级，参加次数由系统自动计算。"], validateTemplate: true, maximumScore: batch.MaxScore);
         return File(bytes, ExcelWorkbookHelper.ContentType,
             DownloadFileName.Template("其他考试成绩", ".xlsx", batch.ExamCode ?? batch.Name));
     }

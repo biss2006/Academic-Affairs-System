@@ -321,7 +321,7 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
             "正常记录必须填写全部测试数值；男生力量项目为引体向上、耐力项目为 1000 米，女生分别为 1 分钟仰卧起坐和 800 米。",
             "耐力跑统一填写总秒数，例如 3 分 42 秒填写 222。年级留空时按学年与入学年份自动计算。",
             $"本批次按照《{batch.StandardVersion}》自动计分。"
-        ]);
+        ], validateTemplate: true);
         return File(bytes, ExcelWorkbookHelper.ContentType,
             DownloadFileName.Template("体测数据", ".xlsx", batch.AcademicYear));
     }

@@ -1,0 +1,109 @@
+using ClosedXML.Excel;
+
+namespace Jiaowu.Api.Infrastructure.Excel;
+
+/// <summary>Input guidance for the system's import templates. Server validation remains authoritative.</summary>
+internal static class ExcelTemplateValidation
+{
+    private const int LastRow = 2001;
+
+    public static void Apply(string name, IXLWorksheet sheet, IReadOnlyList<string> headers,
+        IReadOnlyList<string>? evaluationOptions, decimal? maximumScore)
+    {
+        // Only explicitly listed import sheets are configured; exports retain their existing behavior.
+        if (name is not ("数据导入" or "档案导入" or "课程库导入" or "账号导入" or
+            "宿舍基础数据" or "宿舍卫生成绩导入" or "体测数据" or "其他考试成绩导入" or
+            "余额批量调整" or "学费名单导入" or "成绩导入" or "实验成绩导入" or "考勤表")) return;
+
+        void Each(string header, Action<int> apply)
+        {
+            for (var i = 0; i < headers.Count; i++)
+                if (headers[i] == header) apply(i + 1);
+        }
+        IXLRange Range(int column) => sheet.Range(2, column, LastRow, column);
+        void Text(string header) => Each(header, c => Range(c).Style.NumberFormat.Format = "@");
+        void List(string header, string values) => Each(header, c => ListColumn(c, values));
+        void ListColumn(int c, string values)
+        {
+            var v = Range(c).CreateDataValidation();
+            v.List($"\"{values}\"");
+            Setup(v, "请从下拉选项中选择。");
+        }
+        void Number(string header, double min, double max, bool integer = false) =>
+            Each(header, c => NumberColumn(c, min, max, integer));
+        void NumberColumn(int c, double min, double max, bool integer = false)
+        {
+            var v = Range(c).CreateDataValidation();
+            if (integer) v.WholeNumber.Between((int)min, (int)max);
+            else v.Decimal.Between(min, max);
+            Setup(v, integer ? "请输入允许范围内的整数。" : "请输入允许范围内的数字。");
+        }
+        void Date(string header) => Each(header, c =>
+        {
+            var range = Range(c);
+            range.Style.DateFormat.Format = "yyyy-mm-dd";
+            var v = range.CreateDataValidation();
+            v.Date.Between(new DateTime(1900, 1, 1), new DateTime(9999, 12, 31));
+            Setup(v, "请输入有效日期，例如 2026-09-01。");
+        });
+
+        foreach (var header in headers.Where(h => h.Contains("编码") || h.Contains("学号") ||
+                     h.Contains("工号") || h.Contains("电话") || h == "证件号码" ||
+                     h is "房间号" or "床位号" or "登录账号")) Text(header);
+
+        switch (name)
+        {
+            case "数据导入":
+                List("状态", "启用,停用"); List("当前学期", "是,否"); List("学期季", "秋季,春季,夏季");
+                Number("学制", 1, 8, true); Number("年级", 2000, 2200, true);
+                Number("容量", 1, 1000, true); Number("排序", 0, int.MaxValue, true);
+                Date("开始日期"); Date("结束日期"); break;
+            case "档案导入":
+                List("性别", "男,女,未设置"); List("任职状态", "在职,离岗,退休,离职");
+                List("教师类别", "校内,外聘"); List("学籍状态", "在籍,休学,保留学籍,毕业,退学");
+                Number("入学年级", 2000, 2200, true);
+                Date("入职日期"); Date("入学日期"); Date("出生日期"); break;
+            case "课程库导入":
+                List("课程性质", "通识必修,专业必修,专业选修,通识选修,实践课程");
+                List("考核方式", "考试,考查"); List("成绩评价方式", "百分制,合格/不合格,ABCDE等级制");
+                List("启用状态", "是,否"); Number("学分", 0.1, 99);
+                Number("总学时", 1, 1000, true); Number("讲授学时", 0, 1000, true);
+                Number("实践学时", 0, 1000, true); Number("排序", 0, int.MaxValue, true); break;
+            case "账号导入": List("状态", "启用,停用"); break;
+            case "考勤表": List("考勤状态", "出勤,缺勤,迟到,请假,免修"); break;
+            case "宿舍基础数据":
+                List("楼栋住宿性别", "不限,男生,女生"); List("房间住宿性别", "不限,男生,女生");
+                List("楼栋状态", "启用,停用"); List("房间状态", "启用,停用"); List("床位状态", "启用,停用");
+                Number("楼层数", 1, 100, true); Number("所在楼层", 1, 100, true); Date("入住日期"); break;
+            case "宿舍卫生成绩导入":
+                foreach (var h in new[] { "地面卫生", "床铺整洁", "物品摆放", "设施卫生", "安全规范" }) Number(h, 0, 20);
+                List("是否违纪", "是,否"); break;
+            case "体测数据":
+                List("状态", "正常,缺测,缓测,免测"); Number("年级", int.MinValue, int.MaxValue, true);
+                foreach (var h in headers.Skip(3).Take(8)) Number(h, -1e100, 1e100); break;
+            case "其他考试成绩导入":
+                Number("成绩", 0, (double)(maximumScore ?? 1000000000m)); List("是否合格", "合格,不合格"); break;
+            case "余额批量调整": Number("调整金额", -1e100, 1e100); break;
+            case "学费名单导入": Number("基础学费", 0, 1e100); Number("住宿费", 0, 1e100); break;
+            case "成绩导入":
+                for (var c = 4; c <= headers.Count - 4; c++) NumberColumn(c, 0, 100);
+                List("考试状态", "正常,缺考,缓考,免修,取消考试资格");
+                if (evaluationOptions is { Count: > 0 }) List("最终评价", string.Join(",", evaluationOptions));
+                break;
+            case "实验成绩导入":
+                List("参与状态", "待登记,已完成,缺席,请假,补做,免做");
+                for (var c = 5; c <= headers.Count - 4; c++) NumberColumn(c, 0, 100);
+                List("安全违规", "是,否"); Number("实验次数", 1, 20, true); break;
+        }
+    }
+
+    private static void Setup(IXLDataValidation validation, string message)
+    {
+        validation.IgnoreBlanks = true;
+        validation.ShowErrorMessage = true;
+        validation.ErrorStyle = XLErrorStyle.Stop;
+        validation.ErrorTitle = "填写内容不符合要求";
+        validation.ErrorMessage = message;
+    }
+}
+
