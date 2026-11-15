@@ -505,6 +505,12 @@ const router = createRouter({
           meta: { permission: 'system.operations.view' },
         },
         {
+          path: 'licenses',
+          name: 'licenses',
+          component: () => import('../views/LicensesView.vue'),
+          meta: { roles: ['SuperAdmin'] },
+        },
+        {
           path: 'data-quality',
           name: 'data-quality',
           component: () => import('../views/DataQualityView.vue'),

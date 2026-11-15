@@ -2,6 +2,8 @@
   <Folder Name="/src/">
     <Project Path="src/Jiaowu.Api/Jiaowu.Api.csproj" />
     <Project Path="src/Jiaowu.Plugin.Abstractions/Jiaowu.Plugin.Abstractions.csproj" />
+    <Project Path="src/Jiaowu.Licensing/Jiaowu.Licensing.csproj" />
+    <Project Path="src/Jiaowu.LicenseApi/Jiaowu.LicenseApi.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Jiaowu.Api.Tests/Jiaowu.Api.Tests.csproj" />

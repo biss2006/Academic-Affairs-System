@@ -20,3 +20,4 @@ src/Jiaowu.Api/wwwroot/
 !.env.docker.example
 certs/
 publish/
+tools/Jiaowu.LicenseTool/
