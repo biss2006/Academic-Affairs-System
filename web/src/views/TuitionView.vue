@@ -147,7 +147,23 @@ onMounted(load)
 
     <el-card>
       <div v-if="!isStudent" class="bill-filter"><el-input v-model="keyword" clearable :placeholder="t('tuition.searchPlaceholder')" @keyup.enter="page = 1; load()" /><el-button @click="page = 1; load()">{{ t('tuition.search') }}</el-button></div>
-      <el-table :data="rows" :empty-text="t('tuition.empty')">
+      <div class="mobile-list">
+        <el-empty v-if="!rows.length" :description="t('tuition.empty')" />
+        <article v-for="row in rows" :key="row.id" class="mobile-record">
+          <h3>{{ isStudent ? row.termName : `${row.studentName} · ${row.studentNumber}` }}</h3>
+          <div v-for="entry in [
+            { key: 'BaseTuition', label: t('tuition.baseTuition'), total: row.baseTuition, paid: row.basePaid, action: t('tuition.payBase') },
+            { key: 'CreditFee', label: t('tuition.creditFee'), total: row.creditFee, paid: row.creditPaid, action: t('tuition.payCredits') },
+            { key: 'AccommodationFee', label: t('tuition.accommodationFee'), total: row.accommodationFee, paid: row.accommodationPaid, action: t('tuition.payAccommodation') },
+            { key: 'ReconciliationAdjustment', label: t('tuition.adjustment'), total: row.reconciliationAdjustment, paid: row.adjustmentPaid, action: t('tuition.payAdjustment') },
+          ]" :key="entry.key" class="mobile-fee">
+            <div><strong>{{ entry.label }}</strong><span>{{ money(entry.total) }}</span><small>{{ t('tuition.remaining', { amount: money(remaining(entry.total, entry.paid)) }) }}</small><small v-if="entry.key === 'CreditFee' && entry.paid > entry.total">{{ t('tuition.overpaid', { amount: money(entry.paid - entry.total) }) }}</small></div>
+            <el-button v-if="remaining(entry.total, entry.paid) > 0 && (!isStudent || row.isPayable)" size="small" type="primary" plain @click="isStudent ? pay(row, entry.key) : charge(row, entry.key, remaining(entry.total, entry.paid))">{{ isStudent ? entry.action : t('feeCatalog.charge') }}</el-button>
+          </div>
+          <el-button v-if="!isStudent" class="mobile-reconcile" type="warning" plain @click="reconcile(row)">{{ t('tuition.reconcile') }}</el-button>
+        </article>
+      </div>
+      <el-table class="desktop-table" :data="rows" :empty-text="t('tuition.empty')">
         <el-table-column v-if="!isStudent" prop="studentNumber" :label="t('tuition.studentNumber')" width="140" />
         <el-table-column v-if="!isStudent" prop="studentName" :label="t('tuition.student')" width="120" />
         <el-table-column v-if="isStudent" prop="termName" :label="t('tuition.term')" min-width="160" />
@@ -180,7 +196,15 @@ onMounted(load)
     </el-card>
     <el-card v-if="isStudent" class="history">
       <template #header>{{ t('feeCatalog.tuitionHistory') }}</template>
-      <el-table :data="payments">
+      <div class="mobile-list">
+        <el-empty v-if="!payments.length" />
+        <article v-for="payment in payments" :key="payment.id" class="mobile-record mobile-history">
+          <strong>{{ payment.termName }} · {{ t(`feeCatalog.items.${payment.item}`) }}</strong>
+          <span>{{ money(payment.amount) }} · {{ t(`feeCatalog.methods.${payment.method}`) }}</span>
+          <small>{{ new Date(payment.confirmedAt).toLocaleString(locale) }}</small>
+        </article>
+      </div>
+      <el-table class="desktop-table" :data="payments">
         <el-table-column prop="termName" :label="t('tuition.term')" />
         <el-table-column :label="t('feeCatalog.name')"><template #default="{ row }">{{ t(`feeCatalog.items.${(row as Payment).item}`) }}</template></el-table-column>
         <el-table-column :label="t('feeCatalog.amount')"><template #default="{ row }">{{ money((row as Payment).amount) }}</template></el-table-column>
@@ -195,5 +219,8 @@ onMounted(load)
 </template>
 
 <style scoped>
-.tuition{display:grid;gap:18px}.workbench,.history{margin-bottom:18px}.history{margin-top:18px}.tuition header p{margin:0;color:#17867c;font-size:12px;font-weight:800;letter-spacing:.16em}.tuition h2{margin:6px 0;color:#183b56}.tuition header span,small{color:#738596}.toolbar,.bill-filter{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.toolbar .el-select,.bill-filter .el-input{width:260px}small{display:block;margin-top:4px}.el-pagination{justify-content:flex-end;margin-top:16px}@media(max-width:720px){.toolbar>*,.bill-filter>*{width:100%!important}}
+.tuition{display:grid;gap:18px;min-width:0}.tuition :deep(.el-tabs),.tuition :deep(.el-tab-pane){min-width:0}.workbench,.history{margin-bottom:18px}.history{margin-top:18px}.tuition header p{margin:0;color:#17867c;font-size:12px;font-weight:800;letter-spacing:.16em}.tuition h2{margin:6px 0;color:#183b56}.tuition header span,small{color:#738596}.toolbar,.bill-filter{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.toolbar .el-select,.bill-filter .el-input{width:260px}small{display:block;margin-top:4px}.el-pagination{justify-content:flex-end;margin-top:16px}.mobile-list{display:none}
+@media(max-width:720px){
+  .toolbar>*:not([hidden]),.bill-filter>*{width:100%!important;margin-left:0}.desktop-table{display:none}.mobile-list{display:grid;gap:12px}.mobile-record{min-width:0;border:1px solid var(--el-border-color-light);border-radius:10px;padding:14px}.mobile-record h3{margin:0 0 8px;font-size:16px;overflow-wrap:anywhere}.mobile-fee{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--el-border-color-lighter)}.mobile-fee>div{min-width:0}.mobile-fee strong{display:block}.mobile-fee span{display:block;margin-top:4px}.mobile-fee .el-button{flex-shrink:0}.mobile-reconcile{width:100%;margin-top:8px}.mobile-history strong,.mobile-history span{display:block;overflow-wrap:anywhere}.mobile-history span{margin-top:6px}.el-pagination{justify-content:center}
+}
 </style>

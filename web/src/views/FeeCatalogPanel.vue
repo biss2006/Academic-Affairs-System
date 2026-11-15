@@ -70,7 +70,22 @@ onMounted(load)
   <div class="fee-catalog">
     <el-card>
       <template #header><div class="card-heading"><strong>{{ t('feeCatalog.title') }}</strong><el-button v-if="!student" type="primary" @click="edit()">{{ t('feeCatalog.create') }}</el-button></div></template>
-      <el-table :data="items">
+      <div class="mobile-list">
+        <el-empty v-if="!items.length" />
+        <article v-for="item in items" :key="item.id" class="mobile-record">
+          <div class="mobile-heading"><strong>{{ item.name }}</strong><el-tag v-if="!student" :type="item.isEnabled ? 'success' : 'info'">{{ item.isEnabled ? t('feeCatalog.enabled') : t('feeCatalog.disabled') }}</el-tag></div>
+          <p v-if="item.description">{{ item.description }}</p>
+          <p><span>{{ t('feeCatalog.presets') }}：</span>{{ item.presetAmounts.map(money).join(' / ') || '—' }}</p>
+          <p v-if="!student"><span>{{ t('feeCatalog.custom') }}：</span>{{ item.allowCustomAmount ? t('feeCatalog.yes') : t('feeCatalog.no') }}</p>
+          <div v-if="student" class="mobile-payment">
+            <el-select v-if="item.presetAmounts.length" v-model="selections[item.id]" :placeholder="t('feeCatalog.selectAmount')"><el-option v-for="amount in item.presetAmounts" :key="amount" :label="money(amount)" :value="amount" /></el-select>
+            <el-input-number v-if="item.allowCustomAmount" v-model="selections[item.id]" :min="0.01" :max="99999999.99" :precision="2" :controls="false" :placeholder="t('feeCatalog.selectAmount')" />
+            <el-button type="primary" :loading="paying" @click="pay(item)">{{ t('feeCatalog.pay') }}</el-button>
+          </div>
+          <el-button v-else class="mobile-edit" type="primary" plain @click="edit(item)">{{ t('feeCatalog.edit') }}</el-button>
+        </article>
+      </div>
+      <el-table class="desktop-table" :data="items">
         <el-table-column prop="name" :label="t('feeCatalog.name')" min-width="150" />
         <el-table-column prop="description" :label="t('feeCatalog.description')" min-width="180" />
         <el-table-column :label="t('feeCatalog.presets')" min-width="170"><template #default="{ row }">{{ (row as FeeItem).presetAmounts.map(money).join(' / ') || '—' }}</template></el-table-column>
@@ -88,7 +103,15 @@ onMounted(load)
     </el-card>
     <el-card>
       <template #header>{{ t('feeCatalog.history') }}</template>
-      <el-table :data="payments">
+      <div class="mobile-list">
+        <el-empty v-if="!payments.length" />
+        <article v-for="payment in payments" :key="payment.id" class="mobile-record">
+          <div class="mobile-heading"><strong>{{ payment.itemName }}</strong><strong>{{ money(payment.amount) }}</strong></div>
+          <p v-if="!student">{{ payment.studentName }} · {{ payment.studentNumber }}</p>
+          <p>{{ new Date(payment.createdAt).toLocaleString(locale) }}</p>
+        </article>
+      </div>
+      <el-table class="desktop-table" :data="payments">
         <el-table-column v-if="!student" prop="studentNumber" :label="t('tuition.studentNumber')" />
         <el-table-column v-if="!student" prop="studentName" :label="t('tuition.student')" />
         <el-table-column prop="itemName" :label="t('feeCatalog.name')" />
@@ -108,4 +131,9 @@ onMounted(load)
     </el-dialog>
   </div>
 </template>
-<style scoped>.fee-catalog{display:grid;gap:18px}.card-heading{display:flex;align-items:center;justify-content:space-between}</style>
+<style scoped>
+.fee-catalog{display:grid;gap:18px;min-width:0}.card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.mobile-list{display:none}
+@media(max-width:720px){
+  .desktop-table{display:none}.mobile-list{display:grid;gap:12px}.mobile-record{min-width:0;padding:14px;border:1px solid var(--el-border-color-light);border-radius:10px}.mobile-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.mobile-heading strong{min-width:0;overflow-wrap:anywhere}.mobile-record p{margin:8px 0 0;color:var(--el-text-color-regular);overflow-wrap:anywhere}.mobile-record p span{color:var(--el-text-color-secondary)}.mobile-payment{display:grid;gap:8px;margin-top:14px}.mobile-payment :deep(.el-select),.mobile-payment :deep(.el-input-number),.mobile-payment .el-button,.mobile-edit{width:100%}.mobile-edit{margin-top:14px}
+}
+</style>
