@@ -215,7 +215,7 @@ onMounted(async () => {
   <div class="page-stack warn-page">
     <section class="page-intro">
       <div><span class="section-kicker">ACADEMIC WARNING</span><h2>{{ isStudent ? t('warningsPage.studentTitle') : t('warningsPage.managerTitle') }}</h2><p>{{ isWarningManager ? t('warningsPage.managerDescription') : isCounselor ? t('warningsPage.counselorDescription') : t('warningsPage.studentDescription') }}</p></div>
-      <div style="display:flex;gap:8px;align-items:center">
+      <div class="warn-intro-actions" style="display:flex;gap:8px;align-items:center">
         <el-select v-model="termId" clearable @change="load(true)" style="width:240px"><el-option v-for="t in terms" :key="t.id" :label="academicTermLabel(t)" :value="t.id" :class="academicTermOptionClass(t)" /></el-select>
         <el-button :icon="Refresh" @click="() => load()">{{ t('businessLabels.refresh') }}</el-button>
       </div>
@@ -223,7 +223,7 @@ onMounted(async () => {
 
     <!-- Admin: Rule config -->
     <section v-if="isWarningManager && termId" class="warn-rules">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <div class="warn-rule-heading" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
         <h3 style="margin:0">{{ t('warningsPage.rulesTitle') }}</h3>
         <div>
           <el-button type="primary" @click="saveRules">{{ t('warningsPage.saveRules') }}</el-button>
@@ -273,7 +273,7 @@ onMounted(async () => {
 
     <!-- Records -->
     <section v-if="isWarningManager || isCounselor" v-loading="loading" class="warn-records">
-      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+      <div class="warn-record-filters" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
         <h3 style="margin:0">{{ t('warningsPage.recordsTitle') }}</h3>
         <el-select v-model="filterType" clearable :placeholder="t('businessLabels.allTypes')" @change="load(true)" style="width:140px"><el-option v-for="(v,k) in typeLabels" :key="k" :label="v" :value="Number(k)" /></el-select>
         <el-input v-model="recordKeyword" clearable :placeholder="t('warningsPage.studentSearch')" :prefix-icon="Search" style="width:180px" @keyup.enter="load(true)" @clear="load(true)" />
@@ -358,4 +358,24 @@ onMounted(async () => {
 .risk-tasks { background:#fff; border:1px solid #e4e7ed; border-radius:8px; padding:16px 20px; margin-top:20px; }
 .risk-head { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px; }.risk-head h3 { margin:0 0 4px; }.risk-head p { margin:0; font-size:12px; color:var(--muted); }.risk-tasks small { display:block; color:var(--muted); font-size:11px; }.risk-warning { background:#fff7e6; padding:10px 12px; border-radius:4px; }.risk-form { max-width:420px; }
 .my-risk-progress { background:#fff; border:1px solid #e4e7ed; border-radius:8px; padding:16px 20px; }.my-risk-progress h3 { margin:0 0 4px; }.my-risk-progress > div > p { margin:0 0 14px; color:var(--muted); font-size:12px; }.my-risk-case { border-top:1px solid #f0f1f3; padding-top:14px; margin-top:14px; }.my-risk-case:first-of-type { border-top:0; padding-top:0; margin-top:0; }.risk-case-dates { display:flex; flex-wrap:wrap; gap:16px; margin-bottom:12px; font-size:12px; color:var(--muted); }.my-risk-case p { margin:4px 0; white-space:pre-wrap; }.my-risk-case small { color:var(--muted); }
+
+@media (max-width: 600px) {
+  .warn-rules,
+  .warn-records,
+  .risk-tasks,
+  .my-risk-progress { padding: 14px; }
+  .warn-intro-actions,
+  .warn-rule-heading,
+  .risk-head { width: 100%; align-items: stretch; flex-direction: column; }
+  .warn-intro-actions > .el-select { width: 100% !important; }
+  .warn-intro-actions > .el-button,
+  .warn-rule-heading .el-button { min-height: 40px; margin-left: 0; }
+  .warn-rule-heading > div:last-child { display: flex; flex-wrap: wrap; gap: 8px; }
+  .warn-rule-heading > div:last-child .el-button { flex: 1 1 140px; margin-left: 0; }
+  .warn-record-filters > .el-input,
+  .warn-record-filters > .el-select { flex: 1 1 140px; width: auto !important; min-width: 0; }
+  .warn-card { align-items: flex-start; flex-wrap: wrap; padding: 14px; }
+  .warn-body { min-width: 0; flex: 1 1 180px; overflow-wrap: anywhere; }
+  .warn-status { width: 100%; justify-content: flex-end; flex-wrap: wrap; }
+}
 </style>

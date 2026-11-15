@@ -1432,4 +1432,25 @@ onMounted(async () => {
   color: #606266;
   font-size: 13px;
 }
+
+@media (max-width: 600px) {
+  .eval-task-card {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .eval-task-info {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .eval-task-action { width: 100%; }
+  .eval-task-action .el-button { width: 100%; margin-left: 0; }
+  .result-header,
+  .closure-heading { flex-direction: column; gap: 8px; }
+  .result-total { text-align: left; }
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+}
 </style>
