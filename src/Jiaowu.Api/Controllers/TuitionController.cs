@@ -76,7 +76,39 @@ public sealed class TuitionController(AppDbContext db) : ControllerBase
         if (setting is null) return BadRequest(new { message = "请先设定每学分金额。" });
         if (setting.Status is TuitionTermStatus.Closed or TuitionTermStatus.Reconciliation) return Conflict(new { message = "学期已进入结算或关闭，不能重新计算学分费。" });
         if (await db.CourseSelectionRounds.AnyAsync(x => x.AcademicTermId == termId && x.Status != CourseSelectionRoundStatus.Closed, ct)) return Conflict(new { message = "本学期仍有未结束的选课轮次，不能锁定学分费。" });
-        var credits = await db.CourseEnrollments.Where(x => x.CourseSelectionOffering!.CourseSelectionRound!.AcademicTermId == termId && x.Status == CourseEnrollmentStatus.Enrolled).GroupBy(x => x.StudentId).Select(x => new { StudentId = x.Key, Credits = x.Sum(e => e.CourseSelectionOffering!.TeachingTask!.Course!.Credits) }).ToListAsync(ct);
+        // Students take both class-assigned courses and individually selected courses.
+        // A selection-only sum omits most of a student's regular course load.
+        var classCourses = await (
+            from teachingClass in db.TeachingTaskClasses
+            join student in db.Students on teachingClass.AdministrativeClassId equals student.AdministrativeClassId
+            where teachingClass.TeachingTask!.AcademicTermId == termId &&
+                  teachingClass.TeachingTask.Status != TeachingTaskStatus.Draft
+            select new
+            {
+                StudentId = student.Id,
+                CourseId = teachingClass.TeachingTask.CourseId,
+                Credits = teachingClass.TeachingTask.Course!.Credits
+            })
+            .ToListAsync(ct);
+
+        // A course can appear in more than one selection round or teaching task.
+        // Charge its credits once per student, even if multiple rows exist.
+        var enrolledCourses = await db.CourseEnrollments
+            .Where(x => x.CourseSelectionOffering!.CourseSelectionRound!.AcademicTermId == termId && x.Status == CourseEnrollmentStatus.Enrolled)
+            .Select(x => new
+            {
+                x.StudentId,
+                CourseId = x.CourseSelectionOffering!.TeachingTask!.CourseId,
+                Credits = x.CourseSelectionOffering.TeachingTask.Course!.Credits
+            })
+            .ToListAsync(ct);
+
+        var credits = classCourses.Concat(enrolledCourses)
+            .GroupBy(x => new { x.StudentId, x.CourseId })
+            .Select(x => new { x.Key.StudentId, Credits = x.Max(course => course.Credits) })
+            .GroupBy(x => x.StudentId)
+            .Select(x => new { StudentId = x.Key, Credits = x.Sum(course => course.Credits) })
+            .ToList();
         var bills = await db.TuitionBills.Where(x => x.AcademicTermId == termId).ToDictionaryAsync(x => x.StudentId, ct);
         var creditsByStudent = credits.ToDictionary(x => x.StudentId, x => x.Credits);
         foreach (var bill in bills.Values)

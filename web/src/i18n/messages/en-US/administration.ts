@@ -1144,6 +1144,7 @@ export default {
     term: "Term",
     baseTuition: "Base tuition",
     creditFee: "Credit fee",
+    creditCount: "{count} billed credits",
     accommodationFee: "Accommodation fee",
     adjustment: "Final adjustment",
     remaining: "{amount} due",

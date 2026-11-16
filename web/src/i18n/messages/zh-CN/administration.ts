@@ -1076,6 +1076,7 @@ export default {
     term: "学期",
     baseTuition: "基础学费",
     creditFee: "学分费",
+    creditCount: "计费学分 {count}",
     accommodationFee: "住宿费",
     adjustment: "期末调整",
     remaining: "待缴 {amount}",

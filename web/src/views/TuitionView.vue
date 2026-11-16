@@ -10,7 +10,7 @@ import FeeCatalogPanel from './FeeCatalogPanel.vue'
 interface Term { id: string; name: string; status: string; creditPrice: number; isCurrent: boolean }
 interface Bill {
   id: string; studentNumber?: string; studentName?: string; termName?: string
-  baseTuition: number; basePaid: number; creditFee: number; creditPaid: number
+  baseTuition: number; basePaid: number; creditCount: number; creditFee: number; creditPaid: number
   accommodationFee: number; accommodationPaid: number
   reconciliationAdjustment: number; adjustmentPaid: number; isPayable: boolean
 }
@@ -157,7 +157,7 @@ onMounted(load)
             { key: 'AccommodationFee', label: t('tuition.accommodationFee'), total: row.accommodationFee, paid: row.accommodationPaid, action: t('tuition.payAccommodation') },
             { key: 'ReconciliationAdjustment', label: t('tuition.adjustment'), total: row.reconciliationAdjustment, paid: row.adjustmentPaid, action: t('tuition.payAdjustment') },
           ]" :key="entry.key" class="mobile-fee">
-            <div><strong>{{ entry.label }}</strong><span>{{ money(entry.total) }}</span><small>{{ t('tuition.remaining', { amount: money(remaining(entry.total, entry.paid)) }) }}</small><small v-if="entry.key === 'CreditFee' && entry.paid > entry.total">{{ t('tuition.overpaid', { amount: money(entry.paid - entry.total) }) }}</small></div>
+            <div><strong>{{ entry.label }}</strong><span>{{ money(entry.total) }}</span><small v-if="entry.key === 'CreditFee'">{{ t('tuition.creditCount', { count: row.creditCount }) }}</small><small>{{ t('tuition.remaining', { amount: money(remaining(entry.total, entry.paid)) }) }}</small><small v-if="entry.key === 'CreditFee' && entry.paid > entry.total">{{ t('tuition.overpaid', { amount: money(entry.paid - entry.total) }) }}</small></div>
             <el-button v-if="remaining(entry.total, entry.paid) > 0 && (!isStudent || row.isPayable)" size="small" type="primary" plain @click="isStudent ? pay(row, entry.key) : charge(row, entry.key, remaining(entry.total, entry.paid))">{{ isStudent ? entry.action : t('feeCatalog.charge') }}</el-button>
           </div>
           <el-button v-if="!isStudent" class="mobile-reconcile" type="warning" plain @click="reconcile(row)">{{ t('tuition.reconcile') }}</el-button>
@@ -168,7 +168,7 @@ onMounted(load)
         <el-table-column v-if="!isStudent" prop="studentName" :label="t('tuition.student')" width="120" />
         <el-table-column v-if="isStudent" prop="termName" :label="t('tuition.term')" min-width="160" />
         <el-table-column :label="t('tuition.baseTuition')" min-width="155"><template #default="{ row }">{{ money(bill(row).baseTuition) }}<small>{{ t('tuition.remaining', { amount: money(remaining(bill(row).baseTuition, bill(row).basePaid)) }) }}</small></template></el-table-column>
-        <el-table-column :label="t('tuition.creditFee')" min-width="155"><template #default="{ row }">{{ money(bill(row).creditFee) }}<small>{{ t('tuition.remaining', { amount: money(remaining(bill(row).creditFee, bill(row).creditPaid)) }) }}</small><small v-if="bill(row).creditPaid > bill(row).creditFee">{{ t('tuition.overpaid', { amount: money(bill(row).creditPaid - bill(row).creditFee) }) }}</small></template></el-table-column>
+        <el-table-column :label="t('tuition.creditFee')" min-width="155"><template #default="{ row }">{{ money(bill(row).creditFee) }}<small>{{ t('tuition.creditCount', { count: bill(row).creditCount }) }}</small><small>{{ t('tuition.remaining', { amount: money(remaining(bill(row).creditFee, bill(row).creditPaid)) }) }}</small><small v-if="bill(row).creditPaid > bill(row).creditFee">{{ t('tuition.overpaid', { amount: money(bill(row).creditPaid - bill(row).creditFee)) }}</small></template></el-table-column>
         <el-table-column :label="t('tuition.accommodationFee')" min-width="155"><template #default="{ row }">{{ money(bill(row).accommodationFee) }}<small>{{ t('tuition.remaining', { amount: money(remaining(bill(row).accommodationFee, bill(row).accommodationPaid)) }) }}</small></template></el-table-column>
         <el-table-column :label="t('tuition.adjustment')" min-width="155"><template #default="{ row }">{{ money(bill(row).reconciliationAdjustment) }}<small>{{ t('tuition.remaining', { amount: money(remaining(bill(row).reconciliationAdjustment, bill(row).adjustmentPaid)) }) }}</small></template></el-table-column>
         <el-table-column v-if="isStudent" :label="t('tuition.balancePayment')" width="260" fixed="right">
