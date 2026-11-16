@@ -144,6 +144,51 @@ public sealed class TuitionController(AppDbContext db) : ControllerBase
         return Ok(new PagedResult<object>(items.Cast<object>().ToList(), total, page, pageSize));
     }
 
+    [HttpGet("payments"), Authorize(Roles = Managers)]
+    public async Task<ActionResult<CursorPagedResult<object>>> Payments(
+        Guid? termId = null, string? keyword = null, string? cursor = null,
+        int pageSize = 30, CancellationToken ct = default)
+    {
+        pageSize = Math.Clamp(pageSize, 10, 100);
+        if (!CursorToken.TryDecode<TuitionPaymentCursor>(cursor, out var after))
+            return BadRequest("缴费记录游标无效。");
+        var source = db.TuitionPayments.AsNoTracking();
+        if (termId.HasValue) source = source.Where(x => x.TuitionBill!.AcademicTermId == termId.Value);
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var search = keyword.Trim();
+            source = source.Where(x => x.TuitionBill!.Student!.StudentNumber.Contains(search) ||
+                                       x.TuitionBill.Student.Name.Contains(search));
+        }
+        var total = await source.CountAsync(ct);
+        if (after is not null)
+            source = source.Where(x => x.ConfirmedAt < after.ConfirmedAt ||
+                x.ConfirmedAt == after.ConfirmedAt && x.Id.CompareTo(after.Id) < 0);
+        var rows = await source.OrderByDescending(x => x.ConfirmedAt).ThenByDescending(x => x.Id)
+            .Take(pageSize + 1)
+            .Select(x => new
+            {
+                x.Id,
+                StudentNumber = x.TuitionBill!.Student!.StudentNumber,
+                StudentName = x.TuitionBill.Student.Name,
+                TermName = x.TuitionBill.AcademicTerm!.Name,
+                x.Item,
+                x.Amount,
+                x.Method,
+                x.ReferenceNumber,
+                x.ConfirmedAt
+            })
+            .ToListAsync(ct);
+        var hasMore = rows.Count > pageSize;
+        var items = rows.Take(pageSize).ToArray();
+        var last = items.LastOrDefault();
+        return Ok(new CursorPagedResult<object>(items.Cast<object>().ToArray(),
+            hasMore && last is not null ? CursorToken.Encode(new TuitionPaymentCursor(last.ConfirmedAt, last.Id)) : null,
+            hasMore, pageSize, total));
+    }
+
+    private sealed record TuitionPaymentCursor(DateTime ConfirmedAt, Guid Id);
+
     [HttpGet("bills/{billId:guid}/credit-details"), Authorize(Roles = Managers + "," + SystemRoles.Student)]
     public async Task<ActionResult> CreditDetails(Guid billId, CancellationToken ct)
     {

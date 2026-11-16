@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import http, { apiErrorMessage } from '../api/http'
@@ -21,8 +21,17 @@ const { locale, t } = useI18n()
 const isStudent = computed(() => auth.user?.roles.includes('Student') ?? false)
 const terms = ref<Term[]>([])
 interface Payment { id: string; termName: string; item: string; amount: number; method: string; confirmedAt: string }
+interface AdminPayment extends Payment { studentNumber: string; studentName: string; referenceNumber?: string | null }
 const rows = ref<Bill[]>([])
 const payments = ref<Payment[]>([])
+const adminPayments = ref<AdminPayment[]>([])
+const adminPaymentsLoading = ref(false)
+const adminPaymentKeyword = ref('')
+const adminPaymentTermId = ref('')
+const adminPaymentCursor = ref<string | null>(null)
+const adminPaymentHasMore = ref(false)
+const adminPaymentTotal = ref(0)
+const adminPaymentPageSize = 30
 const activeTab = ref('tuition')
 const termId = ref('')
 const creditPrice = ref<number | undefined>()
@@ -133,6 +142,30 @@ async function showCreditDetails(row: Bill) {
     ElMessage.error(apiErrorMessage(error))
   } finally { creditDetailsLoading.value = false }
 }
+async function loadAdminPayments(reset = false) {
+  if (isStudent.value) return
+  if (reset) {
+    adminPayments.value = []
+    adminPaymentCursor.value = null
+  }
+  adminPaymentsLoading.value = true
+  try {
+    const { data } = await http.get('/tuition/payments', { params: {
+      termId: adminPaymentTermId.value || undefined,
+      keyword: adminPaymentKeyword.value.trim() || undefined,
+      cursor: reset ? undefined : adminPaymentCursor.value || undefined,
+      pageSize: adminPaymentPageSize,
+    } })
+    adminPayments.value.push(...data.items)
+    adminPaymentCursor.value = data.nextCursor
+    adminPaymentHasMore.value = data.hasMore
+    adminPaymentTotal.value = data.total ?? adminPayments.value.length
+  } catch (error) { ElMessage.error(apiErrorMessage(error)) }
+  finally { adminPaymentsLoading.value = false }
+}
+watch(activeTab, tab => {
+  if (tab === 'payments' && !isStudent.value) void loadAdminPayments(true)
+})
 onMounted(load)
 </script>
 
@@ -244,13 +277,50 @@ onMounted(load)
       </el-table>
     </el-card>
       </el-tab-pane>
+      <el-tab-pane v-if="!isStudent" :label="t('tuition.paymentRecords')" name="payments" lazy>
+        <el-card>
+          <div class="toolbar payment-filter">
+            <el-select v-model="adminPaymentTermId" clearable :placeholder="t('tuition.allTerms')" @change="loadAdminPayments(true)">
+              <el-option v-for="term in terms" :key="term.id" :label="term.name" :value="term.id" />
+            </el-select>
+            <el-input v-model="adminPaymentKeyword" clearable :placeholder="t('tuition.paymentSearchPlaceholder')" @keyup.enter="loadAdminPayments(true)" />
+            <el-button @click="loadAdminPayments(true)">{{ t('tuition.search') }}</el-button>
+          </div>
+          <div v-loading="adminPaymentsLoading" class="admin-payment-results">
+            <div class="mobile-list">
+              <el-empty v-if="!adminPayments.length" :description="t('tuition.noPaymentRecords')" />
+              <article v-for="payment in adminPayments" :key="payment.id" class="mobile-record mobile-payment">
+                <h3>{{ payment.studentName }} · {{ payment.studentNumber }}</h3>
+                <strong>{{ payment.termName }} · {{ t(`feeCatalog.items.${payment.item}`) }}</strong>
+                <span>{{ money(payment.amount) }} · {{ t(`feeCatalog.methods.${payment.method}`) }}</span>
+                <small>{{ new Date(payment.confirmedAt).toLocaleString(locale) }}</small>
+                <small v-if="payment.referenceNumber">{{ t('tuition.referenceNumber') }}: {{ payment.referenceNumber }}</small>
+              </article>
+            </div>
+            <el-table class="desktop-table" :data="adminPayments" :empty-text="t('tuition.noPaymentRecords')">
+              <el-table-column prop="studentNumber" :label="t('tuition.studentNumber')" width="140" />
+              <el-table-column prop="studentName" :label="t('tuition.student')" width="120" />
+              <el-table-column prop="termName" :label="t('tuition.term')" min-width="130" />
+              <el-table-column :label="t('tuition.paymentItem')" min-width="140"><template #default="{ row }">{{ t(`feeCatalog.items.${row.item}`) }}</template></el-table-column>
+              <el-table-column :label="t('feeCatalog.amount')" width="130"><template #default="{ row }">{{ money(row.amount) }}</template></el-table-column>
+              <el-table-column :label="t('feeCatalog.method')" width="110"><template #default="{ row }">{{ t(`feeCatalog.methods.${row.method}`) }}</template></el-table-column>
+              <el-table-column prop="referenceNumber" :label="t('tuition.referenceNumber')" min-width="150" />
+              <el-table-column :label="t('feeCatalog.time')" min-width="180"><template #default="{ row }">{{ new Date(row.confirmedAt).toLocaleString(locale) }}</template></el-table-column>
+            </el-table>
+          </div>
+          <div class="payment-pagination">
+            <span>{{ t('tuition.paymentRecordCount', { count: adminPaymentTotal }) }}</span>
+            <el-button v-if="adminPaymentHasMore" :loading="adminPaymentsLoading" @click="loadAdminPayments()">{{ t('tuition.loadMorePayments') }}</el-button>
+          </div>
+        </el-card>
+      </el-tab-pane>
       <el-tab-pane :label="t('feeCatalog.title')" name="catalog"><FeeCatalogPanel /></el-tab-pane>
     </el-tabs>
   </section>
 </template>
 
 <style scoped>
-.tuition{display:grid;gap:18px;min-width:0}.tuition :deep(.el-tabs),.tuition :deep(.el-tab-pane){min-width:0}.workbench,.history{margin-bottom:18px}.history{margin-top:18px}.tuition header p{margin:0;color:#17867c;font-size:12px;font-weight:800;letter-spacing:.16em}.tuition h2{margin:6px 0;color:#183b56}.tuition header span,small{color:#738596}.toolbar,.bill-filter{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.toolbar .el-select,.bill-filter .el-input{width:260px}small{display:block;margin-top:4px}.el-pagination{justify-content:flex-end;margin-top:16px}.mobile-list{display:none}.mobile-fee-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}.credit-details-summary{margin:0 0 12px;color:#52697b;font-weight:600}
+.tuition{display:grid;gap:18px;min-width:0}.tuition :deep(.el-tabs),.tuition :deep(.el-tab-pane){min-width:0}.workbench,.history{margin-bottom:18px}.history{margin-top:18px}.tuition header p{margin:0;color:#17867c;font-size:12px;font-weight:800;letter-spacing:.16em}.tuition h2{margin:6px 0;color:#183b56}.tuition header span,small{color:#738596}.toolbar,.bill-filter{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.toolbar .el-select,.bill-filter .el-input{width:260px}small{display:block;margin-top:4px}.el-pagination{justify-content:flex-end;margin-top:16px}.mobile-list{display:none}.mobile-fee-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}.credit-details-summary{margin:0 0 12px;color:#52697b;font-weight:600}.payment-filter .el-input{width:260px}.payment-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;color:#738596}.mobile-payment>strong,.mobile-payment>span{display:block;margin-top:6px}.admin-payment-results{min-height:80px}
 @media(max-width:720px){
   .toolbar>*:not([hidden]),.bill-filter>*{width:100%!important;margin-left:0}.desktop-table{display:none}.mobile-list{display:grid;gap:12px}.mobile-record{min-width:0;border:1px solid var(--el-border-color-light);border-radius:10px;padding:14px}.mobile-record h3{margin:0 0 8px;font-size:16px;overflow-wrap:anywhere}.mobile-fee{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--el-border-color-lighter)}.mobile-fee>div{min-width:0}.mobile-fee strong{display:block}.mobile-fee span{display:block;margin-top:4px}.mobile-fee .el-button{flex-shrink:0}.mobile-reconcile{width:100%;margin-top:8px}.mobile-history strong,.mobile-history span{display:block;overflow-wrap:anywhere}.mobile-history span{margin-top:6px}.el-pagination{justify-content:center}
 }
