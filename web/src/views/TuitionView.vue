@@ -8,6 +8,9 @@ import { useAuthStore } from '../stores/auth'
 import FeeCatalogPanel from './FeeCatalogPanel.vue'
 
 interface Term { id: string; name: string; status: string; creditPrice: number; isCurrent: boolean }
+interface OrganizationOption { id: string; name: string }
+interface MajorOption extends OrganizationOption { collegeId: string }
+interface ClassOption extends OrganizationOption { majorId: string; collegeId: string; grade: number }
 interface Bill {
   id: string; studentNumber?: string; studentName?: string; termName?: string
   baseTuition: number; basePaid: number; creditCount: number; creditFee: number; creditPaid: number
@@ -20,6 +23,16 @@ const auth = useAuthStore()
 const { locale, t } = useI18n()
 const isStudent = computed(() => auth.user?.roles.includes('Student') ?? false)
 const terms = ref<Term[]>([])
+const colleges = ref<OrganizationOption[]>([])
+const majors = ref<MajorOption[]>([])
+const classes = ref<ClassOption[]>([])
+const organizationFilters = ref({ grade: undefined as number | undefined, collegeId: '', majorId: '', administrativeClassId: '' })
+const availableGrades = computed(() => [...new Set(classes.value.map(x => x.grade))].sort((a, b) => b - a))
+const availableMajors = computed(() => majors.value.filter(x => !organizationFilters.value.collegeId || x.collegeId === organizationFilters.value.collegeId))
+const availableClasses = computed(() => classes.value.filter(x =>
+  (!organizationFilters.value.collegeId || x.collegeId === organizationFilters.value.collegeId) &&
+  (!organizationFilters.value.majorId || x.majorId === organizationFilters.value.majorId) &&
+  (organizationFilters.value.grade == null || x.grade === organizationFilters.value.grade)))
 interface Payment { id: string; termName: string; item: string; amount: number; method: string; confirmedAt: string }
 interface AdminPayment extends Payment { studentNumber: string; studentName: string; referenceNumber?: string | null }
 const rows = ref<Bill[]>([])
@@ -32,6 +45,7 @@ const adminPaymentCursor = ref<string | null>(null)
 const adminPaymentHasMore = ref(false)
 const adminPaymentTotal = ref(0)
 const adminPaymentPageSize = 30
+let organizationOptionsLoaded = false
 const activeTab = ref('tuition')
 const termId = ref('')
 const creditPrice = ref<number | undefined>()
@@ -65,17 +79,51 @@ async function load() {
       status: term.setting?.status ?? 'Draft',
       creditPrice: term.setting?.creditUnitPrice ?? 0,
     }))
+    if (!organizationOptionsLoaded) {
+      const [collegeResponse, majorResponse, classResponse] = await Promise.all([
+        http.get('/base-data/colleges'), http.get('/base-data/majors'), http.get('/base-data/classes'),
+      ])
+      colleges.value = collegeResponse.data
+      majors.value = majorResponse.data
+      classes.value = classResponse.data
+      organizationOptionsLoaded = true
+    }
     if (!termId.value) termId.value = terms.value.find(x => x.isCurrent)?.id || terms.value[0]?.id || ''
     const term = terms.value.find(x => x.id === termId.value)
     creditPrice.value = term?.creditPrice
     if (!termId.value) { rows.value = []; total.value = 0; return }
-    const { data: result } = await http.get('/tuition/bills', { params: { termId: termId.value, keyword: keyword.value || undefined, page: page.value, pageSize } })
+    const { data: result } = await http.get('/tuition/bills', { params: {
+      termId: termId.value, keyword: keyword.value || undefined, ...organizationFilterParams(),
+      page: page.value, pageSize,
+    } })
     rows.value = result.items; total.value = result.total
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
     loading.value = false
   }
+}
+
+function organizationFilterParams() {
+  return {
+    grade: organizationFilters.value.grade,
+    collegeId: organizationFilters.value.collegeId || undefined,
+    majorId: organizationFilters.value.majorId || undefined,
+    administrativeClassId: organizationFilters.value.administrativeClassId || undefined,
+  }
+}
+
+function updateOrganizationFilter(level: 'grade' | 'college' | 'major' | 'class') {
+  if (level === 'college') {
+    organizationFilters.value.majorId = ''
+    organizationFilters.value.administrativeClassId = ''
+  } else if (level === 'major') {
+    organizationFilters.value.administrativeClassId = ''
+  } else if (level === 'grade') {
+    organizationFilters.value.administrativeClassId = ''
+  }
+  if (activeTab.value === 'payments') void loadAdminPayments(true)
+  else { page.value = 1; void load() }
 }
 
 async function saveCreditPrice() {
@@ -153,6 +201,7 @@ async function loadAdminPayments(reset = false) {
     const { data } = await http.get('/tuition/payments', { params: {
       termId: adminPaymentTermId.value || undefined,
       keyword: adminPaymentKeyword.value.trim() || undefined,
+      ...organizationFilterParams(),
       cursor: reset ? undefined : adminPaymentCursor.value || undefined,
       pageSize: adminPaymentPageSize,
     } })
@@ -192,6 +241,20 @@ onMounted(load)
         <el-button :disabled="!termId" @click="lockCredits">{{ t('tuition.lockCredits') }}</el-button>
         <el-button type="primary" :disabled="!termId" @click="openPayment">{{ t('tuition.openPayment') }}</el-button>
       </div>
+      <div class="toolbar organization-filter">
+        <el-select v-model="organizationFilters.grade" clearable :placeholder="t('tuition.filterGrade')" @change="updateOrganizationFilter('grade')">
+          <el-option v-for="grade in availableGrades" :key="grade" :label="t('tuition.gradeLabel', { grade })" :value="grade" />
+        </el-select>
+        <el-select v-model="organizationFilters.collegeId" clearable :placeholder="t('tuition.filterCollege')" @change="updateOrganizationFilter('college')">
+          <el-option v-for="college in colleges" :key="college.id" :label="college.name" :value="college.id" />
+        </el-select>
+        <el-select v-model="organizationFilters.majorId" clearable :placeholder="t('tuition.filterMajor')" @change="updateOrganizationFilter('major')">
+          <el-option v-for="major in availableMajors" :key="major.id" :label="major.name" :value="major.id" />
+        </el-select>
+        <el-select v-model="organizationFilters.administrativeClassId" clearable :placeholder="t('tuition.filterClass')" @change="updateOrganizationFilter('class')">
+          <el-option v-for="item in availableClasses" :key="item.id" :label="`${item.name} · ${t('tuition.gradeLabel', { grade: item.grade })}`" :value="item.id" />
+        </el-select>
+      </div>
       <el-alert type="info" :closable="false" :title="t('tuition.workflow')" />
     </el-card>
 
@@ -221,7 +284,7 @@ onMounted(load)
         <el-table-column v-if="!isStudent" prop="studentName" :label="t('tuition.student')" width="120" />
         <el-table-column v-if="isStudent" prop="termName" :label="t('tuition.term')" min-width="160" />
         <el-table-column :label="t('tuition.baseTuition')" min-width="155"><template #default="{ row }">{{ money(bill(row).baseTuition) }}<small>{{ t('tuition.remaining', { amount: money(remaining(bill(row).baseTuition, bill(row).basePaid)) }) }}</small></template></el-table-column>
-        <el-table-column :label="t('tuition.creditFee')" min-width="175"><template #default="{ row }">{{ money(bill(row).creditFee) }}<small>{{ t('tuition.creditCount', { count: bill(row).creditCount }) }}</small><small>{{ t('tuition.remaining', { amount: money(remaining(bill(row).creditFee, bill(row).creditPaid)) }) }}</small><small v-if="bill(row).creditPaid > bill(row).creditFee">{{ t('tuition.overpaid', { amount: money(bill(row).creditPaid - bill(row).creditFee)) }}</small><el-button link type="primary" size="small" @click="showCreditDetails(bill(row))">{{ t('tuition.creditDetails') }}</el-button></template></el-table-column>
+        <el-table-column :label="t('tuition.creditFee')" min-width="175"><template #default="{ row }">{{ money(bill(row).creditFee) }}<small>{{ t('tuition.creditCount', { count: bill(row).creditCount }) }}</small><small>{{ t('tuition.remaining', { amount: money(remaining(bill(row).creditFee, bill(row).creditPaid)) }) }}</small><small v-if="bill(row).creditPaid > bill(row).creditFee">{{ t('tuition.overpaid', { amount: money(bill(row).creditPaid - bill(row).creditFee) }) }}</small><el-button link type="primary" size="small" @click="showCreditDetails(bill(row))">{{ t('tuition.creditDetails') }}</el-button></template></el-table-column>
         <el-table-column :label="t('tuition.accommodationFee')" min-width="155"><template #default="{ row }">{{ money(bill(row).accommodationFee) }}<small>{{ t('tuition.remaining', { amount: money(remaining(bill(row).accommodationFee, bill(row).accommodationPaid)) }) }}</small></template></el-table-column>
         <el-table-column :label="t('tuition.adjustment')" min-width="155"><template #default="{ row }">{{ money(bill(row).reconciliationAdjustment) }}<small>{{ t('tuition.remaining', { amount: money(remaining(bill(row).reconciliationAdjustment, bill(row).adjustmentPaid)) }) }}</small></template></el-table-column>
         <el-table-column v-if="isStudent" :label="t('tuition.balancePayment')" width="260" fixed="right">
@@ -285,6 +348,20 @@ onMounted(load)
             </el-select>
             <el-input v-model="adminPaymentKeyword" clearable :placeholder="t('tuition.paymentSearchPlaceholder')" @keyup.enter="loadAdminPayments(true)" />
             <el-button @click="loadAdminPayments(true)">{{ t('tuition.search') }}</el-button>
+          </div>
+          <div class="toolbar organization-filter">
+            <el-select v-model="organizationFilters.grade" clearable :placeholder="t('tuition.filterGrade')" @change="updateOrganizationFilter('grade')">
+              <el-option v-for="grade in availableGrades" :key="grade" :label="t('tuition.gradeLabel', { grade })" :value="grade" />
+            </el-select>
+            <el-select v-model="organizationFilters.collegeId" clearable :placeholder="t('tuition.filterCollege')" @change="updateOrganizationFilter('college')">
+              <el-option v-for="college in colleges" :key="college.id" :label="college.name" :value="college.id" />
+            </el-select>
+            <el-select v-model="organizationFilters.majorId" clearable :placeholder="t('tuition.filterMajor')" @change="updateOrganizationFilter('major')">
+              <el-option v-for="major in availableMajors" :key="major.id" :label="major.name" :value="major.id" />
+            </el-select>
+            <el-select v-model="organizationFilters.administrativeClassId" clearable :placeholder="t('tuition.filterClass')" @change="updateOrganizationFilter('class')">
+              <el-option v-for="item in availableClasses" :key="item.id" :label="`${item.name} · ${t('tuition.gradeLabel', { grade: item.grade })}`" :value="item.id" />
+            </el-select>
           </div>
           <div v-loading="adminPaymentsLoading" class="admin-payment-results">
             <div class="mobile-list">

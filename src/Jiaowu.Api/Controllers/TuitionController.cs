@@ -128,9 +128,16 @@ public sealed class TuitionController(AppDbContext db) : ControllerBase
     public async Task<ActionResult> OpenPayment(Guid termId, CancellationToken ct) { var setting = await db.TuitionTermSettings.SingleOrDefaultAsync(x => x.AcademicTermId == termId, ct); if (setting is null || setting.Status != TuitionTermStatus.CreditsLocked) return Conflict(new { message = "请先锁定学分费。" }); setting.Status = TuitionTermStatus.OpenForPayment; await db.SaveChangesAsync(ct); return NoContent(); }
 
     [HttpGet("bills"), Authorize(Roles = Managers)]
-    public async Task<ActionResult> Bills(Guid termId, [FromQuery] string? keyword, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
+    public async Task<ActionResult> Bills(Guid termId, [FromQuery] string? keyword, [FromQuery] int? grade = null,
+        [FromQuery] Guid? collegeId = null, [FromQuery] Guid? majorId = null,
+        [FromQuery] Guid? administrativeClassId = null, [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20, CancellationToken ct = default)
     {
         var source = db.TuitionBills.AsNoTracking().Where(x => x.AcademicTermId == termId);
+        if (grade.HasValue) source = source.Where(x => x.Student!.AdministrativeClass!.Grade == grade.Value);
+        if (collegeId.HasValue) source = source.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == collegeId.Value);
+        if (majorId.HasValue) source = source.Where(x => x.Student!.AdministrativeClass!.MajorId == majorId.Value);
+        if (administrativeClassId.HasValue) source = source.Where(x => x.Student!.AdministrativeClassId == administrativeClassId.Value);
         if (!string.IsNullOrWhiteSpace(keyword))
         {
             var search = keyword.Trim();
@@ -146,7 +153,8 @@ public sealed class TuitionController(AppDbContext db) : ControllerBase
 
     [HttpGet("payments"), Authorize(Roles = Managers)]
     public async Task<ActionResult<CursorPagedResult<object>>> Payments(
-        Guid? termId = null, string? keyword = null, string? cursor = null,
+        Guid? termId = null, string? keyword = null, int? grade = null, Guid? collegeId = null,
+        Guid? majorId = null, Guid? administrativeClassId = null, string? cursor = null,
         int pageSize = 30, CancellationToken ct = default)
     {
         pageSize = Math.Clamp(pageSize, 10, 100);
@@ -154,6 +162,10 @@ public sealed class TuitionController(AppDbContext db) : ControllerBase
             return BadRequest("缴费记录游标无效。");
         var source = db.TuitionPayments.AsNoTracking();
         if (termId.HasValue) source = source.Where(x => x.TuitionBill!.AcademicTermId == termId.Value);
+        if (grade.HasValue) source = source.Where(x => x.TuitionBill!.Student!.AdministrativeClass!.Grade == grade.Value);
+        if (collegeId.HasValue) source = source.Where(x => x.TuitionBill!.Student!.AdministrativeClass!.Major!.CollegeId == collegeId.Value);
+        if (majorId.HasValue) source = source.Where(x => x.TuitionBill!.Student!.AdministrativeClass!.MajorId == majorId.Value);
+        if (administrativeClassId.HasValue) source = source.Where(x => x.TuitionBill!.Student!.AdministrativeClassId == administrativeClassId.Value);
         if (!string.IsNullOrWhiteSpace(keyword))
         {
             var search = keyword.Trim();
@@ -194,7 +206,7 @@ public sealed class TuitionController(AppDbContext db) : ControllerBase
     {
         var bill = await db.TuitionBills.AsNoTracking()
             .Where(x => x.Id == billId)
-            .Select(x => new { x.AcademicTermId, x.StudentId, x.Student!.UserId, x.Student.AdministrativeClassId })
+            .Select(x => new { x.AcademicTermId, x.StudentId, x.CreditCount, x.CreditFee, x.Student!.UserId, x.Student.AdministrativeClassId })
             .SingleOrDefaultAsync(ct);
         if (bill is null) return NotFound();
         var isStudent = User.IsInRole(SystemRoles.Student);

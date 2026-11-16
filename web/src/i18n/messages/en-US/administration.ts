@@ -1137,6 +1137,11 @@ export default {
     workflow:
       "Upload base tuition and accommodation fees and set the credit price. Recalculate after enrollment closes; existing payments are retained and overpayments require reconciliation.",
     searchPlaceholder: "Filter by student number or name",
+    filterGrade: "Filter by grade",
+    filterCollege: "Filter by college",
+    filterMajor: "Filter by major",
+    filterClass: "Filter by administrative class",
+    gradeLabel: "Class of {grade}",
     search: "Search",
     empty: "No tuition bills in this scope. Import the roster and fees first.",
     studentNumber: "Student number",

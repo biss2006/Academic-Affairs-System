@@ -1069,6 +1069,11 @@ export default {
     workflow:
       "上传基础学费与住宿费并设置学分单价；选课结束后可多次计算学分费，已缴金额保留，超缴金额需对账处理。",
     searchPlaceholder: "按学号或姓名筛选账单",
+    filterGrade: "按年级筛选",
+    filterCollege: "按学院筛选",
+    filterMajor: "按专业筛选",
+    filterClass: "按行政班筛选",
+    gradeLabel: "{grade}级",
     search: "查询",
     empty: "该范围暂无学费账单，请先导入名单和费用。",
     studentNumber: "学号",
