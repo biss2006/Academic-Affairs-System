@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace Jiaowu.Licensing;
 
-public sealed record LicensePayload(string MachineCode, DateTime IssuedAtUtc, DateTime ExpiresAtUtc, string Type);
+public sealed record LicensePayload(string MachineCode, DateTime IssuedAtUtc, DateTime ExpiresAtUtc, string Type, string? MaintenanceOrganization = null);
 
 public static class LicenseCryptography
 {

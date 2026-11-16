@@ -362,6 +362,7 @@ builder.Services.AddSingleton(clickHouseAnalyticsOptions);
 builder.Services.AddSingleton(rabbitMqOptions);
 builder.Services.AddSingleton<DatabaseCommandTelemetryInterceptor>();
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddHttpClient("LicenseIssuance", client => client.Timeout = TimeSpan.FromSeconds(20));
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<PerformanceReportService>((services, client) =>
 {

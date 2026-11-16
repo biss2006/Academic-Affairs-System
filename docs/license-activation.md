@@ -40,9 +40,9 @@ Licensing__ApiKey=<long-random-secret>
 The service exposes `GET /health` and `POST /api/licenses/issue`. The issue endpoint requires `X-License-Api-Key` and accepts JSON such as:
 
 ```json
-{"machineCode":"JW-ABCDEF-123456-789ABC-DEF012","years":1,"isAnnual":true}
+{"machineCode":"JW-ABCDEF-123456-789ABC-DEF012","years":1,"isAnnual":true,"maintenanceOrganization":"示例维护机构"}
 ```
 
-It returns a signed activation code for the supplied machine. A customer-facing portal or order system should call this endpoint from its server after checking the customer's purchase, then present the activation code for pasting into Jiaowu. Do not expose the API key in browser code. The API service can use the same public/private key pair as offline issuance, while only the public key is installed on Jiaowu.
+It returns a signed activation code for the supplied machine. The optional maintenance organization is included in the signature and shown in Jiaowu's authorization status after activation. Configure Jiaowu's server with `Licensing__OnlineApiUrl` (HTTPS base URL) and `Licensing__OnlineApiKey`; super administrators can then issue and activate directly from **System authorization**. The API key stays on the server. The API service can use the same public/private key pair as offline issuance, while only the public key is installed on Jiaowu.
 
 For Docker or virtualized installations, set `JIAOWU_LICENSE_MACHINE_ID` to a stable deployment identifier before taking the machine code. Keep that value unchanged for the life of the installation; changing it changes the machine code and invalidates its machine binding.

@@ -10,7 +10,7 @@ namespace Jiaowu.Api.Controllers;
 
 [ApiController]
 [Route("api/licenses")]
-public sealed class LicensesController(AppDbContext db, IConfiguration configuration) : ControllerBase
+public sealed class LicensesController(AppDbContext db, IConfiguration configuration, IHttpClientFactory httpClientFactory) : ControllerBase
 {
     private const string StoredCodePrefix = "JWL:";
     private const int CodeChunkSize = 70;
@@ -23,11 +23,40 @@ public sealed class LicensesController(AppDbContext db, IConfiguration configura
         var code = await ReadStoredCode(cancellationToken);
         var publicKey = GetPublicKey();
         if (code is null || publicKey is null || !LicenseCryptography.TryVerify(code, publicKey, out var payload) || payload is null)
-            return Ok(new LicenseStatus(machineCode, false, null, null, false));
+            return Ok(new LicenseStatus(machineCode, false, null, null, false, null));
 
         var bound = string.Equals(payload.MachineCode, machineCode, StringComparison.Ordinal);
         var expired = payload.ExpiresAtUtc <= DateTime.UtcNow;
-        return Ok(new LicenseStatus(machineCode, bound, payload.ExpiresAtUtc, payload.Type, expired));
+        return Ok(new LicenseStatus(machineCode, bound, payload.ExpiresAtUtc, payload.Type, expired, payload.MaintenanceOrganization));
+    }
+
+    [Authorize(Roles = SystemRoles.SuperAdmin)]
+    [HttpPost("online-activate")]
+    public async Task<ActionResult<LicenseStatus>> OnlineActivate(OnlineLicenseRequest request, CancellationToken cancellationToken)
+    {
+        var endpoint = configuration["Licensing:OnlineApiUrl"];
+        var apiKey = configuration["Licensing:OnlineApiKey"];
+        if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || string.IsNullOrWhiteSpace(apiKey))
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = "在线授权服务未配置（需要 HTTPS 地址和 API 密钥）。" });
+        var organization = request.MaintenanceOrganization?.Trim();
+        if (string.IsNullOrWhiteSpace(organization) || organization.Length > 200)
+            return BadRequest(new { message = "请填写维护机构名称（最多 200 个字符）。" });
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, "/api/licenses/issue"));
+        message.Headers.Add("X-License-Api-Key", apiKey);
+        message.Content = System.Net.Http.Json.JsonContent.Create(new OnlineLicenseIssueRequest(
+            LicenseCryptography.GetMachineCode(), request.Years, request.IsAnnual, organization));
+        using var response = await httpClientFactory.CreateClient("LicenseIssuance").SendAsync(message, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            var responseText = await response.Content.ReadAsStringAsync(cancellationToken);
+            return StatusCode(StatusCodes.Status502BadGateway, new { message = $"在线授权服务返回错误（{(int)response.StatusCode}）：{responseText}" });
+        }
+        var issued = await response.Content.ReadFromJsonAsync<OnlineLicenseIssueResponse>(cancellationToken: cancellationToken);
+        if (issued is null || string.IsNullOrWhiteSpace(issued.ActivationCode))
+            return StatusCode(StatusCodes.Status502BadGateway, new { message = "在线授权服务没有返回激活码。" });
+        var activated = await Activate(new ActivateLicenseRequest(issued.ActivationCode), cancellationToken);
+        if (activated.Result is not null) return activated.Result;
+        return Ok(new OnlineLicenseActivationResult(issued.ActivationCode, activated.Value!));
     }
 
     [Authorize(Roles = SystemRoles.SuperAdmin)]
@@ -62,7 +91,7 @@ public sealed class LicensesController(AppDbContext db, IConfiguration configura
         }
         await db.SaveChangesAsync(cancellationToken);
         return Ok(new LicenseStatus(LicenseCryptography.GetMachineCode(), true,
-            payload.ExpiresAtUtc, payload.Type, false));
+            payload.ExpiresAtUtc, payload.Type, false, payload.MaintenanceOrganization));
     }
 
     private string? GetPublicKey()
@@ -88,4 +117,8 @@ public sealed class LicensesController(AppDbContext db, IConfiguration configura
 
 public sealed record ActivateLicenseRequest(string Code);
 public sealed record LicenseStatus(string MachineCode, bool IsLicensed, DateTime? ExpiresAt,
-    string? Type, bool IsExpired);
+    string? Type, bool IsExpired, string? MaintenanceOrganization);
+public sealed record OnlineLicenseRequest(int Years = 1, bool IsAnnual = true, string? MaintenanceOrganization = null);
+public sealed record OnlineLicenseIssueRequest(string MachineCode, int Years, bool IsAnnual, string MaintenanceOrganization);
+public sealed record OnlineLicenseIssueResponse(string ActivationCode, string Type, DateTime ExpiresAtUtc);
+public sealed record OnlineLicenseActivationResult(string ActivationCode, LicenseStatus Status);

@@ -12,8 +12,8 @@ app.MapPost("/api/licenses/issue", async (HttpRequest request, LicenseIssueReque
     var supplied = request.Headers["X-License-Api-Key"].ToString();
     if (string.IsNullOrWhiteSpace(expected) || !FixedTimeEquals(supplied, expected))
         return Results.Unauthorized();
-    if (string.IsNullOrWhiteSpace(input.MachineCode) || input.MachineCode.Length > 64 || input.Years is < 1 or > 30)
-        return Results.BadRequest(new { message = "MachineCode is required and years must be 1 through 30." });
+    if (string.IsNullOrWhiteSpace(input.MachineCode) || input.MachineCode.Length > 64 || input.Years is < 1 or > 30 || input.MaintenanceOrganization?.Length > 200)
+        return Results.BadRequest(new { message = "MachineCode is required, years must be 1 through 30, and maintenance organization must be at most 200 characters." });
 
     var keyPath = config["Licensing:PrivateKeyPath"];
     if (string.IsNullOrWhiteSpace(keyPath) || !File.Exists(keyPath))
@@ -22,7 +22,7 @@ app.MapPost("/api/licenses/issue", async (HttpRequest request, LicenseIssueReque
     var now = DateTime.UtcNow;
     var type = input.IsAnnual ? "Annual" : "Custom";
     var code = LicenseCryptography.CreateCode(
-        new LicensePayload(input.MachineCode, now, now.AddYears(input.IsAnnual ? 1 : input.Years), type),
+        new LicensePayload(input.MachineCode, now, now.AddYears(input.IsAnnual ? 1 : input.Years), type, input.MaintenanceOrganization?.Trim()),
         await File.ReadAllTextAsync(keyPath));
     return Results.Ok(new LicenseIssueResponse(code, type, now.AddYears(input.IsAnnual ? 1 : input.Years)));
 });
@@ -36,5 +36,5 @@ static bool FixedTimeEquals(string supplied, string expected)
     return left.Length == right.Length && CryptographicOperations.FixedTimeEquals(left, right);
 }
 
-public sealed record LicenseIssueRequest(string MachineCode, int Years, bool IsAnnual = false);
+public sealed record LicenseIssueRequest(string MachineCode, int Years, bool IsAnnual = false, string? MaintenanceOrganization = null);
 public sealed record LicenseIssueResponse(string ActivationCode, string Type, DateTime ExpiresAtUtc);
