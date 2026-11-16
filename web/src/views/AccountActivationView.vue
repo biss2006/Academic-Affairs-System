@@ -257,12 +257,12 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.activation-page { min-height: 100vh; padding: 0 24px 48px; background: #eef3f6; color: #17324d; }
+.activation-page { min-height: 100vh; padding: 0 24px 48px; background: #eef3f6; color:var(--ink); }
 .activation-header { max-width: 920px; height: 68px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #d7e0e7; }
-.activation-header a { color: #17324d; font-weight: 700; text-decoration: none; }
+.activation-header a { color:var(--ink); font-weight: 700; text-decoration: none; }
 .activation-header a:last-child { color: #176b87; font-size: 13px; }
 .activation-header-actions { display: flex; align-items: center; gap: 16px; }
-.activation-card { max-width: 760px; margin: 44px auto 0; padding: 36px 42px; background: var(--surface); border: 1px solid #d7e0e7; box-shadow: 0 14px 32px rgba(23, 50, 77, .08); }
+.activation-card { max-width: 760px; margin: 44px auto 0; padding: 36px 42px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
 .activation-intro { margin-bottom: 22px; }
 .activation-intro span { color: #176b87; font-size: 11px; font-weight: 750; letter-spacing: .12em; }
 .activation-intro h1 { margin: 8px 0; font-size: 28px; }
@@ -272,7 +272,7 @@ onMounted(async () => {
 .activation-form :deep(.el-select) { width: 100%; }
 .password-rule { margin: -4px 0 18px; color: #5d7185; font-size: 12px; }
 .activation-submit { width: 100%; }
-footer { margin-top: 22px; color: #5e7084; font-size: 13px; text-align: center; }
+footer { margin-top: 22px; color:var(--muted); font-size: 13px; text-align: center; }
 footer a { color: #176b87; font-weight: 700; text-decoration: none; }
 @media (max-width: 640px) {
   .activation-page { padding: 0 14px 28px; }

@@ -348,7 +348,7 @@ onMounted(async () => {
 }
 
 .eyebrow {
-  color: #17867c;
+  color: var(--teal);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: .08em;
@@ -363,13 +363,13 @@ p {
 
 h2 {
   margin-top: 5px;
-  color: #183b56;
+  color: var(--ink);
   font-size: 25px;
 }
 
 .page-heading p {
   margin-top: 8px;
-  color: #5f6f83;
+  color: var(--muted);
 }
 
 .query-card {
@@ -426,13 +426,13 @@ h2 {
 .result-heading span,
 .building-groups small,
 .room-item span {
-  color: #5f6f83;
+  color:var(--muted);
   font-size: 13px;
 }
 
 .result-heading h3 {
   margin-top: 3px;
-  color: #24445d;
+  color:var(--ink);
   font-size: 17px;
 }
 
@@ -474,7 +474,7 @@ h2 {
 
 .building-groups h4 {
   margin-top: 2px;
-  color: #24445d;
+  color:var(--ink);
 }
 
 .building-groups article > header > span {
@@ -499,7 +499,7 @@ h2 {
 }
 
 .room-item b {
-  color: #24445d;
+  color:var(--ink);
 }
 
 .room-item em {

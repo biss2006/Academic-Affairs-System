@@ -2020,7 +2020,7 @@ onMounted(async () => {
   border-bottom: 1px solid var(--line);
 }
 .public-brand {
-  color: #17324d;
+  color:var(--ink);
   font-weight: 750;
   text-decoration: none;
   letter-spacing: 0.02em;
@@ -2042,7 +2042,7 @@ onMounted(async () => {
 }
 .timetable-heading h2 {
   margin: 5px 0 8px;
-  color: #17324d;
+  color:var(--ink);
   font-size: 27px;
 }
 .timetable-heading p {
@@ -2080,7 +2080,7 @@ onMounted(async () => {
   grid-template-columns: repeat(3, minmax(170px, 260px));
 }
 .resource-filter-panel > small {
-  color: #5e7084;
+  color:var(--muted);
   white-space: nowrap;
 }
 .timetable-sheet {
@@ -2150,10 +2150,10 @@ onMounted(async () => {
   gap: 5px;
 }
 .calendar-status strong {
-  color: #17324d;
+  color:var(--ink);
 }
 .calendar-status small {
-  color: #637587;
+  color:var(--muted);
   line-height: 1.6;
 }
 .calendar-url-field {
@@ -2209,18 +2209,18 @@ onMounted(async () => {
   margin-top: 8px;
   padding: 14px;
   border: 1px solid #d7e3ea;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-card);
   background: #f8fbfc;
 }
 .batch-export-heading {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  color: #17324d;
+  color:var(--ink);
 }
 .batch-export-heading span,
 .batch-export-actions span {
-  color: #5e7084;
+  color:var(--muted);
   font-size: 12px;
 }
 .batch-export-actions {
@@ -2242,10 +2242,10 @@ onMounted(async () => {
   gap: 3px;
 }
 .sheet-meta strong {
-  color: #17324d;
+  color:var(--ink);
 }
 .sheet-meta span {
-  color: #5e7084;
+  color:var(--muted);
   font-size: 13px;
 }
 .flexible-courses {
@@ -2330,12 +2330,12 @@ onMounted(async () => {
   gap: 3px;
 }
 .view-context strong {
-  color: #17324d;
+  color:var(--ink);
   font-size: 14px;
 }
 .view-context span,
 .view-context small {
-  color: #5e7084;
+  color:var(--muted);
   font-size: 11px;
 }
 .week-grid {

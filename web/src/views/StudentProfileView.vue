@@ -202,17 +202,17 @@ onMounted(load)
 .identity-strip > div { display: grid; gap: 5px; padding: 18px 20px; border-right: 1px solid var(--line); }
 .identity-strip > div:last-child { border-right: 0; }
 .identity-strip span, .identity-strip small { color: var(--muted); font-size: 12px; }
-.identity-strip b { color: #263445; }
-.dormitory-card { display: grid; grid-template-columns: auto minmax(220px, 1fr) repeat(3, minmax(100px, .45fr)); gap: 20px; align-items: center; padding: 20px 24px; border: 1px solid #dce9e4; border-radius: var(--radius-2xl); background: linear-gradient(100deg, #f1f8f5, #fff); }
+.identity-strip b { color:var(--ink); }
+.dormitory-card { display: grid; grid-template-columns: auto minmax(220px, 1fr) repeat(3, minmax(100px, .45fr)); gap: 20px; align-items: center; padding: 20px 24px; border: 1px solid #dce9e4; border-radius: var(--radius-card); background: linear-gradient(100deg, #f1f8f5, #fff); }
 .dormitory-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--radius-2xl); background: #dcefe7; color: #20705a; font-size: 24px; }
 .dormitory-heading, .dormitory-card > div:not(.dormitory-icon) { display: grid; gap: 4px; }
 .dormitory-card span, .dormitory-card small { color: var(--muted); font-size: 12px; }
 .dormitory-card b { color: #263f38; }
 .profile-form { display: grid; gap: 18px; }
-.profile-card { padding: 24px; border: 1px solid var(--line); border-radius: var(--radius-2xl); background: white; box-shadow: 0 10px 28px rgba(35,57,78,.05); }
+.profile-card { padding: 24px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); }
 .profile-card > header { display: flex; gap: 14px; margin-bottom: 22px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .profile-card > header > span { color: var(--teal); font: 800 12px/1 Consolas, monospace; }
-.profile-card h3 { margin: 0 0 5px; color: #263445; }
+.profile-card h3 { margin: 0 0 5px; color:var(--ink); }
 .profile-card p { margin: 0; color: var(--muted); font-size: 12px; }
 .attention-card { border-top: 3px solid #d89b36; }
 .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 18px; }

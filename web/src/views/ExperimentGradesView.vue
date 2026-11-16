@@ -1670,8 +1670,9 @@ onMounted(async () => {
   overflow: hidden;
   border: 1px solid #d9e4e8;
   border-left: 4px solid var(--grade-blue);
+  border-radius: var(--radius-card);
   background: var(--surface);
-  box-shadow: 0 4px 13px rgb(30 68 86 / 4%);
+  box-shadow: var(--shadow-card);
 }
 .grade-course-head {
   display: flex;
@@ -1729,15 +1730,16 @@ onMounted(async () => {
 }
 .course-project-table {
   width: 100%;
-  --el-table-border-color: #e0e8ea;
+  --el-table-border-color: var(--table-border);
 }
 .course-project-table :deep(td.el-table__cell),
 .course-project-table :deep(th.el-table__cell) {
   padding: 6px 0;
 }
 .course-project-table :deep(th.el-table__cell) {
-  color: #71858d;
-  font-size: 10px;
+  color: var(--table-header-text);
+  background: var(--table-header-surface);
+  font-size: 12px;
 }
 .course-project-name {
   display: grid;
@@ -1830,14 +1832,15 @@ onMounted(async () => {
   font-size: 10px;
 }
 .student-grade-table {
-  --el-table-border-color: var(--line);
-  --el-table-header-bg-color: #f7fafb;
+  --el-table-border-color: var(--table-border);
+  --el-table-header-bg-color: var(--table-header-surface);
   width: 100%;
 }
 .student-grade-table :deep(th.el-table__cell) {
   padding: 7px 0;
-  color: #637985;
-  font-size: 11px;
+  color: var(--table-header-text);
+  background: var(--table-header-surface);
+  font-size: 12px;
 }
 .student-grade-table :deep(td.el-table__cell) {
   padding: 8px 0;

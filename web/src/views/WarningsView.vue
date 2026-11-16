@@ -349,7 +349,7 @@ onMounted(async () => {
 .warn-rules { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-control); padding:16px 20px; margin-bottom:20px; }
 .warn-records { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-control); padding:16px 20px; }
 .warn-mine { display:grid; gap:10px; }
-.warn-card { display:flex; align-items:center; gap:14px; padding:14px 18px; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-control); }
+.warn-card { display:flex; align-items:center; gap:14px; padding:14px 18px; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-card); }
 .warn-card.active { border-left:4px solid #f56c6c; }
 .warn-body { flex:1; }
 .warn-body b { font-size:14px; display:block; margin-bottom:4px; }

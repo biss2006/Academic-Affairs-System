@@ -306,24 +306,24 @@ onMounted(async () => {
 .account-heading .eyebrow { color: #8ee4d8; }
 .account-avatar { display: grid; place-items: center; width: 68px; height: 68px; border: 1px solid rgba(255,255,255,.34); border-radius: var(--radius-feature); background: rgba(255,255,255,.12); font-size: 28px; font-weight: 700; }
 .account-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-.account-card { min-width: 0; min-height: 310px; padding: 28px; border: 1px solid #e2e8ee; border-radius: var(--radius-2xl); background: white; box-shadow: 0 12px 34px rgba(35, 57, 78, .07); }
+.account-card { min-width: 0; min-height: 310px; padding: 28px; border: 1px solid #e2e8ee; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); }
 .card-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
-.card-title span { color: #73808d; font-size: 12px; }
-.card-title h2 { margin: 6px 0 0; color: #263445; font-size: 21px; }
+.card-title span { color:var(--muted); font-size: 12px; }
+.card-title h2 { margin: 6px 0 0; color:var(--ink); font-size: 21px; }
 dl { margin: 6px 0 0; }
 dl > div { display: grid; grid-template-columns: 100px 1fr; gap: 18px; padding: 16px 0; border-bottom: 1px solid #f0f2f4; }
-dt { color: #627184; font-size: 13px; }
-dd { margin: 0; color: #263445; font-weight: 650; }
+dt { color:var(--muted); font-size: 13px; }
+dd { margin: 0; color:var(--ink); font-weight: 650; }
 .role-list { display: flex; flex-wrap: wrap; gap: 7px; }
-.sso-description { min-height: 54px; margin: 22px 0; color: #65717e; line-height: 1.7; }
-.callback-details { margin-top: 24px; color: #65717e; font-size: 12px; }
+.sso-description { min-height: 54px; margin: 22px 0; color:var(--muted); line-height: 1.7; }
+.callback-details { margin-top: 24px; color:var(--muted); font-size: 12px; }
 .callback-details summary { cursor: pointer; color: #315b73; font-weight: 650; }
 .callback-details p { margin: 10px 0 7px; }
 .callback-details code { display: block; overflow-wrap: anywhere; padding: 10px 12px; border-radius: var(--radius-control); background: #f4f7f9; color: #176b87; }
 .passkey-list { display: grid; gap: 8px; margin: 0 0 18px; }
 .passkey-list > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: var(--radius-card); background: #f5f8fa; }
 .passkey-list span:first-child { display: grid; gap: 3px; min-width: 0; }
-.passkey-list b { overflow: hidden; color: #263445; text-overflow: ellipsis; white-space: nowrap; }
+.passkey-list b { overflow: hidden; color:var(--ink); text-overflow: ellipsis; white-space: nowrap; }
 .passkey-list small { color: #7b8792; }
 @media (max-width: 1100px) {
   .account-grid { grid-template-columns: 1fr; }

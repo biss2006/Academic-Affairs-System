@@ -1737,8 +1737,8 @@ onMounted(() => load());
 .student-insights {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius-2xl);
-  box-shadow: 0 12px 32px rgba(25, 72, 64, 0.055);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
 }
 .panel {
   margin-bottom: 18px;
@@ -1788,7 +1788,7 @@ onMounted(() => load());
   border: 1px solid #dcdfe6;
   border-radius: var(--radius-xs);
   padding: 0 14px;
-  color: #606266;
+  color:var(--muted);
   cursor: pointer;
   font-size: 14px;
 }
@@ -1859,7 +1859,7 @@ onMounted(() => load());
   padding: 16px;
   background: var(--surface);
   border: 1px solid #e5eeec;
-  border-radius: var(--radius-2xl);
+  border-radius: var(--radius-card);
 }
 .summary-icon {
   display: grid;
@@ -1915,7 +1915,7 @@ onMounted(() => load());
 .quality-card {
   padding: 19px 20px;
   border: 1px solid #e5eeec;
-  border-radius: var(--radius-2xl);
+  border-radius: var(--radius-card);
   background: var(--surface);
 }
 .section-heading {

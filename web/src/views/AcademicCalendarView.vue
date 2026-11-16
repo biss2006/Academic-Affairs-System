@@ -794,10 +794,10 @@ watch(locale, load);
 }
 .range-separator {
   padding: 0 8px;
-  color: #627184;
+  color:var(--muted);
 }
 .form-hint {
-  color: #5f6f83;
+  color:var(--muted);
   font-size: 13px;
 }
 .holiday-sync-intro {

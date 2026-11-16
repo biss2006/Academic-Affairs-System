@@ -1991,7 +1991,7 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 .course-code {
-  color: #5e6e82;
+  color:var(--muted);
   font:
     11px Consolas,
     monospace;
@@ -2135,7 +2135,8 @@ onBeforeUnmount(() => {
   padding: 20px 22px;
   background: var(--surface);
   border: 1px solid var(--line);
-  box-shadow: 0 10px 28px rgb(24 50 79 / 5%);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
 }
 .chart-card-wide {
   grid-column: 1 / -1;
@@ -2148,7 +2149,7 @@ onBeforeUnmount(() => {
   gap: 18px;
 }
 .chart-card header span {
-  color: #5e6e82;
+  color:var(--muted);
   font:
     10px Consolas,
     monospace;
@@ -2200,7 +2201,8 @@ onBeforeUnmount(() => {
   padding: 18px;
   background: var(--surface);
   border: 1px solid var(--line);
-  box-shadow: 0 10px 28px rgb(24 50 79 / 5%);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
 }
 .detail-card h4 {
   margin: 0 0 14px;
@@ -2227,7 +2229,7 @@ onBeforeUnmount(() => {
   margin-bottom: 16px;
 }
 .analytics-comments header span {
-  color: #5e6e82;
+  color:var(--muted);
   font:
     10px Consolas,
     monospace;

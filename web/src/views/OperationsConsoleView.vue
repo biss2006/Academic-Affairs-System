@@ -1018,7 +1018,8 @@ onMounted(refreshAll);
       42px 100%,
     var(--panel);
   border: 1px solid #cfd8d8;
-  box-shadow: 0 12px 30px rgba(33, 51, 59, 0.06);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
   min-height: 184px;
 }
 

@@ -126,7 +126,7 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.leave-panel { padding: 20px; margin: 20px 0; background: var(--el-bg-color); border: 1px solid var(--el-border-color-light); border-radius: var(--radius-xl); }
+.leave-panel { padding: 20px; margin: 20px 0; background: var(--el-bg-color); border: 1px solid var(--el-border-color-light); border-radius: var(--radius-card); }
 .leave-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .leave-heading h2 { margin: 0; font-size: 18px; }.leave-heading p { color: var(--el-text-color-secondary); font-size: 13px; }
 </style>

@@ -2596,9 +2596,10 @@ onBeforeUnmount(() => {
 }
 .panel {
   padding: 20px;
-  border: 1px solid #e0e9e4;
-  border-radius: var(--radius-feature);
-  background: white;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 .title {
   display: flex;
@@ -2612,7 +2613,7 @@ onBeforeUnmount(() => {
 }
 .title p {
   margin: 0;
-  color: #798780;
+  color:var(--muted);
 }
 .stats {
   display: grid;
@@ -2695,7 +2696,7 @@ onBeforeUnmount(() => {
 }
 .date-tip {
   margin: 0;
-  color: #798780;
+  color:var(--muted);
   font-size: 13px;
 }
 .room-banner {
@@ -2754,7 +2755,7 @@ onBeforeUnmount(() => {
 }
 .calculator-result span {
   font-size: 12px;
-  color: #798780;
+  color:var(--muted);
 }
 @media (max-width: 850px) {
   .stats {

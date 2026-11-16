@@ -643,7 +643,7 @@ watch(locale, loadOverview)
 .student-greeting-narrative {
   margin: -5px 0 0;
   padding: 0 3px;
-  color: #526078;
+  color:var(--muted);
   font-size: 12px;
   line-height: 1.7;
 }
@@ -658,7 +658,7 @@ watch(locale, loadOverview)
 .student-risk-radar.attention { border-left: 3px solid #c4812a; background: #fffcf6; }
 .student-risk-radar header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .student-risk-radar h3 { margin: 6px 0 0; color: var(--ink); font-size: 17px; }
-.student-risk-radar header button { padding: 4px 0; display: inline-flex; align-items: center; gap: 4px; border: 0; color: #526078; background: transparent; font-size: 12px; white-space: nowrap; }
+.student-risk-radar header button { padding: 4px 0; display: inline-flex; align-items: center; gap: 4px; border: 0; color:var(--muted); background: transparent; font-size: 12px; white-space: nowrap; }
 .student-risk-radar header button:hover { color: var(--indigo); }
 .student-risk-radar > p { margin: 13px 0 0; color: #59677a; font-size: 12px; line-height: 1.7; }
 .risk-list { margin-top: 13px; display: grid; }
@@ -741,7 +741,7 @@ watch(locale, loadOverview)
   align-items: center;
   gap: 5px;
   border: 0;
-  color: #526078;
+  color:var(--muted);
   background: transparent;
   font-size: 12px;
 }

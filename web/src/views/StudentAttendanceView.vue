@@ -798,7 +798,7 @@ onUnmounted(() => {
 }
 .ticket-course strong,
 .location-list article strong {
-  color: #172b4d;
+  color:var(--ink);
   font-size: 15px;
 }
 .ticket-course p,
@@ -878,7 +878,7 @@ onUnmounted(() => {
   gap: 1px;
 }
 .record-head strong {
-  color: #172b4d;
+  color:var(--ink);
   font-size: 14px;
 }
 .record-head span {
@@ -915,7 +915,7 @@ onUnmounted(() => {
 }
 .course-identity h3 {
   margin: 2px 0;
-  color: #172b4d;
+  color:var(--ink);
   font-size: 20px;
   line-height: 1.25;
 }

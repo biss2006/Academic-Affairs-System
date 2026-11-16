@@ -2682,12 +2682,12 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
   margin: 20px 0;
 }
 .panel {
-  background: white;
+  background: var(--surface);
   border: 1px solid #e5eaf0;
-  border-radius: var(--radius-2xl);
+  border-radius: var(--radius-card);
   padding: 20px;
   margin-top: 18px;
-  box-shadow: 0 8px 25px #102a430d;
+  box-shadow: var(--shadow-card);
 }
 .title {
   display: flex;
@@ -2711,11 +2711,11 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
 }
 .result-card,
 .batch-grid article {
-  background: white;
+  background: var(--surface);
   border: 1px solid #e0e8ed;
-  border-radius: var(--radius-2xl);
+  border-radius: var(--radius-card);
   padding: 20px;
-  box-shadow: 0 8px 25px #102a430d;
+  box-shadow: var(--shadow-card);
 }
 .result-head,
 .batch-top {
@@ -2728,7 +2728,7 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
 }
 .result-head strong {
   font-size: 40px;
-  color: #087f5b;
+  color: var(--teal);
 }
 .rank-row {
   display: grid;
@@ -2995,7 +2995,7 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
 .lock-board {
   margin: 14px 0;
   border: 1px solid #dce9e7;
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-card);
   overflow: hidden;
 }
 .lock-board-title,

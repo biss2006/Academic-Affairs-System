@@ -821,14 +821,14 @@ onMounted(async () => {
 .card-title h3,
 .review-toolbar h3 {
   margin: 0;
-  color: #183b56;
+  color: var(--ink);
 }
 
 .page-heading p,
 .card-title p,
 .review-toolbar p {
   margin: 5px 0 0;
-  color: #6c7f90;
+  color: var(--muted);
 }
 
 .eyebrow {
@@ -845,7 +845,7 @@ onMounted(async () => {
 .application-card,
 .records-card {
   border: 1px solid var(--line);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-card);
 }
 
 .card-title > span {
@@ -881,7 +881,7 @@ onMounted(async () => {
 .submit-row p,
 .submit-row span {
   margin: 0;
-  color: #6c7f90;
+  color:var(--muted);
   font-size: 13px;
 }
 
@@ -934,7 +934,7 @@ onMounted(async () => {
 .record-item header span,
 .record-item small {
   margin-top: 4px;
-  color: #738596;
+  color:var(--muted);
 }
 
 .record-item p {

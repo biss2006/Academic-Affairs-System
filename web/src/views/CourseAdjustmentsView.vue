@@ -1118,7 +1118,7 @@ function showSub(type: string) {
 .adj-card {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-card);
   padding: 16px 20px;
 }
 .adj-card header {

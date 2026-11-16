@@ -1335,7 +1335,7 @@ onMounted(() => load());
   flex-direction: column;
   min-width: 0;
   padding: 17px 20px 15px;
-  color: #526078;
+  color:var(--muted);
 }
 
 .message-main header,
@@ -1364,7 +1364,7 @@ onMounted(() => load());
 }
 
 .category-label {
-  color: #334155;
+  color:var(--ink);
   background: #eef2f7;
 }
 
@@ -1380,7 +1380,7 @@ onMounted(() => load());
 
 .message-main time,
 .sent-card time {
-  color: #62748a;
+  color:var(--muted);
   font-size: 12px;
 }
 
@@ -1395,7 +1395,7 @@ onMounted(() => load());
 .message-main p,
 .sent-card p {
   margin: 0;
-  color: #526078;
+  color:var(--muted);
   font-size: 13px;
   line-height: 1.7;
   white-space: pre-wrap;
@@ -1428,7 +1428,7 @@ onMounted(() => load());
   gap: 8px 18px;
   margin-top: auto;
   padding-top: 12px;
-  color: #62748a;
+  color:var(--muted);
   font-size: 12px;
 }
 
@@ -1743,7 +1743,7 @@ onMounted(() => load());
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #3f4b60;
+  color:var(--ink);
   background: #eef1f5;
   font-size: 9px;
 }
@@ -1759,7 +1759,7 @@ onMounted(() => load());
   align-items: center;
   margin: -4px 0 18px;
   padding: 10px 12px;
-  color: #3f4b60;
+  color:var(--ink);
   background: var(--surface-muted);
   border-left: 3px solid var(--teal);
 }
@@ -1785,7 +1785,7 @@ onMounted(() => load());
   display: block;
   width: 100%;
   margin-top: 6px;
-  color: #62748a;
+  color:var(--muted);
   line-height: 1.5;
 }
 
@@ -1796,7 +1796,7 @@ onMounted(() => load());
 }
 
 .task-option small {
-  color: #62748a;
+  color:var(--muted);
 }
 
 .editor-form-item :deep(.el-form-item__content) {
@@ -1857,7 +1857,7 @@ onMounted(() => load());
 }
 
 .compose-actions span {
-  color: #64748b;
+  color:var(--muted);
   font-size: 11px;
 }
 
@@ -1885,17 +1885,17 @@ onMounted(() => load());
 .sent-card footer {
   margin-top: 15px;
   padding-top: 12px;
-  color: #64748b;
+  color:var(--muted);
   border-top: 1px solid #eef2f6;
   font-size: 12px;
 }
 
 .sent-card footer b {
-  color: #334155;
+  color:var(--ink);
 }
 
 .category-pill {
-  color: #334155;
+  color:var(--ink);
   background: #eef2f7;
 }
 
@@ -1921,7 +1921,7 @@ onMounted(() => load());
 
 :deep(.message-detail-dialog .el-dialog__body) {
   padding-top: 8px;
-  color: #3f4b60;
+  color:var(--ink);
   line-height: 1.75;
 }
 

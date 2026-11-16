@@ -2196,7 +2196,7 @@ onUnmounted(() => {
   padding: 13px 15px;
   display: grid;
   gap: 4px;
-  color: #64748b;
+  color:var(--muted);
   border-bottom: 1px solid var(--line);
   background: var(--surface-muted);
 }
@@ -2226,7 +2226,7 @@ onUnmounted(() => {
   box-shadow: 0 0 0 4px rgba(79, 224, 177, 0.14);
 }
 .check-in-console > strong {
-  color: #334155;
+  color:var(--ink);
   font:
     700 30px/1.1 "Arial Narrow",
     "Microsoft YaHei",
@@ -2413,7 +2413,7 @@ onUnmounted(() => {
     monospace;
 }
 .qr-course strong {
-  color: #172b4d;
+  color:var(--ink);
   font-size: 20px;
 }
 .qr-course small {
@@ -2436,7 +2436,7 @@ onUnmounted(() => {
   font-weight: 800;
 }
 .qr-status.ended {
-  color: #64748b;
+  color:var(--muted);
 }
 .qr-stage > p {
   margin: 0;
@@ -2473,7 +2473,7 @@ onUnmounted(() => {
   letter-spacing: 0.12em;
 }
 .statistics-head strong {
-  color: #172b4d;
+  color:var(--ink);
   font-size: 18px;
 }
 .statistics-head small {
@@ -2528,7 +2528,7 @@ onUnmounted(() => {
   border-right: none;
 }
 .summary-facts b {
-  color: #172b4d;
+  color:var(--ink);
   font:
     700 24px/1 "Arial Narrow",
     "Microsoft YaHei",
@@ -2591,7 +2591,7 @@ onUnmounted(() => {
   gap: 10px;
 }
 .statistics-charts article > header strong {
-  color: #172b4d;
+  color:var(--ink);
   font-size: 13px;
 }
 .statistics-charts article > header span {
@@ -2638,7 +2638,7 @@ onUnmounted(() => {
   gap: 2px;
 }
 .student-statistics > header strong {
-  color: #172b4d;
+  color:var(--ink);
   font-size: 14px;
 }
 .student-statistics > header span {

@@ -390,11 +390,11 @@ onMounted(loadPlugins)
 .plugin-card.disabled { border-top-color: #9aa4aa; opacity: .72; }
 .plugin-card-top { align-items: flex-start; display: flex; justify-content: space-between; }
 .plugin-symbol { align-items: center; background: #e9f1ef; color: var(--signal); display: flex; height: 34px; justify-content: center; width: 34px; }
-.plugin-card.disabled .plugin-symbol { background: #eef0f1; color: #7d878d; }
+.plugin-card.disabled .plugin-symbol { background: #eef0f1; color:var(--muted); }
 .plugin-state { align-items: center; display: flex; gap: 10px; }
 .plugin-state span { font-size: 10px; font-weight: 750; }
 .plugin-state .online { color: var(--signal); }
-.plugin-state .offline { color: #7d878d; }
+.plugin-state .offline { color:var(--muted); }
 .plugin-card h3 { font-size: 18px; margin: 17px 0 4px; }
 .plugin-card code { color: #7b868d; font-size: 10px; }
 .plugin-card > p { color: var(--muted); font-size: 12px; line-height: 1.6; margin: 14px 0; }

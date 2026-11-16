@@ -331,7 +331,7 @@ onMounted(async () => {
 .eyebrow { font: 700 11px/1.2 Consolas, monospace; letter-spacing: .18em; color: #e0b88f; }
 .filter-panel { padding: 16px; display: grid; grid-template-columns: minmax(190px, 1fr) minmax(170px, .8fr) minmax(260px, 1.4fr) auto auto auto; gap: 10px; align-items: center; border: 1px solid var(--line); background: var(--surface); }
 .summary-grid { display: grid; grid-template-columns: .7fr repeat(3, 1fr); gap: 14px; }
-.summary-card { min-height: 150px; padding: 20px; display: grid; align-content: center; gap: 10px; border: 1px solid #d7dfdf; background: var(--surface); box-shadow: 0 8px 24px rgba(31, 57, 59, .04); }
+.summary-card { min-height: 150px; padding: 20px; display: grid; align-content: center; gap: 10px; border: 1px solid #d7dfdf; background: var(--surface); box-shadow: var(--shadow-card); }
 .summary-card p, .summary-card small { margin: 0; color: var(--muted); }
 .summary-card p { font-size: 13px; }
 .summary-card small { line-height: 1.5; }

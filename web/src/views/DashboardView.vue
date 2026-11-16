@@ -736,7 +736,7 @@ watch(locale, async () => {
 .greeting-narrative {
   margin: -7px 0 0;
   padding: 0 3px;
-  color: #526078;
+  color:var(--muted);
   font-size: 12px;
   line-height: 1.7;
 }
@@ -750,7 +750,7 @@ watch(locale, async () => {
 .operation-alert-list button { padding: 14px 15px; display: grid; gap: 5px; text-align: left; border: 1px solid #e8e1d3; border-left: 3px solid var(--dashboard-amber); background: #fffcf6; }
 .operation-alert-list button.critical { border-left-color: #ba5145; background: #fff9f8; }
 .operation-alert-list b { color: #334254; font-size: 13px; }.operation-alert-list span { color: #6d7888; font-size: 11px; line-height: 1.5; }.operation-alert-list i { color: #8b6d3a; font-size: 11px; font-style: normal; }
-.operation-alerts > p { margin: 15px 0 0; color: #627184; font-size: 12px; }
+.operation-alerts > p { margin: 15px 0 0; color:var(--muted); font-size: 12px; }
 
 .overview-hero::after {
   content: "";

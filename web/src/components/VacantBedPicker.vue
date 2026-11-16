@@ -143,6 +143,6 @@ function onSelect(value: string) {
 .vacant-bed-picker { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .picker-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .bed-select { width: 100%; }
-.picker-footer { display: flex; align-items: center; justify-content: space-between; padding: 0 12px 4px; color: #798780; font-size: 12px; }
+.picker-footer { display: flex; align-items: center; justify-content: space-between; padding: 0 12px 4px; color:var(--muted); font-size: 12px; }
 @media (max-width: 720px) { .picker-filters { grid-template-columns: 1fr; } }
 </style>

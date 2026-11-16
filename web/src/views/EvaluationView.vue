@@ -1309,7 +1309,7 @@ onMounted(async () => {
   align-items: center;
   padding: 12px 16px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-card);
 }
 .eval-task-info {
   display: flex;
@@ -1321,11 +1321,11 @@ onMounted(async () => {
 }
 .eval-task-info span {
   font-size: 13px;
-  color: #606266;
+  color:var(--muted);
 }
 .eval-task-info small {
   font-size: 12px;
-  color: #5f6b7a;
+  color:var(--muted);
 }
 
 .eval-header {
@@ -1336,18 +1336,18 @@ onMounted(async () => {
   font-size: 16px;
 }
 .eval-header span {
-  color: #606266;
+  color:var(--muted);
   font-size: 14px;
 }
 .eval-header small {
   display: block;
-  color: #5f6b7a;
+  color:var(--muted);
   font-size: 12px;
 }
 
 .teacher-result-card {
   border: 1px solid var(--line);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-card);
   padding: 16px;
   margin-bottom: 12px;
 }
@@ -1363,12 +1363,12 @@ onMounted(async () => {
 }
 .result-header span {
   font-size: 13px;
-  color: #606266;
+  color:var(--muted);
 }
 .result-header small {
   display: block;
   font-size: 12px;
-  color: #5f6b7a;
+  color:var(--muted);
 }
 .result-total {
   text-align: right;
@@ -1380,7 +1380,7 @@ onMounted(async () => {
 .result-total small {
   display: block;
   font-size: 12px;
-  color: #5f6b7a;
+  color:var(--muted);
 }
 
 .result-dims {
@@ -1404,7 +1404,7 @@ onMounted(async () => {
 }
 .result-dim-item b small {
   font-size: 11px;
-  color: #5f6b7a;
+  color:var(--muted);
   font-weight: 400;
 }
 
@@ -1429,7 +1429,7 @@ onMounted(async () => {
 }
 .closure-heading p {
   margin: 0;
-  color: #606266;
+  color:var(--muted);
   font-size: 13px;
 }
 

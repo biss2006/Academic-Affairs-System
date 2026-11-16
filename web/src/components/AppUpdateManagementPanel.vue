@@ -415,7 +415,7 @@ onMounted(loadReleases)
 }
 
 .update-heading h3 { font-size: 17px; margin: 3px 0 4px; }
-.update-heading p { color: #526273; font-size: 12px; margin: 0; }
+.update-heading p { color:var(--muted); font-size: 12px; margin: 0; }
 .heading-actions { display: flex; gap: 8px; }
 
 .update-rules {
@@ -429,7 +429,7 @@ onMounted(loadReleases)
 }
 
 .update-rules strong { color: #1f7468; font-size: 11px; }
-.update-rules span { color: #526273; font-size: 11px; }
+.update-rules span { color:var(--muted); font-size: 11px; }
 .update-rules span::before { content: "·"; margin-right: 8px; }
 
 .update-filter {

@@ -1713,8 +1713,8 @@ onMounted(async () => {
   text-align: left;
   color: #1e293b;
   background: linear-gradient(145deg, #fff 48%, #f6f8fb);
-  border: 1px solid #dfe4eb;
-  border-radius: var(--radius-2xl);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
   cursor: pointer;
   transition:
     transform 0.18s ease,
@@ -1736,7 +1736,7 @@ onMounted(async () => {
 .launch-card:hover {
   transform: translateY(-2px);
   border-color: #aebbd0;
-  box-shadow: 0 12px 28px rgba(30, 41, 59, 0.08);
+  box-shadow: var(--shadow-card);
 }
 
 .launch-icon,
@@ -1895,7 +1895,7 @@ onMounted(async () => {
 }
 .appr-body p {
   margin: 0 0 4px;
-  color: #606266;
+  color:var(--muted);
   font-size: 12px;
   line-height: 1.55;
 }

@@ -2952,7 +2952,7 @@ onMounted(async () => {
   text-align: right;
 }
 .project-group-task b {
-  color: #365364;
+  color:var(--ink);
   font-size: 12px;
 }
 .project-group-projects {
@@ -2961,15 +2961,16 @@ onMounted(async () => {
   padding: 0;
 }
 .project-table {
-  --el-table-border-color: #dce5ea;
-  --el-table-header-bg-color: #f7fafb;
-  --el-table-row-hover-bg-color: #f6fafb;
+  --el-table-border-color: var(--table-border);
+  --el-table-header-bg-color: var(--table-header-surface);
+  --el-table-row-hover-bg-color: var(--table-row-hover);
   width: 100%;
 }
 .project-table :deep(th.el-table__cell) {
   padding: 8px 0;
-  color: #617986;
-  font-size: 11px;
+  color: var(--table-header-text);
+  background: var(--table-header-surface);
+  font-size: 12px;
   font-weight: 650;
 }
 .project-table :deep(td.el-table__cell) {
@@ -2992,14 +2993,14 @@ onMounted(async () => {
 .table-project-name small,
 .table-schedule small {
   overflow: hidden;
-  color: #667f8d;
+  color:var(--muted);
   font-size: 11px;
   line-height: 1.45;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .table-schedule b {
-  color: #365364;
+  color:var(--ink);
   font-size: 12px;
   font-weight: 600;
 }
@@ -3027,7 +3028,7 @@ onMounted(async () => {
   line-height: 1.55;
 }
 .student-project-detail b {
-  color: #304d5d;
+  color:var(--ink);
 }
 .student-session-menu {
   display: grid;
@@ -3068,12 +3069,12 @@ onMounted(async () => {
   min-width: 0;
 }
 .student-session-option > div b {
-  color: #304d5d;
+  color:var(--ink);
   font-size: 11px;
 }
 .student-session-option > div span {
   overflow: hidden;
-  color: #6a808b;
+  color:var(--muted);
   font-size: 10px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3083,8 +3084,9 @@ onMounted(async () => {
   border: 0;
   border-top: 1px solid #dce5ea;
   border-left: 4px solid var(--lab-blue);
+  border-radius: var(--radius-card);
   background: var(--surface);
-  box-shadow: none;
+  box-shadow: var(--shadow-card);
 }
 .project-card.is-flexible {
   border-top-color: var(--lab-teal);
@@ -3099,7 +3101,7 @@ onMounted(async () => {
   padding: 18px 20px 10px;
 }
 .project-code {
-  color: #667f8d;
+  color:var(--muted);
   font:
     700 10px/1.2 Consolas,
     monospace;
@@ -3184,7 +3186,7 @@ onMounted(async () => {
   text-transform: uppercase;
 }
 .session-board-head b {
-  color: #304d5d;
+  color:var(--ink);
   font-size: 11px;
   font-weight: 500;
 }
@@ -3575,7 +3577,7 @@ onMounted(async () => {
   }
   .mobile-project-card > p {
     margin: 9px 0 0;
-    color: #667f8d;
+    color:var(--muted);
     font-size: 12px;
     line-height: 1.6;
   }
@@ -3588,7 +3590,7 @@ onMounted(async () => {
     background: #f6fafb;
   }
   .mobile-project-arrangement > b {
-    color: #365364;
+    color:var(--ink);
     font-size: 12px;
   }
   .mobile-project-arrangement > span {
@@ -3624,7 +3626,7 @@ onMounted(async () => {
     min-width: 0;
   }
   .mobile-session-list strong {
-    color: #304d5d;
+    color:var(--ink);
     font-size: 12px;
   }
   .mobile-session-list small {
