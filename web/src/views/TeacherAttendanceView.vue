@@ -1978,7 +1978,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 12px;
   border: 1px solid var(--line);
-  background: #fbfcfd;
+  background: var(--surface-muted);
 }
 .attendance-toolbar .el-input,
 .attendance-toolbar .el-select {
@@ -2012,14 +2012,14 @@ onUnmounted(() => {
   width: 100%;
   padding: 12px 14px;
   border: none;
-  border-bottom: 1px solid #edf0f4;
+  border-bottom: 1px solid var(--line);
   background: none;
   cursor: pointer;
   text-align: left;
   transition: background 0.15s;
 }
 .attendance-task-list button:hover {
-  background: #f5f7fa;
+  background: var(--surface-muted);
 }
 .attendance-task-list button.active {
   padding-left: 11px;
@@ -2055,7 +2055,7 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: 12px;
   border-bottom: 1px solid var(--line);
-  background: #f8fafb;
+  background: var(--surface-muted);
 }
 .attendance-subhead strong {
   font-size: 15px;
@@ -2074,7 +2074,7 @@ onUnmounted(() => {
   gap: 8px;
   padding: 10px 14px;
   border-bottom: 1px solid var(--line);
-  background: #fbfcfd;
+  background: var(--surface-muted);
 }
 .attendance-sheet-filters .el-input {
   flex: 1;
@@ -2093,7 +2093,7 @@ onUnmounted(() => {
   width: 100%;
   padding: 12px 16px;
   border: none;
-  border-bottom: 1px solid #edf0f4;
+  border-bottom: 1px solid var(--line);
   background: none;
   cursor: pointer;
   text-align: left;
@@ -2102,7 +2102,7 @@ onUnmounted(() => {
   transition: background 0.15s;
 }
 .attendance-sheet-list > button:hover {
-  background: #f5f7fa;
+  background: var(--surface-muted);
 }
 .attendance-sheet-list > button.active {
   padding-left: 13px;
@@ -2168,7 +2168,7 @@ onUnmounted(() => {
 .attendance-panel > header {
   padding: 14px 16px;
   border-bottom: 1px solid var(--line);
-  background: #f8fafb;
+  background: var(--surface-muted);
 }
 .attendance-panel > header strong {
   font-size: 15px;
@@ -2194,8 +2194,8 @@ onUnmounted(() => {
   display: grid;
   gap: 4px;
   color: #64748b;
-  border-bottom: 1px solid #dce4ed;
-  background: #f5f7fa;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-muted);
 }
 .check-in-console.open {
   color: #d8f4ec;
@@ -2251,8 +2251,8 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  border-bottom: 1px solid #edf0f4;
-  background: #fff;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
 }
 .batch-row > span {
   font-size: 11px;
@@ -2311,7 +2311,7 @@ onUnmounted(() => {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);
   gap: 2px 7px;
-  color: #344054;
+  color: var(--text-secondary);
   text-align: left;
   border: 1px solid #d8dee7;
   background: white;
@@ -2349,8 +2349,8 @@ onUnmounted(() => {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 0 16px;
-  border: 1px solid #dce4ed;
-  background: #f7f9fb;
+  border: 1px solid var(--line);
+  background: var(--surface-muted);
 }
 .online-settings :deep(.el-form-item) {
   margin-bottom: 10px;
@@ -2367,7 +2367,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  border-top: 1px solid #dce4ed;
+  border-top: 1px solid var(--line);
 }
 .location-anchor > div {
   min-width: 0;
@@ -2385,7 +2385,7 @@ onUnmounted(() => {
   display: grid;
 }
 .location-anchor b {
-  color: #344054;
+  color: var(--text-secondary);
   font-size: 11px;
 }
 .location-anchor span {
@@ -2447,7 +2447,7 @@ onUnmounted(() => {
 .attendance-statistics {
   min-width: 0;
   overflow: hidden;
-  background: #f7f9fb;
+  background: var(--surface-muted);
 }
 .statistics-head {
   min-height: 76px;
@@ -2519,7 +2519,7 @@ onUnmounted(() => {
   display: grid;
   align-content: center;
   gap: 4px;
-  border-right: 1px solid #edf0f4;
+  border-right: 1px solid var(--line);
 }
 .summary-facts > div:last-child {
   border-right: none;
@@ -2565,9 +2565,9 @@ onUnmounted(() => {
   grid-column: 1 / -1;
   margin: 0;
   padding: 8px 20px;
-  color: #667085;
+  color: var(--muted);
   font-size: 10px;
-  border-top: 1px solid #edf0f4;
+  border-top: 1px solid var(--line);
 }
 .statistics-charts {
   padding: 16px;
@@ -2610,7 +2610,7 @@ onUnmounted(() => {
   background: white;
 }
 .statistics-empty strong {
-  color: #344054;
+  color: var(--text-secondary);
   font-size: 14px;
 }
 .statistics-empty span {
@@ -2777,7 +2777,7 @@ onUnmounted(() => {
     border-right: none;
   }
   .summary-facts > div:nth-child(-n + 2) {
-    border-bottom: 1px solid #edf0f4;
+    border-bottom: 1px solid var(--line);
   }
   .status-rail {
     grid-column: 1;

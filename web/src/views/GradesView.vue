@@ -2291,8 +2291,8 @@ onMounted(async () => {
   align-items: baseline;
   gap: 8px;
   padding: 12px;
-  border-radius: 6px;
-  background: #f5f7fa;
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
 }
 .weight-sum b {
   font:
@@ -2333,7 +2333,7 @@ onMounted(async () => {
   gap: 8px;
   padding: 6px 10px;
   background: #eef5f0;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .item-row > span:first-child {
   flex: 1;
@@ -2353,7 +2353,7 @@ onMounted(async () => {
 .grade-submission-batches {
   margin: 12px 16px 0;
   border: 1px solid #d8e2ef;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: #f8fbff;
 }
 .grade-submission-batches > header {
@@ -2434,7 +2434,7 @@ onMounted(async () => {
   align-items: center;
   justify-content: center;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .score-cell.is-failed {
   color: #b42318;
@@ -2450,7 +2450,7 @@ onMounted(async () => {
   color: #b42318;
   background: #fdecec;
   border: 1px solid #f4b8b2;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 8px;
 }
 .transcript-result.is-failed b {
@@ -2632,7 +2632,7 @@ onMounted(async () => {
   flex-wrap: wrap;
   gap: 8px;
   padding: 12px 16px;
-  border-top: 1px solid #e4e7ed;
+  border-top: 1px solid var(--line);
   background: #fafbfc;
 }
 .grade-actions-buttons {
@@ -2680,7 +2680,7 @@ onMounted(async () => {
   flex-wrap: wrap;
   padding: 12px 16px;
   border-bottom: 1px solid var(--line);
-  background: #f7f9fb;
+  background: var(--surface-muted);
 }
 .grade-record-toolbar .el-input {
   width: min(300px, 100%);

@@ -609,7 +609,7 @@ onBeforeUnmount(() => {
   gap: 18px;
   align-items: center;
   border: 1px solid #cfd8e5;
-  background: #f7f9fc;
+  background: var(--surface-muted);
 }
 .next-term-brief > header span {
   color: var(--teal);
@@ -702,7 +702,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   border-bottom: 1px solid var(--line);
-  background: #f7f9fc;
+  background: var(--surface-muted);
 }
 .course-pool h3,
 .semester-runway h3 { margin: 5px 0 0; font-size: 15px; }
@@ -722,7 +722,7 @@ onBeforeUnmount(() => {
   display: grid;
   gap: 8px;
   border-bottom: 1px solid var(--line);
-  background: #f7f9fc;
+  background: var(--surface-muted);
 }
 .batch-arrange-bar > div {
   display: grid;

@@ -2639,7 +2639,7 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
   justify-content: space-between;
   align-items: center;
   padding: 30px 34px;
-  border-radius: 20px;
+  border-radius: var(--radius-feature);
   background: linear-gradient(135deg, #102a43, #15616d 60%, #2c7a7b);
   color: white;
   box-shadow: 0 18px 45px #0f3d4a2b;
@@ -2661,7 +2661,7 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
   width: 130px;
   height: 108px;
   border: 1px solid #ffffff38;
-  border-radius: 18px;
+  border-radius: var(--radius-feature);
   background: #ffffff15;
   display: grid;
   place-items: center;
@@ -2684,7 +2684,7 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
 .panel {
   background: white;
   border: 1px solid #e5eaf0;
-  border-radius: 16px;
+  border-radius: var(--radius-2xl);
   padding: 20px;
   margin-top: 18px;
   box-shadow: 0 8px 25px #102a430d;
@@ -2701,7 +2701,7 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
 }
 .title p {
   margin: 0;
-  color: #667085;
+  color: var(--muted);
 }
 .result-grid {
   display: grid;
@@ -2713,7 +2713,7 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
 .batch-grid article {
   background: white;
   border: 1px solid #e0e8ed;
-  border-radius: 16px;
+  border-radius: var(--radius-2xl);
   padding: 20px;
   box-shadow: 0 8px 25px #102a430d;
 }
@@ -2740,7 +2740,7 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
 .metrics span {
   background: #f1f7f6;
   padding: 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   text-align: center;
 }
 .dimension-row {
@@ -2756,7 +2756,7 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
   flex-direction: column;
 }
 .dimension-row small {
-  color: #667085;
+  color: var(--muted);
   margin-top: 3px;
 }
 .workbench-tabs {
@@ -2771,7 +2771,7 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
   margin: 13px 0 5px;
 }
 .batch-grid p {
-  color: #667085;
+  color: var(--muted);
 }
 .stage-track {
   display: grid;
@@ -2939,7 +2939,7 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
   gap: 7px;
   margin: 14px 0;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: #eaf8f5;
   color: #17685f;
   font-size: 13px;
@@ -2978,7 +2978,7 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
 }
 .schedule-strip span {
   font-size: 12px;
-  color: #344054;
+  color: var(--text-secondary);
 }
 .schedule-strip b {
   grid-column: 2;
@@ -2995,7 +2995,7 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
 .lock-board {
   margin: 14px 0;
   border: 1px solid #dce9e7;
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   overflow: hidden;
 }
 .lock-board-title,
@@ -3075,7 +3075,7 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
 }
 .live-detail-list small {
   margin-top: 3px;
-  color: #667085;
+  color: var(--muted);
 }
 .live-detail-list strong {
   color: #087f5b;
@@ -3098,7 +3098,7 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
   margin: 0 0 16px;
   padding: 14px;
   border: 1px solid #e3ebe9;
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   background: #f7faf9;
 }
 @media (max-width: 1100px) {

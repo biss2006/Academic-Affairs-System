@@ -373,7 +373,7 @@ h2 {
 }
 
 .query-card {
-  border-color: #dce6eb;
+  border-color: var(--line);
 }
 
 .query-form {
@@ -409,8 +409,8 @@ h2 {
 .result-panel {
   min-height: 260px;
   padding: 22px;
-  border: 1px solid #dce6eb;
-  background: #fff;
+  border: 1px solid var(--line);
+  background: var(--surface);
 }
 
 .result-heading {
@@ -457,7 +457,7 @@ h2 {
 }
 
 .building-groups article {
-  border: 1px solid #dfe8ec;
+  border: 1px solid var(--line);
 }
 
 .building-groups article > header {
@@ -495,7 +495,7 @@ h2 {
   align-items: flex-start;
   flex-direction: column;
   padding: 14px;
-  background: #fff;
+  background: var(--surface);
 }
 
 .room-item b {

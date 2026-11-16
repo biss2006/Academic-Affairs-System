@@ -159,17 +159,17 @@ onMounted(async () => {
 .roster-toolbar {
   min-height: 56px; padding: 10px 16px;
   display: flex; align-items: center; gap: 12px;
-  border: 1px solid var(--line); background: #fbfcfd;
+  border: 1px solid var(--line); background: var(--surface-muted);
 }
 .roster-toolbar .el-select { width: 260px; }
 .roster-toolbar > span { color: var(--muted); font-size: 12px; }
 .roster-workspace { display: grid; grid-template-columns: 280px minmax(0, 1fr); min-height: 420px; border: 1px solid var(--line); background: white; }
 .roster-task-list { border-right: 1px solid var(--line); overflow-y: auto; max-height: 600px; }
 .roster-task-list button {
-  display: grid; gap: 3px; width: 100%; padding: 14px 16px; border: none; border-bottom: 1px solid #edf0f4;
+  display: grid; gap: 3px; width: 100%; padding: 14px 16px; border: none; border-bottom: 1px solid var(--line);
   background: none; cursor: pointer; text-align: left; transition: background .15s;
 }
-.roster-task-list button:hover { background: #f5f7fa; }
+.roster-task-list button:hover { background: var(--surface-muted); }
 .roster-task-list button.active { background: #e9f3f5; border-left: 3px solid #176b87; }
 .roster-task-list button > span { color: var(--teal); font: 700 10px/1.2 Consolas, monospace; }
 .roster-task-list button > b { font-size: 14px; }
@@ -178,7 +178,7 @@ onMounted(async () => {
 .roster-detail { min-height: 420px; }
 .roster-head {
   padding: 18px 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  border-bottom: 1px solid var(--line); background: #f8fafb;
+  border-bottom: 1px solid var(--line); background: var(--surface-muted);
 }
 .roster-head h3 { margin: 5px 0 4px; font-size: 18px; }
 .roster-head p { color: var(--muted); font-size: 12px; margin: 0; }

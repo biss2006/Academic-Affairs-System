@@ -815,7 +815,7 @@ onUnmounted(() => {
   color: #176b87;
 }
 .ticket-time b {
-  color: #344054;
+  color: var(--text-secondary);
   font-size: 12px;
 }
 .ticket-time small {
@@ -824,7 +824,7 @@ onUnmounted(() => {
   font-size: 9px;
 }
 .location-list {
-  border-top: 1px solid #dce4ed;
+  border-top: 1px solid var(--line);
 }
 .location-list article {
   padding: 13px 16px;
@@ -832,7 +832,7 @@ onUnmounted(() => {
   grid-template-columns: 38px minmax(180px, 1fr) minmax(160px, 0.7fr) auto;
   align-items: center;
   gap: 12px;
-  border-bottom: 1px solid #e3e9ef;
+  border-bottom: 1px solid var(--line);
   background: white;
 }
 .location-list article:last-child {
@@ -871,7 +871,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   border: 1px solid var(--line);
-  background: #fbfcfd;
+  background: var(--surface-muted);
 }
 .record-head > div {
   display: grid;
@@ -898,7 +898,7 @@ onUnmounted(() => {
   min-height: 104px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 176px;
-  border-bottom: 1px solid #dce4ed;
+  border-bottom: 1px solid var(--line);
 }
 .course-identity {
   padding: 18px 20px;
@@ -962,21 +962,21 @@ onUnmounted(() => {
 .course-summary {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  border-bottom: 1px solid #e3e9ef;
-  background: #f8fafc;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-muted);
 }
 .course-summary > div {
   min-width: 0;
   padding: 10px 12px;
   display: grid;
   gap: 2px;
-  border-right: 1px solid #e3e9ef;
+  border-right: 1px solid var(--line);
 }
 .course-summary > div:last-child {
   border-right: none;
 }
 .course-summary b {
-  color: #344054;
+  color: var(--text-secondary);
   font:
     700 18px/1.1 "Arial Narrow",
     "Microsoft YaHei",
@@ -1005,7 +1005,7 @@ onUnmounted(() => {
   grid-template-columns: 46px minmax(160px, 1fr) minmax(120px, auto) auto;
   align-items: center;
   gap: 12px;
-  border-bottom: 1px solid #edf0f4;
+  border-bottom: 1px solid var(--line);
 }
 .session-row:last-child {
   border-bottom: none;
@@ -1037,7 +1037,7 @@ onUnmounted(() => {
 }
 .session-info strong {
   overflow: hidden;
-  color: #344054;
+  color: var(--text-secondary);
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1114,7 +1114,7 @@ onUnmounted(() => {
     border-right: none;
   }
   .course-summary > div:nth-child(-n + 3) {
-    border-bottom: 1px solid #e3e9ef;
+    border-bottom: 1px solid var(--line);
   }
   .session-row {
     grid-template-columns: 42px minmax(0, 1fr) auto;

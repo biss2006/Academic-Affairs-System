@@ -1116,9 +1116,9 @@ function showSub(type: string) {
   gap: 12px;
 }
 .adj-card {
-  background: #fff;
-  border: 1px solid #e4e7ed;
-  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
   padding: 16px 20px;
 }
 .adj-card header {
@@ -1229,7 +1229,7 @@ function showSub(type: string) {
 .adjustment-step {
   padding: 16px;
   border: 1px solid var(--line);
-  background: #fbfcfd;
+  background: var(--surface-muted);
 }
 .adjustment-step > header {
   display: flex;

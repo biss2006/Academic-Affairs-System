@@ -661,14 +661,14 @@ onMounted(async () => {
   display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;
   margin-bottom: 12px;
 }
-.chart-box { width: 100%; height: 340px; background: var(--el-fill-color-lighter, #fafafa); border-radius: 8px }
+.chart-box { width: 100%; height: 340px; background: var(--el-fill-color-lighter, #fafafa); border-radius: var(--radius-control) }
 
 .metrics-strip {
   display: flex; gap: 16px; margin-bottom: 16px; flex-wrap: wrap;
 }
 .metric-chip {
   background: var(--el-color-primary-light-9, #ecf5ff); color: var(--el-color-primary, #409EFF);
-  padding: 6px 16px; border-radius: 20px; font-size: 14px;
+  padding: 6px 16px; border-radius: var(--radius-feature); font-size: 14px;
 }
 .metric-chip b { margin-right: 4px }
 

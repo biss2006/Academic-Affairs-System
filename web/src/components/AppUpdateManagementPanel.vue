@@ -394,7 +394,7 @@ onMounted(loadReleases)
 
 <style scoped>
 .update-panel {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid #d8dee1;
   min-width: 0;
 }

@@ -103,7 +103,7 @@ const safeHtml = computed(() => DOMPurify.sanitize(props.content, {
   max-width: 100%;
   height: auto;
   margin: 0 auto;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 .rich-message-content :deep(figcaption) {
@@ -145,7 +145,7 @@ const safeHtml = computed(() => DOMPurify.sanitize(props.content, {
 .rich-message-content :deep(table) {
   width: 100%;
   border-collapse: collapse;
-  background: #fff;
+  background: var(--surface);
 }
 
 .rich-message-content :deep(th),

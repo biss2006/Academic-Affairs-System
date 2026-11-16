@@ -1609,7 +1609,7 @@ onMounted(async () => {
   grid-template-columns: 1fr 48px 1fr 48px 1fr;
   align-items: stretch;
   border: 1px solid #d8e4e7;
-  background: #fff;
+  background: var(--surface);
 }
 .assessment-flow > div {
   padding: 15px 18px;
@@ -1670,7 +1670,7 @@ onMounted(async () => {
   overflow: hidden;
   border: 1px solid #d9e4e8;
   border-left: 4px solid var(--grade-blue);
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 4px 13px rgb(30 68 86 / 4%);
 }
 .grade-course-head {
@@ -1765,7 +1765,7 @@ onMounted(async () => {
 .student-course-result {
   overflow: hidden;
   border: 1px solid #cfdee3;
-  background: #fff;
+  background: var(--surface);
 }
 .student-course-head {
   min-height: 76px;
@@ -1830,7 +1830,7 @@ onMounted(async () => {
   font-size: 10px;
 }
 .student-grade-table {
-  --el-table-border-color: #dce5e8;
+  --el-table-border-color: var(--line);
   --el-table-header-bg-color: #f7fafb;
   width: 100%;
 }
@@ -1951,8 +1951,8 @@ onMounted(async () => {
   padding: 14px;
   display: grid;
   gap: 8px;
-  border: 1px solid #dce5e8;
-  background: #f8fafb;
+  border: 1px solid var(--line);
+  background: var(--surface-muted);
 }
 .scheme-basics label > span {
   color: var(--grade-ink);
@@ -1963,13 +1963,13 @@ onMounted(async () => {
   line-height: 1.5;
 }
 .rubric-editor {
-  border: 1px solid #dce5e8;
+  border: 1px solid var(--line);
 }
 .rubric-editor header {
   padding: 12px 14px;
   display: flex;
   justify-content: space-between;
-  border-bottom: 1px solid #dce5e8;
+  border-bottom: 1px solid var(--line);
   background: #f3f7f7;
 }
 .rubric-editor header div {
@@ -2019,7 +2019,7 @@ onMounted(async () => {
   justify-content: space-between;
   gap: 20px;
   border-bottom: 1px solid #d9e3e6;
-  background: #fff;
+  background: var(--surface);
 }
 .workbench-head span {
   color: #5d7c89;
@@ -2056,7 +2056,7 @@ onMounted(async () => {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   border: 1px solid #d9e4e6;
-  background: #fff;
+  background: var(--surface);
 }
 .workbench-metrics div {
   padding: 12px 16px;
@@ -2136,7 +2136,7 @@ onMounted(async () => {
   justify-content: space-between;
   gap: 14px;
   border-top: 1px solid #d9e3e6;
-  background: #fff;
+  background: var(--surface);
 }
 .workbench-actions > div {
   display: flex;
@@ -2195,7 +2195,7 @@ onMounted(async () => {
     padding-top: 12px;
     grid-template-columns: auto auto;
     gap: 8px;
-    border-top: 1px solid #dce6e8;
+    border-top: 1px solid var(--line);
     border-left: 0;
   }
   .result-facts {

@@ -262,28 +262,28 @@ onBeforeUnmount(() => {
 <style scoped>
 .actions { display: flex; gap: 10px; }
 .scope-panel, .chart-panel { background: var(--el-bg-color); border: 1px solid var(--el-border-color-lighter); box-shadow: 0 10px 30px rgb(21 47 82 / 5%); }
-.scope-tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid #dfe5ee; background: #f6f8fb; }
-.scope-tabs button { min-height: 58px; padding: 10px 18px; border: 0; border-right: 1px solid #e2e7ef; color: #667085; background: transparent; cursor: pointer; text-align: left; transition: color .2s ease, background .2s ease, box-shadow .2s ease; }
+.scope-tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid #dfe5ee; background: var(--surface-muted); }
+.scope-tabs button { min-height: 58px; padding: 10px 18px; border: 0; border-right: 1px solid #e2e7ef; color: var(--muted); background: transparent; cursor: pointer; text-align: left; transition: color .2s ease, background .2s ease, box-shadow .2s ease; }
 .scope-tabs button:last-child { border-right: 0; }
 .scope-tabs button span, .scope-tabs button small { display: block; }
 .scope-tabs button span { font-weight: 700; font-size: 14px; }
 .scope-tabs button small { margin-top: 3px; color: #98a2b3; font: 11px Consolas, monospace; }
-.scope-tabs button.active { color: #173f78; background: #fff; box-shadow: inset 0 3px #315a9b; }
+.scope-tabs button.active { color: #173f78; background: var(--surface); box-shadow: inset 0 3px #315a9b; }
 .scope-tabs button:focus-visible { outline: 2px solid #315a9b; outline-offset: -3px; }
 .scope-summary { display: grid; grid-template-columns: minmax(220px, .8fr) 1.6fr; gap: 36px; padding: 28px 30px; }
 .average-score { padding-right: 30px; border-right: 1px solid #e3e8ef; }
-.average-score span, .average-score small { display: block; color: #667085; }
+.average-score span, .average-score small { display: block; color: var(--muted); }
 .average-score span { font-size: 12px; font-weight: 700; }
 .average-score strong { display: block; margin: 9px 0 7px; color: #173f78; font: 700 48px/1 Consolas, monospace; }
 .average-score small { font-size: 11px; }
 .scope-summary dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 0; align-items: stretch; }
-.scope-summary dl div { padding: 14px 16px; background: #f7f9fc; border-left: 2px solid #d5deeb; }
-.scope-summary dt { color: #667085; font-size: 11px; }
+.scope-summary dl div { padding: 14px 16px; background: var(--surface-muted); border-left: 2px solid #d5deeb; }
+.scope-summary dt { color: var(--muted); font-size: 11px; }
 .scope-summary dd { margin: 8px 0 0; color: #243b5a; font: 700 20px/1.1 Consolas, monospace; }
 .chart-panel { margin-top: 18px; padding: 22px 26px; }
 .chart-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; }
 .chart-heading h3 { margin: 4px 0 0; }
-.chart-heading p { max-width: 420px; margin: 0; color: #667085; font-size: 12px; text-align: right; }
+.chart-heading p { max-width: 420px; margin: 0; color: var(--muted); font-size: 12px; text-align: right; }
 .score-chart { height: 350px; margin-top: 10px; }
 @media (max-width: 760px) {
   .page-intro { align-items: flex-start; }

@@ -1085,7 +1085,7 @@ onMounted(load);
   margin: -2px 0 16px;
   padding: 12px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: var(--soft);
 }
 .permission-preview > span:first-child {

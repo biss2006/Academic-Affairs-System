@@ -159,9 +159,9 @@ function resizeTrend() {
 
 <style scoped>
 .academic-overview-page { max-width: 1180px; }
-.overview-note { display: flex; align-items: flex-start; gap: 10px; padding: 13px 16px; color: #35506f; background: #edf5fc; border: 1px solid #cbddec; border-radius: 8px; font-size: 13px; line-height: 1.6; }
+.overview-note { display: flex; align-items: flex-start; gap: 10px; padding: 13px 16px; color: #35506f; background: #edf5fc; border: 1px solid #cbddec; border-radius: var(--radius-control); font-size: 13px; line-height: 1.6; }
 .overview-note .el-icon { flex: 0 0 auto; margin-top: 3px; color: #315a9b; font-size: 17px; }
-.overview-card { overflow: hidden; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 5px 18px rgb(31 66 112 / 6%); }
+.overview-card { overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: 0 5px 18px rgb(31 66 112 / 6%); }
 .overview-card header { display: flex; align-items: end; justify-content: space-between; gap: 16px; padding: 20px 22px; border-bottom: 1px solid var(--line); background: linear-gradient(110deg, #f7faff, #fff); }
 .overview-card header span { color: #527199; font: 700 10px/1.2 system-ui, sans-serif; letter-spacing: .12em; }
 .overview-card h3 { margin: 5px 0 0; color: var(--ink); font-size: 18px; }
@@ -170,7 +170,7 @@ function resizeTrend() {
 .overview-table strong { display: block; color: var(--ink); font-size: 14px; }
 .overview-table small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
 .metric-value { color: #1e518e; font: 700 22px/1 Consolas, monospace; }
-.trend-card { overflow: hidden; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 5px 18px rgb(31 66 112 / 6%); }
+.trend-card { overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: 0 5px 18px rgb(31 66 112 / 6%); }
 .trend-card header { display: flex; align-items: end; justify-content: space-between; gap: 16px; padding: 20px 22px 14px; }
 .trend-card header span { color: #527199; font: 700 10px/1.2 system-ui, sans-serif; letter-spacing: .12em; }
 .trend-card h3 { margin: 5px 0 0; color: var(--ink); font-size: 18px; }

@@ -948,7 +948,7 @@ onMounted(refreshAll);
 
 .swagger-panel {
   align-items: center;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-left: 4px solid var(--signal);
   display: flex;
@@ -1357,7 +1357,7 @@ onMounted(refreshAll);
 }
 .ledger-tabs span {
   background: #edf1f1;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   font-size: 10px;
   margin-left: 6px;
   padding: 2px 6px;

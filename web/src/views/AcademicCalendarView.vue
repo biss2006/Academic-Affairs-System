@@ -629,8 +629,8 @@ watch(locale, load);
 .calendar-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
-  border: 1px solid #dce6e8;
-  background: #fff;
+  border: 1px solid var(--line);
+  background: var(--surface);
 }
 .weekdays,
 .week-days,
@@ -639,7 +639,7 @@ watch(locale, load);
   grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 .weekdays {
-  border-bottom: 1px solid #dce6e8;
+  border-bottom: 1px solid var(--line);
   background: #edf4f5;
 }
 .weekdays span {
@@ -666,13 +666,13 @@ watch(locale, load);
   min-height: 120px;
   padding: 8px;
   border-right: 1px solid #e4ecee;
-  background: #fff;
+  background: var(--surface);
 }
 .calendar-day:nth-child(7n) {
   border-right: 0;
 }
 .calendar-day.muted {
-  background: #fafcfc;
+  background: var(--surface-muted);
 }
 .calendar-day.weekend:not(.muted) {
   background: #fffafa;
@@ -735,7 +735,7 @@ watch(locale, load);
   font-size: 11px;
 }
 .month-agenda {
-  border-left: 1px solid #dce6e8;
+  border-left: 1px solid var(--line);
   background: #f9fbfb;
 }
 .month-agenda header {
@@ -815,7 +815,7 @@ watch(locale, load);
   margin-top: 14px;
   padding: 10px;
   border: 1px solid #e1eaed;
-  background: #fafcfc;
+  background: var(--surface-muted);
 }
 .holiday-preview-list {
   display: flex;
@@ -845,7 +845,7 @@ watch(locale, load);
     grid-template-columns: 1fr;
   }
   .month-agenda {
-    border-top: 1px solid #dce6e8;
+    border-top: 1px solid var(--line);
     border-left: 0;
   }
   .agenda-items {

@@ -386,11 +386,11 @@ onMounted(load)
 
 <style scoped>
 .document-page { display: grid; gap: 18px; }
-.document-hero { display: flex; align-items: end; justify-content: space-between; gap: 24px; padding: 26px 28px; border-radius: 12px; color: #f4fbf8; background: linear-gradient(120deg, #173b3a, #245e55 68%, #33746a); box-shadow: 0 14px 34px rgba(25, 65, 60, .16); }
+.document-hero { display: flex; align-items: end; justify-content: space-between; gap: 24px; padding: 26px 28px; border-radius: var(--radius-xl); color: #f4fbf8; background: linear-gradient(120deg, #173b3a, #245e55 68%, #33746a); box-shadow: 0 14px 34px rgba(25, 65, 60, .16); }
 .document-hero span { font: 650 10px/1.2 Consolas, monospace; letter-spacing: .18em; opacity: .72; }
 .document-hero h2 { margin: 8px 0 5px; font: 700 27px/1.25 Georgia, "Noto Serif SC", serif; }
 .document-hero p { margin: 0; color: rgba(244, 251, 248, .74); font-size: 13px; }
-.trust-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; overflow: hidden; border: 1px solid #dce7e4; border-radius: 10px; background: #dce7e4; }
+.trust-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; overflow: hidden; border: 1px solid #dce7e4; border-radius: var(--radius-card); background: #dce7e4; }
 .trust-strip div { display: grid; gap: 3px; padding: 14px 18px; background: #f8fbfa; }
 .trust-strip b { color: #244d48; font-size: 13px; }
 .trust-strip span { color: #71807e; font-size: 11px; }
@@ -398,8 +398,8 @@ onMounted(load)
 .document-toolbar .el-select { width: 180px; }
 .document-toolbar > span { margin-left: auto; color: #7b8785; font-size: 12px; }
 .document-list { display: grid; gap: 12px; min-height: 180px; }
-.document-card { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; gap: 18px; align-items: center; padding: 18px; border: 1px solid #e0e7e5; border-radius: 10px; background: white; }
-.document-mark { display: grid; place-content: center; width: 62px; height: 76px; border-radius: 5px 5px 12px 5px; color: white; background: #245e55; box-shadow: 0 8px 18px rgba(36, 94, 85, .18); }
+.document-card { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; gap: 18px; align-items: center; padding: 18px; border: 1px solid #e0e7e5; border-radius: var(--radius-card); background: white; }
+.document-mark { display: grid; place-content: center; width: 62px; height: 76px; border-radius: var(--radius-sm) 5px 12px 5px; color: white; background: #245e55; box-shadow: 0 8px 18px rgba(36, 94, 85, .18); }
 .document-mark.certificate { background: #6b5541; }
 .document-mark span { font: 800 18px/1 Consolas, monospace; letter-spacing: .1em; }
 .document-mark small { margin-top: 7px; text-align: center; font: 700 8px/1 Consolas, monospace; opacity: .68; }

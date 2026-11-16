@@ -1211,7 +1211,7 @@ onMounted(() => load());
 
 .unread-summary.quiet {
   color: #64748b;
-  background: #f8fafc;
+  background: var(--surface-muted);
   border-color: #e2e8f0;
   border-left-color: #aab2c0;
 }
@@ -1235,13 +1235,13 @@ onMounted(() => load());
   color: #64748b;
   background: transparent;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
 .center-switcher button.active {
   color: var(--message-ink);
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 1px 3px rgb(15 23 42 / 10%);
   font-weight: 600;
 }
@@ -1251,7 +1251,7 @@ onMounted(() => load());
   padding: 1px 5px;
   color: #fff;
   background: var(--message-blue);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   font-size: 11px;
   line-height: 16px;
 }
@@ -1262,7 +1262,7 @@ onMounted(() => load());
   align-items: center;
   gap: 12px;
   padding: 14px 16px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--message-line);
   border-radius: 0;
 }
@@ -1278,7 +1278,7 @@ onMounted(() => load());
   display: flex;
   min-height: 138px;
   overflow: hidden;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--message-line);
   border-radius: 0;
   cursor: pointer;
@@ -1358,7 +1358,7 @@ onMounted(() => load());
 .unread-label,
 .category-pill {
   padding: 2px 7px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-size: 11px;
   font-weight: 600;
 }
@@ -1445,7 +1445,7 @@ onMounted(() => load());
 }
 
 .compose-shell {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--message-line);
 }
 
@@ -1487,7 +1487,7 @@ onMounted(() => load());
   align-items: baseline;
   gap: 7px;
   padding: 13px 16px;
-  background: #f5f7fa;
+  background: var(--surface-muted);
   border: 1px solid var(--message-line);
 }
 
@@ -1525,7 +1525,7 @@ onMounted(() => load());
 
 .recipient-panel {
   border-right: 1px solid var(--message-line);
-  background: #fbfcfd;
+  background: var(--surface-muted);
 }
 
 .workspace-heading {
@@ -1572,7 +1572,7 @@ onMounted(() => load());
 
 .recipient-filter {
   border: 1px solid var(--message-line);
-  background: #fff;
+  background: var(--surface);
 }
 
 .filter-heading {
@@ -1654,7 +1654,7 @@ onMounted(() => load());
   gap: 9px;
   text-align: left;
   color: inherit;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--message-line);
   cursor: pointer;
 }
@@ -1713,7 +1713,7 @@ onMounted(() => load());
   margin-top: 12px;
   padding: 11px 12px;
   border: 1px solid var(--message-line);
-  background: #fff;
+  background: var(--surface);
 }
 
 .selected-recipient-strip header {
@@ -1760,7 +1760,7 @@ onMounted(() => load());
   margin: -4px 0 18px;
   padding: 10px 12px;
   color: #3f4b60;
-  background: #f5f7fa;
+  background: var(--surface-muted);
   border-left: 3px solid var(--teal);
 }
 
@@ -1877,7 +1877,7 @@ onMounted(() => load());
 
 .sent-card {
   padding: 18px 20px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--message-line);
   border-radius: 0;
 }

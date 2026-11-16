@@ -361,7 +361,7 @@ onMounted(loadPlugins)
 .safety-strip strong { font-size: 13px; }
 .safety-strip p { font-size: 12px; margin-top: 3px; }
 .plugin-group { display: grid; gap: 10px; }
-.package-panel { background: #fff; border: 1px solid var(--line); }
+.package-panel { background: var(--surface); border: 1px solid var(--line); }
 .package-heading { align-items: center; display: flex; gap: 24px; justify-content: space-between; padding: 18px; }
 .package-heading span { color: #75828a; font-family: "Cascadia Mono", Consolas, monospace; font-size: 10px; letter-spacing: .1em; }
 .package-heading h3 { margin: 5px 0; }
@@ -373,11 +373,11 @@ onMounted(loadPlugins)
 .package-panel small { color: #7d898f; font-size: 10px; margin-top: 4px; }
 .package-panel code { color: #53636b; font-size: 10px; }
 .group-title { align-items: center; display: flex; gap: 8px; }
-.group-title i { background: #e8eded; border-radius: 9px; font-size: 10px; font-style: normal; padding: 2px 7px; }
+.group-title i { background: #e8eded; border-radius: var(--radius-control); font-size: 10px; font-style: normal; padding: 2px 7px; }
 .plugin-grid { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 .plugin-card {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-top: 3px solid var(--signal);
   display: flex;

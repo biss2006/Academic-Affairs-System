@@ -1714,7 +1714,7 @@ onMounted(async () => {
   color: #1e293b;
   background: linear-gradient(145deg, #fff 48%, #f6f8fb);
   border: 1px solid #dfe4eb;
-  border-radius: 14px;
+  border-radius: var(--radius-2xl);
   cursor: pointer;
   transition:
     transform 0.18s ease,
@@ -1748,7 +1748,7 @@ onMounted(async () => {
   place-items: center;
   color: #3556b5;
   background: #edf2ff;
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
 }
 
 .launch-icon svg,
@@ -1792,7 +1792,7 @@ onMounted(async () => {
   font-size: 17px;
 }
 .launch-copy em {
-  color: #667085;
+  color: var(--muted);
   font-size: 11px;
   font-style: normal;
   line-height: 1.5;
@@ -1828,7 +1828,7 @@ onMounted(async () => {
   padding: 12px 16px;
   color: #475467;
   background: #f3f6fb;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   font-size: 13px;
 }
 .approval-monitor .el-switch {
@@ -1857,7 +1857,7 @@ onMounted(async () => {
 .approval-progress time {
   display: block;
   margin-top: 4px;
-  color: #667085;
+  color: var(--muted);
   font-size: 12px;
 }
 .approval-progress p {
@@ -1876,9 +1876,9 @@ onMounted(async () => {
   align-items: center;
   gap: 14px;
   padding: 14px 18px;
-  background: #fff;
-  border: 1px solid #e4e7ed;
-  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
 }
 .appr-card.compact {
   align-items: flex-start;
@@ -1918,9 +1918,9 @@ onMounted(async () => {
 }
 .record-group {
   padding: 16px;
-  background: #f8fafc;
+  background: var(--surface-muted);
   border: 1px solid #e5e9f0;
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
 }
 .record-group.substitution-records {
   grid-column: 1 / -1;
@@ -1938,9 +1938,9 @@ onMounted(async () => {
   margin-left: auto;
   min-width: 22px;
   padding: 3px 7px;
-  color: #667085;
-  background: #fff;
-  border-radius: 10px;
+  color: var(--muted);
+  background: var(--surface);
+  border-radius: var(--radius-card);
   font-size: 10px;
   font-style: normal;
   text-align: center;
@@ -1973,9 +1973,9 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 12px;
-  background: #f7f9fc;
+  background: var(--surface-muted);
   border: 1px solid #e6eaf1;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
 }
 .dialog-lead b {
   display: block;
@@ -1984,7 +1984,7 @@ onMounted(async () => {
 }
 .dialog-lead p {
   margin: 0;
-  color: #667085;
+  color: var(--muted);
   font-size: 11px;
 }
 .course-picker {
@@ -2003,9 +2003,9 @@ onMounted(async () => {
   align-items: center;
   gap: 12px;
   text-align: left;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid #e1e6ee;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   cursor: pointer;
   transition:
     border-color 0.15s,
@@ -2047,7 +2047,7 @@ onMounted(async () => {
   padding: 4px 7px;
   color: #8a6116;
   background: #fff4d9;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-size: 9px;
 }
 .schedule-state.ready {
@@ -2089,9 +2089,9 @@ onMounted(async () => {
 .substitution-column {
   min-width: 0;
   padding: 14px;
-  background: #f8fafc;
+  background: var(--surface-muted);
   border: 1px solid #e5e9f0;
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
 }
 .substitution-column > header {
   margin-bottom: 12px;
@@ -2106,7 +2106,7 @@ onMounted(async () => {
   place-items: center;
   color: #fff;
   background: #405fb7;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   font:
     700 11px/1 ui-monospace,
     monospace;
@@ -2142,9 +2142,9 @@ onMounted(async () => {
   align-items: center;
   gap: 8px;
   text-align: left;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid #e2e7ee;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   cursor: pointer;
 }
 .mini-course-list button:hover {
@@ -2196,7 +2196,7 @@ onMounted(async () => {
 .dialog-footer > span {
   margin-right: auto;
   overflow: hidden;
-  color: #667085;
+  color: var(--muted);
   font-size: 10px;
   text-overflow: ellipsis;
   white-space: nowrap;

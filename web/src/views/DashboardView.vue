@@ -702,7 +702,7 @@ watch(locale, async () => {
   gap: 18px;
   align-items: stretch;
   padding: 17px 21px;
-  border: 1px solid #dce6eb;
+  border: 1px solid var(--line);
   background: #f7faf9;
 }
 
@@ -741,7 +741,7 @@ watch(locale, async () => {
   line-height: 1.7;
 }
 
-.operation-alerts { padding: 21px 24px; border: 1px solid #e5e8ed; background: #fff; }
+.operation-alerts { padding: 21px 24px; border: 1px solid #e5e8ed; background: var(--surface); }
 .operation-alerts header { display: flex; justify-content: space-between; gap: 16px; align-items: end; }
 .operation-alerts header span { color: var(--dashboard-teal); font: 700 10px/1 Consolas,monospace; letter-spacing: .12em; }
 .operation-alerts h2 { margin: 7px 0 0; color: var(--dashboard-navy); font-size: 19px; }
@@ -983,7 +983,7 @@ watch(locale, async () => {
 }
 
 .overview-metrics button:last-child { border-right: none; }
-.overview-metrics button:hover { background: #f7fafb; }
+.overview-metrics button:hover { background: var(--surface-muted); }
 
 .overview-metrics span {
   color: #6d7689;
@@ -1088,7 +1088,7 @@ watch(locale, async () => {
 
 .pending-badge {
   padding: 5px 9px;
-  border-radius: 20px;
+  border-radius: var(--radius-feature);
   color: #9b5c06;
   background: #fff2dc;
   font-size: 10px;
@@ -1097,7 +1097,7 @@ watch(locale, async () => {
 
 .todo-list {
   margin-top: 20px;
-  border-top: 1px solid #e7eaf0;
+  border-top: 1px solid var(--line);
 }
 
 .todo-list button {
@@ -1110,7 +1110,7 @@ watch(locale, async () => {
   align-items: center;
   text-align: left;
   border: none;
-  border-bottom: 1px solid #e7eaf0;
+  border-bottom: 1px solid var(--line);
   color: #1d2638;
   background: transparent;
 }
@@ -1187,8 +1187,8 @@ watch(locale, async () => {
   margin-top: 20px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-top: 1px solid #e7eaf0;
-  border-left: 1px solid #e7eaf0;
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
 }
 
 .quick-grid button {
@@ -1200,10 +1200,10 @@ watch(locale, async () => {
   align-items: center;
   text-align: left;
   border: none;
-  border-right: 1px solid #e7eaf0;
-  border-bottom: 1px solid #e7eaf0;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
   color: #1d2638;
-  background: #fbfcfd;
+  background: var(--surface-muted);
 }
 
 .quick-grid button:hover { background: #f2f8f7; }
@@ -1250,7 +1250,7 @@ watch(locale, async () => {
 
 .readiness-list {
   margin-top: 23px;
-  border-top: 1px solid #e7eaf0;
+  border-top: 1px solid var(--line);
 }
 
 .readiness-list button {
@@ -1263,7 +1263,7 @@ watch(locale, async () => {
   align-items: center;
   text-align: left;
   border: none;
-  border-bottom: 1px solid #e7eaf0;
+  border-bottom: 1px solid var(--line);
   color: #20293a;
   background: transparent;
 }
@@ -1319,7 +1319,7 @@ watch(locale, async () => {
   align-items: center;
   gap: 0;
   color: #778090;
-  background: #f7f9fb;
+  background: var(--surface-muted);
   font-size: 10px;
 }
 

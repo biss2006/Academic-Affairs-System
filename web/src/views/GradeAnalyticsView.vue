@@ -1915,7 +1915,7 @@ onBeforeUnmount(() => {
   gap: 12px;
   align-items: center;
   padding: 16px 18px;
-  background: #f7f9fc;
+  background: var(--surface-muted);
   border: 1px solid var(--line);
 }
 .filter-bar > :deep(.el-input) {
@@ -1935,7 +1935,7 @@ onBeforeUnmount(() => {
   top: 18px;
   max-height: calc(100vh - 36px);
   overflow: auto;
-  background: #f6f8fb;
+  background: var(--surface-muted);
   border: 1px solid var(--line);
 }
 .class-rail > header {
@@ -1950,7 +1950,7 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid var(--line);
 }
 .class-rail > header small {
-  color: #667085;
+  color: var(--muted);
 }
 .class-option {
   width: 100%;
@@ -1966,10 +1966,10 @@ onBeforeUnmount(() => {
     box-shadow 0.18s ease;
 }
 .class-option:hover {
-  background: #fff;
+  background: var(--surface);
 }
 .class-option.active {
-  background: #fff;
+  background: var(--surface);
   box-shadow: inset 4px 0 var(--blue);
 }
 .class-option:focus-visible {
@@ -1986,7 +1986,7 @@ onBeforeUnmount(() => {
 }
 .class-option small {
   overflow: hidden;
-  color: #667085;
+  color: var(--muted);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1998,7 +1998,7 @@ onBeforeUnmount(() => {
 }
 .option-metrics {
   margin-top: 9px;
-  color: #667085;
+  color: var(--muted);
   font-size: 11px;
 }
 .option-metrics b {
@@ -2063,7 +2063,7 @@ onBeforeUnmount(() => {
 .kpi-strip {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-top: 0;
 }
@@ -2079,7 +2079,7 @@ onBeforeUnmount(() => {
 .kpi-strip span,
 .kpi-strip small {
   display: block;
-  color: #667085;
+  color: var(--muted);
 }
 .kpi-strip span {
   font-size: 11px;
@@ -2104,7 +2104,7 @@ onBeforeUnmount(() => {
   gap: 12px 20px;
   padding: 14px 18px;
   background: #edf3fa;
-  border: 1px solid #ccd9e9;
+  border: 1px solid var(--line);
   border-top: 0;
 }
 .benchmark-note > span {
@@ -2122,7 +2122,7 @@ onBeforeUnmount(() => {
 }
 .benchmark-note small {
   margin-left: auto;
-  color: #667085;
+  color: var(--muted);
 }
 .chart-grid {
   display: grid;
@@ -2133,7 +2133,7 @@ onBeforeUnmount(() => {
 .chart-card {
   min-width: 0;
   padding: 20px 22px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   box-shadow: 0 10px 28px rgb(24 50 79 / 5%);
 }
@@ -2163,7 +2163,7 @@ onBeforeUnmount(() => {
 .chart-caption {
   min-width: 0;
   margin: 0;
-  color: #667085;
+  color: var(--muted);
   font-size: 11px;
   text-align: right;
 }
@@ -2173,13 +2173,13 @@ onBeforeUnmount(() => {
 }
 .schedule-unit {
   margin-left: 10px;
-  color: #667085;
+  color: var(--muted);
   font-size: 12px;
 }
 .schedule-status {
   display: grid;
   gap: 3px;
-  color: #667085;
+  color: var(--muted);
   font-size: 12px;
 }
 .chart {
@@ -2198,7 +2198,7 @@ onBeforeUnmount(() => {
 .detail-card {
   min-width: 0;
   padding: 18px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   box-shadow: 0 10px 28px rgb(24 50 79 / 5%);
 }
@@ -2216,7 +2216,7 @@ onBeforeUnmount(() => {
 .analytics-comments {
   margin-top: 26px;
   padding: 22px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   box-shadow: 0 10px 28px rgb(24 50 79 / 5%);
 }
@@ -2240,7 +2240,7 @@ onBeforeUnmount(() => {
 }
 .analytics-comments header p {
   margin: 0;
-  color: #667085;
+  color: var(--muted);
   font-size: 12px;
 }
 .comment-compose-actions {
@@ -2267,7 +2267,7 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  color: #667085;
+  color: var(--muted);
   font-size: 12px;
 }
 .comment-meta strong {
@@ -2278,7 +2278,7 @@ onBeforeUnmount(() => {
   padding: 2px 6px;
   color: #75511d;
   background: #fff6e7;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   font-size: 10px;
 }
 .comment-meta time {
@@ -2286,7 +2286,7 @@ onBeforeUnmount(() => {
 }
 .comment-list p {
   margin: 9px 0 6px;
-  color: #344054;
+  color: var(--text-secondary);
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -2300,8 +2300,8 @@ onBeforeUnmount(() => {
 .reply-panel {
   margin-top: 12px;
   padding: 12px;
-  background: #f7f9fc;
-  border-left: 3px solid #ccd9e9;
+  background: var(--surface-muted);
+  border-left: 3px solid var(--line);
 }
 .reply-list {
   display: grid;

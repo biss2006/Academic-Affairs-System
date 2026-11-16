@@ -300,14 +300,14 @@ onMounted(async () => {
 
 <style scoped>
 .account-page { display: grid; gap: 22px; }
-.account-heading { display: flex; align-items: center; justify-content: space-between; padding: 26px 30px; border-radius: 18px; background: linear-gradient(125deg, #173a50, #176b87 65%, #2e9b91); color: white; box-shadow: 0 18px 45px rgba(23, 58, 80, .18); }
+.account-heading { display: flex; align-items: center; justify-content: space-between; padding: 26px 30px; border-radius: var(--radius-feature); background: linear-gradient(125deg, #173a50, #176b87 65%, #2e9b91); color: white; box-shadow: 0 18px 45px rgba(23, 58, 80, .18); }
 .account-heading h1 { margin: 7px 0 5px; font-family: "STZhongsong", "Songti SC", serif; font-size: 30px; }
 .account-heading p { margin: 0; color: rgba(255,255,255,.72); }
 .account-heading .eyebrow { color: #8ee4d8; }
-.account-avatar { display: grid; place-items: center; width: 68px; height: 68px; border: 1px solid rgba(255,255,255,.34); border-radius: 22px; background: rgba(255,255,255,.12); font-size: 28px; font-weight: 700; }
+.account-avatar { display: grid; place-items: center; width: 68px; height: 68px; border: 1px solid rgba(255,255,255,.34); border-radius: var(--radius-feature); background: rgba(255,255,255,.12); font-size: 28px; font-weight: 700; }
 .account-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-.account-card { min-width: 0; min-height: 310px; padding: 28px; border: 1px solid #e2e8ee; border-radius: 16px; background: white; box-shadow: 0 12px 34px rgba(35, 57, 78, .07); }
-.card-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid #edf0f3; }
+.account-card { min-width: 0; min-height: 310px; padding: 28px; border: 1px solid #e2e8ee; border-radius: var(--radius-2xl); background: white; box-shadow: 0 12px 34px rgba(35, 57, 78, .07); }
+.card-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
 .card-title span { color: #73808d; font-size: 12px; }
 .card-title h2 { margin: 6px 0 0; color: #263445; font-size: 21px; }
 dl { margin: 6px 0 0; }
@@ -319,16 +319,16 @@ dd { margin: 0; color: #263445; font-weight: 650; }
 .callback-details { margin-top: 24px; color: #65717e; font-size: 12px; }
 .callback-details summary { cursor: pointer; color: #315b73; font-weight: 650; }
 .callback-details p { margin: 10px 0 7px; }
-.callback-details code { display: block; overflow-wrap: anywhere; padding: 10px 12px; border-radius: 8px; background: #f4f7f9; color: #176b87; }
+.callback-details code { display: block; overflow-wrap: anywhere; padding: 10px 12px; border-radius: var(--radius-control); background: #f4f7f9; color: #176b87; }
 .passkey-list { display: grid; gap: 8px; margin: 0 0 18px; }
-.passkey-list > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 10px; background: #f5f8fa; }
+.passkey-list > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: var(--radius-card); background: #f5f8fa; }
 .passkey-list span:first-child { display: grid; gap: 3px; min-width: 0; }
 .passkey-list b { overflow: hidden; color: #263445; text-overflow: ellipsis; white-space: nowrap; }
 .passkey-list small { color: #7b8792; }
 @media (max-width: 1100px) {
   .account-grid { grid-template-columns: 1fr; }
   .account-heading { padding: 22px; }
-  .account-avatar { width: 56px; height: 56px; border-radius: 18px; }
+  .account-avatar { width: 56px; height: 56px; border-radius: var(--radius-feature); }
   .account-card { min-height: 0; padding: 22px; }
 }
 </style>

@@ -134,5 +134,5 @@ onMounted(load)
 </template>
 
 <style scoped>
-.appeal-panel{margin:16px 0;border:1px solid var(--line);background:#fff}.appeal-panel>header{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}.appeal-panel>header div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.appeal-panel small{color:var(--muted)}.review-form{margin-top:18px}
+.appeal-panel{margin:16px 0;border:1px solid var(--line);background:var(--surface)}.appeal-panel>header{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}.appeal-panel>header div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.appeal-panel small{color:var(--muted)}.review-form{margin-top:18px}
 </style>

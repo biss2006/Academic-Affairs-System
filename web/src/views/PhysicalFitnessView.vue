@@ -1697,8 +1697,8 @@ onMounted(() => load());
   padding: 14px 18px;
   margin-bottom: 18px;
   border: 1px solid var(--line);
-  border-radius: 14px;
-  background: #fff;
+  border-radius: var(--radius-2xl);
+  background: var(--surface);
 }
 .workflow-strip article {
   display: flex;
@@ -1735,9 +1735,9 @@ onMounted(() => load());
 .student-card,
 .student-overview,
 .student-insights {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--radius-2xl);
   box-shadow: 0 12px 32px rgba(25, 72, 64, 0.055);
 }
 .panel {
@@ -1786,7 +1786,7 @@ onMounted(() => load());
   height: 32px;
   box-sizing: border-box;
   border: 1px solid #dcdfe6;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 0 14px;
   color: #606266;
   cursor: pointer;
@@ -1857,16 +1857,16 @@ onMounted(() => load());
   align-items: center;
   gap: 13px;
   padding: 16px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid #e5eeec;
-  border-radius: 13px;
+  border-radius: var(--radius-2xl);
 }
 .summary-icon {
   display: grid;
   place-items: center;
   width: 40px;
   height: 40px;
-  border-radius: 11px;
+  border-radius: var(--radius-xl);
 }
 .summary-icon svg {
   width: 19px;
@@ -1915,8 +1915,8 @@ onMounted(() => load());
 .quality-card {
   padding: 19px 20px;
   border: 1px solid #e5eeec;
-  border-radius: 13px;
-  background: #fff;
+  border-radius: var(--radius-2xl);
+  background: var(--surface);
 }
 .section-heading {
   display: flex;
@@ -1936,7 +1936,7 @@ onMounted(() => load());
   color: var(--teal);
   background: var(--soft);
   padding: 6px 9px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
 }
 .grade-bars {
   display: grid;
@@ -1952,7 +1952,7 @@ onMounted(() => load());
 }
 .grade-bars > div > div {
   height: 7px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: #edf2f1;
   overflow: hidden;
 }
@@ -1988,7 +1988,7 @@ onMounted(() => load());
   justify-content: space-between;
   padding: 9px;
   background: #f7faf9;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
 }
 .quality-card dt {
   display: flex;
@@ -2021,7 +2021,7 @@ onMounted(() => load());
 }
 .result-count {
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: #f1f6f5;
   color: var(--muted);
   font-size: 12px;
@@ -2051,7 +2051,7 @@ onMounted(() => load());
 .detail-items article {
   padding: 10px 12px;
   border: 1px solid #e4eeec;
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   background: #fbfdfc;
 }
 .detail-items span,
@@ -2145,7 +2145,7 @@ onMounted(() => load());
   gap: 7px;
   padding: 25px 40px;
   border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 18px;
+  border-radius: var(--radius-feature);
 }
 .student-insights {
   display: grid;
@@ -2190,7 +2190,7 @@ onMounted(() => load());
   place-items: center;
   width: 40px;
   height: 40px;
-  border-radius: 11px;
+  border-radius: var(--radius-xl);
   background: var(--soft);
   color: var(--teal);
   font: 700 13px monospace;
@@ -2222,7 +2222,7 @@ onMounted(() => load());
 }
 .metric-grid article {
   padding: 14px;
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   background: #f7faf9;
   border: 1px solid #e5efed;
 }
@@ -2301,7 +2301,7 @@ onMounted(() => load());
   gap: 11px;
   margin-bottom: 19px;
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: #eef8f6;
 }
 .student-info svg {

@@ -2017,7 +2017,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid #dce4eb;
+  border-bottom: 1px solid var(--line);
 }
 .public-brand {
   color: #17324d;
@@ -2037,8 +2037,8 @@ onMounted(async () => {
   justify-content: space-between;
   gap: 24px;
   padding: 24px 28px;
-  background: #fff;
-  border: 1px solid #dce4eb;
+  background: var(--surface);
+  border: 1px solid var(--line);
 }
 .timetable-heading h2 {
   margin: 5px 0 8px;
@@ -2063,9 +2063,9 @@ onMounted(async () => {
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 14px;
-  border: 1px solid #dce4eb;
+  border: 1px solid var(--line);
   border-left: 4px solid #176b87;
-  background: #fff;
+  background: var(--surface);
 }
 .resource-type-tabs {
   flex-shrink: 0;
@@ -2087,8 +2087,8 @@ onMounted(async () => {
   min-width: 0;
   min-height: 360px;
   padding: 22px;
-  background: #fff;
-  border: 1px solid #dce4eb;
+  background: var(--surface);
+  border: 1px solid var(--line);
 }
 .timetable-toolbar {
   margin-bottom: 16px;
@@ -2127,9 +2127,9 @@ onMounted(async () => {
   display: grid;
   grid-template-columns: 105px 1fr;
   gap: 18px;
-  border: 1px solid #dce4eb;
+  border: 1px solid var(--line);
   border-left: 4px solid #7890a4;
-  background: #f8fafb;
+  background: var(--surface-muted);
 }
 .calendar-status.active {
   border-left-color: #27806e;
@@ -2181,8 +2181,8 @@ onMounted(async () => {
 }
 .calendar-coverage {
   padding: 16px 18px;
-  border: 1px solid #dce4eb;
-  background: #f8fafb;
+  border: 1px solid var(--line);
+  background: var(--surface-muted);
 }
 .calendar-coverage ul {
   margin: 10px 0;
@@ -2200,7 +2200,7 @@ onMounted(async () => {
 .timetable-export-area {
   min-width: 0;
   padding: 2px;
-  background: #fff;
+  background: var(--surface);
 }
 .batch-export-panel {
   display: grid;
@@ -2209,7 +2209,7 @@ onMounted(async () => {
   margin-top: 8px;
   padding: 14px;
   border: 1px solid #d7e3ea;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: #f8fbfc;
 }
 .batch-export-heading {
@@ -2288,7 +2288,7 @@ onMounted(async () => {
   display: grid;
   gap: 4px;
   border-left: 3px solid #2d8975;
-  background: #fff;
+  background: var(--surface);
 }
 .flexible-course-list article > span {
   color: #277766;
@@ -2313,7 +2313,7 @@ onMounted(async () => {
   overflow: auto;
 }
 .timetable-view-section {
-  border: 1px solid #dce4eb;
+  border: 1px solid var(--line);
 }
 .view-context {
   min-height: 54px;
@@ -2322,8 +2322,8 @@ onMounted(async () => {
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  border-bottom: 1px solid #dce4eb;
-  background: #f8fafb;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-muted);
 }
 .view-context > div {
   display: grid;
@@ -2349,7 +2349,7 @@ onMounted(async () => {
 .period-head {
   z-index: 2;
   background: #f3f6f8;
-  border: 1px solid #dce4eb;
+  border: 1px solid var(--line);
   color: #3f5366;
 }
 .grid-corner,
@@ -2408,7 +2408,7 @@ onMounted(async () => {
 }
 .grid-cell {
   border: 1px solid #e4e9ee;
-  background: #fff;
+  background: var(--surface);
 }
 .course-block {
   z-index: 3;
@@ -2468,7 +2468,7 @@ onMounted(async () => {
   display: inline-block;
   margin-right: 5px;
   padding: 1px 5px;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   background: #b65b32;
   color: #fff;
   font-size: 10px !important;
@@ -2536,7 +2536,7 @@ onMounted(async () => {
   grid-template-columns: 88px minmax(0, 1fr);
   border: 1px solid #eadbd2;
   border-left: 4px solid #b65b32;
-  background: #fff;
+  background: var(--surface);
 }
 .exam-date {
   padding: 13px 10px;
@@ -2635,7 +2635,7 @@ onMounted(async () => {
   color: #6c8581;
 }
 .day-view {
-  border: 1px solid #dce4eb;
+  border: 1px solid var(--line);
 }
 .day-view > header {
   padding: 14px 16px;
@@ -2683,7 +2683,7 @@ onMounted(async () => {
 }
 .day-grid-cell {
   border-top: 1px solid #e1e7eb;
-  background: #fff;
+  background: var(--surface);
 }
 .day-course-block {
   z-index: 3;

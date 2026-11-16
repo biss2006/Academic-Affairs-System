@@ -112,7 +112,7 @@ onBeforeUnmount(() => {
 }
 
 .smart-launch-mark i:nth-child(2n) { background: #9cb8ff; }
-.smart-launch-mark i:nth-child(5) { background: #fff; }
+.smart-launch-mark i:nth-child(5) { background: var(--surface); }
 
 .smart-launch-brand {
   display: block;

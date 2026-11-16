@@ -13,6 +13,20 @@
   --paper: #ffffff;
   --line: #dfe4eb;
   --soft: #f3f5f8;
+  --surface: #ffffff;
+  --surface-muted: #f8fafc;
+  --surface-accent: #f0f7f6;
+  --line-strong: #cbd5e1;
+  --text-secondary: #344054;
+  --shadow-card: 0 8px 24px rgba(26, 47, 80, .055);
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-control: 8px;
+  --radius-card: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-feature: 20px;
+  --focus-ring: 0 0 0 3px rgba(35, 56, 118, .16);
   --el-color-primary: #233876;
   --el-color-success: #006f66;
   --el-color-info: #46566f;
@@ -1553,10 +1567,6 @@ button { cursor: pointer; }
 
 /* Shared workspace surface: keeps independently-built modules visually aligned. */
 :root {
-  --surface: #ffffff;
-  --surface-muted: #f8fafc;
-  --surface-accent: #f0f7f6;
-  --shadow-card: 0 8px 24px rgba(26, 47, 80, .055);
   --el-border-radius-base: 8px;
   --el-border-radius-small: 6px;
   --el-fill-color-blank: #ffffff;
@@ -1612,14 +1622,14 @@ body {
 }
 
 .data-card,
-.page-stack > .el-card,
+.el-card,
 .page-stack .el-card,
 .application-card,
 .result-board,
 .batch-panel,
 .editor-panel {
   border-color: #dfe5ee;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
 }
 
@@ -1780,15 +1790,23 @@ button:focus-visible {
 .el-select__wrapper,
 .el-date-editor.el-input__wrapper,
 .el-date-editor.el-range-editor {
-  box-shadow: 0 0 0 1px #d7dfe9 inset;
+  border-radius: var(--radius-control);
+  box-shadow: 0 0 0 1px var(--line-strong) inset;
   background: #fff;
 }
 .el-input__wrapper:hover,
 .el-select__wrapper:hover,
 .el-date-editor.el-input__wrapper:hover,
-.el-date-editor.el-range-editor:hover { box-shadow: 0 0 0 1px #afbfce inset; }
+.el-date-editor.el-range-editor:hover { box-shadow: 0 0 0 1px #9eacc1 inset; }
+.el-input__wrapper.is-focus,
+.el-select__wrapper.is-focused,
+.el-date-editor.is-active,
+.el-textarea__inner:focus {
+  box-shadow: 0 0 0 1px var(--indigo) inset, var(--focus-ring);
+}
 
-.el-card__header { padding: 18px 20px; border-bottom-color: #e5eaf1; }
+.el-card { --el-card-border-color: var(--line); --el-card-border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+.el-card__header { padding: 18px 20px; border-bottom-color: #e5eaf1; font-weight: 650; }
 .el-card__body { padding: 20px; }
 .el-table { --el-table-border-color: #e4e9f0; --el-table-header-bg-color: #f7f9fc; }
 .el-table th.el-table__cell { height: 46px; color: #536074; background: #f7f9fc; }

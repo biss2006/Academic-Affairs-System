@@ -844,8 +844,8 @@ onMounted(async () => {
 
 .application-card,
 .records-card {
-  border: 1px solid #dfe9ec;
-  border-radius: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
 }
 
 .card-title > span {
@@ -875,7 +875,7 @@ onMounted(async () => {
 
 .submit-row {
   padding-top: 10px;
-  border-top: 1px dashed #dfe9ec;
+  border-top: 1px dashed var(--line);
 }
 
 .submit-row p,
@@ -912,9 +912,9 @@ onMounted(async () => {
   align-items: stretch;
   flex-direction: column;
   padding: 15px;
-  border: 1px solid #dfe9ec;
-  border-radius: 10px;
-  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
 }
 
 .record-item + .record-item {

@@ -111,14 +111,14 @@ watch(
 
 <style scoped>
 .verify-page { min-height: 100vh; display: grid; place-items: center; padding: 28px 16px; background: radial-gradient(circle at 15% 0, #dbece7, transparent 35%), linear-gradient(145deg, #edf3f1, #f8faf9 55%, #e6eeec); }
-.verify-shell { width: min(720px, 100%); overflow: hidden; border: 1px solid rgba(41, 89, 82, .18); border-radius: 16px; background: rgba(255, 255, 255, .94); box-shadow: 0 24px 70px rgba(31, 70, 64, .14); }
+.verify-shell { width: min(720px, 100%); overflow: hidden; border: 1px solid rgba(41, 89, 82, .18); border-radius: var(--radius-2xl); background: rgba(255, 255, 255, .94); box-shadow: 0 24px 70px rgba(31, 70, 64, .14); }
 header { padding: 34px 38px 28px; color: #f5fbf9; background: #214f49; }
 header span { font: 650 11px Consolas, monospace; letter-spacing: .14em; opacity: .72; }
 header h1 { margin: 9px 0 7px; font: 700 29px Georgia, "Noto Serif SC", serif; }
 header p { margin: 0; max-width: 540px; color: rgba(245, 251, 249, .72); font-size: 13px; line-height: 1.65; }
 .verify-search { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 26px 38px 18px; }
 .verify-shell > .el-alert { width: auto; margin: 0 38px; }
-.verify-result { margin: 18px 38px 30px; overflow: hidden; border: 1px solid #cce2db; border-radius: 11px; }
+.verify-result { margin: 18px 38px 30px; overflow: hidden; border: 1px solid #cce2db; border-radius: var(--radius-xl); }
 .verify-result.invalid { border-color: #ecd2cf; }
 .result-state { display: flex; gap: 14px; align-items: center; padding: 20px; color: #236b5b; background: #eff8f5; }
 .invalid .result-state { color: #a44840; background: #fff3f1; }

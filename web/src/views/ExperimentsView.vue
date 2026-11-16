@@ -2803,7 +2803,7 @@ onMounted(async () => {
   gap: 0;
   margin-bottom: 16px;
   border: 1px solid #ccdce5;
-  background: #f7fafc;
+  background: var(--surface-muted);
 }
 .rail-lane {
   position: relative;
@@ -2857,7 +2857,7 @@ onMounted(async () => {
   height: 7px;
   border: 2px solid #7794a5;
   border-radius: 999px;
-  background: #fff;
+  background: var(--surface);
 }
 .experiment-toolbar {
   display: flex;
@@ -2886,7 +2886,7 @@ onMounted(async () => {
   margin: -6px 0 16px;
   padding: 8px 12px;
   border: 1px solid #cddce3;
-  background: #f7fafb;
+  background: var(--surface-muted);
 }
 .experiment-batch-bar > span {
   margin-right: auto;
@@ -2898,7 +2898,7 @@ onMounted(async () => {
   margin: 14px 0;
   overflow: auto;
   padding: 10px 12px 10px 32px;
-  border: 1px solid #dce5e9;
+  border: 1px solid var(--line);
   background: #f8fbfc;
   color: #526b78;
   font-size: 12px;
@@ -3015,7 +3015,7 @@ onMounted(async () => {
   grid-template-columns: repeat(2, minmax(220px, 1fr));
   gap: 7px 20px;
   padding: 11px 18px 13px;
-  background: #f7fafb;
+  background: var(--surface-muted);
 }
 .student-project-detail p {
   margin: 0;
@@ -3055,7 +3055,7 @@ onMounted(async () => {
   gap: 9px;
   padding: 8px 9px;
   border: 1px solid #e0e7ea;
-  background: #fff;
+  background: var(--surface);
 }
 .student-session-option.is-selected {
   border-color: #79afa5;
@@ -3083,7 +3083,7 @@ onMounted(async () => {
   border: 0;
   border-top: 1px solid #dce5ea;
   border-left: 4px solid var(--lab-blue);
-  background: #fff;
+  background: var(--surface);
   box-shadow: none;
 }
 .project-card.is-flexible {
@@ -3160,8 +3160,8 @@ onMounted(async () => {
 }
 .session-board {
   margin: 0 20px 16px;
-  border: 1px solid #dfe8ec;
-  background: #f8fafb;
+  border: 1px solid var(--line);
+  background: var(--surface-muted);
 }
 .session-board-head {
   display: flex;
@@ -3169,7 +3169,7 @@ onMounted(async () => {
   justify-content: space-between;
   gap: 12px;
   padding: 11px 13px;
-  border-bottom: 1px solid #dfe8ec;
+  border-bottom: 1px solid var(--line);
 }
 .session-board-head div {
   display: grid;
@@ -3199,8 +3199,8 @@ onMounted(async () => {
   gap: 12px;
   align-items: center;
   min-height: 74px;
-  border: 1px solid #dce5e9;
-  background: #fff;
+  border: 1px solid var(--line);
+  background: var(--surface);
   transition:
     border-color 0.18s ease,
     box-shadow 0.18s ease;
@@ -3268,7 +3268,7 @@ onMounted(async () => {
   gap: 8px;
   padding: 12px 20px;
   border-top: 1px solid #e5ecef;
-  background: #fbfcfd;
+  background: var(--surface-muted);
 }
 .student-booking-summary {
   display: flex;
@@ -3310,7 +3310,7 @@ onMounted(async () => {
   overflow: auto;
   padding: 10px;
   border: 1px solid #d8e3e8;
-  background: #fff;
+  background: var(--surface);
 }
 .task-option-filters {
   display: grid;
@@ -3369,7 +3369,7 @@ onMounted(async () => {
 .form-section {
   padding: 14px 15px 1px;
   border: 1px solid var(--line);
-  background: #fbfcfd;
+  background: var(--surface-muted);
 }
 .form-section > header {
   display: flex;
@@ -3434,7 +3434,7 @@ onMounted(async () => {
   align-items: center;
   min-width: 1000px;
   padding: 10px;
-  border: 1px solid #dce5e9;
+  border: 1px solid var(--line);
   background: #f9fbfc;
 }
 .batch-session-actions {
@@ -3549,7 +3549,7 @@ onMounted(async () => {
   }
   .mobile-project-card {
     padding: 15px 14px;
-    background: #fff;
+    background: var(--surface);
   }
   .mobile-project-card > header {
     display: flex;
@@ -3612,7 +3612,7 @@ onMounted(async () => {
     gap: 8px;
     padding: 9px;
     border: 1px solid #dce6e9;
-    background: #fff;
+    background: var(--surface);
   }
   .mobile-session-list > article.is-selected {
     border-color: #69a99d;

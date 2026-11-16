@@ -615,7 +615,7 @@ watch(locale, loadOverview)
   display: grid;
   grid-template-columns: 105px repeat(3, minmax(0, 1fr));
   gap: 12px;
-  border: 1px solid #dce6eb;
+  border: 1px solid var(--line);
   background: #f7faf9;
 }
 
@@ -650,10 +650,10 @@ watch(locale, loadOverview)
 
 .student-risk-radar {
   padding: 20px 22px;
-  border: 1px solid #dce6eb;
+  border: 1px solid var(--line);
   background: #fbfdfd;
 }
-.graduation-nav{padding:19px 22px;display:flex;justify-content:space-between;align-items:center;gap:18px;border:1px solid #dce6eb;background:#f7faf9}.graduation-nav h3{margin:7px 0;color:var(--ink);font-size:17px}.graduation-nav p{margin:0;color:#59677a;font-size:12px;line-height:1.6}.graduation-nav button{display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;color:var(--indigo);font-size:12px;white-space:nowrap}
+.graduation-nav{padding:19px 22px;display:flex;justify-content:space-between;align-items:center;gap:18px;border:1px solid var(--line);background:#f7faf9}.graduation-nav h3{margin:7px 0;color:var(--ink);font-size:17px}.graduation-nav p{margin:0;color:#59677a;font-size:12px;line-height:1.6}.graduation-nav button{display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;color:var(--indigo);font-size:12px;white-space:nowrap}
 
 .student-risk-radar.attention { border-left: 3px solid #c4812a; background: #fffcf6; }
 .student-risk-radar header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
@@ -773,7 +773,7 @@ watch(locale, loadOverview)
   gap: 11px;
   text-align: left;
   border: 0;
-  border-bottom: 1px solid #edf0f3;
+  border-bottom: 1px solid var(--line);
   background: transparent;
 }
 
@@ -856,7 +856,7 @@ watch(locale, loadOverview)
   gap: 10px;
   text-align: left;
   border: 0;
-  border-bottom: 1px solid #edf0f3;
+  border-bottom: 1px solid var(--line);
   background: transparent;
 }
 
@@ -907,7 +907,7 @@ watch(locale, loadOverview)
   gap: 17px;
   text-align: left;
   border: 0;
-  border-bottom: 1px solid #edf0f3;
+  border-bottom: 1px solid var(--line);
   background: transparent;
 }
 
@@ -949,7 +949,7 @@ watch(locale, loadOverview)
   gap: 18px;
   text-align: left;
   border: 0;
-  border-bottom: 1px solid #edf0f3;
+  border-bottom: 1px solid var(--line);
   background: transparent;
 }
 

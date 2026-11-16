@@ -262,7 +262,7 @@ onMounted(async () => {
 .activation-header a { color: #17324d; font-weight: 700; text-decoration: none; }
 .activation-header a:last-child { color: #176b87; font-size: 13px; }
 .activation-header-actions { display: flex; align-items: center; gap: 16px; }
-.activation-card { max-width: 760px; margin: 44px auto 0; padding: 36px 42px; background: #fff; border: 1px solid #d7e0e7; box-shadow: 0 14px 32px rgba(23, 50, 77, .08); }
+.activation-card { max-width: 760px; margin: 44px auto 0; padding: 36px 42px; background: var(--surface); border: 1px solid #d7e0e7; box-shadow: 0 14px 32px rgba(23, 50, 77, .08); }
 .activation-intro { margin-bottom: 22px; }
 .activation-intro span { color: #176b87; font-size: 11px; font-weight: 750; letter-spacing: .12em; }
 .activation-intro h1 { margin: 8px 0; font-size: 28px; }

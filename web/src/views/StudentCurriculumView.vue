@@ -363,7 +363,7 @@ onMounted(load)
   align-items: center;
   gap: 10px;
   border: 1px solid var(--line);
-  background: #fbfcfd;
+  background: var(--surface-muted);
 }
 .ledger-tools .el-input { width: min(360px, 42vw); }
 .ledger-tools .el-select { width: 190px; }
@@ -385,7 +385,7 @@ onMounted(load)
   grid-template-columns: 82px 1fr auto;
   align-items: center;
   border-bottom: 1px solid var(--line);
-  background: #f7f9fc;
+  background: var(--surface-muted);
 }
 .module-code {
   align-self: stretch;
@@ -415,12 +415,12 @@ onMounted(load)
   font-size: 9px;
 }
 .course-ledger-head span,
-.course-ledger-row > div { padding: 0 16px; border-right: 1px solid #edf0f4; }
+.course-ledger-row > div { padding: 0 16px; border-right: 1px solid var(--line); }
 .course-ledger-head span:last-child,
 .course-ledger-row > div:last-child { border-right: none; }
 .course-ledger-row {
   min-height: 92px;
-  border-bottom: 1px solid #edf0f4;
+  border-bottom: 1px solid var(--line);
 }
 .course-ledger-row:last-child { border-bottom: none; }
 .course-ledger-row > div {

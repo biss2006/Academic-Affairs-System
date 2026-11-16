@@ -2583,7 +2583,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   align-items: center;
   padding: 28px 32px;
-  border-radius: 20px;
+  border-radius: var(--radius-feature);
   background: linear-gradient(125deg, #143d35, #246a57 62%, #d6a84b);
   color: white;
 }
@@ -2597,7 +2597,7 @@ onBeforeUnmount(() => {
 .panel {
   padding: 20px;
   border: 1px solid #e0e9e4;
-  border-radius: 18px;
+  border-radius: var(--radius-feature);
   background: white;
 }
 .title {
@@ -2621,7 +2621,7 @@ onBeforeUnmount(() => {
 }
 .stats article {
   padding: 18px;
-  border-radius: 15px;
+  border-radius: var(--radius-2xl);
   background: #edf6f1;
 }
 .stats small {
@@ -2676,7 +2676,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   padding: 9px;
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   background: #f1f4f3;
 }
 .bed.used {
@@ -2704,7 +2704,7 @@ onBeforeUnmount(() => {
   align-items: center;
   padding: 22px;
   background: white;
-  border-radius: 16px;
+  border-radius: var(--radius-2xl);
 }
 .room-banner svg {
   width: 40px;
@@ -2721,7 +2721,7 @@ onBeforeUnmount(() => {
 .cards article {
   padding: 20px;
   background: white;
-  border-radius: 16px;
+  border-radius: var(--radius-2xl);
 }
 .score-head {
   display: flex;

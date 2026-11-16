@@ -588,7 +588,7 @@ onUnmounted(disposeChart)
 }
 
 .performance-strip dl > div {
-  border-right: 1px solid #e5eaec;
+  border-right: 1px solid var(--line);
   padding: 16px 14px;
 }
 
@@ -724,7 +724,7 @@ onUnmounted(disposeChart)
   .performance-strip { grid-template-columns: 190px minmax(0, 1fr); }
   .performance-strip > dl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .performance-strip dl > div:nth-child(3) { border-right: 0; }
-  .performance-strip dl > div:nth-child(-n+3) { border-bottom: 1px solid #e5eaec; }
+  .performance-strip dl > div:nth-child(-n+3) { border-bottom: 1px solid var(--line); }
 }
 
 @media (max-width: 820px) {
@@ -745,7 +745,7 @@ onUnmounted(disposeChart)
   .source-state a { grid-column: 2; }
   .performance-strip > dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .performance-strip dl > div,
-  .performance-strip dl > div:nth-child(3) { border-bottom: 1px solid #e5eaec; border-right: 1px solid #e5eaec; }
+  .performance-strip dl > div:nth-child(3) { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); }
   .performance-strip dl > div:nth-child(even) { border-right: 0; }
   .performance-strip dl > div:nth-last-child(-n+2) { border-bottom: 0; }
   .performance-rail { padding-inline: 8px; }

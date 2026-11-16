@@ -78,9 +78,9 @@ onMounted(load)
 
 <style scoped>
 .repair-report { min-height: 100vh; display: grid; place-items: start center; padding: 8vh 20px; background: linear-gradient(145deg, #edf5ff, #f7fafc); }
-.report-card { width: min(680px, 100%); padding: 34px; border-radius: 22px; background: #fff; box-shadow: 0 18px 55px rgb(31 67 117 / 12%); }
+.report-card { width: min(680px, 100%); padding: 34px; border-radius: var(--radius-feature); background: var(--surface); box-shadow: 0 18px 55px rgb(31 67 117 / 12%); }
 .eyebrow { margin: 0; color: #2770c8; font-weight: 700; letter-spacing: .08em; font-size: 13px; }
 h1 { margin: 10px 0; font-size: clamp(24px, 5vw, 34px); color: #17355d; }.subtle { line-height: 1.7; color: #66788e; margin-bottom: 24px; }
 .contact-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } .contact-row :deep(.el-form-item) { margin-bottom: 18px; }
-@media (max-width: 520px) { .report-card { padding: 24px 18px; border-radius: 16px; }.contact-row { grid-template-columns: 1fr; gap: 0; } }
+@media (max-width: 520px) { .report-card { padding: 24px 18px; border-radius: var(--radius-2xl); }.contact-row { grid-template-columns: 1fr; gap: 0; } }
 </style>

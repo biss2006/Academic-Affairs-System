@@ -54,5 +54,5 @@ onMounted(() => load().catch(error => ElMessage.error(apiErrorMessage(error))))
 .license-page { display: grid; gap: 18px; max-width: 900px; }
 h1, h2 { margin-top: 0; }
 .el-button { margin-top: 12px; }
-.machine-code { display: inline-block; margin-right: 14px; padding: 10px 12px; border-radius: 8px; background: #f2f5f7; font-size: 17px; letter-spacing: 1px; }
+.machine-code { display: inline-block; margin-right: 14px; padding: 10px 12px; border-radius: var(--radius-control); background: #f2f5f7; font-size: 17px; letter-spacing: 1px; }
 </style>

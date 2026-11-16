@@ -1294,7 +1294,7 @@ onMounted(async () => {
   background: var(--el-color-primary-light-9, #ecf5ff);
   color: var(--el-color-primary, #409eff);
   padding: 4px 14px;
-  border-radius: 16px;
+  border-radius: var(--radius-2xl);
   font-size: 13px;
 }
 
@@ -1308,8 +1308,8 @@ onMounted(async () => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  border: 1px solid #e4e7ed;
-  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
 }
 .eval-task-info {
   display: flex;
@@ -1346,8 +1346,8 @@ onMounted(async () => {
 }
 
 .teacher-result-card {
-  border: 1px solid #e4e7ed;
-  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
   padding: 16px;
   margin-bottom: 12px;
 }
