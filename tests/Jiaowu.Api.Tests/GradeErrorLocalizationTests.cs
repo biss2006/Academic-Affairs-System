@@ -10,16 +10,17 @@ public sealed class GradeErrorLocalizationTests
     [Fact]
     public void GradeErrorsFollowRequestCultureAndPreserveUnknownDetails()
     {
-        var method = typeof(GradesController).GetMethod("LocalizeGradeError", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var method = typeof(GradesController).GetMethod("LocalizeGradeError", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var controller = new GradesController(null!, null!);
         const string original = "成绩必须在 0—100 分之间。";
         var culture = CultureInfo.CurrentUICulture;
         try
         {
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
-            Assert.Equal("Grades must be between 0 and 100.", method.Invoke(null, [original]));
-            Assert.Equal("custom detail", method.Invoke(null, ["custom detail"]));
+            Assert.Equal("Grades must be between 0 and 100.", method.Invoke(controller, [original]));
+            Assert.Equal("custom detail", method.Invoke(controller, ["custom detail"]));
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("zh-CN");
-            Assert.Equal(original, method.Invoke(null, [original]));
+            Assert.Equal(original, method.Invoke(controller, [original]));
         }
         finally { CultureInfo.CurrentUICulture = culture; }
     }

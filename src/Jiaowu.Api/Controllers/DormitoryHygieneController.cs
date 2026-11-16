@@ -660,7 +660,9 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
     }
     private static string? Normalize(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     private string LocalizeDormitoryHygieneMessage(string detail) =>
-        DormitoryHygieneErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
+        localizer is not null && DormitoryHygieneErrorKeys.TryGetValue(detail, out var key)
+            ? SharedResourceText.Get(localizer, key)
+            : detail;
 
     private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails { Status = 409, Detail = LocalizeDormitoryHygieneMessage(detail) });
     private ActionResult ValidationProblem(string detail) => BadRequest(new ValidationProblemDetails { Detail = LocalizeDormitoryHygieneMessage(detail) });
