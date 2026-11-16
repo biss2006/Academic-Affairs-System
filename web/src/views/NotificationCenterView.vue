@@ -1210,7 +1210,7 @@ onMounted(() => load());
 }
 
 .unread-summary.quiet {
-  color: #64748b;
+  color: var(--muted);
   background: var(--surface-muted);
   border-color: #e2e8f0;
   border-left-color: #aab2c0;
@@ -1232,7 +1232,7 @@ onMounted(() => load());
   gap: 7px;
   min-height: 36px;
   padding: 0 15px;
-  color: #64748b;
+  color: var(--muted);
   background: transparent;
   border: 0;
   border-radius: var(--radius-sm);
@@ -1240,7 +1240,7 @@ onMounted(() => load());
 }
 
 .center-switcher button.active {
-  color: var(--message-ink);
+  color: var(--indigo);
   background: var(--surface);
   box-shadow: 0 1px 3px rgb(15 23 42 / 10%);
   font-weight: 600;

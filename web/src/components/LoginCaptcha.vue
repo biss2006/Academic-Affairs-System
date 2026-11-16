@@ -76,7 +76,7 @@ defineExpose({ refresh })
 <style scoped>
 .login-captcha { display: grid; gap: 8px; }
 .captcha-heading { display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 650; color: #233b54; }
-.captcha-heading button { border: 0; background: transparent; color: #467cae; cursor: pointer; font: inherit; }
+.captcha-heading button { border: 0; background: transparent; color: var(--indigo); cursor: pointer; font: inherit; }
 .captcha-input { min-height: 50px; display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; align-items: center; }
 .captcha-input img { width: 150px; height: 50px; object-fit: contain; border: 1px solid #d7e2ed; border-radius: var(--radius-sm); cursor: pointer; background: var(--surface-muted); }
 .captcha-question { grid-column: 1 / -1; display: grid; gap: 8px; padding: 10px 12px; border: 1px solid #d7e2ed; border-radius: var(--radius-sm); background: var(--surface-muted); }

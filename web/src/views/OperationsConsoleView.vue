@@ -1337,7 +1337,7 @@ onMounted(refreshAll);
 }
 
 .ledger-tabs button::after {
-  background: var(--signal);
+  background: var(--selection-border);
   bottom: -1px;
   content: "";
   height: 2px;
@@ -1350,7 +1350,7 @@ onMounted(refreshAll);
 }
 
 .ledger-tabs button.active {
-  color: var(--ink);
+  color: var(--indigo);
 }
 .ledger-tabs button.active::after {
   transform: scaleX(1);

@@ -2023,11 +2023,13 @@ onUnmounted(() => {
 }
 .attendance-task-list button.active {
   padding-left: 11px;
-  background: #e9f3f5;
-  border-left: 3px solid #176b87;
+  color: var(--indigo);
+  background: var(--selection-surface);
+  border-left: 3px solid var(--selection-border);
 }
 .attendance-task-list button.is-archived {
-  opacity: 0.58;
+  color: var(--muted);
+  background: var(--surface-muted);
 }
 .attendance-task-list button > span {
   color: var(--teal);
@@ -2106,8 +2108,9 @@ onUnmounted(() => {
 }
 .attendance-sheet-list > button.active {
   padding-left: 13px;
-  background: #eef5f0;
-  border-left: 3px solid #2d8975;
+  color: var(--indigo);
+  background: var(--selection-surface);
+  border-left: 3px solid var(--selection-border);
 }
 .attendance-sheet-list > button > div {
   display: flex;
@@ -2311,7 +2314,7 @@ onUnmounted(() => {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);
   gap: 2px 7px;
-  color: var(--text-secondary);
+  color: var(--indigo);
   text-align: left;
   border: 1px solid #d8dee7;
   background: white;
@@ -2321,10 +2324,10 @@ onUnmounted(() => {
   border-color: #87aeb9;
 }
 .method-options > button.active {
-  color: #17395e;
-  border-color: #176b87;
-  box-shadow: inset 0 -3px #176b87;
-  background: #f1f8f9;
+  color: var(--indigo);
+  border-color: var(--selection-border);
+  box-shadow: inset 0 -3px var(--selection-border);
+  background: var(--selection-surface);
 }
 .method-options .el-icon {
   grid-row: 1 / 3;

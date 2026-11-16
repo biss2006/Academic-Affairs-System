@@ -8,8 +8,19 @@
   --muted: #59677a;
   --indigo: #233876;
   --indigo-deep: #152550;
+  --action-primary: #233876;
+  --action-primary-hover: #2f4a98;
+  --action-primary-active: #152550;
+  --action-primary-text: #ffffff;
+  --selection-surface: #edf1fa;
+  --selection-border: #233876;
+  --text-subtle: #526273;
+  --button-disabled-text: #566577;
+  --button-disabled-surface: #e8edf3;
+  --button-disabled-border: #c5d0dc;
   --teal: #087f73;
   --amber: #c78724;
+  --amber-ink: #805000;
   --paper: #ffffff;
   --line: #dfe4eb;
   --soft: #f3f5f8;
@@ -27,7 +38,7 @@
   --radius-2xl: 16px;
   --radius-feature: 20px;
   --focus-ring: 0 0 0 3px rgba(35, 56, 118, .16);
-  --el-color-primary: #233876;
+  --el-color-primary: var(--action-primary);
   --el-color-success: #006f66;
   --el-color-info: #46566f;
   --el-color-warning: #9a5b00;
@@ -42,7 +53,11 @@
 html { min-height: 100%; background: #f3f5f8; }
 body { margin: 0; min-width: 320px; min-height: 100vh; min-height: 100dvh; }
 button, input, textarea, select { font: inherit; }
-button { cursor: pointer; }
+button {
+  cursor: pointer;
+  transition: color .16s ease, background-color .16s ease, border-color .16s ease;
+}
+button:disabled { cursor: not-allowed; }
 #app { min-height: 100vh; min-height: 100dvh; }
 
 .shell { min-height: 100vh; min-height: 100dvh; }
@@ -1657,7 +1672,7 @@ body {
 .el-button {
   min-height: 36px;
   padding: 8px 15px;
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   font-weight: 600;
   letter-spacing: .01em;
   transition: color .16s ease, background-color .16s ease, border-color .16s ease, box-shadow .16s ease, transform .16s ease;
@@ -1678,12 +1693,12 @@ button:focus-visible {
 .el-button--small {
   min-height: 30px;
   padding: 6px 11px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .el-button--large {
   min-height: 42px;
   padding: 10px 19px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
 }
 .el-button.is-circle,
 .el-button.is-round {
@@ -1694,38 +1709,38 @@ button:focus-visible {
 .el-button.is-link {
   min-height: 30px;
   padding: 4px 7px;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   transform: none;
 }
 
 /* Keep secondary actions legible instead of falling back to Element Plus' pale default token set. */
 .el-button--default {
-  --el-button-text-color: #233876;
-  --el-button-bg-color: #ffffff;
-  --el-button-border-color: #b9c9dc;
-  --el-button-hover-text-color: #233876;
-  --el-button-hover-bg-color: #f0f4fb;
-  --el-button-hover-border-color: #879bc4;
+  --el-button-text-color: var(--action-primary);
+  --el-button-bg-color: var(--surface);
+  --el-button-border-color: var(--line-strong);
+  --el-button-hover-text-color: var(--action-primary);
+  --el-button-hover-bg-color: var(--selection-surface);
+  --el-button-hover-border-color: var(--selection-border);
   --el-button-active-text-color: #ffffff;
   --el-button-active-bg-color: #152550;
   --el-button-active-border-color: #152550;
-  --el-button-disabled-text-color: #566577;
-  --el-button-disabled-bg-color: #e8edf3;
-  --el-button-disabled-border-color: #c5d0dc;
+  --el-button-disabled-text-color: var(--button-disabled-text);
+  --el-button-disabled-bg-color: var(--button-disabled-surface);
+  --el-button-disabled-border-color: var(--button-disabled-border);
 }
 .el-button--primary {
-  --el-button-text-color: #ffffff;
-  --el-button-bg-color: #233876;
-  --el-button-border-color: #233876;
-  --el-button-hover-text-color: #ffffff;
-  --el-button-hover-bg-color: #2f4a98;
-  --el-button-hover-border-color: #2f4a98;
-  --el-button-active-text-color: #ffffff;
-  --el-button-active-bg-color: #152550;
-  --el-button-active-border-color: #152550;
-  --el-button-disabled-text-color: #566577;
-  --el-button-disabled-bg-color: #e8edf3;
-  --el-button-disabled-border-color: #c5d0dc;
+  --el-button-text-color: var(--action-primary-text);
+  --el-button-bg-color: var(--action-primary);
+  --el-button-border-color: var(--action-primary);
+  --el-button-hover-text-color: var(--action-primary-text);
+  --el-button-hover-bg-color: var(--action-primary-hover);
+  --el-button-hover-border-color: var(--action-primary-hover);
+  --el-button-active-text-color: var(--action-primary-text);
+  --el-button-active-bg-color: var(--action-primary-active);
+  --el-button-active-border-color: var(--action-primary-active);
+  --el-button-disabled-text-color: var(--button-disabled-text);
+  --el-button-disabled-bg-color: var(--button-disabled-surface);
+  --el-button-disabled-border-color: var(--button-disabled-border);
 }
 .el-button--success {
   --el-button-text-color: #ffffff;
@@ -1737,9 +1752,9 @@ button:focus-visible {
   --el-button-active-text-color: #ffffff;
   --el-button-active-bg-color: #005951;
   --el-button-active-border-color: #005951;
-  --el-button-disabled-text-color: #566577;
-  --el-button-disabled-bg-color: #e8edf3;
-  --el-button-disabled-border-color: #c5d0dc;
+  --el-button-disabled-text-color: var(--button-disabled-text);
+  --el-button-disabled-bg-color: var(--button-disabled-surface);
+  --el-button-disabled-border-color: var(--button-disabled-border);
 }
 .el-button--info {
   --el-button-text-color: #ffffff;
@@ -1751,9 +1766,9 @@ button:focus-visible {
   --el-button-active-text-color: #ffffff;
   --el-button-active-bg-color: #344157;
   --el-button-active-border-color: #344157;
-  --el-button-disabled-text-color: #566577;
-  --el-button-disabled-bg-color: #e8edf3;
-  --el-button-disabled-border-color: #c5d0dc;
+  --el-button-disabled-text-color: var(--button-disabled-text);
+  --el-button-disabled-bg-color: var(--button-disabled-surface);
+  --el-button-disabled-border-color: var(--button-disabled-border);
 }
 .el-button--warning {
   --el-button-text-color: #ffffff;
@@ -1765,9 +1780,9 @@ button:focus-visible {
   --el-button-active-text-color: #ffffff;
   --el-button-active-bg-color: #7d4a00;
   --el-button-active-border-color: #7d4a00;
-  --el-button-disabled-text-color: #566577;
-  --el-button-disabled-bg-color: #e8edf3;
-  --el-button-disabled-border-color: #c5d0dc;
+  --el-button-disabled-text-color: var(--button-disabled-text);
+  --el-button-disabled-bg-color: var(--button-disabled-surface);
+  --el-button-disabled-border-color: var(--button-disabled-border);
 }
 .el-button--danger {
   --el-button-text-color: #ffffff;
@@ -1779,9 +1794,9 @@ button:focus-visible {
   --el-button-active-text-color: #ffffff;
   --el-button-active-bg-color: #8f1c14;
   --el-button-active-border-color: #8f1c14;
-  --el-button-disabled-text-color: #566577;
-  --el-button-disabled-bg-color: #e8edf3;
-  --el-button-disabled-border-color: #c5d0dc;
+  --el-button-disabled-text-color: var(--button-disabled-text);
+  --el-button-disabled-bg-color: var(--button-disabled-surface);
+  --el-button-disabled-border-color: var(--button-disabled-border);
 }
 .el-button--primary { box-shadow: 0 2px 5px rgba(35, 56, 118, .12); }
 .el-button--primary:hover { box-shadow: 0 4px 9px rgba(35, 56, 118, .18); }

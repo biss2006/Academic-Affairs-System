@@ -267,9 +267,9 @@ onBeforeUnmount(() => {
 .scope-tabs button:last-child { border-right: 0; }
 .scope-tabs button span, .scope-tabs button small { display: block; }
 .scope-tabs button span { font-weight: 700; font-size: 14px; }
-.scope-tabs button small { margin-top: 3px; color: #98a2b3; font: 11px Consolas, monospace; }
-.scope-tabs button.active { color: #173f78; background: var(--surface); box-shadow: inset 0 3px #315a9b; }
-.scope-tabs button:focus-visible { outline: 2px solid #315a9b; outline-offset: -3px; }
+.scope-tabs button small { margin-top: 3px; color: var(--text-subtle); font: 11px Consolas, monospace; }
+.scope-tabs button.active { color: var(--indigo); background: var(--surface); box-shadow: inset 0 3px var(--selection-border); }
+.scope-tabs button:focus-visible { outline: 2px solid var(--selection-border); outline-offset: -3px; }
 .scope-summary { display: grid; grid-template-columns: minmax(220px, .8fr) 1.6fr; gap: 36px; padding: 28px 30px; }
 .average-score { padding-right: 30px; border-right: 1px solid #e3e8ef; }
 .average-score span, .average-score small { display: block; color: var(--muted); }

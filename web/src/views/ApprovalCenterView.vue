@@ -1962,7 +1962,7 @@ onMounted(async () => {
 }
 .record-empty {
   margin: 20px 0;
-  color: #98a2b3;
+  color: var(--muted);
   font-size: 11px;
   text-align: center;
 }
@@ -2074,7 +2074,7 @@ onMounted(async () => {
 .empty-explanation {
   max-width: 450px;
   margin: -10px auto 0;
-  color: #8992a3;
+  color: var(--muted);
   font-size: 10px;
   line-height: 1.6;
 }
@@ -2119,7 +2119,7 @@ onMounted(async () => {
   font-size: 12px;
 }
 .substitution-column > header small {
-  color: #8a94a5;
+  color: var(--muted);
   font-size: 9px;
 }
 .flow-arrow {
@@ -2148,17 +2148,21 @@ onMounted(async () => {
   cursor: pointer;
 }
 .mini-course-list button:hover {
-  border-color: #a9b5d3;
+  border-color: var(--selection-border);
 }
 .mini-course-list button.selected {
-  background: #f0f4ff;
-  border-color: #4b6fd8;
-  box-shadow: inset 3px 0 #4b6fd8;
+  color: var(--indigo);
+  background: var(--selection-surface);
+  border-color: var(--selection-border);
+  box-shadow: inset 3px 0 var(--selection-border);
 }
 .mini-course-list button:disabled {
-  opacity: 0.45;
+  color: var(--muted);
+  background: var(--surface-muted);
+  border-color: var(--line);
   cursor: not-allowed;
 }
+.mini-course-list button:disabled > strong { color: var(--muted); }
 .mini-course-list button > span {
   min-width: 0;
   display: grid;
@@ -2172,7 +2176,7 @@ onMounted(async () => {
   white-space: nowrap;
 }
 .mini-course-list button span small {
-  color: #8a94a5;
+  color: var(--text-subtle);
   font-size: 9px;
 }
 .mini-course-list button > strong {

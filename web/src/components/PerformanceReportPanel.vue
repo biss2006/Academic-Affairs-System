@@ -500,7 +500,7 @@ onUnmounted(disposeChart)
 .range-switch button {
   background: transparent;
   border: 0;
-  color: #68767e;
+  color: var(--muted);
   cursor: pointer;
   font-size: 11px;
   padding: 7px 11px;
@@ -508,12 +508,12 @@ onUnmounted(disposeChart)
 }
 
 .range-switch button.active {
-  background: var(--ink);
-  color: #fff;
+  background: var(--action-primary);
+  color: var(--action-primary-text);
 }
 
 .range-switch button:focus-visible {
-  outline: 2px solid var(--signal);
+  outline: 2px solid var(--selection-border);
   outline-offset: 2px;
 }
 
