@@ -14,6 +14,7 @@ interface Bill {
   accommodationFee: number; accommodationPaid: number
   reconciliationAdjustment: number; adjustmentPaid: number; isPayable: boolean
 }
+interface CreditCourseDetail { courseCode: string; courseName: string; credits: number; sources: string[] }
 
 const auth = useAuthStore()
 const { locale, t } = useI18n()
@@ -31,6 +32,10 @@ const keyword = ref('')
 const page = ref(1)
 const total = ref(0)
 const pageSize = 20
+const creditDetailsVisible = ref(false)
+const creditDetailsLoading = ref(false)
+const creditDetails = ref<CreditCourseDetail[]>([])
+const creditDetailsBill = ref<{ count: number; fee: number } | null>(null)
 
 const money = (value: number) => new Intl.NumberFormat(locale.value, { style: 'currency', currency: 'CNY' }).format(Number(value || 0))
 const bill = (value: unknown) => value as Bill
@@ -116,6 +121,18 @@ async function charge(row: Bill, item: string, amount: number) {
     ElMessage.success(t('tuition.messages.paid')); await load()
   } catch (error) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) }
 }
+async function showCreditDetails(row: Bill) {
+  creditDetailsLoading.value = true
+  creditDetailsVisible.value = true
+  try {
+    const { data } = await http.get(`/tuition/bills/${row.id}/credit-details`)
+    creditDetails.value = data.courses
+    creditDetailsBill.value = { count: data.creditCount, fee: data.creditFee }
+  } catch (error) {
+    creditDetailsVisible.value = false
+    ElMessage.error(apiErrorMessage(error))
+  } finally { creditDetailsLoading.value = false }
+}
 onMounted(load)
 </script>
 
@@ -158,7 +175,10 @@ onMounted(load)
             { key: 'ReconciliationAdjustment', label: t('tuition.adjustment'), total: row.reconciliationAdjustment, paid: row.adjustmentPaid, action: t('tuition.payAdjustment') },
           ]" :key="entry.key" class="mobile-fee">
             <div><strong>{{ entry.label }}</strong><span>{{ money(entry.total) }}</span><small v-if="entry.key === 'CreditFee'">{{ t('tuition.creditCount', { count: row.creditCount }) }}</small><small>{{ t('tuition.remaining', { amount: money(remaining(entry.total, entry.paid)) }) }}</small><small v-if="entry.key === 'CreditFee' && entry.paid > entry.total">{{ t('tuition.overpaid', { amount: money(entry.paid - entry.total) }) }}</small></div>
-            <el-button v-if="remaining(entry.total, entry.paid) > 0 && (!isStudent || row.isPayable)" size="small" type="primary" plain @click="isStudent ? pay(row, entry.key) : charge(row, entry.key, remaining(entry.total, entry.paid))">{{ isStudent ? entry.action : t('feeCatalog.charge') }}</el-button>
+            <div class="mobile-fee-actions">
+              <el-button v-if="entry.key === 'CreditFee'" size="small" link type="primary" @click="showCreditDetails(row)">{{ t('tuition.creditDetails') }}</el-button>
+              <el-button v-if="remaining(entry.total, entry.paid) > 0 && (!isStudent || row.isPayable)" size="small" type="primary" plain @click="isStudent ? pay(row, entry.key) : charge(row, entry.key, remaining(entry.total, entry.paid))">{{ isStudent ? entry.action : t('feeCatalog.charge') }}</el-button>
+            </div>
           </div>
           <el-button v-if="!isStudent" class="mobile-reconcile" type="warning" plain @click="reconcile(row)">{{ t('tuition.reconcile') }}</el-button>
         </article>
@@ -168,7 +188,7 @@ onMounted(load)
         <el-table-column v-if="!isStudent" prop="studentName" :label="t('tuition.student')" width="120" />
         <el-table-column v-if="isStudent" prop="termName" :label="t('tuition.term')" min-width="160" />
         <el-table-column :label="t('tuition.baseTuition')" min-width="155"><template #default="{ row }">{{ money(bill(row).baseTuition) }}<small>{{ t('tuition.remaining', { amount: money(remaining(bill(row).baseTuition, bill(row).basePaid)) }) }}</small></template></el-table-column>
-        <el-table-column :label="t('tuition.creditFee')" min-width="155"><template #default="{ row }">{{ money(bill(row).creditFee) }}<small>{{ t('tuition.creditCount', { count: bill(row).creditCount }) }}</small><small>{{ t('tuition.remaining', { amount: money(remaining(bill(row).creditFee, bill(row).creditPaid)) }) }}</small><small v-if="bill(row).creditPaid > bill(row).creditFee">{{ t('tuition.overpaid', { amount: money(bill(row).creditPaid - bill(row).creditFee)) }}</small></template></el-table-column>
+        <el-table-column :label="t('tuition.creditFee')" min-width="175"><template #default="{ row }">{{ money(bill(row).creditFee) }}<small>{{ t('tuition.creditCount', { count: bill(row).creditCount }) }}</small><small>{{ t('tuition.remaining', { amount: money(remaining(bill(row).creditFee, bill(row).creditPaid)) }) }}</small><small v-if="bill(row).creditPaid > bill(row).creditFee">{{ t('tuition.overpaid', { amount: money(bill(row).creditPaid - bill(row).creditFee)) }}</small><el-button link type="primary" size="small" @click="showCreditDetails(bill(row))">{{ t('tuition.creditDetails') }}</el-button></template></el-table-column>
         <el-table-column :label="t('tuition.accommodationFee')" min-width="155"><template #default="{ row }">{{ money(bill(row).accommodationFee) }}<small>{{ t('tuition.remaining', { amount: money(remaining(bill(row).accommodationFee, bill(row).accommodationPaid)) }) }}</small></template></el-table-column>
         <el-table-column :label="t('tuition.adjustment')" min-width="155"><template #default="{ row }">{{ money(bill(row).reconciliationAdjustment) }}<small>{{ t('tuition.remaining', { amount: money(remaining(bill(row).reconciliationAdjustment, bill(row).adjustmentPaid)) }) }}</small></template></el-table-column>
         <el-table-column v-if="isStudent" :label="t('tuition.balancePayment')" width="260" fixed="right">
@@ -194,6 +214,17 @@ onMounted(load)
       </el-table>
       <el-pagination v-if="!isStudent && total > pageSize" v-model:current-page="page" :page-size="pageSize" :total="total" layout="total, prev, pager, next" @current-change="load" />
     </el-card>
+    <el-dialog v-model="creditDetailsVisible" :title="t('tuition.creditDetailsTitle')" width="min(720px, 94vw)">
+      <div v-loading="creditDetailsLoading">
+        <p v-if="creditDetailsBill" class="credit-details-summary">{{ t('tuition.creditDetailsSummary', { count: creditDetailsBill.count, fee: money(creditDetailsBill.fee) }) }}</p>
+        <el-table :data="creditDetails" :empty-text="t('tuition.creditDetailsEmpty')">
+          <el-table-column prop="courseCode" :label="t('tuition.courseCode')" width="130" />
+          <el-table-column prop="courseName" :label="t('tuition.courseName')" min-width="180" />
+          <el-table-column prop="credits" :label="t('tuition.courseCredits')" width="100" />
+          <el-table-column :label="t('tuition.creditSource')" min-width="170"><template #default="{ row }">{{ row.sources.map((source: string) => t(`tuition.creditSources.${source}`)).join('、') }}</template></el-table-column>
+        </el-table>
+      </div>
+    </el-dialog>
     <el-card v-if="isStudent" class="history">
       <template #header>{{ t('feeCatalog.tuitionHistory') }}</template>
       <div class="mobile-list">
@@ -219,7 +250,7 @@ onMounted(load)
 </template>
 
 <style scoped>
-.tuition{display:grid;gap:18px;min-width:0}.tuition :deep(.el-tabs),.tuition :deep(.el-tab-pane){min-width:0}.workbench,.history{margin-bottom:18px}.history{margin-top:18px}.tuition header p{margin:0;color:#17867c;font-size:12px;font-weight:800;letter-spacing:.16em}.tuition h2{margin:6px 0;color:#183b56}.tuition header span,small{color:#738596}.toolbar,.bill-filter{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.toolbar .el-select,.bill-filter .el-input{width:260px}small{display:block;margin-top:4px}.el-pagination{justify-content:flex-end;margin-top:16px}.mobile-list{display:none}
+.tuition{display:grid;gap:18px;min-width:0}.tuition :deep(.el-tabs),.tuition :deep(.el-tab-pane){min-width:0}.workbench,.history{margin-bottom:18px}.history{margin-top:18px}.tuition header p{margin:0;color:#17867c;font-size:12px;font-weight:800;letter-spacing:.16em}.tuition h2{margin:6px 0;color:#183b56}.tuition header span,small{color:#738596}.toolbar,.bill-filter{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.toolbar .el-select,.bill-filter .el-input{width:260px}small{display:block;margin-top:4px}.el-pagination{justify-content:flex-end;margin-top:16px}.mobile-list{display:none}.mobile-fee-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}.credit-details-summary{margin:0 0 12px;color:#52697b;font-weight:600}
 @media(max-width:720px){
   .toolbar>*:not([hidden]),.bill-filter>*{width:100%!important;margin-left:0}.desktop-table{display:none}.mobile-list{display:grid;gap:12px}.mobile-record{min-width:0;border:1px solid var(--el-border-color-light);border-radius:10px;padding:14px}.mobile-record h3{margin:0 0 8px;font-size:16px;overflow-wrap:anywhere}.mobile-fee{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--el-border-color-lighter)}.mobile-fee>div{min-width:0}.mobile-fee strong{display:block}.mobile-fee span{display:block;margin-top:4px}.mobile-fee .el-button{flex-shrink:0}.mobile-reconcile{width:100%;margin-top:8px}.mobile-history strong,.mobile-history span{display:block;overflow-wrap:anywhere}.mobile-history span{margin-top:6px}.el-pagination{justify-content:center}
 }

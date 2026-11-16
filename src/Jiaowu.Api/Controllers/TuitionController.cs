@@ -144,6 +144,47 @@ public sealed class TuitionController(AppDbContext db) : ControllerBase
         return Ok(new PagedResult<object>(items.Cast<object>().ToList(), total, page, pageSize));
     }
 
+    [HttpGet("bills/{billId:guid}/credit-details"), Authorize(Roles = Managers + "," + SystemRoles.Student)]
+    public async Task<ActionResult> CreditDetails(Guid billId, CancellationToken ct)
+    {
+        var bill = await db.TuitionBills.AsNoTracking()
+            .Where(x => x.Id == billId)
+            .Select(x => new { x.AcademicTermId, x.StudentId, x.Student!.UserId, x.Student.AdministrativeClassId })
+            .SingleOrDefaultAsync(ct);
+        if (bill is null) return NotFound();
+        var isStudent = User.IsInRole(SystemRoles.Student);
+        if (isStudent)
+        {
+            if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) || bill.UserId != userId)
+                return Forbid();
+        }
+        else if (!User.IsInRole(SystemRoles.SuperAdmin) && !User.IsInRole(SystemRoles.AcademicAdmin)) return Forbid();
+
+        var classCourses = await db.TeachingTaskClasses.AsNoTracking()
+            .Where(x => x.AdministrativeClassId == bill.AdministrativeClassId &&
+                        x.TeachingTask!.AcademicTermId == bill.AcademicTermId &&
+                        x.TeachingTask.Status != TeachingTaskStatus.Draft)
+            .Select(x => new { CourseId = x.TeachingTask!.CourseId, CourseCode = x.TeachingTask.Course!.Code, CourseName = x.TeachingTask.Course.Name, Credits = x.TeachingTask.Course.Credits, Source = "Class" })
+            .ToListAsync(ct);
+        var selectedCourses = await db.CourseEnrollments.AsNoTracking()
+            .Where(x => x.StudentId == bill.StudentId && x.Status == CourseEnrollmentStatus.Enrolled &&
+                        x.CourseSelectionOffering!.CourseSelectionRound!.AcademicTermId == bill.AcademicTermId)
+            .Select(x => new { CourseId = x.CourseSelectionOffering!.TeachingTask!.CourseId, CourseCode = x.CourseSelectionOffering.TeachingTask.Course!.Code, CourseName = x.CourseSelectionOffering.TeachingTask.Course.Name, Credits = x.CourseSelectionOffering.TeachingTask.Course.Credits, Source = "Selection" })
+            .ToListAsync(ct);
+        var details = classCourses.Concat(selectedCourses)
+            .GroupBy(x => new { x.CourseId, x.CourseCode, x.CourseName })
+            .Select(x => new
+            {
+                x.Key.CourseCode,
+                x.Key.CourseName,
+                Credits = x.Max(course => course.Credits),
+                Sources = x.Select(course => course.Source).Distinct().ToArray()
+            })
+            .OrderBy(x => x.CourseCode)
+            .ToList();
+        return Ok(new { bill.CreditCount, bill.CreditFee, Courses = details });
+    }
+
     [HttpPost("bills/{billId:guid}/reconcile"), Authorize(Roles = Managers)]
     public async Task<ActionResult> Reconcile(Guid billId, ReconcileRequest request, CancellationToken ct) { var bill = await db.TuitionBills.FindAsync([billId], ct); if (bill is null) return NotFound(); bill.ReconciliationAdjustment += request.Amount; await db.SaveChangesAsync(ct); return NoContent(); }
 
