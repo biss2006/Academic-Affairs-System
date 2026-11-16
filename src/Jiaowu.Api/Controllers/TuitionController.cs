@@ -86,7 +86,7 @@ public sealed class TuitionController(AppDbContext db) : ControllerBase
             select new
             {
                 StudentId = student.Id,
-                CourseId = teachingClass.TeachingTask.CourseId,
+                CourseId = teachingClass.TeachingTask!.CourseId,
                 Credits = teachingClass.TeachingTask.Course!.Credits
             })
             .ToListAsync(ct);
