@@ -92,8 +92,8 @@ internal static class ExcelTemplateValidation
                 break;
             case "实验成绩导入":
                 List("参与状态", "待登记,已完成,缺席,请假,补做,免做");
-                for (var c = 5; c <= headers.Count - 4; c++) NumberColumn(c, 0, 100);
-                List("安全违规", "是,否"); Number("实验次数", 1, 20, true); break;
+                for (var c = 5; c <= headers.ToList().IndexOf("安全违规"); c++) NumberColumn(c, 0, 100);
+                List("安全违规", "是,否"); List("迟交", "是,否"); Number("实验次数", 1, 20, true); break;
         }
     }
 

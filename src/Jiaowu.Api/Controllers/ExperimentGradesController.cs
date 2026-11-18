@@ -812,6 +812,12 @@ public sealed class ExperimentGradesController(
                 values.Add(record.AttemptNumber);
                 values.Add(null);
                 values.Add(record.TeacherComment);
+                values.Add(record.SubmissionReference);
+                values.Add(record.SubmittedAt?.ToString("yyyy-MM-dd HH:mm:ss"));
+                values.Add(record.IsLate);
+                foreach (var item in sheet.Items.OrderBy(item => item.SortOrder))
+                    values.Add(record.ItemScores.FirstOrDefault(score =>
+                        score.ExperimentGradeItemId == item.Id)?.Comment);
                 return (IReadOnlyList<object?>)values;
             })
             .ToList();
@@ -825,6 +831,8 @@ public sealed class ExperimentGradesController(
             "评分项填写 0—100 的数值，留空表示暂未录入。",
             "安全违规填写 是 或 否；实验次数填写 1—20。",
             "实验总评（自动计算）仅供 Excel 预览；上传时系统会按评分项、参与状态和安全违规重新计算。",
+            "提交时间填写 yyyy-MM-dd HH:mm:ss；迟交填写 是 或 否。提交地址、提交时间和评语留空会清除对应内容。",
+            "教师评语对应页面上的教师总评；各评分项评语填写在对应的评分项评语列。",
             $"本实验共 {itemCount} 个评分项：{string.Join("、", sheet.Items.OrderBy(item => item.SortOrder).Select(item => item.Name))}。"
         };
         var bytes = ExcelWorkbookHelper.Create(
@@ -890,8 +898,8 @@ public sealed class ExperimentGradesController(
         try
         {
             rows = await ExcelWorkbookHelper.ReadAsync(file,
-                headers.Where(header => header != "实验总评（自动计算）").ToArray(),
-                cancellationToken);
+                headers.Take(7 + sheet.Items.Count + 1).Where(header => header != "实验总评（自动计算）").ToArray(),
+                cancellationToken, preserveTime: true);
         }
         catch (InvalidDataException exception)
         {
@@ -941,13 +949,43 @@ public sealed class ExperimentGradesController(
             }
             if (scores.Count != items.Count) continue;
 
+            DateTime? submittedAt = null;
+            if (row.Values.ContainsKey("提交时间") && !string.IsNullOrWhiteSpace(row["提交时间"]))
+            {
+                if (!DateTime.TryParse(row["提交时间"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedTime))
+                {
+                    errors.Add($"第 {row.RowNumber} 行：“提交时间”格式无效，请填写 yyyy-MM-dd HH:mm:ss。");
+                    continue;
+                }
+                submittedAt = parsedTime;
+            }
+            var isLate = record.IsLate;
+            if (row.Values.ContainsKey("迟交") && !TryParseYesNo(row["迟交"], out isLate))
+            {
+                errors.Add($"第 {row.RowNumber} 行：“迟交”请填写是或否。");
+                continue;
+            }
+            if (row["提交物或报告地址"].Length > 500 || row["教师评语"].Length > 500 ||
+                items.Any(item => row[$"评分项评语：{item.Name}"].Length > 300))
+            {
+                errors.Add($"第 {row.RowNumber} 行：提交地址和教师评语不能超过 500 字，评分项评语不能超过 300 字。");
+                continue;
+            }
+
             record.ParticipationStatus = participationStatus;
             record.SafetyViolation = safetyViolation;
             record.AttemptNumber = attemptNumber;
             record.TeacherComment = Normalize(row["教师评语"]);
+            if (row.Values.ContainsKey("提交物或报告地址")) record.SubmissionReference = Normalize(row["提交物或报告地址"]);
+            if (row.Values.ContainsKey("提交时间")) record.SubmittedAt = submittedAt;
+            record.IsLate = isLate;
             var scoreMap = record.ItemScores.ToDictionary(score => score.ExperimentGradeItemId);
             for (var index = 0; index < items.Count; index++)
+            {
                 scoreMap[items[index].Id].Score = scores[index];
+                var commentHeader = $"评分项评语：{items[index].Name}";
+                if (row.Values.ContainsKey(commentHeader)) scoreMap[items[index].Id].Comment = Normalize(row[commentHeader]);
+            }
             Recalculate(sheet, record);
             updated++;
         }
@@ -1423,6 +1461,8 @@ public sealed class ExperimentGradesController(
         var headers = new List<string> { "学号", "姓名", "班级", "参与状态" };
         headers.AddRange(items.OrderBy(item => item.SortOrder).Select(item => item.Name));
         headers.AddRange(["安全违规", "实验次数", "实验总评（自动计算）", "教师评语"]);
+        headers.AddRange(["提交物或报告地址", "提交时间", "迟交"]);
+        headers.AddRange(items.OrderBy(item => item.SortOrder).Select(item => $"评分项评语：{item.Name}"));
         return headers;
     }
 

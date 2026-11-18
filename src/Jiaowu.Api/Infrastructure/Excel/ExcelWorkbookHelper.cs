@@ -73,7 +73,8 @@ public static class ExcelWorkbookHelper
     public static async Task<IReadOnlyList<ExcelRow>> ReadAsync(
         IFormFile file,
         IReadOnlyCollection<string> requiredHeaders,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool preserveTime = false)
     {
         if (file.Length == 0)
             throw new InvalidDataException("请选择包含数据的 Excel 文件。");
@@ -119,7 +120,7 @@ public static class ExcelWorkbookHelper
             {
                 var values = headerMap.ToDictionary(
                     pair => pair.Key,
-                    pair => GetCellText(sheet.Cell(rowNumber, pair.Value)),
+                    pair => GetCellText(sheet.Cell(rowNumber, pair.Value), preserveTime),
                     StringComparer.OrdinalIgnoreCase);
                 if (values.Values.All(string.IsNullOrWhiteSpace)) continue;
                 result.Add(new ExcelRow(rowNumber, values));
@@ -138,10 +139,10 @@ public static class ExcelWorkbookHelper
         }
     }
 
-    private static string GetCellText(IXLCell cell)
+    private static string GetCellText(IXLCell cell, bool preserveTime)
     {
         if (cell.DataType == XLDataType.DateTime)
-            return cell.GetDateTime().ToString("yyyy-MM-dd");
+            return cell.GetDateTime().ToString(preserveTime ? "yyyy-MM-dd HH:mm:ss" : "yyyy-MM-dd");
         if (cell.DataType == XLDataType.Number)
             return cell.GetDouble().ToString("0.################");
         return cell.GetFormattedString().Trim();
