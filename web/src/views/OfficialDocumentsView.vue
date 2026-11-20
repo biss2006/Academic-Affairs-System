@@ -39,6 +39,12 @@ interface StudentOption {
   majorName: string
   collegeName: string
 }
+interface OrganizationFilters {
+  grades: number[]
+  colleges: { collegeId: string; collegeName: string }[]
+  majors: { majorId: string; majorName: string; collegeId: string }[]
+  classes: { administrativeClassId: string; className: string; grade: number; majorId: string; collegeId: string }[]
+}
 
 const auth = useAuthStore()
 const isManager = computed(() =>
@@ -47,6 +53,9 @@ const isManager = computed(() =>
 const loading = ref(false)
 const issuing = ref(false)
 const documents = ref<OfficialDocumentRow[]>([])
+const nextCursor = ref<string>()
+const hasMore = ref(false)
+const organizationFilters = ref<OrganizationFilters>({ grades: [], colleges: [], majors: [], classes: [] })
 const students = ref<StudentOption[]>([])
 const issueDialog = ref(false)
 const historyDrawer = ref(false)
@@ -56,10 +65,9 @@ const historyPage = ref(1)
 const historyTotal = ref(0)
 const historyPageSize = 20
 const selectedDocument = ref<OfficialDocumentRow>()
-const filters = reactive<{ type?: DocumentType; status?: DocumentStatus }>({})
-const page = ref(1)
+const filters = reactive<{ type?: DocumentType; status?: DocumentStatus; grade?: number; collegeId?: string; majorId?: string; administrativeClassId?: string }>({})
 const total = ref(0)
-const pageSize = 20
+const pageSize = 30
 const issueForm = reactive<{ studentId: string; type: DocumentType; purpose: string }>({
   studentId: '',
   type: 'Transcript',
@@ -76,23 +84,40 @@ const statusLabels = computed<Record<DocumentStatus, string>>(() => ({
   Superseded: t('officialDocuments.superseded'),
 }))
 
-async function load(resetPage = false) {
-  if (resetPage) page.value = 1
+async function load(reset = false) {
+  if (reset) {
+    nextCursor.value = undefined
+    hasMore.value = false
+    documents.value = []
+  }
   loading.value = true
   try {
     const { data } = await http.get('/official-documents', {
-      params: { ...filters, page: page.value, pageSize },
+      params: { ...filters, cursor: nextCursor.value, pageSize },
     })
-    documents.value = data.items
-    total.value = data.total
-    if (documents.value.length === 0 && page.value > 1) {
-      page.value--
-      await load()
-    }
+    documents.value = reset ? data.items : [...documents.value, ...data.items]
+    total.value = data.total ?? total.value
+    nextCursor.value = data.nextCursor ?? undefined
+    hasMore.value = data.hasMore
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
     loading.value = false
+  }
+}
+
+async function loadOrganizationFilters() {
+  if (!isManager.value) return
+  try {
+    const { data } = await http.get('/official-documents/filters')
+    organizationFilters.value = {
+      grades: data.grades,
+      colleges: data.colleges,
+      majors: data.majors,
+      classes: data.classes,
+    }
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
   }
 }
 
@@ -227,7 +252,9 @@ function statusTagType(status: DocumentStatus) {
   return status === 'Valid' ? 'success' : status === 'Superseded' ? 'warning' : 'danger'
 }
 
-onMounted(load)
+onMounted(async () => {
+  await Promise.all([load(true), loadOrganizationFilters()])
+})
 </script>
 
 <template>
@@ -257,6 +284,20 @@ onMounted(load)
       <el-select v-model="filters.status" clearable :placeholder="t('businessLabels.allStatus')" @change="load(true)">
         <el-option v-for="(label, value) in statusLabels" :key="value" :label="label" :value="value" />
       </el-select>
+      <template v-if="isManager">
+        <el-select v-model="filters.grade" clearable :placeholder="t('officialDocuments.allGrades')" @change="load(true)">
+          <el-option v-for="grade in organizationFilters.grades" :key="grade" :label="`${grade} ${t('officialDocuments.gradeSuffix')}`" :value="grade" />
+        </el-select>
+        <el-select v-model="filters.collegeId" clearable :placeholder="t('officialDocuments.allColleges')" @change="filters.majorId = undefined; filters.administrativeClassId = undefined; load(true)">
+          <el-option v-for="item in organizationFilters.colleges" :key="item.collegeId" :label="item.collegeName" :value="item.collegeId" />
+        </el-select>
+        <el-select v-model="filters.majorId" clearable :placeholder="t('officialDocuments.allMajors')" @change="filters.administrativeClassId = undefined; load(true)">
+          <el-option v-for="item in organizationFilters.majors.filter(x => !filters.collegeId || x.collegeId === filters.collegeId)" :key="item.majorId" :label="item.majorName" :value="item.majorId" />
+        </el-select>
+        <el-select v-model="filters.administrativeClassId" clearable :placeholder="t('officialDocuments.allClasses')" @change="load(true)">
+          <el-option v-for="item in organizationFilters.classes.filter(x => (!filters.collegeId || x.collegeId === filters.collegeId) && (!filters.majorId || x.majorId === filters.majorId) && (!filters.grade || x.grade === filters.grade))" :key="item.administrativeClassId" :label="item.className" :value="item.administrativeClassId" />
+        </el-select>
+      </template>
       <el-button :icon="Refresh" @click="() => load()">{{ t('businessLabels.refresh') }}</el-button>
       <span>{{ t('officialDocuments.total', { count: total }) }}</span>
     </section>
@@ -301,15 +342,7 @@ onMounted(load)
         v-if="!documents.length"
         :description="isManager ? t('officialDocuments.emptyManager') : t('officialDocuments.emptyStudent')"
       />
-      <el-pagination
-        v-if="total > pageSize"
-        v-model:current-page="page"
-        :page-size="pageSize"
-        :total="total"
-        layout="total, prev, pager, next"
-        class="document-pagination"
-        @current-change="() => load()"
-      />
+      <div v-if="hasMore" class="document-pagination"><el-button :loading="loading" @click="load()">{{ t('officialDocuments.loadMore') }}</el-button></div>
     </section>
 
     <el-dialog v-model="issueDialog" :title="isManager ? t('officialDocuments.issueTitle') : t('officialDocuments.request')" width="620px">
