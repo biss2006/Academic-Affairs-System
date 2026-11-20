@@ -968,7 +968,7 @@ onMounted(async () => {
       </ol>
       <ApprovalAttachmentList v-if="progressDialog && ['CourseExemption', 'DeferredExam', 'AssessmentDeclaration'].includes(progressType)" :key="`${progressType}-${progressId}`" :type="progressType" :id="progressId" />
       <template #footer>
-        <el-button v-if="['CourseExemption', 'DeferredExam', 'CourseSubstitution', 'StudentStatusChange', 'DormitoryApplication', 'AssessmentDeclaration', 'GradeModification', 'CourseAdjustment'].includes(progressType)" @click="downloadApprovalForm">
+        <el-button v-if="['CourseExemption', 'DeferredExam', 'CourseSubstitution', 'StudentStatusChange', 'DormitoryApplication', 'AssessmentDeclaration', 'GradeModification', 'CourseAdjustment', 'TeacherCourseApplication'].includes(progressType)" @click="downloadApprovalForm">
           {{ attachmentText('下载 Word 申请表', 'Download Word form') }}
         </el-button>
       </template>

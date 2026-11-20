@@ -88,7 +88,7 @@ public sealed class ApprovalsController(
     [HttpGet("forms/{type}/{id:guid}.docx")]
     public async Task<IActionResult> DownloadApprovalForm(string type, Guid id, CancellationToken ct)
     {
-        if (type is not ("CourseExemption" or "DeferredExam" or "CourseSubstitution" or "StudentStatusChange" or "DormitoryApplication" or "AssessmentDeclaration" or "GradeModification" or "CourseAdjustment")) return NotFound();
+        if (type is not ("CourseExemption" or "DeferredExam" or "CourseSubstitution" or "StudentStatusChange" or "DormitoryApplication" or "AssessmentDeclaration" or "GradeModification" or "CourseAdjustment" or "TeacherCourseApplication")) return NotFound();
         // Use exactly the same access rules as the approval progress endpoint.
         var progress = await GetProgress(type, id, ct);
         if (progress.Result is not OkObjectResult { Value: ApprovalProgressResponse progressData }) return NotFound();
@@ -97,6 +97,7 @@ public sealed class ApprovalsController(
         if (type == "AssessmentDeclaration") return await DownloadAssessmentDeclarationForm(id, progressData, ct);
         if (type == "GradeModification") return await DownloadGradeModificationForm(id, progressData, ct);
         if (type == "CourseAdjustment") return await DownloadCourseAdjustmentForm(id, progressData, ct);
+        if (type == "TeacherCourseApplication") return await DownloadTeacherCourseForm(id, progressData, ct);
 
         var item = type switch
         {
@@ -155,6 +156,30 @@ public sealed class ApprovalsController(
     private sealed record ApprovalFormData(string Name, string Number, string ClassName, string Course,
         string? SubstituteCourse, string Reason, DateTime SubmittedAt, DateTime? ReviewedAt,
         ApprovalStatus Status, string? Comment, Guid? ReviewerId, Guid? TeachingTaskId);
+
+    private async Task<IActionResult> DownloadTeacherCourseForm(Guid id, ApprovalProgressResponse progress, CancellationToken ct)
+    {
+        var item = await db.TeacherCourseApplications.AsNoTracking().Where(x => x.Id == id)
+            .Select(x => new { TeacherName = x.Teacher!.Name, x.Teacher.TeacherNumber, College = x.Teacher.College!.Name, TeacherTitle = x.Teacher.Title,
+                Course = x.Course!.Name, CourseCode = x.Course.Code, x.Course.Credits, x.Course.TotalHours, x.Course.LectureHours, x.Course.PracticeHours,
+                Term = x.AcademicTerm!.Name, x.Statement, x.Status, x.SubmittedAt, x.ReviewedAt, x.ReviewedByUserId, x.ReviewComment }).FirstOrDefaultAsync(ct);
+        if (item is null) return NotFound();
+        var reviewer = item.ReviewedByUserId is null ? null : await db.Users.AsNoTracking().Where(x => x.Id == item.ReviewedByUserId).Select(x => x.DisplayName).FirstOrDefaultAsync(ct);
+        var fields = new List<(string Label, string Value)> {
+            ("申请编号", id.ToString()), ("教师姓名", item.TeacherName), ("教师工号", item.TeacherNumber),
+            ("所属学院", item.College), ("职称", item.TeacherTitle ?? ""), ("课程", item.Course),
+            ("课程编号", item.CourseCode), ("学分", item.Credits.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            ("学时", $"{item.TotalHours}（理论 {item.LectureHours}，实践 {item.PracticeHours}）"), ("开课学期", item.Term),
+            ("申报说明", item.Statement ?? ""), ("申请时间", item.SubmittedAt.ToString("yyyy-MM-dd HH:mm") + " UTC"),
+            ("当前状态", item.Status switch { TeacherCourseApplicationStatus.Pending => "待审核", TeacherCourseApplicationStatus.Approved => "已通过", TeacherCourseApplicationStatus.Rejected => "已驳回", _ => "已撤回" })
+        };
+        if (item.ReviewedAt is { } reviewed && item.Status is TeacherCourseApplicationStatus.Approved or TeacherCourseApplicationStatus.Rejected)
+            fields.Add(("审核意见", $"{item.ReviewComment ?? ""}  {reviewer ?? ""}  {reviewed:yyyy-MM-dd HH:mm} UTC".Trim()));
+        fields.Add(("记录说明", "仅展示当前一轮申报和审核记录。"));
+        if (progress.HistoryIncomplete) fields.Add(("记录说明", "历史审核记录不完整，表中仅列出系统已保存的记录。"));
+        return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", "教师课程申请表", fields, DateTimeOffset.UtcNow, await ApprovalArchiveSettingsController.ReadAsync(db, "TeacherCourseApplication", ct)),
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "教师课程申请表.docx");
+    }
 
     private async Task<IActionResult> DownloadCourseAdjustmentForm(Guid id, ApprovalProgressResponse progress, CancellationToken ct)
     {

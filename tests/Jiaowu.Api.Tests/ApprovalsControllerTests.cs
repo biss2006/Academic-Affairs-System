@@ -636,8 +636,17 @@ public sealed class ApprovalsControllerTests
         var response = await fixture.Controller.GetProgress("TeacherCourseApplication", application.Id, CancellationToken.None);
         var result = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(response.Result).Value);
         Assert.Equal(new[] { "started", "rejected" }, result.Steps.Select(x => x.Kind));
+        var file = Assert.IsType<FileContentResult>(await fixture.Controller.DownloadApprovalForm("TeacherCourseApplication", application.Id, CancellationToken.None));
+        using (var word = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(new MemoryStream(file.FileContents), false))
+        {
+            var text = word.MainDocumentPart!.Document!.Body!.InnerText;
+            Assert.Contains("T-HISTORY", text);
+            Assert.Contains("不符合条件", text);
+            Assert.Contains("仅展示当前一轮", text);
+        }
         var otherCollege = new ApprovalsController(fixture.Db, new CollegeDataScope(Guid.NewGuid()));
         Assert.IsType<NotFoundResult>((await otherCollege.GetProgress("TeacherCourseApplication", application.Id, CancellationToken.None)).Result);
+        Assert.IsType<NotFoundResult>(await otherCollege.DownloadApprovalForm("TeacherCourseApplication", application.Id, CancellationToken.None));
         var sameCollege = new ApprovalsController(fixture.Db, new CollegeDataScope(fixture.CurrentCourse.CollegeId));
         Assert.IsType<OkObjectResult>((await sameCollege.GetProgress("TeacherCourseApplication", application.Id, CancellationToken.None)).Result);
         var dualRole = new ApprovalsController(fixture.Db, new DualRoleDataScope(fixture.Student.UserId!.Value));
