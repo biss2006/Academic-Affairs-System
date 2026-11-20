@@ -88,7 +88,7 @@ public sealed class ApprovalsController(
     [HttpGet("forms/{type}/{id:guid}.docx")]
     public async Task<IActionResult> DownloadApprovalForm(string type, Guid id, CancellationToken ct)
     {
-        if (type is not ("CourseExemption" or "DeferredExam" or "CourseSubstitution" or "StudentStatusChange" or "DormitoryApplication" or "AssessmentDeclaration" or "GradeModification" or "CourseAdjustment" or "TeacherCourseApplication")) return NotFound();
+        if (type is not ("CourseExemption" or "DeferredExam" or "CourseSubstitution" or "StudentStatusChange" or "DormitoryApplication" or "AssessmentDeclaration" or "GradeModification" or "CourseAdjustment" or "TeacherCourseApplication" or "GradeSheet" or "GradeSubmissionBatch" or "ExperimentGradeSheet")) return NotFound();
         // Use exactly the same access rules as the approval progress endpoint.
         var progress = await GetProgress(type, id, ct);
         if (progress.Result is not OkObjectResult { Value: ApprovalProgressResponse progressData }) return NotFound();
@@ -98,6 +98,7 @@ public sealed class ApprovalsController(
         if (type == "GradeModification") return await DownloadGradeModificationForm(id, progressData, ct);
         if (type == "CourseAdjustment") return await DownloadCourseAdjustmentForm(id, progressData, ct);
         if (type == "TeacherCourseApplication") return await DownloadTeacherCourseForm(id, progressData, ct);
+        if (type is "GradeSheet" or "GradeSubmissionBatch" or "ExperimentGradeSheet") return await DownloadGradeApprovalForm(type, id, progressData, ct);
 
         var item = type switch
         {
@@ -156,6 +157,44 @@ public sealed class ApprovalsController(
     private sealed record ApprovalFormData(string Name, string Number, string ClassName, string Course,
         string? SubstituteCourse, string Reason, DateTime SubmittedAt, DateTime? ReviewedAt,
         ApprovalStatus Status, string? Comment, Guid? ReviewerId, Guid? TeachingTaskId);
+
+    private sealed record GradeApprovalFormData(string Course, string CourseCode, string TaskNumber, string Term,
+        string Status, int RecordCount, string? ProjectName, string? ProjectCode);
+
+    private async Task<IActionResult> DownloadGradeApprovalForm(string type, Guid id, ApprovalProgressResponse progress, CancellationToken ct)
+    {
+        var item = type switch
+        {
+            "GradeSheet" => await db.GradeSheets.AsNoTracking().Where(x => x.Id == id)
+                .Select(x => new GradeApprovalFormData(x.TeachingTask!.Course!.Name, x.TeachingTask.Course.Code, x.TeachingTask.TaskNumber,
+                    x.TeachingTask.AcademicTerm!.Name, x.Status.ToString(), x.Records.Count, null, null)).FirstOrDefaultAsync(ct),
+            "GradeSubmissionBatch" => await db.GradeSubmissionBatches.AsNoTracking().Where(x => x.Id == id)
+                .Select(x => new GradeApprovalFormData(x.GradeSheet!.TeachingTask!.Course!.Name, x.GradeSheet.TeachingTask.Course.Code, x.GradeSheet.TeachingTask.TaskNumber,
+                    x.GradeSheet.TeachingTask.AcademicTerm!.Name, x.Status.ToString(), x.Records.Count, null, null)).FirstOrDefaultAsync(ct),
+            _ => await db.ExperimentGradeSheets.AsNoTracking().Where(x => x.Id == id)
+                .Select(x => new GradeApprovalFormData(x.ExperimentProject!.TeachingTask!.Course!.Name, x.ExperimentProject.TeachingTask.Course.Code,
+                    x.ExperimentProject.TeachingTask.TaskNumber, x.ExperimentProject.TeachingTask.AcademicTerm!.Name,
+                    x.Status.ToString(), x.Records.Count, x.ExperimentProject.Name, x.ExperimentProject.Code)).FirstOrDefaultAsync(ct)
+        };
+        if (item is null) return NotFound();
+        var title = type switch { "GradeSheet" => "课程成绩审核申请表", "GradeSubmissionBatch" => "部分成绩审核申请表", _ => "实验成绩审核申请表" };
+        var fields = new List<(string Label, string Value)> {
+            ("申请编号", id.ToString()), ("课程", item.Course), ("课程编号", item.CourseCode), ("教学班编号", item.TaskNumber),
+            ("开课学期", item.Term)
+        };
+        if (item.ProjectName is not null) { fields.Add(("实验项目", item.ProjectName)); fields.Add(("项目编号", item.ProjectCode ?? "")); }
+        fields.Add(("记录数量", item.RecordCount.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        fields.Add(("当前状态", item.Status switch { "Draft" => "录入中", "Submitted" => "待审核", "Returned" => "已退回", "Approved" => "已通过", "Published" => "已发布", _ => item.Status }));
+        foreach (var step in progress.Steps)
+        {
+            var label = step.Kind switch { "created" => "创建时间", "submitted" => "提交时间", "approved" => "审核通过", "returned" => "审核退回", "published" => "发布时间", _ => "流程记录" };
+            fields.Add((label, $"{step.Comment ?? ""}  {step.Time:yyyy-MM-dd HH:mm} UTC".Trim()));
+        }
+        fields.Add(("记录说明", "仅展示当前一轮流程及当前记录数量；本表不包含成绩明细。"));
+        if (progress.HistoryIncomplete) fields.Add(("历史记录", "审核历史不完整，表中仅列出系统已保存的记录。"));
+        return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", title, fields, DateTimeOffset.UtcNow, await ApprovalArchiveSettingsController.ReadAsync(db, type, ct)),
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", $"{title}.docx");
+    }
 
     private async Task<IActionResult> DownloadTeacherCourseForm(Guid id, ApprovalProgressResponse progress, CancellationToken ct)
     {

@@ -401,6 +401,14 @@ public sealed class ApprovalsControllerTests
         var batchProgress = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(batchResult.Result).Value);
         Assert.Equal(new[] { "submitted", "returned" }, batchProgress.Steps.Select(x => x.Kind));
         Assert.Equal("需要修改", batchProgress.Steps[1].Comment);
+        foreach (var (type, id) in new[] { ("GradeSheet", sheet.Id), ("GradeSubmissionBatch", batch.Id) })
+        {
+            var file = Assert.IsType<FileContentResult>(await manager.DownloadApprovalForm(type, id, CancellationToken.None));
+            using var doc = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(new MemoryStream(file.FileContents), false);
+            Assert.Contains(fixture.CurrentCourse.Code, doc.MainDocumentPart!.Document!.Body!.InnerText);
+            Assert.Contains("不包含成绩明细", doc.MainDocumentPart.Document.Body.InnerText);
+        }
+        Assert.IsType<NotFoundResult>(await fixture.Controller.DownloadApprovalForm("GradeSheet", sheet.Id, CancellationToken.None));
         Assert.IsType<NotFoundResult>((await fixture.Controller.GetProgress("GradeSheet", sheet.Id, CancellationToken.None)).Result);
         var otherCollege = new ApprovalsController(fixture.Db, new CollegeDataScope(Guid.NewGuid()));
         Assert.IsType<NotFoundResult>((await otherCollege.GetProgress("GradeSubmissionBatch", batch.Id, CancellationToken.None)).Result);
@@ -443,9 +451,16 @@ public sealed class ApprovalsControllerTests
         var response = await assigned.GetProgress("ExperimentGradeSheet", sheet.Id, CancellationToken.None);
         var progress = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(response.Result).Value);
         Assert.Equal(new[] { "submitted", "returned" }, progress.Steps.Select(x => x.Kind));
+        var file = Assert.IsType<FileContentResult>(await assigned.DownloadApprovalForm("ExperimentGradeSheet", sheet.Id, CancellationToken.None));
+        using (var doc = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(new MemoryStream(file.FileContents), false))
+        {
+            Assert.Contains("请补材料", doc.MainDocumentPart!.Document!.Body!.InnerText);
+            Assert.Contains("EXP", doc.MainDocumentPart.Document.Body.InnerText);
+        }
         Assert.IsType<OkObjectResult>((await assigned.GetProgress("GradeSheet", courseSheet.Id, CancellationToken.None)).Result);
         var outsider = new ApprovalsController(fixture.Db, new TeacherDataScope(Guid.NewGuid()));
         Assert.IsType<NotFoundResult>((await outsider.GetProgress("ExperimentGradeSheet", sheet.Id, CancellationToken.None)).Result);
+        Assert.IsType<NotFoundResult>(await outsider.DownloadApprovalForm("ExperimentGradeSheet", sheet.Id, CancellationToken.None));
         Assert.IsType<NotFoundResult>((await outsider.GetProgress("GradeSheet", courseSheet.Id, CancellationToken.None)).Result);
         Assert.IsType<NotFoundResult>((await fixture.Controller.GetProgress("ExperimentGradeSheet", sheet.Id, CancellationToken.None)).Result);
 

@@ -3,6 +3,8 @@ using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
+using Jiaowu.Api.Infrastructure.Approvals;
+using Jiaowu.Api.Infrastructure.Branding;
 using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
@@ -18,11 +20,39 @@ namespace Jiaowu.Api.Controllers;
 public sealed class GradeAppealsController(
     AppDbContext db,
     ICurrentUserDataScope currentUserDataScope,
-    IOptions<GradeAppealOptions> options) : ControllerBase
+    IOptions<GradeAppealOptions> options,
+    BrandingOptions? branding = null) : ControllerBase
 {
     private const string Reviewers =
         SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin + "," +
         SystemRoles.CollegeAdmin + "," + SystemRoles.Teacher;
+
+    [HttpGet("{id:guid}/form.docx")]
+    public async Task<IActionResult> DownloadForm(Guid id, CancellationToken cancellationToken)
+    {
+        var current = currentUserDataScope.Current;
+        var reviewer = current.IsInRole(SystemRoles.Teacher) || current.IsInRole(SystemRoles.SuperAdmin) ||
+            current.IsInRole(SystemRoles.AcademicAdmin) || current.IsInRole(SystemRoles.CollegeAdmin);
+        var reviewableIds = reviewer ? ScopedReviewQuery().Where(x => x.Id == id).Select(x => x.Id) : db.GradeAppeals.Where(x => false).Select(x => x.Id);
+        var item = await db.GradeAppeals.AsNoTracking().Where(x => x.Id == id && (x.Student!.UserId == current.UserId || reviewableIds.Contains(x.Id)))
+            .Select(x => new { x.Student!.Name, x.Student.StudentNumber, ClassName = x.Student.AdministrativeClass!.Name,
+                Course = x.GradeRecord!.GradeSheet!.TeachingTask!.Course!.Name, CourseCode = x.GradeRecord.GradeSheet.TeachingTask.Course.Code,
+                x.GradeRecord.GradeSheet.TeachingTask.TaskNumber, x.Reason, x.Status, x.TeacherResponse, x.SubmittedAt, x.ReviewedAt, x.ReviewedByUserId, x.WithdrawnAt, x.GradeModificationId }).FirstOrDefaultAsync(cancellationToken);
+        if (item is null) return NotFound();
+        var reviewerName = item.ReviewedByUserId is null ? null : await db.Users.AsNoTracking().Where(x => x.Id == item.ReviewedByUserId).Select(x => x.DisplayName).FirstOrDefaultAsync(cancellationToken);
+        var fields = new List<(string, string)> {
+            ("申请编号", id.ToString()), ("姓名", item.Name), ("学号", item.StudentNumber), ("行政班", item.ClassName),
+            ("课程", item.Course), ("课程编号", item.CourseCode), ("教学班编号", item.TaskNumber), ("申请理由", item.Reason),
+            ("申请时间", item.SubmittedAt.ToString("yyyy-MM-dd HH:mm") + " UTC"),
+            ("当前状态", item.Status switch { GradeAppealStatus.Submitted => "待处理", GradeAppealStatus.Withdrawn => "已撤回", GradeAppealStatus.Rejected => "已驳回", GradeAppealStatus.ModificationPending => "成绩修改审核中", GradeAppealStatus.Resolved => "已完成", _ => "成绩修改已驳回" }),
+            ("教师答复", item.TeacherResponse ?? ""), ("处理人", reviewerName ?? ""), ("处理时间", item.ReviewedAt is { } reviewed ? reviewed.ToString("yyyy-MM-dd HH:mm") + " UTC" : "")
+        };
+        if (item.WithdrawnAt is { } withdrawn) fields.Add(("撤回时间", withdrawn.ToString("yyyy-MM-dd HH:mm") + " UTC"));
+        if (item.GradeModificationId is { } modificationId) fields.Add(("成绩修改编号", modificationId.ToString()));
+        return File(ApprovalFormWordGenerator.Generate(branding?.InstitutionName ?? "", "成绩异议申请表", fields, DateTimeOffset.UtcNow,
+                await ApprovalArchiveSettingsController.ReadAsync(db, "GradeAppeal", cancellationToken)),
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "成绩异议申请表.docx");
+    }
 
     [HttpGet("mine")]
     [Authorize(Roles = SystemRoles.Student)]

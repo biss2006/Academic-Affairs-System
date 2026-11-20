@@ -86,6 +86,12 @@ public sealed class GradeAppealsControllerTests
         var modification = Assert.Single(fixture.Db.GradeModifications);
         Assert.Equal(88m, modification.RequestedScore);
         Assert.Equal(appeal.Id, modification.GradeAppeal!.Id);
+        var file = Assert.IsType<FileContentResult>(await student.DownloadForm(appeal.Id, CancellationToken.None));
+        using var word = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(new MemoryStream(file.FileContents), false);
+        Assert.Contains("核对原始试卷后确认录入错误", word.MainDocumentPart!.Document!.Body!.InnerText);
+        Assert.Contains(modification.Id.ToString(), word.MainDocumentPart.Document.Body.InnerText);
+        Assert.IsType<FileContentResult>(await fixture.TeacherController().DownloadForm(appeal.Id, CancellationToken.None));
+        Assert.IsType<NotFoundResult>(await fixture.OtherTeacherController().DownloadForm(appeal.Id, CancellationToken.None));
     }
 
     [Fact]
@@ -144,6 +150,10 @@ public sealed class GradeAppealsControllerTests
 
         public GradeAppealsController TeacherController() => new(Db,
             Scope(TeacherUser.Id, DataScope.Self, SystemRoles.Teacher),
+            Options.Create(new GradeAppealOptions { WindowDays = 14 }));
+
+        public GradeAppealsController OtherTeacherController() => new(Db,
+            Scope(Guid.NewGuid(), DataScope.Self, SystemRoles.Teacher),
             Options.Create(new GradeAppealOptions { WindowDays = 14 }));
 
         public GradeAppealsController ManagerController() => new(Db,
