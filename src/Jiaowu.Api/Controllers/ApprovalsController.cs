@@ -88,7 +88,7 @@ public sealed class ApprovalsController(
     [HttpGet("forms/{type}/{id:guid}.docx")]
     public async Task<IActionResult> DownloadApprovalForm(string type, Guid id, CancellationToken ct)
     {
-        if (type is not ("CourseExemption" or "DeferredExam" or "CourseSubstitution" or "StudentStatusChange" or "DormitoryApplication" or "AssessmentDeclaration" or "GradeModification")) return NotFound();
+        if (type is not ("CourseExemption" or "DeferredExam" or "CourseSubstitution" or "StudentStatusChange" or "DormitoryApplication" or "AssessmentDeclaration" or "GradeModification" or "CourseAdjustment")) return NotFound();
         // Use exactly the same access rules as the approval progress endpoint.
         var progress = await GetProgress(type, id, ct);
         if (progress.Result is not OkObjectResult { Value: ApprovalProgressResponse progressData }) return NotFound();
@@ -96,6 +96,7 @@ public sealed class ApprovalsController(
         if (type == "DormitoryApplication") return await DownloadDormitoryForm(id, progressData, ct);
         if (type == "AssessmentDeclaration") return await DownloadAssessmentDeclarationForm(id, progressData, ct);
         if (type == "GradeModification") return await DownloadGradeModificationForm(id, progressData, ct);
+        if (type == "CourseAdjustment") return await DownloadCourseAdjustmentForm(id, progressData, ct);
 
         var item = type switch
         {
@@ -154,6 +155,52 @@ public sealed class ApprovalsController(
     private sealed record ApprovalFormData(string Name, string Number, string ClassName, string Course,
         string? SubstituteCourse, string Reason, DateTime SubmittedAt, DateTime? ReviewedAt,
         ApprovalStatus Status, string? Comment, Guid? ReviewerId, Guid? TeachingTaskId);
+
+    private async Task<IActionResult> DownloadCourseAdjustmentForm(Guid id, ApprovalProgressResponse progress, CancellationToken ct)
+    {
+        var item = await db.CourseAdjustments.AsNoTracking().Where(x => x.Id == id)
+            .Select(x => new { x.Type, x.Status, x.Reason, x.ApplicantUserId, x.SubmittedAt, x.ReviewedAt, x.ReviewedByUserId, x.ReviewComment,
+                Course = x.TeachingTask!.Course!.Name, CourseCode = x.TeachingTask.Course.Code,
+                x.TeachingTask.TaskNumber, Term = x.TeachingTask.AcademicTerm!.Name,
+                x.SourceDate, x.SourceWeek, x.SourceStartPeriod, x.SourcePeriodCount, x.SourceClassroomId,
+                x.TargetDate, x.StartPeriod, x.PeriodCount, TargetClassroom = x.Classroom != null ? x.Classroom.Name : null,
+                SubstituteTeacher = x.SubstituteTeacher != null ? x.SubstituteTeacher.Name : null, x.CancelDate, x.CancelWeek }).FirstOrDefaultAsync(ct);
+        if (item is null) return NotFound();
+        var sourceClassroom = item.SourceClassroomId is { } classroomId
+            ? await db.Classrooms.AsNoTracking().Where(x => x.Id == classroomId).Select(x => x.Name).FirstOrDefaultAsync(ct) : null;
+        var ids = new[] { (Guid?)item.ApplicantUserId, item.ReviewedByUserId }.Where(x => x.HasValue).Select(x => x!.Value).ToList();
+        var names = await db.Users.AsNoTracking().Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.DisplayName, ct);
+        string Name(Guid? userId) => userId is { } value && names.TryGetValue(value, out var name) ? name : "";
+        string Period(int? start, int? count) => start.HasValue && count.HasValue ? $"第 {start} 节起，共 {count} 节" : "";
+        var fields = new List<(string Label, string Value)> {
+            ("申请编号", id.ToString()), ("调整类型", CALabel(item.Type)), ("课程", item.Course),
+            ("课程编号", item.CourseCode), ("教学班编号", item.TaskNumber), ("开课学期", item.Term),
+            ("原上课日期", item.SourceDate?.ToString("yyyy-MM-dd") ?? ""),
+            ("原上课周次", item.SourceWeek?.ToString() ?? ""), ("原上课节次", Period(item.SourceStartPeriod, item.SourcePeriodCount)),
+            ("原上课教室", sourceClassroom ?? "")
+        };
+        if (item.Type is CourseAdjustmentType.Reschedule or CourseAdjustmentType.Makeup)
+        {
+            fields.Add(("调整后日期", item.TargetDate?.ToString("yyyy-MM-dd") ?? ""));
+            fields.Add(("调整后节次", Period(item.StartPeriod, item.PeriodCount)));
+            fields.Add(("调整后教室", item.TargetClassroom ?? ""));
+        }
+        if (item.Type == CourseAdjustmentType.Substitute) fields.Add(("代课教师", item.SubstituteTeacher ?? ""));
+        if (item.Type == CourseAdjustmentType.Cancel)
+        {
+            fields.Add(("停课日期", item.CancelDate?.ToString("yyyy-MM-dd") ?? ""));
+            fields.Add(("停课周次", item.CancelWeek?.ToString() ?? ""));
+        }
+        fields.Add(("申请人", Name(item.ApplicantUserId)));
+        fields.Add(("申请理由", item.Reason));
+        fields.Add(("申请时间", item.SubmittedAt is { } submitted ? submitted.ToString("yyyy-MM-dd HH:mm") + " UTC" : "未提交"));
+        fields.Add(("当前状态", item.Status switch { CourseAdjustmentStatus.Draft => "草稿", CourseAdjustmentStatus.Submitted => "待审核", CourseAdjustmentStatus.Approved => "已通过", _ => "已驳回" }));
+        if (item.ReviewedAt is { } reviewedAt && item.Status is CourseAdjustmentStatus.Approved or CourseAdjustmentStatus.Rejected)
+            fields.Add(("审核意见", $"{item.ReviewComment ?? ""}  {Name(item.ReviewedByUserId)}  {reviewedAt:yyyy-MM-dd HH:mm} UTC".Trim()));
+        if (progress.HistoryIncomplete) fields.Add(("记录说明", "历史审核记录不完整，表中仅列出系统已保存的记录。"));
+        return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", "课程调整申请表", fields, DateTimeOffset.UtcNow, await ApprovalArchiveSettingsController.ReadAsync(db, "CourseAdjustment", ct)),
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "课程调整申请表.docx");
+    }
 
     private async Task<IActionResult> DownloadGradeModificationForm(Guid id, ApprovalProgressResponse progress, CancellationToken ct)
     {

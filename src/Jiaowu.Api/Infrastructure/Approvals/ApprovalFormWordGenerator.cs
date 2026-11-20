@@ -14,7 +14,8 @@ public static class ApprovalFormWordGenerator
         "开始时间（UTC）", "结束时间（UTC）", "申请时间（UTC）", "审核时间（UTC）", "入伍日期", "退役日期",
         "申请类型", "原床位", "期望楼栋", "期望房间", "当前状态", "分配床位",
         "测评批次", "测评维度", "项目名称", "项目类别", "项目级别", "发生日期", "申报分值", "核定分值",
-        "修改前成绩", "申请后成绩", "申请人"
+        "修改前成绩", "申请后成绩", "申请人", "调整类型", "原上课日期", "原上课周次", "原上课节次", "原上课教室",
+        "调整后日期", "调整后节次", "调整后教室", "代课教师", "停课日期", "停课周次"
     };
     public static byte[] Generate(string institutionName, string title, IReadOnlyList<(string Label, string Value)> fields, DateTimeOffset downloadedAt, IReadOnlyList<string>? archiveDepartments = null)
     {
@@ -51,7 +52,8 @@ public static class ApprovalFormWordGenerator
                 ("姓名", "学号"), ("课程编号", "学分"), ("学时", "授课教师"),
                 ("教学班编号", "教学班名称"), ("测评批次", "测评维度"), ("项目类别", "项目级别"),
                 ("发生日期", "申请时间"), ("申报分值", "核定分值"), ("课程编号", "教学班编号"),
-                ("修改前成绩", "申请后成绩")
+                ("修改前成绩", "申请后成绩"), ("原上课日期", "原上课周次"), ("原上课节次", "原上课教室"),
+                ("调整后日期", "调整后节次"), ("停课日期", "停课周次")
             };
             for (var i = 0; i < fields.Count; i++)
             {
