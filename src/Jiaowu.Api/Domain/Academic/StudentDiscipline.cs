@@ -30,6 +30,7 @@ public sealed class StudentDisciplineEvent : EntityBase
     public Guid ActorUserId { get; set; }
     public DateTime OccurredAt { get; set; }
     public string? Comment { get; set; }
+    public string? SnapshotJson { get; set; }
 }
 
 public enum StudentDisciplineState

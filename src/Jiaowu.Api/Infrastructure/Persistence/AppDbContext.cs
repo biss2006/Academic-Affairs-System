@@ -30,6 +30,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<AcademicCalendarEvent> AcademicCalendarEvents => Set<AcademicCalendarEvent>();
     public DbSet<Teacher> Teachers => Set<Teacher>();
     public DbSet<Student> Students => Set<Student>();
+    public DbSet<StudentDiscipline> StudentDisciplines => Set<StudentDiscipline>();
+    public DbSet<StudentDisciplineEvent> StudentDisciplineEvents => Set<StudentDisciplineEvent>();
     public DbSet<CourseCategory> CourseCategories => Set<CourseCategory>();
     public DbSet<Course> Courses => Set<Course>();
     public DbSet<CoursePrerequisite> CoursePrerequisites => Set<CoursePrerequisite>();
@@ -1540,6 +1542,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<StudentStatusChange>(entity =>
         {
             entity.Property(x => x.State).IsConcurrencyToken();
+            entity.Property(x => x.UpdatedAt).IsConcurrencyToken();
             entity.Property(x => x.Reason).HasMaxLength(1000);
             entity.Property(x => x.ReviewComment).HasMaxLength(500);
             entity.HasIndex(x => new { x.StudentId, x.State });
@@ -1587,6 +1590,25 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasOne<ExperimentBooking>().WithMany().HasForeignKey(x => x.ExperimentBookingId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<ExperimentSession>().WithMany().HasForeignKey(x => x.ExperimentSessionId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<StudentDiscipline>(entity =>
+        {
+            entity.Property(x => x.State).IsConcurrencyToken();
+            entity.Property(x => x.DisciplineType).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.Facts).HasMaxLength(4000).IsRequired();
+            entity.Property(x => x.Basis).HasMaxLength(2000).IsRequired();
+            entity.Property(x => x.DecisionNumber).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.DecisionAuthority).HasMaxLength(200).IsRequired();
+            entity.HasIndex(x => new { x.StudentId, x.State });
+            entity.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<StudentDisciplineEvent>(entity =>
+        {
+            entity.Property(x => x.Comment).HasMaxLength(1000);
+            entity.HasIndex(x => new { x.StudentDisciplineId, x.OccurredAt });
+            entity.HasOne(x => x.StudentDiscipline).WithMany(x => x.Events)
+                .HasForeignKey(x => x.StudentDisciplineId).OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<StudentStatusChangeEvent>(entity =>

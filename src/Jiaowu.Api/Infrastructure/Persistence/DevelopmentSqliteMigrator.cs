@@ -188,6 +188,22 @@ public sealed class DevelopmentSqliteMigrator(
             """,
             cancellationToken);
 
+        await ApplyMigrationAsync("20261120_student_disciplines", new[]
+        {
+            "CREATE TABLE IF NOT EXISTS \"StudentDisciplines\" (\"Id\" TEXT NOT NULL PRIMARY KEY, \"StudentId\" TEXT NOT NULL, \"DisciplineType\" TEXT NOT NULL, \"Facts\" TEXT NOT NULL, \"Basis\" TEXT NOT NULL, \"DecisionNumber\" TEXT NOT NULL, \"DecisionAuthority\" TEXT NOT NULL, \"DecisionDate\" TEXT NOT NULL, \"EffectiveDate\" TEXT NOT NULL, \"State\" INTEGER NOT NULL, \"CreatedByUserId\" TEXT NOT NULL, \"SubmittedAt\" TEXT NULL, \"CreatedAt\" TEXT NOT NULL, \"UpdatedAt\" TEXT NOT NULL, FOREIGN KEY (\"StudentId\") REFERENCES \"Students\" (\"Id\") ON DELETE RESTRICT);",
+            "CREATE INDEX IF NOT EXISTS \"IX_StudentDisciplines_StudentId_State\" ON \"StudentDisciplines\" (\"StudentId\", \"State\");",
+            "CREATE TABLE IF NOT EXISTS \"StudentDisciplineEvents\" (\"Id\" TEXT NOT NULL PRIMARY KEY, \"StudentDisciplineId\" TEXT NOT NULL, \"FromState\" INTEGER NOT NULL, \"ToState\" INTEGER NOT NULL, \"ActorUserId\" TEXT NOT NULL, \"OccurredAt\" TEXT NOT NULL, \"Comment\" TEXT NULL, \"CreatedAt\" TEXT NOT NULL, \"UpdatedAt\" TEXT NOT NULL, FOREIGN KEY (\"StudentDisciplineId\") REFERENCES \"StudentDisciplines\" (\"Id\") ON DELETE RESTRICT);",
+            "CREATE INDEX IF NOT EXISTS \"IX_StudentDisciplineEvents_StudentDisciplineId_OccurredAt\" ON \"StudentDisciplineEvents\" (\"StudentDisciplineId\", \"OccurredAt\");"
+        }, cancellationToken);
+
+        var disciplineSnapshotExists = await db.Database.SqlQueryRaw<int>(
+            "SELECT COUNT(*) AS \"Value\" FROM pragma_table_info('StudentDisciplineEvents') WHERE name = 'SnapshotJson'")
+            .SingleAsync(cancellationToken) > 0;
+        await ApplyMigrationAsync("20261120_student_discipline_snapshots", disciplineSnapshotExists ? Array.Empty<string>() : new[]
+        {
+            "ALTER TABLE \"StudentDisciplineEvents\" ADD COLUMN \"SnapshotJson\" TEXT NULL;"
+        }, cancellationToken);
+
         await ApplyMigrationAsync(
             PeopleAndCoursesMigration,
             PeopleAndCoursesStatements,

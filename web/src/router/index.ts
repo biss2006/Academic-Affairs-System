@@ -448,6 +448,12 @@ const router = createRouter({
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'Counselor', 'Student'], pluginId: 'mingxu.student-services' },
         },
         {
+          path: 'student-disciplines',
+          name: 'student-disciplines',
+          component: () => import('../views/StudentDisciplinesView.vue'),
+          meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'StudentAffairsAdmin', 'CollegeAdmin', 'Counselor'] },
+        },
+        {
           path: 'student-status-changes',
           name: 'student-status-changes',
           component: () => import('../views/StudentStatusChangesView.vue'),

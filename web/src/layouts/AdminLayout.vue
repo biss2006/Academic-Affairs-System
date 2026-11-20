@@ -112,6 +112,7 @@ const stableNavigationIds: Record<string, string> = {
   '/comprehensive-assessments': 'comprehensive-assessments',
   '/my-profile': 'my-profile',
   '/student-status-changes': 'student-status-changes',
+  '/student-disciplines': 'student-disciplines',
   '/official-documents': 'official-documents',
   '/approvals': 'approvals',
   '/warnings': 'warnings',
@@ -415,6 +416,10 @@ const availableNavigationGroups = computed<NavigationGroup[]>(() => [
     key: 'student-development',
     label: '学生发展',
     items: [
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'StudentAffairsAdmin', 'CollegeAdmin', 'Counselor']),
+        { path: '/student-disciplines', label: '处分管理' },
+      ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'StudentAffairsAdmin', 'CollegeAdmin', 'Counselor', 'Leader', 'Student']),
         { path: '/comprehensive-assessments', label: isStudent.value ? '我的综合测评' : '综合测评' },

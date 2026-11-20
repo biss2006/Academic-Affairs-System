@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261114134801_FeeCatalog";
+    public override string LastMigrationId => "20261120073531_StudentDisciplineConcurrency";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -7206,6 +7206,110 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("StudentAcademicTermStatistics");
             });
 
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentDiscipline", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("char(36)");
+
+                b.Property<string>("Basis")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("varchar(2000)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<Guid>("CreatedByUserId")
+                    .HasColumnType("char(36)");
+
+                b.Property<string>("DecisionAuthority")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("varchar(200)");
+
+                b.Property<DateTime>("DecisionDate")
+                    .HasColumnType("date");
+
+                b.Property<string>("DecisionNumber")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("varchar(200)");
+
+                b.Property<string>("DisciplineType")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("varchar(100)");
+
+                b.Property<DateTime>("EffectiveDate")
+                    .HasColumnType("date");
+
+                b.Property<string>("Facts")
+                    .IsRequired()
+                    .HasMaxLength(4000)
+                    .HasColumnType("varchar(4000)");
+
+                b.Property<int>("State")
+                    .IsConcurrencyToken()
+                    .HasColumnType("int");
+
+                b.Property<Guid>("StudentId")
+                    .HasColumnType("char(36)");
+
+                b.Property<DateTime?>("SubmittedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("StudentId", "State");
+
+                b.ToTable("StudentDisciplines");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentDisciplineEvent", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("char(36)");
+
+                b.Property<Guid>("ActorUserId")
+                    .HasColumnType("char(36)");
+
+                b.Property<string>("Comment")
+                    .HasMaxLength(1000)
+                    .HasColumnType("varchar(1000)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<int>("FromState")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("OccurredAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<string>("SnapshotJson")
+                    .HasColumnType("longtext");
+
+                b.Property<Guid>("StudentDisciplineId")
+                    .HasColumnType("char(36)");
+
+                b.Property<int>("ToState")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("StudentDisciplineId", "OccurredAt");
+
+                b.ToTable("StudentDisciplineEvents");
+            });
+
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentLeave", b =>
             {
                 b.Property<Guid>("Id")
@@ -7372,6 +7476,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("int");
 
                 b.Property<DateTime>("UpdatedAt")
+                    .IsConcurrencyToken()
                     .HasColumnType("datetime(6)");
 
                 b.HasKey("Id");
@@ -11648,6 +11753,28 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Student");
             });
 
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentDiscipline", b =>
+            {
+                b.HasOne("Jiaowu.Api.Domain.Academic.Student", "Student")
+                    .WithMany()
+                    .HasForeignKey("StudentId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Student");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentDisciplineEvent", b =>
+            {
+                b.HasOne("Jiaowu.Api.Domain.Academic.StudentDiscipline", "StudentDiscipline")
+                    .WithMany("Events")
+                    .HasForeignKey("StudentDisciplineId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("StudentDiscipline");
+            });
+
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentLeave", b =>
             {
                 b.HasOne("Jiaowu.Api.Domain.Academic.Student", "Student")
@@ -12566,6 +12693,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.SchedulePlan", b =>
             {
                 b.Navigation("Entries");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentDiscipline", b =>
+            {
+                b.Navigation("Events");
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TeachingImprovementPlan", b =>
