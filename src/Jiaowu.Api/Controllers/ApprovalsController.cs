@@ -88,12 +88,13 @@ public sealed class ApprovalsController(
     [HttpGet("forms/{type}/{id:guid}.docx")]
     public async Task<IActionResult> DownloadApprovalForm(string type, Guid id, CancellationToken ct)
     {
-        if (type is not ("CourseExemption" or "DeferredExam" or "CourseSubstitution" or "StudentStatusChange" or "DormitoryApplication")) return NotFound();
+        if (type is not ("CourseExemption" or "DeferredExam" or "CourseSubstitution" or "StudentStatusChange" or "DormitoryApplication" or "AssessmentDeclaration")) return NotFound();
         // Use exactly the same access rules as the approval progress endpoint.
         var progress = await GetProgress(type, id, ct);
         if (progress.Result is not OkObjectResult { Value: ApprovalProgressResponse progressData }) return NotFound();
         if (type == "StudentStatusChange") return await DownloadStatusChangeForm(id, progressData, ct);
         if (type == "DormitoryApplication") return await DownloadDormitoryForm(id, progressData, ct);
+        if (type == "AssessmentDeclaration") return await DownloadAssessmentDeclarationForm(id, progressData, ct);
 
         var item = type switch
         {
@@ -152,6 +153,39 @@ public sealed class ApprovalsController(
     private sealed record ApprovalFormData(string Name, string Number, string ClassName, string Course,
         string? SubstituteCourse, string Reason, DateTime SubmittedAt, DateTime? ReviewedAt,
         ApprovalStatus Status, string? Comment, Guid? ReviewerId, Guid? TeachingTaskId);
+
+    private async Task<IActionResult> DownloadAssessmentDeclarationForm(Guid id, ApprovalProgressResponse progress, CancellationToken ct)
+    {
+        var item = await db.ComprehensiveAssessmentDeclarations.AsNoTracking().Where(x => x.Id == id)
+            .Select(x => new { x.Student!.Name, x.Student.StudentNumber, ClassName = x.Student.AdministrativeClass!.Name,
+                Batch = x.Batch!.Name, Dimension = x.Dimension!.Name, x.Title, x.Category, x.Level, x.OccurredOn,
+                x.EvidenceDescription, x.ClaimedScore, x.ApprovedScore, x.Status, x.SubmittedAt, x.CreatedAt,
+                x.CounselorReviewedByUserId, x.CollegeReviewedByUserId }).FirstOrDefaultAsync(ct);
+        if (item is null) return NotFound();
+        var fields = new List<(string Label, string Value)> {
+            ("申请编号", id.ToString()), ("姓名", item.Name), ("学号", item.StudentNumber), ("行政班", item.ClassName),
+            ("测评批次", item.Batch), ("测评维度", item.Dimension), ("项目名称", item.Title),
+            ("项目类别", item.Category), ("项目级别", item.Level), ("发生日期", item.OccurredOn.ToString("yyyy-MM-dd")),
+            ("申请时间", item.SubmittedAt is { } submitted ? submitted.ToString("yyyy-MM-dd HH:mm") + " UTC" : "未提交"),
+            ("申报分值", item.ClaimedScore.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            ("核定分值", item.ApprovedScore?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? ""),
+            ("证明说明", item.EvidenceDescription ?? ""),
+            ("当前状态", item.Status switch { ComprehensiveAssessmentDeclarationStatus.Draft => "草稿", ComprehensiveAssessmentDeclarationStatus.Submitted => "待辅导员审核", ComprehensiveAssessmentDeclarationStatus.CounselorApproved => "待学院审核", ComprehensiveAssessmentDeclarationStatus.Approved => "已通过", ComprehensiveAssessmentDeclarationStatus.Rejected => "已驳回", _ => "已撤回" })
+        };
+        var ids = new[] { item.CounselorReviewedByUserId, item.CollegeReviewedByUserId }.Where(x => x.HasValue).Select(x => x!.Value).ToList();
+        var names = await db.Users.AsNoTracking().Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.DisplayName, ct);
+        foreach (var step in progress.Steps.Where(x => x.Kind is not ("submitted" or "created")))
+        {
+            var counselor = step.Kind.StartsWith("counselor", StringComparison.Ordinal);
+            var actorId = counselor ? item.CounselorReviewedByUserId : item.CollegeReviewedByUserId;
+            var actor = actorId is { } userId && names.TryGetValue(userId, out var name) ? name : "";
+            var label = step.Kind switch { "counselorApproved" => "辅导员通过", "counselorRejected" => "辅导员驳回", "collegeApproved" => "学院审核通过", "collegeRejected" => "学院审核驳回", _ => "审核记录" };
+            fields.Add((label, $"{step.Comment ?? ""}  {actor}  {step.Time:yyyy-MM-dd HH:mm} UTC".Trim()));
+        }
+        if (progress.HistoryIncomplete) fields.Add(("记录说明", "历史审核记录不完整，表中仅列出系统已保存的记录。"));
+        return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", "综合测评材料申请表", fields, DateTimeOffset.UtcNow, await ApprovalArchiveSettingsController.ReadAsync(db, "AssessmentDeclaration", ct)),
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "综合测评材料申请表.docx");
+    }
 
     private async Task<IActionResult> DownloadDormitoryForm(Guid id, ApprovalProgressResponse progress, CancellationToken ct)
     {

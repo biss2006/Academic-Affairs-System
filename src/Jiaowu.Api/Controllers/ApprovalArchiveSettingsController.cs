@@ -14,7 +14,7 @@ namespace Jiaowu.Api.Controllers;
 [Route("api/approval-archive-settings")]
 public sealed class ApprovalArchiveSettingsController(AppDbContext db) : ControllerBase
 {
-    public static readonly string[] Types = ["CourseExemption", "DeferredExam", "CourseSubstitution", "StudentLeave", "StudentStatusChange", "DormitoryApplication"];
+    public static readonly string[] Types = ["CourseExemption", "DeferredExam", "CourseSubstitution", "StudentLeave", "StudentStatusChange", "DormitoryApplication", "AssessmentDeclaration"];
 
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct)
