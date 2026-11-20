@@ -128,6 +128,9 @@ const substituteKeyword = ref("");
 const rejectDialog = ref(false);
 const rejectItem = ref<any>(null);
 const rejectComment = ref("");
+const approveDialog = ref(false);
+const approveTarget = ref<any>(null);
+const approveComment = ref("");
 const reviewInProgress = ref(false);
 const workflowDialog = ref(false);
 const workflowSettings = ref<{ type: string; reviewerRole: string }[]>([]);
@@ -457,9 +460,21 @@ async function submitForm() {
 
 async function approveItem(item: any) {
   if (reviewInProgress.value) return;
+  if (["CourseExemption", "DeferredExam", "CourseSubstitution"].includes(item.type)) {
+    approveTarget.value = item;
+    approveComment.value = "";
+    approveDialog.value = true;
+    return;
+  }
+  await approveWithComment(item, "");
+}
+
+async function approveWithComment(item: any, comment: string) {
+  if (reviewInProgress.value) return;
   reviewInProgress.value = true;
   try {
-    if (await submitReview(item, true, "")) {
+    if (await submitReview(item, true, comment)) {
+      approveDialog.value = false;
       ElMessage.success(t("approvalBatch.approved"));
       if (targetApprovalId.value)
         await router.replace({ path: "/approvals", query: { tab: "pending" } });
@@ -641,7 +656,7 @@ async function submitReview(item: any, approved: boolean, comment: string) {
       : "reject";
     await http.post(
       `${ep}/${item.id}/${action}`,
-      approved ? undefined : { comment },
+      approved && !["CourseExemption", "DeferredExam", "CourseSubstitution"].includes(item.type) ? undefined : { comment },
     );
   }
   return true;
@@ -1681,6 +1696,14 @@ onMounted(async () => {
       </template>
     </el-dialog>
 
+    <el-dialog v-model="approveDialog" :title="attachmentText('审核通过', 'Approve')" width="min(480px, 95vw)">
+      <el-input v-model="approveComment" type="textarea" :rows="4" maxlength="500" show-word-limit
+        :placeholder="attachmentText('审核意见（选填）', 'Review comment (optional)')" />
+      <template #footer>
+        <el-button @click="approveDialog = false">{{ t('businessLabels.cancel') }}</el-button>
+        <el-button type="primary" :loading="reviewInProgress" @click="approveTarget && approveWithComment(approveTarget, approveComment.trim())">{{ t('businessLabels.approve') }}</el-button>
+      </template>
+    </el-dialog>
     <el-dialog
       v-model="rejectDialog"
       :title="t('statusChanges.rejectTitle')"

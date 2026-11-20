@@ -12,6 +12,7 @@ using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Localization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Localization;
 
@@ -868,13 +869,13 @@ public sealed class ApprovalsController(
 
     [HttpPost("exemptions/{id:guid}/approve")]
     [Authorize(Roles = Managers)]
-    public async Task<ActionResult> ApproveExemption(Guid id, CancellationToken ct)
+    public async Task<ActionResult> ApproveExemption(Guid id, CancellationToken ct, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ReviewBody? body = null)
     {
         var ex = await Scoped<CourseExemption>(x => x.Id == id).AsTracking().Include(x => x.TeachingTask).ThenInclude(x => x!.Course).FirstOrDefaultAsync(ct);
         if (ex is null) return NotFound();
         if (!CanReviewSnapshot(ex.ReviewerRoleSnapshot)) return Forbid();
         if (ex.Status != ApprovalStatus.Submitted) return ConflictProblem("申请已处理，不能重复审核。");
-        ex.Status = ApprovalStatus.Approved; ex.ReviewedAt = DateTime.UtcNow; ex.ReviewedByUserId = scope.Current.UserId;
+        ex.Status = ApprovalStatus.Approved; ex.ReviewedAt = DateTime.UtcNow; ex.ReviewedByUserId = scope.Current.UserId; ex.ReviewComment = body?.Comment?.Trim();
         var eligibility = await db.ExamEligibilityDecisions.FirstOrDefaultAsync(x => x.TeachingTaskId == ex.TeachingTaskId && x.StudentId == ex.StudentId && x.Cancelled, ct);
         if (eligibility is not null) { eligibility.PreviousExamStatus = GradeExamStatus.Exempt; eligibility.PreviousGradeResult = null; }
         // Auto-apply: mark grade record as exempt
@@ -957,13 +958,13 @@ public sealed class ApprovalsController(
 
     [HttpPost("deferred/{id:guid}/approve")]
     [Authorize(Roles = Managers)]
-    public async Task<ActionResult> ApproveDeferred(Guid id, CancellationToken ct)
+    public async Task<ActionResult> ApproveDeferred(Guid id, CancellationToken ct, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ReviewBody? body = null)
     {
         var d = await Scoped<DeferredExam>(x => x.Id == id).AsTracking().Include(x => x.TeachingTask).ThenInclude(x => x!.Course).FirstOrDefaultAsync(ct);
         if (d is null) return NotFound();
         if (!CanReviewSnapshot(d.ReviewerRoleSnapshot)) return Forbid();
         if (d.Status != ApprovalStatus.Submitted) return ConflictProblem("申请已处理，不能重复审核。");
-        d.Status = ApprovalStatus.Approved; d.ReviewedAt = DateTime.UtcNow; d.ReviewedByUserId = scope.Current.UserId;
+        d.Status = ApprovalStatus.Approved; d.ReviewedAt = DateTime.UtcNow; d.ReviewedByUserId = scope.Current.UserId; d.ReviewComment = body?.Comment?.Trim();
         var eligibility = await db.ExamEligibilityDecisions.FirstOrDefaultAsync(x => x.TeachingTaskId == d.TeachingTaskId && x.StudentId == d.StudentId && x.Cancelled, ct);
         if (eligibility is not null) eligibility.PreviousExamStatus = GradeExamStatus.Deferred;
         // Auto-apply: set grade record to deferred
@@ -1332,13 +1333,13 @@ public sealed class ApprovalsController(
 
     [HttpPost("substitutions/{id:guid}/approve")]
     [Authorize(Roles = Managers)]
-    public async Task<ActionResult> ApproveSubstitution(Guid id, CancellationToken ct)
+    public async Task<ActionResult> ApproveSubstitution(Guid id, CancellationToken ct, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ReviewBody? body = null)
     {
         var cs = await Scoped<CourseSubstitution>(x => x.Id == id).AsTracking().Include(x => x.Student).Include(x => x.OriginalCourse).Include(x => x.SubstituteCourse).FirstOrDefaultAsync(ct);
         if (cs is null) return NotFound();
         if (!CanReviewSnapshot(cs.ReviewerRoleSnapshot)) return Forbid();
         if (cs.Status != ApprovalStatus.Submitted) return ConflictProblem("申请已处理，不能重复审核。");
-        cs.Status = ApprovalStatus.Approved; cs.ReviewedAt = DateTime.UtcNow; cs.ReviewedByUserId = scope.Current.UserId;
+        cs.Status = ApprovalStatus.Approved; cs.ReviewedAt = DateTime.UtcNow; cs.ReviewedByUserId = scope.Current.UserId; cs.ReviewComment = body?.Comment?.Trim();
         // Do not fabricate or edit a grade record.  Formal curriculum and
         // graduation calculations resolve this approved rule from source data.
         await db.SaveChangesAsync(ct);

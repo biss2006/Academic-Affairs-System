@@ -20,6 +20,49 @@ namespace Jiaowu.Api.Tests;
 public sealed class ApprovalsControllerTests
 {
     [Fact]
+    public async Task Student_leave_word_form_includes_review_and_respects_access_scope()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var leave = new StudentLeave { StudentId = fixture.Student.Id, Type = StudentLeaveType.Sick,
+            StartAt = DateTime.UtcNow, EndAt = DateTime.UtcNow.AddDays(1), Reason = "需要休息",
+            Status = StudentLeaveStatus.Approved, ReviewComment = "同意请假", ReviewedAt = DateTime.UtcNow };
+        fixture.Db.StudentLeaves.Add(leave);
+        await fixture.Db.SaveChangesAsync();
+        var student = new StudentLeavesController(fixture.Db, new StudentDataScope(fixture.Student.UserId!.Value), new BrandingOptions { InstitutionName = "示例大学" });
+        var file = Assert.IsType<FileContentResult>(await student.DownloadForm(leave.Id, CancellationToken.None));
+        using var word = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(new MemoryStream(file.FileContents), false);
+        Assert.Contains("需要休息", word.MainDocumentPart!.Document!.Body!.InnerText);
+        Assert.Contains("同意请假", word.MainDocumentPart.Document.Body.InnerText);
+        var outsider = new StudentLeavesController(fixture.Db, new StudentDataScope(Guid.NewGuid()));
+        Assert.IsType<NotFoundResult>(await outsider.DownloadForm(leave.Id, CancellationToken.None));
+        var manager = new StudentLeavesController(fixture.Db, new ManagerDataScope());
+        Assert.IsType<FileContentResult>(await manager.DownloadForm(leave.Id, CancellationToken.None));
+        var otherCollege = new StudentLeavesController(fixture.Db, new CollegeDataScope(Guid.NewGuid()));
+        Assert.IsType<NotFoundResult>(await otherCollege.DownloadForm(leave.Id, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Course_approvals_save_optional_approval_comments_for_word_forms()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var exemption = new CourseExemption { StudentId = fixture.Student.Id, TeachingTaskId = fixture.CurrentTask.Id, Reason = "免修" };
+        var deferred = new DeferredExam { StudentId = fixture.Student.Id, TeachingTaskId = fixture.CurrentTask.Id, Reason = "缓考" };
+        var substitution = new CourseSubstitution { StudentId = fixture.Student.Id, OriginalCourseId = fixture.CurrentCourse.Id, SubstituteCourseId = fixture.SubstituteCourse.Id, Reason = "替代" };
+        fixture.Db.AddRange(exemption, deferred, substitution);
+        await fixture.Db.SaveChangesAsync();
+        var manager = new ApprovalsController(fixture.Db, new ManagerDataScope(), brandingOptions: new BrandingOptions { InstitutionName = "示例大学" });
+        Assert.IsType<NoContentResult>(await manager.ApproveExemption(exemption.Id, CancellationToken.None, new ReviewBody("  同意免修  ")));
+        Assert.IsType<NoContentResult>(await manager.ApproveDeferred(deferred.Id, CancellationToken.None, new ReviewBody("同意缓考")));
+        Assert.IsType<NoContentResult>(await manager.ApproveSubstitution(substitution.Id, CancellationToken.None, new ReviewBody("同意替代")));
+        foreach (var (type, id, expected) in new[] { ("CourseExemption", exemption.Id, "同意免修"), ("DeferredExam", deferred.Id, "同意缓考"), ("CourseSubstitution", substitution.Id, "同意替代") })
+        {
+            var file = Assert.IsType<FileContentResult>(await manager.DownloadApprovalForm(type, id, CancellationToken.None));
+            using var word = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(new MemoryStream(file.FileContents), false);
+            Assert.Contains(expected, word.MainDocumentPart!.Document!.Body!.InnerText);
+        }
+    }
+
+    [Fact]
     public void Word_form_footer_converts_download_time_to_beijing_time()
     {
         var timestamp = new DateTimeOffset(2026, 11, 20, 23, 59, 58, TimeSpan.Zero);

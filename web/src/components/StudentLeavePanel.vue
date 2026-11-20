@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import http, { apiErrorMessage } from '../api/http'
+import { downloadApiFile } from '../api/excel'
 
 const props = defineProps<{ student: boolean; manager: boolean }>()
 const { locale } = useI18n()
@@ -38,6 +39,10 @@ async function downloadAttachment(file: { id: string; fileName: string }) {
     const link = document.createElement('a'); link.href = url; link.download = file.fileName; link.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   } catch (e) { ElMessage.error(apiErrorMessage(e)) }
+}
+async function downloadForm(row: any) {
+  try { await downloadApiFile(`/student-leaves/${row.id}/form.docx`, 'student-leave.docx') }
+  catch (e) { ElMessage.error(apiErrorMessage(e)) }
 }
 const formatTime = (value: string) => new Date(value.endsWith('Z') ? value : value + 'Z').toLocaleString()
 async function load() {
@@ -101,6 +106,7 @@ onMounted(async () => {
       <el-table-column v-if="student" prop="reviewComment" :label="tr('审核意见', 'Review comment')" min-width="120" show-overflow-tooltip />
       <el-table-column :label="tr('操作', 'Actions')" min-width="150"><template #default="{ row }">
         <el-button link @click="showAttachments(row)">{{ tr('附件', 'Attachments') }}</el-button>
+        <el-button link @click="downloadForm(row)">{{ tr('下载申请表', 'Download form') }}</el-button>
         <el-button v-if="student && row.status === 'Submitted'" link @click="withdraw(row)">{{ tr('撤回', 'Withdraw') }}</el-button>
         <template v-if="manager && !student"><el-button link type="primary" @click="review(row, true)">{{ tr('通过', 'Approve') }}</el-button><el-button link type="danger" @click="review(row, false)">{{ tr('驳回', 'Reject') }}</el-button></template>
       </template></el-table-column>

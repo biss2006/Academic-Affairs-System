@@ -2,6 +2,8 @@ using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
+using Jiaowu.Api.Infrastructure.Approvals;
+using Jiaowu.Api.Infrastructure.Branding;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,9 +14,34 @@ namespace Jiaowu.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/student-leaves")]
-public sealed class StudentLeavesController(AppDbContext db, ICurrentUserDataScope scope) : ControllerBase
+public sealed class StudentLeavesController(AppDbContext db, ICurrentUserDataScope scope, BrandingOptions? branding = null) : ControllerBase
 {
     private const string Managers = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.CollegeAdmin;
+
+    [HttpGet("{id:guid}/form.docx")]
+    public async Task<IActionResult> DownloadForm(Guid id, CancellationToken ct)
+    {
+        var current = scope.Current;
+        var manager = current.IsInRole(SystemRoles.SuperAdmin) || current.IsInRole(SystemRoles.AcademicAdmin) || current.IsInRole(SystemRoles.CollegeAdmin);
+        var item = await db.StudentLeaves.AsNoTracking().Where(x => x.Id == id &&
+                (x.Student!.UserId == current.UserId || (manager &&
+                    (current.Scope == DataScope.All || (current.RestrictedCollegeId != null && x.Student.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId)))))
+            .Select(x => new { x.Student!.Name, x.Student.StudentNumber, ClassName = x.Student.AdministrativeClass!.Name,
+                x.Type, x.StartAt, x.EndAt, x.Reason, x.Status, x.CreatedAt, x.ReviewedAt, x.ReviewComment, x.ReviewedByUserId }).FirstOrDefaultAsync(ct);
+        if (item is null) return NotFound();
+        var reviewer = item.ReviewedByUserId is null ? null : await db.Users.AsNoTracking()
+            .Where(x => x.Id == item.ReviewedByUserId).Select(x => x.DisplayName).FirstOrDefaultAsync(ct);
+        var fields = new List<(string, string)> {
+            ("申请编号", id.ToString()), ("姓名", item.Name), ("学号", item.StudentNumber), ("行政班", item.ClassName),
+            ("请假类型", item.Type switch { StudentLeaveType.Sick => "病假", StudentLeaveType.Personal => "事假", StudentLeaveType.Official => "公假", StudentLeaveType.Bereavement => "丧假", _ => "其他" }),
+            ("开始时间（UTC）", item.StartAt.ToString("yyyy-MM-dd HH:mm")), ("结束时间（UTC）", item.EndAt.ToString("yyyy-MM-dd HH:mm")),
+            ("请假事由", item.Reason), ("申请时间（UTC）", item.CreatedAt.ToString("yyyy-MM-dd HH:mm")),
+            ("审核结果", item.Status switch { StudentLeaveStatus.Approved => "通过", StudentLeaveStatus.Rejected => "驳回", StudentLeaveStatus.Withdrawn => "已撤回", _ => "待审核" }),
+            ("审核意见", item.ReviewComment ?? ""), ("审核人", reviewer ?? ""), ("审核时间（UTC）", item.ReviewedAt?.ToString("yyyy-MM-dd HH:mm") ?? "")
+        };
+        return File(ApprovalFormWordGenerator.Generate(branding?.InstitutionName ?? "", "学生请假申请表", fields, DateTimeOffset.UtcNow),
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "学生请假申请表.docx");
+    }
 
     [HttpGet("mine")]
     [Authorize(Roles = SystemRoles.Student)]
