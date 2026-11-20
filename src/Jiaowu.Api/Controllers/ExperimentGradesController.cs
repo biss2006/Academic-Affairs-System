@@ -1157,6 +1157,7 @@ public sealed class ExperimentGradesController(
         sheet.ReviewedAt = DateTime.UtcNow;
         sheet.ReviewedByUserId = currentUserDataScope.Current.UserId;
         sheet.ReviewComment = null;
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "ExperimentGradeSheet", ApprovalId = sheet.Id, ReviewerUserId = currentUserDataScope.Current.UserId, ReviewedAt = sheet.ReviewedAt.Value, Approved = true });
         await db.SaveChangesAsync(cancellationToken);
         await NotifyTeachersAsync(
             sheet.ExperimentProject.TeachingTaskId,
@@ -1188,6 +1189,7 @@ public sealed class ExperimentGradesController(
         sheet.ReviewedAt = DateTime.UtcNow;
         sheet.ReviewedByUserId = currentUserDataScope.Current.UserId;
         sheet.ReviewComment = request.Comment.Trim();
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "ExperimentGradeSheet", ApprovalId = sheet.Id, ReviewerUserId = currentUserDataScope.Current.UserId, ReviewedAt = sheet.ReviewedAt.Value, Approved = false, Comment = sheet.ReviewComment });
         await db.SaveChangesAsync(cancellationToken);
         await NotifyTeachersAsync(
             sheet.ExperimentProject.TeachingTaskId,

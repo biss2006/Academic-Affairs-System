@@ -800,14 +800,27 @@ public sealed class ApprovalsController(
             .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "GradeModification", Title = x.GradeRecord!.Student!.Name + " — " + x.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name, Time = x.FinalReviewedAt!.Value, Comment = null }));
         await Add(Scoped<CourseAdjustment>(x => x.ReviewedByUserId == userId && x.ReviewedAt != null)
             .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "CourseAdjustment", Title = x.TeachingTask!.Course!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
-        await Add(Scoped<GradeSheet>(x => x.ReviewedByUserId == userId && x.ReviewedAt != null)
+        await Add(Scoped<GradeSheet>(x => x.ReviewedByUserId == userId && x.ReviewedAt != null && !db.ApprovalReviewEvents.Any(e => e.Type == "GradeSheet" && e.ApprovalId == x.Id && e.ReviewerUserId == userId && e.ReviewedAt == x.ReviewedAt))
             .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "GradeSheet", Title = x.TeachingTask!.Course!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
-        await Add(Scoped<GradeSubmissionBatch>(x => x.ReviewedByUserId == userId && x.ReviewedAt != null)
+        await Add(Scoped<GradeSubmissionBatch>(x => x.ReviewedByUserId == userId && x.ReviewedAt != null && !db.ApprovalReviewEvents.Any(e => e.Type == "GradeSubmissionBatch" && e.ApprovalId == x.Id && e.ReviewerUserId == userId && e.ReviewedAt == x.ReviewedAt))
             .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "GradeSubmissionBatch", Title = x.GradeSheet!.TeachingTask!.Course!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
-        await Add(Scoped<ExperimentGradeSheet>(x => x.ReviewedByUserId == userId && x.ReviewedAt != null)
+        await Add(Scoped<ExperimentGradeSheet>(x => x.ReviewedByUserId == userId && x.ReviewedAt != null && !db.ApprovalReviewEvents.Any(e => e.Type == "ExperimentGradeSheet" && e.ApprovalId == x.Id && e.ReviewerUserId == userId && e.ReviewedAt == x.ReviewedAt))
             .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "ExperimentGradeSheet", Title = x.ExperimentProject!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
-        await Add(db.AttendanceRecords.AsNoTracking().Where(x => x.AppealReviewedByUserId == userId && x.AppealReviewedAt != null)
+        await Add(db.AttendanceRecords.AsNoTracking().Where(x => x.AppealReviewedByUserId == userId && x.AppealReviewedAt != null && !db.ApprovalReviewEvents.Any(e => e.Type == "AttendanceAppeal" && e.ApprovalId == x.StudentId && e.SecondaryId == x.AttendanceSheetId && e.ReviewerUserId == userId && e.ReviewedAt == x.AppealReviewedAt))
             .Select(x => new ApprovalReviewedItem { Id = x.StudentId, Type = "AttendanceAppeal", Title = x.Student!.Name + " — " + x.AttendanceSheet!.TeachingTask!.Course!.Name, Time = x.AppealReviewedAt!.Value, Comment = x.AppealReviewComment }));
+        var events = db.ApprovalReviewEvents.AsNoTracking().Where(x => x.ReviewerUserId == userId);
+        await Add(from e in events.Where(x => x.Type == "GradeSheet")
+                  join s in Scoped<GradeSheet>(x => true) on e.ApprovalId equals s.Id
+                  select new ApprovalReviewedItem { Id = s.Id, Type = e.Type, Title = s.TeachingTask!.Course!.Name, Time = e.ReviewedAt, Comment = e.Comment, Approved = e.Approved });
+        await Add(from e in events.Where(x => x.Type == "GradeSubmissionBatch")
+                  join b in Scoped<GradeSubmissionBatch>(x => true) on e.ApprovalId equals b.Id
+                  select new ApprovalReviewedItem { Id = b.Id, Type = e.Type, Title = b.GradeSheet!.TeachingTask!.Course!.Name, Time = e.ReviewedAt, Comment = e.Comment, Approved = e.Approved });
+        await Add(from e in events.Where(x => x.Type == "ExperimentGradeSheet")
+                  join s in Scoped<ExperimentGradeSheet>(x => true) on e.ApprovalId equals s.Id
+                  select new ApprovalReviewedItem { Id = s.Id, Type = e.Type, Title = s.ExperimentProject!.Name, Time = e.ReviewedAt, Comment = e.Comment, Approved = e.Approved });
+        await Add(from e in events.Where(x => x.Type == "AttendanceAppeal")
+                  join a in db.AttendanceRecords.AsNoTracking() on new { StudentId = e.ApprovalId, SheetId = e.SecondaryId } equals new { a.StudentId, SheetId = (Guid?)a.AttendanceSheetId }
+                  select new ApprovalReviewedItem { Id = a.StudentId, Type = e.Type, Title = a.Student!.Name + " — " + a.AttendanceSheet!.TeachingTask!.Course!.Name, Time = e.ReviewedAt, Comment = e.Comment, Approved = e.Approved });
         await Add(db.TeacherCourseApplications.AsNoTracking().Where(x => x.ReviewedByUserId == userId && x.ReviewedAt != null && (scope.Current.Scope == DataScope.All || x.Teacher!.CollegeId == scope.Current.RestrictedCollegeId))
             .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "TeacherCourseApplication", Title = x.Teacher!.Name + " — " + x.Course!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
         await Add(db.ClassroomReservations.AsNoTracking().Where(x => x.ReviewedByUserId == userId && x.ReviewedAt != null && (scope.Current.Scope == DataScope.All || x.ApplicantCollegeId == scope.Current.RestrictedCollegeId))
@@ -1876,6 +1889,7 @@ public sealed class ApprovalReviewedItem
     public string Title { get; init; } = "";
     public DateTime Time { get; init; }
     public string? Comment { get; init; }
+    public bool? Approved { get; init; }
 }
 public sealed record ApprovalReviewedResult(IReadOnlyList<ApprovalReviewedItem> Items, int Total);
 public sealed record ApprovalPendingResult(IReadOnlyCollection<ApprovalItem> Items, int Total, int Page, int PageSize, IReadOnlyDictionary<string, int> Counts);

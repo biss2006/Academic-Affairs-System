@@ -363,9 +363,23 @@ public sealed class GradesPaginationTests
                 .Select(x => x.LinkUrl)
                 .SingleAsync());
 
-        var approvedSheet = await db.GradeSheets.SingleAsync(x => x.Id == sheet.Id);
-        approvedSheet.Status = GradeSheetStatus.Approved;
-        await db.SaveChangesAsync();
+        Assert.IsType<NoContentResult>(await controller.Return(sheet.Id, new GradeReviewRequest("请修改"), CancellationToken.None));
+        Assert.IsType<NoContentResult>(await controller.Submit(sheet.Id, CancellationToken.None));
+        var secondScope = new AllScope();
+        Assert.IsType<NoContentResult>(await new GradesController(db, secondScope).Approve(sheet.Id, CancellationToken.None));
+        var reviews = await db.ApprovalReviewEvents.Where(x => x.Type == "GradeSheet" && x.ApprovalId == sheet.Id).OrderBy(x => x.ReviewedAt).ToListAsync();
+        Assert.Equal(2, reviews.Count);
+        Assert.Equal(reviewScope.Current.UserId, reviews[0].ReviewerUserId);
+        Assert.False(reviews[0].Approved);
+        Assert.Equal("请修改", reviews[0].Comment);
+        Assert.Equal(secondScope.Current.UserId, reviews[1].ReviewerUserId);
+        Assert.True(reviews[1].Approved);
+        var history = await new ApprovalsController(db, reviewScope).GetReviewed();
+        var reviewedItems = Assert.IsType<ApprovalReviewedResult>(Assert.IsType<OkObjectResult>(history.Result).Value).Items;
+        Assert.Contains(reviewedItems, x => x.Id == sheet.Id && x.Type == "GradeSheet" && x.Approved == false && x.Comment == "请修改");
+        var secondHistory = await new ApprovalsController(db, secondScope).GetReviewed();
+        var secondItems = Assert.IsType<ApprovalReviewedResult>(Assert.IsType<OkObjectResult>(secondHistory.Result).Value).Items;
+        Assert.Single(secondItems, x => x.Id == sheet.Id && x.Type == "GradeSheet" && x.Approved == true);
         var publishResult = await controller.Publish(
             sheet.Id,
             CancellationToken.None);

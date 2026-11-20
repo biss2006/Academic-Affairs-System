@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261120131753_ApprovalReviewerIdentity";
+    public override string LastMigrationId => "20261120133150_ApprovalReviewEvents";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -430,6 +430,50 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("ApprovalAttachmentStorageSettings");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ApprovalReviewEvent", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("char(36)");
+
+                b.Property<Guid>("ApprovalId")
+                    .HasColumnType("char(36)");
+
+                b.Property<bool>("Approved")
+                    .HasColumnType("tinyint(1)");
+
+                b.Property<string>("Comment")
+                    .HasColumnType("longtext");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<DateTime>("ReviewedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<Guid>("ReviewerUserId")
+                    .HasColumnType("char(36)");
+
+                b.Property<Guid?>("SecondaryId")
+                    .HasColumnType("char(36)");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("varchar(40)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ReviewerUserId", "ReviewedAt");
+
+                b.HasIndex("Type", "ApprovalId", "SecondaryId");
+
+                b.ToTable("ApprovalReviewEvents");
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ApprovalRouteSetting", b =>

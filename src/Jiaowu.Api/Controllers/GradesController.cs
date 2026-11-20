@@ -837,6 +837,7 @@ public sealed class GradesController(
         batch.ReviewedAt = DateTime.UtcNow;
         batch.ReviewedByUserId = currentUserDataScope.Current.UserId;
         batch.ReviewComment = null;
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "GradeSubmissionBatch", ApprovalId = batch.Id, ReviewerUserId = currentUserDataScope.Current.UserId, ReviewedAt = batch.ReviewedAt.Value, Approved = true });
         await db.SaveChangesAsync(cancellationToken);
         await NotifyGradeTeachersAsync(
             batch.GradeSheet!.TeachingTaskId,
@@ -874,6 +875,7 @@ public sealed class GradesController(
         batch.ReviewedAt = DateTime.UtcNow;
         batch.ReviewedByUserId = currentUserDataScope.Current.UserId;
         batch.ReviewComment = request.Comment.Trim();
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "GradeSubmissionBatch", ApprovalId = batch.Id, ReviewerUserId = currentUserDataScope.Current.UserId, ReviewedAt = batch.ReviewedAt.Value, Approved = false, Comment = batch.ReviewComment });
         await db.GradeScoreSubmissions
             .Where(x => x.GradeSubmissionBatchId == batchId)
             .ExecuteDeleteAsync(cancellationToken);
@@ -1148,6 +1150,7 @@ public sealed class GradesController(
         sheet.ReviewedAt = DateTime.UtcNow;
         sheet.ReviewedByUserId = currentUserDataScope.Current.UserId;
         sheet.ReviewComment = null;
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "GradeSheet", ApprovalId = sheet.Id, ReviewerUserId = currentUserDataScope.Current.UserId, ReviewedAt = sheet.ReviewedAt.Value, Approved = true });
         await db.SaveChangesAsync(cancellationToken);
 
         // Notify teachers
@@ -1195,6 +1198,7 @@ public sealed class GradesController(
         sheet.ReviewedAt = DateTime.UtcNow;
         sheet.ReviewedByUserId = currentUserDataScope.Current.UserId;
         sheet.ReviewComment = request.Comment.Trim();
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "GradeSheet", ApprovalId = sheet.Id, ReviewerUserId = currentUserDataScope.Current.UserId, ReviewedAt = sheet.ReviewedAt.Value, Approved = false, Comment = sheet.ReviewComment });
         await db.GradeScoreSubmissions
             .Where(x => x.GradeRecord!.GradeSheetId == id &&
                         x.GradeSubmissionBatchId == null)

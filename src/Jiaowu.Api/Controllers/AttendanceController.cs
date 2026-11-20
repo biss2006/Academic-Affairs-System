@@ -1228,6 +1228,7 @@ public sealed class AttendanceController(
         record.AppealReviewComment = request.Comment?.Trim();
         record.AppealReviewedAt = DateTime.UtcNow;
         record.AppealReviewedByUserId = currentUserDataScope.Current.UserId;
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "AttendanceAppeal", ApprovalId = record.StudentId, SecondaryId = record.AttendanceSheetId, ReviewerUserId = currentUserDataScope.Current.UserId, ReviewedAt = record.AppealReviewedAt.Value, Approved = request.Approve, Comment = record.AppealReviewComment });
 
         // Update record status on approved appeal
         if (request.Approve)

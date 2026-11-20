@@ -15,6 +15,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         Set<UserNavigationPreference>();
     public DbSet<Campus> Campuses => Set<Campus>();
     public DbSet<ApprovalRouteSetting> ApprovalRouteSettings => Set<ApprovalRouteSetting>();
+    public DbSet<ApprovalReviewEvent> ApprovalReviewEvents => Set<ApprovalReviewEvent>();
     public DbSet<ApprovalAttachmentPolicy> ApprovalAttachmentPolicies => Set<ApprovalAttachmentPolicy>();
     public DbSet<ApprovalArchiveSetting> ApprovalArchiveSettings => Set<ApprovalArchiveSetting>();
     public DbSet<ApprovalAttachment> ApprovalAttachments => Set<ApprovalAttachment>();
@@ -292,6 +293,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<ApprovalReviewEvent>().HasIndex(x => new { x.ReviewerUserId, x.ReviewedAt });
+        builder.Entity<ApprovalReviewEvent>().HasIndex(x => new { x.Type, x.ApprovalId, x.SecondaryId });
         builder.Entity<ArchiveEvent>().HasIndex(x => new { x.Kind, x.EntityId, x.CreatedAt });
         builder.Entity<Teacher>().HasIndex(x => x.IsArchived);
         builder.Entity<Teacher>().Property(x => x.IsArchived).IsConcurrencyToken();
