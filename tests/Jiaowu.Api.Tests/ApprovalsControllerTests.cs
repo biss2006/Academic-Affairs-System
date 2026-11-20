@@ -4,6 +4,7 @@ using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Attachments;
+using Jiaowu.Api.Infrastructure.Branding;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
@@ -18,6 +19,65 @@ namespace Jiaowu.Api.Tests;
 
 public sealed class ApprovalsControllerTests
 {
+    [Fact]
+    public void Word_form_footer_converts_download_time_to_beijing_time()
+    {
+        var timestamp = new DateTimeOffset(2026, 11, 20, 23, 59, 58, TimeSpan.Zero);
+        var bytes = Jiaowu.Api.Infrastructure.Approvals.ApprovalFormWordGenerator.Generate("示例大学", "缓考申请表", [], timestamp);
+        using var document = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(new MemoryStream(bytes), false);
+        Assert.Contains("2026-11-21 07:59:58", Assert.Single(document.MainDocumentPart!.FooterParts).Footer!.InnerText);
+    }
+
+    [Fact]
+    public async Task Exemption_word_form_contains_application_and_is_limited_to_authorized_readers()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        fixture.CurrentCourse.Credits = 3.5m;
+        fixture.CurrentCourse.TotalHours = 56;
+        fixture.CurrentCourse.LectureHours = 40;
+        fixture.CurrentCourse.PracticeHours = 16;
+        var teacher = new Teacher { TeacherNumber = "FORM-01", Name = "授课教师甲", CollegeId = fixture.CurrentCourse.CollegeId };
+        fixture.Db.AddRange(teacher, new TeachingTaskTeacher { TeachingTaskId = fixture.CurrentTask.Id, TeacherId = teacher.Id });
+        var exemption = new CourseExemption
+        {
+            StudentId = fixture.Student.Id, TeachingTaskId = fixture.CurrentTask.Id,
+            Reason = "测试申请理由", Status = ApprovalStatus.Rejected, ReviewComment = "测试审核意见",
+            ReviewedAt = DateTime.UtcNow
+        };
+        fixture.Db.CourseExemptions.Add(exemption);
+        await fixture.Db.SaveChangesAsync();
+        var applicant = new ApprovalsController(fixture.Db, new StudentDataScope(fixture.Student.UserId!.Value),
+            brandingOptions: new BrandingOptions { InstitutionName = "示例大学" });
+        var file = Assert.IsType<FileContentResult>(await applicant.DownloadApprovalForm("CourseExemption", exemption.Id, CancellationToken.None));
+        using var stream = new MemoryStream(file.FileContents);
+        using var word = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(stream, false);
+        var text = word.MainDocumentPart!.Document!.Body!.InnerText;
+        Assert.Contains(fixture.Student.Name, text);
+        Assert.Contains("测试申请理由", text);
+        Assert.Contains("测试审核意见", text);
+        Assert.Contains(fixture.CurrentCourse.Code, text);
+        Assert.Contains(fixture.CurrentTask.TaskNumber, text);
+        Assert.Contains("3.5", text);
+        Assert.Contains("56（理论 40，实践 16）", text);
+        Assert.Contains("授课教师甲", text);
+        Assert.Contains("示例大学", text);
+        var footer = Assert.Single(word.MainDocumentPart.FooterParts);
+        Assert.Contains("下载时间（北京时间）：", footer.Footer!.InnerText);
+        Assert.Matches(@"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", footer.Footer.InnerText);
+        var runs = word.MainDocumentPart.Document.Body.Descendants<DocumentFormat.OpenXml.Wordprocessing.Run>().ToList();
+        Assert.Equal("方正小标宋简体", runs[0].RunProperties!.RunFonts!.EastAsia!.Value);
+        Assert.Equal("44", runs[0].RunProperties!.FontSize!.Val!.Value);
+        Assert.Equal("宋体", runs[1].RunProperties!.RunFonts!.EastAsia!.Value);
+        Assert.Equal("36", runs[1].RunProperties!.FontSize!.Val!.Value);
+        Assert.Equal("黑体", runs[2].RunProperties!.RunFonts!.EastAsia!.Value);
+        Assert.Equal("32", runs[2].RunProperties!.FontSize!.Val!.Value);
+        Assert.Equal("宋体", runs[3].RunProperties!.RunFonts!.EastAsia!.Value);
+        Assert.Equal("28", runs[3].RunProperties!.FontSize!.Val!.Value);
+        Assert.All(runs, run => Assert.Equal("Times New Roman", run.RunProperties!.RunFonts!.Ascii!.Value));
+        var outsider = new ApprovalsController(fixture.Db, new StudentDataScope(Guid.NewGuid()));
+        Assert.IsType<NotFoundResult>(await outsider.DownloadApprovalForm("CourseExemption", exemption.Id, CancellationToken.None));
+    }
+
     [Fact]
     public async Task Attachment_policies_are_validated_and_isolated_by_approval_type()
     {

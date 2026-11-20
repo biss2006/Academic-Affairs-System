@@ -15,6 +15,7 @@ import {
   Switch,
 } from "@element-plus/icons-vue";
 import http, { apiErrorMessage } from "../api/http";
+import { downloadApiFile } from "../api/excel";
 import { useAuthStore } from "../stores/auth";
 import StudentLeavePanel from "../components/StudentLeavePanel.vue";
 import ApprovalAttachmentPicker from "../components/ApprovalAttachmentPicker.vue";
@@ -519,6 +520,14 @@ async function openProgress(type: string, id: string) {
   }
 }
 
+async function downloadApprovalForm() {
+  try {
+    await downloadApiFile(`/approvals/forms/${progressType.value}/${progressId.value}.docx`, "approval-form.docx");
+  } catch (e) {
+    ElMessage.error(apiErrorMessage(e));
+  }
+}
+
 function progressLabel(kind: string) {
   const labels: Record<string, string> = {
     submitted: "submitted",
@@ -912,6 +921,11 @@ onMounted(async () => {
         </li>
       </ol>
       <ApprovalAttachmentList v-if="progressDialog && ['CourseExemption', 'DeferredExam', 'AssessmentDeclaration'].includes(progressType)" :key="`${progressType}-${progressId}`" :type="progressType" :id="progressId" />
+      <template #footer>
+        <el-button v-if="['CourseExemption', 'DeferredExam', 'CourseSubstitution'].includes(progressType)" @click="downloadApprovalForm">
+          {{ attachmentText('下载 Word 申请表', 'Download Word form') }}
+        </el-button>
+      </template>
     </el-dialog>
 
     <StudentLeavePanel v-if="isStudent || isManager" :student="!!isStudent" :manager="isManager" />

@@ -5,6 +5,8 @@ using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Attachments;
+using Jiaowu.Api.Infrastructure.Approvals;
+using Jiaowu.Api.Infrastructure.Branding;
 using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Localization;
@@ -22,7 +24,8 @@ public sealed class ApprovalsController(
     AppDbContext db,
     ICurrentUserDataScope scope,
     StudentAcademicStatisticsService? studentAcademicStatistics = null,
-    IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
+    IStringLocalizer<SharedResource>? localizer = null,
+    BrandingOptions? brandingOptions = null) : ControllerBase
 {
     private static readonly IReadOnlyDictionary<string, string> ApprovalsErrorKeys = new Dictionary<string, string>
     {
@@ -80,6 +83,72 @@ public sealed class ApprovalsController(
         await db.SaveChangesAsync(ct);
         return NoContent();
     }
+
+    [HttpGet("forms/{type}/{id:guid}.docx")]
+    public async Task<IActionResult> DownloadApprovalForm(string type, Guid id, CancellationToken ct)
+    {
+        if (type is not ("CourseExemption" or "DeferredExam" or "CourseSubstitution")) return NotFound();
+        // Use exactly the same access rules as the approval progress endpoint.
+        var progress = await GetProgress(type, id, ct);
+        if (progress.Result is not OkObjectResult) return NotFound();
+
+        var item = type switch
+        {
+            "CourseExemption" => await db.CourseExemptions.AsNoTracking().Where(x => x.Id == id)
+                .Select(x => new ApprovalFormData(x.Student!.Name, x.Student.StudentNumber,
+                    x.Student.AdministrativeClass!.Name, x.TeachingTask!.Course!.Name, null,
+                    x.Reason, x.SubmittedAt, x.ReviewedAt, x.Status, x.ReviewComment, x.ReviewedByUserId, x.TeachingTaskId)).FirstOrDefaultAsync(ct),
+            "DeferredExam" => await db.DeferredExams.AsNoTracking().Where(x => x.Id == id)
+                .Select(x => new ApprovalFormData(x.Student!.Name, x.Student.StudentNumber,
+                    x.Student.AdministrativeClass!.Name, x.TeachingTask!.Course!.Name, null,
+                    x.Reason, x.SubmittedAt, x.ReviewedAt, x.Status, x.ReviewComment, x.ReviewedByUserId, x.TeachingTaskId)).FirstOrDefaultAsync(ct),
+            _ => await db.CourseSubstitutions.AsNoTracking().Where(x => x.Id == id)
+                .Select(x => new ApprovalFormData(x.Student!.Name, x.Student.StudentNumber,
+                    x.Student.AdministrativeClass!.Name, x.OriginalCourse!.Name, x.SubstituteCourse!.Name,
+                    x.Reason, x.SubmittedAt, x.ReviewedAt, x.Status, x.ReviewComment, x.ReviewedByUserId, null)).FirstOrDefaultAsync(ct)
+        };
+        if (item is null) return NotFound();
+        var title = type switch { "CourseExemption" => "课程免修申请表", "DeferredExam" => "缓考申请表", _ => "课程替代申请表" };
+        var fields = new List<(string Label, string Value)>
+        {
+            ("申请编号", id.ToString()), ("姓名", item.Name), ("学号", item.Number),
+            ("行政班", item.ClassName), (type == "CourseSubstitution" ? "被替代课程" : "课程", item.Course),
+        };
+        if (item.TeachingTaskId is { } taskId)
+        {
+            var task = await db.TeachingTasks.AsNoTracking().Where(x => x.Id == taskId)
+                .Select(x => new { x.TaskNumber, TaskName = x.Name, Term = x.AcademicTerm!.Name,
+                    CourseCode = x.Course!.Code, x.Course.Credits, x.Course.TotalHours,
+                    x.Course.LectureHours, x.Course.PracticeHours,
+                    Teachers = x.Teachers.OrderByDescending(t => t.IsPrimary).ThenBy(t => t.Teacher!.Name)
+                        .Select(t => t.Teacher!.Name).ToList() }).FirstOrDefaultAsync(ct);
+            if (task is not null)
+            {
+                fields.Add(("课程编号", task.CourseCode));
+                fields.Add(("学分", task.Credits.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                fields.Add(("学时", $"{task.TotalHours}（理论 {task.LectureHours}，实践 {task.PracticeHours}）"));
+                fields.Add(("授课教师", string.Join("、", task.Teachers)));
+                fields.Add(("教学班编号", task.TaskNumber));
+                fields.Add(("教学班名称", task.TaskName));
+                fields.Add(("开课学期", task.Term));
+            }
+        }
+        if (item.SubstituteCourse is not null) fields.Add(("替代课程", item.SubstituteCourse));
+        fields.Add(("申请理由", item.Reason));
+        fields.Add(("申请时间", item.SubmittedAt.ToString("yyyy-MM-dd HH:mm") + " UTC"));
+        fields.Add(("审核结果", item.Status switch { ApprovalStatus.Approved => "通过", ApprovalStatus.Rejected => "驳回", _ => "待审核" }));
+        fields.Add(("审核意见", item.Comment ?? ""));
+        var reviewer = item.ReviewerId is null ? null : await db.Users.AsNoTracking()
+            .Where(x => x.Id == item.ReviewerId).Select(x => x.DisplayName).FirstOrDefaultAsync(ct);
+        fields.Add(("审核人", reviewer ?? ""));
+        fields.Add(("审核时间", item.ReviewedAt is { } reviewedAt ? reviewedAt.ToString("yyyy-MM-dd HH:mm") + " UTC" : ""));
+        return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", title, fields, DateTimeOffset.UtcNow),
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", $"{title}.docx");
+    }
+
+    private sealed record ApprovalFormData(string Name, string Number, string ClassName, string Course,
+        string? SubstituteCourse, string Reason, DateTime SubmittedAt, DateTime? ReviewedAt,
+        ApprovalStatus Status, string? Comment, Guid? ReviewerId, Guid? TeachingTaskId);
 
     [HttpGet("progress/{type}/{id:guid}")]
     public async Task<ActionResult<ApprovalProgressResponse>> GetProgress(string type, Guid id, CancellationToken ct)
