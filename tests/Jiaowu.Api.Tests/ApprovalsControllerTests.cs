@@ -1375,6 +1375,7 @@ public sealed class ApprovalsControllerTests
         var change = new GradeModification
         {
             GradeRecordId = record.Id, ApplicantUserId = Guid.NewGuid(), Reason = "更正依据",
+            CurrentScore = 60, RequestedScore = 75,
             Status = GradeModificationStatus.Rejected, SubmittedAt = submitted,
             CollegeReviewedAt = submitted.AddHours(1), FinalReviewedAt = submitted.AddHours(2),
             ReviewComment = "校级未通过"
@@ -1387,6 +1388,22 @@ public sealed class ApprovalsControllerTests
         Assert.Equal(new[] { "submitted", "collegeApproved", "finalRejected" }, result.Steps.Select(x => x.Kind));
         Assert.Null(result.Steps[1].Comment);
         Assert.Equal("校级未通过", result.Steps[2].Comment);
+        var file = Assert.IsType<FileContentResult>(await controller.DownloadApprovalForm("GradeModification", change.Id, CancellationToken.None));
+        using (var word = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(new MemoryStream(file.FileContents), false))
+        {
+            var text = word.MainDocumentPart!.Document!.Body!.InnerText;
+            Assert.Contains("60", text);
+            Assert.Contains("75", text);
+            Assert.Contains("校级未通过", text);
+        }
+        Assert.IsType<NotFoundResult>(await fixture.Controller.DownloadApprovalForm("GradeModification", change.Id, CancellationToken.None));
+        sheet.EvaluationMethod = GradeEvaluationMethod.PassFail;
+        change.CurrentResult = GradeResult.Fail;
+        change.RequestedResult = GradeResult.Pass;
+        await fixture.Db.SaveChangesAsync();
+        var passFailFile = Assert.IsType<FileContentResult>(await controller.DownloadApprovalForm("GradeModification", change.Id, CancellationToken.None));
+        using (var word = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(new MemoryStream(passFailFile.FileContents), false))
+            Assert.Contains("不通过", word.MainDocumentPart!.Document!.Body!.InnerText);
         var applicantWithOtherCollegeRole = new ApprovalsController(fixture.Db, new DualRoleDataScope(change.ApplicantUserId));
         Assert.IsType<OkObjectResult>((await applicantWithOtherCollegeRole.GetProgress("GradeModification", change.Id, CancellationToken.None)).Result);
         Assert.IsType<NotFoundResult>((await fixture.Controller.GetProgress("GradeModification", change.Id, CancellationToken.None)).Result);
