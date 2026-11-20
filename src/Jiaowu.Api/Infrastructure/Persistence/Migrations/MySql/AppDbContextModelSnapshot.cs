@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261120080207_StudentDisciplineTypes";
+    public override string LastMigrationId => "20261120123449_ApprovalArchiveSettings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -294,6 +294,36 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("IsEnabled", "SortOrder");
 
                 b.ToTable("AdministrativeClasses");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ApprovalArchiveSetting", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("char(36)");
+
+                b.Property<string>("ApprovalType")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("varchar(64)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<string>("DepartmentsJson")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("varchar(2000)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ApprovalType")
+                    .IsUnique();
+
+                b.ToTable("ApprovalArchiveSettings");
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ApprovalAttachment", b =>

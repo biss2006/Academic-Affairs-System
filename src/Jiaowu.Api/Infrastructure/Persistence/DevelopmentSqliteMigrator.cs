@@ -188,6 +188,11 @@ public sealed class DevelopmentSqliteMigrator(
             """,
             cancellationToken);
 
+        await ApplyMigrationAsync("20261120_approval_archive_settings", new[] {
+            "CREATE TABLE IF NOT EXISTS \"ApprovalArchiveSettings\" (\"Id\" TEXT NOT NULL PRIMARY KEY, \"ApprovalType\" TEXT NOT NULL, \"DepartmentsJson\" TEXT NOT NULL, \"CreatedAt\" TEXT NOT NULL, \"UpdatedAt\" TEXT NOT NULL);",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ApprovalArchiveSettings_ApprovalType\" ON \"ApprovalArchiveSettings\" (\"ApprovalType\");"
+        }, cancellationToken);
+
         await ApplyMigrationAsync("20261120_student_disciplines", new[]
         {
             "CREATE TABLE IF NOT EXISTS \"StudentDisciplines\" (\"Id\" TEXT NOT NULL PRIMARY KEY, \"StudentId\" TEXT NOT NULL, \"DisciplineType\" TEXT NOT NULL, \"Facts\" TEXT NOT NULL, \"Basis\" TEXT NOT NULL, \"DecisionNumber\" TEXT NOT NULL, \"DecisionAuthority\" TEXT NOT NULL, \"DecisionDate\" TEXT NOT NULL, \"EffectiveDate\" TEXT NOT NULL, \"State\" INTEGER NOT NULL, \"CreatedByUserId\" TEXT NOT NULL, \"SubmittedAt\" TEXT NULL, \"CreatedAt\" TEXT NOT NULL, \"UpdatedAt\" TEXT NOT NULL, FOREIGN KEY (\"StudentId\") REFERENCES \"Students\" (\"Id\") ON DELETE RESTRICT);",

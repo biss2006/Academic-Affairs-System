@@ -39,7 +39,8 @@ public sealed class StudentLeavesController(AppDbContext db, ICurrentUserDataSco
             ("审核结果", item.Status switch { StudentLeaveStatus.Approved => "通过", StudentLeaveStatus.Rejected => "驳回", StudentLeaveStatus.Withdrawn => "已撤回", _ => "待审核" }),
             ("审核意见", item.ReviewComment ?? ""), ("审核人", reviewer ?? ""), ("审核时间（UTC）", item.ReviewedAt?.ToString("yyyy-MM-dd HH:mm") ?? "")
         };
-        return File(ApprovalFormWordGenerator.Generate(branding?.InstitutionName ?? "", "学生请假申请表", fields, DateTimeOffset.UtcNow),
+        var departments = await ApprovalArchiveSettingsController.ReadAsync(db, "StudentLeave", ct);
+        return File(ApprovalFormWordGenerator.Generate(branding?.InstitutionName ?? "", "学生请假申请表", fields, DateTimeOffset.UtcNow, departments),
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "学生请假申请表.docx");
     }
 

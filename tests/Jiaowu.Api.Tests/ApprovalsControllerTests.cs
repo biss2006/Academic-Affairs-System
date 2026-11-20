@@ -20,12 +20,52 @@ namespace Jiaowu.Api.Tests;
 public sealed class ApprovalsControllerTests
 {
     [Fact]
+    public async Task Archive_departments_are_persisted_per_type_and_can_be_cleared()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var controller = new ApprovalArchiveSettingsController(fixture.Db);
+        Assert.IsType<NoContentResult>(await controller.Put("StudentLeave", new([" 学院 ", "教务处", "学院"]), CancellationToken.None));
+        Assert.Equal(new[] { "学院", "教务处" }, await ApprovalArchiveSettingsController.ReadAsync(fixture.Db, "StudentLeave", CancellationToken.None));
+        Assert.Empty(await ApprovalArchiveSettingsController.ReadAsync(fixture.Db, "DeferredExam", CancellationToken.None));
+        Assert.IsType<NotFoundResult>(await controller.Put("Unknown", new([]), CancellationToken.None));
+        Assert.IsType<BadRequestObjectResult>(await controller.Put("StudentLeave", new([new string('甲', 101)]), CancellationToken.None));
+        Assert.IsType<NoContentResult>(await controller.Put("StudentLeave", new([]), CancellationToken.None));
+        Assert.Empty(await ApprovalArchiveSettingsController.ReadAsync(fixture.Db, "StudentLeave", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Dormitory_form_includes_review_comments_and_restricts_access()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var item = new DormitoryApplication { StudentId = fixture.Student.Id, Type = DormitoryApplicationType.Transfer,
+            Reason = "申请调宿", Status = DormitoryApplicationStatus.Approved, CounselorComment = "辅导员同意",
+            CounselorReviewedAt = DateTime.UtcNow.AddMinutes(-1), CounselorReviewedByUserId = fixture.Student.UserId,
+            FinalComment = "宿管同意", FinalReviewedAt = DateTime.UtcNow, FinalReviewedByUserId = fixture.Student.UserId };
+        fixture.Db.DormitoryApplications.Add(item);
+        await fixture.Db.SaveChangesAsync();
+        var settings = new ApprovalArchiveSettingsController(fixture.Db);
+        Assert.IsType<NoContentResult>(await settings.Put("DormitoryApplication", new(["学生处", "宿舍管理中心"]), CancellationToken.None));
+        var applicant = new ApprovalsController(fixture.Db, new StudentDataScope(fixture.Student.UserId!.Value));
+        var file = Assert.IsType<FileContentResult>(await applicant.DownloadApprovalForm("DormitoryApplication", item.Id, CancellationToken.None));
+        using var doc = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(new MemoryStream(file.FileContents), false);
+        var text = doc.MainDocumentPart!.Document!.Body!.InnerText;
+        Assert.Contains("申请调宿", text);
+        Assert.Contains("辅导员同意", text);
+        Assert.Contains("宿管同意", text);
+        Assert.Contains("存档部门：学生处、宿舍管理中心", text);
+        Assert.Contains("测试学生", text);
+        var outsider = new ApprovalsController(fixture.Db, new StudentDataScope(Guid.NewGuid()));
+        Assert.IsType<NotFoundResult>(await outsider.DownloadApprovalForm("DormitoryApplication", item.Id, CancellationToken.None));
+    }
+
+    [Fact]
     public void Approval_form_centers_labels_and_short_values_but_left_aligns_comments()
     {
         var bytes = Jiaowu.Api.Infrastructure.Approvals.ApprovalFormWordGenerator.Generate("示例大学", "学籍异动申请表",
             [("姓名", "张同学"), ("学号", "20260001"), ("申请理由", "申请休学"), ("辅导员通过", "同意申请")], DateTimeOffset.UtcNow);
         using var doc = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(new MemoryStream(bytes), false);
         var cells = doc.MainDocumentPart!.Document!.Body!.Descendants<DocumentFormat.OpenXml.Wordprocessing.TableCell>().ToList();
+        Assert.Contains("存档部门：", doc.MainDocumentPart.Document.Body.InnerText);
         DocumentFormat.OpenXml.Wordprocessing.JustificationValues? Alignment(int index) => cells[index].GetFirstChild<DocumentFormat.OpenXml.Wordprocessing.Paragraph>()!.ParagraphProperties!.Justification!.Val!.Value;
         Assert.Equal(DocumentFormat.OpenXml.Wordprocessing.JustificationValues.Center, Alignment(0));
         Assert.Equal(DocumentFormat.OpenXml.Wordprocessing.JustificationValues.Center, Alignment(1));

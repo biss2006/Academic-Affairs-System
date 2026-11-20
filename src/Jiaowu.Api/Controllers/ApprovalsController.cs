@@ -88,11 +88,12 @@ public sealed class ApprovalsController(
     [HttpGet("forms/{type}/{id:guid}.docx")]
     public async Task<IActionResult> DownloadApprovalForm(string type, Guid id, CancellationToken ct)
     {
-        if (type is not ("CourseExemption" or "DeferredExam" or "CourseSubstitution" or "StudentStatusChange")) return NotFound();
+        if (type is not ("CourseExemption" or "DeferredExam" or "CourseSubstitution" or "StudentStatusChange" or "DormitoryApplication")) return NotFound();
         // Use exactly the same access rules as the approval progress endpoint.
         var progress = await GetProgress(type, id, ct);
         if (progress.Result is not OkObjectResult { Value: ApprovalProgressResponse progressData }) return NotFound();
         if (type == "StudentStatusChange") return await DownloadStatusChangeForm(id, progressData, ct);
+        if (type == "DormitoryApplication") return await DownloadDormitoryForm(id, progressData, ct);
 
         var item = type switch
         {
@@ -144,13 +145,52 @@ public sealed class ApprovalsController(
             .Where(x => x.Id == item.ReviewerId).Select(x => x.DisplayName).FirstOrDefaultAsync(ct);
         fields.Add(("审核人", reviewer ?? ""));
         fields.Add(("审核时间", item.ReviewedAt is { } reviewedAt ? reviewedAt.ToString("yyyy-MM-dd HH:mm") + " UTC" : ""));
-        return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", title, fields, DateTimeOffset.UtcNow),
+        return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", title, fields, DateTimeOffset.UtcNow, await ApprovalArchiveSettingsController.ReadAsync(db, type, ct)),
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document", $"{title}.docx");
     }
 
     private sealed record ApprovalFormData(string Name, string Number, string ClassName, string Course,
         string? SubstituteCourse, string Reason, DateTime SubmittedAt, DateTime? ReviewedAt,
         ApprovalStatus Status, string? Comment, Guid? ReviewerId, Guid? TeachingTaskId);
+
+    private async Task<IActionResult> DownloadDormitoryForm(Guid id, ApprovalProgressResponse progress, CancellationToken ct)
+    {
+        var item = await db.DormitoryApplications.AsNoTracking().Where(x => x.Id == id)
+            .Select(x => new { x.Student!.Name, x.Student.StudentNumber, ClassName = x.Student.AdministrativeClass!.Name,
+                x.Type, x.Status, x.Reason, x.SubmittedAt, x.CurrentBedId, x.TargetBedId,
+                Building = x.PreferredBuilding != null ? x.PreferredBuilding.Name : null,
+                Room = x.PreferredRoom != null ? x.PreferredRoom.RoomNumber : null,
+                x.CounselorReviewedByUserId, x.FinalReviewedByUserId }).FirstOrDefaultAsync(ct);
+        if (item is null) return NotFound();
+        var beds = await db.DormitoryBeds.AsNoTracking().Where(x => x.Id == item.CurrentBedId || x.Id == item.TargetBedId)
+            .Select(x => new { x.Id, x.BedNumber, Room = x.DormitoryRoom!.RoomNumber, Building = x.DormitoryRoom.DormitoryBuilding!.Name }).ToListAsync(ct);
+        string Bed(Guid? bedId)
+        {
+            var bed = beds.FirstOrDefault(x => x.Id == bedId);
+            return bed is null ? "" : $"{bed.Building} {bed.Room} {bed.BedNumber}";
+        }
+        var fields = new List<(string Label, string Value)> {
+            ("申请编号", id.ToString()), ("姓名", item.Name), ("学号", item.StudentNumber), ("行政班", item.ClassName),
+            ("申请类型", item.Type == DormitoryApplicationType.Transfer ? "调宿" : "退宿"),
+            ("原床位", Bed(item.CurrentBedId)), ("期望楼栋", item.Building ?? ""), ("期望房间", item.Room ?? ""),
+            ("申请理由", item.Reason), ("申请时间", item.SubmittedAt.ToString("yyyy-MM-dd HH:mm") + " UTC"),
+            ("当前状态", item.Status switch { DormitoryApplicationStatus.Submitted => "待辅导员审核", DormitoryApplicationStatus.CounselorApproved => "待宿舍管理审核", DormitoryApplicationStatus.Approved => "已通过", DormitoryApplicationStatus.Rejected => "已驳回", _ => "已撤回" })
+        };
+        if (item.TargetBedId is not null) fields.Add(("分配床位", Bed(item.TargetBedId)));
+        var ids = new[] { item.CounselorReviewedByUserId, item.FinalReviewedByUserId }.Where(x => x.HasValue).Select(x => x!.Value).ToList();
+        var names = await db.Users.AsNoTracking().Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.DisplayName, ct);
+        foreach (var step in progress.Steps.Where(x => x.Kind != "submitted"))
+        {
+            var counselor = step.Kind.StartsWith("counselor", StringComparison.Ordinal);
+            var actorId = counselor ? item.CounselorReviewedByUserId : item.FinalReviewedByUserId;
+            var actor = actorId is { } userId && names.TryGetValue(userId, out var name) ? name : "";
+            var label = step.Kind switch { "counselorApproved" => "辅导员通过", "counselorRejected" => "辅导员驳回", "dormitoryApproved" => "宿管审核通过", "dormitoryRejected" => "宿管审核驳回", _ => "审核记录" };
+            fields.Add((label, $"{step.Comment ?? ""}  {actor}  {step.Time:yyyy-MM-dd HH:mm} UTC".Trim()));
+        }
+        if (progress.HistoryIncomplete) fields.Add(("记录说明", "历史审核记录不完整，表中仅列出系统已保存的记录。"));
+        return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", "住宿申请表", fields, DateTimeOffset.UtcNow, await ApprovalArchiveSettingsController.ReadAsync(db, "DormitoryApplication", ct)),
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "住宿申请表.docx");
+    }
 
     private async Task<IActionResult> DownloadStatusChangeForm(Guid id, ApprovalProgressResponse progress, CancellationToken ct)
     {
@@ -191,9 +231,10 @@ public sealed class ApprovalsController(
             fields.Add((label, $"{step.Comment ?? ""}  {actor}  {step.Time:yyyy-MM-dd HH:mm} UTC".Trim()));
         }
         if (progress.HistoryIncomplete) fields.Add(("记录说明", "历史审核记录不完整，表中仅列出系统已保存的记录。"));
-        return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", "学籍异动申请表", fields, DateTimeOffset.UtcNow),
+        return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", "学籍异动申请表", fields, DateTimeOffset.UtcNow, await ApprovalArchiveSettingsController.ReadAsync(db, "StudentStatusChange", ct)),
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "学籍异动申请表.docx");
     }
+
 
     [HttpGet("progress/{type}/{id:guid}")]
     public async Task<ActionResult<ApprovalProgressResponse>> GetProgress(string type, Guid id, CancellationToken ct)

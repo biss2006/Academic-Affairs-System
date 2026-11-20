@@ -11,9 +11,10 @@ public static class ApprovalFormWordGenerator
         "申请编号", "姓名", "学号", "行政班", "原行政班", "目标行政班", "异动类型", "涉及学期",
         "课程", "课程编号", "学分", "学时", "授课教师", "教学班编号", "教学班名称", "开课学期",
         "被替代课程", "替代课程", "请假类型", "审核结果", "审核人", "申请时间", "审核时间",
-        "开始时间（UTC）", "结束时间（UTC）", "申请时间（UTC）", "审核时间（UTC）", "入伍日期", "退役日期"
+        "开始时间（UTC）", "结束时间（UTC）", "申请时间（UTC）", "审核时间（UTC）", "入伍日期", "退役日期",
+        "申请类型", "原床位", "期望楼栋", "期望房间", "当前状态", "分配床位"
     };
-    public static byte[] Generate(string institutionName, string title, IReadOnlyList<(string Label, string Value)> fields, DateTimeOffset downloadedAt)
+    public static byte[] Generate(string institutionName, string title, IReadOnlyList<(string Label, string Value)> fields, DateTimeOffset downloadedAt, IReadOnlyList<string>? archiveDepartments = null)
     {
         using var stream = new MemoryStream();
         using (var document = WordprocessingDocument.Create(stream, WordprocessingDocumentType.Document, true))
@@ -60,6 +61,9 @@ public static class ApprovalFormWordGenerator
                 else table.Append(new TableRow(Cell(label, 1500, center: true), Cell(value, 7500, 3, ShouldCenter(label, value))));
             }
             body.Append(table);
+            var departments = archiveDepartments?.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).Distinct(StringComparer.Ordinal).ToArray() ?? [];
+            body.Append(new Paragraph(new ParagraphProperties(new SpacingBetweenLines { Before = "160" }),
+                TextRun("存档部门：" + (departments.Length == 0 ? "未配置" : string.Join("、", departments)), "宋体", "28")));
             body.Append(new SectionProperties(new FooterReference { Type = HeaderFooterValues.Default, Id = main.GetIdOfPart(footer) },
                 new PageSize { Width = 11906, Height = 16838 },
                 new PageMargin { Top = 1134, Bottom = 1134, Left = 1134, Right = 1134 }));
