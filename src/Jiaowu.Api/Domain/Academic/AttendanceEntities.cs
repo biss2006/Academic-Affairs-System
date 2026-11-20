@@ -57,6 +57,7 @@ public sealed class AttendanceRecord
     public DateTime? AppealSubmittedAt { get; set; }
     public string? AppealReviewComment { get; set; }
     public DateTime? AppealReviewedAt { get; set; }
+    public Guid? AppealReviewedByUserId { get; set; }
 }
 
 public sealed class AttendanceCheckInAttempt : EntityBase

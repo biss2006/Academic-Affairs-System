@@ -20,6 +20,26 @@ namespace Jiaowu.Api.Tests;
 public sealed class ApprovalsControllerTests
 {
     [Fact]
+    public async Task Reviewed_list_returns_only_current_reviewers_records_in_review_time_order()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var scope = new ManagerDataScope();
+        var now = DateTime.UtcNow;
+        fixture.Db.CourseExemptions.Add(new CourseExemption { StudentId = fixture.Student.Id, TeachingTaskId = fixture.CurrentTask.Id, Reason = "one", Status = ApprovalStatus.Approved, ReviewedByUserId = scope.Current.UserId, ReviewedAt = now.AddMinutes(-2) });
+        fixture.Db.CourseSubstitutions.Add(new CourseSubstitution { StudentId = fixture.Student.Id, OriginalCourseId = fixture.CurrentCourse.Id, SubstituteCourseId = fixture.SubstituteCourse.Id, Reason = "other", Status = ApprovalStatus.Approved, ReviewedByUserId = Guid.NewGuid(), ReviewedAt = now });
+        fixture.Db.GradeSheets.Add(new GradeSheet { TeachingTaskId = fixture.CurrentTask.Id, Status = GradeSheetStatus.Approved, ReviewedAt = now });
+        fixture.Db.DeferredExams.Add(new DeferredExam { StudentId = fixture.Student.Id, TeachingTaskId = fixture.CurrentTask.Id, Reason = "two", Status = ApprovalStatus.Rejected, ReviewedByUserId = scope.Current.UserId, ReviewedAt = now.AddMinutes(-1), ReviewComment = "退回" });
+        await fixture.Db.SaveChangesAsync();
+        var controller = new ApprovalsController(fixture.Db, scope);
+        var response = Assert.IsType<OkObjectResult>((await controller.GetReviewed(1, 1)).Result);
+        var page = Assert.IsType<ApprovalReviewedResult>(response.Value);
+        Assert.Equal(2, page.Total);
+        Assert.Equal("DeferredExam", Assert.Single(page.Items).Type);
+        response = Assert.IsType<OkObjectResult>((await controller.GetReviewed(2, 1)).Result);
+        Assert.Equal("CourseExemption", Assert.Single(Assert.IsType<ApprovalReviewedResult>(response.Value).Items).Type);
+    }
+
+    [Fact]
     public async Task Archive_departments_are_persisted_per_type_and_can_be_cleared()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();

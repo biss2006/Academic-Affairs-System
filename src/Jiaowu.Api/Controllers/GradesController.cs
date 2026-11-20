@@ -835,6 +835,7 @@ public sealed class GradesController(
 
         batch.Status = GradeSheetStatus.Approved;
         batch.ReviewedAt = DateTime.UtcNow;
+        batch.ReviewedByUserId = currentUserDataScope.Current.UserId;
         batch.ReviewComment = null;
         await db.SaveChangesAsync(cancellationToken);
         await NotifyGradeTeachersAsync(
@@ -871,6 +872,7 @@ public sealed class GradesController(
 
         batch.Status = GradeSheetStatus.Returned;
         batch.ReviewedAt = DateTime.UtcNow;
+        batch.ReviewedByUserId = currentUserDataScope.Current.UserId;
         batch.ReviewComment = request.Comment.Trim();
         await db.GradeScoreSubmissions
             .Where(x => x.GradeSubmissionBatchId == batchId)
@@ -1144,6 +1146,7 @@ public sealed class GradesController(
             return ConflictProblem("只有待审核成绩单可以通过审核。");
         sheet.Status = GradeSheetStatus.Approved;
         sheet.ReviewedAt = DateTime.UtcNow;
+        sheet.ReviewedByUserId = currentUserDataScope.Current.UserId;
         sheet.ReviewComment = null;
         await db.SaveChangesAsync(cancellationToken);
 
@@ -1190,6 +1193,7 @@ public sealed class GradesController(
             return ValidationProblem("退回时必须填写修改意见。");
         sheet.Status = GradeSheetStatus.Returned;
         sheet.ReviewedAt = DateTime.UtcNow;
+        sheet.ReviewedByUserId = currentUserDataScope.Current.UserId;
         sheet.ReviewComment = request.Comment.Trim();
         await db.GradeScoreSubmissions
             .Where(x => x.GradeRecord!.GradeSheetId == id &&

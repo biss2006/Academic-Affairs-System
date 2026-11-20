@@ -769,6 +769,75 @@ public sealed class ApprovalsController(
         return projects.Where(_ => false);
     }
 
+    // This list is based on saved reviewer identities, never on the current
+    // status alone: a later reviewer may already have advanced the workflow.
+    [HttpGet("reviewed")]
+    [Authorize(Roles = Managers + "," + SystemRoles.Teacher + "," + SystemRoles.Counselor + "," + SystemRoles.DormitoryAdmin + "," + SystemRoles.StudentAffairsAdmin + "," + SystemRoles.Leader)]
+    public async Task<ActionResult<ApprovalReviewedResult>> GetReviewed(int page = 1, int pageSize = 20, CancellationToken ct = default)
+    {
+        if (page < 1 || pageSize is < 1 or > 100 || (long)page * pageSize > 100000)
+            return ValidationProblem("page 必须大于 0，pageSize 必须在 1 到 100 之间，且分页窗口不能超过 100000 条。");
+
+        var userId = scope.Current.UserId;
+        var take = page * pageSize;
+        var total = 0;
+        var items = new List<ApprovalReviewedItem>();
+        async Task Add(IQueryable<ApprovalReviewedItem> query)
+        {
+            total += await query.CountAsync(ct);
+            items.AddRange(await query.OrderByDescending(x => x.Time).ThenBy(x => x.Id).Take(take).ToListAsync(ct));
+        }
+
+        await Add(Scoped<CourseExemption>(x => x.ReviewedByUserId == userId && x.ReviewedAt != null)
+            .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "CourseExemption", Title = x.Student!.Name + " — " + x.TeachingTask!.Course!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
+        await Add(Scoped<DeferredExam>(x => x.ReviewedByUserId == userId && x.ReviewedAt != null)
+            .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "DeferredExam", Title = x.Student!.Name + " — " + x.TeachingTask!.Course!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
+        await Add(Scoped<CourseSubstitution>(x => x.ReviewedByUserId == userId && x.ReviewedAt != null)
+            .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "CourseSubstitution", Title = x.Student!.Name + " — " + x.SubstituteCourse!.Name + " → " + x.OriginalCourse!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
+        await Add(Scoped<GradeModification>(x => x.CollegeReviewedByUserId == userId && x.CollegeReviewedAt != null)
+            .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "GradeModification", Title = x.GradeRecord!.Student!.Name + " — " + x.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name, Time = x.CollegeReviewedAt!.Value, Comment = null }));
+        await Add(Scoped<GradeModification>(x => x.FinalReviewedByUserId == userId && x.FinalReviewedAt != null)
+            .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "GradeModification", Title = x.GradeRecord!.Student!.Name + " — " + x.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name, Time = x.FinalReviewedAt!.Value, Comment = null }));
+        await Add(Scoped<CourseAdjustment>(x => x.ReviewedByUserId == userId && x.ReviewedAt != null)
+            .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "CourseAdjustment", Title = x.TeachingTask!.Course!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
+        await Add(Scoped<GradeSheet>(x => x.ReviewedByUserId == userId && x.ReviewedAt != null)
+            .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "GradeSheet", Title = x.TeachingTask!.Course!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
+        await Add(Scoped<GradeSubmissionBatch>(x => x.ReviewedByUserId == userId && x.ReviewedAt != null)
+            .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "GradeSubmissionBatch", Title = x.GradeSheet!.TeachingTask!.Course!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
+        await Add(Scoped<ExperimentGradeSheet>(x => x.ReviewedByUserId == userId && x.ReviewedAt != null)
+            .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "ExperimentGradeSheet", Title = x.ExperimentProject!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
+        await Add(db.AttendanceRecords.AsNoTracking().Where(x => x.AppealReviewedByUserId == userId && x.AppealReviewedAt != null)
+            .Select(x => new ApprovalReviewedItem { Id = x.StudentId, Type = "AttendanceAppeal", Title = x.Student!.Name + " — " + x.AttendanceSheet!.TeachingTask!.Course!.Name, Time = x.AppealReviewedAt!.Value, Comment = x.AppealReviewComment }));
+        await Add(db.TeacherCourseApplications.AsNoTracking().Where(x => x.ReviewedByUserId == userId && x.ReviewedAt != null && (scope.Current.Scope == DataScope.All || x.Teacher!.CollegeId == scope.Current.RestrictedCollegeId))
+            .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "TeacherCourseApplication", Title = x.Teacher!.Name + " — " + x.Course!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
+        await Add(db.ClassroomReservations.AsNoTracking().Where(x => x.ReviewedByUserId == userId && x.ReviewedAt != null && (scope.Current.Scope == DataScope.All || x.ApplicantCollegeId == scope.Current.RestrictedCollegeId))
+            .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "ClassroomReservation", Title = x.ApplicantName + " — " + x.Classroom!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
+        await Add(Scoped<CampusRegistrationApplication>(x => x.ReviewedByUserId == userId && x.ReviewedAt != null)
+            .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "CampusRegistration", Title = x.Student!.Name + " — " + x.Project!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
+        await Add(db.StudentLeaves.AsNoTracking().Where(x => x.ReviewedByUserId == userId && x.ReviewedAt != null)
+            .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "StudentLeave", Title = x.Student!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
+        await Add(db.DormitoryApplications.AsNoTracking().Where(x => x.CounselorReviewedByUserId == userId && x.CounselorReviewedAt != null)
+            .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "DormitoryApplication", Title = x.Student!.Name, Time = x.CounselorReviewedAt!.Value, Comment = x.CounselorComment }));
+        await Add(db.DormitoryApplications.AsNoTracking().Where(x => x.FinalReviewedByUserId == userId && x.FinalReviewedAt != null)
+            .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "DormitoryApplication", Title = x.Student!.Name, Time = x.FinalReviewedAt!.Value, Comment = x.FinalComment }));
+        await Add(db.ComprehensiveAssessmentDeclarations.AsNoTracking().Where(x => x.CounselorReviewedByUserId == userId && x.CounselorReviewedAt != null)
+            .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "AssessmentDeclaration", Title = x.Student!.Name + " — " + x.Title, Time = x.CounselorReviewedAt!.Value, Comment = x.CounselorComment }));
+        await Add(db.ComprehensiveAssessmentDeclarations.AsNoTracking().Where(x => x.CollegeReviewedByUserId == userId && x.CollegeReviewedAt != null)
+            .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "AssessmentDeclaration", Title = x.Student!.Name + " — " + x.Title, Time = x.CollegeReviewedAt!.Value, Comment = x.CollegeComment }));
+        await Add(db.ComprehensiveAssessmentAppeals.AsNoTracking().Where(x => x.ReviewedByUserId == userId && x.ReviewedAt != null)
+            .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "AssessmentAppeal", Title = x.Student!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
+        await Add(db.GradeAppeals.AsNoTracking().Where(x => x.ReviewedByUserId == userId && x.ReviewedAt != null)
+            .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "GradeAppeal", Title = x.Student!.Name + " — " + x.GradeRecord!.GradeSheet!.TeachingTask!.Course!.Name, Time = x.ReviewedAt!.Value, Comment = x.TeacherResponse }));
+        await Add(db.TeachingImprovementReviews.AsNoTracking().Where(x => x.ReviewerUserId == userId)
+            .Select(x => new ApprovalReviewedItem { Id = x.TeachingImprovementPlanId, Type = "TeachingImprovement", Title = x.TeachingImprovementPlan.Teacher.Name + " — " + x.TeachingImprovementPlan.TeachingTask.Course!.Name, Time = x.ReviewedAt, Comment = x.Comment }));
+        await Add(db.GraduationClearanceRecords.AsNoTracking().Where(x => x.CompletedByUserId == userId && x.CompletedAt != null)
+            .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "GraduationClearance", Title = x.Student!.Name + " — " + x.GraduationClearanceItem!.Name, Time = x.CompletedAt!.Value, Comment = x.Notes }));
+        await Add(db.StudentStatusChangeEvents.AsNoTracking().Where(x => x.ActorUserId == userId && (x.ToState == StudentStatusChangeState.CounselorApproved || x.ToState == StudentStatusChangeState.CollegeApproved || x.ToState == StudentStatusChangeState.Approved || x.ToState == StudentStatusChangeState.Rejected))
+            .Select(x => new ApprovalReviewedItem { Id = x.StudentStatusChangeId, Type = "StudentStatusChange", Title = x.StudentStatusChange!.Student!.Name, Time = x.OccurredAt, Comment = x.Comment }));
+
+        return Ok(new ApprovalReviewedResult(items.OrderByDescending(x => x.Time).ThenBy(x => x.Type).ThenBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToList(), total));
+    }
+
     // ═══════════════ Aggregated pending ═══════════════
     [HttpGet("pending")]
     [Authorize(Roles = Managers + "," + SystemRoles.Teacher + "," + SystemRoles.Counselor + "," + SystemRoles.DormitoryAdmin + "," + SystemRoles.StudentAffairsAdmin + "," + SystemRoles.Leader)]
@@ -1800,6 +1869,15 @@ public sealed class ApprovalsController(
 }
 
 public sealed record ApprovalItem(Guid Id, string Type, string Label, string Title, string Desc, DateTime Time, string College, string? Stage = null, Guid? SecondaryId = null);
+public sealed class ApprovalReviewedItem
+{
+    public Guid Id { get; init; }
+    public string Type { get; init; } = "";
+    public string Title { get; init; } = "";
+    public DateTime Time { get; init; }
+    public string? Comment { get; init; }
+}
+public sealed record ApprovalReviewedResult(IReadOnlyList<ApprovalReviewedItem> Items, int Total);
 public sealed record ApprovalPendingResult(IReadOnlyCollection<ApprovalItem> Items, int Total, int Page, int PageSize, IReadOnlyDictionary<string, int> Counts);
 public sealed record ApprovalRouteSettingRequest([Required] string ReviewerRole);
 public sealed record ApprovalProgressStep(string Kind, DateTime Time, string? Comment);

@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261120123449_ApprovalArchiveSettings";
+    public override string LastMigrationId => "20261120131753_ApprovalReviewerIdentity";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -597,6 +597,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTime?>("AppealReviewedAt")
                     .HasColumnType("datetime(6)");
+
+                b.Property<Guid?>("AppealReviewedByUserId")
+                    .HasColumnType("char(36)");
 
                 b.Property<int>("AppealStatus")
                     .HasColumnType("int");
@@ -4823,6 +4826,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime?>("ReviewedAt")
                     .HasColumnType("datetime(6)");
 
+                b.Property<Guid?>("ReviewedByUserId")
+                    .HasColumnType("char(36)");
+
                 b.Property<int>("Status")
                     .HasColumnType("int");
 
@@ -5481,6 +5487,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime?>("ReviewedAt")
                     .HasColumnType("datetime(6)");
 
+                b.Property<Guid?>("ReviewedByUserId")
+                    .HasColumnType("char(36)");
+
                 b.Property<int>("Status")
                     .HasColumnType("int");
 
@@ -5526,6 +5535,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTime?>("ReviewedAt")
                     .HasColumnType("datetime(6)");
+
+                b.Property<Guid?>("ReviewedByUserId")
+                    .HasColumnType("char(36)");
 
                 b.Property<int>("Status")
                     .HasColumnType("int");

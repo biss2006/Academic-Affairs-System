@@ -1155,6 +1155,7 @@ public sealed class ExperimentGradesController(
 
         sheet.Status = ExperimentGradeSheetStatus.Approved;
         sheet.ReviewedAt = DateTime.UtcNow;
+        sheet.ReviewedByUserId = currentUserDataScope.Current.UserId;
         sheet.ReviewComment = null;
         await db.SaveChangesAsync(cancellationToken);
         await NotifyTeachersAsync(
@@ -1185,6 +1186,7 @@ public sealed class ExperimentGradesController(
 
         sheet.Status = ExperimentGradeSheetStatus.Returned;
         sheet.ReviewedAt = DateTime.UtcNow;
+        sheet.ReviewedByUserId = currentUserDataScope.Current.UserId;
         sheet.ReviewComment = request.Comment.Trim();
         await db.SaveChangesAsync(cancellationToken);
         await NotifyTeachersAsync(

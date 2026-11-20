@@ -91,6 +91,9 @@ const isStudent = computed(
 );
 
 const pending = ref<any[]>([]);
+const reviewed = ref<any[]>([]);
+const reviewedPage = ref(1);
+const reviewedTotal = ref(0);
 const pendingPage = ref(1);
 const pendingTotal = ref(0);
 const pendingPageSize = 20;
@@ -327,6 +330,10 @@ async function load() {
   loading.value = true;
   try {
     if (isApprover.value) {
+      const reviewedResponse = await http.get('/approvals/reviewed', { params: { page: reviewedPage.value, pageSize: pendingPageSize } });
+      if (sequence !== loadSequence) return;
+      reviewed.value = reviewedResponse.data.items;
+      reviewedTotal.value = reviewedResponse.data.total;
       if (
         isManager.value &&
         targetApprovalType.value &&
@@ -1104,7 +1111,9 @@ onMounted(async () => {
               ]
             : []),
           {
-            label: isStudent
+            label: isApprover
+              ? attachmentText('我的已处理', 'Reviewed by me')
+              : isStudent
               ? t('approvalBatch.myRecordsCount', { count: recordCount })
               : t('approvalBatch.myRecords'),
             value: 'mine',
@@ -1281,6 +1290,23 @@ onMounted(async () => {
     </section>
 
     <section v-if="tab === 'mine'" v-loading="loading">
+      <div v-if="isApprover" class="appr-list">
+        <article v-for="item in reviewed" :key="`${item.type}-${item.id}-${item.time}`" class="appr-card">
+          <el-tag size="small">{{ item.type === 'StudentLeave' ? attachmentText('学生请假', 'Student leave') : approvalCountLabel(item.type) }}</el-tag>
+          <div class="appr-body">
+            <b>{{ item.title }}</b>
+            <p v-if="item.comment">{{ item.comment }}</p>
+            <small>{{ new Date(item.time).toLocaleString(getDisplayLocale()) }}</small>
+          </div>
+          <div class="appr-actions">
+            <el-button v-if="progressTypes.has(item.type)" size="small" text type="primary" @click="openProgress(item.type, item.id)">{{ t('approvalProgress.title') }}</el-button>
+            <el-button v-if="approvalRoute(item.type)" size="small" text type="primary" @click="$router.push(approvalRoute(item.type))">{{ t('approvalBatch.view') }}</el-button>
+          </div>
+        </article>
+        <el-empty v-if="!reviewed.length" :description="attachmentText('暂无已处理记录', 'No reviewed records')" />
+        <el-pagination v-if="reviewedTotal > pendingPageSize" v-model:current-page="reviewedPage" class="approval-pagination" layout="prev, pager, next" :page-size="pendingPageSize" :total="reviewedTotal" @current-change="() => load()" />
+        <small>{{ attachmentText('记录按保存的审核人显示；旧记录未保存审核人的不会显示。', 'Records are shown when the reviewer was saved; older records may be missing.') }}</small>
+      </div>
       <template v-if="isStudent">
         <div v-if="recordCount" class="record-columns">
           <section class="record-group">

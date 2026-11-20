@@ -20,6 +20,7 @@ public sealed class GradeSheet : EntityBase, IArchivable
     public string? ReviewComment { get; set; }
     public DateTime? SubmittedAt { get; set; }
     public DateTime? ReviewedAt { get; set; }
+    public Guid? ReviewedByUserId { get; set; }
     public DateTime? PublishedAt { get; set; }
     public ICollection<GradeRecord> Records { get; set; } = [];
     public ICollection<GradeItem> Items { get; set; } = [];
@@ -97,6 +98,7 @@ public sealed class GradeSubmissionBatch : EntityBase
     public string? ReviewComment { get; set; }
     public DateTime SubmittedAt { get; set; }
     public DateTime? ReviewedAt { get; set; }
+    public Guid? ReviewedByUserId { get; set; }
     public DateTime? PublishedAt { get; set; }
     public ICollection<GradeSubmissionBatchRecord> Records { get; set; } = [];
     public ICollection<GradeScoreSubmission> ScoreSubmissions { get; set; } = [];

@@ -1114,6 +1114,7 @@ public sealed class AttendanceController(
         record.AppealSubmittedAt = DateTime.UtcNow;
         record.AppealReviewComment = null;
         record.AppealReviewedAt = null;
+        record.AppealReviewedByUserId = null;
         await db.SaveChangesAsync(cancellationToken);
 
         // Notify the course teacher
@@ -1226,6 +1227,7 @@ public sealed class AttendanceController(
             : AttendanceAppealStatus.Rejected;
         record.AppealReviewComment = request.Comment?.Trim();
         record.AppealReviewedAt = DateTime.UtcNow;
+        record.AppealReviewedByUserId = currentUserDataScope.Current.UserId;
 
         // Update record status on approved appeal
         if (request.Approve)

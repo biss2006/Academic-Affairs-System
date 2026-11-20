@@ -273,7 +273,8 @@ public sealed class GradesPaginationTests
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
 
-        var controller = new GradesController(db, new AllScope());
+        var reviewScope = new AllScope();
+        var controller = new GradesController(db, reviewScope);
         var recordId = sheet.Records.Single().Id;
         var partialResult = await controller.PartialSubmit(
             sheet.Id,
@@ -329,6 +330,8 @@ public sealed class GradesPaginationTests
             await controller.Submit(sheet.Id, CancellationToken.None));
         Assert.IsType<NoContentResult>(
             await controller.ApproveSubmissionBatch(batchId, CancellationToken.None));
+        Assert.Equal(reviewScope.Current.UserId, await db.GradeSubmissionBatches
+            .Where(x => x.Id == batchId).Select(x => x.ReviewedByUserId).SingleAsync());
         Assert.IsType<NoContentResult>(
             await controller.PublishSubmissionBatch(batchId, CancellationToken.None));
         Assert.Equal(

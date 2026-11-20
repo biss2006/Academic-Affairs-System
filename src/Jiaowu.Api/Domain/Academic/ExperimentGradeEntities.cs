@@ -13,6 +13,7 @@ public sealed class ExperimentGradeSheet : EntityBase
     public string? ReviewComment { get; set; }
     public DateTime? SubmittedAt { get; set; }
     public DateTime? ReviewedAt { get; set; }
+    public Guid? ReviewedByUserId { get; set; }
     public DateTime? PublishedAt { get; set; }
     public ICollection<ExperimentGradeItem> Items { get; set; } = [];
     public ICollection<ExperimentGradeRecord> Records { get; set; } = [];
