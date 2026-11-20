@@ -88,10 +88,11 @@ public sealed class ApprovalsController(
     [HttpGet("forms/{type}/{id:guid}.docx")]
     public async Task<IActionResult> DownloadApprovalForm(string type, Guid id, CancellationToken ct)
     {
-        if (type is not ("CourseExemption" or "DeferredExam" or "CourseSubstitution")) return NotFound();
+        if (type is not ("CourseExemption" or "DeferredExam" or "CourseSubstitution" or "StudentStatusChange")) return NotFound();
         // Use exactly the same access rules as the approval progress endpoint.
         var progress = await GetProgress(type, id, ct);
-        if (progress.Result is not OkObjectResult) return NotFound();
+        if (progress.Result is not OkObjectResult { Value: ApprovalProgressResponse progressData }) return NotFound();
+        if (type == "StudentStatusChange") return await DownloadStatusChangeForm(id, progressData, ct);
 
         var item = type switch
         {
@@ -150,6 +151,49 @@ public sealed class ApprovalsController(
     private sealed record ApprovalFormData(string Name, string Number, string ClassName, string Course,
         string? SubstituteCourse, string Reason, DateTime SubmittedAt, DateTime? ReviewedAt,
         ApprovalStatus Status, string? Comment, Guid? ReviewerId, Guid? TeachingTaskId);
+
+    private async Task<IActionResult> DownloadStatusChangeForm(Guid id, ApprovalProgressResponse progress, CancellationToken ct)
+    {
+        var item = await db.StudentStatusChanges.AsNoTracking().Where(x => x.Id == id)
+            .Select(x => new { x.Student!.Name, x.Student.StudentNumber,
+                OriginalClass = x.OriginalClass != null ? x.OriginalClass.Name : null,
+                TargetClass = x.TargetClass != null ? x.TargetClass.Name : null,
+                Term = x.AffectedTerm != null ? x.AffectedTerm.Name : null,
+                x.Type, x.State, x.Reason, x.SubmittedAt, x.ServiceStartDate, x.DischargeDate,
+                x.ReceivingCollegeReviewerId, x.ReceivingCollegeReviewedAt }).FirstOrDefaultAsync(ct);
+        if (item is null) return NotFound();
+        var fields = new List<(string Label, string Value)> {
+            ("申请编号", id.ToString()), ("姓名", item.Name), ("学号", item.StudentNumber),
+            ("原行政班", item.OriginalClass ?? "未记录"), ("异动类型", SSCLabel(item.Type)),
+            ("目标行政班", item.TargetClass ?? ""), ("涉及学期", item.Term ?? ""),
+            ("申请理由", item.Reason), ("申请时间", item.SubmittedAt.ToString("yyyy-MM-dd HH:mm") + " UTC")
+        };
+        if (item.ServiceStartDate is { } start) fields.Add(("入伍日期", start.ToString("yyyy-MM-dd")));
+        if (item.DischargeDate is { } discharge) fields.Add(("退役日期", discharge.ToString("yyyy-MM-dd")));
+        var events = await db.StudentStatusChangeEvents.AsNoTracking().Where(x => x.StudentStatusChangeId == id)
+            .Select(x => new { x.OccurredAt, x.ActorUserId }).ToListAsync(ct);
+        var actorIds = events.Select(x => x.ActorUserId).ToList();
+        if (item.ReceivingCollegeReviewerId is { } receivingId) actorIds.Add(receivingId);
+        var actors = await db.Users.AsNoTracking().Where(x => actorIds.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, x => x.DisplayName, ct);
+        foreach (var step in progress.Steps.Where(x => x.Kind != "submitted"))
+        {
+            var label = step.Kind switch {
+                "counselorApproved" => "辅导员通过", "counselorRejected" => "辅导员驳回",
+                "collegeApproved" => "学院审核通过", "collegeRejected" => "学院审核驳回",
+                "receivingCollegeApproved" => "接收学院通过", "receivingCollegeRejected" => "接收学院驳回",
+                "finalApproved" => "最终审核通过", "finalRejected" => "最终审核驳回",
+                "cancelled" => "申请撤回", _ => "历史审核"
+            };
+            var actorId = step.Kind.StartsWith("receivingCollege", StringComparison.Ordinal) && item.ReceivingCollegeReviewedAt == step.Time
+                ? item.ReceivingCollegeReviewerId : events.FirstOrDefault(x => x.OccurredAt == step.Time)?.ActorUserId;
+            var actor = actorId is { } aid && actors.TryGetValue(aid, out var name) ? name : "";
+            fields.Add((label, $"{step.Comment ?? ""}  {actor}  {step.Time:yyyy-MM-dd HH:mm} UTC".Trim()));
+        }
+        if (progress.HistoryIncomplete) fields.Add(("记录说明", "历史审核记录不完整，表中仅列出系统已保存的记录。"));
+        return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", "学籍异动申请表", fields, DateTimeOffset.UtcNow),
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "学籍异动申请表.docx");
+    }
 
     [HttpGet("progress/{type}/{id:guid}")]
     public async Task<ActionResult<ApprovalProgressResponse>> GetProgress(string type, Guid id, CancellationToken ct)

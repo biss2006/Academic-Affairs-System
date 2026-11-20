@@ -6,6 +6,13 @@ namespace Jiaowu.Api.Infrastructure.Approvals;
 
 public static class ApprovalFormWordGenerator
 {
+    private static readonly HashSet<string> CenteredValues = new(StringComparer.Ordinal)
+    {
+        "申请编号", "姓名", "学号", "行政班", "原行政班", "目标行政班", "异动类型", "涉及学期",
+        "课程", "课程编号", "学分", "学时", "授课教师", "教学班编号", "教学班名称", "开课学期",
+        "被替代课程", "替代课程", "请假类型", "审核结果", "审核人", "申请时间", "审核时间",
+        "开始时间（UTC）", "结束时间（UTC）", "申请时间（UTC）", "审核时间（UTC）", "入伍日期", "退役日期"
+    };
     public static byte[] Generate(string institutionName, string title, IReadOnlyList<(string Label, string Value)> fields, DateTimeOffset downloadedAt)
     {
         using var stream = new MemoryStream();
@@ -47,10 +54,10 @@ public static class ApprovalFormWordGenerator
                 if (i + 1 < fields.Count && pairs.Contains((label, fields[i + 1].Label)))
                 {
                     var next = fields[++i];
-                    table.Append(new TableRow(Cell(label, 1500), Cell(value, 3000),
-                        Cell(next.Label, 1500), Cell(next.Value, 3000)));
+                    table.Append(new TableRow(Cell(label, 1500, center: true), Cell(value, 3000, center: ShouldCenter(label, value)),
+                        Cell(next.Label, 1500, center: true), Cell(next.Value, 3000, center: ShouldCenter(next.Label, next.Value))));
                 }
-                else table.Append(new TableRow(Cell(label, 1500), Cell(value, 7500, 3)));
+                else table.Append(new TableRow(Cell(label, 1500, center: true), Cell(value, 7500, 3, ShouldCenter(label, value))));
             }
             body.Append(table);
             body.Append(new SectionProperties(new FooterReference { Type = HeaderFooterValues.Default, Id = main.GetIdOfPart(footer) },
@@ -61,10 +68,14 @@ public static class ApprovalFormWordGenerator
         return stream.ToArray();
     }
 
-    private static TableCell Cell(string value, int width, int span = 1) => new(
+    private static bool ShouldCenter(string label, string value) => CenteredValues.Contains(label)
+        && value.Length <= 30 && !value.Contains('\n') && !value.Contains('\r');
+
+    private static TableCell Cell(string value, int width, int span = 1, bool center = false) => new(
         new TableCellProperties(new TableCellWidth { Width = width.ToString(), Type = TableWidthUnitValues.Dxa },
-            new GridSpan { Val = span }),
-        new Paragraph(TextRun(value, "宋体", "28")));
+            new GridSpan { Val = span }, new TableCellVerticalAlignment { Val = TableVerticalAlignmentValues.Center }),
+        new Paragraph(new ParagraphProperties(new Justification { Val = center ? JustificationValues.Center : JustificationValues.Left }),
+            TextRun(value, "宋体", "28")));
 
     private static Run TextRun(string value, string chineseFont, string size) => new(
         new RunProperties(new RunFonts { Ascii = "Times New Roman", HighAnsi = "Times New Roman",
