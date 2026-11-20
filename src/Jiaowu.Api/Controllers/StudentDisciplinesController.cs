@@ -4,6 +4,7 @@ using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Attachments;
+using Jiaowu.Api.Infrastructure.Excel;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -32,6 +33,34 @@ public sealed class StudentDisciplinesController(AppDbContext db, ICurrentUserDa
 
     private IQueryable<StudentDiscipline> Scoped() => db.StudentDisciplines.Where(x => Students().Any(s => s.Id == x.StudentId));
 
+    private IQueryable<StudentDiscipline> Filter(string? keyword, StudentDisciplineState? state, string? disciplineType, DateOnly? dateFrom, DateOnly? dateTo)
+    {
+        var query = Scoped().AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(keyword)) { var term = keyword.Trim(); query = query.Where(x => x.Student!.Name.Contains(term) || x.Student.StudentNumber.Contains(term)); }
+        if (state.HasValue) query = query.Where(x => x.State == state);
+        if (!string.IsNullOrWhiteSpace(disciplineType)) { var type = disciplineType.Trim(); query = query.Where(x => x.DisciplineType.Contains(type)); }
+        if (dateFrom.HasValue) query = query.Where(x => x.DecisionDate >= dateFrom.Value);
+        if (dateTo.HasValue) query = query.Where(x => x.DecisionDate <= dateTo.Value);
+        return query;
+    }
+
+    [HttpGet("types")]
+    public async Task<IActionResult> Types(CancellationToken token) => Ok(await db.StudentDisciplineTypes.AsNoTracking().OrderBy(x => x.Name).Select(x => new { x.Id, x.Name, x.IsEnabled }).ToListAsync(token));
+
+    [HttpPut("types")]
+    [Authorize(Roles = SystemRoles.StudentAffairsAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.SuperAdmin)]
+    public async Task<IActionResult> SetTypes([FromBody] string[] names, CancellationToken token)
+    {
+        if (names is null || names.Length > 100 || names.Any(x => string.IsNullOrWhiteSpace(x) || x.Trim().Length > 100)) return BadRequest("处分类型须为 1 至 100 字，最多 100 项。");
+        var normalized = names.Select(x => x.Trim()).ToArray();
+        if (normalized.Distinct(StringComparer.OrdinalIgnoreCase).Count() != normalized.Length) return BadRequest("处分类型不能重复。");
+        var existing = await db.StudentDisciplineTypes.ToListAsync(token);
+        foreach (var type in existing) type.IsEnabled = normalized.Contains(type.Name, StringComparer.OrdinalIgnoreCase);
+        foreach (var name in normalized.Where(name => !existing.Any(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)))) db.StudentDisciplineTypes.Add(new StudentDisciplineType { Name = name });
+        await db.SaveChangesAsync(token);
+        return NoContent();
+    }
+
     [HttpGet("students")]
     public async Task<IActionResult> SearchStudents(string? keyword, CancellationToken token)
     {
@@ -45,17 +74,24 @@ public sealed class StudentDisciplinesController(AppDbContext db, ICurrentUserDa
     public async Task<IActionResult> List(string? keyword, StudentDisciplineState? state, string? disciplineType, DateOnly? dateFrom, DateOnly? dateTo, int page = 1, int pageSize = 20, CancellationToken token = default)
     {
         if (page < 1 || pageSize is < 1 or > 100) return BadRequest();
-        var query = Scoped().AsNoTracking();
-        if (!string.IsNullOrWhiteSpace(keyword)) { var term = keyword.Trim(); query = query.Where(x => x.Student!.Name.Contains(term) || x.Student.StudentNumber.Contains(term)); }
-        if (state.HasValue) query = query.Where(x => x.State == state);
-        if (!string.IsNullOrWhiteSpace(disciplineType)) { var type = disciplineType.Trim(); query = query.Where(x => x.DisciplineType.Contains(type)); }
-        if (dateFrom.HasValue) query = query.Where(x => x.DecisionDate >= dateFrom.Value);
-        if (dateTo.HasValue) query = query.Where(x => x.DecisionDate <= dateTo.Value);
+        var query = Filter(keyword, state, disciplineType, dateFrom, dateTo);
         var total = await query.CountAsync(token);
         var items = await query.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize)
             .Select(x => new { x.Id, x.StudentId, x.Student!.StudentNumber, x.Student.Name, ClassName = x.Student.AdministrativeClass!.Name, x.DisciplineType, x.State, x.DecisionDate, x.EffectiveDate, x.CreatedAt }).ToListAsync(token);
         return Ok(new { items, total, page, pageSize });
     }
+
+    [HttpGet("export")]
+    public async Task<IActionResult> Export(string? keyword, StudentDisciplineState? state, string? disciplineType, DateOnly? dateFrom, DateOnly? dateTo, CancellationToken token)
+    {
+        var query = Filter(keyword, state, disciplineType, dateFrom, dateTo);
+        var items = await query.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).Take(10001).Select(x => new { x.Student!.StudentNumber, x.Student.Name, ClassName = x.Student.AdministrativeClass!.Name, x.DisciplineType, x.State, x.DecisionDate, x.EffectiveDate, x.DecisionNumber, x.DecisionAuthority }).ToListAsync(token);
+        if (items.Count > 10000) return BadRequest("结果超过 10000 条，请缩小查询范围。");
+        var rows = items.Select(x => (IReadOnlyList<object?>)new object?[] { x.StudentNumber, x.Name, x.ClassName, x.DisciplineType, StateLabel(x.State), x.DecisionDate.ToString("yyyy-MM-dd"), x.EffectiveDate.ToString("yyyy-MM-dd"), x.DecisionNumber, x.DecisionAuthority });
+        return File(ExcelWorkbookHelper.Create("处分记录", ["学号", "姓名", "班级", "处分类型", "状态", "决定日期", "生效日期", "文号", "决定机构"], rows), ExcelWorkbookHelper.ContentType, "处分记录.xlsx");
+    }
+
+    private static string StateLabel(StudentDisciplineState state) => state switch { StudentDisciplineState.Draft => "草稿", StudentDisciplineState.Submitted => "待院系审核", StudentDisciplineState.CollegeApproved => "待校级审核", StudentDisciplineState.Effective => "已批准", StudentDisciplineState.Rejected => "已驳回", StudentDisciplineState.Withdrawn => "已撤回", StudentDisciplineState.Lifted => "已解除", StudentDisciplineState.Revoked => "已撤销", _ => "未知" };
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Detail(Guid id, CancellationToken token)
@@ -68,6 +104,7 @@ public sealed class StudentDisciplinesController(AppDbContext db, ICurrentUserDa
     public async Task<IActionResult> Create(DisciplineInput input, CancellationToken token)
     {
         if (!await Students().AnyAsync(x => x.Id == input.StudentId && !x.IsArchived, token)) return NotFound();
+        if (!await db.StudentDisciplineTypes.AnyAsync(x => x.IsEnabled && x.Name == input.DisciplineType.Trim(), token)) return BadRequest("请选择已启用的处分类型。");
         if (input.DecisionDate == default || input.EffectiveDate == default || input.EffectiveDate < input.DecisionDate) return BadRequest("请填写有效日期，生效日期不能早于决定日期。");
         var item = new StudentDiscipline { StudentId = input.StudentId, DisciplineType = input.DisciplineType.Trim(), Facts = input.Facts.Trim(), Basis = input.Basis.Trim(), DecisionNumber = input.DecisionNumber.Trim(), DecisionAuthority = input.DecisionAuthority.Trim(), DecisionDate = input.DecisionDate, EffectiveDate = input.EffectiveDate, CreatedByUserId = currentUserDataScope.Current.UserId };
         db.StudentDisciplines.Add(item);
@@ -110,6 +147,7 @@ public sealed class StudentDisciplinesController(AppDbContext db, ICurrentUserDa
         if (item is null) return NotFound();
         if (item.CreatedByUserId != currentUserDataScope.Current.UserId || item.State is not (StudentDisciplineState.Draft or StudentDisciplineState.Rejected or StudentDisciplineState.Withdrawn)) return Conflict("当前状态或权限不允许修改。");
         if (item.StudentId != input.StudentId || input.DecisionDate == default || input.EffectiveDate == default || input.EffectiveDate < input.DecisionDate) return BadRequest("学生不能更改；请填写有效日期，生效日期不能早于决定日期。");
+        if (input.DisciplineType.Trim() != item.DisciplineType && !await db.StudentDisciplineTypes.AnyAsync(x => x.IsEnabled && x.Name == input.DisciplineType.Trim(), token)) return BadRequest("请选择已启用的处分类型。");
         db.StudentDisciplineEvents.Add(new StudentDisciplineEvent { StudentDisciplineId = item.Id, FromState = item.State, ToState = item.State, ActorUserId = currentUserDataScope.Current.UserId, OccurredAt = DateTime.UtcNow, Comment = "修改前记录", SnapshotJson = Snapshot(item) });
         item.DisciplineType = input.DisciplineType.Trim(); item.Facts = input.Facts.Trim(); item.Basis = input.Basis.Trim();
         item.DecisionNumber = input.DecisionNumber.Trim(); item.DecisionAuthority = input.DecisionAuthority.Trim(); item.DecisionDate = input.DecisionDate; item.EffectiveDate = input.EffectiveDate;

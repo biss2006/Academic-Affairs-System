@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261120073531_StudentDisciplineConcurrency";
+    public override string LastMigrationId => "20261120080207_StudentDisciplineTypes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -7308,6 +7308,34 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("StudentDisciplineId", "OccurredAt");
 
                 b.ToTable("StudentDisciplineEvents");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentDisciplineType", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("char(36)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<bool>("IsEnabled")
+                    .HasColumnType("tinyint(1)");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("varchar(100)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Name")
+                    .IsUnique();
+
+                b.ToTable("StudentDisciplineTypes");
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentLeave", b =>

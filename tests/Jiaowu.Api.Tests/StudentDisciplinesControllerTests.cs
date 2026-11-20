@@ -48,6 +48,14 @@ public sealed class StudentDisciplinesControllerTests
         var counselor = Controller(db, SystemRoles.Counselor, DataScope.Class, null);
         Assert.IsType<NotFoundResult>(await counselor.Detail(item.Id, default));
         Assert.IsType<ConflictObjectResult>(await school.Transition(item.Id, new(StudentDisciplineState.CollegeApproved, null), default));
+        var export = Assert.IsType<FileContentResult>(await otherCollege.Export(null, null, null, null, null, default));
+        using var stream = new MemoryStream(export.FileContents);
+        using var workbook = new ClosedXML.Excel.XLWorkbook(stream);
+        Assert.Equal(1, workbook.Worksheet(1).LastRowUsed()!.RowNumber());
+        Assert.IsType<NoContentResult>(await school.SetTypes(["警告", "严重警告"], default));
+        Assert.IsType<NoContentResult>(await school.SetTypes(["严重警告"], default));
+        Assert.False((await db.StudentDisciplineTypes.SingleAsync(x => x.Name == "警告")).IsEnabled);
+        Assert.Equal("警告", item.DisciplineType);
     }
 
     private static StudentDisciplinesController Controller(AppDbContext db, string role, DataScope scope, Guid? college) =>

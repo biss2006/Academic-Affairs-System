@@ -74,6 +74,21 @@ public sealed class AuditMiddlewareTests
     }
 
     [Fact]
+    public async Task Records_successful_sensitive_discipline_reads_without_query_values()
+    {
+        await using var fixture = await AuditFixture.CreateAsync();
+        var middleware = fixture.CreateMiddleware(_ => Task.CompletedTask);
+        var context = CreateContext(Guid.NewGuid(), "operator");
+        context.Request.Method = HttpMethods.Get;
+        context.Request.Path = "/api/student-disciplines/export";
+        context.Request.QueryString = new QueryString("?keyword=private-student-number");
+        await middleware.InvokeAsync(context);
+        var entry = await fixture.ReadSingleAsync();
+        Assert.Equal("/api/student-disciplines/export", entry.Path);
+        Assert.Equal("GET", entry.Method);
+    }
+
+    [Fact]
     public async Task Records_unhandled_exceptions_and_preserves_the_original_exception()
     {
         await using var fixture = await AuditFixture.CreateAsync();

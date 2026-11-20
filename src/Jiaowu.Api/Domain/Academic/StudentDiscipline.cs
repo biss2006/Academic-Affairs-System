@@ -2,6 +2,12 @@ using Jiaowu.Api.Domain.Common;
 
 namespace Jiaowu.Api.Domain.Academic;
 
+public sealed class StudentDisciplineType : EntityBase
+{
+    public required string Name { get; set; }
+    public bool IsEnabled { get; set; } = true;
+}
+
 // A decision keeps its original contents after approval. Subsequent actions
 // are recorded separately so that the original decision remains traceable.
 public sealed class StudentDiscipline : EntityBase

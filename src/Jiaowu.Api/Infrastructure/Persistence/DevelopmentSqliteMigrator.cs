@@ -196,6 +196,12 @@ public sealed class DevelopmentSqliteMigrator(
             "CREATE INDEX IF NOT EXISTS \"IX_StudentDisciplineEvents_StudentDisciplineId_OccurredAt\" ON \"StudentDisciplineEvents\" (\"StudentDisciplineId\", \"OccurredAt\");"
         }, cancellationToken);
 
+        await ApplyMigrationAsync("20261120_student_discipline_types", new[]
+        {
+            "CREATE TABLE IF NOT EXISTS \"StudentDisciplineTypes\" (\"Id\" TEXT NOT NULL PRIMARY KEY, \"Name\" TEXT NOT NULL, \"IsEnabled\" INTEGER NOT NULL, \"CreatedAt\" TEXT NOT NULL, \"UpdatedAt\" TEXT NOT NULL);",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_StudentDisciplineTypes_Name\" ON \"StudentDisciplineTypes\" (\"Name\");"
+        }, cancellationToken);
+
         var disciplineSnapshotExists = await db.Database.SqlQueryRaw<int>(
             "SELECT COUNT(*) AS \"Value\" FROM pragma_table_info('StudentDisciplineEvents') WHERE name = 'SnapshotJson'")
             .SingleAsync(cancellationToken) > 0;

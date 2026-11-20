@@ -37,7 +37,7 @@ public sealed class AuditMiddleware(
                 null => context.Response.StatusCode,
                 _ => StatusCodes.Status500InternalServerError
             };
-            if (ShouldPersist(context.Request.Method, statusCode, requestException))
+            if (context.Request.Path.StartsWithSegments("/api/student-disciplines") || ShouldPersist(context.Request.Method, statusCode, requestException))
             {
                 var entry = new AuditLog
                 {

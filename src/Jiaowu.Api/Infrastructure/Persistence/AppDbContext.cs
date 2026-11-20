@@ -31,6 +31,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Teacher> Teachers => Set<Teacher>();
     public DbSet<Student> Students => Set<Student>();
     public DbSet<StudentDiscipline> StudentDisciplines => Set<StudentDiscipline>();
+    public DbSet<StudentDisciplineType> StudentDisciplineTypes => Set<StudentDisciplineType>();
     public DbSet<StudentDisciplineEvent> StudentDisciplineEvents => Set<StudentDisciplineEvent>();
     public DbSet<CourseCategory> CourseCategories => Set<CourseCategory>();
     public DbSet<Course> Courses => Set<Course>();
@@ -1592,6 +1593,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
         });
 
+        builder.Entity<StudentDisciplineType>(entity =>
+        {
+            entity.Property(x => x.Name).HasMaxLength(100).IsRequired();
+            entity.HasIndex(x => x.Name).IsUnique();
+        });
         builder.Entity<StudentDiscipline>(entity =>
         {
             entity.Property(x => x.State).IsConcurrencyToken();
