@@ -13,7 +13,7 @@ const englishLabels: Record<string, string> = {
   '体育健康': 'Physical education and health', '我的体测': 'My fitness tests', '体测管理': 'Fitness test management', '学生发展': 'Student development', '我的综合测评': 'My comprehensive assessment', '综合测评': 'Comprehensive assessment',
   '学籍与服务': 'Student records and services', '个人信息': 'Profile', '学籍异动': 'Status changes', '异动审核': 'Status change review', '电子成绩单与证明': 'Transcripts and certificates', '官方凭证签发': 'Official document issuance', '审批工作台': 'Approvals', '学业预警': 'Academic warnings',
   '毕业管理': 'Graduation', '学业规划与毕业模拟': 'Academic planning and graduation simulation', '毕业资格': 'Graduation eligibility', '毕业审核': 'Graduation audit', '学位结果': 'Degree result', '学位授予': 'Degree awards', '毕业离校': 'Graduation clearance', '离校办理': 'Clearance processing',
-  '工作台': 'Workspace', '教学管理': 'Teaching', '考试与成绩': 'Exams and grades', '学生事务': 'Student affairs', '系统管理': 'System', '常用': 'Favorites', '常用功能': 'Favorite features',
+  '工作台': 'Workspace', '课程与培养': 'Courses and curriculum', '教学运行': 'Teaching operations', '教学管理': 'Teaching', '考试与成绩': 'Exams and grades', '学生事务': 'Student affairs', '校园服务': 'Campus services', '系统管理': 'System', '常用': 'Favorites', '常用功能': 'Favorite features',
   '系统全域管理': 'System-wide administration', '校级教务管理': 'University academic administration', '学院教务管理': 'College academic administration', '宿舍管理工作台': 'Dormitory administration', '学生工作管理台': 'Student affairs administration', '辅导员班级工作': 'Counselor workspace', '教师教学工作': 'Teacher workspace', '学生学业服务': 'Student workspace', '教务工作台': 'Academic workspace', '教务管理': 'Academic administration',
 }
 

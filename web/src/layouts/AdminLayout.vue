@@ -281,6 +281,23 @@ const availableNavigationGroups = computed<NavigationGroup[]>(() => [
         path: '/class-timetable',
         label: isTimetableManager.value ? '课表查询中心' : '班级课表查询',
       },
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student']),
+        {
+          path: '/course-selections',
+          label: isTeachingAdmin.value ? '选课管理' : '学生选课',
+        },
+      ),
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin']),
+        { path: '/course-enrollments', label: '修读课程管理' },
+      ),
+    ],
+  },
+  {
+    key: 'campus-services',
+    label: '校园服务',
+    items: [
       {
         path: '/classroom-reservations',
         label: hasAnyRole(['CollegeAdmin']) ? '教室借用审核' : '教室借用',
@@ -297,17 +314,6 @@ const availableNavigationGroups = computed<NavigationGroup[]>(() => [
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'MaintenanceAdmin', 'MaintenanceStaff']),
         { path: '/classroom-repairs', label: '教室报修与维修' },
-      ),
-      ...whenVisible(
-        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student']),
-        {
-          path: '/course-selections',
-          label: isTeachingAdmin.value ? '选课管理' : '学生选课',
-        },
-      ),
-      ...whenVisible(
-        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin']),
-        { path: '/course-enrollments', label: '修读课程管理' },
       ),
     ],
   },
@@ -504,9 +510,14 @@ const favoriteItems = computed(() => {
 const navigationCategoryBlueprints = [
   { key: 'workspace', label: '工作台', groupKeys: ['overview', 'statistics'] },
   {
+    key: 'curriculum',
+    label: '课程与培养',
+    groupKeys: ['teaching-construction'],
+  },
+  {
     key: 'teaching',
-    label: '教学管理',
-    groupKeys: ['teaching-construction', 'teaching-operation', 'experiments'],
+    label: '教学运行',
+    groupKeys: ['teaching-operation', 'experiments'],
   },
   {
     key: 'assessment',
@@ -524,6 +535,7 @@ const navigationCategoryBlueprints = [
       'graduation',
     ],
   },
+  { key: 'campus-services', label: '校园服务', groupKeys: ['campus-services'] },
   { key: 'system', label: '系统管理', groupKeys: ['organization'] },
 ] as const
 
