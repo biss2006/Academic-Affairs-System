@@ -7,6 +7,34 @@ namespace Jiaowu.Api.Tests;
 public sealed class MoodleCourseClientTests
 {
     [Fact]
+    public async Task MatchesExistingIdNumberAndResolvesNumberLinksForEnrolment()
+    {
+        var handler = new NumberHandler();
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Moodle:BaseUrl"] = "https://moodle.example.edu/sub", ["Moodle:Token"] = "token", ["Moodle:CategoryId"] = "4", ["Moodle:StudentRoleId"] = "5"
+        }).Build();
+        var client = new MoodleCourseClient(new Factory(new HttpClient(handler)), config);
+        Assert.Equal("https://moodle.example.edu/sub/course/view.php?id=42", await client.CreateOrRecoverAsync(Guid.NewGuid(), "TASK-1", "课程", CancellationToken.None));
+        Assert.DoesNotContain(handler.Requests, x => x.Contains("core_course_create_courses"));
+        await client.SyncStudentsAsync("https://moodle.example.edu/sub/course/view.php?idnumber=TASK-1", ["S01"], CancellationToken.None);
+        Assert.Contains("enrolments%5B0%5D%5Bcourseid%5D=42", handler.Requests.Last());
+        await client.SyncStudentsAsync("https://moodle.example.edu/sub/course/view.php?name=CS101&id=99", ["S01"], CancellationToken.None);
+        Assert.Contains("enrolments%5B0%5D%5Bcourseid%5D=42", handler.Requests.Last());
+    }
+
+    private sealed class NumberHandler : HttpMessageHandler
+    {
+        public List<string> Requests { get; } = [];
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var body = await request.Content!.ReadAsStringAsync(cancellationToken);
+            Requests.Add(body);
+            var data = body.Contains("field=idnumber") ? "{\"courses\":[{\"id\":42,\"idnumber\":\"TASK-1\"}]}" : body.Contains("value=CS101") ? "{\"courses\":[{\"id\":42,\"shortname\":\"CS101\"}]}" : body.Contains("core_user_get_users_by_field") ? "[{\"id\":7,\"username\":\"S01\"}]" : body.Contains("enrol_manual_enrol_users") ? "null" : "{\"courses\":[]}";
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(data) };
+        }
+    }
+    [Fact]
     public async Task StudentImport_ValidatesAllAccountsBeforeEnrollingWithStudentRole()
     {
         var handler = new TeacherHandler();
@@ -30,11 +58,11 @@ public sealed class MoodleCourseClientTests
             ["Moodle:BaseUrl"] = "https://moodle.example.edu/sub", ["Moodle:Token"] = "token", ["Moodle:CategoryId"] = "4"
         }).Build();
         var client = new MoodleCourseClient(new Factory(new HttpClient(handler)), config);
-        Assert.Equal("https://moodle.example.edu/sub/course/view.php?id=42", await client.CopyCourseAsync(Guid.NewGuid(), "课程", 5, CancellationToken.None));
-        Assert.Contains("options%5B0%5D%5Bvalue%5D=0", handler.Requests[2]);
+        Assert.Equal("https://moodle.example.edu/sub/course/view.php?id=42", await client.CopyCourseAsync(Guid.NewGuid(), "TASK-1", "课程", 5, CancellationToken.None));
+        Assert.Contains("options%5B0%5D%5Bvalue%5D=0", handler.Requests[3]);
         handler.HasPartial = true;
-        await Assert.ThrowsAsync<MoodleIntegrationException>(() => client.CopyCourseAsync(Guid.NewGuid(), "课程", 5, CancellationToken.None));
-        Assert.Equal(4, handler.Requests.Count);
+        await Assert.ThrowsAsync<MoodleIntegrationException>(() => client.CopyCourseAsync(Guid.NewGuid(), "TASK-1", "课程", 5, CancellationToken.None));
+        Assert.Equal(6, handler.Requests.Count);
     }
 
     private sealed class CopyHandler : HttpMessageHandler
@@ -45,7 +73,7 @@ public sealed class MoodleCourseClientTests
         {
             var body = await request.Content!.ReadAsStringAsync(cancellationToken);
             Requests.Add(body);
-            var data = body.Contains("duplicate_course") ? "{\"id\":42}" : HasPartial ? "{\"courses\":[{\"id\":42,\"idnumber\":\"\"}]}" : "{\"courses\":[]}";
+            var data = body.Contains("update_courses") ? "null" : body.Contains("duplicate_course") ? "{\"id\":42}" : HasPartial ? "{\"courses\":[{\"id\":42,\"idnumber\":\"\"}]}" : "{\"courses\":[]}";
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(data) };
         }
     }
@@ -85,14 +113,14 @@ public sealed class MoodleCourseClientTests
         var key = "jiaowu-" + taskId.ToString("N");
         var handler = new StubHandler();
         var client = Client(handler);
-        var first = await client.CreateOrRecoverAsync(taskId, "测试课程", CancellationToken.None);
+        var first = await client.CreateOrRecoverAsync(taskId, "TASK-1", "测试课程", CancellationToken.None);
         Assert.Equal("https://moodle.example.edu/sub/course/view.php?id=42", first);
-        Assert.Contains("courses%5B0%5D%5Bvisible%5D=0", handler.Requests[2]);
-        Assert.Contains(key, handler.Requests[2]);
+        Assert.Contains("courses%5B0%5D%5Bvisible%5D=0", handler.Requests[3]);
+        Assert.Contains("courses%5B0%5D%5Bidnumber%5D=TASK-1", handler.Requests[3]);
         handler.ExistingKey = key;
-        var second = await client.CreateOrRecoverAsync(taskId, "测试课程", CancellationToken.None);
+        var second = await client.CreateOrRecoverAsync(taskId, "TASK-1", "测试课程", CancellationToken.None);
         Assert.Equal(first, second);
-        Assert.Equal(5, handler.Requests.Count);
+        Assert.Equal(7, handler.Requests.Count);
     }
 
     [Fact]
@@ -101,16 +129,16 @@ public sealed class MoodleCourseClientTests
         var taskId = Guid.NewGuid();
         var handler = new StubHandler { FailCreateOnce = true, RecoveryKey = "jiaowu-" + taskId.ToString("N") };
         var client = Client(handler);
-        await Assert.ThrowsAsync<MoodleIntegrationException>(() => client.CreateOrRecoverAsync(taskId, "课程", CancellationToken.None));
-        Assert.Equal("https://moodle.example.edu/sub/course/view.php?id=42", await client.CreateOrRecoverAsync(taskId, "课程", CancellationToken.None));
-        Assert.Equal(5, handler.Requests.Count);
+        await Assert.ThrowsAsync<MoodleIntegrationException>(() => client.CreateOrRecoverAsync(taskId, "TASK-1", "课程", CancellationToken.None));
+        Assert.Equal("https://moodle.example.edu/sub/course/view.php?id=42", await client.CreateOrRecoverAsync(taskId, "TASK-1", "课程", CancellationToken.None));
+        Assert.Equal(7, handler.Requests.Count);
     }
 
     [Fact]
     public async Task RejectsExistingCourseWithUnexpectedIdNumber()
     {
         var handler = new StubHandler { ExistingKey = "different" };
-        await Assert.ThrowsAsync<MoodleIntegrationException>(() => Client(handler).CreateOrRecoverAsync(Guid.NewGuid(), "课程", CancellationToken.None));
+        await Assert.ThrowsAsync<MoodleIntegrationException>(() => Client(handler).CreateOrRecoverAsync(Guid.NewGuid(), "TASK-1", "课程", CancellationToken.None));
         Assert.Equal(2, handler.Requests.Count);
     }
 
@@ -144,7 +172,7 @@ public sealed class MoodleCourseClientTests
                 ExistingKey = RecoveryKey;
                 throw new HttpRequestException("response lost");
             }
-            var response = body.Contains("jiaowu-copy-") ? "{\"courses\":[]}" : body.Contains("core_course_create_courses") ? "[{\"id\":42,\"shortname\":\"x\"}]" :
+            var response = body.Contains("jiaowu-copy-") || body.Contains("field=idnumber") ? "{\"courses\":[]}" : body.Contains("core_course_create_courses") ? "[{\"id\":42,\"shortname\":\"x\"}]" :
                 ExistingKey is null ? "{\"courses\":[]}" : $"{{\"courses\":[{{\"id\":42,\"idnumber\":\"{ExistingKey}\"}}]}}";
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(response) };
         }

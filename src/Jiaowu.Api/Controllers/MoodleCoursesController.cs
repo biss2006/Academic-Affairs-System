@@ -76,7 +76,7 @@ public sealed class MoodleCoursesController(AppDbContext db, ICurrentUserDataSco
         if (task.MoodleCourseUrl is not null) return Conflict(new ProblemDetails { Detail = "该教学任务已有 Moodle 课程关联。", Status = 409 });
         try
         {
-            var url = await moodle.CreateOrRecoverAsync(task.Id, task.Name, ct);
+            var url = await moodle.CreateOrRecoverAsync(task.Id, task.TaskNumber, task.Name, ct);
             var updated = await db.TeachingTasks.Where(x => x.Id == id && x.MoodleCourseUrl == null && x.Status == TeachingTaskStatus.Published)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.MoodleCourseUrl, url), ct);
             if (updated == 0) return Conflict(new ProblemDetails { Detail = "教学任务状态或课程关联已更改；请检查 Moodle 课程后重新操作。", Status = 409 });
@@ -100,7 +100,7 @@ public sealed class MoodleCoursesController(AppDbContext db, ICurrentUserDataSco
             return Conflict(new ProblemDetails { Detail = "仅已发布且未关联的教学任务可以复制课程。", Status = 409 });
         try
         {
-            var url = await moodle.CopyCourseAsync(task.Id, task.Name, request.TemplateId, ct);
+            var url = await moodle.CopyCourseAsync(task.Id, task.TaskNumber, task.Name, request.TemplateId, ct);
             var updated = await db.TeachingTasks.Where(x => x.Id == id && x.MoodleCourseUrl == null && x.Status == TeachingTaskStatus.Published)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.MoodleCourseUrl, url), ct);
             if (updated == 0) return Conflict(new ProblemDetails { Detail = "教学任务已更改，请在 Moodle 检查复制结果并手动关联。", Status = 409 });

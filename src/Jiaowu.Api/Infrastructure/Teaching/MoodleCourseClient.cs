@@ -21,9 +21,16 @@ public sealed class MoodleCourseClient(IHttpClientFactory clients, IConfiguratio
             throw new MoodleIntegrationException("请配置 Moodle 对应角色 ID 和服务连接。");
         if (!Uri.TryCreate(courseUrl, UriKind.Absolute, out var courseUri) ||
             !string.Equals(courseUri.GetLeftPart(UriPartial.Path), new Uri(baseUri, "course/view.php").GetLeftPart(UriPartial.Path), StringComparison.OrdinalIgnoreCase) ||
-            !Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(courseUri.Query).TryGetValue("id", out var idText) ||
-            !long.TryParse(idText.ToString(), out var courseId) || courseId <= 0)
+            !string.IsNullOrEmpty(courseUri.UserInfo))
             throw new MoodleIntegrationException("课程链接与配置的 Moodle 站点不匹配，无法同步教师。");
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(courseUri.Query);
+        long courseId;
+        if (query.TryGetValue("name", out var shortname) && !string.IsNullOrWhiteSpace(shortname.ToString()))
+            courseId = await LookupCourseIdAsync(baseUri, token, "shortname", shortname.ToString(), ct) ?? throw new MoodleIntegrationException("未找到 Moodle 课程简称对应的课程。");
+        else if (query.TryGetValue("idnumber", out var number) && !string.IsNullOrWhiteSpace(number.ToString()))
+            courseId = await LookupCourseIdAsync(baseUri, token, "idnumber", number.ToString(), ct) ?? throw new MoodleIntegrationException("未找到 Moodle 课程编号对应的课程。");
+        else if (!query.TryGetValue("id", out var idText) || !long.TryParse(idText.ToString(), out courseId) || courseId <= 0)
+            throw new MoodleIntegrationException("Moodle 课程链接缺少有效的课程标识。");
         if (teacherNumbers.Count == 0) throw new MoodleIntegrationException("教学任务名单为空。");
         var usersQuery = new Dictionary<string, string> { ["field"] = "username" };
         for (var i = 0; i < teacherNumbers.Count; i++) usersQuery[$"values[{i}]"] = teacherNumbers[i];
@@ -62,20 +69,24 @@ public sealed class MoodleCourseClient(IHttpClientFactory clients, IConfiguratio
         return validUri && token.Length > 0 && validCategory;
     }
 
-    public async Task<string> CreateOrRecoverAsync(Guid taskId, string name, CancellationToken ct)
+    public async Task<string> CreateOrRecoverAsync(Guid taskId, string taskNumber, string name, CancellationToken ct)
     {
         if (!TryGetSettings(out var baseUri, out var token, out var categoryId))
             throw new MoodleIntegrationException("Moodle 未配置或配置无效。");
         var key = "jiaowu-" + taskId.ToString("N");
         await EnsureNoCopyAsync(baseUri, token, taskId, ct);
-        var found = await FindAsync(baseUri, token, key, ct);
+        var legacy = await FindAsync(baseUri, token, key, ct, taskNumber);
+        var matching = await LookupCourseIdAsync(baseUri, token, "idnumber", taskNumber, ct);
+        if (legacy is not null && matching is not null && legacy != matching)
+            throw new MoodleIntegrationException("旧课程标识与教学班编号指向不同课程，请检查后手动关联。");
+        var found = legacy ?? matching;
         if (found is null)
         {
             using var created = await CallAsync(baseUri, token, "core_course_create_courses", new()
             {
                 ["courses[0][fullname]"] = name,
                 ["courses[0][shortname]"] = key,
-                ["courses[0][idnumber]"] = key,
+                ["courses[0][idnumber]"] = taskNumber,
                 ["courses[0][categoryid]"] = categoryId.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 ["courses[0][visible]"] = "0"
             }, ct);
@@ -87,13 +98,13 @@ public sealed class MoodleCourseClient(IHttpClientFactory clients, IConfiguratio
         return new Uri(baseUri, "course/view.php?id=" + found.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToString();
     }
 
-    public async Task<string> CopyCourseAsync(Guid taskId, string name, long templateId, CancellationToken ct)
+    public async Task<string> CopyCourseAsync(Guid taskId, string taskNumber, string name, long templateId, CancellationToken ct)
     {
         if (!TryGetSettings(out var baseUri, out var token, out var categoryId)) throw new MoodleIntegrationException("Moodle 未配置或配置无效。");
         if (templateId <= 0) throw new MoodleIntegrationException("请输入有效的模板课程 ID。");
         var key = "jiaowu-" + taskId.ToString("N");
         await EnsureNoCopyAsync(baseUri, token, taskId, ct);
-        if (await FindAsync(baseUri, token, key, ct) is not null)
+        if (await FindAsync(baseUri, token, key, ct, taskNumber) is not null || await LookupCourseIdAsync(baseUri, token, "idnumber", taskNumber, ct) is not null)
             throw new MoodleIntegrationException("Moodle 中已存在相同标识的课程，请检查后手动关联。");
         key = "jiaowu-copy-" + taskId.ToString("N");
         using var copied = await CallAsync(baseUri, token, "core_course_duplicate_course", new()
@@ -105,6 +116,10 @@ public sealed class MoodleCourseClient(IHttpClientFactory clients, IConfiguratio
         }, ct);
         if (copied.RootElement.ValueKind != JsonValueKind.Object || !copied.RootElement.TryGetProperty("id", out var id) || !id.TryGetInt64(out var courseId) || courseId <= 0)
             throw new MoodleIntegrationException("复制结果不确定，请在 Moodle 核对课程后手动关联。");
+        using var updated = await CallAsync(baseUri, token, "core_course_update_courses", new()
+        {
+            ["courses[0][id]"] = courseId.ToString(), ["courses[0][idnumber]"] = taskNumber
+        }, ct);
         return new Uri(baseUri, "course/view.php?id=" + courseId.ToString()).ToString();
     }
 
@@ -119,7 +134,7 @@ public sealed class MoodleCourseClient(IHttpClientFactory clients, IConfiguratio
         if (courses.GetArrayLength() > 0) throw new MoodleIntegrationException("Moodle 中已存在复制课程或未完成的复制，请检查后手动关联或处理。");
     }
 
-    private async Task<long?> FindAsync(Uri baseUri, string token, string key, CancellationToken ct)
+    private async Task<long?> FindAsync(Uri baseUri, string token, string key, CancellationToken ct, string taskNumber)
     {
         using var result = await CallAsync(baseUri, token, "core_course_get_courses_by_field", new()
         {
@@ -131,9 +146,22 @@ public sealed class MoodleCourseClient(IHttpClientFactory clients, IConfiguratio
         if (courses.GetArrayLength() == 0) return null;
         if (courses.GetArrayLength() != 1 || courses[0].ValueKind != JsonValueKind.Object ||
             !courses[0].TryGetProperty("idnumber", out var idnumber) || idnumber.ValueKind != JsonValueKind.String ||
-            idnumber.GetString() != key || !courses[0].TryGetProperty("id", out var id) || !id.TryGetInt64(out var value) || value <= 0)
+            (idnumber.GetString() != key && idnumber.GetString() != taskNumber) || !courses[0].TryGetProperty("id", out var id) || !id.TryGetInt64(out var value) || value <= 0)
             throw new MoodleIntegrationException("Moodle 中存在标识冲突，请管理员检查后再试。");
         return value;
+    }
+
+    private async Task<long?> LookupCourseIdAsync(Uri baseUri, string token, string field, string value, CancellationToken ct)
+    {
+        using var result = await CallAsync(baseUri, token, "core_course_get_courses_by_field", new() { ["field"] = field, ["value"] = value }, ct);
+        if (result.RootElement.ValueKind != JsonValueKind.Object || !result.RootElement.TryGetProperty("courses", out var courses) || courses.ValueKind != JsonValueKind.Array)
+            throw new MoodleIntegrationException("Moodle 返回的查询结果无效。");
+        if (courses.GetArrayLength() == 0) return null;
+        if (courses.GetArrayLength() != 1 || courses[0].ValueKind != JsonValueKind.Object ||
+            !courses[0].TryGetProperty(field, out var actual) || actual.ValueKind != JsonValueKind.String || actual.GetString() != value ||
+            !courses[0].TryGetProperty("id", out var id) || !id.TryGetInt64(out var courseId) || courseId <= 0)
+            throw new MoodleIntegrationException("Moodle 课程编号不唯一或返回的标识不匹配，请管理员检查。");
+        return courseId;
     }
 
     private async Task<JsonDocument> CallAsync(Uri baseUri, string token, string function, Dictionary<string, string> parameters, CancellationToken ct)

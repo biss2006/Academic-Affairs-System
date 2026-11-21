@@ -287,13 +287,13 @@ Kubernetes 或密钥管理系统仍可覆盖文件中的值。
 
 手动关联只保存链接，不检查课程是否存在，也不创建 Moodle 账号、同步名单或自动登录。教师须在 Moodle 中已有对应课程的访问权限；如需单点登录，需要分别配置两边的身份认证。部署升级时需应用数据库迁移。
 
-管理员还可为已发布且尚未关联的教学任务创建 Moodle 空课程。服务端配置 `Moodle__BaseUrl`（HTTPS Moodle 根地址，可含子路径）、`Moodle__CategoryId`（目标分类数字 ID）和 `Moodle__Token`（Moodle Web 服务令牌）后显示创建按钮。请通过环境变量或密钥管理器提供令牌，不要提交到仓库。Moodle 需要启用 REST Web 服务并为服务账户提供 `core_course_get_courses_by_field`、`core_course_create_courses` 及相应分类创建、隐藏课程查看权限。系统使用教学任务 ID 生成课程短名称和 ID 号码，以便请求超时后重试恢复；创建的课程默认隐藏，需要 Moodle 管理员配置教师、内容和可见性。此步骤尚不自动同步用户和名单；教师可以在 Moodle 中从旧课程导入资源。
+管理员可对已发布且尚未关联的教学任务批量匹配或创建 Moodle 课程：系统优先检查旧版本创建的课程，再按教学任务编号匹配 Moodle 课程 ID 号码（idnumber）；未找到时创建隐藏空课程，idnumber 设置为教学任务编号。服务端配置 `Moodle__BaseUrl`（HTTPS Moodle 根地址，可含子路径）、`Moodle__CategoryId`（目标分类数字 ID）和 `Moodle__Token`（Moodle Web 服务令牌）后显示按钮。请通过环境变量或密钥管理器提供令牌，不要提交到仓库。Moodle 需要启用 REST Web 服务并为服务账户提供 `core_course_get_courses_by_field`、`core_course_create_courses` 及相应分类创建、隐藏课程查看权限。旧版自动创建课程继续使用原有标识和链接；手动关联仍支持多个教学班共用课程。师生名单需另行导入。
 
 配置 `Moodle__TeacherRoleId` 并为服务账户提供 `core_user_get_users_by_field`、`enrol_manual_enrol_users` 和相应用户查询、手动选课及角色分配权限后，管理员可在已关联的教学任务中同步授课教师。教务工号须与 Moodle 用户名一致；系统先检查所有教师账号，再加入课程，不会自动创建账号或移除 Moodle 中已有的教师。课程需启用 Moodle 手动选课方式。
 
 配置 `Moodle__StudentRoleId` 后，有管理权限的管理员或该教学班的任课教师可将当前教学班名单导入 Moodle，学号须与 Moodle 用户名一致。名单包括行政班关联和正式选课学生，排除学籍异动限制；导入是增量操作，不会自动移除退课学生或创建账号。导入前应确认选课名单，名单变化后可重复导入；需要撤销访问时须在 Moodle 中处理。
 
-管理员也可输入 Moodle 历史课程的数字 ID 来复制课程；需要启用 `core_course_duplicate_course` 并授予来源课程备份和目标分类恢复权限。复制不包含旧用户及其数据。复制超时或失败时，Moodle 可能留下未完成课程；须先在 Moodle 检查结果并处理，再手动关联，不应直接认定复制成功。
+管理员也可输入 Moodle 历史课程的数字 ID 来复制课程；需要启用 `core_course_duplicate_course`、`core_course_update_courses` 并授予来源课程备份和目标分类恢复、课程更新权限。复制成功后写入教学任务编号作为课程 ID 号码，不包含旧用户及其数据。复制或更新编号超时、失败时，Moodle 可能留下未完成课程；须先在 Moodle 检查结果并处理，再手动关联，不应直接认定复制成功。
 
 ### Keycloak 单点登录（可选）
 
