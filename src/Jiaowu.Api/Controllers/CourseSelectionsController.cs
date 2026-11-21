@@ -1798,6 +1798,22 @@ public sealed class CourseSelectionsController(
         return Ok(offerings);
     }
 
+    [HttpGet("my-moodle-courses")]
+    [Authorize(Roles = SystemRoles.Student)]
+    public async Task<ActionResult> GetMyMoodleCourses(Guid academicTermId, CancellationToken cancellationToken)
+    {
+        var student = await CurrentStudentAsync(cancellationToken);
+        if (student is null) return ProfileNotFound();
+        var taskIds = TeachingTaskRosterQuery.TaskIdsForStudent(db, student.Id);
+        var courses = await db.TeachingTasks.AsNoTracking()
+            .Where(x => x.AcademicTermId == academicTermId && x.Status == TeachingTaskStatus.Published &&
+                x.MoodleCourseUrl != null && taskIds.Contains(x.Id))
+            .OrderBy(x => x.Course!.Code).ThenBy(x => x.TaskNumber)
+            .Select(x => new { x.Id, x.TaskNumber, TaskName = x.Name, CourseName = x.Course!.Name, x.MoodleCourseUrl })
+            .ToListAsync(cancellationToken);
+        return Ok(courses);
+    }
+
     [HttpGet("my-teaching-tasks")]
     [Authorize(Roles = SystemRoles.Teacher)]
     public async Task<ActionResult> GetMyTeachingTasks(

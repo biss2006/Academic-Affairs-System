@@ -78,6 +78,25 @@ const campusId = ref("");
 const buildingId = ref("");
 const classroomId = ref("");
 const timetable = ref<any | null>(null);
+const moodleCourses = ref<Array<{ id: string; taskNumber: string; taskName: string; courseName: string; moodleCourseUrl: string }>>([]);
+const moodleCoursesLoading = ref(false);
+let moodleRequest = 0;
+const isStudentMine = computed(() => isMine.value && (auth.user?.roles.includes("Student") ?? false));
+
+watch([termId, isStudentMine], async ([term, enabled]) => {
+  const request = ++moodleRequest;
+  moodleCourses.value = [];
+  if (!term || !enabled) { moodleCoursesLoading.value = false; return; }
+  moodleCoursesLoading.value = true;
+  try {
+    const result = await http.get('/course-selections/my-moodle-courses', { params: { academicTermId: term } });
+    if (request === moodleRequest) moodleCourses.value = result.data;
+  } catch (error) {
+    if (request === moodleRequest) ElMessage.error(apiErrorMessage(error));
+  } finally {
+    if (request === moodleRequest) moodleCoursesLoading.value = false;
+  }
+}, { immediate: true });
 const viewMode = ref<"overview" | "week" | "day">("week");
 const selectedWeek = ref(1);
 const selectedDay = ref(1);
@@ -983,6 +1002,14 @@ onMounted(async () => {
 
 <template>
   <main :class="['timetable-page', { 'public-timetable': isPublic }]">
+    <section v-if="isStudentMine && (moodleCourses.length || moodleCoursesLoading)" class="moodle-courses" v-loading="moodleCoursesLoading">
+      <h3>{{ t('moodle.myCourses') }}</h3>
+      <div class="moodle-course-list">
+        <a v-for="course in moodleCourses" :key="course.id" :href="course.moodleCourseUrl" target="_blank" rel="noopener noreferrer">
+          <strong>{{ course.courseName }}</strong><span>{{ course.taskName }} · {{ course.taskNumber }}</span><span>{{ t('moodle.open') }} ↗</span>
+        </a>
+      </div>
+    </section>
     <header v-if="isPublic" class="public-header">
       <router-link class="public-brand" to="/timetable">{{
         t("timetableTemplate.nameTimetableSearch", { name: branding.shortName })
@@ -1998,6 +2025,12 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.moodle-courses { padding: 16px 20px; border: 1px solid var(--line); background: var(--surface); }
+.moodle-courses h3 { margin: 0 0 12px; font-size: 16px; }
+.moodle-course-list { display: flex; flex-wrap: wrap; gap: 10px; }
+.moodle-course-list a { display: grid; gap: 4px; min-width: 190px; padding: 10px 14px; border: 1px solid var(--line); color: var(--indigo); text-decoration: none; }
+.moodle-course-list a:hover { background: var(--surface-muted); }
+.moodle-course-list a span { color: var(--muted); font-size: 12px; }
 .timetable-page {
   min-width: 0;
   width: 100%;

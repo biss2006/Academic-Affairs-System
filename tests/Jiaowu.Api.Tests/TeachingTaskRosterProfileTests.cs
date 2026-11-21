@@ -76,11 +76,20 @@ public sealed class TeachingTaskRosterProfileTests
             TaskNumber = "2026-CS101-01", Name = "程序设计教学班",
             AcademicTermId = term.Id, CourseId = course.Id, Capacity = 40,
             Status = TeachingTaskStatus.Published,
+            MoodleCourseUrl = "https://moodle.example.edu/course/view.php?id=42",
             Teachers = [new TeachingTaskTeacher { TeacherId = teacher.Id }],
             Classes = [new TeachingTaskClass { AdministrativeClassId = administrativeClass.Id }]
         };
         db.Add(task);
+        db.Add(new TeachingTask { TaskNumber = "OTHER", Name = "其他教学班", AcademicTermId = term.Id, CourseId = course.Id, Capacity = 40, Status = TeachingTaskStatus.Published, MoodleCourseUrl = "https://moodle.example.edu/course/view.php?id=99" });
+        db.Add(new TeachingTask { TaskNumber = "DRAFT", Name = "草稿教学班", AcademicTermId = term.Id, CourseId = course.Id, Capacity = 40, Status = TeachingTaskStatus.Draft, MoodleCourseUrl = "https://moodle.example.edu/course/view.php?id=100", Classes = [new TeachingTaskClass { AdministrativeClassId = administrativeClass.Id }] });
         await db.SaveChangesAsync();
+
+        var studentController = new CourseSelectionsController(db, new StudentDataScope(studentUser.Id));
+        var coursesResult = Assert.IsType<OkObjectResult>(await studentController.GetMyMoodleCourses(term.Id, CancellationToken.None));
+        var courses = Assert.IsAssignableFrom<System.Collections.IEnumerable>(coursesResult.Value);
+        var ownCourse = Assert.Single(courses.Cast<object>());
+        Assert.Equal("https://moodle.example.edu/course/view.php?id=42", Property(ownCourse, "MoodleCourseUrl"));
 
         var controller = new CourseSelectionsController(
             db,
@@ -119,5 +128,10 @@ public sealed class TeachingTaskRosterProfileTests
         public CurrentUserScope Current { get; } = new(
             userId, "任课教师", null, DataScope.Self,
             new HashSet<string>([SystemRoles.Teacher]));
+    }
+
+    private sealed class StudentDataScope(Guid userId) : ICurrentUserDataScope
+    {
+        public CurrentUserScope Current { get; } = new(userId, "学生", null, DataScope.Self, new HashSet<string> { SystemRoles.Student });
     }
 }

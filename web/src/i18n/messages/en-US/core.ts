@@ -1,5 +1,6 @@
 export default {
   moodle: {
+    myCourses: "My Moodle courses",
     manage: "Link Moodle", hint: "Paste the HTTPS address of an existing Moodle course. Clear it to unlink. Teachers need access to the course in Moodle.",
     placeholder: "https://moodle.example.edu/course/view.php?id=123", save: "Save", cancel: "Cancel", saved: "Moodle course link saved", open: "Open Moodle course", linked: "Moodle linked",
     create: "Create empty course", createConfirm: "Create a hidden, empty Moodle course for this teaching task? Teachers and students will not be enrolled automatically.", created: "Moodle course created and linked",

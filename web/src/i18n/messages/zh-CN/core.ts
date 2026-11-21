@@ -1,5 +1,6 @@
 export default {
   moodle: {
+    myCourses: "我的 Moodle 课程",
     manage: "关联 Moodle", hint: "粘贴已有 Moodle 课程的 HTTPS 地址；留空可解除关联。教师需要具备 Moodle 课程访问权限。",
     placeholder: "https://moodle.example.edu/course/view.php?id=123", save: "保存", cancel: "取消", saved: "Moodle 课程关联已保存", open: "进入 Moodle 课程", linked: "已关联 Moodle",
     create: "创建空课程", createConfirm: "将在 Moodle 创建隐藏的空课程并关联当前教学任务。教师和学生尚不会自动加入，确认继续？", created: "Moodle 课程已创建并关联",
