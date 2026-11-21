@@ -46,10 +46,9 @@ public sealed class MoodleCoursesController(AppDbContext db, ICurrentUserDataSco
     public async Task<ActionResult> SyncTeachers(Guid id, CancellationToken ct)
     {
         var query = db.TeachingTasks.AsNoTracking().Include(x => x.Course).Include(x => x.Teachers).ThenInclude(x => x.Teacher).AsQueryable();
-        if (scope.Current.RestrictedCollegeId is Guid collegeId) query = query.Where(x => x.Course!.CollegeId == collegeId);
         var task = await query.SingleOrDefaultAsync(x => x.Id == id, ct);
         if (task is null) return NotFound();
-        if (!TeachingTaskMaintenancePolicy.CanManage(scope.Current, task.Course!.CollegeId, task.Course.Nature)) return Forbid();
+        if (!CanManageOrTeach(task)) return Forbid();
         if (task.Status != TeachingTaskStatus.Published || task.MoodleCourseUrl is null)
             return Conflict(new ProblemDetails { Detail = "请先发布教学任务并关联 Moodle 课程。", Status = 409 });
         try
@@ -66,12 +65,10 @@ public sealed class MoodleCoursesController(AppDbContext db, ICurrentUserDataSco
     [HttpPost("teaching-tasks/{id:guid}")]
     public async Task<ActionResult> Create(Guid id, CancellationToken ct)
     {
-        var query = db.TeachingTasks.AsNoTracking().Include(x => x.Course).AsQueryable();
-        if (scope.Current.RestrictedCollegeId is Guid collegeId)
-            query = query.Where(x => x.Course!.CollegeId == collegeId);
+        var query = db.TeachingTasks.AsNoTracking().Include(x => x.Course).Include(x => x.Teachers).ThenInclude(x => x.Teacher).AsQueryable();
         var task = await query.SingleOrDefaultAsync(x => x.Id == id, ct);
         if (task is null) return NotFound();
-        if (!TeachingTaskMaintenancePolicy.CanManage(scope.Current, task.Course!.CollegeId, task.Course.Nature)) return Forbid();
+        if (!CanManageOrTeach(task)) return Forbid();
         if (task.Status != TeachingTaskStatus.Published) return Conflict(new ProblemDetails { Detail = "仅已发布的教学任务可以创建 Moodle 课程。", Status = 409 });
         if (task.MoodleCourseUrl is not null) return Conflict(new ProblemDetails { Detail = "该教学任务已有 Moodle 课程关联。", Status = 409 });
         try
@@ -91,11 +88,16 @@ public sealed class MoodleCoursesController(AppDbContext db, ICurrentUserDataSco
     [HttpPost("teaching-tasks/{id:guid}/copy")]
     public async Task<ActionResult> Copy(Guid id, MoodleCopyRequest request, CancellationToken ct)
     {
-        var query = db.TeachingTasks.AsNoTracking().Include(x => x.Course).AsQueryable();
-        if (scope.Current.RestrictedCollegeId is Guid collegeId) query = query.Where(x => x.Course!.CollegeId == collegeId);
+        var query = db.TeachingTasks.AsNoTracking().Include(x => x.Course).Include(x => x.Teachers).ThenInclude(x => x.Teacher).AsQueryable();
         var task = await query.SingleOrDefaultAsync(x => x.Id == id, ct);
         if (task is null) return NotFound();
-        if (!TeachingTaskMaintenancePolicy.CanManage(scope.Current, task.Course!.CollegeId, task.Course.Nature)) return Forbid();
+        if (!CanManageOrTeach(task)) return Forbid();
+        if (!TeachingTaskMaintenancePolicy.CanManage(scope.Current, task.Course!.CollegeId, task.Course.Nature))
+        {
+            var links = await db.TeachingTasks.AsNoTracking().Where(x => x.MoodleCourseUrl != null && x.Teachers.Any(t => t.Teacher!.UserId == scope.Current.UserId))
+                .Select(x => x.MoodleCourseUrl!).ToListAsync(ct);
+            if (!links.Any(url => moodle.IsCourseIdLink(url, request.TemplateId))) return Forbid();
+        }
         if (task.Status != TeachingTaskStatus.Published || task.MoodleCourseUrl is not null)
             return Conflict(new ProblemDetails { Detail = "仅已发布且未关联的教学任务可以复制课程。", Status = 409 });
         try
@@ -111,6 +113,9 @@ public sealed class MoodleCoursesController(AppDbContext db, ICurrentUserDataSco
             return StatusCode(502, new ProblemDetails { Title = "Moodle 课程复制失败", Detail = ex.Message + " 如已开始复制，请在 Moodle 检查是否产生未完成的课程。", Status = 502 });
         }
     }
+    private bool CanManageOrTeach(TeachingTask task) =>
+        TeachingTaskMaintenancePolicy.CanManage(scope.Current, task.Course!.CollegeId, task.Course.Nature) ||
+        scope.Current.IsInRole(SystemRoles.Teacher) && task.Teachers.Any(t => t.Teacher!.UserId == scope.Current.UserId);
 }
 
 public sealed record MoodleCopyRequest(long TemplateId);

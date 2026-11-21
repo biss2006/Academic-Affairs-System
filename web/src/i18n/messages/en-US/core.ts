@@ -9,6 +9,7 @@ export default {
     students: "Import Moodle students", studentsConfirm: "Enrol the current class roster by matching student numbers to Moodle usernames. Existing students will not be removed. Continue?", studentsDone: "Processed {count} students",
     studentsBatch: "Import Moodle students in bulk", studentsBatchConfirm: "Import current student rosters for {count} linked classes? Existing students will not be removed.", studentsBatchDone: "Processed {count} classes.",
     copy: "Copy existing course", copyHint: "Enter the numeric ID of the Moodle course to copy. Users and their records are excluded. If the copy times out, check Moodle before retrying.", invalidTemplate: "Enter a positive numeric course ID", copied: "Moodle course copied and linked",
+    teacherCopyHint: "Enter the numeric Moodle course ID of a previously assigned class linked in this system. Users and their records are excluded; check Moodle if copying times out.",
   },
   selectionTemplate: {
     courseSelection: "Course selection",

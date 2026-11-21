@@ -9,6 +9,7 @@ export default {
     students: "导入 Moodle 学生", studentsConfirm: "按当前教学班名单和学号匹配 Moodle 用户名并加入课程；已有学生不会被移除。确认继续？", studentsDone: "已处理 {count} 名学生",
     studentsBatch: "批量导入 Moodle 学生", studentsBatchConfirm: "为选中的 {count} 个已关联教学班导入当前学生名单；不会移除已有学生。确认继续？", studentsBatchDone: "已处理 {count} 个教学班。",
     copy: "复制历史课程", copyHint: "请输入 Moodle 历史课程的数字 ID。复制不包含旧用户及其记录；如复制超时，请先在 Moodle 检查结果。", invalidTemplate: "请输入正整数课程 ID", copied: "Moodle 历史课程已复制并关联",
+    teacherCopyHint: "请输入本人曾任教且已在教务系统关联的 Moodle 课程数字 ID。复制不包含旧用户及其记录；如复制超时，请先在 Moodle 检查结果。",
   },
   selectionTemplate: {
     courseSelection: "学生选课",

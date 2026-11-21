@@ -15,14 +15,58 @@ const roster = ref<any>(null)
 const termId = ref<string>()
 const { locale, t } = useI18n()
 const moodleStudentSync = ref(false)
+const moodleAvailable = ref(false)
+const moodleTeacherSync = ref(false)
 const syncingMoodle = ref(false)
+
+async function createMoodleCourse() {
+  if (!selectedTask.value) return
+  const taskId = selectedTask.value.id
+  try {
+    await ElMessageBox.confirm(t('moodle.createConfirm'), t('moodle.create'), { type: 'warning' })
+    syncingMoodle.value = true
+    await http.post(`/moodle-courses/teaching-tasks/${taskId}`)
+    ElMessage.success(t('moodle.created'))
+    await loadTasks()
+  } catch (error) {
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
+  } finally { syncingMoodle.value = false }
+}
+
+async function syncMoodleTeachers() {
+  if (!selectedTask.value) return
+  const taskId = selectedTask.value.id
+  try {
+    await ElMessageBox.confirm(t('moodle.syncConfirm'), t('moodle.syncTeachers'), { type: 'warning' })
+    syncingMoodle.value = true
+    await http.post(`/moodle-courses/teaching-tasks/${taskId}/teachers`)
+    ElMessage.success(t('moodle.syncSuccess'))
+  } catch (error) {
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
+  } finally { syncingMoodle.value = false }
+}
+
+async function copyMoodleCourse() {
+  if (!selectedTask.value) return
+  const taskId = selectedTask.value.id
+  try {
+    const answer = await ElMessageBox.prompt(t('moodle.teacherCopyHint'), t('moodle.copy'), { inputPattern: /^[1-9]\d*$/, inputErrorMessage: t('moodle.invalidTemplate') })
+    syncingMoodle.value = true
+    await http.post(`/moodle-courses/teaching-tasks/${taskId}/copy`, { templateId: Number(answer.value) })
+    ElMessage.success(t('moodle.copied'))
+    await loadTasks()
+  } catch (error) {
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
+  } finally { syncingMoodle.value = false }
+}
 
 async function syncMoodleStudents() {
   if (!selectedTask.value) return
+  const taskId = selectedTask.value.id
   try {
     await ElMessageBox.confirm(t('moodle.studentsConfirm'), t('moodle.students'), { type: 'warning' })
     syncingMoodle.value = true
-    const result = await http.post(`/moodle-courses/teaching-tasks/${selectedTask.value.id}/students`)
+    const result = await http.post(`/moodle-courses/teaching-tasks/${taskId}/students`)
     ElMessage.success(t('moodle.studentsDone', { count: result.data.count }))
   } catch (error) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
@@ -80,7 +124,12 @@ async function exportRoster() {
 }
 
 onMounted(async () => {
-  try { moodleStudentSync.value = (await http.get('/moodle-courses/availability')).data.studentSync } catch { moodleStudentSync.value = false }
+  try {
+    const settings = (await http.get('/moodle-courses/availability')).data
+    moodleAvailable.value = settings.available
+    moodleTeacherSync.value = settings.teacherSync
+    moodleStudentSync.value = settings.studentSync
+  } catch { moodleStudentSync.value = false }
   terms.value = (await http.get('/base-data/terms')).data
   termId.value = defaultAcademicTermId(terms.value)
   await loadTasks()
@@ -124,8 +173,13 @@ onMounted(async () => {
 
       <main class="roster-detail" v-loading="detailLoading">
         <el-empty v-if="!selectedTask" :description="t('teacherRoster.selectTask')" />
+        <div v-if="selectedTask?.status === 'Published' && moodleAvailable && !selectedTask?.moodleCourseUrl" class="moodle-course-link">
+          <el-button type="primary" :loading="syncingMoodle" @click="createMoodleCourse">{{ t('moodle.create') }}</el-button>
+          <el-button :loading="syncingMoodle" @click="copyMoodleCourse">{{ t('moodle.copy') }}</el-button>
+        </div>
         <div v-if="selectedTask?.moodleCourseUrl" class="moodle-course-link">
           <a :href="selectedTask.moodleCourseUrl" target="_blank" rel="noopener noreferrer">{{ t('moodle.open') }} ↗</a>
+          <el-button v-if="moodleTeacherSync && selectedTask.status === 'Published'" link type="primary" :loading="syncingMoodle" @click="syncMoodleTeachers">{{ t('moodle.syncTeachers') }}</el-button>
           <el-button v-if="moodleStudentSync" link type="primary" :loading="syncingMoodle" @click="syncMoodleStudents">{{ t('moodle.students') }}</el-button>
         </div>
         <template v-if="selectedTask && roster">

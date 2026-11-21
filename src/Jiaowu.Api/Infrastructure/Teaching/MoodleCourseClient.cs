@@ -8,6 +8,15 @@ public sealed class MoodleCourseClient(IHttpClientFactory clients, IConfiguratio
     public bool CanSyncTeachers => IsConfigured && int.TryParse(configuration["Moodle:TeacherRoleId"], out var role) && role > 0;
     public bool CanSyncStudents => IsConfigured && int.TryParse(configuration["Moodle:StudentRoleId"], out var role) && role > 0;
 
+    public bool IsCourseIdLink(string url, long courseId)
+    {
+        if (courseId <= 0 || !TryGetSettings(out var baseUri, out _, out _) || !Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            !string.Equals(uri.GetLeftPart(UriPartial.Path), new Uri(baseUri, "course/view.php").GetLeftPart(UriPartial.Path), StringComparison.OrdinalIgnoreCase) ||
+            !string.IsNullOrEmpty(uri.UserInfo)) return false;
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query);
+        return !query.ContainsKey("name") && !query.ContainsKey("idnumber") && query.TryGetValue("id", out var id) && long.TryParse(id.ToString(), out var parsed) && parsed == courseId;
+    }
+
     public Task SyncTeachersAsync(string courseUrl, IReadOnlyList<string> teacherNumbers, CancellationToken ct) =>
         EnrolUsersAsync(courseUrl, teacherNumbers, "TeacherRoleId", ct);
 
