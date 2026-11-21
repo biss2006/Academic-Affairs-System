@@ -27,6 +27,7 @@ using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Plugins;
 using Jiaowu.Api.Infrastructure.Scheduling;
 using Jiaowu.Api.Infrastructure.Timetables;
+using Jiaowu.Api.Infrastructure.Teaching;
 using Jiaowu.Plugin.Abstractions;
 using CaptchaKit.AspNetCore;
 using Fido2NetLib;
@@ -363,6 +364,9 @@ builder.Services.AddSingleton(rabbitMqOptions);
 builder.Services.AddSingleton<DatabaseCommandTelemetryInterceptor>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddHttpClient("LicenseIssuance", client => client.Timeout = TimeSpan.FromSeconds(20));
+builder.Services.AddHttpClient("Moodle", client => client.Timeout = TimeSpan.FromSeconds(45))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddScoped<MoodleCourseClient>();
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<PerformanceReportService>((services, client) =>
 {

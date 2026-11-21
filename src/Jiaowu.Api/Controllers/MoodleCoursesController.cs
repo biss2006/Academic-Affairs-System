@@ -1,0 +1,44 @@
+using Jiaowu.Api.Domain.Academic;
+using Jiaowu.Api.Domain.Identity;
+using Jiaowu.Api.Infrastructure.Auth;
+using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Teaching;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace Jiaowu.Api.Controllers;
+
+[ApiController]
+[Authorize(Roles = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.CollegeAdmin)]
+[Route("api/moodle-courses")]
+public sealed class MoodleCoursesController(AppDbContext db, ICurrentUserDataScope scope, MoodleCourseClient moodle) : ControllerBase
+{
+    [HttpGet("availability")]
+    public ActionResult Availability() => Ok(new { available = moodle.IsConfigured });
+
+    [HttpPost("teaching-tasks/{id:guid}")]
+    public async Task<ActionResult> Create(Guid id, CancellationToken ct)
+    {
+        var query = db.TeachingTasks.AsNoTracking().Include(x => x.Course).AsQueryable();
+        if (scope.Current.RestrictedCollegeId is Guid collegeId)
+            query = query.Where(x => x.Course!.CollegeId == collegeId);
+        var task = await query.SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (task is null) return NotFound();
+        if (!TeachingTaskMaintenancePolicy.CanManage(scope.Current, task.Course!.CollegeId, task.Course.Nature)) return Forbid();
+        if (task.Status != TeachingTaskStatus.Published) return Conflict(new ProblemDetails { Detail = "仅已发布的教学任务可以创建 Moodle 课程。", Status = 409 });
+        if (task.MoodleCourseUrl is not null) return Conflict(new ProblemDetails { Detail = "该教学任务已有 Moodle 课程关联。", Status = 409 });
+        try
+        {
+            var url = await moodle.CreateOrRecoverAsync(task.Id, task.Name, ct);
+            var updated = await db.TeachingTasks.Where(x => x.Id == id && x.MoodleCourseUrl == null && x.Status == TeachingTaskStatus.Published)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.MoodleCourseUrl, url), ct);
+            if (updated == 0) return Conflict(new ProblemDetails { Detail = "教学任务状态或课程关联已更改；请检查 Moodle 课程后重新操作。", Status = 409 });
+            return Ok(new { url });
+        }
+        catch (MoodleIntegrationException ex)
+        {
+            return StatusCode(StatusCodes.Status502BadGateway, new ProblemDetails { Title = "Moodle 课程创建失败", Detail = ex.Message, Status = StatusCodes.Status502BadGateway });
+        }
+    }
+}
