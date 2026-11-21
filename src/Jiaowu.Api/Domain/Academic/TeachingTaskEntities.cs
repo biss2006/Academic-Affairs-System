@@ -19,6 +19,7 @@ public sealed class TeachingTask : EntityBase
     public TeachingTaskStatus Status { get; set; } = TeachingTaskStatus.Draft;
     public string? GenerationBatchCode { get; set; }
     public string? Notes { get; set; }
+    public string? MoodleCourseUrl { get; set; }
     public DateTime? PublishedAt { get; set; }
     public ICollection<TeachingTaskTeacher> Teachers { get; set; } = [];
     public ICollection<TeachingTaskClass> Classes { get; set; } = [];

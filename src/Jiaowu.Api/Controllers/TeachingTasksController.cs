@@ -113,6 +113,7 @@ public sealed class TeachingTasksController(
                     x.Course.TotalHours - x.Course.PracticeHours,
                 x.GenerationBatchCode,
                 x.Status,
+                x.MoodleCourseUrl,
                 TeacherNames = x.Teachers
                     .OrderByDescending(item => item.IsPrimary)
                     .Select(item => item.Teacher!.Name),
@@ -133,6 +134,22 @@ public sealed class TeachingTasksController(
     }
 
     private sealed record TaskCursor(DateOnly TermStartDate, string TaskNumber, Guid Id);
+
+    [HttpPut("{id:guid}/moodle-course")]
+    public async Task<ActionResult> SetMoodleCourse(Guid id, MoodleCourseLinkRequest request, CancellationToken cancellationToken)
+    {
+        var task = await ScopedTasks().Include(x => x.Course)
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (task is null) return NotFound();
+        if (!CanManage(task.Course!)) return Forbid();
+        var url = Normalize(request.Url);
+        if (url is not null && (url.Length > 2048 || !Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            uri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(uri.UserInfo)))
+            return ValidationProblem("请输入有效的 HTTPS Moodle 课程链接，且不能包含账号密码。");
+        task.MoodleCourseUrl = url;
+        await db.SaveChangesAsync(cancellationToken);
+        return NoContent();
+    }
 
     [HttpGet("options")]
     public async Task<ActionResult> GetOptions(
@@ -837,6 +854,8 @@ public sealed class TeachingTasksController(
         }
     }
 }
+
+public sealed record MoodleCourseLinkRequest(string? Url);
 
 public sealed record TeachingTaskRequest(
     [Required, MaxLength(40)] string TaskNumber,

@@ -1823,6 +1823,7 @@ public sealed class CourseSelectionsController(
                 x.Id,
                 x.TaskNumber,
                 TaskName = x.Name,
+                x.MoodleCourseUrl,
                 x.AcademicTermId,
                 TermName = x.AcademicTerm!.Name,
                 CourseCode = x.Course!.Code,

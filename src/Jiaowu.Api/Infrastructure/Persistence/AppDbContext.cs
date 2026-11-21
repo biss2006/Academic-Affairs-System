@@ -561,6 +561,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<TeachingTask>(entity =>
         {
             entity.Property(x => x.TaskNumber).HasMaxLength(40);
+            entity.Property(x => x.MoodleCourseUrl).HasMaxLength(2048);
             entity.Property(x => x.Name).HasMaxLength(120);
             entity.Property(x => x.GenerationBatchCode).HasMaxLength(40);
             entity.Property(x => x.Notes).HasMaxLength(500);

@@ -111,7 +111,10 @@ onMounted(async () => {
               <h3>{{ t('teacherRoster.rosterTitle', { course: roster.courseName }) }}</h3>
               <p>{{ t('teacherRoster.rosterCount', { count: roster.studentCount, capacity: roster.capacity }) }}</p>
             </div>
-            <el-button :icon="Download" @click="exportRoster">{{ t('teacherRoster.export') }}</el-button>
+            <div>
+              <el-button v-if="selectedTask.moodleCourseUrl" tag="a" :href="selectedTask.moodleCourseUrl" target="_blank" rel="noopener noreferrer" type="primary">{{ t('moodle.open') }}</el-button>
+              <el-button :icon="Download" @click="exportRoster">{{ t('teacherRoster.export') }}</el-button>
+            </div>
           </header>
           <el-table :data="roster.students" class="data-table">
             <el-table-column :label="t('teacherRoster.studentNumber')" width="135">

@@ -31,6 +31,10 @@ const cursors = ref<string[]>([]);
 const nextCursor = ref<string>();
 const hasMore = ref(false);
 const dialogVisible = ref(false);
+const moodleDialog = ref(false);
+const moodleSaving = ref(false);
+const moodleTask = ref<any>(null);
+const moodleUrl = ref("");
 const generationDialog = ref(false);
 const generating = ref(false);
 const editingId = ref("");
@@ -261,6 +265,26 @@ function canManageRow(row: any) {
   return (
     (isAcademicAdmin.value && isPublic) || (isCollegeAdmin.value && !isPublic)
   );
+}
+
+function editMoodle(row: any) {
+  moodleTask.value = row;
+  moodleUrl.value = row.moodleCourseUrl ?? "";
+  moodleDialog.value = true;
+}
+
+async function saveMoodle() {
+  moodleSaving.value = true;
+  try {
+    await http.put(`/teaching-tasks/${moodleTask.value.id}/moodle-course`, { url: moodleUrl.value.trim() || null });
+    moodleDialog.value = false;
+    ElMessage.success(t("moodle.saved"));
+    await load();
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error));
+  } finally {
+    moodleSaving.value = false;
+  }
 }
 
 function courseMatches(item: any, filters: Record<string, any>) {
@@ -782,6 +806,14 @@ onMounted(async () => {
 
 <template>
   <div class="page-stack">
+    <el-dialog v-model="moodleDialog" :title="t('moodle.manage')" width="min(560px, 95vw)">
+      <p>{{ t('moodle.hint') }}</p>
+      <el-input v-model="moodleUrl" maxlength="2048" :placeholder="t('moodle.placeholder')" clearable />
+      <template #footer>
+        <el-button @click="moodleDialog = false">{{ t('moodle.cancel') }}</el-button>
+        <el-button type="primary" :loading="moodleSaving" @click="saveMoodle">{{ t('moodle.save') }}</el-button>
+      </template>
+    </el-dialog>
     <section class="page-intro">
       <div>
         <span class="section-kicker">TEACHING COMMISSION</span>
@@ -1081,6 +1113,7 @@ onMounted(async () => {
           fixed="right"
         >
           <template #default="{ row }">
+            <el-button v-if="canManageRow(row)" link type="primary" @click="editMoodle(row)">{{ t('moodle.manage') }}</el-button>
             <el-button
               v-if="canManageRow(row) && row.status === 'Draft'"
               link
