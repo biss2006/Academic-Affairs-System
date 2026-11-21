@@ -1109,11 +1109,11 @@ onMounted(async () => {
         >
         <el-table-column
           :label="t('businessLabels.actions')"
-          width="210"
+          width="280"
           fixed="right"
         >
           <template #default="{ row }">
-            <el-button v-if="canManageRow(row)" link type="primary" @click="editMoodle(row)">{{ t('moodle.manage') }}</el-button>
+            <el-button v-if="canManageRow(row)" link type="primary" @click="editMoodle(row)">{{ row.moodleCourseUrl ? t('moodle.linked') : t('moodle.manage') }}</el-button>
             <el-button
               v-if="canManageRow(row) && row.status === 'Draft'"
               link

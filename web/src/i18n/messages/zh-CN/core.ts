@@ -1,7 +1,7 @@
 export default {
   moodle: {
     manage: "关联 Moodle", hint: "粘贴已有 Moodle 课程的 HTTPS 地址；留空可解除关联。教师需要具备 Moodle 课程访问权限。",
-    placeholder: "https://moodle.example.edu/course/view.php?id=123", save: "保存", cancel: "取消", saved: "Moodle 课程关联已保存", open: "进入 Moodle 课程",
+    placeholder: "https://moodle.example.edu/course/view.php?id=123", save: "保存", cancel: "取消", saved: "Moodle 课程关联已保存", open: "进入 Moodle 课程", linked: "已关联 Moodle",
   },
   selectionTemplate: {
     courseSelection: "学生选课",

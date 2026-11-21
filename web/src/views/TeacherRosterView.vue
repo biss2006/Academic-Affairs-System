@@ -14,6 +14,7 @@ const selectedTask = ref<any>(null)
 const roster = ref<any>(null)
 const termId = ref<string>()
 const { locale, t } = useI18n()
+let rosterRequest = 0
 
 async function loadTasks() {
   loading.value = true
@@ -25,8 +26,10 @@ async function loadTasks() {
       ?? tasks.value[0]
     if (preferred) await selectTask(preferred)
     else {
+      rosterRequest++
       selectedTask.value = null
       roster.value = null
+      detailLoading.value = false
     }
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -36,15 +39,17 @@ async function loadTasks() {
 }
 
 async function selectTask(task: any) {
+  const request = ++rosterRequest
   selectedTask.value = task
+  roster.value = null
   detailLoading.value = true
   try {
-    roster.value = (await http.get(`/course-selections/teaching-tasks/${task.id}/roster`)).data
+    const response = await http.get(`/course-selections/teaching-tasks/${task.id}/roster`)
+    if (request === rosterRequest) roster.value = response.data
   } catch (error) {
-    roster.value = null
-    ElMessage.error(apiErrorMessage(error))
+    if (request === rosterRequest) ElMessage.error(apiErrorMessage(error))
   } finally {
-    detailLoading.value = false
+    if (request === rosterRequest) detailLoading.value = false
   }
 }
 
@@ -104,17 +109,17 @@ onMounted(async () => {
 
       <main class="roster-detail" v-loading="detailLoading">
         <el-empty v-if="!selectedTask" :description="t('teacherRoster.selectTask')" />
-        <template v-else-if="roster">
+        <div v-if="selectedTask?.moodleCourseUrl" class="moodle-course-link">
+          <a :href="selectedTask.moodleCourseUrl" target="_blank" rel="noopener noreferrer">{{ t('moodle.open') }} ↗</a>
+        </div>
+        <template v-if="selectedTask && roster">
           <header class="roster-head">
             <div>
               <span>{{ roster.courseCode }} · {{ roster.taskNumber }}</span>
               <h3>{{ t('teacherRoster.rosterTitle', { course: roster.courseName }) }}</h3>
               <p>{{ t('teacherRoster.rosterCount', { count: roster.studentCount, capacity: roster.capacity }) }}</p>
             </div>
-            <div>
-              <el-button v-if="selectedTask.moodleCourseUrl" tag="a" :href="selectedTask.moodleCourseUrl" target="_blank" rel="noopener noreferrer" type="primary">{{ t('moodle.open') }}</el-button>
-              <el-button :icon="Download" @click="exportRoster">{{ t('teacherRoster.export') }}</el-button>
-            </div>
+            <el-button :icon="Download" @click="exportRoster">{{ t('teacherRoster.export') }}</el-button>
           </header>
           <el-table :data="roster.students" class="data-table">
             <el-table-column :label="t('teacherRoster.studentNumber')" width="135">
@@ -179,6 +184,8 @@ onMounted(async () => {
 .roster-task-list button > small { color: var(--muted); font-size: 11px; }
 .roster-task-list button > i { color: var(--indigo); font-size: 10px; font-weight: 700; }
 .roster-detail { min-height: 420px; }
+.moodle-course-link { padding: 12px 22px; border-bottom: 1px solid var(--line); }
+.moodle-course-link a { color: var(--indigo); font-weight: 600; }
 .roster-head {
   padding: 18px 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
   border-bottom: 1px solid var(--line); background: var(--surface-muted);
