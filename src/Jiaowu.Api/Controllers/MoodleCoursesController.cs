@@ -10,12 +10,37 @@ using Microsoft.EntityFrameworkCore;
 namespace Jiaowu.Api.Controllers;
 
 [ApiController]
-[Authorize(Roles = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.CollegeAdmin)]
+[Authorize(Roles = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.CollegeAdmin + "," + SystemRoles.Teacher)]
 [Route("api/moodle-courses")]
 public sealed class MoodleCoursesController(AppDbContext db, ICurrentUserDataScope scope, MoodleCourseClient moodle) : ControllerBase
 {
     [HttpGet("availability")]
-    public ActionResult Availability() => Ok(new { available = moodle.IsConfigured, teacherSync = moodle.CanSyncTeachers });
+    public ActionResult Availability() => Ok(new { available = moodle.IsConfigured, teacherSync = moodle.CanSyncTeachers, studentSync = moodle.CanSyncStudents });
+
+    [HttpPost("teaching-tasks/{id:guid}/students")]
+    public async Task<ActionResult> SyncStudents(Guid id, CancellationToken ct)
+    {
+        var task = await db.TeachingTasks.AsNoTracking().Where(x => x.Id == id)
+            .Select(x => new { x.Id, x.Status, x.MoodleCourseUrl, x.Course!.CollegeId, x.Course.Nature,
+                IsTeacher = x.Teachers.Any(t => t.Teacher!.UserId == scope.Current.UserId) }).SingleOrDefaultAsync(ct);
+        if (task is null) return NotFound();
+        var authorized = TeachingTaskMaintenancePolicy.CanManage(scope.Current, task.CollegeId, task.Nature) ||
+            scope.Current.IsInRole(SystemRoles.Teacher) && task.IsTeacher;
+        if (!authorized) return Forbid();
+        if (task.Status != TeachingTaskStatus.Published || task.MoodleCourseUrl is null)
+            return Conflict(new ProblemDetails { Detail = "请先发布教学任务并关联 Moodle 课程。", Status = 409 });
+        var numbers = await TeachingTaskRosterQuery.ForTask(db, id).AsNoTracking()
+            .OrderBy(x => x.StudentNumber).Select(x => x.StudentNumber).ToListAsync(ct);
+        try
+        {
+            await moodle.SyncStudentsAsync(task.MoodleCourseUrl, numbers, ct);
+            return Ok(new { count = numbers.Count });
+        }
+        catch (MoodleIntegrationException ex)
+        {
+            return StatusCode(502, new ProblemDetails { Title = "Moodle 学生导入失败", Detail = ex.Message, Status = 502 });
+        }
+    }
 
     [HttpPost("teaching-tasks/{id:guid}/teachers")]
     public async Task<ActionResult> SyncTeachers(Guid id, CancellationToken ct)

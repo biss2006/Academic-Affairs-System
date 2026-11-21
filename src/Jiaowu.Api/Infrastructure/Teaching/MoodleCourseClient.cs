@@ -6,18 +6,25 @@ public sealed class MoodleCourseClient(IHttpClientFactory clients, IConfiguratio
 {
     public bool IsConfigured => TryGetSettings(out _, out _, out _);
     public bool CanSyncTeachers => IsConfigured && int.TryParse(configuration["Moodle:TeacherRoleId"], out var role) && role > 0;
+    public bool CanSyncStudents => IsConfigured && int.TryParse(configuration["Moodle:StudentRoleId"], out var role) && role > 0;
 
-    public async Task SyncTeachersAsync(string courseUrl, IReadOnlyList<string> teacherNumbers, CancellationToken ct)
+    public Task SyncTeachersAsync(string courseUrl, IReadOnlyList<string> teacherNumbers, CancellationToken ct) =>
+        EnrolUsersAsync(courseUrl, teacherNumbers, "TeacherRoleId", ct);
+
+    public Task SyncStudentsAsync(string courseUrl, IReadOnlyList<string> studentNumbers, CancellationToken ct) =>
+        EnrolUsersAsync(courseUrl, studentNumbers, "StudentRoleId", ct);
+
+    private async Task EnrolUsersAsync(string courseUrl, IReadOnlyList<string> teacherNumbers, string roleSetting, CancellationToken ct)
     {
         if (!TryGetSettings(out var baseUri, out var token, out _) ||
-            !int.TryParse(configuration["Moodle:TeacherRoleId"], out var roleId) || roleId <= 0)
-            throw new MoodleIntegrationException("请配置 Moodle 教师角色 ID 和服务连接。");
+            !int.TryParse(configuration[$"Moodle:{roleSetting}"], out var roleId) || roleId <= 0)
+            throw new MoodleIntegrationException("请配置 Moodle 对应角色 ID 和服务连接。");
         if (!Uri.TryCreate(courseUrl, UriKind.Absolute, out var courseUri) ||
             !string.Equals(courseUri.GetLeftPart(UriPartial.Path), new Uri(baseUri, "course/view.php").GetLeftPart(UriPartial.Path), StringComparison.OrdinalIgnoreCase) ||
             !Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(courseUri.Query).TryGetValue("id", out var idText) ||
             !long.TryParse(idText.ToString(), out var courseId) || courseId <= 0)
             throw new MoodleIntegrationException("课程链接与配置的 Moodle 站点不匹配，无法同步教师。");
-        if (teacherNumbers.Count == 0) throw new MoodleIntegrationException("教学任务没有授课教师。");
+        if (teacherNumbers.Count == 0) throw new MoodleIntegrationException("教学任务名单为空。");
         var usersQuery = new Dictionary<string, string> { ["field"] = "username" };
         for (var i = 0; i < teacherNumbers.Count; i++) usersQuery[$"values[{i}]"] = teacherNumbers[i];
         using var response = await CallAsync(baseUri, token, "core_user_get_users_by_field", usersQuery, ct);
@@ -32,7 +39,7 @@ public sealed class MoodleCourseClient(IHttpClientFactory clients, IConfiguratio
                 throw new MoodleIntegrationException("Moodle 用户信息无效或存在重复、停用账号。");
         }
         if (teacherNumbers.Any(number => !users.ContainsKey(number)))
-            throw new MoodleIntegrationException("部分教师工号未匹配到 Moodle 用户名，请检查账号后重试。");
+            throw new MoodleIntegrationException("部分人员编号未匹配到 Moodle 用户名，请检查账号后重试。");
         var enrollments = new Dictionary<string, string>();
         for (var i = 0; i < teacherNumbers.Count; i++)
         {

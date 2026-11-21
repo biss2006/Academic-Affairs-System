@@ -35,6 +35,7 @@ const moodleDialog = ref(false);
 const moodleSaving = ref(false);
 const moodleAvailable = ref(false);
 const moodleTeacherSync = ref(false);
+const moodleStudentSync = ref(false);
 const moodleTask = ref<any>(null);
 const moodleUrl = ref("");
 const generationDialog = ref(false);
@@ -233,6 +234,24 @@ const selectedPublishedRows = computed(() =>
 );
 const moodleBatchLoading = ref(false);
 const moodleBatchTargets = computed(() => selectedPublishedRows.value.filter((item) => !item.moodleCourseUrl && canManageRow(item)));
+const moodleStudentTargets = computed(() => selectedPublishedRows.value.filter((item) => item.moodleCourseUrl && canManageRow(item)));
+
+async function syncMoodleStudentsBatch() {
+  try {
+    if (!(await http.get('/moodle-courses/availability')).data.studentSync) { ElMessage.error(t('moodle.unavailable')); return; }
+    const targets = [...moodleStudentTargets.value];
+    await ElMessageBox.confirm(t('moodle.studentsBatchConfirm', { count: targets.length }), t('moodle.studentsBatch'), { type: 'warning' });
+    moodleBatchLoading.value = true;
+    const failures: string[] = [];
+    for (const task of targets) {
+      try { await http.post(`/moodle-courses/teaching-tasks/${task.id}/students`); }
+      catch (error) { failures.push(`${task.taskNumber}: ${apiErrorMessage(error)}`); }
+    }
+    await ElMessageBox.alert(failures.length ? failures.join('\n') : t('moodle.studentsBatchDone', { count: targets.length }), t('moodle.batchResult'));
+  } catch (error) {
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error));
+  } finally { moodleBatchLoading.value = false; }
+}
 
 async function createMoodleBatch() {
   try {
@@ -296,11 +315,24 @@ async function editMoodle(row: any) {
   moodleDialog.value = true;
   moodleAvailable.value = false;
   moodleTeacherSync.value = false;
+  moodleStudentSync.value = false;
   try {
     const settings = (await http.get('/moodle-courses/availability')).data;
     moodleAvailable.value = settings.available;
     moodleTeacherSync.value = settings.teacherSync;
+    moodleStudentSync.value = settings.studentSync;
   } catch { /* Manual linking remains available. */ }
+}
+
+async function syncMoodleStudents() {
+  try {
+    await ElMessageBox.confirm(t('moodle.studentsConfirm'), t('moodle.students'), { type: 'warning' });
+    moodleSaving.value = true;
+    const result = await http.post(`/moodle-courses/teaching-tasks/${moodleTask.value.id}/students`);
+    ElMessage.success(t('moodle.studentsDone', { count: result.data.count }));
+  } catch (error) {
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error));
+  } finally { moodleSaving.value = false; }
 }
 
 async function syncMoodleTeachers() {
@@ -881,6 +913,7 @@ onMounted(async () => {
       <p>{{ t('moodle.hint') }}</p>
       <el-input v-model="moodleUrl" maxlength="2048" :placeholder="t('moodle.placeholder')" clearable />
       <template #footer>
+        <el-button v-if="moodleStudentSync && moodleTask?.status === 'Published' && moodleTask?.moodleCourseUrl" :loading="moodleSaving" @click="syncMoodleStudents">{{ t('moodle.students') }}</el-button>
         <el-button v-if="moodleAvailable && moodleTask?.status === 'Published' && !moodleTask?.moodleCourseUrl" :loading="moodleSaving" @click="copyMoodle">{{ t('moodle.copy') }}</el-button>
         <el-button v-if="moodleTeacherSync && moodleTask?.status === 'Published' && moodleTask?.moodleCourseUrl" :loading="moodleSaving" @click="syncMoodleTeachers">{{ t('moodle.syncTeachers') }}</el-button>
         <el-button v-if="moodleAvailable && moodleTask?.status === 'Published' && !moodleTask?.moodleCourseUrl" :loading="moodleSaving" @click="createMoodle">{{ t('moodle.create') }}</el-button>
@@ -1028,6 +1061,7 @@ onMounted(async () => {
           }}</span>
         </div>
         <div>
+          <el-button :disabled="!moodleStudentTargets.length" :loading="moodleBatchLoading" @click="syncMoodleStudentsBatch">{{ t('moodle.studentsBatch') }}</el-button>
           <el-button :disabled="!moodleBatchTargets.length" :loading="moodleBatchLoading" @click="createMoodleBatch">{{ t('moodle.batchCreate') }}</el-button>
           <el-button
             type="success"

@@ -7,6 +7,21 @@ namespace Jiaowu.Api.Tests;
 public sealed class MoodleCourseClientTests
 {
     [Fact]
+    public async Task StudentImport_ValidatesAllAccountsBeforeEnrollingWithStudentRole()
+    {
+        var handler = new TeacherHandler();
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Moodle:BaseUrl"] = "https://moodle.example.edu/sub", ["Moodle:Token"] = "token", ["Moodle:CategoryId"] = "4", ["Moodle:StudentRoleId"] = "5"
+        }).Build();
+        var client = new MoodleCourseClient(new Factory(new HttpClient(handler)), config);
+        await Assert.ThrowsAsync<MoodleIntegrationException>(() => client.SyncStudentsAsync("https://moodle.example.edu/sub/course/view.php?id=42", ["T01", "missing"], CancellationToken.None));
+        Assert.Single(handler.Requests);
+        await client.SyncStudentsAsync("https://moodle.example.edu/sub/course/view.php?id=42", ["T01"], CancellationToken.None);
+        Assert.Contains("enrolments%5B0%5D%5Broleid%5D=5", handler.Requests.Last());
+    }
+
+    [Fact]
     public async Task CopyCourse_ExcludesUsersAndDoesNotReuseUnknownExistingCourse()
     {
         var handler = new CopyHandler();
