@@ -41,8 +41,11 @@ public sealed class MoodleCourseClient(IHttpClientFactory clients, IConfiguratio
         else if (!query.TryGetValue("id", out var idText) || !long.TryParse(idText.ToString(), out courseId) || courseId <= 0)
             throw new MoodleIntegrationException("Moodle 课程链接缺少有效的课程标识。");
         if (teacherNumbers.Count == 0) throw new MoodleIntegrationException("教学任务名单为空。");
+        var usernames = teacherNumbers.Select(number => number.ToLowerInvariant()).ToArray();
+        if (usernames.Distinct(StringComparer.Ordinal).Count() != usernames.Length)
+            throw new MoodleIntegrationException("人员编号转换为小写后出现重复，无法安全匹配 Moodle 账号。");
         var usersQuery = new Dictionary<string, string> { ["field"] = "username" };
-        for (var i = 0; i < teacherNumbers.Count; i++) usersQuery[$"values[{i}]"] = teacherNumbers[i];
+        for (var i = 0; i < usernames.Length; i++) usersQuery[$"values[{i}]"] = usernames[i];
         using var response = await CallAsync(baseUri, token, "core_user_get_users_by_field", usersQuery, ct);
         if (response.RootElement.ValueKind != JsonValueKind.Array) throw new MoodleIntegrationException("Moodle 用户查询结果无效。");
         var users = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
@@ -54,13 +57,13 @@ public sealed class MoodleCourseClient(IHttpClientFactory clients, IConfiguratio
                 !users.TryAdd(username.GetString()!, userId))
                 throw new MoodleIntegrationException("Moodle 用户信息无效或存在重复、停用账号。");
         }
-        if (teacherNumbers.Any(number => !users.ContainsKey(number)))
+        if (usernames.Any(number => !users.ContainsKey(number)))
             throw new MoodleIntegrationException("部分人员编号未匹配到 Moodle 用户名，请检查账号后重试。");
         var enrollments = new Dictionary<string, string>();
-        for (var i = 0; i < teacherNumbers.Count; i++)
+        for (var i = 0; i < usernames.Length; i++)
         {
             enrollments[$"enrolments[{i}][roleid]"] = roleId.ToString();
-            enrollments[$"enrolments[{i}][userid]"] = users[teacherNumbers[i]].ToString();
+            enrollments[$"enrolments[{i}][userid]"] = users[usernames[i]].ToString();
             enrollments[$"enrolments[{i}][courseid]"] = courseId.ToString();
         }
         using var enrolled = await CallAsync(baseUri, token, "enrol_manual_enrol_users", enrollments, ct);

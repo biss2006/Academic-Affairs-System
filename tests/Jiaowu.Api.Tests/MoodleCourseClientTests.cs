@@ -90,9 +90,23 @@ public sealed class MoodleCourseClientTests
         await Assert.ThrowsAsync<MoodleIntegrationException>(() => client.SyncTeachersAsync("https://moodle.example.edu/sub/course/view.php?id=42", ["T01", "MISSING"], CancellationToken.None));
         Assert.Single(handler.Requests);
         await client.SyncTeachersAsync("https://moodle.example.edu/sub/course/view.php?id=42", ["T01"], CancellationToken.None);
+        Assert.Contains("values%5B0%5D=t01", handler.Requests[1]);
         Assert.Contains("enrol_manual_enrol_users", handler.Requests.Last());
         await Assert.ThrowsAsync<MoodleIntegrationException>(() => client.SyncTeachersAsync("https://other.example.edu/sub/course/view.php?id=42", ["T01"], CancellationToken.None));
         Assert.Equal(3, handler.Requests.Count);
+    }
+
+    [Fact]
+    public async Task TeacherSync_RejectsNumbersThatCollideAfterLowercasing()
+    {
+        var handler = new TeacherHandler();
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Moodle:BaseUrl"] = "https://moodle.example.edu/sub", ["Moodle:Token"] = "token", ["Moodle:CategoryId"] = "4", ["Moodle:TeacherRoleId"] = "3"
+        }).Build();
+        var client = new MoodleCourseClient(new Factory(new HttpClient(handler)), config);
+        await Assert.ThrowsAsync<MoodleIntegrationException>(() => client.SyncTeachersAsync("https://moodle.example.edu/sub/course/view.php?id=42", ["T01", "t01"], CancellationToken.None));
+        Assert.Empty(handler.Requests);
     }
 
     private sealed class TeacherHandler : HttpMessageHandler
@@ -102,7 +116,7 @@ public sealed class MoodleCourseClientTests
         {
             var body = await request.Content!.ReadAsStringAsync(cancellationToken);
             Requests.Add(body);
-            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body.Contains("core_user_get_users_by_field") ? "[{\"id\":7,\"username\":\"T01\",\"suspended\":0}]" : "null") };
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body.Contains("core_user_get_users_by_field") ? "[{\"id\":7,\"username\":\"t01\",\"suspended\":0}]" : "null") };
         }
     }
 

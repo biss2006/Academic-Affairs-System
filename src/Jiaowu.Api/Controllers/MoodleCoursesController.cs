@@ -53,7 +53,7 @@ public sealed class MoodleCoursesController(AppDbContext db, ICurrentUserDataSco
             return Conflict(new ProblemDetails { Detail = "请先发布教学任务并关联 Moodle 课程。", Status = 409 });
         try
         {
-            await moodle.SyncTeachersAsync(task.MoodleCourseUrl, task.Teachers.Select(x => x.Teacher!.TeacherNumber).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(), ct);
+            await moodle.SyncTeachersAsync(task.MoodleCourseUrl, task.Teachers.Select(x => x.Teacher!.TeacherNumber).ToArray(), ct);
             return NoContent();
         }
         catch (MoodleIntegrationException ex)
