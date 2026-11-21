@@ -18,6 +18,7 @@ interface Bill {
   reconciliationAdjustment: number; adjustmentPaid: number; isPayable: boolean
 }
 interface CreditCourseDetail { courseCode: string; courseName: string; credits: number; sources: string[] }
+interface CreditSnapshot { id: string; creditCount: number; creditFee: number; creditUnitPrice: number; calculatedAt: string; calculatedByUserId: string | null; courses: CreditCourseDetail[] }
 
 const auth = useAuthStore()
 const { locale, t } = useI18n()
@@ -57,7 +58,10 @@ const total = ref(0)
 const pageSize = 20
 const creditDetailsVisible = ref(false)
 const creditDetailsLoading = ref(false)
+const creditDetailsHasSnapshot = ref(false)
+const creditDetailsUnitPrice = ref<number | null>(null)
 const creditDetails = ref<CreditCourseDetail[]>([])
+const creditHistory = ref<CreditSnapshot[]>([])
 const creditDetailsBill = ref<{ count: number; fee: number } | null>(null)
 
 const money = (value: number) => new Intl.NumberFormat(locale.value, { style: 'currency', currency: 'CNY' }).format(Number(value || 0))
@@ -180,11 +184,15 @@ async function charge(row: Bill, item: string, amount: number) {
 }
 async function showCreditDetails(row: Bill) {
   creditDetailsLoading.value = true
+  creditHistory.value = []
   creditDetailsVisible.value = true
   try {
     const { data } = await http.get(`/tuition/bills/${row.id}/credit-details`)
+    creditDetailsHasSnapshot.value = data.hasSnapshot
+    creditDetailsUnitPrice.value = data.creditUnitPrice
     creditDetails.value = data.courses
     creditDetailsBill.value = { count: data.creditCount, fee: data.creditFee }
+    if (!isStudent.value) creditHistory.value = (await http.get(`/tuition/bills/${row.id}/credit-history`)).data
   } catch (error) {
     creditDetailsVisible.value = false
     ElMessage.error(apiErrorMessage(error))
@@ -313,12 +321,33 @@ onMounted(load)
     <el-dialog v-model="creditDetailsVisible" :title="t('tuition.creditDetailsTitle')" width="min(720px, 94vw)">
       <div v-loading="creditDetailsLoading">
         <p v-if="creditDetailsBill" class="credit-details-summary">{{ t('tuition.creditDetailsSummary', { count: creditDetailsBill.count, fee: money(creditDetailsBill.fee) }) }}</p>
-        <el-table :data="creditDetails" :empty-text="t('tuition.creditDetailsEmpty')">
+        <el-alert v-if="!creditDetailsHasSnapshot" :title="t('tuition.creditSnapshotMissing')" type="warning" :closable="false" show-icon />
+        <p v-else class="credit-details-summary">{{ t('tuition.creditSnapshotPrice', { price: money(creditDetailsUnitPrice ?? 0) }) }}</p>
+        <el-table v-if="creditDetailsHasSnapshot" :data="creditDetails" :empty-text="t('tuition.creditDetailsEmpty')">
           <el-table-column prop="courseCode" :label="t('tuition.courseCode')" width="130" />
           <el-table-column prop="courseName" :label="t('tuition.courseName')" min-width="180" />
           <el-table-column prop="credits" :label="t('tuition.courseCredits')" width="100" />
           <el-table-column :label="t('tuition.creditSource')" min-width="170"><template #default="{ row }">{{ row.sources.map((source: string) => t(`tuition.creditSources.${source}`)).join('、') }}</template></el-table-column>
         </el-table>
+        <el-collapse v-if="!isStudent && creditHistory.length" class="credit-history">
+          <el-collapse-item :title="t('tuition.creditHistory')" name="history">
+            <el-table :data="creditHistory">
+              <el-table-column type="expand"><template #default="{ row }">
+                <p>{{ t('tuition.creditHistoryOperator') }}: {{ row.calculatedByUserId || '—' }}</p>
+                <el-table :data="row.courses">
+                  <el-table-column prop="courseCode" :label="t('tuition.courseCode')" />
+                  <el-table-column prop="courseName" :label="t('tuition.courseName')" />
+                  <el-table-column prop="credits" :label="t('tuition.courseCredits')" />
+                  <el-table-column :label="t('tuition.creditSource')"><template #default="{ row: course }">{{ course.sources.map((source: string) => t(`tuition.creditSources.${source}`)).join('、') }}</template></el-table-column>
+                </el-table>
+              </template></el-table-column>
+              <el-table-column :label="t('tuition.creditHistoryTime')" min-width="170"><template #default="{ row }">{{ new Date(row.calculatedAt).toLocaleString(locale) }}</template></el-table-column>
+              <el-table-column prop="creditCount" :label="t('tuition.courseCredits')" />
+              <el-table-column :label="t('tuition.creditHistoryPrice')"><template #default="{ row }">{{ money(row.creditUnitPrice) }}</template></el-table-column>
+              <el-table-column :label="t('tuition.creditFee')"><template #default="{ row }">{{ money(row.creditFee) }}</template></el-table-column>
+            </el-table>
+          </el-collapse-item>
+        </el-collapse>
       </div>
     </el-dialog>
     <el-card v-if="isStudent" class="history">

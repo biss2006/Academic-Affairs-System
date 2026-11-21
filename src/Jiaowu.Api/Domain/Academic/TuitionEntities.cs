@@ -22,12 +22,25 @@ public sealed class TuitionBill : EntityBase
     public decimal AccommodationFee { get; set; }
     public decimal CreditCount { get; set; }
     public decimal CreditFee { get; set; }
+    public Guid? CurrentCreditSnapshotId { get; set; }
     public decimal ReconciliationAdjustment { get; set; }
     public decimal BasePaid { get; set; }
     public decimal AccommodationPaid { get; set; }
     public decimal CreditPaid { get; set; }
     public decimal AdjustmentPaid { get; set; }
     public ICollection<TuitionPayment> Payments { get; set; } = [];
+}
+
+public sealed class TuitionCreditSnapshot : EntityBase
+{
+    public Guid TuitionBillId { get; set; }
+    public TuitionBill? TuitionBill { get; set; }
+    public decimal CreditCount { get; set; }
+    public decimal CreditFee { get; set; }
+    public decimal CreditUnitPrice { get; set; }
+    public Guid? CalculatedByUserId { get; set; }
+    public DateTime CalculatedAt { get; set; }
+    public required string CoursesJson { get; set; }
 }
 
 public sealed class TuitionPayment : EntityBase

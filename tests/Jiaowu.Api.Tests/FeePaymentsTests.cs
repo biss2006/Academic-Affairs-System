@@ -78,6 +78,57 @@ public sealed class FeePaymentsTests
     }
 
     [Fact]
+    public async Task CreditSnapshots_PreserveCoursesAndPreviousCalculations()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:"); await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync(); await db.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys=OFF");
+        var classId = Guid.NewGuid();
+        var student = new Student { StudentNumber = "S1", Name = "Student", AdministrativeClassId = classId };
+        var term = new AcademicTerm { Code = "T", Name = "Term", AcademicYear = "2026", StartDate = new DateOnly(2026, 1, 1), EndDate = new DateOnly(2026, 6, 1) };
+        var course = new Course { Code = "C1", Name = "Original", Credits = 3, CollegeId = Guid.NewGuid() };
+        var task = new TeachingTask { TaskNumber = "T1", Name = "Task", CourseId = course.Id, AcademicTermId = term.Id, Status = TeachingTaskStatus.Published,
+            Classes = [new TeachingTaskClass { AdministrativeClassId = classId }] };
+        var actor = Guid.NewGuid();
+        db.AddRange(student, term, course, task, new TuitionTermSetting { AcademicTermId = term.Id, CreditUnitPrice = 100 });
+        await db.SaveChangesAsync(); db.ChangeTracker.Clear();
+        var controller = new TuitionController(db) { ControllerContext = Context(actor, SystemRoles.SuperAdmin) };
+        Assert.IsType<OkObjectResult>(await controller.LockCredits(term.Id, default));
+        var bill = await db.TuitionBills.AsNoTracking().SingleAsync();
+        var initialId = bill.CurrentCreditSnapshotId;
+        await db.Courses.Where(x => x.Id == course.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.Name, "Changed").SetProperty(x => x.Credits, 4));
+        var firstResponse = Assert.IsType<OkObjectResult>(await controller.CreditDetails(bill.Id, default));
+        var json = System.Text.Json.JsonSerializer.Serialize(firstResponse.Value);
+        Assert.Contains("Original", json); Assert.DoesNotContain("Changed", json);
+        db.ChangeTracker.Clear();
+        Assert.IsType<OkObjectResult>(await controller.LockCredits(term.Id, default));
+        var current = await db.TuitionBills.AsNoTracking().SingleAsync();
+        Assert.NotEqual(initialId, current.CurrentCreditSnapshotId);
+        Assert.Equal(4, current.CreditCount); Assert.Equal(400, current.CreditFee);
+        var history = await db.TuitionCreditSnapshots.AsNoTracking().OrderBy(x => x.CalculatedAt).ToListAsync();
+        Assert.Equal(2, history.Count); Assert.Equal(3, history[0].CreditCount); Assert.Equal(actor, history[0].CalculatedByUserId);
+        Assert.Contains("Original", history[0].CoursesJson); Assert.Contains("Changed", history[1].CoursesJson);
+    }
+
+    [Fact]
+    public async Task CreditDetails_LegacyBillReportsMissingSnapshot_AndEnforcesOwnership()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:"); await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync(); await db.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys=OFF");
+        var userId = Guid.NewGuid();
+        var student = new Student { StudentNumber = "S1", Name = "Student", UserId = userId };
+        var bill = new TuitionBill { StudentId = student.Id, AcademicTermId = Guid.NewGuid(), CreditCount = 3, CreditFee = 300 };
+        db.AddRange(student, bill); await db.SaveChangesAsync(); db.ChangeTracker.Clear();
+        var own = new TuitionController(db) { ControllerContext = Context(userId, SystemRoles.Student) };
+        var response = Assert.IsType<OkObjectResult>(await own.CreditDetails(bill.Id, default));
+        var json = System.Text.Json.JsonSerializer.Serialize(response.Value);
+        Assert.Contains("\"HasSnapshot\":false", json);
+        var other = new TuitionController(db) { ControllerContext = Context(Guid.NewGuid(), SystemRoles.Student) };
+        Assert.IsType<ForbidResult>(await other.CreditDetails(bill.Id, default));
+    }
+
+    [Fact]
     public async Task Catalog_AllowsCustomAmountsOnlyWhileEnabled()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:"); await connection.OpenAsync();

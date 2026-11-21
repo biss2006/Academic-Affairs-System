@@ -1,6 +1,7 @@
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using System.Security.Claims;
+using System.Text.Json;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Excel;
 using Jiaowu.Api.Infrastructure.Files;
@@ -87,7 +88,10 @@ public sealed class TuitionController(AppDbContext db) : ControllerBase
             {
                 StudentId = student.Id,
                 CourseId = teachingClass.TeachingTask!.CourseId,
-                Credits = teachingClass.TeachingTask.Course!.Credits
+                Credits = teachingClass.TeachingTask.Course!.Credits,
+                CourseCode = teachingClass.TeachingTask.Course.Code,
+                CourseName = teachingClass.TeachingTask.Course.Name,
+                Source = "Class"
             })
             .ToListAsync(ct);
 
@@ -99,29 +103,50 @@ public sealed class TuitionController(AppDbContext db) : ControllerBase
             {
                 x.StudentId,
                 CourseId = x.CourseSelectionOffering!.TeachingTask!.CourseId,
-                Credits = x.CourseSelectionOffering.TeachingTask.Course!.Credits
+                Credits = x.CourseSelectionOffering.TeachingTask.Course!.Credits,
+                CourseCode = x.CourseSelectionOffering.TeachingTask.Course.Code,
+                CourseName = x.CourseSelectionOffering.TeachingTask.Course.Name,
+                Source = "Selection"
             })
             .ToListAsync(ct);
 
-        var credits = classCourses.Concat(enrolledCourses)
+        var coursesByStudent = classCourses.Concat(enrolledCourses)
             .GroupBy(x => new { x.StudentId, x.CourseId })
-            .Select(x => new { x.Key.StudentId, Credits = x.Max(course => course.Credits) })
+            .Select(group => new
+            {
+                group.Key.StudentId,
+                Course = new CreditSnapshotCourse(group.First().CourseCode, group.First().CourseName,
+                    group.Max(x => x.Credits), group.Select(x => x.Source).Distinct().OrderBy(x => x).ToArray())
+            })
             .GroupBy(x => x.StudentId)
-            .Select(x => new { StudentId = x.Key, Credits = x.Sum(course => course.Credits) })
-            .ToList();
+            .ToDictionary(x => x.Key, x => x.Select(item => item.Course).OrderBy(course => course.CourseCode).ToArray());
         var bills = await db.TuitionBills.Where(x => x.AcademicTermId == termId).ToDictionaryAsync(x => x.StudentId, ct);
-        var creditsByStudent = credits.ToDictionary(x => x.StudentId, x => x.Credits);
+        foreach (var studentId in coursesByStudent.Keys.Where(id => !bills.ContainsKey(id)))
+        {
+            var bill = new TuitionBill { AcademicTermId = termId, StudentId = studentId };
+            db.TuitionBills.Add(bill);
+            bills.Add(studentId, bill);
+        }
+        var calculatedAt = DateTime.UtcNow;
+        Guid? calculatedBy = Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var operatorId) ? operatorId : null;
         foreach (var bill in bills.Values)
         {
-            bill.CreditCount = creditsByStudent.GetValueOrDefault(bill.StudentId);
+            var courses = coursesByStudent.GetValueOrDefault(bill.StudentId) ?? [];
+            bill.CreditCount = courses.Sum(x => x.Credits);
             bill.CreditFee = decimal.Round(bill.CreditCount * setting.CreditUnitPrice, 2, MidpointRounding.AwayFromZero);
+            var snapshot = new TuitionCreditSnapshot
+            {
+                TuitionBillId = bill.Id, CreditCount = bill.CreditCount, CreditFee = bill.CreditFee,
+                CreditUnitPrice = setting.CreditUnitPrice, CalculatedAt = calculatedAt,
+                CalculatedByUserId = calculatedBy, CoursesJson = JsonSerializer.Serialize(courses)
+            };
+            bill.CurrentCreditSnapshotId = snapshot.Id;
+            db.TuitionCreditSnapshots.Add(snapshot);
         }
-        foreach (var credit in credits.Where(x => !bills.ContainsKey(x.StudentId)))
-            db.TuitionBills.Add(new TuitionBill { AcademicTermId = termId, StudentId = credit.StudentId, CreditCount = credit.Credits, CreditFee = decimal.Round(credit.Credits * setting.CreditUnitPrice, 2, MidpointRounding.AwayFromZero) });
         if (setting.Status == TuitionTermStatus.Draft) setting.Status = TuitionTermStatus.CreditsLocked;
-        setting.CreditsLockedAt = DateTime.UtcNow;
-        if (Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var operatorId)) setting.CreditsLockedByUserId = operatorId;
-        await db.SaveChangesAsync(ct); return Ok(new { locked = credits.Count });
+        setting.CreditsLockedAt = calculatedAt;
+        setting.CreditsLockedByUserId = calculatedBy;
+        await db.SaveChangesAsync(ct); return Ok(new { locked = coursesByStudent.Count });
     }
 
     [HttpPost("terms/{termId:guid}/open-payment"), Authorize(Roles = Managers)]
@@ -206,7 +231,7 @@ public sealed class TuitionController(AppDbContext db) : ControllerBase
     {
         var bill = await db.TuitionBills.AsNoTracking()
             .Where(x => x.Id == billId)
-            .Select(x => new { x.AcademicTermId, x.StudentId, x.CreditCount, x.CreditFee, x.Student!.UserId, x.Student.AdministrativeClassId })
+            .Select(x => new { x.AcademicTermId, x.StudentId, x.CreditCount, x.CreditFee, x.Student!.UserId, x.Student.AdministrativeClassId, x.CurrentCreditSnapshotId })
             .SingleOrDefaultAsync(ct);
         if (bill is null) return NotFound();
         var isStudent = User.IsInRole(SystemRoles.Student);
@@ -217,29 +242,30 @@ public sealed class TuitionController(AppDbContext db) : ControllerBase
         }
         else if (!User.IsInRole(SystemRoles.SuperAdmin) && !User.IsInRole(SystemRoles.AcademicAdmin)) return Forbid();
 
-        var classCourses = await db.TeachingTaskClasses.AsNoTracking()
-            .Where(x => x.AdministrativeClassId == bill.AdministrativeClassId &&
-                        x.TeachingTask!.AcademicTermId == bill.AcademicTermId &&
-                        x.TeachingTask.Status != TeachingTaskStatus.Draft)
-            .Select(x => new { CourseId = x.TeachingTask!.CourseId, CourseCode = x.TeachingTask.Course!.Code, CourseName = x.TeachingTask.Course.Name, Credits = x.TeachingTask.Course.Credits, Source = "Class" })
-            .ToListAsync(ct);
-        var selectedCourses = await db.CourseEnrollments.AsNoTracking()
-            .Where(x => x.StudentId == bill.StudentId && x.Status == CourseEnrollmentStatus.Enrolled &&
-                        x.CourseSelectionOffering!.CourseSelectionRound!.AcademicTermId == bill.AcademicTermId)
-            .Select(x => new { CourseId = x.CourseSelectionOffering!.TeachingTask!.CourseId, CourseCode = x.CourseSelectionOffering.TeachingTask.Course!.Code, CourseName = x.CourseSelectionOffering.TeachingTask.Course.Name, Credits = x.CourseSelectionOffering.TeachingTask.Course.Credits, Source = "Selection" })
-            .ToListAsync(ct);
-        var details = classCourses.Concat(selectedCourses)
-            .GroupBy(x => new { x.CourseId, x.CourseCode, x.CourseName })
-            .Select(x => new
-            {
-                x.Key.CourseCode,
-                x.Key.CourseName,
-                Credits = x.Max(course => course.Credits),
-                Sources = x.Select(course => course.Source).Distinct().ToArray()
-            })
-            .OrderBy(x => x.CourseCode)
-            .ToList();
-        return Ok(new { bill.CreditCount, bill.CreditFee, Courses = details });
+        var snapshot = bill.CurrentCreditSnapshotId is null ? null : await db.TuitionCreditSnapshots.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == bill.CurrentCreditSnapshotId && x.TuitionBillId == billId, ct);
+        return Ok(new
+        {
+            bill.CreditCount, bill.CreditFee,
+            HasSnapshot = snapshot is not null,
+            snapshot?.CreditUnitPrice, snapshot?.CalculatedAt,
+            Courses = snapshot is null ? [] : JsonSerializer.Deserialize<CreditSnapshotCourse[]>(snapshot.CoursesJson) ?? []
+        });
+    }
+
+    private sealed record CreditSnapshotCourse(string CourseCode, string CourseName, decimal Credits, string[] Sources);
+
+    [HttpGet("bills/{billId:guid}/credit-history"), Authorize(Roles = Managers)]
+    public async Task<ActionResult> CreditHistory(Guid billId, CancellationToken ct)
+    {
+        if (!await db.TuitionBills.AnyAsync(x => x.Id == billId, ct)) return NotFound();
+        var snapshots = await db.TuitionCreditSnapshots.AsNoTracking().Where(x => x.TuitionBillId == billId)
+            .OrderByDescending(x => x.CalculatedAt).ToListAsync(ct);
+        return Ok(snapshots.Select(x => new
+        {
+            x.Id, x.CreditCount, x.CreditFee, x.CreditUnitPrice, x.CalculatedAt, x.CalculatedByUserId,
+            Courses = JsonSerializer.Deserialize<CreditSnapshotCourse[]>(x.CoursesJson) ?? []
+        }));
     }
 
     [HttpPost("bills/{billId:guid}/reconcile"), Authorize(Roles = Managers)]

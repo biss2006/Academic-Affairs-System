@@ -75,6 +75,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<CampusWalletTransaction> CampusWalletTransactions => Set<CampusWalletTransaction>();
     public DbSet<TuitionTermSetting> TuitionTermSettings => Set<TuitionTermSetting>();
     public DbSet<TuitionBill> TuitionBills => Set<TuitionBill>();
+    public DbSet<TuitionCreditSnapshot> TuitionCreditSnapshots => Set<TuitionCreditSnapshot>();
     public DbSet<TuitionPayment> TuitionPayments => Set<TuitionPayment>();
     public DbSet<FeeCatalogItem> FeeCatalogItems => Set<FeeCatalogItem>();
     public DbSet<FeeCatalogPayment> FeeCatalogPayments => Set<FeeCatalogPayment>();
@@ -2211,6 +2212,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<FeeCatalogPayment>(entity => { entity.Property(x => x.ItemName).HasMaxLength(100); entity.Property(x => x.Amount).HasPrecision(10, 2); entity.HasIndex(x => new { x.StudentId, x.RequestId }).IsUnique(); entity.HasIndex(x => new { x.StudentId, x.CreatedAt }); entity.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict); entity.HasOne(x => x.FeeCatalogItem).WithMany().HasForeignKey(x => x.FeeCatalogItemId).OnDelete(DeleteBehavior.Restrict); });
         builder.Entity<TuitionTermSetting>(entity => { entity.Property(x => x.CreditUnitPrice).HasPrecision(10, 2); entity.HasIndex(x => x.AcademicTermId).IsUnique(); entity.HasOne(x => x.AcademicTerm).WithMany().HasForeignKey(x => x.AcademicTermId).OnDelete(DeleteBehavior.Restrict); });
         builder.Entity<TuitionBill>(entity => { entity.Property(x => x.BaseTuition).HasPrecision(10, 2); entity.Property(x => x.AccommodationFee).HasPrecision(10, 2); entity.Property(x => x.CreditCount).HasPrecision(8, 2); entity.Property(x => x.CreditFee).HasPrecision(10, 2); entity.Property(x => x.ReconciliationAdjustment).HasPrecision(10, 2); entity.Property(x => x.BasePaid).HasPrecision(10, 2); entity.Property(x => x.AccommodationPaid).HasPrecision(10, 2); entity.Property(x => x.CreditPaid).HasPrecision(10, 2); entity.Property(x => x.AdjustmentPaid).HasPrecision(10, 2); entity.HasIndex(x => new { x.AcademicTermId, x.StudentId }).IsUnique(); entity.HasOne(x => x.AcademicTerm).WithMany().HasForeignKey(x => x.AcademicTermId).OnDelete(DeleteBehavior.Restrict); entity.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict); });
+        builder.Entity<TuitionCreditSnapshot>(entity =>
+        {
+            entity.Property(x => x.CreditCount).HasPrecision(8, 2);
+            entity.Property(x => x.CreditFee).HasPrecision(10, 2);
+            entity.Property(x => x.CreditUnitPrice).HasPrecision(10, 2);
+            entity.Property(x => x.CoursesJson).HasColumnType("longtext");
+            entity.HasIndex(x => new { x.TuitionBillId, x.CalculatedAt });
+            entity.HasOne(x => x.TuitionBill).WithMany().HasForeignKey(x => x.TuitionBillId).OnDelete(DeleteBehavior.Cascade);
+        });
         builder.Entity<TuitionPayment>(entity => { entity.Property(x => x.Amount).HasPrecision(10, 2); entity.Property(x => x.ReferenceNumber).HasMaxLength(100); entity.HasIndex(x => new { x.TuitionBillId, x.Item, x.CreatedAt }); entity.HasOne(x => x.TuitionBill).WithMany(x => x.Payments).HasForeignKey(x => x.TuitionBillId).OnDelete(DeleteBehavior.Cascade); });
         builder.Entity<AcademicRiskCase>(entity =>
         {

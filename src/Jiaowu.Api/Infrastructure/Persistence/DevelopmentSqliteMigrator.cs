@@ -1209,6 +1209,15 @@ public sealed class DevelopmentSqliteMigrator(
             ImportDataQualityCenterMigration,
             importBatchesExist ? [] : ImportDataQualityCenterStatements,
             cancellationToken);
+        var tuitionSnapshotColumns = (await db.Database.SqlQueryRaw<string>(
+            "SELECT name AS \"Value\" FROM pragma_table_info('TuitionBills')")
+            .ToListAsync(cancellationToken)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var tuitionSnapshotStatements = new List<string>();
+        if (!tuitionSnapshotColumns.Contains("CurrentCreditSnapshotId"))
+            tuitionSnapshotStatements.Add("ALTER TABLE TuitionBills ADD COLUMN CurrentCreditSnapshotId TEXT NULL;");
+        tuitionSnapshotStatements.Add("CREATE TABLE IF NOT EXISTS TuitionCreditSnapshots (Id TEXT NOT NULL PRIMARY KEY, TuitionBillId TEXT NOT NULL, CreditCount TEXT NOT NULL, CreditFee TEXT NOT NULL, CreditUnitPrice TEXT NOT NULL, CalculatedByUserId TEXT NULL, CalculatedAt TEXT NOT NULL, CoursesJson TEXT NOT NULL, CreatedAt TEXT NOT NULL, UpdatedAt TEXT NOT NULL, FOREIGN KEY (TuitionBillId) REFERENCES TuitionBills(Id) ON DELETE CASCADE);");
+        tuitionSnapshotStatements.Add("CREATE INDEX IF NOT EXISTS IX_TuitionCreditSnapshots_TuitionBillId_CalculatedAt ON TuitionCreditSnapshots (TuitionBillId, CalculatedAt);");
+        await ApplyMigrationAsync("20261121_81_tuition_credit_snapshots", tuitionSnapshotStatements, cancellationToken);
         var passkeyCeremoniesExist = await db.Database.SqlQueryRaw<int>(
             "SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'PasskeyCeremonyStates'")
             .AnyAsync(value => value > 0, cancellationToken);

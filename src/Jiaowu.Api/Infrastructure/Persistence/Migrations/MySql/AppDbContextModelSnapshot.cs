@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261120133150_ApprovalReviewEvents";
+    public override string LastMigrationId => "20261121040745_TuitionCreditSnapshots";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -8498,6 +8498,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasPrecision(10, 2)
                     .HasColumnType("decimal(10,2)");
 
+                b.Property<Guid?>("CurrentCreditSnapshotId")
+                    .HasColumnType("char(36)");
+
                 b.Property<decimal>("ReconciliationAdjustment")
                     .HasPrecision(10, 2)
                     .HasColumnType("decimal(10,2)");
@@ -8516,6 +8519,50 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("TuitionBills");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TuitionCreditSnapshot", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("char(36)");
+
+                b.Property<DateTime>("CalculatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<Guid?>("CalculatedByUserId")
+                    .HasColumnType("char(36)");
+
+                b.Property<string>("CoursesJson")
+                    .IsRequired()
+                    .HasColumnType("longtext");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<decimal>("CreditCount")
+                    .HasPrecision(8, 2)
+                    .HasColumnType("decimal(8,2)");
+
+                b.Property<decimal>("CreditFee")
+                    .HasPrecision(10, 2)
+                    .HasColumnType("decimal(10,2)");
+
+                b.Property<decimal>("CreditUnitPrice")
+                    .HasPrecision(10, 2)
+                    .HasColumnType("decimal(10,2)");
+
+                b.Property<Guid>("TuitionBillId")
+                    .HasColumnType("char(36)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TuitionBillId", "CalculatedAt");
+
+                b.ToTable("TuitionCreditSnapshots");
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TuitionPayment", b =>
@@ -12361,6 +12408,17 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("AcademicTerm");
 
                 b.Navigation("Student");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TuitionCreditSnapshot", b =>
+            {
+                b.HasOne("Jiaowu.Api.Domain.Academic.TuitionBill", "TuitionBill")
+                    .WithMany()
+                    .HasForeignKey("TuitionBillId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("TuitionBill");
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TuitionPayment", b =>
