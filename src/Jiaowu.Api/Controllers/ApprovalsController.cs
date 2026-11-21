@@ -785,7 +785,18 @@ public sealed class ApprovalsController(
         async Task Add(IQueryable<ApprovalReviewedItem> query)
         {
             total += await query.CountAsync(ct);
-            items.AddRange(await query.OrderByDescending(x => x.Time).ThenBy(x => x.Id).Take(take).ToListAsync(ct));
+            // Once we have enough candidates, older rows cannot enter this page.
+            // Include equal timestamps so the final Type/Id tie-break remains correct.
+            if (items.Count == take)
+            {
+                var cutoff = items[^1].Time;
+                query = query.Where(x => x.Time >= cutoff);
+            }
+            var candidates = await query.OrderByDescending(x => x.Time).ThenBy(x => x.Id).Take(take).ToListAsync(ct);
+            if (candidates.Count == 0) return;
+            items.AddRange(candidates);
+            items = items.OrderByDescending(x => x.Time).ThenBy(x => x.Type).ThenBy(x => x.Id)
+                .Take(take).ToList();
         }
 
         await Add(Scoped<CourseExemption>(x => x.ReviewedByUserId == userId && x.ReviewedAt != null)

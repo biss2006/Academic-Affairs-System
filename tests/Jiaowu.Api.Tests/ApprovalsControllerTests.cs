@@ -40,6 +40,27 @@ public sealed class ApprovalsControllerTests
     }
 
     [Fact]
+    public async Task Reviewed_paging_preserves_equal_time_type_order_and_total()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var scope = new ManagerDataScope();
+        var now = DateTime.UtcNow;
+        fixture.Db.CourseExemptions.Add(new CourseExemption { StudentId = fixture.Student.Id, TeachingTaskId = fixture.CurrentTask.Id, Reason = "one", Status = ApprovalStatus.Approved, ReviewedByUserId = scope.Current.UserId, ReviewedAt = now });
+        fixture.Db.DeferredExams.Add(new DeferredExam { StudentId = fixture.Student.Id, TeachingTaskId = fixture.CurrentTask.Id, Reason = "two", Status = ApprovalStatus.Approved, ReviewedByUserId = scope.Current.UserId, ReviewedAt = now.AddMinutes(-1) });
+        fixture.Db.CourseAdjustments.Add(new CourseAdjustment { TeachingTaskId = fixture.CurrentTask.Id, ApplicantUserId = fixture.Student.UserId!.Value, ReviewedByUserId = scope.Current.UserId, ReviewedAt = now });
+        await fixture.Db.SaveChangesAsync();
+        var controller = new ApprovalsController(fixture.Db, scope);
+        var expected = new[] { "CourseAdjustment", "CourseExemption", "DeferredExam" };
+        for (var pageNumber = 1; pageNumber <= expected.Length; pageNumber++)
+        {
+            var result = Assert.IsType<OkObjectResult>((await controller.GetReviewed(pageNumber, 1)).Result);
+            var page = Assert.IsType<ApprovalReviewedResult>(result.Value);
+            Assert.Equal(3, page.Total);
+            Assert.Equal(expected[pageNumber - 1], Assert.Single(page.Items).Type);
+        }
+    }
+
+    [Fact]
     public async Task Archive_departments_are_persisted_per_type_and_can_be_cleared()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();
