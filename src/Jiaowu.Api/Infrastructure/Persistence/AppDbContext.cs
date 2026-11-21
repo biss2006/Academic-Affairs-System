@@ -46,6 +46,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<CourseGroup> CourseGroups => Set<CourseGroup>();
     public DbSet<CourseGroupCourse> CourseGroupCourses => Set<CourseGroupCourse>();
     public DbSet<TeachingTask> TeachingTasks => Set<TeachingTask>();
+    public DbSet<MoodleCategoryMapping> MoodleCategoryMappings => Set<MoodleCategoryMapping>();
     public DbSet<TeachingTaskTeacher> TeachingTaskTeachers => Set<TeachingTaskTeacher>();
     public DbSet<TeachingTaskClass> TeachingTaskClasses => Set<TeachingTaskClass>();
     public DbSet<TeacherCourseApplication> TeacherCourseApplications =>
@@ -577,6 +578,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .WithMany()
                 .HasForeignKey(x => x.CourseId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<MoodleCategoryMapping>(entity =>
+        {
+            entity.HasIndex(x => new { x.CollegeId, x.AcademicTermId }).IsUnique();
+            entity.HasOne<College>().WithMany().HasForeignKey(x => x.CollegeId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AcademicTerm>().WithMany().HasForeignKey(x => x.AcademicTermId).OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<TeachingTaskTeacher>(entity =>

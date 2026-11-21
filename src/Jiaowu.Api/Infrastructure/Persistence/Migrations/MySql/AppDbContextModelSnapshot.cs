@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261121114124_NotificationSystemSettings";
+    public override string LastMigrationId => "20261121122516_MoodleCategoryMappings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -6181,6 +6181,37 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("MessageDispatches");
             });
 
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.MoodleCategoryMapping", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("char(36)");
+
+                b.Property<Guid>("AcademicTermId")
+                    .HasColumnType("char(36)");
+
+                b.Property<Guid>("CollegeId")
+                    .HasColumnType("char(36)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<int>("MoodleCategoryId")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AcademicTermId");
+
+                b.HasIndex("CollegeId", "AcademicTermId")
+                    .IsUnique();
+
+                b.ToTable("MoodleCategoryMappings");
+            });
+
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.Notification", b =>
             {
                 b.Property<Guid>("Id")
@@ -11718,6 +11749,21 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("MakeupExamSession");
 
                 b.Navigation("Teacher");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.MoodleCategoryMapping", b =>
+            {
+                b.HasOne("Jiaowu.Api.Domain.Academic.AcademicTerm", null)
+                    .WithMany()
+                    .HasForeignKey("AcademicTermId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Jiaowu.Api.Domain.Academic.College", null)
+                    .WithMany()
+                    .HasForeignKey("CollegeId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.Notification", b =>

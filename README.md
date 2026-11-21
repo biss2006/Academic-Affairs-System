@@ -287,7 +287,9 @@ Kubernetes 或密钥管理系统仍可覆盖文件中的值。
 
 手动关联只保存链接，不检查课程是否存在，也不创建 Moodle 账号、同步名单或自动登录。教师须在 Moodle 中已有对应课程的访问权限；如需单点登录，需要分别配置两边的身份认证。部署升级时需应用数据库迁移。
 
-管理员可对已发布且尚未关联的教学任务批量匹配或创建 Moodle 课程：系统优先检查旧版本创建的课程，再按教学任务编号匹配 Moodle 课程 ID 号码（idnumber）；未找到时创建隐藏空课程，idnumber 设置为教学任务编号。服务端配置 `Moodle__BaseUrl`（HTTPS Moodle 根地址，可含子路径）、`Moodle__CategoryId`（目标分类数字 ID）和 `Moodle__Token`（Moodle Web 服务令牌）后显示按钮。请通过环境变量或密钥管理器提供令牌，不要提交到仓库。Moodle 需要启用 REST Web 服务并为服务账户提供 `core_course_get_courses_by_field`、`core_course_create_courses` 及相应分类创建、隐藏课程查看权限。旧版自动创建课程继续使用原有标识和链接；手动关联仍支持多个教学班共用课程。师生名单需另行导入。
+管理员可对已发布且尚未关联的教学任务批量匹配或创建 Moodle 课程：系统优先检查旧版本创建的课程，再按教学任务编号匹配 Moodle 课程 ID 号码（idnumber）；未找到时创建隐藏空课程，idnumber 设置为教学任务编号。服务端配置 `Moodle__BaseUrl`（HTTPS Moodle 根地址，可含子路径）和 `Moodle__Token`（Moodle Web 服务令牌）后显示按钮。请通过环境变量或密钥管理器提供令牌，不要提交到仓库。Moodle 需要启用 REST Web 服务并为服务账户提供 `core_course_get_courses_by_field`、`core_course_create_courses` 及相应分类创建、隐藏课程查看权限。旧版自动创建课程继续使用原有标识和链接；手动关联仍支持多个教学班共用课程。师生名单需另行导入。
+
+建议在 Moodle 按“学院 → 学期”建立分类。校级教务管理员在“教学任务 → Moodle 分类映射”中，为每个课程所属学院和开课学期填写对应的 Moodle 学期子分类数字 ID。公共课也使用课程所属学院。新建或复制课程必须有映射；匹配到已有课程不需要映射，也不会移动其分类。升级后需应用数据库迁移并配置映射，即使旧环境设置了 `Moodle__CategoryId` 也不会作为教学任务的回退分类。修改映射不会移动已关联课程。
 
 配置 `Moodle__TeacherRoleId` 并为服务账户提供 `core_user_get_users_by_field`、`enrol_manual_enrol_users` 和相应用户查询、手动选课及角色分配权限后，管理员可在已关联的教学任务中同步授课教师。教务工号须与 Moodle 用户名一致；系统先检查所有教师账号，再加入课程，不会自动创建账号或移除 Moodle 中已有的教师。课程需启用 Moodle 手动选课方式。
 

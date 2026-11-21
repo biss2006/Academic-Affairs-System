@@ -1,5 +1,7 @@
 export default {
   moodle: {
+    categoryMapping: "Moodle 分类映射", categoryMappingHint: "按课程所属学院和学期填写 Moodle 目标子分类的数字 ID。公共课使用课程所属学院；修改映射不会移动已关联课程。",
+    categoryCollege: "课程所属学院", categoryTerm: "开课学期", categoryId: "Moodle 分类数字 ID", categoryRequired: "请选择学院、学期并填写分类 ID", categoryDeleteConfirm: "删除后该学院和学期不能新建或复制 Moodle 课程，确认删除？",
     myCourses: "我的 Moodle 课程",
     manage: "关联 Moodle", hint: "粘贴已有 Moodle 课程的 HTTPS 地址；留空可解除关联。教师需要具备 Moodle 课程访问权限。",
     placeholder: "https://moodle.example.edu/course/view.php?id=123", save: "保存", cancel: "取消", saved: "Moodle 课程关联已保存", open: "进入 Moodle 课程", linked: "已关联 Moodle",

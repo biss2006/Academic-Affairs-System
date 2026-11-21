@@ -32,6 +32,39 @@ const nextCursor = ref<string>();
 const hasMore = ref(false);
 const dialogVisible = ref(false);
 const moodleDialog = ref(false);
+const moodleCategoryDialog = ref(false);
+const moodleCategoryMappings = ref<any[]>([]);
+const moodleCategoryForm = reactive<{ collegeId: string; academicTermId: string; moodleCategoryId: number | undefined }>({ collegeId: '', academicTermId: '', moodleCategoryId: undefined });
+const moodleCategorySaving = ref(false);
+
+async function loadMoodleCategories() {
+  try { moodleCategoryMappings.value = (await http.get('/moodle-courses/category-mappings')).data; }
+  catch (error) { ElMessage.error(apiErrorMessage(error)); }
+}
+async function openMoodleCategories() {
+  moodleCategoryDialog.value = true;
+  moodleCategoryForm.academicTermId = query.academicTermId ?? '';
+  await loadMoodleCategories();
+}
+async function saveMoodleCategory() {
+  if (!moodleCategoryForm.collegeId || !moodleCategoryForm.academicTermId || !moodleCategoryForm.moodleCategoryId) {
+    ElMessage.warning(t('moodle.categoryRequired')); return;
+  }
+  moodleCategorySaving.value = true;
+  try {
+    await http.put('/moodle-courses/category-mappings', moodleCategoryForm);
+    ElMessage.success(t('moodle.saved'));
+    await loadMoodleCategories();
+  } catch (error) { ElMessage.error(apiErrorMessage(error)); }
+  finally { moodleCategorySaving.value = false; }
+}
+async function deleteMoodleCategory(row: any) {
+  try {
+    await ElMessageBox.confirm(t('moodle.categoryDeleteConfirm'), t('moodle.categoryMapping'), { type: 'warning' });
+    await http.delete(`/moodle-courses/category-mappings/${row.id}`);
+    await loadMoodleCategories();
+  } catch (error) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)); }
+}
 const moodleSaving = ref(false);
 const moodleAvailable = ref(false);
 const moodleTeacherSync = ref(false);
@@ -909,6 +942,21 @@ onMounted(async () => {
 
 <template>
   <div class="page-stack">
+    <el-dialog v-model="moodleCategoryDialog" :title="t('moodle.categoryMapping')" width="min(760px, 95vw)">
+      <p>{{ t('moodle.categoryMappingHint') }}</p>
+      <el-form label-position="top">
+        <el-form-item :label="t('moodle.categoryCollege')"><el-select v-model="moodleCategoryForm.collegeId" filterable><el-option v-for="item in courseColleges" :key="item.id" :value="item.id" :label="item.name" /></el-select></el-form-item>
+        <el-form-item :label="t('moodle.categoryTerm')"><el-select v-model="moodleCategoryForm.academicTermId" filterable><el-option v-for="item in terms" :key="item.id" :value="item.id" :label="academicTermLabel(item)" /></el-select></el-form-item>
+        <el-form-item :label="t('moodle.categoryId')"><el-input-number v-model="moodleCategoryForm.moodleCategoryId" :min="1" :precision="0" /></el-form-item>
+        <el-button type="primary" :loading="moodleCategorySaving" @click="saveMoodleCategory">{{ t('moodle.save') }}</el-button>
+      </el-form>
+      <el-table :data="moodleCategoryMappings">
+        <el-table-column :label="t('moodle.categoryCollege')"><template #default="{ row }">{{ courseColleges.find(item => item.id === row.collegeId)?.name ?? row.collegeId }}</template></el-table-column>
+        <el-table-column :label="t('moodle.categoryTerm')"><template #default="{ row }">{{ terms.find(item => item.id === row.academicTermId)?.name ?? row.academicTermId }}</template></el-table-column>
+        <el-table-column prop="moodleCategoryId" :label="t('moodle.categoryId')" />
+        <el-table-column :label="t('businessLabels.actions')"><template #default="{ row }"><el-button link type="danger" @click="deleteMoodleCategory(row)">{{ t('businessLabels.delete') }}</el-button></template></el-table-column>
+      </el-table>
+    </el-dialog>
     <el-dialog v-model="moodleDialog" :title="t('moodle.manage')" width="min(560px, 95vw)">
       <p>{{ t('moodle.hint') }}</p>
       <el-input v-model="moodleUrl" maxlength="2048" :placeholder="t('moodle.placeholder')" clearable />
@@ -934,6 +982,7 @@ onMounted(async () => {
         </p>
       </div>
       <div class="page-actions">
+        <el-button v-if="isSuperAdmin || isAcademicAdmin" @click="openMoodleCategories">{{ t('moodle.categoryMapping') }}</el-button>
         <el-button v-if="canGeneratePublic" @click="openGeneration">{{
           t("teachingTaskTemplate.generateMergedPublicClasses")
         }}</el-button>

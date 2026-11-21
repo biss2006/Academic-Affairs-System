@@ -17,6 +17,42 @@ public sealed class MoodleCoursesController(AppDbContext db, ICurrentUserDataSco
     [HttpGet("availability")]
     public ActionResult Availability() => Ok(new { available = moodle.IsConfigured, teacherSync = moodle.CanSyncTeachers, studentSync = moodle.CanSyncStudents });
 
+    [HttpGet("category-mappings")]
+    [Authorize(Roles = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin)]
+    public async Task<ActionResult> GetCategoryMappings(CancellationToken ct) =>
+        Ok(await db.MoodleCategoryMappings.AsNoTracking().OrderBy(x => x.CollegeId).ThenBy(x => x.AcademicTermId)
+            .Select(x => new { x.Id, x.CollegeId, x.AcademicTermId, x.MoodleCategoryId }).ToListAsync(ct));
+
+    [HttpPut("category-mappings")]
+    [Authorize(Roles = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin)]
+    public async Task<ActionResult> SetCategoryMapping(MoodleCategoryMappingRequest request, CancellationToken ct)
+    {
+        if (request.MoodleCategoryId <= 0 || !await db.Colleges.AnyAsync(x => x.Id == request.CollegeId, ct) ||
+            !await db.AcademicTerms.AnyAsync(x => x.Id == request.AcademicTermId, ct))
+            return BadRequest(new ProblemDetails { Detail = "请选择有效的学院、学期和 Moodle 分类数字 ID。", Status = 400 });
+        var item = await db.MoodleCategoryMappings.SingleOrDefaultAsync(x => x.CollegeId == request.CollegeId && x.AcademicTermId == request.AcademicTermId, ct);
+        if (item is null)
+        {
+            item = new MoodleCategoryMapping { CollegeId = request.CollegeId, AcademicTermId = request.AcademicTermId };
+            db.MoodleCategoryMappings.Add(item);
+        }
+        item.MoodleCategoryId = request.MoodleCategoryId;
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException) { return Conflict(new ProblemDetails { Detail = "映射已更改，请刷新后重试。", Status = 409 }); }
+        return NoContent();
+    }
+
+    [HttpDelete("category-mappings/{id:guid}")]
+    [Authorize(Roles = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin)]
+    public async Task<ActionResult> DeleteCategoryMapping(Guid id, CancellationToken ct)
+    {
+        var item = await db.MoodleCategoryMappings.SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (item is null) return NotFound();
+        db.MoodleCategoryMappings.Remove(item);
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
     [HttpPost("teaching-tasks/{id:guid}/students")]
     public async Task<ActionResult> SyncStudents(Guid id, CancellationToken ct)
     {
@@ -73,7 +109,8 @@ public sealed class MoodleCoursesController(AppDbContext db, ICurrentUserDataSco
         if (task.MoodleCourseUrl is not null) return Conflict(new ProblemDetails { Detail = "该教学任务已有 Moodle 课程关联。", Status = 409 });
         try
         {
-            var url = await moodle.CreateOrRecoverAsync(task.Id, task.TaskNumber, task.Name, ct);
+            var categoryId = await CategoryForTaskAsync(task, ct);
+            var url = await moodle.CreateOrRecoverAsync(task.Id, task.TaskNumber, task.Name, ct, categoryId);
             var updated = await db.TeachingTasks.Where(x => x.Id == id && x.MoodleCourseUrl == null && x.Status == TeachingTaskStatus.Published)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.MoodleCourseUrl, url), ct);
             if (updated == 0) return Conflict(new ProblemDetails { Detail = "教学任务状态或课程关联已更改；请检查 Moodle 课程后重新操作。", Status = 409 });
@@ -102,7 +139,8 @@ public sealed class MoodleCoursesController(AppDbContext db, ICurrentUserDataSco
             return Conflict(new ProblemDetails { Detail = "仅已发布且未关联的教学任务可以复制课程。", Status = 409 });
         try
         {
-            var url = await moodle.CopyCourseAsync(task.Id, task.TaskNumber, task.Name, request.TemplateId, ct);
+            var categoryId = await CategoryForTaskAsync(task, ct);
+            var url = await moodle.CopyCourseAsync(task.Id, task.TaskNumber, task.Name, request.TemplateId, ct, categoryId);
             var updated = await db.TeachingTasks.Where(x => x.Id == id && x.MoodleCourseUrl == null && x.Status == TeachingTaskStatus.Published)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.MoodleCourseUrl, url), ct);
             if (updated == 0) return Conflict(new ProblemDetails { Detail = "教学任务已更改，请在 Moodle 检查复制结果并手动关联。", Status = 409 });
@@ -113,9 +151,15 @@ public sealed class MoodleCoursesController(AppDbContext db, ICurrentUserDataSco
             return StatusCode(502, new ProblemDetails { Title = "Moodle 课程复制失败", Detail = ex.Message + " 如已开始复制，请在 Moodle 检查是否产生未完成的课程。", Status = 502 });
         }
     }
+    private async Task<int> CategoryForTaskAsync(TeachingTask task, CancellationToken ct) =>
+        await db.MoodleCategoryMappings.AsNoTracking()
+            .Where(x => x.CollegeId == task.Course!.CollegeId && x.AcademicTermId == task.AcademicTermId)
+            .Select(x => (int?)x.MoodleCategoryId).SingleOrDefaultAsync(ct) ?? -1;
+
     private bool CanManageOrTeach(TeachingTask task) =>
         TeachingTaskMaintenancePolicy.CanManage(scope.Current, task.Course!.CollegeId, task.Course.Nature) ||
         scope.Current.IsInRole(SystemRoles.Teacher) && task.Teachers.Any(t => t.Teacher!.UserId == scope.Current.UserId);
 }
 
 public sealed record MoodleCopyRequest(long TemplateId);
+public sealed record MoodleCategoryMappingRequest(Guid CollegeId, Guid AcademicTermId, int MoodleCategoryId);

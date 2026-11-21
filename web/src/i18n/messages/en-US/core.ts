@@ -1,5 +1,7 @@
 export default {
   moodle: {
+    categoryMapping: "Moodle category mappings", categoryMappingHint: "Map the course's owning college and term to a Moodle subcategory ID. Public courses use their owning college. Existing linked courses are not moved.",
+    categoryCollege: "Course college", categoryTerm: "Term", categoryId: "Moodle category ID", categoryRequired: "Select a college and term and enter a category ID", categoryDeleteConfirm: "Removing this mapping prevents new Moodle courses from being created or copied for this college and term. Continue?",
     myCourses: "My Moodle courses",
     manage: "Link Moodle", hint: "Paste the HTTPS address of an existing Moodle course. Clear it to unlink. Teachers need access to the course in Moodle.",
     placeholder: "https://moodle.example.edu/course/view.php?id=123", save: "Save", cancel: "Cancel", saved: "Moodle course link saved", open: "Open Moodle course", linked: "Moodle linked",

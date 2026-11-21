@@ -7,6 +7,18 @@ namespace Jiaowu.Api.Tests;
 public sealed class MoodleCourseClientTests
 {
     [Fact]
+    public async Task CreateCourse_UsesMappedCategoryAndRejectsMissingMapping()
+    {
+        var handler = new StubHandler();
+        var client = Client(handler);
+        await client.CreateOrRecoverAsync(Guid.NewGuid(), "TASK-1", "课程", CancellationToken.None, 27);
+        Assert.Contains("courses%5B0%5D%5Bcategoryid%5D=27", handler.Requests.Last());
+        var before = handler.Requests.Count;
+        await Assert.ThrowsAsync<MoodleIntegrationException>(() => client.CreateOrRecoverAsync(Guid.NewGuid(), "TASK-2", "课程", CancellationToken.None, -1));
+        Assert.DoesNotContain(handler.Requests.Skip(before), x => x.Contains("core_course_create_courses"));
+    }
+
+    [Fact]
     public async Task MatchesExistingIdNumberAndResolvesNumberLinksForEnrolment()
     {
         var handler = new NumberHandler();
@@ -15,7 +27,7 @@ public sealed class MoodleCourseClientTests
             ["Moodle:BaseUrl"] = "https://moodle.example.edu/sub", ["Moodle:Token"] = "token", ["Moodle:CategoryId"] = "4", ["Moodle:StudentRoleId"] = "5"
         }).Build();
         var client = new MoodleCourseClient(new Factory(new HttpClient(handler)), config);
-        Assert.Equal("https://moodle.example.edu/sub/course/view.php?id=42", await client.CreateOrRecoverAsync(Guid.NewGuid(), "TASK-1", "课程", CancellationToken.None));
+        Assert.Equal("https://moodle.example.edu/sub/course/view.php?id=42", await client.CreateOrRecoverAsync(Guid.NewGuid(), "TASK-1", "课程", CancellationToken.None, -1));
         Assert.DoesNotContain(handler.Requests, x => x.Contains("core_course_create_courses"));
         await client.SyncStudentsAsync("https://moodle.example.edu/sub/course/view.php?idnumber=TASK-1", ["S01"], CancellationToken.None);
         Assert.Contains("enrolments%5B0%5D%5Bcourseid%5D=42", handler.Requests.Last());

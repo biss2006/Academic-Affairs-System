@@ -73,15 +73,15 @@ public sealed class MoodleCourseClient(IHttpClientFactory clients, IConfiguratio
     {
         var address = configuration["Moodle:BaseUrl"]?.Trim().TrimEnd('/') + "/";
         token = configuration["Moodle:Token"]?.Trim() ?? "";
-        var validCategory = int.TryParse(configuration["Moodle:CategoryId"], out categoryId) && categoryId > 0;
+        int.TryParse(configuration["Moodle:CategoryId"], out categoryId);
         var validUri = Uri.TryCreate(address, UriKind.Absolute, out var parsed) &&
             parsed.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(parsed.UserInfo) &&
             string.IsNullOrEmpty(parsed.Query) && string.IsNullOrEmpty(parsed.Fragment);
         baseUri = validUri ? parsed! : null!;
-        return validUri && token.Length > 0 && validCategory;
+        return validUri && token.Length > 0;
     }
 
-    public async Task<string> CreateOrRecoverAsync(Guid taskId, string taskNumber, string name, CancellationToken ct)
+    public async Task<string> CreateOrRecoverAsync(Guid taskId, string taskNumber, string name, CancellationToken ct, int? mappedCategoryId = null)
     {
         if (!TryGetSettings(out var baseUri, out var token, out var categoryId))
             throw new MoodleIntegrationException("Moodle 未配置或配置无效。");
@@ -94,6 +94,8 @@ public sealed class MoodleCourseClient(IHttpClientFactory clients, IConfiguratio
         var found = legacy ?? matching;
         if (found is null)
         {
+            categoryId = mappedCategoryId ?? categoryId;
+            if (categoryId <= 0) throw new MoodleIntegrationException("请先配置该学院和学期的 Moodle 分类。");
             using var created = await CallAsync(baseUri, token, "core_course_create_courses", new()
             {
                 ["courses[0][fullname]"] = name,
@@ -110,9 +112,11 @@ public sealed class MoodleCourseClient(IHttpClientFactory clients, IConfiguratio
         return new Uri(baseUri, "course/view.php?id=" + found.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToString();
     }
 
-    public async Task<string> CopyCourseAsync(Guid taskId, string taskNumber, string name, long templateId, CancellationToken ct)
+    public async Task<string> CopyCourseAsync(Guid taskId, string taskNumber, string name, long templateId, CancellationToken ct, int? mappedCategoryId = null)
     {
         if (!TryGetSettings(out var baseUri, out var token, out var categoryId)) throw new MoodleIntegrationException("Moodle 未配置或配置无效。");
+        categoryId = mappedCategoryId ?? categoryId;
+        if (categoryId <= 0) throw new MoodleIntegrationException("请先配置该学院和学期的 Moodle 分类。");
         if (templateId <= 0) throw new MoodleIntegrationException("请输入有效的模板课程 ID。");
         var key = "jiaowu-" + taskId.ToString("N");
         await EnsureNoCopyAsync(baseUri, token, taskId, ct);
