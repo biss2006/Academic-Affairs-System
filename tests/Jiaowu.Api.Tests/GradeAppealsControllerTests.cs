@@ -14,6 +14,22 @@ namespace Jiaowu.Api.Tests;
 public sealed class GradeAppealsControllerTests
 {
     [Fact]
+    public async Task New_appeal_uses_database_window()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        fixture.Record.PublishedAt = DateTime.UtcNow.AddDays(-2);
+        fixture.Db.BusinessSettings.Add(new Jiaowu.Api.Domain.System.BusinessSetting {
+            Id = Jiaowu.Api.Infrastructure.Configuration.BusinessSettingsReader.SettingId,
+            BrandName = "品牌", InstitutionName = "学校", ProductName = "产品", ShortName = "简称", Tagline = "标语", Description = "介绍",
+            IssuingOffice = "教务处", DocumentNumberPrefix = "TEST", GradeAppealWindowDays = 1
+        });
+        await fixture.Db.SaveChangesAsync();
+        var result = await fixture.StudentController().Create(new CreateGradeAppealRequest(fixture.Record.Id, "成绩与公布的结果不一致"), CancellationToken.None);
+        Assert.IsType<ConflictObjectResult>(result);
+        Assert.Empty(fixture.Db.GradeAppeals);
+    }
+
+    [Fact]
     public async Task Student_can_appeal_published_grade_but_not_duplicate_active_appeal()
     {
         await using var fixture = await Fixture.CreateAsync();

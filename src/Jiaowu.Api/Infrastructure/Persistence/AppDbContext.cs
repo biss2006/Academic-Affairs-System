@@ -11,6 +11,7 @@ namespace Jiaowu.Api.Infrastructure.Persistence;
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     : IdentityDbContext<ApplicationUser, ApplicationRole, Guid>(options)
 {
+    public DbSet<BusinessSetting> BusinessSettings => Set<BusinessSetting>();
     public DbSet<UserNavigationPreference> UserNavigationPreferences =>
         Set<UserNavigationPreference>();
     public DbSet<Campus> Campuses => Set<Campus>();

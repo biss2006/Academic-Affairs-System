@@ -188,6 +188,10 @@ public sealed class DevelopmentSqliteMigrator(
             """,
             cancellationToken);
 
+        await ApplyMigrationAsync("20261121_business_settings", new[] {
+            "CREATE TABLE IF NOT EXISTS \"BusinessSettings\" (\"Id\" TEXT NOT NULL PRIMARY KEY, \"BrandName\" TEXT NOT NULL, \"InstitutionName\" TEXT NOT NULL, \"ProductName\" TEXT NOT NULL, \"ShortName\" TEXT NOT NULL, \"Tagline\" TEXT NOT NULL, \"Description\" TEXT NOT NULL, \"IssuingOffice\" TEXT NOT NULL, \"DocumentNumberPrefix\" TEXT NOT NULL, \"GradeAppealWindowDays\" INTEGER NOT NULL, \"CreatedAt\" TEXT NOT NULL, \"UpdatedAt\" TEXT NOT NULL);"
+        }, cancellationToken);
+
         await ApplyMigrationAsync("20261120_approval_archive_settings", new[] {
             "CREATE TABLE IF NOT EXISTS \"ApprovalArchiveSettings\" (\"Id\" TEXT NOT NULL PRIMARY KEY, \"ApprovalType\" TEXT NOT NULL, \"DepartmentsJson\" TEXT NOT NULL, \"CreatedAt\" TEXT NOT NULL, \"UpdatedAt\" TEXT NOT NULL);",
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ApprovalArchiveSettings_ApprovalType\" ON \"ApprovalArchiveSettings\" (\"ApprovalType\");"

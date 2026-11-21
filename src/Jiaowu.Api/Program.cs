@@ -352,9 +352,10 @@ if (string.IsNullOrWhiteSpace(operationsOptions.BackupDirectory) ||
 }
 
 builder.Services.AddSingleton(databaseOptions);
-builder.Services.AddSingleton(brandingOptions);
+builder.Services.AddScoped<BusinessSettingsReader>();
+builder.Services.AddScoped(sp => sp.GetRequiredService<BusinessSettingsReader>().Brand());
 builder.Services.AddSingleton(cacheOptions);
-builder.Services.AddSingleton(officialDocumentOptions);
+builder.Services.AddScoped(sp => sp.GetRequiredService<BusinessSettingsReader>().Document());
 builder.Services.AddSingleton(backgroundJobOptions);
 builder.Services.AddSingleton(operationsOptions);
 builder.Services.AddSingleton(observabilityOptions);
@@ -591,7 +592,7 @@ else
     builder.Services.AddHostedService<InMemoryBackgroundJobWorker>();
 }
 builder.Services.AddHostedService<BackgroundJobOutboxPublisher>();
-builder.Services.AddSingleton<IOfficialDocumentPdfGenerator, OfficialDocumentPdfGenerator>();
+builder.Services.AddScoped<IOfficialDocumentPdfGenerator, OfficialDocumentPdfGenerator>();
 builder.Services.AddScoped<OfficialDocumentService>();
 
 var authentication = builder.Services
@@ -999,6 +1000,9 @@ using (var scope = app.Services.CreateScope())
 {
     await scope.ServiceProvider.GetRequiredService<DatabaseInitializer>()
         .InitializeAsync(migrateOnly);
+
+    if (!migrateOnly)
+        await scope.ServiceProvider.GetRequiredService<BusinessSettingsReader>().InitializeAsync();
 
     if (seedDemoData)
     {

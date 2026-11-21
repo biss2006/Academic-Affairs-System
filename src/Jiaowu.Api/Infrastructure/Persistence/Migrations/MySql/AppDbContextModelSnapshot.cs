@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261121052608_TeachingTaskMoodleCourse";
+    public override string LastMigrationId => "20261121113416_BusinessSettings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -9359,6 +9359,66 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("State", "CreatedAt");
 
                 b.ToTable("BackgroundJobOutboxMessages");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.System.BusinessSetting", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("char(36)");
+
+                b.Property<string>("BrandName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("varchar(100)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("varchar(500)");
+
+                b.Property<string>("DocumentNumberPrefix")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("varchar(32)");
+
+                b.Property<int>("GradeAppealWindowDays")
+                    .HasColumnType("int");
+
+                b.Property<string>("InstitutionName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("varchar(100)");
+
+                b.Property<string>("IssuingOffice")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("varchar(100)");
+
+                b.Property<string>("ProductName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("varchar(200)");
+
+                b.Property<string>("ShortName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("varchar(100)");
+
+                b.Property<string>("Tagline")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("varchar(200)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.HasKey("Id");
+
+                b.ToTable("BusinessSettings");
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.System.PluginInstallation", b =>

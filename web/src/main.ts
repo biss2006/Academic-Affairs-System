@@ -14,6 +14,7 @@ import { initializeNativeAppLinks } from './services/nativeAppLinks'
 import { goLogin, setRouter } from './utils/navigate'
 import { initializeAuthSession } from './auth/session'
 import { i18n } from './i18n'
+import { refreshBranding } from './config/branding'
 
 const app = createApp(App)
 app.use(createPinia())
@@ -24,6 +25,7 @@ window.addEventListener('mingxu-session-expired', () => {
   goLogin()
 })
 initializeAuthSession()
+void refreshBranding().catch(() => {})
 app.mount('#app')
 void initializePwa()
 void initializeAppUpdates()

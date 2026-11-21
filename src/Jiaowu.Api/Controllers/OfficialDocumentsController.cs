@@ -230,12 +230,14 @@ public sealed class OfficialDocumentsController(
 
         try
         {
+            var issuingOffice = await db.BusinessSettings.AsNoTracking().Where(x => x.Id == Jiaowu.Api.Infrastructure.Configuration.BusinessSettingsReader.SettingId)
+                .Select(x => x.IssuingOffice).SingleOrDefaultAsync(cancellationToken) ?? options.Value.IssuingOffice;
             var document = await service.CreateAsync(
                 studentId.Value,
                 request.Type,
                 purpose,
                 userId,
-                $"{options.Value.IssuingOffice}自助签发",
+                $"{issuingOffice}自助签发",
                 VerificationBaseUrl(),
                 null,
                 cancellationToken);

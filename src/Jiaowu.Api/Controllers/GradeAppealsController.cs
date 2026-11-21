@@ -112,8 +112,10 @@ public sealed class GradeAppealsController(
         if (!publishedAt.HasValue) return ConflictProblem("只能对已正式发布的成绩提出异议。");
         if (sheet.TeachingTask!.Status == TeachingTaskStatus.Closed)
             return ConflictProblem("教学班已经归档结课，不能直接发起异议，请联系教务部门处理历史成绩。");
-        if (DateTime.UtcNow > publishedAt.Value.AddDays(options.Value.WindowDays))
-            return ConflictProblem($"成绩异议期限为发布后 {options.Value.WindowDays} 天，当前已超过期限。");
+        var windowDays = await db.BusinessSettings.AsNoTracking().Where(x => x.Id == Jiaowu.Api.Infrastructure.Configuration.BusinessSettingsReader.SettingId)
+            .Select(x => (int?)x.GradeAppealWindowDays).SingleOrDefaultAsync(cancellationToken) ?? options.Value.WindowDays;
+        if (DateTime.UtcNow > publishedAt.Value.AddDays(windowDays))
+            return ConflictProblem($"成绩异议期限为发布后 {windowDays} 天，当前已超过期限。");
         if (await db.GradeAppeals.AnyAsync(x => x.GradeRecordId == record.Id &&
             (x.Status == GradeAppealStatus.Submitted ||
              x.Status == GradeAppealStatus.ModificationPending), cancellationToken))

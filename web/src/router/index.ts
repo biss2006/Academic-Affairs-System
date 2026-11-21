@@ -505,6 +505,12 @@ const router = createRouter({
           meta: { permission: 'identity.users.manage' },
         },
         {
+          path: 'business-settings',
+          name: 'business-settings',
+          component: () => import('../views/BusinessSettingsView.vue'),
+          meta: { roles: ['SuperAdmin'] },
+        },
+        {
           path: 'operations',
           name: 'operations',
           component: () => import('../views/OperationsConsoleView.vue'),
