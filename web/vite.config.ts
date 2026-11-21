@@ -92,6 +92,20 @@ export default defineConfig(({ mode }) => {
           ],
         },
       }),
+      {
+        name: 'runtime-branding-manifest',
+        enforce: 'post',
+        transformIndexHtml: {
+          order: 'post',
+          handler(html: string) {
+            if (isCapacitor) return html
+            const apiBase = (env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
+            // A manifest hosted on another origin cannot safely use this site's start URL and scope.
+            if (!apiBase.startsWith('/') || apiBase.startsWith('//')) return html
+            return html.replace(/(<link\s+rel="manifest"\s+href=")[^"]+("\s*\/?>)/, `$1${escapeHtml(apiBase)}/business-settings/manifest.webmanifest$2`)
+          },
+        },
+      },
     ],
     base: isCapacitor ? './' : '/',
     build: {

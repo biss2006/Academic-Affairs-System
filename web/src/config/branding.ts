@@ -17,4 +17,5 @@ export async function refreshBranding() {
   if (!response.ok) throw new Error('Unable to load branding')
   Object.assign(branding, await response.json() as AppBranding)
   document.title = branding.productName
+  document.querySelector('meta[name="description"]')?.setAttribute('content', branding.description)
 }

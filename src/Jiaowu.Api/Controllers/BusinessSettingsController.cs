@@ -16,6 +16,19 @@ public sealed class BusinessSettingsController(AppDbContext db, BusinessSettings
     [AllowAnonymous]
     public IActionResult Branding() => Ok(reader.Brand());
 
+    [HttpGet("manifest.webmanifest")]
+    [AllowAnonymous]
+    public IActionResult Manifest()
+    {
+        var brand = reader.Brand();
+        Response.Headers.CacheControl = "no-store";
+        return new JsonResult(new {
+            name = brand.ProductName, short_name = brand.ShortName, description = brand.Description,
+            theme_color = "#152550", background_color = "#152550", display = "standalone", start_url = "/", scope = "/",
+            icons = new[] { new { src = "/favicon.svg", sizes = "any", type = "image/svg+xml", purpose = "any maskable" } }
+        }) { ContentType = "application/manifest+json" };
+    }
+
     [HttpGet]
     [Authorize(Roles = SystemRoles.SuperAdmin)]
     public IActionResult Get() => Ok(reader.Read());

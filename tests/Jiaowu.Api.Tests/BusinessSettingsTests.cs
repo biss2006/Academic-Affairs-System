@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.AspNetCore.Http;
+using System.Text.Json;
 
 namespace Jiaowu.Api.Tests;
 
@@ -37,5 +39,11 @@ public sealed class BusinessSettingsTests
         Assert.Equal("NEW", nextRequest.Document().DocumentNumberPrefix);
         Assert.Equal(30, nextRequest.Read().GradeAppealWindowDays);
         Assert.Single(await db.BusinessSettings.ToListAsync());
+        var publicController = new BusinessSettingsController(db, nextRequest) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
+        var manifest = Assert.IsType<JsonResult>(publicController.Manifest());
+        var manifestJson = JsonSerializer.SerializeToElement(manifest.Value);
+        Assert.Equal("新产品", manifestJson.GetProperty("name").GetString());
+        Assert.Equal("新简称", manifestJson.GetProperty("short_name").GetString());
+        Assert.Equal("no-store", publicController.Response.Headers.CacheControl.ToString());
     }
 }
