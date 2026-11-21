@@ -5,6 +5,43 @@ namespace Jiaowu.Api.Infrastructure.Teaching;
 public sealed class MoodleCourseClient(IHttpClientFactory clients, IConfiguration configuration)
 {
     public bool IsConfigured => TryGetSettings(out _, out _, out _);
+    public bool CanSyncTeachers => IsConfigured && int.TryParse(configuration["Moodle:TeacherRoleId"], out var role) && role > 0;
+
+    public async Task SyncTeachersAsync(string courseUrl, IReadOnlyList<string> teacherNumbers, CancellationToken ct)
+    {
+        if (!TryGetSettings(out var baseUri, out var token, out _) ||
+            !int.TryParse(configuration["Moodle:TeacherRoleId"], out var roleId) || roleId <= 0)
+            throw new MoodleIntegrationException("请配置 Moodle 教师角色 ID 和服务连接。");
+        if (!Uri.TryCreate(courseUrl, UriKind.Absolute, out var courseUri) ||
+            !string.Equals(courseUri.GetLeftPart(UriPartial.Path), new Uri(baseUri, "course/view.php").GetLeftPart(UriPartial.Path), StringComparison.OrdinalIgnoreCase) ||
+            !Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(courseUri.Query).TryGetValue("id", out var idText) ||
+            !long.TryParse(idText.ToString(), out var courseId) || courseId <= 0)
+            throw new MoodleIntegrationException("课程链接与配置的 Moodle 站点不匹配，无法同步教师。");
+        if (teacherNumbers.Count == 0) throw new MoodleIntegrationException("教学任务没有授课教师。");
+        var usersQuery = new Dictionary<string, string> { ["field"] = "username" };
+        for (var i = 0; i < teacherNumbers.Count; i++) usersQuery[$"values[{i}]"] = teacherNumbers[i];
+        using var response = await CallAsync(baseUri, token, "core_user_get_users_by_field", usersQuery, ct);
+        if (response.RootElement.ValueKind != JsonValueKind.Array) throw new MoodleIntegrationException("Moodle 用户查询结果无效。");
+        var users = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        foreach (var user in response.RootElement.EnumerateArray())
+        {
+            if (!user.TryGetProperty("username", out var username) || username.ValueKind != JsonValueKind.String ||
+                !user.TryGetProperty("id", out var id) || !id.TryGetInt64(out var userId) || userId <= 0 ||
+                (user.TryGetProperty("suspended", out var suspended) && (suspended.ValueKind == JsonValueKind.True || suspended.ValueKind == JsonValueKind.Number && suspended.GetInt32() != 0)) ||
+                !users.TryAdd(username.GetString()!, userId))
+                throw new MoodleIntegrationException("Moodle 用户信息无效或存在重复、停用账号。");
+        }
+        if (teacherNumbers.Any(number => !users.ContainsKey(number)))
+            throw new MoodleIntegrationException("部分教师工号未匹配到 Moodle 用户名，请检查账号后重试。");
+        var enrollments = new Dictionary<string, string>();
+        for (var i = 0; i < teacherNumbers.Count; i++)
+        {
+            enrollments[$"enrolments[{i}][roleid]"] = roleId.ToString();
+            enrollments[$"enrolments[{i}][userid]"] = users[teacherNumbers[i]].ToString();
+            enrollments[$"enrolments[{i}][courseid]"] = courseId.ToString();
+        }
+        using var enrolled = await CallAsync(baseUri, token, "enrol_manual_enrol_users", enrollments, ct);
+    }
 
     private bool TryGetSettings(out Uri baseUri, out string token, out int categoryId)
     {
@@ -23,6 +60,7 @@ public sealed class MoodleCourseClient(IHttpClientFactory clients, IConfiguratio
         if (!TryGetSettings(out var baseUri, out var token, out var categoryId))
             throw new MoodleIntegrationException("Moodle 未配置或配置无效。");
         var key = "jiaowu-" + taskId.ToString("N");
+        await EnsureNoCopyAsync(baseUri, token, taskId, ct);
         var found = await FindAsync(baseUri, token, key, ct);
         if (found is null)
         {
@@ -40,6 +78,38 @@ public sealed class MoodleCourseClient(IHttpClientFactory clients, IConfiguratio
             found = newId;
         }
         return new Uri(baseUri, "course/view.php?id=" + found.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToString();
+    }
+
+    public async Task<string> CopyCourseAsync(Guid taskId, string name, long templateId, CancellationToken ct)
+    {
+        if (!TryGetSettings(out var baseUri, out var token, out var categoryId)) throw new MoodleIntegrationException("Moodle 未配置或配置无效。");
+        if (templateId <= 0) throw new MoodleIntegrationException("请输入有效的模板课程 ID。");
+        var key = "jiaowu-" + taskId.ToString("N");
+        await EnsureNoCopyAsync(baseUri, token, taskId, ct);
+        if (await FindAsync(baseUri, token, key, ct) is not null)
+            throw new MoodleIntegrationException("Moodle 中已存在相同标识的课程，请检查后手动关联。");
+        key = "jiaowu-copy-" + taskId.ToString("N");
+        using var copied = await CallAsync(baseUri, token, "core_course_duplicate_course", new()
+        {
+            ["courseid"] = templateId.ToString(), ["fullname"] = name, ["shortname"] = key,
+            ["categoryid"] = categoryId.ToString(), ["visible"] = "0",
+            ["options[0][name]"] = "users", ["options[0][value]"] = "0",
+            ["options[1][name]"] = "role_assignments", ["options[1][value]"] = "0"
+        }, ct);
+        if (copied.RootElement.ValueKind != JsonValueKind.Object || !copied.RootElement.TryGetProperty("id", out var id) || !id.TryGetInt64(out var courseId) || courseId <= 0)
+            throw new MoodleIntegrationException("复制结果不确定，请在 Moodle 核对课程后手动关联。");
+        return new Uri(baseUri, "course/view.php?id=" + courseId.ToString()).ToString();
+    }
+
+    private async Task EnsureNoCopyAsync(Uri baseUri, string token, Guid taskId, CancellationToken ct)
+    {
+        using var result = await CallAsync(baseUri, token, "core_course_get_courses_by_field", new()
+        {
+            ["field"] = "shortname", ["value"] = "jiaowu-copy-" + taskId.ToString("N")
+        }, ct);
+        if (result.RootElement.ValueKind != JsonValueKind.Object || !result.RootElement.TryGetProperty("courses", out var courses) || courses.ValueKind != JsonValueKind.Array)
+            throw new MoodleIntegrationException("Moodle 返回的查询结果无效。");
+        if (courses.GetArrayLength() > 0) throw new MoodleIntegrationException("Moodle 中已存在复制课程或未完成的复制，请检查后手动关联或处理。");
     }
 
     private async Task<long?> FindAsync(Uri baseUri, string token, string key, CancellationToken ct)

@@ -3,6 +3,9 @@ export default {
     manage: "关联 Moodle", hint: "粘贴已有 Moodle 课程的 HTTPS 地址；留空可解除关联。教师需要具备 Moodle 课程访问权限。",
     placeholder: "https://moodle.example.edu/course/view.php?id=123", save: "保存", cancel: "取消", saved: "Moodle 课程关联已保存", open: "进入 Moodle 课程", linked: "已关联 Moodle",
     create: "创建空课程", createConfirm: "将在 Moodle 创建隐藏的空课程并关联当前教学任务。教师和学生尚不会自动加入，确认继续？", created: "Moodle 课程已创建并关联",
+    batchCreate: "批量创建 Moodle 课程", batchConfirm: "将为选中的 {count} 个未关联教学任务创建隐藏的空课程，不会自动加入教师或学生。确认继续？", batchResult: "批量创建结果", batchSuccess: "已创建或恢复关联 {count} 门课程。", unavailable: "请先配置 Moodle 服务。",
+    syncTeachers: "同步授课教师", syncConfirm: "按工号匹配 Moodle 用户名并加入授课教师；不会移除 Moodle 中已有的教师。确认继续？", syncSuccess: "授课教师已同步至 Moodle",
+    copy: "复制历史课程", copyHint: "请输入 Moodle 历史课程的数字 ID。复制不包含旧用户及其记录；如复制超时，请先在 Moodle 检查结果。", invalidTemplate: "请输入正整数课程 ID", copied: "Moodle 历史课程已复制并关联",
   },
   selectionTemplate: {
     courseSelection: "学生选课",

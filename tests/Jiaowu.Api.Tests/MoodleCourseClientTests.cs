@@ -7,6 +7,63 @@ namespace Jiaowu.Api.Tests;
 public sealed class MoodleCourseClientTests
 {
     [Fact]
+    public async Task CopyCourse_ExcludesUsersAndDoesNotReuseUnknownExistingCourse()
+    {
+        var handler = new CopyHandler();
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Moodle:BaseUrl"] = "https://moodle.example.edu/sub", ["Moodle:Token"] = "token", ["Moodle:CategoryId"] = "4"
+        }).Build();
+        var client = new MoodleCourseClient(new Factory(new HttpClient(handler)), config);
+        Assert.Equal("https://moodle.example.edu/sub/course/view.php?id=42", await client.CopyCourseAsync(Guid.NewGuid(), "课程", 5, CancellationToken.None));
+        Assert.Contains("options%5B0%5D%5Bvalue%5D=0", handler.Requests[2]);
+        handler.HasPartial = true;
+        await Assert.ThrowsAsync<MoodleIntegrationException>(() => client.CopyCourseAsync(Guid.NewGuid(), "课程", 5, CancellationToken.None));
+        Assert.Equal(4, handler.Requests.Count);
+    }
+
+    private sealed class CopyHandler : HttpMessageHandler
+    {
+        public List<string> Requests { get; } = [];
+        public bool HasPartial { get; set; }
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var body = await request.Content!.ReadAsStringAsync(cancellationToken);
+            Requests.Add(body);
+            var data = body.Contains("duplicate_course") ? "{\"id\":42}" : HasPartial ? "{\"courses\":[{\"id\":42,\"idnumber\":\"\"}]}" : "{\"courses\":[]}";
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(data) };
+        }
+    }
+
+    [Fact]
+    public async Task TeacherSync_RequiresAllUsersBeforeEnrolment()
+    {
+        var handler = new TeacherHandler();
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Moodle:BaseUrl"] = "https://moodle.example.edu/sub", ["Moodle:Token"] = "token", ["Moodle:CategoryId"] = "4", ["Moodle:TeacherRoleId"] = "3"
+        }).Build();
+        var client = new MoodleCourseClient(new Factory(new HttpClient(handler)), config);
+        await Assert.ThrowsAsync<MoodleIntegrationException>(() => client.SyncTeachersAsync("https://moodle.example.edu/sub/course/view.php?id=42", ["T01", "MISSING"], CancellationToken.None));
+        Assert.Single(handler.Requests);
+        await client.SyncTeachersAsync("https://moodle.example.edu/sub/course/view.php?id=42", ["T01"], CancellationToken.None);
+        Assert.Contains("enrol_manual_enrol_users", handler.Requests.Last());
+        await Assert.ThrowsAsync<MoodleIntegrationException>(() => client.SyncTeachersAsync("https://other.example.edu/sub/course/view.php?id=42", ["T01"], CancellationToken.None));
+        Assert.Equal(3, handler.Requests.Count);
+    }
+
+    private sealed class TeacherHandler : HttpMessageHandler
+    {
+        public List<string> Requests { get; } = [];
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var body = await request.Content!.ReadAsStringAsync(cancellationToken);
+            Requests.Add(body);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body.Contains("core_user_get_users_by_field") ? "[{\"id\":7,\"username\":\"T01\",\"suspended\":0}]" : "null") };
+        }
+    }
+
+    [Fact]
     public async Task CreatesHiddenCourseAndRecoversUsingStableIdentifiers()
     {
         var taskId = Guid.NewGuid();
@@ -15,12 +72,12 @@ public sealed class MoodleCourseClientTests
         var client = Client(handler);
         var first = await client.CreateOrRecoverAsync(taskId, "测试课程", CancellationToken.None);
         Assert.Equal("https://moodle.example.edu/sub/course/view.php?id=42", first);
-        Assert.Contains("courses%5B0%5D%5Bvisible%5D=0", handler.Requests[1]);
-        Assert.Contains(key, handler.Requests[1]);
+        Assert.Contains("courses%5B0%5D%5Bvisible%5D=0", handler.Requests[2]);
+        Assert.Contains(key, handler.Requests[2]);
         handler.ExistingKey = key;
         var second = await client.CreateOrRecoverAsync(taskId, "测试课程", CancellationToken.None);
         Assert.Equal(first, second);
-        Assert.Equal(3, handler.Requests.Count);
+        Assert.Equal(5, handler.Requests.Count);
     }
 
     [Fact]
@@ -31,7 +88,7 @@ public sealed class MoodleCourseClientTests
         var client = Client(handler);
         await Assert.ThrowsAsync<MoodleIntegrationException>(() => client.CreateOrRecoverAsync(taskId, "课程", CancellationToken.None));
         Assert.Equal("https://moodle.example.edu/sub/course/view.php?id=42", await client.CreateOrRecoverAsync(taskId, "课程", CancellationToken.None));
-        Assert.Equal(3, handler.Requests.Count);
+        Assert.Equal(5, handler.Requests.Count);
     }
 
     [Fact]
@@ -39,7 +96,7 @@ public sealed class MoodleCourseClientTests
     {
         var handler = new StubHandler { ExistingKey = "different" };
         await Assert.ThrowsAsync<MoodleIntegrationException>(() => Client(handler).CreateOrRecoverAsync(Guid.NewGuid(), "课程", CancellationToken.None));
-        Assert.Single(handler.Requests);
+        Assert.Equal(2, handler.Requests.Count);
     }
 
     private static MoodleCourseClient Client(StubHandler handler)
@@ -72,7 +129,7 @@ public sealed class MoodleCourseClientTests
                 ExistingKey = RecoveryKey;
                 throw new HttpRequestException("response lost");
             }
-            var response = body.Contains("core_course_create_courses") ? "[{\"id\":42,\"shortname\":\"x\"}]" :
+            var response = body.Contains("jiaowu-copy-") ? "{\"courses\":[]}" : body.Contains("core_course_create_courses") ? "[{\"id\":42,\"shortname\":\"x\"}]" :
                 ExistingKey is null ? "{\"courses\":[]}" : $"{{\"courses\":[{{\"id\":42,\"idnumber\":\"{ExistingKey}\"}}]}}";
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(response) };
         }

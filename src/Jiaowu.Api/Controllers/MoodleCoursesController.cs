@@ -15,7 +15,28 @@ namespace Jiaowu.Api.Controllers;
 public sealed class MoodleCoursesController(AppDbContext db, ICurrentUserDataScope scope, MoodleCourseClient moodle) : ControllerBase
 {
     [HttpGet("availability")]
-    public ActionResult Availability() => Ok(new { available = moodle.IsConfigured });
+    public ActionResult Availability() => Ok(new { available = moodle.IsConfigured, teacherSync = moodle.CanSyncTeachers });
+
+    [HttpPost("teaching-tasks/{id:guid}/teachers")]
+    public async Task<ActionResult> SyncTeachers(Guid id, CancellationToken ct)
+    {
+        var query = db.TeachingTasks.AsNoTracking().Include(x => x.Course).Include(x => x.Teachers).ThenInclude(x => x.Teacher).AsQueryable();
+        if (scope.Current.RestrictedCollegeId is Guid collegeId) query = query.Where(x => x.Course!.CollegeId == collegeId);
+        var task = await query.SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (task is null) return NotFound();
+        if (!TeachingTaskMaintenancePolicy.CanManage(scope.Current, task.Course!.CollegeId, task.Course.Nature)) return Forbid();
+        if (task.Status != TeachingTaskStatus.Published || task.MoodleCourseUrl is null)
+            return Conflict(new ProblemDetails { Detail = "请先发布教学任务并关联 Moodle 课程。", Status = 409 });
+        try
+        {
+            await moodle.SyncTeachersAsync(task.MoodleCourseUrl, task.Teachers.Select(x => x.Teacher!.TeacherNumber).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(), ct);
+            return NoContent();
+        }
+        catch (MoodleIntegrationException ex)
+        {
+            return StatusCode(502, new ProblemDetails { Title = "Moodle 教师同步失败", Detail = ex.Message, Status = 502 });
+        }
+    }
 
     [HttpPost("teaching-tasks/{id:guid}")]
     public async Task<ActionResult> Create(Guid id, CancellationToken ct)
@@ -41,4 +62,30 @@ public sealed class MoodleCoursesController(AppDbContext db, ICurrentUserDataSco
             return StatusCode(StatusCodes.Status502BadGateway, new ProblemDetails { Title = "Moodle 课程创建失败", Detail = ex.Message, Status = StatusCodes.Status502BadGateway });
         }
     }
+
+    [HttpPost("teaching-tasks/{id:guid}/copy")]
+    public async Task<ActionResult> Copy(Guid id, MoodleCopyRequest request, CancellationToken ct)
+    {
+        var query = db.TeachingTasks.AsNoTracking().Include(x => x.Course).AsQueryable();
+        if (scope.Current.RestrictedCollegeId is Guid collegeId) query = query.Where(x => x.Course!.CollegeId == collegeId);
+        var task = await query.SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (task is null) return NotFound();
+        if (!TeachingTaskMaintenancePolicy.CanManage(scope.Current, task.Course!.CollegeId, task.Course.Nature)) return Forbid();
+        if (task.Status != TeachingTaskStatus.Published || task.MoodleCourseUrl is not null)
+            return Conflict(new ProblemDetails { Detail = "仅已发布且未关联的教学任务可以复制课程。", Status = 409 });
+        try
+        {
+            var url = await moodle.CopyCourseAsync(task.Id, task.Name, request.TemplateId, ct);
+            var updated = await db.TeachingTasks.Where(x => x.Id == id && x.MoodleCourseUrl == null && x.Status == TeachingTaskStatus.Published)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.MoodleCourseUrl, url), ct);
+            if (updated == 0) return Conflict(new ProblemDetails { Detail = "教学任务已更改，请在 Moodle 检查复制结果并手动关联。", Status = 409 });
+            return Ok(new { url });
+        }
+        catch (MoodleIntegrationException ex)
+        {
+            return StatusCode(502, new ProblemDetails { Title = "Moodle 课程复制失败", Detail = ex.Message + " 如已开始复制，请在 Moodle 检查是否产生未完成的课程。", Status = 502 });
+        }
+    }
 }
+
+public sealed record MoodleCopyRequest(long TemplateId);

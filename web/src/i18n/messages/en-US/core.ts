@@ -3,6 +3,9 @@ export default {
     manage: "Link Moodle", hint: "Paste the HTTPS address of an existing Moodle course. Clear it to unlink. Teachers need access to the course in Moodle.",
     placeholder: "https://moodle.example.edu/course/view.php?id=123", save: "Save", cancel: "Cancel", saved: "Moodle course link saved", open: "Open Moodle course", linked: "Moodle linked",
     create: "Create empty course", createConfirm: "Create a hidden, empty Moodle course for this teaching task? Teachers and students will not be enrolled automatically.", created: "Moodle course created and linked",
+    batchCreate: "Create Moodle courses", batchConfirm: "Create hidden, empty courses for {count} selected tasks? Teachers and students will not be enrolled automatically.", batchResult: "Course creation results", batchSuccess: "Created or recovered {count} courses.", unavailable: "Configure the Moodle service first.",
+    syncTeachers: "Sync teachers", syncConfirm: "Match teacher numbers to Moodle usernames and enrol teachers. Existing teachers will not be removed. Continue?", syncSuccess: "Teachers synced to Moodle",
+    copy: "Copy existing course", copyHint: "Enter the numeric ID of the Moodle course to copy. Users and their records are excluded. If the copy times out, check Moodle before retrying.", invalidTemplate: "Enter a positive numeric course ID", copied: "Moodle course copied and linked",
   },
   selectionTemplate: {
     courseSelection: "Course selection",
