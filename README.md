@@ -23,7 +23,7 @@
 | 部署到生产环境 | [MySQL 8.4 生产部署](#mysql-84-生产部署) |
 | 使用 Docker / Compose | [跨平台发布与 Docker](#跨平台发布与-docker) |
 | 构建 Android App 或 OTA 包 | [Capacitor Android App](#capacitor-android-app) |
-| 编写受信任 SDK 插件 | [插件 SDK 文档](docs/plugin-sdk.md) |
+| 编写受信任 SDK 插件 | [插件 SDK 文档](https://git.biss.click/biss/Academic-Affairs-System/wiki/plugin-sdk) |
 | 查阅角色与业务操作手册 | [项目 Wiki](Academic-Affairs-System.wiki/Home.md) |
 
 近期开发补充了统一审批中心及进度跟踪、成绩申诉、成绩分项与分批发布、导入批次质量追踪、多渠道通知投递和教学监控流程；学籍管理扩展到转专业、降级、复学编班、补修识别、服役期限跟踪，并将异动影响传递到选课、成绩、考勤、考试及实验预约等教学流程。
@@ -69,7 +69,7 @@
 
 系统提供统一插件平台。`SuperAdmin` 可以从“组织与权限 → 插件中心”启用或停用内置业务插件；状态变更同时作用于菜单、前端路由和对应后端 API，停用不会删除插件已有数据。插件只控制业务能力是否开放，原接口的角色与数据范围校验仍然有效。生产环境升级后需先执行数据库迁移，再启动新版本服务。
 
-插件平台同时支持经过受信任发布者 RSA-PSS/SHA-256 签名的 SDK 插件包。包上传后只进入暂存区，管理员标记激活或回滚后必须重启服务；启动时系统会再次校验签名、Host API、清单和包哈希，然后装载程序集并按事务执行插件迁移。SDK、示例插件、发布者公钥配置和打包流程见 [`docs/plugin-sdk.md`](docs/plugin-sdk.md)。不受信任的第三方代码仍不得作为进程内插件安装。
+插件平台同时支持经过受信任发布者 RSA-PSS/SHA-256 签名的 SDK 插件包。包上传后只进入暂存区，管理员标记激活或回滚后必须重启服务；启动时系统会再次校验签名、Host API、清单和包哈希，然后装载程序集并按事务执行插件迁移。SDK、示例插件、发布者公钥配置和打包流程见 [插件 SDK 文档](https://git.biss.click/biss/Academic-Affairs-System/wiki/plugin-sdk)。不受信任的第三方代码仍不得作为进程内插件安装。
 
 访问令牌绑定到服务端登录会话，服务端在每次认证时校验会话状态。退出会立即撤销该会话，刷新令牌轮换后旧访问令牌也失效；其他设备的独立会话不受影响。升级时，不含会话标识的旧访问令牌会被拒绝，仍有效的刷新令牌可换取新令牌；无法刷新时需要重新登录。
 
@@ -86,7 +86,6 @@
 ├─ packages/CaptchaKit/ CAPTCHA 子模块
 ├─ Academic-Affairs-System.wiki/ 独立 Wiki 子模块（使用、部署与开发手册）
 ├─ deploy/              systemd 等部署资源
-├─ docs/                SDK 与设计文档
 └─ .gitea/workflows/    发布、打包及多架构镜像工作流
 ```
 
