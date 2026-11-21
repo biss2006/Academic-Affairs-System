@@ -143,6 +143,9 @@ public sealed class NotificationsController(
             .OrderByDescending(x => x.LastSeenAt)
             .Select(x => new { x.Id, x.UserAgent, x.LastSeenAt, x.ExpiresAt })
             .ToListAsync(cancellationToken);
+        var emailProviderEnabled = await db.NotificationSystemSettings.AsNoTracking()
+            .Where(x => x.Id == NotificationSettings.SettingId).Select(x => (bool?)x.EmailEnabled)
+            .SingleOrDefaultAsync(cancellationToken) ?? deliverySettings.Email.Enabled;
         return Ok(new
         {
             EmailEnabled = preference?.EmailEnabled ?? false,
@@ -153,7 +156,7 @@ public sealed class NotificationsController(
             TimeZoneId = preference?.TimeZoneId ?? "Asia/Shanghai",
             user.Email,
             user.EmailConfirmed,
-            EmailProviderEnabled = deliverySettings.Email.Enabled,
+            EmailProviderEnabled = emailProviderEnabled,
             WebPushProviderEnabled = deliverySettings.WebPush.Enabled,
             WebPushPublicKey = deliverySettings.WebPush.Enabled
                 ? deliverySettings.WebPush.PublicKey

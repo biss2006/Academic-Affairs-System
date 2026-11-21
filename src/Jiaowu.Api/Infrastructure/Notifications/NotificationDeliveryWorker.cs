@@ -81,18 +81,19 @@ public sealed class NotificationDeliveryWorker(
     {
         using var scope = scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var policy = await new NotificationSettings(db, options).ReadAsync(cancellationToken);
         await RecoverInterruptedDeliveriesAsync(db, cancellationToken);
-        await PlanAsync(db, cancellationToken);
+        await PlanAsync(db, policy, cancellationToken);
 
         for (var index = 0; index < settings.BatchSize; index++)
         {
-            var deliveryId = await ClaimNextAsync(db, cancellationToken);
+            var deliveryId = await ClaimNextAsync(db, policy.EmailEnabled, cancellationToken);
             if (!deliveryId.HasValue) break;
-            await DeliverAsync(db, deliveryId.Value, cancellationToken);
+            await DeliverAsync(db, deliveryId.Value, policy, cancellationToken);
         }
     }
 
-    private async Task PlanAsync(AppDbContext db, CancellationToken cancellationToken)
+    private async Task PlanAsync(AppDbContext db, Jiaowu.Api.Domain.System.NotificationSystemSetting policy, CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
         var notifications = await db.Notifications
@@ -125,7 +126,7 @@ public sealed class NotificationDeliveryWorker(
             if (preference?.EmailEnabled == true)
             {
                 users.TryGetValue(notification.UserId, out var user);
-                if (!settings.Email.Enabled)
+                if (!policy.EmailEnabled)
                     AddSuppressed(db, notification, NotificationChannel.Email,
                         "email-provider", "邮件投递服务尚未配置。", now);
                 else if (user is null || !user.EmailConfirmed ||
@@ -212,12 +213,13 @@ public sealed class NotificationDeliveryWorker(
 
     private static async Task<Guid?> ClaimNextAsync(
         AppDbContext db,
+        bool emailEnabled,
         CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
         var id = await db.NotificationDeliveries.AsNoTracking()
             .Where(x => x.State == NotificationDeliveryState.Pending &&
-                        x.NextAttemptAt <= now)
+                        x.NextAttemptAt <= now && (emailEnabled || x.Channel != NotificationChannel.Email))
             .OrderBy(x => x.NextAttemptAt)
             .ThenBy(x => x.CreatedAt)
             .Select(x => (Guid?)x.Id)
@@ -237,6 +239,7 @@ public sealed class NotificationDeliveryWorker(
     private async Task DeliverAsync(
         AppDbContext db,
         Guid deliveryId,
+        Jiaowu.Api.Domain.System.NotificationSystemSetting policy,
         CancellationToken cancellationToken)
     {
         var delivery = await db.NotificationDeliveries
@@ -246,7 +249,7 @@ public sealed class NotificationDeliveryWorker(
         try
         {
             if (delivery.Channel == NotificationChannel.Email)
-                await SendEmailAsync(db, delivery, cancellationToken);
+                await SendEmailAsync(db, delivery, policy, cancellationToken);
             else
                 await SendWebPushAsync(delivery, cancellationToken);
 
@@ -280,7 +283,7 @@ public sealed class NotificationDeliveryWorker(
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             delivery.LastError = SafeError(exception.Message);
-            if (delivery.AttemptCount >= settings.MaxAttempts)
+            if (delivery.AttemptCount >= policy.MaxAttempts)
                 delivery.State = NotificationDeliveryState.Failed;
             else
             {
@@ -299,6 +302,7 @@ public sealed class NotificationDeliveryWorker(
     private async Task SendEmailAsync(
         AppDbContext db,
         NotificationDelivery delivery,
+        Jiaowu.Api.Domain.System.NotificationSystemSetting policy,
         CancellationToken cancellationToken)
     {
         var email = await db.Users.AsNoTracking()
@@ -310,7 +314,7 @@ public sealed class NotificationDeliveryWorker(
 
         using var message = new MailMessage
         {
-            From = new MailAddress(settings.Email.FromAddress, settings.Email.FromName),
+            From = new MailAddress(policy.EmailFromAddress, policy.EmailFromName),
             Subject = HeaderValue(delivery.Notification!.Title),
             Body = delivery.Notification.Content,
             IsBodyHtml = true

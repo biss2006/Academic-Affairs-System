@@ -188,6 +188,10 @@ public sealed class DevelopmentSqliteMigrator(
             """,
             cancellationToken);
 
+        await ApplyMigrationAsync("20261121_notification_system_settings", new[] {
+            "CREATE TABLE IF NOT EXISTS \"NotificationSystemSettings\" (\"Id\" TEXT NOT NULL PRIMARY KEY, \"EmailEnabled\" INTEGER NOT NULL, \"EmailFromAddress\" TEXT NOT NULL, \"EmailFromName\" TEXT NOT NULL, \"MaxAttempts\" INTEGER NOT NULL, \"CreatedAt\" TEXT NOT NULL, \"UpdatedAt\" TEXT NOT NULL);"
+        }, cancellationToken);
+
         await ApplyMigrationAsync("20261121_business_settings", new[] {
             "CREATE TABLE IF NOT EXISTS \"BusinessSettings\" (\"Id\" TEXT NOT NULL PRIMARY KEY, \"BrandName\" TEXT NOT NULL, \"InstitutionName\" TEXT NOT NULL, \"ProductName\" TEXT NOT NULL, \"ShortName\" TEXT NOT NULL, \"Tagline\" TEXT NOT NULL, \"Description\" TEXT NOT NULL, \"IssuingOffice\" TEXT NOT NULL, \"DocumentNumberPrefix\" TEXT NOT NULL, \"GradeAppealWindowDays\" INTEGER NOT NULL, \"CreatedAt\" TEXT NOT NULL, \"UpdatedAt\" TEXT NOT NULL);"
         }, cancellationToken);

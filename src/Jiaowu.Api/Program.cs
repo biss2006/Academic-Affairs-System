@@ -353,6 +353,7 @@ if (string.IsNullOrWhiteSpace(operationsOptions.BackupDirectory) ||
 
 builder.Services.AddSingleton(databaseOptions);
 builder.Services.AddScoped<BusinessSettingsReader>();
+builder.Services.AddScoped<NotificationSettings>();
 builder.Services.AddScoped(sp => sp.GetRequiredService<BusinessSettingsReader>().Brand());
 builder.Services.AddSingleton(cacheOptions);
 builder.Services.AddScoped(sp => sp.GetRequiredService<BusinessSettingsReader>().Document());
@@ -1002,7 +1003,10 @@ using (var scope = app.Services.CreateScope())
         .InitializeAsync(migrateOnly);
 
     if (!migrateOnly)
+    {
         await scope.ServiceProvider.GetRequiredService<BusinessSettingsReader>().InitializeAsync();
+        await scope.ServiceProvider.GetRequiredService<NotificationSettings>().InitializeAsync();
+    }
 
     if (seedDemoData)
     {

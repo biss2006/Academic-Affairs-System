@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261121113416_BusinessSettings";
+    public override string LastMigrationId => "20261121114124_NotificationSystemSettings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -9419,6 +9419,39 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("BusinessSettings");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.System.NotificationSystemSetting", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("char(36)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<bool>("EmailEnabled")
+                    .HasColumnType("tinyint(1)");
+
+                b.Property<string>("EmailFromAddress")
+                    .IsRequired()
+                    .HasMaxLength(320)
+                    .HasColumnType("varchar(320)");
+
+                b.Property<string>("EmailFromName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("varchar(100)");
+
+                b.Property<int>("MaxAttempts")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.HasKey("Id");
+
+                b.ToTable("NotificationSystemSettings");
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.System.PluginInstallation", b =>
