@@ -101,6 +101,15 @@ public sealed class OtherExamsControllerTests
         db.AddRange(college, major, administrativeClass, student, anotherStudent, batch, oldResult, anotherOldResult);
         await db.SaveChangesAsync();
 
+        var walletController = new CampusRegistrationsController(db, new TestDataScope(college.Id));
+        Assert.Equal("当前余额", Assert.IsType<string[]>(Assert.IsType<OkObjectResult>(walletController.WalletExportHeadersColumns()).Value)[5]);
+        var walletExport = Assert.IsType<FileContentResult>(await walletController.ExportWallets(
+            student.StudentNumber, null, null, null, null, CancellationToken.None, "1,0", "txt"));
+        var walletText = System.Text.Encoding.UTF8.GetString(walletExport.FileContents).TrimStart('\uFEFF');
+        Assert.StartsWith("\"姓名\"\t\"学号\"\r\n", walletText);
+        Assert.Contains(student.StudentNumber, walletText);
+        Assert.DoesNotContain(anotherStudent.StudentNumber, walletText);
+
         var controller = new OtherExamsController(db, new TestDataScope(college.Id));
         var headers = Assert.IsType<string[]>(Assert.IsType<OkObjectResult>(controller.ExportColumns()).Value);
         Assert.Equal("学号", headers[0]);

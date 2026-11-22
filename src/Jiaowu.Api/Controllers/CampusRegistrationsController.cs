@@ -216,6 +216,11 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
             ["调整金额：正数充值，负数扣减；调整后余额不得小于零。", "每行都会生成独立余额流水，调整原因必填。"], validateTemplate: true),
         ExcelWorkbookHelper.ContentType, DownloadFileName.Template("学生余额批量调整", ".xlsx"));
 
+    private static readonly string[] WalletExportHeaders = ["学号", "姓名", "学院", "专业", "行政班", "当前余额"];
+    [HttpGet("wallets/export-columns")]
+    [Authorize(Roles = Managers)]
+    public IActionResult WalletExportHeadersColumns() => Ok(WalletExportHeaders);
+
     [HttpGet("wallets/export.xlsx")]
     [Authorize(Roles = Managers)]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
@@ -225,7 +230,7 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
         [FromQuery] Guid? collegeId,
         [FromQuery] Guid? majorId,
         [FromQuery] Guid? administrativeClassId,
-        CancellationToken ct)
+        CancellationToken ct, string? columns = null, string? format = null)
     {
         var students = db.Students.AsNoTracking().AsQueryable();
         if (scope.Current.RestrictedCollegeId is { } restrictedCollegeId)
@@ -243,7 +248,9 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
             students = students.Where(x => x.StudentNumber.Contains(term) || x.Name.Contains(term));
         }
         var rows = await students.OrderBy(x => x.StudentNumber).Select(x => new { x.StudentNumber, x.Name, CollegeName = x.AdministrativeClass!.Major!.College!.Name, MajorName = x.AdministrativeClass.Major.Name, ClassName = x.AdministrativeClass.Name, Balance = db.CampusWalletAccounts.Where(a => a.StudentId == x.Id).Select(a => (decimal?)a.Balance).FirstOrDefault() ?? 0m }).ToListAsync(ct);
-        return File(ExcelWorkbookHelper.Create("学生余额", ["学号", "姓名", "学院", "专业", "行政班", "当前余额"], rows.Select(x => (IReadOnlyList<object?>)[x.StudentNumber, x.Name, x.CollegeName, x.MajorName, x.ClassName, x.Balance])), ExcelWorkbookHelper.ContentType, DownloadFileName.Export("学生余额", ".xlsx"));
+        var exportRows = rows.Select(x => (IReadOnlyList<object?>)[x.StudentNumber, x.Name, x.CollegeName, x.MajorName, x.ClassName, x.Balance]).ToList();
+        if (columns is not null || format is not null) return TabularExport.Create(this, "学生余额", WalletExportHeaders, exportRows, columns, format);
+        return File(ExcelWorkbookHelper.Create("学生余额", WalletExportHeaders, exportRows), ExcelWorkbookHelper.ContentType, DownloadFileName.Export("学生余额", ".xlsx"));
     }
 
     [HttpPost("wallets/import-adjustments")]
@@ -318,20 +325,27 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
         return Ok(new PagedResult<object>(items, total, normalizedPage, normalizedPageSize));
     }
 
+    private static readonly string[] ApplicationExportHeaders = ["项目编码", "项目名称", "学号", "姓名", "报名状态", "提交时间", "应收金额", "支付状态", "审核意见"];
+    [HttpGet("applications/export-columns")]
+    [Authorize(Roles = Managers)]
+    public IActionResult ApplicationExportHeadersColumns() => Ok(ApplicationExportHeaders);
+
     [HttpGet("applications/export.xlsx")]
     [Authorize(Roles = Managers)]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportApplications(
         [FromQuery] Guid? projectId,
         [FromQuery] CampusRegistrationApplicationStatus? status,
-        CancellationToken ct)
+        CancellationToken ct, string? columns = null, string? format = null)
     {
         var source = ScopedApplications().AsNoTracking();
         if (projectId.HasValue) source = source.Where(x => x.ProjectId == projectId);
         if (status.HasValue) source = source.Where(x => x.Status == status);
         var rows = await source.OrderByDescending(x => x.CreatedAt)
             .Select(x => new { x.Project!.Code, ProjectName = x.Project.Name, x.Student!.StudentNumber, StudentName = x.Student.Name, Status = x.Status.ToString(), x.CreatedAt, Amount = x.PaymentOrder == null ? 0m : x.PaymentOrder.Amount, PaymentStatus = x.PaymentOrder == null ? "—" : x.PaymentOrder.Status.ToString(), x.ReviewComment }).ToListAsync(ct);
-        var content = ExcelWorkbookHelper.Create("校园报名与缴费", ["项目编码", "项目名称", "学号", "姓名", "报名状态", "提交时间", "应收金额", "支付状态", "审核意见"], rows.Select(x => (IReadOnlyList<object?>)[x.Code, x.ProjectName, x.StudentNumber, x.StudentName, x.Status, x.CreatedAt, x.Amount, x.PaymentStatus, x.ReviewComment]).ToList());
+        var exportRows = rows.Select(x => (IReadOnlyList<object?>)[x.Code, x.ProjectName, x.StudentNumber, x.StudentName, x.Status, x.CreatedAt, x.Amount, x.PaymentStatus, x.ReviewComment]).ToList();
+        if (columns is not null || format is not null) return TabularExport.Create(this, "校园报名与缴费", ApplicationExportHeaders, exportRows, columns, format);
+        var content = ExcelWorkbookHelper.Create("校园报名与缴费", ApplicationExportHeaders, exportRows);
         return File(content, ExcelWorkbookHelper.ContentType, DownloadFileName.Export("校园报名与缴费", ".xlsx"));
     }
 

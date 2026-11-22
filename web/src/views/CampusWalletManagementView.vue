@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CustomExportDialog from '../components/CustomExportDialog.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -56,11 +57,18 @@ async function downloadTemplate() {
   try { await downloadApiFile('/campus-registrations/wallets/adjustment-template.xlsx', t('wallet.templateFilename')) }
   catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
-async function exportWallets() {
+const exportDialog = ref<InstanceType<typeof CustomExportDialog>>()
+async function openExportDialog() {
+  try {
+    const { data } = await http.get<string[]>('/campus-registrations/wallets/export-columns')
+    exportDialog.value?.open(data, t('wallet.exportFilename'))
+  } catch (error) { ElMessage.error(apiErrorMessage(error)) }
+}
+async function exportWallets(columns: number[], filename: string, format: string) {
   try {
     await downloadApiFile('/campus-registrations/wallets/export.xlsx', t('wallet.exportFilename'), {
-      params: { keyword: keyword.value || undefined, ...filters.value },
-    })
+      params: { keyword: keyword.value || undefined, ...filters.value, columns: columns.join(','), format },
+    }, filename)
   }
   catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
@@ -87,7 +95,7 @@ onMounted(async () => { await loadOptions(); await load() })
         <el-button type="primary" @click="page = 1; load()">{{ t('wallet.search') }}</el-button>
         <el-button @click="downloadTemplate">{{ t('wallet.downloadTemplate') }}</el-button>
         <el-button @click="fileInput?.click()">{{ t('wallet.import') }}</el-button>
-        <el-button @click="exportWallets">{{ t('wallet.export') }}</el-button>
+        <el-button @click="openExportDialog">{{ t('wallet.export') }}</el-button>
         <input ref="fileInput" type="file" accept=".xlsx" hidden @change="importFile" />
       </div>
       <el-alert type="info" :closable="false" :title="t('wallet.batchHint')" />
@@ -96,6 +104,7 @@ onMounted(async () => { await loadOptions(); await load() })
       <el-pagination v-if="total > pageSize" v-model:current-page="page" :total="total" :page-size="pageSize" layout="prev, pager, next" @current-change="load" />
     </el-card>
   </section>
+  <CustomExportDialog ref="exportDialog" @export="exportWallets" />
 </template>
 
 <style scoped>
