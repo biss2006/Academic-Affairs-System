@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CustomExportDialog from '../components/CustomExportDialog.vue'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, Close, Download, Medal, Plus, Refresh, Stamp } from '@element-plus/icons-vue'
@@ -113,7 +114,14 @@ async function loadBatch(id = selected.value?.id) {
     if (requestId === resultRequestId.value) loading.value = false
   }
 }
-async function exportRows() { try { await downloadApiFile(`/degree-awards/batches/${selected.value.id}/export.xlsx`, t('degreeAwards.exportFile'), { params: { keyword: keyword.value.trim() || undefined, conclusion: conclusionFilter.value || undefined, grade: grade.value || undefined, collegeId: collegeId.value || undefined, majorId: majorId.value || undefined, administrativeClassId: administrativeClassId.value || undefined } }); ElMessage.success(t('degreeAwards.messages.exported')) } catch (error) { ElMessage.error(apiErrorMessage(error)) } }
+const exportDialog = ref<InstanceType<typeof CustomExportDialog>>()
+async function openExportDialog() {
+  try {
+    const { data } = await http.get<string[]>('/degree-awards/export-columns')
+    exportDialog.value?.open(data, t('degreeAwards.exportFile'))
+  } catch (error) { ElMessage.error(apiErrorMessage(error)) }
+}
+async function exportRows(columns: number[], filename: string, format: string) { try { await downloadApiFile(`/degree-awards/batches/${selected.value.id}/export.xlsx`, t('degreeAwards.exportFile'), { params: { keyword: keyword.value.trim() || undefined, conclusion: conclusionFilter.value || undefined, grade: grade.value || undefined, collegeId: collegeId.value || undefined, majorId: majorId.value || undefined, administrativeClassId: administrativeClassId.value || undefined, columns: columns.join(','), format } }, filename); ElMessage.success(t('degreeAwards.messages.exported')) } catch (error) { ElMessage.error(apiErrorMessage(error)) } }
 function onCollegeChange() { majorId.value = ''; administrativeClassId.value = '' }
 function onMajorChange() { administrativeClassId.value = '' }
 async function removeBatch() { try { await ElMessageBox.confirm(t('degreeAwards.messages.deleteConfirm', { name: selected.value.name }), t('degreeAwards.deleteBatch'), { type: 'warning', confirmButtonText: t('degreeAwards.delete') }); await http.delete(`/degree-awards/batches/${selected.value.id}`); ElMessage.success(t('degreeAwards.messages.deleted')); await load() } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) } }
@@ -228,7 +236,7 @@ onMounted(load)
       <section v-if="selected" class="degree-workbench" v-loading="loading">
         <header>
           <div><span>CONFERRAL REGISTER</span><h3>{{ selected.name }}</h3><p>{{ selected.degreeName }} · {{ t('degreeAwards.minimumGpa', { value: selected.minimumGradePoint }) }} · {{ t(selected.calculationStatus === 'Queued' ? 'degreeAwards.queued' : selected.calculationStatus === 'Running' ? 'degreeAwards.running' : 'degreeAwards.calculatedAt', { date: dateText(selected.calculatedAt) }) }}</p></div>
-          <div><el-button :icon="Download" @click="exportRows">{{ t('degreeAwards.export') }}</el-button><template v-if="selected.status === 'Draft' && isPublisher"><el-button :icon="Refresh" @click="calculate">{{ t('degreeAwards.recalculate') }}</el-button><el-button type="danger" plain @click="removeBatch">{{ t('degreeAwards.deleteBatch') }}</el-button><el-button type="primary" :icon="Stamp" @click="publish">{{ t('degreeAwards.publishResults') }}</el-button></template><el-tag v-else type="success" effect="plain">{{ t('degreeAwards.locked') }}</el-tag></div>
+          <div><el-button :icon="Download" @click="openExportDialog">{{ t('degreeAwards.export') }}</el-button><template v-if="selected.status === 'Draft' && isPublisher"><el-button :icon="Refresh" @click="calculate">{{ t('degreeAwards.recalculate') }}</el-button><el-button type="danger" plain @click="removeBatch">{{ t('degreeAwards.deleteBatch') }}</el-button><el-button type="primary" :icon="Stamp" @click="publish">{{ t('degreeAwards.publishResults') }}</el-button></template><el-tag v-else type="success" effect="plain">{{ t('degreeAwards.locked') }}</el-tag></div>
         </header>
         <div class="degree-summary">
           <div><span>{{ t('degreeAwards.reviewed') }}</span><b>{{ selected.resultCount }}</b></div>
@@ -274,4 +282,5 @@ onMounted(load)
       <template #footer><el-button @click="reviewDialog=false">{{ t('degreeAwards.cancel') }}</el-button><el-button type="primary" @click="saveReview">{{ t('degreeAwards.saveReview') }}</el-button></template>
     </el-dialog>
   </div>
+  <CustomExportDialog ref="exportDialog" @export="exportRows" />
 </template>

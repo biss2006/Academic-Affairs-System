@@ -156,13 +156,19 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
         });
     }
 
+    private static readonly string[] ExportHeaders = ["学号", "姓名", "年级", "学院", "专业", "行政班", "参加次数", "分数", "等级", "合格结果", "备注"];
+
+    [HttpGet("export-columns")]
+    [Authorize(Roles = Managers)]
+    public IActionResult ExportColumns() => Ok(ExportHeaders);
+
     [HttpGet("batches/{id:guid}/export.xlsx")]
     [Authorize(Roles = Managers)]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportResults(
         Guid id, string? keyword = null, int? grade = null, Guid? collegeId = null,
         Guid? majorId = null, Guid? administrativeClassId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default, string? columns = null, string? format = null)
     {
         var batch = await db.OtherExamBatches.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (batch is null) return NotFound();
@@ -186,8 +192,10 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
         var rows = data.Select(x => (IReadOnlyList<object?>)
             [x.StudentNumber, x.Name, x.Grade, x.College, x.Major, x.Class, x.AttemptNumber,
              x.Score, x.Level, x.IsPassed.HasValue ? x.IsPassed.Value ? "合格" : "不合格" : null, x.Notes]).ToList();
+        if (columns is not null || format is not null)
+            return TabularExport.Create(this, "其他考试成绩", ExportHeaders, rows, columns, format);
         var bytes = ExcelWorkbookHelper.Create("其他考试成绩",
-            ["学号", "姓名", "年级", "学院", "专业", "行政班", "参加次数", "分数", "等级", "合格结果", "备注"],
+            ExportHeaders,
             rows, ["导出内容按当前筛选生成，不受页面游标分页影响。"]);
         return File(bytes, ExcelWorkbookHelper.ContentType,
             DownloadFileName.Export("其他考试成绩", ".xlsx", batch.ExamCode ?? batch.Name, batch.ExamDate.ToString("yyyyMMdd")));

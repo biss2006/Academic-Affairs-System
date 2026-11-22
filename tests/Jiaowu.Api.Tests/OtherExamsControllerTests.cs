@@ -102,6 +102,14 @@ public sealed class OtherExamsControllerTests
         await db.SaveChangesAsync();
 
         var controller = new OtherExamsController(db, new TestDataScope(college.Id));
+        var headers = Assert.IsType<string[]>(Assert.IsType<OkObjectResult>(controller.ExportColumns()).Value);
+        Assert.Equal("学号", headers[0]);
+        var export = Assert.IsType<FileContentResult>(await controller.ExportResults(
+            batch.Id, keyword: student.StudentNumber, ct: CancellationToken.None, columns: "1,0", format: "txt"));
+        var text = System.Text.Encoding.UTF8.GetString(export.FileContents).TrimStart('\uFEFF');
+        Assert.StartsWith("\"姓名\"\t\"学号\"\r\n", text);
+        Assert.Contains(student.StudentNumber, text);
+        Assert.DoesNotContain(anotherStudent.StudentNumber, text);
         var result = await controller.ReplaceResults(batch.Id, new ReplaceOtherExamResultsRequest([
             new OtherExamResultRequest(student.StudentNumber, 610.5m, null, null, "已复核")
         ]), CancellationToken.None);

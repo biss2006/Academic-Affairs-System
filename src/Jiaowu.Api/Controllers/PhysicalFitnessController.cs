@@ -217,6 +217,12 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
         });
     }
 
+    private static readonly string[] ExportHeaders = ["学号", "姓名", "年级", "学院", "专业", "行政班", "大学年级", "体测状态", "标准分", "附加分", "综合成绩", "成绩等级", "特殊原因", "备注"];
+
+    [HttpGet("export-columns")]
+    [Authorize(Roles = Managers)]
+    public IActionResult ExportColumns() => Ok(ExportHeaders);
+
     [HttpGet("batches/{id:guid}/export.xlsx")]
     [Authorize(Roles = Managers)]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
@@ -224,7 +230,7 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
         Guid id, string? keyword = null, PhysicalTestRecordStatus? status = null,
         PhysicalTestGrade? grade = null, int? studentGrade = null, Guid? collegeId = null,
         Guid? majorId = null, Guid? administrativeClassId = null, bool attentionOnly = false,
-        CancellationToken ct = default)
+        CancellationToken ct = default, string? columns = null, string? format = null)
     {
         var batch = await db.PhysicalTestBatches.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (batch is null) return NotFound();
@@ -259,8 +265,10 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
             [x.StudentNumber, x.Name, x.StudentGrade, x.College, x.Major, x.Class, x.GradeLevel,
              x.Status.ToString(), x.StandardScore, x.BonusScore, x.TotalScore, x.Grade?.ToString(),
              x.SpecialReason, x.Notes]).ToList();
+        if (columns is not null || format is not null)
+            return TabularExport.Create(this, "体测成绩", ExportHeaders, rows, columns, format);
         var bytes = ExcelWorkbookHelper.Create("体测成绩",
-            ["学号", "姓名", "年级", "学院", "专业", "行政班", "大学年级", "体测状态", "标准分", "附加分", "综合成绩", "成绩等级", "特殊原因", "备注"],
+            ExportHeaders,
             rows, ["导出内容按当前筛选和账号数据权限生成，不受页面游标分页影响。"]);
         return File(bytes, ExcelWorkbookHelper.ContentType,
             DownloadFileName.Export("体测成绩", ".xlsx", batch.AcademicYear, batch.Name));

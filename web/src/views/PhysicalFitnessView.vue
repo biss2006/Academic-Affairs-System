@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CustomExportDialog from '../components/CustomExportDialog.vue'
 import { getDisplayLocale } from "../i18n";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
@@ -415,13 +416,21 @@ function resetRecordFilters() {
   attentionOnly.value = false;
   if (selected.value) void openBatch(selected.value);
 }
-async function exportRecords() {
+const exportDialog = ref<InstanceType<typeof CustomExportDialog>>()
+async function openExportDialog() {
+  if (!selected.value) return; try {
+    const { data } = await http.get<string[]>('/physical-fitness/export-columns')
+    exportDialog.value?.open(data, t("physicalFitnessScript.recordFile", { name: selected.value.name }))
+  } catch (error) { ElMessage.error(apiErrorMessage(error)) }
+}
+async function exportRecords(columns: number[], filename: string, format: string) {
   if (!selected.value) return;
   try {
     await downloadApiFile(
       `/physical-fitness/batches/${selected.value.id}/export.xlsx`,
       t("physicalFitnessScript.recordFile", { name: selected.value.name }),
-      { params: recordRequestParams(false) },
+      { params: { ...recordRequestParams(false), columns: columns.join(','), format } },
+      filename,
     );
     ElMessage.success(
       t(
@@ -1244,7 +1253,7 @@ onMounted(() => load());
             ><el-button @click="resetRecordFilters">{{
               t("businessLabels.reset")
             }}</el-button
-            ><el-button :icon="Download" @click="exportRecords">{{
+            ><el-button :icon="Download" @click="openExportDialog">{{
               t("businessLabels.exportFiltered")
             }}</el-button>
           </div>
@@ -1633,6 +1642,7 @@ onMounted(() => load());
       ></el-dialog
     >
   </main>
+  <CustomExportDialog ref="exportDialog" @export="exportRecords" />
 </template>
 
 <style scoped>

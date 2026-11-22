@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CustomExportDialog from '../components/CustomExportDialog.vue'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, DocumentChecked, Download, Plus, Refresh, Stamp } from '@element-plus/icons-vue'
@@ -108,7 +109,14 @@ async function loadBatch(id = selected.value?.id) {
     if (requestId === resultRequestId.value) loading.value = false
   }
 }
-async function exportRows() { try { await downloadApiFile(`/graduation-audits/batches/${selected.value.id}/export.xlsx`, t('graduationAudits.exportFile'), { params: { keyword: keyword.value.trim() || undefined, conclusion: conclusionFilter.value || undefined, grade: grade.value || undefined, collegeId: collegeId.value || undefined, majorId: majorId.value || undefined, administrativeClassId: administrativeClassId.value || undefined } }); ElMessage.success(t('graduationAudits.messages.exported')) } catch (error) { ElMessage.error(apiErrorMessage(error)) } }
+const exportDialog = ref<InstanceType<typeof CustomExportDialog>>()
+async function openExportDialog() {
+  try {
+    const { data } = await http.get<string[]>('/graduation-audits/export-columns')
+    exportDialog.value?.open(data, t('graduationAudits.exportFile'))
+  } catch (error) { ElMessage.error(apiErrorMessage(error)) }
+}
+async function exportRows(columns: number[], filename: string, format: string) { try { await downloadApiFile(`/graduation-audits/batches/${selected.value.id}/export.xlsx`, t('graduationAudits.exportFile'), { params: { keyword: keyword.value.trim() || undefined, conclusion: conclusionFilter.value || undefined, grade: grade.value || undefined, collegeId: collegeId.value || undefined, majorId: majorId.value || undefined, administrativeClassId: administrativeClassId.value || undefined, columns: columns.join(','), format } }, filename); ElMessage.success(t('graduationAudits.messages.exported')) } catch (error) { ElMessage.error(apiErrorMessage(error)) } }
 
 function onCollegeChange() { majorId.value = ''; administrativeClassId.value = '' }
 function onMajorChange() { administrativeClassId.value = '' }
@@ -240,7 +248,7 @@ onMounted(load)
         <header>
           <div><span>AUDIT REGISTER</span><h3>{{ selected.name }}</h3><p>{{ t(selected.calculationStatus === 'Queued' ? 'graduationAudits.queued' : selected.calculationStatus === 'Running' ? 'graduationAudits.running' : 'graduationAudits.calculatedAt', { date: dateText(selected.calculatedAt) }) }} · {{ t('graduationAudits.ruleBasis') }}</p></div>
           <div>
-            <el-button :icon="Download" @click="exportRows">{{ t('graduationAudits.export') }}</el-button>
+            <el-button :icon="Download" @click="openExportDialog">{{ t('graduationAudits.export') }}</el-button>
             <template v-if="selected.status === 'Draft' && isPublisher">
             <el-button :icon="Refresh" @click="calculate">{{ t('graduationAudits.recalculate') }}</el-button>
             <el-button type="danger" plain @click="removeBatch">{{ t('graduationAudits.deleteBatch') }}</el-button>
@@ -321,4 +329,5 @@ onMounted(load)
       <template #footer><el-button @click="decisionDialog = false">{{ t('graduationAudits.cancel') }}</el-button><el-button type="primary" @click="saveDecision">{{ t('graduationAudits.saveReview') }}</el-button></template>
     </el-dialog>
   </div>
+  <CustomExportDialog ref="exportDialog" @export="exportRows" />
 </template>

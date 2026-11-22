@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CustomExportDialog from '../components/CustomExportDialog.vue'
 import { getDisplayLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
@@ -140,9 +141,16 @@ function onRecordMajorChange() {
   load(true)
 }
 
-async function exportRecords() {
+const exportDialog = ref<InstanceType<typeof CustomExportDialog>>()
+async function openExportDialog() {
   try {
-    await downloadApiFile('/warnings/records/export.xlsx', t('warningsPage.exportFile'), { params: recordRequestParams(false) })
+    const { data } = await http.get<string[]>('/warnings/records/export-columns')
+    exportDialog.value?.open(data, t('warningsPage.exportFile'))
+  } catch (error) { ElMessage.error(apiErrorMessage(error)) }
+}
+async function exportRecords(columns: number[], filename: string, format: string) {
+  try {
+    await downloadApiFile('/warnings/records/export.xlsx', t('warningsPage.exportFile'), { params: { ...recordRequestParams(false), columns: columns.join(','), format } }, filename)
   } catch (e) { ElMessage.error(apiErrorMessage(e)) }
 }
 
@@ -282,7 +290,7 @@ onMounted(async () => {
         <el-select v-model="recordMajorId" clearable filterable :placeholder="t('businessLabels.allMajors')" style="width:160px" @change="onRecordMajorChange"><el-option v-for="item in recordMajors" :key="item.id" :label="item.name" :value="item.id" /></el-select>
         <el-select v-model="recordClassId" clearable filterable :placeholder="t('businessLabels.allClasses')" style="width:160px" @change="load(true)"><el-option v-for="item in recordClasses" :key="item.id" :label="item.name" :value="item.id" /></el-select>
         <el-button type="primary" :icon="Search" @click="load(true)">{{ t('businessLabels.search') }}</el-button>
-        <el-button :icon="Download" @click="exportRecords">{{ t('businessLabels.exportFiltered') }}</el-button>
+        <el-button :icon="Download" @click="openExportDialog">{{ t('businessLabels.exportFiltered') }}</el-button>
       </div>
       <el-table :data="records" size="small" v-if="records.length">
         <el-table-column :label="t('warningsPage.student')" min-width="150"><template #default="{row}"><b>{{ row.studentName }}</b><span style="font-size:11px;color:var(--muted);margin-left:6px">{{ row.studentNumber }}</span></template></el-table-column>
@@ -343,6 +351,7 @@ onMounted(async () => {
       <el-divider>{{ t('warningsPage.history') }}</el-divider><el-timeline><el-timeline-item v-for="entry in selectedRiskCase.entries" :key="entry.id" :timestamp="new Date(entry.occurredAt).toLocaleString(getDisplayLocale())"><b>{{ ['',t('warningsPage.interview'),t('warningsPage.support'),t('warningsPage.reviewEntry')][entry.type] }}</b> · {{ entry.recordedByName }}<p>{{ entry.content }}</p></el-timeline-item></el-timeline>
     </template>
   </el-dialog>
+  <CustomExportDialog ref="exportDialog" @export="exportRecords" />
 </template>
 
 <style scoped>

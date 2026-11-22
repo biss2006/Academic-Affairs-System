@@ -378,6 +378,12 @@ public sealed class DegreeAwardsController(
         return NoContent();
     }
 
+    private static readonly string[] ExportHeaders = ["学号", "姓名", "学院", "专业", "班级", "平均绩点", "结论", "规则说明", "人工复核", "复核意见"];
+
+    [HttpGet("export-columns")]
+    [Authorize(Roles = Reviewers)]
+    public IActionResult ExportColumns() => Ok(ExportHeaders);
+
     [HttpGet("batches/{id:guid}/export.xlsx")]
     [Authorize(Roles = Reviewers)]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
@@ -389,7 +395,7 @@ public sealed class DegreeAwardsController(
         [FromQuery] Guid? collegeId,
         [FromQuery] Guid? majorId,
         [FromQuery] Guid? administrativeClassId,
-        CancellationToken token)
+        CancellationToken token, string? columns = null, string? format = null)
     {
         var batch = await db.DegreeAwardBatches.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, token);
         if (batch is null) return NotFound();
@@ -410,11 +416,14 @@ public sealed class DegreeAwardsController(
             Major = x.Student.AdministrativeClass.Major!.Name, Class = x.Student.AdministrativeClass.Name,
             x.AverageGradePoint, x.ExceptionReason, x.Conclusion, x.IsOverridden, x.ReviewComment
         }).ToListAsync(token);
-        var bytes = ExcelWorkbookHelper.Create("学位授予审核",
-            ["学号", "姓名", "学院", "专业", "班级", "平均绩点", "结论", "规则说明", "人工复核", "复核意见"],
-            rows.Select(x => (IReadOnlyList<object?>)[x.StudentNumber, x.Name, x.College, x.Major, x.Class,
+        var exportRows = rows.Select(x => (IReadOnlyList<object?>)[x.StudentNumber, x.Name, x.College, x.Major, x.Class,
                 x.AverageGradePoint, x.Conclusion == DegreeAwardConclusion.Granted ? "建议授予" : "暂不授予",
-                x.ExceptionReason, x.IsOverridden ? "是" : "否", x.ReviewComment]).ToList());
+                x.ExceptionReason, x.IsOverridden ? "是" : "否", x.ReviewComment]).ToList();
+        if (columns is not null || format is not null)
+            return TabularExport.Create(this, "学位授予审核", ExportHeaders, exportRows, columns, format);
+        var bytes = ExcelWorkbookHelper.Create("学位授予审核",
+            ExportHeaders,
+            exportRows);
         return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Export("学位授予审核", ".xlsx", batch.GraduationYear.ToString(), batch.EnrollmentYear.ToString()));
     }
 
