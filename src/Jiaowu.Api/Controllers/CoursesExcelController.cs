@@ -56,6 +56,9 @@ public sealed class CoursesExcelController(
             DownloadFileName.Template("课程库", ".xlsx"));
     }
 
+    [HttpGet("export-columns")]
+    public IActionResult ExportColumns() => Ok(Headers);
+
     [HttpGet("export")]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<IActionResult> Export(
@@ -65,7 +68,9 @@ public sealed class CoursesExcelController(
         CourseNature? nature = null,
         bool? isEnabled = null,
         CancellationToken cancellationToken = default,
-        bool? isArchived = null)
+        bool? isArchived = null,
+        string? columns = null,
+        string? format = null)
     {
         var source = ApplyFilters(
             ScopedCourses().AsNoTracking(),
@@ -100,11 +105,7 @@ public sealed class CoursesExcelController(
                 x.SortOrder))
             .ToList();
 
-        var bytes = ExcelWorkbookHelper.Create("课程库", Headers, rows);
-        return File(
-            bytes,
-            ExcelWorkbookHelper.ContentType,
-            DownloadFileName.Export("课程库", ".xlsx"));
+        return TabularExport.Create(this, "课程库", Headers, rows, columns, format);
     }
 
     [HttpPost("import")]

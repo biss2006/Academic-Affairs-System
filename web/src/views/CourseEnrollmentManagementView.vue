@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CustomExportDialog from '../components/CustomExportDialog.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Download, Refresh, Search } from '@element-plus/icons-vue'
@@ -50,10 +51,17 @@ async function load(page = query.page) {
   query.page = page; loading.value = true
   try { const { data } = await http.get(endpoint(), { params: params() }); rows.value = data.items; total.value = data.total } catch (error) { ElMessage.error(apiErrorMessage(error)) } finally { loading.value = false }
 }
-async function exportRows() {
+const exportDialog = ref<InstanceType<typeof CustomExportDialog>>()
+async function openExportDialog() {
+  try {
+    const { data } = await http.get<string[]>('/course-selections/enrollments/export-columns', { params: { student: mode.value === 'student' } })
+    exportDialog.value?.open(data, t(mode.value === 'student' ? 'enrollmentManagement.studentFilename' : 'enrollmentManagement.courseFilename'))
+  } catch (error) { ElMessage.error(apiErrorMessage(error)) }
+}
+async function exportRows(columns: number[], filename: string, format: string) {
   try {
     const url = mode.value === 'student' ? '/course-selections/enrollments/students/export.xlsx' : '/course-selections/enrollments/export.xlsx'
-    await downloadApiFile(url, t(mode.value === 'student' ? 'enrollmentManagement.studentFilename' : 'enrollmentManagement.courseFilename'), { params: params() })
+    await downloadApiFile(url, t(mode.value === 'student' ? 'enrollmentManagement.studentFilename' : 'enrollmentManagement.courseFilename'), { params: { ...params(), columns: columns.join(','), format } }, filename)
     ElMessage.success(t('enrollmentManagement.exported', { total: total.value, type: t(mode.value === 'student' ? 'enrollmentManagement.students' : 'enrollmentManagement.records') }))
   } catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
@@ -76,7 +84,7 @@ onMounted(async () => {
 
 <template>
   <div class="page-container enrollment-management">
-    <section class="page-intro"><div><span class="section-kicker">ENROLLMENT LEDGER</span><h2>{{ t('enrollmentManagement.title') }}</h2><p>{{ t('enrollmentManagement.description') }}</p></div><div class="intro-actions"><el-button :icon="Refresh" @click="load(1)">{{ t('enrollmentManagement.refresh') }}</el-button><el-button plain @click="router.push('/approvals')">{{ t('enrollmentManagement.exemptionApprovals') }}</el-button><el-button type="primary" :icon="Download" @click="exportRows">{{ t('enrollmentManagement.exportAll') }}</el-button></div></section>
+    <section class="page-intro"><div><span class="section-kicker">ENROLLMENT LEDGER</span><h2>{{ t('enrollmentManagement.title') }}</h2><p>{{ t('enrollmentManagement.description') }}</p></div><div class="intro-actions"><el-button :icon="Refresh" @click="load(1)">{{ t('enrollmentManagement.refresh') }}</el-button><el-button plain @click="router.push('/approvals')">{{ t('enrollmentManagement.exemptionApprovals') }}</el-button><el-button type="primary" :icon="Download" @click="openExportDialog">{{ t('enrollmentManagement.exportAll') }}</el-button></div></section>
     <section class="data-card">
       <el-radio-group v-model="mode" class="view-switch" @change="() => load(1)"><el-radio-button value="course">{{ t('enrollmentManagement.byCourse') }}</el-radio-button><el-radio-button value="student">{{ t('enrollmentManagement.byStudent') }}</el-radio-button></el-radio-group>
       <div class="filter-bar">
@@ -102,6 +110,7 @@ onMounted(async () => {
       <el-pagination v-if="total" background layout="total, sizes, prev, pager, next" :current-page="query.page" :page-size="query.pageSize" :page-sizes="[20, 50, 100]" :total="total" @current-change="load" @size-change="(size: number) => { query.pageSize = size; load(1) }" />
     </section>
   </div>
+  <CustomExportDialog ref="exportDialog" @export="exportRows" />
 </template>
 
 <style scoped>

@@ -62,12 +62,21 @@ public sealed class CourseSelectionsController(
         return Ok(new PagedResult<object>(items.Cast<object>().ToList(), total, page, pageSize));
     }
 
+    private static readonly string[] EnrollmentExportHeaders = [
+        "学期", "开课院系", "课程代码", "课程名称", "教学班", "学号", "姓名",
+        "专业", "行政班", "年级", "修读状态", "修读类型", "选入时间", "退选时间", "免修审批"];
+    private static readonly string[] StudentEnrollmentExportHeaders = ["学号", "姓名", "专业", "行政班", "年级", "修读课程", "在修学分"];
+
+    [HttpGet("enrollments/export-columns")]
+    [Authorize(Roles = OfferingManagers)]
+    public IActionResult EnrollmentExportColumns(bool student = false) => Ok(student ? StudentEnrollmentExportHeaders : EnrollmentExportHeaders);
+
     [HttpGet("enrollments/export.xlsx")]
     [Authorize(Roles = OfferingManagers)]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportEnrollments(
         [FromQuery] CourseEnrollmentQuery query,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, string? columns = null, string? format = null)
     {
         var items = await ProjectEnrollments(OrderEnrollments(
                 ApplyEnrollmentFilters(ScopedEnrollments(), query)))
@@ -78,12 +87,7 @@ public sealed class CourseSelectionsController(
             x.Status.ToString(), x.EnrollmentType.ToString(), x.EnrolledAt,
             x.WithdrawnAt, x.ExemptionStatus?.ToString() ?? "—"
         ]).ToList();
-        var bytes = ExcelWorkbookHelper.Create("修读课程名单", [
-            "学期", "开课院系", "课程代码", "课程名称", "教学班", "学号", "姓名",
-            "专业", "行政班", "年级", "修读状态", "修读类型", "选入时间", "退选时间", "免修审批"
-        ], rows);
-        return File(bytes, ExcelWorkbookHelper.ContentType,
-            DownloadFileName.Export("修读课程名单", ".xlsx"));
+        return TabularExport.Create(this, "修读课程名单", EnrollmentExportHeaders, rows, columns, format);
     }
 
     [HttpGet("enrollments/students")]
@@ -135,7 +139,7 @@ public sealed class CourseSelectionsController(
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportStudentEnrollmentSummaries(
         [FromQuery] CourseEnrollmentQuery query,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, string? columns = null, string? format = null)
     {
         var items = await ProjectEnrollments(OrderEnrollments(
                 ApplyEnrollmentFilters(ScopedEnrollments(), query)))
@@ -158,11 +162,7 @@ public sealed class CourseSelectionsController(
                 group.Where(x => x.Status == CourseEnrollmentStatus.Enrolled)
                     .Sum(x => x.Credits)
             ]).ToList();
-        var bytes = ExcelWorkbookHelper.Create("学生修读汇总", [
-            "学号", "姓名", "专业", "行政班", "年级", "修读课程", "在修学分"
-        ], rows);
-        return File(bytes, ExcelWorkbookHelper.ContentType,
-            DownloadFileName.Export("学生修读汇总", ".xlsx"));
+        return TabularExport.Create(this, "学生修读汇总", StudentEnrollmentExportHeaders, rows, columns, format);
     }
 
     [HttpGet("rounds")]

@@ -51,6 +51,10 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
         return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Template(KindName(kind), ".xlsx"));
     }
 
+    [HttpGet("{kind}/export-columns")]
+    public IActionResult ExportColumns(string kind) =>
+        TryGetHeaders(kind, out var headers) ? Ok(headers) : NotFound();
+
     [HttpGet("{kind}/export")]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<IActionResult> Export(
@@ -65,15 +69,15 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
         Guid? buildingId = null,
         int? minimumCapacity = null,
         TeachingVenueNature? teachingVenueNature = null,
-        bool? isEnabled = null)
+        bool? isEnabled = null,
+        string? columns = null,
+        string? format = null)
     {
         if (!TryGetHeaders(kind, out var headers)) return NotFound();
         var rows = await GetExportRowsAsync(kind, cancellationToken, isArchived, keyword?.Trim(),
             collegeId, majorId, grade, campusId, buildingId, minimumCapacity,
             teachingVenueNature, isEnabled);
-        var bytes = ExcelWorkbookHelper.Create(KindName(kind), headers, rows);
-        return File(bytes, ExcelWorkbookHelper.ContentType,
-            DownloadFileName.Export(KindName(kind), ".xlsx"));
+        return TabularExport.Create(this, KindName(kind), headers, rows, columns, format);
     }
 
     [HttpPost("{kind}/import")]

@@ -18,6 +18,7 @@ declare module 'vue' {
     ArchiveDialog: typeof import('./components/ArchiveDialog.vue')['default']
     ChinesePostalCodeInput: typeof import('./components/ChinesePostalCodeInput.vue')['default']
     CourseDiscussionPanel: typeof import('./components/CourseDiscussionPanel.vue')['default']
+    CustomExportDialog: typeof import('./components/CustomExportDialog.vue')['default']
     ElAlert: typeof import('element-plus/es')['ElAlert']
     ElBadge: typeof import('element-plus/es')['ElBadge']
     ElButton: typeof import('element-plus/es')['ElButton']

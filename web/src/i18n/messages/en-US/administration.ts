@@ -672,6 +672,7 @@ export default {
     downloadCount: "Download history ({count})",
     statusReason: "{status}: {reason}",
   },
+  customExport: { format: 'Format', dbfHint: 'DBF uses GBK text fields named F001, F002, etc. in the selected order. Use Excel or TXT for unsupported characters or long values.', title: 'Custom export', hint: 'Choose columns and drag to reorder, or use the arrow buttons. Current filters apply to the export.', available: 'Available columns', selected: 'Selected columns', addAll: 'Add all', clear: 'Clear', noneAvailable: 'All columns selected', noneSelected: 'Select at least one column', filename: 'File name', up: 'Move up', down: 'Move down', remove: 'Remove' },
   baseData: {
     campus: "Campus",
     campusHint: "Physical university campuses",

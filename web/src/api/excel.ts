@@ -31,6 +31,7 @@ export async function downloadApiFile(
   path: string,
   fallbackName: string,
   config?: AxiosRequestConfig,
+  customName?: string,
 ) {
   const response = await http.get(path, {
     ...config,
@@ -44,7 +45,7 @@ export async function downloadApiFile(
   const url = URL.createObjectURL(response.data)
   const anchor = document.createElement('a')
   anchor.href = url
-  anchor.download = responseFileName(
+  anchor.download = customName || responseFileName(
     response.headers['content-disposition'], uniqueFallbackName(path, fallbackName),
   )
   document.body.appendChild(anchor)

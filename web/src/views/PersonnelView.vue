@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CustomExportDialog from '../components/CustomExportDialog.vue'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import ArchiveDialog from '../components/ArchiveDialog.vue'
@@ -285,12 +286,21 @@ async function downloadTemplate() {
   }
 }
 
-async function exportRows() {
+const exportDialog = ref<InstanceType<typeof CustomExportDialog>>()
+async function openExportDialog() {
+  try {
+    const { data } = await http.get<string[]>(`/personnel/${active.value}/export-columns`)
+    exportDialog.value?.open(data, pageTitle.value)
+  } catch (error) { ElMessage.error(apiErrorMessage(error)) }
+}
+
+async function exportRows(columns: number[], filename: string, format: string) {
   try {
     await downloadApiFile(
       `/personnel/${active.value}/export`,
       `${pageTitle.value}.xlsx`,
-      { params: exportParams() },
+      { params: { ...exportParams(), columns: columns.join(','), format } },
+      filename,
     )
     ElMessage.success(t('personnel.exported', { title: pageTitle.value }))
   } catch (error) {
@@ -523,7 +533,7 @@ watch(active, async () => {
             @change="handleImport"
           />
         </template>
-        <el-button v-if="canExport" :icon="Download" @click="exportRows">{{ t('courses.export') }}</el-button>
+        <el-button v-if="canExport" :icon="Download" @click="openExportDialog">{{ t('courses.export') }}</el-button>
       </div>
 
       <div v-if="canManage" style="display:flex; gap:8px; flex-wrap:wrap; margin:12px 0">
@@ -809,6 +819,7 @@ watch(active, async () => {
     </el-dialog>
   </div>
 <ArchiveDialog ref="archiveDialog" @changed="load()" />
+  <CustomExportDialog ref="exportDialog" @export="exportRows" />
 </template>
 
 <style scoped>

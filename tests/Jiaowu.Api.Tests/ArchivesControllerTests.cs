@@ -168,6 +168,42 @@ public sealed class ArchivesControllerTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Base_data_export_selects_and_reorders_columns_and_rejects_invalid_selection()
+    {
+        var controller = new BaseDataExcelController(db, NoOpAppCache.Instance);
+        var columns = Assert.IsType<OkObjectResult>(controller.ExportColumns("terms"));
+        Assert.Contains("名称", Assert.IsType<string[]>(columns.Value));
+        var file = Assert.IsType<FileContentResult>(await controller.Export("terms", default, columns: "1,0"));
+        using var workbook = new XLWorkbook(new MemoryStream(file.FileContents));
+        var sheet = workbook.Worksheet(1);
+        Assert.Equal("名称", sheet.Cell(1, 1).GetString());
+        Assert.Equal("编码", sheet.Cell(1, 2).GetString());
+        Assert.Equal(term.Name, sheet.Cell(2, 1).GetString());
+        Assert.Equal(term.Code, sheet.Cell(2, 2).GetString());
+        Assert.True(sheet.Cell(1, 3).IsEmpty());
+        Assert.IsType<BadRequestObjectResult>(await controller.Export("terms", default, columns: "0,0"));
+        Assert.IsType<BadRequestObjectResult>(await controller.Export("terms", default, columns: "99"));
+        Assert.IsType<BadRequestObjectResult>(await controller.Export("terms", default, columns: ""));
+    }
+
+    [Fact]
+    public async Task Base_data_export_writes_selected_text_and_dbf_columns()
+    {
+        var controller = new BaseDataExcelController(db, NoOpAppCache.Instance);
+        var text = Assert.IsType<FileContentResult>(await controller.Export("terms", default, columns: "1,0", format: "txt"));
+        var content = System.Text.Encoding.UTF8.GetString(text.FileContents).TrimStart('\uFEFF');
+        Assert.StartsWith("\"名称\"\t\"编码\"\r\n", content);
+        Assert.Contains(term.Name, content);
+        var dbf = Assert.IsType<FileContentResult>(await controller.Export("terms", default, columns: "1,0", format: "dbf"));
+        Assert.Equal(3, dbf.FileContents[0]);
+        Assert.Equal(1, BitConverter.ToInt32(dbf.FileContents, 4));
+        Assert.Equal(97, BitConverter.ToUInt16(dbf.FileContents, 8));
+        Assert.Equal("F001", System.Text.Encoding.ASCII.GetString(dbf.FileContents, 32, 4));
+        Assert.Equal("F002", System.Text.Encoding.ASCII.GetString(dbf.FileContents, 64, 4));
+        Assert.IsType<BadRequestObjectResult>(await controller.Export("terms", default, format: "pdf"));
+    }
+
+    [Fact]
     public async Task Sqlite_upgrade_preserves_existing_rows_and_is_repeatable()
     {
         await db.Database.ExecuteSqlRawAsync("DROP TABLE ArchiveEvents");

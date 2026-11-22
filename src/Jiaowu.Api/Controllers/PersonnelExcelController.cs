@@ -79,13 +79,19 @@ public sealed class PersonnelExcelController(
             DownloadFileName.Template(RegistryName(kind), ".xlsx"));
     }
 
+    [HttpGet("{kind}/export-columns")]
+    [Authorize(Roles = ExportRoles)]
+    public IActionResult ExportColumns(string kind) => TryGetHeaders(kind, out var headers) ? Ok(headers) : NotFound();
+
     [HttpGet("{kind}/export")]
     [Authorize(Roles = ExportRoles)]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<IActionResult> Export(
         string kind,
         [FromQuery] PersonnelQuery query,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? columns = null,
+        string? format = null)
     {
         if (!TryGetHeaders(kind, out var headers)) return NotFound();
         IReadOnlyList<IReadOnlyList<object?>> rows;
@@ -121,9 +127,7 @@ public sealed class PersonnelExcelController(
                 .ToList();
         }
 
-        var bytes = ExcelWorkbookHelper.Create(RegistryName(kind), headers, rows);
-        return File(bytes, ExcelWorkbookHelper.ContentType,
-            DownloadFileName.Export(RegistryName(kind), ".xlsx"));
+        return TabularExport.Create(this, RegistryName(kind), headers, rows, columns, format);
     }
 
     [HttpGet("students/current-courses/export")]
