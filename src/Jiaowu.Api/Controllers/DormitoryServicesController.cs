@@ -231,10 +231,14 @@ public sealed class DormitoryServicesController(
         return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Template("宿舍基础数据与入住关系", ".xlsx"));
     }
 
+    [HttpGet("excel/export-columns")]
+    [Authorize(Roles = Managers)]
+    public IActionResult ExportColumns() => Ok(ExcelHeaders);
+
     [HttpGet("excel/export.xlsx")]
     [Authorize(Roles = Managers)]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
-    public async Task<IActionResult> ExportExcel(CancellationToken ct)
+    public async Task<IActionResult> ExportExcel(CancellationToken ct, string? columns = null, string? format = null)
     {
         var rows = await db.DormitoryBeds.AsNoTracking().OrderBy(x => x.DormitoryRoom!.DormitoryBuilding!.Code)
             .ThenBy(x => x.DormitoryRoom!.RoomNumber).ThenBy(x => x.BedNumber)
@@ -248,6 +252,8 @@ public sealed class DormitoryServicesController(
                 x.BedNumber, x.IsEnabled ? "启用" : "停用", x.Occupancy != null ? x.Occupancy.Student!.StudentNumber : null,
                 x.Occupancy != null ? x.Occupancy.CheckInDate : null, x.DormitoryRoom.Notes
             }).ToListAsync(ct);
+        if (columns is not null || format is not null)
+            return TabularExport.Create(this, "宿舍基础数据", ExcelHeaders, rows.Cast<IReadOnlyList<object?>>().ToList(), columns, format);
         var bytes = ExcelWorkbookHelper.Create("宿舍基础数据", ExcelHeaders, rows);
         return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Export("宿舍基础数据与入住关系", ".xlsx"));
     }

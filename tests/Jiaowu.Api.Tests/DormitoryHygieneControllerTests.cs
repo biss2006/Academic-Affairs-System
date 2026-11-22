@@ -202,6 +202,14 @@ public sealed class DormitoryHygieneControllerTests
         Assert.Equal("总分", sheet.Cell("L1").GetString());
         Assert.Equal(90, sheet.Cell("L2").GetDouble());
         Assert.Equal("优秀", sheet.Cell("M2").GetString());
+        var headers = Assert.IsType<string[]>(Assert.IsType<OkObjectResult>(controller.ExportColumns()).Value);
+        Assert.Equal("总分", headers[11]);
+        var custom = Assert.IsType<FileContentResult>(await controller.Export(
+            fixture.Batch.Id, CancellationToken.None, columns: "11,0", format: "xlsx"));
+        using var selected = new XLWorkbook(new MemoryStream(custom.FileContents));
+        Assert.Equal("总分", selected.Worksheet(1).Cell(1, 1).GetString());
+        Assert.Equal(90, selected.Worksheet(1).Cell(2, 1).GetDouble());
+        Assert.Equal("宿舍楼", selected.Worksheet(1).Cell(1, 2).GetString());
     }
 
     [Fact]

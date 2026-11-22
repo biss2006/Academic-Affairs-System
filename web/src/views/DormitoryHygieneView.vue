@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CustomExportDialog from "../components/CustomExportDialog.vue";
 import { getDisplayLocale } from "../i18n";
 import { useI18n } from "vue-i18n";
 const { t, locale } = useI18n();
@@ -602,14 +603,25 @@ async function downloadHousingTemplate() {
     ),
   );
 }
-async function exportHousing() {
-  await safe(async () =>
-    downloadApiFile(
-      "/dormitory-services/excel/export.xlsx",
-      t("dormScript.housingDataXlsx"),
-    ),
-  );
+const exportDialog = ref<InstanceType<typeof CustomExportDialog>>();
+const exportKind = ref<"housing" | "scores">("housing");
+const exportBatchId = ref("");
+const exportScoreFilters = ref<{ buildingId: unknown; floor: unknown }>({ buildingId: undefined, floor: undefined });
+async function openHousingExport() {
+  await safe(async () => {
+    const { data } = await http.get<string[]>("/dormitory-services/excel/export-columns");
+    exportKind.value = "housing";
+    exportDialog.value?.open(data, t("dormScript.housingDataXlsx"));
+  });
 }
+async function exportSelected(columns: number[], filename: string, format: string) {
+  await safe(async () => {
+    const url = exportKind.value === "housing" ? "/dormitory-services/excel/export.xlsx" : `/dormitory-hygiene/batches/${exportBatchId.value}/export.xlsx`;
+    const filters = exportKind.value === "housing" ? {} : exportScoreFilters.value;
+    await downloadApiFile(url, filename, { params: { ...filters, columns: columns.join(","), format } }, filename);
+  });
+}
+
 async function importHousing(event: Event) {
   const input = event.target as HTMLInputElement,
     file = input.files?.[0];
@@ -1175,21 +1187,18 @@ async function downloadScoreTemplate() {
       ),
     );
 }
-async function exportScores() {
-  if (selectedBatch.value)
-    await safe(async () =>
-      downloadApiFile(
-        `/dormitory-hygiene/batches/${selectedBatch.value.id}/export.xlsx`,
-        t("dormScript.scoresFile", { name: selectedBatch.value.name }),
-        {
-          params: {
-            buildingId: hygieneBuilding.value,
-            floor: hygieneFloor.value,
-          },
-        },
-      ),
-    );
+async function openScoresExport() {
+  if (!selectedBatch.value) return;
+  const batch = selectedBatch.value;
+  await safe(async () => {
+    const { data } = await http.get<string[]>("/dormitory-hygiene/export-columns");
+    exportKind.value = "scores";
+    exportBatchId.value = batch.id;
+    exportScoreFilters.value = { buildingId: hygieneBuilding.value, floor: hygieneFloor.value };
+    exportDialog.value?.open(data, t("dormScript.scoresFile", { name: batch.name }));
+  });
 }
+
 async function importScores(event: Event) {
   const input = event.target as HTMLInputElement,
     file = input.files?.[0];
@@ -1521,7 +1530,7 @@ onBeforeUnmount(() => {
               type="file"
               accept=".xlsx"
               @change="importHousing"
-            /><el-button :icon="Download" @click="exportHousing">{{
+            /><el-button :icon="Download" @click="openHousingExport">{{
               t("businessLabels.exportAll")
             }}</el-button
             ><el-button type="primary" @click="openBuilding()">{{
@@ -2146,7 +2155,7 @@ onBeforeUnmount(() => {
                 type="file"
                 accept=".xlsx"
                 @change="importScores"
-              /><el-button :icon="Download" @click="exportScores">{{
+              /><el-button :icon="Download" @click="openScoresExport">{{
                 t("dormTemplate.exportScores")
               }}</el-button
               ><el-button v-if="canManage" @click="newScore()">{{
@@ -2570,6 +2579,7 @@ onBeforeUnmount(() => {
       ></el-dialog
     >
   </div>
+  <CustomExportDialog ref="exportDialog" @export="exportSelected" />
 </template>
 <style scoped>
 .page {

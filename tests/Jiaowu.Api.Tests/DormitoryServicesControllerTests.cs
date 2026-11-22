@@ -268,6 +268,10 @@ public sealed class DormitoryServicesControllerTests
         using var exported = new XLWorkbook(new MemoryStream(export.FileContents));
         Assert.Equal("宿舍基础数据", exported.Worksheet(1).Name);
         Assert.True(exported.Worksheet(1).RowsUsed().Count() >= 5);
+        Assert.Contains("入住日期", Assert.IsType<string[]>(Assert.IsType<OkObjectResult>(controller.ExportColumns()).Value));
+        var custom = Assert.IsType<FileContentResult>(await controller.ExportExcel(CancellationToken.None, "1,0", "txt"));
+        var text = System.Text.Encoding.UTF8.GetString(custom.FileContents).TrimStart('\uFEFF');
+        Assert.StartsWith("\"楼栋名称\"\t\"楼栋编码\"\r\n", text);
     }
 
     private sealed class Fixture : IAsyncDisposable

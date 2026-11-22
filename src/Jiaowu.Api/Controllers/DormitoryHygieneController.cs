@@ -255,11 +255,16 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
         return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Template("宿舍卫生成绩", ".xlsx", batch.Name));
     }
 
+    private static readonly string[] ExportHeaders = ["宿舍楼", "房间号", "楼层", .. ImportHeaders.Skip(2), "总分", "等级"];
+    [HttpGet("export-columns")]
+    [Authorize(Roles = Viewers)]
+    public IActionResult ExportColumns() => Ok(ExportHeaders);
+
     [HttpGet("batches/{id:guid}/export.xlsx")]
     [Authorize(Roles = Viewers)]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<IActionResult> Export(Guid id, CancellationToken ct,
-        Guid? buildingId = null, int? floor = null)
+        Guid? buildingId = null, int? floor = null, string? columns = null, string? format = null)
     {
         var batch = await db.DormitoryHygieneBatches.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (batch is null) return NotFound();
@@ -287,11 +292,13 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
                 x.score.Issues,
                 x.score.Notes
             }).ToListAsync(ct);
-        string[] headers = ["宿舍楼", "房间号", "楼层", .. ImportHeaders.Skip(2), "总分", "等级"];
+        var headers = ExportHeaders;
         var rows = data.Select(x => (IReadOnlyList<object?>)
             [x.BuildingName, x.RoomNumber, x.Floor, x.FloorScore, x.BeddingScore, x.BelongingsScore,
              x.FacilitiesScore, x.SafetyScore, x.IsViolation ? "是" : "否", x.Issues, x.Notes,
              x.TotalScore, GradeName(x.Grade)]).ToList();
+        if (columns is not null || format is not null)
+            return TabularExport.Create(this, "宿舍卫生成绩", headers, rows, columns, format);
         var bytes = ExcelWorkbookHelper.Create("宿舍卫生成绩", headers, rows);
         return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Export("宿舍卫生成绩", ".xlsx", batch.Name));
     }
