@@ -42,6 +42,11 @@ public sealed class UsersExcelController(
         return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Template("用户与权限", ".xlsx"));
     }
 
+    private static readonly string[] ExportHeaders = ["登录账号", "姓名", "工号/学号", "学院编码", "角色", "状态"];
+
+    [HttpGet("export-columns")]
+    public IActionResult ExportColumns() => Ok(ExportHeaders);
+
     [HttpGet("export")]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<IActionResult> Export(
@@ -50,7 +55,8 @@ public sealed class UsersExcelController(
         Guid? collegeId = null,
         bool? isEnabled = null,
         bool? hasLoggedIn = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? columns = null, string? format = null)
     {
         var colleges = await db.Colleges.AsNoTracking()
             .ToDictionaryAsync(x => x.Id, x => x.Code, cancellationToken);
@@ -86,6 +92,11 @@ public sealed class UsersExcelController(
                     : null,
                 string.Join("、", roles),
                 user.IsEnabled ? "启用" : "停用"));
+        }
+        if (columns is not null || format is not null)
+        {
+            var exportRows = rows.Select(row => (IReadOnlyList<object?>)[row[0], row[1], row[3], row[4], row[5], row[6]]).ToList();
+            return TabularExport.Create(this, "用户与权限", ExportHeaders, exportRows, columns, format);
         }
         var bytes = ExcelWorkbookHelper.Create("用户与权限", Headers, rows);
         return File(bytes, ExcelWorkbookHelper.ContentType,
