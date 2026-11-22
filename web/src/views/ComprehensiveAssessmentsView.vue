@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CustomExportDialog from "../components/CustomExportDialog.vue";
 import { getDisplayLocale } from "../i18n";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
@@ -883,25 +884,29 @@ async function reloadResults(page = 1) {
   if (selectedBatch.value)
     await loadResultPage(selectedBatch.value, page, resultMode.value);
 }
-async function exportResults() {
+const exportDialog = ref<InstanceType<typeof CustomExportDialog>>();
+const exportPath = ref("");
+const exportFilters = ref<Record<string, unknown>>({});
+async function openExportDialog() {
   if (!selectedBatch.value) return;
   await safe(async () => {
-    const path =
-      resultMode.value === "live" ? "live-results/export.xlsx" : "export.xlsx";
-    const suffix =
-      resultMode.value === "live"
-        ? t("assessmentScript.liveAssessmentEstimate")
-        : t("assessmentScript.officialAssessmentResults");
-    await downloadApiFile(
-      `/comprehensive-assessments/batches/${selectedBatch.value.id}/${path}`,
-      `${selectedBatch.value.name}-${suffix}.xlsx`,
-      { params: resultRequestParams() },
-    );
-    ElMessage.success(
-      t("assessmentScript.exportedAllRecordsMatchingTheFilters"),
-    );
+    const path = resultMode.value === "live" ? "live-results/export.xlsx" : "export.xlsx";
+    const suffix = resultMode.value === "live" ? t("assessmentScript.liveAssessmentEstimate") : t("assessmentScript.officialAssessmentResults");
+    const url = `/comprehensive-assessments/batches/${selectedBatch.value.id}/${path}`;
+    const params = resultRequestParams();
+    const { data } = await http.get<string[]>(url, { params: { ...params, columnsOnly: true } });
+    exportPath.value = url;
+    exportFilters.value = params;
+    exportDialog.value?.open(data, `${selectedBatch.value.name}-${suffix}.xlsx`);
   });
 }
+async function exportResults(columns: number[], filename: string, format: string) {
+  await safe(async () => {
+    await downloadApiFile(exportPath.value, filename, { params: { ...exportFilters.value, columns: columns.join(','), format } }, filename);
+    ElMessage.success(t("assessmentScript.exportedAllRecordsMatchingTheFilters"));
+  });
+}
+
 function openDeclaration(row?: any) {
   declarationAttachments.value = [];
   editingDeclarationId.value = row?.id ?? "";
@@ -1915,7 +1920,7 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
             /><el-button :disabled="!selectedBatch" @click="reloadResults(1)">{{
               t("businessLabels.search")
             }}</el-button
-            ><el-button :disabled="!selectedBatch" @click="exportResults">{{
+            ><el-button :disabled="!selectedBatch" @click="openExportDialog">{{
               t("businessLabels.exportFiltered")
             }}</el-button>
           </div>
@@ -2625,6 +2630,7 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
       ></el-dialog
     >
   </main>
+  <CustomExportDialog ref="exportDialog" @export="exportResults" />
 </template>
 
 <style scoped>

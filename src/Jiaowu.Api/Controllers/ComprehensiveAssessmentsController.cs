@@ -864,7 +864,7 @@ public sealed class ComprehensiveAssessmentsController(
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportResults(
         Guid id, string? keyword = null, int? grade = null, Guid? collegeId = null,
-        Guid? majorId = null, Guid? classId = null, CancellationToken token = default)
+        Guid? majorId = null, Guid? classId = null, CancellationToken token = default, bool columnsOnly = false, string? columns = null, string? format = null)
     {
         var batch = await ApplyBatchScope(db.ComprehensiveAssessmentBatches.AsNoTracking())
             .Include(x => x.Scheme).ThenInclude(x => x!.Dimensions)
@@ -892,6 +892,7 @@ public sealed class ComprehensiveAssessmentsController(
         var headers = new List<string> { "学号", "姓名", "年级", "行政班", "专业", "学院", "总分", "班级排名", "专业排名", "学院排名", "缺失必需维度数" };
         headers.AddRange(dimensions.Select(x => $"{x.Name}原始分"));
         headers.AddRange(dimensions.Select(x => $"{x.Name}折算分"));
+        if (columnsOnly) return Ok(headers);
         var rows = resultRows.Select(result =>
         {
             var values = new List<object?>
@@ -906,6 +907,8 @@ public sealed class ComprehensiveAssessmentsController(
             values.AddRange(dimensions.Select(x => detailMap.GetValueOrDefault(x.Id)?.WeightedScore));
             return (IReadOnlyList<object?>)values;
         }).ToList();
+        if (columns is not null || format is not null)
+            return TabularExport.Create(this, "综合测评结果", headers.ToArray(), rows, columns, format);
         var bytes = ExcelWorkbookHelper.Create("综合测评结果", headers, rows,
             ["导出内容只包含当前账号数据权限范围内的学生。", "原始分、折算分及排名均来自本批次最后一次成功计算快照。"]);
         return File(bytes, ExcelWorkbookHelper.ContentType,
@@ -917,7 +920,7 @@ public sealed class ComprehensiveAssessmentsController(
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportLiveResults(
         Guid id, string? keyword = null, int? grade = null, Guid? collegeId = null,
-        Guid? majorId = null, Guid? classId = null, CancellationToken token = default)
+        Guid? majorId = null, Guid? classId = null, CancellationToken token = default, bool columnsOnly = false, string? columns = null, string? format = null)
     {
         var batch = await ApplyBatchScope(db.ComprehensiveAssessmentBatches.AsNoTracking())
             .Include(x => x.Scheme).ThenInclude(x => x!.Dimensions)
@@ -948,6 +951,7 @@ public sealed class ComprehensiveAssessmentsController(
         headers.AddRange(dimensions.Select(x => $"{x.Name}原始分"));
         headers.AddRange(dimensions.Select(x => $"{x.Name}折算分"));
         headers.AddRange(dimensions.Select(x => $"{x.Name}状态"));
+        if (columnsOnly) return Ok(headers);
         var rows = results.Select(result =>
         {
             var values = new List<object?>
@@ -967,6 +971,8 @@ public sealed class ComprehensiveAssessmentsController(
             }));
             return (IReadOnlyList<object?>)values;
         }).ToList();
+        if (columns is not null || format is not null)
+            return TabularExport.Create(this, "综合测评实时预估", headers.ToArray(), rows, columns, format);
         var bytes = ExcelWorkbookHelper.Create("综合测评实时预估", headers, rows,
             ["导出内容与当前筛选和账号数据权限一致。", "实时预估不包含正式排名，不能替代维度锁定和正式评定。"]);
         return File(bytes, ExcelWorkbookHelper.ContentType,

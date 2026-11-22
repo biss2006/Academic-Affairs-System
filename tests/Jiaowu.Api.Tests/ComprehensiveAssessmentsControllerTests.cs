@@ -347,6 +347,17 @@ public sealed class ComprehensiveAssessmentsControllerTests
             token: CancellationToken.None));
         using var workbook = new XLWorkbook(new MemoryStream(export.FileContents));
         Assert.Equal(2, workbook.Worksheet("综合测评实时预估").LastRowUsed()!.RowNumber());
+        var columns = Assert.IsType<OkObjectResult>(await collegeController.ExportLiveResults(
+            fixture.Batch.Id, classId: fixture.Student.AdministrativeClassId,
+            token: CancellationToken.None, columnsOnly: true));
+        var headers = Assert.IsType<List<string>>(columns.Value);
+        Assert.Contains("当前预估分", headers);
+        var custom = Assert.IsType<FileContentResult>(await collegeController.ExportLiveResults(
+            fixture.Batch.Id, classId: fixture.Student.AdministrativeClassId,
+            token: CancellationToken.None, columns: "1,0", format: "xlsx"));
+        using var selected = new XLWorkbook(new MemoryStream(custom.FileContents));
+        Assert.Equal("姓名", selected.Worksheet(1).Cell(1, 1).GetString());
+        Assert.Equal("学号", selected.Worksheet(1).Cell(1, 2).GetString());
     }
 
     [Fact]

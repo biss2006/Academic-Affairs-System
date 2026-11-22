@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CustomExportDialog from "../components/CustomExportDialog.vue";
 import { getDisplayLocale } from "../i18n";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
@@ -451,19 +452,24 @@ function downloadTemplate() {
   );
 }
 
-async function exportCourseScores(course: any) {
+const exportDialog = ref<InstanceType<typeof CustomExportDialog>>();
+const exportCourse = ref<any>();
+async function openCourseExport(course: any) {
   try {
-    await downloadApiFile(
-      `/experiment-grades/teaching-tasks/${course.teachingTaskId}/export.xlsx`,
-      t("experimentGradesScript.courseFile", {
-        course: course.courseCode,
-        task: course.taskNumber,
-      }),
-    );
+    const path = `/experiment-grades/teaching-tasks/${course.teachingTaskId}/export.xlsx`;
+    const { data } = await http.get<string[]>(path, { params: { columnsOnly: true } });
+    exportCourse.value = course;
+    exportDialog.value?.open(data, t("experimentGradesScript.courseFile", { course: course.courseCode, task: course.taskNumber }));
+  } catch (error) { ElMessage.error(apiErrorMessage(error)); }
+}
+async function exportCourseScores(columns: number[], filename: string, format: string) {
+  const course = exportCourse.value;
+  if (!course) return;
+  try {
+    await downloadApiFile(`/experiment-grades/teaching-tasks/${course.teachingTaskId}/export.xlsx`, filename,
+      { params: { columns: columns.join(','), format } }, filename);
     ElMessage.success(t("experimentGradesScript.courseLabGradesExported"));
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
+  } catch (error) { ElMessage.error(apiErrorMessage(error)); }
 }
 
 function chooseImportFile() {
@@ -972,7 +978,7 @@ onMounted(async () => {
                 type="primary"
                 text
                 :icon="Download"
-                @click="exportCourseScores(course)"
+                @click="openCourseExport(course)"
                 >{{ t("workflowBatch.exportLabGrades") }}</el-button
               >
             </div>
@@ -1591,6 +1597,7 @@ onMounted(async () => {
       </div>
     </el-drawer>
   </main>
+  <CustomExportDialog ref="exportDialog" @export="exportCourseScores" />
 </template>
 
 <style scoped>

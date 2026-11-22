@@ -98,6 +98,15 @@ public sealed class ExperimentGradesControllerTests
         Assert.Equal("80", worksheet.Cell(2, 9).GetFormattedString());
         Assert.Equal("90", worksheet.Cell(2, 10).GetFormattedString());
         Assert.Equal("87.5", worksheet.Cell(2, 11).GetFormattedString());
+        var controller = fixture.ExperimentGrades(fixture.AdminScope);
+        var columns = Assert.IsType<OkObjectResult>(await controller.ExportTeachingTaskScores(
+            fixture.Task.Id, CancellationToken.None, columnsOnly: true));
+        Assert.Contains("LAB-EXPORT-1·实验一（已发布）", Assert.IsType<List<string>>(columns.Value));
+        var custom = Assert.IsType<FileContentResult>(await controller.ExportTeachingTaskScores(
+            fixture.Task.Id, CancellationToken.None, columns: "9,8", format: "xlsx"));
+        using var customWorkbook = new XLWorkbook(new MemoryStream(custom.FileContents));
+        Assert.Equal("LAB-EXPORT-2·实验二（已发布）", customWorkbook.Worksheet(1).Cell(1, 1).GetString());
+        Assert.Equal("90", customWorkbook.Worksheet(1).Cell(2, 1).GetFormattedString());
     }
 
     [Fact]

@@ -225,7 +225,7 @@ public sealed class ExperimentGradesController(
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<IActionResult> ExportTeachingTaskScores(
         Guid teachingTaskId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool columnsOnly = false, string? columns = null, string? format = null)
     {
         var sheets = await ScopedSheets()
             .Where(sheet =>
@@ -270,6 +270,7 @@ public sealed class ExperimentGradesController(
             $"{sheet.ExperimentProject!.Code}·{sheet.ExperimentProject.Name}" +
             $"（{SheetStatusLabel(sheet.Status)}）"));
         headers.Add("实验合成总分（仅已发布项目）");
+        if (columnsOnly) return Ok(headers);
 
         var rows = students.Select(student =>
         {
@@ -290,6 +291,8 @@ public sealed class ExperimentGradesController(
             values.Add(aggregate.Scores.GetValueOrDefault(student.Id));
             return (IReadOnlyList<object?>)values;
         }).ToList();
+        if (columns is not null || format is not null)
+            return TabularExport.Create(this, "课程实验成绩", headers.ToArray(), rows, columns, format);
         var bytes = ExcelWorkbookHelper.Create("课程实验成绩", headers, rows);
         return File(bytes, ExcelWorkbookHelper.ContentType,
             DownloadFileName.Export(
