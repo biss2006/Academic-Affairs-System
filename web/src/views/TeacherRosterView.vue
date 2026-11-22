@@ -25,6 +25,12 @@ const moodleStudentSync = ref(false)
 const moodleAvailable = ref(false)
 const moodleTeacherSync = ref(false)
 const syncingMoodle = ref(false)
+const moodleExportDialog = ref(false)
+const moodleCourseShortName = ref('')
+const moodleGroupName = ref('')
+const moodleIncludeTeachers = ref(false)
+const moodleTeacherRole = ref('teacher')
+const exportingMoodle = ref(false)
 
 async function createMoodleCourse() {
   if (!selectedTask.value) return
@@ -130,6 +136,28 @@ async function exportRoster() {
   }
 }
 
+function openMoodleExport() {
+  moodleCourseShortName.value = ''
+  moodleGroupName.value = selectedTask.value?.taskName ?? ''
+  moodleIncludeTeachers.value = false
+  moodleTeacherRole.value = 'teacher'
+  moodleExportDialog.value = true
+}
+
+async function exportMoodleRoster() {
+  if (!selectedTask.value || !moodleCourseShortName.value.trim()) {
+    ElMessage.warning(t('teacherRoster.moodleCourseRequired'))
+    return
+  }
+  exportingMoodle.value = true
+  try {
+    await downloadApiFile(`/course-selections/teaching-tasks/${selectedTask.value.id}/roster/moodle.csv`,
+      'moodle-roster.csv', { params: { courseShortName: moodleCourseShortName.value.trim(), groupName: moodleGroupName.value.trim(), includeTeachers: moodleIncludeTeachers.value, teacherRole: moodleTeacherRole.value.trim() } })
+    moodleExportDialog.value = false
+  } catch (error) { ElMessage.error(apiErrorMessage(error)) }
+  finally { exportingMoodle.value = false }
+}
+
 onMounted(async () => {
   try {
     const settings = (await http.get('/moodle-courses/availability')).data
@@ -197,7 +225,7 @@ onMounted(async () => {
               <h3>{{ t('teacherRoster.rosterTitle', { course: roster.courseName }) }}</h3>
               <p>{{ t('teacherRoster.rosterCount', { count: roster.studentCount, capacity: roster.capacity }) }}</p>
             </div>
-            <el-button :icon="Download" @click="exportRoster">{{ t('teacherRoster.export') }}</el-button>
+            <div><el-button :icon="Download" @click="exportRoster">{{ t('teacherRoster.exportDetailed') }}</el-button><el-button :icon="Download" @click="openMoodleExport">{{ t('teacherRoster.exportMoodle') }}</el-button></div>
           </header>
           <el-table :data="roster.students" class="data-table">
             <el-table-column :label="t('teacherRoster.studentNumber')" width="135">
@@ -238,6 +266,16 @@ onMounted(async () => {
         </template>
       </main>
     </section>
+    <el-dialog v-model="moodleExportDialog" :title="t('teacherRoster.exportMoodle')" width="520px" append-to-body>
+      <p>{{ t('teacherRoster.moodleExportHint') }}</p>
+      <el-form label-position="top">
+        <el-form-item :label="t('teacherRoster.moodleCourseShortName')" required><el-input v-model="moodleCourseShortName" maxlength="255" /></el-form-item>
+        <el-form-item :label="t('teacherRoster.moodleGroupName')"><el-input v-model="moodleGroupName" maxlength="255" /></el-form-item>
+        <el-checkbox v-model="moodleIncludeTeachers">{{ t('teacherRoster.moodleIncludeTeachers') }}</el-checkbox>
+        <el-form-item v-if="moodleIncludeTeachers" :label="t('teacherRoster.moodleTeacherRole')" required><el-input v-model="moodleTeacherRole" maxlength="100" /></el-form-item>
+      </el-form>
+      <template #footer><el-button @click="moodleExportDialog = false">{{ t('teacherRoster.cancel') }}</el-button><el-button type="primary" :loading="exportingMoodle" @click="exportMoodleRoster">{{ t('teacherRoster.exportMoodle') }}</el-button></template>
+    </el-dialog>
   </div>
 </template>
 

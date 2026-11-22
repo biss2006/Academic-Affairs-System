@@ -134,6 +134,15 @@ public sealed class TeachingTaskRosterProfileTests
         Assert.Equal("特殊标记", sheet.Cell(1, 11).GetString());
         Assert.Equal("13800000000", sheet.Cell(2, 5).GetString());
         Assert.Equal("走读", sheet.Cell(2, 11).GetString());
+        Assert.Equal("学期", sheet.Cell(1, 15).GetString());
+        Assert.Equal("计算机学院", sheet.Cell(2, 20).GetString());
+
+        var csvFile = Assert.IsType<FileContentResult>(await admin.ExportMoodleRoster(task.Id, "English,2026", "英语\"一班", true, "teacher", CancellationToken.None));
+        var csv = System.Text.Encoding.UTF8.GetString(csvFile.FileContents).TrimStart('\uFEFF');
+        Assert.Contains("\"s001\",\"English,2026\",\"student\",\"英语\"\"一班\"", csv);
+        Assert.Contains("\"t001\",\"English,2026\",\"teacher\",\"英语\"\"一班\"", csv);
+        Assert.IsType<NotFoundResult>(await controller.ExportMoodleRoster(otherTask.Id, "course", null, false, null, CancellationToken.None));
+        Assert.IsType<BadRequestObjectResult>(await admin.ExportMoodleRoster(task.Id, "course", "123", false, null, CancellationToken.None));
     }
 
     private static string? Property(object value, string name) =>

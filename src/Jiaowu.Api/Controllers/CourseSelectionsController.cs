@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Data;
 using System.Globalization;
+using System.Text;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -1902,6 +1903,7 @@ public sealed class CourseSelectionsController(
                 "学号", "姓名", "班级", "专业", "联系电话", "电子邮箱",
                 "微信", "紧急联系人", "与本人关系", "紧急联系电话",
                 "特殊标记", "特殊情况说明", "进入方式", "选课时间"
+                , "学期", "课程代码", "课程名称", "教学班编号", "教学班名称", "学院", "入学年份", "性别"
             ],
             students.Select(student => new List<object?>
             {
@@ -1918,12 +1920,48 @@ public sealed class CourseSelectionsController(
                 student.SpecialTags,
                 student.SpecialNeeds,
                 student.EnrolledAt.HasValue ? "选课" : "行政班关联",
-                student.EnrolledAt?.ToString("yyyy-MM-dd HH:mm") ?? "-"
+                student.EnrolledAt?.ToString("yyyy-MM-dd HH:mm") ?? "-",
+                task.TermName, task.CourseCode, task.CourseName, task.TaskNumber, task.TaskName,
+                student.CollegeName, student.EnrollmentYear, student.Gender switch { Gender.Male => "男", Gender.Female => "女", _ => "未知" }
             }).ToList<IReadOnlyList<object?>>());
         return File(
             bytes,
             ExcelWorkbookHelper.ContentType,
             DownloadFileName.Export("教学班名单", ".xlsx", task.TaskNumber));
+    }
+
+    [HttpGet("teaching-tasks/{id:guid}/roster/moodle.csv")]
+    [Authorize(Roles = SystemRoles.Teacher + "," + SystemRoles.SuperAdmin)]
+    public async Task<ActionResult> ExportMoodleRoster(Guid id, [FromQuery] string courseShortName,
+        [FromQuery] string? groupName, [FromQuery] bool includeTeachers, [FromQuery] string? teacherRole, CancellationToken cancellationToken)
+    {
+        var task = await GetAssignedTeachingTaskAsync(id, cancellationToken);
+        if (task is null) return NotFound();
+        courseShortName = courseShortName?.Trim() ?? "";
+        groupName = groupName?.Trim();
+        teacherRole = teacherRole?.Trim();
+        if (courseShortName.Length == 0 || courseShortName.Length > 255 || groupName?.Length > 255 ||
+            (!string.IsNullOrEmpty(groupName) && long.TryParse(groupName, out _)) ||
+            (includeTeachers && (string.IsNullOrEmpty(teacherRole) || teacherRole.Length > 100 || long.TryParse(teacherRole, out _))))
+            return BadRequest(new ProblemDetails { Detail = "请填写有效的 Moodle 课程简称；分组名称和教师角色短名称不能为纯数字，导出教师时须填写角色短名称。", Status = 400 });
+
+        var students = await LoadTeachingTaskRosterAsync(id, cancellationToken);
+        var entries = students.Select(x => (Username: x.StudentNumber.Trim().ToLowerInvariant(), Role: "student")).ToList();
+        if (includeTeachers)
+        {
+            var teachers = await db.TeachingTasks.AsNoTracking().Where(x => x.Id == id)
+                .SelectMany(x => x.Teachers.Select(t => t.Teacher!.TeacherNumber)).ToListAsync(cancellationToken);
+            entries.AddRange(teachers.Select(x => (x.Trim().ToLowerInvariant(), teacherRole!)));
+        }
+        if (entries.Any(x => string.IsNullOrWhiteSpace(x.Username)) || entries.Select(x => x.Username).Distinct(StringComparer.Ordinal).Count() != entries.Count)
+            return BadRequest(new ProblemDetails { Detail = "人员编号为空或转为小写后重复，无法安全导出 Moodle 名单。", Status = 400 });
+
+        static string Csv(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
+        var csv = new StringBuilder("username,course1,role1,group1\r\n");
+        foreach (var entry in entries)
+            csv.AppendJoin(',', Csv(entry.Username), Csv(courseShortName), Csv(entry.Role), Csv(groupName ?? "")).Append("\r\n");
+        var content = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray();
+        return File(content, "text/csv; charset=utf-8", DownloadFileName.Export("Moodle名单", ".csv", task.TaskNumber));
     }
 
     [HttpGet("offerings/{id:guid}/roster/export.xlsx")]
@@ -2011,7 +2049,8 @@ public sealed class CourseSelectionsController(
                 x.Name,
                 x.Course!.Code,
                 x.Course.Name,
-                x.Capacity))
+                x.Capacity,
+                x.AcademicTerm!.Name))
             .FirstOrDefaultAsync(cancellationToken);
     }
 
@@ -2043,7 +2082,10 @@ public sealed class CourseSelectionsController(
                         teachingTaskId)
                     .OrderByDescending(enrollment => enrollment.EnrolledAt)
                     .Select(enrollment => (DateTime?)enrollment.EnrolledAt)
-                    .FirstOrDefault()))
+                    .FirstOrDefault(),
+                x.AdministrativeClass.Major!.College!.Name,
+                x.EnrollmentYear,
+                x.Gender))
             .ToListAsync(cancellationToken);
 
     private async Task<TeachingTask?> FindAccessibleTaskAsync(
@@ -2669,7 +2711,8 @@ public sealed class CourseSelectionsController(
         string TaskName,
         string CourseCode,
         string CourseName,
-        int Capacity);
+        int Capacity,
+        string TermName);
 
     private sealed record TeachingTaskRosterStudent(
         Guid StudentId,
@@ -2685,7 +2728,10 @@ public sealed class CourseSelectionsController(
         string? EmergencyContactPhone,
         string? SpecialTags,
         string? SpecialNeeds,
-        DateTime? EnrolledAt);
+        DateTime? EnrolledAt,
+        string CollegeName,
+        int EnrollmentYear,
+        Gender Gender);
 }
 
 public sealed record CourseSelectionRoundRequest(

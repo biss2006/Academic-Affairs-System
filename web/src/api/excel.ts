@@ -35,6 +35,11 @@ export async function downloadApiFile(
   const response = await http.get(path, {
     ...config,
     responseType: 'blob',
+  }).catch(async (error) => {
+    if (error.response?.data instanceof Blob && error.response.data.type.includes('json')) {
+      try { error.response.data = JSON.parse(await error.response.data.text()) } catch { /* Keep the original response. */ }
+    }
+    throw error
   })
   const url = URL.createObjectURL(response.data)
   const anchor = document.createElement('a')
