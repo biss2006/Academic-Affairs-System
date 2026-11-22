@@ -361,7 +361,7 @@ const availableNavigationGroups = computed<NavigationGroup[]>(() => [
         path: '/evaluations',
         label: isStudent.value ? '学生评教' : isTeacher.value ? '评教结果' : '教学评价',
       },
-      ...whenVisible(isTeacher.value, { path: '/teacher-roster', label: '选课名单' }),
+      ...whenVisible(isTeacher.value || hasAnyRole(['SuperAdmin']), { path: '/teacher-roster', label: '选课名单' }),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher', 'Student', 'Counselor']),
         { path: '/grades', label: isStudent.value ? '本学期成绩' : isTeacher.value ? '成绩录入' : '成绩管理' },

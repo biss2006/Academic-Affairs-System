@@ -779,6 +779,10 @@ export default {
   teacherRoster: {
     title: "选课名单",
     description: "查看本人授课教学班的完整学生名单，支持 Excel 导出。",
+    adminDescription: "查看已发布或已结束教学班的完整学生名单，包括行政班安排和自主选课学生，支持 Excel 导出。",
+    searchTasks: "搜索课程名称、课程代码或教学班编号",
+    noSearchResults: "没有匹配的教学班",
+    noAdminTasks: "当前学期没有已发布或已结束的教学班",
     refresh: "刷新",
     allTerms: "全部学期",
     taskCount: "共 {count} 个教学班",

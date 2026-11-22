@@ -1815,17 +1815,18 @@ public sealed class CourseSelectionsController(
     }
 
     [HttpGet("my-teaching-tasks")]
-    [Authorize(Roles = SystemRoles.Teacher)]
+    [Authorize(Roles = SystemRoles.Teacher + "," + SystemRoles.SuperAdmin)]
     public async Task<ActionResult> GetMyTeachingTasks(
         Guid? academicTermId,
         CancellationToken cancellationToken)
     {
         var userId = currentUserDataScope.Current.UserId;
+        var isSuperAdmin = currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin);
         var source = db.TeachingTasks.AsNoTracking()
             .Where(x =>
                 (x.Status == TeachingTaskStatus.Published ||
                  x.Status == TeachingTaskStatus.Closed) &&
-                x.Teachers.Any(item => item.Teacher!.UserId == userId));
+                (isSuperAdmin || x.Teachers.Any(item => item.Teacher!.UserId == userId)));
         if (academicTermId.HasValue)
             source = source.Where(x => x.AcademicTermId == academicTermId);
 
@@ -1862,7 +1863,7 @@ public sealed class CourseSelectionsController(
     }
 
     [HttpGet("teaching-tasks/{id:guid}/roster")]
-    [Authorize(Roles = SystemRoles.Teacher)]
+    [Authorize(Roles = SystemRoles.Teacher + "," + SystemRoles.SuperAdmin)]
     public async Task<ActionResult> GetTeachingTaskRoster(
         Guid id,
         CancellationToken cancellationToken)
@@ -1885,7 +1886,7 @@ public sealed class CourseSelectionsController(
     }
 
     [HttpGet("teaching-tasks/{id:guid}/roster/export.xlsx")]
-    [Authorize(Roles = SystemRoles.Teacher)]
+    [Authorize(Roles = SystemRoles.Teacher + "," + SystemRoles.SuperAdmin)]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportTeachingTaskRoster(
         Guid id,
@@ -1997,12 +1998,13 @@ public sealed class CourseSelectionsController(
         CancellationToken cancellationToken)
     {
         var userId = currentUserDataScope.Current.UserId;
+        var isSuperAdmin = currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin);
         return db.TeachingTasks.AsNoTracking()
             .Where(x =>
                 x.Id == id &&
                 (x.Status == TeachingTaskStatus.Published ||
                  x.Status == TeachingTaskStatus.Closed) &&
-                x.Teachers.Any(item => item.Teacher!.UserId == userId))
+                (isSuperAdmin || x.Teachers.Any(item => item.Teacher!.UserId == userId)))
             .Select(x => new TeacherTeachingTaskInfo(
                 x.Id,
                 x.TaskNumber,

@@ -842,6 +842,10 @@ export default {
     title: "Enrollment roster",
     description:
       "View complete student rosters for your teaching classes and export them to Excel.",
+    adminDescription: "View and export complete rosters for published or closed teaching classes, including assigned classes and course selections.",
+    searchTasks: "Search course name, code, or class number",
+    noSearchResults: "No matching teaching classes",
+    noAdminTasks: "No published or closed teaching classes in this term",
     refresh: "Refresh",
     allTerms: "All terms",
     taskCount: "{count} teaching classes",

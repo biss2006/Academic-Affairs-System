@@ -1,15 +1,22 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Download, Refresh } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
 import { downloadApiFile } from '../api/excel'
 import { academicTermLabel, academicTermOptionClass, defaultAcademicTermId } from '../utils/academicTerms'
+import { useAuthStore } from '../stores/auth'
 
 const loading = ref(false)
 const detailLoading = ref(false)
 const terms = ref<any[]>([])
 const tasks = ref<any[]>([])
+const search = ref('')
+const isSuperAdmin = computed(() => useAuthStore().user?.roles?.includes('SuperAdmin') ?? false)
+const filteredTasks = computed(() => {
+  const query = search.value.trim().toLowerCase()
+  return query ? tasks.value.filter(task => [task.courseCode, task.courseName, task.taskNumber, task.taskName].some(value => String(value ?? '').toLowerCase().includes(query))) : tasks.value
+})
 const selectedTask = ref<any>(null)
 const roster = ref<any>(null)
 const termId = ref<string>()
@@ -142,7 +149,7 @@ onMounted(async () => {
       <div>
         <span class="section-kicker">ENROLLMENT ROSTER</span>
         <h2>{{ t('teacherRoster.title') }}</h2>
-        <p>{{ t('teacherRoster.description') }}</p>
+        <p>{{ t(isSuperAdmin ? 'teacherRoster.adminDescription' : 'teacherRoster.description') }}</p>
       </div>
       <el-button :icon="Refresh" @click="loadTasks">{{ t('teacherRoster.refresh') }}</el-button>
     </section>
@@ -151,13 +158,14 @@ onMounted(async () => {
       <el-select v-model="termId" clearable :placeholder="t('teacherRoster.allTerms')" @change="loadTasks">
         <el-option v-for="term in terms" :key="term.id" :label="academicTermLabel(term)" :value="term.id" :class="academicTermOptionClass(term)" />
       </el-select>
-      <span>{{ t('teacherRoster.taskCount', { count: tasks.length }) }}</span>
+      <el-input v-model="search" clearable :placeholder="t('teacherRoster.searchTasks')" />
+      <span>{{ t('teacherRoster.taskCount', { count: filteredTasks.length }) }}</span>
     </section>
 
     <section class="roster-workspace" v-loading="loading">
       <aside class="roster-task-list">
         <button
-          v-for="task in tasks"
+          v-for="task in filteredTasks"
           :key="task.id"
           type="button"
           :class="{ active: selectedTask?.id === task.id }"
@@ -168,7 +176,7 @@ onMounted(async () => {
           <small>{{ task.termName }}</small>
           <i>{{ t('teacherRoster.capacity', { count: task.studentCount, capacity: task.capacity }) }}</i>
         </button>
-        <el-empty v-if="!tasks.length" :description="t('teacherRoster.noTasks')" />
+        <el-empty v-if="!filteredTasks.length" :description="t(search ? 'teacherRoster.noSearchResults' : isSuperAdmin ? 'teacherRoster.noAdminTasks' : 'teacherRoster.noTasks')" />
       </aside>
 
       <main class="roster-detail" v-loading="detailLoading">
@@ -240,6 +248,7 @@ onMounted(async () => {
   border: 1px solid var(--line); background: var(--surface-muted);
 }
 .roster-toolbar .el-select { width: 260px; }
+.roster-toolbar .el-input { width: 280px; }
 .roster-toolbar > span { color: var(--muted); font-size: 12px; }
 .roster-workspace { display: grid; grid-template-columns: 280px minmax(0, 1fr); min-height: 420px; border: 1px solid var(--line); background: white; }
 .roster-task-list { border-right: 1px solid var(--line); overflow-y: auto; max-height: 600px; }

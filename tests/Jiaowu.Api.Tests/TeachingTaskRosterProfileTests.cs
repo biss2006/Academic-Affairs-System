@@ -107,6 +107,15 @@ public sealed class TeachingTaskRosterProfileTests
         var controller = new CourseSelectionsController(
             db,
             new TeacherDataScope(teacherUser.Id));
+        Assert.IsType<NotFoundResult>(await controller.GetTeachingTaskRoster(otherTask.Id, CancellationToken.None));
+        var admin = new CourseSelectionsController(db, new SuperAdminDataScope());
+        var adminTasks = Assert.IsType<OkObjectResult>(await admin.GetMyTeachingTasks(term.Id, CancellationToken.None));
+        Assert.Equal(3, Assert.IsAssignableFrom<System.Collections.IEnumerable>(adminTasks.Value).Cast<object>().Count());
+        var adminRoster = Assert.IsType<OkObjectResult>(await admin.GetTeachingTaskRoster(task.Id, CancellationToken.None));
+        var adminStudents = Assert.IsAssignableFrom<System.Collections.IEnumerable>(adminRoster.Value!.GetType().GetProperty("Students")!.GetValue(adminRoster.Value));
+        Assert.Single(adminStudents.Cast<object>());
+        Assert.IsType<OkObjectResult>(await admin.GetTeachingTaskRoster(otherTask.Id, CancellationToken.None));
+        Assert.IsType<FileContentResult>(await admin.ExportTeachingTaskRoster(task.Id, CancellationToken.None));
         var rosterResult = Assert.IsType<OkObjectResult>(
             await controller.GetTeachingTaskRoster(task.Id, CancellationToken.None));
         var students = Assert.IsAssignableFrom<System.Collections.IEnumerable>(
@@ -146,6 +155,11 @@ public sealed class TeachingTaskRosterProfileTests
     private sealed class StudentDataScope(Guid userId) : ICurrentUserDataScope
     {
         public CurrentUserScope Current { get; } = new(userId, "学生", null, DataScope.Self, new HashSet<string> { SystemRoles.Student });
+    }
+
+    private sealed class SuperAdminDataScope : ICurrentUserDataScope
+    {
+        public CurrentUserScope Current { get; } = new(Guid.NewGuid(), "管理员", null, DataScope.All, new HashSet<string> { SystemRoles.SuperAdmin });
     }
 
     private sealed class UnusedHttpClientFactory : IHttpClientFactory
