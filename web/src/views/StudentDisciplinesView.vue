@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import CustomExportDialog from '../components/CustomExportDialog.vue'
+import { downloadApiFile } from '../api/excel'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import http, { apiErrorMessage } from '../api/http'
@@ -19,7 +21,16 @@ const filters = () => ({ keyword: keyword.value || undefined, state: state.value
 async function loadTypes() { try { types.value = (await http.get('/student-disciplines/types')).data } catch (e) { ElMessage.error(apiErrorMessage(e)) } }
 function editTypes() { typesText.value = types.value.filter(x => x.isEnabled).map(x => x.name).join('\n'); typesOpen.value = true }
 async function saveTypes() { try { await http.put('/student-disciplines/types', typesText.value.split('\n').map(x => x.trim()).filter(Boolean)); typesOpen.value = false; await loadTypes(); ElMessage.success('处分类型已保存') } catch (e) { ElMessage.error(apiErrorMessage(e)) } }
-async function exportRecords() { try { const response = await http.get('/student-disciplines/export', { params: filters(), responseType: 'blob' }); const url = URL.createObjectURL(response.data); const link = document.createElement('a'); link.href = url; link.download = '处分记录.xlsx'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000) } catch (e) { ElMessage.error(apiErrorMessage(e)) } }
+const exportDialog = ref<InstanceType<typeof CustomExportDialog>>()
+async function openExportDialog() {
+  try { const { data } = await http.get<string[]>('/student-disciplines/export-columns'); exportDialog.value?.open(data, '处分记录') }
+  catch (error) { ElMessage.error(apiErrorMessage(error)) }
+}
+async function exportRecords(columns: number[], filename: string, format: string) {
+  try { await downloadApiFile('/student-disciplines/export', filename, { params: { ...filters(), columns: columns.join(','), format } }, filename) }
+  catch (error) { ElMessage.error(apiErrorMessage(error)) }
+}
+
 async function load() {
   busy.value = true
   try { const { data } = await http.get('/student-disciplines', { params: { page: page.value, pageSize: 20, ...filters() } }); rows.value = data.items; total.value = data.total }
@@ -56,7 +67,7 @@ onMounted(() => { void load(); void loadTypes() })
       <el-input v-model="keyword" placeholder="学号或姓名" clearable style="width:220px" @keyup.enter="page = 1; load()" />
       <el-select v-model="state" clearable placeholder="状态" style="width:160px"><el-option v-for="(label, key) in labels" :key="key" :label="label" :value="key" /></el-select>
       <el-input v-model="disciplineType" clearable placeholder="处分类型" style="width:160px" /><el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="决定日期起" end-placeholder="决定日期止" />
-      <el-button @click="page = 1; load()">查询</el-button><el-button @click="exportRecords">导出筛选结果</el-button><el-button v-if="has('StudentAffairsAdmin', 'AcademicAdmin', 'SuperAdmin')" @click="editTypes">维护处分类型</el-button><el-button type="primary" @click="editingId = ''; Object.assign(form, { studentId: '', disciplineType: '', facts: '', basis: '', decisionNumber: '', decisionAuthority: '', decisionDate: '', effectiveDate: '' }); createOpen = true">新增处分</el-button>
+      <el-button @click="page = 1; load()">查询</el-button><el-button @click="openExportDialog">导出筛选结果</el-button><el-button v-if="has('StudentAffairsAdmin', 'AcademicAdmin', 'SuperAdmin')" @click="editTypes">维护处分类型</el-button><el-button type="primary" @click="editingId = ''; Object.assign(form, { studentId: '', disciplineType: '', facts: '', basis: '', decisionNumber: '', decisionAuthority: '', decisionDate: '', effectiveDate: '' }); createOpen = true">新增处分</el-button>
     </div>
     <el-table v-loading="busy" :data="rows"><el-table-column prop="studentNumber" label="学号" /><el-table-column prop="name" label="姓名" /><el-table-column prop="className" label="班级" /><el-table-column prop="disciplineType" label="处分类型" /><el-table-column label="状态"><template #default="{ row }">{{ labels[row.state] }}</template></el-table-column><el-table-column prop="decisionDate" label="决定日期" /><el-table-column label="操作"><template #default="{ row }"><el-button link type="primary" @click="detail(row.id)">详情</el-button></template></el-table-column></el-table>
     <el-pagination v-model:current-page="page" :page-size="20" :total="total" layout="total, prev, pager, next" @current-change="load" />
@@ -71,4 +82,5 @@ onMounted(() => { void load(); void loadTypes() })
     </el-dialog>
     <el-dialog v-model="typesOpen" title="维护处分类型" width="500px"><p>每行填写一种类型；移除的类型将停用，历史记录保留原名称。</p><el-input v-model="typesText" type="textarea" :rows="8" /><template #footer><el-button @click="typesOpen = false">取消</el-button><el-button type="primary" @click="saveTypes">保存</el-button></template></el-dialog>
   </div>
+  <CustomExportDialog ref="exportDialog" @export="exportRecords" />
 </template>

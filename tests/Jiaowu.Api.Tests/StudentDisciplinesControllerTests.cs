@@ -52,6 +52,12 @@ public sealed class StudentDisciplinesControllerTests
         using var stream = new MemoryStream(export.FileContents);
         using var workbook = new ClosedXML.Excel.XLWorkbook(stream);
         Assert.Equal(1, workbook.Worksheet(1).LastRowUsed()!.RowNumber());
+        var custom = Assert.IsType<FileContentResult>(await school.Export(null, null, null, null, null, default, "1,0", "xlsx"));
+        using var selected = new ClosedXML.Excel.XLWorkbook(new MemoryStream(custom.FileContents));
+        Assert.Equal("姓名", selected.Worksheet(1).Cell(1, 1).GetString());
+        Assert.Equal(student.Name, selected.Worksheet(1).Cell(2, 1).GetString());
+        var restricted = Assert.IsType<FileContentResult>(await otherCollege.Export(null, null, null, null, null, default, "1,0", "txt"));
+        Assert.DoesNotContain(student.StudentNumber, System.Text.Encoding.UTF8.GetString(restricted.FileContents));
         Assert.IsType<NoContentResult>(await school.SetTypes(["警告", "严重警告"], default));
         Assert.IsType<NoContentResult>(await school.SetTypes(["严重警告"], default));
         Assert.False((await db.StudentDisciplineTypes.SingleAsync(x => x.Name == "警告")).IsEnabled);
