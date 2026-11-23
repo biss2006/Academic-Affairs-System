@@ -1967,6 +1967,72 @@ public sealed class CourseSelectionsController(
         return File(content, "text/csv; charset=utf-8", DownloadFileName.Export("Moodle名单", ".csv", task.TaskNumber));
     }
 
+    [HttpGet("courses/{courseId:guid}/roster/moodle.csv")]
+    [Authorize(Roles = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.CollegeAdmin)]
+    public async Task<ActionResult> ExportCourseMoodleRoster(Guid courseId, Guid academicTermId, string courseShortName,
+        bool includeTeachers, string? teacherRole, CancellationToken cancellationToken)
+    {
+        var course = await db.Courses.AsNoTracking().FirstOrDefaultAsync(x => x.Id == courseId, cancellationToken);
+        if (course is null) return NotFound();
+        if (!TeachingTaskMaintenancePolicy.CanManage(currentUserDataScope.Current, course.CollegeId, course.Nature)) return Forbid();
+        courseShortName = courseShortName?.Trim() ?? "";
+        teacherRole = teacherRole?.Trim();
+        if (academicTermId == Guid.Empty || courseShortName.Length == 0 || courseShortName.Length > 255 ||
+            (includeTeachers && (string.IsNullOrEmpty(teacherRole) || teacherRole.Length > 100 || long.TryParse(teacherRole, out _))))
+            return BadRequest(new ProblemDetails { Detail = "请选择学期，填写有效的 Moodle 课程简称和教师角色短名称。", Status = 400 });
+        var tasks = await db.TeachingTasks.AsNoTracking()
+            .Where(x => x.CourseId == courseId && x.AcademicTermId == academicTermId && x.Status == TeachingTaskStatus.Published)
+            .OrderBy(x => x.TaskNumber).Select(x => new { x.Id, x.TaskNumber }).ToListAsync(cancellationToken);
+        if (tasks.Count == 0) return BadRequest(new ProblemDetails { Detail = "该学期和课程没有已发布的教学班。", Status = 400 });
+
+        var entries = new Dictionary<string, (Guid PersonId, string Role, HashSet<string> Groups)>(StringComparer.Ordinal);
+        bool AddPerson(string number, Guid personId, string role, string group)
+        {
+            var username = number.Trim().ToLowerInvariant();
+            if (username.Length == 0) return false;
+            if (entries.TryGetValue(username, out var existing))
+            {
+                if (existing.PersonId != personId || existing.Role != role) return false;
+                existing.Groups.Add(group);
+            }
+            else entries.Add(username, (personId, role, new HashSet<string>(StringComparer.Ordinal) { group }));
+            return true;
+        }
+        foreach (var task in tasks)
+        {
+            var group = "教学班 " + task.TaskNumber;
+            var students = await LoadTeachingTaskRosterAsync(task.Id, cancellationToken);
+            foreach (var student in students)
+                if (!AddPerson(student.StudentNumber, student.StudentId, "student", group))
+                    return BadRequest(new ProblemDetails { Detail = "人员编号为空或不同人员的小写账号重复，无法安全导出。", Status = 400 });
+            if (includeTeachers)
+            {
+                var teachers = await db.TeachingTasks.AsNoTracking().Where(x => x.Id == task.Id)
+                    .SelectMany(x => x.Teachers.Select(t => new { t.Teacher!.Id, t.Teacher.TeacherNumber })).ToListAsync(cancellationToken);
+                foreach (var teacher in teachers)
+                    if (!AddPerson(teacher.TeacherNumber, teacher.Id, teacherRole!, group))
+                        return BadRequest(new ProblemDetails { Detail = "人员编号为空或不同人员的小写账号重复，无法安全导出。", Status = 400 });
+            }
+        }
+        if (entries.Count == 0) return BadRequest(new ProblemDetails { Detail = "教学班名单为空，无法导出。", Status = 400 });
+        static string Csv(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
+        var count = entries.Values.Max(x => x.Groups.Count);
+        var csv = new StringBuilder("username");
+        for (var i = 1; i <= count; i++) csv.Append($",course{i},role{i},group{i}");
+        csv.Append("\r\n");
+        foreach (var (username, entry) in entries.OrderBy(x => x.Key, StringComparer.Ordinal))
+        {
+            csv.Append(Csv(username));
+            var groups = entry.Groups.OrderBy(x => x, StringComparer.Ordinal).ToArray();
+            for (var i = 0; i < count; i++)
+                if (i < groups.Length) csv.Append(',').Append(Csv(courseShortName)).Append(',').Append(Csv(entry.Role)).Append(',').Append(Csv(groups[i]));
+                else csv.Append(",,,");
+            csv.Append("\r\n");
+        }
+        var content = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray();
+        return File(content, "text/csv; charset=utf-8", DownloadFileName.Export("Moodle课程教学班名单", ".csv", course.Code));
+    }
+
     [HttpGet("offerings/{id:guid}/roster/export.xlsx")]
     [Authorize(Roles = RosterReaders)]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]

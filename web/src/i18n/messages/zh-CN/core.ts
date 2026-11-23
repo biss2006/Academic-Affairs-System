@@ -1,5 +1,6 @@
 export default {
   moodle: {
+    courseExport: "导出课程 Moodle 名单", courseExportRequired: "请选择学期和课程，并填写 Moodle 课程简称及所需的教师角色短名称。", courseExportHint: "导出所选学期、课程下所有已发布教学班的有效学生名单，可选包含教师；分组名称使用“教学班 + 教学班编号”。同一人在多个教学班时会加入多个组。请填写 Moodle 中已存在的课程简称，上传时选择仅更新现有用户。",
     categoryMapping: "Moodle 分类映射", categoryMappingHint: "按课程所属学院和学期填写 Moodle 目标子分类的数字 ID。公共课使用课程所属学院；修改映射不会移动已关联课程。",
     categoryCollege: "课程所属学院", categoryTerm: "开课学期", categoryId: "Moodle 分类数字 ID", categoryRequired: "请选择学院、学期并填写分类 ID", categoryDeleteConfirm: "删除后该学院和学期不能新建或复制 Moodle 课程，确认删除？",
     myCourses: "我的 Moodle 课程",

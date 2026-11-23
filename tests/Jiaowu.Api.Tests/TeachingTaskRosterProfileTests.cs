@@ -150,6 +150,16 @@ public sealed class TeachingTaskRosterProfileTests
         Assert.Contains("\"t001\",\"English,2026\",\"teacher\",\"英语\"\"一班\"", csv);
         Assert.IsType<NotFoundResult>(await controller.ExportMoodleRoster(otherTask.Id, "course", null, false, null, CancellationToken.None));
         Assert.IsType<BadRequestObjectResult>(await admin.ExportMoodleRoster(task.Id, "course", "123", false, null, CancellationToken.None));
+
+        db.Add(new TeachingTaskClass { TeachingTaskId = teacherTask.Id, AdministrativeClassId = administrativeClass.Id });
+        await db.SaveChangesAsync();
+        var courseCsv = Assert.IsType<FileContentResult>(await admin.ExportCourseMoodleRoster(course.Id, term.Id, "English2026", true, "teacher", CancellationToken.None));
+        var text = System.Text.Encoding.UTF8.GetString(courseCsv.FileContents).TrimStart('\uFEFF');
+        Assert.Contains("username,course1,role1,group1,course2,role2,group2", text);
+        Assert.Contains("\"s001\",\"English2026\",\"student\",\"教学班 2026-CS101-01\",\"English2026\",\"student\",\"教学班 OWN\"", text);
+        Assert.Contains("\"t001\",\"English2026\",\"teacher\",\"教学班 2026-CS101-01\",\"English2026\",\"teacher\",\"教学班 OWN\"", text);
+        Assert.DoesNotContain("教学班 DRAFT", text);
+        Assert.IsType<ForbidResult>(await controller.ExportCourseMoodleRoster(course.Id, term.Id, "English2026", false, null, CancellationToken.None));
     }
 
     private static string? Property(object value, string name) =>

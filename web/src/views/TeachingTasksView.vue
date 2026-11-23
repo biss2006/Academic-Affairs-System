@@ -4,6 +4,7 @@ const { t } = useI18n();
 import { computed, onMounted, reactive, ref } from "vue";
 import { Plus, Refresh, Search } from "@element-plus/icons-vue";
 import http, { apiErrorMessage } from "../api/http";
+import { downloadApiFile } from "../api/excel";
 import { useAuthStore } from "../stores/auth";
 import {
   academicTermLabel,
@@ -39,6 +40,26 @@ const moodleCategorySaving = ref(false);
 const moodleLinkBatchDialog = ref(false);
 const moodleLinkBatchForm = reactive({ academicTermId: '', courseId: '', url: '' });
 const moodleLinkBatchSaving = ref(false);
+const moodleCourseExportDialog = ref(false);
+const moodleCourseExportLoading = ref(false);
+const moodleCourseExportForm = reactive({ academicTermId: '', courseId: '', courseShortName: '', includeTeachers: false, teacherRole: 'teacher' });
+
+function openMoodleCourseExport() {
+  Object.assign(moodleCourseExportForm, { academicTermId: query.academicTermId ?? '', courseId: '', courseShortName: '', includeTeachers: false, teacherRole: 'teacher' });
+  moodleCourseExportDialog.value = true;
+}
+async function exportMoodleCourseRoster() {
+  const { academicTermId, courseId, courseShortName, includeTeachers, teacherRole } = moodleCourseExportForm;
+  if (!academicTermId || !courseId || !courseShortName.trim() || (includeTeachers && !teacherRole.trim())) {
+    ElMessage.warning(t('moodle.courseExportRequired')); return;
+  }
+  moodleCourseExportLoading.value = true;
+  try {
+    await downloadApiFile(`/course-selections/courses/${courseId}/roster/moodle.csv`, 'moodle-course-roster.csv', { params: { academicTermId, courseShortName: courseShortName.trim(), includeTeachers, teacherRole: teacherRole.trim() } });
+    moodleCourseExportDialog.value = false;
+  } catch (error) { ElMessage.error(apiErrorMessage(error)); }
+  finally { moodleCourseExportLoading.value = false; }
+}
 
 function openMoodleLinkBatch() {
   Object.assign(moodleLinkBatchForm, { academicTermId: query.academicTermId ?? '', courseId: '', url: '' });
@@ -1007,6 +1028,7 @@ onMounted(async () => {
         </p>
       </div>
       <div class="page-actions">
+        <el-button @click="openMoodleCourseExport">{{ t('moodle.courseExport') }}</el-button>
         <el-button @click="openMoodleLinkBatch">{{ t('moodle.batchLink') }}</el-button>
         <el-button v-if="isSuperAdmin || isAcademicAdmin" @click="openMoodleCategories">{{ t('moodle.categoryMapping') }}</el-button>
         <el-button v-if="canGeneratePublic" @click="openGeneration">{{
@@ -1018,6 +1040,17 @@ onMounted(async () => {
       </div>
     </section>
 
+    <el-dialog v-model="moodleCourseExportDialog" :title="t('moodle.courseExport')" width="560px" append-to-body>
+      <p>{{ t('moodle.courseExportHint') }}</p>
+      <el-form label-position="top">
+        <el-form-item :label="t('moodle.batchLinkTerm')" required><el-select v-model="moodleCourseExportForm.academicTermId" filterable><el-option v-for="item in terms" :key="item.id" :label="academicTermLabel(item)" :value="item.id" /></el-select></el-form-item>
+        <el-form-item :label="t('moodle.batchLinkCourse')" required><el-select v-model="moodleCourseExportForm.courseId" filterable><el-option v-for="item in manageableCourses" :key="item.id" :label="`${item.code} · ${item.name}`" :value="item.id" /></el-select></el-form-item>
+        <el-form-item :label="t('teacherRoster.moodleCourseShortName')" required><el-input v-model="moodleCourseExportForm.courseShortName" maxlength="255" /></el-form-item>
+        <el-checkbox v-model="moodleCourseExportForm.includeTeachers">{{ t('teacherRoster.moodleIncludeTeachers') }}</el-checkbox>
+        <el-form-item v-if="moodleCourseExportForm.includeTeachers" :label="t('teacherRoster.moodleTeacherRole')" required><el-input v-model="moodleCourseExportForm.teacherRole" maxlength="100" /></el-form-item>
+      </el-form>
+      <template #footer><el-button @click="moodleCourseExportDialog = false">{{ t('moodle.cancel') }}</el-button><el-button type="primary" :loading="moodleCourseExportLoading" @click="exportMoodleCourseRoster">{{ t('moodle.courseExport') }}</el-button></template>
+    </el-dialog>
     <el-dialog v-model="moodleLinkBatchDialog" :title="t('moodle.batchLink')" width="560px" append-to-body>
       <p>{{ t('moodle.batchLinkHint') }}</p>
       <el-form label-position="top">
