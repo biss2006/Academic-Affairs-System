@@ -1,5 +1,6 @@
 export default {
   moodle: {
+    batchLink: "Batch link Moodle course", batchLinkHint: "Link all published teaching classes for one course and term. Existing links are skipped. This does not enrol users or create groups.", batchLinkTerm: "Academic term", batchLinkCourse: "Course", batchLinkUrl: "Moodle course URL", batchLinkRequired: "Select a term and course and enter a URL.", batchLinkReview: "Preview and confirm", batchLinkNone: "There are {total} published classes; {skipped} already have links. No classes can be linked.", batchLinkConfirm: "Term: {term}\nCourse: {course}\nURL: {url}\nPublished classes: {total}; link {count}, skip {skipped} already linked.\nThis does not enrol users or create groups. Continue?", batchLinkDone: "Linked {count} teaching classes.",
     categoryMapping: "Moodle category mappings", categoryMappingHint: "Map the course's owning college and term to a Moodle subcategory ID. Public courses use their owning college. Existing linked courses are not moved.",
     categoryCollege: "Course college", categoryTerm: "Term", categoryId: "Moodle category ID", categoryRequired: "Select a college and term and enter a category ID", categoryDeleteConfirm: "Removing this mapping prevents new Moodle courses from being created or copied for this college and term. Continue?",
     myCourses: "My Moodle courses",

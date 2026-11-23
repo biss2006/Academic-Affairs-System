@@ -7,6 +7,7 @@ export default {
     placeholder: "https://moodle.example.edu/course/view.php?id=123", save: "保存", cancel: "取消", saved: "Moodle 课程关联已保存", open: "进入 Moodle 课程", linked: "已关联 Moodle",
     create: "匹配或创建课程", createConfirm: "将按教学班编号匹配 Moodle 课程；不存在时创建隐藏的空课程。教师和学生尚不会自动加入，确认继续？", created: "Moodle 课程已关联",
     batchCreate: "批量匹配或创建 Moodle 课程", batchConfirm: "将为选中的 {count} 个未关联教学任务按编号匹配课程，未找到时创建隐藏的空课程；不会自动加入教师或学生。确认继续？", batchResult: "批量处理结果", batchSuccess: "已关联 {count} 门课程。", unavailable: "请先配置 Moodle 服务。",
+    batchLink: "批量绑定 Moodle 链接", batchLinkHint: "按学期和课程处理所有已发布教学班，已有链接的教学班会跳过。此操作不会同步师生或创建分组。", batchLinkTerm: "开课学期", batchLinkCourse: "课程", batchLinkUrl: "Moodle 课程链接", batchLinkRequired: "请选择学期、课程并填写链接。", batchLinkReview: "预览并确认", batchLinkNone: "共有 {total} 个已发布教学班，其中 {skipped} 个已关联，没有可绑定的教学班。", batchLinkConfirm: "学期：{term}\n课程：{course}\n链接：{url}\n已发布教学班：{total} 个；将绑定 {count} 个，跳过已关联的 {skipped} 个。\n不会同步师生或创建分组，确认继续？", batchLinkDone: "已绑定 {count} 个教学班。",
     syncTeachers: "同步授课教师", syncConfirm: "按工号匹配 Moodle 用户名并加入授课教师；不会移除 Moodle 中已有的教师。确认继续？", syncSuccess: "授课教师已同步至 Moodle",
     students: "导入 Moodle 学生", studentsConfirm: "按当前教学班名单和学号匹配 Moodle 用户名并加入课程；已有学生不会被移除。确认继续？", studentsDone: "已处理 {count} 名学生",
     studentsBatch: "批量导入 Moodle 学生", studentsBatchConfirm: "为选中的 {count} 个已关联教学班导入当前学生名单；不会移除已有学生。确认继续？", studentsBatchDone: "已处理 {count} 个教学班。",

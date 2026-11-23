@@ -151,6 +151,34 @@ public sealed class TeachingTasksController(
         return NoContent();
     }
 
+    [HttpGet("moodle-course/batch-preview")]
+    public async Task<ActionResult> PreviewMoodleCourseBatch(Guid academicTermId, Guid courseId, CancellationToken cancellationToken)
+    {
+        var course = await db.Courses.AsNoTracking().FirstOrDefaultAsync(x => x.Id == courseId, cancellationToken);
+        if (course is null) return NotFound();
+        if (!CanManage(course)) return Forbid();
+        var tasks = ScopedTasks().Where(x => x.AcademicTermId == academicTermId && x.CourseId == courseId && x.Status == TeachingTaskStatus.Published);
+        var total = await tasks.CountAsync(cancellationToken);
+        var eligible = await tasks.CountAsync(x => x.MoodleCourseUrl == null, cancellationToken);
+        return Ok(new { total, eligible, skipped = total - eligible });
+    }
+
+    [HttpPut("moodle-course/batch")]
+    public async Task<ActionResult> SetMoodleCourseBatch(MoodleCourseBatchRequest request, CancellationToken cancellationToken)
+    {
+        var course = await db.Courses.AsNoTracking().FirstOrDefaultAsync(x => x.Id == request.CourseId, cancellationToken);
+        if (course is null) return NotFound();
+        if (!CanManage(course)) return Forbid();
+        var url = Normalize(request.Url);
+        if (url is null || url.Length > 2048 || !Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            uri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(uri.UserInfo))
+            return ValidationProblem("请输入有效的 HTTPS Moodle 课程链接，且不能包含账号密码。");
+        var tasks = ScopedTasks().Where(x => x.AcademicTermId == request.AcademicTermId && x.CourseId == request.CourseId && x.Status == TeachingTaskStatus.Published);
+        var updated = await tasks.Where(x => x.MoodleCourseUrl == null)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.MoodleCourseUrl, url), cancellationToken);
+        return Ok(new { updated });
+    }
+
     [HttpGet("options")]
     public async Task<ActionResult> GetOptions(
         Guid academicTermId,
@@ -856,6 +884,7 @@ public sealed class TeachingTasksController(
 }
 
 public sealed record MoodleCourseLinkRequest(string? Url);
+public sealed record MoodleCourseBatchRequest(Guid AcademicTermId, Guid CourseId, string? Url);
 
 public sealed record TeachingTaskRequest(
     [Required, MaxLength(40)] string TaskNumber,

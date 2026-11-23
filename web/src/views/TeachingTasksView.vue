@@ -36,6 +36,31 @@ const moodleCategoryDialog = ref(false);
 const moodleCategoryMappings = ref<any[]>([]);
 const moodleCategoryForm = reactive<{ collegeId: string; academicTermId: string; moodleCategoryId: number | undefined }>({ collegeId: '', academicTermId: '', moodleCategoryId: undefined });
 const moodleCategorySaving = ref(false);
+const moodleLinkBatchDialog = ref(false);
+const moodleLinkBatchForm = reactive({ academicTermId: '', courseId: '', url: '' });
+const moodleLinkBatchSaving = ref(false);
+
+function openMoodleLinkBatch() {
+  Object.assign(moodleLinkBatchForm, { academicTermId: query.academicTermId ?? '', courseId: '', url: '' });
+  moodleLinkBatchDialog.value = true;
+}
+async function bindMoodleCourseBatch() {
+  const { academicTermId, courseId, url } = moodleLinkBatchForm;
+  if (!academicTermId || !courseId || !url.trim()) { ElMessage.warning(t('moodle.batchLinkRequired')); return; }
+  moodleLinkBatchSaving.value = true;
+  try {
+    const { data } = await http.get('/teaching-tasks/moodle-course/batch-preview', { params: { academicTermId, courseId } });
+    if (!data.eligible) { ElMessage.info(t('moodle.batchLinkNone', { total: data.total, skipped: data.skipped })); return; }
+    const course = manageableCourses.value.find(item => item.id === courseId);
+    const term = terms.value.find(item => item.id === academicTermId);
+    await ElMessageBox.confirm(t('moodle.batchLinkConfirm', { course: course?.name ?? '', term: term ? academicTermLabel(term) : '', url: url.trim(), total: data.total, count: data.eligible, skipped: data.skipped }), t('moodle.batchLink'), { type: 'warning' });
+    const result = await http.put('/teaching-tasks/moodle-course/batch', { academicTermId, courseId, url });
+    ElMessage.success(t('moodle.batchLinkDone', { count: result.data.updated }));
+    moodleLinkBatchDialog.value = false;
+    await load();
+  } catch (error) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)); }
+  finally { moodleLinkBatchSaving.value = false; }
+}
 
 async function loadMoodleCategories() {
   try { moodleCategoryMappings.value = (await http.get('/moodle-courses/category-mappings')).data; }
@@ -982,6 +1007,7 @@ onMounted(async () => {
         </p>
       </div>
       <div class="page-actions">
+        <el-button @click="openMoodleLinkBatch">{{ t('moodle.batchLink') }}</el-button>
         <el-button v-if="isSuperAdmin || isAcademicAdmin" @click="openMoodleCategories">{{ t('moodle.categoryMapping') }}</el-button>
         <el-button v-if="canGeneratePublic" @click="openGeneration">{{
           t("teachingTaskTemplate.generateMergedPublicClasses")
@@ -991,6 +1017,16 @@ onMounted(async () => {
         }}</el-button>
       </div>
     </section>
+
+    <el-dialog v-model="moodleLinkBatchDialog" :title="t('moodle.batchLink')" width="560px" append-to-body>
+      <p>{{ t('moodle.batchLinkHint') }}</p>
+      <el-form label-position="top">
+        <el-form-item :label="t('moodle.batchLinkTerm')" required><el-select v-model="moodleLinkBatchForm.academicTermId" filterable><el-option v-for="item in terms" :key="item.id" :label="academicTermLabel(item)" :value="item.id" /></el-select></el-form-item>
+        <el-form-item :label="t('moodle.batchLinkCourse')" required><el-select v-model="moodleLinkBatchForm.courseId" filterable><el-option v-for="item in manageableCourses" :key="item.id" :label="`${item.code} · ${item.name}`" :value="item.id" /></el-select></el-form-item>
+        <el-form-item :label="t('moodle.batchLinkUrl')" required><el-input v-model="moodleLinkBatchForm.url" :placeholder="t('moodle.placeholder')" maxlength="2048" /></el-form-item>
+      </el-form>
+      <template #footer><el-button @click="moodleLinkBatchDialog = false">{{ t('moodle.cancel') }}</el-button><el-button type="primary" :loading="moodleLinkBatchSaving" @click="bindMoodleCourseBatch">{{ t('moodle.batchLinkReview') }}</el-button></template>
+    </el-dialog>
 
     <section class="task-summary">
       <div>

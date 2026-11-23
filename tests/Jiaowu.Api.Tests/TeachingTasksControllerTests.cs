@@ -13,6 +13,41 @@ namespace Jiaowu.Api.Tests;
 public sealed class TeachingTasksControllerTests
 {
     [Fact]
+    public async Task MoodleBatchLink_UpdatesOnlyUnlinkedPublishedTasksInCourseAndTerm()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var first = await database.AddTaskAsync("BATCH-1", TeachingTaskStatus.Published);
+        var second = await database.AddTaskAsync("BATCH-2", TeachingTaskStatus.Published);
+        var linked = await database.AddTaskAsync("BATCH-LINKED", TeachingTaskStatus.Published);
+        linked.MoodleCourseUrl = "https://moodle.example.edu/existing";
+        var draft = await database.AddTaskAsync("BATCH-DRAFT", TeachingTaskStatus.Draft);
+        await database.Db.SaveChangesAsync();
+        var preview = Assert.IsType<OkObjectResult>(await database.Controller.PreviewMoodleCourseBatch(database.TermId, first.CourseId, CancellationToken.None));
+        Assert.Equal(2, preview.Value!.GetType().GetProperty("eligible")!.GetValue(preview.Value));
+        Assert.IsType<ObjectResult>(await database.Controller.SetMoodleCourseBatch(new(database.TermId, first.CourseId, "http://invalid"), CancellationToken.None));
+        var result = Assert.IsType<OkObjectResult>(await database.Controller.SetMoodleCourseBatch(new(database.TermId, first.CourseId, " https://moodle.example.edu/course/view.php?id=1 "), CancellationToken.None));
+        Assert.Equal(2, result.Value!.GetType().GetProperty("updated")!.GetValue(result.Value));
+        foreach (var task in new[] { first, second, linked, draft }) await database.Db.Entry(task).ReloadAsync();
+        Assert.Equal("https://moodle.example.edu/course/view.php?id=1", first.MoodleCourseUrl);
+        Assert.Equal(first.MoodleCourseUrl, second.MoodleCourseUrl);
+        Assert.Equal("https://moodle.example.edu/existing", linked.MoodleCourseUrl);
+        Assert.Null(draft.MoodleCourseUrl);
+        var repeated = Assert.IsType<OkObjectResult>(await database.Controller.SetMoodleCourseBatch(new(database.TermId, first.CourseId, "https://moodle.example.edu/other"), CancellationToken.None));
+        Assert.Equal(0, repeated.Value!.GetType().GetProperty("updated")!.GetValue(repeated.Value));
+    }
+
+    [Fact]
+    public async Task MoodleBatchLink_RejectsCourseOutsideCollegeScope()
+    {
+        await using var database = await TestDatabase.CreateAsync(collegeScoped: true);
+        var course = new Course { Code = "OTHER-BATCH", Name = "其他课程", College = new College { Code = "OTHER-BATCH", Name = "其他学院" }, Nature = CourseNature.MajorRequired, TotalHours = 32, LectureHours = 32 };
+        database.Db.Add(course);
+        await database.Db.SaveChangesAsync();
+        Assert.IsType<ForbidResult>(await database.Controller.PreviewMoodleCourseBatch(database.TermId, course.Id, CancellationToken.None));
+        Assert.IsType<ForbidResult>(await database.Controller.SetMoodleCourseBatch(new(database.TermId, course.Id, "https://moodle.example.edu/course"), CancellationToken.None));
+    }
+
+    [Fact]
     public async Task MoodleLink_CollegeAdminCannotChangeAnotherCollegesTask()
     {
         await using var database = await TestDatabase.CreateAsync(collegeScoped: true);
