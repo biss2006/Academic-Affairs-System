@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CustomExportDialog from '../components/CustomExportDialog.vue'
 import { getDisplayLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
@@ -126,13 +127,19 @@ async function loadTrends() {
   trends.value = (await http.get('/teaching-monitoring/trends')).data ?? []
 }
 
-async function exportRows() {
+const exportDialog = ref<InstanceType<typeof CustomExportDialog>>()
+async function openExportDialog() {
+  try { const { data } = await http.get<string[]>('/teaching-monitoring/export-columns'); exportDialog.value?.open(data, t('teachingMonitoring.exportFile')) }
+  catch (error) { ElMessage.error(apiErrorMessage(error)) }
+}
+async function exportRows(columns: number[], filename: string, format: string) {
   try {
     await downloadApiFile('/teaching-monitoring/export', t('teachingMonitoring.exportFile'), { params: {
       academicTermId: filters.academicTermId || undefined,
       collegeId: filters.collegeId || undefined,
       keyword: filters.keyword.trim() || undefined,
-    } })
+      columns: columns.join(','), format,
+    } }, filename)
   } catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
 
@@ -211,7 +218,7 @@ onMounted(async () => {
         <h1>{{ t('teachingMonitoring.title') }}</h1>
         <p>{{ t('teachingMonitoring.intro') }}</p>
       </div>
-      <div class="hero-actions"><el-button :icon="Download" @click="exportRows">{{ t('businessLabels.export') }}</el-button><el-button :icon="Setting" v-if="canConfigure && filters.academicTermId" @click="openSetting">{{ t('teachingMonitoring.deadlines') }}</el-button><el-button :icon="Refresh" :loading="loading" @click="load">{{ t('teachingMonitoring.refresh') }}</el-button></div>
+      <div class="hero-actions"><el-button :icon="Download" @click="openExportDialog">{{ t('businessLabels.export') }}</el-button><el-button :icon="Setting" v-if="canConfigure && filters.academicTermId" @click="openSetting">{{ t('teachingMonitoring.deadlines') }}</el-button><el-button :icon="Refresh" :loading="loading" @click="load">{{ t('teachingMonitoring.refresh') }}</el-button></div>
     </header>
 
     <section class="filter-panel">
@@ -319,6 +326,7 @@ onMounted(async () => {
     </aside>
     <el-dialog v-model="settingDialog" :title="t('teachingMonitoring.settingsTitle')" width="560px"><el-form label-position="top"><el-form-item :label="t('teachingMonitoring.gradeDeadline')"><el-date-picker v-model="settingForm.gradeDeadline" type="datetime" value-format="YYYY-MM-DDTHH:mm" /></el-form-item><el-form-item :label="t('teachingMonitoring.labDeadlineSetting')"><el-date-picker v-model="settingForm.experimentGradeDeadline" type="datetime" value-format="YYYY-MM-DDTHH:mm" /></el-form-item><el-form-item :label="t('teachingMonitoring.cooldown')"><el-input-number v-model="settingForm.reminderCooldownHours" :min="1" :max="168" /></el-form-item></el-form><template #footer><el-button @click="settingDialog=false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="saveSetting">{{ t('businessLabels.save') }}</el-button></template></el-dialog>
   </main>
+  <CustomExportDialog ref="exportDialog" @export="exportRows" />
 </template>
 
 <style scoped>

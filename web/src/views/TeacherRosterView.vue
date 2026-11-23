@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CustomExportDialog from '../components/CustomExportDialog.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Download, Refresh } from '@element-plus/icons-vue'
@@ -124,16 +125,21 @@ async function selectTask(task: any) {
   }
 }
 
-async function exportRoster() {
+const exportDialog = ref<InstanceType<typeof CustomExportDialog>>()
+const exportTask = ref<any>()
+async function openExportDialog() {
   if (!selectedTask.value) return
+  const task = selectedTask.value
   try {
-    await downloadApiFile(
-      `/course-selections/teaching-tasks/${selectedTask.value.id}/roster/export.xlsx`,
-      t('teacherRoster.exportFilename', { number: selectedTask.value.taskNumber }),
-    )
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
-  }
+    const { data } = await http.get<string[]>('/course-selections/teaching-tasks/roster/export-columns')
+    exportTask.value = task
+    exportDialog.value?.open(data, t('teacherRoster.exportFilename', { number: task.taskNumber }))
+  } catch (error) { ElMessage.error(apiErrorMessage(error)) }
+}
+async function exportRoster(columns: number[], filename: string, format: string) {
+  if (!exportTask.value) return
+  try { await downloadApiFile(`/course-selections/teaching-tasks/${exportTask.value.id}/roster/export.xlsx`, filename, { params: { columns: columns.join(','), format } }, filename) }
+  catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
 
 function openMoodleExport() {
@@ -225,7 +231,7 @@ onMounted(async () => {
               <h3>{{ t('teacherRoster.rosterTitle', { course: roster.courseName }) }}</h3>
               <p>{{ t('teacherRoster.rosterCount', { count: roster.studentCount, capacity: roster.capacity }) }}</p>
             </div>
-            <div><el-button :icon="Download" @click="exportRoster">{{ t('teacherRoster.exportDetailed') }}</el-button><el-button :icon="Download" @click="openMoodleExport">{{ t('teacherRoster.exportMoodle') }}</el-button></div>
+            <div><el-button :icon="Download" @click="openExportDialog">{{ t('teacherRoster.exportDetailed') }}</el-button><el-button :icon="Download" @click="openMoodleExport">{{ t('teacherRoster.exportMoodle') }}</el-button></div>
           </header>
           <el-table :data="roster.students" class="data-table">
             <el-table-column :label="t('teacherRoster.studentNumber')" width="135">
@@ -277,6 +283,7 @@ onMounted(async () => {
       <template #footer><el-button @click="moodleExportDialog = false">{{ t('teacherRoster.cancel') }}</el-button><el-button type="primary" :loading="exportingMoodle" @click="exportMoodleRoster">{{ t('teacherRoster.exportMoodle') }}</el-button></template>
     </el-dialog>
   </div>
+  <CustomExportDialog ref="exportDialog" @export="exportRoster" />
 </template>
 
 <style scoped>

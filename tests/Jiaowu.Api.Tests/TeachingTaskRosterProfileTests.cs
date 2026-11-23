@@ -134,6 +134,13 @@ public sealed class TeachingTaskRosterProfileTests
         Assert.Equal("特殊标记", sheet.Cell(1, 11).GetString());
         Assert.Equal("13800000000", sheet.Cell(2, 5).GetString());
         Assert.Equal("走读", sheet.Cell(2, 11).GetString());
+        var headers = Assert.IsType<string[]>(Assert.IsType<OkObjectResult>(controller.RosterExportColumns()).Value);
+        Assert.Equal("联系电话", headers[4]);
+        var custom = Assert.IsType<FileContentResult>(await controller.ExportTeachingTaskRoster(task.Id, CancellationToken.None, "4,0", "xlsx"));
+        using var selected = new XLWorkbook(new MemoryStream(custom.FileContents));
+        Assert.Equal("联系电话", selected.Worksheet(1).Cell(1, 1).GetString());
+        Assert.Equal("13800000000", selected.Worksheet(1).Cell(2, 1).GetString());
+        Assert.IsType<NotFoundResult>(await controller.ExportTeachingTaskRoster(otherTask.Id, CancellationToken.None, "0", "txt"));
         Assert.Equal("学期", sheet.Cell(1, 15).GetString());
         Assert.Equal("计算机学院", sheet.Cell(2, 20).GetString());
 

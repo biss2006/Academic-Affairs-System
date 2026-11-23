@@ -475,13 +475,17 @@ public sealed class TeachingMonitoringController(
         return NoContent();
     }
 
+    private static readonly string[] ExportHeaders = ["学期", "学院", "课程代码", "课程名称", "教学班号", "任课教师", "课程成绩状态", "实验项目数", "已发布实验成绩数"];
+    [HttpGet("export-columns")]
+    public IActionResult ExportColumns() => Ok(ExportHeaders);
+
     [HttpGet("export")]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<IActionResult> Export(
         Guid? academicTermId = null,
         Guid? collegeId = null,
         string? keyword = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, string? columns = null, string? format = null)
     {
         keyword = string.IsNullOrWhiteSpace(keyword) ? null : keyword.Trim();
         var source = ScopedTasks().AsNoTracking().Where(task =>
@@ -507,8 +511,10 @@ public sealed class TeachingMonitoringController(
         var data = rows.Select(x => (IReadOnlyList<object?>)
             [x.TermName, x.CollegeName, x.Code, x.CourseName, x.TaskNumber, string.Join("、", x.TeacherNames),
              x.GradeStatus?.ToString() ?? "未建成绩单", x.ExperimentCount, x.PublishedExperimentCount]).ToList();
+        if (columns is not null || format is not null)
+            return TabularExport.Create(this, "教学监测", ExportHeaders, data, columns, format);
         var bytes = ExcelWorkbookHelper.Create("教学监测",
-            ["学期", "学院", "课程代码", "课程名称", "教学班号", "任课教师", "课程成绩状态", "实验项目数", "已发布实验成绩数"],
+            ExportHeaders,
             data,
             ["导出数据已按当前账号后端数据范围和页面筛选条件限制。", "最多导出 5000 个教学班。"]);
         return File(bytes, ExcelWorkbookHelper.ContentType, $"教学监测-{DateTime.Now:yyyyMMddHHmmss}.xlsx");

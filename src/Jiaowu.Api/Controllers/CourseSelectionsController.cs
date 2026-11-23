@@ -1886,26 +1886,23 @@ public sealed class CourseSelectionsController(
         });
     }
 
+    private static readonly string[] RosterExportHeaders = ["学号", "姓名", "班级", "专业", "联系电话", "电子邮箱", "微信", "紧急联系人", "与本人关系", "紧急联系电话", "特殊标记", "特殊情况说明", "进入方式", "选课时间", "学期", "课程代码", "课程名称", "教学班编号", "教学班名称", "学院", "入学年份", "性别"];
+    [HttpGet("teaching-tasks/roster/export-columns")]
+    [Authorize(Roles = SystemRoles.Teacher + "," + SystemRoles.SuperAdmin)]
+    public IActionResult RosterExportColumns() => Ok(RosterExportHeaders);
+
     [HttpGet("teaching-tasks/{id:guid}/roster/export.xlsx")]
     [Authorize(Roles = SystemRoles.Teacher + "," + SystemRoles.SuperAdmin)]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> ExportTeachingTaskRoster(
         Guid id,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, string? columns = null, string? format = null)
     {
         var task = await GetAssignedTeachingTaskAsync(id, cancellationToken);
         if (task is null) return NotFound();
 
         var students = await LoadTeachingTaskRosterAsync(id, cancellationToken);
-        var bytes = ExcelWorkbookHelper.Create(
-            "教学班名单",
-            [
-                "学号", "姓名", "班级", "专业", "联系电话", "电子邮箱",
-                "微信", "紧急联系人", "与本人关系", "紧急联系电话",
-                "特殊标记", "特殊情况说明", "进入方式", "选课时间"
-                , "学期", "课程代码", "课程名称", "教学班编号", "教学班名称", "学院", "入学年份", "性别"
-            ],
-            students.Select(student => new List<object?>
+        var rows = students.Select(student => new List<object?>
             {
                 student.StudentNumber,
                 student.Name,
@@ -1923,7 +1920,13 @@ public sealed class CourseSelectionsController(
                 student.EnrolledAt?.ToString("yyyy-MM-dd HH:mm") ?? "-",
                 task.TermName, task.CourseCode, task.CourseName, task.TaskNumber, task.TaskName,
                 student.CollegeName, student.EnrollmentYear, student.Gender switch { Gender.Male => "男", Gender.Female => "女", _ => "未知" }
-            }).ToList<IReadOnlyList<object?>>());
+            }).ToList<IReadOnlyList<object?>>();
+        if (columns is not null || format is not null)
+            return TabularExport.Create(this, "教学班名单", RosterExportHeaders, rows, columns, format);
+        var bytes = ExcelWorkbookHelper.Create(
+            "教学班名单",
+            RosterExportHeaders,
+            rows);
         return File(
             bytes,
             ExcelWorkbookHelper.ContentType,
