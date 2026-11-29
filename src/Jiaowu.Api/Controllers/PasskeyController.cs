@@ -61,6 +61,7 @@ public sealed class PasskeyController(
 
     [Authorize]
     [HttpPost("registration/options")]
+    [EnableRateLimiting("sensitive-auth")]
     public async Task<ActionResult> RegistrationOptions(
         PasskeyRegistrationOptionsRequest request,
         CancellationToken cancellationToken)
@@ -68,7 +69,7 @@ public sealed class PasskeyController(
         if (!_options.Enabled) return PasskeysDisabled();
         var user = await CurrentUserAsync();
         if (user is null) return Unauthorized();
-        if (!await userManager.CheckPasswordAsync(user, request.CurrentPassword))
+        if (!await SensitiveOperationVerification.PasswordAsync(userManager, user, request.CurrentPassword))
             return Unauthorized(PasswordProblem());
         var credentials = await db.PasskeyCredentials.AsNoTracking()
             .Where(x => x.UserId == user.Id).ToListAsync(cancellationToken);
@@ -278,6 +279,7 @@ public sealed class PasskeyController(
 
     [Authorize]
     [HttpDelete("{id:guid}")]
+    [EnableRateLimiting("sensitive-auth")]
     public async Task<IActionResult> Delete(
         Guid id,
         PasswordConfirmationRequest request,
@@ -285,7 +287,7 @@ public sealed class PasskeyController(
     {
         var user = await CurrentUserAsync();
         if (user is null) return Unauthorized();
-        if (!await userManager.CheckPasswordAsync(user, request.CurrentPassword))
+        if (!await SensitiveOperationVerification.PasswordAsync(userManager, user, request.CurrentPassword))
             return Unauthorized(PasswordProblem());
         var credential = await db.PasskeyCredentials.SingleOrDefaultAsync(
             x => x.Id == id && x.UserId == user.Id, cancellationToken);

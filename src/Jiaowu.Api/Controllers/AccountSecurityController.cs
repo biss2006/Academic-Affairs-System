@@ -2,9 +2,11 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Branding;
+using Jiaowu.Api.Infrastructure.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Jiaowu.Api.Controllers;
 
@@ -23,12 +25,15 @@ public sealed class AccountSecurityController(
     }
 
     [HttpPost("totp/setup")]
+    [EnableRateLimiting("sensitive-auth")]
     public async Task<ActionResult<TotpSetupResponse>> SetupTotp(PasswordConfirmationRequest request)
     {
         var user = await CurrentUserAsync();
         if (user is null) return Unauthorized();
-        if (!await userManager.CheckPasswordAsync(user, request.CurrentPassword))
+        if (!await SensitiveOperationVerification.PasswordAsync(userManager, user, request.CurrentPassword))
             return Unauthorized(PasswordProblem());
+
+        if (user.TwoFactorEnabled) return Conflict("双重验证已启用，请先关闭后再重新设置。");
 
         await userManager.ResetAuthenticatorKeyAsync(user);
         var key = await userManager.GetAuthenticatorKeyAsync(user);
@@ -41,12 +46,13 @@ public sealed class AccountSecurityController(
     }
 
     [HttpPost("totp/enable")]
+    [EnableRateLimiting("sensitive-auth")]
     public async Task<ActionResult<RecoveryCodesResponse>> EnableTotp(TotpEnableRequest request)
     {
         var user = await CurrentUserAsync();
         if (user is null) return Unauthorized();
-        if (!await userManager.VerifyTwoFactorTokenAsync(user,
-                TokenOptions.DefaultAuthenticatorProvider, request.Code.Replace(" ", string.Empty)))
+        if (user.TwoFactorEnabled) return Conflict("双重验证已启用。");
+        if (!await SensitiveOperationVerification.TotpAsync(userManager, user, request.Code.Replace(" ", string.Empty)))
         {
             ModelState.AddModelError("code", "验证码不正确或已过期。");
             return ValidationProblem(ModelState);
@@ -58,11 +64,12 @@ public sealed class AccountSecurityController(
     }
 
     [HttpPost("totp/disable")]
+    [EnableRateLimiting("sensitive-auth")]
     public async Task<IActionResult> DisableTotp(PasswordConfirmationRequest request)
     {
         var user = await CurrentUserAsync();
         if (user is null) return Unauthorized();
-        if (!await userManager.CheckPasswordAsync(user, request.CurrentPassword))
+        if (!await SensitiveOperationVerification.PasswordAsync(userManager, user, request.CurrentPassword))
             return Unauthorized(PasswordProblem());
         await userManager.SetTwoFactorEnabledAsync(user, false);
         await userManager.ResetAuthenticatorKeyAsync(user);
