@@ -45,7 +45,7 @@ onMounted(load)
 
 <template>
   <main class="repair-report" v-loading="loading">
-    <section v-if="classroom" class="report-card">
+    <section v-if="classroom" class="report-card surface-card">
       <p class="eyebrow">{{ t('repairReport.eyebrow') }}</p>
       <h1>{{ classroom.buildingName }} · {{ classroom.name }}</h1>
       <p class="subtle">{{ t('repairReport.description', { code: classroom.code }) }}</p>
@@ -78,7 +78,7 @@ onMounted(load)
 
 <style scoped>
 .repair-report { min-height: 100vh; display: grid; place-items: start center; padding: 8vh 20px; background: linear-gradient(145deg, #edf5ff, #f7fafc); }
-.report-card { width: min(680px, 100%); padding: 34px; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.report-card { width: min(680px, 100%); padding: 34px; }
 .eyebrow { margin: 0; color: var(--teal); font-weight: 700; letter-spacing: .08em; font-size: 13px; }
 h1 { margin: 10px 0; font-size: clamp(24px, 5vw, 34px); color: var(--ink); }.subtle { line-height: 1.7; color: var(--muted); margin-bottom: 24px; }
 .contact-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } .contact-row :deep(.el-form-item) { margin-bottom: 18px; }

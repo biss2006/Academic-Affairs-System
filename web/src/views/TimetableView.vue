@@ -50,6 +50,7 @@ const isManager = computed(
       false),
 );
 const loading = ref(false);
+const publicOptionsLoaded = ref(false);
 const exportingPdf = ref(false);
 const batchExporting = ref(false);
 const batchResourceIds = ref<string[]>([]);
@@ -992,6 +993,7 @@ onMounted(async () => {
       return;
     }
     await loadPublicOptions();
+    publicOptionsLoaded.value = true;
     if (isManager.value) await loadManagementOptions();
     await loadTimetable();
   } catch (error) {
@@ -1331,6 +1333,10 @@ onMounted(async () => {
     </section>
 
     <section v-loading="loading" class="timetable-sheet">
+      <el-empty
+        v-if="isPublic && publicOptionsLoaded && !loading && !timetable && !classId"
+        :description="!termId ? t('timetableTemplate.noTermsAvailable') : filteredClasses.length ? t('timetableTemplate.selectClassToView') : t('timetableTemplate.noMatchingClasses')"
+      />
       <div v-if="timetable" class="timetable-toolbar">
         <div>
           <el-radio-group v-model="viewMode" size="small">
@@ -2072,15 +2078,17 @@ onMounted(async () => {
   padding: 24px 28px;
   background: var(--surface);
   border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
 }
 .timetable-heading h2 {
   margin: 5px 0 8px;
   color:var(--ink);
-  font-size: 27px;
+  font: 700 27px/1.3 "STZhongsong", "Songti SC", serif;
 }
 .timetable-heading p {
   margin: 0;
-  color: #647587;
+  color: var(--muted);
 }
 .timetable-filters {
   display: flex;
@@ -2097,7 +2105,8 @@ onMounted(async () => {
   align-items: center;
   gap: 14px;
   border: 1px solid var(--line);
-  border-left: 4px solid #176b87;
+  border-left: 4px solid var(--teal);
+  border-radius: var(--radius-card);
   background: var(--surface);
 }
 .resource-type-tabs {

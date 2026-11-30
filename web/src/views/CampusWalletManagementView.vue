@@ -84,7 +84,7 @@ onMounted(async () => { await loadOptions(); await load() })
 
 <template>
   <section class="wallet-page" v-loading="loading">
-    <header><p>FINANCIAL LEDGER</p><h2>{{ t('wallet.title') }}</h2><span>{{ t('wallet.description') }}</span></header>
+    <header class="page-heading"><div><p class="eyebrow">FINANCIAL LEDGER</p><h2>{{ t('wallet.title') }}</h2><p>{{ t('wallet.description') }}</p></div></header>
     <el-card>
       <div class="toolbar">
         <el-input v-model="keyword" clearable :placeholder="t('wallet.searchPlaceholder')" @keyup.enter="page = 1; load()" />
@@ -108,5 +108,5 @@ onMounted(async () => { await loadOptions(); await load() })
 </template>
 
 <style scoped>
-.wallet-page{display:grid;gap:20px}.wallet-page header p{margin:0;color:#17867c;font-size:12px;font-weight:800;letter-spacing:.16em}.wallet-page h2{margin:6px 0;color:#183b56}.wallet-page header span,small{color:var(--muted)}.toolbar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}.toolbar .el-input{max-width:260px}.toolbar .el-select{width:150px}.el-table b,.el-table small{display:block}.el-table strong{color:#17867c;font-size:16px}.el-pagination{justify-content:flex-end;margin-top:16px}@media(max-width:720px){.toolbar{flex-direction:column}.toolbar .el-input,.toolbar .el-select,.toolbar .el-button{max-width:none;width:100%}}
+.wallet-page{display:grid;gap:20px}small{color:var(--muted)}.toolbar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}.toolbar .el-input{max-width:260px}.toolbar .el-select{width:150px}.el-table b,.el-table small{display:block}.el-table strong{color:var(--teal);font-size:16px}.el-pagination{justify-content:flex-end;margin-top:16px}@media(max-width:720px){.toolbar{flex-direction:column}.toolbar .el-input,.toolbar .el-select,.toolbar .el-button{max-width:none;width:100%}}
 </style>

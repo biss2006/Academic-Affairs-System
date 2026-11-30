@@ -212,7 +212,7 @@ onMounted(async () => {
 
 <template>
   <main class="monitor-page">
-    <header class="monitor-hero">
+    <header class="monitor-hero workspace-hero">
       <div>
         <span class="eyebrow">TEACHING OPERATIONS</span>
         <h1>{{ t('teachingMonitoring.title') }}</h1>
@@ -331,12 +331,9 @@ onMounted(async () => {
 
 <style scoped>
 .monitor-page { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 20px; }
-.monitor-hero { position: relative; overflow: hidden; min-height: 150px; padding: 28px 32px; display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; color: #f8fbfb; background: linear-gradient(122deg, #173d42, #295e61 58%, #b06b34 140%); border: 1px solid #315e62; }
-.monitor-hero::after { content: ''; position: absolute; width: 250px; height: 250px; right: 8%; top: -170px; border: 34px solid rgba(255,255,255,.06); border-radius: 50%; }
-.monitor-hero h1 { margin: 5px 0 8px; font-size: 28px; letter-spacing: .04em; }
-.monitor-hero p { max-width: 760px; margin: 0; color: #d3e4e3; line-height: 1.75; }
+.monitor-hero p { max-width: 760px; }
 .hero-actions { position: relative; z-index: 1; display:flex; gap:8px; flex-wrap:wrap; }
-.eyebrow { font: 700 11px/1.2 Consolas, monospace; letter-spacing: .18em; color: #e0b88f; }
+.eyebrow { font: 700 11px/1.2 Consolas, monospace; letter-spacing: .1em; color: #9fe7dc; }
 .filter-panel { padding: 16px; display: grid; grid-template-columns: minmax(190px, 1fr) minmax(170px, .8fr) minmax(260px, 1.4fr) auto auto auto; gap: 10px; align-items: center; border: 1px solid var(--line); background: var(--surface); }
 .summary-grid { display: grid; grid-template-columns: .7fr repeat(3, 1fr); gap: 14px; }
 .summary-card { min-height: 150px; padding: 20px; display: grid; align-content: center; gap: 10px; border: 1px solid #d7dfdf; background: var(--surface); box-shadow: var(--shadow-card); }

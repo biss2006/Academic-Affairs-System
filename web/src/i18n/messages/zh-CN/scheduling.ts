@@ -660,6 +660,9 @@ export default {
     willImportCourses: "将导入：{courses}",
   },
   timetableTemplate: {
+    noTermsAvailable: "暂无可查询的学期。",
+    selectClassToView: "请选择行政班以查看课表。",
+    noMatchingClasses: "当前筛选条件下没有可查询的行政班，请调整筛选条件。",
     myTeachingSchedule: "我的授课安排",
     myClassSchedule: "我的课程安排",
     timetableManagement: "课表管理",

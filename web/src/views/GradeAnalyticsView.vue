@@ -1899,9 +1899,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .grade-analytics {
-  --ink: #18324f;
   --blue: #204f87;
-  --line: #dce3ec;
 }
 .analytics-intro {
   align-items: flex-end;

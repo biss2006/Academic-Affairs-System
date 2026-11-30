@@ -806,7 +806,6 @@ onMounted(async () => {
   gap: 20px;
 }
 
-.page-heading,
 .card-title,
 .submit-row,
 .review-toolbar,
@@ -817,25 +816,16 @@ onMounted(async () => {
   gap: 16px;
 }
 
-.page-heading h2,
 .card-title h3,
 .review-toolbar h3 {
   margin: 0;
   color: var(--ink);
 }
 
-.page-heading p,
 .card-title p,
 .review-toolbar p {
   margin: 5px 0 0;
   color: var(--muted);
-}
-
-.eyebrow {
-  color: #17867c !important;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: .16em;
 }
 
 .scope-alert {

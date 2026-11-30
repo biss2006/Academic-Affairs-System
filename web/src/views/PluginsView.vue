@@ -178,9 +178,9 @@ onMounted(loadPlugins)
 
 <template>
   <main v-loading="loading" class="plugin-center">
-    <header class="plugin-heading">
+    <header class="plugin-heading page-heading">
       <div>
-        <span>EXTENSION CONTROL PLANE</span>
+        <span class="eyebrow">EXTENSION CONTROL PLANE</span>
         <h2>{{ t('plugins.title') }}</h2><p>{{ t('plugins.description') }}</p>
       </div>
       <div class="plugin-summary">
@@ -308,9 +308,6 @@ onMounted(loadPlugins)
 
 <style scoped>
 .plugin-center {
-  --ink: #1f2930;
-  --muted: #6b7780;
-  --line: #d9dfe1;
   --signal: #1f7468;
   color: var(--ink);
   display: grid;
@@ -320,15 +317,6 @@ onMounted(loadPlugins)
   padding-bottom: 30px;
 }
 
-.plugin-heading {
-  align-items: flex-end;
-  border-bottom: 1px solid var(--line);
-  display: flex;
-  justify-content: space-between;
-  padding: 5px 2px 17px;
-}
-
-.plugin-heading > div > span,
 .group-title span {
   color: #75828a;
   font-family: "Cascadia Mono", Consolas, monospace;
@@ -336,14 +324,6 @@ onMounted(loadPlugins)
   letter-spacing: .1em;
 }
 
-.plugin-heading h2 {
-  font-size: clamp(26px, 3vw, 38px);
-  letter-spacing: -.045em;
-  line-height: 1;
-  margin: 9px 0;
-}
-
-.plugin-heading p,
 .safety-strip p { color: var(--muted); margin: 0; }
 .plugin-summary { color: var(--muted); text-align: right; }
 .plugin-summary strong { color: var(--signal); font-size: 34px; }

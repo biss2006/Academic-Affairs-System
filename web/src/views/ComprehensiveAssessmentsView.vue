@@ -1122,7 +1122,7 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
 
 <template>
   <main class="assessment-page" v-loading="loading">
-    <header class="hero">
+    <header class="hero workspace-hero">
       <div>
         <span>STUDENT DEVELOPMENT</span>
         <h1>
@@ -2640,28 +2640,10 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
   margin: auto;
   color: #172033;
 }
-.hero {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 30px 34px;
-  border-radius: var(--radius-feature);
-  background: linear-gradient(135deg, #102a43, #15616d 60%, #2c7a7b);
-  color: white;
-  box-shadow: 0 18px 45px #0f3d4a2b;
-}
 .hero span {
   font-size: 11px;
   letter-spacing: 0.22em;
   color: #9fe7dc;
-}
-.hero h1 {
-  margin: 7px 0;
-  font-size: 30px;
-}
-.hero p {
-  margin: 0;
-  color: #d8f4ef;
 }
 .hero-score {
   width: 130px;

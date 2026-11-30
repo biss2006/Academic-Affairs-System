@@ -259,7 +259,7 @@ onMounted(async () => {
 
 <template>
   <div class="document-page">
-    <header class="document-hero">
+    <header class="document-hero workspace-hero">
       <div>
         <span>OFFICIAL DOCUMENT SERVICE</span>
         <h2>{{ isManager ? t('officialDocuments.managerTitle') : t('officialDocuments.studentTitle') }}</h2>
@@ -419,10 +419,7 @@ onMounted(async () => {
 
 <style scoped>
 .document-page { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 18px; }
-.document-hero { display: flex; align-items: end; justify-content: space-between; gap: 24px; padding: 26px 28px; border-radius: var(--radius-xl); color: #f4fbf8; background: linear-gradient(120deg, #173b3a, #245e55 68%, #33746a); box-shadow: 0 14px 34px rgba(25, 65, 60, .16); }
-.document-hero span { font: 650 10px/1.2 Consolas, monospace; letter-spacing: .18em; opacity: .72; }
-.document-hero h2 { margin: 8px 0 5px; font: 700 27px/1.25 Georgia, "Noto Serif SC", serif; }
-.document-hero p { margin: 0; color: rgba(244, 251, 248, .74); font-size: 13px; }
+.document-hero > div:first-child > span { font: 650 10px/1.2 Consolas, monospace; letter-spacing: .1em; color: #9fe7dc; }
 .trust-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; overflow: hidden; border: 1px solid #dce7e4; border-radius: var(--radius-card); background: #dce7e4; }
 .trust-strip div { display: grid; gap: 3px; padding: 14px 18px; background: #f8fbfa; }
 .trust-strip b { color: #244d48; font-size: 13px; }

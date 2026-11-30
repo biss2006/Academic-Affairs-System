@@ -43,7 +43,7 @@ onMounted(() => load().catch(error => ElMessage.error(apiErrorMessage(error))))
 
 <template>
   <section class="license-page">
-    <h1>系统授权</h1>
+    <header class="page-heading"><div><h1>系统授权</h1></div></header>
     <el-card>
       <h2>当前授权</h2>
       <p v-if="status?.isLicensed">{{ status.isExpired ? '已过期' : '有效' }} · 到期时间：{{ new Date(status.expiresAt!).toLocaleString() }}</p>

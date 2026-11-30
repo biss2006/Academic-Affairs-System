@@ -1256,7 +1256,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="page" v-loading="loading">
-    <header class="hero">
+    <header class="hero workspace-hero">
       <div>
         <small>CAMPUS LIVING</small>
         <h1>{{ pageTitle }}</h1>
@@ -2587,22 +2587,6 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 18px;
   color: #263630;
-}
-.hero {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 28px 32px;
-  border-radius: var(--radius-feature);
-  background: linear-gradient(125deg, #143d35, #246a57 62%, #d6a84b);
-  color: white;
-}
-.hero h1 {
-  margin: 5px 0;
-}
-.hero p {
-  margin: 0;
-  color: #d6e6df;
 }
 .panel {
   padding: 20px;

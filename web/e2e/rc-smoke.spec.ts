@@ -39,3 +39,16 @@ test('public timetable stays accessible without an authenticated session', async
   await expect(page.getByRole('heading', { name: '班级课表查询' })).toBeVisible()
   await expect(page).not.toHaveURL(/\/login/)
 })
+
+test.describe('public timetable empty state', () => {
+  test.use({ serviceWorkers: 'block' })
+
+  test('explains when no classes match the available filters', async ({ page }) => {
+    await page.route('**/api/timetables/options', route => route.fulfill({ json: {
+      terms: [{ id: 'term-1', name: '测试学期', isCurrent: true, hasPublishedTimetable: false }],
+      colleges: [], majors: [], classes: [],
+    } }))
+    await page.goto('/timetable')
+    await expect(page.getByText('当前筛选条件下没有可查询的行政班，请调整筛选条件。')).toBeVisible()
+  })
+})

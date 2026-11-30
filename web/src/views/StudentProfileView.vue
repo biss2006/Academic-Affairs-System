@@ -104,7 +104,7 @@ onMounted(load)
 
 <template>
   <div class="profile-page" v-loading="loading">
-    <section class="profile-hero">
+    <section class="profile-hero workspace-hero">
       <div>
         <span>STUDENT PROFILE</span>
         <h2>{{ t('studentProfile.title') }}</h2>
@@ -145,7 +145,7 @@ onMounted(load)
     </section>
 
     <el-form :model="form" label-position="top" class="profile-form" :disabled="!editing">
-      <article class="profile-card">
+      <article class="profile-card surface-card">
         <header><span>01</span><div><h3>{{ t('studentProfile.identity') }}</h3><p>{{ t('studentProfile.identityHint') }}</p></div></header>
         <div class="form-grid">
           <el-form-item :label="t('studentProfile.englishName')"><el-input v-model="form.englishName" maxlength="100" /></el-form-item>
@@ -159,7 +159,7 @@ onMounted(load)
         </div>
       </article>
 
-      <article class="profile-card">
+      <article class="profile-card surface-card">
         <header><span>02</span><div><h3>{{ t('studentProfile.contact') }}</h3><p>{{ t('studentProfile.contactHint') }}</p></div></header>
         <div class="form-grid">
           <el-form-item :label="t('studentProfile.phone')"><el-input v-model="form.phone" maxlength="30" /></el-form-item>
@@ -172,7 +172,7 @@ onMounted(load)
         </div>
       </article>
 
-      <article class="profile-card attention-card">
+      <article class="profile-card surface-card attention-card">
         <header><span>03</span><div><h3>{{ t('studentProfile.emergency') }}</h3><p>{{ t('studentProfile.emergencyHint') }}</p></div></header>
         <div class="form-grid">
           <el-form-item :label="t('studentProfile.emergencyContact')"><el-input v-model="form.emergencyContactName" maxlength="50" /></el-form-item>
@@ -193,11 +193,9 @@ onMounted(load)
 
 <style scoped>
 .profile-page { display: grid; gap: 18px; }
-.profile-hero { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 26px 30px; border-radius: var(--radius-feature); color: white; background: linear-gradient(125deg, #173a50, #176b87 62%, #2e9b91); box-shadow: 0 18px 45px rgba(23, 58, 80, .16); }
-.profile-hero span { color: #8ee4d8; font-size: 11px; font-weight: 800; letter-spacing: .12em; }
-.profile-hero h2 { margin: 7px 0 5px; font-size: 30px; font-family: "STZhongsong", "Songti SC", serif; }
-.profile-hero p { margin: 0; color: rgba(255,255,255,.75); }
-.profile-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; }
+.profile-hero > div:first-child > span { color: #8ee4d8; font-size: 11px; font-weight: 800; letter-spacing: .1em; }
+.profile-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.profile-actions .el-button + .el-button { margin-left: 0; }
 .identity-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--line); background: white; }
 .identity-strip > div { display: grid; gap: 5px; padding: 18px 20px; border-right: 1px solid var(--line); }
 .identity-strip > div:last-child { border-right: 0; }
@@ -209,7 +207,7 @@ onMounted(load)
 .dormitory-card span, .dormitory-card small { color: var(--muted); font-size: 12px; }
 .dormitory-card b { color: #263f38; }
 .profile-form { display: grid; gap: 18px; }
-.profile-card { padding: 24px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.profile-card { padding: 24px; }
 .profile-card > header { display: flex; gap: 14px; margin-bottom: 22px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .profile-card > header > span { color: var(--teal); font: 800 12px/1 Consolas, monospace; }
 .profile-card h3 { margin: 0 0 5px; color:var(--ink); }

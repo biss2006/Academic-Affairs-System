@@ -118,14 +118,11 @@ onMounted(load)
 </template>
 
 <style scoped>
-.event-analytics { --ink: #18324f; --line: #dce3ec; }
-.page-intro { display: flex; justify-content: space-between; align-items: end; gap: 18px; }
-.eyebrow { color: #3d75aa; font-size: 12px; letter-spacing: .12em; font-weight: 700; }
-h2 { margin: 5px 0; color: var(--ink); } p { margin: 0; color: #6b7b8d; }
+.event-analytics p { margin: 0; color: var(--muted); }
 .actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .metrics, .analysis-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .analysis-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .metrics article { padding: 20px; border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius-control); display: grid; grid-template-columns: 26px 1fr; gap: 4px 9px; }
 .metrics .el-icon { color: #3574a8; grid-row: span 2; font-size: 21px; } .metrics span { color: #657689; font-size: 13px; } .metrics b { color: var(--ink); font-size: 24px; }
-@media (max-width: 760px) { .page-intro { align-items: start; flex-direction: column; } .metrics, .analysis-grid { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .metrics, .analysis-grid { grid-template-columns: 1fr; } }
 </style>

@@ -307,13 +307,11 @@ watch(locale, load);
 </script>
 <template>
   <section class="calendar-page">
-    <header class="calendar-masthead">
+    <header class="calendar-masthead page-heading">
       <div>
-        <p>ACADEMIC ALMANAC</p>
+        <p class="eyebrow">ACADEMIC ALMANAC</p>
         <h1>{{ t('calendar.title') }}</h1>
-        <span
-          >{{ t('calendar.description') }}</span
-        >
+        <p>{{ t('calendar.description') }}</p>
       </div>
       <div v-if="canManage" class="calendar-masthead-actions">
         <el-button @click="openHolidaySync">{{ t('calendar.sync.action') }}</el-button>
@@ -542,38 +540,15 @@ watch(locale, load);
   padding: 10px 0 38px;
 }
 .calendar-masthead {
-  display: flex;
-  justify-content: space-between;
-  align-items: end;
-  gap: 24px;
   margin: 10px 0 22px;
 }
 .calendar-masthead-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 8px;
 }
-.calendar-masthead p {
-  margin: 0 0 5px;
-  color: #2a7890;
-  font:
-    700 11px/1 ui-monospace,
-    monospace;
-  letter-spacing: 0.14em;
-}
-.calendar-masthead h1 {
-  margin: 0 0 9px;
-  color: #183e57;
-  font:
-    700 32px/1.1 "STZhongsong",
-    "Songti SC",
-    serif;
-}
-.calendar-masthead span {
-  color: #657b8d;
-  font-size: 14px;
-}
+.calendar-masthead-actions :deep(.el-button + .el-button) { margin-left: 0; }
 .calendar-controls {
   display: flex;
   align-items: center;

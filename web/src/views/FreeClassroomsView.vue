@@ -333,25 +333,12 @@ onMounted(async () => {
   gap: 20px;
 }
 
-.page-heading,
 .result-heading,
 .result-count,
 .building-groups article > header,
 .room-item {
   display: flex;
   align-items: center;
-}
-
-.page-heading {
-  justify-content: space-between;
-  gap: 24px;
-}
-
-.eyebrow {
-  color: var(--teal);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: .08em;
 }
 
 h2,
@@ -361,15 +348,10 @@ p {
   margin: 0;
 }
 
-h2 {
+.result-panel h2 {
   margin-top: 5px;
   color: var(--ink);
   font-size: 25px;
-}
-
-.page-heading p {
-  margin-top: 8px;
-  color: var(--muted);
 }
 
 .query-card {

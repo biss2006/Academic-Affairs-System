@@ -427,9 +427,9 @@ onMounted(refreshAll);
 
 <template>
   <main v-loading="loading" class="operations-console">
-    <header class="console-heading">
+    <header class="console-heading page-heading">
       <div>
-        <span class="console-kicker"
+        <span class="eyebrow"
           >SYSTEM WATCH / {{ formatTime(summary?.generatedAt) }}</span
         >
         <h2>{{ t("operationsBatch.operationsAndAuditConsole") }}</h2>
@@ -908,9 +908,6 @@ onMounted(refreshAll);
 
 <style scoped>
 .operations-console {
-  --ink: #1e2932;
-  --muted: #66747e;
-  --line: #d8dee1;
   --paper: #f6f8f8;
   --panel: #ffffff;
   --signal: #1f7468;
@@ -930,20 +927,12 @@ onMounted(refreshAll);
   width: 100%;
 }
 
-.console-heading,
 .panel-heading,
 .signal-board,
 .console-split,
 .backup-row,
 .job-row {
   display: flex;
-}
-
-.console-heading {
-  align-items: flex-end;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--line);
-  padding: 4px 2px 16px;
 }
 
 .swagger-panel {
@@ -992,15 +981,6 @@ onMounted(refreshAll);
   text-transform: uppercase;
 }
 
-.console-heading h2 {
-  font-size: clamp(25px, 3vw, 38px);
-  font-weight: 720;
-  letter-spacing: -0.04em;
-  line-height: 1;
-  margin: 8px 0 9px;
-}
-
-.console-heading p,
 .signal-summary p,
 .signal-node p,
 .alert-row p,

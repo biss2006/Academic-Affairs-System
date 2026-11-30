@@ -650,9 +650,9 @@ onMounted(() => load());
 
 <template>
   <main class="fitness-page">
-    <header class="fitness-hero">
+    <header class="fitness-hero page-heading">
       <div>
-        <span class="eyebrow">PHYSICAL HEALTH</span>
+        <span class="section-kicker">PHYSICAL HEALTH</span>
         <h1>
           {{
             isStudent
@@ -1647,39 +1647,11 @@ onMounted(() => load());
 
 <style scoped>
 .fitness-page {
-  --ink: #18322f;
-  --muted: #6b7e79;
-  --line: #dce8e5;
-  --teal: #087f78;
-  --soft: #eaf7f4;
   padding-bottom: 48px;
   color: var(--ink);
 }
 .fitness-hero {
-  position: relative;
-  display: flex;
-  justify-content: space-between;
-  align-items: end;
-  gap: 24px;
-  padding: 34px;
   margin-bottom: 20px;
-  border-radius: 0 0 22px 22px;
-  background: linear-gradient(120deg, #f4fbf9, #fff 56%, #eef5f4);
-  overflow: hidden;
-}
-.fitness-hero::after {
-  content: "";
-  position: absolute;
-  right: 12%;
-  top: -85px;
-  width: 210px;
-  height: 210px;
-  border: 36px solid rgba(8, 127, 120, 0.06);
-  border-radius: 50%;
-}
-.fitness-hero > * {
-  position: relative;
-  z-index: 1;
 }
 .eyebrow {
   display: block;
@@ -1688,12 +1660,6 @@ onMounted(() => load());
   letter-spacing: 0.17em;
   font-weight: 800;
 }
-.fitness-hero h1 {
-  margin: 8px 0 6px;
-  font-size: clamp(27px, 3vw, 38px);
-  letter-spacing: -0.04em;
-}
-.fitness-hero p,
 .panel-title p,
 .workspace-heading p,
 .section-heading p {
@@ -2376,9 +2342,6 @@ onMounted(() => load());
   .student-summary {
     align-items: flex-start;
     flex-direction: column;
-  }
-  .fitness-hero {
-    padding: 25px 20px;
   }
   .fitness-hero .el-button {
     width: 100%;

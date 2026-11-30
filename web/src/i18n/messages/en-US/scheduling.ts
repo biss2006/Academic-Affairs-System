@@ -683,6 +683,9 @@ export default {
     willImportCourses: "Will import: {courses}",
   },
   timetableTemplate: {
+    noTermsAvailable: "No terms are available to view.",
+    selectClassToView: "Select a class to view its timetable.",
+    noMatchingClasses: "No classes match the current filters. Adjust the filters and try again.",
     myTeachingSchedule: "My teaching schedule",
     myClassSchedule: "My class schedule",
     timetableManagement: "Timetable management",

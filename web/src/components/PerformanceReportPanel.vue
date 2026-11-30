@@ -437,9 +437,6 @@ onUnmounted(disposeChart)
 
 <style scoped>
 .performance-panel {
-  --ink: #1e2932;
-  --muted: #66747e;
-  --line: #d8dee1;
   --paper: #f6f8f8;
   --panel: #fff;
   --signal: #1f7468;

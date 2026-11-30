@@ -35,10 +35,9 @@ onMounted(load)
 </script>
 
 <template>
-  <section v-loading="loading" class="settings-page">
-    <h1>业务设置</h1>
-    <p>设置学校品牌、成绩异议期限和证明签发信息。修改期限后，新的申请按当前期限判断；已签发证明保留原有信息。</p>
-    <el-form label-position="top" @submit.prevent="save">
+  <section v-loading="loading" class="settings-page page-stack">
+    <header class="page-heading"><div><h1>业务设置</h1><p>设置学校品牌、成绩异议期限和证明签发信息。修改期限后，新的申请按当前期限判断；已签发证明保留原有信息。</p></div></header>
+    <el-form class="settings-form surface-card" label-position="top" @submit.prevent="save">
       <h2>学校与平台</h2>
       <el-form-item label="品牌名称"><el-input v-model="form.brandName" maxlength="100" /></el-form-item>
       <el-form-item label="学校名称"><el-input v-model="form.institutionName" maxlength="100" /></el-form-item>
@@ -53,7 +52,7 @@ onMounted(load)
       <el-form-item label="证明编号前缀"><el-input v-model="form.documentNumberPrefix" maxlength="32" /></el-form-item>
       <el-button type="primary" native-type="submit" :loading="saving">保存设置</el-button>
     </el-form>
-    <el-form label-position="top" @submit.prevent="saveNotification">
+    <el-form class="settings-form surface-card" label-position="top" @submit.prevent="saveNotification">
       <h2>邮件通知</h2>
       <p>SMTP 服务器和凭据由部署环境配置。关闭后，已排队的邮件暂停投递；关闭期间生成的通知不会补发邮件。修改通常在下一次投递扫描时生效。</p>
       <el-form-item label="启用邮件投递"><el-switch v-model="notification.emailEnabled" /></el-form-item>
@@ -66,7 +65,9 @@ onMounted(load)
 </template>
 
 <style scoped>
-.settings-page { max-width: 800px; padding: 24px; }
+.settings-page { max-width: 800px; }
+.settings-form { padding: 20px; }
 .settings-page p { color: var(--el-text-color-secondary); line-height: 1.6; }
 .settings-page h2 { margin-top: 28px; font-size: 18px; }
+.settings-form h2:first-child { margin-top: 0; }
 </style>

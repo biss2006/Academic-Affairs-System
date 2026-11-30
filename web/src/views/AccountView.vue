@@ -194,7 +194,7 @@ onMounted(async () => {
 
 <template>
   <section class="account-page">
-    <header class="account-heading">
+    <header class="account-heading workspace-hero">
       <div>
         <span class="eyebrow">ACCOUNT &amp; SECURITY</span>
         <h1>{{ t('auth.account.title') }}</h1>
@@ -300,9 +300,6 @@ onMounted(async () => {
 
 <style scoped>
 .account-page { display: grid; gap: 22px; }
-.account-heading { display: flex; align-items: center; justify-content: space-between; padding: 26px 30px; border-radius: var(--radius-feature); background: linear-gradient(125deg, #173a50, #176b87 65%, #2e9b91); color: white; box-shadow: 0 18px 45px rgba(23, 58, 80, .18); }
-.account-heading h1 { margin: 7px 0 5px; font-family: "STZhongsong", "Songti SC", serif; font-size: 30px; }
-.account-heading p { margin: 0; color: rgba(255,255,255,.72); }
 .account-heading .eyebrow { color: #8ee4d8; }
 .account-avatar { display: grid; place-items: center; width: 68px; height: 68px; border: 1px solid rgba(255,255,255,.34); border-radius: var(--radius-feature); background: rgba(255,255,255,.12); font-size: 28px; font-weight: 700; }
 .account-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }

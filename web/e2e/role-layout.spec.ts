@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test'
 
+// A previously installed PWA worker can bypass the API mocks used by this test.
+test.use({ serviceWorkers: 'block' })
+
 const routes: Record<string, string[]> = {
   SuperAdmin: ['/teaching-monitoring', '/campus-registrations', '/plugins', '/official-documents'],
   Teacher: ['/dashboard', '/account', '/teaching-preferences', '/my-timetable', '/teacher-roster', '/teacher-attendance', '/classroom-reservations', '/experiments', '/experiment-grades', '/grades', '/grade-analytics', '/exams', '/makeup-exams', '/course-adjustments', '/notifications', '/academic-calendar', '/approvals', '/evaluations'],
