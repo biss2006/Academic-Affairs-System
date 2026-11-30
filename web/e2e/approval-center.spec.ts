@@ -9,7 +9,7 @@ const cases: { type: string; stage: string | null; secondaryId?: string; endpoin
   { type: 'DormitoryApplication', stage: 'counselor', endpoint: '/api/dormitory-services/applications/item-1/counselor-review', body: { approved: true, comment: null }, progress: true },
   { type: 'AttendanceAppeal', stage: null, secondaryId: 'sheet-1', endpoint: '/api/attendance/appeals/sheet-1/item-1/review', body: { approve: false, comment: '理由不充分' }, reject: true },
   { type: 'TeacherCourseApplication', stage: null, endpoint: '/api/teacher-course-applications/item-1/review', body: { status: 'Rejected', reviewComment: '理由不充分' }, reject: true },
-  { type: 'CourseExemption', stage: null, endpoint: '/api/approvals/exemptions/item-1/approve', body: null, progress: true },
+  { type: 'CourseExemption', stage: null, endpoint: '/api/approvals/exemptions/item-1/approve', body: { comment: '' }, progress: true },
   { type: 'CourseAdjustment', stage: null, endpoint: '/api/course-adjustments/item-1/approve', body: null, progress: true },
 ]
 
@@ -28,6 +28,8 @@ for (const scenario of cases) test(`${scenario.type} can be ${scenario.reject ? 
   let overdueRequested = false
   await page.route(url => url.pathname.startsWith('/api/'), async route => {
     const url = new URL(route.request().url())
+    if (url.pathname === '/api/approvals/reviewed') return route.fulfill({ json: { items: [], total: 0 } })
+    if (url.pathname === '/api/student-leaves/pending') return route.fulfill({ json: [] })
     if (url.pathname === '/api/approvals/pending') {
       if (url.searchParams.has('overdueHours')) {
         expect(url.searchParams.get('overdueHours')).toBe('72')
@@ -77,7 +79,10 @@ for (const scenario of cases) test(`${scenario.type} can be ${scenario.reject ? 
     const dialog = page.getByRole('dialog')
     await dialog.locator('textarea').fill('理由不充分')
     await dialog.getByRole('button', { name: '确认驳回' }).click()
-  } else await card.getByRole('button', { name: '通过' }).click()
+  } else {
+    await card.getByRole('button', { name: '通过' }).click()
+    if (scenario.type === 'CourseExemption') await page.getByRole('dialog').getByRole('button', { name: '通过', exact: true }).click()
+  }
   await expect(card).toHaveCount(0)
   expect(reviewed).toBe(true)
   expect(pageErrors).toEqual([])

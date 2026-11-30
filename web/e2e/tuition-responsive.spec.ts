@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test'
 
 for (const role of ['Student', 'AcademicAdmin']) {
   test(`${role} tuition and fee catalog fit a mobile viewport`, async ({ page }) => {
+    const pageErrors: string[] = []
+    page.on('pageerror', error => pageErrors.push(error.message))
     await page.setViewportSize({ width: 360, height: 800 })
     const user = { id: 'user-1', userName: 'user', displayName: '测试用户', roles: [role], permissions: [], effectiveDataScope: 'All' }
     await page.addInitScript(savedUser => {
@@ -19,6 +21,7 @@ for (const role of ['Student', 'AcademicAdmin']) {
       if (path === '/api/tuition/mine/payments') return route.fulfill({ json: [] })
       if (path === '/api/tuition/terms') return route.fulfill({ json: [{ id: 'term-1', name: '秋季', isCurrent: true, setting: { status: 'OpenForPayment', creditUnitPrice: 10 } }] })
       if (path === '/api/tuition/bills') return route.fulfill({ json: { items: [bill], total: 1 } })
+      if (['/api/base-data/colleges', '/api/base-data/majors', '/api/base-data/classes'].includes(path)) return route.fulfill({ json: [] })
       if (path === '/api/fee-catalog') return route.fulfill({ json: [{ id: 'fee-1', name: '学生证补办工本费', description: '长期收费项目', presetAmounts: [10, 20], allowCustomAmount: true, isEnabled: true }] })
       if (path === '/api/fee-catalog/payments') return route.fulfill({ json: [] })
       return route.fulfill({ json: {} })
@@ -42,6 +45,7 @@ for (const role of ['Student', 'AcademicAdmin']) {
     await page.setViewportSize({ width: 1440, height: 900 })
     await expect(page.locator('.fee-catalog .desktop-table').first()).toBeVisible()
     await expect(feeCard).toBeHidden()
+    expect(pageErrors).toEqual([])
   })
 }
 

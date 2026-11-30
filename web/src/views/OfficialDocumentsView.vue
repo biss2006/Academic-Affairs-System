@@ -418,7 +418,7 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.document-page { display: grid; gap: 18px; }
+.document-page { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 18px; }
 .document-hero { display: flex; align-items: end; justify-content: space-between; gap: 24px; padding: 26px 28px; border-radius: var(--radius-xl); color: #f4fbf8; background: linear-gradient(120deg, #173b3a, #245e55 68%, #33746a); box-shadow: 0 14px 34px rgba(25, 65, 60, .16); }
 .document-hero span { font: 650 10px/1.2 Consolas, monospace; letter-spacing: .18em; opacity: .72; }
 .document-hero h2 { margin: 8px 0 5px; font: 700 27px/1.25 Georgia, "Noto Serif SC", serif; }
@@ -427,7 +427,7 @@ onMounted(async () => {
 .trust-strip div { display: grid; gap: 3px; padding: 14px 18px; background: #f8fbfa; }
 .trust-strip b { color: #244d48; font-size: 13px; }
 .trust-strip span { color: #71807e; font-size: 11px; }
-.document-toolbar { display: flex; align-items: center; gap: 10px; }
+.document-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .document-toolbar .el-select { width: 180px; }
 .document-toolbar > span { margin-left: auto; color: #7b8785; font-size: 12px; }
 .document-list { display: grid; gap: 12px; min-height: 180px; }

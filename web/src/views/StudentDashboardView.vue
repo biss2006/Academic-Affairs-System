@@ -818,7 +818,7 @@ watch(locale, loadOverview)
 .overview-message-list button div > span,
 .upcoming-exams button > div:last-child > span,
 .recent-grades button div > span {
-  color: #788295;
+  color: var(--text-subtle);
   font-size: 10px;
 }
 
@@ -894,7 +894,7 @@ watch(locale, loadOverview)
 
 .overview-message-list time {
   padding-top: 17px;
-  color: #9098a6;
+  color: var(--text-subtle);
   font-size: 10px;
 }
 
@@ -935,7 +935,7 @@ watch(locale, loadOverview)
 
 .exam-date span {
   margin-top: 4px;
-  color: #a56c16;
+  color: #805000;
   font-size: 10px;
 }
 

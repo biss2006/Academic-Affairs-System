@@ -335,11 +335,11 @@ watch(locale, load);
           :value="term.id"
       /></el-select>
       <div class="month-switcher">
-        <el-button :icon="ArrowLeft" circle text @click="shift(-1)" /><strong>{{
+        <el-button :icon="ArrowLeft" :aria-label="t('calendar.previousMonth')" circle text @click="shift(-1)" /><strong>{{
           monthTitle
         }}</strong
         ><el-button text @click="goToday">{{ t('calendar.today') }}</el-button
-        ><el-button :icon="ArrowRight" circle text @click="shift(1)" />
+        ><el-button :icon="ArrowRight" :aria-label="t('calendar.nextMonth')" circle text @click="shift(1)" />
       </div>
       <div class="calendar-legend">
         <span class="holiday">{{ t('calendar.kinds.holiday') }}</span><span>{{ t('calendar.teachingSchedule') }}</span

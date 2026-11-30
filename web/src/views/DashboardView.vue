@@ -749,7 +749,7 @@ watch(locale, async () => {
 .operation-alert-list { margin-top: 16px; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
 .operation-alert-list button { padding: 14px 15px; display: grid; gap: 5px; text-align: left; border: 1px solid #e8e1d3; border-left: 3px solid var(--dashboard-amber); background: #fffcf6; }
 .operation-alert-list button.critical { border-left-color: #ba5145; background: #fff9f8; }
-.operation-alert-list b { color: #334254; font-size: 13px; }.operation-alert-list span { color: #6d7888; font-size: 11px; line-height: 1.5; }.operation-alert-list i { color: #8b6d3a; font-size: 11px; font-style: normal; }
+.operation-alert-list b { color: #334254; font-size: 13px; }.operation-alert-list span { color: var(--text-subtle); font-size: 11px; line-height: 1.5; }.operation-alert-list i { color: #80591c; font-size: 11px; font-style: normal; }
 .operation-alerts > p { margin: 15px 0 0; color:var(--muted); font-size: 12px; }
 
 .overview-hero::after {
@@ -986,7 +986,7 @@ watch(locale, async () => {
 .overview-metrics button:hover { background: var(--surface-muted); }
 
 .overview-metrics span {
-  color: #6d7689;
+  color: var(--text-subtle);
   font-size: 11px;
 }
 
@@ -998,7 +998,7 @@ watch(locale, async () => {
 .overview-metrics small {
   margin-top: 8px;
   overflow: hidden;
-  color: #727c8e;
+  color: var(--text-subtle);
   font-size: 10px;
   text-overflow: ellipsis;
   white-space: nowrap;

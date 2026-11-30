@@ -108,7 +108,7 @@ onMounted(load)
   <section class="appeal-panel" v-loading="loading">
     <header>
       <div><b>{{ t(student ? 'gradeAppeal.myTitle' : 'gradeAppeal.reviewTitle') }}</b><small>{{ t(student ? 'gradeAppeal.myDescription' : 'gradeAppeal.reviewDescription') }}</small></div>
-      <div v-if="!student"><el-select v-model="status" clearable :placeholder="t('gradeAppeal.allStatuses')" @change="page=1;load()"><el-option v-for="key in statusValues" :key="key" :value="key" :label="statusLabel(key)" /></el-select><el-button @click="load">{{ t('gradeAppeal.refresh') }}</el-button></div>
+      <div v-if="!student" class="appeal-filters"><el-select v-model="status" clearable :placeholder="t('gradeAppeal.allStatuses')" @change="page=1;load()"><el-option v-for="key in statusValues" :key="key" :value="key" :label="statusLabel(key)" /></el-select><el-button @click="load">{{ t('gradeAppeal.refresh') }}</el-button></div>
     </header>
     <el-table :data="items" :empty-text="t('gradeAppeal.empty')">
       <el-table-column v-if="!student" :label="t('gradeAppeal.student')" width="160"><template #default="{row}"><b>{{row.studentName}}</b><br><small>{{row.studentNumber}}</small></template></el-table-column>
@@ -140,5 +140,8 @@ onMounted(load)
 </template>
 
 <style scoped>
-.appeal-panel{margin:16px 0;border:1px solid var(--line);background:var(--surface)}.appeal-panel>header{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}.appeal-panel>header div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.appeal-panel small{color:var(--muted)}.review-form{margin-top:18px}
+.appeal-panel{margin:16px 0;border:1px solid var(--line);background:var(--surface)}.appeal-panel>header{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}.appeal-panel>header>div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.appeal-panel small{color:var(--muted)}.review-form{margin-top:18px}
+.appeal-filters { flex: 0 0 auto; }
+.appeal-filters :deep(.el-select) { width: 150px; }
+@media (max-width: 600px) { .appeal-panel > header { align-items: flex-start; flex-direction: column; } .appeal-filters { width: 100%; } .appeal-filters :deep(.el-select) { flex: 1; min-width: 120px; } }
 </style>

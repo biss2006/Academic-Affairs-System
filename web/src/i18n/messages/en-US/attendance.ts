@@ -317,6 +317,8 @@ export default {
     add: "Add event",
     currentTerm: "Current term",
     today: "Today",
+    previousMonth: "Previous month",
+    nextMonth: "Next month",
     teachingSchedule: "Teaching event",
     due: "Due soon",
     info: "Calendar reminders are informational. They are not tasks and do not restrict any workflow.",

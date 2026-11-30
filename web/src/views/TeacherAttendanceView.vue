@@ -2032,7 +2032,7 @@ onUnmounted(() => {
   background: var(--surface-muted);
 }
 .attendance-task-list button > span {
-  color: var(--teal);
+  color: #00665e;
   font:
     700 10px/1.2 Consolas,
     monospace;
@@ -2342,7 +2342,7 @@ onUnmounted(() => {
 }
 .method-options span {
   overflow: hidden;
-  color: #7b8794;
+  color: var(--text-subtle);
   font-size: 9px;
   text-overflow: ellipsis;
   white-space: nowrap;

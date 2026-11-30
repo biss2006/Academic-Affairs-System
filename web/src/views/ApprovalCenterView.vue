@@ -2132,7 +2132,7 @@ onMounted(async () => {
 .course-main small,
 .course-main em {
   overflow: hidden;
-  color: #7b8495;
+  color: var(--text-subtle);
   font-size: 10px;
   font-style: normal;
   text-overflow: ellipsis;
@@ -2146,7 +2146,7 @@ onMounted(async () => {
   font-size: 9px;
 }
 .schedule-state.ready {
-  color: #087f5b;
+  color: #006b50;
   background: #e5f7ef;
 }
 .choice-check {

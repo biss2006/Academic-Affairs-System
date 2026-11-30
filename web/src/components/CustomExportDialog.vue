@@ -77,7 +77,7 @@ defineExpose({ open })
 .drag-handle { cursor: grab; color: var(--el-text-color-secondary); }
 .column-actions { display: flex; flex-shrink: 0; gap: 3px; }
 .column-actions button { border: 0; background: transparent; color: var(--el-color-primary); cursor: pointer; font-size: 16px; }
-.column-actions button:disabled { color: var(--el-disabled-text-color); cursor: default; }
+.column-actions button:disabled { color: var(--button-disabled-text); cursor: not-allowed; }
 .empty { color: var(--el-text-color-placeholder); text-align: center; }
 .export-options { margin-top: 16px; }
 @media (max-width: 600px) { .export-columns { grid-template-columns: 1fr; } .column-list { min-height: 80px; max-height: 180px; } }

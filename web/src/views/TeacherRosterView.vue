@@ -303,7 +303,7 @@ onMounted(async () => {
 }
 .roster-task-list button:hover { background: var(--surface-muted); }
 .roster-task-list button.active { color: var(--indigo); background: var(--selection-surface); border-left: 3px solid var(--selection-border); }
-.roster-task-list button > span { color: var(--teal); font: 700 10px/1.2 Consolas, monospace; }
+.roster-task-list button > span { color: #00665e; font: 700 10px/1.2 Consolas, monospace; }
 .roster-task-list button > b { font-size: 14px; }
 .roster-task-list button > small { color: var(--muted); font-size: 11px; }
 .roster-task-list button > i { color: var(--indigo); font-size: 10px; font-weight: 700; }

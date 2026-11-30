@@ -314,6 +314,8 @@ onMounted(loadPlugins)
   --signal: #1f7468;
   color: var(--ink);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 18px;
   padding-bottom: 30px;
 }
@@ -361,7 +363,7 @@ onMounted(loadPlugins)
 .safety-strip strong { font-size: 13px; }
 .safety-strip p { font-size: 12px; margin-top: 3px; }
 .plugin-group { display: grid; gap: 10px; }
-.package-panel { background: var(--surface); border: 1px solid var(--line); }
+.package-panel { min-width: 0; background: var(--surface); border: 1px solid var(--line); }
 .package-heading { align-items: center; display: flex; gap: 24px; justify-content: space-between; padding: 18px; }
 .package-heading span { color: #75828a; font-family: "Cascadia Mono", Consolas, monospace; font-size: 10px; letter-spacing: .1em; }
 .package-heading h3 { margin: 5px 0; }

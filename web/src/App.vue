@@ -53,4 +53,11 @@ const elementLocale = computed(() => currentLocale.value === 'en-US' ? en : zhCn
   box-shadow: 0 8px 28px rgb(32 48 58 / 18%);
   font-size: 14px;
 }
+@media (max-width: 600px) {
+  .license-expired-notice {
+    position: static;
+    max-width: none;
+    margin: 12px 14px;
+  }
+}
 </style>

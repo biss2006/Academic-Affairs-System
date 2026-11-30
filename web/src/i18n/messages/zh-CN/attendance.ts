@@ -296,6 +296,8 @@ export default {
     add: "新增日程",
     currentTerm: "当前学期",
     today: "今天",
+    previousMonth: "上个月",
+    nextMonth: "下个月",
     teachingSchedule: "教学日程",
     due: "临期",
     info: "这里是校历提醒，不表示您有待办，也不会限制任何业务操作。",
