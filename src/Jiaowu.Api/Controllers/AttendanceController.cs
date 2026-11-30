@@ -1295,12 +1295,18 @@ public sealed class AttendanceController(
         var records = await db.AttendanceRecords.AsNoTracking()
             .Where(x => x.AttendanceSheet!.TeachingTaskId == taskId && x.AttendanceSheet.Status == AttendanceSheetStatus.Submitted)
             .Select(x => new { x.StudentId, x.Status, x.AttendanceSheet!.PeriodCount }).ToListAsync(ct);
-        var decisions = await db.ExamEligibilityDecisions.AsNoTracking().Where(x => x.TeachingTaskId == taskId).ToListAsync(ct);
+        var totals = records.GroupBy(x => x.StudentId).ToDictionary(group => group.Key, group => new
+        {
+            Absent = group.Where(x => x.Status == AttendanceStatus.Absent).Sum(x => x.PeriodCount),
+            Leave = group.Where(x => x.Status == AttendanceStatus.Leave).Sum(x => x.PeriodCount)
+        });
+        var decisions = await db.ExamEligibilityDecisions.AsNoTracking().Where(x => x.TeachingTaskId == taskId)
+            .ToDictionaryAsync(x => x.StudentId, ct);
         return Ok(roster.Select(student => {
-            var rows = records.Where(x => x.StudentId == student.StudentId).ToList();
-            var absent = rows.Where(x => x.Status == AttendanceStatus.Absent).Sum(x => x.PeriodCount);
-            var leave = rows.Where(x => x.Status == AttendanceStatus.Leave).Sum(x => x.PeriodCount);
-            var decision = decisions.FirstOrDefault(x => x.StudentId == student.StudentId);
+            totals.TryGetValue(student.StudentId, out var total);
+            var absent = total?.Absent ?? 0;
+            var leave = total?.Leave ?? 0;
+            decisions.TryGetValue(student.StudentId, out var decision);
             return new { student.StudentId, student.StudentNumber, student.Name, student.ClassName, AbsentPeriods = absent,
                 LeavePeriods = leave, TotalHours = task.TotalHours, EligibleForReview = absent > 3 || (task.TotalHours > 0 && leave * 3 > task.TotalHours * 2),
                 Cancelled = (bool?)decision?.Cancelled, decision?.Comment, decision?.ReviewedAt };

@@ -130,6 +130,12 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
         ScheduleOptimizationSettings settings)
     {
         private readonly Random random = new();
+        private readonly Dictionary<Guid, Classroom> classroomsById = classrooms.ToDictionary(room => room.Id);
+        private readonly Dictionary<Guid, bool> groundFloorByTask = tasks.ToDictionary(task => task.Id, RequiresGroundFloor);
+        private readonly Dictionary<Guid, int[]> preferredDaysByTask = constraints.ToDictionary(
+            pair => pair.Key, pair => ParsePreferredDays(pair.Value.PreferredDayOfWeeks));
+        private readonly int firstActivePeriod = activePeriods.Min();
+        private readonly int lastActivePeriod = activePeriods.Max();
 
         public async Task<GeneticScheduleOptimizationResult> OptimizeAsync(
             Func<int, int, CancellationToken, Task>? reportProgress,
@@ -201,15 +207,15 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
             ISet<Guid> invalidTaskIds)
         {
             var result = new List<ScheduleDemand>();
+            var scheduledHoursByTask = baselineEntries.GroupBy(entry => (entry.TeachingTaskId, entry.Kind))
+                .ToDictionary(group => group.Key, group => group.Sum(TeachingTaskHours.ScheduledHours));
             foreach (var task in tasks)
             {
                 constraints.TryGetValue(task.Id, out var constraint);
                 foreach (var kind in new[] { ScheduleEntryKind.Lecture, ScheduleEntryKind.Experiment })
                 {
                     var targetHours = TeachingTaskHours.TargetHours(task.Course!, kind);
-                    var scheduledHours = baselineEntries
-                        .Where(entry => entry.TeachingTaskId == task.Id && entry.Kind == kind)
-                        .Sum(TeachingTaskHours.ScheduledHours);
+                    var scheduledHours = scheduledHoursByTask.GetValueOrDefault((task.Id, kind));
                     var label = kind == ScheduleEntryKind.Experiment ? "实验课" : "理论课";
                     if (scheduledHours > targetHours)
                     {
@@ -242,13 +248,17 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
         private List<ScheduleEntry> BuildCandidates(ScheduleDemand demand)
         {
             var allowedDays = ParseAllowedDays(demand.Constraint?.AllowedDayOfWeeks);
-            var firstPeriod = demand.Constraint?.EarliestPeriod ?? activePeriods.Min();
-            var lastPeriod = demand.Constraint?.LatestPeriod ?? activePeriods.Max();
+            var firstPeriod = demand.Constraint?.EarliestPeriod ?? firstActivePeriod;
+            var lastPeriod = demand.Constraint?.LatestPeriod ?? lastActivePeriod;
             var rooms = EligibleRooms(demand.Task, demand.Constraint, demand.Kind, classrooms);
             if ((demand.Constraint?.RequiresClassroom ?? true) && rooms.Count == 0)
                 return [];
 
             var candidates = new List<ScheduleEntry>();
+            var roomOptions = demand.Kind != ScheduleEntryKind.Experiment &&
+                              demand.Constraint?.RequiresClassroom == false
+                ? new Classroom?[] { null }
+                : rooms.Cast<Classroom?>().ToArray();
             for (var startWeek = demand.Task.StartWeek;
                  startWeek + demand.OccurrenceCount - 1 <= demand.Task.EndWeek;
                  startWeek++)
@@ -257,10 +267,6 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
             {
                 if (Enumerable.Range(start, demand.PeriodCount).Any(period => !activePeriods.Contains(period)))
                     continue;
-                var roomOptions = demand.Kind != ScheduleEntryKind.Experiment &&
-                                  demand.Constraint?.RequiresClassroom == false
-                    ? new Classroom?[] { null }
-                    : rooms.Cast<Classroom?>().ToArray();
                 foreach (var room in roomOptions)
                 {
                     var candidate = CreateEntry(demand, startWeek, day, start, room);
@@ -358,7 +364,7 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
         {
             var task = candidate.TeachingTask!;
             var room = candidate.ClassroomId is Guid classroomId
-                ? classrooms.FirstOrDefault(item => item.Id == classroomId)
+                ? classroomsById.GetValueOrDefault(classroomId)
                 : null;
             var roomWaste = room is null ? 0 : Math.Max(0, room.Capacity - task.Capacity);
             var sameTaskDay = state.Count(entry =>
@@ -371,11 +377,11 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
                     ? 100_000
                     : 0;
             var accessibilityPenalty = room is not null &&
-                RequiresGroundFloor(task) && room.Floor > 1
+                groundFloorByTask.GetValueOrDefault(task.Id) && room.Floor > 1
                 ? 100_000
                 : 0;
             constraints.TryGetValue(candidate.TeachingTaskId, out var constraint);
-            var preferredDays = ParsePreferredDays(constraint?.PreferredDayOfWeeks);
+            var preferredDays = preferredDaysByTask.GetValueOrDefault(candidate.TeachingTaskId) ?? [];
             var preferencePenalty =
                 (preferredDays.Length > 0 && !preferredDays.Contains(candidate.DayOfWeek)
                     ? settings.CoursePreferenceWeight
@@ -395,8 +401,8 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
                        candidate,
                        state,
                        settings,
-                       activePeriods.Min(),
-                       activePeriods.Max()) +
+                       firstActivePeriod,
+                       lastActivePeriod) +
                    preferencePenalty +
                    accessibilityPenalty +
                    experimentGeneralClassroomPenalty;

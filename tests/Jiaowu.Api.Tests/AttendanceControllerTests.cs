@@ -220,6 +220,16 @@ public sealed class AttendanceControllerTests
         await db.SaveChangesAsync();
         Assert.IsType<NoContentResult>(await controller.ReviewExamEligibility(task.Id, firstStudent.Id,
             new ExamEligibilityReviewRequest(true, "考勤"), CancellationToken.None));
+        var eligibilityResult = Assert.IsType<OkObjectResult>(await controller.GetExamEligibility(task.Id, CancellationToken.None));
+        using (var eligibility = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(eligibilityResult.Value)))
+        {
+            var studentRows = eligibility.RootElement.EnumerateArray().ToDictionary(row => row.GetProperty("StudentId").GetGuid());
+            Assert.Equal(4, studentRows[firstStudent.Id].GetProperty("AbsentPeriods").GetInt32());
+            Assert.True(studentRows[firstStudent.Id].GetProperty("EligibleForReview").GetBoolean());
+            Assert.True(studentRows[firstStudent.Id].GetProperty("Cancelled").GetBoolean());
+            Assert.Equal(1, studentRows[secondStudent.Id].GetProperty("AbsentPeriods").GetInt32());
+            Assert.Equal(System.Text.Json.JsonValueKind.Null, studentRows[secondStudent.Id].GetProperty("Cancelled").ValueKind);
+        }
         Assert.Equal(GradeExamStatus.Disqualified, gradeSheet.Records.Single().ExamStatus);
         Assert.Null(gradeSheet.Records.Single().TotalScore);
         Assert.True(await Jiaowu.Api.Infrastructure.Exams.ExamApprovalExclusions.TaskIdsForStudent(db, firstStudent.Id)
