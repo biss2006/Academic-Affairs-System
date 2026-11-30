@@ -241,23 +241,23 @@ onMounted(async () => {
     </el-alert>
 
     <section class="summary-grid">
-      <article class="summary-card total-card">
+      <article class="summary-card surface-card total-card">
         <el-icon><DataAnalysis /></el-icon>
         <div><span>{{ t('teachingMonitoring.monitored') }}</span><strong>{{ summary.totalTaskCount ?? 0 }}</strong><small>{{ t('teachingMonitoring.filtered') }}</small></div>
       </article>
-      <article class="summary-card">
+      <article class="summary-card surface-card">
         <div class="card-heading"><span>{{ t('teachingMonitoring.coursePublication') }}</span><b>{{ percent(summary.grade?.publicationRate) }}%</b></div>
         <el-progress :percentage="percent(summary.grade?.publicationRate)" :stroke-width="9" :show-text="false" />
         <p>{{ t('teachingMonitoring.publishedClasses', { count: summary.grade?.publishedCount ?? 0, total: summary.totalTaskCount ?? 0 }) }}</p>
         <small>{{ t('teachingMonitoring.sheetSummary', { missing: summary.grade?.missingSheetCount ?? 0, pending: (summary.grade?.submittedCount ?? 0) + (summary.grade?.approvedCount ?? 0), returned: summary.grade?.returnedCount ?? 0 }) }}</small>
       </article>
-      <article class="summary-card">
+      <article class="summary-card surface-card">
         <div class="card-heading"><span>{{ t('teachingMonitoring.courseEntry') }}</span><b>{{ percent(summary.grade?.completionRate) }}%</b></div>
         <el-progress :percentage="percent(summary.grade?.completionRate)" :stroke-width="9" :show-text="false" />
         <p>{{ t('teachingMonitoring.completedStudents', { count: summary.grade?.completedCount ?? 0, total: summary.grade?.recordCount ?? 0 }) }}</p>
         <small>{{ t('teachingMonitoring.completionDefinition') }}</small>
       </article>
-      <article class="summary-card experiment-card">
+      <article class="summary-card surface-card experiment-card">
         <div class="card-heading"><span>{{ t('teachingMonitoring.labPublication') }}</span><b>{{ percent(summary.experiment?.publicationRate) }}%</b></div>
         <el-progress :percentage="percent(summary.experiment?.publicationRate)" :stroke-width="9" :show-text="false" color="#b96d2e" />
         <p>{{ t('teachingMonitoring.publishedProjects', { count: summary.experiment?.publishedCount ?? 0, total: summary.experiment?.projectCount ?? 0 }) }}</p>
@@ -265,7 +265,7 @@ onMounted(async () => {
       </article>
     </section>
 
-    <section class="monitor-list">
+    <section class="monitor-list surface-card">
       <div class="section-title">
         <div><h2>{{ t('teachingMonitoring.progress') }}</h2><p>{{ t('teachingMonitoring.progressIntro') }}</p></div>
         <span>{{ t('teachingMonitoring.classCount', { count: total }) }}</span>
@@ -318,7 +318,7 @@ onMounted(async () => {
       </div>
     </section>
 
-    <section class="trend-panel"><div class="section-title"><div><h2>{{ t('teachingMonitoring.trends') }}</h2><p>{{ t('teachingMonitoring.trendsIntro') }}</p></div></div><el-table :data="trends" max-height="360"><el-table-column prop="termName" :label="t('businessLabels.term')" min-width="150"/><el-table-column prop="collegeName" :label="t('businessLabels.college')" min-width="160"/><el-table-column prop="totalTaskCount" :label="t('teachingMonitoring.teachingClass')" width="90"/><el-table-column prop="publishedGradeCount" :label="t('businessLabels.published')" width="90"/><el-table-column prop="missingGradeCount" :label="t('teachingMonitoring.unpublished')" width="90"/><el-table-column :label="t('teachingMonitoring.publicationRate')" min-width="180"><template #default="{row}"><el-progress :percentage="percent(row.publicationRate)" /></template></el-table-column></el-table></section>
+    <section class="trend-panel surface-card"><div class="section-title"><div><h2>{{ t('teachingMonitoring.trends') }}</h2><p>{{ t('teachingMonitoring.trendsIntro') }}</p></div></div><el-table :data="trends" max-height="360"><el-table-column prop="termName" :label="t('businessLabels.term')" min-width="150"/><el-table-column prop="collegeName" :label="t('businessLabels.college')" min-width="160"/><el-table-column prop="totalTaskCount" :label="t('teachingMonitoring.teachingClass')" width="90"/><el-table-column prop="publishedGradeCount" :label="t('businessLabels.published')" width="90"/><el-table-column prop="missingGradeCount" :label="t('teachingMonitoring.unpublished')" width="90"/><el-table-column :label="t('teachingMonitoring.publicationRate')" min-width="180"><template #default="{row}"><el-progress :percentage="percent(row.publicationRate)" /></template></el-table-column></el-table></section>
 
     <aside class="definition-note">
       <el-icon><Check /></el-icon>
@@ -336,7 +336,7 @@ onMounted(async () => {
 .eyebrow { font: 700 11px/1.2 Consolas, monospace; letter-spacing: .1em; color: #9fe7dc; }
 .filter-panel { padding: 16px; display: grid; grid-template-columns: minmax(190px, 1fr) minmax(170px, .8fr) minmax(260px, 1.4fr) auto auto auto; gap: 10px; align-items: center; border: 1px solid var(--line); background: var(--surface); }
 .summary-grid { display: grid; grid-template-columns: .7fr repeat(3, 1fr); gap: 14px; }
-.summary-card { min-height: 150px; padding: 20px; display: grid; align-content: center; gap: 10px; border: 1px solid #d7dfdf; background: var(--surface); box-shadow: var(--shadow-card); }
+.summary-card { min-height: 150px; padding: 20px; display: grid; align-content: center; gap: 10px; }
 .summary-card p, .summary-card small { margin: 0; color: var(--muted); }
 .summary-card p { font-size: 13px; }
 .summary-card small { line-height: 1.5; }
@@ -348,7 +348,7 @@ onMounted(async () => {
 .total-card .el-icon { width: 44px; height: 44px; border-radius: 50%; font-size: 22px; color: #e4b27f; background: rgba(255,255,255,.08); }
 .total-card span, .total-card small { display: block; color: #bfd2d1; }
 .total-card strong { display: block; margin: 5px 0; font: 750 34px/1 Consolas, monospace; }
-.monitor-list { min-width: 0; border: 1px solid var(--line); background: var(--surface); }
+.monitor-list { overflow: hidden; }
 .section-title { padding: 20px 22px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); }
 .section-title h2 { margin: 0 0 5px; font-size: 18px; }
 .section-title p { margin: 0; color: var(--muted); font-size: 12px; }
@@ -362,7 +362,7 @@ onMounted(async () => {
 .empty-progress { color: #718081; }
 .row-actions { display: grid; justify-items: start; }
 .row-actions .el-button + .el-button { margin-left: 0; }
-.deadline-cell{display:grid;gap:5px}.deadline-cell span{font-size:12px}.deadline-cell .overdue{color:#b42318;font-weight:700}.deadline-cell small{color:var(--muted)}.trend-panel{min-width:0;border:1px solid var(--line);background:var(--surface)}
+.deadline-cell{display:grid;gap:5px}.deadline-cell span{font-size:12px}.deadline-cell .overdue{color:#b42318;font-weight:700}.deadline-cell small{color:var(--muted)}.trend-panel{overflow:hidden}
 .pagination-row { padding: 16px 20px; display: flex; justify-content: flex-end; border-top: 1px solid var(--line); }
 .definition-note { padding: 14px 17px; display: flex; align-items: flex-start; gap: 10px; color: #496061; border: 1px solid #c9dada; background: #f3f8f7; }
 .definition-note .el-icon { margin-top: 3px; color: #2e7774; }

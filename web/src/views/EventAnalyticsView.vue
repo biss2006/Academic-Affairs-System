@@ -76,9 +76,9 @@ onMounted(load)
 
     <template v-else>
       <section class="metrics">
-        <article><el-icon><DataAnalysis /></el-icon><span>{{ t('eventAnalytics.attendanceRecords') }}</span><b>{{ attendanceTotals.toLocaleString() }}</b></article>
-        <article><el-icon><DataAnalysis /></el-icon><span>{{ t('eventAnalytics.absenceRecords') }}</span><b>{{ absentTotals.toLocaleString() }}</b></article>
-        <article v-if="audit.length"><el-icon><DataAnalysis /></el-icon><span>{{ t('eventAnalytics.auditRecords') }}</span><b>{{ auditTotals.toLocaleString() }}</b></article>
+        <article class="surface-card"><el-icon><DataAnalysis /></el-icon><span>{{ t('eventAnalytics.attendanceRecords') }}</span><b>{{ attendanceTotals.toLocaleString() }}</b></article>
+        <article class="surface-card"><el-icon><DataAnalysis /></el-icon><span>{{ t('eventAnalytics.absenceRecords') }}</span><b>{{ absentTotals.toLocaleString() }}</b></article>
+        <article v-if="audit.length" class="surface-card"><el-icon><DataAnalysis /></el-icon><span>{{ t('eventAnalytics.auditRecords') }}</span><b>{{ auditTotals.toLocaleString() }}</b></article>
       </section>
 
       <section class="analysis-grid">
@@ -122,7 +122,7 @@ onMounted(load)
 .actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .metrics, .analysis-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .analysis-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.metrics article { padding: 20px; border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius-control); display: grid; grid-template-columns: 26px 1fr; gap: 4px 9px; }
+.metrics article { padding: 20px; display: grid; grid-template-columns: 26px 1fr; gap: 4px 9px; }
 .metrics .el-icon { color: #3574a8; grid-row: span 2; font-size: 21px; } .metrics span { color: #657689; font-size: 13px; } .metrics b { color: var(--ink); font-size: 24px; }
 @media (max-width: 760px) { .metrics, .analysis-grid { grid-template-columns: 1fr; } }
 </style>

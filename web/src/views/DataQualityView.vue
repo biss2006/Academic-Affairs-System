@@ -92,16 +92,16 @@ onMounted(() => Promise.all([loadBatches(), runScan()]))
     </header>
 
     <section class="summary-grid">
-      <article><span>{{ t('dataQuality.totalIssues') }}</span><b>{{ totalIssues }}</b><small>{{ t('dataQuality.currentScope') }}</small></article>
-      <article class="error"><span>{{ t('dataQuality.error') }}</span><b>{{ scan?.errorCount ?? 0 }}</b><small>{{ t('dataQuality.priority') }}</small></article>
-      <article class="warning"><span>{{ t('dataQuality.warning') }}</span><b>{{ scan?.warningCount ?? 0 }}</b><small>{{ t('dataQuality.businessImpact') }}</small></article>
-      <article><span>{{ t('dataQuality.batches') }}</span><b>{{ total }}</b><small>{{ t('dataQuality.batchStatuses') }}</small></article>
+      <article class="surface-card"><span>{{ t('dataQuality.totalIssues') }}</span><b>{{ totalIssues }}</b><small>{{ t('dataQuality.currentScope') }}</small></article>
+      <article class="surface-card error"><span>{{ t('dataQuality.error') }}</span><b>{{ scan?.errorCount ?? 0 }}</b><small>{{ t('dataQuality.priority') }}</small></article>
+      <article class="surface-card warning"><span>{{ t('dataQuality.warning') }}</span><b>{{ scan?.warningCount ?? 0 }}</b><small>{{ t('dataQuality.businessImpact') }}</small></article>
+      <article class="surface-card"><span>{{ t('dataQuality.batches') }}</span><b>{{ total }}</b><small>{{ t('dataQuality.batchStatuses') }}</small></article>
     </section>
 
-    <section class="panel quality-panel" v-loading="scanning">
+    <section class="panel quality-panel surface-card" v-loading="scanning">
       <header><div><h2>{{ t('dataQuality.checks') }}</h2><p>{{ t('dataQuality.checksDescription') }}</p></div><span>{{ scan?.scope === 'College' ? t('dataQuality.collegeScope') : t('dataQuality.schoolScope') }}</span></header>
       <div class="check-grid">
-        <article v-for="item in scan?.checks ?? []" :key="item.code" :class="item.severity">
+        <article class="surface-card" v-for="item in scan?.checks ?? []" :key="item.code" :class="item.severity">
           <div><b>{{ item.name }}</b><el-tag :type="item.severity === 'error' ? 'danger' : item.severity === 'warning' ? 'warning' : 'info'">{{ severityLabel(item.severity) }}</el-tag></div>
           <strong>{{ item.count }}</strong>
           <p>{{ item.description }}</p>
@@ -109,7 +109,7 @@ onMounted(() => Promise.all([loadBatches(), runScan()]))
       </div>
     </section>
 
-    <section class="panel">
+    <section class="panel surface-card">
       <header><div><h2>{{ t('dataQuality.importBatches') }}</h2><p>{{ t('dataQuality.privacyNote') }}</p></div></header>
       <div class="toolbar">
         <el-select v-model="query.module" clearable :placeholder="t('dataQuality.allModules')">
@@ -136,5 +136,5 @@ onMounted(() => Promise.all([loadBatches(), runScan()]))
 </template>
 
 <style scoped>
-.panel>header{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}.panel h2{margin:4px 0 6px;color:var(--ink)}.panel p{margin:0;color:var(--muted)}.summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.summary-grid article{display:grid;gap:5px;padding:18px;border:1px solid var(--line);border-radius:var(--radius-card);background:var(--surface);box-shadow:var(--shadow-card)}.summary-grid span,.summary-grid small{color:var(--muted)}.summary-grid b{font-size:30px;color:var(--indigo)}.summary-grid .error b{color:#b42318}.summary-grid .warning b{color:#a15c00}.panel{display:grid;gap:16px;padding:20px;border:1px solid var(--line);border-radius:var(--radius-card);background:var(--surface);box-shadow:var(--shadow-card)}.panel>header>span{padding:6px 10px;border-radius:99px;background:var(--selection-surface);color:var(--indigo)}.check-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.check-grid article{padding:14px;border:1px solid var(--line);border-radius:var(--radius-card);background:var(--surface);box-shadow:var(--shadow-card)}.check-grid article.error{border-color:#f0c2be}.check-grid article.warning{border-color:#efd5a9}.check-grid article>div{display:flex;justify-content:space-between;gap:8px}.check-grid strong{display:block;margin:12px 0 5px;font-size:26px;color:var(--ink)}.check-grid p{font-size:13px;line-height:1.55}.toolbar{display:flex;gap:10px;flex-wrap:wrap}.toolbar .el-select{width:180px}.rollback-note{margin-top:-4px}.block{display:block;margin-top:3px;color:var(--muted)}.el-pagination{justify-content:flex-end}@media(max-width:1100px){.summary-grid,.check-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:650px){.panel>header{flex-direction:column}.summary-grid,.check-grid{grid-template-columns:1fr}.toolbar .el-select{width:100%}}
+.panel>header{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}.panel h2{margin:4px 0 6px;color:var(--ink)}.panel p{margin:0;color:var(--muted)}.summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.summary-grid article{display:grid;gap:5px;padding:18px}.summary-grid span,.summary-grid small{color:var(--muted)}.summary-grid b{font-size:30px;color:var(--indigo)}.summary-grid .error b{color:#b42318}.summary-grid .warning b{color:#a15c00}.panel{display:grid;gap:16px;padding:20px}.panel>header>span{padding:6px 10px;border-radius:99px;background:var(--selection-surface);color:var(--indigo)}.check-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.check-grid article{padding:14px}.check-grid article.error{border-color:#f0c2be}.check-grid article.warning{border-color:#efd5a9}.check-grid article>div{display:flex;justify-content:space-between;gap:8px}.check-grid strong{display:block;margin:12px 0 5px;font-size:26px;color:var(--ink)}.check-grid p{font-size:13px;line-height:1.55}.toolbar{display:flex;gap:10px;flex-wrap:wrap}.toolbar .el-select{width:180px}.rollback-note{margin-top:-4px}.block{display:block;margin-top:3px;color:var(--muted)}.el-pagination{justify-content:flex-end}@media(max-width:1100px){.summary-grid,.check-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:650px){.panel>header{flex-direction:column}.summary-grid,.check-grid{grid-template-columns:1fr}.toolbar .el-select{width:100%}}
 </style>
