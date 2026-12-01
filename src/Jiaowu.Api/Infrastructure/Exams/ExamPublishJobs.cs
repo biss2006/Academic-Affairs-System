@@ -126,6 +126,11 @@ public sealed class ExamPublishJobProcessor(
                 .LoadForTasksAsync(db, taskIds, ct))
             .GroupBy(x => x.TeachingTaskId)
             .ToDictionary(x => x.Key, x => x.Count());
+        var seatCounts = await db.ExamSeats.AsNoTracking()
+            .Where(seat => seat.ExamSession!.ExamPlanId == job.PlanId)
+            .GroupBy(seat => seat.ExamSessionId)
+            .Select(group => new { SessionId = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(item => item.SessionId, item => item.Count, ct);
 
         // Step 4: validate each session's assignment completeness
         var unassignedSessionIds = new List<Guid>();
@@ -134,11 +139,7 @@ public sealed class ExamPublishJobProcessor(
             var rosterCount = rosterCounts.GetValueOrDefault(session.TeachingTaskId);
             if (session.RoomLinkCount > 0)
             {
-                // Has room links — check seat assignment via separate query
-                var assignedSeatCount = await db.ExamSeats
-                    .CountAsync(seat =>
-                            seat.ExamSessionId == session.Id,
-                        ct);
+                var assignedSeatCount = seatCounts.GetValueOrDefault(session.Id);
                 if (assignedSeatCount != rosterCount)
                     unassignedSessionIds.Add(session.Id);
             }

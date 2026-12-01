@@ -23,10 +23,11 @@ public static class ExperimentGradeAggregationService
             .ToArray();
         var refreshedAt = DateTime.UtcNow;
         var totalWeight = sheets.Sum(x => x.ContributionWeight);
+        var scoresBySheet = sheets.Select(sheet => sheet.Scores.ToLookup(score => score.StudentId)).ToArray();
 
         foreach (var studentId in studentIds)
         {
-            var score = CalculateStudentScore(sheets, studentId);
+            var score = CalculateStudentScore(sheets, scoresBySheet, studentId);
             if (!existing.Remove(studentId, out var aggregate))
             {
                 aggregate = new Domain.Academic.ExperimentCourseGrade
@@ -100,16 +101,17 @@ public static class ExperimentGradeAggregationService
             .ToListAsync(cancellationToken);
 
     private static decimal? CalculateStudentScore(
-        IReadOnlyCollection<PublishedExperimentSheet> sheets,
+        IReadOnlyList<PublishedExperimentSheet> sheets,
+        IReadOnlyList<ILookup<Guid, PublishedExperimentScore>> scoresBySheet,
         Guid studentId)
     {
         decimal weightedTotal = 0;
         decimal totalWeight = 0;
         if (sheets.Count == 0) return null;
-        foreach (var sheet in sheets)
+        for (var index = 0; index < sheets.Count; index++)
         {
-            var score = sheet.Scores.FirstOrDefault(x =>
-                x.StudentId == studentId);
+            var sheet = sheets[index];
+            var score = scoresBySheet[index][studentId].FirstOrDefault();
             if (score?.TotalScore is not decimal totalScore) return null;
             weightedTotal += totalScore * sheet.ContributionWeight;
             totalWeight += sheet.ContributionWeight;
