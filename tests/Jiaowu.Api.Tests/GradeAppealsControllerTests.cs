@@ -79,6 +79,12 @@ public sealed class GradeAppealsControllerTests
         var page = Assert.IsType<PagedResult<GradeAppealListItem>>(ok.Value);
         Assert.Equal(2, page.Total);
         Assert.Equal(latest.Id, Assert.Single(page.Items).Id);
+        var targeted = await fixture.ManagerController().GetForReview(id: earlier.Id, cancellationToken: CancellationToken.None);
+        var targetedPage = Assert.IsType<PagedResult<GradeAppealListItem>>(Assert.IsType<OkObjectResult>(targeted.Result).Value);
+        Assert.Equal(earlier.Id, Assert.Single(targetedPage.Items).Id);
+        var outside = await fixture.OtherTeacherController().GetForReview(id: earlier.Id, cancellationToken: CancellationToken.None);
+        var outsidePage = Assert.IsType<PagedResult<GradeAppealListItem>>(Assert.IsType<OkObjectResult>(outside.Result).Value);
+        Assert.Empty(outsidePage.Items);
     }
 
     [Fact]

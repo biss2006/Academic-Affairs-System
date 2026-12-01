@@ -20,6 +20,19 @@ namespace Jiaowu.Api.Tests;
 public sealed class ApprovalsControllerTests
 {
     [Fact]
+    public async Task Pending_grade_batch_includes_its_sheet_for_navigation()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var sheet = new GradeSheet { TeachingTaskId = fixture.CurrentTask.Id };
+        var batch = new GradeSubmissionBatch { GradeSheetId = sheet.Id, SubmittedByUserId = Guid.NewGuid(), Status = GradeSheetStatus.Submitted, SubmittedAt = DateTime.UtcNow };
+        fixture.Db.AddRange(sheet, batch);
+        await fixture.Db.SaveChangesAsync();
+        var response = await new ApprovalsController(fixture.Db, new ManagerDataScope()).GetPending(1, 20, CancellationToken.None, type: "GradeSubmissionBatch");
+        var page = Assert.IsType<ApprovalPendingResult>(Assert.IsType<OkObjectResult>(response.Result).Value);
+        Assert.Equal(sheet.Id, Assert.Single(page.Items).SecondaryId);
+    }
+
+    [Fact]
     public async Task Pending_grade_appeals_do_not_escape_a_missing_college_scope()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();

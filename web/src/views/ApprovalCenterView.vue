@@ -827,6 +827,17 @@ function approvalRoute(type: string) {
   return routes[type];
 }
 
+function approvalQuery(item: any) {
+  if (item.type === 'StudentDiscipline' || item.type === 'DormitoryApplication') return { id: item.id };
+  if (item.type === 'ClassroomReservation') return { tab: 'review' };
+  if (item.type === 'AssessmentDeclaration') return { tab: 'reviews', id: item.id };
+  if (item.type === 'AssessmentAppeal') return { tab: 'appeals', id: item.id };
+  if (item.type === 'GradeSheet') return { sheetId: item.id };
+  if (item.type === 'GradeSubmissionBatch' && item.secondaryId) return { sheetId: item.secondaryId };
+  if (item.type === 'GradeAppeal') return { appealId: item.id };
+  return {};
+}
+
 function statusText(status: string) {
   return status === "Submitted"
     ? t("approvalBatch.pendingReview")
@@ -1264,8 +1275,7 @@ onMounted(async () => {
             @click="
               $router.push({
                 path: approvalRoute(item.type),
-                query:
-                  ['StudentDiscipline', 'DormitoryApplication'].includes(item.type) ? { id: item.id } : item.type === 'ClassroomReservation' ? { tab: 'review' } : item.type === 'AssessmentDeclaration' ? { tab: 'reviews', id: item.id } : item.type === 'AssessmentAppeal' ? { tab: 'appeals', id: item.id } : {},
+                query: approvalQuery(item),
               })
             "
             >{{ t("approvalBatch.view") }}</el-button
@@ -1307,8 +1317,7 @@ onMounted(async () => {
             @click="
               $router.push({
                 path: approvalRoute(item.type),
-                query:
-                  ['StudentDiscipline', 'DormitoryApplication'].includes(item.type) ? { id: item.id } : item.type === 'ClassroomReservation' ? { tab: 'review' } : item.type === 'AssessmentDeclaration' ? { tab: 'reviews', id: item.id } : item.type === 'AssessmentAppeal' ? { tab: 'appeals', id: item.id } : {},
+                query: approvalQuery(item),
               })
             "
           >

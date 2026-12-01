@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import http, { apiErrorMessage } from '../api/http'
 import { downloadApiFile } from '../api/excel'
 
 const props = defineProps<{ student: boolean; records?: any[] }>()
+const route = useRoute()
+const router = useRouter()
+const targetId = computed(() => typeof route.query.appealId === 'string' ? route.query.appealId : undefined)
 const loading = ref(false)
 const items = ref<any[]>([])
 const total = ref(0)
@@ -32,7 +36,7 @@ async function load() {
       total.value = items.value.length
     } else {
       const { data } = await http.get('/grade-appeals/review', {
-        params: { status: status.value || undefined, page: page.value, pageSize: 20 },
+        params: { status: status.value || undefined, page: page.value, pageSize: 20, id: targetId.value },
       })
       items.value = data.items ?? []
       total.value = data.total ?? 0
@@ -106,6 +110,10 @@ onMounted(load)
 
 <template>
   <section class="appeal-panel" v-loading="loading">
+    <el-alert v-if="!student && targetId" :closable="false" type="info" show-icon>
+      {{ locale.startsWith('zh') ? '正在查看审批中心指定的成绩异议。' : 'Showing the grade appeal selected in the approval center.' }}
+      <el-button link type="primary" @click="router.replace({ query: {} }).then(() => { page = 1; load() })">{{ locale.startsWith('zh') ? '查看全部' : 'Show all' }}</el-button>
+    </el-alert>
     <header>
       <div><b>{{ t(student ? 'gradeAppeal.myTitle' : 'gradeAppeal.reviewTitle') }}</b><small>{{ t(student ? 'gradeAppeal.myDescription' : 'gradeAppeal.reviewDescription') }}</small></div>
       <div v-if="!student" class="appeal-filters"><el-select v-model="status" clearable :placeholder="t('gradeAppeal.allStatuses')" @change="page=1;load()"><el-option v-for="key in statusValues" :key="key" :value="key" :label="statusLabel(key)" /></el-select><el-button @click="load">{{ t('gradeAppeal.refresh') }}</el-button></div>

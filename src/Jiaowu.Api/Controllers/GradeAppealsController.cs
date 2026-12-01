@@ -73,11 +73,13 @@ public sealed class GradeAppealsController(
         string? keyword = null,
         int page = 1,
         int pageSize = 20,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Guid? id = null)
     {
         if (page < 1 || pageSize is < 1 or > 100)
             return ValidationProblem("page 必须大于 0，pageSize 必须在 1 到 100 之间。");
         var query = ScopedReviewQuery().AsNoTracking();
+        if (id.HasValue) query = query.Where(x => x.Id == id.Value);
         if (status.HasValue) query = query.Where(x => x.Status == status);
         keyword = string.IsNullOrWhiteSpace(keyword) ? null : keyword.Trim();
         if (keyword is not null)
