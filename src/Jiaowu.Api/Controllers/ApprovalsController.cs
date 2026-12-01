@@ -21,7 +21,7 @@ namespace Jiaowu.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/approvals")]
-public sealed class ApprovalsController(
+public sealed partial class ApprovalsController(
     AppDbContext db,
     ICurrentUserDataScope scope,
     StudentAcademicStatisticsService? studentAcademicStatistics = null,
@@ -805,9 +805,9 @@ public sealed class ApprovalsController(
             .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "DeferredExam", Title = x.Student!.Name + " — " + x.TeachingTask!.Course!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
         await Add(Scoped<CourseSubstitution>(x => x.ReviewedByUserId == userId && x.ReviewedAt != null)
             .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "CourseSubstitution", Title = x.Student!.Name + " — " + x.SubstituteCourse!.Name + " → " + x.OriginalCourse!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
-        await Add(Scoped<GradeModification>(x => x.CollegeReviewedByUserId == userId && x.CollegeReviewedAt != null)
+        await Add(Scoped<GradeModification>(x => x.CollegeReviewedByUserId == userId && x.CollegeReviewedAt != null && !db.ApprovalReviewEvents.Any(e => e.Type == "GradeModification" && e.ApprovalId == x.Id && e.ReviewerUserId == userId && e.ReviewedAt == x.CollegeReviewedAt))
             .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "GradeModification", Title = x.GradeRecord!.Student!.Name + " — " + x.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name, Time = x.CollegeReviewedAt!.Value, Comment = null }));
-        await Add(Scoped<GradeModification>(x => x.FinalReviewedByUserId == userId && x.FinalReviewedAt != null)
+        await Add(Scoped<GradeModification>(x => x.FinalReviewedByUserId == userId && x.FinalReviewedAt != null && !db.ApprovalReviewEvents.Any(e => e.Type == "GradeModification" && e.ApprovalId == x.Id && e.ReviewerUserId == userId && e.ReviewedAt == x.FinalReviewedAt))
             .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "GradeModification", Title = x.GradeRecord!.Student!.Name + " — " + x.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name, Time = x.FinalReviewedAt!.Value, Comment = null }));
         await Add(Scoped<CourseAdjustment>(x => x.ReviewedByUserId == userId && x.ReviewedAt != null)
             .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "CourseAdjustment", Title = x.TeachingTask!.Course!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
@@ -820,6 +820,9 @@ public sealed class ApprovalsController(
         await Add(db.AttendanceRecords.AsNoTracking().Where(x => x.AppealReviewedByUserId == userId && x.AppealReviewedAt != null && !db.ApprovalReviewEvents.Any(e => e.Type == "AttendanceAppeal" && e.ApprovalId == x.StudentId && e.SecondaryId == x.AttendanceSheetId && e.ReviewerUserId == userId && e.ReviewedAt == x.AppealReviewedAt))
             .Select(x => new ApprovalReviewedItem { Id = x.StudentId, Type = "AttendanceAppeal", Title = x.Student!.Name + " — " + x.AttendanceSheet!.TeachingTask!.Course!.Name, Time = x.AppealReviewedAt!.Value, Comment = x.AppealReviewComment }));
         var events = db.ApprovalReviewEvents.AsNoTracking().Where(x => x.ReviewerUserId == userId);
+        await Add(from e in events.Where(x => x.Type == "GradeModification")
+                  join g in Scoped<GradeModification>(x => true) on e.ApprovalId equals g.Id
+                  select new ApprovalReviewedItem { Id = g.Id, Type = e.Type, Title = g.GradeRecord!.Student!.Name + " — " + g.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name, Time = e.ReviewedAt, Comment = e.Comment, Approved = e.Approved });
         await Add(from e in events.Where(x => x.Type == "GradeSheet")
                   join s in Scoped<GradeSheet>(x => true) on e.ApprovalId equals s.Id
                   select new ApprovalReviewedItem { Id = s.Id, Type = e.Type, Title = s.TeachingTask!.Course!.Name, Time = e.ReviewedAt, Comment = e.Comment, Approved = e.Approved });
@@ -832,23 +835,38 @@ public sealed class ApprovalsController(
         await Add(from e in events.Where(x => x.Type == "AttendanceAppeal")
                   join a in db.AttendanceRecords.AsNoTracking() on new { StudentId = e.ApprovalId, SheetId = e.SecondaryId } equals new { a.StudentId, SheetId = (Guid?)a.AttendanceSheetId }
                   select new ApprovalReviewedItem { Id = a.StudentId, Type = e.Type, Title = a.Student!.Name + " — " + a.AttendanceSheet!.TeachingTask!.Course!.Name, Time = e.ReviewedAt, Comment = e.Comment, Approved = e.Approved });
-        await Add(db.TeacherCourseApplications.AsNoTracking().Where(x => x.ReviewedByUserId == userId && x.ReviewedAt != null && (scope.Current.Scope == DataScope.All || x.Teacher!.CollegeId == scope.Current.RestrictedCollegeId))
+        await Add(from e in events.Where(x => x.Type == "TeacherCourseApplication")
+                  join a in db.TeacherCourseApplications.AsNoTracking().Where(x => scope.Current.Scope == DataScope.All || x.Teacher!.CollegeId == scope.Current.RestrictedCollegeId) on e.ApprovalId equals a.Id
+                  select new ApprovalReviewedItem { Id = a.Id, Type = e.Type, Title = a.Teacher!.Name + " — " + a.Course!.Name, Time = e.ReviewedAt, Comment = e.Comment, Approved = e.Approved });
+        await Add(from e in events.Where(x => x.Type == "AssessmentDeclaration")
+                  join a in db.ComprehensiveAssessmentDeclarations.AsNoTracking() on e.ApprovalId equals a.Id
+                  select new ApprovalReviewedItem { Id = a.Id, Type = e.Type, Title = a.Student!.Name + " — " + a.Title, Time = e.ReviewedAt, Comment = e.Comment, Approved = e.Approved });
+        await Add(from e in events.Where(x => x.Type == "DormitoryApplication")
+                  join a in db.DormitoryApplications.AsNoTracking() on e.ApprovalId equals a.Id
+                  select new ApprovalReviewedItem { Id = a.Id, Type = e.Type, Title = a.Student!.Name, Time = e.ReviewedAt, Comment = e.Comment, Approved = e.Approved });
+        await Add(from e in events.Where(x => x.Type == "AssessmentAppeal")
+                  join a in db.ComprehensiveAssessmentAppeals.AsNoTracking() on e.ApprovalId equals a.Id
+                  select new ApprovalReviewedItem { Id = a.Id, Type = e.Type, Title = a.Student!.Name, Time = e.ReviewedAt, Comment = e.Comment, Approved = e.Approved });
+        await Add(from e in events.Where(x => x.Type == "CampusRegistration")
+                  join a in Scoped<CampusRegistrationApplication>(x => true) on e.ApprovalId equals a.Id
+                  select new ApprovalReviewedItem { Id = a.Id, Type = e.Type, Title = a.Student!.Name + " — " + a.Project!.Name, Time = e.ReviewedAt, Comment = e.Comment, Approved = e.Approved });
+        await Add(db.TeacherCourseApplications.AsNoTracking().Where(x => x.ReviewedByUserId == userId && x.ReviewedAt != null && (scope.Current.Scope == DataScope.All || x.Teacher!.CollegeId == scope.Current.RestrictedCollegeId) && !db.ApprovalReviewEvents.Any(e => e.Type == "TeacherCourseApplication" && e.ApprovalId == x.Id && e.ReviewerUserId == userId && e.ReviewedAt == x.ReviewedAt))
             .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "TeacherCourseApplication", Title = x.Teacher!.Name + " — " + x.Course!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
         await Add(db.ClassroomReservations.AsNoTracking().Where(x => x.ReviewedByUserId == userId && x.ReviewedAt != null && (scope.Current.Scope == DataScope.All || x.ApplicantCollegeId == scope.Current.RestrictedCollegeId))
             .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "ClassroomReservation", Title = x.ApplicantName + " — " + x.Classroom!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
-        await Add(Scoped<CampusRegistrationApplication>(x => x.ReviewedByUserId == userId && x.ReviewedAt != null)
+        await Add(Scoped<CampusRegistrationApplication>(x => x.ReviewedByUserId == userId && x.ReviewedAt != null && !db.ApprovalReviewEvents.Any(e => e.Type == "CampusRegistration" && e.ApprovalId == x.Id && e.ReviewerUserId == userId && e.ReviewedAt == x.ReviewedAt))
             .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "CampusRegistration", Title = x.Student!.Name + " — " + x.Project!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
         await Add(db.StudentLeaves.AsNoTracking().Where(x => x.ReviewedByUserId == userId && x.ReviewedAt != null)
             .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "StudentLeave", Title = x.Student!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
-        await Add(db.DormitoryApplications.AsNoTracking().Where(x => x.CounselorReviewedByUserId == userId && x.CounselorReviewedAt != null)
+        await Add(db.DormitoryApplications.AsNoTracking().Where(x => x.CounselorReviewedByUserId == userId && x.CounselorReviewedAt != null && !db.ApprovalReviewEvents.Any(e => e.Type == "DormitoryApplication" && e.ApprovalId == x.Id && e.ReviewerUserId == userId && e.ReviewedAt == x.CounselorReviewedAt))
             .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "DormitoryApplication", Title = x.Student!.Name, Time = x.CounselorReviewedAt!.Value, Comment = x.CounselorComment }));
-        await Add(db.DormitoryApplications.AsNoTracking().Where(x => x.FinalReviewedByUserId == userId && x.FinalReviewedAt != null)
+        await Add(db.DormitoryApplications.AsNoTracking().Where(x => x.FinalReviewedByUserId == userId && x.FinalReviewedAt != null && !db.ApprovalReviewEvents.Any(e => e.Type == "DormitoryApplication" && e.ApprovalId == x.Id && e.ReviewerUserId == userId && e.ReviewedAt == x.FinalReviewedAt))
             .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "DormitoryApplication", Title = x.Student!.Name, Time = x.FinalReviewedAt!.Value, Comment = x.FinalComment }));
-        await Add(db.ComprehensiveAssessmentDeclarations.AsNoTracking().Where(x => x.CounselorReviewedByUserId == userId && x.CounselorReviewedAt != null)
+        await Add(db.ComprehensiveAssessmentDeclarations.AsNoTracking().Where(x => x.CounselorReviewedByUserId == userId && x.CounselorReviewedAt != null && !db.ApprovalReviewEvents.Any(e => e.Type == "AssessmentDeclaration" && e.ApprovalId == x.Id && e.ReviewerUserId == userId && e.ReviewedAt == x.CounselorReviewedAt))
             .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "AssessmentDeclaration", Title = x.Student!.Name + " — " + x.Title, Time = x.CounselorReviewedAt!.Value, Comment = x.CounselorComment }));
-        await Add(db.ComprehensiveAssessmentDeclarations.AsNoTracking().Where(x => x.CollegeReviewedByUserId == userId && x.CollegeReviewedAt != null)
+        await Add(db.ComprehensiveAssessmentDeclarations.AsNoTracking().Where(x => x.CollegeReviewedByUserId == userId && x.CollegeReviewedAt != null && !db.ApprovalReviewEvents.Any(e => e.Type == "AssessmentDeclaration" && e.ApprovalId == x.Id && e.ReviewerUserId == userId && e.ReviewedAt == x.CollegeReviewedAt))
             .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "AssessmentDeclaration", Title = x.Student!.Name + " — " + x.Title, Time = x.CollegeReviewedAt!.Value, Comment = x.CollegeComment }));
-        await Add(db.ComprehensiveAssessmentAppeals.AsNoTracking().Where(x => x.ReviewedByUserId == userId && x.ReviewedAt != null)
+        await Add(db.ComprehensiveAssessmentAppeals.AsNoTracking().Where(x => x.ReviewedByUserId == userId && x.ReviewedAt != null && !db.ApprovalReviewEvents.Any(e => e.Type == "AssessmentAppeal" && e.ApprovalId == x.Id && e.ReviewerUserId == userId && e.ReviewedAt == x.ReviewedAt))
             .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "AssessmentAppeal", Title = x.Student!.Name, Time = x.ReviewedAt!.Value, Comment = x.ReviewComment }));
         await Add(db.GradeAppeals.AsNoTracking().Where(x => x.ReviewedByUserId == userId && x.ReviewedAt != null)
             .Select(x => new ApprovalReviewedItem { Id = x.Id, Type = "GradeAppeal", Title = x.Student!.Name + " — " + x.GradeRecord!.GradeSheet!.TeachingTask!.Course!.Name, Time = x.ReviewedAt!.Value, Comment = x.TeacherResponse }));
@@ -1317,6 +1335,7 @@ public sealed class ApprovalsController(
         if (!CanReviewSnapshot(ex.ReviewerRoleSnapshot)) return Forbid();
         if (ex.Status != ApprovalStatus.Submitted) return ConflictProblem("申请已处理，不能重复审核。");
         ex.Status = ApprovalStatus.Approved; ex.ReviewedAt = DateTime.UtcNow; ex.ReviewedByUserId = scope.Current.UserId; ex.ReviewComment = body?.Comment?.Trim();
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "CourseExemption", ApprovalId = ex.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = ex.ReviewedAt.Value, Approved = true, Comment = ex.ReviewComment });
         var eligibility = await db.ExamEligibilityDecisions.FirstOrDefaultAsync(x => x.TeachingTaskId == ex.TeachingTaskId && x.StudentId == ex.StudentId && x.Cancelled, ct);
         if (eligibility is not null) { eligibility.PreviousExamStatus = GradeExamStatus.Exempt; eligibility.PreviousGradeResult = null; }
         // Auto-apply: mark grade record as exempt
@@ -1340,6 +1359,7 @@ public sealed class ApprovalsController(
         if (!CanReviewSnapshot(ex.ReviewerRoleSnapshot)) return Forbid();
         if (ex.Status != ApprovalStatus.Submitted) return ConflictProblem("申请已处理，不能重复审核。");
         ex.Status = ApprovalStatus.Rejected; ex.ReviewedAt = DateTime.UtcNow; ex.ReviewComment = body.Comment?.Trim(); ex.ReviewedByUserId = scope.Current.UserId;
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "CourseExemption", ApprovalId = ex.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = ex.ReviewedAt.Value, Approved = false, Comment = ex.ReviewComment });
         await db.SaveChangesAsync(ct);
         await NotifyStudent(ex.StudentId, "免修申请已驳回", ex.ReviewComment ?? "审核未通过。", ct);
         return NoContent();
@@ -1408,6 +1428,7 @@ public sealed class ApprovalsController(
         if (!CanReviewSnapshot(d.ReviewerRoleSnapshot)) return Forbid();
         if (d.Status != ApprovalStatus.Submitted) return ConflictProblem("申请已处理，不能重复审核。");
         d.Status = ApprovalStatus.Approved; d.ReviewedAt = DateTime.UtcNow; d.ReviewedByUserId = scope.Current.UserId; d.ReviewComment = body?.Comment?.Trim();
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "DeferredExam", ApprovalId = d.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = d.ReviewedAt.Value, Approved = true, Comment = d.ReviewComment });
         var eligibility = await db.ExamEligibilityDecisions.FirstOrDefaultAsync(x => x.TeachingTaskId == d.TeachingTaskId && x.StudentId == d.StudentId && x.Cancelled, ct);
         if (eligibility is not null) eligibility.PreviousExamStatus = GradeExamStatus.Deferred;
         // Auto-apply: set grade record to deferred
@@ -1431,6 +1452,7 @@ public sealed class ApprovalsController(
         if (!CanReviewSnapshot(d.ReviewerRoleSnapshot)) return Forbid();
         if (d.Status != ApprovalStatus.Submitted) return ConflictProblem("申请已处理，不能重复审核。");
         d.Status = ApprovalStatus.Rejected; d.ReviewedAt = DateTime.UtcNow; d.ReviewComment = body.Comment?.Trim(); d.ReviewedByUserId = scope.Current.UserId;
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "DeferredExam", ApprovalId = d.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = d.ReviewedAt.Value, Approved = false, Comment = d.ReviewComment });
         await db.SaveChangesAsync(ct);
         await NotifyStudent(d.StudentId, "缓考申请已驳回", d.ReviewComment ?? "审核未通过。", ct);
         return NoContent();
@@ -1492,6 +1514,7 @@ public sealed class ApprovalsController(
         if (gm is null) return NotFound();
         if (gm.Status != GradeModificationStatus.TeacherSubmitted) return ConflictProblem("状态不正确。");
         gm.Status = GradeModificationStatus.CollegeApproved; gm.CollegeReviewedAt = DateTime.UtcNow; gm.CollegeReviewedByUserId = scope.Current.UserId;
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "GradeModification", ApprovalId = gm.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = gm.CollegeReviewedAt.Value, Approved = true, Stage = "college" });
         await db.SaveChangesAsync(ct);
         await NotificationService.SendToRoleAsync(
             db,
@@ -1519,6 +1542,7 @@ public sealed class ApprovalsController(
         if (gm is null) return NotFound();
         if (gm.Status != GradeModificationStatus.CollegeApproved) return ConflictProblem("需先通过学院审核。");
         gm.Status = GradeModificationStatus.Approved; gm.FinalReviewedAt = DateTime.UtcNow; gm.FinalReviewedByUserId = scope.Current.UserId;
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "GradeModification", ApprovalId = gm.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = gm.FinalReviewedAt.Value, Approved = true, Stage = "final" });
         // Auto-apply: update grade record
         var evaluationMethod = gm.GradeRecord!.GradeSheet!.EvaluationMethod;
         if (evaluationMethod == GradeEvaluationMethod.Percentage)
@@ -1577,6 +1601,7 @@ public sealed class ApprovalsController(
         gm.Status = GradeModificationStatus.Rejected; gm.ReviewComment = body.Comment?.Trim();
         if (previousStatus == GradeModificationStatus.TeacherSubmitted) { gm.CollegeReviewedAt = DateTime.UtcNow; gm.CollegeReviewedByUserId = scope.Current.UserId; }
         else { gm.FinalReviewedAt = DateTime.UtcNow; gm.FinalReviewedByUserId = scope.Current.UserId; }
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "GradeModification", ApprovalId = gm.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = (previousStatus == GradeModificationStatus.TeacherSubmitted ? gm.CollegeReviewedAt : gm.FinalReviewedAt)!.Value, Approved = false, Comment = gm.ReviewComment, Stage = previousStatus == GradeModificationStatus.TeacherSubmitted ? "college" : "final" });
         var linkedAppeal = await db.GradeAppeals.FirstOrDefaultAsync(
             x => x.GradeModificationId == gm.Id, ct);
         if (linkedAppeal is not null) linkedAppeal.Status = GradeAppealStatus.ModificationRejected;
@@ -1785,6 +1810,7 @@ public sealed class ApprovalsController(
         if (!CanReviewSnapshot(cs.ReviewerRoleSnapshot)) return Forbid();
         if (cs.Status != ApprovalStatus.Submitted) return ConflictProblem("申请已处理，不能重复审核。");
         cs.Status = ApprovalStatus.Approved; cs.ReviewedAt = DateTime.UtcNow; cs.ReviewedByUserId = scope.Current.UserId; cs.ReviewComment = body?.Comment?.Trim();
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "CourseSubstitution", ApprovalId = cs.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = cs.ReviewedAt.Value, Approved = true, Comment = cs.ReviewComment });
         // Do not fabricate or edit a grade record.  Formal curriculum and
         // graduation calculations resolve this approved rule from source data.
         await db.SaveChangesAsync(ct);
@@ -1801,6 +1827,7 @@ public sealed class ApprovalsController(
         if (!CanReviewSnapshot(cs.ReviewerRoleSnapshot)) return Forbid();
         if (cs.Status != ApprovalStatus.Submitted) return ConflictProblem("申请已处理，不能重复审核。");
         cs.Status = ApprovalStatus.Rejected; cs.ReviewedAt = DateTime.UtcNow; cs.ReviewComment = body.Comment?.Trim(); cs.ReviewedByUserId = scope.Current.UserId;
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "CourseSubstitution", ApprovalId = cs.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = cs.ReviewedAt.Value, Approved = false, Comment = cs.ReviewComment });
         await db.SaveChangesAsync(ct);
         await NotifyStudent(cs.StudentId, "课程替代申请已驳回", cs.ReviewComment ?? "审核未通过。", ct);
         return NoContent();

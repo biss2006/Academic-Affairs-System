@@ -12,5 +12,6 @@ public sealed class ApprovalReviewEvent : EntityBase
     public Guid ReviewerUserId { get; set; }
     public DateTime ReviewedAt { get; set; }
     public bool Approved { get; set; }
+    [MaxLength(40)] public string? Stage { get; set; }
     public string? Comment { get; set; }
 }

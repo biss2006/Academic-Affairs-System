@@ -485,6 +485,7 @@ public sealed class CourseAdjustmentsController(
         adj.ReviewedByUserId = currentUserDataScope.Current.UserId;
 
         // Apply schedule changes
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "CourseAdjustment", ApprovalId = adj.Id, ReviewerUserId = currentUserDataScope.Current.UserId, ReviewedAt = adj.ReviewedAt.Value, Approved = true });
         await ApplyScheduleChangesAsync(adj, cancellationToken);
 
         await db.SaveChangesAsync(cancellationToken);
@@ -594,6 +595,7 @@ public sealed class CourseAdjustmentsController(
         adj.ReviewComment = request.Comment?.Trim();
         adj.ReviewedAt = DateTime.UtcNow;
         adj.ReviewedByUserId = currentUserDataScope.Current.UserId;
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "CourseAdjustment", ApprovalId = adj.Id, ReviewerUserId = currentUserDataScope.Current.UserId, ReviewedAt = adj.ReviewedAt.Value, Approved = false, Comment = adj.ReviewComment });
         await db.SaveChangesAsync(cancellationToken);
 
         var msg = adj.ReviewComment is not null

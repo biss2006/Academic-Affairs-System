@@ -85,11 +85,19 @@ public sealed class StudentLeavesController(AppDbContext db, ICurrentUserDataSco
         var now = DateTime.UtcNow;
         var status = request.Approved ? StudentLeaveStatus.Approved : StudentLeaveStatus.Rejected;
         var comment = request.Comment?.Trim();
-        var updated = await Scoped().Where(x => x.Id == id && x.Status == StudentLeaveStatus.Submitted)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, status).SetProperty(x => x.ReviewComment, comment)
-                .SetProperty(x => x.ReviewedAt, now).SetProperty(x => x.ReviewedByUserId, scope.Current.UserId)
-                .SetProperty(x => x.UpdatedAt, now), ct);
-        return updated == 1 ? NoContent() : Conflict(new { message = "申请不存在、无权审核或已处理。" });
+        return await db.ExecuteInRetriableTransactionAsync<IActionResult>(async transaction =>
+        {
+            db.ChangeTracker.Clear();
+            var updated = await Scoped().Where(x => x.Id == id && x.Status == StudentLeaveStatus.Submitted)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, status).SetProperty(x => x.ReviewComment, comment)
+                    .SetProperty(x => x.ReviewedAt, now).SetProperty(x => x.ReviewedByUserId, scope.Current.UserId)
+                    .SetProperty(x => x.UpdatedAt, now), ct);
+            if (updated != 1) return Conflict(new { message = "申请不存在、无权审核或已处理。" });
+            db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "StudentLeave", ApprovalId = id, ReviewerUserId = scope.Current.UserId, ReviewedAt = now, Approved = request.Approved, Comment = comment });
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return NoContent();
+        }, ct);
     }
 
     [HttpPost("{id:guid}/withdraw")]

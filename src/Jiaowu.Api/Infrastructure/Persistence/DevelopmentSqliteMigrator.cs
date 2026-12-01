@@ -188,6 +188,18 @@ public sealed class DevelopmentSqliteMigrator(
             """,
             cancellationToken);
 
+        await ApplyMigrationAsync("20261201_approval_review_events", new[] {
+            "CREATE TABLE IF NOT EXISTS \"ApprovalReviewEvents\" (\"Id\" TEXT NOT NULL PRIMARY KEY, \"Type\" TEXT NOT NULL, \"ApprovalId\" TEXT NOT NULL, \"SecondaryId\" TEXT NULL, \"ReviewerUserId\" TEXT NOT NULL, \"ReviewedAt\" TEXT NOT NULL, \"Approved\" INTEGER NOT NULL, \"Comment\" TEXT NULL, \"CreatedAt\" TEXT NOT NULL, \"UpdatedAt\" TEXT NOT NULL);",
+            "CREATE INDEX IF NOT EXISTS \"IX_ApprovalReviewEvents_ReviewerUserId_ReviewedAt\" ON \"ApprovalReviewEvents\" (\"ReviewerUserId\", \"ReviewedAt\");",
+            "CREATE INDEX IF NOT EXISTS \"IX_ApprovalReviewEvents_Type_ApprovalId_SecondaryId\" ON \"ApprovalReviewEvents\" (\"Type\", \"ApprovalId\", \"SecondaryId\");"
+        }, cancellationToken);
+        var reviewStageExists = await db.Database.SqlQueryRaw<int>(
+            """SELECT COUNT(*) AS "Value" FROM pragma_table_info('ApprovalReviewEvents') WHERE name = 'Stage'""")
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync("20261201_approval_review_stage", reviewStageExists ? Array.Empty<string>() : new[] {
+            "ALTER TABLE \"ApprovalReviewEvents\" ADD COLUMN \"Stage\" TEXT NULL;"
+        }, cancellationToken);
+
         await ApplyMigrationAsync("20261201_approval_application_windows", new[] {
             "CREATE TABLE IF NOT EXISTS \"ApprovalApplicationWindows\" (\"Id\" TEXT NOT NULL PRIMARY KEY, \"ApprovalType\" TEXT NOT NULL, \"StartsAtUtc\" TEXT NULL, \"EndsAtUtc\" TEXT NULL, \"CreatedAt\" TEXT NOT NULL, \"UpdatedAt\" TEXT NOT NULL);",
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ApprovalApplicationWindows_ApprovalType\" ON \"ApprovalApplicationWindows\" (\"ApprovalType\");"

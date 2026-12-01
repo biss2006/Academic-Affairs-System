@@ -20,6 +20,79 @@ namespace Jiaowu.Api.Tests;
 public sealed class ApprovalsControllerTests
 {
     [Fact]
+    public async Task Development_migration_adds_stage_to_an_existing_review_event_table()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        await fixture.Db.Database.ExecuteSqlRawAsync("ALTER TABLE \"ApprovalReviewEvents\" DROP COLUMN \"Stage\"");
+        var migrator = new DevelopmentSqliteMigrator(fixture.Db, NullLogger<DevelopmentSqliteMigrator>.Instance);
+        await migrator.MigrateAsync();
+        fixture.Db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "GradeModification", ApprovalId = Guid.NewGuid(), ReviewerUserId = Guid.NewGuid(), ReviewedAt = DateTime.UtcNow, Approved = true, Stage = "college" });
+        await fixture.Db.SaveChangesAsync();
+        Assert.Equal("college", (await fixture.Db.ApprovalReviewEvents.AsNoTracking().SingleAsync()).Stage);
+    }
+    [Fact]
+    public async Task Leave_review_saves_decision_event_and_rejects_duplicate_review()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var leave = new StudentLeave { StudentId = fixture.Student.Id, Reason = "事假", StartAt = DateTime.UtcNow, EndAt = DateTime.UtcNow.AddDays(1) };
+        fixture.Db.StudentLeaves.Add(leave);
+        await fixture.Db.SaveChangesAsync();
+        var scope = new ManagerDataScope();
+        var controller = new StudentLeavesController(fixture.Db, scope);
+        Assert.IsType<NoContentResult>(await controller.Review(leave.Id, new ReviewStudentLeaveRequest(false, "材料不全"), CancellationToken.None));
+        Assert.IsType<ConflictObjectResult>(await controller.Review(leave.Id, new ReviewStudentLeaveRequest(true, null), CancellationToken.None));
+        var decision = await fixture.Db.ApprovalReviewEvents.AsNoTracking().SingleAsync(x => x.Type == "StudentLeave" && x.ApprovalId == leave.Id);
+        Assert.False(decision.Approved);
+        Assert.Equal("材料不全", decision.Comment);
+        Assert.Equal(scope.Current.UserId, decision.ReviewerUserId);
+    }
+    [Fact]
+    public async Task Audit_supports_all_types_and_enforces_college_scope_for_list_and_detail()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var request = new CourseExemption { StudentId = fixture.Student.Id, TeachingTaskId = fixture.CurrentTask.Id, Reason = "申请", Status = ApprovalStatus.Approved, ReviewedAt = DateTime.UtcNow };
+        fixture.Db.CourseExemptions.Add(request);
+        var actor = new ApplicationUser { Id = Guid.NewGuid(), UserName = "audit-reviewer", DisplayName = "审核人" };
+        fixture.Db.Users.Add(actor);
+        fixture.Db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "CourseExemption", ApprovalId = request.Id, ReviewerUserId = actor.Id, ReviewedAt = DateTime.UtcNow, Approved = true, Comment = "同意", Stage = "college" });
+        await fixture.Db.SaveChangesAsync();
+        var own = new ApprovalsController(fixture.Db, new CollegeDataScope(fixture.CurrentCourse.CollegeId));
+        var other = new ApprovalsController(fixture.Db, new CollegeDataScope(Guid.NewGuid()));
+        var list = await own.Audit("CourseExemption", ct: CancellationToken.None);
+        var page = Assert.IsType<ApprovalAuditPage>(Assert.IsType<OkObjectResult>(list.Result).Value);
+        Assert.Equal("Approved", Assert.Single(page.Items).Status);
+        var detail = await own.AuditDetail("CourseExemption", request.Id, null, CancellationToken.None);
+        var eventRow = Assert.Single(Assert.IsType<ApprovalAuditDetail>(Assert.IsType<OkObjectResult>(detail.Result).Value).Events);
+        Assert.Equal("审核人", eventRow.ActorName);
+        Assert.Equal("college", eventRow.Stage);
+        Assert.IsType<NotFoundResult>((await other.AuditDetail("CourseExemption", request.Id, null, CancellationToken.None)).Result);
+        Assert.Empty(Assert.IsType<ApprovalAuditPage>(Assert.IsType<OkObjectResult>((await other.Audit("CourseExemption", ct: CancellationToken.None)).Result).Value).Items);
+        Assert.IsType<ForbidResult>((await new ApprovalsController(fixture.Db, new MissingCollegeDataScope()).Audit("CourseExemption", ct: CancellationToken.None)).Result);
+
+        var dorm = new DormitoryApplication { StudentId = fixture.Student.Id, Reason = "申请退宿", Type = DormitoryApplicationType.Checkout };
+        fixture.Db.DormitoryApplications.Add(dorm);
+        await fixture.Db.SaveChangesAsync();
+        var specialist = new ApprovalsController(fixture.Db, new SpecialistDataScope(Guid.NewGuid(), null, [SystemRoles.DormitoryAdmin]));
+        var dormPage = Assert.IsType<ApprovalAuditPage>(Assert.IsType<OkObjectResult>((await specialist.Audit("DormitoryApplication", ct: CancellationToken.None)).Result).Value);
+        Assert.Equal(dorm.Id, Assert.Single(dormPage.Items).Id);
+        Assert.IsType<OkObjectResult>((await specialist.AuditDetail("DormitoryApplication", dorm.Id, null, CancellationToken.None)).Result);
+        Assert.IsType<ForbidResult>((await specialist.Audit("CourseExemption", ct: CancellationToken.None)).Result);
+        Assert.IsType<ForbidResult>((await specialist.AuditDetail("CourseExemption", request.Id, null, CancellationToken.None)).Result);
+        var studentAffairs = new ApprovalsController(fixture.Db, new SpecialistDataScope(Guid.NewGuid(), null, [SystemRoles.StudentAffairsAdmin]));
+        Assert.IsType<OkObjectResult>((await studentAffairs.Audit("AssessmentAppeal", ct: CancellationToken.None)).Result);
+        Assert.IsType<ForbidResult>((await studentAffairs.Audit("DormitoryApplication", ct: CancellationToken.None)).Result);
+
+        var change = new StudentStatusChange { StudentId = fixture.Student.Id, Reason = "异动", State = StudentStatusChangeState.CounselorApproved };
+        fixture.Db.StudentStatusChanges.Add(change);
+        fixture.Db.StudentStatusChangeEvents.Add(new StudentStatusChangeEvent { StudentStatusChangeId = change.Id, ActorUserId = actor.Id, OccurredAt = DateTime.UtcNow, FromState = StudentStatusChangeState.Submitted, ToState = StudentStatusChangeState.CounselorApproved });
+        await fixture.Db.SaveChangesAsync();
+        var statusDetail = await own.AuditDetail("StudentStatusChange", change.Id, null, CancellationToken.None);
+        Assert.Equal("CounselorApproved", Assert.Single(Assert.IsType<ApprovalAuditDetail>(Assert.IsType<OkObjectResult>(statusDetail.Result).Value).Events).Action);
+
+        foreach (var type in new[] { "DeferredExam", "CourseSubstitution", "StudentLeave", "StudentStatusChange", "StudentDiscipline", "DormitoryApplication", "AssessmentDeclaration", "AssessmentAppeal", "GradeModification", "CourseAdjustment", "TeacherCourseApplication", "GradeSheet", "GradeSubmissionBatch", "ExperimentGradeSheet", "GradeAppeal", "AttendanceAppeal", "ClassroomReservation", "CampusRegistration", "TeachingImprovement", "GraduationClearance" })
+            Assert.IsType<OkObjectResult>((await own.Audit(type, ct: CancellationToken.None)).Result);
+    }
+    [Fact]
     public async Task Notification_targets_enforce_reviewer_scope_and_pending_status()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();
@@ -1529,6 +1602,30 @@ public sealed class ApprovalsControllerTests
         Assert.True(progress.HistoryIncomplete);
         Assert.Equal(new[] { "submitted", "legacyReviewed" }, progress.Steps.Select(x => x.Kind));
         Assert.Equal("最近一次意见", progress.Steps[1].Comment);
+    }
+
+    [Fact]
+    public async Task Grade_change_review_history_records_each_decision_and_its_comment()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var sheet = new GradeSheet { TeachingTaskId = fixture.CurrentTask.Id };
+        var record = new GradeRecord { GradeSheetId = sheet.Id, StudentId = fixture.Student.Id };
+        var change = new GradeModification { GradeRecordId = record.Id, ApplicantUserId = fixture.Student.UserId!.Value, Reason = "更正", CurrentScore = 60, RequestedScore = 75 };
+        fixture.Db.AddRange(sheet, record, change);
+        await fixture.Db.SaveChangesAsync();
+        var manager = new ManagerDataScope();
+        var controller = new ApprovalsController(fixture.Db, manager);
+        Assert.IsType<NoContentResult>(await controller.CollegeApproveGradeMod(change.Id, CancellationToken.None));
+        Assert.IsType<NoContentResult>(await controller.RejectGradeMod(change.Id, new ReviewBody("校级驳回"), CancellationToken.None));
+        var events = await fixture.Db.ApprovalReviewEvents.AsNoTracking().Where(x => x.Type == "GradeModification" && x.ApprovalId == change.Id).OrderBy(x => x.ReviewedAt).ToListAsync();
+        Assert.Equal(2, events.Count);
+        Assert.True(events[0].Approved);
+        Assert.False(events[1].Approved);
+        Assert.Equal(new[] { "college", "final" }, events.Select(x => x.Stage));
+        Assert.Equal("校级驳回", events[1].Comment);
+        var reviewed = await controller.GetReviewed(ct: CancellationToken.None);
+        var items = Assert.IsType<ApprovalReviewedResult>(Assert.IsType<OkObjectResult>(reviewed.Result).Value).Items;
+        Assert.Equal(2, items.Count(x => x.Type == "GradeModification" && x.Id == change.Id));
     }
 
     [Fact]

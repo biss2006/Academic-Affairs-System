@@ -445,6 +445,7 @@ public sealed class ClassroomReservationsController(
                 reservation.ReviewedByUserId = scope.Current.UserId;
                 reservation.ReviewedAt = DateTime.UtcNow;
                 reservation.ReviewComment = Normalize(comment);
+                db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "ClassroomReservation", ApprovalId = reservation.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = reservation.ReviewedAt.Value, Approved = approve, Comment = reservation.ReviewComment });
                 reservation.UpdatedAt = DateTime.UtcNow;
                 await NotificationService.SendAsync(
                     db,

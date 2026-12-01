@@ -289,6 +289,12 @@ public sealed class TeacherCourseApplicationsController(
         application.ReviewComment = Normalize(request.Comment) ?? "学院直接分配";
         application.ReviewedAt = DateTime.UtcNow;
         application.ReviewedByUserId = currentUserDataScope.Current.UserId;
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent
+        {
+            Type = "TeacherCourseApplication", ApprovalId = application.Id,
+            ReviewerUserId = currentUserDataScope.Current.UserId, ReviewedAt = application.ReviewedAt.Value,
+            Approved = true, Comment = application.ReviewComment
+        });
         await db.SaveChangesAsync(cancellationToken);
         return Ok(new { application.Id });
     }
@@ -313,6 +319,12 @@ public sealed class TeacherCourseApplicationsController(
         application.ReviewComment = Normalize(request.ReviewComment);
         application.ReviewedAt = DateTime.UtcNow;
         application.ReviewedByUserId = currentUserDataScope.Current.UserId;
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent
+        {
+            Type = "TeacherCourseApplication", ApprovalId = application.Id,
+            ReviewerUserId = currentUserDataScope.Current.UserId, ReviewedAt = application.ReviewedAt.Value,
+            Approved = request.Status == TeacherCourseApplicationStatus.Approved, Comment = application.ReviewComment
+        });
         await db.SaveChangesAsync(cancellationToken);
         return NoContent();
     }

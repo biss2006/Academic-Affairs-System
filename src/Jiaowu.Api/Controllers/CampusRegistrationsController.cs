@@ -361,6 +361,7 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
         if (!request.Approved) application.Status = CampusRegistrationApplicationStatus.Rejected;
         else if (await ConfirmedCount(application.ProjectId, ct) >= application.Project!.Capacity) application.Status = CampusRegistrationApplicationStatus.Waitlisted;
         else { application.Status = CampusRegistrationApplicationStatus.PendingPayment; CreateOrder(application, application.Project!); }
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "CampusRegistration", ApprovalId = application.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = application.ReviewedAt.Value, Approved = request.Approved, Comment = application.ReviewComment });
         try
         {
             await db.SaveChangesAsync(ct);

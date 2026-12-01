@@ -1212,6 +1212,8 @@ public sealed class ComprehensiveAssessmentsController(
         if (!IsDeclarationWindowOpen(item.Batch!, DateTime.UtcNow) ||
             item.Status != ComprehensiveAssessmentDeclarationStatus.Draft)
             return ConflictProblem("只有采集期内的草稿可以删除。");
+        if (await db.ApprovalReviewEvents.AnyAsync(x => x.Type == "AssessmentDeclaration" && x.ApprovalId == id, token))
+            return ConflictProblem("已有审核记录的材料不能删除，请保留以供审计。");
         var attachments = await db.ApprovalAttachments.Where(x => x.ApprovalType == "AssessmentDeclaration" && x.ApprovalId == id).ToListAsync(token);
         db.ApprovalAttachments.RemoveRange(attachments);
         db.ComprehensiveAssessmentDeclarations.Remove(item);
@@ -1314,6 +1316,13 @@ public sealed class ComprehensiveAssessmentsController(
             item.CollegeComment = request.Comment?.Trim(); item.ApprovedScore = request.Approved ? request.ApprovedScore ?? item.ClaimedScore : null;
             item.Status = request.Approved ? ComprehensiveAssessmentDeclarationStatus.Approved : ComprehensiveAssessmentDeclarationStatus.Rejected;
         }
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent
+        {
+            Type = "AssessmentDeclaration", ApprovalId = item.Id,
+            ReviewerUserId = current.UserId,
+            ReviewedAt = (counselorStage ? item.CounselorReviewedAt : item.CollegeReviewedAt)!.Value,
+            Approved = request.Approved, Comment = request.Comment?.Trim(), Stage = counselorStage ? "counselor" : "college"
+        });
         await db.SaveChangesAsync(token);
         return NoContent();
     }
@@ -1402,6 +1411,7 @@ public sealed class ComprehensiveAssessmentsController(
         if (item.Status != ComprehensiveAssessmentAppealStatus.Submitted) return ConflictProblem("申诉已经处理。");
         item.Status = request.Approved ? ComprehensiveAssessmentAppealStatus.Approved : ComprehensiveAssessmentAppealStatus.Rejected;
         item.ReviewComment = request.Comment.Trim(); item.ReviewedByUserId = AssessmentScope.UserId; item.ReviewedAt = DateTime.UtcNow;
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "AssessmentAppeal", ApprovalId = item.Id, ReviewerUserId = AssessmentScope.UserId, ReviewedAt = item.ReviewedAt.Value, Approved = request.Approved, Comment = item.ReviewComment });
         if (request.Approved)
         {
             item.Batch!.CalculationStatus = ComprehensiveAssessmentCalculationStatus.NotStarted;

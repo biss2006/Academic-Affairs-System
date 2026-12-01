@@ -214,6 +214,7 @@ public sealed class GradeAppealsController(
             appeal.Status = GradeAppealStatus.ModificationPending;
         }
 
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "GradeAppeal", ApprovalId = appeal.Id, ReviewerUserId = currentUserDataScope.Current.UserId, ReviewedAt = appeal.ReviewedAt.Value, Approved = request.Accepted, Comment = appeal.TeacherResponse });
         await db.SaveChangesAsync(cancellationToken);
         if (appeal.Status == GradeAppealStatus.ModificationPending)
         {

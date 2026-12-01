@@ -238,6 +238,21 @@ public sealed class ComprehensiveAssessmentsControllerTests
     }
 
     [Fact]
+    public async Task Reviewed_declaration_cannot_be_deleted_after_it_returns_to_draft()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        fixture.Batch.Status = ComprehensiveAssessmentBatchStatus.Collecting;
+        var item = Declaration(fixture.Batch.Id, fixture.Student.Id, fixture.DeclarationDimension.Id, "已审核材料");
+        item.Status = ComprehensiveAssessmentDeclarationStatus.Draft;
+        fixture.Db.ComprehensiveAssessmentDeclarations.Add(item);
+        fixture.Db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "AssessmentDeclaration", ApprovalId = item.Id, ReviewerUserId = fixture.CounselorScope.Current.UserId, ReviewedAt = DateTime.UtcNow, Approved = false });
+        await fixture.Db.SaveChangesAsync();
+        var controller = new ComprehensiveAssessmentsController(fixture.Db, fixture.StudentScope);
+        Assert.IsType<ConflictObjectResult>(await controller.DeleteDeclaration(item.Id, CancellationToken.None));
+        Assert.True(await fixture.Db.ComprehensiveAssessmentDeclarations.AnyAsync(x => x.Id == item.Id));
+    }
+
+    [Fact]
     public async Task CounselorPendingDeclarations_IsLimitedToAssignedClasses()
     {
         await using var fixture = await Fixture.CreateAsync(includeSecondStudent: true, secondClass: true);
@@ -284,6 +299,19 @@ public sealed class ComprehensiveAssessmentsControllerTests
         Assert.Equal(ComprehensiveAssessmentDeclarationStatus.CounselorApproved, assigned.Status);
         Assert.IsType<NoContentResult>(await controller.ReviewDeclaration(final.Id, request, CancellationToken.None));
         Assert.Equal(ComprehensiveAssessmentDeclarationStatus.Approved, final.Status);
+        var events = await fixture.Db.ApprovalReviewEvents.AsNoTracking()
+            .Where(x => x.Type == "AssessmentDeclaration" && (x.ApprovalId == assigned.Id || x.ApprovalId == final.Id)).ToListAsync();
+        Assert.Equal(2, events.Count);
+        Assert.All(events, e => { Assert.True(e.Approved); Assert.Equal(scope.Current.UserId, e.ReviewerUserId); });
+
+        // A later edit clears the current review fields, but the decision remains visible.
+        assigned.CounselorReviewedByUserId = null;
+        assigned.CounselorReviewedAt = null;
+        await fixture.Db.SaveChangesAsync();
+        var reviewed = await new ApprovalsController(fixture.Db, scope).GetReviewed(ct: CancellationToken.None);
+        var reviewedItems = Assert.IsType<ApprovalReviewedResult>(Assert.IsType<OkObjectResult>(reviewed.Result).Value).Items;
+        Assert.Single(reviewedItems, x => x.Type == "AssessmentDeclaration" && x.Id == assigned.Id);
+        Assert.Single(reviewedItems, x => x.Type == "AssessmentDeclaration" && x.Id == final.Id);
     }
 
     [Theory]
@@ -470,6 +498,9 @@ public sealed class ComprehensiveAssessmentsControllerTests
         fixture.Db.ChangeTracker.Clear();
         var batch = (await fixture.Db.ComprehensiveAssessmentBatches.FindAsync(fixture.Batch.Id))!;
         Assert.Equal(ComprehensiveAssessmentCalculationStatus.NotStarted, batch.CalculationStatus);
+        var decision = await fixture.Db.ApprovalReviewEvents.AsNoTracking().SingleAsync(x => x.Type == "AssessmentAppeal" && x.ApprovalId == appeal.Id);
+        Assert.True(decision.Approved);
+        Assert.Equal("核验属实", decision.Comment);
 
         controller = new ComprehensiveAssessmentsController(fixture.Db, fixture.ManagerScope);
         var publishResponse = await controller.Publish(fixture.Batch.Id,

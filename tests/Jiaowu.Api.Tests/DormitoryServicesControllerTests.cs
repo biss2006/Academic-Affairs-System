@@ -236,6 +236,10 @@ public sealed class DormitoryServicesControllerTests
         Assert.Equal(DormitoryApplicationStatus.Approved,
             (await fixture.Db.DormitoryApplications.SingleAsync()).Status);
         Assert.Equal(DormitoryStayAction.Checkout, (await fixture.Db.DormitoryStayHistories.SingleAsync()).Action);
+        var decisions = await fixture.Db.ApprovalReviewEvents.AsNoTracking().Where(x => x.Type == "DormitoryApplication" && x.ApprovalId == application.Id).OrderBy(x => x.ReviewedAt).ToListAsync();
+        Assert.Equal(new[] { "情况属实", "准予退宿" }, decisions.Select(x => x.Comment));
+        Assert.Equal(new[] { "counselor", "final" }, decisions.Select(x => x.Stage));
+        Assert.All(decisions, decision => Assert.True(decision.Approved));
     }
 
     [Fact]

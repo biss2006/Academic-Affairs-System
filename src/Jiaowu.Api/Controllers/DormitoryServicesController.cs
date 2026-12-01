@@ -886,6 +886,7 @@ public sealed class DormitoryServicesController(
         application.Status = request.Approved ? DormitoryApplicationStatus.CounselorApproved : DormitoryApplicationStatus.Rejected;
         application.CounselorReviewedByUserId = scope.Current.UserId; application.CounselorReviewedAt = DateTime.UtcNow;
         application.CounselorComment = Normalize(request.Comment);
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "DormitoryApplication", ApprovalId = application.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = application.CounselorReviewedAt.Value, Approved = request.Approved, Comment = application.CounselorComment, Stage = "counselor" });
         await db.SaveChangesAsync(ct);
         return NoContent();
     }
@@ -902,6 +903,7 @@ public sealed class DormitoryServicesController(
         if (!request.Approved)
         {
             application.Status = DormitoryApplicationStatus.Rejected;
+            db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "DormitoryApplication", ApprovalId = application.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = application.FinalReviewedAt.Value, Approved = false, Comment = application.FinalComment, Stage = "final" });
             await db.SaveChangesAsync(ct); return NoContent();
         }
         var occupancy = await db.DormitoryOccupancies.FirstOrDefaultAsync(x => x.StudentId == application.StudentId, ct);
@@ -922,6 +924,7 @@ public sealed class DormitoryServicesController(
         }
         else db.Remove(occupancy);
         application.Status = DormitoryApplicationStatus.Approved;
+        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "DormitoryApplication", ApprovalId = application.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = application.FinalReviewedAt.Value, Approved = true, Comment = application.FinalComment, Stage = "final" });
         db.Add(new DormitoryStayHistory
         {
             StudentId = application.StudentId,

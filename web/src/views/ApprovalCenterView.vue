@@ -149,6 +149,22 @@ const archiveSettingsDialog = ref(false);
 const applicationWindowsDialog = ref(false);
 const applicationWindows = ref<{ type: string; startsAt: Date | null; endsAt: Date | null }[]>([]);
 const applicationWindowSaving = ref('');
+const auditDialog = ref(false);
+const auditDetailDialog = ref(false);
+const auditType = ref('CourseExemption');
+const auditPage = ref(1);
+const auditTotal = ref(0);
+const auditRows = ref<any[]>([]);
+const auditLoading = ref(false);
+const auditDetail = ref<any>(null);
+const auditTitle = ref('');
+const auditTypes = computed(() => {
+  if (isManager.value) return ['CourseExemption', 'DeferredExam', 'CourseSubstitution', 'StudentLeave', 'StudentStatusChange', 'StudentDiscipline', 'DormitoryApplication', 'AssessmentDeclaration', 'AssessmentAppeal', 'GradeModification', 'CourseAdjustment', 'TeacherCourseApplication', 'GradeSheet', 'GradeSubmissionBatch', 'ExperimentGradeSheet', 'GradeAppeal', 'AttendanceAppeal', 'ClassroomReservation', 'CampusRegistration', 'TeachingImprovement', 'GraduationClearance'];
+  const types: string[] = [];
+  if (auth.user?.roles.includes('DormitoryAdmin')) types.push('DormitoryApplication');
+  if (auth.user?.roles.includes('StudentAffairsAdmin')) types.push('StudentDiscipline', 'AssessmentDeclaration', 'AssessmentAppeal');
+  return types;
+});
 const archiveSettings = ref<{ type: string; departmentsText: string }[]>([]);
 const archiveSaving = ref("");
 const workflowSettings = ref<{ type: string; reviewerRole: string }[]>([]);
@@ -559,6 +575,57 @@ async function openArchiveSettings() {
   } catch (e) { ElMessage.error(apiErrorMessage(e)); }
 }
 
+async function loadAudit() {
+  auditLoading.value = true;
+  try {
+    const { data } = await http.get('/approvals/audit', { params: { type: auditType.value, page: auditPage.value, pageSize: 20 } });
+    auditRows.value = data.items;
+    auditTotal.value = data.total;
+  } catch (e) { ElMessage.error(apiErrorMessage(e)); }
+  finally { auditLoading.value = false; }
+}
+
+async function openAudit() {
+  auditPage.value = 1;
+  if (!auditTypes.value.includes(auditType.value)) auditType.value = auditTypes.value[0] ?? '';
+  auditDialog.value = true;
+  await loadAudit();
+}
+
+async function openAuditDetail(item: any) {
+  try {
+    const { data } = await http.get(`/approvals/audit/${item.type}/${item.id}`, { params: { secondaryId: item.secondaryId || undefined } });
+    auditTitle.value = item.title;
+    auditDetail.value = data;
+    auditDetailDialog.value = true;
+  } catch (e) { ElMessage.error(apiErrorMessage(e)); }
+}
+
+function auditStatus(value: string) {
+  const labels: Record<string, [string, string]> = {
+    Draft: ['草稿', 'Draft'], Submitted: ['已提交', 'Submitted'], Pending: ['待处理', 'Pending'],
+    PendingReview: ['待审核', 'Pending review'], TeacherSubmitted: ['待学院审核', 'Pending college review'],
+    CounselorApproved: ['辅导员已通过', 'Counselor approved'], CollegeApproved: ['学院已通过', 'College approved'],
+    Approved: ['已通过', 'Approved'], Rejected: ['已驳回', 'Rejected'], Returned: ['已退回', 'Returned'],
+    Published: ['已发布', 'Published'], Cancelled: ['已取消', 'Cancelled'], Withdrawn: ['已撤回', 'Withdrawn'],
+    Effective: ['已生效', 'Effective'], Completed: ['已完成', 'Completed'], Waived: ['已豁免', 'Waived'],
+    Reviewed: ['已复评', 'Reviewed'], Rework: ['需整改', 'Rework'], InProgress: ['进行中', 'In progress'],
+    PendingPayment: ['待缴费', 'Pending payment'], Waitlisted: ['候补', 'Waitlisted'],
+    ModificationPending: ['成绩修改审批中', 'Grade modification pending'], Resolved: ['已完成', 'Resolved'],
+    ModificationRejected: ['成绩修改已驳回', 'Grade modification rejected'], Lifted: ['已解除', 'Lifted'], Revoked: ['已撤销', 'Revoked'],
+    approved: ['通过', 'Approved'], rejected: ['驳回', 'Rejected'], legacyReviewed: ['已审核（历史记录）', 'Reviewed (legacy)'],
+    receivingCollegeReview: ['接收学院审核', 'Receiving college review'],
+    counselor: ['辅导员', 'Counselor'], college: ['学院', 'College'], final: ['终审', 'Final'],
+  };
+  const label = labels[value];
+  return label ? attachmentText(label[0], label[1]) : value;
+}
+
+function auditTime(value: string) {
+  const utc = /(?:Z|[+-]\d{2}:\d{2})$/i.test(value) ? value : `${value}Z`;
+  return new Date(utc).toLocaleString(getDisplayLocale());
+}
+
 async function openApplicationWindows() {
   try {
     const { data } = await http.get('/approval-application-windows');
@@ -950,6 +1017,7 @@ onMounted(async () => {
         <el-button v-if="isSuperAdmin" @click="openAttachmentSettings">{{ attachmentText('附件规则', 'Attachment rules') }}</el-button>
         <el-button v-if="isSuperAdmin" @click="openArchiveSettings">{{ attachmentText('存档部门', 'Archive departments') }}</el-button>
         <el-button v-if="isSuperAdmin" @click="openApplicationWindows">{{ attachmentText('申请时间', 'Application windows') }}</el-button>
+        <el-button v-if="auditTypes.length" @click="openAudit">{{ attachmentText('审批审计', 'Approval audit') }}</el-button>
         <el-button v-if="isSuperAdmin" @click="openWorkflowSettings">{{
           t("approvalCenterExtra.settings")
         }}</el-button>
@@ -959,6 +1027,36 @@ onMounted(async () => {
       </div>
     </section>
 
+    <el-dialog v-model="auditDialog" :title="attachmentText('审批审计', 'Approval audit')" width="min(1000px, 95vw)">
+      <p>{{ attachmentText('按审批类型查看权限范围内的全部状态；查看记录可查阅已保存的审核事件。', 'View all statuses within your scope by approval type and inspect recorded decisions.') }}</p>
+      <el-select v-model="auditType" @change="auditPage = 1; loadAudit()">
+        <el-option v-for="type in auditTypes" :key="type" :value="type" :label="approvalCountLabel(type)" />
+      </el-select>
+      <el-table v-loading="auditLoading" :data="auditRows">
+        <el-table-column prop="title" :label="attachmentText('事项', 'Item')" min-width="220" />
+        <el-table-column :label="attachmentText('当前状态', 'Current status')" min-width="150"><template #default="{ row }">{{ auditStatus(row.status) }}</template></el-table-column>
+        <el-table-column :label="attachmentText('申请时间', 'Application time')" min-width="180"><template #default="{ row }">{{ auditTime(row.time) }}</template></el-table-column>
+        <el-table-column :label="attachmentText('操作', 'Action')" width="90"><template #default="{ row }"><el-button link type="primary" @click="openAuditDetail(row)">{{ attachmentText('查看', 'View') }}</el-button></template></el-table-column>
+      </el-table>
+      <el-pagination v-if="auditTotal > 20" v-model:current-page="auditPage" layout="prev, pager, next" :page-size="20" :total="auditTotal" @current-change="loadAudit" />
+    </el-dialog>
+    <el-dialog v-model="auditDetailDialog" :title="auditTitle" width="min(800px, 95vw)">
+      <el-alert :closable="false" type="info" show-icon :title="attachmentText('历史记录仅包含系统当时保存的信息；旧记录或被覆盖的历史无法补回。', 'History includes only information saved at the time; older or overwritten history cannot be recovered.')" />
+      <p v-if="auditDetail?.description"><strong>{{ attachmentText('当前申请说明：', 'Current application details: ') }}</strong>{{ auditDetail.description }}</p>
+      <h4>{{ attachmentText('审核事件', 'Review events') }}</h4>
+      <el-table :data="auditDetail?.events ?? []">
+        <el-table-column :label="attachmentText('时间', 'Time')" min-width="180"><template #default="{ row }">{{ auditTime(row.time) }}</template></el-table-column>
+        <el-table-column :label="attachmentText('处理人', 'Reviewer')" min-width="120"><template #default="{ row }">{{ row.actorName || row.actorId }}</template></el-table-column>
+        <el-table-column :label="attachmentText('阶段', 'Stage')" min-width="100"><template #default="{ row }">{{ row.stage ? auditStatus(row.stage) : '—' }}</template></el-table-column>
+        <el-table-column :label="attachmentText('结果', 'Decision')" min-width="100"><template #default="{ row }">{{ auditStatus(row.action) }}</template></el-table-column>
+        <el-table-column prop="comment" :label="attachmentText('意见', 'Comment')" min-width="180" />
+      </el-table>
+      <template v-if="auditDetail?.progress">
+        <h4>{{ attachmentText('当前记录中的流程信息', 'Workflow information on the current record') }}</h4>
+        <p v-if="auditDetail.progress.historyIncomplete">{{ attachmentText('当前记录的流程历史不完整。', 'The workflow history is incomplete.') }}</p>
+        <ul><li v-for="(step, index) in auditDetail.progress.steps" :key="index">{{ progressLabel(step.kind) }} · {{ auditTime(step.time) }} <span v-if="step.comment"> · {{ step.comment }}</span></li></ul>
+      </template>
+    </el-dialog>
     <el-dialog v-model="applicationWindowsDialog" :title="attachmentText('申请时间限制', 'Application windows')" width="min(1000px, 95vw)">
       <p>{{ attachmentText('按事项设置允许提交的时间，留空表示该方向不限制。时间按当前设备时区显示；开始时间包含，结束时间不包含。原有业务时间规则仍然生效。', 'Set submission windows by type. Empty fields have no limit. Times use your device time zone; the start is inclusive and the end is exclusive. Existing business rules still apply.') }}</p>
       <el-table :data="applicationWindows">
