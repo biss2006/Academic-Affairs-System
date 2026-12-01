@@ -117,6 +117,10 @@ public sealed class AcademicCalendarController(
         {
             return Problem("无法获取节假日数据，请检查网络后重试。", statusCode: StatusCodes.Status502BadGateway);
         }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return Problem("无法获取节假日数据，请检查网络后重试。", statusCode: StatusCodes.Status502BadGateway);
+        }
         catch (InvalidOperationException exception)
         {
             return ValidationProblem(exception.Message);
@@ -132,6 +136,7 @@ public sealed class AcademicCalendarController(
         HolidayCnYear source;
         try { source = await holidayCnClient.GetYearAsync(request.Year, cancellationToken); }
         catch (HttpRequestException) { return Problem("无法获取节假日数据，请检查网络后重试。", statusCode: StatusCodes.Status502BadGateway); }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return Problem("无法获取节假日数据，请检查网络后重试。", statusCode: StatusCodes.Status502BadGateway); }
         catch (InvalidOperationException exception) { return ValidationProblem(exception.Message); }
 
         var existing = await db.AcademicCalendarEvents.Where(item => item.AcademicTermId == request.AcademicTermId && item.Source == AcademicCalendarEventSource.HolidayCn && item.SourceYear == request.Year).ToListAsync(cancellationToken);
