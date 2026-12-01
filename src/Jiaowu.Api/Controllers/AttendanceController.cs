@@ -1134,7 +1134,7 @@ public sealed class AttendanceController(
             await NotificationService.SendToUserIdsAsync(db, teacherUserIds,
                 "考勤申诉待处理",
                 $"学生 {studentName} 对《{courseName}》考勤记录提出申诉。",
-                "/teacher-attendance", cancellationToken,
+                $"/approvals?tab=pending&type=AttendanceAppeal&id={record.StudentId}&secondaryId={record.AttendanceSheetId}", cancellationToken,
                 NotificationCategory.Attendance);
         }
 

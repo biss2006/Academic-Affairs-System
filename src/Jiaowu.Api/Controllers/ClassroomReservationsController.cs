@@ -319,7 +319,7 @@ public sealed class ClassroomReservationsController(
             $"{reservation.ApplicantName} 申请于 {reservation.ReservationDate:yyyy-MM-dd} " +
             $"借用 {classroom.BuildingName} {classroom.Name}。",
             reservation.ApplicantCollegeId,
-            "/classroom-reservations",
+            $"/approvals?tab=pending&type=ClassroomReservation&id={reservation.Id}",
             cancellationToken,
             NotificationCategory.Approval);
         return Created("", new { reservation.Id });

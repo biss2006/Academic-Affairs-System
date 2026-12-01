@@ -2,7 +2,7 @@
 import { getDisplayLocale } from "../i18n";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
   Check,
@@ -127,6 +127,8 @@ const targetApprovalId = computed(() => {
   const value = route.query.id;
   return typeof value === "string" ? value : undefined;
 });
+const targetSecondaryId = computed(() => typeof route.query.secondaryId === 'string' ? route.query.secondaryId : undefined);
+const targetMissing = ref(false);
 const loading = ref(false);
 const submitting = ref(false);
 const tab = ref(isApprover.value ? "pending" : "mine");
@@ -358,19 +360,33 @@ async function load() {
       if (sequence !== loadSequence) return;
       reviewed.value = reviewedResponse.data.items;
       reviewedTotal.value = reviewedResponse.data.total;
-      if (
-        isManager.value &&
-        targetApprovalType.value &&
-        targetApprovalId.value
-      ) {
-        const { data } = await http.get(
-          `/approvals/pending/${targetApprovalType.value}/${targetApprovalId.value}`,
-        );
+      if (targetApprovalType.value && targetApprovalId.value) {
+        pending.value = [];
+        pendingTotal.value = 0;
+        pendingCounts.value = {};
+        targetMissing.value = false;
+        let data;
+        try {
+          ({ data } = await http.get(
+            `/approvals/pending/${encodeURIComponent(targetApprovalType.value)}/${encodeURIComponent(targetApprovalId.value)}`,
+            { params: { secondaryId: targetSecondaryId.value } },
+          ));
+        } catch (error: any) {
+          if (sequence !== loadSequence) return;
+          if (error?.response?.status !== 404) throw error;
+          pending.value = [];
+          pendingTotal.value = 0;
+          pendingCounts.value = {};
+          targetMissing.value = true;
+          return;
+        }
         if (sequence !== loadSequence) return;
+        targetMissing.value = false;
         pending.value = [data];
         pendingTotal.value = 1;
         pendingCounts.value = {};
       } else {
+        targetMissing.value = false;
         const { data } = await http.get("/approvals/pending", {
           params: {
             page: pendingPage.value,
@@ -862,9 +878,15 @@ function courseScheduleText(course: CourseOption) {
     : t("approvalBatch.awaitingTimetablePublication");
 }
 
+watch([targetApprovalType, targetApprovalId, targetSecondaryId], () => {
+  if (!isApprover.value) return;
+  tab.value = 'pending';
+  pendingPage.value = 1;
+  void load();
+});
 onMounted(async () => {
   if (
-    isManager.value &&
+    isApprover.value &&
     (route.query.tab === "pending" || targetApprovalId.value)
   )
     tab.value = "pending";
@@ -1173,6 +1195,10 @@ onMounted(async () => {
     </div>
 
     <section v-if="tab === 'pending'" v-loading="loading" class="appr-list">
+      <el-alert v-if="targetApprovalId && targetApprovalType" :closable="false" :type="targetMissing ? 'warning' : 'info'" show-icon>
+        {{ targetMissing ? attachmentText('该事项已处理、不存在或当前账号无权处理。', 'This item is no longer pending, does not exist, or is unavailable to this account.') : attachmentText('正在查看通知指定的待办事项。', 'Showing the item selected from the notification.') }}
+        <el-button link type="primary" @click="router.replace({ path: '/approvals', query: { tab: 'pending' } })">{{ attachmentText('查看全部待办', 'Show all pending') }}</el-button>
+      </el-alert>
       <div class="approval-monitor">
         <span>{{
           t("approvalCenterExtra.pendingTotal", { count: pendingTotal })

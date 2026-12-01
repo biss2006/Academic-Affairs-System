@@ -20,6 +20,35 @@ namespace Jiaowu.Api.Tests;
 public sealed class ApprovalsControllerTests
 {
     [Fact]
+    public async Task Notification_targets_enforce_reviewer_scope_and_pending_status()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var campus = new Campus { Code = "N-C", Name = "校区" };
+        var building = new Building { Code = "N-B", Name = "教学楼", CampusId = campus.Id };
+        var room = new Classroom { Code = "N-R", Name = "教室", BuildingId = building.Id };
+        var reservation = new ClassroomReservation { ApplicantUserId = fixture.Student.UserId!.Value, ApplicantName = fixture.Student.Name, ApplicantCollegeId = fixture.CurrentCourse.CollegeId, AcademicTermId = fixture.CurrentTerm.Id, ClassroomId = room.Id, Purpose = "活动", ContactPhone = "123456", Status = ClassroomReservationStatus.Submitted };
+        var teacherUser = new ApplicationUser { Id = Guid.NewGuid(), UserName = "notice-teacher", DisplayName = "教师" };
+        var teacher = new Teacher { TeacherNumber = "notice-teacher", Name = "教师", CollegeId = fixture.CurrentCourse.CollegeId, UserId = teacherUser.Id };
+        fixture.CurrentTask.Teachers.Add(new TeachingTaskTeacher { TeacherId = teacher.Id });
+        var attendance = new AttendanceSheet { TeachingTaskId = fixture.CurrentTask.Id, Name = "考勤", AttendanceDate = DateTime.UtcNow, Records = [new AttendanceRecord { StudentId = fixture.Student.Id, AppealStatus = AttendanceAppealStatus.Pending, AppealReason = "申诉" }] };
+        fixture.Db.AddRange(campus, building, room, reservation, teacherUser, teacher, attendance);
+        await fixture.Db.SaveChangesAsync();
+        var college = new ApprovalsController(fixture.Db, new CollegeDataScope(fixture.CurrentCourse.CollegeId));
+        var otherCollege = new ApprovalsController(fixture.Db, new CollegeDataScope(Guid.NewGuid()));
+        Assert.IsType<OkObjectResult>((await college.GetPendingItem("ClassroomReservation", reservation.Id, CancellationToken.None)).Result);
+        Assert.IsType<NotFoundResult>((await otherCollege.GetPendingItem("ClassroomReservation", reservation.Id, CancellationToken.None)).Result);
+        var owner = new ApprovalsController(fixture.Db, new TeacherDataScope(teacherUser.Id));
+        var other = new ApprovalsController(fixture.Db, new TeacherDataScope(Guid.NewGuid()));
+        var found = await owner.GetPendingItem("AttendanceAppeal", fixture.Student.Id, CancellationToken.None, attendance.Id);
+        Assert.Equal(attendance.Id, Assert.IsType<ApprovalItem>(Assert.IsType<OkObjectResult>(found.Result).Value).SecondaryId);
+        Assert.IsType<NotFoundResult>((await other.GetPendingItem("AttendanceAppeal", fixture.Student.Id, CancellationToken.None, attendance.Id)).Result);
+        Assert.IsType<NotFoundResult>((await owner.GetPendingItem("AttendanceAppeal", fixture.Student.Id, CancellationToken.None)).Result);
+        reservation.Status = ClassroomReservationStatus.Approved;
+        await fixture.Db.SaveChangesAsync();
+        Assert.IsType<NotFoundResult>((await college.GetPendingItem("ClassroomReservation", reservation.Id, CancellationToken.None)).Result);
+    }
+
+    [Fact]
     public async Task Pending_grade_batch_includes_its_sheet_for_navigation()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();

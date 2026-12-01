@@ -2,6 +2,56 @@ import { expect, test } from '@playwright/test'
 
 test.use({ serviceWorkers: 'block' })
 
+test('a teacher can open a specific attendance appeal and return to all pending items', async ({ page }) => {
+  const user = { id: 'teacher', userName: 'teacher', displayName: '教师', roles: ['Teacher'], permissions: [], effectiveDataScope: 'Self' }
+  await page.addInitScript(savedUser => {
+    localStorage.setItem('jiaowu_token', 'test-token')
+    localStorage.setItem('jiaowu_user', JSON.stringify(savedUser))
+    localStorage.setItem('jiaowu_access_expires_at', '2099-01-01T00:00:00Z')
+    localStorage.setItem('jiaowu_session_expires_at', '2099-01-01T00:00:00Z')
+  }, user)
+  await page.route(url => url.pathname.startsWith('/api/'), async route => {
+    const url = new URL(route.request().url())
+    if (url.pathname === '/api/approvals/pending/AttendanceAppeal/student-1') {
+      expect(url.searchParams.get('secondaryId')).toBe('sheet-1')
+      return route.fulfill({ json: { id: 'student-1', secondaryId: 'sheet-1', type: 'AttendanceAppeal', title: '指定的申诉', desc: '理由', time: '2026-11-01T00:00:00Z', college: '学院' } })
+    }
+    if (url.pathname === '/api/approvals/pending') return route.fulfill({ json: { items: [], total: 0, counts: {} } })
+    if (url.pathname === '/api/approvals/reviewed') return route.fulfill({ json: { items: [], total: 0 } })
+    if (url.pathname === '/api/approvals/grade-records' || url.pathname === '/api/plugins/runtime') return route.fulfill({ json: [] })
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: user })
+    return route.fulfill({ json: {} })
+  })
+  await page.goto('/approvals?tab=pending&type=AttendanceAppeal&id=student-1&secondaryId=sheet-1')
+  await expect(page.getByText('指定的申诉')).toBeVisible()
+  await page.getByRole('button', { name: '查看全部待办' }).click()
+  await expect(page.getByText('指定的申诉')).toHaveCount(0)
+  await expect(page).toHaveURL(/\/approvals\?tab=pending$/)
+})
+
+test('an unavailable notification target offers a way back to all pending items', async ({ page }) => {
+  const user = { id: 'reviewer', userName: 'reviewer', displayName: '审核员', roles: ['CollegeAdmin'], permissions: [], effectiveDataScope: 'College' }
+  await page.addInitScript(savedUser => {
+    localStorage.setItem('jiaowu_token', 'test-token')
+    localStorage.setItem('jiaowu_user', JSON.stringify(savedUser))
+    localStorage.setItem('jiaowu_access_expires_at', '2099-01-01T00:00:00Z')
+    localStorage.setItem('jiaowu_session_expires_at', '2099-01-01T00:00:00Z')
+  }, user)
+  await page.route(url => url.pathname.startsWith('/api/'), async route => {
+    const path = new URL(route.request().url()).pathname
+    if (path.startsWith('/api/approvals/pending/ClassroomReservation/')) return route.fulfill({ status: 404 })
+    if (path === '/api/approvals/pending') return route.fulfill({ json: { items: [], total: 0, counts: {} } })
+    if (path === '/api/approvals/reviewed') return route.fulfill({ json: { items: [], total: 0 } })
+    if (path === '/api/student-leaves/pending' || path === '/api/plugins/runtime') return route.fulfill({ json: [] })
+    if (path === '/api/auth/me') return route.fulfill({ json: user })
+    return route.fulfill({ json: {} })
+  })
+  await page.goto('/approvals?tab=pending&type=ClassroomReservation&id=old-item')
+  await expect(page.getByText('该事项已处理、不存在或当前账号无权处理。')).toBeVisible()
+  await page.getByRole('button', { name: '查看全部待办' }).click()
+  await expect(page).toHaveURL(/\/approvals\?tab=pending$/)
+})
+
 const cases: { type: string; stage: string | null; secondaryId?: string; endpoint: string; body: Record<string, unknown> | null; reject?: boolean; progress?: boolean }[] = [
   { type: 'AttendanceAppeal', stage: null, secondaryId: 'sheet-1', endpoint: '/api/attendance/appeals/sheet-1/item-1/review', body: { approve: true, comment: null } },
   { type: 'StudentStatusChange', stage: 'final', endpoint: '/api/student-status-changes/item-1/review', body: { approved: true, comment: null }, progress: true },
