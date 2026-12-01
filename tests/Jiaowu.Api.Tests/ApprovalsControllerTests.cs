@@ -10,6 +10,7 @@ using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.FileProviders;
@@ -1864,7 +1865,8 @@ public sealed class ApprovalsControllerTests
     [Fact]
     public async Task Pending_returns_a_single_server_page_with_total()
     {
-        await using var fixture = await ApprovalFixture.CreateAsync();
+        var commands = new List<string>();
+        await using var fixture = await ApprovalFixture.CreateAsync(commands.Add);
         fixture.Db.AddRange(
             new DeferredExam
             {
@@ -1901,11 +1903,22 @@ public sealed class ApprovalsControllerTests
         Assert.Equal("较早提交", Assert.Single(oldestPage.Items).Desc);
         Assert.Equal(2, oldestPage.Total);
 
+        commands.Clear();
         var filtered = await controller.GetPending(1, 1, CancellationToken.None, type: "CourseExemption");
         var filteredPage = Assert.IsType<ApprovalPendingResult>(Assert.IsType<OkObjectResult>(filtered.Result).Value);
         Assert.Equal(1, filteredPage.Total);
         Assert.Equal("CourseExemption", Assert.Single(filteredPage.Items).Type);
         Assert.Equal(1, filteredPage.Counts["DeferredExam"]);
+        var deferredQuery = Assert.Single(commands, sql => sql.Contains("FROM \"DeferredExams\""));
+        Assert.Contains("SELECT COUNT(*)", deferredQuery);
+
+        commands.Clear();
+        var empty = await controller.GetPending(1, 1, CancellationToken.None, type: "StudentLeave");
+        var emptyPage = Assert.IsType<ApprovalPendingResult>(Assert.IsType<OkObjectResult>(empty.Result).Value);
+        Assert.Empty(emptyPage.Items);
+        Assert.Equal(0, emptyPage.Total);
+        var leaveQuery = Assert.Single(commands, sql => sql.Contains("FROM \"StudentLeaves\""));
+        Assert.Contains("SELECT COUNT(*)", leaveQuery);
     }
 
     [Fact]
@@ -2094,14 +2107,14 @@ public sealed class ApprovalsControllerTests
         public TeachingTask CurrentTask { get; }
         public ApprovalsController Controller { get; }
 
-        public static async Task<ApprovalFixture> CreateAsync()
+        public static async Task<ApprovalFixture> CreateAsync(Action<string>? recordCommand = null)
         {
             var connection = new SqliteConnection("Data Source=:memory:");
             await connection.OpenAsync();
             var options = new DbContextOptionsBuilder<AppDbContext>()
-                .UseSqlite(connection)
-                .Options;
-            var db = new AppDbContext(options);
+                .UseSqlite(connection);
+            if (recordCommand != null) options.LogTo(recordCommand, [RelationalEventId.CommandExecuted]);
+            var db = new AppDbContext(options.Options);
             await db.Database.EnsureCreatedAsync();
 
             var college = new College { Code = "CS", Name = "计算机学院" };

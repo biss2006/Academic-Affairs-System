@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref, watch } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, EditPen, HomeFilled, Refresh } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
@@ -44,7 +44,6 @@ function copyToForm() {
       ? splitSpecialTags(profile[key])
       : (profile[key] ?? '')
   }
-  clearChinaOnlyFields()
 }
 
 const isChinese = () => isChineseNationality(form.nationality)
@@ -56,10 +55,6 @@ function clearChinaOnlyFields() {
   form.nativePlace = ''
 }
 
-watch(() => form.nationality, () => {
-  clearChinaOnlyFields()
-})
-
 async function load() {
   loading.value = true
   try {
@@ -70,6 +65,10 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+async function refresh() {
+  await Promise.all([load(), identityChanges.value?.load()])
 }
 
 function startEdit() {
@@ -87,12 +86,13 @@ async function save() {
   try {
     const { data } = await http.put('/student/profile', {
       ...form,
+      dateOfBirth: form.dateOfBirth || null,
+      email: form.email?.trim() || null,
       specialTags: (form.specialTags ?? []).join('，'),
     })
     ElMessage.success(t(data.approvalSubmitted ? 'studentProfile.approvalSubmitted' : 'studentProfile.saved'))
     editing.value = false
-    await load()
-    await identityChanges.value?.load()
+    await Promise.all([load(), data.approvalSubmitted ? identityChanges.value?.load() : undefined])
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
@@ -112,7 +112,7 @@ onMounted(load)
         <p>{{ t('studentProfile.description') }}</p>
       </div>
       <div class="profile-actions">
-        <el-button :icon="Refresh" @click="load">{{ t('studentProfile.refresh') }}</el-button>
+        <el-button :icon="Refresh" @click="refresh">{{ t('studentProfile.refresh') }}</el-button>
         <el-button v-if="!editing" type="primary" :icon="EditPen" @click="startEdit">{{ t('studentProfile.edit') }}</el-button>
         <template v-else>
           <el-button @click="cancelEdit">{{ t('studentProfile.cancel') }}</el-button>
@@ -154,7 +154,7 @@ onMounted(load)
           <el-form-item :label="t('studentProfile.gender')"><el-select v-model="form.gender"><el-option v-for="value in ['Unknown', 'Male', 'Female']" :key="value" :label="genderLabel(value)" :value="value" /></el-select></el-form-item>
           <el-form-item :label="t('studentProfile.birthDate')"><el-date-picker v-model="form.dateOfBirth" value-format="YYYY-MM-DD" /></el-form-item>
           <el-form-item :label="t('studentProfile.idNumber')"><el-input v-model="form.idCardNumber" maxlength="30" /></el-form-item>
-          <el-form-item :label="t('studentProfile.nationality')"><el-select v-model="form.nationality" filterable :placeholder="t('studentProfile.selectNationality')"><el-option v-for="option in nationalityOptions" :key="option" :label="option" :value="option" /></el-select></el-form-item>
+          <el-form-item :label="t('studentProfile.nationality')"><el-select v-model="form.nationality" filterable :placeholder="t('studentProfile.selectNationality')" @change="clearChinaOnlyFields"><el-option v-for="option in nationalityOptions" :key="option" :label="option" :value="option" /></el-select></el-form-item>
           <el-form-item :label="t('studentProfile.ethnicity')"><el-select v-model="form.ethnicity" filterable clearable :disabled="!editing || !isChinese()" :placeholder="t('studentProfile.selectEthnicity')"><el-option v-for="option in ethnicityOptions" :key="option" :label="option" :value="option" /></el-select></el-form-item>
           <el-form-item :label="t('studentProfile.politicalStatus')"><el-select v-model="form.politicalStatus" filterable clearable :disabled="!editing || !isChinese()" :placeholder="t('studentProfile.selectPoliticalStatus')"><el-option v-for="option in politicalStatusOptions" :key="option" :label="option" :value="option" /></el-select></el-form-item>
           <el-form-item :label="t('studentProfile.nativePlace')" class="span-2"><NativePlaceCascader v-model="form.nativePlace" :disabled="!editing || !isChinese()" /></el-form-item>
