@@ -1,4 +1,5 @@
 export default {
+  approvalHolidayMissing: "No enabled holiday data found for {years}. The target may be inaccurate; ask an administrator to check the calendar.",
   approvalCurrentCycleOnly: "Only the current submission cycle is shown.",
   approvalTeacherCurrentCycle:
     "Only the current course application cycle is shown.",

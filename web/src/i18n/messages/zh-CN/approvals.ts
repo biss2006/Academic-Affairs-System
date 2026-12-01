@@ -1,4 +1,5 @@
 export default {
+  approvalHolidayMissing: "未发现 {years} 年的已启用节假日同步数据，处理目标可能不准确，请联系管理员核查校历。",
   approvalCurrentCycleOnly: "这里只展示当前提交轮次。",
   approvalTeacherCurrentCycle: "这里只展示当前课程申报轮次。",
   approvalOverdue: {

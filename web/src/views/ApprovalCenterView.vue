@@ -1419,6 +1419,7 @@ onMounted(async () => {
         <div class="appr-body">
           <b>{{ item.title }}</b>
           <p v-if="timelinessEnabled && item.deadlineUtc">{{ approvalDeadline(item.deadlineUtc) }}</p>
+          <el-text v-if="timelinessEnabled && item.missingHolidayYears?.length" type="warning" tag="p">{{ t('approvalHolidayMissing', { years: item.missingHolidayYears.join(', ') }) }}</el-text>
           <p>{{ item.desc }}</p>
           <small
             >{{ item.college }} ·

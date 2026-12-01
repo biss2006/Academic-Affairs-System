@@ -8,6 +8,31 @@ public sealed class ApprovalTimelinessTests
     private static DateTime Utc(string value) => DateTimeOffset.Parse(value).UtcDateTime;
 
     [Fact]
+    public void Reports_missing_years_across_new_year_and_ignores_disabled_records()
+    {
+        var holidays = new[] {
+            new AcademicCalendarEvent { Title = "2026", Source = AcademicCalendarEventSource.HolidayCn, SourceYear = 2026, IsOffDay = true },
+            new AcademicCalendarEvent { Title = "2027", Source = AcademicCalendarEventSource.HolidayCn, SourceYear = 2027, IsOffDay = true, IsEnabled = false }
+        };
+        var start = Utc("2026-12-31T16:00:00+08:00");
+        var deadline = ApprovalTimeliness.DeadlineUtc(start, holidays);
+        Assert.Equal(new[] { 2027 }, ApprovalTimeliness.MissingHolidayYears(start, deadline, holidays));
+        holidays[1].IsEnabled = true;
+        Assert.Empty(ApprovalTimeliness.MissingHolidayYears(start, deadline, holidays));
+    }
+
+    [Fact]
+    public void Off_day_takes_precedence_over_conflicting_makeup_workday()
+    {
+        var date = new DateOnly(2026, 12, 2);
+        var holidays = new[] {
+            new AcademicCalendarEvent { Title = "off", StartsOn = date, Source = AcademicCalendarEventSource.HolidayCn, IsOffDay = true },
+            new AcademicCalendarEvent { Title = "work", StartsOn = date, Source = AcademicCalendarEventSource.HolidayCn, IsOffDay = false }
+        };
+        Assert.Equal(Utc("2026-12-03T12:00:00+08:00"), ApprovalTimeliness.DeadlineUtc(Utc("2026-12-01T16:00:00+08:00"), holidays));
+    }
+
+    [Fact]
     public void Uses_cutoff_and_weekend_boundaries()
     {
         Assert.Equal(Utc("2026-12-02T00:00:00+08:00"), ApprovalTimeliness.DeadlineUtc(Utc("2026-12-01T15:59:59+08:00"), []));
