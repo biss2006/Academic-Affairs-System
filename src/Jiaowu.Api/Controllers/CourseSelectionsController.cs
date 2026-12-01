@@ -122,9 +122,10 @@ public sealed class CourseSelectionsController(
         var enrollments = await ProjectEnrollments(OrderEnrollments(source.Where(x =>
                 pageStudentIds.Contains(x.StudentId))))
             .ToListAsync(cancellationToken);
+        var enrollmentsByStudent = enrollments.ToLookup(x => x.StudentId);
         var summaries = pageStudents.Select(student =>
         {
-            var courses = enrollments.Where(x => x.StudentId == student.StudentId).ToList();
+            var courses = enrollmentsByStudent[student.StudentId].ToList();
             return new StudentEnrollmentSummary(
                 student.StudentId, student.StudentNumber, student.StudentName,
                 student.MajorName, student.ClassName, student.Grade, courses,
