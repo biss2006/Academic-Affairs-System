@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Domain.Identity;
+using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Configuration;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
@@ -12,6 +13,23 @@ namespace Jiaowu.Api.Controllers;
 [Route("api/business-settings")]
 public sealed class BusinessSettingsController(AppDbContext db, BusinessSettingsReader reader) : ControllerBase
 {
+    [HttpGet("approval-timeliness")]
+    [Authorize(Roles = SystemRoles.SuperAdmin)]
+    public async Task<IActionResult> GetApprovalTimeliness(CancellationToken ct) =>
+        Ok(new { enabled = await db.SystemFeatureSettings.AsNoTracking().AnyAsync(x => x.Key == "ApprovalTimeliness" && x.IsEnabled, ct) });
+
+    [HttpPut("approval-timeliness")]
+    [Authorize(Roles = SystemRoles.SuperAdmin)]
+    public async Task<IActionResult> PutApprovalTimeliness(ApprovalTimelinessRequest request, CancellationToken ct)
+    {
+        var setting = await db.SystemFeatureSettings.SingleOrDefaultAsync(x => x.Key == "ApprovalTimeliness", ct);
+        if (setting is null) { setting = new SystemFeatureSetting { Key = "ApprovalTimeliness" }; db.SystemFeatureSettings.Add(setting); }
+        setting.IsEnabled = request.Enabled;
+        setting.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
     [HttpGet("branding")]
     [AllowAnonymous]
     public IActionResult Branding() => Ok(reader.Brand());
@@ -59,3 +77,5 @@ public sealed record BusinessSettingsRequest(
     [Required, StringLength(100)] string IssuingOffice,
     [Required, StringLength(32)] string DocumentNumberPrefix,
     [Range(1, 180)] int GradeAppealWindowDays);
+
+public sealed record ApprovalTimelinessRequest(bool Enabled);

@@ -93,6 +93,15 @@ const isStudent = computed(
 );
 
 const pending = ref<any[]>([]);
+const timelinessEnabled = ref(false);
+function approvalDeadline(value: string) {
+  const utc = new Date(/(?:Z|[+-]\d\d:\d\d)$/i.test(value) ? value : value + 'Z');
+  const china = new Date(utc.getTime() + 8 * 3600000);
+  const late = china.getUTCHours() >= 16;
+  const deadline = Date.UTC(china.getUTCFullYear(), china.getUTCMonth(), china.getUTCDate() + 1, late ? 12 : 0) - 8 * 3600000;
+  const label = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(deadline);
+  return `${Date.now() >= deadline ? '已超时' : late ? '优先处理' : '当日处理'} · 目标 ${label}（北京时间）`;
+}
 const leavePanel = ref<InstanceType<typeof StudentLeavePanel> | null>(null);
 async function showLeave(id: string) {
   await leavePanel.value?.focusLeave(id);
@@ -402,6 +411,7 @@ async function load() {
         if (sequence !== loadSequence) return;
         targetMissing.value = false;
         pending.value = [data];
+        timelinessEnabled.value = false;
         pendingTotal.value = 1;
         pendingCounts.value = {};
       } else {
@@ -417,6 +427,8 @@ async function load() {
         });
         if (sequence !== loadSequence) return;
         pending.value = data.items;
+        timelinessEnabled.value = data.timelinessEnabled;
+        if (timelinessEnabled.value) oldestFirst.value = true;
         pendingTotal.value = data.total;
         pendingCounts.value = data.counts ?? {};
       }
@@ -1347,7 +1359,7 @@ onMounted(async () => {
         }}</span>
         <el-switch
           v-model="oldestFirst"
-          :disabled="!!targetApprovalId"
+          :disabled="timelinessEnabled || !!targetApprovalId"
           :active-text="t('approvalCenterExtra.oldestFirst')"
           @change="
             pendingPage = 1;
@@ -1409,6 +1421,7 @@ onMounted(async () => {
         >
         <div class="appr-body">
           <b>{{ item.title }}</b>
+          <p v-if="timelinessEnabled">{{ approvalDeadline(item.time) }}</p>
           <p>{{ item.desc }}</p>
           <small
             >{{ item.college }} ·

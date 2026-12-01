@@ -905,6 +905,8 @@ public sealed partial class ApprovalsController(
         if (overdueHours is < 1 or > 8760)
             return ValidationProblem("等待时长必须在 1 到 8760 小时之间。");
 
+        var timelinessEnabled = await db.SystemFeatureSettings.AsNoTracking().AnyAsync(x => x.Key == "ApprovalTimeliness" && x.IsEnabled, ct);
+        if (timelinessEnabled) oldestFirst = true;
         var cutoff = overdueHours.HasValue ? DateTime.UtcNow.AddHours(-overdueHours.Value) : (DateTime?)null;
         var take = checked(page * pageSize);
         var total = 0;
@@ -1201,7 +1203,7 @@ public sealed partial class ApprovalsController(
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToArray();
-        return Ok(new ApprovalPendingResult(pageItems, total, page, pageSize, counts));
+        return Ok(new ApprovalPendingResult(pageItems, total, page, pageSize, counts, timelinessEnabled));
     }
 
     [HttpGet("pending/{type}/{id:guid}")]
@@ -2015,7 +2017,7 @@ public sealed class ApprovalReviewedItem
     public bool? Approved { get; init; }
 }
 public sealed record ApprovalReviewedResult(IReadOnlyList<ApprovalReviewedItem> Items, int Total);
-public sealed record ApprovalPendingResult(IReadOnlyCollection<ApprovalItem> Items, int Total, int Page, int PageSize, IReadOnlyDictionary<string, int> Counts);
+public sealed record ApprovalPendingResult(IReadOnlyCollection<ApprovalItem> Items, int Total, int Page, int PageSize, IReadOnlyDictionary<string, int> Counts, bool TimelinessEnabled = false);
 public sealed record ApprovalRouteSettingRequest([Required] string ReviewerRole);
 public sealed record ApprovalProgressStep(string Kind, DateTime Time, string? Comment);
 public sealed record ApprovalProgressResponse(string Type, Guid Id, IReadOnlyList<ApprovalProgressStep> Steps, bool HistoryIncomplete = false);
