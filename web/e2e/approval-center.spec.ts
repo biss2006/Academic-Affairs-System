@@ -2,6 +2,28 @@ import { expect, test } from '@playwright/test'
 
 test.use({ serviceWorkers: 'block' })
 
+test('pending items warn when holiday data is missing', async ({ page }) => {
+  const user = { id: 'reviewer', userName: 'reviewer', displayName: '审核员', roles: ['AcademicAdmin'], permissions: [], effectiveDataScope: 'All' }
+  await page.addInitScript(savedUser => {
+    localStorage.setItem('jiaowu_token', 'test-token')
+    localStorage.setItem('jiaowu_user', JSON.stringify(savedUser))
+    localStorage.setItem('jiaowu_access_expires_at', '2099-01-01T00:00:00Z')
+    localStorage.setItem('jiaowu_session_expires_at', '2099-01-01T00:00:00Z')
+  }, user)
+  await page.route(url => url.pathname.startsWith('/api/'), async route => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/approvals/pending') return route.fulfill({ json: { items: [{ id: 'item-1', type: 'CourseExemption', title: '测试申请', desc: '申请事由', time: '2026-12-31T08:00:00Z', deadlineUtc: '2027-01-01T04:00:00Z', missingHolidayYears: [2026, 2027], college: '学院' }], total: 1, page: 1, pageSize: 20, counts: { CourseExemption: 1 }, timelinessEnabled: true } })
+    if (path === '/api/auth/me') return route.fulfill({ json: user })
+    if (path === '/api/approvals/reviewed') return route.fulfill({ json: { items: [], total: 0 } })
+    if (path === '/api/student-leaves/pending' || path === '/api/plugins/runtime' || path === '/api/approvals/grade-records') return route.fulfill({ json: [] })
+    return route.fulfill({ json: {} })
+  })
+  await page.goto('/approvals?tab=pending')
+  const card = page.locator('.appr-card').filter({ hasText: '测试申请' })
+  await expect(card.getByText('未发现 2026, 2027 年的已启用节假日同步数据，处理目标可能不准确，请联系管理员核查校历。')).toBeVisible()
+  await expect(card.getByText(/北京时间/)).toBeVisible()
+})
+
 test('a teacher can open a specific attendance appeal and return to all pending items', async ({ page }) => {
   const user = { id: 'teacher', userName: 'teacher', displayName: '教师', roles: ['Teacher'], permissions: [], effectiveDataScope: 'Self' }
   await page.addInitScript(savedUser => {

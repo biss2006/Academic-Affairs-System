@@ -2,6 +2,7 @@ using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
+using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Attachments;
 using Jiaowu.Api.Infrastructure.Branding;
@@ -19,6 +20,33 @@ namespace Jiaowu.Api.Tests;
 
 public sealed class ApprovalsControllerTests
 {
+    [Fact]
+    public async Task Pending_timeliness_reports_missing_holiday_years_only_when_enabled()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var setting = new SystemFeatureSetting { Key = "ApprovalTimeliness", IsEnabled = true };
+        fixture.Db.AddRange(setting, new CourseExemption {
+            StudentId = fixture.Student.Id, TeachingTaskId = fixture.CurrentTask.Id, Reason = "跨年申请",
+            SubmittedAt = new DateTime(2026, 12, 31, 8, 0, 0, DateTimeKind.Utc)
+        });
+        await fixture.Db.SaveChangesAsync();
+        var controller = new ApprovalsController(fixture.Db, new ManagerDataScope());
+        var result = await controller.GetPending(1, 20, CancellationToken.None, type: "CourseExemption");
+        var page = Assert.IsType<ApprovalPendingResult>(Assert.IsType<OkObjectResult>(result.Result).Value);
+        var item = Assert.Single(page.Items);
+        Assert.True(page.TimelinessEnabled);
+        Assert.NotNull(item.DeadlineUtc);
+        Assert.Equal(new[] { 2026, 2027 }, item.MissingHolidayYears);
+
+        setting.IsEnabled = false;
+        await fixture.Db.SaveChangesAsync();
+        result = await controller.GetPending(1, 20, CancellationToken.None, type: "CourseExemption");
+        page = Assert.IsType<ApprovalPendingResult>(Assert.IsType<OkObjectResult>(result.Result).Value);
+        item = Assert.Single(page.Items);
+        Assert.False(page.TimelinessEnabled);
+        Assert.Null(item.DeadlineUtc);
+        Assert.Null(item.MissingHolidayYears);
+    }
     [Fact]
     public async Task Development_migration_adds_stage_to_an_existing_review_event_table()
     {

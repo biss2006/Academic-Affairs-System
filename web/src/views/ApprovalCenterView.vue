@@ -96,8 +96,8 @@ const pending = ref<any[]>([]);
 const timelinessEnabled = ref(false);
 function approvalDeadline(value: string) {
   const deadline = new Date(/(?:Z|[+-]\d\d:\d\d)$/i.test(value) ? value : value + 'Z');
-  const label = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(deadline);
-  return `${Date.now() >= deadline.getTime() ? '已超时' : '处理目标'} · ${label}（北京时间）`;
+  const label = new Intl.DateTimeFormat(getDisplayLocale(), { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(deadline);
+  return t(Date.now() >= deadline.getTime() ? 'approvalDeadlineOverdue' : 'approvalDeadlineTarget', { time: label });
 }
 const leavePanel = ref<InstanceType<typeof StudentLeavePanel> | null>(null);
 async function showLeave(id: string) {

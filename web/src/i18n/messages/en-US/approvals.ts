@@ -1,4 +1,6 @@
 export default {
+  approvalDeadlineOverdue: "Overdue · {time} (Beijing time)",
+  approvalDeadlineTarget: "Target · {time} (Beijing time)",
   approvalHolidayMissing: "No enabled holiday data found for {years}. The target may be inaccurate; ask an administrator to check the calendar.",
   approvalCurrentCycleOnly: "Only the current submission cycle is shown.",
   approvalTeacherCurrentCycle:
