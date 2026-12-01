@@ -10,12 +10,29 @@ public sealed class HolidayCnClient(HttpClient httpClient)
     {
         using var response = await httpClient.GetAsync($"{year}.json", cancellationToken);
         response.EnsureSuccessStatusCode();
-        var payload = await response.Content.ReadFromJsonAsync<HolidayCnYear>(JsonOptions, cancellationToken);
-        if (payload is null || payload.Year != year || payload.Days.Count == 0)
-            throw new InvalidOperationException("节假日数据格式无效或该年份暂无数据。");
-        if (payload.Days.Any(day => string.IsNullOrWhiteSpace(day.Name) || day.Date.Year != year))
-            throw new InvalidOperationException("节假日数据包含无效日期。");
-        return payload;
+        try
+        {
+            using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("year", out var sourceYear) || sourceYear.ValueKind != JsonValueKind.Number || !sourceYear.TryGetInt32(out var parsedYear) || parsedYear != year
+                || !root.TryGetProperty("days", out var days) || days.ValueKind != JsonValueKind.Array || days.GetArrayLength() == 0
+                || !root.TryGetProperty("papers", out var papers) || papers.ValueKind != JsonValueKind.Array || papers.EnumerateArray().Any(p => p.ValueKind != JsonValueKind.String))
+                throw new InvalidOperationException("节假日数据格式无效或该年份暂无数据。");
+            var seen = new HashSet<DateOnly>();
+            foreach (var day in days.EnumerateArray())
+            {
+                if (day.ValueKind != JsonValueKind.Object || !day.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(name.GetString())
+                    || !day.TryGetProperty("date", out var date) || date.ValueKind != JsonValueKind.String || !DateOnly.TryParseExact(date.GetString(), "yyyy-MM-dd", out var parsedDate)
+                    || parsedDate.Year != year || !seen.Add(parsedDate)
+                    || !day.TryGetProperty("isOffDay", out var isOffDay) || isOffDay.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                    throw new InvalidOperationException("节假日数据包含无效日期。");
+            }
+            return root.Deserialize<HolidayCnYear>(JsonOptions) ?? throw new InvalidOperationException("节假日数据格式无效或该年份暂无数据。");
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidOperationException("节假日数据格式无效或该年份暂无数据。", exception);
+        }
     }
 }
 
