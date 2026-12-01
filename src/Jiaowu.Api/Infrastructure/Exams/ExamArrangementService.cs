@@ -283,9 +283,10 @@ public sealed class ExamArrangementService(AppDbContext db)
             if (targetRooms.Count == 0)
                 return ExamArrangementResult.Fail("尚未生成实际考场，请先分配考场。");
 
+            var targetRoomIds = targetRooms.Select(room => room.Id).ToHashSet();
             var occupiedInvigilators = plan.Rooms
                 .Where(x => !replacedRoomIds.Contains(x.Id) &&
-                            !targetRooms.Any(target => target.Id == x.Id))
+                            !targetRoomIds.Contains(x.Id))
                 .SelectMany(room => room.Invigilators.Select(item =>
                     new InvigilatorOccupancy(
                         item.TeacherId,

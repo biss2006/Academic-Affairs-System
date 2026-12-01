@@ -1999,18 +1999,24 @@ public sealed class CourseSelectionsController(
             else entries.Add(username, (personId, role, new HashSet<string>(StringComparer.Ordinal) { group }));
             return true;
         }
+        var taskIds = tasks.Select(task => task.Id).ToArray();
+        var rosterByTask = (await TeachingTaskRosterQuery.LoadForTasksAsync(db, taskIds, cancellationToken))
+            .ToLookup(student => student.TeachingTaskId);
+        var teachersByTask = includeTeachers
+            ? (await db.TeachingTaskTeachers.AsNoTracking()
+                .WhereIn(taskIds, teacher => teacher.TeachingTaskId)
+                .Select(teacher => new { teacher.TeachingTaskId, teacher.Teacher!.Id, teacher.Teacher.TeacherNumber })
+                .ToListAsync(cancellationToken)).ToLookup(teacher => teacher.TeachingTaskId)
+            : null;
         foreach (var task in tasks)
         {
             var group = "教学班 " + task.TaskNumber;
-            var students = await LoadTeachingTaskRosterAsync(task.Id, cancellationToken);
-            foreach (var student in students)
+            foreach (var student in rosterByTask[task.Id])
                 if (!AddPerson(student.StudentNumber, student.StudentId, "student", group))
                     return BadRequest(new ProblemDetails { Detail = "人员编号为空或不同人员的小写账号重复，无法安全导出。", Status = 400 });
             if (includeTeachers)
             {
-                var teachers = await db.TeachingTasks.AsNoTracking().Where(x => x.Id == task.Id)
-                    .SelectMany(x => x.Teachers.Select(t => new { t.Teacher!.Id, t.Teacher.TeacherNumber })).ToListAsync(cancellationToken);
-                foreach (var teacher in teachers)
+                foreach (var teacher in teachersByTask![task.Id])
                     if (!AddPerson(teacher.TeacherNumber, teacher.Id, teacherRole!, group))
                         return BadRequest(new ProblemDetails { Detail = "人员编号为空或不同人员的小写账号重复，无法安全导出。", Status = 400 });
             }

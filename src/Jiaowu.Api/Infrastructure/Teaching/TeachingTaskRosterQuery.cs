@@ -126,8 +126,8 @@ public static class TeachingTaskRosterQuery
                 x.Student.AdministrativeClass!.Name))
             .ToListAsync(cancellationToken);
 
-        var result = enrolledStudents.ToDictionary(
-            x => (x.TeachingTaskId, x.StudentId));
+        var result = enrolledStudents.GroupBy(x => (x.TeachingTaskId, x.StudentId))
+            .ToDictionary(group => group.Key, group => group.First());
         var studentsByClass = classStudents.ToLookup(x => x.AdministrativeClassId);
         foreach (var assignment in assignments)
         {
