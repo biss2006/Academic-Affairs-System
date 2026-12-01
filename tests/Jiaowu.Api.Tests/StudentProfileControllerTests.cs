@@ -106,7 +106,7 @@ public sealed class StudentProfileControllerTests
             "上课时需要靠前座位",
             "个人简介");
 
-        Assert.IsType<NoContentResult>(await controller.Update(
+        Assert.IsType<OkObjectResult>(await controller.Update(
             request,
             CancellationToken.None));
 
@@ -116,9 +116,43 @@ public sealed class StudentProfileControllerTests
         Assert.Equal("原姓名", updated.Name);
         Assert.Equal(administrativeClass.Id, updated.AdministrativeClassId);
         Assert.Equal(StudentStatus.Active, updated.Status);
+        Assert.NotEqual(Gender.Female, updated.Gender);
+        Assert.Null(updated.IdCardNumber);
         Assert.Equal("Alice", updated.EnglishName);
         Assert.Equal("13800000000", updated.Phone);
+        Assert.Null(updated.SpecialTags);
+        Assert.Null(updated.SpecialNeeds);
+
+        var change = await db.StudentIdentityChanges.SingleAsync();
+        Assert.Equal(ApprovalStatus.Submitted, change.Status);
+        Assert.IsType<ConflictObjectResult>(await controller.Update(request, CancellationToken.None));
+        var reviewer = new StudentIdentityChangesController(db, new ManagerDataScope(), new NoOpCache());
+        Assert.IsType<NoContentResult>(await reviewer.Review(change.Id, new IdentityReviewRequest(true, null), CancellationToken.None));
+        db.ChangeTracker.Clear();
+        updated = await db.Students.SingleAsync();
+        Assert.Equal(Gender.Female, updated.Gender);
+        Assert.Equal("370000000000000000", updated.IdCardNumber);
         Assert.Equal("听力支持, 走读", updated.SpecialTags);
+        Assert.Equal("上课时需要靠前座位", updated.SpecialNeeds);
+        Assert.IsType<ConflictObjectResult>(await reviewer.Review(change.Id, new IdentityReviewRequest(true, null), CancellationToken.None));
+
+        var secondRequest = request with { IdCardNumber = "new-number", SpecialTags = "听力支持，走读" };
+        Assert.IsType<OkObjectResult>(await controller.Update(secondRequest, CancellationToken.None));
+        var second = await db.StudentIdentityChanges.SingleAsync(x => x.Status == ApprovalStatus.Submitted);
+        Assert.DoesNotContain("SpecialTags", second.ChangesJson);
+        var outsider = new StudentIdentityChangesController(db, new OtherCollegeScope(), new NoOpCache());
+        Assert.IsType<ForbidResult>(await outsider.Review(second.Id, new IdentityReviewRequest(true, null), CancellationToken.None));
+        updated.IdCardNumber = "changed-by-admin";
+        await db.SaveChangesAsync();
+        Assert.IsType<ConflictObjectResult>(await reviewer.Review(second.Id, new IdentityReviewRequest(true, null), CancellationToken.None));
+        Assert.IsType<BadRequestObjectResult>(await reviewer.Review(second.Id, new IdentityReviewRequest(false, " "), CancellationToken.None));
+        Assert.IsType<NoContentResult>(await reviewer.Review(second.Id, new IdentityReviewRequest(false, "请重新提交"), CancellationToken.None));
+        Assert.Equal("changed-by-admin", updated.IdCardNumber);
+        var specialOnly = request with { IdCardNumber = "changed-by-admin", SpecialNeeds = "新的支持需求" };
+        Assert.IsType<OkObjectResult>(await controller.Update(specialOnly, CancellationToken.None));
+        var specialChange = await db.StudentIdentityChanges.SingleAsync(x => x.Status == ApprovalStatus.Submitted);
+        Assert.Equal("上课时需要靠前座位", updated.SpecialNeeds);
+        Assert.IsType<NoContentResult>(await reviewer.Review(specialChange.Id, new IdentityReviewRequest(false, "请补充说明"), CancellationToken.None));
         Assert.Equal("上课时需要靠前座位", updated.SpecialNeeds);
 
         var getResult = await controller.Get(CancellationToken.None);
@@ -174,5 +208,17 @@ public sealed class StudentProfileControllerTests
             null,
             DataScope.Self,
             new HashSet<string>([SystemRoles.Student]));
+    }
+
+    private sealed class ManagerDataScope : ICurrentUserDataScope
+    {
+        public CurrentUserScope Current { get; } = new(Guid.NewGuid(), "管理员", null, DataScope.All,
+            new HashSet<string>([SystemRoles.AcademicAdmin]));
+    }
+
+    private sealed class OtherCollegeScope : ICurrentUserDataScope
+    {
+        public CurrentUserScope Current { get; } = new(Guid.NewGuid(), "其他学院管理员", Guid.NewGuid(), DataScope.College,
+            new HashSet<string>([SystemRoles.CollegeAdmin]));
     }
 }

@@ -35,6 +35,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<AcademicCalendarEvent> AcademicCalendarEvents => Set<AcademicCalendarEvent>();
     public DbSet<Teacher> Teachers => Set<Teacher>();
     public DbSet<Student> Students => Set<Student>();
+    public DbSet<StudentIdentityChange> StudentIdentityChanges => Set<StudentIdentityChange>();
     public DbSet<StudentDiscipline> StudentDisciplines => Set<StudentDiscipline>();
     public DbSet<StudentDisciplineType> StudentDisciplineTypes => Set<StudentDisciplineType>();
     public DbSet<StudentDisciplineEvent> StudentDisciplineEvents => Set<StudentDisciplineEvent>();
@@ -305,6 +306,22 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<Teacher>().Property(x => x.IsArchived).IsConcurrencyToken();
         builder.Entity<Student>().HasIndex(x => x.IsArchived);
         builder.Entity<Student>().Property(x => x.IsArchived).IsConcurrencyToken();
+        builder.Entity<Student>().Property(x => x.Gender).IsConcurrencyToken();
+        builder.Entity<Student>().Property(x => x.DateOfBirth).IsConcurrencyToken();
+        builder.Entity<Student>().Property(x => x.IdCardNumber).IsConcurrencyToken();
+        builder.Entity<Student>().Property(x => x.Nationality).IsConcurrencyToken();
+        builder.Entity<Student>().Property(x => x.Ethnicity).IsConcurrencyToken();
+        builder.Entity<Student>().Property(x => x.PoliticalStatus).IsConcurrencyToken();
+        builder.Entity<Student>().Property(x => x.NativePlace).IsConcurrencyToken();
+        builder.Entity<Student>().Property(x => x.SpecialTags).IsConcurrencyToken();
+        builder.Entity<Student>().Property(x => x.SpecialNeeds).IsConcurrencyToken();
+        builder.Entity<StudentIdentityChange>(entity =>
+        {
+            entity.Property(x => x.PendingSlot).HasMaxLength(16);
+            entity.Property(x => x.Status).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.StudentId, x.PendingSlot }).IsUnique();
+            entity.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+        });
         builder.Entity<Course>().HasIndex(x => x.IsArchived);
         builder.Entity<Course>().Property(x => x.IsArchived).IsConcurrencyToken();
         builder.Entity<GradeSheet>().HasIndex(x => x.IsArchived);

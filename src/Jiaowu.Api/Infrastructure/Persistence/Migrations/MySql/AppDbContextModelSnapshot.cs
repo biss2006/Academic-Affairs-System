@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201061331_ApprovalReviewEventStage";
+    public override string LastMigrationId => "20261201084806_StudentIdentityChanges";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -7147,6 +7147,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("varchar(300)");
 
                 b.Property<DateTime?>("DateOfBirth")
+                    .IsConcurrencyToken()
                     .HasColumnType("date");
 
                 b.Property<string>("Email")
@@ -7176,10 +7177,12 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("int");
 
                 b.Property<string>("Ethnicity")
+                    .IsConcurrencyToken()
                     .HasMaxLength(50)
                     .HasColumnType("varchar(50)");
 
                 b.Property<int>("Gender")
+                    .IsConcurrencyToken()
                     .HasColumnType("int");
 
                 b.Property<string>("HouseholdAddress")
@@ -7187,6 +7190,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("varchar(300)");
 
                 b.Property<string>("IdCardNumber")
+                    .IsConcurrencyToken()
                     .HasMaxLength(30)
                     .HasColumnType("varchar(30)");
 
@@ -7200,10 +7204,12 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("varchar(50)");
 
                 b.Property<string>("Nationality")
+                    .IsConcurrencyToken()
                     .HasMaxLength(50)
                     .HasColumnType("varchar(50)");
 
                 b.Property<string>("NativePlace")
+                    .IsConcurrencyToken()
                     .HasMaxLength(100)
                     .HasColumnType("varchar(100)");
 
@@ -7216,6 +7222,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("varchar(30)");
 
                 b.Property<string>("PoliticalStatus")
+                    .IsConcurrencyToken()
                     .HasMaxLength(50)
                     .HasColumnType("varchar(50)");
 
@@ -7228,10 +7235,12 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("varchar(30)");
 
                 b.Property<string>("SpecialNeeds")
+                    .IsConcurrencyToken()
                     .HasMaxLength(1000)
                     .HasColumnType("varchar(1000)");
 
                 b.Property<string>("SpecialTags")
+                    .IsConcurrencyToken()
                     .HasMaxLength(300)
                     .HasColumnType("varchar(300)");
 
@@ -7488,6 +7497,50 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("StudentDisciplineTypes");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentIdentityChange", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("char(36)");
+
+                b.Property<string>("ChangesJson")
+                    .IsRequired()
+                    .HasColumnType("longtext");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<string>("PendingSlot")
+                    .HasMaxLength(16)
+                    .HasColumnType("varchar(16)");
+
+                b.Property<string>("ReviewComment")
+                    .HasColumnType("longtext");
+
+                b.Property<DateTime?>("ReviewedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<Guid?>("ReviewedByUserId")
+                    .HasColumnType("char(36)");
+
+                b.Property<int>("Status")
+                    .IsConcurrencyToken()
+                    .HasColumnType("int");
+
+                b.Property<Guid>("StudentId")
+                    .HasColumnType("char(36)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("StudentId", "PendingSlot")
+                    .IsUnique();
+
+                b.ToTable("StudentIdentityChanges");
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentLeave", b =>
@@ -12112,6 +12165,17 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("StudentDiscipline");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentIdentityChange", b =>
+            {
+                b.HasOne("Jiaowu.Api.Domain.Academic.Student", "Student")
+                    .WithMany()
+                    .HasForeignKey("StudentId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Student");
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.StudentLeave", b =>

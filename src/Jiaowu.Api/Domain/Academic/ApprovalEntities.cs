@@ -2,6 +2,18 @@ using Jiaowu.Api.Domain.Common;
 
 namespace Jiaowu.Api.Domain.Academic;
 
+public sealed class StudentIdentityChange : EntityBase
+{
+    public Guid StudentId { get; set; }
+    public Student? Student { get; set; }
+    public required string ChangesJson { get; set; }
+    public ApprovalStatus Status { get; set; } = ApprovalStatus.Submitted;
+    public string? PendingSlot { get; set; } = "pending";
+    public string? ReviewComment { get; set; }
+    public Guid? ReviewedByUserId { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+}
+
 public sealed class StudentLeave : EntityBase
 {
     public Guid StudentId { get; set; }

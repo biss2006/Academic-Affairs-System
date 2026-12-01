@@ -21,6 +21,7 @@ import { usePluginStore } from "../stores/plugins";
 import StudentLeavePanel from "../components/StudentLeavePanel.vue";
 import ApprovalAttachmentPicker from "../components/ApprovalAttachmentPicker.vue";
 import ApprovalAttachmentList from "../components/ApprovalAttachmentList.vue";
+import StudentIdentityChangePanel from "../components/StudentIdentityChangePanel.vue";
 
 interface CourseOption {
   teachingTaskId: string;
@@ -1338,6 +1339,7 @@ onMounted(async () => {
     </div>
 
     <section v-if="tab === 'pending'" v-loading="loading" class="appr-list">
+      <StudentIdentityChangePanel v-if="isManager && !targetApprovalId" reviewer />
       <el-alert v-if="targetApprovalId && targetApprovalType" :closable="false" :type="targetMissing ? 'warning' : 'info'" show-icon>
         {{ targetMissing ? attachmentText('该事项已处理、不存在或当前账号无权处理。', 'This item is no longer pending, does not exist, or is unavailable to this account.') : attachmentText('正在查看通知指定的待办事项。', 'Showing the item selected from the notification.') }}
         <el-button link type="primary" @click="router.replace({ path: '/approvals', query: { tab: 'pending' } })">{{ attachmentText('查看全部待办', 'Show all pending') }}</el-button>

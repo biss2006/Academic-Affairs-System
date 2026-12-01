@@ -188,6 +188,10 @@ public sealed class DevelopmentSqliteMigrator(
             """,
             cancellationToken);
 
+        await ApplyMigrationAsync("20261201_student_identity_changes", new[] {
+            "CREATE TABLE IF NOT EXISTS \"StudentIdentityChanges\" (\"Id\" TEXT NOT NULL PRIMARY KEY, \"StudentId\" TEXT NOT NULL, \"ChangesJson\" TEXT NOT NULL, \"Status\" INTEGER NOT NULL, \"PendingSlot\" TEXT NULL, \"ReviewComment\" TEXT NULL, \"ReviewedByUserId\" TEXT NULL, \"ReviewedAt\" TEXT NULL, \"CreatedAt\" TEXT NOT NULL, \"UpdatedAt\" TEXT NOT NULL, FOREIGN KEY (\"StudentId\") REFERENCES \"Students\" (\"Id\") ON DELETE RESTRICT);",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_StudentIdentityChanges_StudentId_PendingSlot\" ON \"StudentIdentityChanges\" (\"StudentId\", \"PendingSlot\");"
+        }, cancellationToken);
         await ApplyMigrationAsync("20261201_approval_review_events", new[] {
             "CREATE TABLE IF NOT EXISTS \"ApprovalReviewEvents\" (\"Id\" TEXT NOT NULL PRIMARY KEY, \"Type\" TEXT NOT NULL, \"ApprovalId\" TEXT NOT NULL, \"SecondaryId\" TEXT NULL, \"ReviewerUserId\" TEXT NOT NULL, \"ReviewedAt\" TEXT NOT NULL, \"Approved\" INTEGER NOT NULL, \"Comment\" TEXT NULL, \"CreatedAt\" TEXT NOT NULL, \"UpdatedAt\" TEXT NOT NULL);",
             "CREATE INDEX IF NOT EXISTS \"IX_ApprovalReviewEvents_ReviewerUserId_ReviewedAt\" ON \"ApprovalReviewEvents\" (\"ReviewerUserId\", \"ReviewedAt\");",

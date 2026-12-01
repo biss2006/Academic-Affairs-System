@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -83,6 +84,7 @@ public sealed class StudentProfileController(
             x => x.UserId == userId,
             cancellationToken);
         if (student is null) return NotFound();
+        if (!Enum.IsDefined(request.Gender)) return BadRequest(new { message = "性别无效。" });
         if (student.IsArchived)
             return Conflict(new ProblemDetails
             {
@@ -91,14 +93,22 @@ public sealed class StudentProfileController(
                 Status = StatusCodes.Status409Conflict
             });
 
-        student.Gender = request.Gender;
-        student.DateOfBirth = request.DateOfBirth;
+        var before = IdentitySnapshot.FromStudent(student);
+        var after = new IdentitySnapshot(request.Gender, request.DateOfBirth,
+            Normalize(request.IdCardNumber), Normalize(request.Nationality), Normalize(request.Ethnicity),
+            Normalize(request.PoliticalStatus), Normalize(request.NativePlace), NormalizeTags(request.SpecialTags, student.SpecialTags), Normalize(request.SpecialNeeds));
+        var changes = IdentityChangeSet.Create(before, after);
+        if (changes.Count > 0)
+        {
+            if (await db.StudentIdentityChanges.AnyAsync(x => x.StudentId == student.Id && x.PendingSlot == "pending", cancellationToken))
+                return Conflict(new { message = "已有个人信息修改申请正在审核，请等待处理。" });
+            db.StudentIdentityChanges.Add(new StudentIdentityChange
+            {
+                StudentId = student.Id,
+                ChangesJson = JsonSerializer.Serialize(changes)
+            });
+        }
         student.EnglishName = Normalize(request.EnglishName);
-        student.IdCardNumber = Normalize(request.IdCardNumber);
-        student.Nationality = Normalize(request.Nationality);
-        student.Ethnicity = Normalize(request.Ethnicity);
-        student.PoliticalStatus = Normalize(request.PoliticalStatus);
-        student.NativePlace = Normalize(request.NativePlace);
         student.HouseholdAddress = Normalize(request.HouseholdAddress);
         student.CurrentAddress = Normalize(request.CurrentAddress);
         student.PostalCode = Normalize(request.PostalCode);
@@ -110,17 +120,55 @@ public sealed class StudentProfileController(
         student.EmergencyContactRelationship = Normalize(
             request.EmergencyContactRelationship);
         student.EmergencyContactPhone = Normalize(request.EmergencyContactPhone);
-        student.SpecialTags = Normalize(request.SpecialTags);
-        student.SpecialNeeds = Normalize(request.SpecialNeeds);
         student.Biography = Normalize(request.Biography);
 
-        await db.SaveChangesAsync(cancellationToken);
+        try { await db.SaveChangesAsync(cancellationToken); }
+        catch (DbUpdateConcurrencyException) { return Conflict(new { message = "档案已变更，请刷新后重试。" }); }
+        catch (DbUpdateException) when (changes.Count > 0)
+        {
+            if (await db.StudentIdentityChanges.AsNoTracking().AnyAsync(x => x.StudentId == student.Id && x.PendingSlot == "pending", cancellationToken))
+                return Conflict(new { message = "已有个人信息修改申请正在审核，请等待处理。" });
+            throw;
+        }
         await cache.RemoveByTagAsync(AppCacheTags.Analytics, cancellationToken);
-        return NoContent();
+        return Ok(new { approvalSubmitted = changes.Count > 0 });
     }
 
     private static string? Normalize(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static string? NormalizeTags(string? requested, string? existing)
+    {
+        static string[] Split(string? value) => (value ?? "").Split([',', '，', ';', '；', '、'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        return Split(requested).SequenceEqual(Split(existing)) ? existing : Normalize(requested);
+    }
+}
+
+public sealed record IdentityValueChange(string Field, string? OldValue, string? NewValue);
+public sealed record IdentitySnapshot(Gender Gender, DateOnly? DateOfBirth, string? IdCardNumber,
+    string? Nationality, string? Ethnicity, string? PoliticalStatus, string? NativePlace, string? SpecialTags, string? SpecialNeeds)
+{
+    public static IdentitySnapshot FromStudent(Student s) => new(s.Gender, s.DateOfBirth, s.IdCardNumber,
+        s.Nationality, s.Ethnicity, s.PoliticalStatus, s.NativePlace, s.SpecialTags, s.SpecialNeeds);
+}
+public static class IdentityChangeSet
+{
+    public static List<IdentityValueChange> Create(IdentitySnapshot before, IdentitySnapshot after)
+    {
+        var result = new List<IdentityValueChange>();
+        void Add(string field, string? oldValue, string? newValue)
+        { if (oldValue != newValue) result.Add(new(field, oldValue, newValue)); }
+        Add("Gender", before.Gender.ToString(), after.Gender.ToString());
+        Add("DateOfBirth", before.DateOfBirth?.ToString("yyyy-MM-dd"), after.DateOfBirth?.ToString("yyyy-MM-dd"));
+        Add("IdCardNumber", before.IdCardNumber, after.IdCardNumber);
+        Add("Nationality", before.Nationality, after.Nationality);
+        Add("Ethnicity", before.Ethnicity, after.Ethnicity);
+        Add("PoliticalStatus", before.PoliticalStatus, after.PoliticalStatus);
+        Add("NativePlace", before.NativePlace, after.NativePlace);
+        Add("SpecialTags", before.SpecialTags, after.SpecialTags);
+        Add("SpecialNeeds", before.SpecialNeeds, after.SpecialNeeds);
+        return result;
+    }
 }
 
 public sealed record StudentProfileDto(

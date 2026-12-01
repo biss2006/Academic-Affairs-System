@@ -5,12 +5,14 @@ import { Check, EditPen, HomeFilled, Refresh } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
 import NativePlaceCascader from '../components/NativePlaceCascader.vue'
 import ChinesePostalCodeInput from '../components/ChinesePostalCodeInput.vue'
+import StudentIdentityChangePanel from '../components/StudentIdentityChangePanel.vue'
 import { ethnicityOptions, isChineseNationality, nationalityOptions, politicalStatusOptions } from '../data/studentIdentityOptions'
 
 const loading = ref(true)
 const { t } = useI18n()
 const saving = ref(false)
 const editing = ref(false)
+const identityChanges = ref<InstanceType<typeof StudentIdentityChangePanel> | null>(null)
 const profile = reactive<Record<string, any>>({})
 const form = reactive<Record<string, any>>({})
 
@@ -40,9 +42,7 @@ function copyToForm() {
   for (const key of editableFields) {
     form[key] = key === 'specialTags'
       ? splitSpecialTags(profile[key])
-      : key === 'nationality'
-        ? (profile[key] || '中国')
-        : (profile[key] ?? '')
+      : (profile[key] ?? '')
   }
   clearChinaOnlyFields()
 }
@@ -50,7 +50,7 @@ function copyToForm() {
 const isChinese = () => isChineseNationality(form.nationality)
 
 function clearChinaOnlyFields() {
-  if (isChineseNationality(form.nationality)) return
+  if (!form.nationality || isChineseNationality(form.nationality)) return
   form.ethnicity = ''
   form.politicalStatus = ''
   form.nativePlace = ''
@@ -85,13 +85,14 @@ function cancelEdit() {
 async function save() {
   saving.value = true
   try {
-    await http.put('/student/profile', {
+    const { data } = await http.put('/student/profile', {
       ...form,
       specialTags: (form.specialTags ?? []).join('，'),
     })
-    ElMessage.success(t('studentProfile.saved'))
+    ElMessage.success(t(data.approvalSubmitted ? 'studentProfile.approvalSubmitted' : 'studentProfile.saved'))
     editing.value = false
     await load()
+    await identityChanges.value?.load()
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   } finally {
@@ -144,6 +145,7 @@ onMounted(load)
       </template>
     </section>
 
+    <StudentIdentityChangePanel ref="identityChanges" />
     <el-form :model="form" label-position="top" class="profile-form" :disabled="!editing">
       <article class="profile-card surface-card">
         <header><span>01</span><div><h3>{{ t('studentProfile.identity') }}</h3><p>{{ t('studentProfile.identityHint') }}</p></div></header>
@@ -174,6 +176,7 @@ onMounted(load)
 
       <article class="profile-card surface-card attention-card">
         <header><span>03</span><div><h3>{{ t('studentProfile.emergency') }}</h3><p>{{ t('studentProfile.emergencyHint') }}</p></div></header>
+        <el-alert :title="t('studentProfile.specialReviewHint')" type="info" :closable="false" show-icon />
         <div class="form-grid">
           <el-form-item :label="t('studentProfile.emergencyContact')"><el-input v-model="form.emergencyContactName" maxlength="50" /></el-form-item>
           <el-form-item :label="t('studentProfile.relationship')"><el-input v-model="form.emergencyContactRelationship" maxlength="30" /></el-form-item>

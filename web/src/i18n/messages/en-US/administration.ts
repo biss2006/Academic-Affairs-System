@@ -1484,8 +1484,10 @@ export default {
     refresh: "Refresh",
     edit: "Edit profile",
     cancel: "Cancel",
-    save: "Save directly",
-    saved: "Profile saved. No approval is required.",
+    save: "Save",
+    saved: "Profile saved.",
+    approvalSubmitted: "Everyday details were saved. Changes requiring approval have been submitted and take effect when approved.",
+    specialReviewHint: "Changes to special tags and special needs require approval. Emergency contacts and biographies can be saved directly.",
     visibilityNotice:
       "Your phone number, email, WeChat, emergency contact, special tags, and notes are visible to your instructors and included in class-roster exports.",
     studentNumber: "Student number",
@@ -1505,7 +1507,7 @@ export default {
     unset: "Not set",
     identity: "Identity and background",
     identityHint:
-      "Common identity details other than student number and name can be maintained directly.",
+      "Changes to gender, date of birth, ID number, nationality, ethnicity, political status and native place require approval.",
     englishName: "English name",
     gender: "Gender",
     birthDate: "Date of birth",
