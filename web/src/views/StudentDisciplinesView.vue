@@ -2,6 +2,7 @@
 import CustomExportDialog from '../components/CustomExportDialog.vue'
 import { downloadApiFile } from '../api/excel'
 import { onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import http, { apiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
@@ -56,7 +57,8 @@ async function transition(next: string) {
     await http.post(`/student-disciplines/${selected.value.id}/transition`, { state: next, comment: result.value || null }); ElMessage.success('操作成功'); await load(); await detail(selected.value.id)
   } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(apiErrorMessage(e)) }
 }
-onMounted(() => { void load(); void loadTypes() })
+const route = useRoute()
+onMounted(() => { void load(); void loadTypes(); const id = route.query.id; if (typeof id === 'string') void detail(id) })
 </script>
 
 <template>

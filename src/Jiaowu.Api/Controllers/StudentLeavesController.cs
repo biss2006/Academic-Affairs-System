@@ -69,8 +69,8 @@ public sealed class StudentLeavesController(AppDbContext db, ICurrentUserDataSco
 
     [HttpGet("pending")]
     [Authorize(Roles = Managers)]
-    public async Task<IActionResult> Pending(CancellationToken ct) => Ok(await Scoped()
-        .Where(x => x.Status == StudentLeaveStatus.Submitted)
+    public async Task<IActionResult> Pending(CancellationToken ct, Guid? id = null) => Ok(await Scoped()
+        .Where(x => x.Status == StudentLeaveStatus.Submitted && (id == null || x.Id == id))
         .OrderBy(x => x.CreatedAt).Take(200)
         .Select(x => new { x.Id, StudentName = x.Student!.Name, x.Student.StudentNumber, x.Type, x.StartAt, x.EndAt, x.Reason, x.CreatedAt })
         .ToListAsync(ct));

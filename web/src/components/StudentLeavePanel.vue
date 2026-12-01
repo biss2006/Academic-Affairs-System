@@ -6,6 +6,7 @@ import http, { apiErrorMessage } from '../api/http'
 import { downloadApiFile } from '../api/excel'
 
 const props = defineProps<{ student: boolean; manager: boolean }>()
+const emit = defineEmits<{ reviewed: [] }>()
 const { locale } = useI18n()
 const zh = computed(() => locale.value.startsWith('zh'))
 const tr = (cn: string, en: string) => zh.value ? cn : en
@@ -49,6 +50,11 @@ async function load() {
   try { rows.value = (await http.get(props.student ? '/student-leaves/mine' : '/student-leaves/pending')).data }
   catch (e) { ElMessage.error(apiErrorMessage(e) || tr('加载请假记录失败', 'Could not load leave requests')) }
 }
+async function focusLeave(id: string) {
+  try { rows.value = (await http.get('/student-leaves/pending', { params: { id } })).data }
+  catch (e) { ElMessage.error(apiErrorMessage(e)) }
+}
+defineExpose({ focusLeave })
 async function submit() {
   if (!form.startAt || !form.endAt || !form.reason.trim() || new Date(form.endAt) <= new Date(form.startAt)) {
     ElMessage.warning(tr('请填写有效的起止时间和事由', 'Enter a valid time range and reason')); return
@@ -77,7 +83,7 @@ async function review(row: any, approved: boolean) {
     const result = await ElMessageBox.prompt(tr('请填写审核意见（驳回时必填）', 'Review comment (required when rejecting)'), tr('审核请假', 'Review leave'), {
       inputValidator: (value: string) => approved || !!value?.trim() || tr('请填写驳回原因', 'Enter a reason'), inputType: 'textarea',
     })
-    await http.post(`/student-leaves/${row.id}/review`, { approved, comment: result.value }); await load()
+    await http.post(`/student-leaves/${row.id}/review`, { approved, comment: result.value }); await load(); emit('reviewed')
     ElMessage.success(tr('审核完成', 'Review saved'))
   } catch (e) { if (e !== 'cancel' && e !== 'close') ElMessage.error(apiErrorMessage(e) || tr('审核失败', 'Review failed')) }
 }
