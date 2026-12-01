@@ -272,6 +272,7 @@ public sealed class ExperimentGradesController(
         headers.Add("实验合成总分（仅已发布项目）");
         if (columnsOnly) return Ok(headers);
 
+        var recordsBySheet = sheets.Select(sheet => sheet.Records.ToLookup(record => record.StudentId)).ToArray();
         var rows = students.Select(student =>
         {
             var values = new List<object?>
@@ -285,8 +286,8 @@ public sealed class ExperimentGradesController(
                 student.Name,
                 student.AdministrativeClass!.Name
             };
-            values.AddRange(sheets.Select(sheet => (object?)sheet.Records
-                .FirstOrDefault(record => record.StudentId == student.Id)
+            values.AddRange(recordsBySheet.Select(records => (object?)records[student.Id]
+                .FirstOrDefault()
                 ?.TotalScore));
             values.Add(aggregate.Scores.GetValueOrDefault(student.Id));
             return (IReadOnlyList<object?>)values;

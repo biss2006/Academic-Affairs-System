@@ -653,6 +653,10 @@ public sealed class ExperimentsController(
                 return ConflictProblem("所选实验课中已存在相同实验项目编码和周次，不能重复生成。");
         }
 
+        var occurrencesByTask = scheduledOccurrences.ToLookup(item => item.Entry.TeachingTaskId);
+        var firstWeekByEntry = scheduledOccurrences.GroupBy(item => item.Entry.Id)
+            .ToDictionary(group => group.Key, group => group.Min(item => item.Week));
+        var legacyByEntry = legacyProjects.ToLookup(item => item.ScheduleEntryId);
         var projects = new List<ExperimentProject>(tasks.Count * definitionCount);
         foreach (var task in tasks)
         {
@@ -662,20 +666,16 @@ public sealed class ExperimentsController(
 
             IEnumerable<(ScheduleEntry? Entry, int? Week)> taskOccurrences =
                 request.ArrangementMode == ExperimentArrangementMode.Centralized
-                    ? scheduledOccurrences
-                        .Where(item => item.Entry.TeachingTaskId == task.Id)
+                    ? occurrencesByTask[task.Id]
                         .Select(item => ((ScheduleEntry?)item.Entry, (int?)item.Week))
                     : [(null, null)];
             foreach (var occurrence in taskOccurrences)
             {
                 var scheduleEntry = occurrence.Entry;
-                var legacy = scheduleEntry is null ? null : legacyProjects
-                    .SingleOrDefault(x => x.ScheduleEntryId == scheduleEntry.Id);
+                var legacy = scheduleEntry is null ? null : legacyByEntry[scheduleEntry.Id].SingleOrDefault();
                 if (legacy is not null)
                 {
-                    var firstWeek = scheduledOccurrences
-                        .Where(item => item.Entry.Id == scheduleEntry!.Id)
-                        .Min(item => item.Week);
+                    var firstWeek = firstWeekByEntry[scheduleEntry!.Id];
                     if (occurrence.Week == firstWeek)
                     {
                         legacy.ScheduleWeek = occurrence.Week;
@@ -1491,9 +1491,10 @@ public sealed class ExperimentsController(
                 if (reservedCount + students.Count > session.Capacity)
                     return ConflictProblem(SharedResourceText.Get(localizer, "Experiments.Session.RemainingSeats", Math.Max(0, session.Capacity - reservedCount)));
 
+                var bookingsByStudent = existingBookings.ToLookup(x => x.StudentId);
                 foreach (var student in students)
                 {
-                    var existing = existingBookings.FirstOrDefault(x => x.StudentId == student.Id);
+                    var existing = bookingsByStudent[student.Id].FirstOrDefault();
                     if (existing is null)
                     {
                         db.ExperimentBookings.Add(new ExperimentBooking

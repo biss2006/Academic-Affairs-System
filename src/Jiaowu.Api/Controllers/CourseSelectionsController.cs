@@ -1065,12 +1065,12 @@ public sealed class CourseSelectionsController(
 
                 var now = DateTime.UtcNow;
                 var enrolled = 0;
+                var enrollmentsByStudent = existingEnrollments.ToLookup(x => x.StudentId);
                 foreach (var student in students)
                 {
                     var isRetake = await IsEligibleForRetakeAsync(
                         student.Id, task.CourseId, round.AcademicTermId, cancellationToken);
-                    var enrollment = existingEnrollments
-                        .FirstOrDefault(x => x.StudentId == student.Id);
+                    var enrollment = enrollmentsByStudent[student.Id].FirstOrDefault();
                     if (enrollment is null)
                     {
                         enrollment = new CourseEnrollment
