@@ -95,12 +95,9 @@ const isStudent = computed(
 const pending = ref<any[]>([]);
 const timelinessEnabled = ref(false);
 function approvalDeadline(value: string) {
-  const utc = new Date(/(?:Z|[+-]\d\d:\d\d)$/i.test(value) ? value : value + 'Z');
-  const china = new Date(utc.getTime() + 8 * 3600000);
-  const late = china.getUTCHours() >= 16;
-  const deadline = Date.UTC(china.getUTCFullYear(), china.getUTCMonth(), china.getUTCDate() + 1, late ? 12 : 0) - 8 * 3600000;
+  const deadline = new Date(/(?:Z|[+-]\d\d:\d\d)$/i.test(value) ? value : value + 'Z');
   const label = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(deadline);
-  return `${Date.now() >= deadline ? '已超时' : late ? '优先处理' : '当日处理'} · 目标 ${label}（北京时间）`;
+  return `${Date.now() >= deadline.getTime() ? '已超时' : '处理目标'} · ${label}（北京时间）`;
 }
 const leavePanel = ref<InstanceType<typeof StudentLeavePanel> | null>(null);
 async function showLeave(id: string) {
@@ -1421,7 +1418,7 @@ onMounted(async () => {
         >
         <div class="appr-body">
           <b>{{ item.title }}</b>
-          <p v-if="timelinessEnabled">{{ approvalDeadline(item.time) }}</p>
+          <p v-if="timelinessEnabled && item.deadlineUtc">{{ approvalDeadline(item.deadlineUtc) }}</p>
           <p>{{ item.desc }}</p>
           <small
             >{{ item.college }} ·

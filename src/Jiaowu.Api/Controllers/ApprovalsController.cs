@@ -1203,6 +1203,13 @@ public sealed partial class ApprovalsController(
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToArray();
+        if (timelinessEnabled && pageItems.Length > 0)
+        {
+            var holidays = await db.AcademicCalendarEvents.AsNoTracking()
+                .Where(x => x.IsEnabled && x.Source == AcademicCalendarEventSource.HolidayCn && x.IsOffDay != null)
+                .ToListAsync(ct);
+            pageItems = pageItems.Select(x => x with { DeadlineUtc = ApprovalTimeliness.DeadlineUtc(x.Time, holidays) }).ToArray();
+        }
         return Ok(new ApprovalPendingResult(pageItems, total, page, pageSize, counts, timelinessEnabled));
     }
 
@@ -2006,7 +2013,7 @@ public sealed partial class ApprovalsController(
         ApprovalsErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
 }
 
-public sealed record ApprovalItem(Guid Id, string Type, string Label, string Title, string Desc, DateTime Time, string College, string? Stage = null, Guid? SecondaryId = null);
+public sealed record ApprovalItem(Guid Id, string Type, string Label, string Title, string Desc, DateTime Time, string College, string? Stage = null, Guid? SecondaryId = null, DateTime? DeadlineUtc = null);
 public sealed class ApprovalReviewedItem
 {
     public Guid Id { get; init; }

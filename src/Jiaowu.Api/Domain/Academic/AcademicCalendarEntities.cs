@@ -3,7 +3,7 @@ using Jiaowu.Api.Domain.Common;
 namespace Jiaowu.Api.Domain.Academic;
 
 /// <summary>
-/// 校历中的独立日程。它仅用于展示和提醒，不参与任何业务流程的状态判断或截止限制。
+/// 校历中的独立日程。同步的节假日用于审批时限提示，其余日程用于展示和提醒。
 /// </summary>
 public sealed class AcademicCalendarEvent : EntityBase
 {
