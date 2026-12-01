@@ -3,6 +3,8 @@ import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import http, { apiErrorMessage } from '../api/http'
+import AttachmentFileList from './AttachmentFileList.vue'
+
 const props = defineProps<{ type: string; id: string }>()
 const { locale } = useI18n()
 const files = ref<{ id: string; fileName: string; length: number }[]>([])
@@ -15,5 +17,9 @@ async function download(file: { id: string; fileName: string }) {
 }
 </script>
 <template>
-  <section><strong>{{ locale.startsWith('zh') ? '附件' : 'Attachments' }}</strong><p v-if="!files.length">{{ locale.startsWith('zh') ? '暂无附件' : 'No attachments' }}</p><div v-for="file in files" :key="file.id"><el-button link type="primary" @click="download(file)">{{ file.fileName }}</el-button> ({{ (file.length / 1024).toFixed(1) }} KiB)</div></section>
+  <section>
+    <strong>{{ locale.startsWith('zh') ? '附件' : 'Attachments' }}</strong>
+    <p v-if="!files.length" class="attachment-hint">{{ locale.startsWith('zh') ? '暂无附件' : 'No attachments' }}</p>
+    <AttachmentFileList v-else :files="files" @download="download" />
+  </section>
 </template>

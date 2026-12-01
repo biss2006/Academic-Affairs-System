@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import http, { apiErrorMessage } from '../api/http'
+import AttachmentFileList from './AttachmentFileList.vue'
 import { downloadApiFile } from '../api/excel'
 
+const policyHintId = useId()
 const props = defineProps<{ student: boolean; manager: boolean }>()
 const emit = defineEmits<{ reviewed: [] }>()
 const { locale } = useI18n()
@@ -124,15 +126,17 @@ onMounted(async () => {
         <el-form-item :label="tr('结束时间', 'End')"><el-date-picker v-model="form.endAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" /></el-form-item>
         <el-form-item :label="tr('请假事由', 'Reason')"><el-input v-model="form.reason" type="textarea" maxlength="500" show-word-limit /></el-form-item>
         <el-form-item :label="tr('附件', 'Attachments')">
-          <input ref="fileInput" type="file" multiple :accept="filePolicy.allowedExtensions" @change="selectFiles" />
-          <p>{{ tr('允许格式', 'Allowed') }}: {{ filePolicy.allowedExtensions }}；{{ tr('单文件最大', 'Maximum per file') }}: {{ (filePolicy.maxFileBytes / 1048576).toFixed(1) }} MiB；{{ tr('最多', 'Maximum') }} {{ filePolicy.maxFileCount }}；{{ tr('单次请求总大小不超过约 100 MiB', 'Total request size is limited to about 100 MiB') }}</p>
+          <div class="attachment-picker">
+            <input ref="fileInput" :aria-label="tr('附件', 'Attachments')" :aria-describedby="policyHintId" type="file" multiple :accept="filePolicy.allowedExtensions" @change="selectFiles" />
+            <p :id="policyHintId" class="attachment-hint">{{ tr('允许格式', 'Allowed') }}: {{ filePolicy.allowedExtensions }}；{{ tr('单文件最大', 'Maximum per file') }}: {{ (filePolicy.maxFileBytes / 1048576).toFixed(1) }} MiB；{{ tr('最多', 'Maximum') }} {{ filePolicy.maxFileCount }}；{{ tr('单次请求总大小不超过约 100 MiB', 'Total request size is limited to about 100 MiB') }}</p>
+          </div>
         </el-form-item>
       </el-form>
       <template #footer><el-button @click="dialog = false">{{ tr('取消', 'Cancel') }}</el-button><el-button type="primary" :loading="busy" @click="submit">{{ tr('提交', 'Submit') }}</el-button></template>
     </el-dialog>
     <el-dialog v-model="attachmentDialog" :title="tr('附件', 'Attachments')" width="min(560px, 95vw)">
       <el-empty v-if="!attachments.length" :description="tr('暂无附件', 'No attachments')" />
-      <div v-for="file in attachments" :key="file.id"><el-button link type="primary" @click="downloadAttachment(file)">{{ file.fileName }}</el-button> ({{ (file.length / 1024).toFixed(1) }} KiB)</div>
+      <AttachmentFileList v-else :files="attachments" @download="downloadAttachment" />
     </el-dialog>
   </section>
 </template>

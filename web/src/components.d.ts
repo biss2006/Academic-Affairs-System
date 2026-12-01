@@ -16,6 +16,7 @@ declare module 'vue' {
     ApprovalAttachmentPicker: typeof import('./components/ApprovalAttachmentPicker.vue')['default']
     AppUpdateManagementPanel: typeof import('./components/AppUpdateManagementPanel.vue')['default']
     ArchiveDialog: typeof import('./components/ArchiveDialog.vue')['default']
+    AttachmentFileList: typeof import('./components/AttachmentFileList.vue')['default']
     ChinesePostalCodeInput: typeof import('./components/ChinesePostalCodeInput.vue')['default']
     CourseDiscussionPanel: typeof import('./components/CourseDiscussionPanel.vue')['default']
     CustomExportDialog: typeof import('./components/CustomExportDialog.vue')['default']

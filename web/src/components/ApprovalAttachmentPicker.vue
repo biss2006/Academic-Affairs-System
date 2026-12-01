@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import http, { apiErrorMessage } from '../api/http'
 
+const policyHintId = useId()
 const props = defineProps<{ type: string }>()
 const emit = defineEmits<{ change: [files: File[]] }>()
 const { locale } = useI18n()
@@ -25,8 +26,8 @@ function change(event: Event) {
 }
 </script>
 <template>
-  <div>
-    <input type="file" multiple :disabled="!ready" :accept="policy.allowedExtensions" @change="change" />
-    <p v-if="ready">{{ policy.allowedExtensions }} · {{ (policy.maxFileBytes / 1048576).toFixed(1) }} MiB / {{ locale.startsWith('zh') ? '文件' : 'file' }} · {{ locale.startsWith('zh') ? '最多' : 'up to' }} {{ policy.maxFileCount }} · {{ locale.startsWith('zh') ? '总计不超过 100 MiB' : '100 MiB total' }}</p>
+  <div class="attachment-picker">
+    <input type="file" :aria-label="locale.startsWith('zh') ? '附件' : 'Attachments'" :aria-describedby="ready ? policyHintId : undefined" multiple :disabled="!ready" :accept="policy.allowedExtensions" @change="change" />
+    <p v-if="ready" :id="policyHintId" class="attachment-hint">{{ policy.allowedExtensions }} · {{ (policy.maxFileBytes / 1048576).toFixed(1) }} MiB / {{ locale.startsWith('zh') ? '文件' : 'file' }} · {{ locale.startsWith('zh') ? '最多' : 'up to' }} {{ policy.maxFileCount }} · {{ locale.startsWith('zh') ? '总计不超过 100 MiB' : '100 MiB total' }}</p>
   </div>
 </template>

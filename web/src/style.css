@@ -2001,6 +2001,32 @@ button:focus-visible {
 .el-form-item__label { color: var(--text-secondary); font-weight: 600; }
 .el-alert { border-radius: var(--radius-control); line-height: 1.6; }
 .el-empty__description p { color: var(--muted); line-height: 1.6; }
+.attachment-picker { width: 100%; min-width: 0; }
+.attachment-picker input[type="file"] {
+  width: 100%;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.attachment-picker input::file-selector-button {
+  margin-inline-end: 8px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--action-primary);
+  background: var(--selection-surface);
+  font: inherit;
+  cursor: pointer;
+}
+.attachment-picker input:disabled::file-selector-button {
+  color: var(--button-disabled-text);
+  background: var(--button-disabled-surface);
+  cursor: not-allowed;
+}
+.attachment-hint { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
 .el-dialog__title { color: var(--ink); font-weight: 650; }
 
 /* Keyboard focus stays visible on native controls and component navigation. */
