@@ -498,6 +498,7 @@ public sealed class StudentStatusChangesController(
 
     [HttpPost]
     [Authorize(Roles = SystemRoles.Student)]
+    [ApprovalWindow("StudentStatusChange")]
     public async Task<ActionResult> Create(
         StudentStatusChangeRequest request,
         CancellationToken token)
@@ -516,6 +517,7 @@ public sealed class StudentStatusChangesController(
 
     [HttpPost("students/{studentId:guid}")]
     [Authorize(Roles = SystemRoles.Counselor + "," + SystemRoles.CollegeAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.SuperAdmin)]
+    [ApprovalWindow("StudentStatusChange")]
     public async Task<ActionResult> CreateForStudent(Guid studentId, StudentStatusChangeRequest request, CancellationToken token)
     {
         return await db.ExecuteInRetriableTransactionAsync<ActionResult>(async transaction =>

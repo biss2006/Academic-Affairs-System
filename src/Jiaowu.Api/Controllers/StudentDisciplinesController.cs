@@ -118,6 +118,7 @@ public sealed class StudentDisciplinesController(AppDbContext db, ICurrentUserDa
     }
 
     [HttpPost("{id:guid}/transition")]
+    [ApprovalWindow("StudentDiscipline")]
     public async Task<IActionResult> Transition(Guid id, TransitionInput input, CancellationToken token)
     {
         var item = await Scoped().SingleOrDefaultAsync(x => x.Id == id, token);

@@ -54,6 +54,7 @@ public sealed class StudentLeavesController(AppDbContext db, ICurrentUserDataSco
 
     [HttpPost]
     [Authorize(Roles = SystemRoles.Student)]
+    [ApprovalWindow("StudentLeave")]
     public async Task<IActionResult> Create(CreateStudentLeaveRequest request, CancellationToken ct)
     {
         if (!Enum.IsDefined(request.Type) || request.StartAt == default || request.EndAt == default || request.EndAt <= request.StartAt || string.IsNullOrWhiteSpace(request.Reason))

@@ -188,6 +188,11 @@ public sealed class DevelopmentSqliteMigrator(
             """,
             cancellationToken);
 
+        await ApplyMigrationAsync("20261201_approval_application_windows", new[] {
+            "CREATE TABLE IF NOT EXISTS \"ApprovalApplicationWindows\" (\"Id\" TEXT NOT NULL PRIMARY KEY, \"ApprovalType\" TEXT NOT NULL, \"StartsAtUtc\" TEXT NULL, \"EndsAtUtc\" TEXT NULL, \"CreatedAt\" TEXT NOT NULL, \"UpdatedAt\" TEXT NOT NULL);",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ApprovalApplicationWindows_ApprovalType\" ON \"ApprovalApplicationWindows\" (\"ApprovalType\");"
+        }, cancellationToken);
+
         await ApplyMigrationAsync("20261121_notification_system_settings", new[] {
             "CREATE TABLE IF NOT EXISTS \"NotificationSystemSettings\" (\"Id\" TEXT NOT NULL PRIMARY KEY, \"EmailEnabled\" INTEGER NOT NULL, \"EmailFromAddress\" TEXT NOT NULL, \"EmailFromName\" TEXT NOT NULL, \"MaxAttempts\" INTEGER NOT NULL, \"CreatedAt\" TEXT NOT NULL, \"UpdatedAt\" TEXT NOT NULL);"
         }, cancellationToken);

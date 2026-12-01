@@ -1082,6 +1082,7 @@ public sealed class AttendanceController(
 
     [HttpPost("records/appeal")]
     [Authorize(Roles = SystemRoles.Student)]
+    [ApprovalWindow("AttendanceAppeal")]
     public async Task<ActionResult> SubmitAppeal(
         AttendanceAppealRequest request,
         CancellationToken cancellationToken)

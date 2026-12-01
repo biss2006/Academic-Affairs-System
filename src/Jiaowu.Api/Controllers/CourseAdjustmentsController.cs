@@ -313,6 +313,7 @@ public sealed class CourseAdjustmentsController(
 
     [HttpPost]
     [Authorize(Roles = Applicants)]
+    [ApprovalWindow("CourseAdjustment")]
     public async Task<ActionResult> Create(
         CourseAdjustmentRequest request,
         CancellationToken cancellationToken)
@@ -394,6 +395,7 @@ public sealed class CourseAdjustmentsController(
 
     [HttpPost("{id:guid}/submit")]
     [Authorize(Roles = Applicants)]
+    [ApprovalWindow("CourseAdjustment")]
     public async Task<ActionResult> Submit(Guid id, CancellationToken cancellationToken)
     {
         var userId = currentUserDataScope.Current.UserId;

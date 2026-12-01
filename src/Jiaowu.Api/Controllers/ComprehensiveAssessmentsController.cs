@@ -1246,6 +1246,7 @@ public sealed class ComprehensiveAssessmentsController(
 
     [HttpPost("declarations/{id:guid}/submit")]
     [Authorize(Roles = SystemRoles.Student)]
+    [ApprovalWindow("AssessmentDeclaration")]
     public async Task<ActionResult> SubmitDeclaration(Guid id, CancellationToken token)
     {
         var studentId = await RequireCurrentStudentIdAsync(token);
@@ -1319,6 +1320,7 @@ public sealed class ComprehensiveAssessmentsController(
 
     [HttpPost("appeals")]
     [Authorize(Roles = SystemRoles.Student)]
+    [ApprovalWindow("AssessmentAppeal")]
     public async Task<ActionResult> CreateAppeal(ComprehensiveAssessmentAppealRequest request, CancellationToken token)
     {
         var studentId = await RequireCurrentStudentIdAsync(token);

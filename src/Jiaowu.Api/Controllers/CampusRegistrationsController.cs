@@ -82,6 +82,7 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
 
     [HttpPost("projects/{id:guid}/apply")]
     [Authorize(Roles = SystemRoles.Student)]
+    [ApprovalWindow("CampusRegistration")]
     public async Task<ActionResult> Apply(Guid id, ApplyRequest request, CancellationToken ct)
     {
         var student = await db.Students.SingleOrDefaultAsync(x => x.UserId == scope.Current.UserId, ct);

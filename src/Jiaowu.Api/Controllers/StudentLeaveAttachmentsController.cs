@@ -37,6 +37,7 @@ public sealed class StudentLeaveAttachmentsController(
     [Authorize(Roles = SystemRoles.Student)]
     [RequestSizeLimit(105_000_000)]
     [RequestFormLimits(MultipartBodyLengthLimit = 105_000_000)]
+    [ApprovalWindow("StudentLeave")]
     public async Task<IActionResult> Create([FromForm] CreateLeaveWithAttachments request, CancellationToken ct)
     {
         if (!Enum.IsDefined(request.Type) || request.StartAt == default || request.EndAt <= request.StartAt ||

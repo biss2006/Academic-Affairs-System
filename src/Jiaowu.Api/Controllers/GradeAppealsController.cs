@@ -98,6 +98,7 @@ public sealed class GradeAppealsController(
 
     [HttpPost]
     [Authorize(Roles = SystemRoles.Student)]
+    [ApprovalWindow("GradeAppeal")]
     public async Task<ActionResult> Create(
         CreateGradeAppealRequest request,
         CancellationToken cancellationToken)

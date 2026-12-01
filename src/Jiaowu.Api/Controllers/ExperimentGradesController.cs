@@ -1100,6 +1100,7 @@ public sealed class ExperimentGradesController(
 
     [HttpPost("sheets/{id:guid}/submit")]
     [Authorize(Roles = Managers)]
+    [ApprovalWindow("ExperimentGradeSheet")]
     public async Task<ActionResult> Submit(
         Guid id,
         CancellationToken cancellationToken)

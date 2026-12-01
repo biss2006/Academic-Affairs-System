@@ -88,6 +88,7 @@ public sealed class TeacherCourseApplicationsController(
 
     [HttpPost("mine")]
     [Authorize(Roles = SystemRoles.Teacher)]
+    [ApprovalWindow("TeacherCourseApplication")]
     public async Task<ActionResult> Submit(
         TeacherCourseApplicationRequest request,
         CancellationToken cancellationToken)

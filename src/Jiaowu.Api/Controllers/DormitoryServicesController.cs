@@ -849,6 +849,7 @@ public sealed class DormitoryServicesController(
 
     [HttpPost("applications")]
     [Authorize(Roles = SystemRoles.Student)]
+    [ApprovalWindow("DormitoryApplication")]
     public async Task<ActionResult> CreateApplication(CreateDormitoryApplicationRequest request, CancellationToken ct)
     {
         var studentId = await CurrentStudentId(ct);

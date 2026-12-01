@@ -20,6 +20,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ApprovalReviewEvent> ApprovalReviewEvents => Set<ApprovalReviewEvent>();
     public DbSet<ApprovalAttachmentPolicy> ApprovalAttachmentPolicies => Set<ApprovalAttachmentPolicy>();
     public DbSet<ApprovalArchiveSetting> ApprovalArchiveSettings => Set<ApprovalArchiveSetting>();
+    public DbSet<ApprovalApplicationWindow> ApprovalApplicationWindows => Set<ApprovalApplicationWindow>();
     public DbSet<ApprovalAttachment> ApprovalAttachments => Set<ApprovalAttachment>();
     public DbSet<ApprovalAttachmentStorageSetting> ApprovalAttachmentStorageSettings => Set<ApprovalAttachmentStorageSetting>();
     public DbSet<College> Colleges => Set<College>();
@@ -2326,6 +2327,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             entity.Property(x => x.ApprovalType).HasMaxLength(64).IsRequired();
             entity.Property(x => x.DepartmentsJson).HasMaxLength(2000).IsRequired();
+            entity.HasIndex(x => x.ApprovalType).IsUnique();
+        });
+
+        builder.Entity<ApprovalApplicationWindow>(entity =>
+        {
+            entity.Property(x => x.ApprovalType).HasMaxLength(64).IsRequired();
             entity.HasIndex(x => x.ApprovalType).IsUnique();
         });
 

@@ -720,6 +720,7 @@ public sealed class GradesController(
 
     [HttpPost("sheets/{id:guid}/submit-records")]
     [Authorize(Roles = SheetUsers)]
+    [ApprovalWindow("GradeSubmissionBatch")]
     public async Task<ActionResult> SubmitRecords(
         Guid id,
         GradeRecordBatchRequest request,
@@ -1005,6 +1006,7 @@ public sealed class GradesController(
 
     [HttpPost("sheets/{id:guid}/submit")]
     [Authorize(Roles = SheetUsers)]
+    [ApprovalWindow("GradeSheet")]
     public async Task<ActionResult> Submit(Guid id, CancellationToken cancellationToken)
     {
         var sheet = await AccessibleSheets()

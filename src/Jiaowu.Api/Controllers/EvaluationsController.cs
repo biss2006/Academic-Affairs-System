@@ -661,6 +661,7 @@ public sealed class EvaluationsController(
 
     [HttpPost("closure/plans/{id:guid}/complete")]
     [Authorize(Roles = SystemRoles.Teacher)]
+    [ApprovalWindow("TeachingImprovement")]
     public async Task<ActionResult> CompleteImprovementPlan(Guid id, CancellationToken cancellationToken)
     {
         var teacherId = await CurrentTeacherId(cancellationToken);

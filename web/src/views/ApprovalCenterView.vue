@@ -146,6 +146,9 @@ const approveComment = ref("");
 const reviewInProgress = ref(false);
 const workflowDialog = ref(false);
 const archiveSettingsDialog = ref(false);
+const applicationWindowsDialog = ref(false);
+const applicationWindows = ref<{ type: string; startsAt: Date | null; endsAt: Date | null }[]>([]);
+const applicationWindowSaving = ref('');
 const archiveSettings = ref<{ type: string; departmentsText: string }[]>([]);
 const archiveSaving = ref("");
 const workflowSettings = ref<{ type: string; reviewerRole: string }[]>([]);
@@ -556,6 +559,29 @@ async function openArchiveSettings() {
   } catch (e) { ElMessage.error(apiErrorMessage(e)); }
 }
 
+async function openApplicationWindows() {
+  try {
+    const { data } = await http.get('/approval-application-windows');
+    applicationWindows.value = data.map((item: { type: string; startsAt: string | null; endsAt: string | null }) => ({
+      type: item.type, startsAt: item.startsAt ? new Date(item.startsAt) : null, endsAt: item.endsAt ? new Date(item.endsAt) : null,
+    }));
+    applicationWindowsDialog.value = true;
+  } catch (e) { ElMessage.error(apiErrorMessage(e)); }
+}
+
+async function saveApplicationWindow(item: any) {
+  if (item.startsAt && item.endsAt && item.startsAt >= item.endsAt) {
+    ElMessage.error(attachmentText('结束时间必须晚于开始时间。', 'The end must be after the start.'));
+    return;
+  }
+  applicationWindowSaving.value = item.type;
+  try {
+    await http.put(`/approval-application-windows/${item.type}`, { startsAt: item.startsAt?.toISOString() ?? null, endsAt: item.endsAt?.toISOString() ?? null });
+    ElMessage.success(attachmentText('设置已保存', 'Settings saved'));
+  } catch (e) { ElMessage.error(apiErrorMessage(e)); }
+  finally { applicationWindowSaving.value = ''; }
+}
+
 async function saveArchiveSettings(item: any) {
   archiveSaving.value = item.type;
   try {
@@ -923,6 +949,7 @@ onMounted(async () => {
       <div>
         <el-button v-if="isSuperAdmin" @click="openAttachmentSettings">{{ attachmentText('附件规则', 'Attachment rules') }}</el-button>
         <el-button v-if="isSuperAdmin" @click="openArchiveSettings">{{ attachmentText('存档部门', 'Archive departments') }}</el-button>
+        <el-button v-if="isSuperAdmin" @click="openApplicationWindows">{{ attachmentText('申请时间', 'Application windows') }}</el-button>
         <el-button v-if="isSuperAdmin" @click="openWorkflowSettings">{{
           t("approvalCenterExtra.settings")
         }}</el-button>
@@ -932,6 +959,15 @@ onMounted(async () => {
       </div>
     </section>
 
+    <el-dialog v-model="applicationWindowsDialog" :title="attachmentText('申请时间限制', 'Application windows')" width="min(1000px, 95vw)">
+      <p>{{ attachmentText('按事项设置允许提交的时间，留空表示该方向不限制。时间按当前设备时区显示；开始时间包含，结束时间不包含。原有业务时间规则仍然生效。', 'Set submission windows by type. Empty fields have no limit. Times use your device time zone; the start is inclusive and the end is exclusive. Existing business rules still apply.') }}</p>
+      <el-table :data="applicationWindows">
+        <el-table-column :label="attachmentText('审批业务', 'Approval type')" min-width="150"><template #default="{ row }">{{ approvalCountLabel(row.type) }}</template></el-table-column>
+        <el-table-column :label="attachmentText('开始时间', 'Start')" min-width="220"><template #default="{ row }"><el-date-picker v-model="row.startsAt" type="datetime" clearable /></template></el-table-column>
+        <el-table-column :label="attachmentText('结束时间', 'End')" min-width="220"><template #default="{ row }"><el-date-picker v-model="row.endsAt" type="datetime" clearable /></template></el-table-column>
+        <el-table-column :label="attachmentText('操作', 'Action')" width="90"><template #default="{ row }"><el-button link type="primary" :loading="applicationWindowSaving === row.type" :disabled="!!applicationWindowSaving" @click="saveApplicationWindow(row)">{{ t('businessLabels.save') }}</el-button></template></el-table-column>
+      </el-table>
+    </el-dialog>
     <el-dialog v-model="archiveSettingsDialog" :title="attachmentText('申请表存档部门', 'Form archive departments')" width="min(800px, 95vw)">
       <p>{{ attachmentText('按审批类型设置存档部门，多个部门请用顿号或逗号分隔。', 'Configure departments by approval type, separated by commas.') }}</p>
       <el-table :data="archiveSettings">

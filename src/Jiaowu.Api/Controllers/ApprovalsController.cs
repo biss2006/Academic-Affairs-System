@@ -1266,12 +1266,14 @@ public sealed class ApprovalsController(
 
     [HttpPost("exemptions")]
     [Authorize(Roles = SystemRoles.Student)]
+    [ApprovalWindow("CourseExemption")]
     public Task<ActionResult> ApplyExemption(ExemptionRequest req, CancellationToken ct) => ApplyExemptionCore(req, null, null, ct);
 
     [HttpPost("exemptions-with-attachments")]
     [Authorize(Roles = SystemRoles.Student)]
     [RequestSizeLimit(105_000_000)]
     [RequestFormLimits(MultipartBodyLengthLimit = 105_000_000)]
+    [ApprovalWindow("CourseExemption")]
     public Task<ActionResult> ApplyExemptionWithAttachments([FromForm] CourseApplicationWithAttachments req,
         [FromServices] IConfiguration configuration, [FromServices] IWebHostEnvironment environment,
         [FromServices] ILogger<ApprovalsController> logger, CancellationToken ct) =>
@@ -1356,12 +1358,14 @@ public sealed class ApprovalsController(
 
     [HttpPost("deferred")]
     [Authorize(Roles = SystemRoles.Student)]
+    [ApprovalWindow("DeferredExam")]
     public Task<ActionResult> ApplyDeferred(ExemptionRequest req, CancellationToken ct) => ApplyDeferredCore(req, null, null, ct);
 
     [HttpPost("deferred-with-attachments")]
     [Authorize(Roles = SystemRoles.Student)]
     [RequestSizeLimit(105_000_000)]
     [RequestFormLimits(MultipartBodyLengthLimit = 105_000_000)]
+    [ApprovalWindow("DeferredExam")]
     public Task<ActionResult> ApplyDeferredWithAttachments([FromForm] CourseApplicationWithAttachments req,
         [FromServices] IConfiguration configuration, [FromServices] IWebHostEnvironment environment,
         [FromServices] ILogger<ApprovalsController> logger, CancellationToken ct) =>
@@ -1435,6 +1439,7 @@ public sealed class ApprovalsController(
     // ═══════════════ Grade Modification (3-level) ═══════════════
     [HttpPost("grade-modifications")]
     [Authorize(Roles = Teachers)]
+    [ApprovalWindow("GradeModification")]
     public async Task<ActionResult> ApplyGradeMod(GradeModRequest req, CancellationToken ct)
     {
         var record = await db.GradeRecords.Include(x => x.GradeSheet).FirstOrDefaultAsync(x => x.Id == req.GradeRecordId, ct);
@@ -1698,6 +1703,7 @@ public sealed class ApprovalsController(
 
     [HttpPost("substitutions")]
     [Authorize(Roles = SystemRoles.Student)]
+    [ApprovalWindow("CourseSubstitution")]
     public async Task<ActionResult> ApplySubstitution(SubstitutionRequest req, CancellationToken ct)
     {
         var sid = await GetStudentIdAsync(ct);

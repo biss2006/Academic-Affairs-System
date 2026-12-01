@@ -230,6 +230,7 @@ public sealed class ClassroomReservationsController(
     }
 
     [HttpPost]
+    [ApprovalWindow("ClassroomReservation")]
     public async Task<ActionResult> Create(
         CreateClassroomReservationRequest request,
         CancellationToken cancellationToken)
