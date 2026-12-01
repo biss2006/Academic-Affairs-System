@@ -36,10 +36,13 @@ public static class CourseSelectionRules
 
     public static bool HasScheduleConflict(
         IEnumerable<ScheduleEntry> candidateEntries,
-        IEnumerable<ScheduleEntry> selectedEntries) =>
-        candidateEntries.Any(candidate =>
-            selectedEntries.Any(selected =>
+        IEnumerable<ScheduleEntry> selectedEntries)
+    {
+        var selectedByDay = selectedEntries.ToLookup(entry => entry.DayOfWeek);
+        return candidateEntries.Any(candidate =>
+            selectedByDay[candidate.DayOfWeek].Any(selected =>
                 ScheduleConflictDetector.TimeOverlaps(candidate, selected)));
+    }
 
     /// <summary>
     /// Returns the overlap percentage of candidate schedule entries with selected entries.
@@ -55,11 +58,12 @@ public static class CourseSelectionRules
 
         int totalCandidatePeriods = 0;
         int overlappedPeriods = 0;
+        var selectedByDay = selectedEntries.ToLookup(entry => entry.DayOfWeek);
 
         foreach (var candidate in candidateEntries)
         {
             totalCandidatePeriods += candidate.PeriodCount;
-            foreach (var selected in selectedEntries)
+            foreach (var selected in selectedByDay[candidate.DayOfWeek])
             {
                 if (!ScheduleConflictDetector.TimeOverlaps(candidate, selected))
                     continue;

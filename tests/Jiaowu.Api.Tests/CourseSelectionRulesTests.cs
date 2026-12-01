@@ -68,6 +68,22 @@ public sealed class CourseSelectionRulesTests
             [selected]));
     }
 
+    [Fact]
+    public void Overlap_counts_only_matching_days_and_weeks_for_retake()
+    {
+        var candidate = CreateEntry(1, 1, 2, 1, 16, WeekPattern.Odd);
+        ScheduleEntry[] selected =
+        [
+            CreateEntry(2, 1, 2, 1, 16, WeekPattern.All),
+            CreateEntry(1, 1, 2, 1, 16, WeekPattern.Even),
+            CreateEntry(1, 2, 2, 1, 16, WeekPattern.Odd)
+        ];
+
+        Assert.True(CourseSelectionRules.HasScheduleConflict([candidate], selected));
+        Assert.Equal(50, CourseSelectionRules.CalculateScheduleOverlap([candidate], selected));
+        Assert.Equal(0, CourseSelectionRules.CalculateScheduleOverlap([candidate], selected[..2]));
+    }
+
     [Theory]
     [InlineData(CourseNature.GeneralRequired, true)]
     [InlineData(CourseNature.GeneralElective, false)]
