@@ -239,7 +239,7 @@ onBeforeUnmount(() => {
     </section>
 
     <template v-if="payload">
-      <section class="planning-cockpit">
+      <section class="planning-cockpit academic-banner">
         <div class="student-call-sign">
           <span>{{ t('academicPlanning.studentYear', { year: payload.student.enrollmentYear, college: payload.student.collegeName }) }}</span>
           <h3>{{ t('academicPlanning.studentPlan', { name: payload.student.name }) }}</h3>
@@ -516,13 +516,6 @@ onBeforeUnmount(() => {
   min-height: 154px;
   display: grid;
   grid-template-columns: minmax(300px, 1.2fr) minmax(230px, .7fr) minmax(280px, .9fr);
-  color: white;
-  border: 1px solid #15275b;
-  background:
-    linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px),
-    linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px),
-    linear-gradient(112deg, #142557, #253e78 63%, #0c6f70);
-  background-size: 26px 26px, 26px 26px, auto;
 }
 .student-call-sign,
 .completion-dial,

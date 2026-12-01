@@ -350,7 +350,7 @@ watch(locale, loadOverview)
 <template>
   <div v-loading="loading" class="student-overview">
     <AcademicCalendarReminder />
-    <section class="student-overview-hero">
+    <section class="student-overview-hero academic-banner">
       <div class="student-hero-copy">
         <span class="section-kicker">{{ t('dashboard.student.myPlan') }}</span>
         <h2>{{ dashboardGreeting?.title ?? t('dashboard.student.greeting.title', { greeting, name: auth.user?.displayName ?? t('dashboard.student.classmate') }) }}</h2>
@@ -567,14 +567,8 @@ watch(locale, loadOverview)
   display: flex;
   align-items: flex-end;
   gap: 30px;
-  color: white;
   overflow: hidden;
   position: relative;
-  background:
-    linear-gradient(90deg, rgba(255, 255, 255, .045) 1px, transparent 1px),
-    linear-gradient(180deg, rgba(255, 255, 255, .045) 1px, transparent 1px),
-    linear-gradient(118deg, #1a2d66, #233876 62%, #0d716c 135%);
-  background-size: 28px 28px, 28px 28px, auto;
 }
 
 .student-overview-hero::after {

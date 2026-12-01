@@ -448,7 +448,7 @@ watch(locale, async () => {
 
     <template v-else-if="data">
       <AcademicCalendarReminder />
-      <section class="overview-hero">
+      <section class="overview-hero academic-banner">
         <div class="overview-heading">
           <div class="scope-line">
             <span>{{ data.audience.scopeName }}</span>
@@ -688,12 +688,6 @@ watch(locale, async () => {
   grid-template-rows: 1fr auto;
   gap: 24px 34px;
   overflow: hidden;
-  color: #fff;
-  background:
-    linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px),
-    linear-gradient(180deg, rgba(255, 255, 255, .035) 1px, transparent 1px),
-    linear-gradient(120deg, #17284f 0%, #213a73 64%, #0b706c 125%);
-  background-size: 32px 32px, 32px 32px, auto;
 }
 
 .greeting-insights {

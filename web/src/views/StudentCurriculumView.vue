@@ -88,7 +88,7 @@ onMounted(load)
       </div>
     </section>
 
-    <section v-if="student" class="student-plan-head">
+    <section v-if="student" class="student-plan-head academic-banner">
       <div class="student-plan-identity">
         <span>{{ t('studentCurriculum.gradeCollege', { grade: student.enrollmentYear, college: student.collegeName }) }}</span>
         <h3>{{ student.name }}</h3>
@@ -230,13 +230,6 @@ onMounted(load)
   min-height: 138px;
   display: grid;
   grid-template-columns: 1fr 168px;
-  color: white;
-  border: 1px solid #21396f;
-  background:
-    linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px),
-    linear-gradient(112deg, #17295c, #273f7b 70%, #146f70);
-  background-size: 22px 22px, 22px 22px, auto;
 }
 .student-plan-identity {
   align-self: center;
