@@ -65,20 +65,21 @@ defineExpose({ open })
 </template>
 
 <style scoped>
-.export-hint { margin: 0 0 16px; color: var(--el-text-color-secondary); }
+.export-hint { margin: 0 0 16px; color: var(--muted); }
 .export-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.column-panel { border: 1px solid var(--el-border-color); border-radius: 8px; overflow: hidden; min-width: 0; }
-.panel-heading { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--el-fill-color-light); }
-.column-list { min-height: 210px; max-height: 320px; overflow-y: auto; padding: 10px; }
-.column-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin-bottom: 8px; padding: 8px 10px; border: 1px solid var(--el-border-color); border-radius: 5px; background: var(--el-bg-color); color: var(--el-text-color-primary); text-align: left; }
-.available-item { cursor: pointer; }
+.column-panel { border: 1px solid var(--line); border-radius: var(--radius-card); overflow: hidden; min-width: 0; }
+.panel-heading { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--surface-muted); }
+.column-list { max-height: 320px; overflow-y: auto; padding: 10px; }
+.column-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin-bottom: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); text-align: left; }
+.available-item { cursor: pointer; overflow-wrap: anywhere; }
 .available-item:hover { border-color: var(--el-color-primary); color: var(--el-color-primary); }
 .column-label { min-width: 0; overflow-wrap: anywhere; }
-.drag-handle { cursor: grab; color: var(--el-text-color-secondary); }
+.drag-handle { cursor: grab; color: var(--muted); }
 .column-actions { display: flex; flex-shrink: 0; gap: 3px; }
-.column-actions button { border: 0; background: transparent; color: var(--el-color-primary); cursor: pointer; font-size: 16px; }
+.column-actions button { min-width: 32px; min-height: 32px; border-radius: var(--radius-sm); border: 0; background: transparent; color: var(--el-color-primary); cursor: pointer; font-size: 16px; }
+.column-actions button:enabled:hover { background: var(--selection-surface); }
 .column-actions button:disabled { color: var(--button-disabled-text); cursor: not-allowed; }
-.empty { color: var(--el-text-color-placeholder); text-align: center; }
+.empty { color: var(--muted); text-align: center; }
 .export-options { margin-top: 16px; }
-@media (max-width: 600px) { .export-columns { grid-template-columns: 1fr; } .column-list { min-height: 80px; max-height: 180px; } }
+@media (max-width: 600px) { .export-columns { grid-template-columns: 1fr; } .column-list { max-height: 180px; } }
 </style>

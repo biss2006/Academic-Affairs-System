@@ -1504,7 +1504,6 @@ button:disabled { cursor: not-allowed; }
   .exam-row-actions { grid-column:2/-1; padding-bottom:10px; text-align:left; }
   .role-editor-summary { align-items: flex-start; flex-direction: column; gap: 4px; }
   .form-grid, .form-grid.three { grid-template-columns: 1fr; gap: 0; }
-  .el-dialog { width: calc(100vw - 24px) !important; max-height: calc(100dvh - var(--safe-area-top) - var(--safe-area-bottom) - 24px); overflow-y: auto; }
   .login-page { display: block; min-height: 100vh; background: #f4f6f9; }
   .login-story { min-height: 310px; padding: 30px 25px; }
   .story-copy { margin: auto 0 0; }
@@ -2068,10 +2067,32 @@ button:focus-visible {
   }
   .el-pagination .el-pager { max-width: 100%; flex-wrap: wrap; }
 }
-.el-dialog { overflow: hidden; border-radius: 12px; box-shadow: 0 20px 60px rgba(18, 37, 63, .25); }
-.el-dialog__header { margin-right: 0; padding: 20px 22px 16px; border-bottom: 1px solid #e6ebf1; }
-.el-dialog__body { padding: 22px; }
-.el-dialog__footer { padding: 14px 22px 20px; border-top: 1px solid #edf0f4; }
+.el-dialog:not(.is-fullscreen) {
+  display: flex;
+  flex-direction: column;
+  max-width: calc(100% - 24px);
+  max-height: calc(100dvh - var(--el-dialog-margin-top, 15vh) - 20px - var(--safe-area-bottom));
+  margin-bottom: 20px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  box-shadow: 0 20px 60px rgba(18, 37, 63, .25);
+}
+.el-dialog.is-align-center:not(.is-fullscreen) { margin: auto; }
+.el-dialog__header { flex: none; margin-right: 0; padding: 20px 22px 16px; border-bottom: 1px solid var(--line); }
+.el-dialog__header.show-close { padding-right: 52px; }
+.el-dialog__body { min-height: 0; padding: 22px; }
+.el-dialog:not(.is-fullscreen) > .el-dialog__body { overflow: auto; overscroll-behavior: contain; }
+.el-dialog__footer { flex: none; padding: 14px 22px 20px; border-top: 1px solid var(--line); }
+@media (max-width: 980px) {
+  .el-dialog:not(.is-fullscreen) {
+    width: calc(100% - 24px);
+    max-height: calc(100dvh - var(--safe-area-top) - var(--safe-area-bottom) - 24px);
+  }
+  .el-dialog:not(.is-fullscreen, .is-align-center) {
+    margin-block: calc(var(--safe-area-top) + 12px) calc(var(--safe-area-bottom) + 12px);
+  }
+}
 .el-tag { border-radius: var(--radius-sm); font-weight: 600; }
 
 @media (max-width: 760px) {

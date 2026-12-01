@@ -70,7 +70,7 @@ defineExpose({ open, showHistory })
           <p>{{ new Date(entry.createdAt).toLocaleString(locale) }}</p><p>{{ entry.reason }}</p>
         </article>
         <el-empty v-if="!busy && !history.length" :description="t('archive.noHistory')" />
-        <div class="archive-pagination">
+        <div class="cursor-pager">
           <el-button :disabled="busy || historyPage === 1" @click="historyPage--; loadHistory()">{{ t('archive.previous') }}</el-button>
           <span>{{ t('archive.page', { page: historyPage }) }}</span>
           <el-button :disabled="busy || history.length < 20" @click="historyPage++; loadHistory()">{{ t('archive.next') }}</el-button>
@@ -112,9 +112,8 @@ defineExpose({ open, showHistory })
 </template>
 
 <style scoped>
-.archive-content { max-height: 65vh; overflow: auto; min-height: 140px; }
-article { border-bottom: 1px solid var(--el-border-color-light); padding: 12px 0; overflow-wrap: anywhere; }
+.archive-content { min-height: 140px; }
+article { border-bottom: 1px solid var(--line); padding: 12px 0; overflow-wrap: anywhere; }
 p { margin: 6px 0; line-height: 1.6; }
 .archive-error { color: var(--el-color-danger); }
-.archive-pagination { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
 </style>
