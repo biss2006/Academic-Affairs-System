@@ -20,7 +20,7 @@ import { useAuthStore } from "../stores/auth";
 import { usePluginStore } from "../stores/plugins";
 import StudentLeavePanel from "../components/StudentLeavePanel.vue";
 import ApprovalAttachmentPicker from "../components/ApprovalAttachmentPicker.vue";
-import ApprovalAttachmentList from "../components/ApprovalAttachmentList.vue";
+import RecordAttachmentList from "../components/RecordAttachmentList.vue";
 import StudentIdentityChangePanel from "../components/StudentIdentityChangePanel.vue";
 
 interface CourseOption {
@@ -1182,7 +1182,7 @@ onMounted(async () => {
           <p v-if="step.comment">{{ step.comment }}</p>
         </li>
       </ol>
-      <ApprovalAttachmentList v-if="progressDialog && ['CourseExemption', 'DeferredExam', 'AssessmentDeclaration'].includes(progressType)" :key="`${progressType}-${progressId}`" :type="progressType" :id="progressId" />
+      <RecordAttachmentList v-if="progressDialog && ['CourseExemption', 'DeferredExam', 'AssessmentDeclaration'].includes(progressType)" :key="`${progressType}-${progressId}`" :endpoint="`/approval-attachments/${progressType}/${progressId}`" show-title />
       <template #footer>
         <el-button v-if="['CourseExemption', 'DeferredExam', 'CourseSubstitution', 'StudentStatusChange', 'DormitoryApplication', 'AssessmentDeclaration', 'GradeModification', 'CourseAdjustment', 'TeacherCourseApplication', 'GradeSheet', 'GradeSubmissionBatch', 'ExperimentGradeSheet'].includes(progressType)" @click="downloadApprovalForm">
           {{ attachmentText('下载 Word 申请表', 'Download Word form') }}

@@ -12,7 +12,6 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     AcademicCalendarReminder: typeof import('./components/AcademicCalendarReminder.vue')['default']
-    ApprovalAttachmentList: typeof import('./components/ApprovalAttachmentList.vue')['default']
     ApprovalAttachmentPicker: typeof import('./components/ApprovalAttachmentPicker.vue')['default']
     AppUpdateManagementPanel: typeof import('./components/AppUpdateManagementPanel.vue')['default']
     ArchiveDialog: typeof import('./components/ArchiveDialog.vue')['default']
@@ -80,6 +79,7 @@ declare module 'vue' {
     NotificationDeliverySettings: typeof import('./components/NotificationDeliverySettings.vue')['default']
     NotificationRichTextEditor: typeof import('./components/NotificationRichTextEditor.vue')['default']
     PerformanceReportPanel: typeof import('./components/PerformanceReportPanel.vue')['default']
+    RecordAttachmentList: typeof import('./components/RecordAttachmentList.vue')['default']
     RichMessageContent: typeof import('./components/RichMessageContent.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']

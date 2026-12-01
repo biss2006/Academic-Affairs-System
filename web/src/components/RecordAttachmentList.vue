@@ -5,7 +5,7 @@ import { ElMessage } from 'element-plus'
 import http, { apiErrorMessage } from '../api/http'
 import AttachmentFileList from './AttachmentFileList.vue'
 
-const props = defineProps<{ type: string; id: string }>()
+const props = defineProps<{ endpoint: string; showTitle?: boolean }>()
 const { t } = useI18n()
 const files = ref<{ id: string; fileName: string; length: number }[]>([])
 const loading = ref(true)
@@ -14,7 +14,7 @@ async function loadFiles() {
   loading.value = true
   loadError.value = ''
   try {
-    files.value = (await http.get(`/approval-attachments/${props.type}/${props.id}`)).data
+    files.value = (await http.get(props.endpoint)).data
   } catch (error) {
     loadError.value = apiErrorMessage(error)
   } finally {
@@ -25,14 +25,14 @@ onMounted(loadFiles)
 
 async function download(file: { id: string; fileName: string }) {
   try {
-    const response = await http.get(`/approval-attachments/${props.type}/${props.id}/${file.id}`, { responseType: 'blob' })
+    const response = await http.get(`${props.endpoint}/${file.id}`, { responseType: 'blob' })
     const url = URL.createObjectURL(response.data); const link = document.createElement('a'); link.href = url; link.download = file.fileName; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
   } catch (e) { ElMessage.error(apiErrorMessage(e)) }
 }
 </script>
 <template>
   <section>
-    <strong>{{ t('approvalAttachments.title') }}</strong>
+    <strong v-if="showTitle">{{ t('approvalAttachments.title') }}</strong>
     <p v-if="loading" class="attachment-hint" role="status">{{ t('approvalAttachments.loading') }}</p>
     <div v-else-if="loadError" class="attachment-error">
       <span role="alert">{{ loadError }}</span>
