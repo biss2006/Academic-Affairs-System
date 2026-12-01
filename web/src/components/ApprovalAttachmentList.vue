@@ -6,9 +6,23 @@ import http, { apiErrorMessage } from '../api/http'
 import AttachmentFileList from './AttachmentFileList.vue'
 
 const props = defineProps<{ type: string; id: string }>()
-const { locale } = useI18n()
+const { t } = useI18n()
 const files = ref<{ id: string; fileName: string; length: number }[]>([])
-onMounted(async () => { try { files.value = (await http.get(`/approval-attachments/${props.type}/${props.id}`)).data } catch (e) { ElMessage.error(apiErrorMessage(e)) } })
+const loading = ref(true)
+const loadError = ref('')
+async function loadFiles() {
+  loading.value = true
+  loadError.value = ''
+  try {
+    files.value = (await http.get(`/approval-attachments/${props.type}/${props.id}`)).data
+  } catch (error) {
+    loadError.value = apiErrorMessage(error)
+  } finally {
+    loading.value = false
+  }
+}
+onMounted(loadFiles)
+
 async function download(file: { id: string; fileName: string }) {
   try {
     const response = await http.get(`/approval-attachments/${props.type}/${props.id}/${file.id}`, { responseType: 'blob' })
@@ -18,8 +32,13 @@ async function download(file: { id: string; fileName: string }) {
 </script>
 <template>
   <section>
-    <strong>{{ locale.startsWith('zh') ? '附件' : 'Attachments' }}</strong>
-    <p v-if="!files.length" class="attachment-hint">{{ locale.startsWith('zh') ? '暂无附件' : 'No attachments' }}</p>
+    <strong>{{ t('approvalAttachments.title') }}</strong>
+    <p v-if="loading" class="attachment-hint" role="status">{{ t('approvalAttachments.loading') }}</p>
+    <div v-else-if="loadError" class="attachment-error">
+      <span role="alert">{{ loadError }}</span>
+      <el-button link type="primary" @click="loadFiles">{{ t('common.reload') }}</el-button>
+    </div>
+    <p v-else-if="!files.length" class="attachment-hint">{{ t('approvalAttachments.empty') }}</p>
     <AttachmentFileList v-else :files="files" @download="download" />
   </section>
 </template>

@@ -10,6 +10,14 @@ export default {
     hours: "hours",
     hint: "Measured from the time shown on each item. The threshold is saved in this browser.",
   },
+  approvalAttachments: {
+    title: "Attachments",
+    empty: "No attachments",
+    loading: "Loading attachments…",
+    loadingPolicy: "Loading upload requirements…",
+    limits: "Up to {size} MiB per file, {count} files and 100 MiB in total.",
+    invalid: "Attachment type, size or count does not meet the requirements.",
+  },
   approvalProgress: {
     receivingCollegeApproved: "Receiving college approved",
     receivingCollegeRejected: "Receiving college rejected",

@@ -7,19 +7,27 @@ import http, { apiErrorMessage } from '../api/http'
 const policyHintId = useId()
 const props = defineProps<{ type: string }>()
 const emit = defineEmits<{ change: [files: File[]] }>()
-const { locale } = useI18n()
-const policy = ref({ allowedExtensions: '', maxFileBytes: 0, maxFileCount: 0 })
-const ready = ref(false)
-onMounted(async () => {
-  try { policy.value = (await http.get(`/approval-attachments/policy/${props.type}`)).data; ready.value = true }
-  catch (e) { ElMessage.error(apiErrorMessage(e)) }
-})
+const { t } = useI18n()
+const policy = ref<{ allowedExtensions: string; maxFileBytes: number; maxFileCount: number }>()
+const loadError = ref('')
+async function loadPolicy() {
+  loadError.value = ''
+  try {
+    policy.value = (await http.get(`/approval-attachments/policy/${props.type}`)).data
+  } catch (error) {
+    loadError.value = apiErrorMessage(error)
+  }
+}
+onMounted(loadPolicy)
+
 function change(event: Event) {
+  const limits = policy.value
+  if (!limits) return
   const input = event.target as HTMLInputElement
   const files = Array.from(input.files ?? [])
-  const allowed = policy.value.allowedExtensions.split(',').map(x => x.trim().toLowerCase())
-  if (files.length > policy.value.maxFileCount || files.reduce((sum, x) => sum + x.size, 0) > 104857600 || files.some(x => !x.size || x.size > policy.value.maxFileBytes || !allowed.some(ext => x.name.toLowerCase().endsWith(ext)))) {
-    ElMessage.warning(locale.value.startsWith('zh') ? '附件格式、大小或数量不符合要求。' : 'Attachment type, size or count does not meet the requirements.')
+  const allowed = limits.allowedExtensions.split(',').map(x => x.trim().toLowerCase())
+  if (files.length > limits.maxFileCount || files.reduce((sum, x) => sum + x.size, 0) > 104857600 || files.some(x => !x.size || x.size > limits.maxFileBytes || !allowed.some(ext => x.name.toLowerCase().endsWith(ext)))) {
+    ElMessage.warning(t('approvalAttachments.invalid'))
     input.value = ''; emit('change', []); return
   }
   emit('change', files)
@@ -27,7 +35,14 @@ function change(event: Event) {
 </script>
 <template>
   <div class="attachment-picker">
-    <input type="file" :aria-label="locale.startsWith('zh') ? '附件' : 'Attachments'" :aria-describedby="ready ? policyHintId : undefined" multiple :disabled="!ready" :accept="policy.allowedExtensions" @change="change" />
-    <p v-if="ready" :id="policyHintId" class="attachment-hint">{{ policy.allowedExtensions }} · {{ (policy.maxFileBytes / 1048576).toFixed(1) }} MiB / {{ locale.startsWith('zh') ? '文件' : 'file' }} · {{ locale.startsWith('zh') ? '最多' : 'up to' }} {{ policy.maxFileCount }} · {{ locale.startsWith('zh') ? '总计不超过 100 MiB' : '100 MiB total' }}</p>
+    <input type="file" :aria-label="t('approvalAttachments.title')" :aria-describedby="policyHintId" multiple :disabled="!policy" :accept="policy?.allowedExtensions" @change="change" />
+    <p v-if="policy" :id="policyHintId" class="attachment-hint">
+      {{ policy.allowedExtensions }} · {{ t('approvalAttachments.limits', { size: (policy.maxFileBytes / 1048576).toFixed(1), count: policy.maxFileCount }) }}
+    </p>
+    <div v-else-if="loadError" class="attachment-error">
+      <span :id="policyHintId" role="alert">{{ loadError }}</span>
+      <el-button link type="primary" @click="loadPolicy">{{ t('common.reload') }}</el-button>
+    </div>
+    <p v-else :id="policyHintId" class="attachment-hint" role="status">{{ t('approvalAttachments.loadingPolicy') }}</p>
   </div>
 </template>

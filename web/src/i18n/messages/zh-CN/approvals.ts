@@ -9,6 +9,14 @@ export default {
     hours: "小时",
     hint: "按每条事项显示的时间计算，阈值保存在当前浏览器。",
   },
+  approvalAttachments: {
+    title: "附件",
+    empty: "暂无附件",
+    loading: "正在加载附件…",
+    loadingPolicy: "正在加载上传要求…",
+    limits: "每个文件最多 {size} MiB，最多 {count} 个文件，总计不超过 100 MiB。",
+    invalid: "附件格式、大小或数量不符合要求。",
+  },
   approvalProgress: {
     receivingCollegeApproved: "转入学院审核通过",
     receivingCollegeRejected: "转入学院驳回",
