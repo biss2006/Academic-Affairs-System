@@ -1,8 +1,12 @@
 import { expect, test } from '@playwright/test'
 
+test.use({ serviceWorkers: 'block' })
+
 const cases: { type: string; stage: string | null; secondaryId?: string; endpoint: string; body: Record<string, unknown> | null; reject?: boolean; progress?: boolean }[] = [
   { type: 'AttendanceAppeal', stage: null, secondaryId: 'sheet-1', endpoint: '/api/attendance/appeals/sheet-1/item-1/review', body: { approve: true, comment: null } },
   { type: 'StudentStatusChange', stage: 'final', endpoint: '/api/student-status-changes/item-1/review', body: { approved: true, comment: null }, progress: true },
+  { type: 'StudentStatusChange', stage: 'receivingCollege', endpoint: '/api/student-status-changes/item-1/receiving-college-review', body: { approved: true, comment: null }, progress: true },
+  { type: 'AssessmentDeclaration', stage: 'counselor', endpoint: '/api/comprehensive-assessments/declarations/item-1/review', body: { approved: true, comment: null }, progress: true },
   { type: 'TeacherCourseApplication', stage: null, endpoint: '/api/teacher-course-applications/item-1/review', body: { status: 'Approved', reviewComment: null }, progress: true },
   { type: 'ClassroomReservation', stage: null, endpoint: '/api/classroom-reservations/item-1/approve', body: { comment: null }, progress: true },
   { type: 'CampusRegistration', stage: null, endpoint: '/api/campus-registrations/applications/item-1/review', body: { approved: true, comment: null } },
@@ -13,11 +17,12 @@ const cases: { type: string; stage: string | null; secondaryId?: string; endpoin
   { type: 'CourseAdjustment', stage: null, endpoint: '/api/course-adjustments/item-1/approve', body: null, progress: true },
 ]
 
-for (const scenario of cases) test(`${scenario.type} can be ${scenario.reject ? 'rejected' : 'approved'} from the approval center`, async ({ page }) => {
+for (const scenario of cases) test(`${scenario.type} ${scenario.stage ?? 'review'} can be ${scenario.reject ? 'rejected' : 'approved'} from the approval center`, async ({ page }) => {
   if (scenario.type === 'StudentStatusChange') await page.setViewportSize({ width: 360, height: 800 })
   const pageErrors: string[] = []
   page.on('pageerror', error => pageErrors.push(error.message))
-  const user = { id: 'reviewer', userName: 'reviewer', displayName: '审核员', roles: ['AcademicAdmin'], permissions: [], effectiveDataScope: 'All' }
+  const roles = scenario.type === 'AssessmentDeclaration' ? ['Counselor'] : scenario.stage === 'receivingCollege' ? ['CollegeAdmin'] : ['AcademicAdmin']
+  const user = { id: 'reviewer', userName: 'reviewer', displayName: '审核员', roles, permissions: [], effectiveDataScope: 'All' }
   await page.addInitScript((savedUser) => {
     localStorage.setItem('jiaowu_token', 'test-token')
     localStorage.setItem('jiaowu_user', JSON.stringify(savedUser))
@@ -73,6 +78,7 @@ for (const scenario of cases) test(`${scenario.type} can be ${scenario.reject ? 
     await expect(dialog.getByText(scenario.type === 'TeacherCourseApplication' ? '本次申报开始' : '已提交')).toBeVisible()
     if (scenario.type === 'StudentStatusChange') await expect(dialog.getByText('该申请部分办理详情未留存。')).toBeVisible()
     await dialog.locator('.el-dialog__headerbtn').click()
+    await expect(dialog).toBeHidden()
   }
   if (scenario.reject) {
     await card.getByRole('button', { name: '驳回' }).click()

@@ -17,6 +17,7 @@ import {
 import http, { apiErrorMessage } from "../api/http";
 import { downloadApiFile } from "../api/excel";
 import { useAuthStore } from "../stores/auth";
+import { usePluginStore } from "../stores/plugins";
 import StudentLeavePanel from "../components/StudentLeavePanel.vue";
 import ApprovalAttachmentPicker from "../components/ApprovalAttachmentPicker.vue";
 import ApprovalAttachmentList from "../components/ApprovalAttachmentList.vue";
@@ -57,6 +58,7 @@ interface SubstitutionTarget {
 }
 
 const auth = useAuthStore();
+const plugins = usePluginStore();
 const route = useRoute();
 const router = useRouter();
 const isManager = computed(
@@ -84,7 +86,7 @@ const isApprover = computed(
     ) ?? false,
 );
 const isTeacher = computed(
-  () => auth.user?.roles.includes("Teacher") && !isManager.value,
+  () => auth.user?.roles.includes("Teacher") ?? false,
 );
 const isStudent = computed(
   () => auth.user?.roles.includes("Student") && !isManager.value,
@@ -152,6 +154,22 @@ const attachmentPolicySaving = ref("");
 const attachmentStorage = ref({ provider: 'Local', s3Configured: false });
 const attachmentStorageSaving = ref(false);
 const attachmentText = (cn: string, en: string) => getDisplayLocale().startsWith("zh") ? cn : en;
+const applicationLinks = computed(() => {
+  const roles = auth.user?.roles ?? [];
+  const has = (...required: string[]) => required.some(role => roles.includes(role));
+  const links: { label: string; path: string; plugin?: string; visible: boolean }[] = [
+    { label: attachmentText('学籍异动申请', 'Student status change'), path: '/student-status-changes', plugin: 'mingxu.student-services', visible: has('Student', 'Counselor', 'CollegeAdmin', 'AcademicAdmin', 'SuperAdmin') },
+    { label: attachmentText('住宿申请', 'Housing application'), path: '/dormitory-hygiene', plugin: 'mingxu.campus-services', visible: has('Student') },
+    { label: attachmentText('综合测评材料与申诉', 'Assessment declarations and appeals'), path: '/comprehensive-assessments', plugin: 'mingxu.comprehensive-assessment', visible: has('Student') },
+    { label: attachmentText('成绩异议', 'Grade appeal'), path: '/grades', visible: has('Student') },
+    { label: attachmentText('考勤申诉', 'Attendance appeal'), path: '/my-attendance', visible: has('Student') },
+    { label: attachmentText('校园报名', 'Campus registration'), path: '/campus-registrations', plugin: 'mingxu.campus-services', visible: has('Student') },
+    { label: attachmentText('教室借用', 'Classroom reservation'), path: '/classroom-reservations', plugin: 'mingxu.campus-services', visible: roles.length > 0 },
+    { label: attachmentText('课程申报', 'Course application'), path: '/teaching-preferences', visible: has('Teacher') },
+    { label: attachmentText('学生处分申请', 'Student discipline'), path: '/student-disciplines', visible: has('Counselor', 'CollegeAdmin', 'AcademicAdmin', 'StudentAffairsAdmin', 'SuperAdmin') },
+  ];
+  return links.filter(link => link.visible && plugins.isEnabled(link.plugin));
+});
 const progressDialog = ref(false);
 const progressSteps = ref<
   { kind: string; time: string; comment?: string | null }[]
@@ -217,6 +235,7 @@ const actionableApprovalTypes = [
 ];
 const isActionable = (item: any) =>
   actionableApprovalTypes.includes(item.type) ||
+  (item.type === "AssessmentDeclaration" && item.stage === "counselor") ||
   (item.type === "DormitoryApplication" && item.stage === "counselor");
 
 const selectedCourse = computed(() =>
@@ -680,6 +699,10 @@ async function submitReview(item: any, approved: boolean, comment: string) {
       `/dormitory-services/applications/${item.id}/counselor-review`,
       { approved, comment: comment || null },
     );
+  else if (item.type === "AssessmentDeclaration" && item.stage === "counselor")
+    await http.post(`/comprehensive-assessments/declarations/${item.id}/review`, {
+      approved, comment: comment || null,
+    });
   else {
     const ep = approvalEndpoint(item.type);
     if (!ep) return false;
@@ -1105,6 +1128,13 @@ onMounted(async () => {
       </button>
     </section>
 
+    <section v-if="applicationLinks.length" class="application-directory">
+      <h3>{{ attachmentText('其他申请事项', 'Other applications') }}</h3>
+      <div class="application-directory-links">
+        <el-button v-for="link in applicationLinks" :key="link.path" @click="router.push(link.path)">{{ link.label }}</el-button>
+      </div>
+    </section>
+
     <div class="approval-tabs">
       <el-segmented
         v-model="tab"
@@ -1313,7 +1343,7 @@ onMounted(async () => {
           </div>
           <div class="appr-actions">
             <el-button v-if="progressTypes.has(item.type)" size="small" text type="primary" @click="openProgress(item.type, item.id)">{{ t('approvalProgress.title') }}</el-button>
-            <el-button v-if="approvalRoute(item.type)" size="small" text type="primary" @click="$router.push(approvalRoute(item.type))">{{ t('approvalBatch.view') }}</el-button>
+            <el-button v-if="approvalRoute(item.type)" size="small" text type="primary" @click="$router.push({ path: approvalRoute(item.type), query: item.type === 'StudentDiscipline' ? { id: item.id } : {} })">{{ t('approvalBatch.view') }}</el-button>
           </div>
         </article>
         <el-empty v-if="!reviewed.length" :description="attachmentText('暂无已处理记录', 'No reviewed records')" />
@@ -1803,6 +1833,10 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.application-directory { margin: 20px 0; }
+.application-directory h3 { margin: 0 0 10px; font-size: 16px; }
+.application-directory-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.application-directory-links :deep(.el-button + .el-button) { margin-left: 0; }
 .application-launcher {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

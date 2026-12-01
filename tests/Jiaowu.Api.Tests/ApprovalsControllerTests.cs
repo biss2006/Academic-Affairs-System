@@ -20,6 +20,43 @@ namespace Jiaowu.Api.Tests;
 public sealed class ApprovalsControllerTests
 {
     [Fact]
+    public async Task Pending_grade_appeals_do_not_escape_a_missing_college_scope()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var record = new GradeRecord { StudentId = fixture.Student.Id };
+        fixture.Db.GradeSheets.Add(new GradeSheet { TeachingTaskId = fixture.CurrentTask.Id, Records = [record] });
+        fixture.Db.GradeAppeals.Add(new GradeAppeal { StudentId = fixture.Student.Id, GradeRecordId = record.Id, Reason = "成绩有误" });
+        await fixture.Db.SaveChangesAsync();
+        var result = await new ApprovalsController(fixture.Db, new MissingCollegeDataScope()).GetPending(1, 20, CancellationToken.None, type: "GradeAppeal");
+        var page = Assert.IsType<ApprovalPendingResult>(Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Empty(page.Items);
+    }
+
+    [Fact]
+    public async Task Reviewed_includes_discipline_reviews_and_receiving_decisions_once()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var scope = new ManagerDataScope();
+        var userId = scope.Current.UserId;
+        var now = DateTime.UtcNow;
+        var discipline = new StudentDiscipline { StudentId = fixture.Student.Id, DisciplineType = "警告", Facts = "事实", Basis = "依据", DecisionNumber = "1", DecisionAuthority = "学院", DecisionDate = DateOnly.FromDateTime(DateTime.Today), EffectiveDate = DateOnly.FromDateTime(DateTime.Today), CreatedByUserId = userId };
+        var accepted = new StudentStatusChange { StudentId = fixture.Student.Id, Reason = "转专业", ReceivingCollegeReviewerId = userId, ReceivingCollegeReviewedAt = now, ReceivingCollegeReviewComment = "同意接收" };
+        var rejected = new StudentStatusChange { StudentId = fixture.Student.Id, Reason = "转专业", ReceivingCollegeReviewerId = userId, ReceivingCollegeReviewedAt = now.AddMinutes(-1), ReceivingCollegeReviewComment = "不同意" };
+        fixture.Db.AddRange(discipline, accepted, rejected);
+        fixture.Db.StudentDisciplineEvents.AddRange(
+            new StudentDisciplineEvent { StudentDisciplineId = discipline.Id, ActorUserId = userId, OccurredAt = now.AddMinutes(-2), FromState = StudentDisciplineState.Submitted, ToState = StudentDisciplineState.CollegeApproved },
+            new StudentDisciplineEvent { StudentDisciplineId = discipline.Id, ActorUserId = userId, OccurredAt = now.AddMinutes(-3), FromState = StudentDisciplineState.Draft, ToState = StudentDisciplineState.Submitted });
+        fixture.Db.StudentStatusChangeEvents.Add(new StudentStatusChangeEvent { StudentStatusChangeId = rejected.Id, ActorUserId = userId, OccurredAt = now.AddMinutes(-1), FromState = StudentStatusChangeState.CollegeApproved, ToState = StudentStatusChangeState.Rejected });
+        await fixture.Db.SaveChangesAsync();
+        var result = await new ApprovalsController(fixture.Db, scope).GetReviewed();
+        var page = Assert.IsType<ApprovalReviewedResult>(Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Equal(3, page.Total);
+        Assert.True(Assert.Single(page.Items, x => x.Id == accepted.Id).Approved);
+        Assert.Single(page.Items, x => x.Id == rejected.Id);
+        Assert.True(Assert.Single(page.Items, x => x.Id == discipline.Id).Approved);
+    }
+
+    [Fact]
     public async Task Reviewed_list_returns_only_current_reviewers_records_in_review_time_order()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();
@@ -2033,6 +2070,11 @@ public sealed class ApprovalsControllerTests
             null,
             DataScope.All,
             new HashSet<string>([SystemRoles.SuperAdmin]));
+    }
+
+    private sealed class MissingCollegeDataScope : ICurrentUserDataScope
+    {
+        public CurrentUserScope Current { get; } = new(Guid.NewGuid(), "学院管理员", null, DataScope.College, new HashSet<string>([SystemRoles.CollegeAdmin]));
     }
 
     private sealed class CollegeDataScope(Guid collegeId) : ICurrentUserDataScope
