@@ -679,7 +679,7 @@ onMounted(() => load());
         />
       </section>
 
-      <div v-if="inboxCursors.length || inboxHasMore" class="message-pager">
+      <div v-if="inboxCursors.length || inboxHasMore" class="cursor-pager">
         <el-button
           :disabled="!inboxCursors.length || loading"
           @click="previousInboxPage"
@@ -1113,7 +1113,7 @@ onMounted(() => load());
         />
       </section>
 
-      <div v-if="sentCursors.length || sentHasMore" class="message-pager">
+      <div v-if="sentCursors.length || sentHasMore" class="cursor-pager">
         <el-button
           :disabled="!sentCursors.length || loading"
           @click="previousSentPage"
@@ -1436,12 +1436,6 @@ onMounted(() => load());
   margin-left: auto;
   color: var(--message-blue);
   font-weight: 600;
-}
-
-.message-pager {
-  display: flex;
-  justify-content: center;
-  padding: 8px 0;
 }
 
 .compose-shell {

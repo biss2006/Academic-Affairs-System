@@ -446,8 +446,6 @@ onMounted(loadReleases)
 small { color: #5f6f7d; display: block; font-size: 10px; margin-top: 4px; }
 .active-label { color: #1f7468; font-size: 11px; font-weight: 700; }
 .el-table { margin-top: 12px; }
-.cursor-pager { align-items:center; display:flex; gap:10px; justify-content:flex-end; padding:16px 18px; }
-.cursor-pager span { color:#5f6f7d; font-size:11px; }
 .form-grid { display: grid; gap: 0 14px; grid-template-columns: 1fr 1fr; }
 .form-grid .el-select { width: 100%; }
 

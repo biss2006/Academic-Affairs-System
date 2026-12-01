@@ -221,7 +221,7 @@ onMounted(async () => {
       <div class="hero-actions"><el-button :icon="Download" @click="openExportDialog">{{ t('businessLabels.export') }}</el-button><el-button :icon="Setting" v-if="canConfigure && filters.academicTermId" @click="openSetting">{{ t('teachingMonitoring.deadlines') }}</el-button><el-button :icon="Refresh" :loading="loading" @click="load">{{ t('teachingMonitoring.refresh') }}</el-button></div>
     </header>
 
-    <section class="filter-panel">
+    <section class="filter-panel surface-card">
       <el-select v-model="filters.academicTermId" clearable filterable :placeholder="t('businessLabels.allTerms')" @change="search">
         <el-option v-for="term in terms" :key="term.id" :label="academicTermLabel(term)" :value="term.id" :class-name="academicTermOptionClass(term)" />
       </el-select>
@@ -232,8 +232,10 @@ onMounted(async () => {
         <template #prefix><el-icon><Search /></el-icon></template>
       </el-input>
       <el-checkbox v-model="filters.attentionOnly" border @change="search">{{ t('teachingMonitoring.attentionOnly') }}</el-checkbox>
-      <el-button type="primary" :icon="Search" @click="search">{{ t('businessLabels.search') }}</el-button>
-      <el-button @click="reset">{{ t('businessLabels.reset') }}</el-button>
+      <div class="filter-actions">
+        <el-button type="primary" :icon="Search" @click="search">{{ t('businessLabels.search') }}</el-button>
+        <el-button @click="reset">{{ t('businessLabels.reset') }}</el-button>
+      </div>
     </section>
 
     <el-alert v-if="deadlineSummary" :type="deadlineSummary.courseOverdueCount || deadlineSummary.experimentOverdueCount ? 'warning' : 'success'" :closable="false" show-icon>
@@ -314,7 +316,7 @@ onMounted(async () => {
         </el-table-column>
       </el-table>
       <div class="pagination-row">
-        <el-pagination v-model:current-page="filters.page" v-model:page-size="filters.pageSize" :total="total" :page-sizes="[10, 20, 30, 50]" layout="total, sizes, prev, pager, next" @change="load" />
+        <el-pagination v-model:current-page="filters.page" v-model:page-size="filters.pageSize" :total="total" :pager-count="5" :page-sizes="[10, 20, 30, 50]" layout="total, sizes, prev, pager, next" @change="load" />
       </div>
     </section>
 
@@ -334,7 +336,9 @@ onMounted(async () => {
 .monitor-hero p { max-width: 760px; }
 .hero-actions { position: relative; z-index: 1; display:flex; gap:8px; flex-wrap:wrap; }
 .eyebrow { font: 700 11px/1.2 Consolas, monospace; letter-spacing: .1em; color: #9fe7dc; }
-.filter-panel { padding: 16px; display: grid; grid-template-columns: minmax(190px, 1fr) minmax(170px, .8fr) minmax(260px, 1.4fr) auto auto auto; gap: 10px; align-items: center; border: 1px solid var(--line); background: var(--surface); }
+.filter-panel { padding: 16px; display: grid; grid-template-columns: minmax(190px, 1fr) minmax(170px, .8fr) minmax(220px, 1.4fr) auto auto; gap: 10px; align-items: center; background: var(--surface-muted); }
+.filter-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.filter-actions .el-button + .el-button, .hero-actions .el-button + .el-button { margin-left: 0; }
 .summary-grid { display: grid; grid-template-columns: .7fr repeat(3, 1fr); gap: 14px; }
 .summary-card { min-height: 150px; padding: 20px; display: grid; align-content: center; gap: 10px; }
 .summary-card p, .summary-card small { margin: 0; color: var(--muted); }
@@ -364,6 +368,7 @@ onMounted(async () => {
 .row-actions .el-button + .el-button { margin-left: 0; }
 .deadline-cell{display:grid;gap:5px}.deadline-cell span{font-size:12px}.deadline-cell .overdue{color:#b42318;font-weight:700}.deadline-cell small{color:var(--muted)}.trend-panel{overflow:hidden}
 .pagination-row { padding: 16px 20px; display: flex; justify-content: flex-end; border-top: 1px solid var(--line); }
+.pagination-row > .el-pagination { padding: 0; }
 .definition-note { padding: 14px 17px; display: flex; align-items: flex-start; gap: 10px; color: #496061; border: 1px solid #c9dada; background: #f3f8f7; }
 .definition-note .el-icon { margin-top: 3px; color: #2e7774; }
 .definition-note p { margin: 0; font-size: 12px; line-height: 1.7; }
