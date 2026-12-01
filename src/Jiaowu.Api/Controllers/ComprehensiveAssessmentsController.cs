@@ -1264,11 +1264,12 @@ public sealed class ComprehensiveAssessmentsController(
     [Authorize(Roles = Reviewers)]
     public async Task<ActionResult> PendingDeclarations(
         int page = 1, int pageSize = 30, Guid? batchId = null, string? keyword = null,
-        CancellationToken token = default)
+        CancellationToken token = default, Guid? id = null)
     {
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 10, 100);
         var query = PendingDeclarationScope(db.ComprehensiveAssessmentDeclarations.AsNoTracking());
+        if (id.HasValue) query = query.Where(x => x.Id == id.Value);
         if (batchId.HasValue) query = query.Where(x => x.ComprehensiveAssessmentBatchId == batchId);
         if (!string.IsNullOrWhiteSpace(keyword))
         {
@@ -1350,13 +1351,14 @@ public sealed class ComprehensiveAssessmentsController(
     public async Task<ActionResult> GetAppeals(
         int page = 1, int pageSize = 30, Guid? batchId = null,
         ComprehensiveAssessmentAppealStatus? status = null, string? keyword = null,
-        CancellationToken token = default)
+        CancellationToken token = default, Guid? id = null)
     {
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 10, 100);
         var studentId = AssessmentScope.Scope == DataScope.Self ? await CurrentStudentIdAsync(token) : null;
         var query = db.ComprehensiveAssessmentAppeals.AsNoTracking();
         query = studentId.HasValue ? query.Where(x => x.StudentId == studentId) : ApplyAppealScope(query);
+        if (id.HasValue) query = query.Where(x => x.Id == id.Value);
         if (batchId.HasValue) query = query.Where(x => x.ComprehensiveAssessmentBatchId == batchId);
         if (status.HasValue) query = query.Where(x => x.Status == status);
         if (!string.IsNullOrWhiteSpace(keyword))

@@ -1265,7 +1265,7 @@ onMounted(async () => {
               $router.push({
                 path: approvalRoute(item.type),
                 query:
-                  item.type === 'StudentDiscipline' ? { id: item.id } : item.type === 'ClassroomReservation' ? { tab: 'review' } : item.type === 'AssessmentDeclaration' ? { tab: 'reviews' } : item.type === 'AssessmentAppeal' ? { tab: 'appeals' } : {},
+                  ['StudentDiscipline', 'DormitoryApplication'].includes(item.type) ? { id: item.id } : item.type === 'ClassroomReservation' ? { tab: 'review' } : item.type === 'AssessmentDeclaration' ? { tab: 'reviews', id: item.id } : item.type === 'AssessmentAppeal' ? { tab: 'appeals', id: item.id } : {},
               })
             "
             >{{ t("approvalBatch.view") }}</el-button
@@ -1308,7 +1308,7 @@ onMounted(async () => {
               $router.push({
                 path: approvalRoute(item.type),
                 query:
-                  item.type === 'StudentDiscipline' ? { id: item.id } : item.type === 'ClassroomReservation' ? { tab: 'review' } : item.type === 'AssessmentDeclaration' ? { tab: 'reviews' } : item.type === 'AssessmentAppeal' ? { tab: 'appeals' } : {},
+                  ['StudentDiscipline', 'DormitoryApplication'].includes(item.type) ? { id: item.id } : item.type === 'ClassroomReservation' ? { tab: 'review' } : item.type === 'AssessmentDeclaration' ? { tab: 'reviews', id: item.id } : item.type === 'AssessmentAppeal' ? { tab: 'appeals', id: item.id } : {},
               })
             "
           >

@@ -786,9 +786,10 @@ public sealed class DormitoryServicesController(
     [Authorize(Roles = Viewers)]
     public async Task<ActionResult> GetApplications(DormitoryApplicationStatus? status = null,
         DormitoryApplicationType? type = null, int? page = null, int? pageSize = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default, Guid? id = null)
     {
         var source = ApplyApplicationScope(db.DormitoryApplications.AsNoTracking());
+        if (id.HasValue) source = source.Where(x => x.Id == id.Value);
         if (status.HasValue) source = source.Where(x => x.Status == status.Value);
         if (type.HasValue) source = source.Where(x => x.Type == type.Value);
         var ordered = source.OrderByDescending(x => x.SubmittedAt).ThenByDescending(x => x.Id);

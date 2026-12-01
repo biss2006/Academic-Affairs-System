@@ -241,9 +241,9 @@ public sealed class ComprehensiveAssessmentsControllerTests
     public async Task CounselorPendingDeclarations_IsLimitedToAssignedClasses()
     {
         await using var fixture = await Fixture.CreateAsync(includeSecondStudent: true, secondClass: true);
-        fixture.Db.ComprehensiveAssessmentDeclarations.AddRange(
-            Declaration(fixture.Batch.Id, fixture.Student.Id, fixture.DeclarationDimension.Id, "本班材料"),
-            Declaration(fixture.Batch.Id, fixture.OtherStudent!.Id, fixture.DeclarationDimension.Id, "其他班材料"));
+        var own = Declaration(fixture.Batch.Id, fixture.Student.Id, fixture.DeclarationDimension.Id, "本班材料");
+        var other = Declaration(fixture.Batch.Id, fixture.OtherStudent!.Id, fixture.DeclarationDimension.Id, "其他班材料");
+        fixture.Db.ComprehensiveAssessmentDeclarations.AddRange(own, other);
         await fixture.Db.SaveChangesAsync();
         var controller = new ComprehensiveAssessmentsController(fixture.Db, fixture.CounselorScope);
 
@@ -251,6 +251,10 @@ public sealed class ComprehensiveAssessmentsControllerTests
         var page = Assert.IsType<PagedResult<AssessmentDeclarationView>>(response.Value);
         Assert.Single(page.Items);
         Assert.Equal("本班材料", page.Items.Single().Title);
+        var targeted = Assert.IsType<OkObjectResult>(await controller.PendingDeclarations(token: CancellationToken.None, id: own.Id));
+        Assert.Equal(own.Id, Assert.Single(Assert.IsType<PagedResult<AssessmentDeclarationView>>(targeted.Value).Items).Id);
+        var outside = Assert.IsType<OkObjectResult>(await controller.PendingDeclarations(token: CancellationToken.None, id: other.Id));
+        Assert.Empty(Assert.IsType<PagedResult<AssessmentDeclarationView>>(outside.Value).Items);
     }
 
     [Fact]

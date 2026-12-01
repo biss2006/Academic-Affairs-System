@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import CustomExportDialog from "../components/CustomExportDialog.vue";
+import { useRoute, useRouter } from "vue-router";
 import { getDisplayLocale } from "../i18n";
 import { useI18n } from "vue-i18n";
 const { t, locale } = useI18n();
@@ -42,6 +43,9 @@ echarts.use([
   CanvasRenderer,
 ]);
 const props = defineProps<{ section?: string }>();
+const route = useRoute();
+const router = useRouter();
+const targetApplicationId = computed(() => typeof route.query.id === 'string' ? route.query.id : undefined);
 type Bed = {
   id: string;
   bedNumber: string;
@@ -426,7 +430,7 @@ async function loadBuildings() {
 async function loadApps(page = applicationPage.value) {
   applicationPage.value = page;
   const { data } = await http.get("/dormitory-services/applications", {
-    params: { page, pageSize: applicationPageSize.value },
+    params: { page, pageSize: applicationPageSize.value, id: targetApplicationId.value },
   });
   applications.value = data.items ?? [];
   applicationTotal.value = data.total ?? 0;
@@ -1821,6 +1825,10 @@ onBeforeUnmount(() => {
           /></section
       ></template>
       <section v-else-if="activeTab === 'applications'" class="panel">
+        <el-alert v-if="targetApplicationId" :closable="false" type="info" show-icon>
+          {{ getDisplayLocale().startsWith('zh') ? '正在查看审批中心指定的申请。' : 'Showing the application selected in the approval center.' }}
+          <el-button link type="primary" @click="router.replace({ query: {} }).then(() => loadApps(1))">{{ getDisplayLocale().startsWith('zh') ? '查看全部' : 'Show all' }}</el-button>
+        </el-alert>
         <div class="title">
           <div>
             <h2>{{ t("dormTemplate.transferAndCheckoutReview") }}</h2>
