@@ -93,7 +93,7 @@
 
 | 场景 | 必需环境 |
 | --- | --- |
-| 本地开发 | .NET SDK 10、Node.js 24、npm；默认使用 SQLite，无须先安装 MySQL |
+| 本地开发 | .NET SDK 10、Node.js 26.14.0 LTS、npm；默认使用 SQLite，无须先安装 MySQL |
 | 生产部署 | ASP.NET Core Runtime 10、MySQL 8.4；建议配置 HTTPS 反向代理 |
 | 可选能力 | Redis（缓存与多实例会话）、RabbitMQ（后台任务）、ClickHouse（分析读模型） |
 | Android 构建 | Android Studio、Android SDK；详见下方 Capacitor 指引 |
