@@ -19,7 +19,7 @@ import {
 import http, { apiErrorMessage } from "../api/http";
 import { downloadApiFile } from "../api/excel";
 import { useAuthStore } from "../stores/auth";
-import ApprovalAttachmentPicker from "../components/ApprovalAttachmentPicker.vue";
+import AttachmentPicker from "../components/AttachmentPicker.vue";
 
 const auth = useAuthStore();
 const route = useRoute();
@@ -2600,7 +2600,7 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
               )
             " /></el-form-item
         ><el-form-item v-if="declarationDialog" :label="getDisplayLocale().startsWith('zh') ? '证明附件（编辑时新增）' : 'Evidence attachments (add when editing)'">
-          <ApprovalAttachmentPicker type="AssessmentDeclaration" @change="declarationAttachments = $event" />
+          <AttachmentPicker policy-endpoint="/approval-attachments/policy/AssessmentDeclaration" @change="declarationAttachments = $event" />
         </el-form-item><el-alert
           type="info"
           :closable="false"

@@ -12,10 +12,10 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     AcademicCalendarReminder: typeof import('./components/AcademicCalendarReminder.vue')['default']
-    ApprovalAttachmentPicker: typeof import('./components/ApprovalAttachmentPicker.vue')['default']
     AppUpdateManagementPanel: typeof import('./components/AppUpdateManagementPanel.vue')['default']
     ArchiveDialog: typeof import('./components/ArchiveDialog.vue')['default']
     AttachmentFileList: typeof import('./components/AttachmentFileList.vue')['default']
+    AttachmentPicker: typeof import('./components/AttachmentPicker.vue')['default']
     ChinesePostalCodeInput: typeof import('./components/ChinesePostalCodeInput.vue')['default']
     CourseDiscussionPanel: typeof import('./components/CourseDiscussionPanel.vue')['default']
     CustomExportDialog: typeof import('./components/CustomExportDialog.vue')['default']

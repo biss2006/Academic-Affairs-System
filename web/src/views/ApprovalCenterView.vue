@@ -19,7 +19,7 @@ import { downloadApiFile } from "../api/excel";
 import { useAuthStore } from "../stores/auth";
 import { usePluginStore } from "../stores/plugins";
 import StudentLeavePanel from "../components/StudentLeavePanel.vue";
-import ApprovalAttachmentPicker from "../components/ApprovalAttachmentPicker.vue";
+import AttachmentPicker from "../components/AttachmentPicker.vue";
 import RecordAttachmentList from "../components/RecordAttachmentList.vue";
 import StudentIdentityChangePanel from "../components/StudentIdentityChangePanel.vue";
 
@@ -1948,7 +1948,7 @@ onMounted(async () => {
           />
         </el-form-item>
         <el-form-item v-if="dialog && (dialogType === 'exemption' || dialogType === 'deferred')" :label="attachmentText('附件', 'Attachments')">
-          <ApprovalAttachmentPicker :key="dialogType" :type="dialogType === 'exemption' ? 'CourseExemption' : 'DeferredExam'" @change="courseAttachments = $event" />
+          <AttachmentPicker :key="dialogType" :policy-endpoint="`/approval-attachments/policy/${dialogType === 'exemption' ? 'CourseExemption' : 'DeferredExam'}`" @change="courseAttachments = $event" />
         </el-form-item>
       </el-form>
       <template #footer>
