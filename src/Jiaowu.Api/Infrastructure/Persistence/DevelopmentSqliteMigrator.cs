@@ -1,3 +1,4 @@
+using Jiaowu.Api.Domain.Academic;
 using Microsoft.EntityFrameworkCore;
 
 namespace Jiaowu.Api.Infrastructure.Persistence;
@@ -1253,6 +1254,20 @@ public sealed class DevelopmentSqliteMigrator(
         await ApplyMigrationAsync(
             PasskeyCeremonyStatesMigration,
             passkeyCeremoniesExist ? [] : PasskeyCeremonyStatesStatements,
+            cancellationToken);
+
+        var schedulingPreferenceColumns = new (string Name, int DefaultValue)[]
+        {
+            (nameof(ScheduleOptimizationSettings.TeacherGapWeight), ScheduleOptimizationSettings.DefaultTeacherGapWeight),
+            (nameof(ScheduleOptimizationSettings.DailyOverloadWeight), ScheduleOptimizationSettings.DefaultDailyOverloadWeight),
+            (nameof(ScheduleOptimizationSettings.CrossCampusTransferWeight), ScheduleOptimizationSettings.DefaultCrossCampusTransferWeight),
+            (nameof(ScheduleOptimizationSettings.LongBreakWeight), ScheduleOptimizationSettings.DefaultLongBreakWeight)
+        };
+        await ApplyMigrationAsync(
+            "20261204_82_schedule_quality_preferences",
+            schedulingPreferenceColumns.Where(column => !scheduleOptimizationColumns.Contains(column.Name))
+                .Select(column =>
+                    $"ALTER TABLE ScheduleOptimizationSettings ADD COLUMN {column.Name} INTEGER NOT NULL DEFAULT {column.DefaultValue};"),
             cancellationToken);
     }
 

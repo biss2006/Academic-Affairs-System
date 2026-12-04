@@ -51,6 +51,10 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
         settings.LatePeriodPenalty = request.LatePeriodPenalty;
         settings.RoomCapacityWasteWeight = request.RoomCapacityWasteWeight;
         settings.CoursePreferenceWeight = request.CoursePreferenceWeight;
+        settings.TeacherGapWeight = request.TeacherGapWeight;
+        settings.DailyOverloadWeight = request.DailyOverloadWeight;
+        settings.CrossCampusTransferWeight = request.CrossCampusTransferWeight;
+        settings.LongBreakWeight = request.LongBreakWeight;
         settings.GeneticPopulationSize = request.GeneticPopulationSize;
         settings.GeneticGenerationCount = request.GeneticGenerationCount;
         settings.GeneticMutationRatePercent = request.GeneticMutationRatePercent;
@@ -86,6 +90,10 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
         settings.LatePeriodPenalty,
         settings.RoomCapacityWasteWeight,
         settings.CoursePreferenceWeight,
+        settings.TeacherGapWeight,
+        settings.DailyOverloadWeight,
+        settings.CrossCampusTransferWeight,
+        settings.LongBreakWeight,
         settings.GeneticPopulationSize,
         settings.GeneticGenerationCount,
         settings.GeneticMutationRatePercent
@@ -631,7 +639,11 @@ public sealed record ScheduleOptimizationSettingsRequest(
     [Range(0, 10_000)] int CoursePreferenceWeight = 180,
     [Range(12, 64)] int GeneticPopulationSize = 32,
     [Range(12, 160)] int GeneticGenerationCount = 80,
-    [Range(1, 50)] int GeneticMutationRatePercent = 12);
+    [Range(1, 50)] int GeneticMutationRatePercent = 12,
+    [Range(0, 10_000)] int TeacherGapWeight = ScheduleOptimizationSettings.DefaultTeacherGapWeight,
+    [Range(0, 10_000)] int DailyOverloadWeight = ScheduleOptimizationSettings.DefaultDailyOverloadWeight,
+    [Range(0, 10_000)] int CrossCampusTransferWeight = ScheduleOptimizationSettings.DefaultCrossCampusTransferWeight,
+    [Range(0, 10_000)] int LongBreakWeight = ScheduleOptimizationSettings.DefaultLongBreakWeight);
 
 public sealed record TeachingTaskScheduleConstraintRequest(
     TeachingTaskSchedulingMode SchedulingMode,

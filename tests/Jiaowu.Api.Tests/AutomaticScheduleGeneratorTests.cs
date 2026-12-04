@@ -20,6 +20,18 @@ public sealed class AutomaticScheduleGeneratorTests
             .Options;
         await using var db = new AppDbContext(options);
         await db.Database.EnsureCreatedAsync();
+        var term = new AcademicTerm
+        {
+            Code = "LEGACY", Name = "既有学期", AcademicYear = "2026-2027", Season = TermSeason.Autumn,
+            StartDate = new DateOnly(2026, 9, 1), EndDate = new DateOnly(2027, 1, 15)
+        };
+        db.ScheduleOptimizationSettings.Add(new() { AcademicTerm = term, ClassGapWeight = 456 });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE ScheduleOptimizationSettings DROP COLUMN TeacherGapWeight");
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE ScheduleOptimizationSettings DROP COLUMN DailyOverloadWeight");
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE ScheduleOptimizationSettings DROP COLUMN CrossCampusTransferWeight");
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE ScheduleOptimizationSettings DROP COLUMN LongBreakWeight");
         await db.Database.ExecuteSqlRawAsync(
             "DROP TABLE \"BackgroundJobOutboxMessages\"");
         await db.Database.ExecuteSqlRawAsync(
@@ -36,6 +48,12 @@ public sealed class AutomaticScheduleGeneratorTests
             NullLogger<DevelopmentSqliteMigrator>.Instance);
         await migrator.MigrateAsync();
 
+        var settings = await db.ScheduleOptimizationSettings.SingleAsync();
+        Assert.Equal(456, settings.ClassGapWeight);
+        Assert.Equal(ScheduleOptimizationSettings.DefaultTeacherGapWeight, settings.TeacherGapWeight);
+        Assert.Equal(ScheduleOptimizationSettings.DefaultDailyOverloadWeight, settings.DailyOverloadWeight);
+        Assert.Equal(ScheduleOptimizationSettings.DefaultCrossCampusTransferWeight, settings.CrossCampusTransferWeight);
+        Assert.Equal(ScheduleOptimizationSettings.DefaultLongBreakWeight, settings.LongBreakWeight);
         Assert.True(await db.ScheduleTimeSlots.CountAsync() == 0);
         Assert.True(await db.AutomaticScheduleJobs.CountAsync() == 0);
         Assert.True(await db.BackgroundJobOutboxMessages.CountAsync() == 0);
@@ -246,8 +264,11 @@ public sealed class AutomaticScheduleGeneratorTests
             TeachingTaskHours.ScheduledHours(x) == 16);
     }
 
-    [Fact]
-    public async Task Generator_schedules_roomless_course_within_allowed_time()
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Generator_schedules_roomless_course_within_allowed_time(bool separatePeriods, bool lunchBreak)
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
@@ -307,10 +328,16 @@ public sealed class AutomaticScheduleGeneratorTests
             new ScheduleTimeSlot
             {
                 AcademicTerm = term,
-                PeriodNumber = 2,
+                PeriodNumber = separatePeriods ? 3 : 2,
                 Name = "第 2 节",
-                StartsAt = new TimeOnly(8, 55),
-                EndsAt = new TimeOnly(9, 40)
+                StartsAt = lunchBreak ? new TimeOnly(12, 0) : new TimeOnly(8, 55),
+                EndsAt = lunchBreak ? new TimeOnly(12, 45) : new TimeOnly(9, 40)
+            });
+        if (lunchBreak)
+            db.ScheduleTimeSlots.Add(new ScheduleTimeSlot
+            {
+                AcademicTerm = term, PeriodNumber = 3, Name = "第 3 节",
+                StartsAt = new TimeOnly(12, 55), EndsAt = new TimeOnly(13, 40)
             });
         db.TeachingTaskScheduleConstraints.Add(new TeachingTaskScheduleConstraint
         {
@@ -318,7 +345,7 @@ public sealed class AutomaticScheduleGeneratorTests
             RequiresClassroom = false,
             AllowedDayOfWeeks = "3",
             EarliestPeriod = 1,
-            LatestPeriod = 2
+            LatestPeriod = separatePeriods || lunchBreak ? 3 : 2
         });
         await db.SaveChangesAsync();
 
@@ -333,9 +360,10 @@ public sealed class AutomaticScheduleGeneratorTests
                 },
                 true,
                 CancellationToken.None);
-        var entry = await db.ScheduleEntries.SingleAsync();
+        var entries = await db.ScheduleEntries.OrderBy(entry => entry.StartPeriod).ToListAsync();
 
-        Assert.Equal(1, result.CreatedEntries);
+        Assert.Equal(separatePeriods ? 2 : 1, result.CreatedEntries);
+        Assert.Equal(32, entries.Sum(TeachingTaskHours.ScheduledHours));
         Assert.Empty(result.Messages);
         var initialProgress = progressUpdates.First();
         Assert.Equal(1, initialProgress.TotalTasks);
@@ -344,13 +372,16 @@ public sealed class AutomaticScheduleGeneratorTests
         var finalProgress = progressUpdates.Last();
         Assert.Equal(1, finalProgress.TotalTasks);
         Assert.Equal(1, finalProgress.ProcessedTasks);
-        Assert.Equal(1, finalProgress.CreatedEntries);
+        Assert.Equal(result.CreatedEntries, finalProgress.CreatedEntries);
         Assert.Equal(finalProgress.TotalGenerations, finalProgress.CurrentGeneration);
-        Assert.Equal(3, entry.DayOfWeek);
-        Assert.Equal(1, entry.StartPeriod);
-        Assert.Equal(2, entry.PeriodCount);
-        Assert.Null(entry.ClassroomId);
-        Assert.Contains("遗传算法", entry.Notes);
+        Assert.Equal(separatePeriods ? [1, 3] : [lunchBreak ? 2 : 1], entries.Select(entry => entry.StartPeriod));
+        Assert.All(entries, entry =>
+        {
+            Assert.Equal(3, entry.DayOfWeek);
+            Assert.Equal(separatePeriods ? 1 : 2, entry.PeriodCount);
+            Assert.Null(entry.ClassroomId);
+            Assert.Contains("遗传算法", entry.Notes);
+        });
     }
 
     [Fact]

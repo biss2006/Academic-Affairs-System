@@ -58,10 +58,36 @@ const optimizationSettings = reactive({
   latePeriodPenalty: 30,
   roomCapacityWasteWeight: 1,
   coursePreferenceWeight: 180,
+  teacherGapWeight: 90,
+  dailyOverloadWeight: 180,
+  crossCampusTransferWeight: 400,
+  longBreakWeight: 350,
   geneticPopulationSize: 32,
   geneticGenerationCount: 80,
   geneticMutationRatePercent: 12,
 });
+const schedulingPreferenceFields = [
+  {
+    field: "teacherGapWeight",
+    label: "schedulesTemplate.teacherGapPenalty",
+    hint: "schedulesTemplate.teacherGapHint",
+  },
+  {
+    field: "dailyOverloadWeight",
+    label: "schedulesTemplate.dailyOverloadPenalty",
+    hint: "schedulesTemplate.dailyOverloadHint",
+  },
+  {
+    field: "crossCampusTransferWeight",
+    label: "schedulesTemplate.crossCampusTransferPenalty",
+    hint: "schedulesTemplate.crossCampusTransferHint",
+  },
+  {
+    field: "longBreakWeight",
+    label: "schedulesTemplate.longBreakPenalty",
+    hint: "schedulesTemplate.longBreakHint",
+  },
+] as const;
 const optimizationSaving = ref(false);
 const constraintFilters = reactive({
   keyword: "",
@@ -1916,7 +1942,7 @@ onBeforeUnmount(() => {
                 />
                 <small class="field-hint">{{
                   t(
-                    "schedulesTemplate.preferPeriodsAdjacentToExistingSameDayClassesToReduceGaps",
+                    "schedulesTemplate.classGapHint",
                   )
                 }}</small>
               </el-form-item>
@@ -1930,9 +1956,21 @@ onBeforeUnmount(() => {
                 />
                 <small class="field-hint">{{
                   t(
-                    "schedulesTemplate.avoidBackToBackDifferentCoursesACourseSOwnDoublePeriodsAreUnaffected",
+                    "schedulesTemplate.classConsecutiveCourseHint",
                   )
                 }}</small>
+              </el-form-item>
+              <el-form-item
+                v-for="{ field, label, hint } in schedulingPreferenceFields"
+                :key="field"
+                :label="t(label)"
+              >
+                <el-input-number
+                  v-model="optimizationSettings[field]"
+                  :min="0"
+                  :max="10000"
+                />
+                <small class="field-hint">{{ t(hint) }}</small>
               </el-form-item>
               <el-form-item :label="t('schedulesTemplate.firstPeriodPenalty')">
                 <el-input-number

@@ -44,7 +44,8 @@ public sealed class ScheduleSettingsControllerTests
         var saved = Assert.IsType<OkObjectResult>(await controller
             .SaveOptimizationSettings(
                 term.Id,
-                new ScheduleOptimizationSettingsRequest(200, 180, 300, 90, 40, 50, 2),
+                new ScheduleOptimizationSettingsRequest(200, 180, 300, 90, 40, 50, 2,
+                    TeacherGapWeight: 0, DailyOverloadWeight: 275),
                 CancellationToken.None));
         Assert.Contains("300", JsonSerializer.Serialize(saved.Value));
         db.ChangeTracker.Clear();
@@ -55,6 +56,9 @@ public sealed class ScheduleSettingsControllerTests
         Assert.Equal(32, settings.GeneticPopulationSize);
         Assert.Equal(80, settings.GeneticGenerationCount);
         Assert.Equal(12, settings.GeneticMutationRatePercent);
+        Assert.Equal(0, settings.TeacherGapWeight);
+        Assert.Equal(275, settings.DailyOverloadWeight);
+        Assert.Equal(ScheduleOptimizationSettings.DefaultCrossCampusTransferWeight, settings.CrossCampusTransferWeight);
     }
 
     [Fact]

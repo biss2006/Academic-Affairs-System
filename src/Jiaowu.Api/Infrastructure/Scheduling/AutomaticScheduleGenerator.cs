@@ -1,3 +1,4 @@
+using System.Numerics;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Teaching;
@@ -19,13 +20,13 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
         CancellationToken cancellationToken)
     {
         var timeSlots = await db.ScheduleTimeSlots.AsNoTracking()
-            .Where(x => x.AcademicTermId == plan.AcademicTermId && x.IsEnabled)
+            .Where(x => x.AcademicTermId == plan.AcademicTermId)
             .OrderBy(x => x.PeriodNumber)
             .ToListAsync(cancellationToken);
-        if (timeSlots.Count == 0)
+        var activePeriods = timeSlots.Where(x => x.IsEnabled).Select(x => x.PeriodNumber).ToHashSet();
+        if (activePeriods.Count == 0)
             return new(0, 0, ["请先维护该学期的上课时间表。"]);
 
-        var activePeriods = timeSlots.Select(x => x.PeriodNumber).ToHashSet();
         var tasks = await db.TeachingTasks
              .Where(x =>
                  x.AcademicTermId == plan.AcademicTermId &&
@@ -54,6 +55,8 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
             .ToListAsync(cancellationToken);
         var entries = await db.ScheduleEntries
             .Where(x => x.SchedulePlanId == plan.Id)
+            .Include(x => x.Classroom)
+            .ThenInclude(x => x!.Building)
             .Include(x => x.TeachingTask)
             .ThenInclude(x => x!.Teachers)
             .Include(x => x.TeachingTask)
@@ -76,6 +79,7 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
             tasks,
             constraints,
             activePeriods,
+            timeSlots,
             classrooms,
             entries,
             optimization);
@@ -125,6 +129,7 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
         IReadOnlyList<TeachingTask> tasks,
         IReadOnlyDictionary<Guid, TeachingTaskScheduleConstraint> constraints,
         HashSet<int> activePeriods,
+        IReadOnlyList<ScheduleTimeSlot> timeSlots,
         IReadOnlyList<Classroom> classrooms,
         IReadOnlyList<ScheduleEntry> baselineEntries,
         ScheduleOptimizationSettings settings)
@@ -139,6 +144,16 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
             .ToDictionary(group => group.Key, group => group.ToList());
         private readonly int firstActivePeriod = activePeriods.Min();
         private readonly int lastActivePeriod = activePeriods.Max();
+        private readonly Dictionary<Guid, Participant[]> participantsByTask = tasks
+            .Concat(baselineEntries.Select(entry => entry.TeachingTask!))
+            .DistinctBy(task => task.Id)
+            .ToDictionary(task => task.Id, task => task.Teachers
+                .Select(teacher => new Participant(teacher.TeacherId, true))
+                .Concat(task.Classes.Select(@class => new Participant(@class.AdministrativeClassId, false)))
+                .Distinct()
+                .ToArray());
+        private readonly AutomaticSchedulePreferences preferences = new(
+            settings, timeSlots, classrooms.ToDictionary(room => room.Id));
 
         public async Task<GeneticScheduleOptimizationResult> OptimizeAsync(
             Func<int, int, CancellationToken, Task>? reportProgress,
@@ -146,11 +161,31 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
         {
             var messages = new List<string>();
             var invalidTaskIds = new HashSet<Guid>();
-            var demands = BuildDemands(messages, invalidTaskIds);
+            var demands = new List<ScheduleDemand>();
+            var candidates = new List<List<ScheduleEntry>>();
+            foreach (var demand in BuildDemands(messages, invalidTaskIds))
+            {
+                var placements = BuildCandidates(demand, cancellationToken);
+                if (placements.Count == 0 && demand.PeriodCount == 2)
+                {
+                    var singlePeriod = demand with { PeriodCount = 1 };
+                    var singlePlacements = BuildCandidates(singlePeriod, cancellationToken);
+                    if (singlePlacements.Count > 0)
+                    {
+                        demands.Add(singlePeriod);
+                        candidates.Add(singlePlacements);
+                        // Each demand owns its entries even when their feasible placements are identical.
+                        demands.Add(singlePeriod);
+                        candidates.Add(BuildCandidates(singlePeriod, cancellationToken));
+                        continue;
+                    }
+                }
+                demands.Add(demand);
+                candidates.Add(placements);
+            }
             if (demands.Count == 0)
                 return new([], tasks.Count - invalidTaskIds.Count, messages, 0);
 
-            var candidates = demands.Select(BuildCandidates).ToList();
             var populationSize = Math.Clamp(settings.GeneticPopulationSize, 12, 64);
             var generationCount = Math.Clamp(settings.GeneticGenerationCount, 12, 160);
             var population = Enumerable.Range(0, populationSize)
@@ -163,16 +198,17 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
                 population = population.OrderBy(individual => individual.Fitness).ToList();
                 var nextGeneration = new List<GeneticIndividual>
                 {
-                    population[0].Clone(),
-                    population[1].Clone()
+                    population[0],
+                    population[1]
                 };
                 while (nextGeneration.Count < populationSize)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     var firstParent = SelectParent(population);
                     var secondParent = SelectParent(population);
                     var child = Crossover(firstParent, secondParent, demands, candidates);
                     Mutate(child, candidates);
-                    child.Fitness = CalculateFitness(child.Genes);
+                    child.Fitness = CalculateFitness(child.Genes, demands);
                     nextGeneration.Add(child);
                 }
                 population = nextGeneration;
@@ -248,7 +284,7 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
             return result;
         }
 
-        private List<ScheduleEntry> BuildCandidates(ScheduleDemand demand)
+        private List<ScheduleEntry> BuildCandidates(ScheduleDemand demand, CancellationToken cancellationToken)
         {
             var allowedDays = ParseAllowedDays(demand.Constraint?.AllowedDayOfWeeks);
             var firstPeriod = demand.Constraint?.EarliestPeriod ?? firstActivePeriod;
@@ -268,6 +304,7 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
             foreach (var day in allowedDays)
             for (var start = firstPeriod; start + demand.PeriodCount - 1 <= lastPeriod; start++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (Enumerable.Range(start, demand.PeriodCount).Any(period => !activePeriods.Contains(period)))
                     continue;
                 foreach (var room in roomOptions)
@@ -286,7 +323,7 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
             CancellationToken cancellationToken)
         {
             var genes = new ScheduleEntry?[demands.Count];
-            var state = baselineEntries.ToList();
+            var state = CreateState();
             foreach (var index in Enumerable.Range(0, demands.Count)
                          .OrderBy(index => candidates[index].Count)
                          .ThenBy(_ => random.Next()))
@@ -297,7 +334,7 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
                 genes[index] = selected;
                 state.Add(selected);
             }
-            return new(genes) { Fitness = CalculateFitness(genes) };
+            return new(genes) { Fitness = CalculateFitness(genes, demands) };
         }
 
         private GeneticIndividual Crossover(
@@ -307,7 +344,7 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
             IReadOnlyList<List<ScheduleEntry>> candidates)
         {
             var genes = new ScheduleEntry?[demands.Count];
-            var state = baselineEntries.ToList();
+            var state = CreateState();
             foreach (var index in Enumerable.Range(0, demands.Count)
                          .OrderBy(index => candidates[index].Count)
                          .ThenBy(_ => random.Next()))
@@ -316,8 +353,8 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
                 var secondChoice = ReferenceEquals(firstChoice, first.Genes[index])
                     ? second.Genes[index]
                     : first.Genes[index];
-                var selected = TryAddClone(firstChoice, state) ??
-                               TryAddClone(secondChoice, state) ??
+                var selected = FeasibleChoice(firstChoice, state) ??
+                               FeasibleChoice(secondChoice, state) ??
                                SelectFeasibleCandidate(candidates[index], state);
                 if (selected is null) continue;
                 genes[index] = selected;
@@ -328,6 +365,9 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
 
         private void Mutate(GeneticIndividual individual, IReadOnlyList<List<ScheduleEntry>> candidates)
         {
+            var state = CreateState();
+            foreach (var entry in individual.Genes.OfType<ScheduleEntry>())
+                state.Add(entry);
             var mutationCount = Math.Max(
                 1,
                 (int)Math.Ceiling(
@@ -335,12 +375,11 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
             for (var mutation = 0; mutation < mutationCount; mutation++)
             {
                 var index = random.Next(individual.Genes.Length);
-                var state = baselineEntries.Concat(individual.Genes
-                    .Where((_, geneIndex) => geneIndex != index)
-                    .Where(entry => entry is not null)
-                    .Select(entry => entry!)).ToList();
-                var replacement = SelectFeasibleCandidate(candidates[index], state);
-                if (replacement is not null) individual.Genes[index] = replacement;
+                var original = individual.Genes[index];
+                if (original is not null) state.Remove(original);
+                var replacement = SelectFeasibleCandidate(candidates[index], state) ?? original;
+                individual.Genes[index] = replacement;
+                if (replacement is not null) state.Add(replacement);
             }
         }
 
@@ -348,46 +387,78 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
         {
             var first = population[random.Next(population.Count)];
             var second = population[random.Next(population.Count)];
-            return first.Fitness <= second.Fitness ? first : second;
+            return first.Fitness.CompareTo(second.Fitness) <= 0 ? first : second;
         }
 
         private ScheduleEntry? SelectFeasibleCandidate(
             IReadOnlyList<ScheduleEntry> candidates,
-            IReadOnlyList<ScheduleEntry> state)
+            ScheduleState state)
         {
-            // Both conflict detection and candidate scoring only depend on entries on the same day.
-            var stateByDay = state.GroupBy(entry => entry.DayOfWeek)
-                .ToDictionary(group => group.Key, group => group.ToList());
-            IReadOnlyList<ScheduleEntry> StateFor(ScheduleEntry candidate) =>
-                stateByDay.TryGetValue(candidate.DayOfWeek, out var entries) ? entries : [];
-            var feasible = candidates.Where(candidate => CanAdd(candidate, StateFor(candidate)))
-                .OrderBy(candidate => CandidateScore(candidate, StateFor(candidate)))
-                .ToList();
-            if (feasible.Count == 0) return null;
-            var sampleSize = Math.Clamp((int)Math.Ceiling(feasible.Count / 4d), 1, 8);
-            return CloneEntry(feasible[random.Next(sampleSize)]);
+            if (candidates.Count == 0) return null;
+
+            const int shortlistSize = 8;
+            var shortlist = new PriorityQueue<ScheduleEntry, (long Score, int Tie)>(shortlistSize);
+            var timeScoresByCampus = new Dictionary<ValueTuple<Guid?>, long>();
+            (int Day, int Period, int Week) lastTime = default;
+            var feasibleCount = 0;
+            foreach (var candidate in candidates)
+            {
+                if (FeasibleChoice(candidate, state) is null) continue;
+                feasibleCount++;
+                var time = (candidate.DayOfWeek, candidate.StartPeriod, candidate.StartWeek);
+                if (time != lastTime)
+                {
+                    timeScoresByCampus.Clear();
+                    lastTime = time;
+                }
+                var weeks = AutomaticSchedulePreferences.WeekMask(candidate);
+                var room = RoomOf(candidate);
+                var campus = ValueTuple.Create(settings.CrossCampusTransferWeight == 0 ? null : room?.Building?.CampusId);
+                if (!timeScoresByCampus.TryGetValue(campus, out var timeScore))
+                    timeScoresByCampus[campus] = timeScore = TimeScore(candidate, state, weeks);
+                var score = timeScore + RoomPenalty(candidate, room) * BitOperations.PopCount(weeks);
+                // The smallest priority is the worst placement on the shortlist.
+                var priority = (-score, random.Next());
+                if (shortlist.Count < shortlistSize)
+                    shortlist.Enqueue(candidate, priority);
+                else
+                    shortlist.EnqueueDequeue(candidate, priority);
+            }
+            if (feasibleCount == 0) return null;
+            var sampleSize = Math.Min((feasibleCount - 1) / 4 + 1, shortlistSize);
+            var discardCount = shortlist.Count - sampleSize + random.Next(sampleSize);
+            for (var i = 0; i < discardCount; i++)
+                shortlist.Dequeue();
+            return shortlist.Dequeue();
         }
 
-        private int CandidateScore(ScheduleEntry candidate, IReadOnlyList<ScheduleEntry> state)
+        private Classroom? RoomOf(ScheduleEntry candidate) =>
+            candidate.ClassroomId is Guid roomId ? classroomsById.GetValueOrDefault(roomId) : null;
+
+        private long RoomPenalty(ScheduleEntry candidate, Classroom? room)
         {
-            var task = candidate.TeachingTask!;
-            var room = candidate.ClassroomId is Guid classroomId
-                ? classroomsById.GetValueOrDefault(classroomId)
-                : null;
-            var roomWaste = room is null ? 0 : Math.Max(0, room.Capacity - task.Capacity);
-            var sameTaskDay = state.Count(entry =>
-                entry.TeachingTaskId == candidate.TeachingTaskId &&
-                entry.DayOfWeek == candidate.DayOfWeek);
-            var dayLoad = state.Count(entry => entry.DayOfWeek == candidate.DayOfWeek);
-            var experimentGeneralClassroomPenalty =
+            if (room is null) return 0;
+            var waste = Math.Max(0, room.Capacity - candidate.TeachingTask!.Capacity);
+            var experimentPenalty =
                 candidate.Kind == ScheduleEntryKind.Experiment &&
-                room?.TeachingVenueNature == TeachingVenueNature.GeneralClassroom
+                room.TeachingVenueNature == TeachingVenueNature.GeneralClassroom
                     ? 100_000
                     : 0;
-            var accessibilityPenalty = room is not null &&
-                groundFloorByTask.GetValueOrDefault(task.Id) && room.Floor > 1
+            var accessibilityPenalty = groundFloorByTask.GetValueOrDefault(candidate.TeachingTaskId) && room.Floor > 1
                 ? 100_000
                 : 0;
+            return (long)(waste / 10) * settings.RoomCapacityWasteWeight + experimentPenalty + accessibilityPenalty;
+        }
+
+        private long TimeScore(ScheduleEntry candidate, ScheduleState state, uint weeks)
+        {
+            long dayPenalty = 0;
+            foreach (var entry in state.EntriesOn(candidate.DayOfWeek))
+            {
+                var overlap = weeks & AutomaticSchedulePreferences.WeekMask(entry);
+                var weight = entry.TeachingTaskId == candidate.TeachingTaskId ? 1010 : 10;
+                dayPenalty += (long)weight * BitOperations.PopCount(overlap);
+            }
             constraints.TryGetValue(candidate.TeachingTaskId, out var constraint);
             var preferredDays = preferredDaysByTask.GetValueOrDefault(candidate.TeachingTaskId) ?? [];
             var preferencePenalty =
@@ -402,27 +473,47 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
                  candidate.StartPeriod + candidate.PeriodCount - 1 > preferredLatest
                     ? settings.CoursePreferenceWeight
                     : 0);
-            return sameTaskDay * 1000 + dayLoad * 10 +
-                   roomWaste / 10 * settings.RoomCapacityWasteWeight +
-                   CalculateSoftConstraintPenalty(
-                       task,
-                       candidate,
-                       state,
-                       settings,
-                       firstActivePeriod,
-                       lastActivePeriod) +
-                   preferencePenalty +
-                   accessibilityPenalty +
-                   experimentGeneralClassroomPenalty;
+            foreach (var participant in participantsByTask[candidate.TeachingTaskId])
+                dayPenalty += preferences.ParticipantPenalty(
+                    candidate, state.EntriesFor(candidate.DayOfWeek, participant), weeks, participant.IsTeacher);
+
+            var earlyPenalty = candidate.StartPeriod == firstActivePeriod ? settings.EarlyPeriodPenalty : 0;
+            var latePenalty = candidate.StartPeriod + candidate.PeriodCount - 1 == lastActivePeriod
+                ? settings.LatePeriodPenalty
+                : 0;
+            var placementPenalty = preferences.PlacementPenalty(candidate) + preferencePenalty + earlyPenalty + latePenalty;
+            return dayPenalty + placementPenalty * BitOperations.PopCount(weeks);
         }
 
-        private int CalculateFitness(IEnumerable<ScheduleEntry?> genes)
+        private (int MissingHours, int MissingDemands, long Penalty) CalculateFitness(
+            IReadOnlyList<ScheduleEntry?> genes,
+            IReadOnlyList<ScheduleDemand> demands)
         {
-            var scheduled = genes.Where(entry => entry is not null).Select(entry => entry!).ToList();
-            var missingPenalty = (genes.Count(entry => entry is null)) * 1_000_000;
-            var score = scheduled.Sum(entry => CandidateScore(entry, baselineEntries.Concat(scheduled)
-                .Where(other => !ReferenceEquals(other, entry)).ToList()));
-            return missingPenalty + score;
+            var state = CreateState();
+            var missingHours = 0;
+            var missingDemands = 0;
+            long penalty = 0;
+            for (var index = 0; index < genes.Count; index++)
+            {
+                if (genes[index] is not { } entry)
+                {
+                    missingHours += demands[index].PeriodCount * demands[index].OccurrenceCount;
+                    missingDemands++;
+                    continue;
+                }
+                var weeks = AutomaticSchedulePreferences.WeekMask(entry);
+                penalty += TimeScore(entry, state, weeks) + RoomPenalty(entry, RoomOf(entry)) * BitOperations.PopCount(weeks);
+                state.Add(entry);
+            }
+            return (missingHours, missingDemands, penalty);
+        }
+
+        private ScheduleState CreateState()
+        {
+            var state = new ScheduleState(participantsByTask);
+            foreach (var entry in baselineEntries)
+                state.Add(entry);
+            return state;
         }
 
         private static bool RequiresGroundFloor(TeachingTask task) => task.Classes
@@ -453,10 +544,11 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
         private static bool CanAdd(ScheduleEntry candidate, IEnumerable<ScheduleEntry> state) =>
             !state.Any(existing =>
                 ScheduleConflictDetector.TimeOverlaps(existing, candidate) &&
-                ScheduleConflictDetector.ConflictReason(existing, candidate) is not null);
+                (existing.TeachingTaskId == candidate.TeachingTaskId ||
+                 ScheduleConflictDetector.ConflictReason(existing, candidate) is not null));
 
-        private static ScheduleEntry? TryAddClone(ScheduleEntry? candidate, IReadOnlyList<ScheduleEntry> state) =>
-            candidate is not null && CanAdd(candidate, state) ? CloneEntry(candidate) : null;
+        private static ScheduleEntry? FeasibleChoice(ScheduleEntry? candidate, ScheduleState state) =>
+            candidate is not null && CanAdd(candidate, state.EntriesOn(candidate.DayOfWeek)) ? candidate : null;
 
         private ScheduleEntry CreateEntry(
             ScheduleDemand demand,
@@ -481,21 +573,40 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
                 : "自动排课 · 遗传算法 · 理论课"
         };
 
-        private static ScheduleEntry CloneEntry(ScheduleEntry source) => new()
+        private readonly record struct Participant(Guid Id, bool IsTeacher);
+
+        private sealed class ScheduleState(Dictionary<Guid, Participant[]> participants)
         {
-            SchedulePlanId = source.SchedulePlanId,
-            TeachingTaskId = source.TeachingTaskId,
-            TeachingTask = source.TeachingTask,
-            Kind = source.Kind,
-            ClassroomId = source.ClassroomId,
-            DayOfWeek = source.DayOfWeek,
-            StartPeriod = source.StartPeriod,
-            PeriodCount = source.PeriodCount,
-            StartWeek = source.StartWeek,
-            EndWeek = source.EndWeek,
-            WeekPattern = source.WeekPattern,
-            Notes = source.Notes
-        };
+            private readonly Dictionary<int, List<ScheduleEntry>> byDay = [];
+            private readonly Dictionary<(int Day, Participant Participant), List<ScheduleEntry>> byParticipant = [];
+
+            public IReadOnlyList<ScheduleEntry> EntriesOn(int day) =>
+                byDay.TryGetValue(day, out var entries) ? entries : [];
+
+            public IReadOnlyList<ScheduleEntry> EntriesFor(int day, Participant participant) =>
+                byParticipant.TryGetValue((day, participant), out var entries) ? entries : [];
+
+            public void Add(ScheduleEntry entry)
+            {
+                if (!byDay.TryGetValue(entry.DayOfWeek, out var dayEntries))
+                    byDay[entry.DayOfWeek] = dayEntries = [];
+                dayEntries.Add(entry);
+                foreach (var participant in participants[entry.TeachingTaskId])
+                {
+                    var key = (entry.DayOfWeek, participant);
+                    if (!byParticipant.TryGetValue(key, out var entries))
+                        byParticipant[key] = entries = [];
+                    entries.Add(entry);
+                }
+            }
+
+            public void Remove(ScheduleEntry entry)
+            {
+                byDay[entry.DayOfWeek].Remove(entry);
+                foreach (var participant in participants[entry.TeachingTaskId])
+                    byParticipant[(entry.DayOfWeek, participant)].Remove(entry);
+            }
+        }
 
         private sealed record ScheduleDemand(
             TeachingTask Task,
@@ -507,11 +618,7 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
         private sealed class GeneticIndividual(ScheduleEntry?[] genes)
         {
             public ScheduleEntry?[] Genes { get; } = genes;
-            public int Fitness { get; set; }
-            public GeneticIndividual Clone() => new(Genes.Select(entry => entry is null ? null : CloneEntry(entry)).ToArray())
-            {
-                Fitness = Fitness
-            };
+            public (int MissingHours, int MissingDemands, long Penalty) Fitness { get; set; }
         }
     }
 
@@ -520,190 +627,6 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
         int CompletedTasks,
         IReadOnlyList<string> Messages,
         int TotalGenerations);
-
-    private static ScheduleEntry? FindBestCandidateForHours(
-        Guid planId,
-        TeachingTask task,
-        TeachingTaskScheduleConstraint? constraint,
-        ScheduleEntryKind kind,
-        int remainingHours,
-        HashSet<int> activePeriods,
-        IReadOnlyList<Classroom> classrooms,
-        IReadOnlyList<ScheduleEntry> entries,
-        ScheduleOptimizationSettings optimization,
-        CancellationToken cancellationToken)
-    {
-        var weekCount = task.EndWeek - task.StartWeek + 1;
-        foreach (var periodCount in remainingHours >= 2
-                     ? new[] { 2, 1 }
-                     : new[] { 1 })
-        {
-            var maxOccurrences = Math.Min(
-                weekCount,
-                remainingHours / periodCount);
-            for (var occurrences = maxOccurrences; occurrences >= 1; occurrences--)
-            {
-                var candidate = FindBestCandidate(
-                    planId,
-                    task,
-                    constraint,
-                    kind,
-                    periodCount,
-                    occurrences,
-                    activePeriods,
-                    classrooms,
-                    entries,
-                    optimization,
-                    cancellationToken);
-                if (candidate is not null) return candidate;
-            }
-        }
-        return null;
-    }
-
-    private static ScheduleEntry? FindBestCandidate(
-        Guid planId,
-        TeachingTask task,
-        TeachingTaskScheduleConstraint? constraint,
-        ScheduleEntryKind kind,
-        int periodCount,
-        int occurrenceCount,
-        HashSet<int> activePeriods,
-        IReadOnlyList<Classroom> classrooms,
-        IReadOnlyList<ScheduleEntry> entries,
-        ScheduleOptimizationSettings optimization,
-        CancellationToken cancellationToken)
-    {
-        var allowedDays = ParseAllowedDays(constraint?.AllowedDayOfWeeks);
-        var firstPeriod = constraint?.EarliestPeriod ?? activePeriods.Min();
-        var lastPeriod = constraint?.LatestPeriod ?? activePeriods.Max();
-        var rooms = EligibleRooms(task, constraint, kind, classrooms);
-        if ((constraint?.RequiresClassroom ?? true) && rooms.Count == 0)
-            return null;
-
-        var candidates = new List<(ScheduleEntry Entry, int Score)>();
-        for (var startWeek = task.StartWeek;
-             startWeek + occurrenceCount - 1 <= task.EndWeek;
-             startWeek++)
-        {
-            foreach (var day in allowedDays)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                for (var start = firstPeriod; start + periodCount - 1 <= lastPeriod; start++)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    if (Enumerable.Range(start, periodCount).Any(period => !activePeriods.Contains(period)))
-                        continue;
-
-                    var roomOptions = kind != ScheduleEntryKind.Experiment &&
-                                      constraint?.RequiresClassroom == false
-                        ? new Classroom?[] { null }
-                        : rooms.Cast<Classroom?>().ToArray();
-                    foreach (var room in roomOptions)
-                    {
-                        var proposed = new ScheduleEntry
-                        {
-                            SchedulePlanId = planId,
-                            TeachingTaskId = task.Id,
-                            TeachingTask = task,
-                            Kind = kind,
-                            ClassroomId = room?.Id,
-                            DayOfWeek = day,
-                            StartPeriod = start,
-                            PeriodCount = periodCount,
-                            StartWeek = startWeek,
-                            EndWeek = startWeek + occurrenceCount - 1,
-                            WeekPattern = WeekPattern.All,
-                            Notes = kind == ScheduleEntryKind.Experiment
-                                ? "自动排课 · 实验课"
-                                : "自动排课 · 理论课"
-                        };
-                        if (entries.Any(existing =>
-                                ScheduleConflictDetector.TimeOverlaps(existing, proposed) &&
-                                ScheduleConflictDetector.ConflictReason(existing, proposed) is not null))
-                            continue;
-
-                        var sameTaskDay = entries.Count(x =>
-                            x.TeachingTaskId == task.Id && x.DayOfWeek == day);
-                        var dayLoad = entries.Count(x => x.DayOfWeek == day);
-                        var roomWaste = room is null ? 0 : Math.Max(0, room.Capacity - task.Capacity);
-                        var experimentGeneralClassroomPenalty =
-                            kind == ScheduleEntryKind.Experiment &&
-                            constraint?.AllowedExperimentVenueNatures == 0 &&
-                            room?.TeachingVenueNature == TeachingVenueNature.GeneralClassroom
-                                ? 100_000
-                                : 0;
-                        var score = sameTaskDay * 1000 + dayLoad * 10 + start +
-                                    roomWaste / 10 * optimization.RoomCapacityWasteWeight + startWeek +
-                                    CalculateSoftConstraintPenalty(
-                                        task,
-                                        proposed,
-                                        entries,
-                                        optimization,
-                                        activePeriods.Min(),
-                                        activePeriods.Max()) +
-                                    experimentGeneralClassroomPenalty;
-                        candidates.Add((proposed, score));
-                    }
-                }
-            }
-        }
-        return candidates
-            .OrderBy(x => x.Score)
-            .ThenBy(x => x.Entry.DayOfWeek)
-            .ThenBy(x => x.Entry.StartPeriod)
-            .Select(x => x.Entry)
-            .FirstOrDefault();
-    }
-
-    private static int CalculateSoftConstraintPenalty(
-        TeachingTask task,
-        ScheduleEntry proposed,
-        IReadOnlyList<ScheduleEntry> entries,
-        ScheduleOptimizationSettings settings,
-        int firstPeriod,
-        int lastPeriod)
-    {
-        var teacherIds = task.Teachers.Select(x => x.TeacherId).ToHashSet();
-        var classIds = task.Classes.Select(x => x.AdministrativeClassId).ToHashSet();
-        var related = entries.Where(existing =>
-            existing.DayOfWeek == proposed.DayOfWeek &&
-            WeeksOverlap(existing, proposed)).ToList();
-        var teacherEntries = related.Where(existing => existing.TeachingTask!.Teachers
-            .Any(teacher => teacherIds.Contains(teacher.TeacherId))).ToList();
-        var classEntries = related.Where(existing => existing.TeachingTask!.Classes
-            .Any(@class => classIds.Contains(@class.AdministrativeClassId))).ToList();
-        var earlyPenalty = proposed.StartPeriod == firstPeriod ? settings.EarlyPeriodPenalty : 0;
-        var latePenalty = proposed.StartPeriod + proposed.PeriodCount - 1 == lastPeriod
-            ? settings.LatePeriodPenalty
-            : 0;
-        var gapCount = classEntries.Count(existing =>
-            existing.StartPeriod + existing.PeriodCount < proposed.StartPeriod - 1 ||
-            proposed.StartPeriod + proposed.PeriodCount < existing.StartPeriod - 1);
-        var consecutiveCount = classEntries.Count(existing =>
-            existing.StartPeriod + existing.PeriodCount == proposed.StartPeriod ||
-            proposed.StartPeriod + proposed.PeriodCount == existing.StartPeriod);
-        return teacherEntries.Count * settings.TeacherSameDayWeight +
-               classEntries.Count * settings.ClassSameDayWeight +
-               gapCount * settings.ClassGapWeight +
-               consecutiveCount * settings.ConsecutiveClassWeight +
-               earlyPenalty + latePenalty;
-    }
-
-    private static bool WeeksOverlap(ScheduleEntry first, ScheduleEntry second)
-    {
-        var start = Math.Max(first.StartWeek, second.StartWeek);
-        var end = Math.Min(first.EndWeek, second.EndWeek);
-        if (start > end) return false;
-
-        return Enumerable.Range(start, end - start + 1).Any(week =>
-            IncludesWeek(first.WeekPattern, week) && IncludesWeek(second.WeekPattern, week));
-    }
-
-    private static bool IncludesWeek(WeekPattern pattern, int week) =>
-        pattern == WeekPattern.All ||
-        pattern == WeekPattern.Odd && week % 2 == 1 ||
-        pattern == WeekPattern.Even && week % 2 == 0;
 
     private static IReadOnlyList<Classroom> EligibleRooms(
         TeachingTask task,

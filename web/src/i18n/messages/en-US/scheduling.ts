@@ -444,11 +444,21 @@ export default {
     avoidConcentratingAnAdministrativeClassSCoursesOnOneDay:
       "Avoid concentrating an administrative class’s courses on one day.",
     classGapPenalty: "Class gap penalty",
-    preferPeriodsAdjacentToExistingSameDayClassesToReduceGaps:
-      "Prefer periods adjacent to existing same-day classes to reduce gaps.",
-    classConsecutiveCoursePenalty: "Class consecutive-course penalty",
-    avoidBackToBackDifferentCoursesACourseSOwnDoublePeriodsAreUnaffected:
-      "Avoid back-to-back different courses; a course’s own double periods are unaffected.",
+    classGapHint: "Reduce empty periods between an administrative class’s lessons within a session.",
+    classConsecutiveCoursePenalty: "Long class stretch penalty",
+    classConsecutiveCourseHint:
+      "Penalize each period after the fourth consecutive period for an administrative class.",
+    teacherGapPenalty: "Instructor gap penalty",
+    teacherGapHint: "Reduce empty periods between an instructor’s lessons within a session.",
+    dailyOverloadPenalty: "Daily overload penalty",
+    dailyOverloadHint:
+      "Penalize each period above six per day for an instructor or administrative class.",
+    crossCampusTransferPenalty: "Cross-campus transfer penalty",
+    crossCampusTransferHint:
+      "Aim for at least 30 minutes between lessons on different campuses for the same instructor or administrative class.",
+    longBreakPenalty: "Long break crossing penalty",
+    longBreakHint:
+      "Breaks of 60 minutes or more reset gaps and consecutive periods. Prefer keeping each lesson on one side of the break.",
     firstPeriodPenalty: "First-period penalty",
     reduceTheLikelihoodOfUsingTheFirstPeriodWhenAlternativesExist:
       "Reduce the likelihood of using the first period when alternatives exist.",

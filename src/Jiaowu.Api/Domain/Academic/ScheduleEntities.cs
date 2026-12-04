@@ -49,6 +49,11 @@ public sealed class ScheduleTimeSlot : EntityBase
 /// </summary>
 public sealed class ScheduleOptimizationSettings : EntityBase
 {
+    public const int DefaultTeacherGapWeight = 90;
+    public const int DefaultDailyOverloadWeight = 180;
+    public const int DefaultCrossCampusTransferWeight = 400;
+    public const int DefaultLongBreakWeight = 350;
+
     public Guid AcademicTermId { get; set; }
     public AcademicTerm? AcademicTerm { get; set; }
     public int TeacherSameDayWeight { get; set; } = 120;
@@ -59,6 +64,10 @@ public sealed class ScheduleOptimizationSettings : EntityBase
     public int LatePeriodPenalty { get; set; } = 30;
     public int RoomCapacityWasteWeight { get; set; } = 1;
     public int CoursePreferenceWeight { get; set; } = 180;
+    public int TeacherGapWeight { get; set; } = DefaultTeacherGapWeight;
+    public int DailyOverloadWeight { get; set; } = DefaultDailyOverloadWeight;
+    public int CrossCampusTransferWeight { get; set; } = DefaultCrossCampusTransferWeight;
+    public int LongBreakWeight { get; set; } = DefaultLongBreakWeight;
     public int GeneticPopulationSize { get; set; } = 32;
     public int GeneticGenerationCount { get; set; } = 80;
     public int GeneticMutationRatePercent { get; set; } = 12;
