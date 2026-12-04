@@ -3,12 +3,12 @@
 <p align="center">面向普通高校教学管理、学业服务与校园生活的一体化综合服务平台。</p>
 
 <p align="center">
-  <img alt="ASP.NET Core 10" src="https://img.shields.io/badge/ASP.NET%20Core-10-512BD4?logo=dotnet&logoColor=white">
+  <img alt="ASP.NET Core 11" src="https://img.shields.io/badge/ASP.NET%20Core-11-512BD4?logo=dotnet&logoColor=white">
   <img alt="Vue 3" src="https://img.shields.io/badge/Vue-3-4FC08D?logo=vuedotjs&logoColor=white">
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white">
   <img alt="MySQL 8.4" src="https://img.shields.io/badge/MySQL-8.4-4479A1?logo=mysql&logoColor=white">
   <img alt="Docker" src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white">
-  <img alt="Release status" src="https://img.shields.io/badge/release-3.0.0-F59E0B">
+  <img alt="发布标签 v3.1.0" src="https://img.shields.io/badge/release-3.1.0-F59E0B">
   <a href="LICENSE"><img alt="License: GPL v3" src="https://img.shields.io/badge/License-GPL%20v3-blue.svg"></a>
 </p>
 
@@ -24,15 +24,15 @@
 | 使用 Docker / Compose | [跨平台发布与 Docker](#跨平台发布与-docker) |
 | 构建 Android App 或 OTA 包 | [Capacitor Android App](#capacitor-android-app) |
 | 编写受信任 SDK 插件 | [插件 SDK 文档](https://git.biss.click/biss/Academic-Affairs-System/wiki/plugin-sdk) |
-| 查阅角色与业务操作手册 | [项目 Wiki](Academic-Affairs-System.wiki/Home.md) |
+| 查阅角色与业务操作手册 | [项目 Wiki](https://git.biss.click/biss/Academic-Affairs-System/wiki) |
 
-近期开发补充了统一审批中心及进度跟踪、成绩申诉、成绩分项与分批发布、导入批次质量追踪、多渠道通知投递和教学监控流程；学籍管理扩展到转专业、降级、复学编班、补修识别、服役期限跟踪，并将异动影响传递到选课、成绩、考勤、考试及实验预约等教学流程。
+审批中心汇总业务待办，支持按通知定位、查看审核进度和按权限查询审批审计。超级管理员可按事项设置申请时间，并启用参照校历节假日和调休计算的办理时限提示。学生可在“个人信息”直接保存联系方式等资料，身份类字段由校级或所属学院的授权管理员审核后生效。部分审批的最终操作仍在对应业务页面完成。
 
 ## 项目概览
 
 | 层级 | 技术与职责 |
 | --- | --- |
-| 服务端 | ASP.NET Core 10、EF Core 10、ASP.NET Core Identity；承担认证、授权、数据范围和业务约束 |
+| 服务端 | ASP.NET Core 11、EF Core 11、ASP.NET Core Identity；承担认证、授权、数据范围和业务约束 |
 | Web | Vue 3、TypeScript、Vite、Element Plus；提供管理端与师生服务界面 |
 | 移动端 | PWA 与 Capacitor Android；支持扫码、定位签到及可回滚的前端 OTA |
 | 数据与基础设施 | 开发环境 SQLite；生产环境 MySQL 8.4，可选 Redis、RabbitMQ 与 ClickHouse |
@@ -40,15 +40,14 @@
 
 ## 核心能力
 
-学校名称、平台全称、简称、定位语和介绍统一配置在
-`src/Jiaowu.Api/appsettings.json` 的 `Branding` 节。其他学校部署时只需修改这一处并重新
-构建前端；浏览器标题、登录页、PWA、Capacitor 应用、Swagger、课表与成绩分析导出等
-品牌信息会同步更新。程序集名、数据库标识和 App 包名属于兼容性标识，不随展示名称变化。
+超级管理员可在“业务设置”维护学校名称、平台全称、简称、定位语和介绍。Web 和 PWA 可从服务端读取运行时品牌，`src/Jiaowu.Api/appsettings.json` 的 `Branding` 节提供默认值，也用于构建期品牌配置。更改 Capacitor 原生应用的展示名称需要重新构建原生包。
 
 | 领域 | 已覆盖能力 |
 | --- | --- |
 | 教学运行 | 基础数据、师生档案、课程库、培养方案、教学任务、排课课表、选课、成绩、考试与考场 |
 | 学业全周期 | 学籍异动、毕业审核、学位授予、离校办理、电子凭证与公开验真 |
+| 审批与通知 | 待办与审核进度、按事项设置申请时间、审批附件及审计、站内通知及可选邮件和 Web Push |
+| 数据导出 | 已接入的管理列表支持自定义字段及顺序，导出为 Excel、TXT 或 DBF；教学班另有详细 Excel 和 Moodle CSV |
 | 体育与校园生活 | 国家体质健康测试、宿舍楼栋/床位、入住分配、调退宿审批、宿舍卫生检查与发布 |
 | 移动与提醒 | PWA 安装、Android 原生扫码/定位签到、iCalendar 订阅、App OTA 更新、桌面组件与快捷入口 |
 | 平台治理 | 角色与数据范围、个性化常用导航、操作审计、归档、缓存、后台任务、监控、插件与单点登录 |
@@ -93,12 +92,12 @@
 
 | 场景 | 必需环境 |
 | --- | --- |
-| 本地开发 | .NET SDK 10、Node.js 26.14.0 LTS、npm；默认使用 SQLite，无须先安装 MySQL |
-| 生产部署 | ASP.NET Core Runtime 10、MySQL 8.4；建议配置 HTTPS 反向代理 |
+| 本地开发 | .NET SDK 11.0.100（允许同功能带补丁版本）、Node.js 26.14.0、npm；默认使用 SQLite |
+| 生产部署 | ASP.NET Core Runtime 11.0（框架依赖发布）、MySQL 8.4；建议配置 HTTPS 反向代理 |
 | 可选能力 | Redis（缓存与多实例会话）、RabbitMQ（后台任务）、ClickHouse（分析读模型） |
 | Android 构建 | Android Studio、Android SDK；详见下方 Capacitor 指引 |
 
-> `packages/CaptchaKit` 与 `Academic-Affairs-System.wiki` 是 Git 子模块。运行项目至少需要初始化 CAPTCHA：`git submodule update --init --recursive packages/CaptchaKit`；需要离线查阅或维护 Wiki 时再初始化 `Academic-Affairs-System.wiki`。
+> `packages/CaptchaKit` 与 `Academic-Affairs-System.wiki` 是 Git 子模块。开发或构建前运行 `git submodule update --init --recursive packages/CaptchaKit`。离线查阅或维护 Wiki 时运行 `git submodule update --init Academic-Affairs-System.wiki`，然后打开该子模块的 [Home.md](Academic-Affairs-System.wiki/Home.md)。
 
 ## 本地开发：热更新模式
 
@@ -117,7 +116,7 @@ dotnet run --project src/Jiaowu.Api
 
 ```powershell
 Set-Location web
-npm install
+npm ci
 npm run dev
 ```
 
@@ -129,6 +128,7 @@ npm run dev
 不需要前端热更新时，可以先把 Vue 编译进 API 的 `wwwroot`：
 
 ```powershell
+npm --prefix web ci
 npm --prefix web run build
 dotnet run --project src/Jiaowu.Api
 ```
@@ -286,6 +286,8 @@ Kubernetes 或密钥管理系统仍可覆盖文件中的值。
 管理员可在“教学任务”列表中为有管理权限的教学班选择“关联 Moodle”，粘贴已有 Moodle 课程的 HTTPS 地址；清空并保存可解除关联。多个教学班可以关联同一课程。教师在“选课名单”中选择本人已发布或已归档的教学班后，可点击“进入 Moodle 课程”。
 
 手动关联只保存链接，不检查课程是否存在，也不创建 Moodle 账号、同步名单或自动登录。教师须在 Moodle 中已有对应课程的访问权限；如需单点登录，需要分别配置两边的身份认证。部署升级时需应用数据库迁移。
+
+需要让同一学期、同一课程下的多个教学班共用 Moodle 课程时，可使用“批量绑定 Moodle 链接”。预览会列出将绑定及跳过的数量，保存只写入有管理权限、已发布且尚未关联的教学班。“导出课程 Moodle 名单”可按学期和课程汇总已发布教学班的有效名单，按教学班编号生成 Moodle 分组，也可选含教师。CSV 导入使用 Moodle 中已有的课程简称，并选择仅更新现有用户。
 
 管理员可对已发布且尚未关联的教学任务批量匹配或创建 Moodle 课程：系统优先检查旧版本创建的课程，再按教学任务编号匹配 Moodle 课程 ID 号码（idnumber）；未找到时创建隐藏空课程，idnumber 设置为教学任务编号。服务端配置 `Moodle__BaseUrl`（HTTPS Moodle 根地址，可含子路径）和 `Moodle__Token`（Moodle Web 服务令牌）后显示按钮。请通过环境变量或密钥管理器提供令牌，不要提交到仓库。Moodle 需要启用 REST Web 服务并为服务账户提供 `core_course_get_courses_by_field`、`core_course_create_courses` 及相应分类创建、隐藏课程查看权限。旧版自动创建课程继续使用原有标识和链接；手动关联仍支持多个教学班共用课程。师生名单需另行导入。
 
@@ -758,7 +760,7 @@ docker compose -f compose.app.example.yml up -d app
 ```
 
 如使用 Gitea 已发布镜像，可在 `.env` 末尾添加
-`JIAOWU_IMAGE=git.biss.click/biss/academic-affairs-system:1.0.0`，然后跳过 `build`。
+`JIAOWU_IMAGE=git.biss.click/biss/academic-affairs-system:<镜像版本>`，将占位符替换为实际发布的镜像标签，然后跳过 `build`。
 宿主机端口可通过 `JIAOWU_PORT` 调整，默认是 8080。
 
 只有连接到专用空演示数据库时，才执行：
@@ -812,8 +814,7 @@ $composeArgs = @(
 if ($LASTEXITCODE -ne 0) { throw 'Docker 镜像构建失败。' }
 ```
 
-也可以把 `JIAOWU_IMAGE` 改成工作流发布的明确版本标签，例如
-`git.biss.click/biss/academic-affairs-system:1.0.0`。正常启动不会写入演示数据：
+也可以把 `JIAOWU_IMAGE` 改成工作流发布的镜像地址和明确版本标签。正常启动不会写入演示数据：
 
 ```powershell
 $composeArgs = @(
