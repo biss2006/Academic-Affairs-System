@@ -39,15 +39,24 @@ public sealed class ScheduleSettingsControllerTests
         var defaults = Assert.IsType<OkObjectResult>(await controller
             .GetOptimizationSettings(term.Id, CancellationToken.None));
         Assert.Contains("120", JsonSerializer.Serialize(defaults.Value));
+        Assert.Equal(60, JsonSerializer.SerializeToElement(defaults.Value).GetProperty("LongBreakMinutes").GetInt32());
         Assert.Empty(await db.ScheduleOptimizationSettings.ToListAsync());
 
         var saved = Assert.IsType<OkObjectResult>(await controller
             .SaveOptimizationSettings(
                 term.Id,
                 new ScheduleOptimizationSettingsRequest(200, 180, 300, 90, 40, 50, 2,
-                    TeacherGapWeight: 0, DailyOverloadWeight: 275),
+                    TeacherGapWeight: 0, DailyOverloadWeight: 275, DailyPeriodTarget: 5,
+                    ClassConsecutivePeriodTarget: 3, CrossCampusTransferMinutes: 45, LongBreakMinutes: 75),
                 CancellationToken.None));
         Assert.Contains("300", JsonSerializer.Serialize(saved.Value));
+        Assert.Equal(45, JsonSerializer.SerializeToElement(saved.Value).GetProperty("CrossCampusTransferMinutes").GetInt32());
+
+        await controller.SaveOptimizationSettings(
+            term.Id,
+            new ScheduleOptimizationSettingsRequest(200, 180, 300, 90, 40, 50, 2,
+                TeacherGapWeight: 0, DailyOverloadWeight: 275),
+            CancellationToken.None);
         db.ChangeTracker.Clear();
         var settings = await db.ScheduleOptimizationSettings.SingleAsync();
         Assert.Equal(200, settings.TeacherSameDayWeight);
@@ -59,6 +68,10 @@ public sealed class ScheduleSettingsControllerTests
         Assert.Equal(0, settings.TeacherGapWeight);
         Assert.Equal(275, settings.DailyOverloadWeight);
         Assert.Equal(ScheduleOptimizationSettings.DefaultCrossCampusTransferWeight, settings.CrossCampusTransferWeight);
+        Assert.Equal(5, settings.DailyPeriodTarget);
+        Assert.Equal(3, settings.ClassConsecutivePeriodTarget);
+        Assert.Equal(45, settings.CrossCampusTransferMinutes);
+        Assert.Equal(75, settings.LongBreakMinutes);
     }
 
     [Fact]

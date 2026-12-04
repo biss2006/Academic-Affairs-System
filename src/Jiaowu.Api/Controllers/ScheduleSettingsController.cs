@@ -55,6 +55,10 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
         settings.DailyOverloadWeight = request.DailyOverloadWeight;
         settings.CrossCampusTransferWeight = request.CrossCampusTransferWeight;
         settings.LongBreakWeight = request.LongBreakWeight;
+        settings.DailyPeriodTarget = request.DailyPeriodTarget ?? settings.DailyPeriodTarget;
+        settings.ClassConsecutivePeriodTarget = request.ClassConsecutivePeriodTarget ?? settings.ClassConsecutivePeriodTarget;
+        settings.CrossCampusTransferMinutes = request.CrossCampusTransferMinutes ?? settings.CrossCampusTransferMinutes;
+        settings.LongBreakMinutes = request.LongBreakMinutes ?? settings.LongBreakMinutes;
         settings.GeneticPopulationSize = request.GeneticPopulationSize;
         settings.GeneticGenerationCount = request.GeneticGenerationCount;
         settings.GeneticMutationRatePercent = request.GeneticMutationRatePercent;
@@ -94,6 +98,10 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
         settings.DailyOverloadWeight,
         settings.CrossCampusTransferWeight,
         settings.LongBreakWeight,
+        settings.DailyPeriodTarget,
+        settings.ClassConsecutivePeriodTarget,
+        settings.CrossCampusTransferMinutes,
+        settings.LongBreakMinutes,
         settings.GeneticPopulationSize,
         settings.GeneticGenerationCount,
         settings.GeneticMutationRatePercent
@@ -643,7 +651,11 @@ public sealed record ScheduleOptimizationSettingsRequest(
     [Range(0, 10_000)] int TeacherGapWeight = ScheduleOptimizationSettings.DefaultTeacherGapWeight,
     [Range(0, 10_000)] int DailyOverloadWeight = ScheduleOptimizationSettings.DefaultDailyOverloadWeight,
     [Range(0, 10_000)] int CrossCampusTransferWeight = ScheduleOptimizationSettings.DefaultCrossCampusTransferWeight,
-    [Range(0, 10_000)] int LongBreakWeight = ScheduleOptimizationSettings.DefaultLongBreakWeight);
+    [Range(0, 10_000)] int LongBreakWeight = ScheduleOptimizationSettings.DefaultLongBreakWeight,
+    [Range(2, 30)] int? DailyPeriodTarget = null,
+    [Range(2, 30)] int? ClassConsecutivePeriodTarget = null,
+    [Range(1, 1440)] int? CrossCampusTransferMinutes = null,
+    [Range(1, 1440)] int? LongBreakMinutes = null);
 
 public sealed record TeachingTaskScheduleConstraintRequest(
     TeachingTaskSchedulingMode SchedulingMode,

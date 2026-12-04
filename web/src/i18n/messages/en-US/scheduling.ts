@@ -447,18 +447,22 @@ export default {
     classGapHint: "Reduce empty periods between an administrative class’s lessons within a session.",
     classConsecutiveCoursePenalty: "Long class stretch penalty",
     classConsecutiveCourseHint:
-      "Penalize each period after the fourth consecutive period for an administrative class.",
+      "Penalize each consecutive period above the target for an administrative class.",
+    classConsecutivePeriodTarget: "Consecutive class target (periods)",
     teacherGapPenalty: "Instructor gap penalty",
     teacherGapHint: "Reduce empty periods between an instructor’s lessons within a session.",
     dailyOverloadPenalty: "Daily overload penalty",
     dailyOverloadHint:
-      "Penalize each period above six per day for an instructor or administrative class.",
+      "Penalize each daily period above the target for an instructor or administrative class.",
+    dailyPeriodTarget: "Daily teaching target (periods)",
     crossCampusTransferPenalty: "Cross-campus transfer penalty",
     crossCampusTransferHint:
-      "Aim for at least 30 minutes between lessons on different campuses for the same instructor or administrative class.",
+      "Penalize transfers below the target for an instructor or administrative class.",
+    crossCampusTransferMinutes: "Cross-campus transfer target (minutes)",
     longBreakPenalty: "Long break crossing penalty",
     longBreakHint:
-      "Breaks of 60 minutes or more reset gaps and consecutive periods. Prefer keeping each lesson on one side of the break.",
+      "Breaks at or above the threshold reset gaps and consecutive periods. Lessons spanning the break incur a penalty.",
+    longBreakMinutes: "Long break threshold (minutes)",
     firstPeriodPenalty: "First-period penalty",
     reduceTheLikelihoodOfUsingTheFirstPeriodWhenAlternativesExist:
       "Reduce the likelihood of using the first period when alternatives exist.",

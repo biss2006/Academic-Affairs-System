@@ -53,6 +53,10 @@ public sealed class ScheduleOptimizationSettings : EntityBase
     public const int DefaultDailyOverloadWeight = 180;
     public const int DefaultCrossCampusTransferWeight = 400;
     public const int DefaultLongBreakWeight = 350;
+    public const int DefaultDailyPeriodTarget = 6;
+    public const int DefaultClassConsecutivePeriodTarget = 4;
+    public const int DefaultCrossCampusTransferMinutes = 30;
+    public const int DefaultLongBreakMinutes = 60;
 
     public Guid AcademicTermId { get; set; }
     public AcademicTerm? AcademicTerm { get; set; }
@@ -68,6 +72,10 @@ public sealed class ScheduleOptimizationSettings : EntityBase
     public int DailyOverloadWeight { get; set; } = DefaultDailyOverloadWeight;
     public int CrossCampusTransferWeight { get; set; } = DefaultCrossCampusTransferWeight;
     public int LongBreakWeight { get; set; } = DefaultLongBreakWeight;
+    public int DailyPeriodTarget { get; set; } = DefaultDailyPeriodTarget;
+    public int ClassConsecutivePeriodTarget { get; set; } = DefaultClassConsecutivePeriodTarget;
+    public int CrossCampusTransferMinutes { get; set; } = DefaultCrossCampusTransferMinutes;
+    public int LongBreakMinutes { get; set; } = DefaultLongBreakMinutes;
     public int GeneticPopulationSize { get; set; } = 32;
     public int GeneticGenerationCount { get; set; } = 80;
     public int GeneticMutationRatePercent { get; set; } = 12;

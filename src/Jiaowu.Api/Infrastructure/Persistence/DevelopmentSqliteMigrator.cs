@@ -1269,6 +1269,20 @@ public sealed class DevelopmentSqliteMigrator(
                 .Select(column =>
                     $"ALTER TABLE ScheduleOptimizationSettings ADD COLUMN {column.Name} INTEGER NOT NULL DEFAULT {column.DefaultValue};"),
             cancellationToken);
+
+        var schedulingThresholdColumns = new (string Name, int DefaultValue)[]
+        {
+            (nameof(ScheduleOptimizationSettings.DailyPeriodTarget), 6),
+            (nameof(ScheduleOptimizationSettings.ClassConsecutivePeriodTarget), 4),
+            (nameof(ScheduleOptimizationSettings.CrossCampusTransferMinutes), 30),
+            (nameof(ScheduleOptimizationSettings.LongBreakMinutes), 60)
+        };
+        await ApplyMigrationAsync(
+            "20261204_83_schedule_quality_thresholds",
+            schedulingThresholdColumns.Where(column => !scheduleOptimizationColumns.Contains(column.Name))
+                .Select(column =>
+                    $"ALTER TABLE ScheduleOptimizationSettings ADD COLUMN {column.Name} INTEGER NOT NULL DEFAULT {column.DefaultValue};"),
+            cancellationToken);
     }
 
     private async Task ApplyMigrationAsync(

@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204023658_ScheduleQualityPreferences";
+    public override string LastMigrationId => "20261204024341_ScheduleQualityThresholds";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -6923,6 +6923,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("AcademicTermId")
                     .HasColumnType("char(36)");
 
+                b.Property<int>("ClassConsecutivePeriodTarget")
+                    .HasColumnType("int");
+
                 b.Property<int>("ClassGapWeight")
                     .HasColumnType("int");
 
@@ -6938,10 +6941,16 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("datetime(6)");
 
+                b.Property<int>("CrossCampusTransferMinutes")
+                    .HasColumnType("int");
+
                 b.Property<int>("CrossCampusTransferWeight")
                     .HasColumnType("int");
 
                 b.Property<int>("DailyOverloadWeight")
+                    .HasColumnType("int");
+
+                b.Property<int>("DailyPeriodTarget")
                     .HasColumnType("int");
 
                 b.Property<int>("EarlyPeriodPenalty")
@@ -6957,6 +6966,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("int");
 
                 b.Property<int>("LatePeriodPenalty")
+                    .HasColumnType("int");
+
+                b.Property<int>("LongBreakMinutes")
                     .HasColumnType("int");
 
                 b.Property<int>("LongBreakWeight")

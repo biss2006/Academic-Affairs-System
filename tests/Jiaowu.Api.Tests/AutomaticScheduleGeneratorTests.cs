@@ -32,6 +32,10 @@ public sealed class AutomaticScheduleGeneratorTests
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE ScheduleOptimizationSettings DROP COLUMN DailyOverloadWeight");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE ScheduleOptimizationSettings DROP COLUMN CrossCampusTransferWeight");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE ScheduleOptimizationSettings DROP COLUMN LongBreakWeight");
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE ScheduleOptimizationSettings DROP COLUMN DailyPeriodTarget");
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE ScheduleOptimizationSettings DROP COLUMN ClassConsecutivePeriodTarget");
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE ScheduleOptimizationSettings DROP COLUMN CrossCampusTransferMinutes");
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE ScheduleOptimizationSettings DROP COLUMN LongBreakMinutes");
         await db.Database.ExecuteSqlRawAsync(
             "DROP TABLE \"BackgroundJobOutboxMessages\"");
         await db.Database.ExecuteSqlRawAsync(
@@ -54,6 +58,10 @@ public sealed class AutomaticScheduleGeneratorTests
         Assert.Equal(ScheduleOptimizationSettings.DefaultDailyOverloadWeight, settings.DailyOverloadWeight);
         Assert.Equal(ScheduleOptimizationSettings.DefaultCrossCampusTransferWeight, settings.CrossCampusTransferWeight);
         Assert.Equal(ScheduleOptimizationSettings.DefaultLongBreakWeight, settings.LongBreakWeight);
+        Assert.Equal(ScheduleOptimizationSettings.DefaultDailyPeriodTarget, settings.DailyPeriodTarget);
+        Assert.Equal(ScheduleOptimizationSettings.DefaultClassConsecutivePeriodTarget, settings.ClassConsecutivePeriodTarget);
+        Assert.Equal(ScheduleOptimizationSettings.DefaultCrossCampusTransferMinutes, settings.CrossCampusTransferMinutes);
+        Assert.Equal(ScheduleOptimizationSettings.DefaultLongBreakMinutes, settings.LongBreakMinutes);
         Assert.True(await db.ScheduleTimeSlots.CountAsync() == 0);
         Assert.True(await db.AutomaticScheduleJobs.CountAsync() == 0);
         Assert.True(await db.BackgroundJobOutboxMessages.CountAsync() == 0);
@@ -265,10 +273,12 @@ public sealed class AutomaticScheduleGeneratorTests
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    public async Task Generator_schedules_roomless_course_within_allowed_time(bool separatePeriods, bool lunchBreak)
+    [InlineData(false, false, 60, 1)]
+    [InlineData(true, false, 60, 1)]
+    [InlineData(false, true, 60, 2)]
+    [InlineData(false, true, 240, 1)]
+    public async Task Generator_schedules_roomless_course_within_allowed_time(
+        bool separatePeriods, bool lunchBreak, int longBreakMinutes, int firstPeriod)
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
@@ -347,6 +357,13 @@ public sealed class AutomaticScheduleGeneratorTests
             EarliestPeriod = 1,
             LatestPeriod = separatePeriods || lunchBreak ? 3 : 2
         });
+        db.ScheduleOptimizationSettings.Add(new()
+        {
+            AcademicTerm = term,
+            LongBreakMinutes = longBreakMinutes,
+            EarlyPeriodPenalty = 0,
+            LatePeriodPenalty = 100
+        });
         await db.SaveChangesAsync();
 
         var progressUpdates = new List<AutomaticScheduleProgress>();
@@ -374,7 +391,7 @@ public sealed class AutomaticScheduleGeneratorTests
         Assert.Equal(1, finalProgress.ProcessedTasks);
         Assert.Equal(result.CreatedEntries, finalProgress.CreatedEntries);
         Assert.Equal(finalProgress.TotalGenerations, finalProgress.CurrentGeneration);
-        Assert.Equal(separatePeriods ? [1, 3] : [lunchBreak ? 2 : 1], entries.Select(entry => entry.StartPeriod));
+        Assert.Equal(separatePeriods ? [1, 3] : [firstPeriod], entries.Select(entry => entry.StartPeriod));
         Assert.All(entries, entry =>
         {
             Assert.Equal(3, entry.DayOfWeek);

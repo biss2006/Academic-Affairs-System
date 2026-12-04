@@ -62,6 +62,10 @@ const optimizationSettings = reactive({
   dailyOverloadWeight: 180,
   crossCampusTransferWeight: 400,
   longBreakWeight: 350,
+  dailyPeriodTarget: 6,
+  classConsecutivePeriodTarget: 4,
+  crossCampusTransferMinutes: 30,
+  longBreakMinutes: 60,
   geneticPopulationSize: 32,
   geneticGenerationCount: 80,
   geneticMutationRatePercent: 12,
@@ -71,24 +75,60 @@ const schedulingPreferenceFields = [
     field: "teacherGapWeight",
     label: "schedulesTemplate.teacherGapPenalty",
     hint: "schedulesTemplate.teacherGapHint",
+    threshold: null,
+  },
+  {
+    field: "consecutiveClassWeight",
+    label: "schedulesTemplate.classConsecutiveCoursePenalty",
+    hint: "schedulesTemplate.classConsecutiveCourseHint",
+    threshold: {
+      field: "classConsecutivePeriodTarget",
+      label: "schedulesTemplate.classConsecutivePeriodTarget",
+      min: 2,
+      max: 30,
+      defaultValue: 4,
+    },
   },
   {
     field: "dailyOverloadWeight",
     label: "schedulesTemplate.dailyOverloadPenalty",
     hint: "schedulesTemplate.dailyOverloadHint",
+    threshold: {
+      field: "dailyPeriodTarget",
+      label: "schedulesTemplate.dailyPeriodTarget",
+      min: 2,
+      max: 30,
+      defaultValue: 6,
+    },
   },
   {
     field: "crossCampusTransferWeight",
     label: "schedulesTemplate.crossCampusTransferPenalty",
     hint: "schedulesTemplate.crossCampusTransferHint",
+    threshold: {
+      field: "crossCampusTransferMinutes",
+      label: "schedulesTemplate.crossCampusTransferMinutes",
+      min: 1,
+      max: 1440,
+      defaultValue: 30,
+    },
   },
   {
     field: "longBreakWeight",
     label: "schedulesTemplate.longBreakPenalty",
     hint: "schedulesTemplate.longBreakHint",
+    threshold: {
+      field: "longBreakMinutes",
+      label: "schedulesTemplate.longBreakMinutes",
+      min: 1,
+      max: 1440,
+      defaultValue: 60,
+    },
   },
 ] as const;
 const optimizationSaving = ref(false);
+const optimizationLoadedTermId = ref<string>();
+let schedulingSettingsRequest = 0;
 const constraintFilters = reactive({
   keyword: "",
   collegeId: undefined as string | undefined,
@@ -424,38 +464,52 @@ function timeLabel(period: number) {
 }
 
 async function loadSchedulingSettings() {
-  if (!termId.value) return;
+  const selectedTerm = termId.value;
+  const request = ++schedulingSettingsRequest;
+  optimizationLoadedTermId.value = undefined;
+  if (!selectedTerm) return;
   try {
     const [timeRes, constraintRes, optimizationRes] = await Promise.all([
       http.get("/schedules/time-slots", {
-        params: { academicTermId: termId.value },
+        params: { academicTermId: selectedTerm },
       }),
       http.get("/schedules/constraints", {
-        params: { academicTermId: termId.value },
+        params: { academicTermId: selectedTerm },
       }),
       http.get("/schedules/optimization-settings", {
-        params: { academicTermId: termId.value },
+        params: { academicTermId: selectedTerm },
       }),
     ]);
+    if (request !== schedulingSettingsRequest || termId.value !== selectedTerm)
+      return;
     timeSlots.value = timeRes.data;
     constraints.value = constraintRes.data;
     tasks.value = constraintRes.data.filter(
       (item: any) => item.schedulingMode === "Standard",
     );
     Object.assign(optimizationSettings, optimizationRes.data);
+    optimizationLoadedTermId.value = selectedTerm;
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
+    if (request === schedulingSettingsRequest)
+      ElMessage.error(apiErrorMessage(error));
   }
 }
 
 async function saveOptimizationSettings() {
-  if (!termId.value) return;
+  const selectedTerm = termId.value;
+  if (
+    !selectedTerm ||
+    optimizationLoadedTermId.value !== selectedTerm ||
+    optimizationSaving.value
+  )
+    return;
   try {
     optimizationSaving.value = true;
     const { data } = await http.put(
-      `/schedules/optimization-settings/${termId.value}`,
-      optimizationSettings,
+      `/schedules/optimization-settings/${selectedTerm}`,
+      { ...optimizationSettings },
     );
+    if (termId.value !== selectedTerm) return;
     Object.assign(optimizationSettings, data);
     ElMessage.success(t("schedulesScript.automaticSchedulingStrategySaved"));
   } catch (error) {
@@ -1891,6 +1945,7 @@ onBeforeUnmount(() => {
             <el-button
               type="primary"
               :loading="optimizationSaving"
+              :disabled="!termId || optimizationLoadedTermId !== termId"
               @click="saveOptimizationSettings"
             >
               {{ t("schedulesTemplate.saveOptimizationSettings") }}
@@ -1906,7 +1961,11 @@ onBeforeUnmount(() => {
             :closable="false"
             show-icon
           />
-          <el-form label-position="top" class="optimization-form">
+          <el-form
+            label-position="top"
+            class="optimization-form"
+            :disabled="optimizationSaving || !termId || optimizationLoadedTermId !== termId"
+          >
             <div class="form-grid">
               <el-form-item
                 :label="t('schedulesTemplate.instructorSameDayPenalty')"
@@ -1946,32 +2005,28 @@ onBeforeUnmount(() => {
                   )
                 }}</small>
               </el-form-item>
-              <el-form-item
-                :label="t('schedulesTemplate.classConsecutiveCoursePenalty')"
-              >
-                <el-input-number
-                  v-model="optimizationSettings.consecutiveClassWeight"
-                  :min="0"
-                  :max="10000"
-                />
-                <small class="field-hint">{{
-                  t(
-                    "schedulesTemplate.classConsecutiveCourseHint",
-                  )
-                }}</small>
-              </el-form-item>
-              <el-form-item
-                v-for="{ field, label, hint } in schedulingPreferenceFields"
+              <template
+                v-for="{ field, label, hint, threshold } in schedulingPreferenceFields"
                 :key="field"
-                :label="t(label)"
               >
-                <el-input-number
-                  v-model="optimizationSettings[field]"
-                  :min="0"
-                  :max="10000"
-                />
-                <small class="field-hint">{{ t(hint) }}</small>
-              </el-form-item>
+                <el-form-item :label="t(label)">
+                  <el-input-number
+                    v-model="optimizationSettings[field]"
+                    :min="0"
+                    :max="10000"
+                  />
+                  <small class="field-hint">{{ t(hint) }}</small>
+                </el-form-item>
+                <el-form-item v-if="threshold" :label="t(threshold.label)">
+                  <el-input-number
+                    v-model="optimizationSettings[threshold.field]"
+                    :min="threshold.min"
+                    :max="threshold.max"
+                    :precision="0"
+                    :value-on-clear="threshold.defaultValue"
+                  />
+                </el-form-item>
+              </template>
               <el-form-item :label="t('schedulesTemplate.firstPeriodPenalty')">
                 <el-input-number
                   v-model="optimizationSettings.earlyPeriodPenalty"

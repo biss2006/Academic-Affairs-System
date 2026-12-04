@@ -6,10 +6,6 @@ namespace Jiaowu.Api.Infrastructure.Scheduling;
 internal sealed class AutomaticSchedulePreferences
 {
     private const int MaxWeek = 30;
-    private static readonly TimeSpan LongBreak = TimeSpan.FromHours(1);
-    private static readonly TimeSpan CampusTransfer = TimeSpan.FromMinutes(30);
-    private const int DailyPeriodTarget = 6;
-    private const int ConsecutivePeriodTarget = 4;
     private const uint OddWeeks = 0x55555555;
 
     private readonly ScheduleOptimizationSettings settings;
@@ -17,6 +13,7 @@ internal sealed class AutomaticSchedulePreferences
     private readonly Dictionary<Guid, Classroom> rooms;
     private readonly uint[] sections;
     private readonly int[] longBreakStarts;
+    private readonly TimeSpan campusTransfer;
 
     public AutomaticSchedulePreferences(
         ScheduleOptimizationSettings settings,
@@ -25,6 +22,8 @@ internal sealed class AutomaticSchedulePreferences
     {
         this.settings = settings;
         this.rooms = rooms;
+        campusTransfer = TimeSpan.FromMinutes(settings.CrossCampusTransferMinutes);
+        var longBreak = TimeSpan.FromMinutes(settings.LongBreakMinutes);
         slots = timeSlots.ToDictionary(slot => slot.PeriodNumber);
 
         var sectionMasks = new List<uint>();
@@ -33,7 +32,7 @@ internal sealed class AutomaticSchedulePreferences
         uint section = 0;
         foreach (var slot in timeSlots.Where(slot => slot.IsEnabled))
         {
-            if (previous is not null && slot.StartsAt.ToTimeSpan() - previous.EndsAt.ToTimeSpan() >= LongBreak)
+            if (previous is not null && slot.StartsAt.ToTimeSpan() - previous.EndsAt.ToTimeSpan() >= longBreak)
             {
                 sectionMasks.Add(section);
                 section = 0;
@@ -144,7 +143,7 @@ internal sealed class AutomaticSchedulePreferences
             !slots.TryGetValue(second.StartPeriod, out var later))
             return false;
         var minutes = later.StartsAt.ToTimeSpan() - earlier.EndsAt.ToTimeSpan();
-        return minutes >= TimeSpan.Zero && minutes < CampusTransfer;
+        return minutes >= TimeSpan.Zero && minutes < campusTransfer;
     }
 
     private static uint RangeMask(int first, int last) =>
@@ -158,14 +157,14 @@ internal sealed class AutomaticSchedulePreferences
         return BitOperations.PopCount(RangeMask(first, last) & section & ~occupied);
     }
 
-    private static int Overload(uint occupied) =>
-        Math.Max(0, BitOperations.PopCount(occupied) - DailyPeriodTarget);
+    private int Overload(uint occupied) =>
+        Math.Max(0, BitOperations.PopCount(occupied) - settings.DailyPeriodTarget);
 
-    private static int ExcessConsecutivePeriods(uint occupied)
+    private int ExcessConsecutivePeriods(uint occupied)
     {
         var window = occupied;
-        for (var offset = 1; offset <= ConsecutivePeriodTarget; offset++)
-            window &= occupied >> offset;
+        for (var offset = 0; offset < settings.ClassConsecutivePeriodTarget && window != 0; offset++)
+            window &= window >> 1;
         return BitOperations.PopCount(window);
     }
 }

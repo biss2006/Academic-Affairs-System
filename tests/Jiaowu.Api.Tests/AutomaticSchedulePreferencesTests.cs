@@ -26,14 +26,19 @@ public sealed class AutomaticSchedulePreferencesTests
             preferences.ParticipantPenalty(Entry(2), [oddWeekLesson, Entry(3, pattern: WeekPattern.Odd)], weeks, true));
     }
 
-    [Fact]
-    public void Dense_day_penalties_respect_rest_breaks_and_daily_period_totals()
+    [Theory]
+    [InlineData(6, 4, 960)]
+    [InlineData(7, 4, 240)]
+    [InlineData(6, 5, 720)]
+    public void Dense_day_penalties_respect_configured_period_targets(
+        int dailyTarget, int consecutiveTarget, long penalty)
     {
         var preferences = new AutomaticSchedulePreferences(
             new()
             {
                 ClassSameDayWeight = 0, ClassGapWeight = 0, DailyOverloadWeight = 180,
-                ConsecutiveClassWeight = 60, LongBreakWeight = 350
+                ConsecutiveClassWeight = 60, LongBreakWeight = 350,
+                DailyPeriodTarget = dailyTarget, ClassConsecutivePeriodTarget = consecutiveTarget
             },
             [
                 Slot(1, 8, 0), Slot(2, 8, 55), Slot(3, 9, 50), Slot(4, 10, 45),
@@ -42,17 +47,25 @@ public sealed class AutomaticSchedulePreferencesTests
             []);
         var candidate = Entry(5, 2);
         Assert.Equal(350L, preferences.PlacementPenalty(candidate));
-        Assert.Equal(4 * (180L + 60), preferences.ParticipantPenalty(
+        Assert.Equal(penalty, preferences.ParticipantPenalty(
             candidate, [Entry(1, 4), Entry(7)], AutomaticSchedulePreferences.WeekMask(candidate), false));
     }
 
-    [Fact]
-    public void Cross_campus_penalty_uses_clock_time_and_respects_alternating_weeks()
+    [Theory]
+    [InlineData(10, 0, 0)]
+    [InlineData(11, 800, 0)]
+    [InlineData(76, 800, 800)]
+    public void Cross_campus_penalty_uses_configured_clock_time_and_respects_alternating_weeks(
+        int transferMinutes, long nearPenalty, long laterPenalty)
     {
         var firstRoom = Room();
         var secondRoom = Room();
         var preferences = new AutomaticSchedulePreferences(
-            new() { TeacherSameDayWeight = 0, TeacherGapWeight = 0, CrossCampusTransferWeight = 400 },
+            new()
+            {
+                TeacherSameDayWeight = 0, TeacherGapWeight = 0, CrossCampusTransferWeight = 400,
+                CrossCampusTransferMinutes = transferMinutes
+            },
             [Slot(1, 8, 0), Slot(2, 8, 55), Slot(3, 10, 0)],
             new() { [firstRoom.Id] = firstRoom, [secondRoom.Id] = secondRoom });
         var existing = Entry(1, pattern: WeekPattern.Even);
@@ -61,9 +74,9 @@ public sealed class AutomaticSchedulePreferencesTests
         nearby.ClassroomId = secondRoom.Id;
         var later = Entry(3);
         later.ClassroomId = secondRoom.Id;
-        Assert.Equal(800L,
+        Assert.Equal(nearPenalty,
             preferences.ParticipantPenalty(nearby, [existing], AutomaticSchedulePreferences.WeekMask(nearby), true));
-        Assert.Equal(0L,
+        Assert.Equal(laterPenalty,
             preferences.ParticipantPenalty(later, [existing], AutomaticSchedulePreferences.WeekMask(later), true));
         nearby.WeekPattern = WeekPattern.Odd;
         Assert.Equal(0L,
