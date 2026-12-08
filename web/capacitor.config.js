@@ -1,17 +1,22 @@
-import type { CapacitorConfig } from '@capacitor/cli'
 import { branding } from './branding.config.ts'
 
-const config: CapacitorConfig = {
+/** @satisfies {import('@capacitor/cli').CapacitorConfig} */
+const config = {
   appId: 'edu.mingxu.jiaowu',
   appName: branding.shortName,
   webDir: 'dist',
-  bundledWebRuntime: false,
   android: {
     allowMixedContent: true,
   },
   plugins: {
-      CapacitorUpdater: {
+    SystemBars: {
+      insetsHandling: 'disable',
+      style: 'DARK',
+    },
+    CapacitorUpdater: {
       autoUpdate: 'off',
+      // The backend selects compatible OTA releases using a separate web version.
+      builtinMinimum: false,
       appReadyTimeout: 10000,
       // A 30 MB OTA package can take longer than the plugin default on a
       // mobile network. Manual checking keeps the UI responsive while this

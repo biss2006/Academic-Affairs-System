@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="ASP.NET Core 11" src="https://img.shields.io/badge/ASP.NET%20Core-11-512BD4?logo=dotnet&logoColor=white">
   <img alt="Vue 3" src="https://img.shields.io/badge/Vue-3-4FC08D?logo=vuedotjs&logoColor=white">
-  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white">
   <img alt="MySQL 8.4" src="https://img.shields.io/badge/MySQL-8.4-4479A1?logo=mysql&logoColor=white">
   <img alt="Docker" src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white">
   <img alt="发布标签 v3.1.0" src="https://img.shields.io/badge/release-3.1.0-F59E0B">
@@ -135,15 +135,22 @@ dotnet run --project src/Jiaowu.Api
 
 访问 `http://localhost:5255`。`/api` 和静态页面由同一个 ASP.NET Core 服务提供，`/base-data` 等前端路由刷新时也会回退到 `index.html`。
 
-## Capacitor Android App
+## Capacitor App
 
-`web/.env.capacitor` 配置 App 使用的 HTTPS API 与公开站点地址。生成或更新
-Android 工程前先构建并同步原生插件：
+`web/.env.capacitor` 配置 App 使用的 HTTPS API 与公开站点地址。Capacitor 9 的 Android
+工程需要 Android Studio 2026.1.4 或更新版本、JDK 21（扫码插件的 Gradle 工具链）和
+Android SDK 37。iOS 工程需要 macOS 上的 Xcode 27+，最低部署版本为 iOS 16。
+
+`web/android` 和 `web/ios` 在本地生成。首次构建先生成目标平台；已有 Capacitor 8
+工程在首次同步前运行 `npx cap migrate`，并检查项目级 Gradle 或 Xcode 设置。Vue 的
+构建通过 `typescript-native-bridge` 调用 TypeScript 7 编译引擎，继续用 `vue-tsc`
+检查单文件组件。
 
 ```powershell
 Set-Location web
 npm ci
 npm run build:capacitor
+npx cap add android # 仅在尚未生成 Android 工程时运行，iOS 对应 npx cap add ios
 npm run cap:sync
 npm run cap:open:android
 ```
@@ -169,6 +176,9 @@ App 内置自建 OTA 更新器。它只更新 `dist` 中的 HTML、JavaScript、
 新增或升级 Capacitor 插件、修改原生权限、Android/iOS 工程或原生版本号时，仍必须
 重新构建并安装 App。首次启用更新器也需要发布一次包含更新插件的新 App，之后普通
 前端修复不再需要重新打包。
+
+发布包含 Capacitor 9 的原生安装包时，先提高原生版本号，并使用该版本号登记对应的
+OTA 版本，避免仍运行 Capacitor 8 的 App 收到新原生插件对应的前端包。
 
 生成更新 ZIP：
 

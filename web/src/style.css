@@ -54,7 +54,7 @@
   --el-color-warning: #9a5b00;
   --el-color-danger: #b42318;
   --el-border-radius-base: 7px;
-  /* Capacitor 8 injects these Android values; env() alone stays at zero in WebView. */
+  /* Also read the CSS variables injected by older Capacitor Android builds. */
   --safe-area-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
   --safe-area-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
 }

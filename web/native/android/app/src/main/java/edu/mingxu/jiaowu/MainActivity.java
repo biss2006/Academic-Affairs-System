@@ -4,12 +4,12 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.View;
 
+import androidx.activity.EdgeToEdge;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.JSObject;
@@ -30,22 +30,22 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(NativeHomePlugin.class);
         super.onCreate(savedInstanceState);
-        // Keep the WebView below Android system bars. The web shell also honours
-        // iOS safe-area insets, so content stays clear of every supported notch.
-        WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
-        getWindow().setStatusBarColor(Color.rgb(21, 37, 80));
-        getWindow().setNavigationBarColor(Color.rgb(21, 37, 80));
-        WindowInsetsControllerCompat controller =
-            new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
-        controller.setAppearanceLightStatusBars(false);
-        controller.setAppearanceLightNavigationBars(false);
-        ViewCompat.setOnApplyWindowInsetsListener(bridge.getWebView(), (view, insets) -> {
-            Insets systemBars = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-            view.setPadding(0, systemBars.top, 0, systemBars.bottom);
-            return insets;
+        EdgeToEdge.enable(this);
+
+        // Paint behind the transparent system bars and keep the web content inside them.
+        View decor = getWindow().getDecorView();
+        decor.setBackgroundColor(Color.rgb(21, 37, 80));
+        int safeAreaTypes = WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout();
+        int keyboardType = WindowInsetsCompat.Type.ime();
+        ViewCompat.setOnApplyWindowInsetsListener(decor, (view, insets) -> {
+            Insets safeArea = insets.getInsets(safeAreaTypes);
+            int bottom = Math.max(safeArea.bottom, insets.getInsets(keyboardType).bottom);
+            view.setPadding(safeArea.left, safeArea.top, safeArea.right, bottom);
+            return new WindowInsetsCompat.Builder(insets)
+                .setInsets(safeAreaTypes | keyboardType, Insets.NONE)
+                .build();
         });
-        ViewCompat.requestApplyInsets(bridge.getWebView());
+        ViewCompat.requestApplyInsets(decor);
     }
 
     @Override
