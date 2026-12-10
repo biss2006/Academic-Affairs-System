@@ -65,6 +65,69 @@ public sealed class GradesPaginationTests
         Assert.Single(ReadItems(secondSheet, "Records"));
     }
 
+    [Theory]
+    [InlineData(GradeEvaluationMethod.Percentage, null, null, 4)]
+    [InlineData(GradeEvaluationMethod.PassFail, GradeResult.Pass, GradeResult.A, 2)]
+    [InlineData(GradeEvaluationMethod.LetterGrade, GradeResult.E, GradeResult.Fail, 2)]
+    public async Task MissingRequiredGrades_CanBeFilteredBeforePaging(
+        GradeEvaluationMethod method, GradeResult? validResult, GradeResult? invalidResult, int missingCount)
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(
+            new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+
+        var (_, sheet) = await SeedGradeSheetsAsync(db);
+        sheet.EvaluationMethod = method;
+        var item = Assert.Single(sheet.Items);
+        var optionalItem = new GradeItem { GradeSheetId = sheet.Id, Name = "选填项", Weight = 0, SortOrder = 1 };
+        db.GradeItems.Add(optionalItem);
+        var records = sheet.Records.OrderBy(record => record.Student!.StudentNumber).ToArray();
+        foreach (var record in records)
+        {
+            record.RegularScore = 0;
+            record.FinalScore = 70;
+            record.Result = validResult;
+            record.ItemScores.Add(new GradeItemScore { GradeItemId = item.Id, Score = 80 });
+            record.ItemScores.Add(new GradeItemScore { GradeItem = optionalItem });
+        }
+        records[0].ExamStatus = GradeExamStatus.Deferred;
+        records[0].Result = null;
+        records[0].RegularScore = null;
+        records[1].RegularScore = null;
+        records[1].Result = invalidResult;
+        records[3].FinalScore = null;
+        records[4].ItemScores.Single(score => score.GradeItemId == item.Id).Score = null;
+        records[^1].RegularScore = null;
+        records[^1].Result = null;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var controller = new GradesController(db, new AllScope());
+        var filtered = await ReadSheetAsync(recordPage: 1);
+        Assert.Equal(11, ReadInt(filtered, "RosterTotal"));
+        Assert.Equal(missingCount, ReadInt(filtered, "RecordTotal"));
+        Assert.Contains(ReadItems(filtered, "Records"), record =>
+            Equals(records[^1].Id, record.GetType().GetProperty("Id")!.GetValue(record)));
+
+        var narrowed = await ReadSheetAsync(recordPage: 2, keyword: records[^1].Student!.StudentNumber);
+        Assert.Equal(1, ReadInt(narrowed, "RecordPage"));
+        Assert.Equal(1, ReadInt(narrowed, "RecordTotal"));
+        Assert.Single(ReadItems(narrowed, "Records"));
+
+        var conflict = Assert.IsType<ConflictObjectResult>(await controller.Submit(sheet.Id, default));
+        var problem = Assert.IsType<ProblemDetails>(conflict.Value);
+        Assert.Equal("grades.required_entries_missing", problem.Extensions["code"]);
+
+        async Task<object> ReadSheetAsync(int recordPage, string? keyword = null)
+        {
+            var result = Assert.IsType<OkObjectResult>(await controller.GetSheet(
+                sheet.Id, recordPage, 10, keyword, missingRequiredOnly: true));
+            return result.Value!.GetType().GetProperty("Sheet")!.GetValue(result.Value)!;
+        }
+    }
+
     [Fact]
     public async Task GradeTemplate_PreservesMakeupAndLabScoresAndRejectsInvalidRows()
     {

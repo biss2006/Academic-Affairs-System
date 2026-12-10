@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test.use({ serviceWorkers: 'block' })
 
-test('preserves grade edits across a failed save, pagination and submission', async ({ page }) => {
+test('preserves grade edits and finds missing entries before resubmission', async ({ page }) => {
   const user = {
     id: 'teacher', userName: 'teacher', displayName: '测试教师', roles: ['Teacher'],
     permissions: [], effectiveDataScope: 'Self',
@@ -13,9 +13,10 @@ test('preserves grade edits across a failed save, pagination and submission', as
     sheet: { id: 'sheet', status: 'Draft' },
   }
   const records = [
-    { id: 'first', studentNumber: '001', studentName: '第一页学生', regularScore: 70 },
-    { id: 'second', studentNumber: '002', studentName: '第二页学生', regularScore: 75 },
+    { id: 'first', studentNumber: '001', name: '第一页学生', regularScore: 70 },
+    { id: 'second', studentNumber: '002', name: '第二页学生', regularScore: 75 },
   ]
+  const incompleteRecord = { id: 'incomplete', studentNumber: '003', name: '待补录学生', regularScore: null as number | null }
   const requests: string[] = []
   let rejectNextSave = true
   const saveHeld = Promise.withResolvers<void>()
@@ -38,14 +39,17 @@ test('preserves grade edits across a failed save, pagination and submission', as
         return route.fulfill({ json: { items: [task], total: 1 } })
       case '/api/grades/sheets/sheet': {
         const recordPage = Number(searchParams.get('recordPage'))
-        requests.push(`page:${recordPage}`)
+        const missingOnly = searchParams.get('missingRequiredOnly') === 'true'
+        const visibleRecord = missingOnly ? incompleteRecord : records[recordPage - 1]
+        requests.push(`page:${recordPage}${missingOnly ? ':missing' : ''}`)
         return route.fulfill({ json: {
           canEdit: task.sheet.status === 'Draft',
           sheet: {
             ...task, ...task.sheet, termName: '测试学期', evaluationMethod: 'Percentage',
-            finalWeight: 70, regularWeight: 30, items: [], recordTotal: 51,
+            finalWeight: 70, regularWeight: 30, items: [],
+            recordPage, rosterTotal: 51, recordTotal: missingOnly ? 1 : 51,
             records: [{
-              ...records[recordPage - 1], finalScore: 80, examStatus: 'Normal',
+              ...visibleRecord, finalScore: 80, examStatus: 'Normal',
               result: null, notes: null, itemScores: [],
             }],
           },
@@ -59,11 +63,17 @@ test('preserves grade edits across a failed save, pagination and submission', as
           return route.fulfill({ status: 409, json: { detail: '测试保存失败' } })
         }
         if (record.regularScore === 91) await saveHeld.promise
-        records.find(existing => existing.id === record.id)!.regularScore = record.regularScore
+        const savedRecord = [...records, incompleteRecord].find(existing => existing.id === record.id)!
+        savedRecord.regularScore = record.regularScore
         return route.fulfill({ json: {} })
       }
       case '/api/grades/sheets/sheet/submit':
         requests.push('submit')
+        if (incompleteRecord.regularScore == null) {
+          return route.fulfill({ status: 409, json: {
+            code: 'grades.required_entries_missing', detail: '仍有学生缺少必填成绩分项',
+          } })
+        }
         task.sheet.status = 'Submitted'
         return route.fulfill({ json: {} })
       default: return route.fulfill({ json: {} })
@@ -100,8 +110,25 @@ test('preserves grade edits across a failed save, pagination and submission', as
   await regularScore.press('Tab')
   await page.getByRole('button', { name: '提交审核', exact: true }).click()
   await page.getByRole('button', { name: '确认提交', exact: true }).click()
-  await expect(page.getByText('成绩单已提交审核')).toBeVisible()
+  const missingFilter = page.getByRole('button', { name: '仅看待补录' })
+  await expect(missingFilter).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText('待补录：平时分')).toBeVisible()
+  await expect(page.getByText('匹配 1 人 · 第 1 页')).toBeVisible()
   expect(requests.slice(4)).toEqual([
-    'save:second:91', 'save:second:75', 'save:second:96', 'submit',
+    'save:second:91', 'save:second:75', 'save:second:96', 'submit', 'page:1:missing',
   ])
+  await missingFilter.click()
+  await expect(missingFilter).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByText('第一页学生')).toBeVisible()
+  await missingFilter.click()
+  await expect(page.getByText('待补录学生')).toBeVisible()
+
+  await regularScore.fill('0')
+  await regularScore.press('Tab')
+  await expect(page.getByText('待补录：平时分')).toHaveCount(0)
+  await page.getByRole('button', { name: '提交审核', exact: true }).click()
+  await page.getByRole('button', { name: '确认提交', exact: true }).click()
+  await expect(page.getByText('成绩单已提交审核')).toBeVisible()
+  await expect(page.getByText('第一页学生')).toBeVisible()
+  expect(requests.slice(-3)).toEqual(['save:incomplete:0', 'submit', 'page:1'])
 })

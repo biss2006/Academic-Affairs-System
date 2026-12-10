@@ -49,7 +49,7 @@ public sealed class GradeErrorLocalizationTests
         try
         {
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
-            var response = Assert.IsType<ConflictObjectResult>(method.Invoke(controller, ["该教学班已经建立成绩单。"]));
+            var response = Assert.IsType<ConflictObjectResult>(method.Invoke(controller, ["该教学班已经建立成绩单。", null]));
             var details = Assert.IsType<ProblemDetails>(response.Value);
             Assert.Equal(409, response.StatusCode);
             Assert.Equal(409, details.Status);

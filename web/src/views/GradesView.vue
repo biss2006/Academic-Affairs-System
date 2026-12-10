@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
+import { isAxiosError } from "axios";
 const { t } = useI18n();
 import ArchiveDialog from "../components/ArchiveDialog.vue";
 import GradeAppealPanel from "../components/GradeAppealPanel.vue";
@@ -80,6 +81,7 @@ const taskTotal = ref(0);
 const recordKeyword = ref("");
 const recordPage = ref(1);
 const recordPageSize = 50;
+const missingRequiredOnly = ref(false);
 const experimentGradeItemId = ref("");
 const selectedGradeRecords = ref<any[]>([]);
 const createForm = reactive({
@@ -190,7 +192,13 @@ const completedCount = computed(
 );
 const averageScore = computed(() => {
   const scores = (detail.value?.records ?? [])
-    .map((record: any) => Number(record.totalScore))
+    .map((record: any) =>
+      detail.value.canEdit && ["Normal", "Deferred"].includes(record.examStatus)
+        ? calcPreviewTotal(record)
+        : record.totalScore,
+    )
+    .filter((value: number | string | null | undefined) => value != null && value !== "")
+    .map(Number)
     .filter((value: number) => Number.isFinite(value));
   if (!scores.length) return "—";
   return (
@@ -310,6 +318,7 @@ async function refreshTasks(resetPage = false) {
       if (preferred.id !== selectedTask.value?.id) {
         recordPage.value = 1;
         recordKeyword.value = "";
+        missingRequiredOnly.value = false;
         detail.value = null;
       }
       selectedTask.value = preferred;
@@ -330,21 +339,27 @@ async function selectTask(task: any) {
     selectedTask.value = task;
     recordPage.value = 1;
     recordKeyword.value = "";
+    missingRequiredOnly.value = false;
     detail.value = null;
     if (task.sheet) await loadDetail();
   });
 }
 
-async function loadDetail() {
+async function loadDetail(
+  page = recordPage.value,
+  missingOnly = missingRequiredOnly.value,
+  keyword = recordKeyword.value,
+) {
   if (!selectedTask.value?.sheet) return;
   detailLoading.value = true;
   try {
     const response = (
       await http.get(`/grades/sheets/${selectedTask.value.sheet.id}`, {
         params: {
-          recordPage: recordPage.value,
+          recordPage: page,
           recordPageSize,
-          studentKeyword: recordKeyword.value.trim() || undefined,
+          studentKeyword: keyword.trim() || undefined,
+          missingRequiredOnly: missingOnly || undefined,
         },
       })
     ).data;
@@ -355,6 +370,9 @@ async function loadDetail() {
     detail.value.canPublish = response.canPublish;
     detail.value.canReviewBatches = response.canReviewBatches;
     detail.value.canPublishBatches = response.canPublishBatches;
+    recordPage.value = response.sheet.recordPage ?? page;
+    missingRequiredOnly.value = missingOnly;
+    recordKeyword.value = keyword;
     savedRecords = new Map(
       gradeRecordPayload().map((record) => [record.id, JSON.stringify(record)]),
     );
@@ -399,10 +417,11 @@ async function searchRecords() {
 }
 
 async function changeRecordPage(page: number) {
-  await withGradeRegister(async () => {
-    recordPage.value = page;
-    await loadDetail();
-  });
+  await withGradeRegister(() => loadDetail(page));
+}
+
+function toggleMissingRequired() {
+  return withGradeRegister(() => loadDetail(1, !missingRequiredOnly.value));
 }
 
 function openCreate() {
@@ -754,11 +773,21 @@ async function submitSheet() {
       },
     );
     await http.post(`/grades/sheets/${detail.value.id}/submit`);
+    if (missingRequiredOnly.value) {
+      missingRequiredOnly.value = false;
+      recordPage.value = 1;
+    }
     ElMessage.success(t("gradesScript.gradeSheetSubmittedForReview"));
     await refreshTasks();
-  } catch (error: any) {
-    if (error !== "cancel" && error !== "close")
-      ElMessage.error(apiErrorMessage(error));
+  } catch (error) {
+    if (error === "cancel" || error === "close") return;
+    ElMessage.error(apiErrorMessage(error));
+    if (
+      isAxiosError(error) &&
+      error.response?.data?.code === "grades.required_entries_missing"
+    ) {
+      await loadDetail(1, true, "");
+    }
   }
 }
 
@@ -894,6 +923,31 @@ function itemScore(record: any, gradeItemId: string) {
   return record.itemScores?.find(
     (itemScore: any) => itemScore.gradeItemId === gradeItemId,
   );
+}
+
+function missingRequiredLabel(record: any) {
+  if (record.examStatus !== "Normal") return "";
+  if (detail.value.evaluationMethod !== "Percentage") {
+    return gradeResultOptions.value.includes(record.result)
+      ? ""
+      : t("gradesTemplate.requiredEntriesMissing", {
+          entries: t("workflowBatch.finalEvaluation"),
+        });
+  }
+  const entries: string[] = [];
+  if (detail.value.regularWeight > 0 && record.regularScore == null)
+    entries.push(t("gradesScript.coursework"));
+  for (const item of detail.value.items) {
+    const score = itemScore(record, item.id);
+    if (item.weight > 0 && score && score.score == null) entries.push(item.name);
+  }
+  if (detail.value.finalWeight > 0 && record.finalScore == null)
+    entries.push(t("gradesScript.finalExam"));
+  return entries.length
+    ? t("gradesTemplate.requiredEntriesMissing", {
+        entries: entries.join(t("academicPlanning.separator")),
+      })
+    : "";
 }
 
 /** Client-side preview calculation — mirrors backend GradeCalculator.CalculateTotal */
@@ -1422,7 +1476,7 @@ onUnmounted(() => {
             <section class="grade-register-ruler">
               <div>
                 <span>{{ t("eventAnalytics.students") }}</span
-                ><b>{{ detail.recordTotal }}</b>
+                ><b>{{ detail.rosterTotal ?? detail.recordTotal }}</b>
               </div>
               <div>
                 <span>{{ t("graduationClearance.statuses.Completed") }}</span
@@ -1581,6 +1635,12 @@ onUnmounted(() => {
                 t("workflowBatch.findStudents")
               }}</el-button>
               <el-button
+                v-if="detail.canEdit || missingRequiredOnly"
+                :aria-pressed="missingRequiredOnly"
+                :type="missingRequiredOnly ? 'warning' : 'default'"
+                @click="toggleMissingRequired"
+              >{{ t("gradesTemplate.onlyMissingRequired") }}</el-button>
+              <el-button
                 v-if="detail.canEdit"
                 plain
                 :disabled="!selectedGradeRecords.length"
@@ -1601,9 +1661,9 @@ onUnmounted(() => {
                 }}</el-button
               >
               <span>{{
-                t("gradesTemplate.upToSizeStudentsPerPagePagePage", {
-                  size: recordPageSize,
-                  page: detail.recordPage,
+                t("gradesTemplate.recordSearchResults", {
+                  count: detail.recordTotal,
+                  page: recordPage,
                 })
               }}</span>
             </section>
@@ -1611,6 +1671,7 @@ onUnmounted(() => {
             <div class="grade-table-scroll">
               <el-table
                 :data="detail.records"
+                :empty-text="t(missingRequiredOnly ? 'gradesTemplate.noMissingRequired' : 'gradesTemplate.noMatchingRecords')"
                 class="data-table grade-entry-table"
                 @selection-change="handleGradeSelectionChange"
               >
@@ -1633,6 +1694,7 @@ onUnmounted(() => {
                       <small v-if="row.publishedAt" class="published-record">{{
                         t("workflowBatch.publishedEarly")
                       }}</small>
+                      <small v-if="detail.canEdit" class="record-missing">{{ missingRequiredLabel(row) }}</small>
                     </div>
                   </template>
                 </el-table-column>
@@ -2749,6 +2811,13 @@ onUnmounted(() => {
   margin-left: auto;
   color: var(--muted);
   font-size: 11px;
+}
+.record-missing {
+  color: var(--el-color-warning-dark-2);
+  overflow-wrap: anywhere;
+}
+.record-missing:empty {
+  display: none;
 }
 .grade-record-pagination {
   justify-content: flex-end;

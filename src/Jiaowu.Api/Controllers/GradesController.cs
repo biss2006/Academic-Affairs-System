@@ -276,7 +276,8 @@ public sealed class GradesController(
         int recordPage = 1,
         int recordPageSize = 50,
         string? studentKeyword = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool missingRequiredOnly = false)
     {
         recordPage = Math.Max(1, recordPage);
         recordPageSize = Math.Clamp(recordPageSize, 10, 100);
@@ -334,12 +335,36 @@ public sealed class GradesController(
             recordsSource = recordsSource.Where(record =>
                 record.Student!.AdministrativeClass!.CounselorUserId == currentScope.UserId);
         }
+        var rosterSource = recordsSource;
         if (studentKeyword is not null)
             recordsSource = recordsSource.Where(record =>
                 record.Student!.StudentNumber.Contains(studentKeyword) ||
                 record.Student.Name.Contains(studentKeyword) ||
                 record.Student.AdministrativeClass!.Name.Contains(studentKeyword));
+        if (missingRequiredOnly)
+        {
+            recordsSource = recordsSource.Where(record => record.ExamStatus == GradeExamStatus.Normal);
+            // Match the whole-sheet submission checks without relying on a saved total.
+            var requiresRegularScore = sheet.RegularWeight > 0;
+            var requiresFinalScore = sheet.FinalWeight > 0;
+            recordsSource = sheet.EvaluationMethod switch
+            {
+                GradeEvaluationMethod.Percentage => recordsSource.Where(record =>
+                    (requiresRegularScore && record.RegularScore == null) ||
+                    (requiresFinalScore && record.FinalScore == null) ||
+                    record.ItemScores.Any(score => score.Score == null && score.GradeItem!.Weight > 0)),
+                GradeEvaluationMethod.PassFail => recordsSource.Where(record =>
+                    record.Result == null || (record.Result != GradeResult.Pass && record.Result != GradeResult.Fail)),
+                GradeEvaluationMethod.LetterGrade => recordsSource.Where(record =>
+                    record.Result == null || record.Result < GradeResult.A || record.Result > GradeResult.E),
+                _ => recordsSource
+            };
+        }
         var recordTotal = await recordsSource.CountAsync(cancellationToken);
+        var rosterTotal = studentKeyword is null && !missingRequiredOnly
+            ? recordTotal
+            : await rosterSource.CountAsync(cancellationToken);
+        recordPage = Math.Min(recordPage, Math.Max(1, (recordTotal - 1) / recordPageSize + 1));
         var records = await recordsSource
             .OrderBy(record => record.Student!.StudentNumber)
             .Skip((recordPage - 1) * recordPageSize)
@@ -442,6 +467,7 @@ public sealed class GradesController(
                 sheet.SubmittedAt,
                 sheet.ReviewedAt,
                 sheet.PublishedAt,
+                RosterTotal = rosterTotal,
                 RecordTotal = recordTotal,
                 RecordPage = recordPage,
                 RecordPageSize = recordPageSize,
@@ -1042,12 +1068,12 @@ public sealed class GradesController(
             sheet.Records.Any(x =>
                 x.ExamStatus == GradeExamStatus.Normal &&
                 !x.TotalScore.HasValue))
-            return ConflictProblem("仍有学生缺少必填成绩分项，请补充后再提交。");
+            return ConflictProblem("仍有学生缺少必填成绩分项，请补充后再提交。", "grades.required_entries_missing");
         if (sheet.EvaluationMethod != GradeEvaluationMethod.Percentage &&
             sheet.Records.Any(x =>
                 x.ExamStatus == GradeExamStatus.Normal &&
                 !GradeCalculator.IsResultValid(sheet.EvaluationMethod, x.Result)))
-            return ConflictProblem("仍有学生未完成最终评价，请先使用定级工具或逐一选择结果。");
+            return ConflictProblem("仍有学生未完成最终评价，请先使用定级工具或逐一选择结果。", "grades.required_entries_missing");
         sheet.Status = GradeSheetStatus.Submitted;
         sheet.SubmittedAt = DateTime.UtcNow;
         sheet.ReviewComment = null;
@@ -2088,13 +2114,17 @@ public sealed class GradesController(
 
     private ActionResult ValidationProblem(string detail) => base.ValidationProblem(detail: LocalizeGradeError(detail));
 
-    private ActionResult ConflictProblem(string detail) =>
-        Conflict(new ProblemDetails
+    private ActionResult ConflictProblem(string detail, string? code = null)
+    {
+        var problem = new ProblemDetails
         {
             Title = SharedResourceText.Get(localizer, "Grades.Errors.OperationFailedTitle"),
             Detail = LocalizeGradeError(detail),
             Status = StatusCodes.Status409Conflict
-        });
+        };
+        if (code is not null) problem.Extensions["code"] = code;
+        return Conflict(problem);
+    }
 
     private ActionResult ImportValidationProblem(IReadOnlyList<string> errors)
     {

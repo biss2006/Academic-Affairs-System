@@ -235,8 +235,11 @@ export default {
     andOthers: " and others",
     returnCommentComment: "Return comment: {comment}",
     submitSelectedComponentsCount: "Submit selected components ({count})",
-    upToSizeStudentsPerPagePagePage:
-      "Up to {size} students per page; page {page}",
+    onlyMissingRequired: "Missing entries only",
+    requiredEntriesMissing: "Missing: {entries}",
+    noMissingRequired: "No missing grades match the current filters",
+    noMatchingRecords: "No students match the current filters",
+    recordSearchResults: "{count} matching students · Page {page}",
     finalExamWeight2: "Final exam {weight}%",
     labSnapshot: " · Lab snapshot",
     thisCourseUsesMethod: "This course uses {method}",
