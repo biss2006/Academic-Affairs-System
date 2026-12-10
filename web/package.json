@@ -2,24 +2,25 @@
   "name": "web",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.28.0",
   "engines": {
     "node": "^26.14.0"
   },
   "scripts": {
     "dev": "vite",
-    "build": "npm run i18n:check && vue-tsc -b && vite build",
+    "build": "pnpm run i18n:check && vue-tsc -b && vite build",
     "i18n:check": "node scripts/check-i18n.mjs",
-    "build:capacitor": "npm run i18n:check && vue-tsc -b && vite build --mode capacitor",
-    "ota:package": "npm run build:capacitor && node scripts/package-app-update.mjs",
+    "build:capacitor": "pnpm run i18n:check && vue-tsc -b && vite build --mode capacitor",
+    "ota:package": "pnpm run build:capacitor && node scripts/package-app-update.mjs",
     "preview": "vite preview",
     "test:e2e": "playwright test",
     "test:e2e:report": "playwright test --reporter=html",
     "cap:configure": "node scripts/configure-capacitor.mjs",
-    "cap:sync": "npx cap sync && npm run cap:configure",
-    "cap:open:android": "npx cap open android",
-    "cap:open:ios": "npx cap open ios",
-    "cap:run:android": "npx cap run android",
-    "cap:run:ios": "npx cap run ios"
+    "cap:sync": "pnpm exec cap sync && pnpm run cap:configure",
+    "cap:open:android": "pnpm exec cap open android",
+    "cap:open:ios": "pnpm exec cap open ios",
+    "cap:run:android": "pnpm exec cap run android",
+    "cap:run:ios": "pnpm exec cap run ios"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.1",
@@ -51,6 +52,8 @@
     "@types/node": "^26.6.11",
     "@types/qrcode": "1.5.6",
     "@vitejs/plugin-vue": "^6.1.1",
+    "@vue/compiler-dom": "3.5.47",
+    "@vue/compiler-sfc": "3.5.47",
     "@vue/tsconfig": "^0.9.1",
     "archiver": "^8.0.0",
     "typescript": "npm:typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2",

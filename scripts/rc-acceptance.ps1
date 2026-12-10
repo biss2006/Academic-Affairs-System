@@ -65,25 +65,25 @@ try {
     Push-Location (Join-Path $repositoryRoot 'web')
     try {
         Invoke-Check 'Install locked frontend dependencies' {
-            & npm ci '--ignore-scripts'
+            & pnpm install --frozen-lockfile '--ignore-scripts'
         }
         Invoke-Check 'Audit frontend dependencies' {
-            & npm audit '--audit-level=moderate'
+            & pnpm audit '--audit-level=moderate'
         }
         Invoke-Check 'Build web frontend' {
-            & npm run build
+            & pnpm run build
         }
         Invoke-Check 'Build Capacitor frontend' {
-            & npm run 'build:capacitor'
+            & pnpm run 'build:capacitor'
         }
         if ($SkipBrowser) {
             Add-Result 'Run Chromium smoke tests' 'SKIP' 'Skipped by -SkipBrowser.'
         } else {
             Invoke-Check 'Install Playwright Chromium' {
-                & npx playwright install chromium
+                & pnpm exec playwright install chromium
             }
             Invoke-Check 'Run Chromium smoke tests' {
-                & npm run 'test:e2e'
+                & pnpm run 'test:e2e'
             }
         }
     } finally {

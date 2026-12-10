@@ -165,7 +165,7 @@ const configuredPlatforms = [
 ].filter(Boolean)
 
 if (!configuredPlatforms.length) {
-  throw new Error('尚未生成 Capacitor 原生工程，请先运行 npx cap add android 或 ios。')
+  throw new Error('尚未生成 Capacitor 原生工程，请先运行 pnpm exec cap add android 或 ios。')
 }
 
 console.log(`已配置 ${configuredPlatforms.join('、')} 的扫码、定位和原生桌面体验。`)

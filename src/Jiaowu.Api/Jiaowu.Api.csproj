@@ -9,8 +9,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <SpaRoot>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../web'))</SpaRoot>
     <BuildFrontendOnPublish Condition="'$(BuildFrontendOnPublish)' == ''">true</BuildFrontendOnPublish>
-    <NpmCommand Condition="'$(OS)' == 'Windows_NT'">call npm.cmd</NpmCommand>
-    <NpmCommand Condition="'$(NpmCommand)' == ''">npm</NpmCommand>
+    <PnpmCommand Condition="'$(OS)' == 'Windows_NT'">call pnpm.cmd</PnpmCommand>
+    <PnpmCommand Condition="'$(PnpmCommand)' == ''">pnpm</PnpmCommand>
   </PropertyGroup>
 
   <ItemGroup>
@@ -59,8 +59,8 @@
 
   <Target Name="BuildVueFrontendForPublish" AfterTargets="ComputeFilesToPublish" Condition="Exists('$(SpaRoot)/package.json')">
     <Message Condition="'$(BuildFrontendOnPublish)' == 'true'" Importance="high" Text="Building Vue frontend for ASP.NET Core publish..." />
-    <Exec Condition="'$(BuildFrontendOnPublish)' == 'true'" WorkingDirectory="$(SpaRoot)" Command="$(NpmCommand) ci" />
-    <Exec Condition="'$(BuildFrontendOnPublish)' == 'true'" WorkingDirectory="$(SpaRoot)" Command="$(NpmCommand) run build" />
+    <Exec Condition="'$(BuildFrontendOnPublish)' == 'true'" WorkingDirectory="$(SpaRoot)" Command="$(PnpmCommand) install --frozen-lockfile" />
+    <Exec Condition="'$(BuildFrontendOnPublish)' == 'true'" WorkingDirectory="$(SpaRoot)" Command="$(PnpmCommand) run build" />
 
     <ItemGroup>
       <FrontendFiles Include="$(MSBuildProjectDirectory)\wwwroot\**\*" />

@@ -92,7 +92,7 @@
 
 | 场景 | 必需环境 |
 | --- | --- |
-| 本地开发 | .NET SDK 11.0.101（允许同功能带补丁版本）、Node.js 26.14.0、npm；默认使用 SQLite |
+| 本地开发 | .NET SDK 11.0.101（允许同功能带补丁版本）、Node.js 26.14.0、pnpm 12.28.0；默认使用 SQLite |
 | 生产部署 | ASP.NET Core Runtime 11.0（框架依赖发布）、MySQL 8.4；建议配置 HTTPS 反向代理 |
 | 可选能力 | Redis（缓存与多实例会话）、RabbitMQ（后台任务）、ClickHouse（分析读模型） |
 | Android 构建 | Android Studio、Android SDK；详见下方 Capacitor 指引 |
@@ -116,8 +116,8 @@ dotnet run --project src/Jiaowu.Api
 
 ```powershell
 Set-Location web
-npm ci
-npm run dev
+pnpm install --frozen-lockfile
+pnpm run dev
 ```
 
 访问 `http://localhost:5173`。首次创建管理员后可以清除三个
@@ -128,8 +128,8 @@ npm run dev
 不需要前端热更新时，可以先把 Vue 编译进 API 的 `wwwroot`：
 
 ```powershell
-npm --prefix web ci
-npm --prefix web run build
+pnpm --dir web install --frozen-lockfile
+pnpm --dir web run build
 dotnet run --project src/Jiaowu.Api
 ```
 
@@ -142,17 +142,17 @@ dotnet run --project src/Jiaowu.Api
 Android SDK 37。iOS 工程需要 macOS 上的 Xcode 27+，最低部署版本为 iOS 16。
 
 `web/android` 和 `web/ios` 在本地生成。首次构建先生成目标平台；已有 Capacitor 8
-工程在首次同步前运行 `npx cap migrate`，并检查项目级 Gradle 或 Xcode 设置。Vue 的
+工程在首次同步前运行 `pnpm exec cap migrate`，并检查项目级 Gradle 或 Xcode 设置。Vue 的
 构建通过 `typescript-native-bridge` 调用 TypeScript 7 编译引擎，继续用 `vue-tsc`
 检查单文件组件。
 
 ```powershell
 Set-Location web
-npm ci
-npm run build:capacitor
-npx cap add android # 仅在尚未生成 Android 工程时运行，iOS 对应 npx cap add ios
-npm run cap:sync
-npm run cap:open:android
+pnpm install --frozen-lockfile
+pnpm run build:capacitor
+pnpm exec cap add android # 仅在尚未生成 Android 工程时运行，iOS 对应 pnpm exec cap add ios
+pnpm run cap:sync
+pnpm run cap:open:android
 ```
 
 学生在 App 的“我的考勤”中可调用原生相机扫描教师展示的签到二维码；二维码由服务端
@@ -184,8 +184,8 @@ OTA 版本，避免仍运行 Capacitor 8 的 App 收到新原生插件对应的�
 
 ```powershell
 Set-Location web
-npm ci
-npm run ota:package
+pnpm install --frozen-lockfile
+pnpm run ota:package
 ```
 
 ZIP 会生成到 `.artifacts/app-updates`，根目录直接包含 `index.html`，其版本固定取自
@@ -214,7 +214,7 @@ Android App 在系统静态启动页之后显示智能问候：优先使用当�
 退出账号时会清空组件，跨日且尚未打开 App 刷新时不会继续展示过期的今日课表。
 
 原生 Java、清单和组件资源模板保存在 `web/native/android`。每次运行
-`npm run cap:sync` 后，`configure-capacitor.mjs` 会把模板同步到被 Git 忽略的
+`pnpm run cap:sync` 后，`configure-capacitor.mjs` 会把模板同步到被 Git 忽略的
 `web/android` 生成目录。上述能力涉及 Android 原生代码，首次加入或以后修改时必须
 重新构建 App，不能通过前端 OTA 单独下发。
 
@@ -260,7 +260,7 @@ VAPID 密钥；私钥、SMTP 密码不得写入 `appsettings.json` 或提交到�
 
 非 Development 环境只允许使用 MySQL。构建发布包与数据库配置相互独立：
 `dotnet publish` 不需要数据库连接串、JWT 密钥或生产环境变量，也不会把这些配置写入发布包。
-它会自动执行 `npm ci` 和 `npm run build`，并将 Vue 静态文件放入发布目录的
+它会自动执行 `pnpm install --frozen-lockfile` 和 `pnpm run build`，并将 Vue 静态文件放入发布目录的
 `wwwroot`：
 
 ```powershell
@@ -874,13 +874,13 @@ Docker 镜像不包含 `.env`、数据库密码或 JWT 密钥。应用容器以�
 
 ## 验证与质量检查
 
-提交前可按与发布工作流一致的顺序执行以下检查。`npm ci` 使用锁定依赖；后端测试使用 Release 配置。
+提交前可按与发布工作流一致的顺序执行以下检查。`pnpm install --frozen-lockfile` 使用锁定依赖；后端测试使用 Release 配置。
 
 ```powershell
 Set-Location web
-npm ci
-npm run build
-npm audit --audit-level=moderate
+pnpm install --frozen-lockfile
+pnpm run build
+pnpm audit --audit-level=moderate
 
 Set-Location ..
 dotnet test Jiaowu.slnx --configuration Release

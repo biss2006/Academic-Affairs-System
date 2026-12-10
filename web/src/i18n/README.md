@@ -12,4 +12,4 @@
 1. 复制完整的 Web 资源目录和入口，使用 BCP 47 语言标签命名。在 `index.ts` 的 `localeSettings` 中添加资源、语言菜单标签和 Element Plus 语言包。
 2. 为 API 添加相同语言的 `SharedResource.<locale>.resx`，并在 `AppCultures.Supported` 中注册。保持键和格式参数一致。
 3. 添加对应的 Android `values-…` 和 iOS `.lproj` 资源。Android 需要按语言定义复数形式。
-4. 在 `web` 运行 `npm run i18n:check`，在仓库根目录运行 `dotnet test Jiaowu.slnx`。再用目标语言验证页面、API 错误，以及涉及该语言的下载或原生界面。
+4. 在 `web` 运行 `pnpm run i18n:check`，在仓库根目录运行 `dotnet test Jiaowu.slnx`。再用目标语言验证页面、API 错误，以及涉及该语言的下载或原生界面。

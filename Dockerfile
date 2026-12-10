@@ -4,10 +4,10 @@ FROM --platform=$BUILDPLATFORM node:26.14.0-alpine AS frontend
 WORKDIR /source
 COPY versions.props ./
 COPY src/Jiaowu.Api/appsettings.json ./src/Jiaowu.Api/appsettings.json
-COPY web/package.json web/package-lock.json ./web/
-RUN npm --prefix web ci
+COPY web/package.json web/pnpm-lock.yaml ./web/
+RUN npm install --global pnpm@12.28.0 && pnpm --prefix web install --frozen-lockfile
 COPY web/ ./web/
-RUN npm --prefix web run build
+RUN pnpm --prefix web run build
 
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0-alpine AS build
 ARG TARGETARCH
