@@ -3,6 +3,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import http, { apiErrorMessage } from '../api/http'
 import { refreshBranding } from '../config/branding'
+import FilePreviewSettings from '../components/FilePreviewSettings.vue'
 
 const form = reactive({ brandName: '', institutionName: '', productName: '', shortName: '', tagline: '', description: '', issuingOffice: '', documentNumberPrefix: '', gradeAppealWindowDays: 14 })
 const loading = ref(false)
@@ -61,6 +62,7 @@ onMounted(load)
       <el-form-item label="证明编号前缀"><el-input v-model="form.documentNumberPrefix" maxlength="32" /></el-form-item>
       <el-button type="primary" native-type="submit" :loading="saving">保存设置</el-button>
     </el-form>
+    <FilePreviewSettings />
     <el-form class="settings-form surface-card" label-position="top" @submit.prevent="saveTimeliness">
       <h2>审批处理时限</h2>
       <p>启用后，待办按时间先后排列并显示目标时限。北京时间 16:00 前提交的事项须当日处理；16:00 起提交的事项次日中午 12:00 前优先处理。周末和校历中已同步的节假日顺延至下一工作日中午 12:00，调休上班日按工作日计算。请在校历中同步相关年份的节假日；未同步时仅按周末判断。多级审批以申请时间为共同目标；部分旧事项缺少提交时间时使用创建或更新时间。</p>

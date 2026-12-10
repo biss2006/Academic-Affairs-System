@@ -1,5 +1,6 @@
 import type { AxiosRequestConfig } from 'axios'
 import http from './http'
+import { openDocument } from './filePreview'
 
 function responseFileName(header: string | undefined, fallback: string) {
   if (!header) return fallback
@@ -42,16 +43,10 @@ export async function downloadApiFile(
     }
     throw error
   })
-  const url = URL.createObjectURL(response.data)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = customName || responseFileName(
+  const name = customName || responseFileName(
     response.headers['content-disposition'], uniqueFallbackName(path, fallbackName),
   )
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-  URL.revokeObjectURL(url)
+  await openDocument(response.data, name)
 }
 
 export async function downloadApiPostFile(
@@ -60,16 +55,10 @@ export async function downloadApiPostFile(
   fallbackName: string,
 ) {
   const response = await http.post(path, payload, { responseType: 'blob' })
-  const url = URL.createObjectURL(response.data)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = responseFileName(
+  const name = responseFileName(
     response.headers['content-disposition'], uniqueFallbackName(path, fallbackName),
   )
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-  URL.revokeObjectURL(url)
+  await openDocument(response.data, name)
 }
 
 export async function importExcel(path: string, file: File, validateOnly = false) {

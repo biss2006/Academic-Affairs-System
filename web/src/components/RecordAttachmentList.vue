@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import http, { apiErrorMessage } from '../api/http'
+import { downloadApiFile } from '../api/excel'
 import AttachmentFileList from './AttachmentFileList.vue'
 
 const props = defineProps<{ endpoint: string; showTitle?: boolean }>()
@@ -25,8 +26,7 @@ onMounted(loadFiles)
 
 async function download(file: { id: string; fileName: string }) {
   try {
-    const response = await http.get(`${props.endpoint}/${file.id}`, { responseType: 'blob' })
-    const url = URL.createObjectURL(response.data); const link = document.createElement('a'); link.href = url; link.download = file.fileName; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
+    await downloadApiFile(`${props.endpoint}/${file.id}`, file.fileName, undefined, file.fileName)
   } catch (e) { ElMessage.error(apiErrorMessage(e)) }
 }
 </script>

@@ -9,6 +9,7 @@ import core from "./en-US/core.ts";
 import thesis from "./en-US/thesis.ts";
 import thesisDefense from "./en-US/thesisDefense.ts";
 import thesisArchive from "./en-US/thesisArchive.ts";
+import filePreview from "./en-US/filePreview.ts";
 
 export default {
   ...assessment,
@@ -22,4 +23,5 @@ export default {
   ...thesis,
   ...thesisDefense,
   ...thesisArchive,
+  ...filePreview,
 };

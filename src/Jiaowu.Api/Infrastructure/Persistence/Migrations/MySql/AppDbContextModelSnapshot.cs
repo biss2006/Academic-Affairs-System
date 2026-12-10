@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210102844_ThesisFinalArchive";
+    public override string LastMigrationId => "20261210104559_FilePreviewSettings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -10010,6 +10010,39 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("BusinessSettings");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.System.FilePreviewSetting", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("char(36)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<bool>("Enabled")
+                    .HasColumnType("tinyint(1)");
+
+                b.Property<string>("Endpoint")
+                    .IsRequired()
+                    .HasMaxLength(2048)
+                    .HasColumnType("varchar(2048)");
+
+                b.Property<int>("Mode")
+                    .HasColumnType("int");
+
+                b.Property<string>("PublicBaseUrl")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("varchar(512)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.HasKey("Id");
+
+                b.ToTable("FilePreviewSettings");
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.System.NotificationSystemSetting", b =>

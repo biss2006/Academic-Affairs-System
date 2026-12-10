@@ -1318,6 +1318,20 @@ public sealed class DevelopmentSqliteMigrator(
             """,
             """CREATE UNIQUE INDEX IF NOT EXISTS "IX_ThesisFinalSubmissions_ProjectId_Version" ON "ThesisFinalSubmissions" ("ProjectId", "Version");"""
         ], cancellationToken);
+        await ApplyMigrationAsync("20261210_file_preview_settings",
+        [
+            """
+            CREATE TABLE IF NOT EXISTS "FilePreviewSettings" (
+                "Id" TEXT NOT NULL PRIMARY KEY,
+                "Enabled" INTEGER NOT NULL,
+                "Mode" INTEGER NOT NULL,
+                "Endpoint" TEXT NOT NULL,
+                "PublicBaseUrl" TEXT NOT NULL,
+                "CreatedAt" datetime(6) NOT NULL,
+                "UpdatedAt" datetime(6) NOT NULL
+            );
+            """
+        ], cancellationToken);
     }
 
     private static readonly string[] ThesisManuscriptAndDefenseStatements =

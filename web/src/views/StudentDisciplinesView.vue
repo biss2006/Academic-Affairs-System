@@ -45,7 +45,13 @@ async function detail(id: string) {
   try { const { data } = await http.get(`/student-disciplines/${id}`); selected.value = data; attachments.value = (await http.get(`/student-disciplines/${id}/attachments`)).data; detailOpen.value = true } catch (e) { ElMessage.error(apiErrorMessage(e)) }
 }
 async function upload(event: Event) { const input = event.target as HTMLInputElement; const files = Array.from(input.files ?? []); if (!files.length) return; const body = new FormData(); files.forEach(file => body.append('files', file)); try { await http.post(`/student-disciplines/${selected.value.id}/attachments`, body); await detail(selected.value.id) } catch (e) { ElMessage.error(apiErrorMessage(e)) } finally { input.value = '' } }
-async function download(file: any) { try { const response = await http.get(`/student-disciplines/${selected.value.id}/attachments/${file.id}`, { responseType: 'blob' }); const url = URL.createObjectURL(response.data); const link = document.createElement('a'); link.href = url; link.download = file.fileName; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000) } catch (e) { ElMessage.error(apiErrorMessage(e)) } }
+async function download(file: { id: string; fileName: string }) {
+  try {
+    await downloadApiFile(`/student-disciplines/${selected.value.id}/attachments/${file.id}`, file.fileName, undefined, file.fileName)
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  }
+}
 async function create() {
   if (Object.values(form).some(x => !x.trim())) { ElMessage.warning('请填写全部字段'); return }
   try { const id = editingId.value || (await http.post('/student-disciplines', form)).data.id; if (editingId.value) await http.put(`/student-disciplines/${id}`, form); createOpen.value = false; editingId.value = ''; Object.assign(form, { studentId: '', disciplineType: '', facts: '', basis: '', decisionNumber: '', decisionAuthority: '', decisionDate: '', effectiveDate: '' }); await load(); await detail(id) } catch (e) { ElMessage.error(apiErrorMessage(e)) }

@@ -12,6 +12,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     : IdentityDbContext<ApplicationUser, ApplicationRole, Guid>(options)
 {
     public DbSet<BusinessSetting> BusinessSettings => Set<BusinessSetting>();
+    public DbSet<FilePreviewSetting> FilePreviewSettings => Set<FilePreviewSetting>();
     public DbSet<NotificationSystemSetting> NotificationSystemSettings => Set<NotificationSystemSetting>();
     public DbSet<UserNavigationPreference> UserNavigationPreferences =>
         Set<UserNavigationPreference>();

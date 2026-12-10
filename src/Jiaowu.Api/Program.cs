@@ -353,6 +353,7 @@ if (string.IsNullOrWhiteSpace(operationsOptions.BackupDirectory) ||
 
 builder.Services.AddSingleton(databaseOptions);
 builder.Services.AddScoped<BusinessSettingsReader>();
+builder.Services.AddSingleton<Jiaowu.Api.Infrastructure.Files.FilePreviewSessions>();
 builder.Services.AddScoped<NotificationSettings>();
 builder.Services.AddScoped(sp => sp.GetRequiredService<BusinessSettingsReader>().Brand());
 builder.Services.AddSingleton(cacheOptions);
@@ -730,6 +731,14 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 });
 builder.Services.AddRateLimiter(options =>
 {
+    options.AddPolicy("file-preview", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 24,
+            Window = TimeSpan.FromMinutes(1),
+            AutoReplenishment = true
+        }));
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy("classroom-repair-report", context =>
         RateLimitPartition.GetFixedWindowLimiter(

@@ -6,6 +6,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { Download, Plus, Refresh, Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import http, { apiErrorMessage } from '../api/http'
+import { downloadApiFile } from '../api/excel'
 import { useAuthStore } from '../stores/auth'
 
 type DocumentType = 'Transcript' | 'StudentStatusCertificate'
@@ -172,16 +173,8 @@ async function issue() {
 
 async function download(row: OfficialDocumentRow) {
   try {
-    const response = await http.get(`/official-documents/${row.id}/download`, {
-      responseType: 'blob',
-      timeout: 30000,
-    })
-    const url = URL.createObjectURL(response.data)
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = `${row.documentNumber}.pdf`
-    anchor.click()
-    URL.revokeObjectURL(url)
+    const fileName = `${row.documentNumber}.pdf`
+    await downloadApiFile(`/official-documents/${row.id}/download`, fileName, { timeout: 30000 }, fileName)
     await load()
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))

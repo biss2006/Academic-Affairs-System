@@ -145,3 +145,46 @@ test('student uploads a final PDF after the published passing result', async ({ 
   await expect(dialog.getByText('待学院确认', { exact: true })).toBeVisible()
   await expect(dialog.getByRole('button', { name: '归档定稿.pdf' })).toBeVisible()
 })
+
+test('batch Excel opens the configured preview only after the user chooses it', async ({ page, context }) => {
+  await setUser(page, 'CollegeAdmin')
+  let previewSessions = 0
+  const viewerUrl = 'https://viewer.example.test/onlinePreview?url=fixture'
+  await context.route(viewerUrl, route => route.fulfill({ contentType: 'text/html', body: '<h1>Viewer fixture</h1>' }))
+  await page.route(url => url.pathname.startsWith(api) || url.pathname.startsWith('/api/file-preview/'), route => {
+    const { pathname } = new URL(route.request().url())
+    switch (pathname) {
+      case `${api}/batches`: return route.fulfill({ json: [{
+        id: 'batch', name: project.batchName, collegeName: '工学院', termName: '第二学期', proposalDeadline: '2032-03-01',
+        graduationYear: 2032, isOpen: true, studentCount: 1, pendingCount: 0, approvedCount: 1,
+      }] })
+      case `${api}/batches/batch/projects`: return route.fulfill({ json: { items: [], page: 1, pageSize: 20, total: 0 } })
+      case `${api}/batches/batch/archive-export`: return route.fulfill({
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        headers: { 'content-disposition': 'attachment; filename="thesis.xlsx"' },
+        body: 'xlsx preview fixture',
+      })
+      case '/api/file-preview/availability': return route.fulfill({ json: { enabled: true, maxFileBytes: 20971520 } })
+      case '/api/file-preview/sessions':
+        expect(route.request().postData()).toContain('xlsx preview fixture')
+        previewSessions++
+        return route.fulfill({ json: { url: viewerUrl, form: null } })
+      default: return route.fulfill({ status: 404 })
+    }
+  })
+
+  await page.goto('/graduation-theses')
+  const exportButton = page.getByRole('button', { name: '导出台账和材料清单' })
+  const dialog = page.getByRole('dialog', { name: '打开文档' })
+  await exportButton.click()
+  const download = page.waitForEvent('download')
+  await dialog.getByRole('button', { name: '直接下载' }).click()
+  expect((await download).suggestedFilename()).toBe('thesis.xlsx')
+  expect(previewSessions).toBe(0)
+  await exportButton.click()
+  const popup = page.waitForEvent('popup')
+  await dialog.getByRole('button', { name: '在线预览' }).click()
+  const viewer = await popup
+  await expect(viewer.getByRole('heading', { name: 'Viewer fixture' })).toBeVisible()
+  expect(previewSessions).toBe(1)
+})

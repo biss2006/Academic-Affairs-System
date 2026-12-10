@@ -72,6 +72,7 @@ declare module 'vue' {
     ElTimeSelect: typeof import('element-plus/es')['ElTimeSelect']
     ElTooltip: typeof import('element-plus/es')['ElTooltip']
     ElUpload: typeof import('element-plus/es')['ElUpload']
+    FilePreviewSettings: typeof import('./components/FilePreviewSettings.vue')['default']
     GradeAppealPanel: typeof import('./components/GradeAppealPanel.vue')['default']
     GraduationRetakeGradeReminder: typeof import('./components/GraduationRetakeGradeReminder.vue')['default']
     LocaleSwitcher: typeof import('./components/LocaleSwitcher.vue')['default']
