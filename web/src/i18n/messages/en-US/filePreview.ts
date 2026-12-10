@@ -17,7 +17,7 @@ export default {
     "saved": "Preview settings saved",
     "save": "Save preview settings",
     "hint": {
-      "KkFileView": "Enter the complete onlinePreview endpoint URL.",
+      "KkFileView": "Enter the service root, the index or integrated page URL, or the onlinePreview endpoint.",
       "Wopi": "Enter the viewer’s read-only view action URL. The system adds WOPISrc and sends the access token by form POST.",
       "CustomUrl": "Use ｛url｝ for the encoded file URL and optionally ｛name｝ and ｛ext｝ for its name and extension. Enter standard ASCII braces."
     }

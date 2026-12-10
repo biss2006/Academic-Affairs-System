@@ -89,7 +89,7 @@ public sealed class FilePreviewController(AppDbContext db, FilePreviewSessions s
         switch (settings.Mode)
         {
             case FilePreviewMode.KkFileView:
-                url = QueryHelpers.AddQueryString(endpoint, "url", Convert.ToBase64String(Encoding.UTF8.GetBytes(fileUrl)));
+                url = QueryHelpers.AddQueryString(KkFileViewEndpoint(endpoint), "url", Convert.ToBase64String(Encoding.UTF8.GetBytes(fileUrl)));
                 break;
             case FilePreviewMode.Wopi:
                 url = QueryHelpers.AddQueryString(endpoint, "WOPISrc", $"{root}/wopi/files/{id:N}");
@@ -163,6 +163,19 @@ public sealed class FilePreviewController(AppDbContext db, FilePreviewSessions s
     {
         Response.Headers.XContentTypeOptions = "nosniff";
         return File(file.Bytes, "application/octet-stream", file.FileName, enableRangeProcessing: true);
+    }
+
+    private static string KkFileViewEndpoint(string endpoint)
+    {
+        var uri = new Uri(endpoint);
+        var path = uri.AbsolutePath.TrimEnd('/');
+        var page = path[(path.LastIndexOf('/') + 1)..];
+        if (page is "index" or "integrated")
+            path = path[..^page.Length].TrimEnd('/');
+        else if (path.Length > 0)
+            return endpoint;
+
+        return uri.GetLeftPart(UriPartial.Authority) + path + "/onlinePreview" + uri.Query;
     }
 
     private static bool ValidEndpoint(FilePreviewMode mode, string endpoint)

@@ -17,7 +17,7 @@ export default {
     "saved": "预览设置已保存",
     "save": "保存预览设置",
     "hint": {
-      "KkFileView": "填入 onlinePreview 接口的完整地址。",
+      "KkFileView": "可填写服务根地址、index／integrated 页面地址或 onlinePreview 接口地址。",
       "Wopi": "填入服务的只读 view 操作地址。系统将添加 WOPISrc 并通过表单传递访问令牌。",
       "CustomUrl": "用 ｛url｝插入编码后的文件地址，可用 ｛name｝和 ｛ext｝插入文件名和扩展名。填写时使用半角花括号。"
     }

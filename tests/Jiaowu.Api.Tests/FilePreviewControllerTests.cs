@@ -17,6 +17,9 @@ public sealed class FilePreviewControllerTests
 {
     [Theory]
     [InlineData(FilePreviewMode.KkFileView, "https://viewer.example.test/onlinePreview")]
+    [InlineData(FilePreviewMode.KkFileView, "https://viewer.example.test/")]
+    [InlineData(FilePreviewMode.KkFileView, "https://viewer.example.test/index")]
+    [InlineData(FilePreviewMode.KkFileView, "https://viewer.example.test/proxy/integrated?watermarkTxt=school")]
     [InlineData(FilePreviewMode.Wopi, "https://office.example.test/browser/view?lang=zh-CN")]
     [InlineData(FilePreviewMode.CustomUrl, "https://viewer.example.test/preview/{ext}?source={url}&name={name}")]
     public async Task LaunchesConfiguredProviderWithDocumentScopedTicket(FilePreviewMode mode, string endpoint)
@@ -69,6 +72,11 @@ public sealed class FilePreviewControllerTests
         }
         else
         {
+            if (mode == FilePreviewMode.KkFileView)
+            {
+                Assert.Equal(endpoint.Contains("/proxy/") ? "/proxy/onlinePreview" : "/onlinePreview", uri.AbsolutePath);
+                if (endpoint.Contains("watermarkTxt")) Assert.Equal("school", parameters["watermarkTxt"].ToString());
+            }
             source = mode == FilePreviewMode.KkFileView
                 ? new Uri(Encoding.UTF8.GetString(Convert.FromBase64String(parameters["url"].ToString())))
                 : new Uri(parameters["source"].ToString());
