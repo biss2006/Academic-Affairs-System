@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import CustomExportDialog from '../components/CustomExportDialog.vue'
+import GraduationRetakeGradeReminder from '../components/GraduationRetakeGradeReminder.vue'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, DocumentChecked, Download, Plus, Refresh, Stamp } from '@element-plus/icons-vue'
@@ -249,6 +250,7 @@ onMounted(load)
           <div><span>AUDIT REGISTER</span><h3>{{ selected.name }}</h3><p>{{ t(selected.calculationStatus === 'Queued' ? 'graduationAudits.queued' : selected.calculationStatus === 'Running' ? 'graduationAudits.running' : 'graduationAudits.calculatedAt', { date: dateText(selected.calculatedAt) }) }} · {{ t('graduationAudits.ruleBasis') }}</p></div>
           <div>
             <el-button :icon="Download" @click="openExportDialog">{{ t('graduationAudits.export') }}</el-button>
+            <GraduationRetakeGradeReminder v-if="isPublisher" :key="selected.id" :batch-id="selected.id" :batch-name="selected.name" />
             <template v-if="selected.status === 'Draft' && isPublisher">
             <el-button :icon="Refresh" @click="calculate">{{ t('graduationAudits.recalculate') }}</el-button>
             <el-button type="danger" plain @click="removeBatch">{{ t('graduationAudits.deleteBatch') }}</el-button>

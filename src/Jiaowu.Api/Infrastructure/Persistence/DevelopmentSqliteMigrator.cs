@@ -2159,6 +2159,17 @@ public sealed class DevelopmentSqliteMigrator(
         """CREATE INDEX IF NOT EXISTS "IX_GraduationAuditBatches_GraduationYear_EnrollmentYear" ON "GraduationAuditBatches" ("GraduationYear", "EnrollmentYear");""",
         """CREATE INDEX IF NOT EXISTS "IX_GraduationAuditBatches_Status" ON "GraduationAuditBatches" ("Status");""",
         """
+        CREATE TABLE IF NOT EXISTS "GraduationRetakeGradeReminders" (
+            "GraduationAuditBatchId" TEXT NOT NULL PRIMARY KEY REFERENCES "GraduationAuditBatches" ("Id") ON DELETE CASCADE,
+            "AcademicTermId" TEXT NOT NULL REFERENCES "AcademicTerms" ("Id") ON DELETE RESTRICT,
+            "SendAt" TEXT NOT NULL,
+            "ProcessedAt" TEXT NULL,
+            "NotificationCount" INTEGER NOT NULL
+        );
+        """,
+        """CREATE INDEX IF NOT EXISTS "IX_GraduationRetakeGradeReminders_AcademicTermId" ON "GraduationRetakeGradeReminders" ("AcademicTermId");""",
+        """CREATE INDEX IF NOT EXISTS "IX_GraduationRetakeGradeReminders_ProcessedAt_SendAt" ON "GraduationRetakeGradeReminders" ("ProcessedAt", "SendAt");""",
+        """
         CREATE TABLE IF NOT EXISTS "GraduationAuditResults" (
             "Id" TEXT NOT NULL CONSTRAINT "PK_GraduationAuditResults" PRIMARY KEY,
             "GraduationAuditBatchId" TEXT NOT NULL, "StudentId" TEXT NOT NULL,

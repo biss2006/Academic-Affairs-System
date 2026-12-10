@@ -236,6 +236,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         Set<StudentStatusChangeEvent>();
     public DbSet<GraduationAuditBatch> GraduationAuditBatches =>
         Set<GraduationAuditBatch>();
+    public DbSet<GraduationRetakeGradeReminder> GraduationRetakeGradeReminders =>
+        Set<GraduationRetakeGradeReminder>();
     public DbSet<GraduationAuditResult> GraduationAuditResults =>
         Set<GraduationAuditResult>();
     public DbSet<DegreeAwardBatch> DegreeAwardBatches => Set<DegreeAwardBatch>();
@@ -2496,6 +2498,17 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(x => x.ClassroomId).OnDelete(DeleteBehavior.SetNull);
             entity.HasOne(x => x.SubstituteTeacher).WithMany()
                 .HasForeignKey(x => x.SubstituteTeacherId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<GraduationRetakeGradeReminder>(entity =>
+        {
+            entity.HasKey(x => x.GraduationAuditBatchId);
+            entity.HasIndex(x => new { x.ProcessedAt, x.SendAt });
+            entity.HasOne(x => x.GraduationAuditBatch).WithOne()
+                .HasForeignKey<GraduationRetakeGradeReminder>(x => x.GraduationAuditBatchId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.AcademicTerm).WithMany()
+                .HasForeignKey(x => x.AcademicTermId).OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<Notification>(entity =>

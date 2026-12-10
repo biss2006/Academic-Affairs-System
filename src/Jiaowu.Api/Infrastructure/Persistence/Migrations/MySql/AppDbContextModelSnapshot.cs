@@ -15,13 +15,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204024341_ScheduleQualityThresholds";
+    public override string LastMigrationId => "20261210083145_GraduationRetakeGradeReminders";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.AcademicCalendarEvent", b =>
@@ -5909,6 +5909,32 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("GraduationClearanceRecords");
             });
 
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GraduationRetakeGradeReminder", b =>
+            {
+                b.Property<Guid>("GraduationAuditBatchId")
+                    .HasColumnType("char(36)");
+
+                b.Property<Guid>("AcademicTermId")
+                    .HasColumnType("char(36)");
+
+                b.Property<int>("NotificationCount")
+                    .HasColumnType("int");
+
+                b.Property<DateTime?>("ProcessedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<DateTime>("SendAt")
+                    .HasColumnType("datetime(6)");
+
+                b.HasKey("GraduationAuditBatchId");
+
+                b.HasIndex("AcademicTermId");
+
+                b.HasIndex("ProcessedAt", "SendAt");
+
+                b.ToTable("GraduationRetakeGradeReminders");
+            });
+
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.Major", b =>
             {
                 b.Property<Guid>("Id")
@@ -11743,6 +11769,25 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("GraduationClearanceItem");
 
                 b.Navigation("Student");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GraduationRetakeGradeReminder", b =>
+            {
+                b.HasOne("Jiaowu.Api.Domain.Academic.AcademicTerm", "AcademicTerm")
+                    .WithMany()
+                    .HasForeignKey("AcademicTermId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Jiaowu.Api.Domain.Academic.GraduationAuditBatch", "GraduationAuditBatch")
+                    .WithOne()
+                    .HasForeignKey("Jiaowu.Api.Domain.Academic.GraduationRetakeGradeReminder", "GraduationAuditBatchId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("AcademicTerm");
+
+                b.Navigation("GraduationAuditBatch");
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.Major", b =>

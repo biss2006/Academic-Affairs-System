@@ -435,6 +435,16 @@ export default {
       published: "学位授予结果已发布。",
     },
   },
+  graduationRetakeReminder: {
+    title: "重修成绩提醒",
+    description: "到时按本批次的入学年级筛选仍在读、正式重修且成绩待录入的学生。任课教师将按教学班收到一条站内通知，内含学生姓名和学号。",
+    term: "重修课程学期",
+    sendAt: "提醒时间（北京时间）",
+    processed: "已于北京时间 {date} 处理，发出 {count} 条站内通知。",
+    cancelSchedule: "取消定时提醒",
+    saved: "重修成绩提醒已保存。",
+    cancelled: "重修成绩提醒已取消。",
+  },
   graduationAudits: {
     studentTitle: "我的毕业资格",
     managerTitle: "毕业资格审核",

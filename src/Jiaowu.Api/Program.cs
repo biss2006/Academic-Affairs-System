@@ -548,6 +548,7 @@ builder.Services.AddOptions<GradeAppealOptions>()
         "GradeAppeals:WindowDays 必须在 1 到 180 天之间。")
     .ValidateOnStart();
 builder.Services.AddScoped<CourseGradeStatisticsRefreshScheduler>();
+builder.Services.AddScoped<GraduationRetakeGradeReminderService>();
 builder.Services.AddOptions<NotificationDeliveryOptions>()
     .Bind(builder.Configuration.GetSection(NotificationDeliveryOptions.SectionName))
     .Validate(x => x.PollSeconds is >= 1 and <= 300 &&
@@ -568,6 +569,7 @@ builder.Services.AddOptions<NotificationDeliveryOptions>()
     .ValidateOnStart();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<CourseGradeStatisticsRefreshWorker>();
+builder.Services.AddHostedService<GraduationRetakeGradeReminderWorker>();
 builder.Services.AddHostedService<Jiaowu.Api.Infrastructure.Assessments.ComprehensiveAssessmentLiveRefreshWorker>();
 builder.Services.AddHostedService<ClickHouseAnalyticsProjectionWorker>();
 builder.Services.AddHostedService<AuditLogRetentionWorker>();

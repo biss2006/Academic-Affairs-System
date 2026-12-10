@@ -61,7 +61,8 @@ public sealed class GradesController(
         string? teacherKeyword = null,
         string? classKeyword = null,
         Guid? sheetId = null,
-        bool? isArchived = null)
+        bool? isArchived = null,
+        Guid? taskId = null)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 10, 50);
@@ -88,6 +89,8 @@ public sealed class GradesController(
         if (sheetId.HasValue)
             source = source.Where(x => db.GradeSheets.Any(sheet =>
                 sheet.TeachingTaskId == x.Id && sheet.Id == sheetId.Value));
+        if (taskId.HasValue)
+            source = source.Where(x => x.Id == taskId.Value);
         if (!string.IsNullOrWhiteSpace(keyword))
         {
             keyword = keyword.Trim();

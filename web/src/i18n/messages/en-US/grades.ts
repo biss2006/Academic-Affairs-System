@@ -467,6 +467,16 @@ export default {
       published: "Degree award results published.",
     },
   },
+  graduationRetakeReminder: {
+    title: "Retake grade reminder",
+    description: "At the scheduled time, instructors receive one inbox notification per class listing the names and student numbers of active students in this graduation cohort whose retake grades still need to be entered.",
+    term: "Retake course term",
+    sendAt: "Reminder time (Beijing time)",
+    processed: "Processed at {date} Beijing time. {count} inbox notifications sent.",
+    cancelSchedule: "Cancel reminder",
+    saved: "Retake grade reminder saved.",
+    cancelled: "Retake grade reminder cancelled.",
+  },
   graduationAudits: {
     studentTitle: "My graduation eligibility",
     managerTitle: "Graduation eligibility audit",

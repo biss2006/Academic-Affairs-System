@@ -116,6 +116,10 @@ const targetSheetId = computed(() => {
   const value = route.query.sheetId;
   return typeof value === "string" ? value : undefined;
 });
+const targetTaskId = computed(() => {
+  const value = route.query.taskId;
+  return typeof value === "string" ? value : undefined;
+});
 
 const presetItems = ["实验", "实习", "课程设计", "作业", "课堂表现", "期中"];
 
@@ -284,23 +288,24 @@ async function refreshTasks(resetPage = false) {
       return;
     }
     if (resetPage) taskPage.value = 1;
-    const locatingSheet = targetSheetId.value;
+    const locatingTask = targetSheetId.value || targetTaskId.value;
     const response = (
       await http.get("/grades/sheets", {
         params: {
-          academicTermId: locatingSheet ? undefined : termId.value,
-          status: locatingSheet ? undefined : status.value,
-          keyword: locatingSheet
+          academicTermId: locatingTask ? undefined : termId.value,
+          status: locatingTask ? undefined : status.value,
+          keyword: locatingTask
             ? undefined
             : taskKeyword.value.trim() || undefined,
-          teacherKeyword: locatingSheet
+          teacherKeyword: locatingTask
             ? undefined
             : teacherKeyword.value.trim() || undefined,
-          classKeyword: locatingSheet
+          classKeyword: locatingTask
             ? undefined
             : classKeyword.value.trim() || undefined,
-          sheetId: locatingSheet,
-          isArchived: locatingSheet ? undefined : archiveFilter.value,
+          sheetId: targetSheetId.value,
+          taskId: targetTaskId.value,
+          isArchived: locatingTask ? undefined : archiveFilter.value,
           page: taskPage.value,
           pageSize: taskPageSize,
         },
@@ -311,7 +316,8 @@ async function refreshTasks(resetPage = false) {
     taskTotal.value = response.total;
     const preferred = tasks.value.find(
       (item) =>
-        item.sheet?.id === targetSheetId.value ||
+        (targetSheetId.value && item.sheet?.id === targetSheetId.value) ||
+        item.id === targetTaskId.value ||
         item.id === selectedTask.value?.id,
     );
     if (preferred) {
@@ -707,7 +713,8 @@ function saveRecords() {
 
 onBeforeRouteLeave(() => withGradeRegister());
 onBeforeRouteUpdate((to, from) =>
-  to.query.sheetId === from.query.sheetId || withGradeRegister(),
+  (to.query.sheetId === from.query.sheetId && to.query.taskId === from.query.taskId) ||
+  withGradeRegister(),
 );
 
 function warnUnsavedGrades(event: BeforeUnloadEvent) {
@@ -718,7 +725,7 @@ function warnUnsavedGrades(event: BeforeUnloadEvent) {
 }
 
 watch(() => detail.value?.records, scheduleAutoSave, { deep: true });
-watch(targetSheetId, async () => {
+watch([targetSheetId, targetTaskId], async () => {
   if (!isStudent.value) await load(true);
 });
 
