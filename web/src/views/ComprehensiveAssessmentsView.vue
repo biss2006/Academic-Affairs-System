@@ -168,7 +168,7 @@ const declarationStatus = (v: any) =>
   });
 
 const schemeForm = reactive<any>({
-  name: "本科生综合测评方案",
+  name: t('businessDefaults.assessment.plan'),
   version: 1,
   rankingScope: 1,
   publicityDays: 7,
@@ -176,7 +176,7 @@ const schemeForm = reactive<any>({
   dimensions: [
     {
       code: "academic",
-      name: "学业表现",
+      name: t('businessDefaults.assessment.academics'),
       sourceType: 1,
       weight: 60,
       maxScore: 100,
@@ -185,7 +185,7 @@ const schemeForm = reactive<any>({
     },
     {
       code: "fitness",
-      name: "体育健康",
+      name: t('businessDefaults.assessment.fitness'),
       sourceType: 2,
       weight: 10,
       maxScore: 100,
@@ -194,7 +194,7 @@ const schemeForm = reactive<any>({
     },
     {
       code: "dormitory",
-      name: "宿舍卫生",
+      name: t('businessDefaults.assessment.dormitory'),
       sourceType: 3,
       weight: 10,
       maxScore: 100,
@@ -203,7 +203,7 @@ const schemeForm = reactive<any>({
     },
     {
       code: "attendance",
-      name: "日常考勤",
+      name: t('businessDefaults.assessment.attendance'),
       sourceType: 4,
       weight: 10,
       maxScore: 100,
@@ -212,7 +212,7 @@ const schemeForm = reactive<any>({
     },
     {
       code: "honors",
-      name: "荣誉实践",
+      name: t('businessDefaults.assessment.honors'),
       sourceType: 5,
       weight: 10,
       maxScore: 100,
@@ -223,24 +223,24 @@ const schemeForm = reactive<any>({
   rules: [
     {
       dimensionCode: "honors",
-      category: "学科竞赛",
-      level: "国家级",
+      category: t('businessDefaults.assessment.competition'),
+      level: t('businessDefaults.assessment.national'),
       score: 20,
       categoryCap: 40,
       sortOrder: 1,
     },
     {
       dimensionCode: "honors",
-      category: "学科竞赛",
-      level: "省级",
+      category: t('businessDefaults.assessment.competition'),
+      level: t('businessDefaults.assessment.provincial'),
       score: 12,
       categoryCap: 40,
       sortOrder: 2,
     },
     {
       dimensionCode: "honors",
-      category: "志愿服务",
-      level: "校级",
+      category: t('businessDefaults.assessment.volunteering'),
+      level: t('businessDefaults.assessment.institutional'),
       score: 5,
       categoryCap: 20,
       sortOrder: 3,
@@ -531,7 +531,7 @@ function addDimension() {
   const index = schemeForm.dimensions.length + 1;
   schemeForm.dimensions.push({
     code: `custom-${index}`,
-    name: "自定义维度",
+    name: t('businessDefaults.assessment.customDimension'),
     sourceType: 5,
     weight: 0,
     maxScore: 100,
@@ -555,8 +555,8 @@ function addRule() {
     );
   schemeForm.rules.push({
     dimensionCode: dimension.code,
-    category: "新类别",
-    level: "校级",
+    category: t('businessDefaults.assessment.newCategory'),
+    level: t('businessDefaults.assessment.institutional'),
     score: 0,
     categoryCap: 20,
     sortOrder: schemeForm.rules.length + 1,
@@ -791,7 +791,7 @@ async function unlockDimension(row: any, dimension: any) {
 async function publicize(row: any) {
   await safe(async () => {
     await http.post(`/comprehensive-assessments/batches/${row.id}/publicize`, {
-      note: "综合测评结果公示",
+      note: t('businessDefaults.assessment.publicResults'),
     });
     ElMessage.success(t("assessmentScript.resultsEnteredPublicReview"));
     await load();
@@ -807,7 +807,7 @@ async function publish(row: any) {
       { type: "warning" },
     );
     await http.post(`/comprehensive-assessments/batches/${row.id}/publish`, {
-      note: "综合测评正式结果",
+      note: t('businessDefaults.assessment.finalResults'),
       force: false,
     });
     ElMessage.success(t("assessmentScript.assessmentResultsPublished"));
@@ -1128,7 +1128,7 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
   <main class="assessment-page" v-loading="loading">
     <header class="page-intro">
       <div>
-        <span class="section-kicker">STUDENT DEVELOPMENT</span>
+        <span class="section-kicker">{{ t('displayLabels.studentDevelopment') }}</span>
         <h1>
           {{
             isStudent

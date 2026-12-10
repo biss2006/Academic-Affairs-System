@@ -58,7 +58,7 @@ onMounted(load)
       <el-form-item :label="t('filePreview.enabled')"><el-switch v-model="form.enabled" /></el-form-item>
       <el-form-item :label="t('filePreview.provider')">
         <el-select v-model="form.mode" @change="changeMode">
-          <el-option label="kkFileView" value="KkFileView" />
+          <el-option :label="t('displayLabels.kkfileview')" value="KkFileView" />
           <el-option :label="t('filePreview.wopi')" value="Wopi" />
           <el-option :label="t('filePreview.custom')" value="CustomUrl" />
         </el-select>
@@ -68,7 +68,7 @@ onMounted(load)
         <small>{{ t(`filePreview.hint.${form.mode}`) }}</small>
       </el-form-item>
       <el-form-item :label="t('filePreview.baseUrl')">
-        <el-input v-model="form.publicBaseUrl" maxlength="512" placeholder="https://" />
+        <el-input v-model="form.publicBaseUrl" maxlength="512" :placeholder="t('displayLabels.httpsPlaceholder')" />
         <small>{{ t('filePreview.baseUrlHint') }}</small>
       </el-form-item>
       <el-button type="primary" native-type="submit" :loading="saving">{{ t('filePreview.save') }}</el-button>

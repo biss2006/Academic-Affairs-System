@@ -254,7 +254,7 @@ onMounted(async () => {
   <div class="document-page">
     <header class="page-intro">
       <div>
-        <span class="section-kicker">OFFICIAL DOCUMENT SERVICE</span>
+        <span class="section-kicker">{{ t('displayLabels.officialDocumentService') }}</span>
         <h2>{{ isManager ? t('officialDocuments.managerTitle') : t('officialDocuments.studentTitle') }}</h2>
         <p>{{ isManager ? t('officialDocuments.managerDescription') : t('officialDocuments.studentDescription') }}</p>
       </div>
@@ -298,8 +298,8 @@ onMounted(async () => {
     <section class="document-list" v-loading="loading">
       <article v-for="row in documents" :key="row.id" class="document-card">
         <div class="document-mark" :class="row.type === 'Transcript' ? 'transcript' : 'certificate'">
-          <span>{{ row.type === 'Transcript' ? 'TR' : 'SC' }}</span>
-          <small>PDF</small>
+          <span>{{ row.type === 'Transcript' ? t('displayLabels.transcriptCode') : t('displayLabels.studentCertificateCode') }}</span>
+          <small>{{ t('displayLabels.pdf') }}</small>
         </div>
         <div class="document-main">
           <div class="document-title">

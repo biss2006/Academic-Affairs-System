@@ -430,7 +430,7 @@ onMounted(refreshAll);
     <header class="console-heading page-heading">
       <div>
         <span class="eyebrow"
-          >SYSTEM WATCH / {{ formatTime(summary?.generatedAt) }}</span
+          >{{ t('displayLabels.systemWatch') }} {{ formatTime(summary?.generatedAt) }}</span
         >
         <h2>{{ t("operationsBatch.operationsAndAuditConsole") }}</h2>
         <p>
@@ -448,7 +448,7 @@ onMounted(refreshAll);
 
     <section class="swagger-panel">
       <div>
-        <span>API DOCUMENTATION</span>
+        <span>{{ t('displayLabels.apiDocumentation') }}</span>
         <h3>{{ t("operationsBatch.swaggerDocumentation") }}</h3>
         <p>
           {{
@@ -516,7 +516,7 @@ onMounted(refreshAll);
           <b>
             {{ healthLabel(component.status) }}
             <template v-if="component.latencyMilliseconds != null">
-              · {{ component.latencyMilliseconds }} ms
+              · {{ component.latencyMilliseconds }} {{ t('displayLabels.milliseconds') }}
             </template>
           </b>
         </article>
@@ -529,7 +529,7 @@ onMounted(refreshAll);
       <article class="alerts-panel">
         <div class="panel-heading">
           <div>
-            <span>EXCEPTION QUEUE</span>
+            <span>{{ t('displayLabels.exceptionQueue') }}</span>
             <h3>{{ t("operationsBatch.alerts") }}</h3>
           </div>
           <em>{{ summary?.alerts.length ?? 0 }}</em>
@@ -573,7 +573,7 @@ onMounted(refreshAll);
       <article class="backup-panel">
         <div class="panel-heading">
           <div>
-            <span>RECOVERY READINESS</span>
+            <span>{{ t('displayLabels.recoveryReadiness') }}</span>
             <h3>{{ t("operationsBatch.backupsAndRestoreDrills") }}</h3>
           </div>
           <el-button
@@ -606,7 +606,7 @@ onMounted(refreshAll);
               <strong>{{ backup.fileName }}</strong>
               <p>{{ backup.note || t("operationsBatch.noBackupNote") }}</p>
               <small>
-                {{ formatTime(backup.createdAt) }} · SHA-256
+                {{ formatTime(backup.createdAt) }} {{ t('displayLabels.sha256WithSeparator') }}
                 {{ backup.sha256.slice(0, 10) }}…
               </small>
             </div>
@@ -758,7 +758,7 @@ onMounted(refreshAll);
           </el-table-column>
           <el-table-column :label="t('operationsBatch.duration')" width="96">
             <template #default="{ row }"
-              >{{ row.durationMilliseconds }} ms</template
+              >{{ row.durationMilliseconds }} {{ t('displayLabels.milliseconds') }}</template
             >
           </el-table-column>
           <el-table-column

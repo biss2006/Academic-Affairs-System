@@ -147,7 +147,7 @@ public sealed class SchedulesController(
         if (!await db.AcademicTerms.AnyAsync(
                 x => x.Id == request.AcademicTermId && x.IsEnabled,
                 cancellationToken))
-            return ValidationProblem("所选学期不存在或已停用。");
+            return ValidationProblem(SharedResourceText.Get("Schedules.Term.Unavailable"));
         var plan = new SchedulePlan
         {
             AcademicTermId = request.AcademicTermId,
@@ -170,11 +170,11 @@ public sealed class SchedulesController(
         if (await HasActiveScheduleJobAsync(id, cancellationToken))
             return ScheduleJobRunningProblem();
         if (plan.Status != SchedulePlanStatus.Draft)
-            return ConflictProblem("已发布或已归档的排课版本不可直接修改。");
+            return ConflictProblem(SharedResourceText.Get("Schedules.Plan.NotEditable"));
         if (!await db.AcademicTerms.AnyAsync(
                 x => x.Id == request.AcademicTermId && x.IsEnabled,
                 cancellationToken))
-            return ValidationProblem("所选学期不存在或已停用。");
+            return ValidationProblem(SharedResourceText.Get("Schedules.Term.Unavailable"));
         plan.AcademicTermId = request.AcademicTermId;
         plan.Name = request.Name.Trim();
         plan.Version = request.Version.Trim();
@@ -226,7 +226,7 @@ public sealed class SchedulesController(
         if (await HasActiveScheduleJobAsync(id, cancellationToken))
             return ScheduleJobRunningProblem();
         if (plan.Status != SchedulePlanStatus.Draft)
-            return ConflictProblem("仅草稿排课版本可以删除。");
+            return ConflictProblem(SharedResourceText.Get("Schedules.Plan.DeleteDraftOnly"));
         db.SchedulePlans.Remove(plan);
         return await SaveAsync(id, false, cancellationToken);
     }
@@ -249,9 +249,9 @@ public sealed class SchedulesController(
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (plan is null) return NotFound();
         if (plan.Status != SchedulePlanStatus.Draft)
-            return ConflictProblem("只有草稿排课版本可以发布。");
+            return ConflictProblem(SharedResourceText.Get("Schedules.Plan.PublishDraftOnly"));
         if (!plan.HasEntries)
-            return ConflictProblem("排课版本中至少需要一条课表安排。");
+            return ConflictProblem(SharedResourceText.Get("Schedules.Plan.EntryRequired"));
 
         var existing = await db.SchedulePublishJobs.AsNoTracking()
             .FirstOrDefaultAsync(
@@ -539,16 +539,16 @@ public sealed class SchedulesController(
         CancellationToken cancellationToken)
     {
         if (request.StartWeek > request.EndWeek)
-            return ValidationProblem("开始周不能晚于结束周。");
+            return ValidationProblem(SharedResourceText.Get("Schedules.Entry.InvalidWeekRange"));
         var activePeriods = await db.ScheduleTimeSlots.AsNoTracking()
             .Where(x => x.AcademicTermId == plan.AcademicTermId && x.IsEnabled)
             .Select(x => x.PeriodNumber)
             .ToListAsync(cancellationToken);
         if (activePeriods.Count == 0)
-            return ValidationProblem("请先维护该学期的上课时间表。");
+            return ValidationProblem(SharedResourceText.Get("Schedules.Term.PeriodsRequired"));
         if (Enumerable.Range(request.StartPeriod, request.PeriodCount)
             .Any(period => !activePeriods.Contains(period)))
-            return ValidationProblem("所选节次包含未启用或不存在的上课时间。");
+            return ValidationProblem(SharedResourceText.Get("Schedules.Entry.InvalidPeriods"));
 
         var task = await db.TeachingTasks.AsNoTracking()
             .Include(x => x.Teachers)
@@ -560,11 +560,11 @@ public sealed class SchedulesController(
         if (task is null ||
             task.Status != TeachingTaskStatus.Published ||
             task.AcademicTermId != plan.AcademicTermId)
-            return ValidationProblem("只能安排同一学期内已发布的教学任务。");
+            return ValidationProblem(SharedResourceText.Get("Schedules.Entry.PublishedTasksSameTerm"));
         if (task.SchedulingMode == TeachingTaskSchedulingMode.Flexible)
-            return ValidationProblem("非排时课程不进入正常课表，无需设置星期、节次或教室。");
+            return ValidationProblem(SharedResourceText.Get("Schedules.Entry.FlexibleCourseNoPeriods"));
         if (request.StartWeek < task.StartWeek || request.EndWeek > task.EndWeek)
-            return ValidationProblem("排课周次必须位于教学任务的授课周次内。");
+            return ValidationProblem(SharedResourceText.Get("Schedules.Entry.WeeksOutsideTask"));
         var targetHours = TeachingTaskHours.TargetHours(
             task.Course!,
             request.Kind);
@@ -614,12 +614,12 @@ public sealed class SchedulesController(
         var requiresClassroom = request.Kind == ScheduleEntryKind.Experiment ||
                                 constraint?.RequiresClassroom != false;
         if (requiresClassroom && !request.ClassroomId.HasValue)
-            return ValidationProblem("该课程需要占用教室，请选择教室。");
+            return ValidationProblem(SharedResourceText.Get("Schedules.Entry.ClassroomRequired"));
         if (!requiresClassroom && request.ClassroomId.HasValue)
-            return ValidationProblem("该课程已设置为不占用教室，请清空教室。");
+            return ValidationProblem(SharedResourceText.Get("Schedules.Entry.ClassroomNotAllowed"));
         var allowedDays = ParseDays(constraint?.AllowedDayOfWeeks);
         if (allowedDays.Count > 0 && !allowedDays.Contains(request.DayOfWeek))
-            return ValidationProblem("所选星期不在该教学任务允许的上课日内。");
+            return ValidationProblem(SharedResourceText.Get("Schedules.Entry.InvalidWeekday"));
         if (constraint?.EarliestPeriod is int earliest &&
             request.StartPeriod < earliest)
             return ValidationProblem(SharedResourceText.Get(localizer, "Schedules.Entry.EarliestPeriod", earliest));
@@ -636,41 +636,41 @@ public sealed class SchedulesController(
                     x => x.Id == request.ClassroomId && x.IsEnabled &&
                          x.AvailabilityStatus == ClassroomAvailabilityStatus.Normal,
                     cancellationToken);
-            if (classroom is null) return ValidationProblem("所选教室不存在、已停用或正在维修。");
+            if (classroom is null) return ValidationProblem(SharedResourceText.Get("Schedules.Entry.ClassroomUnavailable"));
             if (request.Kind != ScheduleEntryKind.Experiment &&
                 constraint?.RequiredCampusId is Guid campusId &&
                 classroom.Building!.CampusId != campusId)
-                return ValidationProblem("所选教室不在该课程指定的校区。");
+                return ValidationProblem(SharedResourceText.Get("Schedules.Entry.WrongCourseCampus"));
             if (request.Kind != ScheduleEntryKind.Experiment &&
                 constraint?.RequiredBuildingId is Guid buildingId &&
                 classroom.BuildingId != buildingId)
-                return ValidationProblem("所选教室不在该课程指定的教学楼。");
+                return ValidationProblem(SharedResourceText.Get("Schedules.Entry.WrongCourseBuilding"));
             if (request.Kind == ScheduleEntryKind.Experiment &&
                 constraint?.ExperimentRequiredCampusId is Guid experimentCampusId &&
                 classroom.Building!.CampusId != experimentCampusId)
-                return ValidationProblem("所选场地不在该实验课指定的校区。");
+                return ValidationProblem(SharedResourceText.Get("Schedules.Entry.WrongExperimentCampus"));
             if (request.Kind == ScheduleEntryKind.Experiment &&
                 constraint?.ExperimentRequiredBuildingId is Guid experimentBuildingId &&
                 classroom.BuildingId != experimentBuildingId)
-                return ValidationProblem("所选场地不在该实验课指定的教学楼。");
+                return ValidationProblem(SharedResourceText.Get("Schedules.Entry.WrongExperimentBuilding"));
             var allowedClassroomIds = constraint?.AllowedClassrooms
                 .Select(x => x.ClassroomId)
                 .ToHashSet() ?? [];
             if (request.Kind != ScheduleEntryKind.Experiment && allowedClassroomIds.Count > 0 &&
                 !allowedClassroomIds.Contains(classroom.Id))
-                return ValidationProblem("所选教室不在该课程指定的教室范围内。");
+                return ValidationProblem(SharedResourceText.Get("Schedules.Entry.ClassroomOutsideAllowedSet"));
             if (request.Kind == ScheduleEntryKind.Experiment &&
                 constraint?.AllowedExperimentVenueNatures is { } allowedNatures &&
                 allowedNatures != 0 &&
                 (classroom.TeachingVenueNature & allowedNatures) == 0)
-                return ValidationProblem("所选场地不在该实验课允许的教学场地性质范围内。");
+                return ValidationProblem(SharedResourceText.Get("Schedules.Entry.VenueNatureNotAllowed"));
             var allowedExperimentClassroomIds = constraint?.AllowedExperimentClassrooms
                 .Select(x => x.ClassroomId)
                 .ToHashSet() ?? [];
             if (request.Kind == ScheduleEntryKind.Experiment &&
                 allowedExperimentClassroomIds.Count > 0 &&
                 !allowedExperimentClassroomIds.Contains(classroom.Id))
-                return ValidationProblem("所选场地不在该实验课指定的场地范围内。");
+                return ValidationProblem(SharedResourceText.Get("Schedules.Entry.VenueOutsideAllowedSet"));
         }
         var studentCount = task.Classes.Sum(x =>
             x.AdministrativeClass!.Students.Count(student =>
@@ -741,7 +741,7 @@ public sealed class SchedulesController(
         }
         catch (DbUpdateException)
         {
-            return ConflictProblem("排课版本重复，或关联数据已失效。");
+            return ConflictProblem(SharedResourceText.Get("Schedules.Plan.DuplicateOrInvalidReferences"));
         }
     }
 
@@ -782,13 +782,13 @@ public sealed class SchedulesController(
     }
 
     private ActionResult AutomaticScheduleRunningProblem() =>
-        ConflictProblem("自动排课正在后台运行，请等待任务完成后再修改该排课版本。");
+        ConflictProblem(SharedResourceText.Get("Schedules.Plan.AutomaticJobRunning"));
 
     private ActionResult SchedulePublishRunningProblem() =>
-        ConflictProblem("课表正在后台检查并发布，请等待任务完成后再修改。");
+        ConflictProblem(SharedResourceText.Get("Schedules.Plan.PublishJobRunning"));
 
     private ActionResult ScheduleJobRunningProblem() =>
-        ConflictProblem("后台任务正在处理该排课版本，请等待任务完成后再修改。");
+        ConflictProblem(SharedResourceText.Get("Schedules.Plan.BackgroundJobRunning"));
 
     private AutomaticScheduleJobResponse ToResponse(AutomaticScheduleJob job)
     {

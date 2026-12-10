@@ -1,9 +1,12 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using ClosedXML.Excel;
 
 namespace Jiaowu.Api.Infrastructure.Excel;
 
 public static class ExcelWorkbookHelper
 {
+    private const string GuideSheetKey = "ExcelImport.Guide.SheetName";
+
     public const string ContentType =
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -49,8 +52,8 @@ public static class ExcelWorkbookHelper
 
         if (instructions is { Count: > 0 })
         {
-            var guide = workbook.Worksheets.Add("填写说明", 1);
-            guide.Cell("A1").Value = $"{sheetName} Excel 导入说明";
+            var guide = workbook.Worksheets.Add(SharedResourceText.Get(GuideSheetKey), 1);
+            guide.Cell("A1").Value = SharedResourceText.Get("ExcelImport.Guide.Title", sheetName);
             guide.Cell("A1").Style.Font.Bold = true;
             guide.Cell("A1").Style.Font.FontSize = 16;
             guide.Cell("A1").Style.Font.FontColor = XLColor.FromHtml("#1F3A6D");
@@ -77,12 +80,12 @@ public static class ExcelWorkbookHelper
         bool preserveTime = false)
     {
         if (file.Length == 0)
-            throw new InvalidDataException("请选择包含数据的 Excel 文件。");
+            throw new InvalidDataException(SharedResourceText.Get("ExcelImport.FileRequired"));
         if (file.Length > 10 * 1024 * 1024)
-            throw new InvalidDataException("Excel 文件不能超过 10 MB。");
+            throw new InvalidDataException(SharedResourceText.Get("ExcelImport.FileTooLarge"));
         if (!string.Equals(Path.GetExtension(file.FileName), ".xlsx",
                 StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("仅支持 .xlsx 格式，请先下载模板填写。");
+            throw new InvalidDataException(SharedResourceText.Get("ExcelImport.FileFormat"));
 
         await using var stream = new MemoryStream();
         await file.CopyToAsync(stream, cancellationToken);
@@ -92,12 +95,11 @@ public static class ExcelWorkbookHelper
         {
             using var workbook = new XLWorkbook(stream);
             var sheet = workbook.Worksheets
-                .FirstOrDefault(x => !string.Equals(
-                    x.Name,
-                    "填写说明",
-                    StringComparison.OrdinalIgnoreCase));
+                .FirstOrDefault(x => !AppCultures.Supported.Any(culture =>
+                    string.Equals(x.Name, SharedResourceText.GetForCulture(culture, GuideSheetKey),
+                        StringComparison.OrdinalIgnoreCase)));
             if (sheet is null)
-                throw new InvalidDataException("Excel 中没有可导入的数据工作表。");
+                throw new InvalidDataException(SharedResourceText.Get("ExcelImport.MissingWorksheet"));
 
             var lastColumn = sheet.LastColumnUsed()?.ColumnNumber() ?? 0;
             var headerMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -109,11 +111,11 @@ public static class ExcelWorkbookHelper
 
             var missing = requiredHeaders.Where(x => !headerMap.ContainsKey(x)).ToArray();
             if (missing.Length > 0)
-                throw new InvalidDataException($"缺少必需列：{string.Join("、", missing)}。");
+                throw new InvalidDataException(SharedResourceText.Get("ExcelImport.MissingColumns", string.Join(SharedResourceText.Get("ApprovalForms.Formatting.ListSeparator"), missing)));
 
             var lastRow = sheet.LastRowUsed()?.RowNumber() ?? 1;
             if (lastRow > 2001)
-                throw new InvalidDataException("单次最多导入 2000 条数据。");
+                throw new InvalidDataException(SharedResourceText.Get("ExcelImport.RowLimit"));
 
             var result = new List<ExcelRow>();
             for (var rowNumber = 2; rowNumber <= lastRow; rowNumber++)
@@ -134,7 +136,7 @@ public static class ExcelWorkbookHelper
         catch (Exception exception)
         {
             throw new InvalidDataException(
-                "无法读取 Excel 文件，请确认文件未损坏且使用系统模板填写。",
+                SharedResourceText.Get("ExcelImport.ReadFailed"),
                 exception);
         }
     }

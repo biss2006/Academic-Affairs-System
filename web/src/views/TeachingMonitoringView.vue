@@ -214,7 +214,7 @@ onMounted(async () => {
   <main class="monitor-page">
     <header class="page-intro">
       <div>
-        <span class="section-kicker">TEACHING OPERATIONS</span>
+        <span class="section-kicker">{{ t('displayLabels.teachingOperations') }}</span>
         <h1>{{ t('teachingMonitoring.title') }}</h1>
         <p>{{ t('teachingMonitoring.intro') }}</p>
       </div>

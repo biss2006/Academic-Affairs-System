@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -182,7 +183,7 @@ public sealed class PersonnelExcelController(
             StudentCurrentCourseHeaders,
             rows);
         return File(bytes, ExcelWorkbookHelper.ContentType,
-            DownloadFileName.Export("学生正在修读课程", ".xlsx"));
+            DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.CurrentCourseEnrollments"), ".xlsx"));
     }
 
     [HttpPost("{kind}/import")]
@@ -205,7 +206,7 @@ public sealed class PersonnelExcelController(
         {
             return ValidationProblem(exception.Message);
         }
-        if (rows.Count == 0) return ValidationProblem("Excel 中没有可导入的数据。");
+        if (rows.Count == 0) return ValidationProblem(SharedResourceText.Get("DormitoryServices.Import.NoData"));
 
         return await db.ExecuteInRetriableTransactionAsync<
             ActionResult<ExcelImportResult>>(
@@ -245,8 +246,8 @@ public sealed class PersonnelExcelController(
                     await transaction.RollbackAsync(cancellationToken);
                     return Conflict(new ProblemDetails
                     {
-                        Title = "导入失败",
-                        Detail = "存在重复编号或无效关联，未写入任何档案。",
+                        Title = SharedResourceText.Get("PersonnelExcel.Messages.ImportFailed"),
+                        Detail = SharedResourceText.Get("PersonnelExcel.Messages.DuplicateCodeOrInvalidReference"),
                         Status = StatusCodes.Status409Conflict
                     });
                 }
@@ -278,18 +279,18 @@ public sealed class PersonnelExcelController(
                 gender is null || status is null || isExternal is null) continue;
             if (!colleges.TryGetValue(collegeCode, out var college))
             {
-                errors.Add($"第 {row.RowNumber} 行：学院编码“{collegeCode}”不存在。");
+                errors.Add(SharedResourceText.Get("ExcelImport.Row.CollegeCodeNotFound", row.RowNumber, collegeCode));
                 continue;
             }
             if (!CanAccessCollege(college.Id))
             {
-                errors.Add($"第 {row.RowNumber} 行：无权维护学院“{college.Name}”的教师。");
+                errors.Add(SharedResourceText.Get("Personnel.Import.TeacherCollegeOutsideScope", row.RowNumber, college.Name));
                 continue;
             }
             var entity = existing.GetValueOrDefault(number);
             if (entity is not null && !CanAccessCollege(entity.CollegeId))
             {
-                errors.Add($"第 {row.RowNumber} 行：工号“{number}”已属于无权维护的学院。");
+                errors.Add(SharedResourceText.Get("Personnel.Import.EmployeeNumberOutsideScope", row.RowNumber, number));
                 continue;
             }
             if (entity is null)
@@ -307,7 +308,7 @@ public sealed class PersonnelExcelController(
             else updated++;
             if (entity.IsArchived)
             {
-                errors.Add($"第 {row.RowNumber} 行：记录已归档，请先恢复后再导入更新。");
+                errors.Add(SharedResourceText.Get("ExcelImport.Row.RestoreArchivedBeforeUpdate", row.RowNumber));
                 continue;
             }
             entity.Name = name;
@@ -352,25 +353,25 @@ public sealed class PersonnelExcelController(
                 enrollmentYear is null || enrollmentDate is null || status is null) continue;
             if (!classes.TryGetValue(classCode, out var targetClass))
             {
-                errors.Add($"第 {row.RowNumber} 行：行政班编码“{classCode}”不存在。");
+                errors.Add(SharedResourceText.Get("Personnel.Import.ClassCodeNotFound", row.RowNumber, classCode));
                 continue;
             }
             var collegeId = targetClass.Major!.CollegeId;
             if (!CanAccessCollege(collegeId))
             {
-                errors.Add($"第 {row.RowNumber} 行：无权维护行政班“{targetClass.Name}”的学生。");
+                errors.Add(SharedResourceText.Get("Personnel.Import.StudentClassOutsideScope", row.RowNumber, targetClass.Name));
                 continue;
             }
             var entity = existing.GetValueOrDefault(number);
             if (entity is not null &&
                 !CanAccessCollege(entity.AdministrativeClass!.Major!.CollegeId))
             {
-                errors.Add($"第 {row.RowNumber} 行：学号“{number}”已属于无权维护的学院。");
+                errors.Add(SharedResourceText.Get("Personnel.Import.StudentNumberOutsideScope", row.RowNumber, number));
                 continue;
             }
             if (entity is not null && (entity.Status != status.Value || entity.AdministrativeClassId != targetClass.Id))
             {
-                errors.Add($"第 {row.RowNumber} 行：已有学生的学籍状态或行政班不能通过导入直接修改，请通过学籍异动或档案纠错办理。");
+                errors.Add(SharedResourceText.Get("Personnel.Import.StudentRecordChangeRestricted", row.RowNumber));
                 continue;
             }
             if (entity is null)
@@ -389,7 +390,7 @@ public sealed class PersonnelExcelController(
             else updated++;
             if (entity.IsArchived)
             {
-                errors.Add($"第 {row.RowNumber} 行：记录已归档，请先恢复后再导入更新。");
+                errors.Add(SharedResourceText.Get("ExcelImport.Row.RestoreArchivedBeforeUpdate", row.RowNumber));
                 continue;
             }
             entity.Name = name;
@@ -512,7 +513,7 @@ public sealed class PersonnelExcelController(
         foreach (var error in errors.Take(50))
             ModelState.AddModelError("file", error);
         if (errors.Count > 50)
-            ModelState.AddModelError("file", $"另有 {errors.Count - 50} 条错误未显示。");
+            ModelState.AddModelError("file", SharedResourceText.Get("ExcelImport.MoreErrors", errors.Count - 50));
         return ValidationProblem(ModelState);
     }
 
@@ -536,7 +537,7 @@ public sealed class PersonnelExcelController(
     {
         var value = Optional(row, header);
         if (value is not null) return value;
-        errors.Add($"第 {row.RowNumber} 行：“{header}”不能为空。");
+        errors.Add(SharedResourceText.Get("ExcelImport.Row.Required", row.RowNumber, header));
         return null;
     }
 
@@ -548,7 +549,7 @@ public sealed class PersonnelExcelController(
     {
         if (int.TryParse(row[header], out var value) && value >= minimum && value <= maximum)
             return value;
-        errors.Add($"第 {row.RowNumber} 行：“{header}”必须是 {minimum} 至 {maximum} 的整数。");
+        errors.Add(SharedResourceText.Get("ExcelImport.Row.IntegerRange", row.RowNumber, header, minimum, maximum));
         return null;
     }
 
@@ -558,7 +559,7 @@ public sealed class PersonnelExcelController(
         var value = row[header];
         if (string.IsNullOrWhiteSpace(value) && !required) return null;
         if (DateOnly.TryParse(value, out var date)) return date;
-        errors.Add($"第 {row.RowNumber} 行：“{header}”必须是有效日期（如 2026-09-01）。");
+        errors.Add(SharedResourceText.Get("ExcelImport.Row.ValidDateRequired", row.RowNumber, header));
         return null;
     }
 
@@ -571,7 +572,7 @@ public sealed class PersonnelExcelController(
             return Gender.Male;
         if (value == "女" || value.Equals("Female", StringComparison.OrdinalIgnoreCase))
             return Gender.Female;
-        errors.Add($"第 {row.RowNumber} 行：“性别”请填写男、女或未设置。");
+        errors.Add(SharedResourceText.Get("Personnel.Import.InvalidGender", row.RowNumber));
         return null;
     }
 
@@ -586,7 +587,7 @@ public sealed class PersonnelExcelController(
             return TeacherStatus.Retired;
         if (value == "离职" || value.Equals("Departed", StringComparison.OrdinalIgnoreCase))
             return TeacherStatus.Departed;
-        errors.Add($"第 {row.RowNumber} 行：“任职状态”请填写在职、离岗、退休或离职。");
+        errors.Add(SharedResourceText.Get("Personnel.Import.InvalidEmploymentStatus", row.RowNumber));
         return null;
     }
 
@@ -603,7 +604,7 @@ public sealed class PersonnelExcelController(
             return StudentStatus.Graduated;
         if (value == "退学" || value.Equals("Withdrawn", StringComparison.OrdinalIgnoreCase))
             return StudentStatus.Withdrawn;
-        errors.Add($"第 {row.RowNumber} 行：“学籍状态”请填写在籍、休学、保留学籍、毕业或退学。");
+        errors.Add(SharedResourceText.Get("Personnel.Import.InvalidStudentStatus", row.RowNumber));
         return null;
     }
 
@@ -612,7 +613,7 @@ public sealed class PersonnelExcelController(
         var value = row["教师类别"];
         if (value == "校内" || value == "否" || value == "0") return false;
         if (value == "外聘" || value == "是" || value == "1") return true;
-        errors.Add($"第 {row.RowNumber} 行：“教师类别”请填写校内或外聘。");
+        errors.Add(SharedResourceText.Get("Personnel.Import.InvalidTeacherType", row.RowNumber));
         return null;
     }
 

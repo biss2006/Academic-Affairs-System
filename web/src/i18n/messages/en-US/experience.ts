@@ -1,0 +1,58 @@
+export default {
+  nativeHome: {
+    courseUntitled: "Untitled course",
+    locationPending: "Location pending",
+    periodRange: "Periods {start}–{end}",
+    examUntitled: "Untitled exam",
+    seatNumber: "Seat {seat}",
+    examRoomPending: "Exam room pending",
+    timePending: "Time pending",
+    pendingCheckInCourse: "Course awaiting check-in",
+    checkedIn: "Checked in",
+    checkInDeadline: "Until {time}",
+    checkInOpen: "Check-in open",
+    notification: "Academic notification",
+    unread: "Unread",
+    student: "Student",
+  },
+  passkeys: {
+    unsupported: "This browser or connection does not support passkeys.",
+    missingCredential: "The browser did not return a passkey credential.",
+  },
+  nativePlaces: {
+    loadFailed: "Could not load birthplace data (HTTP {status}).",
+  },
+  termDisplay: {
+    current: "{name} · Current",
+    archived: "{name} · Archived",
+    historical: "{name} · Past",
+  },
+  greeting: {
+    daily: {
+      clearPlans: "Wishing you a clear and productive day.",
+      organizedStart: "Start the day with a well-organized plan.",
+      visibleProgress: "Make every learning step visible.",
+    },
+    weekend: "Take time to recharge this weekend and check your schedule when ready.",
+    named: "{greeting}, {name}",
+    welcome: "{greeting}. Welcome to {brand}",
+    dateLabel: "{weekday}, {date}",
+    festivals: {
+      springFestival: "Happy Lunar New Year",
+      lanternFestival: "Happy Lantern Festival",
+      dragonBoatFestival: "Warm wishes for the Dragon Boat Festival",
+      midAutumnFestival: "Happy Mid-Autumn Festival",
+      newYear: "Happy New Year",
+      labourDay: "Happy Labour Day",
+      teachersDay: "Happy Teachers’ Day",
+      nationalDay: "Happy National Day",
+    },
+    times: {
+      night: "Good night",
+      morning: "Good morning",
+      noon: "Good afternoon",
+      afternoon: "Good afternoon",
+      evening: "Good evening",
+    },
+  },
+}

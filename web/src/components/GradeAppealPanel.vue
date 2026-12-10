@@ -20,7 +20,7 @@ const reviewDialog = ref(false)
 const selected = ref<any>(null)
 const createForm = reactive({ gradeRecordId: '', reason: '' })
 const reviewForm = reactive({ accepted: false, response: '', requestedScore: undefined as number | undefined, requestedResult: '' })
-const { t, locale } = useI18n()
+const { t } = useI18n()
 
 const statusValues = ['Submitted', 'Withdrawn', 'Rejected', 'ModificationPending', 'Resolved', 'ModificationRejected']
 const statusLabel = (value: string) => t(`gradeAppeal.statuses.${value}`)
@@ -111,8 +111,8 @@ onMounted(load)
 <template>
   <section class="appeal-panel" v-loading="loading">
     <el-alert v-if="!student && targetId" :closable="false" type="info" show-icon>
-      {{ locale.startsWith('zh') ? '正在查看审批中心指定的成绩异议。' : 'Showing the grade appeal selected in the approval center.' }}
-      <el-button link type="primary" @click="router.replace({ query: {} }).then(() => { page = 1; load() })">{{ locale.startsWith('zh') ? '查看全部' : 'Show all' }}</el-button>
+      {{ t('gradeAppealPanel.selected') }}
+      <el-button link type="primary" @click="router.replace({ query: {} }).then(() => { page = 1; load() })">{{ t('approvalCenter.selection.showAll') }}</el-button>
     </el-alert>
     <header>
       <div><b>{{ t(student ? 'gradeAppeal.myTitle' : 'gradeAppeal.reviewTitle') }}</b><small>{{ t(student ? 'gradeAppeal.myDescription' : 'gradeAppeal.reviewDescription') }}</small></div>
@@ -124,7 +124,7 @@ onMounted(load)
       <el-table-column prop="reason" :label="t('gradeAppeal.reason')" min-width="260" show-overflow-tooltip />
       <el-table-column :label="t('gradeAppeal.status')" width="150"><template #default="{row}"><el-tag effect="plain">{{statusLabel(row.status)}}</el-tag></template></el-table-column>
       <el-table-column prop="teacherResponse" :label="t('gradeAppeal.response')" min-width="220" show-overflow-tooltip />
-      <el-table-column :label="t('gradeAppeal.actions')" min-width="180"><template #default="{row}"><el-button link @click="downloadForm(row)">{{ locale.startsWith('zh') ? '下载申请表' : 'Download form' }}</el-button><el-button v-if="student && row.status==='Submitted'" link type="danger" @click="withdraw(row)">{{ t('gradeAppeal.withdraw') }}</el-button><el-button v-if="!student && row.status==='Submitted'" link type="primary" @click="openReview(row)">{{ t('gradeAppeal.review') }}</el-button></template></el-table-column>
+      <el-table-column :label="t('gradeAppeal.actions')" min-width="180"><template #default="{row}"><el-button link @click="downloadForm(row)">{{ t('gradeAppealPanel.downloadForm') }}</el-button><el-button v-if="student && row.status==='Submitted'" link type="danger" @click="withdraw(row)">{{ t('gradeAppeal.withdraw') }}</el-button><el-button v-if="!student && row.status==='Submitted'" link type="primary" @click="openReview(row)">{{ t('gradeAppeal.review') }}</el-button></template></el-table-column>
     </el-table>
     <el-pagination v-if="!student && total>20" v-model:current-page="page" :page-size="20" :total="total" layout="total, prev, pager, next" @change="load" />
   </section>

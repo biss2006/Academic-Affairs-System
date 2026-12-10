@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -24,8 +25,8 @@ public sealed class ApprovalAttachmentStorageController(AppDbContext db, IConfig
     [HttpPut]
     public async Task<IActionResult> Put(StorageProviderRequest request, CancellationToken ct)
     {
-        if (request.Provider is not ("Local" or "S3")) return BadRequest(new { message = "无效的存储方式。" });
-        if (request.Provider == "S3" && !IsS3Configured()) return BadRequest(new { message = "请先在服务器配置 S3 地址、区域、存储桶和访问凭据。" });
+        if (request.Provider is not ("Local" or "S3")) return BadRequest(new { message = SharedResourceText.Get("ApprovalAttachmentStorage.Messages.InvalidStorageProvider") });
+        if (request.Provider == "S3" && !IsS3Configured()) return BadRequest(new { message = SharedResourceText.Get("ApprovalAttachmentStorage.Messages.ConfigureS3First") });
         var setting = await db.ApprovalAttachmentStorageSettings.SingleOrDefaultAsync(x => x.Id == SettingId, ct);
         if (setting is null)
         {

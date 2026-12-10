@@ -105,7 +105,7 @@ public sealed class MakeupExamsController(
         if (!await db.AcademicTerms.AnyAsync(
                 x => x.Id == request.AcademicTermId && x.IsEnabled,
                 cancellationToken))
-            return ValidationProblem("所选学期不存在或已停用。");
+            return ValidationProblem(SharedResourceText.Get("MakeupExams.TermUnavailable"));
         var plan = new MakeupExamPlan
         {
             AcademicTermId = request.AcademicTermId,
@@ -179,9 +179,9 @@ public sealed class MakeupExamsController(
     public async Task<ActionResult> Publish(Guid id, CancellationToken cancellationToken)
     {
         if (await FindActiveArrangementJobAsync(id, cancellationToken) is not null)
-            return ConflictProblem("补考计划正在后台编排，完成后才能发布。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.WaitForArrangementBeforePublish"));
         if (await FindActivePublishJobAsync(id, cancellationToken) is not null)
-            return ConflictProblem("补考计划正在后台发布，请等待任务完成。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.PublishAlreadyRunning"));
 
         var plan = await db.MakeupExamPlans.AsNoTracking()
             .Where(x => x.Id == id)
@@ -193,9 +193,9 @@ public sealed class MakeupExamsController(
             .FirstOrDefaultAsync(cancellationToken);
         if (plan is null) return NotFound();
         if (plan.Status != MakeupExamPlanStatus.Draft)
-            return ConflictProblem("只有草稿补考计划可以发布。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.DraftOnlyForPublish"));
         if (!plan.HasSessions)
-            return ConflictProblem("至少安排一个考试场次后才能发布。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.SessionRequiredForPublish"));
 
         var userId = currentUserDataScope.Current.UserId;
         var job = new ExamPublishJob
@@ -261,11 +261,11 @@ public sealed class MakeupExamsController(
     public async Task<ActionResult> Archive(Guid id, CancellationToken cancellationToken)
     {
         if (await FindActiveArrangementJobAsync(id, cancellationToken) is not null)
-            return ConflictProblem("补考计划正在后台编排，暂时不能归档。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.ArrangementRunningCannotArchive"));
         var plan = await db.MakeupExamPlans.FindAsync([id], cancellationToken);
         if (plan is null) return NotFound();
         if (plan.Status != MakeupExamPlanStatus.Published)
-            return ConflictProblem("只有已发布的补考计划可以归档。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.PublishedOnlyForArchive"));
         plan.Status = MakeupExamPlanStatus.Archived;
         return await SaveAsync(id, false, cancellationToken);
     }
@@ -282,11 +282,11 @@ public sealed class MakeupExamsController(
         CancellationToken cancellationToken)
     {
         if (await FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
-            return ConflictProblem("补考计划正在后台编排，暂时不能调整场次。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.ArrangementRunningCannotEditSessions"));
         var plan = await db.MakeupExamPlans.FindAsync([planId], cancellationToken);
         if (plan is null) return NotFound();
         if (plan.Status != MakeupExamPlanStatus.Draft)
-            return ConflictProblem("已发布的补考计划不能调整场次。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.PublishedCannotEditSessions"));
 
         var timeResult = ResolveExamTime(plan.AcademicTermId,
             request.ExamDate, request.StartPeriod, request.PeriodCount);
@@ -327,17 +327,17 @@ public sealed class MakeupExamsController(
         CancellationToken cancellationToken)
     {
         if (await FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
-            return ConflictProblem("补考计划正在后台编排，暂时不能调整场次。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.ArrangementRunningCannotEditSessions"));
         var plan = await db.MakeupExamPlans.FindAsync([planId], cancellationToken);
         if (plan is null) return NotFound();
         if (plan.Status != MakeupExamPlanStatus.Draft)
-            return ConflictProblem("已发布的补考计划不能调整场次。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.PublishedCannotEditSessions"));
 
         var taskIds = request.TeachingTaskIds.Distinct().ToArray();
         if (taskIds.Length == 0)
-            return ValidationProblem("请至少选择一个教学班。");
+            return ValidationProblem(SharedResourceText.Get("MakeupExams.Sessions.TeachingClassRequired"));
         if (taskIds.Length > 100)
-            return ValidationProblem("一次最多选择100个教学班。");
+            return ValidationProblem(SharedResourceText.Get("MakeupExams.Sessions.TeachingClassLimit"));
 
         var timeResult = ResolveExamTime(plan.AcademicTermId,
             request.ExamDate, request.StartPeriod, request.PeriodCount);
@@ -351,7 +351,7 @@ public sealed class MakeupExamsController(
             .Select(x => x.Id)
             .ToListAsync(cancellationToken);
         if (validTaskIds.Count != taskIds.Length)
-            return ValidationProblem("所选教学班包含不存在、跨学期或未发布的教学班。");
+            return ValidationProblem(SharedResourceText.Get("MakeupExams.Sessions.InvalidTeachingClasses"));
 
         var duplicateTaskIds = await db.MakeupExamSessions.AsNoTracking()
             .Where(x => x.MakeupExamPlanId == planId)
@@ -390,7 +390,7 @@ public sealed class MakeupExamsController(
         }
         catch (DbUpdateException)
         {
-            return ConflictProblem("批量创建补考场次失败，关联数据可能已发生变化。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Sessions.BatchCreateFailed"));
         }
     }
 
@@ -403,14 +403,14 @@ public sealed class MakeupExamsController(
         CancellationToken cancellationToken)
     {
         if (await FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
-            return ConflictProblem("补考计划正在后台编排，暂时不能调整场次。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.ArrangementRunningCannotEditSessions"));
         var session = await db.MakeupExamSessions
             .Include(x => x.MakeupExamPlan)
             .Include(x => x.Invigilators)
             .FirstOrDefaultAsync(x => x.Id == id && x.MakeupExamPlanId == planId, cancellationToken);
         if (session is null) return NotFound();
         if (session.MakeupExamPlan!.Status != MakeupExamPlanStatus.Draft)
-            return ConflictProblem("已发布的补考计划不能调整场次。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.PublishedCannotEditSessions"));
 
         var timeResult = ResolveExamTime(session.MakeupExamPlan.AcademicTermId,
             request.ExamDate, request.StartPeriod, request.PeriodCount);
@@ -449,12 +449,12 @@ public sealed class MakeupExamsController(
         CancellationToken cancellationToken)
     {
         if (await FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
-            return ConflictProblem("补考计划正在后台编排，暂时不能调整场次。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.ArrangementRunningCannotEditSessions"));
         var session = await db.MakeupExamSessions.Include(x => x.MakeupExamPlan)
             .FirstOrDefaultAsync(x => x.Id == id && x.MakeupExamPlanId == planId, cancellationToken);
         if (session is null) return NotFound();
         if (session.MakeupExamPlan!.Status != MakeupExamPlanStatus.Draft)
-            return ConflictProblem("已发布的补考计划不能调整场次。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.PublishedCannotEditSessions"));
         db.MakeupExamSessions.Remove(session);
         return await SaveAsync(id, false, cancellationToken);
     }
@@ -472,11 +472,11 @@ public sealed class MakeupExamsController(
     {
         request ??= new ExamAutoArrangeRequest();
         if (!request.AssignClassrooms && !request.AssignInvigilators)
-            return ValidationProblem("请至少选择分配考场或分配监考教师。");
+            return ValidationProblem(SharedResourceText.Get("MakeupExams.Assignments.RoomOrInvigilatorRequired"));
 
         var sessionIds = (request.SessionIds ?? []).Distinct().ToArray();
         if (sessionIds.Length > 100)
-            return ValidationProblem("一次最多处理100个补考场次。");
+            return ValidationProblem(SharedResourceText.Get("MakeupExams.Assignments.BatchLimit"));
 
         var plan = await db.MakeupExamPlans.AsNoTracking()
             .Where(x => x.Id == planId)
@@ -489,7 +489,7 @@ public sealed class MakeupExamsController(
         if (plan is null)
             return NotFound();
         if (plan.Status != MakeupExamPlanStatus.Draft)
-            return ConflictProblem("只有草稿状态的补考计划可以自动编排。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.DraftOnlyForAutomaticArrangement"));
         if (sessionIds.Length > 0)
         {
             var selectedSessionCount = await db.MakeupExamSessions.AsNoTracking()
@@ -497,7 +497,7 @@ public sealed class MakeupExamsController(
                 .WhereIn(sessionIds, x => x.Id)
                 .CountAsync(cancellationToken);
             if (selectedSessionCount != sessionIds.Length)
-                return ConflictProblem("所选场次不存在或不属于当前补考计划。");
+                return ConflictProblem(SharedResourceText.Get("MakeupExams.Session.NotInPlan"));
         }
 
         var autoCreateActive = await db.MakeupExamAutoJobs.AsNoTracking()
@@ -507,7 +507,7 @@ public sealed class MakeupExamsController(
                       x.Status == MakeupExamAutoJobStatus.Running),
                 cancellationToken);
         if (autoCreateActive)
-            return ConflictProblem("该计划正在自动生成补考场次，请完成后再编排。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.GenerationRunningCannotArrange"));
 
         var existing = await FindActiveArrangementJobAsync(
             planId,
@@ -598,9 +598,9 @@ public sealed class MakeupExamsController(
             .FirstOrDefaultAsync(x => x.Id == planId, cancellationToken);
         if (plan is null) return NotFound();
         if (plan.Status != MakeupExamPlanStatus.Draft)
-            return ConflictProblem("只有草稿状态的补考计划可以自动生成。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.DraftOnlyForAutomaticGeneration"));
         if (await FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
-            return ConflictProblem("该计划正在自动编排，请完成后再自动生成场次。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.ArrangementRunningCannotGenerate"));
 
         // Check for existing active job
         var existing = await db.MakeupExamAutoJobs.AsNoTracking()
@@ -614,7 +614,7 @@ public sealed class MakeupExamsController(
             {
                 jobId = existing.Id,
                 status = existing.Status.ToString(),
-                message = "该计划已有正在执行的任务。"
+                message = SharedResourceText.Get("MakeupExams.Messages.PlanTaskRunning")
             });
 
         var job = new MakeupExamAutoJob
@@ -688,7 +688,7 @@ public sealed class MakeupExamsController(
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (session is null) return NotFound();
         if (session.MakeupExamPlan!.Status != MakeupExamPlanStatus.Draft)
-            return ConflictProblem("已发布的补考计划不能调整登记。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Enrollment.PublishedCannotEdit"));
 
         var eligible = await eligibilityService.GetEligibleStudentsAsync(
             session.TeachingTaskId, cancellationToken);
@@ -701,7 +701,7 @@ public sealed class MakeupExamsController(
             .ToList();
 
         if (validIds.Count == 0)
-            return ConflictProblem("所选学生均已登记或无效。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Enrollment.NoValidStudents"));
 
         var invalidIds = validIds.Where(sid => !eligibleIds.Contains(sid)).ToList();
         if (invalidIds.Count > 0)
@@ -758,7 +758,7 @@ public sealed class MakeupExamsController(
                                       x.StudentId == studentId, cancellationToken);
         if (enrollment is null) return NotFound();
         if (enrollment.MakeupExamSession!.MakeupExamPlan!.Status != MakeupExamPlanStatus.Draft)
-            return ConflictProblem("已发布的补考计划不能调整登记。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Enrollment.PublishedCannotEdit"));
         db.MakeupExamEnrollments.Remove(enrollment);
         return await SaveAsync(id, false, cancellationToken);
     }
@@ -783,7 +783,7 @@ public sealed class MakeupExamsController(
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (session is null) return NotFound();
         if (session.MakeupExamPlan!.Status != MakeupExamPlanStatus.Published)
-            return ConflictProblem("只有已发布的补考计划可以录入成绩。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Grades.PublishedPlanRequired"));
 
         // Teachers can only record scores for courses they teach
         if (!IsManager())
@@ -816,7 +816,7 @@ public sealed class MakeupExamsController(
             .Where(studentId => !fallbackGradeRecordIds.ContainsKey(studentId))
             .ToArray();
         if (missingReplacementTargets.Length > 0)
-            return ConflictProblem("存在无法关联原课程成绩的补考考生，不能录入补考成绩。请先建立该教学班成绩单后重试。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Grades.SourceGradeSheetRequired"));
 
         foreach (var entry in scores)
         {
@@ -1065,7 +1065,7 @@ public sealed class MakeupExamsController(
             var studentId = await db.Students.Where(x => x.UserId == scope.UserId)
                 .Select(x => (Guid?)x.Id).FirstOrDefaultAsync(cancellationToken);
             if (!studentId.HasValue)
-                return ConflictProblem("当前账号未关联学生档案。");
+                return ConflictProblem(SharedResourceText.Get("MakeupExams.StudentProfile.NotLinked"));
             var schedule = await db.MakeupExamEnrollments.AsNoTracking()
                 .Where(x => x.StudentId == studentId &&
                     x.MakeupExamSession!.MakeupExamPlan!.Status == MakeupExamPlanStatus.Published)
@@ -1225,7 +1225,7 @@ public sealed class MakeupExamsController(
 
         if (slots.Count == 0)
             return (default, default,
-                ValidationProblem("当前学期未配置上课时间表，请先在排课设置中配置节次时间。"));
+                ValidationProblem(SharedResourceText.Get("MakeupExams.Term.PeriodsNotConfigured")));
 
         var slotDict = slots.ToDictionary(x => x.PeriodNumber);
         var startSlot = slotDict.GetValueOrDefault(startPeriod);
@@ -1256,18 +1256,18 @@ public sealed class MakeupExamsController(
         DateTime endsAt,
         CancellationToken cancellationToken)
     {
-        if (startsAt >= endsAt) return ValidationProblem("考试开始时间必须早于结束时间。");
+        if (startsAt >= endsAt) return ValidationProblem(SharedResourceText.Get("MakeupExams.Session.InvalidTimeRange"));
         var task = await db.TeachingTasks.AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == teachingTaskId, cancellationToken);
         if (task is null || task.AcademicTermId != plan.AcademicTermId)
-            return ValidationProblem("教学班与补考计划必须属于同一学期。");
+            return ValidationProblem(SharedResourceText.Get("MakeupExams.Session.TermMismatch"));
 
         if (classroomId.HasValue)
         {
             var room = await db.Classrooms.AsNoTracking()
                 .FirstOrDefaultAsync(
                     x => x.Id == classroomId.Value && x.IsEnabled, cancellationToken);
-            if (room is null) return ValidationProblem("所选考场不存在或已停用。");
+            if (room is null) return ValidationProblem(SharedResourceText.Get("MakeupExams.Room.Unavailable"));
         }
 
         var teacherIds = (invigilatorIds ?? []).Distinct().ToArray();
@@ -1277,7 +1277,7 @@ public sealed class MakeupExamsController(
                     .Where(x => x.Status == TeacherStatus.Active)
                     .WhereIn(teacherIds, x => x.Id)
                     .CountAsync(cancellationToken) != teacherIds.Length)
-                return ValidationProblem("存在无效监考教师。");
+                return ValidationProblem(SharedResourceText.Get("MakeupExams.Invigilator.Invalid"));
         }
 
         var overlaps = db.MakeupExamSessions.Where(x => x.MakeupExamPlanId == plan.Id &&
@@ -1287,7 +1287,7 @@ public sealed class MakeupExamsController(
         {
             if (await overlaps.AnyAsync(
                     x => x.ClassroomId == classroomId.Value, cancellationToken))
-                return ConflictProblem("该时段考场已被占用。");
+                return ConflictProblem(SharedResourceText.Get("MakeupExams.Room.TimeSlotOccupied"));
         }
 
         if (teacherIds.Length > 0)
@@ -1296,7 +1296,7 @@ public sealed class MakeupExamsController(
                     .Where(i => overlaps.Any(x => x.Id == i.MakeupExamSessionId))
                     .WhereIn(teacherIds, i => i.TeacherId)
                     .AnyAsync(cancellationToken))
-                return ConflictProblem("监考教师在该时段已有补考任务。");
+                return ConflictProblem(SharedResourceText.Get("MakeupExams.Invigilator.TimeSlotOccupied"));
         }
 
         return null;
@@ -1397,7 +1397,7 @@ public sealed class MakeupExamsController(
         }
         catch (DbUpdateException)
         {
-            return ConflictProblem("补考场次重复，或关联数据已发生变化。");
+            return ConflictProblem(SharedResourceText.Get("MakeupExams.Session.DuplicateOrChanged"));
         }
     }
 

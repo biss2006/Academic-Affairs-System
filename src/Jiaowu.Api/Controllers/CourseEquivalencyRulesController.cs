@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -33,20 +34,20 @@ public sealed class CourseEquivalencyRulesController(
     public async Task<ActionResult> Create(CourseEquivalencyRuleRequest request, CancellationToken token)
     {
         if (request.OriginalCourseId == request.SubstituteCourseId)
-            return ValidationProblem("被替代课程和替代课程不能相同。");
+            return ValidationProblem(SharedResourceText.Get("Approvals.Substitution.CoursesMustDiffer"));
         var collegeId = scope.Current.RestrictedCollegeId;
         if (!await ScopedCourses(collegeId).AnyAsync(x => x.Id == request.OriginalCourseId, token) ||
             !await db.Courses.AnyAsync(x => x.Id == request.SubstituteCourseId, token))
             return Forbid();
         if (request.MajorId.HasValue && !await db.Majors.AnyAsync(x => x.Id == request.MajorId && (!collegeId.HasValue || x.CollegeId == collegeId), token))
-            return ValidationProblem("适用专业不在当前维护范围内。");
+            return ValidationProblem(SharedResourceText.Get("CourseEquivalencyRules.Messages.MajorOutsideScope"));
         if (await HasSameScopeRuleAsync(request, null, token))
             return ConflictProblem();
         var rule = new CourseEquivalencyRule { OriginalCourseId = request.OriginalCourseId, SubstituteCourseId = request.SubstituteCourseId,
             MajorId = request.MajorId, EffectiveGrade = request.EffectiveGrade, IsEnabled = request.IsEnabled, Notes = request.Notes?.Trim() };
         db.CourseEquivalencyRules.Add(rule);
         try { await db.SaveChangesAsync(token); }
-        catch (DbUpdateException) { return Conflict(new ProblemDetails { Title = "相同适用范围的等价课程规则已存在。", Status = StatusCodes.Status409Conflict }); }
+        catch (DbUpdateException) { return Conflict(new ProblemDetails { Title = SharedResourceText.Get("CourseEquivalencyRules.Messages.ScopeRuleExists"), Status = StatusCodes.Status409Conflict }); }
         return Created($"api/course-equivalency-rules/{rule.Id}", new { rule.Id });
     }
 
@@ -56,10 +57,10 @@ public sealed class CourseEquivalencyRulesController(
         var rule = await Scoped(scope.Current.RestrictedCollegeId).FirstOrDefaultAsync(x => x.Id == id, token);
         if (rule is null) return NotFound();
         if (request.OriginalCourseId != rule.OriginalCourseId || request.SubstituteCourseId != rule.SubstituteCourseId)
-            return ValidationProblem("为保证申请留痕，已建立的规则不能改写课程关系；请停用后新建规则。");
+            return ValidationProblem(SharedResourceText.Get("CourseEquivalencyRules.Messages.CourseRelationshipImmutable"));
         var collegeId = scope.Current.RestrictedCollegeId;
         if (request.MajorId.HasValue && !await db.Majors.AnyAsync(x => x.Id == request.MajorId && (!collegeId.HasValue || x.CollegeId == collegeId), token))
-            return ValidationProblem("适用专业不在当前维护范围内。");
+            return ValidationProblem(SharedResourceText.Get("CourseEquivalencyRules.Messages.MajorOutsideScope"));
         if (await HasSameScopeRuleAsync(request, id, token))
             return ConflictProblem();
         rule.MajorId = request.MajorId; rule.EffectiveGrade = request.EffectiveGrade; rule.IsEnabled = request.IsEnabled; rule.Notes = request.Notes?.Trim();
@@ -77,7 +78,7 @@ public sealed class CourseEquivalencyRulesController(
                 x => x.CourseEquivalencyRuleId == id, token))
             return Conflict(new ProblemDetails
             {
-                Title = "该规则已有课程替代申请引用，不能删除；请改为停用以保留审批和毕业审核留痕。",
+                Title = SharedResourceText.Get("CourseEquivalencyRules.Messages.ReferencedRuleCannotDelete"),
                 Status = StatusCodes.Status409Conflict
             });
         db.CourseEquivalencyRules.Remove(rule);
@@ -98,7 +99,7 @@ public sealed class CourseEquivalencyRulesController(
     private static ConflictObjectResult ConflictProblem() =>
         new(new ProblemDetails
         {
-            Title = "相同适用范围的等价课程规则已存在。",
+            Title = SharedResourceText.Get("CourseEquivalencyRules.Messages.ScopeRuleExists"),
             Status = StatusCodes.Status409Conflict
         });
 

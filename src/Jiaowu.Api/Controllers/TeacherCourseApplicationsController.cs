@@ -53,10 +53,10 @@ public sealed class TeacherCourseApplicationsController(
         CancellationToken cancellationToken = default)
     {
         if (page < 1 || pageSize is < 1 or > 100)
-            return ValidationProblem("页码必须大于 0，且每页条数应在 1 至 100 之间。");
+            return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Page.Range"));
 
         var teacher = await CurrentTeacherAsync(cancellationToken);
-        if (teacher is null) return ConflictProblem("当前账号尚未关联在职教师档案。");
+        if (teacher is null) return ConflictProblem(SharedResourceText.Get("TeacherCourseApplications.Messages.ActiveTeacherNotLinked"));
         var source = db.TeacherCourseApplications.AsNoTracking()
             .Where(x => x.TeacherId == teacher.Id);
         if (academicTermId.HasValue)
@@ -95,15 +95,15 @@ public sealed class TeacherCourseApplicationsController(
         CancellationToken cancellationToken)
     {
         var teacher = await CurrentTeacherAsync(cancellationToken);
-        if (teacher is null) return ConflictProblem("当前账号尚未关联在职教师档案。");
+        if (teacher is null) return ConflictProblem(SharedResourceText.Get("TeacherCourseApplications.Messages.ActiveTeacherNotLinked"));
         if (!await db.AcademicTerms.AnyAsync(
                 x => x.Id == request.AcademicTermId && x.IsEnabled && !x.IsArchived,
                 cancellationToken))
-            return ValidationProblem("所选学期不存在或已停用。");
+            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.TheSelectedTermDoesNotExistOrIsDisabled"));
         if (!await db.Courses.AnyAsync(
                 x => x.Id == request.CourseId && x.IsEnabled && !x.IsArchived,
                 cancellationToken))
-            return ValidationProblem("所选课程不存在或已停用。");
+            return ValidationProblem(SharedResourceText.Get("TeacherCourseApplications.Messages.CourseUnavailable"));
 
         var application = await db.TeacherCourseApplications
             .FirstOrDefaultAsync(x =>
@@ -114,7 +114,7 @@ public sealed class TeacherCourseApplicationsController(
         if (application is not null &&
             application.Status is TeacherCourseApplicationStatus.Pending or
                 TeacherCourseApplicationStatus.Approved)
-            return ConflictProblem("该学期的课程申报已提交或已审核通过。");
+            return ConflictProblem(SharedResourceText.Get("TeacherCourseApplications.Messages.ApplicationAlreadySubmittedOrApproved"));
         if (application is null)
         {
             application = new TeacherCourseApplication
@@ -140,13 +140,13 @@ public sealed class TeacherCourseApplicationsController(
     public async Task<ActionResult> Withdraw(Guid id, CancellationToken cancellationToken)
     {
         var teacher = await CurrentTeacherAsync(cancellationToken);
-        if (teacher is null) return ConflictProblem("当前账号尚未关联在职教师档案。");
+        if (teacher is null) return ConflictProblem(SharedResourceText.Get("TeacherCourseApplications.Messages.ActiveTeacherNotLinked"));
         var application = await db.TeacherCourseApplications.FirstOrDefaultAsync(
             x => x.Id == id && x.TeacherId == teacher.Id,
             cancellationToken);
         if (application is null) return NotFound();
         if (application.Status != TeacherCourseApplicationStatus.Pending)
-            return ConflictProblem("只有待审核申报可以撤回。");
+            return ConflictProblem(SharedResourceText.Get("TeacherCourseApplications.Messages.OnlyPendingCanWithdraw"));
         application.Status = TeacherCourseApplicationStatus.Withdrawn;
         await db.SaveChangesAsync(cancellationToken);
         return NoContent();
@@ -162,7 +162,7 @@ public sealed class TeacherCourseApplicationsController(
         CancellationToken cancellationToken = default)
     {
         if (page < 1 || pageSize is < 1 or > 100)
-            return ValidationProblem("页码必须大于 0，且每页条数应在 1 至 100 之间。");
+            return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Page.Range"));
 
         var source = ScopedApplications().AsNoTracking();
         if (academicTermId.HasValue)
@@ -250,11 +250,11 @@ public sealed class TeacherCourseApplicationsController(
         if (!await db.AcademicTerms.AnyAsync(
                 x => x.Id == request.AcademicTermId && x.IsEnabled && !x.IsArchived,
                 cancellationToken))
-            return ValidationProblem("所选学期不存在或已停用。");
+            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.TheSelectedTermDoesNotExistOrIsDisabled"));
         if (!await db.Courses.AnyAsync(
                 x => x.Id == request.CourseId && x.IsEnabled && !x.IsArchived,
                 cancellationToken))
-            return ValidationProblem("所选课程不存在或已停用。");
+            return ValidationProblem(SharedResourceText.Get("TeacherCourseApplications.Messages.CourseUnavailable"));
 
         var teachers = db.Teachers.Where(x =>
             x.Id == request.TeacherId &&
@@ -263,7 +263,7 @@ public sealed class TeacherCourseApplicationsController(
         if (collegeId.HasValue)
             teachers = teachers.Where(x => x.CollegeId == collegeId.Value);
         if (!await teachers.AnyAsync(cancellationToken))
-            return ValidationProblem("所选教师不存在、不在职或不属于当前学院。");
+            return ValidationProblem(SharedResourceText.Get("TeacherCourseApplications.Messages.TeacherUnavailable"));
 
         var application = await db.TeacherCourseApplications
             .FirstOrDefaultAsync(x =>
@@ -272,7 +272,7 @@ public sealed class TeacherCourseApplicationsController(
                 x.CourseId == request.CourseId,
                 cancellationToken);
         if (application?.Status == TeacherCourseApplicationStatus.Approved)
-            return ConflictProblem("该教师在所选学期已具备此课程的授课资格。");
+            return ConflictProblem(SharedResourceText.Get("TeacherCourseApplications.Messages.TeacherAlreadyQualified"));
 
         if (application is null)
         {
@@ -310,12 +310,12 @@ public sealed class TeacherCourseApplicationsController(
         if (request.Status is not (
             TeacherCourseApplicationStatus.Approved or
             TeacherCourseApplicationStatus.Rejected))
-            return ValidationProblem("审核结论只能为通过或驳回。");
+            return ValidationProblem(SharedResourceText.Get("TeacherCourseApplications.Messages.InvalidReviewDecision"));
         var application = await ScopedApplications()
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (application is null) return NotFound();
         if (application.Status != TeacherCourseApplicationStatus.Pending)
-            return ConflictProblem("只有待审核申报可以审核。");
+            return ConflictProblem(SharedResourceText.Get("TeacherCourseApplications.Messages.OnlyPendingCanReview"));
         application.Status = request.Status;
         application.ReviewComment = Normalize(request.ReviewComment);
         application.ReviewedAt = DateTime.UtcNow;

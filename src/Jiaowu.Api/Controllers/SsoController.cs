@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -564,8 +565,8 @@ public sealed class SsoController(
     private UnauthorizedObjectResult InvalidLocalCredentials() =>
         Unauthorized(new ProblemDetails
         {
-            Title = "账户绑定失败",
-            Detail = "平台账号或密码不正确，或账号已停用。",
+            Title = SharedResourceText.Get("Sso.Messages.BindingFailed"),
+            Detail = SharedResourceText.Get("Sso.Messages.InvalidCredentialsOrDisabled"),
             Status = StatusCodes.Status401Unauthorized
         });
 
@@ -575,7 +576,7 @@ public sealed class SsoController(
     private ObjectResult SsoProblem(string detail, int status) =>
         StatusCode(status, new ProblemDetails
         {
-            Title = "统一身份认证失败",
+            Title = SharedResourceText.Get("Sso.Messages.SsoFailed"),
             Detail = detail,
             Status = status
         });

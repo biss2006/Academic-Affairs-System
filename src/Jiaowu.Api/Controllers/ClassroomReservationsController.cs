@@ -236,9 +236,9 @@ public sealed class ClassroomReservationsController(
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.Purpose))
-            return ValidationProblem("请填写借用用途。");
+            return ValidationProblem(SharedResourceText.Get("ClassroomReservations.Application.PurposeRequired"));
         if (string.IsNullOrWhiteSpace(request.ContactPhone))
-            return ValidationProblem("请填写联系电话。");
+            return ValidationProblem(SharedResourceText.Get("ClassroomReservations.Application.PhoneRequired"));
         var applicant = await ResolveApplicantAsync(cancellationToken);
         if (applicant.Context is null)
             return ConflictProblem(
@@ -280,7 +280,7 @@ public sealed class ClassroomReservationsController(
             null,
             cancellationToken);
         if (occupiedIds.Contains(classroom.Id))
-            return ConflictProblem("所选教室在该时段已有课程、考试或已批准预约。");
+            return ConflictProblem(SharedResourceText.Get("ClassroomReservations.Room.UnavailableAtTime"));
 
         var duplicate = await db.ClassroomReservations.AsNoTracking()
             .AnyAsync(reservation =>
@@ -294,7 +294,7 @@ public sealed class ClassroomReservationsController(
                     reservation.StartPeriod + reservation.PeriodCount,
                 cancellationToken);
         if (duplicate)
-            return ConflictProblem("您已提交过同一教室、重叠时段的申请。");
+            return ConflictProblem(SharedResourceText.Get("ClassroomReservations.Application.OverlappingDuplicate"));
 
         var reservation = new ClassroomReservation
         {
@@ -316,9 +316,8 @@ public sealed class ClassroomReservationsController(
         await NotificationService.SendToRoleAsync(
             db,
             SystemRoles.CollegeAdmin,
-            "教室借用申请待审核",
-            $"{reservation.ApplicantName} 申请于 {reservation.ReservationDate:yyyy-MM-dd} " +
-            $"借用 {classroom.BuildingName} {classroom.Name}。",
+            SharedResourceText.GetDefault("Notifications.Templates.ClassroomReservations.Pending"),
+            SharedResourceText.GetDefault("Notifications.Templates.ClassroomReservations.PendingDetail", reservation.ApplicantName, reservation.ReservationDate, classroom.BuildingName, classroom.Name),
             reservation.ApplicantCollegeId,
             $"/approvals?tab=pending&type=ClassroomReservation&id={reservation.Id}",
             cancellationToken,
@@ -340,9 +339,9 @@ public sealed class ClassroomReservationsController(
         if (reservation.Status is not (
                 ClassroomReservationStatus.Submitted or
                 ClassroomReservationStatus.Approved))
-            return ConflictProblem("当前状态不能取消。");
+            return ConflictProblem(SharedResourceText.Get("ClassroomReservations.Application.CannotCancelCurrentState"));
         if (reservation.ReservationDate < TodayInChina())
-            return ConflictProblem("已过期的预约不能取消。");
+            return ConflictProblem(SharedResourceText.Get("ClassroomReservations.Application.ExpiredCannotCancel"));
 
         var wasApproved =
             reservation.Status == ClassroomReservationStatus.Approved;
@@ -355,9 +354,8 @@ public sealed class ClassroomReservationsController(
             await NotificationService.SendToRoleAsync(
                 db,
                 SystemRoles.CollegeAdmin,
-                "已批准教室预约被申请人取消",
-                $"{reservation.ApplicantName} 已取消 " +
-                $"{reservation.ReservationDate:yyyy-MM-dd} 的教室预约。",
+                SharedResourceText.GetDefault("Notifications.Templates.ClassroomReservations.ApprovedRequestCancelled"),
+                SharedResourceText.GetDefault("Notifications.Templates.ClassroomReservations.CancellationDetail", reservation.ApplicantName, reservation.ReservationDate),
                 reservation.ApplicantCollegeId,
                 "/classroom-reservations",
                 cancellationToken,
@@ -383,7 +381,7 @@ public sealed class ClassroomReservationsController(
     {
         if (string.IsNullOrWhiteSpace(request.Comment))
             return Task.FromResult<ActionResult>(
-                ValidationProblem("驳回时必须填写审核意见。"));
+                ValidationProblem(SharedResourceText.Get("ClassroomReservations.Review.CommentRequired")));
         return ReviewAsync(id, false, request.Comment, cancellationToken);
     }
 
@@ -409,12 +407,12 @@ public sealed class ClassroomReservationsController(
                 if (reservation.ApplicantCollegeId != reviewerCollegeId)
                     return Forbid();
                 if (reservation.Status != ClassroomReservationStatus.Submitted)
-                    return ConflictProblem("该申请已处理，不能重复审核。");
+                    return ConflictProblem(SharedResourceText.Get("ClassroomReservations.Review.AlreadyProcessed"));
 
                 if (approve)
                 {
                     if (reservation.ReservationDate < TodayInChina())
-                        return ConflictProblem("预约日期已过，不能批准。");
+                        return ConflictProblem(SharedResourceText.Get("ClassroomReservations.Review.DatePassed"));
                     var validation = await ValidateSlotAsync(
                         reservation.AcademicTermId,
                         reservation.ReservationDate,
@@ -423,7 +421,7 @@ public sealed class ClassroomReservationsController(
                         cancellationToken);
                     if (validation.Error is not null) return validation.Error;
                     if (reservation.AttendeeCount > reservation.Classroom!.Capacity)
-                        return ConflictProblem("申请人数已超过教室当前容量，不能批准。");
+                        return ConflictProblem(SharedResourceText.Get("ClassroomReservations.Review.ApplicantCountExceedsCapacity"));
                     var occupiedIds =
                         await availabilityService.GetOccupiedClassroomIdsAsync(
                             validation.Term!,
@@ -434,7 +432,7 @@ public sealed class ClassroomReservationsController(
                             cancellationToken);
                     if (occupiedIds.Contains(reservation.ClassroomId))
                         return ConflictProblem(
-                            "教室在该时段已被课程、考试或其他已批准预约占用。");
+                            SharedResourceText.Get("ClassroomReservations.Messages.RoomOccupied"));
                     reservation.Status = ClassroomReservationStatus.Approved;
                 }
                 else
@@ -450,10 +448,10 @@ public sealed class ClassroomReservationsController(
                 await NotificationService.SendAsync(
                     db,
                     reservation.ApplicantUserId,
-                    approve ? "教室借用申请已通过" : "教室借用申请已驳回",
+                    approve ? SharedResourceText.GetDefault("Notifications.Templates.ClassroomReservations.Approved") : SharedResourceText.GetDefault("Notifications.Templates.ClassroomReservations.Rejected"),
                     approve
-                        ? $"{reservation.ReservationDate:yyyy-MM-dd} 的教室借用申请已通过。"
-                        : reservation.ReviewComment ?? "审核未通过。",
+                        ? SharedResourceText.GetDefault("Notifications.Templates.ClassroomReservations.ApprovedDetail", reservation.ReservationDate)
+                        : reservation.ReviewComment ?? SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangeRejectedDetail"),
                     "/classroom-reservations",
                     cancellationToken,
                     NotificationCategory.Approval);
@@ -527,9 +525,9 @@ public sealed class ClassroomReservationsController(
                 cancellationToken);
         if (term is null) return (null, NotFound());
         if (reservationDate < TodayInChina())
-            return (null, ValidationProblem("预约日期不能早于今天。"));
+            return (null, ValidationProblem(SharedResourceText.Get("ClassroomReservations.Date.CannotBeInPast")));
         if (reservationDate < term.StartDate || reservationDate > term.EndDate)
-            return (null, ValidationProblem("预约日期不在所选学期范围内。"));
+            return (null, ValidationProblem(SharedResourceText.Get("ClassroomReservations.Date.OutsideTerm")));
         var hasPublishedTimetable = await db.SchedulePlans.AsNoTracking()
             .AnyAsync(plan =>
                 plan.AcademicTermId == term.Id &&
@@ -537,7 +535,7 @@ public sealed class ClassroomReservationsController(
                 cancellationToken);
         if (!hasPublishedTimetable)
             return (null, ConflictProblem(
-                "所选学期的正式课表尚未发布，暂不能提交教室预约。"));
+                SharedResourceText.Get("ClassroomReservations.Messages.TimetableNotPublished")));
 
         var requestedPeriods = Enumerable.Range(startPeriod, periodCount).ToArray();
         var configuredPeriodCount = await db.ScheduleTimeSlots.AsNoTracking()
@@ -547,7 +545,7 @@ public sealed class ClassroomReservationsController(
         if (configuredPeriodCount == 0)
         {
             if (requestedPeriods.Any(period => period > 12))
-                return (null, ValidationProblem("预约范围包含不存在的节次。"));
+                return (null, ValidationProblem(SharedResourceText.Get("ClassroomReservations.Periods.NotFound")));
         }
         else
         {
@@ -558,7 +556,7 @@ public sealed class ClassroomReservationsController(
                 .WhereIn(requestedPeriods, slot => slot.PeriodNumber)
                 .CountAsync(cancellationToken);
             if (enabledPeriods != requestedPeriods.Length)
-                return (null, ValidationProblem("预约范围包含不存在或未启用的节次。"));
+                return (null, ValidationProblem(SharedResourceText.Get("ClassroomReservations.Periods.Unavailable")));
         }
         return (term, null);
     }
@@ -641,7 +639,7 @@ public sealed class ClassroomReservationsController(
             return Forbid();
         return scope.Current.CollegeId.HasValue
             ? null
-            : ConflictProblem("学院管理员账号未配置所属学院，无法审核。");
+            : ConflictProblem(SharedResourceText.Get("ClassroomReservations.Review.CollegeNotConfigured"));
     }
 
     private ActionResult ConflictProblem(string detail) =>

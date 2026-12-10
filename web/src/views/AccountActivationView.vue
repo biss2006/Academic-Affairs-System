@@ -136,7 +136,7 @@ onMounted(async () => {
 
     <section class="activation-card" v-loading="loading">
       <div class="activation-intro">
-        <span>STUDENT ACCOUNT ACTIVATION</span>
+        <span>{{ t('displayLabels.studentAccountActivation') }}</span>
         <h1>{{ t('auth.activation.title') }}</h1>
         <p>{{ t('auth.activation.intro') }}</p>
       </div>

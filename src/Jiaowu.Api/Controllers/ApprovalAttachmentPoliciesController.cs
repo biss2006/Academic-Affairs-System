@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Text.RegularExpressions;
 using Jiaowu.Api.Domain.Academic;
@@ -34,7 +35,7 @@ public sealed class ApprovalAttachmentPoliciesController(AppDbContext db) : Cont
             .Select(x => x.ToLowerInvariant()).Distinct(StringComparer.Ordinal).ToArray();
         if (extensions.Length == 0 || extensions.Any(x => !Regex.IsMatch(x, @"^\.[a-z0-9]{1,10}$")) ||
             string.Join(',', extensions).Length > 500 || request.MaxFileBytes is < 1 or > 104_857_600 || request.MaxFileCount is < 1 or > 20)
-            return BadRequest(new { message = "请填写有效的扩展名、文件大小（最多 100 MiB）和数量（最多 20 个）。" });
+            return BadRequest(new { message = SharedResourceText.Get("ApprovalAttachmentPolicies.Messages.InvalidAttachmentLimits") });
         var policy = await db.ApprovalAttachmentPolicies.SingleOrDefaultAsync(x => x.ApprovalType == type, ct);
         if (policy is null) { policy = Default(type); db.ApprovalAttachmentPolicies.Add(policy); }
         policy.AllowedExtensions = string.Join(',', extensions);

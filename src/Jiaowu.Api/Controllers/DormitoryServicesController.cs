@@ -255,7 +255,7 @@ public sealed class DormitoryServicesController(
         if (columns is not null || format is not null)
             return TabularExport.Create(this, "宿舍基础数据", ExcelHeaders, rows.Cast<IReadOnlyList<object?>>().ToList(), columns, format);
         var bytes = ExcelWorkbookHelper.Create("宿舍基础数据", ExcelHeaders, rows);
-        return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Export("宿舍基础数据与入住关系", ".xlsx"));
+        return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.HousingDataAndAssignments"), ".xlsx"));
     }
 
     [HttpPost("excel/import.xlsx")]
@@ -267,7 +267,7 @@ public sealed class DormitoryServicesController(
         IReadOnlyList<ExcelRow> rows;
         try { rows = await ExcelWorkbookHelper.ReadAsync(file, ExcelHeaders, ct); }
         catch (InvalidDataException exception) { return ValidationProblem(exception.Message); }
-        if (rows.Count == 0) return ValidationProblem("Excel 中没有可导入的数据。");
+        if (rows.Count == 0) return ValidationProblem(SharedResourceText.Get("DormitoryServices.Import.NoData"));
 
         return await db.ExecuteInRetriableTransactionAsync<ActionResult>(async transaction =>
         {
@@ -284,26 +284,25 @@ public sealed class DormitoryServicesController(
 
             foreach (var row in rows)
             {
-                var prefix = $"第 {row.RowNumber} 行：";
                 var buildingCode = row["楼栋编码"].Trim().ToUpperInvariant();
                 var buildingName = row["楼栋名称"].Trim();
                 var roomNumber = row["房间号"].Trim();
                 var bedNumber = row["床位号"].Trim();
                 if (buildingCode.Length is 0 or > 30 || buildingName.Length is 0 or > 100 || roomNumber.Length is 0 or > 30 || bedNumber.Length is 0 or > 20)
-                { errors.Add(prefix + "楼栋编码、楼栋名称、房间号和床位号不能为空且不能超过长度限制。"); continue; }
+                { errors.Add(SharedResourceText.Get("ExcelImport.Row.Detail", row.RowNumber, SharedResourceText.Get("DormitoryServices.Import.RequiredIdentifiers"))); continue; }
                 var key = $"{buildingCode}\u001f{roomNumber}\u001f{bedNumber}";
-                if (!seenBeds.Add(key)) { errors.Add(prefix + "同一床位在文件中重复。"); continue; }
+                if (!seenBeds.Add(key)) { errors.Add(SharedResourceText.Get("ExcelImport.Row.Detail", row.RowNumber, SharedResourceText.Get("DormitoryServices.Import.DuplicateBed"))); continue; }
                 if (!TryPositiveInt(row["楼层数"], 100, out var floorCount) || !TryPositiveInt(row["所在楼层"], 100, out var floor))
-                { errors.Add(prefix + "楼层数和所在楼层必须为 1 到 100 的整数。"); continue; }
+                { errors.Add(SharedResourceText.Get("ExcelImport.Row.Detail", row.RowNumber, SharedResourceText.Get("DormitoryServices.Import.FloorOutOfRange"))); continue; }
                 if (!TryGenderPolicy(row["楼栋住宿性别"], out var buildingGender) || !TryGenderPolicy(row["房间住宿性别"], out var roomGender))
-                { errors.Add(prefix + "住宿性别只能填写不限、男生或女生。"); continue; }
+                { errors.Add(SharedResourceText.Get("ExcelImport.Row.Detail", row.RowNumber, SharedResourceText.Get("DormitoryServices.Import.InvalidGenderPolicy"))); continue; }
                 if (!TryEnabled(row["楼栋状态"], out var buildingEnabled) || !TryEnabled(row["房间状态"], out var roomEnabled) || !TryEnabled(row["床位状态"], out var bedEnabled))
-                { errors.Add(prefix + "状态只能填写启用或停用。"); continue; }
+                { errors.Add(SharedResourceText.Get("ExcelImport.Row.Detail", row.RowNumber, SharedResourceText.Get("DormitoryServices.Import.InvalidState"))); continue; }
                 Guid? campusId = null;
                 var campusCode = row["校区编码"];
                 if (campusCode.Length > 0)
                 {
-                    if (!campuses.TryGetValue(campusCode, out var campus)) { errors.Add(prefix + $"校区编码“{campusCode}”不存在。"); continue; }
+                    if (!campuses.TryGetValue(campusCode, out var campus)) { errors.Add(SharedResourceText.Get("ExcelImport.Row.Detail", row.RowNumber, SharedResourceText.Get("DormitoryServices.Import.CampusNotFound", campusCode))); continue; }
                     campusId = campus.Id;
                 }
                 if (!buildings.TryGetValue(buildingCode, out var building))
@@ -331,13 +330,13 @@ public sealed class DormitoryServicesController(
                 bed.IsEnabled = bedEnabled;
                 var studentNumber = row["入住学生学号"];
                 if (studentNumber.Length == 0) continue;
-                if (!students.TryGetValue(studentNumber, out var student)) { errors.Add(prefix + $"学号“{studentNumber}”不存在。"); continue; }
-                if (!seenStudents.Add(student.Id)) { errors.Add(prefix + $"学生“{studentNumber}”在文件中重复分配。"); continue; }
-                if (!bedEnabled || !roomEnabled || !buildingEnabled) { errors.Add(prefix + "不能向停用的楼栋、房间或床位分配学生。"); continue; }
-                if (bed.Occupancy is not null && bed.Occupancy.StudentId != student.Id) { errors.Add(prefix + "目标床位已有其他学生入住。"); continue; }
-                if (!GenderAllowed(student.Gender, room)) { errors.Add(prefix + "学生性别与楼栋或房间住宿规则不匹配。"); continue; }
+                if (!students.TryGetValue(studentNumber, out var student)) { errors.Add(SharedResourceText.Get("ExcelImport.Row.Detail", row.RowNumber, SharedResourceText.Get("DormitoryServices.Import.StudentNotFound", studentNumber))); continue; }
+                if (!seenStudents.Add(student.Id)) { errors.Add(SharedResourceText.Get("ExcelImport.Row.Detail", row.RowNumber, SharedResourceText.Get("DormitoryServices.Import.DuplicateStudent", studentNumber))); continue; }
+                if (!bedEnabled || !roomEnabled || !buildingEnabled) { errors.Add(SharedResourceText.Get("ExcelImport.Row.Detail", row.RowNumber, SharedResourceText.Get("DormitoryServices.Import.DisabledAssignment"))); continue; }
+                if (bed.Occupancy is not null && bed.Occupancy.StudentId != student.Id) { errors.Add(SharedResourceText.Get("ExcelImport.Row.Detail", row.RowNumber, SharedResourceText.Get("DormitoryServices.Import.BedOccupied"))); continue; }
+                if (!GenderAllowed(student.Gender, room)) { errors.Add(SharedResourceText.Get("ExcelImport.Row.Detail", row.RowNumber, SharedResourceText.Get("DormitoryServices.Import.GenderPolicyMismatch"))); continue; }
                 var checkInDate = DateOnly.FromDateTime(DateTime.Today);
-                if (row["入住日期"].Length > 0 && !DateOnly.TryParse(row["入住日期"], out checkInDate)) { errors.Add(prefix + "入住日期格式无效，应为 yyyy-MM-dd。"); continue; }
+                if (row["入住日期"].Length > 0 && !DateOnly.TryParse(row["入住日期"], out checkInDate)) { errors.Add(SharedResourceText.Get("ExcelImport.Row.Detail", row.RowNumber, SharedResourceText.Get("DormitoryServices.Import.InvalidCheckInDate"))); continue; }
                 if (occupancies.TryGetValue(student.Id, out var occupancy))
                 {
                     if (occupancy.DormitoryBedId != bed.Id)
@@ -377,9 +376,9 @@ public sealed class DormitoryServicesController(
                 var room = rooms.First(x => x.Id == roomGroup.Key);
                 var residentStudents = roomGroup.Select(x => studentsById[x.StudentId]).ToList();
                 if (residentStudents.Select(x => x.Gender).Distinct().Count() > 1)
-                    errors.Add($"{room.DormitoryBuilding!.Name} {room.RoomNumber}：导入后会出现不同性别学生混住。");
+                    errors.Add(SharedResourceText.Get("DormitoryServices.Import.MixedRoom", room.DormitoryBuilding!.Name, room.RoomNumber));
                 if (residentStudents.Any(x => !GenderAllowed(x.Gender, room)))
-                    errors.Add($"{room.DormitoryBuilding!.Name} {room.RoomNumber}：现有或导入学生与住宿性别规则不匹配。");
+                    errors.Add(SharedResourceText.Get("DormitoryServices.Import.IncompatibleRoom", room.DormitoryBuilding!.Name, room.RoomNumber));
             }
             if (errors.Count > 0)
             {
@@ -398,8 +397,8 @@ public sealed class DormitoryServicesController(
         var error = ValidateBuilding(request);
         if (error is not null) return ValidationProblem(error);
         var code = request.Code.Trim().ToUpperInvariant();
-        if (await db.DormitoryBuildings.AnyAsync(x => x.Code == code, ct)) return ConflictProblem("楼栋编码已经存在。");
-        if (request.CampusId.HasValue && !await db.Campuses.AnyAsync(x => x.Id == request.CampusId, ct)) return ValidationProblem("校区不存在。");
+        if (await db.DormitoryBuildings.AnyAsync(x => x.Code == code, ct)) return ConflictProblem(SharedResourceText.Get("DormitoryServices.Building.CodeExists"));
+        if (request.CampusId.HasValue && !await db.Campuses.AnyAsync(x => x.Id == request.CampusId, ct)) return ValidationProblem(SharedResourceText.Get("DormitoryServices.Campus.NotFound"));
         var building = new DormitoryBuilding
         {
             Code = code,
@@ -424,7 +423,7 @@ public sealed class DormitoryServicesController(
         var error = ValidateBuilding(request);
         if (error is not null) return ValidationProblem(error);
         var code = request.Code.Trim().ToUpperInvariant();
-        if (await db.DormitoryBuildings.AnyAsync(x => x.Id != id && x.Code == code, ct)) return ConflictProblem("楼栋编码已经存在。");
+        if (await db.DormitoryBuildings.AnyAsync(x => x.Id != id && x.Code == code, ct)) return ConflictProblem(SharedResourceText.Get("DormitoryServices.Building.CodeExists"));
         building.Code = code; building.Name = request.Name.Trim(); building.CampusId = request.CampusId;
         building.FloorCount = request.FloorCount; building.GenderPolicy = request.GenderPolicy;
         building.IsEnabled = request.IsEnabled; building.Notes = Normalize(request.Notes);
@@ -439,10 +438,10 @@ public sealed class DormitoryServicesController(
         var error = ValidateRoom(request);
         if (error is not null) return ValidationProblem(error);
         var building = await db.DormitoryBuildings.FirstOrDefaultAsync(x => x.Id == request.BuildingId, ct);
-        if (building is null) return ValidationProblem("宿舍楼不存在。");
+        if (building is null) return ValidationProblem(SharedResourceText.Get("DormitoryServices.Building.NotFound"));
         var roomNumber = request.RoomNumber.Trim();
         if (await db.DormitoryRooms.AnyAsync(x => x.DormitoryBuildingId == request.BuildingId && x.RoomNumber == roomNumber, ct))
-            return ConflictProblem("该楼栋内已经存在此房间号。");
+            return ConflictProblem(SharedResourceText.Get("DormitoryServices.Room.NumberExists"));
         var room = new DormitoryRoom
         {
             DormitoryBuildingId = request.BuildingId,
@@ -467,7 +466,7 @@ public sealed class DormitoryServicesController(
         var error = ValidateRoom(request, requireBedCount: false);
         if (error is not null) return ValidationProblem(error);
         if (await db.DormitoryRooms.AnyAsync(x => x.Id != id && x.DormitoryBuildingId == request.BuildingId && x.RoomNumber == request.RoomNumber.Trim(), ct))
-            return ConflictProblem("该楼栋内已经存在此房间号。");
+            return ConflictProblem(SharedResourceText.Get("DormitoryServices.Room.NumberExists"));
         room.DormitoryBuildingId = request.BuildingId; room.RoomNumber = request.RoomNumber.Trim(); room.Floor = request.Floor;
         room.GenderPolicy = request.GenderPolicy; room.IsEnabled = request.IsEnabled; room.Notes = Normalize(request.Notes);
         await db.SaveChangesAsync(ct);
@@ -482,9 +481,9 @@ public sealed class DormitoryServicesController(
         if (room is null) return NotFound();
         var numbers = request.BedNumbers.Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
         if (numbers.Count is < 1 or > 20 || numbers.Any(x => x.Length > 20) || numbers.Count != numbers.Distinct(StringComparer.OrdinalIgnoreCase).Count())
-            return ValidationProblem("床位应为 1 到 20 个不重复、长度不超过 20 的编号。");
+            return ValidationProblem(SharedResourceText.Get("DormitoryServices.Bed.NumberCountRange"));
         var removingOccupied = room.Beds.Any(bed => bed.Occupancy != null && !numbers.Contains(bed.BedNumber, StringComparer.OrdinalIgnoreCase));
-        if (removingOccupied) return ConflictProblem("不能删除已有学生入住的床位，请先办理调宿或退宿。");
+        if (removingOccupied) return ConflictProblem(SharedResourceText.Get("DormitoryServices.Bed.OccupiedCannotDelete"));
         foreach (var bed in room.Beds.Where(b => !numbers.Contains(b.BedNumber, StringComparer.OrdinalIgnoreCase))) db.Remove(bed);
         foreach (var number in numbers.Where(number => room.Beds.All(b => !string.Equals(b.BedNumber, number, StringComparison.OrdinalIgnoreCase))))
             db.Add(new DormitoryBed { DormitoryRoomId = room.Id, BedNumber = number });
@@ -504,7 +503,7 @@ public sealed class DormitoryServicesController(
         majorIds = majorIds?.Distinct().ToArray();
         classIds = classIds?.Distinct().ToArray();
         if (grades?.Length > 100 || majorIds?.Length > 500 || classIds?.Length > 500)
-            return ValidationProblem("年级、专业或班级筛选项过多。");
+            return ValidationProblem(SharedResourceText.Get("DormitoryServices.Filters.TooMany"));
         var source = db.Students.AsNoTracking().Where(x => x.Status == StudentStatus.Active &&
             !db.DormitoryOccupancies.Any(occupancy => occupancy.StudentId == x.Id));
         if (collegeId.HasValue) source = source.Where(x => x.AdministrativeClass!.Major!.CollegeId == collegeId);
@@ -574,7 +573,7 @@ public sealed class DormitoryServicesController(
     {
         var studentIds = request.StudentIds?.Distinct().ToArray() ?? [];
         var buildingIds = request.BuildingIds ?? [];
-        if (studentIds.Length == 0 || studentIds.Length > 2000) return ValidationProblem("请选择 1 到 2000 名待分配学生。");
+        if (studentIds.Length == 0 || studentIds.Length > 2000) return ValidationProblem(SharedResourceText.Get("DormitoryServices.Allocation.StudentCountRange"));
         var batch = new DormitoryAllocationBatch
         {
             Name = $"宿舍自动分配预览 {DateTime.Now:yyyy-MM-dd HH:mm}",
@@ -617,10 +616,10 @@ public sealed class DormitoryServicesController(
     [Authorize(Roles = Managers)]
     public async Task<ActionResult> CommitAllocation(CommitDormitoryAllocationRequest request, CancellationToken ct)
     {
-        if (request.Assignments.Count == 0 || request.Assignments.Count > 2000) return ValidationProblem("单次应提交 1 到 2000 条分配结果。");
+        if (request.Assignments.Count == 0 || request.Assignments.Count > 2000) return ValidationProblem(SharedResourceText.Get("DormitoryServices.Allocation.ResultCountRange"));
         if (request.Assignments.Select(x => x.StudentId).Distinct().Count() != request.Assignments.Count ||
             request.Assignments.Select(x => x.BedId).Distinct().Count() != request.Assignments.Count)
-            return ValidationProblem("同一学生或床位不能在本次分配中重复。");
+            return ValidationProblem(SharedResourceText.Get("DormitoryServices.Allocation.DuplicateStudentOrBed"));
         var studentIds = request.Assignments.Select(x => x.StudentId).ToArray();
         var bedIds = request.Assignments.Select(x => x.BedId).ToArray();
         var students = new Dictionary<Guid, Student>();
@@ -641,7 +640,7 @@ public sealed class DormitoryServicesController(
                          .ToListAsync(ct))
                 beds[bed.Id] = bed;
         }
-        if (students.Count != studentIds.Length || beds.Count != bedIds.Length) return ValidationProblem("存在无效的学生或床位。");
+        if (students.Count != studentIds.Length || beds.Count != bedIds.Length) return ValidationProblem(SharedResourceText.Get("DormitoryServices.Allocation.InvalidStudentOrBed"));
         var alreadyOccupied = false;
         foreach (var idBatch in studentIds.Distinct().Chunk(ProviderSafeIdBatchSize))
         {
@@ -651,7 +650,7 @@ public sealed class DormitoryServicesController(
             break;
         }
         if (alreadyOccupied || beds.Values.Any(x => x.Occupancy != null || !x.IsEnabled || !x.DormitoryRoom!.IsEnabled))
-            return ConflictProblem("学生已经入住或床位已被占用，请刷新预览后重试。");
+            return ConflictProblem(SharedResourceText.Get("DormitoryServices.Allocation.OccupancyChanged"));
         var roomGroups = request.Assignments.GroupBy(item => beds[item.BedId].DormitoryRoomId).ToList();
         var roomIds = roomGroups.Select(x => x.Key).ToArray();
         var existingGenderRows = new List<(Guid RoomId, Gender Gender)>();
@@ -670,14 +669,14 @@ public sealed class DormitoryServicesController(
         {
             var incomingGenders = roomGroup.Select(item => students[item.StudentId].Gender)
                 .Where(gender => gender != Gender.Unknown).Distinct().ToList();
-            if (incomingGenders.Count > 1) return ValidationProblem("同一宿舍不能同时分配不同性别的学生。");
+            if (incomingGenders.Count > 1) return ValidationProblem(SharedResourceText.Get("DormitoryServices.Allocation.MixedGenderRoom"));
             var existingGenders = existingGendersByRoom.GetValueOrDefault(roomGroup.Key) ?? [];
             foreach (var item in roomGroup)
             {
                 var student = students[item.StudentId];
                 var room = beds[item.BedId].DormitoryRoom!;
                 if (!GenderAllowed(student.Gender, room) || !GenderCompatible(student.Gender, existingGenders.Concat(incomingGenders)))
-                    return ValidationProblem("分配结果包含性别不匹配的宿舍。");
+                    return ValidationProblem(SharedResourceText.Get("DormitoryServices.Allocation.GenderMismatch"));
             }
         }
         DormitoryAllocationBatch batch;
@@ -688,7 +687,7 @@ public sealed class DormitoryServicesController(
             if (existingBatch is null) return NotFound();
             batch = existingBatch;
             if (batch.Status != DormitoryAllocationBatchStatus.PreviewReady)
-                return ConflictProblem("自动分配任务尚未完成或已经提交。");
+                return ConflictProblem(SharedResourceText.Get("DormitoryServices.Allocation.JobNotReady"));
             batch.Name = Normalize(request.Name) ?? batch.Name;
             batch.Status = DormitoryAllocationBatchStatus.Committed;
             batch.AssignedCount = request.Assignments.Count;
@@ -731,14 +730,14 @@ public sealed class DormitoryServicesController(
     public async Task<ActionResult> Transfer(Guid studentId, DormitoryTransferRequest request, CancellationToken ct)
     {
         var occupancy = await db.DormitoryOccupancies.FirstOrDefaultAsync(x => x.StudentId == studentId, ct);
-        if (occupancy is null) return ConflictProblem("该学生当前没有在住宿舍。");
+        if (occupancy is null) return ConflictProblem(SharedResourceText.Get("DormitoryServices.Occupancy.NotHoused"));
         var target = await db.DormitoryBeds.Include(x => x.Occupancy).Include(x => x.DormitoryRoom)!.ThenInclude(x => x!.DormitoryBuilding)
             .FirstOrDefaultAsync(x => x.Id == request.TargetBedId, ct);
         var student = await db.Students.FirstAsync(x => x.Id == studentId, ct);
-        if (target is null || !target.IsEnabled || target.Occupancy != null) return ConflictProblem("目标床位不存在、已停用或已被占用。");
+        if (target is null || !target.IsEnabled || target.Occupancy != null) return ConflictProblem(SharedResourceText.Get("DormitoryServices.Bed.Unavailable"));
         if (!GenderAllowed(student.Gender, target.DormitoryRoom!) ||
             !GenderCompatible(student.Gender, await CurrentRoomGenders(target.DormitoryRoomId, ct, studentId)))
-            return ValidationProblem("目标宿舍与学生性别不匹配。");
+            return ValidationProblem(SharedResourceText.Get("DormitoryServices.Room.GenderMismatch"));
         var fromBedId = occupancy.DormitoryBedId;
         occupancy.DormitoryBedId = target.Id;
         occupancy.CheckInDate = request.TransferDate;
@@ -763,7 +762,7 @@ public sealed class DormitoryServicesController(
     {
         var occupancy = await db.DormitoryOccupancies
             .FirstOrDefaultAsync(x => x.StudentId == studentId, ct);
-        if (occupancy is null) return ConflictProblem("该学生当前没有在住宿舍。");
+        if (occupancy is null) return ConflictProblem(SharedResourceText.Get("DormitoryServices.Occupancy.NotHoused"));
         var previousDate = occupancy.CheckInDate;
         occupancy.CheckInDate = request.CheckInDate;
         var history = await db.DormitoryStayHistories
@@ -829,7 +828,7 @@ public sealed class DormitoryServicesController(
     public async Task<ActionResult> GetMyApplications(CancellationToken ct)
     {
         var studentId = await CurrentStudentId(ct);
-        if (studentId is null) return ConflictProblem("当前账号未关联有效学生档案。");
+        if (studentId is null) return ConflictProblem(SharedResourceText.Get("DormitoryServices.StudentProfile.NotLinked"));
         var items = await db.DormitoryApplications.AsNoTracking().Where(x => x.StudentId == studentId)
             .OrderByDescending(x => x.SubmittedAt).Select(x => new
             {
@@ -853,15 +852,15 @@ public sealed class DormitoryServicesController(
     public async Task<ActionResult> CreateApplication(CreateDormitoryApplicationRequest request, CancellationToken ct)
     {
         var studentId = await CurrentStudentId(ct);
-        if (studentId is null) return ConflictProblem("当前账号未关联有效学生档案。");
+        if (studentId is null) return ConflictProblem(SharedResourceText.Get("DormitoryServices.StudentProfile.NotLinked"));
         var occupancy = await db.DormitoryOccupancies.AsNoTracking().FirstOrDefaultAsync(x => x.StudentId == studentId, ct);
-        if (occupancy is null) return ConflictProblem("当前没有在住宿舍，不能提交调宿或退宿申请。");
-        if (!Enum.IsDefined(request.Type)) return ValidationProblem("申请类型无效。");
+        if (occupancy is null) return ConflictProblem(SharedResourceText.Get("DormitoryServices.Application.NoCurrentOccupancy"));
+        if (!Enum.IsDefined(request.Type)) return ValidationProblem(SharedResourceText.Get("DormitoryServices.Application.TypeInvalid"));
         var reason = Normalize(request.Reason);
-        if (reason is null || reason.Length > 1000) return ValidationProblem("申请原因不能为空且不能超过 1000 个字符。");
+        if (reason is null || reason.Length > 1000) return ValidationProblem(SharedResourceText.Get("DormitoryServices.Application.ReasonRequired"));
         if (await db.DormitoryApplications.AnyAsync(x => x.StudentId == studentId &&
             (x.Status == DormitoryApplicationStatus.Submitted || x.Status == DormitoryApplicationStatus.CounselorApproved), ct))
-            return ConflictProblem("你已有一条正在办理的住宿申请。");
+            return ConflictProblem(SharedResourceText.Get("DormitoryServices.Application.AlreadyPending"));
         var application = new DormitoryApplication
         {
             StudentId = studentId.Value,
@@ -882,7 +881,7 @@ public sealed class DormitoryServicesController(
     {
         var application = await ApplyApplicationScope(db.DormitoryApplications).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (application is null) return NotFound();
-        if (application.Status != DormitoryApplicationStatus.Submitted) return ConflictProblem("申请当前状态不能进行辅导员审核。");
+        if (application.Status != DormitoryApplicationStatus.Submitted) return ConflictProblem(SharedResourceText.Get("DormitoryServices.Application.NotAtCounselorReview"));
         application.Status = request.Approved ? DormitoryApplicationStatus.CounselorApproved : DormitoryApplicationStatus.Rejected;
         application.CounselorReviewedByUserId = scope.Current.UserId; application.CounselorReviewedAt = DateTime.UtcNow;
         application.CounselorComment = Normalize(request.Comment);
@@ -897,7 +896,7 @@ public sealed class DormitoryServicesController(
     {
         var application = await db.DormitoryApplications.Include(x => x.Student).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (application is null) return NotFound();
-        if (application.Status != DormitoryApplicationStatus.CounselorApproved) return ConflictProblem("申请尚未通过辅导员审核。");
+        if (application.Status != DormitoryApplicationStatus.CounselorApproved) return ConflictProblem(SharedResourceText.Get("DormitoryServices.Application.CounselorApprovalRequired"));
         application.FinalReviewedByUserId = scope.Current.UserId; application.FinalReviewedAt = DateTime.UtcNow;
         application.FinalComment = Normalize(request.Comment);
         if (!request.Approved)
@@ -907,18 +906,18 @@ public sealed class DormitoryServicesController(
             await db.SaveChangesAsync(ct); return NoContent();
         }
         var occupancy = await db.DormitoryOccupancies.FirstOrDefaultAsync(x => x.StudentId == application.StudentId, ct);
-        if (occupancy is null) return ConflictProblem("学生住宿状态已变化，请核对后处理。");
+        if (occupancy is null) return ConflictProblem(SharedResourceText.Get("DormitoryServices.Application.OccupancyChanged"));
         var fromBedId = occupancy.DormitoryBedId;
         Guid? toBedId = null;
         if (application.Type == DormitoryApplicationType.Transfer)
         {
-            if (!request.TargetBedId.HasValue) return ValidationProblem("批准调宿申请时必须选择目标床位。");
+            if (!request.TargetBedId.HasValue) return ValidationProblem(SharedResourceText.Get("DormitoryServices.Application.TargetBedRequired"));
             var target = await db.DormitoryBeds.Include(x => x.Occupancy).Include(x => x.DormitoryRoom)!.ThenInclude(x => x!.DormitoryBuilding)
                 .FirstOrDefaultAsync(x => x.Id == request.TargetBedId, ct);
-            if (target is null || target.Occupancy != null || !target.IsEnabled) return ConflictProblem("目标床位不可用。");
+            if (target is null || target.Occupancy != null || !target.IsEnabled) return ConflictProblem(SharedResourceText.Get("DormitoryServices.Application.TargetBedUnavailable"));
             if (!GenderAllowed(application.Student!.Gender, target.DormitoryRoom!) ||
                 !GenderCompatible(application.Student.Gender, await CurrentRoomGenders(target.DormitoryRoomId, ct, application.StudentId)))
-                return ValidationProblem("目标宿舍与学生性别不匹配。");
+                return ValidationProblem(SharedResourceText.Get("DormitoryServices.Room.GenderMismatch"));
             occupancy.DormitoryBedId = target.Id; occupancy.CheckInDate = DateOnly.FromDateTime(DateTime.Today); toBedId = target.Id;
             application.TargetBedId = target.Id;
         }
@@ -947,7 +946,7 @@ public sealed class DormitoryServicesController(
         var studentId = await CurrentStudentId(ct);
         var application = await db.DormitoryApplications.FirstOrDefaultAsync(x => x.Id == id && x.StudentId == studentId, ct);
         if (application is null) return NotFound();
-        if (application.Status != DormitoryApplicationStatus.Submitted) return ConflictProblem("当前状态不能撤回申请。");
+        if (application.Status != DormitoryApplicationStatus.Submitted) return ConflictProblem(SharedResourceText.Get("DormitoryServices.Application.CannotWithdraw"));
         application.Status = DormitoryApplicationStatus.Cancelled;
         await db.SaveChangesAsync(ct);
         return NoContent();

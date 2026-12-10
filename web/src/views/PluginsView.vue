@@ -180,7 +180,7 @@ onMounted(loadPlugins)
   <main v-loading="loading" class="plugin-center">
     <header class="plugin-heading page-heading">
       <div>
-        <span class="eyebrow">EXTENSION CONTROL PLANE</span>
+        <span class="eyebrow">{{ t('displayLabels.extensionControlPlane') }}</span>
         <h2>{{ t('plugins.title') }}</h2><p>{{ t('plugins.description') }}</p>
       </div>
       <div class="plugin-summary">
@@ -199,7 +199,7 @@ onMounted(loadPlugins)
     <section class="package-panel">
       <div class="package-heading">
         <div>
-          <span>SIGNED PACKAGE PIPELINE</span>
+          <span>{{ t('displayLabels.signedPackagePipeline') }}</span>
           <h3>{{ t('plugins.signedPackages') }}</h3><p>{{ t('plugins.packageDescription') }}</p>
         </div>
         <div class="package-upload">
@@ -228,8 +228,8 @@ onMounted(loadPlugins)
         </el-table-column>
         <el-table-column :label="t('plugins.verification')" min-width="190">
           <template #default="{ row }">
-            <code>API {{ row.hostApiVersion }} · {{ formatSize(row.packageSize) }}</code>
-            <small>SHA-256 {{ row.sha256.slice(0, 12) }}…</small>
+            <code>{{ t('displayLabels.api') }} {{ row.hostApiVersion }} · {{ formatSize(row.packageSize) }}</code>
+            <small>{{ t('displayLabels.sha256') }} {{ row.sha256.slice(0, 12) }}…</small>
           </template>
         </el-table-column>
         <el-table-column :label="t('plugins.status')" width="130">

@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -102,11 +103,11 @@ public sealed class WarningCheckWorker(IServiceScopeFactory scopeFactory, ILogge
                 {
                     var si = studentsById[w.StudentId];
                     if (rule.NotifyStudent && si.UserId.HasValue)
-                        await NotificationService.SendAsync(db, si.UserId.Value, "学业预警", w.Detail, "/warnings", ct, NotificationCategory.Warning);
+                        await NotificationService.SendAsync(db, si.UserId.Value, SharedResourceText.GetDefault("Notifications.Templates.Warnings.Academic"), w.Detail, "/warnings", ct, NotificationCategory.Warning);
                     if (rule.NotifyCounselor)
                     {
                         var cid = await db.AdministrativeClasses.Where(c => c.Id == si.AdministrativeClassId && c.CounselorUserId != null).Select(c => c.CounselorUserId!.Value).FirstOrDefaultAsync(ct);
-                        if (cid != default) await NotificationService.SendAsync(db, cid, "学生学业预警", $"{si.Name}：{w.Detail}", "/warnings", ct, NotificationCategory.Warning);
+                        if (cid != default) await NotificationService.SendAsync(db, cid, SharedResourceText.GetDefault("Notifications.Templates.Warnings.StudentAcademic"), $"{si.Name}：{w.Detail}", "/warnings", ct, NotificationCategory.Warning);
                     }
                 }
             }

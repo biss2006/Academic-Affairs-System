@@ -1,3 +1,10 @@
+import businessDefaults from "./zh-CN/businessDefaults.ts";
+import identityOptions from "./zh-CN/identityOptions.ts";
+import displayLabels from "./zh-CN/displayLabels.ts";
+import experience from "./zh-CN/experience.ts";
+import studentServices from "./zh-CN/studentServices.ts";
+import system from "./zh-CN/system.ts";
+import navigation from "./zh-CN/navigation.ts";
 import assessment from "./zh-CN/assessment.ts";
 import scheduling from "./zh-CN/scheduling.ts";
 import grades from "./zh-CN/grades.ts";
@@ -12,6 +19,13 @@ import thesisArchive from "./zh-CN/thesisArchive.ts";
 import filePreview from "./zh-CN/filePreview.ts";
 
 export default {
+  ...businessDefaults,
+  ...identityOptions,
+  ...displayLabels,
+  ...experience,
+  ...studentServices,
+  ...system,
+  ...navigation,
   ...assessment,
   ...scheduling,
   ...grades,

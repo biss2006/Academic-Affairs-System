@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Caching;
@@ -310,8 +311,8 @@ public sealed class ExamPublishJobProcessor(
                 .Where(x => x.UserId.HasValue).Select(x => x.UserId!.Value).Distinct().ToListAsync(ct);
             if (userIds.Count == 0) continue;
             var mode = project.ArrangementMode == ExperimentArrangementMode.Centralized ? "集中安排" : "自行预约";
-            await NotificationService.SendToUserIdsAsync(db, userIds, "实验项目已发布",
-                $"《{project.TeachingTask!.Course!.Name}》已发布“{project.Name}”（{mode}），请查看实验安排。",
+            await NotificationService.SendToUserIdsAsync(db, userIds, SharedResourceText.GetDefault("Notifications.Templates.Experiments.ProjectPublished"),
+                SharedResourceText.GetDefault("Notifications.Templates.Experiments.ProjectPublishedDetail", project.TeachingTask!.Course!.Name, project.Name, mode),
                 "/experiments", ct, NotificationCategory.Schedule);
         }
     }

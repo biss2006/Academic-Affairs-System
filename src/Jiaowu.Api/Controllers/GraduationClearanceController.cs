@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
@@ -71,10 +72,10 @@ public sealed class GraduationClearanceController(
     {
         pageSize = Math.Clamp(pageSize, 10, 100);
         if (!CursorToken.TryDecode<GraduationClearanceStudentCursor>(cursor, out var after))
-            return BadRequest("无效的游标。");
+            return BadRequest(SharedResourceText.Get("GraduationClearance.Messages.InvalidCursor"));
         var normalizedProgress = progress?.Trim();
         if (normalizedProgress is not null and not "Pending" and not "Completed")
-            return ValidationProblem("离校办理进度筛选值无效。");
+            return ValidationProblem(SharedResourceText.Get("GraduationClearance.Messages.InvalidProgressFilter"));
 
         var batch = await db.GraduationClearanceBatches.AsNoTracking()
             .Where(x => x.Id == id)
@@ -202,13 +203,13 @@ public sealed class GraduationClearanceController(
             SystemRoles.Counselor
         };
         if (request.Items.Count == 0)
-            return ValidationProblem("至少配置一个离校事项。");
+            return ValidationProblem(SharedResourceText.Get("GraduationClearance.Messages.ClearanceItemsRequired"));
         if (request.Items.Select(x => x.Code.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase).Count() != request.Items.Count)
-            return ValidationProblem("离校事项编码不能重复。");
+            return ValidationProblem(SharedResourceText.Get("GraduationClearance.Messages.DuplicateItemCode"));
         if (request.Items.Any(x => !allowedRoles.Contains(
                 x.ResponsibleRole, StringComparer.OrdinalIgnoreCase)))
-            return ValidationProblem("离校事项责任角色无效。");
+            return ValidationProblem(SharedResourceText.Get("GraduationClearance.Messages.InvalidResponsibleRole"));
 
         var batch = new GraduationClearanceBatch
         {
@@ -240,7 +241,7 @@ public sealed class GraduationClearanceController(
             .FirstOrDefaultAsync(x => x.Id == id, token);
         if (batch is null) return NotFound();
         if (batch.Status != GraduationClearanceBatchStatus.Open)
-            return ConflictProblem("已关闭批次不能重新生成办理记录。");
+            return ConflictProblem(SharedResourceText.Get("GraduationClearance.Messages.ClosedCannotRegenerate"));
 
         var studentIds = await db.GraduationAuditResults.AsNoTracking()
             .Where(x =>
@@ -291,7 +292,7 @@ public sealed class GraduationClearanceController(
         if (record is null) return NotFound();
         if (record.GraduationClearanceItem!.GraduationClearanceBatch!.Status !=
             GraduationClearanceBatchStatus.Open)
-            return ConflictProblem("批次已关闭，不能修改办理记录。");
+            return ConflictProblem(SharedResourceText.Get("GraduationClearance.Messages.ClosedCannotEdit"));
         if (!CanManage(record)) return Forbid();
 
         record.Status = request.Status;
@@ -315,7 +316,7 @@ public sealed class GraduationClearanceController(
             .FirstOrDefaultAsync(x => x.Id == id, token);
         if (batch is null) return NotFound();
         if (batch.Status != GraduationClearanceBatchStatus.Open)
-            return ConflictProblem("该批次已经关闭。");
+            return ConflictProblem(SharedResourceText.Get("GraduationClearance.Messages.AlreadyClosed"));
         var hasIncompleteRequiredItem = await db.GraduationClearanceRecords
             .AnyAsync(record =>
                 record.GraduationClearanceItem!.GraduationClearanceBatchId == id &&
@@ -323,7 +324,7 @@ public sealed class GraduationClearanceController(
                 record.Status == GraduationClearanceRecordStatus.Pending,
                 token);
         if (hasIncompleteRequiredItem)
-            return ConflictProblem("仍有必办离校事项尚未完成。");
+            return ConflictProblem(SharedResourceText.Get("GraduationClearance.Messages.RequiredItemsIncomplete"));
         batch.Status = GraduationClearanceBatchStatus.Closed;
         batch.ClosedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(token);
@@ -388,7 +389,7 @@ public sealed class GraduationClearanceController(
 
     private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails
     {
-        Title = "无法完成毕业离校操作",
+        Title = SharedResourceText.Get("GraduationClearance.Messages.OperationFailed"),
         Detail = detail,
         Status = StatusCodes.Status409Conflict
     });

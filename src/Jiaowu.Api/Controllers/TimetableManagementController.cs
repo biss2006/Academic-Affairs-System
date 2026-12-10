@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -172,7 +173,7 @@ public sealed class TimetableManagementController(
             cancellationToken);
         if (result.Result is null) return result.Error!;
         var bytes = TimetableExcelExporter.Create(result.Result);
-        var fileName = DownloadFileName.Export("课表", ".xlsx", result.Result.Subject.Name, result.Result.Term.Name);
+        var fileName = DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.Timetable"), ".xlsx", result.Result.Subject.Name, result.Result.Term.Name);
         return File(bytes, ExcelWorkbookHelper.ContentType, fileName);
     }
 
@@ -184,7 +185,7 @@ public sealed class TimetableManagementController(
     {
         var resourceIds = request.ResourceIds.Distinct().ToArray();
         if (resourceIds.Length is 0 or > 100)
-            return ValidationProblem("请选择 1 至 100 个课表对象进行导出。", statusCode: StatusCodes.Status400BadRequest);
+            return ValidationProblem(SharedResourceText.Get("TimetableManagement.Messages.InvalidExportSelection"), statusCode: StatusCodes.Status400BadRequest);
 
         var timetables = new List<TimetableData>(resourceIds.Length);
         foreach (var resourceId in resourceIds)
@@ -200,7 +201,7 @@ public sealed class TimetableManagementController(
         }
 
         var bytes = TimetableExcelExporter.Create(timetables);
-        var fileName = DownloadFileName.Export("课表批量导出", ".xlsx", timetables[0].Term.Name);
+        var fileName = DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.TimetableBatch"), ".xlsx", timetables[0].Term.Name);
         return File(bytes, ExcelWorkbookHelper.ContentType, fileName);
     }
 
@@ -230,7 +231,7 @@ public sealed class TimetableManagementController(
     {
         var resourceIds = request.ResourceIds.Distinct().ToArray();
         if (resourceIds.Length is 0 or > 100)
-            return ValidationProblem("请选择 1 至 100 个课表对象进行导出。", statusCode: StatusCodes.Status400BadRequest);
+            return ValidationProblem(SharedResourceText.Get("TimetableManagement.Messages.InvalidExportSelection"), statusCode: StatusCodes.Status400BadRequest);
 
         var timetables = new List<TimetableData>(resourceIds.Length);
         foreach (var resourceId in resourceIds)
@@ -245,7 +246,7 @@ public sealed class TimetableManagementController(
             timetables.Add(result.Result);
         }
 
-        var fileName = DownloadFileName.Export("课表批量导出", ".pdf", timetables[0].Term.Name);
+        var fileName = DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.TimetableBatch"), ".pdf", timetables[0].Term.Name);
         return File(
             TimetablePdfExporter.Create(timetables, brandingOptions.ShortName, officialDocumentOptions.FontPath),
             "application/pdf",
@@ -259,11 +260,11 @@ public sealed class TimetableManagementController(
         var classroomIds = request.ClassroomIds.Distinct().ToArray();
         var buildingIds = request.BuildingIds.Distinct().ToArray();
         if (classroomIds.Length + buildingIds.Length == 0)
-            return ValidationProblem("请至少选择一个教室或教学楼。", statusCode: StatusCodes.Status400BadRequest);
+            return ValidationProblem(SharedResourceText.Get("TimetableManagement.Messages.RoomOrBuildingRequired"), statusCode: StatusCodes.Status400BadRequest);
         if (classroomIds.Length > 200)
-            return ValidationProblem("单次最多导出 200 个教室，请缩小选择范围后重试。", statusCode: StatusCodes.Status400BadRequest);
+            return ValidationProblem(SharedResourceText.Get("TimetableManagement.Messages.RoomExportLimit"), statusCode: StatusCodes.Status400BadRequest);
         if (buildingIds.Length > 100)
-            return ValidationProblem("单次最多导出 100 个教学楼，请缩小选择范围后重试。", statusCode: StatusCodes.Status400BadRequest);
+            return ValidationProblem(SharedResourceText.Get("TimetableManagement.Messages.BuildingExportLimit"), statusCode: StatusCodes.Status400BadRequest);
         var classrooms = await db.Classrooms.AsNoTracking().WhereIn(classroomIds, x => x.Id)
             .OrderBy(x => x.Building!.Name).ThenBy(x => x.Code)
             .Select(x => new object?[] { "教室当天课程", x.Building!.Name + " · " + x.Name, "/venue-display/classroom/" + x.Id })
@@ -272,7 +273,7 @@ public sealed class TimetableManagementController(
             .Select(x => new object?[] { "教学楼空余教室", x.Name, "/venue-display/building/" + x.Id })
             .ToListAsync(cancellationToken);
         var bytes = ExcelWorkbookHelper.Create("展牌链接", ["展牌类型", "场地", "相对链接"], classrooms.Concat(buildings).ToList());
-        return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Export("场地信息展牌链接", ".xlsx"));
+        return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.VenueDisplayLinks"), ".xlsx"));
     }
 
     private async Task<(TimetableData? Result, ActionResult? Error)> LoadAuthorizedAsync(
@@ -283,7 +284,7 @@ public sealed class TimetableManagementController(
         CancellationToken cancellationToken)
     {
         if (!Enum.IsDefined(resourceType))
-            return (null, ValidationProblem("课表类型无效。"));
+            return (null, ValidationProblem(SharedResourceText.Get("TimetableManagement.Messages.InvalidTimetableType")));
         var result = await timetableDataService.BuildAsync(
             resourceType,
             resourceId,
@@ -314,7 +315,7 @@ public sealed class TimetableManagementController(
         File(
             TimetablePdfExporter.Create(timetable, brandingOptions.ShortName, officialDocumentOptions.FontPath),
             "application/pdf",
-            DownloadFileName.Export("课表", ".pdf", timetable.Subject.Name, timetable.Term.Name));
+            DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.Timetable"), ".pdf", timetable.Subject.Name, timetable.Term.Name));
 }
 
 public sealed record TimetableBatchExportRequest(
@@ -430,8 +431,8 @@ public sealed class FreeClassroomsController(
         if (plan is null)
             return Conflict(new ProblemDetails
             {
-                Title = "课表尚未发布",
-                Detail = "所选学期尚未发布正式课表，暂时无法准确查询空闲教室。",
+                Title = SharedResourceText.Get("TimetableManagement.Messages.TimetableNotPublishedTitle"),
+                Detail = SharedResourceText.Get("TimetableManagement.Messages.TimetableNotPublished"),
                 Status = StatusCodes.Status409Conflict
             });
 
@@ -447,11 +448,11 @@ public sealed class FreeClassroomsController(
                 .WhereIn(requestedPeriods, x => x.PeriodNumber)
                 .CountAsync(cancellationToken);
         if (activePeriodCount != requestedPeriods.Length)
-            return ValidationProblem("查询范围包含不存在或未启用的节次。");
+            return ValidationProblem(SharedResourceText.Get("TimetableManagement.Messages.PeriodUnavailable"));
 
         var reservationDate = ResolveReservationDate(term, week, dayOfWeek);
         if (reservationDate < term.StartDate || reservationDate > term.EndDate)
-            return ValidationProblem("所选周次和星期不在学期日期范围内。");
+            return ValidationProblem(SharedResourceText.Get("TimetableManagement.Messages.DateOutsideTerm"));
         var occupiedIds =
             await reservationAvailability.GetOccupiedClassroomIdsAsync(
                 term,

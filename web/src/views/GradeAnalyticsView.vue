@@ -943,7 +943,7 @@ onBeforeUnmount(() => {
   <div class="page-stack grade-analytics">
     <section class="page-intro analytics-intro">
       <div>
-        <span class="section-kicker">TEACHING CLASS ANALYTICS</span>
+        <span class="section-kicker">{{ t('displayLabels.teachingClassAnalytics') }}</span>
         <h2>{{ t("workflowBatch.teachingClassGradeAnalysis") }}</h2>
         <p>
           {{
@@ -1295,7 +1295,7 @@ onBeforeUnmount(() => {
             <article class="chart-card">
               <header>
                 <div>
-                  <span>DISTRIBUTION</span>
+                  <span>{{ t('displayLabels.distribution') }}</span>
                   <h4>
                     {{
                       t("workflowBatch.gradeDistributionForThisTeachingClass")
@@ -1316,7 +1316,7 @@ onBeforeUnmount(() => {
             <article class="chart-card">
               <header>
                 <div>
-                  <span>PEER AVERAGE</span>
+                  <span>{{ t('displayLabels.peerAverage') }}</span>
                   <h4>{{ t("workflowBatch.averageScoresByTeachingClass") }}</h4>
                 </div>
                 <p>
@@ -1330,7 +1330,7 @@ onBeforeUnmount(() => {
             <article class="chart-card">
               <header>
                 <div>
-                  <span>PEER PASS RATE</span>
+                  <span>{{ t('displayLabels.peerPassRate') }}</span>
                   <h4>{{ t("workflowBatch.passRatesByTeachingClass") }}</h4>
                 </div>
                 <p>
@@ -1346,7 +1346,7 @@ onBeforeUnmount(() => {
             <article class="chart-card chart-card-wide">
               <header>
                 <div>
-                  <span>SCOPE BENCHMARK</span>
+                  <span>{{ t('displayLabels.scopeBenchmark') }}</span>
                   <h4>
                     {{
                       t(
@@ -1368,7 +1368,7 @@ onBeforeUnmount(() => {
             <article class="chart-card chart-card-wide">
               <header class="history-heading">
                 <div>
-                  <span>HISTORICAL COMPARISON</span>
+                  <span>{{ t('displayLabels.historicalComparison') }}</span>
                   <h4>
                     {{
                       t(
@@ -1725,7 +1725,7 @@ onBeforeUnmount(() => {
     >
       <header>
         <div>
-          <span>DISCUSSION</span>
+          <span>{{ t('displayLabels.discussion') }}</span>
           <h3>
             {{
               t("gradeAnalysisTemplate.nameCourseDiscussion", {

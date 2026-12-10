@@ -538,7 +538,7 @@ function initializeTimeSlots() {
   ];
   timeSlots.value = defaults.map(([startsAt, endsAt], index) => ({
     periodNumber: index + 1,
-    name: `第 ${index + 1} 节`,
+    name: t('businessDefaults.schedules.period', { number: index + 1 }),
     startsAt,
     endsAt,
     isEnabled: true,
@@ -549,7 +549,7 @@ function addTimeSlot() {
   const last = timeSlots.value.at(-1);
   timeSlots.value.push({
     periodNumber: (last?.periodNumber ?? 0) + 1,
-    name: `第 ${(last?.periodNumber ?? 0) + 1} 节`,
+    name: t('businessDefaults.schedules.period', { number: (last?.periodNumber ?? 0) + 1 }),
     startsAt: "08:00",
     endsAt: "08:45",
     isEnabled: true,
@@ -1006,7 +1006,7 @@ async function savePlan() {
 function openClone() {
   revisingPublishedPlan.value = selected.value.status === "Published";
   Object.assign(cloneForm, {
-    name: `${selected.value.name}（修订版）`,
+    name: t('businessDefaults.schedules.revisedPlan', { name: selected.value.name }),
     version: `V${plans.value.length + 1}`,
   });
   cloneDialog.value = true;
@@ -1280,7 +1280,7 @@ onBeforeUnmount(() => {
   <div class="page-stack">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">TIMETABLE BOARD</span>
+        <span class="section-kicker">{{ t('displayLabels.timetableBoard') }}</span>
         <h2>{{ t("dashboard.admin.actions.schedules.label") }}</h2>
         <p>
           {{

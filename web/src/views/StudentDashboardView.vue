@@ -408,7 +408,7 @@ watch(locale, loadOverview)
       <article class="overview-panel schedule-panel">
         <header class="panel-heading">
           <div>
-            <span class="panel-kicker"><el-icon><Calendar /></el-icon> TODAY</span>
+            <span class="panel-kicker"><el-icon><Calendar /></el-icon> {{ t('displayLabels.today') }}</span>
             <h3>{{ t('dashboard.student.sections.timetable') }}</h3>
           </div>
           <button type="button" @click="router.push('/my-timetable')">
@@ -450,7 +450,7 @@ watch(locale, loadOverview)
       <article class="overview-panel message-panel">
         <header class="panel-heading">
           <div>
-            <span class="panel-kicker"><el-icon><Bell /></el-icon> INBOX</span>
+            <span class="panel-kicker"><el-icon><Bell /></el-icon> {{ t('displayLabels.inbox') }}</span>
             <h3>{{ t('dashboard.student.sections.notifications') }}</h3>
           </div>
           <button type="button" @click="router.push('/notifications')">
@@ -486,7 +486,7 @@ watch(locale, loadOverview)
       <article class="overview-panel exam-panel">
         <header class="panel-heading">
           <div>
-            <span class="panel-kicker"><el-icon><Clock /></el-icon> UPCOMING</span>
+            <span class="panel-kicker"><el-icon><Clock /></el-icon> {{ t('displayLabels.upcoming') }}</span>
             <h3>{{ t('dashboard.student.sections.exams') }}</h3>
           </div>
           <button type="button" @click="router.push('/exams')">
@@ -522,7 +522,7 @@ watch(locale, loadOverview)
       <article class="overview-panel grade-panel">
         <header class="panel-heading">
           <div>
-            <span class="panel-kicker"><el-icon><Reading /></el-icon> RESULTS</span>
+            <span class="panel-kicker"><el-icon><Reading /></el-icon> {{ t('displayLabels.results') }}</span>
             <h3>{{ t('dashboard.student.sections.grades') }}</h3>
           </div>
           <button type="button" @click="router.push('/grades')">

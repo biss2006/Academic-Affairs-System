@@ -525,7 +525,7 @@ onMounted(load);
   <div class="page-stack">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">IDENTITY & ACCESS</span>
+        <span class="section-kicker">{{ t('displayLabels.identityAccess') }}</span>
         <h2>{{ t("dataQuality.modules.identity") }}</h2>
         <p>
           {{
@@ -543,7 +543,7 @@ onMounted(load);
     <section class="data-card permission-model-card">
       <div class="permission-model-heading">
         <div>
-          <span class="section-kicker">ROLE CAPABILITY MAP</span>
+          <span class="section-kicker">{{ t('displayLabels.roleCapabilityMap') }}</span>
           <h3>{{ t("usersBatch.roleAndPermissionModel") }}</h3>
         </div>
         <el-tag effect="plain">{{

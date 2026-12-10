@@ -62,10 +62,10 @@ function resetSetupForm() {
   setupForm.startsAt = "";
   setupForm.endsAt = "";
   setupForm.dimensions = [
-    { name: "教学态度", maxScore: 20 },
-    { name: "教学内容", maxScore: 30 },
-    { name: "教学方法", maxScore: 30 },
-    { name: "教学效果", maxScore: 20 },
+    { name: t('businessDefaults.evaluation.attitude'), maxScore: 20 },
+    { name: t('businessDefaults.evaluation.content'), maxScore: 30 },
+    { name: t('businessDefaults.evaluation.methods'), maxScore: 30 },
+    { name: t('businessDefaults.evaluation.outcomes'), maxScore: 20 },
   ];
 }
 
@@ -425,7 +425,7 @@ onMounted(async () => {
   <div class="page-stack">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">EVALUATION</span>
+        <span class="section-kicker">{{ t('displayLabels.evaluation') }}</span>
         <h2>
           {{
             isStudent
@@ -971,7 +971,7 @@ onMounted(async () => {
       <section class="data-card closure-card">
         <div class="closure-heading">
           <div>
-            <span class="section-kicker">IMPROVEMENT LOOP</span>
+            <span class="section-kicker">{{ t('displayLabels.improvementLoop') }}</span>
             <h3>{{ t("evaluationBatch.teachingImprovementPlans") }}</h3>
             <p>
               {{
@@ -1036,7 +1036,7 @@ onMounted(async () => {
       <section class="data-card closure-card">
         <div class="closure-heading">
           <div>
-            <span class="section-kicker">OBSERVATION</span>
+            <span class="section-kicker">{{ t('displayLabels.observation') }}</span>
             <h3>{{ t("evaluationBatch.peerSupervisorEvaluation") }}</h3>
             <p>
               {{
@@ -1091,7 +1091,7 @@ onMounted(async () => {
       <section v-if="canReview" class="data-card closure-card">
         <div class="closure-heading">
           <div>
-            <span class="section-kicker">SEMESTER TRACKING</span>
+            <span class="section-kicker">{{ t('displayLabels.semesterTracking') }}</span>
             <h3>{{ t("evaluationBatch.improvementTrackingByTerm") }}</h3>
             <p>
               {{

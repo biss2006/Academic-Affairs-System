@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -18,7 +19,7 @@ public sealed partial class ApprovalsController
         if (page < 1 || pageSize is < 1 or > 100 || (long)page * pageSize > 100000) return BadRequest();
         if (!CanAuditType(type)) return Forbid();
         var query = AuditQuery(type);
-        if (query is null) return BadRequest(new { message = "不支持的审批类型。" });
+        if (query is null) return BadRequest(new { message = SharedResourceText.Get("ApprovalsAudit.Messages.UnsupportedApprovalType") });
         var total = await query.CountAsync(ct);
         var items = await query.OrderByDescending(x => x.Time).ThenBy(x => x.Id).ThenBy(x => x.SecondaryId)
             .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);

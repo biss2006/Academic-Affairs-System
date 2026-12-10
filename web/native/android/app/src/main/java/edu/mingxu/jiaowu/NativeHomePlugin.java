@@ -19,7 +19,7 @@ public class NativeHomePlugin extends Plugin {
     public void updateWidgets(PluginCall call) {
         JSObject payload = call.getObject("payload");
         if (payload == null) {
-            call.reject("缺少桌面组件数据。");
+            call.reject(getContext().getString(R.string.widget_missing_payload));
             return;
         }
 

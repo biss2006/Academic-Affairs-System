@@ -107,7 +107,7 @@ public sealed class AcademicCalendarController(
     [Authorize(Roles = Managers)]
     public async Task<ActionResult> PreviewHolidays(int year, CancellationToken cancellationToken)
     {
-        if (year is < 2000 or > 2100) return ValidationProblem("年份必须在 2000 至 2100 之间。");
+        if (year is < 2000 or > 2100) return ValidationProblem(SharedResourceText.Get("AcademicCalendar.Year.Range"));
         try
         {
             var result = await holidayCnClient.GetYearAsync(year, cancellationToken);
@@ -115,11 +115,11 @@ public sealed class AcademicCalendarController(
         }
         catch (HttpRequestException)
         {
-            return Problem("无法获取节假日数据，请检查网络后重试。", statusCode: StatusCodes.Status502BadGateway);
+            return Problem(SharedResourceText.Get("AcademicCalendar.Holiday.SourceUnavailable"), statusCode: StatusCodes.Status502BadGateway);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return Problem("无法获取节假日数据，请检查网络后重试。", statusCode: StatusCodes.Status502BadGateway);
+            return Problem(SharedResourceText.Get("AcademicCalendar.Holiday.SourceUnavailable"), statusCode: StatusCodes.Status502BadGateway);
         }
         catch (InvalidOperationException exception)
         {
@@ -131,12 +131,12 @@ public sealed class AcademicCalendarController(
     [Authorize(Roles = Managers)]
     public async Task<ActionResult> SyncHolidays(HolidaySyncRequest request, CancellationToken cancellationToken)
     {
-        if (request.Year is < 2000 or > 2100) return ValidationProblem("年份必须在 2000 至 2100 之间。");
-        if (!await db.AcademicTerms.AnyAsync(item => item.Id == request.AcademicTermId && item.IsEnabled, cancellationToken)) return ValidationProblem("学期不存在或已停用。");
+        if (request.Year is < 2000 or > 2100) return ValidationProblem(SharedResourceText.Get("AcademicCalendar.Year.Range"));
+        if (!await db.AcademicTerms.AnyAsync(item => item.Id == request.AcademicTermId && item.IsEnabled, cancellationToken)) return ValidationProblem(SharedResourceText.Get("AcademicCalendar.Term.Unavailable"));
         HolidayCnYear source;
         try { source = await holidayCnClient.GetYearAsync(request.Year, cancellationToken); }
-        catch (HttpRequestException) { return Problem("无法获取节假日数据，请检查网络后重试。", statusCode: StatusCodes.Status502BadGateway); }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return Problem("无法获取节假日数据，请检查网络后重试。", statusCode: StatusCodes.Status502BadGateway); }
+        catch (HttpRequestException) { return Problem(SharedResourceText.Get("AcademicCalendar.Holiday.SourceUnavailable"), statusCode: StatusCodes.Status502BadGateway); }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return Problem(SharedResourceText.Get("AcademicCalendar.Holiday.SourceUnavailable"), statusCode: StatusCodes.Status502BadGateway); }
         catch (InvalidOperationException exception) { return ValidationProblem(exception.Message); }
 
         var existing = await db.AcademicCalendarEvents.Where(item => item.AcademicTermId == request.AcademicTermId && item.Source == AcademicCalendarEventSource.HolidayCn && item.SourceYear == request.Year).ToListAsync(cancellationToken);
@@ -161,9 +161,9 @@ public sealed class AcademicCalendarController(
 
     private async Task<ActionResult?> ValidateAsync(AcademicCalendarEventRequest request, CancellationToken cancellationToken)
     {
-        if (request.EndsOn.HasValue && request.EndsOn < request.StartsOn) return ValidationProblem("结束日期不能早于开始日期。");
-        if (!await db.AcademicTerms.AnyAsync(x => x.Id == request.AcademicTermId && x.IsEnabled, cancellationToken)) return ValidationProblem("学期不存在或已停用。");
-        if (request.AudienceRoles.Any(role => !KnownRoles.Contains(role))) return ValidationProblem("包含无效的目标角色。");
+        if (request.EndsOn.HasValue && request.EndsOn < request.StartsOn) return ValidationProblem(SharedResourceText.Get("AcademicCalendar.Event.EndBeforeStart"));
+        if (!await db.AcademicTerms.AnyAsync(x => x.Id == request.AcademicTermId && x.IsEnabled, cancellationToken)) return ValidationProblem(SharedResourceText.Get("AcademicCalendar.Term.Unavailable"));
+        if (request.AudienceRoles.Any(role => !KnownRoles.Contains(role))) return ValidationProblem(SharedResourceText.Get("AcademicCalendar.AudienceRole.Invalid"));
         return null;
     }
 

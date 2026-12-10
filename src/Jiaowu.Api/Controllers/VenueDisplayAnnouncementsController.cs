@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -33,7 +34,7 @@ public sealed class VenueDisplayAnnouncementsController(AppDbContext db) : Contr
         var announcement = new VenueDisplayAnnouncement { Title = request.Title.Trim(), Content = request.Content.Trim() };
         var error = Validate(announcement, request);
         if (error is not null) return ValidationProblem(error);
-        if (!await TargetExistsAsync(request.Scope, request.TargetId, cancellationToken)) return ValidationProblem("公告投放目标不存在或已停用。");
+        if (!await TargetExistsAsync(request.Scope, request.TargetId, cancellationToken)) return ValidationProblem(SharedResourceText.Get("VenueDisplayAnnouncements.Messages.DisplayTargetUnavailable"));
         Apply(announcement, request);
         db.VenueDisplayAnnouncements.Add(announcement);
         await db.SaveChangesAsync(cancellationToken);
@@ -48,7 +49,7 @@ public sealed class VenueDisplayAnnouncementsController(AppDbContext db) : Contr
         announcement.Title = request.Title.Trim(); announcement.Content = request.Content.Trim();
         var error = Validate(announcement, request);
         if (error is not null) return ValidationProblem(error);
-        if (!await TargetExistsAsync(request.Scope, request.TargetId, cancellationToken)) return ValidationProblem("公告投放目标不存在或已停用。");
+        if (!await TargetExistsAsync(request.Scope, request.TargetId, cancellationToken)) return ValidationProblem(SharedResourceText.Get("VenueDisplayAnnouncements.Messages.DisplayTargetUnavailable"));
         Apply(announcement, request);
         await db.SaveChangesAsync(cancellationToken);
         return NoContent();

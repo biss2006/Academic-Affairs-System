@@ -39,7 +39,7 @@ public sealed class CoursesController(
     {
         pageSize = Math.Clamp(pageSize, 10, 100);
         if (!CursorToken.TryDecode<CourseCursor>(cursor, out var after))
-            return BadRequest("课程游标无效。");
+            return BadRequest(SharedResourceText.Get("Courses.Messages.InvalidCursor"));
         var scope = currentUserDataScope.Current;
         var canManageAll = scope.IsInRole(SystemRoles.SuperAdmin) ||
                            scope.IsInRole(SystemRoles.AcademicAdmin);
@@ -226,7 +226,7 @@ public sealed class CoursesController(
         var validation = await ValidateAsync(id, request, cancellationToken);
         if (validation is not null) return validation;
 
-        if (entity.IsArchived) return Conflict(new ProblemDetails { Detail = "已归档课程请先恢复后再编辑。", Status = 409 });
+        if (entity.IsArchived) return Conflict(new ProblemDetails { Detail = SharedResourceText.Get("Courses.Messages.RestoreBeforeEditing"), Status = 409 });
         entity.Code = request.Code.Trim();
         entity.Name = request.Name.Trim();
         entity.EnglishName = Normalize(request.EnglishName);
@@ -265,7 +265,7 @@ public sealed class CoursesController(
         var entity = await db.Courses.FindAsync([id], cancellationToken);
         if (entity is null) return NotFound();
         if (!CanManage(entity.CollegeId, entity.Nature)) return Forbid();
-        if (entity.IsArchived) return Conflict(new ProblemDetails { Detail = "已归档课程不能删除。", Status = 409 });
+        if (entity.IsArchived) return Conflict(new ProblemDetails { Detail = SharedResourceText.Get("Courses.Messages.ArchivedCannotDelete"), Status = 409 });
         db.Courses.Remove(entity);
         return await SaveAsync(id, false, cancellationToken);
     }
@@ -277,29 +277,29 @@ public sealed class CoursesController(
     {
         if (!CanManage(request.CollegeId, request.Nature)) return Forbid();
         if (!await db.Colleges.AnyAsync(x => x.Id == request.CollegeId, cancellationToken))
-            return ValidationProblem("所选学院不存在。");
+            return ValidationProblem(SharedResourceText.Get("BaseData.College.NotFound"));
         if (!await db.CourseCategories.AnyAsync(
                 x => x.Id == request.CourseCategoryId && x.IsEnabled,
                 cancellationToken))
-            return ValidationProblem("所选课程分类不存在或已停用。");
+            return ValidationProblem(SharedResourceText.Get("Courses.Messages.CategoryUnavailable"));
         if (request.LectureHours + request.PracticeHours > request.TotalHours)
-            return ValidationProblem("讲授学时与实践学时之和不能超过总学时。");
+            return ValidationProblem(SharedResourceText.Get("Courses.Messages.HoursExceedTotal"));
 
         var prerequisiteIds = NormalizePrerequisiteIds(request).ToArray();
         if (prerequisiteIds.Contains(courseId))
-            return ValidationProblem("课程不能把自身设置为先修课程。");
+            return ValidationProblem(SharedResourceText.Get("Courses.Messages.SelfPrerequisite"));
         var accessiblePrerequisiteCount = await ScopedCourses()
             .CountAsync(x =>
                 prerequisiteIds.Contains(x.Id) &&
                 x.IsEnabled,
                 cancellationToken);
         if (accessiblePrerequisiteCount != prerequisiteIds.Length)
-            return ValidationProblem("包含不存在、已停用或不在当前数据范围内的先修课程。");
+            return ValidationProblem(SharedResourceText.Get("Courses.Messages.PrerequisiteUnavailable"));
         if (await CreatesPrerequisiteCycleAsync(
                 courseId,
                 prerequisiteIds,
                 cancellationToken))
-            return ValidationProblem("先修关系不能形成循环依赖。");
+            return ValidationProblem(SharedResourceText.Get("Courses.Messages.PrerequisiteCycle"));
         return null;
     }
 
@@ -399,7 +399,7 @@ public sealed class CoursesController(
             return Conflict(new ProblemDetails
             {
                 Title = SharedResourceText.Get(null, "Errors.OperationFailed.Title"),
-                Detail = "课程编码已存在，或课程已被其他教学业务引用。",
+                Detail = SharedResourceText.Get("Courses.Messages.DuplicateCodeOrReferenced"),
                 Status = StatusCodes.Status409Conflict
             });
         }

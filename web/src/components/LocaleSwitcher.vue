@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { currentLocale, setLocale, supportedLocales, type AppLocale } from '../i18n'
+import { currentLocale, localeSettings, setLocale, supportedLocales, type AppLocale } from '../i18n'
 
 const { t } = useI18n()
 const options = computed(() => supportedLocales.map((value) => ({
   value,
-  label: value === 'zh-CN' ? t('locale.zhCN') : t('locale.enUS'),
+  label: t(localeSettings[value].labelKey),
 })))
 </script>
 

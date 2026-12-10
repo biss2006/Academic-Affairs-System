@@ -204,7 +204,7 @@ onBeforeUnmount(() => {
   <div class="page-stack course-statistics" v-loading="loading">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">COURSE INSIGHT</span>
+        <span class="section-kicker">{{ t('displayLabels.courseInsight') }}</span>
         <h2>{{ report?.courseName ?? t('courseStats.title') }}</h2><p>{{ report?.courseCode }} · {{ report?.termName }} · {{ t('courseStats.publishedOnly') }}</p>
       </div>
       <div class="actions">
@@ -239,19 +239,19 @@ onBeforeUnmount(() => {
         </dl>
       </article>
     </section>
-    <section v-if="recommendation" class="action-advice"><span>ACTION ADVICE</span><p>{{ recommendation }}</p></section>
+    <section v-if="recommendation" class="action-advice"><span>{{ t('displayLabels.actionAdvice') }}</span><p>{{ recommendation }}</p></section>
     <el-empty v-else-if="!loading" :description="t('courseStats.empty')" />
 
     <section v-if="rows.length" class="chart-panel">
       <div class="chart-heading">
-        <div><span class="section-kicker">SCORE DISTRIBUTION</span><h3>{{ t('courseStats.distributionTitle', { scope: selectedRow?.label }) }}</h3></div><p>{{ t('courseStats.distributionDescription', { count: selectedRow?.value.studentCount }) }}</p>
+        <div><span class="section-kicker">{{ t('displayLabels.scoreDistribution') }}</span><h3>{{ t('courseStats.distributionTitle', { scope: selectedRow?.label }) }}</h3></div><p>{{ t('courseStats.distributionDescription', { count: selectedRow?.value.studentCount }) }}</p>
       </div>
       <div ref="chartElement" class="score-chart" />
     </section>
 
     <section v-if="rows.length" class="chart-panel comparison-panel">
       <div class="chart-heading">
-        <div><span class="section-kicker">LEVEL COMPARISON</span><h3>{{ t('courseStats.comparisonTitle') }}</h3></div><p>{{ t('courseStats.comparisonDescription') }}</p>
+        <div><span class="section-kicker">{{ t('displayLabels.levelComparison') }}</span><h3>{{ t('courseStats.comparisonTitle') }}</h3></div><p>{{ t('courseStats.comparisonDescription') }}</p>
       </div>
       <div ref="comparisonChartElement" class="score-chart" />
     </section>

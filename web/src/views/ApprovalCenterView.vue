@@ -991,7 +991,7 @@ onMounted(async () => {
   <div class="page-stack appr-page">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">APPROVAL CENTER</span>
+        <span class="section-kicker">{{ t('displayLabels.approvalCenter') }}</span>
         <h2>{{ t("dashboard.admin.actions.approvals.label") }}</h2>
         <p>
           {{
@@ -1184,7 +1184,7 @@ onMounted(async () => {
       >
         <span class="launch-icon"><DocumentChecked /></span>
         <span class="launch-copy">
-          <small>COURSE EXEMPTION</small>
+          <small>{{ t('displayLabels.courseExemption') }}</small>
           <b>{{ t("approvalBatch.requestExemption") }}</b>
           <em>{{
             t(
@@ -1208,7 +1208,7 @@ onMounted(async () => {
       >
         <span class="launch-icon"><Clock /></span>
         <span class="launch-copy">
-          <small>DEFERRED EXAM</small>
+          <small>{{ t('displayLabels.deferredExam') }}</small>
           <b>{{ t("approvalBatch.requestDeferredExam") }}</b>
           <em>{{
             t("approvalBatch.courseAndTeachingClassDetailsAreSubmittedTogether")
@@ -1230,7 +1230,7 @@ onMounted(async () => {
       >
         <span class="launch-icon"><Switch /></span>
         <span class="launch-copy">
-          <small>COURSE SUBSTITUTION</small>
+          <small>{{ t('displayLabels.courseSubstitution') }}</small>
           <b>{{ t("approvalBatch.requestCourseSubstitution2") }}</b>
           <em>{{ t("approvalBatch.currentOrFailedCoursePassedCourse") }}</em>
         </span>
@@ -1258,7 +1258,7 @@ onMounted(async () => {
       >
         <span class="launch-icon"><Switch /></span>
         <span class="launch-copy">
-          <small>COURSE ADJUSTMENT</small>
+          <small>{{ t('displayLabels.courseAdjustment') }}</small>
           <b>{{ t("approvalBatch.requestAClassAdjustment") }}</b>
           <em>{{
             t(
@@ -1277,7 +1277,7 @@ onMounted(async () => {
       >
         <span class="launch-icon"><DocumentChecked /></span>
         <span class="launch-copy">
-          <small>GRADE MODIFICATION</small>
+          <small>{{ t('displayLabels.gradeModification') }}</small>
           <b>{{ t("approvalBatch.requestAGradeChange") }}</b>
           <em>{{
             t("approvalBatch.submitTheReasonForTheCorrectionForReview")

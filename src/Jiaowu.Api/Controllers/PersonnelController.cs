@@ -126,7 +126,7 @@ public sealed class PersonnelController(
         var validation = await ValidateCollegeAsync(request.CollegeId, cancellationToken);
         if (validation is not null) return validation;
 
-        if (entity.IsArchived) return ConflictProblem("已归档人员请先恢复后再编辑。");
+        if (entity.IsArchived) return ConflictProblem(SharedResourceText.Get("Personnel.Messages.RestoreArchivedBeforeEditing"));
         entity.TeacherNumber = request.TeacherNumber.Trim();
         entity.Name = request.Name.Trim();
         entity.Gender = request.Gender;
@@ -150,10 +150,10 @@ public sealed class PersonnelController(
         if (!CanAccessCollege(entity.CollegeId)) return Forbid();
         if (entity.UserId.HasValue)
         {
-            return ConflictProblem("教师已关联登录账号，请先解除账号关联后再删除。");
+            return ConflictProblem(SharedResourceText.Get("Personnel.Messages.TeacherAccountLinked"));
         }
 
-        if (entity.IsArchived) return ConflictProblem("已归档人员不能删除。");
+        if (entity.IsArchived) return ConflictProblem(SharedResourceText.Get("Personnel.Messages.ArchivedCannotDelete"));
         db.Teachers.Remove(entity);
         return await SaveNoContentAsync(cancellationToken);
     }
@@ -174,18 +174,18 @@ public sealed class PersonnelController(
                 if (!CanAccessCollege(teacher.CollegeId)) return Forbid();
                 if (teacher.IsArchived || teacher.Status != TeacherStatus.Active)
                 {
-                    return ConflictProblem("仅在职教师可以激活登录账号。");
+                    return ConflictProblem(SharedResourceText.Get("Personnel.Messages.ActiveTeacherRequired"));
                 }
                 if (teacher.UserId.HasValue)
                 {
-                    return ConflictProblem("该教师档案已经关联登录账号。");
+                    return ConflictProblem(SharedResourceText.Get("Personnel.Messages.TeacherAlreadyLinked"));
                 }
 
                 var userName = teacher.TeacherNumber.Trim();
                 if (await userManager.FindByNameAsync(userName) is not null)
                 {
                     return ConflictProblem(
-                        "该工号已有登录账号但未正确关联，请到账号管理中核对。");
+                        SharedResourceText.Get("Personnel.Messages.TeacherAccountLinkMismatch"));
                 }
 
                 var user = new ApplicationUser
@@ -363,7 +363,7 @@ public sealed class PersonnelController(
             .Select(x => new { x.Id, CollegeId = x.Major!.CollegeId })
             .FirstOrDefaultAsync(cancellationToken);
         if (targetClass is null)
-            return ValidationProblem("所选行政班不存在。");
+            return ValidationProblem(SharedResourceText.Get("Personnel.Messages.ClassNotFound"));
         if (!CanAccessCollege(targetClass.CollegeId))
             return Forbid();
 
@@ -422,13 +422,13 @@ public sealed class PersonnelController(
             .Select(x => new { x.Id, CollegeId = x.Major!.CollegeId })
             .FirstOrDefaultAsync(cancellationToken);
         if (targetClass is null)
-            return ValidationProblem("所选行政班不存在。");
+            return ValidationProblem(SharedResourceText.Get("Personnel.Messages.ClassNotFound"));
         if (!CanAccessCollege(targetClass.CollegeId))
             return Forbid();
 
-        if (entity.IsArchived) return ConflictProblem("已归档人员请先恢复后再编辑。");
+        if (entity.IsArchived) return ConflictProblem(SharedResourceText.Get("Personnel.Messages.RestoreArchivedBeforeEditing"));
         if (entity.Status != request.Status || entity.AdministrativeClassId != request.AdministrativeClassId)
-            return ConflictProblem("现有学生的学籍状态或行政班不能在档案编辑中直接修改，请通过学籍异动或档案纠错办理。");
+            return ConflictProblem(SharedResourceText.Get("Personnel.Messages.StudentStatusOrClassChangeRestricted"));
         entity.StudentNumber = request.StudentNumber.Trim();
         entity.Name = request.Name.Trim();
         entity.Gender = request.Gender;
@@ -473,10 +473,10 @@ public sealed class PersonnelController(
         if (!CanAccessCollege(entity.AdministrativeClass!.Major!.CollegeId)) return Forbid();
         if (entity.UserId.HasValue)
         {
-            return ConflictProblem("学生已关联登录账号，请先解除账号关联后再删除。");
+            return ConflictProblem(SharedResourceText.Get("Personnel.Messages.StudentAccountLinked"));
         }
 
-        if (entity.IsArchived) return ConflictProblem("已归档人员不能删除。");
+        if (entity.IsArchived) return ConflictProblem(SharedResourceText.Get("Personnel.Messages.ArchivedCannotDelete"));
         db.Students.Remove(entity);
         return await SaveNoContentAsync(cancellationToken);
     }
@@ -536,7 +536,7 @@ public sealed class PersonnelController(
     {
         if (!CanAccessCollege(collegeId)) return Forbid();
         if (!await db.Colleges.AnyAsync(x => x.Id == collegeId, cancellationToken))
-            return ValidationProblem("所选学院不存在。");
+            return ValidationProblem(SharedResourceText.Get("BaseData.College.NotFound"));
         return null;
     }
 
@@ -557,7 +557,7 @@ public sealed class PersonnelController(
         }
         catch (DbUpdateException)
         {
-            return ConflictProblem("编号已存在，或关联数据无效。");
+            return ConflictProblem(SharedResourceText.Get("Personnel.Messages.DuplicateCodeOrInvalidReference"));
         }
     }
 
@@ -576,7 +576,7 @@ public sealed class PersonnelController(
         }
         catch (DbUpdateException)
         {
-            return ConflictProblem("编号已存在，或该档案已被其他业务引用。");
+            return ConflictProblem(SharedResourceText.Get("Personnel.Messages.DuplicateCodeOrReferenced"));
         }
     }
 

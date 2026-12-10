@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using System.Security.Claims;
@@ -23,11 +24,11 @@ public sealed class TuitionController(AppDbContext db) : ControllerBase
     [HttpPut("terms/{termId:guid}/credit-price"), Authorize(Roles = Managers)]
     public async Task<ActionResult> SetCreditPrice(Guid termId, TuitionPriceRequest request, CancellationToken ct)
     {
-        if (request.CreditUnitPrice < 0) return BadRequest(new { message = "每学分金额不能为负数。" });
+        if (request.CreditUnitPrice < 0) return BadRequest(new { message = SharedResourceText.Get("Tuition.Messages.NegativeCreditPrice") });
         if (!await db.AcademicTerms.AnyAsync(x => x.Id == termId, ct)) return NotFound();
         var setting = await db.TuitionTermSettings.SingleOrDefaultAsync(x => x.AcademicTermId == termId, ct);
         if (setting is null) { setting = new TuitionTermSetting { AcademicTermId = termId, CreditUnitPrice = request.CreditUnitPrice }; db.TuitionTermSettings.Add(setting); }
-        else if (setting.Status is TuitionTermStatus.Closed or TuitionTermStatus.Reconciliation) return Conflict(new { message = "学期已进入结算或关闭，不能修改单价。" });
+        else if (setting.Status is TuitionTermStatus.Closed or TuitionTermStatus.Reconciliation) return Conflict(new { message = SharedResourceText.Get("Tuition.Messages.CreditPriceLocked") });
         else setting.CreditUnitPrice = request.CreditUnitPrice;
         await db.SaveChangesAsync(ct); return NoContent();
     }
@@ -42,24 +43,24 @@ public sealed class TuitionController(AppDbContext db) : ControllerBase
     {
         IReadOnlyList<ExcelRow> rows; try { rows = await ExcelWorkbookHelper.ReadAsync(file, ["学号", "基础学费", "住宿费"], ct); } catch (InvalidDataException ex) { return BadRequest(new { message = ex.Message }); }
         if (!await db.AcademicTerms.AnyAsync(x => x.Id == termId, ct)) return NotFound();
-        if (rows.Count == 0) return BadRequest(new { message = "Excel 中没有可导入的数据行，请从第 2 行开始填写。" });
+        if (rows.Count == 0) return BadRequest(new { message = SharedResourceText.Get("Tuition.Messages.NoImportRows") });
         var errors = new List<string>();
         var inputs = new List<(int RowNumber, string Number, decimal Base, decimal Accommodation)>();
         foreach (var row in rows)
         {
             var number = row["学号"];
-            if (string.IsNullOrWhiteSpace(number)) { errors.Add($"第 {row.RowNumber} 行：学号不能为空。"); continue; }
+            if (string.IsNullOrWhiteSpace(number)) { errors.Add(SharedResourceText.Get("ExcelImport.Row.StudentNumberRequired", row.RowNumber)); continue; }
             if (!decimal.TryParse(row["基础学费"], out var baseTuition) || baseTuition < 0)
-                errors.Add($"第 {row.RowNumber} 行：基础学费必须是大于等于 0 的数字。");
+                errors.Add(SharedResourceText.Get("Tuition.Import.InvalidBaseTuition", row.RowNumber));
             if (!decimal.TryParse(row["住宿费"], out var accommodation) || accommodation < 0)
-                errors.Add($"第 {row.RowNumber} 行：住宿费必须是大于等于 0 的数字。");
+                errors.Add(SharedResourceText.Get("Tuition.Import.InvalidHousingFee", row.RowNumber));
             if (baseTuition >= 0 && accommodation >= 0) inputs.Add((row.RowNumber, number, baseTuition, accommodation));
         }
         if (errors.Count > 0) return BadRequest(new { message = string.Join("；", errors.Take(20)) });
-        if (inputs.GroupBy(x => x.Number).Any(x => x.Count() > 1)) return BadRequest(new { message = "Excel 中存在重复学号，请每名学生只保留一行。" });
+        if (inputs.GroupBy(x => x.Number).Any(x => x.Count() > 1)) return BadRequest(new { message = SharedResourceText.Get("Tuition.Messages.DuplicateImportStudentNumbers") });
         var students = await db.Students.Where(x => inputs.Select(i => i.Number).Contains(x.StudentNumber)).ToDictionaryAsync(x => x.StudentNumber, ct);
         var missingNumbers = inputs.Where(x => !students.ContainsKey(x.Number)).Select(x => $"第 {x.RowNumber} 行（{x.Number}）").Take(20).ToArray();
-        if (missingNumbers.Length > 0) return BadRequest(new { message = $"以下学号未匹配学生：{string.Join("、", missingNumbers)}。" });
+        if (missingNumbers.Length > 0) return BadRequest(new { message = SharedResourceText.Get("Tuition.Messages.UnmatchedStudentNumbers", string.Join(", ", missingNumbers)) });
         foreach (var input in inputs)
         {
             var bill = await db.TuitionBills.SingleOrDefaultAsync(x => x.AcademicTermId == termId && x.StudentId == students[input.Number].Id, ct);
@@ -74,9 +75,9 @@ public sealed class TuitionController(AppDbContext db) : ControllerBase
     public async Task<ActionResult> LockCredits(Guid termId, CancellationToken ct)
     {
         var setting = await db.TuitionTermSettings.SingleOrDefaultAsync(x => x.AcademicTermId == termId, ct);
-        if (setting is null) return BadRequest(new { message = "请先设定每学分金额。" });
-        if (setting.Status is TuitionTermStatus.Closed or TuitionTermStatus.Reconciliation) return Conflict(new { message = "学期已进入结算或关闭，不能重新计算学分费。" });
-        if (await db.CourseSelectionRounds.AnyAsync(x => x.AcademicTermId == termId && x.Status != CourseSelectionRoundStatus.Closed, ct)) return Conflict(new { message = "本学期仍有未结束的选课轮次，不能锁定学分费。" });
+        if (setting is null) return BadRequest(new { message = SharedResourceText.Get("Tuition.Messages.CreditPriceRequired") });
+        if (setting.Status is TuitionTermStatus.Closed or TuitionTermStatus.Reconciliation) return Conflict(new { message = SharedResourceText.Get("Tuition.Messages.RecalculationUnavailable") });
+        if (await db.CourseSelectionRounds.AnyAsync(x => x.AcademicTermId == termId && x.Status != CourseSelectionRoundStatus.Closed, ct)) return Conflict(new { message = SharedResourceText.Get("Tuition.Messages.OpenEnrollmentRounds") });
         // Students take both class-assigned courses and individually selected courses.
         // A selection-only sum omits most of a student's regular course load.
         var classCourses = await (
@@ -150,7 +151,7 @@ public sealed class TuitionController(AppDbContext db) : ControllerBase
     }
 
     [HttpPost("terms/{termId:guid}/open-payment"), Authorize(Roles = Managers)]
-    public async Task<ActionResult> OpenPayment(Guid termId, CancellationToken ct) { var setting = await db.TuitionTermSettings.SingleOrDefaultAsync(x => x.AcademicTermId == termId, ct); if (setting is null || setting.Status != TuitionTermStatus.CreditsLocked) return Conflict(new { message = "请先锁定学分费。" }); setting.Status = TuitionTermStatus.OpenForPayment; await db.SaveChangesAsync(ct); return NoContent(); }
+    public async Task<ActionResult> OpenPayment(Guid termId, CancellationToken ct) { var setting = await db.TuitionTermSettings.SingleOrDefaultAsync(x => x.AcademicTermId == termId, ct); if (setting is null || setting.Status != TuitionTermStatus.CreditsLocked) return Conflict(new { message = SharedResourceText.Get("Tuition.Messages.CreditFeesNotLocked") }); setting.Status = TuitionTermStatus.OpenForPayment; await db.SaveChangesAsync(ct); return NoContent(); }
 
     [HttpGet("bills"), Authorize(Roles = Managers)]
     public async Task<ActionResult> Bills(Guid termId, [FromQuery] string? keyword, [FromQuery] int? grade = null,
@@ -184,7 +185,7 @@ public sealed class TuitionController(AppDbContext db) : ControllerBase
     {
         pageSize = Math.Clamp(pageSize, 10, 100);
         if (!CursorToken.TryDecode<TuitionPaymentCursor>(cursor, out var after))
-            return BadRequest("缴费记录游标无效。");
+            return BadRequest(SharedResourceText.Get("Tuition.Messages.InvalidPaymentCursor"));
         var source = db.TuitionPayments.AsNoTracking();
         if (termId.HasValue) source = source.Where(x => x.TuitionBill!.AcademicTermId == termId.Value);
         if (grade.HasValue) source = source.Where(x => x.TuitionBill!.Student!.AdministrativeClass!.Grade == grade.Value);
@@ -302,14 +303,14 @@ public sealed class TuitionController(AppDbContext db) : ControllerBase
             db.ChangeTracker.Clear();
             var bill = await db.TuitionBills.AsNoTracking().Include(x => x.Student).SingleOrDefaultAsync(x => x.Id == billId && (!student || x.Student!.UserId == userId), ct);
             if (bill is null) return NotFound();
-            if (!await db.TuitionTermSettings.AnyAsync(x => x.AcademicTermId == bill.AcademicTermId && x.Status == TuitionTermStatus.OpenForPayment, ct)) return Conflict(new { message = "当前学期尚未开放缴费。" });
+            if (!await db.TuitionTermSettings.AnyAsync(x => x.AcademicTermId == bill.AcademicTermId && x.Status == TuitionTermStatus.OpenForPayment, ct)) return Conflict(new { message = SharedResourceText.Get("Tuition.Messages.PaymentsNotOpen") });
             var due = Due(bill, item);
-            if (due <= 0) return Conflict(new { message = "该项目没有待缴金额。" });
+            if (due <= 0) return Conflict(new { message = SharedResourceText.Get("Tuition.Messages.NoAmountDue") });
             var now = DateTime.UtcNow;
             var changed = await MarkPaidAsync(bill, item, due, ct);
-            if (changed != 1) return Conflict(new { message = "账单已发生变化，请刷新后重试。" });
+            if (changed != 1) return Conflict(new { message = SharedResourceText.Get("Tuition.Messages.BillChanged") });
             var wallet = await WalletDebit.TryDebitAsync(db, bill.StudentId, due, userId, $"学费缴纳：{ItemName(item)}", ct);
-            if (!wallet) return Conflict(new { message = "校园余额不足。" });
+            if (!wallet) return Conflict(new { message = SharedResourceText.Get("Tuition.Messages.InsufficientBalance") });
             db.TuitionPayments.Add(new TuitionPayment { TuitionBillId = bill.Id, Item = item, Amount = due, Method = TuitionPaymentMethod.Balance, ConfirmedByUserId = userId, ConfirmedAt = now });
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
@@ -322,15 +323,15 @@ public sealed class TuitionController(AppDbContext db) : ControllerBase
     {
         if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Forbid();
         if (!Enum.IsDefined(item)) return BadRequest();
-        if (request.ReferenceNumber?.Trim().Length > 100) return BadRequest(new { message = "凭证号不能超过 100 个字符。" });
+        if (request.ReferenceNumber?.Trim().Length > 100) return BadRequest(new { message = SharedResourceText.Get("Tuition.Messages.ReceiptNumberTooLong") });
         return await db.ExecuteInRetriableTransactionAsync<ActionResult>(async transaction =>
         {
             db.ChangeTracker.Clear();
             var bill = await db.TuitionBills.AsNoTracking().SingleOrDefaultAsync(x => x.Id == billId, ct);
             if (bill is null) return NotFound();
             var due = Due(bill, item);
-            if (due <= 0) return Conflict(new { message = "该项目没有待缴金额。" });
-            if (await MarkPaidAsync(bill, item, due, ct) != 1) return Conflict(new { message = "账单已发生变化，请刷新后重试。" });
+            if (due <= 0) return Conflict(new { message = SharedResourceText.Get("Tuition.Messages.NoAmountDue") });
+            if (await MarkPaidAsync(bill, item, due, ct) != 1) return Conflict(new { message = SharedResourceText.Get("Tuition.Messages.BillChanged") });
             db.TuitionPayments.Add(new TuitionPayment { TuitionBillId = bill.Id, Item = item, Amount = due, Method = TuitionPaymentMethod.Offline, ReferenceNumber = request.ReferenceNumber?.Trim(), ConfirmedByUserId = userId, ConfirmedAt = DateTime.UtcNow });
             await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct); return NoContent();
         }, ct);

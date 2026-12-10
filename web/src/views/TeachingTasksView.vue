@@ -1017,7 +1017,7 @@ onMounted(async () => {
     </el-dialog>
     <section class="page-intro">
       <div>
-        <span class="section-kicker">TEACHING COMMISSION</span>
+        <span class="section-kicker">{{ t('displayLabels.teachingCommission') }}</span>
         <h2>{{ t("dashboard.teacher.teachingTasks") }}</h2>
         <p>
           {{

@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Jiaowu.Api.Contracts;
@@ -35,7 +36,7 @@ public sealed class UsersController(
         CancellationToken cancellationToken = default)
     {
         if (page < 1 || pageSize is < 1 or > 100)
-            return ValidationProblem("页码必须大于 0，且每页条数应在 1 至 100 之间。");
+            return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Page.Range"));
 
         // Connector/NET 10.0.9 currently has a provider-side command creation
         // failure with this Identity query on EF Core 10.0.11. Keep the normal
@@ -278,7 +279,7 @@ public sealed class UsersController(
         CancellationToken cancellationToken = default)
     {
         if (page < 1 || pageSize is < 1 or > 100)
-            return ValidationProblem("页码必须大于 0，且每页条数应在 1 至 100 之间。");
+            return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Page.Range"));
 
         var source = db.AdministrativeClasses.AsNoTracking()
             .Where(x => x.IsEnabled && x.Major!.CollegeId == collegeId);
@@ -404,7 +405,7 @@ public sealed class UsersController(
         if (user is null) return NotFound();
         if (User.FindFirstValue(ClaimTypes.NameIdentifier) == id.ToString() &&
             !request.IsEnabled)
-            return ValidationProblem("不能停用当前登录账号。");
+            return ValidationProblem(SharedResourceText.Get("Users.Messages.CannotDisableCurrentAccount"));
 
         user.IsEnabled = request.IsEnabled;
         var result = await userManager.UpdateAsync(user);
@@ -450,7 +451,7 @@ public sealed class UsersController(
                         StringComparer.OrdinalIgnoreCase))
                 {
                     return ValidationProblem(
-                        "不能移除当前账号的超级管理员角色。");
+                        SharedResourceText.Get("Users.Messages.CannotRemoveCurrentSuperAdminRole"));
                 }
 
                 user.StaffNumber = staffNumber;
@@ -511,13 +512,13 @@ public sealed class UsersController(
 
     private ActionResult? ValidateRoles(IReadOnlyCollection<string> roles)
     {
-        if (roles.Count == 0) return ValidationProblem("至少需要分配一个角色。");
+        if (roles.Count == 0) return ValidationProblem(SharedResourceText.Get("Users.Messages.RoleRequired"));
         var invalidRoles = roles
             .Except(SystemRoles.All, StringComparer.OrdinalIgnoreCase)
             .ToArray();
         return invalidRoles.Length == 0
             ? null
-            : ValidationProblem($"无效角色：{string.Join("、", invalidRoles)}");
+            : ValidationProblem(SharedResourceText.Get("Users.Messages.InvalidRoles", string.Join(", ", invalidRoles)));
     }
 
     private async Task<(Teacher? Teacher, Student? Student, ActionResult? Error)>
@@ -534,7 +535,7 @@ public sealed class UsersController(
             StringComparer.OrdinalIgnoreCase);
         if (!needsTeacher && !needsStudent) return (null, null, null);
         if (string.IsNullOrWhiteSpace(staffNumber))
-            return (null, null, ValidationProblem("教师或学生角色必须填写对应的工号/学号。"));
+            return (null, null, ValidationProblem(SharedResourceText.Get("Users.Messages.TeacherOrStudentNumberRequired")));
 
         Teacher? teacher = null;
         Student? student = null;
@@ -543,18 +544,18 @@ public sealed class UsersController(
             teacher = await db.Teachers.SingleOrDefaultAsync(
                 x => x.TeacherNumber == staffNumber);
             if (teacher is null)
-                return (null, null, ValidationProblem("未找到与该工号对应的教师档案。"));
+                return (null, null, ValidationProblem(SharedResourceText.Get("Users.Messages.TeacherRecordNotFound")));
             if (teacher.UserId.HasValue && teacher.UserId != currentUserId)
-                return (null, null, ConflictProblem("该教师档案已经关联其他账号。"));
+                return (null, null, ConflictProblem(SharedResourceText.Get("Users.Messages.TeacherLinkedElsewhere")));
         }
         if (needsStudent)
         {
             student = await db.Students.SingleOrDefaultAsync(
                 x => x.StudentNumber == staffNumber);
             if (student is null)
-                return (null, null, ValidationProblem("未找到与该学号对应的学生档案。"));
+                return (null, null, ValidationProblem(SharedResourceText.Get("Users.Messages.StudentRecordNotFound")));
             if (student.UserId.HasValue && student.UserId != currentUserId)
-                return (null, null, ConflictProblem("该学生档案已经关联其他账号。"));
+                return (null, null, ConflictProblem(SharedResourceText.Get("Users.Messages.StudentLinkedElsewhere")));
         }
 
         return (teacher, student, null);
@@ -609,7 +610,7 @@ public sealed class UsersController(
                 .ToArrayAsync(cancellationToken)
             : requestedClassIds.Distinct().ToArray();
         if (!hasCounselorRole && classIds.Length > 0)
-            return ([], ValidationProblem("只有辅导员角色可以绑定所带行政班。"));
+            return ([], ValidationProblem(SharedResourceText.Get("Users.Messages.CounselorRequiredForClassScope")));
         if (classIds.Length == 0) return ([], null);
 
         var classes = await db.AdministrativeClasses
@@ -617,9 +618,9 @@ public sealed class UsersController(
             .Where(x => classIds.Contains(x.Id))
             .ToListAsync(cancellationToken);
         if (classes.Count != classIds.Length)
-            return ([], ValidationProblem("所选行政班中包含不存在的记录。"));
+            return ([], ValidationProblem(SharedResourceText.Get("Users.Messages.InvalidAdministrativeClasses")));
         if (collegeId.HasValue && classes.Any(x => x.Major!.CollegeId != collegeId.Value))
-            return ([], ValidationProblem("辅导员只能绑定所属学院的行政班。"));
+            return ([], ValidationProblem(SharedResourceText.Get("Users.Messages.CounselorClassesOutsideCollege")));
 
         var occupied = classes
             .Where(x => x.CounselorUserId.HasValue &&
@@ -680,7 +681,7 @@ public sealed class UsersController(
     private ActionResult ConflictProblem(string detail) =>
         Conflict(new ProblemDetails
         {
-            Title = "账号关联冲突",
+            Title = SharedResourceText.Get("Users.Messages.AccountLinkConflict"),
             Detail = detail,
             Status = StatusCodes.Status409Conflict
         });

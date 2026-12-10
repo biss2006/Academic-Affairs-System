@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Data;
 using System.Net;
@@ -48,7 +49,7 @@ public sealed class NotificationsController(
     {
         pageSize = Math.Clamp(pageSize, 1, 100);
         if (!CursorToken.TryDecode<NotificationCursor>(cursor, out var after))
-            return BadRequest("通知游标无效。");
+            return BadRequest(SharedResourceText.Get("Notifications.Messages.InvalidCursor"));
         var userId = currentUserDataScope.Current.UserId;
         var source = db.Notifications.AsNoTracking()
             .Where(x => x.UserId == userId);
@@ -173,7 +174,7 @@ public sealed class NotificationsController(
         if (request.QuietStartMinute is < 0 or >= 24 * 60 ||
             request.QuietEndMinute is < 0 or >= 24 * 60 ||
             request.QuietStartMinute == request.QuietEndMinute)
-            return ValidationProblem("静默时段必须是一天内两个不同的有效时间点。");
+            return ValidationProblem(SharedResourceText.Get("Notifications.Messages.InvalidQuietHours"));
         try
         {
             _ = TimeZoneInfo.FindSystemTimeZoneById(request.TimeZoneId);
@@ -181,7 +182,7 @@ public sealed class NotificationsController(
         catch (Exception exception) when (
             exception is TimeZoneNotFoundException or InvalidTimeZoneException)
         {
-            return ValidationProblem("所选时区无效。");
+            return ValidationProblem(SharedResourceText.Get("Notifications.Messages.InvalidTimeZone"));
         }
 
         var userId = currentUserDataScope.Current.UserId;
@@ -209,13 +210,13 @@ public sealed class NotificationsController(
         CancellationToken cancellationToken)
     {
         if (!deliverySettings.WebPush.Enabled)
-            return ConflictProblem("Web Push 服务尚未配置，暂时不能订阅。");
+            return ConflictProblem(SharedResourceText.Get("Notifications.Messages.WebPushNotConfigured"));
         if (!TryValidatePushEndpoint(request.Endpoint, out var endpoint, out var error))
             return ValidationProblem(error!);
         if (request.P256dh.Length is < 20 or > 200 || request.Auth.Length is < 8 or > 100)
-            return ValidationProblem("浏览器推送密钥格式无效。");
+            return ValidationProblem(SharedResourceText.Get("Notifications.Messages.InvalidPushKeys"));
         if (request.ExpiresAt.HasValue && request.ExpiresAt <= DateTime.UtcNow)
-            return ValidationProblem("浏览器推送订阅已经过期。");
+            return ValidationProblem(SharedResourceText.Get("Notifications.Messages.PushSubscriptionExpired"));
 
         var userId = currentUserDataScope.Current.UserId;
         var endpointHash = Hash(endpoint!.AbsoluteUri);
@@ -282,7 +283,7 @@ public sealed class NotificationsController(
         CancellationToken cancellationToken = default)
     {
         if (page < 1 || pageSize is < 1 or > 100)
-            return ValidationProblem("page 必须大于 0，pageSize 必须在 1 到 100 之间。");
+            return ValidationProblem(SharedResourceText.Get("Notifications.Messages.InvalidPagination"));
         var userId = currentUserDataScope.Current.UserId;
         var source = db.NotificationDeliveries.AsNoTracking()
             .Where(x => x.UserId == userId);
@@ -371,7 +372,7 @@ public sealed class NotificationsController(
             if (!collegeId.HasValue)
             {
                 return ConflictProblem(
-                    "当前账号未关联学院，暂时无法确定发信范围。");
+                    SharedResourceText.Get("Notifications.Messages.SendingCollegeMissing"));
             }
 
             var college = await db.Colleges.AsNoTracking()
@@ -379,7 +380,7 @@ public sealed class NotificationsController(
                 .Select(x => x.Name)
                 .FirstOrDefaultAsync(cancellationToken);
             if (college is null)
-                return ConflictProblem("当前账号关联的学院不存在。");
+                return ConflictProblem(SharedResourceText.Get("Notifications.Messages.CollegeNotFound"));
 
             return Ok(await BuildAdministratorComposerAsync(
                 scope,
@@ -460,7 +461,7 @@ public sealed class NotificationsController(
             ? null
             : await ResolveSenderCollegeIdAsync(scope, cancellationToken);
         if (!IsSchoolAdministrator(scope) && !resolvedCollegeId.HasValue)
-            return ConflictProblem("当前账号未关联学院，暂时无法确定收件人范围。");
+            return ConflictProblem(SharedResourceText.Get("Notifications.Messages.RecipientCollegeMissing"));
 
         var filter = new MessageRecipientFilter(
             collegeId,
@@ -469,11 +470,11 @@ public sealed class NotificationsController(
             teachingTaskId,
             Normalize(keyword));
         if (filter.Role is not null && !SystemRoles.All.Contains(filter.Role))
-            return ValidationProblem("所选身份类型无效。");
+            return ValidationProblem(SharedResourceText.Get("Notifications.Messages.InvalidIdentityType"));
 
         pageSize = Math.Clamp(pageSize, 10, 100);
         if (!CursorToken.TryDecode<RecipientCursor>(cursor, out var after))
-            return BadRequest("收件人游标无效。");
+            return BadRequest(SharedResourceText.Get("Notifications.Messages.InvalidRecipientCursor"));
         var source = ApplyRecipientFilter(
             ScopedRecipientQuery(scope, resolvedCollegeId),
             filter);
@@ -565,11 +566,11 @@ public sealed class NotificationsController(
         var title = request.Title.Trim();
         var content = request.Content.Trim();
         if (title.Length == 0)
-            return ValidationProblem("请填写消息标题。");
+            return ValidationProblem(SharedResourceText.Get("Notifications.Messages.SubjectRequired"));
         if (PlainText(content).Length == 0)
-            return ValidationProblem("请填写消息正文。");
+            return ValidationProblem(SharedResourceText.Get("Notifications.Messages.BodyRequired"));
         if (content.Length > 20000)
-            return ValidationProblem("消息正文过长，请精简至 20000 个字符以内。");
+            return ValidationProblem(SharedResourceText.Get("Notifications.Messages.BodyTooLong"));
         var scope = currentUserDataScope.Current;
         MessageAudienceType audienceType;
         Guid? audienceId = null;
@@ -598,7 +599,7 @@ public sealed class NotificationsController(
             if (!collegeId.HasValue)
             {
                 return ConflictProblem(
-                    "当前账号未关联学院，暂时无法确定发信范围。");
+                    SharedResourceText.Get("Notifications.Messages.SendingCollegeMissing"));
             }
 
             var collegeName = await db.Colleges.AsNoTracking()
@@ -606,7 +607,7 @@ public sealed class NotificationsController(
                 .Select(x => x.Name)
                 .FirstOrDefaultAsync(cancellationToken);
             if (collegeName is null)
-                return ConflictProblem("当前账号关联的学院不存在。");
+                return ConflictProblem(SharedResourceText.Get("Notifications.Messages.CollegeNotFound"));
 
             var result = await ResolveAdministratorRecipientsAsync(
                 scope,
@@ -627,7 +628,7 @@ public sealed class NotificationsController(
         else if (scope.IsInRole(SystemRoles.Teacher))
         {
             if (!request.TeachingTaskId.HasValue)
-                return ValidationProblem("请选择接收消息的教学班。");
+                return ValidationProblem(SharedResourceText.Get("Notifications.Messages.TeachingClassesRequired"));
 
             var task = await db.TeachingTasks.AsNoTracking()
                 .Where(x =>
@@ -645,7 +646,7 @@ public sealed class NotificationsController(
             if (task is null)
             {
                 return ConflictProblem(
-                    "只能向自己所带且已发布的教学班发信。");
+                    SharedResourceText.Get("Notifications.Messages.OnlyOwnPublishedClasses"));
             }
 
             audienceType = MessageAudienceType.TeachingTask;
@@ -662,7 +663,7 @@ public sealed class NotificationsController(
 
         recipientIds = recipientIds.Distinct().ToList();
         if (recipientIds.Count == 0)
-            return ConflictProblem("当前发信范围内没有可接收消息的已启用账号。");
+            return ConflictProblem(SharedResourceText.Get("Notifications.Messages.NoActiveRecipientsInScope"));
 
         var dispatch = new MessageDispatch
         {
@@ -736,7 +737,7 @@ public sealed class NotificationsController(
     {
         pageSize = Math.Clamp(pageSize, 1, 100);
         if (!CursorToken.TryDecode<NotificationCursor>(cursor, out var after))
-            return BadRequest("已发送消息游标无效。");
+            return BadRequest(SharedResourceText.Get("Notifications.Messages.InvalidSentCursor"));
         var userId = currentUserDataScope.Current.UserId;
         var source = db.MessageDispatches.AsNoTracking()
             .Where(x => x.SenderUserId == userId);
@@ -1051,7 +1052,7 @@ public sealed class NotificationsController(
                     default,
                     null,
                     null,
-                    ValidationProblem("所选身份类型无效。"));
+                    ValidationProblem(SharedResourceText.Get("Notifications.Messages.InvalidIdentityType")));
             }
             var recipientIds = await ApplyRecipientFilter(
                     source,
@@ -1076,7 +1077,7 @@ public sealed class NotificationsController(
                     default,
                     null,
                     null,
-                    ValidationProblem("请至少选择一名收件人。"));
+                    ValidationProblem(SharedResourceText.Get("Notifications.Messages.RecipientRequired")));
             }
             if (requestedIds.Length > MaximumSelectedRecipients)
             {
@@ -1098,7 +1099,7 @@ public sealed class NotificationsController(
                     default,
                     null,
                     null,
-                    ValidationProblem("所选收件人包含无权限访问或已停用的账号。"));
+                    ValidationProblem(SharedResourceText.Get("Notifications.Messages.InvalidRecipients")));
             }
 
             return new RecipientResolution(
@@ -1112,7 +1113,7 @@ public sealed class NotificationsController(
             default,
             null,
             null,
-            ValidationProblem("请选择有效的收件方式。"));
+            ValidationProblem(SharedResourceText.Get("Notifications.Messages.InvalidDeliveryMethod")));
     }
 
     private static string BuildFilteredAudienceName(MessageRecipientFilter? filter)
@@ -1154,7 +1155,7 @@ public sealed class NotificationsController(
     private ActionResult ConflictProblem(string detail) =>
         Conflict(new ProblemDetails
         {
-            Title = "无法发送消息",
+            Title = SharedResourceText.Get("Notifications.Messages.SendFailed"),
             Detail = detail,
             Status = StatusCodes.Status409Conflict
         });
@@ -1162,7 +1163,7 @@ public sealed class NotificationsController(
     private ActionResult ValidationProblem(string detail) =>
         BadRequest(new ProblemDetails
         {
-            Title = "消息内容不完整",
+            Title = SharedResourceText.Get("Notifications.Messages.MessageIncomplete"),
             Detail = detail,
             Status = StatusCodes.Status400BadRequest
         });

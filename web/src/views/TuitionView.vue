@@ -230,7 +230,7 @@ onMounted(load)
   <section v-loading="loading" class="tuition">
     <header class="page-intro">
       <div>
-        <span class="section-kicker">{{ isStudent ? 'MY TUITION' : 'TUITION OPERATIONS' }}</span>
+        <span class="section-kicker">{{ isStudent ? t('displayLabels.myTuition') : t('displayLabels.tuitionOperations') }}</span>
         <h2>{{ t(isStudent ? 'tuition.myTitle' : 'tuition.managementTitle') }}</h2>
         <p>{{ t('tuition.description') }}</p>
       </div>

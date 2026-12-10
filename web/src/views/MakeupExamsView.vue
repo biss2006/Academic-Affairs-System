@@ -792,7 +792,7 @@ onBeforeUnmount(() => {
   <div class="page-stack exam-page">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">MAKE-UP EXAMINATION</span>
+        <span class="section-kicker">{{ t('displayLabels.makeUpExamination') }}</span>
         <h2>
           {{
             isManager
@@ -845,7 +845,7 @@ onBeforeUnmount(() => {
       <section v-if="selected" class="exam-board" v-loading="loading">
         <header>
           <div>
-            <span>MAKE-UP EXAM TIMELINE</span>
+            <span>{{ t('displayLabels.makeUpExamTimeline') }}</span>
             <h3>{{ selected.name }}</h3>
             <p>
               {{
@@ -1131,7 +1131,7 @@ onBeforeUnmount(() => {
     >
       <header>
         <div>
-          <span>MAKE-UP EXAM GRADING</span>
+          <span>{{ t('displayLabels.makeUpExamGrading') }}</span>
           <h3>{{ t("examsTemplate.enterMakeupGradesForYourCourses") }}</h3>
           <p>
             {{

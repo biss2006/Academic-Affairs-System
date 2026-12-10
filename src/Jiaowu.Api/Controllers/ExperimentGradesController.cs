@@ -310,7 +310,7 @@ public sealed class ExperimentGradesController(
     {
         var student = await CurrentStudentAsync(cancellationToken);
         if (student is null)
-            return ConflictProblem("当前账号未关联有效学生档案。");
+            return ConflictProblem(SharedResourceText.Get("ExperimentGrades.StudentProfile.NotLinked"));
 
         var results = await db.ExperimentGradeRecords.AsNoTracking()
             .Where(x =>
@@ -415,7 +415,7 @@ public sealed class ExperimentGradesController(
                 request.PassScore,
                 items))
             return ValidationProblem(
-                "实验评分项至少设置一项、权重合计 100%，项目贡献权重应大于 0。");
+                SharedResourceText.Get("ExperimentGrades.Messages.InvalidRubricWeights"));
 
         var project = await ScopedProjects()
             .Include(x => x.TeachingTask)
@@ -428,18 +428,18 @@ public sealed class ExperimentGradesController(
         if (project.Status is not (
                 ExperimentProjectStatus.Published or
                 ExperimentProjectStatus.Closed))
-            return ConflictProblem("只有已发布或已关闭实验项目可以建立成绩单。");
+            return ConflictProblem(SharedResourceText.Get("ExperimentGrades.Sheet.ProjectMustBePublishedOrClosed"));
         if (!CanInitialize(project.TeachingTask!)) return Forbid();
         if (await db.ExperimentGradeSheets.AnyAsync(x =>
                 x.ExperimentProjectId == project.Id,
                 cancellationToken))
-            return ConflictProblem("该实验项目已经建立成绩单。");
+            return ConflictProblem(SharedResourceText.Get("ExperimentGrades.Sheet.AlreadyExists"));
 
         var participants = await LoadParticipantsAsync(
             project,
             cancellationToken);
         if (participants.Count == 0)
-            return ConflictProblem("实验项目当前没有可评分学生。");
+            return ConflictProblem(SharedResourceText.Get("ExperimentGrades.Sheet.NoStudentsToGrade"));
 
         var sheet = new ExperimentGradeSheet
         {
@@ -663,7 +663,7 @@ public sealed class ExperimentGradesController(
                 request.PassScore,
                 replacementItems))
             return ValidationProblem(
-                "实验评分项至少设置一项、权重合计 100%，项目贡献权重应大于 0。");
+                SharedResourceText.Get("ExperimentGrades.Messages.InvalidRubricWeights"));
 
         var sheet = await ScopedSheets()
             .Include(x => x.Items)
@@ -679,7 +679,7 @@ public sealed class ExperimentGradesController(
         if (sheet.Status is not (
                 ExperimentGradeSheetStatus.Draft or
                 ExperimentGradeSheetStatus.Returned))
-            return ConflictProblem("当前状态不能修改实验评分方案。");
+            return ConflictProblem(SharedResourceText.Get("ExperimentGrades.Settings.CannotEditCurrentState"));
 
         sheet.ContributionWeight = request.ContributionWeight;
         sheet.PassScore = request.PassScore;
@@ -745,24 +745,24 @@ public sealed class ExperimentGradesController(
         if (sheet.Status is not (
                 ExperimentGradeSheetStatus.Draft or
                 ExperimentGradeSheetStatus.Returned))
-            return ConflictProblem("成绩单提交后不能继续修改。");
+            return ConflictProblem(SharedResourceText.Get("ExperimentGrades.Sheet.SubmittedCannotEdit"));
 
         var records = sheet.Records.ToDictionary(x => x.Id);
         if (request.Records.Select(x => x.Id).Distinct().Count() !=
                 request.Records.Count ||
             request.Records.Any(x => !records.ContainsKey(x.Id)))
-            return ValidationProblem("包含无效或重复的实验成绩记录。");
+            return ValidationProblem(SharedResourceText.Get("ExperimentGrades.Records.InvalidOrDuplicate"));
         var itemIds = sheet.Items.Select(x => x.Id).ToHashSet();
         foreach (var item in request.Records)
         {
             if (item.AttemptNumber is < 1 or > 20)
-                return ValidationProblem("实验尝试次数应在 1—20 次之间。");
+                return ValidationProblem(SharedResourceText.Get("ExperimentGrades.Records.AttemptCountRange"));
             if (item.ItemScores.Select(x => x.ExperimentGradeItemId)
                     .Distinct().Count() != item.ItemScores.Count ||
                 item.ItemScores.Any(x =>
                     !itemIds.Contains(x.ExperimentGradeItemId) ||
                     !ValidScore(x.Score)))
-                return ValidationProblem("包含无效、重复或超出 0—100 分的评分项。");
+                return ValidationProblem(SharedResourceText.Get("ExperimentGrades.Items.InvalidDuplicateOrOutOfRange"));
 
             var record = records[item.Id];
             record.ParticipationStatus = item.ParticipationStatus;
@@ -896,7 +896,7 @@ public sealed class ExperimentGradesController(
         if (sheet is null) return NotFound();
         if (!CanEdit(sheet.ExperimentProject!.TeachingTask!)) return Forbid();
         if (sheet.Status is not (ExperimentGradeSheetStatus.Draft or ExperimentGradeSheetStatus.Returned))
-            return ConflictProblem("只有录入中或已退回实验成绩单可以导入成绩。");
+            return ConflictProblem(SharedResourceText.Get("ExperimentGrades.Import.DraftOrReturnedOnly"));
 
         var headers = ExperimentImportHeaders(sheet.Items);
         IReadOnlyList<ExcelRow> rows;
@@ -910,7 +910,7 @@ public sealed class ExperimentGradesController(
         {
             return ValidationProblem(exception.Message);
         }
-        if (rows.Count == 0) return ValidationProblem("Excel 中没有可导入的实验成绩数据。");
+        if (rows.Count == 0) return ValidationProblem(SharedResourceText.Get("ExperimentGrades.Import.NoData"));
 
         var records = sheet.Records.ToDictionary(record => record.Student!.StudentNumber,
             StringComparer.OrdinalIgnoreCase);
@@ -922,27 +922,27 @@ public sealed class ExperimentGradesController(
             var studentNumber = row["学号"];
             if (string.IsNullOrWhiteSpace(studentNumber))
             {
-                errors.Add($"第 {row.RowNumber} 行：学号不能为空。");
+                errors.Add(SharedResourceText.Get("ExperimentGrades.Import.Row.StudentNumberRequired", row.RowNumber));
                 continue;
             }
             if (!records.TryGetValue(studentNumber, out var record))
             {
-                errors.Add($"第 {row.RowNumber} 行：学号“{studentNumber}”不在本实验成绩单中。");
+                errors.Add(SharedResourceText.Get("ExperimentGrades.Import.Row.StudentNotInSheet", row.RowNumber, studentNumber));
                 continue;
             }
-            if (!TryParseParticipationStatus(row, out var participationStatus, out var participationError))
+            if (!TryParseParticipationStatus(row, out var participationStatus))
             {
-                errors.Add($"第 {row.RowNumber} 行：{participationError}");
+                errors.Add(SharedResourceText.Get(localizer, "ExperimentGrades.Import.Row.ParticipationStatusInvalid", row.RowNumber));
                 continue;
             }
             if (!TryParseYesNo(row["安全违规"], out var safetyViolation))
             {
-                errors.Add($"第 {row.RowNumber} 行：“安全违规”请填写是或否。");
+                errors.Add(SharedResourceText.Get("ExperimentGrades.Import.Row.SafetyViolationInvalid", row.RowNumber));
                 continue;
             }
             if (!int.TryParse(row["实验次数"], out var attemptNumber) || attemptNumber is < 1 or > 20)
             {
-                errors.Add($"第 {row.RowNumber} 行：“实验次数”请填写 1—20 的整数。");
+                errors.Add(SharedResourceText.Get("ExperimentGrades.Import.Row.AttemptCountInvalid", row.RowNumber));
                 continue;
             }
             var scores = new List<decimal?>();
@@ -959,7 +959,7 @@ public sealed class ExperimentGradesController(
             {
                 if (!DateTime.TryParse(row["提交时间"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedTime))
                 {
-                    errors.Add($"第 {row.RowNumber} 行：“提交时间”格式无效，请填写 yyyy-MM-dd HH:mm:ss。");
+                    errors.Add(SharedResourceText.Get("ExperimentGrades.Import.Row.SubmissionTimeInvalid", row.RowNumber));
                     continue;
                 }
                 submittedAt = parsedTime;
@@ -967,13 +967,13 @@ public sealed class ExperimentGradesController(
             var isLate = record.IsLate;
             if (row.Values.ContainsKey("迟交") && !TryParseYesNo(row["迟交"], out isLate))
             {
-                errors.Add($"第 {row.RowNumber} 行：“迟交”请填写是或否。");
+                errors.Add(SharedResourceText.Get("ExperimentGrades.Import.Row.LateFlagInvalid", row.RowNumber));
                 continue;
             }
             if (row["提交物或报告地址"].Length > 500 || row["教师评语"].Length > 500 ||
                 items.Any(item => row[$"评分项评语：{item.Name}"].Length > 300))
             {
-                errors.Add($"第 {row.RowNumber} 行：提交地址和教师评语不能超过 500 字，评分项评语不能超过 300 字。");
+                errors.Add(SharedResourceText.Get("ExperimentGrades.Import.Row.CommentsTooLong", row.RowNumber));
                 continue;
             }
 
@@ -1019,7 +1019,7 @@ public sealed class ExperimentGradesController(
         if (sheet.Status is not (
                 ExperimentGradeSheetStatus.Draft or
                 ExperimentGradeSheetStatus.Returned))
-            return ConflictProblem("成绩单提交后不能同步参与学生。");
+            return ConflictProblem(SharedResourceText.Get("ExperimentGrades.Participants.SubmittedCannotSync"));
 
         var expected = await LoadParticipantsAsync(
             sheet.ExperimentProject,
@@ -1112,21 +1112,21 @@ public sealed class ExperimentGradesController(
         if (sheet.Status is not (
                 ExperimentGradeSheetStatus.Draft or
                 ExperimentGradeSheetStatus.Returned))
-            return ConflictProblem("只有草稿或已退回实验成绩单可以提交。");
+            return ConflictProblem(SharedResourceText.Get("ExperimentGrades.Sheet.DraftOrReturnedOnly"));
         if (sheet.Records.Count == 0)
-            return ConflictProblem("实验成绩单没有学生记录。");
+            return ConflictProblem(SharedResourceText.Get("ExperimentGrades.Sheet.NoStudentRecords"));
 
         foreach (var record in sheet.Records) Recalculate(sheet, record);
         if (sheet.Records.Any(x =>
                 x.ParticipationStatus ==
                     ExperimentParticipationStatus.Pending))
-            return ConflictProblem("仍有学生未登记实验参与状态。");
+            return ConflictProblem(SharedResourceText.Get("ExperimentGrades.Participants.StatusRequired"));
         if (sheet.Records.Any(x =>
                 x.ParticipationStatus is
                     ExperimentParticipationStatus.Completed or
                     ExperimentParticipationStatus.Makeup &&
                 !x.TotalScore.HasValue))
-            return ConflictProblem("仍有已完成或补做学生缺少必填评分项。");
+            return ConflictProblem(SharedResourceText.Get("ExperimentGrades.Items.RequiredMissing"));
 
         sheet.Status = ExperimentGradeSheetStatus.Submitted;
         sheet.SubmittedAt = DateTime.UtcNow;
@@ -1135,8 +1135,8 @@ public sealed class ExperimentGradesController(
         await NotificationService.SendToRoleAsync(
             db,
             SystemRoles.CollegeAdmin,
-            "实验成绩待审核",
-            $"“{sheet.ExperimentProject!.Name}”实验成绩已提交，请及时审核。",
+            SharedResourceText.GetDefault("Notifications.Templates.ExperimentGrades.Pending"),
+            SharedResourceText.GetDefault("Notifications.Templates.ExperimentGrades.PendingDetail", sheet.ExperimentProject!.Name),
             sheet.ExperimentProject.TeachingTask!.Course!.CollegeId,
             $"/experiment-grades?sheetId={sheet.Id}",
             cancellationToken,
@@ -1157,7 +1157,7 @@ public sealed class ExperimentGradesController(
         var collegeId = sheet.ExperimentProject!.TeachingTask!.Course!.CollegeId;
         if (!CanReviewCollege(collegeId)) return Forbid();
         if (sheet.Status != ExperimentGradeSheetStatus.Submitted)
-            return ConflictProblem("只有待审核实验成绩单可以通过审核。");
+            return ConflictProblem(SharedResourceText.Get("ExperimentGrades.Review.PendingOnlyApprove"));
 
         sheet.Status = ExperimentGradeSheetStatus.Approved;
         sheet.ReviewedAt = DateTime.UtcNow;
@@ -1187,9 +1187,9 @@ public sealed class ExperimentGradesController(
         var collegeId = sheet.ExperimentProject!.TeachingTask!.Course!.CollegeId;
         if (!CanReviewCollege(collegeId)) return Forbid();
         if (sheet.Status != ExperimentGradeSheetStatus.Submitted)
-            return ConflictProblem("只有待审核实验成绩单可以退回。");
+            return ConflictProblem(SharedResourceText.Get("ExperimentGrades.Review.PendingOnlyReturn"));
         if (string.IsNullOrWhiteSpace(request.Comment))
-            return ValidationProblem("退回时必须填写修改意见。");
+            return ValidationProblem(SharedResourceText.Get("ExperimentGrades.Review.CommentRequired"));
 
         sheet.Status = ExperimentGradeSheetStatus.Returned;
         sheet.ReviewedAt = DateTime.UtcNow;
@@ -1217,7 +1217,7 @@ public sealed class ExperimentGradesController(
             return TaskArchivedProblem();
         if (!IsPublisher()) return Forbid();
         if (sheet.Status != ExperimentGradeSheetStatus.Approved)
-            return ConflictProblem("只有审核通过的实验成绩单可以发布。");
+            return ConflictProblem(SharedResourceText.Get("ExperimentGrades.Publish.ApprovedOnly"));
 
         sheet.Status = ExperimentGradeSheetStatus.Published;
         sheet.PublishedAt = DateTime.UtcNow;
@@ -1240,8 +1240,8 @@ public sealed class ExperimentGradesController(
         await NotificationService.SendToUserIdsAsync(
             db,
             userIds,
-            "实验成绩已发布",
-            $"“{sheet.ExperimentProject!.Name}”实验成绩已发布。",
+            SharedResourceText.GetDefault("Notifications.Templates.ExperimentGrades.Published"),
+            SharedResourceText.GetDefault("Notifications.Templates.ExperimentGrades.PublishedDetail", sheet.ExperimentProject!.Name),
             "/experiment-grades",
             cancellationToken,
             NotificationCategory.Grade);
@@ -1414,7 +1414,7 @@ public sealed class ExperimentGradesController(
         task.Status == TeachingTaskStatus.Published;
 
     private ActionResult TaskArchivedProblem() =>
-        ConflictProblem("教学任务已归档，实验成绩仅可查看或导出，不能再操作。");
+        ConflictProblem(SharedResourceText.Get("ExperimentGrades.Task.ArchivedReadOnly"));
 
     private bool CanReviewCollege(Guid collegeId)
     {
@@ -1501,10 +1501,8 @@ public sealed class ExperimentGradesController(
 
     private static bool TryParseParticipationStatus(
         ExcelRow row,
-        out ExperimentParticipationStatus status,
-        out string error)
+        out ExperimentParticipationStatus status)
     {
-        error = string.Empty;
         switch (row["参与状态"])
         {
             case "待登记": status = ExperimentParticipationStatus.Pending; return true;
@@ -1515,7 +1513,6 @@ public sealed class ExperimentGradesController(
             case "免做": status = ExperimentParticipationStatus.Exempt; return true;
             default:
                 status = default;
-                error = "“参与状态”请填写待登记、已完成、缺席、请假、补做或免做。";
                 return false;
         }
     }
@@ -1541,13 +1538,13 @@ public sealed class ExperimentGradesController(
                 CultureInfo.InvariantCulture, out var result) &&
             result >= minimum && result <= maximum)
             return result;
-        errors.Add($"第 {row.RowNumber} 行：“{header}”请填写 {minimum:0}—{maximum:0} 的数值或留空。");
+        errors.Add(SharedResourceText.Get("ExperimentGrades.Import.Row.NumberInvalid", row.RowNumber, header, minimum, maximum));
         return null;
     }
 
     private ActionResult ImportValidationProblem(IReadOnlyList<string> errors)
     {
-        foreach (var error in errors.Take(50)) ModelState.AddModelError("file", LocalizeExperimentGradeImportError(error));
+        foreach (var error in errors.Take(50)) ModelState.AddModelError("file", error);
         if (errors.Count > 50)
             ModelState.AddModelError("file", SharedResourceText.Get(localizer, "ExperimentGrades.Import.MoreErrors", errors.Count - 50));
         return ValidationProblem(ModelState);
@@ -1567,35 +1564,6 @@ public sealed class ExperimentGradesController(
 
     private static string? Normalize(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    private string LocalizeExperimentGradeImportError(string error)
-    {
-        if (System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "en")
-            return error;
-
-        var rowMatch = System.Text.RegularExpressions.Regex.Match(error, "^第 (?<row>\\d+) 行：(?<detail>.*)$");
-        if (!rowMatch.Success) return error;
-        var row = int.Parse(rowMatch.Groups["row"].Value, System.Globalization.CultureInfo.InvariantCulture);
-        var detail = rowMatch.Groups["detail"].Value;
-
-        if (detail == "学号不能为空。")
-            return SharedResourceText.Get(localizer, "ExperimentGrades.Import.Row.StudentNumberRequired", row);
-        var studentMatch = System.Text.RegularExpressions.Regex.Match(detail, "^学号“(?<number>.+)”不在本实验成绩单中。$");
-        if (studentMatch.Success)
-            return SharedResourceText.Get(localizer, "ExperimentGrades.Import.Row.StudentNotInSheet", row, studentMatch.Groups["number"].Value);
-        if (detail == "“参与状态”请填写待登记、已完成、缺席、请假、补做或免做。")
-            return SharedResourceText.Get(localizer, "ExperimentGrades.Import.Row.ParticipationStatusInvalid", row);
-        if (detail == "“安全违规”请填写是或否。")
-            return SharedResourceText.Get(localizer, "ExperimentGrades.Import.Row.SafetyViolationInvalid", row);
-        if (detail == "“实验次数”请填写 1—20 的整数。")
-            return SharedResourceText.Get(localizer, "ExperimentGrades.Import.Row.AttemptCountInvalid", row);
-        var numberMatch = System.Text.RegularExpressions.Regex.Match(detail, "^“(?<header>.+)”请填写 (?<min>\\d+)—(?<max>\\d+) 的数值或留空。$");
-        if (numberMatch.Success)
-            return SharedResourceText.Get(localizer, "ExperimentGrades.Import.Row.NumberInvalid", row, numberMatch.Groups["header"].Value,
-                int.Parse(numberMatch.Groups["min"].Value, System.Globalization.CultureInfo.InvariantCulture),
-                int.Parse(numberMatch.Groups["max"].Value, System.Globalization.CultureInfo.InvariantCulture));
-        return error;
-    }
 
     private ActionResult ConflictProblem(string detail) =>
         Conflict(new ProblemDetails

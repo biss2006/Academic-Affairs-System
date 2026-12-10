@@ -1,20 +1,20 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import en from 'element-plus/es/locale/lang/en'
-import zhCn from 'element-plus/es/locale/lang/zh-cn'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import SiteFooter from './components/SiteFooter.vue'
 import SmartLaunchScreen from './components/SmartLaunchScreen.vue'
-import { currentLocale } from './i18n'
+import { currentLocale, localeSettings } from './i18n'
 import http from './api/http'
 const route = useRoute()
-const licenseNotice = ref<'unlicensed' | 'expired' | 'machine-mismatch' | null>(null)
+const { t } = useI18n()
+const licenseNotice = ref<'unlicensed' | 'expired' | 'machineMismatch' | null>(null)
 let licenseTimer: ReturnType<typeof setInterval> | undefined
 async function refreshLicenseStatus() {
   try {
     const { data } = await http.get('/licenses/status')
     if (data.isExpired) licenseNotice.value = 'expired'
-    else if (!data.isLicensed) licenseNotice.value = data.expiresAt ? 'machine-mismatch' : 'unlicensed'
+    else if (!data.isLicensed) licenseNotice.value = data.expiresAt ? 'machineMismatch' : 'unlicensed'
     else licenseNotice.value = null
   } catch { /* preserve the app when status is temporarily unavailable */ }
 }
@@ -24,7 +24,7 @@ onMounted(() => {
 })
 onUnmounted(() => { if (licenseTimer) clearInterval(licenseTimer) })
 const isVenueDisplay = computed(() => route.name === 'venue-display')
-const elementLocale = computed(() => currentLocale.value === 'en-US' ? en : zhCn)
+const elementLocale = computed(() => localeSettings[currentLocale.value].components)
 </script>
 
 <template>
@@ -32,7 +32,7 @@ const elementLocale = computed(() => currentLocale.value === 'en-US' ? en : zhCn
     <SmartLaunchScreen />
     <RouterView />
     <div v-if="licenseNotice" class="license-expired-notice" role="status">
-      {{ licenseNotice === 'expired' ? '系统授权已过期，请联系超级管理员处理。' : licenseNotice === 'machine-mismatch' ? '系统授权与当前机器不匹配，请联系超级管理员处理。' : '系统尚未激活，请联系超级管理员处理。' }}
+      {{ t(`licenses.notice.${licenseNotice}`) }}
     </div>
     <SiteFooter v-if="!isVenueDisplay" />
   </el-config-provider>

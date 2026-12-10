@@ -309,7 +309,7 @@ watch(locale, load);
   <section class="calendar-page">
     <header class="calendar-masthead page-heading">
       <div>
-        <p class="eyebrow">ACADEMIC ALMANAC</p>
+        <p class="eyebrow">{{ t('displayLabels.academicAlmanac') }}</p>
         <h1>{{ t('calendar.title') }}</h1>
         <p>{{ t('calendar.description') }}</p>
       </div>

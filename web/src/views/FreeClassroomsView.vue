@@ -187,7 +187,7 @@ onMounted(async () => {
   <section class="free-room-page">
     <header class="page-heading">
       <div>
-        <span class="eyebrow">STUDENT SERVICE · {{ t('freeClassrooms.spaceSearch') }}</span>
+        <span class="eyebrow">{{ t('displayLabels.studentService') }} {{ t('freeClassrooms.spaceSearch') }}</span>
         <h2>{{ t('freeClassrooms.title') }}</h2>
         <p>{{ t('freeClassrooms.description') }}</p>
       </div>

@@ -1,21 +1,27 @@
 import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
+import enComponents from 'element-plus/es/locale/lang/en'
+import zhComponents from 'element-plus/es/locale/lang/zh-cn'
 import enUS from './messages/en-US'
 import zhCN from './messages/zh-CN'
 
-export const supportedLocales = ['zh-CN', 'en-US'] as const
-export type AppLocale = (typeof supportedLocales)[number]
+const defaultLocale = 'zh-CN'
+export const localeSettings = {
+  'zh-CN': { labelKey: 'locale.zhCN', messages: zhCN, components: zhComponents },
+  'en-US': { labelKey: 'locale.enUS', messages: enUS, components: enComponents },
+}
+export type AppLocale = keyof typeof localeSettings
+export const supportedLocales: readonly AppLocale[] = Object.keys(localeSettings) as AppLocale[]
 
 const localeStorageKey = 'mingxu.locale'
 
 function normalizeLocale(value?: string | null): AppLocale | undefined {
   if (!value) return undefined
-  const normalized = value.replace('_', '-').toLowerCase()
-  if (normalized === 'zh' || normalized.startsWith('zh-cn') || normalized.startsWith('zh-hans')) {
-    return 'zh-CN'
-  }
-  if (normalized === 'en' || normalized.startsWith('en-')) return 'en-US'
-  return undefined
+  const normalized = value.trim().replaceAll('_', '-').toLowerCase()
+  const exact = supportedLocales.find(locale => locale.toLowerCase() === normalized)
+  if (exact) return exact
+  const language = normalized.split('-')[0]
+  return supportedLocales.find(locale => locale.toLowerCase().split('-')[0] === language)
 }
 
 function detectLocale(): AppLocale {
@@ -25,7 +31,7 @@ function detectLocale(): AppLocale {
     const detected = normalizeLocale(language)
     if (detected) return detected
   }
-  return 'zh-CN'
+  return defaultLocale
 }
 
 export const currentLocale = ref<AppLocale>(detectLocale())
@@ -37,13 +43,10 @@ export function getDisplayLocale(): AppLocale {
 export const i18n = createI18n({
   legacy: false,
   locale: currentLocale.value,
-  fallbackLocale: 'zh-CN',
+  fallbackLocale: defaultLocale,
   missingWarn: import.meta.env.DEV,
   fallbackWarn: import.meta.env.DEV,
-  messages: {
-    'zh-CN': zhCN,
-    'en-US': enUS,
-  },
+  messages: Object.fromEntries(supportedLocales.map(locale => [locale, localeSettings[locale].messages])),
 })
 
 export function setLocale(locale: AppLocale) {

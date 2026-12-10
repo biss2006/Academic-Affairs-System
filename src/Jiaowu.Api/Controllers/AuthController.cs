@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Jiaowu.Api.Domain.Academic;
@@ -170,8 +171,8 @@ public sealed class AuthController(
         {
             return Unauthorized(new ProblemDetails
             {
-                Title = "登录失败",
-                Detail = "账号或密码不正确，或账号已停用。",
+                Title = SharedResourceText.Get("Auth.Messages.LoginFailed"),
+                Detail = SharedResourceText.Get("Auth.Messages.InvalidCredentialsOrDisabled"),
                 Status = StatusCodes.Status401Unauthorized
             });
         }
@@ -182,8 +183,8 @@ public sealed class AuthController(
             await userManager.AccessFailedAsync(user);
             return Unauthorized(new ProblemDetails
             {
-                Title = "登录失败",
-                Detail = "账号或密码不正确，或账号已停用。",
+                Title = SharedResourceText.Get("Auth.Messages.LoginFailed"),
+                Detail = SharedResourceText.Get("Auth.Messages.InvalidCredentialsOrDisabled"),
                 Status = StatusCodes.Status401Unauthorized
             });
         }
@@ -252,8 +253,8 @@ public sealed class AuthController(
         {
             return Unauthorized(new ProblemDetails
             {
-                Title = "登录已过期",
-                Detail = "登录已过期或刷新令牌已失效，请重新登录。",
+                Title = SharedResourceText.Get("Auth.Messages.SessionExpiredTitle"),
+                Detail = SharedResourceText.Get("Auth.Messages.SessionExpired"),
                 Status = StatusCodes.Status401Unauthorized
             });
         }
@@ -307,20 +308,20 @@ public sealed class AuthController(
     private ActionResult ActivationProblem(string detail, int status) =>
         StatusCode(status, new ProblemDetails
         {
-            Title = "账号激活失败",
+            Title = SharedResourceText.Get("Auth.Messages.ActivationFailed"),
             Detail = detail,
             Status = status
         });
 
     private static ProblemDetails LoginProblem() => new()
     {
-        Title = "登录失败", Detail = "验证码无效、已过期或账号已停用。",
+        Title = SharedResourceText.Get("Auth.Messages.LoginFailed"), Detail = SharedResourceText.Get("Auth.Messages.InvalidActivationCode"),
         Status = StatusCodes.Status401Unauthorized
     };
 
     internal static ProblemDetails LoginCaptchaProblem() => new()
     {
-        Title = "安全验证失败", Detail = "验证码无效、已过期或与当前设备不匹配，请重新验证。",
+        Title = SharedResourceText.Get("Auth.Messages.VerificationFailed"), Detail = SharedResourceText.Get("Auth.Messages.InvalidDeviceVerificationCode"),
         Status = StatusCodes.Status401Unauthorized
     };
 

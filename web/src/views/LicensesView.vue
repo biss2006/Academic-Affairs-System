@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import http, { apiErrorMessage } from '../api/http'
 
+const { t, locale } = useI18n()
 interface LicenseStatus { machineCode: string; isLicensed: boolean; expiresAt: string | null; type: string | null; isExpired: boolean; maintenanceOrganization: string | null }
 const status = ref<LicenseStatus | null>(null)
 const code = ref('')
@@ -15,8 +17,8 @@ async function load() {
   status.value = data
 }
 async function copyMachineCode() {
-  try { await navigator.clipboard.writeText(status.value?.machineCode ?? ''); ElMessage.success('机器码已复制。') }
-  catch { ElMessage.info('请手动复制机器码。') }
+  try { await navigator.clipboard.writeText(status.value?.machineCode ?? ''); ElMessage.success(t('licenses.machineCodeCopied')) }
+  catch { ElMessage.info(t('licenses.copyMachineCodeManually')) }
 }
 async function activate() {
   loading.value = true
@@ -24,7 +26,7 @@ async function activate() {
     await http.post('/licenses/activate', { code: code.value.trim() })
     code.value = ''
     await load()
-    ElMessage.success('授权激活成功。')
+    ElMessage.success(t('licenses.activated'))
   } catch (error) { ElMessage.error(apiErrorMessage(error)) } finally { loading.value = false }
 }
 async function onlineActivate() {
@@ -35,7 +37,7 @@ async function onlineActivate() {
     })
     status.value = data.status
     code.value = data.activationCode
-    ElMessage.success('在线授权成功，激活码已显示并保存。')
+    ElMessage.success(t('licenses.onlineActivated'))
   } catch (error) { ElMessage.error(apiErrorMessage(error)) } finally { loading.value = false }
 }
 onMounted(() => load().catch(error => ElMessage.error(apiErrorMessage(error))))
@@ -43,34 +45,34 @@ onMounted(() => load().catch(error => ElMessage.error(apiErrorMessage(error))))
 
 <template>
   <section class="license-page">
-    <header class="page-heading"><div><h1>系统授权</h1></div></header>
+    <header class="page-heading"><div><h1>{{ t('licenses.title') }}</h1></div></header>
     <el-card>
-      <h2>当前授权</h2>
-      <p v-if="status?.isLicensed">{{ status.isExpired ? '已过期' : '有效' }} · 到期时间：{{ new Date(status.expiresAt!).toLocaleString() }}</p>
-      <p v-else>尚未激活有效授权</p>
-      <p v-if="status?.maintenanceOrganization">购买的维护机构：<strong>{{ status.maintenanceOrganization }}</strong></p>
+      <h2>{{ t('licenses.current') }}</h2>
+      <p v-if="status?.isLicensed">{{ t('licenses.statusWithExpiry', { status: t(status.isExpired ? 'licenses.expired' : 'licenses.valid'), expiry: new Date(status.expiresAt!).toLocaleString(locale) }) }}</p>
+      <p v-else>{{ t('licenses.unlicensed') }}</p>
+      <p v-if="status?.maintenanceOrganization">{{ t('licenses.purchasedFrom') }} <strong>{{ status.maintenanceOrganization }}</strong></p>
     </el-card>
     <el-card>
-      <h2>在线激活</h2>
-      <p>填写购买时对应的维护机构，系统将向已配置的在线授权服务申请并保存激活码。</p>
-      <el-input v-model="maintenanceOrganization" maxlength="200" show-word-limit placeholder="维护机构名称" />
+      <h2>{{ t('licenses.onlineActivation') }}</h2>
+      <p>{{ t('licenses.onlineActivationHint') }}</p>
+      <el-input v-model="maintenanceOrganization" maxlength="200" show-word-limit :placeholder="t('licenses.maintenanceOrganization')" />
       <div class="online-options">
-        <el-switch v-model="isAnnual" active-text="年度授权" inactive-text="自定义年限" />
+        <el-switch v-model="isAnnual" :active-text="t('licenses.annual')" :inactive-text="t('licenses.customDuration')" />
         <el-input-number v-if="!isAnnual" v-model="years" :min="1" :max="30" />
       </div>
-      <el-button type="primary" :loading="loading" :disabled="!maintenanceOrganization.trim()" @click="onlineActivate">在线申请并激活</el-button>
+      <el-button type="primary" :loading="loading" :disabled="!maintenanceOrganization.trim()" @click="onlineActivate">{{ t('licenses.requestAndActivate') }}</el-button>
     </el-card>
     <el-card>
-      <h2>本机机器码</h2>
-      <p>将此机器码提供给授权服务以获取对应的激活码。</p>
-      <code class="machine-code">{{ status?.machineCode ?? '读取中…' }}</code>
-      <el-button :disabled="!status?.machineCode" @click="copyMachineCode">复制机器码</el-button>
+      <h2>{{ t('licenses.machineCode') }}</h2>
+      <p>{{ t('licenses.machineCodeHint') }}</p>
+      <code class="machine-code">{{ status?.machineCode ?? t('licenses.loading') }}</code>
+      <el-button :disabled="!status?.machineCode" @click="copyMachineCode">{{ t('licenses.copyMachineCode') }}</el-button>
     </el-card>
     <el-card>
-      <h2>激活授权</h2>
-      <p>粘贴由本地授权工具或在线授权服务生成的激活码。激活码会绑定当前机器。</p>
+      <h2>{{ t('licenses.activate') }}</h2>
+      <p>{{ t('licenses.activationHint') }}</p>
       <el-input v-model="code" type="textarea" :rows="4" placeholder="J1.…" />
-      <el-button type="primary" :loading="loading" :disabled="!code.trim()" @click="activate">验证并激活</el-button>
+      <el-button type="primary" :loading="loading" :disabled="!code.trim()" @click="activate">{{ t('licenses.validateAndActivate') }}</el-button>
     </el-card>
   </section>
 </template>

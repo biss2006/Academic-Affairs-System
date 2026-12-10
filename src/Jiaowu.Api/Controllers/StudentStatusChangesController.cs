@@ -80,7 +80,7 @@ public sealed class StudentStatusChangesController(
         CancellationToken token = default)
     {
         if (page < 1 || pageSize is < 1 or > 100)
-            return ValidationProblem("页码必须大于 0，且每页条数应在 1 至 100 之间。");
+            return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Page.Range"));
 
         var source = ScopedChanges().AsNoTracking();
         var userScope = currentUserDataScope.Current;
@@ -148,7 +148,7 @@ public sealed class StudentStatusChangesController(
         var student = await db.Students.AsNoTracking()
             .Include(x => x.AdministrativeClass).ThenInclude(x => x!.Major)
             .FirstOrDefaultAsync(x => x.UserId == userId, token);
-        if (student is null) return ConflictProblem("当前账号未关联学生档案。");
+        if (student is null) return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.StudentProfile.NotLinked"));
 
         return Ok(await BuildOptionsAsync(student, token));
     }
@@ -159,7 +159,7 @@ public sealed class StudentStatusChangesController(
     {
         keyword = keyword?.Trim();
         if (string.IsNullOrEmpty(keyword) || keyword.Length < 2)
-            return ValidationProblem("请输入至少两个字符的学号或姓名。");
+            return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Search.MinimumLength"));
         return Ok(await ScopedStudents().AsNoTracking().Where(x => !x.IsArchived &&
                 (x.StudentNumber.Contains(keyword) || x.Name.Contains(keyword)))
             .OrderBy(x => x.StudentNumber).Take(20)
@@ -274,7 +274,7 @@ public sealed class StudentStatusChangesController(
     {
         var userId = currentUserDataScope.Current.UserId;
         var student = await db.Students.AsNoTracking().FirstOrDefaultAsync(x => x.UserId == userId, token);
-        return student is null ? ConflictProblem("当前账号未关联学生档案。") : Ok(await LoadDischargeReportsAsync(student.Id, token));
+        return student is null ? ConflictProblem(SharedResourceText.Get("StudentStatusChanges.StudentProfile.NotLinked")) : Ok(await LoadDischargeReportsAsync(student.Id, token));
     }
 
     [HttpGet("students/{studentId:guid}/discharge-reports")]
@@ -315,7 +315,7 @@ public sealed class StudentStatusChangesController(
         var scope = currentUserDataScope.Current;
         if (studentId is null && !scope.IsInRole(SystemRoles.Student)) return Forbid();
         if (request.DischargeDate == default || request.DischargeDate > DateOnly.FromDateTime(DateTime.UtcNow) || request.Notes?.Length > 500)
-            return ValidationProblem("请填写不晚于今天的有效退役日期，备注不超过 500 字。");
+            return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Discharge.InvalidDate"));
         return await db.ExecuteInRetriableTransactionAsync<ActionResult>(async transaction =>
         {
             db.ChangeTracker.Clear();
@@ -324,14 +324,14 @@ public sealed class StudentStatusChangesController(
                 : await db.Students.FirstOrDefaultAsync(x => x.UserId == scope.UserId, token);
             if (student is null) return NotFound();
             if (student.IsArchived || student.Status != StudentStatus.Retained)
-                return ConflictProblem("仅保留学籍期间可以登记退役信息。");
+                return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Discharge.RetainedStatusRequired"));
             var enlistment = await db.StudentStatusChanges.AsNoTracking().Where(x => x.StudentId == student.Id &&
                 x.Type == StudentStatusChangeType.Enlistment && x.State == StudentStatusChangeState.Approved)
                 .OrderByDescending(x => x.ApprovedAt).FirstOrDefaultAsync(token);
             if (enlistment?.ServiceStartDate is null)
-                return ConflictProblem("缺少已批准的入伍日期，需先核实历史学籍记录。");
+                return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Discharge.EnlistmentDateMissing"));
             if (request.DischargeDate < enlistment.ServiceStartDate)
-                return ValidationProblem("退役日期不能早于入伍日期。");
+                return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Discharge.DateBeforeEnlistment"));
             var report = new StudentMilitaryDischargeReport
             {
                 StudentId = student.Id,
@@ -357,7 +357,7 @@ public sealed class StudentStatusChangesController(
         if (change.Type is not (StudentStatusChangeType.Suspension or StudentStatusChangeType.Withdrawal or StudentStatusChangeType.Enlistment or StudentStatusChangeType.Demotion or StudentStatusChangeType.ClassTransfer or StudentStatusChangeType.MajorTransfer))
             return Ok(new { Items = Array.Empty<CourseImpactItem>() });
         if (change.AffectedTermId is null)
-            return ConflictProblem("该申请缺少受影响学期，请重新提交申请。");
+            return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Application.TermMissing"));
         var items = await GetCourseImpactAsync(change, token);
         return Ok(new { Items = items });
     }
@@ -446,23 +446,23 @@ public sealed class StudentStatusChangesController(
         var scope = currentUserDataScope.Current;
         if (!(scope.IsInRole(SystemRoles.CollegeAdmin) || scope.IsInRole(SystemRoles.AcademicAdmin) || scope.IsInRole(SystemRoles.SuperAdmin))) return Forbid();
         if (string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length is < 10 or > 500)
-            return ValidationProblem("请填写 10 至 500 字的取消原因。");
+            return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Application.CancelReasonLength"));
         return await db.ExecuteInRetriableTransactionAsync<ActionResult>(async transaction =>
         {
             db.ChangeTracker.Clear();
             var change = await ScopedChanges().Include(x => x.AffectedTerm).FirstOrDefaultAsync(x => x.Id == id, token);
             if (change is null) return NotFound();
             if (change.State != StudentStatusChangeState.Approved || change.AffectedTerm is null)
-                return ConflictProblem("只有已生效且具有起始学期的异动可以处理预约。");
+                return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Booking.ChangeNotEffective"));
             var now = DateTime.UtcNow;
             var today = DateOnly.FromDateTime(now.AddHours(8));
             var booking = await FollowUpBookings(change, today).Include(x => x.ExperimentSession)
                 .Include(x => x.ExperimentProject).ThenInclude(x => x!.TeachingTask).ThenInclude(x => x!.Course)
                 .FirstOrDefaultAsync(x => x.Id == bookingId, token);
-            if (booking is null) return ConflictProblem("预约已取消、已过期或不属于本次异动范围。");
+            if (booking is null) return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Booking.Unavailable"));
             if (!scope.CanAccessCollege(booking.ExperimentProject!.TeachingTask!.Course!.CollegeId)) return Forbid();
             if (await db.StudentStatusChangeExperimentEffects.AnyAsync(x => x.StudentStatusChangeId == id && x.ExperimentBookingId == bookingId, token))
-                return ConflictProblem("该预约已由本次异动处理过，不能重复取消。");
+                return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Booking.AlreadyProcessed"));
             booking.Status = ExperimentBookingStatus.Cancelled;
             booking.CancelledAt = now;
             booking.ExperimentSession!.ReservedCount = await db.ExperimentBookings.CountAsync(x =>
@@ -508,7 +508,7 @@ public sealed class StudentStatusChangesController(
         {
             db.ChangeTracker.Clear();
             var student = await db.Students.FirstOrDefaultAsync(x => x.UserId == userId, token);
-            if (student is null) return ConflictProblem("当前账号未关联学生档案。");
+            if (student is null) return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.StudentProfile.NotLinked"));
             var result = await CreateForStudentAsync(student, request, userId, token);
             if (result is CreatedResult) await transaction.CommitAsync(token);
             return result;
@@ -534,7 +534,7 @@ public sealed class StudentStatusChangesController(
     private async Task<ActionResult> CreateForStudentAsync(Student student, StudentStatusChangeRequest request, Guid actorId, CancellationToken token)
     {
         if (student.IsArchived)
-            return ConflictProblem("学生档案已归档，不能发起新的学籍异动。");
+            return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Student.Archived"));
         var target = request.Type switch
         {
             StudentStatusChangeType.Suspension when student.Status == StudentStatus.Active =>
@@ -551,13 +551,13 @@ public sealed class StudentStatusChangesController(
                 StudentStatus.Withdrawn,
             _ => (StudentStatus?)null
         };
-        if (!target.HasValue) return ConflictProblem("当前学籍状态不能申请该类异动。");
+        if (!target.HasValue) return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Application.InvalidForCurrentStatus"));
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         if (request.Type == StudentStatusChangeType.Enlistment &&
             (!request.ServiceStartDate.HasValue || request.ServiceStartDate > today))
-            return ValidationProblem("入伍保留学籍须填写不晚于今天的入伍日期。");
+            return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Enlistment.DateRequired"));
         if (request.Type == StudentStatusChangeType.Enlistment && request.ServiceStartDate < student.EnrollmentDate)
-            return ValidationProblem("在校生入伍日期不能早于入学日期；新生保留入学资格需另行办理。");
+            return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Enlistment.DateBeforeEnrollment"));
         if (request.Type == StudentStatusChangeType.Resumption && student.Status == StudentStatus.Retained)
         {
             var lastEnlistment = await db.StudentStatusChanges.AsNoTracking()
@@ -565,7 +565,7 @@ public sealed class StudentStatusChangesController(
                 .OrderByDescending(x => x.ApprovedAt).FirstOrDefaultAsync(token);
             if (lastEnlistment is not null && (!request.DischargeDate.HasValue || request.DischargeDate > today ||
                     request.DischargeDate < lastEnlistment.ServiceStartDate))
-                return ValidationProblem("退役复学须填写不晚于今天且不早于入伍日期的退役日期。");
+                return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Resumption.DischargeDateRequired"));
             if (lastEnlistment is not null)
             {
                 var latestReport = await db.StudentMilitaryDischargeReports.AsNoTracking().Where(x =>
@@ -573,7 +573,7 @@ public sealed class StudentStatusChangesController(
                     .OrderByDescending(x => x.ReportedAt).ThenByDescending(x => x.Id)
                     .FirstOrDefaultAsync(token);
                 if (latestReport is not null && latestReport.DischargeDate != request.DischargeDate)
-                    return ConflictProblem("复学申请的退役日期与最新登记不一致，请先更正退役登记。");
+                    return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Resumption.DischargeDateMismatch"));
             }
         }
         if (request.Type is StudentStatusChangeType.Suspension or StudentStatusChangeType.Withdrawal or StudentStatusChangeType.Enlistment or StudentStatusChangeType.Resumption or StudentStatusChangeType.Demotion or StudentStatusChangeType.ClassTransfer or StudentStatusChangeType.MajorTransfer)
@@ -581,9 +581,9 @@ public sealed class StudentStatusChangesController(
             var term = await db.AcademicTerms.AsNoTracking().FirstOrDefaultAsync(
                 x => x.Id == request.AffectedTermId, token);
             if (term is null)
-                return ValidationProblem("申请必须选择有效的生效学期。");
+                return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Application.EffectiveTermRequired"));
             if (term.StartDate > DateOnly.FromDateTime(DateTime.UtcNow))
-                return ValidationProblem("异动当前在批准后立即生效，不能选择尚未开始的学期。");
+                return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Application.FutureTermNotAllowed"));
         }
         if (request.Type is StudentStatusChangeType.Resumption or StudentStatusChangeType.Demotion or StudentStatusChangeType.ClassTransfer or StudentStatusChangeType.MajorTransfer)
         {
@@ -594,15 +594,15 @@ public sealed class StudentStatusChangesController(
                 .Include(x => x.Major)
                 .FirstOrDefaultAsync(x => x.Id == request.TargetClassId && x.IsEnabled, token);
             if (targetClass is null || !ValidTargetClass(request.Type, originalClass, targetClass))
-                return ValidationProblem("目标班级不符合异动类型要求。");
+                return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Application.TargetClassInvalid"));
             if (request.Type == StudentStatusChangeType.Demotion && targetClass.Grade <= originalClass.Grade)
-                return ValidationProblem("降级目标班级须属于本专业的较低年级。");
+                return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Application.DemotionTargetGrade"));
         }
         if (await db.StudentStatusChanges.AnyAsync(x => x.StudentId == student.Id &&
                 x.State != StudentStatusChangeState.Approved &&
                 x.State != StudentStatusChangeState.Rejected &&
                 x.State != StudentStatusChangeState.Cancelled, token))
-            return ConflictProblem("已有一项学籍异动正在审核中。");
+            return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Application.AlreadyPending"));
         var change = new StudentStatusChange
         {
             StudentId = student.Id,
@@ -631,19 +631,19 @@ public sealed class StudentStatusChangesController(
             return Forbid();
         if (string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length < 10 || request.Reason.Trim().Length > 1000 ||
             !Enum.IsDefined(request.ExpectedStatus) || !Enum.IsDefined(request.TargetStatus))
-            return ValidationProblem("请填写至少 10 个字的纠错原因，并选择有效的学籍状态。");
+            return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Correction.ReasonAndStatusRequired"));
         return await db.ExecuteInRetriableTransactionAsync<ActionResult>(async transaction =>
         {
             db.ChangeTracker.Clear();
             var student = await db.Students.FirstOrDefaultAsync(x => x.Id == studentId, token);
             if (student is null) return NotFound();
-            if (student.IsArchived) return ConflictProblem("学生档案已归档，不能直接纠错。");
+            if (student.IsArchived) return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Correction.ArchivedStudent"));
             if (student.Status != request.ExpectedStatus || student.AdministrativeClassId != request.ExpectedClassId)
-                return ConflictProblem("学籍状态或班级已变化，请刷新后重新核对。");
+                return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Correction.RecordChanged"));
             if (student.Status == request.TargetStatus && student.AdministrativeClassId == request.TargetClassId)
-                return ValidationProblem("纠错前后的状态和班级没有变化。");
+                return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Correction.NoChanges"));
             if (!await db.AdministrativeClasses.AnyAsync(x => x.Id == request.TargetClassId && x.IsEnabled, token))
-                return ValidationProblem("目标班级不存在或不可用。");
+                return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Correction.TargetClassUnavailable"));
             if (await db.TeachingTaskClasses.AnyAsync(x => x.AdministrativeClassId == student.AdministrativeClassId || x.AdministrativeClassId == request.TargetClassId, token) ||
                 await db.CourseEnrollments.AnyAsync(x => x.StudentId == studentId, token) ||
                 await db.GradeRecords.AnyAsync(x => x.StudentId == studentId, token) ||
@@ -666,7 +666,7 @@ public sealed class StudentStatusChangesController(
                 await db.StudentAcademicTermStatistics.AnyAsync(x => x.StudentId == studentId, token) ||
                 await db.StudentMilitaryDischargeReports.AnyAsync(x => x.StudentId == studentId, token) ||
                 await db.StudentStatusChanges.AnyAsync(x => x.StudentId == studentId && x.Type != StudentStatusChangeType.DataCorrection, token))
-                return ConflictProblem("该学生或相关班级已有教学、考试或学籍异动记录，不能直接纠错；请按学籍异动流程处理并核对历史数据。");
+                return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Correction.HasRelatedRecords"));
             var now = DateTime.UtcNow;
             var change = new StudentStatusChange
             {
@@ -734,9 +734,9 @@ public sealed class StudentStatusChangesController(
                 (scope.Scope != DataScope.All && (scope.Scope != DataScope.College || scope.RestrictedCollegeId != change.TargetClass.Major.CollegeId)))
                 return Forbid();
             if (change.State != StudentStatusChangeState.CollegeApproved || change.ReceivingCollegeReviewedAt != null)
-                return ConflictProblem("当前申请不在待转入学院审核阶段。");
+                return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Review.NotAtReceivingCollege"));
             if (!request.Approved && string.IsNullOrWhiteSpace(request.Comment))
-                return ValidationProblem("转入学院驳回时必须填写审核意见。");
+                return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Review.ReceivingCollegeCommentRequired"));
             var now = DateTime.UtcNow;
             change.ReceivingCollegeId = change.TargetClass.Major.CollegeId;
             change.ReceivingCollegeReviewerId = scope.UserId;
@@ -758,7 +758,7 @@ public sealed class StudentStatusChangesController(
                 });
             }
             try { await db.SaveChangesAsync(token); }
-            catch (DbUpdateConcurrencyException) { return ConflictProblem("申请状态已发生变化，请刷新后重试。"); }
+            catch (DbUpdateConcurrencyException) { return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Application.StateChanged")); }
             await transaction.CommitAsync(token);
             return NoContent();
         }, token, IsolationLevel.Serializable);
@@ -771,7 +771,7 @@ public sealed class StudentStatusChangesController(
         if (change is null) return NotFound();
         var scope = currentUserDataScope.Current;
         if (!CanReviewCurrentStage(scope, change.State))
-            return ConflictProblem("当前角色或审核阶段不允许执行该操作。");
+            return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Review.ActionNotAllowed"));
 
         var fromState = change.State;
         var reviewedAt = DateTime.UtcNow;
@@ -782,8 +782,8 @@ public sealed class StudentStatusChangesController(
             if (string.IsNullOrWhiteSpace(request.Comment))
                 return BadRequest(new ProblemDetails
                 {
-                    Title = "审核意见不完整",
-                    Detail = "驳回申请时必须填写审核意见。",
+                    Title = SharedResourceText.Get("StudentStatusChanges.Messages.ReviewCommentIncomplete"),
+                    Detail = SharedResourceText.Get("StudentStatusChanges.Messages.RejectionCommentRequired"),
                     Status = StatusCodes.Status400BadRequest
                 });
             change.State = StudentStatusChangeState.Rejected;
@@ -799,9 +799,9 @@ public sealed class StudentStatusChangesController(
                  change.State == StudentStatusChangeState.CollegeApproved)
         {
             if (change.Student!.Status != change.OriginalStatus)
-                return ConflictProblem("学生学籍状态已发生变化，请重新核对申请。");
+                return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Review.StudentStatusChanged"));
             if (change.OriginalClassId.HasValue && change.Student.AdministrativeClassId != change.OriginalClassId)
-                return ConflictProblem("学生班级已发生变化，请重新核对申请。");
+                return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Review.StudentClassChanged"));
             if (change.Type == StudentStatusChangeType.Resumption && change.OriginalStatus == StudentStatus.Retained)
             {
                 var enlistmentId = await db.StudentStatusChanges.AsNoTracking()
@@ -814,7 +814,7 @@ public sealed class StudentStatusChangesController(
                         .Where(x => x.StudentId == change.StudentId && x.EnlistmentChangeId == enlistmentId)
                         .OrderByDescending(x => x.ReportedAt).ThenByDescending(x => x.Id).FirstOrDefaultAsync(token);
                     if (latestReport is not null && latestReport.DischargeDate != change.DischargeDate)
-                        return ConflictProblem("退役日期登记已变化，请驳回申请并重新提交。");
+                        return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Review.DischargeRecordChanged"));
                 }
             }
             if (change.Type == StudentStatusChangeType.Resumption && change.TargetClassId.HasValue)
@@ -823,23 +823,23 @@ public sealed class StudentStatusChangesController(
                     .Select(x => x.MajorId).SingleAsync(token);
                 var targetClass = await db.AdministrativeClasses.FirstOrDefaultAsync(x => x.Id == change.TargetClassId &&
                     x.IsEnabled && x.MajorId == originalMajor, token);
-                if (targetClass is null) return ConflictProblem("复学目标班级已不可用或不属于原专业。");
+                if (targetClass is null) return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Resumption.TargetClassUnavailable"));
                 if (!change.AffectedTermId.HasValue)
-                    return ConflictProblem("复学申请缺少生效学期，请驳回后重新提交。");
+                    return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Resumption.EffectiveTermMissing"));
                 var resumptionTerm = await db.AcademicTerms.AsNoTracking().SingleAsync(x => x.Id == change.AffectedTermId, token);
                 if (resumptionTerm.StartDate > DateOnly.FromDateTime(DateTime.UtcNow))
-                    return ConflictProblem("复学批准后立即生效，不能选择尚未开始的学期。");
+                    return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Resumption.FutureTermNotAllowed"));
                 var previousLeave = await db.StudentStatusChanges.AsNoTracking()
                     .Where(x => x.StudentId == change.StudentId && x.State == StudentStatusChangeState.Approved &&
                         (x.Type == StudentStatusChangeType.Suspension || x.Type == StudentStatusChangeType.Enlistment) && x.AffectedTermId != null)
                     .OrderByDescending(x => x.ApprovedAt).Select(x => new { x.AffectedTerm!.StartDate })
                     .FirstOrDefaultAsync(token);
                 if (previousLeave is null && targetClass.Id != change.Student.AdministrativeClassId)
-                    return ConflictProblem("缺少带起始学期的休学或入伍记录，无法安全调整复学班级，请先核实历史学籍。");
+                    return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Resumption.HistoryMissing"));
                 if (previousLeave != null)
                 {
                     if (resumptionTerm.StartDate < previousLeave.StartDate)
-                        return ConflictProblem("复学生效学期不能早于休学或入伍起始学期。");
+                        return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Resumption.TermBeforeSuspension"));
                     var missedTaskIds = await db.TeachingTasks.AsNoTracking()
                         .Where(x => x.AcademicTerm!.StartDate >= previousLeave.StartDate &&
                             x.AcademicTerm.StartDate < resumptionTerm.StartDate &&
@@ -862,24 +862,24 @@ public sealed class StudentStatusChangesController(
                 var originalClass = await db.AdministrativeClasses.AsNoTracking().Include(x => x.Major).SingleAsync(x => x.Id == change.Student.AdministrativeClassId, token);
                 var targetClass = await db.AdministrativeClasses.AsNoTracking().Include(x => x.Major).FirstOrDefaultAsync(x => x.Id == change.TargetClassId && x.IsEnabled, token);
                 if (targetClass is null || !ValidTargetClass(change.Type, originalClass, targetClass))
-                    return ConflictProblem("目标班级已不可用或不符合异动要求。");
+                    return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Review.TargetClassUnavailable"));
                 if (change.Type == StudentStatusChangeType.MajorTransfer && targetClass.Major!.CollegeId != originalClass.Major!.CollegeId &&
                     (change.ReceivingCollegeReviewedAt is null || change.ReceivingCollegeId != targetClass.Major.CollegeId))
-                    return ConflictProblem("跨学院转专业须先经当前转入学院审核同意。");
+                    return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Review.ReceivingCollegeApprovalRequired"));
             }
             if (change.Type is StudentStatusChangeType.Suspension or StudentStatusChangeType.Withdrawal or StudentStatusChangeType.Enlistment or StudentStatusChangeType.Demotion or StudentStatusChangeType.ClassTransfer or StudentStatusChangeType.MajorTransfer)
             {
                 if (change.AffectedTermId is null)
-                    return ConflictProblem("该申请缺少受影响学期，请驳回后重新提交。");
+                    return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Review.TermMissing"));
                 var today = DateOnly.FromDateTime(DateTime.UtcNow);
                 if (await db.AcademicTerms.AnyAsync(x => x.Id == change.AffectedTermId &&
                         x.StartDate > today, token))
-                    return ConflictProblem("异动批准后立即生效，不能选择尚未开始的学期。");
+                    return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Review.FutureTermNotAllowed"));
                 var impact = await GetCourseImpactAsync(change, token);
                 if (impact.Any(x => x.Disposition == "ReviewRequired"))
-                    return ConflictProblem("存在未发布或异常考核成绩，请先处理成绩后再批准。请查看课程影响预览。");
+                    return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Review.UnpublishedGrades"));
                 if (impact.Any(x => x.Disposition == "ArchiveDraftGrade") && !request.AcknowledgeDraftGradeArchive)
-                    return ConflictProblem("存在未提交的成绩，请先核对课程影响并确认归档原成绩。");
+                    return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Review.UnsubmittedGrades"));
                 var excludedTaskIds = impact.Where(x => x.Disposition is "Remove" or "RemoveEmptyGrade" or "ArchiveDraftGrade")
                     .Select(x => x.TeachingTaskId).ToArray();
                 var emptyGradeTaskIds = impact.Where(x => x.Disposition == "RemoveEmptyGrade")
@@ -1014,7 +1014,7 @@ public sealed class StudentStatusChangesController(
             change.Student!.Status = change.TargetStatus;
             change.ApprovedAt = reviewedAt;
         }
-        else return ConflictProblem("当前角色或审核阶段不允许执行该操作。");
+        else return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Review.ActionNotAllowed"));
 
         change.ReviewComment = request.Comment?.Trim();
         change.ReviewedAt = reviewedAt;
@@ -1028,7 +1028,7 @@ public sealed class StudentStatusChangesController(
             Comment = change.ReviewComment
         });
         try { await db.SaveChangesAsync(token); }
-        catch (DbUpdateConcurrencyException) { return ConflictProblem("申请状态已发生变化，请刷新后重试。"); }
+        catch (DbUpdateConcurrencyException) { return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Application.StateChanged")); }
         if (releasedOfferingIds.Count > 0)
         {
             var offerings = await db.CourseSelectionOfferings
@@ -1133,7 +1133,7 @@ public sealed class StudentStatusChangesController(
             x => x.Id == id && x.Student!.UserId == userId, token);
         if (change is null) return NotFound();
         if (change.State != StudentStatusChangeState.Submitted)
-            return ConflictProblem("只有尚未进入审核的申请可以撤回。");
+            return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Application.WithdrawBeforeReviewOnly"));
 
         var cancelledAt = DateTime.UtcNow;
         change.State = StudentStatusChangeState.Cancelled;
@@ -1147,7 +1147,7 @@ public sealed class StudentStatusChangesController(
             OccurredAt = cancelledAt
         });
         try { await db.SaveChangesAsync(token); }
-        catch (DbUpdateConcurrencyException) { return ConflictProblem("申请状态已发生变化，请刷新后重试。"); }
+        catch (DbUpdateConcurrencyException) { return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Application.StateChanged")); }
         return NoContent();
     }
 

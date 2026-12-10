@@ -42,10 +42,10 @@ const resultPageSize = 20
 const resultRequestId = ref(0)
 let filterTimer: ReturnType<typeof setTimeout> | undefined
 const batchForm = reactive({
-  name: '2030届学士学位授予审核',
+  name: t('businessDefaults.degreeAwards.batch'),
   graduationYear: 2030,
   enrollmentYear: 2026,
-  degreeName: '工学学士',
+  degreeName: t('businessDefaults.degreeAwards.degreeName'),
   minimumGradePoint: 2,
   notes: '',
 })
@@ -204,7 +204,7 @@ onMounted(load)
   <div class="page-stack degree-page">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">DEGREE CONFERRAL</span>
+        <span class="section-kicker">{{ t('displayLabels.degreeConferral') }}</span>
         <h2>{{ t(isStudent ? 'degreeAwards.studentTitle' : 'degreeAwards.managerTitle') }}</h2>
         <p>{{ t(isStudent ? 'degreeAwards.studentDescription' : 'degreeAwards.managerDescription') }}</p>
       </div>
@@ -214,7 +214,7 @@ onMounted(load)
 
     <template v-if="isStudent">
       <section v-if="myResult" class="degree-certificate" :class="{ granted: myResult.conclusion === 'Granted' }" v-loading="loading">
-        <div class="degree-seal"><el-icon><Medal /></el-icon><span>DEGREE CONFERRAL</span></div>
+        <div class="degree-seal"><el-icon><Medal /></el-icon><span>{{ t('displayLabels.degreeConferral') }}</span></div>
         <div class="degree-copy">
           <span>{{ t('degreeAwards.classOf', { year: myResult.graduationYear }) }} · {{ myResult.batchName }}</span>
           <h3>{{ conclusionLabel(myResult.conclusion) }}</h3>
@@ -235,7 +235,7 @@ onMounted(load)
       </section>
       <section v-if="selected" class="degree-workbench" v-loading="loading">
         <header>
-          <div><span>CONFERRAL REGISTER</span><h3>{{ selected.name }}</h3><p>{{ selected.degreeName }} · {{ t('degreeAwards.minimumGpa', { value: selected.minimumGradePoint }) }} · {{ t(selected.calculationStatus === 'Queued' ? 'degreeAwards.queued' : selected.calculationStatus === 'Running' ? 'degreeAwards.running' : 'degreeAwards.calculatedAt', { date: dateText(selected.calculatedAt) }) }}</p></div>
+          <div><span>{{ t('displayLabels.conferralRegister') }}</span><h3>{{ selected.name }}</h3><p>{{ selected.degreeName }} · {{ t('degreeAwards.minimumGpa', { value: selected.minimumGradePoint }) }} · {{ t(selected.calculationStatus === 'Queued' ? 'degreeAwards.queued' : selected.calculationStatus === 'Running' ? 'degreeAwards.running' : 'degreeAwards.calculatedAt', { date: dateText(selected.calculatedAt) }) }}</p></div>
           <div><el-button :icon="Download" @click="openExportDialog">{{ t('degreeAwards.export') }}</el-button><template v-if="selected.status === 'Draft' && isPublisher"><el-button :icon="Refresh" @click="calculate">{{ t('degreeAwards.recalculate') }}</el-button><el-button type="danger" plain @click="removeBatch">{{ t('degreeAwards.deleteBatch') }}</el-button><el-button type="primary" :icon="Stamp" @click="publish">{{ t('degreeAwards.publishResults') }}</el-button></template><el-tag v-else type="success" effect="plain">{{ t('degreeAwards.locked') }}</el-tag></div>
         </header>
         <div class="degree-summary">

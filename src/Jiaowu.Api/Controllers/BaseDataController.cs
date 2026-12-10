@@ -123,7 +123,7 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache,
         if (request.CampusId.HasValue &&
             !await db.Campuses.AnyAsync(x => x.Id == request.CampusId, cancellationToken))
         {
-            return ValidationProblem("所选校区不存在。");
+            return ValidationProblem(SharedResourceText.Get("BaseData.Campus.NotFound"));
         }
 
         var entity = new College
@@ -228,7 +228,7 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache,
         CancellationToken cancellationToken)
     {
         if (!await db.Colleges.AnyAsync(x => x.Id == request.CollegeId, cancellationToken))
-            return ValidationProblem("所选学院不存在。");
+            return ValidationProblem(SharedResourceText.Get("BaseData.College.NotFound"));
 
         var entity = new Major
         {
@@ -274,7 +274,7 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache,
         if (page.HasValue || pageSize.HasValue)
         {
             if (page is < 1 || pageSize is < 1 or > 100)
-                return ValidationProblem("页码必须大于 0，且每页条数应在 1 至 100 之间。");
+                return ValidationProblem(SharedResourceText.Get("BaseData.Pagination.Invalid"));
 
             var source = db.AdministrativeClasses.AsNoTracking();
             if (collegeId.HasValue)
@@ -356,15 +356,15 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache,
         CancellationToken cancellationToken)
     {
         if (!await db.Majors.AnyAsync(x => x.Id == request.MajorId, cancellationToken))
-            return ValidationProblem("所选专业不存在。");
+            return ValidationProblem(SharedResourceText.Get("BaseData.Major.NotFound"));
         var counselorName = await GetCounselorNameAsync(
             request.CounselorUserId,
             cancellationToken);
         if (request.CounselorUserId.HasValue && counselorName is null)
-            return ValidationProblem("所选辅导员账号不存在、已停用或没有辅导员角色。");
+            return ValidationProblem(SharedResourceText.Get("BaseData.Counselor.Unavailable"));
         if (!await CounselorBelongsToMajorCollegeAsync(
                 request.CounselorUserId, request.MajorId, cancellationToken))
-            return ValidationProblem("辅导员所属学院与行政班所属学院不一致。");
+            return ValidationProblem(SharedResourceText.Get("BaseData.Counselor.CollegeMismatch"));
 
         var entity = new AdministrativeClass
         {
@@ -393,10 +393,10 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache,
             request.CounselorUserId,
             cancellationToken);
         if (request.CounselorUserId.HasValue && counselorName is null)
-            return ValidationProblem("所选辅导员账号不存在、已停用或没有辅导员角色。");
+            return ValidationProblem(SharedResourceText.Get("BaseData.Counselor.Unavailable"));
         if (!await CounselorBelongsToMajorCollegeAsync(
                 request.CounselorUserId, request.MajorId, cancellationToken))
-            return ValidationProblem("辅导员所属学院与行政班所属学院不一致。");
+            return ValidationProblem(SharedResourceText.Get("BaseData.Counselor.CollegeMismatch"));
         ApplyCatalog(entity, request);
         entity.MajorId = request.MajorId;
         entity.Grade = request.Grade;
@@ -427,9 +427,9 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache,
         CancellationToken cancellationToken)
     {
         if (request.EndDate <= request.StartDate)
-            return ValidationProblem("学期结束日期必须晚于开始日期。");
+            return ValidationProblem(SharedResourceText.Get("BaseData.Term.DateRangeInvalid"));
         if (request.IsCurrent && !request.IsEnabled)
-            return ValidationProblem("当前学期必须保持启用。");
+            return ValidationProblem(SharedResourceText.Get("BaseData.Term.CurrentMustBeEnabled"));
 
         var hasCurrentTerm = await db.AcademicTerms
             .AnyAsync(x => x.IsCurrent, cancellationToken);
@@ -467,13 +467,13 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache,
         var entity = await db.AcademicTerms.FindAsync([id], cancellationToken);
         if (entity is null) return NotFound();
         if (request.EndDate <= request.StartDate)
-            return ValidationProblem("学期结束日期必须晚于开始日期。");
+            return ValidationProblem(SharedResourceText.Get("BaseData.Term.DateRangeInvalid"));
         if (entity.IsCurrent && !request.IsCurrent)
-            return ConflictProblem("不能直接取消当前学期，请将另一个学期设为当前。");
+            return ConflictProblem(SharedResourceText.Get("BaseData.Term.CurrentCannotDisable"));
         if (entity.IsArchived)
-            return ConflictProblem("已归档学期请先恢复后再编辑。");
+            return ConflictProblem(SharedResourceText.Get("BaseData.Term.ArchivedCannotEdit"));
         if (request.IsCurrent && !request.IsEnabled)
-            return ValidationProblem("当前学期必须保持启用。");
+            return ValidationProblem(SharedResourceText.Get("BaseData.Term.CurrentMustBeEnabled"));
         if (request.IsCurrent)
         {
             var currentTerms = await db.AcademicTerms
@@ -501,9 +501,9 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache,
         var entity = await db.AcademicTerms.FindAsync([id], cancellationToken);
         if (entity is null) return NotFound();
         if (entity.IsArchived)
-            return ConflictProblem("已归档学期不能直接设为当前，请先撤销归档。");
+            return ConflictProblem(SharedResourceText.Get("BaseData.Term.ArchivedCannotBeCurrent"));
         if (!entity.IsEnabled)
-            return ConflictProblem("停用学期不能设为当前，请先启用。");
+            return ConflictProblem(SharedResourceText.Get("BaseData.Term.DisabledCannotBeCurrent"));
         if (entity.IsCurrent) return entity;
 
         var currentTerms = await db.AcademicTerms
@@ -525,7 +525,7 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache,
         var entity = await db.AcademicTerms.FindAsync([id], cancellationToken);
         if (entity is null) return NotFound();
         if (entity.IsCurrent)
-            return ConflictProblem("当前学期不能归档，请先切换到新的当前学期。");
+            return ConflictProblem(SharedResourceText.Get("BaseData.Term.CurrentCannotArchive"));
         if (entity.IsArchived) return entity;
 
         return await ChangeTermArchiveAsync(id, true, cancellationToken);
@@ -549,7 +549,7 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache,
             await cache.RemoveByTagAsync(AppCacheTags.Timetables, ct);
             return (await db.AcademicTerms.FindAsync([id], ct))!;
         }
-        catch (DbUpdateException) { return ConflictProblem("学期数据已变化，请刷新后重试。"); }
+        catch (DbUpdateException) { return ConflictProblem(SharedResourceText.Get("BaseData.Term.Changed")); }
     }
 
     [HttpGet("classrooms")]
@@ -567,7 +567,7 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache,
         if (page.HasValue || pageSize.HasValue)
         {
             if (page is < 1 || pageSize is < 1 or > 100)
-                return ValidationProblem("页码必须大于 0，且每页条数应在 1 至 100 之间。");
+                return ValidationProblem(SharedResourceText.Get("BaseData.Pagination.Invalid"));
 
             var source = db.Classrooms.AsNoTracking();
             if (campusId.HasValue)
@@ -658,7 +658,7 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache,
         CancellationToken cancellationToken)
     {
         if (!await db.Campuses.AnyAsync(x => x.Id == request.CampusId, cancellationToken))
-            return ValidationProblem("所选校区不存在。");
+            return ValidationProblem(SharedResourceText.Get("BaseData.Campus.NotFound"));
         var entity = new Building
         {
             Code = request.Code.Trim(),
@@ -677,7 +677,7 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache,
         CancellationToken cancellationToken)
     {
         if (!await db.Buildings.AnyAsync(x => x.Id == request.BuildingId, cancellationToken))
-            return ValidationProblem("所选教学楼不存在。");
+            return ValidationProblem(SharedResourceText.Get("BaseData.Building.NotFound"));
         var entity = new Classroom
         {
             Code = request.Code.Trim(),
@@ -740,9 +740,9 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache,
 
         if (entity is null) return NotFound();
         if (entity is AcademicTerm { IsCurrent: true })
-            return ConflictProblem("当前学期不能删除，请先切换到其他学期。");
+            return ConflictProblem(SharedResourceText.Get("BaseData.Term.CurrentCannotDelete"));
         if (entity is AcademicTerm { IsArchived: true })
-            return ConflictProblem("已归档学期不能删除，请先恢复。");
+            return ConflictProblem(SharedResourceText.Get("BaseData.Term.ArchivedCannotDelete"));
         db.Remove(entity);
         try
         {
@@ -773,7 +773,7 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache,
         }
         catch (DbUpdateException)
         {
-            ModelState.AddModelError("code", "编码已存在或关联数据无效。");
+            ModelState.AddModelError("code", SharedResourceText.Get("BaseData.Import.CodeOrReferenceInvalid"));
             return ValidationProblem(ModelState);
         }
         return CreatedAtAction(action, new { id = entity.Id }, entity);

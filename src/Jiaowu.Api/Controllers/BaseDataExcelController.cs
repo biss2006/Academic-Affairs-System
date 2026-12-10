@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Common;
 using Jiaowu.Api.Domain.Identity;
@@ -103,7 +104,7 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
             return ValidationProblem(exception.Message);
         }
 
-        if (rows.Count == 0) return ValidationProblem("Excel 中没有可导入的数据。");
+        if (rows.Count == 0) return ValidationProblem(SharedResourceText.Get("DormitoryServices.Import.NoData"));
         return await db.ExecuteInRetriableTransactionAsync<
             ActionResult<ExcelImportResult>>(
             async transaction =>
@@ -157,8 +158,8 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
                     await transaction.RollbackAsync(cancellationToken);
                     return Conflict(new ProblemDetails
                     {
-                        Title = "导入失败",
-                        Detail = "存在重复编码或无效关联，未写入任何数据。",
+                        Title = SharedResourceText.Get("BaseDataExcel.Messages.ImportFailed"),
+                        Detail = SharedResourceText.Get("BaseDataExcel.Messages.InvalidImportReferences"),
                         Status = StatusCodes.Status409Conflict
                     });
                 }
@@ -287,7 +288,7 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
             if (campusCode is not null)
             {
                 if (!campuses.TryGetValue(campusCode, out var campus))
-                    errors.Add($"第 {row.RowNumber} 行：所属校区编码“{campusCode}”不存在。");
+                    errors.Add(SharedResourceText.Get("BaseData.Import.CampusCodeNotFound", row.RowNumber, campusCode));
                 else campusId = campus.Id;
             }
             var entity = existing.GetValueOrDefault(code);
@@ -328,7 +329,7 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
                 degreeType is null || years is null) continue;
             if (!colleges.TryGetValue(collegeCode, out var college))
             {
-                errors.Add($"第 {row.RowNumber} 行：所属学院编码“{collegeCode}”不存在。");
+                errors.Add(SharedResourceText.Get("BaseData.Import.CollegeCodeNotFound", row.RowNumber, collegeCode));
                 continue;
             }
             var entity = existing.GetValueOrDefault(code);
@@ -385,18 +386,18 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
             if (code is null || name is null || majorCode is null || grade is null) continue;
             if (!majors.TryGetValue(majorCode, out var major))
             {
-                errors.Add($"第 {row.RowNumber} 行：所属专业编码“{majorCode}”不存在。");
+                errors.Add(SharedResourceText.Get("BaseData.Import.MajorCodeNotFound", row.RowNumber, majorCode));
                 continue;
             }
             ApplicationUser? counselor = null;
             var counselorNumber = Optional(row, "辅导员工号");
             if (counselorNumber is not null &&
                 !counselors.TryGetValue(counselorNumber, out counselor))
-                errors.Add($"第 {row.RowNumber} 行：辅导员工号“{counselorNumber}”不存在或已停用。");
+                errors.Add(SharedResourceText.Get("BaseData.Import.CounselorUnavailable", row.RowNumber, counselorNumber));
             if (counselor?.CollegeId is { } counselorCollegeId &&
                 counselorCollegeId != major.CollegeId)
             {
-                errors.Add($"第 {row.RowNumber} 行：辅导员所属学院与行政班所属学院不一致。");
+                errors.Add(SharedResourceText.Get("BaseData.Import.CounselorCollegeMismatch", row.RowNumber));
                 continue;
             }
             var entity = existing.GetValueOrDefault(code);
@@ -445,13 +446,13 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
                 startDate is null || endDate is null) continue;
             if (endDate <= startDate)
             {
-                errors.Add($"第 {row.RowNumber} 行：结束日期必须晚于开始日期。");
+                errors.Add(SharedResourceText.Get("BaseData.Import.InvalidTermDates", row.RowNumber));
                 continue;
             }
             var entity = existing.GetValueOrDefault(code);
             if (entity?.IsArchived == true)
             {
-                errors.Add($"第 {row.RowNumber} 行：学期已归档，请先恢复后再导入更新。");
+                errors.Add(SharedResourceText.Get("BaseData.Import.RestoreTermBeforeUpdate", row.RowNumber));
                 continue;
             }
             if (entity is null)
@@ -480,7 +481,7 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
             if (entity.IsCurrent)
             {
                 if (requestedCurrent is not null)
-                    errors.Add($"第 {row.RowNumber} 行：同一次导入只能设置一个当前学期。");
+                    errors.Add(SharedResourceText.Get("BaseData.Import.MultipleCurrentTerms", row.RowNumber));
                 requestedCurrent = entity;
             }
         }
@@ -512,7 +513,7 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
             if (code is null || name is null || campusCode is null) continue;
             if (!campuses.TryGetValue(campusCode, out var campus))
             {
-                errors.Add($"第 {row.RowNumber} 行：所属校区编码“{campusCode}”不存在。");
+                errors.Add(SharedResourceText.Get("BaseData.Import.CampusCodeNotFound", row.RowNumber, campusCode));
                 continue;
             }
             var entity = existing.GetValueOrDefault(code);
@@ -553,7 +554,7 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
                 capacity is null || roomType is null || venueNature is null) continue;
             if (!buildings.TryGetValue(buildingCode, out var building))
             {
-                errors.Add($"第 {row.RowNumber} 行：所属教学楼编码“{buildingCode}”不存在。");
+                errors.Add(SharedResourceText.Get("BaseData.Import.BuildingCodeNotFound", row.RowNumber, buildingCode));
                 continue;
             }
             var entity = existing.GetValueOrDefault(code);
@@ -617,7 +618,7 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
         foreach (var error in errors.Take(50))
             ModelState.AddModelError("file", error);
         if (errors.Count > 50)
-            ModelState.AddModelError("file", $"另有 {errors.Count - 50} 条错误未显示。");
+            ModelState.AddModelError("file", SharedResourceText.Get("ExcelImport.MoreErrors", errors.Count - 50));
         return ValidationProblem(ModelState);
     }
 
@@ -638,7 +639,7 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
     {
         var value = Optional(row, header);
         if (value is not null) return value;
-        errors.Add($"第 {row.RowNumber} 行：“{header}”不能为空。");
+        errors.Add(SharedResourceText.Get("ExcelImport.Row.Required", row.RowNumber, header));
         return null;
     }
 
@@ -650,7 +651,7 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
     {
         if (int.TryParse(row[header], out var value) && value >= minimum && value <= maximum)
             return value;
-        errors.Add($"第 {row.RowNumber} 行：“{header}”必须是 {minimum} 至 {maximum} 的整数。");
+        errors.Add(SharedResourceText.Get("ExcelImport.Row.IntegerRange", row.RowNumber, header, minimum, maximum));
         return null;
     }
 
@@ -660,7 +661,7 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
         var text = row[header];
         if (string.IsNullOrWhiteSpace(text) && !required) return null;
         if (DateOnly.TryParse(text, out var value)) return value;
-        errors.Add($"第 {row.RowNumber} 行：“{header}”必须是有效日期（如 2026-09-01）。");
+        errors.Add(SharedResourceText.Get("ExcelImport.Row.ValidDateRequired", row.RowNumber, header));
         return null;
     }
 
@@ -671,7 +672,7 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
             value.Equals("true", StringComparison.OrdinalIgnoreCase)) return true;
         if (value is "停用" or "否" or "0" ||
             value.Equals("false", StringComparison.OrdinalIgnoreCase)) return false;
-        errors.Add($"第 {row.RowNumber} 行：“状态”请填写“启用”或“停用”。");
+        errors.Add(SharedResourceText.Get("ExcelImport.Row.InvalidEnabledValue", row.RowNumber));
         return true;
     }
 
@@ -698,7 +699,7 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
                 _ => (TeachingVenueNature)0
             };
             if (part is not ("普通教室" or "实验室" or "实训室" or "计算机机房" or "机房" or "语音室" or "体育场地" or "艺术场地"))
-                errors.Add($"第 {row.RowNumber} 行：“教学场地性质”包含不支持的值“{part}”。");
+                errors.Add(SharedResourceText.Get("BaseData.Import.UnsupportedVenueType", row.RowNumber, part));
         }
         return result == 0 ? null : result;
     }
@@ -735,7 +736,7 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
             return true;
         if (value is "否" or "0" || value.Equals("false", StringComparison.OrdinalIgnoreCase))
             return false;
-        errors.Add($"第 {row.RowNumber} 行：“{header}”请填写“是”或“否”。");
+        errors.Add(SharedResourceText.Get("ExcelImport.Row.InvalidYesNo", row.RowNumber, header));
         return defaultValue;
     }
 
@@ -748,7 +749,7 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
             value.Equals("Spring", StringComparison.OrdinalIgnoreCase)) return TermSeason.Spring;
         if (value is "夏季" or "夏季学期" ||
             value.Equals("Summer", StringComparison.OrdinalIgnoreCase)) return TermSeason.Summer;
-        errors.Add($"第 {row.RowNumber} 行：“学期季”请填写秋季、春季或夏季。");
+        errors.Add(SharedResourceText.Get("BaseData.Import.InvalidTermSeason", row.RowNumber));
         return null;
     }
 

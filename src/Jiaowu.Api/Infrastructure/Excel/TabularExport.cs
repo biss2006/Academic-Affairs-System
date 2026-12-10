@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.Globalization;
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
@@ -15,9 +16,9 @@ public static class TabularExport
         {
             var parts = columns.Split(',');
             if (parts.Any(part => !int.TryParse(part, out var index) || index < 0 || index >= headers.Length))
-                return controller.BadRequest(new { message = "导出列无效。" });
+                return controller.BadRequest(new { message = SharedResourceText.Get("TabularExport.Messages.InvalidColumns") });
             indices = parts.Select(int.Parse).ToArray();
-            if (indices.Distinct().Count() != indices.Length) return controller.BadRequest(new { message = "导出列不能重复。" });
+            if (indices.Distinct().Count() != indices.Length) return controller.BadRequest(new { message = SharedResourceText.Get("TabularExport.Messages.DuplicateColumns") });
         }
         var selectedHeaders = indices.Select(index => headers[index]).ToArray();
         var selectedRows = rows.Select(row => (IReadOnlyList<object?>)indices.Select(index => index < row.Count ? row[index] : null).ToArray()).ToArray();
@@ -29,7 +30,7 @@ public static class TabularExport
                 "xlsx" => (ExcelWorkbookHelper.Create(title, selectedHeaders, selectedRows), ExcelWorkbookHelper.ContentType),
                 "txt" => (CreateText(selectedHeaders, selectedRows), "text/plain; charset=utf-8"),
                 "dbf" => (CreateDbf(selectedRows, selectedHeaders.Length), "application/octet-stream"),
-                _ => throw new InvalidDataException("不支持的导出格式。")
+                _ => throw new InvalidDataException(SharedResourceText.Get("TabularExport.Messages.UnsupportedFormat"))
             };
             return controller.File(bytes, contentType, Jiaowu.Api.Infrastructure.Files.DownloadFileName.Export(title, "." + format));
         }
@@ -68,9 +69,9 @@ public static class TabularExport
                 values.Add(cells);
             }
         }
-        catch (EncoderFallbackException) { throw new InvalidDataException("DBF 的 GBK 编码无法表示部分字符，请选择 Excel 或 TXT。"); }
+        catch (EncoderFallbackException) { throw new InvalidDataException(SharedResourceText.Get("TabularExport.Messages.DbfUnsupportedCharacters")); }
         if (widths.Any(width => width > 254) || widths.Sum() + 1 > ushort.MaxValue || 33 + count * 32 > ushort.MaxValue)
-            throw new InvalidDataException("数据超过 DBF 字段或记录长度限制，请选择 Excel 或 TXT。");
+            throw new InvalidDataException(SharedResourceText.Get("TabularExport.Messages.DbfRecordTooLarge"));
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
         var today = DateTime.Today;

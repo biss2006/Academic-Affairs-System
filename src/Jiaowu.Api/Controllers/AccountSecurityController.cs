@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Jiaowu.Api.Domain.Identity;
@@ -33,11 +34,11 @@ public sealed class AccountSecurityController(
         if (!await SensitiveOperationVerification.PasswordAsync(userManager, user, request.CurrentPassword))
             return Unauthorized(PasswordProblem());
 
-        if (user.TwoFactorEnabled) return Conflict("双重验证已启用，请先关闭后再重新设置。");
+        if (user.TwoFactorEnabled) return Conflict(SharedResourceText.Get("AccountSecurity.Messages.DisableTwoFactorBeforeReset"));
 
         await userManager.ResetAuthenticatorKeyAsync(user);
         var key = await userManager.GetAuthenticatorKeyAsync(user);
-        if (string.IsNullOrWhiteSpace(key)) return Problem("无法创建验证器密钥。");
+        if (string.IsNullOrWhiteSpace(key)) return Problem(SharedResourceText.Get("AccountSecurity.Messages.SecretCreationFailed"));
         var issuer = brandingOptions.ShortName;
         var account = Uri.EscapeDataString(user.UserName ?? user.Id.ToString("D"));
         var label = Uri.EscapeDataString($"{issuer}:{user.UserName}");
@@ -51,10 +52,10 @@ public sealed class AccountSecurityController(
     {
         var user = await CurrentUserAsync();
         if (user is null) return Unauthorized();
-        if (user.TwoFactorEnabled) return Conflict("双重验证已启用。");
+        if (user.TwoFactorEnabled) return Conflict(SharedResourceText.Get("AccountSecurity.Messages.TwoFactorAlreadyEnabled"));
         if (!await SensitiveOperationVerification.TotpAsync(userManager, user, request.Code.Replace(" ", string.Empty)))
         {
-            ModelState.AddModelError("code", "验证码不正确或已过期。");
+            ModelState.AddModelError("code", SharedResourceText.Get("AccountSecurity.Import.InvalidVerificationCode"));
             return ValidationProblem(ModelState);
         }
 
@@ -84,7 +85,7 @@ public sealed class AccountSecurityController(
 
     private static ProblemDetails PasswordProblem() => new()
     {
-        Title = "验证失败", Detail = "当前密码不正确。", Status = StatusCodes.Status401Unauthorized,
+        Title = SharedResourceText.Get("AccountSecurity.Messages.VerificationFailed"), Detail = SharedResourceText.Get("AccountSecurity.Messages.PasswordIncorrect"), Status = StatusCodes.Status401Unauthorized,
     };
 }
 

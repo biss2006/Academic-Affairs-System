@@ -1548,15 +1548,5 @@ export default {
       Graduated: "Graduated",
       Withdrawn: "Withdrawn",
     },
-    specialTags: {
-      0: "Physical disability",
-      1: "Limited mobility",
-      2: "Wheelchair user",
-      3: "Visual impairment",
-      4: "Hearing impairment",
-      5: "Speech impairment",
-      6: "Learning support",
-      7: "Health consideration",
-    },
   },
 };

@@ -230,7 +230,7 @@ public sealed class CourseAdjustmentsController(
         CancellationToken cancellationToken = default)
     {
         if (pageSize is < 1 or > 100)
-            return ValidationProblem("每批条数应在 1 至 100 之间。");
+            return ValidationProblem(SharedResourceText.Get("CourseAdjustments.PageSize.Range"));
         if (!CursorToken.TryDecode<CreatedCursor>(cursor, out var after))
             return BadRequest(SharedResourceText.Get(localizer, "CourseAdjustments.Cursor.Invalid"));
 
@@ -278,7 +278,7 @@ public sealed class CourseAdjustmentsController(
         Guid? adjustmentId = null)
     {
         if (pageSize is < 1 or > 100)
-            return ValidationProblem("每批条数应在 1 至 100 之间。");
+            return ValidationProblem(SharedResourceText.Get("CourseAdjustments.PageSize.Range"));
         if (!CursorToken.TryDecode<SubmittedCursor>(cursor, out var after))
             return BadRequest(SharedResourceText.Get(localizer, "CourseAdjustments.PendingCursor.Invalid"));
 
@@ -435,7 +435,7 @@ public sealed class CourseAdjustmentsController(
                 x.Id == id && x.ApplicantUserId == userId, cancellationToken);
         if (adj is null) return NotFound();
         if (adj.Status != CourseAdjustmentStatus.Draft)
-            return ConflictProblem("只有草稿可以提交。");
+            return ConflictProblem(SharedResourceText.Get("CourseAdjustments.Application.DraftOnlyForSubmit"));
 
         var validation = await ValidateRequestAsync(
             new CourseAdjustmentRequest(
@@ -488,11 +488,11 @@ public sealed class CourseAdjustmentsController(
         var scope = currentUserDataScope.Current;
         if (scope.Scope == DataScope.College &&
             adj.TeachingTask!.Course!.CollegeId != scope.RestrictedCollegeId)
-            return ConflictProblem("只能审核本学院课程的调停课申请。");
+            return ConflictProblem(SharedResourceText.Get("CourseAdjustments.Review.CollegeScopeOnly"));
         if (adj.Status != CourseAdjustmentStatus.Submitted)
-            return ConflictProblem("只有待审核的申请可以审批。");
+            return ConflictProblem(SharedResourceText.Get("CourseAdjustments.Review.PendingOnlyApprove"));
         if (adj.TeachingTask!.Status != TeachingTaskStatus.Published)
-            return ConflictProblem("教学班不存在或未发布。");
+            return ConflictProblem(SharedResourceText.Get("CourseAdjustments.Task.Unavailable"));
 
         var source = await LoadSourceOccurrenceAsync(
             adj.TeachingTaskId, adj.SourceScheduleEntryId, adj.SourceWeek, cancellationToken);
@@ -516,8 +516,8 @@ public sealed class CourseAdjustmentsController(
 
         // Notify applicant
         await NotificationService.SendAsync(db, adj.ApplicantUserId,
-            "调停课申请已通过",
-            $"您的{TypeLabel(adj.Type)}申请（{adj.TeachingTask!.Course!.Name}）已通过审核。",
+            SharedResourceText.GetDefault("Notifications.Templates.CourseAdjustments.Approved"),
+            SharedResourceText.GetDefault("Notifications.Templates.CourseAdjustments.ApprovalDetail", TypeLabel(adj.Type), adj.TeachingTask!.Course!.Name),
             "/course-adjustments", cancellationToken,
             NotificationCategory.Schedule);
 
@@ -535,8 +535,8 @@ public sealed class CourseAdjustmentsController(
         if (affectedUserIds.Count > 0)
         {
             await NotificationService.SendToUserIdsAsync(db, affectedUserIds,
-                "课程变动通知",
-                $"《{adj.TeachingTask.Course.Name}》有{TypeLabel(adj.Type)}变动，请查看课表。",
+                SharedResourceText.GetDefault("Notifications.Templates.CourseAdjustments.CourseChanged"),
+                SharedResourceText.GetDefault("Notifications.Templates.CourseAdjustments.CourseChangedDetail", adj.TeachingTask.Course.Name, TypeLabel(adj.Type)),
                 "/my-timetable", cancellationToken,
                 NotificationCategory.Schedule);
         }
@@ -615,9 +615,9 @@ public sealed class CourseAdjustmentsController(
         var scope = currentUserDataScope.Current;
         if (scope.Scope == DataScope.College &&
             adj.TeachingTask!.Course!.CollegeId != scope.RestrictedCollegeId)
-            return ConflictProblem("只能审核本学院课程的调停课申请。");
+            return ConflictProblem(SharedResourceText.Get("CourseAdjustments.Review.CollegeScopeOnly"));
         if (adj.Status != CourseAdjustmentStatus.Submitted)
-            return ConflictProblem("只有待审核的申请可以退回。");
+            return ConflictProblem(SharedResourceText.Get("CourseAdjustments.Review.PendingOnlyReturn"));
 
         adj.Status = CourseAdjustmentStatus.Rejected;
         adj.ReviewComment = request.Comment?.Trim();
@@ -630,7 +630,7 @@ public sealed class CourseAdjustmentsController(
             ? $"您的{TypeLabel(adj.Type)}申请已退回。审核意见：{adj.ReviewComment}"
             : $"您的{TypeLabel(adj.Type)}申请已退回。";
         await NotificationService.SendAsync(db, adj.ApplicantUserId,
-            $"{TypeLabel(adj.Type)}申请已退回", msg,
+            SharedResourceText.GetDefault("Notifications.Templates.CourseAdjustments.Returned", TypeLabel(adj.Type)), msg,
             "/course-adjustments", cancellationToken,
             NotificationCategory.Schedule);
         return NoContent();
@@ -658,10 +658,10 @@ public sealed class CourseAdjustmentsController(
         var type = TypeLabel(adjustment.Type);
         var link = $"/course-adjustments?adjustmentId={adjustment.Id}";
         await NotificationService.SendToRoleAsync(db, SystemRoles.CollegeAdmin,
-            $"新的{type}申请", $"《{courseName}》提交了{type}申请，请及时审核。",
+            SharedResourceText.GetDefault("Notifications.Templates.CourseAdjustments.NewRequest", type), SharedResourceText.GetDefault("Notifications.Templates.CourseAdjustments.NewRequestNeedsReview", courseName, type),
             collegeId, link, ct, NotificationCategory.Schedule);
         await NotificationService.SendToRoleAsync(db, SystemRoles.AcademicAdmin,
-            $"新的{type}申请", $"《{courseName}》提交了{type}申请。",
+            SharedResourceText.GetDefault("Notifications.Templates.CourseAdjustments.NewRequest", type), SharedResourceText.GetDefault("Notifications.Templates.CourseAdjustments.NewRequestDetail", courseName, type),
             null, link, ct, NotificationCategory.Schedule);
     }
 
@@ -677,9 +677,9 @@ public sealed class CourseAdjustmentsController(
                 x.Id == request.TeachingTaskId &&
                 x.Status == TeachingTaskStatus.Published,
                 cancellationToken);
-        if (task is null) return ValidationProblem("教学班不存在或未发布。");
+        if (task is null) return ValidationProblem(SharedResourceText.Get("CourseAdjustments.Task.Unavailable"));
         if (string.IsNullOrWhiteSpace(request.Reason))
-            return ValidationProblem("请填写申请原因。");
+            return ValidationProblem(SharedResourceText.Get("CourseAdjustments.Application.ReasonRequired"));
 
         switch (request.Type)
         {
@@ -691,19 +691,19 @@ public sealed class CourseAdjustmentsController(
                             ? "请选择调课后的日期。"
                             : "请选择补课日期。");
                 if (!request.StartPeriod.HasValue || request.StartPeriod < 1)
-                    return ValidationProblem("请选择起始节次。");
+                    return ValidationProblem(SharedResourceText.Get("CourseAdjustments.Schedule.StartPeriodRequired"));
                 break;
             case CourseAdjustmentType.Substitute:
                 if (!request.SubstituteTeacherId.HasValue)
-                    return ValidationProblem("请选择代课教师。");
+                    return ValidationProblem(SharedResourceText.Get("CourseAdjustments.SubstituteTeacher.Required"));
                 if (!await ActiveSubstituteTeachers().AnyAsync(x =>
                         x.Id == request.SubstituteTeacherId, cancellationToken))
-                    return ValidationProblem("代课教师不存在或已离职。");
+                    return ValidationProblem(SharedResourceText.Get("CourseAdjustments.SubstituteTeacher.Unavailable"));
                 break;
             case CourseAdjustmentType.Cancel:
                 break;
             default:
-                return ValidationProblem("请选择有效的调停课类型。");
+                return ValidationProblem(SharedResourceText.Get("CourseAdjustments.Application.TypeInvalid"));
         }
 
         if (RequiresSourceOccurrence(request.Type))
@@ -714,7 +714,7 @@ public sealed class CourseAdjustmentsController(
                 request.SourceWeek,
                 cancellationToken);
             if (source is null)
-                return ValidationProblem("请选择当前已发布课表中的具体原课次。");
+                return ValidationProblem(SharedResourceText.Get("CourseAdjustments.Schedule.SourceOccurrenceRequired"));
 
             var duplicate = await db.CourseAdjustments.AsNoTracking().AnyAsync(x =>
                 x.SourceScheduleEntryId == source.Entry.Id &&
@@ -723,17 +723,17 @@ public sealed class CourseAdjustmentsController(
                  x.Status == CourseAdjustmentStatus.Approved),
                 cancellationToken);
             if (duplicate)
-                return ConflictProblem("该课次已有待审核或已通过的调停课记录。");
+                return ConflictProblem(SharedResourceText.Get("CourseAdjustments.Schedule.AdjustmentAlreadyExists"));
 
             if (request.Type is CourseAdjustmentType.Reschedule or CourseAdjustmentType.Makeup &&
                 (request.TargetDate < source.Term.StartDate ||
                  request.TargetDate > source.Term.EndDate))
-                return ValidationProblem("目标日期必须在本学期起止日期内。");
+                return ValidationProblem(SharedResourceText.Get("CourseAdjustments.Schedule.DateOutsideTerm"));
         }
 
         if (request.Type is CourseAdjustmentType.Reschedule or CourseAdjustmentType.Makeup &&
             !await IsAvailableClassroomAsync(request.ClassroomId, cancellationToken))
-            return ValidationProblem("目标教室不存在、已停用或正在维修。");
+            return ValidationProblem(SharedResourceText.Get("CourseAdjustments.Room.Unavailable"));
 
         return null;
     }

@@ -37,7 +37,7 @@ public sealed class CurriculumPlansController(
     {
         pageSize = Math.Clamp(pageSize, 10, 100);
         if (!CursorToken.TryDecode<PlanCursor>(cursor, out var after))
-            return BadRequest("培养方案游标无效。");
+            return BadRequest(SharedResourceText.Get("CurriculumPlans.Messages.InvalidCursor"));
         var source = ScopedPlans().AsNoTracking();
         if (collegeId.HasValue)
             source = source.Where(x => x.Major!.CollegeId == collegeId.Value);
@@ -240,7 +240,7 @@ public sealed class CurriculumPlansController(
         CancellationToken cancellationToken)
     {
         var major = await FindAccessibleMajorAsync(request.MajorId, cancellationToken);
-        if (major is null) return ValidationProblem("所选专业不存在或不在当前数据范围内。");
+        if (major is null) return ValidationProblem(SharedResourceText.Get("CurriculumPlans.Messages.MajorUnavailable"));
 
         var plan = new CurriculumPlan
         {
@@ -264,17 +264,17 @@ public sealed class CurriculumPlansController(
         var plan = await EditablePlanAsync(id, cancellationToken);
         if (plan is null) return NotFound();
         if (!CurriculumPlanEditingPolicy.CanModifyContent(plan.Status))
-            return ConflictProblem("已归档的培养方案不可修改。");
+            return ConflictProblem(SharedResourceText.Get("CurriculumPlans.Messages.ArchivedCannotEdit"));
         if (!CurriculumPlanEditingPolicy.CanChangeApplicability(plan.Status) &&
             (plan.MajorId != request.MajorId ||
              plan.EffectiveGrade != request.EffectiveGrade ||
              !string.Equals(plan.Version, request.Version.Trim(), StringComparison.Ordinal)))
         {
             return ConflictProblem(
-                "已发布方案可以修改名称、学分说明和课程结构；如需变更适用专业、入学年级或版本号，请复制为新版本。");
+                SharedResourceText.Get("CurriculumPlans.Messages.PublishedEditLimits"));
         }
         var major = await FindAccessibleMajorAsync(request.MajorId, cancellationToken);
-        if (major is null) return ValidationProblem("所选专业不存在或不在当前数据范围内。");
+        if (major is null) return ValidationProblem(SharedResourceText.Get("CurriculumPlans.Messages.MajorUnavailable"));
 
         plan.MajorId = request.MajorId;
         plan.Name = request.Name.Trim();
@@ -291,7 +291,7 @@ public sealed class CurriculumPlansController(
         var plan = await EditablePlanAsync(id, cancellationToken);
         if (plan is null) return NotFound();
         if (plan.Status != CurriculumPlanStatus.Draft)
-            return ConflictProblem("仅草稿方案可以删除。");
+            return ConflictProblem(SharedResourceText.Get("CurriculumPlans.Messages.OnlyDraftCanDelete"));
         db.CurriculumPlans.Remove(plan);
         return await SaveNoContentAsync(cancellationToken);
     }
@@ -351,25 +351,25 @@ public sealed class CurriculumPlansController(
                     .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
                 if (plan is null) return NotFound();
                 if (plan.Status != CurriculumPlanStatus.Draft)
-                    return ConflictProblem("只有草稿方案可以发布。");
+                    return ConflictProblem(SharedResourceText.Get("Assessments.Scheme.DraftCanPublish"));
                 if (plan.Modules.Count == 0 ||
                     plan.Modules.Any(x => x.Courses.Count == 0))
-                    return ConflictProblem("发布前每个课程模块都必须配置课程。");
+                    return ConflictProblem(SharedResourceText.Get("CurriculumPlans.Messages.ModuleCoursesRequired"));
                 if (plan.Modules.Sum(x => x.RequiredCredits) != plan.TotalCredits)
-                    return ConflictProblem("各模块最低学分之和必须等于方案总学分。");
+                    return ConflictProblem(SharedResourceText.Get("CurriculumPlans.Messages.MinimumCreditsMustMatchTotal"));
                 if (plan.Modules.Any(module =>
                         module.Courses.Sum(x => x.Course!.Credits) <
                         module.RequiredCredits))
                     return ConflictProblem(
-                        "存在课程学分合计低于最低学分要求的模块。");
+                        SharedResourceText.Get("CurriculumPlans.Messages.ModuleCreditsBelowMinimum"));
                 if (plan.Modules.SelectMany(x => x.Courses)
                     .GroupBy(x => x.CourseId)
                     .Any(x => x.Count() > 1))
-                    return ConflictProblem("同一门课程不能重复加入多个模块。");
+                    return ConflictProblem(SharedResourceText.Get("CurriculumPlans.Messages.CourseRepeatedAcrossModules"));
                 if (plan.Modules.SelectMany(x => x.Courses).Any(x =>
                         x.RecommendedSemester >
                         plan.Major!.SchoolingYears * 2))
-                    return ConflictProblem("建议学期超出了该专业学制。");
+                    return ConflictProblem(SharedResourceText.Get("CurriculumPlans.Messages.SuggestedTermOutOfRange"));
 
                 var previousPlans = await ScopedPlans()
                     .Where(x =>
@@ -460,14 +460,14 @@ public sealed class CurriculumPlansController(
         if (!await db.Courses.AnyAsync(
                 x => x.Id == request.CourseId && x.IsEnabled,
                 cancellationToken))
-            return ValidationProblem("所选课程不存在或已停用。");
+            return ValidationProblem(SharedResourceText.Get("CurriculumPlans.Messages.CourseUnavailable"));
         if (request.RecommendedSemester > plan.Major!.SchoolingYears * 2)
-            return ValidationProblem("建议学期超出了该专业学制。");
+            return ValidationProblem(SharedResourceText.Get("CurriculumPlans.Messages.SuggestedTermOutOfRange"));
         if (await db.CurriculumCourses.AnyAsync(
                 x => x.CurriculumModule!.CurriculumPlanId == planId &&
                      x.CourseId == request.CourseId,
                 cancellationToken))
-            return ConflictProblem("该课程已存在于本方案中。");
+            return ConflictProblem(SharedResourceText.Get("CurriculumPlans.Messages.CourseAlreadyInPlan"));
 
         var item = new CurriculumCourse
         {
@@ -501,9 +501,9 @@ public sealed class CurriculumPlansController(
             .Select(x => new { x.CourseId, x.RecommendedSemester })
             .ToListAsync(cancellationToken);
         if (groupCourses.Count == 0)
-            return ValidationProblem("课程组不存在，或其中没有可用课程。");
+            return ValidationProblem(SharedResourceText.Get("CurriculumPlans.Messages.CourseGroupUnavailable"));
         if (groupCourses.Any(x => x.RecommendedSemester > plan.Major!.SchoolingYears * 2))
-            return ValidationProblem("课程组中有课程的建议学期超出了该专业学制，请先在课程组中调整。");
+            return ValidationProblem(SharedResourceText.Get("CurriculumPlans.Messages.GroupSuggestedTermOutOfRange"));
         var courseIds = groupCourses.Select(x => x.CourseId).ToList();
         var existingCourseIds = await db.CurriculumCourses.AsNoTracking()
             .Where(x => x.CurriculumModule!.CurriculumPlanId == planId &&
@@ -511,7 +511,7 @@ public sealed class CurriculumPlansController(
             .Select(x => x.CourseId)
             .ToListAsync(cancellationToken);
         if (existingCourseIds.Count > 0)
-            return ConflictProblem("课程组中有课程已存在于该培养方案，请先移除重复课程后再导入。");
+            return ConflictProblem(SharedResourceText.Get("CurriculumPlans.Messages.GroupCourseAlreadyInPlan"));
 
         db.CurriculumCourses.AddRange(groupCourses.Select(groupCourse => new CurriculumCourse
         {
@@ -544,15 +544,15 @@ public sealed class CurriculumPlansController(
         if (!await db.Courses.AnyAsync(
                 x => x.Id == request.CourseId && x.IsEnabled,
                 cancellationToken))
-            return ValidationProblem("所选课程不存在或已停用。");
+            return ValidationProblem(SharedResourceText.Get("CurriculumPlans.Messages.CourseUnavailable"));
         if (request.RecommendedSemester > plan.Major!.SchoolingYears * 2)
-            return ValidationProblem("建议学期超出了该专业学制。");
+            return ValidationProblem(SharedResourceText.Get("CurriculumPlans.Messages.SuggestedTermOutOfRange"));
         if (await db.CurriculumCourses.AnyAsync(
                 x => x.Id != itemId &&
                      x.CurriculumModule!.CurriculumPlanId == planId &&
                      x.CourseId == request.CourseId,
                 cancellationToken))
-            return ConflictProblem("该课程已存在于本方案中。");
+            return ConflictProblem(SharedResourceText.Get("CurriculumPlans.Messages.CourseAlreadyInPlan"));
 
         item.CourseId = request.CourseId;
         item.RecommendedSemester = request.RecommendedSemester;
@@ -625,7 +625,7 @@ public sealed class CurriculumPlansController(
         }
         catch (DbUpdateException)
         {
-            return ConflictProblem("版本、模块编码或课程配置重复。");
+            return ConflictProblem(SharedResourceText.Get("CurriculumPlans.Messages.DuplicatePlanConfiguration"));
         }
     }
 
@@ -638,7 +638,7 @@ public sealed class CurriculumPlansController(
         }
         catch (DbUpdateException)
         {
-            return ConflictProblem("数据重复，或记录已被其他业务引用。");
+            return ConflictProblem(SharedResourceText.Get("CurriculumPlans.Messages.DuplicateOrReferenced"));
         }
     }
 

@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.Text.Json;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -51,17 +52,17 @@ public sealed class StudentIdentityChangesController(AppDbContext db, ICurrentUs
     public async Task<IActionResult> Review(Guid id, IdentityReviewRequest request, CancellationToken ct)
     {
         if (!request.Approved && string.IsNullOrWhiteSpace(request.Comment))
-            return BadRequest(new { message = "驳回时请填写审核意见。" });
+            return BadRequest(new { message = SharedResourceText.Get("StudentIdentityChanges.Messages.RejectionCommentRequired") });
         var item = await db.StudentIdentityChanges.Include(x => x.Student)!
             .ThenInclude(x => x!.AdministrativeClass)!.ThenInclude(x => x!.Major)
             .SingleOrDefaultAsync(x => x.Id == id, ct);
         if (item is null) return NotFound();
         if (!scope.Current.CanAccessCollege(item.Student!.AdministrativeClass!.Major!.CollegeId)) return Forbid();
-        if (item.Status != ApprovalStatus.Submitted) return Conflict(new { message = "申请已处理。" });
+        if (item.Status != ApprovalStatus.Submitted) return Conflict(new { message = SharedResourceText.Get("StudentIdentityChanges.Messages.AlreadyReviewed") });
         var student = item.Student;
         if (request.Approved)
         {
-            if (student.IsArchived) return Conflict(new { message = "学生档案已归档，无法通过申请。" });
+            if (student.IsArchived) return Conflict(new { message = SharedResourceText.Get("StudentIdentityChanges.Messages.ArchivedStudentCannotApprove") });
             var changes = Parse(item.ChangesJson);
             var current = IdentitySnapshot.FromStudent(student);
             var values = new Dictionary<string, string?> {
@@ -71,7 +72,7 @@ public sealed class StudentIdentityChangesController(AppDbContext db, ICurrentUs
                 ["SpecialTags"] = current.SpecialTags, ["SpecialNeeds"] = current.SpecialNeeds
             };
             if (changes.Any(x => !values.TryGetValue(x.Field, out var value) || value != x.OldValue))
-                return Conflict(new { message = "档案中的相关信息已发生变化，请驳回后由学生重新提交。" });
+                return Conflict(new { message = SharedResourceText.Get("StudentIdentityChanges.Messages.StudentRecordChanged") });
             foreach (var change in changes)
                 switch (change.Field)
                 {
@@ -84,7 +85,7 @@ public sealed class StudentIdentityChangesController(AppDbContext db, ICurrentUs
                     case "NativePlace": student.NativePlace = change.NewValue; break;
                     case "SpecialTags": student.SpecialTags = change.NewValue; break;
                     case "SpecialNeeds": student.SpecialNeeds = change.NewValue; break;
-                    default: return Conflict(new { message = "申请包含未知字段，无法审核。" });
+                    default: return Conflict(new { message = SharedResourceText.Get("StudentIdentityChanges.Messages.UnknownField") });
                 }
         }
         item.Status = request.Approved ? ApprovalStatus.Approved : ApprovalStatus.Rejected;
@@ -93,7 +94,7 @@ public sealed class StudentIdentityChangesController(AppDbContext db, ICurrentUs
         item.ReviewedAt = DateTime.UtcNow;
         item.ReviewedByUserId = scope.Current.UserId;
         try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateConcurrencyException) { return Conflict(new { message = "申请或档案已发生变化，请刷新后重试。" }); }
+        catch (DbUpdateConcurrencyException) { return Conflict(new { message = SharedResourceText.Get("StudentIdentityChanges.Messages.RequestOrRecordChanged") }); }
         if (request.Approved) await cache.RemoveByTagAsync(AppCacheTags.Analytics, ct);
         return NoContent();
     }

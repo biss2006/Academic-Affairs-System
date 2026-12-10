@@ -17,13 +17,12 @@ public static class AppCultures
     {
         if (string.IsNullOrWhiteSpace(value)) return Default;
         var normalized = value.Replace('_', '-').Trim();
-        if (normalized.Equals("zh", StringComparison.OrdinalIgnoreCase) ||
-            normalized.StartsWith("zh-CN", StringComparison.OrdinalIgnoreCase) ||
-            normalized.StartsWith("zh-Hans", StringComparison.OrdinalIgnoreCase))
-            return Default;
-        if (normalized.Equals("en", StringComparison.OrdinalIgnoreCase) ||
-            normalized.StartsWith("en-", StringComparison.OrdinalIgnoreCase))
-            return English;
-        return Default;
+        var exact = Supported.FirstOrDefault(culture => culture.Name.Equals(normalized, StringComparison.OrdinalIgnoreCase));
+        if (exact is not null) return exact.Name;
+
+        var separator = normalized.IndexOf('-');
+        var language = separator < 0 ? normalized : normalized[..separator];
+        return Supported.FirstOrDefault(culture =>
+            culture.TwoLetterISOLanguageName.Equals(language, StringComparison.OrdinalIgnoreCase))?.Name ?? Default;
     }
 }

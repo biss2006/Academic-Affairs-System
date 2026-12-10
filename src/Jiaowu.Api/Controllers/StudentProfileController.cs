@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using Jiaowu.Api.Domain.Academic;
@@ -84,12 +85,12 @@ public sealed class StudentProfileController(
             x => x.UserId == userId,
             cancellationToken);
         if (student is null) return NotFound();
-        if (!Enum.IsDefined(request.Gender)) return BadRequest(new { message = "性别无效。" });
+        if (!Enum.IsDefined(request.Gender)) return BadRequest(new { message = SharedResourceText.Get("StudentProfile.Messages.InvalidGender") });
         if (student.IsArchived)
             return Conflict(new ProblemDetails
             {
-                Title = "无法保存档案",
-                Detail = "学生档案已归档，请联系教务管理员恢复后再修改。",
+                Title = SharedResourceText.Get("StudentProfile.Messages.SaveFailed"),
+                Detail = SharedResourceText.Get("StudentProfile.Messages.StudentArchived"),
                 Status = StatusCodes.Status409Conflict
             });
 
@@ -101,7 +102,7 @@ public sealed class StudentProfileController(
         if (changes.Count > 0)
         {
             if (await db.StudentIdentityChanges.AnyAsync(x => x.StudentId == student.Id && x.PendingSlot == "pending", cancellationToken))
-                return Conflict(new { message = "已有个人信息修改申请正在审核，请等待处理。" });
+                return Conflict(new { message = SharedResourceText.Get("StudentProfile.Messages.PendingIdentityChange") });
             db.StudentIdentityChanges.Add(new StudentIdentityChange
             {
                 StudentId = student.Id,
@@ -123,11 +124,11 @@ public sealed class StudentProfileController(
         student.Biography = Normalize(request.Biography);
 
         try { await db.SaveChangesAsync(cancellationToken); }
-        catch (DbUpdateConcurrencyException) { return Conflict(new { message = "档案已变更，请刷新后重试。" }); }
+        catch (DbUpdateConcurrencyException) { return Conflict(new { message = SharedResourceText.Get("StudentProfile.Messages.RecordChanged") }); }
         catch (DbUpdateException) when (changes.Count > 0)
         {
             if (await db.StudentIdentityChanges.AsNoTracking().AnyAsync(x => x.StudentId == student.Id && x.PendingSlot == "pending", cancellationToken))
-                return Conflict(new { message = "已有个人信息修改申请正在审核，请等待处理。" });
+                return Conflict(new { message = SharedResourceText.Get("StudentProfile.Messages.PendingIdentityChange") });
             throw;
         }
         await cache.RemoveByTagAsync(AppCacheTags.Analytics, cancellationToken);

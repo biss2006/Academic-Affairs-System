@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Domain.System;
@@ -56,7 +57,7 @@ public sealed class BusinessSettingsController(AppDbContext db, BusinessSettings
     public async Task<IActionResult> Put(BusinessSettingsRequest request, CancellationToken ct)
     {
         var fields = new[] { request.BrandName, request.InstitutionName, request.ProductName, request.ShortName, request.Tagline, request.Description, request.IssuingOffice, request.DocumentNumberPrefix };
-        if (fields.Any(string.IsNullOrWhiteSpace)) return BadRequest(new { message = "所有设置均不能为空。" });
+        if (fields.Any(string.IsNullOrWhiteSpace)) return BadRequest(new { message = SharedResourceText.Get("BusinessSettings.Messages.AllSettingsRequired") });
         var item = await db.BusinessSettings.SingleOrDefaultAsync(x => x.Id == BusinessSettingsReader.SettingId, ct);
         if (item is null) { item = reader.Defaults(); db.BusinessSettings.Add(item); }
         item.BrandName = request.BrandName.Trim(); item.InstitutionName = request.InstitutionName.Trim(); item.ProductName = request.ProductName.Trim();

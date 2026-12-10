@@ -177,7 +177,7 @@ onMounted(async () => {
   <div class="page-stack">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">TEACHING ELIGIBILITY</span>
+        <span class="section-kicker">{{ t('displayLabels.teachingEligibility') }}</span>
         <h2>{{ t(isTeacher ? 'teachingPreferences.teacherTitle' : 'teachingPreferences.reviewerTitle') }}</h2><p>{{ t(isTeacher ? 'teachingPreferences.teacherDescription' : 'teachingPreferences.reviewerDescription') }}</p>
       </div>
       <div class="page-actions">

@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Domain.System;
@@ -49,7 +50,7 @@ public sealed class GradeAnalyticsController(
     {
         if (!await CanAccessCommentCourseAsync(courseId, cancellationToken)) return NotFound();
         if (beforeCreatedAt.HasValue != beforeId.HasValue)
-            return BadRequest("评论游标不完整。");
+            return BadRequest(SharedResourceText.Get("GradeAnalytics.Messages.CommentCursorIncomplete"));
 
         pageSize = Math.Clamp(pageSize, 1, 50);
         var currentUserId = currentUserDataScope.Current.UserId;
@@ -118,9 +119,9 @@ public sealed class GradeAnalyticsController(
         if (!await CanAccessCommentCourseAsync(courseId, cancellationToken)) return NotFound();
         var content = request.Content?.Trim();
         if (string.IsNullOrWhiteSpace(content))
-            return ValidationProblem("评论内容不能为空。");
+            return ValidationProblem(SharedResourceText.Get("GradeAnalytics.Messages.CommentRequired"));
         if (content.Length > 1000)
-            return ValidationProblem("评论不能超过 1000 个字符。");
+            return ValidationProblem(SharedResourceText.Get("GradeAnalytics.Messages.CommentTooLong"));
 
         var userId = currentUserDataScope.Current.UserId;
         if (userId == Guid.Empty) return Forbid();
@@ -143,7 +144,7 @@ public sealed class GradeAnalyticsController(
         int pageSize = 30, CancellationToken cancellationToken = default)
     {
         if (!await CanAccessCommentCourseAsync(courseId, cancellationToken)) return NotFound();
-        if (afterCreatedAt.HasValue != afterId.HasValue) return BadRequest("回复游标不完整。");
+        if (afterCreatedAt.HasValue != afterId.HasValue) return BadRequest(SharedResourceText.Get("GradeAnalytics.Messages.ReplyCursorIncomplete"));
         pageSize = Math.Clamp(pageSize, 1, 50);
         var currentUserId = currentUserDataScope.Current.UserId;
         var canModerate = CanModerateComments();
@@ -176,7 +177,7 @@ public sealed class GradeAnalyticsController(
         if (!await CanAccessCommentCourseAsync(courseId, cancellationToken)) return NotFound();
         if (!await db.GradeAnalyticsComments.AnyAsync(x => x.Id == commentId && x.CourseId == courseId && x.ParentCommentId == null, cancellationToken)) return NotFound();
         var content = request.Content?.Trim();
-        if (string.IsNullOrWhiteSpace(content) || content.Length > 1000) return ValidationProblem("回复内容应为 1 到 1000 个字符。");
+        if (string.IsNullOrWhiteSpace(content) || content.Length > 1000) return ValidationProblem(SharedResourceText.Get("GradeAnalytics.Messages.ReplyLength"));
         var userId = currentUserDataScope.Current.UserId;
         if (userId == Guid.Empty) return Forbid();
         db.GradeAnalyticsComments.Add(new GradeAnalyticsComment { CourseId = courseId, ParentCommentId = commentId, AuthorUserId = userId, IsAnonymous = request.IsAnonymous, Content = content });
@@ -187,7 +188,7 @@ public sealed class GradeAnalyticsController(
     [HttpPost("courses/{courseId:guid}/comments/{commentId:guid}/reactions/{reaction}")]
     public async Task<ActionResult> ToggleReaction(Guid courseId, Guid commentId, string reaction, CancellationToken cancellationToken)
     {
-        if (!Enum.TryParse<GradeAnalyticsCommentReactionType>(reaction, true, out var type)) return BadRequest("不支持的 reaction。");
+        if (!Enum.TryParse<GradeAnalyticsCommentReactionType>(reaction, true, out var type)) return BadRequest(SharedResourceText.Get("GradeAnalytics.Messages.UnsupportedReaction"));
         if (!await CanAccessCommentCourseAsync(courseId, cancellationToken)) return NotFound();
         if (!await db.GradeAnalyticsComments.AnyAsync(x => x.Id == commentId && x.CourseId == courseId, cancellationToken)) return NotFound();
         var userId = currentUserDataScope.Current.UserId;
@@ -257,13 +258,13 @@ public sealed class GradeAnalyticsController(
         if (request.IntervalSeconds is < 10 or > 86400)
             return BadRequest(new ProblemDetails
             {
-                Title = "刷新间隔应在 10 秒到 24 小时之间。",
+                Title = SharedResourceText.Get("GradeAnalytics.Messages.RefreshIntervalOutOfRange"),
                 Status = StatusCodes.Status400BadRequest
             });
         if (request.BatchSize is < 1 or > 5000)
             return BadRequest(new ProblemDetails
             {
-                Title = "单次刷新批量应在 1 到 5000 之间。",
+                Title = SharedResourceText.Get("GradeAnalytics.Messages.BatchSizeOutOfRange"),
                 Status = StatusCodes.Status400BadRequest
             });
 
@@ -365,7 +366,7 @@ public sealed class GradeAnalyticsController(
 
         var content = GradeAnalysisWordReportGenerator.Generate(
             report, DateTime.Now, brandingOptions.ProductName, officialDocumentOptions.FontPath);
-        var fileName = DownloadFileName.Export("科目总体成绩分析报告", ".docx",
+        var fileName = DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.CourseGradeReport"), ".docx",
             report.Summary.CourseCode, academicTermId.HasValue ? "指定学期" : "全部学期");
         return File(content,
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -636,14 +637,14 @@ public sealed class GradeAnalyticsController(
         if (report.IsRefreshing || report.Summary is null)
             return Conflict(new ProblemDetails
             {
-                Title = "成绩统计尚未生成",
-                Detail = "请先重新计算当前教学班，待统计完成后再导出。",
+                Title = SharedResourceText.Get("GradeAnalytics.Messages.StatisticsNotReady"),
+                Detail = SharedResourceText.Get("GradeAnalytics.Messages.RecalculateBeforeExport"),
                 Status = StatusCodes.Status409Conflict
             });
 
         var content = GradeAnalysisWordReportGenerator.Generate(
-            report, DateTime.Now, brandingOptions.ProductName, officialDocumentOptions.FontPath);
-        var fileName = DownloadFileName.Export("成绩分析报告", ".docx", report.CourseCode, report.TaskNumber);
+            LocalizeBenchmarks(report), DateTime.Now, brandingOptions.ProductName, officialDocumentOptions.FontPath);
+        var fileName = DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.GradeReport"), ".docx", report.CourseCode, report.TaskNumber);
         return File(
             content,
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -865,39 +866,29 @@ public sealed class GradeAnalyticsController(
         var rows = new List<ScopeBenchmark>();
         foreach (var profile in profiles)
             AddBenchmark(rows, statistics, CourseGradeStatisticScope.AdministrativeClass,
-                profile.ClassId, "行政班", profile.ClassName);
+                profile.ClassId, "GradeAnalytics.Benchmarks.Class", profile.ClassName);
         foreach (var profile in profiles.GroupBy(x => x.MajorId).Select(x => x.First()))
             AddBenchmark(rows, statistics, CourseGradeStatisticScope.Major,
-                profile.MajorId, "专业", profile.MajorName);
+                profile.MajorId, "GradeAnalytics.Benchmarks.Major", profile.MajorName);
         foreach (var profile in profiles.GroupBy(x => x.CollegeId).Select(x => x.First()))
             AddBenchmark(rows, statistics, CourseGradeStatisticScope.College,
-                profile.CollegeId, "学院", profile.CollegeName);
+                profile.CollegeId, "GradeAnalytics.Benchmarks.College", profile.CollegeName);
         AddBenchmark(rows, statistics, CourseGradeStatisticScope.University,
-            null, "全校", "全校同课程");
+            null, "GradeAnalytics.Benchmarks.University", "GradeAnalytics.Benchmarks.UniversityCourse");
         return rows.ToArray();
     }
 
-    private static TeachingClassAnalysisReport LocalizeBenchmarks(TeachingClassAnalysisReport report)
-    {
-        if (!CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.Equals("en", StringComparison.OrdinalIgnoreCase))
-            return report;
-
-        return report with
+    private static TeachingClassAnalysisReport LocalizeBenchmarks(TeachingClassAnalysisReport report) =>
+        report with
         {
             ScopeBenchmarks = report.ScopeBenchmarks.Select(item => item with
             {
-                Scope = item.Scope switch
-                {
-                    "行政班" => "Class",
-                    "专业" => "Major",
-                    "学院" => "College",
-                    "全校" => "University",
-                    _ => item.Scope
-                },
-                Name = item.Scope == "全校" && item.Name == "全校同课程" ? "University course" : item.Name
+                Scope = SharedResourceText.Get(item.Scope),
+                Name = item.Name == "GradeAnalytics.Benchmarks.UniversityCourse"
+                    ? SharedResourceText.Get(item.Name)
+                    : item.Name
             }).ToArray()
         };
-    }
 
     private static void AddBenchmark(
         ICollection<ScopeBenchmark> target,

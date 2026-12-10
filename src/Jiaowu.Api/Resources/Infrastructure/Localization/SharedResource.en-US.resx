@@ -684,4 +684,999 @@
   <data name="GraduationAudits.Batch.AlreadyPublished" xml:space="preserve"><value>This batch has already been published.</value></data>
   <data name="GraduationAudits.Batch.CalculateBeforePublish" xml:space="preserve"><value>Calculate graduation eligibility before publishing results.</value></data>
   <data name="GraduationAudits.Batch.PublishedCannotDelete" xml:space="preserve"><value>A published batch cannot be deleted.</value></data>
+  <data name="AcademicPlanning.Messages.AlreadyTakingOrCompleted" xml:space="preserve"><value>Courses already completed or in progress do not need to be scheduled again.</value></data>
+  <data name="AcademicPlanning.Messages.CourseOutsidePlan" xml:space="preserve"><value>The simulation includes courses outside the current curriculum plan.</value></data>
+  <data name="AcademicPlanning.Messages.DuplicateCourseTerm" xml:space="preserve"><value>A course cannot be scheduled in more than one term.</value></data>
+  <data name="AcademicPlanning.Messages.PlanningUnavailable" xml:space="preserve"><value>Academic planning is unavailable</value></data>
+  <data name="AcademicPlanning.Messages.StudentNotLinked" xml:space="preserve"><value>The current account is not linked to a student record.</value></data>
+  <data name="AcademicPlanning.Messages.TermOutOfRange" xml:space="preserve"><value>The simulated term is outside the planning range.</value></data>
+  <data name="AccountSecurity.Messages.DisableTwoFactorBeforeReset" xml:space="preserve"><value>Disable two-factor authentication before setting it up again.</value></data>
+  <data name="AccountSecurity.Messages.PasswordIncorrect" xml:space="preserve"><value>The current password is incorrect.</value></data>
+  <data name="AccountSecurity.Messages.SecretCreationFailed" xml:space="preserve"><value>Could not create the authenticator secret.</value></data>
+  <data name="AccountSecurity.Messages.TwoFactorAlreadyEnabled" xml:space="preserve"><value>Two-factor authentication is already enabled.</value></data>
+  <data name="AccountSecurity.Messages.VerificationFailed" xml:space="preserve"><value>Verification failed</value></data>
+  <data name="AppUpdates.Messages.InvalidBatchSize" xml:space="preserve"><value>The batch size must be between 1 and 100.</value></data>
+  <data name="AppUpdates.Messages.InvalidChannel" xml:space="preserve"><value>The update channel must be production or staging.</value></data>
+  <data name="AppUpdates.Messages.InvalidCursor" xml:space="preserve"><value>The update package cursor is invalid.</value></data>
+  <data name="AppUpdates.Messages.InvalidNativeVersion" xml:space="preserve"><value>The native app version is invalid.</value></data>
+  <data name="AppUpdates.Messages.InvalidPackageSize" xml:space="preserve"><value>The package must be greater than zero and at most 30 MB.</value></data>
+  <data name="AppUpdates.Messages.InvalidPlatform" xml:space="preserve"><value>The platform must be android or ios.</value></data>
+  <data name="AppUpdates.Messages.InvalidVersionExample" xml:space="preserve"><value>Enter a valid native version such as 1.0 or 1.0.0.</value></data>
+  <data name="AppUpdates.Messages.NotesTooLong" xml:space="preserve"><value>Update notes must be at most 1,000 characters.</value></data>
+  <data name="AppUpdates.Messages.PublishReplacementFirst" xml:space="preserve"><value>Publish another compatible version before deleting the archived package.</value></data>
+  <data name="AppUpdates.Messages.PublishedVersionCannotDelete" xml:space="preserve"><value>A production release cannot be deleted</value></data>
+  <data name="AppUpdates.Messages.SemanticVersionRequired" xml:space="preserve"><value>Use a semantic version such as 1.0.1 or 1.0.1-beta.1.</value></data>
+  <data name="AppUpdates.Messages.VersionExists" xml:space="preserve"><value>This version already exists for the platform, channel, and native app version.</value></data>
+  <data name="AppUpdates.Messages.VersionExistsTitle" xml:space="preserve"><value>Update version already exists</value></data>
+  <data name="ApprovalApplicationWindows.Messages.EndMustFollowStart" xml:space="preserve"><value>The end time must be after the start time.</value></data>
+  <data name="ApprovalApplicationWindows.Messages.WindowClosed" xml:space="preserve"><value>Applications are currently outside the submission window.</value></data>
+  <data name="ApprovalArchiveSettings.Messages.DepartmentLimits" xml:space="preserve"><value>Enter up to 20 archive departments, with a maximum of 100 characters per name.</value></data>
+  <data name="ApprovalArchiveSettings.Messages.DepartmentNamesTooLong" xml:space="preserve"><value>The combined archive department names are too long.</value></data>
+  <data name="ApprovalAttachmentPolicies.Messages.InvalidAttachmentLimits" xml:space="preserve"><value>Enter valid extensions, a maximum file size of up to 100 MiB, and a maximum of 20 files.</value></data>
+  <data name="ApprovalAttachmentStorage.Messages.ConfigureS3First" xml:space="preserve"><value>Configure the S3 endpoint, region, bucket, and access credentials on the server first.</value></data>
+  <data name="ApprovalAttachmentStorage.Messages.InvalidStorageProvider" xml:space="preserve"><value>The storage provider is invalid.</value></data>
+  <data name="Approvals.Messages.StudentNotLinked" xml:space="preserve"><value>No linked student record</value></data>
+  <data name="ApprovalsAudit.Messages.UnsupportedApprovalType" xml:space="preserve"><value>This approval type is unsupported.</value></data>
+  <data name="Archives.Messages.ReasonRequired" xml:space="preserve"><value>Enter a reason for archiving or restoring the record.</value></data>
+  <data name="Attendance.Messages.DisqualificationCriteriaNotMet" xml:space="preserve"><value>The student does not yet meet attendance-based exam disqualification criteria.</value></data>
+  <data name="Attendance.Messages.MakeupExamAlreadyScheduled" xml:space="preserve"><value>Resolve the student's existing makeup exam arrangement first.</value></data>
+  <data name="Attendance.Messages.SubmittedGradeBlocksDisqualification" xml:space="preserve"><value>Resolve the submitted or published grade before revoking exam eligibility.</value></data>
+  <data name="Attendance.Messages.SubmittedGradeBlocksEligibilityChange" xml:space="preserve"><value>Resolve the submitted or published grade before changing exam eligibility.</value></data>
+  <data name="Auth.Messages.ActivationFailed" xml:space="preserve"><value>Account activation failed</value></data>
+  <data name="Auth.Messages.InvalidActivationCode" xml:space="preserve"><value>The verification code is invalid or expired, or the account is disabled.</value></data>
+  <data name="Auth.Messages.InvalidCredentialsOrDisabled" xml:space="preserve"><value>The credentials are incorrect or the account is disabled.</value></data>
+  <data name="Auth.Messages.InvalidDeviceVerificationCode" xml:space="preserve"><value>The code is invalid, expired, or linked to another device. Verify again.</value></data>
+  <data name="Auth.Messages.LoginFailed" xml:space="preserve"><value>Sign-in failed</value></data>
+  <data name="Auth.Messages.SessionExpired" xml:space="preserve"><value>Your session has expired or the refresh token is invalid. Sign in again.</value></data>
+  <data name="Auth.Messages.SessionExpiredTitle" xml:space="preserve"><value>Session expired</value></data>
+  <data name="Auth.Messages.VerificationFailed" xml:space="preserve"><value>Security verification failed</value></data>
+  <data name="BaseDataExcel.Messages.ImportFailed" xml:space="preserve"><value>Import failed</value></data>
+  <data name="BaseDataExcel.Messages.InvalidImportReferences" xml:space="preserve"><value>Duplicate codes or invalid references were found. No data was imported.</value></data>
+  <data name="BusinessSettings.Messages.AllSettingsRequired" xml:space="preserve"><value>All settings are required.</value></data>
+  <data name="CampusRegistrations.Messages.BalanceChanged" xml:space="preserve"><value>The balance has changed. Refresh and try again.</value></data>
+  <data name="CampusRegistrations.Messages.BalanceImportChanged" xml:space="preserve"><value>The balance has changed. Import the file again.</value></data>
+  <data name="CampusRegistrations.Messages.BalancePaymentUnavailable" xml:space="preserve"><value>This order cannot currently be paid with your balance.</value></data>
+  <data name="CampusRegistrations.Messages.CannotCancel" xml:space="preserve"><value>This registration cannot be cancelled.</value></data>
+  <data name="CampusRegistrations.Messages.CodeExists" xml:space="preserve"><value>The registration code already exists.</value></data>
+  <data name="CampusRegistrations.Messages.DuplicateRegistration" xml:space="preserve"><value>You have already registered.</value></data>
+  <data name="CampusRegistrations.Messages.InsufficientBalance" xml:space="preserve"><value>The balance is insufficient. Contact an administrator to adjust it or choose offline payment.</value></data>
+  <data name="CampusRegistrations.Messages.InvalidBalanceAdjustment" xml:space="preserve"><value>Enter a nonzero adjustment amount and a reason.</value></data>
+  <data name="CampusRegistrations.Messages.NegativeBalance" xml:space="preserve"><value>The resulting balance cannot be negative.</value></data>
+  <data name="CampusRegistrations.Messages.OfflineConfirmationUnavailable" xml:space="preserve"><value>This order cannot be confirmed offline.</value></data>
+  <data name="CampusRegistrations.Messages.OrderAlreadyHandled" xml:space="preserve"><value>Another administrator has processed the order. Refresh for the latest status.</value></data>
+  <data name="CampusRegistrations.Messages.OrderOrBalanceChanged" xml:space="preserve"><value>The order or balance has changed. Refresh and try again.</value></data>
+  <data name="CampusRegistrations.Messages.OrderPaidOrBalanceChanged" xml:space="preserve"><value>The order has been paid or the balance has changed. Refresh for the latest status.</value></data>
+  <data name="CampusRegistrations.Messages.RegistrationAlreadyHandled" xml:space="preserve"><value>Another administrator has processed the registration. Refresh for the latest status.</value></data>
+  <data name="CampusRegistrations.Messages.RegistrationClosed" xml:space="preserve"><value>Registration is currently closed.</value></data>
+  <data name="CampusRegistrations.Messages.ReviewNotNeeded" xml:space="preserve"><value>This registration does not currently require review.</value></data>
+  <data name="CampusRegistrations.Messages.Waitlisted" xml:space="preserve"><value>All places are taken. The registration has been waitlisted.</value></data>
+  <data name="ClassroomRepairs.Messages.AssigneeMissing" xml:space="preserve"><value>No maintenance staff member has been assigned.</value></data>
+  <data name="ClassroomRepairs.Messages.CannotReassignCompleted" xml:space="preserve"><value>A completed work order cannot be reassigned.</value></data>
+  <data name="ClassroomRepairs.Messages.EquipmentOutsideClassroom" xml:space="preserve"><value>The selected equipment does not belong to this classroom.</value></data>
+  <data name="ClassroomRepairs.Messages.InvalidAssignee" xml:space="preserve"><value>Select an active maintenance staff member.</value></data>
+  <data name="ClassroomRepairs.Messages.OrderCompleted" xml:space="preserve"><value>The work order is complete.</value></data>
+  <data name="ClassroomReservations.Messages.RoomOccupied" xml:space="preserve"><value>The room is occupied by a class, exam, or other approved reservation at that time.</value></data>
+  <data name="ClassroomReservations.Messages.TimetableNotPublished" xml:space="preserve"><value>Reservations open once the selected term's official timetable is published.</value></data>
+  <data name="ClickHouseAnalytics.Messages.ConfigureFirst" xml:space="preserve"><value>Configure ClickHouseAnalytics and start the analytics database first.</value></data>
+  <data name="ClickHouseAnalytics.Messages.DisabledTitle" xml:space="preserve"><value>ClickHouse analytics is disabled</value></data>
+  <data name="ClickHouseAnalytics.Messages.InvalidDateRange" xml:space="preserve"><value>Choose a range of 1 to 366 days. The start date must not be after the end date.</value></data>
+  <data name="ComprehensiveAssessments.Messages.DeclarationChanged" xml:space="preserve"><value>The declaration status has changed. Refresh and try again.</value></data>
+  <data name="ComprehensiveAssessments.Messages.PlanUnavailable" xml:space="preserve"><value>The assessment plan does not exist or is outside your scope.</value></data>
+  <data name="ComprehensiveAssessments.Messages.ReviewedDeclarationCannotDelete" xml:space="preserve"><value>A declaration with review history cannot be deleted. Keep it for auditing.</value></data>
+  <data name="CourseDiscussions.Messages.CommentCursorIncomplete" xml:space="preserve"><value>The comment cursor is incomplete.</value></data>
+  <data name="CourseDiscussions.Messages.CommentLength" xml:space="preserve"><value>Enter a comment of 1 to 1,000 characters.</value></data>
+  <data name="CourseDiscussions.Messages.ReplyCursorIncomplete" xml:space="preserve"><value>The reply cursor is incomplete.</value></data>
+  <data name="CourseDiscussions.Messages.ReplyLength" xml:space="preserve"><value>Enter a reply of 1 to 1,000 characters.</value></data>
+  <data name="CourseDiscussions.Messages.UnsupportedReaction" xml:space="preserve"><value>This reaction is unsupported.</value></data>
+  <data name="CourseEquivalencyRules.Messages.CourseRelationshipImmutable" xml:space="preserve"><value>Existing rules retain their course relationships for audit history. Disable this rule and create a new one.</value></data>
+  <data name="CourseEquivalencyRules.Messages.MajorOutsideScope" xml:space="preserve"><value>An applicable major is outside your management scope.</value></data>
+  <data name="CourseEquivalencyRules.Messages.ReferencedRuleCannotDelete" xml:space="preserve"><value>Course substitution requests reference this rule. Disable it to retain approval and graduation audit history.</value></data>
+  <data name="CourseEquivalencyRules.Messages.ScopeRuleExists" xml:space="preserve"><value>An equivalency rule already exists for the same scope.</value></data>
+  <data name="CourseGroups.Messages.CourseUnavailable" xml:space="preserve"><value>A selected course does not exist or is disabled.</value></data>
+  <data name="CourseGroups.Messages.DuplicateGroupCodeOrCourse" xml:space="preserve"><value>The course group code is already used or a course is repeated in the group.</value></data>
+  <data name="CourseSelections.Messages.ClassWithdrawnByStatusChange" xml:space="preserve"><value>A student status change removed this class. Select a different class.</value></data>
+  <data name="CourseSelections.Messages.EmptyRoster" xml:space="preserve"><value>The class roster is empty and cannot be exported.</value></data>
+  <data name="CourseSelections.Messages.InvalidMoodleExportOptions" xml:space="preserve"><value>Enter a valid Moodle course short name. Group names and teacher role short names cannot consist only of digits. Enter the role short name to include teachers.</value></data>
+  <data name="CourseSelections.Messages.InvalidMoodleUserCodes" xml:space="preserve"><value>Missing user codes or lowercase duplicates prevent exporting the Moodle roster.</value></data>
+  <data name="CourseSelections.Messages.MoodleCourseAndRoleRequired" xml:space="preserve"><value>Select a term and enter a valid Moodle course short name and teacher role short name.</value></data>
+  <data name="CourseSelections.Messages.MoodleUsernameConflict" xml:space="preserve"><value>Missing user codes or identical lowercase usernames for different users prevent exporting.</value></data>
+  <data name="CourseSelections.Messages.NoPublishedClasses" xml:space="preserve"><value>No published teaching classes exist for this term and course.</value></data>
+  <data name="CourseSelections.Messages.OnlyActiveStudentsCanBeEnrolled" xml:space="preserve"><value>Only active students are eligible for forced enrollment.</value></data>
+  <data name="CourseSelections.Messages.StatusChangedStudentsCannotReenroll" xml:space="preserve"><value>Some students left this class following a student status change and cannot be re-enrolled.</value></data>
+  <data name="CourseSelections.Messages.WaitlistCancelled" xml:space="preserve"><value>Course waitlist entry cancelled</value></data>
+  <data name="CourseSelections.Messages.WaitlistExpired" xml:space="preserve"><value>Course waitlist entry expired</value></data>
+  <data name="CourseSelections.Messages.WaitlistPromoted" xml:space="preserve"><value>Course waitlist placement confirmed</value></data>
+  <data name="Courses.Messages.ArchivedCannotDelete" xml:space="preserve"><value>Archived courses cannot be deleted.</value></data>
+  <data name="Courses.Messages.CategoryUnavailable" xml:space="preserve"><value>The selected course category does not exist or is disabled.</value></data>
+  <data name="Courses.Messages.DuplicateCodeOrReferenced" xml:space="preserve"><value>The course code already exists or the course is referenced by other teaching records.</value></data>
+  <data name="Courses.Messages.HoursExceedTotal" xml:space="preserve"><value>Lecture and practical hours cannot exceed the total hours.</value></data>
+  <data name="Courses.Messages.InvalidCursor" xml:space="preserve"><value>The course cursor is invalid.</value></data>
+  <data name="Courses.Messages.PrerequisiteCycle" xml:space="preserve"><value>Prerequisites cannot form a cycle.</value></data>
+  <data name="Courses.Messages.PrerequisiteUnavailable" xml:space="preserve"><value>A prerequisite does not exist, is disabled, or is outside your data scope.</value></data>
+  <data name="Courses.Messages.RestoreBeforeEditing" xml:space="preserve"><value>Restore the archived course before editing it.</value></data>
+  <data name="Courses.Messages.SelfPrerequisite" xml:space="preserve"><value>A course cannot be its own prerequisite.</value></data>
+  <data name="CoursesExcel.Messages.ImportFailed" xml:space="preserve"><value>Import failed</value></data>
+  <data name="CoursesExcel.Messages.InvalidCourseImport" xml:space="preserve"><value>Duplicate course codes or invalid references were found. No courses were imported.</value></data>
+  <data name="CoursesExcel.Messages.NoCourseData" xml:space="preserve"><value>The Excel file contains no course data to import.</value></data>
+  <data name="CurriculumPlans.Messages.ArchivedCannotEdit" xml:space="preserve"><value>Archived curriculum plans cannot be edited.</value></data>
+  <data name="CurriculumPlans.Messages.CourseAlreadyInPlan" xml:space="preserve"><value>The course is already in this plan.</value></data>
+  <data name="CurriculumPlans.Messages.CourseGroupUnavailable" xml:space="preserve"><value>The course group does not exist or contains no available courses.</value></data>
+  <data name="CurriculumPlans.Messages.CourseRepeatedAcrossModules" xml:space="preserve"><value>A course cannot be added to more than one module.</value></data>
+  <data name="CurriculumPlans.Messages.CourseUnavailable" xml:space="preserve"><value>The selected course does not exist or is disabled.</value></data>
+  <data name="CurriculumPlans.Messages.DuplicateOrReferenced" xml:space="preserve"><value>The data already exists or the record is referenced elsewhere.</value></data>
+  <data name="CurriculumPlans.Messages.DuplicatePlanConfiguration" xml:space="preserve"><value>The version, module code, or course configuration already exists.</value></data>
+  <data name="CurriculumPlans.Messages.GroupCourseAlreadyInPlan" xml:space="preserve"><value>Some courses in this group already exist in the curriculum plan. Remove duplicates before importing.</value></data>
+  <data name="CurriculumPlans.Messages.GroupSuggestedTermOutOfRange" xml:space="preserve"><value>A course group's suggested term is outside the major's program duration. Adjust it in the course group first.</value></data>
+  <data name="CurriculumPlans.Messages.InvalidCursor" xml:space="preserve"><value>The curriculum plan cursor is invalid.</value></data>
+  <data name="CurriculumPlans.Messages.MajorUnavailable" xml:space="preserve"><value>The selected major does not exist or is outside your data scope.</value></data>
+  <data name="CurriculumPlans.Messages.MinimumCreditsMustMatchTotal" xml:space="preserve"><value>The sum of module minimums must equal the plan's total credits.</value></data>
+  <data name="CurriculumPlans.Messages.ModuleCoursesRequired" xml:space="preserve"><value>Add courses to every curriculum module before publishing.</value></data>
+  <data name="CurriculumPlans.Messages.ModuleCreditsBelowMinimum" xml:space="preserve"><value>A module has fewer course credits than its minimum.</value></data>
+  <data name="CurriculumPlans.Messages.OnlyDraftCanDelete" xml:space="preserve"><value>Only draft curriculum plans can be deleted.</value></data>
+  <data name="CurriculumPlans.Messages.PublishedEditLimits" xml:space="preserve"><value>You can change a published plan's name, credit notes, and course structure. Copy it as a new version to change the major, entry year, or version number.</value></data>
+  <data name="CurriculumPlans.Messages.SuggestedTermOutOfRange" xml:space="preserve"><value>The suggested term is outside the major's program duration.</value></data>
+  <data name="DataQuality.Messages.InvalidPagination" xml:space="preserve"><value>Page must be greater than 0 and page size must be between 1 and 100.</value></data>
+  <data name="DegreeAwards.Messages.InvalidCursor" xml:space="preserve"><value>The degree award result cursor is invalid.</value></data>
+  <data name="DegreeAwards.Messages.NoPublishableResults" xml:space="preserve"><value>There are no degree award review results to publish.</value></data>
+  <data name="DegreeAwards.Messages.OperationFailed" xml:space="preserve"><value>The degree award operation could not be completed</value></data>
+  <data name="DegreeAwards.Messages.PublishedCannotEdit" xml:space="preserve"><value>Published award results cannot be edited.</value></data>
+  <data name="Evaluations.Messages.CannotEvaluateOwnClass" xml:space="preserve"><value>You cannot submit a peer or supervisor evaluation for your own class.</value></data>
+  <data name="Evaluations.Messages.ClassUnavailable" xml:space="preserve"><value>The teaching class does not exist or is outside your data scope.</value></data>
+  <data name="Evaluations.Messages.ClosedCannotEdit" xml:space="preserve"><value>A closed evaluation plan cannot be edited.</value></data>
+  <data name="Evaluations.Messages.ClosedCannotReopen" xml:space="preserve"><value>A closed evaluation plan cannot be reopened.</value></data>
+  <data name="Evaluations.Messages.CourseAlreadyEvaluated" xml:space="preserve"><value>You have already evaluated this course.</value></data>
+  <data name="Evaluations.Messages.DimensionCountMismatch" xml:space="preserve"><value>The number of scoring dimensions does not match.</value></data>
+  <data name="Evaluations.Messages.DimensionRequired" xml:space="preserve"><value>Add at least one scoring dimension.</value></data>
+  <data name="Evaluations.Messages.DimensionTotal" xml:space="preserve"><value>The maximum scores across all dimensions must add up to 100.</value></data>
+  <data name="Evaluations.Messages.EvaluationEnded" xml:space="preserve"><value>This evaluation has ended.</value></data>
+  <data name="Evaluations.Messages.EvaluationTypeAlreadySubmitted" xml:space="preserve"><value>You have already submitted this type of evaluation for the class.</value></data>
+  <data name="Evaluations.Messages.FollowUpCommentRequired" xml:space="preserve"><value>Enter a follow-up review comment.</value></data>
+  <data name="Evaluations.Messages.ImprovementFieldsRequired" xml:space="preserve"><value>Complete both the issue summary and the improvement actions.</value></data>
+  <data name="Evaluations.Messages.ImprovementPlanCompleted" xml:space="preserve"><value>The plan has been reviewed or marked complete.</value></data>
+  <data name="Evaluations.Messages.ImprovementPlanExists" xml:space="preserve"><value>An improvement plan already exists for this class. Continue work in that plan.</value></data>
+  <data name="Evaluations.Messages.NoOpenEvaluation" xml:space="preserve"><value>No evaluation is open for the current term.</value></data>
+  <data name="Evaluations.Messages.OperationFailed" xml:space="preserve"><value>The evaluation operation could not be completed</value></data>
+  <data name="Evaluations.Messages.PlanNotFound" xml:space="preserve"><value>The evaluation plan does not exist.</value></data>
+  <data name="Evaluations.Messages.RecordedPlanCannotDelete" xml:space="preserve"><value>An evaluation plan with recorded evaluations cannot be deleted.</value></data>
+  <data name="Evaluations.Messages.ScoreOutOfRange" xml:space="preserve"><value>Evaluation scores must be between 0 and 100.</value></data>
+  <data name="Evaluations.Messages.SuggestionRequired" xml:space="preserve"><value>Enter an improvement suggestion.</value></data>
+  <data name="Evaluations.Messages.TeacherCompletionRequired" xml:space="preserve"><value>The teacher must mark the plan complete before follow-up review.</value></data>
+  <data name="Evaluations.Messages.TeacherNotLinked" xml:space="preserve"><value>The current account is not linked to a teacher record.</value></data>
+  <data name="Evaluations.Messages.TermPlanExists" xml:space="preserve"><value>An evaluation plan already exists for this term.</value></data>
+  <data name="Exams.Messages.SignatureSheetExportQueued" xml:space="preserve"><value>The exam attendance sheet export has been queued.</value></data>
+  <data name="ExperimentGrades.Messages.InvalidRubricWeights" xml:space="preserve"><value>Add at least one scoring item, make the weights total 100%, and set a positive project contribution weight.</value></data>
+  <data name="Experiments.Messages.ProjectsOutsideScope" xml:space="preserve"><value>Some experiment projects do not exist or are outside your management scope.</value></data>
+  <data name="Experiments.Messages.PublishQueued" xml:space="preserve"><value>The experiment project publication job has been queued.</value></data>
+  <data name="FeeCatalog.Messages.InsufficientBalance" xml:space="preserve"><value>The campus balance is insufficient.</value></data>
+  <data name="FeeCatalog.Messages.InvalidAmount" xml:space="preserve"><value>Enter a positive amount with no more than two decimal places.</value></data>
+  <data name="FeeCatalog.Messages.PaymentChanged" xml:space="preserve"><value>The payment request has been processed or its data has changed. Refresh the bill for the latest information.</value></data>
+  <data name="FeeCatalog.Messages.PaymentRequestAlreadyUsed" xml:space="preserve"><value>This payment request ID is already in use.</value></data>
+  <data name="FeeCatalog.Messages.SelectPresetAmount" xml:space="preserve"><value>Select one of the preset amounts.</value></data>
+  <data name="FilePreview.Messages.InvalidServiceConfiguration" xml:space="preserve"><value>Enter valid public HTTPS addresses for the system and preview service. The custom endpoint must include {0}.</value></data>
+  <data name="FilePreview.Messages.ServiceBusy" xml:space="preserve"><value>The preview service is busy. Try again later or download the file.</value></data>
+  <data name="FilePreview.Messages.UnsupportedFormatOrSize" xml:space="preserve"><value>The file format is unsupported or exceeds the 20 MiB preview limit.</value></data>
+  <data name="GradeAnalytics.Messages.BatchSizeOutOfRange" xml:space="preserve"><value>The refresh batch size must be between 1 and 5,000.</value></data>
+  <data name="GradeAnalytics.Messages.CommentCursorIncomplete" xml:space="preserve"><value>The comment cursor is incomplete.</value></data>
+  <data name="GradeAnalytics.Messages.CommentRequired" xml:space="preserve"><value>Enter a comment.</value></data>
+  <data name="GradeAnalytics.Messages.CommentTooLong" xml:space="preserve"><value>Comments must be at most 1,000 characters.</value></data>
+  <data name="GradeAnalytics.Messages.RecalculateBeforeExport" xml:space="preserve"><value>Recalculate the teaching class and wait for the statistics to be ready before exporting.</value></data>
+  <data name="GradeAnalytics.Messages.RefreshIntervalOutOfRange" xml:space="preserve"><value>The refresh interval must be between 10 seconds and 24 hours.</value></data>
+  <data name="GradeAnalytics.Messages.ReplyCursorIncomplete" xml:space="preserve"><value>The reply cursor is incomplete.</value></data>
+  <data name="GradeAnalytics.Messages.ReplyLength" xml:space="preserve"><value>Enter a reply of 1 to 1,000 characters.</value></data>
+  <data name="GradeAnalytics.Messages.StatisticsNotReady" xml:space="preserve"><value>Grade statistics have not been generated</value></data>
+  <data name="GradeAnalytics.Messages.UnsupportedReaction" xml:space="preserve"><value>This reaction is unsupported.</value></data>
+  <data name="GradeAppeals.Messages.AdjustedRatingRequired" xml:space="preserve"><value>When upholding a letter grade or pass/fail appeal, enter a valid corrected grade.</value></data>
+  <data name="GradeAppeals.Messages.AdjustedScoreOutOfRange" xml:space="preserve"><value>When upholding a numeric grade appeal, enter a corrected score between 0 and 100.</value></data>
+  <data name="GradeAppeals.Messages.AlreadyProcessed" xml:space="preserve"><value>This grade appeal has already been reviewed.</value></data>
+  <data name="GradeAppeals.Messages.ArchivedClassCannotAppeal" xml:space="preserve"><value>This teaching class has ended and been archived. Contact academic affairs about historical grades.</value></data>
+  <data name="GradeAppeals.Messages.ArchivedGradeCannotEdit" xml:space="preserve"><value>This teaching class has ended and been archived. Its historical grades cannot be edited here.</value></data>
+  <data name="GradeAppeals.Messages.InvalidPagination" xml:space="preserve"><value>Page must be greater than 0 and page size must be between 1 and 100.</value></data>
+  <data name="GradeAppeals.Messages.OnlyPendingCanWithdraw" xml:space="preserve"><value>Only pending appeals can be withdrawn.</value></data>
+  <data name="GradeAppeals.Messages.OperationFailed" xml:space="preserve"><value>The grade appeal operation could not be completed</value></data>
+  <data name="GradeAppeals.Messages.PendingAppealOrChange" xml:space="preserve"><value>This grade already has an unresolved appeal or modification.</value></data>
+  <data name="GradeAppeals.Messages.PublishedGradeRequired" xml:space="preserve"><value>Only officially published grades can be appealed.</value></data>
+  <data name="Grades.Messages.DisqualifiedGradeManagedByAttendance" xml:space="preserve"><value>Attendance eligibility review manages grades for students disqualified from exams. These grades cannot be edited here.</value></data>
+  <data name="GraduationClearance.Messages.AlreadyClosed" xml:space="preserve"><value>This batch is already closed.</value></data>
+  <data name="GraduationClearance.Messages.ClearanceItemsRequired" xml:space="preserve"><value>Configure at least one clearance item.</value></data>
+  <data name="GraduationClearance.Messages.ClosedCannotEdit" xml:space="preserve"><value>This batch is closed, so its clearance records cannot be edited.</value></data>
+  <data name="GraduationClearance.Messages.ClosedCannotRegenerate" xml:space="preserve"><value>Records cannot be regenerated for a closed batch.</value></data>
+  <data name="GraduationClearance.Messages.DuplicateItemCode" xml:space="preserve"><value>Clearance item codes must be unique.</value></data>
+  <data name="GraduationClearance.Messages.InvalidCursor" xml:space="preserve"><value>The cursor is invalid.</value></data>
+  <data name="GraduationClearance.Messages.InvalidProgressFilter" xml:space="preserve"><value>The clearance progress filter is invalid.</value></data>
+  <data name="GraduationClearance.Messages.InvalidResponsibleRole" xml:space="preserve"><value>A clearance item's responsible role is invalid.</value></data>
+  <data name="GraduationClearance.Messages.OperationFailed" xml:space="preserve"><value>The graduation clearance operation could not be completed</value></data>
+  <data name="GraduationClearance.Messages.RequiredItemsIncomplete" xml:space="preserve"><value>Some required clearance items are still incomplete.</value></data>
+  <data name="GraduationTheses.Messages.CollegeBatchExists" xml:space="preserve"><value>This college already has a thesis batch for the cohort and term.</value></data>
+  <data name="GraduationTheses.Messages.RecordChanged" xml:space="preserve"><value>The record has changed. Refresh and try again.</value></data>
+  <data name="GraduationTheses.Workflow.Messages.DefenseGroupExists" xml:space="preserve"><value>This batch already has a defense group with that name.</value></data>
+  <data name="Licenses.Messages.Expired" xml:space="preserve"><value>The activation code has expired.</value></data>
+  <data name="Licenses.Messages.InvalidSignature" xml:space="preserve"><value>The activation code signature is invalid.</value></data>
+  <data name="Licenses.Messages.MachineMismatch" xml:space="preserve"><value>The activation code does not match this machine.</value></data>
+  <data name="Licenses.Messages.MaintenanceOrganizationRequired" xml:space="preserve"><value>Enter a maintenance organization name of up to 200 characters.</value></data>
+  <data name="Licenses.Messages.MissingActivationCode" xml:space="preserve"><value>The online licensing service did not return an activation code.</value></data>
+  <data name="Licenses.Messages.OnlineServiceNotConfigured" xml:space="preserve"><value>Online licensing requires an HTTPS address and an API key.</value></data>
+  <data name="Licenses.Messages.PublicKeyMissing" xml:space="preserve"><value>The licensing public key has not been configured.</value></data>
+  <data name="MakeupExams.Messages.PlanTaskRunning" xml:space="preserve"><value>A job is already running for this plan.</value></data>
+  <data name="MoodleCourses.Messages.CourseAlreadyLinked" xml:space="preserve"><value>This teaching task already has a linked Moodle course.</value></data>
+  <data name="MoodleCourses.Messages.CourseCopyFailed" xml:space="preserve"><value>Moodle course copy failed</value></data>
+  <data name="MoodleCourses.Messages.CourseCreationFailed" xml:space="preserve"><value>Moodle course creation failed</value></data>
+  <data name="MoodleCourses.Messages.InvalidCategoryMapping" xml:space="preserve"><value>Select a valid college and term and enter a numeric Moodle category ID.</value></data>
+  <data name="MoodleCourses.Messages.MappingChanged" xml:space="preserve"><value>The mapping has changed. Refresh and try again.</value></data>
+  <data name="MoodleCourses.Messages.PublishAndLinkFirst" xml:space="preserve"><value>Publish the teaching task and link a Moodle course first.</value></data>
+  <data name="MoodleCourses.Messages.PublishedTaskRequired" xml:space="preserve"><value>Moodle courses can only be created for published teaching tasks.</value></data>
+  <data name="MoodleCourses.Messages.PublishedUnlinkedTaskRequired" xml:space="preserve"><value>Only published teaching tasks without an existing link can be copied.</value></data>
+  <data name="MoodleCourses.Messages.StudentImportFailed" xml:space="preserve"><value>Moodle student import failed</value></data>
+  <data name="MoodleCourses.Messages.TaskChangedAfterCopy" xml:space="preserve"><value>The teaching task has changed. Check the copy in Moodle and link it manually.</value></data>
+  <data name="MoodleCourses.Messages.TaskOrLinkChanged" xml:space="preserve"><value>The task status or course link has changed. Check the Moodle course before trying again.</value></data>
+  <data name="MoodleCourses.Messages.TeacherSyncFailed" xml:space="preserve"><value>Moodle teacher synchronization failed</value></data>
+  <data name="NotificationSettings.Messages.InvalidSenderAddress" xml:space="preserve"><value>The sender address is invalid.</value></data>
+  <data name="NotificationSettings.Messages.SmtpSettingsRequired" xml:space="preserve"><value>Configure the SMTP host and port and a valid sender address and name before enabling email.</value></data>
+  <data name="Notifications.Messages.BodyRequired" xml:space="preserve"><value>Enter a message.</value></data>
+  <data name="Notifications.Messages.BodyTooLong" xml:space="preserve"><value>The message exceeds 20,000 characters. Shorten it and try again.</value></data>
+  <data name="Notifications.Messages.CollegeNotFound" xml:space="preserve"><value>The college linked to your account does not exist.</value></data>
+  <data name="Notifications.Messages.InvalidCursor" xml:space="preserve"><value>The notification cursor is invalid.</value></data>
+  <data name="Notifications.Messages.InvalidDeliveryMethod" xml:space="preserve"><value>Select a valid delivery method.</value></data>
+  <data name="Notifications.Messages.InvalidIdentityType" xml:space="preserve"><value>The selected identity type is invalid.</value></data>
+  <data name="Notifications.Messages.InvalidPagination" xml:space="preserve"><value>Page must be greater than 0 and page size must be between 1 and 100.</value></data>
+  <data name="Notifications.Messages.InvalidPushKeys" xml:space="preserve"><value>The browser push keys are invalid.</value></data>
+  <data name="Notifications.Messages.InvalidQuietHours" xml:space="preserve"><value>Quiet hours must start and end at different valid times of day.</value></data>
+  <data name="Notifications.Messages.InvalidRecipientCursor" xml:space="preserve"><value>The recipient cursor is invalid.</value></data>
+  <data name="Notifications.Messages.InvalidRecipients" xml:space="preserve"><value>Some selected recipients are outside your scope or have disabled accounts.</value></data>
+  <data name="Notifications.Messages.InvalidSentCursor" xml:space="preserve"><value>The sent message cursor is invalid.</value></data>
+  <data name="Notifications.Messages.InvalidTimeZone" xml:space="preserve"><value>The selected time zone is invalid.</value></data>
+  <data name="Notifications.Messages.MessageIncomplete" xml:space="preserve"><value>The message is incomplete</value></data>
+  <data name="Notifications.Messages.NoActiveRecipientsInScope" xml:space="preserve"><value>No active accounts are eligible to receive this message within your scope.</value></data>
+  <data name="Notifications.Messages.OnlyOwnPublishedClasses" xml:space="preserve"><value>You can send messages only to published classes you teach.</value></data>
+  <data name="Notifications.Messages.PushSubscriptionExpired" xml:space="preserve"><value>The browser push subscription has expired.</value></data>
+  <data name="Notifications.Messages.RecipientCollegeMissing" xml:space="preserve"><value>Your account is not linked to a college, so its recipient scope cannot be determined.</value></data>
+  <data name="Notifications.Messages.RecipientRequired" xml:space="preserve"><value>Select at least one recipient.</value></data>
+  <data name="Notifications.Messages.SendFailed" xml:space="preserve"><value>Could not send the message</value></data>
+  <data name="Notifications.Messages.SendingCollegeMissing" xml:space="preserve"><value>Your account is not linked to a college, so its sending scope cannot be determined.</value></data>
+  <data name="Notifications.Messages.SubjectRequired" xml:space="preserve"><value>Enter a subject.</value></data>
+  <data name="Notifications.Messages.TeachingClassesRequired" xml:space="preserve"><value>Select the teaching classes that should receive this message.</value></data>
+  <data name="Notifications.Messages.WebPushNotConfigured" xml:space="preserve"><value>Web Push is not configured. Subscriptions are unavailable.</value></data>
+  <data name="OfficialDocuments.Messages.ActiveStudentRequired" xml:space="preserve"><value>An active student record is required to request an electronic document.</value></data>
+  <data name="OfficialDocuments.Messages.DocumentNotValid" xml:space="preserve"><value>This document is no longer valid.</value></data>
+  <data name="OfficialDocuments.Messages.InvalidBatchSize" xml:space="preserve"><value>Load between 1 and 100 items at a time.</value></data>
+  <data name="OfficialDocuments.Messages.InvalidCursor" xml:space="preserve"><value>The official document cursor is invalid.</value></data>
+  <data name="OfficialDocuments.Messages.InvalidatedOrReplaced" xml:space="preserve"><value>This document has been invalidated or replaced and can no longer be downloaded.</value></data>
+  <data name="OfficialDocuments.Messages.StateBlocksOperation" xml:space="preserve"><value>The current status does not allow this operation</value></data>
+  <data name="Operations.Messages.BackupFileMissing" xml:space="preserve"><value>The specified backup does not exist or its file has been removed.</value></data>
+  <data name="Operations.Messages.BackupUnavailable" xml:space="preserve"><value>Backup unavailable</value></data>
+  <data name="Operations.Messages.InvalidDateRange" xml:space="preserve"><value>The start time must not be after the end time.</value></data>
+  <data name="Operations.Messages.InvalidJobType" xml:space="preserve"><value>The background job type is invalid.</value></data>
+  <data name="Operations.Messages.InvalidPagination" xml:space="preserve"><value>Page must be between 1 and 100,000 and page size between 1 and 100.</value></data>
+  <data name="Operations.Messages.RestoreDrillConfirmationRequired" xml:space="preserve"><value>Confirm the restore drill explicitly. It does not overwrite the current application database.</value></data>
+  <data name="Operations.Messages.UnsupportedPerformanceWindow" xml:space="preserve"><value>Performance reports support only 15m, 1h, 24h, or 7d.</value></data>
+  <data name="OtherExams.Messages.DuplicateStudentInBatch" xml:space="preserve"><value>A student cannot appear more than once in an exam batch.</value></data>
+  <data name="OtherExams.Messages.DuplicateStudentInImport" xml:space="preserve"><value>A student cannot appear more than once in the import file.</value></data>
+  <data name="OtherExams.Messages.EvaluationSettingsConflict" xml:space="preserve"><value>This exam code already uses a different grading method or settings. Check the exam code.</value></data>
+  <data name="OtherExams.Messages.ExamCodeAndNameRequired" xml:space="preserve"><value>Enter an exam code and name.</value></data>
+  <data name="OtherExams.Messages.InvalidCursor" xml:space="preserve"><value>The cursor is invalid.</value></data>
+  <data name="OtherExams.Messages.NoGradesToPublish" xml:space="preserve"><value>There are no grades to publish.</value></data>
+  <data name="OtherExams.Messages.StudentNotFound" xml:space="preserve"><value>No student record matches this student number.</value></data>
+  <data name="OtherExams.Messages.StudentNumberRequired" xml:space="preserve"><value>Enter a student number.</value></data>
+  <data name="OtherExams.Messages.UnknownStudentNumbers" xml:space="preserve"><value>Some student numbers do not exist. Check the student records.</value></data>
+  <data name="Passkey.Messages.AlreadyBound" xml:space="preserve"><value>This passkey is already linked to a platform account.</value></data>
+  <data name="Passkey.Messages.AlreadyExistsTitle" xml:space="preserve"><value>Passkey already exists</value></data>
+  <data name="Passkey.Messages.DisabledTitle" xml:space="preserve"><value>Passkeys are disabled</value></data>
+  <data name="Passkey.Messages.InvalidCredential" xml:space="preserve"><value>The browser returned an invalid passkey credential. Try again.</value></data>
+  <data name="Passkey.Messages.InvalidRequest" xml:space="preserve"><value>This passkey request has expired, was already used, or belongs to another account. Start again.</value></data>
+  <data name="Passkey.Messages.LimitReached" xml:space="preserve"><value>Passkey limit reached</value></data>
+  <data name="Passkey.Messages.PasskeyInvalidOrAccountDisabled" xml:space="preserve"><value>The passkey is invalid or expired, or the account is disabled.</value></data>
+  <data name="Passkey.Messages.PasswordIncorrect" xml:space="preserve"><value>The current password is incorrect.</value></data>
+  <data name="Passkey.Messages.RequestExpiredTitle" xml:space="preserve"><value>Passkey request expired</value></data>
+  <data name="Passkey.Messages.SignInFailed" xml:space="preserve"><value>Sign-in failed</value></data>
+  <data name="Passkey.Messages.SiteNotConfigured" xml:space="preserve"><value>An administrator has not configured the passkey RP ID and secure origin for this site.</value></data>
+  <data name="Passkey.Messages.VerificationFailed" xml:space="preserve"><value>Verification failed</value></data>
+  <data name="Passkey.Messages.VerificationFailedTitle" xml:space="preserve"><value>Passkey verification failed</value></data>
+  <data name="Personnel.Messages.ActiveTeacherRequired" xml:space="preserve"><value>Only current teachers can activate login accounts.</value></data>
+  <data name="Personnel.Messages.ArchivedCannotDelete" xml:space="preserve"><value>Archived personnel records cannot be deleted.</value></data>
+  <data name="Personnel.Messages.ClassNotFound" xml:space="preserve"><value>The selected administrative class does not exist.</value></data>
+  <data name="Personnel.Messages.DuplicateCodeOrInvalidReference" xml:space="preserve"><value>The code already exists or a reference is invalid.</value></data>
+  <data name="Personnel.Messages.DuplicateCodeOrReferenced" xml:space="preserve"><value>The code already exists or the record is referenced elsewhere.</value></data>
+  <data name="Personnel.Messages.RestoreArchivedBeforeEditing" xml:space="preserve"><value>Restore the archived personnel record before editing it.</value></data>
+  <data name="Personnel.Messages.StudentAccountLinked" xml:space="preserve"><value>Unlink the student's login account before deleting the student record.</value></data>
+  <data name="Personnel.Messages.StudentStatusOrClassChangeRestricted" xml:space="preserve"><value>To change an existing student's status or administrative class, use the status change or record correction workflow.</value></data>
+  <data name="Personnel.Messages.TeacherAccountLinkMismatch" xml:space="preserve"><value>A login account already uses this employee number but is not linked correctly. Check account management.</value></data>
+  <data name="Personnel.Messages.TeacherAccountLinked" xml:space="preserve"><value>Unlink the teacher's login account before deleting the teacher record.</value></data>
+  <data name="Personnel.Messages.TeacherAlreadyLinked" xml:space="preserve"><value>This teacher record is already linked to a login account.</value></data>
+  <data name="PersonnelExcel.Messages.DuplicateCodeOrInvalidReference" xml:space="preserve"><value>Duplicate codes or invalid references were found. No records were imported.</value></data>
+  <data name="PersonnelExcel.Messages.ImportFailed" xml:space="preserve"><value>Import failed</value></data>
+  <data name="PhysicalFitness.Messages.BatchNameExists" xml:space="preserve"><value>A fitness test batch with this name already exists for the academic year.</value></data>
+  <data name="PhysicalFitness.Messages.DuplicateStudentNumber" xml:space="preserve"><value>Student numbers must be unique in this submission.</value></data>
+  <data name="PhysicalFitness.Messages.GradeYearUnavailable" xml:space="preserve"><value>The batch's academic year is invalid. The student year cannot be calculated.</value></data>
+  <data name="PhysicalFitness.Messages.InvalidAcademicYear" xml:space="preserve"><value>Use an academic year such as 2026-2027, where the end year follows the start year.</value></data>
+  <data name="PhysicalFitness.Messages.InvalidCursor" xml:space="preserve"><value>The cursor is invalid.</value></data>
+  <data name="PhysicalFitness.Messages.NoImportData" xml:space="preserve"><value>The Excel file contains no fitness data to import.</value></data>
+  <data name="PhysicalFitness.Messages.NoRecordsToPublish" xml:space="preserve"><value>There are no fitness records to publish.</value></data>
+  <data name="PhysicalFitness.Messages.RecordBatchTooLarge" xml:space="preserve"><value>Save up to 2,000 fitness records at a time.</value></data>
+  <data name="PhysicalFitness.Messages.RecordRequired" xml:space="preserve"><value>Submit at least one fitness record.</value></data>
+  <data name="PhysicalFitness.Messages.StudentNumberRequired" xml:space="preserve"><value>Enter a student number.</value></data>
+  <data name="PhysicalFitness.Messages.StudentNumberUnavailable" xml:space="preserve"><value>Some student numbers do not exist or are outside your scope. Check the student records.</value></data>
+  <data name="PhysicalFitness.Messages.UnscoredRecords" xml:space="preserve"><value>Some regular fitness records have not been scored and cannot be published.</value></data>
+  <data name="Plugins.Messages.VersionCannotDelete" xml:space="preserve"><value>The plugin version cannot be deleted</value></data>
+  <data name="Plugins.Messages.VersionConflict" xml:space="preserve"><value>Plugin version conflict</value></data>
+  <data name="ScheduleSettings.Messages.BatchContainsScheduledTasks" xml:space="preserve"><value>Some selected tasks already have timetable entries. Remove those entries first.</value></data>
+  <data name="ScheduleSettings.Messages.BatchFieldRequired" xml:space="preserve"><value>Select at least one setting to update in bulk.</value></data>
+  <data name="ScheduleSettings.Messages.BuildingOutsideCampus" xml:space="preserve"><value>The selected teaching building is outside the selected campus.</value></data>
+  <data name="ScheduleSettings.Messages.BuildingUnavailable" xml:space="preserve"><value>The selected teaching building does not exist or is disabled.</value></data>
+  <data name="ScheduleSettings.Messages.CampusUnavailable" xml:space="preserve"><value>The selected campus does not exist or is disabled.</value></data>
+  <data name="ScheduleSettings.Messages.DuplicatePeriodNumber" xml:space="preserve"><value>Period numbers must be unique.</value></data>
+  <data name="ScheduleSettings.Messages.InvalidAllowedDays" xml:space="preserve"><value>Allowed teaching days must be Monday through Sunday.</value></data>
+  <data name="ScheduleSettings.Messages.InvalidDeliveryMode" xml:space="preserve"><value>The teaching delivery mode is invalid.</value></data>
+  <data name="ScheduleSettings.Messages.InvalidPeriodRange" xml:space="preserve"><value>The earliest period must not be after the latest period.</value></data>
+  <data name="ScheduleSettings.Messages.InvalidPreferredDays" xml:space="preserve"><value>Preferred teaching days must be Monday through Sunday.</value></data>
+  <data name="ScheduleSettings.Messages.InvalidPreferredPeriodRange" xml:space="preserve"><value>The earliest preferred period must not be after the latest preferred period.</value></data>
+  <data name="ScheduleSettings.Messages.LabBuildingOutsideCampus" xml:space="preserve"><value>The selected lab building is outside the selected campus.</value></data>
+  <data name="ScheduleSettings.Messages.LabBuildingOutsideLabCampus" xml:space="preserve"><value>The selected lab building is outside the selected lab campus.</value></data>
+  <data name="ScheduleSettings.Messages.LabBuildingUnavailable" xml:space="preserve"><value>The selected lab building does not exist or is disabled.</value></data>
+  <data name="ScheduleSettings.Messages.LabCampusUnavailable" xml:space="preserve"><value>The selected lab campus does not exist or is disabled.</value></data>
+  <data name="ScheduleSettings.Messages.LabOutsideBuilding" xml:space="preserve"><value>Selected labs must be in the selected lab building.</value></data>
+  <data name="ScheduleSettings.Messages.LabOutsideCampus" xml:space="preserve"><value>Selected labs must be on the selected lab campus.</value></data>
+  <data name="ScheduleSettings.Messages.LabRequirementsConflict" xml:space="preserve"><value>When assigning labs in bulk, room requirements cannot be set to no classroom.</value></data>
+  <data name="ScheduleSettings.Messages.LabUnavailable" xml:space="preserve"><value>Some selected labs do not exist or are disabled.</value></data>
+  <data name="ScheduleSettings.Messages.OperationConflict" xml:space="preserve"><value>Operation conflict</value></data>
+  <data name="ScheduleSettings.Messages.OverlappingPeriods" xml:space="preserve"><value>Periods cannot overlap.</value></data>
+  <data name="ScheduleSettings.Messages.PeriodRequired" xml:space="preserve"><value>Add at least one period to the timetable.</value></data>
+  <data name="ScheduleSettings.Messages.PeriodStartMustPrecedeEnd" xml:space="preserve"><value>Each period must start before it ends.</value></data>
+  <data name="ScheduleSettings.Messages.RemoveScheduledEntriesBeforeChangingMode" xml:space="preserve"><value>Remove this teaching task's timetable entries before switching it to unscheduled delivery.</value></data>
+  <data name="ScheduleSettings.Messages.RoomOutsideBuilding" xml:space="preserve"><value>Selected classrooms must be in the selected teaching building.</value></data>
+  <data name="ScheduleSettings.Messages.RoomOutsideCampus" xml:space="preserve"><value>Selected classrooms must be on the selected campus.</value></data>
+  <data name="ScheduleSettings.Messages.RoomRequirementsConflict" xml:space="preserve"><value>When assigning classrooms in bulk, room requirements cannot be set to no classroom.</value></data>
+  <data name="ScheduleSettings.Messages.RoomUnavailable" xml:space="preserve"><value>Some selected classrooms do not exist or are disabled.</value></data>
+  <data name="ScheduleSettings.Messages.TasksUnavailable" xml:space="preserve"><value>Some selected teaching tasks do not exist, are unpublished, or are outside the current term.</value></data>
+  <data name="ScheduleSettings.Messages.UnscheduledCannotAssignLab" xml:space="preserve"><value>Unscheduled courses cannot be assigned labs. Filter to regularly scheduled courses first.</value></data>
+  <data name="ScheduleSettings.Messages.UnscheduledCannotAssignRoom" xml:space="preserve"><value>Unscheduled courses cannot be assigned classrooms. Filter to regularly scheduled courses first.</value></data>
+  <data name="Sso.Messages.BindingFailed" xml:space="preserve"><value>Account linking failed</value></data>
+  <data name="Sso.Messages.InvalidCredentialsOrDisabled" xml:space="preserve"><value>The platform account or password is incorrect, or the account is disabled.</value></data>
+  <data name="Sso.Messages.SsoFailed" xml:space="preserve"><value>Single sign-on failed</value></data>
+  <data name="StudentActivationTickets.Messages.AccountAlreadyActive" xml:space="preserve"><value>This student account is already active.</value></data>
+  <data name="StudentCurriculum.Messages.CurriculumUnavailable" xml:space="preserve"><value>Curriculum plan unavailable</value></data>
+  <data name="StudentCurriculum.Messages.StudentNotLinked" xml:space="preserve"><value>The current account is not linked to a student record.</value></data>
+  <data name="StudentDisciplines.Messages.AttachmentRequired" xml:space="preserve"><value>Select an attachment.</value></data>
+  <data name="StudentDisciplines.Messages.AttachmentUploadNotAllowed" xml:space="preserve"><value>The current status or your permissions do not allow attachment uploads.</value></data>
+  <data name="StudentDisciplines.Messages.EditNotAllowed" xml:space="preserve"><value>The current status or your permissions do not allow editing.</value></data>
+  <data name="StudentDisciplines.Messages.EffectiveDateNotReached" xml:space="preserve"><value>Approve the action on or after its effective date.</value></data>
+  <data name="StudentDisciplines.Messages.InvalidDates" xml:space="preserve"><value>Enter valid dates. The effective date must not precede the decision date.</value></data>
+  <data name="StudentDisciplines.Messages.InvalidStudentOrDates" xml:space="preserve"><value>The student cannot be changed. Enter valid dates with the effective date on or after the decision date.</value></data>
+  <data name="StudentDisciplines.Messages.ReasonRequired" xml:space="preserve"><value>Enter a reason for the action.</value></data>
+  <data name="StudentDisciplines.Messages.RecordChanged" xml:space="preserve"><value>The record has changed. Refresh and try again.</value></data>
+  <data name="StudentDisciplines.Messages.SearchTooShort" xml:space="preserve"><value>Enter at least two characters.</value></data>
+  <data name="StudentDisciplines.Messages.TooManyResults" xml:space="preserve"><value>The query returned more than 10,000 results. Narrow your search.</value></data>
+  <data name="StudentDisciplines.Messages.TransitionNotAllowed" xml:space="preserve"><value>The current status or your permissions do not allow this action.</value></data>
+  <data name="StudentDisciplines.Messages.TypeDuplicate" xml:space="preserve"><value>Discipline types must be unique.</value></data>
+  <data name="StudentDisciplines.Messages.TypeLimits" xml:space="preserve"><value>Use 1 to 100 characters per discipline type and enter up to 100 types.</value></data>
+  <data name="StudentDisciplines.Messages.TypeNotActive" xml:space="preserve"><value>Select an active discipline type.</value></data>
+  <data name="StudentIdentityChanges.Messages.AlreadyReviewed" xml:space="preserve"><value>The request has already been processed.</value></data>
+  <data name="StudentIdentityChanges.Messages.ArchivedStudentCannotApprove" xml:space="preserve"><value>This request cannot be approved because the student record is archived.</value></data>
+  <data name="StudentIdentityChanges.Messages.RejectionCommentRequired" xml:space="preserve"><value>Enter a review comment when rejecting the request.</value></data>
+  <data name="StudentIdentityChanges.Messages.RequestOrRecordChanged" xml:space="preserve"><value>The request or student record has changed. Refresh and try again.</value></data>
+  <data name="StudentIdentityChanges.Messages.StudentRecordChanged" xml:space="preserve"><value>The relevant student information has changed. Reject the request and ask the student to resubmit it.</value></data>
+  <data name="StudentIdentityChanges.Messages.UnknownField" xml:space="preserve"><value>The request includes an unknown field and cannot be reviewed.</value></data>
+  <data name="StudentLeaveAttachments.Messages.AttachmentLimits" xml:space="preserve"><value>The attachments exceed filename, format, size, or quantity limits.</value></data>
+  <data name="StudentLeaveAttachments.Messages.AttachmentsTotalTooLarge" xml:space="preserve"><value>The combined attachments in one request must not exceed 100 MiB.</value></data>
+  <data name="StudentLeaveAttachments.Messages.InvalidLeaveRequest" xml:space="preserve"><value>Enter a valid leave type, time range, and reason.</value></data>
+  <data name="StudentLeaves.Messages.InvalidLeaveRequest" xml:space="preserve"><value>Enter a valid leave type, time range, and reason.</value></data>
+  <data name="StudentLeaves.Messages.RejectionCommentRequired" xml:space="preserve"><value>Enter a review comment when rejecting the request.</value></data>
+  <data name="StudentLeaves.Messages.RequestUnavailable" xml:space="preserve"><value>The request does not exist or has already been processed.</value></data>
+  <data name="StudentLeaves.Messages.RequestUnavailableForReview" xml:space="preserve"><value>The request does not exist, is outside your review scope, or has already been processed.</value></data>
+  <data name="StudentProfile.Messages.InvalidGender" xml:space="preserve"><value>The gender is invalid.</value></data>
+  <data name="StudentProfile.Messages.PendingIdentityChange" xml:space="preserve"><value>A profile change request is already under review.</value></data>
+  <data name="StudentProfile.Messages.RecordChanged" xml:space="preserve"><value>The student record has changed. Refresh and try again.</value></data>
+  <data name="StudentProfile.Messages.SaveFailed" xml:space="preserve"><value>Could not save the student record</value></data>
+  <data name="StudentProfile.Messages.StudentArchived" xml:space="preserve"><value>The student record is archived. Ask an academic administrator to restore it before making changes.</value></data>
+  <data name="StudentStatusChanges.Messages.RejectionCommentRequired" xml:space="preserve"><value>Enter a review comment when rejecting the request.</value></data>
+  <data name="StudentStatusChanges.Messages.ReviewCommentIncomplete" xml:space="preserve"><value>Review comment incomplete</value></data>
+  <data name="TeacherCourseApplications.Messages.ActiveTeacherNotLinked" xml:space="preserve"><value>The current account is not linked to an active teacher record.</value></data>
+  <data name="TeacherCourseApplications.Messages.ApplicationAlreadySubmittedOrApproved" xml:space="preserve"><value>The application for this term has already been submitted or approved.</value></data>
+  <data name="TeacherCourseApplications.Messages.CourseUnavailable" xml:space="preserve"><value>The selected course does not exist or is disabled.</value></data>
+  <data name="TeacherCourseApplications.Messages.InvalidReviewDecision" xml:space="preserve"><value>The review decision must be approval or rejection.</value></data>
+  <data name="TeacherCourseApplications.Messages.OnlyPendingCanReview" xml:space="preserve"><value>Only pending applications can be reviewed.</value></data>
+  <data name="TeacherCourseApplications.Messages.OnlyPendingCanWithdraw" xml:space="preserve"><value>Only pending applications can be withdrawn.</value></data>
+  <data name="TeacherCourseApplications.Messages.TeacherAlreadyQualified" xml:space="preserve"><value>The teacher is already qualified to teach this course in the selected term.</value></data>
+  <data name="TeacherCourseApplications.Messages.TeacherUnavailable" xml:space="preserve"><value>The selected teacher does not exist, is inactive, or is outside the current college.</value></data>
+  <data name="TeachingMonitoring.Messages.DeadlineBeforeTerm" xml:space="preserve"><value>The grade deadline must not be before the start of the term.</value></data>
+  <data name="TeachingMonitoring.Messages.InvalidReminderCooldown" xml:space="preserve"><value>The reminder interval must be between 1 and 168 hours.</value></data>
+  <data name="TeachingMonitoring.Messages.OperationFailed" xml:space="preserve"><value>The teaching monitoring operation could not be completed</value></data>
+  <data name="TeachingMonitoring.Messages.TeacherAccountUnavailable" xml:space="preserve"><value>This class has no linked teacher account that can receive messages.</value></data>
+  <data name="TeachingTasks.Messages.AdministrativeClassRequired" xml:space="preserve"><value>Select at least one administrative class.</value></data>
+  <data name="TeachingTasks.Messages.AssignedTeachersUnavailable" xml:space="preserve"><value>Some assigned teachers are invalid or inactive.</value></data>
+  <data name="TeachingTasks.Messages.BatchBlockedByReferences" xml:space="preserve"><value>The batch action was skipped because teaching tasks are referenced elsewhere or their linked data is no longer valid.</value></data>
+  <data name="TeachingTasks.Messages.BatchTooLarge" xml:space="preserve"><value>Process up to 100 teaching tasks at a time.</value></data>
+  <data name="TeachingTasks.Messages.CourseUnavailable" xml:space="preserve"><value>The selected course does not exist or is disabled.</value></data>
+  <data name="TeachingTasks.Messages.InvalidAdministrativeClasses" xml:space="preserve"><value>Some administrative classes are invalid or outside your data scope.</value></data>
+  <data name="TeachingTasks.Messages.InvalidCursor" xml:space="preserve"><value>The teaching task cursor is invalid.</value></data>
+  <data name="TeachingTasks.Messages.InvalidDeliveryMode" xml:space="preserve"><value>The teaching delivery mode is invalid.</value></data>
+  <data name="TeachingTasks.Messages.InvalidMoodleUrl" xml:space="preserve"><value>Enter a valid HTTPS Moodle course URL without a username or password.</value></data>
+  <data name="TeachingTasks.Messages.LeadTeacherNotAssigned" xml:space="preserve"><value>The lead teacher must be among the assigned teachers.</value></data>
+  <data name="TeachingTasks.Messages.NoQualifiedTeachers" xml:space="preserve"><value>No teacher approved by the college is available for this course, so the teaching task cannot be created.</value></data>
+  <data name="TeachingTasks.Messages.OnlyArchivedCanRestore" xml:space="preserve"><value>Only archived teaching tasks can be restored.</value></data>
+  <data name="TeachingTasks.Messages.OnlyDraftOrArchivedCanDelete" xml:space="preserve"><value>Only draft or archived teaching tasks can be deleted.</value></data>
+  <data name="TeachingTasks.Messages.OnlyPublishedCanArchive" xml:space="preserve"><value>Only published teaching tasks can be archived.</value></data>
+  <data name="TeachingTasks.Messages.PublishedOrClosedCannotEdit" xml:space="preserve"><value>Published or completed teaching tasks cannot be edited directly.</value></data>
+  <data name="TeachingTasks.Messages.QualificationRequired" xml:space="preserve"><value>Assigned teachers must have applied and received college approval for this course.</value></data>
+  <data name="TeachingTasks.Messages.RestoreDependenciesFirst" xml:space="preserve"><value>Restore the archived term, course, or teacher before enabling the teaching task.</value></data>
+  <data name="TeachingTasks.Messages.TasksOutsideScope" xml:space="preserve"><value>Some teaching tasks do not exist or are outside the current account's data scope.</value></data>
+  <data name="TeachingTasks.Messages.UnsupportedBatchAction" xml:space="preserve"><value>This batch action is unsupported.</value></data>
+  <data name="TeachingTasks.Messages.UnsupportedCourseForMergedClasses" xml:space="preserve"><value>Bulk creation of merged classes is only available for common required or elective courses.</value></data>
+  <data name="TimetableManagement.Messages.BuildingExportLimit" xml:space="preserve"><value>Export up to 100 teaching buildings at a time. Narrow the selection and try again.</value></data>
+  <data name="TimetableManagement.Messages.DateOutsideTerm" xml:space="preserve"><value>The selected week and day are outside the term dates.</value></data>
+  <data name="TimetableManagement.Messages.InvalidExportSelection" xml:space="preserve"><value>Select between 1 and 100 timetable entries to export.</value></data>
+  <data name="TimetableManagement.Messages.InvalidTimetableType" xml:space="preserve"><value>The timetable type is invalid.</value></data>
+  <data name="TimetableManagement.Messages.PeriodUnavailable" xml:space="preserve"><value>The query includes periods that do not exist or are disabled.</value></data>
+  <data name="TimetableManagement.Messages.RoomExportLimit" xml:space="preserve"><value>Export up to 200 classrooms at a time. Narrow the selection and try again.</value></data>
+  <data name="TimetableManagement.Messages.RoomOrBuildingRequired" xml:space="preserve"><value>Select at least one room or teaching building.</value></data>
+  <data name="TimetableManagement.Messages.TimetableNotPublished" xml:space="preserve"><value>Classroom availability cannot be determined until the selected term's official timetable is published.</value></data>
+  <data name="TimetableManagement.Messages.TimetableNotPublishedTitle" xml:space="preserve"><value>Timetable not published</value></data>
+  <data name="Timetables.Messages.ActiveTeacherOrStudentNotLinked" xml:space="preserve"><value>Your account is not linked to an active teacher or student record. Contact an academic administrator.</value></data>
+  <data name="Timetables.Messages.RecordNotLinked" xml:space="preserve"><value>No linked record</value></data>
+  <data name="Timetables.Messages.StudentRecordNotLinked" xml:space="preserve"><value>Your account is not linked to a student record. Contact an academic administrator.</value></data>
+  <data name="Timetables.Messages.TeacherOrStudentNotLinked" xml:space="preserve"><value>Your account is not linked to a teacher or student record. Contact an academic administrator.</value></data>
+  <data name="Tuition.Messages.BillChanged" xml:space="preserve"><value>The bill has changed. Refresh and try again.</value></data>
+  <data name="Tuition.Messages.CreditFeesNotLocked" xml:space="preserve"><value>Lock credit fees first.</value></data>
+  <data name="Tuition.Messages.CreditPriceLocked" xml:space="preserve"><value>The cost per credit cannot be changed once a term is in reconciliation or closed.</value></data>
+  <data name="Tuition.Messages.CreditPriceRequired" xml:space="preserve"><value>Set the cost per credit first.</value></data>
+  <data name="Tuition.Messages.DuplicateImportStudentNumbers" xml:space="preserve"><value>The Excel file contains duplicate student numbers. Keep one row per student.</value></data>
+  <data name="Tuition.Messages.InsufficientBalance" xml:space="preserve"><value>The campus balance is insufficient.</value></data>
+  <data name="Tuition.Messages.InvalidPaymentCursor" xml:space="preserve"><value>The payment record cursor is invalid.</value></data>
+  <data name="Tuition.Messages.NegativeCreditPrice" xml:space="preserve"><value>The cost per credit cannot be negative.</value></data>
+  <data name="Tuition.Messages.NoAmountDue" xml:space="preserve"><value>There is no amount due for this item.</value></data>
+  <data name="Tuition.Messages.NoImportRows" xml:space="preserve"><value>The Excel file contains no data to import. Add data starting with row 2.</value></data>
+  <data name="Tuition.Messages.OpenEnrollmentRounds" xml:space="preserve"><value>Finish all course enrollment rounds for this term before locking credit fees.</value></data>
+  <data name="Tuition.Messages.PaymentsNotOpen" xml:space="preserve"><value>Payments are not open for the current term.</value></data>
+  <data name="Tuition.Messages.RecalculationUnavailable" xml:space="preserve"><value>Credit fees cannot be recalculated once a term is in reconciliation or closed.</value></data>
+  <data name="Tuition.Messages.ReceiptNumberTooLong" xml:space="preserve"><value>The reference number must be at most 100 characters.</value></data>
+  <data name="Users.Messages.AccountLinkConflict" xml:space="preserve"><value>Account link conflict</value></data>
+  <data name="Users.Messages.CannotDisableCurrentAccount" xml:space="preserve"><value>You cannot disable the account you are signed in to.</value></data>
+  <data name="Users.Messages.CannotRemoveCurrentSuperAdminRole" xml:space="preserve"><value>You cannot remove the super administrator role from your current account.</value></data>
+  <data name="Users.Messages.CounselorClassesOutsideCollege" xml:space="preserve"><value>Counselors can be linked only to administrative classes in their own college.</value></data>
+  <data name="Users.Messages.CounselorRequiredForClassScope" xml:space="preserve"><value>Only counselors can be linked to administrative classes they oversee.</value></data>
+  <data name="Users.Messages.InvalidAdministrativeClasses" xml:space="preserve"><value>Some selected administrative classes do not exist.</value></data>
+  <data name="Users.Messages.RoleRequired" xml:space="preserve"><value>Assign at least one role.</value></data>
+  <data name="Users.Messages.StudentLinkedElsewhere" xml:space="preserve"><value>This student record is already linked to another account.</value></data>
+  <data name="Users.Messages.StudentRecordNotFound" xml:space="preserve"><value>No student record matches this student number.</value></data>
+  <data name="Users.Messages.TeacherLinkedElsewhere" xml:space="preserve"><value>This teacher record is already linked to another account.</value></data>
+  <data name="Users.Messages.TeacherOrStudentNumberRequired" xml:space="preserve"><value>Enter an employee or student number for teacher or student roles.</value></data>
+  <data name="Users.Messages.TeacherRecordNotFound" xml:space="preserve"><value>No teacher record matches this employee number.</value></data>
+  <data name="UsersExcel.Messages.NoAccountsToImport" xml:space="preserve"><value>The Excel file contains no accounts to import.</value></data>
+  <data name="VenueDisplayAnnouncements.Messages.DisplayTargetUnavailable" xml:space="preserve"><value>The announcement target does not exist or is disabled.</value></data>
+  <data name="Warnings.Messages.AlreadyHandled" xml:space="preserve"><value>This warning has already been processed.</value></data>
+  <data name="Warnings.Messages.DuplicateWarningType" xml:space="preserve"><value>Warning types must be unique.</value></data>
+  <data name="Warnings.Messages.FollowUpDueBeforeCreation" xml:space="preserve"><value>The follow-up due date must not be before the task creation date.</value></data>
+  <data name="Warnings.Messages.InvalidCursor" xml:space="preserve"><value>The warning record cursor is invalid.</value></data>
+  <data name="Warnings.Messages.InvalidDetectionTime" xml:space="preserve"><value>The automated detection time is invalid.</value></data>
+  <data name="Warnings.Messages.InvalidRecordCategory" xml:space="preserve"><value>The record category is invalid.</value></data>
+  <data name="Warnings.Messages.InvalidResolutionStatus" xml:space="preserve"><value>The resolution status is invalid.</value></data>
+  <data name="Warnings.Messages.NoActiveRules" xml:space="preserve"><value>There are no active warning rules for the current term.</value></data>
+  <data name="Warnings.Messages.OperationFailed" xml:space="preserve"><value>Operation failed</value></data>
+  <data name="Warnings.Messages.RecordContentRequired" xml:space="preserve"><value>Enter the record content.</value></data>
+  <data name="Warnings.Messages.ReviewBeforeFollowUpDue" xml:space="preserve"><value>The review date must not be before the follow-up due date.</value></data>
+  <data name="Warnings.Messages.StudentRecordNotLinked" xml:space="preserve"><value>No linked student record</value></data>
+  <data name="CourseSelection.Messages.CapacityAboveClassLimit" xml:space="preserve"><value>Enrollment capacity cannot exceed the class capacity of {0}.</value></data>
+  <data name="CourseSelection.Messages.CourseLimit" xml:space="preserve"><value>You have reached the limit of {0} courses for this round.</value></data>
+  <data name="CourseSelection.Messages.CreditLimit" xml:space="preserve"><value>Enrollment would total {0:0.#} credits, exceeding the round limit of {1:0.#}.</value></data>
+  <data name="CourseSelection.Messages.InactiveStudent" xml:space="preserve"><value>Student {0} {1} is not currently active.</value></data>
+  <data name="CourseSelection.Messages.IneligibleStudentScope" xml:space="preserve"><value>Student {0} {1} is not eligible for this class.</value></data>
+  <data name="CourseSelection.Messages.IneligibleStudentYear" xml:space="preserve"><value>Student {0} {1} is not in an eligible year for this round.</value></data>
+  <data name="CourseSelection.Messages.InsufficientPlaces" xml:space="preserve"><value>Only {0} places remain; this enrollment cannot be completed.</value></data>
+  <data name="CourseSelection.Messages.RetakeOverlap" xml:space="preserve"><value>The retake overlaps by {0:F0}%, exceeding the 50% limit.</value></data>
+  <data name="CourseSelection.Messages.StudentAlreadyOnRoster" xml:space="preserve"><value>Student {0} {1} is already on this class roster.</value></data>
+  <data name="CourseSelection.Messages.StudentAlreadySelectedCourse" xml:space="preserve"><value>Student {0} {1} has already selected this course in this term.</value></data>
+  <data name="CourseSelection.Messages.StudentCourseLimit" xml:space="preserve"><value>Student {0} {1} has reached the round limit of {2} courses.</value></data>
+  <data name="CourseSelection.Messages.StudentCreditLimit" xml:space="preserve"><value>Enrolling student {0} {1} would exceed the round limit of {2:0.#} credits.</value></data>
+  <data name="CourseSelection.Messages.StudentScheduleConflict" xml:space="preserve"><value>Student {0} {1} has a scheduling conflict with this class.</value></data>
+  <data name="CourseSelection.Messages.WaitlistCreditLimit" xml:space="preserve"><value>Receiving a place would total {0:0.#} credits, exceeding the round limit of {1:0.#}.</value></data>
+  <data name="CourseSelection.Messages.WaitlistRetakeOverlap" xml:space="preserve"><value>The retake overlaps by {0:F0}%, exceeding the 50% limit.</value></data>
+  <data name="Grades.Messages.CollegeScopeOnly" xml:space="preserve"><value>This course belongs to {0}; you can only review grade sheets for your own college.</value></data>
+  <data name="Grades.Messages.CourseworkRequired" xml:space="preserve"><value>{0} is missing a coursework grade.</value></data>
+  <data name="Grades.Messages.FinalEvaluationMissing" xml:space="preserve"><value>{0} has no final evaluation.</value></data>
+  <data name="Grades.Messages.FinalEvaluationRequired" xml:space="preserve"><value>{0} is missing a final evaluation.</value></data>
+  <data name="Grades.Messages.FinalExamRequired" xml:space="preserve"><value>{0} is missing a final exam grade.</value></data>
+  <data name="Grades.Messages.Import.CannotOverwritePublished" xml:space="preserve"><value>Row {0}: submitted or published grades cannot be overwritten.</value></data>
+  <data name="Grades.Messages.Import.DuplicateStudent" xml:space="preserve"><value>Row {0}: student number “{1}” already appears on row {2}.</value></data>
+  <data name="Grades.Messages.Import.InvalidExamStatus" xml:space="preserve"><value>Row {0}: exam status “{1}” is invalid. Enter 正常, 缺考, 缓考 or 免修.</value></data>
+  <data name="Grades.Messages.Import.InvalidLetterGrade" xml:space="preserve"><value>Row {0}: enter A, B, C, D or E for the final evaluation.</value></data>
+  <data name="Grades.Messages.Import.InvalidPassFail" xml:space="preserve"><value>Row {0}: enter 合格 or 不合格 for the final evaluation.</value></data>
+  <data name="Grades.Messages.Import.LabSnapshotPreserveValue" xml:space="preserve"><value>Row {0}: “{1}” comes from lab results. Leave the original value or keep the cell blank.</value></data>
+  <data name="Grades.Messages.Import.ManageMakeupInMakeupExams" xml:space="preserve"><value>Row {0}: manage makeup grades in Makeup Exams and keep the original exam status in this file.</value></data>
+  <data name="Grades.Messages.Import.MoreErrors" xml:space="preserve"><value>Another {0} errors are not shown.</value></data>
+  <data name="Grades.Messages.Import.NumericRange" xml:space="preserve"><value>Row {0}: enter a number from {2:0} to {3:0} for “{1}”, or leave it blank.</value></data>
+  <data name="Grades.Messages.Import.StudentDisqualified" xml:space="preserve"><value>Row {0}: the student is disqualified from the exam.</value></data>
+  <data name="Grades.Messages.Import.StudentNotOnSheet" xml:space="preserve"><value>Row {0}: student number “{1}” is not on this grade sheet.</value></data>
+  <data name="Grades.Messages.Import.StudentNumberRequired" xml:space="preserve"><value>Row {0}: student number is required.</value></data>
+  <data name="Grades.Messages.ItemGradeRequired" xml:space="preserve"><value>{0} is missing a grade for “{1}”.</value></data>
+  <data name="Grades.Messages.LabSnapshotCannotEdit" xml:space="preserve"><value>“{0}” comes from a lab grade snapshot and cannot be edited manually; import lab grades again.</value></data>
+  <data name="Grades.Messages.RequiredItemMissing" xml:space="preserve"><value>{0} is missing a required grade component.</value></data>
+  <data name="Grades.Messages.SelectedStudent" xml:space="preserve"><value>The selected student</value></data>
+  <data name="Grades.Messages.SubmittedItemCannotEdit" xml:space="preserve"><value>Submitted grades for “{0}” cannot be changed.</value></data>
+  <data name="GraduationRetakeGradeReminders.Messages.ActiveTermRequired" xml:space="preserve"><value>Select an academic term that is not archived.</value></data>
+  <data name="GraduationRetakeGradeReminders.Messages.AlreadyProcessed" xml:space="preserve"><value>This reminder has already been processed.</value></data>
+  <data name="GraduationRetakeGradeReminders.Messages.FutureTimeRequired" xml:space="preserve"><value>The reminder time must be in the future.</value></data>
+  <data name="GraduationRetakeGradeReminders.Messages.SettingsChanged" xml:space="preserve"><value>The reminder settings changed. Reopen them and try again.</value></data>
+  <data name="Evaluations.Messages.DimensionScoreOutOfRange" xml:space="preserve"><value>The score for “{0}” is outside the range 0–{1}.</value></data>
+  <data name="Evaluations.Messages.InvalidDimension" xml:space="preserve"><value>The scoring dimension is invalid.</value></data>
+  <data name="GradeAnalytics.Benchmarks.Class" xml:space="preserve"><value>Class</value></data>
+  <data name="GradeAnalytics.Benchmarks.College" xml:space="preserve"><value>College</value></data>
+  <data name="GradeAnalytics.Benchmarks.Major" xml:space="preserve"><value>Major</value></data>
+  <data name="GradeAnalytics.Benchmarks.University" xml:space="preserve"><value>University</value></data>
+  <data name="GradeAnalytics.Benchmarks.UniversityCourse" xml:space="preserve"><value>University course</value></data>
+  <data name="GradeAppeals.Messages.AppealWindowExpired" xml:space="preserve"><value>The {0}-day appeal period after publication has ended.</value></data>
+  <data name="Licenses.Messages.OnlineServiceFailed" xml:space="preserve"><value>The online licensing service returned an error ({0}): {1}</value></data>
+  <data name="PhysicalFitness.Messages.AllFitnessResultsRequired" xml:space="preserve"><value>Student {0}: enter results for every item in a regular fitness test.</value></data>
+  <data name="PhysicalFitness.Messages.DeferredOrExemptReasonRequired" xml:space="preserve"><value>Student {0}: enter a reason for deferring or exempting the test.</value></data>
+  <data name="PhysicalFitness.Messages.GradeOutOfRange" xml:space="preserve"><value>Student {0}: the grade year must be between 1 and 4.</value></data>
+  <data name="PhysicalFitness.Messages.InvalidStudentStatus" xml:space="preserve"><value>Student {0}: the fitness test status is invalid.</value></data>
+  <data name="PhysicalFitness.Messages.ReasonOrNotesTooLong" xml:space="preserve"><value>Student {0}: the reason or notes must be at most 500 characters.</value></data>
+  <data name="PhysicalFitness.Messages.StudentValidationDetail" xml:space="preserve"><value>Student {0}: {1}</value></data>
+  <data name="TabularExport.Messages.DbfRecordTooLarge" xml:space="preserve"><value>The data exceeds the DBF field or record length limit. Choose Excel or TXT.</value></data>
+  <data name="TabularExport.Messages.DbfUnsupportedCharacters" xml:space="preserve"><value>DBF with GBK encoding cannot represent some characters. Choose Excel or TXT.</value></data>
+  <data name="TabularExport.Messages.DuplicateColumns" xml:space="preserve"><value>Export columns must be unique.</value></data>
+  <data name="TabularExport.Messages.InvalidColumns" xml:space="preserve"><value>The export columns are invalid.</value></data>
+  <data name="TabularExport.Messages.UnsupportedFormat" xml:space="preserve"><value>This export format is unsupported.</value></data>
+  <data name="TeachingMonitoring.Messages.ReminderCooldown" xml:space="preserve"><value>A reminder of this type was sent within the last {0} hours.</value></data>
+  <data name="Tuition.Messages.UnmatchedStudentNumbers" xml:space="preserve"><value>No student records match these student numbers: {0}.</value></data>
+  <data name="Users.Messages.InvalidRoles" xml:space="preserve"><value>Invalid roles: {0}</value></data>
+  <data name="AccountSecurity.Import.InvalidVerificationCode" xml:space="preserve"><value>The verification code is incorrect or expired.</value></data>
+  <data name="BaseData.Import.BuildingCodeNotFound" xml:space="preserve"><value>Row {0}: teaching building code “{1}” does not exist.</value></data>
+  <data name="BaseData.Import.CampusCodeNotFound" xml:space="preserve"><value>Row {0}: campus code “{1}” does not exist.</value></data>
+  <data name="BaseData.Import.CodeOrReferenceInvalid" xml:space="preserve"><value>The code already exists or a reference is invalid.</value></data>
+  <data name="BaseData.Import.CollegeCodeNotFound" xml:space="preserve"><value>Row {0}: college code “{1}” does not exist.</value></data>
+  <data name="BaseData.Import.CounselorCollegeMismatch" xml:space="preserve"><value>Row {0}: the counselor and administrative class belong to different colleges.</value></data>
+  <data name="BaseData.Import.CounselorUnavailable" xml:space="preserve"><value>Row {0}: counselor employee number “{1}” does not exist or is disabled.</value></data>
+  <data name="BaseData.Import.InvalidTermDates" xml:space="preserve"><value>Row {0}: the end date must be after the start date.</value></data>
+  <data name="BaseData.Import.InvalidTermSeason" xml:space="preserve"><value>Row {0}: enter 秋季, 春季, or 夏季 in “学期季”.</value></data>
+  <data name="BaseData.Import.MajorCodeNotFound" xml:space="preserve"><value>Row {0}: major code “{1}” does not exist.</value></data>
+  <data name="BaseData.Import.MultipleCurrentTerms" xml:space="preserve"><value>Row {0}: an import can set only one current term.</value></data>
+  <data name="BaseData.Import.RestoreTermBeforeUpdate" xml:space="preserve"><value>Row {0}: restore the archived term before updating it by import.</value></data>
+  <data name="BaseData.Import.UnsupportedVenueType" xml:space="preserve"><value>Row {0}: “教学场地性质” contains the unsupported value “{1}”.</value></data>
+  <data name="CampusRegistrations.Import.AdjustmentFieldsRequired" xml:space="preserve"><value>Row {0}: enter a student number, a nonzero adjustment amount, and a reason.</value></data>
+  <data name="CampusRegistrations.Import.NegativeBalance" xml:space="preserve"><value>Student {0}: the resulting balance cannot be negative.</value></data>
+  <data name="CampusRegistrations.Import.StudentOutsideScope" xml:space="preserve"><value>Student number {0} does not exist or is outside your management scope.</value></data>
+  <data name="Courses.Import.CategoryCodeNotFound" xml:space="preserve"><value>Row {0}: course category code “{1}” does not exist.</value></data>
+  <data name="Courses.Import.CategoryDisabled" xml:space="preserve"><value>Row {0}: course category “{1}” is disabled.</value></data>
+  <data name="Courses.Import.CodeOutsideScope" xml:space="preserve"><value>Row {0}: course code “{1}” belongs to a course outside your management scope.</value></data>
+  <data name="Courses.Import.CollegeCodeNotFound" xml:space="preserve"><value>Row {0}: teaching college code “{1}” does not exist.</value></data>
+  <data name="Courses.Import.CollegeCourseTypeOutsideScope" xml:space="preserve"><value>Row {0}: you cannot manage “{2}” courses in “{1}”.</value></data>
+  <data name="Courses.Import.DuplicateCode" xml:space="preserve"><value>Row {0}: course code “{1}” appears more than once in the file.</value></data>
+  <data name="Courses.Import.HoursExceedTotal" xml:space="preserve"><value>Row {0}: lecture and practical hours cannot exceed the total hours.</value></data>
+  <data name="Courses.Import.InvalidCourseType" xml:space="preserve"><value>Row {0}: enter 通识必修, 专业必修, 专业选修, 通识选修, or 实践课程 in “课程性质”.</value></data>
+  <data name="Courses.Import.InvalidEnabledValue" xml:space="preserve"><value>Row {0}: enter 是 or 否 in “启用状态”.</value></data>
+  <data name="Courses.Import.InvalidExamMethod" xml:space="preserve"><value>Row {0}: enter 考试 or 考查 in “考核方式”.</value></data>
+  <data name="Courses.Import.InvalidGradeMethod" xml:space="preserve"><value>Row {0}: enter 百分制, 合格/不合格, or ABCDE等级制 in “成绩评价方式”.</value></data>
+  <data name="DormitoryHygiene.Import.InvalidViolationFlag" xml:space="preserve"><value>Row {0}: enter 是 or 否 in 是否违纪.</value></data>
+  <data name="DormitoryHygiene.Import.RoomNotFound" xml:space="preserve"><value>Row {0}: no dormitory room matches this record.</value></data>
+  <data name="DormitoryHygiene.Import.ScoreOutOfRange" xml:space="preserve"><value>Row {0}: enter a number between 0 and 20 for {1}.</value></data>
+  <data name="DormitoryServices.Import.BedOccupied" xml:space="preserve"><value>Another student already occupies the target bed.</value></data>
+  <data name="DormitoryServices.Import.CampusNotFound" xml:space="preserve"><value>Campus code “{0}” does not exist.</value></data>
+  <data name="DormitoryServices.Import.DisabledAssignment" xml:space="preserve"><value>Students cannot be assigned to a disabled building, room, or bed.</value></data>
+  <data name="DormitoryServices.Import.DuplicateBed" xml:space="preserve"><value>The same bed appears more than once in the file.</value></data>
+  <data name="DormitoryServices.Import.DuplicateStudent" xml:space="preserve"><value>Student “{0}” is assigned more than once in the file.</value></data>
+  <data name="DormitoryServices.Import.FloorOutOfRange" xml:space="preserve"><value>The floor count and room floor must be whole numbers between 1 and 100.</value></data>
+  <data name="DormitoryServices.Import.GenderPolicyMismatch" xml:space="preserve"><value>The student's gender does not match the building or room housing policy.</value></data>
+  <data name="DormitoryServices.Import.IncompatibleRoom" xml:space="preserve"><value>{0} {1}: an existing or imported student does not match the housing gender policy.</value></data>
+  <data name="DormitoryServices.Import.InvalidCheckInDate" xml:space="preserve"><value>The check-in date must use yyyy-MM-dd.</value></data>
+  <data name="DormitoryServices.Import.InvalidGenderPolicy" xml:space="preserve"><value>Enter 不限, 男生, or 女生 for the housing gender policy.</value></data>
+  <data name="DormitoryServices.Import.InvalidState" xml:space="preserve"><value>Enter 启用 or 停用 for the status.</value></data>
+  <data name="DormitoryServices.Import.MixedRoom" xml:space="preserve"><value>{0} {1}: the import would place students of different genders in the same room.</value></data>
+  <data name="DormitoryServices.Import.RequiredIdentifiers" xml:space="preserve"><value>Building code, building name, room number, and bed number are required and must fit their length limits.</value></data>
+  <data name="DormitoryServices.Import.StudentNotFound" xml:space="preserve"><value>Student number “{0}” does not exist.</value></data>
+  <data name="ExcelImport.MoreErrors" xml:space="preserve"><value>Another {0} errors are not shown.</value></data>
+  <data name="ExcelImport.Row.CollegeCodeNotFound" xml:space="preserve"><value>Row {0}: college code “{1}” does not exist.</value></data>
+  <data name="ExcelImport.Row.Detail" xml:space="preserve"><value>Row {0}: {1}</value></data>
+  <data name="ExcelImport.Row.IntegerRange" xml:space="preserve"><value>Row {0}: “{1}” must be an integer between {2} and {3}.</value></data>
+  <data name="ExcelImport.Row.InvalidEnabledValue" xml:space="preserve"><value>Row {0}: enter 启用 or 停用 in “状态”.</value></data>
+  <data name="ExcelImport.Row.InvalidYesNo" xml:space="preserve"><value>Row {0}: enter 是 or 否 in “{1}”.</value></data>
+  <data name="ExcelImport.Row.MaximumLength" xml:space="preserve"><value>Row {0}: “{1}” must be at most {2} characters.</value></data>
+  <data name="ExcelImport.Row.NumberRange" xml:space="preserve"><value>Row {0}: “{1}” must be a number between {2:0.##} and {3:0.##}.</value></data>
+  <data name="ExcelImport.Row.Required" xml:space="preserve"><value>Row {0}: “{1}” is required.</value></data>
+  <data name="ExcelImport.Row.RestoreArchivedBeforeUpdate" xml:space="preserve"><value>Row {0}: restore the archived record before updating it by import.</value></data>
+  <data name="ExcelImport.Row.StudentNumberRequired" xml:space="preserve"><value>Row {0}: enter a student number.</value></data>
+  <data name="ExcelImport.Row.ValidDateRequired" xml:space="preserve"><value>Row {0}: enter a valid date for “{1}”, such as 2026-09-01.</value></data>
+  <data name="ExperimentGrades.Import.Row.CommentsTooLong" xml:space="preserve"><value>Row {0}: the submission address and teacher comment may be up to 500 characters, and each scoring comment up to 300 characters.</value></data>
+  <data name="ExperimentGrades.Import.Row.LateFlagInvalid" xml:space="preserve"><value>Row {0}: enter 是 or 否 in “迟交”.</value></data>
+  <data name="ExperimentGrades.Import.Row.SubmissionTimeInvalid" xml:space="preserve"><value>Row {0}: enter a valid “提交时间” using yyyy-MM-dd HH:mm:ss.</value></data>
+  <data name="OtherExams.Import.InvalidPassFail" xml:space="preserve"><value>Row {0}: enter 合格 or 不合格.</value></data>
+  <data name="OtherExams.Import.ScoreOutOfRange" xml:space="preserve"><value>Row {0}: the score must be between 0 and {1:0.##}.</value></data>
+  <data name="Personnel.Import.ClassCodeNotFound" xml:space="preserve"><value>Row {0}: administrative class code “{1}” does not exist.</value></data>
+  <data name="Personnel.Import.EmployeeNumberOutsideScope" xml:space="preserve"><value>Row {0}: employee number “{1}” belongs to a college outside your management scope.</value></data>
+  <data name="Personnel.Import.InvalidEmploymentStatus" xml:space="preserve"><value>Row {0}: enter 在职, 离岗, 退休, or 离职 in “任职状态”.</value></data>
+  <data name="Personnel.Import.InvalidGender" xml:space="preserve"><value>Row {0}: enter 男, 女, or 未设置 in “性别”.</value></data>
+  <data name="Personnel.Import.InvalidStudentStatus" xml:space="preserve"><value>Row {0}: enter 在籍, 休学, 保留学籍, 毕业, or 退学 in “学籍状态”.</value></data>
+  <data name="Personnel.Import.InvalidTeacherType" xml:space="preserve"><value>Row {0}: enter 校内 or 外聘 in “教师类别”.</value></data>
+  <data name="Personnel.Import.StudentClassOutsideScope" xml:space="preserve"><value>Row {0}: you cannot manage students in administrative class “{1}”.</value></data>
+  <data name="Personnel.Import.StudentNumberOutsideScope" xml:space="preserve"><value>Row {0}: student number “{1}” belongs to a college outside your management scope.</value></data>
+  <data name="Personnel.Import.StudentRecordChangeRestricted" xml:space="preserve"><value>Row {0}: imports cannot change an existing student's status or class. Use the student status change or record correction workflow.</value></data>
+  <data name="Personnel.Import.TeacherCollegeOutsideScope" xml:space="preserve"><value>Row {0}: you cannot manage teachers in “{1}”.</value></data>
+  <data name="PhysicalFitness.Import.IntegerRequired" xml:space="preserve"><value>Row {0}: enter a whole number for {1}.</value></data>
+  <data name="PhysicalFitness.Import.InvalidStatus" xml:space="preserve"><value>Row {0}: enter 正常, 缺测, 缓测, or 免测 for the status.</value></data>
+  <data name="PhysicalFitness.Import.NumberRequired" xml:space="preserve"><value>Row {0}: enter a number for {1}.</value></data>
+  <data name="Tuition.Import.InvalidBaseTuition" xml:space="preserve"><value>Row {0}: base tuition must be a number greater than or equal to zero.</value></data>
+  <data name="Tuition.Import.InvalidHousingFee" xml:space="preserve"><value>Row {0}: the housing fee must be a number greater than or equal to zero.</value></data>
+  <data name="Users.Import.CannotDisableCurrentAccount" xml:space="preserve"><value>Row {0}: you cannot disable your current account.</value></data>
+  <data name="Users.Import.CannotRemoveOwnSuperAdmin" xml:space="preserve"><value>Row {0}: you cannot remove the super administrator role from your current account.</value></data>
+  <data name="Users.Import.DuplicateUsername" xml:space="preserve"><value>Row {0}: username “{1}” appears more than once in the file.</value></data>
+  <data name="Users.Import.EmployeeNumberLinked" xml:space="preserve"><value>Row {0}: employee number “{1}” is already linked to another account.</value></data>
+  <data name="Users.Import.EmployeeNumberRepeated" xml:space="preserve"><value>Row {0}: employee number “{1}” is linked to multiple accounts in the file.</value></data>
+  <data name="Users.Import.EmployeeNumberRequired" xml:space="preserve"><value>Row {0}: enter a valid employee number for the teacher role.</value></data>
+  <data name="Users.Import.InitialPasswordTooShort" xml:space="preserve"><value>Row {0}: the initial password for a new account must contain at least 8 characters.</value></data>
+  <data name="Users.Import.InvalidRoles" xml:space="preserve"><value>Row {0}: “{1}” contains invalid roles.</value></data>
+  <data name="Users.Import.PasswordTooShort" xml:space="preserve"><value>Row {0}: the password must contain at least 8 characters.</value></data>
+  <data name="Users.Import.RoleRequired" xml:space="preserve"><value>Row {0}: enter at least one role in “角色”.</value></data>
+  <data name="Users.Import.StudentNumberLinked" xml:space="preserve"><value>Row {0}: student number “{1}” is already linked to another account.</value></data>
+  <data name="Users.Import.StudentNumberRepeated" xml:space="preserve"><value>Row {0}: student number “{1}” is linked to multiple accounts in the file.</value></data>
+  <data name="Users.Import.StudentNumberRequired" xml:space="preserve"><value>Row {0}: enter a valid student number for the student role.</value></data>
+  <data name="ApprovalForms.Fields.AdjustmentType" xml:space="preserve"><value>Adjustment type</value></data>
+  <data name="ApprovalForms.Fields.AdministrativeClass" xml:space="preserve"><value>Administrative class</value></data>
+  <data name="ApprovalForms.Fields.AffectedTerm" xml:space="preserve"><value>Affected term</value></data>
+  <data name="ApprovalForms.Fields.Applicant" xml:space="preserve"><value>Applicant</value></data>
+  <data name="ApprovalForms.Fields.ApplicationWithdrawn" xml:space="preserve"><value>Application withdrawn</value></data>
+  <data name="ApprovalForms.Fields.ApprovedScore" xml:space="preserve"><value>Approved score</value></data>
+  <data name="ApprovalForms.Fields.AssessmentBatch" xml:space="preserve"><value>Assessment batch</value></data>
+  <data name="ApprovalForms.Fields.AssessmentDimension" xml:space="preserve"><value>Assessment dimension</value></data>
+  <data name="ApprovalForms.Fields.AssignedBed" xml:space="preserve"><value>Assigned bed</value></data>
+  <data name="ApprovalForms.Fields.CancelledDate" xml:space="preserve"><value>Cancelled class date</value></data>
+  <data name="ApprovalForms.Fields.CancelledWeek" xml:space="preserve"><value>Cancelled teaching week</value></data>
+  <data name="ApprovalForms.Fields.ClaimedScore" xml:space="preserve"><value>Claimed score</value></data>
+  <data name="ApprovalForms.Fields.ClassCode" xml:space="preserve"><value>Class code</value></data>
+  <data name="ApprovalForms.Fields.ClassName" xml:space="preserve"><value>Class name</value></data>
+  <data name="ApprovalForms.Fields.College" xml:space="preserve"><value>College</value></data>
+  <data name="ApprovalForms.Fields.CollegeApproved" xml:space="preserve"><value>College approved</value></data>
+  <data name="ApprovalForms.Fields.CollegeRejected" xml:space="preserve"><value>College rejected</value></data>
+  <data name="ApprovalForms.Fields.CounselorApproved" xml:space="preserve"><value>Counselor approved</value></data>
+  <data name="ApprovalForms.Fields.CounselorRejected" xml:space="preserve"><value>Counselor rejected</value></data>
+  <data name="ApprovalForms.Fields.Course" xml:space="preserve"><value>Course</value></data>
+  <data name="ApprovalForms.Fields.CourseCode" xml:space="preserve"><value>Course code</value></data>
+  <data name="ApprovalForms.Fields.CreatedAt" xml:space="preserve"><value>Created at</value></data>
+  <data name="ApprovalForms.Fields.Credits" xml:space="preserve"><value>Credits</value></data>
+  <data name="ApprovalForms.Fields.CurrentStatus" xml:space="preserve"><value>Current status</value></data>
+  <data name="ApprovalForms.Fields.DischargeDate" xml:space="preserve"><value>Discharge date</value></data>
+  <data name="ApprovalForms.Fields.DormitoryApproved" xml:space="preserve"><value>Housing office approved</value></data>
+  <data name="ApprovalForms.Fields.DormitoryRejected" xml:space="preserve"><value>Housing office rejected</value></data>
+  <data name="ApprovalForms.Fields.EmployeeNumber" xml:space="preserve"><value>Teacher employee number</value></data>
+  <data name="ApprovalForms.Fields.EndUtc" xml:space="preserve"><value>End time (UTC)</value></data>
+  <data name="ApprovalForms.Fields.Evidence" xml:space="preserve"><value>Evidence description</value></data>
+  <data name="ApprovalForms.Fields.FinalApproved" xml:space="preserve"><value>Final approval</value></data>
+  <data name="ApprovalForms.Fields.FinalRejected" xml:space="preserve"><value>Final rejection</value></data>
+  <data name="ApprovalForms.Fields.GradeChangeId" xml:space="preserve"><value>Grade change number</value></data>
+  <data name="ApprovalForms.Fields.HandledAt" xml:space="preserve"><value>Handled at</value></data>
+  <data name="ApprovalForms.Fields.HandledBy" xml:space="preserve"><value>Handled by</value></data>
+  <data name="ApprovalForms.Fields.HistoricalReview" xml:space="preserve"><value>Historical review</value></data>
+  <data name="ApprovalForms.Fields.History" xml:space="preserve"><value>History</value></data>
+  <data name="ApprovalForms.Fields.Hours" xml:space="preserve"><value>Hours</value></data>
+  <data name="ApprovalForms.Fields.ItemCategory" xml:space="preserve"><value>Item category</value></data>
+  <data name="ApprovalForms.Fields.ItemLevel" xml:space="preserve"><value>Item level</value></data>
+  <data name="ApprovalForms.Fields.ItemName" xml:space="preserve"><value>Item name</value></data>
+  <data name="ApprovalForms.Fields.LabProject" xml:space="preserve"><value>Lab project</value></data>
+  <data name="ApprovalForms.Fields.LeaveReason" xml:space="preserve"><value>Reason for leave</value></data>
+  <data name="ApprovalForms.Fields.LeaveType" xml:space="preserve"><value>Leave type</value></data>
+  <data name="ApprovalForms.Fields.Name" xml:space="preserve"><value>Name</value></data>
+  <data name="ApprovalForms.Fields.NewDate" xml:space="preserve"><value>New class date</value></data>
+  <data name="ApprovalForms.Fields.NewPeriod" xml:space="preserve"><value>New periods</value></data>
+  <data name="ApprovalForms.Fields.NewRoom" xml:space="preserve"><value>New classroom</value></data>
+  <data name="ApprovalForms.Fields.OccurredOn" xml:space="preserve"><value>Occurrence date</value></data>
+  <data name="ApprovalForms.Fields.OriginalBed" xml:space="preserve"><value>Original bed</value></data>
+  <data name="ApprovalForms.Fields.OriginalClass" xml:space="preserve"><value>Original administrative class</value></data>
+  <data name="ApprovalForms.Fields.OriginalCourse" xml:space="preserve"><value>Original course</value></data>
+  <data name="ApprovalForms.Fields.OriginalDate" xml:space="preserve"><value>Original class date</value></data>
+  <data name="ApprovalForms.Fields.OriginalGrade" xml:space="preserve"><value>Original grade</value></data>
+  <data name="ApprovalForms.Fields.OriginalPeriod" xml:space="preserve"><value>Original periods</value></data>
+  <data name="ApprovalForms.Fields.OriginalRoom" xml:space="preserve"><value>Original classroom</value></data>
+  <data name="ApprovalForms.Fields.OriginalWeek" xml:space="preserve"><value>Original teaching week</value></data>
+  <data name="ApprovalForms.Fields.PreferredBuilding" xml:space="preserve"><value>Preferred building</value></data>
+  <data name="ApprovalForms.Fields.PreferredRoom" xml:space="preserve"><value>Preferred room</value></data>
+  <data name="ApprovalForms.Fields.ProjectCode" xml:space="preserve"><value>Project code</value></data>
+  <data name="ApprovalForms.Fields.PublishedAt" xml:space="preserve"><value>Published at</value></data>
+  <data name="ApprovalForms.Fields.Reason" xml:space="preserve"><value>Reason for request</value></data>
+  <data name="ApprovalForms.Fields.ReceivingCollegeApproved" xml:space="preserve"><value>Receiving college approved</value></data>
+  <data name="ApprovalForms.Fields.ReceivingCollegeRejected" xml:space="preserve"><value>Receiving college rejected</value></data>
+  <data name="ApprovalForms.Fields.RecordCount" xml:space="preserve"><value>Record count</value></data>
+  <data name="ApprovalForms.Fields.RecordNote" xml:space="preserve"><value>Record notes</value></data>
+  <data name="ApprovalForms.Fields.RequestId" xml:space="preserve"><value>Request number</value></data>
+  <data name="ApprovalForms.Fields.RequestType" xml:space="preserve"><value>Request type</value></data>
+  <data name="ApprovalForms.Fields.RequestedGrade" xml:space="preserve"><value>Requested grade</value></data>
+  <data name="ApprovalForms.Fields.ReviewApprovedAt" xml:space="preserve"><value>Review approved</value></data>
+  <data name="ApprovalForms.Fields.ReviewComment" xml:space="preserve"><value>Review comments</value></data>
+  <data name="ApprovalForms.Fields.ReviewRecord" xml:space="preserve"><value>Review record</value></data>
+  <data name="ApprovalForms.Fields.ReviewResult" xml:space="preserve"><value>Review decision</value></data>
+  <data name="ApprovalForms.Fields.ReviewReturnedAt" xml:space="preserve"><value>Review returned</value></data>
+  <data name="ApprovalForms.Fields.ReviewSubmittedAt" xml:space="preserve"><value>Submitted for review</value></data>
+  <data name="ApprovalForms.Fields.ReviewedAt" xml:space="preserve"><value>Reviewed at</value></data>
+  <data name="ApprovalForms.Fields.ReviewedUtc" xml:space="preserve"><value>Reviewed at (UTC)</value></data>
+  <data name="ApprovalForms.Fields.Reviewer" xml:space="preserve"><value>Reviewer</value></data>
+  <data name="ApprovalForms.Fields.ServiceStart" xml:space="preserve"><value>Military service start date</value></data>
+  <data name="ApprovalForms.Fields.StartUtc" xml:space="preserve"><value>Start time (UTC)</value></data>
+  <data name="ApprovalForms.Fields.Statement" xml:space="preserve"><value>Application statement</value></data>
+  <data name="ApprovalForms.Fields.StatusChangeType" xml:space="preserve"><value>Status change type</value></data>
+  <data name="ApprovalForms.Fields.StudentNumber" xml:space="preserve"><value>Student number</value></data>
+  <data name="ApprovalForms.Fields.SubmittedAt" xml:space="preserve"><value>Submitted at</value></data>
+  <data name="ApprovalForms.Fields.SubmittedUtc" xml:space="preserve"><value>Submitted at (UTC)</value></data>
+  <data name="ApprovalForms.Fields.SubstituteCourse" xml:space="preserve"><value>Substitute course</value></data>
+  <data name="ApprovalForms.Fields.SubstituteTeacher" xml:space="preserve"><value>Substitute instructor</value></data>
+  <data name="ApprovalForms.Fields.TargetClass" xml:space="preserve"><value>Target administrative class</value></data>
+  <data name="ApprovalForms.Fields.TeacherName" xml:space="preserve"><value>Teacher name</value></data>
+  <data name="ApprovalForms.Fields.TeacherResponse" xml:space="preserve"><value>Teacher response</value></data>
+  <data name="ApprovalForms.Fields.TeacherTitle" xml:space="preserve"><value>Academic title</value></data>
+  <data name="ApprovalForms.Fields.Teachers" xml:space="preserve"><value>Instructors</value></data>
+  <data name="ApprovalForms.Fields.TeachingTerm" xml:space="preserve"><value>Teaching term</value></data>
+  <data name="ApprovalForms.Fields.WithdrawnAt" xml:space="preserve"><value>Withdrawn at</value></data>
+  <data name="ApprovalForms.Fields.WorkflowRecord" xml:space="preserve"><value>Workflow record</value></data>
+  <data name="ApprovalForms.Formatting.ArchiveDepartments" xml:space="preserve"><value>Archive departments: {0}</value></data>
+  <data name="ApprovalForms.Formatting.ArchiveNotConfigured" xml:space="preserve"><value>Not configured</value></data>
+  <data name="ApprovalForms.Formatting.DownloadedAt" xml:space="preserve"><value>Downloaded (Beijing time): {0:yyyy-MM-dd HH:mm:ss}</value></data>
+  <data name="ApprovalForms.Formatting.Hours" xml:space="preserve"><value>{0} (lecture {1}, practical {2})</value></data>
+  <data name="ApprovalForms.Formatting.ListSeparator" xml:space="preserve"><value>, </value></data>
+  <data name="ApprovalForms.Formatting.PeriodRange" xml:space="preserve"><value>{1} period(s), starting at period {0}</value></data>
+  <data name="ApprovalForms.Formatting.TitleSuffix" xml:space="preserve"><value> application form</value></data>
+  <data name="ApprovalForms.Titles.AssessmentDeclaration" xml:space="preserve"><value>Comprehensive assessment declaration application form</value></data>
+  <data name="ApprovalForms.Titles.CourseAdjustment" xml:space="preserve"><value>Course adjustment application form</value></data>
+  <data name="ApprovalForms.Titles.CourseExemption" xml:space="preserve"><value>Course exemption application form</value></data>
+  <data name="ApprovalForms.Titles.CourseSubstitution" xml:space="preserve"><value>Course substitution application form</value></data>
+  <data name="ApprovalForms.Titles.DeferredExam" xml:space="preserve"><value>Deferred exam application form</value></data>
+  <data name="ApprovalForms.Titles.DormitoryApplication" xml:space="preserve"><value>Housing application form</value></data>
+  <data name="ApprovalForms.Titles.ExperimentGrade" xml:space="preserve"><value>Lab grade review application form</value></data>
+  <data name="ApprovalForms.Titles.GradeAppeal" xml:space="preserve"><value>Grade appeal application form</value></data>
+  <data name="ApprovalForms.Titles.GradeModification" xml:space="preserve"><value>Grade modification application form</value></data>
+  <data name="ApprovalForms.Titles.GradeSheet" xml:space="preserve"><value>Course grade review application form</value></data>
+  <data name="ApprovalForms.Titles.GradeSubmissionBatch" xml:space="preserve"><value>Partial grade review application form</value></data>
+  <data name="ApprovalForms.Titles.StudentLeave" xml:space="preserve"><value>Student leave application form</value></data>
+  <data name="ApprovalForms.Titles.StudentStatusChange" xml:space="preserve"><value>Student status change application form</value></data>
+  <data name="ApprovalForms.Titles.TeacherCourseApplication" xml:space="preserve"><value>Teaching qualification application form</value></data>
+  <data name="ApprovalForms.Types.Adjustment.Cancel" xml:space="preserve"><value>Cancellation</value></data>
+  <data name="ApprovalForms.Types.Adjustment.Makeup" xml:space="preserve"><value>Makeup class</value></data>
+  <data name="ApprovalForms.Types.Adjustment.Other" xml:space="preserve"><value>Course adjustment</value></data>
+  <data name="ApprovalForms.Types.Adjustment.Reschedule" xml:space="preserve"><value>Rescheduling</value></data>
+  <data name="ApprovalForms.Types.Adjustment.Substitute" xml:space="preserve"><value>Instructor substitution</value></data>
+  <data name="ApprovalForms.Types.Status.ClassTransfer" xml:space="preserve"><value>Class transfer</value></data>
+  <data name="ApprovalForms.Types.Status.DataCorrection" xml:space="preserve"><value>Record correction</value></data>
+  <data name="ApprovalForms.Types.Status.Demotion" xml:space="preserve"><value>Year reassignment</value></data>
+  <data name="ApprovalForms.Types.Status.Enlistment" xml:space="preserve"><value>Military service with enrollment retained</value></data>
+  <data name="ApprovalForms.Types.Status.MajorTransfer" xml:space="preserve"><value>Major transfer</value></data>
+  <data name="ApprovalForms.Types.Status.Other" xml:space="preserve"><value>Status change</value></data>
+  <data name="ApprovalForms.Types.Status.Resumption" xml:space="preserve"><value>Resumption</value></data>
+  <data name="ApprovalForms.Types.Status.Suspension" xml:space="preserve"><value>Suspension</value></data>
+  <data name="ApprovalForms.Types.Status.Withdrawal" xml:space="preserve"><value>Withdrawal</value></data>
+  <data name="ApprovalForms.Values.Approval" xml:space="preserve"><value>Approved</value></data>
+  <data name="ApprovalForms.Values.Approved" xml:space="preserve"><value>Approved</value></data>
+  <data name="ApprovalForms.Values.BereavementLeave" xml:space="preserve"><value>Bereavement leave</value></data>
+  <data name="ApprovalForms.Values.CheckOut" xml:space="preserve"><value>Checkout</value></data>
+  <data name="ApprovalForms.Values.CurrentGradeCycle" xml:space="preserve"><value>Only the current review cycle and record count are shown. This form omits detailed grades.</value></data>
+  <data name="ApprovalForms.Values.CurrentRequestCycle" xml:space="preserve"><value>This form shows the current application and review cycle.</value></data>
+  <data name="ApprovalForms.Values.Draft" xml:space="preserve"><value>Draft</value></data>
+  <data name="ApprovalForms.Values.EnteringGrades" xml:space="preserve"><value>Grade entry in progress</value></data>
+  <data name="ApprovalForms.Values.Fail" xml:space="preserve"><value>Fail</value></data>
+  <data name="ApprovalForms.Values.GradeModificationPending" xml:space="preserve"><value>Grade modification under review</value></data>
+  <data name="ApprovalForms.Values.GradeModificationRejected" xml:space="preserve"><value>Grade modification rejected</value></data>
+  <data name="ApprovalForms.Values.HistoricalReviewIncomplete" xml:space="preserve"><value>Historical reviews are incomplete. This form includes only the records saved by the system.</value></data>
+  <data name="ApprovalForms.Values.NotRecorded" xml:space="preserve"><value>Not recorded</value></data>
+  <data name="ApprovalForms.Values.NotSubmitted" xml:space="preserve"><value>Not submitted</value></data>
+  <data name="ApprovalForms.Values.OfficialLeave" xml:space="preserve"><value>Official leave</value></data>
+  <data name="ApprovalForms.Values.OtherLeave" xml:space="preserve"><value>Other</value></data>
+  <data name="ApprovalForms.Values.PendingAction" xml:space="preserve"><value>Pending</value></data>
+  <data name="ApprovalForms.Values.PendingCollege" xml:space="preserve"><value>Awaiting college review</value></data>
+  <data name="ApprovalForms.Values.PendingCounselor" xml:space="preserve"><value>Awaiting counselor review</value></data>
+  <data name="ApprovalForms.Values.PendingFinal" xml:space="preserve"><value>Awaiting final review</value></data>
+  <data name="ApprovalForms.Values.PendingHousing" xml:space="preserve"><value>Awaiting housing review</value></data>
+  <data name="ApprovalForms.Values.PendingReview" xml:space="preserve"><value>Awaiting review</value></data>
+  <data name="ApprovalForms.Values.PersonalLeave" xml:space="preserve"><value>Personal leave</value></data>
+  <data name="ApprovalForms.Values.Published" xml:space="preserve"><value>Published</value></data>
+  <data name="ApprovalForms.Values.Rejected" xml:space="preserve"><value>Rejected</value></data>
+  <data name="ApprovalForms.Values.Rejection" xml:space="preserve"><value>Rejected</value></data>
+  <data name="ApprovalForms.Values.Resolved" xml:space="preserve"><value>Resolved</value></data>
+  <data name="ApprovalForms.Values.Returned" xml:space="preserve"><value>Returned</value></data>
+  <data name="ApprovalForms.Values.ReviewHistoryIncomplete" xml:space="preserve"><value>Review history is incomplete. This form includes only the records saved by the system.</value></data>
+  <data name="ApprovalForms.Values.SickLeave" xml:space="preserve"><value>Sick leave</value></data>
+  <data name="ApprovalForms.Values.TransferBed" xml:space="preserve"><value>Room transfer</value></data>
+  <data name="ApprovalForms.Values.Withdrawn" xml:space="preserve"><value>Withdrawn</value></data>
+  <data name="GradeReports.Chart.ClassAverageCaption" xml:space="preserve"><value>Figure 2. Average scores by class for this course and term</value></data>
+  <data name="GradeReports.Chart.ClassAverages" xml:space="preserve"><value>Class average comparison chart</value></data>
+  <data name="GradeReports.Chart.ClassScoreBandsCaption" xml:space="preserve"><value>Figure 1. Students per score band in this class</value></data>
+  <data name="GradeReports.Chart.CourseScoreBands" xml:space="preserve"><value>Overall course score distribution</value></data>
+  <data name="GradeReports.Chart.CourseScoreBandsCaption" xml:space="preserve"><value>Figure 1. Students per score band across all valid grades in scope</value></data>
+  <data name="GradeReports.Chart.History" xml:space="preserve"><value>Average grades over time</value></data>
+  <data name="GradeReports.Chart.HistoryCaption" xml:space="preserve"><value>Figure 3. Course averages across the university and for this instructor over time</value></data>
+  <data name="GradeReports.Chart.InstructorSeries" xml:space="preserve"><value>Instructor</value></data>
+  <data name="GradeReports.Chart.ScoreBands" xml:space="preserve"><value>Score distribution chart</value></data>
+  <data name="GradeReports.Chart.UniversitySeries" xml:space="preserve"><value>University</value></data>
+  <data name="GradeReports.CollegeComparisonExplanation" xml:space="preserve"><value>Results are grouped by students’ college to show differences across college cohorts.</value></data>
+  <data name="GradeReports.Column.AdministrativeClasses" xml:space="preserve"><value>Administrative classes</value></data>
+  <data name="GradeReports.Column.Average" xml:space="preserve"><value>Average</value></data>
+  <data name="GradeReports.Column.ClassAndTeacher" xml:space="preserve"><value>Class / teacher</value></data>
+  <data name="GradeReports.Column.Count" xml:space="preserve"><value>Students</value></data>
+  <data name="GradeReports.Column.Course" xml:space="preserve"><value>Course</value></data>
+  <data name="GradeReports.Column.Coverage" xml:space="preserve"><value>Coverage</value></data>
+  <data name="GradeReports.Column.Details" xml:space="preserve"><value>Details</value></data>
+  <data name="GradeReports.Column.ExcellentCount" xml:space="preserve"><value>Distinctions</value></data>
+  <data name="GradeReports.Column.ExcellentRate" xml:space="preserve"><value>Distinction rate</value></data>
+  <data name="GradeReports.Column.GeneratedAt" xml:space="preserve"><value>Generated at</value></data>
+  <data name="GradeReports.Column.GroupName" xml:space="preserve"><value>Group</value></data>
+  <data name="GradeReports.Column.GroupType" xml:space="preserve"><value>Group type</value></data>
+  <data name="GradeReports.Column.Instructor" xml:space="preserve"><value>Instructor</value></data>
+  <data name="GradeReports.Column.Item" xml:space="preserve"><value>Item</value></data>
+  <data name="GradeReports.Column.LowerBound" xml:space="preserve"><value>Lower bound</value></data>
+  <data name="GradeReports.Column.MainFindings" xml:space="preserve"><value>Main findings</value></data>
+  <data name="GradeReports.Column.Maximum" xml:space="preserve"><value>Highest</value></data>
+  <data name="GradeReports.Column.Median" xml:space="preserve"><value>Median</value></data>
+  <data name="GradeReports.Column.Metric" xml:space="preserve"><value>Measure</value></data>
+  <data name="GradeReports.Column.Minimum" xml:space="preserve"><value>Lowest</value></data>
+  <data name="GradeReports.Column.OfferingCollege" xml:space="preserve"><value>Offering college</value></data>
+  <data name="GradeReports.Column.PassRate" xml:space="preserve"><value>Pass rate</value></data>
+  <data name="GradeReports.Column.PassedCount" xml:space="preserve"><value>Passed</value></data>
+  <data name="GradeReports.Column.Population" xml:space="preserve"><value>Population</value></data>
+  <data name="GradeReports.Column.Result" xml:space="preserve"><value>Result</value></data>
+  <data name="GradeReports.Column.ScoreBand" xml:space="preserve"><value>Score band</value></data>
+  <data name="GradeReports.Column.Share" xml:space="preserve"><value>Share</value></data>
+  <data name="GradeReports.Column.StandardDeviation" xml:space="preserve"><value>Std. dev.</value></data>
+  <data name="GradeReports.Column.StudentCollege" xml:space="preserve"><value>Students’ college</value></data>
+  <data name="GradeReports.Column.TeacherAverage" xml:space="preserve"><value>Instructor average</value></data>
+  <data name="GradeReports.Column.TeacherCount" xml:space="preserve"><value>Instructor count</value></data>
+  <data name="GradeReports.Column.TeacherPassRate" xml:space="preserve"><value>Instructor pass rate</value></data>
+  <data name="GradeReports.Column.TeachingClass" xml:space="preserve"><value>Teaching class</value></data>
+  <data name="GradeReports.Column.TeachingClassCount" xml:space="preserve"><value>Classes</value></data>
+  <data name="GradeReports.Column.Term" xml:space="preserve"><value>Term</value></data>
+  <data name="GradeReports.Column.TermAndClass" xml:space="preserve"><value>Term / class</value></data>
+  <data name="GradeReports.Column.TermCount" xml:space="preserve"><value>Terms</value></data>
+  <data name="GradeReports.Column.UniversityAverage" xml:space="preserve"><value>University average</value></data>
+  <data name="GradeReports.Column.UniversityCount" xml:space="preserve"><value>University count</value></data>
+  <data name="GradeReports.Column.UniversityPassRate" xml:space="preserve"><value>University pass rate</value></data>
+  <data name="GradeReports.Column.UpdatedAt" xml:space="preserve"><value>Statistics updated</value></data>
+  <data name="GradeReports.Column.UpperBound" xml:space="preserve"><value>Upper bound</value></data>
+  <data name="GradeReports.Column.ValidCount" xml:space="preserve"><value>Valid grades</value></data>
+  <data name="GradeReports.Footer.Page" xml:space="preserve"><value>Page {0}</value></data>
+  <data name="GradeReports.Header" xml:space="preserve"><value>Grade analysis report  |  {0}</value></data>
+  <data name="GradeReports.Methodology.ClassComparisons" xml:space="preserve"><value>3. Class comparisons cover the current term. Historical comparisons show weighted university-wide and instructor-specific results for this course.</value></data>
+  <data name="GradeReports.Methodology.ClassMeasures" xml:space="preserve"><value>2. Passing requires at least 60 points and distinction at least 90. The average, median, and standard deviation use the same set of valid grades.</value></data>
+  <data name="GradeReports.Methodology.ClassPopulation" xml:space="preserve"><value>1. This report uses valid, published grades included in the current statistics job. It omits drafts, unpublished grades, and individual student results.</value></data>
+  <data name="GradeReports.Methodology.CourseComparisons" xml:space="preserve"><value>3. Students are grouped by their college. Class comparisons include teaching classes within the selected scope.</value></data>
+  <data name="GradeReports.Methodology.CourseMeasures" xml:space="preserve"><value>2. Passing requires at least 60 points and distinction at least 90. The overall average, pass rate, and distinction rate are weighted by student count.</value></data>
+  <data name="GradeReports.Methodology.CoursePopulation" xml:space="preserve"><value>1. This report uses valid, published grades included in the course statistics job. It omits drafts, unpublished grades, and individual student results.</value></data>
+  <data name="GradeReports.Methodology.Use" xml:space="preserve"><value>4. Use these statistics to improve teaching. Consider sample size, course difficulty, and assessment methods when interpreting results.</value></data>
+  <data name="GradeReports.ScopeBenchmarksExplanation" xml:space="preserve"><value>Benchmarks use the current course and term. When a teaching class includes students from more than one administrative class, available benchmarks are listed separately.</value></data>
+  <data name="GradeReports.Section.AnnualTrends" xml:space="preserve"><value>5. Grade trends over time</value></data>
+  <data name="GradeReports.Section.ClassComparisons" xml:space="preserve"><value>5. Comparison across teaching classes</value></data>
+  <data name="GradeReports.Section.CollegeComparisons" xml:space="preserve"><value>4. Comparison by students’ college</value></data>
+  <data name="GradeReports.Section.Methodology" xml:space="preserve"><value>6. Methodology and use</value></data>
+  <data name="GradeReports.Section.PeerClasses" xml:space="preserve"><value>3. Comparison across classes for this course</value></data>
+  <data name="GradeReports.Section.ScopeBenchmarks" xml:space="preserve"><value>4. Benchmarks by group</value></data>
+  <data name="GradeReports.Section.ScoreDistribution" xml:space="preserve"><value>2. Score distribution</value></data>
+  <data name="GradeReports.Section.Summary" xml:space="preserve"><value>1. Summary</value></data>
+  <data name="GradeReports.Section.TermTrends" xml:space="preserve"><value>3. Grade trends by term</value></data>
+  <data name="GradeReports.Summary.Class" xml:space="preserve"><value>This class includes {0} valid grades. The average is {1}, median {2}, pass rate {3}, and distinction rate {4}. </value></data>
+  <data name="GradeReports.Summary.ClassComparison" xml:space="preserve"><value>Compared with this course across the university this term, the average is {0} and the pass rate is {1}. </value></data>
+  <data name="GradeReports.Summary.ClassRange" xml:space="preserve"><value>The standard deviation is {0:0.00} and scores range from {1} to {2}. Consider the score distribution, class comparisons, and historical trends together. </value></data>
+  <data name="GradeReports.Summary.Course" xml:space="preserve"><value>This course includes {0} valid grades across {1} term(s) and {2} teaching class(es). The average is {3}, pass rate {4}, and distinction rate {5}. </value></data>
+  <data name="GradeReports.Summary.CourseRange" xml:space="preserve"><value>Scores range from {0} to {1}. Consider term trends, students’ colleges, and differences across teaching classes. </value></data>
+  <data name="GradeReports.Summary.LatestTerm" xml:space="preserve"><value>The most recent term is {0}, with an average of {1} and a pass rate of {2}. </value></data>
+  <data name="GradeReports.Summary.PopularBand" xml:space="preserve"><value>The largest score band is {0}, with {1} students ({2}). </value></data>
+  <data name="GradeReports.Title.Class" xml:space="preserve"><value>Grade analysis report</value></data>
+  <data name="GradeReports.Title.ClassSubject" xml:space="preserve"><value>Teaching class grade statistics and comparisons</value></data>
+  <data name="GradeReports.Title.ClassWithCourse" xml:space="preserve"><value>{0} grade analysis report</value></data>
+  <data name="GradeReports.Title.Course" xml:space="preserve"><value>Course grade analysis report</value></data>
+  <data name="GradeReports.Title.CourseSubject" xml:space="preserve"><value>Overall course grade statistics and teaching quality analysis</value></data>
+  <data name="GradeReports.Title.CourseWithCourse" xml:space="preserve"><value>{0} overall course grade analysis report</value></data>
+  <data name="GradeReports.Value.Count" xml:space="preserve"><value>{0}</value></data>
+  <data name="GradeReports.Value.Coverage" xml:space="preserve"><value>{0} term(s), {1} teaching class(es)</value></data>
+  <data name="GradeReports.Value.Grades" xml:space="preserve"><value>{0}</value></data>
+  <data name="GradeReports.Value.Higher" xml:space="preserve"><value>{0:0.0} {1} higher</value></data>
+  <data name="GradeReports.Value.Lower" xml:space="preserve"><value>{0:0.0} {1} lower</value></data>
+  <data name="GradeReports.Value.NoDifference" xml:space="preserve"><value>unchanged</value></data>
+  <data name="GradeReports.Value.NoUpperBound" xml:space="preserve"><value>No upper bound</value></data>
+  <data name="GradeReports.Value.PercentagePoints" xml:space="preserve"><value>percentage points</value></data>
+  <data name="GradeReports.Value.Points" xml:space="preserve"><value>points</value></data>
+  <data name="GradeReports.Value.PublishedGrades" xml:space="preserve"><value>{0} valid published grades</value></data>
+  <data name="GradeReports.Value.SelectedClass" xml:space="preserve"><value> (current)</value></data>
+  <data name="GradeReports.Value.Students" xml:space="preserve"><value>{0}</value></data>
+  <data name="Notifications.Templates.Approvals.GradeAppealCorrectionRejected" xml:space="preserve"><value>Grade adjustment following appeal rejected</value></data>
+  <data name="Notifications.Templates.Approvals.GradeAppealCorrectionRejectedDetail" xml:space="preserve"><value>The grade adjustment was not approved.</value></data>
+  <data name="Notifications.Templates.Approvals.GradeChangeApproved" xml:space="preserve"><value>Grade adjustment approved</value></data>
+  <data name="Notifications.Templates.Approvals.GradeChangeApprovedDetail" xml:space="preserve"><value>Your grade adjustment has passed all three approval stages and is now in effect.</value></data>
+  <data name="Notifications.Templates.Approvals.GradeChangePending" xml:space="preserve"><value>Grade adjustment awaiting review</value></data>
+  <data name="Notifications.Templates.Approvals.GradeChangePendingFinal" xml:space="preserve"><value>Grade adjustment awaiting university review</value></data>
+  <data name="Notifications.Templates.Approvals.GradeChangeRejected" xml:space="preserve"><value>Grade adjustment rejected</value></data>
+  <data name="Notifications.Templates.Approvals.GradeChangeRejectedDetail" xml:space="preserve"><value>The review did not approve the request.</value></data>
+  <data name="Notifications.Templates.Approvals.GradeUpdated" xml:space="preserve"><value>Grade updated</value></data>
+  <data name="Notifications.Templates.Approvals.GradeUpdatedDetail" xml:space="preserve"><value>The grade for “{0}” was adjusted from {1} to {2}.</value></data>
+  <data name="Notifications.Templates.Attendance.AppealOutcome" xml:space="preserve"><value>Attendance appeal: {0}</value></data>
+  <data name="Notifications.Templates.Attendance.AppealOutcomeDetail" xml:space="preserve"><value>Your attendance appeal outcome is {0}.</value></data>
+  <data name="Notifications.Templates.Attendance.AppealOutcomeDetailWithComment" xml:space="preserve"><value>Your attendance appeal outcome is {0}. Comment: {1}</value></data>
+  <data name="Notifications.Templates.Attendance.AppealPending" xml:space="preserve"><value>Attendance appeal awaiting review</value></data>
+  <data name="Notifications.Templates.Attendance.AppealPendingDetail" xml:space="preserve"><value>{0} appealed an attendance record for “{1}”.</value></data>
+  <data name="Notifications.Templates.ClassroomRepairs.Assigned" xml:space="preserve"><value>Maintenance ticket assigned</value></data>
+  <data name="Notifications.Templates.ClassroomRepairs.AssignedDetail" xml:space="preserve"><value>Maintenance ticket “{0}” has been assigned to you.</value></data>
+  <data name="Notifications.Templates.ClassroomRepairs.FaultDetail" xml:space="preserve"><value>{0} is under repair ({1}). Arrange a classroom change to avoid disrupting upcoming classes.</value></data>
+  <data name="Notifications.Templates.ClassroomRepairs.FaultTitle" xml:space="preserve"><value>Classroom fault alert</value></data>
+  <data name="Notifications.Templates.ClassroomRepairs.NewTicket" xml:space="preserve"><value>New classroom maintenance ticket</value></data>
+  <data name="Notifications.Templates.ClassroomRepairs.NewTicketDetail" xml:space="preserve"><value>{0}: {1}. Assign a maintenance staff member.</value></data>
+  <data name="Notifications.Templates.ClassroomReservations.Approved" xml:space="preserve"><value>Classroom reservation approved</value></data>
+  <data name="Notifications.Templates.ClassroomReservations.ApprovedDetail" xml:space="preserve"><value>Your classroom reservation request for {0:yyyy-MM-dd} was approved.</value></data>
+  <data name="Notifications.Templates.ClassroomReservations.ApprovedRequestCancelled" xml:space="preserve"><value>Applicant cancelled an approved classroom reservation</value></data>
+  <data name="Notifications.Templates.ClassroomReservations.CancellationDetail" xml:space="preserve"><value>{0} cancelled the classroom reservation for {1:yyyy-MM-dd}.</value></data>
+  <data name="Notifications.Templates.ClassroomReservations.Pending" xml:space="preserve"><value>Classroom reservation awaiting review</value></data>
+  <data name="Notifications.Templates.ClassroomReservations.PendingDetail" xml:space="preserve"><value>{0} requested to reserve {2} {3} on {1:yyyy-MM-dd}.</value></data>
+  <data name="Notifications.Templates.ClassroomReservations.Rejected" xml:space="preserve"><value>Classroom reservation rejected</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.ApprovalDetail" xml:space="preserve"><value>Your {0} request for “{1}” was approved.</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Approved" xml:space="preserve"><value>Course adjustment approved</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.CourseChanged" xml:space="preserve"><value>Course change notification</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.CourseChangedDetail" xml:space="preserve"><value>“{0}” has a course adjustment ({1}). Check the timetable.</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.NewRequest" xml:space="preserve"><value>New {0} request</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.NewRequestDetail" xml:space="preserve"><value>A {1} request was submitted for “{0}”.</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.NewRequestNeedsReview" xml:space="preserve"><value>A {1} request for “{0}” is awaiting review.</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Returned" xml:space="preserve"><value>{0} request returned</value></data>
+  <data name="Notifications.Templates.ExperimentGrades.Pending" xml:space="preserve"><value>Lab grades awaiting review</value></data>
+  <data name="Notifications.Templates.ExperimentGrades.PendingDetail" xml:space="preserve"><value>Lab grades for “{0}” were submitted for review.</value></data>
+  <data name="Notifications.Templates.ExperimentGrades.Published" xml:space="preserve"><value>Lab grades published</value></data>
+  <data name="Notifications.Templates.ExperimentGrades.PublishedDetail" xml:space="preserve"><value>Lab grades for “{0}” have been published.</value></data>
+  <data name="Notifications.Templates.Experiments.NewSession" xml:space="preserve"><value>New lab session</value></data>
+  <data name="Notifications.Templates.Experiments.NewSessionDetail" xml:space="preserve"><value>A session for “{0}” has been added on {1:yyyy-MM-dd}, periods {2}–{3}. Check the lab schedule.</value></data>
+  <data name="Notifications.Templates.Experiments.ProjectPublished" xml:space="preserve"><value>Lab project published</value></data>
+  <data name="Notifications.Templates.Experiments.ProjectPublishedDetail" xml:space="preserve"><value>“{1}” ({2}) has been published for “{0}”. Check the lab schedule.</value></data>
+  <data name="Notifications.Templates.Experiments.ProjectUpdated" xml:space="preserve"><value>Lab project updated</value></data>
+  <data name="Notifications.Templates.Experiments.ProjectUpdatedDetail" xml:space="preserve"><value>The content or requirements for “{1}” in “{0}” have changed. Review the updated project.</value></data>
+  <data name="Notifications.Templates.Experiments.SessionCancelled" xml:space="preserve"><value>Lab session cancelled</value></data>
+  <data name="Notifications.Templates.Experiments.SessionCancelledDetail" xml:space="preserve"><value>The lab session for “{0}” originally scheduled for {1:yyyy-MM-dd} was cancelled. Check the latest schedule.</value></data>
+  <data name="Notifications.Templates.GradeAppeals.Completed" xml:space="preserve"><value>Grade appeal reviewed</value></data>
+  <data name="Notifications.Templates.GradeAppeals.Forwarded" xml:space="preserve"><value>Grade adjustment awaiting review</value></data>
+  <data name="Notifications.Templates.GradeAppeals.ForwardedDetail" xml:space="preserve"><value>The teacher upheld {0}’s grade appeal. Review the grade adjustment.</value></data>
+  <data name="Notifications.Templates.GradeAppeals.GradeReviewStarted" xml:space="preserve"><value>Grade appeal moved to grade adjustment review</value></data>
+  <data name="Notifications.Templates.GradeAppeals.Submitted" xml:space="preserve"><value>Student grade appeal submitted</value></data>
+  <data name="Notifications.Templates.GradeAppeals.SubmittedDetail" xml:space="preserve"><value>A student has appealed a published grade. Review the appeal in grade management.</value></data>
+  <data name="Notifications.Templates.Grades.Approved" xml:space="preserve"><value>Grades approved</value></data>
+  <data name="Notifications.Templates.Grades.ApprovedDetail" xml:space="preserve"><value>The college approved grades for “{0}”. They are awaiting university publication.</value></data>
+  <data name="Notifications.Templates.Grades.BatchPending" xml:space="preserve"><value>Grade batch awaiting review</value></data>
+  <data name="Notifications.Templates.Grades.BatchPendingDetail" xml:space="preserve"><value>Grades for {1} students in “{0}” were submitted for review.</value></data>
+  <data name="Notifications.Templates.Grades.Pending" xml:space="preserve"><value>Grade sheet awaiting review</value></data>
+  <data name="Notifications.Templates.Grades.PendingDetail" xml:space="preserve"><value>Grades for “{0}” were submitted for review.</value></data>
+  <data name="Notifications.Templates.Grades.Published" xml:space="preserve"><value>Grades published</value></data>
+  <data name="Notifications.Templates.Grades.PublishedDetail" xml:space="preserve"><value>Grades for “{0}” have been published. View the grade sheet.</value></data>
+  <data name="Notifications.Templates.Grades.Returned" xml:space="preserve"><value>Grades returned for changes</value></data>
+  <data name="Notifications.Templates.Grades.ReturnedDetail" xml:space="preserve"><value>Grades for “{0}” were returned for changes: {1}</value></data>
+  <data name="Notifications.Templates.GraduationRetake.ReminderTitle" xml:space="preserve"><value>Retake grade entry reminder for graduating students</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ProposalApproved" xml:space="preserve"><value>Thesis proposal approved</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ProposalPending" xml:space="preserve"><value>Thesis proposal awaiting review</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ProposalPendingDetail" xml:space="preserve"><value>{0} submitted the proposal for “{1}”.</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ProposalReturned" xml:space="preserve"><value>Thesis proposal returned for changes</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ProposalReviewUpdated" xml:space="preserve"><value>The proposal review for “{0}” has been updated.</value></data>
+  <data name="Notifications.Templates.TeachingMonitoring.Reminder" xml:space="preserve"><value>Teaching monitoring reminder</value></data>
+  <data name="Notifications.Templates.Warnings.Academic" xml:space="preserve"><value>Academic warning</value></data>
+  <data name="Notifications.Templates.Warnings.StudentAcademic" xml:space="preserve"><value>Student academic warning</value></data>
+  <data name="Exports.FileNames.AcademicWarnings" xml:space="preserve"><value>Academic warning records</value></data>
+  <data name="Exports.FileNames.AssessmentForecast" xml:space="preserve"><value>Comprehensive assessment forecast</value></data>
+  <data name="Exports.FileNames.AssessmentResults" xml:space="preserve"><value>Comprehensive assessment results</value></data>
+  <data name="Exports.FileNames.AttendanceSheet" xml:space="preserve"><value>Attendance sheet</value></data>
+  <data name="Exports.FileNames.CampusRegistrationAndPayment" xml:space="preserve"><value>Campus registration and payment</value></data>
+  <data name="Exports.FileNames.ClassRoster" xml:space="preserve"><value>Class roster</value></data>
+  <data name="Exports.FileNames.CourseAttendanceStatistics" xml:space="preserve"><value>Course attendance statistics</value></data>
+  <data name="Exports.FileNames.CourseGradeReport" xml:space="preserve"><value>Overall course grade analysis report</value></data>
+  <data name="Exports.FileNames.CurrentCourseEnrollments" xml:space="preserve"><value>Current student course enrollments</value></data>
+  <data name="Exports.FileNames.DegreeAwards" xml:space="preserve"><value>Degree award review</value></data>
+  <data name="Exports.FileNames.DormitoryHygiene" xml:space="preserve"><value>Dormitory hygiene scores</value></data>
+  <data name="Exports.FileNames.EnrollmentRoster" xml:space="preserve"><value>Enrollment roster</value></data>
+  <data name="Exports.FileNames.ExamAttendanceSheet" xml:space="preserve"><value>Exam attendance sheet</value></data>
+  <data name="Exports.FileNames.FitnessResults" xml:space="preserve"><value>Fitness test results</value></data>
+  <data name="Exports.FileNames.GradeReport" xml:space="preserve"><value>Grade analysis report</value></data>
+  <data name="Exports.FileNames.GraduationAudit" xml:space="preserve"><value>Graduation eligibility audit</value></data>
+  <data name="Exports.FileNames.HousingDataAndAssignments" xml:space="preserve"><value>Housing data and assignments</value></data>
+  <data name="Exports.FileNames.MoodleCourseRoster" xml:space="preserve"><value>Moodle course class roster</value></data>
+  <data name="Exports.FileNames.MoodleRoster" xml:space="preserve"><value>Moodle roster</value></data>
+  <data name="Exports.FileNames.OtherExamResults" xml:space="preserve"><value>Other exam results</value></data>
+  <data name="Exports.FileNames.StudentBalances" xml:space="preserve"><value>Student balances</value></data>
+  <data name="Exports.FileNames.TeachingCalendar" xml:space="preserve"><value>Teaching calendar</value></data>
+  <data name="Exports.FileNames.Timetable" xml:space="preserve"><value>Timetable</value></data>
+  <data name="Exports.FileNames.TimetableBatch" xml:space="preserve"><value>Timetable batch export</value></data>
+  <data name="Exports.FileNames.UsersAndAccess" xml:space="preserve"><value>Users and access</value></data>
+  <data name="Exports.FileNames.VenueDisplayLinks" xml:space="preserve"><value>Venue display links</value></data>
+  <data name="ExcelImport.Guide.SheetName" xml:space="preserve"><value>Instructions</value></data>
+  <data name="ExcelImport.Guide.Title" xml:space="preserve"><value>{0} Excel import instructions</value></data>
+  <data name="ExcelImport.Validation.SelectOption" xml:space="preserve"><value>Select an option from the list.</value></data>
+  <data name="ExcelImport.Validation.Integer" xml:space="preserve"><value>Enter a whole number in the allowed range.</value></data>
+  <data name="ExcelImport.Validation.Number" xml:space="preserve"><value>Enter a number in the allowed range.</value></data>
+  <data name="ExcelImport.Validation.Date" xml:space="preserve"><value>Enter a valid date, such as 2026-09-01.</value></data>
+  <data name="ExcelImport.Validation.Title" xml:space="preserve"><value>Invalid value</value></data>
+  <data name="ExcelImport.FileRequired" xml:space="preserve"><value>Select an Excel file containing data.</value></data>
+  <data name="ExcelImport.FileTooLarge" xml:space="preserve"><value>The Excel file must be 10 MB or smaller.</value></data>
+  <data name="ExcelImport.FileFormat" xml:space="preserve"><value>Use the .xlsx format. Download the template before entering data.</value></data>
+  <data name="ExcelImport.MissingWorksheet" xml:space="preserve"><value>The Excel file does not contain a data worksheet.</value></data>
+  <data name="ExcelImport.MissingColumns" xml:space="preserve"><value>Required columns are missing: {0}.</value></data>
+  <data name="ExcelImport.RowLimit" xml:space="preserve"><value>Import up to 2,000 records at a time.</value></data>
+  <data name="ExcelImport.ReadFailed" xml:space="preserve"><value>Could not read the Excel file. Check that it is intact and uses the system template.</value></data>
 </root>

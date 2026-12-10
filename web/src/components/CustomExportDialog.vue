@@ -57,7 +57,7 @@ defineExpose({ open })
       </section>
     </div>
     <el-form label-position="top" class="export-options">
-      <el-form-item :label="t('customExport.format')"><el-radio-group v-model="format"><el-radio value="xlsx">Excel (.xlsx)</el-radio><el-radio value="txt">TXT</el-radio><el-radio value="dbf">DBF</el-radio></el-radio-group></el-form-item>
+      <el-form-item :label="t('customExport.format')"><el-radio-group v-model="format"><el-radio value="xlsx">{{ t('displayLabels.excel') }}</el-radio><el-radio value="txt">{{ t('displayLabels.txt') }}</el-radio><el-radio value="dbf">{{ t('displayLabels.dbf') }}</el-radio></el-radio-group></el-form-item>
       <p v-if="format === 'dbf'" class="export-hint">{{ t('customExport.dbfHint') }}</p>
       <el-form-item :label="t('customExport.filename')"><el-input v-model="filename" maxlength="120"><template #append>.{{ format }}</template></el-input></el-form-item>
     </el-form>

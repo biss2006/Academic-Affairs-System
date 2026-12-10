@@ -29,7 +29,7 @@ onMounted(load)
   <main class="venue-manager">
     <header class="page-intro">
       <div>
-        <span class="section-kicker">SPACE DISPLAY</span>
+        <span class="section-kicker">{{ t('displayLabels.spaceDisplay') }}</span>
         <h2>{{ t('venueManager.title') }}</h2>
         <p>{{ t('venueManager.description') }}</p>
       </div>
@@ -43,7 +43,7 @@ onMounted(load)
       <div class="export-row"><el-select v-model="selectedClassrooms" multiple filterable collapse-tags :placeholder="t('venueManager.selectClassrooms')"><el-option v-for="x in classrooms" :key="x.id" :value="x.id" :label="`${x.buildingName} · ${x.name}`" /></el-select><el-select v-model="selectedBuildings" multiple filterable collapse-tags :placeholder="t('venueManager.selectBuildings')"><el-option v-for="x in buildings" :key="x.id" :value="x.id" :label="x.name" /></el-select><el-button type="primary" @click="exportLinks">{{ t('venueManager.exportLinks', { count: selectedClassrooms.length + selectedBuildings.length }) }}</el-button></div>
     </section>
     <section class="announcement-section">
-      <div class="section-heading"><div><p class="eyebrow">PUBLIC MESSAGE</p><h3>{{ t('venueManager.announcements') }}</h3></div><el-button type="primary" @click="edit()">{{ t('venueManager.publish') }}</el-button></div>
+      <div class="section-heading"><div><p class="eyebrow">{{ t('displayLabels.publicMessage') }}</p><h3>{{ t('venueManager.announcements') }}</h3></div><el-button type="primary" @click="edit()">{{ t('venueManager.publish') }}</el-button></div>
       <el-table :data="announcements" :empty-text="t('venueManager.empty')"><el-table-column prop="title" :label="t('venueManager.notice')" min-width="180"><template #default="{ row }"><b>{{ row.title }}</b><p class="content-preview">{{ row.content }}</p></template></el-table-column><el-table-column :label="t('venueManager.scope')" width="170"><template #default="{ row }">{{ scopeLabel(row.scope) }} · {{ targetLabel(row) }}</template></el-table-column><el-table-column :label="t('venueManager.status')" width="130"><template #default="{ row }"><el-tag :type="row.isPublished ? 'success' : 'info'">{{ row.isPublished ? t('venueManager.published') : t('venueManager.draft') }}</el-tag><el-tag v-if="row.isUrgent" type="danger">{{ t('venueManager.urgent') }}</el-tag></template></el-table-column><el-table-column :label="t('venueManager.validity')" width="180"><template #default="{ row }">{{ row.startsAt ? new Date(row.startsAt).toLocaleString(locale, { hour12: false }) : t('venueManager.immediately') }}<br>{{ t('venueManager.to') }} {{ row.endsAt ? new Date(row.endsAt).toLocaleString(locale, { hour12: false }) : t('venueManager.longTerm') }}</template></el-table-column><el-table-column :label="t('venueManager.actions')" width="130" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="edit(row)">{{ t('venueManager.edit') }}</el-button><el-button link type="danger" @click="remove(row)">{{ t('venueManager.delete') }}</el-button></template></el-table-column></el-table>
     </section>
     <el-dialog v-model="dialogVisible" :title="editingId ? t('venueManager.dialog.edit') : t('venueManager.dialog.publish')" width="680px">

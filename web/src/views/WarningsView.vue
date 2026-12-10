@@ -76,10 +76,10 @@ function thresholdUnit(type: number): string {
 const weekOptions = computed(() => [{ value: 0, label: t('warningsPage.daily') }, { value: 1, label: t('warningsPage.monday') }, { value: 2, label: t('warningsPage.tuesday') }, { value: 3, label: t('warningsPage.wednesday') }, { value: 4, label: t('warningsPage.thursday') }, { value: 5, label: t('warningsPage.friday') }, { value: 6, label: t('warningsPage.saturday') }, { value: 7, label: t('warningsPage.sunday') }])
 
 const ruleRows = reactive([
-  { type: 1 as number, name: '不及格学分', threshold: 2, isEnabled: true, notifyStudent: true, notifyCounselor: true, description: '', autoCheckEnabled: false, checkDayOfWeek: 0, checkHour: 8, checkMinute: 0, lastCheckAt: null as string | null },
-  { type: 2, name: '低绩点', threshold: 2, isEnabled: true, notifyStudent: true, notifyCounselor: true, description: '', autoCheckEnabled: false, checkDayOfWeek: 0, checkHour: 8, checkMinute: 0, lastCheckAt: null as string | null },
-  { type: 3, name: '缺勤', threshold: 3, isEnabled: true, notifyStudent: true, notifyCounselor: true, description: '', autoCheckEnabled: false, checkDayOfWeek: 0, checkHour: 8, checkMinute: 0, lastCheckAt: null as string | null },
-  { type: 4, name: '延毕风险', threshold: 5, isEnabled: true, notifyStudent: true, notifyCounselor: true, description: '', autoCheckEnabled: false, checkDayOfWeek: 0, checkHour: 8, checkMinute: 0, lastCheckAt: null as string | null },
+  { type: 1 as number, name: t('businessDefaults.warnings.failedCredits'), threshold: 2, isEnabled: true, notifyStudent: true, notifyCounselor: true, description: '', autoCheckEnabled: false, checkDayOfWeek: 0, checkHour: 8, checkMinute: 0, lastCheckAt: null as string | null },
+  { type: 2, name: t('businessDefaults.warnings.lowGpa'), threshold: 2, isEnabled: true, notifyStudent: true, notifyCounselor: true, description: '', autoCheckEnabled: false, checkDayOfWeek: 0, checkHour: 8, checkMinute: 0, lastCheckAt: null as string | null },
+  { type: 3, name: t('businessDefaults.warnings.absences'), threshold: 3, isEnabled: true, notifyStudent: true, notifyCounselor: true, description: '', autoCheckEnabled: false, checkDayOfWeek: 0, checkHour: 8, checkMinute: 0, lastCheckAt: null as string | null },
+  { type: 4, name: t('businessDefaults.warnings.delayedGraduation'), threshold: 5, isEnabled: true, notifyStudent: true, notifyCounselor: true, description: '', autoCheckEnabled: false, checkDayOfWeek: 0, checkHour: 8, checkMinute: 0, lastCheckAt: null as string | null },
 ])
 
 async function load(resetRecordsPage = false) {
@@ -222,7 +222,7 @@ onMounted(async () => {
 <template>
   <div class="page-stack warn-page">
     <section class="page-intro">
-      <div><span class="section-kicker">ACADEMIC WARNING</span><h2>{{ isStudent ? t('warningsPage.studentTitle') : t('warningsPage.managerTitle') }}</h2><p>{{ isWarningManager ? t('warningsPage.managerDescription') : isCounselor ? t('warningsPage.counselorDescription') : t('warningsPage.studentDescription') }}</p></div>
+      <div><span class="section-kicker">{{ t('displayLabels.academicWarning') }}</span><h2>{{ isStudent ? t('warningsPage.studentTitle') : t('warningsPage.managerTitle') }}</h2><p>{{ isWarningManager ? t('warningsPage.managerDescription') : isCounselor ? t('warningsPage.counselorDescription') : t('warningsPage.studentDescription') }}</p></div>
       <div class="warn-intro-actions" style="display:flex;gap:8px;align-items:center">
         <el-select v-model="termId" clearable @change="load(true)" style="width:240px"><el-option v-for="t in terms" :key="t.id" :label="academicTermLabel(t)" :value="t.id" :class="academicTermOptionClass(t)" /></el-select>
         <el-button :icon="Refresh" @click="() => load()">{{ t('businessLabels.refresh') }}</el-button>

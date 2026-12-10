@@ -1,0 +1,58 @@
+export default {
+  nativeHome: {
+    courseUntitled: "未命名课程",
+    locationPending: "地点待定",
+    periodRange: "第 {start}—{end} 节",
+    examUntitled: "未命名考试",
+    seatNumber: "{seat} 号座",
+    examRoomPending: "考场待定",
+    timePending: "时间待定",
+    pendingCheckInCourse: "待签到课程",
+    checkedIn: "已签到",
+    checkInDeadline: "截止 {time}",
+    checkInOpen: "签到进行中",
+    notification: "教务通知",
+    unread: "未读",
+    student: "同学",
+  },
+  passkeys: {
+    unsupported: "当前浏览器或连接环境不支持 Passkey。",
+    missingCredential: "浏览器没有返回 Passkey 凭据。",
+  },
+  nativePlaces: {
+    loadFailed: "籍贯数据加载失败：{status}",
+  },
+  termDisplay: {
+    current: "{name} · 当前",
+    archived: "{name} · 已归档",
+    historical: "{name} · 历史",
+  },
+  greeting: {
+    daily: {
+      clearPlans: "愿今天的课程与计划都清晰顺利。",
+      organizedStart: "新的一天，从有序安排开始。",
+      visibleProgress: "把每一次学习，都变成看得见的进步。",
+    },
+    weekend: "周末也要记得放松一下，查看安排后从容出发。",
+    named: "{name}，{greeting}",
+    welcome: "{greeting}，欢迎使用{brand}",
+    dateLabel: "{date} · {weekday}",
+    festivals: {
+      springFestival: "春节快乐",
+      lanternFestival: "元宵节快乐",
+      dragonBoatFestival: "端午安康",
+      midAutumnFestival: "中秋快乐",
+      newYear: "新年快乐",
+      labourDay: "劳动节愉快",
+      teachersDay: "教师节快乐",
+      nationalDay: "国庆节快乐",
+    },
+    times: {
+      night: "夜深了",
+      morning: "早上好",
+      noon: "中午好",
+      afternoon: "下午好",
+      evening: "晚上好",
+    },
+  },
+}

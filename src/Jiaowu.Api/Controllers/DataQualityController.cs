@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.Text.Json;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -30,7 +31,7 @@ public sealed class DataQualityController(
         CancellationToken cancellationToken = default)
     {
         if (page < 1 || pageSize is < 1 or > 100)
-            return ValidationProblem("page 必须大于 0，pageSize 必须在 1 到 100 之间。");
+            return ValidationProblem(SharedResourceText.Get("DataQuality.Messages.InvalidPagination"));
         var source = ScopedBatches().AsNoTracking();
         if (!string.IsNullOrWhiteSpace(module))
             source = source.Where(x => x.Module == module.Trim());

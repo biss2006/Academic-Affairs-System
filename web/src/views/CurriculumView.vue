@@ -385,7 +385,7 @@ function openPlan(row?: any) {
   Object.assign(planForm, {
     majorId: row?.majorId,
     name: row?.name ?? "",
-    version: row?.version ?? `${new Date().getFullYear()}版`,
+    version: row?.version ?? t('businessDefaults.curriculum.version', { year: new Date().getFullYear() }),
     effectiveGrade: row?.effectiveGrade ?? new Date().getFullYear(),
     totalCredits: row?.totalCredits ?? 160,
     description: row?.description ?? "",
@@ -446,7 +446,7 @@ async function savePlan() {
 function openClone() {
   Object.assign(cloneForm, {
     name: selected.value.name,
-    version: `${new Date().getFullYear()}版`,
+    version: t('businessDefaults.curriculum.version', { year: new Date().getFullYear() }),
     effectiveGrade: Math.max(
       new Date().getFullYear(),
       selected.value.effectiveGrade + 1,
@@ -638,7 +638,7 @@ onMounted(async () => {
   <div class="page-stack">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">PROGRAMME OF STUDY</span>
+        <span class="section-kicker">{{ t('displayLabels.programmeOfStudy') }}</span>
         <h2>{{ t("dashboard.admin.actions.curriculum.label") }}</h2>
         <p>
           {{
@@ -1094,7 +1094,7 @@ onMounted(async () => {
               <header>
                 <div>
                   <span
-                    >SEMESTER
+                    >{{ t('displayLabels.semester') }}
                     {{ String(group.semester).padStart(2, "0") }}</span
                   >
                   <h4>

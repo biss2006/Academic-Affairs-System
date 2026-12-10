@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.Globalization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -131,7 +132,7 @@ public sealed class CoursesExcelController(
         }
 
         if (rows.Count == 0)
-            return ValidationProblem("Excel 中没有可导入的课程数据。");
+            return ValidationProblem(SharedResourceText.Get("CoursesExcel.Messages.NoCourseData"));
 
         return await db.ExecuteInRetriableTransactionAsync<
             ActionResult<ExcelImportResult>>(
@@ -168,8 +169,8 @@ public sealed class CoursesExcelController(
                     await transaction.RollbackAsync(cancellationToken);
                     return Conflict(new ProblemDetails
                     {
-                        Title = "导入失败",
-                        Detail = "存在重复课程编码或无效关联，未写入任何课程。",
+                        Title = SharedResourceText.Get("CoursesExcel.Messages.ImportFailed"),
+                        Detail = SharedResourceText.Get("CoursesExcel.Messages.InvalidCourseImport"),
                         Status = StatusCodes.Status409Conflict
                     });
                 }
@@ -225,34 +226,34 @@ public sealed class CoursesExcelController(
 
             if (!importedCodes.Add(code))
             {
-                errors.Add($"第 {row.RowNumber} 行：课程编码“{code}”在文件中重复。");
+                errors.Add(SharedResourceText.Get("Courses.Import.DuplicateCode", row.RowNumber, code));
                 continue;
             }
             if (!colleges.TryGetValue(collegeCode, out var college))
             {
-                errors.Add($"第 {row.RowNumber} 行：开课学院编码“{collegeCode}”不存在。");
+                errors.Add(SharedResourceText.Get("Courses.Import.CollegeCodeNotFound", row.RowNumber, collegeCode));
                 continue;
             }
             if (!categories.TryGetValue(categoryCode, out var category))
             {
-                errors.Add($"第 {row.RowNumber} 行：课程分类编码“{categoryCode}”不存在。");
+                errors.Add(SharedResourceText.Get("Courses.Import.CategoryCodeNotFound", row.RowNumber, categoryCode));
                 continue;
             }
             if (!category.IsEnabled)
             {
-                errors.Add($"第 {row.RowNumber} 行：课程分类“{category.Name}”已停用。");
+                errors.Add(SharedResourceText.Get("Courses.Import.CategoryDisabled", row.RowNumber, category.Name));
                 continue;
             }
             if (lectureHours.Value + practiceHours.Value > totalHours.Value)
             {
                 errors.Add(
-                    $"第 {row.RowNumber} 行：讲授学时与实践学时之和不能超过总学时。");
+                    SharedResourceText.Get("Courses.Import.HoursExceedTotal", row.RowNumber));
                 continue;
             }
             if (!CanManage(college.Id, nature.Value))
             {
                 errors.Add(
-                    $"第 {row.RowNumber} 行：无权维护学院“{college.Name}”的“{NatureName(nature.Value)}”课程。");
+                    SharedResourceText.Get("Courses.Import.CollegeCourseTypeOutsideScope", row.RowNumber, college.Name, NatureName(nature.Value)));
                 continue;
             }
 
@@ -260,7 +261,7 @@ public sealed class CoursesExcelController(
             if (entity is not null && !CanManage(entity.CollegeId, entity.Nature))
             {
                 errors.Add(
-                    $"第 {row.RowNumber} 行：课程编码“{code}”已属于无权维护的课程。");
+                    SharedResourceText.Get("Courses.Import.CodeOutsideScope", row.RowNumber, code));
                 continue;
             }
 
@@ -283,7 +284,7 @@ public sealed class CoursesExcelController(
 
             if (entity.IsArchived)
             {
-                errors.Add($"第 {row.RowNumber} 行：记录已归档，请先恢复后再导入更新。");
+                errors.Add(SharedResourceText.Get("ExcelImport.Row.RestoreArchivedBeforeUpdate", row.RowNumber));
                 continue;
             }
             entity.Name = name;
@@ -375,7 +376,7 @@ public sealed class CoursesExcelController(
         foreach (var error in errors.Take(50))
             ModelState.AddModelError("file", error);
         if (errors.Count > 50)
-            ModelState.AddModelError("file", $"另有 {errors.Count - 50} 条错误未显示。");
+            ModelState.AddModelError("file", SharedResourceText.Get("ExcelImport.MoreErrors", errors.Count - 50));
         return ValidationProblem(ModelState);
     }
 
@@ -388,7 +389,7 @@ public sealed class CoursesExcelController(
         var value = Optional(row, header, maximumLength, errors);
         if (value is not null) return value;
         if (string.IsNullOrWhiteSpace(row[header]))
-            errors.Add($"第 {row.RowNumber} 行：“{header}”不能为空。");
+            errors.Add(SharedResourceText.Get("ExcelImport.Row.Required", row.RowNumber, header));
         return null;
     }
 
@@ -403,7 +404,7 @@ public sealed class CoursesExcelController(
             : row[header].Trim();
         if (value is null || value.Length <= maximumLength) return value;
         errors.Add(
-            $"第 {row.RowNumber} 行：“{header}”不能超过 {maximumLength} 个字符。");
+            SharedResourceText.Get("ExcelImport.Row.MaximumLength", row.RowNumber, header, maximumLength));
         return null;
     }
 
@@ -423,7 +424,7 @@ public sealed class CoursesExcelController(
             value <= maximum)
             return value;
         errors.Add(
-            $"第 {row.RowNumber} 行：“{header}”必须是 {minimum} 至 {maximum} 的整数。");
+            SharedResourceText.Get("ExcelImport.Row.IntegerRange", row.RowNumber, header, minimum, maximum));
         return null;
     }
 
@@ -443,7 +444,7 @@ public sealed class CoursesExcelController(
             value <= maximum)
             return value;
         errors.Add(
-            $"第 {row.RowNumber} 行：“{header}”必须是 {minimum:0.##} 至 {maximum:0.##} 的数值。");
+            SharedResourceText.Get("ExcelImport.Row.NumberRange", row.RowNumber, header, minimum, maximum));
         return null;
     }
 
@@ -466,7 +467,7 @@ public sealed class CoursesExcelController(
             value.Equals(nameof(CourseNature.Practice), StringComparison.OrdinalIgnoreCase))
             return CourseNature.Practice;
         errors.Add(
-            $"第 {row.RowNumber} 行：“课程性质”请填写通识必修、专业必修、专业选修、通识选修或实践课程。");
+            SharedResourceText.Get("Courses.Import.InvalidCourseType", row.RowNumber));
         return null;
     }
 
@@ -481,7 +482,7 @@ public sealed class CoursesExcelController(
         if (value == "考查" ||
             value.Equals(nameof(AssessmentMethod.Assessment), StringComparison.OrdinalIgnoreCase))
             return AssessmentMethod.Assessment;
-        errors.Add($"第 {row.RowNumber} 行：“考核方式”请填写考试或考查。");
+        errors.Add(SharedResourceText.Get("Courses.Import.InvalidExamMethod", row.RowNumber));
         return null;
     }
 
@@ -494,7 +495,7 @@ public sealed class CoursesExcelController(
         if (value is "否" or "停用" or "0" ||
             value.Equals("false", StringComparison.OrdinalIgnoreCase))
             return false;
-        errors.Add($"第 {row.RowNumber} 行：“启用状态”请填写是或否。");
+        errors.Add(SharedResourceText.Get("Courses.Import.InvalidEnabledValue", row.RowNumber));
         return null;
     }
 
@@ -513,7 +514,7 @@ public sealed class CoursesExcelController(
         if (value is "ABCDE等级制" or "ABCDE 等级制" or "等级制" ||
             value.Equals(nameof(GradeEvaluationMethod.LetterGrade), StringComparison.OrdinalIgnoreCase))
             return GradeEvaluationMethod.LetterGrade;
-        errors.Add($"第 {row.RowNumber} 行：“成绩评价方式”请填写百分制、合格/不合格或ABCDE等级制。");
+        errors.Add(SharedResourceText.Get("Courses.Import.InvalidGradeMethod", row.RowNumber));
         return null;
     }
 

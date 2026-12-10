@@ -15,18 +15,23 @@ public sealed class SharedResourceLocalizationTests
     [Fact]
     public void CatalogsHaveMatchingSemanticKeysAndFormatArguments()
     {
-        var chinese = Resources.GetResourceSet(CultureInfo.InvariantCulture, true, false)!;
-        var english = Resources.GetResourceSet(CultureInfo.GetCultureInfo(AppCultures.English), true, false)!;
-        var chineseKeys = GetKeys(chinese);
-        var englishKeys = GetKeys(english);
+        var reference = Resources.GetResourceSet(CultureInfo.InvariantCulture, true, false)!;
+        var keys = GetKeys(reference);
+        var formats = new Dictionary<string, string[]>(StringComparer.Ordinal);
 
-        Assert.Equal(chineseKeys, englishKeys);
-        foreach (var key in chineseKeys)
+        foreach (var key in keys)
         {
             Assert.Matches(@"\A[A-Z][A-Za-z0-9]*(\.[A-Z][A-Za-z0-9]*)+\z", key);
-            var chineseText = GetMessage(chinese, key);
-            var englishText = GetMessage(english, key);
-            Assert.Equal(GetFormatArguments(chineseText), GetFormatArguments(englishText));
+            formats.Add(key, GetFormatArguments(GetMessage(reference, key)));
+        }
+
+        foreach (var culture in AppCultures.Supported.Where(culture => culture.Name != AppCultures.Default))
+        {
+            var translated = Resources.GetResourceSet(culture, true, false);
+            Assert.NotNull(translated);
+            Assert.Equal(keys, GetKeys(translated));
+            foreach (var key in keys)
+                Assert.Equal(formats[key], GetFormatArguments(GetMessage(translated, key)));
         }
     }
 

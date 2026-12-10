@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -195,21 +196,21 @@ public sealed class AcademicPlanningController(
             .GroupBy(x => x.CourseId)
             .FirstOrDefault(group => group.Count() > 1);
         if (duplicate is not null)
-            return ValidationProblem("同一门课程不能安排在多个学期。");
+            return ValidationProblem(SharedResourceText.Get("AcademicPlanning.Messages.DuplicateCourseTerm"));
         if (request.Terms.Any(x =>
                 x.Semester < context.NextSemester ||
                 x.Semester > context.NextSemester + 12))
-            return ValidationProblem("模拟学期超出了可规划范围。");
+            return ValidationProblem(SharedResourceText.Get("AcademicPlanning.Messages.TermOutOfRange"));
 
         var invalidCourse = selections.FirstOrDefault(x =>
             !context.CourseById.ContainsKey(x.CourseId));
         if (invalidCourse is not null)
-            return ValidationProblem("模拟计划包含不属于当前培养方案的课程。");
+            return ValidationProblem(SharedResourceText.Get("AcademicPlanning.Messages.CourseOutsidePlan"));
         var alreadyHandled = selections.FirstOrDefault(x =>
             context.PassedCourseIds.Contains(x.CourseId) ||
             context.InProgressCourseIds.Contains(x.CourseId));
         if (alreadyHandled is not null)
-            return ValidationProblem("已完成或当前在读课程无需重复安排。");
+            return ValidationProblem(SharedResourceText.Get("AcademicPlanning.Messages.AlreadyTakingOrCompleted"));
 
         var plannedSemesters = selections.ToDictionary(
             x => x.CourseId,
@@ -386,7 +387,7 @@ public sealed class AcademicPlanningController(
         if (student is null)
             return new LoadResult(
                 null,
-                ConflictProblem("当前账号尚未关联学生档案。"));
+                ConflictProblem(SharedResourceText.Get("AcademicPlanning.Messages.StudentNotLinked")));
 
         var plan = await db.CurriculumPlans.AsNoTracking()
             .AsSplitQuery()
@@ -574,7 +575,7 @@ public sealed class AcademicPlanningController(
     private ActionResult ConflictProblem(string detail) =>
         Conflict(new ProblemDetails
         {
-            Title = "无法进行学业规划",
+            Title = SharedResourceText.Get("AcademicPlanning.Messages.PlanningUnavailable"),
             Detail = detail,
             Status = StatusCodes.Status409Conflict
         });

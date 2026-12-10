@@ -8,6 +8,7 @@ import {
 } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createRequire } from 'node:module'
 
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const appsettingsPath = resolve(webRoot, '..', 'src', 'Jiaowu.Api', 'appsettings.json')
@@ -72,10 +73,12 @@ function configureAndroid() {
     return content.replace(/minSdkVersion\s*=\s*\d+/, 'minSdkVersion = 26')
   })
 
-  const stringsPath = resolve(androidRoot, 'app', 'src', 'main', 'res', 'values', 'strings.xml')
-  updateFile(stringsPath, content => content
-    .replaceAll('{{BRAND_NAME}}', escapeXml(branding.BrandName.trim()))
-    .replaceAll('{{SHORT_NAME}}', escapeXml(branding.ShortName.trim())))
+  const resRoot = resolve(androidRoot, 'app', 'src', 'main', 'res')
+  for (const directory of readdirSync(resRoot).filter(name => /^values(?:-|$)/.test(name))) {
+    updateFile(resolve(resRoot, directory, 'strings.xml'), content => content
+      .replaceAll('{{BRAND_NAME}}', escapeXml(branding.BrandName.trim()))
+      .replaceAll('{{SHORT_NAME}}', escapeXml(branding.ShortName.trim())))
+  }
 
   updateFile(manifestPath, content => {
     const declarations = [
@@ -96,19 +99,60 @@ function configureAndroid() {
 }
 
 function configureIos() {
-  const infoPlistPath = resolve(webRoot, 'ios', 'App', 'App', 'Info.plist')
+  const iosProjectRoot = resolve(webRoot, 'ios', 'App')
+  const appRoot = resolve(iosProjectRoot, 'App')
+  const infoPlistPath = resolve(appRoot, 'Info.plist')
   if (!existsSync(infoPlistPath)) return false
 
+  const resources = resolve(webRoot, 'native', 'ios')
+  copyTemplateTree(resources, appRoot)
+
+  const fileName = 'InfoPlist.strings'
+  const localeDirectories = readdirSync(resources).filter(name => name.endsWith('.lproj'))
+  const projectPath = resolve(iosProjectRoot, 'App.xcodeproj', 'project.pbxproj')
+  const { project } = createRequire(import.meta.resolve('@capacitor/cli'))('xcode')
+  const xcodeProject = project(projectPath).parseSync()
+  const previousProject = xcodeProject.writeSync()
+  let variantKey = xcodeProject.findPBXVariantGroupKey({ name: fileName })
+  if (!variantKey) {
+    const appGroup = xcodeProject.findPBXGroupKey({ path: 'App' })
+    if (!appGroup) throw new Error('Could not find the App group in the iOS project.')
+    variantKey = xcodeProject.pbxCreateVariantGroup(fileName)
+    xcodeProject.addToPbxGroup({ fileRef: variantKey, basename: fileName }, appGroup)
+    const buildFile = {
+      uuid: xcodeProject.generateUuid(),
+      fileRef: variantKey,
+      basename: fileName,
+      target: xcodeProject.getFirstTarget().uuid,
+      group: 'Resources',
+    }
+    xcodeProject.addToPbxBuildFileSection(buildFile)
+    xcodeProject.addToPbxResourcesBuildPhase(buildFile)
+  }
+  const variant = xcodeProject.getPBXVariantGroupByKey(variantKey)
+  for (const dir of localeDirectories) {
+    const locale = dir.slice(0, -'.lproj'.length)
+    const file = xcodeProject.addFile(`${dir}/${fileName}`, variantKey)
+    if (file) {
+      const references = xcodeProject.pbxFileReferenceSection()
+      references[file.fileRef].name = JSON.stringify(locale)
+      delete references[file.fileRef].explicitFileType
+      references[`${file.fileRef}_comment`] = locale
+      variant.children.find(child => child.value === file.fileRef).comment = locale
+    }
+    xcodeProject.addKnownRegion(locale)
+  }
+  const configuredProject = xcodeProject.writeSync()
+  if (configuredProject !== previousProject) writeFileSync(projectPath, configuredProject, 'utf8')
+
+  const english = readFileSync(resolve(resources, 'en.lproj', fileName), 'utf8')
+  const descriptions = [...english.matchAll(/^"([^"]+)"\s*=\s*("(?:[^"\\]|\\.)*");$/gm)]
+    .map(([, key, value]) => [key, JSON.parse(value)])
   updateFile(infoPlistPath, content => {
-    const descriptions = [
-      ['NSCameraUsageDescription', '用于扫描教师展示的课堂签到二维码。'],
-      ['NSLocationWhenInUseUsageDescription', '用于在课堂签到时校验当前位置。'],
-      ['NSLocationAlwaysAndWhenInUseUsageDescription', '用于在课堂签到时校验当前位置。'],
-    ]
     const missing = descriptions.filter(([key]) => !content.includes(`<key>${key}</key>`))
     if (!missing.length) return content
     const entries = missing
-      .map(([key, value]) => `\t<key>${key}</key>\n\t<string>${value}</string>`)
+      .map(([key, value]) => `\t<key>${key}</key>\n\t<string>${escapeXml(value)}</string>`)
       .join('\n')
     return content.replace('</dict>', `${entries}\n</dict>`)
   })

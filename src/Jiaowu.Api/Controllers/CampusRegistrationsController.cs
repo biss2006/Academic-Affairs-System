@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.Data;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
@@ -46,7 +47,7 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
         if (error is not null) return BadRequest(new { message = error });
         if (!CanManageCollege(request.CollegeId)) return Forbid();
         var code = request.Code.Trim().ToUpperInvariant();
-        if (await db.CampusRegistrationProjects.AnyAsync(x => x.Code == code, ct)) return Conflict(new { message = "项目编码已存在。" });
+        if (await db.CampusRegistrationProjects.AnyAsync(x => x.Code == code, ct)) return Conflict(new { message = SharedResourceText.Get("CampusRegistrations.Messages.CodeExists") });
         var project = new CampusRegistrationProject
         {
             Code = code, Name = request.Name.Trim(), Description = TrimOrNull(request.Description), CollegeId = request.CollegeId,
@@ -71,7 +72,7 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
         if (error is not null) return BadRequest(new { message = error });
         if (!CanManageCollege(request.CollegeId)) return Forbid();
         var code = request.Code.Trim().ToUpperInvariant();
-        if (await db.CampusRegistrationProjects.AnyAsync(x => x.Id != id && x.Code == code, ct)) return Conflict(new { message = "项目编码已存在。" });
+        if (await db.CampusRegistrationProjects.AnyAsync(x => x.Id != id && x.Code == code, ct)) return Conflict(new { message = SharedResourceText.Get("CampusRegistrations.Messages.CodeExists") });
         project.Code = code; project.Name = request.Name.Trim(); project.Description = TrimOrNull(request.Description); project.CollegeId = request.CollegeId;
         project.RegistrationStartsAt = request.RegistrationStartsAt; project.RegistrationEndsAt = request.RegistrationEndsAt; project.Capacity = request.Capacity;
         project.FeeAmount = request.FeeAmount; project.RequiresReview = request.RequiresReview; project.Status = request.Status;
@@ -86,12 +87,12 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
     public async Task<ActionResult> Apply(Guid id, ApplyRequest request, CancellationToken ct)
     {
         var student = await db.Students.SingleOrDefaultAsync(x => x.UserId == scope.Current.UserId, ct);
-        if (student is null) return BadRequest(new { message = "当前账号未关联学生档案。" });
+        if (student is null) return BadRequest(new { message = SharedResourceText.Get("Exams.StudentProfile.NotLinked") });
         var project = await db.CampusRegistrationProjects.Include(x => x.Applications).SingleOrDefaultAsync(x => x.Id == id, ct);
         if (project is null || !CanStudentAccessProject(project, student)) return NotFound();
         var now = DateTime.UtcNow;
-        if (project.Status != CampusRegistrationProjectStatus.Published || now < project.RegistrationStartsAt || now > project.RegistrationEndsAt) return Conflict(new { message = "当前不在报名时间内。" });
-        if (await db.CampusRegistrationApplications.AnyAsync(x => x.ProjectId == id && x.StudentId == student.Id, ct)) return Conflict(new { message = "请勿重复报名。" });
+        if (project.Status != CampusRegistrationProjectStatus.Published || now < project.RegistrationStartsAt || now > project.RegistrationEndsAt) return Conflict(new { message = SharedResourceText.Get("CampusRegistrations.Messages.RegistrationClosed") });
+        if (await db.CampusRegistrationApplications.AnyAsync(x => x.ProjectId == id && x.StudentId == student.Id, ct)) return Conflict(new { message = SharedResourceText.Get("CampusRegistrations.Messages.DuplicateRegistration") });
         var confirmed = project.Applications.Count(x => x.Status == CampusRegistrationApplicationStatus.Confirmed);
         var status = confirmed >= project.Capacity ? CampusRegistrationApplicationStatus.Waitlisted : project.RequiresReview ? CampusRegistrationApplicationStatus.PendingReview : CampusRegistrationApplicationStatus.PendingPayment;
         var application = new CampusRegistrationApplication { ProjectId = id, StudentId = student.Id, Status = status, ApplicantNote = TrimOrNull(request.Note) };
@@ -120,7 +121,7 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
     public async Task<ActionResult> AdjustWallet(Guid studentId, WalletAdjustmentRequest request, CancellationToken ct)
     {
         if (request.Amount == 0 || string.IsNullOrWhiteSpace(request.Reason))
-            return BadRequest(new { message = "请填写非零调整金额和调整原因。" });
+            return BadRequest(new { message = SharedResourceText.Get("CampusRegistrations.Messages.InvalidBalanceAdjustment") });
         var student = await db.Students.Include(x => x.AdministrativeClass).ThenInclude(x => x!.Major)
             .SingleOrDefaultAsync(x => x.Id == studentId, ct);
         if (student is null) return NotFound();
@@ -132,7 +133,7 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
             db.CampusWalletAccounts.Add(wallet);
         }
         var nextBalance = wallet.Balance + request.Amount;
-        if (nextBalance < 0) return Conflict(new { message = "调整后余额不能小于零。" });
+        if (nextBalance < 0) return Conflict(new { message = SharedResourceText.Get("CampusRegistrations.Messages.NegativeBalance") });
         wallet.Balance = nextBalance;
         db.CampusWalletTransactions.Add(new CampusWalletTransaction
         {
@@ -141,7 +142,7 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
             OperatedByUserId = scope.Current.UserId
         });
         try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateConcurrencyException) { return Conflict(new { message = "余额已发生变化，请刷新后重试。" }); }
+        catch (DbUpdateConcurrencyException) { return Conflict(new { message = SharedResourceText.Get("CampusRegistrations.Messages.BalanceChanged") }); }
         return Ok(new { balance = wallet.Balance });
     }
 
@@ -251,7 +252,7 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
         var rows = await students.OrderBy(x => x.StudentNumber).Select(x => new { x.StudentNumber, x.Name, CollegeName = x.AdministrativeClass!.Major!.College!.Name, MajorName = x.AdministrativeClass.Major.Name, ClassName = x.AdministrativeClass.Name, Balance = db.CampusWalletAccounts.Where(a => a.StudentId == x.Id).Select(a => (decimal?)a.Balance).FirstOrDefault() ?? 0m }).ToListAsync(ct);
         var exportRows = rows.Select(x => (IReadOnlyList<object?>)[x.StudentNumber, x.Name, x.CollegeName, x.MajorName, x.ClassName, x.Balance]).ToList();
         if (columns is not null || format is not null) return TabularExport.Create(this, "学生余额", WalletExportHeaders, exportRows, columns, format);
-        return File(ExcelWorkbookHelper.Create("学生余额", WalletExportHeaders, exportRows), ExcelWorkbookHelper.ContentType, DownloadFileName.Export("学生余额", ".xlsx"));
+        return File(ExcelWorkbookHelper.Create("学生余额", WalletExportHeaders, exportRows), ExcelWorkbookHelper.ContentType, DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.StudentBalances"), ".xlsx"));
     }
 
     [HttpPost("wallets/import-adjustments")]
@@ -263,15 +264,15 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
         try { rows = await ExcelWorkbookHelper.ReadAsync(file, ["学号", "调整金额", "调整原因"], ct); }
         catch (InvalidDataException ex) { return BadRequest(new { message = ex.Message }); }
         var errors = new List<string>(); var inputs = new List<(string Number, decimal Amount, string Reason)>();
-        foreach (var row in rows) { if (!decimal.TryParse(row["调整金额"], out var amount) || amount == 0 || string.IsNullOrWhiteSpace(row["学号"]) || string.IsNullOrWhiteSpace(row["调整原因"])) errors.Add($"第 {row.RowNumber} 行：请填写学号、非零调整金额和调整原因。"); else inputs.Add((row["学号"], amount, row["调整原因"].Trim())); }
+        foreach (var row in rows) { if (!decimal.TryParse(row["调整金额"], out var amount) || amount == 0 || string.IsNullOrWhiteSpace(row["学号"]) || string.IsNullOrWhiteSpace(row["调整原因"])) errors.Add(SharedResourceText.Get("CampusRegistrations.Import.AdjustmentFieldsRequired", row.RowNumber)); else inputs.Add((row["学号"], amount, row["调整原因"].Trim())); }
         var students = await db.Students.Include(x => x.AdministrativeClass).ThenInclude(x => x!.Major).Where(x => inputs.Select(i => i.Number).Contains(x.StudentNumber)).ToDictionaryAsync(x => x.StudentNumber, ct);
-        foreach (var input in inputs) if (!students.TryGetValue(input.Number, out var student) || !CanManageCollege(student.AdministrativeClass!.Major!.CollegeId)) errors.Add($"学号 {input.Number} 不存在或不在当前管理范围内。");
+        foreach (var input in inputs) if (!students.TryGetValue(input.Number, out var student) || !CanManageCollege(student.AdministrativeClass!.Major!.CollegeId)) errors.Add(SharedResourceText.Get("CampusRegistrations.Import.StudentOutsideScope", input.Number));
         if (errors.Count > 0) return BadRequest(new { message = string.Join("；", errors.Take(20)) });
         var accounts = await db.CampusWalletAccounts.Where(x => inputs.Select(i => students[i.Number].Id).Contains(x.StudentId)).ToDictionaryAsync(x => x.StudentId, ct);
-        foreach (var input in inputs) { var student = students[input.Number]; if (!accounts.TryGetValue(student.Id, out var account)) { account = new CampusWalletAccount { StudentId = student.Id }; db.CampusWalletAccounts.Add(account); accounts[student.Id] = account; } var balance = account.Balance + input.Amount; if (balance < 0) { errors.Add($"学号 {input.Number} 调整后余额不能小于零。"); continue; } account.Balance = balance; db.CampusWalletTransactions.Add(new CampusWalletTransaction { WalletAccount = account, Amount = input.Amount, BalanceAfter = balance, Type = CampusWalletTransactionType.AdministratorAdjustment, Reason = input.Reason, OperatedByUserId = scope.Current.UserId }); }
+        foreach (var input in inputs) { var student = students[input.Number]; if (!accounts.TryGetValue(student.Id, out var account)) { account = new CampusWalletAccount { StudentId = student.Id }; db.CampusWalletAccounts.Add(account); accounts[student.Id] = account; } var balance = account.Balance + input.Amount; if (balance < 0) { errors.Add(SharedResourceText.Get("CampusRegistrations.Import.NegativeBalance", input.Number)); continue; } account.Balance = balance; db.CampusWalletTransactions.Add(new CampusWalletTransaction { WalletAccount = account, Amount = input.Amount, BalanceAfter = balance, Type = CampusWalletTransactionType.AdministratorAdjustment, Reason = input.Reason, OperatedByUserId = scope.Current.UserId }); }
         if (errors.Count > 0) return BadRequest(new { message = string.Join("；", errors) });
         try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateConcurrencyException) { return Conflict(new { message = "余额已发生变化，请重新导入。" }); }
+        catch (DbUpdateConcurrencyException) { return Conflict(new { message = SharedResourceText.Get("CampusRegistrations.Messages.BalanceImportChanged") }); }
         return Ok(new { adjusted = inputs.Count });
     }
 
@@ -281,7 +282,7 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
     {
         var application = await db.CampusRegistrationApplications.Include(x => x.Project).Include(x => x.PaymentOrder).SingleOrDefaultAsync(x => x.Id == id && x.Student!.UserId == scope.Current.UserId, ct);
         if (application is null) return NotFound();
-        if (application.Status is CampusRegistrationApplicationStatus.Confirmed or CampusRegistrationApplicationStatus.Rejected or CampusRegistrationApplicationStatus.Cancelled) return Conflict(new { message = "当前报名不能撤销。" });
+        if (application.Status is CampusRegistrationApplicationStatus.Confirmed or CampusRegistrationApplicationStatus.Rejected or CampusRegistrationApplicationStatus.Cancelled) return Conflict(new { message = SharedResourceText.Get("CampusRegistrations.Messages.CannotCancel") });
         application.Status = CampusRegistrationApplicationStatus.Cancelled; application.CancelledAt = DateTime.UtcNow;
         if (application.PaymentOrder?.Status == CampusPaymentOrderStatus.Pending) application.PaymentOrder.Status = CampusPaymentOrderStatus.Cancelled;
         try
@@ -291,7 +292,7 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
         }
         catch (DbUpdateConcurrencyException)
         {
-            return Conflict(new { message = "该报名已被其他管理员处理，请刷新后查看最新状态。" });
+            return Conflict(new { message = SharedResourceText.Get("CampusRegistrations.Messages.RegistrationAlreadyHandled") });
         }
     }
 
@@ -347,7 +348,7 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
         var exportRows = rows.Select(x => (IReadOnlyList<object?>)[x.Code, x.ProjectName, x.StudentNumber, x.StudentName, x.Status, x.CreatedAt, x.Amount, x.PaymentStatus, x.ReviewComment]).ToList();
         if (columns is not null || format is not null) return TabularExport.Create(this, "校园报名与缴费", ApplicationExportHeaders, exportRows, columns, format);
         var content = ExcelWorkbookHelper.Create("校园报名与缴费", ApplicationExportHeaders, exportRows);
-        return File(content, ExcelWorkbookHelper.ContentType, DownloadFileName.Export("校园报名与缴费", ".xlsx"));
+        return File(content, ExcelWorkbookHelper.ContentType, DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.CampusRegistrationAndPayment"), ".xlsx"));
     }
 
     [HttpPost("applications/{id:guid}/review")]
@@ -356,7 +357,7 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
     {
         var application = await db.CampusRegistrationApplications.Include(x => x.Project).SingleOrDefaultAsync(x => x.Id == id, ct);
         if (application is null) return NotFound(); if (!CanManageProject(application.Project!)) return Forbid();
-        if (application.Status != CampusRegistrationApplicationStatus.PendingReview) return Conflict(new { message = "该报名当前无需审核。" });
+        if (application.Status != CampusRegistrationApplicationStatus.PendingReview) return Conflict(new { message = SharedResourceText.Get("CampusRegistrations.Messages.ReviewNotNeeded") });
         application.ReviewedByUserId = scope.Current.UserId; application.ReviewedAt = DateTime.UtcNow; application.ReviewComment = TrimOrNull(request.Comment);
         if (!request.Approved) application.Status = CampusRegistrationApplicationStatus.Rejected;
         else if (await ConfirmedCount(application.ProjectId, ct) >= application.Project!.Capacity) application.Status = CampusRegistrationApplicationStatus.Waitlisted;
@@ -369,7 +370,7 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
         }
         catch (DbUpdateConcurrencyException)
         {
-            return Conflict(new { message = "该报名已被其他管理员处理，请刷新后查看最新状态。" });
+            return Conflict(new { message = SharedResourceText.Get("CampusRegistrations.Messages.RegistrationAlreadyHandled") });
         }
     }
 
@@ -379,8 +380,8 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
     {
         var order = await db.CampusPaymentOrders.Include(x => x.Application).ThenInclude(x => x!.Project).SingleOrDefaultAsync(x => x.Id == id, ct);
         if (order is null) return NotFound(); if (!CanManageProject(order.Application!.Project!)) return Forbid();
-        if (order.Status != CampusPaymentOrderStatus.Pending || order.PaymentMethod != CampusPaymentMethod.Offline) return Conflict(new { message = "该订单不能线下确认。" });
-        if (await ConfirmedCount(order.Application.ProjectId, ct) >= order.Application.Project!.Capacity) { order.Application.Status = CampusRegistrationApplicationStatus.Waitlisted; await db.SaveChangesAsync(ct); return Conflict(new { message = "名额已满，报名已转为候补。" }); }
+        if (order.Status != CampusPaymentOrderStatus.Pending || order.PaymentMethod != CampusPaymentMethod.Offline) return Conflict(new { message = SharedResourceText.Get("CampusRegistrations.Messages.OfflineConfirmationUnavailable") });
+        if (await ConfirmedCount(order.Application.ProjectId, ct) >= order.Application.Project!.Capacity) { order.Application.Status = CampusRegistrationApplicationStatus.Waitlisted; await db.SaveChangesAsync(ct); return Conflict(new { message = SharedResourceText.Get("CampusRegistrations.Messages.Waitlisted") }); }
         order.Status = CampusPaymentOrderStatus.Paid; order.ConfirmedAt = DateTime.UtcNow; order.ConfirmedByUserId = scope.Current.UserId; order.ReferenceNumber = TrimOrNull(request.ReferenceNumber); order.Note = TrimOrNull(request.Note);
         order.Application.Status = CampusRegistrationApplicationStatus.Confirmed; order.Application.ConfirmedAt = DateTime.UtcNow;
         try
@@ -390,7 +391,7 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
         }
         catch (DbUpdateConcurrencyException)
         {
-            return Conflict(new { message = "该订单已被其他管理员处理，请刷新后查看最新状态。" });
+            return Conflict(new { message = SharedResourceText.Get("CampusRegistrations.Messages.OrderAlreadyHandled") });
         }
     }
 
@@ -402,12 +403,12 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
             .SingleOrDefaultAsync(x => x.Id == id && x.Application!.Student!.UserId == scope.Current.UserId, ct);
         if (order is null) return NotFound();
         if (order.Status != CampusPaymentOrderStatus.Pending || order.Application!.Status != CampusRegistrationApplicationStatus.PendingPayment)
-            return Conflict(new { message = "该订单当前不能使用余额支付。" });
+            return Conflict(new { message = SharedResourceText.Get("CampusRegistrations.Messages.BalancePaymentUnavailable") });
         if (await ConfirmedCount(order.Application.ProjectId, ct) >= order.Application.Project!.Capacity)
         {
             order.Application.Status = CampusRegistrationApplicationStatus.Waitlisted;
             await db.SaveChangesAsync(ct);
-            return Conflict(new { message = "名额已满，报名已转为候补。" });
+            return Conflict(new { message = SharedResourceText.Get("CampusRegistrations.Messages.Waitlisted") });
         }
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var debited = await db.CampusWalletAccounts
@@ -418,7 +419,7 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
         if (debited == 0)
         {
             await transaction.RollbackAsync(ct);
-            return Conflict(new { message = "余额不足，请联系管理员调整余额或选择线下缴费。" });
+            return Conflict(new { message = SharedResourceText.Get("CampusRegistrations.Messages.InsufficientBalance") });
         }
         var balanceAfter = await db.CampusWalletAccounts.AsNoTracking()
             .Where(x => x.StudentId == order.Application.StudentId)
@@ -434,8 +435,8 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
         order.ConfirmedAt = DateTime.UtcNow; order.ConfirmedByUserId = scope.Current.UserId;
         order.Application.Status = CampusRegistrationApplicationStatus.Confirmed; order.Application.ConfirmedAt = DateTime.UtcNow;
         try { await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct); return NoContent(); }
-        catch (DbUpdateConcurrencyException) { return Conflict(new { message = "订单或余额已变化，请刷新后重试。" }); }
-        catch (DbUpdateException) { return Conflict(new { message = "该订单已完成支付或余额已变化，请刷新后查看最新状态。" }); }
+        catch (DbUpdateConcurrencyException) { return Conflict(new { message = SharedResourceText.Get("CampusRegistrations.Messages.OrderOrBalanceChanged") }); }
+        catch (DbUpdateException) { return Conflict(new { message = SharedResourceText.Get("CampusRegistrations.Messages.OrderPaidOrBalanceChanged") }); }
     }
 
     private IQueryable<CampusRegistrationProject> ScopedProjects() => scope.Current.RestrictedCollegeId is { } collegeId ? db.CampusRegistrationProjects.Where(x => x.CollegeId == null || x.CollegeId == collegeId) : db.CampusRegistrationProjects;

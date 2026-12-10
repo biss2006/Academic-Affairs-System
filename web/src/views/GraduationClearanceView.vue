@@ -28,15 +28,15 @@ const resultHasMore = ref(false)
 const resultRequestId = ref(0)
 let filterTimer: ReturnType<typeof setTimeout> | undefined
 const batchForm = reactive({
-  name: '2030届毕业生离校手续',
+  name: t('businessDefaults.graduationClearance.batch'),
   graduationYear: 2030,
   notes: '',
   items: [
-    { code: 'LIBRARY', name: '图书资料归还', responsibleUnit: '图书馆', responsibleRole: 'AcademicAdmin', isRequired: true },
-    { code: 'FINANCE', name: '财务费用结清', responsibleUnit: '财务处', responsibleRole: 'AcademicAdmin', isRequired: true },
-    { code: 'DORM', name: '宿舍退宿确认', responsibleUnit: '学生工作办公室', responsibleRole: 'Counselor', isRequired: true },
-    { code: 'COLLEGE', name: '学院材料归档', responsibleUnit: '所在学院', responsibleRole: 'CollegeAdmin', isRequired: true },
-    { code: 'CERTIFICATE', name: '毕业证书领取', responsibleUnit: '教务处', responsibleRole: 'AcademicAdmin', isRequired: false },
+    { code: 'LIBRARY', name: t('businessDefaults.graduationClearance.libraryReturn'), responsibleUnit: t('businessDefaults.graduationClearance.library'), responsibleRole: 'AcademicAdmin', isRequired: true },
+    { code: 'FINANCE', name: t('businessDefaults.graduationClearance.financeSettlement'), responsibleUnit: t('businessDefaults.graduationClearance.financeOffice'), responsibleRole: 'AcademicAdmin', isRequired: true },
+    { code: 'DORM', name: t('businessDefaults.graduationClearance.housingCheckout'), responsibleUnit: t('businessDefaults.graduationClearance.studentAffairs'), responsibleRole: 'Counselor', isRequired: true },
+    { code: 'COLLEGE', name: t('businessDefaults.graduationClearance.collegeArchive'), responsibleUnit: t('businessDefaults.graduationClearance.college'), responsibleRole: 'CollegeAdmin', isRequired: true },
+    { code: 'CERTIFICATE', name: t('businessDefaults.graduationClearance.collectCertificate'), responsibleUnit: t('businessDefaults.graduationClearance.academicAffairs'), responsibleRole: 'AcademicAdmin', isRequired: false },
   ],
 })
 const statusLabel = (value: string) => t(`graduationClearance.statuses.${value}`)
@@ -204,7 +204,7 @@ onMounted(load)
   <div class="page-stack clearance-page">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">GRADUATION CLEARANCE</span>
+        <span class="section-kicker">{{ t('displayLabels.graduationClearance') }}</span>
         <h2>{{ t(isStudent ? 'graduationClearance.studentTitle' : 'graduationClearance.managerTitle') }}</h2>
         <p>{{ t(isStudent ? 'graduationClearance.studentDescription' : 'graduationClearance.managerDescription') }}</p>
       </div>
@@ -215,7 +215,7 @@ onMounted(load)
     <template v-if="isStudent">
       <section v-if="myClearance" class="clearance-pass" v-loading="loading">
         <header>
-          <div><span>LEAVING CAMPUS CHECKLIST</span><h3>{{ myClearance.name }}</h3><p>{{ t('graduationClearance.classOf', { year: myClearance.graduationYear }) }} · {{ t(myClearance.status === 'Closed' ? 'graduationClearance.complete' : 'graduationClearance.inProgress') }}</p></div>
+          <div><span>{{ t('displayLabels.leavingCampusChecklist') }}</span><h3>{{ myClearance.name }}</h3><p>{{ t('graduationClearance.classOf', { year: myClearance.graduationYear }) }} · {{ t(myClearance.status === 'Closed' ? 'graduationClearance.complete' : 'graduationClearance.inProgress') }}</p></div>
           <b>{{ completedCount(myClearance.items) }} / {{ myClearance.items.length }}</b>
         </header>
         <div class="clearance-student-list">
@@ -239,7 +239,7 @@ onMounted(load)
 
       <section v-if="selected" class="clearance-workbench" v-loading="loading">
         <header>
-          <div><span>CLEARANCE LEDGER</span><h3>{{ selected.name }}</h3><p>{{ t('graduationClearance.ledgerSummary', { items: selected.items.length, students: selected.studentCount }) }}</p></div>
+          <div><span>{{ t('displayLabels.clearanceLedger') }}</span><h3>{{ selected.name }}</h3><p>{{ t('graduationClearance.ledgerSummary', { items: selected.items.length, students: selected.studentCount }) }}</p></div>
           <div v-if="selected.status === 'Open' && isManager"><el-button :icon="Refresh" @click="generate">{{ t('graduationClearance.fillRoster') }}</el-button><el-button type="primary" :icon="Stamp" @click="closeBatch">{{ t('graduationClearance.closeBatch') }}</el-button></div>
           <el-tag v-else type="success" effect="plain">{{ t('graduationClearance.locked') }}</el-tag>
         </header>

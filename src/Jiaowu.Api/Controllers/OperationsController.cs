@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
@@ -37,7 +38,7 @@ public sealed class OperationsController(
         catch (ArgumentOutOfRangeException)
         {
             return ValidationProblem(
-                "性能报表范围仅支持 15m、1h、24h 或 7d。");
+                SharedResourceText.Get("Operations.Messages.UnsupportedPerformanceWindow"));
         }
     }
 
@@ -198,7 +199,7 @@ public sealed class OperationsController(
 
         var normalizedKind = NormalizeJobKind(kind);
         if (kind is not null && normalizedKind is null)
-            return ValidationProblem("后台任务类型无效。");
+            return ValidationProblem(SharedResourceText.Get("Operations.Messages.InvalidJobType"));
 
         var effectiveFrom = from ?? DateTime.UtcNow.AddDays(-30);
         var take = checked(page * pageSize);
@@ -581,7 +582,7 @@ public sealed class OperationsController(
                 StringComparison.Ordinal))
         {
             return ValidationProblem(
-                "恢复演练必须明确确认，且不会覆盖当前业务数据库。");
+                SharedResourceText.Get("Operations.Messages.RestoreDrillConfirmationRequired"));
         }
 
         try
@@ -594,8 +595,8 @@ public sealed class OperationsController(
         {
             return NotFound(new ProblemDetails
             {
-                Title = "备份不存在",
-                Detail = "指定备份不存在或其文件已被移除。",
+                Title = SharedResourceText.Get("Operations.Messages.BackupUnavailable"),
+                Detail = SharedResourceText.Get("Operations.Messages.BackupFileMissing"),
                 Status = StatusCodes.Status404NotFound
             });
         }
@@ -794,7 +795,7 @@ public sealed class OperationsController(
         if (page is < 1 or > 100000 || pageSize is < 1 or > 100)
         {
             return ValidationProblem(
-                "页码必须在 1 到 100000 之间，每页数量必须在 1 到 100 之间。");
+                SharedResourceText.Get("Operations.Messages.InvalidPagination"));
         }
         return null;
     }
@@ -802,7 +803,7 @@ public sealed class OperationsController(
     private ActionResult? ValidateRange(DateTime? from, DateTime? to)
     {
         if (from.HasValue && to.HasValue && from.Value > to.Value)
-            return ValidationProblem("开始时间不能晚于结束时间。");
+            return ValidationProblem(SharedResourceText.Get("Operations.Messages.InvalidDateRange"));
         return null;
     }
 

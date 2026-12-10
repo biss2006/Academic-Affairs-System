@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.Security.Claims;
 using System.Text.Json;
 using Jiaowu.Api.Domain.Academic;
@@ -69,7 +70,7 @@ public sealed class FeeCatalogController(AppDbContext db) : ControllerBase
     public async Task<ActionResult> Pay(Guid id, FeePayRequest request, CancellationToken ct)
     {
         if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Forbid();
-        if (request.RequestId == Guid.Empty || !ValidMoney(request.Amount)) return BadRequest(new { message = "金额须大于零且精确到分。" });
+        if (request.RequestId == Guid.Empty || !ValidMoney(request.Amount)) return BadRequest(new { message = SharedResourceText.Get("FeeCatalog.Messages.InvalidAmount") });
         var studentId = await db.Students.Where(x => x.UserId == userId).Select(x => (Guid?)x.Id).SingleOrDefaultAsync(ct);
         if (studentId is null) return NotFound();
         try
@@ -78,16 +79,16 @@ public sealed class FeeCatalogController(AppDbContext db) : ControllerBase
             {
                 db.ChangeTracker.Clear();
                 var previous = await db.FeeCatalogPayments.AsNoTracking().SingleOrDefaultAsync(x => x.StudentId == studentId && x.RequestId == request.RequestId, ct);
-                if (previous is not null) return previous.FeeCatalogItemId == id && previous.Amount == request.Amount ? Ok(new { previous.Id }) : Conflict(new { message = "缴费请求编号已使用。" });
+                if (previous is not null) return previous.FeeCatalogItemId == id && previous.Amount == request.Amount ? Ok(new { previous.Id }) : Conflict(new { message = SharedResourceText.Get("FeeCatalog.Messages.PaymentRequestAlreadyUsed") });
                 var item = await db.FeeCatalogItems.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.IsEnabled, ct);
                 if (item is null) return NotFound();
-                if (!item.AllowCustomAmount && !Amounts(item.PresetAmountsJson).Contains(request.Amount)) return BadRequest(new { message = "请选择项目预置金额。" });
-                if (!await WalletDebit.TryDebitAsync(db, studentId.Value, request.Amount, userId, $"项目缴费：{item.Name}", ct)) return Conflict(new { message = "校园余额不足。" });
+                if (!item.AllowCustomAmount && !Amounts(item.PresetAmountsJson).Contains(request.Amount)) return BadRequest(new { message = SharedResourceText.Get("FeeCatalog.Messages.SelectPresetAmount") });
+                if (!await WalletDebit.TryDebitAsync(db, studentId.Value, request.Amount, userId, $"项目缴费：{item.Name}", ct)) return Conflict(new { message = SharedResourceText.Get("FeeCatalog.Messages.InsufficientBalance") });
                 var payment = new FeeCatalogPayment { FeeCatalogItemId = id, StudentId = studentId.Value, RequestId = request.RequestId, ItemName = item.Name, Amount = request.Amount };
                 db.FeeCatalogPayments.Add(payment); await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct); return Ok(new { payment.Id });
             }, ct);
         }
-        catch (DbUpdateException) { return Conflict(new { message = "缴费请求已处理或数据发生变化，请刷新账单查看。" }); }
+        catch (DbUpdateException) { return Conflict(new { message = SharedResourceText.Get("FeeCatalog.Messages.PaymentChanged") }); }
     }
 
     [HttpGet("payments"), Authorize(Roles = Managers + "," + SystemRoles.Student)]

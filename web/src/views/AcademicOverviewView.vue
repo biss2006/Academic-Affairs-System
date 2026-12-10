@@ -103,7 +103,7 @@ function resizeTrend() {
   <div class="page-stack academic-overview-page" v-loading="loading">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">ACADEMIC PERFORMANCE</span>
+        <span class="section-kicker">{{ t('displayLabels.academicPerformance') }}</span>
         <h2>{{ t('academicOverview.title') }}</h2>
         <p>{{ t('academicOverview.description') }}</p>
       </div>
@@ -119,7 +119,7 @@ function resizeTrend() {
     <section class="overview-card surface-card">
       <header>
         <div>
-          <span>ALL PUBLISHED COURSES</span>
+          <span>{{ t('displayLabels.allPublishedCourses') }}</span>
           <h3>{{ t('academicOverview.courseCount', { count: overview?.courseCount ?? 0 }) }}</h3>
         </div>
         <small>{{ t('academicOverview.publishedOnly') }}</small>
@@ -146,7 +146,7 @@ function resizeTrend() {
     <section class="trend-card surface-card">
       <header>
         <div>
-          <span>TERM-BY-TERM TREND</span>
+          <span>{{ t('displayLabels.termByTermTrend') }}</span>
           <h3>{{ t('academicOverview.trendTitle') }}</h3>
         </div>
         <small>{{ t('academicOverview.trendHint') }}</small>

@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
@@ -41,17 +42,17 @@ public sealed class GradeAppealsController(
         if (item is null) return NotFound();
         var reviewerName = item.ReviewedByUserId is null ? null : await db.Users.AsNoTracking().Where(x => x.Id == item.ReviewedByUserId).Select(x => x.DisplayName).FirstOrDefaultAsync(cancellationToken);
         var fields = new List<(string, string)> {
-            ("申请编号", id.ToString()), ("姓名", item.Name), ("学号", item.StudentNumber), ("行政班", item.ClassName),
-            ("课程", item.Course), ("课程编号", item.CourseCode), ("教学班编号", item.TaskNumber), ("申请理由", item.Reason),
-            ("申请时间", item.SubmittedAt.ToString("yyyy-MM-dd HH:mm") + " UTC"),
-            ("当前状态", item.Status switch { GradeAppealStatus.Submitted => "待处理", GradeAppealStatus.Withdrawn => "已撤回", GradeAppealStatus.Rejected => "已驳回", GradeAppealStatus.ModificationPending => "成绩修改审核中", GradeAppealStatus.Resolved => "已完成", _ => "成绩修改已驳回" }),
-            ("教师答复", item.TeacherResponse ?? ""), ("处理人", reviewerName ?? ""), ("处理时间", item.ReviewedAt is { } reviewed ? reviewed.ToString("yyyy-MM-dd HH:mm") + " UTC" : "")
+            ("ApprovalForms.Fields.RequestId", id.ToString()), ("ApprovalForms.Fields.Name", item.Name), ("ApprovalForms.Fields.StudentNumber", item.StudentNumber), ("ApprovalForms.Fields.AdministrativeClass", item.ClassName),
+            ("ApprovalForms.Fields.Course", item.Course), ("ApprovalForms.Fields.CourseCode", item.CourseCode), ("ApprovalForms.Fields.ClassCode", item.TaskNumber), ("ApprovalForms.Fields.Reason", item.Reason),
+            ("ApprovalForms.Fields.SubmittedAt", item.SubmittedAt.ToString("yyyy-MM-dd HH:mm") + " UTC"),
+            ("ApprovalForms.Fields.CurrentStatus", item.Status switch { GradeAppealStatus.Submitted => SharedResourceText.Get("ApprovalForms.Values.PendingAction"), GradeAppealStatus.Withdrawn => SharedResourceText.Get("ApprovalForms.Values.Withdrawn"), GradeAppealStatus.Rejected => SharedResourceText.Get("ApprovalForms.Values.Rejected"), GradeAppealStatus.ModificationPending => SharedResourceText.Get("ApprovalForms.Values.GradeModificationPending"), GradeAppealStatus.Resolved => SharedResourceText.Get("ApprovalForms.Values.Resolved"), _ => SharedResourceText.Get("ApprovalForms.Values.GradeModificationRejected") }),
+            ("ApprovalForms.Fields.TeacherResponse", item.TeacherResponse ?? ""), ("ApprovalForms.Fields.HandledBy", reviewerName ?? ""), ("ApprovalForms.Fields.HandledAt", item.ReviewedAt is { } reviewed ? reviewed.ToString("yyyy-MM-dd HH:mm") + " UTC" : "")
         };
-        if (item.WithdrawnAt is { } withdrawn) fields.Add(("撤回时间", withdrawn.ToString("yyyy-MM-dd HH:mm") + " UTC"));
-        if (item.GradeModificationId is { } modificationId) fields.Add(("成绩修改编号", modificationId.ToString()));
-        return File(ApprovalFormWordGenerator.Generate(branding?.InstitutionName ?? "", "成绩异议申请表", fields, DateTimeOffset.UtcNow,
+        if (item.WithdrawnAt is { } withdrawn) fields.Add(("ApprovalForms.Fields.WithdrawnAt", withdrawn.ToString("yyyy-MM-dd HH:mm") + " UTC"));
+        if (item.GradeModificationId is { } modificationId) fields.Add(("ApprovalForms.Fields.GradeChangeId", modificationId.ToString()));
+        return File(ApprovalFormWordGenerator.Generate(branding?.InstitutionName ?? "", "ApprovalForms.Titles.GradeAppeal", fields, DateTimeOffset.UtcNow,
                 await ApprovalArchiveSettingsController.ReadAsync(db, "GradeAppeal", cancellationToken)),
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "成绩异议申请表.docx");
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", SharedResourceText.Get("ApprovalForms.Titles.GradeAppeal") + ".docx");
     }
 
     [HttpGet("mine")]
@@ -59,7 +60,7 @@ public sealed class GradeAppealsController(
     public async Task<ActionResult> GetMine(CancellationToken cancellationToken)
     {
         var studentId = await CurrentStudentIdAsync(cancellationToken);
-        if (!studentId.HasValue) return ConflictProblem("当前账号未关联有效学生档案。");
+        if (!studentId.HasValue) return ConflictProblem(SharedResourceText.Get("Grades.Errors.TheCurrentAccountIsNotLinkedToAValidStudentRecord"));
         return Ok(await Project(db.GradeAppeals.AsNoTracking()
             .Where(x => x.StudentId == studentId)
             .OrderByDescending(x => x.SubmittedAt))
@@ -77,7 +78,7 @@ public sealed class GradeAppealsController(
         Guid? id = null)
     {
         if (page < 1 || pageSize is < 1 or > 100)
-            return ValidationProblem("page 必须大于 0，pageSize 必须在 1 到 100 之间。");
+            return ValidationProblem(SharedResourceText.Get("GradeAppeals.Messages.InvalidPagination"));
         var query = ScopedReviewQuery().AsNoTracking();
         if (id.HasValue) query = query.Where(x => x.Id == id.Value);
         if (status.HasValue) query = query.Where(x => x.Status == status);
@@ -104,7 +105,7 @@ public sealed class GradeAppealsController(
         CancellationToken cancellationToken)
     {
         var studentId = await CurrentStudentIdAsync(cancellationToken);
-        if (!studentId.HasValue) return ConflictProblem("当前账号未关联有效学生档案。");
+        if (!studentId.HasValue) return ConflictProblem(SharedResourceText.Get("Grades.Errors.TheCurrentAccountIsNotLinkedToAValidStudentRecord"));
         var record = await db.GradeRecords
             .Include(x => x.GradeSheet).ThenInclude(x => x!.TeachingTask)
             .FirstOrDefaultAsync(x => x.Id == request.GradeRecordId && x.StudentId == studentId,
@@ -112,17 +113,17 @@ public sealed class GradeAppealsController(
         if (record is null) return NotFound();
         var sheet = record.GradeSheet!;
         var publishedAt = record.PublishedAt ?? sheet.PublishedAt;
-        if (!publishedAt.HasValue) return ConflictProblem("只能对已正式发布的成绩提出异议。");
+        if (!publishedAt.HasValue) return ConflictProblem(SharedResourceText.Get("GradeAppeals.Messages.PublishedGradeRequired"));
         if (sheet.TeachingTask!.Status == TeachingTaskStatus.Closed)
-            return ConflictProblem("教学班已经归档结课，不能直接发起异议，请联系教务部门处理历史成绩。");
+            return ConflictProblem(SharedResourceText.Get("GradeAppeals.Messages.ArchivedClassCannotAppeal"));
         var windowDays = await db.BusinessSettings.AsNoTracking().Where(x => x.Id == Jiaowu.Api.Infrastructure.Configuration.BusinessSettingsReader.SettingId)
             .Select(x => (int?)x.GradeAppealWindowDays).SingleOrDefaultAsync(cancellationToken) ?? options.Value.WindowDays;
         if (DateTime.UtcNow > publishedAt.Value.AddDays(windowDays))
-            return ConflictProblem($"成绩异议期限为发布后 {windowDays} 天，当前已超过期限。");
+            return ConflictProblem(SharedResourceText.Get("GradeAppeals.Messages.AppealWindowExpired", windowDays));
         if (await db.GradeAppeals.AnyAsync(x => x.GradeRecordId == record.Id &&
             (x.Status == GradeAppealStatus.Submitted ||
              x.Status == GradeAppealStatus.ModificationPending), cancellationToken))
-            return ConflictProblem("该成绩已有未完成的异议或修改流程。");
+            return ConflictProblem(SharedResourceText.Get("GradeAppeals.Messages.PendingAppealOrChange"));
 
         var appeal = new GradeAppeal
         {
@@ -139,7 +140,7 @@ public sealed class GradeAppealsController(
             .Distinct()
             .ToListAsync(cancellationToken);
         await NotificationService.SendToUserIdsAsync(db, teacherUserIds,
-            "学生提交成绩异议", "有学生对已发布成绩提出异议，请在成绩管理中处理。",
+            SharedResourceText.GetDefault("Notifications.Templates.GradeAppeals.Submitted"), SharedResourceText.GetDefault("Notifications.Templates.GradeAppeals.SubmittedDetail"),
             $"/grades?appealId={appeal.Id}", cancellationToken, NotificationCategory.Grade);
         return Created(string.Empty, new { appeal.Id });
     }
@@ -153,7 +154,7 @@ public sealed class GradeAppealsController(
             x => x.Id == id && x.StudentId == studentId, cancellationToken);
         if (appeal is null) return NotFound();
         if (appeal.Status != GradeAppealStatus.Submitted)
-            return ConflictProblem("只有尚未处理的异议可以撤回。");
+            return ConflictProblem(SharedResourceText.Get("GradeAppeals.Messages.OnlyPendingCanWithdraw"));
         appeal.Status = GradeAppealStatus.Withdrawn;
         appeal.WithdrawnAt = DateTime.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
@@ -174,9 +175,9 @@ public sealed class GradeAppealsController(
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (appeal is null) return NotFound();
         if (appeal.Status != GradeAppealStatus.Submitted)
-            return ConflictProblem("该成绩异议已经处理。");
+            return ConflictProblem(SharedResourceText.Get("GradeAppeals.Messages.AlreadyProcessed"));
         if (appeal.GradeRecord!.GradeSheet!.TeachingTask!.Status == TeachingTaskStatus.Closed)
-            return ConflictProblem("教学班已经归档结课，不能写入历史成绩。");
+            return ConflictProblem(SharedResourceText.Get("GradeAppeals.Messages.ArchivedGradeCannotEdit"));
 
         appeal.TeacherResponse = request.Response.Trim();
         appeal.ReviewedAt = DateTime.UtcNow;
@@ -191,12 +192,12 @@ public sealed class GradeAppealsController(
             if (sheet.EvaluationMethod == GradeEvaluationMethod.Percentage)
             {
                 if (request.RequestedScore is < 0 or > 100)
-                    return ValidationProblem("认可百分制成绩异议时，调整后成绩必须在 0 到 100 之间。");
+                    return ValidationProblem(SharedResourceText.Get("GradeAppeals.Messages.AdjustedScoreOutOfRange"));
             }
             else if (!request.RequestedResult.HasValue ||
                      !GradeCalculator.IsResultValid(sheet.EvaluationMethod, request.RequestedResult))
             {
-                return ValidationProblem("认可等级制或通过/不通过制异议时，必须填写有效的调整后评价。");
+                return ValidationProblem(SharedResourceText.Get("GradeAppeals.Messages.AdjustedRatingRequired"));
             }
 
             var modification = new GradeModification
@@ -219,7 +220,7 @@ public sealed class GradeAppealsController(
         if (appeal.Status == GradeAppealStatus.ModificationPending)
         {
             await NotificationService.SendToRoleAsync(db, SystemRoles.CollegeAdmin,
-                "成绩异议转修改待审核", $"{appeal.Student!.Name}的成绩异议已由教师认可，请审核成绩修改。",
+                SharedResourceText.GetDefault("Notifications.Templates.GradeAppeals.Forwarded"), SharedResourceText.GetDefault("Notifications.Templates.GradeAppeals.ForwardedDetail", appeal.Student!.Name),
                 linkUrl: $"/approvals?tab=pending&type=GradeModification&id={appeal.GradeModificationId}",
                 cancellationToken: cancellationToken,
                 category: NotificationCategory.Grade);
@@ -253,7 +254,7 @@ public sealed class GradeAppealsController(
         var userId = await db.Students.AsNoTracking().Where(x => x.Id == appeal.StudentId)
             .Select(x => x.UserId).FirstOrDefaultAsync(cancellationToken);
         if (!userId.HasValue) return;
-        var title = appeal.Status == GradeAppealStatus.Rejected ? "成绩异议处理完成" : "成绩异议已转入修改审批";
+        var title = appeal.Status == GradeAppealStatus.Rejected ? SharedResourceText.GetDefault("Notifications.Templates.GradeAppeals.Completed") : SharedResourceText.GetDefault("Notifications.Templates.GradeAppeals.GradeReviewStarted");
         await NotificationService.SendAsync(db, userId.Value, title, appeal.TeacherResponse ?? string.Empty,
             "/grades", cancellationToken, NotificationCategory.Grade);
     }
@@ -270,7 +271,7 @@ public sealed class GradeAppealsController(
 
     private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails
     {
-        Title = "无法完成成绩异议操作",
+        Title = SharedResourceText.Get("GradeAppeals.Messages.OperationFailed"),
         Detail = detail,
         Status = StatusCodes.Status409Conflict
     });

@@ -314,7 +314,7 @@ onMounted(async () => {
   <div class="page-stack">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">COURSE CATALOGUE</span>
+        <span class="section-kicker">{{ t('displayLabels.courseCatalogue') }}</span>
         <h2>{{ t('courses.title') }}</h2>
         <p>{{ t('courses.description') }}</p>
       </div>

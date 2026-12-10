@@ -41,12 +41,12 @@ watch(locale, load)
       <section class="cockpit-metrics"><article v-for="item in greeting.insights" :key="item.label" :class="item.tone"><span>{{ item.label }}</span><strong>{{ item.value }}</strong><small>{{ item.hint }}</small></article></section>
       <section class="cockpit-grid">
         <article class="cockpit-panel surface-card">
-          <header><div><span><el-icon><DocumentChecked /></el-icon> GRADE PROGRESS</span><h3>{{ t('dashboard.teacher.gradeProgress') }}</h3></div><button @click="router.push('/grades')">{{ t('dashboard.teacher.gradeManagement') }} <el-icon><ArrowRight /></el-icon></button></header>
+          <header><div><span><el-icon><DocumentChecked /></el-icon> {{ t('displayLabels.gradeProgress') }}</span><h3>{{ t('dashboard.teacher.gradeProgress') }}</h3></div><button @click="router.push('/grades')">{{ t('dashboard.teacher.gradeManagement') }} <el-icon><ArrowRight /></el-icon></button></header>
           <div v-if="pendingSheets.length" class="sheet-list"><button v-for="item in pendingSheets.slice(0, 5)" :key="item.id" @click="router.push('/grades')"><div><b>{{ item.courseName }}</b><small>{{ item.classNames.join(t('common.listSeparator')) || item.taskName }} · {{ statusLabel(item.sheet?.status) }}</small></div><strong>{{ progress(item.sheet) }}%</strong></button></div>
           <div v-else class="cockpit-empty"><el-icon><DocumentChecked /></el-icon><b>{{ t('dashboard.teacher.noPendingGrades') }}</b><span>{{ t('dashboard.teacher.noPendingGradesHint') }}</span></div>
         </article>
         <article class="cockpit-panel surface-card">
-          <header><div><span><el-icon><Reading /></el-icon> TEACHING CLASSES</span><h3>{{ t('dashboard.teacher.termClasses') }}</h3></div><button @click="router.push('/teaching-tasks')">{{ t('dashboard.teacher.teachingTasks') }} <el-icon><ArrowRight /></el-icon></button></header>
+          <header><div><span><el-icon><Reading /></el-icon> {{ t('displayLabels.teachingClasses') }}</span><h3>{{ t('dashboard.teacher.termClasses') }}</h3></div><button @click="router.push('/teaching-tasks')">{{ t('dashboard.teacher.teachingTasks') }} <el-icon><ArrowRight /></el-icon></button></header>
           <div v-if="sheets.length" class="class-list"><button v-for="item in sheets.slice(0, 5)" :key="item.id" @click="router.push('/grades')"><b>{{ item.courseName }}</b><span>{{ item.classNames.join(t('common.listSeparator')) || item.taskName }}</span><small>{{ item.sheet ? t('dashboard.teacher.classProgress', { students: item.sheet.studentCount, completed: item.sheet.completedCount }) : t('dashboard.teacher.noGradeSheet') }}</small></button></div>
           <div v-else class="cockpit-empty"><el-icon><Calendar /></el-icon><b>{{ t('dashboard.teacher.noClasses') }}</b><span>{{ t('dashboard.teacher.noClassesHint') }}</span></div>
         </article>

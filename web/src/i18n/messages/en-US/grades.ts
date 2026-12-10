@@ -1,11 +1,13 @@
 export default {
   gradesScript: {
-    preset0: "Lab",
-    preset1: "Internship",
-    preset2: "Course project",
-    preset3: "Homework",
-    preset4: "Class participation",
-    preset5: "Midterm",
+    presets: {
+      lab: "Lab",
+      internship: "Internship",
+      courseDesign: "Course project",
+      homework: "Homework",
+      participation: "Class participation",
+      midterm: "Midterm",
+    },
     enteringGrades: "Entering grades",
     awaitingReview: "Awaiting review",
     approved: "Approved",

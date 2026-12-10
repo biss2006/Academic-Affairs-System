@@ -1,3 +1,4 @@
+import { translate } from '../i18n'
 import { Capacitor } from '@capacitor/core'
 
 function decodeBase64Url(value: string): ArrayBuffer {
@@ -23,7 +24,7 @@ export function passkeysSupported() {
 }
 
 export async function createPasskey(options: any) {
-  if (!passkeysSupported()) throw new Error('当前浏览器或连接环境不支持 Passkey。')
+  if (!passkeysSupported()) throw new Error(translate('passkeys.unsupported'))
   const publicKey: PublicKeyCredentialCreationOptions = {
     ...options,
     challenge: decodeBase64Url(options.challenge),
@@ -34,7 +35,7 @@ export async function createPasskey(options: any) {
     })),
   }
   const credential = await navigator.credentials.create({ publicKey }) as PublicKeyCredential | null
-  if (!credential) throw new Error('浏览器没有返回 Passkey 凭据。')
+  if (!credential) throw new Error(translate('passkeys.missingCredential'))
   const response = credential.response as AuthenticatorAttestationResponse
   return {
     id: credential.id,
@@ -50,7 +51,7 @@ export async function createPasskey(options: any) {
 }
 
 export async function getPasskey(options: any) {
-  if (!passkeysSupported()) throw new Error('当前浏览器或连接环境不支持 Passkey。')
+  if (!passkeysSupported()) throw new Error(translate('passkeys.unsupported'))
   const publicKey: PublicKeyCredentialRequestOptions = {
     ...options,
     challenge: decodeBase64Url(options.challenge),
@@ -60,7 +61,7 @@ export async function getPasskey(options: any) {
     })),
   }
   const credential = await navigator.credentials.get({ publicKey }) as PublicKeyCredential | null
-  if (!credential) throw new Error('浏览器没有返回 Passkey 凭据。')
+  if (!credential) throw new Error(translate('passkeys.missingCredential'))
   const response = credential.response as AuthenticatorAssertionResponse
   return {
     id: credential.id,

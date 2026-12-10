@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Net.Mime;
 using Jiaowu.Api.Domain.Academic;
@@ -58,7 +59,7 @@ public sealed partial class GraduationThesesController(
         if (request.ManuscriptDeadline < request.ProposalDeadline) return Error("论文截止日期不能早于开题截止日期。");
         if (await db.GraduationThesisBatches.AnyAsync(x => x.CollegeId == request.CollegeId &&
             x.GraduationYear == request.GraduationYear && x.AcademicTermId == request.AcademicTermId, ct))
-            return Conflict(new { message = "该学院在此届次和学期已有论文批次。" });
+            return Conflict(new { message = SharedResourceText.Get("GraduationTheses.Messages.CollegeBatchExists") });
 
         var batch = new GraduationThesisBatch
         {
@@ -73,7 +74,7 @@ public sealed partial class GraduationThesesController(
         }
         catch (DbUpdateException ex) when (IsDuplicateKey(ex))
         {
-            return Conflict(new { message = "该学院在此届次和学期已有论文批次。" });
+            return Conflict(new { message = SharedResourceText.Get("GraduationTheses.Messages.CollegeBatchExists") });
         }
         return Ok(new { batch.Id });
     }
@@ -373,8 +374,8 @@ public sealed partial class GraduationThesesController(
         attachments.MarkSaveStarted();
         try
         {
-            await NotificationService.SendAsync(db, advisorUserId.Value, "毕业论文开题待审核",
-                $"{project.Student.Name}提交了《{submission.Title}》开题材料。",
+            await NotificationService.SendAsync(db, advisorUserId.Value, SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.ProposalPending"),
+                SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.ProposalPendingDetail", project.Student.Name, submission.Title),
                 $"/graduation-theses?tab=advisor&project={id}", ct, NotificationCategory.Approval);
         }
         catch (DbUpdateConcurrencyException)
@@ -419,8 +420,8 @@ public sealed partial class GraduationThesesController(
         {
             if (project.Student.UserId is { } userId)
                 await NotificationService.SendAsync(db, userId,
-                    request.Approved.Value ? "毕业论文开题已通过" : "毕业论文开题已退回",
-                    $"《{submission.Title}》的开题审核结果已更新。",
+                    request.Approved.Value ? SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.ProposalApproved") : SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.ProposalReturned"),
+                    SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.ProposalReviewUpdated", submission.Title),
                     $"/graduation-theses?tab=student&project={id}", ct, NotificationCategory.Approval);
             else
                 await db.SaveChangesAsync(ct);
@@ -547,7 +548,7 @@ public sealed partial class GraduationThesesController(
             Microsoft.Data.Sqlite.SqliteException { SqliteExtendedErrorCode: 787 or 1811 };
 
     private BadRequestObjectResult Error(string message) => BadRequest(new { message });
-    private ConflictObjectResult Stale() => Conflict(new { message = "记录已变更，请刷新后重试。" });
+    private ConflictObjectResult Stale() => Conflict(new { message = SharedResourceText.Get("GraduationTheses.Messages.RecordChanged") });
 }
 
 public sealed record ThesisBatchCreate([Required, MaxLength(120)] string Name, [Range(2000, 2200)] int GraduationYear,

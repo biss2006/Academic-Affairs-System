@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Analytics;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -37,15 +38,15 @@ public sealed class ClickHouseAnalyticsController(
         if (!options.Enabled)
             return Conflict(new ProblemDetails
             {
-                Title = "ClickHouse 分析未启用",
-                Detail = "请先配置 ClickHouseAnalytics 并启动分析库。",
+                Title = SharedResourceText.Get("ClickHouseAnalytics.Messages.DisabledTitle"),
+                Detail = SharedResourceText.Get("ClickHouseAnalytics.Messages.ConfigureFirst"),
                 Status = StatusCodes.Status409Conflict
             });
 
         var end = to ?? DateOnly.FromDateTime(DateTime.UtcNow);
         var start = from ?? end.AddDays(-29);
         if (start > end || end.DayNumber - start.DayNumber > 366)
-            return ValidationProblem("分析时间范围应为 1 到 366 天，且开始日期不能晚于结束日期。");
+            return ValidationProblem(SharedResourceText.Get("ClickHouseAnalytics.Messages.InvalidDateRange"));
 
         var scope = currentUserDataScope.Current;
         var collegeFilter = scope.RestrictedCollegeId is { } collegeId

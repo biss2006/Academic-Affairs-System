@@ -432,7 +432,7 @@ onUnmounted(() => {
   <div class="page-stack att-page">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">ATTENDANCE RECORD</span>
+        <span class="section-kicker">{{ t('displayLabels.attendanceRecord') }}</span>
         <h2>{{ t("attendanceBatch.myAttendance") }}</h2>
         <p>
           {{
@@ -464,7 +464,7 @@ onUnmounted(() => {
     >
       <header>
         <div>
-          <span>LIVE CHECK-IN</span>
+          <span>{{ t('displayLabels.liveCheckIn') }}</span>
           <strong>{{ t("attendanceBatch.awaitingCheckIn") }}</strong>
         </div>
         <small>{{

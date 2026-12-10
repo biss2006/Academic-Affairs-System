@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.Security.Claims;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -69,7 +70,7 @@ public sealed class PluginsController(
         {
             return Conflict(new ProblemDetails
             {
-                Title = "插件版本冲突",
+                Title = SharedResourceText.Get("Plugins.Messages.VersionConflict"),
                 Detail = exception.Message,
                 Status = StatusCodes.Status409Conflict
             });
@@ -113,7 +114,7 @@ public sealed class PluginsController(
         {
             return Conflict(new ProblemDetails
             {
-                Title = "插件版本不能删除",
+                Title = SharedResourceText.Get("Plugins.Messages.VersionCannotDelete"),
                 Detail = exception.Message,
                 Status = StatusCodes.Status409Conflict
             });

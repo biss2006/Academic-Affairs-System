@@ -100,7 +100,7 @@ public sealed class CourseGroupsController(AppDbContext db) : ControllerBase
     {
         if (!await db.CourseGroups.AnyAsync(x => x.Id == id, cancellationToken)) return NotFound();
         if (!await db.Courses.AnyAsync(x => x.Id == request.CourseId && x.IsEnabled, cancellationToken))
-            return ValidationProblem("所选课程不存在或已停用。");
+            return ValidationProblem(SharedResourceText.Get("CourseGroups.Messages.CourseUnavailable"));
         db.CourseGroupCourses.Add(new CourseGroupCourse
         {
             CourseGroupId = id,
@@ -150,7 +150,7 @@ public sealed class CourseGroupsController(AppDbContext db) : ControllerBase
         }
         catch (DbUpdateException)
         {
-            return ConflictProblem("课程组编码或组内课程重复。");
+            return ConflictProblem(SharedResourceText.Get("CourseGroups.Messages.DuplicateGroupCodeOrCourse"));
         }
     }
 
@@ -163,7 +163,7 @@ public sealed class CourseGroupsController(AppDbContext db) : ControllerBase
         }
         catch (DbUpdateException)
         {
-            return ConflictProblem("课程组编码或组内课程重复。");
+            return ConflictProblem(SharedResourceText.Get("CourseGroups.Messages.DuplicateGroupCodeOrCourse"));
         }
     }
 

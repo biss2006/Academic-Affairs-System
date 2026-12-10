@@ -474,13 +474,13 @@ function renderCharts() {
       {
         name: t("dormScript.occupied"),
         type: "bar",
-        stack: "床位",
+        stack: "beds",
         data: overview.value.buildings.map((x: any) => x.occupiedCount),
       },
       {
         name: t("dormScript.vacant"),
         type: "bar",
-        stack: "床位",
+        stack: "beds",
         data: overview.value.buildings.map(
           (x: any) => x.bedCount - x.occupiedCount,
         ),
@@ -797,11 +797,11 @@ async function commit() {
   saving.value = true;
   await safe(async () => {
     await http.post("/dormitory-services/allocations/commit", {
-      name: `宿舍分配 ${new Date().toLocaleDateString()}`,
+      name: t('businessDefaults.housing.allocationName', { date: new Date().toLocaleDateString(locale.value) }),
       mode: allocationMode.value,
       checkInDate: allocationCheckInDate.value,
       reason:
-        allocationMode.value === 2 ? "按同专业优先规则自动分配" : "人工编排",
+        allocationMode.value === 2 ? t('businessDefaults.housing.automaticAllocation') : t('businessDefaults.housing.manualAllocation'),
       assignments: assignments.value.map((x) => ({
         studentId: x.id ?? x.studentId,
         bedId: x.bedId,
@@ -1262,7 +1262,7 @@ onBeforeUnmount(() => {
   <div class="page" v-loading="loading">
     <header class="page-intro">
       <div>
-        <span class="section-kicker">CAMPUS LIVING</span>
+        <span class="section-kicker">{{ t('displayLabels.campusLiving') }}</span>
         <h1>{{ pageTitle }}</h1>
         <p>{{ pageDescription }}</p>
       </div>

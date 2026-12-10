@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -34,7 +35,7 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
         if (!await db.AcademicTerms.AnyAsync(
                 x => x.Id == academicTermId && x.IsEnabled,
                 cancellationToken))
-            return ValidationProblem("学期不存在或已停用。");
+            return ValidationProblem(SharedResourceText.Get("AcademicCalendar.Term.Unavailable"));
 
         var settings = await db.ScheduleOptimizationSettings
             .FirstOrDefaultAsync(x => x.AcademicTermId == academicTermId, cancellationToken);
@@ -116,16 +117,16 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
         if (!await db.AcademicTerms.AnyAsync(
                 x => x.Id == academicTermId && x.IsEnabled,
                 cancellationToken))
-            return ValidationProblem("学期不存在或已停用。");
+            return ValidationProblem(SharedResourceText.Get("AcademicCalendar.Term.Unavailable"));
         if (requests.Count == 0)
-            return ValidationProblem("上课时间表至少需要一个节次。");
+            return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.PeriodRequired"));
         if (requests.Select(x => x.PeriodNumber).Distinct().Count() != requests.Count)
-            return ValidationProblem("节次编号不能重复。");
+            return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.DuplicatePeriodNumber"));
         if (requests.Any(x => x.StartsAt >= x.EndsAt))
-            return ValidationProblem("每个节次的上课时间必须早于下课时间。");
+            return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.PeriodStartMustPrecedeEnd"));
         var ordered = requests.OrderBy(x => x.StartsAt).ToList();
         if (ordered.Zip(ordered.Skip(1)).Any(pair => pair.First.EndsAt > pair.Second.StartsAt))
-            return ValidationProblem("上课时间段不能相互重叠。");
+            return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.OverlappingPeriods"));
 
         var existing = await db.ScheduleTimeSlots
             .Where(x => x.AcademicTermId == academicTermId)
@@ -232,25 +233,25 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
         CancellationToken cancellationToken)
     {
         if (request.AllowedDayOfWeeks.Any(day => day is < 1 or > 7))
-            return ValidationProblem("允许上课日必须位于星期一至星期日。");
+            return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.InvalidAllowedDays"));
         if (request.EarliestPeriod.HasValue &&
             request.LatestPeriod.HasValue &&
             request.EarliestPeriod > request.LatestPeriod)
-            return ValidationProblem("最早节次不能晚于最晚节次。");
+            return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.InvalidPeriodRange"));
         if (request.PreferredDayOfWeeks?.Any(day => day is < 1 or > 7) == true)
-            return ValidationProblem("偏好上课日必须位于星期一至星期日。");
+            return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.InvalidPreferredDays"));
         if (request.PreferredEarliestPeriod.HasValue &&
             request.PreferredLatestPeriod.HasValue &&
             request.PreferredEarliestPeriod > request.PreferredLatestPeriod)
-            return ValidationProblem("偏好最早节次不能晚于偏好最晚节次。");
+            return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.InvalidPreferredPeriodRange"));
         if (!Enum.IsDefined(request.SchedulingMode))
-            return ValidationProblem("授课方式无效。");
+            return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.InvalidDeliveryMode"));
         var task = await db.TeachingTasks
             .FirstOrDefaultAsync(x => x.Id == teachingTaskId, cancellationToken);
         if (task is null) return NotFound();
         if (request.SchedulingMode == TeachingTaskSchedulingMode.Flexible &&
             await HasScheduleEntriesAsync([teachingTaskId], cancellationToken))
-            return ConflictProblem("该教学任务已有正常排课记录，请先删除排课记录后再改为非排时课程。");
+            return ConflictProblem(SharedResourceText.Get("ScheduleSettings.Messages.RemoveScheduledEntriesBeforeChangingMode"));
 
         task.SchedulingMode = request.SchedulingMode;
         if (request.SchedulingMode == TeachingTaskSchedulingMode.Flexible)
@@ -274,16 +275,16 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
                 .FirstOrDefaultAsync(
                     x => x.Id == request.RequiredBuildingId && x.IsEnabled,
                     cancellationToken);
-            if (building is null) return ValidationProblem("指定教学楼不存在或已停用。");
+            if (building is null) return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.BuildingUnavailable"));
             if (request.RequiredCampusId.HasValue &&
                 building.CampusId != request.RequiredCampusId)
-                return ValidationProblem("指定教学楼不属于所选校区。");
+                return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.BuildingOutsideCampus"));
         }
         if (request.RequiredCampusId.HasValue &&
             !await db.Campuses.AnyAsync(
                 x => x.Id == request.RequiredCampusId && x.IsEnabled,
                 cancellationToken))
-            return ValidationProblem("指定校区不存在或已停用。");
+            return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.CampusUnavailable"));
 
         Building? experimentBuilding = null;
         if (request.ExperimentRequiredBuildingId.HasValue)
@@ -291,15 +292,15 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
             experimentBuilding = await db.Buildings.AsNoTracking()
                 .FirstOrDefaultAsync(x => x.Id == request.ExperimentRequiredBuildingId && x.IsEnabled,
                     cancellationToken);
-            if (experimentBuilding is null) return ValidationProblem("指定实验教学楼不存在或已停用。");
+            if (experimentBuilding is null) return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.LabBuildingUnavailable"));
             if (request.ExperimentRequiredCampusId.HasValue &&
                 experimentBuilding.CampusId != request.ExperimentRequiredCampusId)
-                return ValidationProblem("指定实验教学楼不属于所选校区。");
+                return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.LabBuildingOutsideCampus"));
         }
         if (request.ExperimentRequiredCampusId.HasValue &&
             !await db.Campuses.AnyAsync(x => x.Id == request.ExperimentRequiredCampusId && x.IsEnabled,
                 cancellationToken))
-            return ValidationProblem("指定实验校区不存在或已停用。");
+            return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.LabCampusUnavailable"));
 
         var allowedRooms = await db.Classrooms.AsNoTracking()
             .Where(x => x.IsEnabled)
@@ -307,12 +308,12 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
             .Include(x => x.Building)
             .ToListAsync(cancellationToken);
         if (allowedRooms.Count != request.AllowedClassroomIds.Distinct().Count())
-            return ValidationProblem("部分指定教室不存在或已停用。");
+            return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.RoomUnavailable"));
         if (building is not null && allowedRooms.Any(x => x.BuildingId != building.Id))
-            return ValidationProblem("指定教室必须位于所选教学楼。");
+            return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.RoomOutsideBuilding"));
         if (request.RequiredCampusId.HasValue &&
             allowedRooms.Any(x => x.Building!.CampusId != request.RequiredCampusId))
-            return ValidationProblem("指定教室必须位于所选校区。");
+            return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.RoomOutsideCampus"));
 
         var allowedExperimentRoomIds = request.AllowedExperimentClassroomIds?.Distinct().ToArray() ?? [];
         var allowedExperimentRooms = await db.Classrooms.AsNoTracking()
@@ -321,12 +322,12 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
             .Include(x => x.Building)
             .ToListAsync(cancellationToken);
         if (allowedExperimentRooms.Count != allowedExperimentRoomIds.Length)
-            return ValidationProblem("部分指定实验场地不存在或已停用。");
+            return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.LabUnavailable"));
         if (experimentBuilding is not null && allowedExperimentRooms.Any(x => x.BuildingId != experimentBuilding.Id))
-            return ValidationProblem("指定实验场地必须位于所选实验教学楼。");
+            return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.LabOutsideBuilding"));
         if (request.ExperimentRequiredCampusId.HasValue &&
             allowedExperimentRooms.Any(x => x.Building!.CampusId != request.ExperimentRequiredCampusId))
-            return ValidationProblem("指定实验场地必须位于所选实验校区。");
+            return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.LabOutsideCampus"));
 
         var constraint = await db.TeachingTaskScheduleConstraints
             .Include(x => x.AllowedClassrooms)
@@ -382,16 +383,16 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
     {
         var taskIds = request.TeachingTaskIds.Distinct().ToArray();
         if (taskIds.Length == 0)
-            return ValidationProblem("请至少选择一个教学任务。");
+            return ValidationProblem(SharedResourceText.Get("Experiments.Task.Required"));
         if (request.AllowedDayOfWeeks?.Any(day => day is < 1 or > 7) == true)
-            return ValidationProblem("允许上课日必须位于星期一至星期日。");
+            return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.InvalidAllowedDays"));
         if (request.EarliestPeriod.HasValue &&
             request.LatestPeriod.HasValue &&
             request.EarliestPeriod > request.LatestPeriod)
-            return ValidationProblem("最早节次不能晚于最晚节次。");
+            return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.InvalidPeriodRange"));
         if (request.SchedulingMode.HasValue &&
             !Enum.IsDefined(request.SchedulingMode.Value))
-            return ValidationProblem("授课方式无效。");
+            return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.InvalidDeliveryMode"));
         if (!request.SchedulingMode.HasValue &&
              !request.RequiresClassroom.HasValue &&
              request.AllowedDayOfWeeks is null &&
@@ -401,11 +402,11 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
              !request.UpdatePeriodRange &&
             !request.EarliestPeriod.HasValue &&
             !request.LatestPeriod.HasValue)
-            return ValidationProblem("请至少选择一项需要批量修改的设置。");
+            return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.BatchFieldRequired"));
         if (request.UpdateClassroomScope && request.RequiresClassroom == false)
-            return ValidationProblem("批量指定教室范围时，场地要求不能设置为不占用教室。");
+            return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.RoomRequirementsConflict"));
         if (request.UpdateExperimentClassroomScope && request.RequiresClassroom == false)
-            return ValidationProblem("批量指定实验场地时，场地要求不能设置为不占用教室。");
+            return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.LabRequirementsConflict"));
 
         var tasks = await db.TeachingTasks
             .Where(x =>
@@ -415,18 +416,18 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
             .Include(x => x.Course)
             .ToListAsync(cancellationToken);
         if (tasks.Count != taskIds.Length)
-            return ValidationProblem("部分教学任务不存在、未发布或不属于当前学期。");
+            return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.TasksUnavailable"));
         if (request.SchedulingMode == TeachingTaskSchedulingMode.Flexible &&
             await HasScheduleEntriesAsync(taskIds, cancellationToken))
-            return ConflictProblem("所选教学任务中存在已有正常排课记录的课程，请先删除这些排课记录。");
+            return ConflictProblem(SharedResourceText.Get("ScheduleSettings.Messages.BatchContainsScheduledTasks"));
         if (request.UpdateClassroomScope && tasks.Any(task =>
                 (request.SchedulingMode ?? task.SchedulingMode) ==
                 TeachingTaskSchedulingMode.Flexible))
-            return ConflictProblem("非排时课程不能指定教室，请先将当前筛选结果限定为正常排课课程。");
+            return ConflictProblem(SharedResourceText.Get("ScheduleSettings.Messages.UnscheduledCannotAssignRoom"));
         if (request.UpdateExperimentClassroomScope && tasks.Any(task =>
                 (request.SchedulingMode ?? task.SchedulingMode) ==
                 TeachingTaskSchedulingMode.Flexible))
-            return ConflictProblem("非排时课程不能指定实验场地，请先将当前筛选结果限定为正常排课课程。");
+            return ConflictProblem(SharedResourceText.Get("ScheduleSettings.Messages.UnscheduledCannotAssignLab"));
 
         Building? building = null;
         List<Classroom> allowedRooms = [];
@@ -442,16 +443,16 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
                         x => x.Id == request.RequiredBuildingId && x.IsEnabled,
                         cancellationToken);
                 if (building is null)
-                    return ValidationProblem("指定教学楼不存在或已停用。");
+                    return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.BuildingUnavailable"));
                 if (request.RequiredCampusId.HasValue &&
                     building.CampusId != request.RequiredCampusId)
-                    return ValidationProblem("指定教学楼不属于所选校区。");
+                    return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.BuildingOutsideCampus"));
             }
             if (request.RequiredCampusId.HasValue &&
                 !await db.Campuses.AnyAsync(
                     x => x.Id == request.RequiredCampusId && x.IsEnabled,
                     cancellationToken))
-                return ValidationProblem("指定校区不存在或已停用。");
+                return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.CampusUnavailable"));
 
             var roomIds = request.AllowedClassroomIds?.Distinct().ToArray() ?? [];
             allowedRooms = await db.Classrooms.AsNoTracking()
@@ -460,14 +461,14 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
                 .Include(x => x.Building)
                 .ToListAsync(cancellationToken);
             if (allowedRooms.Count != roomIds.Length)
-                return ValidationProblem("部分指定教室不存在或已停用。");
+                return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.RoomUnavailable"));
             if (building is not null &&
                 allowedRooms.Any(x => x.BuildingId != building.Id))
-                return ValidationProblem("指定教室必须位于所选教学楼。");
+                return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.RoomOutsideBuilding"));
             if (request.RequiredCampusId.HasValue &&
                 allowedRooms.Any(x =>
                     x.Building!.CampusId != request.RequiredCampusId))
-                return ValidationProblem("指定教室必须位于所选校区。");
+                return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.RoomOutsideCampus"));
         }
         if (request.UpdateExperimentClassroomScope)
         {
@@ -477,28 +478,28 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
                     .FirstOrDefaultAsync(x => x.Id == request.ExperimentRequiredBuildingId && x.IsEnabled,
                         cancellationToken);
                 if (experimentBuilding is null)
-                    return ValidationProblem("指定实验教学楼不存在或已停用。");
+                    return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.LabBuildingUnavailable"));
                 if (request.ExperimentRequiredCampusId.HasValue &&
                     experimentBuilding.CampusId != request.ExperimentRequiredCampusId)
-                    return ValidationProblem("指定实验教学楼不属于所选实验校区。");
+                    return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.LabBuildingOutsideLabCampus"));
             }
             if (request.ExperimentRequiredCampusId.HasValue &&
                 !await db.Campuses.AnyAsync(x => x.Id == request.ExperimentRequiredCampusId && x.IsEnabled,
                     cancellationToken))
-                return ValidationProblem("指定实验校区不存在或已停用。");
+                return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.LabCampusUnavailable"));
             allowedExperimentRooms = await db.Classrooms.AsNoTracking()
                 .Where(x => x.IsEnabled)
                 .WhereIn(experimentRoomIds, x => x.Id)
                 .Include(x => x.Building)
                 .ToListAsync(cancellationToken);
             if (allowedExperimentRooms.Count != experimentRoomIds.Length)
-                return ValidationProblem("部分指定实验场地不存在或已停用。");
+                return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.LabUnavailable"));
             if (experimentBuilding is not null &&
                 allowedExperimentRooms.Any(x => x.BuildingId != experimentBuilding.Id))
-                return ValidationProblem("指定实验场地必须位于所选实验教学楼。");
+                return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.LabOutsideBuilding"));
             if (request.ExperimentRequiredCampusId.HasValue &&
                 allowedExperimentRooms.Any(x => x.Building!.CampusId != request.ExperimentRequiredCampusId))
-                return ValidationProblem("指定实验场地必须位于所选实验校区。");
+                return ValidationProblem(SharedResourceText.Get("ScheduleSettings.Messages.LabOutsideCampus"));
         }
 
         var constraints = await db.TeachingTaskScheduleConstraints
@@ -616,7 +617,7 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
     private ActionResult ConflictProblem(string detail) =>
         Conflict(new ProblemDetails
         {
-            Title = "操作冲突",
+            Title = SharedResourceText.Get("ScheduleSettings.Messages.OperationConflict"),
             Detail = detail,
             Status = StatusCodes.Status409Conflict
         });

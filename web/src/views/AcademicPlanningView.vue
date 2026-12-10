@@ -221,7 +221,7 @@ onBeforeUnmount(() => {
   <div class="page-stack academic-planning-page" v-loading="loading">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">DEGREE FLIGHT PLAN</span>
+        <span class="section-kicker">{{ t('displayLabels.degreeFlightPlan') }}</span>
         <h2>{{ t('studentCurriculum.planning') }}</h2>
         <p>{{ t('academicPlanning.intro') }}</p>
       </div>
@@ -280,7 +280,7 @@ onBeforeUnmount(() => {
 
       <section class="next-term-brief">
         <header>
-          <span>NEXT TERM ADVICE</span>
+          <span>{{ t('displayLabels.nextTermAdvice') }}</span>
           <h3>{{ t('academicPlanning.nextAdvice') }}</h3>
           <p>{{ termLabel(payload.terms[0]?.label) }}</p>
         </header>
@@ -335,7 +335,7 @@ onBeforeUnmount(() => {
         <aside class="course-pool">
           <header>
             <div>
-              <span>COURSE MANIFEST</span>
+              <span>{{ t('displayLabels.courseManifest') }}</span>
               <h3>{{ t('academicPlanning.coursePool') }}</h3>
             </div>
             <b>{{ remainingCourses.length }}</b>
@@ -434,7 +434,7 @@ onBeforeUnmount(() => {
         <main class="semester-runway" v-loading="simulationLoading">
           <header>
             <div>
-              <span>SEMESTER RUNWAY</span>
+              <span>{{ t('displayLabels.semesterRunway') }}</span>
               <h3>{{ t('academicPlanning.futureTerms') }}</h3>
               <p>{{ t('academicPlanning.futureHint') }}</p>
             </div>
@@ -486,7 +486,7 @@ onBeforeUnmount(() => {
               </div>
             </article>
             <div class="graduation-gate" :class="{ ready: projected.graduationConclusion === 'Eligible' }">
-              <span>GRADUATION GATE</span>
+              <span>{{ t('displayLabels.graduationGate') }}</span>
               <b>{{ t(projected.graduationConclusion === 'Eligible' ? 'academicPlanning.simulationEligible' : 'academicPlanning.simulationIncomplete') }}</b>
               <p>{{ termLabel(projected.estimatedGraduationTerm) }}</p>
             </div>

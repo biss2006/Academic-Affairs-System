@@ -200,7 +200,7 @@ public sealed class GraduationAuditsController(
         CancellationToken token)
     {
         if (request.EnrollmentYear > request.GraduationYear)
-            return ValidationProblem("入学年级不能晚于毕业年份。");
+            return ValidationProblem(SharedResourceText.Get("GraduationAudits.EnrollmentYear.AfterGraduation"));
         var batch = new GraduationAuditBatch
         {
             Name = request.Name.Trim(),
@@ -219,9 +219,9 @@ public sealed class GraduationAuditsController(
     {
         var batch = await db.GraduationAuditBatches.FirstOrDefaultAsync(x => x.Id == id, token);
         if (batch is null) return NotFound();
-        if (batch.Status != GraduationAuditBatchStatus.Draft) return ConflictProblem("已发布批次不能重新计算。");
+        if (batch.Status != GraduationAuditBatchStatus.Draft) return ConflictProblem(SharedResourceText.Get("GraduationAudits.Batch.PublishedCannotRecalculate"));
         if (batch.CalculationStatus is AuditCalculationStatus.Queued or AuditCalculationStatus.Running)
-            return ConflictProblem("该批次正在后台计算，请稍候。");
+            return ConflictProblem(SharedResourceText.Get("GraduationAudits.Batch.CalculationInProgress"));
         batch.CalculationStatus = AuditCalculationStatus.Queued;
         batch.CalculationError = null;
         var outbox = await db.BackgroundJobOutboxMessages.FirstOrDefaultAsync(x =>
@@ -247,7 +247,7 @@ public sealed class GraduationAuditsController(
             .FirstOrDefaultAsync(x => x.Id == id, token);
         if (batch is null) return NotFound();
         if (batch.Status != GraduationAuditBatchStatus.Draft)
-            return ConflictProblem("已发布批次不能重新计算。");
+            return ConflictProblem(SharedResourceText.Get("GraduationAudits.Batch.PublishedCannotRecalculate"));
 
         var students = await db.Students.AsNoTracking()
             .Include(x => x.AdministrativeClass)
@@ -374,7 +374,7 @@ public sealed class GraduationAuditsController(
             .FirstOrDefaultAsync(x => x.Id == id, token);
         if (result is null) return NotFound();
         if (result.GraduationAuditBatch!.Status != GraduationAuditBatchStatus.Draft)
-            return ConflictProblem("已发布的审核结果不能修改。");
+            return ConflictProblem(SharedResourceText.Get("GraduationAudits.Result.PublishedCannotEdit"));
         var collegeId = RestrictedCollegeId();
         if (collegeId.HasValue &&
             result.Student!.AdministrativeClass!.Major!.CollegeId != collegeId)
@@ -398,9 +398,9 @@ public sealed class GraduationAuditsController(
             .FirstOrDefaultAsync(x => x.Id == id, token);
         if (batch is null) return NotFound();
         if (batch.Status != GraduationAuditBatchStatus.Draft)
-            return ConflictProblem("该批次已经发布。");
+            return ConflictProblem(SharedResourceText.Get("GraduationAudits.Batch.AlreadyPublished"));
         if (batch.Results.Count == 0)
-            return ConflictProblem("请先计算毕业资格，再发布结果。");
+            return ConflictProblem(SharedResourceText.Get("GraduationAudits.Batch.CalculateBeforePublish"));
 
         batch.Status = GraduationAuditBatchStatus.Published;
         batch.PublishedAt = DateTime.UtcNow;
@@ -419,7 +419,7 @@ public sealed class GraduationAuditsController(
         var batch = await db.GraduationAuditBatches.FirstOrDefaultAsync(x => x.Id == id, token);
         if (batch is null) return NotFound();
         if (batch.Status != GraduationAuditBatchStatus.Draft)
-            return ConflictProblem("已发布批次不能删除。");
+            return ConflictProblem(SharedResourceText.Get("GraduationAudits.Batch.PublishedCannotDelete"));
         db.GraduationAuditBatches.Remove(batch);
         await db.SaveChangesAsync(token);
         return NoContent();
@@ -486,7 +486,7 @@ public sealed class GraduationAuditsController(
         var bytes = ExcelWorkbookHelper.Create("毕业资格审核",
             ExportHeaders,
             exportRows);
-        return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Export("毕业资格审核", ".xlsx", batch.GraduationYear.ToString(), batch.EnrollmentYear.ToString()));
+        return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.GraduationAudit"), ".xlsx", batch.GraduationYear.ToString(), batch.EnrollmentYear.ToString()));
     }
 
     [HttpGet("my-result")]

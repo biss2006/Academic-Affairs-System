@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -76,7 +77,7 @@ public sealed class PasskeyController(
         if (credentials.Count >= _options.MaximumCredentialsPerUser)
             return Conflict(new ProblemDetails
             {
-                Title = "Passkey 数量已达上限",
+                Title = SharedResourceText.Get("Passkey.Messages.LimitReached"),
                 Detail = $"每个账号最多保存 {_options.MaximumCredentialsPerUser} 个 Passkey。",
                 Status = StatusCodes.Status409Conflict
             });
@@ -166,8 +167,8 @@ public sealed class PasskeyController(
         {
             return Conflict(new ProblemDetails
             {
-                Title = "Passkey 已存在",
-                Detail = "该 Passkey 已经绑定到平台账号。",
+                Title = SharedResourceText.Get("Passkey.Messages.AlreadyExistsTitle"),
+                Detail = SharedResourceText.Get("Passkey.Messages.AlreadyBound"),
                 Status = StatusCodes.Status409Conflict
             });
         }
@@ -318,36 +319,36 @@ public sealed class PasskeyController(
         StatusCodes.Status503ServiceUnavailable,
         new ProblemDetails
         {
-            Title = "Passkey 未启用",
-            Detail = "管理员尚未为当前站点配置 Passkey 的 RP ID 与安全 Origin。",
+            Title = SharedResourceText.Get("Passkey.Messages.DisabledTitle"),
+            Detail = SharedResourceText.Get("Passkey.Messages.SiteNotConfigured"),
             Status = StatusCodes.Status503ServiceUnavailable
         });
 
     private ActionResult InvalidCeremony() => BadRequest(new ProblemDetails
     {
-        Title = "Passkey 请求已失效",
-        Detail = "本次 Passkey 请求已过期、已使用或不属于当前账号，请重新开始。",
+        Title = SharedResourceText.Get("Passkey.Messages.RequestExpiredTitle"),
+        Detail = SharedResourceText.Get("Passkey.Messages.InvalidRequest"),
         Status = StatusCodes.Status400BadRequest
     });
 
     private ActionResult InvalidCredential() => BadRequest(new ProblemDetails
     {
-        Title = "Passkey 验证失败",
-        Detail = "浏览器返回的 Passkey 凭据无效，请重新尝试。",
+        Title = SharedResourceText.Get("Passkey.Messages.VerificationFailedTitle"),
+        Detail = SharedResourceText.Get("Passkey.Messages.InvalidCredential"),
         Status = StatusCodes.Status400BadRequest
     });
 
     private static ProblemDetails PasswordProblem() => new()
     {
-        Title = "验证失败",
-        Detail = "当前密码不正确。",
+        Title = SharedResourceText.Get("Passkey.Messages.VerificationFailed"),
+        Detail = SharedResourceText.Get("Passkey.Messages.PasswordIncorrect"),
         Status = StatusCodes.Status401Unauthorized
     };
 
     private static ProblemDetails LoginProblem() => new()
     {
-        Title = "登录失败",
-        Detail = "Passkey 无效、已过期或账号已停用。",
+        Title = SharedResourceText.Get("Passkey.Messages.SignInFailed"),
+        Detail = SharedResourceText.Get("Passkey.Messages.PasskeyInvalidOrAccountDisabled"),
         Status = StatusCodes.Status401Unauthorized
     };
 }

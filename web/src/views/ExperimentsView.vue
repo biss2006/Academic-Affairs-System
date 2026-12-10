@@ -1040,7 +1040,7 @@ onMounted(async () => {
   <div class="page-stack experiment-page">
     <section class="page-intro experiment-intro">
       <div>
-        <span class="section-kicker">LABORATORY OPERATIONS</span>
+        <span class="section-kicker">{{ t('displayLabels.laboratoryOperations') }}</span>
         <h2>
           {{
             isStudent
@@ -1929,7 +1929,7 @@ onMounted(async () => {
         />
         <div class="form-section">
           <header>
-            <span>PROJECT</span
+            <span>{{ t('displayLabels.project') }}</span
             ><b>{{ t("experimentsTemplate.requiredLabProject") }}</b>
           </header>
           <el-alert
@@ -2176,7 +2176,7 @@ onMounted(async () => {
 
         <div class="form-section">
           <header>
-            <span>ROUTE</span
+            <span>{{ t('displayLabels.route') }}</span
             ><b>{{ t("experimentsTemplate.chooseArrangementMode") }}</b>
           </header>
           <el-radio-group
@@ -2232,7 +2232,7 @@ onMounted(async () => {
 
         <div class="form-section">
           <header>
-            <span>BRIEF</span
+            <span>{{ t('displayLabels.brief') }}</span
             ><b>{{
               t("experimentsTemplate.describeWhatStudentsShouldComplete")
             }}</b>

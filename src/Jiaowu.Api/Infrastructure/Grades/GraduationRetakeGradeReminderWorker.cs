@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -158,7 +159,7 @@ public sealed class GraduationRetakeGradeReminderService(
                 notifications.Add(new Notification
                 {
                     UserId = userId,
-                    Title = "即将毕业学生重修成绩录入提醒",
+                    Title = SharedResourceText.GetDefault("Notifications.Templates.GraduationRetake.ReminderTitle"),
                     Content = content,
                     Category = NotificationCategory.Grade,
                     LinkUrl = link,

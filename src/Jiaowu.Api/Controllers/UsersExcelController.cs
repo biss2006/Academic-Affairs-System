@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.Security.Claims;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -100,7 +101,7 @@ public sealed class UsersExcelController(
         }
         var bytes = ExcelWorkbookHelper.Create("用户与权限", Headers, rows);
         return File(bytes, ExcelWorkbookHelper.ContentType,
-            DownloadFileName.Export("用户与权限", ".xlsx"));
+            DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.UsersAndAccess"), ".xlsx"));
     }
 
     [HttpPost("import")]
@@ -120,7 +121,7 @@ public sealed class UsersExcelController(
         {
             return ValidationProblem(exception.Message);
         }
-        if (rows.Count == 0) return ValidationProblem("Excel 中没有可导入的账号。");
+        if (rows.Count == 0) return ValidationProblem(SharedResourceText.Get("UsersExcel.Messages.NoAccountsToImport"));
 
         return await db.ExecuteInRetriableTransactionAsync<
             ActionResult<ExcelImportResult>>(
@@ -153,16 +154,16 @@ public sealed class UsersExcelController(
                     if (userName is null || displayName is null) continue;
                     if (!seenNames.Add(userName))
                     {
-                        errors.Add($"第 {row.RowNumber} 行：登录账号“{userName}”在文件中重复。");
+                        errors.Add(SharedResourceText.Get("Users.Import.DuplicateUsername", row.RowNumber, userName));
                         continue;
                     }
 
                     var existing = users.GetValueOrDefault(userName);
                     var password = Optional(row, "初始密码");
                     if (existing is null && (password?.Length ?? 0) < 8)
-                        errors.Add($"第 {row.RowNumber} 行：新账号的初始密码至少需要 8 位。");
+                        errors.Add(SharedResourceText.Get("Users.Import.InitialPasswordTooShort", row.RowNumber));
                     if (password is { Length: > 0 and < 8 })
-                        errors.Add($"第 {row.RowNumber} 行：密码至少需要 8 位。");
+                        errors.Add(SharedResourceText.Get("Users.Import.PasswordTooShort", row.RowNumber));
 
                     var roleNames = ParseRoles(row, errors);
                     var enabled = ParseEnabled(row, errors);
@@ -173,7 +174,7 @@ public sealed class UsersExcelController(
                     {
                         if (!colleges.TryGetValue(collegeCode, out var college))
                             errors.Add(
-                                $"第 {row.RowNumber} 行：学院编码“{collegeCode}”不存在。");
+                                SharedResourceText.Get("ExcelImport.Row.CollegeCodeNotFound", row.RowNumber, collegeCode));
                         else collegeId = college.Id;
                     }
 
@@ -185,14 +186,14 @@ public sealed class UsersExcelController(
                     {
                         if (staffNumber is null ||
                             !teachers.TryGetValue(staffNumber, out teacher))
-                            errors.Add($"第 {row.RowNumber} 行：教师角色必须填写有效工号。");
+                            errors.Add(SharedResourceText.Get("Users.Import.EmployeeNumberRequired", row.RowNumber));
                         else if (teacher.UserId.HasValue &&
                                  teacher.UserId != existing?.Id)
                             errors.Add(
-                                $"第 {row.RowNumber} 行：工号“{staffNumber}”已关联其他账号。");
+                                SharedResourceText.Get("Users.Import.EmployeeNumberLinked", row.RowNumber, staffNumber));
                         else if (!plannedTeachers.Add(staffNumber))
                             errors.Add(
-                                $"第 {row.RowNumber} 行：工号“{staffNumber}”在文件中关联了多个账号。");
+                                SharedResourceText.Get("Users.Import.EmployeeNumberRepeated", row.RowNumber, staffNumber));
                     }
                     if (roleNames.Contains(
                             SystemRoles.Student,
@@ -200,25 +201,25 @@ public sealed class UsersExcelController(
                     {
                         if (staffNumber is null ||
                             !students.TryGetValue(staffNumber, out student))
-                            errors.Add($"第 {row.RowNumber} 行：学生角色必须填写有效学号。");
+                            errors.Add(SharedResourceText.Get("Users.Import.StudentNumberRequired", row.RowNumber));
                         else if (student.UserId.HasValue &&
                                  student.UserId != existing?.Id)
                             errors.Add(
-                                $"第 {row.RowNumber} 行：学号“{staffNumber}”已关联其他账号。");
+                                SharedResourceText.Get("Users.Import.StudentNumberLinked", row.RowNumber, staffNumber));
                         else if (!plannedStudents.Add(staffNumber))
                             errors.Add(
-                                $"第 {row.RowNumber} 行：学号“{staffNumber}”在文件中关联了多个账号。");
+                                SharedResourceText.Get("Users.Import.StudentNumberRepeated", row.RowNumber, staffNumber));
                     }
 
                     if (existing?.Id.ToString() == currentUserId)
                     {
                         if (!enabled)
-                            errors.Add($"第 {row.RowNumber} 行：不能停用当前登录账号。");
+                            errors.Add(SharedResourceText.Get("Users.Import.CannotDisableCurrentAccount", row.RowNumber));
                         if (!roleNames.Contains(
                                 SystemRoles.SuperAdmin,
                                 StringComparer.OrdinalIgnoreCase))
                             errors.Add(
-                                $"第 {row.RowNumber} 行：不能移除当前账号的超级管理员角色。");
+                                SharedResourceText.Get("Users.Import.CannotRemoveOwnSuperAdmin", row.RowNumber));
                     }
 
                     plans.Add(new UserImportPlan(
@@ -362,7 +363,7 @@ public sealed class UsersExcelController(
         foreach (var error in errors.Take(50))
             ModelState.AddModelError("file", error);
         if (errors.Count > 50)
-            ModelState.AddModelError("file", $"另有 {errors.Count - 50} 条错误未显示。");
+            ModelState.AddModelError("file", SharedResourceText.Get("ExcelImport.MoreErrors", errors.Count - 50));
         return ValidationProblem(ModelState);
     }
 
@@ -387,10 +388,10 @@ public sealed class UsersExcelController(
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
         if (roles.Length == 0)
-            errors.Add($"第 {row.RowNumber} 行：“角色”至少填写一个角色。");
+            errors.Add(SharedResourceText.Get("Users.Import.RoleRequired", row.RowNumber));
         var invalid = roles.Except(SystemRoles.All, StringComparer.OrdinalIgnoreCase).ToArray();
         if (invalid.Length > 0)
-            errors.Add($"第 {row.RowNumber} 行：无效角色“{string.Join("、", invalid)}”。");
+            errors.Add(SharedResourceText.Get("Users.Import.InvalidRoles", row.RowNumber, string.Join("、", invalid)));
         return roles;
     }
 
@@ -401,7 +402,7 @@ public sealed class UsersExcelController(
             value.Equals("true", StringComparison.OrdinalIgnoreCase)) return true;
         if (value is "停用" or "否" or "0" ||
             value.Equals("false", StringComparison.OrdinalIgnoreCase)) return false;
-        errors.Add($"第 {row.RowNumber} 行：“状态”请填写“启用”或“停用”。");
+        errors.Add(SharedResourceText.Get("ExcelImport.Row.InvalidEnabledValue", row.RowNumber));
         return true;
     }
 
@@ -409,7 +410,7 @@ public sealed class UsersExcelController(
     {
         var value = Optional(row, header);
         if (value is not null) return value;
-        errors.Add($"第 {row.RowNumber} 行：“{header}”不能为空。");
+        errors.Add(SharedResourceText.Get("ExcelImport.Row.Required", row.RowNumber, header));
         return null;
     }
 

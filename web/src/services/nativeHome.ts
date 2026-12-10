@@ -1,3 +1,4 @@
+import { getDisplayLocale, translate } from '../i18n'
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import type { Router } from 'vue-router'
 import http from '../api/http'
@@ -11,6 +12,7 @@ interface WidgetItem {
 
 interface WidgetPayload {
   displayName: string
+  locale: string
   scheduleDate: string
   schedule: WidgetItem[]
   exams: WidgetItem[]
@@ -92,9 +94,9 @@ function scheduleItems(timetable: any, now: Date): WidgetItem[] {
       const startsAt = slotTime(timetable.slots ?? [], entry.startPeriod, 'startsAt')
       const endsAt = slotTime(timetable.slots ?? [], endPeriod, 'endsAt')
       return {
-        title: String(entry.courseName ?? '未命名课程'),
-        subtitle: [entry.buildingName, entry.classroomName].filter(Boolean).join(' · ') || '地点待定',
-        time: startsAt && endsAt ? `${startsAt}—${endsAt}` : `第 ${entry.startPeriod}—${endPeriod} 节`,
+        title: String(entry.courseName ?? translate('nativeHome.courseUntitled')),
+        subtitle: [entry.buildingName, entry.classroomName].filter(Boolean).join(' · ') || translate('nativeHome.locationPending'),
+        time: startsAt && endsAt ? `${startsAt}—${endsAt}` : translate('nativeHome.periodRange', { start: entry.startPeriod, end: endPeriod }),
       }
     })
 }
@@ -114,16 +116,16 @@ function examItems(exams: any[], now: Date): WidgetItem[] {
     .sort((left, right) => left.date!.getTime() - right.date!.getTime())
     .slice(0, 3)
     .map(({ exam, date }) => ({
-      title: String(exam.courseName ?? '未命名考试'),
+      title: String(exam.courseName ?? translate('nativeHome.examUntitled')),
       subtitle: [
         exam.buildingName,
         exam.classroomName,
-        exam.seatNumber ? `${exam.seatNumber} 号座` : '',
-      ].filter(Boolean).join(' · ') || '考场待定',
+        exam.seatNumber ? translate('nativeHome.seatNumber', { seat: exam.seatNumber }) : '',
+      ].filter(Boolean).join(' · ') || translate('nativeHome.examRoomPending'),
       time: `${date!.getMonth() + 1}/${date!.getDate()} ${
         Number.isNaN(new Date(exam.startsAt).getTime())
-          ? '时间待定'
-          : new Intl.DateTimeFormat('zh-CN', {
+          ? translate('nativeHome.timePending')
+          : new Intl.DateTimeFormat(getDisplayLocale(), {
               hour: '2-digit',
               minute: '2-digit',
               hour12: false,
@@ -134,21 +136,21 @@ function examItems(exams: any[], now: Date): WidgetItem[] {
 
 function attendanceItems(activities: any[]): WidgetItem[] {
   return activities.slice(0, 3).map((activity: any) => ({
-    title: String(activity.courseName ?? '待签到课程'),
+    title: String(activity.courseName ?? translate('nativeHome.pendingCheckInCourse')),
     subtitle: [activity.courseCode, activity.sheetName].filter(Boolean).join(' · '),
-    time: activity.checkInAt ? '已签到' : activity.checkInEndsAt
-      ? `截止 ${new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(activity.checkInEndsAt))}`
-      : '签到进行中',
+    time: activity.checkInAt ? translate('nativeHome.checkedIn') : activity.checkInEndsAt
+      ? translate('nativeHome.checkInDeadline', { time: new Intl.DateTimeFormat(getDisplayLocale(), { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(activity.checkInEndsAt)) })
+      : translate('nativeHome.checkInOpen'),
   }))
 }
 
 function notificationItems(notifications: any[]): WidgetItem[] {
   return notifications.filter((item: any) => !item.isRead).slice(0, 3).map((item: any) => ({
-    title: String(item.title ?? '教务通知'),
+    title: String(item.title ?? translate('nativeHome.notification')),
     subtitle: String(item.senderName ?? branding.shortName),
-    time: item.createdAt ? new Intl.DateTimeFormat('zh-CN', {
+    time: item.createdAt ? new Intl.DateTimeFormat(getDisplayLocale(), {
       month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
-    }).format(new Date(item.createdAt)) : '未读',
+    }).format(new Date(item.createdAt)) : translate('nativeHome.unread'),
   }))
 }
 
@@ -188,7 +190,8 @@ export async function syncNativeWidgets(force = false) {
     ])
     const now = new Date()
     const payload: WidgetPayload = {
-      displayName: user?.displayName?.trim() || '同学',
+      locale: getDisplayLocale(),
+      displayName: user?.displayName?.trim() || translate('nativeHome.student'),
       scheduleDate: dateKey(now),
       schedule: timetableResult.status === 'fulfilled'
         ? scheduleItems(timetableResult.value.data, now)
@@ -255,6 +258,10 @@ export function initializeNativeHome(router: Router) {
   window.addEventListener('mingxuShortcut', shortcutListener)
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) void syncNativeWidgets()
+  })
+  window.addEventListener('mingxu-locale-changed', async () => {
+    await syncPromise
+    void syncNativeWidgets(true)
   })
   window.addEventListener('mingxu-auth-changed', () => {
     lastSyncAt = 0

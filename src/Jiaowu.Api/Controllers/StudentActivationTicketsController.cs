@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -25,7 +26,7 @@ public sealed class StudentActivationTicketsController(
             .Select(x => new { x.Id, x.UserId, x.UpdatedAt })
             .SingleOrDefaultAsync(cancellationToken);
         if (student is null) return NotFound();
-        if (student.UserId.HasValue) return Conflict(new { message = "该学生账号已经激活。" });
+        if (student.UserId.HasValue) return Conflict(new { message = SharedResourceText.Get("StudentActivationTickets.Messages.AccountAlreadyActive") });
         Response.Headers.CacheControl = "no-store";
         return Ok(new { Ticket = tickets.Create(student.Id, student.UpdatedAt.Ticks), ValidHours = 24 });
     }

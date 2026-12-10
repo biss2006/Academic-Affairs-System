@@ -1,11 +1,13 @@
 export default {
   gradesScript: {
-    preset0: "实验",
-    preset1: "实习",
-    preset2: "课程设计",
-    preset3: "作业",
-    preset4: "课堂表现",
-    preset5: "期中",
+    presets: {
+      lab: "实验",
+      internship: "实习",
+      courseDesign: "课程设计",
+      homework: "作业",
+      participation: "课堂表现",
+      midterm: "期中",
+    },
     enteringGrades: "录入中",
     awaitingReview: "待审核",
     approved: "审核通过",

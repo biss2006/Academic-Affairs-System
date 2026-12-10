@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "用于扫描教师展示的课堂签到二维码。";
+"NSLocationWhenInUseUsageDescription" = "用于在课堂签到时校验当前位置。";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "用于在课堂签到时校验当前位置。";

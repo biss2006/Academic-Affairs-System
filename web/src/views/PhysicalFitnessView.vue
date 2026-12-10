@@ -652,7 +652,7 @@ onMounted(() => load());
   <main class="fitness-page">
     <header class="fitness-hero page-heading">
       <div>
-        <span class="section-kicker">PHYSICAL HEALTH</span>
+        <span class="section-kicker">{{ t('displayLabels.physicalHealth') }}</span>
         <h1>
           {{
             isStudent
@@ -684,7 +684,7 @@ onMounted(() => load());
       <section v-if="latestRecord" class="student-overview">
         <div class="overview-copy">
           <span class="eyebrow"
-            >LATEST RESULT · {{ latestRecord.academicYear }}</span
+            >{{ t('displayLabels.latestResult') }} {{ latestRecord.academicYear }}</span
           >
           <h2>{{ latestRecord.batchName }}</h2>
           <p>
@@ -896,7 +896,7 @@ onMounted(() => load());
       <section class="panel">
         <div class="panel-title">
           <div>
-            <span class="eyebrow">TEST BATCHES</span>
+            <span class="eyebrow">{{ t('displayLabels.testBatches') }}</span>
             <h2>{{ t("fitnessTemplate.fitnessTestBatches") }}</h2>
             <p>
               {{

@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using ClosedXML.Excel;
 
 namespace Jiaowu.Api.Infrastructure.Excel;
@@ -27,7 +28,7 @@ internal static class ExcelTemplateValidation
         {
             var v = Range(c).CreateDataValidation();
             v.List($"\"{values}\"");
-            Setup(v, "请从下拉选项中选择。");
+            Setup(v, SharedResourceText.Get("ExcelImport.Validation.SelectOption"));
         }
         void Number(string header, double min, double max, bool integer = false) =>
             Each(header, c => NumberColumn(c, min, max, integer));
@@ -36,7 +37,7 @@ internal static class ExcelTemplateValidation
             var v = Range(c).CreateDataValidation();
             if (integer) v.WholeNumber.Between((int)min, (int)max);
             else v.Decimal.Between(min, max);
-            Setup(v, integer ? "请输入允许范围内的整数。" : "请输入允许范围内的数字。");
+            Setup(v, integer ? SharedResourceText.Get("ExcelImport.Validation.Integer") : SharedResourceText.Get("ExcelImport.Validation.Number"));
         }
         void Date(string header) => Each(header, c =>
         {
@@ -44,7 +45,7 @@ internal static class ExcelTemplateValidation
             range.Style.DateFormat.Format = "yyyy-mm-dd";
             var v = range.CreateDataValidation();
             v.Date.Between(new DateTime(1900, 1, 1), new DateTime(9999, 12, 31));
-            Setup(v, "请输入有效日期，例如 2026-09-01。");
+            Setup(v, SharedResourceText.Get("ExcelImport.Validation.Date"));
         });
 
         foreach (var header in headers.Where(h => h.Contains("编码") || h.Contains("学号") ||
@@ -102,7 +103,7 @@ internal static class ExcelTemplateValidation
         validation.IgnoreBlanks = true;
         validation.ShowErrorMessage = true;
         validation.ErrorStyle = XLErrorStyle.Stop;
-        validation.ErrorTitle = "填写内容不符合要求";
+        validation.ErrorTitle = SharedResourceText.Get("ExcelImport.Validation.Title");
         validation.ErrorMessage = message;
     }
 }

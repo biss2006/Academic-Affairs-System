@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -29,7 +30,7 @@ public sealed class MoodleCoursesController(AppDbContext db, ICurrentUserDataSco
     {
         if (request.MoodleCategoryId <= 0 || !await db.Colleges.AnyAsync(x => x.Id == request.CollegeId, ct) ||
             !await db.AcademicTerms.AnyAsync(x => x.Id == request.AcademicTermId, ct))
-            return BadRequest(new ProblemDetails { Detail = "请选择有效的学院、学期和 Moodle 分类数字 ID。", Status = 400 });
+            return BadRequest(new ProblemDetails { Detail = SharedResourceText.Get("MoodleCourses.Messages.InvalidCategoryMapping"), Status = 400 });
         var item = await db.MoodleCategoryMappings.SingleOrDefaultAsync(x => x.CollegeId == request.CollegeId && x.AcademicTermId == request.AcademicTermId, ct);
         if (item is null)
         {
@@ -38,7 +39,7 @@ public sealed class MoodleCoursesController(AppDbContext db, ICurrentUserDataSco
         }
         item.MoodleCategoryId = request.MoodleCategoryId;
         try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateException) { return Conflict(new ProblemDetails { Detail = "映射已更改，请刷新后重试。", Status = 409 }); }
+        catch (DbUpdateException) { return Conflict(new ProblemDetails { Detail = SharedResourceText.Get("MoodleCourses.Messages.MappingChanged"), Status = 409 }); }
         return NoContent();
     }
 
@@ -64,7 +65,7 @@ public sealed class MoodleCoursesController(AppDbContext db, ICurrentUserDataSco
             scope.Current.IsInRole(SystemRoles.Teacher) && task.IsTeacher;
         if (!authorized) return Forbid();
         if (task.Status != TeachingTaskStatus.Published || task.MoodleCourseUrl is null)
-            return Conflict(new ProblemDetails { Detail = "请先发布教学任务并关联 Moodle 课程。", Status = 409 });
+            return Conflict(new ProblemDetails { Detail = SharedResourceText.Get("MoodleCourses.Messages.PublishAndLinkFirst"), Status = 409 });
         var numbers = await TeachingTaskRosterQuery.ForTask(db, id).AsNoTracking()
             .OrderBy(x => x.StudentNumber).Select(x => x.StudentNumber).ToListAsync(ct);
         try
@@ -74,7 +75,7 @@ public sealed class MoodleCoursesController(AppDbContext db, ICurrentUserDataSco
         }
         catch (MoodleIntegrationException ex)
         {
-            return StatusCode(502, new ProblemDetails { Title = "Moodle 学生导入失败", Detail = ex.Message, Status = 502 });
+            return StatusCode(502, new ProblemDetails { Title = SharedResourceText.Get("MoodleCourses.Messages.StudentImportFailed"), Detail = ex.Message, Status = 502 });
         }
     }
 
@@ -86,7 +87,7 @@ public sealed class MoodleCoursesController(AppDbContext db, ICurrentUserDataSco
         if (task is null) return NotFound();
         if (!CanManageOrTeach(task)) return Forbid();
         if (task.Status != TeachingTaskStatus.Published || task.MoodleCourseUrl is null)
-            return Conflict(new ProblemDetails { Detail = "请先发布教学任务并关联 Moodle 课程。", Status = 409 });
+            return Conflict(new ProblemDetails { Detail = SharedResourceText.Get("MoodleCourses.Messages.PublishAndLinkFirst"), Status = 409 });
         try
         {
             await moodle.SyncTeachersAsync(task.MoodleCourseUrl, task.Teachers.Select(x => x.Teacher!.TeacherNumber).ToArray(), ct);
@@ -94,7 +95,7 @@ public sealed class MoodleCoursesController(AppDbContext db, ICurrentUserDataSco
         }
         catch (MoodleIntegrationException ex)
         {
-            return StatusCode(502, new ProblemDetails { Title = "Moodle 教师同步失败", Detail = ex.Message, Status = 502 });
+            return StatusCode(502, new ProblemDetails { Title = SharedResourceText.Get("MoodleCourses.Messages.TeacherSyncFailed"), Detail = ex.Message, Status = 502 });
         }
     }
 
@@ -105,20 +106,20 @@ public sealed class MoodleCoursesController(AppDbContext db, ICurrentUserDataSco
         var task = await query.SingleOrDefaultAsync(x => x.Id == id, ct);
         if (task is null) return NotFound();
         if (!CanManageOrTeach(task)) return Forbid();
-        if (task.Status != TeachingTaskStatus.Published) return Conflict(new ProblemDetails { Detail = "仅已发布的教学任务可以创建 Moodle 课程。", Status = 409 });
-        if (task.MoodleCourseUrl is not null) return Conflict(new ProblemDetails { Detail = "该教学任务已有 Moodle 课程关联。", Status = 409 });
+        if (task.Status != TeachingTaskStatus.Published) return Conflict(new ProblemDetails { Detail = SharedResourceText.Get("MoodleCourses.Messages.PublishedTaskRequired"), Status = 409 });
+        if (task.MoodleCourseUrl is not null) return Conflict(new ProblemDetails { Detail = SharedResourceText.Get("MoodleCourses.Messages.CourseAlreadyLinked"), Status = 409 });
         try
         {
             var categoryId = await CategoryForTaskAsync(task, ct);
             var url = await moodle.CreateOrRecoverAsync(task.Id, task.TaskNumber, task.Name, ct, categoryId);
             var updated = await db.TeachingTasks.Where(x => x.Id == id && x.MoodleCourseUrl == null && x.Status == TeachingTaskStatus.Published)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.MoodleCourseUrl, url), ct);
-            if (updated == 0) return Conflict(new ProblemDetails { Detail = "教学任务状态或课程关联已更改；请检查 Moodle 课程后重新操作。", Status = 409 });
+            if (updated == 0) return Conflict(new ProblemDetails { Detail = SharedResourceText.Get("MoodleCourses.Messages.TaskOrLinkChanged"), Status = 409 });
             return Ok(new { url });
         }
         catch (MoodleIntegrationException ex)
         {
-            return StatusCode(StatusCodes.Status502BadGateway, new ProblemDetails { Title = "Moodle 课程创建失败", Detail = ex.Message, Status = StatusCodes.Status502BadGateway });
+            return StatusCode(StatusCodes.Status502BadGateway, new ProblemDetails { Title = SharedResourceText.Get("MoodleCourses.Messages.CourseCreationFailed"), Detail = ex.Message, Status = StatusCodes.Status502BadGateway });
         }
     }
 
@@ -136,19 +137,19 @@ public sealed class MoodleCoursesController(AppDbContext db, ICurrentUserDataSco
             if (!links.Any(url => moodle.IsCourseIdLink(url, request.TemplateId))) return Forbid();
         }
         if (task.Status != TeachingTaskStatus.Published || task.MoodleCourseUrl is not null)
-            return Conflict(new ProblemDetails { Detail = "仅已发布且未关联的教学任务可以复制课程。", Status = 409 });
+            return Conflict(new ProblemDetails { Detail = SharedResourceText.Get("MoodleCourses.Messages.PublishedUnlinkedTaskRequired"), Status = 409 });
         try
         {
             var categoryId = await CategoryForTaskAsync(task, ct);
             var url = await moodle.CopyCourseAsync(task.Id, task.TaskNumber, task.Name, request.TemplateId, ct, categoryId);
             var updated = await db.TeachingTasks.Where(x => x.Id == id && x.MoodleCourseUrl == null && x.Status == TeachingTaskStatus.Published)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.MoodleCourseUrl, url), ct);
-            if (updated == 0) return Conflict(new ProblemDetails { Detail = "教学任务已更改，请在 Moodle 检查复制结果并手动关联。", Status = 409 });
+            if (updated == 0) return Conflict(new ProblemDetails { Detail = SharedResourceText.Get("MoodleCourses.Messages.TaskChangedAfterCopy"), Status = 409 });
             return Ok(new { url });
         }
         catch (MoodleIntegrationException ex)
         {
-            return StatusCode(502, new ProblemDetails { Title = "Moodle 课程复制失败", Detail = ex.Message + " 如已开始复制，请在 Moodle 检查是否产生未完成的课程。", Status = 502 });
+            return StatusCode(502, new ProblemDetails { Title = SharedResourceText.Get("MoodleCourses.Messages.CourseCopyFailed"), Detail = ex.Message + " 如已开始复制，请在 Moodle 检查是否产生未完成的课程。", Status = 502 });
         }
     }
     private async Task<int> CategoryForTaskAsync(TeachingTask task, CancellationToken ct) =>

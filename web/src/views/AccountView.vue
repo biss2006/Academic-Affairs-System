@@ -196,7 +196,7 @@ onMounted(async () => {
   <section class="account-page">
     <header class="page-intro">
       <div>
-        <span class="section-kicker">ACCOUNT &amp; SECURITY</span>
+        <span class="section-kicker">{{ t('displayLabels.accountSecurity') }}</span>
         <h1>{{ t('auth.account.title') }}</h1>
         <p>{{ t('auth.account.description') }}</p>
       </div>
@@ -239,7 +239,7 @@ onMounted(async () => {
       </article>
 
       <article v-loading="loading" class="account-card sso-card passkey-card">
-        <div class="card-title"><div><span>{{ t('auth.account.passkey.label') }}</span><h2>Passkey</h2></div><el-tag :type="passkey.enabled ? 'success' : 'warning'">{{ t(passkey.enabled ? 'auth.account.statusEnabled' : 'auth.account.notConfigured') }}</el-tag></div>
+        <div class="card-title"><div><span>{{ t('auth.account.passkey.label') }}</span><h2>{{ t('displayLabels.passkey') }}</h2></div><el-tag :type="passkey.enabled ? 'success' : 'warning'">{{ t(passkey.enabled ? 'auth.account.statusEnabled' : 'auth.account.notConfigured') }}</el-tag></div>
         <p class="sso-description">{{ t('auth.account.passkey.description') }}</p>
         <el-alert v-if="passkey.enabled && !passkey.supported" type="warning" :closable="false" :title="t('auth.account.passkey.unsupported')" />
         <div v-if="passkey.items.length" class="passkey-list">

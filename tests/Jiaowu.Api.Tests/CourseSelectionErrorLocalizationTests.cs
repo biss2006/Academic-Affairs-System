@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 using Jiaowu.Api.Controllers;
+using Jiaowu.Api.Infrastructure.Localization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Jiaowu.Api.Tests;
@@ -29,12 +30,14 @@ public sealed class CourseSelectionErrorLocalizationTests
     [Fact]
     public void UnknownDetailsArePreserved()
     {
-        var method = typeof(CourseSelectionsController).GetMethod("LocalizeSelectionError", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var controller = new CourseSelectionsController(null!, null!);
+        var method = typeof(CourseSelectionsController).GetMethod("ConflictProblem", BindingFlags.NonPublic | BindingFlags.Instance)!;
         var original = CultureInfo.CurrentUICulture;
         try
         {
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
-            Assert.Equal("custom detail", method.Invoke(null, ["custom detail"]));
+            var response = Assert.IsType<ConflictObjectResult>(method.Invoke(controller, ["custom detail"]));
+            Assert.Equal("custom detail", Assert.IsType<ProblemDetails>(response.Value).Detail);
         }
         finally { CultureInfo.CurrentUICulture = original; }
     }
@@ -42,14 +45,13 @@ public sealed class CourseSelectionErrorLocalizationTests
     [Fact]
     public void DynamicEligibilityMessageUsesTheRequestLanguage()
     {
-        var method = typeof(CourseSelectionsController).GetMethod("SelectionMessage", BindingFlags.NonPublic | BindingFlags.Static)!;
         var original = CultureInfo.CurrentUICulture;
         try
         {
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
-            Assert.Equal("You have reached the limit of 3 courses.", method.Invoke(null, ["你已达到最多 3 门课程限制。", "You have reached the limit of 3 courses."]));
+            Assert.Equal("You have reached the limit of 3 courses for this round.", SharedResourceText.Get("CourseSelection.Messages.CourseLimit", 3));
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("zh-CN");
-            Assert.Equal("你已达到最多 3 门课程限制。", method.Invoke(null, ["你已达到最多 3 门课程限制。", "You have reached the limit of 3 courses."]));
+            Assert.Equal("你已达到本轮最多 3 门课程限制。", SharedResourceText.Get("CourseSelection.Messages.CourseLimit", 3));
         }
         finally { CultureInfo.CurrentUICulture = original; }
     }

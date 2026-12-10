@@ -84,7 +84,7 @@ onMounted(() => Promise.all([loadBatches(), runScan()]))
   <div class="page-shell">
     <header class="page-heading">
       <div>
-        <p class="eyebrow">DATA QUALITY</p>
+        <p class="eyebrow">{{ t('displayLabels.dataQuality') }}</p>
         <h1>{{ t('dataQuality.title') }}</h1>
         <p>{{ t('dataQuality.description') }}</p>
       </div>

@@ -162,7 +162,7 @@ onMounted(load)
   <section v-loading="loading" class="delivery-settings">
     <header class="settings-heading">
       <div>
-        <span>DELIVERY PREFERENCES</span>
+        <span>{{ t('displayLabels.deliveryPreferences') }}</span>
         <h3>{{ t('notificationDelivery.title') }}</h3>
         <p>{{ t('notificationDelivery.description') }}</p>
       </div>

@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Text.RegularExpressions;
@@ -39,7 +40,7 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
     {
         pageSize = Math.Clamp(pageSize, 10, 100);
         if (!CursorToken.TryDecode<PhysicalTestBatchCursor>(cursor, out var after))
-            return BadRequest("无效的游标。");
+            return BadRequest(SharedResourceText.Get("PhysicalFitness.Messages.InvalidCursor"));
         var source = db.PhysicalTestBatches.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(keyword))
         {
@@ -78,10 +79,10 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
     {
         var name = Normalize(request.Name);
         var academicYear = Normalize(request.AcademicYear);
-        if (name is null || name.Length > 150) return ValidationProblem("批次名称不能为空且不能超过 150 个字符。");
-        if (!TryParseAcademicYear(academicYear, out _)) return ValidationProblem("学年格式应为 2026-2027，且结束年份应比开始年份大 1。 ");
+        if (name is null || name.Length > 150) return ValidationProblem(SharedResourceText.Get("DormitoryHygiene.Batch.NameRequired"));
+        if (!TryParseAcademicYear(academicYear, out _)) return ValidationProblem(SharedResourceText.Get("PhysicalFitness.Messages.InvalidAcademicYear"));
         if (await db.PhysicalTestBatches.AnyAsync(x => x.AcademicYear == academicYear && x.Name == name, ct))
-            return ConflictProblem("该学年已存在同名体测批次。");
+            return ConflictProblem(SharedResourceText.Get("PhysicalFitness.Messages.BatchNameExists"));
         var batch = new PhysicalTestBatch
         {
             Name = name,
@@ -113,7 +114,7 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
         var batch = await db.PhysicalTestBatches.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (batch is null) return NotFound();
         pageSize = Math.Clamp(pageSize, 10, 100);
-        if (!CursorToken.TryDecode<PhysicalTestRecordCursor>(cursor, out var after)) return BadRequest("无效的游标。");
+        if (!CursorToken.TryDecode<PhysicalTestRecordCursor>(cursor, out var after)) return BadRequest(SharedResourceText.Get("PhysicalFitness.Messages.InvalidCursor"));
         var students = ApplyStudentScope(db.Students.AsNoTracking());
         var batchRecords = from record in db.PhysicalTestRecords.AsNoTracking()
                            join student in students on record.StudentId equals student.Id
@@ -271,7 +272,7 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
             ExportHeaders,
             rows, ["导出内容按当前筛选和账号数据权限生成，不受页面游标分页影响。"]);
         return File(bytes, ExcelWorkbookHelper.ContentType,
-            DownloadFileName.Export("体测成绩", ".xlsx", batch.AcademicYear, batch.Name));
+            DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.FitnessResults"), ".xlsx", batch.AcademicYear, batch.Name));
     }
 
     [HttpGet("students/lookup")]
@@ -296,8 +297,8 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
     {
         var batch = await db.PhysicalTestBatches.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (batch is null) return NotFound();
-        if (request.Records.Count == 0) return ValidationProblem("请至少提交一条体测记录。");
-        if (request.Records.Count > 2000) return ValidationProblem("单次最多保存 2000 条体测记录。");
+        if (request.Records.Count == 0) return ValidationProblem(SharedResourceText.Get("PhysicalFitness.Messages.RecordRequired"));
+        if (request.Records.Count > 2000) return ValidationProblem(SharedResourceText.Get("PhysicalFitness.Messages.RecordBatchTooLarge"));
         var error = await UpsertRecordsAsync(batch, request.Records, ct);
         return error ?? Ok(new { updated = request.Records.Count });
     }
@@ -345,7 +346,7 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
         IReadOnlyList<ExcelRow> rows;
         try { rows = await ExcelWorkbookHelper.ReadAsync(file, ImportHeaders, ct); }
         catch (InvalidDataException exception) { return ValidationProblem(exception.Message); }
-        if (rows.Count == 0) return ValidationProblem("Excel 中没有可导入的体测数据。");
+        if (rows.Count == 0) return ValidationProblem(SharedResourceText.Get("PhysicalFitness.Messages.NoImportData"));
         var errors = new List<string>();
         var records = new List<PhysicalTestRecordRequest>();
         foreach (var row in rows)
@@ -375,9 +376,9 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
     {
         var batch = await db.PhysicalTestBatches.Include(x => x.Records).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (batch is null) return NotFound();
-        if (batch.Records.Count == 0) return ConflictProblem("没有体测记录，不能发布。");
+        if (batch.Records.Count == 0) return ConflictProblem(SharedResourceText.Get("PhysicalFitness.Messages.NoRecordsToPublish"));
         if (batch.Records.Any(x => x.Status == PhysicalTestRecordStatus.Normal && !x.TotalScore.HasValue))
-            return ConflictProblem("存在尚未完成计分的正常体测记录，不能发布。");
+            return ConflictProblem(SharedResourceText.Get("PhysicalFitness.Messages.UnscoredRecords"));
         batch.Status = PhysicalTestBatchStatus.Published;
         batch.PublicationCount++;
         batch.PublishedAt = DateTime.UtcNow;
@@ -391,7 +392,7 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
     {
         var studentId = await db.Students.Where(x => x.UserId == scope.Current.UserId)
             .Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
-        if (studentId is null) return ConflictProblem("当前账号未关联有效学生档案。");
+        if (studentId is null) return ConflictProblem(SharedResourceText.Get("Grades.Errors.TheCurrentAccountIsNotLinkedToAValidStudentRecord"));
         var records = await db.PhysicalTestRecords.AsNoTracking()
             .Where(x => x.StudentId == studentId && x.PhysicalTestBatch!.Status == PhysicalTestBatchStatus.Published)
             .OrderByDescending(x => x.PhysicalTestBatch!.TestDate)
@@ -416,15 +417,15 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
         CancellationToken ct)
     {
         var numbers = inputs.Select(x => x.StudentNumber.Trim()).ToList();
-        if (numbers.Any(string.IsNullOrWhiteSpace)) return ValidationProblem("学号不能为空。");
+        if (numbers.Any(string.IsNullOrWhiteSpace)) return ValidationProblem(SharedResourceText.Get("PhysicalFitness.Messages.StudentNumberRequired"));
         if (numbers.Count != numbers.Distinct(StringComparer.OrdinalIgnoreCase).Count())
-            return ValidationProblem("本次提交中学号不能重复。");
+            return ValidationProblem(SharedResourceText.Get("PhysicalFitness.Messages.DuplicateStudentNumber"));
         var students = await ApplyStudentScope(db.Students)
             .Where(x => numbers.Contains(x.StudentNumber))
             .ToDictionaryAsync(x => x.StudentNumber, StringComparer.OrdinalIgnoreCase, ct);
-        if (students.Count != numbers.Count) return ValidationProblem("存在不存在或无权访问的学号，请检查学生档案。");
+        if (students.Count != numbers.Count) return ValidationProblem(SharedResourceText.Get("PhysicalFitness.Messages.StudentNumberUnavailable"));
         if (!TryParseAcademicYear(batch.AcademicYear, out var academicYearStart))
-            return ConflictProblem("批次学年格式无效，无法计算学生年级。");
+            return ConflictProblem(SharedResourceText.Get("PhysicalFitness.Messages.GradeYearUnavailable"));
 
         var existing = await db.PhysicalTestRecords
             .Where(x => x.PhysicalTestBatchId == batch.Id && students.Values.Select(s => s.Id).Contains(x.StudentId))
@@ -434,17 +435,17 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
         {
             var student = students[input.StudentNumber.Trim()];
             var gradeLevel = input.GradeLevel ?? academicYearStart - student.EnrollmentYear + 1;
-            if (gradeLevel is < 1 or > 4) return ValidationProblem($"学号 {student.StudentNumber} 的年级必须在 1 到 4 之间。");
-            if (!Enum.IsDefined(input.Status)) return ValidationProblem($"学号 {student.StudentNumber} 的体测状态无效。");
+            if (gradeLevel is < 1 or > 4) return ValidationProblem(SharedResourceText.Get("PhysicalFitness.Messages.GradeOutOfRange", student.StudentNumber));
+            if (!Enum.IsDefined(input.Status)) return ValidationProblem(SharedResourceText.Get("PhysicalFitness.Messages.InvalidStudentStatus", student.StudentNumber));
             if (Normalize(input.Notes)?.Length > 500 || Normalize(input.SpecialReason)?.Length > 500)
-                return ValidationProblem($"学号 {student.StudentNumber} 的原因或备注不能超过 500 个字符。");
+                return ValidationProblem(SharedResourceText.Get("PhysicalFitness.Messages.ReasonOrNotesTooLong", student.StudentNumber));
             PhysicalFitnessScoreResult? score = null;
             if (input.Status == PhysicalTestRecordStatus.Normal)
             {
                 if (input.HeightCm is null || input.WeightKg is null || input.VitalCapacityMl is null ||
                     input.Sprint50MSeconds is null || input.SitAndReachCm is null || input.StandingLongJumpCm is null ||
                     input.StrengthCount is null || input.EnduranceRunSeconds is null)
-                    return ValidationProblem($"学号 {student.StudentNumber} 的正常体测记录必须填写全部测试项目。");
+                    return ValidationProblem(SharedResourceText.Get("PhysicalFitness.Messages.AllFitnessResultsRequired", student.StudentNumber));
                 try
                 {
                     score = PhysicalFitnessScoringService.Calculate(student.Gender, gradeLevel,
@@ -455,13 +456,13 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
                 }
                 catch (ArgumentException exception)
                 {
-                    return ValidationProblem($"学号 {student.StudentNumber}：{exception.Message}");
+                    return ValidationProblem(SharedResourceText.Get("PhysicalFitness.Messages.StudentValidationDetail", student.StudentNumber, exception.Message));
                 }
             }
             else if (input.Status is PhysicalTestRecordStatus.Deferred or PhysicalTestRecordStatus.Exempt &&
                      string.IsNullOrWhiteSpace(input.SpecialReason))
             {
-                return ValidationProblem($"学号 {student.StudentNumber} 的缓测或免测记录必须填写原因。");
+                return ValidationProblem(SharedResourceText.Get("PhysicalFitness.Messages.DeferredOrExemptReasonRequired", student.StudentNumber));
             }
             prepared.Add((input, student, gradeLevel, score));
         }
@@ -546,7 +547,7 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
         if (value.Trim() == "缺测") return PhysicalTestRecordStatus.Missing;
         if (value.Trim() == "缓测") return PhysicalTestRecordStatus.Deferred;
         if (value.Trim() == "免测") return PhysicalTestRecordStatus.Exempt;
-        errors.Add($"第 {row} 行：状态必须是正常、缺测、缓测或免测。");
+        errors.Add(SharedResourceText.Get("PhysicalFitness.Import.InvalidStatus", row));
         return PhysicalTestRecordStatus.Normal;
     }
 
@@ -554,7 +555,7 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
         if (decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var result)) return result;
-        errors.Add($"第 {row} 行：{field}必须填写数字。");
+        errors.Add(SharedResourceText.Get("PhysicalFitness.Import.NumberRequired", row, field));
         return null;
     }
 
@@ -562,7 +563,7 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
         if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var result)) return result;
-        errors.Add($"第 {row} 行：{field}必须填写整数。");
+        errors.Add(SharedResourceText.Get("PhysicalFitness.Import.IntegerRequired", row, field));
         return null;
     }
 

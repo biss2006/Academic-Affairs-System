@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Net.Mail;
 using Jiaowu.Api.Domain.Identity;
@@ -24,9 +25,9 @@ public sealed class NotificationSettingsController(AppDbContext db, Notification
         var name = request.EmailFromName?.Trim() ?? "";
         if (request.EmailEnabled && (!MailAddress.TryCreate(address, out _) || name.Length == 0 ||
             string.IsNullOrWhiteSpace(settings.Defaults.Email.Host) || settings.Defaults.Email.Port is < 1 or > 65535))
-            return BadRequest(new { message = "启用邮件前请配置 SMTP 主机、端口及有效的发件地址和名称。" });
+            return BadRequest(new { message = SharedResourceText.Get("NotificationSettings.Messages.SmtpSettingsRequired") });
         if (address.Length > 0 && !MailAddress.TryCreate(address, out _))
-            return BadRequest(new { message = "发件地址无效。" });
+            return BadRequest(new { message = SharedResourceText.Get("NotificationSettings.Messages.InvalidSenderAddress") });
         var item = await db.NotificationSystemSettings.SingleOrDefaultAsync(x => x.Id == NotificationSettings.SettingId, ct);
         if (item is null) { item = settings.CreateDefault(); db.NotificationSystemSettings.Add(item); }
         item.EmailEnabled = request.EmailEnabled;

@@ -84,7 +84,7 @@ onMounted(async () => {
 
 <template>
   <div class="page-container enrollment-management">
-    <section class="page-intro"><div><span class="section-kicker">ENROLLMENT LEDGER</span><h2>{{ t('enrollmentManagement.title') }}</h2><p>{{ t('enrollmentManagement.description') }}</p></div><div class="intro-actions"><el-button :icon="Refresh" @click="load(1)">{{ t('enrollmentManagement.refresh') }}</el-button><el-button plain @click="router.push('/approvals')">{{ t('enrollmentManagement.exemptionApprovals') }}</el-button><el-button type="primary" :icon="Download" @click="openExportDialog">{{ t('enrollmentManagement.exportAll') }}</el-button></div></section>
+    <section class="page-intro"><div><span class="section-kicker">{{ t('displayLabels.enrollmentLedger') }}</span><h2>{{ t('enrollmentManagement.title') }}</h2><p>{{ t('enrollmentManagement.description') }}</p></div><div class="intro-actions"><el-button :icon="Refresh" @click="load(1)">{{ t('enrollmentManagement.refresh') }}</el-button><el-button plain @click="router.push('/approvals')">{{ t('enrollmentManagement.exemptionApprovals') }}</el-button><el-button type="primary" :icon="Download" @click="openExportDialog">{{ t('enrollmentManagement.exportAll') }}</el-button></div></section>
     <section class="data-card">
       <el-radio-group v-model="mode" class="view-switch" @change="() => load(1)"><el-radio-button value="course">{{ t('enrollmentManagement.byCourse') }}</el-radio-button><el-radio-button value="student">{{ t('enrollmentManagement.byStudent') }}</el-radio-button></el-radio-group>
       <div class="filter-bar">

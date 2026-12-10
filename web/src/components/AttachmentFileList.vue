@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { Download } from '@element-plus/icons-vue'
 
 interface Attachment {
@@ -18,7 +20,7 @@ defineEmits<{ download: [file: Attachment] }>()
         <el-icon aria-hidden="true"><Download /></el-icon>
         <span>{{ file.fileName }}</span>
       </button>
-      <small>{{ (file.length / 1024).toFixed(1) }} KiB</small>
+      <small>{{ (file.length / 1024).toFixed(1) }} {{ t('displayLabels.kibibytes') }}</small>
     </li>
   </ul>
 </template>

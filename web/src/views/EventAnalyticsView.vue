@@ -60,7 +60,7 @@ onMounted(load)
   <main v-loading="loading" class="event-analytics page-stack">
     <section class="page-intro">
       <div>
-        <span class="eyebrow">CLICKHOUSE READ MODEL</span>
+        <span class="eyebrow">{{ t('displayLabels.clickhouseReadModel') }}</span>
         <h2>{{ t('eventAnalytics.title') }}</h2>
         <p>{{ t('eventAnalytics.description') }}</p>
       </div>

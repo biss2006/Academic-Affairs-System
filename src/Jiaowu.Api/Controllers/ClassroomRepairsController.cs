@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Jiaowu.Api.Domain.Academic;
@@ -71,7 +72,7 @@ public sealed class ClassroomRepairsController(
         {
             equipment = await db.ClassroomEquipment.FirstOrDefaultAsync(
                 x => x.Id == request.ClassroomEquipmentId && x.ClassroomId == classroomId, cancellationToken);
-            if (equipment is null) return ValidationProblem("所选设备不属于该教室。");
+            if (equipment is null) return ValidationProblem(SharedResourceText.Get("ClassroomRepairs.Messages.EquipmentOutsideClassroom"));
         }
         var ticket = new ClassroomRepairTicket
         {
@@ -87,7 +88,7 @@ public sealed class ClassroomRepairsController(
         db.ClassroomRepairTickets.Add(ticket);
         await db.SaveChangesAsync(cancellationToken);
         await NotificationService.SendToRoleAsync(db, SystemRoles.MaintenanceAdmin,
-            "新增教室维修工单", $"{classroom.Name}：{ticket.FaultItem}，请尽快分派维修员。",
+            SharedResourceText.GetDefault("Notifications.Templates.ClassroomRepairs.NewTicket"), SharedResourceText.GetDefault("Notifications.Templates.ClassroomRepairs.NewTicketDetail", classroom.Name, ticket.FaultItem),
             linkUrl: "/classroom-repairs", cancellationToken: cancellationToken,
             category: NotificationCategory.Schedule);
         return Created($"api/classroom-repairs/{ticket.Id}", new { ticket.Id });
@@ -140,14 +141,14 @@ public sealed class ClassroomRepairsController(
     {
         var ticket = await db.ClassroomRepairTickets.FindAsync([id], cancellationToken);
         if (ticket is null) return NotFound();
-        if (ticket.Status == ClassroomRepairTicketStatus.Completed) return Conflict("已完成工单不能重新分派。");
+        if (ticket.Status == ClassroomRepairTicketStatus.Completed) return Conflict(SharedResourceText.Get("ClassroomRepairs.Messages.CannotReassignCompleted"));
         var workerExists = await (from userRole in db.UserRoles
                                   join role in db.Roles on userRole.RoleId equals role.Id
                                   join user in db.Users on userRole.UserId equals user.Id
                                   where userRole.UserId == request.AssignedToUserId && user.IsEnabled &&
                                         role.Name == SystemRoles.MaintenanceStaff
                                   select user.Id).AnyAsync(cancellationToken);
-        if (!workerExists) return ValidationProblem("所选人员不是启用的维修员。");
+        if (!workerExists) return ValidationProblem(SharedResourceText.Get("ClassroomRepairs.Messages.InvalidAssignee"));
         var firstConfirmation = ticket.Status == ClassroomRepairTicketStatus.Submitted;
         if (firstConfirmation)
         {
@@ -173,8 +174,8 @@ public sealed class ClassroomRepairsController(
                 logger.LogWarning(ex, "Initial teacher notification failed for repair ticket {TicketId}; the notification worker will retry.", ticket.Id);
             }
         }
-        await NotificationService.SendAsync(db, request.AssignedToUserId, "维修工单已分派",
-            $"工单“{ticket.FaultItem}”已分派给您，请及时处理。", "/classroom-repairs", cancellationToken,
+        await NotificationService.SendAsync(db, request.AssignedToUserId, SharedResourceText.GetDefault("Notifications.Templates.ClassroomRepairs.Assigned"),
+            SharedResourceText.GetDefault("Notifications.Templates.ClassroomRepairs.AssignedDetail", ticket.FaultItem), "/classroom-repairs", cancellationToken,
             NotificationCategory.Schedule);
         return NoContent();
     }
@@ -185,8 +186,8 @@ public sealed class ClassroomRepairsController(
     {
         var ticket = await FindWorkerTicketAsync(id, cancellationToken);
         if (ticket is null) return Forbid();
-        if (ticket.Status == ClassroomRepairTicketStatus.Completed) return Conflict("工单已完成。");
-        if (!ticket.AssignedToUserId.HasValue) return Conflict("工单尚未分派维修员。");
+        if (ticket.Status == ClassroomRepairTicketStatus.Completed) return Conflict(SharedResourceText.Get("ClassroomRepairs.Messages.OrderCompleted"));
+        if (!ticket.AssignedToUserId.HasValue) return Conflict(SharedResourceText.Get("ClassroomRepairs.Messages.AssigneeMissing"));
         ticket.Status = ClassroomRepairTicketStatus.InProgress;
         ticket.StartedAt ??= DateTime.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
@@ -199,7 +200,7 @@ public sealed class ClassroomRepairsController(
     {
         var ticket = await FindWorkerTicketAsync(id, cancellationToken);
         if (ticket is null) return Forbid();
-        if (ticket.Status == ClassroomRepairTicketStatus.Completed) return Conflict("工单已完成。");
+        if (ticket.Status == ClassroomRepairTicketStatus.Completed) return Conflict(SharedResourceText.Get("ClassroomRepairs.Messages.OrderCompleted"));
         // Older submitted tickets already marked resources unavailable when first reported.
         var wasConfirmed = ticket.Status is ClassroomRepairTicketStatus.Assigned or ClassroomRepairTicketStatus.InProgress ||
             (ticket.Status == ClassroomRepairTicketStatus.Submitted && ticket.InitialTeacherNotifiedAt.HasValue);

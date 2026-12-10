@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Academic;
@@ -40,7 +41,7 @@ public sealed class ArchivesController(AppDbContext db, ICurrentUserDataScope sc
     [HttpPost("apply")]
     public async Task<ActionResult> Apply(string kind, ArchiveBatchRequest request, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(request.Reason)) return BadRequest("请填写归档或恢复原因。");
+        if (string.IsNullOrWhiteSpace(request.Reason)) return BadRequest(SharedResourceText.Get("Archives.Messages.ReasonRequired"));
         var results = new List<object>();
         foreach (var id in request.Ids.Distinct())
         {

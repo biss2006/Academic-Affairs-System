@@ -210,7 +210,7 @@ public sealed class GradesController(
                 request.RegularWeight,
                 request.FinalWeight,
                 items))
-            return ValidationProblem("平时、期末与所有分项的比例必须合计 100%。");
+            return ValidationProblem(SharedResourceText.Get("Grades.Errors.CourseworkFinalExamAndComponentWeightsMustTotal100"));
 
         var task = await AccessibleTasks()
             .Include(x => x.Teachers)
@@ -219,12 +219,12 @@ public sealed class GradesController(
             .FirstOrDefaultAsync(x => x.Id == request.TeachingTaskId, cancellationToken);
         if (task is null) return NotFound();
         if (task.Status is not (TeachingTaskStatus.Published or TeachingTaskStatus.Closed))
-            return ConflictProblem("只有已发布或已结课的教学班可以建立成绩单。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.OnlyPublishedOrCompletedTeachingClassesCanHaveAGradeSheet"));
         if (!CanInitialize(task)) return Forbid();
         if (await db.GradeSheets.AnyAsync(
                 x => x.TeachingTaskId == task.Id,
                 cancellationToken))
-            return ConflictProblem("该教学班已经建立成绩单。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.AGradeSheetAlreadyExistsForThisTeachingClass"));
 
         var studentIds = await TeachingTaskRosterQuery
             .ForTask(db, task.Id)
@@ -232,7 +232,7 @@ public sealed class GradesController(
             .Select(x => x.Id)
             .ToListAsync(cancellationToken);
         if (studentIds.Count == 0)
-            return ConflictProblem("教学班当前没有有效学生，无法建立成绩单。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.TheTeachingClassHasNoEligibleStudentsForAGradeSheet"));
 
         // Applications can be approved before the grade sheet exists. Apply the
         // most recent approval when the student's initial record is created.
@@ -511,7 +511,7 @@ public sealed class GradesController(
                 request.RegularWeight,
                 request.FinalWeight,
                 items))
-            return ValidationProblem("平时、期末与所有分项的比例必须合计 100%。");
+            return ValidationProblem(SharedResourceText.Get("Grades.Errors.CourseworkFinalExamAndComponentWeightsMustTotal100"));
 
         var sheet = await AccessibleSheets()
             .Include(x => x.Items)
@@ -526,9 +526,9 @@ public sealed class GradesController(
         if (sheet is null) return NotFound();
         if (!CanEditScores(sheet.TeachingTask!)) return Forbid();
         if (sheet.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned))
-            return ConflictProblem("当前状态不能修改成绩构成。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.TheGradeStructureCannotBeChangedInTheCurrentState"));
         if (sheet.Records.Any(record => record.ScoreSubmissions.Count != 0))
-            return ConflictProblem("已有成绩分项完成分批提交，不能再修改成绩构成。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.TheGradeStructureCannotBeChangedAfterComponentsHaveBeenSubmitted"));
 
         sheet.RegularWeight = request.RegularWeight;
         sheet.FinalWeight = request.FinalWeight;
@@ -579,19 +579,19 @@ public sealed class GradesController(
         if (sheet is null) return NotFound();
         if (!CanEditScores(sheet.TeachingTask!)) return Forbid();
         if (sheet.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned))
-            return ConflictProblem("成绩单提交后不能继续修改。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.TheGradeSheetCannotBeChangedAfterSubmission"));
 
         var records = sheet.Records.ToDictionary(x => x.Id);
         if (request.Records.Select(x => x.Id).Distinct().Count() != request.Records.Count ||
             request.Records.Any(x => !records.ContainsKey(x.Id)))
-            return ValidationProblem("包含无效或重复的成绩记录。");
+            return ValidationProblem(SharedResourceText.Get("Grades.Errors.TheRequestContainsInvalidOrDuplicateGradeRecords"));
 
         var itemsById = sheet.Items.ToDictionary(item => item.Id);
         foreach (var item in request.Records)
         {
             if (!ValidScore(item.RegularScore) ||
                 !ValidScore(item.FinalScore))
-                return ValidationProblem("成绩必须在 0—100 分之间。");
+                return ValidationProblem(SharedResourceText.Get("Grades.Errors.GradesMustBeBetween0And100"));
             if (item.Result.HasValue &&
                 item.ExamStatus is GradeExamStatus.Normal or GradeExamStatus.Deferred or GradeExamStatus.Makeup &&
                 !GradeCalculator.IsResultValid(sheet.EvaluationMethod, item.Result))
@@ -603,23 +603,23 @@ public sealed class GradesController(
 
             var record = records[item.Id];
             if (record.ExamStatus == GradeExamStatus.Disqualified || item.ExamStatus == GradeExamStatus.Disqualified)
-                return ConflictProblem("取消考试资格的学生成绩由考勤资格审核管理，不能在此修改。");
+                return ConflictProblem(SharedResourceText.Get("Grades.Messages.DisqualifiedGradeManagedByAttendance"));
             if (record.ScoreSubmissions.Count != 0 &&
                 record.ExamStatus != item.ExamStatus)
-                return ConflictProblem("已有分项提交的学生不能修改考试状态。");
+                return ConflictProblem(SharedResourceText.Get("Grades.Errors.ExamStatusCannotBeChangedAfterAComponentIsSubmitted"));
             if (HasSubmission(record, GradeScoreComponentType.RegularScore) &&
                 record.RegularScore != item.RegularScore)
-                return ConflictProblem("已提交的平时成绩不能修改。");
+                return ConflictProblem(SharedResourceText.Get("Grades.Errors.SubmittedCourseworkGradesCannotBeChanged"));
             if (HasSubmission(record, GradeScoreComponentType.FinalScore) &&
                 record.FinalScore != item.FinalScore)
-                return ConflictProblem("已提交的期末成绩不能修改。");
+                return ConflictProblem(SharedResourceText.Get("Grades.Errors.SubmittedFinalExamGradesCannotBeChanged"));
             if (HasSubmission(record, GradeScoreComponentType.FinalEvaluation) &&
                 record.Result != item.Result)
-                return ConflictProblem("已提交的最终评价不能修改。");
+                return ConflictProblem(SharedResourceText.Get("Grades.Errors.SubmittedFinalEvaluationsCannotBeChanged"));
             if (record.ScoreSubmissions.Any(submission =>
                     submission.GradeSubmissionBatchId.HasValue) &&
                 record.Notes != Normalize(item.Notes))
-                return ConflictProblem("已进入审核发布流程的学生成绩备注不能修改。");
+                return ConflictProblem(SharedResourceText.Get("Grades.Errors.NotesCannotBeChangedAfterGradesEnterTheReviewAndPublicationProcess"));
             record.RegularScore = item.RegularScore;
             record.FinalScore = item.FinalScore;
             record.ExamStatus = item.ExamStatus;
@@ -634,7 +634,7 @@ public sealed class GradesController(
                 foreach (var scoreEntry in item.ItemScores)
                 {
                     if (!ValidScore(scoreEntry.Score))
-                        return ValidationProblem("分项成绩必须在 0—100 分之间。");
+                        return ValidationProblem(SharedResourceText.Get("Grades.Errors.ComponentGradesMustBeBetween0And100"));
                     if (!itemsById.TryGetValue(
                             scoreEntry.GradeItemId,
                             out var gradeItem) ||
@@ -647,12 +647,12 @@ public sealed class GradesController(
                             GradeScoreComponentType.GradeItemScore,
                             scoreEntry.GradeItemId) &&
                         existing.Score != scoreEntry.Score)
-                        return ConflictProblem(GradeMessage($"已提交的“{gradeItem.Name}”成绩不能修改。", $"Submitted grades for “{gradeItem.Name}” cannot be changed."));
+                        return ConflictProblem(SharedResourceText.Get("Grades.Messages.SubmittedItemCannotEdit", gradeItem.Name));
                     if (gradeItem.SourceType ==
                             GradeItemSourceType.ExperimentSummary &&
                         existing.Score != scoreEntry.Score)
                         return ConflictProblem(
-                            GradeMessage($"“{gradeItem.Name}”来自实验成绩快照，不能手工修改；请重新导入实验成绩。", $"“{gradeItem.Name}” comes from a lab grade snapshot and cannot be edited manually; import lab grades again."));
+                            SharedResourceText.Get("Grades.Messages.LabSnapshotCannotEdit", gradeItem.Name));
                     existing.Score = scoreEntry.Score;
                 }
             }
@@ -684,36 +684,36 @@ public sealed class GradesController(
         if (sheet is null) return NotFound();
         if (!CanEditScores(sheet.TeachingTask!)) return Forbid();
         if (sheet.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned))
-            return ConflictProblem("只有录入中或已退回的成绩单可以分批提交。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.OnlyDraftOrReturnedGradeSheetsCanBeSubmittedInBatches"));
 
         var recordIds = request.RecordIds.Distinct().ToHashSet();
         if (recordIds.Count == 0 || recordIds.Count != request.RecordIds.Count)
-            return ValidationProblem("请选择不重复的学生成绩记录。");
+            return ValidationProblem(SharedResourceText.Get("Grades.Errors.SelectDistinctStudentGradeRecords"));
         var records = sheet.Records.Where(x => recordIds.Contains(x.Id)).ToList();
         if (records.Count != recordIds.Count)
-            return ValidationProblem("包含不属于当前成绩单的学生记录。");
+            return ValidationProblem(SharedResourceText.Get("Grades.Errors.SomeStudentRecordsDoNotBelongToThisGradeSheet"));
 
         var gradeItemIds = (request.GradeItemIds ?? []).Distinct().ToHashSet();
         if (gradeItemIds.Count != (request.GradeItemIds?.Count ?? 0) ||
             gradeItemIds.Any(itemId => sheet.Items.All(item => item.Id != itemId)))
-            return ValidationProblem("包含无效或重复的成绩分项。");
+            return ValidationProblem(SharedResourceText.Get("Grades.Errors.TheRequestContainsInvalidOrDuplicateGradeComponents"));
         if (!request.RegularScore && !request.FinalScore &&
             !request.FinalEvaluation && gradeItemIds.Count == 0)
-            return ValidationProblem("请至少选择一个要提交的成绩分项。");
+            return ValidationProblem(SharedResourceText.Get("Grades.Errors.SelectAtLeastOneGradeComponentToSubmit"));
         if (request.FinalEvaluation &&
             sheet.EvaluationMethod == GradeEvaluationMethod.Percentage)
-            return ValidationProblem("百分制成绩没有单独的最终评价分项。");
+            return ValidationProblem(SharedResourceText.Get("Grades.Errors.PercentageGradingHasNoSeparateFinalEvaluationComponent"));
 
         foreach (var record in records)
         {
             if (request.RegularScore &&
                 record.ExamStatus == GradeExamStatus.Normal &&
                 sheet.RegularWeight > 0 && !record.RegularScore.HasValue)
-                return ConflictProblem(GradeMessage($"{record.Student?.Name ?? "所选学生"}缺少平时成绩。", $"{record.Student?.Name ?? "The selected student"} is missing a coursework grade."));
+                return ConflictProblem(SharedResourceText.Get("Grades.Messages.CourseworkRequired", record.Student?.Name ?? SharedResourceText.Get("Grades.Messages.SelectedStudent")));
             if (request.FinalScore &&
                 record.ExamStatus == GradeExamStatus.Normal &&
                 sheet.FinalWeight > 0 && !record.FinalScore.HasValue)
-                return ConflictProblem(GradeMessage($"{record.Student?.Name ?? "所选学生"}缺少期末成绩。", $"{record.Student?.Name ?? "The selected student"} is missing a final exam grade."));
+                return ConflictProblem(SharedResourceText.Get("Grades.Messages.FinalExamRequired", record.Student?.Name ?? SharedResourceText.Get("Grades.Messages.SelectedStudent")));
             foreach (var gradeItemId in gradeItemIds)
             {
                 var gradeItem = sheet.Items.Single(item => item.Id == gradeItemId);
@@ -721,12 +721,12 @@ public sealed class GradesController(
                 if (record.ExamStatus == GradeExamStatus.Normal &&
                     gradeItem.Weight > 0 && !score.Score.HasValue)
                     return ConflictProblem(
-                        GradeMessage($"{record.Student?.Name ?? "所选学生"}缺少“{gradeItem.Name}”成绩。", $"{record.Student?.Name ?? "The selected student"} is missing a grade for “{gradeItem.Name}”."));
+                        SharedResourceText.Get("Grades.Messages.ItemGradeRequired", record.Student?.Name ?? SharedResourceText.Get("Grades.Messages.SelectedStudent"), gradeItem.Name));
             }
             if (request.FinalEvaluation &&
                 record.ExamStatus == GradeExamStatus.Normal &&
                 !GradeCalculator.IsResultValid(sheet.EvaluationMethod, record.Result))
-                return ConflictProblem(GradeMessage($"{record.Student?.Name ?? "所选学生"}缺少最终评价。", $"{record.Student?.Name ?? "The selected student"} is missing a final evaluation."));
+                return ConflictProblem(SharedResourceText.Get("Grades.Messages.FinalEvaluationRequired", record.Student?.Name ?? SharedResourceText.Get("Grades.Messages.SelectedStudent")));
         }
 
         var now = DateTime.UtcNow;
@@ -774,19 +774,19 @@ public sealed class GradesController(
         if (sheet is null) return NotFound();
         if (!CanEditScores(sheet.TeachingTask!)) return Forbid();
         if (sheet.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned))
-            return ConflictProblem("当前成绩单状态不能提交部分学生审核。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.SelectedStudentGradesCannotBeSubmittedInTheCurrentState"));
 
         var recordIds = request.RecordIds.Distinct().ToHashSet();
         if (recordIds.Count == 0 || recordIds.Count != request.RecordIds.Count)
-            return ValidationProblem("请选择不重复的学生成绩记录。");
+            return ValidationProblem(SharedResourceText.Get("Grades.Errors.SelectDistinctStudentGradeRecords"));
         var records = sheet.Records.Where(record => recordIds.Contains(record.Id)).ToList();
         if (records.Count != recordIds.Count)
-            return ValidationProblem("包含不属于当前成绩单的学生记录。");
+            return ValidationProblem(SharedResourceText.Get("Grades.Errors.SomeStudentRecordsDoNotBelongToThisGradeSheet"));
         if (records.Any(record => record.PublishedAt.HasValue))
-            return ConflictProblem("所选学生中包含已发布成绩，不能重复提交。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.SelectedStudentsIncludePublishedGradesThatCannotBeResubmitted"));
         if (records.Any(record => record.ScoreSubmissions.Any(
                 submission => submission.GradeSubmissionBatchId.HasValue)))
-            return ConflictProblem("所选学生已有成绩批次正在审核或已经发布。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.ASelectedStudentSGradeBatchIsAlreadyUnderReviewOrPublished"));
 
         foreach (var record in records)
         {
@@ -794,11 +794,11 @@ public sealed class GradesController(
             if (sheet.EvaluationMethod == GradeEvaluationMethod.Percentage &&
                 record.ExamStatus == GradeExamStatus.Normal &&
                 !record.TotalScore.HasValue)
-                return ConflictProblem(GradeMessage($"{record.Student?.Name ?? "所选学生"}仍缺少必填成绩分项。", $"{record.Student?.Name ?? "The selected student"} is missing a required grade component."));
+                return ConflictProblem(SharedResourceText.Get("Grades.Messages.RequiredItemMissing", record.Student?.Name ?? SharedResourceText.Get("Grades.Messages.SelectedStudent")));
             if (sheet.EvaluationMethod != GradeEvaluationMethod.Percentage &&
                 record.ExamStatus == GradeExamStatus.Normal &&
                 !GradeCalculator.IsResultValid(sheet.EvaluationMethod, record.Result))
-                return ConflictProblem(GradeMessage($"{record.Student?.Name ?? "所选学生"}仍未完成最终评价。", $"{record.Student?.Name ?? "The selected student"} has no final evaluation."));
+                return ConflictProblem(SharedResourceText.Get("Grades.Messages.FinalEvaluationMissing", record.Student?.Name ?? SharedResourceText.Get("Grades.Messages.SelectedStudent")));
         }
 
         var now = DateTime.UtcNow;
@@ -835,8 +835,8 @@ public sealed class GradesController(
 
         await NotificationService.SendToRoleAsync(db,
             SystemRoles.CollegeAdmin,
-            "部分学生成绩待审核",
-            $"《{sheet.TeachingTask!.Course!.Name}》已提交 {records.Count} 名学生的成绩，请及时审核。",
+            SharedResourceText.GetDefault("Notifications.Templates.Grades.BatchPending"),
+            SharedResourceText.GetDefault("Notifications.Templates.Grades.BatchPendingDetail", sheet.TeachingTask!.Course!.Name, records.Count),
             sheet.TeachingTask.Course.CollegeId,
             $"/grades?sheetId={sheet.Id}",
             cancellationToken,
@@ -861,9 +861,9 @@ public sealed class GradesController(
         var scope = currentUserDataScope.Current;
         if (scope.Scope == DataScope.College &&
             batch.GradeSheet!.TeachingTask!.Course!.CollegeId != scope.RestrictedCollegeId)
-            return ConflictProblem("您只能审核本学院课程的成绩批次。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.YouCanOnlyReviewGradeBatchesForYourCollegeSCourses"));
         if (batch.Status != GradeSheetStatus.Submitted)
-            return ConflictProblem("只有待审核的部分成绩批次可以通过审核。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.OnlyPartialGradeBatchesAwaitingReviewCanBeApproved"));
 
         batch.Status = GradeSheetStatus.Approved;
         batch.ReviewedAt = DateTime.UtcNow;
@@ -897,11 +897,11 @@ public sealed class GradesController(
         var scope = currentUserDataScope.Current;
         if (scope.Scope == DataScope.College &&
             batch.GradeSheet!.TeachingTask!.Course!.CollegeId != scope.RestrictedCollegeId)
-            return ConflictProblem("您只能审核本学院课程的成绩批次。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.YouCanOnlyReviewGradeBatchesForYourCollegeSCourses"));
         if (batch.Status != GradeSheetStatus.Submitted)
-            return ConflictProblem("只有待审核的部分成绩批次可以退回。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.OnlyPartialGradeBatchesAwaitingReviewCanBeReturned"));
         if (string.IsNullOrWhiteSpace(request.Comment))
-            return ValidationProblem("退回时必须填写修改意见。");
+            return ValidationProblem(SharedResourceText.Get("Grades.Errors.EnterRevisionCommentsWhenReturningGrades"));
 
         batch.Status = GradeSheetStatus.Returned;
         batch.ReviewedAt = DateTime.UtcNow;
@@ -937,7 +937,7 @@ public sealed class GradesController(
         if (batch is null) return NotFound();
         if (!IsPublisher()) return Forbid();
         if (batch.Status != GradeSheetStatus.Approved)
-            return ConflictProblem("只有审核通过的部分成绩批次可以发布。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.OnlyApprovedPartialGradeBatchesCanBePublished"));
 
         var now = DateTime.UtcNow;
         batch.Status = GradeSheetStatus.Published;
@@ -958,8 +958,8 @@ public sealed class GradesController(
             .Distinct()
             .ToList();
         await NotificationService.SendToUserIdsAsync(db, studentUserIds,
-            "成绩已发布",
-            $"《{batch.GradeSheet!.TeachingTask!.Course!.Name}》成绩已正式发布，请前往成绩单查看。",
+            SharedResourceText.GetDefault("Notifications.Templates.Grades.Published"),
+            SharedResourceText.GetDefault("Notifications.Templates.Grades.PublishedDetail", batch.GradeSheet!.TeachingTask!.Course!.Name),
             "/grades", cancellationToken, NotificationCategory.Grade);
         return NoContent();
     }
@@ -986,12 +986,12 @@ public sealed class GradesController(
         if (sheet.Status is not (
                 GradeSheetStatus.Draft or
                 GradeSheetStatus.Returned))
-            return ConflictProblem("成绩单提交后不能导入实验成绩。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.LabGradesCannotBeImportedAfterSubmission"));
 
         var targetItem = sheet.Items.FirstOrDefault(x =>
             x.Id == request.GradeItemId);
         if (targetItem is null)
-            return ValidationProblem("请选择当前成绩单中的有效分项。");
+            return ValidationProblem(SharedResourceText.Get("Grades.Errors.SelectAValidComponentFromTheCurrentGradeSheet"));
         var aggregate = await ExperimentGradeAggregationService.CalculateAsync(
             db,
             sheet.TeachingTaskId,
@@ -999,7 +999,7 @@ public sealed class GradesController(
             cancellationToken);
         if (aggregate.PublishedProjectCount == 0)
             return ConflictProblem(
-                "该教学任务尚无已发布的实验项目成绩，无法导入。");
+                SharedResourceText.Get("Grades.Errors.ThereAreNoPublishedLabProjectGradesToImportForThisTeachingTask"));
 
         var imported = 0;
         var missing = 0;
@@ -1055,15 +1055,15 @@ public sealed class GradesController(
         if (sheet is null) return NotFound();
         if (!CanEditScores(sheet.TeachingTask!)) return Forbid();
         if (sheet.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned))
-            return ConflictProblem("只有草稿或已退回成绩单可以提交。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.OnlyDraftOrReturnedGradeSheetsCanBeSubmitted"));
         if (sheet.Records.Count == 0)
-            return ConflictProblem("成绩单没有学生记录。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.TheGradeSheetHasNoStudentRecords"));
         if (await db.GradeSubmissionBatches.AnyAsync(batch =>
                 batch.GradeSheetId == id &&
                 (batch.Status == GradeSheetStatus.Submitted ||
                  batch.Status == GradeSheetStatus.Approved),
                 cancellationToken))
-            return ConflictProblem("仍有部分学生成绩批次正在审核或等待发布，请处理完成后再提交整单。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.SomeStudentGradeBatchesAreStillUnderReviewOrAwaitingPublicationCompleteThemBeforeSubmittingTheFullSheet"));
 
         // Final recalculation pass before submit
         foreach (var record in sheet.Records)
@@ -1073,12 +1073,12 @@ public sealed class GradesController(
             sheet.Records.Any(x =>
                 x.ExamStatus == GradeExamStatus.Normal &&
                 !x.TotalScore.HasValue))
-            return ConflictProblem("仍有学生缺少必填成绩分项，请补充后再提交。", "grades.required_entries_missing");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.SomeStudentsAreMissingRequiredGradeComponentsCompleteThemBeforeSubmitting"), "grades.required_entries_missing");
         if (sheet.EvaluationMethod != GradeEvaluationMethod.Percentage &&
             sheet.Records.Any(x =>
                 x.ExamStatus == GradeExamStatus.Normal &&
                 !GradeCalculator.IsResultValid(sheet.EvaluationMethod, x.Result)))
-            return ConflictProblem("仍有学生未完成最终评价，请先使用定级工具或逐一选择结果。", "grades.required_entries_missing");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.SomeStudentsLackAFinalEvaluationUseTheGradingToolOrSelectEachResultFirst"), "grades.required_entries_missing");
         sheet.Status = GradeSheetStatus.Submitted;
         sheet.SubmittedAt = DateTime.UtcNow;
         sheet.ReviewComment = null;
@@ -1089,8 +1089,8 @@ public sealed class GradesController(
         var collegeId = sheet.TeachingTask.Course.CollegeId;
         await NotificationService.SendToRoleAsync(db,
             SystemRoles.CollegeAdmin,
-            "成绩单待审核",
-            $"《{courseName}》成绩已提交，请及时审核。",
+            SharedResourceText.GetDefault("Notifications.Templates.Grades.Pending"),
+            SharedResourceText.GetDefault("Notifications.Templates.Grades.PendingDetail", courseName),
             collegeId,
             $"/grades?sheetId={sheet.Id}",
             cancellationToken,
@@ -1118,20 +1118,20 @@ public sealed class GradesController(
         if (sheet is null) return NotFound();
         if (!CanEditScores(sheet.TeachingTask!)) return Forbid();
         if (sheet.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned))
-            return ConflictProblem("只有草稿或已退回成绩单可以使用定级工具。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.TheGradingToolIsOnlyAvailableForDraftOrReturnedGradeSheets"));
         if (sheet.EvaluationMethod == GradeEvaluationMethod.Percentage)
-            return ConflictProblem("百分制成绩不需要定级工具。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.PercentageGradingDoesNotRequireTheGradingTool"));
         if (request.PassScore is < 0 or > 100 ||
             request.AMinimum is < 0 or > 100 ||
             request.BMinimum is < 0 or > 100 ||
             request.CMinimum is < 0 or > 100 ||
             request.DMinimum is < 0 or > 100)
-            return ValidationProblem("定级分数线必须在 0—100 分之间。");
+            return ValidationProblem(SharedResourceText.Get("Grades.Errors.GradeThresholdsMustBeBetween0And100"));
         if (sheet.EvaluationMethod == GradeEvaluationMethod.LetterGrade &&
             !(request.AMinimum > request.BMinimum &&
               request.BMinimum > request.CMinimum &&
               request.CMinimum > request.DMinimum))
-            return ValidationProblem("ABCDE 分数线必须满足 A > B > C > D。");
+            return ValidationProblem(SharedResourceText.Get("Grades.Errors.ABCDEThresholdsMustSatisfyABCD"));
 
         var updated = 0;
         foreach (var record in sheet.Records)
@@ -1173,12 +1173,10 @@ public sealed class GradesController(
         var scope = currentUserDataScope.Current;
         if (scope.Scope == DataScope.College &&
             sheet.TeachingTask!.Course!.CollegeId != scope.RestrictedCollegeId)
-            return ConflictProblem(GradeMessage(
-                $"该课程属于{sheet.TeachingTask.Course.College!.Name}，您只能审核本学院课程的成绩单。",
-                $"This course belongs to {sheet.TeachingTask.Course.College!.Name}; you can only review grade sheets for your own college."));
+            return ConflictProblem(SharedResourceText.Get("Grades.Messages.CollegeScopeOnly", sheet.TeachingTask.Course.College!.Name));
 
         if (sheet.Status != GradeSheetStatus.Submitted)
-            return ConflictProblem("只有待审核成绩单可以通过审核。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.OnlyGradeSheetsAwaitingReviewCanBeApproved"));
         sheet.Status = GradeSheetStatus.Approved;
         sheet.ReviewedAt = DateTime.UtcNow;
         sheet.ReviewedByUserId = currentUserDataScope.Current.UserId;
@@ -1194,8 +1192,8 @@ public sealed class GradesController(
             .Select(id => id!.Value)
             .ToListAsync(cancellationToken);
         await NotificationService.SendToUserIdsAsync(db, teacherUserIds,
-            "成绩审核通过",
-            $"《{sheet.TeachingTask!.Course!.Name}》成绩已通过学院审核，等待校级发布。",
+            SharedResourceText.GetDefault("Notifications.Templates.Grades.Approved"),
+            SharedResourceText.GetDefault("Notifications.Templates.Grades.ApprovedDetail", sheet.TeachingTask!.Course!.Name),
             "/grades", cancellationToken, NotificationCategory.Grade);
         return NoContent();
     }
@@ -1219,14 +1217,12 @@ public sealed class GradesController(
         var scope = currentUserDataScope.Current;
         if (scope.Scope == DataScope.College &&
             sheet.TeachingTask!.Course!.CollegeId != scope.RestrictedCollegeId)
-            return ConflictProblem(GradeMessage(
-                $"该课程属于{sheet.TeachingTask.Course.College!.Name}，您只能审核本学院课程的成绩单。",
-                $"This course belongs to {sheet.TeachingTask.Course.College!.Name}; you can only review grade sheets for your own college."));
+            return ConflictProblem(SharedResourceText.Get("Grades.Messages.CollegeScopeOnly", sheet.TeachingTask.Course.College!.Name));
 
         if (sheet.Status != GradeSheetStatus.Submitted)
-            return ConflictProblem("只有待审核成绩单可以退回。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.OnlyGradeSheetsAwaitingReviewCanBeReturned"));
         if (string.IsNullOrWhiteSpace(request.Comment))
-            return ValidationProblem("退回时必须填写修改意见。");
+            return ValidationProblem(SharedResourceText.Get("Grades.Errors.EnterRevisionCommentsWhenReturningGrades"));
         sheet.Status = GradeSheetStatus.Returned;
         sheet.ReviewedAt = DateTime.UtcNow;
         sheet.ReviewedByUserId = currentUserDataScope.Current.UserId;
@@ -1245,8 +1241,8 @@ public sealed class GradesController(
             .Select(id => id!.Value)
             .ToListAsync(cancellationToken);
         await NotificationService.SendToUserIdsAsync(db, teacherUserIds,
-            "成绩被退回",
-            $"《{sheet.TeachingTask!.Course!.Name}》成绩被退回修改：{sheet.ReviewComment}",
+            SharedResourceText.GetDefault("Notifications.Templates.Grades.Returned"),
+            SharedResourceText.GetDefault("Notifications.Templates.Grades.ReturnedDetail", sheet.TeachingTask!.Course!.Name, sheet.ReviewComment),
             "/grades", cancellationToken, NotificationCategory.Grade);
         return NoContent();
     }
@@ -1265,7 +1261,7 @@ public sealed class GradesController(
         if (sheet is null) return NotFound();
         if (!IsPublisher()) return Forbid();
         if (sheet.Status != GradeSheetStatus.Approved)
-            return ConflictProblem("只有审核通过的成绩单可以发布。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.OnlyApprovedGradeSheetsCanBePublished"));
 
         // Students already released through an earlier partial batch must not
         // receive a duplicate publication notification when the class finishes.
@@ -1283,8 +1279,8 @@ public sealed class GradesController(
         await db.SaveChangesAsync(cancellationToken);
 
         await NotificationService.SendToUserIdsAsync(db, studentUserIds,
-            "成绩已发布",
-            $"《{sheet.TeachingTask!.Course!.Name}》成绩已正式发布，请前往成绩单查看。",
+            SharedResourceText.GetDefault("Notifications.Templates.Grades.Published"),
+            SharedResourceText.GetDefault("Notifications.Templates.Grades.PublishedDetail", sheet.TeachingTask!.Course!.Name),
             "/grades", cancellationToken, NotificationCategory.Grade);
         return NoContent();
     }
@@ -1503,7 +1499,7 @@ public sealed class GradesController(
         if (sheet is null) return NotFound();
         if (!CanEditScores(sheet.TeachingTask!)) return Forbid();
         if (sheet.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned))
-            return ConflictProblem("只有草稿或已退回成绩单可以导入成绩。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.GradesCanOnlyBeImportedIntoDraftOrReturnedGradeSheets"));
         var itemNames = sheet.Items.Select(i => i.Name).ToList();
         var headers = new List<string> { "学号", "姓名", "班级", "平时成绩" };
         headers.AddRange(itemNames);
@@ -1523,7 +1519,7 @@ public sealed class GradesController(
         }
 
         if (rows.Count == 0)
-            return ValidationProblem("Excel 中没有可导入的成绩数据。");
+            return ValidationProblem(SharedResourceText.Get("Grades.Errors.TheExcelFileContainsNoGradesToImport"));
 
         var studentMap = sheet.Records.ToDictionary(
             x => x.Student!.StudentNumber,
@@ -1537,35 +1533,31 @@ public sealed class GradesController(
             var studentNumber = row["学号"]?.Trim();
             if (string.IsNullOrWhiteSpace(studentNumber))
             {
-                errors.Add(GradeMessage($"第 {row.RowNumber} 行：学号不能为空。", $"Row {row.RowNumber}: student number is required."));
+                errors.Add(SharedResourceText.Get("Grades.Messages.Import.StudentNumberRequired", row.RowNumber));
                 continue;
             }
             if (!studentMap.TryGetValue(studentNumber, out var record))
             {
-                errors.Add(GradeMessage($"第 {row.RowNumber} 行：学号“{studentNumber}”不在本成绩单中。", $"Row {row.RowNumber}: student number “{studentNumber}” is not on this grade sheet."));
+                errors.Add(SharedResourceText.Get("Grades.Messages.Import.StudentNotOnSheet", row.RowNumber, studentNumber));
                 continue;
             }
             if (!firstRowsByStudent.TryAdd(studentNumber, row.RowNumber))
             {
                 var firstRow = firstRowsByStudent[studentNumber];
-                errors.Add(GradeMessage(
-                    $"第 {row.RowNumber} 行：学号“{studentNumber}”已在第 {firstRow} 行出现。",
-                    $"Row {row.RowNumber}: student number “{studentNumber}” already appears on row {firstRow}."));
+                errors.Add(SharedResourceText.Get("Grades.Messages.Import.DuplicateStudent", row.RowNumber, studentNumber, firstRow));
                 continue;
             }
             var examStatusText = row["考试状态"];
             if (record.ExamStatus == GradeExamStatus.Disqualified)
             {
                 if (examStatusText != "取消考试资格")
-                    errors.Add(GradeMessage($"第 {row.RowNumber} 行：该学生已取消考试资格，不能导入成绩。", $"Row {row.RowNumber}: the student is disqualified from the exam."));
+                    errors.Add(SharedResourceText.Get("Grades.Messages.Import.StudentDisqualified", row.RowNumber));
                 continue;
             }
             if (record.ExamStatus == GradeExamStatus.Makeup || examStatusText == "补考")
             {
                 if (record.ExamStatus != GradeExamStatus.Makeup || examStatusText != "补考")
-                    errors.Add(GradeMessage(
-                        $"第 {row.RowNumber} 行：补考成绩请在补考管理中修改，导入时请保留原考试状态。",
-                        $"Row {row.RowNumber}: manage makeup grades in Makeup Exams and keep the original exam status in this file."));
+                    errors.Add(SharedResourceText.Get("Grades.Messages.Import.ManageMakeupInMakeupExams", row.RowNumber));
                 continue;
             }
 
@@ -1582,9 +1574,7 @@ public sealed class GradesController(
                 if (item.SourceType == GradeItemSourceType.ExperimentSummary)
                 {
                     if (score.HasValue && score != existing?.Score)
-                        errors.Add(GradeMessage(
-                            $"第 {row.RowNumber} 行：“{item.Name}”来自实验成绩汇总，请保留原值或留空。",
-                            $"Row {row.RowNumber}: “{item.Name}” comes from lab results. Leave the original value or keep the cell blank."));
+                        errors.Add(SharedResourceText.Get("Grades.Messages.Import.LabSnapshotPreserveValue", row.RowNumber, item.Name));
                     continue;
                 }
                 if (existing is not null) itemScores.Add((existing, score));
@@ -1599,9 +1589,7 @@ public sealed class GradesController(
                 _ => null
             };
             if (examStatus is null)
-                errors.Add(GradeMessage(
-                    $"第 {row.RowNumber} 行：考试状态“{examStatusText}”无效，请填写正常、缺考、缓考或免修。",
-                    $"Row {row.RowNumber}: exam status “{examStatusText}” is invalid. Enter 正常, 缺考, 缓考 or 免修."));
+                errors.Add(SharedResourceText.Get("Grades.Messages.Import.InvalidExamStatus", row.RowNumber, examStatusText));
 
             var result = ParseGradeResult(
                 row["最终评价"], sheet.EvaluationMethod, row.RowNumber, errors);
@@ -1624,7 +1612,7 @@ public sealed class GradesController(
                         itemScore.Existing.GradeItemId) &&
                     itemScore.Existing.Score != itemScore.Score))
             {
-                errors.Add(GradeMessage($"第 {row.RowNumber} 行：包含已提交或已发布的成绩，不能覆盖修改。", $"Row {row.RowNumber}: submitted or published grades cannot be overwritten."));
+                errors.Add(SharedResourceText.Get("Grades.Messages.Import.CannotOverwritePublished", row.RowNumber));
                 continue;
             }
 
@@ -1667,7 +1655,7 @@ public sealed class GradesController(
             })
             .FirstOrDefaultAsync(cancellationToken);
         if (student is null)
-            return ConflictProblem("当前账号未关联有效学生档案。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.TheCurrentAccountIsNotLinkedToAValidStudentRecord"));
 
         var source = db.GradeRecords.AsNoTracking()
             .Where(x =>
@@ -1735,7 +1723,7 @@ public sealed class GradesController(
                 x.AdministrativeClass.Major!.CollegeId))
             .FirstOrDefaultAsync(cancellationToken);
         if (student is null)
-            return ConflictProblem("当前账号未关联有效学生档案。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.TheCurrentAccountIsNotLinkedToAValidStudentRecord"));
 
         var overview = await (cache ?? NoOpAppCache.Instance).GetOrCreateAsync(
             AppCacheKeys.StudentAcademicOverview(student.Id),
@@ -2111,7 +2099,7 @@ public sealed class GradesController(
         }
         catch (DbUpdateException)
         {
-            return ConflictProblem("成绩单已存在，或关联学生与教学班已发生变化。");
+            return ConflictProblem(SharedResourceText.Get("Grades.Errors.TheGradeSheetAlreadyExistsOrItsStudentsOrTeachingClassHaveChanged"));
         }
     }
 
@@ -2170,11 +2158,8 @@ public sealed class GradesController(
         ["ABCDE 分数线必须满足 A > B > C > D。"] = "Grades.Errors.ABCDEThresholdsMustSatisfyABCD",
     };
 
-    private static string GradeMessage(string chinese, string english) =>
-        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en" ? english : chinese;
-
     private string LocalizeGradeError(string detail) =>
-        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en" && ErrorResourceKeys.TryGetValue(detail, out var key)
+        ErrorResourceKeys.TryGetValue(detail, out var key)
             ? SharedResourceText.Get(localizer, key)
             : detail;
 
@@ -2197,7 +2182,7 @@ public sealed class GradesController(
         foreach (var error in errors.Take(50))
             ModelState.AddModelError("file", error);
         if (errors.Count > 50)
-            ModelState.AddModelError("file", GradeMessage($"另有 {errors.Count - 50} 条错误未显示。", $"Another {errors.Count - 50} errors are not shown."));
+            ModelState.AddModelError("file", SharedResourceText.Get("Grades.Messages.Import.MoreErrors", errors.Count - 50));
         return base.ValidationProblem(ModelState);
     }
 
@@ -2218,9 +2203,7 @@ public sealed class GradesController(
             result >= minimum &&
             result <= maximum)
             return result;
-        errors.Add(GradeMessage(
-            $"第 {row.RowNumber} 行：“{header}”请填写 {minimum:0}—{maximum:0} 的数值或留空。",
-            $"Row {row.RowNumber}: enter a number from {minimum:0} to {maximum:0} for “{header}”, or leave it blank."));
+        errors.Add(SharedResourceText.Get("Grades.Messages.Import.NumericRange", row.RowNumber, header, minimum, maximum));
         return null;
     }
 
@@ -2241,13 +2224,13 @@ public sealed class GradesController(
         {
             if (value is "合格" or "通过") return GradeResult.Pass;
             if (value is "不合格" or "未通过") return GradeResult.Fail;
-            errors.Add(GradeMessage($"第 {row} 行：最终评价请填写合格或不合格。", $"Row {row}: enter 合格 or 不合格 for the final evaluation."));
+            errors.Add(SharedResourceText.Get("Grades.Messages.Import.InvalidPassFail", row));
             return null;
         }
         if (Enum.TryParse<GradeResult>(value, true, out var result) &&
             result is >= GradeResult.A and <= GradeResult.E)
             return result;
-        errors.Add(GradeMessage($"第 {row} 行：最终评价请填写 A、B、C、D 或 E。", $"Row {row}: enter A, B, C, D or E for the final evaluation."));
+        errors.Add(SharedResourceText.Get("Grades.Messages.Import.InvalidLetterGrade", row));
         return null;
     }
 

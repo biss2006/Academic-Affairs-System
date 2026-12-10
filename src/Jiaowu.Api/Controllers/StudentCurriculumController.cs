@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -27,7 +28,7 @@ public sealed class StudentCurriculumController(
             .ThenInclude(x => x!.College)
             .FirstOrDefaultAsync(x => x.UserId == userId, cancellationToken);
         if (student is null)
-            return ConflictProblem("当前账号尚未关联学生档案。");
+            return ConflictProblem(SharedResourceText.Get("StudentCurriculum.Messages.StudentNotLinked"));
 
         var studentProfile = new
         {
@@ -258,7 +259,7 @@ public sealed class StudentCurriculumController(
     private ActionResult ConflictProblem(string detail) =>
         Conflict(new ProblemDetails
         {
-            Title = "无法查看培养方案",
+            Title = SharedResourceText.Get("StudentCurriculum.Messages.CurriculumUnavailable"),
             Detail = detail,
             Status = StatusCodes.Status409Conflict
         });

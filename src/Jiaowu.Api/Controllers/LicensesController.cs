@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -37,10 +38,10 @@ public sealed class LicensesController(AppDbContext db, IConfiguration configura
         var endpoint = configuration["Licensing:OnlineApiUrl"];
         var apiKey = configuration["Licensing:OnlineApiKey"];
         if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || string.IsNullOrWhiteSpace(apiKey))
-            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = "在线授权服务未配置（需要 HTTPS 地址和 API 密钥）。" });
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = SharedResourceText.Get("Licenses.Messages.OnlineServiceNotConfigured") });
         var organization = request.MaintenanceOrganization?.Trim();
         if (string.IsNullOrWhiteSpace(organization) || organization.Length > 200)
-            return BadRequest(new { message = "请填写维护机构名称（最多 200 个字符）。" });
+            return BadRequest(new { message = SharedResourceText.Get("Licenses.Messages.MaintenanceOrganizationRequired") });
         using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, "/api/licenses/issue"));
         message.Headers.Add("X-License-Api-Key", apiKey);
         message.Content = System.Net.Http.Json.JsonContent.Create(new OnlineLicenseIssueRequest(
@@ -49,11 +50,11 @@ public sealed class LicensesController(AppDbContext db, IConfiguration configura
         if (!response.IsSuccessStatusCode)
         {
             var responseText = await response.Content.ReadAsStringAsync(cancellationToken);
-            return StatusCode(StatusCodes.Status502BadGateway, new { message = $"在线授权服务返回错误（{(int)response.StatusCode}）：{responseText}" });
+            return StatusCode(StatusCodes.Status502BadGateway, new { message = SharedResourceText.Get("Licenses.Messages.OnlineServiceFailed", (int)response.StatusCode, responseText) });
         }
         var issued = await response.Content.ReadFromJsonAsync<OnlineLicenseIssueResponse>(cancellationToken: cancellationToken);
         if (issued is null || string.IsNullOrWhiteSpace(issued.ActivationCode))
-            return StatusCode(StatusCodes.Status502BadGateway, new { message = "在线授权服务没有返回激活码。" });
+            return StatusCode(StatusCodes.Status502BadGateway, new { message = SharedResourceText.Get("Licenses.Messages.MissingActivationCode") });
         var activated = await Activate(new ActivateLicenseRequest(issued.ActivationCode), cancellationToken);
         if (activated.Result is not null) return activated.Result;
         return Ok(new OnlineLicenseActivationResult(issued.ActivationCode, activated.Value!));
@@ -67,13 +68,13 @@ public sealed class LicensesController(AppDbContext db, IConfiguration configura
         var code = request.Code.Trim();
         var publicKey = GetPublicKey();
         if (publicKey is null)
-            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = "系统尚未配置授权公钥。" });
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = SharedResourceText.Get("Licenses.Messages.PublicKeyMissing") });
         if (!LicenseCryptography.TryVerify(code, publicKey, out var payload) || payload is null)
-            return BadRequest(new { message = "授权码签名无效。" });
+            return BadRequest(new { message = SharedResourceText.Get("Licenses.Messages.InvalidSignature") });
         if (!string.Equals(payload.MachineCode, LicenseCryptography.GetMachineCode(), StringComparison.Ordinal))
-            return BadRequest(new { message = "授权码与当前机器码不匹配。" });
+            return BadRequest(new { message = SharedResourceText.Get("Licenses.Messages.MachineMismatch") });
         if (payload.ExpiresAtUtc <= DateTime.UtcNow)
-            return BadRequest(new { message = "授权码已过期。" });
+            return BadRequest(new { message = SharedResourceText.Get("Licenses.Messages.Expired") });
 
         var previous = await db.SystemFeatureSettings
             .Where(x => x.Key.StartsWith(StoredCodePrefix))

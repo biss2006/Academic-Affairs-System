@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -32,16 +33,16 @@ public sealed class StudentLeavesController(AppDbContext db, ICurrentUserDataSco
         var reviewer = item.ReviewedByUserId is null ? null : await db.Users.AsNoTracking()
             .Where(x => x.Id == item.ReviewedByUserId).Select(x => x.DisplayName).FirstOrDefaultAsync(ct);
         var fields = new List<(string, string)> {
-            ("申请编号", id.ToString()), ("姓名", item.Name), ("学号", item.StudentNumber), ("行政班", item.ClassName),
-            ("请假类型", item.Type switch { StudentLeaveType.Sick => "病假", StudentLeaveType.Personal => "事假", StudentLeaveType.Official => "公假", StudentLeaveType.Bereavement => "丧假", _ => "其他" }),
-            ("开始时间（UTC）", item.StartAt.ToString("yyyy-MM-dd HH:mm")), ("结束时间（UTC）", item.EndAt.ToString("yyyy-MM-dd HH:mm")),
-            ("请假事由", item.Reason), ("申请时间（UTC）", item.CreatedAt.ToString("yyyy-MM-dd HH:mm")),
-            ("审核结果", item.Status switch { StudentLeaveStatus.Approved => "通过", StudentLeaveStatus.Rejected => "驳回", StudentLeaveStatus.Withdrawn => "已撤回", _ => "待审核" }),
-            ("审核意见", item.ReviewComment ?? ""), ("审核人", reviewer ?? ""), ("审核时间（UTC）", item.ReviewedAt?.ToString("yyyy-MM-dd HH:mm") ?? "")
+            ("ApprovalForms.Fields.RequestId", id.ToString()), ("ApprovalForms.Fields.Name", item.Name), ("ApprovalForms.Fields.StudentNumber", item.StudentNumber), ("ApprovalForms.Fields.AdministrativeClass", item.ClassName),
+            ("ApprovalForms.Fields.LeaveType", item.Type switch { StudentLeaveType.Sick => SharedResourceText.Get("ApprovalForms.Values.SickLeave"), StudentLeaveType.Personal => SharedResourceText.Get("ApprovalForms.Values.PersonalLeave"), StudentLeaveType.Official => SharedResourceText.Get("ApprovalForms.Values.OfficialLeave"), StudentLeaveType.Bereavement => SharedResourceText.Get("ApprovalForms.Values.BereavementLeave"), _ => SharedResourceText.Get("ApprovalForms.Values.OtherLeave") }),
+            ("ApprovalForms.Fields.StartUtc", item.StartAt.ToString("yyyy-MM-dd HH:mm")), ("ApprovalForms.Fields.EndUtc", item.EndAt.ToString("yyyy-MM-dd HH:mm")),
+            ("ApprovalForms.Fields.LeaveReason", item.Reason), ("ApprovalForms.Fields.SubmittedUtc", item.CreatedAt.ToString("yyyy-MM-dd HH:mm")),
+            ("ApprovalForms.Fields.ReviewResult", item.Status switch { StudentLeaveStatus.Approved => SharedResourceText.Get("ApprovalForms.Values.Approval"), StudentLeaveStatus.Rejected => SharedResourceText.Get("ApprovalForms.Values.Rejection"), StudentLeaveStatus.Withdrawn => SharedResourceText.Get("ApprovalForms.Values.Withdrawn"), _ => SharedResourceText.Get("ApprovalForms.Values.PendingReview") }),
+            ("ApprovalForms.Fields.ReviewComment", item.ReviewComment ?? ""), ("ApprovalForms.Fields.Reviewer", reviewer ?? ""), ("ApprovalForms.Fields.ReviewedUtc", item.ReviewedAt?.ToString("yyyy-MM-dd HH:mm") ?? "")
         };
         var departments = await ApprovalArchiveSettingsController.ReadAsync(db, "StudentLeave", ct);
-        return File(ApprovalFormWordGenerator.Generate(branding?.InstitutionName ?? "", "学生请假申请表", fields, DateTimeOffset.UtcNow, departments),
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "学生请假申请表.docx");
+        return File(ApprovalFormWordGenerator.Generate(branding?.InstitutionName ?? "", "ApprovalForms.Titles.StudentLeave", fields, DateTimeOffset.UtcNow, departments),
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", SharedResourceText.Get("ApprovalForms.Titles.StudentLeave") + ".docx");
     }
 
     [HttpGet("mine")]
@@ -58,7 +59,7 @@ public sealed class StudentLeavesController(AppDbContext db, ICurrentUserDataSco
     public async Task<IActionResult> Create(CreateStudentLeaveRequest request, CancellationToken ct)
     {
         if (!Enum.IsDefined(request.Type) || request.StartAt == default || request.EndAt == default || request.EndAt <= request.StartAt || string.IsNullOrWhiteSpace(request.Reason))
-            return BadRequest(new { message = "请填写有效的请假类型、起止时间和事由。" });
+            return BadRequest(new { message = SharedResourceText.Get("StudentLeaves.Messages.InvalidLeaveRequest") });
         var studentId = await db.Students.Where(x => x.UserId == scope.Current.UserId).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
         if (studentId is null) return Forbid();
         var leave = new StudentLeave { StudentId = studentId.Value, Type = request.Type, StartAt = request.StartAt.UtcDateTime,
@@ -81,7 +82,7 @@ public sealed class StudentLeavesController(AppDbContext db, ICurrentUserDataSco
     public async Task<IActionResult> Review(Guid id, ReviewStudentLeaveRequest request, CancellationToken ct)
     {
         if (!request.Approved && string.IsNullOrWhiteSpace(request.Comment))
-            return BadRequest(new { message = "驳回时请填写审核意见。" });
+            return BadRequest(new { message = SharedResourceText.Get("StudentLeaves.Messages.RejectionCommentRequired") });
         var now = DateTime.UtcNow;
         var status = request.Approved ? StudentLeaveStatus.Approved : StudentLeaveStatus.Rejected;
         var comment = request.Comment?.Trim();
@@ -92,7 +93,7 @@ public sealed class StudentLeavesController(AppDbContext db, ICurrentUserDataSco
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, status).SetProperty(x => x.ReviewComment, comment)
                     .SetProperty(x => x.ReviewedAt, now).SetProperty(x => x.ReviewedByUserId, scope.Current.UserId)
                     .SetProperty(x => x.UpdatedAt, now), ct);
-            if (updated != 1) return Conflict(new { message = "申请不存在、无权审核或已处理。" });
+            if (updated != 1) return Conflict(new { message = SharedResourceText.Get("StudentLeaves.Messages.RequestUnavailableForReview") });
             db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "StudentLeave", ApprovalId = id, ReviewerUserId = scope.Current.UserId, ReviewedAt = now, Approved = request.Approved, Comment = comment });
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
@@ -107,7 +108,7 @@ public sealed class StudentLeavesController(AppDbContext db, ICurrentUserDataSco
         var now = DateTime.UtcNow;
         var updated = await db.StudentLeaves.Where(x => x.Id == id && x.Student!.UserId == scope.Current.UserId && x.Status == StudentLeaveStatus.Submitted)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, StudentLeaveStatus.Withdrawn).SetProperty(x => x.UpdatedAt, now), ct);
-        return updated == 1 ? NoContent() : Conflict(new { message = "申请不存在或已处理。" });
+        return updated == 1 ? NoContent() : Conflict(new { message = SharedResourceText.Get("StudentLeaves.Messages.RequestUnavailable") });
     }
 
     private IQueryable<StudentLeave> Scoped()

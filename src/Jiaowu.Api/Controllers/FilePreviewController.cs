@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -44,7 +45,7 @@ public sealed class FilePreviewController(AppDbContext db, FilePreviewSessions s
         if (!Enum.IsDefined(request.Mode) ||
             (request.Enabled && (!TryHttps(publicBaseUrl, out var baseUri) || baseUri.Query.Length != 0 ||
                 !ValidEndpoint(request.Mode, endpoint))))
-            return BadRequest(new { message = "请填写有效的 HTTPS 公网系统地址与预览服务地址。自定义接口须包含 {url}。" });
+            return BadRequest(new { message = SharedResourceText.Get("FilePreview.Messages.InvalidServiceConfiguration", "{url}") });
         var settings = await db.FilePreviewSettings.FindAsync([SettingsId], ct);
         if (settings is null)
         {
@@ -75,7 +76,7 @@ public sealed class FilePreviewController(AppDbContext db, FilePreviewSessions s
         var extension = Path.GetExtension(name).ToLowerInvariant();
         if (!Extensions.Contains(extension) || name.Length > 255 || name.Any(char.IsControl) ||
             file.Length is <= 0 or > FilePreviewSessions.MaxFileBytes)
-            return BadRequest(new { message = "文件格式不受支持，或超过 20 MiB 的预览限制。" });
+            return BadRequest(new { message = SharedResourceText.Get("FilePreview.Messages.UnsupportedFormatOrSize") });
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(userId)) return Forbid();
 
@@ -100,7 +101,7 @@ public sealed class FilePreviewController(AppDbContext db, FilePreviewSessions s
                 break;
         }
         if (!await sessions.TryStoreAsync(id, token, name, userId, file, ct))
-            return StatusCode(503, new { message = "预览服务暂时繁忙，请稍后重试或直接下载。" });
+            return StatusCode(503, new { message = SharedResourceText.Get("FilePreview.Messages.ServiceBusy") });
 
         return Ok(new
         {

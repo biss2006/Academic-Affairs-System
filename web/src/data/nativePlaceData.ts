@@ -1,3 +1,4 @@
+import { translate } from '../i18n'
 import nativePlacesUrl from './nativePlaces.generated.json?url'
 
 export type NativePlaceRow = readonly [id: number, pid: number, deep: number, name: string]
@@ -8,7 +9,7 @@ export function loadNativePlaceRows() {
   rowsPromise ??= fetch(nativePlacesUrl)
     .then(async (response) => {
       if (!response.ok) {
-        throw new Error(`籍贯数据加载失败：${response.status}`)
+        throw new Error(translate('nativePlaces.loadFailed', { status: response.status }))
       }
       return await response.json() as readonly NativePlaceRow[]
     })

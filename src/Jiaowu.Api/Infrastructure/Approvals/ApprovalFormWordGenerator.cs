@@ -1,4 +1,5 @@
 using DocumentFormat.OpenXml;
+using Jiaowu.Api.Infrastructure.Localization;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
 
@@ -8,15 +9,15 @@ public static class ApprovalFormWordGenerator
 {
     private static readonly HashSet<string> CenteredValues = new(StringComparer.Ordinal)
     {
-        "申请编号", "姓名", "学号", "行政班", "原行政班", "目标行政班", "异动类型", "涉及学期",
-        "课程", "课程编号", "学分", "学时", "授课教师", "教学班编号", "教学班名称", "开课学期",
-        "被替代课程", "替代课程", "请假类型", "审核结果", "审核人", "申请时间", "审核时间",
-        "开始时间（UTC）", "结束时间（UTC）", "申请时间（UTC）", "审核时间（UTC）", "入伍日期", "退役日期",
-        "申请类型", "原床位", "期望楼栋", "期望房间", "当前状态", "分配床位",
-        "测评批次", "测评维度", "项目名称", "项目类别", "项目级别", "发生日期", "申报分值", "核定分值",
-        "修改前成绩", "申请后成绩", "申请人", "调整类型", "原上课日期", "原上课周次", "原上课节次", "原上课教室",
-        "调整后日期", "调整后节次", "调整后教室", "代课教师", "停课日期", "停课周次",
-        "教师姓名", "教师工号", "所属学院", "职称", "实验项目", "项目编号", "记录数量", "处理人", "处理时间", "撤回时间", "成绩修改编号"
+        "ApprovalForms.Fields.RequestId", "ApprovalForms.Fields.Name", "ApprovalForms.Fields.StudentNumber", "ApprovalForms.Fields.AdministrativeClass", "ApprovalForms.Fields.OriginalClass", "ApprovalForms.Fields.TargetClass", "ApprovalForms.Fields.StatusChangeType", "ApprovalForms.Fields.AffectedTerm",
+        "ApprovalForms.Fields.Course", "ApprovalForms.Fields.CourseCode", "ApprovalForms.Fields.Credits", "ApprovalForms.Fields.Hours", "ApprovalForms.Fields.Teachers", "ApprovalForms.Fields.ClassCode", "ApprovalForms.Fields.ClassName", "ApprovalForms.Fields.TeachingTerm",
+        "ApprovalForms.Fields.OriginalCourse", "ApprovalForms.Fields.SubstituteCourse", "ApprovalForms.Fields.LeaveType", "ApprovalForms.Fields.ReviewResult", "ApprovalForms.Fields.Reviewer", "ApprovalForms.Fields.SubmittedAt", "ApprovalForms.Fields.ReviewedAt",
+        "ApprovalForms.Fields.StartUtc", "ApprovalForms.Fields.EndUtc", "ApprovalForms.Fields.SubmittedUtc", "ApprovalForms.Fields.ReviewedUtc", "ApprovalForms.Fields.ServiceStart", "ApprovalForms.Fields.DischargeDate",
+        "ApprovalForms.Fields.RequestType", "ApprovalForms.Fields.OriginalBed", "ApprovalForms.Fields.PreferredBuilding", "ApprovalForms.Fields.PreferredRoom", "ApprovalForms.Fields.CurrentStatus", "ApprovalForms.Fields.AssignedBed",
+        "ApprovalForms.Fields.AssessmentBatch", "ApprovalForms.Fields.AssessmentDimension", "ApprovalForms.Fields.ItemName", "ApprovalForms.Fields.ItemCategory", "ApprovalForms.Fields.ItemLevel", "ApprovalForms.Fields.OccurredOn", "ApprovalForms.Fields.ClaimedScore", "ApprovalForms.Fields.ApprovedScore",
+        "ApprovalForms.Fields.OriginalGrade", "ApprovalForms.Fields.RequestedGrade", "ApprovalForms.Fields.Applicant", "ApprovalForms.Fields.AdjustmentType", "ApprovalForms.Fields.OriginalDate", "ApprovalForms.Fields.OriginalWeek", "ApprovalForms.Fields.OriginalPeriod", "ApprovalForms.Fields.OriginalRoom",
+        "ApprovalForms.Fields.NewDate", "ApprovalForms.Fields.NewPeriod", "ApprovalForms.Fields.NewRoom", "ApprovalForms.Fields.SubstituteTeacher", "ApprovalForms.Fields.CancelledDate", "ApprovalForms.Fields.CancelledWeek",
+        "ApprovalForms.Fields.TeacherName", "ApprovalForms.Fields.EmployeeNumber", "ApprovalForms.Fields.College", "ApprovalForms.Fields.TeacherTitle", "ApprovalForms.Fields.LabProject", "ApprovalForms.Fields.ProjectCode", "ApprovalForms.Fields.RecordCount", "ApprovalForms.Fields.HandledBy", "ApprovalForms.Fields.HandledAt", "ApprovalForms.Fields.WithdrawnAt", "ApprovalForms.Fields.GradeChangeId"
     };
     public static byte[] Generate(string institutionName, string title, IReadOnlyList<(string Label, string Value)> fields, DateTimeOffset downloadedAt, IReadOnlyList<string>? archiveDepartments = null)
     {
@@ -28,16 +29,20 @@ public static class ApprovalFormWordGenerator
             var beijingTime = downloadedAt.ToOffset(TimeSpan.FromHours(8));
             footer.Footer = new Footer(new Paragraph(
                 new ParagraphProperties(new Justification { Val = JustificationValues.Right }),
-                TextRun($"下载时间（北京时间）：{beijingTime:yyyy-MM-dd HH:mm:ss}", "宋体", "28")));
+                TextRun(SharedResourceText.Get("ApprovalForms.Formatting.DownloadedAt", beijingTime), "宋体", "28")));
             footer.Footer.Save();
             var body = new Body();
             main.Document = new Document(body);
             body.Append(new Paragraph(new ParagraphProperties(new Justification { Val = JustificationValues.Center }),
                 TextRun(institutionName, "方正小标宋简体", "44")));
-            const string suffix = "申请表";
-            var subject = title.EndsWith(suffix, StringComparison.Ordinal) ? title[..^suffix.Length] : title;
-            body.Append(new Paragraph(new ParagraphProperties(new Justification { Val = JustificationValues.Center }),
-                TextRun(subject, "宋体", "36"), TextRun(suffix, "黑体", "32")));
+            var translatedTitle = SharedResourceText.Get(title);
+            var suffix = SharedResourceText.Get("ApprovalForms.Formatting.TitleSuffix");
+            var heading = new Paragraph(new ParagraphProperties(new Justification { Val = JustificationValues.Center }));
+            if (translatedTitle.EndsWith(suffix, StringComparison.Ordinal))
+                heading.Append(TextRun(translatedTitle[..^suffix.Length], "宋体", "36"), TextRun(suffix, "黑体", "32"));
+            else
+                heading.Append(TextRun(translatedTitle, "宋体", "36"));
+            body.Append(heading);
             var table = new Table(new TableProperties(
                 new TableWidth { Width = "5000", Type = TableWidthUnitValues.Pct },
                 new TableBorders(new TopBorder { Val = BorderValues.Single, Size = 6 },
@@ -50,12 +55,12 @@ public static class ApprovalFormWordGenerator
                 new GridColumn { Width = "1500" }, new GridColumn { Width = "3000" }));
             var pairs = new HashSet<(string, string)>
             {
-                ("姓名", "学号"), ("课程编号", "学分"), ("学时", "授课教师"),
-                ("教学班编号", "教学班名称"), ("测评批次", "测评维度"), ("项目类别", "项目级别"),
-                ("发生日期", "申请时间"), ("申报分值", "核定分值"), ("课程编号", "教学班编号"),
-                ("修改前成绩", "申请后成绩"), ("原上课日期", "原上课周次"), ("原上课节次", "原上课教室"),
-                ("调整后日期", "调整后节次"), ("停课日期", "停课周次"), ("教师姓名", "教师工号"),
-                ("所属学院", "职称"), ("学时", "开课学期"), ("实验项目", "项目编号"), ("记录数量", "当前状态")
+                ("ApprovalForms.Fields.Name", "ApprovalForms.Fields.StudentNumber"), ("ApprovalForms.Fields.CourseCode", "ApprovalForms.Fields.Credits"), ("ApprovalForms.Fields.Hours", "ApprovalForms.Fields.Teachers"),
+                ("ApprovalForms.Fields.ClassCode", "ApprovalForms.Fields.ClassName"), ("ApprovalForms.Fields.AssessmentBatch", "ApprovalForms.Fields.AssessmentDimension"), ("ApprovalForms.Fields.ItemCategory", "ApprovalForms.Fields.ItemLevel"),
+                ("ApprovalForms.Fields.OccurredOn", "ApprovalForms.Fields.SubmittedAt"), ("ApprovalForms.Fields.ClaimedScore", "ApprovalForms.Fields.ApprovedScore"), ("ApprovalForms.Fields.CourseCode", "ApprovalForms.Fields.ClassCode"),
+                ("ApprovalForms.Fields.OriginalGrade", "ApprovalForms.Fields.RequestedGrade"), ("ApprovalForms.Fields.OriginalDate", "ApprovalForms.Fields.OriginalWeek"), ("ApprovalForms.Fields.OriginalPeriod", "ApprovalForms.Fields.OriginalRoom"),
+                ("ApprovalForms.Fields.NewDate", "ApprovalForms.Fields.NewPeriod"), ("ApprovalForms.Fields.CancelledDate", "ApprovalForms.Fields.CancelledWeek"), ("ApprovalForms.Fields.TeacherName", "ApprovalForms.Fields.EmployeeNumber"),
+                ("ApprovalForms.Fields.College", "ApprovalForms.Fields.TeacherTitle"), ("ApprovalForms.Fields.Hours", "ApprovalForms.Fields.TeachingTerm"), ("ApprovalForms.Fields.LabProject", "ApprovalForms.Fields.ProjectCode"), ("ApprovalForms.Fields.RecordCount", "ApprovalForms.Fields.CurrentStatus")
             };
             for (var i = 0; i < fields.Count; i++)
             {
@@ -63,15 +68,15 @@ public static class ApprovalFormWordGenerator
                 if (i + 1 < fields.Count && pairs.Contains((label, fields[i + 1].Label)))
                 {
                     var next = fields[++i];
-                    table.Append(new TableRow(Cell(label, 1500, center: true), Cell(value, 3000, center: ShouldCenter(label, value)),
-                        Cell(next.Label, 1500, center: true), Cell(next.Value, 3000, center: ShouldCenter(next.Label, next.Value))));
+                    table.Append(new TableRow(Cell(SharedResourceText.Get(label), 1500, center: true), Cell(value, 3000, center: ShouldCenter(label, value)),
+                        Cell(SharedResourceText.Get(next.Label), 1500, center: true), Cell(next.Value, 3000, center: ShouldCenter(next.Label, next.Value))));
                 }
-                else table.Append(new TableRow(Cell(label, 1500, center: true), Cell(value, 7500, 3, ShouldCenter(label, value))));
+                else table.Append(new TableRow(Cell(SharedResourceText.Get(label), 1500, center: true), Cell(value, 7500, 3, ShouldCenter(label, value))));
             }
             body.Append(table);
             var departments = archiveDepartments?.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).Distinct(StringComparer.Ordinal).ToArray() ?? [];
             body.Append(new Paragraph(new ParagraphProperties(new SpacingBetweenLines { Before = "160" }),
-                TextRun("存档部门：" + (departments.Length == 0 ? "未配置" : string.Join("、", departments)), "宋体", "28")));
+                TextRun(SharedResourceText.Get("ApprovalForms.Formatting.ArchiveDepartments", departments.Length == 0 ? SharedResourceText.Get("ApprovalForms.Formatting.ArchiveNotConfigured") : string.Join(SharedResourceText.Get("ApprovalForms.Formatting.ListSeparator"), departments)), "宋体", "28")));
             body.Append(new SectionProperties(new FooterReference { Type = HeaderFooterValues.Default, Id = main.GetIdOfPart(footer) },
                 new PageSize { Width = 11906, Height = 16838 },
                 new PageMargin { Top = 1134, Bottom = 1134, Left = 1134, Right = 1134 }));

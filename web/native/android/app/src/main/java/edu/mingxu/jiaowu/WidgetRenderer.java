@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -16,6 +17,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
+import java.util.Locale;
 
 final class WidgetRenderer {
     private static final int[] ROWS = {
@@ -63,6 +66,7 @@ final class WidgetRenderer {
         int[] appWidgetIds
     ) {
         JSONObject payload = payload(context);
+        context = localizedContext(context, payload);
         JSONArray items = payload.optJSONArray("schedule");
         boolean current = LocalDate.now().toString()
             .equals(payload.optString("scheduleDate"));
@@ -72,8 +76,8 @@ final class WidgetRenderer {
             appWidgetIds,
             payload,
             current ? items : new JSONArray(),
-            "今日课表",
-            current ? "今天没有课程" : "打开 App 刷新今日课表",
+            context.getString(R.string.widget_title_schedule),
+            current ? context.getString(R.string.widget_schedule_empty) : context.getString(R.string.widget_schedule_refresh),
             "timetable",
             1101);
     }
@@ -84,14 +88,15 @@ final class WidgetRenderer {
         int[] appWidgetIds
     ) {
         JSONObject payload = payload(context);
+        context = localizedContext(context, payload);
         render(
             context,
             manager,
             appWidgetIds,
             payload,
             payload.optJSONArray("exams"),
-            "近期考试",
-            "近期没有已发布考试",
+            context.getString(R.string.widget_title_exams),
+            context.getString(R.string.widget_exams_empty),
             "exams",
             1201);
     }
@@ -102,14 +107,15 @@ final class WidgetRenderer {
         int[] appWidgetIds
     ) {
         JSONObject payload = payload(context);
+        context = localizedContext(context, payload);
         render(
             context,
             manager,
             appWidgetIds,
             payload,
             payload.optJSONArray("attendance"),
-            "课堂签到",
-            "当前没有待签到课程",
+            context.getString(R.string.shortcut_attendance_short),
+            context.getString(R.string.widget_attendance_empty),
             "attendance",
             1301);
     }
@@ -120,17 +126,18 @@ final class WidgetRenderer {
         int[] appWidgetIds
     ) {
         JSONObject payload = payload(context);
+        context = localizedContext(context, payload);
         int unreadCount = payload.optInt("unreadNotificationCount", 0);
         String emptyText = unreadCount > 0
-            ? unreadCount + " 条未读通知，打开 App 查看"
-            : "当前没有未读通知";
+            ? context.getResources().getQuantityString(R.plurals.widget_unread_count, unreadCount, unreadCount)
+            : context.getString(R.string.widget_notifications_empty);
         render(
             context,
             manager,
             appWidgetIds,
             payload,
             payload.optJSONArray("notifications"),
-            "教务通知",
+            context.getString(R.string.widget_title_notifications),
             emptyText,
             "notifications",
             1401);
@@ -161,7 +168,7 @@ final class WidgetRenderer {
                 displayName.trim().isEmpty() ? title : displayName + " · " + title);
             views.setTextViewText(
                 R.id.widget_updated,
-                updatedLabel(payload.optString("updatedAt")));
+                updatedLabel(context, payload.optString("updatedAt")));
 
             int count = items == null ? 0 : Math.min(items.length(), ROWS.length);
             views.setViewVisibility(
@@ -169,7 +176,7 @@ final class WidgetRenderer {
                 count == 0 ? View.VISIBLE : View.GONE);
             views.setTextViewText(
                 R.id.widget_empty,
-                payload.length() == 0 ? "登录 App 后同步教务数据" : emptyText);
+                payload.length() == 0 ? context.getString(R.string.widget_sign_in) : emptyText);
 
             for (int index = 0; index < ROWS.length; index++) {
                 if (index < count) {
@@ -230,17 +237,28 @@ final class WidgetRenderer {
         }
     }
 
-    private static String updatedLabel(String value) {
+    private static Context localizedContext(Context context, JSONObject payload) {
+        String tag = payload.optString("locale");
+        if (tag.isEmpty()) return context;
+
+        Configuration configuration = new Configuration(context.getResources().getConfiguration());
+        configuration.setLocale(Locale.forLanguageTag(tag));
+        return context.createConfigurationContext(configuration);
+    }
+
+    private static String updatedLabel(Context context, String value) {
         if (value == null || value.trim().isEmpty()) {
-            return "等待同步";
+            return context.getString(R.string.widget_pending);
         }
         try {
             Instant instant = Instant.parse(value);
-            return "更新于 " + DateTimeFormatter.ofPattern("HH:mm")
+            String time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+                .withLocale(context.getResources().getConfiguration().getLocales().get(0))
                 .withZone(ZoneId.systemDefault())
                 .format(instant);
+            return context.getString(R.string.widget_updated_at, time);
         } catch (Exception ignored) {
-            return "最近已同步";
+            return context.getString(R.string.widget_updated_recently);
         }
     }
 }

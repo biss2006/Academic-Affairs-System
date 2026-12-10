@@ -67,7 +67,7 @@ watch(() => props.sheetId, () => load(true), { immediate: true })
 
 <template>
   <section class="course-discussion" v-loading="loading">
-    <header><div><span>COURSE DISCUSSION</span><h3>{{ courseName }} · {{ t('discussion.title') }}</h3><p>{{ t('discussion.description') }}</p></div><el-button :icon="Refresh" circle :aria-label="t('discussion.refresh')" @click="load(true)" /></header>
+    <header><div><span>{{ t('displayLabels.courseDiscussion') }}</span><h3>{{ courseName }} · {{ t('discussion.title') }}</h3><p>{{ t('discussion.description') }}</p></div><el-button :icon="Refresh" circle :aria-label="t('discussion.refresh')" @click="load(true)" /></header>
     <el-input v-model="content" type="textarea" :rows="3" maxlength="1000" show-word-limit :placeholder="t('discussion.placeholder')" />
     <div class="compose"><el-checkbox v-model="anonymous">{{ t('discussion.anonymousPublish') }}</el-checkbox><el-button type="primary" :loading="submitting" @click="submit">{{ t('discussion.publish') }}</el-button></div>
     <el-empty v-if="!loading && !comments.length" :image-size="64" :description="t('discussion.empty')" />

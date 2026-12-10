@@ -852,7 +852,7 @@ onBeforeUnmount(() => {
   <div class="page-stack exam-page">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">EXAMINATION OFFICE</span>
+        <span class="section-kicker">{{ t('displayLabels.examinationOffice') }}</span>
         <h2>
           {{
             isManager
@@ -905,7 +905,7 @@ onBeforeUnmount(() => {
       <section v-if="selected" class="exam-board" v-loading="loading">
         <header>
           <div>
-            <span>EXAM TIMELINE</span>
+            <span>{{ t('displayLabels.examTimeline') }}</span>
             <h3>{{ selected.name }}</h3>
             <p>
               {{

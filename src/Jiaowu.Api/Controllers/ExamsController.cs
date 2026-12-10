@@ -110,7 +110,7 @@ public sealed class ExamsController(
         if (!await db.AcademicTerms.AnyAsync(
                 x => x.Id == request.AcademicTermId && x.IsEnabled,
                 cancellationToken))
-            return ValidationProblem("所选学期不存在或已停用。");
+            return ValidationProblem(SharedResourceText.Get("Exams.TermUnavailable"));
         var plan = new ExamPlan
         {
             AcademicTermId = request.AcademicTermId,
@@ -128,12 +128,12 @@ public sealed class ExamsController(
         CancellationToken cancellationToken)
     {
         if (await FindActiveArrangementJobAsync(id, cancellationToken) is not null)
-            return ConflictProblem("考试计划正在后台编排，暂时不能删除。");
+            return ConflictProblem(SharedResourceText.Get("Exams.Plan.ArrangementRunningCannotDelete"));
         var plan = await db.ExamPlans
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (plan is null) return NotFound();
         if (plan.Status != ExamPlanStatus.Draft)
-            return ConflictProblem("只有草稿考试计划可以删除。");
+            return ConflictProblem(SharedResourceText.Get("Exams.Plan.DraftCanDelete"));
 
         var rooms = await db.ExamRooms
             .Where(x => x.ExamPlanId == id)
@@ -150,7 +150,7 @@ public sealed class ExamsController(
         }
         catch (DbUpdateException)
         {
-            return ConflictProblem("删除考试计划失败，关联数据可能已发生变化。");
+            return ConflictProblem(SharedResourceText.Get("Exams.Plan.DeleteFailed"));
         }
     }
 
@@ -168,7 +168,7 @@ public sealed class ExamsController(
         keyword = Normalize(keyword);
         allocation = Normalize(allocation)?.ToLowerInvariant();
         if (allocation is not null and not ("room" or "invigilator" or "complete"))
-            return ValidationProblem("分配状态筛选值无效。");
+            return ValidationProblem(SharedResourceText.Get("Exams.Assignments.InvalidStatusFilter"));
 
         var manager = IsManager();
         var plan = await db.ExamPlans.AsNoTracking()
@@ -393,11 +393,11 @@ public sealed class ExamsController(
         CancellationToken cancellationToken)
     {
         if (await FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
-            return ConflictProblem("考试计划正在后台编排，暂时不能调整场次。");
+            return ConflictProblem(SharedResourceText.Get("Exams.Plan.ArrangementRunningCannotEditSessions"));
         var plan = await db.ExamPlans.FindAsync([planId], cancellationToken);
         if (plan is null) return NotFound();
         if (plan.Status != ExamPlanStatus.Draft)
-            return ConflictProblem("已发布的考试计划不能调整场次。");
+            return ConflictProblem(SharedResourceText.Get("Exams.Plan.PublishedCannotEditSessions"));
 
         // Resolve time from slots
         var timeResult = ResolveExamTime(plan.AcademicTermId,
@@ -439,17 +439,17 @@ public sealed class ExamsController(
         CancellationToken cancellationToken)
     {
         if (await FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
-            return ConflictProblem("考试计划正在后台编排，暂时不能调整场次。");
+            return ConflictProblem(SharedResourceText.Get("Exams.Plan.ArrangementRunningCannotEditSessions"));
         var plan = await db.ExamPlans.FindAsync([planId], cancellationToken);
         if (plan is null) return NotFound();
         if (plan.Status != ExamPlanStatus.Draft)
-            return ConflictProblem("已发布的考试计划不能调整场次。");
+            return ConflictProblem(SharedResourceText.Get("Exams.Plan.PublishedCannotEditSessions"));
 
         var taskIds = request.TeachingTaskIds.Distinct().ToArray();
         if (taskIds.Length == 0)
-            return ValidationProblem("请至少选择一个教学班。");
+            return ValidationProblem(SharedResourceText.Get("Exams.Sessions.TeachingClassRequired"));
         if (taskIds.Length > 100)
-            return ValidationProblem("一次最多选择100个教学班。");
+            return ValidationProblem(SharedResourceText.Get("Exams.Sessions.TeachingClassLimit"));
 
         var timeResult = ResolveExamTime(plan.AcademicTermId,
             request.ExamDate, request.StartPeriod, request.PeriodCount);
@@ -463,7 +463,7 @@ public sealed class ExamsController(
             .Select(x => x.Id)
             .ToListAsync(cancellationToken);
         if (validTaskIds.Count != taskIds.Length)
-            return ValidationProblem("所选教学班包含不存在、跨学期或未发布的教学班。");
+            return ValidationProblem(SharedResourceText.Get("Exams.Sessions.InvalidTeachingClasses"));
 
         var duplicateTaskIds = await db.ExamSessions.AsNoTracking()
             .Where(x => x.ExamPlanId == planId)
@@ -516,7 +516,7 @@ public sealed class ExamsController(
         }
         catch (DbUpdateException)
         {
-            return ConflictProblem("批量创建考试场次失败，关联数据可能已发生变化。");
+            return ConflictProblem(SharedResourceText.Get("Exams.Sessions.BatchCreateFailed"));
         }
     }
 
@@ -529,14 +529,14 @@ public sealed class ExamsController(
         CancellationToken cancellationToken)
     {
         if (await FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
-            return ConflictProblem("考试计划正在后台编排，暂时不能调整场次。");
+            return ConflictProblem(SharedResourceText.Get("Exams.Plan.ArrangementRunningCannotEditSessions"));
         var session = await db.ExamSessions
             .Include(x => x.ExamPlan)
             .Include(x => x.Invigilators)
             .FirstOrDefaultAsync(x => x.Id == id && x.ExamPlanId == planId, cancellationToken);
         if (session is null) return NotFound();
         if (session.ExamPlan!.Status != ExamPlanStatus.Draft)
-            return ConflictProblem("已发布的考试计划不能调整场次。");
+            return ConflictProblem(SharedResourceText.Get("Exams.Plan.PublishedCannotEditSessions"));
 
         var timeResult = ResolveExamTime(session.ExamPlan.AcademicTermId,
             request.ExamDate, request.StartPeriod, request.PeriodCount);
@@ -576,12 +576,12 @@ public sealed class ExamsController(
         CancellationToken cancellationToken)
     {
         if (await FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
-            return ConflictProblem("考试计划正在后台编排，暂时不能调整场次。");
+            return ConflictProblem(SharedResourceText.Get("Exams.Plan.ArrangementRunningCannotEditSessions"));
         var session = await db.ExamSessions.Include(x => x.ExamPlan)
             .FirstOrDefaultAsync(x => x.Id == id && x.ExamPlanId == planId, cancellationToken);
         if (session is null) return NotFound();
         if (session.ExamPlan!.Status != ExamPlanStatus.Draft)
-            return ConflictProblem("已发布的考试计划不能调整场次。");
+            return ConflictProblem(SharedResourceText.Get("Exams.Plan.PublishedCannotEditSessions"));
         await RemoveRoomsForSessionsAsync([id], cancellationToken);
         db.ExamSessions.Remove(session);
         return await SaveAsync(id, false, cancellationToken);
@@ -595,18 +595,18 @@ public sealed class ExamsController(
         CancellationToken cancellationToken)
     {
         if (await FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
-            return ConflictProblem("考试计划正在后台编排，暂时不能调整场次。");
+            return ConflictProblem(SharedResourceText.Get("Exams.Plan.ArrangementRunningCannotEditSessions"));
         var sessionIds = request.SessionIds.Distinct().ToArray();
         if (sessionIds.Length == 0)
-            return ValidationProblem("请至少选择一个考试场次。");
+            return ValidationProblem(SharedResourceText.Get("Exams.Sessions.RequiredForRemoval"));
         if (sessionIds.Length > 100)
-            return ValidationProblem("一次最多移除100个考试场次。");
+            return ValidationProblem(SharedResourceText.Get("Exams.Sessions.RemoveLimit"));
 
         var plan = await db.ExamPlans.AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == planId, cancellationToken);
         if (plan is null) return NotFound();
         if (plan.Status != ExamPlanStatus.Draft)
-            return ConflictProblem("已发布的考试计划不能调整场次。");
+            return ConflictProblem(SharedResourceText.Get("Exams.Plan.PublishedCannotEditSessions"));
 
         var sessions = await db.ExamSessions
             .Where(x => x.ExamPlanId == planId)
@@ -614,7 +614,7 @@ public sealed class ExamsController(
             .ToListAsync(cancellationToken);
         if (sessions.Count != sessionIds.Length)
             return ConflictProblem(
-                "所选考试场次包含不存在或不属于当前计划的记录，请刷新后重新选择。");
+                SharedResourceText.Get("Exams.Sessions.SomeNotInPlan"));
 
         await RemoveRoomsForSessionsAsync(sessionIds, cancellationToken);
         db.ExamSessions.RemoveRange(sessions);
@@ -628,7 +628,7 @@ public sealed class ExamsController(
         }
         catch (DbUpdateException)
         {
-            return ConflictProblem("批量移除考试场次失败，关联数据可能已发生变化。");
+            return ConflictProblem(SharedResourceText.Get("Exams.Sessions.BatchRemoveFailed"));
         }
     }
 
@@ -645,11 +645,11 @@ public sealed class ExamsController(
     {
         request ??= new ExamAutoArrangeRequest();
         if (!request.AssignClassrooms && !request.AssignInvigilators)
-            return ValidationProblem("请至少选择分配考场或分配监考教师。");
+            return ValidationProblem(SharedResourceText.Get("Exams.Assignments.RoomOrInvigilatorRequired"));
 
         var sessionIds = (request.SessionIds ?? []).Distinct().ToArray();
         if (sessionIds.Length > 100)
-            return ValidationProblem("一次最多处理100个考试场次。");
+            return ValidationProblem(SharedResourceText.Get("Exams.Assignments.BatchLimit"));
 
         var plan = await db.ExamPlans.AsNoTracking()
             .Where(x => x.Id == planId)
@@ -662,7 +662,7 @@ public sealed class ExamsController(
         if (plan is null)
             return NotFound();
         if (plan.Status != ExamPlanStatus.Draft)
-            return ConflictProblem("只有草稿状态的考试计划可以自动编排。");
+            return ConflictProblem(SharedResourceText.Get("Exams.Plan.DraftOnlyForAutomaticArrangement"));
         if (sessionIds.Length > 0)
         {
             var selectedSessionCount = await db.ExamSessions.AsNoTracking()
@@ -670,7 +670,7 @@ public sealed class ExamsController(
                 .WhereIn(sessionIds, x => x.Id)
                 .CountAsync(cancellationToken);
             if (selectedSessionCount != sessionIds.Length)
-                return ConflictProblem("所选场次不存在或不属于当前考试计划。");
+                return ConflictProblem(SharedResourceText.Get("Exams.Session.NotInPlan"));
         }
 
         var existing = await FindActiveArrangementJobAsync(
@@ -899,9 +899,9 @@ public sealed class ExamsController(
     public async Task<ActionResult> Publish(Guid id, CancellationToken cancellationToken)
     {
         if (await FindActiveArrangementJobAsync(id, cancellationToken) is not null)
-            return ConflictProblem("考试计划正在后台编排，完成后才能发布。");
+            return ConflictProblem(SharedResourceText.Get("Exams.Plan.WaitForArrangementBeforePublish"));
         if (await FindActivePublishJobAsync(id, cancellationToken) is not null)
-            return ConflictProblem("考试计划正在后台发布，请等待任务完成。");
+            return ConflictProblem(SharedResourceText.Get("Exams.Plan.PublishAlreadyRunning"));
 
         var plan = await db.ExamPlans.AsNoTracking()
             .Where(x => x.Id == id)
@@ -913,9 +913,9 @@ public sealed class ExamsController(
             .FirstOrDefaultAsync(cancellationToken);
         if (plan is null) return NotFound();
         if (plan.Status != ExamPlanStatus.Draft)
-            return ConflictProblem("只有草稿考试计划可以发布。");
+            return ConflictProblem(SharedResourceText.Get("Exams.Plan.DraftOnlyForPublish"));
         if (!plan.HasSessions)
-            return ConflictProblem("至少安排一个考试场次后才能发布。");
+            return ConflictProblem(SharedResourceText.Get("Exams.Plan.SessionRequiredForPublish"));
 
         var userId = currentUserDataScope.Current.UserId;
         var job = new ExamPublishJob
@@ -1135,7 +1135,7 @@ public sealed class ExamsController(
             })
             .ToListAsync(cancellationToken);
         if (rooms.Count == 0 && legacySessions.Count == 0)
-            return ConflictProblem("当前考试计划没有可导出的考试场次。");
+            return ConflictProblem(SharedResourceText.Get("Exams.Export.NoSessions"));
 
         var roster = await TeachingTaskRosterQuery.LoadForTasksAsync(
             db,
@@ -1209,7 +1209,7 @@ public sealed class ExamsController(
         return File(
             bytes,
             ExcelWorkbookHelper.ContentType,
-            DownloadFileName.Export("考场签名单", ".xlsx", plan.Name));
+            DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.ExamAttendanceSheet"), ".xlsx", plan.Name));
     }
 
     // ═══════════════════════════════════════════
@@ -1227,7 +1227,7 @@ public sealed class ExamsController(
         if (request.StartDate.HasValue && request.EndDate.HasValue &&
             request.StartDate > request.EndDate)
         {
-            return ValidationProblem("开始日期不能晚于结束日期。");
+            return ValidationProblem(SharedResourceText.Get("Exams.DateRange.Invalid"));
         }
 
         var planExists = await db.ExamPlans.AsNoTracking()
@@ -1264,7 +1264,7 @@ public sealed class ExamsController(
             {
                 jobId = job.Id,
                 status = job.Status.ToString(),
-                message = "考场签名单导出任务已提交。"
+                message = SharedResourceText.Get("Exams.Messages.SignatureSheetExportQueued")
             });
     }
 
@@ -1310,7 +1310,7 @@ public sealed class ExamsController(
         return File(
             job.FileBytes,
             ExcelWorkbookHelper.ContentType,
-            job.FileName ?? DownloadFileName.Export("考场签名单", ".xlsx"));
+            job.FileName ?? DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.ExamAttendanceSheet"), ".xlsx"));
     }
 
     // ═══════════════════════════════════════════
@@ -1326,7 +1326,7 @@ public sealed class ExamsController(
             var studentId = await db.Students.Where(x => x.UserId == scope.UserId)
                 .Select(x => (Guid?)x.Id).FirstOrDefaultAsync(cancellationToken);
             if (!studentId.HasValue)
-                return ConflictProblem("当前账号未关联学生档案。");
+                return ConflictProblem(SharedResourceText.Get("Exams.StudentProfile.NotLinked"));
 
             var blockedTaskIds = TeachingTaskRosterQuery.BlockedTaskIdsForStudent(db, studentId.Value);
             var excludedTaskIds = ExamApprovalExclusions.TaskIdsForStudent(db, studentId.Value);
@@ -1574,7 +1574,7 @@ public sealed class ExamsController(
 
         if (slots.Count == 0)
             return (default, default,
-                ValidationProblem("当前学期未配置上课时间表，请先在排课设置中配置节次时间。"));
+                ValidationProblem(SharedResourceText.Get("Exams.Term.PeriodsNotConfigured")));
 
         var slotDict = slots.ToDictionary(x => x.PeriodNumber);
         var startSlot = slotDict.GetValueOrDefault(startPeriod);
@@ -1605,11 +1605,11 @@ public sealed class ExamsController(
         DateTime endsAt,
         CancellationToken cancellationToken)
     {
-        if (startsAt >= endsAt) return ValidationProblem("考试开始时间必须早于结束时间。");
+        if (startsAt >= endsAt) return ValidationProblem(SharedResourceText.Get("Exams.Session.InvalidTimeRange"));
         var task = await db.TeachingTasks.AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == teachingTaskId, cancellationToken);
         if (task is null || task.AcademicTermId != plan.AcademicTermId)
-            return ValidationProblem("教学班与考试计划必须属于同一学期。");
+            return ValidationProblem(SharedResourceText.Get("Exams.Session.TermMismatch"));
 
         var studentCount = await TeachingTaskRosterQuery
             .ForTask(db, task.Id)
@@ -1620,7 +1620,7 @@ public sealed class ExamsController(
             var room = await db.Classrooms.AsNoTracking()
                 .FirstOrDefaultAsync(
                     x => x.Id == classroomId.Value && x.IsEnabled, cancellationToken);
-            if (room is null) return ValidationProblem("所选考场不存在或已停用。");
+            if (room is null) return ValidationProblem(SharedResourceText.Get("Exams.Room.Unavailable"));
             if (studentCount > room.Capacity)
                 return ConflictProblem(SharedResourceText.Get(
                     localizer,
@@ -1636,7 +1636,7 @@ public sealed class ExamsController(
                     .Where(x => x.Status == TeacherStatus.Active)
                     .WhereIn(teacherIds, x => x.Id)
                     .CountAsync(cancellationToken) != teacherIds.Length)
-                return ValidationProblem("存在无效监考教师。");
+                return ValidationProblem(SharedResourceText.Get("Exams.Invigilator.Invalid"));
         }
 
         var overlaps = db.ExamSessions.Where(x => x.ExamPlanId == plan.Id &&
@@ -1646,7 +1646,7 @@ public sealed class ExamsController(
         {
             if (await overlaps.AnyAsync(
                     x => x.ClassroomId == classroomId.Value, cancellationToken))
-                return ConflictProblem("该时段考场已被占用。");
+                return ConflictProblem(SharedResourceText.Get("Exams.Room.TimeSlotOccupied"));
             if (await db.ExamRooms.AsNoTracking().AnyAsync(
                     room =>
                         room.ClassroomId == classroomId.Value &&
@@ -1656,7 +1656,7 @@ public sealed class ExamsController(
                          !room.SessionLinks.Any(link =>
                              link.ExamSessionId == currentId.Value)),
                     cancellationToken))
-                return ConflictProblem("该时段考场已被混排考试占用。");
+                return ConflictProblem(SharedResourceText.Get("Exams.Room.MixedExamOccupied"));
         }
 
         if (teacherIds.Length > 0)
@@ -1665,7 +1665,7 @@ public sealed class ExamsController(
                     .Where(i => overlaps.Any(x => x.Id == i.ExamSessionId))
                     .WhereIn(teacherIds, i => i.TeacherId)
                     .AnyAsync(cancellationToken))
-                return ConflictProblem("监考教师在该时段已有考试任务。");
+                return ConflictProblem(SharedResourceText.Get("Exams.Invigilator.TimeSlotOccupied"));
             if (await db.ExamRoomInvigilators.AsNoTracking()
                     .Where(i =>
                         i.ExamRoom!.StartsAt < endsAt &&
@@ -1675,7 +1675,7 @@ public sealed class ExamsController(
                              link.ExamSessionId == currentId.Value)))
                     .WhereIn(teacherIds, i => i.TeacherId)
                     .AnyAsync(cancellationToken))
-                return ConflictProblem("监考教师在该时段已有混排考场任务。");
+                return ConflictProblem(SharedResourceText.Get("Exams.Invigilator.MixedExamOccupied"));
         }
 
         var overlappingTaskIds = await overlaps
@@ -1695,7 +1695,7 @@ public sealed class ExamsController(
             if (rosterRows.Any(x =>
                     x.TeachingTaskId != task.Id &&
                     currentStudentIds.Contains(x.StudentId)))
-                return ConflictProblem("存在学生考试时间冲突。");
+                return ConflictProblem(SharedResourceText.Get("Exams.Student.TimeConflict"));
         }
         return null;
     }
@@ -1796,7 +1796,7 @@ public sealed class ExamsController(
         }
         catch (DbUpdateException)
         {
-            return ConflictProblem("考试场次重复，或关联数据已发生变化。");
+            return ConflictProblem(SharedResourceText.Get("Exams.Session.DuplicateOrChanged"));
         }
     }
 

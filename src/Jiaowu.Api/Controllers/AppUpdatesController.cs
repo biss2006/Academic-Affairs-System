@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Data;
 using System.IO.Compression;
@@ -33,13 +34,13 @@ public sealed partial class AppUpdatesController(AppDbContext db) : ControllerBa
         CancellationToken cancellationToken = default)
     {
         if (!TryParsePlatform(platform, out var parsedPlatform))
-            return ValidationProblem("平台必须为 android 或 ios。");
+            return ValidationProblem(SharedResourceText.Get("AppUpdates.Messages.InvalidPlatform"));
         if (!TryParseChannel(channel, out var parsedChannel))
-            return ValidationProblem("更新通道必须为 production 或 staging。");
+            return ValidationProblem(SharedResourceText.Get("AppUpdates.Messages.InvalidChannel"));
 
         var normalizedNativeVersion = nativeVersion.Trim();
         if (!NativeVersionRegex().IsMatch(normalizedNativeVersion))
-            return ValidationProblem("原生版本格式无效。");
+            return ValidationProblem(SharedResourceText.Get("AppUpdates.Messages.InvalidNativeVersion"));
 
         var release = await db.AppUpdateReleases.AsNoTracking()
             .Where(x =>
@@ -122,21 +123,21 @@ public sealed partial class AppUpdatesController(AppDbContext db) : ControllerBa
         CancellationToken cancellationToken = default)
     {
         if (pageSize is < 1 or > 100)
-            return ValidationProblem("每批数量必须在 1 到 100 之间。");
+            return ValidationProblem(SharedResourceText.Get("AppUpdates.Messages.InvalidBatchSize"));
         if (!CursorToken.TryDecode<ReleaseCursor>(cursor, out var after))
-            return BadRequest("更新包游标无效。");
+            return BadRequest(SharedResourceText.Get("AppUpdates.Messages.InvalidCursor"));
 
         var query = db.AppUpdateReleases.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(platform))
         {
             if (!TryParsePlatform(platform, out var parsedPlatform))
-                return ValidationProblem("平台必须为 android 或 ios。");
+                return ValidationProblem(SharedResourceText.Get("AppUpdates.Messages.InvalidPlatform"));
             query = query.Where(x => x.Platform == parsedPlatform);
         }
         if (!string.IsNullOrWhiteSpace(channel))
         {
             if (!TryParseChannel(channel, out var parsedChannel))
-                return ValidationProblem("更新通道必须为 production 或 staging。");
+                return ValidationProblem(SharedResourceText.Get("AppUpdates.Messages.InvalidChannel"));
             query = query.Where(x => x.Channel == parsedChannel);
         }
 
@@ -190,21 +191,21 @@ public sealed partial class AppUpdatesController(AppDbContext db) : ControllerBa
         CancellationToken cancellationToken)
     {
         if (!TryParsePlatform(request.Platform, out var platform))
-            return ValidationProblem("平台必须为 android 或 ios。");
+            return ValidationProblem(SharedResourceText.Get("AppUpdates.Messages.InvalidPlatform"));
         if (!TryParseChannel(request.Channel, out var channel))
-            return ValidationProblem("更新通道必须为 production 或 staging。");
+            return ValidationProblem(SharedResourceText.Get("AppUpdates.Messages.InvalidChannel"));
 
         var version = request.Version.Trim();
         var nativeVersion = request.NativeVersion.Trim();
         if (!ReleaseVersionRegex().IsMatch(version))
             return ValidationProblem(
-                "热更新版本必须使用语义版本，例如 1.0.1 或 1.0.1-beta.1。");
+                SharedResourceText.Get("AppUpdates.Messages.SemanticVersionRequired"));
         if (!NativeVersionRegex().IsMatch(nativeVersion))
-            return ValidationProblem("原生版本格式无效，例如 1.0 或 1.0.0。");
+            return ValidationProblem(SharedResourceText.Get("AppUpdates.Messages.InvalidVersionExample"));
         if (request.ReleaseNotes?.Trim().Length > 1000)
-            return ValidationProblem("更新说明不能超过 1000 字。");
+            return ValidationProblem(SharedResourceText.Get("AppUpdates.Messages.NotesTooLong"));
         if (request.Bundle.Length is <= 0 or > MaximumBundleBytes)
-            return ValidationProblem("更新包必须大于 0 字节且不超过 30 MB。");
+            return ValidationProblem(SharedResourceText.Get("AppUpdates.Messages.InvalidPackageSize"));
 
         var exists = await db.AppUpdateReleases.AsNoTracking()
             .AnyAsync(
@@ -217,8 +218,8 @@ public sealed partial class AppUpdatesController(AppDbContext db) : ControllerBa
         if (exists)
             return Conflict(new ProblemDetails
             {
-                Title = "更新版本已存在",
-                Detail = "同一平台、通道和原生版本下不能重复上传相同版本。",
+                Title = SharedResourceText.Get("AppUpdates.Messages.VersionExistsTitle"),
+                Detail = SharedResourceText.Get("AppUpdates.Messages.VersionExists"),
                 Status = StatusCodes.Status409Conflict
             });
 
@@ -308,8 +309,8 @@ public sealed partial class AppUpdatesController(AppDbContext db) : ControllerBa
         if (release.Status == AppUpdateReleaseStatus.Published)
             return Conflict(new ProblemDetails
             {
-                Title = "正式版本不能删除",
-                Detail = "请先发布另一个兼容版本，再删除已归档的更新包。",
+                Title = SharedResourceText.Get("AppUpdates.Messages.PublishedVersionCannotDelete"),
+                Detail = SharedResourceText.Get("AppUpdates.Messages.PublishReplacementFirst"),
                 Status = StatusCodes.Status409Conflict
             });
 

@@ -6,7 +6,7 @@ import http, { apiErrorMessage } from '../api/http'
 import NativePlaceCascader from '../components/NativePlaceCascader.vue'
 import ChinesePostalCodeInput from '../components/ChinesePostalCodeInput.vue'
 import StudentIdentityChangePanel from '../components/StudentIdentityChangePanel.vue'
-import { ethnicityOptions, isChineseNationality, nationalityOptions, politicalStatusOptions } from '../data/studentIdentityOptions'
+import { ethnicityOptions, isChineseNationality, nationalityOptions, politicalStatusOptions, specialTagOptions } from '../data/studentIdentityOptions'
 
 const loading = ref(true)
 const { t } = useI18n()
@@ -18,11 +18,6 @@ const form = reactive<Record<string, any>>({})
 
 const genderLabel = (value: string) => t(`studentProfile.genders.${value}`)
 const statusLabel = (value: string) => t(`studentProfile.statuses.${value}`)
-const specialTagOptions = [
-  '肢体残疾', '行动不便', '轮椅使用者', '视力障碍', '听力障碍',
-  '言语障碍', '学习支持', '健康关注',
-]
-const specialTagLabel = (value: string) => t(`studentProfile.specialTags.${specialTagOptions.indexOf(value)}`)
 
 const editableFields = [
   'gender', 'dateOfBirth', 'englishName', 'idCardNumber', 'nationality',
@@ -107,7 +102,7 @@ onMounted(load)
   <div class="profile-page" v-loading="loading">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">STUDENT PROFILE</span>
+        <span class="section-kicker">{{ t('displayLabels.studentProfile') }}</span>
         <h2>{{ t('studentProfile.title') }}</h2>
         <p>{{ t('studentProfile.description') }}</p>
       </div>
@@ -154,9 +149,9 @@ onMounted(load)
           <el-form-item :label="t('studentProfile.gender')"><el-select v-model="form.gender"><el-option v-for="value in ['Unknown', 'Male', 'Female']" :key="value" :label="genderLabel(value)" :value="value" /></el-select></el-form-item>
           <el-form-item :label="t('studentProfile.birthDate')"><el-date-picker v-model="form.dateOfBirth" value-format="YYYY-MM-DD" /></el-form-item>
           <el-form-item :label="t('studentProfile.idNumber')"><el-input v-model="form.idCardNumber" maxlength="30" /></el-form-item>
-          <el-form-item :label="t('studentProfile.nationality')"><el-select v-model="form.nationality" filterable :placeholder="t('studentProfile.selectNationality')" @change="clearChinaOnlyFields"><el-option v-for="option in nationalityOptions" :key="option" :label="option" :value="option" /></el-select></el-form-item>
-          <el-form-item :label="t('studentProfile.ethnicity')"><el-select v-model="form.ethnicity" filterable clearable :disabled="!editing || !isChinese()" :placeholder="t('studentProfile.selectEthnicity')"><el-option v-for="option in ethnicityOptions" :key="option" :label="option" :value="option" /></el-select></el-form-item>
-          <el-form-item :label="t('studentProfile.politicalStatus')"><el-select v-model="form.politicalStatus" filterable clearable :disabled="!editing || !isChinese()" :placeholder="t('studentProfile.selectPoliticalStatus')"><el-option v-for="option in politicalStatusOptions" :key="option" :label="option" :value="option" /></el-select></el-form-item>
+          <el-form-item :label="t('studentProfile.nationality')"><el-select v-model="form.nationality" filterable :placeholder="t('studentProfile.selectNationality')" @change="clearChinaOnlyFields"><el-option v-for="option in nationalityOptions" :key="option.value" :label="t(option.labelKey)" :value="option.value" /></el-select></el-form-item>
+          <el-form-item :label="t('studentProfile.ethnicity')"><el-select v-model="form.ethnicity" filterable clearable :disabled="!editing || !isChinese()" :placeholder="t('studentProfile.selectEthnicity')"><el-option v-for="option in ethnicityOptions" :key="option.value" :label="t(option.labelKey)" :value="option.value" /></el-select></el-form-item>
+          <el-form-item :label="t('studentProfile.politicalStatus')"><el-select v-model="form.politicalStatus" filterable clearable :disabled="!editing || !isChinese()" :placeholder="t('studentProfile.selectPoliticalStatus')"><el-option v-for="option in politicalStatusOptions" :key="option.value" :label="t(option.labelKey)" :value="option.value" /></el-select></el-form-item>
           <el-form-item :label="t('studentProfile.nativePlace')" class="span-2"><NativePlaceCascader v-model="form.nativePlace" :disabled="!editing || !isChinese()" /></el-form-item>
         </div>
       </article>
@@ -167,7 +162,7 @@ onMounted(load)
           <el-form-item :label="t('studentProfile.phone')"><el-input v-model="form.phone" maxlength="30" /></el-form-item>
           <el-form-item :label="t('studentProfile.email')"><el-input v-model="form.email" maxlength="100" /></el-form-item>
           <el-form-item :label="t('studentProfile.weChat')"><el-input v-model="form.weChat" maxlength="60" /></el-form-item>
-          <el-form-item label="QQ"><el-input v-model="form.qq" maxlength="30" /></el-form-item>
+          <el-form-item :label="t('displayLabels.qq')"><el-input v-model="form.qq" maxlength="30" /></el-form-item>
           <el-form-item :label="t('studentProfile.postalCode')"><ChinesePostalCodeInput v-model="form.postalCode" v-model:native-place="form.nativePlace" :linked="isChinese()" :disabled="!editing" /></el-form-item>
           <el-form-item :label="t('studentProfile.householdAddress')" class="span-2"><el-input v-model="form.householdAddress" maxlength="300" /></el-form-item>
           <el-form-item :label="t('studentProfile.currentAddress')" class="span-2"><el-input v-model="form.currentAddress" maxlength="300" /></el-form-item>
@@ -183,7 +178,7 @@ onMounted(load)
           <el-form-item :label="t('studentProfile.emergencyPhone')"><el-input v-model="form.emergencyContactPhone" maxlength="30" /></el-form-item>
           <el-form-item :label="t('studentProfile.specialTag')">
             <el-select v-model="form.specialTags" multiple filterable :disabled="!editing" :placeholder="t('studentProfile.selectSpecialTag')">
-              <el-option v-for="tag in specialTagOptions" :key="tag" :label="specialTagLabel(tag)" :value="tag" />
+              <el-option v-for="option in specialTagOptions" :key="option.value" :label="t(option.labelKey)" :value="option.value" />
             </el-select>
           </el-form-item>
           <el-form-item :label="t('studentProfile.specialNeeds')" class="span-2"><el-input v-model="form.specialNeeds" type="textarea" :rows="4" maxlength="1000" show-word-limit :placeholder="t('studentProfile.specialNeedsPlaceholder')" /></el-form-item>

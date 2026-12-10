@@ -1047,7 +1047,7 @@ onMounted(async () => {
   <div class="page-stack selection-page">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">COURSE REGISTRATION</span>
+        <span class="section-kicker">{{ t('displayLabels.courseRegistration') }}</span>
         <h2>
           {{
             isStudent
@@ -1126,7 +1126,7 @@ onMounted(async () => {
           }}</span>
         </div>
         <div class="window-copy">
-          <span>SELECTION WINDOW · {{ selectedRound.termName }}</span>
+          <span>{{ t('displayLabels.selectionWindow') }} {{ selectedRound.termName }}</span>
           <h3>{{ selectedRound.name }}</h3>
           <p>
             {{ t("calendar.kinds.course") }}
@@ -1200,7 +1200,7 @@ onMounted(async () => {
       <section v-if="isManager" class="data-card" v-loading="detailLoading">
         <div class="selection-ledger-head">
           <div>
-            <span>OFFERING LEDGER</span>
+            <span>{{ t('displayLabels.offeringLedger') }}</span>
             <h3>{{ t("selectionTemplate.teachingClassesInThisRound") }}</h3>
             <p>
               {{
@@ -1318,7 +1318,7 @@ onMounted(async () => {
         >
           <div class="selection-timetable-head">
             <div>
-              <span>WEEKLY ARRANGEMENT</span>
+              <span>{{ t('displayLabels.weeklyArrangement') }}</span>
               <h3>{{ t("selectionTemplate.selectedTimetable") }}</h3>
               <p>
                 {{
@@ -1462,7 +1462,7 @@ onMounted(async () => {
         <section class="data-card selection-catalog">
           <div class="selection-catalog-head">
             <div>
-              <span>AVAILABLE CLASSES</span>
+              <span>{{ t('displayLabels.availableClasses') }}</span>
               <h3>{{ t("selectionTemplate.availableTeachingClasses") }}</h3>
               <p>
                 {{
@@ -2099,7 +2099,7 @@ onMounted(async () => {
         <section class="waitlist-panel">
           <div class="waitlist-panel-head">
             <div>
-              <span>WAITLIST</span>
+              <span>{{ t('displayLabels.waitlist') }}</span>
               <b>{{ t("selectionTemplate.waitlist2") }}</b>
             </div>
             <small>{{

@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using Jiaowu.Api.Domain.Academic;
@@ -65,8 +66,8 @@ public sealed class TimetablesController(
         {
             return Conflict(new ProblemDetails
             {
-                Title = "档案未关联",
-                Detail = "当前登录账号没有关联学生档案，请联系教务管理员。",
+                Title = SharedResourceText.Get("Timetables.Messages.RecordNotLinked"),
+                Detail = SharedResourceText.Get("Timetables.Messages.StudentRecordNotLinked"),
                 Status = StatusCodes.Status409Conflict
             });
         }
@@ -204,8 +205,8 @@ public sealed class TimetablesController(
 
         return Conflict(new ProblemDetails
         {
-            Title = "档案未关联",
-            Detail = "当前登录账号没有关联教师或学生档案，请联系教务管理员。",
+            Title = SharedResourceText.Get("Timetables.Messages.RecordNotLinked"),
+            Detail = SharedResourceText.Get("Timetables.Messages.TeacherOrStudentNotLinked"),
             Status = StatusCodes.Status409Conflict
         });
     }
@@ -366,7 +367,7 @@ public sealed class TimetablesController(
         return File(
             result.Content,
             "text/calendar; charset=utf-8",
-            DownloadFileName.Export("个人教学日历", ".ics", user.DisplayName));
+            DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.TeachingCalendar"), ".ics", user.DisplayName));
     }
 
     [HttpGet("calendar/{userId:guid}/{accessToken}.ics")]
@@ -521,13 +522,13 @@ public sealed class TimetablesController(
     private ActionResult ExcelFile(TimetableData result)
     {
         var bytes = TimetableExcelExporter.Create(result);
-        var fileName = DownloadFileName.Export("课表", ".xlsx", result.Subject.Name, result.Term.Name);
+        var fileName = DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.Timetable"), ".xlsx", result.Subject.Name, result.Term.Name);
         return File(bytes, ExcelWorkbookHelper.ContentType, fileName);
     }
 
     private ActionResult PdfFile(TimetableData result)
     {
-        var fileName = DownloadFileName.Export("课表", ".pdf", result.Subject.Name, result.Term.Name);
+        var fileName = DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.Timetable"), ".pdf", result.Subject.Name, result.Term.Name);
         return File(
             TimetablePdfExporter.Create(result, brandingOptions.ShortName, officialDocumentOptions.FontPath),
             "application/pdf",
@@ -578,8 +579,8 @@ public sealed class TimetablesController(
 
     private ActionResult CalendarProfileNotFound() => Conflict(new ProblemDetails
     {
-        Title = "档案未关联",
-        Detail = "当前登录账号没有关联有效的教师或学生档案，请联系教务管理员。",
+        Title = SharedResourceText.Get("Timetables.Messages.RecordNotLinked"),
+        Detail = SharedResourceText.Get("Timetables.Messages.ActiveTeacherOrStudentNotLinked"),
         Status = StatusCodes.Status409Conflict
     });
 }

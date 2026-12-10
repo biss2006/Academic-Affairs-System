@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using Jiaowu.Api.Contracts;
@@ -33,7 +34,7 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
         CancellationToken ct = default)
     {
         pageSize = Math.Clamp(pageSize, 10, 100);
-        if (!CursorToken.TryDecode<OtherExamBatchCursor>(cursor, out var after)) return BadRequest("无效的游标。");
+        if (!CursorToken.TryDecode<OtherExamBatchCursor>(cursor, out var after)) return BadRequest(SharedResourceText.Get("OtherExams.Messages.InvalidCursor"));
         var source = db.OtherExamBatches.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(keyword))
         {
@@ -72,12 +73,12 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
     {
         var code = Normalize(request.ExamCode)?.ToUpperInvariant();
         var name = Normalize(request.Name);
-        if (code is null || name is null) return ValidationProblem("考试编码和考试名称不能为空。");
+        if (code is null || name is null) return ValidationProblem(SharedResourceText.Get("OtherExams.Messages.ExamCodeAndNameRequired"));
         var error = ValidateDefinition(request.MetricKind, request.MaxScore, request.LevelOptions);
         if (error is not null) return ValidationProblem(error);
         var definitionConflict = await db.OtherExamBatches.AnyAsync(x =>
             x.ExamCode == code && (x.MetricKind != request.MetricKind || x.MaxScore != request.MaxScore || x.LevelOptions != Normalize(request.LevelOptions)), ct);
-        if (definitionConflict) return ConflictProblem("同一考试编码已经使用了不同的评价方式或评价参数，请检查考试编码。");
+        if (definitionConflict) return ConflictProblem(SharedResourceText.Get("OtherExams.Messages.EvaluationSettingsConflict"));
         var batch = new OtherExamBatch { ExamCode = code, Name = name, Organizer = Normalize(request.Organizer), ExamDate = request.ExamDate, MetricKind = request.MetricKind, MaxScore = request.MaxScore, LevelOptions = Normalize(request.LevelOptions) };
         db.OtherExamBatches.Add(batch);
         await db.SaveChangesAsync(ct);
@@ -89,10 +90,10 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
     public async Task<ActionResult> LookupStudent(string studentNumber, CancellationToken ct)
     {
         var number = Normalize(studentNumber);
-        if (number is null) return ValidationProblem("请输入学号。");
+        if (number is null) return ValidationProblem(SharedResourceText.Get("OtherExams.Messages.StudentNumberRequired"));
         var student = await db.Students.AsNoTracking().Where(x => x.StudentNumber == number)
             .Select(x => new { x.Id, x.StudentNumber, x.Name, CollegeName = x.AdministrativeClass!.Major!.College!.Name, ClassName = x.AdministrativeClass!.Name }).FirstOrDefaultAsync(ct);
-        return student is null ? NotFound(new ProblemDetails { Detail = "未找到该学号对应的学生档案。", Status = 404 }) : Ok(student);
+        return student is null ? NotFound(new ProblemDetails { Detail = SharedResourceText.Get("OtherExams.Messages.StudentNotFound"), Status = 404 }) : Ok(student);
     }
 
     [HttpGet("batches/{id:guid}")]
@@ -106,7 +107,7 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
             .Select(x => new { x.Id, x.ExamCode, x.Name, x.Organizer, x.ExamDate, x.MetricKind, x.MaxScore, x.LevelOptions, x.Status, x.PublicationCount, x.PublishedAt }).FirstOrDefaultAsync(ct);
         if (batch is null) return NotFound();
         pageSize = Math.Clamp(pageSize, 10, 100);
-        if (!CursorToken.TryDecode<OtherExamResultCursor>(cursor, out var after)) return BadRequest("无效的游标。");
+        if (!CursorToken.TryDecode<OtherExamResultCursor>(cursor, out var after)) return BadRequest(SharedResourceText.Get("OtherExams.Messages.InvalidCursor"));
         var source = db.OtherExamResults.AsNoTracking().Where(x => x.OtherExamBatchId == id);
         if (!string.IsNullOrWhiteSpace(keyword))
         {
@@ -198,7 +199,7 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
             ExportHeaders,
             rows, ["导出内容按当前筛选生成，不受页面游标分页影响。"]);
         return File(bytes, ExcelWorkbookHelper.ContentType,
-            DownloadFileName.Export("其他考试成绩", ".xlsx", batch.ExamCode ?? batch.Name, batch.ExamDate.ToString("yyyyMMdd")));
+            DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.OtherExamResults"), ".xlsx", batch.ExamCode ?? batch.Name, batch.ExamDate.ToString("yyyyMMdd")));
     }
 
     [HttpPut("batches/{id:guid}/results")]
@@ -235,13 +236,13 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
         IReadOnlyList<ExcelRow> rows;
         try { rows = await ExcelWorkbookHelper.ReadAsync(file, HeadersFor(batch), ct); }
         catch (InvalidDataException ex) { return ValidationProblem(ex.Message); }
-        if (rows.Count == 0) return ValidationProblem("Excel 中没有可导入的成绩数据。");
+        if (rows.Count == 0) return ValidationProblem(SharedResourceText.Get("Grades.Errors.TheExcelFileContainsNoGradesToImport"));
         var inputs = new List<OtherExamResultRequest>();
         var errors = new List<string>();
         foreach (var row in rows)
         {
             var number = row["学号"].Trim();
-            if (number.Length == 0) { errors.Add($"第 {row.RowNumber} 行：学号不能为空。"); continue; }
+            if (number.Length == 0) { errors.Add(SharedResourceText.Get("ExcelImport.Row.StudentNumberRequired", row.RowNumber)); continue; }
             var score = batch.MetricKind == OtherExamMetricKind.Score ? ParseScore(row, batch, errors) : null;
             var level = batch.MetricKind == OtherExamMetricKind.Level ? Normalize(row["等级"]) : null;
             var passed = batch.MetricKind == OtherExamMetricKind.PassFail ? ParsePass(row["是否合格"], row.RowNumber, errors) : null;
@@ -258,7 +259,7 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
     {
         var batch = await db.OtherExamBatches.Include(x => x.Results).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (batch is null) return NotFound();
-        if (batch.Results.Count == 0) return ConflictProblem("没有成绩记录，不能发布。");
+        if (batch.Results.Count == 0) return ConflictProblem(SharedResourceText.Get("OtherExams.Messages.NoGradesToPublish"));
         batch.Status = OtherExamBatchStatus.Published;
         batch.PublicationCount++;
         batch.PublishedAt = DateTime.UtcNow;
@@ -271,7 +272,7 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
     public async Task<ActionResult> Mine(CancellationToken ct)
     {
         var studentId = await db.Students.Where(x => x.UserId == scope.Current.UserId).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
-        if (studentId is null) return ConflictProblem("当前账号未关联有效学生档案。");
+        if (studentId is null) return ConflictProblem(SharedResourceText.Get("Grades.Errors.TheCurrentAccountIsNotLinkedToAValidStudentRecord"));
         var history = await db.OtherExamResults.AsNoTracking().Where(x => x.StudentId == studentId && x.OtherExamBatch!.Status == OtherExamBatchStatus.Published)
             .OrderByDescending(x => x.OtherExamBatch!.ExamDate).ThenByDescending(x => x.AttemptNumber)
             .Select(x => new { x.Id, ExamCode = x.OtherExamBatch!.ExamCode ?? x.OtherExamBatch.Name, BatchId = x.OtherExamBatchId, ExamName = x.OtherExamBatch.Name, x.OtherExamBatch.ExamDate, x.OtherExamBatch.MetricKind, x.OtherExamBatch.MaxScore, x.OtherExamBatch.LevelOptions, x.AttemptNumber, x.Score, x.Level, x.IsPassed, x.Notes, x.OtherExamBatch.PublishedAt }).ToListAsync(ct);
@@ -282,12 +283,12 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
     private async Task<ActionResult?> ReplaceResultsAsync(OtherExamBatch batch, IReadOnlyList<OtherExamResultRequest> inputs, CancellationToken ct)
     {
         var numbers = inputs.Select(x => x.StudentNumber.Trim()).ToList();
-        if (numbers.Count != numbers.Distinct(StringComparer.OrdinalIgnoreCase).Count()) return ValidationProblem("同一考试批次中学生不能重复出现。");
+        if (numbers.Count != numbers.Distinct(StringComparer.OrdinalIgnoreCase).Count()) return ValidationProblem(SharedResourceText.Get("OtherExams.Messages.DuplicateStudentInBatch"));
         var studentRows = await db.Students
             .Where(x => numbers.Contains(x.StudentNumber))
             .ToListAsync(ct);
         var students = studentRows.ToDictionary(x => x.StudentNumber, StringComparer.OrdinalIgnoreCase);
-        if (students.Count != numbers.Count) return ValidationProblem("存在不存在的学号，请先检查学生档案。");
+        if (students.Count != numbers.Count) return ValidationProblem(SharedResourceText.Get("OtherExams.Messages.UnknownStudentNumbers"));
         foreach (var item in inputs)
         {
             var error = ValidateResult(batch, item.Score, item.Level, item.IsPassed, item.Notes);
@@ -326,10 +327,10 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
     private async Task<ActionResult?> MergeResultsAsync(OtherExamBatch batch, IReadOnlyList<OtherExamResultRequest> inputs, CancellationToken ct)
     {
         var numbers = inputs.Select(x => x.StudentNumber.Trim()).ToList();
-        if (numbers.Count != numbers.Distinct(StringComparer.OrdinalIgnoreCase).Count()) return ValidationProblem("同一导入文件中学生不能重复出现。");
+        if (numbers.Count != numbers.Distinct(StringComparer.OrdinalIgnoreCase).Count()) return ValidationProblem(SharedResourceText.Get("OtherExams.Messages.DuplicateStudentInImport"));
         var studentRows = await db.Students.Where(x => numbers.Contains(x.StudentNumber)).ToListAsync(ct);
         var students = studentRows.ToDictionary(x => x.StudentNumber, StringComparer.OrdinalIgnoreCase);
-        if (students.Count != numbers.Count) return ValidationProblem("存在不存在的学号，请先检查学生档案。");
+        if (students.Count != numbers.Count) return ValidationProblem(SharedResourceText.Get("OtherExams.Messages.UnknownStudentNumbers"));
         foreach (var item in inputs)
         {
             var error = ValidateResult(batch, item.Score, item.Level, item.IsPassed, item.Notes);
@@ -379,13 +380,13 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
     private static decimal? ParseScore(ExcelRow row, OtherExamBatch batch, List<string> errors)
     {
         if (decimal.TryParse(row["成绩"], NumberStyles.Number, CultureInfo.InvariantCulture, out var value) && value >= 0 && value <= batch.MaxScore) return value;
-        errors.Add($"第 {row.RowNumber} 行：成绩必须在 0 到 {batch.MaxScore:0.##} 之间。"); return null;
+        errors.Add(SharedResourceText.Get("OtherExams.Import.ScoreOutOfRange", row.RowNumber, batch.MaxScore)); return null;
     }
     private static bool? ParsePass(string value, int row, List<string> errors)
     {
         if (value is "合格" or "是" or "通过" or "true" or "True") return true;
         if (value is "不合格" or "否" or "未通过" or "false" or "False") return false;
-        errors.Add($"第 {row} 行：是否合格请填写合格或不合格。"); return null;
+        errors.Add(SharedResourceText.Get("OtherExams.Import.InvalidPassFail", row)); return null;
     }
     private static string? ValidateDefinition(OtherExamMetricKind kind, decimal? max, string? levels) => kind switch
     {

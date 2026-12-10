@@ -1,3 +1,4 @@
+using System.Globalization;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
@@ -283,8 +284,8 @@ public sealed class ApprovalsControllerTests
     [Fact]
     public void Approval_form_centers_labels_and_short_values_but_left_aligns_comments()
     {
-        var bytes = Jiaowu.Api.Infrastructure.Approvals.ApprovalFormWordGenerator.Generate("示例大学", "学籍异动申请表",
-            [("姓名", "张同学"), ("学号", "20260001"), ("申请理由", "申请休学"), ("辅导员通过", "同意申请")], DateTimeOffset.UtcNow);
+        var bytes = Jiaowu.Api.Infrastructure.Approvals.ApprovalFormWordGenerator.Generate("示例大学", "ApprovalForms.Titles.StudentStatusChange",
+            [("ApprovalForms.Fields.Name", "张同学"), ("ApprovalForms.Fields.StudentNumber", "20260001"), ("ApprovalForms.Fields.Reason", "申请休学"), ("ApprovalForms.Fields.CounselorApproved", "同意申请")], DateTimeOffset.UtcNow);
         using var doc = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(new MemoryStream(bytes), false);
         var cells = doc.MainDocumentPart!.Document!.Body!.Descendants<DocumentFormat.OpenXml.Wordprocessing.TableCell>().ToList();
         Assert.Contains("存档部门：", doc.MainDocumentPart.Document.Body.InnerText);
@@ -374,9 +375,33 @@ public sealed class ApprovalsControllerTests
     public void Word_form_footer_converts_download_time_to_beijing_time()
     {
         var timestamp = new DateTimeOffset(2026, 11, 20, 23, 59, 58, TimeSpan.Zero);
-        var bytes = Jiaowu.Api.Infrastructure.Approvals.ApprovalFormWordGenerator.Generate("示例大学", "缓考申请表", [], timestamp);
+        var bytes = Jiaowu.Api.Infrastructure.Approvals.ApprovalFormWordGenerator.Generate("示例大学", "ApprovalForms.Titles.DeferredExam", [], timestamp);
         using var document = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(new MemoryStream(bytes), false);
         Assert.Contains("2026-11-21 07:59:58", Assert.Single(document.MainDocumentPart!.FooterParts).Footer!.InnerText);
+    }
+
+    [Fact]
+    public void Word_form_translates_labels_and_keeps_submitted_values()
+    {
+        var original = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            var bytes = Jiaowu.Api.Infrastructure.Approvals.ApprovalFormWordGenerator.Generate(
+                "示例大学", "ApprovalForms.Titles.StudentLeave",
+                [("ApprovalForms.Fields.Name", "张同学"), ("ApprovalForms.Fields.StudentNumber", "20260001")],
+                DateTimeOffset.UtcNow);
+            using var document = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(new MemoryStream(bytes), false);
+            var body = document.MainDocumentPart!.Document!.Body!;
+            Assert.Contains("Student leave application form", body.InnerText);
+            Assert.Contains("Archive departments: Not configured", body.InnerText);
+            var row = Assert.Single(body.Descendants<DocumentFormat.OpenXml.Wordprocessing.TableRow>());
+            Assert.Equal(new[] { "Name", "张同学", "Student number", "20260001" }, row.Select(cell => cell.InnerText));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = original;
+        }
     }
 
     [Fact]

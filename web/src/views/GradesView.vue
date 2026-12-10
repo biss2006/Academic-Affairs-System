@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { supportedLocales } from "../i18n";
 import { useI18n } from "vue-i18n";
 import { isAxiosError } from "axios";
 const { t } = useI18n();
@@ -125,7 +126,7 @@ const targetTaskId = computed(() => {
   return typeof value === "string" ? value : undefined;
 });
 
-const presetItems = ["实验", "实习", "课程设计", "作业", "课堂表现", "期中"];
+const presetItems = ["lab", "internship", "courseDesign", "homework", "participation", "midterm"] as const;
 
 const statusLabels = computed<Record<string, string>>(() => ({
   Draft: t("gradesScript.enteringGrades"),
@@ -246,7 +247,7 @@ const earnedCredits = computed(() =>
 );
 
 function addItem() {
-  const name = newItemName.value.trim() || "自定义分项";
+  const name = newItemName.value.trim() || t('businessDefaults.grades.customItem');
   if (createForm.items.some((item) => item.name === name)) {
     ElMessage.warning(t("gradesScript.itemNamesMustBeUnique"));
     return;
@@ -393,7 +394,12 @@ async function loadDetail(
       )
     ) {
       experimentGradeItemId.value =
-        detail.value.items?.find((item: any) => item.name.includes("实验"))
+        detail.value.items?.find((item: any) => item.sourceType === 'ExperimentSummary')
+          ?.id ??
+        detail.value.items?.find((item: any) =>
+          supportedLocales.some((locale) => item.name.toLocaleLowerCase(locale)
+            .includes(t('gradesScript.presets.lab', {}, { locale }).toLocaleLowerCase(locale))),
+        )
           ?.id ??
         detail.value.items?.[0]?.id ??
         "";
@@ -1039,7 +1045,7 @@ onUnmounted(() => {
   <div class="page-stack grade-page">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">ACADEMIC RECORD</span>
+        <span class="section-kicker">{{ t('displayLabels.academicRecord') }}</span>
         <h2>
           {{
             isStudent
@@ -1070,7 +1076,7 @@ onUnmounted(() => {
     <template v-if="isStudent">
       <section class="transcript-identity">
         <div>
-          <span>STUDENT TRANSCRIPT</span>
+          <span>{{ t('displayLabels.studentTranscript') }}</span>
           <h3>{{ transcript.student?.name ?? t("gradesTemplate.student") }}</h3>
           <p>
             {{ transcript.student?.studentNumber }} ·
@@ -1095,7 +1101,7 @@ onUnmounted(() => {
         <div>
           <span>{{ t("gradesTemplate.weightedGPAThisTerm") }}</span
           ><b>{{ transcriptGpa }}</b
-          ><small>GPA</small>
+          ><small>{{ t('displayLabels.gpa') }}</small>
         </div>
       </section>
 
@@ -2200,11 +2206,11 @@ onUnmounted(() => {
         <div class="preset-items">
           <span>{{ t("workflowBatch.quickAdd") }}</span>
           <el-button
-            v-for="(name, index) in presetItems"
-            :key="name"
+            v-for="key in presetItems"
+            :key="key"
             size="small"
-            @click="addPresetItem(name)"
-            >{{ t(`gradesScript.preset${index}`) }}</el-button
+            @click="addPresetItem(t(`gradesScript.presets.${key}`))"
+            >{{ t(`gradesScript.presets.${key}`) }}</el-button
           >
         </div>
 

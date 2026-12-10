@@ -154,11 +154,11 @@ function resetForm(row?: Row) {
   Object.assign(form, {
     code: '', name: '', sortOrder: 0, isEnabled: true,
     campusId: undefined, collegeId: undefined, majorId: undefined, buildingId: undefined,
-    shortName: '', degreeType: '学士', schoolingYears: 4,
+    shortName: '', degreeType: t('businessDefaults.baseData.bachelorDegree'), schoolingYears: 4,
     grade: new Date().getFullYear(), counselorUserId: undefined,
     academicYear: `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`,
     season: 'Autumn', startDate: '', endDate: '', isCurrent: false,
-    capacity: 60, floor: 1, roomType: '普通教室', teachingVenueNatures: [1], equipment: '',
+    capacity: 60, floor: 1, roomType: t('businessDefaults.baseData.standardClassroom'), teachingVenueNatures: [1], equipment: '',
   }, row ?? {})
   if (active.value === 'classrooms') {
     const value = venueNatureValue((row as any)?.teachingVenueNature ?? 1)

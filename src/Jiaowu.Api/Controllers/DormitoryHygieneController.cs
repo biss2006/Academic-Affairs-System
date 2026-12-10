@@ -126,8 +126,8 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
     public async Task<ActionResult> CreateBatch(CreateDormitoryHygieneBatchRequest request, CancellationToken ct)
     {
         var name = Normalize(request.Name);
-        if (name is null || name.Length > 150) return ValidationProblem("批次名称不能为空且不能超过 150 个字符。");
-        if (Normalize(request.Inspector)?.Length > 100) return ValidationProblem("检查人员不能超过 100 个字符。");
+        if (name is null || name.Length > 150) return ValidationProblem(SharedResourceText.Get("DormitoryHygiene.Batch.NameRequired"));
+        if (Normalize(request.Inspector)?.Length > 100) return ValidationProblem(SharedResourceText.Get("DormitoryHygiene.Batch.InspectorMaxLength"));
         var batch = new DormitoryHygieneBatch { Name = name, InspectionDate = request.InspectionDate, Inspector = Normalize(request.Inspector) };
         db.DormitoryHygieneBatches.Add(batch);
         await db.SaveChangesAsync(ct);
@@ -142,8 +142,8 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
         var batch = await db.DormitoryHygieneBatches.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (batch is null) return NotFound();
         var name = Normalize(request.Name);
-        if (name is null || name.Length > 150) return ValidationProblem("批次名称不能为空且不能超过 150 个字符。");
-        if (Normalize(request.Inspector)?.Length > 100) return ValidationProblem("检查人员不能超过 100 个字符。");
+        if (name is null || name.Length > 150) return ValidationProblem(SharedResourceText.Get("DormitoryHygiene.Batch.NameRequired"));
+        if (Normalize(request.Inspector)?.Length > 100) return ValidationProblem(SharedResourceText.Get("DormitoryHygiene.Batch.InspectorMaxLength"));
         batch.Name = name;
         batch.InspectionDate = request.InspectionDate;
         batch.Inspector = Normalize(request.Inspector);
@@ -160,7 +160,7 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
             .FirstOrDefaultAsync(x => x.Id == id, ct);
         if (batch is null) return NotFound();
         if (batch.Status == DormitoryHygieneBatchStatus.Published)
-            return ConflictProblem("已发布的检查批次不能删除，可修改批次信息或成绩后重新发布。");
+            return ConflictProblem(SharedResourceText.Get("DormitoryHygiene.Batch.PublishedCannotDelete"));
         var scoreCount = batch.Scores.Count;
         db.DormitoryHygieneBatches.Remove(batch);
         await db.SaveChangesAsync(ct);
@@ -238,7 +238,7 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
     {
         var batch = await db.DormitoryHygieneBatches.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (batch is null) return NotFound();
-        if (request.Scores.Count == 0 || request.Scores.Count > 2000) return ValidationProblem("单次应提交 1 到 2000 条宿舍成绩。");
+        if (request.Scores.Count == 0 || request.Scores.Count > 2000) return ValidationProblem(SharedResourceText.Get("DormitoryHygiene.Scores.CountRange"));
         var error = await UpsertScoresAsync(batch, request.Scores, ct);
         return error ?? Ok(new { updated = request.Scores.Count });
     }
@@ -300,7 +300,7 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
         if (columns is not null || format is not null)
             return TabularExport.Create(this, "宿舍卫生成绩", headers, rows, columns, format);
         var bytes = ExcelWorkbookHelper.Create("宿舍卫生成绩", headers, rows);
-        return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Export("宿舍卫生成绩", ".xlsx", batch.Name));
+        return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.DormitoryHygiene"), ".xlsx", batch.Name));
     }
 
     [HttpPost("batches/{id:guid}/import")]
@@ -314,7 +314,7 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
         IReadOnlyList<ExcelRow> rows;
         try { rows = await ExcelWorkbookHelper.ReadAsync(file, ImportHeaders, ct); }
         catch (InvalidDataException exception) { return ValidationProblem(exception.Message); }
-        if (rows.Count == 0) return ValidationProblem("Excel 中没有可导入的宿舍成绩。");
+        if (rows.Count == 0) return ValidationProblem(SharedResourceText.Get("DormitoryHygiene.Import.NoData"));
         var errors = new List<string>();
         var buildings = rows.Select(x => x["宿舍楼"].Trim()).Distinct().ToList();
         var rooms = await db.DormitoryRooms.Include(x => x.DormitoryBuilding)
@@ -324,7 +324,7 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
         foreach (var row in rows)
         {
             var key = $"{row["宿舍楼"].Trim()}\n{row["房间号"].Trim()}";
-            if (!roomMap.TryGetValue(key, out var room)) { errors.Add($"第 {row.RowNumber} 行：未找到对应宿舍档案。"); continue; }
+            if (!roomMap.TryGetValue(key, out var room)) { errors.Add(SharedResourceText.Get("DormitoryHygiene.Import.RoomNotFound", row.RowNumber)); continue; }
             inputs.Add(new DormitoryHygieneScoreRequest(room.Id,
                 ParseScore(row["地面卫生"], "地面卫生", row.RowNumber, errors),
                 ParseScore(row["床铺整洁"], "床铺整洁", row.RowNumber, errors),
@@ -345,7 +345,7 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
     {
         var batch = await db.DormitoryHygieneBatches.Include(x => x.Scores).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (batch is null) return NotFound();
-        if (batch.Scores.Count == 0) return ConflictProblem("没有宿舍成绩，不能发布。");
+        if (batch.Scores.Count == 0) return ConflictProblem(SharedResourceText.Get("DormitoryHygiene.Batch.NoScoresToPublish"));
         batch.Status = DormitoryHygieneBatchStatus.Published;
         batch.PublicationCount++;
         batch.PublishedAt = DateTime.UtcNow;
@@ -474,17 +474,17 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
     {
         var batchIds = request.BatchIds.Distinct().ToArray();
         if (batchIds.Length == 0 || batchIds.Length > 500)
-            return ValidationProblem("请选择 1 到 500 个检查批次。");
+            return ValidationProblem(SharedResourceText.Get("DormitoryHygiene.Summary.BatchCountRange"));
         var term = await db.AcademicTerms.AsNoTracking().FirstOrDefaultAsync(x => x.Id == request.AcademicTermId, ct);
-        if (term is null) return ValidationProblem("所选学期不存在。");
+        if (term is null) return ValidationProblem(SharedResourceText.Get("DormitoryHygiene.Term.NotFound"));
         var validBatchCount = await db.DormitoryHygieneBatches.CountAsync(x => batchIds.Contains(x.Id) &&
             x.Status == DormitoryHygieneBatchStatus.Published &&
             x.InspectionDate >= term.StartDate && x.InspectionDate <= term.EndDate, ct);
         if (validBatchCount != batchIds.Length)
-            return ValidationProblem("只能选择目标学期日期范围内的已发布检查批次。");
+            return ValidationProblem(SharedResourceText.Get("DormitoryHygiene.Summary.PublishedBatchesInTermOnly"));
         var unfinished = await db.DormitoryHygieneCalculations.AnyAsync(x => x.AcademicTermId == request.AcademicTermId &&
             (x.Status == DormitoryHygieneCalculationStatus.Queued || x.Status == DormitoryHygieneCalculationStatus.Running), ct);
-        if (unfinished) return ConflictProblem("该学期已有正在排队或计算中的汇总任务，请等待任务完成。");
+        if (unfinished) return ConflictProblem(SharedResourceText.Get("DormitoryHygiene.Summary.AlreadyRunning"));
 
         var calculation = new DormitoryHygieneCalculation
         {
@@ -510,7 +510,7 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
     public async Task<ActionResult> Mine(CancellationToken ct)
     {
         var studentId = await db.Students.Where(x => x.UserId == scope.Current.UserId).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
-        if (studentId is null) return ConflictProblem("当前账号未关联有效学生档案。");
+        if (studentId is null) return ConflictProblem(SharedResourceText.Get("DormitoryHygiene.StudentProfile.NotLinked"));
         var room = await db.DormitoryOccupancies.AsNoTracking().Where(x => x.StudentId == studentId)
             .Select(x => new
             {
@@ -606,15 +606,15 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
         IReadOnlyList<DormitoryHygieneScoreRequest> inputs, CancellationToken ct)
     {
         var roomIds = inputs.Select(x => x.DormitoryRoomId).ToList();
-        if (roomIds.Count != roomIds.Distinct().Count()) return ValidationProblem("本次提交中宿舍不能重复。");
+        if (roomIds.Count != roomIds.Distinct().Count()) return ValidationProblem(SharedResourceText.Get("DormitoryHygiene.Scores.DuplicateRoom"));
         if (await db.DormitoryRooms.CountAsync(x => roomIds.Contains(x.Id), ct) != roomIds.Count)
-            return ValidationProblem("存在不存在的宿舍，请刷新宿舍档案后重试。");
+            return ValidationProblem(SharedResourceText.Get("DormitoryHygiene.Scores.RoomNotFound"));
         foreach (var input in inputs)
         {
             if (new[] { input.FloorScore, input.BeddingScore, input.BelongingsScore, input.FacilitiesScore, input.SafetyScore }.Any(x => x is < 0 or > 20))
-                return ValidationProblem("每个卫生分项必须在 0 到 20 分之间。");
+                return ValidationProblem(SharedResourceText.Get("DormitoryHygiene.Scores.Range"));
             if (Normalize(input.Issues)?.Length > 1000 || Normalize(input.Notes)?.Length > 500)
-                return ValidationProblem("问题说明不能超过 1000 个字符，备注不能超过 500 个字符。");
+                return ValidationProblem(SharedResourceText.Get("DormitoryHygiene.Scores.TextLength"));
         }
         var existing = await db.DormitoryHygieneScores
             .Where(x => x.DormitoryHygieneBatchId == batch.Id && roomIds.Contains(x.DormitoryRoomId))
@@ -655,14 +655,14 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
     private static decimal ParseScore(string value, string field, int row, List<string> errors)
     {
         if (decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var score) && score is >= 0 and <= 20) return score;
-        errors.Add($"第 {row} 行：{field}必须填写 0 到 20 之间的数字。"); return 0;
+        errors.Add(SharedResourceText.Get("DormitoryHygiene.Import.ScoreOutOfRange", row, field)); return 0;
     }
     private static bool ParseViolation(string value, int row, List<string> errors)
     {
         var normalized = value.Trim();
         if (normalized is "" or "否" or "0" || normalized.Equals("false", StringComparison.OrdinalIgnoreCase)) return false;
         if (normalized is "是" or "1" or "违纪" || normalized.Equals("true", StringComparison.OrdinalIgnoreCase)) return true;
-        errors.Add($"第 {row} 行：是否违纪只能填写“是”或“否”。");
+        errors.Add(SharedResourceText.Get("DormitoryHygiene.Import.InvalidViolationFlag", row));
         return false;
     }
     private static string? Normalize(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

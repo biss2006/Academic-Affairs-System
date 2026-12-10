@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -30,7 +31,7 @@ public sealed class ApprovalApplicationWindowsController(AppDbContext db) : Cont
     {
         if (!Types.Contains(type, StringComparer.Ordinal)) return NotFound();
         if (request.StartsAt.HasValue && request.EndsAt.HasValue && request.StartsAt >= request.EndsAt)
-            return BadRequest(new { message = "结束时间必须晚于开始时间。" });
+            return BadRequest(new { message = SharedResourceText.Get("ApprovalApplicationWindows.Messages.EndMustFollowStart") });
         var item = await db.ApprovalApplicationWindows.SingleOrDefaultAsync(x => x.ApprovalType == type, ct);
         if (item is null)
         {
@@ -70,7 +71,7 @@ public sealed class ApprovalWindowAttribute(string type) : Attribute, IAsyncActi
         var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
         if (!await ApprovalApplicationWindowsController.IsOpenAsync(db, type, DateTime.UtcNow, context.HttpContext.RequestAborted))
         {
-            context.Result = new ConflictObjectResult(new ProblemDetails { Status = 409, Title = "当前不在该事项的申请时间内。", Detail = "当前不在该事项的申请时间内。" });
+            context.Result = new ConflictObjectResult(new ProblemDetails { Status = 409, Title = SharedResourceText.Get("ApprovalApplicationWindows.Messages.WindowClosed"), Detail = SharedResourceText.Get("ApprovalApplicationWindows.Messages.WindowClosed") });
             return;
         }
         await next();

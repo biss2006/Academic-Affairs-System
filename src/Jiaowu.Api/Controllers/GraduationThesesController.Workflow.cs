@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Net.Mime;
 using Jiaowu.Api.Domain.Academic;
@@ -320,7 +321,7 @@ public sealed partial class GraduationThesesController
         }
         catch (DbUpdateException ex) when (IsDuplicateKey(ex))
         {
-            return Conflict(new { message = "该批次已存在同名答辩组。" });
+            return Conflict(new { message = SharedResourceText.Get("GraduationTheses.Workflow.Messages.DefenseGroupExists") });
         }
         return Ok(new { panel.Id });
     }
@@ -368,7 +369,7 @@ public sealed partial class GraduationThesesController
         }
         catch (DbUpdateException ex) when (IsDuplicateKey(ex))
         {
-            return Conflict(new { message = "该批次已存在同名答辩组。" });
+            return Conflict(new { message = SharedResourceText.Get("GraduationTheses.Workflow.Messages.DefenseGroupExists") });
         }
     }
 

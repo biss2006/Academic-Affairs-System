@@ -404,7 +404,7 @@ public sealed class ExperimentsController(
     {
         var student = await CurrentStudentAsync(cancellationToken);
         if (student is null)
-            return ConflictProblem("当前账号未关联有效学生档案。");
+            return ConflictProblem(SharedResourceText.Get("Experiments.StudentProfile.NotLinked"));
 
         var taskIds = TeachingTaskRosterQuery.TaskIdsForStudent(db, student.Id);
         var source = db.ExperimentProjects.AsNoTracking()
@@ -507,7 +507,7 @@ public sealed class ExperimentsController(
                 x.Status == TeachingTaskStatus.Published,
                 cancellationToken);
         if (task is null)
-            return ValidationProblem("教学任务不存在、未发布或不在当前管理范围内。");
+            return ValidationProblem(SharedResourceText.Get("Experiments.Task.Unavailable"));
 
         var problem = ValidateProjectRequest(request, task.AcademicTerm!);
         if (problem is not null) return ValidationProblem(problem);
@@ -520,7 +520,7 @@ public sealed class ExperimentsController(
                 x.TeachingTaskId == request.TeachingTaskId &&
                 x.Code == code,
                 cancellationToken))
-            return ConflictProblem("该教学任务下已存在相同实验项目编码。");
+            return ConflictProblem(SharedResourceText.Get("Experiments.Project.DuplicateCode"));
 
         var project = new ExperimentProject
         {
@@ -552,9 +552,9 @@ public sealed class ExperimentsController(
             .Distinct()
             .ToList();
         if (taskIds.Count == 0)
-            return ValidationProblem("请至少选择一个教学任务。");
+            return ValidationProblem(SharedResourceText.Get("Experiments.Task.Required"));
         if (taskIds.Count > 100)
-            return ValidationProblem("单次最多为 100 个教学任务创建实验项目。");
+            return ValidationProblem(SharedResourceText.Get("Experiments.Task.BatchLimit"));
 
         var tasks = await AccessibleTeachingTasks().AsNoTracking()
             .Include(x => x.AcademicTerm)
@@ -563,17 +563,17 @@ public sealed class ExperimentsController(
             .OrderBy(x => x.TaskNumber)
             .ToListAsync(cancellationToken);
         if (tasks.Count != taskIds.Count)
-            return ValidationProblem("部分教学任务不存在、未发布或不在当前管理范围内。");
+            return ValidationProblem(SharedResourceText.Get("Experiments.Task.BatchUnavailable"));
 
         var first = tasks[0];
         if (request.ArrangementMode == ExperimentArrangementMode.SelfScheduled && tasks.Any(x =>
                 x.AcademicTermId != first.AcademicTermId ||
                 x.CourseId != first.CourseId))
-            return ValidationProblem("批量设置仅支持同一学期、同一课程的教学任务。");
+            return ValidationProblem(SharedResourceText.Get("Experiments.Task.SameTermAndCourseRequired"));
 
         if (request.ArrangementMode == ExperimentArrangementMode.SelfScheduled &&
             request.ProjectCount is < 1 or > 100)
-            return ValidationProblem("自行安排一次可生成 1 至 100 个实验项目。");
+            return ValidationProblem(SharedResourceText.Get("Experiments.Project.GenerationCountRange"));
 
         var code = request.Code.Trim();
         var names = NormalizeBatchProjectNames(request.Names);
@@ -585,13 +585,13 @@ public sealed class ExperimentsController(
             return ValidationProblem(SharedResourceText.Get(localizer, "Experiments.Project.NameCountMismatch", names.Count));
         if (request.ArrangementMode == ExperimentArrangementMode.SelfScheduled &&
             taskIds.Count * definitionCount > 1000)
-            return ValidationProblem("本次最多生成 1000 个自行安排实验项目，请缩小教学任务或项目数量。");
+            return ValidationProblem(SharedResourceText.Get("Experiments.Project.TotalGenerationLimit"));
 
         var projectCodes = Enumerable.Range(1, definitionCount)
             .Select(index => ProjectCode(code, index, definitionCount))
             .ToList();
         if (projectCodes.Any(item => item.Length > 40))
-            return ValidationProblem("项目编码前缀过长，无法追加顺序号。");
+            return ValidationProblem(SharedResourceText.Get("Experiments.Project.CodePrefixTooLong"));
         if (request.ArrangementMode == ExperimentArrangementMode.SelfScheduled)
         {
             var conflictingTaskNumbers = await db.ExperimentProjects.AsNoTracking()
@@ -618,7 +618,7 @@ public sealed class ExperimentsController(
             : [];
         if (request.ArrangementMode == ExperimentArrangementMode.Centralized &&
             tasks.Any(task => scheduledEntries.All(entry => entry.TeachingTaskId != task.Id)))
-            return ValidationProblem("所选教学班中包含未排入实验室的已发布实验课，请先完成课表安排。");
+            return ValidationProblem(SharedResourceText.Get("Experiments.Project.LabClassesNeedScheduling"));
 
         var scheduledOccurrences = scheduledEntries
             .SelectMany(entry => Enumerable.Range(
@@ -636,7 +636,7 @@ public sealed class ExperimentsController(
                 .ToListAsync(cancellationToken)
             : [];
         if (legacyProjects.Any(x => x.Status != ExperimentProjectStatus.Draft))
-            return ConflictProblem("存在旧版已发布实验项目，不能自动拆分为每周项目；请先关闭后重新设置。");
+            return ConflictProblem(SharedResourceText.Get("Experiments.Project.LegacyPublishedCannotSplit"));
 
         if (scheduledOccurrences.Count > 0)
         {
@@ -650,7 +650,7 @@ public sealed class ExperimentsController(
                 .Select(x => (x.ScheduleEntryId, x.ScheduleWeek))
                 .ToHashSet();
             if (scheduledOccurrences.Any(x => existingKeys.Contains((x.Entry.Id, x.Week))))
-                return ConflictProblem("所选实验课中已存在相同实验项目编码和周次，不能重复生成。");
+                return ConflictProblem(SharedResourceText.Get("Experiments.Project.DuplicateCodeAndWeek"));
         }
 
         var occurrencesByTask = scheduledOccurrences.ToLookup(item => item.Entry.TeachingTaskId);
@@ -706,12 +706,12 @@ public sealed class ExperimentsController(
         if (request.GenerateSequentialNames)
         {
             if (names is not null)
-                return ValidationProblem("自动生成顺序号时无需填写逐行项目名称。");
+                return ValidationProblem(SharedResourceText.Get("Experiments.Project.NamesNotAllowedWithSequence"));
             var width = Math.Max(2, (request.ArrangementMode == ExperimentArrangementMode.SelfScheduled
                 ? definitionCount
                 : projects.Count).ToString().Length);
             if (request.Name.Trim().Length + width + 1 > 120)
-                return ValidationProblem("项目名称前缀过长，无法追加顺序号。");
+                return ValidationProblem(SharedResourceText.Get("Experiments.Project.NamePrefixTooLong"));
             for (var index = 0; index < projects.Count; index++)
             {
                 var number = request.ArrangementMode == ExperimentArrangementMode.SelfScheduled
@@ -723,7 +723,7 @@ public sealed class ExperimentsController(
         else if (names is not null)
         {
             if (names.Any(name => string.IsNullOrWhiteSpace(name) || name.Length > 120))
-                return ValidationProblem("每个实验项目名称均不能为空，且不能超过 120 个字符。");
+                return ValidationProblem(SharedResourceText.Get("Experiments.Project.NameLength"));
             var expectedNameCount = request.ArrangementMode == ExperimentArrangementMode.SelfScheduled
                 ? definitionCount
                 : projects.Count;
@@ -759,9 +759,9 @@ public sealed class ExperimentsController(
         if (!IsTaskOperable(project.TeachingTask!))
             return TaskArchivedProblem();
         if (project.Status != ExperimentProjectStatus.Draft)
-            return ConflictProblem("只有草稿实验项目可以修改。");
+            return ConflictProblem(SharedResourceText.Get("Experiments.Project.DraftOnlyForEdit"));
         if (project.TeachingTaskId != request.TeachingTaskId)
-            return ValidationProblem("创建后不能更换实验项目所属教学任务。");
+            return ValidationProblem(SharedResourceText.Get("Experiments.Project.TaskCannotChange"));
 
         var problem = ValidateProjectRequest(
             request,
@@ -777,7 +777,7 @@ public sealed class ExperimentsController(
                 x.TeachingTaskId == request.TeachingTaskId &&
                 x.Code == code,
                 cancellationToken))
-            return ConflictProblem("该教学任务下已存在相同实验项目编码。");
+            return ConflictProblem(SharedResourceText.Get("Experiments.Project.DuplicateCode"));
 
         project.Code = code;
         project.Name = request.Name.Trim();
@@ -806,7 +806,7 @@ public sealed class ExperimentsController(
         if (!IsTaskOperable(project.TeachingTask!))
             return TaskArchivedProblem();
         if (project.Status != ExperimentProjectStatus.Draft)
-            return ConflictProblem("只有草稿实验项目可以删除。");
+            return ConflictProblem(SharedResourceText.Get("Experiments.Project.DraftOnlyForDelete"));
 
         db.ExperimentProjects.Remove(project);
         await db.SaveChangesAsync(cancellationToken);
@@ -831,10 +831,10 @@ public sealed class ExperimentsController(
         if (!IsTaskOperable(project.TeachingTask!))
             return TaskArchivedProblem();
         if (project.Status != ExperimentProjectStatus.Published)
-            return ConflictProblem("只有已发布实验项目可以修正教学内容。");
+            return ConflictProblem(SharedResourceText.Get("Experiments.Project.PublishedOnlyForContentEdit"));
         if (!CanCorrectPublishedProject(project.TeachingTask!)) return Forbid();
         if (string.IsNullOrWhiteSpace(request.Name))
-            return ValidationProblem("请填写实验项目名称。");
+            return ValidationProblem(SharedResourceText.Get("Experiments.Project.NameRequired"));
 
         var changed = project.Name != request.Name.Trim() ||
                       project.Description != Normalize(request.Description) ||
@@ -855,11 +855,11 @@ public sealed class ExperimentsController(
         CancellationToken cancellationToken)
     {
         var ids = ValidateBulkProjectIds(request.ProjectIds);
-        if (ids is null) return ValidationProblem("请选择 1 至 100 个实验项目。");
+        if (ids is null) return ValidationProblem(SharedResourceText.Get("Experiments.Project.SelectionCountRange"));
 
         var names = NormalizeBatchProjectNames(request.Names);
         if (names is null || names.Count != ids.Count || names.Any(name => string.IsNullOrWhiteSpace(name) || name.Length > 120))
-            return ValidationProblem("请为每个已选实验项目填写一个名称，每行一个且数量必须一致。");
+            return ValidationProblem(SharedResourceText.Get("Experiments.Project.NamePerSelectionRequired"));
 
         var projects = await ScopedProjects()
             .Include(x => x.TeachingTask)
@@ -867,7 +867,7 @@ public sealed class ExperimentsController(
             .ToListAsync(cancellationToken);
         if (projects.Count != ids.Count) return NotFound();
         if (projects.Any(x => x.Status != ExperimentProjectStatus.Draft))
-            return ConflictProblem("批量修改名称只能包含草稿实验项目。");
+            return ConflictProblem(SharedResourceText.Get("Experiments.Project.BulkRenameDraftOnly"));
         if (projects.Any(x => !IsTaskOperable(x.TeachingTask!)))
             return TaskArchivedProblem();
 
@@ -886,14 +886,14 @@ public sealed class ExperimentsController(
         CancellationToken cancellationToken)
     {
         var ids = ValidateBulkProjectIds(request.ProjectIds);
-        if (ids is null) return ValidationProblem("请选择 1 至 100 个实验项目。");
+        if (ids is null) return ValidationProblem(SharedResourceText.Get("Experiments.Project.SelectionCountRange"));
         var projects = await ScopedProjects()
             .Include(x => x.TeachingTask)
             .Where(x => ids.Contains(x.Id))
             .ToListAsync(cancellationToken);
         if (projects.Count != ids.Count) return NotFound();
         if (projects.Any(x => x.Status != ExperimentProjectStatus.Draft))
-            return ConflictProblem("批量删除只能包含草稿实验项目。");
+            return ConflictProblem(SharedResourceText.Get("Experiments.Project.BulkDeleteDraftOnly"));
         if (projects.Any(x => !IsTaskOperable(x.TeachingTask!)))
             return TaskArchivedProblem();
 
@@ -918,7 +918,7 @@ public sealed class ExperimentsController(
         if (!IsTaskOperable(project.TeachingTask!))
             return TaskArchivedProblem();
         if (project.Status != ExperimentProjectStatus.Draft)
-            return ConflictProblem("只有草稿实验项目可以发布。");
+            return ConflictProblem(SharedResourceText.Get("Experiments.Project.DraftOnlyForPublish"));
         var hasSchedule = project.ArrangementMode == ExperimentArrangementMode.Centralized
             ? project.ScheduleEntryId.HasValue || project.Sessions.Any(x =>
                 x.Status == ExperimentSessionStatus.Scheduled)
@@ -931,15 +931,15 @@ public sealed class ExperimentsController(
                 x.Status == ExperimentSessionStatus.Scheduled &&
                 (x.SessionDate < project.StartDate ||
                  x.SessionDate > project.EndDate)))
-            return ConflictProblem("存在不在项目开放日期范围内的实验场次。");
+            return ConflictProblem(SharedResourceText.Get("Experiments.Project.SessionOutsideOpenWindow"));
         if (project.ArrangementMode == ExperimentArrangementMode.SelfScheduled &&
             (project.SelectionStartsAt is null || project.SelectionEndsAt is null ||
              project.SelectionStartsAt >= project.SelectionEndsAt))
-            return ConflictProblem("请先设置有效的开始选课和截至选课时间。");
+            return ConflictProblem(SharedResourceText.Get("Experiments.Project.EnrollmentWindowRequired"));
         if (project.ArrangementMode == ExperimentArrangementMode.SelfScheduled &&
             project.Sessions.Any(x => x.Status == ExperimentSessionStatus.Scheduled &&
                                       x.Instructors.Count == 0))
-            return ConflictProblem("请为每个有效实验场次至少指定一位指导老师。");
+            return ConflictProblem(SharedResourceText.Get("Experiments.Session.InstructorRequired"));
 
         project.Status = ExperimentProjectStatus.Published;
         project.PublishedAt = DateTime.UtcNow;
@@ -955,7 +955,7 @@ public sealed class ExperimentsController(
         CancellationToken cancellationToken)
     {
         var ids = ValidateBulkProjectIds(request.ProjectIds);
-        if (ids is null) return ValidationProblem("请选择 1 至 100 个实验项目。");
+        if (ids is null) return ValidationProblem(SharedResourceText.Get("Experiments.Project.SelectionCountRange"));
         var projects = await ScopedProjects().AsNoTracking()
             .Where(x => ids.Contains(x.Id))
             .Select(x => new { x.Id, x.TeachingTask!.Status })
@@ -977,7 +977,7 @@ public sealed class ExperimentsController(
         db.BackgroundJobOutboxMessages.Add(BackgroundJobOutboxMessage.Create(
             BackgroundJobKind.ExamPublish, job.Id));
         await db.SaveChangesAsync(cancellationToken);
-        return Accepted(new { JobId = job.Id, Status = job.Status, Message = "实验项目发布任务已提交。" });
+        return Accepted(new { JobId = job.Id, Status = job.Status, Message = SharedResourceText.Get("Experiments.Messages.PublishQueued") });
     }
 
     [HttpGet("batch/publish-jobs/{jobId:guid}")]
@@ -1004,7 +1004,7 @@ public sealed class ExperimentsController(
         if (!IsTaskOperable(project.TeachingTask!))
             return TaskArchivedProblem();
         if (project.Status != ExperimentProjectStatus.Published)
-            return ConflictProblem("只有已发布实验项目可以关闭。");
+            return ConflictProblem(SharedResourceText.Get("Experiments.Project.PublishedOnlyForClose"));
         project.Status = ExperimentProjectStatus.Closed;
         project.ClosedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
@@ -1026,9 +1026,9 @@ public sealed class ExperimentsController(
         if (!IsTaskOperable(project.TeachingTask!))
             return TaskArchivedProblem();
         if (project.Status == ExperimentProjectStatus.Closed)
-            return ConflictProblem("已关闭实验项目不能再增加场次。");
+            return ConflictProblem(SharedResourceText.Get("Experiments.Project.ClosedCannotAddSessions"));
         if (project.ArrangementMode == ExperimentArrangementMode.Centralized)
-            return ConflictProblem("集中安排的实验项目直接使用已发布课表中的实验课，不能在此重复排时派地点。");
+            return ConflictProblem(SharedResourceText.Get("Experiments.Project.CentralizedUsesTimetable"));
 
         var problem = await ValidateSessionAsync(
             project,
@@ -1066,8 +1066,8 @@ public sealed class ExperimentsController(
                 await NotificationService.SendToUserIdsAsync(
                     db,
                     userIds,
-                    "新增实验场次",
-                    $"“{project.Name}”新增 {session.SessionDate:yyyy-MM-dd} 第 {session.StartPeriod}—{session.StartPeriod + session.PeriodCount - 1} 节场次，请查看实验安排。",
+                    SharedResourceText.GetDefault("Notifications.Templates.Experiments.NewSession"),
+                    SharedResourceText.GetDefault("Notifications.Templates.Experiments.NewSessionDetail", project.Name, session.SessionDate, session.StartPeriod, session.StartPeriod + session.PeriodCount - 1),
                     "/experiments",
                     cancellationToken,
                     NotificationCategory.Schedule);
@@ -1084,13 +1084,13 @@ public sealed class ExperimentsController(
     {
         if (request.Items.Count == 0)
             return Task.FromResult<ActionResult>(
-                ValidationProblem("请至少添加一条实验排课。"));
+                ValidationProblem(SharedResourceText.Get("Experiments.Session.AtLeastOneRequired")));
         if (request.Items.Count > 100)
             return Task.FromResult<ActionResult>(
-                ValidationProblem("单次最多安排 100 条实验场次。"));
+                ValidationProblem(SharedResourceText.Get("Experiments.Session.BatchLimit")));
         if (request.Items.Any(x => x.ProjectId == Guid.Empty))
             return Task.FromResult<ActionResult>(
-                ValidationProblem("实验项目不能为空。"));
+                ValidationProblem(SharedResourceText.Get("Experiments.Session.ProjectRequired")));
 
         return db.ExecuteInRetriableTransactionAsync<ActionResult>(
             async transaction =>
@@ -1103,7 +1103,7 @@ public sealed class ExperimentsController(
                     .ToDictionaryAsync(x => x.Id, cancellationToken);
                 if (projects.Count != projectIds.Count)
                     return ValidationProblem(
-                        "部分实验项目不存在或不在当前管理范围内。");
+                        SharedResourceText.Get("Experiments.Messages.ProjectsOutsideScope"));
                 if (projects.Values.Any(x => !IsTaskOperable(x.TeachingTask!)))
                     return TaskArchivedProblem();
 
@@ -1160,8 +1160,8 @@ public sealed class ExperimentsController(
                     await NotificationService.SendToUserIdsAsync(
                         db,
                         userIds,
-                        "新增实验场次",
-                        $"“{project.Name}”新增 {session.SessionDate:yyyy-MM-dd} 第 {session.StartPeriod}—{session.StartPeriod + session.PeriodCount - 1} 节场次，请查看实验安排。",
+                        SharedResourceText.GetDefault("Notifications.Templates.Experiments.NewSession"),
+                        SharedResourceText.GetDefault("Notifications.Templates.Experiments.NewSessionDetail", project.Name, session.SessionDate, session.StartPeriod, session.StartPeriod + session.PeriodCount - 1),
                         "/experiments",
                         cancellationToken,
                         NotificationCategory.Schedule);
@@ -1243,8 +1243,8 @@ public sealed class ExperimentsController(
             await NotificationService.SendToUserIdsAsync(
                 db,
                 affectedUserIds,
-                "实验场次已取消",
-                $"“{session.ExperimentProject.Name}”原定于 {session.SessionDate:yyyy-MM-dd} 的实验场次已取消，请重新查看安排。",
+                SharedResourceText.GetDefault("Notifications.Templates.Experiments.SessionCancelled"),
+                SharedResourceText.GetDefault("Notifications.Templates.Experiments.SessionCancelledDetail", session.ExperimentProject.Name, session.SessionDate),
                 "/experiments",
                 cancellationToken,
                 NotificationCategory.Schedule);
@@ -1319,7 +1319,7 @@ public sealed class ExperimentsController(
         if (session is null) return NotFound();
         if (!CanManageSession(session)) return Forbid();
         if (session.ExperimentProject!.ArrangementMode != ExperimentArrangementMode.SelfScheduled)
-            return ConflictProblem("集中安排实验无需代选场次。");
+            return ConflictProblem(SharedResourceText.Get("Experiments.Enrollment.CentralizedNoProxyBooking"));
 
         var bookedStudentIds = await db.ExperimentBookings.AsNoTracking()
             .Where(x => x.ExperimentProjectId == session.ExperimentProjectId &&
@@ -1365,15 +1365,15 @@ public sealed class ExperimentsController(
                 if (session.Status != ExperimentSessionStatus.Scheduled ||
                     session.ExperimentProject!.Status != ExperimentProjectStatus.Published ||
                     session.ExperimentProject.ArrangementMode != ExperimentArrangementMode.SelfScheduled)
-                    return ConflictProblem("只能为已发布的自行安排实验场次代选学生。");
+                    return ConflictProblem(SharedResourceText.Get("Experiments.Enrollment.PublishedSelfScheduledOnly"));
 
                 var student = await db.Students.FirstOrDefaultAsync(x =>
                     x.Id == request.StudentId && x.Status == StudentStatus.Active,
                     cancellationToken);
-                if (student is null) return ValidationProblem("学生不存在或不在学。");
+                if (student is null) return ValidationProblem(SharedResourceText.Get("Experiments.Student.Unavailable"));
                 if (!await TeachingTaskRosterQuery.TaskIdsForStudent(db, student.Id)
                         .ContainsAsync(session.ExperimentProject.TeachingTaskId, cancellationToken))
-                    return ValidationProblem("该学生不在本实验项目的教学任务名单内。");
+                    return ValidationProblem(SharedResourceText.Get("Experiments.Student.NotOnRoster"));
 
                 var existing = await db.ExperimentBookings.FirstOrDefaultAsync(x =>
                     x.ExperimentProjectId == session.ExperimentProjectId && x.StudentId == student.Id,
@@ -1381,7 +1381,7 @@ public sealed class ExperimentsController(
                 if (existing?.Status == ExperimentBookingStatus.Booked)
                     return existing.ExperimentSessionId == session.Id
                         ? NoContent()
-                        : ConflictProblem("该学生已预约本实验项目的其他场次。");
+                        : ConflictProblem(SharedResourceText.Get("Experiments.Booking.OtherSessionExists"));
 
                 var scheduleProblem = await StudentConflictAsync(student.Id, session, cancellationToken);
                 if (scheduleProblem is not null) return ConflictProblem(scheduleProblem);
@@ -1389,7 +1389,7 @@ public sealed class ExperimentsController(
                     x.ExperimentSessionId == session.Id && x.Status == ExperimentBookingStatus.Booked,
                     cancellationToken);
                 if (reservedCount >= session.Capacity)
-                    return ConflictProblem("该实验场次名额已满，请选择其他时间。");
+                    return ConflictProblem(SharedResourceText.Get("Experiments.Session.Full"));
 
                 if (existing is null)
                 {
@@ -1425,9 +1425,9 @@ public sealed class ExperimentsController(
     {
         var studentIds = request.StudentIds.Distinct().ToArray();
         if (studentIds.Length == 0)
-            return ValidationProblem("请至少选择一名学生。");
+            return ValidationProblem(SharedResourceText.Get("Experiments.Student.Required"));
         if (studentIds.Length > 100)
-            return ValidationProblem("单次最多可代选 100 名学生。");
+            return ValidationProblem(SharedResourceText.Get("Experiments.Student.ProxyEnrollmentLimit"));
 
         return await db.ExecuteInRetriableTransactionAsync<ActionResult>(
             async transaction =>
@@ -1441,14 +1441,14 @@ public sealed class ExperimentsController(
                 if (session.Status != ExperimentSessionStatus.Scheduled ||
                     session.ExperimentProject!.Status != ExperimentProjectStatus.Published ||
                     session.ExperimentProject.ArrangementMode != ExperimentArrangementMode.SelfScheduled)
-                    return ConflictProblem("只能为已发布的自行安排实验场次代选学生。");
+                    return ConflictProblem(SharedResourceText.Get("Experiments.Enrollment.PublishedSelfScheduledOnly"));
 
                 var students = await db.Students
                     .WhereIn(studentIds, x => x.Id)
                     .OrderBy(x => x.StudentNumber)
                     .ToListAsync(cancellationToken);
                 if (students.Count != studentIds.Length)
-                    return ValidationProblem("存在无效的学生档案。");
+                    return ValidationProblem(SharedResourceText.Get("Experiments.Student.InvalidRecords"));
                 var inactive = students.FirstOrDefault(x => x.Status != StudentStatus.Active);
                 if (inactive is not null)
                     return ConflictProblem(SharedResourceText.Get(localizer, "Experiments.Student.Inactive", inactive.StudentNumber, inactive.Name));
@@ -1533,7 +1533,7 @@ public sealed class ExperimentsController(
                 db.ChangeTracker.Clear();
                 var student = await CurrentStudentAsync(cancellationToken);
                 if (student is null)
-                    return ConflictProblem("当前账号未关联有效学生档案。");
+                    return ConflictProblem(SharedResourceText.Get("Experiments.StudentProfile.NotLinked"));
 
                 var session = await db.ExperimentSessions
                     .Include(x => x.ExperimentProject)
@@ -1549,13 +1549,13 @@ public sealed class ExperimentsController(
                     return TaskArchivedProblem();
                 if (session.ExperimentProject.ArrangementMode !=
                     ExperimentArrangementMode.SelfScheduled)
-                    return ConflictProblem("集中安排实验无需学生预约。");
+                    return ConflictProblem(SharedResourceText.Get("Experiments.Enrollment.CentralizedNoBooking"));
                 var now = DateTime.UtcNow;
                 if (session.ExperimentProject.SelectionStartsAt is null ||
                     session.ExperimentProject.SelectionEndsAt is null ||
                     now < session.ExperimentProject.SelectionStartsAt ||
                     now > session.ExperimentProject.SelectionEndsAt)
-                    return ConflictProblem("当前不在该实验项目的选课时间范围内。");
+                    return ConflictProblem(SharedResourceText.Get("Experiments.Booking.OutsideEnrollmentWindow"));
                 if (!await TeachingTaskRosterQuery
                         .TaskIdsForStudent(db, student.Id)
                         .ContainsAsync(
@@ -1564,7 +1564,7 @@ public sealed class ExperimentsController(
                     return Forbid();
                 if (session.SessionDate <
                     DateOnly.FromDateTime(DateTime.UtcNow.AddHours(8)))
-                    return ConflictProblem("该实验场次已经结束，不能预约。");
+                    return ConflictProblem(SharedResourceText.Get("Experiments.Booking.SessionEnded"));
 
                 var existing = await db.ExperimentBookings
                     .FirstOrDefaultAsync(x =>
@@ -1576,7 +1576,7 @@ public sealed class ExperimentsController(
                 {
                     return existing.ExperimentSessionId == session.Id
                         ? NoContent()
-                        : ConflictProblem("该实验项目已有预约，请先取消原预约。");
+                        : ConflictProblem(SharedResourceText.Get("Experiments.Booking.ExistingBooking"));
                 }
 
                 var scheduleProblem = await StudentConflictAsync(
@@ -1592,7 +1592,7 @@ public sealed class ExperimentsController(
                         x.Status == ExperimentBookingStatus.Booked,
                         cancellationToken);
                 if (reservedCount >= session.Capacity)
-                    return ConflictProblem("该实验场次名额已满，请选择其他时间。");
+                    return ConflictProblem(SharedResourceText.Get("Experiments.Session.Full"));
 
                 if (existing is null)
                 {
@@ -1631,7 +1631,7 @@ public sealed class ExperimentsController(
                 db.ChangeTracker.Clear();
                 var student = await CurrentStudentAsync(cancellationToken);
                 if (student is null)
-                    return ConflictProblem("当前账号未关联有效学生档案。");
+                    return ConflictProblem(SharedResourceText.Get("Experiments.StudentProfile.NotLinked"));
 
                 var booking = await db.ExperimentBookings
                     .Include(x => x.ExperimentSession)
@@ -1973,7 +1973,7 @@ public sealed class ExperimentsController(
         task.Status == TeachingTaskStatus.Published;
 
     private ActionResult TaskArchivedProblem() =>
-        ConflictProblem("教学任务已归档，实验项目、场次和预约仅可查看，不能再操作。");
+        ConflictProblem(SharedResourceText.Get("Experiments.Task.ArchivedReadOnly"));
 
     private Task<Student?> CurrentStudentAsync(
         CancellationToken cancellationToken) =>
@@ -2018,8 +2018,8 @@ public sealed class ExperimentsController(
         await NotificationService.SendToUserIdsAsync(
             db,
             userIds,
-            "实验项目已发布",
-            $"《{project.TeachingTask!.Course!.Name}》已发布“{project.Name}”（{mode}），请查看实验安排。",
+            SharedResourceText.GetDefault("Notifications.Templates.Experiments.ProjectPublished"),
+            SharedResourceText.GetDefault("Notifications.Templates.Experiments.ProjectPublishedDetail", project.TeachingTask!.Course!.Name, project.Name, mode),
             "/experiments",
             cancellationToken,
             NotificationCategory.Schedule);
@@ -2034,8 +2034,8 @@ public sealed class ExperimentsController(
         await NotificationService.SendToUserIdsAsync(
             db,
             userIds,
-            "实验项目内容已更新",
-            $"《{project.TeachingTask!.Course!.Name}》的“{project.Name}”教学内容或要求已修正，请重新查看。",
+            SharedResourceText.GetDefault("Notifications.Templates.Experiments.ProjectUpdated"),
+            SharedResourceText.GetDefault("Notifications.Templates.Experiments.ProjectUpdatedDetail", project.TeachingTask!.Course!.Name, project.Name),
             "/experiments",
             cancellationToken,
             NotificationCategory.Schedule);

@@ -408,7 +408,7 @@ onMounted(async () => {
   <div class="page-stack">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">REPORTS</span>
+        <span class="section-kicker">{{ t('displayLabels.reports') }}</span>
         <h2>{{ t('dashboard.admin.actions.statistics.label') }}</h2>
         <p>{{ t('statisticsPage.intro') }}</p>
       </div>

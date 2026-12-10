@@ -253,7 +253,7 @@ onUnmounted(disposeChart)
   <section class="performance-panel" aria-labelledby="performance-title">
     <header class="performance-heading">
       <div>
-        <span>PERFORMANCE RAIL / {{ report?.dataSource?.toUpperCase() || 'PROMETHEUS' }}</span>
+        <span>{{ t('displayLabels.performanceRail') }} {{ report?.dataSource?.toUpperCase() || t('displayLabels.prometheus') }}</span>
         <h3 id="performance-title">{{ t('performance.title') }}</h3><p>{{ t('performance.description') }}</p>
       </div>
       <div class="performance-actions">
@@ -325,7 +325,7 @@ onUnmounted(disposeChart)
           </div>
           <div>
             <dt>{{ t('performance.endpointP95') }}</dt>
-            <dd>{{ formatNumber(report.headline?.requestP95Milliseconds, 1) }}<small>ms</small></dd>
+            <dd>{{ formatNumber(report.headline?.requestP95Milliseconds, 1) }}<small>{{ t('displayLabels.milliseconds') }}</small></dd>
           </div>
           <div>
             <dt>{{ t('performance.errorRate') }}</dt>
@@ -333,7 +333,7 @@ onUnmounted(disposeChart)
           </div>
           <div>
             <dt>{{ t('performance.databaseP95') }}</dt>
-            <dd>{{ formatNumber(report.headline?.databaseP95Milliseconds, 1) }}<small>ms</small></dd>
+            <dd>{{ formatNumber(report.headline?.databaseP95Milliseconds, 1) }}<small>{{ t('displayLabels.milliseconds') }}</small></dd>
           </div>
           <div>
             <dt>{{ t('performance.slowQueries') }}</dt>
@@ -357,7 +357,7 @@ onUnmounted(disposeChart)
         <article class="ranking-board">
           <div class="ranking-heading">
             <div>
-              <span>HTTP ROUTES</span>
+              <span>{{ t('displayLabels.httpRoutes') }}</span>
               <h4>{{ t('performance.endpointRanking') }}</h4>
             </div>
             <small>{{ t('performance.endpointMetrics') }}</small>
@@ -378,7 +378,7 @@ onUnmounted(disposeChart)
                 </span>
               </div>
               <dl>
-                <dd>{{ formatNumber(item.p95Milliseconds, 1) }} ms</dd>
+                <dd>{{ formatNumber(item.p95Milliseconds, 1) }} {{ t('displayLabels.milliseconds') }}</dd>
                 <dt>{{ t('performance.endpointCounts', { count: formatNumber(item.requestCount), errors: formatNumber(item.exceptionalCount) }) }}</dt>
               </dl>
             </div>
@@ -389,7 +389,7 @@ onUnmounted(disposeChart)
         <article class="ranking-board database-board">
           <div class="ranking-heading">
             <div>
-              <span>DATABASE QUERIES</span>
+              <span>{{ t('displayLabels.databaseQueries') }}</span>
               <h4>{{ t('performance.databaseRanking') }}</h4>
             </div>
             <small>{{ t('performance.databaseMetrics') }}</small>
@@ -410,7 +410,7 @@ onUnmounted(disposeChart)
                 </span>
               </div>
               <dl>
-                <dd>{{ formatNumber(item.p95Milliseconds, 1) }} ms</dd>
+                <dd>{{ formatNumber(item.p95Milliseconds, 1) }} {{ t('displayLabels.milliseconds') }}</dd>
                 <dt>{{ t('performance.databaseCounts', { count: formatNumber(item.requestCount), slow: formatNumber(item.exceptionalCount) }) }}</dt>
               </dl>
             </div>

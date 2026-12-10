@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_title_schedule">Today\'s schedule</string>
+    <string name="widget_title_exams">Upcoming exams</string>
+    <string name="shortcut_attendance_short">Class check-in</string>
+    <string name="widget_title_notifications">Academic notifications</string>
+    <string name="widget_schedule_empty">No classes today</string>
+    <string name="widget_schedule_refresh">Open the app to refresh today\'s schedule</string>
+    <string name="widget_exams_empty">No upcoming published exams</string>
+    <string name="widget_attendance_empty">No classes awaiting check-in</string>
+    <string name="widget_notifications_empty">No unread notifications</string>
+    <string name="widget_sign_in">Sign in to the app to sync academic data</string>
+    <string name="widget_pending">Waiting to sync</string>
+    <string name="widget_updated_at">Updated at %1$s</string>
+    <string name="widget_updated_recently">Synced recently</string>
+    <string name="widget_missing_payload">Widget data is missing.</string>
+    <string name="shortcut_timetable_short">My timetable</string>
+    <string name="shortcut_timetable_long">View my timetable for today</string>
+    <string name="shortcut_exams_short">Exams</string>
+    <string name="shortcut_exams_long">View upcoming exams</string>
+    <string name="shortcut_attendance_long">Scan, locate, or start check-in</string>
+    <string name="shortcut_notifications_short">Notifications</string>
+    <string name="shortcut_notifications_long">View notifications and pending tasks</string>
+    <string name="widget_schedule_name">{{BRAND_NAME}} Today\'s Schedule</string>
+    <string name="widget_exam_name">{{BRAND_NAME}} Upcoming Exams</string>
+    <string name="widget_attendance_name">{{BRAND_NAME}} Class Check-in</string>
+    <string name="widget_notifications_name">{{BRAND_NAME}} Notifications</string>
+    <plurals name="widget_unread_count">
+        <item quantity="one">%1$d unread notification. Open the app to view it.</item>
+        <item quantity="other">%1$d unread notifications. Open the app to view them.</item>
+    </plurals>
+</resources>

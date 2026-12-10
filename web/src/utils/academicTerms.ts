@@ -1,3 +1,5 @@
+import { translate } from '../i18n'
+
 export interface AcademicTermLike {
   id: string
   name: string
@@ -8,9 +10,9 @@ export interface AcademicTermLike {
 }
 
 export function academicTermLabel(term: AcademicTermLike): string {
-  if (term.isCurrent) return `${term.name} · 当前`
-  if (term.isArchived) return `${term.name} · 已归档`
-  return `${term.name} · 历史`
+  if (term.isCurrent) return translate('termDisplay.current', { name: term.name })
+  if (term.isArchived) return translate('termDisplay.archived', { name: term.name })
+  return translate('termDisplay.historical', { name: term.name })
 }
 
 export function academicTermOptionClass(term: AcademicTermLike): string {

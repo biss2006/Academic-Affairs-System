@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
@@ -82,7 +83,7 @@ public sealed class DegreeAwardsController(
     {
         pageSize = Math.Clamp(pageSize, 10, 100);
         if (!CursorToken.TryDecode<DegreeResultCursor>(cursor, out var after))
-            return BadRequest("学位授予结果游标无效。");
+            return BadRequest(SharedResourceText.Get("DegreeAwards.Messages.InvalidCursor"));
         var batch = await db.DegreeAwardBatches.AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == id, token);
         if (batch is null) return NotFound();
@@ -211,9 +212,9 @@ public sealed class DegreeAwardsController(
     {
         var batch = await db.DegreeAwardBatches.FirstOrDefaultAsync(x => x.Id == id, token);
         if (batch is null) return NotFound();
-        if (batch.Status != DegreeAwardBatchStatus.Draft) return ConflictProblem("已发布批次不能重新计算。");
+        if (batch.Status != DegreeAwardBatchStatus.Draft) return ConflictProblem(SharedResourceText.Get("GraduationAudits.Batch.PublishedCannotRecalculate"));
         if (batch.CalculationStatus is AuditCalculationStatus.Queued or AuditCalculationStatus.Running)
-            return ConflictProblem("该批次正在后台计算，请稍候。");
+            return ConflictProblem(SharedResourceText.Get("GraduationAudits.Batch.CalculationInProgress"));
         batch.CalculationStatus = AuditCalculationStatus.Queued;
         batch.CalculationError = null;
         var outbox = await db.BackgroundJobOutboxMessages.FirstOrDefaultAsync(x =>
@@ -239,7 +240,7 @@ public sealed class DegreeAwardsController(
             .FirstOrDefaultAsync(x => x.Id == id, token);
         if (batch is null) return NotFound();
         if (batch.Status != DegreeAwardBatchStatus.Draft)
-            return ConflictProblem("已发布批次不能重新计算。");
+            return ConflictProblem(SharedResourceText.Get("GraduationAudits.Batch.PublishedCannotRecalculate"));
 
         var students = await db.Students.AsNoTracking()
             .Where(x => x.EnrollmentYear == batch.EnrollmentYear &&
@@ -334,7 +335,7 @@ public sealed class DegreeAwardsController(
             .FirstOrDefaultAsync(x => x.Id == id, token);
         if (result is null) return NotFound();
         if (result.DegreeAwardBatch!.Status != DegreeAwardBatchStatus.Draft)
-            return ConflictProblem("已发布的授予结果不能修改。");
+            return ConflictProblem(SharedResourceText.Get("DegreeAwards.Messages.PublishedCannotEdit"));
         var collegeId = RestrictedCollegeId();
         if (collegeId.HasValue &&
             result.Student!.AdministrativeClass!.Major!.CollegeId != collegeId)
@@ -356,9 +357,9 @@ public sealed class DegreeAwardsController(
             .FirstOrDefaultAsync(x => x.Id == id, token);
         if (batch is null) return NotFound();
         if (batch.Status != DegreeAwardBatchStatus.Draft)
-            return ConflictProblem("该批次已经发布。");
+            return ConflictProblem(SharedResourceText.Get("GraduationAudits.Batch.AlreadyPublished"));
         if (batch.Results.Count == 0)
-            return ConflictProblem("没有可发布的学位授予审核结果。");
+            return ConflictProblem(SharedResourceText.Get("DegreeAwards.Messages.NoPublishableResults"));
         batch.Status = DegreeAwardBatchStatus.Published;
         batch.PublishedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(token);
@@ -372,7 +373,7 @@ public sealed class DegreeAwardsController(
         var batch = await db.DegreeAwardBatches.FirstOrDefaultAsync(x => x.Id == id, token);
         if (batch is null) return NotFound();
         if (batch.Status != DegreeAwardBatchStatus.Draft)
-            return ConflictProblem("已发布批次不能删除。");
+            return ConflictProblem(SharedResourceText.Get("GraduationAudits.Batch.PublishedCannotDelete"));
         db.DegreeAwardBatches.Remove(batch);
         await db.SaveChangesAsync(token);
         return NoContent();
@@ -424,7 +425,7 @@ public sealed class DegreeAwardsController(
         var bytes = ExcelWorkbookHelper.Create("学位授予审核",
             ExportHeaders,
             exportRows);
-        return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Export("学位授予审核", ".xlsx", batch.GraduationYear.ToString(), batch.EnrollmentYear.ToString()));
+        return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.DegreeAwards"), ".xlsx", batch.GraduationYear.ToString(), batch.EnrollmentYear.ToString()));
     }
 
     [HttpGet("my-result")]
@@ -467,7 +468,7 @@ public sealed class DegreeAwardsController(
 
     private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails
     {
-        Title = "无法完成学位授予操作",
+        Title = SharedResourceText.Get("DegreeAwards.Messages.OperationFailed"),
         Detail = detail,
         Status = StatusCodes.Status409Conflict
     });

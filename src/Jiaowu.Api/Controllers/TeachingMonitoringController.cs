@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -420,9 +421,9 @@ public sealed class TeachingMonitoringController(
         if (term is null) return NotFound();
         var earliest = term.StartDate.ToDateTime(TimeOnly.MinValue);
         if (request.GradeDeadline < earliest || request.ExperimentGradeDeadline < earliest)
-            return ValidationProblem("成绩截止时间不能早于学期开始时间。");
+            return ValidationProblem(SharedResourceText.Get("TeachingMonitoring.Messages.DeadlineBeforeTerm"));
         if (request.ReminderCooldownHours is < 1 or > 168)
-            return ValidationProblem("催办冷却时间必须在 1 到 168 小时之间。");
+            return ValidationProblem(SharedResourceText.Get("TeachingMonitoring.Messages.InvalidReminderCooldown"));
         var setting = await db.TeachingMonitoringSettings
             .FirstOrDefaultAsync(x => x.AcademicTermId == academicTermId, cancellationToken);
         if (setting is null)
@@ -454,11 +455,11 @@ public sealed class TeachingMonitoringController(
         if (await db.TeachingMonitoringReminders.AnyAsync(x =>
             x.TeachingTaskId == task.Id && x.Kind == request.Kind && x.SentAt >= cooldownSince,
             cancellationToken))
-            return ConflictProblem($"同类催办在 {setting.ReminderCooldownHours} 小时内已经发送，请勿重复操作。");
+            return ConflictProblem(SharedResourceText.Get("TeachingMonitoring.Messages.ReminderCooldown", setting.ReminderCooldownHours));
         var teacherUserIds = task.Teachers.Where(x => x.Teacher?.UserId != null)
             .Select(x => x.Teacher!.UserId!.Value).Distinct().ToArray();
         if (teacherUserIds.Length == 0)
-            return ConflictProblem("该教学班没有关联可接收消息的任课教师账号。");
+            return ConflictProblem(SharedResourceText.Get("TeachingMonitoring.Messages.TeacherAccountUnavailable"));
         var message = string.IsNullOrWhiteSpace(request.Message)
             ? $"《{task.Course!.Name}》成绩工作尚未完成，请尽快核对、提交并跟进审核发布。"
             : request.Message.Trim();
@@ -471,7 +472,7 @@ public sealed class TeachingMonitoringController(
         });
         await db.SaveChangesAsync(cancellationToken);
         await NotificationService.SendToUserIdsAsync(db, teacherUserIds,
-            "教学监测催办", message, "/grades", cancellationToken, NotificationCategory.Grade);
+            SharedResourceText.GetDefault("Notifications.Templates.TeachingMonitoring.Reminder"), message, "/grades", cancellationToken, NotificationCategory.Grade);
         return NoContent();
     }
 
@@ -565,7 +566,7 @@ public sealed class TeachingMonitoringController(
 
     private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails
     {
-        Title = "无法完成教学监测操作",
+        Title = SharedResourceText.Get("TeachingMonitoring.Messages.OperationFailed"),
         Detail = detail,
         Status = StatusCodes.Status409Conflict
     });

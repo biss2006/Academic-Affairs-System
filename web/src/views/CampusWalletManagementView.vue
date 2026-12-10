@@ -84,7 +84,7 @@ onMounted(async () => { await loadOptions(); await load() })
 
 <template>
   <section class="wallet-page" v-loading="loading">
-    <header class="page-heading"><div><p class="eyebrow">FINANCIAL LEDGER</p><h2>{{ t('wallet.title') }}</h2><p>{{ t('wallet.description') }}</p></div></header>
+    <header class="page-heading"><div><p class="eyebrow">{{ t('displayLabels.financialLedger') }}</p><h2>{{ t('wallet.title') }}</h2><p>{{ t('wallet.description') }}</p></div></header>
     <el-card>
       <div class="toolbar">
         <el-input v-model="keyword" clearable :placeholder="t('wallet.searchPlaceholder')" @keyup.enter="page = 1; load()" />

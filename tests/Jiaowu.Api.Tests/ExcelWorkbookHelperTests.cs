@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO.Compression;
 using System.Xml.Linq;
 using Jiaowu.Api.Infrastructure.Excel;
@@ -7,21 +8,30 @@ namespace Jiaowu.Api.Tests;
 
 public sealed class ExcelWorkbookHelperTests
 {
-    [Fact]
-    public async Task Workbook_round_trip_preserves_headers_and_values()
+    [Theory]
+    [InlineData("zh-CN", "填写说明")]
+    [InlineData("en-US", "Instructions")]
+    public async Task Workbook_round_trip_preserves_headers_and_values(string exportLocale, string guideName)
     {
-        var bytes = ExcelWorkbookHelper.Create(
-            "教师档案",
-            ["工号", "姓名", "入职日期"],
-            [
-                new object?[]
-                {
-                    "T001",
-                    "陈老师",
-                    new DateOnly(2026, 9, 1)
-                }
-            ],
-            ["测试说明"]);
+        byte[] bytes;
+        var original = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(exportLocale);
+            bytes = ExcelWorkbookHelper.Create(
+                "教师档案",
+                ["工号", "姓名", "入职日期"],
+                [new object?[] { "T001", "陈老师", new DateOnly(2026, 9, 1) }],
+                ["测试说明"]);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = original;
+        }
+        using var archive = new ZipArchive(new MemoryStream(bytes));
+        var workbook = XDocument.Load(archive.GetEntry("xl/workbook.xml")!.Open());
+        XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        Assert.Contains(workbook.Descendants(ns + "sheet"), sheet => (string?)sheet.Attribute("name") == guideName);
         await using var stream = new MemoryStream(bytes);
         var file = new FormFile(stream, 0, bytes.Length, "file", "teachers.xlsx");
 

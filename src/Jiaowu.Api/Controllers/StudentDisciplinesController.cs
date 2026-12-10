@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using Jiaowu.Api.Domain.Academic;
@@ -51,9 +52,9 @@ public sealed class StudentDisciplinesController(AppDbContext db, ICurrentUserDa
     [Authorize(Roles = SystemRoles.StudentAffairsAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.SuperAdmin)]
     public async Task<IActionResult> SetTypes([FromBody] string[] names, CancellationToken token)
     {
-        if (names is null || names.Length > 100 || names.Any(x => string.IsNullOrWhiteSpace(x) || x.Trim().Length > 100)) return BadRequest("处分类型须为 1 至 100 字，最多 100 项。");
+        if (names is null || names.Length > 100 || names.Any(x => string.IsNullOrWhiteSpace(x) || x.Trim().Length > 100)) return BadRequest(SharedResourceText.Get("StudentDisciplines.Messages.TypeLimits"));
         var normalized = names.Select(x => x.Trim()).ToArray();
-        if (normalized.Distinct(StringComparer.OrdinalIgnoreCase).Count() != normalized.Length) return BadRequest("处分类型不能重复。");
+        if (normalized.Distinct(StringComparer.OrdinalIgnoreCase).Count() != normalized.Length) return BadRequest(SharedResourceText.Get("StudentDisciplines.Messages.TypeDuplicate"));
         var existing = await db.StudentDisciplineTypes.ToListAsync(token);
         foreach (var type in existing) type.IsEnabled = normalized.Contains(type.Name, StringComparer.OrdinalIgnoreCase);
         foreach (var name in normalized.Where(name => !existing.Any(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)))) db.StudentDisciplineTypes.Add(new StudentDisciplineType { Name = name });
@@ -65,7 +66,7 @@ public sealed class StudentDisciplinesController(AppDbContext db, ICurrentUserDa
     public async Task<IActionResult> SearchStudents(string? keyword, CancellationToken token)
     {
         keyword = keyword?.Trim();
-        if (string.IsNullOrEmpty(keyword) || keyword.Length < 2) return BadRequest("请输入至少两个字符。");
+        if (string.IsNullOrEmpty(keyword) || keyword.Length < 2) return BadRequest(SharedResourceText.Get("StudentDisciplines.Messages.SearchTooShort"));
         return Ok(await Students().AsNoTracking().Where(x => !x.IsArchived && (x.StudentNumber.Contains(keyword) || x.Name.Contains(keyword)))
             .OrderBy(x => x.StudentNumber).Take(20).Select(x => new { x.Id, x.StudentNumber, x.Name, ClassName = x.AdministrativeClass!.Name }).ToListAsync(token));
     }
@@ -90,7 +91,7 @@ public sealed class StudentDisciplinesController(AppDbContext db, ICurrentUserDa
     {
         var query = Filter(keyword, state, disciplineType, dateFrom, dateTo);
         var items = await query.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).Take(10001).Select(x => new { x.Student!.StudentNumber, x.Student.Name, ClassName = x.Student.AdministrativeClass!.Name, x.DisciplineType, x.State, x.DecisionDate, x.EffectiveDate, x.DecisionNumber, x.DecisionAuthority }).ToListAsync(token);
-        if (items.Count > 10000) return BadRequest("结果超过 10000 条，请缩小查询范围。");
+        if (items.Count > 10000) return BadRequest(SharedResourceText.Get("StudentDisciplines.Messages.TooManyResults"));
         var rows = items.Select(x => (IReadOnlyList<object?>)new object?[] { x.StudentNumber, x.Name, x.ClassName, x.DisciplineType, StateLabel(x.State), x.DecisionDate.ToString("yyyy-MM-dd"), x.EffectiveDate.ToString("yyyy-MM-dd"), x.DecisionNumber, x.DecisionAuthority }).ToList();
         if (columns is not null || format is not null) return TabularExport.Create(this, "处分记录", ExportHeaders, rows, columns, format);
         return File(ExcelWorkbookHelper.Create("处分记录", ExportHeaders, rows), ExcelWorkbookHelper.ContentType, "处分记录.xlsx");
@@ -109,8 +110,8 @@ public sealed class StudentDisciplinesController(AppDbContext db, ICurrentUserDa
     public async Task<IActionResult> Create(DisciplineInput input, CancellationToken token)
     {
         if (!await Students().AnyAsync(x => x.Id == input.StudentId && !x.IsArchived, token)) return NotFound();
-        if (!await db.StudentDisciplineTypes.AnyAsync(x => x.IsEnabled && x.Name == input.DisciplineType.Trim(), token)) return BadRequest("请选择已启用的处分类型。");
-        if (input.DecisionDate == default || input.EffectiveDate == default || input.EffectiveDate < input.DecisionDate) return BadRequest("请填写有效日期，生效日期不能早于决定日期。");
+        if (!await db.StudentDisciplineTypes.AnyAsync(x => x.IsEnabled && x.Name == input.DisciplineType.Trim(), token)) return BadRequest(SharedResourceText.Get("StudentDisciplines.Messages.TypeNotActive"));
+        if (input.DecisionDate == default || input.EffectiveDate == default || input.EffectiveDate < input.DecisionDate) return BadRequest(SharedResourceText.Get("StudentDisciplines.Messages.InvalidDates"));
         var item = new StudentDiscipline { StudentId = input.StudentId, DisciplineType = input.DisciplineType.Trim(), Facts = input.Facts.Trim(), Basis = input.Basis.Trim(), DecisionNumber = input.DecisionNumber.Trim(), DecisionAuthority = input.DecisionAuthority.Trim(), DecisionDate = input.DecisionDate, EffectiveDate = input.EffectiveDate, CreatedByUserId = currentUserDataScope.Current.UserId };
         db.StudentDisciplines.Add(item);
         await db.SaveChangesAsync(token);
@@ -135,14 +136,14 @@ public sealed class StudentDisciplinesController(AppDbContext db, ICurrentUserDa
             (StudentDisciplineState.Effective, StudentDisciplineState.Lifted or StudentDisciplineState.Revoked) => school,
             _ => false
         };
-        if (!allowed) return Conflict("当前状态或权限不允许此操作。");
-        if (input.State == StudentDisciplineState.Effective && item.EffectiveDate > DateOnly.FromDateTime(DateTime.Now)) return BadRequest("生效日期尚未到达，请在生效日期或之后审批通过。");
-        if (input.State is StudentDisciplineState.Rejected or StudentDisciplineState.Lifted or StudentDisciplineState.Revoked && string.IsNullOrWhiteSpace(input.Comment)) return BadRequest("请填写处理原因。");
+        if (!allowed) return Conflict(SharedResourceText.Get("StudentDisciplines.Messages.TransitionNotAllowed"));
+        if (input.State == StudentDisciplineState.Effective && item.EffectiveDate > DateOnly.FromDateTime(DateTime.Now)) return BadRequest(SharedResourceText.Get("StudentDisciplines.Messages.EffectiveDateNotReached"));
+        if (input.State is StudentDisciplineState.Rejected or StudentDisciplineState.Lifted or StudentDisciplineState.Revoked && string.IsNullOrWhiteSpace(input.Comment)) return BadRequest(SharedResourceText.Get("StudentDisciplines.Messages.ReasonRequired"));
         var now = DateTime.UtcNow;
         db.StudentDisciplineEvents.Add(new StudentDisciplineEvent { StudentDisciplineId = item.Id, FromState = item.State, ToState = input.State, ActorUserId = scope.UserId, OccurredAt = now, Comment = input.Comment?.Trim(), SnapshotJson = Snapshot(item) });
         item.State = input.State;
         if (input.State == StudentDisciplineState.Submitted) item.SubmittedAt = now;
-        try { await db.SaveChangesAsync(token); } catch (DbUpdateConcurrencyException) { return Conflict("记录已发生变化，请刷新后重试。"); }
+        try { await db.SaveChangesAsync(token); } catch (DbUpdateConcurrencyException) { return Conflict(SharedResourceText.Get("StudentDisciplines.Messages.RecordChanged")); }
         return NoContent();
     }
 
@@ -151,13 +152,13 @@ public sealed class StudentDisciplinesController(AppDbContext db, ICurrentUserDa
     {
         var item = await Scoped().SingleOrDefaultAsync(x => x.Id == id, token);
         if (item is null) return NotFound();
-        if (item.CreatedByUserId != currentUserDataScope.Current.UserId || item.State is not (StudentDisciplineState.Draft or StudentDisciplineState.Rejected or StudentDisciplineState.Withdrawn)) return Conflict("当前状态或权限不允许修改。");
-        if (item.StudentId != input.StudentId || input.DecisionDate == default || input.EffectiveDate == default || input.EffectiveDate < input.DecisionDate) return BadRequest("学生不能更改；请填写有效日期，生效日期不能早于决定日期。");
-        if (input.DisciplineType.Trim() != item.DisciplineType && !await db.StudentDisciplineTypes.AnyAsync(x => x.IsEnabled && x.Name == input.DisciplineType.Trim(), token)) return BadRequest("请选择已启用的处分类型。");
+        if (item.CreatedByUserId != currentUserDataScope.Current.UserId || item.State is not (StudentDisciplineState.Draft or StudentDisciplineState.Rejected or StudentDisciplineState.Withdrawn)) return Conflict(SharedResourceText.Get("StudentDisciplines.Messages.EditNotAllowed"));
+        if (item.StudentId != input.StudentId || input.DecisionDate == default || input.EffectiveDate == default || input.EffectiveDate < input.DecisionDate) return BadRequest(SharedResourceText.Get("StudentDisciplines.Messages.InvalidStudentOrDates"));
+        if (input.DisciplineType.Trim() != item.DisciplineType && !await db.StudentDisciplineTypes.AnyAsync(x => x.IsEnabled && x.Name == input.DisciplineType.Trim(), token)) return BadRequest(SharedResourceText.Get("StudentDisciplines.Messages.TypeNotActive"));
         db.StudentDisciplineEvents.Add(new StudentDisciplineEvent { StudentDisciplineId = item.Id, FromState = item.State, ToState = item.State, ActorUserId = currentUserDataScope.Current.UserId, OccurredAt = DateTime.UtcNow, Comment = "修改前记录", SnapshotJson = Snapshot(item) });
         item.DisciplineType = input.DisciplineType.Trim(); item.Facts = input.Facts.Trim(); item.Basis = input.Basis.Trim();
         item.DecisionNumber = input.DecisionNumber.Trim(); item.DecisionAuthority = input.DecisionAuthority.Trim(); item.DecisionDate = input.DecisionDate; item.EffectiveDate = input.EffectiveDate;
-        try { await db.SaveChangesAsync(token); } catch (DbUpdateConcurrencyException) { return Conflict("记录已发生变化，请刷新后重试。"); }
+        try { await db.SaveChangesAsync(token); } catch (DbUpdateConcurrencyException) { return Conflict(SharedResourceText.Get("StudentDisciplines.Messages.RecordChanged")); }
         return NoContent();
     }
 
@@ -174,15 +175,15 @@ public sealed class StudentDisciplinesController(AppDbContext db, ICurrentUserDa
     {
         var item = await Scoped().SingleOrDefaultAsync(x => x.Id == id, token);
         if (item is null) return NotFound();
-        if (item.CreatedByUserId != currentUserDataScope.Current.UserId || item.State is not (StudentDisciplineState.Draft or StudentDisciplineState.Rejected or StudentDisciplineState.Withdrawn)) return Conflict("当前状态或权限不允许上传附件。");
-        if (files.Count == 0) return BadRequest("请选择附件。");
+        if (item.CreatedByUserId != currentUserDataScope.Current.UserId || item.State is not (StudentDisciplineState.Draft or StudentDisciplineState.Rejected or StudentDisciplineState.Withdrawn)) return Conflict(SharedResourceText.Get("StudentDisciplines.Messages.AttachmentUploadNotAllowed"));
+        if (files.Count == 0) return BadRequest(SharedResourceText.Get("StudentDisciplines.Messages.AttachmentRequired"));
         var count = await db.ApprovalAttachments.CountAsync(x => x.ApprovalType == "StudentDiscipline" && x.ApprovalId == id, token);
         await using var prepared = new PreparedApprovalAttachments(configuration, environment, logger);
         var error = await prepared.PrepareAsync(db, "StudentDiscipline", id, currentUserDataScope.Current.UserId, files, token, count);
         if (error is not null) return BadRequest(error);
         item.UpdatedAt = DateTime.UtcNow;
         prepared.MarkSaveStarted();
-        try { await db.SaveChangesAsync(token); } catch (DbUpdateConcurrencyException) { return Conflict("记录已发生变化，请刷新后重试。"); }
+        try { await db.SaveChangesAsync(token); } catch (DbUpdateConcurrencyException) { return Conflict(SharedResourceText.Get("StudentDisciplines.Messages.RecordChanged")); }
         prepared.MarkSaved();
         return NoContent();
     }

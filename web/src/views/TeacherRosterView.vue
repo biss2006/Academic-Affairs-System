@@ -181,7 +181,7 @@ onMounted(async () => {
   <div class="page-stack roster-page">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">ENROLLMENT ROSTER</span>
+        <span class="section-kicker">{{ t('displayLabels.enrollmentRoster') }}</span>
         <h2>{{ t('teacherRoster.title') }}</h2>
         <p>{{ t(isSuperAdmin ? 'teacherRoster.adminDescription' : 'teacherRoster.description') }}</p>
       </div>

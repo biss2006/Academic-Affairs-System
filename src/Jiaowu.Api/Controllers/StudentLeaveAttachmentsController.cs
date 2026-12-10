@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Net.Mime;
 using Jiaowu.Api.Domain.Academic;
@@ -42,19 +43,19 @@ public sealed class StudentLeaveAttachmentsController(
     {
         if (!Enum.IsDefined(request.Type) || request.StartAt == default || request.EndAt <= request.StartAt ||
             string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length > 500)
-            return BadRequest(new { message = "请填写有效的请假类型、起止时间和事由。" });
+            return BadRequest(new { message = SharedResourceText.Get("StudentLeaveAttachments.Messages.InvalidLeaveRequest") });
         var studentId = await db.Students.Where(x => x.UserId == scope.Current.UserId).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
         if (studentId is null) return Forbid();
         var policy = await db.ApprovalAttachmentPolicies.AsNoTracking().SingleOrDefaultAsync(x => x.ApprovalType == ApprovalType, ct)
             ?? ApprovalAttachmentPoliciesController.Default(ApprovalType);
         if (request.Files.Sum(x => x.Length) > 104_857_600)
-            return BadRequest(new { message = "单次申请的附件总大小不能超过 100 MiB。" });
+            return BadRequest(new { message = SharedResourceText.Get("StudentLeaveAttachments.Messages.AttachmentsTotalTooLarge") });
         for (var i = 0; i < request.Files.Count; i++)
         {
             var file = request.Files[i];
             var error = ApprovalAttachmentValidation.Validate(policy, file.FileName, file.Length, i);
             if (error != AttachmentValidationError.None)
-                return BadRequest(new { message = "附件不符合文件名、格式、大小或数量限制。", error = error.ToString() });
+                return BadRequest(new { message = SharedResourceText.Get("StudentLeaveAttachments.Messages.AttachmentLimits"), error = error.ToString() });
         }
         var provider = await db.ApprovalAttachmentStorageSettings.AsNoTracking()
             .Where(x => x.Id == ApprovalAttachmentStorageController.SettingId).Select(x => x.Provider).SingleOrDefaultAsync(ct) ?? "Local";

@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -69,17 +70,17 @@ public sealed class EvaluationsController(
         CancellationToken cancellationToken)
     {
         if (request.Dimensions.Count == 0)
-            return ValidationProblem("至少需要一个评分维度。");
+            return ValidationProblem(SharedResourceText.Get("Evaluations.Messages.DimensionRequired"));
         if (request.Dimensions.Sum(d => d.MaxScore) != 100)
-            return ValidationProblem("所有维度的满分之和必须等于 100。");
+            return ValidationProblem(SharedResourceText.Get("Evaluations.Messages.DimensionTotal"));
 
         var termExists = await db.AcademicTerms.AnyAsync(
             x => x.Id == request.AcademicTermId, cancellationToken);
-        if (!termExists) return ValidationProblem("所选学期不存在。");
+        if (!termExists) return ValidationProblem(SharedResourceText.Get("DormitoryHygiene.Term.NotFound"));
 
         var existing = await db.EvaluationSetups
             .AnyAsync(x => x.AcademicTermId == request.AcademicTermId, cancellationToken);
-        if (existing) return ConflictProblem("该学期已有评教方案。");
+        if (existing) return ConflictProblem(SharedResourceText.Get("Evaluations.Messages.TermPlanExists"));
 
         var setup = new EvaluationSetup
         {
@@ -108,16 +109,16 @@ public sealed class EvaluationsController(
         CancellationToken cancellationToken)
     {
         if (request.Dimensions.Count == 0)
-            return ValidationProblem("至少需要一个评分维度。");
+            return ValidationProblem(SharedResourceText.Get("Evaluations.Messages.DimensionRequired"));
         if (request.Dimensions.Sum(d => d.MaxScore) != 100)
-            return ValidationProblem("所有维度的满分之和必须等于 100。");
+            return ValidationProblem(SharedResourceText.Get("Evaluations.Messages.DimensionTotal"));
 
         var setup = await db.EvaluationSetups
             .Include(x => x.Dimensions)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (setup is null) return NotFound();
         if (setup.Status == EvaluationSetupStatus.Closed)
-            return ConflictProblem("已关闭的评教方案不能修改。");
+            return ConflictProblem(SharedResourceText.Get("Evaluations.Messages.ClosedCannotEdit"));
 
         setup.Name = request.Name.Trim();
         setup.StartsAt = request.StartsAt;
@@ -143,7 +144,7 @@ public sealed class EvaluationsController(
         var setup = await db.EvaluationSetups.FindAsync([id], cancellationToken);
         if (setup is null) return NotFound();
         if (setup.Status == EvaluationSetupStatus.Closed)
-            return ConflictProblem("已关闭的方案不能重新开启。");
+            return ConflictProblem(SharedResourceText.Get("Evaluations.Messages.ClosedCannotReopen"));
         setup.Status = EvaluationSetupStatus.Open;
         await db.SaveChangesAsync(cancellationToken);
         return NoContent();
@@ -169,7 +170,7 @@ public sealed class EvaluationsController(
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (setup is null) return NotFound();
         if (setup.Records.Count > 0)
-            return ConflictProblem("已有评教记录的方案不能删除。");
+            return ConflictProblem(SharedResourceText.Get("Evaluations.Messages.RecordedPlanCannotDelete"));
         db.EvaluationSetups.Remove(setup);
         await db.SaveChangesAsync(cancellationToken);
         return NoContent();
@@ -187,7 +188,7 @@ public sealed class EvaluationsController(
             .Select(s => (Guid?)s.Id)
             .FirstOrDefaultAsync(cancellationToken);
         if (!studentId.HasValue)
-            return ConflictProblem("当前账号未关联学生档案。");
+            return ConflictProblem(SharedResourceText.Get("Exams.StudentProfile.NotLinked"));
 
         // Find open evaluation setups
         var openSetups = await db.EvaluationSetups.AsNoTracking()
@@ -257,7 +258,7 @@ public sealed class EvaluationsController(
             .Select(s => (Guid?)s.Id)
             .FirstOrDefaultAsync(cancellationToken);
         if (!studentId.HasValue)
-            return ConflictProblem("当前账号未关联学生档案。");
+            return ConflictProblem(SharedResourceText.Get("Exams.StudentProfile.NotLinked"));
 
         var task = await db.TeachingTasks.AsNoTracking()
             .Where(x => x.Id == teachingTaskId)
@@ -281,7 +282,7 @@ public sealed class EvaluationsController(
             .Where(x => x.AcademicTermId == task.AcademicTermId &&
                         x.Status == EvaluationSetupStatus.Open)
             .FirstOrDefaultAsync(cancellationToken);
-        if (setup is null) return ConflictProblem("当前学期没有开放的评教活动。");
+        if (setup is null) return ConflictProblem(SharedResourceText.Get("Evaluations.Messages.NoOpenEvaluation"));
 
         // Check if already evaluated
         var exists = await db.EvaluationRecords.AnyAsync(
@@ -289,7 +290,7 @@ public sealed class EvaluationsController(
                  x.StudentId == studentId.Value &&
                  x.TeachingTaskId == teachingTaskId,
             cancellationToken);
-        if (exists) return ConflictProblem("您已经对该课程进行过评教。");
+        if (exists) return ConflictProblem(SharedResourceText.Get("Evaluations.Messages.CourseAlreadyEvaluated"));
 
         return Ok(new
         {
@@ -319,27 +320,27 @@ public sealed class EvaluationsController(
             .Select(s => (Guid?)s.Id)
             .FirstOrDefaultAsync(cancellationToken);
         if (!studentId.HasValue)
-            return ConflictProblem("当前账号未关联学生档案。");
+            return ConflictProblem(SharedResourceText.Get("Exams.StudentProfile.NotLinked"));
 
         var setup = await db.EvaluationSetups
             .Include(x => x.Dimensions)
             .FirstOrDefaultAsync(x => x.Id == request.SetupId, cancellationToken);
-        if (setup is null) return NotFound("评教方案不存在。");
+        if (setup is null) return NotFound(SharedResourceText.Get("Evaluations.Messages.PlanNotFound"));
         if (setup.Status != EvaluationSetupStatus.Open)
-            return ConflictProblem("该评教活动已结束。");
+            return ConflictProblem(SharedResourceText.Get("Evaluations.Messages.EvaluationEnded"));
 
         // Validate against dimensions
         var dimMap = setup.Dimensions.ToDictionary(d => d.Id);
         if (request.Scores.Count != dimMap.Count)
-            return ValidationProblem("评分维度数量不匹配。");
+            return ValidationProblem(SharedResourceText.Get("Evaluations.Messages.DimensionCountMismatch"));
 
         var totalScore = 0;
         foreach (var score in request.Scores)
         {
             if (!dimMap.TryGetValue(score.DimensionId, out var dim))
-                return ValidationProblem($"无效的评分维度。");
+                return ValidationProblem(SharedResourceText.Get("Evaluations.Messages.InvalidDimension"));
             if (score.Score < 0 || score.Score > dim.MaxScore)
-                return ValidationProblem($"「{dim.Name}」评分超出范围（0-{dim.MaxScore}）。");
+                return ValidationProblem(SharedResourceText.Get("Evaluations.Messages.DimensionScoreOutOfRange", dim.Name, dim.MaxScore));
             totalScore += score.Score;
         }
 
@@ -349,7 +350,7 @@ public sealed class EvaluationsController(
                  x.StudentId == studentId.Value &&
                  x.TeachingTaskId == teachingTaskId,
             cancellationToken);
-        if (exists) return ConflictProblem("您已经对该课程进行过评教。");
+        if (exists) return ConflictProblem(SharedResourceText.Get("Evaluations.Messages.CourseAlreadyEvaluated"));
 
         var record = new EvaluationRecord
         {
@@ -381,7 +382,7 @@ public sealed class EvaluationsController(
             .Select(t => (Guid?)t.Id)
             .FirstOrDefaultAsync(cancellationToken);
         if (!teacherId.HasValue)
-            return ConflictProblem("当前账号未关联教师档案。");
+            return ConflictProblem(SharedResourceText.Get("Evaluations.Messages.TeacherNotLinked"));
 
         var taskIds = await db.TeachingTaskTeachers
             .Where(x => x.TeacherId == teacherId.Value)
@@ -601,19 +602,19 @@ public sealed class EvaluationsController(
     public async Task<ActionResult> SubmitObservation(
         TeachingObservationRequest request, CancellationToken cancellationToken)
     {
-        if (request.Score is < 0 or > 100) return ValidationProblem("评价分数必须在 0 到 100 之间。");
-        if (string.IsNullOrWhiteSpace(request.Recommendation)) return ValidationProblem("请填写改进建议。");
+        if (request.Score is < 0 or > 100) return ValidationProblem(SharedResourceText.Get("Evaluations.Messages.ScoreOutOfRange"));
+        if (string.IsNullOrWhiteSpace(request.Recommendation)) return ValidationProblem(SharedResourceText.Get("Evaluations.Messages.SuggestionRequired"));
         var roleScope = currentUserDataScope.Current;
         var canSupervise = roleScope.Roles.Any(role => role is SystemRoles.SuperAdmin or SystemRoles.AcademicAdmin or SystemRoles.CollegeAdmin or SystemRoles.Leader);
         if (request.Source == EvaluationSource.Supervision && !canSupervise) return Forbid();
         if (request.Source == EvaluationSource.Peer && !roleScope.IsInRole(SystemRoles.Teacher)) return Forbid();
 
         var task = await ScopedTeachingTasks().AsNoTracking().FirstOrDefaultAsync(x => x.Id == request.TeachingTaskId, cancellationToken);
-        if (task is null) return NotFound("教学班不存在或不在您的数据范围内。");
+        if (task is null) return NotFound(SharedResourceText.Get("Evaluations.Messages.ClassUnavailable"));
         var isMyTeaching = await db.TeachingTaskTeachers.AnyAsync(x => x.TeachingTaskId == task.Id && x.Teacher!.UserId == roleScope.UserId, cancellationToken);
-        if (isMyTeaching) return ConflictProblem("不能对本人承担的教学班提交同行或督导评价。");
+        if (isMyTeaching) return ConflictProblem(SharedResourceText.Get("Evaluations.Messages.CannotEvaluateOwnClass"));
         var duplicate = await db.TeachingObservationEvaluations.AnyAsync(x => x.TeachingTaskId == task.Id && x.EvaluatorUserId == roleScope.UserId && x.Source == request.Source, cancellationToken);
-        if (duplicate) return ConflictProblem("您已对此教学班提交过同类型评价。");
+        if (duplicate) return ConflictProblem(SharedResourceText.Get("Evaluations.Messages.EvaluationTypeAlreadySubmitted"));
 
         db.TeachingObservationEvaluations.Add(new TeachingObservationEvaluation
         {
@@ -630,7 +631,7 @@ public sealed class EvaluationsController(
     public async Task<ActionResult> GetMyImprovementPlans(CancellationToken cancellationToken)
     {
         var teacherId = await CurrentTeacherId(cancellationToken);
-        if (!teacherId.HasValue) return ConflictProblem("当前账号未关联教师档案。");
+        if (!teacherId.HasValue) return ConflictProblem(SharedResourceText.Get("Evaluations.Messages.TeacherNotLinked"));
         return Ok(await PlanSummary(db.TeachingImprovementPlans.AsNoTracking()
             .Where(x => x.TeacherId == teacherId.Value)
             .OrderByDescending(x => x.AcademicTerm!.StartDate))
@@ -642,15 +643,15 @@ public sealed class EvaluationsController(
     public async Task<ActionResult> CreateImprovementPlan(TeachingImprovementPlanRequest request, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.ProblemSummary) || string.IsNullOrWhiteSpace(request.Actions))
-            return ValidationProblem("请完整填写问题概述和改进措施。");
+            return ValidationProblem(SharedResourceText.Get("Evaluations.Messages.ImprovementFieldsRequired"));
         var teacherId = await CurrentTeacherId(cancellationToken);
-        if (!teacherId.HasValue) return ConflictProblem("当前账号未关联教师档案。");
+        if (!teacherId.HasValue) return ConflictProblem(SharedResourceText.Get("Evaluations.Messages.TeacherNotLinked"));
         var task = await db.TeachingTasks.AsNoTracking().FirstOrDefaultAsync(x => x.Id == request.TeachingTaskId, cancellationToken);
         if (task is null || !currentUserDataScope.Current.CanAccessCollege(task.Course!.CollegeId)) return NotFound();
         var assigned = await db.TeachingTaskTeachers.AnyAsync(x => x.TeachingTaskId == task.Id && x.TeacherId == teacherId.Value, cancellationToken);
         if (!assigned) return Forbid();
         if (await db.TeachingImprovementPlans.AnyAsync(x => x.TeachingTaskId == task.Id && x.TeacherId == teacherId.Value, cancellationToken))
-            return ConflictProblem("该教学班已有改进计划，请在原计划中推进。");
+            return ConflictProblem(SharedResourceText.Get("Evaluations.Messages.ImprovementPlanExists"));
         var plan = new TeachingImprovementPlan { AcademicTermId = task.AcademicTermId, TeachingTaskId = task.Id, TeacherId = teacherId.Value,
             ProblemSummary = request.ProblemSummary.Trim(), Actions = request.Actions.Trim(), DueDate = request.DueDate,
             Status = ImprovementPlanStatus.Submitted, SubmittedAt = DateTime.UtcNow };
@@ -667,7 +668,7 @@ public sealed class EvaluationsController(
         var teacherId = await CurrentTeacherId(cancellationToken);
         var plan = await db.TeachingImprovementPlans.FirstOrDefaultAsync(x => x.Id == id && x.TeacherId == teacherId, cancellationToken);
         if (plan is null) return NotFound();
-        if (plan.Status is ImprovementPlanStatus.Reviewed or ImprovementPlanStatus.Completed) return ConflictProblem("该计划已完成复评或已标记完成。");
+        if (plan.Status is ImprovementPlanStatus.Reviewed or ImprovementPlanStatus.Completed) return ConflictProblem(SharedResourceText.Get("Evaluations.Messages.ImprovementPlanCompleted"));
         plan.Status = ImprovementPlanStatus.Completed;
         await db.SaveChangesAsync(cancellationToken);
         return NoContent();
@@ -691,11 +692,11 @@ public sealed class EvaluationsController(
     [Authorize(Roles = AdminRoles + "," + SystemRoles.CollegeAdmin + "," + SystemRoles.Leader)]
     public async Task<ActionResult> ReviewImprovementPlan(Guid id, TeachingImprovementReviewRequest request, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.Comment)) return ValidationProblem("请填写复评意见。");
+        if (string.IsNullOrWhiteSpace(request.Comment)) return ValidationProblem(SharedResourceText.Get("Evaluations.Messages.FollowUpCommentRequired"));
         var plan = await db.TeachingImprovementPlans.Include(x => x.TeachingTask).ThenInclude(x => x!.Course)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (plan is null || !currentUserDataScope.Current.CanAccessCollege(plan.TeachingTask!.Course!.CollegeId)) return NotFound();
-        if (plan.Status != ImprovementPlanStatus.Completed) return ConflictProblem("教师标记完成后才能复评。");
+        if (plan.Status != ImprovementPlanStatus.Completed) return ConflictProblem(SharedResourceText.Get("Evaluations.Messages.TeacherCompletionRequired"));
         plan.Status = request.IsApproved ? ImprovementPlanStatus.Reviewed : ImprovementPlanStatus.Rework;
         db.TeachingImprovementReviews.Add(new TeachingImprovementReview { TeachingImprovementPlanId = plan.Id, ReviewerUserId = currentUserDataScope.Current.UserId, IsApproved = request.IsApproved, Comment = request.Comment.Trim(), ReviewedAt = DateTime.UtcNow });
         await db.SaveChangesAsync(cancellationToken);
@@ -720,7 +721,7 @@ public sealed class EvaluationsController(
     private ActionResult ConflictProblem(string detail) =>
         Conflict(new ProblemDetails
         {
-            Title = "无法完成评教操作",
+            Title = SharedResourceText.Get("Evaluations.Messages.OperationFailed"),
             Detail = detail,
             Status = StatusCodes.Status409Conflict
         });

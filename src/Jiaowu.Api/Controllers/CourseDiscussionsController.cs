@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -21,7 +22,7 @@ public sealed class CourseDiscussionsController(
     {
         var courseId = await GetAccessibleCourseIdAsync(sheetId, cancellationToken);
         if (!courseId.HasValue) return NotFound();
-        if (beforeCreatedAt.HasValue != beforeId.HasValue) return BadRequest("评论游标不完整。");
+        if (beforeCreatedAt.HasValue != beforeId.HasValue) return BadRequest(SharedResourceText.Get("CourseDiscussions.Messages.CommentCursorIncomplete"));
 
         pageSize = Math.Clamp(pageSize, 1, 50);
         var userId = currentUserDataScope.Current.UserId;
@@ -76,7 +77,7 @@ public sealed class CourseDiscussionsController(
         if (!courseId.HasValue) return NotFound();
         var content = request.Content?.Trim();
         if (string.IsNullOrWhiteSpace(content) || content.Length > 1000)
-            return ValidationProblem("评论内容应为 1 到 1000 个字符。");
+            return ValidationProblem(SharedResourceText.Get("CourseDiscussions.Messages.CommentLength"));
         var userId = currentUserDataScope.Current.UserId;
         if (userId == Guid.Empty) return Forbid();
         db.GradeAnalyticsComments.Add(new GradeAnalyticsComment
@@ -92,7 +93,7 @@ public sealed class CourseDiscussionsController(
     {
         var courseId = await GetAccessibleCourseIdAsync(sheetId, cancellationToken);
         if (!courseId.HasValue) return NotFound();
-        if (afterCreatedAt.HasValue != afterId.HasValue) return BadRequest("回复游标不完整。");
+        if (afterCreatedAt.HasValue != afterId.HasValue) return BadRequest(SharedResourceText.Get("CourseDiscussions.Messages.ReplyCursorIncomplete"));
         pageSize = Math.Clamp(pageSize, 1, 50);
         var userId = currentUserDataScope.Current.UserId;
         var source = db.GradeAnalyticsComments.AsNoTracking()
@@ -124,7 +125,7 @@ public sealed class CourseDiscussionsController(
         var courseId = await GetAccessibleCourseIdAsync(sheetId, cancellationToken);
         if (!courseId.HasValue || !await db.GradeAnalyticsComments.AnyAsync(x => x.Id == commentId && x.CourseId == courseId && x.ParentCommentId == null, cancellationToken)) return NotFound();
         var content = request.Content?.Trim();
-        if (string.IsNullOrWhiteSpace(content) || content.Length > 1000) return ValidationProblem("回复内容应为 1 到 1000 个字符。");
+        if (string.IsNullOrWhiteSpace(content) || content.Length > 1000) return ValidationProblem(SharedResourceText.Get("CourseDiscussions.Messages.ReplyLength"));
         var userId = currentUserDataScope.Current.UserId;
         if (userId == Guid.Empty) return Forbid();
         db.GradeAnalyticsComments.Add(new GradeAnalyticsComment { CourseId = courseId.Value, ParentCommentId = commentId, AuthorUserId = userId, IsAnonymous = request.IsAnonymous, Content = content });
@@ -136,7 +137,7 @@ public sealed class CourseDiscussionsController(
     public async Task<ActionResult> ToggleReaction(Guid sheetId, Guid commentId, string reaction,
         CancellationToken cancellationToken)
     {
-        if (!Enum.TryParse<GradeAnalyticsCommentReactionType>(reaction, true, out var type)) return BadRequest("不支持的 reaction。");
+        if (!Enum.TryParse<GradeAnalyticsCommentReactionType>(reaction, true, out var type)) return BadRequest(SharedResourceText.Get("CourseDiscussions.Messages.UnsupportedReaction"));
         var courseId = await GetAccessibleCourseIdAsync(sheetId, cancellationToken);
         if (!courseId.HasValue || !await db.GradeAnalyticsComments.AnyAsync(x => x.Id == commentId && x.CourseId == courseId, cancellationToken)) return NotFound();
         var userId = currentUserDataScope.Current.UserId;

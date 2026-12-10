@@ -393,7 +393,7 @@ onMounted(async () => {
   <div class="page-stack status-change-page">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">STUDENT RECORD TRANSFER</span>
+        <span class="section-kicker">{{ t('displayLabels.studentRecordTransfer') }}</span>
         <h2>{{ t(isStudent ? 'statusChanges.studentTitle' : 'statusChanges.reviewTitle') }}</h2><p>{{ t(isStudent ? 'statusChanges.studentDescription' : 'statusChanges.reviewDescription') }}</p>
       </div>
       <el-button
@@ -409,7 +409,7 @@ onMounted(async () => {
 
     <section v-if="isStudent && options" class="status-identity">
       <div>
-        <span>CURRENT STUDENT STATUS</span>
+        <span>{{ t('displayLabels.currentStudentStatus') }}</span>
         <b>{{ statusLabel(options.status) }}</b><p>{{ t(options.hasPending ? 'statusChanges.pendingHint' : 'statusChanges.availableHint') }}</p>
       </div>
       <div class="status-available">
@@ -444,7 +444,7 @@ onMounted(async () => {
       <article v-for="change in changes" :key="change.id" :class="{ actionable: canReview(change) }">
         <header>
           <div class="folio-number">
-            <span>APPLICATION FOLIO</span>
+            <span>{{ t('displayLabels.applicationFolio') }}</span>
             <b>{{ change.studentNumber }}</b>
           </div>
           <div class="folio-person">

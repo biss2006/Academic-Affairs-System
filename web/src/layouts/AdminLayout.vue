@@ -10,17 +10,17 @@ import { useAuthStore } from '../stores/auth'
 import { usePluginStore } from '../stores/plugins'
 import {
   currentLocale,
+  localeSettings,
   setLocale,
   supportedLocales,
   type AppLocale,
 } from '../i18n'
-import { localizeNavigationLabel } from '../i18n/navigation'
 
 const { t, te } = useI18n()
 
 const localeOptions = computed(() => supportedLocales.map((value) => ({
   value,
-  label: value === 'zh-CN' ? t('locale.zhCN') : t('locale.enUS'),
+  label: t(localeSettings[value].labelKey),
 })))
 
 function changeLocale(value: AppLocale) {
@@ -186,309 +186,305 @@ function navigationItemId(item: NavigationItem) {
 const availableNavigationGroups = computed<NavigationGroup[]>(() => [
   {
     key: 'overview',
-    label: '教务总览',
+    label: t('navigation.academicOverview'),
     items: [
-      { path: '/dashboard', label: '教务总览' },
-      { path: '/academic-calendar', label: '学期校历与日程' },
+      { path: '/dashboard', label: t('navigation.academicOverview') },
+      { path: '/academic-calendar', label: t('navigation.academicCalendar') },
     ],
   },
   ...(isStatisticsViewer.value
     ? [{
         key: 'statistics',
-        label: '统计报表',
+        label: t('navigation.reports'),
         direct: true,
-        items: [{ path: '/statistics', label: '统计报表' }],
+        items: [{ path: '/statistics', label: t('navigation.reports') }],
       } as NavigationGroup]
     : []),
   ...(canUseExperiments.value
     ? [{
         key: 'experiments',
-        label: isStudent.value ? '我的实验' : '实验管理',
+        label: isStudent.value ? t('navigation.myExperiments') : t('navigation.experimentManagement'),
         items: [
           {
             path: '/experiments',
-            label: isStudent.value ? '实验安排' : '项目与场次',
+            label: isStudent.value ? t('navigation.experimentSchedule') : t('navigation.projectsAndSessions'),
           },
           {
             path: '/experiment-grades',
-            label: '实验成绩',
+            label: t('navigation.experimentGrades'),
           },
         ],
       } as NavigationGroup]
     : []),
   {
     key: 'organization',
-    label: '组织与权限',
+    label: t('navigation.organizationAndAccess'),
     items: [
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin']),
-        { path: '/base-data/organization', label: '组织机构' },
+        { path: '/base-data/organization', label: t('navigation.organization') },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin']),
-        { path: '/base-data/terms', label: '学年学期' },
+        { path: '/base-data/terms', label: t('navigation.academicTerms') },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin']),
-        { path: '/base-data/facilities', label: '教学场所' },
+        { path: '/base-data/facilities', label: t('navigation.teachingFacilities') },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor']),
-        { path: '/teachers', label: '教师档案' },
+        { path: '/teachers', label: t('navigation.teacherRecords') },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor']),
-        { path: '/students', label: '学生档案' },
+        { path: '/students', label: t('navigation.studentRecords') },
       ),
-      ...whenVisible(auth.hasPermission('identity.users.manage'), { path: '/users', label: '用户与权限' }),
-      ...whenVisible(auth.hasPermission('system.plugins.manage'), { path: '/plugins', label: '插件中心' }),
-      ...whenVisible(auth.hasPermission('system.operations.view'), { path: '/operations', label: '运维与审计' }),
-      ...whenVisible(roles.value.includes('SuperAdmin'), { path: '/business-settings', label: '业务设置' }),
-      ...whenVisible(roles.value.includes('SuperAdmin'), { path: '/licenses', label: '系统授权' }),
-      ...whenVisible(isTeachingAdmin.value, { path: '/data-quality', label: '导入与数据质量' }),
+      ...whenVisible(auth.hasPermission('identity.users.manage'), { path: '/users', label: t('navigation.usersAndAccess') }),
+      ...whenVisible(auth.hasPermission('system.plugins.manage'), { path: '/plugins', label: t('navigation.plugins') }),
+      ...whenVisible(auth.hasPermission('system.operations.view'), { path: '/operations', label: t('navigation.operationsAndAudit') }),
+      ...whenVisible(roles.value.includes('SuperAdmin'), { path: '/business-settings', label: t('navigation.businessSettings') }),
+      ...whenVisible(roles.value.includes('SuperAdmin'), { path: '/licenses', label: t('navigation.systemLicense') }),
+      ...whenVisible(isTeachingAdmin.value, { path: '/data-quality', label: t('navigation.importsAndDataQuality') }),
     ],
   },
   {
     key: 'teaching-construction',
-    label: '教学建设',
+    label: t('navigation.curriculumDevelopment'),
     items: [
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin']),
-        { path: '/base-data/course-categories', label: '课程分类' },
+        { path: '/base-data/course-categories', label: t('navigation.courseCategories') },
       ),
-      { path: '/courses', label: '课程库' },
+      { path: '/courses', label: t('navigation.courseCatalog') },
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher']),
         {
           path: '/teaching-preferences',
-          label: isTeacher.value ? '授课科目申报' : '授课资格审核',
+          label: isTeacher.value ? t('navigation.teachingQualificationRequests') : t('navigation.teachingQualificationReview'),
         },
       ),
-      ...whenVisible(isTeachingAdmin.value, { path: '/curriculum', label: '培养方案' }),
-      ...whenVisible(isTeachingAdmin.value, { path: '/course-equivalency-rules', label: '等价课程规则' }),
-      ...whenVisible(isStudent.value, { path: '/my-curriculum', label: '我的培养方案' }),
-      ...whenVisible(isTeachingAdmin.value, { path: '/teaching-tasks', label: '教学任务' }),
+      ...whenVisible(isTeachingAdmin.value, { path: '/curriculum', label: t('navigation.curriculumPlans') }),
+      ...whenVisible(isTeachingAdmin.value, { path: '/course-equivalency-rules', label: t('navigation.courseEquivalencyRules') }),
+      ...whenVisible(isStudent.value, { path: '/my-curriculum', label: t('navigation.myCurriculumPlan') }),
+      ...whenVisible(isTeachingAdmin.value, { path: '/teaching-tasks', label: t('navigation.teachingTasks') }),
     ],
   },
   {
     key: 'teaching-operation',
-    label: '教学运行',
+    label: t('navigation.teachingOperations'),
     items: [
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin']),
-        { path: '/schedules', label: '排课与课表' },
+        { path: '/schedules', label: t('navigation.schedulingAndTimetables') },
       ),
-      ...whenVisible(isStudent.value || isTeacher.value, { path: '/my-timetable', label: isTeacher.value ? '我的授课课表' : '我的课表' }),
-      ...whenVisible(isStudent.value, { path: '/free-classrooms', label: '空闲教室' }),
-      ...whenVisible(hasAnyRole(['SuperAdmin', 'AcademicAdmin']), { path: '/venue-displays', label: '场地信息展牌' }),
+      ...whenVisible(isStudent.value || isTeacher.value, { path: '/my-timetable', label: isTeacher.value ? t('navigation.myTeachingTimetable') : t('navigation.myTimetable') }),
+      ...whenVisible(isStudent.value, { path: '/free-classrooms', label: t('navigation.availableClassrooms') }),
+      ...whenVisible(hasAnyRole(['SuperAdmin', 'AcademicAdmin']), { path: '/venue-displays', label: t('navigation.venueDisplays') }),
       {
         path: '/class-timetable',
-        label: isTimetableManager.value ? '课表查询中心' : '班级课表查询',
+        label: isTimetableManager.value ? t('navigation.timetableSearch') : t('navigation.classTimetable'),
       },
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student']),
         {
           path: '/course-selections',
-          label: isTeachingAdmin.value ? '选课管理' : '学生选课',
+          label: isTeachingAdmin.value ? t('navigation.courseSelectionManagement') : t('navigation.courseSelection'),
         },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin']),
-        { path: '/course-enrollments', label: '修读课程管理' },
+        { path: '/course-enrollments', label: t('navigation.courseEnrollments') },
       ),
     ],
   },
   {
     key: 'campus-services',
-    label: '校园服务',
+    label: t('navigation.campusServices'),
     items: [
       {
         path: '/classroom-reservations',
-        label: hasAnyRole(['CollegeAdmin']) ? '教室借用审核' : '教室借用',
+        label: hasAnyRole(['CollegeAdmin']) ? t('navigation.reservationReview') : t('navigation.classroomReservations'),
       },
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student']),
-        { path: '/campus-registrations', label: isStudent.value ? '校园报名与缴费' : '校园支付与报名' },
+        { path: '/campus-registrations', label: isStudent.value ? t('navigation.campusRegistrationAndPayment') : t('navigation.campusPaymentsAndRegistration') },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin']),
-        { path: '/campus-wallets', label: '学生余额管理' },
+        { path: '/campus-wallets', label: t('navigation.studentBalances') },
       ),
-      ...whenVisible(hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'Student']), { path: '/tuition', label: isStudent.value ? '我的学费' : '学费管理' }),
+      ...whenVisible(hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'Student']), { path: '/tuition', label: isStudent.value ? t('navigation.myTuition') : t('navigation.tuitionManagement') }),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'MaintenanceAdmin', 'MaintenanceStaff']),
-        { path: '/classroom-repairs', label: '教室报修与维修' },
+        { path: '/classroom-repairs', label: t('navigation.classroomRepairs') },
       ),
     ],
   },
   {
     key: 'dormitory-management',
-    label: isStudent.value ? '住宿服务' : '宿舍管理',
+    label: isStudent.value ? t('navigation.housingServices') : t('navigation.dormitoryManagement'),
     items: [
-      ...whenVisible(isStudent.value, { path: '/dormitory-services', label: '我的住宿服务' }),
+      ...whenVisible(isStudent.value, { path: '/dormitory-services', label: t('navigation.myHousingServices') }),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'DormitoryAdmin', 'CollegeAdmin', 'Counselor']),
-        { path: '/dormitory-overview', label: '宿舍数据总览' },
+        { path: '/dormitory-overview', label: t('navigation.dormitoryOverview') },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'DormitoryAdmin', 'CollegeAdmin', 'Counselor']),
-        { path: '/dormitory-buildings', label: '楼栋与床位管理' },
+        { path: '/dormitory-buildings', label: t('navigation.buildingsAndBeds') },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'DormitoryAdmin']),
-        { path: '/dormitory-allocation', label: '宿舍分配与调宿' },
+        { path: '/dormitory-allocation', label: t('navigation.roomAllocationAndTransfers') },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'DormitoryAdmin', 'CollegeAdmin', 'Counselor']),
-        { path: '/dormitory-applications', label: '住宿申请审批' },
+        { path: '/dormitory-applications', label: t('navigation.housingApplications') },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'DormitoryAdmin', 'CollegeAdmin', 'Counselor']),
-        { path: '/dormitory-hygiene-scores', label: '宿舍卫生成绩' },
+        { path: '/dormitory-hygiene-scores', label: t('navigation.dormitoryHygieneScores') },
       ),
     ],
   },
   {
     key: 'teaching-assessment',
-    label: '教学考核',
+    label: t('navigation.teachingAssessment'),
     items: [
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Leader']),
-        { path: '/teaching-monitoring', label: '教学监测' },
+        { path: '/teaching-monitoring', label: t('navigation.teachingMonitoring') },
       ),
-      ...whenVisible(isTeacher.value || isTeachingAdmin.value || hasAnyRole(['Counselor']), { path: '/teacher-attendance', label: '教学点名' }),
-      ...whenVisible(isStudent.value, { path: '/my-attendance', label: '我的考勤' }),
+      ...whenVisible(isTeacher.value || isTeachingAdmin.value || hasAnyRole(['Counselor']), { path: '/teacher-attendance', label: t('navigation.attendanceCheckIn') }),
+      ...whenVisible(isStudent.value, { path: '/my-attendance', label: t('navigation.myAttendance') }),
       {
         path: '/evaluations',
-        label: isStudent.value ? '学生评教' : isTeacher.value ? '评教结果' : '教学评价',
+        label: isStudent.value ? t('navigation.courseEvaluation') : isTeacher.value ? t('navigation.evaluationResults') : t('navigation.teachingEvaluation'),
       },
-      ...whenVisible(isTeacher.value || hasAnyRole(['SuperAdmin']), { path: '/teacher-roster', label: '选课名单' }),
+      ...whenVisible(isTeacher.value || hasAnyRole(['SuperAdmin']), { path: '/teacher-roster', label: t('navigation.classRoster') }),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher', 'Student', 'Counselor']),
-        { path: '/grades', label: isStudent.value ? '本学期成绩' : isTeacher.value ? '成绩录入' : '成绩管理' },
+        { path: '/grades', label: isStudent.value ? t('navigation.currentGrades') : isTeacher.value ? t('navigation.gradeEntry') : t('navigation.gradeManagement') },
       ),
       ...whenVisible(
         isStudent.value,
-        { path: '/academic-overview', label: '学业成绩总览' },
+        { path: '/academic-overview', label: t('navigation.academicPerformance') },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Leader', 'Teacher']),
-        { path: '/grade-analytics', label: isTeacher.value ? '教学班成绩分析' : '成绩分析中心' },
+        { path: '/grade-analytics', label: isTeacher.value ? t('navigation.classGradeAnalytics') : t('navigation.gradeAnalytics') },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Leader']),
-        { path: '/event-analytics', label: '运行数据分析' },
+        { path: '/event-analytics', label: t('navigation.operationalAnalytics') },
       ),
     ],
   },
   {
     key: 'examinations',
-    label: '考试管理',
+    label: t('navigation.examinations'),
     items: [
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'Student']),
-        { path: '/other-exams', label: '其他考试成绩' },
+        { path: '/other-exams', label: t('navigation.otherExamResults') },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'Teacher', 'Student']),
         {
           path: '/exams',
-          label: isStudent.value ? '我的考试' : isTeacher.value ? '我的监考' : '考试管理',
+          label: isStudent.value ? t('navigation.myExams') : isTeacher.value ? t('navigation.myInvigilation') : t('navigation.examinations'),
         },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'Teacher', 'Student']),
         {
           path: '/makeup-exams',
-          label: isStudent.value ? '我的补考' : isTeacher.value ? '补考监考' : '补考安排',
+          label: isStudent.value ? t('navigation.myMakeupExams') : isTeacher.value ? t('navigation.makeupExamInvigilation') : t('navigation.makeupExamSchedule'),
         },
       ),
     ],
   },
   {
     key: 'physical-health',
-    label: '体育健康',
+    label: t('navigation.physicalEducationAndHealth'),
     items: [
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'PhysicalEducationAdmin', 'CollegeAdmin', 'Counselor', 'Student']),
-        { path: '/physical-fitness', label: isStudent.value ? '我的体测' : '体测管理' },
+        { path: '/physical-fitness', label: isStudent.value ? t('navigation.myFitnessTests') : t('navigation.fitnessTestManagement') },
       ),
     ],
   },
   {
     key: 'student-development',
-    label: '学生发展',
+    label: t('navigation.studentDevelopment'),
     items: [
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'StudentAffairsAdmin', 'CollegeAdmin', 'Counselor']),
-        { path: '/student-disciplines', label: '处分管理' },
+        { path: '/student-disciplines', label: t('navigation.disciplineManagement') },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'StudentAffairsAdmin', 'CollegeAdmin', 'Counselor', 'Leader', 'Student']),
-        { path: '/comprehensive-assessments', label: isStudent.value ? '我的综合测评' : '综合测评' },
+        { path: '/comprehensive-assessments', label: isStudent.value ? t('navigation.myComprehensiveAssessment') : t('navigation.comprehensiveAssessment') },
       ),
     ],
   },
   {
     key: 'student-status',
-    label: '学籍与服务',
+    label: t('navigation.studentRecordsAndServices'),
     items: [
       ...whenVisible(
         isStudent.value,
-        { path: '/my-profile', label: '个人信息' },
+        { path: '/my-profile', label: t('navigation.profile') },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Student']),
-        { path: '/student-status-changes', label: isStudent.value ? '学籍异动' : '异动审核' },
+        { path: '/student-status-changes', label: isStudent.value ? t('navigation.statusChanges') : t('navigation.statusChangeReview') },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student']),
-        { path: '/official-documents', label: isStudent.value ? '电子成绩单与证明' : '官方凭证签发' },
+        { path: '/official-documents', label: isStudent.value ? t('navigation.transcriptsAndCertificates') : t('navigation.officialDocumentIssuance') },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Teacher', 'Student', 'DormitoryAdmin', 'StudentAffairsAdmin', 'Leader']),
-        { path: '/approvals', label: '审批工作台' },
+        { path: '/approvals', label: t('navigation.approvals') },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'Counselor', 'Student']),
-        { path: '/warnings', label: '学业预警' },
+        { path: '/warnings', label: t('navigation.academicWarnings') },
       ),
     ],
   },
   {
     key: 'graduation',
-    label: '毕业管理',
+    label: t('navigation.graduation'),
     items: [
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher', 'Student']),
-        { path: '/graduation-theses', label: '毕业论文／设计' },
+        { path: '/graduation-theses', label: t('navigation.graduationThesisProject') },
       ),
       ...whenVisible(
         isStudent.value,
-        { path: '/academic-planning', label: '学业规划与毕业模拟' },
+        { path: '/academic-planning', label: t('navigation.academicPlanningAndGraduationSimulation') },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student']),
-        { path: '/graduation-audits', label: isStudent.value ? '毕业资格' : '毕业审核' },
+        { path: '/graduation-audits', label: isStudent.value ? t('navigation.graduationEligibility') : t('navigation.graduationAudit') },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student']),
-        { path: '/degree-awards', label: isStudent.value ? '学位结果' : '学位授予' },
+        { path: '/degree-awards', label: isStudent.value ? t('navigation.degreeResult') : t('navigation.degreeAwards') },
       ),
       ...whenVisible(
         hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Student']),
-        { path: '/graduation-clearance', label: isStudent.value ? '毕业离校' : '离校办理' },
+        { path: '/graduation-clearance', label: isStudent.value ? t('navigation.graduationClearance') : t('navigation.clearanceProcessing') },
       ),
     ],
   },
 ]
   .map((group) => ({
     ...group,
-    label: localizeNavigationLabel(group.label),
-    items: group.items.filter(isNavigationItemEnabled).map((item) => ({
-      ...item,
-      label: localizeNavigationLabel(item.label),
-    })),
+    items: group.items.filter(isNavigationItemEnabled),
   }))
   .filter((group) => group.items.length > 0))
 
@@ -520,25 +516,25 @@ const favoriteItems = computed(() => {
 })
 
 const navigationCategoryBlueprints = [
-  { key: 'workspace', label: '工作台', groupKeys: ['overview', 'statistics'] },
+  { key: 'workspace', labelKey: 'navigation.workspace', groupKeys: ['overview', 'statistics'] },
   {
     key: 'curriculum',
-    label: '课程与培养',
+    labelKey: 'navigation.coursesAndCurriculum',
     groupKeys: ['teaching-construction'],
   },
   {
     key: 'teaching',
-    label: '教学运行',
+    labelKey: 'navigation.teachingOperations',
     groupKeys: ['teaching-operation', 'experiments'],
   },
   {
     key: 'assessment',
-    label: '考试与成绩',
+    labelKey: 'navigation.examsAndGrades',
     groupKeys: ['teaching-assessment', 'examinations'],
   },
   {
     key: 'students',
-    label: '学生事务',
+    labelKey: 'navigation.studentAffairs',
     groupKeys: [
       'student-status',
       'student-development',
@@ -547,8 +543,8 @@ const navigationCategoryBlueprints = [
       'graduation',
     ],
   },
-  { key: 'campus-services', label: '校园服务', groupKeys: ['campus-services'] },
-  { key: 'system', label: '系统管理', groupKeys: ['organization'] },
+  { key: 'campus-services', labelKey: 'navigation.campusServices', groupKeys: ['campus-services'] },
+  { key: 'system', labelKey: 'navigation.system', groupKeys: ['organization'] },
 ] as const
 
 const systemNavigationCategories = computed<NavigationCategory[]>(() => {
@@ -558,7 +554,7 @@ const systemNavigationCategories = computed<NavigationCategory[]>(() => {
   return navigationCategoryBlueprints
     .map((category) => ({
       key: category.key,
-      label: localizeNavigationLabel(category.label),
+      label: t(category.labelKey),
       groups: category.groupKeys
         .map((key) => groupsByKey.get(key))
         .filter((group): group is NavigationGroup => Boolean(group)),
@@ -570,8 +566,8 @@ const navigationCategories = computed<NavigationCategory[]>(() => [
   ...(favoriteItems.value.length
     ? [{
         key: 'favorites',
-        label: localizeNavigationLabel('常用'),
-        groups: [{ key: 'favorites', label: localizeNavigationLabel('常用功能'), items: favoriteItems.value }],
+        label: t('navigation.favorites'),
+        groups: [{ key: 'favorites', label: t('navigation.favoriteFeatures'), items: favoriteItems.value }],
       }]
     : []),
   ...systemNavigationCategories.value,
@@ -595,21 +591,21 @@ const isCurrentFavorite = computed(() => {
 })
 
 const workspaceLabel = computed(() => {
-  if (roles.value.includes('SuperAdmin')) return localizeNavigationLabel('系统全域管理')
-  if (roles.value.includes('AcademicAdmin')) return localizeNavigationLabel('校级教务管理')
-  if (roles.value.includes('CollegeAdmin')) return localizeNavigationLabel('学院教务管理')
-  if (roles.value.includes('DormitoryAdmin')) return localizeNavigationLabel('宿舍管理工作台')
-  if (roles.value.includes('StudentAffairsAdmin')) return localizeNavigationLabel('学生工作管理台')
-  if (roles.value.includes('Counselor')) return localizeNavigationLabel('辅导员班级工作')
-  if (roles.value.includes('Teacher')) return localizeNavigationLabel('教师教学工作')
-  if (roles.value.includes('Student')) return localizeNavigationLabel('学生学业服务')
-  return localizeNavigationLabel('教务工作台')
+  if (roles.value.includes('SuperAdmin')) return t('navigation.systemWideAdministration')
+  if (roles.value.includes('AcademicAdmin')) return t('navigation.universityAcademicAdministration')
+  if (roles.value.includes('CollegeAdmin')) return t('navigation.collegeAcademicAdministration')
+  if (roles.value.includes('DormitoryAdmin')) return t('navigation.dormitoryAdministration')
+  if (roles.value.includes('StudentAffairsAdmin')) return t('navigation.studentAffairsAdministration')
+  if (roles.value.includes('Counselor')) return t('navigation.counselorWorkspace')
+  if (roles.value.includes('Teacher')) return t('navigation.teacherWorkspace')
+  if (roles.value.includes('Student')) return t('navigation.studentWorkspace')
+  return t('navigation.academicWorkspace')
 })
 
 const pageTitle = computed(() => {
   if (route.path === '/account') return t('shell.account')
   const matchedItem = allNavigationItems.value.find((item) => item.path === route.path)
-  return matchedItem?.label ?? localizeNavigationLabel('教务管理')
+  return matchedItem?.label ?? t('navigation.academicAdministration')
 })
 
 function signOut() {

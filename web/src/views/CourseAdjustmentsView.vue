@@ -452,7 +452,7 @@ function showSub(type: string) {
   <div class="page-stack adj-page">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">COURSE ADJUSTMENT</span>
+        <span class="section-kicker">{{ t('displayLabels.courseAdjustment') }}</span>
         <h2>{{ t("adjustmentBatch.classAdjustments") }}</h2>
         <p>
           {{

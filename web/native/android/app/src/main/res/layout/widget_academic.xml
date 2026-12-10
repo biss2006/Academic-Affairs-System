@@ -22,7 +22,7 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="今日课表"
+            android:text="@string/widget_title_schedule"
             android:textColor="#152848"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -31,7 +31,7 @@
             android:id="@+id/widget_updated"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="等待同步"
+            android:text="@string/widget_pending"
             android:textColor="#74839E"
             android:textSize="10sp" />
     </LinearLayout>
@@ -42,7 +42,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="20dp"
         android:gravity="center"
-        android:text="登录 App 后同步教务数据"
+        android:text="@string/widget_sign_in"
         android:textColor="#61718D"
         android:textSize="13sp" />
 

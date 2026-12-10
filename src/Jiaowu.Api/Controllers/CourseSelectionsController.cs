@@ -281,7 +281,7 @@ public sealed class CourseSelectionsController(
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (round is null) return NotFound();
         if (round.Status != CourseSelectionRoundStatus.Draft)
-            return ConflictProblem("只有草稿选课批次可以修改。");
+            return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.OnlyDraftEnrollmentRoundsCanBeEdited"));
         var validation = await ValidateRoundAsync(request, cancellationToken);
         if (validation is not null) return validation;
         round.AcademicTermId = request.AcademicTermId;
@@ -316,7 +316,7 @@ public sealed class CourseSelectionsController(
         var round = await db.CourseSelectionRounds.FindAsync([id], cancellationToken);
         if (round is null) return NotFound();
         if (round.Status != CourseSelectionRoundStatus.Draft)
-            return ConflictProblem("只有草稿选课批次可以删除。");
+            return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.OnlyDraftEnrollmentRoundsCanBeDeleted"));
         db.CourseSelectionRounds.Remove(round);
         return await SaveAsync(id, false, cancellationToken);
     }
@@ -330,9 +330,9 @@ public sealed class CourseSelectionsController(
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (round is null) return NotFound();
         if (round.Status != CourseSelectionRoundStatus.Draft)
-            return ConflictProblem("只有草稿选课批次可以开放。");
+            return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.OnlyDraftEnrollmentRoundsCanBeOpened"));
         if (round.Offerings.Count == 0)
-            return ConflictProblem("至少配置一个可选教学班后才能开放。");
+            return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.AddAtLeastOneTeachingClassBeforeOpeningEnrollment"));
         round.Status = CourseSelectionRoundStatus.Open;
         return await SaveAsync(id, false, cancellationToken);
     }
@@ -349,7 +349,7 @@ public sealed class CourseSelectionsController(
                     .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
                 if (round is null) return NotFound();
                 if (round.Status != CourseSelectionRoundStatus.Open)
-                    return ConflictProblem("只有开放中的选课批次可以关闭。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.OnlyOpenEnrollmentRoundsCanBeClosed"));
 
                 var enrollments = await db.CourseEnrollments
                     .Include(x => x.Student)
@@ -471,7 +471,7 @@ public sealed class CourseSelectionsController(
         var round = await db.CourseSelectionRounds.FindAsync([roundId], cancellationToken);
         if (round is null) return NotFound();
         if (round.Status != CourseSelectionRoundStatus.Draft)
-            return ConflictProblem("选课批次开放后不能调整教学班。");
+            return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TeachingClassesCannotBeChangedAfterTheEnrollmentRoundOpens"));
         var task = await FindAccessibleTaskAsync(request.TeachingTaskId, cancellationToken);
         var validation = ValidateOffering(round, task, request);
         if (validation is not null) return validation;
@@ -502,7 +502,7 @@ public sealed class CourseSelectionsController(
                 cancellationToken);
         if (offering is null) return NotFound();
         if (offering.CourseSelectionRound!.Status != CourseSelectionRoundStatus.Draft)
-            return ConflictProblem("选课批次开放后不能调整教学班。");
+            return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TeachingClassesCannotBeChangedAfterTheEnrollmentRoundOpens"));
         var task = await FindAccessibleTaskAsync(request.TeachingTaskId, cancellationToken);
         var validation = ValidateOffering(offering.CourseSelectionRound, task, request);
         if (validation is not null) return validation;
@@ -527,7 +527,7 @@ public sealed class CourseSelectionsController(
                 cancellationToken);
         if (offering is null) return NotFound();
         if (offering.CourseSelectionRound!.Status != CourseSelectionRoundStatus.Draft)
-            return ConflictProblem("选课批次开放后不能调整教学班。");
+            return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TeachingClassesCannotBeChangedAfterTheEnrollmentRoundOpens"));
         db.CourseSelectionOfferings.Remove(offering);
         return await SaveAsync(id, false, cancellationToken);
     }
@@ -750,9 +750,9 @@ public sealed class CourseSelectionsController(
         if (!currentUserDataScope.Current.CanAccessCollege(offering.CollegeId))
             return Forbid();
         if (!forceMode && !CourseSelectionRules.SupportsProxyEnrollment(offering.CourseNature))
-            return ConflictProblem("管理员代选仅适用于公共必修课。");
+            return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.AdministrativeEnrollmentIsOnlyAvailableForRequiredGeneralCourses"));
         if (offering.RoundStatus == CourseSelectionRoundStatus.Draft)
-            return ConflictProblem("选课批次开放后才能办理。");
+            return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.ThisActionIsOnlyAvailableAfterEnrollmentOpens"));
 
         var source = db.Students.AsNoTracking()
             .Where(x =>
@@ -806,9 +806,9 @@ public sealed class CourseSelectionsController(
     {
         var studentIds = request.StudentIds.Distinct().ToArray();
         if (studentIds.Length == 0)
-            return ValidationProblem("请至少选择一名学生。");
+            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.SelectAtLeastOneStudent"));
         if (studentIds.Length > 100)
-            return ValidationProblem("单次最多可为 100 名学生代选。");
+            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.AtMost100StudentsCanBeEnrolledAtOnce"));
 
         return await db.ExecuteInRetriableTransactionAsync<ActionResult>(
             async transaction =>
@@ -826,11 +826,11 @@ public sealed class CourseSelectionsController(
                 var round = offering.CourseSelectionRound!;
                 var task = offering.TeachingTask!;
                 if (!CourseSelectionRules.SupportsProxyEnrollment(task.Course!.Nature))
-                    return ConflictProblem("管理员代选仅适用于公共必修课。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.AdministrativeEnrollmentIsOnlyAvailableForRequiredGeneralCourses"));
                 if (round.Status == CourseSelectionRoundStatus.Draft)
-                    return ConflictProblem("选课批次开放后才能办理管理员代选。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.AdministrativeEnrollmentIsOnlyAvailableAfterTheRoundOpens"));
                 if (task.Status != TeachingTaskStatus.Published)
-                    return ConflictProblem("该教学班当前不可办理代选。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.AdministrativeEnrollmentIsUnavailableForThisClass"));
 
                 var students = await db.Students
                     .Include(x => x.AdministrativeClass)
@@ -838,13 +838,13 @@ public sealed class CourseSelectionsController(
                     .OrderBy(x => x.StudentNumber)
                     .ToListAsync(cancellationToken);
                 if (students.Count != studentIds.Length)
-                    return ValidationProblem("存在无效的学生档案。");
+                    return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.TheSelectionContainsInvalidStudentRecords"));
                 if (await TeachingTaskRosterQuery.BlockedStudentIdsForTask(db, task.Id)
                         .AnyAsync(studentId => studentIds.Contains(studentId), cancellationToken))
-                    return ConflictProblem("部分学生已因学籍异动退出该教学班，不能重新选入。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelections.Messages.StatusChangedStudentsCannotReenroll"));
                 var inactive = students.FirstOrDefault(x => x.Status != StudentStatus.Active);
                 if (inactive is not null)
-                    return ConflictProblem(SelectionMessage($"学生 {inactive.StudentNumber} {inactive.Name} 当前不是在籍状态。", $"Student {inactive.StudentNumber} {inactive.Name} is not currently active."));
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Messages.InactiveStudent", inactive.StudentNumber, inactive.Name));
                 var eligibleGrades = round.EligibleGrades
                     .Select(x => x.Grade)
                     .ToArray();
@@ -855,7 +855,7 @@ public sealed class CourseSelectionsController(
                 if (wrongGrade is not null)
                 {
                     return ConflictProblem(
-                        SelectionMessage($"学生 {wrongGrade.StudentNumber} {wrongGrade.Name} 所在年级不属于本轮选课对象。", $"Student {wrongGrade.StudentNumber} {wrongGrade.Name} is not in an eligible year for this round."));
+                        SharedResourceText.Get("CourseSelection.Messages.IneligibleStudentYear", wrongGrade.StudentNumber, wrongGrade.Name));
                 }
                 var outOfScope = students.FirstOrDefault(student =>
                     !offering.IsOpenToAll &&
@@ -864,7 +864,7 @@ public sealed class CourseSelectionsController(
                 if (outOfScope is not null)
                 {
                     return ConflictProblem(
-                        SelectionMessage($"学生 {outOfScope.StudentNumber} {outOfScope.Name} 不属于该教学班的选课对象。", $"Student {outOfScope.StudentNumber} {outOfScope.Name} is not eligible for this class."));
+                        SharedResourceText.Get("CourseSelection.Messages.IneligibleStudentScope", outOfScope.StudentNumber, outOfScope.Name));
                 }
 
                 var existingEnrollments = await db.CourseEnrollments
@@ -877,7 +877,7 @@ public sealed class CourseSelectionsController(
                 {
                     var student = students.First(x => x.Id == alreadyEnrolled.StudentId);
                     return ConflictProblem(
-                        SelectionMessage($"学生 {student.StudentNumber} {student.Name} 已在该教学班名单中。", $"Student {student.StudentNumber} {student.Name} is already on this class roster."));
+                        SharedResourceText.Get("CourseSelection.Messages.StudentAlreadyOnRoster", student.StudentNumber, student.Name));
                 }
 
                 var enrolledCount = await db.CourseEnrollments.CountAsync(
@@ -888,7 +888,7 @@ public sealed class CourseSelectionsController(
                 if (enrolledCount + students.Count > offering.Capacity)
                 {
                     return ConflictProblem(
-                        SelectionMessage($"教学班仅剩 {Math.Max(0, offering.Capacity - enrolledCount)} 个名额，无法完成本次代选。", $"Only {Math.Max(0, offering.Capacity - enrolledCount)} places remain; this enrollment cannot be completed."));
+                        SharedResourceText.Get("CourseSelection.Messages.InsufficientPlaces", Math.Max(0, offering.Capacity - enrolledCount)));
                 }
 
                 var duplicateStudentIds = await db.CourseEnrollments.AsNoTracking()
@@ -905,7 +905,7 @@ public sealed class CourseSelectionsController(
                 {
                     var student = students.First(x => duplicateStudentIds.Contains(x.Id));
                     return ConflictProblem(
-                        SelectionMessage($"学生 {student.StudentNumber} {student.Name} 本学期已选择相同课程。", $"Student {student.StudentNumber} {student.Name} has already selected this course in this term."));
+                        SharedResourceText.Get("CourseSelection.Messages.StudentAlreadySelectedCourse", student.StudentNumber, student.Name));
                 }
 
                 var candidateEntries = await PublishedScheduleEntries(
@@ -914,7 +914,7 @@ public sealed class CourseSelectionsController(
                     cancellationToken);
                 if (CourseSelectionRules.RequiresPublishedSchedule(task.SchedulingMode) &&
                     candidateEntries.Count == 0)
-                    return ConflictProblem("该教学班尚未发布课表，暂时不能办理代选。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TheClassTimetableIsNotPublishedAdministrativeEnrollmentIsUnavailable"));
 
                 foreach (var student in students)
                 {
@@ -929,7 +929,7 @@ public sealed class CourseSelectionsController(
                     if (selectedCredits + task.Course.Credits > round.MaxCredits)
                     {
                         return ConflictProblem(
-                            SelectionMessage($"学生 {student.StudentNumber} {student.Name} 代选后将超过本轮 {round.MaxCredits:0.#} 学分上限。", $"Enrolling student {student.StudentNumber} {student.Name} would exceed the round limit of {round.MaxCredits:0.#} credits."));
+                            SharedResourceText.Get("CourseSelection.Messages.StudentCreditLimit", student.StudentNumber, student.Name, round.MaxCredits));
                     }
                     var selectedCourseCount = await db.CourseEnrollments.CountAsync(
                         x =>
@@ -942,7 +942,7 @@ public sealed class CourseSelectionsController(
                             selectedCourseCount))
                     {
                         return ConflictProblem(
-                            SelectionMessage($"学生 {student.StudentNumber} {student.Name} 已达到本轮最多 {round.MaxCourseCount} 门课程限制。", $"Student {student.StudentNumber} {student.Name} has reached the round limit of {round.MaxCourseCount} courses."));
+                            SharedResourceText.Get("CourseSelection.Messages.StudentCourseLimit", student.StudentNumber, student.Name, round.MaxCourseCount));
                     }
 
                     var selectedTaskIds = await db.CourseEnrollments.AsNoTracking()
@@ -961,7 +961,7 @@ public sealed class CourseSelectionsController(
                     if (CourseSelectionRules.HasScheduleConflict(candidateEntries, selectedEntries))
                     {
                         return ConflictProblem(
-                            SelectionMessage($"学生 {student.StudentNumber} {student.Name} 的已选课程与该教学班时间冲突。", $"Student {student.StudentNumber} {student.Name} has a scheduling conflict with this class."));
+                            SharedResourceText.Get("CourseSelection.Messages.StudentScheduleConflict", student.StudentNumber, student.Name));
                     }
                 }
 
@@ -1013,9 +1013,9 @@ public sealed class CourseSelectionsController(
     {
         var studentIds = request.StudentIds.Distinct().ToArray();
         if (studentIds.Length == 0)
-            return ValidationProblem("请至少选择一名学生。");
+            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.SelectAtLeastOneStudent"));
         if (studentIds.Length > 100)
-            return ValidationProblem("单次最多可为 100 名学生强制选课。");
+            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.AtMost100StudentsCanBeForceEnrolledAtOnce"));
 
         return await db.ExecuteInRetriableTransactionAsync<ActionResult>(
             async transaction =>
@@ -1033,9 +1033,9 @@ public sealed class CourseSelectionsController(
                     return Forbid();
 
                 if (round.Status == CourseSelectionRoundStatus.Draft)
-                    return ConflictProblem("选课批次开放后才能办理强制选课。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.ForceEnrollmentIsOnlyAvailableAfterTheRoundOpens"));
                 if (task.Status != TeachingTaskStatus.Published)
-                    return ConflictProblem("该教学班当前不可选。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.ThisTeachingClassIsCurrentlyUnavailableForEnrollment"));
 
                 var students = await db.Students
                     .Include(x => x.AdministrativeClass)
@@ -1043,12 +1043,12 @@ public sealed class CourseSelectionsController(
                     .OrderBy(x => x.StudentNumber)
                     .ToListAsync(cancellationToken);
                 if (students.Count != studentIds.Length)
-                    return ValidationProblem("存在无效的学生档案。");
+                    return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.TheSelectionContainsInvalidStudentRecords"));
                 if (students.Any(x => x.Status != StudentStatus.Active))
-                    return ConflictProblem("只有在籍学生可以办理强制选课。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelections.Messages.OnlyActiveStudentsCanBeEnrolled"));
                 if (await TeachingTaskRosterQuery.BlockedStudentIdsForTask(db, task.Id)
                         .AnyAsync(studentId => studentIds.Contains(studentId), cancellationToken))
-                    return ConflictProblem("部分学生已因学籍异动退出该教学班，不能重新选入。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelections.Messages.StatusChangedStudentsCannotReenroll"));
 
                 var existingEnrollments = await db.CourseEnrollments
                     .Where(x => x.CourseSelectionOfferingId == offeringId)
@@ -1060,7 +1060,7 @@ public sealed class CourseSelectionsController(
                 {
                     var dup = students.First(x => x.Id == alreadyEnrolled.StudentId);
                     return ConflictProblem(
-                        SelectionMessage($"学生 {dup.StudentNumber} {dup.Name} 已在该教学班名单中。", $"Student {dup.StudentNumber} {dup.Name} is already on this class roster."));
+                        SharedResourceText.Get("CourseSelection.Messages.StudentAlreadyOnRoster", dup.StudentNumber, dup.Name));
                 }
 
                 var now = DateTime.UtcNow;
@@ -1135,11 +1135,11 @@ public sealed class CourseSelectionsController(
                 var offering = enrollment.CourseSelectionOffering!;
                 if (!CourseSelectionRules.SupportsProxyEnrollment(
                         offering.TeachingTask!.Course!.Nature))
-                    return ConflictProblem("管理员名单调整仅适用于公共必修课。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.AdministrativeRosterChangesAreOnlyAvailableForRequiredGeneralCourses"));
                 if (offering.TeachingTask.Status != TeachingTaskStatus.Published)
-                    return ConflictProblem("该教学班当前不可调整名单。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TheRosterForThisClassCannotCurrentlyBeChanged"));
                 if (enrollment.Status != CourseEnrollmentStatus.Enrolled)
-                    return ConflictProblem("该学生已不在教学班名单中。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TheStudentIsNoLongerOnThisClassRoster"));
 
                 enrollment.Status = CourseEnrollmentStatus.Withdrawn;
                 enrollment.WithdrawnAt = DateTime.UtcNow;
@@ -1190,7 +1190,7 @@ public sealed class CourseSelectionsController(
                     db.Notifications.Add(new Notification
                     {
                         UserId = userId,
-                        Title = "课程候补已取消",
+                        Title = SharedResourceText.GetDefault("CourseSelections.Messages.WaitlistCancelled"),
                         Content =
                             $"管理员已将你移出“{enrollment.CourseSelectionOffering!.TeachingTask!.Course!.Name}”" +
                             "候补队列。",
@@ -1427,7 +1427,7 @@ public sealed class CourseSelectionsController(
                 var student = await CurrentStudentAsync(cancellationToken);
                 if (student is null) return ProfileNotFound();
                 if (student.Status != StudentStatus.Active)
-                    return ConflictProblem("只有在籍学生可以选课。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.OnlyActiveStudentsCanEnrollInCourses"));
 
                 var offering = await db.CourseSelectionOfferings
                     .Include(x => x.CourseSelectionRound)
@@ -1442,17 +1442,17 @@ public sealed class CourseSelectionsController(
                 var task = offering.TeachingTask!;
                 if (await TeachingTaskRosterQuery.BlockedStudentIdsForTask(db, task.Id)
                         .ContainsAsync(student.Id, cancellationToken))
-                    return ConflictProblem("该教学班已因学籍异动退出，请选择其他教学班。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelections.Messages.ClassWithdrawnByStatusChange"));
                 var now = DateTime.UtcNow;
                 if (!CourseSelectionRules.IsSelectionOpen(round, now))
-                    return ConflictProblem("当前不在该选课批次的开放时间内。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TheEnrollmentRoundIsNotCurrentlyOpen"));
                 if (task.Status != TeachingTaskStatus.Published)
-                    return ConflictProblem("该教学班当前不可选。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.ThisTeachingClassIsCurrentlyUnavailableForEnrollment"));
                 if (!CourseSelectionRules.IsGradeEligible(
                         round.EligibleGrades.Select(x => x.Grade),
                         student.AdministrativeClass!.Grade))
                 {
-                    return ConflictProblem("你所在的年级不属于本轮选课对象。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.YourYearIsNotEligibleForThisEnrollmentRound"));
                 }
                 if (!offering.IsOpenToAll &&
                     !task.Classes.Any(x =>
@@ -1465,7 +1465,7 @@ public sealed class CourseSelectionsController(
                     round.AcademicTermId,
                     cancellationToken);
                 if (round.Scope == CourseSelectionScope.RetakeOnly && !isRetake)
-                    return ConflictProblem("该批次仅限有未通过历史成绩的学生办理重修选课。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.ThisRoundIsLimitedToStudentsRetakingAPreviouslyFailedCourse"));
 
                 var existing = await db.CourseEnrollments.FirstOrDefaultAsync(
                     x =>
@@ -1473,7 +1473,7 @@ public sealed class CourseSelectionsController(
                         x.StudentId == student.Id,
                     cancellationToken);
                 if (existing?.Status == CourseEnrollmentStatus.Enrolled)
-                    return ConflictProblem("你已经选择了该教学班。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.YouAreAlreadyEnrolledInThisClass"));
 
                 var enrolledCount = await db.CourseEnrollments.CountAsync(
                     x =>
@@ -1484,7 +1484,7 @@ public sealed class CourseSelectionsController(
                     offering.Capacity,
                     isRetake);
                 if (enrolledCount >= effectiveCapacity)
-                    return ConflictProblem("该教学班名额已满。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.ThisTeachingClassIsFull"));
 
                 // Normal enrollment: no duplicate course in same term
                 if (!isRetake)
@@ -1498,7 +1498,7 @@ public sealed class CourseSelectionsController(
                                 round.AcademicTermId,
                         cancellationToken);
                     if (duplicateCourse)
-                        return ConflictProblem("同一学期不能重复选择相同课程。");
+                        return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.YouCannotSelectTheSameCourseTwiceInOneTerm"));
                 }
 
                 // Credit limit check
@@ -1513,7 +1513,7 @@ public sealed class CourseSelectionsController(
                 if (selectedCredits + task.Course!.Credits > round.MaxCredits)
                 {
                     return ConflictProblem(
-                        SelectionMessage($"选课后将达到 {selectedCredits + task.Course.Credits:0.#} 学分，超过本轮 {round.MaxCredits:0.#} 学分上限。", $"Enrollment would total {selectedCredits + task.Course.Credits:0.#} credits, exceeding the round limit of {round.MaxCredits:0.#}."));
+                        SharedResourceText.Get("CourseSelection.Messages.CreditLimit", selectedCredits + task.Course.Credits, round.MaxCredits));
                 }
                 var selectedCourseCount = await db.CourseEnrollments.CountAsync(
                     x =>
@@ -1526,7 +1526,7 @@ public sealed class CourseSelectionsController(
                         selectedCourseCount))
                 {
                     return ConflictProblem(
-                        SelectionMessage($"你已达到本轮最多 {round.MaxCourseCount} 门课程限制。", $"You have reached the limit of {round.MaxCourseCount} courses for this round."));
+                        SharedResourceText.Get("CourseSelection.Messages.CourseLimit", round.MaxCourseCount));
                 }
 
                 // Schedule conflict check
@@ -1534,7 +1534,7 @@ public sealed class CourseSelectionsController(
                     round.AcademicTermId, [task.Id], cancellationToken);
                 if (CourseSelectionRules.RequiresPublishedSchedule(task.SchedulingMode) &&
                     candidateEntries.Count == 0)
-                    return ConflictProblem("该教学班尚未发布课表，暂时不能选课。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TheClassTimetableIsNotPublishedEnrollmentIsUnavailable"));
 
                 var selectedTaskIds = await db.CourseEnrollments
                     .Where(x =>
@@ -1551,14 +1551,14 @@ public sealed class CourseSelectionsController(
                 if (CourseSelectionRules.HasScheduleConflict(candidateEntries, selectedEntries))
                 {
                     if (!isRetake)
-                        return ConflictProblem("该教学班与已选课程的上课时间冲突。");
+                        return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.ThisClassConflictsWithACourseYouHaveAlreadySelected"));
 
                     // Retake: allow ≤50% overlap
                     var overlap = CourseSelectionRules.CalculateScheduleOverlap(
                         candidateEntries, selectedEntries);
                     if (overlap > 50)
                         return ConflictProblem(
-                            SelectionMessage($"重修课程时间冲突 {overlap:F0}%，超过 50% 上限，无法选课。", $"The retake overlaps by {overlap:F0}%, exceeding the 50% limit."));
+                            SharedResourceText.Get("CourseSelection.Messages.RetakeOverlap", overlap));
                 }
 
                 if (existing is null)
@@ -1619,7 +1619,7 @@ public sealed class CourseSelectionsController(
                 var round = offering.CourseSelectionRound!;
                 var now = DateTime.UtcNow;
                 if (!CourseSelectionRules.IsSelectionOpen(round, now))
-                    return ConflictProblem("当前不在该选课批次的开放时间内。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TheEnrollmentRoundIsNotCurrentlyOpen"));
 
                 var existing = await db.CourseEnrollments.FirstOrDefaultAsync(
                     x =>
@@ -1627,16 +1627,16 @@ public sealed class CourseSelectionsController(
                         x.StudentId == student.Id,
                     cancellationToken);
                 if (existing?.Status == CourseEnrollmentStatus.Enrolled)
-                    return ConflictProblem("你已经选择了该教学班。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.YouAreAlreadyEnrolledInThisClass"));
                 if (existing?.Status == CourseEnrollmentStatus.Waitlisted)
-                    return ConflictProblem("你已经在该教学班的候补队列中。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.YouAreAlreadyOnThisClassWaitlist"));
 
                 var eligibility = await EvaluateEnrollmentEligibilityAsync(
                     student,
                     offering,
                     cancellationToken);
-                if (eligibility.Error is not null)
-                    return ConflictProblem(SelectionMessage(eligibility.Error, eligibility.EnglishError ?? LocalizeSelectionError(eligibility.Error)));
+                if (eligibility.ErrorKey is not null)
+                    return ConflictProblem(SharedResourceText.Get(localizer, eligibility.ErrorKey, eligibility.ErrorArguments));
 
                 var sameCourseWaitlistExists = await db.CourseEnrollments.AnyAsync(
                     x =>
@@ -1648,7 +1648,7 @@ public sealed class CourseSelectionsController(
                             round.AcademicTermId,
                     cancellationToken);
                 if (sameCourseWaitlistExists)
-                    return ConflictProblem("你已在本学期同一课程的其他教学班候补。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.YouAreAlreadyWaitlistedForAnotherClassOfThisCourseInThisTerm"));
 
                 var enrolledCount = await db.CourseEnrollments.CountAsync(
                     x =>
@@ -1659,7 +1659,7 @@ public sealed class CourseSelectionsController(
                     offering.Capacity,
                     eligibility.IsRetake);
                 if (enrolledCount < effectiveCapacity)
-                    return ConflictProblem("该教学班当前仍有名额，请直接选择课程。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.ThisClassStillHasPlacesEnrollDirectly"));
 
                 if (existing is null)
                 {
@@ -1732,11 +1732,11 @@ public sealed class CourseSelectionsController(
                 var wasWaitlisted =
                     enrollment.Status == CourseEnrollmentStatus.Waitlisted;
                 if (!wasEnrolled && !wasWaitlisted)
-                    return ConflictProblem("该课程已经退选或候补已经结束。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TheCourseHasAlreadyBeenDroppedOrTheWaitlistHasEnded"));
                 if (!CourseSelectionRules.CanWithdraw(
                         enrollment.CourseSelectionOffering!.CourseSelectionRound!,
                         DateTime.UtcNow))
-                    return ConflictProblem("当前批次已停止退课和候补调整。");
+                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.ThisRoundNoLongerPermitsWithdrawalsOrWaitlistChanges"));
 
                 enrollment.Status = wasWaitlisted
                     ? CourseEnrollmentStatus.Cancelled
@@ -1931,7 +1931,7 @@ public sealed class CourseSelectionsController(
         return File(
             bytes,
             ExcelWorkbookHelper.ContentType,
-            DownloadFileName.Export("教学班名单", ".xlsx", task.TaskNumber));
+            DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.ClassRoster"), ".xlsx", task.TaskNumber));
     }
 
     [HttpGet("teaching-tasks/{id:guid}/roster/moodle.csv")]
@@ -1947,7 +1947,7 @@ public sealed class CourseSelectionsController(
         if (courseShortName.Length == 0 || courseShortName.Length > 255 || groupName?.Length > 255 ||
             (!string.IsNullOrEmpty(groupName) && long.TryParse(groupName, out _)) ||
             (includeTeachers && (string.IsNullOrEmpty(teacherRole) || teacherRole.Length > 100 || long.TryParse(teacherRole, out _))))
-            return BadRequest(new ProblemDetails { Detail = "请填写有效的 Moodle 课程简称；分组名称和教师角色短名称不能为纯数字，导出教师时须填写角色短名称。", Status = 400 });
+            return BadRequest(new ProblemDetails { Detail = SharedResourceText.Get("CourseSelections.Messages.InvalidMoodleExportOptions"), Status = 400 });
 
         var students = await LoadTeachingTaskRosterAsync(id, cancellationToken);
         var entries = students.Select(x => (Username: x.StudentNumber.Trim().ToLowerInvariant(), Role: "student")).ToList();
@@ -1958,14 +1958,14 @@ public sealed class CourseSelectionsController(
             entries.AddRange(teachers.Select(x => (x.Trim().ToLowerInvariant(), teacherRole!)));
         }
         if (entries.Any(x => string.IsNullOrWhiteSpace(x.Username)) || entries.Select(x => x.Username).Distinct(StringComparer.Ordinal).Count() != entries.Count)
-            return BadRequest(new ProblemDetails { Detail = "人员编号为空或转为小写后重复，无法安全导出 Moodle 名单。", Status = 400 });
+            return BadRequest(new ProblemDetails { Detail = SharedResourceText.Get("CourseSelections.Messages.InvalidMoodleUserCodes"), Status = 400 });
 
         static string Csv(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
         var csv = new StringBuilder("username,course1,role1,group1\r\n");
         foreach (var entry in entries)
             csv.AppendJoin(',', Csv(entry.Username), Csv(courseShortName), Csv(entry.Role), Csv(groupName ?? "")).Append("\r\n");
         var content = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray();
-        return File(content, "text/csv; charset=utf-8", DownloadFileName.Export("Moodle名单", ".csv", task.TaskNumber));
+        return File(content, "text/csv; charset=utf-8", DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.MoodleRoster"), ".csv", task.TaskNumber));
     }
 
     [HttpGet("courses/{courseId:guid}/roster/moodle.csv")]
@@ -1980,11 +1980,11 @@ public sealed class CourseSelectionsController(
         teacherRole = teacherRole?.Trim();
         if (academicTermId == Guid.Empty || courseShortName.Length == 0 || courseShortName.Length > 255 ||
             (includeTeachers && (string.IsNullOrEmpty(teacherRole) || teacherRole.Length > 100 || long.TryParse(teacherRole, out _))))
-            return BadRequest(new ProblemDetails { Detail = "请选择学期，填写有效的 Moodle 课程简称和教师角色短名称。", Status = 400 });
+            return BadRequest(new ProblemDetails { Detail = SharedResourceText.Get("CourseSelections.Messages.MoodleCourseAndRoleRequired"), Status = 400 });
         var tasks = await db.TeachingTasks.AsNoTracking()
             .Where(x => x.CourseId == courseId && x.AcademicTermId == academicTermId && x.Status == TeachingTaskStatus.Published)
             .OrderBy(x => x.TaskNumber).Select(x => new { x.Id, x.TaskNumber }).ToListAsync(cancellationToken);
-        if (tasks.Count == 0) return BadRequest(new ProblemDetails { Detail = "该学期和课程没有已发布的教学班。", Status = 400 });
+        if (tasks.Count == 0) return BadRequest(new ProblemDetails { Detail = SharedResourceText.Get("CourseSelections.Messages.NoPublishedClasses"), Status = 400 });
 
         var entries = new Dictionary<string, (Guid PersonId, string Role, HashSet<string> Groups)>(StringComparer.Ordinal);
         bool AddPerson(string number, Guid personId, string role, string group)
@@ -2013,15 +2013,15 @@ public sealed class CourseSelectionsController(
             var group = "教学班 " + task.TaskNumber;
             foreach (var student in rosterByTask[task.Id])
                 if (!AddPerson(student.StudentNumber, student.StudentId, "student", group))
-                    return BadRequest(new ProblemDetails { Detail = "人员编号为空或不同人员的小写账号重复，无法安全导出。", Status = 400 });
+                    return BadRequest(new ProblemDetails { Detail = SharedResourceText.Get("CourseSelections.Messages.MoodleUsernameConflict"), Status = 400 });
             if (includeTeachers)
             {
                 foreach (var teacher in teachersByTask![task.Id])
                     if (!AddPerson(teacher.TeacherNumber, teacher.Id, teacherRole!, group))
-                        return BadRequest(new ProblemDetails { Detail = "人员编号为空或不同人员的小写账号重复，无法安全导出。", Status = 400 });
+                        return BadRequest(new ProblemDetails { Detail = SharedResourceText.Get("CourseSelections.Messages.MoodleUsernameConflict"), Status = 400 });
             }
         }
-        if (entries.Count == 0) return BadRequest(new ProblemDetails { Detail = "教学班名单为空，无法导出。", Status = 400 });
+        if (entries.Count == 0) return BadRequest(new ProblemDetails { Detail = SharedResourceText.Get("CourseSelections.Messages.EmptyRoster"), Status = 400 });
         static string Csv(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
         var count = entries.Values.Max(x => x.Groups.Count);
         var csv = new StringBuilder("username");
@@ -2037,7 +2037,7 @@ public sealed class CourseSelectionsController(
             csv.Append("\r\n");
         }
         var content = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray();
-        return File(content, "text/csv; charset=utf-8", DownloadFileName.Export("Moodle课程教学班名单", ".csv", course.Code));
+        return File(content, "text/csv; charset=utf-8", DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.MoodleCourseRoster"), ".csv", course.Code));
     }
 
     [HttpGet("offerings/{id:guid}/roster/export.xlsx")]
@@ -2094,7 +2094,7 @@ public sealed class CourseSelectionsController(
                 s.EnrolledAt.ToString("yyyy-MM-dd HH:mm")
             }).ToList<IReadOnlyList<object?>>());
         return File(bytes, ExcelWorkbookHelper.ContentType,
-            DownloadFileName.Export("选课名单", ".xlsx", offering.TaskNumber));
+            DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.EnrollmentRoster"), ".xlsx", offering.TaskNumber));
     }
 
     private IQueryable<CourseSelectionOffering> ScopedOfferings()
@@ -2185,13 +2185,13 @@ public sealed class CourseSelectionsController(
         TeachingTask? task,
         CourseSelectionOfferingRequest request)
     {
-        if (task is null) return ValidationProblem("所选教学班不存在或超出数据范围。");
+        if (task is null) return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.TheSelectedTeachingClassDoesNotExistOrIsOutsideYourDataScope"));
         if (task.AcademicTermId != round.AcademicTermId)
-            return ValidationProblem("教学班与选课批次必须属于同一学期。");
+            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.TheTeachingClassAndEnrollmentRoundMustBelongToTheSameTerm"));
         if (task.Status != TeachingTaskStatus.Published)
-            return ValidationProblem("只有已发布的教学班可以进入选课。");
+            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.OnlyPublishedTeachingClassesCanBeOfferedForEnrollment"));
         if (request.Capacity > task.Capacity)
-            return ValidationProblem(SelectionMessage($"选课容量不能超过教学班容量 {task.Capacity}。", $"Enrollment capacity cannot exceed the class capacity of {task.Capacity}."));
+            return ValidationProblem(SharedResourceText.Get("CourseSelection.Messages.CapacityAboveClassLimit", task.Capacity));
         return null;
     }
 
@@ -2203,20 +2203,20 @@ public sealed class CourseSelectionsController(
         var endsAt = request.EndsAt.ToUniversalTime();
         var withdrawalEndsAt = request.WithdrawalEndsAt.ToUniversalTime();
         if (startsAt >= endsAt)
-            return ValidationProblem("选课开始时间必须早于结束时间。");
+            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.EnrollmentMustStartBeforeItEnds"));
         if (withdrawalEndsAt < endsAt)
-            return ValidationProblem("退课截止时间不能早于选课结束时间。");
+            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.TheWithdrawalDeadlineCannotBeEarlierThanTheEnrollmentEndTime"));
         if (!Enum.IsDefined(request.Scope))
-            return ValidationProblem("选课批次类型无效。");
+            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.TheEnrollmentRoundTypeIsInvalid"));
         var eligibleGrades = NormalizeGrades(request.EligibleGrades);
         if (eligibleGrades.Length > 20)
-            return ValidationProblem("单个选课批次最多配置 20 个适用年级。");
+            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.AnEnrollmentRoundCanSpecifyAtMost20EligibleYears"));
         if (eligibleGrades.Any(grade => grade is < 2000 or > 2200))
-            return ValidationProblem("适用年级必须在 2000—2200 之间。");
+            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.EligibleYearsMustBeBetween2000And2200"));
         if (!await db.AcademicTerms.AnyAsync(
                 x => x.Id == request.AcademicTermId && x.IsEnabled,
                 cancellationToken))
-            return ValidationProblem("所选学期不存在或已停用。");
+            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.TheSelectedTermDoesNotExistOrIsDisabled"));
         return null;
     }
 
@@ -2314,17 +2314,17 @@ public sealed class CourseSelectionsController(
         var round = offering.CourseSelectionRound!;
         var task = offering.TeachingTask!;
         if (student.Status != StudentStatus.Active)
-            return new(false, "只有在籍学生可以选课或候补。");
+            return new(false, "CourseSelection.Errors.OnlyActiveStudentsCanEnrollOrJoinAWaitlist");
         if (await TeachingTaskRosterQuery.BlockedStudentIdsForTask(db, task.Id)
                 .ContainsAsync(student.Id, cancellationToken))
-            return new(false, "该教学班已因学籍异动退出，请选择其他教学班。");
+            return new(false, "CourseSelections.Messages.ClassWithdrawnByStatusChange");
         if (task.Status != TeachingTaskStatus.Published)
-            return new(false, "该教学班当前不可选。");
+            return new(false, "CourseSelection.Errors.ThisTeachingClassIsCurrentlyUnavailableForEnrollment");
         if (!CourseSelectionRules.IsGradeEligible(
                 round.EligibleGrades.Select(x => x.Grade),
                 student.AdministrativeClass!.Grade))
         {
-            return new(false, "你所在的年级不属于本轮选课对象。");
+            return new(false, "CourseSelection.Errors.YourYearIsNotEligibleForThisEnrollmentRound");
         }
         if (!offering.IsOpenToAll &&
             !await db.TeachingTaskClasses.AnyAsync(
@@ -2332,7 +2332,7 @@ public sealed class CourseSelectionsController(
                     x.TeachingTaskId == task.Id &&
                     x.AdministrativeClassId == student.AdministrativeClassId,
                 cancellationToken))
-            return new(false, "你不属于该教学班的选课对象。");
+            return new(false, "CourseSelection.Errors.YouAreNotEligibleToEnrollInThisClass");
 
         var isRetake = await IsEligibleForRetakeAsync(
             student.Id,
@@ -2340,7 +2340,7 @@ public sealed class CourseSelectionsController(
             round.AcademicTermId,
             cancellationToken);
         if (round.Scope == CourseSelectionScope.RetakeOnly && !isRetake)
-            return new(false, "该批次仅限有未通过历史成绩的学生办理重修选课或候补。");
+            return new(false, "CourseSelection.Errors.OnlyStudentsRetakingAPreviouslyFailedCourseCanEnrollOrJoinAWaitlistInThisRound");
         if (!isRetake)
         {
             var duplicateCourse = await db.CourseEnrollments.AnyAsync(
@@ -2352,7 +2352,7 @@ public sealed class CourseSelectionsController(
                         round.AcademicTermId,
                 cancellationToken);
             if (duplicateCourse)
-                return new(false, "同一学期不能重复选择相同课程。");
+                return new(false, "CourseSelection.Errors.YouCannotSelectTheSameCourseTwiceInOneTerm");
         }
 
         var selectedCredits = await db.CourseEnrollments
@@ -2365,11 +2365,7 @@ public sealed class CourseSelectionsController(
                 cancellationToken) ?? 0;
         if (selectedCredits + task.Course!.Credits > round.MaxCredits)
         {
-            return new(
-                isRetake,
-                $"获得名额后将达到 {selectedCredits + task.Course.Credits:0.#} 学分，" +
-                $"超过本轮 {round.MaxCredits:0.#} 学分上限。",
-                $"Receiving a place would total {selectedCredits + task.Course.Credits:0.#} credits, exceeding the round limit of {round.MaxCredits:0.#}.");
+            return new(isRetake, "CourseSelection.Messages.WaitlistCreditLimit", selectedCredits + task.Course.Credits, round.MaxCredits);
         }
         var selectedCourseCount = await db.CourseEnrollments.CountAsync(
             x =>
@@ -2381,10 +2377,7 @@ public sealed class CourseSelectionsController(
                 round.MaxCourseCount,
                 selectedCourseCount))
         {
-            return new(
-                isRetake,
-                $"你已达到本轮最多 {round.MaxCourseCount} 门课程限制。",
-                $"You have reached the limit of {round.MaxCourseCount} courses for this round.");
+            return new(isRetake, "CourseSelection.Messages.CourseLimit", round.MaxCourseCount);
         }
 
         var candidateEntries = await PublishedScheduleEntries(
@@ -2393,7 +2386,7 @@ public sealed class CourseSelectionsController(
             cancellationToken);
         if (CourseSelectionRules.RequiresPublishedSchedule(task.SchedulingMode) &&
             candidateEntries.Count == 0)
-            return new(isRetake, "该教学班尚未发布课表，暂时不能选课或候补。");
+            return new(isRetake, "CourseSelection.Errors.TheClassTimetableIsNotPublishedEnrollmentAndWaitlistingAreUnavailable");
 
         var selectedTaskIds = await db.CourseEnrollments.AsNoTracking()
             .Where(x =>
@@ -2411,16 +2404,13 @@ public sealed class CourseSelectionsController(
         if (CourseSelectionRules.HasScheduleConflict(candidateEntries, selectedEntries))
         {
             if (!isRetake)
-                return new(false, "该教学班与已选课程的上课时间冲突。");
+                return new(false, "CourseSelection.Errors.ThisClassConflictsWithACourseYouHaveAlreadySelected");
             var overlap = CourseSelectionRules.CalculateScheduleOverlap(
                 candidateEntries,
                 selectedEntries);
             if (overlap > 50)
             {
-                return new(
-                    true,
-                    $"重修课程时间冲突 {overlap:F0}%，超过 50% 上限。",
-                    $"The retake overlaps by {overlap:F0}%, exceeding the 50% limit.");
+                return new(true, "CourseSelection.Messages.WaitlistRetakeOverlap", overlap);
             }
         }
 
@@ -2458,21 +2448,22 @@ public sealed class CourseSelectionsController(
                 candidate.Student!,
                 offering,
                 cancellationToken);
-            if (eligibility.Error is not null)
+            if (eligibility.ErrorKey is not null)
             {
                 candidate.Status = CourseEnrollmentStatus.Expired;
                 candidate.WithdrawnAt = now;
                 candidate.WaitlistResolvedAt = now;
-                candidate.WaitlistResolutionReason = eligibility.Error;
+                var reason = SharedResourceText.GetDefault(eligibility.ErrorKey, eligibility.ErrorArguments);
+                candidate.WaitlistResolutionReason = reason;
                 if (candidate.Student!.UserId is Guid invalidUserId)
                 {
                     db.Notifications.Add(new Notification
                     {
                         UserId = invalidUserId,
-                        Title = "课程候补已失效",
+                        Title = SharedResourceText.GetDefault("CourseSelections.Messages.WaitlistExpired"),
                         Content =
                             $"“{offering.TeachingTask!.Course!.Name}”候补未能递补：" +
-                            eligibility.Error,
+                            reason,
                         Category = NotificationCategory.CourseSelection,
                         LinkUrl = "/course-selections"
                     });
@@ -2506,7 +2497,7 @@ public sealed class CourseSelectionsController(
                 db.Notifications.Add(new Notification
                 {
                     UserId = userId,
-                    Title = "课程候补递补成功",
+                    Title = SharedResourceText.GetDefault("CourseSelections.Messages.WaitlistPromoted"),
                     Content =
                         $"“{offering.TeachingTask.Course!.Name}”已释放名额，" +
                         "你已自动进入正式选课名单。",
@@ -2558,7 +2549,7 @@ public sealed class CourseSelectionsController(
         }
         catch (DbUpdateException)
         {
-            return ConflictProblem("记录重复、容量已变化，或关联数据已失效。");
+            return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TheRecordIsDuplicatedCapacityHasChangedOrRelatedDataIsNoLongerValid"));
         }
     }
 
@@ -2689,7 +2680,7 @@ public sealed class CourseSelectionsController(
                 .FirstOrDefault()));
 
     private ActionResult ProfileNotFound() =>
-        ConflictProblem("当前账号未关联有效学生档案，请联系教务管理员。");
+        ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TheCurrentAccountIsNotLinkedToAnActiveStudentRecordContactAcademicAdministration"));
 
     private static readonly IReadOnlyDictionary<string, string> ErrorResourceKeys = new Dictionary<string, string>
     {
@@ -2744,16 +2735,8 @@ public sealed class CourseSelectionsController(
         ["当前账号未关联有效学生档案，请联系教务管理员。"] = "CourseSelection.Errors.TheCurrentAccountIsNotLinkedToAnActiveStudentRecordContactAcademicAdministration",
     };
 
-    private static string SelectionMessage(string chinese, string english) =>
-        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en" ? english : chinese;
-
-    private static string LocalizeSelectionError(string detail) =>
-        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en" && ErrorResourceKeys.TryGetValue(detail, out var key)
-            ? SharedResourceText.Get(null, key)
-            : detail;
-
     private string LocalizeSelectionErrorForRequest(string detail) =>
-        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en" && ErrorResourceKeys.TryGetValue(detail, out var key)
+        ErrorResourceKeys.TryGetValue(detail, out var key)
             ? SharedResourceText.Get(localizer, key)
             : detail;
 
@@ -2773,7 +2756,7 @@ public sealed class CourseSelectionsController(
     private static int[] NormalizeGrades(IEnumerable<int>? values) =>
         values?.Distinct().OrderBy(x => x).ToArray() ?? [];
 
-    private sealed record EnrollmentEligibility(bool IsRetake, string? Error, string? EnglishError = null);
+    private sealed record EnrollmentEligibility(bool IsRetake, string? ErrorKey, params object?[] ErrorArguments);
 
     private sealed record RetakeGradeAttempt(
         Guid CourseId,

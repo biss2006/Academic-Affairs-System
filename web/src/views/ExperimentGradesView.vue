@@ -179,10 +179,10 @@ function resetScheme() {
   schemeForm.contributionWeight = 1;
   schemeForm.passScore = 60;
   schemeForm.items = [
-    { name: "实验操作", kind: "Operation", weight: 35 },
-    { name: "实验结果", kind: "Result", weight: 20 },
-    { name: "实验报告", kind: "Report", weight: 35 },
-    { name: "到场与规范", kind: "Attendance", weight: 10 },
+    { name: t('businessDefaults.experimentGrades.operation'), kind: "Operation", weight: 35 },
+    { name: t('businessDefaults.experimentGrades.results'), kind: "Result", weight: 20 },
+    { name: t('businessDefaults.experimentGrades.report'), kind: "Report", weight: 35 },
+    { name: t('businessDefaults.experimentGrades.attendance'), kind: "Attendance", weight: 10 },
   ];
 }
 
@@ -632,7 +632,7 @@ onMounted(async () => {
   <main class="experiment-grade-page">
     <section class="page-intro grade-intro">
       <div>
-        <span class="section-kicker">LAB ASSESSMENT LEDGER</span>
+        <span class="section-kicker">{{ t('displayLabels.labAssessmentLedger') }}</span>
         <h2>
           {{
             isStudent
@@ -666,17 +666,17 @@ onMounted(async () => {
       :aria-label="t('workflowBatch.labGradeWorkflow')"
     >
       <div>
-        <span>PROJECT</span><b>{{ t("batchBusiness.labProject") }}</b
+        <span>{{ t('displayLabels.project') }}</span><b>{{ t("batchBusiness.labProject") }}</b
         ><small>{{ t("workflowBatch.scheduledSelfBooked") }}</small>
       </div>
       <i>→</i>
       <div>
-        <span>RUBRIC</span><b>{{ t("workflowBatch.independentScoring") }}</b
+        <span>{{ t('displayLabels.rubric') }}</span><b>{{ t("workflowBatch.independentScoring") }}</b
         ><small>{{ t("workflowBatch.practiceResultsReportStandards") }}</small>
       </div>
       <i>→</i>
       <div>
-        <span>PUBLISH</span><b>{{ t("workflowBatch.reviewAndPublish") }}</b
+        <span>{{ t('displayLabels.publish') }}</span><b>{{ t("workflowBatch.reviewAndPublish") }}</b
         ><small>{{
           t("workflowBatch.studentAccessOptionalCourseImport")
         }}</small>
@@ -1131,7 +1131,7 @@ onMounted(async () => {
         <div class="rubric-editor">
           <header>
             <div>
-              <span>RUBRIC</span><b>{{ t("workflowBatch.labScoringItems") }}</b>
+              <span>{{ t('displayLabels.rubric') }}</span><b>{{ t("workflowBatch.labScoringItems") }}</b>
             </div>
             <strong :class="{ invalid: schemeWeightTotal !== 100 }"
               >{{ t("businessLabels.total") }} {{ schemeWeightTotal }}%</strong

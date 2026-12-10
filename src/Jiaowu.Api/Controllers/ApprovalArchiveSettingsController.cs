@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using Jiaowu.Api.Domain.Academic;
@@ -28,10 +29,10 @@ public sealed class ApprovalArchiveSettingsController(AppDbContext db) : Control
     {
         if (!Types.Contains(type, StringComparer.Ordinal)) return NotFound();
         if (request.Departments is null || request.Departments.Any(x => x is null || x.Trim().Length > 100) || request.Departments.Count > 20)
-            return BadRequest(new { message = "存档部门最多 20 个，每个名称最多 100 字。" });
+            return BadRequest(new { message = SharedResourceText.Get("ApprovalArchiveSettings.Messages.DepartmentLimits") });
         var departments = request.Departments.Select(x => x.Trim()).Where(x => x.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
         var json = JsonSerializer.Serialize(departments);
-        if (json.Length > 2000) return BadRequest(new { message = "存档部门名称总长度过长。" });
+        if (json.Length > 2000) return BadRequest(new { message = SharedResourceText.Get("ApprovalArchiveSettings.Messages.DepartmentNamesTooLong") });
         var item = await db.ApprovalArchiveSettings.SingleOrDefaultAsync(x => x.ApprovalType == type, ct);
         if (item is null) { item = new ApprovalArchiveSetting { ApprovalType = type, DepartmentsJson = json }; db.ApprovalArchiveSettings.Add(item); }
         else item.DepartmentsJson = json;

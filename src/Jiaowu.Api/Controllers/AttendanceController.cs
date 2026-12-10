@@ -222,7 +222,7 @@ public sealed class AttendanceController(
         if (!await CanManageTaskAsync(request.TeachingTaskId, cancellationToken))
             return Forbid();
         if (!IsTaskOperable(task))
-            return ConflictProblem("教学任务已归档，不能新建考勤表。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.Task.ArchivedCannotCreate"));
 
         var studentIds = await TeachingTaskRosterQuery
             .ForTask(db, request.TeachingTaskId)
@@ -230,11 +230,11 @@ public sealed class AttendanceController(
             .Select(x => x.Id)
             .ToListAsync(cancellationToken);
         if (studentIds.Count == 0)
-            return ConflictProblem("该教学班没有有效学生。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.Class.NoActiveStudents"));
 
         var checkInMethod = request.CheckInMethod ?? AttendanceCheckInMethod.Manual;
         if (!Enum.IsDefined(checkInMethod))
-            return ConflictProblem("不支持该签到方式。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.CheckIn.MethodUnsupported"));
 
         var now = DateTime.UtcNow;
         DateTime? checkInEndsAt = null;
@@ -242,7 +242,7 @@ public sealed class AttendanceController(
         if (checkInMethod != AttendanceCheckInMethod.Manual)
         {
             if (request.CheckInDurationMinutes is < 1 or > 180)
-                return ConflictProblem("签到时长应为 1 至 180 分钟。");
+                return ConflictProblem(SharedResourceText.Get("Attendance.CheckIn.DurationRange"));
             checkInEndsAt = now.AddMinutes(request.CheckInDurationMinutes!.Value);
         }
         if (checkInMethod == AttendanceCheckInMethod.QrCode)
@@ -253,9 +253,9 @@ public sealed class AttendanceController(
                 request.TargetLongitude is < -180 or > 180 ||
                 request.TargetLatitude is null ||
                 request.TargetLongitude is null)
-                return ConflictProblem("请获取有效的签到位置。");
+                return ConflictProblem(SharedResourceText.Get("Attendance.CheckIn.LocationRequired"));
             if (request.LocationRadiusMeters is < 20 or > 1000)
-                return ConflictProblem("定位签到范围应为 20 至 1000 米。");
+                return ConflictProblem(SharedResourceText.Get("Attendance.CheckIn.RadiusRange"));
         }
 
         var sheet = new AttendanceSheet
@@ -525,7 +525,7 @@ public sealed class AttendanceController(
         if (sheet is null) return NotFound();
         if (!CanManageSheet(sheet)) return Forbid();
         if (sheet.Status != AttendanceSheetStatus.Draft)
-            return ConflictProblem("考勤表已提交，不能修改。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.Sheet.SubmittedCannotEdit"));
 
         var recordMap = sheet.Records.ToDictionary(r => r.StudentId);
         foreach (var item in request.Records)
@@ -558,7 +558,7 @@ public sealed class AttendanceController(
         if (sheet is null) return NotFound();
         if (!CanManageSheet(sheet)) return Forbid();
         if (sheet.Status != AttendanceSheetStatus.Draft)
-            return ConflictProblem("考勤表已提交，不能导入。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.Sheet.SubmittedCannotImport"));
 
         var rows = await ExcelWorkbookHelper.ReadAsync(
             file,
@@ -646,7 +646,7 @@ public sealed class AttendanceController(
                 statusLabels.GetValueOrDefault(r.Status, "出勤"), r.Notes
             }).ToList<IReadOnlyList<object?>>(), validateTemplate: true);
         return File(bytes, ExcelWorkbookHelper.ContentType,
-            DownloadFileName.Export("考勤表", ".xlsx", sheetData.TaskNumber, sheetData.AttendanceDate.ToString("yyyyMMdd")));
+            DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.AttendanceSheet"), ".xlsx", sheetData.TaskNumber, sheetData.AttendanceDate.ToString("yyyyMMdd")));
     }
 
     [HttpGet("tasks/{teachingTaskId:guid}/statistics")]
@@ -677,7 +677,7 @@ public sealed class AttendanceController(
         return File(
             bytes,
             ExcelWorkbookHelper.ContentType,
-            DownloadFileName.Export("课程考勤统计", ".xlsx", statistics.Course.TaskNumber));
+            DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.CourseAttendanceStatistics"), ".xlsx", statistics.Course.TaskNumber));
     }
 
     [HttpPost("sheets/{id:guid}/submit")]
@@ -692,7 +692,7 @@ public sealed class AttendanceController(
         if (sheet is null) return NotFound();
         if (!CanManageSheet(sheet)) return Forbid();
         if (sheet.Status != AttendanceSheetStatus.Draft)
-            return ConflictProblem("考勤表已提交。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.Sheet.AlreadySubmitted"));
         sheet.Status = AttendanceSheetStatus.Submitted;
         sheet.SubmittedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
@@ -713,9 +713,9 @@ public sealed class AttendanceController(
         if (sheet is null) return NotFound();
         if (!CanManageSheet(sheet)) return Forbid();
         if (sheet.Status != AttendanceSheetStatus.Draft)
-            return ConflictProblem("考勤表已提交，签到活动已经结束。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.Sheet.SubmittedCheckInEnded"));
         if (sheet.CheckInMethod == AttendanceCheckInMethod.Manual)
-            return ConflictProblem("普通点名没有在线签到活动。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.Sheet.NoOnlineCheckIn"));
 
         var now = DateTime.UtcNow;
         if (sheet.CheckInEndsAt is null || sheet.CheckInEndsAt > now)
@@ -739,7 +739,7 @@ public sealed class AttendanceController(
         if (!CanManageSheet(sheet)) return Forbid();
         if (sheet.CheckInMethod != AttendanceCheckInMethod.QrCode ||
             string.IsNullOrWhiteSpace(sheet.CheckInToken))
-            return ConflictProblem("该考勤表不是扫码签到。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.Sheet.NotQrCheckIn"));
 
         var now = DateTime.UtcNow;
         if (!IsCheckInOpen(
@@ -748,7 +748,7 @@ public sealed class AttendanceController(
                 sheet.CheckInStartsAt,
                 sheet.CheckInEndsAt,
                 now))
-            return ConflictProblem("签到尚未开始或已经结束。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.CheckIn.NotOpen"));
 
         var challenge = AttendanceCheckInChallenge.Create(
             sheet.Id,
@@ -767,7 +767,7 @@ public sealed class AttendanceController(
     {
         var studentId = await GetCurrentStudentIdAsync(cancellationToken);
         if (!studentId.HasValue)
-            return ConflictProblem("当前账号未关联学生档案。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.StudentProfile.NotLinked"));
         if (string.IsNullOrWhiteSpace(token))
             return NotFound();
         if (!AttendanceCheckInChallenge.TryReadSheetId(token, out var sheetId))
@@ -831,7 +831,7 @@ public sealed class AttendanceController(
     {
         var studentId = await GetCurrentStudentIdAsync(cancellationToken);
         if (!studentId.HasValue)
-            return ConflictProblem("当前账号未关联学生档案。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.StudentProfile.NotLinked"));
 
         var now = DateTime.UtcNow;
         return Ok(await db.AttendanceRecords.AsNoTracking()
@@ -868,7 +868,7 @@ public sealed class AttendanceController(
     {
         var studentId = await GetCurrentStudentIdAsync(cancellationToken);
         if (!studentId.HasValue)
-            return ConflictProblem("当前账号未关联学生档案。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.StudentProfile.NotLinked"));
 
         var source = db.AttendanceRecords
             .Include(x => x.AttendanceSheet)
@@ -889,14 +889,14 @@ public sealed class AttendanceController(
         }
         else
         {
-            return ConflictProblem("缺少签到活动信息。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.CheckIn.ActivityMissing"));
         }
 
         var record = await source.FirstOrDefaultAsync(cancellationToken);
         if (record?.AttendanceSheet is null) return NotFound();
         var sheet = record.AttendanceSheet;
         if (!IsTaskOperable(sheet.TeachingTask!))
-            return ConflictProblem("教学任务已归档，签到活动已停止。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.Task.ArchivedCheckInStopped"));
         var now = DateTime.UtcNow;
 
         async Task<ActionResult> RejectAttemptAsync(
@@ -1046,7 +1046,7 @@ public sealed class AttendanceController(
             .Select(s => (Guid?)s.Id)
             .FirstOrDefaultAsync(cancellationToken);
         if (!studentId.HasValue)
-            return ConflictProblem("当前账号未关联学生档案。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.StudentProfile.NotLinked"));
 
         var source = db.AttendanceRecords.AsNoTracking()
             .Where(r => r.StudentId == studentId.Value &&
@@ -1093,7 +1093,7 @@ public sealed class AttendanceController(
             .Select(s => (Guid?)s.Id)
             .FirstOrDefaultAsync(cancellationToken);
         if (!studentId.HasValue)
-            return ConflictProblem("当前账号未关联学生档案。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.StudentProfile.NotLinked"));
 
         var record = await db.AttendanceRecords
             .Include(r => r.AttendanceSheet)
@@ -1104,11 +1104,11 @@ public sealed class AttendanceController(
                 cancellationToken);
         if (record is null) return NotFound();
         if (!IsTaskOperable(record.AttendanceSheet!.TeachingTask!))
-            return ConflictProblem("教学任务已归档，不能提交考勤申诉。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.Appeal.TaskArchived"));
         if (record.AppealStatus == AttendanceAppealStatus.Pending)
-            return ConflictProblem("已有申诉正在处理中。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.Appeal.AlreadyPending"));
         if (record.AppealStatus == AttendanceAppealStatus.Approved)
-            return ConflictProblem("该考勤记录申诉已通过。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.Appeal.AlreadyApproved"));
 
         record.AppealStatus = AttendanceAppealStatus.Pending;
         record.AppealReason = request.Reason.Trim();
@@ -1133,8 +1133,8 @@ public sealed class AttendanceController(
                 .FirstOrDefaultAsync(cancellationToken);
             var courseName = record.AttendanceSheet!.TeachingTask?.Course?.Name ?? "";
             await NotificationService.SendToUserIdsAsync(db, teacherUserIds,
-                "考勤申诉待处理",
-                $"学生 {studentName} 对《{courseName}》考勤记录提出申诉。",
+                SharedResourceText.GetDefault("Notifications.Templates.Attendance.AppealPending"),
+                SharedResourceText.GetDefault("Notifications.Templates.Attendance.AppealPendingDetail", studentName, courseName),
                 $"/approvals?tab=pending&type=AttendanceAppeal&id={record.StudentId}&secondaryId={record.AttendanceSheetId}", cancellationToken,
                 NotificationCategory.Attendance);
         }
@@ -1158,10 +1158,10 @@ public sealed class AttendanceController(
             .Select(c => c.Id)
             .ToListAsync(cancellationToken);
         if (classIds.Count == 0)
-            return ConflictProblem("当前账号未关联任何班级。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.Counselor.NoClassesLinked"));
 
         if (classId.HasValue && !classIds.Contains(classId.Value))
-            return ConflictProblem("您不是该班级的辅导员。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.Counselor.NotAssignedToClass"));
 
         var targetClassIds = classId.HasValue
             ? [classId.Value]
@@ -1221,7 +1221,7 @@ public sealed class AttendanceController(
         if (!CanManageSheet(record.AttendanceSheet!))
             return Forbid();
         if (record.AppealStatus != AttendanceAppealStatus.Pending)
-            return ConflictProblem("该申诉不在待处理状态。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.Appeal.NotPending"));
 
         record.AppealStatus = request.Approve
             ? AttendanceAppealStatus.Approved
@@ -1246,10 +1246,10 @@ public sealed class AttendanceController(
         {
             var result = request.Approve ? "已通过" : "已驳回";
             await NotificationService.SendAsync(db, studentUserId.Value,
-                $"考勤申诉{result}",
+                SharedResourceText.GetDefault("Notifications.Templates.Attendance.AppealOutcome", result),
                 request.Comment is not null
-                    ? $"您的考勤申诉{result}。意见：{request.Comment}"
-                    : $"您的考勤申诉{result}。",
+                    ? SharedResourceText.GetDefault("Notifications.Templates.Attendance.AppealOutcomeDetailWithComment", result, request.Comment)
+                    : SharedResourceText.GetDefault("Notifications.Templates.Attendance.AppealOutcomeDetail", result),
                 null, cancellationToken, NotificationCategory.Attendance);
         }
 
@@ -1329,12 +1329,12 @@ public sealed class AttendanceController(
         var absent = records.Where(x => x.Status == AttendanceStatus.Absent).Sum(x => x.PeriodCount);
         var leave = records.Where(x => x.Status == AttendanceStatus.Leave).Sum(x => x.PeriodCount);
         if (request.Cancelled && !(absent > 3 || (task.TotalHours > 0 && leave * 3 > task.TotalHours * 2)))
-            return ConflictProblem("该学生尚未达到考勤取消考试资格条件。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.Messages.DisqualificationCriteriaNotMet"));
         if (request.Cancelled && await db.MakeupExamEnrollments.AnyAsync(x => x.StudentId == studentId && x.MakeupExamSession!.TeachingTaskId == taskId && x.MakeupExamSession.MakeupExamPlan!.Status != MakeupExamPlanStatus.Archived, ct))
-            return ConflictProblem("该学生已有补考安排，请先处理补考安排。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.Messages.MakeupExamAlreadyScheduled"));
         if (request.Cancelled && await db.GradeRecords.AnyAsync(x => x.StudentId == studentId &&
             x.GradeSheet!.TeachingTaskId == taskId && (x.PublishedAt != null || x.GradeSheet.Status != GradeSheetStatus.Draft && x.GradeSheet.Status != GradeSheetStatus.Returned || x.ScoreSubmissions.Any()), ct))
-            return ConflictProblem("该学生成绩已提交或发布，请先处理成绩后再取消考试资格。");
+            return ConflictProblem(SharedResourceText.Get("Attendance.Messages.SubmittedGradeBlocksDisqualification"));
         var decision = await db.ExamEligibilityDecisions.FindAsync([taskId, studentId], ct);
         if (decision is null) { decision = new ExamEligibilityDecision { TeachingTaskId = taskId, StudentId = studentId }; db.ExamEligibilityDecisions.Add(decision); }
         var grade = await db.GradeRecords.Include(x => x.ItemScores).Include(x => x.GradeSheet).ThenInclude(x => x!.Items)
@@ -1343,7 +1343,7 @@ public sealed class AttendanceController(
         {
             if (grade.GradeSheet!.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned) ||
                 await db.Set<GradeScoreSubmission>().AnyAsync(x => x.GradeRecordId == grade.Id, ct))
-                return ConflictProblem("该学生成绩已提交或发布，请先处理成绩后再修改考试资格。");
+                return ConflictProblem(SharedResourceText.Get("Attendance.Messages.SubmittedGradeBlocksEligibilityChange"));
             if (request.Cancelled)
             {
                 if (grade.ExamStatus != GradeExamStatus.Disqualified)

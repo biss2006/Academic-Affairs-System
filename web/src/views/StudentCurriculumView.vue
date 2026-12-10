@@ -78,7 +78,7 @@ onMounted(load)
   <div class="page-stack curriculum-ledger-page" v-loading="loading">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">MY CURRICULUM</span>
+        <span class="section-kicker">{{ t('displayLabels.myCurriculum') }}</span>
         <h2>{{ t('studentCurriculum.title') }}</h2>
         <p>{{ t('studentCurriculum.description') }}</p>
       </div>

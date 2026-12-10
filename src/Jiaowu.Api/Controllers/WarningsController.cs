@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
@@ -32,9 +33,9 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
     public async Task<ActionResult> SaveRules(Guid academicTermId, List<WarningRuleDto> rules, CancellationToken ct)
     {
         if (rules.GroupBy(x => x.Type).Any(group => group.Count() > 1))
-            return BadRequest(new ProblemDetails { Title = "预警类型不能重复。", Status = StatusCodes.Status400BadRequest });
+            return BadRequest(new ProblemDetails { Title = SharedResourceText.Get("Warnings.Messages.DuplicateWarningType"), Status = StatusCodes.Status400BadRequest });
         if (rules.Any(x => x.CheckDayOfWeek is < 0 or > 7 || x.CheckHour is < 0 or > 23 || x.CheckMinute is < 0 or > 59))
-            return BadRequest(new ProblemDetails { Title = "自动检测时间无效。", Status = StatusCodes.Status400BadRequest });
+            return BadRequest(new ProblemDetails { Title = SharedResourceText.Get("Warnings.Messages.InvalidDetectionTime"), Status = StatusCodes.Status400BadRequest });
 
         var existing = await db.WarningRules.Where(x => x.AcademicTermId == academicTermId).ToListAsync(ct);
         var incomingTypes = rules.Select(x => x.Type).ToHashSet();
@@ -74,7 +75,7 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
     public async Task<ActionResult> DetectWarnings(Guid academicTermId, CancellationToken ct)
     {
         var rules = await db.WarningRules.Where(x => x.AcademicTermId == academicTermId && x.IsEnabled).ToListAsync(ct);
-        if (rules.Count == 0) return Ok(new { Generated = 0, Message = "当前学期无启用的预警规则。" });
+        if (rules.Count == 0) return Ok(new { Generated = 0, Message = SharedResourceText.Get("Warnings.Messages.NoActiveRules") });
 
         var studentInfos = await db.Students.Where(x => x.Status == StudentStatus.Active).Select(x => new StudentInfo(x.Id, x.UserId, x.Name, x.AdministrativeClassId)).ToListAsync(ct);
         var generated = new List<WarningRecord>();
@@ -127,10 +128,10 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
                 var si = studentsById[w.StudentId];
                 var r = rulesByType[w.Type];
                 if (r.NotifyStudent && si.UserId.HasValue)
-                    await NotificationService.SendAsync(db, si.UserId.Value, "学业预警", w.Detail, "/warnings", ct, NotificationCategory.Warning);
+                    await NotificationService.SendAsync(db, si.UserId.Value, SharedResourceText.GetDefault("Notifications.Templates.Warnings.Academic"), w.Detail, "/warnings", ct, NotificationCategory.Warning);
                 if (r.NotifyCounselor && counselorsByClass.TryGetValue(si.ClassId, out var counselorId))
                 {
-                    await NotificationService.SendAsync(db, counselorId, "学生学业预警", $"{si.Name}：{w.Detail}", "/warnings", ct, NotificationCategory.Warning);
+                    await NotificationService.SendAsync(db, counselorId, SharedResourceText.GetDefault("Notifications.Templates.Warnings.StudentAcademic"), $"{si.Name}：{w.Detail}", "/warnings", ct, NotificationCategory.Warning);
                 }
             }
         }
@@ -153,9 +154,9 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
         CancellationToken ct = default)
     {
         if (pageSize is < 1 or > 100)
-            return ValidationProblem("每批条数应在 1 至 100 之间。");
+            return ValidationProblem(SharedResourceText.Get("CourseAdjustments.PageSize.Range"));
         if (!CursorToken.TryDecode<WarningCursor>(cursor, out var after))
-            return BadRequest("预警记录游标无效。");
+            return BadRequest(SharedResourceText.Get("Warnings.Messages.InvalidCursor"));
 
         var q = ScopedWarningRecords();
         if (academicTermId.HasValue) q = q.Where(x => x.AcademicTermId == academicTermId);
@@ -265,7 +266,7 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
         var bytes = ExcelWorkbookHelper.Create("学业预警记录",
             ExportHeaders,
             rows, ["导出内容按当前筛选和账号数据权限生成，不受页面游标分页影响。"]);
-        return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Export("学业预警记录", ".xlsx"));
+        return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.AcademicWarnings"), ".xlsx"));
     }
 
     private IQueryable<WarningRecord> ScopedWarningRecords()
@@ -317,7 +318,7 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
         if (sid is null) return StudentNotFound();
         var w = await db.WarningRecords.FirstOrDefaultAsync(x => x.Id == id && x.StudentId == sid, ct);
         if (w is null) return NotFound();
-        if (w.Status != WarningStatus.Active) return ConflictProblem("该预警已处理。");
+        if (w.Status != WarningStatus.Active) return ConflictProblem(SharedResourceText.Get("Warnings.Messages.AlreadyHandled"));
         w.Status = WarningStatus.Acknowledged;
         w.AcknowledgedAt = DateTime.UtcNow;
         w.AcknowledgeComment = body.Comment?.Trim();
@@ -375,11 +376,11 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
         var item = await db.AcademicRiskCases.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (item is null) return NotFound();
         if (!CanAccessRiskCase(item)) return Forbid();
-        if (!Enum.IsDefined(body.Status)) return ValidationProblem("处置状态无效。");
+        if (!Enum.IsDefined(body.Status)) return ValidationProblem(SharedResourceText.Get("Warnings.Messages.InvalidResolutionStatus"));
         if (body.FollowUpDueDate < DateOnly.FromDateTime(item.CreatedAt))
-            return ValidationProblem("跟进截止日期不能早于任务创建日期。");
+            return ValidationProblem(SharedResourceText.Get("Warnings.Messages.FollowUpDueBeforeCreation"));
         if (body.ReviewDate.HasValue && body.ReviewDate < body.FollowUpDueDate)
-            return ValidationProblem("复核日期不能早于跟进截止日期。");
+            return ValidationProblem(SharedResourceText.Get("Warnings.Messages.ReviewBeforeFollowUpDue"));
         item.FollowUpDueDate = body.FollowUpDueDate;
         item.ReviewDate = body.ReviewDate;
         item.Status = body.Status;
@@ -396,8 +397,8 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
         var item = await db.AcademicRiskCases.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (item is null) return NotFound();
         if (!CanAccessRiskCase(item)) return Forbid();
-        if (!Enum.IsDefined(body.Type)) return ValidationProblem("记录类别无效。");
-        if (string.IsNullOrWhiteSpace(body.Content)) return ValidationProblem("请填写记录内容。");
+        if (!Enum.IsDefined(body.Type)) return ValidationProblem(SharedResourceText.Get("Warnings.Messages.InvalidRecordCategory"));
+        if (string.IsNullOrWhiteSpace(body.Content)) return ValidationProblem(SharedResourceText.Get("Warnings.Messages.RecordContentRequired"));
         db.AcademicRiskCaseEntries.Add(new AcademicRiskCaseEntry
         {
             AcademicRiskCaseId = id, Type = body.Type, Content = body.Content.Trim(),
@@ -489,8 +490,8 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
         db.WarningRecords.AsNoTracking().Where(record => record.AcademicTermId == termId && record.Type == type).Select(record => record.StudentId).ToHashSetAsync(ct);
 
     private async Task<Guid?> GetStudentIdAsync(CancellationToken ct) => await db.Students.Where(s => s.UserId == scope.Current.UserId).Select(s => (Guid?)s.Id).FirstOrDefaultAsync(ct);
-    private ActionResult StudentNotFound() => Conflict(new ProblemDetails { Title = "未关联学生档案", Status = 409 });
-    private ActionResult ConflictProblem(string d) => Conflict(new ProblemDetails { Title = "操作失败", Detail = d, Status = 409 });
+    private ActionResult StudentNotFound() => Conflict(new ProblemDetails { Title = SharedResourceText.Get("Warnings.Messages.StudentRecordNotLinked"), Status = 409 });
+    private ActionResult ConflictProblem(string d) => Conflict(new ProblemDetails { Title = SharedResourceText.Get("Warnings.Messages.OperationFailed"), Detail = d, Status = 409 });
 }
 
 public sealed record StudentInfo(Guid Id, Guid? UserId, string Name, Guid ClassId);

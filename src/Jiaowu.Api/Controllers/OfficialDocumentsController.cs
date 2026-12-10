@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
@@ -43,9 +44,9 @@ public sealed class OfficialDocumentsController(
         int pageSize = 20)
     {
         if (pageSize is < 1 or > 100)
-            return ValidationProblem("每次加载条数应在 1 至 100 之间。");
+            return ValidationProblem(SharedResourceText.Get("OfficialDocuments.Messages.InvalidBatchSize"));
         if (!CursorToken.TryDecode<OfficialDocumentCursor>(cursor, out var after))
-            return BadRequest("官方凭证游标无效。");
+            return BadRequest(SharedResourceText.Get("OfficialDocuments.Messages.InvalidCursor"));
 
         var source = AccessibleDocuments().AsNoTracking();
         if (type.HasValue) source = source.Where(x => x.Type == type);
@@ -133,7 +134,7 @@ public sealed class OfficialDocumentsController(
         int pageSize = 30)
     {
         if (page < 1 || pageSize is < 1 or > 100)
-            return ValidationProblem("页码必须大于 0，且每页条数应在 1 至 100 之间。");
+            return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Page.Range"));
 
         var source = AccessibleStudents().AsNoTracking();
         if (!string.IsNullOrWhiteSpace(keyword))
@@ -204,7 +205,7 @@ public sealed class OfficialDocumentsController(
             .Select(x => (Guid?)x.Id)
             .SingleOrDefaultAsync(cancellationToken);
         if (!studentId.HasValue)
-            return ConflictProblem("当前账号未关联有效学生档案，不能申请电子凭证。");
+            return ConflictProblem(SharedResourceText.Get("OfficialDocuments.Messages.ActiveStudentRequired"));
 
         var purpose = string.IsNullOrWhiteSpace(request.Purpose)
             ? null
@@ -261,7 +262,7 @@ public sealed class OfficialDocumentsController(
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (document is null) return NotFound();
         if (document.Status != OfficialDocumentStatus.Valid)
-            return ConflictProblem("该凭证已经失效或被新凭证替代，不能继续下载。");
+            return ConflictProblem(SharedResourceText.Get("OfficialDocuments.Messages.InvalidatedOrReplaced"));
 
         db.OfficialDocumentDownloads.Add(new OfficialDocumentDownload
         {
@@ -284,7 +285,7 @@ public sealed class OfficialDocumentsController(
         int pageSize = 20)
     {
         if (page < 1 || pageSize is < 1 or > 100)
-            return ValidationProblem("页码必须大于 0，且每页条数应在 1 至 100 之间。");
+            return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Page.Range"));
 
         if (!await AccessibleDocuments().AnyAsync(x => x.Id == id, cancellationToken))
             return NotFound();
@@ -321,7 +322,7 @@ public sealed class OfficialDocumentsController(
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (document is null) return NotFound();
         if (document.Status != OfficialDocumentStatus.Valid)
-            return ConflictProblem("该凭证当前已不是有效状态。");
+            return ConflictProblem(SharedResourceText.Get("OfficialDocuments.Messages.DocumentNotValid"));
 
         document.Status = OfficialDocumentStatus.Invalidated;
         document.InvalidatedAt = DateTime.UtcNow;
@@ -471,7 +472,7 @@ public sealed class OfficialDocumentsController(
 
     private ConflictObjectResult ConflictProblem(string detail) => Conflict(new ProblemDetails
     {
-        Title = "当前状态不允许此操作",
+        Title = SharedResourceText.Get("OfficialDocuments.Messages.StateBlocksOperation"),
         Detail = detail,
         Status = StatusCodes.Status409Conflict
     });

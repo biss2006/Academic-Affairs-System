@@ -908,7 +908,7 @@ onUnmounted(() => {
   <div class="page-stack attendance-page">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">ATTENDANCE</span>
+        <span class="section-kicker">{{ t('displayLabels.attendance') }}</span>
         <h2>{{ t("dashboard.admin.actions.attendance.label") }}</h2>
         <p>
           {{
@@ -1422,7 +1422,7 @@ onUnmounted(() => {
                     }}
                   </small>
                   <small v-if="row.checkInAudit?.ipAddress">
-                    IP {{ row.checkInAudit.ipAddress }}
+                    {{ t('displayLabels.ip') }} {{ row.checkInAudit.ipAddress }}
                     <template v-if="row.checkInAudit.sameIpStudentCount > 1">
                       {{
                         t(

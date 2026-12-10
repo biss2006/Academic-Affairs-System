@@ -40,7 +40,7 @@ const resultPageSize = 20
 const resultRequestId = ref(0)
 let filterTimer: ReturnType<typeof setTimeout> | undefined
 const batchForm = reactive({
-  name: '2030届本科生毕业资格审核',
+  name: t('businessDefaults.graduationAudits.batch'),
   graduationYear: 2030,
   enrollmentYear: 2026,
   notes: '',
@@ -199,7 +199,7 @@ onMounted(load)
   <div class="page-stack graduation-page">
     <section class="page-intro">
       <div>
-        <span class="section-kicker">DEGREE CLEARANCE</span>
+        <span class="section-kicker">{{ t('displayLabels.degreeClearance') }}</span>
         <h2>{{ t(isStudent ? 'graduationAudits.studentTitle' : 'graduationAudits.managerTitle') }}</h2>
         <p>{{ t(isStudent ? 'graduationAudits.studentDescription' : 'graduationAudits.managerDescription') }}</p>
       </div>
@@ -210,7 +210,7 @@ onMounted(load)
     <template v-if="isStudent">
       <section v-if="myResult" class="graduation-certificate" v-loading="loading">
         <header>
-          <span>OFFICIAL DEGREE CLEARANCE</span>
+          <span>{{ t('displayLabels.officialDegreeClearance') }}</span>
           <i>{{ myResult.graduationYear }}</i>
         </header>
         <div class="certificate-person">
@@ -247,7 +247,7 @@ onMounted(load)
 
       <section v-if="selected" class="graduation-workbench" v-loading="loading">
         <header>
-          <div><span>AUDIT REGISTER</span><h3>{{ selected.name }}</h3><p>{{ t(selected.calculationStatus === 'Queued' ? 'graduationAudits.queued' : selected.calculationStatus === 'Running' ? 'graduationAudits.running' : 'graduationAudits.calculatedAt', { date: dateText(selected.calculatedAt) }) }} · {{ t('graduationAudits.ruleBasis') }}</p></div>
+          <div><span>{{ t('displayLabels.auditRegister') }}</span><h3>{{ selected.name }}</h3><p>{{ t(selected.calculationStatus === 'Queued' ? 'graduationAudits.queued' : selected.calculationStatus === 'Running' ? 'graduationAudits.running' : 'graduationAudits.calculatedAt', { date: dateText(selected.calculatedAt) }) }} · {{ t('graduationAudits.ruleBasis') }}</p></div>
           <div>
             <el-button :icon="Download" @click="openExportDialog">{{ t('graduationAudits.export') }}</el-button>
             <GraduationRetakeGradeReminder v-if="isPublisher" :key="selected.id" :batch-id="selected.id" :batch-name="selected.name" />

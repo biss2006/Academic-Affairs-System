@@ -1,4 +1,4 @@
-using System.Globalization;
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -35,9 +35,9 @@ public sealed class GraduationRetakeGradeRemindersController(
         if (!await BatchExistsAsync(batchId, token)) return NotFound();
         var sendAt = request.SendAt.UtcDateTime;
         if (sendAt <= timeProvider.GetUtcNow().UtcDateTime)
-            return ValidationProblem(detail: Message("提醒时间必须晚于当前时间。", "The reminder time must be in the future."));
+            return ValidationProblem(detail: SharedResourceText.Get("GraduationRetakeGradeReminders.Messages.FutureTimeRequired"));
         if (!await db.AcademicTerms.AnyAsync(term => term.Id == request.AcademicTermId && !term.IsArchived, token))
-            return ValidationProblem(detail: Message("请选择未归档的学期。", "Select an academic term that is not archived."));
+            return ValidationProblem(detail: SharedResourceText.Get("GraduationRetakeGradeReminders.Messages.ActiveTermRequired"));
 
         var reminder = Find(batchId);
         var updated = await reminder.Where(x => x.ProcessedAt == null)
@@ -94,16 +94,14 @@ public sealed class GraduationRetakeGradeRemindersController(
 
     private ConflictObjectResult AlreadyProcessed() => Conflict(new ProblemDetails
     {
-        Detail = Message("这次提醒已经处理。", "This reminder has already been processed.")
+        Detail = SharedResourceText.Get("GraduationRetakeGradeReminders.Messages.AlreadyProcessed")
     });
 
     private ConflictObjectResult SettingsChanged() => Conflict(new ProblemDetails
     {
-        Detail = Message("提醒设置已变化，请重新打开后再试。", "The reminder settings changed. Reopen them and try again.")
+        Detail = SharedResourceText.Get("GraduationRetakeGradeReminders.Messages.SettingsChanged")
     });
 
-    private static string Message(string chinese, string english) =>
-        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en" ? english : chinese;
 }
 
 public sealed record GraduationRetakeGradeReminderRequest(Guid AcademicTermId, DateTimeOffset SendAt);

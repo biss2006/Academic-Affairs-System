@@ -74,7 +74,7 @@ public sealed partial class ApprovalsController(
     public async Task<ActionResult> UpdateWorkflowSetting(string type, ApprovalRouteSettingRequest request, CancellationToken ct)
     {
         if (!ConfigurableTypes.Contains(type) || request.ReviewerRole is not ("AnyManager" or SystemRoles.CollegeAdmin or SystemRoles.AcademicAdmin))
-            return ValidationProblem("审批类型或审核角色无效。");
+            return ValidationProblem(SharedResourceText.Get("Approvals.Workflow.TypeOrRoleInvalid"));
         var setting = await db.ApprovalRouteSettings.FirstOrDefaultAsync(x => x.Type == type, ct);
         if (setting is null)
         {
@@ -117,11 +117,11 @@ public sealed partial class ApprovalsController(
                     x.Reason, x.SubmittedAt, x.ReviewedAt, x.Status, x.ReviewComment, x.ReviewedByUserId, null)).FirstOrDefaultAsync(ct)
         };
         if (item is null) return NotFound();
-        var title = type switch { "CourseExemption" => "课程免修申请表", "DeferredExam" => "缓考申请表", _ => "课程替代申请表" };
+        var title = type switch { "CourseExemption" => "ApprovalForms.Titles.CourseExemption", "DeferredExam" => "ApprovalForms.Titles.DeferredExam", _ => "ApprovalForms.Titles.CourseSubstitution" };
         var fields = new List<(string Label, string Value)>
         {
-            ("申请编号", id.ToString()), ("姓名", item.Name), ("学号", item.Number),
-            ("行政班", item.ClassName), (type == "CourseSubstitution" ? "被替代课程" : "课程", item.Course),
+            ("ApprovalForms.Fields.RequestId", id.ToString()), ("ApprovalForms.Fields.Name", item.Name), ("ApprovalForms.Fields.StudentNumber", item.Number),
+            ("ApprovalForms.Fields.AdministrativeClass", item.ClassName), (type == "CourseSubstitution" ? "ApprovalForms.Fields.OriginalCourse" : "ApprovalForms.Fields.Course", item.Course),
         };
         if (item.TeachingTaskId is { } taskId)
         {
@@ -133,26 +133,26 @@ public sealed partial class ApprovalsController(
                         .Select(t => t.Teacher!.Name).ToList() }).FirstOrDefaultAsync(ct);
             if (task is not null)
             {
-                fields.Add(("课程编号", task.CourseCode));
-                fields.Add(("学分", task.Credits.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-                fields.Add(("学时", $"{task.TotalHours}（理论 {task.LectureHours}，实践 {task.PracticeHours}）"));
-                fields.Add(("授课教师", string.Join("、", task.Teachers)));
-                fields.Add(("教学班编号", task.TaskNumber));
-                fields.Add(("教学班名称", task.TaskName));
-                fields.Add(("开课学期", task.Term));
+                fields.Add(("ApprovalForms.Fields.CourseCode", task.CourseCode));
+                fields.Add(("ApprovalForms.Fields.Credits", task.Credits.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                fields.Add(("ApprovalForms.Fields.Hours", SharedResourceText.Get("ApprovalForms.Formatting.Hours", task.TotalHours, task.LectureHours, task.PracticeHours)));
+                fields.Add(("ApprovalForms.Fields.Teachers", string.Join(SharedResourceText.Get("ApprovalForms.Formatting.ListSeparator"), task.Teachers)));
+                fields.Add(("ApprovalForms.Fields.ClassCode", task.TaskNumber));
+                fields.Add(("ApprovalForms.Fields.ClassName", task.TaskName));
+                fields.Add(("ApprovalForms.Fields.TeachingTerm", task.Term));
             }
         }
-        if (item.SubstituteCourse is not null) fields.Add(("替代课程", item.SubstituteCourse));
-        fields.Add(("申请理由", item.Reason));
-        fields.Add(("申请时间", item.SubmittedAt.ToString("yyyy-MM-dd HH:mm") + " UTC"));
-        fields.Add(("审核结果", item.Status switch { ApprovalStatus.Approved => "通过", ApprovalStatus.Rejected => "驳回", _ => "待审核" }));
-        fields.Add(("审核意见", item.Comment ?? ""));
+        if (item.SubstituteCourse is not null) fields.Add(("ApprovalForms.Fields.SubstituteCourse", item.SubstituteCourse));
+        fields.Add(("ApprovalForms.Fields.Reason", item.Reason));
+        fields.Add(("ApprovalForms.Fields.SubmittedAt", item.SubmittedAt.ToString("yyyy-MM-dd HH:mm") + " UTC"));
+        fields.Add(("ApprovalForms.Fields.ReviewResult", item.Status switch { ApprovalStatus.Approved => SharedResourceText.Get("ApprovalForms.Values.Approval"), ApprovalStatus.Rejected => SharedResourceText.Get("ApprovalForms.Values.Rejection"), _ => SharedResourceText.Get("ApprovalForms.Values.PendingReview") }));
+        fields.Add(("ApprovalForms.Fields.ReviewComment", item.Comment ?? ""));
         var reviewer = item.ReviewerId is null ? null : await db.Users.AsNoTracking()
             .Where(x => x.Id == item.ReviewerId).Select(x => x.DisplayName).FirstOrDefaultAsync(ct);
-        fields.Add(("审核人", reviewer ?? ""));
-        fields.Add(("审核时间", item.ReviewedAt is { } reviewedAt ? reviewedAt.ToString("yyyy-MM-dd HH:mm") + " UTC" : ""));
+        fields.Add(("ApprovalForms.Fields.Reviewer", reviewer ?? ""));
+        fields.Add(("ApprovalForms.Fields.ReviewedAt", item.ReviewedAt is { } reviewedAt ? reviewedAt.ToString("yyyy-MM-dd HH:mm") + " UTC" : ""));
         return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", title, fields, DateTimeOffset.UtcNow, await ApprovalArchiveSettingsController.ReadAsync(db, type, ct)),
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", $"{title}.docx");
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", SharedResourceText.Get(title) + ".docx");
     }
 
     private sealed record ApprovalFormData(string Name, string Number, string ClassName, string Course,
@@ -178,23 +178,23 @@ public sealed partial class ApprovalsController(
                     x.Status.ToString(), x.Records.Count, x.ExperimentProject.Name, x.ExperimentProject.Code)).FirstOrDefaultAsync(ct)
         };
         if (item is null) return NotFound();
-        var title = type switch { "GradeSheet" => "课程成绩审核申请表", "GradeSubmissionBatch" => "部分成绩审核申请表", _ => "实验成绩审核申请表" };
+        var title = type switch { "GradeSheet" => "ApprovalForms.Titles.GradeSheet", "GradeSubmissionBatch" => "ApprovalForms.Titles.GradeSubmissionBatch", _ => "ApprovalForms.Titles.ExperimentGrade" };
         var fields = new List<(string Label, string Value)> {
-            ("申请编号", id.ToString()), ("课程", item.Course), ("课程编号", item.CourseCode), ("教学班编号", item.TaskNumber),
-            ("开课学期", item.Term)
+            ("ApprovalForms.Fields.RequestId", id.ToString()), ("ApprovalForms.Fields.Course", item.Course), ("ApprovalForms.Fields.CourseCode", item.CourseCode), ("ApprovalForms.Fields.ClassCode", item.TaskNumber),
+            ("ApprovalForms.Fields.TeachingTerm", item.Term)
         };
-        if (item.ProjectName is not null) { fields.Add(("实验项目", item.ProjectName)); fields.Add(("项目编号", item.ProjectCode ?? "")); }
-        fields.Add(("记录数量", item.RecordCount.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-        fields.Add(("当前状态", item.Status switch { "Draft" => "录入中", "Submitted" => "待审核", "Returned" => "已退回", "Approved" => "已通过", "Published" => "已发布", _ => item.Status }));
+        if (item.ProjectName is not null) { fields.Add(("ApprovalForms.Fields.LabProject", item.ProjectName)); fields.Add(("ApprovalForms.Fields.ProjectCode", item.ProjectCode ?? "")); }
+        fields.Add(("ApprovalForms.Fields.RecordCount", item.RecordCount.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        fields.Add(("ApprovalForms.Fields.CurrentStatus", item.Status switch { "Draft" => SharedResourceText.Get("ApprovalForms.Values.EnteringGrades"), "Submitted" => SharedResourceText.Get("ApprovalForms.Values.PendingReview"), "Returned" => SharedResourceText.Get("ApprovalForms.Values.Returned"), "Approved" => SharedResourceText.Get("ApprovalForms.Values.Approved"), "Published" => SharedResourceText.Get("ApprovalForms.Values.Published"), _ => item.Status }));
         foreach (var step in progress.Steps)
         {
-            var label = step.Kind switch { "created" => "创建时间", "submitted" => "提交时间", "approved" => "审核通过", "returned" => "审核退回", "published" => "发布时间", _ => "流程记录" };
+            var label = step.Kind switch { "created" => "ApprovalForms.Fields.CreatedAt", "submitted" => "ApprovalForms.Fields.ReviewSubmittedAt", "approved" => "ApprovalForms.Fields.ReviewApprovedAt", "returned" => "ApprovalForms.Fields.ReviewReturnedAt", "published" => "ApprovalForms.Fields.PublishedAt", _ => "ApprovalForms.Fields.WorkflowRecord" };
             fields.Add((label, $"{step.Comment ?? ""}  {step.Time:yyyy-MM-dd HH:mm} UTC".Trim()));
         }
-        fields.Add(("记录说明", "仅展示当前一轮流程及当前记录数量；本表不包含成绩明细。"));
-        if (progress.HistoryIncomplete) fields.Add(("历史记录", "审核历史不完整，表中仅列出系统已保存的记录。"));
+        fields.Add(("ApprovalForms.Fields.RecordNote", SharedResourceText.Get("ApprovalForms.Values.CurrentGradeCycle")));
+        if (progress.HistoryIncomplete) fields.Add(("ApprovalForms.Fields.History", SharedResourceText.Get("ApprovalForms.Values.ReviewHistoryIncomplete")));
         return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", title, fields, DateTimeOffset.UtcNow, await ApprovalArchiveSettingsController.ReadAsync(db, type, ct)),
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", $"{title}.docx");
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", SharedResourceText.Get(title) + ".docx");
     }
 
     private async Task<IActionResult> DownloadTeacherCourseForm(Guid id, ApprovalProgressResponse progress, CancellationToken ct)
@@ -206,19 +206,19 @@ public sealed partial class ApprovalsController(
         if (item is null) return NotFound();
         var reviewer = item.ReviewedByUserId is null ? null : await db.Users.AsNoTracking().Where(x => x.Id == item.ReviewedByUserId).Select(x => x.DisplayName).FirstOrDefaultAsync(ct);
         var fields = new List<(string Label, string Value)> {
-            ("申请编号", id.ToString()), ("教师姓名", item.TeacherName), ("教师工号", item.TeacherNumber),
-            ("所属学院", item.College), ("职称", item.TeacherTitle ?? ""), ("课程", item.Course),
-            ("课程编号", item.CourseCode), ("学分", item.Credits.ToString(System.Globalization.CultureInfo.InvariantCulture)),
-            ("学时", $"{item.TotalHours}（理论 {item.LectureHours}，实践 {item.PracticeHours}）"), ("开课学期", item.Term),
-            ("申报说明", item.Statement ?? ""), ("申请时间", item.SubmittedAt.ToString("yyyy-MM-dd HH:mm") + " UTC"),
-            ("当前状态", item.Status switch { TeacherCourseApplicationStatus.Pending => "待审核", TeacherCourseApplicationStatus.Approved => "已通过", TeacherCourseApplicationStatus.Rejected => "已驳回", _ => "已撤回" })
+            ("ApprovalForms.Fields.RequestId", id.ToString()), ("ApprovalForms.Fields.TeacherName", item.TeacherName), ("ApprovalForms.Fields.EmployeeNumber", item.TeacherNumber),
+            ("ApprovalForms.Fields.College", item.College), ("ApprovalForms.Fields.TeacherTitle", item.TeacherTitle ?? ""), ("ApprovalForms.Fields.Course", item.Course),
+            ("ApprovalForms.Fields.CourseCode", item.CourseCode), ("ApprovalForms.Fields.Credits", item.Credits.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            ("ApprovalForms.Fields.Hours", SharedResourceText.Get("ApprovalForms.Formatting.Hours", item.TotalHours, item.LectureHours, item.PracticeHours)), ("ApprovalForms.Fields.TeachingTerm", item.Term),
+            ("ApprovalForms.Fields.Statement", item.Statement ?? ""), ("ApprovalForms.Fields.SubmittedAt", item.SubmittedAt.ToString("yyyy-MM-dd HH:mm") + " UTC"),
+            ("ApprovalForms.Fields.CurrentStatus", item.Status switch { TeacherCourseApplicationStatus.Pending => SharedResourceText.Get("ApprovalForms.Values.PendingReview"), TeacherCourseApplicationStatus.Approved => SharedResourceText.Get("ApprovalForms.Values.Approved"), TeacherCourseApplicationStatus.Rejected => SharedResourceText.Get("ApprovalForms.Values.Rejected"), _ => SharedResourceText.Get("ApprovalForms.Values.Withdrawn") })
         };
         if (item.ReviewedAt is { } reviewed && item.Status is TeacherCourseApplicationStatus.Approved or TeacherCourseApplicationStatus.Rejected)
-            fields.Add(("审核意见", $"{item.ReviewComment ?? ""}  {reviewer ?? ""}  {reviewed:yyyy-MM-dd HH:mm} UTC".Trim()));
-        fields.Add(("记录说明", "仅展示当前一轮申报和审核记录。"));
-        if (progress.HistoryIncomplete) fields.Add(("记录说明", "历史审核记录不完整，表中仅列出系统已保存的记录。"));
-        return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", "教师课程申请表", fields, DateTimeOffset.UtcNow, await ApprovalArchiveSettingsController.ReadAsync(db, "TeacherCourseApplication", ct)),
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "教师课程申请表.docx");
+            fields.Add(("ApprovalForms.Fields.ReviewComment", $"{item.ReviewComment ?? ""}  {reviewer ?? ""}  {reviewed:yyyy-MM-dd HH:mm} UTC".Trim()));
+        fields.Add(("ApprovalForms.Fields.RecordNote", SharedResourceText.Get("ApprovalForms.Values.CurrentRequestCycle")));
+        if (progress.HistoryIncomplete) fields.Add(("ApprovalForms.Fields.RecordNote", SharedResourceText.Get("ApprovalForms.Values.HistoricalReviewIncomplete")));
+        return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", "ApprovalForms.Titles.TeacherCourseApplication", fields, DateTimeOffset.UtcNow, await ApprovalArchiveSettingsController.ReadAsync(db, "TeacherCourseApplication", ct)),
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", SharedResourceText.Get("ApprovalForms.Titles.TeacherCourseApplication") + ".docx");
     }
 
     private async Task<IActionResult> DownloadCourseAdjustmentForm(Guid id, ApprovalProgressResponse progress, CancellationToken ct)
@@ -236,35 +236,35 @@ public sealed partial class ApprovalsController(
         var ids = new[] { (Guid?)item.ApplicantUserId, item.ReviewedByUserId }.Where(x => x.HasValue).Select(x => x!.Value).ToList();
         var names = await db.Users.AsNoTracking().Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.DisplayName, ct);
         string Name(Guid? userId) => userId is { } value && names.TryGetValue(value, out var name) ? name : "";
-        string Period(int? start, int? count) => start.HasValue && count.HasValue ? $"第 {start} 节起，共 {count} 节" : "";
+        string Period(int? start, int? count) => start.HasValue && count.HasValue ? SharedResourceText.Get("ApprovalForms.Formatting.PeriodRange", start.Value, count.Value) : "";
         var fields = new List<(string Label, string Value)> {
-            ("申请编号", id.ToString()), ("调整类型", CALabel(item.Type)), ("课程", item.Course),
-            ("课程编号", item.CourseCode), ("教学班编号", item.TaskNumber), ("开课学期", item.Term),
-            ("原上课日期", item.SourceDate?.ToString("yyyy-MM-dd") ?? ""),
-            ("原上课周次", item.SourceWeek?.ToString() ?? ""), ("原上课节次", Period(item.SourceStartPeriod, item.SourcePeriodCount)),
-            ("原上课教室", sourceClassroom ?? "")
+            ("ApprovalForms.Fields.RequestId", id.ToString()), ("ApprovalForms.Fields.AdjustmentType", CALabel(item.Type, true)), ("ApprovalForms.Fields.Course", item.Course),
+            ("ApprovalForms.Fields.CourseCode", item.CourseCode), ("ApprovalForms.Fields.ClassCode", item.TaskNumber), ("ApprovalForms.Fields.TeachingTerm", item.Term),
+            ("ApprovalForms.Fields.OriginalDate", item.SourceDate?.ToString("yyyy-MM-dd") ?? ""),
+            ("ApprovalForms.Fields.OriginalWeek", item.SourceWeek?.ToString() ?? ""), ("ApprovalForms.Fields.OriginalPeriod", Period(item.SourceStartPeriod, item.SourcePeriodCount)),
+            ("ApprovalForms.Fields.OriginalRoom", sourceClassroom ?? "")
         };
         if (item.Type is CourseAdjustmentType.Reschedule or CourseAdjustmentType.Makeup)
         {
-            fields.Add(("调整后日期", item.TargetDate?.ToString("yyyy-MM-dd") ?? ""));
-            fields.Add(("调整后节次", Period(item.StartPeriod, item.PeriodCount)));
-            fields.Add(("调整后教室", item.TargetClassroom ?? sourceClassroom ?? ""));
+            fields.Add(("ApprovalForms.Fields.NewDate", item.TargetDate?.ToString("yyyy-MM-dd") ?? ""));
+            fields.Add(("ApprovalForms.Fields.NewPeriod", Period(item.StartPeriod, item.PeriodCount)));
+            fields.Add(("ApprovalForms.Fields.NewRoom", item.TargetClassroom ?? sourceClassroom ?? ""));
         }
-        if (item.Type == CourseAdjustmentType.Substitute) fields.Add(("代课教师", item.SubstituteTeacher ?? ""));
+        if (item.Type == CourseAdjustmentType.Substitute) fields.Add(("ApprovalForms.Fields.SubstituteTeacher", item.SubstituteTeacher ?? ""));
         if (item.Type == CourseAdjustmentType.Cancel)
         {
-            fields.Add(("停课日期", item.CancelDate?.ToString("yyyy-MM-dd") ?? ""));
-            fields.Add(("停课周次", item.CancelWeek?.ToString() ?? ""));
+            fields.Add(("ApprovalForms.Fields.CancelledDate", item.CancelDate?.ToString("yyyy-MM-dd") ?? ""));
+            fields.Add(("ApprovalForms.Fields.CancelledWeek", item.CancelWeek?.ToString() ?? ""));
         }
-        fields.Add(("申请人", Name(item.ApplicantUserId)));
-        fields.Add(("申请理由", item.Reason));
-        fields.Add(("申请时间", item.SubmittedAt is { } submitted ? submitted.ToString("yyyy-MM-dd HH:mm") + " UTC" : "未提交"));
-        fields.Add(("当前状态", item.Status switch { CourseAdjustmentStatus.Draft => "草稿", CourseAdjustmentStatus.Submitted => "待审核", CourseAdjustmentStatus.Approved => "已通过", _ => "已驳回" }));
+        fields.Add(("ApprovalForms.Fields.Applicant", Name(item.ApplicantUserId)));
+        fields.Add(("ApprovalForms.Fields.Reason", item.Reason));
+        fields.Add(("ApprovalForms.Fields.SubmittedAt", item.SubmittedAt is { } submitted ? submitted.ToString("yyyy-MM-dd HH:mm") + " UTC" : SharedResourceText.Get("ApprovalForms.Values.NotSubmitted")));
+        fields.Add(("ApprovalForms.Fields.CurrentStatus", item.Status switch { CourseAdjustmentStatus.Draft => SharedResourceText.Get("ApprovalForms.Values.Draft"), CourseAdjustmentStatus.Submitted => SharedResourceText.Get("ApprovalForms.Values.PendingReview"), CourseAdjustmentStatus.Approved => SharedResourceText.Get("ApprovalForms.Values.Approved"), _ => SharedResourceText.Get("ApprovalForms.Values.Rejected") }));
         if (item.ReviewedAt is { } reviewedAt && item.Status is CourseAdjustmentStatus.Approved or CourseAdjustmentStatus.Rejected)
-            fields.Add(("审核意见", $"{item.ReviewComment ?? ""}  {Name(item.ReviewedByUserId)}  {reviewedAt:yyyy-MM-dd HH:mm} UTC".Trim()));
-        if (progress.HistoryIncomplete) fields.Add(("记录说明", "历史审核记录不完整，表中仅列出系统已保存的记录。"));
-        return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", "课程调整申请表", fields, DateTimeOffset.UtcNow, await ApprovalArchiveSettingsController.ReadAsync(db, "CourseAdjustment", ct)),
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "课程调整申请表.docx");
+            fields.Add(("ApprovalForms.Fields.ReviewComment", $"{item.ReviewComment ?? ""}  {Name(item.ReviewedByUserId)}  {reviewedAt:yyyy-MM-dd HH:mm} UTC".Trim()));
+        if (progress.HistoryIncomplete) fields.Add(("ApprovalForms.Fields.RecordNote", SharedResourceText.Get("ApprovalForms.Values.HistoricalReviewIncomplete")));
+        return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", "ApprovalForms.Titles.CourseAdjustment", fields, DateTimeOffset.UtcNow, await ApprovalArchiveSettingsController.ReadAsync(db, "CourseAdjustment", ct)),
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", SharedResourceText.Get("ApprovalForms.Titles.CourseAdjustment") + ".docx");
     }
 
     private async Task<IActionResult> DownloadGradeModificationForm(Guid id, ApprovalProgressResponse progress, CancellationToken ct)
@@ -279,28 +279,28 @@ public sealed partial class ApprovalsController(
                 x.GradeRecord.GradeSheet.EvaluationMethod, x.CurrentScore, x.RequestedScore, x.CurrentResult, x.RequestedResult,
                 x.Status, x.Reason, x.SubmittedAt, x.ApplicantUserId, x.CollegeReviewedByUserId, x.FinalReviewedByUserId }).FirstOrDefaultAsync(ct);
         if (item is null) return NotFound();
-        string Result(GradeResult? result) => result switch { GradeResult.Pass => "通过", GradeResult.Fail => "不通过", null => "未记录", _ => result.ToString()! };
+        string Result(GradeResult? result) => result switch { GradeResult.Pass => SharedResourceText.Get("ApprovalForms.Values.Approval"), GradeResult.Fail => SharedResourceText.Get("ApprovalForms.Values.Fail"), null => SharedResourceText.Get("ApprovalForms.Values.NotRecorded"), _ => result.ToString()! };
         string Score(decimal score, GradeResult? result) => item.EvaluationMethod == GradeEvaluationMethod.Percentage
             ? score.ToString(System.Globalization.CultureInfo.InvariantCulture) : Result(result);
         var ids = new[] { (Guid?)item.ApplicantUserId, item.CollegeReviewedByUserId, item.FinalReviewedByUserId }.Where(x => x.HasValue).Select(x => x!.Value).ToList();
         var names = await db.Users.AsNoTracking().Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.DisplayName, ct);
         string Name(Guid? userId) => userId is { } value && names.TryGetValue(value, out var name) ? name : "";
         var fields = new List<(string Label, string Value)> {
-            ("申请编号", id.ToString()), ("姓名", item.Name), ("学号", item.StudentNumber), ("行政班", item.ClassName),
-            ("课程", item.Course), ("课程编号", item.CourseCode), ("教学班编号", item.TaskNumber), ("开课学期", item.Term),
-            ("修改前成绩", Score(item.CurrentScore, item.CurrentResult)), ("申请后成绩", Score(item.RequestedScore, item.RequestedResult)),
-            ("申请人", Name(item.ApplicantUserId)), ("申请理由", item.Reason), ("申请时间", item.SubmittedAt.ToString("yyyy-MM-dd HH:mm") + " UTC"),
-            ("当前状态", item.Status switch { GradeModificationStatus.TeacherSubmitted => "待学院审核", GradeModificationStatus.CollegeApproved => "待最终审核", GradeModificationStatus.Approved => "已通过", _ => "已驳回" })
+            ("ApprovalForms.Fields.RequestId", id.ToString()), ("ApprovalForms.Fields.Name", item.Name), ("ApprovalForms.Fields.StudentNumber", item.StudentNumber), ("ApprovalForms.Fields.AdministrativeClass", item.ClassName),
+            ("ApprovalForms.Fields.Course", item.Course), ("ApprovalForms.Fields.CourseCode", item.CourseCode), ("ApprovalForms.Fields.ClassCode", item.TaskNumber), ("ApprovalForms.Fields.TeachingTerm", item.Term),
+            ("ApprovalForms.Fields.OriginalGrade", Score(item.CurrentScore, item.CurrentResult)), ("ApprovalForms.Fields.RequestedGrade", Score(item.RequestedScore, item.RequestedResult)),
+            ("ApprovalForms.Fields.Applicant", Name(item.ApplicantUserId)), ("ApprovalForms.Fields.Reason", item.Reason), ("ApprovalForms.Fields.SubmittedAt", item.SubmittedAt.ToString("yyyy-MM-dd HH:mm") + " UTC"),
+            ("ApprovalForms.Fields.CurrentStatus", item.Status switch { GradeModificationStatus.TeacherSubmitted => SharedResourceText.Get("ApprovalForms.Values.PendingCollege"), GradeModificationStatus.CollegeApproved => SharedResourceText.Get("ApprovalForms.Values.PendingFinal"), GradeModificationStatus.Approved => SharedResourceText.Get("ApprovalForms.Values.Approved"), _ => SharedResourceText.Get("ApprovalForms.Values.Rejected") })
         };
         foreach (var step in progress.Steps.Where(x => x.Kind != "submitted"))
         {
             var college = step.Kind.StartsWith("college", StringComparison.Ordinal);
-            var label = step.Kind switch { "collegeApproved" => "学院审核通过", "collegeRejected" => "学院审核驳回", "finalApproved" => "最终审核通过", "finalRejected" => "最终审核驳回", _ => "审核记录" };
+            var label = step.Kind switch { "collegeApproved" => "ApprovalForms.Fields.CollegeApproved", "collegeRejected" => "ApprovalForms.Fields.CollegeRejected", "finalApproved" => "ApprovalForms.Fields.FinalApproved", "finalRejected" => "ApprovalForms.Fields.FinalRejected", _ => "ApprovalForms.Fields.ReviewRecord" };
             fields.Add((label, $"{step.Comment ?? ""}  {Name(college ? item.CollegeReviewedByUserId : item.FinalReviewedByUserId)}  {step.Time:yyyy-MM-dd HH:mm} UTC".Trim()));
         }
-        if (progress.HistoryIncomplete) fields.Add(("记录说明", "历史审核记录不完整，表中仅列出系统已保存的记录。"));
-        return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", "成绩修改申请表", fields, DateTimeOffset.UtcNow, await ApprovalArchiveSettingsController.ReadAsync(db, "GradeModification", ct)),
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "成绩修改申请表.docx");
+        if (progress.HistoryIncomplete) fields.Add(("ApprovalForms.Fields.RecordNote", SharedResourceText.Get("ApprovalForms.Values.HistoricalReviewIncomplete")));
+        return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", "ApprovalForms.Titles.GradeModification", fields, DateTimeOffset.UtcNow, await ApprovalArchiveSettingsController.ReadAsync(db, "GradeModification", ct)),
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", SharedResourceText.Get("ApprovalForms.Titles.GradeModification") + ".docx");
     }
 
     private async Task<IActionResult> DownloadAssessmentDeclarationForm(Guid id, ApprovalProgressResponse progress, CancellationToken ct)
@@ -312,14 +312,14 @@ public sealed partial class ApprovalsController(
                 x.CounselorReviewedByUserId, x.CollegeReviewedByUserId }).FirstOrDefaultAsync(ct);
         if (item is null) return NotFound();
         var fields = new List<(string Label, string Value)> {
-            ("申请编号", id.ToString()), ("姓名", item.Name), ("学号", item.StudentNumber), ("行政班", item.ClassName),
-            ("测评批次", item.Batch), ("测评维度", item.Dimension), ("项目名称", item.Title),
-            ("项目类别", item.Category), ("项目级别", item.Level), ("发生日期", item.OccurredOn.ToString("yyyy-MM-dd")),
-            ("申请时间", item.SubmittedAt is { } submitted ? submitted.ToString("yyyy-MM-dd HH:mm") + " UTC" : "未提交"),
-            ("申报分值", item.ClaimedScore.ToString(System.Globalization.CultureInfo.InvariantCulture)),
-            ("核定分值", item.ApprovedScore?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? ""),
-            ("证明说明", item.EvidenceDescription ?? ""),
-            ("当前状态", item.Status switch { ComprehensiveAssessmentDeclarationStatus.Draft => "草稿", ComprehensiveAssessmentDeclarationStatus.Submitted => "待辅导员审核", ComprehensiveAssessmentDeclarationStatus.CounselorApproved => "待学院审核", ComprehensiveAssessmentDeclarationStatus.Approved => "已通过", ComprehensiveAssessmentDeclarationStatus.Rejected => "已驳回", _ => "已撤回" })
+            ("ApprovalForms.Fields.RequestId", id.ToString()), ("ApprovalForms.Fields.Name", item.Name), ("ApprovalForms.Fields.StudentNumber", item.StudentNumber), ("ApprovalForms.Fields.AdministrativeClass", item.ClassName),
+            ("ApprovalForms.Fields.AssessmentBatch", item.Batch), ("ApprovalForms.Fields.AssessmentDimension", item.Dimension), ("ApprovalForms.Fields.ItemName", item.Title),
+            ("ApprovalForms.Fields.ItemCategory", item.Category), ("ApprovalForms.Fields.ItemLevel", item.Level), ("ApprovalForms.Fields.OccurredOn", item.OccurredOn.ToString("yyyy-MM-dd")),
+            ("ApprovalForms.Fields.SubmittedAt", item.SubmittedAt is { } submitted ? submitted.ToString("yyyy-MM-dd HH:mm") + " UTC" : SharedResourceText.Get("ApprovalForms.Values.NotSubmitted")),
+            ("ApprovalForms.Fields.ClaimedScore", item.ClaimedScore.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            ("ApprovalForms.Fields.ApprovedScore", item.ApprovedScore?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? ""),
+            ("ApprovalForms.Fields.Evidence", item.EvidenceDescription ?? ""),
+            ("ApprovalForms.Fields.CurrentStatus", item.Status switch { ComprehensiveAssessmentDeclarationStatus.Draft => SharedResourceText.Get("ApprovalForms.Values.Draft"), ComprehensiveAssessmentDeclarationStatus.Submitted => SharedResourceText.Get("ApprovalForms.Values.PendingCounselor"), ComprehensiveAssessmentDeclarationStatus.CounselorApproved => SharedResourceText.Get("ApprovalForms.Values.PendingCollege"), ComprehensiveAssessmentDeclarationStatus.Approved => SharedResourceText.Get("ApprovalForms.Values.Approved"), ComprehensiveAssessmentDeclarationStatus.Rejected => SharedResourceText.Get("ApprovalForms.Values.Rejected"), _ => SharedResourceText.Get("ApprovalForms.Values.Withdrawn") })
         };
         var ids = new[] { item.CounselorReviewedByUserId, item.CollegeReviewedByUserId }.Where(x => x.HasValue).Select(x => x!.Value).ToList();
         var names = await db.Users.AsNoTracking().Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.DisplayName, ct);
@@ -328,12 +328,12 @@ public sealed partial class ApprovalsController(
             var counselor = step.Kind.StartsWith("counselor", StringComparison.Ordinal);
             var actorId = counselor ? item.CounselorReviewedByUserId : item.CollegeReviewedByUserId;
             var actor = actorId is { } userId && names.TryGetValue(userId, out var name) ? name : "";
-            var label = step.Kind switch { "counselorApproved" => "辅导员通过", "counselorRejected" => "辅导员驳回", "collegeApproved" => "学院审核通过", "collegeRejected" => "学院审核驳回", _ => "审核记录" };
+            var label = step.Kind switch { "counselorApproved" => "ApprovalForms.Fields.CounselorApproved", "counselorRejected" => "ApprovalForms.Fields.CounselorRejected", "collegeApproved" => "ApprovalForms.Fields.CollegeApproved", "collegeRejected" => "ApprovalForms.Fields.CollegeRejected", _ => "ApprovalForms.Fields.ReviewRecord" };
             fields.Add((label, $"{step.Comment ?? ""}  {actor}  {step.Time:yyyy-MM-dd HH:mm} UTC".Trim()));
         }
-        if (progress.HistoryIncomplete) fields.Add(("记录说明", "历史审核记录不完整，表中仅列出系统已保存的记录。"));
-        return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", "综合测评材料申请表", fields, DateTimeOffset.UtcNow, await ApprovalArchiveSettingsController.ReadAsync(db, "AssessmentDeclaration", ct)),
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "综合测评材料申请表.docx");
+        if (progress.HistoryIncomplete) fields.Add(("ApprovalForms.Fields.RecordNote", SharedResourceText.Get("ApprovalForms.Values.HistoricalReviewIncomplete")));
+        return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", "ApprovalForms.Titles.AssessmentDeclaration", fields, DateTimeOffset.UtcNow, await ApprovalArchiveSettingsController.ReadAsync(db, "AssessmentDeclaration", ct)),
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", SharedResourceText.Get("ApprovalForms.Titles.AssessmentDeclaration") + ".docx");
     }
 
     private async Task<IActionResult> DownloadDormitoryForm(Guid id, ApprovalProgressResponse progress, CancellationToken ct)
@@ -353,13 +353,13 @@ public sealed partial class ApprovalsController(
             return bed is null ? "" : $"{bed.Building} {bed.Room} {bed.BedNumber}";
         }
         var fields = new List<(string Label, string Value)> {
-            ("申请编号", id.ToString()), ("姓名", item.Name), ("学号", item.StudentNumber), ("行政班", item.ClassName),
-            ("申请类型", item.Type == DormitoryApplicationType.Transfer ? "调宿" : "退宿"),
-            ("原床位", Bed(item.CurrentBedId)), ("期望楼栋", item.Building ?? ""), ("期望房间", item.Room ?? ""),
-            ("申请理由", item.Reason), ("申请时间", item.SubmittedAt.ToString("yyyy-MM-dd HH:mm") + " UTC"),
-            ("当前状态", item.Status switch { DormitoryApplicationStatus.Submitted => "待辅导员审核", DormitoryApplicationStatus.CounselorApproved => "待宿舍管理审核", DormitoryApplicationStatus.Approved => "已通过", DormitoryApplicationStatus.Rejected => "已驳回", _ => "已撤回" })
+            ("ApprovalForms.Fields.RequestId", id.ToString()), ("ApprovalForms.Fields.Name", item.Name), ("ApprovalForms.Fields.StudentNumber", item.StudentNumber), ("ApprovalForms.Fields.AdministrativeClass", item.ClassName),
+            ("ApprovalForms.Fields.RequestType", item.Type == DormitoryApplicationType.Transfer ? SharedResourceText.Get("ApprovalForms.Values.TransferBed") : SharedResourceText.Get("ApprovalForms.Values.CheckOut")),
+            ("ApprovalForms.Fields.OriginalBed", Bed(item.CurrentBedId)), ("ApprovalForms.Fields.PreferredBuilding", item.Building ?? ""), ("ApprovalForms.Fields.PreferredRoom", item.Room ?? ""),
+            ("ApprovalForms.Fields.Reason", item.Reason), ("ApprovalForms.Fields.SubmittedAt", item.SubmittedAt.ToString("yyyy-MM-dd HH:mm") + " UTC"),
+            ("ApprovalForms.Fields.CurrentStatus", item.Status switch { DormitoryApplicationStatus.Submitted => SharedResourceText.Get("ApprovalForms.Values.PendingCounselor"), DormitoryApplicationStatus.CounselorApproved => SharedResourceText.Get("ApprovalForms.Values.PendingHousing"), DormitoryApplicationStatus.Approved => SharedResourceText.Get("ApprovalForms.Values.Approved"), DormitoryApplicationStatus.Rejected => SharedResourceText.Get("ApprovalForms.Values.Rejected"), _ => SharedResourceText.Get("ApprovalForms.Values.Withdrawn") })
         };
-        if (item.TargetBedId is not null) fields.Add(("分配床位", Bed(item.TargetBedId)));
+        if (item.TargetBedId is not null) fields.Add(("ApprovalForms.Fields.AssignedBed", Bed(item.TargetBedId)));
         var ids = new[] { item.CounselorReviewedByUserId, item.FinalReviewedByUserId }.Where(x => x.HasValue).Select(x => x!.Value).ToList();
         var names = await db.Users.AsNoTracking().Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.DisplayName, ct);
         foreach (var step in progress.Steps.Where(x => x.Kind != "submitted"))
@@ -367,12 +367,12 @@ public sealed partial class ApprovalsController(
             var counselor = step.Kind.StartsWith("counselor", StringComparison.Ordinal);
             var actorId = counselor ? item.CounselorReviewedByUserId : item.FinalReviewedByUserId;
             var actor = actorId is { } userId && names.TryGetValue(userId, out var name) ? name : "";
-            var label = step.Kind switch { "counselorApproved" => "辅导员通过", "counselorRejected" => "辅导员驳回", "dormitoryApproved" => "宿管审核通过", "dormitoryRejected" => "宿管审核驳回", _ => "审核记录" };
+            var label = step.Kind switch { "counselorApproved" => "ApprovalForms.Fields.CounselorApproved", "counselorRejected" => "ApprovalForms.Fields.CounselorRejected", "dormitoryApproved" => "ApprovalForms.Fields.DormitoryApproved", "dormitoryRejected" => "ApprovalForms.Fields.DormitoryRejected", _ => "ApprovalForms.Fields.ReviewRecord" };
             fields.Add((label, $"{step.Comment ?? ""}  {actor}  {step.Time:yyyy-MM-dd HH:mm} UTC".Trim()));
         }
-        if (progress.HistoryIncomplete) fields.Add(("记录说明", "历史审核记录不完整，表中仅列出系统已保存的记录。"));
-        return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", "住宿申请表", fields, DateTimeOffset.UtcNow, await ApprovalArchiveSettingsController.ReadAsync(db, "DormitoryApplication", ct)),
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "住宿申请表.docx");
+        if (progress.HistoryIncomplete) fields.Add(("ApprovalForms.Fields.RecordNote", SharedResourceText.Get("ApprovalForms.Values.HistoricalReviewIncomplete")));
+        return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", "ApprovalForms.Titles.DormitoryApplication", fields, DateTimeOffset.UtcNow, await ApprovalArchiveSettingsController.ReadAsync(db, "DormitoryApplication", ct)),
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", SharedResourceText.Get("ApprovalForms.Titles.DormitoryApplication") + ".docx");
     }
 
     private async Task<IActionResult> DownloadStatusChangeForm(Guid id, ApprovalProgressResponse progress, CancellationToken ct)
@@ -386,13 +386,13 @@ public sealed partial class ApprovalsController(
                 x.ReceivingCollegeReviewerId, x.ReceivingCollegeReviewedAt }).FirstOrDefaultAsync(ct);
         if (item is null) return NotFound();
         var fields = new List<(string Label, string Value)> {
-            ("申请编号", id.ToString()), ("姓名", item.Name), ("学号", item.StudentNumber),
-            ("原行政班", item.OriginalClass ?? "未记录"), ("异动类型", SSCLabel(item.Type)),
-            ("目标行政班", item.TargetClass ?? ""), ("涉及学期", item.Term ?? ""),
-            ("申请理由", item.Reason), ("申请时间", item.SubmittedAt.ToString("yyyy-MM-dd HH:mm") + " UTC")
+            ("ApprovalForms.Fields.RequestId", id.ToString()), ("ApprovalForms.Fields.Name", item.Name), ("ApprovalForms.Fields.StudentNumber", item.StudentNumber),
+            ("ApprovalForms.Fields.OriginalClass", item.OriginalClass ?? SharedResourceText.Get("ApprovalForms.Values.NotRecorded")), ("ApprovalForms.Fields.StatusChangeType", SSCLabel(item.Type, true)),
+            ("ApprovalForms.Fields.TargetClass", item.TargetClass ?? ""), ("ApprovalForms.Fields.AffectedTerm", item.Term ?? ""),
+            ("ApprovalForms.Fields.Reason", item.Reason), ("ApprovalForms.Fields.SubmittedAt", item.SubmittedAt.ToString("yyyy-MM-dd HH:mm") + " UTC")
         };
-        if (item.ServiceStartDate is { } start) fields.Add(("入伍日期", start.ToString("yyyy-MM-dd")));
-        if (item.DischargeDate is { } discharge) fields.Add(("退役日期", discharge.ToString("yyyy-MM-dd")));
+        if (item.ServiceStartDate is { } start) fields.Add(("ApprovalForms.Fields.ServiceStart", start.ToString("yyyy-MM-dd")));
+        if (item.DischargeDate is { } discharge) fields.Add(("ApprovalForms.Fields.DischargeDate", discharge.ToString("yyyy-MM-dd")));
         var events = await db.StudentStatusChangeEvents.AsNoTracking().Where(x => x.StudentStatusChangeId == id)
             .Select(x => new { x.OccurredAt, x.ActorUserId }).ToListAsync(ct);
         var actorIds = events.Select(x => x.ActorUserId).ToList();
@@ -402,20 +402,20 @@ public sealed partial class ApprovalsController(
         foreach (var step in progress.Steps.Where(x => x.Kind != "submitted"))
         {
             var label = step.Kind switch {
-                "counselorApproved" => "辅导员通过", "counselorRejected" => "辅导员驳回",
-                "collegeApproved" => "学院审核通过", "collegeRejected" => "学院审核驳回",
-                "receivingCollegeApproved" => "接收学院通过", "receivingCollegeRejected" => "接收学院驳回",
-                "finalApproved" => "最终审核通过", "finalRejected" => "最终审核驳回",
-                "cancelled" => "申请撤回", _ => "历史审核"
+                "counselorApproved" => "ApprovalForms.Fields.CounselorApproved", "counselorRejected" => "ApprovalForms.Fields.CounselorRejected",
+                "collegeApproved" => "ApprovalForms.Fields.CollegeApproved", "collegeRejected" => "ApprovalForms.Fields.CollegeRejected",
+                "receivingCollegeApproved" => "ApprovalForms.Fields.ReceivingCollegeApproved", "receivingCollegeRejected" => "ApprovalForms.Fields.ReceivingCollegeRejected",
+                "finalApproved" => "ApprovalForms.Fields.FinalApproved", "finalRejected" => "ApprovalForms.Fields.FinalRejected",
+                "cancelled" => "ApprovalForms.Fields.ApplicationWithdrawn", _ => "ApprovalForms.Fields.HistoricalReview"
             };
             var actorId = step.Kind.StartsWith("receivingCollege", StringComparison.Ordinal) && item.ReceivingCollegeReviewedAt == step.Time
                 ? item.ReceivingCollegeReviewerId : events.FirstOrDefault(x => x.OccurredAt == step.Time)?.ActorUserId;
             var actor = actorId is { } aid && actors.TryGetValue(aid, out var name) ? name : "";
             fields.Add((label, $"{step.Comment ?? ""}  {actor}  {step.Time:yyyy-MM-dd HH:mm} UTC".Trim()));
         }
-        if (progress.HistoryIncomplete) fields.Add(("记录说明", "历史审核记录不完整，表中仅列出系统已保存的记录。"));
-        return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", "学籍异动申请表", fields, DateTimeOffset.UtcNow, await ApprovalArchiveSettingsController.ReadAsync(db, "StudentStatusChange", ct)),
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "学籍异动申请表.docx");
+        if (progress.HistoryIncomplete) fields.Add(("ApprovalForms.Fields.RecordNote", SharedResourceText.Get("ApprovalForms.Values.HistoricalReviewIncomplete")));
+        return File(ApprovalFormWordGenerator.Generate(brandingOptions?.InstitutionName ?? "", "ApprovalForms.Titles.StudentStatusChange", fields, DateTimeOffset.UtcNow, await ApprovalArchiveSettingsController.ReadAsync(db, "StudentStatusChange", ct)),
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", SharedResourceText.Get("ApprovalForms.Titles.StudentStatusChange") + ".docx");
     }
 
 
@@ -777,7 +777,7 @@ public sealed partial class ApprovalsController(
     public async Task<ActionResult<ApprovalReviewedResult>> GetReviewed(int page = 1, int pageSize = 20, CancellationToken ct = default)
     {
         if (page < 1 || pageSize is < 1 or > 100 || (long)page * pageSize > 100000)
-            return ValidationProblem("page 必须大于 0，pageSize 必须在 1 到 100 之间，且分页窗口不能超过 100000 条。");
+            return ValidationProblem(SharedResourceText.Get("Approvals.Pagination.Invalid"));
 
         var userId = scope.Current.UserId;
         var take = page * pageSize;
@@ -902,9 +902,9 @@ public sealed partial class ApprovalsController(
         int? overdueHours = null)
     {
         if (page < 1 || pageSize is < 1 or > 100 || (long)page * pageSize > 100000)
-            return ValidationProblem("page 必须大于 0，pageSize 必须在 1 到 100 之间，且分页窗口不能超过 100000 条。");
+            return ValidationProblem(SharedResourceText.Get("Approvals.Pagination.Invalid"));
         if (overdueHours is < 1 or > 8760)
-            return ValidationProblem("等待时长必须在 1 到 8760 小时之间。");
+            return ValidationProblem(SharedResourceText.Get("Approvals.Settings.WaitDurationRange"));
 
         var timelinessEnabled = await db.SystemFeatureSettings.AsNoTracking().AnyAsync(x => x.Key == "ApprovalTimeliness" && x.IsEnabled, ct);
         if (timelinessEnabled) oldestFirst = true;
@@ -1048,13 +1048,13 @@ public sealed partial class ApprovalsController(
             var gradeBatches = Scoped<GradeSubmissionBatch>(x => x.Status == GradeSheetStatus.Submitted);
             await AddPending("GradeSubmissionBatch", gradeBatches, x => x.SubmittedAt, x => x.Id,
                 x => new ApprovalItem(x.Id, "GradeSubmissionBatch", "部分成绩审核",
-                    $"《{x.GradeSheet!.TeachingTask!.Course!.Name}》", "部分学生成绩待审核",
+                    $"《{x.GradeSheet!.TeachingTask!.Course!.Name}》", SharedResourceText.GetDefault("Notifications.Templates.Grades.BatchPending"),
                     x.SubmittedAt, x.GradeSheet.TeachingTask.Course.College!.Name, null, x.GradeSheetId));
 
             var experimentGrades = Scoped<ExperimentGradeSheet>(x => x.Status == ExperimentGradeSheetStatus.Submitted && x.ExperimentProject!.TeachingTask!.Status == TeachingTaskStatus.Published);
             await AddPending("ExperimentGradeSheet", experimentGrades, x => x.SubmittedAt ?? x.CreatedAt, x => x.Id,
                 x => new ApprovalItem(x.Id, "ExperimentGradeSheet", "实验成绩审核",
-                    x.ExperimentProject!.Name, "实验成绩待审核", x.SubmittedAt ?? x.CreatedAt,
+                    x.ExperimentProject!.Name, SharedResourceText.GetDefault("Notifications.Templates.ExperimentGrades.Pending"), x.SubmittedAt ?? x.CreatedAt,
                     x.ExperimentProject.TeachingTask!.Course!.College!.Name));
 
             var campusApplications = Scoped<CampusRegistrationApplication>(x => x.Status == CampusRegistrationApplicationStatus.PendingReview);
@@ -1295,9 +1295,9 @@ public sealed partial class ApprovalsController(
         if (studentId is null) return StudentNotFound();
         if (!await IsStudentCourseAvailableForApplicationAsync(
                 studentId.Value, req.TeachingTaskId, ct))
-            return ConflictProblem("该课程不在您当前或已发布课表的修读课程中，请刷新课程列表后重试。");
+            return ConflictProblem(SharedResourceText.Get("Approvals.Course.NotInCurrentSchedule"));
         if (await db.CourseExemptions.AnyAsync(x => x.StudentId == studentId && x.TeachingTaskId == req.TeachingTaskId && x.Status == ApprovalStatus.Submitted, ct))
-            return ConflictProblem("该课程已有免修申请在审核中。");
+            return ConflictProblem(SharedResourceText.Get("Approvals.Exemption.AlreadyPending"));
         var ex = new CourseExemption { StudentId = studentId.Value, TeachingTaskId = req.TeachingTaskId, Reason = req.Reason.Trim(), ReviewerRoleSnapshot = await ReviewerRoleForNewRequest("CourseExemption", ct) };
         if (prepared is not null && files is not null)
         {
@@ -1323,7 +1323,7 @@ public sealed partial class ApprovalsController(
         var ex = await Scoped<CourseExemption>(x => x.Id == id).AsTracking().Include(x => x.TeachingTask).ThenInclude(x => x!.Course).FirstOrDefaultAsync(ct);
         if (ex is null) return NotFound();
         if (!CanReviewSnapshot(ex.ReviewerRoleSnapshot)) return Forbid();
-        if (ex.Status != ApprovalStatus.Submitted) return ConflictProblem("申请已处理，不能重复审核。");
+        if (ex.Status != ApprovalStatus.Submitted) return ConflictProblem(SharedResourceText.Get("Approvals.Request.AlreadyProcessed"));
         ex.Status = ApprovalStatus.Approved; ex.ReviewedAt = DateTime.UtcNow; ex.ReviewedByUserId = scope.Current.UserId; ex.ReviewComment = body?.Comment?.Trim();
         db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "CourseExemption", ApprovalId = ex.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = ex.ReviewedAt.Value, Approved = true, Comment = ex.ReviewComment });
         var eligibility = await db.ExamEligibilityDecisions.FirstOrDefaultAsync(x => x.TeachingTaskId == ex.TeachingTaskId && x.StudentId == ex.StudentId && x.Cancelled, ct);
@@ -1347,11 +1347,11 @@ public sealed partial class ApprovalsController(
         var ex = await Scoped<CourseExemption>(x => x.Id == id).AsTracking().FirstOrDefaultAsync(ct);
         if (ex is null) return NotFound();
         if (!CanReviewSnapshot(ex.ReviewerRoleSnapshot)) return Forbid();
-        if (ex.Status != ApprovalStatus.Submitted) return ConflictProblem("申请已处理，不能重复审核。");
+        if (ex.Status != ApprovalStatus.Submitted) return ConflictProblem(SharedResourceText.Get("Approvals.Request.AlreadyProcessed"));
         ex.Status = ApprovalStatus.Rejected; ex.ReviewedAt = DateTime.UtcNow; ex.ReviewComment = body.Comment?.Trim(); ex.ReviewedByUserId = scope.Current.UserId;
         db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "CourseExemption", ApprovalId = ex.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = ex.ReviewedAt.Value, Approved = false, Comment = ex.ReviewComment });
         await db.SaveChangesAsync(ct);
-        await NotifyStudent(ex.StudentId, "免修申请已驳回", ex.ReviewComment ?? "审核未通过。", ct);
+        await NotifyStudent(ex.StudentId, "免修申请已驳回", ex.ReviewComment ?? SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangeRejectedDetail"), ct);
         return NoContent();
     }
 
@@ -1389,9 +1389,9 @@ public sealed partial class ApprovalsController(
         if (sid is null) return StudentNotFound();
         if (!await IsStudentCourseAvailableForApplicationAsync(
                 sid.Value, req.TeachingTaskId, ct))
-            return ConflictProblem("该课程不在您当前或已发布课表的修读课程中，请刷新课程列表后重试。");
+            return ConflictProblem(SharedResourceText.Get("Approvals.Course.NotInCurrentSchedule"));
         if (await db.DeferredExams.AnyAsync(x => x.StudentId == sid && x.TeachingTaskId == req.TeachingTaskId && x.Status == ApprovalStatus.Submitted, ct))
-            return ConflictProblem("该课程已有缓考申请在审核中。");
+            return ConflictProblem(SharedResourceText.Get("Approvals.DeferredExam.AlreadyPending"));
         var d = new DeferredExam { StudentId = sid.Value, TeachingTaskId = req.TeachingTaskId, Reason = req.Reason.Trim(), ReviewerRoleSnapshot = await ReviewerRoleForNewRequest("DeferredExam", ct) };
         if (prepared is not null && files is not null)
         {
@@ -1416,7 +1416,7 @@ public sealed partial class ApprovalsController(
         var d = await Scoped<DeferredExam>(x => x.Id == id).AsTracking().Include(x => x.TeachingTask).ThenInclude(x => x!.Course).FirstOrDefaultAsync(ct);
         if (d is null) return NotFound();
         if (!CanReviewSnapshot(d.ReviewerRoleSnapshot)) return Forbid();
-        if (d.Status != ApprovalStatus.Submitted) return ConflictProblem("申请已处理，不能重复审核。");
+        if (d.Status != ApprovalStatus.Submitted) return ConflictProblem(SharedResourceText.Get("Approvals.Request.AlreadyProcessed"));
         d.Status = ApprovalStatus.Approved; d.ReviewedAt = DateTime.UtcNow; d.ReviewedByUserId = scope.Current.UserId; d.ReviewComment = body?.Comment?.Trim();
         db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "DeferredExam", ApprovalId = d.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = d.ReviewedAt.Value, Approved = true, Comment = d.ReviewComment });
         var eligibility = await db.ExamEligibilityDecisions.FirstOrDefaultAsync(x => x.TeachingTaskId == d.TeachingTaskId && x.StudentId == d.StudentId && x.Cancelled, ct);
@@ -1440,11 +1440,11 @@ public sealed partial class ApprovalsController(
         var d = await Scoped<DeferredExam>(x => x.Id == id).AsTracking().FirstOrDefaultAsync(ct);
         if (d is null) return NotFound();
         if (!CanReviewSnapshot(d.ReviewerRoleSnapshot)) return Forbid();
-        if (d.Status != ApprovalStatus.Submitted) return ConflictProblem("申请已处理，不能重复审核。");
+        if (d.Status != ApprovalStatus.Submitted) return ConflictProblem(SharedResourceText.Get("Approvals.Request.AlreadyProcessed"));
         d.Status = ApprovalStatus.Rejected; d.ReviewedAt = DateTime.UtcNow; d.ReviewComment = body.Comment?.Trim(); d.ReviewedByUserId = scope.Current.UserId;
         db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "DeferredExam", ApprovalId = d.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = d.ReviewedAt.Value, Approved = false, Comment = d.ReviewComment });
         await db.SaveChangesAsync(ct);
-        await NotifyStudent(d.StudentId, "缓考申请已驳回", d.ReviewComment ?? "审核未通过。", ct);
+        await NotifyStudent(d.StudentId, "缓考申请已驳回", d.ReviewComment ?? SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangeRejectedDetail"), ct);
         return NoContent();
     }
 
@@ -1458,18 +1458,18 @@ public sealed partial class ApprovalsController(
         if (record is null) return NotFound();
         if (!record.PublishedAt.HasValue &&
             record.GradeSheet!.Status != GradeSheetStatus.Published)
-            return ConflictProblem("只能修改已发布的成绩。");
+            return ConflictProblem(SharedResourceText.Get("Approvals.GradeModification.PublishedOnly"));
         if (record.GradeSheet!.EvaluationMethod == GradeEvaluationMethod.Percentage &&
             req.RequestedScore is not (>= 0 and <= 100))
-            return ValidationProblem("百分制调整后成绩必须在 0 到 100 之间。");
+            return ValidationProblem(SharedResourceText.Get("Approvals.GradeModification.ScoreRange"));
         if (record.GradeSheet.EvaluationMethod != GradeEvaluationMethod.Percentage &&
             (!req.RequestedResult.HasValue ||
              !GradeCalculator.IsResultValid(record.GradeSheet.EvaluationMethod, req.RequestedResult)))
-            return ValidationProblem("调整等级制或通过/不通过制成绩时必须填写有效的最终评价。");
+            return ValidationProblem(SharedResourceText.Get("Approvals.GradeModification.FinalResultRequired"));
         if (await db.GradeModifications.AnyAsync(x => x.GradeRecordId == req.GradeRecordId &&
             (x.Status == GradeModificationStatus.TeacherSubmitted ||
              x.Status == GradeModificationStatus.CollegeApproved), ct))
-            return ConflictProblem("该成绩已有修改申请在审批中。");
+            return ConflictProblem(SharedResourceText.Get("Approvals.GradeModification.AlreadyPending"));
         var gm = new GradeModification
         {
             GradeRecordId = req.GradeRecordId,
@@ -1485,7 +1485,7 @@ public sealed partial class ApprovalsController(
         var gmInfo = await db.GradeModifications.Where(x => x.Id == gm.Id)
             .Select(x => new { StudentName = x.GradeRecord!.Student!.Name, CourseName = x.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name, x.CurrentScore, x.RequestedScore })
             .FirstAsync(ct);
-        await NotificationService.SendToRoleAsync(db, SystemRoles.CollegeAdmin, "成绩修改待审核",
+        await NotificationService.SendToRoleAsync(db, SystemRoles.CollegeAdmin, SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangePending"),
             $"{gmInfo.StudentName} — 《{gmInfo.CourseName}》{gmInfo.CurrentScore}→{gmInfo.RequestedScore}",
             linkUrl: $"/approvals?tab=pending&type=GradeModification&id={gm.Id}",
             cancellationToken: ct,
@@ -1502,14 +1502,14 @@ public sealed partial class ApprovalsController(
             .Include(x => x.GradeRecord).ThenInclude(x => x!.GradeSheet).ThenInclude(x => x!.TeachingTask).ThenInclude(x => x!.Course)
             .FirstOrDefaultAsync(ct);
         if (gm is null) return NotFound();
-        if (gm.Status != GradeModificationStatus.TeacherSubmitted) return ConflictProblem("状态不正确。");
+        if (gm.Status != GradeModificationStatus.TeacherSubmitted) return ConflictProblem(SharedResourceText.Get("Approvals.GradeModification.InvalidState"));
         gm.Status = GradeModificationStatus.CollegeApproved; gm.CollegeReviewedAt = DateTime.UtcNow; gm.CollegeReviewedByUserId = scope.Current.UserId;
         db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "GradeModification", ApprovalId = gm.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = gm.CollegeReviewedAt.Value, Approved = true, Stage = "college" });
         await db.SaveChangesAsync(ct);
         await NotificationService.SendToRoleAsync(
             db,
             SystemRoles.AcademicAdmin,
-            "成绩修改待校级审核",
+            SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangePendingFinal"),
             $"{gm.GradeRecord!.Student!.Name} — 《{gm.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name}》",
             linkUrl: $"/approvals?tab=pending&type=GradeModification&id={gm.Id}",
             cancellationToken: ct,
@@ -1530,7 +1530,7 @@ public sealed partial class ApprovalsController(
             .ThenInclude(x => x!.Course)
             .FirstOrDefaultAsync(ct);
         if (gm is null) return NotFound();
-        if (gm.Status != GradeModificationStatus.CollegeApproved) return ConflictProblem("需先通过学院审核。");
+        if (gm.Status != GradeModificationStatus.CollegeApproved) return ConflictProblem(SharedResourceText.Get("Approvals.GradeModification.CollegeApprovalRequired"));
         gm.Status = GradeModificationStatus.Approved; gm.FinalReviewedAt = DateTime.UtcNow; gm.FinalReviewedByUserId = scope.Current.UserId;
         db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "GradeModification", ApprovalId = gm.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = gm.FinalReviewedAt.Value, Approved = true, Stage = "final" });
         // Auto-apply: update grade record
@@ -1556,8 +1556,8 @@ public sealed partial class ApprovalsController(
         await NotificationService.SendAsync(
             db,
             gm.ApplicantUserId,
-            "成绩修改已通过",
-            "您的成绩修改申请已通过三级审批并生效。",
+            SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangeApproved"),
+            SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangeApprovedDetail"),
             "/approvals",
             ct,
             NotificationCategory.Grade);
@@ -1568,8 +1568,8 @@ public sealed partial class ApprovalsController(
             await NotificationService.SendAsync(
                 db,
                 studentUserId.Value,
-                "成绩已更新",
-                $"《{gm.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name}》成绩已由 {gm.CurrentScore} 调整为 {gm.RequestedScore}。",
+                SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeUpdated"),
+                SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeUpdatedDetail", gm.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name, gm.CurrentScore, gm.RequestedScore),
                 "/grades",
                 ct,
                 NotificationCategory.Grade);
@@ -1586,7 +1586,7 @@ public sealed partial class ApprovalsController(
         if (gm.Status != GradeModificationStatus.TeacherSubmitted &&
             (gm.Status != GradeModificationStatus.CollegeApproved ||
              !(scope.Current.IsInRole(SystemRoles.AcademicAdmin) || scope.Current.IsInRole(SystemRoles.SuperAdmin))))
-            return ConflictProblem("当前角色或阶段不能驳回该申请。");
+            return ConflictProblem(SharedResourceText.Get("Approvals.Request.RejectionNotAllowed"));
         var previousStatus = gm.Status;
         gm.Status = GradeModificationStatus.Rejected; gm.ReviewComment = body.Comment?.Trim();
         if (previousStatus == GradeModificationStatus.TeacherSubmitted) { gm.CollegeReviewedAt = DateTime.UtcNow; gm.CollegeReviewedByUserId = scope.Current.UserId; }
@@ -1599,8 +1599,8 @@ public sealed partial class ApprovalsController(
         await NotificationService.SendAsync(
             db,
             gm.ApplicantUserId,
-            "成绩修改已驳回",
-            gm.ReviewComment ?? "审核未通过。",
+            SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangeRejected"),
+            gm.ReviewComment ?? SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangeRejectedDetail"),
             "/approvals",
             ct,
             NotificationCategory.Grade);
@@ -1612,7 +1612,7 @@ public sealed partial class ApprovalsController(
                 .FirstOrDefaultAsync(ct);
             if (studentUserId.HasValue)
                 await NotificationService.SendAsync(db, studentUserId.Value,
-                    "成绩异议后续审批未通过", gm.ReviewComment ?? "成绩修改审批未通过。",
+                    SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeAppealCorrectionRejected"), gm.ReviewComment ?? SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeAppealCorrectionRejectedDetail"),
                     "/grades", ct, NotificationCategory.Grade);
         }
         return NoContent();
@@ -1724,7 +1724,7 @@ public sealed partial class ApprovalsController(
         var sid = await GetStudentIdAsync(ct);
         if (sid is null) return StudentNotFound();
         if (req.OriginalCourseId == req.SubstituteCourseId)
-            return ConflictProblem("被替代课程和替代课程不能相同。");
+            return ConflictProblem(SharedResourceText.Get("Approvals.Substitution.CoursesMustDiffer"));
         var isAssignedCourse = await db.TeachingTasks.AsNoTracking()
             .AnyAsync(task =>
                 task.CourseId == req.OriginalCourseId &&
@@ -1755,7 +1755,7 @@ public sealed partial class ApprovalsController(
                 ct);
         var canReplaceOriginal = isAssignedCourse || hasFailedOriginal;
         if (!canReplaceOriginal)
-            return ConflictProblem("被替代课程必须是当前或已发布课表的修读课程，或已有未通过成绩的课程。");
+            return ConflictProblem(SharedResourceText.Get("Approvals.Substitution.OriginalCourseRequired"));
         var hasPassedSubstitute = await db.GradeRecords.AsNoTracking()
             .AnyAsync(x =>
                 x.StudentId == sid.Value &&
@@ -1765,7 +1765,7 @@ public sealed partial class ApprovalsController(
                 (x.IsPassed == true || x.IsPassed == null && x.TotalScore >= 60),
                 ct);
         if (!hasPassedSubstitute)
-            return ConflictProblem("替代课程必须具有已发布且及格的成绩。");
+            return ConflictProblem(SharedResourceText.Get("Approvals.Substitution.PassingPublishedGradeRequired"));
         var applicant = await db.Students.AsNoTracking().Where(x => x.Id == sid.Value)
             .Select(x => new { MajorId = x.AdministrativeClass!.MajorId, Grade = x.AdministrativeClass.Grade })
             .FirstAsync(ct);
@@ -1778,9 +1778,9 @@ public sealed partial class ApprovalsController(
             .ThenByDescending(x => x.EffectiveGrade.HasValue)
             .FirstOrDefaultAsync(ct);
         if (rule is null)
-            return ConflictProblem("该课程组合未配置适用的等价课程规则，暂不能申请替代。");
+            return ConflictProblem(SharedResourceText.Get("Approvals.Substitution.EquivalencyRuleMissing"));
         if (await db.CourseSubstitutions.AnyAsync(x => x.StudentId == sid && x.OriginalCourseId == req.OriginalCourseId && x.Status == ApprovalStatus.Submitted, ct))
-            return ConflictProblem("该课程已有替代申请在审核中。");
+            return ConflictProblem(SharedResourceText.Get("Approvals.Substitution.AlreadyPending"));
         var cs = new CourseSubstitution { StudentId = sid.Value, OriginalCourseId = req.OriginalCourseId, SubstituteCourseId = req.SubstituteCourseId, CourseEquivalencyRuleId = rule.Id, Reason = req.Reason.Trim(), ReviewerRoleSnapshot = await ReviewerRoleForNewRequest("CourseSubstitution", ct) };
         db.CourseSubstitutions.Add(cs);
         await db.SaveChangesAsync(ct);
@@ -1798,7 +1798,7 @@ public sealed partial class ApprovalsController(
         var cs = await Scoped<CourseSubstitution>(x => x.Id == id).AsTracking().Include(x => x.Student).Include(x => x.OriginalCourse).Include(x => x.SubstituteCourse).FirstOrDefaultAsync(ct);
         if (cs is null) return NotFound();
         if (!CanReviewSnapshot(cs.ReviewerRoleSnapshot)) return Forbid();
-        if (cs.Status != ApprovalStatus.Submitted) return ConflictProblem("申请已处理，不能重复审核。");
+        if (cs.Status != ApprovalStatus.Submitted) return ConflictProblem(SharedResourceText.Get("Approvals.Request.AlreadyProcessed"));
         cs.Status = ApprovalStatus.Approved; cs.ReviewedAt = DateTime.UtcNow; cs.ReviewedByUserId = scope.Current.UserId; cs.ReviewComment = body?.Comment?.Trim();
         db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "CourseSubstitution", ApprovalId = cs.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = cs.ReviewedAt.Value, Approved = true, Comment = cs.ReviewComment });
         // Do not fabricate or edit a grade record.  Formal curriculum and
@@ -1815,11 +1815,11 @@ public sealed partial class ApprovalsController(
         var cs = await Scoped<CourseSubstitution>(x => x.Id == id).AsTracking().FirstOrDefaultAsync(ct);
         if (cs is null) return NotFound();
         if (!CanReviewSnapshot(cs.ReviewerRoleSnapshot)) return Forbid();
-        if (cs.Status != ApprovalStatus.Submitted) return ConflictProblem("申请已处理，不能重复审核。");
+        if (cs.Status != ApprovalStatus.Submitted) return ConflictProblem(SharedResourceText.Get("Approvals.Request.AlreadyProcessed"));
         cs.Status = ApprovalStatus.Rejected; cs.ReviewedAt = DateTime.UtcNow; cs.ReviewComment = body.Comment?.Trim(); cs.ReviewedByUserId = scope.Current.UserId;
         db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "CourseSubstitution", ApprovalId = cs.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = cs.ReviewedAt.Value, Approved = false, Comment = cs.ReviewComment });
         await db.SaveChangesAsync(ct);
-        await NotifyStudent(cs.StudentId, "课程替代申请已驳回", cs.ReviewComment ?? "审核未通过。", ct);
+        await NotifyStudent(cs.StudentId, "课程替代申请已驳回", cs.ReviewComment ?? SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangeRejectedDetail"), ct);
         return NoContent();
     }
 
@@ -1964,7 +1964,7 @@ public sealed partial class ApprovalsController(
                  enrollment.CourseSelectionOffering!.TeachingTaskId ==
                      task.Id)),
             ct);
-    private ActionResult StudentNotFound() => Conflict(new ProblemDetails { Title = "未关联学生档案", Detail = "当前账号未关联有效学生档案。", Status = 409 });
+    private ActionResult StudentNotFound() => Conflict(new ProblemDetails { Title = SharedResourceText.Get("Approvals.Messages.StudentNotLinked"), Detail = SharedResourceText.Get("Grades.Errors.TheCurrentAccountIsNotLinkedToAValidStudentRecord"), Status = 409 });
 
     private async Task NotifyManagers(string type, Guid id, string title, string content, string? reviewerRole, CancellationToken ct)
     {
@@ -1975,11 +1975,19 @@ public sealed partial class ApprovalsController(
             await NotificationService.SendToRoleAsync(db, SystemRoles.AcademicAdmin, title, content, linkUrl: linkUrl, cancellationToken: ct, category: NotificationCategory.Approval);
     }
     private async Task NotifyStudent(Guid sid, string title, string content, CancellationToken ct) { var uid = await db.Students.Where(s => s.Id == sid).Select(s => s.UserId).FirstOrDefaultAsync(ct); if (uid.HasValue) await NotificationService.SendAsync(db, uid.Value, title, content, "/approvals", ct, NotificationCategory.Approval); }
-    private async Task NotifyCollege(GradeModification gm, CancellationToken ct) { await NotificationService.SendToRoleAsync(db, SystemRoles.CollegeAdmin, "成绩修改待审核", $"{gm.GradeRecord!.Student!.Name} — 《{gm.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name}》{gm.CurrentScore}→{gm.RequestedScore}", cancellationToken: ct, category: NotificationCategory.Grade); }
+    private async Task NotifyCollege(GradeModification gm, CancellationToken ct) { await NotificationService.SendToRoleAsync(db, SystemRoles.CollegeAdmin, SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangePending"), $"{gm.GradeRecord!.Student!.Name} — 《{gm.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name}》{gm.CurrentScore}→{gm.RequestedScore}", cancellationToken: ct, category: NotificationCategory.Grade); }
     private async Task NotifyRole(string role, string title, string content, CancellationToken ct) { await NotificationService.SendToRoleAsync(db, role, title, content, cancellationToken: ct, category: NotificationCategory.Approval); }
 
-    private static string SSCLabel(StudentStatusChangeType t) => t switch { StudentStatusChangeType.Suspension => "休学", StudentStatusChangeType.Resumption => "复学", StudentStatusChangeType.Withdrawal => "退学", StudentStatusChangeType.Enlistment => "入伍保留学籍", StudentStatusChangeType.Demotion => "降级", StudentStatusChangeType.ClassTransfer => "转班", StudentStatusChangeType.MajorTransfer => "转专业", StudentStatusChangeType.DataCorrection => "档案纠错", _ => "异动" };
-    private static string CALabel(CourseAdjustmentType t) => t switch { CourseAdjustmentType.Reschedule => "调课", CourseAdjustmentType.Cancel => "停课", CourseAdjustmentType.Makeup => "补课", CourseAdjustmentType.Substitute => "代课", _ => "调停课" };
+    private static string SSCLabel(StudentStatusChangeType t, bool useRequestCulture = false)
+    {
+        var key = t switch { StudentStatusChangeType.Suspension => "ApprovalForms.Types.Status.Suspension", StudentStatusChangeType.Resumption => "ApprovalForms.Types.Status.Resumption", StudentStatusChangeType.Withdrawal => "ApprovalForms.Types.Status.Withdrawal", StudentStatusChangeType.Enlistment => "ApprovalForms.Types.Status.Enlistment", StudentStatusChangeType.Demotion => "ApprovalForms.Types.Status.Demotion", StudentStatusChangeType.ClassTransfer => "ApprovalForms.Types.Status.ClassTransfer", StudentStatusChangeType.MajorTransfer => "ApprovalForms.Types.Status.MajorTransfer", StudentStatusChangeType.DataCorrection => "ApprovalForms.Types.Status.DataCorrection", _ => "ApprovalForms.Types.Status.Other" };
+        return useRequestCulture ? SharedResourceText.Get(key) : SharedResourceText.GetDefault(key);
+    }
+    private static string CALabel(CourseAdjustmentType t, bool useRequestCulture = false)
+    {
+        var key = t switch { CourseAdjustmentType.Reschedule => "ApprovalForms.Types.Adjustment.Reschedule", CourseAdjustmentType.Cancel => "ApprovalForms.Types.Adjustment.Cancel", CourseAdjustmentType.Makeup => "ApprovalForms.Types.Adjustment.Makeup", CourseAdjustmentType.Substitute => "ApprovalForms.Types.Adjustment.Substitute", _ => "ApprovalForms.Types.Adjustment.Other" };
+        return useRequestCulture ? SharedResourceText.Get(key) : SharedResourceText.GetDefault(key);
+    }
     private ActionResult ConflictProblem(string d) => Conflict(new ProblemDetails
     {
         Title = SharedResourceText.Get(localizer, "Approvals.Errors.Title"),

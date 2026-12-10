@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 using Jiaowu.Api.Controllers;
+using Jiaowu.Api.Infrastructure.Localization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Jiaowu.Api.Tests;
@@ -28,14 +29,13 @@ public sealed class GradeErrorLocalizationTests
     [Fact]
     public void ParameterizedMessagesPreserveNamesAndFollowCulture()
     {
-        var method = typeof(GradesController).GetMethod("GradeMessage", BindingFlags.NonPublic | BindingFlags.Static)!;
         var original = CultureInfo.CurrentUICulture;
         try
         {
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
-            Assert.Equal("Row 12: 张三 is missing a grade.", method.Invoke(null, ["第 12 行：张三缺少成绩。", "Row 12: 张三 is missing a grade."]));
+            Assert.Equal("张三 is missing a grade for “实验”.", SharedResourceText.Get("Grades.Messages.ItemGradeRequired", "张三", "实验"));
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("zh-CN");
-            Assert.Equal("第 12 行：张三缺少成绩。", method.Invoke(null, ["第 12 行：张三缺少成绩。", "Row 12: 张三 is missing a grade."]));
+            Assert.Equal("张三缺少“实验”成绩。", SharedResourceText.Get("Grades.Messages.ItemGradeRequired", "张三", "实验"));
         }
         finally { CultureInfo.CurrentUICulture = original; }
     }

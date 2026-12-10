@@ -238,7 +238,7 @@ onMounted(loadReleases)
   <section class="update-panel">
     <header class="update-heading">
       <div>
-        <span>SELF-HOSTED OTA</span>
+        <span>{{ t('displayLabels.selfHostedOta') }}</span>
         <h3>{{ t('appUpdates.title') }}</h3><p>{{ t('appUpdates.description') }}</p>
       </div>
       <div class="heading-actions">
@@ -257,8 +257,8 @@ onMounted(loadReleases)
 
     <div class="update-filter">
       <el-select v-model="filter.platform" clearable :placeholder="t('appUpdates.allPlatforms')">
-        <el-option label="Android" value="Android" />
-        <el-option label="iOS" value="Ios" />
+        <el-option :label="t('displayLabels.android')" value="Android" />
+        <el-option :label="t('displayLabels.ios')" value="Ios" />
       </el-select>
       <el-select v-model="filter.channel" clearable :placeholder="t('appUpdates.allChannels')">
         <el-option :label="t('appUpdates.production')" value="Production" /><el-option :label="t('appUpdates.staging')" value="Staging" />
@@ -339,8 +339,8 @@ onMounted(loadReleases)
         <div class="form-grid">
           <el-form-item :label="t('appUpdates.platform')">
             <el-select v-model="form.platform">
-              <el-option label="Android" value="Android" />
-              <el-option label="iOS" value="Ios" />
+              <el-option :label="t('displayLabels.android')" value="Android" />
+              <el-option :label="t('displayLabels.ios')" value="Ios" />
             </el-select>
           </el-form-item>
           <el-form-item :label="t('appUpdates.channel')">

@@ -44,7 +44,7 @@ public sealed class TeachingTasksController(
     {
         pageSize = Math.Clamp(pageSize, 10, 100);
         if (!CursorToken.TryDecode<TaskCursor>(cursor, out var after))
-            return BadRequest("教学任务游标无效。");
+            return BadRequest(SharedResourceText.Get("TeachingTasks.Messages.InvalidCursor"));
         var source = ScopedTasks().AsNoTracking();
         if (academicTermId.HasValue)
             source = source.Where(x => x.AcademicTermId == academicTermId);
@@ -146,7 +146,7 @@ public sealed class TeachingTasksController(
         var url = Normalize(request.Url);
         if (url is not null && (url.Length > 2048 || !Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
             uri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(uri.UserInfo)))
-            return ValidationProblem("请输入有效的 HTTPS Moodle 课程链接，且不能包含账号密码。");
+            return ValidationProblem(SharedResourceText.Get("TeachingTasks.Messages.InvalidMoodleUrl"));
         task.MoodleCourseUrl = url;
         await db.SaveChangesAsync(cancellationToken);
         return NoContent();
@@ -173,7 +173,7 @@ public sealed class TeachingTasksController(
         var url = Normalize(request.Url);
         if (url is null || url.Length > 2048 || !Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
             uri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(uri.UserInfo))
-            return ValidationProblem("请输入有效的 HTTPS Moodle 课程链接，且不能包含账号密码。");
+            return ValidationProblem(SharedResourceText.Get("TeachingTasks.Messages.InvalidMoodleUrl"));
         var tasks = ScopedTasks().Where(x => x.AcademicTermId == request.AcademicTermId && x.CourseId == request.CourseId && x.Status == TeachingTaskStatus.Published);
         var updated = await tasks.Where(x => x.MoodleCourseUrl == null)
             .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.MoodleCourseUrl, url), cancellationToken);
@@ -331,7 +331,7 @@ public sealed class TeachingTasksController(
         if (task is null) return NotFound();
         if (!CanManage(task.Course!)) return Forbid();
         if (task.Status != TeachingTaskStatus.Draft)
-            return ConflictProblem("已发布或已结课的教学任务不可直接修改。");
+            return ConflictProblem(SharedResourceText.Get("TeachingTasks.Messages.PublishedOrClosedCannotEdit"));
         var validation = await ValidateRequestAsync(request, cancellationToken);
         if (validation is not null) return validation;
 
@@ -362,7 +362,7 @@ public sealed class TeachingTasksController(
         if (task is null) return NotFound();
         if (!CanManage(task.Course!)) return Forbid();
         if (task.Status is not (TeachingTaskStatus.Draft or TeachingTaskStatus.Closed))
-            return ConflictProblem("仅草稿或已归档的教学任务可以删除。");
+            return ConflictProblem(SharedResourceText.Get("TeachingTasks.Messages.OnlyDraftOrArchivedCanDelete"));
         db.TeachingTasks.Remove(task);
         return await SaveAsync(
             id,
@@ -400,7 +400,7 @@ public sealed class TeachingTasksController(
         if (task is null) return NotFound();
         if (!CanManage(task.Course!)) return Forbid();
         if (task.Status != TeachingTaskStatus.Published)
-            return ConflictProblem("只有已发布的教学任务可以归档。");
+            return ConflictProblem(SharedResourceText.Get("TeachingTasks.Messages.OnlyPublishedCanArchive"));
         task.Status = TeachingTaskStatus.Closed;
         return await SaveAsync(id, false, cancellationToken);
     }
@@ -414,9 +414,9 @@ public sealed class TeachingTasksController(
         if (task is null) return NotFound();
         if (!CanManage(task.Course!)) return Forbid();
         if (task.Status != TeachingTaskStatus.Closed)
-            return ConflictProblem("只有已归档的教学任务可以撤销归档。");
+            return ConflictProblem(SharedResourceText.Get("TeachingTasks.Messages.OnlyArchivedCanRestore"));
         if (await HasArchivedDependenciesAsync([task.Id], cancellationToken))
-            return ConflictProblem("学期、课程或教师已归档，请先恢复后再启用教学任务。");
+            return ConflictProblem(SharedResourceText.Get("TeachingTasks.Messages.RestoreDependenciesFirst"));
         task.Status = TeachingTaskStatus.Published;
         return await SaveAsync(id, false, cancellationToken);
     }
@@ -427,8 +427,8 @@ public sealed class TeachingTasksController(
         CancellationToken cancellationToken)
     {
         var ids = request.Ids.Distinct().ToArray();
-        if (ids.Length == 0) return ValidationProblem("请至少选择一个教学任务。");
-        if (ids.Length > 100) return ValidationProblem("每次最多处理 100 个教学任务。");
+        if (ids.Length == 0) return ValidationProblem(SharedResourceText.Get("Experiments.Task.Required"));
+        if (ids.Length > 100) return ValidationProblem(SharedResourceText.Get("TeachingTasks.Messages.BatchTooLarge"));
 
         var tasks = await ScopedTasks()
             .Include(x => x.Course)
@@ -440,7 +440,7 @@ public sealed class TeachingTasksController(
             .OrderBy(x => x.TaskNumber)
             .ToListAsync(cancellationToken);
         if (tasks.Count != ids.Length)
-            return ConflictProblem("部分教学任务不存在，或已超出当前账号的数据范围。");
+            return ConflictProblem(SharedResourceText.Get("TeachingTasks.Messages.TasksOutsideScope"));
         if (tasks.Any(x => !CanManage(x.Course!))) return Forbid();
 
         switch (request.Operation)
@@ -472,14 +472,14 @@ public sealed class TeachingTasksController(
                 break;
             case TeachingTaskBatchOperation.Unarchive:
                 if (await HasArchivedDependenciesAsync(ids, cancellationToken))
-                    return ConflictProblem("学期、课程或教师已归档，请先恢复后再启用教学任务。");
+                    return ConflictProblem(SharedResourceText.Get("TeachingTasks.Messages.RestoreDependenciesFirst"));
                 if (tasks.Any(x => x.Status != TeachingTaskStatus.Closed))
                     return ConflictProblem(
                         $"教学任务“{tasks.First(x => x.Status != TeachingTaskStatus.Closed).Name}”不是已归档状态，整批未撤销归档。");
                 foreach (var task in tasks) task.Status = TeachingTaskStatus.Published;
                 break;
             default:
-                return ValidationProblem("不支持的批量操作。");
+                return ValidationProblem(SharedResourceText.Get("TeachingTasks.Messages.UnsupportedBatchAction"));
         }
 
         try
@@ -490,7 +490,7 @@ public sealed class TeachingTasksController(
         }
         catch (DbUpdateException)
         {
-            return ConflictProblem("批量操作未执行：教学任务仍被其他业务引用，或关联数据已失效。");
+            return ConflictProblem(SharedResourceText.Get("TeachingTasks.Messages.BatchBlockedByReferences"));
         }
     }
 
@@ -501,17 +501,17 @@ public sealed class TeachingTasksController(
         CancellationToken cancellationToken)
     {
         if (request.StartWeek > request.EndWeek)
-            return ValidationProblem("开始周不能晚于结束周。");
+            return ValidationProblem(SharedResourceText.Get("Schedules.Entry.InvalidWeekRange"));
         var term = await db.AcademicTerms.AsNoTracking()
             .FirstOrDefaultAsync(
                 x => x.Id == request.AcademicTermId && x.IsEnabled && !x.IsArchived,
                 cancellationToken);
-        if (term is null) return ValidationProblem("所选学期不存在或已停用。");
+        if (term is null) return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.TheSelectedTermDoesNotExistOrIsDisabled"));
         var course = await db.Courses.AsNoTracking()
             .FirstOrDefaultAsync(
                 x => x.Id == request.CourseId && x.IsEnabled && !x.IsArchived,
                 cancellationToken);
-        if (course is null) return ValidationProblem("所选课程不存在或已停用。");
+        if (course is null) return ValidationProblem(SharedResourceText.Get("TeachingTasks.Messages.CourseUnavailable"));
         if (!CanManage(course)) return Forbid();
         var hoursProblem = TeachingTaskHours.Validate(
             course,
@@ -521,13 +521,13 @@ public sealed class TeachingTasksController(
             TeachingTaskSchedulingMode.Standard);
         if (hoursProblem is not null) return ValidationProblem(hoursProblem);
         if (course.Nature is not (CourseNature.GeneralRequired or CourseNature.GeneralElective))
-            return ValidationProblem("批量合班生成仅用于公共必修课或公共选修课。");
+            return ValidationProblem(SharedResourceText.Get("TeachingTasks.Messages.UnsupportedCourseForMergedClasses"));
         var scopedCollegeId = ScopedCollegeId();
         if (scopedCollegeId.HasValue && course.CollegeId != scopedCollegeId.Value)
             return Forbid();
 
         var classIds = request.ClassIds.Distinct().ToArray();
-        if (classIds.Length == 0) return ValidationProblem("请至少选择一个行政班。");
+        if (classIds.Length == 0) return ValidationProblem(SharedResourceText.Get("TeachingTasks.Messages.AdministrativeClassRequired"));
         var classesQuery = db.AdministrativeClasses
             .Where(x => x.IsEnabled)
             .WhereIn(classIds, x => x.Id)
@@ -540,7 +540,7 @@ public sealed class TeachingTasksController(
             .OrderBy(x => x.Code)
             .ToListAsync(cancellationToken);
         if (classes.Count != classIds.Length)
-            return ValidationProblem("存在无效或不在当前数据范围内的行政班。");
+            return ValidationProblem(SharedResourceText.Get("TeachingTasks.Messages.InvalidAdministrativeClasses"));
 
         return await db.ExecuteInRetriableTransactionAsync<ActionResult>(
             async transaction =>
@@ -574,7 +574,7 @@ public sealed class TeachingTasksController(
                     .Select(x => x.Teacher!)
                     .ToListAsync(cancellationToken);
                 if (eligibleTeachers.Count == 0)
-                    return ConflictProblem("该课程没有学院审核通过的可授课教师，无法生成教学任务。");
+                    return ConflictProblem(SharedResourceText.Get("TeachingTasks.Messages.NoQualifiedTeachers"));
 
                 var eligibleTeacherIds = eligibleTeachers.Select(x => x.Id).ToArray();
                 var existingLoads = await db.TeachingTaskTeachers.AsNoTracking()
@@ -682,13 +682,13 @@ public sealed class TeachingTasksController(
         CancellationToken cancellationToken)
     {
         if (request.StartWeek > request.EndWeek)
-            return ValidationProblem("开始周不能晚于结束周。");
+            return ValidationProblem(SharedResourceText.Get("Schedules.Entry.InvalidWeekRange"));
         var course = await db.Courses.AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == request.CourseId && x.IsEnabled && !x.IsArchived, cancellationToken);
-        if (course is null) return ValidationProblem("所选课程不存在或已停用。");
+        if (course is null) return ValidationProblem(SharedResourceText.Get("TeachingTasks.Messages.CourseUnavailable"));
         if (!CanManage(course)) return Forbid();
         if (!Enum.IsDefined(request.SchedulingMode))
-            return ValidationProblem("授课方式无效。");
+            return ValidationProblem(SharedResourceText.Get("TeachingTasks.Messages.InvalidDeliveryMode"));
         var hoursProblem = TeachingTaskHours.Validate(
             course,
             request.StartWeek,
@@ -700,17 +700,17 @@ public sealed class TeachingTasksController(
         if (!await db.AcademicTerms.AnyAsync(
                 x => x.Id == request.AcademicTermId && x.IsEnabled && !x.IsArchived,
                 cancellationToken))
-            return ValidationProblem("所选学期不存在或已停用。");
+            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.TheSelectedTermDoesNotExistOrIsDisabled"));
 
         var teacherIds = request.TeacherIds.Distinct().ToArray();
         if (request.PrimaryTeacherId.HasValue &&
             !teacherIds.Contains(request.PrimaryTeacherId.Value))
-            return ValidationProblem("主讲教师必须包含在授课教师中。");
+            return ValidationProblem(SharedResourceText.Get("TeachingTasks.Messages.LeadTeacherNotAssigned"));
         if (await db.Teachers
                 .Where(x => x.Status == TeacherStatus.Active && !x.IsArchived)
                 .WhereIn(teacherIds, x => x.Id)
                 .CountAsync(cancellationToken) != teacherIds.Length)
-            return ValidationProblem("存在无效或非在职授课教师。");
+            return ValidationProblem(SharedResourceText.Get("TeachingTasks.Messages.AssignedTeachersUnavailable"));
         if (teacherIds.Length > 0 &&
             await db.TeacherCourseApplications
                 .Where(x =>
@@ -719,7 +719,7 @@ public sealed class TeachingTasksController(
                     x.Status == TeacherCourseApplicationStatus.Approved)
                 .WhereIn(teacherIds, x => x.TeacherId)
                 .CountAsync(cancellationToken) != teacherIds.Length)
-            return ValidationProblem("授课教师必须已完成该课程申报并经学院审核通过。");
+            return ValidationProblem(SharedResourceText.Get("TeachingTasks.Messages.QualificationRequired"));
 
         var classIds = request.ClassIds.Distinct().ToArray();
         if (classIds.Length > 0)
@@ -729,7 +729,7 @@ public sealed class TeachingTasksController(
             if (collegeId.HasValue)
                 classes = classes.Where(x => x.Major!.CollegeId == collegeId.Value);
             if (await classes.CountAsync(cancellationToken) != classIds.Length)
-                return ValidationProblem("存在无效或不在当前数据范围内的行政班。");
+                return ValidationProblem(SharedResourceText.Get("TeachingTasks.Messages.InvalidAdministrativeClasses"));
         }
         return null;
     }

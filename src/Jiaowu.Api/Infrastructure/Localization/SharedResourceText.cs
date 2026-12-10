@@ -13,17 +13,26 @@ public static class SharedResourceText
         "Jiaowu.Api.Resources.Infrastructure.Localization.SharedResource",
         typeof(SharedResource).Assembly);
 
+    public static string Get(string key, params object?[] arguments) =>
+        Get(null, key, arguments);
+
+    public static string GetDefault(string key, params object?[] arguments) =>
+        Format(ResourceManager.GetString(key, CultureInfo.InvariantCulture) ?? key, CultureInfo.InvariantCulture, arguments);
+
+    public static string GetForCulture(CultureInfo culture, string key) =>
+        ResourceManager.GetString(key, culture) ?? key;
+
     public static string Get(
         IStringLocalizer<SharedResource>? localizer,
         string key,
-        params object[] arguments)
+        params object?[] arguments)
     {
-        if (localizer is not null)
-            return localizer[key, arguments].Value;
-
-        var format = ResourceManager.GetString(key, CultureInfo.CurrentUICulture) ?? key;
-        return arguments.Length == 0
-            ? format
-            : string.Format(CultureInfo.CurrentCulture, format, arguments);
+        var text = localizer is null
+            ? ResourceManager.GetString(key, CultureInfo.CurrentUICulture) ?? key
+            : localizer[key].Value;
+        return Format(text, CultureInfo.CurrentCulture, arguments);
     }
+
+    private static string Format(string template, CultureInfo culture, object?[] arguments) =>
+        arguments.Length == 0 ? template : string.Format(culture, template, arguments);
 }

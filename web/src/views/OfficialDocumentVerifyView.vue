@@ -97,7 +97,7 @@ watch(
           <div><dt>{{ t('documentVerify.issuedAt') }}</dt><dd>{{ formatTime(result.issuedAt) }}</dd></div>
           <div v-if="result.invalidatedAt"><dt>{{ t('documentVerify.invalidatedAt') }}</dt><dd>{{ formatTime(result.invalidatedAt) }}</dd></div>
           <div v-if="result.replacementDocumentNumber"><dt>{{ t('documentVerify.replacement') }}</dt><dd>{{ result.replacementDocumentNumber }}</dd></div>
-          <div class="hash"><dt>PDF SHA-256</dt><dd>{{ result.pdfSha256 }}</dd></div>
+          <div class="hash"><dt>{{ t('displayLabels.pdfSha256') }}</dt><dd>{{ result.pdfSha256 }}</dd></div>
         </dl>
       </section>
 
