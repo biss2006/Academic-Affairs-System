@@ -11,6 +11,7 @@ public sealed class GraduationThesisBatch : EntityBase
     public Guid CollegeId { get; set; }
     public College? College { get; set; }
     public DateOnly ProposalDeadline { get; set; }
+    public DateOnly? ManuscriptDeadline { get; set; }
     public bool IsOpen { get; set; }
     public Guid Revision { get; set; } = Guid.NewGuid();
     public ICollection<GraduationThesisProject> Projects { get; set; } = [];
@@ -27,8 +28,13 @@ public sealed class GraduationThesisProject : EntityBase
     public Guid? AdvisorId { get; set; }
     public Teacher? Advisor { get; set; }
     public ThesisProposalStatus ProposalStatus { get; set; }
+    public ThesisProgress Progress { get; set; }
+    public DateTime? ResultPublishedAt { get; set; }
+    public Guid? ResultPublishedByUserId { get; set; }
     public Guid Revision { get; set; } = Guid.NewGuid();
     public ICollection<ThesisProposalSubmission> Submissions { get; set; } = [];
+    public ICollection<ThesisManuscript> Manuscripts { get; set; } = [];
+    public ICollection<ThesisDefenseRound> DefenseRounds { get; set; } = [];
 }
 
 public sealed class ThesisProposalSubmission : EntityBase

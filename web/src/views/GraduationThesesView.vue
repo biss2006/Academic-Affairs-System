@@ -3,11 +3,13 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import ThesisProposalDialog from '../components/ThesisProposalDialog.vue'
+import ThesisWorkflowDialog from '../components/ThesisWorkflowDialog.vue'
+import ThesisDefenseBatchDialog from '../components/ThesisDefenseBatchDialog.vue'
 import http, { apiErrorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
-import type { ProposalStatus, ThesisBatch, ThesisProject } from '../types/graduationTheses'
+import type { ProposalStatus, ThesisBatch, ThesisProgress, ThesisProject } from '../types/graduationTheses'
 
-type Mode = 'manage' | 'student' | 'advisor'
+type Mode = 'manage' | 'student' | 'advisor' | 'review' | 'defense'
 interface ReferenceItem { id: string; name: string; isEnabled?: boolean; isArchived?: boolean; isCurrent?: boolean }
 interface Advisor { id: string; name: string; teacherNumber?: string }
 interface ImportRow { studentNumber: string; status: string }
@@ -23,18 +25,28 @@ const modes = computed<Mode[]>(() => {
   const allowed: Mode[] = []
   if (roles.some(role => ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'].includes(role))) allowed.push('manage')
   if (roles.includes('Student')) allowed.push('student')
-  if (roles.includes('Teacher')) allowed.push('advisor')
+  if (roles.includes('Teacher')) allowed.push('advisor', 'review', 'defense')
   return allowed
 })
 const mode = computed(() => modes.value.find(value => value === route.query.tab) ?? modes.value[0] ?? 'student')
 const projectId = computed(() => typeof route.query.project === 'string' ? route.query.project : null)
+const workflowId = computed(() => typeof route.query.workflow === 'string' ? route.query.workflow : null)
+const proposalMode = computed(() => mode.value === 'manage' || mode.value === 'student' || mode.value === 'advisor' ? mode.value : null)
+const defenseBatchTab = ref<'panels' | 'results'>('panels')
+const defenseBatchId = ref<string | null>(null)
 const batches = ref<ThesisBatch[]>([])
 const batchId = ref('')
 const batch = computed(() => batches.value.find(item => item.id === batchId.value))
 const projects = ref<ThesisProject[]>([])
 const keyword = ref('')
 const status = ref<ProposalStatus>()
+const progress = ref<ThesisProgress>()
 const statuses: ProposalStatus[] = ['NotSubmitted', 'Pending', 'Returned', 'Approved']
+const progressOptions: ThesisProgress[] = [
+  'AwaitingManuscript', 'AdvisorReview', 'AdvisorReturned', 'AwaitingReviewer', 'ReviewerReview',
+  'ReviewerReturned', 'ReadyForDefense', 'DefenseScheduled', 'RevisionRequired', 'RevisionReview',
+  'RedefenseRequired', 'ReadyToPublish', 'Published',
+]
 const page = ref(1)
 const total = ref(0)
 const pageSize = ref(20)
@@ -49,7 +61,10 @@ const colleges = ref<ReferenceItem[]>([])
 const terms = ref<ReferenceItem[]>([])
 const batchDialog = ref(false)
 const editingBatch = ref<ThesisBatch>()
-const batchForm = reactive({ name: '', collegeId: '', academicTermId: '', graduationYear: new Date().getFullYear(), proposalDeadline: '' })
+const batchForm = reactive({
+  name: '', collegeId: '', academicTermId: '', graduationYear: new Date().getFullYear(),
+  proposalDeadline: '', manuscriptDeadline: '',
+})
 const importDialog = ref(false)
 const studentNumbers = ref('')
 const importRows = ref<ImportRow[]>([])
@@ -60,8 +75,13 @@ const advisorsLoading = ref(false)
 const assignmentForm = reactive({ title: '', advisorId: '', changeReason: '' })
 let advisorRequest = 0
 
-async function navigate(tab: Mode, project?: string) {
-  await router.replace({ query: { ...route.query, tab, project } })
+async function navigate(tab: Mode, project?: string, workflow?: string) {
+  await router.replace({ query: { ...route.query, tab, project, workflow } })
+}
+
+function openDefenseBatch(tab: 'panels' | 'results') {
+  defenseBatchTab.value = tab
+  defenseBatchId.value = batchId.value
 }
 
 async function loadBatches(preferredId = batchId.value) {
@@ -85,7 +105,8 @@ async function loadProjects() {
   const request = ++listRequest
   loadError.value = ''
   const path = mode.value === 'manage' && batchId.value ? `batches/${batchId.value}/projects`
-    : mode.value === 'advisor' ? 'advisees' : mode.value === 'student' ? 'my-projects' : null
+    : mode.value === 'advisor' ? 'advisees' : mode.value === 'student' ? 'my-projects'
+      : mode.value === 'review' ? 'review-tasks' : mode.value === 'defense' ? 'defense-tasks' : null
   if (!path) {
     projects.value = []
     total.value = 0
@@ -95,7 +116,7 @@ async function loadProjects() {
   loading.value = true
   try {
     const { data } = await http.get<ProjectPage>(`${base}/${path}`, {
-      params: { keyword: keyword.value.trim() || undefined, status: status.value, page: page.value },
+      params: { keyword: keyword.value.trim() || undefined, status: status.value, progress: progress.value, page: page.value },
     })
     if (request !== listRequest) return
     projects.value = data.items
@@ -119,6 +140,7 @@ async function initialize() {
   total.value = 0
   keyword.value = ''
   status.value = undefined
+  progress.value = mode.value === 'review' ? 'ReviewerReview' : mode.value === 'defense' ? 'DefenseScheduled' : undefined
   page.value = 1
   listRequest++
   loadError.value = ''
@@ -157,6 +179,7 @@ async function openBatchForm(current?: ThesisBatch) {
     academicTermId: current?.academicTermId ?? terms.value.find(item => item.isCurrent)?.id ?? '',
     graduationYear: current?.graduationYear ?? new Date().getFullYear(),
     proposalDeadline: current?.proposalDeadline ?? '',
+    manuscriptDeadline: current?.manuscriptDeadline ?? '',
   })
   batchDialog.value = true
 }
@@ -182,10 +205,15 @@ async function saveBatch() {
     return
   }
   await mutate(async () => {
-    const payload = { name: batchForm.name.trim(), proposalDeadline: batchForm.proposalDeadline }
+    const payload = {
+      name: batchForm.name.trim(), proposalDeadline: batchForm.proposalDeadline,
+      manuscriptDeadline: batchForm.manuscriptDeadline || null,
+    }
     let selected = current?.id
     if (current) {
-      await http.put(`${base}/batches/${current.id}`, { ...payload, revision: current.revision })
+      await http.put(`${base}/batches/${current.id}`, {
+        ...payload, revision: current.revision, clearManuscriptDeadline: !payload.manuscriptDeadline,
+      })
     } else {
       const { data } = await http.post<{ id: string }>(`${base}/batches`, { ...batchForm, ...payload })
       selected = data.id
@@ -290,7 +318,8 @@ async function removeStudent(row: ThesisProject) {
     </header>
 
     <el-tabs v-if="modes.length > 1" :model-value="mode" @tab-change="name => navigate(name as Mode)">
-      <el-tab-pane v-for="tab in modes" :key="tab" :name="tab" :label="t(`thesis.${tab}`)" />
+      <el-tab-pane v-for="tab in modes" :key="tab" :name="tab"
+        :label="t(tab === 'review' ? 'thesisDefense.reviewTasks' : tab === 'defense' ? 'thesisDefense.defenseTasks' : `thesis.${tab}`)" />
     </el-tabs>
 
     <div v-if="mode === 'manage'" v-loading="loadingBatches" class="thesis-batch">
@@ -305,11 +334,14 @@ async function removeStudent(row: ThesisProject) {
             <el-button v-if="!batch.isOpen && !batch.studentCount" :disabled="saving" @click="deleteBatch(batch)">{{ t('thesis.delete') }}</el-button>
             <el-button v-if="!batch.isOpen" type="primary" plain :disabled="saving || !batch.studentCount" @click="activateBatch(batch)">{{ t('thesis.open') }}</el-button>
             <el-button type="primary" @click="openImport">{{ t('thesis.import') }}</el-button>
+            <el-button v-if="batch.isOpen" @click="openDefenseBatch('panels')">{{ t('thesisDefense.panels') }}</el-button>
+            <el-button v-if="batch.isOpen" @click="openDefenseBatch('results')">{{ t('thesisDefense.results') }}</el-button>
           </div>
         </div>
         <div class="thesis-batch-meta">
           <div>{{ batch.termName }} · {{ t('thesis.graduationYear') }} {{ batch.graduationYear }}</div>
           <div>{{ t('thesis.viewDeadline', { date: batch.proposalDeadline }) }}</div>
+          <div v-if="batch.manuscriptDeadline">{{ t('thesisDefense.manuscriptDeadline') }} {{ batch.manuscriptDeadline }}</div>
           <dl class="thesis-counts">
             <div><dt>{{ t('thesis.students') }}</dt><dd>{{ batch.studentCount }}</dd></div>
             <div><dt>{{ t('thesis.pending') }}</dt><dd>{{ batch.pendingCount }}</dd></div>
@@ -327,8 +359,12 @@ async function removeStudent(row: ThesisProject) {
     <div v-if="mode !== 'manage' || batch" class="thesis-roster">
       <form v-if="mode !== 'student'" class="thesis-toolbar" @submit.prevent="applyFilter">
         <el-input v-model="keyword" clearable :placeholder="t('thesis.projectSearch')" :aria-label="t('thesis.projectSearch')" class="thesis-search" @clear="applyFilter" />
-        <el-select v-model="status" clearable :placeholder="t('thesis.status')" :aria-label="t('thesis.status')" class="thesis-filter" @change="applyFilter">
+        <el-select v-if="proposalMode" v-model="status" clearable :placeholder="t('thesis.status')" :aria-label="t('thesis.status')" class="thesis-filter" @change="applyFilter">
           <el-option v-for="value in statuses" :key="value" :value="value" :label="t(`thesis.statuses.${value}`)" />
+        </el-select>
+        <el-select v-model="progress" clearable :placeholder="t('thesisDefense.workflow')" :aria-label="t('thesisDefense.workflow')"
+          class="thesis-filter" @change="applyFilter">
+          <el-option v-for="value in progressOptions" :key="value" :value="value" :label="t(`thesisDefense.progress.${value}`)" />
         </el-select>
         <el-button native-type="submit">{{ t('thesis.search') }}</el-button>
       </form>
@@ -342,18 +378,27 @@ async function removeStudent(row: ThesisProject) {
         <el-table-column v-if="mode !== 'advisor'" :label="t('thesis.supervisor')" min-width="100">
           <template #default="{ row }">{{ row.advisorName || '—' }}</template>
         </el-table-column>
-        <el-table-column :label="t('thesis.status')" min-width="140">
+        <el-table-column v-if="proposalMode" :label="t('thesis.status')" min-width="120">
           <template #default="{ row }">
             <el-tag :type="row.proposalStatus === 'Approved' ? 'success' : row.proposalStatus === 'Returned' ? 'warning' : row.proposalStatus === 'Pending' ? 'primary' : 'info'">
               {{ t(`thesis.statuses.${row.proposalStatus}`) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column :label="t('thesis.rowActions')" :min-width="mode === 'manage' ? 300 : 130">
+        <el-table-column :label="t('thesisDefense.workflow')" min-width="150">
+          <template #default="{ row }">
+            <el-tag v-if="row.proposalStatus === 'Approved' && row.progress" effect="plain">{{ t(`thesisDefense.progress.${row.progress}`) }}</el-tag>
+            <span v-else>—</span>
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('thesis.rowActions')" :min-width="mode === 'manage' ? 300 : 160">
           <template #default="{ row }">
             <div class="thesis-buttons">
-              <el-button link type="primary" @click="navigate(mode, row.id)">
+              <el-button v-if="proposalMode" link type="primary" @click="navigate(mode, row.id)">
                 {{ t(mode === 'advisor' && row.proposalStatus === 'Pending' ? 'thesis.review' : 'thesis.view') }}
+              </el-button>
+              <el-button v-if="row.proposalStatus === 'Approved' || !proposalMode" link type="primary" @click="navigate(mode, undefined, row.id)">
+                {{ t('thesisDefense.workflow') }}
               </el-button>
               <template v-if="mode === 'manage'">
                 <el-button v-if="row.proposalStatus === 'NotSubmitted' || row.proposalStatus === 'Returned'" link type="primary" @click="openAssignment(row as ThesisProject)">
@@ -391,6 +436,10 @@ async function removeStudent(row: ThesisProject) {
         <el-form-item :label="t('thesis.deadline')" required>
           <el-input v-model="batchForm.proposalDeadline" type="date" />
           <small>{{ t('thesis.deadlineHint') }}</small>
+        </el-form-item>
+        <el-form-item :label="t('thesisDefense.manuscriptDeadline')">
+          <el-input v-model="batchForm.manuscriptDeadline" type="date" />
+          <small>{{ t('thesisDefense.thesisDeadlineHint') }}</small>
         </el-form-item>
         <div class="thesis-dialog-actions">
           <el-button @click="batchDialog = false">{{ t('thesis.cancel') }}</el-button>
@@ -444,7 +493,9 @@ async function removeStudent(row: ThesisProject) {
       </el-form>
     </el-dialog>
 
-    <ThesisProposalDialog :project-id="projectId" :mode="mode" @close="navigate(mode)" @changed="refresh" />
+    <ThesisProposalDialog v-if="proposalMode" :project-id="projectId" :mode="proposalMode" @close="navigate(mode)" @changed="refresh" />
+    <ThesisWorkflowDialog :project-id="workflowId" @close="navigate(mode)" @changed="refresh" />
+    <ThesisDefenseBatchDialog :batch-id="defenseBatchId" :tab="defenseBatchTab" @close="defenseBatchId = null" @changed="refresh" />
   </section>
 </template>
 

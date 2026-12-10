@@ -20,9 +20,10 @@ public sealed class PreparedApprovalAttachments : IAsyncDisposable
         this.logger = logger;
     }
 
-    public async Task<string?> PrepareAsync(AppDbContext db, string type, Guid applicationId, Guid userId, IReadOnlyList<IFormFile> files, CancellationToken ct, int existingCount = 0)
+    public async Task<string?> PrepareAsync(AppDbContext db, string type, Guid applicationId, Guid userId, IReadOnlyList<IFormFile> files, CancellationToken ct, int existingCount = 0,
+        ApprovalAttachmentPolicy? policyOverride = null)
     {
-        var policy = await db.ApprovalAttachmentPolicies.AsNoTracking().SingleOrDefaultAsync(x => x.ApprovalType == type, ct)
+        var policy = policyOverride ?? await db.ApprovalAttachmentPolicies.AsNoTracking().SingleOrDefaultAsync(x => x.ApprovalType == type, ct)
             ?? ApprovalAttachmentPoliciesController.Default(type);
         if (files.Sum(x => x.Length) > 104_857_600) return "单次申请的附件总大小不能超过 100 MiB。";
         for (var i = 0; i < files.Count; i++)

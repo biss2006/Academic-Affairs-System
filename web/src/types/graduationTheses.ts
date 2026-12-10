@@ -10,6 +10,7 @@ export interface ThesisBatch {
   collegeName: string
   termName: string
   proposalDeadline: string
+  manuscriptDeadline: string | null
   isOpen: boolean
   studentCount: number
   pendingCount: number
@@ -27,6 +28,7 @@ export interface ThesisProject {
   advisorId: string | null
   advisorName: string | null
   proposalStatus: ProposalStatus
+  progress: ThesisProgress
   revision: string
 }
 
@@ -54,4 +56,77 @@ export interface ProposalDetail extends ThesisProject {
   canSubmit: boolean
   canReview: boolean
   submissions: ProposalVersion[]
+}
+
+export type ThesisProgress =
+  | 'AwaitingManuscript' | 'AdvisorReview' | 'AdvisorReturned' | 'AwaitingReviewer'
+  | 'ReviewerReview' | 'ReviewerReturned' | 'ReadyForDefense' | 'DefenseScheduled'
+  | 'RevisionRequired' | 'RevisionReview' | 'RedefenseRequired' | 'ReadyToPublish' | 'Published'
+
+export type DefenseDecision = 'Passed' | 'Revise' | 'Redefend' | 'Failed'
+
+export interface ThesisManuscript {
+  id: string
+  version: number
+  isDefenseRevision: boolean
+  createdAt: string
+  studentNote: string | null
+  advisorApproved: boolean | null
+  advisorNote: string | null
+  reviewerId: string | null
+  reviewerName: string | null
+  admittedToDefense: boolean | null
+  reviewerNote: string | null
+  files: ProposalFile[]
+}
+
+export interface DefenseResult {
+  decision: DefenseDecision | null
+  score: number | null
+  note: string | null
+}
+
+export interface DefenseRound extends DefenseResult {
+  id: string
+  round: number
+  manuscriptId: string
+  panelId: string
+  panelName: string
+  startsAt: string
+  location: string
+}
+
+export interface DefensePanel {
+  id: string
+  revision: string
+  name: string
+  startsAt: string
+  location: string
+  chairId: string
+  chairName: string
+  assignedCount: number
+  canEdit: boolean
+  members: { id: string; name: string }[]
+}
+
+export interface ThesisWorkflow {
+  id: string
+  batchId: string
+  title: string | null
+  studentName: string
+  revision: string
+  proposalStatus: ProposalStatus
+  progress: ThesisProgress
+  manuscriptDeadline: string | null
+  resultPublishedAt: string | null
+  canSubmit: boolean
+  canAdvise: boolean
+  canAssignReviewer: boolean
+  canReview: boolean
+  canSchedule: boolean
+  canRecordDefense: boolean
+  canPublish: boolean
+  result: DefenseResult | null
+  manuscripts: ThesisManuscript[]
+  rounds: DefenseRound[]
 }

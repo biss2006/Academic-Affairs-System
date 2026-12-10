@@ -1284,7 +1284,91 @@ public sealed class DevelopmentSqliteMigrator(
                     $"ALTER TABLE ScheduleOptimizationSettings ADD COLUMN {column.Name} INTEGER NOT NULL DEFAULT {column.DefaultValue};"),
             cancellationToken);
         await ApplyMigrationAsync("20261210_graduation_theses", GraduationThesisStatements, cancellationToken);
+
+        var thesisBatchColumns = await db.Database.SqlQueryRaw<string>(
+            """SELECT name AS "Value" FROM pragma_table_info('GraduationThesisBatches')""").ToListAsync(cancellationToken);
+        var thesisProjectColumns = await db.Database.SqlQueryRaw<string>(
+            """SELECT name AS "Value" FROM pragma_table_info('GraduationThesisProjects')""").ToListAsync(cancellationToken);
+        var thesisColumns = new List<string>();
+        if (!thesisBatchColumns.Contains("ManuscriptDeadline"))
+            thesisColumns.Add("ALTER TABLE GraduationThesisBatches ADD COLUMN ManuscriptDeadline date NULL;");
+        if (!thesisProjectColumns.Contains("Progress"))
+            thesisColumns.Add("ALTER TABLE GraduationThesisProjects ADD COLUMN Progress INTEGER NOT NULL DEFAULT 0;");
+        if (!thesisProjectColumns.Contains("ResultPublishedAt"))
+            thesisColumns.Add("ALTER TABLE GraduationThesisProjects ADD COLUMN ResultPublishedAt datetime(6) NULL;");
+        if (!thesisProjectColumns.Contains("ResultPublishedByUserId"))
+            thesisColumns.Add("ALTER TABLE GraduationThesisProjects ADD COLUMN ResultPublishedByUserId TEXT NULL;");
+        await ApplyMigrationAsync("20261210_thesis_manuscript_and_defense",
+            thesisColumns.Concat(ThesisManuscriptAndDefenseStatements), cancellationToken);
     }
+
+    private static readonly string[] ThesisManuscriptAndDefenseStatements =
+    [
+        """
+        CREATE TABLE IF NOT EXISTS "ThesisManuscripts" (
+            "Id" TEXT NOT NULL PRIMARY KEY,
+            "ProjectId" TEXT NOT NULL REFERENCES "GraduationThesisProjects" ("Id") ON DELETE RESTRICT,
+            "Version" INTEGER NOT NULL,
+            "IsDefenseRevision" INTEGER NOT NULL,
+            "StudentNote" TEXT NULL,
+            "AdvisorReviewedByUserId" TEXT NULL,
+            "AdvisorReviewedAt" datetime(6) NULL,
+            "AdvisorApproved" INTEGER NULL,
+            "AdvisorNote" TEXT NULL,
+            "ReviewerId" TEXT NULL REFERENCES "Teachers" ("Id") ON DELETE RESTRICT,
+            "ReviewedByUserId" TEXT NULL,
+            "ReviewedAt" datetime(6) NULL,
+            "AdmittedToDefense" INTEGER NULL,
+            "ReviewerNote" TEXT NULL,
+            "CreatedAt" datetime(6) NOT NULL,
+            "UpdatedAt" datetime(6) NOT NULL
+        );
+        """,
+        """CREATE UNIQUE INDEX IF NOT EXISTS "IX_ThesisManuscripts_ProjectId_Version" ON "ThesisManuscripts" ("ProjectId", "Version");""",
+        """CREATE INDEX IF NOT EXISTS "IX_ThesisManuscripts_ReviewerId" ON "ThesisManuscripts" ("ReviewerId");""",
+        """
+        CREATE TABLE IF NOT EXISTS "ThesisDefensePanels" (
+            "Id" TEXT NOT NULL PRIMARY KEY,
+            "BatchId" TEXT NOT NULL REFERENCES "GraduationThesisBatches" ("Id") ON DELETE RESTRICT,
+            "Name" TEXT NOT NULL,
+            "StartsAt" datetime(6) NOT NULL,
+            "Location" TEXT NOT NULL,
+            "ChairId" TEXT NOT NULL REFERENCES "Teachers" ("Id") ON DELETE RESTRICT,
+            "Revision" TEXT NOT NULL,
+            "CreatedAt" datetime(6) NOT NULL,
+            "UpdatedAt" datetime(6) NOT NULL
+        );
+        """,
+        """CREATE UNIQUE INDEX IF NOT EXISTS "IX_ThesisDefensePanels_BatchId_Name" ON "ThesisDefensePanels" ("BatchId", "Name");""",
+        """CREATE INDEX IF NOT EXISTS "IX_ThesisDefensePanels_ChairId" ON "ThesisDefensePanels" ("ChairId");""",
+        """
+        CREATE TABLE IF NOT EXISTS "ThesisDefensePanelMembers" (
+            "PanelId" TEXT NOT NULL REFERENCES "ThesisDefensePanels" ("Id") ON DELETE CASCADE,
+            "TeacherId" TEXT NOT NULL REFERENCES "Teachers" ("Id") ON DELETE RESTRICT,
+            PRIMARY KEY ("PanelId", "TeacherId")
+        );
+        """,
+        """CREATE INDEX IF NOT EXISTS "IX_ThesisDefensePanelMembers_TeacherId" ON "ThesisDefensePanelMembers" ("TeacherId");""",
+        """
+        CREATE TABLE IF NOT EXISTS "ThesisDefenseRounds" (
+            "Id" TEXT NOT NULL PRIMARY KEY,
+            "ProjectId" TEXT NOT NULL REFERENCES "GraduationThesisProjects" ("Id") ON DELETE RESTRICT,
+            "PanelId" TEXT NOT NULL REFERENCES "ThesisDefensePanels" ("Id") ON DELETE RESTRICT,
+            "ManuscriptId" TEXT NOT NULL REFERENCES "ThesisManuscripts" ("Id") ON DELETE RESTRICT,
+            "Round" INTEGER NOT NULL,
+            "Decision" INTEGER NULL,
+            "Score" TEXT NULL,
+            "Note" TEXT NULL,
+            "DecidedByUserId" TEXT NULL,
+            "DecidedAt" datetime(6) NULL,
+            "CreatedAt" datetime(6) NOT NULL,
+            "UpdatedAt" datetime(6) NOT NULL
+        );
+        """,
+        """CREATE UNIQUE INDEX IF NOT EXISTS "IX_ThesisDefenseRounds_ProjectId_Round" ON "ThesisDefenseRounds" ("ProjectId", "Round");""",
+        """CREATE INDEX IF NOT EXISTS "IX_ThesisDefenseRounds_PanelId" ON "ThesisDefenseRounds" ("PanelId");""",
+        """CREATE INDEX IF NOT EXISTS "IX_ThesisDefenseRounds_ManuscriptId" ON "ThesisDefenseRounds" ("ManuscriptId");"""
+    ];
 
     private static readonly string[] GraduationThesisStatements =
     [

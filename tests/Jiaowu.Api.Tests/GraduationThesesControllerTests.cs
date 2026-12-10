@@ -15,7 +15,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Jiaowu.Api.Tests;
 
-public sealed class GraduationThesesControllerTests
+public sealed partial class GraduationThesesControllerTests
 {
     [Fact]
     public async Task CollegeImportsAndAssigns_StudentResubmits_OnlyAssignedTeacherCanReview()
@@ -25,6 +25,10 @@ public sealed class GraduationThesesControllerTests
         await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
         await db.Database.EnsureCreatedAsync();
         await db.Database.ExecuteSqlRawAsync("""
+            DROP TABLE ThesisDefenseRounds;
+            DROP TABLE ThesisDefensePanelMembers;
+            DROP TABLE ThesisDefensePanels;
+            DROP TABLE ThesisManuscripts;
             DROP TABLE ThesisAssignmentChanges;
             DROP TABLE ThesisProposalSubmissions;
             DROP TABLE GraduationThesisProjects;

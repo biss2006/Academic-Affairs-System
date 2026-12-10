@@ -15,7 +15,7 @@ namespace Jiaowu.Api.Controllers;
 [ApiController]
 [Authorize(Roles = Participants)]
 [Route("api/graduation-theses")]
-public sealed class GraduationThesesController(
+public sealed partial class GraduationThesesController(
     AppDbContext db,
     ICurrentUserDataScope scope,
     IConfiguration configuration,
@@ -40,7 +40,7 @@ public sealed class GraduationThesesController(
             {
                 x.Id, x.Name, x.GraduationYear, x.AcademicTermId, x.CollegeId,
                 TermName = x.AcademicTerm!.Name, CollegeName = x.College!.Name,
-                x.ProposalDeadline, x.IsOpen, x.Revision,
+                x.ProposalDeadline, x.ManuscriptDeadline, x.IsOpen, x.Revision,
                 StudentCount = x.Projects.Count,
                 PendingCount = x.Projects.Count(p => p.ProposalStatus == ThesisProposalStatus.Pending),
                 ApprovedCount = x.Projects.Count(p => p.ProposalStatus == ThesisProposalStatus.Approved)
@@ -55,6 +55,7 @@ public sealed class GraduationThesesController(
             !await db.AcademicTerms.AnyAsync(x => x.Id == request.AcademicTermId && x.IsEnabled && !x.IsArchived, ct))
             return Error("请选择有效的学院和学期。");
         if (request.ProposalDeadline < SchoolToday) return Error("开题截止日期不能早于今天。");
+        if (request.ManuscriptDeadline < request.ProposalDeadline) return Error("论文截止日期不能早于开题截止日期。");
         if (await db.GraduationThesisBatches.AnyAsync(x => x.CollegeId == request.CollegeId &&
             x.GraduationYear == request.GraduationYear && x.AcademicTermId == request.AcademicTermId, ct))
             return Conflict(new { message = "该学院在此届次和学期已有论文批次。" });
@@ -63,7 +64,7 @@ public sealed class GraduationThesesController(
         {
             Name = request.Name.Trim(), GraduationYear = request.GraduationYear,
             AcademicTermId = request.AcademicTermId, CollegeId = request.CollegeId,
-            ProposalDeadline = request.ProposalDeadline
+            ProposalDeadline = request.ProposalDeadline, ManuscriptDeadline = request.ManuscriptDeadline
         };
         db.GraduationThesisBatches.Add(batch);
         try
@@ -86,8 +87,12 @@ public sealed class GraduationThesesController(
         if (batch.Revision != request.Revision) return Stale();
         if (request.ProposalDeadline != batch.ProposalDeadline && request.ProposalDeadline < SchoolToday)
             return Error("开题截止日期不能早于今天。");
+        var manuscriptDeadline = request.ClearManuscriptDeadline ? null : request.ManuscriptDeadline ?? batch.ManuscriptDeadline;
+        if (manuscriptDeadline < request.ProposalDeadline)
+            return Error("论文截止日期不能早于开题截止日期。");
         batch.Name = request.Name.Trim();
         batch.ProposalDeadline = request.ProposalDeadline;
+        batch.ManuscriptDeadline = manuscriptDeadline;
         batch.Revision = Guid.NewGuid();
         return await Save(ct);
     }
@@ -208,10 +213,11 @@ public sealed class GraduationThesesController(
     [HttpGet("batches/{id:guid}/projects")]
     [Authorize(Roles = Managers)]
     public async Task<IActionResult> BatchProjects(Guid id, [FromQuery] string? keyword,
-        [FromQuery] ThesisProposalStatus? status, [FromQuery] int page = 1, CancellationToken ct = default)
+        [FromQuery] ThesisProposalStatus? status, [FromQuery] int page = 1, CancellationToken ct = default,
+        [FromQuery] ThesisProgress? progress = null)
     {
         if (!await ManagedBatches().AnyAsync(x => x.Id == id, ct)) return NotFound();
-        return await ListProjects(db.GraduationThesisProjects.Where(x => x.BatchId == id), keyword, status, page, ct);
+        return await ListProjects(db.GraduationThesisProjects.Where(x => x.BatchId == id), keyword, status, page, ct, progress);
     }
 
     [HttpGet("my-projects")]
@@ -222,8 +228,8 @@ public sealed class GraduationThesesController(
     [HttpGet("advisees")]
     [Authorize(Roles = SystemRoles.Teacher)]
     public Task<IActionResult> Advisees([FromQuery] string? keyword, [FromQuery] ThesisProposalStatus? status,
-        [FromQuery] int page = 1, CancellationToken ct = default) =>
-        ListProjects(AdvisorProjects(), keyword, status, page, ct);
+        [FromQuery] int page = 1, CancellationToken ct = default, [FromQuery] ThesisProgress? progress = null) =>
+        ListProjects(AdvisorProjects(), keyword, status, page, ct, progress);
 
     [HttpGet("projects/{id:guid}")]
     public async Task<IActionResult> Project(Guid id, CancellationToken ct)
@@ -484,11 +490,12 @@ public sealed class GraduationThesesController(
                 db.Roles.Any(r => r.Id == ur.RoleId && r.Name == SystemRoles.Teacher)));
 
     private async Task<IActionResult> ListProjects(IQueryable<GraduationThesisProject> projects, string? keyword,
-        ThesisProposalStatus? status, int page, CancellationToken ct)
+        ThesisProposalStatus? status, int page, CancellationToken ct, ThesisProgress? progress = null)
     {
         const int pageSize = 20;
         projects = projects.AsNoTracking();
         if (status.HasValue) projects = projects.Where(x => x.ProposalStatus == status.Value);
+        if (progress.HasValue) projects = projects.Where(x => x.ProposalStatus == ThesisProposalStatus.Approved && x.Progress == progress.Value);
         if (!string.IsNullOrWhiteSpace(keyword))
         {
             var search = keyword.Trim();
@@ -504,7 +511,7 @@ public sealed class GraduationThesesController(
                 x.Id, x.BatchId, BatchName = x.Batch!.Name, x.GraduationYear,
                 x.Student!.StudentNumber, StudentName = x.Student.Name,
                 x.Title, x.AdvisorId, AdvisorName = x.Advisor != null ? x.Advisor.Name : null,
-                x.ProposalStatus, x.Revision
+                x.ProposalStatus, x.Progress, x.Revision
             }).ToListAsync(ct);
         return Ok(new { items, page, pageSize, total });
     }
@@ -539,8 +546,9 @@ public sealed class GraduationThesesController(
 }
 
 public sealed record ThesisBatchCreate([Required, MaxLength(120)] string Name, [Range(2000, 2200)] int GraduationYear,
-    Guid CollegeId, Guid AcademicTermId, DateOnly ProposalDeadline);
-public sealed record ThesisBatchUpdate([Required, MaxLength(120)] string Name, DateOnly ProposalDeadline, Guid Revision);
+    Guid CollegeId, Guid AcademicTermId, DateOnly ProposalDeadline, DateOnly? ManuscriptDeadline = null);
+public sealed record ThesisBatchUpdate([Required, MaxLength(120)] string Name, DateOnly ProposalDeadline, Guid Revision,
+    DateOnly? ManuscriptDeadline = null, bool ClearManuscriptDeadline = false);
 public sealed record ThesisRevision(Guid Revision);
 public sealed record ThesisStudentImport([Required, MinLength(1), MaxLength(300)] string[] StudentNumbers);
 public sealed record ThesisImportRow(string StudentNumber, string Status);

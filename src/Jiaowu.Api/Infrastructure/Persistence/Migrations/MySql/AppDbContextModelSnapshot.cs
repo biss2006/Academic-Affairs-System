@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210090041_GraduationTheses";
+    public override string LastMigrationId => "20261210091506_ThesisManuscriptAndDefense";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -5956,6 +5956,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsOpen")
                     .HasColumnType("tinyint(1)");
 
+                b.Property<DateTime?>("ManuscriptDeadline")
+                    .HasColumnType("date");
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(120)
@@ -5999,8 +6002,17 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("GraduationYear")
                     .HasColumnType("int");
 
+                b.Property<int>("Progress")
+                    .HasColumnType("int");
+
                 b.Property<int>("ProposalStatus")
                     .HasColumnType("int");
+
+                b.Property<DateTime?>("ResultPublishedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<Guid?>("ResultPublishedByUserId")
+                    .HasColumnType("char(36)");
 
                 b.Property<Guid>("Revision")
                     .IsConcurrencyToken()
@@ -8762,6 +8774,183 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ProjectId");
 
                 b.ToTable("ThesisAssignmentChanges");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ThesisDefensePanel", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("char(36)");
+
+                b.Property<Guid>("BatchId")
+                    .HasColumnType("char(36)");
+
+                b.Property<Guid>("ChairId")
+                    .HasColumnType("char(36)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<string>("Location")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("varchar(200)");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("varchar(120)");
+
+                b.Property<Guid>("Revision")
+                    .IsConcurrencyToken()
+                    .HasColumnType("char(36)");
+
+                b.Property<DateTime>("StartsAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ChairId");
+
+                b.HasIndex("BatchId", "Name")
+                    .IsUnique();
+
+                b.ToTable("ThesisDefensePanels");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ThesisDefensePanelMember", b =>
+            {
+                b.Property<Guid>("PanelId")
+                    .HasColumnType("char(36)");
+
+                b.Property<Guid>("TeacherId")
+                    .HasColumnType("char(36)");
+
+                b.HasKey("PanelId", "TeacherId");
+
+                b.HasIndex("TeacherId");
+
+                b.ToTable("ThesisDefensePanelMembers");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ThesisDefenseRound", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("char(36)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<DateTime?>("DecidedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<Guid?>("DecidedByUserId")
+                    .HasColumnType("char(36)");
+
+                b.Property<int?>("Decision")
+                    .HasColumnType("int");
+
+                b.Property<Guid>("ManuscriptId")
+                    .HasColumnType("char(36)");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(1000)
+                    .HasColumnType("varchar(1000)");
+
+                b.Property<Guid>("PanelId")
+                    .HasColumnType("char(36)");
+
+                b.Property<Guid>("ProjectId")
+                    .HasColumnType("char(36)");
+
+                b.Property<int>("Round")
+                    .HasColumnType("int");
+
+                b.Property<decimal?>("Score")
+                    .HasPrecision(5, 2)
+                    .HasColumnType("decimal(5,2)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ManuscriptId");
+
+                b.HasIndex("PanelId");
+
+                b.HasIndex("ProjectId", "Round")
+                    .IsUnique();
+
+                b.ToTable("ThesisDefenseRounds");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ThesisManuscript", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("char(36)");
+
+                b.Property<bool?>("AdmittedToDefense")
+                    .HasColumnType("tinyint(1)");
+
+                b.Property<bool?>("AdvisorApproved")
+                    .HasColumnType("tinyint(1)");
+
+                b.Property<string>("AdvisorNote")
+                    .HasMaxLength(1000)
+                    .HasColumnType("varchar(1000)");
+
+                b.Property<DateTime?>("AdvisorReviewedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<Guid?>("AdvisorReviewedByUserId")
+                    .HasColumnType("char(36)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<bool>("IsDefenseRevision")
+                    .HasColumnType("tinyint(1)");
+
+                b.Property<Guid>("ProjectId")
+                    .HasColumnType("char(36)");
+
+                b.Property<DateTime?>("ReviewedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<Guid?>("ReviewedByUserId")
+                    .HasColumnType("char(36)");
+
+                b.Property<Guid?>("ReviewerId")
+                    .HasColumnType("char(36)");
+
+                b.Property<string>("ReviewerNote")
+                    .HasMaxLength(1000)
+                    .HasColumnType("varchar(1000)");
+
+                b.Property<string>("StudentNote")
+                    .HasMaxLength(1000)
+                    .HasColumnType("varchar(1000)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<int>("Version")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ReviewerId");
+
+                b.HasIndex("ProjectId", "Version")
+                    .IsUnique();
+
+                b.ToTable("ThesisManuscripts");
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ThesisProposalSubmission", b =>
@@ -12948,6 +13137,87 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Project");
             });
 
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ThesisDefensePanel", b =>
+            {
+                b.HasOne("Jiaowu.Api.Domain.Academic.GraduationThesisBatch", "Batch")
+                    .WithMany()
+                    .HasForeignKey("BatchId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Jiaowu.Api.Domain.Academic.Teacher", "Chair")
+                    .WithMany()
+                    .HasForeignKey("ChairId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Batch");
+
+                b.Navigation("Chair");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ThesisDefensePanelMember", b =>
+            {
+                b.HasOne("Jiaowu.Api.Domain.Academic.ThesisDefensePanel", "Panel")
+                    .WithMany("Members")
+                    .HasForeignKey("PanelId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Jiaowu.Api.Domain.Academic.Teacher", "Teacher")
+                    .WithMany()
+                    .HasForeignKey("TeacherId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Panel");
+
+                b.Navigation("Teacher");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ThesisDefenseRound", b =>
+            {
+                b.HasOne("Jiaowu.Api.Domain.Academic.ThesisManuscript", null)
+                    .WithMany()
+                    .HasForeignKey("ManuscriptId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Jiaowu.Api.Domain.Academic.ThesisDefensePanel", "Panel")
+                    .WithMany("Rounds")
+                    .HasForeignKey("PanelId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Jiaowu.Api.Domain.Academic.GraduationThesisProject", "Project")
+                    .WithMany("DefenseRounds")
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Panel");
+
+                b.Navigation("Project");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ThesisManuscript", b =>
+            {
+                b.HasOne("Jiaowu.Api.Domain.Academic.GraduationThesisProject", "Project")
+                    .WithMany("Manuscripts")
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Jiaowu.Api.Domain.Academic.Teacher", "Reviewer")
+                    .WithMany()
+                    .HasForeignKey("ReviewerId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.Navigation("Project");
+
+                b.Navigation("Reviewer");
+            });
+
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ThesisProposalSubmission", b =>
             {
                 b.HasOne("Jiaowu.Api.Domain.Academic.Teacher", null)
@@ -13401,6 +13671,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.GraduationThesisProject", b =>
             {
+                b.Navigation("DefenseRounds");
+
+                b.Navigation("Manuscripts");
+
                 b.Navigation("Submissions");
             });
 
@@ -13478,6 +13752,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("AllowedClassrooms");
 
                 b.Navigation("AllowedExperimentClassrooms");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ThesisDefensePanel", b =>
+            {
+                b.Navigation("Members");
+
+                b.Navigation("Rounds");
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TuitionBill", b =>

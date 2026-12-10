@@ -301,6 +301,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<GraduationThesisProject> GraduationThesisProjects => Set<GraduationThesisProject>();
     public DbSet<ThesisProposalSubmission> ThesisProposalSubmissions => Set<ThesisProposalSubmission>();
     public DbSet<ThesisAssignmentChange> ThesisAssignmentChanges => Set<ThesisAssignmentChange>();
+    public DbSet<ThesisManuscript> ThesisManuscripts => Set<ThesisManuscript>();
+    public DbSet<ThesisDefensePanel> ThesisDefensePanels => Set<ThesisDefensePanel>();
+    public DbSet<ThesisDefenseRound> ThesisDefenseRounds => Set<ThesisDefenseRound>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -1680,6 +1683,40 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasOne(x => x.Batch).WithMany(x => x.Projects).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.Student).WithMany().OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.Advisor).WithMany().OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<ThesisManuscript>(entity =>
+        {
+            entity.Property(x => x.StudentNote).HasMaxLength(1000);
+            entity.Property(x => x.AdvisorNote).HasMaxLength(1000);
+            entity.Property(x => x.ReviewerNote).HasMaxLength(1000);
+            entity.HasIndex(x => new { x.ProjectId, x.Version }).IsUnique();
+            entity.HasOne(x => x.Project).WithMany(x => x.Manuscripts).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Reviewer).WithMany().OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<ThesisDefensePanel>(entity =>
+        {
+            entity.Property(x => x.Name).HasMaxLength(120);
+            entity.Property(x => x.Location).HasMaxLength(200);
+            entity.Property(x => x.Revision).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.BatchId, x.Name }).IsUnique();
+            entity.HasOne(x => x.Batch).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Chair).WithMany().OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<ThesisDefensePanelMember>(entity =>
+        {
+            entity.ToTable("ThesisDefensePanelMembers");
+            entity.HasKey(x => new { x.PanelId, x.TeacherId });
+            entity.HasOne(x => x.Panel).WithMany(x => x.Members).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.Teacher).WithMany().OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<ThesisDefenseRound>(entity =>
+        {
+            entity.Property(x => x.Score).HasPrecision(5, 2);
+            entity.Property(x => x.Note).HasMaxLength(1000);
+            entity.HasIndex(x => new { x.ProjectId, x.Round }).IsUnique();
+            entity.HasOne(x => x.Project).WithMany(x => x.DefenseRounds).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Panel).WithMany(x => x.Rounds).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ThesisManuscript>().WithMany().HasForeignKey(x => x.ManuscriptId).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<ThesisProposalSubmission>(entity =>
         {

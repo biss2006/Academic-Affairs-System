@@ -1,0 +1,173 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Jiaowu.Api.Controllers;
+using Jiaowu.Api.Domain.Academic;
+using Jiaowu.Api.Domain.Identity;
+using Jiaowu.Api.Infrastructure.Auth;
+using Jiaowu.Api.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Jiaowu.Api.Tests;
+
+public sealed partial class GraduationThesesControllerTests
+{
+    [Fact]
+    public async Task ReviewAndDefensePinVersions_ChairRecordsRounds_StudentSeesFinalScoreOnlyAfterPublication()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+
+        var college = new College { Code = "CS", Name = "Computer science" };
+        var major = new Major { Code = "CS", Name = "Computer science", CollegeId = college.Id, DegreeType = "Engineering" };
+        var studentClass = new AdministrativeClass { Code = "CS1", Name = "Class 1", MajorId = major.Id, Grade = 2028 };
+        var term = new AcademicTerm
+        {
+            Code = "2032-2", Name = "Spring", AcademicYear = "2031–2032",
+            StartDate = new DateOnly(2032, 2, 1), EndDate = new DateOnly(2032, 7, 1)
+        };
+        var studentUser = new ApplicationUser { Id = Guid.NewGuid(), UserName = "student", DisplayName = "Student", IsEnabled = true };
+        var teacherRole = new ApplicationRole { Id = Guid.NewGuid(), Name = SystemRoles.Teacher };
+        var student = new Student
+        {
+            StudentNumber = "S1", Name = "Student", EnrollmentYear = 2028, AdministrativeClassId = studentClass.Id,
+            UserId = studentUser.Id, EnrollmentDate = new DateOnly(2028, 9, 1)
+        };
+        db.AddRange(college, major, studentClass, term, studentUser, teacherRole, student);
+        var advisor = AddTeacher("A");
+        var reviewer = AddTeacher("R");
+        var chair = AddTeacher("C");
+        var batch = new GraduationThesisBatch
+        {
+            Name = "Thesis 2032", GraduationYear = 2032, CollegeId = college.Id, AcademicTermId = term.Id,
+            IsOpen = true, ProposalDeadline = DateOnly.FromDateTime(DateTime.UtcNow),
+        };
+        var project = new GraduationThesisProject
+        {
+            BatchId = batch.Id, GraduationYear = batch.GraduationYear, StudentId = student.Id,
+            Title = "Campus map", AdvisorId = advisor.Id, ProposalStatus = ThesisProposalStatus.Approved
+        };
+        db.AddRange(batch, project);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var folder = Directory.CreateTempSubdirectory("jiaowu-thesis-workflow-");
+        try
+        {
+            var config = new ConfigurationBuilder().AddInMemoryCollection(
+                new Dictionary<string, string?> { ["Attachments:LocalPath"] = folder.FullName }).Build();
+            var studentController = Controller(studentUser.Id, SystemRoles.Student);
+            var advisorController = Controller(advisor.UserId!.Value, SystemRoles.Teacher);
+            var reviewerController = Controller(reviewer.UserId!.Value, SystemRoles.Teacher);
+            var chairController = Controller(chair.UserId!.Value, SystemRoles.Teacher);
+            var collegeController = Controller(Guid.NewGuid(), SystemRoles.CollegeAdmin, DataScope.College, college.Id);
+            var outsideController = Controller(Guid.NewGuid(), SystemRoles.CollegeAdmin, DataScope.College, Guid.NewGuid());
+
+            Assert.IsType<NotFoundResult>(await reviewerController.Workflow(project.Id, default));
+            Assert.IsType<NotFoundResult>(await outsideController.Workflow(project.Id, default));
+            var beforeSubmit = Payload(await studentController.Workflow(project.Id, default));
+            Assert.True(beforeSubmit.GetProperty("canSubmit").GetBoolean());
+
+            Assert.IsType<BadRequestObjectResult>(await studentController.SubmitManuscript(project.Id, Proposal(project.Revision, "not a PDF"), default));
+            Assert.IsType<OkObjectResult>(await studentController.SubmitManuscript(project.Id, Proposal(project.Revision, "%PDF-1.7 manuscript"), default));
+            var paper = await db.ThesisManuscripts.AsNoTracking().SingleAsync();
+            var file = await db.ApprovalAttachments.AsNoTracking().SingleAsync();
+            Assert.IsType<NotFoundResult>(await reviewerController.DownloadManuscript(project.Id, paper.Id, file.Id, default));
+            Assert.IsType<NoContentResult>(await advisorController.AdviseManuscript(project.Id, paper.Id,
+                new ThesisProposalReview(true, "Ready for review", await Revision()), default));
+            Assert.IsType<BadRequestObjectResult>(await collegeController.AssignReviewer(project.Id, paper.Id,
+                new ThesisReviewerAssignment(advisor.Id, await Revision()), default));
+            Assert.IsType<NoContentResult>(await collegeController.AssignReviewer(project.Id, paper.Id,
+                new ThesisReviewerAssignment(reviewer.Id, await Revision()), default));
+
+            Assert.True(Payload(await reviewerController.Workflow(project.Id, default)).GetProperty("canReview").GetBoolean());
+            Assert.Equal(1, Payload(await reviewerController.ReviewTasks(null, progress: ThesisProgress.ReviewerReview))
+                .GetProperty("total").GetInt32());
+            Assert.IsType<EmptyResult>(await reviewerController.DownloadManuscript(project.Id, paper.Id, file.Id, default));
+            Assert.IsType<NoContentResult>(await reviewerController.ReviewManuscript(project.Id, paper.Id,
+                new ThesisProposalReview(true, "Suitable for defense", await Revision()), default));
+            Assert.IsType<OkObjectResult>(await collegeController.CreateDefensePanel(batch.Id,
+                new ThesisDefensePanelRequest("Panel A", DateTimeOffset.UtcNow, "Room 403", chair.Id, [reviewer.Id]), default));
+            var panel = await db.ThesisDefensePanels.AsNoTracking().SingleAsync();
+            Assert.IsType<OkObjectResult>(await collegeController.DefensePanels(batch.Id, default));
+            Assert.IsType<NoContentResult>(await collegeController.ScheduleDefense(project.Id,
+                new ThesisDefenseSchedule(panel.Id, await Revision()), default));
+            var firstRound = await db.ThesisDefenseRounds.AsNoTracking().SingleAsync();
+            Assert.Equal(paper.Id, firstRound.ManuscriptId);
+            Assert.False(Payload(await reviewerController.Workflow(project.Id, default)).GetProperty("canRecordDefense").GetBoolean());
+            Assert.True(Payload(await chairController.Workflow(project.Id, default)).GetProperty("canRecordDefense").GetBoolean());
+            Assert.Equal(1, Payload(await chairController.DefenseTasks(null, progress: ThesisProgress.DefenseScheduled))
+                .GetProperty("total").GetInt32());
+            Assert.IsType<NotFoundResult>(await reviewerController.RecordDefense(project.Id, firstRound.Id,
+                new ThesisDefenseResult(ThesisDefenseDecision.Passed, 90m, null, await Revision()), default));
+            Assert.IsType<NoContentResult>(await chairController.RecordDefense(project.Id, firstRound.Id,
+                new ThesisDefenseResult(ThesisDefenseDecision.Redefend, 58m, "Explain the model", await Revision()), default));
+
+            var hidden = Payload(await studentController.Workflow(project.Id, default));
+            Assert.Equal("Redefend", hidden.GetProperty("rounds")[0].GetProperty("decision").GetString());
+            Assert.Equal(JsonValueKind.Null, hidden.GetProperty("rounds")[0].GetProperty("score").ValueKind);
+            Assert.Equal(JsonValueKind.Null, hidden.GetProperty("result").ValueKind);
+            Assert.IsType<NoContentResult>(await collegeController.ScheduleDefense(project.Id,
+                new ThesisDefenseSchedule(panel.Id, await Revision()), default));
+            var secondRound = await db.ThesisDefenseRounds.AsNoTracking().SingleAsync(x => x.Round == 2);
+            Assert.Equal(paper.Id, secondRound.ManuscriptId);
+            Assert.IsType<NoContentResult>(await chairController.RecordDefense(project.Id, secondRound.Id,
+                new ThesisDefenseResult(ThesisDefenseDecision.Revise, 90.25m, "Add sources", await Revision()), default));
+            Assert.IsType<ConflictObjectResult>(await collegeController.PublishResults(batch.Id, await PublishRequest(), default));
+
+            Assert.IsType<OkObjectResult>(await studentController.SubmitManuscript(project.Id, Proposal(await Revision(), "%PDF-1.7 revised"), default));
+            var revised = await db.ThesisManuscripts.AsNoTracking().SingleAsync(x => x.Version == 2);
+            Assert.True(revised.IsDefenseRevision);
+            var revisionFile = await db.ApprovalAttachments.AsNoTracking().SingleAsync(x => x.ApprovalId == revised.Id);
+            Assert.IsType<NotFoundResult>(await reviewerController.DownloadManuscript(project.Id, revised.Id, revisionFile.Id, default));
+            Assert.IsType<NoContentResult>(await advisorController.AdviseManuscript(project.Id, revised.Id,
+                new ThesisProposalReview(true, null, await Revision()), default));
+
+            var resultList = Payload(await collegeController.BatchResults(batch.Id, ct: default));
+            Assert.Equal("Passed", resultList.GetProperty("items")[0].GetProperty("result").GetProperty("decision").GetString());
+            Assert.Equal(JsonValueKind.Null, Payload(await studentController.Workflow(project.Id, default)).GetProperty("result").ValueKind);
+            Assert.IsType<NotFoundResult>(await outsideController.PublishResults(batch.Id, await PublishRequest(), default));
+            Assert.IsType<NoContentResult>(await collegeController.PublishResults(batch.Id, await PublishRequest(), default));
+            var published = Payload(await studentController.Workflow(project.Id, default));
+            Assert.Equal(90.25m, published.GetProperty("result").GetProperty("score").GetDecimal());
+            Assert.Equal("Passed", published.GetProperty("result").GetProperty("decision").GetString());
+            Assert.Equal(ThesisDefenseDecision.Revise, (await db.ThesisDefenseRounds.AsNoTracking().SingleAsync(x => x.Id == secondRound.Id)).Decision);
+            Assert.IsType<ConflictObjectResult>(await collegeController.PublishResults(batch.Id, await PublishRequest(), default));
+            Assert.Single(await db.Notifications.Where(x => x.UserId == studentUser.Id && x.Title == "毕业论文答辩结果已发布").ToListAsync());
+
+            Task<Guid> Revision() => db.GraduationThesisProjects.Where(x => x.Id == project.Id).Select(x => x.Revision).SingleAsync();
+            async Task<ThesisPublishRequest> PublishRequest() => new([new ThesisResultRevision(project.Id, await Revision())]);
+            GraduationThesesController Controller(Guid uid, string role, DataScope scope = DataScope.Self, Guid? collegeId = null) =>
+                new(db, new TestScope(new CurrentUserScope(uid, null, collegeId, scope, new HashSet<string> { role })),
+                    config, new TestEnvironment { ContentRootPath = folder.FullName }, NullLogger<GraduationThesesController>.Instance)
+                { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { Response = { Body = new MemoryStream() } } } };
+        }
+        finally
+        {
+            foreach (var file in folder.EnumerateFiles()) file.Delete();
+            folder.Delete();
+        }
+
+        Teacher AddTeacher(string code)
+        {
+            var user = new ApplicationUser { Id = Guid.NewGuid(), UserName = code, DisplayName = code, IsEnabled = true };
+            var teacher = new Teacher { TeacherNumber = code, Name = code, CollegeId = college.Id, UserId = user.Id };
+            db.AddRange(user, teacher, new IdentityUserRole<Guid> { UserId = user.Id, RoleId = teacherRole.Id });
+            return teacher;
+        }
+    }
+
+    private static JsonElement Payload(IActionResult action)
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        options.Converters.Add(new JsonStringEnumConverter());
+        return JsonSerializer.SerializeToElement(Assert.IsType<OkObjectResult>(action).Value, options);
+    }
+}
