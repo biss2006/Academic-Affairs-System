@@ -1283,7 +1283,78 @@ public sealed class DevelopmentSqliteMigrator(
                 .Select(column =>
                     $"ALTER TABLE ScheduleOptimizationSettings ADD COLUMN {column.Name} INTEGER NOT NULL DEFAULT {column.DefaultValue};"),
             cancellationToken);
+        await ApplyMigrationAsync("20261210_graduation_theses", GraduationThesisStatements, cancellationToken);
     }
+
+    private static readonly string[] GraduationThesisStatements =
+    [
+        """
+        CREATE TABLE IF NOT EXISTS "GraduationThesisBatches" (
+            "Id" TEXT NOT NULL PRIMARY KEY,
+            "Name" TEXT NOT NULL,
+            "GraduationYear" INTEGER NOT NULL,
+            "AcademicTermId" TEXT NOT NULL REFERENCES "AcademicTerms" ("Id") ON DELETE RESTRICT,
+            "CollegeId" TEXT NOT NULL REFERENCES "Colleges" ("Id") ON DELETE RESTRICT,
+            "ProposalDeadline" date NOT NULL,
+            "IsOpen" INTEGER NOT NULL,
+            "Revision" TEXT NOT NULL,
+            "CreatedAt" datetime(6) NOT NULL,
+            "UpdatedAt" datetime(6) NOT NULL
+        );
+        """,
+        """CREATE INDEX IF NOT EXISTS "IX_GraduationThesisBatches_AcademicTermId" ON "GraduationThesisBatches" ("AcademicTermId");""",
+        """CREATE UNIQUE INDEX IF NOT EXISTS "IX_GraduationThesisBatches_CollegeId_GraduationYear_AcademicTermId" ON "GraduationThesisBatches" ("CollegeId", "GraduationYear", "AcademicTermId");""",
+        """
+        CREATE TABLE IF NOT EXISTS "GraduationThesisProjects" (
+            "Id" TEXT NOT NULL PRIMARY KEY,
+            "BatchId" TEXT NOT NULL REFERENCES "GraduationThesisBatches" ("Id") ON DELETE RESTRICT,
+            "GraduationYear" INTEGER NOT NULL,
+            "StudentId" TEXT NOT NULL REFERENCES "Students" ("Id") ON DELETE RESTRICT,
+            "Title" TEXT NULL,
+            "AdvisorId" TEXT NULL REFERENCES "Teachers" ("Id") ON DELETE RESTRICT,
+            "ProposalStatus" INTEGER NOT NULL,
+            "Revision" TEXT NOT NULL,
+            "CreatedAt" datetime(6) NOT NULL,
+            "UpdatedAt" datetime(6) NOT NULL
+        );
+        """,
+        """CREATE INDEX IF NOT EXISTS "IX_GraduationThesisProjects_AdvisorId" ON "GraduationThesisProjects" ("AdvisorId");""",
+        """CREATE INDEX IF NOT EXISTS "IX_GraduationThesisProjects_BatchId" ON "GraduationThesisProjects" ("BatchId");""",
+        """CREATE UNIQUE INDEX IF NOT EXISTS "IX_GraduationThesisProjects_StudentId_GraduationYear" ON "GraduationThesisProjects" ("StudentId", "GraduationYear");""",
+        """
+        CREATE TABLE IF NOT EXISTS "ThesisProposalSubmissions" (
+            "Id" TEXT NOT NULL PRIMARY KEY,
+            "ProjectId" TEXT NOT NULL REFERENCES "GraduationThesisProjects" ("Id") ON DELETE RESTRICT,
+            "Version" INTEGER NOT NULL,
+            "Title" TEXT NOT NULL,
+            "AdvisorId" TEXT NOT NULL REFERENCES "Teachers" ("Id") ON DELETE RESTRICT,
+            "Note" TEXT NULL,
+            "Status" INTEGER NOT NULL,
+            "ReviewedByUserId" TEXT NULL,
+            "ReviewedAt" datetime(6) NULL,
+            "ReviewNote" TEXT NULL,
+            "CreatedAt" datetime(6) NOT NULL,
+            "UpdatedAt" datetime(6) NOT NULL
+        );
+        """,
+        """CREATE INDEX IF NOT EXISTS "IX_ThesisProposalSubmissions_AdvisorId" ON "ThesisProposalSubmissions" ("AdvisorId");""",
+        """CREATE UNIQUE INDEX IF NOT EXISTS "IX_ThesisProposalSubmissions_ProjectId_Version" ON "ThesisProposalSubmissions" ("ProjectId", "Version");""",
+        """
+        CREATE TABLE IF NOT EXISTS "ThesisAssignmentChanges" (
+            "Id" TEXT NOT NULL PRIMARY KEY,
+            "ProjectId" TEXT NOT NULL REFERENCES "GraduationThesisProjects" ("Id") ON DELETE CASCADE,
+            "PreviousTitle" TEXT NULL,
+            "PreviousAdvisorId" TEXT NULL,
+            "Title" TEXT NOT NULL,
+            "AdvisorId" TEXT NOT NULL,
+            "ChangedByUserId" TEXT NOT NULL,
+            "Reason" TEXT NULL,
+            "CreatedAt" datetime(6) NOT NULL,
+            "UpdatedAt" datetime(6) NOT NULL
+        );
+        """,
+        """CREATE INDEX IF NOT EXISTS "IX_ThesisAssignmentChanges_ProjectId" ON "ThesisAssignmentChanges" ("ProjectId");"""
+    ];
 
     private async Task ApplyMigrationAsync(
         string migrationId,

@@ -1,0 +1,66 @@
+using Jiaowu.Api.Domain.Common;
+
+namespace Jiaowu.Api.Domain.Academic;
+
+public sealed class GraduationThesisBatch : EntityBase
+{
+    public required string Name { get; set; }
+    public int GraduationYear { get; set; }
+    public Guid AcademicTermId { get; set; }
+    public AcademicTerm? AcademicTerm { get; set; }
+    public Guid CollegeId { get; set; }
+    public College? College { get; set; }
+    public DateOnly ProposalDeadline { get; set; }
+    public bool IsOpen { get; set; }
+    public Guid Revision { get; set; } = Guid.NewGuid();
+    public ICollection<GraduationThesisProject> Projects { get; set; } = [];
+}
+
+public sealed class GraduationThesisProject : EntityBase
+{
+    public Guid BatchId { get; set; }
+    public GraduationThesisBatch? Batch { get; set; }
+    public int GraduationYear { get; set; }
+    public Guid StudentId { get; set; }
+    public Student? Student { get; set; }
+    public string? Title { get; set; }
+    public Guid? AdvisorId { get; set; }
+    public Teacher? Advisor { get; set; }
+    public ThesisProposalStatus ProposalStatus { get; set; }
+    public Guid Revision { get; set; } = Guid.NewGuid();
+    public ICollection<ThesisProposalSubmission> Submissions { get; set; } = [];
+}
+
+public sealed class ThesisProposalSubmission : EntityBase
+{
+    public Guid ProjectId { get; set; }
+    public GraduationThesisProject? Project { get; set; }
+    public int Version { get; set; }
+    public required string Title { get; set; }
+    public Guid AdvisorId { get; set; }
+    public string? Note { get; set; }
+    public ThesisProposalStatus Status { get; set; } = ThesisProposalStatus.Pending;
+    public Guid? ReviewedByUserId { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+    public string? ReviewNote { get; set; }
+}
+
+public sealed class ThesisAssignmentChange : EntityBase
+{
+    public Guid ProjectId { get; set; }
+    public GraduationThesisProject? Project { get; set; }
+    public string? PreviousTitle { get; set; }
+    public Guid? PreviousAdvisorId { get; set; }
+    public required string Title { get; set; }
+    public Guid AdvisorId { get; set; }
+    public Guid ChangedByUserId { get; set; }
+    public string? Reason { get; set; }
+}
+
+public enum ThesisProposalStatus
+{
+    NotSubmitted,
+    Pending,
+    Returned,
+    Approved
+}

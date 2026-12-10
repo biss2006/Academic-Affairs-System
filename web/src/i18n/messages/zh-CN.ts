@@ -6,6 +6,7 @@ import attendance from "./zh-CN/attendance.ts";
 import approvals from "./zh-CN/approvals.ts";
 import administration from "./zh-CN/administration.ts";
 import core from "./zh-CN/core.ts";
+import thesis from "./zh-CN/thesis.ts";
 
 export default {
   ...assessment,
@@ -16,4 +17,5 @@ export default {
   ...approvals,
   ...administration,
   ...core,
+  ...thesis,
 };

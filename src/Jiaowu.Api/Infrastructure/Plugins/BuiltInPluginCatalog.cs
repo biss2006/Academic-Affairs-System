@@ -96,16 +96,16 @@ public sealed class BuiltInPluginCatalog
         new(
             "mingxu.graduation",
             "毕业与学位",
-            "提供毕业模拟、毕业审核、学位授予和离校办理。",
+            "提供毕业模拟、毕业论文、毕业审核、学位授予和离校办理。",
             "1.0.0",
             "毕业管理",
             [
                 "/academic-planning", "/graduation-audits", "/degree-awards",
-                "/graduation-clearance"
+                "/graduation-clearance", "/graduation-theses"
             ],
             [
                 "/api/student/academic-planning", "/api/graduation-audits",
-                "/api/degree-awards", "/api/graduation-clearance"
+                "/api/degree-awards", "/api/graduation-clearance", "/api/graduation-theses"
             ],
             ["graduation.read", "graduation.manage"])
     ];

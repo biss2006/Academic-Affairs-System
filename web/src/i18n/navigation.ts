@@ -1,6 +1,7 @@
 import { currentLocale } from './index'
 
 const englishLabels: Record<string, string> = {
+  '毕业论文／设计': 'Graduation thesis / project',
   '业务设置': 'Business settings',
   '教务总览': 'Academic overview', '学期校历与日程': 'Academic calendar', '统计报表': 'Reports',
   '我的实验': 'My experiments', '实验管理': 'Experiment management', '实验安排': 'Experiment schedule', '项目与场次': 'Projects and sessions', '实验成绩': 'Experiment grades',

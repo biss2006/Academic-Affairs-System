@@ -119,6 +119,7 @@ const stableNavigationIds: Record<string, string> = {
   '/warnings': 'warnings',
   '/academic-planning': 'academic-planning',
   '/graduation-audits': 'graduation-audits',
+  '/graduation-theses': 'graduation-theses',
   '/degree-awards': 'degree-awards',
   '/graduation-clearance': 'graduation-clearance',
 }
@@ -458,6 +459,10 @@ const availableNavigationGroups = computed<NavigationGroup[]>(() => [
     key: 'graduation',
     label: '毕业管理',
     items: [
+      ...whenVisible(
+        hasAnyRole(['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher', 'Student']),
+        { path: '/graduation-theses', label: '毕业论文／设计' },
+      ),
       ...whenVisible(
         isStudent.value,
         { path: '/academic-planning', label: '学业规划与毕业模拟' },

@@ -47,6 +47,7 @@ public sealed class PreparedApprovalAttachments : IAsyncDisposable
     // objects that might already be referenced by committed database rows.
     public void MarkSaveStarted() => saveStarted = true;
     public void MarkSaved() => saved = true;
+    public void MarkSaveRolledBack() => saveStarted = false;
 
     public async ValueTask DisposeAsync()
     {

@@ -297,6 +297,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     }
 
     public DbSet<ArchiveEvent> ArchiveEvents => Set<ArchiveEvent>();
+    public DbSet<GraduationThesisBatch> GraduationThesisBatches => Set<GraduationThesisBatch>();
+    public DbSet<GraduationThesisProject> GraduationThesisProjects => Set<GraduationThesisProject>();
+    public DbSet<ThesisProposalSubmission> ThesisProposalSubmissions => Set<ThesisProposalSubmission>();
+    public DbSet<ThesisAssignmentChange> ThesisAssignmentChanges => Set<ThesisAssignmentChange>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -1659,6 +1663,39 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasIndex(x => new { x.StudentStatusChangeId, x.OccurredAt });
             entity.HasOne(x => x.StudentStatusChange).WithMany()
                 .HasForeignKey(x => x.StudentStatusChangeId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<GraduationThesisBatch>(entity =>
+        {
+            entity.Property(x => x.Name).HasMaxLength(120);
+            entity.Property(x => x.Revision).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.CollegeId, x.GraduationYear, x.AcademicTermId }).IsUnique();
+            entity.HasOne(x => x.College).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.AcademicTerm).WithMany().OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<GraduationThesisProject>(entity =>
+        {
+            entity.Property(x => x.Title).HasMaxLength(200);
+            entity.Property(x => x.Revision).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.StudentId, x.GraduationYear }).IsUnique();
+            entity.HasOne(x => x.Batch).WithMany(x => x.Projects).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Student).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Advisor).WithMany().OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<ThesisProposalSubmission>(entity =>
+        {
+            entity.Property(x => x.Title).HasMaxLength(200);
+            entity.Property(x => x.Note).HasMaxLength(1000);
+            entity.Property(x => x.ReviewNote).HasMaxLength(1000);
+            entity.HasIndex(x => new { x.ProjectId, x.Version }).IsUnique();
+            entity.HasOne(x => x.Project).WithMany(x => x.Submissions).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Teacher>().WithMany().HasForeignKey(x => x.AdvisorId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<ThesisAssignmentChange>(entity =>
+        {
+            entity.Property(x => x.Title).HasMaxLength(200);
+            entity.Property(x => x.PreviousTitle).HasMaxLength(200);
+            entity.Property(x => x.Reason).HasMaxLength(500);
+            entity.HasOne(x => x.Project).WithMany().OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<GraduationAuditBatch>(entity =>
         {
