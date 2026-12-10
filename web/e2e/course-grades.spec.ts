@@ -1,0 +1,107 @@
+import { expect, test } from '@playwright/test'
+
+test.use({ serviceWorkers: 'block' })
+
+test('preserves grade edits across a failed save, pagination and submission', async ({ page }) => {
+  const user = {
+    id: 'teacher', userName: 'teacher', displayName: '测试教师', roles: ['Teacher'],
+    permissions: [], effectiveDataScope: 'Self',
+  }
+  const task = {
+    id: 'task', courseCode: 'CS101', courseName: '程序设计', taskNumber: 'CS101-01',
+    teacherNames: [user.displayName], classNames: ['测试班'],
+    sheet: { id: 'sheet', status: 'Draft' },
+  }
+  const records = [
+    { id: 'first', studentNumber: '001', studentName: '第一页学生', regularScore: 70 },
+    { id: 'second', studentNumber: '002', studentName: '第二页学生', regularScore: 75 },
+  ]
+  const requests: string[] = []
+  let rejectNextSave = true
+  const saveHeld = Promise.withResolvers<void>()
+  await page.addInitScript(savedUser => {
+    localStorage.setItem('jiaowu_token', 'test-token')
+    localStorage.setItem('jiaowu_user', JSON.stringify(savedUser))
+    localStorage.setItem('jiaowu_access_expires_at', '2099-01-01T00:00:00Z')
+    localStorage.setItem('jiaowu_session_expires_at', '2099-01-01T00:00:00Z')
+  }, user)
+  await page.route(url => url.pathname.startsWith('/api/'), async route => {
+    const request = route.request()
+    const { pathname, searchParams } = new URL(request.url())
+    switch (pathname) {
+      case '/api/auth/me': return route.fulfill({ json: user })
+      case '/api/base-data/terms':
+      case '/api/plugins/runtime':
+      case '/api/grade-appeals':
+        return route.fulfill({ json: [] })
+      case '/api/grades/sheets':
+        return route.fulfill({ json: { items: [task], total: 1 } })
+      case '/api/grades/sheets/sheet': {
+        const recordPage = Number(searchParams.get('recordPage'))
+        requests.push(`page:${recordPage}`)
+        return route.fulfill({ json: {
+          canEdit: task.sheet.status === 'Draft',
+          sheet: {
+            ...task, ...task.sheet, termName: '测试学期', evaluationMethod: 'Percentage',
+            finalWeight: 70, regularWeight: 30, items: [], recordTotal: 51,
+            records: [{
+              ...records[recordPage - 1], finalScore: 80, examStatus: 'Normal',
+              result: null, notes: null, itemScores: [],
+            }],
+          },
+        } })
+      }
+      case '/api/grades/sheets/sheet/records': {
+        const [record] = request.postDataJSON().records
+        requests.push(`save:${record.id}:${record.regularScore}`)
+        if (rejectNextSave) {
+          rejectNextSave = false
+          return route.fulfill({ status: 409, json: { detail: '测试保存失败' } })
+        }
+        if (record.regularScore === 91) await saveHeld.promise
+        records.find(existing => existing.id === record.id)!.regularScore = record.regularScore
+        return route.fulfill({ json: {} })
+      }
+      case '/api/grades/sheets/sheet/submit':
+        requests.push('submit')
+        task.sheet.status = 'Submitted'
+        return route.fulfill({ json: {} })
+      default: return route.fulfill({ json: {} })
+    }
+  })
+
+  await page.clock.install()
+  await page.goto('/grades')
+  await page.getByRole('button', { name: /CS101-01.*程序设计/ }).click()
+  const regularScore = page.locator('[data-score-column="0"]').getByRole('spinbutton')
+  const secondPage = page.locator('.grade-record-pagination').getByText('2', { exact: true })
+  await regularScore.fill('89')
+  await regularScore.press('Tab')
+  await secondPage.click()
+  await expect(page.getByText('测试保存失败')).toBeVisible()
+  await expect(regularScore).toHaveValue('89')
+  expect(requests).toEqual(['page:1', 'save:first:89'])
+
+  await secondPage.click()
+  await expect(regularScore).toHaveValue('75')
+  expect(requests.slice(-2)).toEqual(['save:first:89', 'page:2'])
+
+  await regularScore.fill('91')
+  await regularScore.press('Tab')
+  await page.clock.fastForward(60_000)
+  await expect.poll(() => requests.at(-1)).toBe('save:second:91')
+  await regularScore.fill('75')
+  await regularScore.press('Tab')
+  saveHeld.resolve()
+  await page.clock.fastForward(60_000)
+  await expect.poll(() => requests.at(-1)).toBe('save:second:75')
+
+  await regularScore.fill('96')
+  await regularScore.press('Tab')
+  await page.getByRole('button', { name: '提交审核', exact: true }).click()
+  await page.getByRole('button', { name: '确认提交', exact: true }).click()
+  await expect(page.getByText('成绩单已提交审核')).toBeVisible()
+  expect(requests.slice(4)).toEqual([
+    'save:second:91', 'save:second:75', 'save:second:96', 'submit',
+  ])
+})

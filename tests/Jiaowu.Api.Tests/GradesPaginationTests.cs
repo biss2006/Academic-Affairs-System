@@ -8,6 +8,7 @@ using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Caching;
 using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
@@ -28,6 +29,119 @@ public sealed class GradesPaginationTests
                 .Options);
         await db.Database.EnsureCreatedAsync();
 
+        var (term, sheet) = await SeedGradeSheetsAsync(db);
+        var controller = new GradesController(db, new AllScope());
+        var listResult = await controller.GetSheets(
+            term.Id,
+            null,
+            null,
+            1,
+            10,
+            CancellationToken.None);
+        var listOk = Assert.IsType<OkObjectResult>(listResult);
+        var page = Assert.IsType<PagedResult<object>>(listOk.Value);
+        Assert.Equal(11, page.Total);
+        Assert.Equal(10, page.Items.Count);
+
+        var firstDetail = Assert.IsType<OkObjectResult>(await controller.GetSheet(
+            sheet.Id,
+            1,
+            10,
+            null,
+            CancellationToken.None));
+        var firstSheet = firstDetail.Value!.GetType().GetProperty("Sheet")!
+            .GetValue(firstDetail.Value)!;
+        Assert.Equal(11, ReadInt(firstSheet, "RecordTotal"));
+        Assert.Equal(10, ReadItems(firstSheet, "Records").Count);
+
+        var secondDetail = Assert.IsType<OkObjectResult>(await controller.GetSheet(
+            sheet.Id,
+            2,
+            10,
+            null,
+            CancellationToken.None));
+        var secondSheet = secondDetail.Value!.GetType().GetProperty("Sheet")!
+            .GetValue(secondDetail.Value)!;
+        Assert.Single(ReadItems(secondSheet, "Records"));
+    }
+
+    [Fact]
+    public async Task GradeTemplate_PreservesMakeupAndLabScoresAndRejectsInvalidRows()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(
+            new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+
+        var (_, sheet) = await SeedGradeSheetsAsync(db);
+        var record = sheet.Records.First();
+        var makeupRecord = sheet.Records.Skip(1).First();
+        var item = Assert.Single(sheet.Items);
+        item.SourceType = GradeItemSourceType.ExperimentSummary;
+        makeupRecord.ExamStatus = GradeExamStatus.Makeup;
+        makeupRecord.TotalScore = 60m;
+        record.RegularScore = 90m;
+        record.FinalScore = 80m;
+        record.ItemScores.Add(new GradeItemScore { GradeItemId = item.Id, Score = 85m });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var controller = new GradesController(db, new AllScope());
+        var templateResult = Assert.IsType<FileContentResult>(
+            await controller.DownloadTemplate(sheet.Id, CancellationToken.None));
+        using var stream = new MemoryStream(templateResult.FileContents);
+        using var workbook = new XLWorkbook(stream);
+        var worksheet = workbook.Worksheet("成绩导入");
+        Assert.Equal(
+            ["学号", "姓名", "班级", "平时成绩", "实验", "期末成绩", "总分（自动计算）", "最终评价", "考试状态", "备注"],
+            worksheet.Row(1).CellsUsed().Select(cell => cell.GetString()));
+        Assert.Contains("D2*20/100", worksheet.Cell("G2").FormulaA1);
+        Assert.Contains("E2*20/100", worksheet.Cell("G2").FormulaA1);
+        Assert.Contains("F2*60/100", worksheet.Cell("G2").FormulaA1);
+        Assert.Equal("补考", worksheet.Cell("I3").GetString());
+        Assert.Equal(60d, worksheet.Cell("G3").GetDouble());
+        Assert.Equal(85d, worksheet.Cell("E2").GetDouble());
+        Assert.Equal(83d, worksheet.Cell("G2").GetDouble());
+
+        worksheet.Cell("E2").Clear(XLClearOptions.Contents);
+        using var validUpload = new MemoryStream();
+        Assert.IsType<OkObjectResult>(await ImportAsync(controller, validUpload));
+        db.ChangeTracker.Clear();
+        var saved = await db.GradeRecords.Include(x => x.ItemScores).SingleAsync(x => x.Id == record.Id);
+        Assert.Equal(83m, saved.TotalScore);
+        Assert.Equal(85m, Assert.Single(saved.ItemScores).Score);
+        var savedMakeup = (await db.GradeRecords.FindAsync(makeupRecord.Id))!;
+        Assert.Equal(GradeExamStatus.Makeup, savedMakeup.ExamStatus);
+        Assert.Equal(60m, savedMakeup.TotalScore);
+
+        worksheet.Cell("D2").Value = 95;
+        worksheet.Cell("E2").Value = 85;
+        worksheet.Cell("I3").Value = "正常";
+        worksheet.Cell("E4").Value = 99;
+        var studentNumber = worksheet.Cell("A2").GetString();
+        worksheet.Cell("A5").Value = studentNumber;
+        using var invalidUpload = new MemoryStream();
+        var response = Assert.IsAssignableFrom<ObjectResult>(
+            await ImportAsync(new GradesController(db, new AllScope()), invalidUpload));
+        var errors = Assert.IsType<ValidationProblemDetails>(response.Value).Errors["file"];
+        Assert.Contains(errors, error => error.Contains("补考") && error.Contains("3"));
+        Assert.Contains(errors, error => error.Contains("实验") && error.Contains("4"));
+        Assert.Contains(errors, error => error.Contains(studentNumber) && error.Contains("5"));
+        db.ChangeTracker.Clear();
+        Assert.Equal(90m, (await db.GradeRecords.FindAsync(record.Id))!.RegularScore);
+
+        async Task<ActionResult> ImportAsync(GradesController grades, MemoryStream upload)
+        {
+            workbook.SaveAs(upload);
+            upload.Position = 0;
+            return await grades.ImportGrades(
+                sheet.Id, new FormFile(upload, 0, upload.Length, "file", "成绩.xlsx"), default);
+        }
+    }
+
+    private static async Task<(AcademicTerm Term, GradeSheet Sheet)> SeedGradeSheetsAsync(AppDbContext db)
+    {
         var college = new College { Code = "CS", Name = "计算机学院" };
         var major = new Major
         {
@@ -105,51 +219,7 @@ public sealed class GradesPaginationTests
         db.Add(sheet);
         await db.SaveChangesAsync();
 
-        var controller = new GradesController(db, new AllScope());
-        var listResult = await controller.GetSheets(
-            term.Id,
-            null,
-            null,
-            1,
-            10,
-            CancellationToken.None);
-        var listOk = Assert.IsType<OkObjectResult>(listResult);
-        var page = Assert.IsType<PagedResult<object>>(listOk.Value);
-        Assert.Equal(11, page.Total);
-        Assert.Equal(10, page.Items.Count);
-
-        var firstDetail = Assert.IsType<OkObjectResult>(await controller.GetSheet(
-            sheet.Id,
-            1,
-            10,
-            null,
-            CancellationToken.None));
-        var firstSheet = firstDetail.Value!.GetType().GetProperty("Sheet")!
-            .GetValue(firstDetail.Value)!;
-        Assert.Equal(11, ReadInt(firstSheet, "RecordTotal"));
-        Assert.Equal(10, ReadItems(firstSheet, "Records").Count);
-
-        var secondDetail = Assert.IsType<OkObjectResult>(await controller.GetSheet(
-            sheet.Id,
-            2,
-            10,
-            null,
-            CancellationToken.None));
-        var secondSheet = secondDetail.Value!.GetType().GetProperty("Sheet")!
-            .GetValue(secondDetail.Value)!;
-        Assert.Single(ReadItems(secondSheet, "Records"));
-
-        var templateResult = Assert.IsType<FileContentResult>(
-            await controller.DownloadTemplate(sheet.Id, CancellationToken.None));
-        using var stream = new MemoryStream(templateResult.FileContents);
-        using var workbook = new XLWorkbook(stream);
-        var worksheet = workbook.Worksheet("成绩导入");
-        Assert.Equal(
-            ["学号", "姓名", "班级", "平时成绩", "实验", "期末成绩", "总分（自动计算）", "最终评价", "考试状态", "备注"],
-            worksheet.Row(1).CellsUsed().Select(cell => cell.GetString()));
-        Assert.Contains("D2*20/100", worksheet.Cell("G2").FormulaA1);
-        Assert.Contains("E2*20/100", worksheet.Cell("G2").FormulaA1);
-        Assert.Contains("F2*60/100", worksheet.Cell("G2").FormulaA1);
+        return (term, sheet);
     }
 
     [Fact]

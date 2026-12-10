@@ -1268,6 +1268,8 @@ public sealed class GradesController(
         var sheet = await AccessibleSheets()
             .Include(x => x.Items.OrderBy(i => i.SortOrder))
             .Include(x => x.Records.OrderBy(r => r.Student!.StudentNumber))
+            .ThenInclude(x => x.ItemScores)
+            .Include(x => x.Records)
             .ThenInclude(x => x.Student)
             .ThenInclude(x => x!.AdministrativeClass)
             .Include(x => x.TeachingTask)
@@ -1298,13 +1300,17 @@ public sealed class GradesController(
                 values.Add(score);
             }
             values.Add(record.FinalScore);
-            values.Add(null);
+            values.Add(record.ExamStatus == GradeExamStatus.Makeup ? record.TotalScore : null);
             values.Add(GradeResultName(record.Result));
-            values.Add(record.ExamStatus == GradeExamStatus.Normal ? "正常" :
-                record.ExamStatus == GradeExamStatus.Absent ? "缺考" :
-                record.ExamStatus == GradeExamStatus.Deferred ? "缓考" :
-                record.ExamStatus == GradeExamStatus.Exempt ? "免修" :
-                record.ExamStatus == GradeExamStatus.Disqualified ? "取消考试资格" : "正常");
+            values.Add(record.ExamStatus switch
+            {
+                GradeExamStatus.Absent => "缺考",
+                GradeExamStatus.Deferred => "缓考",
+                GradeExamStatus.Exempt => "免修",
+                GradeExamStatus.Makeup => "补考",
+                GradeExamStatus.Disqualified => "取消考试资格",
+                _ => "正常"
+            });
             values.Add(record.Notes);
             return (IReadOnlyList<object?>)values;
         }).ToList();
@@ -1313,13 +1319,15 @@ public sealed class GradesController(
         {
             "请勿修改第一行列名；学号、姓名、班级列请勿修改，用于匹配学生。",
             "成绩列填写 0—100 的数值，留空表示暂未录入。",
-            "总分（自动计算）列由 Excel 按各部分比例自动计算，仅供填写时预览；上传时系统不会采用该列结果。",
+            "总分列用于预览加权成绩或查看已有补考总分，上传时系统不会采用该列结果。",
             sheet.EvaluationMethod == GradeEvaluationMethod.PassFail
                 ? "最终评价填写合格或不合格；也可以导入分数后在系统中使用定级工具。"
                 : sheet.EvaluationMethod == GradeEvaluationMethod.LetterGrade
                     ? "最终评价填写 A、B、C、D 或 E，其中 E 为不通过；也可以导入分数后在系统中使用定级工具。"
                     : "百分制无需填写最终评价。",
-            "考试状态填写：正常、缺考、缓考 或 免修，留空默认为正常。",
+            "考试状态填写：正常、缺考、缓考或免修，留空默认为正常。",
+            "补考和取消考试资格的记录仅供查看，导入时跳过这些学生。",
+            "来自实验成绩汇总的分项请保留原值或留空，系统会保留已同步的分数。",
             $"本成绩单共 {sheet.Items.Count} 个分项：{string.Join("、", itemNames)}。",
             "导入后会自动重新计算总评成绩和绩点。"
         };
@@ -1345,13 +1353,14 @@ public sealed class GradesController(
                 var componentReferences = requiredColumns
                     .Select(x => $"{ColumnLetter(x.Column)}{rowNumber}")
                     .ToArray();
-                var weightedExpression = string.Join("+", weightedColumns.Select(x =>
-                    $"{ColumnLetter(x.Column)}{rowNumber}*{x.Weight.ToString(CultureInfo.InvariantCulture)}/100"));
+                var weightedExpression = string.Join("+", requiredColumns.Select(x =>
+                    $"{ColumnLetter(x.Column)}{rowNumber}*{x.Weight.ToString("G29", CultureInfo.InvariantCulture)}/100"));
                 var statusReference = $"{ColumnLetter(statusColumn)}{rowNumber}";
                 var formula =
-                    $"=IF(OR({statusReference}=\"缺考\",{statusReference}=\"缓考\",{statusReference}=\"免修\"),\"\",IF(COUNT({string.Join(",", componentReferences)})={requiredColumns.Length},ROUND({weightedExpression},1),\"\"))";
+                    $"=IF(OR({statusReference}=\"缺考\",{statusReference}=\"免修\",{statusReference}=\"取消考试资格\"),\"\",IF(COUNT({string.Join(",", componentReferences)})={requiredColumns.Length},ROUND({weightedExpression},1),\"\"))";
                 var cell = worksheet.Cell(rowNumber, totalColumn);
-                cell.FormulaA1 = formula;
+                if (worksheet.Cell(rowNumber, statusColumn).GetString() != "补考")
+                    cell.FormulaA1 = formula;
                 cell.Style.NumberFormat.Format = "0.0";
                 cell.Style.Font.Bold = true;
                 cell.Style.Fill.BackgroundColor = ClosedXML.Excel.XLColor.FromHtml("#E8F1FB");
@@ -1427,9 +1436,8 @@ public sealed class GradesController(
         var studentMap = sheet.Records.ToDictionary(
             x => x.Student!.StudentNumber,
             StringComparer.OrdinalIgnoreCase);
-        var itemMap = sheet.Items.ToDictionary(x => x.Name, StringComparer.OrdinalIgnoreCase);
-
         var errors = new List<string>();
+        var firstRowsByStudent = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var updated = 0;
 
         foreach (var row in rows)
@@ -1445,53 +1453,67 @@ public sealed class GradesController(
                 errors.Add(GradeMessage($"第 {row.RowNumber} 行：学号“{studentNumber}”不在本成绩单中。", $"Row {row.RowNumber}: student number “{studentNumber}” is not on this grade sheet."));
                 continue;
             }
+            if (!firstRowsByStudent.TryAdd(studentNumber, row.RowNumber))
+            {
+                var firstRow = firstRowsByStudent[studentNumber];
+                errors.Add(GradeMessage(
+                    $"第 {row.RowNumber} 行：学号“{studentNumber}”已在第 {firstRow} 行出现。",
+                    $"Row {row.RowNumber}: student number “{studentNumber}” already appears on row {firstRow}."));
+                continue;
+            }
+            var examStatusText = row["考试状态"];
             if (record.ExamStatus == GradeExamStatus.Disqualified)
             {
-                if (row["考试状态"]?.Trim() != "取消考试资格")
+                if (examStatusText != "取消考试资格")
                     errors.Add(GradeMessage($"第 {row.RowNumber} 行：该学生已取消考试资格，不能导入成绩。", $"Row {row.RowNumber}: the student is disqualified from the exam."));
                 continue;
             }
-
-            // Parse regular score
-            var regularScore = ParseOptionalDecimal(row, "平时成绩", 0, 100, errors);
-            if (errors.Count > 0 && errors[^1].Contains(row.RowNumber.ToString())) continue;
-
-            // Parse final score. The formula-driven total column is intentionally ignored.
-            var finalScore = ParseOptionalDecimal(row, "期末成绩", 0, 100, errors);
-            if (errors.Count > 0 && errors[^1].Contains(row.RowNumber.ToString())) continue;
-
-            // Parse item scores
-            var itemScores = new List<(Guid GradeItemId, decimal? Score)>();
-            foreach (var itemName in itemNames)
+            if (record.ExamStatus == GradeExamStatus.Makeup || examStatusText == "补考")
             {
-                if (itemMap.TryGetValue(itemName, out var item))
-                {
-                    var score = ParseOptionalDecimal(row, itemName, 0, 100, errors);
-                    if (errors.Count > 0 && errors[^1].Contains(row.RowNumber.ToString()))
-                        break;
-                    itemScores.Add((item.Id, score));
-                }
+                if (record.ExamStatus != GradeExamStatus.Makeup || examStatusText != "补考")
+                    errors.Add(GradeMessage(
+                        $"第 {row.RowNumber} 行：补考成绩请在补考管理中修改，导入时请保留原考试状态。",
+                        $"Row {row.RowNumber}: manage makeup grades in Makeup Exams and keep the original exam status in this file."));
+                continue;
             }
-            if (errors.Count > 0 && errors[^1].Contains(row.RowNumber.ToString())) continue;
 
-            // Parse exam status
-            var examStatusText = row["考试状态"]?.Trim();
-            var examStatus = GradeExamStatus.Normal;
-            if (!string.IsNullOrWhiteSpace(examStatusText))
+            var errorCountBeforeRow = errors.Count;
+            var regularScore = ParseOptionalDecimal(row, "平时成绩", 0, 100, errors);
+            var finalScore = ParseOptionalDecimal(row, "期末成绩", 0, 100, errors);
+
+            var currentItemScores = record.ItemScores.ToDictionary(score => score.GradeItemId);
+            var itemScores = new List<(GradeItemScore Existing, decimal? Score)>();
+            foreach (var item in sheet.Items)
             {
-                if (examStatusText == "缺考") examStatus = GradeExamStatus.Absent;
-                else if (examStatusText == "缓考") examStatus = GradeExamStatus.Deferred;
-                else if (examStatusText == "免修") examStatus = GradeExamStatus.Exempt;
-                else if (examStatusText != "正常")
+                var score = ParseOptionalDecimal(row, item.Name, 0, 100, errors);
+                currentItemScores.TryGetValue(item.Id, out var existing);
+                if (item.SourceType == GradeItemSourceType.ExperimentSummary)
                 {
-                    errors.Add(GradeMessage($"第 {row.RowNumber} 行：考试状态“{examStatusText}”无效，请填写正常、缺考、缓考或免修。", $"Row {row.RowNumber}: exam status “{examStatusText}” is invalid. Enter 正常, 缺考, 缓考 or 免修."));
+                    if (score.HasValue && score != existing?.Score)
+                        errors.Add(GradeMessage(
+                            $"第 {row.RowNumber} 行：“{item.Name}”来自实验成绩汇总，请保留原值或留空。",
+                            $"Row {row.RowNumber}: “{item.Name}” comes from lab results. Leave the original value or keep the cell blank."));
                     continue;
                 }
+                if (existing is not null) itemScores.Add((existing, score));
             }
+
+            var examStatus = examStatusText switch
+            {
+                "" or "正常" => (GradeExamStatus?)GradeExamStatus.Normal,
+                "缺考" => GradeExamStatus.Absent,
+                "缓考" => GradeExamStatus.Deferred,
+                "免修" => GradeExamStatus.Exempt,
+                _ => null
+            };
+            if (examStatus is null)
+                errors.Add(GradeMessage(
+                    $"第 {row.RowNumber} 行：考试状态“{examStatusText}”无效，请填写正常、缺考、缓考或免修。",
+                    $"Row {row.RowNumber}: exam status “{examStatusText}” is invalid. Enter 正常, 缺考, 缓考 or 免修."));
 
             var result = ParseGradeResult(
                 row["最终评价"], sheet.EvaluationMethod, row.RowNumber, errors);
-            if (errors.Count > 0 && errors[^1].Contains(row.RowNumber.ToString())) continue;
+            if (examStatus is null || errors.Count != errorCountBeforeRow) continue;
             var notes = Normalize(row["备注"]);
 
             if ((HasSubmission(record, GradeScoreComponentType.RegularScore) &&
@@ -1507,28 +1529,21 @@ public sealed class GradesController(
                     HasSubmission(
                         record,
                         GradeScoreComponentType.GradeItemScore,
-                        itemScore.GradeItemId) &&
-                    record.ItemScores.First(existing =>
-                        existing.GradeItemId == itemScore.GradeItemId).Score != itemScore.Score))
+                        itemScore.Existing.GradeItemId) &&
+                    itemScore.Existing.Score != itemScore.Score))
             {
                 errors.Add(GradeMessage($"第 {row.RowNumber} 行：包含已提交或已发布的成绩，不能覆盖修改。", $"Row {row.RowNumber}: submitted or published grades cannot be overwritten."));
                 continue;
             }
 
-            // Apply
             record.RegularScore = regularScore;
             record.FinalScore = finalScore;
-            record.ExamStatus = examStatus;
+            record.ExamStatus = examStatus.Value;
             record.Result = result;
             record.Notes = notes;
 
-            foreach (var (itemId, score) in itemScores)
-            {
-                var existingScore = record.ItemScores
-                    .FirstOrDefault(s => s.GradeItemId == itemId);
-                if (existingScore != null)
-                    existingScore.Score = score;
-            }
+            foreach (var (existing, score) in itemScores)
+                existing.Score = score;
 
             Recalculate(sheet, record);
             updated++;

@@ -3,7 +3,7 @@ import { useI18n } from "vue-i18n";
 const { t } = useI18n();
 import ArchiveDialog from "../components/ArchiveDialog.vue";
 import GradeAppealPanel from "../components/GradeAppealPanel.vue";
-import { computed, onMounted, reactive, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import {
   Check,
   ArrowRight,
@@ -20,7 +20,12 @@ import {
 import http, { apiErrorMessage } from "../api/http";
 import { downloadApiFile, importExcel } from "../api/excel";
 import { useAuthStore } from "../stores/auth";
-import { useRoute, useRouter } from "vue-router";
+import {
+  onBeforeRouteLeave,
+  onBeforeRouteUpdate,
+  useRoute,
+  useRouter,
+} from "vue-router";
 import {
   academicTermLabel,
   academicTermOptionClass,
@@ -100,9 +105,10 @@ const newItemWeight = ref(0);
 const returnComment = ref("");
 const returnBatchId = ref<string | null>(null);
 const autoSaveState = ref<"idle" | "saving" | "saved" | "error">("idle");
+const registerBusy = ref(false);
 let autoSaveTimer: ReturnType<typeof setTimeout> | undefined;
-let savedRecordSnapshot = "";
-let autoSaving = false;
+let savedRecords = new Map<string, string>();
+let pendingSave: Promise<void> | undefined;
 
 const targetSheetId = computed(() => {
   const value = route.query.sheetId;
@@ -254,7 +260,11 @@ function openStatistics(record: any) {
   });
 }
 
-async function load(resetPage = false) {
+function load(resetPage = false) {
+  return withGradeRegister(() => refreshTasks(resetPage));
+}
+
+async function refreshTasks(resetPage = false) {
   loading.value = true;
   try {
     if (isStudent.value) {
@@ -297,6 +307,11 @@ async function load(resetPage = false) {
         item.id === selectedTask.value?.id,
     );
     if (preferred) {
+      if (preferred.id !== selectedTask.value?.id) {
+        recordPage.value = 1;
+        recordKeyword.value = "";
+        detail.value = null;
+      }
       selectedTask.value = preferred;
       if (preferred.sheet) await loadDetail();
     } else {
@@ -311,12 +326,13 @@ async function load(resetPage = false) {
 }
 
 async function selectTask(task: any) {
-  selectedTask.value = task;
-  recordPage.value = 1;
-  recordKeyword.value = "";
-  detail.value = null;
-  if (!task.sheet) return;
-  await loadDetail();
+  await withGradeRegister(async () => {
+    selectedTask.value = task;
+    recordPage.value = 1;
+    recordKeyword.value = "";
+    detail.value = null;
+    if (task.sheet) await loadDetail();
+  });
 }
 
 async function loadDetail() {
@@ -339,7 +355,10 @@ async function loadDetail() {
     detail.value.canPublish = response.canPublish;
     detail.value.canReviewBatches = response.canReviewBatches;
     detail.value.canPublishBatches = response.canPublishBatches;
-    savedRecordSnapshot = gradeRecordSnapshot();
+    savedRecords = new Map(
+      gradeRecordPayload().map((record) => [record.id, JSON.stringify(record)]),
+    );
+    autoSaveState.value = "idle";
     if (
       !detail.value.items?.some(
         (item: any) => item.id === experimentGradeItemId.value,
@@ -359,8 +378,10 @@ async function loadDetail() {
 }
 
 async function changeTaskPage(page: number) {
-  taskPage.value = page;
-  await load();
+  await withGradeRegister(async () => {
+    taskPage.value = page;
+    await refreshTasks();
+  });
 }
 
 function resetTaskFilters() {
@@ -374,8 +395,14 @@ function resetTaskFilters() {
 }
 
 async function searchRecords() {
-  recordPage.value = 1;
-  await loadDetail();
+  await changeRecordPage(1);
+}
+
+async function changeRecordPage(page: number) {
+  await withGradeRegister(async () => {
+    recordPage.value = page;
+    await loadDetail();
+  });
 }
 
 function openCreate() {
@@ -404,25 +431,28 @@ async function createSheet() {
     });
     createDialog.value = false;
     ElMessage.success(t("gradesScript.gradeSheetCreated"));
-    await load();
+    await refreshTasks();
   } catch (error) {
     ElMessage.error(apiErrorMessage(error));
   }
 }
 
 function gradeRecordPayload() {
-  return detail.value.records.filter((record: any) => record.examStatus !== "Disqualified").map((record: any) => ({
-    id: record.id,
-    regularScore: record.regularScore,
-    finalScore: record.finalScore,
-    itemScores: record.itemScores?.map((itemScore: any) => ({
-      gradeItemId: itemScore.gradeItemId,
-      score: itemScore.score,
-    })),
-    examStatus: record.examStatus,
-    result: record.result,
-    notes: record.notes,
-  }));
+  const records: any[] = detail.value?.records ?? [];
+  return records
+    .filter((record) => record.examStatus !== "Disqualified")
+    .map((record) => ({
+      id: record.id,
+      regularScore: record.regularScore,
+      finalScore: record.finalScore,
+      itemScores: record.itemScores?.map((itemScore: any) => ({
+        gradeItemId: itemScore.gradeItemId,
+        score: itemScore.score,
+      })),
+      examStatus: record.examStatus,
+      result: record.result,
+      notes: record.notes,
+    }));
 }
 
 function isSubmitted(
@@ -477,8 +507,6 @@ async function submitPartialGrades() {
     return;
   }
   try {
-    const records = gradeRecordPayload();
-    await http.put(`/grades/sheets/${detail.value.id}/records`, { records });
     const result = (
       await http.post(`/grades/sheets/${detail.value.id}/partial-submit`, {
         recordIds: selectedGradeRecords.value.map((record) => record.id),
@@ -518,8 +546,6 @@ async function submitSelectedStudentsForReview() {
         cancelButtonText: t("gradesScript.cancel"),
       },
     );
-    const records = gradeRecordPayload();
-    await http.put(`/grades/sheets/${detail.value.id}/records`, { records });
     await http.post(`/grades/sheets/${detail.value.id}/submit-records`, {
       recordIds: selectedGradeRecords.value.map((record) => record.id),
     });
@@ -571,9 +597,6 @@ async function publishSubmissionBatch(batch: any) {
 
 async function applyEvaluationTool() {
   try {
-    await http.put(`/grades/sheets/${detail.value.id}/records`, {
-      records: gradeRecordPayload(),
-    });
     const response = (
       await http.post(
         `/grades/sheets/${detail.value.id}/apply-evaluation-tool`,
@@ -590,49 +613,89 @@ async function applyEvaluationTool() {
   }
 }
 
-function gradeRecordSnapshot() {
-  return detail.value ? JSON.stringify(gradeRecordPayload()) : "";
+function changedGradeRecords() {
+  return gradeRecordPayload().filter(
+    (record) => savedRecords.get(record.id) !== JSON.stringify(record),
+  );
 }
 
 function scheduleAutoSave() {
-  if (!detail.value?.canEdit || gradeRecordSnapshot() === savedRecordSnapshot)
-    return;
-  autoSaveState.value = "idle";
   clearTimeout(autoSaveTimer);
+  if (
+    registerBusy.value ||
+    !detail.value?.canEdit ||
+    (!pendingSave && !changedGradeRecords().length)
+  )
+    return;
+  if (!pendingSave) autoSaveState.value = "idle";
   autoSaveTimer = setTimeout(() => {
-    void saveRecords(true);
+    void flushGradeEdits().catch(() => {
+      // The status remains visible until the next edit or manual retry.
+    });
   }, 60_000);
 }
 
-async function saveRecords(automatic = false) {
-  if (!detail.value || (automatic && autoSaving)) return;
-  const records = gradeRecordPayload();
-  const snapshot = JSON.stringify(records);
-  if (automatic) {
-    autoSaving = true;
-    autoSaveState.value = "saving";
+async function flushGradeEdits(): Promise<void> {
+  clearTimeout(autoSaveTimer);
+  if (pendingSave) {
+    await pendingSave;
+    return flushGradeEdits();
   }
-  try {
-    await http.put(`/grades/sheets/${detail.value.id}/records`, {
-      records,
+  if (!detail.value?.canEdit) return;
+  const records = changedGradeRecords();
+  if (!records.length) return;
+  const snapshots = records.map(
+    (record) => [record.id, JSON.stringify(record)] as const,
+  );
+  autoSaveState.value = "saving";
+  pendingSave = http.put(`/grades/sheets/${detail.value.id}/records`, { records })
+    .then(() => {
+      for (const [id, snapshot] of snapshots) savedRecords.set(id, snapshot);
+      autoSaveState.value = changedGradeRecords().length ? "idle" : "saved";
+    })
+    .catch((error: unknown) => {
+      autoSaveState.value = "error";
+      throw error;
+    })
+    .finally(() => {
+      pendingSave = undefined;
     });
-    savedRecordSnapshot = snapshot;
-    if (automatic) autoSaveState.value = "saved";
-    else {
-      ElMessage.success(
-        t("gradesScript.gradesSavedAndFinalScoresRecalculated"),
-      );
-      await loadDetail();
-    }
+  await pendingSave;
+}
+
+async function withGradeRegister(action?: () => Promise<void>) {
+  if (registerBusy.value) return false;
+  registerBusy.value = true;
+  try {
+    await flushGradeEdits();
+    await action?.();
+    return true;
   } catch (error) {
-    if (automatic) autoSaveState.value = "error";
-    else ElMessage.error(apiErrorMessage(error));
+    ElMessage.error(apiErrorMessage(error));
+    return false;
   } finally {
-    if (automatic) {
-      autoSaving = false;
-      if (gradeRecordSnapshot() !== savedRecordSnapshot) scheduleAutoSave();
-    }
+    registerBusy.value = false;
   }
+}
+
+function saveRecords() {
+  return withGradeRegister(async () => {
+    await loadDetail();
+    autoSaveState.value = "saved";
+    ElMessage.success(t("gradesScript.gradesSavedAndFinalScoresRecalculated"));
+  });
+}
+
+onBeforeRouteLeave(() => withGradeRegister());
+onBeforeRouteUpdate((to, from) =>
+  to.query.sheetId === from.query.sheetId || withGradeRegister(),
+);
+
+function warnUnsavedGrades(event: BeforeUnloadEvent) {
+  if (!detail.value?.canEdit || (!pendingSave && !changedGradeRecords().length))
+    return;
+  event.preventDefault();
+  event.returnValue = "";
 }
 
 watch(() => detail.value?.records, scheduleAutoSave, { deep: true });
@@ -692,7 +755,7 @@ async function submitSheet() {
     );
     await http.post(`/grades/sheets/${detail.value.id}/submit`);
     ElMessage.success(t("gradesScript.gradeSheetSubmittedForReview"));
-    await load();
+    await refreshTasks();
   } catch (error: any) {
     if (error !== "cancel" && error !== "close")
       ElMessage.error(apiErrorMessage(error));
@@ -702,9 +765,11 @@ async function submitSheet() {
 const importFileInput = ref<HTMLInputElement>();
 
 function downloadTemplate() {
-  downloadApiFile(
-    `/grades/sheets/${detail.value.id}/template`,
-    t("gradesScript.gradeImportTemplateXlsx"),
+  return withGradeRegister(() =>
+    downloadApiFile(
+      `/grades/sheets/${detail.value.id}/template`,
+      t("gradesScript.gradeImportTemplateXlsx"),
+    ),
   );
 }
 
@@ -716,27 +781,19 @@ async function handleImport(event: Event) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
   if (!file) return;
-  try {
-    const result = await importExcel(
-      `/grades/sheets/${detail.value.id}/import`,
-      file,
-    );
-    ElMessage.success(
-      t("gradesScript.imported", { count: result.data.updated }),
-    );
+  input.value = "";
+  await withGradeRegister(async () => {
+    const result = await importExcel(`/grades/sheets/${detail.value.id}/import`, file);
+    ElMessage.success(t("gradesScript.imported", { count: result.data.updated }));
     await loadDetail();
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  } finally {
-    input.value = "";
-  }
+  });
 }
 
 async function approveSheet() {
   try {
     await http.post(`/grades/sheets/${detail.value.id}/approve`);
     ElMessage.success(t("gradesScript.gradeSheetApproved"));
-    await load();
+    await refreshTasks();
   } catch (error) {
     ElMessage.error(apiErrorMessage(error));
   }
@@ -769,7 +826,7 @@ async function returnSheet() {
         : t("gradesScript.gradeSheetReturnedToTheInstructor"),
     );
     if (returnBatchId.value) await loadDetail();
-    else await load();
+    else await refreshTasks();
   } catch (error) {
     ElMessage.error(apiErrorMessage(error));
   }
@@ -790,7 +847,7 @@ async function publishSheet() {
     );
     await http.post(`/grades/sheets/${detail.value.id}/publish`);
     ElMessage.success(t("gradesScript.gradesPublishedToStudents"));
-    await load();
+    await refreshTasks();
   } catch (error: any) {
     if (error !== "cancel" && error !== "close")
       ElMessage.error(apiErrorMessage(error));
@@ -875,6 +932,7 @@ function calcPreviewTotal(record: any): number | null {
 }
 
 onMounted(async () => {
+  window.addEventListener("beforeunload", warnUnsavedGrades);
   try {
     terms.value = (await http.get("/base-data/terms")).data;
     termId.value = defaultAcademicTermId(terms.value);
@@ -882,6 +940,11 @@ onMounted(async () => {
   } catch (error) {
     ElMessage.error(apiErrorMessage(error));
   }
+});
+
+onUnmounted(() => {
+  clearTimeout(autoSaveTimer);
+  window.removeEventListener("beforeunload", warnUnsavedGrades);
 });
 </script>
 
@@ -912,7 +975,7 @@ onMounted(async () => {
           }}
         </p>
       </div>
-      <el-button :icon="Refresh" @click="load()">{{
+      <el-button :icon="Refresh" :disabled="registerBusy" @click="load()">{{
         t("businessLabels.refresh")
       }}</el-button>
     </section>
@@ -1084,7 +1147,7 @@ onMounted(async () => {
 
     <template v-else>
       <GradeAppealPanel :student="false" />
-      <section class="grade-toolbar">
+      <section class="grade-toolbar" :inert="registerBusy">
         <el-input
           v-model="taskKeyword"
           clearable
@@ -1164,6 +1227,7 @@ onMounted(async () => {
 
       <div
         v-if="canArchive"
+        :inert="registerBusy"
         style="display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0"
       >
         <el-select
@@ -1212,7 +1276,7 @@ onMounted(async () => {
           >
         </template>
       </div>
-      <section class="grade-workspace" v-loading="loading">
+      <section class="grade-workspace" v-loading="loading" :inert="registerBusy">
         <aside class="grade-sheet-list">
           <button
             v-for="task in tasks"
@@ -1483,7 +1547,7 @@ onMounted(async () => {
                     type="success"
                     size="small"
                     :icon="Check"
-                    @click="approveSubmissionBatch(batch)"
+                    @click="withGradeRegister(() => approveSubmissionBatch(batch))"
                     >{{ t("workflowBatch.approve") }}</el-button
                   >
                   <el-button
@@ -1493,7 +1557,7 @@ onMounted(async () => {
                     type="primary"
                     size="small"
                     :icon="Promotion"
-                    @click="publishSubmissionBatch(batch)"
+                    @click="withGradeRegister(() => publishSubmissionBatch(batch))"
                     >{{ t("batchBusiness.finalPublication") }}</el-button
                   >
                 </div>
@@ -1531,7 +1595,7 @@ onMounted(async () => {
                 v-if="detail.canEdit"
                 type="primary"
                 :disabled="!selectedGradeRecords.length"
-                @click="submitSelectedStudentsForReview"
+                @click="withGradeRegister(submitSelectedStudentsForReview)"
                 >{{
                   t("workflowBatch.submitSelectedStudentsForReview")
                 }}</el-button
@@ -1818,12 +1882,7 @@ onMounted(async () => {
               :current-page="recordPage"
               :page-size="recordPageSize"
               :total="detail.recordTotal"
-              @current-change="
-                (page: number) => {
-                  recordPage = page;
-                  loadDetail();
-                }
-              "
+              @current-change="changeRecordPage"
             />
 
             <input
@@ -1890,7 +1949,7 @@ onMounted(async () => {
                       :value="item.id"
                     />
                   </el-select>
-                  <el-button :icon="Refresh" @click="importExperimentScores">{{
+                  <el-button :icon="Refresh" @click="withGradeRegister(importExperimentScores)">{{
                     t("workflowBatch.importLabGrades")
                   }}</el-button>
                 </div>
@@ -1932,7 +1991,7 @@ onMounted(async () => {
                   type="primary"
                   plain
                   :icon="Promotion"
-                  @click="submitSelectedStudentsForReview"
+                  @click="withGradeRegister(submitSelectedStudentsForReview)"
                   >{{
                     t("workflowBatch.submitSelectedStudentsForReview")
                   }}</el-button
@@ -1941,7 +2000,7 @@ onMounted(async () => {
                   v-if="detail.canEdit"
                   type="primary"
                   :icon="Promotion"
-                  @click="submitSheet"
+                  @click="withGradeRegister(submitSheet)"
                   >{{ t("workflowBatch.submitForReview") }}</el-button
                 >
                 <el-button
@@ -1955,14 +2014,14 @@ onMounted(async () => {
                   v-if="detail.canReview"
                   type="success"
                   :icon="Check"
-                  @click="approveSheet"
+                  @click="withGradeRegister(approveSheet)"
                   >{{ t("workflowBatch.approve") }}</el-button
                 >
                 <el-button
                   v-if="detail.canPublish"
                   type="primary"
                   :icon="Promotion"
-                  @click="publishSheet"
+                  @click="withGradeRegister(publishSheet)"
                   >{{ t("workflowBatch.publishGrades") }}</el-button
                 >
               </div>
@@ -2097,7 +2156,8 @@ onMounted(async () => {
         <el-button
           type="primary"
           :disabled="weightSum !== 100"
-          @click="createSheet"
+          :loading="registerBusy"
+          @click="withGradeRegister(createSheet)"
           >{{ t("workflowBatch.createGradeSheet3") }}</el-button
         >
       </template>
@@ -2167,7 +2227,7 @@ onMounted(async () => {
         <el-button @click="partialSubmitDialog = false">{{
           t("businessLabels.cancel")
         }}</el-button>
-        <el-button type="primary" @click="submitPartialGrades">{{
+        <el-button type="primary" :loading="registerBusy" @click="withGradeRegister(submitPartialGrades)">{{
           t("workflowBatch.confirmBatchSubmission")
         }}</el-button>
       </template>
@@ -2243,7 +2303,7 @@ onMounted(async () => {
         <el-button @click="evaluationToolDialog = false">{{
           t("businessLabels.cancel")
         }}</el-button>
-        <el-button type="primary" @click="applyEvaluationTool">{{
+        <el-button type="primary" :loading="registerBusy" @click="withGradeRegister(applyEvaluationTool)">{{
           t("workflowBatch.generateEvaluations")
         }}</el-button>
       </template>
@@ -2273,7 +2333,7 @@ onMounted(async () => {
         <el-button @click="returnDialog = false">{{
           t("businessLabels.cancel")
         }}</el-button>
-        <el-button type="danger" @click="returnSheet">{{
+        <el-button type="danger" :loading="registerBusy" @click="withGradeRegister(returnSheet)">{{
           t("workflowBatch.confirmReturn")
         }}</el-button>
       </template>

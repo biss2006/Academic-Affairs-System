@@ -87,7 +87,7 @@ internal static class ExcelTemplateValidation
             case "学费名单导入": Number("基础学费", 0, 1e100); Number("住宿费", 0, 1e100); break;
             case "成绩导入":
                 for (var c = 4; c <= headers.Count - 4; c++) NumberColumn(c, 0, 100);
-                List("考试状态", "正常,缺考,缓考,免修,取消考试资格");
+                List("考试状态", "正常,缺考,缓考,免修,补考,取消考试资格");
                 if (evaluationOptions is { Count: > 0 }) List("最终评价", string.Join(",", evaluationOptions));
                 break;
             case "实验成绩导入":
