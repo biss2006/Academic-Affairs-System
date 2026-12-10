@@ -248,7 +248,7 @@ public sealed partial class ApprovalsController(
         {
             fields.Add(("调整后日期", item.TargetDate?.ToString("yyyy-MM-dd") ?? ""));
             fields.Add(("调整后节次", Period(item.StartPeriod, item.PeriodCount)));
-            fields.Add(("调整后教室", item.TargetClassroom ?? ""));
+            fields.Add(("调整后教室", item.TargetClassroom ?? sourceClassroom ?? ""));
         }
         if (item.Type == CourseAdjustmentType.Substitute) fields.Add(("代课教师", item.SubstituteTeacher ?? ""));
         if (item.Type == CourseAdjustmentType.Cancel)

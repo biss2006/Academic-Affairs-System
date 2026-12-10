@@ -7,15 +7,12 @@ namespace Jiaowu.Api.Infrastructure.Timetables;
 public sealed class PublishedTimetableProjectionService(AppDbContext db)
 {
     private const int WriteBatchSize = 2_000;
-    public async Task RebuildPublishedPlansForTaskAsync(Guid teachingTaskId, CancellationToken cancellationToken)
+    public async Task RebuildPublishedPlanAsync(Guid planId, CancellationToken cancellationToken)
     {
-        var plans = await db.SchedulePlans
-            .Where(plan => plan.Status == SchedulePlanStatus.Published &&
-                plan.Entries.Any(entry => entry.TeachingTaskId == teachingTaskId))
+        var plan = await db.SchedulePlans.AsNoTracking()
             .Include(plan => plan.Entries)
-            .ToListAsync(cancellationToken);
-        foreach (var plan in plans)
-            await RebuildAsync(plan, cancellationToken);
+            .SingleAsync(plan => plan.Id == planId && plan.Status == SchedulePlanStatus.Published, cancellationToken);
+        await RebuildAsync(plan, cancellationToken);
     }
 
     public async Task RebuildAsync(SchedulePlan plan, CancellationToken cancellationToken)

@@ -827,6 +827,8 @@ export default {
     points: "分",
   },
   adjustmentBatch: {
+    draftSaved: "草稿已保存",
+    clearReviewFilter: "返回待审核列表",
     reschedule: "调课",
     cancelClass: "停课",
     makeupClass: "补课",
@@ -888,7 +890,7 @@ export default {
     scheduleTheRescheduledSession: "安排调课后课次",
     scheduleTheMakeupSession: "安排补课课次",
     theOriginalDurationIsRetainedTeacherClassAndClassroomConflictsAreCheckedDuringReview:
-      "课程时长沿用原课次，系统会在审批时检查教师、班级和教室冲突。",
+      "课程时长沿用原课次，系统会在提交和审批时检查教师、班级和教室冲突。",
     targetSession: "目标课次",
     selectADate: "待选日期",
     selectAPeriod: "待选节次",

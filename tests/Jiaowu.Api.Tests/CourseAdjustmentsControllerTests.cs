@@ -3,6 +3,7 @@ using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Timetables;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +20,8 @@ public sealed class CourseAdjustmentsControllerTests
             fixture.Db,
             new TestScope(fixture.TeacherUserId, DataScope.Self, SystemRoles.Teacher));
         var targetDate = new DateOnly(2026, 9, 24);
+        await new PublishedTimetableProjectionService(fixture.Db)
+            .RebuildPublishedPlanAsync(fixture.Entry.SchedulePlanId, CancellationToken.None);
 
         var created = await teacherController.Create(
             new CourseAdjustmentRequest(
@@ -65,6 +68,10 @@ public sealed class CourseAdjustmentsControllerTests
             x.StartPeriod == 3 && x.PeriodCount == 2);
         Assert.DoesNotContain(entries, x =>
             x.DayOfWeek == 3 && x.StartWeek <= 3 && x.EndWeek >= 3);
+        var occurrences = await fixture.Db.PublishedScheduleOccurrences.AsNoTracking().ToListAsync();
+        Assert.Equal(5, occurrences.Count);
+        Assert.DoesNotContain(occurrences, x => x.Week == 3);
+        Assert.Contains(occurrences, x => x.Week == 4 && x.DayOfWeek == 4 && x.StartPeriod == 3);
     }
 
     [Fact]
@@ -74,24 +81,12 @@ public sealed class CourseAdjustmentsControllerTests
         var teacherController = new CourseAdjustmentsController(
             fixture.Db,
             new TestScope(fixture.TeacherUserId, DataScope.Self, SystemRoles.Teacher));
-        await teacherController.Create(
-            new CourseAdjustmentRequest(
-                fixture.Task.Id,
-                CourseAdjustmentType.Cancel,
-                "参加培训",
-                true,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                fixture.Entry.Id,
-                3),
-            CancellationToken.None);
-        var adjustment = await fixture.Db.CourseAdjustments.SingleAsync();
+        var request = new CourseAdjustmentRequest(
+            fixture.Task.Id, CourseAdjustmentType.Cancel, "参加培训", true,
+            null, null, null, null, null, null, null, null, fixture.Entry.Id, 3);
+        Assert.IsType<CreatedResult>(await teacherController.Create(request, CancellationToken.None));
+        Assert.IsType<CreatedResult>(await teacherController.Create(request with { SourceWeek = 5 }, CancellationToken.None));
+        var adjustment = await fixture.Db.CourseAdjustments.SingleAsync(x => x.SourceWeek == 3);
 
         var adminController = new CourseAdjustmentsController(
             fixture.Db,
@@ -107,6 +102,56 @@ public sealed class CourseAdjustmentsControllerTests
         Assert.Equal(2, entries.Count);
         Assert.Contains(entries, x => x.StartWeek == 1 && x.EndWeek == 2);
         Assert.Contains(entries, x => x.StartWeek == 4 && x.EndWeek == 5);
+
+        var laterAdjustment = await fixture.Db.CourseAdjustments.SingleAsync(x => x.SourceWeek == 5);
+        Assert.Equal(entries[1].Id, laterAdjustment.SourceScheduleEntryId);
+        Assert.IsType<NoContentResult>(await adminController.Approve(laterAdjustment.Id, CancellationToken.None));
+        var remainingWeeks = await fixture.Db.PublishedScheduleOccurrences.AsNoTracking()
+            .OrderBy(x => x.Week).Select(x => x.Week).ToArrayAsync();
+        Assert.Equal([1, 2, 4], remainingWeeks);
+    }
+
+    [Theory]
+    [InlineData(CourseAdjustmentType.Makeup, 4)]
+    [InlineData(CourseAdjustmentType.Reschedule, 3)]
+    public async Task Submit_RejectsAnOverlapWithAnOriginalSessionThatWillRemain(
+        CourseAdjustmentType type, int sourceWeek)
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var controller = new CourseAdjustmentsController(
+            fixture.Db,
+            new TestScope(fixture.TeacherUserId, DataScope.Self, SystemRoles.Teacher));
+        var request = new CourseAdjustmentRequest(
+            fixture.Task.Id, type, "课程安排调整", true,
+            new DateOnly(2026, 9, 23), null, 1, null, null, null, null, null,
+            fixture.Entry.Id, sourceWeek);
+
+        Assert.IsType<ConflictObjectResult>(await controller.Create(request, CancellationToken.None));
+        Assert.Empty(await fixture.Db.CourseAdjustments.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Approve_RechecksTheAvailabilityOfTheOriginalClassroom()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var teacher = new CourseAdjustmentsController(
+            fixture.Db,
+            new TestScope(fixture.TeacherUserId, DataScope.Self, SystemRoles.Teacher));
+        var request = new CourseAdjustmentRequest(
+            fixture.Task.Id, CourseAdjustmentType.Reschedule, "课程安排调整", true,
+            new DateOnly(2026, 9, 24), null, 1, null, null, null, null, null,
+            fixture.Entry.Id, 3);
+        Assert.IsType<CreatedResult>(await teacher.Create(request, CancellationToken.None));
+        var adjustment = await fixture.Db.CourseAdjustments.SingleAsync();
+        fixture.Classroom.IsEnabled = false;
+        await fixture.Db.SaveChangesAsync();
+
+        var admin = new CourseAdjustmentsController(
+            fixture.Db,
+            new TestScope(Guid.NewGuid(), DataScope.All, SystemRoles.SuperAdmin));
+        Assert.IsType<ConflictObjectResult>(await admin.Approve(adjustment.Id, CancellationToken.None));
+        Assert.Equal(CourseAdjustmentStatus.Submitted, adjustment.Status);
+        Assert.Empty(await fixture.Db.ApprovalReviewEvents.ToListAsync());
     }
 
     private sealed class Fixture : IAsyncDisposable

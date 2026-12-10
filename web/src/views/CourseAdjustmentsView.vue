@@ -39,8 +39,16 @@ const tasks = ref<any[]>([]);
 const sessionOptions = ref<any[]>([]);
 const classrooms = ref<any[]>([]);
 const periods = ref<any[]>([]);
+const hasConfiguredPeriods = ref(false);
 const sessionTask = ref<any>(null);
 const sessionLoading = ref(false);
+const creating = ref(false);
+const processingId = ref<string>();
+const substituteTeachers = ref<{ id: string; name: string; teacherNumber: string }[]>([]);
+const substituteTeachersLoading = ref(false);
+let sessionRequest = 0;
+let taskRequest = 0;
+let listRequest = 0;
 const termId = ref<string>();
 const tab = ref(isManager.value ? "reviews" : "mine");
 const minePage = ref(1);
@@ -60,19 +68,13 @@ const targetAdjustmentId = computed(() => {
 const form = reactive({
   teachingTaskId: undefined as string | undefined,
   sourceKey: undefined as string | undefined,
-  sourceScheduleEntryId: undefined as string | undefined,
-  sourceWeek: undefined as number | undefined,
   type: "Reschedule" as string,
   reason: "",
   submit: true,
   targetDate: "" as string,
-  dayOfWeek: undefined as number | undefined,
   startPeriod: undefined as number | undefined,
-  periodCount: 2,
   classroomId: undefined as string | undefined,
   substituteTeacherId: undefined as string | undefined,
-  cancelWeek: undefined as number | undefined,
-  cancelDate: "" as string,
 });
 
 const typeLabels = computed<Record<string, string>>(() => ({
@@ -101,9 +103,14 @@ const selectedSession = computed(() =>
   sessionOptions.value.find((item) => sessionKey(item) === form.sourceKey),
 );
 
-function periodOptions() {
-  if (periods.value.length) {
-    return periods.value.map((item) => ({
+const periodOptions = computed(() => {
+  const duration = selectedSession.value?.periodCount ?? 1;
+  if (hasConfiguredPeriods.value) {
+    const enabled = new Set(periods.value.map((item) => item.periodNumber));
+    return periods.value.filter((item) =>
+      Array.from({ length: duration }, (_, offset) => item.periodNumber + offset)
+        .every((period) => enabled.has(period)),
+    ).map((item) => ({
       value: item.periodNumber,
       label: t("adjustmentBatch.periodNumberNameStartEnd", {
         number: item.periodNumber,
@@ -113,11 +120,11 @@ function periodOptions() {
       }),
     }));
   }
-  return Array.from({ length: 12 }, (_, i) => ({
+  return Array.from({ length: Math.max(0, 13 - duration) }, (_, i) => ({
     value: i + 1,
     label: t("adjustmentBatch.periodNumber", { number: i + 1 }),
   }));
-}
+});
 
 function sessionKey(session: any) {
   return `${session.scheduleEntryId}:${session.week}`;
@@ -145,6 +152,7 @@ function sessionLabel(session: any) {
 }
 
 async function load(resetPages = false) {
+  const request = ++listRequest;
   if (resetPages) {
     minePage.value = 1;
     reviewPage.value = 1;
@@ -164,6 +172,7 @@ async function load(resetPages = false) {
           pageSize,
         },
       });
+      if (request !== listRequest) return;
       adjustments.value = response.data.items;
       mineHasMore.value = response.data.hasMore;
       nextMineCursor.value = response.data.nextCursor;
@@ -177,15 +186,18 @@ async function load(resetPages = false) {
           pageSize,
         },
       });
+      if (request !== listRequest) return;
       pendingReviews.value = response.data.items;
       reviewHasMore.value = response.data.hasMore;
       nextReviewCursor.value = response.data.nextCursor;
     }
   } catch (e) {
-    ElMessage.error(apiErrorMessage(e));
+    if (request === listRequest) ElMessage.error(apiErrorMessage(e));
   } finally {
-    loading.value = false;
-    reviewLoading.value = false;
+    if (request === listRequest) {
+      loading.value = false;
+      reviewLoading.value = false;
+    }
   }
 }
 
@@ -221,32 +233,29 @@ function openCreate() {
   Object.assign(form, {
     teachingTaskId: undefined,
     sourceKey: undefined,
-    sourceScheduleEntryId: undefined,
-    sourceWeek: undefined,
     type: "Reschedule",
     reason: "",
     submit: true,
     targetDate: "",
-    dayOfWeek: undefined,
     startPeriod: undefined,
-    periodCount: 2,
     classroomId: undefined,
     substituteTeacherId: undefined,
-    cancelWeek: undefined,
-    cancelDate: "",
   });
   dialog.value = true;
+  void loadSessionOptions();
 }
 
 async function loadSessionOptions() {
+  const request = ++sessionRequest;
   sessionOptions.value = [];
   classrooms.value = [];
   periods.value = [];
+  hasConfiguredPeriods.value = false;
   sessionTask.value = null;
   form.sourceKey = undefined;
-  form.sourceScheduleEntryId = undefined;
-  form.sourceWeek = undefined;
-  if (!form.teachingTaskId) return;
+  changeTarget();
+  sessionLoading.value = false;
+  if (!form.teachingTaskId || !sourceRequired.value) return;
   sessionLoading.value = true;
   try {
     const data = (
@@ -254,27 +263,26 @@ async function loadSessionOptions() {
         `/course-adjustments/tasks/${form.teachingTaskId}/session-options`,
       )
     ).data;
+    if (request !== sessionRequest) return;
     sessionTask.value = data.task;
     sessionOptions.value = data.sessions;
     classrooms.value = data.classrooms;
     periods.value = data.periods;
+    hasConfiguredPeriods.value = data.hasConfiguredPeriods;
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
+    if (request === sessionRequest) ElMessage.error(apiErrorMessage(error));
   } finally {
-    sessionLoading.value = false;
+    if (request === sessionRequest) sessionLoading.value = false;
   }
 }
 
 function selectSession() {
-  const session = selectedSession.value;
-  if (!session) return;
-  form.sourceScheduleEntryId = session.scheduleEntryId;
-  form.sourceWeek = session.week;
-  form.periodCount = session.periodCount;
-  form.classroomId = session.classroomId ?? undefined;
+  if (!periodOptions.value.some((option) => option.value === form.startPeriod))
+    form.startPeriod = undefined;
 }
 
 async function submit() {
+  if (creating.value || sessionLoading.value) return;
   if (!form.teachingTaskId) {
     ElMessage.warning(t("adjustmentBatch.selectATeachingClass"));
     return;
@@ -291,11 +299,11 @@ async function submit() {
     );
     return;
   }
-  if (["Reschedule", "Makeup"].includes(form.type) && !form.targetDate) {
+  if (showTarget(form.type) && !form.targetDate) {
     ElMessage.warning(t("adjustmentBatch.selectATargetDate"));
     return;
   }
-  if (["Reschedule", "Makeup"].includes(form.type) && !form.startPeriod) {
+  if (showTarget(form.type) && !form.startPeriod) {
     ElMessage.warning(t("adjustmentBatch.selectATargetPeriod"));
     return;
   }
@@ -303,57 +311,81 @@ async function submit() {
     ElMessage.warning(t("adjustmentBatch.enterAReasonForTheRequest"));
     return;
   }
+  if (showSub(form.type) && !form.substituteTeacherId) {
+    ElMessage.warning(t("adjustmentBatch.selectASubstituteTeacher"));
+    return;
+  }
+  creating.value = true;
+  const sendForReview = form.submit;
   try {
     await http.post("/course-adjustments", {
-      ...form,
-      sourceKey: undefined,
-      dayOfWeek: form.dayOfWeek || null,
-      startPeriod: form.startPeriod || null,
-      classroomId: form.classroomId || null,
-      substituteTeacherId: form.substituteTeacherId || null,
-      cancelWeek: form.cancelWeek || null,
-      targetDate: form.targetDate || null,
-      cancelDate: form.cancelDate || null,
+      teachingTaskId: form.teachingTaskId,
+      type: form.type,
+      reason: form.reason.trim(),
+      submit: sendForReview,
+      sourceScheduleEntryId: sourceRequired.value ? selectedSession.value?.scheduleEntryId : undefined,
+      sourceWeek: sourceRequired.value ? selectedSession.value?.week : undefined,
+      targetDate: showTarget(form.type) ? form.targetDate : undefined,
+      startPeriod: showTarget(form.type) ? form.startPeriod : undefined,
+      classroomId: showTarget(form.type) ? form.classroomId || undefined : undefined,
+      substituteTeacherId: showSub(form.type) ? form.substituteTeacherId : undefined,
     });
     dialog.value = false;
-    ElMessage.success(t("adjustmentBatch.requestSubmitted"));
-    await load();
+    ElMessage.success(t(sendForReview ? "adjustmentBatch.requestSubmitted" : "adjustmentBatch.draftSaved"));
+    await load(true);
   } catch (e) {
     ElMessage.error(apiErrorMessage(e));
+  } finally {
+    creating.value = false;
   }
 }
 
 async function loadTaskOptions() {
   if (!isTeacher.value && isManager.value) return;
+  const request = ++taskRequest;
+  tasks.value = [];
   try {
-    tasks.value = (
+    const response = (
       await http.get("/course-adjustments/task-options", {
         params: { academicTermId: termId.value || undefined },
       })
     ).data;
+    if (request === taskRequest) tasks.value = response;
   } catch (error) {
-    tasks.value = [];
+    if (request === taskRequest) ElMessage.error(apiErrorMessage(error));
+  }
+}
+
+async function loadSubstituteTeachers() {
+  if (substituteTeachersLoading.value) return;
+  substituteTeachersLoading.value = true;
+  try {
+    substituteTeachers.value = (await http.get("/course-adjustments/substitute-teacher-options")).data;
+  } catch (error) {
     ElMessage.error(apiErrorMessage(error));
+  } finally {
+    substituteTeachersLoading.value = false;
   }
 }
 
-async function doSubmit(adj: any) {
+async function processAdjustment(id: string, action: "submit" | "approve" | "reject") {
+  if (processingId.value) return;
+  processingId.value = id;
   try {
-    await http.post(`/course-adjustments/${adj.id}/submit`);
-    ElMessage.success(t("adjustmentBatch.submittedForReview"));
-    await load();
+    await http.post(`/course-adjustments/${id}/${action}`,
+      action === "reject" ? { comment: rejectComment.value.trim() } : undefined);
+    if (action === "reject") rejectDialog.value = false;
+    ElMessage.success(t({
+      submit: "adjustmentBatch.submittedForReview",
+      approve: "adjustmentBatch.approved",
+      reject: "dashboard.teacher.status.Returned",
+    }[action]));
+    if (targetAdjustmentId.value === id) await clearReviewFilter();
+    else await load(true);
   } catch (e) {
     ElMessage.error(apiErrorMessage(e));
-  }
-}
-
-async function doApprove(adj: any) {
-  try {
-    await http.post(`/course-adjustments/${adj.id}/approve`);
-    ElMessage.success(t("adjustmentBatch.approved"));
-    await load();
-  } catch (e) {
-    ElMessage.error(apiErrorMessage(e));
+  } finally {
+    processingId.value = undefined;
   }
 }
 
@@ -363,18 +395,10 @@ function openReject(adj: any) {
   rejectDialog.value = true;
 }
 
-async function doReject() {
-  if (!currentAdj.value) return;
-  try {
-    await http.post(`/course-adjustments/${currentAdj.value.id}/reject`, {
-      comment: rejectComment.value,
-    });
-    rejectDialog.value = false;
-    ElMessage.success(t("dashboard.teacher.status.Returned"));
-    await load();
-  } catch (e) {
-    ElMessage.error(apiErrorMessage(e));
-  }
+async function clearReviewFilter() {
+  const query = { ...route.query };
+  delete query.adjustmentId;
+  await router.replace({ query });
 }
 
 onMounted(async () => {
@@ -397,15 +421,24 @@ onMounted(async () => {
 watch(targetAdjustmentId, async () => {
   if (isManager.value) {
     tab.value = "reviews";
-    reviewPage.value = 1;
-    await load();
+    await load(true);
   }
 });
 
 function changeType() {
+  changeTarget();
+  form.substituteTeacherId = undefined;
+  if (showSub(form.type)) {
+    void loadSubstituteTeachers();
+    void loadSessionOptions();
+  } else if (form.teachingTaskId && !sessionTask.value && !sessionLoading.value)
+    void loadSessionOptions();
+}
+
+function changeTarget() {
   form.targetDate = "";
   form.startPeriod = undefined;
-  form.classroomId = selectedSession.value?.classroomId ?? undefined;
+  form.classroomId = undefined;
 }
 function showTarget(type: string) {
   return type === "Reschedule" || type === "Makeup";
@@ -437,7 +470,7 @@ function showSub(type: string) {
           @click="openCreate"
           >{{ t("statusChanges.submit") }}</el-button
         >
-        <el-button :icon="Refresh" @click="() => load()">{{
+        <el-button :icon="Refresh" @click="() => load(true)">{{
           t("businessLabels.refresh")
         }}</el-button>
       </div>
@@ -448,12 +481,11 @@ function showSub(type: string) {
         v-model="termId"
         clearable
         :placeholder="t('businessLabels.allTerms')"
-        @change="
-          () => {
-            load(true);
-            loadTaskOptions();
-          }
-        "
+        @change="() => {
+          if (targetAdjustmentId) clearReviewFilter();
+          else load(true);
+          loadTaskOptions();
+        }"
       >
         <el-option
           v-for="t in terms"
@@ -463,6 +495,9 @@ function showSub(type: string) {
           :class="academicTermOptionClass(t)"
         />
       </el-select>
+      <el-button v-if="isManager && targetAdjustmentId" @click="clearReviewFilter">
+        {{ t("adjustmentBatch.clearReviewFilter") }}
+      </el-button>
       <el-segmented
         v-model="tab"
         :options="[
@@ -610,7 +645,9 @@ function showSub(type: string) {
           >
         </div>
         <footer v-if="adj.status === 'Draft'">
-          <el-button size="small" type="primary" @click="doSubmit(adj)">{{
+          <el-button size="small" type="primary"
+            :loading="processingId === adj.id"
+            @click="processAdjustment(adj.id, 'submit')">{{
             t("adjustmentBatch.submitForReview")
           }}</el-button>
         </footer>
@@ -756,6 +793,7 @@ function showSub(type: string) {
             size="small"
             type="danger"
             plain
+            :disabled="!!processingId"
             @click="openReject(adj)"
             >{{ t("adjustmentBatch.return") }}</el-button
           >
@@ -763,7 +801,8 @@ function showSub(type: string) {
             size="small"
             type="success"
             :icon="Check"
-            @click="doApprove(adj)"
+            :loading="processingId === adj.id"
+            @click="processAdjustment(adj.id, 'approve')"
             >{{ t("businessLabels.approve") }}</el-button
           >
         </footer>
@@ -798,6 +837,9 @@ function showSub(type: string) {
       width="760px"
       top="4vh"
       class="adjustment-dialog"
+      :close-on-click-modal="!creating"
+      :close-on-press-escape="!creating"
+      :show-close="!creating"
     >
       <el-form label-position="top" class="adjustment-form">
         <section class="adjustment-step">
@@ -805,7 +847,7 @@ function showSub(type: string) {
             <b>1</b>
             <div>
               <h3>{{ t("adjustmentBatch.selectAdjustmentType") }}</h3>
-              <p>
+              <p v-if="sourceRequired">
                 {{
                   t("adjustmentBatch.eachRequestAppliesToOneSpecificSession")
                 }}
@@ -854,8 +896,8 @@ function showSub(type: string) {
           <header>
             <b>2</b>
             <div>
-              <h3>{{ t("adjustmentBatch.selectTheOriginalSession") }}</h3>
-              <p>
+              <h3>{{ t(sourceRequired ? "adjustmentBatch.selectTheOriginalSession" : "adjustmentBatch.selectATeachingClass") }}</h3>
+              <p v-if="sourceRequired">
                 {{
                   t(
                     "adjustmentBatch.chooseFromThePublishedTimetableInsteadOfEnteringTheWeekAndDayManually",
@@ -990,7 +1032,7 @@ function showSub(type: string) {
                 :placeholder="t('adjustmentBatch.selectAPeriod2')"
               >
                 <el-option
-                  v-for="o in periodOptions()"
+                  v-for="o in periodOptions"
                   :key="o.value"
                   :label="o.label"
                   :value="o.value"
@@ -1035,8 +1077,19 @@ function showSub(type: string) {
               <el-select
                 v-model="form.substituteTeacherId"
                 filterable
+                :loading="substituteTeachersLoading"
                 :placeholder="t('adjustmentBatch.selectASubstituteTeacher')"
-              />
+                @visible-change="(open: boolean) => {
+                  if (open && !substituteTeachers.length) loadSubstituteTeachers();
+                }"
+              >
+                <el-option
+                  v-for="teacher in substituteTeachers"
+                  :key="teacher.id"
+                  :label="`${teacher.name} · ${teacher.teacherNumber}`"
+                  :value="teacher.id"
+                />
+              </el-select>
             </el-form-item>
           </section>
         </template>
@@ -1062,11 +1115,11 @@ function showSub(type: string) {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialog = false">{{
+        <el-button :disabled="creating" @click="dialog = false">{{
           t("businessLabels.cancel")
         }}</el-button>
-        <el-button type="primary" @click="submit">{{
-          t("statusChanges.submit")
+        <el-button type="primary" :loading="creating" :disabled="sessionLoading" @click="submit">{{
+          t(form.submit ? "statusChanges.submit" : "workflowBatch.saveDraft")
         }}</el-button>
       </template>
     </el-dialog>
@@ -1095,7 +1148,8 @@ function showSub(type: string) {
         <el-button @click="rejectDialog = false">{{
           t("businessLabels.cancel")
         }}</el-button>
-        <el-button type="danger" @click="doReject">{{
+        <el-button type="danger" :loading="!!processingId"
+          @click="currentAdj && processAdjustment(currentAdj.id, 'reject')">{{
           t("adjustmentBatch.confirmReturn")
         }}</el-button>
       </template>

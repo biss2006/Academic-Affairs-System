@@ -872,6 +872,8 @@ export default {
     points: "points",
   },
   adjustmentBatch: {
+    draftSaved: "Draft saved",
+    clearReviewFilter: "Back to pending requests",
     reschedule: "Reschedule",
     cancelClass: "Cancel class",
     makeupClass: "Makeup class",
@@ -936,7 +938,7 @@ export default {
     scheduleTheRescheduledSession: "Schedule the rescheduled session",
     scheduleTheMakeupSession: "Schedule the makeup session",
     theOriginalDurationIsRetainedTeacherClassAndClassroomConflictsAreCheckedDuringReview:
-      "The original duration is retained. Teacher, class, and classroom conflicts are checked during review.",
+      "The original duration is retained. Teacher, class, and classroom conflicts are checked at submission and approval.",
     targetSession: "Target session",
     selectADate: "Select a date",
     selectAPeriod: "Select a period",

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Data;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -42,6 +43,12 @@ public sealed class CourseAdjustmentsController(
         ["目标教室不存在、已停用或正在维修。"] = "CourseAdjustments.Room.Unavailable",
         ["原课次已不在当前发布课表中，请退回后重新选择。"] = "CourseAdjustments.Schedule.SourceOccurrenceNoLongerPublished",
         ["目标上课日期或节次不完整。"] = "CourseAdjustments.Schedule.TargetIncomplete",
+        ["请填写申请原因。"] = "CourseAdjustments.Application.ReasonRequired",
+        ["请选择有效的调停课类型。"] = "CourseAdjustments.Application.TypeInvalid",
+        ["请选择调课后的日期。"] = "CourseAdjustments.Schedule.RescheduleDateRequired",
+        ["请选择补课日期。"] = "CourseAdjustments.Schedule.MakeupDateRequired",
+        ["该课次已关联实验项目，请通过实验教学流程处理。"] = "CourseAdjustments.Schedule.ExperimentLinked",
+        ["目标时间必须覆盖连续且启用的节次。"] = "CourseAdjustments.Schedule.EnabledPeriodsRequired",
     };
 
     private const string Applicants =
@@ -54,6 +61,15 @@ public sealed class CourseAdjustmentsController(
         SystemRoles.SuperAdmin + "," +
         SystemRoles.AcademicAdmin + "," +
         SystemRoles.CollegeAdmin;
+
+    [HttpGet("substitute-teacher-options")]
+    [Authorize(Roles = Applicants)]
+    public async Task<ActionResult> GetSubstituteTeacherOptions(CancellationToken cancellationToken) =>
+        Ok(await ActiveSubstituteTeachers()
+            .OrderBy(x => x.Name)
+            .ThenBy(x => x.TeacherNumber)
+            .Select(x => new { x.Id, x.Name, x.TeacherNumber })
+            .ToListAsync(cancellationToken));
 
     [HttpGet("task-options")]
     [Authorize(Roles = Applicants)]
@@ -180,18 +196,26 @@ public sealed class CourseAdjustmentsController(
             })
             .ToListAsync(cancellationToken);
         var periods = await db.ScheduleTimeSlots.AsNoTracking()
-            .Where(x => x.AcademicTermId == task.AcademicTermId && x.IsEnabled)
+            .Where(x => x.AcademicTermId == task.AcademicTermId)
             .OrderBy(x => x.PeriodNumber)
             .Select(x => new
             {
                 x.PeriodNumber,
                 x.Name,
+                x.IsEnabled,
                 StartsAt = x.StartsAt.ToString("HH:mm"),
                 EndsAt = x.EndsAt.ToString("HH:mm")
             })
             .ToListAsync(cancellationToken);
 
-        return Ok(new { Task = task, Sessions = sessions, Classrooms = classrooms, Periods = periods });
+        return Ok(new
+        {
+            Task = task,
+            Sessions = sessions,
+            Classrooms = classrooms,
+            HasConfiguredPeriods = periods.Count > 0,
+            Periods = periods.Where(x => x.IsEnabled)
+        });
     }
 
     // ═══════════════ My adjustments ═══════════════
@@ -302,8 +326,14 @@ public sealed class CourseAdjustmentsController(
     [Authorize(Roles = Applicants)]
     public async Task<ActionResult> GetDetail(Guid id, CancellationToken cancellationToken)
     {
+        var scope = currentUserDataScope.Current;
+        var canReview = scope.IsInRole(SystemRoles.SuperAdmin) ||
+            scope.IsInRole(SystemRoles.AcademicAdmin) ||
+            scope.IsInRole(SystemRoles.CollegeAdmin);
         var adj = await db.CourseAdjustments.AsNoTracking()
-            .Where(x => x.Id == id)
+            .Where(x => x.Id == id && (x.ApplicantUserId == scope.UserId ||
+                canReview && (scope.Scope == DataScope.All ||
+                    scope.Scope == DataScope.College && x.TeachingTask!.Course!.CollegeId == scope.RestrictedCollegeId)))
             .Select(AdjustmentProjection())
             .FirstOrDefaultAsync(cancellationToken);
         return adj is null ? NotFound() : Ok(adj);
@@ -314,9 +344,13 @@ public sealed class CourseAdjustmentsController(
     [HttpPost]
     [Authorize(Roles = Applicants)]
     [ApprovalWindow("CourseAdjustment")]
-    public async Task<ActionResult> Create(
+    public Task<ActionResult> Create(
         CourseAdjustmentRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        ExecuteChangeAsync(() => CreateAsync(request, cancellationToken), cancellationToken);
+
+    private async Task<ActionResult> CreateAsync(
+        CourseAdjustmentRequest request, CancellationToken cancellationToken)
     {
         var userId = currentUserDataScope.Current.UserId;
         var validation = await ValidateRequestAsync(request, cancellationToken);
@@ -329,9 +363,7 @@ public sealed class CourseAdjustmentsController(
                 request.SourceWeek,
                 cancellationToken)
             : null;
-        var targetDayOfWeek = request.TargetDate.HasValue
-            ? ToIsoDayOfWeek(request.TargetDate.Value.DayOfWeek)
-            : request.DayOfWeek;
+        var hasTarget = request.Type is CourseAdjustmentType.Reschedule or CourseAdjustmentType.Makeup;
 
         var adj = new CourseAdjustment
         {
@@ -345,30 +377,30 @@ public sealed class CourseAdjustmentsController(
             SourceStartPeriod = source?.Entry.StartPeriod,
             SourcePeriodCount = source?.Entry.PeriodCount,
             SourceClassroomId = source?.Entry.ClassroomId,
-            TargetDate = request.TargetDate,
-            DayOfWeek = targetDayOfWeek,
-            StartPeriod = request.StartPeriod,
-            PeriodCount = source?.Entry.PeriodCount ?? request.PeriodCount,
-            ClassroomId = request.ClassroomId,
-            SubstituteTeacherId = request.SubstituteTeacherId,
+            TargetDate = hasTarget ? request.TargetDate : null,
+            DayOfWeek = hasTarget ? ToIsoDayOfWeek(request.TargetDate!.Value.DayOfWeek) : null,
+            StartPeriod = hasTarget ? request.StartPeriod : null,
+            PeriodCount = hasTarget ? source!.Entry.PeriodCount : null,
+            ClassroomId = hasTarget ? request.ClassroomId : null,
+            SubstituteTeacherId = request.Type == CourseAdjustmentType.Substitute ? request.SubstituteTeacherId : null,
             CancelWeek = request.Type == CourseAdjustmentType.Cancel
                 ? source?.Week
-                : request.CancelWeek,
+                : null,
             CancelDate = request.Type == CourseAdjustmentType.Cancel
                 ? source?.Date
-                : request.CancelDate
+                : null
         };
 
         if (request.Submit)
         {
+            var scheduleProblem = await ValidateScheduleAsync(adj, source, cancellationToken);
+            if (scheduleProblem is not null) return ConflictProblem(scheduleProblem);
             adj.Status = CourseAdjustmentStatus.Submitted;
             adj.SubmittedAt = DateTime.UtcNow;
         }
 
         db.CourseAdjustments.Add(adj);
         await db.SaveChangesAsync(cancellationToken);
-        await new PublishedTimetableProjectionService(db)
-            .RebuildPublishedPlansForTaskAsync(adj.TeachingTaskId, cancellationToken);
 
         if (request.Submit)
         {
@@ -378,13 +410,7 @@ public sealed class CourseAdjustmentsController(
                 .FirstOrDefaultAsync(cancellationToken);
             if (taskInfo is not null)
             {
-                var tl = TypeLabel(request.Type);
-                await NotificationService.SendToRoleAsync(db,
-                    SystemRoles.CollegeAdmin,
-                    $"新的{tl}申请",
-                    $"《{taskInfo.Name}》提交了{tl}申请，请及时审核。",
-                    taskInfo.CollegeId, $"/course-adjustments?adjustmentId={adj.Id}", cancellationToken,
-                    NotificationCategory.Schedule);
+                await NotifyReviewersAsync(adj, taskInfo.Name, taskInfo.CollegeId, cancellationToken);
             }
         }
 
@@ -396,7 +422,10 @@ public sealed class CourseAdjustmentsController(
     [HttpPost("{id:guid}/submit")]
     [Authorize(Roles = Applicants)]
     [ApprovalWindow("CourseAdjustment")]
-    public async Task<ActionResult> Submit(Guid id, CancellationToken cancellationToken)
+    public Task<ActionResult> Submit(Guid id, CancellationToken cancellationToken) =>
+        ExecuteChangeAsync(() => SubmitAsync(id, cancellationToken), cancellationToken);
+
+    private async Task<ActionResult> SubmitAsync(Guid id, CancellationToken cancellationToken)
     {
         var userId = currentUserDataScope.Current.UserId;
         var adj = await db.CourseAdjustments
@@ -427,24 +456,17 @@ public sealed class CourseAdjustmentsController(
             cancellationToken);
         if (validation is not null) return validation;
 
+        var source = await LoadSourceOccurrenceAsync(
+            adj.TeachingTaskId, adj.SourceScheduleEntryId, adj.SourceWeek, cancellationToken);
+        var scheduleProblem = await ValidateScheduleAsync(adj, source, cancellationToken);
+        if (scheduleProblem is not null) return ConflictProblem(scheduleProblem);
+
         adj.Status = CourseAdjustmentStatus.Submitted;
         adj.SubmittedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
 
-        var courseName = adj.TeachingTask!.Course!.Name;
-        await NotificationService.SendToRoleAsync(db,
-            SystemRoles.CollegeAdmin,
-            $"新的{TypeLabel(adj.Type)}申请",
-            $"《{courseName}》提交了{TypeLabel(adj.Type)}申请，请及时审核。",
-            adj.TeachingTask.Course.CollegeId,
-            $"/course-adjustments?adjustmentId={adj.Id}", cancellationToken,
-            NotificationCategory.Schedule);
-        await NotificationService.SendToRoleAsync(db,
-            SystemRoles.AcademicAdmin,
-            $"新的{TypeLabel(adj.Type)}申请",
-            $"《{courseName}》提交了{TypeLabel(adj.Type)}申请。",
-            null, $"/course-adjustments?adjustmentId={adj.Id}", cancellationToken,
-            NotificationCategory.Schedule);
+        var course = adj.TeachingTask!.Course!;
+        await NotifyReviewersAsync(adj, course.Name, course.CollegeId, cancellationToken);
         return NoContent();
     }
 
@@ -452,18 +474,14 @@ public sealed class CourseAdjustmentsController(
 
     [HttpPost("{id:guid}/approve")]
     [Authorize(Roles = Reviewers)]
-    public async Task<ActionResult> Approve(Guid id, CancellationToken cancellationToken)
+    public Task<ActionResult> Approve(Guid id, CancellationToken cancellationToken) =>
+        ExecuteChangeAsync(() => ApproveAsync(id, cancellationToken), cancellationToken);
+
+    private async Task<ActionResult> ApproveAsync(Guid id, CancellationToken cancellationToken)
     {
         var adj = await db.CourseAdjustments
             .Include(x => x.TeachingTask)
             .ThenInclude(x => x!.Course)
-            .ThenInclude(x => x!.College)
-            .Include(x => x.TeachingTask)
-            .ThenInclude(x => x!.Teachers)
-            .Include(x => x.TeachingTask)
-            .ThenInclude(x => x!.Classes)
-            .Include(x => x.TeachingTask)
-            .ThenInclude(x => x!.AcademicTerm)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (adj is null) return NotFound();
 
@@ -473,10 +491,12 @@ public sealed class CourseAdjustmentsController(
             return ConflictProblem("只能审核本学院课程的调停课申请。");
         if (adj.Status != CourseAdjustmentStatus.Submitted)
             return ConflictProblem("只有待审核的申请可以审批。");
+        if (adj.TeachingTask!.Status != TeachingTaskStatus.Published)
+            return ConflictProblem("教学班不存在或未发布。");
 
-        var scheduleProblem = await ValidateApprovalScheduleAsync(
-            adj,
-            cancellationToken);
+        var source = await LoadSourceOccurrenceAsync(
+            adj.TeachingTaskId, adj.SourceScheduleEntryId, adj.SourceWeek, cancellationToken);
+        var scheduleProblem = await ValidateScheduleAsync(adj, source, cancellationToken);
         if (scheduleProblem is not null)
             return ConflictProblem(scheduleProblem);
 
@@ -486,9 +506,13 @@ public sealed class CourseAdjustmentsController(
 
         // Apply schedule changes
         db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "CourseAdjustment", ApprovalId = adj.Id, ReviewerUserId = currentUserDataScope.Current.UserId, ReviewedAt = adj.ReviewedAt.Value, Approved = true });
-        await ApplyScheduleChangesAsync(adj, cancellationToken);
+        await ApplyScheduleChangesAsync(adj, source, cancellationToken);
 
         await db.SaveChangesAsync(cancellationToken);
+
+        if (source is not null)
+            await new PublishedTimetableProjectionService(db)
+                .RebuildPublishedPlanAsync(source.Entry.SchedulePlanId, cancellationToken);
 
         // Notify applicant
         await NotificationService.SendAsync(db, adj.ApplicantUserId,
@@ -497,17 +521,20 @@ public sealed class CourseAdjustmentsController(
             "/course-adjustments", cancellationToken,
             NotificationCategory.Schedule);
 
-        // Notify affected students
-        var studentUserIds = await TeachingTaskRosterQuery
+        var studentUserIds = TeachingTaskRosterQuery
             .ForTask(db, adj.TeachingTaskId)
-            .Select(x => x.UserId)
+            .Select(x => x.UserId);
+        var teacherUserIds = db.TeachingTaskTeachers
+            .Where(x => x.TeachingTaskId == adj.TeachingTaskId)
+            .Select(x => x.Teacher!.UserId);
+        var affectedUserIds = await studentUserIds.Union(teacherUserIds)
             .Where(uid => uid != null)
+            .Where(uid => uid != adj.ApplicantUserId)
             .Select(uid => uid!.Value)
-            .Distinct()
             .ToListAsync(cancellationToken);
-        if (studentUserIds.Count > 0)
+        if (affectedUserIds.Count > 0)
         {
-            await NotificationService.SendToUserIdsAsync(db, studentUserIds,
+            await NotificationService.SendToUserIdsAsync(db, affectedUserIds,
                 "课程变动通知",
                 $"《{adj.TeachingTask.Course.Name}》有{TypeLabel(adj.Type)}变动，请查看课表。",
                 "/my-timetable", cancellationToken,
@@ -518,24 +545,21 @@ public sealed class CourseAdjustmentsController(
     }
 
     private async Task ApplyScheduleChangesAsync(
-        CourseAdjustment adj, CancellationToken ct)
+        CourseAdjustment adj, SourceOccurrence? source, CancellationToken ct)
     {
         switch (adj.Type)
         {
             case CourseAdjustmentType.Reschedule:
-                var rescheduleSource = await LoadSourceEntryAsync(adj, ct);
-                ExcludeWeek(rescheduleSource, adj.SourceWeek!.Value);
-                db.ScheduleEntries.Add(CreateTargetEntry(adj, rescheduleSource.SchedulePlanId));
+                await ExcludeWeekAsync(source!, ct);
+                db.ScheduleEntries.Add(CreateTargetEntry(adj, source!));
                 break;
 
             case CourseAdjustmentType.Cancel:
-                var cancelSource = await LoadSourceEntryAsync(adj, ct);
-                ExcludeWeek(cancelSource, adj.SourceWeek!.Value);
+                await ExcludeWeekAsync(source!, ct);
                 break;
 
             case CourseAdjustmentType.Makeup:
-                var makeupSource = await LoadSourceEntryAsync(adj, ct);
-                db.ScheduleEntries.Add(CreateTargetEntry(adj, makeupSource.SchedulePlanId));
+                db.ScheduleEntries.Add(CreateTargetEntry(adj, source!));
                 break;
 
             case CourseAdjustmentType.Substitute:
@@ -573,10 +597,14 @@ public sealed class CourseAdjustmentsController(
 
     [HttpPost("{id:guid}/reject")]
     [Authorize(Roles = Reviewers)]
-    public async Task<ActionResult> Reject(
+    public Task<ActionResult> Reject(
         Guid id,
         RejectionRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        ExecuteChangeAsync(() => RejectAsync(id, request, cancellationToken), cancellationToken);
+
+    private async Task<ActionResult> RejectAsync(
+        Guid id, RejectionRequest request, CancellationToken cancellationToken)
     {
         var adj = await db.CourseAdjustments
             .Include(x => x.TeachingTask)
@@ -610,17 +638,48 @@ public sealed class CourseAdjustmentsController(
 
     // ═══════════════ Helpers ═══════════════
 
+    private Task<ActionResult> ExecuteChangeAsync(
+        Func<Task<ActionResult>> change, CancellationToken cancellationToken)
+    {
+        var attempt = 0;
+        return db.ExecuteInRetriableTransactionAsync(async transaction =>
+        {
+            if (attempt++ > 0) db.ChangeTracker.Clear();
+            var result = await change();
+            if (result is CreatedResult or NoContentResult)
+                await transaction.CommitAsync(cancellationToken);
+            return result;
+        }, cancellationToken, IsolationLevel.Serializable);
+    }
+
+    private async Task NotifyReviewersAsync(
+        CourseAdjustment adjustment, string courseName, Guid collegeId, CancellationToken ct)
+    {
+        var type = TypeLabel(adjustment.Type);
+        var link = $"/course-adjustments?adjustmentId={adjustment.Id}";
+        await NotificationService.SendToRoleAsync(db, SystemRoles.CollegeAdmin,
+            $"新的{type}申请", $"《{courseName}》提交了{type}申请，请及时审核。",
+            collegeId, link, ct, NotificationCategory.Schedule);
+        await NotificationService.SendToRoleAsync(db, SystemRoles.AcademicAdmin,
+            $"新的{type}申请", $"《{courseName}》提交了{type}申请。",
+            null, link, ct, NotificationCategory.Schedule);
+    }
+
+    private IQueryable<Teacher> ActiveSubstituteTeachers() =>
+        db.Teachers.AsNoTracking().Where(x => x.Status == TeacherStatus.Active && !x.IsArchived);
+
     private async Task<ActionResult?> ValidateRequestAsync(
         CourseAdjustmentRequest request,
         CancellationToken cancellationToken)
     {
         var task = await AccessibleTeachingTasks().AsNoTracking()
-            .Include(x => x.Course)
             .FirstOrDefaultAsync(x =>
                 x.Id == request.TeachingTaskId &&
                 x.Status == TeachingTaskStatus.Published,
                 cancellationToken);
         if (task is null) return ValidationProblem("教学班不存在或未发布。");
+        if (string.IsNullOrWhiteSpace(request.Reason))
+            return ValidationProblem("请填写申请原因。");
 
         switch (request.Type)
         {
@@ -637,13 +696,14 @@ public sealed class CourseAdjustmentsController(
             case CourseAdjustmentType.Substitute:
                 if (!request.SubstituteTeacherId.HasValue)
                     return ValidationProblem("请选择代课教师。");
-                if (!await db.Teachers.AnyAsync(x =>
-                        x.Id == request.SubstituteTeacherId &&
-                        x.Status == TeacherStatus.Active, cancellationToken))
+                if (!await ActiveSubstituteTeachers().AnyAsync(x =>
+                        x.Id == request.SubstituteTeacherId, cancellationToken))
                     return ValidationProblem("代课教师不存在或已离职。");
                 break;
             case CourseAdjustmentType.Cancel:
                 break;
+            default:
+                return ValidationProblem("请选择有效的调停课类型。");
         }
 
         if (RequiresSourceOccurrence(request.Type))
@@ -665,53 +725,68 @@ public sealed class CourseAdjustmentsController(
             if (duplicate)
                 return ConflictProblem("该课次已有待审核或已通过的调停课记录。");
 
-            if (request.TargetDate.HasValue &&
+            if (request.Type is CourseAdjustmentType.Reschedule or CourseAdjustmentType.Makeup &&
                 (request.TargetDate < source.Term.StartDate ||
                  request.TargetDate > source.Term.EndDate))
                 return ValidationProblem("目标日期必须在本学期起止日期内。");
         }
 
-        if (request.ClassroomId.HasValue &&
-            !await db.Classrooms.AsNoTracking().AnyAsync(x =>
-                x.Id == request.ClassroomId && x.IsEnabled &&
-                x.AvailabilityStatus == ClassroomAvailabilityStatus.Normal,
-                cancellationToken))
+        if (request.Type is CourseAdjustmentType.Reschedule or CourseAdjustmentType.Makeup &&
+            !await IsAvailableClassroomAsync(request.ClassroomId, cancellationToken))
             return ValidationProblem("目标教室不存在、已停用或正在维修。");
 
         return null;
     }
 
-    private async Task<string?> ValidateApprovalScheduleAsync(
+    private async Task<string?> ValidateScheduleAsync(
         CourseAdjustment adjustment,
+        SourceOccurrence? source,
         CancellationToken cancellationToken)
     {
-        if (!RequiresSourceOccurrence(adjustment.Type)) return null;
-
-        var source = await LoadSourceOccurrenceAsync(
-            adjustment.TeachingTaskId,
-            adjustment.SourceScheduleEntryId,
-            adjustment.SourceWeek,
-            cancellationToken);
+        if (adjustment.Type == CourseAdjustmentType.Substitute)
+            return await ActiveSubstituteTeachers().AnyAsync(
+                x => x.Id == adjustment.SubstituteTeacherId, cancellationToken)
+                ? null : "代课教师不存在或已离职。";
+        if (!RequiresSourceOccurrence(adjustment.Type)) return "请选择有效的调停课类型。";
         if (source is null)
             return "原课次已不在当前发布课表中，请退回后重新选择。";
+
+        if (await db.CourseAdjustments.AsNoTracking().AnyAsync(x =>
+                x.Id != adjustment.Id && x.SourceScheduleEntryId == source.Entry.Id &&
+                x.SourceWeek == source.Week && x.Status == CourseAdjustmentStatus.Approved,
+                cancellationToken))
+            return "该课次已有待审核或已通过的调停课记录。";
+
+        if (await db.ExperimentProjects.AsNoTracking().AnyAsync(x =>
+                x.ScheduleEntryId == source.Entry.Id &&
+                (x.ScheduleWeek == null || x.ScheduleWeek == source.Week), cancellationToken))
+            return "该课次已关联实验项目，请通过实验教学流程处理。";
+
         if (adjustment.Type == CourseAdjustmentType.Cancel) return null;
         if (!adjustment.TargetDate.HasValue || !adjustment.StartPeriod.HasValue)
             return "目标上课日期或节次不完整。";
+        if (adjustment.TargetDate < source.Term.StartDate || adjustment.TargetDate > source.Term.EndDate)
+            return "目标日期必须在本学期起止日期内。";
 
-        var targetWeek = ResolveWeek(source.Term.StartDate, adjustment.TargetDate.Value);
-        var targetDay = ToIsoDayOfWeek(adjustment.TargetDate.Value.DayOfWeek);
-        var target = new ScheduleEntry
-        {
-            TeachingTaskId = adjustment.TeachingTaskId,
-            TeachingTask = adjustment.TeachingTask,
-            ClassroomId = adjustment.ClassroomId ?? adjustment.SourceClassroomId,
-            DayOfWeek = targetDay,
-            StartPeriod = adjustment.StartPeriod.Value,
-            PeriodCount = adjustment.SourcePeriodCount ?? source.Entry.PeriodCount,
-            StartWeek = targetWeek,
-            EndWeek = targetWeek,
-            WeekPattern = WeekPattern.All
-        };
+        var target = CreateTargetEntry(adjustment, source);
+        if (!await IsAvailableClassroomAsync(target.ClassroomId, cancellationToken))
+            return "目标教室不存在、已停用或正在维修。";
+
+        var periods = await db.ScheduleTimeSlots.AsNoTracking()
+            .Where(x => x.AcademicTermId == source.Term.Id)
+            .Select(x => new { x.PeriodNumber, x.IsEnabled })
+            .ToListAsync(cancellationToken);
+        if (target.StartPeriod < 1 || target.StartPeriod + target.PeriodCount - 1 > 30 ||
+            (periods.Count > 0 && Enumerable.Range(target.StartPeriod, target.PeriodCount)
+                .Any(period => !periods.Any(x => x.PeriodNumber == period && x.IsEnabled))))
+            return "目标时间必须覆盖连续且启用的节次。";
+
+        target.TeachingTask = await db.TeachingTasks.AsNoTracking()
+            .Include(x => x.Teachers)
+            .Include(x => x.Classes)
+            .SingleAsync(x => x.Id == adjustment.TeachingTaskId, cancellationToken);
+        var replacesSourceInTargetWeek = adjustment.Type == CourseAdjustmentType.Reschedule &&
+            source.Week == target.StartWeek;
         var possibleConflicts = await db.ScheduleEntries.AsNoTracking()
             .Include(x => x.TeachingTask)
             .ThenInclude(x => x!.Teachers)
@@ -719,23 +794,37 @@ public sealed class CourseAdjustmentsController(
             .ThenInclude(x => x!.Classes)
             .Where(x =>
                 x.SchedulePlan!.Status == SchedulePlanStatus.Published &&
-                x.Id != adjustment.SourceScheduleEntryId &&
-                x.DayOfWeek == targetDay &&
-                x.StartWeek <= targetWeek &&
-                x.EndWeek >= targetWeek &&
+                x.SchedulePlan.AcademicTermId == source.Term.Id &&
+                (!replacesSourceInTargetWeek || x.Id != source.Entry.Id) &&
+                x.DayOfWeek == target.DayOfWeek &&
+                x.StartWeek <= target.StartWeek &&
+                x.EndWeek >= target.StartWeek &&
                 x.StartPeriod < target.StartPeriod + target.PeriodCount &&
                 target.StartPeriod < x.StartPeriod + x.PeriodCount)
             .ToListAsync(cancellationToken);
         foreach (var existing in possibleConflicts.Where(x =>
-                     IncludesWeek(x.WeekPattern, targetWeek)))
+                     IncludesWeek(x.WeekPattern, target.StartWeek)))
         {
             var reason = ScheduleConflictDetector.ConflictReason(target, existing);
             if (reason is not null)
-                return $"目标时间存在{reason}冲突：{existing.TeachingTask!.Name}。";
+            {
+                var reasonKey = reason switch
+                {
+                    "教室" => "Schedules.Conflict.Classroom",
+                    "教师" => "Schedules.Conflict.Teacher",
+                    _ => "Schedules.Conflict.AdministrativeClass"
+                };
+                return SharedResourceText.Get(localizer, "Schedules.Entry.TaskConflict",
+                    existing.TeachingTask!.Name, SharedResourceText.Get(localizer, reasonKey));
+            }
         }
 
         return null;
     }
+
+    private async Task<bool> IsAvailableClassroomAsync(Guid? classroomId, CancellationToken ct) =>
+        classroomId is null || await db.Classrooms.AsNoTracking().AnyAsync(x =>
+            x.Id == classroomId && x.IsEnabled && x.AvailabilityStatus == ClassroomAvailabilityStatus.Normal, ct);
 
     private async Task<SourceOccurrence?> LoadSourceOccurrenceAsync(
         Guid teachingTaskId,
@@ -770,41 +859,57 @@ public sealed class CourseAdjustmentsController(
             date);
     }
 
-    private Task<ScheduleEntry> LoadSourceEntryAsync(
-        CourseAdjustment adjustment,
-        CancellationToken cancellationToken) =>
-        db.ScheduleEntries.SingleAsync(x =>
-            x.Id == adjustment.SourceScheduleEntryId &&
-            x.TeachingTaskId == adjustment.TeachingTaskId &&
-            x.SchedulePlan!.Status == SchedulePlanStatus.Published,
-            cancellationToken);
-
-    private void ExcludeWeek(ScheduleEntry entry, int week)
+    private async Task ExcludeWeekAsync(SourceOccurrence source, CancellationToken ct)
     {
-        db.ScheduleEntries.Remove(entry);
-        if (entry.StartWeek <= week - 1 &&
-            HasIncludedWeek(entry.WeekPattern, entry.StartWeek, week - 1))
-            db.ScheduleEntries.Add(CloneEntry(entry, entry.StartWeek, week - 1));
-        if (week + 1 <= entry.EndWeek &&
-            HasIncludedWeek(entry.WeekPattern, week + 1, entry.EndWeek))
-            db.ScheduleEntries.Add(CloneEntry(entry, week + 1, entry.EndWeek));
+        var entry = await db.ScheduleEntries.SingleAsync(x => x.Id == source.Entry.Id, ct);
+        var week = source.Week;
+        var hasEarlierWeeks = HasIncludedWeek(entry.WeekPattern, entry.StartWeek, week - 1);
+        var hasLaterWeeks = HasIncludedWeek(entry.WeekPattern, week + 1, entry.EndWeek);
+        if (!hasEarlierWeeks && !hasLaterWeeks)
+        {
+            db.ScheduleEntries.Remove(entry);
+            return;
+        }
+        if (!hasEarlierWeeks)
+        {
+            entry.StartWeek = week + 1;
+            return;
+        }
+
+        if (hasLaterWeeks)
+        {
+            var later = CloneEntry(entry, week + 1, entry.EndWeek);
+            db.ScheduleEntries.Add(later);
+            var otherAdjustments = await db.CourseAdjustments
+                .Where(x => x.SourceScheduleEntryId == entry.Id && x.SourceWeek > week)
+                .ToListAsync(ct);
+            foreach (var adjustment in otherAdjustments)
+                adjustment.SourceScheduleEntryId = later.Id;
+
+            var laterProjects = await db.ExperimentProjects
+                .Where(x => x.ScheduleEntryId == entry.Id && x.ScheduleWeek > week)
+                .ToListAsync(ct);
+            foreach (var project in laterProjects)
+                project.ScheduleEntry = later;
+        }
+        entry.EndWeek = week - 1;
     }
 
-    private ScheduleEntry CreateTargetEntry(
-        CourseAdjustment adjustment,
-        Guid schedulePlanId)
+    private static ScheduleEntry CreateTargetEntry(
+        CourseAdjustment adjustment, SourceOccurrence source)
     {
         var targetWeek = ResolveWeek(
-            adjustment.TeachingTask!.AcademicTerm!.StartDate,
+            source.Term.StartDate,
             adjustment.TargetDate!.Value);
         return new ScheduleEntry
         {
-            SchedulePlanId = schedulePlanId,
+            SchedulePlanId = source.Entry.SchedulePlanId,
             TeachingTaskId = adjustment.TeachingTaskId,
-            ClassroomId = adjustment.ClassroomId ?? adjustment.SourceClassroomId,
+            Kind = source.Entry.Kind,
+            ClassroomId = adjustment.ClassroomId ?? source.Entry.ClassroomId,
             DayOfWeek = ToIsoDayOfWeek(adjustment.TargetDate.Value.DayOfWeek),
             StartPeriod = adjustment.StartPeriod!.Value,
-            PeriodCount = adjustment.SourcePeriodCount!.Value,
+            PeriodCount = source.Entry.PeriodCount,
             StartWeek = targetWeek,
             EndWeek = targetWeek,
             WeekPattern = WeekPattern.All,
@@ -821,6 +926,7 @@ public sealed class CourseAdjustmentsController(
         {
             SchedulePlanId = source.SchedulePlanId,
             TeachingTaskId = source.TeachingTaskId,
+            Kind = source.Kind,
             ClassroomId = source.ClassroomId,
             DayOfWeek = source.DayOfWeek,
             StartPeriod = source.StartPeriod,
