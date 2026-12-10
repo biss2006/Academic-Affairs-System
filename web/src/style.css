@@ -242,7 +242,7 @@ button:disabled { cursor: not-allowed; }
 .page-stack > * { min-width: 0; }
 .page-intro { min-height: 106px; padding: 8px 4px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .page-intro > div:first-child { flex: 1 1 auto; min-width: min(240px, 100%); }
-.page-intro h2 { margin: 7px 0 7px; font-family: "STZhongsong", "Songti SC", serif; font-size: 27px; }
+.page-intro :is(h1, h2) { margin: 7px 0; font-family: "STZhongsong", "Songti SC", serif; font-size: 27px; }
 .page-intro p { margin: 0; color: var(--muted); font-size: 13px; }
 .page-actions { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .page-actions .el-button + .el-button { margin-left: 0; }
@@ -1661,7 +1661,7 @@ body {
   background: linear-gradient(180deg, var(--teal), #55b9aa);
 }
 
-.page-intro h2,
+.page-intro :is(h1, h2),
 .page-heading h1,
 .page-heading h2 {
   color: var(--ink);
@@ -1694,15 +1694,7 @@ body {
   box-shadow: var(--shadow-card);
 }
 
-.workspace-hero {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 20px;
-  padding: 28px 32px;
-}
-.academic-banner,
-.workspace-hero {
+.academic-banner {
   color: var(--paper);
   border-radius: var(--radius-card);
   background:
@@ -1711,10 +1703,6 @@ body {
     linear-gradient(115deg, var(--indigo-deep), var(--indigo) 65%, #176a70);
   box-shadow: var(--shadow-card);
 }
-.workspace-hero > div:first-child { min-width: 0; }
-.workspace-hero h1,
-.workspace-hero h2 { margin: 7px 0; font-family: "STZhongsong", "Songti SC", serif; font-size: 30px; }
-.workspace-hero p { margin: 0; color: #d8e3f1; line-height: 1.6; }
 
 .data-card,
 .el-card,
@@ -2131,15 +2119,13 @@ button:focus-visible {
 .el-tag { border-radius: var(--radius-sm); font-weight: 600; }
 
 @media (max-width: 760px) {
-  .workspace-hero { align-items: flex-start; flex-direction: column; padding: 22px; }
-  .workspace-hero h1, .workspace-hero h2 { font-size: 24px; }
   .base-data-toolbar > .el-select { flex: 1 1 140px; width: auto; }
   .base-data-toolbar > .el-input-number { flex: 1 1 140px; }
   .page-intro,
   .page-heading { min-height: 0; padding: 12px 0 14px 14px; }
   .page-intro::before,
   .page-heading::before { top: 14px; bottom: 16px; }
-  .page-intro h2,
+  .page-intro :is(h1, h2),
   .page-heading h1,
   .page-heading h2 { font-size: 23px; }
   .table-toolbar,

@@ -1279,11 +1279,6 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.page-stack {
-  max-width: 1200px;
-  margin: 0 auto;
-}
-
 .metrics-strip {
   display: flex;
   gap: 16px;

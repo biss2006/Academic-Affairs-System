@@ -333,8 +333,8 @@ async function removeStudent(row: ThesisProject) {
 
 <template>
   <section class="thesis-page">
-    <header class="thesis-heading">
-      <h1>{{ t('thesis.title') }}</h1>
+    <header class="page-intro">
+      <div><h1>{{ t('thesis.title') }}</h1></div>
       <el-button v-if="mode === 'manage'" type="primary" @click="openBatchForm()">{{ t('thesis.create') }}</el-button>
     </header>
 
@@ -527,9 +527,7 @@ async function removeStudent(row: ThesisProject) {
 
 <style scoped>
 .thesis-page { display: grid; gap: 16px; min-width: 0; }
-.thesis-heading, .thesis-toolbar, .thesis-buttons, .thesis-batch-meta, .thesis-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.thesis-heading { justify-content: space-between; }
-.thesis-heading h1 { margin: 0; font-size: var(--type-title, 24px); }
+.thesis-toolbar, .thesis-buttons, .thesis-batch-meta, .thesis-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .thesis-batch, .thesis-roster { min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-card, 12px); background: var(--surface, var(--el-bg-color)); }
 .thesis-batch { min-height: 64px; }
 .thesis-batch-meta { margin-top: 12px; color: var(--muted); }

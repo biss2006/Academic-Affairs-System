@@ -27,7 +27,13 @@ onMounted(load)
 </script>
 <template>
   <main class="venue-manager">
-    <header><p class="eyebrow">SPACE DISPLAY</p><h2>{{ t('venueManager.title') }}</h2><p>{{ t('venueManager.description') }}</p></header>
+    <header class="page-intro">
+      <div>
+        <span class="section-kicker">SPACE DISPLAY</span>
+        <h2>{{ t('venueManager.title') }}</h2>
+        <p>{{ t('venueManager.description') }}</p>
+      </div>
+    </header>
     <section>
       <h3>{{ t('venueManager.links') }}</h3>
       <div class="link-grid">
@@ -46,4 +52,4 @@ onMounted(load)
     </el-dialog>
   </main>
 </template>
-<style scoped>.venue-manager{max-width:1180px}.venue-manager>header{margin-bottom:28px}.eyebrow{margin:0 0 6px;color:#138a78;font:700 11px ui-monospace,monospace;letter-spacing:.14em}.venue-manager h2,.venue-manager h3{margin:0;color:var(--ink)}.venue-manager>header>p:last-child{color:var(--muted)}.venue-manager section{margin-top:22px;padding:24px;border:1px solid var(--line);background:var(--surface);box-shadow:0 8px 24px rgb(30 66 78 / .04)}.venue-manager section>h3{margin-bottom:18px}.link-grid,.export-row,.form-grid{display:grid;gap:16px}.link-grid{grid-template-columns:1fr 1fr}.link-grid>div{display:grid;gap:8px}.link-grid label{font-weight:700;color:#385268}.export-row{grid-template-columns:1fr 1fr auto;margin-top:18px}.section-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}.content-preview{margin:5px 0 0;color:#718290;font-size:12px;line-height:1.45}.form-grid{grid-template-columns:repeat(3,1fr)}@media(max-width:760px){.link-grid,.export-row,.form-grid{grid-template-columns:1fr}.venue-manager section{padding:18px}.section-heading{align-items:flex-start;gap:14px}}</style>
+<style scoped>.venue-manager{max-width:1180px}.eyebrow{margin:0 0 6px;color:#138a78;font:700 11px ui-monospace,monospace;letter-spacing:.14em}.venue-manager h3{margin:0;color:var(--ink)}.venue-manager section{margin-top:22px;padding:24px;border:1px solid var(--line);background:var(--surface);box-shadow:0 8px 24px rgb(30 66 78 / .04)}.venue-manager section>h3{margin-bottom:18px}.link-grid,.export-row,.form-grid{display:grid;gap:16px}.link-grid{grid-template-columns:1fr 1fr}.link-grid>div{display:grid;gap:8px}.link-grid label{font-weight:700;color:#385268}.export-row{grid-template-columns:1fr 1fr auto;margin-top:18px}.section-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}.content-preview{margin:5px 0 0;color:#718290;font-size:12px;line-height:1.45}.form-grid{grid-template-columns:repeat(3,1fr)}@media(max-width:760px){.link-grid,.export-row,.form-grid{grid-template-columns:1fr}.venue-manager section{padding:18px}.section-heading{align-items:flex-start;gap:14px}}</style>

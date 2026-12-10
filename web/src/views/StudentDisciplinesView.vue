@@ -69,7 +69,9 @@ onMounted(() => { void load(); void loadTypes(); const id = route.query.id; if (
 
 <template>
   <div class="page-container">
-    <h2>处分管理</h2>
+    <header class="page-intro">
+      <div><h2>处分管理</h2></div>
+    </header>
     <el-alert title="处分记录涉及学生敏感信息，请仅在工作需要时查看。" type="info" :closable="false" show-icon />
     <div style="display:flex;gap:12px;margin:16px 0;flex-wrap:wrap">
       <el-input v-model="keyword" placeholder="学号或姓名" clearable style="width:220px" @keyup.enter="page = 1; load()" />

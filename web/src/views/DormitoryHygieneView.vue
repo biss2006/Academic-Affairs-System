@@ -1260,9 +1260,9 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="page" v-loading="loading">
-    <header class="hero workspace-hero">
+    <header class="page-intro">
       <div>
-        <small>CAMPUS LIVING</small>
+        <span class="section-kicker">CAMPUS LIVING</span>
         <h1>{{ pageTitle }}</h1>
         <p>{{ pageDescription }}</p>
       </div>
@@ -2767,7 +2767,6 @@ onBeforeUnmount(() => {
   .cards {
     grid-template-columns: 1fr;
   }
-  .hero,
   .title {
     align-items: flex-start;
     flex-direction: column;
@@ -2778,9 +2777,6 @@ onBeforeUnmount(() => {
   .stats,
   .form-grid {
     grid-template-columns: 1fr;
-  }
-  .hero {
-    padding: 22px;
   }
   .filters > * {
     width: 100% !important;

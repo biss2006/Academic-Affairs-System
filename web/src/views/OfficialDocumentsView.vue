@@ -252,9 +252,9 @@ onMounted(async () => {
 
 <template>
   <div class="document-page">
-    <header class="document-hero workspace-hero">
+    <header class="page-intro">
       <div>
-        <span>OFFICIAL DOCUMENT SERVICE</span>
+        <span class="section-kicker">OFFICIAL DOCUMENT SERVICE</span>
         <h2>{{ isManager ? t('officialDocuments.managerTitle') : t('officialDocuments.studentTitle') }}</h2>
         <p>{{ isManager ? t('officialDocuments.managerDescription') : t('officialDocuments.studentDescription') }}</p>
       </div>
@@ -412,7 +412,6 @@ onMounted(async () => {
 
 <style scoped>
 .document-page { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 18px; }
-.document-hero > div:first-child > span { font: 650 10px/1.2 Consolas, monospace; letter-spacing: .1em; color: #9fe7dc; }
 .trust-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; overflow: hidden; border: 1px solid #dce7e4; border-radius: var(--radius-card); background: #dce7e4; }
 .trust-strip div { display: grid; gap: 3px; padding: 14px 18px; background: #f8fbfa; }
 .trust-strip b { color: #244d48; font-size: 13px; }
@@ -440,7 +439,6 @@ onMounted(async () => {
 .student-option span { color: #8a9693; font-size: 11px; }
 .drawer-number { margin: -8px 0 18px; color: #667572; font: 600 12px Consolas, monospace; }
 @media (max-width: 760px) {
-  .document-hero { align-items: stretch; flex-direction: column; padding: 22px; }
   .trust-strip { grid-template-columns: 1fr 1fr; }
   .document-toolbar { align-items: stretch; flex-wrap: wrap; }
   .document-toolbar .el-select { width: calc(50% - 5px); }

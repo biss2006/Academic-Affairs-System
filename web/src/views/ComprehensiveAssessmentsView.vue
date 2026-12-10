@@ -1126,9 +1126,9 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
 
 <template>
   <main class="assessment-page" v-loading="loading">
-    <header class="hero workspace-hero">
+    <header class="page-intro">
       <div>
-        <span>STUDENT DEVELOPMENT</span>
+        <span class="section-kicker">STUDENT DEVELOPMENT</span>
         <h1>
           {{
             isStudent
@@ -2652,17 +2652,14 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
   margin: auto;
   color: #172033;
 }
-.hero span {
-  font-size: 11px;
-  letter-spacing: 0.22em;
-  color: #9fe7dc;
-}
 .hero-score {
+  flex: none;
   width: 130px;
   height: 108px;
-  border: 1px solid #ffffff38;
+  border: 1px solid var(--line);
   border-radius: var(--radius-feature);
-  background: #ffffff15;
+  background: var(--surface);
+  color: var(--indigo);
   display: grid;
   place-items: center;
 }
@@ -2674,7 +2671,7 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
   line-height: 1;
 }
 .hero-score small {
-  color: #d8f4ef;
+  color: var(--muted);
 }
 .toolbar {
   display: flex;
@@ -2883,9 +2880,6 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
 @media (max-width: 760px) {
   .assessment-page {
     padding: 12px;
-  }
-  .hero {
-    padding: 22px;
   }
   .hero-score {
     display: none;

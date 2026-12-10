@@ -105,13 +105,13 @@ onMounted(load)
 
 <template>
   <div class="profile-page" v-loading="loading">
-    <section class="profile-hero workspace-hero">
+    <section class="page-intro">
       <div>
-        <span>STUDENT PROFILE</span>
+        <span class="section-kicker">STUDENT PROFILE</span>
         <h2>{{ t('studentProfile.title') }}</h2>
         <p>{{ t('studentProfile.description') }}</p>
       </div>
-      <div class="profile-actions">
+      <div class="page-actions">
         <el-button :icon="Refresh" @click="refresh">{{ t('studentProfile.refresh') }}</el-button>
         <el-button v-if="!editing" type="primary" :icon="EditPen" @click="startEdit">{{ t('studentProfile.edit') }}</el-button>
         <template v-else>
@@ -196,9 +196,6 @@ onMounted(load)
 
 <style scoped>
 .profile-page { display: grid; gap: 18px; }
-.profile-hero > div:first-child > span { color: #8ee4d8; font-size: 11px; font-weight: 800; letter-spacing: .1em; }
-.profile-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-.profile-actions .el-button + .el-button { margin-left: 0; }
 .identity-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--line); background: white; }
 .identity-strip > div { display: grid; gap: 5px; padding: 18px 20px; border-right: 1px solid var(--line); }
 .identity-strip > div:last-child { border-right: 0; }
@@ -220,5 +217,5 @@ onMounted(load)
 .span-2 { grid-column: span 2; }
 :deep(.el-form.is-disabled .el-input__wrapper), :deep(.el-form.is-disabled .el-textarea__inner) { background: var(--surface-muted); color: #364655; }
 @media (max-width: 900px) { .identity-strip { grid-template-columns: repeat(2, 1fr); } .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dormitory-card { grid-template-columns: auto 1fr 1fr; } }
-@media (max-width: 620px) { .profile-hero { align-items: flex-start; flex-direction: column; padding: 22px; } .profile-actions { justify-content: flex-start; } .identity-strip, .form-grid { grid-template-columns: 1fr; } .identity-strip > div { border-right: 0; border-bottom: 1px solid var(--line); } .span-2 { grid-column: auto; } .profile-card { padding: 18px; } .dormitory-card { grid-template-columns: auto 1fr; } .dormitory-card > div:not(.dormitory-icon):not(.dormitory-heading) { grid-column: 2; } }
+@media (max-width: 620px) { .identity-strip, .form-grid { grid-template-columns: 1fr; } .identity-strip > div { border-right: 0; border-bottom: 1px solid var(--line); } .span-2 { grid-column: auto; } .profile-card { padding: 18px; } .dormitory-card { grid-template-columns: auto 1fr; } .dormitory-card > div:not(.dormitory-icon):not(.dormitory-heading) { grid-column: 2; } }
 </style>

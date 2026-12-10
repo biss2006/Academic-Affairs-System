@@ -194,9 +194,9 @@ onMounted(async () => {
 
 <template>
   <section class="account-page">
-    <header class="account-heading workspace-hero">
+    <header class="page-intro">
       <div>
-        <span class="eyebrow">ACCOUNT &amp; SECURITY</span>
+        <span class="section-kicker">ACCOUNT &amp; SECURITY</span>
         <h1>{{ t('auth.account.title') }}</h1>
         <p>{{ t('auth.account.description') }}</p>
       </div>
@@ -300,8 +300,7 @@ onMounted(async () => {
 
 <style scoped>
 .account-page { display: grid; gap: 22px; }
-.account-heading .eyebrow { color: #8ee4d8; }
-.account-avatar { display: grid; place-items: center; width: 68px; height: 68px; border: 1px solid rgba(255,255,255,.34); border-radius: var(--radius-feature); background: rgba(255,255,255,.12); font-size: 28px; font-weight: 700; }
+.account-avatar { display: grid; place-items: center; flex: none; width: 68px; height: 68px; border: 1px solid var(--line); border-radius: var(--radius-feature); background: var(--surface); color: var(--indigo); font-size: 28px; font-weight: 700; }
 .account-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .account-card { min-width: 0; min-height: 310px; padding: 28px; border: 1px solid #e2e8ee; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); }
 .card-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }

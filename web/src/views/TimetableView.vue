@@ -1021,7 +1021,7 @@ onMounted(async () => {
       }}</router-link>
     </header>
 
-    <section class="timetable-heading">
+    <section :class="isPublic ? 'timetable-heading' : 'page-intro'">
       <div>
         <span class="section-kicker">{{
           isMine && isTeacher

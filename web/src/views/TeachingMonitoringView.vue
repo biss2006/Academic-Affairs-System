@@ -212,13 +212,17 @@ onMounted(async () => {
 
 <template>
   <main class="monitor-page">
-    <header class="monitor-hero workspace-hero">
+    <header class="page-intro">
       <div>
-        <span class="eyebrow">TEACHING OPERATIONS</span>
+        <span class="section-kicker">TEACHING OPERATIONS</span>
         <h1>{{ t('teachingMonitoring.title') }}</h1>
         <p>{{ t('teachingMonitoring.intro') }}</p>
       </div>
-      <div class="hero-actions"><el-button :icon="Download" @click="openExportDialog">{{ t('businessLabels.export') }}</el-button><el-button :icon="Setting" v-if="canConfigure && filters.academicTermId" @click="openSetting">{{ t('teachingMonitoring.deadlines') }}</el-button><el-button :icon="Refresh" :loading="loading" @click="load">{{ t('teachingMonitoring.refresh') }}</el-button></div>
+      <div class="page-actions">
+        <el-button :icon="Download" @click="openExportDialog">{{ t('businessLabels.export') }}</el-button>
+        <el-button v-if="canConfigure && filters.academicTermId" :icon="Setting" @click="openSetting">{{ t('teachingMonitoring.deadlines') }}</el-button>
+        <el-button :icon="Refresh" :loading="loading" @click="load">{{ t('teachingMonitoring.refresh') }}</el-button>
+      </div>
     </header>
 
     <section class="filter-panel surface-card">
@@ -333,12 +337,9 @@ onMounted(async () => {
 
 <style scoped>
 .monitor-page { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 20px; }
-.monitor-hero p { max-width: 760px; }
-.hero-actions { position: relative; z-index: 1; display:flex; gap:8px; flex-wrap:wrap; }
-.eyebrow { font: 700 11px/1.2 Consolas, monospace; letter-spacing: .1em; color: #9fe7dc; }
 .filter-panel { padding: 16px; display: grid; grid-template-columns: minmax(190px, 1fr) minmax(170px, .8fr) minmax(220px, 1.4fr) auto auto; gap: 10px; align-items: center; background: var(--surface-muted); }
 .filter-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.filter-actions .el-button + .el-button, .hero-actions .el-button + .el-button { margin-left: 0; }
+.filter-actions .el-button + .el-button { margin-left: 0; }
 .summary-grid { display: grid; grid-template-columns: .7fr repeat(3, 1fr); gap: 14px; }
 .summary-card { min-height: 150px; padding: 20px; display: grid; align-content: center; gap: 10px; }
 .summary-card p, .summary-card small { margin: 0; color: var(--muted); }
@@ -373,5 +374,5 @@ onMounted(async () => {
 .definition-note .el-icon { margin-top: 3px; color: #2e7774; }
 .definition-note p { margin: 0; font-size: 12px; line-height: 1.7; }
 @media (max-width: 1180px) { .summary-grid { grid-template-columns: repeat(2, 1fr); } .filter-panel { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 720px) { .monitor-hero { padding: 22px; flex-direction: column; } .summary-grid, .filter-panel { grid-template-columns: 1fr; } .section-title { align-items: flex-start; gap: 10px; flex-direction: column; } .pagination-row { overflow-x: auto; justify-content: flex-start; } }
+@media (max-width: 720px) { .summary-grid, .filter-panel { grid-template-columns: 1fr; } .section-title { align-items: flex-start; gap: 10px; flex-direction: column; } .pagination-row { overflow-x: auto; justify-content: flex-start; } }
 </style>
