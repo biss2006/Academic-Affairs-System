@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test.use({ serviceWorkers: 'block' })
 
-test('preserves grade edits and finds missing entries before resubmission', async ({ page }) => {
+test('preserves grade edits, finds missing entries, and exports the submitted sheet', async ({ page }) => {
   const user = {
     id: 'teacher', userName: 'teacher', displayName: '测试教师', roles: ['Teacher'],
     permissions: [], effectiveDataScope: 'Self',
@@ -76,6 +76,13 @@ test('preserves grade edits and finds missing entries before resubmission', asyn
         }
         task.sheet.status = 'Submitted'
         return route.fulfill({ json: {} })
+      case '/api/grades/sheets/sheet/export.xlsx':
+        if (searchParams.get('columnsOnly') === 'true') {
+          return route.fulfill({ json: ['学号', '总评成绩'] })
+        }
+        expect(searchParams.get('columns')).toBe('1,0')
+        expect(searchParams.get('format')).toBe('txt')
+        return route.fulfill({ contentType: 'text/plain; charset=utf-8', body: '总评成绩\t学号\n86\t001' })
       default: return route.fulfill({ json: {} })
     }
   })
@@ -131,4 +138,12 @@ test('preserves grade edits and finds missing entries before resubmission', asyn
   await expect(page.getByText('成绩单已提交审核')).toBeVisible()
   await expect(page.getByText('第一页学生')).toBeVisible()
   expect(requests.slice(-3)).toEqual(['save:incomplete:0', 'submit', 'page:1'])
+
+  await page.getByRole('button', { name: '导出课程成绩' }).click()
+  const exportDialog = page.getByRole('dialog', { name: '自定义导出' })
+  await exportDialog.getByRole('button', { name: '上移' }).last().click()
+  await exportDialog.getByText('TXT', { exact: true }).click()
+  const downloadPending = page.waitForEvent('download')
+  await exportDialog.getByRole('button', { name: '导出结果', exact: true }).click()
+  expect((await downloadPending).suggestedFilename()).toBe('课程成绩-CS101-CS101-01.txt')
 })

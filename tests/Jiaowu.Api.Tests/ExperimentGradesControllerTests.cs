@@ -14,8 +14,11 @@ namespace Jiaowu.Api.Tests;
 
 public sealed class ExperimentGradesControllerTests
 {
-    [Fact]
-    public async Task ExportTeachingTaskScores_IncludesEveryProjectAndPublishedTotal()
+    [Theory]
+    [InlineData(SystemRoles.SuperAdmin, DataScope.All)]
+    [InlineData(SystemRoles.AcademicAdmin, DataScope.All)]
+    [InlineData(SystemRoles.CollegeAdmin, DataScope.College)]
+    public async Task ExportTeachingTaskScores_IncludesEveryProjectAndPublishedTotal(string role, DataScope scope)
     {
         await using var fixture = await ExperimentGradeFixture.CreateAsync();
         var firstProject = new ExperimentProject
@@ -86,9 +89,10 @@ public sealed class ExperimentGradesControllerTests
             CancellationToken.None);
         fixture.Db.ChangeTracker.Clear();
 
-        var file = Assert.IsType<FileContentResult>(await fixture
-            .ExperimentGrades(fixture.AdminScope)
-            .ExportTeachingTaskScores(fixture.Task.Id, CancellationToken.None));
+        var collegeId = await fixture.Db.Colleges.Select(college => college.Id).SingleAsync();
+        var user = new CurrentUserScope(Guid.NewGuid(), "管理员", collegeId, scope, new HashSet<string> { role });
+        var controller = fixture.ExperimentGrades(new FixedScope(user));
+        var file = Assert.IsType<FileContentResult>(await controller.ExportTeachingTaskScores(fixture.Task.Id, CancellationToken.None));
         await using var stream = new MemoryStream(file.FileContents);
         using var workbook = new XLWorkbook(stream);
         var worksheet = workbook.Worksheet("课程实验成绩");
@@ -98,7 +102,6 @@ public sealed class ExperimentGradesControllerTests
         Assert.Equal("80", worksheet.Cell(2, 9).GetFormattedString());
         Assert.Equal("90", worksheet.Cell(2, 10).GetFormattedString());
         Assert.Equal("87.5", worksheet.Cell(2, 11).GetFormattedString());
-        var controller = fixture.ExperimentGrades(fixture.AdminScope);
         var columns = Assert.IsType<OkObjectResult>(await controller.ExportTeachingTaskScores(
             fixture.Task.Id, CancellationToken.None, columnsOnly: true));
         Assert.Contains("LAB-EXPORT-1·实验一（已发布）", Assert.IsType<List<string>>(columns.Value));
@@ -107,6 +110,11 @@ public sealed class ExperimentGradesControllerTests
         using var customWorkbook = new XLWorkbook(new MemoryStream(custom.FileContents));
         Assert.Equal("LAB-EXPORT-2·实验二（已发布）", customWorkbook.Worksheet(1).Cell(1, 1).GetString());
         Assert.Equal("90", customWorkbook.Worksheet(1).Cell(2, 1).GetFormattedString());
+        if (scope == DataScope.College)
+        {
+            var otherCollege = fixture.ExperimentGrades(new FixedScope(user with { CollegeId = Guid.NewGuid() }));
+            Assert.IsType<NotFoundResult>(await otherCollege.ExportTeachingTaskScores(fixture.Task.Id, CancellationToken.None));
+        }
     }
 
     [Fact]

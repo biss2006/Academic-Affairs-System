@@ -243,12 +243,24 @@ public sealed class ExperimentGradesController(
             .AsSplitQuery()
             .AsNoTracking()
             .OrderBy(sheet => sheet.ExperimentProject!.Code)
+            .ThenBy(sheet => sheet.Id)
             .ToListAsync(cancellationToken);
         if (sheets.Count == 0)
             return NotFound();
 
         var task = sheets[0].ExperimentProject!.TeachingTask!;
         var course = task.Course!;
+        var headers = new List<string>
+        {
+            "学期", "开课学院", "课程代码", "课程名称", "教学班",
+            "学号", "姓名", "行政班"
+        };
+        headers.AddRange(sheets.Select(sheet =>
+            $"{sheet.ExperimentProject!.Code}·{sheet.ExperimentProject.Name}" +
+            $"（{SheetStatusLabel(sheet.Status)}）"));
+        headers.Add("实验合成总分（仅已发布项目）");
+        if (columnsOnly) return Ok(headers);
+
         var students = sheets
             .SelectMany(sheet => sheet.Records)
             .Select(record => record.Student!)
@@ -261,17 +273,6 @@ public sealed class ExperimentGradesController(
             teachingTaskId,
             students.Select(student => student.Id).ToArray(),
             cancellationToken);
-        var headers = new List<string>
-        {
-            "学期", "开课学院", "课程代码", "课程名称", "教学班",
-            "学号", "姓名", "行政班"
-        };
-        headers.AddRange(sheets.Select(sheet =>
-            $"{sheet.ExperimentProject!.Code}·{sheet.ExperimentProject.Name}" +
-            $"（{SheetStatusLabel(sheet.Status)}）"));
-        headers.Add("实验合成总分（仅已发布项目）");
-        if (columnsOnly) return Ok(headers);
-
         var recordsBySheet = sheets.Select(sheet => sheet.Records.ToLookup(record => record.StudentId)).ToArray();
         var rows = students.Select(student =>
         {

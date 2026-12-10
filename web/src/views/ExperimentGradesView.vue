@@ -1597,7 +1597,7 @@ onMounted(async () => {
       </div>
     </el-drawer>
   </main>
-  <CustomExportDialog ref="exportDialog" @export="exportCourseScores" />
+  <CustomExportDialog ref="exportDialog" :hint="t('gradesScript.teachingClassExportHint')" @export="exportCourseScores" />
 </template>
 
 <style scoped>

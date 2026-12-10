@@ -66,6 +66,50 @@ public sealed class GradesPaginationTests
     }
 
     [Theory]
+    [InlineData(SystemRoles.SuperAdmin, DataScope.All)]
+    [InlineData(SystemRoles.AcademicAdmin, DataScope.All)]
+    [InlineData(SystemRoles.CollegeAdmin, DataScope.College)]
+    public async Task ExportSheet_IncludesAllRecordsAndRespectsCollegeScope(string role, DataScope scope)
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(
+            new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+
+        var (_, sheet) = await SeedGradeSheetsAsync(db);
+        var collegeId = await db.Colleges.Select(college => college.Id).SingleAsync();
+        var lastRecord = sheet.Records.Last();
+        lastRecord.ItemScores.Add(new GradeItemScore { GradeItemId = sheet.Items.Single().Id, Score = 90 });
+        lastRecord.TotalScore = 85;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var user = new CurrentUserScope(Guid.NewGuid(), "管理员", collegeId, scope, new HashSet<string> { role });
+        var controller = new GradesController(db, new FixedScope(user));
+        var headers = Assert.IsType<OkObjectResult>(await controller.ExportSheet(
+            sheet.Id, CancellationToken.None, columnsOnly: true));
+        var columns = Assert.IsType<List<string>>(headers.Value);
+        var file = Assert.IsType<FileContentResult>(await controller.ExportSheet(
+            sheet.Id, CancellationToken.None, columns: $"{columns.IndexOf("学号")},{columns.IndexOf("总评成绩")},{columns.IndexOf("实验")}"));
+        using var workbook = new XLWorkbook(new MemoryStream(file.FileContents));
+        var worksheet = workbook.Worksheet("课程成绩");
+        Assert.Equal(12, worksheet.LastRowUsed()!.RowNumber());
+        Assert.Equal("总评成绩", worksheet.Cell(1, 2).GetString());
+        Assert.Equal("202601011", worksheet.Cell(12, 1).GetString());
+        Assert.Equal(85, worksheet.Cell(12, 2).GetDouble());
+        Assert.Equal(90, worksheet.Cell(12, 3).GetDouble());
+        Assert.True(worksheet.Cell(2, 2).IsEmpty());
+
+        if (scope == DataScope.College)
+        {
+            var otherCollege = new GradesController(db, new FixedScope(user with { CollegeId = Guid.NewGuid() }));
+            Assert.IsType<NotFoundResult>(await otherCollege.ExportSheet(sheet.Id, CancellationToken.None));
+            Assert.IsType<NotFoundResult>(await otherCollege.ExportSheet(sheet.Id, CancellationToken.None, columnsOnly: true));
+        }
+    }
+
+    [Theory]
     [InlineData(GradeEvaluationMethod.Percentage, null, null, 4)]
     [InlineData(GradeEvaluationMethod.PassFail, GradeResult.Pass, GradeResult.A, 2)]
     [InlineData(GradeEvaluationMethod.LetterGrade, GradeResult.E, GradeResult.Fail, 2)]
@@ -604,6 +648,11 @@ public sealed class GradesPaginationTests
     private static List<object> ReadItems(object value, string property) =>
         ((System.Collections.IEnumerable)value.GetType().GetProperty(property)!
             .GetValue(value)!).Cast<object>().ToList();
+
+    private sealed class FixedScope(CurrentUserScope current) : ICurrentUserDataScope
+    {
+        public CurrentUserScope Current { get; } = current;
+    }
 
     private sealed class AllScope : ICurrentUserDataScope
     {

@@ -58,6 +58,10 @@ export default {
     continueChecking: "Continue checking",
     gradeSheetSubmittedForReview: "Grade sheet submitted for review",
     gradeImportTemplateXlsx: "grade-import-template.xlsx",
+    exportGrades: "Export course grades",
+    gradeExportFile: "Course grades-{courseCode}-{taskNumber}",
+    gradesExported: "Course grades exported",
+    teachingClassExportHint: "Select and reorder columns. The export includes all grade records you can access for this teaching class.",
     gradeSheetApproved: "Grade sheet approved",
     describeWhatTheInstructorNeedsToCorrect:
       "Describe what the instructor needs to correct.",

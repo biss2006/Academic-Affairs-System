@@ -41,6 +41,8 @@ public sealed class GradesController(
         SystemRoles.AcademicAdmin + "," +
         SystemRoles.CollegeAdmin;
 
+    private const string ExportUsers = Reviewers + "," + SystemRoles.Teacher;
+
     private const string Publishers =
         SystemRoles.SuperAdmin + "," +
         SystemRoles.AcademicAdmin;
@@ -1287,6 +1289,75 @@ public sealed class GradesController(
         return NoContent();
     }
 
+    [HttpGet("sheets/{id:guid}/export.xlsx")]
+    [Authorize(Roles = ExportUsers)]
+    public async Task<IActionResult> ExportSheet(
+        Guid id,
+        CancellationToken cancellationToken,
+        bool columnsOnly = false,
+        string? columns = null,
+        string? format = null)
+    {
+        var sheet = await AccessibleSheets().AsNoTracking()
+            .Where(sheet => sheet.Id == id)
+            .Select(sheet => new
+            {
+                TermName = sheet.TeachingTask!.AcademicTerm!.Name,
+                CollegeName = sheet.TeachingTask.Course!.College!.Name,
+                CourseCode = sheet.TeachingTask.Course.Code,
+                CourseName = sheet.TeachingTask.Course.Name,
+                sheet.TeachingTask.TaskNumber,
+                Items = sheet.Items.OrderBy(item => item.SortOrder).ThenBy(item => item.Id)
+                    .Select(item => new { item.Id, item.Name }).ToList()
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (sheet is null) return NotFound();
+
+        var headers = new List<string>
+        {
+            "学期", "开课学院", "课程代码", "课程名称", "教学班", "学号", "姓名", "行政班", "平时成绩"
+        };
+        headers.AddRange(sheet.Items.Select(item => item.Name));
+        headers.AddRange(["期末成绩", "总评成绩", "绩点", "最终评价", "考试状态", "发布时间（UTC）", "备注"]);
+        if (columnsOnly) return Ok(headers);
+
+        var records = await db.GradeRecords.AsNoTracking()
+            .Where(record => record.GradeSheetId == id)
+            .OrderBy(record => record.Student!.StudentNumber)
+            .Select(record => new
+            {
+                record.Student!.StudentNumber,
+                record.Student.Name,
+                ClassName = record.Student.AdministrativeClass!.Name,
+                record.RegularScore,
+                ItemScores = record.ItemScores.Select(score => new { score.GradeItemId, score.Score }).ToList(),
+                record.FinalScore,
+                record.TotalScore,
+                record.GradePoint,
+                record.Result,
+                record.ExamStatus,
+                PublishedAt = record.PublishedAt ?? record.GradeSheet!.PublishedAt,
+                record.Notes
+            })
+            .ToListAsync(cancellationToken);
+        var rows = records.Select(record =>
+        {
+            var values = new List<object?>
+            {
+                sheet.TermName, sheet.CollegeName, sheet.CourseCode, sheet.CourseName, sheet.TaskNumber,
+                record.StudentNumber, record.Name, record.ClassName, record.RegularScore
+            };
+            var scores = record.ItemScores.ToDictionary(score => score.GradeItemId, score => score.Score);
+            values.AddRange(sheet.Items.Select(item => (object?)scores.GetValueOrDefault(item.Id)));
+            values.AddRange([
+                record.FinalScore, record.TotalScore, record.GradePoint, GradeResultName(record.Result),
+                GradeExamStatusName(record.ExamStatus), record.PublishedAt, record.Notes
+            ]);
+            return (IReadOnlyList<object?>)values;
+        }).ToList();
+        return TabularExport.Create(this, "课程成绩", headers.ToArray(), rows, columns, format);
+    }
+
     [HttpGet("sheets/{id:guid}/template")]
     [Authorize(Roles = SheetUsers)]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
@@ -1331,15 +1402,7 @@ public sealed class GradesController(
             values.Add(record.FinalScore);
             values.Add(record.ExamStatus == GradeExamStatus.Makeup ? record.TotalScore : null);
             values.Add(GradeResultName(record.Result));
-            values.Add(record.ExamStatus switch
-            {
-                GradeExamStatus.Absent => "缺考",
-                GradeExamStatus.Deferred => "缓考",
-                GradeExamStatus.Exempt => "免修",
-                GradeExamStatus.Makeup => "补考",
-                GradeExamStatus.Disqualified => "取消考试资格",
-                _ => "正常"
-            });
+            values.Add(GradeExamStatusName(record.ExamStatus));
             values.Add(record.Notes);
             return (IReadOnlyList<object?>)values;
         }).ToList();
@@ -2187,6 +2250,16 @@ public sealed class GradesController(
         errors.Add(GradeMessage($"第 {row} 行：最终评价请填写 A、B、C、D 或 E。", $"Row {row}: enter A, B, C, D or E for the final evaluation."));
         return null;
     }
+
+    private static string GradeExamStatusName(GradeExamStatus status) => status switch
+    {
+        GradeExamStatus.Absent => "缺考",
+        GradeExamStatus.Deferred => "缓考",
+        GradeExamStatus.Exempt => "免修",
+        GradeExamStatus.Makeup => "补考",
+        GradeExamStatus.Disqualified => "取消考试资格",
+        _ => "正常"
+    };
 
     private static string? GradeResultName(GradeResult? result) => result switch
     {

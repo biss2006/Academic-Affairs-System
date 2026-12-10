@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
+defineProps<{ hint?: string }>()
 const emit = defineEmits<{ export: [columns: number[], filename: string, format: string] }>()
 const visible = ref(false)
 const headers = ref<string[]>([])
@@ -35,7 +36,7 @@ defineExpose({ open })
 
 <template>
   <el-dialog v-model="visible" :title="t('customExport.title')" width="760px" class="custom-export-dialog" destroy-on-close>
-    <p class="export-hint">{{ t('customExport.hint') }}</p>
+    <p class="export-hint">{{ hint ?? t('customExport.hint') }}</p>
     <div class="export-columns">
       <section class="column-panel">
         <div class="panel-heading"><strong>{{ t('customExport.available') }}</strong><el-button link type="primary" @click="selected = headers.map((_, index) => index)">{{ t('customExport.addAll') }}</el-button></div>

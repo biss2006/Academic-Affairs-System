@@ -3,6 +3,7 @@ import { useI18n } from "vue-i18n";
 import { isAxiosError } from "axios";
 const { t } = useI18n();
 import ArchiveDialog from "../components/ArchiveDialog.vue";
+import CustomExportDialog from "../components/CustomExportDialog.vue";
 import GradeAppealPanel from "../components/GradeAppealPanel.vue";
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import {
@@ -38,17 +39,20 @@ const auth = useAuthStore();
 const router = useRouter();
 const route = useRoute();
 const { handleScoreGridKeydown } = useScoreGridNavigation("course-grade-entry");
+const canExportGrades = computed(() =>
+  auth.user?.roles.some((role) =>
+    ["SuperAdmin", "AcademicAdmin", "CollegeAdmin", "Teacher"].includes(role),
+  ),
+);
 const isStudent = computed(
-  () =>
-    auth.user?.roles.includes("Student") &&
-    !auth.user.roles.some((role) =>
-      ["SuperAdmin", "AcademicAdmin", "CollegeAdmin", "Teacher"].includes(role),
-    ),
+  () => auth.user?.roles.includes("Student") && !canExportGrades.value,
 );
 const terms = ref<any[]>([]);
 const tasks = ref<any[]>([]);
 const selectedTask = ref<any | null>(null);
 const detail = ref<any | null>(null);
+const exportDialog = ref<InstanceType<typeof CustomExportDialog>>();
+const exportSheetId = ref<string>();
 const transcript = ref<any>({ student: null, records: [] });
 const gradeAppealPanel = ref<InstanceType<typeof GradeAppealPanel>>();
 const loading = ref(false);
@@ -807,6 +811,28 @@ function downloadTemplate() {
       t("gradesScript.gradeImportTemplateXlsx"),
     ),
   );
+}
+
+function openGradeExport() {
+  return withGradeRegister(async () => {
+    const { id, courseCode, taskNumber } = detail.value;
+    const { data } = await http.get<string[]>(`/grades/sheets/${id}/export.xlsx`, {
+      params: { columnsOnly: true },
+    });
+    exportSheetId.value = id;
+    exportDialog.value?.open(data, t("gradesScript.gradeExportFile", { courseCode, taskNumber }));
+  });
+}
+
+function exportGrades(columns: number[], filename: string, format: string) {
+  const id = exportSheetId.value;
+  if (!id) return;
+  return withGradeRegister(async () => {
+    await downloadApiFile(`/grades/sheets/${id}/export.xlsx`, filename, {
+      params: { columns: columns.join(","), format },
+    }, filename);
+    ElMessage.success(t("gradesScript.gradesExported"));
+  });
 }
 
 function chooseImportFile() {
@@ -1642,6 +1668,12 @@ onUnmounted(() => {
                 t("workflowBatch.findStudents")
               }}</el-button>
               <el-button
+                v-if="canExportGrades"
+                :icon="Download"
+                :disabled="registerBusy"
+                @click="openGradeExport"
+              >{{ t("gradesScript.exportGrades") }}</el-button>
+              <el-button
                 v-if="detail.canEdit || missingRequiredOnly"
                 :aria-pressed="missingRequiredOnly"
                 :type="missingRequiredOnly ? 'warning' : 'default'"
@@ -2409,6 +2441,7 @@ onUnmounted(() => {
     </el-dialog>
   </div>
   <ArchiveDialog ref="archiveDialog" @changed="load()" />
+  <CustomExportDialog ref="exportDialog" :hint="t('gradesScript.teachingClassExportHint')" @export="exportGrades" />
 </template>
 
 <style scoped>
