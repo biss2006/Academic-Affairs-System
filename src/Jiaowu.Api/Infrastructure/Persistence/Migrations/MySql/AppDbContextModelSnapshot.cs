@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210091506_ThesisManuscriptAndDefense";
+    public override string LastMigrationId => "20261210102844_ThesisFinalArchive";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -8889,6 +8889,49 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ThesisDefenseRounds");
             });
 
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ThesisFinalSubmission", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("char(36)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<Guid>("ProjectId")
+                    .HasColumnType("char(36)");
+
+                b.Property<string>("ReviewNote")
+                    .HasMaxLength(1000)
+                    .HasColumnType("varchar(1000)");
+
+                b.Property<DateTime?>("ReviewedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<Guid?>("ReviewedByUserId")
+                    .HasColumnType("char(36)");
+
+                b.Property<int>("Status")
+                    .HasColumnType("int");
+
+                b.Property<string>("StudentNote")
+                    .HasMaxLength(1000)
+                    .HasColumnType("varchar(1000)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<int>("Version")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ProjectId", "Version")
+                    .IsUnique();
+
+                b.ToTable("ThesisFinalSubmissions");
+            });
+
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ThesisManuscript", b =>
             {
                 b.Property<Guid>("Id")
@@ -13196,6 +13239,17 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Panel");
+
+                b.Navigation("Project");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ThesisFinalSubmission", b =>
+            {
+                b.HasOne("Jiaowu.Api.Domain.Academic.GraduationThesisProject", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
 
                 b.Navigation("Project");
             });

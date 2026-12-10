@@ -214,10 +214,10 @@ public sealed partial class GraduationThesesController(
     [Authorize(Roles = Managers)]
     public async Task<IActionResult> BatchProjects(Guid id, [FromQuery] string? keyword,
         [FromQuery] ThesisProposalStatus? status, [FromQuery] int page = 1, CancellationToken ct = default,
-        [FromQuery] ThesisProgress? progress = null)
+        [FromQuery] ThesisProgress? progress = null, [FromQuery] ThesisArchiveStatus? archiveStatus = null)
     {
         if (!await ManagedBatches().AnyAsync(x => x.Id == id, ct)) return NotFound();
-        return await ListProjects(db.GraduationThesisProjects.Where(x => x.BatchId == id), keyword, status, page, ct, progress);
+        return await ListProjects(db.GraduationThesisProjects.Where(x => x.BatchId == id), keyword, status, page, ct, progress, archiveStatus);
     }
 
     [HttpGet("my-projects")]
@@ -490,12 +490,15 @@ public sealed partial class GraduationThesesController(
                 db.Roles.Any(r => r.Id == ur.RoleId && r.Name == SystemRoles.Teacher)));
 
     private async Task<IActionResult> ListProjects(IQueryable<GraduationThesisProject> projects, string? keyword,
-        ThesisProposalStatus? status, int page, CancellationToken ct, ThesisProgress? progress = null)
+        ThesisProposalStatus? status, int page, CancellationToken ct, ThesisProgress? progress = null, ThesisArchiveStatus? archiveStatus = null)
     {
         const int pageSize = 20;
         projects = projects.AsNoTracking();
         if (status.HasValue) projects = projects.Where(x => x.ProposalStatus == status.Value);
         if (progress.HasValue) projects = projects.Where(x => x.ProposalStatus == ThesisProposalStatus.Approved && x.Progress == progress.Value);
+        if (archiveStatus.HasValue)
+            projects = projects.Where(x => db.ThesisFinalSubmissions.Where(f => f.ProjectId == x.Id)
+                .OrderByDescending(f => f.Version).Select(f => (ThesisArchiveStatus?)f.Status).FirstOrDefault() == archiveStatus.Value);
         if (!string.IsNullOrWhiteSpace(keyword))
         {
             var search = keyword.Trim();
@@ -511,7 +514,9 @@ public sealed partial class GraduationThesesController(
                 x.Id, x.BatchId, BatchName = x.Batch!.Name, x.GraduationYear,
                 x.Student!.StudentNumber, StudentName = x.Student.Name,
                 x.Title, x.AdvisorId, AdvisorName = x.Advisor != null ? x.Advisor.Name : null,
-                x.ProposalStatus, x.Progress, x.Revision
+                x.ProposalStatus, x.Progress, x.Revision,
+                ArchiveStatus = db.ThesisFinalSubmissions.Where(f => f.ProjectId == x.Id)
+                    .OrderByDescending(f => f.Version).Select(f => (ThesisArchiveStatus?)f.Status).FirstOrDefault()
             }).ToListAsync(ct);
         return Ok(new { items, page, pageSize, total });
     }

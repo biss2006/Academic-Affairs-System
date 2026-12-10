@@ -146,13 +146,7 @@ public sealed partial class GraduationThesesController
             .Select(x => x.UserId).SingleOrDefaultAsync(ct);
         if (advisorUser is null || advisorUser == UserScope.UserId) return Error("导师账号不可用，请联系学院教务。");
 
-        await using (var source = request.Files[0].OpenReadStream())
-        {
-            var header = new byte[5];
-            if (await source.ReadAtLeastAsync(header, header.Length, false, ct) != header.Length ||
-                !header.AsSpan().SequenceEqual("%PDF-"u8))
-                return Error("上传的论文文件不是有效的 PDF。");
-        }
+        if (!await HasPdfHeader(request.Files[0], ct)) return Error("上传的论文文件不是有效的 PDF。");
 
         var version = await db.ThesisManuscripts.Where(x => x.ProjectId == id).MaxAsync(x => (int?)x.Version, ct) ?? 0;
         var manuscript = new ThesisManuscript
@@ -273,8 +267,13 @@ public sealed partial class GraduationThesesController
             (primary || teacher && (x.Reviewer!.UserId == userId || x.Project!.DefenseRounds.Any(r => r.ManuscriptId == manuscriptId &&
                 (r.Panel!.Chair!.UserId == userId || r.Panel.Members.Any(m => m.Teacher!.UserId == userId))))), ct);
         if (!canRead) return NotFound();
+        return await DownloadThesisAttachment(ManuscriptAttachmentType, manuscriptId, attachmentId, ct);
+    }
+
+    private async Task<IActionResult> DownloadThesisAttachment(string type, Guid submissionId, Guid attachmentId, CancellationToken ct)
+    {
         var file = await db.ApprovalAttachments.AsNoTracking().SingleOrDefaultAsync(x =>
-            x.Id == attachmentId && x.ApprovalId == manuscriptId && x.ApprovalType == ManuscriptAttachmentType, ct);
+            x.Id == attachmentId && x.ApprovalId == submissionId && x.ApprovalType == type, ct);
         if (file is null) return NotFound();
         Response.ContentType = MediaTypeNames.Application.Octet;
         Response.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment") { FileNameStar = file.FileName }.ToString();
@@ -537,9 +536,17 @@ public sealed partial class GraduationThesesController
             await EligibleAdvisors(collegeId).CountAsync(x => ids.Contains(x.Id), ct) == ids.Length;
     }
 
-    private static ApprovalAttachmentPolicy ManuscriptFilePolicy() => new()
+    private static async Task<bool> HasPdfHeader(IFormFile file, CancellationToken ct)
     {
-        ApprovalType = ManuscriptAttachmentType, AllowedExtensions = ".pdf", MaxFileCount = 1, MaxFileBytes = 50 * 1024 * 1024
+        await using var source = file.OpenReadStream();
+        var header = new byte[5];
+        return await source.ReadAtLeastAsync(header, header.Length, false, ct) == header.Length &&
+            header.AsSpan().SequenceEqual("%PDF-"u8);
+    }
+
+    private static ApprovalAttachmentPolicy ManuscriptFilePolicy(string type = ManuscriptAttachmentType) => new()
+    {
+        ApprovalType = type, AllowedExtensions = ".pdf", MaxFileCount = 1, MaxFileBytes = 50 * 1024 * 1024
     };
 
     private static void Transition(GraduationThesisProject project, ThesisProgress progress)

@@ -104,3 +104,44 @@ test('college reviews and publishes a selected defense result', async ({ page })
   await expect(row.getByText('结果已发布', { exact: true })).toBeVisible()
   await expect(row.getByRole('checkbox')).toBeDisabled()
 })
+
+test('student uploads a final PDF after the published passing result', async ({ page }) => {
+  await setUser(page, 'Student')
+  await page.setViewportSize({ width: 390, height: 800 })
+  let submitted = false
+  await page.route(url => url.pathname.startsWith(api), route => {
+    const { pathname } = new URL(route.request().url())
+    switch (pathname) {
+      case `${api}/my-projects`: return route.fulfill({ json: { items: [], page: 1, pageSize: 20, total: 0 } })
+      case `${api}/projects/project/workflow`: return route.fulfill({ json: {
+        ...project, progress: 'Published', result: published, resultPublishedAt: '2032-04-12T01:00:00Z',
+        manuscripts: [], rounds: [],
+      } })
+      case `${api}/projects/project/archive`: return route.fulfill({ json: {
+        eligible: true, canSubmit: !submitted, canReview: false, revision: project.revision,
+        versions: submitted ? [{
+          id: 'final', version: 1, status: 'Pending', createdAt: '2032-04-13T01:00:00Z',
+          files: [{ id: 'pdf', fileName: '归档定稿.pdf', length: 14 }],
+        }] : [],
+      } })
+      case `${api}/final-policy`: return route.fulfill({ json: {
+        allowedExtensions: '.pdf', maxFileCount: 1, maxFileBytes: 52428800,
+      } })
+      case `${api}/projects/project/final-submissions`:
+        expect(route.request().postData()).toContain('%PDF-1.7')
+        expect(route.request().postData()).toContain(project.revision)
+        submitted = true
+        return route.fulfill({ json: { id: 'final' } })
+      default: return route.fulfill({ status: 404 })
+    }
+  })
+  await page.goto('/graduation-theses?tab=student&workflow=project')
+  const dialog = page.getByRole('dialog', { name: '论文进度' })
+  await dialog.getByRole('button', { name: '提交定稿 PDF' }).click()
+  await dialog.locator('input[type=file]').setInputFiles({
+    name: '归档定稿.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7 final'),
+  })
+  await dialog.getByRole('button', { name: '提交定稿 PDF' }).click()
+  await expect(dialog.getByText('待学院确认', { exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: '归档定稿.pdf' })).toBeVisible()
+})

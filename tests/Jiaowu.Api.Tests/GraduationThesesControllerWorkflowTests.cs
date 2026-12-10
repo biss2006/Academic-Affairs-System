@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ClosedXML.Excel;
 using System.Text.Json.Serialization;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
@@ -141,6 +142,41 @@ public sealed partial class GraduationThesesControllerTests
             Assert.Equal(ThesisDefenseDecision.Revise, (await db.ThesisDefenseRounds.AsNoTracking().SingleAsync(x => x.Id == secondRound.Id)).Decision);
             Assert.IsType<ConflictObjectResult>(await collegeController.PublishResults(batch.Id, await PublishRequest(), default));
             Assert.Single(await db.Notifications.Where(x => x.UserId == studentUser.Id && x.Title == "毕业论文答辩结果已发布").ToListAsync());
+
+            Assert.True(Payload(await studentController.ArchiveDetails(project.Id, default)).GetProperty("canSubmit").GetBoolean());
+            Assert.IsType<NotFoundResult>(await outsideController.ExportArchive(batch.Id, default));
+            Assert.IsType<OkObjectResult>(await studentController.SubmitFinal(project.Id,
+                Proposal(await Revision(), "%PDF-1.7 final v1"), default));
+            var final1 = await db.ThesisFinalSubmissions.AsNoTracking().SingleAsync();
+            Assert.Equal(1, Payload(await collegeController.BatchProjects(batch.Id, null, null, archiveStatus: ThesisArchiveStatus.Pending))
+                .GetProperty("total").GetInt32());
+            Assert.IsType<BadRequestObjectResult>(await collegeController.ReviewFinal(project.Id, final1.Id,
+                new ThesisProposalReview(false, "", await Revision()), default));
+            Assert.IsType<NotFoundResult>(await outsideController.ReviewFinal(project.Id, final1.Id,
+                new ThesisProposalReview(true, null, await Revision()), default));
+            Assert.IsType<NoContentResult>(await collegeController.ReviewFinal(project.Id, final1.Id,
+                new ThesisProposalReview(false, "Add the title page", await Revision()), default));
+            Assert.IsType<OkObjectResult>(await studentController.SubmitFinal(project.Id,
+                Proposal(await Revision(), "%PDF-1.7 final v2"), default));
+            var final2 = await db.ThesisFinalSubmissions.AsNoTracking().SingleAsync(x => x.Version == 2);
+            Assert.IsType<ConflictObjectResult>(await collegeController.ReviewFinal(project.Id, final1.Id,
+                new ThesisProposalReview(true, null, await Revision()), default));
+            Assert.IsType<NoContentResult>(await collegeController.ReviewFinal(project.Id, final2.Id,
+                new ThesisProposalReview(true, null, await Revision()), default));
+            Assert.IsType<BadRequestObjectResult>(await studentController.SubmitFinal(project.Id,
+                Proposal(await Revision(), "%PDF-1.7 replacement"), default));
+            Assert.IsType<ConflictObjectResult>(await collegeController.ReviewFinal(project.Id, final2.Id,
+                new ThesisProposalReview(false, "Late change", await Revision()), default));
+            var finalFile = await db.ApprovalAttachments.AsNoTracking().SingleAsync(x => x.ApprovalId == final2.Id);
+            Assert.IsType<NotFoundResult>(await reviewerController.DownloadFinal(project.Id, final2.Id, finalFile.Id, default));
+            Assert.IsType<EmptyResult>(await collegeController.DownloadFinal(project.Id, final2.Id, finalFile.Id, default));
+            var exported = Assert.IsType<FileContentResult>(await collegeController.ExportArchive(batch.Id, default));
+            using var workbook = new XLWorkbook(new MemoryStream(exported.FileContents));
+            Assert.Equal("S1", workbook.Worksheet("结果台账").Cell(2, 5).GetString());
+            Assert.Equal(90.25, workbook.Worksheet("结果台账").Cell(2, 9).GetDouble());
+            Assert.Equal("已锁定", workbook.Worksheet("结果台账").Cell(2, 12).GetString());
+            Assert.Equal("已退回", workbook.Worksheet("材料清单").Cell(4, 9).GetString());
+            Assert.Equal("已锁定", workbook.Worksheet("材料清单").Cell(5, 9).GetString());
 
             Task<Guid> Revision() => db.GraduationThesisProjects.Where(x => x.Id == project.Id).Select(x => x.Revision).SingleAsync();
             async Task<ThesisPublishRequest> PublishRequest() => new([new ThesisResultRevision(project.Id, await Revision())]);

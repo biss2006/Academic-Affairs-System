@@ -1,4 +1,5 @@
 export type ProposalStatus = 'NotSubmitted' | 'Pending' | 'Returned' | 'Approved'
+export type ThesisArchiveStatus = 'Pending' | 'Returned' | 'Locked'
 
 export interface ThesisBatch {
   id: string
@@ -29,6 +30,7 @@ export interface ThesisProject {
   advisorName: string | null
   proposalStatus: ProposalStatus
   progress: ThesisProgress
+  archiveStatus?: ThesisArchiveStatus | null
   revision: string
 }
 

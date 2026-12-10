@@ -25,6 +25,7 @@ public sealed partial class GraduationThesesControllerTests
         await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
         await db.Database.EnsureCreatedAsync();
         await db.Database.ExecuteSqlRawAsync("""
+            DROP TABLE ThesisFinalSubmissions;
             DROP TABLE ThesisDefenseRounds;
             DROP TABLE ThesisDefensePanelMembers;
             DROP TABLE ThesisDefensePanels;

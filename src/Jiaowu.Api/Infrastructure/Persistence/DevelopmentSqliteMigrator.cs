@@ -1300,6 +1300,24 @@ public sealed class DevelopmentSqliteMigrator(
             thesisColumns.Add("ALTER TABLE GraduationThesisProjects ADD COLUMN ResultPublishedByUserId TEXT NULL;");
         await ApplyMigrationAsync("20261210_thesis_manuscript_and_defense",
             thesisColumns.Concat(ThesisManuscriptAndDefenseStatements), cancellationToken);
+        await ApplyMigrationAsync("20261210_thesis_final_archive",
+        [
+            """
+            CREATE TABLE IF NOT EXISTS "ThesisFinalSubmissions" (
+                "Id" TEXT NOT NULL PRIMARY KEY,
+                "ProjectId" TEXT NOT NULL REFERENCES "GraduationThesisProjects" ("Id") ON DELETE RESTRICT,
+                "Version" INTEGER NOT NULL,
+                "StudentNote" TEXT NULL,
+                "Status" INTEGER NOT NULL,
+                "ReviewedByUserId" TEXT NULL,
+                "ReviewedAt" datetime(6) NULL,
+                "ReviewNote" TEXT NULL,
+                "CreatedAt" datetime(6) NOT NULL,
+                "UpdatedAt" datetime(6) NOT NULL
+            );
+            """,
+            """CREATE UNIQUE INDEX IF NOT EXISTS "IX_ThesisFinalSubmissions_ProjectId_Version" ON "ThesisFinalSubmissions" ("ProjectId", "Version");"""
+        ], cancellationToken);
     }
 
     private static readonly string[] ThesisManuscriptAndDefenseStatements =

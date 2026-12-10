@@ -6,8 +6,9 @@ import ThesisProposalDialog from '../components/ThesisProposalDialog.vue'
 import ThesisWorkflowDialog from '../components/ThesisWorkflowDialog.vue'
 import ThesisDefenseBatchDialog from '../components/ThesisDefenseBatchDialog.vue'
 import http, { apiErrorMessage } from '../api/http'
+import { downloadApiFile } from '../api/excel'
 import { useAuthStore } from '../stores/auth'
-import type { ProposalStatus, ThesisBatch, ThesisProgress, ThesisProject } from '../types/graduationTheses'
+import type { ProposalStatus, ThesisArchiveStatus, ThesisBatch, ThesisProgress, ThesisProject } from '../types/graduationTheses'
 
 type Mode = 'manage' | 'student' | 'advisor' | 'review' | 'defense'
 interface ReferenceItem { id: string; name: string; isEnabled?: boolean; isArchived?: boolean; isCurrent?: boolean }
@@ -41,6 +42,9 @@ const projects = ref<ThesisProject[]>([])
 const keyword = ref('')
 const status = ref<ProposalStatus>()
 const progress = ref<ThesisProgress>()
+const archiveStatus = ref<ThesisArchiveStatus>()
+const archiveStatuses: ThesisArchiveStatus[] = ['Pending', 'Returned', 'Locked']
+const exporting = ref(false)
 const statuses: ProposalStatus[] = ['NotSubmitted', 'Pending', 'Returned', 'Approved']
 const progressOptions: ThesisProgress[] = [
   'AwaitingManuscript', 'AdvisorReview', 'AdvisorReturned', 'AwaitingReviewer', 'ReviewerReview',
@@ -84,6 +88,19 @@ function openDefenseBatch(tab: 'panels' | 'results') {
   defenseBatchId.value = batchId.value
 }
 
+async function exportArchive() {
+  const current = batch.value
+  if (!current || exporting.value) return
+  exporting.value = true
+  try {
+    await downloadApiFile(`${base}/batches/${current.id}/archive-export`, `${current.name}.xlsx`)
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error))
+  } finally {
+    exporting.value = false
+  }
+}
+
 async function loadBatches(preferredId = batchId.value) {
   const request = ++batchRequest
   loadingBatches.value = true
@@ -116,7 +133,10 @@ async function loadProjects() {
   loading.value = true
   try {
     const { data } = await http.get<ProjectPage>(`${base}/${path}`, {
-      params: { keyword: keyword.value.trim() || undefined, status: status.value, progress: progress.value, page: page.value },
+      params: {
+        keyword: keyword.value.trim() || undefined, status: status.value, progress: progress.value,
+        archiveStatus: mode.value === 'manage' ? archiveStatus.value : undefined, page: page.value,
+      },
     })
     if (request !== listRequest) return
     projects.value = data.items
@@ -140,6 +160,7 @@ async function initialize() {
   total.value = 0
   keyword.value = ''
   status.value = undefined
+  archiveStatus.value = undefined
   progress.value = mode.value === 'review' ? 'ReviewerReview' : mode.value === 'defense' ? 'DefenseScheduled' : undefined
   page.value = 1
   listRequest++
@@ -336,6 +357,7 @@ async function removeStudent(row: ThesisProject) {
             <el-button type="primary" @click="openImport">{{ t('thesis.import') }}</el-button>
             <el-button v-if="batch.isOpen" @click="openDefenseBatch('panels')">{{ t('thesisDefense.panels') }}</el-button>
             <el-button v-if="batch.isOpen" @click="openDefenseBatch('results')">{{ t('thesisDefense.results') }}</el-button>
+            <el-button v-if="batch.isOpen" :loading="exporting" @click="exportArchive">{{ t('thesisArchive.export') }}</el-button>
           </div>
         </div>
         <div class="thesis-batch-meta">
@@ -365,6 +387,10 @@ async function removeStudent(row: ThesisProject) {
         <el-select v-model="progress" clearable :placeholder="t('thesisDefense.workflow')" :aria-label="t('thesisDefense.workflow')"
           class="thesis-filter" @change="applyFilter">
           <el-option v-for="value in progressOptions" :key="value" :value="value" :label="t(`thesisDefense.progress.${value}`)" />
+        </el-select>
+        <el-select v-if="mode === 'manage'" v-model="archiveStatus" clearable :placeholder="t('thesisArchive.statusLabel')"
+          :aria-label="t('thesisArchive.statusLabel')" class="thesis-filter" @change="applyFilter">
+          <el-option v-for="value in archiveStatuses" :key="value" :value="value" :label="t(`thesisArchive.status.${value}`)" />
         </el-select>
         <el-button native-type="submit">{{ t('thesis.search') }}</el-button>
       </form>
@@ -398,7 +424,7 @@ async function removeStudent(row: ThesisProject) {
                 {{ t(mode === 'advisor' && row.proposalStatus === 'Pending' ? 'thesis.review' : 'thesis.view') }}
               </el-button>
               <el-button v-if="row.proposalStatus === 'Approved' || !proposalMode" link type="primary" @click="navigate(mode, undefined, row.id)">
-                {{ t('thesisDefense.workflow') }}
+                {{ row.archiveStatus ? t(`thesisArchive.status.${row.archiveStatus}`) : t('thesisDefense.workflow') }}
               </el-button>
               <template v-if="mode === 'manage'">
                 <el-button v-if="row.proposalStatus === 'NotSubmitted' || row.proposalStatus === 'Returned'" link type="primary" @click="openAssignment(row as ThesisProject)">

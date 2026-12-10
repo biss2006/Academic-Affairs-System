@@ -8,6 +8,7 @@ import administration from "./zh-CN/administration.ts";
 import core from "./zh-CN/core.ts";
 import thesis from "./zh-CN/thesis.ts";
 import thesisDefense from "./zh-CN/thesisDefense.ts";
+import thesisArchive from "./zh-CN/thesisArchive.ts";
 
 export default {
   ...assessment,
@@ -20,4 +21,5 @@ export default {
   ...core,
   ...thesis,
   ...thesisDefense,
+  ...thesisArchive,
 };

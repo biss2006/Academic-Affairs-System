@@ -1,0 +1,266 @@
+using ClosedXML.Excel;
+using Jiaowu.Api.Domain.Academic;
+using Jiaowu.Api.Domain.Identity;
+using Jiaowu.Api.Infrastructure.Attachments;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace Jiaowu.Api.Controllers;
+
+public sealed partial class GraduationThesesController
+{
+    private const string FinalAttachmentType = "ThesisFinal";
+
+    [HttpGet("projects/{id:guid}/archive")]
+    public async Task<IActionResult> ArchiveDetails(Guid id, CancellationToken ct)
+    {
+        var project = await AccessibleProjects().AsNoTracking().Include(x => x.Student)
+            .SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (project is null) return NotFound();
+        var eligible = await CanArchive(project, ct);
+        var managed = ManagesTheses && await ManagedBatches().AnyAsync(x => x.Id == project.BatchId, ct);
+        var versions = await db.ThesisFinalSubmissions.AsNoTracking().Where(x => x.ProjectId == id)
+            .OrderByDescending(x => x.Version).ToListAsync(ct);
+        var files = (await (
+            from submission in db.ThesisFinalSubmissions.AsNoTracking()
+            join attachment in db.ApprovalAttachments.AsNoTracking() on submission.Id equals attachment.ApprovalId
+            where submission.ProjectId == id && attachment.ApprovalType == FinalAttachmentType
+            select new { attachment.ApprovalId, attachment.Id, attachment.FileName, attachment.Length })
+            .ToListAsync(ct)).ToLookup(x => x.ApprovalId);
+        var latest = versions.FirstOrDefault();
+        return Ok(new
+        {
+            Eligible = eligible,
+            project.Revision,
+            CanSubmit = eligible && UserScope.IsInRole(SystemRoles.Student) && project.Student!.UserId == UserScope.UserId &&
+                (latest is null || latest.Status == ThesisArchiveStatus.Returned),
+            CanReview = managed && eligible && latest?.Status == ThesisArchiveStatus.Pending,
+            Versions = versions.Select(x => new
+            {
+                x.Id, x.Version, x.Status, x.StudentNote, x.CreatedAt, x.ReviewedAt, x.ReviewNote,
+                Files = files[x.Id].Select(f => new { f.Id, f.FileName, f.Length })
+            })
+        });
+    }
+
+    [HttpGet("final-policy")]
+    [Authorize(Roles = SystemRoles.Student)]
+    public IActionResult FinalPolicy()
+    {
+        var policy = ManuscriptFilePolicy(FinalAttachmentType);
+        return Ok(new { policy.AllowedExtensions, policy.MaxFileBytes, policy.MaxFileCount });
+    }
+
+    [HttpPost("projects/{id:guid}/final-submissions")]
+    [Authorize(Roles = SystemRoles.Student)]
+    [RequestSizeLimit(105_000_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 105_000_000)]
+    public async Task<IActionResult> SubmitFinal(Guid id, [FromForm] ThesisProposalCreate request, CancellationToken ct)
+    {
+        var project = await StudentProjects().SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (project is null) return NotFound();
+        if (project.Revision != request.Revision) return Stale();
+        if (!await CanArchive(project, ct))
+            return Error("论文通过且结果发布后，学生才可提交归档定稿。");
+        var latest = await LatestFinal(id, ct);
+        if (latest is not null && latest.Status != ThesisArchiveStatus.Returned)
+            return Error("定稿待确认或已归档锁定，当前不能重新提交。");
+        if (request.Files.Count != 1 || !await HasPdfHeader(request.Files[0], ct))
+            return Error("请上传一份有效的定稿 PDF。");
+
+        var submission = new ThesisFinalSubmission
+        {
+            ProjectId = id, Version = (latest?.Version ?? 0) + 1, StudentNote = request.Note?.Trim()
+        };
+        await using var attachments = new PreparedApprovalAttachments(configuration, environment, logger);
+        var error = await attachments.PrepareAsync(db, FinalAttachmentType, submission.Id, UserScope.UserId,
+            request.Files, ct, policyOverride: ManuscriptFilePolicy(FinalAttachmentType));
+        if (error is not null) return Error(error);
+        db.ThesisFinalSubmissions.Add(submission);
+        project.Revision = Guid.NewGuid();
+        attachments.MarkSaveStarted();
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || IsDuplicateKey(ex) || IsForeignKeyViolation(ex))
+        {
+            attachments.MarkSaveRolledBack();
+            return Stale();
+        }
+        attachments.MarkSaved();
+        return Ok(new { submission.Id });
+    }
+
+    [HttpPost("projects/{id:guid}/final-submissions/{submissionId:guid}/review")]
+    [Authorize(Roles = Managers)]
+    public async Task<IActionResult> ReviewFinal(Guid id, Guid submissionId, ThesisProposalReview request, CancellationToken ct)
+    {
+        var project = await ManagedProjects().Include(x => x.Student).SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (project is null) return NotFound();
+        if (project.Revision != request.Revision) return Stale();
+        var submission = await LatestFinal(id, ct);
+        if (submission?.Id != submissionId || submission.Status != ThesisArchiveStatus.Pending) return Stale();
+        if (request.Approved is null || request.Approved == false && string.IsNullOrWhiteSpace(request.Note))
+            return Error("请选择确认归档或退回，退回时请填写原因。");
+        if (request.Approved.Value && (!await CanArchive(project, ct) || !await db.ApprovalAttachments.AnyAsync(x =>
+            x.ApprovalType == FinalAttachmentType && x.ApprovalId == submissionId, ct)))
+            return Error("论文结果或定稿材料不符合归档条件。");
+
+        submission.Status = request.Approved.Value ? ThesisArchiveStatus.Locked : ThesisArchiveStatus.Returned;
+        submission.ReviewNote = request.Note?.Trim();
+        submission.ReviewedAt = DateTime.UtcNow;
+        submission.ReviewedByUserId = UserScope.UserId;
+        project.Revision = Guid.NewGuid();
+        if (project.Student!.UserId is { } studentUser)
+            Notify(studentUser, request.Approved.Value ? "毕业论文定稿已归档" : "毕业论文定稿已退回", project.Title!, id, "student");
+        return await Save(ct);
+    }
+
+    [HttpGet("projects/{id:guid}/final-submissions/{submissionId:guid}/attachments/{attachmentId:guid}")]
+    public async Task<IActionResult> DownloadFinal(Guid id, Guid submissionId, Guid attachmentId, CancellationToken ct)
+    {
+        if (!await AccessibleProjects().AnyAsync(x => x.Id == id, ct) ||
+            !await db.ThesisFinalSubmissions.AnyAsync(x => x.Id == submissionId && x.ProjectId == id, ct))
+            return NotFound();
+        return await DownloadThesisAttachment(FinalAttachmentType, submissionId, attachmentId, ct);
+    }
+
+    [HttpGet("batches/{id:guid}/archive-export")]
+    [Authorize(Roles = Managers)]
+    public async Task<IActionResult> ExportArchive(Guid id, CancellationToken ct)
+    {
+        var batch = await ManagedBatches().AsNoTracking().Where(x => x.Id == id)
+            .Select(x => new { x.Name, x.GraduationYear, College = x.College!.Name, Term = x.AcademicTerm!.Name })
+            .SingleOrDefaultAsync(ct);
+        if (batch is null) return NotFound();
+
+        var projects = await db.GraduationThesisProjects.AsNoTracking().Where(x => x.BatchId == id)
+            .OrderBy(x => x.Student!.StudentNumber).ThenBy(x => x.Id)
+            .Select(x => new
+            {
+                x.Id, x.Student!.StudentNumber, x.Student.Name, x.Title, Advisor = x.Advisor != null ? x.Advisor.Name : null,
+                x.ResultPublishedAt, Result = x.DefenseRounds.OrderByDescending(r => r.Round)
+                    .Select(r => new { r.Score, r.Decision }).FirstOrDefault()
+            }).ToListAsync(ct);
+        var finals = (await db.ThesisFinalSubmissions.AsNoTracking().Where(x => x.Project!.BatchId == id)
+            .OrderByDescending(x => x.Version)
+            .Select(x => new { x.ProjectId, x.Status, x.Version, x.ReviewedAt }).ToListAsync(ct)).ToLookup(x => x.ProjectId);
+        var proposals = await ArchiveMaterials(db.ThesisProposalSubmissions.Where(x => x.Project!.BatchId == id)
+            .Select(x => new ArchiveMaterialSource { ProjectId = x.ProjectId, Id = x.Id, Version = x.Version }), AttachmentType, ct);
+        var manuscripts = await ArchiveMaterials(db.ThesisManuscripts.Where(x => x.Project!.BatchId == id)
+            .Select(x => new ArchiveMaterialSource { ProjectId = x.ProjectId, Id = x.Id, Version = x.Version }), ManuscriptAttachmentType, ct);
+        var finalMaterials = await ArchiveMaterials(db.ThesisFinalSubmissions.Where(x => x.Project!.BatchId == id)
+            .Select(x => new ArchiveMaterialSource { ProjectId = x.ProjectId, Id = x.Id, Version = x.Version }), FinalAttachmentType, ct);
+
+        using var workbook = new XLWorkbook();
+        var ledger = workbook.Worksheets.Add("结果台账");
+        var materials = workbook.Worksheets.Add("材料清单");
+        ExportHeader(ledger, ["批次", "毕业年份", "学院", "学期", "学号", "姓名", "论文题目", "导师", "已发布成绩", "已发布结论", "发布时间", "归档状态", "最新定稿版本", "锁定时间"],
+            [26, 12, 24, 23, 18, 16, 42, 16, 14, 14, 23, 17, 15, 23]);
+        ExportHeader(materials, ["批次", "学号", "姓名", "材料类型", "版本", "文件名", "字节数", "上传时间", "定稿状态"],
+            [26, 18, 16, 18, 10, 56, 15, 23, 16]);
+        // Use the same final-version snapshot for the ledger and manifest, even if a submission is reviewed during export.
+        var finalStatuses = finals.SelectMany(versions => versions).ToDictionary(x => (x.ProjectId, x.Version), x => x.Status);
+        var matchingFinals = finalMaterials.Where(x => finalStatuses.ContainsKey((x.ProjectId, x.Version)));
+        var byProject = proposals.Concat(manuscripts).Concat(matchingFinals).ToLookup(x => x.ProjectId);
+        var materialRow = 2;
+        for (var index = 0; index < projects.Count; index++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var project = projects[index];
+            var row = index + 2;
+            var latest = finals[project.Id].FirstOrDefault();
+            var isPublished = project.ResultPublishedAt.HasValue;
+            var final = isPublished ? FinalDecision(project.Result?.Decision) : null;
+            ledger.Cell(row, 1).Value = batch.Name;
+            ledger.Cell(row, 2).Value = batch.GraduationYear;
+            ledger.Cell(row, 3).Value = batch.College;
+            ledger.Cell(row, 4).Value = batch.Term;
+            ledger.Cell(row, 5).Value = project.StudentNumber;
+            ledger.Cell(row, 6).Value = project.Name;
+            ledger.Cell(row, 7).Value = project.Title ?? "";
+            ledger.Cell(row, 8).Value = project.Advisor ?? "";
+            if (isPublished && project.Result?.Score is { } score) ledger.Cell(row, 9).Value = score;
+            ledger.Cell(row, 10).Value = final switch { ThesisDefenseDecision.Passed => "通过", ThesisDefenseDecision.Failed => "未通过", _ => "" };
+            ledger.Cell(row, 11).Value = ArchiveTime(project.ResultPublishedAt);
+            ledger.Cell(row, 12).Value = latest is not null ? ArchiveStatusText(latest.Status) :
+                final == ThesisDefenseDecision.Passed ? "待提交定稿" : isPublished ? "未达到归档条件" : "结果未发布";
+            if (latest is not null) ledger.Cell(row, 13).Value = latest.Version;
+            if (latest?.Status == ThesisArchiveStatus.Locked) ledger.Cell(row, 14).Value = ArchiveTime(latest.ReviewedAt);
+            foreach (var item in byProject[project.Id])
+            {
+                materials.Cell(materialRow, 1).Value = batch.Name;
+                materials.Cell(materialRow, 2).Value = project.StudentNumber;
+                materials.Cell(materialRow, 3).Value = project.Name;
+                materials.Cell(materialRow, 4).Value = item.Kind;
+                materials.Cell(materialRow, 5).Value = item.Version;
+                materials.Cell(materialRow, 6).Value = item.FileName;
+                materials.Cell(materialRow, 7).Value = item.Length;
+                materials.Cell(materialRow, 8).Value = ArchiveTime(item.CreatedAt);
+                if (item.IsFinal)
+                    materials.Cell(materialRow, 9).Value = ArchiveStatusText(finalStatuses[(item.ProjectId, item.Version)]);
+                materialRow++;
+            }
+        }
+        if (projects.Count > 0) ledger.Range(1, 1, projects.Count + 1, 14).SetAutoFilter();
+        if (materialRow > 2) materials.Range(1, 1, materialRow - 1, 9).SetAutoFilter();
+        using var output = new MemoryStream();
+        workbook.SaveAs(output);
+        return File(output.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"毕业论文归档-{batch.GraduationYear}.xlsx");
+    }
+
+    private Task<List<ArchiveMaterial>> ArchiveMaterials(IQueryable<ArchiveMaterialSource> submissions, string type, CancellationToken ct)
+    {
+        var kind = type == AttachmentType ? "开题材料" : type == ManuscriptAttachmentType ? "论文稿件" : "归档定稿";
+        return (from submission in submissions
+                join file in db.ApprovalAttachments.AsNoTracking() on submission.Id equals file.ApprovalId
+                where file.ApprovalType == type
+                orderby submission.Version, file.FileName, file.Id
+                select new ArchiveMaterial(submission.ProjectId, kind, submission.Version, file.FileName, file.Length,
+                    file.CreatedAt, type == FinalAttachmentType)).ToListAsync(ct);
+    }
+
+    private static void ExportHeader(IXLWorksheet sheet, string[] columns, double[] widths)
+    {
+        for (var index = 0; index < columns.Length; index++)
+        {
+            sheet.Cell(1, index + 1).Value = columns[index];
+            sheet.Column(index + 1).Width = widths[index];
+        }
+        var header = sheet.Range(1, 1, 1, columns.Length);
+        header.Style.Font.Bold = true;
+        header.Style.Font.FontColor = XLColor.White;
+        header.Style.Fill.BackgroundColor = XLColor.FromHtml("#25405A");
+        sheet.SheetView.FreezeRows(1);
+    }
+
+    private static string ArchiveTime(DateTime? utc) => utc is { } value
+        ? TimeZoneInfo.ConvertTimeFromUtc(value, SchoolTimeZone).ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) : "";
+
+    private static string ArchiveStatusText(ThesisArchiveStatus status) => status switch
+    {
+        ThesisArchiveStatus.Pending => "待学院确认",
+        ThesisArchiveStatus.Returned => "已退回",
+        ThesisArchiveStatus.Locked => "已锁定",
+        _ => throw new ArgumentOutOfRangeException(nameof(status))
+    };
+
+    private async Task<bool> CanArchive(GraduationThesisProject project, CancellationToken ct) =>
+        project.Progress == ThesisProgress.Published && project.ResultPublishedAt.HasValue &&
+        FinalDecision(await db.ThesisDefenseRounds.Where(x => x.ProjectId == project.Id).OrderByDescending(x => x.Round)
+            .Select(x => x.Decision).FirstOrDefaultAsync(ct)) == ThesisDefenseDecision.Passed;
+
+    private Task<ThesisFinalSubmission?> LatestFinal(Guid id, CancellationToken ct) =>
+        db.ThesisFinalSubmissions.Where(x => x.ProjectId == id).OrderByDescending(x => x.Version).FirstOrDefaultAsync(ct);
+
+    private sealed class ArchiveMaterialSource
+    {
+        public Guid ProjectId { get; init; }
+        public Guid Id { get; init; }
+        public int Version { get; init; }
+    }
+    private sealed record ArchiveMaterial(Guid ProjectId, string Kind, int Version, string FileName, long Length,
+        DateTime CreatedAt, bool IsFinal);
+}

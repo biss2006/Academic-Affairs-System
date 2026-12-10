@@ -302,6 +302,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ThesisProposalSubmission> ThesisProposalSubmissions => Set<ThesisProposalSubmission>();
     public DbSet<ThesisAssignmentChange> ThesisAssignmentChanges => Set<ThesisAssignmentChange>();
     public DbSet<ThesisManuscript> ThesisManuscripts => Set<ThesisManuscript>();
+    public DbSet<ThesisFinalSubmission> ThesisFinalSubmissions => Set<ThesisFinalSubmission>();
     public DbSet<ThesisDefensePanel> ThesisDefensePanels => Set<ThesisDefensePanel>();
     public DbSet<ThesisDefenseRound> ThesisDefenseRounds => Set<ThesisDefenseRound>();
 
@@ -1683,6 +1684,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasOne(x => x.Batch).WithMany(x => x.Projects).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.Student).WithMany().OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.Advisor).WithMany().OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<ThesisFinalSubmission>(entity =>
+        {
+            entity.Property(x => x.StudentNote).HasMaxLength(1000);
+            entity.Property(x => x.ReviewNote).HasMaxLength(1000);
+            entity.HasIndex(x => new { x.ProjectId, x.Version }).IsUnique();
+            entity.HasOne(x => x.Project).WithMany().OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<ThesisManuscript>(entity =>
         {

@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AttachmentFileList from './AttachmentFileList.vue'
 import AttachmentPicker from './AttachmentPicker.vue'
+import ThesisArchiveSection from './ThesisArchiveSection.vue'
 import ThesisTeacherPicker from './ThesisTeacherPicker.vue'
 import http, { apiErrorMessage } from '../api/http'
 import { downloadApiFile } from '../api/excel'
@@ -259,6 +260,9 @@ function versionNumber(id: string) {
         <div v-if="workflow.canPublish">
           <el-button type="primary" :loading="saving" @click="publish">{{ t('thesisDefense.publishOne') }}</el-button>
         </div>
+
+        <ThesisArchiveSection v-if="workflow.resultPublishedAt && workflow.result?.decision === 'Passed'"
+          :key="workflow.id" :project-id="workflow.id" @changed="emit('changed')" />
 
         <section v-if="workflow.proposalStatus === 'Approved'">
           <h4>{{ t('thesisDefense.manuscriptHistory') }}</h4>
