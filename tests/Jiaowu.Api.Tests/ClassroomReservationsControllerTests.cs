@@ -1,3 +1,4 @@
+using System.Globalization;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -43,6 +44,33 @@ public sealed class ClassroomReservationsControllerTests
         Assert.Equal(fixture.Applicant.Id, reservation.ApplicantUserId);
         Assert.Equal(fixture.CollegeA.Id, reservation.ApplicantCollegeId);
         Assert.Equal(ClassroomReservationStatus.Submitted, reservation.Status);
+    }
+
+    [Theory]
+    [InlineData("zh-CN", "您已提交过同一教室、重叠时段的申请。")]
+    [InlineData("en-US", "You already have a reservation request for this room at an overlapping time.")]
+    public async Task Create_LocalizesOverlappingReservationConflict(string locale, string expectedDetail)
+    {
+        await using var fixture = await ReservationFixture.CreateAsync();
+        fixture.AddSubmittedReservation(fixture.AvailableClassroom.Id, fixture.ReservationDate, 1, 2);
+        await fixture.Db.SaveChangesAsync();
+        var controller = fixture.Controller(fixture.ApplicantScope);
+        var request = fixture.Request(fixture.AvailableClassroom.Id, fixture.ReservationDate, 2, 2);
+
+        var original = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(locale);
+            var response = Assert.IsType<ConflictObjectResult>(await controller.Create(request, CancellationToken.None));
+            var problem = Assert.IsType<ProblemDetails>(response.Value);
+            Assert.Equal(409, problem.Status);
+            Assert.Equal(expectedDetail, problem.Detail);
+            Assert.Single(fixture.Db.ClassroomReservations);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = original;
+        }
     }
 
     [Fact]

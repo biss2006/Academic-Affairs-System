@@ -8,6 +8,7 @@
   <data name="Errors.ConstraintConflict.Detail" xml:space="preserve"><value>编码可能已存在，或该数据正在被其他业务引用。</value></data>
   <data name="Errors.Unhandled.Title" xml:space="preserve"><value>服务器处理请求时发生错误</value></data>
   <data name="Errors.Unhandled.Detail" xml:space="preserve"><value>请稍后重试，并联系系统管理员查看日志。</value></data>
+  <data name="Errors.OperationFailed.Title" xml:space="preserve"><value>无法完成操作</value></data>
   <data name="Dashboard.Greeting.Title" xml:space="preserve"><value>{0}，{1}</value></data>
   <data name="Dashboard.Greeting.Morning" xml:space="preserve"><value>早上好</value></data>
   <data name="Dashboard.Greeting.Noon" xml:space="preserve"><value>中午好</value></data>
@@ -485,70 +486,71 @@
   <data name="Experiments.Booking.ExistingBooking" xml:space="preserve"><value>该实验项目已有预约，请先取消原预约。</value></data>
   <data name="Experiments.Task.ArchivedReadOnly" xml:space="preserve"><value>教学任务已归档，实验项目、场次和预约仅可查看，不能再操作。</value></data>
   <data name="Experiments.Enrollment.CentralizedNoBooking" xml:space="preserve"><value>集中安排实验无需学生预约。</value></data>
-  <data name="Excel 中没有可导入的数据。" xml:space="preserve"><value>DormitoryServices.Import.NoData</value></data>
-  <data name="楼栋编码已经存在。" xml:space="preserve"><value>DormitoryServices.Building.CodeExists</value></data>
-  <data name="校区不存在。" xml:space="preserve"><value>DormitoryServices.Campus.NotFound</value></data>
-  <data name="宿舍楼不存在。" xml:space="preserve"><value>DormitoryServices.Building.NotFound</value></data>
-  <data name="该楼栋内已经存在此房间号。" xml:space="preserve"><value>DormitoryServices.Room.NumberExists</value></data>
-  <data name="床位应为 1 到 20 个不重复、长度不超过 20 的编号。" xml:space="preserve"><value>DormitoryServices.Bed.NumberCountRange</value></data>
-  <data name="不能删除已有学生入住的床位，请先办理调宿或退宿。" xml:space="preserve"><value>DormitoryServices.Bed.OccupiedCannotDelete</value></data>
-  <data name="年级、专业或班级筛选项过多。" xml:space="preserve"><value>DormitoryServices.Filters.TooMany</value></data>
-  <data name="请选择 1 到 2000 名待分配学生。" xml:space="preserve"><value>DormitoryServices.Allocation.StudentCountRange</value></data>
-  <data name="单次应提交 1 到 2000 条分配结果。" xml:space="preserve"><value>DormitoryServices.Allocation.ResultCountRange</value></data>
-  <data name="同一学生或床位不能在本次分配中重复。" xml:space="preserve"><value>DormitoryServices.Allocation.DuplicateStudentOrBed</value></data>
-  <data name="存在无效的学生或床位。" xml:space="preserve"><value>DormitoryServices.Allocation.InvalidStudentOrBed</value></data>
-  <data name="学生已经入住或床位已被占用，请刷新预览后重试。" xml:space="preserve"><value>DormitoryServices.Allocation.OccupancyChanged</value></data>
-  <data name="同一宿舍不能同时分配不同性别的学生。" xml:space="preserve"><value>DormitoryServices.Allocation.MixedGenderRoom</value></data>
-  <data name="分配结果包含性别不匹配的宿舍。" xml:space="preserve"><value>DormitoryServices.Allocation.GenderMismatch</value></data>
-  <data name="自动分配任务尚未完成或已经提交。" xml:space="preserve"><value>DormitoryServices.Allocation.JobNotReady</value></data>
-  <data name="该学生当前没有在住宿舍。" xml:space="preserve"><value>DormitoryServices.Occupancy.NotHoused</value></data>
-  <data name="目标床位不存在、已停用或已被占用。" xml:space="preserve"><value>DormitoryServices.Bed.Unavailable</value></data>
-  <data name="目标宿舍与学生性别不匹配。" xml:space="preserve"><value>DormitoryServices.Room.GenderMismatch</value></data>
-  <data name="当前账号未关联有效学生档案。" xml:space="preserve"><value>DormitoryServices.StudentProfile.NotLinked</value></data>
-  <data name="当前没有在住宿舍，不能提交调宿或退宿申请。" xml:space="preserve"><value>DormitoryServices.Application.NoCurrentOccupancy</value></data>
-  <data name="申请类型无效。" xml:space="preserve"><value>DormitoryServices.Application.TypeInvalid</value></data>
-  <data name="申请原因不能为空且不能超过 1000 个字符。" xml:space="preserve"><value>DormitoryServices.Application.ReasonRequired</value></data>
-  <data name="你已有一条正在办理的住宿申请。" xml:space="preserve"><value>DormitoryServices.Application.AlreadyPending</value></data>
-  <data name="申请当前状态不能进行辅导员审核。" xml:space="preserve"><value>DormitoryServices.Application.NotAtCounselorReview</value></data>
-  <data name="申请尚未通过辅导员审核。" xml:space="preserve"><value>DormitoryServices.Application.CounselorApprovalRequired</value></data>
-  <data name="学生住宿状态已变化，请核对后处理。" xml:space="preserve"><value>DormitoryServices.Application.OccupancyChanged</value></data>
-  <data name="批准调宿申请时必须选择目标床位。" xml:space="preserve"><value>DormitoryServices.Application.TargetBedRequired</value></data>
-  <data name="目标床位不可用。" xml:space="preserve"><value>DormitoryServices.Application.TargetBedUnavailable</value></data>
-  <data name="当前状态不能撤回申请。" xml:space="preserve"><value>DormitoryServices.Application.CannotWithdraw</value></data>
-  <data name="导入校验失败" xml:space="preserve"><value>DormitoryServices.Import.ValidationFailed</value></data>
-  <data name="批次名称不能为空且不能超过 150 个字符。" xml:space="preserve"><value>DormitoryHygiene.Batch.NameRequired</value></data>
-  <data name="检查人员不能超过 100 个字符。" xml:space="preserve"><value>DormitoryHygiene.Batch.InspectorMaxLength</value></data>
-  <data name="已发布的检查批次不能删除，可修改批次信息或成绩后重新发布。" xml:space="preserve"><value>DormitoryHygiene.Batch.PublishedCannotDelete</value></data>
-  <data name="单次应提交 1 到 2000 条宿舍成绩。" xml:space="preserve"><value>DormitoryHygiene.Scores.CountRange</value></data>
-  <data name="Excel 中没有可导入的宿舍成绩。" xml:space="preserve"><value>DormitoryHygiene.Import.NoData</value></data>
-  <data name="没有宿舍成绩，不能发布。" xml:space="preserve"><value>DormitoryHygiene.Batch.NoScoresToPublish</value></data>
-  <data name="请选择 1 到 500 个检查批次。" xml:space="preserve"><value>DormitoryHygiene.Summary.BatchCountRange</value></data>
-  <data name="所选学期不存在。" xml:space="preserve"><value>DormitoryHygiene.Term.NotFound</value></data>
-  <data name="只能选择目标学期日期范围内的已发布检查批次。" xml:space="preserve"><value>DormitoryHygiene.Summary.PublishedBatchesInTermOnly</value></data>
-  <data name="该学期已有正在排队或计算中的汇总任务，请等待任务完成。" xml:space="preserve"><value>DormitoryHygiene.Summary.AlreadyRunning</value></data>
-  <data name="本次提交中宿舍不能重复。" xml:space="preserve"><value>DormitoryHygiene.Scores.DuplicateRoom</value></data>
-  <data name="存在不存在的宿舍，请刷新宿舍档案后重试。" xml:space="preserve"><value>DormitoryHygiene.Scores.RoomNotFound</value></data>
-  <data name="每个卫生分项必须在 0 到 20 分之间。" xml:space="preserve"><value>DormitoryHygiene.Scores.Range</value></data>
-  <data name="问题说明不能超过 1000 个字符，备注不能超过 500 个字符。" xml:space="preserve"><value>DormitoryHygiene.Scores.TextLength</value></data>
-  <data name="DormitoryServices.Building.CodeNameLength" xml:space="preserve"><value>DormitoryServices.Building.CodeNameLength</value></data>
-  <data name="DormitoryServices.Building.FloorCountRange" xml:space="preserve"><value>DormitoryServices.Building.FloorCountRange</value></data>
-  <data name="DormitoryServices.GenderPolicy.Invalid" xml:space="preserve"><value>DormitoryServices.GenderPolicy.Invalid</value></data>
-  <data name="DormitoryServices.Room.NumberLength" xml:space="preserve"><value>DormitoryServices.Room.NumberLength</value></data>
-  <data name="DormitoryServices.Room.FloorRange" xml:space="preserve"><value>DormitoryServices.Room.FloorRange</value></data>
-  <data name="DormitoryServices.Room.BedCountRange" xml:space="preserve"><value>DormitoryServices.Room.BedCountRange</value></data>
-  <data name="请填写借用用途。" xml:space="preserve"><value>ClassroomReservations.Application.PurposeRequired</value></data>
-  <data name="请填写联系电话。" xml:space="preserve"><value>ClassroomReservations.Application.PhoneRequired</value></data>
-  <data name="所选教室在该时段已有课程、考试或已批准预约。" xml:space="preserve"><value>ClassroomReservations.Room.UnavailableAtTime</value></data>
-  <data name="您已提交过同一教室、重叠时段的申请。" xml:space="preserve"><value>ClassroomReservations.Application.OverlappingDuplicate</value></data>
-  <data name="当前状态不能取消。" xml:space="preserve"><value>ClassroomReservations.Application.CannotCancelCurrentState</value></data>
-  <data name="已过期的预约不能取消。" xml:space="preserve"><value>ClassroomReservations.Application.ExpiredCannotCancel</value></data>
-  <data name="驳回时必须填写审核意见。" xml:space="preserve"><value>ClassroomReservations.Review.CommentRequired</value></data>
-  <data name="该申请已处理，不能重复审核。" xml:space="preserve"><value>ClassroomReservations.Review.AlreadyProcessed</value></data>
-  <data name="预约日期已过，不能批准。" xml:space="preserve"><value>ClassroomReservations.Review.DatePassed</value></data>
-  <data name="预约范围包含不存在的节次。" xml:space="preserve"><value>ClassroomReservations.Periods.NotFound</value></data>
-  <data name="预约范围包含不存在或未启用的节次。" xml:space="preserve"><value>ClassroomReservations.Periods.Unavailable</value></data>
-  <data name="学院管理员账号未配置所属学院，无法审核。" xml:space="preserve"><value>ClassroomReservations.Review.CollegeNotConfigured</value></data>
-  <data name="无法完成教室预约" xml:space="preserve"><value>ClassroomReservations.Errors.Title</value></data>
+  <data name="DormitoryServices.Import.NoData" xml:space="preserve"><value>Excel 中没有可导入的数据。</value></data>
+  <data name="DormitoryServices.Building.CodeExists" xml:space="preserve"><value>楼栋编码已经存在。</value></data>
+  <data name="DormitoryServices.Campus.NotFound" xml:space="preserve"><value>校区不存在。</value></data>
+  <data name="DormitoryServices.Building.NotFound" xml:space="preserve"><value>宿舍楼不存在。</value></data>
+  <data name="DormitoryServices.Room.NumberExists" xml:space="preserve"><value>该楼栋内已经存在此房间号。</value></data>
+  <data name="DormitoryServices.Bed.NumberCountRange" xml:space="preserve"><value>床位应为 1 到 20 个不重复、长度不超过 20 的编号。</value></data>
+  <data name="DormitoryServices.Bed.OccupiedCannotDelete" xml:space="preserve"><value>不能删除已有学生入住的床位，请先办理调宿或退宿。</value></data>
+  <data name="DormitoryServices.Filters.TooMany" xml:space="preserve"><value>年级、专业或班级筛选项过多。</value></data>
+  <data name="DormitoryServices.Allocation.StudentCountRange" xml:space="preserve"><value>请选择 1 到 2000 名待分配学生。</value></data>
+  <data name="DormitoryServices.Allocation.ResultCountRange" xml:space="preserve"><value>单次应提交 1 到 2000 条分配结果。</value></data>
+  <data name="DormitoryServices.Allocation.DuplicateStudentOrBed" xml:space="preserve"><value>同一学生或床位不能在本次分配中重复。</value></data>
+  <data name="DormitoryServices.Allocation.InvalidStudentOrBed" xml:space="preserve"><value>存在无效的学生或床位。</value></data>
+  <data name="DormitoryServices.Allocation.OccupancyChanged" xml:space="preserve"><value>学生已经入住或床位已被占用，请刷新预览后重试。</value></data>
+  <data name="DormitoryServices.Allocation.MixedGenderRoom" xml:space="preserve"><value>同一宿舍不能同时分配不同性别的学生。</value></data>
+  <data name="DormitoryServices.Allocation.GenderMismatch" xml:space="preserve"><value>分配结果包含性别不匹配的宿舍。</value></data>
+  <data name="DormitoryServices.Allocation.JobNotReady" xml:space="preserve"><value>自动分配任务尚未完成或已经提交。</value></data>
+  <data name="DormitoryServices.Occupancy.NotHoused" xml:space="preserve"><value>该学生当前没有在住宿舍。</value></data>
+  <data name="DormitoryServices.Bed.Unavailable" xml:space="preserve"><value>目标床位不存在、已停用或已被占用。</value></data>
+  <data name="DormitoryServices.Room.GenderMismatch" xml:space="preserve"><value>目标宿舍与学生性别不匹配。</value></data>
+  <data name="DormitoryServices.StudentProfile.NotLinked" xml:space="preserve"><value>当前账号未关联有效学生档案。</value></data>
+  <data name="DormitoryServices.Application.NoCurrentOccupancy" xml:space="preserve"><value>当前没有在住宿舍，不能提交调宿或退宿申请。</value></data>
+  <data name="DormitoryServices.Application.TypeInvalid" xml:space="preserve"><value>申请类型无效。</value></data>
+  <data name="DormitoryServices.Application.ReasonRequired" xml:space="preserve"><value>申请原因不能为空且不能超过 1000 个字符。</value></data>
+  <data name="DormitoryServices.Application.AlreadyPending" xml:space="preserve"><value>你已有一条正在办理的住宿申请。</value></data>
+  <data name="DormitoryServices.Application.NotAtCounselorReview" xml:space="preserve"><value>申请当前状态不能进行辅导员审核。</value></data>
+  <data name="DormitoryServices.Application.CounselorApprovalRequired" xml:space="preserve"><value>申请尚未通过辅导员审核。</value></data>
+  <data name="DormitoryServices.Application.OccupancyChanged" xml:space="preserve"><value>学生住宿状态已变化，请核对后处理。</value></data>
+  <data name="DormitoryServices.Application.TargetBedRequired" xml:space="preserve"><value>批准调宿申请时必须选择目标床位。</value></data>
+  <data name="DormitoryServices.Application.TargetBedUnavailable" xml:space="preserve"><value>目标床位不可用。</value></data>
+  <data name="DormitoryServices.Application.CannotWithdraw" xml:space="preserve"><value>当前状态不能撤回申请。</value></data>
+  <data name="DormitoryServices.Import.ValidationFailed" xml:space="preserve"><value>导入校验失败</value></data>
+  <data name="DormitoryHygiene.Batch.NameRequired" xml:space="preserve"><value>批次名称不能为空且不能超过 150 个字符。</value></data>
+  <data name="DormitoryHygiene.Batch.InspectorMaxLength" xml:space="preserve"><value>检查人员不能超过 100 个字符。</value></data>
+  <data name="DormitoryHygiene.Batch.PublishedCannotDelete" xml:space="preserve"><value>已发布的检查批次不能删除，可修改批次信息或成绩后重新发布。</value></data>
+  <data name="DormitoryHygiene.Scores.CountRange" xml:space="preserve"><value>单次应提交 1 到 2000 条宿舍成绩。</value></data>
+  <data name="DormitoryHygiene.Import.NoData" xml:space="preserve"><value>Excel 中没有可导入的宿舍成绩。</value></data>
+  <data name="DormitoryHygiene.Batch.NoScoresToPublish" xml:space="preserve"><value>没有宿舍成绩，不能发布。</value></data>
+  <data name="DormitoryHygiene.Summary.BatchCountRange" xml:space="preserve"><value>请选择 1 到 500 个检查批次。</value></data>
+  <data name="DormitoryHygiene.Term.NotFound" xml:space="preserve"><value>所选学期不存在。</value></data>
+  <data name="DormitoryHygiene.Summary.PublishedBatchesInTermOnly" xml:space="preserve"><value>只能选择目标学期日期范围内的已发布检查批次。</value></data>
+  <data name="DormitoryHygiene.Summary.AlreadyRunning" xml:space="preserve"><value>该学期已有正在排队或计算中的汇总任务，请等待任务完成。</value></data>
+  <data name="DormitoryHygiene.StudentProfile.NotLinked" xml:space="preserve"><value>当前账号未关联有效学生档案。</value></data>
+  <data name="DormitoryHygiene.Scores.DuplicateRoom" xml:space="preserve"><value>本次提交中宿舍不能重复。</value></data>
+  <data name="DormitoryHygiene.Scores.RoomNotFound" xml:space="preserve"><value>存在不存在的宿舍，请刷新宿舍档案后重试。</value></data>
+  <data name="DormitoryHygiene.Scores.Range" xml:space="preserve"><value>每个卫生分项必须在 0 到 20 分之间。</value></data>
+  <data name="DormitoryHygiene.Scores.TextLength" xml:space="preserve"><value>问题说明不能超过 1000 个字符，备注不能超过 500 个字符。</value></data>
+  <data name="DormitoryServices.Building.CodeNameLength" xml:space="preserve"><value>楼栋编码和名称不能为空且不能超过长度限制。</value></data>
+  <data name="DormitoryServices.Building.FloorCountRange" xml:space="preserve"><value>楼层数必须在 1 到 100 之间。</value></data>
+  <data name="DormitoryServices.GenderPolicy.Invalid" xml:space="preserve"><value>住宿性别规则无效。</value></data>
+  <data name="DormitoryServices.Room.NumberLength" xml:space="preserve"><value>房间号不能为空且不能超过 30 个字符。</value></data>
+  <data name="DormitoryServices.Room.FloorRange" xml:space="preserve"><value>楼层必须在 1 到 100 之间。</value></data>
+  <data name="DormitoryServices.Room.BedCountRange" xml:space="preserve"><value>床位数必须在 1 到 20 之间。</value></data>
+  <data name="ClassroomReservations.Application.PurposeRequired" xml:space="preserve"><value>请填写借用用途。</value></data>
+  <data name="ClassroomReservations.Application.PhoneRequired" xml:space="preserve"><value>请填写联系电话。</value></data>
+  <data name="ClassroomReservations.Room.UnavailableAtTime" xml:space="preserve"><value>所选教室在该时段已有课程、考试或已批准预约。</value></data>
+  <data name="ClassroomReservations.Application.OverlappingDuplicate" xml:space="preserve"><value>您已提交过同一教室、重叠时段的申请。</value></data>
+  <data name="ClassroomReservations.Application.CannotCancelCurrentState" xml:space="preserve"><value>当前状态不能取消。</value></data>
+  <data name="ClassroomReservations.Application.ExpiredCannotCancel" xml:space="preserve"><value>已过期的预约不能取消。</value></data>
+  <data name="ClassroomReservations.Review.CommentRequired" xml:space="preserve"><value>驳回时必须填写审核意见。</value></data>
+  <data name="ClassroomReservations.Review.AlreadyProcessed" xml:space="preserve"><value>该申请已处理，不能重复审核。</value></data>
+  <data name="ClassroomReservations.Review.DatePassed" xml:space="preserve"><value>预约日期已过，不能批准。</value></data>
+  <data name="ClassroomReservations.Periods.NotFound" xml:space="preserve"><value>预约范围包含不存在的节次。</value></data>
+  <data name="ClassroomReservations.Periods.Unavailable" xml:space="preserve"><value>预约范围包含不存在或未启用的节次。</value></data>
+  <data name="ClassroomReservations.Review.CollegeNotConfigured" xml:space="preserve"><value>学院管理员账号未配置所属学院，无法审核。</value></data>
+  <data name="ClassroomReservations.Errors.Title" xml:space="preserve"><value>无法完成教室预约</value></data>
   <data name="CourseAdjustments.PageSize.Range" xml:space="preserve"><value>每批条数应在 1 至 100 之间。</value></data>
   <data name="CourseAdjustments.Cursor.Invalid" xml:space="preserve"><value>调停课申请游标无效。</value></data>
   <data name="CourseAdjustments.PendingCursor.Invalid" xml:space="preserve"><value>待审核调停课游标无效。</value></data>
@@ -577,75 +579,75 @@
   <data name="ClassroomReservations.Review.ApplicantCountExceedsCapacity" xml:space="preserve"><value>申请人数已超过教室当前容量，不能批准。</value></data>
   <data name="ClassroomReservations.Date.CannotBeInPast" xml:space="preserve"><value>预约日期不能早于今天。</value></data>
   <data name="ClassroomReservations.Date.OutsideTerm" xml:space="preserve"><value>预约日期不在所选学期范围内。</value></data>
-  <data name="页码必须大于 0，且每页条数应在 1 至 100 之间。" xml:space="preserve"><value>StudentStatusChanges.Page.Range</value></data>
-  <data name="当前账号未关联学生档案。" xml:space="preserve"><value>StudentStatusChanges.StudentProfile.NotLinked</value></data>
-  <data name="请输入至少两个字符的学号或姓名。" xml:space="preserve"><value>StudentStatusChanges.Search.MinimumLength</value></data>
-  <data name="请填写不晚于今天的有效退役日期，备注不超过 500 字。" xml:space="preserve"><value>StudentStatusChanges.Discharge.InvalidDate</value></data>
-  <data name="仅保留学籍期间可以登记退役信息。" xml:space="preserve"><value>StudentStatusChanges.Discharge.RetainedStatusRequired</value></data>
-  <data name="缺少已批准的入伍日期，需先核实历史学籍记录。" xml:space="preserve"><value>StudentStatusChanges.Discharge.EnlistmentDateMissing</value></data>
-  <data name="退役日期不能早于入伍日期。" xml:space="preserve"><value>StudentStatusChanges.Discharge.DateBeforeEnlistment</value></data>
-  <data name="该申请缺少受影响学期，请重新提交申请。" xml:space="preserve"><value>StudentStatusChanges.Application.TermMissing</value></data>
-  <data name="请填写 10 至 500 字的取消原因。" xml:space="preserve"><value>StudentStatusChanges.Application.CancelReasonLength</value></data>
-  <data name="只有已生效且具有起始学期的异动可以处理预约。" xml:space="preserve"><value>StudentStatusChanges.Booking.ChangeNotEffective</value></data>
-  <data name="预约已取消、已过期或不属于本次异动范围。" xml:space="preserve"><value>StudentStatusChanges.Booking.Unavailable</value></data>
-  <data name="该预约已由本次异动处理过，不能重复取消。" xml:space="preserve"><value>StudentStatusChanges.Booking.AlreadyProcessed</value></data>
-  <data name="学生档案已归档，不能发起新的学籍异动。" xml:space="preserve"><value>StudentStatusChanges.Student.Archived</value></data>
-  <data name="当前学籍状态不能申请该类异动。" xml:space="preserve"><value>StudentStatusChanges.Application.InvalidForCurrentStatus</value></data>
-  <data name="入伍保留学籍须填写不晚于今天的入伍日期。" xml:space="preserve"><value>StudentStatusChanges.Enlistment.DateRequired</value></data>
-  <data name="在校生入伍日期不能早于入学日期；新生保留入学资格需另行办理。" xml:space="preserve"><value>StudentStatusChanges.Enlistment.DateBeforeEnrollment</value></data>
-  <data name="退役复学须填写不晚于今天且不早于入伍日期的退役日期。" xml:space="preserve"><value>StudentStatusChanges.Resumption.DischargeDateRequired</value></data>
-  <data name="复学申请的退役日期与最新登记不一致，请先更正退役登记。" xml:space="preserve"><value>StudentStatusChanges.Resumption.DischargeDateMismatch</value></data>
-  <data name="申请必须选择有效的生效学期。" xml:space="preserve"><value>StudentStatusChanges.Application.EffectiveTermRequired</value></data>
-  <data name="异动当前在批准后立即生效，不能选择尚未开始的学期。" xml:space="preserve"><value>StudentStatusChanges.Application.FutureTermNotAllowed</value></data>
-  <data name="目标班级不符合异动类型要求。" xml:space="preserve"><value>StudentStatusChanges.Application.TargetClassInvalid</value></data>
-  <data name="降级目标班级须属于本专业的较低年级。" xml:space="preserve"><value>StudentStatusChanges.Application.DemotionTargetGrade</value></data>
-  <data name="已有一项学籍异动正在审核中。" xml:space="preserve"><value>StudentStatusChanges.Application.AlreadyPending</value></data>
-  <data name="请填写至少 10 个字的纠错原因，并选择有效的学籍状态。" xml:space="preserve"><value>StudentStatusChanges.Correction.ReasonAndStatusRequired</value></data>
-  <data name="学生档案已归档，不能直接纠错。" xml:space="preserve"><value>StudentStatusChanges.Correction.ArchivedStudent</value></data>
-  <data name="学籍状态或班级已变化，请刷新后重新核对。" xml:space="preserve"><value>StudentStatusChanges.Correction.RecordChanged</value></data>
-  <data name="纠错前后的状态和班级没有变化。" xml:space="preserve"><value>StudentStatusChanges.Correction.NoChanges</value></data>
-  <data name="目标班级不存在或不可用。" xml:space="preserve"><value>StudentStatusChanges.Correction.TargetClassUnavailable</value></data>
-  <data name="该学生或相关班级已有教学、考试或学籍异动记录，不能直接纠错；请按学籍异动流程处理并核对历史数据。" xml:space="preserve"><value>StudentStatusChanges.Correction.HasRelatedRecords</value></data>
-  <data name="当前申请不在待转入学院审核阶段。" xml:space="preserve"><value>StudentStatusChanges.Review.NotAtReceivingCollege</value></data>
-  <data name="转入学院驳回时必须填写审核意见。" xml:space="preserve"><value>StudentStatusChanges.Review.ReceivingCollegeCommentRequired</value></data>
-  <data name="申请状态已发生变化，请刷新后重试。" xml:space="preserve"><value>StudentStatusChanges.Application.StateChanged</value></data>
-  <data name="当前角色或审核阶段不允许执行该操作。" xml:space="preserve"><value>StudentStatusChanges.Review.ActionNotAllowed</value></data>
-  <data name="学生学籍状态已发生变化，请重新核对申请。" xml:space="preserve"><value>StudentStatusChanges.Review.StudentStatusChanged</value></data>
-  <data name="学生班级已发生变化，请重新核对申请。" xml:space="preserve"><value>StudentStatusChanges.Review.StudentClassChanged</value></data>
-  <data name="退役日期登记已变化，请驳回申请并重新提交。" xml:space="preserve"><value>StudentStatusChanges.Review.DischargeRecordChanged</value></data>
-  <data name="复学目标班级已不可用或不属于原专业。" xml:space="preserve"><value>StudentStatusChanges.Resumption.TargetClassUnavailable</value></data>
-  <data name="复学申请缺少生效学期，请驳回后重新提交。" xml:space="preserve"><value>StudentStatusChanges.Resumption.EffectiveTermMissing</value></data>
-  <data name="复学批准后立即生效，不能选择尚未开始的学期。" xml:space="preserve"><value>StudentStatusChanges.Resumption.FutureTermNotAllowed</value></data>
-  <data name="缺少带起始学期的休学或入伍记录，无法安全调整复学班级，请先核实历史学籍。" xml:space="preserve"><value>StudentStatusChanges.Resumption.HistoryMissing</value></data>
-  <data name="复学生效学期不能早于休学或入伍起始学期。" xml:space="preserve"><value>StudentStatusChanges.Resumption.TermBeforeSuspension</value></data>
-  <data name="目标班级已不可用或不符合异动要求。" xml:space="preserve"><value>StudentStatusChanges.Review.TargetClassUnavailable</value></data>
-  <data name="跨学院转专业须先经当前转入学院审核同意。" xml:space="preserve"><value>StudentStatusChanges.Review.ReceivingCollegeApprovalRequired</value></data>
-  <data name="该申请缺少受影响学期，请驳回后重新提交。" xml:space="preserve"><value>StudentStatusChanges.Review.TermMissing</value></data>
-  <data name="异动批准后立即生效，不能选择尚未开始的学期。" xml:space="preserve"><value>StudentStatusChanges.Review.FutureTermNotAllowed</value></data>
-  <data name="存在未发布或异常考核成绩，请先处理成绩后再批准。请查看课程影响预览。" xml:space="preserve"><value>StudentStatusChanges.Review.UnpublishedGrades</value></data>
-  <data name="存在未提交的成绩，请先核对课程影响并确认归档原成绩。" xml:space="preserve"><value>StudentStatusChanges.Review.UnsubmittedGrades</value></data>
-  <data name="只有尚未进入审核的申请可以撤回。" xml:space="preserve"><value>StudentStatusChanges.Application.WithdrawBeforeReviewOnly</value></data>
-  <data name="无法完成学籍异动操作" xml:space="preserve"><value>StudentStatusChanges.Errors.Title</value></data>
-  <data name="审批类型或审核角色无效。" xml:space="preserve"><value>Approvals.Workflow.TypeOrRoleInvalid</value></data>
-  <data name="page 必须大于 0，pageSize 必须在 1 到 100 之间，且分页窗口不能超过 100000 条。" xml:space="preserve"><value>Approvals.Pagination.Invalid</value></data>
-  <data name="等待时长必须在 1 到 8760 小时之间。" xml:space="preserve"><value>Approvals.Settings.WaitDurationRange</value></data>
-  <data name="该课程不在您当前或已发布课表的修读课程中，请刷新课程列表后重试。" xml:space="preserve"><value>Approvals.Course.NotInCurrentSchedule</value></data>
-  <data name="该课程已有免修申请在审核中。" xml:space="preserve"><value>Approvals.Exemption.AlreadyPending</value></data>
-  <data name="申请已处理，不能重复审核。" xml:space="preserve"><value>Approvals.Request.AlreadyProcessed</value></data>
-  <data name="该课程已有缓考申请在审核中。" xml:space="preserve"><value>Approvals.DeferredExam.AlreadyPending</value></data>
-  <data name="只能修改已发布的成绩。" xml:space="preserve"><value>Approvals.GradeModification.PublishedOnly</value></data>
-  <data name="百分制调整后成绩必须在 0 到 100 之间。" xml:space="preserve"><value>Approvals.GradeModification.ScoreRange</value></data>
-  <data name="调整等级制或通过/不通过制成绩时必须填写有效的最终评价。" xml:space="preserve"><value>Approvals.GradeModification.FinalResultRequired</value></data>
-  <data name="该成绩已有修改申请在审批中。" xml:space="preserve"><value>Approvals.GradeModification.AlreadyPending</value></data>
-  <data name="状态不正确。" xml:space="preserve"><value>Approvals.GradeModification.InvalidState</value></data>
-  <data name="需先通过学院审核。" xml:space="preserve"><value>Approvals.GradeModification.CollegeApprovalRequired</value></data>
-  <data name="当前角色或阶段不能驳回该申请。" xml:space="preserve"><value>Approvals.Request.RejectionNotAllowed</value></data>
-  <data name="被替代课程和替代课程不能相同。" xml:space="preserve"><value>Approvals.Substitution.CoursesMustDiffer</value></data>
-  <data name="被替代课程必须是当前或已发布课表的修读课程，或已有未通过成绩的课程。" xml:space="preserve"><value>Approvals.Substitution.OriginalCourseRequired</value></data>
-  <data name="替代课程必须具有已发布且及格的成绩。" xml:space="preserve"><value>Approvals.Substitution.PassingPublishedGradeRequired</value></data>
-  <data name="该课程组合未配置适用的等价课程规则，暂不能申请替代。" xml:space="preserve"><value>Approvals.Substitution.EquivalencyRuleMissing</value></data>
-  <data name="该课程已有替代申请在审核中。" xml:space="preserve"><value>Approvals.Substitution.AlreadyPending</value></data>
-  <data name="无法完成" xml:space="preserve"><value>Approvals.Errors.Title</value></data>
+  <data name="StudentStatusChanges.Page.Range" xml:space="preserve"><value>页码必须大于 0，且每页条数应在 1 至 100 之间。</value></data>
+  <data name="StudentStatusChanges.StudentProfile.NotLinked" xml:space="preserve"><value>当前账号未关联学生档案。</value></data>
+  <data name="StudentStatusChanges.Search.MinimumLength" xml:space="preserve"><value>请输入至少两个字符的学号或姓名。</value></data>
+  <data name="StudentStatusChanges.Discharge.InvalidDate" xml:space="preserve"><value>请填写不晚于今天的有效退役日期，备注不超过 500 字。</value></data>
+  <data name="StudentStatusChanges.Discharge.RetainedStatusRequired" xml:space="preserve"><value>仅保留学籍期间可以登记退役信息。</value></data>
+  <data name="StudentStatusChanges.Discharge.EnlistmentDateMissing" xml:space="preserve"><value>缺少已批准的入伍日期，需先核实历史学籍记录。</value></data>
+  <data name="StudentStatusChanges.Discharge.DateBeforeEnlistment" xml:space="preserve"><value>退役日期不能早于入伍日期。</value></data>
+  <data name="StudentStatusChanges.Application.TermMissing" xml:space="preserve"><value>该申请缺少受影响学期，请重新提交申请。</value></data>
+  <data name="StudentStatusChanges.Application.CancelReasonLength" xml:space="preserve"><value>请填写 10 至 500 字的取消原因。</value></data>
+  <data name="StudentStatusChanges.Booking.ChangeNotEffective" xml:space="preserve"><value>只有已生效且具有起始学期的异动可以处理预约。</value></data>
+  <data name="StudentStatusChanges.Booking.Unavailable" xml:space="preserve"><value>预约已取消、已过期或不属于本次异动范围。</value></data>
+  <data name="StudentStatusChanges.Booking.AlreadyProcessed" xml:space="preserve"><value>该预约已由本次异动处理过，不能重复取消。</value></data>
+  <data name="StudentStatusChanges.Student.Archived" xml:space="preserve"><value>学生档案已归档，不能发起新的学籍异动。</value></data>
+  <data name="StudentStatusChanges.Application.InvalidForCurrentStatus" xml:space="preserve"><value>当前学籍状态不能申请该类异动。</value></data>
+  <data name="StudentStatusChanges.Enlistment.DateRequired" xml:space="preserve"><value>入伍保留学籍须填写不晚于今天的入伍日期。</value></data>
+  <data name="StudentStatusChanges.Enlistment.DateBeforeEnrollment" xml:space="preserve"><value>在校生入伍日期不能早于入学日期；新生保留入学资格需另行办理。</value></data>
+  <data name="StudentStatusChanges.Resumption.DischargeDateRequired" xml:space="preserve"><value>退役复学须填写不晚于今天且不早于入伍日期的退役日期。</value></data>
+  <data name="StudentStatusChanges.Resumption.DischargeDateMismatch" xml:space="preserve"><value>复学申请的退役日期与最新登记不一致，请先更正退役登记。</value></data>
+  <data name="StudentStatusChanges.Application.EffectiveTermRequired" xml:space="preserve"><value>申请必须选择有效的生效学期。</value></data>
+  <data name="StudentStatusChanges.Application.FutureTermNotAllowed" xml:space="preserve"><value>异动当前在批准后立即生效，不能选择尚未开始的学期。</value></data>
+  <data name="StudentStatusChanges.Application.TargetClassInvalid" xml:space="preserve"><value>目标班级不符合异动类型要求。</value></data>
+  <data name="StudentStatusChanges.Application.DemotionTargetGrade" xml:space="preserve"><value>降级目标班级须属于本专业的较低年级。</value></data>
+  <data name="StudentStatusChanges.Application.AlreadyPending" xml:space="preserve"><value>已有一项学籍异动正在审核中。</value></data>
+  <data name="StudentStatusChanges.Correction.ReasonAndStatusRequired" xml:space="preserve"><value>请填写至少 10 个字的纠错原因，并选择有效的学籍状态。</value></data>
+  <data name="StudentStatusChanges.Correction.ArchivedStudent" xml:space="preserve"><value>学生档案已归档，不能直接纠错。</value></data>
+  <data name="StudentStatusChanges.Correction.RecordChanged" xml:space="preserve"><value>学籍状态或班级已变化，请刷新后重新核对。</value></data>
+  <data name="StudentStatusChanges.Correction.NoChanges" xml:space="preserve"><value>纠错前后的状态和班级没有变化。</value></data>
+  <data name="StudentStatusChanges.Correction.TargetClassUnavailable" xml:space="preserve"><value>目标班级不存在或不可用。</value></data>
+  <data name="StudentStatusChanges.Correction.HasRelatedRecords" xml:space="preserve"><value>该学生或相关班级已有教学、考试或学籍异动记录，不能直接纠错；请按学籍异动流程处理并核对历史数据。</value></data>
+  <data name="StudentStatusChanges.Review.NotAtReceivingCollege" xml:space="preserve"><value>当前申请不在待转入学院审核阶段。</value></data>
+  <data name="StudentStatusChanges.Review.ReceivingCollegeCommentRequired" xml:space="preserve"><value>转入学院驳回时必须填写审核意见。</value></data>
+  <data name="StudentStatusChanges.Application.StateChanged" xml:space="preserve"><value>申请状态已发生变化，请刷新后重试。</value></data>
+  <data name="StudentStatusChanges.Review.ActionNotAllowed" xml:space="preserve"><value>当前角色或审核阶段不允许执行该操作。</value></data>
+  <data name="StudentStatusChanges.Review.StudentStatusChanged" xml:space="preserve"><value>学生学籍状态已发生变化，请重新核对申请。</value></data>
+  <data name="StudentStatusChanges.Review.StudentClassChanged" xml:space="preserve"><value>学生班级已发生变化，请重新核对申请。</value></data>
+  <data name="StudentStatusChanges.Review.DischargeRecordChanged" xml:space="preserve"><value>退役日期登记已变化，请驳回申请并重新提交。</value></data>
+  <data name="StudentStatusChanges.Resumption.TargetClassUnavailable" xml:space="preserve"><value>复学目标班级已不可用或不属于原专业。</value></data>
+  <data name="StudentStatusChanges.Resumption.EffectiveTermMissing" xml:space="preserve"><value>复学申请缺少生效学期，请驳回后重新提交。</value></data>
+  <data name="StudentStatusChanges.Resumption.FutureTermNotAllowed" xml:space="preserve"><value>复学批准后立即生效，不能选择尚未开始的学期。</value></data>
+  <data name="StudentStatusChanges.Resumption.HistoryMissing" xml:space="preserve"><value>缺少带起始学期的休学或入伍记录，无法安全调整复学班级，请先核实历史学籍。</value></data>
+  <data name="StudentStatusChanges.Resumption.TermBeforeSuspension" xml:space="preserve"><value>复学生效学期不能早于休学或入伍起始学期。</value></data>
+  <data name="StudentStatusChanges.Review.TargetClassUnavailable" xml:space="preserve"><value>目标班级已不可用或不符合异动要求。</value></data>
+  <data name="StudentStatusChanges.Review.ReceivingCollegeApprovalRequired" xml:space="preserve"><value>跨学院转专业须先经当前转入学院审核同意。</value></data>
+  <data name="StudentStatusChanges.Review.TermMissing" xml:space="preserve"><value>该申请缺少受影响学期，请驳回后重新提交。</value></data>
+  <data name="StudentStatusChanges.Review.FutureTermNotAllowed" xml:space="preserve"><value>异动批准后立即生效，不能选择尚未开始的学期。</value></data>
+  <data name="StudentStatusChanges.Review.UnpublishedGrades" xml:space="preserve"><value>存在未发布或异常考核成绩，请先处理成绩后再批准。请查看课程影响预览。</value></data>
+  <data name="StudentStatusChanges.Review.UnsubmittedGrades" xml:space="preserve"><value>存在未提交的成绩，请先核对课程影响并确认归档原成绩。</value></data>
+  <data name="StudentStatusChanges.Application.WithdrawBeforeReviewOnly" xml:space="preserve"><value>只有尚未进入审核的申请可以撤回。</value></data>
+  <data name="StudentStatusChanges.Errors.Title" xml:space="preserve"><value>无法完成学籍异动操作</value></data>
+  <data name="Approvals.Workflow.TypeOrRoleInvalid" xml:space="preserve"><value>审批类型或审核角色无效。</value></data>
+  <data name="Approvals.Pagination.Invalid" xml:space="preserve"><value>page 必须大于 0，pageSize 必须在 1 到 100 之间，且分页窗口不能超过 100000 条。</value></data>
+  <data name="Approvals.Settings.WaitDurationRange" xml:space="preserve"><value>等待时长必须在 1 到 8760 小时之间。</value></data>
+  <data name="Approvals.Course.NotInCurrentSchedule" xml:space="preserve"><value>该课程不在您当前或已发布课表的修读课程中，请刷新课程列表后重试。</value></data>
+  <data name="Approvals.Exemption.AlreadyPending" xml:space="preserve"><value>该课程已有免修申请在审核中。</value></data>
+  <data name="Approvals.Request.AlreadyProcessed" xml:space="preserve"><value>申请已处理，不能重复审核。</value></data>
+  <data name="Approvals.DeferredExam.AlreadyPending" xml:space="preserve"><value>该课程已有缓考申请在审核中。</value></data>
+  <data name="Approvals.GradeModification.PublishedOnly" xml:space="preserve"><value>只能修改已发布的成绩。</value></data>
+  <data name="Approvals.GradeModification.ScoreRange" xml:space="preserve"><value>百分制调整后成绩必须在 0 到 100 之间。</value></data>
+  <data name="Approvals.GradeModification.FinalResultRequired" xml:space="preserve"><value>调整等级制或通过/不通过制成绩时必须填写有效的最终评价。</value></data>
+  <data name="Approvals.GradeModification.AlreadyPending" xml:space="preserve"><value>该成绩已有修改申请在审批中。</value></data>
+  <data name="Approvals.GradeModification.InvalidState" xml:space="preserve"><value>状态不正确。</value></data>
+  <data name="Approvals.GradeModification.CollegeApprovalRequired" xml:space="preserve"><value>需先通过学院审核。</value></data>
+  <data name="Approvals.Request.RejectionNotAllowed" xml:space="preserve"><value>当前角色或阶段不能驳回该申请。</value></data>
+  <data name="Approvals.Substitution.CoursesMustDiffer" xml:space="preserve"><value>被替代课程和替代课程不能相同。</value></data>
+  <data name="Approvals.Substitution.OriginalCourseRequired" xml:space="preserve"><value>被替代课程必须是当前或已发布课表的修读课程，或已有未通过成绩的课程。</value></data>
+  <data name="Approvals.Substitution.PassingPublishedGradeRequired" xml:space="preserve"><value>替代课程必须具有已发布且及格的成绩。</value></data>
+  <data name="Approvals.Substitution.EquivalencyRuleMissing" xml:space="preserve"><value>该课程组合未配置适用的等价课程规则，暂不能申请替代。</value></data>
+  <data name="Approvals.Substitution.AlreadyPending" xml:space="preserve"><value>该课程已有替代申请在审核中。</value></data>
+  <data name="Approvals.Errors.Title" xml:space="preserve"><value>无法完成</value></data>
   <data name="AcademicCalendar.Errors.Title" xml:space="preserve"><value>无法完成校历操作</value></data>
   <data name="AcademicCalendar.Year.Range" xml:space="preserve"><value>年份必须在 2000 至 2100 之间。</value></data>
   <data name="AcademicCalendar.Holiday.SourceUnavailable" xml:space="preserve"><value>无法获取节假日数据，请检查网络后重试。</value></data>

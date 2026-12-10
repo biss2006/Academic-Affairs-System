@@ -1779,8 +1779,8 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
       </section>
       <section v-if="activeTab === 'reviews'" class="panel">
         <el-alert v-if="targetApprovalId && route.query.tab === 'reviews'" :closable="false" type="info" show-icon>
-          {{ getDisplayLocale().startsWith('zh') ? '正在查看审批中心指定的材料。' : 'Showing the declaration selected in the approval center.' }}
-          <el-button link type="primary" @click="router.replace({ query: { tab: 'reviews' } }).then(() => load())">{{ getDisplayLocale().startsWith('zh') ? '查看全部' : 'Show all' }}</el-button>
+          {{ t('assessmentTemplate.selectedDeclaration') }}
+          <el-button link type="primary" @click="router.replace({ query: { tab: 'reviews' } }).then(() => load())">{{ t('approvalCenter.selection.showAll') }}</el-button>
         </el-alert>
         <div class="title">
           <div>
@@ -2101,8 +2101,8 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
       </section>
       <section v-if="activeTab === 'appeals'" class="panel">
         <el-alert v-if="targetApprovalId && route.query.tab === 'appeals'" :closable="false" type="info" show-icon>
-          {{ getDisplayLocale().startsWith('zh') ? '正在查看审批中心指定的申诉。' : 'Showing the appeal selected in the approval center.' }}
-          <el-button link type="primary" @click="router.replace({ query: { tab: 'appeals' } }).then(() => load())">{{ getDisplayLocale().startsWith('zh') ? '查看全部' : 'Show all' }}</el-button>
+          {{ t('assessmentTemplate.selectedAppeal') }}
+          <el-button link type="primary" @click="router.replace({ query: { tab: 'appeals' } }).then(() => load())">{{ t('approvalCenter.selection.showAll') }}</el-button>
         </el-alert>
         <div class="title">
           <div>
@@ -2599,13 +2599,13 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
                 'assessmentTemplate.httpHTTPSLinkToInstitutionalMaterialsOrTrustedEvidence',
               )
             " /></el-form-item
-        ><el-form-item v-if="declarationDialog" :label="getDisplayLocale().startsWith('zh') ? '证明附件（编辑时新增）' : 'Evidence attachments (add when editing)'">
+        ><el-form-item v-if="declarationDialog" :label="t('assessmentTemplate.editEvidenceAttachments')">
           <AttachmentPicker policy-endpoint="/approval-attachments/policy/AssessmentDeclaration" @change="declarationAttachments = $event" />
         </el-form-item><el-alert
           type="info"
           :closable="false"
           :title="
-            getDisplayLocale().startsWith('zh') ? '请填写证明说明、证明链接或上传附件。' : 'Provide an evidence description, a link, or an attachment.'
+            t('assessmentTemplate.evidenceRequired')
           " /></el-form
       ><template #footer
         ><el-button @click="declarationDialog = false">{{

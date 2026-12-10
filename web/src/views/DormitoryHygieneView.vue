@@ -1826,8 +1826,8 @@ onBeforeUnmount(() => {
       ></template>
       <section v-else-if="activeTab === 'applications'" class="panel">
         <el-alert v-if="targetApplicationId" :closable="false" type="info" show-icon>
-          {{ getDisplayLocale().startsWith('zh') ? '正在查看审批中心指定的申请。' : 'Showing the application selected in the approval center.' }}
-          <el-button link type="primary" @click="router.replace({ query: {} }).then(() => loadApps(1))">{{ getDisplayLocale().startsWith('zh') ? '查看全部' : 'Show all' }}</el-button>
+          {{ t('dormTemplate.selectedApplication') }}
+          <el-button link type="primary" @click="router.replace({ query: {} }).then(() => loadApps(1))">{{ t('approvalCenter.selection.showAll') }}</el-button>
         </el-alert>
         <div class="title">
           <div>

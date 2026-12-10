@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { getDisplayLocale } from "../i18n";
 import { useI18n } from "vue-i18n";
-const { t } = useI18n();
+const { t, te } = useI18n();
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
@@ -181,20 +181,19 @@ const attachmentPolicies = ref<{ approvalType: string; allowedExtensions: string
 const attachmentPolicySaving = ref("");
 const attachmentStorage = ref({ provider: 'Local', s3Configured: false });
 const attachmentStorageSaving = ref(false);
-const attachmentText = (cn: string, en: string) => getDisplayLocale().startsWith("zh") ? cn : en;
 const applicationLinks = computed(() => {
   const roles = auth.user?.roles ?? [];
   const has = (...required: string[]) => required.some(role => roles.includes(role));
   const links: { label: string; path: string; plugin?: string; visible: boolean }[] = [
-    { label: attachmentText('学籍异动申请', 'Student status change'), path: '/student-status-changes', plugin: 'mingxu.student-services', visible: has('Student', 'Counselor', 'CollegeAdmin', 'AcademicAdmin', 'SuperAdmin') },
-    { label: attachmentText('住宿申请', 'Housing application'), path: '/dormitory-hygiene', plugin: 'mingxu.campus-services', visible: has('Student') },
-    { label: attachmentText('综合测评材料与申诉', 'Assessment declarations and appeals'), path: '/comprehensive-assessments', plugin: 'mingxu.comprehensive-assessment', visible: has('Student') },
-    { label: attachmentText('成绩异议', 'Grade appeal'), path: '/grades', visible: has('Student') },
-    { label: attachmentText('考勤申诉', 'Attendance appeal'), path: '/my-attendance', visible: has('Student') },
-    { label: attachmentText('校园报名', 'Campus registration'), path: '/campus-registrations', plugin: 'mingxu.campus-services', visible: has('Student') },
-    { label: attachmentText('教室借用', 'Classroom reservation'), path: '/classroom-reservations', plugin: 'mingxu.campus-services', visible: roles.length > 0 },
-    { label: attachmentText('课程申报', 'Course application'), path: '/teaching-preferences', visible: has('Teacher') },
-    { label: attachmentText('学生处分申请', 'Student discipline'), path: '/student-disciplines', visible: has('Counselor', 'CollegeAdmin', 'AcademicAdmin', 'StudentAffairsAdmin', 'SuperAdmin') },
+    { label: t('approvalCenter.applicationLinks.studentStatusChange'), path: '/student-status-changes', plugin: 'mingxu.student-services', visible: has('Student', 'Counselor', 'CollegeAdmin', 'AcademicAdmin', 'SuperAdmin') },
+    { label: t('approvalCenter.applicationLinks.housing'), path: '/dormitory-hygiene', plugin: 'mingxu.campus-services', visible: has('Student') },
+    { label: t('approvalCenter.applicationLinks.assessments'), path: '/comprehensive-assessments', plugin: 'mingxu.comprehensive-assessment', visible: has('Student') },
+    { label: t('approvalCenterExtra.gradeAppeal'), path: '/grades', visible: has('Student') },
+    { label: t('approvalCenter.applicationLinks.attendanceAppeal'), path: '/my-attendance', visible: has('Student') },
+    { label: t('approvalCenter.applicationLinks.campusRegistration'), path: '/campus-registrations', plugin: 'mingxu.campus-services', visible: has('Student') },
+    { label: t('approvalCenterExtra.classroom'), path: '/classroom-reservations', plugin: 'mingxu.campus-services', visible: roles.length > 0 },
+    { label: t('approvalCenterExtra.teacherCourse'), path: '/teaching-preferences', visible: has('Teacher') },
+    { label: t('approvalCenter.applicationLinks.studentDiscipline'), path: '/student-disciplines', visible: has('Counselor', 'CollegeAdmin', 'AcademicAdmin', 'StudentAffairsAdmin', 'SuperAdmin') },
   ];
   return links.filter(link => link.visible && plugins.isEnabled(link.plugin));
 });
@@ -612,23 +611,8 @@ async function openAuditDetail(item: any) {
 }
 
 function auditStatus(value: string) {
-  const labels: Record<string, [string, string]> = {
-    Draft: ['草稿', 'Draft'], Submitted: ['已提交', 'Submitted'], Pending: ['待处理', 'Pending'],
-    PendingReview: ['待审核', 'Pending review'], TeacherSubmitted: ['待学院审核', 'Pending college review'],
-    CounselorApproved: ['辅导员已通过', 'Counselor approved'], CollegeApproved: ['学院已通过', 'College approved'],
-    Approved: ['已通过', 'Approved'], Rejected: ['已驳回', 'Rejected'], Returned: ['已退回', 'Returned'],
-    Published: ['已发布', 'Published'], Cancelled: ['已取消', 'Cancelled'], Withdrawn: ['已撤回', 'Withdrawn'],
-    Effective: ['已生效', 'Effective'], Completed: ['已完成', 'Completed'], Waived: ['已豁免', 'Waived'],
-    Reviewed: ['已复评', 'Reviewed'], Rework: ['需整改', 'Rework'], InProgress: ['进行中', 'In progress'],
-    PendingPayment: ['待缴费', 'Pending payment'], Waitlisted: ['候补', 'Waitlisted'],
-    ModificationPending: ['成绩修改审批中', 'Grade modification pending'], Resolved: ['已完成', 'Resolved'],
-    ModificationRejected: ['成绩修改已驳回', 'Grade modification rejected'], Lifted: ['已解除', 'Lifted'], Revoked: ['已撤销', 'Revoked'],
-    approved: ['通过', 'Approved'], rejected: ['驳回', 'Rejected'], legacyReviewed: ['已审核（历史记录）', 'Reviewed (legacy)'],
-    receivingCollegeReview: ['接收学院审核', 'Receiving college review'],
-    counselor: ['辅导员', 'Counselor'], college: ['学院', 'College'], final: ['终审', 'Final'],
-  };
-  const label = labels[value];
-  return label ? attachmentText(label[0], label[1]) : value;
+  const key = `approvalCenter.audit.statuses.${value}`;
+  return te(key) ? t(key) : value;
 }
 
 function auditTime(value: string) {
@@ -648,13 +632,13 @@ async function openApplicationWindows() {
 
 async function saveApplicationWindow(item: any) {
   if (item.startsAt && item.endsAt && item.startsAt >= item.endsAt) {
-    ElMessage.error(attachmentText('结束时间必须晚于开始时间。', 'The end must be after the start.'));
+    ElMessage.error(t('approvalCenter.applicationWindows.invalidRange'));
     return;
   }
   applicationWindowSaving.value = item.type;
   try {
     await http.put(`/approval-application-windows/${item.type}`, { startsAt: item.startsAt?.toISOString() ?? null, endsAt: item.endsAt?.toISOString() ?? null });
-    ElMessage.success(attachmentText('设置已保存', 'Settings saved'));
+    ElMessage.success(t('approvalCenter.settingsSaved'));
   } catch (e) { ElMessage.error(apiErrorMessage(e)); }
   finally { applicationWindowSaving.value = ''; }
 }
@@ -665,7 +649,7 @@ async function saveArchiveSettings(item: any) {
     const departments = (item.departmentsText as string).split(/[、,，\n]/).map(x => x.trim()).filter(Boolean);
     await http.put(`/approval-archive-settings/${item.type}`, { departments });
     item.departmentsText = [...new Set(departments)].join('、');
-    ElMessage.success(attachmentText('设置已保存', 'Settings saved'));
+    ElMessage.success(t('approvalCenter.settingsSaved'));
   } catch (e) { ElMessage.error(apiErrorMessage(e)); }
   finally { archiveSaving.value = ''; }
 }
@@ -680,7 +664,7 @@ async function openAttachmentSettings() {
 
 async function saveAttachmentStorage() {
   attachmentStorageSaving.value = true;
-  try { await http.put('/approval-attachment-storage', { provider: attachmentStorage.value.provider }); ElMessage.success(attachmentText('设置已保存', 'Settings saved')); }
+  try { await http.put('/approval-attachment-storage', { provider: attachmentStorage.value.provider }); ElMessage.success(t('approvalCenter.settingsSaved')); }
   catch (e) { ElMessage.error(apiErrorMessage(e)); }
   finally { attachmentStorageSaving.value = false; }
 }
@@ -689,7 +673,7 @@ async function saveAttachmentPolicy(policy: any) {
   attachmentPolicySaving.value = policy.approvalType;
   try {
     await http.put(`/approval-attachment-policies/${policy.approvalType}`, policy);
-    ElMessage.success(attachmentText('设置已保存', 'Settings saved'));
+    ElMessage.success(t('approvalCenter.settingsSaved'));
   } catch (e) { ElMessage.error(apiErrorMessage(e)); }
   finally { attachmentPolicySaving.value = ''; }
 }
@@ -870,8 +854,8 @@ function approvalLabel(item: any) {
   if (item.type === "TeachingImprovement")
     return t("approvalCenterExtra.teachingImprovement");
   if (item.type === "GraduationClearance") return t("approvalCenterClearance");
-  if (item.type === "StudentLeave") return attachmentText("学生请假", "Student leave");
-  if (item.type === "StudentDiscipline") return attachmentText("学生处分", "Student discipline");
+  if (item.type === "StudentLeave") return t('approvalCenter.studentLeave');
+  if (item.type === "StudentDiscipline") return t('approvalCenter.studentDiscipline');
   const extra: Record<string, string> = {
     GradeSubmissionBatch: "gradeBatch",
     ExperimentGradeSheet: "experimentGrade",
@@ -917,7 +901,7 @@ function updateOverdueHours(value: number | undefined) {
 }
 
 function approvalStageLabel(stage: string) {
-  if (stage === "receivingCollege") return attachmentText("转入学院审核", "Receiving college review");
+  if (stage === "receivingCollege") return t('approvalCenter.receivingCollegeReview');
   if (stage === "counselor") return t("approvalCenterCounselorStage");
   if (stage === "dormitory") return t("approvalCenterDormitoryStage");
   return stage === "college"
@@ -1024,10 +1008,10 @@ onMounted(async () => {
         </p>
       </div>
       <div>
-        <el-button v-if="isSuperAdmin" @click="openAttachmentSettings">{{ attachmentText('附件规则', 'Attachment rules') }}</el-button>
-        <el-button v-if="isSuperAdmin" @click="openArchiveSettings">{{ attachmentText('存档部门', 'Archive departments') }}</el-button>
-        <el-button v-if="isSuperAdmin" @click="openApplicationWindows">{{ attachmentText('申请时间', 'Application windows') }}</el-button>
-        <el-button v-if="auditTypes.length" @click="openAudit">{{ attachmentText('审批审计', 'Approval audit') }}</el-button>
+        <el-button v-if="isSuperAdmin" @click="openAttachmentSettings">{{ t('approvalCenter.attachments.open') }}</el-button>
+        <el-button v-if="isSuperAdmin" @click="openArchiveSettings">{{ t('approvalCenter.archive.open') }}</el-button>
+        <el-button v-if="isSuperAdmin" @click="openApplicationWindows">{{ t('approvalCenter.applicationWindows.open') }}</el-button>
+        <el-button v-if="auditTypes.length" @click="openAudit">{{ t('approvalCenter.audit.title') }}</el-button>
         <el-button v-if="isSuperAdmin" @click="openWorkflowSettings">{{
           t("approvalCenterExtra.settings")
         }}</el-button>
@@ -1037,70 +1021,70 @@ onMounted(async () => {
       </div>
     </section>
 
-    <el-dialog v-model="auditDialog" :title="attachmentText('审批审计', 'Approval audit')" width="min(1000px, 95vw)">
-      <p>{{ attachmentText('按审批类型查看权限范围内的全部状态；查看记录可查阅已保存的审核事件。', 'View all statuses within your scope by approval type and inspect recorded decisions.') }}</p>
+    <el-dialog v-model="auditDialog" :title="t('approvalCenter.audit.title')" width="min(1000px, 95vw)">
+      <p>{{ t('approvalCenter.audit.hint') }}</p>
       <el-select v-model="auditType" @change="auditPage = 1; loadAudit()">
         <el-option v-for="type in auditTypes" :key="type" :value="type" :label="approvalCountLabel(type)" />
       </el-select>
       <el-table v-loading="auditLoading" :data="auditRows">
-        <el-table-column prop="title" :label="attachmentText('事项', 'Item')" min-width="220" />
-        <el-table-column :label="attachmentText('当前状态', 'Current status')" min-width="150"><template #default="{ row }">{{ auditStatus(row.status) }}</template></el-table-column>
-        <el-table-column :label="attachmentText('申请时间', 'Application time')" min-width="180"><template #default="{ row }">{{ auditTime(row.time) }}</template></el-table-column>
-        <el-table-column :label="attachmentText('操作', 'Action')" width="90"><template #default="{ row }"><el-button link type="primary" @click="openAuditDetail(row)">{{ attachmentText('查看', 'View') }}</el-button></template></el-table-column>
+        <el-table-column prop="title" :label="t('approvalCenter.audit.item')" min-width="220" />
+        <el-table-column :label="t('approvalCenter.audit.currentStatus')" min-width="150"><template #default="{ row }">{{ auditStatus(row.status) }}</template></el-table-column>
+        <el-table-column :label="t('approvalCenter.audit.applicationTime')" min-width="180"><template #default="{ row }">{{ auditTime(row.time) }}</template></el-table-column>
+        <el-table-column :label="t('approvalCenter.action')" width="90"><template #default="{ row }"><el-button link type="primary" @click="openAuditDetail(row)">{{ t('approvalCenter.audit.view') }}</el-button></template></el-table-column>
       </el-table>
       <el-pagination v-if="auditTotal > 20" v-model:current-page="auditPage" layout="prev, pager, next" :page-size="20" :total="auditTotal" @current-change="loadAudit" />
     </el-dialog>
     <el-dialog v-model="auditDetailDialog" :title="auditTitle" width="min(800px, 95vw)">
-      <el-alert :closable="false" type="info" show-icon :title="attachmentText('历史记录仅包含系统当时保存的信息；旧记录或被覆盖的历史无法补回。', 'History includes only information saved at the time; older or overwritten history cannot be recovered.')" />
-      <p v-if="auditDetail?.description"><strong>{{ attachmentText('当前申请说明：', 'Current application details: ') }}</strong>{{ auditDetail.description }}</p>
-      <h4>{{ attachmentText('审核事件', 'Review events') }}</h4>
+      <el-alert :closable="false" type="info" show-icon :title="t('approvalCenter.audit.historyHint')" />
+      <p v-if="auditDetail?.description"><strong>{{ t('approvalCenter.audit.applicationDetails') }}</strong>{{ auditDetail.description }}</p>
+      <h4>{{ t('approvalCenter.audit.reviewEvents') }}</h4>
       <el-table :data="auditDetail?.events ?? []">
-        <el-table-column :label="attachmentText('时间', 'Time')" min-width="180"><template #default="{ row }">{{ auditTime(row.time) }}</template></el-table-column>
-        <el-table-column :label="attachmentText('处理人', 'Reviewer')" min-width="120"><template #default="{ row }">{{ row.actorName || row.actorId }}</template></el-table-column>
-        <el-table-column :label="attachmentText('阶段', 'Stage')" min-width="100"><template #default="{ row }">{{ row.stage ? auditStatus(row.stage) : '—' }}</template></el-table-column>
-        <el-table-column :label="attachmentText('结果', 'Decision')" min-width="100"><template #default="{ row }">{{ auditStatus(row.action) }}</template></el-table-column>
-        <el-table-column prop="comment" :label="attachmentText('意见', 'Comment')" min-width="180" />
+        <el-table-column :label="t('approvalCenter.audit.time')" min-width="180"><template #default="{ row }">{{ auditTime(row.time) }}</template></el-table-column>
+        <el-table-column :label="t('approvalCenter.audit.reviewer')" min-width="120"><template #default="{ row }">{{ row.actorName || row.actorId }}</template></el-table-column>
+        <el-table-column :label="t('approvalCenter.audit.stage')" min-width="100"><template #default="{ row }">{{ row.stage ? auditStatus(row.stage) : '—' }}</template></el-table-column>
+        <el-table-column :label="t('approvalCenter.audit.decision')" min-width="100"><template #default="{ row }">{{ auditStatus(row.action) }}</template></el-table-column>
+        <el-table-column prop="comment" :label="t('approvalCenter.audit.comment')" min-width="180" />
       </el-table>
       <template v-if="auditDetail?.progress">
-        <h4>{{ attachmentText('当前记录中的流程信息', 'Workflow information on the current record') }}</h4>
-        <p v-if="auditDetail.progress.historyIncomplete">{{ attachmentText('当前记录的流程历史不完整。', 'The workflow history is incomplete.') }}</p>
+        <h4>{{ t('approvalCenter.audit.workflowInfo') }}</h4>
+        <p v-if="auditDetail.progress.historyIncomplete">{{ t('approvalCenter.audit.incompleteWorkflow') }}</p>
         <ul><li v-for="(step, index) in auditDetail.progress.steps" :key="index">{{ progressLabel(step.kind) }} · {{ auditTime(step.time) }} <span v-if="step.comment"> · {{ step.comment }}</span></li></ul>
       </template>
     </el-dialog>
-    <el-dialog v-model="applicationWindowsDialog" :title="attachmentText('申请时间限制', 'Application windows')" width="min(1000px, 95vw)">
-      <p>{{ attachmentText('按事项设置允许提交的时间，留空表示该方向不限制。时间按当前设备时区显示；开始时间包含，结束时间不包含。原有业务时间规则仍然生效。', 'Set submission windows by type. Empty fields have no limit. Times use your device time zone; the start is inclusive and the end is exclusive. Existing business rules still apply.') }}</p>
+    <el-dialog v-model="applicationWindowsDialog" :title="t('approvalCenter.applicationWindows.title')" width="min(1000px, 95vw)">
+      <p>{{ t('approvalCenter.applicationWindows.hint') }}</p>
       <el-table :data="applicationWindows">
-        <el-table-column :label="attachmentText('审批业务', 'Approval type')" min-width="150"><template #default="{ row }">{{ approvalCountLabel(row.type) }}</template></el-table-column>
-        <el-table-column :label="attachmentText('开始时间', 'Start')" min-width="220"><template #default="{ row }"><el-date-picker v-model="row.startsAt" type="datetime" clearable /></template></el-table-column>
-        <el-table-column :label="attachmentText('结束时间', 'End')" min-width="220"><template #default="{ row }"><el-date-picker v-model="row.endsAt" type="datetime" clearable /></template></el-table-column>
-        <el-table-column :label="attachmentText('操作', 'Action')" width="90"><template #default="{ row }"><el-button link type="primary" :loading="applicationWindowSaving === row.type" :disabled="!!applicationWindowSaving" @click="saveApplicationWindow(row)">{{ t('businessLabels.save') }}</el-button></template></el-table-column>
+        <el-table-column :label="t('approvalCenter.approvalType')" min-width="150"><template #default="{ row }">{{ approvalCountLabel(row.type) }}</template></el-table-column>
+        <el-table-column :label="t('approvalCenter.applicationWindows.start')" min-width="220"><template #default="{ row }"><el-date-picker v-model="row.startsAt" type="datetime" clearable /></template></el-table-column>
+        <el-table-column :label="t('approvalCenter.applicationWindows.end')" min-width="220"><template #default="{ row }"><el-date-picker v-model="row.endsAt" type="datetime" clearable /></template></el-table-column>
+        <el-table-column :label="t('approvalCenter.action')" width="90"><template #default="{ row }"><el-button link type="primary" :loading="applicationWindowSaving === row.type" :disabled="!!applicationWindowSaving" @click="saveApplicationWindow(row)">{{ t('businessLabels.save') }}</el-button></template></el-table-column>
       </el-table>
     </el-dialog>
-    <el-dialog v-model="archiveSettingsDialog" :title="attachmentText('申请表存档部门', 'Form archive departments')" width="min(800px, 95vw)">
-      <p>{{ attachmentText('按审批类型设置存档部门，多个部门请用顿号或逗号分隔。', 'Configure departments by approval type, separated by commas.') }}</p>
+    <el-dialog v-model="archiveSettingsDialog" :title="t('approvalCenter.archive.title')" width="min(800px, 95vw)">
+      <p>{{ t('approvalCenter.archive.hint') }}</p>
       <el-table :data="archiveSettings">
-        <el-table-column :label="attachmentText('审批业务', 'Approval type')" min-width="150"><template #default="{ row }">{{ row.type === 'StudentLeave' ? attachmentText('学生请假', 'Student leave') : approvalLabel({ type: row.type }) }}</template></el-table-column>
-        <el-table-column :label="attachmentText('存档部门', 'Departments')" min-width="280"><template #default="{ row }"><el-input v-model="row.departmentsText" /></template></el-table-column>
-        <el-table-column :label="attachmentText('操作', 'Action')" width="90"><template #default="{ row }"><el-button link type="primary" :loading="archiveSaving === row.type" :disabled="!!archiveSaving" @click="saveArchiveSettings(row)">{{ t('businessLabels.save') }}</el-button></template></el-table-column>
+        <el-table-column :label="t('approvalCenter.approvalType')" min-width="150"><template #default="{ row }">{{ row.type === 'StudentLeave' ? t('approvalCenter.studentLeave') : approvalLabel({ type: row.type }) }}</template></el-table-column>
+        <el-table-column :label="t('approvalCenter.archive.departments')" min-width="280"><template #default="{ row }"><el-input v-model="row.departmentsText" /></template></el-table-column>
+        <el-table-column :label="t('approvalCenter.action')" width="90"><template #default="{ row }"><el-button link type="primary" :loading="archiveSaving === row.type" :disabled="!!archiveSaving" @click="saveArchiveSettings(row)">{{ t('businessLabels.save') }}</el-button></template></el-table-column>
       </el-table>
     </el-dialog>
-    <el-dialog v-model="attachmentSettingsDialog" :title="attachmentText('审批附件规则', 'Approval attachment rules')" width="min(960px, 95vw)">
+    <el-dialog v-model="attachmentSettingsDialog" :title="t('approvalCenter.attachments.title')" width="min(960px, 95vw)">
       <div class="workflow-setting-row">
-        <strong>{{ attachmentText('新附件存储方式', 'Storage for new attachments') }}</strong>
+        <strong>{{ t('approvalCenter.attachments.storage') }}</strong>
         <el-select v-model="attachmentStorage.provider">
-          <el-option :label="attachmentText('本地存储', 'Local storage')" value="Local" />
-          <el-option :label="attachmentText('S3 兼容存储', 'S3-compatible storage')" value="S3" :disabled="!attachmentStorage.s3Configured" />
+          <el-option :label="t('approvalCenter.attachments.localStorage')" value="Local" />
+          <el-option :label="t('approvalCenter.attachments.s3Storage')" value="S3" :disabled="!attachmentStorage.s3Configured" />
         </el-select>
         <el-button :loading="attachmentStorageSaving" @click="saveAttachmentStorage">{{ t('businessLabels.save') }}</el-button>
       </div>
-      <p>{{ attachmentText('S3 地址和凭据通过服务器配置提供；切换方式后，原附件仍从原存储读取。', 'Configure S3 endpoint and credentials on the server. Existing attachments continue to use their original storage.') }}</p>
-      <p>{{ attachmentText('按审批业务配置允许的文件扩展名、单个文件的最大字节数和附件数量。', 'Configure allowed extensions, maximum bytes per file, and number of attachments for each approval type.') }}</p>
+      <p>{{ t('approvalCenter.attachments.storageHint') }}</p>
+      <p>{{ t('approvalCenter.attachments.policyHint') }}</p>
       <el-table :data="attachmentPolicies">
-        <el-table-column :label="attachmentText('审批业务', 'Approval type')" min-width="160"><template #default="{ row }">{{ approvalLabel({ type: row.approvalType }) }}</template></el-table-column>
-        <el-table-column :label="attachmentText('允许的扩展名（逗号分隔）', 'Extensions (comma separated)')" min-width="220"><template #default="{ row }"><el-input v-model="row.allowedExtensions" /></template></el-table-column>
-        <el-table-column :label="attachmentText('单文件大小（字节）', 'Maximum bytes')" min-width="180"><template #default="{ row }"><el-input-number v-model="row.maxFileBytes" :min="1" :max="104857600" :controls="false" /></template></el-table-column>
-        <el-table-column :label="attachmentText('数量', 'Count')" min-width="140"><template #default="{ row }"><el-input-number v-model="row.maxFileCount" :min="1" :max="20" /></template></el-table-column>
-        <el-table-column :label="attachmentText('操作', 'Action')" width="90"><template #default="{ row }"><el-button link type="primary" :loading="attachmentPolicySaving === row.approvalType" :disabled="!!attachmentPolicySaving" @click="saveAttachmentPolicy(row)">{{ t('businessLabels.save') }}</el-button></template></el-table-column>
+        <el-table-column :label="t('approvalCenter.approvalType')" min-width="160"><template #default="{ row }">{{ approvalLabel({ type: row.approvalType }) }}</template></el-table-column>
+        <el-table-column :label="t('approvalCenter.attachments.extensions')" min-width="220"><template #default="{ row }"><el-input v-model="row.allowedExtensions" /></template></el-table-column>
+        <el-table-column :label="t('approvalCenter.attachments.maxBytes')" min-width="180"><template #default="{ row }"><el-input-number v-model="row.maxFileBytes" :min="1" :max="104857600" :controls="false" /></template></el-table-column>
+        <el-table-column :label="t('approvalCenter.attachments.count')" min-width="140"><template #default="{ row }"><el-input-number v-model="row.maxFileCount" :min="1" :max="20" /></template></el-table-column>
+        <el-table-column :label="t('approvalCenter.action')" width="90"><template #default="{ row }"><el-button link type="primary" :loading="attachmentPolicySaving === row.approvalType" :disabled="!!attachmentPolicySaving" @click="saveAttachmentPolicy(row)">{{ t('businessLabels.save') }}</el-button></template></el-table-column>
       </el-table>
     </el-dialog>
 
@@ -1185,7 +1169,7 @@ onMounted(async () => {
       <RecordAttachmentList v-if="progressDialog && ['CourseExemption', 'DeferredExam', 'AssessmentDeclaration'].includes(progressType)" :key="`${progressType}-${progressId}`" :endpoint="`/approval-attachments/${progressType}/${progressId}`" show-title />
       <template #footer>
         <el-button v-if="['CourseExemption', 'DeferredExam', 'CourseSubstitution', 'StudentStatusChange', 'DormitoryApplication', 'AssessmentDeclaration', 'GradeModification', 'CourseAdjustment', 'TeacherCourseApplication', 'GradeSheet', 'GradeSubmissionBatch', 'ExperimentGradeSheet'].includes(progressType)" @click="downloadApprovalForm">
-          {{ attachmentText('下载 Word 申请表', 'Download Word form') }}
+          {{ t('approvalCenter.downloadWordForm') }}
         </el-button>
       </template>
     </el-dialog>
@@ -1306,7 +1290,7 @@ onMounted(async () => {
     </section>
 
     <section v-if="applicationLinks.length" class="application-directory">
-      <h3>{{ attachmentText('其他申请事项', 'Other applications') }}</h3>
+      <h3>{{ t('approvalCenter.applicationLinks.title') }}</h3>
       <div class="application-directory-links">
         <el-button v-for="link in applicationLinks" :key="link.path" @click="router.push(link.path)">{{ link.label }}</el-button>
       </div>
@@ -1328,7 +1312,7 @@ onMounted(async () => {
             : []),
           {
             label: isApprover
-              ? attachmentText('我的已处理', 'Reviewed by me')
+              ? t('approvalCenter.reviewed.title')
               : isStudent
               ? t('approvalBatch.myRecordsCount', { count: recordCount })
               : t('approvalBatch.myRecords'),
@@ -1341,8 +1325,8 @@ onMounted(async () => {
     <section v-if="tab === 'pending'" v-loading="loading" class="appr-list">
       <StudentIdentityChangePanel v-if="isManager && !targetApprovalId" reviewer />
       <el-alert v-if="targetApprovalId && targetApprovalType" :closable="false" :type="targetMissing ? 'warning' : 'info'" show-icon>
-        {{ targetMissing ? attachmentText('该事项已处理、不存在或当前账号无权处理。', 'This item is no longer pending, does not exist, or is unavailable to this account.') : attachmentText('正在查看通知指定的待办事项。', 'Showing the item selected from the notification.') }}
-        <el-button link type="primary" @click="router.replace({ path: '/approvals', query: { tab: 'pending' } })">{{ attachmentText('查看全部待办', 'Show all pending') }}</el-button>
+        {{ targetMissing ? t('approvalCenter.selection.unavailable') : t('approvalCenter.selection.fromNotification') }}
+        <el-button link type="primary" @click="router.replace({ path: '/approvals', query: { tab: 'pending' } })">{{ t('approvalCenter.selection.showAllPending') }}</el-button>
       </el-alert>
       <div class="approval-monitor">
         <span>{{
@@ -1516,8 +1500,8 @@ onMounted(async () => {
     <section v-if="tab === 'mine'" v-loading="loading">
       <div v-if="isApprover" class="appr-list">
         <article v-for="item in reviewed" :key="`${item.type}-${item.id}-${item.time}`" class="appr-card">
-          <el-tag size="small">{{ item.type === 'StudentLeave' ? attachmentText('学生请假', 'Student leave') : approvalCountLabel(item.type) }}</el-tag>
-          <el-tag v-if="item.approved != null" size="small" :type="item.approved ? 'success' : 'danger'">{{ item.approved ? attachmentText('通过', 'Approved') : attachmentText('退回', 'Returned') }}</el-tag>
+          <el-tag size="small">{{ item.type === 'StudentLeave' ? t('approvalCenter.studentLeave') : approvalCountLabel(item.type) }}</el-tag>
+          <el-tag v-if="item.approved != null" size="small" :type="item.approved ? 'success' : 'danger'">{{ item.approved ? t('approvalCenter.reviewed.approved') : t('approvalCenter.reviewed.returned') }}</el-tag>
           <div class="appr-body">
             <b>{{ item.title }}</b>
             <p v-if="item.comment">{{ item.comment }}</p>
@@ -1528,9 +1512,9 @@ onMounted(async () => {
             <el-button v-if="approvalRoute(item.type)" size="small" text type="primary" @click="$router.push({ path: approvalRoute(item.type), query: item.type === 'StudentDiscipline' ? { id: item.id } : {} })">{{ t('approvalBatch.view') }}</el-button>
           </div>
         </article>
-        <el-empty v-if="!reviewed.length" :description="attachmentText('暂无已处理记录', 'No reviewed records')" />
+        <el-empty v-if="!reviewed.length" :description="t('approvalCenter.reviewed.empty')" />
         <el-pagination v-if="reviewedTotal > pendingPageSize" v-model:current-page="reviewedPage" class="approval-pagination" layout="prev, pager, next" :page-size="pendingPageSize" :total="reviewedTotal" @current-change="() => load()" />
-        <small>{{ attachmentText('记录按保存的审核人显示；旧记录未保存审核人的不会显示。', 'Records are shown when the reviewer was saved; older records may be missing.') }}</small>
+        <small>{{ t('approvalCenter.reviewed.hint') }}</small>
       </div>
       <template v-if="isStudent">
         <div v-if="recordCount" class="record-columns">
@@ -1947,7 +1931,7 @@ onMounted(async () => {
             "
           />
         </el-form-item>
-        <el-form-item v-if="dialog && (dialogType === 'exemption' || dialogType === 'deferred')" :label="attachmentText('附件', 'Attachments')">
+        <el-form-item v-if="dialog && (dialogType === 'exemption' || dialogType === 'deferred')" :label="t('approvalAttachments.title')">
           <AttachmentPicker :key="dialogType" :policy-endpoint="`/approval-attachments/policy/${dialogType === 'exemption' ? 'CourseExemption' : 'DeferredExam'}`" @change="courseAttachments = $event" />
         </el-form-item>
       </el-form>
@@ -1978,9 +1962,9 @@ onMounted(async () => {
       </template>
     </el-dialog>
 
-    <el-dialog v-model="approveDialog" :title="attachmentText('审核通过', 'Approve')" width="min(480px, 95vw)">
+    <el-dialog v-model="approveDialog" :title="t('approvalCenter.approveTitle')" width="min(480px, 95vw)">
       <el-input v-model="approveComment" type="textarea" :rows="4" maxlength="500" show-word-limit
-        :placeholder="attachmentText('审核意见（选填）', 'Review comment (optional)')" />
+        :placeholder="t('approvalCenter.optionalReviewComment')" />
       <template #footer>
         <el-button @click="approveDialog = false">{{ t('businessLabels.cancel') }}</el-button>
         <el-button type="primary" :loading="reviewInProgress" @click="approveTarget && approveWithComment(approveTarget, approveComment.trim())">{{ t('businessLabels.approve') }}</el-button>

@@ -5,6 +5,7 @@ using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Caching;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Localization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -397,7 +398,7 @@ public sealed class CoursesController(
         {
             return Conflict(new ProblemDetails
             {
-                Title = "无法完成操作",
+                Title = SharedResourceText.Get(null, "Errors.OperationFailed.Title"),
                 Detail = "课程编码已存在，或课程已被其他教学业务引用。",
                 Status = StatusCodes.Status409Conflict
             });

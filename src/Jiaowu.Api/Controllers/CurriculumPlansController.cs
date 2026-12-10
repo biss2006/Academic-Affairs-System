@@ -5,6 +5,7 @@ using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Graduation;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Localization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -644,7 +645,7 @@ public sealed class CurriculumPlansController(
     private ActionResult ConflictProblem(string detail) =>
         Conflict(new ProblemDetails
         {
-            Title = "无法完成操作",
+            Title = SharedResourceText.Get(null, "Errors.OperationFailed.Title"),
             Detail = detail,
             Status = StatusCodes.Status409Conflict
         });

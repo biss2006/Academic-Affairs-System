@@ -255,6 +255,7 @@ export default {
       "{count} rooms · Average {average} · Violations {violations}",
   },
   dormTemplate: {
+    selectedApplication: "Showing the application selected in the approval center.",
     submitAccommodationRequest: "Submit accommodation request",
     currentAccommodation: "Current accommodation",
     myAccommodationRequests: "My accommodation requests",
@@ -347,6 +348,10 @@ export default {
       "Average {average} · {count} rooms with violations",
   },
   assessmentTemplate: {
+    selectedDeclaration: "Showing the declaration selected in the approval center.",
+    selectedAppeal: "Showing the appeal selected in the approval center.",
+    editEvidenceAttachments: "Evidence attachments (add when editing)",
+    evidenceRequired: "Provide an evidence description, a link, or an attachment.",
     myComprehensiveAssessment: "My comprehensive assessment",
     comprehensiveAssessmentWorkspace: "Comprehensive assessment workspace",
     viewScoreSourcesSubmitAchievementEvidenceAndAppealDuringThePublicNoticePeriod:

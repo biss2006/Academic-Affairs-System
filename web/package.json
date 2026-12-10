@@ -7,9 +7,9 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc -b && vite build",
+    "build": "npm run i18n:check && vue-tsc -b && vite build",
     "i18n:check": "node scripts/check-i18n.mjs",
-    "build:capacitor": "vue-tsc -b && vite build --mode capacitor",
+    "build:capacitor": "npm run i18n:check && vue-tsc -b && vite build --mode capacitor",
     "ota:package": "npm run build:capacitor && node scripts/package-app-update.mjs",
     "preview": "vite preview",
     "test:e2e": "playwright test",

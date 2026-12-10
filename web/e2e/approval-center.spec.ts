@@ -70,7 +70,10 @@ test('an unavailable notification target offers a way back to all pending items'
   })
   await page.goto('/approvals?tab=pending&type=ClassroomReservation&id=old-item')
   await expect(page.getByText('该事项已处理、不存在或当前账号无权处理。')).toBeVisible()
-  await page.getByRole('button', { name: '查看全部待办' }).click()
+  await page.locator('.desktop-locale-select .el-select__wrapper').click()
+  await page.getByRole('option', { name: 'English' }).click()
+  await expect(page.getByText('This item is no longer pending, does not exist, or is unavailable to this account.')).toBeVisible()
+  await page.getByRole('button', { name: 'Show all pending' }).click()
   await expect(page).toHaveURL(/\/approvals\?tab=pending$/)
 })
 

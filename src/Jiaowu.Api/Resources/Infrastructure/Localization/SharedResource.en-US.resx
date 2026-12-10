@@ -8,6 +8,7 @@
   <data name="Errors.ConstraintConflict.Detail" xml:space="preserve"><value>The code may already exist, or other business data may reference this record.</value></data>
   <data name="Errors.Unhandled.Title" xml:space="preserve"><value>The server encountered an error</value></data>
   <data name="Errors.Unhandled.Detail" xml:space="preserve"><value>Try again later and contact the system administrator if the problem continues.</value></data>
+  <data name="Errors.OperationFailed.Title" xml:space="preserve"><value>The operation could not be completed</value></data>
   <data name="Dashboard.Greeting.Title" xml:space="preserve"><value>{1}, {0}</value></data>
   <data name="Dashboard.Greeting.Morning" xml:space="preserve"><value>Good morning</value></data>
   <data name="Dashboard.Greeting.Noon" xml:space="preserve"><value>Good afternoon</value></data>
@@ -485,161 +486,168 @@
   <data name="Experiments.Booking.ExistingBooking" xml:space="preserve"><value>You already have a booking for this project. Cancel the existing booking first.</value></data>
   <data name="Experiments.Task.ArchivedReadOnly" xml:space="preserve"><value>The teaching task is archived. Projects, sessions and bookings are read-only.</value></data>
   <data name="Experiments.Enrollment.CentralizedNoBooking" xml:space="preserve"><value>Centrally scheduled experiments do not require student booking.</value></data>
-  <data name="Excel 中没有可导入的数据。" xml:space="preserve"><value>The Excel file contains no data to import.</value></data>
-  <data name="楼栋编码已经存在。" xml:space="preserve"><value>A building with this code already exists.</value></data>
-  <data name="校区不存在。" xml:space="preserve"><value>The campus does not exist.</value></data>
-  <data name="宿舍楼不存在。" xml:space="preserve"><value>The dormitory building does not exist.</value></data>
-  <data name="该楼栋内已经存在此房间号。" xml:space="preserve"><value>This room number already exists in the building.</value></data>
-  <data name="床位应为 1 到 20 个不重复、长度不超过 20 的编号。" xml:space="preserve"><value>Enter between 1 and 20 unique bed numbers, each no longer than 20 characters.</value></data>
-  <data name="不能删除已有学生入住的床位，请先办理调宿或退宿。" xml:space="preserve"><value>An occupied bed cannot be deleted. Transfer or check out the student first.</value></data>
-  <data name="年级、专业或班级筛选项过多。" xml:space="preserve"><value>Too many year, major or class filters were selected.</value></data>
-  <data name="请选择 1 到 2000 名待分配学生。" xml:space="preserve"><value>Select between 1 and 2,000 students to assign.</value></data>
-  <data name="单次应提交 1 到 2000 条分配结果。" xml:space="preserve"><value>Submit between 1 and 2,000 allocation results at a time.</value></data>
-  <data name="同一学生或床位不能在本次分配中重复。" xml:space="preserve"><value>A student or bed cannot appear more than once in the allocation.</value></data>
-  <data name="存在无效的学生或床位。" xml:space="preserve"><value>The request contains an invalid student or bed.</value></data>
-  <data name="学生已经入住或床位已被占用，请刷新预览后重试。" xml:space="preserve"><value>A student is already housed or a bed is occupied. Refresh the preview and try again.</value></data>
-  <data name="同一宿舍不能同时分配不同性别的学生。" xml:space="preserve"><value>Students of different genders cannot be assigned to the same dormitory.</value></data>
-  <data name="分配结果包含性别不匹配的宿舍。" xml:space="preserve"><value>The allocation includes a dormitory that does not match the student gender.</value></data>
-  <data name="自动分配任务尚未完成或已经提交。" xml:space="preserve"><value>The automatic allocation task is unfinished or has already been submitted.</value></data>
-  <data name="该学生当前没有在住宿舍。" xml:space="preserve"><value>The student is not currently housed in a dormitory.</value></data>
-  <data name="目标床位不存在、已停用或已被占用。" xml:space="preserve"><value>The target bed does not exist, is disabled or is occupied.</value></data>
-  <data name="目标宿舍与学生性别不匹配。" xml:space="preserve"><value>The target dormitory does not match the student gender.</value></data>
-  <data name="当前账号未关联有效学生档案。" xml:space="preserve"><value>The current account is not linked to an active student record.</value></data>
-  <data name="当前没有在住宿舍，不能提交调宿或退宿申请。" xml:space="preserve"><value>You are not currently housed in a dormitory and cannot request a transfer or checkout.</value></data>
-  <data name="申请类型无效。" xml:space="preserve"><value>The application type is invalid.</value></data>
-  <data name="申请原因不能为空且不能超过 1000 个字符。" xml:space="preserve"><value>Enter an application reason no longer than 1,000 characters.</value></data>
-  <data name="你已有一条正在办理的住宿申请。" xml:space="preserve"><value>You already have a dormitory application in progress.</value></data>
-  <data name="申请当前状态不能进行辅导员审核。" xml:space="preserve"><value>This application is not awaiting counselor review.</value></data>
-  <data name="申请尚未通过辅导员审核。" xml:space="preserve"><value>The application has not passed counselor review.</value></data>
-  <data name="学生住宿状态已变化，请核对后处理。" xml:space="preserve"><value>The student housing status has changed. Verify it before proceeding.</value></data>
-  <data name="批准调宿申请时必须选择目标床位。" xml:space="preserve"><value>Select a target bed to approve a transfer application.</value></data>
-  <data name="目标床位不可用。" xml:space="preserve"><value>The target bed is unavailable.</value></data>
-  <data name="当前状态不能撤回申请。" xml:space="preserve"><value>The application cannot be withdrawn in its current state.</value></data>
-  <data name="导入校验失败" xml:space="preserve"><value>Import validation failed</value></data>
-  <data name="批次名称不能为空且不能超过 150 个字符。" xml:space="preserve"><value>Enter a batch name no longer than 150 characters.</value></data>
-  <data name="检查人员不能超过 100 个字符。" xml:space="preserve"><value>The inspector name cannot exceed 100 characters.</value></data>
-  <data name="已发布的检查批次不能删除，可修改批次信息或成绩后重新发布。" xml:space="preserve"><value>Published inspection batches cannot be deleted. Edit the batch or scores and publish again.</value></data>
-  <data name="单次应提交 1 到 2000 条宿舍成绩。" xml:space="preserve"><value>Submit between 1 and 2,000 dormitory scores at a time.</value></data>
-  <data name="Excel 中没有可导入的宿舍成绩。" xml:space="preserve"><value>The Excel file contains no dormitory scores to import.</value></data>
-  <data name="没有宿舍成绩，不能发布。" xml:space="preserve"><value>Scores are required before the batch can be published.</value></data>
-  <data name="请选择 1 到 500 个检查批次。" xml:space="preserve"><value>Select between 1 and 500 inspection batches.</value></data>
-  <data name="所选学期不存在。" xml:space="preserve"><value>The selected term does not exist.</value></data>
-  <data name="只能选择目标学期日期范围内的已发布检查批次。" xml:space="preserve"><value>Select published inspection batches within the target term date range.</value></data>
-  <data name="该学期已有正在排队或计算中的汇总任务，请等待任务完成。" xml:space="preserve"><value>A summary task for this term is queued or running. Wait for it to finish.</value></data>
-  <data name="本次提交中宿舍不能重复。" xml:space="preserve"><value>A dormitory cannot appear more than once in this submission.</value></data>
-  <data name="存在不存在的宿舍，请刷新宿舍档案后重试。" xml:space="preserve"><value>Some dormitories do not exist. Refresh the dormitory records and try again.</value></data>
-  <data name="每个卫生分项必须在 0 到 20 分之间。" xml:space="preserve"><value>Each hygiene score must be between 0 and 20.</value></data>
-  <data name="问题说明不能超过 1000 个字符，备注不能超过 500 个字符。" xml:space="preserve"><value>The issue description cannot exceed 1,000 characters and notes cannot exceed 500.</value></data>
+  <data name="DormitoryServices.Import.NoData" xml:space="preserve"><value>The Excel file contains no data to import.</value></data>
+  <data name="DormitoryServices.Building.CodeExists" xml:space="preserve"><value>A building with this code already exists.</value></data>
+  <data name="DormitoryServices.Campus.NotFound" xml:space="preserve"><value>The campus does not exist.</value></data>
+  <data name="DormitoryServices.Building.NotFound" xml:space="preserve"><value>The dormitory building does not exist.</value></data>
+  <data name="DormitoryServices.Room.NumberExists" xml:space="preserve"><value>This room number already exists in the building.</value></data>
+  <data name="DormitoryServices.Bed.NumberCountRange" xml:space="preserve"><value>Enter between 1 and 20 unique bed numbers, each no longer than 20 characters.</value></data>
+  <data name="DormitoryServices.Bed.OccupiedCannotDelete" xml:space="preserve"><value>An occupied bed cannot be deleted. Transfer or check out the student first.</value></data>
+  <data name="DormitoryServices.Filters.TooMany" xml:space="preserve"><value>Too many year, major or class filters were selected.</value></data>
+  <data name="DormitoryServices.Allocation.StudentCountRange" xml:space="preserve"><value>Select between 1 and 2,000 students to assign.</value></data>
+  <data name="DormitoryServices.Allocation.ResultCountRange" xml:space="preserve"><value>Submit between 1 and 2,000 allocation results at a time.</value></data>
+  <data name="DormitoryServices.Allocation.DuplicateStudentOrBed" xml:space="preserve"><value>A student or bed cannot appear more than once in the allocation.</value></data>
+  <data name="DormitoryServices.Allocation.InvalidStudentOrBed" xml:space="preserve"><value>The request contains an invalid student or bed.</value></data>
+  <data name="DormitoryServices.Allocation.OccupancyChanged" xml:space="preserve"><value>A student is already housed or a bed is occupied. Refresh the preview and try again.</value></data>
+  <data name="DormitoryServices.Allocation.MixedGenderRoom" xml:space="preserve"><value>Students of different genders cannot be assigned to the same dormitory.</value></data>
+  <data name="DormitoryServices.Allocation.GenderMismatch" xml:space="preserve"><value>The allocation includes a dormitory that does not match the student gender.</value></data>
+  <data name="DormitoryServices.Allocation.JobNotReady" xml:space="preserve"><value>The automatic allocation task is unfinished or has already been submitted.</value></data>
+  <data name="DormitoryServices.Occupancy.NotHoused" xml:space="preserve"><value>The student is not currently housed in a dormitory.</value></data>
+  <data name="DormitoryServices.Bed.Unavailable" xml:space="preserve"><value>The target bed does not exist, is disabled or is occupied.</value></data>
+  <data name="DormitoryServices.Room.GenderMismatch" xml:space="preserve"><value>The target dormitory does not match the student gender.</value></data>
+  <data name="DormitoryServices.StudentProfile.NotLinked" xml:space="preserve"><value>The current account is not linked to an active student record.</value></data>
+  <data name="DormitoryServices.Application.NoCurrentOccupancy" xml:space="preserve"><value>You are not currently housed in a dormitory and cannot request a transfer or checkout.</value></data>
+  <data name="DormitoryServices.Application.TypeInvalid" xml:space="preserve"><value>The application type is invalid.</value></data>
+  <data name="DormitoryServices.Application.ReasonRequired" xml:space="preserve"><value>Enter an application reason no longer than 1,000 characters.</value></data>
+  <data name="DormitoryServices.Application.AlreadyPending" xml:space="preserve"><value>You already have a dormitory application in progress.</value></data>
+  <data name="DormitoryServices.Application.NotAtCounselorReview" xml:space="preserve"><value>This application is not awaiting counselor review.</value></data>
+  <data name="DormitoryServices.Application.CounselorApprovalRequired" xml:space="preserve"><value>The application has not passed counselor review.</value></data>
+  <data name="DormitoryServices.Application.OccupancyChanged" xml:space="preserve"><value>The student housing status has changed. Verify it before proceeding.</value></data>
+  <data name="DormitoryServices.Application.TargetBedRequired" xml:space="preserve"><value>Select a target bed to approve a transfer application.</value></data>
+  <data name="DormitoryServices.Application.TargetBedUnavailable" xml:space="preserve"><value>The target bed is unavailable.</value></data>
+  <data name="DormitoryServices.Application.CannotWithdraw" xml:space="preserve"><value>The application cannot be withdrawn in its current state.</value></data>
+  <data name="DormitoryServices.Import.ValidationFailed" xml:space="preserve"><value>Import validation failed</value></data>
+  <data name="DormitoryHygiene.Batch.NameRequired" xml:space="preserve"><value>Enter a batch name no longer than 150 characters.</value></data>
+  <data name="DormitoryHygiene.Batch.InspectorMaxLength" xml:space="preserve"><value>The inspector name cannot exceed 100 characters.</value></data>
+  <data name="DormitoryHygiene.Batch.PublishedCannotDelete" xml:space="preserve"><value>Published inspection batches cannot be deleted. Edit the batch or scores and publish again.</value></data>
+  <data name="DormitoryHygiene.Scores.CountRange" xml:space="preserve"><value>Submit between 1 and 2,000 dormitory scores at a time.</value></data>
+  <data name="DormitoryHygiene.Import.NoData" xml:space="preserve"><value>The Excel file contains no dormitory scores to import.</value></data>
+  <data name="DormitoryHygiene.Batch.NoScoresToPublish" xml:space="preserve"><value>Scores are required before the batch can be published.</value></data>
+  <data name="DormitoryHygiene.Summary.BatchCountRange" xml:space="preserve"><value>Select between 1 and 500 inspection batches.</value></data>
+  <data name="DormitoryHygiene.Term.NotFound" xml:space="preserve"><value>The selected term does not exist.</value></data>
+  <data name="DormitoryHygiene.Summary.PublishedBatchesInTermOnly" xml:space="preserve"><value>Select published inspection batches within the target term date range.</value></data>
+  <data name="DormitoryHygiene.Summary.AlreadyRunning" xml:space="preserve"><value>A summary task for this term is queued or running. Wait for it to finish.</value></data>
+  <data name="DormitoryHygiene.StudentProfile.NotLinked" xml:space="preserve"><value>The current account is not linked to an active student record.</value></data>
+  <data name="DormitoryHygiene.Scores.DuplicateRoom" xml:space="preserve"><value>A dormitory cannot appear more than once in this submission.</value></data>
+  <data name="DormitoryHygiene.Scores.RoomNotFound" xml:space="preserve"><value>Some dormitories do not exist. Refresh the dormitory records and try again.</value></data>
+  <data name="DormitoryHygiene.Scores.Range" xml:space="preserve"><value>Each hygiene score must be between 0 and 20.</value></data>
+  <data name="DormitoryHygiene.Scores.TextLength" xml:space="preserve"><value>The issue description cannot exceed 1,000 characters and notes cannot exceed 500.</value></data>
   <data name="DormitoryServices.Building.CodeNameLength" xml:space="preserve"><value>Building code and name are required and must be within their length limits.</value></data>
   <data name="DormitoryServices.Building.FloorCountRange" xml:space="preserve"><value>The number of floors must be between 1 and 100.</value></data>
   <data name="DormitoryServices.GenderPolicy.Invalid" xml:space="preserve"><value>The dormitory gender policy is invalid.</value></data>
   <data name="DormitoryServices.Room.NumberLength" xml:space="preserve"><value>The room number is required and must be no longer than 30 characters.</value></data>
   <data name="DormitoryServices.Room.FloorRange" xml:space="preserve"><value>The floor must be between 1 and 100.</value></data>
   <data name="DormitoryServices.Room.BedCountRange" xml:space="preserve"><value>The number of beds must be between 1 and 20.</value></data>
-  <data name="请填写借用用途。" xml:space="preserve"><value>Enter the purpose of the reservation.</value></data>
-  <data name="请填写联系电话。" xml:space="preserve"><value>Enter a contact phone number.</value></data>
-  <data name="所选教室在该时段已有课程、考试或已批准预约。" xml:space="preserve"><value>The selected room already has a class, exam or approved reservation at this time.</value></data>
-  <data name="您已提交过同一教室、重叠时段的申请。" xml:space="preserve"><value>You already have a reservation request for this room at an overlapping time.</value></data>
-  <data name="当前状态不能取消。" xml:space="preserve"><value>The reservation cannot be cancelled in its current state.</value></data>
-  <data name="已过期的预约不能取消。" xml:space="preserve"><value>Expired reservations cannot be cancelled.</value></data>
-  <data name="驳回时必须填写审核意见。" xml:space="preserve"><value>Enter a review comment when rejecting the request.</value></data>
-  <data name="该申请已处理，不能重复审核。" xml:space="preserve"><value>This request has already been processed and cannot be reviewed again.</value></data>
-  <data name="预约日期已过，不能批准。" xml:space="preserve"><value>A reservation date in the past cannot be approved.</value></data>
-  <data name="预约范围包含不存在的节次。" xml:space="preserve"><value>The reservation includes a class period that does not exist.</value></data>
-  <data name="预约范围包含不存在或未启用的节次。" xml:space="preserve"><value>The reservation includes a nonexistent or disabled class period.</value></data>
-  <data name="学院管理员账号未配置所属学院，无法审核。" xml:space="preserve"><value>The college administrator account has no college assigned and cannot review requests.</value></data>
-  <data name="无法完成教室预约" xml:space="preserve"><value>Classroom reservation could not be completed</value></data>
-  <data name="每批条数应在 1 至 100 之间。" xml:space="preserve"><value>The page size must be between 1 and 100.</value></data>
-  <data name="调停课申请游标无效。" xml:space="preserve"><value>The course adjustment cursor is invalid.</value></data>
-  <data name="待审核调停课游标无效。" xml:space="preserve"><value>The pending course adjustment cursor is invalid.</value></data>
-  <data name="只有草稿可以提交。" xml:space="preserve"><value>Only draft requests can be submitted.</value></data>
-  <data name="只能审核本学院课程的调停课申请。" xml:space="preserve"><value>You can only review course adjustment requests for your college.</value></data>
-  <data name="只有待审核的申请可以审批。" xml:space="preserve"><value>Only requests awaiting review can be approved.</value></data>
-  <data name="只有待审核的申请可以退回。" xml:space="preserve"><value>Only requests awaiting review can be returned.</value></data>
-  <data name="教学班不存在或未发布。" xml:space="preserve"><value>The teaching class does not exist or is unpublished.</value></data>
-  <data name="请选择起始节次。" xml:space="preserve"><value>Select a starting period.</value></data>
-  <data name="请选择代课教师。" xml:space="preserve"><value>Select a substitute teacher.</value></data>
-  <data name="代课教师不存在或已离职。" xml:space="preserve"><value>The substitute teacher does not exist or is no longer active.</value></data>
-  <data name="请选择当前已发布课表中的具体原课次。" xml:space="preserve"><value>Select the specific original class occurrence from the published timetable.</value></data>
-  <data name="该课次已有待审核或已通过的调停课记录。" xml:space="preserve"><value>This class occurrence already has a pending or approved adjustment.</value></data>
-  <data name="目标日期必须在本学期起止日期内。" xml:space="preserve"><value>The target date must fall within the term.</value></data>
-  <data name="目标教室不存在、已停用或正在维修。" xml:space="preserve"><value>The target room does not exist, is disabled or is under maintenance.</value></data>
-  <data name="原课次已不在当前发布课表中，请退回后重新选择。" xml:space="preserve"><value>The original class is no longer on the published timetable. Return the request and select it again.</value></data>
-  <data name="目标上课日期或节次不完整。" xml:space="preserve"><value>The target class date or period is incomplete.</value></data>
-  <data name="无法完成操作" xml:space="preserve"><value>The operation could not be completed</value></data>
+  <data name="ClassroomReservations.Application.PurposeRequired" xml:space="preserve"><value>Enter the purpose of the reservation.</value></data>
+  <data name="ClassroomReservations.Application.PhoneRequired" xml:space="preserve"><value>Enter a contact phone number.</value></data>
+  <data name="ClassroomReservations.Room.UnavailableAtTime" xml:space="preserve"><value>The selected room already has a class, exam or approved reservation at this time.</value></data>
+  <data name="ClassroomReservations.Application.OverlappingDuplicate" xml:space="preserve"><value>You already have a reservation request for this room at an overlapping time.</value></data>
+  <data name="ClassroomReservations.Application.CannotCancelCurrentState" xml:space="preserve"><value>The reservation cannot be cancelled in its current state.</value></data>
+  <data name="ClassroomReservations.Application.ExpiredCannotCancel" xml:space="preserve"><value>Expired reservations cannot be cancelled.</value></data>
+  <data name="ClassroomReservations.Review.CommentRequired" xml:space="preserve"><value>Enter a review comment when rejecting the request.</value></data>
+  <data name="ClassroomReservations.Review.AlreadyProcessed" xml:space="preserve"><value>This request has already been processed and cannot be reviewed again.</value></data>
+  <data name="ClassroomReservations.Review.DatePassed" xml:space="preserve"><value>A reservation date in the past cannot be approved.</value></data>
+  <data name="ClassroomReservations.Periods.NotFound" xml:space="preserve"><value>The reservation includes a class period that does not exist.</value></data>
+  <data name="ClassroomReservations.Periods.Unavailable" xml:space="preserve"><value>The reservation includes a nonexistent or disabled class period.</value></data>
+  <data name="ClassroomReservations.Review.CollegeNotConfigured" xml:space="preserve"><value>The college administrator account has no college assigned and cannot review requests.</value></data>
+  <data name="ClassroomReservations.Errors.Title" xml:space="preserve"><value>Classroom reservation could not be completed</value></data>
+  <data name="CourseAdjustments.PageSize.Range" xml:space="preserve"><value>Page size must be between 1 and 100.</value></data>
+  <data name="CourseAdjustments.Cursor.Invalid" xml:space="preserve"><value>The course adjustment cursor is invalid.</value></data>
+  <data name="CourseAdjustments.PendingCursor.Invalid" xml:space="preserve"><value>The pending review cursor is invalid.</value></data>
+  <data name="CourseAdjustments.Application.DraftOnlyForSubmit" xml:space="preserve"><value>Only drafts can be submitted.</value></data>
+  <data name="CourseAdjustments.Review.CollegeScopeOnly" xml:space="preserve"><value>You can only review requests for courses in your college.</value></data>
+  <data name="CourseAdjustments.Review.PendingOnlyApprove" xml:space="preserve"><value>Only pending requests can be approved.</value></data>
+  <data name="CourseAdjustments.Review.PendingOnlyReturn" xml:space="preserve"><value>Only pending requests can be returned.</value></data>
+  <data name="CourseAdjustments.Task.Unavailable" xml:space="preserve"><value>The teaching class does not exist or has not been published.</value></data>
+  <data name="CourseAdjustments.Schedule.StartPeriodRequired" xml:space="preserve"><value>Select a starting period.</value></data>
+  <data name="CourseAdjustments.SubstituteTeacher.Required" xml:space="preserve"><value>Select a substitute teacher.</value></data>
+  <data name="CourseAdjustments.SubstituteTeacher.Unavailable" xml:space="preserve"><value>The substitute teacher does not exist or is inactive.</value></data>
+  <data name="CourseAdjustments.Schedule.SourceOccurrenceRequired" xml:space="preserve"><value>Select an original session from the current published timetable.</value></data>
+  <data name="CourseAdjustments.Schedule.AdjustmentAlreadyExists" xml:space="preserve"><value>This session already has a pending or approved adjustment.</value></data>
+  <data name="CourseAdjustments.Schedule.DateOutsideTerm" xml:space="preserve"><value>The target date must fall within the term.</value></data>
+  <data name="CourseAdjustments.Room.Unavailable" xml:space="preserve"><value>The target classroom does not exist, is disabled, or is under maintenance.</value></data>
+  <data name="CourseAdjustments.Schedule.SourceOccurrenceNoLongerPublished" xml:space="preserve"><value>The original session is no longer on the published timetable. Return the request so the applicant can select another session.</value></data>
+  <data name="CourseAdjustments.Schedule.TargetIncomplete" xml:space="preserve"><value>The target date or period is missing.</value></data>
+  <data name="CourseAdjustments.Errors.Title" xml:space="preserve"><value>Unable to complete the operation</value></data>
+  <data name="CourseAdjustments.Application.ReasonRequired" xml:space="preserve"><value>Enter a reason for the request.</value></data>
+  <data name="CourseAdjustments.Application.TypeInvalid" xml:space="preserve"><value>Select a valid course adjustment type.</value></data>
+  <data name="CourseAdjustments.Schedule.RescheduleDateRequired" xml:space="preserve"><value>Select a date for the rescheduled class.</value></data>
+  <data name="CourseAdjustments.Schedule.MakeupDateRequired" xml:space="preserve"><value>Select a date for the makeup class.</value></data>
+  <data name="CourseAdjustments.Schedule.ExperimentLinked" xml:space="preserve"><value>This session is linked to a lab project. Use the lab teaching workflow to make this change.</value></data>
+  <data name="CourseAdjustments.Schedule.EnabledPeriodsRequired" xml:space="preserve"><value>The target session must use consecutive enabled periods.</value></data>
   <data name="ClassroomReservations.Room.CapacityExceeded" xml:space="preserve"><value>The number of applicants exceeds the room capacity of {0}.</value></data>
   <data name="ClassroomReservations.Review.ApplicantCountExceedsCapacity" xml:space="preserve"><value>The number of applicants exceeds the current room capacity, so the reservation cannot be approved.</value></data>
   <data name="ClassroomReservations.Date.CannotBeInPast" xml:space="preserve"><value>The reservation date cannot be in the past.</value></data>
   <data name="ClassroomReservations.Date.OutsideTerm" xml:space="preserve"><value>The reservation date is outside the selected term.</value></data>
-  <data name="页码必须大于 0，且每页条数应在 1 至 100 之间。" xml:space="preserve"><value>Page must be greater than 0 and page size must be between 1 and 100.</value></data>
-  <data name="当前账号未关联学生档案。" xml:space="preserve"><value>The current account is not linked to a student record.</value></data>
-  <data name="请输入至少两个字符的学号或姓名。" xml:space="preserve"><value>Enter at least two characters of a student number or name.</value></data>
-  <data name="请填写不晚于今天的有效退役日期，备注不超过 500 字。" xml:space="preserve"><value>Enter a valid discharge date no later than today. Notes must be 500 characters or fewer.</value></data>
-  <data name="仅保留学籍期间可以登记退役信息。" xml:space="preserve"><value>Discharge information can only be recorded while student status is retained.</value></data>
-  <data name="缺少已批准的入伍日期，需先核实历史学籍记录。" xml:space="preserve"><value>There is no approved enlistment date. Verify the student history first.</value></data>
-  <data name="退役日期不能早于入伍日期。" xml:space="preserve"><value>The discharge date cannot be earlier than the enlistment date.</value></data>
-  <data name="该申请缺少受影响学期，请重新提交申请。" xml:space="preserve"><value>This application has no affected term. Submit it again.</value></data>
-  <data name="请填写 10 至 500 字的取消原因。" xml:space="preserve"><value>Enter a cancellation reason between 10 and 500 characters.</value></data>
-  <data name="只有已生效且具有起始学期的异动可以处理预约。" xml:space="preserve"><value>Bookings can only be processed for an effective status change with a start term.</value></data>
-  <data name="预约已取消、已过期或不属于本次异动范围。" xml:space="preserve"><value>The booking is cancelled, expired or outside the scope of this status change.</value></data>
-  <data name="该预约已由本次异动处理过，不能重复取消。" xml:space="preserve"><value>This booking was already processed for this status change.</value></data>
-  <data name="学生档案已归档，不能发起新的学籍异动。" xml:space="preserve"><value>An archived student record cannot start a new status change.</value></data>
-  <data name="当前学籍状态不能申请该类异动。" xml:space="preserve"><value>This type of status change is not available for the current student status.</value></data>
-  <data name="入伍保留学籍须填写不晚于今天的入伍日期。" xml:space="preserve"><value>Enter an enlistment date no later than today to retain student status.</value></data>
-  <data name="在校生入伍日期不能早于入学日期；新生保留入学资格需另行办理。" xml:space="preserve"><value>For an enrolled student, the enlistment date cannot be earlier than the enrollment date. New students must apply separately to retain admission eligibility.</value></data>
-  <data name="退役复学须填写不晚于今天且不早于入伍日期的退役日期。" xml:space="preserve"><value>Enter a discharge date no later than today and no earlier than the enlistment date.</value></data>
-  <data name="复学申请的退役日期与最新登记不一致，请先更正退役登记。" xml:space="preserve"><value>The discharge date in this resumption request differs from the latest record. Correct the discharge record first.</value></data>
-  <data name="申请必须选择有效的生效学期。" xml:space="preserve"><value>Select a valid effective term.</value></data>
-  <data name="异动当前在批准后立即生效，不能选择尚未开始的学期。" xml:space="preserve"><value>This change takes effect upon approval. Select a term that has already started.</value></data>
-  <data name="目标班级不符合异动类型要求。" xml:space="preserve"><value>The target class does not meet the requirements for this change type.</value></data>
-  <data name="降级目标班级须属于本专业的较低年级。" xml:space="preserve"><value>The demotion target must be a lower year in the same major.</value></data>
-  <data name="已有一项学籍异动正在审核中。" xml:space="preserve"><value>A student status change is already under review.</value></data>
-  <data name="请填写至少 10 个字的纠错原因，并选择有效的学籍状态。" xml:space="preserve"><value>Enter a correction reason of at least 10 characters and select a valid student status.</value></data>
-  <data name="学生档案已归档，不能直接纠错。" xml:space="preserve"><value>An archived student record cannot be corrected directly.</value></data>
-  <data name="学籍状态或班级已变化，请刷新后重新核对。" xml:space="preserve"><value>The student status or class has changed. Refresh and review it again.</value></data>
-  <data name="纠错前后的状态和班级没有变化。" xml:space="preserve"><value>The status and class are unchanged by this correction.</value></data>
-  <data name="目标班级不存在或不可用。" xml:space="preserve"><value>The target class does not exist or is unavailable.</value></data>
-  <data name="该学生或相关班级已有教学、考试或学籍异动记录，不能直接纠错；请按学籍异动流程处理并核对历史数据。" xml:space="preserve"><value>This student or class has teaching, exam or status change records, so it cannot be corrected directly. Use the status change process and verify the history.</value></data>
-  <data name="当前申请不在待转入学院审核阶段。" xml:space="preserve"><value>This application is not awaiting review by the receiving college.</value></data>
-  <data name="转入学院驳回时必须填写审核意见。" xml:space="preserve"><value>Enter a review comment when the receiving college rejects the application.</value></data>
-  <data name="申请状态已发生变化，请刷新后重试。" xml:space="preserve"><value>The application status has changed. Refresh and try again.</value></data>
-  <data name="当前角色或审核阶段不允许执行该操作。" xml:space="preserve"><value>Your role or the current review stage does not allow this action.</value></data>
-  <data name="学生学籍状态已发生变化，请重新核对申请。" xml:space="preserve"><value>The student status has changed. Review the application again.</value></data>
-  <data name="学生班级已发生变化，请重新核对申请。" xml:space="preserve"><value>The student class has changed. Review the application again.</value></data>
-  <data name="退役日期登记已变化，请驳回申请并重新提交。" xml:space="preserve"><value>The discharge record has changed. Reject the application and submit it again.</value></data>
-  <data name="复学目标班级已不可用或不属于原专业。" xml:space="preserve"><value>The resumption target class is unavailable or is not in the original major.</value></data>
-  <data name="复学申请缺少生效学期，请驳回后重新提交。" xml:space="preserve"><value>The resumption application has no effective term. Reject it and submit again.</value></data>
-  <data name="复学批准后立即生效，不能选择尚未开始的学期。" xml:space="preserve"><value>Resumption takes effect upon approval. Select a term that has already started.</value></data>
-  <data name="缺少带起始学期的休学或入伍记录，无法安全调整复学班级，请先核实历史学籍。" xml:space="preserve"><value>A suspension or enlistment record with a start term is missing. Verify the student history before changing the resumption class.</value></data>
-  <data name="复学生效学期不能早于休学或入伍起始学期。" xml:space="preserve"><value>The resumption term cannot be earlier than the suspension or enlistment start term.</value></data>
-  <data name="目标班级已不可用或不符合异动要求。" xml:space="preserve"><value>The target class is unavailable or does not meet the change requirements.</value></data>
-  <data name="跨学院转专业须先经当前转入学院审核同意。" xml:space="preserve"><value>An inter-college major transfer requires approval from the receiving college first.</value></data>
-  <data name="该申请缺少受影响学期，请驳回后重新提交。" xml:space="preserve"><value>This application has no affected term. Reject it and submit it again.</value></data>
-  <data name="异动批准后立即生效，不能选择尚未开始的学期。" xml:space="preserve"><value>The change takes effect upon approval. Select a term that has already started.</value></data>
-  <data name="存在未发布或异常考核成绩，请先处理成绩后再批准。请查看课程影响预览。" xml:space="preserve"><value>Some grades are unpublished or abnormal. Review the course impact and resolve them before approval.</value></data>
-  <data name="存在未提交的成绩，请先核对课程影响并确认归档原成绩。" xml:space="preserve"><value>Some grades have not been submitted. Review the course impact and confirm the original grades should be archived.</value></data>
-  <data name="只有尚未进入审核的申请可以撤回。" xml:space="preserve"><value>Only applications that have not entered review can be withdrawn.</value></data>
-  <data name="无法完成学籍异动操作" xml:space="preserve"><value>Student status change could not be completed</value></data>
-  <data name="审批类型或审核角色无效。" xml:space="preserve"><value>The approval type or reviewer role is invalid.</value></data>
-  <data name="page 必须大于 0，pageSize 必须在 1 到 100 之间，且分页窗口不能超过 100000 条。" xml:space="preserve"><value>Page must be greater than 0, pageSize must be between 1 and 100, and the pagination window cannot exceed 100,000 records.</value></data>
-  <data name="等待时长必须在 1 到 8760 小时之间。" xml:space="preserve"><value>The waiting threshold must be between 1 and 8,760 hours.</value></data>
-  <data name="该课程不在您当前或已发布课表的修读课程中，请刷新课程列表后重试。" xml:space="preserve"><value>This course is not in your current or published timetable. Refresh the course list and try again.</value></data>
-  <data name="该课程已有免修申请在审核中。" xml:space="preserve"><value>An exemption request for this course is already under review.</value></data>
-  <data name="申请已处理，不能重复审核。" xml:space="preserve"><value>This request has already been processed and cannot be reviewed again.</value></data>
-  <data name="该课程已有缓考申请在审核中。" xml:space="preserve"><value>A deferred exam request for this course is already under review.</value></data>
-  <data name="只能修改已发布的成绩。" xml:space="preserve"><value>Only published grades can be modified.</value></data>
-  <data name="百分制调整后成绩必须在 0 到 100 之间。" xml:space="preserve"><value>An adjusted percentage score must be between 0 and 100.</value></data>
-  <data name="调整等级制或通过/不通过制成绩时必须填写有效的最终评价。" xml:space="preserve"><value>Enter a valid final result when adjusting letter-grade or pass/fail grades.</value></data>
-  <data name="该成绩已有修改申请在审批中。" xml:space="preserve"><value>A modification request for this grade is already under review.</value></data>
-  <data name="状态不正确。" xml:space="preserve"><value>The current status is invalid for this action.</value></data>
-  <data name="需先通过学院审核。" xml:space="preserve"><value>College approval is required first.</value></data>
-  <data name="当前角色或阶段不能驳回该申请。" xml:space="preserve"><value>Your role or the current stage does not allow this request to be rejected.</value></data>
-  <data name="被替代课程和替代课程不能相同。" xml:space="preserve"><value>The original and substitute courses must be different.</value></data>
-  <data name="被替代课程必须是当前或已发布课表的修读课程，或已有未通过成绩的课程。" xml:space="preserve"><value>The original course must be in your current or published timetable, or have a failing grade.</value></data>
-  <data name="替代课程必须具有已发布且及格的成绩。" xml:space="preserve"><value>The substitute course must have a published passing grade.</value></data>
-  <data name="该课程组合未配置适用的等价课程规则，暂不能申请替代。" xml:space="preserve"><value>No applicable course equivalency rule is configured for this pair, so substitution cannot be requested.</value></data>
-  <data name="该课程已有替代申请在审核中。" xml:space="preserve"><value>A substitution request for this course is already under review.</value></data>
-  <data name="无法完成" xml:space="preserve"><value>The approval request could not be completed</value></data>
+  <data name="StudentStatusChanges.Page.Range" xml:space="preserve"><value>Page must be greater than 0 and page size must be between 1 and 100.</value></data>
+  <data name="StudentStatusChanges.StudentProfile.NotLinked" xml:space="preserve"><value>The current account is not linked to a student record.</value></data>
+  <data name="StudentStatusChanges.Search.MinimumLength" xml:space="preserve"><value>Enter at least two characters of a student number or name.</value></data>
+  <data name="StudentStatusChanges.Discharge.InvalidDate" xml:space="preserve"><value>Enter a valid discharge date no later than today. Notes must be 500 characters or fewer.</value></data>
+  <data name="StudentStatusChanges.Discharge.RetainedStatusRequired" xml:space="preserve"><value>Discharge information can only be recorded while student status is retained.</value></data>
+  <data name="StudentStatusChanges.Discharge.EnlistmentDateMissing" xml:space="preserve"><value>There is no approved enlistment date. Verify the student history first.</value></data>
+  <data name="StudentStatusChanges.Discharge.DateBeforeEnlistment" xml:space="preserve"><value>The discharge date cannot be earlier than the enlistment date.</value></data>
+  <data name="StudentStatusChanges.Application.TermMissing" xml:space="preserve"><value>This application has no affected term. Submit it again.</value></data>
+  <data name="StudentStatusChanges.Application.CancelReasonLength" xml:space="preserve"><value>Enter a cancellation reason between 10 and 500 characters.</value></data>
+  <data name="StudentStatusChanges.Booking.ChangeNotEffective" xml:space="preserve"><value>Bookings can only be processed for an effective status change with a start term.</value></data>
+  <data name="StudentStatusChanges.Booking.Unavailable" xml:space="preserve"><value>The booking is cancelled, expired or outside the scope of this status change.</value></data>
+  <data name="StudentStatusChanges.Booking.AlreadyProcessed" xml:space="preserve"><value>This booking was already processed for this status change.</value></data>
+  <data name="StudentStatusChanges.Student.Archived" xml:space="preserve"><value>An archived student record cannot start a new status change.</value></data>
+  <data name="StudentStatusChanges.Application.InvalidForCurrentStatus" xml:space="preserve"><value>This type of status change is not available for the current student status.</value></data>
+  <data name="StudentStatusChanges.Enlistment.DateRequired" xml:space="preserve"><value>Enter an enlistment date no later than today to retain student status.</value></data>
+  <data name="StudentStatusChanges.Enlistment.DateBeforeEnrollment" xml:space="preserve"><value>For an enrolled student, the enlistment date cannot be earlier than the enrollment date. New students must apply separately to retain admission eligibility.</value></data>
+  <data name="StudentStatusChanges.Resumption.DischargeDateRequired" xml:space="preserve"><value>Enter a discharge date no later than today and no earlier than the enlistment date.</value></data>
+  <data name="StudentStatusChanges.Resumption.DischargeDateMismatch" xml:space="preserve"><value>The discharge date in this resumption request differs from the latest record. Correct the discharge record first.</value></data>
+  <data name="StudentStatusChanges.Application.EffectiveTermRequired" xml:space="preserve"><value>Select a valid effective term.</value></data>
+  <data name="StudentStatusChanges.Application.FutureTermNotAllowed" xml:space="preserve"><value>This change takes effect upon approval. Select a term that has already started.</value></data>
+  <data name="StudentStatusChanges.Application.TargetClassInvalid" xml:space="preserve"><value>The target class does not meet the requirements for this change type.</value></data>
+  <data name="StudentStatusChanges.Application.DemotionTargetGrade" xml:space="preserve"><value>The demotion target must be a lower year in the same major.</value></data>
+  <data name="StudentStatusChanges.Application.AlreadyPending" xml:space="preserve"><value>A student status change is already under review.</value></data>
+  <data name="StudentStatusChanges.Correction.ReasonAndStatusRequired" xml:space="preserve"><value>Enter a correction reason of at least 10 characters and select a valid student status.</value></data>
+  <data name="StudentStatusChanges.Correction.ArchivedStudent" xml:space="preserve"><value>An archived student record cannot be corrected directly.</value></data>
+  <data name="StudentStatusChanges.Correction.RecordChanged" xml:space="preserve"><value>The student status or class has changed. Refresh and review it again.</value></data>
+  <data name="StudentStatusChanges.Correction.NoChanges" xml:space="preserve"><value>The status and class are unchanged by this correction.</value></data>
+  <data name="StudentStatusChanges.Correction.TargetClassUnavailable" xml:space="preserve"><value>The target class does not exist or is unavailable.</value></data>
+  <data name="StudentStatusChanges.Correction.HasRelatedRecords" xml:space="preserve"><value>This student or class has teaching, exam or status change records, so it cannot be corrected directly. Use the status change process and verify the history.</value></data>
+  <data name="StudentStatusChanges.Review.NotAtReceivingCollege" xml:space="preserve"><value>This application is not awaiting review by the receiving college.</value></data>
+  <data name="StudentStatusChanges.Review.ReceivingCollegeCommentRequired" xml:space="preserve"><value>Enter a review comment when the receiving college rejects the application.</value></data>
+  <data name="StudentStatusChanges.Application.StateChanged" xml:space="preserve"><value>The application status has changed. Refresh and try again.</value></data>
+  <data name="StudentStatusChanges.Review.ActionNotAllowed" xml:space="preserve"><value>Your role or the current review stage does not allow this action.</value></data>
+  <data name="StudentStatusChanges.Review.StudentStatusChanged" xml:space="preserve"><value>The student status has changed. Review the application again.</value></data>
+  <data name="StudentStatusChanges.Review.StudentClassChanged" xml:space="preserve"><value>The student class has changed. Review the application again.</value></data>
+  <data name="StudentStatusChanges.Review.DischargeRecordChanged" xml:space="preserve"><value>The discharge record has changed. Reject the application and submit it again.</value></data>
+  <data name="StudentStatusChanges.Resumption.TargetClassUnavailable" xml:space="preserve"><value>The resumption target class is unavailable or is not in the original major.</value></data>
+  <data name="StudentStatusChanges.Resumption.EffectiveTermMissing" xml:space="preserve"><value>The resumption application has no effective term. Reject it and submit again.</value></data>
+  <data name="StudentStatusChanges.Resumption.FutureTermNotAllowed" xml:space="preserve"><value>Resumption takes effect upon approval. Select a term that has already started.</value></data>
+  <data name="StudentStatusChanges.Resumption.HistoryMissing" xml:space="preserve"><value>A suspension or enlistment record with a start term is missing. Verify the student history before changing the resumption class.</value></data>
+  <data name="StudentStatusChanges.Resumption.TermBeforeSuspension" xml:space="preserve"><value>The resumption term cannot be earlier than the suspension or enlistment start term.</value></data>
+  <data name="StudentStatusChanges.Review.TargetClassUnavailable" xml:space="preserve"><value>The target class is unavailable or does not meet the change requirements.</value></data>
+  <data name="StudentStatusChanges.Review.ReceivingCollegeApprovalRequired" xml:space="preserve"><value>An inter-college major transfer requires approval from the receiving college first.</value></data>
+  <data name="StudentStatusChanges.Review.TermMissing" xml:space="preserve"><value>This application has no affected term. Reject it and submit it again.</value></data>
+  <data name="StudentStatusChanges.Review.FutureTermNotAllowed" xml:space="preserve"><value>The change takes effect upon approval. Select a term that has already started.</value></data>
+  <data name="StudentStatusChanges.Review.UnpublishedGrades" xml:space="preserve"><value>Some grades are unpublished or abnormal. Review the course impact and resolve them before approval.</value></data>
+  <data name="StudentStatusChanges.Review.UnsubmittedGrades" xml:space="preserve"><value>Some grades have not been submitted. Review the course impact and confirm the original grades should be archived.</value></data>
+  <data name="StudentStatusChanges.Application.WithdrawBeforeReviewOnly" xml:space="preserve"><value>Only applications that have not entered review can be withdrawn.</value></data>
+  <data name="StudentStatusChanges.Errors.Title" xml:space="preserve"><value>Student status change could not be completed</value></data>
+  <data name="Approvals.Workflow.TypeOrRoleInvalid" xml:space="preserve"><value>The approval type or reviewer role is invalid.</value></data>
+  <data name="Approvals.Pagination.Invalid" xml:space="preserve"><value>Page must be greater than 0, pageSize must be between 1 and 100, and the pagination window cannot exceed 100,000 records.</value></data>
+  <data name="Approvals.Settings.WaitDurationRange" xml:space="preserve"><value>The waiting threshold must be between 1 and 8,760 hours.</value></data>
+  <data name="Approvals.Course.NotInCurrentSchedule" xml:space="preserve"><value>This course is not in your current or published timetable. Refresh the course list and try again.</value></data>
+  <data name="Approvals.Exemption.AlreadyPending" xml:space="preserve"><value>An exemption request for this course is already under review.</value></data>
+  <data name="Approvals.Request.AlreadyProcessed" xml:space="preserve"><value>This request has already been processed and cannot be reviewed again.</value></data>
+  <data name="Approvals.DeferredExam.AlreadyPending" xml:space="preserve"><value>A deferred exam request for this course is already under review.</value></data>
+  <data name="Approvals.GradeModification.PublishedOnly" xml:space="preserve"><value>Only published grades can be modified.</value></data>
+  <data name="Approvals.GradeModification.ScoreRange" xml:space="preserve"><value>An adjusted percentage score must be between 0 and 100.</value></data>
+  <data name="Approvals.GradeModification.FinalResultRequired" xml:space="preserve"><value>Enter a valid final result when adjusting letter-grade or pass/fail grades.</value></data>
+  <data name="Approvals.GradeModification.AlreadyPending" xml:space="preserve"><value>A modification request for this grade is already under review.</value></data>
+  <data name="Approvals.GradeModification.InvalidState" xml:space="preserve"><value>The current status is invalid for this action.</value></data>
+  <data name="Approvals.GradeModification.CollegeApprovalRequired" xml:space="preserve"><value>College approval is required first.</value></data>
+  <data name="Approvals.Request.RejectionNotAllowed" xml:space="preserve"><value>Your role or the current stage does not allow this request to be rejected.</value></data>
+  <data name="Approvals.Substitution.CoursesMustDiffer" xml:space="preserve"><value>The original and substitute courses must be different.</value></data>
+  <data name="Approvals.Substitution.OriginalCourseRequired" xml:space="preserve"><value>The original course must be in your current or published timetable, or have a failing grade.</value></data>
+  <data name="Approvals.Substitution.PassingPublishedGradeRequired" xml:space="preserve"><value>The substitute course must have a published passing grade.</value></data>
+  <data name="Approvals.Substitution.EquivalencyRuleMissing" xml:space="preserve"><value>No applicable course equivalency rule is configured for this pair, so substitution cannot be requested.</value></data>
+  <data name="Approvals.Substitution.AlreadyPending" xml:space="preserve"><value>A substitution request for this course is already under review.</value></data>
+  <data name="Approvals.Errors.Title" xml:space="preserve"><value>The approval request could not be completed</value></data>
   <data name="AcademicCalendar.Errors.Title" xml:space="preserve"><value>The academic calendar operation could not be completed</value></data>
   <data name="AcademicCalendar.Year.Range" xml:space="preserve"><value>Year must be between 2000 and 2100.</value></data>
   <data name="AcademicCalendar.Holiday.SourceUnavailable" xml:space="preserve"><value>Holiday data could not be retrieved. Check the network and try again.</value></data>
@@ -676,28 +684,4 @@
   <data name="GraduationAudits.Batch.AlreadyPublished" xml:space="preserve"><value>This batch has already been published.</value></data>
   <data name="GraduationAudits.Batch.CalculateBeforePublish" xml:space="preserve"><value>Calculate graduation eligibility before publishing results.</value></data>
   <data name="GraduationAudits.Batch.PublishedCannotDelete" xml:space="preserve"><value>A published batch cannot be deleted.</value></data>
-  <data name="CourseAdjustments.PageSize.Range" xml:space="preserve"><value>Page size must be between 1 and 100.</value></data>
-  <data name="CourseAdjustments.Cursor.Invalid" xml:space="preserve"><value>The course adjustment cursor is invalid.</value></data>
-  <data name="CourseAdjustments.PendingCursor.Invalid" xml:space="preserve"><value>The pending review cursor is invalid.</value></data>
-  <data name="CourseAdjustments.Application.DraftOnlyForSubmit" xml:space="preserve"><value>Only drafts can be submitted.</value></data>
-  <data name="CourseAdjustments.Review.CollegeScopeOnly" xml:space="preserve"><value>You can only review requests for courses in your college.</value></data>
-  <data name="CourseAdjustments.Review.PendingOnlyApprove" xml:space="preserve"><value>Only pending requests can be approved.</value></data>
-  <data name="CourseAdjustments.Review.PendingOnlyReturn" xml:space="preserve"><value>Only pending requests can be returned.</value></data>
-  <data name="CourseAdjustments.Task.Unavailable" xml:space="preserve"><value>The teaching class does not exist or has not been published.</value></data>
-  <data name="CourseAdjustments.Schedule.StartPeriodRequired" xml:space="preserve"><value>Select a starting period.</value></data>
-  <data name="CourseAdjustments.SubstituteTeacher.Required" xml:space="preserve"><value>Select a substitute teacher.</value></data>
-  <data name="CourseAdjustments.SubstituteTeacher.Unavailable" xml:space="preserve"><value>The substitute teacher does not exist or is inactive.</value></data>
-  <data name="CourseAdjustments.Schedule.SourceOccurrenceRequired" xml:space="preserve"><value>Select an original session from the current published timetable.</value></data>
-  <data name="CourseAdjustments.Schedule.AdjustmentAlreadyExists" xml:space="preserve"><value>This session already has a pending or approved adjustment.</value></data>
-  <data name="CourseAdjustments.Schedule.DateOutsideTerm" xml:space="preserve"><value>The target date must fall within the term.</value></data>
-  <data name="CourseAdjustments.Room.Unavailable" xml:space="preserve"><value>The target classroom does not exist, is disabled, or is under maintenance.</value></data>
-  <data name="CourseAdjustments.Schedule.SourceOccurrenceNoLongerPublished" xml:space="preserve"><value>The original session is no longer on the published timetable. Return the request so the applicant can select another session.</value></data>
-  <data name="CourseAdjustments.Schedule.TargetIncomplete" xml:space="preserve"><value>The target date or period is missing.</value></data>
-  <data name="CourseAdjustments.Errors.Title" xml:space="preserve"><value>Unable to complete the operation</value></data>
-  <data name="CourseAdjustments.Application.ReasonRequired" xml:space="preserve"><value>Enter a reason for the request.</value></data>
-  <data name="CourseAdjustments.Application.TypeInvalid" xml:space="preserve"><value>Select a valid course adjustment type.</value></data>
-  <data name="CourseAdjustments.Schedule.RescheduleDateRequired" xml:space="preserve"><value>Select a date for the rescheduled class.</value></data>
-  <data name="CourseAdjustments.Schedule.MakeupDateRequired" xml:space="preserve"><value>Select a date for the makeup class.</value></data>
-  <data name="CourseAdjustments.Schedule.ExperimentLinked" xml:space="preserve"><value>This session is linked to a lab project. Use the lab teaching workflow to make this change.</value></data>
-  <data name="CourseAdjustments.Schedule.EnabledPeriodsRequired" xml:space="preserve"><value>The target session must use consecutive enabled periods.</value></data>
 </root>

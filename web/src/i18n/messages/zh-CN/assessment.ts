@@ -248,6 +248,7 @@ export default {
       "{count} 间 · 均分 {average} · 违纪 {violations}",
   },
   dormTemplate: {
+    selectedApplication: "正在查看审批中心指定的申请。",
     submitAccommodationRequest: "发起住宿申请",
     currentAccommodation: "当前住宿",
     myAccommodationRequests: "我的住宿申请",
@@ -340,6 +341,10 @@ export default {
       "平均 {average} 分 · 违纪 {count} 间",
   },
   assessmentTemplate: {
+    selectedDeclaration: "正在查看审批中心指定的材料。",
+    selectedAppeal: "正在查看审批中心指定的申诉。",
+    editEvidenceAttachments: "证明附件（编辑时新增）",
+    evidenceRequired: "请填写证明说明、证明链接或上传附件。",
     myComprehensiveAssessment: "我的综合测评",
     comprehensiveAssessmentWorkspace: "综合测评工作台",
     viewScoreSourcesSubmitAchievementEvidenceAndAppealDuringThePublicNoticePeriod:
