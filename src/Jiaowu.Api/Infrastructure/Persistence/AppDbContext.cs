@@ -2613,6 +2613,17 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
+        builder.Entity<NotificationTranslation>(entity =>
+        {
+            entity.ToTable("NotificationTranslations");
+            entity.HasKey(x => new { x.NotificationId, x.Culture });
+            entity.Property(x => x.Culture).HasMaxLength(20);
+            entity.Property(x => x.Title).HasColumnType("text");
+            entity.Property(x => x.Content).HasColumnType("longtext");
+            entity.HasOne<Notification>().WithMany(x => x.Translations)
+                .HasForeignKey(x => x.NotificationId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         builder.Entity<NotificationPreference>(entity =>
         {
             entity.Property(x => x.TimeZoneId).HasMaxLength(100);

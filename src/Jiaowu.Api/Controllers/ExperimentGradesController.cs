@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Notifications;
 using System.ComponentModel.DataAnnotations;
 using System.Data;
 using System.Globalization;
@@ -1106,8 +1107,8 @@ public sealed class ExperimentGradesController(
         await NotificationService.SendToRoleAsync(
             db,
             SystemRoles.CollegeAdmin,
-            SharedResourceText.GetDefault("Notifications.Templates.ExperimentGrades.Pending"),
-            SharedResourceText.GetDefault("Notifications.Templates.ExperimentGrades.PendingDetail", sheet.ExperimentProject!.Name),
+            NotificationText.Resource("Notifications.Templates.ExperimentGrades.Pending"),
+            NotificationText.Resource("Notifications.Templates.ExperimentGrades.PendingDetail", sheet.ExperimentProject!.Name),
             sheet.ExperimentProject.TeachingTask!.Course!.CollegeId,
             $"/experiment-grades?sheetId={sheet.Id}",
             cancellationToken,
@@ -1211,8 +1212,8 @@ public sealed class ExperimentGradesController(
         await NotificationService.SendToUserIdsAsync(
             db,
             userIds,
-            SharedResourceText.GetDefault("Notifications.Templates.ExperimentGrades.Published"),
-            SharedResourceText.GetDefault("Notifications.Templates.ExperimentGrades.PublishedDetail", sheet.ExperimentProject!.Name),
+            NotificationText.Resource("Notifications.Templates.ExperimentGrades.Published"),
+            NotificationText.Resource("Notifications.Templates.ExperimentGrades.PublishedDetail", sheet.ExperimentProject!.Name),
             "/experiment-grades",
             cancellationToken,
             NotificationCategory.Grade);

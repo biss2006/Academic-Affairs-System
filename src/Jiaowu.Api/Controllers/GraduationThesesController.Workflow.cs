@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Notifications;
 using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Net.Mime;
@@ -160,7 +161,7 @@ public sealed partial class GraduationThesesController
         if (error is not null) return Error(error);
         db.ThesisManuscripts.Add(manuscript);
         Transition(project, revision ? ThesisProgress.RevisionReview : ThesisProgress.AdvisorReview);
-        Notify(advisorUser.Value, SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.ManuscriptPending"), project.Title!, id, "advisor");
+        Notify(advisorUser.Value, NotificationText.Resource("Notifications.Templates.GraduationTheses.ManuscriptPending"), project.Title!, id, "advisor");
         attachments.MarkSaveStarted();
         try
         {
@@ -205,7 +206,7 @@ public sealed partial class GraduationThesesController
             : request.Approved.Value ? ThesisProgress.AwaitingReviewer : ThesisProgress.AdvisorReturned;
         Transition(project, next);
         if (project.Student.UserId is { } studentUser)
-            Notify(studentUser, request.Approved.Value ? SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.AdvisorApproved") : SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.AdvisorReturned"), project.Title!, id, "student");
+            Notify(studentUser, request.Approved.Value ? NotificationText.Resource("Notifications.Templates.GraduationTheses.AdvisorApproved") : NotificationText.Resource("Notifications.Templates.GraduationTheses.AdvisorReturned"), project.Title!, id, "student");
         return await Save(ct);
     }
 
@@ -229,7 +230,7 @@ public sealed partial class GraduationThesesController
 
         manuscript.ReviewerId = request.ReviewerId;
         Transition(project, ThesisProgress.ReviewerReview);
-        Notify(reviewerUser.Value, SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.ReviewerPending"), project.Title!, id, "review");
+        Notify(reviewerUser.Value, NotificationText.Resource("Notifications.Templates.GraduationTheses.ReviewerPending"), project.Title!, id, "review");
         return await Save(ct);
     }
 
@@ -253,7 +254,7 @@ public sealed partial class GraduationThesesController
         manuscript.ReviewedByUserId = UserScope.UserId;
         Transition(project, request.Approved.Value ? ThesisProgress.ReadyForDefense : ThesisProgress.ReviewerReturned);
         if (project.Student!.UserId is { } studentUser)
-            Notify(studentUser, request.Approved.Value ? SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.ReviewerApproved") : SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.ReviewerReturned"), project.Title!, id, "student");
+            Notify(studentUser, request.Approved.Value ? NotificationText.Resource("Notifications.Templates.GraduationTheses.ReviewerApproved") : NotificationText.Resource("Notifications.Templates.GraduationTheses.ReviewerReturned"), project.Title!, id, "student");
         return await Save(ct);
     }
 
@@ -359,9 +360,9 @@ public sealed partial class GraduationThesesController
         foreach (var item in affected)
         {
             if (item.UserId is { } studentUser)
-                Notify(studentUser, SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.DefenseRescheduled"), item.Title!, item.ProjectId, "student");
+                Notify(studentUser, NotificationText.Resource("Notifications.Templates.GraduationTheses.DefenseRescheduled"), item.Title!, item.ProjectId, "student");
             if (chairUser.HasValue)
-                Notify(chairUser.Value, SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.DefenseRescheduled"), item.Title!, item.ProjectId, "defense");
+                Notify(chairUser.Value, NotificationText.Resource("Notifications.Templates.GraduationTheses.DefenseRescheduled"), item.Title!, item.ProjectId, "defense");
         }
         try
         {
@@ -409,9 +410,9 @@ public sealed partial class GraduationThesesController
         panel.Revision = Guid.NewGuid();
         Transition(project, ThesisProgress.DefenseScheduled);
         if (project.Student.UserId is { } studentUser)
-            Notify(studentUser, SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.DefenseScheduled", panel.Name), project.Title!, id, "student");
+            Notify(studentUser, NotificationText.Resource("Notifications.Templates.GraduationTheses.DefenseScheduled", panel.Name), project.Title!, id, "student");
         if (panel.Chair.UserId is { } chairUser)
-            Notify(chairUser, SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.DefensePending"), project.Title!, id, "defense");
+            Notify(chairUser, NotificationText.Resource("Notifications.Templates.GraduationTheses.DefensePending"), project.Title!, id, "defense");
         try
         {
             return await Save(ct);
@@ -453,7 +454,7 @@ public sealed partial class GraduationThesesController
         };
         Transition(project, next);
         if (project.Student.UserId is { } studentUser && next != ThesisProgress.ReadyToPublish)
-            Notify(studentUser, next == ThesisProgress.RevisionRequired ? SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.DefenseRevisionRequired") : SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.DefenseRepeatRequired"),
+            Notify(studentUser, next == ThesisProgress.RevisionRequired ? NotificationText.Resource("Notifications.Templates.GraduationTheses.DefenseRevisionRequired") : NotificationText.Resource("Notifications.Templates.GraduationTheses.DefenseRepeatRequired"),
                 project.Title!, id, "student");
         return await Save(ct);
     }
@@ -502,7 +503,7 @@ public sealed partial class GraduationThesesController
             result.ResultPublishedAt = now;
             result.ResultPublishedByUserId = UserScope.UserId;
             if (result.Student!.UserId is { } student)
-                Notify(student, SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.DefenseResultsPublished"), result.Title!, result.Id, "student");
+                Notify(student, NotificationText.Resource("Notifications.Templates.GraduationTheses.DefenseResultsPublished"), result.Title!, result.Id, "student");
         }
         return await Save(ct);
     }
@@ -556,13 +557,10 @@ public sealed partial class GraduationThesesController
         project.Revision = Guid.NewGuid();
     }
 
-    private void Notify(Guid recipient, string title, string thesisTitle, Guid projectId, string tab) =>
-        db.Notifications.Add(new Notification
-        {
-            UserId = recipient, Title = title, Content = SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.ThesisName", thesisTitle),
-            Category = NotificationCategory.Approval,
-            LinkUrl = $"/graduation-theses?tab={tab}&workflow={projectId}"
-        });
+    private void Notify(Guid recipient, NotificationText title, string thesisTitle, Guid projectId, string tab) =>
+        db.Notifications.Add(NotificationText.Create(recipient, title,
+            NotificationText.Resource("Notifications.Templates.GraduationTheses.ThesisName", thesisTitle),
+            $"/graduation-theses?tab={tab}&workflow={projectId}", NotificationCategory.Approval));
 }
 
 public sealed record ThesisReviewerAssignment(Guid ReviewerId, Guid Revision);

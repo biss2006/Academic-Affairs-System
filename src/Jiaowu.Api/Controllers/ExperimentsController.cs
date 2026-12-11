@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Notifications;
 using System.ComponentModel.DataAnnotations;
 using System.Data;
 using System.Text.Json;
@@ -1013,8 +1014,8 @@ public sealed class ExperimentsController(
                 await NotificationService.SendToUserIdsAsync(
                     db,
                     userIds,
-                    SharedResourceText.GetDefault("Notifications.Templates.Experiments.NewSession"),
-                    SharedResourceText.GetDefault("Notifications.Templates.Experiments.NewSessionDetail", project.Name, session.SessionDate, session.StartPeriod, session.StartPeriod + session.PeriodCount - 1),
+                    NotificationText.Resource("Notifications.Templates.Experiments.NewSession"),
+                    NotificationText.Resource("Notifications.Templates.Experiments.NewSessionDetail", project.Name, session.SessionDate, session.StartPeriod, session.StartPeriod + session.PeriodCount - 1),
                     "/experiments",
                     cancellationToken,
                     NotificationCategory.Schedule);
@@ -1107,8 +1108,8 @@ public sealed class ExperimentsController(
                     await NotificationService.SendToUserIdsAsync(
                         db,
                         userIds,
-                        SharedResourceText.GetDefault("Notifications.Templates.Experiments.NewSession"),
-                        SharedResourceText.GetDefault("Notifications.Templates.Experiments.NewSessionDetail", project.Name, session.SessionDate, session.StartPeriod, session.StartPeriod + session.PeriodCount - 1),
+                        NotificationText.Resource("Notifications.Templates.Experiments.NewSession"),
+                        NotificationText.Resource("Notifications.Templates.Experiments.NewSessionDetail", project.Name, session.SessionDate, session.StartPeriod, session.StartPeriod + session.PeriodCount - 1),
                         "/experiments",
                         cancellationToken,
                         NotificationCategory.Schedule);
@@ -1190,8 +1191,8 @@ public sealed class ExperimentsController(
             await NotificationService.SendToUserIdsAsync(
                 db,
                 affectedUserIds,
-                SharedResourceText.GetDefault("Notifications.Templates.Experiments.SessionCancelled"),
-                SharedResourceText.GetDefault("Notifications.Templates.Experiments.SessionCancelledDetail", session.ExperimentProject.Name, session.SessionDate),
+                NotificationText.Resource("Notifications.Templates.Experiments.SessionCancelled"),
+                NotificationText.Resource("Notifications.Templates.Experiments.SessionCancelledDetail", session.ExperimentProject.Name, session.SessionDate),
                 "/experiments",
                 cancellationToken,
                 NotificationCategory.Schedule);
@@ -1960,13 +1961,13 @@ public sealed class ExperimentsController(
         var userIds = await RosterUserIdsAsync(project.TeachingTaskId, cancellationToken);
         if (userIds.Count == 0) return;
         var mode = project.ArrangementMode == ExperimentArrangementMode.Centralized
-            ? "集中安排"
-            : "自行预约";
+            ? NotificationText.Resource("Notifications.Templates.Experiments.Mode.Centralized")
+            : NotificationText.Resource("Notifications.Templates.Experiments.Mode.SelfBooked");
         await NotificationService.SendToUserIdsAsync(
             db,
             userIds,
-            SharedResourceText.GetDefault("Notifications.Templates.Experiments.ProjectPublished"),
-            SharedResourceText.GetDefault("Notifications.Templates.Experiments.ProjectPublishedDetail", project.TeachingTask!.Course!.Name, project.Name, mode),
+            NotificationText.Resource("Notifications.Templates.Experiments.ProjectPublished"),
+            NotificationText.Resource("Notifications.Templates.Experiments.ProjectPublishedDetail", project.TeachingTask!.Course!.Name, project.Name, mode),
             "/experiments",
             cancellationToken,
             NotificationCategory.Schedule);
@@ -1981,8 +1982,8 @@ public sealed class ExperimentsController(
         await NotificationService.SendToUserIdsAsync(
             db,
             userIds,
-            SharedResourceText.GetDefault("Notifications.Templates.Experiments.ProjectUpdated"),
-            SharedResourceText.GetDefault("Notifications.Templates.Experiments.ProjectUpdatedDetail", project.TeachingTask!.Course!.Name, project.Name),
+            NotificationText.Resource("Notifications.Templates.Experiments.ProjectUpdated"),
+            NotificationText.Resource("Notifications.Templates.Experiments.ProjectUpdatedDetail", project.TeachingTask!.Course!.Name, project.Name),
             "/experiments",
             cancellationToken,
             NotificationCategory.Schedule);

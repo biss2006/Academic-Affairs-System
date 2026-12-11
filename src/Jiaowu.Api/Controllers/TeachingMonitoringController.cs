@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Notifications;
 using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -461,18 +462,18 @@ public sealed class TeachingMonitoringController(
         if (teacherUserIds.Length == 0)
             return ConflictProblem(SharedResourceText.Get("TeachingMonitoring.Messages.TeacherAccountUnavailable"));
         var message = string.IsNullOrWhiteSpace(request.Message)
-            ? SharedResourceText.GetDefault("Notifications.Templates.TeachingMonitoring.ReminderDetail", task.Course!.Name)
+            ? NotificationText.Resource("Notifications.Templates.TeachingMonitoring.ReminderDetail", task.Course!.Name)
             : request.Message.Trim();
         db.TeachingMonitoringReminders.Add(new TeachingMonitoringReminder
         {
             TeachingTaskId = task.Id,
             Kind = request.Kind,
             SentByUserId = currentUserDataScope.Current.UserId,
-            Message = message
+            Message = message.Render(System.Globalization.CultureInfo.InvariantCulture)
         });
         await db.SaveChangesAsync(cancellationToken);
         await NotificationService.SendToUserIdsAsync(db, teacherUserIds,
-            SharedResourceText.GetDefault("Notifications.Templates.TeachingMonitoring.Reminder"), message, "/grades", cancellationToken, NotificationCategory.Grade);
+            NotificationText.Resource("Notifications.Templates.TeachingMonitoring.Reminder"), message, "/grades", cancellationToken, NotificationCategory.Grade);
         return NoContent();
     }
 

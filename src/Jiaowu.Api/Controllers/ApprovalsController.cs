@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Notifications;
 using System.ComponentModel.DataAnnotations;
 using System.Linq.Expressions;
 using Jiaowu.Api.Contracts;
@@ -1025,13 +1026,13 @@ public sealed partial class ApprovalsController(
             var gradeBatches = Scoped<GradeSubmissionBatch>(x => x.Status == GradeSheetStatus.Submitted);
             await AddPending("GradeSubmissionBatch", gradeBatches, x => x.SubmittedAt, x => x.Id,
                 x => new ApprovalItem(x.Id, "GradeSubmissionBatch", "部分成绩审核",
-                    $"《{x.GradeSheet!.TeachingTask!.Course!.Name}》", SharedResourceText.GetDefault("Notifications.Templates.Grades.BatchPending"),
+                    $"《{x.GradeSheet!.TeachingTask!.Course!.Name}》", SharedResourceText.Get("Notifications.Templates.Grades.BatchPending"),
                     x.SubmittedAt, x.GradeSheet.TeachingTask.Course.College!.Name, null, x.GradeSheetId));
 
             var experimentGrades = Scoped<ExperimentGradeSheet>(x => x.Status == ExperimentGradeSheetStatus.Submitted && x.ExperimentProject!.TeachingTask!.Status == TeachingTaskStatus.Published);
             await AddPending("ExperimentGradeSheet", experimentGrades, x => x.SubmittedAt ?? x.CreatedAt, x => x.Id,
                 x => new ApprovalItem(x.Id, "ExperimentGradeSheet", "实验成绩审核",
-                    x.ExperimentProject!.Name, SharedResourceText.GetDefault("Notifications.Templates.ExperimentGrades.Pending"), x.SubmittedAt ?? x.CreatedAt,
+                    x.ExperimentProject!.Name, SharedResourceText.Get("Notifications.Templates.ExperimentGrades.Pending"), x.SubmittedAt ?? x.CreatedAt,
                     x.ExperimentProject.TeachingTask!.Course!.College!.Name));
 
             var campusApplications = Scoped<CampusRegistrationApplication>(x => x.Status == CampusRegistrationApplicationStatus.PendingReview);
@@ -1313,7 +1314,7 @@ public sealed partial class ApprovalsController(
             if (record is not null && record.ExamStatus != GradeExamStatus.Disqualified) { record.ExamStatus = GradeExamStatus.Exempt; record.RegularScore = null; record.FinalScore = null; record.TotalScore = null; record.GradePoint = null; }
         }
         await db.SaveChangesAsync(ct);
-        await NotifyStudent(ex.StudentId, SharedResourceText.GetDefault("Notifications.Templates.Approvals.CourseExemptionApproved"), SharedResourceText.GetDefault("Notifications.Templates.Approvals.CourseExemptionApprovedDetail", ex.TeachingTask!.Course!.Name), ct);
+        await NotifyStudent(ex.StudentId, NotificationText.Resource("Notifications.Templates.Approvals.CourseExemptionApproved"), NotificationText.Resource("Notifications.Templates.Approvals.CourseExemptionApprovedDetail", ex.TeachingTask!.Course!.Name), ct);
         return NoContent();
     }
 
@@ -1328,7 +1329,7 @@ public sealed partial class ApprovalsController(
         ex.Status = ApprovalStatus.Rejected; ex.ReviewedAt = DateTime.UtcNow; ex.ReviewComment = body.Comment?.Trim(); ex.ReviewedByUserId = scope.Current.UserId;
         db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "CourseExemption", ApprovalId = ex.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = ex.ReviewedAt.Value, Approved = false, Comment = ex.ReviewComment });
         await db.SaveChangesAsync(ct);
-        await NotifyStudent(ex.StudentId, SharedResourceText.GetDefault("Notifications.Templates.Approvals.CourseExemptionRejected"), ex.ReviewComment ?? SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangeRejectedDetail"), ct);
+        await NotifyStudent(ex.StudentId, NotificationText.Resource("Notifications.Templates.Approvals.CourseExemptionRejected"), ex.ReviewComment ?? NotificationText.Resource("Notifications.Templates.Approvals.GradeChangeRejectedDetail"), ct);
         return NoContent();
     }
 
@@ -1406,7 +1407,7 @@ public sealed partial class ApprovalsController(
             if (record is not null && record.ExamStatus != GradeExamStatus.Disqualified) record.ExamStatus = GradeExamStatus.Deferred;
         }
         await db.SaveChangesAsync(ct);
-        await NotifyStudent(d.StudentId, SharedResourceText.GetDefault("Notifications.Templates.Approvals.DeferredExamApproved"), SharedResourceText.GetDefault("Notifications.Templates.Approvals.DeferredExamApprovedDetail", d.TeachingTask!.Course!.Name), ct);
+        await NotifyStudent(d.StudentId, NotificationText.Resource("Notifications.Templates.Approvals.DeferredExamApproved"), NotificationText.Resource("Notifications.Templates.Approvals.DeferredExamApprovedDetail", d.TeachingTask!.Course!.Name), ct);
         return NoContent();
     }
 
@@ -1421,7 +1422,7 @@ public sealed partial class ApprovalsController(
         d.Status = ApprovalStatus.Rejected; d.ReviewedAt = DateTime.UtcNow; d.ReviewComment = body.Comment?.Trim(); d.ReviewedByUserId = scope.Current.UserId;
         db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "DeferredExam", ApprovalId = d.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = d.ReviewedAt.Value, Approved = false, Comment = d.ReviewComment });
         await db.SaveChangesAsync(ct);
-        await NotifyStudent(d.StudentId, SharedResourceText.GetDefault("Notifications.Templates.Approvals.DeferredExamRejected"), d.ReviewComment ?? SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangeRejectedDetail"), ct);
+        await NotifyStudent(d.StudentId, NotificationText.Resource("Notifications.Templates.Approvals.DeferredExamRejected"), d.ReviewComment ?? NotificationText.Resource("Notifications.Templates.Approvals.GradeChangeRejectedDetail"), ct);
         return NoContent();
     }
 
@@ -1462,7 +1463,7 @@ public sealed partial class ApprovalsController(
         var gmInfo = await db.GradeModifications.Where(x => x.Id == gm.Id)
             .Select(x => new { StudentName = x.GradeRecord!.Student!.Name, CourseName = x.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name, x.CurrentScore, x.RequestedScore })
             .FirstAsync(ct);
-        await NotificationService.SendToRoleAsync(db, SystemRoles.CollegeAdmin, SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangePending"),
+        await NotificationService.SendToRoleAsync(db, SystemRoles.CollegeAdmin, NotificationText.Resource("Notifications.Templates.Approvals.GradeChangePending"),
             $"{gmInfo.StudentName} — 《{gmInfo.CourseName}》{gmInfo.CurrentScore}→{gmInfo.RequestedScore}",
             linkUrl: $"/approvals?tab=pending&type=GradeModification&id={gm.Id}",
             cancellationToken: ct,
@@ -1486,7 +1487,7 @@ public sealed partial class ApprovalsController(
         await NotificationService.SendToRoleAsync(
             db,
             SystemRoles.AcademicAdmin,
-            SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangePendingFinal"),
+            NotificationText.Resource("Notifications.Templates.Approvals.GradeChangePendingFinal"),
             $"{gm.GradeRecord!.Student!.Name} — 《{gm.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name}》",
             linkUrl: $"/approvals?tab=pending&type=GradeModification&id={gm.Id}",
             cancellationToken: ct,
@@ -1533,8 +1534,8 @@ public sealed partial class ApprovalsController(
         await NotificationService.SendAsync(
             db,
             gm.ApplicantUserId,
-            SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangeApproved"),
-            SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangeApprovedDetail"),
+            NotificationText.Resource("Notifications.Templates.Approvals.GradeChangeApproved"),
+            NotificationText.Resource("Notifications.Templates.Approvals.GradeChangeApprovedDetail"),
             "/approvals",
             ct,
             NotificationCategory.Grade);
@@ -1545,8 +1546,8 @@ public sealed partial class ApprovalsController(
             await NotificationService.SendAsync(
                 db,
                 studentUserId.Value,
-                SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeUpdated"),
-                SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeUpdatedDetail", gm.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name, gm.CurrentScore, gm.RequestedScore),
+                NotificationText.Resource("Notifications.Templates.Approvals.GradeUpdated"),
+                NotificationText.Resource("Notifications.Templates.Approvals.GradeUpdatedDetail", gm.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name, gm.CurrentScore, gm.RequestedScore),
                 "/grades",
                 ct,
                 NotificationCategory.Grade);
@@ -1576,8 +1577,8 @@ public sealed partial class ApprovalsController(
         await NotificationService.SendAsync(
             db,
             gm.ApplicantUserId,
-            SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangeRejected"),
-            gm.ReviewComment ?? SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangeRejectedDetail"),
+            NotificationText.Resource("Notifications.Templates.Approvals.GradeChangeRejected"),
+            gm.ReviewComment ?? NotificationText.Resource("Notifications.Templates.Approvals.GradeChangeRejectedDetail"),
             "/approvals",
             ct,
             NotificationCategory.Grade);
@@ -1589,7 +1590,7 @@ public sealed partial class ApprovalsController(
                 .FirstOrDefaultAsync(ct);
             if (studentUserId.HasValue)
                 await NotificationService.SendAsync(db, studentUserId.Value,
-                    SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeAppealCorrectionRejected"), gm.ReviewComment ?? SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeAppealCorrectionRejectedDetail"),
+                    NotificationText.Resource("Notifications.Templates.Approvals.GradeAppealCorrectionRejected"), gm.ReviewComment ?? NotificationText.Resource("Notifications.Templates.Approvals.GradeAppealCorrectionRejectedDetail"),
                     "/grades", ct, NotificationCategory.Grade);
         }
         return NoContent();
@@ -1781,7 +1782,7 @@ public sealed partial class ApprovalsController(
         // Do not fabricate or edit a grade record.  Formal curriculum and
         // graduation calculations resolve this approved rule from source data.
         await db.SaveChangesAsync(ct);
-        await NotifyStudent(cs.StudentId, SharedResourceText.GetDefault("Notifications.Templates.Approvals.CourseSubstitutionApproved"), SharedResourceText.GetDefault("Notifications.Templates.Approvals.CourseSubstitutionApprovedDetail", cs.SubstituteCourse!.Name, cs.OriginalCourse!.Name), ct);
+        await NotifyStudent(cs.StudentId, NotificationText.Resource("Notifications.Templates.Approvals.CourseSubstitutionApproved"), NotificationText.Resource("Notifications.Templates.Approvals.CourseSubstitutionApprovedDetail", cs.SubstituteCourse!.Name, cs.OriginalCourse!.Name), ct);
         return NoContent();
     }
 
@@ -1796,7 +1797,7 @@ public sealed partial class ApprovalsController(
         cs.Status = ApprovalStatus.Rejected; cs.ReviewedAt = DateTime.UtcNow; cs.ReviewComment = body.Comment?.Trim(); cs.ReviewedByUserId = scope.Current.UserId;
         db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "CourseSubstitution", ApprovalId = cs.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = cs.ReviewedAt.Value, Approved = false, Comment = cs.ReviewComment });
         await db.SaveChangesAsync(ct);
-        await NotifyStudent(cs.StudentId, SharedResourceText.GetDefault("Notifications.Templates.Approvals.CourseSubstitutionRejected"), cs.ReviewComment ?? SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangeRejectedDetail"), ct);
+        await NotifyStudent(cs.StudentId, NotificationText.Resource("Notifications.Templates.Approvals.CourseSubstitutionRejected"), cs.ReviewComment ?? NotificationText.Resource("Notifications.Templates.Approvals.GradeChangeRejectedDetail"), ct);
         return NoContent();
     }
 
@@ -1943,7 +1944,7 @@ public sealed partial class ApprovalsController(
             ct);
     private ActionResult StudentNotFound() => Conflict(new ProblemDetails { Title = SharedResourceText.Get("Approvals.Messages.StudentNotLinked"), Detail = SharedResourceText.Get("Grades.Errors.TheCurrentAccountIsNotLinkedToAValidStudentRecord"), Status = 409 });
 
-    private async Task NotifyManagers(string type, Guid id, string title, string content, string? reviewerRole, CancellationToken ct)
+    private async Task NotifyManagers(string type, Guid id, NotificationText title, NotificationText content, string? reviewerRole, CancellationToken ct)
     {
         var linkUrl = $"/approvals?tab=pending&type={type}&id={id}";
         if (reviewerRole is null or "AnyManager" or SystemRoles.CollegeAdmin)
@@ -1951,9 +1952,9 @@ public sealed partial class ApprovalsController(
         if (reviewerRole is null or "AnyManager" or SystemRoles.AcademicAdmin)
             await NotificationService.SendToRoleAsync(db, SystemRoles.AcademicAdmin, title, content, linkUrl: linkUrl, cancellationToken: ct, category: NotificationCategory.Approval);
     }
-    private async Task NotifyStudent(Guid sid, string title, string content, CancellationToken ct) { var uid = await db.Students.Where(s => s.Id == sid).Select(s => s.UserId).FirstOrDefaultAsync(ct); if (uid.HasValue) await NotificationService.SendAsync(db, uid.Value, title, content, "/approvals", ct, NotificationCategory.Approval); }
-    private async Task NotifyCollege(GradeModification gm, CancellationToken ct) { await NotificationService.SendToRoleAsync(db, SystemRoles.CollegeAdmin, SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangePending"), SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangePendingDetail", gm.GradeRecord!.Student!.Name, gm.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name, gm.CurrentScore, gm.RequestedScore), cancellationToken: ct, category: NotificationCategory.Grade); }
-    private async Task NotifyRole(string role, string title, string content, CancellationToken ct) { await NotificationService.SendToRoleAsync(db, role, title, content, cancellationToken: ct, category: NotificationCategory.Approval); }
+    private async Task NotifyStudent(Guid sid, NotificationText title, NotificationText content, CancellationToken ct) { var uid = await db.Students.Where(s => s.Id == sid).Select(s => s.UserId).FirstOrDefaultAsync(ct); if (uid.HasValue) await NotificationService.SendAsync(db, uid.Value, title, content, "/approvals", ct, NotificationCategory.Approval); }
+    private async Task NotifyCollege(GradeModification gm, CancellationToken ct) { await NotificationService.SendToRoleAsync(db, SystemRoles.CollegeAdmin, NotificationText.Resource("Notifications.Templates.Approvals.GradeChangePending"), NotificationText.Resource("Notifications.Templates.Approvals.GradeChangePendingDetail", gm.GradeRecord!.Student!.Name, gm.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name, gm.CurrentScore, gm.RequestedScore), cancellationToken: ct, category: NotificationCategory.Grade); }
+    private async Task NotifyRole(string role, NotificationText title, NotificationText content, CancellationToken ct) { await NotificationService.SendToRoleAsync(db, role, title, content, cancellationToken: ct, category: NotificationCategory.Approval); }
 
     private static string SSCLabel(StudentStatusChangeType t, bool useRequestCulture = false)
     {

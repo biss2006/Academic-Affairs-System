@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Notifications;
 using System.ComponentModel.DataAnnotations;
 using System.Data;
 using Jiaowu.Api.Contracts;
@@ -297,8 +298,8 @@ public sealed class ClassroomReservationsController(
         await NotificationService.SendToRoleAsync(
             db,
             SystemRoles.CollegeAdmin,
-            SharedResourceText.GetDefault("Notifications.Templates.ClassroomReservations.Pending"),
-            SharedResourceText.GetDefault("Notifications.Templates.ClassroomReservations.PendingDetail", reservation.ApplicantName, reservation.ReservationDate, classroom.BuildingName, classroom.Name),
+            NotificationText.Resource("Notifications.Templates.ClassroomReservations.Pending"),
+            NotificationText.Resource("Notifications.Templates.ClassroomReservations.PendingDetail", reservation.ApplicantName, reservation.ReservationDate, classroom.BuildingName, classroom.Name),
             reservation.ApplicantCollegeId,
             $"/approvals?tab=pending&type=ClassroomReservation&id={reservation.Id}",
             cancellationToken,
@@ -335,8 +336,8 @@ public sealed class ClassroomReservationsController(
             await NotificationService.SendToRoleAsync(
                 db,
                 SystemRoles.CollegeAdmin,
-                SharedResourceText.GetDefault("Notifications.Templates.ClassroomReservations.ApprovedRequestCancelled"),
-                SharedResourceText.GetDefault("Notifications.Templates.ClassroomReservations.CancellationDetail", reservation.ApplicantName, reservation.ReservationDate),
+                NotificationText.Resource("Notifications.Templates.ClassroomReservations.ApprovedRequestCancelled"),
+                NotificationText.Resource("Notifications.Templates.ClassroomReservations.CancellationDetail", reservation.ApplicantName, reservation.ReservationDate),
                 reservation.ApplicantCollegeId,
                 "/classroom-reservations",
                 cancellationToken,
@@ -429,10 +430,10 @@ public sealed class ClassroomReservationsController(
                 await NotificationService.SendAsync(
                     db,
                     reservation.ApplicantUserId,
-                    approve ? SharedResourceText.GetDefault("Notifications.Templates.ClassroomReservations.Approved") : SharedResourceText.GetDefault("Notifications.Templates.ClassroomReservations.Rejected"),
+                    approve ? NotificationText.Resource("Notifications.Templates.ClassroomReservations.Approved") : NotificationText.Resource("Notifications.Templates.ClassroomReservations.Rejected"),
                     approve
-                        ? SharedResourceText.GetDefault("Notifications.Templates.ClassroomReservations.ApprovedDetail", reservation.ReservationDate)
-                        : reservation.ReviewComment ?? SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangeRejectedDetail"),
+                        ? NotificationText.Resource("Notifications.Templates.ClassroomReservations.ApprovedDetail", reservation.ReservationDate)
+                        : reservation.ReviewComment ?? NotificationText.Resource("Notifications.Templates.Approvals.GradeChangeRejectedDetail"),
                     "/classroom-reservations",
                     cancellationToken,
                     NotificationCategory.Approval);

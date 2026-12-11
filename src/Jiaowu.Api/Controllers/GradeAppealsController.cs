@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Notifications;
 using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Contracts;
@@ -140,7 +141,7 @@ public sealed class GradeAppealsController(
             .Distinct()
             .ToListAsync(cancellationToken);
         await NotificationService.SendToUserIdsAsync(db, teacherUserIds,
-            SharedResourceText.GetDefault("Notifications.Templates.GradeAppeals.Submitted"), SharedResourceText.GetDefault("Notifications.Templates.GradeAppeals.SubmittedDetail"),
+            NotificationText.Resource("Notifications.Templates.GradeAppeals.Submitted"), NotificationText.Resource("Notifications.Templates.GradeAppeals.SubmittedDetail"),
             $"/grades?appealId={appeal.Id}", cancellationToken, NotificationCategory.Grade);
         return Created(string.Empty, new { appeal.Id });
     }
@@ -220,7 +221,7 @@ public sealed class GradeAppealsController(
         if (appeal.Status == GradeAppealStatus.ModificationPending)
         {
             await NotificationService.SendToRoleAsync(db, SystemRoles.CollegeAdmin,
-                SharedResourceText.GetDefault("Notifications.Templates.GradeAppeals.Forwarded"), SharedResourceText.GetDefault("Notifications.Templates.GradeAppeals.ForwardedDetail", appeal.Student!.Name),
+                NotificationText.Resource("Notifications.Templates.GradeAppeals.Forwarded"), NotificationText.Resource("Notifications.Templates.GradeAppeals.ForwardedDetail", appeal.Student!.Name),
                 linkUrl: $"/approvals?tab=pending&type=GradeModification&id={appeal.GradeModificationId}",
                 cancellationToken: cancellationToken,
                 category: NotificationCategory.Grade);
@@ -254,7 +255,7 @@ public sealed class GradeAppealsController(
         var userId = await db.Students.AsNoTracking().Where(x => x.Id == appeal.StudentId)
             .Select(x => x.UserId).FirstOrDefaultAsync(cancellationToken);
         if (!userId.HasValue) return;
-        var title = appeal.Status == GradeAppealStatus.Rejected ? SharedResourceText.GetDefault("Notifications.Templates.GradeAppeals.Completed") : SharedResourceText.GetDefault("Notifications.Templates.GradeAppeals.GradeReviewStarted");
+        var title = appeal.Status == GradeAppealStatus.Rejected ? NotificationText.Resource("Notifications.Templates.GradeAppeals.Completed") : NotificationText.Resource("Notifications.Templates.GradeAppeals.GradeReviewStarted");
         await NotificationService.SendAsync(db, userId.Value, title, appeal.TeacherResponse ?? string.Empty,
             "/grades", cancellationToken, NotificationCategory.Grade);
     }

@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Notifications;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using Jiaowu.Api.Contracts;
@@ -835,8 +836,8 @@ public sealed class GradesController(
 
         await NotificationService.SendToRoleAsync(db,
             SystemRoles.CollegeAdmin,
-            SharedResourceText.GetDefault("Notifications.Templates.Grades.BatchPending"),
-            SharedResourceText.GetDefault("Notifications.Templates.Grades.BatchPendingDetail", sheet.TeachingTask!.Course!.Name, records.Count),
+            NotificationText.Resource("Notifications.Templates.Grades.BatchPending"),
+            NotificationText.Resource("Notifications.Templates.Grades.BatchPendingDetail", sheet.TeachingTask!.Course!.Name, records.Count),
             sheet.TeachingTask.Course.CollegeId,
             $"/grades?sheetId={sheet.Id}",
             cancellationToken,
@@ -958,8 +959,8 @@ public sealed class GradesController(
             .Distinct()
             .ToList();
         await NotificationService.SendToUserIdsAsync(db, studentUserIds,
-            SharedResourceText.GetDefault("Notifications.Templates.Grades.Published"),
-            SharedResourceText.GetDefault("Notifications.Templates.Grades.PublishedDetail", batch.GradeSheet!.TeachingTask!.Course!.Name),
+            NotificationText.Resource("Notifications.Templates.Grades.Published"),
+            NotificationText.Resource("Notifications.Templates.Grades.PublishedDetail", batch.GradeSheet!.TeachingTask!.Course!.Name),
             "/grades", cancellationToken, NotificationCategory.Grade);
         return NoContent();
     }
@@ -1089,8 +1090,8 @@ public sealed class GradesController(
         var collegeId = sheet.TeachingTask.Course.CollegeId;
         await NotificationService.SendToRoleAsync(db,
             SystemRoles.CollegeAdmin,
-            SharedResourceText.GetDefault("Notifications.Templates.Grades.Pending"),
-            SharedResourceText.GetDefault("Notifications.Templates.Grades.PendingDetail", courseName),
+            NotificationText.Resource("Notifications.Templates.Grades.Pending"),
+            NotificationText.Resource("Notifications.Templates.Grades.PendingDetail", courseName),
             collegeId,
             $"/grades?sheetId={sheet.Id}",
             cancellationToken,
@@ -1192,8 +1193,8 @@ public sealed class GradesController(
             .Select(id => id!.Value)
             .ToListAsync(cancellationToken);
         await NotificationService.SendToUserIdsAsync(db, teacherUserIds,
-            SharedResourceText.GetDefault("Notifications.Templates.Grades.Approved"),
-            SharedResourceText.GetDefault("Notifications.Templates.Grades.ApprovedDetail", sheet.TeachingTask!.Course!.Name),
+            NotificationText.Resource("Notifications.Templates.Grades.Approved"),
+            NotificationText.Resource("Notifications.Templates.Grades.ApprovedDetail", sheet.TeachingTask!.Course!.Name),
             "/grades", cancellationToken, NotificationCategory.Grade);
         return NoContent();
     }
@@ -1241,8 +1242,8 @@ public sealed class GradesController(
             .Select(id => id!.Value)
             .ToListAsync(cancellationToken);
         await NotificationService.SendToUserIdsAsync(db, teacherUserIds,
-            SharedResourceText.GetDefault("Notifications.Templates.Grades.Returned"),
-            SharedResourceText.GetDefault("Notifications.Templates.Grades.ReturnedDetail", sheet.TeachingTask!.Course!.Name, sheet.ReviewComment),
+            NotificationText.Resource("Notifications.Templates.Grades.Returned"),
+            NotificationText.Resource("Notifications.Templates.Grades.ReturnedDetail", sheet.TeachingTask!.Course!.Name, sheet.ReviewComment),
             "/grades", cancellationToken, NotificationCategory.Grade);
         return NoContent();
     }
@@ -1279,8 +1280,8 @@ public sealed class GradesController(
         await db.SaveChangesAsync(cancellationToken);
 
         await NotificationService.SendToUserIdsAsync(db, studentUserIds,
-            SharedResourceText.GetDefault("Notifications.Templates.Grades.Published"),
-            SharedResourceText.GetDefault("Notifications.Templates.Grades.PublishedDetail", sheet.TeachingTask!.Course!.Name),
+            NotificationText.Resource("Notifications.Templates.Grades.Published"),
+            NotificationText.Resource("Notifications.Templates.Grades.PublishedDetail", sheet.TeachingTask!.Course!.Name),
             "/grades", cancellationToken, NotificationCategory.Grade);
         return NoContent();
     }

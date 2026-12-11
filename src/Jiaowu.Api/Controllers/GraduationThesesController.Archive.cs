@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Notifications;
 using Jiaowu.Api.Infrastructure.Localization;
 using ClosedXML.Excel;
 using Jiaowu.Api.Domain.Academic;
@@ -115,7 +116,7 @@ public sealed partial class GraduationThesesController
         submission.ReviewedByUserId = UserScope.UserId;
         project.Revision = Guid.NewGuid();
         if (project.Student!.UserId is { } studentUser)
-            Notify(studentUser, request.Approved.Value ? SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.FinalArchived") : SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.FinalReturned"), project.Title!, id, "student");
+            Notify(studentUser, request.Approved.Value ? NotificationText.Resource("Notifications.Templates.GraduationTheses.FinalArchived") : NotificationText.Resource("Notifications.Templates.GraduationTheses.FinalReturned"), project.Title!, id, "student");
         return await Save(ct);
     }
 

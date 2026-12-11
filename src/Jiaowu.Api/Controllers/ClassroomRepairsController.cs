@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Notifications;
 using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
@@ -88,7 +89,7 @@ public sealed class ClassroomRepairsController(
         db.ClassroomRepairTickets.Add(ticket);
         await db.SaveChangesAsync(cancellationToken);
         await NotificationService.SendToRoleAsync(db, SystemRoles.MaintenanceAdmin,
-            SharedResourceText.GetDefault("Notifications.Templates.ClassroomRepairs.NewTicket"), SharedResourceText.GetDefault("Notifications.Templates.ClassroomRepairs.NewTicketDetail", classroom.Name, ticket.FaultItem),
+            NotificationText.Resource("Notifications.Templates.ClassroomRepairs.NewTicket"), NotificationText.Resource("Notifications.Templates.ClassroomRepairs.NewTicketDetail", classroom.Name, ticket.FaultItem),
             linkUrl: "/classroom-repairs", cancellationToken: cancellationToken,
             category: NotificationCategory.Schedule);
         return Created($"api/classroom-repairs/{ticket.Id}", new { ticket.Id });
@@ -174,8 +175,8 @@ public sealed class ClassroomRepairsController(
                 logger.LogWarning(ex, "Initial teacher notification failed for repair ticket {TicketId}; the notification worker will retry.", ticket.Id);
             }
         }
-        await NotificationService.SendAsync(db, request.AssignedToUserId, SharedResourceText.GetDefault("Notifications.Templates.ClassroomRepairs.Assigned"),
-            SharedResourceText.GetDefault("Notifications.Templates.ClassroomRepairs.AssignedDetail", ticket.FaultItem), "/classroom-repairs", cancellationToken,
+        await NotificationService.SendAsync(db, request.AssignedToUserId, NotificationText.Resource("Notifications.Templates.ClassroomRepairs.Assigned"),
+            NotificationText.Resource("Notifications.Templates.ClassroomRepairs.AssignedDetail", ticket.FaultItem), "/classroom-repairs", cancellationToken,
             NotificationCategory.Schedule);
         return NoContent();
     }

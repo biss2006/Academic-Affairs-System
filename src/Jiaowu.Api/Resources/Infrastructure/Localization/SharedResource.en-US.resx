@@ -2303,4 +2303,14 @@ Prioritize entering retake grades for the following students graduating in {3} a
   <data name="Statistics.Labels.Thursday" xml:space="preserve"><value>Thu</value></data>
   <data name="Statistics.Labels.Tuesday" xml:space="preserve"><value>Tue</value></data>
   <data name="Statistics.Labels.Wednesday" xml:space="preserve"><value>Wed</value></data>
+  <data name="Notifications.Inbox.SystemSender" xml:space="preserve"><value>Academic affairs system</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.ReturnedDetail" xml:space="preserve"><value>Your {0} request has been returned.</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.ReturnedDetailWithComment" xml:space="preserve"><value>Your {0} request has been returned. Review comment: {1}</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Type.Cancel" xml:space="preserve"><value>cancellation</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Type.Makeup" xml:space="preserve"><value>makeup class</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Type.Other" xml:space="preserve"><value>course adjustment</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Type.Reschedule" xml:space="preserve"><value>rescheduling</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Type.Substitute" xml:space="preserve"><value>substitute teacher</value></data>
+  <data name="Notifications.Templates.Experiments.Mode.Centralized" xml:space="preserve"><value>Centralized</value></data>
+  <data name="Notifications.Templates.Experiments.Mode.SelfBooked" xml:space="preserve"><value>Self-booked</value></data>
 </root>

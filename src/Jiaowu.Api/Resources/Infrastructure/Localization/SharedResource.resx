@@ -2303,4 +2303,14 @@
   <data name="Statistics.Labels.Thursday" xml:space="preserve"><value>周四</value></data>
   <data name="Statistics.Labels.Tuesday" xml:space="preserve"><value>周二</value></data>
   <data name="Statistics.Labels.Wednesday" xml:space="preserve"><value>周三</value></data>
+  <data name="Notifications.Inbox.SystemSender" xml:space="preserve"><value>教务系统</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.ReturnedDetail" xml:space="preserve"><value>您的{0}申请已退回。</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.ReturnedDetailWithComment" xml:space="preserve"><value>您的{0}申请已退回。审核意见：{1}</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Type.Cancel" xml:space="preserve"><value>停课</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Type.Makeup" xml:space="preserve"><value>补课</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Type.Other" xml:space="preserve"><value>调停课</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Type.Reschedule" xml:space="preserve"><value>调课</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Type.Substitute" xml:space="preserve"><value>代课</value></data>
+  <data name="Notifications.Templates.Experiments.Mode.Centralized" xml:space="preserve"><value>集中安排</value></data>
+  <data name="Notifications.Templates.Experiments.Mode.SelfBooked" xml:space="preserve"><value>自行预约</value></data>
 </root>

@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Notifications;
 using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -147,25 +148,22 @@ public sealed class GraduationRetakeGradeReminderService(
         foreach (var group in classes)
         {
             var students = group.OrderBy(x => x.StudentNumber)
-                .Select(x => SharedResourceText.GetDefault("Notifications.Templates.GraduationRetake.StudentListItem", x.Name, x.StudentNumber));
-            var content = SharedResourceText.GetDefault("Notifications.Templates.GraduationRetake.ReminderDetail",
-                termName, group.Key.CourseName, group.Key.TaskNumber, graduationYear, string.Join("\n", students));
+                .Select(x => NotificationText.Resource("Notifications.Templates.GraduationRetake.StudentListItem", x.Name, x.StudentNumber));
+            var content = NotificationText.Resource("Notifications.Templates.GraduationRetake.ReminderDetail",
+                termName, group.Key.CourseName, group.Key.TaskNumber, graduationYear,
+                NotificationText.Rendered(culture => string.Join("\n", students.Select(student => student.Render(culture)))));
             var link = group.Key.SheetId is { } sheetId
                 ? $"/grades?sheetId={sheetId}"
                 : $"/grades?taskId={group.Key.TaskId}";
             foreach (var userId in recipientsByTask[group.Key.TaskId])
             {
-                notifications.Add(new Notification
-                {
-                    UserId = userId,
-                    Title = SharedResourceText.GetDefault("Notifications.Templates.GraduationRetake.ReminderTitle"),
-                    Content = content,
-                    Category = NotificationCategory.Grade,
-                    LinkUrl = link,
-                    // Student names and numbers belong in the authenticated inbox.
-                    ExternalDeliveryPlannedAt = utcNow,
-                    CreatedAt = utcNow
-                });
+                var notification = NotificationText.Create(userId,
+                    NotificationText.Resource("Notifications.Templates.GraduationRetake.ReminderTitle"),
+                    content, link, NotificationCategory.Grade);
+                // Student names and numbers belong in the authenticated inbox.
+                notification.ExternalDeliveryPlannedAt = utcNow;
+                notification.CreatedAt = utcNow;
+                notifications.Add(notification);
             }
         }
         db.Notifications.AddRange(notifications);

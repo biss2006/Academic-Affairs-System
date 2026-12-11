@@ -1232,6 +1232,19 @@ public sealed class DevelopmentSqliteMigrator(
             MultiChannelNotificationsMigration,
             notificationDeliveryStatements,
             cancellationToken);
+        await ApplyMigrationAsync("20261211_notification_translations",
+            [
+                """
+                CREATE TABLE IF NOT EXISTS "NotificationTranslations" (
+                    "NotificationId" TEXT NOT NULL,
+                    "Culture" TEXT NOT NULL,
+                    "Title" TEXT NOT NULL,
+                    "Content" TEXT NOT NULL,
+                    PRIMARY KEY ("NotificationId", "Culture"),
+                    FOREIGN KEY ("NotificationId") REFERENCES "Notifications" ("Id") ON DELETE CASCADE
+                );
+                """
+            ], cancellationToken);
         var importBatchesExist = await db.Database.SqlQueryRaw<int>(
             "SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'DataImportBatches'")
             .AnyAsync(value => value > 0, cancellationToken);

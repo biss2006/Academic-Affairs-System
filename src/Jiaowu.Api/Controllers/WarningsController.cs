@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Notifications;
 using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Contracts;
@@ -128,10 +129,10 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
                 var si = studentsById[w.StudentId];
                 var r = rulesByType[w.Type];
                 if (r.NotifyStudent && si.UserId.HasValue)
-                    await NotificationService.SendAsync(db, si.UserId.Value, SharedResourceText.GetDefault("Notifications.Templates.Warnings.Academic"), w.Detail, "/warnings", ct, NotificationCategory.Warning);
+                    await NotificationService.SendAsync(db, si.UserId.Value, NotificationText.Resource("Notifications.Templates.Warnings.Academic"), w.Detail, "/warnings", ct, NotificationCategory.Warning);
                 if (r.NotifyCounselor && counselorsByClass.TryGetValue(si.ClassId, out var counselorId))
                 {
-                    await NotificationService.SendAsync(db, counselorId, SharedResourceText.GetDefault("Notifications.Templates.Warnings.StudentAcademic"), SharedResourceText.GetDefault("Notifications.Templates.Warnings.StudentDetail", si.Name, w.Detail), "/warnings", ct, NotificationCategory.Warning);
+                    await NotificationService.SendAsync(db, counselorId, NotificationText.Resource("Notifications.Templates.Warnings.StudentAcademic"), NotificationText.Resource("Notifications.Templates.Warnings.StudentDetail", si.Name, w.Detail), "/warnings", ct, NotificationCategory.Warning);
                 }
             }
         }

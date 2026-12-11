@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210104559_FilePreviewSettings";
+    public override string LastMigrationId => "20261211092426_NotificationTranslations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -6544,6 +6544,28 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("NotificationPreferences");
             });
 
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.NotificationTranslation", b =>
+            {
+                b.Property<Guid>("NotificationId")
+                    .HasColumnType("char(36)");
+
+                b.Property<string>("Culture")
+                    .HasMaxLength(20)
+                    .HasColumnType("varchar(20)");
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasColumnType("longtext");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("NotificationId", "Culture");
+
+                b.ToTable("NotificationTranslations");
+            });
+
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.OfficialDocument", b =>
             {
                 b.Property<Guid>("Id")
@@ -12466,6 +12488,15 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.NotificationTranslation", b =>
+            {
+                b.HasOne("Jiaowu.Api.Domain.Academic.Notification", null)
+                    .WithMany("Translations")
+                    .HasForeignKey("NotificationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.OfficialDocument", b =>
             {
                 b.HasOne("Jiaowu.Api.Domain.Identity.ApplicationUser", "InvalidatedByUser")
@@ -13785,6 +13816,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.Notification", b =>
             {
                 b.Navigation("Deliveries");
+
+                b.Navigation("Translations");
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.OfficialDocument", b =>

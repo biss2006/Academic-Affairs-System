@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Notifications;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -1107,8 +1108,8 @@ public sealed class AttendanceController(
                 .FirstOrDefaultAsync(cancellationToken);
             var courseName = record.AttendanceSheet!.TeachingTask?.Course?.Name ?? "";
             await NotificationService.SendToUserIdsAsync(db, teacherUserIds,
-                SharedResourceText.GetDefault("Notifications.Templates.Attendance.AppealPending"),
-                SharedResourceText.GetDefault("Notifications.Templates.Attendance.AppealPendingDetail", studentName, courseName),
+                NotificationText.Resource("Notifications.Templates.Attendance.AppealPending"),
+                NotificationText.Resource("Notifications.Templates.Attendance.AppealPendingDetail", studentName, courseName),
                 $"/approvals?tab=pending&type=AttendanceAppeal&id={record.StudentId}&secondaryId={record.AttendanceSheetId}", cancellationToken,
                 NotificationCategory.Attendance);
         }
@@ -1218,12 +1219,12 @@ public sealed class AttendanceController(
             .FirstOrDefaultAsync(cancellationToken);
         if (studentUserId.HasValue)
         {
-            var result = request.Approve ? SharedResourceText.GetDefault("Notifications.Templates.Attendance.OutcomeApproved") : SharedResourceText.GetDefault("Notifications.Templates.Attendance.OutcomeRejected");
+            var result = request.Approve ? NotificationText.Resource("Notifications.Templates.Attendance.OutcomeApproved") : NotificationText.Resource("Notifications.Templates.Attendance.OutcomeRejected");
             await NotificationService.SendAsync(db, studentUserId.Value,
-                SharedResourceText.GetDefault("Notifications.Templates.Attendance.AppealOutcome", result),
+                NotificationText.Resource("Notifications.Templates.Attendance.AppealOutcome", result),
                 request.Comment is not null
-                    ? SharedResourceText.GetDefault("Notifications.Templates.Attendance.AppealOutcomeDetailWithComment", result, request.Comment)
-                    : SharedResourceText.GetDefault("Notifications.Templates.Attendance.AppealOutcomeDetail", result),
+                    ? NotificationText.Resource("Notifications.Templates.Attendance.AppealOutcomeDetailWithComment", result, request.Comment)
+                    : NotificationText.Resource("Notifications.Templates.Attendance.AppealOutcomeDetail", result),
                 null, cancellationToken, NotificationCategory.Attendance);
         }
 

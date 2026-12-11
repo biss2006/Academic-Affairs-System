@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Notifications;
 using System.ComponentModel.DataAnnotations;
 using System.Data;
 using System.Globalization;
@@ -395,17 +396,13 @@ public sealed class CourseSelectionsController(
                         .Distinct()
                         .OrderBy(x => x)
                         .ToArray();
-                    db.Notifications.Add(new Notification
-                    {
-                        UserId = participant.Key.UserId,
-                        Title = SharedResourceText.GetDefault("Notifications.Templates.CourseSelection.RoundResult.Title", round.Name),
-                        Content = BuildRoundResultContent(
+                    db.Notifications.Add(NotificationText.Create(participant.Key.UserId,
+                        NotificationText.Resource("Notifications.Templates.CourseSelection.RoundResult.Title", round.Name),
+                        BuildRoundResultContent(
                             round.Name,
                             selectedCourses,
                             unsuccessfulCourses),
-                        Category = NotificationCategory.CourseSelection,
-                        LinkUrl = "/course-selections"
-                    });
+                        "/course-selections", NotificationCategory.CourseSelection));
                 }
 
                 round.Status = CourseSelectionRoundStatus.Closed;
@@ -1189,15 +1186,10 @@ public sealed class CourseSelectionsController(
                 enrollment.WithdrawnAt = DateTime.UtcNow;
                 if (enrollment.Student!.UserId is Guid userId)
                 {
-                    db.Notifications.Add(new Notification
-                    {
-                        UserId = userId,
-                        Title = SharedResourceText.GetDefault("CourseSelections.Messages.WaitlistCancelled"),
-                        Content =
-                            SharedResourceText.GetDefault("Notifications.Templates.CourseSelection.WaitlistCancelledDetail", enrollment.CourseSelectionOffering!.TeachingTask!.Course!.Name),
-                        Category = NotificationCategory.CourseSelection,
-                        LinkUrl = "/course-selections"
-                    });
+                    db.Notifications.Add(NotificationText.Create(userId,
+                        NotificationText.Resource("CourseSelections.Messages.WaitlistCancelled"),
+                        NotificationText.Resource("Notifications.Templates.CourseSelection.WaitlistCancelledDetail", enrollment.CourseSelectionOffering!.TeachingTask!.Course!.Name),
+                        "/course-selections", NotificationCategory.CourseSelection));
                 }
                 await db.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
@@ -2461,15 +2453,11 @@ public sealed class CourseSelectionsController(
                 candidate.WaitlistResolutionReason = reason;
                 if (candidate.Student!.UserId is Guid invalidUserId)
                 {
-                    db.Notifications.Add(new Notification
-                    {
-                        UserId = invalidUserId,
-                        Title = SharedResourceText.GetDefault("CourseSelections.Messages.WaitlistExpired"),
-                        Content =
-                            SharedResourceText.GetDefault("Notifications.Templates.CourseSelection.WaitlistExpiredDetail", offering.TeachingTask!.Course!.Name, reason),
-                        Category = NotificationCategory.CourseSelection,
-                        LinkUrl = "/course-selections"
-                    });
+                    db.Notifications.Add(NotificationText.Create(invalidUserId,
+                        NotificationText.Resource("CourseSelections.Messages.WaitlistExpired"),
+                        NotificationText.Resource("Notifications.Templates.CourseSelection.WaitlistExpiredDetail", offering.TeachingTask!.Course!.Name,
+                                NotificationText.Resource(eligibility.ErrorKey, eligibility.ErrorArguments)),
+                        "/course-selections", NotificationCategory.CourseSelection));
                 }
                 continue;
             }
@@ -2497,15 +2485,10 @@ public sealed class CourseSelectionsController(
                 cancellationToken);
             if (candidate.Student!.UserId is Guid userId)
             {
-                db.Notifications.Add(new Notification
-                {
-                    UserId = userId,
-                    Title = SharedResourceText.GetDefault("CourseSelections.Messages.WaitlistPromoted"),
-                    Content =
-                        SharedResourceText.GetDefault("Notifications.Templates.CourseSelection.WaitlistPromotedDetail", offering.TeachingTask.Course!.Name),
-                    Category = NotificationCategory.CourseSelection,
-                    LinkUrl = "/course-selections"
-                });
+                db.Notifications.Add(NotificationText.Create(userId,
+                    NotificationText.Resource("CourseSelections.Messages.WaitlistPromoted"),
+                    NotificationText.Resource("Notifications.Templates.CourseSelection.WaitlistPromotedDetail", offering.TeachingTask.Course!.Name),
+                    "/course-selections", NotificationCategory.CourseSelection));
             }
             return candidate;
         }
@@ -2555,35 +2538,37 @@ public sealed class CourseSelectionsController(
         }
     }
 
-    private static string BuildRoundResultContent(
+    private static NotificationText BuildRoundResultContent(
         string roundName,
         IReadOnlyCollection<string> selectedCourses,
         IReadOnlyCollection<string> unsuccessfulCourses)
     {
-        var parts = new List<string> { SharedResourceText.GetDefault("Notifications.Templates.CourseSelection.RoundResult.Closed", roundName) };
+        var parts = new List<NotificationText> { NotificationText.Resource("Notifications.Templates.CourseSelection.RoundResult.Closed", roundName) };
         parts.Add(selectedCourses.Count == 0
-            ? SharedResourceText.GetDefault("Notifications.Templates.CourseSelection.RoundResult.NoneSelected")
-            : SharedResourceText.GetDefault("Notifications.Templates.CourseSelection.RoundResult.Selected", selectedCourses.Count, FormatCourseNames(selectedCourses)));
+            ? NotificationText.Resource("Notifications.Templates.CourseSelection.RoundResult.NoneSelected")
+            : NotificationText.Resource("Notifications.Templates.CourseSelection.RoundResult.Selected", selectedCourses.Count, FormatCourseNames(selectedCourses)));
         if (unsuccessfulCourses.Count > 0)
         {
             parts.Add(
-                SharedResourceText.GetDefault("Notifications.Templates.CourseSelection.RoundResult.NotSelected", unsuccessfulCourses.Count, FormatCourseNames(unsuccessfulCourses)));
+                NotificationText.Resource("Notifications.Templates.CourseSelection.RoundResult.NotSelected", unsuccessfulCourses.Count, FormatCourseNames(unsuccessfulCourses)));
         }
 
-        return string.Concat(parts);
+        return NotificationText.Rendered(culture => string.Concat(parts.Select(part => part.Render(culture))));
     }
 
-    private static string FormatCourseNames(IReadOnlyCollection<string> courses)
+    private static NotificationText FormatCourseNames(IReadOnlyCollection<string> courses)
     {
         const int visibleCount = 8;
         const int visibleNameLength = 40;
         var names = courses.Take(visibleCount)
             .Select(name => name.Length <= visibleNameLength
-                ? SharedResourceText.GetDefault("Notifications.Templates.CourseSelection.RoundResult.CourseName", name)
-                : SharedResourceText.GetDefault("Notifications.Templates.CourseSelection.RoundResult.TruncatedCourseName", name[..visibleNameLength]));
-        var result = string.Join(SharedResourceText.GetDefault("ApprovalForms.Formatting.ListSeparator"), names);
+                ? NotificationText.Resource("Notifications.Templates.CourseSelection.RoundResult.CourseName", name)
+                : NotificationText.Resource("Notifications.Templates.CourseSelection.RoundResult.TruncatedCourseName", name[..visibleNameLength]));
+        var result = NotificationText.Rendered(culture => string.Join(
+            SharedResourceText.GetForCulture(culture, "ApprovalForms.Formatting.ListSeparator"),
+            names.Select(name => name.Render(culture))));
         return courses.Count > visibleCount
-            ? SharedResourceText.GetDefault("Notifications.Templates.CourseSelection.RoundResult.PartialCourseList", result, courses.Count)
+            ? NotificationText.Resource("Notifications.Templates.CourseSelection.RoundResult.PartialCourseList", result, courses.Count)
             : result;
     }
 

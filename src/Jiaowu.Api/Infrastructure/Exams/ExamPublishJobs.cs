@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Notifications;
 using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.System;
@@ -310,9 +311,9 @@ public sealed class ExamPublishJobProcessor(
             var userIds = await TeachingTaskRosterQuery.ForTask(db, project.TeachingTaskId)
                 .Where(x => x.UserId.HasValue).Select(x => x.UserId!.Value).Distinct().ToListAsync(ct);
             if (userIds.Count == 0) continue;
-            var mode = project.ArrangementMode == ExperimentArrangementMode.Centralized ? "集中安排" : "自行预约";
-            await NotificationService.SendToUserIdsAsync(db, userIds, SharedResourceText.GetDefault("Notifications.Templates.Experiments.ProjectPublished"),
-                SharedResourceText.GetDefault("Notifications.Templates.Experiments.ProjectPublishedDetail", project.TeachingTask!.Course!.Name, project.Name, mode),
+            var mode = project.ArrangementMode == ExperimentArrangementMode.Centralized ? NotificationText.Resource("Notifications.Templates.Experiments.Mode.Centralized") : NotificationText.Resource("Notifications.Templates.Experiments.Mode.SelfBooked");
+            await NotificationService.SendToUserIdsAsync(db, userIds, NotificationText.Resource("Notifications.Templates.Experiments.ProjectPublished"),
+                NotificationText.Resource("Notifications.Templates.Experiments.ProjectPublishedDetail", project.TeachingTask!.Course!.Name, project.Name, mode),
                 "/experiments", ct, NotificationCategory.Schedule);
         }
     }

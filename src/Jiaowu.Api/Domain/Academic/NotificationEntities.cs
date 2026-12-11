@@ -14,6 +14,15 @@ public sealed class Notification : EntityBase
     public MessageDispatch? MessageDispatch { get; set; }
     public DateTime? ExternalDeliveryPlannedAt { get; set; }
     public ICollection<NotificationDelivery> Deliveries { get; set; } = [];
+    public ICollection<NotificationTranslation> Translations { get; set; } = [];
+}
+
+public sealed class NotificationTranslation
+{
+    public Guid NotificationId { get; set; }
+    public required string Culture { get; set; }
+    public required string Title { get; set; }
+    public required string Content { get; set; }
 }
 
 public sealed class NotificationPreference : EntityBase

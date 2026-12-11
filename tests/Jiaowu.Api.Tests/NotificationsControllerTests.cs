@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.Json;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -20,6 +22,50 @@ namespace Jiaowu.Api.Tests;
 
 public sealed class NotificationsControllerTests
 {
+    [Fact]
+    public async Task Inbox_localizes_system_templates_and_preserves_literal_messages()
+    {
+        await using var fixture = await NotificationFixture.CreateAsync();
+        var user = fixture.Sender.Id;
+        var date = new DateOnly(2026, 12, 11);
+        await NotificationService.SendToUserIdsAsync(fixture.Db, [user, user],
+            NotificationText.Resource("Notifications.Templates.Experiments.NewSession"),
+            NotificationText.Resource("Notifications.Templates.Experiments.NewSessionDetail", "物理实验", date, 1, 2),
+            category: NotificationCategory.Schedule);
+        await NotificationService.SendAsync(fixture.Db, user, "历史通知", "原文");
+        await NotificationService.SendAsync(fixture.Db, fixture.CollegeRecipient.Id, "Other account", "Private");
+
+        var controller = new NotificationsController(fixture.Db, new TestDataScope(user, fixture.FirstCollege.Id));
+        var originalCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            async Task<JsonElement[]> ReadInbox(string locale, string? keyword = null)
+            {
+                CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(locale);
+                var response = Assert.IsType<OkObjectResult>(await controller.GetNotifications(null, null, keyword));
+                return JsonSerializer.SerializeToElement(response.Value).GetProperty("Items").EnumerateArray().ToArray();
+            }
+
+            var english = await ReadInbox("en-US");
+            Assert.Equal(2, english.Length);
+            Assert.Contains(english, item => item.GetProperty("Title").GetString() == "历史通知");
+            var englishTemplate = Assert.Single(english, item => item.GetProperty("Title").GetString() != "历史通知");
+            Assert.Contains("物理实验", englishTemplate.GetProperty("Content").GetString());
+            Assert.Contains("2026-12-11", englishTemplate.GetProperty("Content").GetString());
+            var englishTitle = englishTemplate.GetProperty("Title").GetString();
+            Assert.Single(await ReadInbox("en-US", englishTitle));
+
+            var chinese = await ReadInbox("zh-CN");
+            var chineseTemplate = Assert.Single(chinese, item => item.GetProperty("Id").GetGuid() == englishTemplate.GetProperty("Id").GetGuid());
+            Assert.NotEqual(englishTitle, chineseTemplate.GetProperty("Title").GetString());
+            Assert.Contains("物理实验", chineseTemplate.GetProperty("Content").GetString());
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = originalCulture;
+        }
+    }
+
     [Fact]
     public async Task User_can_save_preferences_without_changing_another_account()
     {
@@ -519,6 +565,11 @@ public sealed class NotificationsControllerTests
             .ToListAsync());
         Assert.Equal("成绩已发布", notification.Title);
         Assert.Contains("《测试课程》", notification.Content);
+        var translation = Assert.Single(await fixture.Db.Set<NotificationTranslation>()
+            .Where(x => x.NotificationId == notification.Id).ToListAsync());
+        Assert.Equal("en-US", translation.Culture);
+        Assert.Contains("测试课程", translation.Content);
+        Assert.NotEqual(notification.Title, translation.Title);
         Assert.DoesNotContain("90.8", notification.Content);
         Assert.Equal(NotificationCategory.Grade, notification.Category);
         Assert.Equal("/grades", notification.LinkUrl);

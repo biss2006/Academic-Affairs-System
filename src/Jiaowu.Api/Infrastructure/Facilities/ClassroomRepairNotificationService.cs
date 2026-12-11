@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Notifications;
 using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
@@ -75,8 +76,8 @@ public sealed class ClassroomRepairNotificationService(AppDbContext db)
         var classroomName = await db.Classrooms.AsNoTracking().Where(x => x.Id == ticket.ClassroomId)
             .Select(x => x.Building!.Name + " · " + x.Name).FirstAsync(cancellationToken);
         await NotificationService.SendToUserIdsAsync(
-            db, userIds, SharedResourceText.GetDefault("Notifications.Templates.ClassroomRepairs.FaultTitle"),
-            SharedResourceText.GetDefault("Notifications.Templates.ClassroomRepairs.FaultDetail", classroomName, ticket.FaultItem),
+            db, userIds, NotificationText.Resource("Notifications.Templates.ClassroomRepairs.FaultTitle"),
+            NotificationText.Resource("Notifications.Templates.ClassroomRepairs.FaultDetail", classroomName, ticket.FaultItem),
             "/course-adjustments", cancellationToken, NotificationCategory.Schedule);
     }
 

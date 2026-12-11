@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Notifications;
 using System.ComponentModel.DataAnnotations;
 using System.Data;
 using Jiaowu.Api.Contracts;
@@ -489,8 +490,8 @@ public sealed class CourseAdjustmentsController(
 
         // Notify applicant
         await NotificationService.SendAsync(db, adj.ApplicantUserId,
-            SharedResourceText.GetDefault("Notifications.Templates.CourseAdjustments.Approved"),
-            SharedResourceText.GetDefault("Notifications.Templates.CourseAdjustments.ApprovalDetail", TypeLabel(adj.Type), adj.TeachingTask!.Course!.Name),
+            NotificationText.Resource("Notifications.Templates.CourseAdjustments.Approved"),
+            NotificationText.Resource("Notifications.Templates.CourseAdjustments.ApprovalDetail", TypeLabel(adj.Type), adj.TeachingTask!.Course!.Name),
             "/course-adjustments", cancellationToken,
             NotificationCategory.Schedule);
 
@@ -508,8 +509,8 @@ public sealed class CourseAdjustmentsController(
         if (affectedUserIds.Count > 0)
         {
             await NotificationService.SendToUserIdsAsync(db, affectedUserIds,
-                SharedResourceText.GetDefault("Notifications.Templates.CourseAdjustments.CourseChanged"),
-                SharedResourceText.GetDefault("Notifications.Templates.CourseAdjustments.CourseChangedDetail", adj.TeachingTask.Course.Name, TypeLabel(adj.Type)),
+                NotificationText.Resource("Notifications.Templates.CourseAdjustments.CourseChanged"),
+                NotificationText.Resource("Notifications.Templates.CourseAdjustments.CourseChangedDetail", adj.TeachingTask.Course.Name, TypeLabel(adj.Type)),
                 "/my-timetable", cancellationToken,
                 NotificationCategory.Schedule);
         }
@@ -557,14 +558,14 @@ public sealed class CourseAdjustmentsController(
         }
     }
 
-    private static string TypeLabel(CourseAdjustmentType type) => type switch
+    private static NotificationText TypeLabel(CourseAdjustmentType type) => NotificationText.Resource(type switch
     {
-        CourseAdjustmentType.Reschedule => "调课",
-        CourseAdjustmentType.Cancel => "停课",
-        CourseAdjustmentType.Makeup => "补课",
-        CourseAdjustmentType.Substitute => "代课",
-        _ => "调停课"
-    };
+        CourseAdjustmentType.Reschedule => "Notifications.Templates.CourseAdjustments.Type.Reschedule",
+        CourseAdjustmentType.Cancel => "Notifications.Templates.CourseAdjustments.Type.Cancel",
+        CourseAdjustmentType.Makeup => "Notifications.Templates.CourseAdjustments.Type.Makeup",
+        CourseAdjustmentType.Substitute => "Notifications.Templates.CourseAdjustments.Type.Substitute",
+        _ => "Notifications.Templates.CourseAdjustments.Type.Other"
+    });
 
     // ═══════════════ Reject ═══════════════
 
@@ -600,10 +601,10 @@ public sealed class CourseAdjustmentsController(
         await db.SaveChangesAsync(cancellationToken);
 
         var msg = adj.ReviewComment is not null
-            ? $"您的{TypeLabel(adj.Type)}申请已退回。审核意见：{adj.ReviewComment}"
-            : $"您的{TypeLabel(adj.Type)}申请已退回。";
+            ? NotificationText.Resource("Notifications.Templates.CourseAdjustments.ReturnedDetailWithComment", TypeLabel(adj.Type), adj.ReviewComment)
+            : NotificationText.Resource("Notifications.Templates.CourseAdjustments.ReturnedDetail", TypeLabel(adj.Type));
         await NotificationService.SendAsync(db, adj.ApplicantUserId,
-            SharedResourceText.GetDefault("Notifications.Templates.CourseAdjustments.Returned", TypeLabel(adj.Type)), msg,
+            NotificationText.Resource("Notifications.Templates.CourseAdjustments.Returned", TypeLabel(adj.Type)), msg,
             "/course-adjustments", cancellationToken,
             NotificationCategory.Schedule);
         return NoContent();
@@ -631,10 +632,10 @@ public sealed class CourseAdjustmentsController(
         var type = TypeLabel(adjustment.Type);
         var link = $"/course-adjustments?adjustmentId={adjustment.Id}";
         await NotificationService.SendToRoleAsync(db, SystemRoles.CollegeAdmin,
-            SharedResourceText.GetDefault("Notifications.Templates.CourseAdjustments.NewRequest", type), SharedResourceText.GetDefault("Notifications.Templates.CourseAdjustments.NewRequestNeedsReview", courseName, type),
+            NotificationText.Resource("Notifications.Templates.CourseAdjustments.NewRequest", type), NotificationText.Resource("Notifications.Templates.CourseAdjustments.NewRequestNeedsReview", courseName, type),
             collegeId, link, ct, NotificationCategory.Schedule);
         await NotificationService.SendToRoleAsync(db, SystemRoles.AcademicAdmin,
-            SharedResourceText.GetDefault("Notifications.Templates.CourseAdjustments.NewRequest", type), SharedResourceText.GetDefault("Notifications.Templates.CourseAdjustments.NewRequestDetail", courseName, type),
+            NotificationText.Resource("Notifications.Templates.CourseAdjustments.NewRequest", type), NotificationText.Resource("Notifications.Templates.CourseAdjustments.NewRequestDetail", courseName, type),
             null, link, ct, NotificationCategory.Schedule);
     }
 

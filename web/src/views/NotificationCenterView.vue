@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { getDisplayLocale } from "../i18n";
 import { useI18n } from "vue-i18n";
-const { t } = useI18n();
-import { computed, defineAsyncComponent, onMounted, reactive, ref } from "vue";
+const { t, locale } = useI18n();
+import { computed, defineAsyncComponent, onMounted, reactive, ref, watch } from "vue";
 import {
   Bell,
   Check,
@@ -181,7 +181,10 @@ function categoryClass(value: string) {
   return categories.value[value]?.className ?? "general";
 }
 
+let inboxRequest = 0;
+
 async function load(reset = false) {
+  const request = ++inboxRequest;
   if (reset) {
     page.value = 1;
     inboxCursors.value = [];
@@ -198,14 +201,19 @@ async function load(reset = false) {
         keyword: keyword.value.trim() || undefined,
       },
     });
+    if (request !== inboxRequest) return;
     notifications.value = data.items;
+    if (selectedNotification.value) {
+      selectedNotification.value =
+        notifications.value.find((item) => item.id === selectedNotification.value.id) ?? null;
+    }
     inboxHasMore.value = data.hasMore;
     nextInboxCursor.value = data.nextCursor;
     unreadCount.value = data.unreadCount;
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
+    if (request === inboxRequest) ElMessage.error(apiErrorMessage(error));
   } finally {
-    loading.value = false;
+    if (request === inboxRequest) loading.value = false;
   }
 }
 
@@ -486,6 +494,9 @@ async function sendMessage() {
 }
 
 onMounted(() => load());
+watch(locale, () => {
+  void load(Boolean(keyword.value.trim()));
+});
 </script>
 
 <template>

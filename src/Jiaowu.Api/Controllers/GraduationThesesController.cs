@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Notifications;
 using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Net.Mime;
@@ -374,8 +375,8 @@ public sealed partial class GraduationThesesController(
         attachments.MarkSaveStarted();
         try
         {
-            await NotificationService.SendAsync(db, advisorUserId.Value, SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.ProposalPending"),
-                SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.ProposalPendingDetail", project.Student.Name, submission.Title),
+            await NotificationService.SendAsync(db, advisorUserId.Value, NotificationText.Resource("Notifications.Templates.GraduationTheses.ProposalPending"),
+                NotificationText.Resource("Notifications.Templates.GraduationTheses.ProposalPendingDetail", project.Student.Name, submission.Title),
                 $"/graduation-theses?tab=advisor&project={id}", ct, NotificationCategory.Approval);
         }
         catch (DbUpdateConcurrencyException)
@@ -420,8 +421,8 @@ public sealed partial class GraduationThesesController(
         {
             if (project.Student.UserId is { } userId)
                 await NotificationService.SendAsync(db, userId,
-                    request.Approved.Value ? SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.ProposalApproved") : SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.ProposalReturned"),
-                    SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.ProposalReviewUpdated", submission.Title),
+                    request.Approved.Value ? NotificationText.Resource("Notifications.Templates.GraduationTheses.ProposalApproved") : NotificationText.Resource("Notifications.Templates.GraduationTheses.ProposalReturned"),
+                    NotificationText.Resource("Notifications.Templates.GraduationTheses.ProposalReviewUpdated", submission.Title),
                     $"/graduation-theses?tab=student&project={id}", ct, NotificationCategory.Approval);
             else
                 await db.SaveChangesAsync(ct);

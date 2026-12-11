@@ -51,6 +51,8 @@ public sealed class NotificationsController(
         if (!CursorToken.TryDecode<NotificationCursor>(cursor, out var after))
             return BadRequest(SharedResourceText.Get("Notifications.Messages.InvalidCursor"));
         var userId = currentUserDataScope.Current.UserId;
+        var culture = AppCultures.Normalize(System.Globalization.CultureInfo.CurrentUICulture.Name);
+        var systemSender = SharedResourceText.Get("Notifications.Inbox.SystemSender");
         var source = db.Notifications.AsNoTracking()
             .Where(x => x.UserId == userId);
         if (unreadOnly == true)
@@ -62,7 +64,9 @@ public sealed class NotificationsController(
             var value = keyword.Trim();
             source = source.Where(x =>
                 x.Title.Contains(value) ||
-                x.Content.Contains(value));
+                x.Content.Contains(value) ||
+                x.Translations.Any(t => t.Culture == culture &&
+                    (t.Title.Contains(value) || t.Content.Contains(value))));
         }
 
         if (after is not null)
@@ -78,13 +82,15 @@ public sealed class NotificationsController(
             .Select(x => new
             {
                 x.Id,
-                x.Title,
-                x.Content,
+                Title = x.Translations.Where(t => t.Culture == culture).Select(t => t.Title)
+                    .FirstOrDefault() ?? x.Title,
+                Content = x.Translations.Where(t => t.Culture == culture).Select(t => t.Content)
+                    .FirstOrDefault() ?? x.Content,
                 x.Category,
                 x.IsRead,
                 x.LinkUrl,
                 SenderName = x.MessageDispatch == null
-                    ? "教务系统"
+                    ? systemSender
                     : x.MessageDispatch.SenderName,
                 AudienceName = x.MessageDispatch == null
                     ? null
@@ -287,6 +293,7 @@ public sealed class NotificationsController(
         var userId = currentUserDataScope.Current.UserId;
         var source = db.NotificationDeliveries.AsNoTracking()
             .Where(x => x.UserId == userId);
+        var culture = AppCultures.Normalize(System.Globalization.CultureInfo.CurrentUICulture.Name);
         var total = await source.CountAsync(cancellationToken);
         var items = await source
             .OrderByDescending(x => x.CreatedAt)
@@ -297,7 +304,8 @@ public sealed class NotificationsController(
             {
                 x.Id,
                 x.NotificationId,
-                Title = x.Notification!.Title,
+                Title = x.Notification!.Translations.Where(t => t.Culture == culture).Select(t => t.Title)
+                    .FirstOrDefault() ?? x.Notification.Title,
                 x.Channel,
                 x.State,
                 x.AttemptCount,
@@ -1221,28 +1229,21 @@ public static class NotificationService
     public static async Task SendAsync(
         AppDbContext db,
         Guid userId,
-        string title,
-        string content,
+        NotificationText title,
+        NotificationText content,
         string? linkUrl = null,
         CancellationToken cancellationToken = default,
         NotificationCategory category = NotificationCategory.General)
     {
-        db.Notifications.Add(new Notification
-        {
-            UserId = userId,
-            Title = title,
-            Content = content,
-            Category = category,
-            LinkUrl = linkUrl
-        });
+        db.Notifications.Add(NotificationText.Create(userId, title, content, linkUrl, category));
         await db.SaveChangesAsync(cancellationToken);
     }
 
     public static async Task SendToRoleAsync(
         AppDbContext db,
         string roleName,
-        string title,
-        string content,
+        NotificationText title,
+        NotificationText content,
         Guid? collegeId = null,
         string? linkUrl = null,
         CancellationToken cancellationToken = default,
@@ -1285,39 +1286,21 @@ public static class NotificationService
             .Select(x => x.Id)
             .Distinct()
             .ToListAsync(cancellationToken);
-        foreach (var id in ids)
-        {
-            db.Notifications.Add(new Notification
-            {
-                UserId = id,
-                Title = title,
-                Content = content,
-                Category = category,
-                LinkUrl = linkUrl
-            });
-        }
-        await db.SaveChangesAsync(cancellationToken);
+        await SendToUserIdsAsync(db, ids, title, content, linkUrl, cancellationToken, category);
     }
 
     public static async Task SendToUserIdsAsync(
         AppDbContext db,
         IEnumerable<Guid> userIds,
-        string title,
-        string content,
+        NotificationText title,
+        NotificationText content,
         string? linkUrl = null,
         CancellationToken cancellationToken = default,
         NotificationCategory category = NotificationCategory.General)
     {
         foreach (var userId in userIds.Distinct())
         {
-            db.Notifications.Add(new Notification
-            {
-                UserId = userId,
-                Title = title,
-                Content = content,
-                Category = category,
-                LinkUrl = linkUrl
-            });
+            db.Notifications.Add(NotificationText.Create(userId, title, content, linkUrl, category));
         }
         await db.SaveChangesAsync(cancellationToken);
     }
