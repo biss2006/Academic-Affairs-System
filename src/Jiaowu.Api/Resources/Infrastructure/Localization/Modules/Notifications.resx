@@ -168,4 +168,15 @@
   <data name="Notifications.Templates.GraduationTheses.EligibilityUpdated" xml:space="preserve"><value>毕业论文答辩资格审核已更新</value></data>
   <data name="Notifications.Templates.GraduationTheses.FinalAdvisorUpdated" xml:space="preserve"><value>毕业论文定稿导师审核已更新</value></data>
   <data name="Notifications.Templates.GraduationTheses.FinalAdvisorPending" xml:space="preserve"><value>毕业论文定稿待导师确认</value></data>
+  <data name="Notifications.Templates.GraduationTheses.TopicPending" xml:space="preserve"><value>毕业论文课题待学院审核</value></data>
+  <data name="Notifications.Templates.GraduationTheses.TopicReviewed" xml:space="preserve"><value>毕业论文课题审核结果已更新</value></data>
+  <data name="Notifications.Templates.GraduationTheses.SelectionAdvisorPending" xml:space="preserve"><value>毕业论文选题申请待导师处理</value></data>
+  <data name="Notifications.Templates.GraduationTheses.SelectionWithdrawn" xml:space="preserve"><value>毕业论文选题申请已撤回</value></data>
+  <data name="Notifications.Templates.GraduationTheses.SelectionAdvisorReviewed" xml:space="preserve"><value>毕业论文选题导师处理结果已更新</value></data>
+  <data name="Notifications.Templates.GraduationTheses.SelectionCollegePending" xml:space="preserve"><value>毕业论文双选结果待学院确认</value></data>
+  <data name="Notifications.Templates.GraduationTheses.SelectionCollegeReviewed" xml:space="preserve"><value>毕业论文双选学院处理结果已更新</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ProcessPending" xml:space="preserve"><value>毕业论文过程事项待办理</value></data>
+  <data name="Notifications.Templates.GraduationTheses.GuidanceAdded" xml:space="preserve"><value>毕业论文新增指导记录</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ProcessReviewed" xml:space="preserve"><value>毕业论文过程事项处理结果已更新</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ProcessCollegePending" xml:space="preserve"><value>毕业论文过程申请待学院审批</value></data>
 </root>

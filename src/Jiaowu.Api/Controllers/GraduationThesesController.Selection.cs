@@ -72,6 +72,7 @@ public sealed partial class GraduationThesesController
         if (string.IsNullOrWhiteSpace(request.Title) || string.IsNullOrWhiteSpace(request.Requirements)) return Error(SharedResourceText.Get("GraduationTheses.Messages.TopicDetailsRequired"));
         db.ThesisTopics.Add(new ThesisTopic { BatchId = id, AdvisorId = advisor.Value, Title = request.Title.Trim(),
             Requirements = request.Requirements.Trim(), Capacity = request.Capacity });
+        await NotifyThesisManagers(batch.CollegeId, "Notifications.Templates.GraduationTheses.TopicPending", request.Title.Trim(), SelectionLink(id, "manage"), ct);
         return await Save(ct);
     }
 
@@ -86,6 +87,8 @@ public sealed partial class GraduationThesesController
         topic.Status = request.Approved.Value ? ThesisTopicStatus.Approved : ThesisTopicStatus.Returned;
         topic.ReviewNote = request.Note?.Trim();
         topic.Revision = Guid.NewGuid();
+        var advisorUser = await db.Teachers.Where(x => x.Id == topic.AdvisorId).Select(x => x.UserId).SingleAsync(ct);
+        await NotifyThesisParticipant(advisorUser, "Notifications.Templates.GraduationTheses.TopicReviewed", topic.Title, SelectionLink(topic.BatchId, "advisor"), ct);
         return await Save(ct);
     }
 
@@ -101,6 +104,7 @@ public sealed partial class GraduationThesesController
         if (string.IsNullOrWhiteSpace(request.Title) || string.IsNullOrWhiteSpace(request.Requirements)) return Error(SharedResourceText.Get("GraduationTheses.Messages.TopicDetailsRequired"));
         topic.Title = request.Title.Trim(); topic.Requirements = request.Requirements.Trim(); topic.Capacity = request.Capacity;
         topic.Status = ThesisTopicStatus.Pending; topic.ReviewNote = null; topic.Revision = Guid.NewGuid();
+        await NotifyThesisManagers(topic.Batch.CollegeId, "Notifications.Templates.GraduationTheses.TopicPending", topic.Title, SelectionLink(topic.BatchId, "manage"), ct);
         return await Save(ct);
     }
 
@@ -132,6 +136,8 @@ public sealed partial class GraduationThesesController
         db.ThesisSelectionApplications.Add(new ThesisSelectionApplication { ProjectId = id, TopicId = request.TopicId,
             AdvisorId = advisorId, Title = title, Statement = request.Statement.Trim() });
         project.Revision = Guid.NewGuid();
+        var advisorUser = await db.Teachers.Where(x => x.Id == advisorId).Select(x => x.UserId).SingleAsync(ct);
+        await NotifyThesisParticipant(advisorUser, "Notifications.Templates.GraduationTheses.SelectionAdvisorPending", title, SelectionLink(project.BatchId, "advisor"), ct);
         return await Save(ct);
     }
 
@@ -146,6 +152,7 @@ public sealed partial class GraduationThesesController
         if (application.Project!.Batch!.SelectionDeadline < SchoolToday) return Error(SharedResourceText.Get("GraduationTheses.Messages.SelectionDeadlinePassed"));
         application.Status = ThesisSelectionStatus.Withdrawn;
         TouchSelection(application);
+        await NotifySelectionParticipants(application, "Notifications.Templates.GraduationTheses.SelectionWithdrawn", false, ct);
         return await Save(ct);
     }
 
@@ -163,6 +170,7 @@ public sealed partial class GraduationThesesController
             (x.Status == ThesisSelectionStatus.Accepted || x.Status == ThesisSelectionStatus.Confirmed), ct) >= topic.Capacity) return Error(SharedResourceText.Get("GraduationTheses.Messages.TopicCapacityFull"));
         application.Status = request.Approved.Value ? ThesisSelectionStatus.Accepted : ThesisSelectionStatus.Rejected;
         application.AdvisorNote = request.Note?.Trim(); TouchSelection(application);
+        await NotifySelectionParticipants(application, "Notifications.Templates.GraduationTheses.SelectionAdvisorReviewed", request.Approved.Value, ct);
         return await Save(ct);
     }
 
@@ -188,6 +196,7 @@ public sealed partial class GraduationThesesController
         }
         application.Status = request.Approved.Value ? ThesisSelectionStatus.Confirmed : ThesisSelectionStatus.Rejected;
         application.CollegeNote = request.Note?.Trim(); TouchSelection(application);
+        await NotifySelectionParticipants(application, "Notifications.Templates.GraduationTheses.SelectionCollegeReviewed", false, ct);
         return await Save(ct);
     }
 

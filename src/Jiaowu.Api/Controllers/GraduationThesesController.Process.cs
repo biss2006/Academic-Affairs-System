@@ -96,6 +96,11 @@ public sealed partial class GraduationThesesController
             ExtendProposal = request.ExtendProposal, RequestedDeadline = request.Kind == ThesisProcessKind.Extension ? request.RequestedDeadline : null
         });
         project.Revision = Guid.NewGuid();
+        var recipient = request.Kind == ThesisProcessKind.TaskBook ? project.Student!.UserId : project.Advisor!.UserId;
+        var recipientTab = request.Kind == ThesisProcessKind.TaskBook ? "student" : "advisor";
+        if (request.Kind == ThesisProcessKind.Guidance && advisor) { recipient = project.Student!.UserId; recipientTab = "student"; }
+        await NotifyThesisParticipant(recipient, request.Kind == ThesisProcessKind.Guidance
+            ? "Notifications.Templates.GraduationTheses.GuidanceAdded" : "Notifications.Templates.GraduationTheses.ProcessPending", project.Title, ProcessLink(id, recipientTab), ct);
         return await Save(ct);
     }
 
@@ -158,6 +163,15 @@ public sealed partial class GraduationThesesController
         }
         else return BadRequest();
         record.Revision = Guid.NewGuid(); project.Revision = Guid.NewGuid();
+        var recipientUser = operation == "acknowledge" ? project.Advisor!.UserId : project.Student!.UserId;
+        await NotifyThesisParticipant(recipientUser, "Notifications.Templates.GraduationTheses.ProcessReviewed", project.Title!, ProcessLink(id, operation == "acknowledge" ? "advisor" : "student"), ct);
+        if (record.Status == ThesisProcessStatus.AwaitingCollege)
+            await NotifyThesisManagers(project.Batch!.CollegeId, "Notifications.Templates.GraduationTheses.ProcessCollegePending", project.Title!, ProcessLink(id, "manage"), ct);
+        if (operation == "college-review" && request.Approved.Value && record.Kind == ThesisProcessKind.AssignmentChange)
+        {
+            var newAdvisorUser = await db.Teachers.Where(x => x.Id == project.AdvisorId).Select(x => x.UserId).SingleAsync(ct);
+            await NotifyThesisParticipant(newAdvisorUser, "Notifications.Templates.GraduationTheses.ProcessPending", project.Title!, ProcessLink(id, "advisor"), ct);
+        }
         return await Save(ct);
     }
 

@@ -35,6 +35,16 @@ public sealed partial class GraduationThesesControllerTests
             new IdentityUserRole<Guid> { UserId = teacherUser.Id, RoleId = role.Id });
         var first = AddStudent("SEL1");
         var second = AddStudent("SEL2");
+        var collegeRole = new ApplicationRole { Id = Guid.NewGuid(), Name = SystemRoles.CollegeAdmin };
+        var specialistRole = new ApplicationRole { Id = Guid.NewGuid(), Name = SystemRoles.DormitoryAdmin };
+        var ownManager = new ApplicationUser { Id = Guid.NewGuid(), UserName = "own-manager", DisplayName = "College manager", CollegeId = college.Id };
+        var otherManager = new ApplicationUser { Id = Guid.NewGuid(), UserName = "other-manager", DisplayName = "Other college manager", CollegeId = Guid.NewGuid() };
+        var disabledManager = new ApplicationUser { Id = Guid.NewGuid(), UserName = "disabled-manager", DisplayName = "Disabled", CollegeId = college.Id, IsEnabled = false };
+        db.AddRange(collegeRole, specialistRole, ownManager, otherManager, disabledManager,
+            new IdentityUserRole<Guid> { UserId = ownManager.Id, RoleId = collegeRole.Id },
+            new IdentityUserRole<Guid> { UserId = otherManager.Id, RoleId = collegeRole.Id },
+            new IdentityUserRole<Guid> { UserId = otherManager.Id, RoleId = specialistRole.Id },
+            new IdentityUserRole<Guid> { UserId = disabledManager.Id, RoleId = collegeRole.Id });
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
         var manager = Controller(Guid.NewGuid(), SystemRoles.CollegeAdmin, college.Id);
@@ -46,6 +56,10 @@ public sealed partial class GraduationThesesControllerTests
         Assert.IsType<NotFoundResult>(await outsider.SelectionDetails(batch.Id, default));
         Assert.IsType<OkObjectResult>(await student1.SelectionDetails(batch.Id, default));
         Assert.IsType<NoContentResult>(await advisor.ProposeTopic(batch.Id, new("Topic", "Research and deliverables", 1), default));
+        var topicReminder = Assert.Single(await db.Notifications.AsNoTracking().Where(x => x.UserId == ownManager.Id).ToListAsync());
+        Assert.Equal($"/graduation-theses?tab=manage&selection={batch.Id}", topicReminder.LinkUrl);
+        Assert.False(await db.Notifications.AnyAsync(x => x.UserId == otherManager.Id || x.UserId == disabledManager.Id));
+        Assert.Contains(await db.Set<NotificationTranslation>().AsNoTracking().Where(x => x.NotificationId == topicReminder.Id).ToListAsync(), x => x.Culture == "en-US" && x.Title == "Thesis topic awaiting college review");
         var topic = await db.ThesisTopics.AsNoTracking().SingleAsync();
         Assert.IsType<BadRequestObjectResult>(await student1.ApplyTopic(first.ProjectId,
             new(await Revision(first.ProjectId), topic.Id, Guid.Empty, null, "Interested"), default));
@@ -80,6 +94,10 @@ public sealed partial class GraduationThesesControllerTests
         Assert.IsType<NoContentResult>(await manager.ConfirmSelection(custom.Id, new(true, null, custom.Revision), default));
         Assert.Equal("Custom topic", (await db.GraduationThesisProjects.AsNoTracking().SingleAsync(x => x.Id == first.ProjectId)).Title);
         Assert.Equal(2, await db.ThesisAssignmentChanges.CountAsync());
+        Assert.True(await db.Notifications.AnyAsync(x => x.UserId == first.UserId && x.LinkUrl == $"/graduation-theses?tab=student&selection={batch.Id}"));
+        var notificationCount = await db.Notifications.CountAsync();
+        Assert.IsType<ConflictObjectResult>(await manager.ConfirmSelection(custom.Id, new(true, null, custom.Revision), default));
+        Assert.Equal(notificationCount, await db.Notifications.CountAsync());
         Assert.IsType<NoContentResult>(await manager.OpenBatch(batch.Id,
             new(await db.GraduationThesisBatches.Where(x => x.Id == batch.Id).Select(x => x.Revision).SingleAsync()), default));
 

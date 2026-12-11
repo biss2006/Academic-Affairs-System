@@ -47,8 +47,9 @@ const progress = ref<ThesisProgress>()
 const archiveStatus = ref<ThesisArchiveStatus>()
 const archiveStatuses: ThesisArchiveStatus[] = ['AdvisorPending', 'Pending', 'Returned', 'Locked']
 const exporting = ref(false)
-const selectionDialog = ref(false)
-const processProjectId = ref<string | null>(null)
+const selectionBatchId = computed(() => typeof route.query.selection === 'string' ? route.query.selection : undefined)
+const selectionDialog = computed(() => Boolean(selectionBatchId.value))
+const processProjectId = computed(() => typeof route.query.process === 'string' ? route.query.process : null)
 const statuses: ProposalStatus[] = ['NotSubmitted', 'Pending', 'Returned', 'Approved']
 const progressOptions: ThesisProgress[] = [
   'AwaitingManuscript', 'AdvisorReview', 'AdvisorReturned', 'AwaitingReviewer', 'ReviewerReview',
@@ -88,7 +89,15 @@ const assignmentForm = reactive({ title: '', advisorId: '', changeReason: '' })
 let advisorRequest = 0
 
 async function navigate(tab: Mode, project?: string, workflow?: string) {
-  await router.replace({ query: { ...route.query, tab, project, workflow } })
+  await router.replace({ query: { ...route.query, tab, project, workflow, selection: undefined, process: undefined } })
+}
+
+async function openSelection() {
+  await router.replace({ query: { ...route.query, tab: mode.value, selection: mode.value === 'manage' && batchId.value ? batchId.value : 'all', process: undefined, project: undefined, workflow: undefined } })
+}
+
+async function openProcess(id: string) {
+  await router.replace({ query: { ...route.query, tab: mode.value, process: id, selection: undefined, project: undefined, workflow: undefined } })
 }
 
 function openDefenseBatch(tab: 'panels' | 'results') {
@@ -372,7 +381,7 @@ async function removeStudent(row: ThesisProject) {
     <header class="page-intro">
       <div><h1>{{ t('thesis.title') }}</h1></div>
       <div class="thesis-buttons">
-        <el-button @click="selectionDialog = true">{{ t('thesisSelection.title') }}</el-button>
+        <el-button @click="openSelection">{{ t('thesisSelection.title') }}</el-button>
         <el-button v-if="mode === 'manage'" type="primary" @click="openBatchForm()">{{ t('thesis.create') }}</el-button>
       </div>
     </header>
@@ -471,7 +480,7 @@ async function removeStudent(row: ThesisProject) {
               <el-button v-if="proposalMode" link type="primary" @click="navigate(mode, row.id)">
                 {{ t(mode === 'advisor' && row.proposalStatus === 'Pending' ? 'thesis.review' : 'thesis.view') }}
               </el-button>
-              <el-button v-if="proposalMode && row.title" link type="primary" @click="processProjectId = row.id">{{ t('thesisProcess.title') }}</el-button>
+              <el-button v-if="proposalMode && row.title" link type="primary" @click="openProcess(row.id)">{{ t('thesisProcess.title') }}</el-button>
               <el-button v-if="row.proposalStatus === 'Approved' || !proposalMode" link type="primary" @click="navigate(mode, undefined, row.id)">
                 {{ row.archiveStatus ? t(`thesisArchive.status.${row.archiveStatus}`) : t('thesisDefense.workflow') }}
               </el-button>
@@ -586,8 +595,8 @@ async function removeStudent(row: ThesisProject) {
 
     <ThesisProposalDialog v-if="proposalMode" :project-id="projectId" :mode="proposalMode" @close="navigate(mode)" @changed="refresh" />
     <ThesisWorkflowDialog :project-id="workflowId" @close="navigate(mode)" @changed="refresh" />
-    <ThesisProcessDialog :project-id="processProjectId" @close="processProjectId = null" @changed="refresh" />
-    <ThesisSelectionDialog v-if="selectionDialog" :preferred-batch="mode === 'manage' ? batchId : undefined" @close="selectionDialog = false" @changed="refresh" />
+    <ThesisProcessDialog :project-id="processProjectId" @close="navigate(mode)" @changed="refresh" />
+    <ThesisSelectionDialog v-if="selectionDialog" :key="selectionBatchId" :preferred-batch="selectionBatchId" @close="navigate(mode)" @changed="refresh" />
     <ThesisDefenseBatchDialog :batch-id="defenseBatchId" :tab="defenseBatchTab" @close="defenseBatchId = null" @changed="refresh" />
   </section>
 </template>

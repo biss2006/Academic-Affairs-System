@@ -168,4 +168,15 @@ Prioritize entering retake grades for the following students graduating in {3} a
   <data name="Notifications.Templates.GraduationTheses.EligibilityUpdated" xml:space="preserve"><value>Thesis defense eligibility review updated</value></data>
   <data name="Notifications.Templates.GraduationTheses.FinalAdvisorUpdated" xml:space="preserve"><value>Advisor review of the final thesis updated</value></data>
   <data name="Notifications.Templates.GraduationTheses.FinalAdvisorPending" xml:space="preserve"><value>Final thesis awaiting advisor confirmation</value></data>
+  <data name="Notifications.Templates.GraduationTheses.TopicPending" xml:space="preserve"><value>Thesis topic awaiting college review</value></data>
+  <data name="Notifications.Templates.GraduationTheses.TopicReviewed" xml:space="preserve"><value>Thesis topic review updated</value></data>
+  <data name="Notifications.Templates.GraduationTheses.SelectionAdvisorPending" xml:space="preserve"><value>Thesis selection awaiting advisor review</value></data>
+  <data name="Notifications.Templates.GraduationTheses.SelectionWithdrawn" xml:space="preserve"><value>Thesis selection application withdrawn</value></data>
+  <data name="Notifications.Templates.GraduationTheses.SelectionAdvisorReviewed" xml:space="preserve"><value>Advisor decision on thesis selection updated</value></data>
+  <data name="Notifications.Templates.GraduationTheses.SelectionCollegePending" xml:space="preserve"><value>Thesis matching awaiting college confirmation</value></data>
+  <data name="Notifications.Templates.GraduationTheses.SelectionCollegeReviewed" xml:space="preserve"><value>College decision on thesis matching updated</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ProcessPending" xml:space="preserve"><value>Thesis process item awaiting action</value></data>
+  <data name="Notifications.Templates.GraduationTheses.GuidanceAdded" xml:space="preserve"><value>New thesis guidance record</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ProcessReviewed" xml:space="preserve"><value>Thesis process decision updated</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ProcessCollegePending" xml:space="preserve"><value>Thesis process request awaiting college review</value></data>
 </root>

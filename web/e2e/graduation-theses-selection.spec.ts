@@ -65,8 +65,7 @@ test('student applies for a published topic before the proposal batch opens', as
     }
     return route.fulfill({ json: [] })
   })
-  await page.goto('/graduation-theses')
-  await page.getByRole('button', { name: '选题与师生双选', exact: true }).click()
+  await page.goto('/graduation-theses?tab=student&selection=batch')
   const dialog = page.getByRole('dialog', { name: '选题与师生双选' })
   await dialog.getByRole('button', { name: '申请选题', exact: true }).click()
   await dialog.getByLabel('申请说明／研究设想').fill('我的研究设想')

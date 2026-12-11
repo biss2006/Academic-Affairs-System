@@ -51,7 +51,9 @@ public sealed partial class GraduationThesesControllerTests
             Assert.IsType<ForbidResult>(await learner.CreateProcessRecord(project.Id, new(await Revision(), ThesisProcessKind.TaskBook, "Self-issued task"), default));
             Assert.IsType<NoContentResult>(await advisor.CreateProcessRecord(project.Id, new(await Revision(), ThesisProcessKind.TaskBook, "Tasks and schedule"), default));
             var task = await Latest(ThesisProcessKind.TaskBook);
+            Assert.True(await db.Notifications.AnyAsync(x => x.UserId == studentUser.Id && x.LinkUrl == $"/graduation-theses?tab=student&process={project.Id}"));
             Assert.IsType<NoContentResult>(await learner.ReviewProcess(project.Id, task.Id, "acknowledge", new(true, null, task.Revision), default));
+            Assert.True(await db.Notifications.AnyAsync(x => x.UserId == teacherUser.Id && x.LinkUrl == $"/graduation-theses?tab=advisor&process={project.Id}"));
             Assert.True(Payload(await learner.Project(project.Id, default)).GetProperty("canSubmit").GetBoolean());
             Assert.IsType<OkObjectResult>(await learner.Submit(project.Id, Proposal(await Revision(), "%PDF-1.7 valid proposal"), default));
             var proposal = await db.ThesisProposalSubmissions.AsNoTracking().SingleAsync();
