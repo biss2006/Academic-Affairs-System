@@ -55,11 +55,11 @@ public sealed partial class GraduationThesesController(
         if (!UserScope.CanAccessCollege(request.CollegeId)) return Forbid();
         if (!await db.Colleges.AnyAsync(x => x.Id == request.CollegeId && x.IsEnabled, ct) ||
             !await db.AcademicTerms.AnyAsync(x => x.Id == request.AcademicTermId && x.IsEnabled && !x.IsArchived, ct))
-            return Error("请选择有效的学院和学期。");
-        if (request.ProposalDeadline < SchoolToday) return Error("开题截止日期不能早于今天。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.CollegeTermRequired"));
+        if (request.ProposalDeadline < SchoolToday) return Error(SharedResourceText.Get("GraduationTheses.Messages.ProposalDeadlineBeforeToday"));
         if (request.SelectionEnabled && (request.SelectionDeadline is null || request.SelectionDeadline < SchoolToday || request.SelectionDeadline > request.ProposalDeadline))
-            return Error("请设置不早于今天且不晚于开题截止日期的选题截止日期。");
-        if (request.ManuscriptDeadline < request.ProposalDeadline) return Error("论文截止日期不能早于开题截止日期。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.SelectionDeadlineRange"));
+        if (request.ManuscriptDeadline < request.ProposalDeadline) return Error(SharedResourceText.Get("GraduationTheses.Messages.ManuscriptBeforeProposal"));
         if (await db.GraduationThesisBatches.AnyAsync(x => x.CollegeId == request.CollegeId &&
             x.GraduationYear == request.GraduationYear && x.AcademicTermId == request.AcademicTermId, ct))
             return Conflict(new { message = SharedResourceText.Get("GraduationTheses.Messages.CollegeBatchExists") });
@@ -91,13 +91,13 @@ public sealed partial class GraduationThesesController(
         if (batch is null) return NotFound();
         if (batch.Revision != request.Revision) return Stale();
         if (request.ProposalDeadline != batch.ProposalDeadline && request.ProposalDeadline < SchoolToday)
-            return Error("开题截止日期不能早于今天。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.ProposalDeadlineBeforeToday"));
         var manuscriptDeadline = request.ClearManuscriptDeadline ? null : request.ManuscriptDeadline ?? batch.ManuscriptDeadline;
         if (batch.SelectionEnabled && (request.SelectionDeadline is null || request.SelectionDeadline > request.ProposalDeadline))
-            return Error("请设置不晚于开题截止日期的选题截止日期。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.SelectionBeforeProposal"));
         if (batch.SelectionEnabled) batch.SelectionDeadline = request.SelectionDeadline;
         if (manuscriptDeadline < request.ProposalDeadline)
-            return Error("论文截止日期不能早于开题截止日期。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.ManuscriptBeforeProposal"));
         batch.Name = request.Name.Trim();
         batch.ProposalDeadline = request.ProposalDeadline;
         batch.ManuscriptDeadline = manuscriptDeadline;
@@ -113,9 +113,9 @@ public sealed partial class GraduationThesesController(
         if (batch is null) return NotFound();
         if (batch.IsOpen) return NoContent();
         if (batch.Revision != request.Revision) return Stale();
-        if (batch.ProposalDeadline < SchoolToday) return Error("请先更新开题截止日期。");
+        if (batch.ProposalDeadline < SchoolToday) return Error(SharedResourceText.Get("GraduationTheses.Messages.ProposalDeadlineUpdateRequired"));
         if (!await db.GraduationThesisProjects.AnyAsync(x => x.BatchId == id && x.AdvisorId != null, ct))
-            return Error("请先导入学生并为至少一名学生分配题目和导师。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.StudentsAndAssignmentsRequired"));
         batch.IsOpen = true;
         batch.Revision = Guid.NewGuid();
         return await Save(ct);
@@ -129,8 +129,8 @@ public sealed partial class GraduationThesesController(
         if (batch is null) return NotFound();
         if (batch.Revision != revision) return Stale();
         if (batch.IsOpen || await db.GraduationThesisProjects.AnyAsync(x => x.BatchId == id, ct))
-            return Error("只能删除未开放且没有学生的批次。");
-        if (await db.ThesisTopics.AnyAsync(x => x.BatchId == id, ct)) return Error("已有申报课题的批次不能删除。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.BatchDeleteNotEmpty"));
+        if (await db.ThesisTopics.AnyAsync(x => x.BatchId == id, ct)) return Error(SharedResourceText.Get("GraduationTheses.Messages.BatchHasTopics"));
 
         db.GraduationThesisBatches.Remove(batch);
         return await Save(ct);
@@ -296,18 +296,18 @@ public sealed partial class GraduationThesesController(
         if (project is null) return NotFound();
         if (project.Revision != request.Revision) return Stale();
         if (project.ProposalStatus is ThesisProposalStatus.Pending or ThesisProposalStatus.Approved)
-            return Error("待审核或已通过的开题不能修改题目和导师。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.ProposalPreventsAssignmentEdit"));
         if (!await EligibleAdvisors(project.Batch!.CollegeId).AnyAsync(x => x.Id == request.AdvisorId, ct))
-            return Error("请选择本学院已有可用教学账号的在职导师。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.ActiveAdvisorRequired"));
 
         var title = request.Title.Trim();
         var reason = request.ChangeReason?.Trim();
         if (project.Title == title && project.AdvisorId == request.AdvisorId) return NoContent();
         if (project.Title is not null && string.IsNullOrWhiteSpace(reason))
-            return Error("更换题目或导师时须填写原因。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.AssignmentChangeReasonRequired"));
         if (project.Student!.UserId is { } studentUserId &&
             await db.Teachers.AnyAsync(x => x.Id == request.AdvisorId && x.UserId == studentUserId, ct))
-            return Error("开题不能由本人担任指导教师。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.SelfAdvisingNotAllowed"));
 
         db.ThesisAssignmentChanges.Add(new ThesisAssignmentChange
         {
@@ -322,7 +322,7 @@ public sealed partial class GraduationThesesController(
         foreach (var selection in selections)
         {
             selection.Status = ThesisSelectionStatus.Withdrawn;
-            selection.CollegeNote = reason ?? "学院调剂分配";
+            selection.CollegeNote = reason ?? SharedResourceText.GetDefault("GraduationTheses.Messages.CollegeAssignment");
             selection.Revision = Guid.NewGuid();
             if (selection.Topic is not null) selection.Topic.Revision = Guid.NewGuid();
         }
@@ -340,9 +340,9 @@ public sealed partial class GraduationThesesController(
         if (project is null) return NotFound();
         if (project.Revision != revision) return Stale();
         if (project.ProposalStatus != ThesisProposalStatus.NotSubmitted)
-            return Error("已有开题记录的学生不能移出批次。");
-        if (await db.ThesisSelectionApplications.AnyAsync(x => x.ProjectId == id, ct)) return Error("已有选题申请记录的学生不能移出批次。");
-        if (await db.ThesisProcessRecords.AnyAsync(x => x.ProjectId == id, ct)) return Error("已有过程记录的学生不能移出批次。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.ProjectHasProposal"));
+        if (await db.ThesisSelectionApplications.AnyAsync(x => x.ProjectId == id, ct)) return Error(SharedResourceText.Get("GraduationTheses.Messages.ProjectHasSelection"));
+        if (await db.ThesisProcessRecords.AnyAsync(x => x.ProjectId == id, ct)) return Error(SharedResourceText.Get("GraduationTheses.Messages.ProjectHasProcess"));
 
         project.Batch!.Revision = Guid.NewGuid();
         db.GraduationThesisProjects.Remove(project);
@@ -369,17 +369,17 @@ public sealed partial class GraduationThesesController(
         if (project is null) return NotFound();
         if (project.Revision != request.Revision) return Stale();
         if (project.Student!.IsArchived || project.Student.Status != StudentStatus.Active)
-            return Error("当前学籍状态不能提交开题。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.ProposalStudentIneligible"));
         if (project.ProposalStatus is not (ThesisProposalStatus.NotSubmitted or ThesisProposalStatus.Returned) ||
             project.AdvisorId is not { } advisorId || project.Title is null)
-            return Error("当前开题状态不能提交。");
-        if ((project.ProposalDeadlineOverride ?? project.Batch!.ProposalDeadline) < SchoolToday) return Error("开题提交已截止，请联系学院教务。");
-        if (!await ProcessGate(id, ThesisProcessKind.TaskBook, ct)) return Error("请先确认导师下达的任务书，再提交开题材料。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.ProposalStageInvalid"));
+        if ((project.ProposalDeadlineOverride ?? project.Batch!.ProposalDeadline) < SchoolToday) return Error(SharedResourceText.Get("GraduationTheses.Messages.ProposalDeadlinePassed"));
+        if (!await ProcessGate(id, ThesisProcessKind.TaskBook, ct)) return Error(SharedResourceText.Get("GraduationTheses.Messages.TaskBookRequired"));
         var advisorUserId = await EligibleAdvisors(project.Batch!.CollegeId).Where(x => x.Id == advisorId)
             .Select(x => x.UserId).SingleOrDefaultAsync(ct);
-        if (advisorUserId is null) return Error("导师账号不可用，请联系学院教务。");
-        if (advisorUserId == UserScope.UserId) return Error("开题不能由本人担任指导教师。");
-        if (request.Files.Count == 0) return Error("请至少上传一份开题材料。");
+        if (advisorUserId is null) return Error(SharedResourceText.Get("GraduationTheses.Messages.AdvisorAccountUnavailable"));
+        if (advisorUserId == UserScope.UserId) return Error(SharedResourceText.Get("GraduationTheses.Messages.SelfAdvisingNotAllowed"));
+        if (request.Files.Count == 0) return Error(SharedResourceText.Get("GraduationTheses.Messages.ProposalFilesRequired"));
 
         var version = await db.ThesisProposalSubmissions.Where(x => x.ProjectId == id)
             .MaxAsync(x => (int?)x.Version, ct) ?? 0;
@@ -424,15 +424,15 @@ public sealed partial class GraduationThesesController(
             .SingleOrDefaultAsync(x => x.Id == id, ct);
         if (project is null) return NotFound();
         if (project.Advisor!.IsArchived || project.Advisor.Status != TeacherStatus.Active)
-            return Error("当前导师状态不能审核开题。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.AdvisorCannotReviewProposal"));
         if (project.Student!.UserId == UserScope.UserId) return Forbid();
         if (project.Revision != request.Revision || project.ProposalStatus != ThesisProposalStatus.Pending)
             return Stale();
         var submission = await db.ThesisProposalSubmissions.SingleOrDefaultAsync(x => x.Id == submissionId &&
             x.ProjectId == id && x.Status == ThesisProposalStatus.Pending, ct);
         if (submission is null) return NotFound();
-        if (request.Approved is null) return Error("请选择通过或退回。");
-        if (request.Approved == false && string.IsNullOrWhiteSpace(request.Note)) return Error("退回时须填写修改意见。");
+        if (request.Approved is null) return Error(SharedResourceText.Get("GraduationTheses.Messages.ApproveOrReturnRequired"));
+        if (request.Approved == false && string.IsNullOrWhiteSpace(request.Note)) return Error(SharedResourceText.Get("GraduationTheses.Messages.ProposalReturnCommentsRequired"));
 
         submission.Status = request.Approved.Value ? ThesisProposalStatus.Approved : ThesisProposalStatus.Returned;
         submission.ReviewNote = request.Note?.Trim();

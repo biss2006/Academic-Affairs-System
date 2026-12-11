@@ -65,14 +65,14 @@ public sealed partial class GraduationThesesController
         if (project is null) return NotFound();
         if (project.Revision != request.Revision) return Stale();
         if (project.Student!.IsArchived || project.Student.Status != StudentStatus.Active)
-            return Error("请先完成开题审核，并确认学籍状态允许提交论文。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.ProposalApprovedRequired"));
         if (!await CanArchive(project, ct))
-            return Error("论文通过且结果发布后，学生才可提交归档定稿。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.FinalPublicationRequired"));
         var latest = await LatestFinal(id, ct);
         if (latest is not null && latest.Status != ThesisArchiveStatus.Returned)
-            return Error("定稿待确认或已归档锁定，当前不能重新提交。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.FinalAlreadyPendingOrLocked"));
         if (request.Files.Count != 1 || !await HasPdfHeader(request.Files[0], ct))
-            return Error("请上传一份有效的定稿 PDF。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.SingleFinalPdfRequired"));
 
         var submission = new ThesisFinalSubmission
         {
@@ -108,10 +108,10 @@ public sealed partial class GraduationThesesController
         var submission = await LatestFinal(id, ct);
         if (submission?.Id != submissionId || submission.Status != ThesisArchiveStatus.Pending) return Stale();
         if (request.Approved is null || request.Approved == false && string.IsNullOrWhiteSpace(request.Note))
-            return Error("请选择确认归档或退回，退回时请填写原因。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.ArchiveDecisionRequired"));
         if (request.Approved.Value && (!await CanArchive(project, ct) || !await db.ApprovalAttachments.AnyAsync(x =>
             x.ApprovalType == FinalAttachmentType && x.ApprovalId == submissionId, ct)))
-            return Error("论文结果或定稿材料不符合归档条件。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.ArchiveIneligible"));
 
         submission.Status = request.Approved.Value ? ThesisArchiveStatus.Locked : ThesisArchiveStatus.Returned;
         submission.ReviewNote = request.Note?.Trim();

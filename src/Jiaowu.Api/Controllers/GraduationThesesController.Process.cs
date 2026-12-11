@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -54,8 +55,8 @@ public sealed partial class GraduationThesesController
             .SingleOrDefaultAsync(x => x.Id == id, ct);
         if (project is null) return NotFound();
         if (project.Revision != request.Revision) return Stale();
-        if (!Enum.IsDefined(request.Kind) || string.IsNullOrWhiteSpace(request.Content)) return Error("请填写有效的过程记录内容。");
-        if (project.Title is null || project.AdvisorId is null || project.ResultPublishedAt.HasValue) return Error("当前不能新增过程记录。");
+        if (!Enum.IsDefined(request.Kind) || string.IsNullOrWhiteSpace(request.Content)) return Error(SharedResourceText.Get("GraduationTheses.Messages.ProcessContentRequired"));
+        if (project.Title is null || project.AdvisorId is null || project.ResultPublishedAt.HasValue) return Error(SharedResourceText.Get("GraduationTheses.Messages.ProcessStageInvalid"));
         var student = UserScope.IsInRole(SystemRoles.Student) && project.Student!.UserId == UserScope.UserId &&
             !project.Student.IsArchived && project.Student.Status == StudentStatus.Active;
         var advisor = UserScope.IsInRole(SystemRoles.Teacher) && project.Advisor!.UserId == UserScope.UserId &&
@@ -63,28 +64,28 @@ public sealed partial class GraduationThesesController
         if (request.Kind == ThesisProcessKind.TaskBook ? !advisor : request.Kind == ThesisProcessKind.Guidance ? !student && !advisor : !student) return Forbid();
         if (request.Kind != ThesisProcessKind.Guidance && await db.ThesisProcessRecords.AnyAsync(x => x.ProjectId == id && x.Kind == request.Kind && !x.IsSuperseded &&
             x.AssignmentTitle == project.Title && x.AssignmentAdvisorId == project.AdvisorId &&
-            (x.Status == ThesisProcessStatus.Pending || x.Status == ThesisProcessStatus.AwaitingCollege), ct)) return Error("该事项已有待处理记录。");
+            (x.Status == ThesisProcessStatus.Pending || x.Status == ThesisProcessStatus.AwaitingCollege), ct)) return Error(SharedResourceText.Get("GraduationTheses.Messages.ProcessAlreadyPending"));
         if (request.Kind == ThesisProcessKind.TaskBook && (project.ProposalStatus != ThesisProposalStatus.NotSubmitted && project.ProposalStatus != ThesisProposalStatus.Returned ||
             await db.ThesisProcessRecords.AnyAsync(x => x.ProjectId == id && !x.IsSuperseded && x.Kind == ThesisProcessKind.TaskBook && x.Status == ThesisProcessStatus.Approved && x.AssignmentTitle == project.Title && x.AssignmentAdvisorId == project.AdvisorId, ct)))
-            return Error("任务书已确认或已进入开题审核，不能重新下达。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.TaskBookAlreadyConfirmed"));
         if (request.Kind == ThesisProcessKind.Midterm && (project.ProposalStatus != ThesisProposalStatus.Approved || await ProcessGate(id, ThesisProcessKind.Midterm, ct)))
-            return Error("请在开题通过后提交中期检查，已通过的检查不能重复提交。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.MidtermStageInvalid"));
         if (request.Kind == ThesisProcessKind.Extension)
         {
             var current = request.ExtendProposal ? project.ProposalDeadlineOverride ?? project.Batch!.ProposalDeadline : project.ManuscriptDeadlineOverride ?? project.Batch!.ManuscriptDeadline;
             if (request.RequestedDeadline is null || request.RequestedDeadline < SchoolToday || current is null || request.RequestedDeadline <= current)
-                return Error("延期日期必须晚于当前截止日期，且不能早于今天。");
-            if (request.ExtendProposal && project.ProposalStatus == ThesisProposalStatus.Approved) return Error("开题已通过，无需申请开题延期。");
+                return Error(SharedResourceText.Get("GraduationTheses.Messages.ExtensionDateInvalid"));
+            if (request.ExtendProposal && project.ProposalStatus == ThesisProposalStatus.Approved) return Error(SharedResourceText.Get("GraduationTheses.Messages.ProposalExtensionUnnecessary"));
             if (request.ExtendProposal && (project.ManuscriptDeadlineOverride ?? project.Batch!.ManuscriptDeadline) is { } paperDeadline && request.RequestedDeadline > paperDeadline)
-                return Error("开题延期日期不能晚于论文截止日期，请先办理论文延期。");
+                return Error(SharedResourceText.Get("GraduationTheses.Messages.ProposalExtensionBeyondManuscript"));
         }
         if (request.Kind == ThesisProcessKind.AssignmentChange)
         {
             if (project.ProposalStatus == ThesisProposalStatus.Pending || await db.ThesisManuscripts.AnyAsync(x => x.ProjectId == id, ct))
-                return Error("开题审核中或已提交论文的项目不能变更题目和导师。");
+                return Error(SharedResourceText.Get("GraduationTheses.Messages.ChangeDuringReviewUnavailable"));
             if (string.IsNullOrWhiteSpace(request.ProposedTitle) || !await EligibleAdvisors(project.Batch!.CollegeId).AnyAsync(x => x.Id == request.ProposedAdvisorId && x.UserId != project.Student!.UserId, ct))
-                return Error("请填写新题目并选择本学院可用导师。");
-            if (request.ProposedTitle.Trim() == project.Title && request.ProposedAdvisorId == project.AdvisorId) return Error("题目和导师没有变化。");
+                return Error(SharedResourceText.Get("GraduationTheses.Messages.NewTitleAdvisorRequired"));
+            if (request.ProposedTitle.Trim() == project.Title && request.ProposedAdvisorId == project.AdvisorId) return Error(SharedResourceText.Get("GraduationTheses.Messages.TitleAdvisorUnchanged"));
         }
         db.ThesisProcessRecords.Add(new ThesisProcessRecord {
             ProjectId = id, Kind = request.Kind, Content = request.Content.Trim(), CreatedByUserId = UserScope.UserId,
@@ -106,7 +107,7 @@ public sealed partial class GraduationThesesController
         var record = await db.ThesisProcessRecords.SingleOrDefaultAsync(x => x.Id == recordId && x.ProjectId == id, ct);
         if (record is null) return NotFound();
         if (record.Revision != request.Revision || record.IsSuperseded || record.AssignmentTitle != project.Title || record.AssignmentAdvisorId != project.AdvisorId || project.ResultPublishedAt.HasValue) return Stale();
-        if (request.Approved is null || request.Approved == false && string.IsNullOrWhiteSpace(request.Note)) return Error("退回时请填写原因。");
+        if (request.Approved is null || request.Approved == false && string.IsNullOrWhiteSpace(request.Note)) return Error(SharedResourceText.Get("GraduationTheses.Messages.ReturnReasonRequired"));
         var now = DateTime.UtcNow;
         if (operation == "acknowledge" && record.Kind == ThesisProcessKind.TaskBook)
         {
@@ -131,17 +132,17 @@ public sealed partial class GraduationThesesController
                 if (record.Kind == ThesisProcessKind.Extension)
                 {
                     var deadline = record.ExtendProposal ? project.ProposalDeadlineOverride ?? project.Batch!.ProposalDeadline : project.ManuscriptDeadlineOverride ?? project.Batch!.ManuscriptDeadline;
-                    if (record.RequestedDeadline < SchoolToday || deadline is null || record.RequestedDeadline <= deadline) return Error("申请延期日期已失效，请重新申请。");
-                    if (record.ExtendProposal && project.ProposalStatus == ThesisProposalStatus.Approved) return Error("开题已通过，无需延期。");
+                    if (record.RequestedDeadline < SchoolToday || deadline is null || record.RequestedDeadline <= deadline) return Error(SharedResourceText.Get("GraduationTheses.Messages.ExtensionExpired"));
+                    if (record.ExtendProposal && project.ProposalStatus == ThesisProposalStatus.Approved) return Error(SharedResourceText.Get("GraduationTheses.Messages.ApprovedProposalExtensionUnnecessary"));
                     if (record.ExtendProposal && (project.ManuscriptDeadlineOverride ?? project.Batch!.ManuscriptDeadline) is { } paperDeadline && record.RequestedDeadline > paperDeadline)
-                        return Error("开题延期日期不能晚于论文截止日期，请先办理论文延期。");
+                        return Error(SharedResourceText.Get("GraduationTheses.Messages.ProposalExtensionBeyondManuscript"));
                     if (record.ExtendProposal) project.ProposalDeadlineOverride = record.RequestedDeadline;
                     else project.ManuscriptDeadlineOverride = record.RequestedDeadline;
                 }
                 else
                 {
-                    if (project.ProposalStatus == ThesisProposalStatus.Pending || await db.ThesisManuscripts.AnyAsync(x => x.ProjectId == id, ct)) return Error("当前阶段不能变更题目和导师。");
-                    if (!await EligibleAdvisors(project.Batch!.CollegeId).AnyAsync(x => x.Id == record.ProposedAdvisorId && x.UserId != project.Student!.UserId, ct)) return Error("新导师账号不可用。");
+                    if (project.ProposalStatus == ThesisProposalStatus.Pending || await db.ThesisManuscripts.AnyAsync(x => x.ProjectId == id, ct)) return Error(SharedResourceText.Get("GraduationTheses.Messages.ChangeStageInvalid"));
+                    if (!await EligibleAdvisors(project.Batch!.CollegeId).AnyAsync(x => x.Id == record.ProposedAdvisorId && x.UserId != project.Student!.UserId, ct)) return Error(SharedResourceText.Get("GraduationTheses.Messages.NewAdvisorUnavailable"));
                     db.ThesisAssignmentChanges.Add(new ThesisAssignmentChange { ProjectId = id, PreviousTitle = project.Title,
                         PreviousAdvisorId = project.AdvisorId, Title = record.ProposedTitle!, AdvisorId = record.ProposedAdvisorId!.Value,
                         ChangedByUserId = UserScope.UserId, Reason = record.Content });

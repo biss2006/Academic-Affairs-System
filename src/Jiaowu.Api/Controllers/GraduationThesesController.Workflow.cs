@@ -140,19 +140,19 @@ public sealed partial class GraduationThesesController
         if (project.Revision != request.Revision) return Stale();
         if (project.ProposalStatus != ThesisProposalStatus.Approved ||
             project.Student!.IsArchived || project.Student.Status != StudentStatus.Active)
-            return Error("请先完成开题审核，并确认学籍状态允许提交论文。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.ProposalApprovedRequired"));
         var revision = project.Progress == ThesisProgress.RevisionRequired;
         if (!revision && project.Progress is not (ThesisProgress.AwaitingManuscript or ThesisProgress.AdvisorReturned or ThesisProgress.ReviewerReturned))
-            return Error("当前进度不能提交论文。");
-        if (!await ProcessGate(id, ThesisProcessKind.Midterm, ct)) return Error("请先完成中期检查，再提交论文。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.ManuscriptStageInvalid"));
+        if (!await ProcessGate(id, ThesisProcessKind.Midterm, ct)) return Error(SharedResourceText.Get("GraduationTheses.Messages.MidtermRequired"));
         if (!revision && (project.ManuscriptDeadlineOverride ?? project.Batch!.ManuscriptDeadline) < SchoolToday)
-            return Error("论文提交已截止，请联系学院教务。");
-        if (request.Files.Count != 1) return Error("请上传一份论文 PDF。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.ManuscriptDeadlinePassed"));
+        if (request.Files.Count != 1) return Error(SharedResourceText.Get("GraduationTheses.Messages.SingleManuscriptPdfRequired"));
         var advisorUser = await EligibleAdvisors(project.Batch!.CollegeId).Where(x => x.Id == project.AdvisorId)
             .Select(x => x.UserId).SingleOrDefaultAsync(ct);
-        if (advisorUser is null || advisorUser == UserScope.UserId) return Error("导师账号不可用，请联系学院教务。");
+        if (advisorUser is null || advisorUser == UserScope.UserId) return Error(SharedResourceText.Get("GraduationTheses.Messages.AdvisorAccountUnavailable"));
 
-        if (!await HasPdfHeader(request.Files[0], ct)) return Error("上传的论文文件不是有效的 PDF。");
+        if (!await HasPdfHeader(request.Files[0], ct)) return Error(SharedResourceText.Get("GraduationTheses.Messages.InvalidManuscriptPdf"));
 
         var version = await db.ThesisManuscripts.Where(x => x.ProjectId == id).MaxAsync(x => (int?)x.Version, ct) ?? 0;
         var manuscript = new ThesisManuscript
@@ -199,7 +199,7 @@ public sealed partial class GraduationThesesController
         var manuscript = await LatestManuscript(id, ct);
         if (manuscript?.Id != manuscriptId) return Stale();
         if (request.Approved is null || request.Approved == false && string.IsNullOrWhiteSpace(request.Note))
-            return Error("请选择审核结论，退回时请填写意见。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.ReviewDecisionRequired"));
 
         manuscript.AdvisorApproved = request.Approved;
         manuscript.AdvisorNote = request.Note?.Trim();
@@ -229,7 +229,7 @@ public sealed partial class GraduationThesesController
             .Where(x => x.Id == request.ReviewerId && x.Id != project.AdvisorId && x.UserId != project.Student!.UserId &&
                 x.UserId != project.Advisor!.UserId)
             .Select(x => x.UserId).SingleOrDefaultAsync(ct);
-        if (reviewerUser is null) return Error("请选择本学院的其他在职教师担任评阅人。");
+        if (reviewerUser is null) return Error(SharedResourceText.Get("GraduationTheses.Messages.ReviewerRequired"));
         if (manuscript.ReviewerId == request.ReviewerId) return NoContent();
 
         manuscript.ReviewerId = request.ReviewerId;
@@ -250,7 +250,7 @@ public sealed partial class GraduationThesesController
             x.Id == manuscript.ReviewerId && x.UserId == UserScope.UserId && x.Status == TeacherStatus.Active && !x.IsArchived, ct))
             return Forbid();
         if (request.Approved is null || string.IsNullOrWhiteSpace(request.Note))
-            return Error("请选择是否同意进入答辩，并填写评阅意见。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.DefenseAdmissionReviewRequired"));
 
         manuscript.AdmittedToDefense = request.Approved;
         manuscript.ReviewerNote = request.Note.Trim();
@@ -311,8 +311,8 @@ public sealed partial class GraduationThesesController
     {
         var batch = await ManagedBatches().SingleOrDefaultAsync(x => x.Id == id, ct);
         if (batch is null) return NotFound();
-        if (!batch.IsOpen) return Error("请先开放论文批次。");
-        if (!await ValidPanelMembers(batch.CollegeId, request, ct)) return Error("请填写答辩时间，并为答辩组选择本学院在职组长和成员。");
+        if (!batch.IsOpen) return Error(SharedResourceText.Get("GraduationTheses.Messages.OpenBatchRequired"));
+        if (!await ValidPanelMembers(batch.CollegeId, request, ct)) return Error(SharedResourceText.Get("GraduationTheses.Messages.DefensePanelMembersRequired"));
         var panel = new ThesisDefensePanel
         {
             BatchId = id, Name = request.Name.Trim(), StartsAt = request.StartsAt.UtcDateTime,
@@ -341,13 +341,13 @@ public sealed partial class GraduationThesesController
         if (panel is null) return NotFound();
         if (panel.Revision != request.Revision) return Stale();
         if (await db.ThesisDefenseRounds.AnyAsync(x => x.PanelId == panel.Id && x.Decision != null, ct))
-            return Error("已录入答辩结果的答辩组不能修改。");
-        if (!await ValidPanelMembers(college.Value, request, ct)) return Error("请填写答辩时间，并为答辩组选择本学院在职组长和成员。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.DefensePanelResultsPreventEdit"));
+        if (!await ValidPanelMembers(college.Value, request, ct)) return Error(SharedResourceText.Get("GraduationTheses.Messages.DefensePanelMembersRequired"));
         var memberIds = request.MemberIds.Distinct().ToHashSet();
         var panelTeachers = memberIds.Append(request.ChairId).Distinct().ToArray();
         var studentUsers = db.ThesisDefenseRounds.Where(x => x.PanelId == panel.Id).Select(x => x.Project!.Student!.UserId);
         if (await db.Teachers.AnyAsync(x => panelTeachers.Contains(x.Id) && x.UserId != null && studentUsers.Contains(x.UserId), ct))
-            return Error("学生本人不能担任本人的答辩组成员。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.StudentCannotJoinOwnPanel"));
         var existing = panel.Members.Select(x => x.TeacherId).ToHashSet();
         foreach (var member in panel.Members.Where(x => !memberIds.Contains(x.TeacherId)).ToArray())
             panel.Members.Remove(member);
@@ -387,13 +387,13 @@ public sealed partial class GraduationThesesController
         if (project.Revision != request.Revision || project.Progress is not (ThesisProgress.ReadyForDefense or ThesisProgress.RedefenseRequired or ThesisProgress.DefenseScheduled))
             return Stale();
         var panel = await db.ThesisDefensePanels.Include(x => x.Chair).SingleOrDefaultAsync(x => x.Id == request.PanelId && x.BatchId == project.BatchId, ct);
-        if (panel is null) return Error("请选择本批次的答辩组。");
+        if (panel is null) return Error(SharedResourceText.Get("GraduationTheses.Messages.DefensePanelRequired"));
         if (panel.Chair!.IsArchived || panel.Chair.Status != TeacherStatus.Active || panel.Chair.UserId is null)
-            return Error("答辩组长账号不可用。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.DefenseChairUnavailable"));
         if (project.Student!.UserId is { } studentAccount &&
             (panel.Chair.UserId == studentAccount || await db.Set<ThesisDefensePanelMember>()
                 .AnyAsync(x => x.PanelId == panel.Id && x.Teacher!.UserId == studentAccount, ct)))
-            return Error("学生本人不能担任本人的答辩组成员。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.StudentCannotJoinOwnPanel"));
 
         var last = await db.ThesisDefenseRounds.Where(x => x.ProjectId == id).OrderByDescending(x => x.Round).FirstOrDefaultAsync(ct);
         if (project.Progress == ThesisProgress.DefenseScheduled)
@@ -405,7 +405,7 @@ public sealed partial class GraduationThesesController
         else
         {
             var manuscript = await LatestManuscript(id, ct);
-            if (manuscript?.AdmittedToDefense != true) return Error("没有通过评阅的送审稿。");
+            if (manuscript?.AdmittedToDefense != true) return Error(SharedResourceText.Get("GraduationTheses.Messages.ReviewedManuscriptRequired"));
             db.ThesisDefenseRounds.Add(new ThesisDefenseRound
             {
                 ProjectId = id, PanelId = panel.Id, ManuscriptId = manuscript.Id, Round = (last?.Round ?? 0) + 1
@@ -442,7 +442,7 @@ public sealed partial class GraduationThesesController
             return Stale();
         if (!Enum.IsDefined(request.Decision) || request.Score is not (>= 0 and <= 100) || decimal.Round(request.Score.Value, 2) != request.Score ||
             (request.Decision != ThesisDefenseDecision.Passed && string.IsNullOrWhiteSpace(request.Note)))
-            return Error("请填写有效的答辩结论、0–100 分的成绩，非直接通过时须填写意见。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.DefenseResultInvalid"));
 
         round.Decision = request.Decision;
         round.Score = request.Score;
@@ -493,7 +493,7 @@ public sealed partial class GraduationThesesController
     {
         if (!await ManagedBatches().AnyAsync(x => x.Id == id, ct)) return NotFound();
         var ids = request.Results.Select(x => x.Id).Distinct().ToArray();
-        if (ids.Length != request.Results.Length) return Error("发布名单里存在重复学生。");
+        if (ids.Length != request.Results.Length) return Error(SharedResourceText.Get("GraduationTheses.Messages.DuplicatePublicationStudents"));
         var results = await db.GraduationThesisProjects.Include(x => x.Student)
             .Where(x => x.BatchId == id && ids.Contains(x.Id)).ToListAsync(ct);
         var revisions = request.Results.ToDictionary(x => x.Id, x => x.Revision);

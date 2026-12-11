@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -65,10 +66,10 @@ public sealed partial class GraduationThesesController
     {
         var batch = await SelectionBatches().SingleOrDefaultAsync(x => x.Id == id && x.SelectionEnabled, ct);
         if (batch is null) return NotFound();
-        if (batch.SelectionDeadline < SchoolToday) return Error("选题已截止，请联系学院教务。");
+        if (batch.SelectionDeadline < SchoolToday) return Error(SharedResourceText.Get("GraduationTheses.Messages.SelectionDeadlinePassed"));
         var advisor = await EligibleAdvisors(batch.CollegeId).Where(x => x.UserId == UserScope.UserId).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
         if (advisor is null) return Forbid();
-        if (string.IsNullOrWhiteSpace(request.Title) || string.IsNullOrWhiteSpace(request.Requirements)) return Error("请填写课题题目和要求。");
+        if (string.IsNullOrWhiteSpace(request.Title) || string.IsNullOrWhiteSpace(request.Requirements)) return Error(SharedResourceText.Get("GraduationTheses.Messages.TopicDetailsRequired"));
         db.ThesisTopics.Add(new ThesisTopic { BatchId = id, AdvisorId = advisor.Value, Title = request.Title.Trim(),
             Requirements = request.Requirements.Trim(), Capacity = request.Capacity });
         return await Save(ct);
@@ -81,7 +82,7 @@ public sealed partial class GraduationThesesController
         var topic = await db.ThesisTopics.SingleOrDefaultAsync(x => x.Id == id && ManagedBatches().Any(b => b.Id == x.BatchId), ct);
         if (topic is null) return NotFound();
         if (topic.Revision != request.Revision || topic.Status != ThesisTopicStatus.Pending) return Stale();
-        if (request.Approved is null || request.Approved == false && string.IsNullOrWhiteSpace(request.Note)) return Error("退回课题时请填写意见。");
+        if (request.Approved is null || request.Approved == false && string.IsNullOrWhiteSpace(request.Note)) return Error(SharedResourceText.Get("GraduationTheses.Messages.TopicReturnNoteRequired"));
         topic.Status = request.Approved.Value ? ThesisTopicStatus.Approved : ThesisTopicStatus.Returned;
         topic.ReviewNote = request.Note?.Trim();
         topic.Revision = Guid.NewGuid();
@@ -95,9 +96,9 @@ public sealed partial class GraduationThesesController
         var topic = await db.ThesisTopics.Include(x => x.Batch).SingleOrDefaultAsync(x => x.Id == id && x.Advisor!.UserId == UserScope.UserId, ct);
         if (topic is null) return NotFound();
         if (topic.Revision != request.Revision || topic.Status != ThesisTopicStatus.Returned) return Stale();
-        if (topic.Batch!.SelectionDeadline < SchoolToday) return Error("选题已截止，请联系学院教务。");
+        if (topic.Batch!.SelectionDeadline < SchoolToday) return Error(SharedResourceText.Get("GraduationTheses.Messages.SelectionDeadlinePassed"));
         if (!await EligibleAdvisors(topic.Batch.CollegeId).AnyAsync(x => x.Id == topic.AdvisorId, ct)) return Forbid();
-        if (string.IsNullOrWhiteSpace(request.Title) || string.IsNullOrWhiteSpace(request.Requirements)) return Error("请填写课题题目和要求。");
+        if (string.IsNullOrWhiteSpace(request.Title) || string.IsNullOrWhiteSpace(request.Requirements)) return Error(SharedResourceText.Get("GraduationTheses.Messages.TopicDetailsRequired"));
         topic.Title = request.Title.Trim(); topic.Requirements = request.Requirements.Trim(); topic.Capacity = request.Capacity;
         topic.Status = ThesisTopicStatus.Pending; topic.ReviewNote = null; topic.Revision = Guid.NewGuid();
         return await Save(ct);
@@ -113,21 +114,21 @@ public sealed partial class GraduationThesesController
         if (project.Revision != request.Revision) return Stale();
         if (!project.Batch!.SelectionEnabled || project.Batch.SelectionDeadline < SchoolToday || project.Title is not null ||
             project.ProposalStatus != ThesisProposalStatus.NotSubmitted || project.Student!.IsArchived || project.Student.Status != StudentStatus.Active)
-            return Error("当前不能申请选题。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.SelectionStageInvalid"));
         if (await db.ThesisSelectionApplications.AnyAsync(x => x.ProjectId == id &&
             (x.Status == ThesisSelectionStatus.Pending || x.Status == ThesisSelectionStatus.Accepted || x.Status == ThesisSelectionStatus.Confirmed), ct))
-            return Error("已有办理中的申请，请先撤回或等待处理。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.SelectionAlreadyPending"));
         var title = request.Title?.Trim();
         var advisorId = request.AdvisorId;
         if (request.TopicId is { } topicId)
         {
             var topic = await db.ThesisTopics.SingleOrDefaultAsync(x => x.Id == topicId && x.BatchId == project.BatchId && x.Status == ThesisTopicStatus.Approved, ct);
-            if (topic is null) return Error("请选择已审核发布的课题。");
+            if (topic is null) return Error(SharedResourceText.Get("GraduationTheses.Messages.PublishedTopicRequired"));
             title = topic.Title; advisorId = topic.AdvisorId;
         }
-        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(request.Statement)) return Error("请填写题目和申请说明。");
+        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(request.Statement)) return Error(SharedResourceText.Get("GraduationTheses.Messages.SelectionStatementRequired"));
         if (!await EligibleAdvisors(project.Batch.CollegeId).AnyAsync(x => x.Id == advisorId && x.UserId != UserScope.UserId, ct))
-            return Error("请选择本学院其他可用导师。");
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.SelectionAdvisorRequired"));
         db.ThesisSelectionApplications.Add(new ThesisSelectionApplication { ProjectId = id, TopicId = request.TopicId,
             AdvisorId = advisorId, Title = title, Statement = request.Statement.Trim() });
         project.Revision = Guid.NewGuid();
@@ -142,7 +143,7 @@ public sealed partial class GraduationThesesController
             .Include(x => x.Topic).SingleOrDefaultAsync(x => x.Id == id && x.Project!.Student!.UserId == UserScope.UserId, ct);
         if (application is null) return NotFound();
         if (application.Revision != request.Revision || application.Status is not (ThesisSelectionStatus.Pending or ThesisSelectionStatus.Accepted)) return Stale();
-        if (application.Project!.Batch!.SelectionDeadline < SchoolToday) return Error("选题已截止，请联系学院教务。");
+        if (application.Project!.Batch!.SelectionDeadline < SchoolToday) return Error(SharedResourceText.Get("GraduationTheses.Messages.SelectionDeadlinePassed"));
         application.Status = ThesisSelectionStatus.Withdrawn;
         TouchSelection(application);
         return await Save(ct);
@@ -157,9 +158,9 @@ public sealed partial class GraduationThesesController
         if (application is null) return NotFound();
         if (application.Revision != request.Revision || application.Status != ThesisSelectionStatus.Pending) return Stale();
         if (!await EligibleAdvisors(application.Project!.Batch!.CollegeId).AnyAsync(x => x.Id == application.AdvisorId, ct)) return Forbid();
-        if (request.Approved is null || request.Approved == false && string.IsNullOrWhiteSpace(request.Note)) return Error("拒绝申请时请填写原因。");
+        if (request.Approved is null || request.Approved == false && string.IsNullOrWhiteSpace(request.Note)) return Error(SharedResourceText.Get("GraduationTheses.Messages.SelectionRejectNoteRequired"));
         if (request.Approved.Value && application.Topic is { } topic && await db.ThesisSelectionApplications.CountAsync(x => x.TopicId == topic.Id &&
-            (x.Status == ThesisSelectionStatus.Accepted || x.Status == ThesisSelectionStatus.Confirmed), ct) >= topic.Capacity) return Error("课题接收名额已满。");
+            (x.Status == ThesisSelectionStatus.Accepted || x.Status == ThesisSelectionStatus.Confirmed), ct) >= topic.Capacity) return Error(SharedResourceText.Get("GraduationTheses.Messages.TopicCapacityFull"));
         application.Status = request.Approved.Value ? ThesisSelectionStatus.Accepted : ThesisSelectionStatus.Rejected;
         application.AdvisorNote = request.Note?.Trim(); TouchSelection(application);
         return await Save(ct);
@@ -174,16 +175,16 @@ public sealed partial class GraduationThesesController
         if (application is null) return NotFound();
         if (application.Revision != request.Revision || application.Status != ThesisSelectionStatus.Accepted) return Stale();
         var project = application.Project!;
-        if (request.Approved is null || request.Approved == false && string.IsNullOrWhiteSpace(request.Note)) return Error("退回双选结果时请填写原因。");
+        if (request.Approved is null || request.Approved == false && string.IsNullOrWhiteSpace(request.Note)) return Error(SharedResourceText.Get("GraduationTheses.Messages.SelectionReturnNoteRequired"));
         if (project.Title is not null || project.ProposalStatus != ThesisProposalStatus.NotSubmitted) return Stale();
         if (request.Approved.Value)
         {
             if (!await db.Students.AnyAsync(x => x.Id == project.StudentId && !x.IsArchived && x.Status == StudentStatus.Active, ct))
-                return Error("学生学籍状态不允许确认选题。");
-            if (!await EligibleAdvisors(project.Batch!.CollegeId).AnyAsync(x => x.Id == application.AdvisorId, ct)) return Error("导师账号不可用，请重新选择。");
+                return Error(SharedResourceText.Get("GraduationTheses.Messages.SelectionStudentIneligible"));
+            if (!await EligibleAdvisors(project.Batch!.CollegeId).AnyAsync(x => x.Id == application.AdvisorId, ct)) return Error(SharedResourceText.Get("GraduationTheses.Messages.SelectionAdvisorUnavailable"));
             project.Title = application.Title; project.AdvisorId = application.AdvisorId;
             db.ThesisAssignmentChanges.Add(new ThesisAssignmentChange { ProjectId = project.Id, Title = application.Title,
-                AdvisorId = application.AdvisorId, ChangedByUserId = UserScope.UserId, Reason = "学院确认师生双选" });
+                AdvisorId = application.AdvisorId, ChangedByUserId = UserScope.UserId, Reason = SharedResourceText.GetDefault("GraduationTheses.Messages.CollegeSelectionConfirmation") });
         }
         application.Status = request.Approved.Value ? ThesisSelectionStatus.Confirmed : ThesisSelectionStatus.Rejected;
         application.CollegeNote = request.Note?.Trim(); TouchSelection(application);
