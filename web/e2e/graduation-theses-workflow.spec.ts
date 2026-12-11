@@ -7,7 +7,7 @@ const api = '/api/graduation-theses'
 const project = {
   id: 'project', batchId: 'batch', batchName: '2032 届论文', graduationYear: 2032, revision: 'project-revision',
   studentNumber: '001', studentName: '张同学', title: '校园空间研究', advisorId: 'advisor',
-  advisorName: '李老师', proposalStatus: 'Approved',
+  advisorName: '李老师', proposalStatus: 'Approved', canViewArchive: true,
 }
 const published = { decision: 'Passed', score: 90.25, note: '完成修改' }
 

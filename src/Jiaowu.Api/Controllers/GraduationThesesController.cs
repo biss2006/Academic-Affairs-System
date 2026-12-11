@@ -42,7 +42,7 @@ public sealed partial class GraduationThesesController(
             {
                 x.Id, x.Name, x.GraduationYear, x.AcademicTermId, x.CollegeId,
                 TermName = x.AcademicTerm!.Name, CollegeName = x.College!.Name,
-                x.ProposalDeadline, x.ManuscriptDeadline, x.IsOpen, x.Revision,
+                x.ProposalDeadline, x.ManuscriptDeadline, x.IsOpen, x.Revision, x.SelectionEnabled, x.SelectionDeadline,
                 StudentCount = x.Projects.Count,
                 PendingCount = x.Projects.Count(p => p.ProposalStatus == ThesisProposalStatus.Pending),
                 ApprovedCount = x.Projects.Count(p => p.ProposalStatus == ThesisProposalStatus.Approved)
@@ -57,6 +57,8 @@ public sealed partial class GraduationThesesController(
             !await db.AcademicTerms.AnyAsync(x => x.Id == request.AcademicTermId && x.IsEnabled && !x.IsArchived, ct))
             return Error("请选择有效的学院和学期。");
         if (request.ProposalDeadline < SchoolToday) return Error("开题截止日期不能早于今天。");
+        if (request.SelectionEnabled && (request.SelectionDeadline is null || request.SelectionDeadline < SchoolToday || request.SelectionDeadline > request.ProposalDeadline))
+            return Error("请设置不早于今天且不晚于开题截止日期的选题截止日期。");
         if (request.ManuscriptDeadline < request.ProposalDeadline) return Error("论文截止日期不能早于开题截止日期。");
         if (await db.GraduationThesisBatches.AnyAsync(x => x.CollegeId == request.CollegeId &&
             x.GraduationYear == request.GraduationYear && x.AcademicTermId == request.AcademicTermId, ct))
@@ -66,7 +68,8 @@ public sealed partial class GraduationThesesController(
         {
             Name = request.Name.Trim(), GraduationYear = request.GraduationYear,
             AcademicTermId = request.AcademicTermId, CollegeId = request.CollegeId,
-            ProposalDeadline = request.ProposalDeadline, ManuscriptDeadline = request.ManuscriptDeadline
+            ProposalDeadline = request.ProposalDeadline, ManuscriptDeadline = request.ManuscriptDeadline,
+            SelectionEnabled = request.SelectionEnabled, SelectionDeadline = request.SelectionDeadline
         };
         db.GraduationThesisBatches.Add(batch);
         try
@@ -90,6 +93,9 @@ public sealed partial class GraduationThesesController(
         if (request.ProposalDeadline != batch.ProposalDeadline && request.ProposalDeadline < SchoolToday)
             return Error("开题截止日期不能早于今天。");
         var manuscriptDeadline = request.ClearManuscriptDeadline ? null : request.ManuscriptDeadline ?? batch.ManuscriptDeadline;
+        if (batch.SelectionEnabled && (request.SelectionDeadline is null || request.SelectionDeadline > request.ProposalDeadline))
+            return Error("请设置不晚于开题截止日期的选题截止日期。");
+        if (batch.SelectionEnabled) batch.SelectionDeadline = request.SelectionDeadline;
         if (manuscriptDeadline < request.ProposalDeadline)
             return Error("论文截止日期不能早于开题截止日期。");
         batch.Name = request.Name.Trim();
@@ -124,6 +130,7 @@ public sealed partial class GraduationThesesController(
         if (batch.Revision != revision) return Stale();
         if (batch.IsOpen || await db.GraduationThesisProjects.AnyAsync(x => x.BatchId == id, ct))
             return Error("只能删除未开放且没有学生的批次。");
+        if (await db.ThesisTopics.AnyAsync(x => x.BatchId == id, ct)) return Error("已有申报课题的批次不能删除。");
 
         db.GraduationThesisBatches.Remove(batch);
         return await Save(ct);
@@ -197,10 +204,10 @@ public sealed partial class GraduationThesesController(
     }
 
     [HttpGet("batches/{id:guid}/advisors")]
-    [Authorize(Roles = Managers)]
     public async Task<IActionResult> Advisors(Guid id, [FromQuery] string? keyword, CancellationToken ct)
     {
-        var collegeId = await ManagedBatches().Where(x => x.Id == id).Select(x => (Guid?)x.CollegeId).SingleOrDefaultAsync(ct);
+        if (!await SelectionBatches().AnyAsync(x => x.Id == id, ct) && !ManagesTheses) return NotFound();
+        var collegeId = await (ManagesTheses ? ManagedBatches() : SelectionBatches()).Where(x => x.Id == id).Select(x => (Guid?)x.CollegeId).SingleOrDefaultAsync(ct);
         if (!collegeId.HasValue) return NotFound();
         var query = EligibleAdvisors(collegeId.Value).AsNoTracking();
         if (!string.IsNullOrWhiteSpace(keyword))
@@ -306,6 +313,15 @@ public sealed partial class GraduationThesesController(
         });
         project.Title = title;
         project.AdvisorId = request.AdvisorId;
+        var selections = await db.ThesisSelectionApplications.Include(x => x.Topic).Where(x => x.ProjectId == id &&
+            (x.Status == ThesisSelectionStatus.Pending || x.Status == ThesisSelectionStatus.Accepted || x.Status == ThesisSelectionStatus.Confirmed)).ToListAsync(ct);
+        foreach (var selection in selections)
+        {
+            selection.Status = ThesisSelectionStatus.Withdrawn;
+            selection.CollegeNote = reason ?? "学院调剂分配";
+            selection.Revision = Guid.NewGuid();
+            if (selection.Topic is not null) selection.Topic.Revision = Guid.NewGuid();
+        }
         project.Revision = Guid.NewGuid();
         if (!project.Batch.IsOpen)
             project.Batch.Revision = Guid.NewGuid();
@@ -321,6 +337,7 @@ public sealed partial class GraduationThesesController(
         if (project.Revision != revision) return Stale();
         if (project.ProposalStatus != ThesisProposalStatus.NotSubmitted)
             return Error("已有开题记录的学生不能移出批次。");
+        if (await db.ThesisSelectionApplications.AnyAsync(x => x.ProjectId == id, ct)) return Error("已有选题申请记录的学生不能移出批次。");
 
         project.Batch!.Revision = Guid.NewGuid();
         db.GraduationThesisProjects.Remove(project);
@@ -553,9 +570,10 @@ public sealed partial class GraduationThesesController(
 }
 
 public sealed record ThesisBatchCreate([Required, MaxLength(120)] string Name, [Range(2000, 2200)] int GraduationYear,
-    Guid CollegeId, Guid AcademicTermId, DateOnly ProposalDeadline, DateOnly? ManuscriptDeadline = null);
+    Guid CollegeId, Guid AcademicTermId, DateOnly ProposalDeadline, DateOnly? ManuscriptDeadline = null,
+    bool SelectionEnabled = false, DateOnly? SelectionDeadline = null);
 public sealed record ThesisBatchUpdate([Required, MaxLength(120)] string Name, DateOnly ProposalDeadline, Guid Revision,
-    DateOnly? ManuscriptDeadline = null, bool ClearManuscriptDeadline = false);
+    DateOnly? ManuscriptDeadline = null, bool ClearManuscriptDeadline = false, DateOnly? SelectionDeadline = null);
 public sealed record ThesisRevision(Guid Revision);
 public sealed record ThesisStudentImport([Required, MinLength(1), MaxLength(300)] string[] StudentNumbers);
 public sealed record ThesisImportRow(string StudentNumber, string Status);

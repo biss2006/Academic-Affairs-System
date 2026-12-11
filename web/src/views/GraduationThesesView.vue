@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import ThesisProposalDialog from '../components/ThesisProposalDialog.vue'
 import ThesisWorkflowDialog from '../components/ThesisWorkflowDialog.vue'
 import ThesisDefenseBatchDialog from '../components/ThesisDefenseBatchDialog.vue'
+import ThesisSelectionDialog from '../components/ThesisSelectionDialog.vue'
 import http, { apiErrorMessage } from '../api/http'
 import { downloadApiFile } from '../api/excel'
 import { useAuthStore } from '../stores/auth'
@@ -45,6 +46,7 @@ const progress = ref<ThesisProgress>()
 const archiveStatus = ref<ThesisArchiveStatus>()
 const archiveStatuses: ThesisArchiveStatus[] = ['Pending', 'Returned', 'Locked']
 const exporting = ref(false)
+const selectionDialog = ref(false)
 const statuses: ProposalStatus[] = ['NotSubmitted', 'Pending', 'Returned', 'Approved']
 const progressOptions: ThesisProgress[] = [
   'AwaitingManuscript', 'AdvisorReview', 'AdvisorReturned', 'AwaitingReviewer', 'ReviewerReview',
@@ -69,6 +71,7 @@ const editingBatch = ref<ThesisBatch>()
 const batchForm = reactive({
   name: '', collegeId: '', academicTermId: '', graduationYear: new Date().getFullYear(),
   proposalDeadline: '', manuscriptDeadline: '',
+  selectionEnabled: true, selectionDeadline: '',
 })
 const importDialog = ref(false)
 const studentNumbers = ref('')
@@ -218,6 +221,7 @@ async function openBatchForm(current?: ThesisBatch) {
     graduationYear: current?.graduationYear ?? new Date().getFullYear(),
     proposalDeadline: current?.proposalDeadline ?? '',
     manuscriptDeadline: current?.manuscriptDeadline ?? '',
+    selectionEnabled: current?.selectionEnabled ?? true, selectionDeadline: current?.selectionDeadline ?? '',
   })
   batchDialog.value = true
 }
@@ -238,6 +242,7 @@ async function mutate(action: () => Promise<void>, message = 'thesis.saved') {
 async function saveBatch() {
   const current = editingBatch.value
   if (!batchForm.name.trim() || !batchForm.proposalDeadline ||
+    (batchForm.selectionEnabled && !batchForm.selectionDeadline) ||
     (!current && (!batchForm.collegeId || !batchForm.academicTermId || !batchForm.graduationYear))) {
     ElMessage.warning(t('thesis.required'))
     return
@@ -246,6 +251,7 @@ async function saveBatch() {
     const payload = {
       name: batchForm.name.trim(), proposalDeadline: batchForm.proposalDeadline,
       manuscriptDeadline: batchForm.manuscriptDeadline || null,
+      selectionDeadline: batchForm.selectionEnabled ? batchForm.selectionDeadline : null,
     }
     let selected = current?.id
     if (current) {
@@ -352,7 +358,10 @@ async function removeStudent(row: ThesisProject) {
   <section class="thesis-page">
     <header class="page-intro">
       <div><h1>{{ t('thesis.title') }}</h1></div>
-      <el-button v-if="mode === 'manage'" type="primary" @click="openBatchForm()">{{ t('thesis.create') }}</el-button>
+      <div class="thesis-buttons">
+        <el-button @click="selectionDialog = true">{{ t('thesisSelection.title') }}</el-button>
+        <el-button v-if="mode === 'manage'" type="primary" @click="openBatchForm()">{{ t('thesis.create') }}</el-button>
+      </div>
     </header>
 
     <el-tabs v-if="modes.length > 1" :model-value="mode" @tab-change="name => navigate(name as Mode)">
@@ -490,6 +499,12 @@ async function removeStudent(row: ThesisProject) {
           <el-input v-model="batchForm.proposalDeadline" type="date" />
           <small>{{ t('thesis.deadlineHint') }}</small>
         </el-form-item>
+        <el-form-item v-if="!editingBatch" :label="t('thesisSelection.enabled')">
+          <el-switch v-model="batchForm.selectionEnabled" />
+        </el-form-item>
+        <el-form-item v-if="batchForm.selectionEnabled" :label="t('thesisSelection.deadline')" required>
+          <el-input v-model="batchForm.selectionDeadline" type="date" />
+        </el-form-item>
         <el-form-item :label="t('thesisDefense.manuscriptDeadline')">
           <el-input v-model="batchForm.manuscriptDeadline" type="date" />
           <small>{{ t('thesisDefense.thesisDeadlineHint') }}</small>
@@ -549,6 +564,7 @@ async function removeStudent(row: ThesisProject) {
 
     <ThesisProposalDialog v-if="proposalMode" :project-id="projectId" :mode="proposalMode" @close="navigate(mode)" @changed="refresh" />
     <ThesisWorkflowDialog :project-id="workflowId" @close="navigate(mode)" @changed="refresh" />
+    <ThesisSelectionDialog v-if="selectionDialog" :preferred-batch="mode === 'manage' ? batchId : undefined" @close="selectionDialog = false" @changed="refresh" />
     <ThesisDefenseBatchDialog :batch-id="defenseBatchId" :tab="defenseBatchTab" @close="defenseBatchId = null" @changed="refresh" />
   </section>
 </template>

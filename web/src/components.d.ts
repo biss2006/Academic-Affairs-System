@@ -92,6 +92,7 @@ declare module 'vue' {
     ThesisArchiveSection: typeof import('./components/ThesisArchiveSection.vue')['default']
     ThesisDefenseBatchDialog: typeof import('./components/ThesisDefenseBatchDialog.vue')['default']
     ThesisProposalDialog: typeof import('./components/ThesisProposalDialog.vue')['default']
+    ThesisSelectionDialog: typeof import('./components/ThesisSelectionDialog.vue')['default']
     ThesisTeacherPicker: typeof import('./components/ThesisTeacherPicker.vue')['default']
     ThesisWorkflowDialog: typeof import('./components/ThesisWorkflowDialog.vue')['default']
     VacantBedPicker: typeof import('./components/VacantBedPicker.vue')['default']

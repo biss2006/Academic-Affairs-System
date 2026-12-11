@@ -1,4 +1,18 @@
 export default {
+  "thesisSelection": {
+    "status": "办理状态",
+    "title": "选题与师生双选", "enabled": "启用选题与双选", "deadline": "选题截止日期",
+    "deadlineText": "选题截止 {date}（北京时间，截止后由学院处理已有申请）",
+    "hint": "学生每次申请一个课题，也可自拟题目。导师接收后占用课题名额，经学院确认后正式确定题目和导师。",
+    "noBatch": "暂无可参与的双选批次，请联系学院教务。", "assigned": "已确定题目",
+    "propose": "申报课题", "custom": "自拟题目", "requirements": "研究内容、要求与成果形式",
+    "capacity": "占用／总名额", "statement": "申请说明／研究设想", "apply": "申请选题",
+    "topics": "课题库", "applications": "双选申请记录", "empty": "暂无记录",
+    "review": "处理选题", "reason": "请填写原因或修改意见（最多 1000 字）", "confirmAction": "确认执行此操作？",
+    "approve": "审核发布", "accept": "接收", "reject": "拒绝", "confirm": "学院确认", "withdraw": "撤回",
+    "topicStatus": { "Pending": "待学院审核", "Returned": "退回修改", "Approved": "已发布" },
+    "applicationStatus": { "Pending": "待导师确认", "Accepted": "待学院确认", "Rejected": "未接收／已退回", "Withdrawn": "已撤回／已调剂", "Confirmed": "双选已确认" }
+  },
   "thesis": {
     "title": "毕业论文／设计",
     "manage": "批次管理",

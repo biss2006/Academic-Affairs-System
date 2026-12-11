@@ -13,6 +13,8 @@ public sealed class GraduationThesisBatch : EntityBase
     public DateOnly ProposalDeadline { get; set; }
     public DateOnly? ManuscriptDeadline { get; set; }
     public bool IsOpen { get; set; }
+    public bool SelectionEnabled { get; set; }
+    public DateOnly? SelectionDeadline { get; set; }
     public Guid Revision { get; set; } = Guid.NewGuid();
     public ICollection<GraduationThesisProject> Projects { get; set; } = [];
 }

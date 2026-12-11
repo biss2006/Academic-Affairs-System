@@ -299,6 +299,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<ArchiveEvent> ArchiveEvents => Set<ArchiveEvent>();
     public DbSet<GraduationThesisBatch> GraduationThesisBatches => Set<GraduationThesisBatch>();
+    public DbSet<ThesisTopic> ThesisTopics => Set<ThesisTopic>();
+    public DbSet<ThesisSelectionApplication> ThesisSelectionApplications => Set<ThesisSelectionApplication>();
     public DbSet<GraduationThesisProject> GraduationThesisProjects => Set<GraduationThesisProject>();
     public DbSet<ThesisProposalSubmission> ThesisProposalSubmissions => Set<ThesisProposalSubmission>();
     public DbSet<ThesisAssignmentChange> ThesisAssignmentChanges => Set<ThesisAssignmentChange>();
@@ -1676,6 +1678,29 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasIndex(x => new { x.CollegeId, x.GraduationYear, x.AcademicTermId }).IsUnique();
             entity.HasOne(x => x.College).WithMany().OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.AcademicTerm).WithMany().OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<ThesisTopic>(entity =>
+        {
+            entity.Property(x => x.Title).HasMaxLength(200);
+            entity.Property(x => x.Requirements).HasMaxLength(4000);
+            entity.Property(x => x.ReviewNote).HasMaxLength(1000);
+            entity.Property(x => x.Revision).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.BatchId, x.Status });
+            entity.HasOne(x => x.Batch).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Advisor).WithMany().OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<ThesisSelectionApplication>(entity =>
+        {
+            entity.Property(x => x.Title).HasMaxLength(200);
+            entity.Property(x => x.Statement).HasMaxLength(4000);
+            entity.Property(x => x.AdvisorNote).HasMaxLength(1000);
+            entity.Property(x => x.CollegeNote).HasMaxLength(1000);
+            entity.Property(x => x.Revision).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.ProjectId, x.Status });
+            entity.HasIndex(x => new { x.TopicId, x.Status });
+            entity.HasOne(x => x.Project).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Topic).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Advisor).WithMany().OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<GraduationThesisProject>(entity =>
         {

@@ -13,6 +13,8 @@ export interface ThesisBatch {
   proposalDeadline: string
   manuscriptDeadline: string | null
   isOpen: boolean
+  selectionEnabled: boolean
+  selectionDeadline: string | null
   studentCount: number
   pendingCount: number
   approvedCount: number

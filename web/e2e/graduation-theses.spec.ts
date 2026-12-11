@@ -101,6 +101,7 @@ test('a college opens a thesis batch and a student sees the advisor decision', a
     const create = manager.getByRole('dialog', { name: '新建批次' })
     await create.getByLabel('批次名称').fill(batch.name)
     await create.getByLabel('开题截止日期').fill(batch.proposalDeadline)
+    await create.getByLabel('选题截止日期').fill('2031-04-20')
     await create.getByRole('button', { name: '保存', exact: true }).click()
     await manager.getByRole('button', { name: '导入学生' }).click()
     const roster = manager.getByRole('dialog', { name: '导入学生' })

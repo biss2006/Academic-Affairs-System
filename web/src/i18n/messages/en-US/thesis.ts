@@ -1,4 +1,18 @@
 export default {
+  "thesisSelection": {
+    "status": "Status",
+    "title": "Topic selection and matching", "enabled": "Enable topic selection", "deadline": "Selection deadline",
+    "deadlineText": "Selection deadline: {date} (China time; existing applications can be processed afterwards)",
+    "hint": "Apply for one topic at a time or propose your own. Advisor acceptance reserves a place; the college confirms the final topic and advisor.",
+    "noBatch": "No selection batches available. Contact your college.", "assigned": "Confirmed topic",
+    "propose": "Propose a topic", "custom": "Propose your own topic", "requirements": "Research content, requirements and deliverables",
+    "capacity": "Reserved / capacity", "statement": "Application statement / research proposal", "apply": "Apply",
+    "topics": "Topic catalog", "applications": "Application history", "empty": "No records",
+    "review": "Process selection", "reason": "Enter a reason or feedback (up to 1000 characters)", "confirmAction": "Confirm this action?",
+    "approve": "Approve and publish", "accept": "Accept", "reject": "Reject", "confirm": "College confirmation", "withdraw": "Withdraw",
+    "topicStatus": { "Pending": "Awaiting college review", "Returned": "Returned", "Approved": "Published" },
+    "applicationStatus": { "Pending": "Awaiting advisor", "Accepted": "Awaiting college", "Rejected": "Rejected / returned", "Withdrawn": "Withdrawn / reassigned", "Confirmed": "Confirmed" }
+  },
   "thesis": {
     "title": "Graduation thesis / project",
     "manage": "Manage batches",

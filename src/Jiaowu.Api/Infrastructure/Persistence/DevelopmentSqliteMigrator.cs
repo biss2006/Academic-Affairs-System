@@ -1305,6 +1305,40 @@ public sealed class DevelopmentSqliteMigrator(
                     $"ALTER TABLE ScheduleOptimizationSettings ADD COLUMN {column.Name} INTEGER NOT NULL DEFAULT {column.DefaultValue};"),
             cancellationToken);
         await ApplyMigrationAsync("20261210_graduation_theses", GraduationThesisStatements, cancellationToken);
+        var selectionColumns = await db.Database.SqlQueryRaw<string>(
+            """SELECT name AS "Value" FROM pragma_table_info('GraduationThesisBatches')""").ToListAsync(cancellationToken);
+        var selectionStatements = new List<string>();
+        if (!selectionColumns.Contains("SelectionEnabled")) selectionStatements.Add("ALTER TABLE GraduationThesisBatches ADD COLUMN SelectionEnabled INTEGER NOT NULL DEFAULT 0;");
+        if (!selectionColumns.Contains("SelectionDeadline")) selectionStatements.Add("ALTER TABLE GraduationThesisBatches ADD COLUMN SelectionDeadline date NULL;");
+        selectionStatements.AddRange([
+            """
+            CREATE TABLE IF NOT EXISTS "ThesisTopics" (
+                "Id" TEXT NOT NULL PRIMARY KEY,
+                "BatchId" TEXT NOT NULL REFERENCES "GraduationThesisBatches" ("Id") ON DELETE RESTRICT,
+                "AdvisorId" TEXT NOT NULL REFERENCES "Teachers" ("Id") ON DELETE RESTRICT,
+                "Title" TEXT NOT NULL, "Requirements" TEXT NOT NULL, "Capacity" INTEGER NOT NULL,
+                "Status" INTEGER NOT NULL, "ReviewNote" TEXT NULL, "Revision" TEXT NOT NULL,
+                "CreatedAt" datetime(6) NOT NULL, "UpdatedAt" datetime(6) NOT NULL
+            );
+            """,
+            """CREATE INDEX IF NOT EXISTS "IX_ThesisTopics_BatchId_Status" ON "ThesisTopics" ("BatchId", "Status");""",
+            """CREATE INDEX IF NOT EXISTS "IX_ThesisTopics_AdvisorId" ON "ThesisTopics" ("AdvisorId");""",
+            """
+            CREATE TABLE IF NOT EXISTS "ThesisSelectionApplications" (
+                "Id" TEXT NOT NULL PRIMARY KEY,
+                "ProjectId" TEXT NOT NULL REFERENCES "GraduationThesisProjects" ("Id") ON DELETE RESTRICT,
+                "TopicId" TEXT NULL REFERENCES "ThesisTopics" ("Id") ON DELETE RESTRICT,
+                "AdvisorId" TEXT NOT NULL REFERENCES "Teachers" ("Id") ON DELETE RESTRICT,
+                "Title" TEXT NOT NULL, "Statement" TEXT NOT NULL, "Status" INTEGER NOT NULL,
+                "AdvisorNote" TEXT NULL, "CollegeNote" TEXT NULL, "Revision" TEXT NOT NULL,
+                "CreatedAt" datetime(6) NOT NULL, "UpdatedAt" datetime(6) NOT NULL
+            );
+            """,
+            """CREATE INDEX IF NOT EXISTS "IX_ThesisSelectionApplications_ProjectId_Status" ON "ThesisSelectionApplications" ("ProjectId", "Status");""",
+            """CREATE INDEX IF NOT EXISTS "IX_ThesisSelectionApplications_TopicId_Status" ON "ThesisSelectionApplications" ("TopicId", "Status");""",
+            """CREATE INDEX IF NOT EXISTS "IX_ThesisSelectionApplications_AdvisorId" ON "ThesisSelectionApplications" ("AdvisorId");"""
+        ]);
+        await ApplyMigrationAsync("20261211_thesis_selection", selectionStatements, cancellationToken);
 
         var thesisBatchColumns = await db.Database.SqlQueryRaw<string>(
             """SELECT name AS "Value" FROM pragma_table_info('GraduationThesisBatches')""").ToListAsync(cancellationToken);
