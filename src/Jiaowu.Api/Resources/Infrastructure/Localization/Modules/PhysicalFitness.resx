@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="PhysicalFitness.Import.IntegerRequired" xml:space="preserve"><value>第 {0} 行：{1}必须填写整数。</value></data>
+  <data name="PhysicalFitness.Import.InvalidStatus" xml:space="preserve"><value>第 {0} 行：状态必须是正常、缺测、缓测或免测。</value></data>
+  <data name="PhysicalFitness.Import.NumberRequired" xml:space="preserve"><value>第 {0} 行：{1}必须填写数字。</value></data>
+  <data name="PhysicalFitness.Messages.AllFitnessResultsRequired" xml:space="preserve"><value>学号 {0} 的正常体测记录必须填写全部测试项目。</value></data>
+  <data name="PhysicalFitness.Messages.BatchNameExists" xml:space="preserve"><value>该学年已存在同名体测批次。</value></data>
+  <data name="PhysicalFitness.Messages.DeferredOrExemptReasonRequired" xml:space="preserve"><value>学号 {0} 的缓测或免测记录必须填写原因。</value></data>
+  <data name="PhysicalFitness.Messages.DuplicateStudentNumber" xml:space="preserve"><value>本次提交中学号不能重复。</value></data>
+  <data name="PhysicalFitness.Messages.GradeOutOfRange" xml:space="preserve"><value>学号 {0} 的年级必须在 1 到 4 之间。</value></data>
+  <data name="PhysicalFitness.Messages.GradeYearUnavailable" xml:space="preserve"><value>批次学年格式无效，无法计算学生年级。</value></data>
+  <data name="PhysicalFitness.Messages.InvalidAcademicYear" xml:space="preserve"><value>学年格式应为 2026-2027，且结束年份应比开始年份大 1。 </value></data>
+  <data name="PhysicalFitness.Messages.InvalidCursor" xml:space="preserve"><value>无效的游标。</value></data>
+  <data name="PhysicalFitness.Messages.InvalidStudentStatus" xml:space="preserve"><value>学号 {0} 的体测状态无效。</value></data>
+  <data name="PhysicalFitness.Messages.NoImportData" xml:space="preserve"><value>Excel 中没有可导入的体测数据。</value></data>
+  <data name="PhysicalFitness.Messages.NoRecordsToPublish" xml:space="preserve"><value>没有体测记录，不能发布。</value></data>
+  <data name="PhysicalFitness.Messages.ReasonOrNotesTooLong" xml:space="preserve"><value>学号 {0} 的原因或备注不能超过 500 个字符。</value></data>
+  <data name="PhysicalFitness.Messages.RecordBatchTooLarge" xml:space="preserve"><value>单次最多保存 2000 条体测记录。</value></data>
+  <data name="PhysicalFitness.Messages.RecordRequired" xml:space="preserve"><value>请至少提交一条体测记录。</value></data>
+  <data name="PhysicalFitness.Messages.StudentNumberRequired" xml:space="preserve"><value>学号不能为空。</value></data>
+  <data name="PhysicalFitness.Messages.StudentNumberUnavailable" xml:space="preserve"><value>存在不存在或无权访问的学号，请检查学生档案。</value></data>
+  <data name="PhysicalFitness.Messages.StudentValidationDetail" xml:space="preserve"><value>学号 {0}：{1}</value></data>
+  <data name="PhysicalFitness.Messages.UnscoredRecords" xml:space="preserve"><value>存在尚未完成计分的正常体测记录，不能发布。</value></data>
+</root>

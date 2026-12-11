@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Warnings.Detail.AbsentCount" xml:space="preserve"><value>Absences and late arrivals: {0}</value></data>
+  <data name="Warnings.Detail.Absenteeism" xml:space="preserve"><value>Absences and late arrivals: {0}, meeting the warning threshold of {1}.</value></data>
+  <data name="Warnings.Detail.CumulativeFailedCount" xml:space="preserve"><value>Total failed courses: {0}</value></data>
+  <data name="Warnings.Detail.FailedCount" xml:space="preserve"><value>Failed courses: {0}</value></data>
+  <data name="Warnings.Detail.FailedCourses" xml:space="preserve"><value>Failed courses: {0}, meeting the warning threshold of {1}.</value></data>
+  <data name="Warnings.Detail.GraduationDelay" xml:space="preserve"><value>Total failed courses: {0}, meeting the graduation delay threshold of {1}.</value></data>
+  <data name="Warnings.Detail.LowGpa" xml:space="preserve"><value>GPA {0:F2} is below the warning threshold of {1}.</value></data>
+  <data name="Warnings.Detail.ThresholdMet" xml:space="preserve"><value>{0}, meeting the warning threshold of {1}.</value></data>
+  <data name="Warnings.Messages.AlreadyHandled" xml:space="preserve"><value>This warning has already been processed.</value></data>
+  <data name="Warnings.Messages.DuplicateWarningType" xml:space="preserve"><value>Warning types must be unique.</value></data>
+  <data name="Warnings.Messages.FollowUpDueBeforeCreation" xml:space="preserve"><value>The follow-up due date must not be before the task creation date.</value></data>
+  <data name="Warnings.Messages.InvalidCursor" xml:space="preserve"><value>The warning record cursor is invalid.</value></data>
+  <data name="Warnings.Messages.InvalidDetectionTime" xml:space="preserve"><value>The automated detection time is invalid.</value></data>
+  <data name="Warnings.Messages.InvalidRecordCategory" xml:space="preserve"><value>The record category is invalid.</value></data>
+  <data name="Warnings.Messages.InvalidResolutionStatus" xml:space="preserve"><value>The resolution status is invalid.</value></data>
+  <data name="Warnings.Messages.NoActiveRules" xml:space="preserve"><value>There are no active warning rules for the current term.</value></data>
+  <data name="Warnings.Messages.OperationFailed" xml:space="preserve"><value>Operation failed</value></data>
+  <data name="Warnings.Messages.RecordContentRequired" xml:space="preserve"><value>Enter the record content.</value></data>
+  <data name="Warnings.Messages.ReviewBeforeFollowUpDue" xml:space="preserve"><value>The review date must not be before the follow-up due date.</value></data>
+  <data name="Warnings.Messages.StudentRecordNotLinked" xml:space="preserve"><value>No linked student record</value></data>
+</root>

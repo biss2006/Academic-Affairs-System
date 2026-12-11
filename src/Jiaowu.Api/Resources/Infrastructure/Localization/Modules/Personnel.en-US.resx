@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Personnel.Import.ClassCodeNotFound" xml:space="preserve"><value>Row {0}: administrative class code “{1}” does not exist.</value></data>
+  <data name="Personnel.Import.EmployeeNumberOutsideScope" xml:space="preserve"><value>Row {0}: employee number “{1}” belongs to a college outside your management scope.</value></data>
+  <data name="Personnel.Import.InvalidEmploymentStatus" xml:space="preserve"><value>Row {0}: enter 在职, 离岗, 退休, or 离职 in “任职状态”.</value></data>
+  <data name="Personnel.Import.InvalidGender" xml:space="preserve"><value>Row {0}: enter 男, 女, or 未设置 in “性别”.</value></data>
+  <data name="Personnel.Import.InvalidStudentStatus" xml:space="preserve"><value>Row {0}: enter 在籍, 休学, 保留学籍, 毕业, or 退学 in “学籍状态”.</value></data>
+  <data name="Personnel.Import.InvalidTeacherType" xml:space="preserve"><value>Row {0}: enter 校内 or 外聘 in “教师类别”.</value></data>
+  <data name="Personnel.Import.StudentClassOutsideScope" xml:space="preserve"><value>Row {0}: you cannot manage students in administrative class “{1}”.</value></data>
+  <data name="Personnel.Import.StudentNumberOutsideScope" xml:space="preserve"><value>Row {0}: student number “{1}” belongs to a college outside your management scope.</value></data>
+  <data name="Personnel.Import.StudentRecordChangeRestricted" xml:space="preserve"><value>Row {0}: imports cannot change an existing student's status or class. Use the student status change or record correction workflow.</value></data>
+  <data name="Personnel.Import.TeacherCollegeOutsideScope" xml:space="preserve"><value>Row {0}: you cannot manage teachers in “{1}”.</value></data>
+  <data name="Personnel.Messages.ActiveTeacherRequired" xml:space="preserve"><value>Only current teachers can activate login accounts.</value></data>
+  <data name="Personnel.Messages.ArchivedCannotDelete" xml:space="preserve"><value>Archived personnel records cannot be deleted.</value></data>
+  <data name="Personnel.Messages.ClassNotFound" xml:space="preserve"><value>The selected administrative class does not exist.</value></data>
+  <data name="Personnel.Messages.DuplicateCodeOrInvalidReference" xml:space="preserve"><value>The code already exists or a reference is invalid.</value></data>
+  <data name="Personnel.Messages.DuplicateCodeOrReferenced" xml:space="preserve"><value>The code already exists or the record is referenced elsewhere.</value></data>
+  <data name="Personnel.Messages.RestoreArchivedBeforeEditing" xml:space="preserve"><value>Restore the archived personnel record before editing it.</value></data>
+  <data name="Personnel.Messages.StudentAccountLinked" xml:space="preserve"><value>Unlink the student's login account before deleting the student record.</value></data>
+  <data name="Personnel.Messages.StudentStatusOrClassChangeRestricted" xml:space="preserve"><value>To change an existing student's status or administrative class, use the status change or record correction workflow.</value></data>
+  <data name="Personnel.Messages.TeacherAccountLinkMismatch" xml:space="preserve"><value>A login account already uses this employee number but is not linked correctly. Check account management.</value></data>
+  <data name="Personnel.Messages.TeacherAccountLinked" xml:space="preserve"><value>Unlink the teacher's login account before deleting the teacher record.</value></data>
+  <data name="Personnel.Messages.TeacherAlreadyLinked" xml:space="preserve"><value>This teacher record is already linked to a login account.</value></data>
+  <data name="PersonnelExcel.Messages.DuplicateCodeOrInvalidReference" xml:space="preserve"><value>Duplicate codes or invalid references were found. No records were imported.</value></data>
+  <data name="PersonnelExcel.Messages.ImportFailed" xml:space="preserve"><value>Import failed</value></data>
+  <data name="StudentProfile.Messages.InvalidGender" xml:space="preserve"><value>The gender is invalid.</value></data>
+  <data name="StudentProfile.Messages.PendingIdentityChange" xml:space="preserve"><value>A profile change request is already under review.</value></data>
+  <data name="StudentProfile.Messages.RecordChanged" xml:space="preserve"><value>The student record has changed. Refresh and try again.</value></data>
+  <data name="StudentProfile.Messages.SaveFailed" xml:space="preserve"><value>Could not save the student record</value></data>
+  <data name="StudentProfile.Messages.StudentArchived" xml:space="preserve"><value>The student record is archived. Ask an academic administrator to restore it before making changes.</value></data>
+</root>

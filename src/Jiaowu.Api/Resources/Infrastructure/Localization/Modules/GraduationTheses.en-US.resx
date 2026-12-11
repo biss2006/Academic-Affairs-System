@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="GraduationTheses.Messages.ActiveAdvisorRequired" xml:space="preserve"><value>Select an active advisor from this college with an available teaching account.</value></data>
+  <data name="GraduationTheses.Messages.AdvisorAccountUnavailable" xml:space="preserve"><value>The advisor account is unavailable. Contact your college academic office.</value></data>
+  <data name="GraduationTheses.Messages.AdvisorCannotReviewProposal" xml:space="preserve"><value>The advisor's current status does not permit proposal review.</value></data>
+  <data name="GraduationTheses.Messages.ApproveOrReturnRequired" xml:space="preserve"><value>Select approve or return.</value></data>
+  <data name="GraduationTheses.Messages.ApprovedProposalExtensionUnnecessary" xml:space="preserve"><value>The proposal is approved and does not need an extension.</value></data>
+  <data name="GraduationTheses.Messages.ArchiveDecisionRequired" xml:space="preserve"><value>Confirm archiving or return the submission. Provide a reason when returning it.</value></data>
+  <data name="GraduationTheses.Messages.ArchiveIneligible" xml:space="preserve"><value>The thesis result or final submission does not meet the archiving requirements.</value></data>
+  <data name="GraduationTheses.Messages.AssignmentChangeReasonRequired" xml:space="preserve"><value>Provide a reason when changing the title or advisor.</value></data>
+  <data name="GraduationTheses.Messages.BatchDeleteNotEmpty" xml:space="preserve"><value>Only a closed batch with no students can be deleted.</value></data>
+  <data name="GraduationTheses.Messages.BatchHasTopics" xml:space="preserve"><value>A batch with submitted topics cannot be deleted.</value></data>
+  <data name="GraduationTheses.Messages.ChangeDuringReviewUnavailable" xml:space="preserve"><value>The title and advisor cannot change during proposal review or after manuscript submission.</value></data>
+  <data name="GraduationTheses.Messages.ChangeStageInvalid" xml:space="preserve"><value>The title and advisor cannot change at the current stage.</value></data>
+  <data name="GraduationTheses.Messages.CollegeAssignment" xml:space="preserve"><value>College assignment adjustment</value></data>
+  <data name="GraduationTheses.Messages.CollegeBatchExists" xml:space="preserve"><value>This college already has a thesis batch for the cohort and term.</value></data>
+  <data name="GraduationTheses.Messages.CollegeSelectionConfirmation" xml:space="preserve"><value>College confirmation of student-advisor selection</value></data>
+  <data name="GraduationTheses.Messages.CollegeTermRequired" xml:space="preserve"><value>Select a valid college and term.</value></data>
+  <data name="GraduationTheses.Messages.DefenseAdmissionReviewRequired" xml:space="preserve"><value>Decide whether to admit the thesis to defense and provide review comments.</value></data>
+  <data name="GraduationTheses.Messages.DefenseChairUnavailable" xml:space="preserve"><value>The defense chair account is unavailable.</value></data>
+  <data name="GraduationTheses.Messages.DefensePanelMembersRequired" xml:space="preserve"><value>Enter the defense time and select an active chair and members from this college.</value></data>
+  <data name="GraduationTheses.Messages.DefensePanelRequired" xml:space="preserve"><value>Select a defense panel from this batch.</value></data>
+  <data name="GraduationTheses.Messages.DefensePanelResultsPreventEdit" xml:space="preserve"><value>A defense panel with recorded results cannot be edited.</value></data>
+  <data name="GraduationTheses.Messages.DefenseResultInvalid" xml:space="preserve"><value>Enter a valid defense decision and a score from 0 to 100. Provide comments unless the decision is an unconditional pass.</value></data>
+  <data name="GraduationTheses.Messages.DuplicatePublicationStudents" xml:space="preserve"><value>The publication list contains duplicate students.</value></data>
+  <data name="GraduationTheses.Messages.ExtensionDateInvalid" xml:space="preserve"><value>The extended deadline must be after the current deadline and on or after today.</value></data>
+  <data name="GraduationTheses.Messages.ExtensionExpired" xml:space="preserve"><value>The requested extension date is no longer valid. Apply again.</value></data>
+  <data name="GraduationTheses.Messages.FinalAlreadyPendingOrLocked" xml:space="preserve"><value>The final submission is awaiting confirmation or is locked in the archive and cannot be resubmitted.</value></data>
+  <data name="GraduationTheses.Messages.FinalPublicationRequired" xml:space="preserve"><value>The thesis must pass and its result must be published before final submission.</value></data>
+  <data name="GraduationTheses.Messages.InvalidManuscriptPdf" xml:space="preserve"><value>The uploaded manuscript is not a valid PDF.</value></data>
+  <data name="GraduationTheses.Messages.ManuscriptBeforeProposal" xml:space="preserve"><value>The manuscript deadline must be on or after the proposal deadline.</value></data>
+  <data name="GraduationTheses.Messages.ManuscriptDeadlinePassed" xml:space="preserve"><value>The manuscript deadline has passed. Contact your college academic office.</value></data>
+  <data name="GraduationTheses.Messages.ManuscriptStageInvalid" xml:space="preserve"><value>A manuscript cannot be submitted at the current stage.</value></data>
+  <data name="GraduationTheses.Messages.MidtermRequired" xml:space="preserve"><value>Complete the midterm check before submitting your manuscript.</value></data>
+  <data name="GraduationTheses.Messages.MidtermStageInvalid" xml:space="preserve"><value>Submit the midterm check after proposal approval. An approved check cannot be resubmitted.</value></data>
+  <data name="GraduationTheses.Messages.NewAdvisorUnavailable" xml:space="preserve"><value>The new advisor account is unavailable.</value></data>
+  <data name="GraduationTheses.Messages.NewTitleAdvisorRequired" xml:space="preserve"><value>Enter a new title and select an available advisor from this college.</value></data>
+  <data name="GraduationTheses.Messages.OpenBatchRequired" xml:space="preserve"><value>Open the thesis batch first.</value></data>
+  <data name="GraduationTheses.Messages.ProcessAlreadyPending" xml:space="preserve"><value>A record for this matter is already pending.</value></data>
+  <data name="GraduationTheses.Messages.ProcessContentRequired" xml:space="preserve"><value>Enter valid process record content.</value></data>
+  <data name="GraduationTheses.Messages.ProcessStageInvalid" xml:space="preserve"><value>A process record cannot be added at this stage.</value></data>
+  <data name="GraduationTheses.Messages.ProjectHasProcess" xml:space="preserve"><value>Students with process records cannot be removed from the batch.</value></data>
+  <data name="GraduationTheses.Messages.ProjectHasProposal" xml:space="preserve"><value>Students with proposal records cannot be removed from the batch.</value></data>
+  <data name="GraduationTheses.Messages.ProjectHasSelection" xml:space="preserve"><value>Students with selection applications cannot be removed from the batch.</value></data>
+  <data name="GraduationTheses.Messages.ProposalApprovedRequired" xml:space="preserve"><value>Complete proposal approval and confirm that your student status permits thesis submission.</value></data>
+  <data name="GraduationTheses.Messages.ProposalDeadlineBeforeToday" xml:space="preserve"><value>The proposal deadline must be on or after today.</value></data>
+  <data name="GraduationTheses.Messages.ProposalDeadlinePassed" xml:space="preserve"><value>The proposal deadline has passed. Contact your college academic office.</value></data>
+  <data name="GraduationTheses.Messages.ProposalDeadlineUpdateRequired" xml:space="preserve"><value>Update the proposal deadline first.</value></data>
+  <data name="GraduationTheses.Messages.ProposalExtensionBeyondManuscript" xml:space="preserve"><value>The proposal deadline cannot exceed the manuscript deadline. Extend the manuscript deadline first.</value></data>
+  <data name="GraduationTheses.Messages.ProposalExtensionUnnecessary" xml:space="preserve"><value>The proposal is approved and does not require an extension.</value></data>
+  <data name="GraduationTheses.Messages.ProposalFilesRequired" xml:space="preserve"><value>Upload at least one proposal document.</value></data>
+  <data name="GraduationTheses.Messages.ProposalPreventsAssignmentEdit" xml:space="preserve"><value>The title and advisor cannot change while the proposal is pending or approved.</value></data>
+  <data name="GraduationTheses.Messages.ProposalReturnCommentsRequired" xml:space="preserve"><value>Provide revision comments when returning a proposal.</value></data>
+  <data name="GraduationTheses.Messages.ProposalStageInvalid" xml:space="preserve"><value>The proposal cannot be submitted in its current status.</value></data>
+  <data name="GraduationTheses.Messages.ProposalStudentIneligible" xml:space="preserve"><value>Your current student status does not permit proposal submission.</value></data>
+  <data name="GraduationTheses.Messages.PublishedTopicRequired" xml:space="preserve"><value>Select an approved and published topic.</value></data>
+  <data name="GraduationTheses.Messages.RecordChanged" xml:space="preserve"><value>The record has changed. Refresh and try again.</value></data>
+  <data name="GraduationTheses.Messages.ReturnReasonRequired" xml:space="preserve"><value>Provide a reason when returning a record.</value></data>
+  <data name="GraduationTheses.Messages.ReviewDecisionRequired" xml:space="preserve"><value>Select a review decision and provide comments when returning a submission.</value></data>
+  <data name="GraduationTheses.Messages.ReviewedManuscriptRequired" xml:space="preserve"><value>No manuscript has been approved for defense.</value></data>
+  <data name="GraduationTheses.Messages.ReviewerRequired" xml:space="preserve"><value>Select another active teacher from this college as the reviewer.</value></data>
+  <data name="GraduationTheses.Messages.SelectionAdvisorRequired" xml:space="preserve"><value>Select another available advisor from this college.</value></data>
+  <data name="GraduationTheses.Messages.SelectionAdvisorUnavailable" xml:space="preserve"><value>The advisor account is unavailable. Select another advisor.</value></data>
+  <data name="GraduationTheses.Messages.SelectionAlreadyPending" xml:space="preserve"><value>An application is already in progress. Withdraw it or wait for a decision.</value></data>
+  <data name="GraduationTheses.Messages.SelectionBeforeProposal" xml:space="preserve"><value>Set the topic selection deadline on or before the proposal deadline.</value></data>
+  <data name="GraduationTheses.Messages.SelectionDeadlinePassed" xml:space="preserve"><value>The topic selection deadline has passed. Contact your college academic office.</value></data>
+  <data name="GraduationTheses.Messages.SelectionDeadlineRange" xml:space="preserve"><value>Set a topic selection deadline on or after today and on or before the proposal deadline.</value></data>
+  <data name="GraduationTheses.Messages.SelectionRejectNoteRequired" xml:space="preserve"><value>Provide a reason when rejecting an application.</value></data>
+  <data name="GraduationTheses.Messages.SelectionReturnNoteRequired" xml:space="preserve"><value>Provide a reason when returning the mutual selection result.</value></data>
+  <data name="GraduationTheses.Messages.SelectionStageInvalid" xml:space="preserve"><value>Topic selection applications are unavailable at this stage.</value></data>
+  <data name="GraduationTheses.Messages.SelectionStatementRequired" xml:space="preserve"><value>Enter a title and application statement.</value></data>
+  <data name="GraduationTheses.Messages.SelectionStudentIneligible" xml:space="preserve"><value>The student's status does not permit topic confirmation.</value></data>
+  <data name="GraduationTheses.Messages.SelfAdvisingNotAllowed" xml:space="preserve"><value>Students cannot advise their own proposal.</value></data>
+  <data name="GraduationTheses.Messages.SingleFinalPdfRequired" xml:space="preserve"><value>Upload one valid final thesis PDF.</value></data>
+  <data name="GraduationTheses.Messages.SingleManuscriptPdfRequired" xml:space="preserve"><value>Upload one thesis PDF.</value></data>
+  <data name="GraduationTheses.Messages.StudentCannotJoinOwnPanel" xml:space="preserve"><value>Students cannot serve on their own defense panel.</value></data>
+  <data name="GraduationTheses.Messages.StudentsAndAssignmentsRequired" xml:space="preserve"><value>Import students and assign a title and advisor to at least one student first.</value></data>
+  <data name="GraduationTheses.Messages.TaskBookAlreadyConfirmed" xml:space="preserve"><value>The task book is confirmed or proposal review has started. It cannot be issued again.</value></data>
+  <data name="GraduationTheses.Messages.TaskBookRequired" xml:space="preserve"><value>Confirm the advisor's task book before submitting proposal materials.</value></data>
+  <data name="GraduationTheses.Messages.TitleAdvisorUnchanged" xml:space="preserve"><value>The title and advisor have not changed.</value></data>
+  <data name="GraduationTheses.Messages.TopicCapacityFull" xml:space="preserve"><value>The topic has reached its capacity.</value></data>
+  <data name="GraduationTheses.Messages.TopicDetailsRequired" xml:space="preserve"><value>Enter the topic title and requirements.</value></data>
+  <data name="GraduationTheses.Messages.TopicReturnNoteRequired" xml:space="preserve"><value>Provide comments when returning a topic.</value></data>
+  <data name="GraduationTheses.Workflow.Messages.DefenseGroupExists" xml:space="preserve"><value>This batch already has a defense group with that name.</value></data>
+</root>

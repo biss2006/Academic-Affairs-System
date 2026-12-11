@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Attendance.Appeal.AlreadyApproved" xml:space="preserve"><value>该考勤记录申诉已通过。</value></data>
+  <data name="Attendance.Appeal.AlreadyPending" xml:space="preserve"><value>已有申诉正在处理中。</value></data>
+  <data name="Attendance.Appeal.NotPending" xml:space="preserve"><value>该申诉不在待处理状态。</value></data>
+  <data name="Attendance.Appeal.TaskArchived" xml:space="preserve"><value>教学任务已归档，不能提交考勤申诉。</value></data>
+  <data name="Attendance.CheckIn.ActivityMissing" xml:space="preserve"><value>缺少签到活动信息。</value></data>
+  <data name="Attendance.CheckIn.DurationRange" xml:space="preserve"><value>签到时长应为 1 至 180 分钟。</value></data>
+  <data name="Attendance.CheckIn.InvalidQrCode" xml:space="preserve"><value>签到二维码已失效，请重新扫描教师当前展示的二维码。</value></data>
+  <data name="Attendance.CheckIn.LocationAccuracy" xml:space="preserve"><value>当前定位精度不足，请在精度达到 {0} 米以内后重试。</value></data>
+  <data name="Attendance.CheckIn.LocationMissing" xml:space="preserve"><value>未获取到有效的当前位置。</value></data>
+  <data name="Attendance.CheckIn.LocationRangeMissing" xml:space="preserve"><value>签到活动没有配置有效的位置范围。</value></data>
+  <data name="Attendance.CheckIn.LocationRequired" xml:space="preserve"><value>请获取有效的签到位置。</value></data>
+  <data name="Attendance.CheckIn.MethodUnsupported" xml:space="preserve"><value>不支持该签到方式。</value></data>
+  <data name="Attendance.CheckIn.NotOpen" xml:space="preserve"><value>签到尚未开始或已经结束。</value></data>
+  <data name="Attendance.CheckIn.OnlineCheckInUnavailable" xml:space="preserve"><value>该考勤表不支持学生在线签到。</value></data>
+  <data name="Attendance.CheckIn.OutsideRadius" xml:space="preserve"><value>当前位置距签到点约 {0} 米，超出 {1} 米签到范围。</value></data>
+  <data name="Attendance.CheckIn.RadiusRange" xml:space="preserve"><value>定位签到范围应为 20 至 1000 米。</value></data>
+  <data name="Attendance.Class.NoActiveStudents" xml:space="preserve"><value>该教学班没有有效学生。</value></data>
+  <data name="Attendance.Counselor.NoClassesLinked" xml:space="preserve"><value>当前账号未关联任何班级。</value></data>
+  <data name="Attendance.Counselor.NotAssignedToClass" xml:space="preserve"><value>您不是该班级的辅导员。</value></data>
+  <data name="Attendance.Errors.Title" xml:space="preserve"><value>无法完成考勤操作</value></data>
+  <data name="Attendance.Messages.DisqualificationCriteriaNotMet" xml:space="preserve"><value>该学生尚未达到考勤取消考试资格条件。</value></data>
+  <data name="Attendance.Messages.MakeupExamAlreadyScheduled" xml:space="preserve"><value>该学生已有补考安排，请先处理补考安排。</value></data>
+  <data name="Attendance.Messages.SubmittedGradeBlocksDisqualification" xml:space="preserve"><value>该学生成绩已提交或发布，请先处理成绩后再取消考试资格。</value></data>
+  <data name="Attendance.Messages.SubmittedGradeBlocksEligibilityChange" xml:space="preserve"><value>该学生成绩已提交或发布，请先处理成绩后再修改考试资格。</value></data>
+  <data name="Attendance.Sheet.AlreadySubmitted" xml:space="preserve"><value>考勤表已提交。</value></data>
+  <data name="Attendance.Sheet.NoOnlineCheckIn" xml:space="preserve"><value>普通点名没有在线签到活动。</value></data>
+  <data name="Attendance.Sheet.NotQrCheckIn" xml:space="preserve"><value>该考勤表不是扫码签到。</value></data>
+  <data name="Attendance.Sheet.SubmittedCannotEdit" xml:space="preserve"><value>考勤表已提交，不能修改。</value></data>
+  <data name="Attendance.Sheet.SubmittedCannotImport" xml:space="preserve"><value>考勤表已提交，不能导入。</value></data>
+  <data name="Attendance.Sheet.SubmittedCheckInEnded" xml:space="preserve"><value>考勤表已提交，签到活动已经结束。</value></data>
+  <data name="Attendance.Status.Absent" xml:space="preserve"><value>缺勤</value></data>
+  <data name="Attendance.Status.Excused" xml:space="preserve"><value>免修</value></data>
+  <data name="Attendance.Status.Late" xml:space="preserve"><value>迟到</value></data>
+  <data name="Attendance.Status.Leave" xml:space="preserve"><value>请假</value></data>
+  <data name="Attendance.Status.Present" xml:space="preserve"><value>出勤</value></data>
+  <data name="Attendance.StudentProfile.NotLinked" xml:space="preserve"><value>当前账号未关联学生档案。</value></data>
+  <data name="Attendance.Task.ArchivedCannotCreate" xml:space="preserve"><value>教学任务已归档，不能新建考勤表。</value></data>
+  <data name="Attendance.Task.ArchivedCheckInStopped" xml:space="preserve"><value>教学任务已归档，签到活动已停止。</value></data>
+</root>

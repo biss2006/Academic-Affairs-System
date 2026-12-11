@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Curriculum.Completion.ModuleShortage" xml:space="preserve"><value>{0}（还差 {1:0.#} 学分）</value></data>
+  <data name="Curriculum.Completion.NoMatchingPublishedPlan" xml:space="preserve"><value>未匹配已发布的培养方案</value></data>
+  <data name="Curriculum.Completion.UnnamedRequiredCourse" xml:space="preserve"><value>未命名必修课程</value></data>
+  <data name="Curriculum.Plan.NotPublishedForCohort" xml:space="preserve"><value>{0} 级{1}尚未发布培养方案。</value></data>
+  <data name="CurriculumPlans.Messages.ArchivedCannotEdit" xml:space="preserve"><value>已归档的培养方案不可修改。</value></data>
+  <data name="CurriculumPlans.Messages.CourseAlreadyInPlan" xml:space="preserve"><value>该课程已存在于本方案中。</value></data>
+  <data name="CurriculumPlans.Messages.CourseGroupUnavailable" xml:space="preserve"><value>课程组不存在，或其中没有可用课程。</value></data>
+  <data name="CurriculumPlans.Messages.CourseRepeatedAcrossModules" xml:space="preserve"><value>同一门课程不能重复加入多个模块。</value></data>
+  <data name="CurriculumPlans.Messages.CourseUnavailable" xml:space="preserve"><value>所选课程不存在或已停用。</value></data>
+  <data name="CurriculumPlans.Messages.DuplicateOrReferenced" xml:space="preserve"><value>数据重复，或记录已被其他业务引用。</value></data>
+  <data name="CurriculumPlans.Messages.DuplicatePlanConfiguration" xml:space="preserve"><value>版本、模块编码或课程配置重复。</value></data>
+  <data name="CurriculumPlans.Messages.GroupCourseAlreadyInPlan" xml:space="preserve"><value>课程组中有课程已存在于该培养方案，请先移除重复课程后再导入。</value></data>
+  <data name="CurriculumPlans.Messages.GroupSuggestedTermOutOfRange" xml:space="preserve"><value>课程组中有课程的建议学期超出了该专业学制，请先在课程组中调整。</value></data>
+  <data name="CurriculumPlans.Messages.InvalidCursor" xml:space="preserve"><value>培养方案游标无效。</value></data>
+  <data name="CurriculumPlans.Messages.MajorUnavailable" xml:space="preserve"><value>所选专业不存在或不在当前数据范围内。</value></data>
+  <data name="CurriculumPlans.Messages.MinimumCreditsMustMatchTotal" xml:space="preserve"><value>各模块最低学分之和必须等于方案总学分。</value></data>
+  <data name="CurriculumPlans.Messages.ModuleCoursesRequired" xml:space="preserve"><value>发布前每个课程模块都必须配置课程。</value></data>
+  <data name="CurriculumPlans.Messages.ModuleCreditsBelowMinimum" xml:space="preserve"><value>存在课程学分合计低于最低学分要求的模块。</value></data>
+  <data name="CurriculumPlans.Messages.OnlyDraftCanDelete" xml:space="preserve"><value>仅草稿方案可以删除。</value></data>
+  <data name="CurriculumPlans.Messages.PublishedEditLimits" xml:space="preserve"><value>已发布方案可以修改名称、学分说明和课程结构；如需变更适用专业、入学年级或版本号，请复制为新版本。</value></data>
+  <data name="CurriculumPlans.Messages.SuggestedTermOutOfRange" xml:space="preserve"><value>建议学期超出了该专业学制。</value></data>
+  <data name="StudentCurriculum.Messages.CurriculumUnavailable" xml:space="preserve"><value>无法查看培养方案</value></data>
+  <data name="StudentCurriculum.Messages.StudentNotLinked" xml:space="preserve"><value>当前账号尚未关联学生档案。</value></data>
+</root>

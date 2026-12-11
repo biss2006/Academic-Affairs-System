@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="NotificationSettings.Messages.InvalidSenderAddress" xml:space="preserve"><value>The sender address is invalid.</value></data>
+  <data name="NotificationSettings.Messages.SmtpSettingsRequired" xml:space="preserve"><value>Configure the SMTP host and port and a valid sender address and name before enabling email.</value></data>
+  <data name="Notifications.Audience.AllWithinScope" xml:space="preserve"><value>All accounts in your scope</value></data>
+  <data name="Notifications.Audience.SearchKeyword" xml:space="preserve"><value>Keyword "{0}"</value></data>
+  <data name="Notifications.Audience.SelectedClass" xml:space="preserve"><value>Selected administrative class</value></data>
+  <data name="Notifications.Audience.SelectedCollege" xml:space="preserve"><value>Selected college</value></data>
+  <data name="Notifications.Audience.SelectedRecipientCount" xml:space="preserve"><value>Selected recipients ({0})</value></data>
+  <data name="Notifications.Audience.SelectedTeachingClass" xml:space="preserve"><value>Selected teaching class</value></data>
+  <data name="Notifications.Inbox.SystemSender" xml:space="preserve"><value>Academic affairs system</value></data>
+  <data name="Notifications.Messages.BodyRequired" xml:space="preserve"><value>Enter a message.</value></data>
+  <data name="Notifications.Messages.BodyTooLong" xml:space="preserve"><value>The message exceeds 20,000 characters. Shorten it and try again.</value></data>
+  <data name="Notifications.Messages.CollegeNotFound" xml:space="preserve"><value>The college linked to your account does not exist.</value></data>
+  <data name="Notifications.Messages.InvalidCursor" xml:space="preserve"><value>The notification cursor is invalid.</value></data>
+  <data name="Notifications.Messages.InvalidDeliveryCulture" xml:space="preserve"><value>Select a supported notification delivery language.</value></data>
+  <data name="Notifications.Messages.InvalidDeliveryMethod" xml:space="preserve"><value>Select a valid delivery method.</value></data>
+  <data name="Notifications.Messages.InvalidIdentityType" xml:space="preserve"><value>The selected identity type is invalid.</value></data>
+  <data name="Notifications.Messages.InvalidPagination" xml:space="preserve"><value>Page must be greater than 0 and page size must be between 1 and 100.</value></data>
+  <data name="Notifications.Messages.InvalidPushKeys" xml:space="preserve"><value>The browser push keys are invalid.</value></data>
+  <data name="Notifications.Messages.InvalidQuietHours" xml:space="preserve"><value>Quiet hours must start and end at different valid times of day.</value></data>
+  <data name="Notifications.Messages.InvalidRecipientCursor" xml:space="preserve"><value>The recipient cursor is invalid.</value></data>
+  <data name="Notifications.Messages.InvalidRecipients" xml:space="preserve"><value>Some selected recipients are outside your scope or have disabled accounts.</value></data>
+  <data name="Notifications.Messages.InvalidSentCursor" xml:space="preserve"><value>The sent message cursor is invalid.</value></data>
+  <data name="Notifications.Messages.InvalidTimeZone" xml:space="preserve"><value>The selected time zone is invalid.</value></data>
+  <data name="Notifications.Messages.MessageIncomplete" xml:space="preserve"><value>The message is incomplete</value></data>
+  <data name="Notifications.Messages.NoActiveRecipientsInScope" xml:space="preserve"><value>No active accounts are eligible to receive this message within your scope.</value></data>
+  <data name="Notifications.Messages.OnlyOwnPublishedClasses" xml:space="preserve"><value>You can send messages only to published classes you teach.</value></data>
+  <data name="Notifications.Messages.PushSubscriptionExpired" xml:space="preserve"><value>The browser push subscription has expired.</value></data>
+  <data name="Notifications.Messages.RecipientCollegeMissing" xml:space="preserve"><value>Your account is not linked to a college, so its recipient scope cannot be determined.</value></data>
+  <data name="Notifications.Messages.RecipientRequired" xml:space="preserve"><value>Select at least one recipient.</value></data>
+  <data name="Notifications.Messages.SendFailed" xml:space="preserve"><value>Could not send the message</value></data>
+  <data name="Notifications.Messages.SendingCollegeMissing" xml:space="preserve"><value>Your account is not linked to a college, so its sending scope cannot be determined.</value></data>
+  <data name="Notifications.Messages.SubjectRequired" xml:space="preserve"><value>Enter a subject.</value></data>
+  <data name="Notifications.Messages.TeachingClassesRequired" xml:space="preserve"><value>Select the teaching classes that should receive this message.</value></data>
+  <data name="Notifications.Messages.WebPushNotConfigured" xml:space="preserve"><value>Web Push is not configured. Subscriptions are unavailable.</value></data>
+  <data name="Notifications.Recipients.SelectionLimit" xml:space="preserve"><value>You can select at most {0} recipients at a time.</value></data>
+  <data name="Notifications.Templates.Approvals.CourseExemptionApproved" xml:space="preserve"><value>Course exemption request approved</value></data>
+  <data name="Notifications.Templates.Approvals.CourseExemptionApprovedDetail" xml:space="preserve"><value>The exemption for {0} was approved.</value></data>
+  <data name="Notifications.Templates.Approvals.CourseExemptionRejected" xml:space="preserve"><value>Course exemption request rejected</value></data>
+  <data name="Notifications.Templates.Approvals.CourseSubstitutionApproved" xml:space="preserve"><value>Course substitution request approved</value></data>
+  <data name="Notifications.Templates.Approvals.CourseSubstitutionApprovedDetail" xml:space="preserve"><value>{0} is now approved to replace {1}.</value></data>
+  <data name="Notifications.Templates.Approvals.CourseSubstitutionRejected" xml:space="preserve"><value>Course substitution request rejected</value></data>
+  <data name="Notifications.Templates.Approvals.DeferredExamApproved" xml:space="preserve"><value>Deferred exam request approved</value></data>
+  <data name="Notifications.Templates.Approvals.DeferredExamApprovedDetail" xml:space="preserve"><value>The deferred exam for {0} was approved.</value></data>
+  <data name="Notifications.Templates.Approvals.DeferredExamRejected" xml:space="preserve"><value>Deferred exam request rejected</value></data>
+  <data name="Notifications.Templates.Approvals.GradeAppealCorrectionRejected" xml:space="preserve"><value>Grade adjustment following appeal rejected</value></data>
+  <data name="Notifications.Templates.Approvals.GradeAppealCorrectionRejectedDetail" xml:space="preserve"><value>The grade adjustment was not approved.</value></data>
+  <data name="Notifications.Templates.Approvals.GradeChangeApproved" xml:space="preserve"><value>Grade adjustment approved</value></data>
+  <data name="Notifications.Templates.Approvals.GradeChangeApprovedDetail" xml:space="preserve"><value>Your grade adjustment has passed all three approval stages and is now in effect.</value></data>
+  <data name="Notifications.Templates.Approvals.GradeChangePending" xml:space="preserve"><value>Grade adjustment awaiting review</value></data>
+  <data name="Notifications.Templates.Approvals.GradeChangePendingDetail" xml:space="preserve"><value>{0} — "{1}" {2} → {3}</value></data>
+  <data name="Notifications.Templates.Approvals.GradeChangePendingFinal" xml:space="preserve"><value>Grade adjustment awaiting university review</value></data>
+  <data name="Notifications.Templates.Approvals.GradeChangeRejected" xml:space="preserve"><value>Grade adjustment rejected</value></data>
+  <data name="Notifications.Templates.Approvals.GradeChangeRejectedDetail" xml:space="preserve"><value>The review did not approve the request.</value></data>
+  <data name="Notifications.Templates.Approvals.GradeUpdated" xml:space="preserve"><value>Grade updated</value></data>
+  <data name="Notifications.Templates.Approvals.GradeUpdatedDetail" xml:space="preserve"><value>The grade for “{0}” was adjusted from {1} to {2}.</value></data>
+  <data name="Notifications.Templates.Attendance.AppealOutcome" xml:space="preserve"><value>Attendance appeal: {0}</value></data>
+  <data name="Notifications.Templates.Attendance.AppealOutcomeDetail" xml:space="preserve"><value>Your attendance appeal outcome is {0}.</value></data>
+  <data name="Notifications.Templates.Attendance.AppealOutcomeDetailWithComment" xml:space="preserve"><value>Your attendance appeal outcome is {0}. Comment: {1}</value></data>
+  <data name="Notifications.Templates.Attendance.AppealPending" xml:space="preserve"><value>Attendance appeal awaiting review</value></data>
+  <data name="Notifications.Templates.Attendance.AppealPendingDetail" xml:space="preserve"><value>{0} appealed an attendance record for “{1}”.</value></data>
+  <data name="Notifications.Templates.Attendance.OutcomeApproved" xml:space="preserve"><value>approved</value></data>
+  <data name="Notifications.Templates.Attendance.OutcomeRejected" xml:space="preserve"><value>rejected</value></data>
+  <data name="Notifications.Templates.ClassroomRepairs.Assigned" xml:space="preserve"><value>Maintenance ticket assigned</value></data>
+  <data name="Notifications.Templates.ClassroomRepairs.AssignedDetail" xml:space="preserve"><value>Maintenance ticket “{0}” has been assigned to you.</value></data>
+  <data name="Notifications.Templates.ClassroomRepairs.FaultDetail" xml:space="preserve"><value>{0} is under repair ({1}). Arrange a classroom change to avoid disrupting upcoming classes.</value></data>
+  <data name="Notifications.Templates.ClassroomRepairs.FaultTitle" xml:space="preserve"><value>Classroom fault alert</value></data>
+  <data name="Notifications.Templates.ClassroomRepairs.NewTicket" xml:space="preserve"><value>New classroom maintenance ticket</value></data>
+  <data name="Notifications.Templates.ClassroomRepairs.NewTicketDetail" xml:space="preserve"><value>{0}: {1}. Assign a maintenance staff member.</value></data>
+  <data name="Notifications.Templates.ClassroomReservations.Approved" xml:space="preserve"><value>Classroom reservation approved</value></data>
+  <data name="Notifications.Templates.ClassroomReservations.ApprovedDetail" xml:space="preserve"><value>Your classroom reservation request for {0:yyyy-MM-dd} was approved.</value></data>
+  <data name="Notifications.Templates.ClassroomReservations.ApprovedRequestCancelled" xml:space="preserve"><value>Applicant cancelled an approved classroom reservation</value></data>
+  <data name="Notifications.Templates.ClassroomReservations.CancellationDetail" xml:space="preserve"><value>{0} cancelled the classroom reservation for {1:yyyy-MM-dd}.</value></data>
+  <data name="Notifications.Templates.ClassroomReservations.Pending" xml:space="preserve"><value>Classroom reservation awaiting review</value></data>
+  <data name="Notifications.Templates.ClassroomReservations.PendingDetail" xml:space="preserve"><value>{0} requested to reserve {2} {3} on {1:yyyy-MM-dd}.</value></data>
+  <data name="Notifications.Templates.ClassroomReservations.Rejected" xml:space="preserve"><value>Classroom reservation rejected</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.ApprovalDetail" xml:space="preserve"><value>Your {0} request for “{1}” was approved.</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Approved" xml:space="preserve"><value>Course adjustment approved</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.CourseChanged" xml:space="preserve"><value>Course change notification</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.CourseChangedDetail" xml:space="preserve"><value>“{0}” has a course adjustment ({1}). Check the timetable.</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.NewRequest" xml:space="preserve"><value>New {0} request</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.NewRequestDetail" xml:space="preserve"><value>A {1} request was submitted for “{0}”.</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.NewRequestNeedsReview" xml:space="preserve"><value>A {1} request for “{0}” is awaiting review.</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Returned" xml:space="preserve"><value>{0} request returned</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.ReturnedDetail" xml:space="preserve"><value>Your {0} request has been returned.</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.ReturnedDetailWithComment" xml:space="preserve"><value>Your {0} request has been returned. Review comment: {1}</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Type.Cancel" xml:space="preserve"><value>cancellation</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Type.Makeup" xml:space="preserve"><value>makeup class</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Type.Other" xml:space="preserve"><value>course adjustment</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Type.Reschedule" xml:space="preserve"><value>rescheduling</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Type.Substitute" xml:space="preserve"><value>substitute teacher</value></data>
+  <data name="Notifications.Templates.CourseSelection.RoundResult.Closed" xml:space="preserve"><value>{0} has closed.</value></data>
+  <data name="Notifications.Templates.CourseSelection.RoundResult.CourseName" xml:space="preserve"><value>"{0}"</value></data>
+  <data name="Notifications.Templates.CourseSelection.RoundResult.NoneSelected" xml:space="preserve"><value> No courses were selected in this round.</value></data>
+  <data name="Notifications.Templates.CourseSelection.RoundResult.NotSelected" xml:space="preserve"><value> Courses still waitlisted ({0}): {1}.</value></data>
+  <data name="Notifications.Templates.CourseSelection.RoundResult.PartialCourseList" xml:space="preserve"><value>{0} and others ({1} courses total)</value></data>
+  <data name="Notifications.Templates.CourseSelection.RoundResult.Selected" xml:space="preserve"><value> Courses selected ({0}): {1}.</value></data>
+  <data name="Notifications.Templates.CourseSelection.RoundResult.Title" xml:space="preserve"><value>{0} results</value></data>
+  <data name="Notifications.Templates.CourseSelection.RoundResult.TruncatedCourseName" xml:space="preserve"><value>"{0}…"</value></data>
+  <data name="Notifications.Templates.CourseSelection.WaitlistCancelledDetail" xml:space="preserve"><value>An administrator removed you from the waitlist for "{0}".</value></data>
+  <data name="Notifications.Templates.CourseSelection.WaitlistExpiredDetail" xml:space="preserve"><value>Your waitlist place for "{0}" was not promoted: {1}</value></data>
+  <data name="Notifications.Templates.CourseSelection.WaitlistPromotedDetail" xml:space="preserve"><value>A place opened in "{0}" and you are now enrolled.</value></data>
+  <data name="Notifications.Templates.ExperimentGrades.Pending" xml:space="preserve"><value>Lab grades awaiting review</value></data>
+  <data name="Notifications.Templates.ExperimentGrades.PendingDetail" xml:space="preserve"><value>Lab grades for “{0}” were submitted for review.</value></data>
+  <data name="Notifications.Templates.ExperimentGrades.Published" xml:space="preserve"><value>Lab grades published</value></data>
+  <data name="Notifications.Templates.ExperimentGrades.PublishedDetail" xml:space="preserve"><value>Lab grades for “{0}” have been published.</value></data>
+  <data name="Notifications.Templates.Experiments.Mode.Centralized" xml:space="preserve"><value>Centralized</value></data>
+  <data name="Notifications.Templates.Experiments.Mode.SelfBooked" xml:space="preserve"><value>Self-booked</value></data>
+  <data name="Notifications.Templates.Experiments.NewSession" xml:space="preserve"><value>New lab session</value></data>
+  <data name="Notifications.Templates.Experiments.NewSessionDetail" xml:space="preserve"><value>A session for “{0}” has been added on {1:yyyy-MM-dd}, periods {2}–{3}. Check the lab schedule.</value></data>
+  <data name="Notifications.Templates.Experiments.ProjectPublished" xml:space="preserve"><value>Lab project published</value></data>
+  <data name="Notifications.Templates.Experiments.ProjectPublishedDetail" xml:space="preserve"><value>“{1}” ({2}) has been published for “{0}”. Check the lab schedule.</value></data>
+  <data name="Notifications.Templates.Experiments.ProjectUpdated" xml:space="preserve"><value>Lab project updated</value></data>
+  <data name="Notifications.Templates.Experiments.ProjectUpdatedDetail" xml:space="preserve"><value>The content or requirements for “{1}” in “{0}” have changed. Review the updated project.</value></data>
+  <data name="Notifications.Templates.Experiments.SessionCancelled" xml:space="preserve"><value>Lab session cancelled</value></data>
+  <data name="Notifications.Templates.Experiments.SessionCancelledDetail" xml:space="preserve"><value>The lab session for “{0}” originally scheduled for {1:yyyy-MM-dd} was cancelled. Check the latest schedule.</value></data>
+  <data name="Notifications.Templates.GradeAppeals.Completed" xml:space="preserve"><value>Grade appeal reviewed</value></data>
+  <data name="Notifications.Templates.GradeAppeals.Forwarded" xml:space="preserve"><value>Grade adjustment awaiting review</value></data>
+  <data name="Notifications.Templates.GradeAppeals.ForwardedDetail" xml:space="preserve"><value>The teacher upheld {0}’s grade appeal. Review the grade adjustment.</value></data>
+  <data name="Notifications.Templates.GradeAppeals.GradeReviewStarted" xml:space="preserve"><value>Grade appeal moved to grade adjustment review</value></data>
+  <data name="Notifications.Templates.GradeAppeals.Submitted" xml:space="preserve"><value>Student grade appeal submitted</value></data>
+  <data name="Notifications.Templates.GradeAppeals.SubmittedDetail" xml:space="preserve"><value>A student has appealed a published grade. Review the appeal in grade management.</value></data>
+  <data name="Notifications.Templates.Grades.Approved" xml:space="preserve"><value>Grades approved</value></data>
+  <data name="Notifications.Templates.Grades.ApprovedDetail" xml:space="preserve"><value>The college approved grades for “{0}”. They are awaiting university publication.</value></data>
+  <data name="Notifications.Templates.Grades.BatchPending" xml:space="preserve"><value>Grade batch awaiting review</value></data>
+  <data name="Notifications.Templates.Grades.BatchPendingDetail" xml:space="preserve"><value>Grades for {1} students in “{0}” were submitted for review.</value></data>
+  <data name="Notifications.Templates.Grades.Pending" xml:space="preserve"><value>Grade sheet awaiting review</value></data>
+  <data name="Notifications.Templates.Grades.PendingDetail" xml:space="preserve"><value>Grades for “{0}” were submitted for review.</value></data>
+  <data name="Notifications.Templates.Grades.Published" xml:space="preserve"><value>Grades published</value></data>
+  <data name="Notifications.Templates.Grades.PublishedDetail" xml:space="preserve"><value>Grades for “{0}” have been published. View the grade sheet.</value></data>
+  <data name="Notifications.Templates.Grades.Returned" xml:space="preserve"><value>Grades returned for changes</value></data>
+  <data name="Notifications.Templates.Grades.ReturnedDetail" xml:space="preserve"><value>Grades for “{0}” were returned for changes: {1}</value></data>
+  <data name="Notifications.Templates.GraduationRetake.ReminderDetail" xml:space="preserve"><value>{0} · {1} ({2})
+Prioritize entering retake grades for the following students graduating in {3} and submit their grades for review as needed.
+{4}</value></data>
+  <data name="Notifications.Templates.GraduationRetake.ReminderTitle" xml:space="preserve"><value>Retake grade entry reminder for graduating students</value></data>
+  <data name="Notifications.Templates.GraduationRetake.StudentListItem" xml:space="preserve"><value>- {0} ({1})</value></data>
+  <data name="Notifications.Templates.GraduationTheses.AdvisorApproved" xml:space="preserve"><value>Thesis approved by advisor</value></data>
+  <data name="Notifications.Templates.GraduationTheses.AdvisorReturned" xml:space="preserve"><value>Thesis returned by advisor for revision</value></data>
+  <data name="Notifications.Templates.GraduationTheses.DefensePending" xml:space="preserve"><value>Thesis defense awaiting action</value></data>
+  <data name="Notifications.Templates.GraduationTheses.DefenseRepeatRequired" xml:space="preserve"><value>A repeat thesis defense is required</value></data>
+  <data name="Notifications.Templates.GraduationTheses.DefenseRescheduled" xml:space="preserve"><value>Thesis defense schedule changed</value></data>
+  <data name="Notifications.Templates.GraduationTheses.DefenseResultsPublished" xml:space="preserve"><value>Thesis defense results published</value></data>
+  <data name="Notifications.Templates.GraduationTheses.DefenseRevisionRequired" xml:space="preserve"><value>Thesis revision required after defense</value></data>
+  <data name="Notifications.Templates.GraduationTheses.DefenseScheduled" xml:space="preserve"><value>Thesis defense scheduled · {0}</value></data>
+  <data name="Notifications.Templates.GraduationTheses.FinalArchived" xml:space="preserve"><value>Final thesis archived</value></data>
+  <data name="Notifications.Templates.GraduationTheses.FinalReturned" xml:space="preserve"><value>Final thesis returned</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ManuscriptPending" xml:space="preserve"><value>Thesis awaiting review</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ProposalApproved" xml:space="preserve"><value>Thesis proposal approved</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ProposalPending" xml:space="preserve"><value>Thesis proposal awaiting review</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ProposalPendingDetail" xml:space="preserve"><value>{0} submitted the proposal for “{1}”.</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ProposalReturned" xml:space="preserve"><value>Thesis proposal returned for changes</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ProposalReviewUpdated" xml:space="preserve"><value>The proposal review for “{0}” has been updated.</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ReviewerApproved" xml:space="preserve"><value>Thesis approved for defense</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ReviewerPending" xml:space="preserve"><value>Thesis awaiting external review</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ReviewerReturned" xml:space="preserve"><value>Thesis returned for revision</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ThesisName" xml:space="preserve"><value>"{0}"</value></data>
+  <data name="Notifications.Templates.TeachingMonitoring.Reminder" xml:space="preserve"><value>Teaching monitoring reminder</value></data>
+  <data name="Notifications.Templates.TeachingMonitoring.ReminderDetail" xml:space="preserve"><value>Grading for {0} is incomplete. Please check and submit grades, and follow up on review and publication.</value></data>
+  <data name="Notifications.Templates.Warnings.Academic" xml:space="preserve"><value>Academic warning</value></data>
+  <data name="Notifications.Templates.Warnings.StudentAcademic" xml:space="preserve"><value>Student academic warning</value></data>
+  <data name="Notifications.Templates.Warnings.StudentDetail" xml:space="preserve"><value>{0}: {1}</value></data>
+</root>

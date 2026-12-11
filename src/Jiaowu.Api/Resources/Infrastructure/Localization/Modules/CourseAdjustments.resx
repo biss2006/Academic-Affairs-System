@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="CourseAdjustments.Application.DraftOnlyForSubmit" xml:space="preserve"><value>只有草稿可以提交。</value></data>
+  <data name="CourseAdjustments.Application.ReasonRequired" xml:space="preserve"><value>请填写申请原因。</value></data>
+  <data name="CourseAdjustments.Application.TypeInvalid" xml:space="preserve"><value>请选择有效的调停课类型。</value></data>
+  <data name="CourseAdjustments.Cursor.Invalid" xml:space="preserve"><value>调停课申请游标无效。</value></data>
+  <data name="CourseAdjustments.Errors.Title" xml:space="preserve"><value>无法完成操作</value></data>
+  <data name="CourseAdjustments.PageSize.Range" xml:space="preserve"><value>每批条数应在 1 至 100 之间。</value></data>
+  <data name="CourseAdjustments.PendingCursor.Invalid" xml:space="preserve"><value>待审核调停课游标无效。</value></data>
+  <data name="CourseAdjustments.Review.CollegeScopeOnly" xml:space="preserve"><value>只能审核本学院课程的调停课申请。</value></data>
+  <data name="CourseAdjustments.Review.PendingOnlyApprove" xml:space="preserve"><value>只有待审核的申请可以审批。</value></data>
+  <data name="CourseAdjustments.Review.PendingOnlyReturn" xml:space="preserve"><value>只有待审核的申请可以退回。</value></data>
+  <data name="CourseAdjustments.Room.Unavailable" xml:space="preserve"><value>目标教室不存在、已停用或正在维修。</value></data>
+  <data name="CourseAdjustments.Schedule.AdjustmentAlreadyExists" xml:space="preserve"><value>该课次已有待审核或已通过的调停课记录。</value></data>
+  <data name="CourseAdjustments.Schedule.DateOutsideTerm" xml:space="preserve"><value>目标日期必须在本学期起止日期内。</value></data>
+  <data name="CourseAdjustments.Schedule.EnabledPeriodsRequired" xml:space="preserve"><value>目标时间必须覆盖连续且启用的节次。</value></data>
+  <data name="CourseAdjustments.Schedule.ExperimentLinked" xml:space="preserve"><value>该课次已关联实验项目，请通过实验教学流程处理。</value></data>
+  <data name="CourseAdjustments.Schedule.MakeupDateRequired" xml:space="preserve"><value>请选择补课日期。</value></data>
+  <data name="CourseAdjustments.Schedule.RescheduleDateRequired" xml:space="preserve"><value>请选择调课后的日期。</value></data>
+  <data name="CourseAdjustments.Schedule.SourceOccurrenceNoLongerPublished" xml:space="preserve"><value>原课次已不在当前发布课表中，请退回后重新选择。</value></data>
+  <data name="CourseAdjustments.Schedule.SourceOccurrenceRequired" xml:space="preserve"><value>请选择当前已发布课表中的具体原课次。</value></data>
+  <data name="CourseAdjustments.Schedule.StartPeriodRequired" xml:space="preserve"><value>请选择起始节次。</value></data>
+  <data name="CourseAdjustments.Schedule.TargetIncomplete" xml:space="preserve"><value>目标上课日期或节次不完整。</value></data>
+  <data name="CourseAdjustments.SubstituteTeacher.Required" xml:space="preserve"><value>请选择代课教师。</value></data>
+  <data name="CourseAdjustments.SubstituteTeacher.Unavailable" xml:space="preserve"><value>代课教师不存在或已离职。</value></data>
+  <data name="CourseAdjustments.Task.Unavailable" xml:space="preserve"><value>教学班不存在或未发布。</value></data>
+</root>

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="OfficialDocuments.Messages.ActiveStudentRequired" xml:space="preserve"><value>An active student record is required to request an electronic document.</value></data>
+  <data name="OfficialDocuments.Messages.DocumentNotValid" xml:space="preserve"><value>This document is no longer valid.</value></data>
+  <data name="OfficialDocuments.Messages.InvalidBatchSize" xml:space="preserve"><value>Load between 1 and 100 items at a time.</value></data>
+  <data name="OfficialDocuments.Messages.InvalidCursor" xml:space="preserve"><value>The official document cursor is invalid.</value></data>
+  <data name="OfficialDocuments.Messages.InvalidatedOrReplaced" xml:space="preserve"><value>This document has been invalidated or replaced and can no longer be downloaded.</value></data>
+  <data name="OfficialDocuments.Messages.StateBlocksOperation" xml:space="preserve"><value>The current status does not allow this operation</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Attestation" xml:space="preserve"><value>This is hereby certified.</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Body" xml:space="preserve"><value>This certifies that {0} (student number {1}) enrolled on {2:MMMM d, yyyy} in {4} at {3}, administrative class {5}, and {6}.</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Heading" xml:space="preserve"><value>Certificate</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.IssueDate" xml:space="preserve"><value>{0:MMMM d, yyyy}</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Purpose" xml:space="preserve"><value>Purpose: {0}</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Status.Active" xml:space="preserve"><value>is currently enrolled at our institution</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Status.Graduated" xml:space="preserve"><value>attended our institution and has graduated</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Status.Other" xml:space="preserve"><value>has the following student status at our institution: {0}</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Status.Retained" xml:space="preserve"><value>is registered at our institution and currently retains student status</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Status.Suspended" xml:space="preserve"><value>is registered at our institution and is currently on leave</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Status.Withdrawn" xml:space="preserve"><value>attended our institution and has withdrawn</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Title" xml:space="preserve"><value>CERTIFICATE OF STUDENT STATUS</value></data>
+  <data name="OfficialDocuments.Pdf.Fields.Class" xml:space="preserve"><value>Class</value></data>
+  <data name="OfficialDocuments.Pdf.Fields.College" xml:space="preserve"><value>College</value></data>
+  <data name="OfficialDocuments.Pdf.Fields.Major" xml:space="preserve"><value>Major</value></data>
+  <data name="OfficialDocuments.Pdf.Fields.Name" xml:space="preserve"><value>Name</value></data>
+  <data name="OfficialDocuments.Pdf.Fields.StudentNumber" xml:space="preserve"><value>Student number</value></data>
+  <data name="OfficialDocuments.Pdf.Fields.StudentStatus" xml:space="preserve"><value>Student status</value></data>
+  <data name="OfficialDocuments.Pdf.Footer.IssuedBy" xml:space="preserve"><value>Issued by: {0} · {1:yyyy-MM-dd HH:mm}</value></data>
+  <data name="OfficialDocuments.Pdf.Footer.Page" xml:space="preserve"><value>Page {0} of {1}</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.AttemptedCredits" xml:space="preserve"><value>Attempted credits</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.CourseCode" xml:space="preserve"><value>Course code</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.CourseCount" xml:space="preserve"><value>Courses</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.CourseName" xml:space="preserve"><value>Course name</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.Credits" xml:space="preserve"><value>Credits</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.EarnedCredits" xml:space="preserve"><value>Earned credits</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.ExamStatus" xml:space="preserve"><value>Status</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.Fail" xml:space="preserve"><value>Fail</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.Gpa" xml:space="preserve"><value>GPA</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.Grade" xml:space="preserve"><value>Grade</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.GradePoints" xml:space="preserve"><value>Grade points</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.Pass" xml:space="preserve"><value>Pass</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.Term" xml:space="preserve"><value>Term</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.Title" xml:space="preserve"><value>OFFICIAL ACADEMIC TRANSCRIPT</value></data>
+  <data name="OfficialDocuments.Pdf.Verification.DocumentNumber" xml:space="preserve"><value>Document number: {0}</value></data>
+  <data name="OfficialDocuments.Pdf.Verification.Explanation" xml:space="preserve"><value>The QR code links to public verification, which reflects invalidation and reissue in real time.</value></data>
+  <data name="OfficialDocuments.Pdf.Verification.Scan" xml:space="preserve"><value>Scan to verify</value></data>
+</root>

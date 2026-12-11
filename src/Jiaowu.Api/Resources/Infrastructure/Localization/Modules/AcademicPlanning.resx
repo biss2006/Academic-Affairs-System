@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="AcademicPlanning.Assumptions.CreditLimit" xml:space="preserve"><value>预计毕业学期按每学期最多 {0:0} 学分估算。</value></data>
+  <data name="AcademicPlanning.Assumptions.Current" xml:space="preserve"><value>当前在读课程按本学期顺利完成计入预测。</value></data>
+  <data name="AcademicPlanning.Assumptions.Pass" xml:space="preserve"><value>模拟课程按顺利通过计算，不会写入成绩或正式选课。</value></data>
+  <data name="AcademicPlanning.Conflicts.EarlyCourse" xml:space="preserve"><value>《{0}》早于培养方案建议学期修读，请确认课程开设条件。</value></data>
+  <data name="AcademicPlanning.Conflicts.MissingPrerequisite" xml:space="preserve"><value>《{0}》的先修课程《{1}》尚未完成或安排。</value></data>
+  <data name="AcademicPlanning.Conflicts.PrerequisiteOrder" xml:space="preserve"><value>《{0}》必须安排在《{1}》之前。</value></data>
+  <data name="AcademicPlanning.Conflicts.Workload" xml:space="preserve"><value>第 {0} 学期安排了 {1:0.#} 学分，超过建议上限 {2:0.#} 学分。</value></data>
+  <data name="AcademicPlanning.Courses.Unknown" xml:space="preserve"><value>未知课程</value></data>
+  <data name="AcademicPlanning.Courses.UnknownPrerequisite" xml:space="preserve"><value>未找到的先修课程</value></data>
+  <data name="AcademicPlanning.Messages.AlreadyTakingOrCompleted" xml:space="preserve"><value>已完成或当前在读课程无需重复安排。</value></data>
+  <data name="AcademicPlanning.Messages.CourseOutsidePlan" xml:space="preserve"><value>模拟计划包含不属于当前培养方案的课程。</value></data>
+  <data name="AcademicPlanning.Messages.DuplicateCourseTerm" xml:space="preserve"><value>同一门课程不能安排在多个学期。</value></data>
+  <data name="AcademicPlanning.Messages.PlanningUnavailable" xml:space="preserve"><value>无法进行学业规划</value></data>
+  <data name="AcademicPlanning.Messages.StudentNotLinked" xml:space="preserve"><value>当前账号尚未关联学生档案。</value></data>
+  <data name="AcademicPlanning.Messages.TermOutOfRange" xml:space="preserve"><value>模拟学期超出了可规划范围。</value></data>
+  <data name="AcademicPlanning.Suggestions.Due" xml:space="preserve"><value>计划学期已到，且先修条件已满足</value></data>
+  <data name="AcademicPlanning.Suggestions.Elective" xml:space="preserve"><value>用于补足培养模块与总学分</value></data>
+  <data name="AcademicPlanning.Suggestions.Required" xml:space="preserve"><value>必修课程，按培养方案顺序推进</value></data>
+  <data name="AcademicPlanning.Terms.Autumn" xml:space="preserve"><value>秋季学期</value></data>
+  <data name="AcademicPlanning.Terms.Label" xml:space="preserve"><value>{0}—{1} 学年{2}</value></data>
+  <data name="AcademicPlanning.Terms.Spring" xml:space="preserve"><value>春季学期</value></data>
+</root>

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="OfficialDocuments.Messages.ActiveStudentRequired" xml:space="preserve"><value>当前账号未关联有效学生档案，不能申请电子凭证。</value></data>
+  <data name="OfficialDocuments.Messages.DocumentNotValid" xml:space="preserve"><value>该凭证当前已不是有效状态。</value></data>
+  <data name="OfficialDocuments.Messages.InvalidBatchSize" xml:space="preserve"><value>每次加载条数应在 1 至 100 之间。</value></data>
+  <data name="OfficialDocuments.Messages.InvalidCursor" xml:space="preserve"><value>官方凭证游标无效。</value></data>
+  <data name="OfficialDocuments.Messages.InvalidatedOrReplaced" xml:space="preserve"><value>该凭证已经失效或被新凭证替代，不能继续下载。</value></data>
+  <data name="OfficialDocuments.Messages.StateBlocksOperation" xml:space="preserve"><value>当前状态不允许此操作</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Attestation" xml:space="preserve"><value>特此证明。</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Body" xml:space="preserve"><value>兹证明，{0}（学号：{1}），于 {2:yyyy年M月d日} 入学，就读于{3}{4}专业，行政班级为{5}，{6}。</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Heading" xml:space="preserve"><value>证  明</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.IssueDate" xml:space="preserve"><value>{0:yyyy年M月d日}</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Purpose" xml:space="preserve"><value>用途：{0}</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Status.Active" xml:space="preserve"><value>现为我校在读学生</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Status.Graduated" xml:space="preserve"><value>曾在我校就读，现已毕业</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Status.Other" xml:space="preserve"><value>在我校的学籍状态为“{0}”</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Status.Retained" xml:space="preserve"><value>现为我校注册学生，当前处于保留学籍状态</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Status.Suspended" xml:space="preserve"><value>现为我校注册学生，当前处于休学状态</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Status.Withdrawn" xml:space="preserve"><value>曾在我校就读，现已办理退学</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Title" xml:space="preserve"><value>学籍状态证明</value></data>
+  <data name="OfficialDocuments.Pdf.Fields.Class" xml:space="preserve"><value>班级</value></data>
+  <data name="OfficialDocuments.Pdf.Fields.College" xml:space="preserve"><value>学院</value></data>
+  <data name="OfficialDocuments.Pdf.Fields.Major" xml:space="preserve"><value>专业</value></data>
+  <data name="OfficialDocuments.Pdf.Fields.Name" xml:space="preserve"><value>姓名</value></data>
+  <data name="OfficialDocuments.Pdf.Fields.StudentNumber" xml:space="preserve"><value>学号</value></data>
+  <data name="OfficialDocuments.Pdf.Fields.StudentStatus" xml:space="preserve"><value>学籍状态</value></data>
+  <data name="OfficialDocuments.Pdf.Footer.IssuedBy" xml:space="preserve"><value>签发：{0} · {1:yyyy-MM-dd HH:mm}</value></data>
+  <data name="OfficialDocuments.Pdf.Footer.Page" xml:space="preserve"><value>第 {0} / {1} 页</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.AttemptedCredits" xml:space="preserve"><value>修读学分</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.CourseCode" xml:space="preserve"><value>课程代码</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.CourseCount" xml:space="preserve"><value>课程门数</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.CourseName" xml:space="preserve"><value>课程名称</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.Credits" xml:space="preserve"><value>学分</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.EarnedCredits" xml:space="preserve"><value>获得学分</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.ExamStatus" xml:space="preserve"><value>状态</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.Fail" xml:space="preserve"><value>不合格</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.Gpa" xml:space="preserve"><value>平均绩点</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.Grade" xml:space="preserve"><value>成绩</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.GradePoints" xml:space="preserve"><value>绩点</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.Pass" xml:space="preserve"><value>合格</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.Term" xml:space="preserve"><value>学期</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.Title" xml:space="preserve"><value>官方电子成绩单</value></data>
+  <data name="OfficialDocuments.Pdf.Verification.DocumentNumber" xml:space="preserve"><value>凭证编号：{0}</value></data>
+  <data name="OfficialDocuments.Pdf.Verification.Explanation" xml:space="preserve"><value>二维码指向本系统公开验真页；失效或重签后状态会实时更新。</value></data>
+  <data name="OfficialDocuments.Pdf.Verification.Scan" xml:space="preserve"><value>扫码验真</value></data>
+</root>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Curriculum.Completion.ModuleShortage" xml:space="preserve"><value>{0} ({1:0.#} credits remaining)</value></data>
+  <data name="Curriculum.Completion.NoMatchingPublishedPlan" xml:space="preserve"><value>No matching published curriculum plan</value></data>
+  <data name="Curriculum.Completion.UnnamedRequiredCourse" xml:space="preserve"><value>Unnamed required course</value></data>
+  <data name="Curriculum.Plan.NotPublishedForCohort" xml:space="preserve"><value>A curriculum plan has not been published for the {0} cohort of {1}.</value></data>
+  <data name="CurriculumPlans.Messages.ArchivedCannotEdit" xml:space="preserve"><value>Archived curriculum plans cannot be edited.</value></data>
+  <data name="CurriculumPlans.Messages.CourseAlreadyInPlan" xml:space="preserve"><value>The course is already in this plan.</value></data>
+  <data name="CurriculumPlans.Messages.CourseGroupUnavailable" xml:space="preserve"><value>The course group does not exist or contains no available courses.</value></data>
+  <data name="CurriculumPlans.Messages.CourseRepeatedAcrossModules" xml:space="preserve"><value>A course cannot be added to more than one module.</value></data>
+  <data name="CurriculumPlans.Messages.CourseUnavailable" xml:space="preserve"><value>The selected course does not exist or is disabled.</value></data>
+  <data name="CurriculumPlans.Messages.DuplicateOrReferenced" xml:space="preserve"><value>The data already exists or the record is referenced elsewhere.</value></data>
+  <data name="CurriculumPlans.Messages.DuplicatePlanConfiguration" xml:space="preserve"><value>The version, module code, or course configuration already exists.</value></data>
+  <data name="CurriculumPlans.Messages.GroupCourseAlreadyInPlan" xml:space="preserve"><value>Some courses in this group already exist in the curriculum plan. Remove duplicates before importing.</value></data>
+  <data name="CurriculumPlans.Messages.GroupSuggestedTermOutOfRange" xml:space="preserve"><value>A course group's suggested term is outside the major's program duration. Adjust it in the course group first.</value></data>
+  <data name="CurriculumPlans.Messages.InvalidCursor" xml:space="preserve"><value>The curriculum plan cursor is invalid.</value></data>
+  <data name="CurriculumPlans.Messages.MajorUnavailable" xml:space="preserve"><value>The selected major does not exist or is outside your data scope.</value></data>
+  <data name="CurriculumPlans.Messages.MinimumCreditsMustMatchTotal" xml:space="preserve"><value>The sum of module minimums must equal the plan's total credits.</value></data>
+  <data name="CurriculumPlans.Messages.ModuleCoursesRequired" xml:space="preserve"><value>Add courses to every curriculum module before publishing.</value></data>
+  <data name="CurriculumPlans.Messages.ModuleCreditsBelowMinimum" xml:space="preserve"><value>A module has fewer course credits than its minimum.</value></data>
+  <data name="CurriculumPlans.Messages.OnlyDraftCanDelete" xml:space="preserve"><value>Only draft curriculum plans can be deleted.</value></data>
+  <data name="CurriculumPlans.Messages.PublishedEditLimits" xml:space="preserve"><value>You can change a published plan's name, credit notes, and course structure. Copy it as a new version to change the major, entry year, or version number.</value></data>
+  <data name="CurriculumPlans.Messages.SuggestedTermOutOfRange" xml:space="preserve"><value>The suggested term is outside the major's program duration.</value></data>
+  <data name="StudentCurriculum.Messages.CurriculumUnavailable" xml:space="preserve"><value>Curriculum plan unavailable</value></data>
+  <data name="StudentCurriculum.Messages.StudentNotLinked" xml:space="preserve"><value>The current account is not linked to a student record.</value></data>
+</root>

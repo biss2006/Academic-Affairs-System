@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="BaseData.Building.NotFound" xml:space="preserve"><value>所选教学楼不存在。</value></data>
+  <data name="BaseData.Campus.NotFound" xml:space="preserve"><value>所选校区不存在。</value></data>
+  <data name="BaseData.College.NotFound" xml:space="preserve"><value>所选学院不存在。</value></data>
+  <data name="BaseData.Counselor.CollegeMismatch" xml:space="preserve"><value>辅导员所属学院与行政班所属学院不一致。</value></data>
+  <data name="BaseData.Counselor.Unavailable" xml:space="preserve"><value>所选辅导员账号不存在、已停用或没有辅导员角色。</value></data>
+  <data name="BaseData.Delete.HasReferences" xml:space="preserve"><value>该数据已被其他业务引用，请先停用，或移除关联数据后再删除。</value></data>
+  <data name="BaseData.Delete.Title" xml:space="preserve"><value>无法删除</value></data>
+  <data name="BaseData.Errors.Title" xml:space="preserve"><value>当前操作无法完成</value></data>
+  <data name="BaseData.Import.BuildingCodeNotFound" xml:space="preserve"><value>第 {0} 行：所属教学楼编码“{1}”不存在。</value></data>
+  <data name="BaseData.Import.CampusCodeNotFound" xml:space="preserve"><value>第 {0} 行：所属校区编码“{1}”不存在。</value></data>
+  <data name="BaseData.Import.CodeOrReferenceInvalid" xml:space="preserve"><value>编码已存在或关联数据无效。</value></data>
+  <data name="BaseData.Import.CollegeCodeNotFound" xml:space="preserve"><value>第 {0} 行：所属学院编码“{1}”不存在。</value></data>
+  <data name="BaseData.Import.CounselorCollegeMismatch" xml:space="preserve"><value>第 {0} 行：辅导员所属学院与行政班所属学院不一致。</value></data>
+  <data name="BaseData.Import.CounselorUnavailable" xml:space="preserve"><value>第 {0} 行：辅导员工号“{1}”不存在或已停用。</value></data>
+  <data name="BaseData.Import.InvalidTermDates" xml:space="preserve"><value>第 {0} 行：结束日期必须晚于开始日期。</value></data>
+  <data name="BaseData.Import.InvalidTermSeason" xml:space="preserve"><value>第 {0} 行：“学期季”请填写秋季、春季或夏季。</value></data>
+  <data name="BaseData.Import.MajorCodeNotFound" xml:space="preserve"><value>第 {0} 行：所属专业编码“{1}”不存在。</value></data>
+  <data name="BaseData.Import.MultipleCurrentTerms" xml:space="preserve"><value>第 {0} 行：同一次导入只能设置一个当前学期。</value></data>
+  <data name="BaseData.Import.RestoreTermBeforeUpdate" xml:space="preserve"><value>第 {0} 行：学期已归档，请先恢复后再导入更新。</value></data>
+  <data name="BaseData.Import.UnsupportedVenueType" xml:space="preserve"><value>第 {0} 行：“教学场地性质”包含不支持的值“{1}”。</value></data>
+  <data name="BaseData.Major.NotFound" xml:space="preserve"><value>所选专业不存在。</value></data>
+  <data name="BaseData.Pagination.Invalid" xml:space="preserve"><value>页码必须大于 0，且每页条数应在 1 至 100 之间。</value></data>
+  <data name="BaseData.Term.ArchivedCannotBeCurrent" xml:space="preserve"><value>已归档学期不能直接设为当前，请先撤销归档。</value></data>
+  <data name="BaseData.Term.ArchivedCannotDelete" xml:space="preserve"><value>已归档学期不能删除，请先恢复。</value></data>
+  <data name="BaseData.Term.ArchivedCannotEdit" xml:space="preserve"><value>已归档学期请先恢复后再编辑。</value></data>
+  <data name="BaseData.Term.Changed" xml:space="preserve"><value>学期数据已变化，请刷新后重试。</value></data>
+  <data name="BaseData.Term.CurrentCannotArchive" xml:space="preserve"><value>当前学期不能归档，请先切换到新的当前学期。</value></data>
+  <data name="BaseData.Term.CurrentCannotDelete" xml:space="preserve"><value>当前学期不能删除，请先切换到其他学期。</value></data>
+  <data name="BaseData.Term.CurrentCannotDisable" xml:space="preserve"><value>不能直接取消当前学期，请将另一个学期设为当前。</value></data>
+  <data name="BaseData.Term.CurrentMustBeEnabled" xml:space="preserve"><value>当前学期必须保持启用。</value></data>
+  <data name="BaseData.Term.DateRangeInvalid" xml:space="preserve"><value>学期结束日期必须晚于开始日期。</value></data>
+  <data name="BaseData.Term.DisabledCannotBeCurrent" xml:space="preserve"><value>停用学期不能设为当前，请先启用。</value></data>
+  <data name="BaseDataExcel.Messages.ImportFailed" xml:space="preserve"><value>导入失败</value></data>
+  <data name="BaseDataExcel.Messages.InvalidImportReferences" xml:space="preserve"><value>存在重复编码或无效关联，未写入任何数据。</value></data>
+  <data name="BusinessSettings.Messages.AllSettingsRequired" xml:space="preserve"><value>所有设置均不能为空。</value></data>
+</root>

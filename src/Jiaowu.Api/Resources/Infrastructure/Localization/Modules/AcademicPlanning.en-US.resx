@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="AcademicPlanning.Assumptions.CreditLimit" xml:space="preserve"><value>Estimated graduation assumes at most {0:0} credits per semester.</value></data>
+  <data name="AcademicPlanning.Assumptions.Current" xml:space="preserve"><value>Current courses are assumed completed this semester.</value></data>
+  <data name="AcademicPlanning.Assumptions.Pass" xml:space="preserve"><value>Simulated courses are assumed passed and do not change grades or enrollment.</value></data>
+  <data name="AcademicPlanning.Conflicts.EarlyCourse" xml:space="preserve"><value>{0} is scheduled before its recommended semester. Check whether it is offered.</value></data>
+  <data name="AcademicPlanning.Conflicts.MissingPrerequisite" xml:space="preserve"><value>Prerequisite {1} for {0} is not completed or scheduled.</value></data>
+  <data name="AcademicPlanning.Conflicts.PrerequisiteOrder" xml:space="preserve"><value>{0} must be scheduled before {1}.</value></data>
+  <data name="AcademicPlanning.Conflicts.Workload" xml:space="preserve"><value>Semester {0} has {1:0.#} credits, exceeding the recommended limit of {2:0.#}.</value></data>
+  <data name="AcademicPlanning.Courses.Unknown" xml:space="preserve"><value>Unknown course</value></data>
+  <data name="AcademicPlanning.Courses.UnknownPrerequisite" xml:space="preserve"><value>Prerequisite course not found</value></data>
+  <data name="AcademicPlanning.Messages.AlreadyTakingOrCompleted" xml:space="preserve"><value>Courses already completed or in progress do not need to be scheduled again.</value></data>
+  <data name="AcademicPlanning.Messages.CourseOutsidePlan" xml:space="preserve"><value>The simulation includes courses outside the current curriculum plan.</value></data>
+  <data name="AcademicPlanning.Messages.DuplicateCourseTerm" xml:space="preserve"><value>A course cannot be scheduled in more than one term.</value></data>
+  <data name="AcademicPlanning.Messages.PlanningUnavailable" xml:space="preserve"><value>Academic planning is unavailable</value></data>
+  <data name="AcademicPlanning.Messages.StudentNotLinked" xml:space="preserve"><value>The current account is not linked to a student record.</value></data>
+  <data name="AcademicPlanning.Messages.TermOutOfRange" xml:space="preserve"><value>The simulated term is outside the planning range.</value></data>
+  <data name="AcademicPlanning.Suggestions.Due" xml:space="preserve"><value>Recommended semester reached and prerequisites met</value></data>
+  <data name="AcademicPlanning.Suggestions.Elective" xml:space="preserve"><value>Counts toward module and total credits</value></data>
+  <data name="AcademicPlanning.Suggestions.Required" xml:space="preserve"><value>Required course in the curriculum sequence</value></data>
+  <data name="AcademicPlanning.Terms.Autumn" xml:space="preserve"><value>fall semester</value></data>
+  <data name="AcademicPlanning.Terms.Label" xml:space="preserve"><value>{0}–{1} academic year, {2}</value></data>
+  <data name="AcademicPlanning.Terms.Spring" xml:space="preserve"><value>spring semester</value></data>
+</root>

@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="AccountSecurity.Import.InvalidVerificationCode" xml:space="preserve"><value>The verification code is incorrect or expired.</value></data>
+  <data name="AccountSecurity.Messages.DisableTwoFactorBeforeReset" xml:space="preserve"><value>Disable two-factor authentication before setting it up again.</value></data>
+  <data name="AccountSecurity.Messages.PasswordIncorrect" xml:space="preserve"><value>The current password is incorrect.</value></data>
+  <data name="AccountSecurity.Messages.SecretCreationFailed" xml:space="preserve"><value>Could not create the authenticator secret.</value></data>
+  <data name="AccountSecurity.Messages.TwoFactorAlreadyEnabled" xml:space="preserve"><value>Two-factor authentication is already enabled.</value></data>
+  <data name="AccountSecurity.Messages.VerificationFailed" xml:space="preserve"><value>Verification failed</value></data>
+  <data name="Auth.Captcha.MathImage" xml:space="preserve"><value>Solve the calculation in the image</value></data>
+  <data name="Auth.Captcha.OneClick" xml:space="preserve"><value>Confirm that you are human</value></data>
+  <data name="Auth.Captcha.Selection" xml:space="preserve"><value>Select the character shown in the image</value></data>
+  <data name="Auth.Captcha.TextImage" xml:space="preserve"><value>Enter the characters in the image</value></data>
+  <data name="Auth.Messages.ActivationFailed" xml:space="preserve"><value>Account activation failed</value></data>
+  <data name="Auth.Messages.InvalidActivationCode" xml:space="preserve"><value>The verification code is invalid or expired, or the account is disabled.</value></data>
+  <data name="Auth.Messages.InvalidCredentialsOrDisabled" xml:space="preserve"><value>The credentials are incorrect or the account is disabled.</value></data>
+  <data name="Auth.Messages.InvalidDeviceVerificationCode" xml:space="preserve"><value>The code is invalid, expired, or linked to another device. Verify again.</value></data>
+  <data name="Auth.Messages.LoginFailed" xml:space="preserve"><value>Sign-in failed</value></data>
+  <data name="Auth.Messages.SessionExpired" xml:space="preserve"><value>Your session has expired or the refresh token is invalid. Sign in again.</value></data>
+  <data name="Auth.Messages.SessionExpiredTitle" xml:space="preserve"><value>Session expired</value></data>
+  <data name="Auth.Messages.VerificationFailed" xml:space="preserve"><value>Security verification failed</value></data>
+  <data name="Passkey.Credentials.AccountLimit" xml:space="preserve"><value>An account can store at most {0} passkeys.</value></data>
+  <data name="Passkey.Messages.AlreadyBound" xml:space="preserve"><value>This passkey is already linked to a platform account.</value></data>
+  <data name="Passkey.Messages.AlreadyExistsTitle" xml:space="preserve"><value>Passkey already exists</value></data>
+  <data name="Passkey.Messages.DisabledTitle" xml:space="preserve"><value>Passkeys are disabled</value></data>
+  <data name="Passkey.Messages.InvalidCredential" xml:space="preserve"><value>The browser returned an invalid passkey credential. Try again.</value></data>
+  <data name="Passkey.Messages.InvalidRequest" xml:space="preserve"><value>This passkey request has expired, was already used, or belongs to another account. Start again.</value></data>
+  <data name="Passkey.Messages.LimitReached" xml:space="preserve"><value>Passkey limit reached</value></data>
+  <data name="Passkey.Messages.PasskeyInvalidOrAccountDisabled" xml:space="preserve"><value>The passkey is invalid or expired, or the account is disabled.</value></data>
+  <data name="Passkey.Messages.PasswordIncorrect" xml:space="preserve"><value>The current password is incorrect.</value></data>
+  <data name="Passkey.Messages.RequestExpiredTitle" xml:space="preserve"><value>Passkey request expired</value></data>
+  <data name="Passkey.Messages.SignInFailed" xml:space="preserve"><value>Sign-in failed</value></data>
+  <data name="Passkey.Messages.SiteNotConfigured" xml:space="preserve"><value>An administrator has not configured the passkey RP ID and secure origin for this site.</value></data>
+  <data name="Passkey.Messages.VerificationFailed" xml:space="preserve"><value>Verification failed</value></data>
+  <data name="Passkey.Messages.VerificationFailedTitle" xml:space="preserve"><value>Passkey verification failed</value></data>
+  <data name="Sso.Messages.BindingFailed" xml:space="preserve"><value>Account linking failed</value></data>
+  <data name="Sso.Messages.InvalidCredentialsOrDisabled" xml:space="preserve"><value>The platform account or password is incorrect, or the account is disabled.</value></data>
+  <data name="Sso.Messages.SsoFailed" xml:space="preserve"><value>Single sign-on failed</value></data>
+  <data name="StudentActivationTickets.Messages.AccountAlreadyActive" xml:space="preserve"><value>This student account is already active.</value></data>
+  <data name="Users.Counselors.ClassesAlreadyAssigned" xml:space="preserve"><value>These classes already have another counselor: {0}. Transfer them in administrative class management first.</value></data>
+  <data name="Users.Import.CannotDisableCurrentAccount" xml:space="preserve"><value>Row {0}: you cannot disable your current account.</value></data>
+  <data name="Users.Import.CannotRemoveOwnSuperAdmin" xml:space="preserve"><value>Row {0}: you cannot remove the super administrator role from your current account.</value></data>
+  <data name="Users.Import.DuplicateUsername" xml:space="preserve"><value>Row {0}: username “{1}” appears more than once in the file.</value></data>
+  <data name="Users.Import.EmployeeNumberLinked" xml:space="preserve"><value>Row {0}: employee number “{1}” is already linked to another account.</value></data>
+  <data name="Users.Import.EmployeeNumberRepeated" xml:space="preserve"><value>Row {0}: employee number “{1}” is linked to multiple accounts in the file.</value></data>
+  <data name="Users.Import.EmployeeNumberRequired" xml:space="preserve"><value>Row {0}: enter a valid employee number for the teacher role.</value></data>
+  <data name="Users.Import.InitialPasswordTooShort" xml:space="preserve"><value>Row {0}: the initial password for a new account must contain at least 8 characters.</value></data>
+  <data name="Users.Import.InvalidRoles" xml:space="preserve"><value>Row {0}: “{1}” contains invalid roles.</value></data>
+  <data name="Users.Import.PasswordTooShort" xml:space="preserve"><value>Row {0}: the password must contain at least 8 characters.</value></data>
+  <data name="Users.Import.RoleRequired" xml:space="preserve"><value>Row {0}: enter at least one role in “角色”.</value></data>
+  <data name="Users.Import.StudentNumberLinked" xml:space="preserve"><value>Row {0}: student number “{1}” is already linked to another account.</value></data>
+  <data name="Users.Import.StudentNumberRepeated" xml:space="preserve"><value>Row {0}: student number “{1}” is linked to multiple accounts in the file.</value></data>
+  <data name="Users.Import.StudentNumberRequired" xml:space="preserve"><value>Row {0}: enter a valid student number for the student role.</value></data>
+  <data name="Users.Messages.AccountLinkConflict" xml:space="preserve"><value>Account link conflict</value></data>
+  <data name="Users.Messages.CannotDisableCurrentAccount" xml:space="preserve"><value>You cannot disable the account you are signed in to.</value></data>
+  <data name="Users.Messages.CannotRemoveCurrentSuperAdminRole" xml:space="preserve"><value>You cannot remove the super administrator role from your current account.</value></data>
+  <data name="Users.Messages.CounselorClassesOutsideCollege" xml:space="preserve"><value>Counselors can be linked only to administrative classes in their own college.</value></data>
+  <data name="Users.Messages.CounselorRequiredForClassScope" xml:space="preserve"><value>Only counselors can be linked to administrative classes they oversee.</value></data>
+  <data name="Users.Messages.InvalidAdministrativeClasses" xml:space="preserve"><value>Some selected administrative classes do not exist.</value></data>
+  <data name="Users.Messages.InvalidRoles" xml:space="preserve"><value>Invalid roles: {0}</value></data>
+  <data name="Users.Messages.RoleRequired" xml:space="preserve"><value>Assign at least one role.</value></data>
+  <data name="Users.Messages.StudentLinkedElsewhere" xml:space="preserve"><value>This student record is already linked to another account.</value></data>
+  <data name="Users.Messages.StudentRecordNotFound" xml:space="preserve"><value>No student record matches this student number.</value></data>
+  <data name="Users.Messages.TeacherLinkedElsewhere" xml:space="preserve"><value>This teacher record is already linked to another account.</value></data>
+  <data name="Users.Messages.TeacherOrStudentNumberRequired" xml:space="preserve"><value>Enter an employee or student number for teacher or student roles.</value></data>
+  <data name="Users.Messages.TeacherRecordNotFound" xml:space="preserve"><value>No teacher record matches this employee number.</value></data>
+  <data name="UsersExcel.Messages.NoAccountsToImport" xml:space="preserve"><value>The Excel file contains no accounts to import.</value></data>
+</root>

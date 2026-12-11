@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Tuition.Import.InvalidBaseTuition" xml:space="preserve"><value>第 {0} 行：基础学费必须是大于等于 0 的数字。</value></data>
+  <data name="Tuition.Import.InvalidHousingFee" xml:space="preserve"><value>第 {0} 行：住宿费必须是大于等于 0 的数字。</value></data>
+  <data name="Tuition.Messages.BillChanged" xml:space="preserve"><value>账单已发生变化，请刷新后重试。</value></data>
+  <data name="Tuition.Messages.CreditFeesNotLocked" xml:space="preserve"><value>请先锁定学分费。</value></data>
+  <data name="Tuition.Messages.CreditPriceLocked" xml:space="preserve"><value>学期已进入结算或关闭，不能修改单价。</value></data>
+  <data name="Tuition.Messages.CreditPriceRequired" xml:space="preserve"><value>请先设定每学分金额。</value></data>
+  <data name="Tuition.Messages.DuplicateImportStudentNumbers" xml:space="preserve"><value>Excel 中存在重复学号，请每名学生只保留一行。</value></data>
+  <data name="Tuition.Messages.InsufficientBalance" xml:space="preserve"><value>校园余额不足。</value></data>
+  <data name="Tuition.Messages.InvalidPaymentCursor" xml:space="preserve"><value>缴费记录游标无效。</value></data>
+  <data name="Tuition.Messages.NegativeCreditPrice" xml:space="preserve"><value>每学分金额不能为负数。</value></data>
+  <data name="Tuition.Messages.NoAmountDue" xml:space="preserve"><value>该项目没有待缴金额。</value></data>
+  <data name="Tuition.Messages.NoImportRows" xml:space="preserve"><value>Excel 中没有可导入的数据行，请从第 2 行开始填写。</value></data>
+  <data name="Tuition.Messages.OpenEnrollmentRounds" xml:space="preserve"><value>本学期仍有未结束的选课轮次，不能锁定学分费。</value></data>
+  <data name="Tuition.Messages.PaymentsNotOpen" xml:space="preserve"><value>当前学期尚未开放缴费。</value></data>
+  <data name="Tuition.Messages.RecalculationUnavailable" xml:space="preserve"><value>学期已进入结算或关闭，不能重新计算学分费。</value></data>
+  <data name="Tuition.Messages.ReceiptNumberTooLong" xml:space="preserve"><value>凭证号不能超过 100 个字符。</value></data>
+  <data name="Tuition.Messages.UnmatchedStudentNumbers" xml:space="preserve"><value>以下学号未匹配学生：{0}。</value></data>
+</root>

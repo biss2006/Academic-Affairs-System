@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="MoodleCourses.Messages.CourseAlreadyLinked" xml:space="preserve"><value>该教学任务已有 Moodle 课程关联。</value></data>
+  <data name="MoodleCourses.Messages.CourseCopyFailed" xml:space="preserve"><value>Moodle 课程复制失败</value></data>
+  <data name="MoodleCourses.Messages.CourseCreationFailed" xml:space="preserve"><value>Moodle 课程创建失败</value></data>
+  <data name="MoodleCourses.Messages.InvalidCategoryMapping" xml:space="preserve"><value>请选择有效的学院、学期和 Moodle 分类数字 ID。</value></data>
+  <data name="MoodleCourses.Messages.MappingChanged" xml:space="preserve"><value>映射已更改，请刷新后重试。</value></data>
+  <data name="MoodleCourses.Messages.PublishAndLinkFirst" xml:space="preserve"><value>请先发布教学任务并关联 Moodle 课程。</value></data>
+  <data name="MoodleCourses.Messages.PublishedTaskRequired" xml:space="preserve"><value>仅已发布的教学任务可以创建 Moodle 课程。</value></data>
+  <data name="MoodleCourses.Messages.PublishedUnlinkedTaskRequired" xml:space="preserve"><value>仅已发布且未关联的教学任务可以复制课程。</value></data>
+  <data name="MoodleCourses.Messages.StudentImportFailed" xml:space="preserve"><value>Moodle 学生导入失败</value></data>
+  <data name="MoodleCourses.Messages.TaskChangedAfterCopy" xml:space="preserve"><value>教学任务已更改，请在 Moodle 检查复制结果并手动关联。</value></data>
+  <data name="MoodleCourses.Messages.TaskOrLinkChanged" xml:space="preserve"><value>教学任务状态或课程关联已更改；请检查 Moodle 课程后重新操作。</value></data>
+  <data name="MoodleCourses.Messages.TeacherSyncFailed" xml:space="preserve"><value>Moodle 教师同步失败</value></data>
+</root>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="FeeCatalog.Messages.InsufficientBalance" xml:space="preserve"><value>The campus balance is insufficient.</value></data>
+  <data name="FeeCatalog.Messages.InvalidAmount" xml:space="preserve"><value>Enter a positive amount with no more than two decimal places.</value></data>
+  <data name="FeeCatalog.Messages.PaymentChanged" xml:space="preserve"><value>The payment request has been processed or its data has changed. Refresh the bill for the latest information.</value></data>
+  <data name="FeeCatalog.Messages.PaymentRequestAlreadyUsed" xml:space="preserve"><value>This payment request ID is already in use.</value></data>
+  <data name="FeeCatalog.Messages.SelectPresetAmount" xml:space="preserve"><value>Select one of the preset amounts.</value></data>
+  <data name="FeeCatalog.Validation.AmountOptionRequired" xml:space="preserve"><value>Set a preset amount or allow custom amounts.</value></data>
+  <data name="FeeCatalog.Validation.DescriptionLength" xml:space="preserve"><value>The fee item description cannot exceed 500 characters.</value></data>
+  <data name="FeeCatalog.Validation.InvalidPresetAmounts" xml:space="preserve"><value>Enter up to 20 positive preset amounts, rounded to the nearest cent.</value></data>
+  <data name="FeeCatalog.Validation.NameLength" xml:space="preserve"><value>The fee item name must contain 1 to 100 characters.</value></data>
+</root>

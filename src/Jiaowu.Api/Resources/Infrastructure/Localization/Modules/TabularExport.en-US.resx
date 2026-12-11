@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="TabularExport.Messages.DbfRecordTooLarge" xml:space="preserve"><value>The data exceeds the DBF field or record length limit. Choose Excel or TXT.</value></data>
+  <data name="TabularExport.Messages.DbfUnsupportedCharacters" xml:space="preserve"><value>DBF with GBK encoding cannot represent some characters. Choose Excel or TXT.</value></data>
+  <data name="TabularExport.Messages.DuplicateColumns" xml:space="preserve"><value>Export columns must be unique.</value></data>
+  <data name="TabularExport.Messages.InvalidColumns" xml:space="preserve"><value>The export columns are invalid.</value></data>
+  <data name="TabularExport.Messages.UnsupportedFormat" xml:space="preserve"><value>This export format is unsupported.</value></data>
+</root>

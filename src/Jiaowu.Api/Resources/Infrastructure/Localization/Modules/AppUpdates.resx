@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="AppUpdates.Archive.EntryCount" xml:space="preserve"><value>更新包文件数量必须在 1 到 {0} 之间。</value></data>
+  <data name="AppUpdates.Archive.ExpandedSizeLimit" xml:space="preserve"><value>更新包解压后的总大小不能超过 {0} MB。</value></data>
+  <data name="AppUpdates.Archive.InvalidEntryPath" xml:space="preserve"><value>更新包包含不安全的文件路径。</value></data>
+  <data name="AppUpdates.Archive.InvalidZip" xml:space="preserve"><value>更新包不是有效的 ZIP 文件，或文件结构已损坏。</value></data>
+  <data name="AppUpdates.Archive.MissingRootIndex" xml:space="preserve"><value>更新包根目录必须包含 index.html；请直接压缩 dist 目录中的内容。</value></data>
+  <data name="AppUpdates.Messages.InvalidBatchSize" xml:space="preserve"><value>每批数量必须在 1 到 100 之间。</value></data>
+  <data name="AppUpdates.Messages.InvalidChannel" xml:space="preserve"><value>更新通道必须为 production 或 staging。</value></data>
+  <data name="AppUpdates.Messages.InvalidCursor" xml:space="preserve"><value>更新包游标无效。</value></data>
+  <data name="AppUpdates.Messages.InvalidNativeVersion" xml:space="preserve"><value>原生版本格式无效。</value></data>
+  <data name="AppUpdates.Messages.InvalidPackageSize" xml:space="preserve"><value>更新包必须大于 0 字节且不超过 30 MB。</value></data>
+  <data name="AppUpdates.Messages.InvalidPlatform" xml:space="preserve"><value>平台必须为 android 或 ios。</value></data>
+  <data name="AppUpdates.Messages.InvalidVersionExample" xml:space="preserve"><value>原生版本格式无效，例如 1.0 或 1.0.0。</value></data>
+  <data name="AppUpdates.Messages.NotesTooLong" xml:space="preserve"><value>更新说明不能超过 1000 字。</value></data>
+  <data name="AppUpdates.Messages.PublishReplacementFirst" xml:space="preserve"><value>请先发布另一个兼容版本，再删除已归档的更新包。</value></data>
+  <data name="AppUpdates.Messages.PublishedVersionCannotDelete" xml:space="preserve"><value>正式版本不能删除</value></data>
+  <data name="AppUpdates.Messages.SemanticVersionRequired" xml:space="preserve"><value>热更新版本必须使用语义版本，例如 1.0.1 或 1.0.1-beta.1。</value></data>
+  <data name="AppUpdates.Messages.VersionExists" xml:space="preserve"><value>同一平台、通道和原生版本下不能重复上传相同版本。</value></data>
+  <data name="AppUpdates.Messages.VersionExistsTitle" xml:space="preserve"><value>更新版本已存在</value></data>
+</root>

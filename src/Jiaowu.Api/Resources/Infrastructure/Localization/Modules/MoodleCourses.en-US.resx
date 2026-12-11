@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="MoodleCourses.Messages.CourseAlreadyLinked" xml:space="preserve"><value>This teaching task already has a linked Moodle course.</value></data>
+  <data name="MoodleCourses.Messages.CourseCopyFailed" xml:space="preserve"><value>Moodle course copy failed</value></data>
+  <data name="MoodleCourses.Messages.CourseCreationFailed" xml:space="preserve"><value>Moodle course creation failed</value></data>
+  <data name="MoodleCourses.Messages.InvalidCategoryMapping" xml:space="preserve"><value>Select a valid college and term and enter a numeric Moodle category ID.</value></data>
+  <data name="MoodleCourses.Messages.MappingChanged" xml:space="preserve"><value>The mapping has changed. Refresh and try again.</value></data>
+  <data name="MoodleCourses.Messages.PublishAndLinkFirst" xml:space="preserve"><value>Publish the teaching task and link a Moodle course first.</value></data>
+  <data name="MoodleCourses.Messages.PublishedTaskRequired" xml:space="preserve"><value>Moodle courses can only be created for published teaching tasks.</value></data>
+  <data name="MoodleCourses.Messages.PublishedUnlinkedTaskRequired" xml:space="preserve"><value>Only published teaching tasks without an existing link can be copied.</value></data>
+  <data name="MoodleCourses.Messages.StudentImportFailed" xml:space="preserve"><value>Moodle student import failed</value></data>
+  <data name="MoodleCourses.Messages.TaskChangedAfterCopy" xml:space="preserve"><value>The teaching task has changed. Check the copy in Moodle and link it manually.</value></data>
+  <data name="MoodleCourses.Messages.TaskOrLinkChanged" xml:space="preserve"><value>The task status or course link has changed. Check the Moodle course before trying again.</value></data>
+  <data name="MoodleCourses.Messages.TeacherSyncFailed" xml:space="preserve"><value>Moodle teacher synchronization failed</value></data>
+</root>

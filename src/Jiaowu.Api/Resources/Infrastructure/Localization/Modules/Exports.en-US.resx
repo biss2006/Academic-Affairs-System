@@ -1,0 +1,449 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Exports.AttendanceStatistics.AbnormalCount" xml:space="preserve"><value>Students absent or late</value></data>
+  <data name="Exports.AttendanceStatistics.AttendanceRate" xml:space="preserve"><value>Attendance rate</value></data>
+  <data name="Exports.AttendanceStatistics.CountedSessions" xml:space="preserve"><value>Sessions counted</value></data>
+  <data name="Exports.AttendanceStatistics.ExpectedSessions" xml:space="preserve"><value>Expected sessions</value></data>
+  <data name="Exports.AttendanceStatistics.ExpectedStudents" xml:space="preserve"><value>Expected students</value></data>
+  <data name="Exports.AttendanceStatistics.Method" xml:space="preserve"><value>Counting rules</value></data>
+  <data name="Exports.AttendanceStatistics.MethodText" xml:space="preserve"><value>Only submitted sessions count. Present and late count as attendance. Excused students are omitted from expected attendance.</value></data>
+  <data name="Exports.AttendanceStatistics.OverallRate" xml:space="preserve"><value>Overall attendance rate</value></data>
+  <data name="Exports.AttendanceStatistics.OverviewSheet" xml:space="preserve"><value>Course overview</value></data>
+  <data name="Exports.AttendanceStatistics.PerfectCount" xml:space="preserve"><value>Perfect attendance</value></data>
+  <data name="Exports.AttendanceStatistics.RecordCount" xml:space="preserve"><value>Attendance records</value></data>
+  <data name="Exports.AttendanceStatistics.SessionName" xml:space="preserve"><value>Session name</value></data>
+  <data name="Exports.AttendanceStatistics.SessionRecords" xml:space="preserve"><value>Records</value></data>
+  <data name="Exports.AttendanceStatistics.SessionSheet" xml:space="preserve"><value>Attendance by session</value></data>
+  <data name="Exports.AttendanceStatistics.StudentCount" xml:space="preserve"><value>Students</value></data>
+  <data name="Exports.AttendanceStatistics.StudentSheet" xml:space="preserve"><value>Attendance by student</value></data>
+  <data name="Exports.AttendanceStatistics.SubmittedSessions" xml:space="preserve"><value>Submitted sessions</value></data>
+  <data name="Exports.AttendanceStatistics.TeachingTask" xml:space="preserve"><value>Teaching task</value></data>
+  <data name="Exports.AttendanceStatistics.Unavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="Exports.Columns.AcademicYear" xml:space="preserve"><value>Academic year</value></data>
+  <data name="Exports.Columns.AcknowledgedAt" xml:space="preserve"><value>Acknowledged at</value></data>
+  <data name="Exports.Columns.AcknowledgmentNotes" xml:space="preserve"><value>Acknowledgment notes</value></data>
+  <data name="Exports.Columns.Address" xml:space="preserve"><value>Address</value></data>
+  <data name="Exports.Columns.AdministrativeClass" xml:space="preserve"><value>Administrative class</value></data>
+  <data name="Exports.Columns.AdministrativeClassCode" xml:space="preserve"><value>Administrative class code</value></data>
+  <data name="Exports.Columns.AggregateLabScore" xml:space="preserve"><value>Combined lab score (published projects only)</value></data>
+  <data name="Exports.Columns.AmountDue" xml:space="preserve"><value>Amount due</value></data>
+  <data name="Exports.Columns.ApplicationStatus" xml:space="preserve"><value>Application status</value></data>
+  <data name="Exports.Columns.AssessmentMethod" xml:space="preserve"><value>Assessment method</value></data>
+  <data name="Exports.Columns.Attempts" xml:space="preserve"><value>Attempts</value></data>
+  <data name="Exports.Columns.AttendanceStatus" xml:space="preserve"><value>Attendance status</value></data>
+  <data name="Exports.Columns.AverageGradePoint" xml:space="preserve"><value>Average GPA</value></data>
+  <data name="Exports.Columns.Balance" xml:space="preserve"><value>Current balance</value></data>
+  <data name="Exports.Columns.BedNumber" xml:space="preserve"><value>Bed number</value></data>
+  <data name="Exports.Columns.BedStatus" xml:space="preserve"><value>Bed status</value></data>
+  <data name="Exports.Columns.BeddingTidiness" xml:space="preserve"><value>Bedding tidiness</value></data>
+  <data name="Exports.Columns.BelongingsOrganization" xml:space="preserve"><value>Belongings organization</value></data>
+  <data name="Exports.Columns.Biography" xml:space="preserve"><value>Biography</value></data>
+  <data name="Exports.Columns.BonusScore" xml:space="preserve"><value>Bonus score</value></data>
+  <data name="Exports.Columns.BuildingGenderPolicy" xml:space="preserve"><value>Building gender policy</value></data>
+  <data name="Exports.Columns.BuildingStatus" xml:space="preserve"><value>Building status</value></data>
+  <data name="Exports.Columns.CalculatedAt" xml:space="preserve"><value>Calculated at</value></data>
+  <data name="Exports.Columns.CampusCode" xml:space="preserve"><value>Campus code</value></data>
+  <data name="Exports.Columns.CandidateCount" xml:space="preserve"><value>Candidates</value></data>
+  <data name="Exports.Columns.CandidateSignature" xml:space="preserve"><value>Candidate signature</value></data>
+  <data name="Exports.Columns.Capacity" xml:space="preserve"><value>Capacity</value></data>
+  <data name="Exports.Columns.CatalogCourseCode" xml:space="preserve"><value>Course code</value></data>
+  <data name="Exports.Columns.CheckInDate" xml:space="preserve"><value>Check-in date</value></data>
+  <data name="Exports.Columns.Class" xml:space="preserve"><value>Class</value></data>
+  <data name="Exports.Columns.ClassRank" xml:space="preserve"><value>Class rank</value></data>
+  <data name="Exports.Columns.ClassroomType" xml:space="preserve"><value>Classroom type</value></data>
+  <data name="Exports.Columns.Code" xml:space="preserve"><value>Code</value></data>
+  <data name="Exports.Columns.Cohort" xml:space="preserve"><value>Cohort</value></data>
+  <data name="Exports.Columns.College" xml:space="preserve"><value>College</value></data>
+  <data name="Exports.Columns.CollegeCode" xml:space="preserve"><value>College code</value></data>
+  <data name="Exports.Columns.CollegeRank" xml:space="preserve"><value>College rank</value></data>
+  <data name="Exports.Columns.CompositeScore" xml:space="preserve"><value>Composite score</value></data>
+  <data name="Exports.Columns.Conclusion" xml:space="preserve"><value>Conclusion</value></data>
+  <data name="Exports.Columns.CounselorNumber" xml:space="preserve"><value>Counselor staff number</value></data>
+  <data name="Exports.Columns.Course" xml:space="preserve"><value>Course</value></data>
+  <data name="Exports.Columns.CourseCategoryCode" xml:space="preserve"><value>Course category code</value></data>
+  <data name="Exports.Columns.CourseCode" xml:space="preserve"><value>Course code</value></data>
+  <data name="Exports.Columns.CourseDescription" xml:space="preserve"><value>Course description</value></data>
+  <data name="Exports.Columns.CourseGradeStatus" xml:space="preserve"><value>Course grade status</value></data>
+  <data name="Exports.Columns.CourseName" xml:space="preserve"><value>Course name</value></data>
+  <data name="Exports.Columns.CourseNature" xml:space="preserve"><value>Course type</value></data>
+  <data name="Exports.Columns.CreatedAt" xml:space="preserve"><value>Created at</value></data>
+  <data name="Exports.Columns.Credits" xml:space="preserve"><value>Credits</value></data>
+  <data name="Exports.Columns.CurrentCourses" xml:space="preserve"><value>Current courses</value></data>
+  <data name="Exports.Columns.CurrentTerm" xml:space="preserve"><value>Current term</value></data>
+  <data name="Exports.Columns.Date" xml:space="preserve"><value>Date</value></data>
+  <data name="Exports.Columns.DateOfBirth" xml:space="preserve"><value>Date of birth</value></data>
+  <data name="Exports.Columns.DecisionAuthority" xml:space="preserve"><value>Decision authority</value></data>
+  <data name="Exports.Columns.DecisionDate" xml:space="preserve"><value>Decision date</value></data>
+  <data name="Exports.Columns.DecisionNumber" xml:space="preserve"><value>Decision number</value></data>
+  <data name="Exports.Columns.DegreeType" xml:space="preserve"><value>Degree type</value></data>
+  <data name="Exports.Columns.Details" xml:space="preserve"><value>Details</value></data>
+  <data name="Exports.Columns.DimensionRawScore" xml:space="preserve"><value>{0} raw score</value></data>
+  <data name="Exports.Columns.DimensionStatus" xml:space="preserve"><value>{0} status</value></data>
+  <data name="Exports.Columns.DimensionWeightedScore" xml:space="preserve"><value>{0} weighted score</value></data>
+  <data name="Exports.Columns.DisciplineType" xml:space="preserve"><value>Discipline type</value></data>
+  <data name="Exports.Columns.DisciplineViolation" xml:space="preserve"><value>Discipline violation</value></data>
+  <data name="Exports.Columns.DisplayName" xml:space="preserve"><value>Name</value></data>
+  <data name="Exports.Columns.DormBuilding" xml:space="preserve"><value>Dormitory building</value></data>
+  <data name="Exports.Columns.DormBuildingCode" xml:space="preserve"><value>Building code</value></data>
+  <data name="Exports.Columns.DormBuildingName" xml:space="preserve"><value>Building name</value></data>
+  <data name="Exports.Columns.EarnedCredits" xml:space="preserve"><value>Earned credits</value></data>
+  <data name="Exports.Columns.EffectiveDate" xml:space="preserve"><value>Effective date</value></data>
+  <data name="Exports.Columns.Email" xml:space="preserve"><value>Email</value></data>
+  <data name="Exports.Columns.EmergencyContact" xml:space="preserve"><value>Emergency contact</value></data>
+  <data name="Exports.Columns.EmergencyPhone" xml:space="preserve"><value>Emergency phone</value></data>
+  <data name="Exports.Columns.EmergencyRelationship" xml:space="preserve"><value>Relationship</value></data>
+  <data name="Exports.Columns.EmploymentStatus" xml:space="preserve"><value>Employment status</value></data>
+  <data name="Exports.Columns.Enabled" xml:space="preserve"><value>Enabled</value></data>
+  <data name="Exports.Columns.EndDate" xml:space="preserve"><value>End date</value></data>
+  <data name="Exports.Columns.EnglishName" xml:space="preserve"><value>English name</value></data>
+  <data name="Exports.Columns.EnglishTitle" xml:space="preserve"><value>English title</value></data>
+  <data name="Exports.Columns.EnrolledAt" xml:space="preserve"><value>Enrolled at</value></data>
+  <data name="Exports.Columns.EnrolledCourses" xml:space="preserve"><value>Enrolled courses</value></data>
+  <data name="Exports.Columns.EnrollmentCohort" xml:space="preserve"><value>Enrollment cohort</value></data>
+  <data name="Exports.Columns.EnrollmentDate" xml:space="preserve"><value>Enrollment date</value></data>
+  <data name="Exports.Columns.EnrollmentStatus" xml:space="preserve"><value>Enrollment status</value></data>
+  <data name="Exports.Columns.EnrollmentType" xml:space="preserve"><value>Enrollment type</value></data>
+  <data name="Exports.Columns.EnrollmentYear" xml:space="preserve"><value>Enrollment year</value></data>
+  <data name="Exports.Columns.EntryMethod" xml:space="preserve"><value>Entry method</value></data>
+  <data name="Exports.Columns.Equipment" xml:space="preserve"><value>Equipment</value></data>
+  <data name="Exports.Columns.EstimatedTotalScore" xml:space="preserve"><value>Current estimated score</value></data>
+  <data name="Exports.Columns.Ethnicity" xml:space="preserve"><value>Ethnicity</value></data>
+  <data name="Exports.Columns.ExamRoom" xml:space="preserve"><value>Exam room</value></data>
+  <data name="Exports.Columns.ExamStatus" xml:space="preserve"><value>Exam status</value></data>
+  <data name="Exports.Columns.ExemptionApproval" xml:space="preserve"><value>Exemption approval</value></data>
+  <data name="Exports.Columns.FacilitiesCleanliness" xml:space="preserve"><value>Facilities cleanliness</value></data>
+  <data name="Exports.Columns.FinalEvaluation" xml:space="preserve"><value>Final evaluation</value></data>
+  <data name="Exports.Columns.FinalScore" xml:space="preserve"><value>Final exam score</value></data>
+  <data name="Exports.Columns.FitnessStatus" xml:space="preserve"><value>Fitness test status</value></data>
+  <data name="Exports.Columns.Floor" xml:space="preserve"><value>Floor</value></data>
+  <data name="Exports.Columns.FloorCleanliness" xml:space="preserve"><value>Floor cleanliness</value></data>
+  <data name="Exports.Columns.FloorCount" xml:space="preserve"><value>Floors</value></data>
+  <data name="Exports.Columns.Gender" xml:space="preserve"><value>Gender</value></data>
+  <data name="Exports.Columns.GradeEvaluationMethod" xml:space="preserve"><value>Grading method</value></data>
+  <data name="Exports.Columns.GradePoint" xml:space="preserve"><value>Grade points</value></data>
+  <data name="Exports.Columns.HireDate" xml:space="preserve"><value>Hire date</value></data>
+  <data name="Exports.Columns.IdentityNumber" xml:space="preserve"><value>Identity number</value></data>
+  <data name="Exports.Columns.InProgressCredits" xml:space="preserve"><value>Credits in progress</value></data>
+  <data name="Exports.Columns.Invigilators" xml:space="preserve"><value>Invigilators</value></data>
+  <data name="Exports.Columns.IssueDescription" xml:space="preserve"><value>Issue description</value></data>
+  <data name="Exports.Columns.LabProject" xml:space="preserve"><value>{0} · {1} ({2})</value></data>
+  <data name="Exports.Columns.LabProjectCount" xml:space="preserve"><value>Lab projects</value></data>
+  <data name="Exports.Columns.LectureHours" xml:space="preserve"><value>Lecture hours</value></data>
+  <data name="Exports.Columns.Level" xml:space="preserve"><value>Level</value></data>
+  <data name="Exports.Columns.Major" xml:space="preserve"><value>Major</value></data>
+  <data name="Exports.Columns.MajorRank" xml:space="preserve"><value>Major rank</value></data>
+  <data name="Exports.Columns.ManualReview" xml:space="preserve"><value>Manual review</value></data>
+  <data name="Exports.Columns.ManualReviewComment" xml:space="preserve"><value>Manual review comment</value></data>
+  <data name="Exports.Columns.MissingCourses" xml:space="preserve"><value>Missing courses</value></data>
+  <data name="Exports.Columns.MissingRequiredDimensionCount" xml:space="preserve"><value>Missing required dimensions</value></data>
+  <data name="Exports.Columns.Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Exports.Columns.Nationality" xml:space="preserve"><value>Nationality</value></data>
+  <data name="Exports.Columns.NativePlace" xml:space="preserve"><value>Place of origin</value></data>
+  <data name="Exports.Columns.Notes" xml:space="preserve"><value>Notes</value></data>
+  <data name="Exports.Columns.OccupantStudentNumber" xml:space="preserve"><value>Occupant student number</value></data>
+  <data name="Exports.Columns.OfferingCollege" xml:space="preserve"><value>Offering college</value></data>
+  <data name="Exports.Columns.OfferingCollegeCode" xml:space="preserve"><value>Offering college code</value></data>
+  <data name="Exports.Columns.OfferingDepartment" xml:space="preserve"><value>Offering department</value></data>
+  <data name="Exports.Columns.OverallGrade" xml:space="preserve"><value>Overall grade</value></data>
+  <data name="Exports.Columns.ParentBuildingCode" xml:space="preserve"><value>Building code</value></data>
+  <data name="Exports.Columns.ParentCampusCode" xml:space="preserve"><value>Campus code</value></data>
+  <data name="Exports.Columns.ParentCollegeCode" xml:space="preserve"><value>College code</value></data>
+  <data name="Exports.Columns.ParentMajorCode" xml:space="preserve"><value>Major code</value></data>
+  <data name="Exports.Columns.PassResult" xml:space="preserve"><value>Pass result</value></data>
+  <data name="Exports.Columns.PaymentStatus" xml:space="preserve"><value>Payment status</value></data>
+  <data name="Exports.Columns.Phone" xml:space="preserve"><value>Phone</value></data>
+  <data name="Exports.Columns.PoliticalStatus" xml:space="preserve"><value>Political status</value></data>
+  <data name="Exports.Columns.PostalCode" xml:space="preserve"><value>Postal code</value></data>
+  <data name="Exports.Columns.PracticeHours" xml:space="preserve"><value>Practical hours</value></data>
+  <data name="Exports.Columns.ProfessionalTitle" xml:space="preserve"><value>Professional title</value></data>
+  <data name="Exports.Columns.ProgramLength" xml:space="preserve"><value>Program length</value></data>
+  <data name="Exports.Columns.ProjectCode" xml:space="preserve"><value>Project code</value></data>
+  <data name="Exports.Columns.ProjectName" xml:space="preserve"><value>Project name</value></data>
+  <data name="Exports.Columns.PublishedAtUtc" xml:space="preserve"><value>Published at (UTC)</value></data>
+  <data name="Exports.Columns.PublishedLabGradeCount" xml:space="preserve"><value>Published lab grades</value></data>
+  <data name="Exports.Columns.Qq" xml:space="preserve"><value>QQ</value></data>
+  <data name="Exports.Columns.RegisteredAddress" xml:space="preserve"><value>Registered address</value></data>
+  <data name="Exports.Columns.RegularScore" xml:space="preserve"><value>Coursework score</value></data>
+  <data name="Exports.Columns.RequiredCourseCompletion" xml:space="preserve"><value>Required course completion</value></data>
+  <data name="Exports.Columns.RequiredCredits" xml:space="preserve"><value>Required credits</value></data>
+  <data name="Exports.Columns.ResidentialAddress" xml:space="preserve"><value>Residential address</value></data>
+  <data name="Exports.Columns.ResultGrade" xml:space="preserve"><value>Result grade</value></data>
+  <data name="Exports.Columns.ReviewComment" xml:space="preserve"><value>Review comment</value></data>
+  <data name="Exports.Columns.Role" xml:space="preserve"><value>Role</value></data>
+  <data name="Exports.Columns.RoomFloor" xml:space="preserve"><value>Room floor</value></data>
+  <data name="Exports.Columns.RoomGenderPolicy" xml:space="preserve"><value>Room gender policy</value></data>
+  <data name="Exports.Columns.RoomNumber" xml:space="preserve"><value>Room number</value></data>
+  <data name="Exports.Columns.RoomStatus" xml:space="preserve"><value>Room status</value></data>
+  <data name="Exports.Columns.RowNumber" xml:space="preserve"><value>No.</value></data>
+  <data name="Exports.Columns.RuleNotes" xml:space="preserve"><value>Rule notes</value></data>
+  <data name="Exports.Columns.SafetyCompliance" xml:space="preserve"><value>Safety compliance</value></data>
+  <data name="Exports.Columns.Score" xml:space="preserve"><value>Score</value></data>
+  <data name="Exports.Columns.SeatNumber" xml:space="preserve"><value>Seat no.</value></data>
+  <data name="Exports.Columns.SelectedAt" xml:space="preserve"><value>Selected at</value></data>
+  <data name="Exports.Columns.ShortName" xml:space="preserve"><value>Short name</value></data>
+  <data name="Exports.Columns.SortOrder" xml:space="preserve"><value>Sort order</value></data>
+  <data name="Exports.Columns.SpecialFlag" xml:space="preserve"><value>Special flag</value></data>
+  <data name="Exports.Columns.SpecialNotes" xml:space="preserve"><value>Special circumstances</value></data>
+  <data name="Exports.Columns.SpecialReason" xml:space="preserve"><value>Special reason</value></data>
+  <data name="Exports.Columns.StaffOrStudentNumber" xml:space="preserve"><value>Staff or student number</value></data>
+  <data name="Exports.Columns.StandardScore" xml:space="preserve"><value>Standard score</value></data>
+  <data name="Exports.Columns.StartDate" xml:space="preserve"><value>Start date</value></data>
+  <data name="Exports.Columns.Status" xml:space="preserve"><value>Status</value></data>
+  <data name="Exports.Columns.StudentNumber" xml:space="preserve"><value>Student number</value></data>
+  <data name="Exports.Columns.StudentStatus" xml:space="preserve"><value>Student status</value></data>
+  <data name="Exports.Columns.SubmittedAt" xml:space="preserve"><value>Submitted at</value></data>
+  <data name="Exports.Columns.TeacherNumber" xml:space="preserve"><value>Staff number</value></data>
+  <data name="Exports.Columns.TeacherType" xml:space="preserve"><value>Teacher type</value></data>
+  <data name="Exports.Columns.Teachers" xml:space="preserve"><value>Teachers</value></data>
+  <data name="Exports.Columns.TeachingClass" xml:space="preserve"><value>Teaching class</value></data>
+  <data name="Exports.Columns.TeachingClassCode" xml:space="preserve"><value>Teaching class code</value></data>
+  <data name="Exports.Columns.TeachingClassName" xml:space="preserve"><value>Teaching class name</value></data>
+  <data name="Exports.Columns.TeachingClassNumber" xml:space="preserve"><value>Teaching class number</value></data>
+  <data name="Exports.Columns.Term" xml:space="preserve"><value>Term</value></data>
+  <data name="Exports.Columns.TermSeason" xml:space="preserve"><value>Term season</value></data>
+  <data name="Exports.Columns.Time" xml:space="preserve"><value>Time</value></data>
+  <data name="Exports.Columns.TotalCredits" xml:space="preserve"><value>Total credits</value></data>
+  <data name="Exports.Columns.TotalHours" xml:space="preserve"><value>Total hours</value></data>
+  <data name="Exports.Columns.TotalScore" xml:space="preserve"><value>Total score</value></data>
+  <data name="Exports.Columns.TriggerValue" xml:space="preserve"><value>Trigger value</value></data>
+  <data name="Exports.Columns.UniversityYear" xml:space="preserve"><value>University year</value></data>
+  <data name="Exports.Columns.UnresolvedFailures" xml:space="preserve"><value>Unresolved failures</value></data>
+  <data name="Exports.Columns.Username" xml:space="preserve"><value>Username</value></data>
+  <data name="Exports.Columns.VenueNature" xml:space="preserve"><value>Teaching venue type</value></data>
+  <data name="Exports.Columns.WarningType" xml:space="preserve"><value>Warning type</value></data>
+  <data name="Exports.Columns.WeChat" xml:space="preserve"><value>WeChat</value></data>
+  <data name="Exports.Columns.WithdrawnAt" xml:space="preserve"><value>Withdrawn at</value></data>
+  <data name="Exports.ExamSignIn.Candidates" xml:space="preserve"><value>Candidates: {0}</value></data>
+  <data name="Exports.ExamSignIn.Course" xml:space="preserve"><value>Course: {0} {1} ({2})</value></data>
+  <data name="Exports.ExamSignIn.Headcount" xml:space="preserve"><value>Expected: ______  Present: ______  Absent: ______</value></data>
+  <data name="Exports.ExamSignIn.Invigilators" xml:space="preserve"><value>Invigilators: {0}</value></data>
+  <data name="Exports.ExamSignIn.NoCandidates" xml:space="preserve"><value>No candidates for this session</value></data>
+  <data name="Exports.ExamSignIn.Room" xml:space="preserve"><value>Exam room: {0}</value></data>
+  <data name="Exports.ExamSignIn.RoomSheet" xml:space="preserve"><value>Exam room</value></data>
+  <data name="Exports.ExamSignIn.SessionTitle" xml:space="preserve"><value>Exam room attendance sheet</value></data>
+  <data name="Exports.ExamSignIn.SummaryDetails" xml:space="preserve"><value>{0} · Sessions: {1} · Exported: {2:yyyy-MM-dd HH:mm}</value></data>
+  <data name="Exports.ExamSignIn.SummarySheet" xml:space="preserve"><value>Exam room summary</value></data>
+  <data name="Exports.ExamSignIn.SummaryTitle" xml:space="preserve"><value>{0} · Exam attendance</value></data>
+  <data name="Exports.ExamSignIn.Time" xml:space="preserve"><value>Exam time: {0:yyyy-MM-dd} {1:HH:mm}–{2:HH:mm}</value></data>
+  <data name="Exports.ExamSignIn.Unassigned" xml:space="preserve"><value>Unassigned</value></data>
+  <data name="Exports.ExamSignIn.UnassignedRoom" xml:space="preserve"><value>Room not assigned</value></data>
+  <data name="Exports.FileNames.AcademicWarnings" xml:space="preserve"><value>Academic warning records</value></data>
+  <data name="Exports.FileNames.AssessmentForecast" xml:space="preserve"><value>Comprehensive assessment forecast</value></data>
+  <data name="Exports.FileNames.AssessmentResults" xml:space="preserve"><value>Comprehensive assessment results</value></data>
+  <data name="Exports.FileNames.AttendanceSheet" xml:space="preserve"><value>Attendance sheet</value></data>
+  <data name="Exports.FileNames.CampusRegistrationAndPayment" xml:space="preserve"><value>Campus registration and payment</value></data>
+  <data name="Exports.FileNames.ClassRoster" xml:space="preserve"><value>Class roster</value></data>
+  <data name="Exports.FileNames.CourseAttendanceStatistics" xml:space="preserve"><value>Course attendance statistics</value></data>
+  <data name="Exports.FileNames.CourseGradeReport" xml:space="preserve"><value>Overall course grade analysis report</value></data>
+  <data name="Exports.FileNames.CurrentCourseEnrollments" xml:space="preserve"><value>Current student course enrollments</value></data>
+  <data name="Exports.FileNames.DegreeAwards" xml:space="preserve"><value>Degree award review</value></data>
+  <data name="Exports.FileNames.DormitoryHygiene" xml:space="preserve"><value>Dormitory hygiene scores</value></data>
+  <data name="Exports.FileNames.EnrollmentRoster" xml:space="preserve"><value>Enrollment roster</value></data>
+  <data name="Exports.FileNames.ExamAttendanceSheet" xml:space="preserve"><value>Exam attendance sheet</value></data>
+  <data name="Exports.FileNames.ExamPlan" xml:space="preserve"><value>Exam plan</value></data>
+  <data name="Exports.FileNames.FitnessResults" xml:space="preserve"><value>Fitness test results</value></data>
+  <data name="Exports.FileNames.GradeReport" xml:space="preserve"><value>Grade analysis report</value></data>
+  <data name="Exports.FileNames.GraduationAudit" xml:space="preserve"><value>Graduation eligibility audit</value></data>
+  <data name="Exports.FileNames.HousingDataAndAssignments" xml:space="preserve"><value>Housing data and assignments</value></data>
+  <data name="Exports.FileNames.MoodleCourseRoster" xml:space="preserve"><value>Moodle course class roster</value></data>
+  <data name="Exports.FileNames.MoodleRoster" xml:space="preserve"><value>Moodle roster</value></data>
+  <data name="Exports.FileNames.OtherExamResults" xml:space="preserve"><value>Other exam results</value></data>
+  <data name="Exports.FileNames.StudentBalances" xml:space="preserve"><value>Student balances</value></data>
+  <data name="Exports.FileNames.TeachingCalendar" xml:space="preserve"><value>Teaching calendar</value></data>
+  <data name="Exports.FileNames.ThesisArchive" xml:space="preserve"><value>Thesis archive-{0}.xlsx</value></data>
+  <data name="Exports.FileNames.Timetable" xml:space="preserve"><value>Timetable</value></data>
+  <data name="Exports.FileNames.TimetableBatch" xml:space="preserve"><value>Timetable batch export</value></data>
+  <data name="Exports.FileNames.UsersAndAccess" xml:space="preserve"><value>Users and access</value></data>
+  <data name="Exports.FileNames.VenueDisplayLinks" xml:space="preserve"><value>Venue display links</value></data>
+  <data name="Exports.ImportErrors.Details" xml:space="preserve"><value>Error details</value></data>
+  <data name="Exports.ImportErrors.Note" xml:space="preserve"><value>This file contains server validation results. The original import file is not retained.</value></data>
+  <data name="Exports.ImportErrors.Title" xml:space="preserve"><value>Import errors</value></data>
+  <data name="Exports.Notes.AssessmentForecastLimit" xml:space="preserve"><value>The live forecast excludes official ranks and cannot replace formal assessment and dimension locking.</value></data>
+  <data name="Exports.Notes.AssessmentResultsSnapshot" xml:space="preserve"><value>Scores and ranks come from the last successful calculation for this batch.</value></data>
+  <data name="Exports.Notes.FilteredAcrossPages" xml:space="preserve"><value>The export includes matching results from all pages.</value></data>
+  <data name="Exports.Notes.FilteredByAccess" xml:space="preserve"><value>The export follows the current filters and your account permissions.</value></data>
+  <data name="Exports.Notes.NoGradeSheet" xml:space="preserve"><value>No grade sheet</value></data>
+  <data name="Exports.Notes.PermittedAcrossPages" xml:space="preserve"><value>The export includes matching results you can access from all pages.</value></data>
+  <data name="Exports.Notes.StudentsWithinScope" xml:space="preserve"><value>The export includes students within your account permissions.</value></data>
+  <data name="Exports.Notes.TeachingClassLimit" xml:space="preserve"><value>The export includes up to 5,000 teaching classes.</value></data>
+  <data name="Exports.Sheets.AssessmentForecast" xml:space="preserve"><value>Live assessment forecast</value></data>
+  <data name="Exports.Sheets.AssessmentResults" xml:space="preserve"><value>Assessment results</value></data>
+  <data name="Exports.Sheets.BaseData" xml:space="preserve"><value>Base data</value></data>
+  <data name="Exports.Sheets.Building" xml:space="preserve"><value>Buildings</value></data>
+  <data name="Exports.Sheets.Campus" xml:space="preserve"><value>Campuses</value></data>
+  <data name="Exports.Sheets.Class" xml:space="preserve"><value>Administrative classes</value></data>
+  <data name="Exports.Sheets.Classroom" xml:space="preserve"><value>Classrooms</value></data>
+  <data name="Exports.Sheets.College" xml:space="preserve"><value>Colleges</value></data>
+  <data name="Exports.Sheets.CourseCatalog" xml:space="preserve"><value>Course catalog</value></data>
+  <data name="Exports.Sheets.CourseCategory" xml:space="preserve"><value>Course categories</value></data>
+  <data name="Exports.Sheets.CourseGrades" xml:space="preserve"><value>Course grades</value></data>
+  <data name="Exports.Sheets.CurrentCourseEnrollments" xml:space="preserve"><value>Current course enrollments</value></data>
+  <data name="Exports.Sheets.DisciplineRecords" xml:space="preserve"><value>Discipline records</value></data>
+  <data name="Exports.Sheets.DormitoryData" xml:space="preserve"><value>Dormitory data</value></data>
+  <data name="Exports.Sheets.ExperimentGrades" xml:space="preserve"><value>Course lab grades</value></data>
+  <data name="Exports.Sheets.Major" xml:space="preserve"><value>Majors</value></data>
+  <data name="Exports.Sheets.StudentCourseEnrollments" xml:space="preserve"><value>Course enrollment roster</value></data>
+  <data name="Exports.Sheets.StudentEnrollmentSummary" xml:space="preserve"><value>Student enrollment summary</value></data>
+  <data name="Exports.Sheets.StudentRegistry" xml:space="preserve"><value>Student registry</value></data>
+  <data name="Exports.Sheets.TeacherRegistry" xml:space="preserve"><value>Teacher registry</value></data>
+  <data name="Exports.Sheets.TeachingMonitoring" xml:space="preserve"><value>Teaching monitoring</value></data>
+  <data name="Exports.Sheets.Term" xml:space="preserve"><value>Academic terms</value></data>
+  <data name="Exports.Statistics.Assessment" xml:space="preserve"><value>Assessment method</value></data>
+  <data name="Exports.Statistics.ByBuilding" xml:space="preserve"><value>By building</value></data>
+  <data name="Exports.Statistics.ByCampus" xml:space="preserve"><value>By campus</value></data>
+  <data name="Exports.Statistics.ByPeriod" xml:space="preserve"><value>By period</value></data>
+  <data name="Exports.Statistics.ByWeekday" xml:space="preserve"><value>By weekday</value></data>
+  <data name="Exports.Statistics.ClassroomType" xml:space="preserve"><value>Classroom type</value></data>
+  <data name="Exports.Statistics.ClassroomUtilization" xml:space="preserve"><value>Classroom utilization</value></data>
+  <data name="Exports.Statistics.CollegeSummary" xml:space="preserve"><value>Summary by college</value></data>
+  <data name="Exports.Statistics.CourseNature" xml:space="preserve"><value>Course type</value></data>
+  <data name="Exports.Statistics.Courses" xml:space="preserve"><value>Course statistics</value></data>
+  <data name="Exports.Statistics.CoursesByCategory" xml:space="preserve"><value>Courses by category</value></data>
+  <data name="Exports.Statistics.CoursesByCollege" xml:space="preserve"><value>Courses by college</value></data>
+  <data name="Exports.Statistics.Credits" xml:space="preserve"><value>Credit distribution</value></data>
+  <data name="Exports.Statistics.EnrollmentTrends" xml:space="preserve"><value>Enrollment by year</value></data>
+  <data name="Exports.Statistics.GenderDistribution" xml:space="preserve"><value>Gender distribution</value></data>
+  <data name="Exports.Statistics.GpaDistribution" xml:space="preserve"><value>GPA distribution</value></data>
+  <data name="Exports.Statistics.GradeDistribution" xml:space="preserve"><value>Grade distribution</value></data>
+  <data name="Exports.Statistics.Grades" xml:space="preserve"><value>Grade statistics</value></data>
+  <data name="Exports.Statistics.Overall" xml:space="preserve"><value>Overall</value></data>
+  <data name="Exports.Statistics.PassRateByCollege" xml:space="preserve"><value>Pass rates by college</value></data>
+  <data name="Exports.Statistics.PassRateByCourse" xml:space="preserve"><value>Pass rates by course</value></data>
+  <data name="Exports.Statistics.PassRates" xml:space="preserve"><value>Pass rate statistics</value></data>
+  <data name="Exports.Statistics.StudentCountByClass" xml:space="preserve"><value>Students by class</value></data>
+  <data name="Exports.Statistics.StudentCountByCollege" xml:space="preserve"><value>Students by college</value></data>
+  <data name="Exports.Statistics.StudentCountByMajor" xml:space="preserve"><value>Students by major</value></data>
+  <data name="Exports.Statistics.StudentStatus" xml:space="preserve"><value>Student status</value></data>
+  <data name="Exports.Statistics.Students" xml:space="preserve"><value>Student statistics</value></data>
+  <data name="Exports.Statistics.TeacherDetails" xml:space="preserve"><value>Teacher details</value></data>
+  <data name="Exports.Statistics.TeacherTitle" xml:space="preserve"><value>By professional title</value></data>
+  <data name="Exports.Statistics.TeacherWorkload" xml:space="preserve"><value>Teacher workload statistics</value></data>
+  <data name="Exports.Statistics.TermTrend" xml:space="preserve"><value>Term trends</value></data>
+  <data name="Exports.Statistics.TopCourseAverages" xml:space="preserve"><value>Top 20 course averages</value></data>
+  <data name="Exports.ThesisArchive.Advisor" xml:space="preserve"><value>Advisor</value></data>
+  <data name="Exports.ThesisArchive.ArchiveStatus" xml:space="preserve"><value>Archive status</value></data>
+  <data name="Exports.ThesisArchive.Batch" xml:space="preserve"><value>Batch</value></data>
+  <data name="Exports.ThesisArchive.Bytes" xml:space="preserve"><value>Bytes</value></data>
+  <data name="Exports.ThesisArchive.Failed" xml:space="preserve"><value>Failed</value></data>
+  <data name="Exports.ThesisArchive.Filename" xml:space="preserve"><value>Filename</value></data>
+  <data name="Exports.ThesisArchive.Final" xml:space="preserve"><value>Final archived thesis</value></data>
+  <data name="Exports.ThesisArchive.FinalRequired" xml:space="preserve"><value>Final submission required</value></data>
+  <data name="Exports.ThesisArchive.FinalStatus" xml:space="preserve"><value>Final status</value></data>
+  <data name="Exports.ThesisArchive.GraduationYear" xml:space="preserve"><value>Graduation year</value></data>
+  <data name="Exports.ThesisArchive.Ineligible" xml:space="preserve"><value>Ineligible for archiving</value></data>
+  <data name="Exports.ThesisArchive.LatestFinalVersion" xml:space="preserve"><value>Latest final version</value></data>
+  <data name="Exports.ThesisArchive.Ledger" xml:space="preserve"><value>Results ledger</value></data>
+  <data name="Exports.ThesisArchive.Locked" xml:space="preserve"><value>Locked</value></data>
+  <data name="Exports.ThesisArchive.LockedAt" xml:space="preserve"><value>Locked at</value></data>
+  <data name="Exports.ThesisArchive.Manuscript" xml:space="preserve"><value>Thesis manuscript</value></data>
+  <data name="Exports.ThesisArchive.MaterialType" xml:space="preserve"><value>Material type</value></data>
+  <data name="Exports.ThesisArchive.Materials" xml:space="preserve"><value>Materials manifest</value></data>
+  <data name="Exports.ThesisArchive.Passed" xml:space="preserve"><value>Passed</value></data>
+  <data name="Exports.ThesisArchive.Pending" xml:space="preserve"><value>Awaiting college approval</value></data>
+  <data name="Exports.ThesisArchive.Proposal" xml:space="preserve"><value>Proposal materials</value></data>
+  <data name="Exports.ThesisArchive.PublishedAt" xml:space="preserve"><value>Published at</value></data>
+  <data name="Exports.ThesisArchive.PublishedDecision" xml:space="preserve"><value>Published decision</value></data>
+  <data name="Exports.ThesisArchive.PublishedGrade" xml:space="preserve"><value>Published grade</value></data>
+  <data name="Exports.ThesisArchive.Returned" xml:space="preserve"><value>Returned</value></data>
+  <data name="Exports.ThesisArchive.Title" xml:space="preserve"><value>Thesis title</value></data>
+  <data name="Exports.ThesisArchive.Unpublished" xml:space="preserve"><value>Result unpublished</value></data>
+  <data name="Exports.ThesisArchive.UploadedAt" xml:space="preserve"><value>Uploaded at</value></data>
+  <data name="Exports.ThesisArchive.Version" xml:space="preserve"><value>Version</value></data>
+  <data name="Exports.Timetable.CentralizedLab" xml:space="preserve"><value>Centralized</value></data>
+  <data name="Exports.Timetable.ExamTitle" xml:space="preserve"><value>[Exam] {0}</value></data>
+  <data name="Exports.Timetable.ExamsIncluded" xml:space="preserve"><value> · Exams included: {0}</value></data>
+  <data name="Exports.Timetable.ExcelDateAndPeriods" xml:space="preserve"><value>{0:yyyy-MM-dd} · Periods {1}–{2}</value></data>
+  <data name="Exports.Timetable.ExportedAt" xml:space="preserve"><value>Exported: {0:yyyy-MM-dd HH:mm}</value></data>
+  <data name="Exports.Timetable.Footer" xml:space="preserve"><value>{0} · Timetable export</value></data>
+  <data name="Exports.Timetable.LabArrangement" xml:space="preserve"><value>Lab</value></data>
+  <data name="Exports.Timetable.LabPrefix" xml:space="preserve"><value>[Lab] </value></data>
+  <data name="Exports.Timetable.LabTitle" xml:space="preserve"><value>[Lab] {0}</value></data>
+  <data name="Exports.Timetable.LabsIncluded" xml:space="preserve"><value> · Labs included: {0}</value></data>
+  <data name="Exports.Timetable.MissingTimetable" xml:space="preserve"><value>At least one timetable is required.</value></data>
+  <data name="Exports.Timetable.NoTimetable" xml:space="preserve"><value>No timetable is available for this term</value></data>
+  <data name="Exports.Timetable.PageNumber" xml:space="preserve"><value>Page {0}</value></data>
+  <data name="Exports.Timetable.PageTitle" xml:space="preserve"><value>Timetable</value></data>
+  <data name="Exports.Timetable.PdfExamDateAndPeriods" xml:space="preserve"><value>Exam date: {0:yyyy/M/d} · Periods {1}–{2}
+</value></data>
+  <data name="Exports.Timetable.PdfLabDateAndPeriods" xml:space="preserve"><value>Lab date: {0:yyyy/M/d} · Periods {1}–{2}
+</value></data>
+  <data name="Exports.Timetable.PdfWeeks" xml:space="preserve"><value>Weeks {0}–{1}</value></data>
+  <data name="Exports.Timetable.Period" xml:space="preserve"><value>Period {0}</value></data>
+  <data name="Exports.Timetable.PeriodHeader" xml:space="preserve"><value>Period / time</value></data>
+  <data name="Exports.Timetable.PlanArchived" xml:space="preserve"><value>Archived</value></data>
+  <data name="Exports.Timetable.PlanDraft" xml:space="preserve"><value>Draft</value></data>
+  <data name="Exports.Timetable.PlanPublished" xml:space="preserve"><value>Published</value></data>
+  <data name="Exports.Timetable.SelfScheduledLab" xml:space="preserve"><value>Self-booked</value></data>
+  <data name="Exports.Timetable.SheetName" xml:space="preserve"><value>Timetable</value></data>
+  <data name="Exports.Timetable.Title" xml:space="preserve"><value>{0} · {1} timetable</value></data>
+  <data name="Exports.Timetable.UnpublishedWithActivities" xml:space="preserve"><value>Regular timetable unpublished{0} · Exported: {1:yyyy-MM-dd HH:mm}</value></data>
+  <data name="Exports.Timetable.UnscheduledEntry" xml:space="preserve"><value>{0} · {1} · {2} · Weeks {3}–{4} · {5} hours/week</value></data>
+  <data name="Exports.Timetable.UnscheduledHeading" xml:space="preserve"><value>Courses outside the regular timetable</value></data>
+  <data name="Exports.Timetable.UnscheduledInfo" xml:space="preserve"><value>Teachers: {0} · Weeks {1}–{2} · {3} hours/week</value></data>
+  <data name="Exports.Timetable.UnscheduledTitle" xml:space="preserve"><value>Unscheduled courses</value></data>
+  <data name="Exports.Timetable.VersionLine" xml:space="preserve"><value>Version: {0} · Status: {1}{2} · Exported: {3:yyyy-MM-dd HH:mm}</value></data>
+  <data name="Exports.Timetable.Weekdays.Friday" xml:space="preserve"><value>Fri</value></data>
+  <data name="Exports.Timetable.Weekdays.Monday" xml:space="preserve"><value>Mon</value></data>
+  <data name="Exports.Timetable.Weekdays.Saturday" xml:space="preserve"><value>Sat</value></data>
+  <data name="Exports.Timetable.Weekdays.Sunday" xml:space="preserve"><value>Sun</value></data>
+  <data name="Exports.Timetable.Weekdays.Thursday" xml:space="preserve"><value>Thu</value></data>
+  <data name="Exports.Timetable.Weekdays.Tuesday" xml:space="preserve"><value>Tue</value></data>
+  <data name="Exports.Timetable.Weekdays.Wednesday" xml:space="preserve"><value>Wed</value></data>
+  <data name="Exports.Timetable.Weeks" xml:space="preserve"><value>Weeks {0}–{1}</value></data>
+  <data name="Exports.Values.Assessment.Coursework" xml:space="preserve"><value>Coursework</value></data>
+  <data name="Exports.Values.Assessment.Examination" xml:space="preserve"><value>Examination</value></data>
+  <data name="Exports.Values.CourseType.GeneralElective" xml:space="preserve"><value>General education elective</value></data>
+  <data name="Exports.Values.CourseType.GeneralRequired" xml:space="preserve"><value>General education requirement</value></data>
+  <data name="Exports.Values.CourseType.MajorElective" xml:space="preserve"><value>Major elective</value></data>
+  <data name="Exports.Values.CourseType.MajorRequired" xml:space="preserve"><value>Major requirement</value></data>
+  <data name="Exports.Values.CourseType.Practice" xml:space="preserve"><value>Practical course</value></data>
+  <data name="Exports.Values.DegreeRecommended" xml:space="preserve"><value>Recommended for award</value></data>
+  <data name="Exports.Values.DegreeWithheld" xml:space="preserve"><value>Withhold degree</value></data>
+  <data name="Exports.Values.DimensionLive" xml:space="preserve"><value>Live</value></data>
+  <data name="Exports.Values.DimensionLocked" xml:space="preserve"><value>Locked v{0}</value></data>
+  <data name="Exports.Values.Disabled" xml:space="preserve"><value>Disabled</value></data>
+  <data name="Exports.Values.Employment.Active" xml:space="preserve"><value>Active</value></data>
+  <data name="Exports.Values.Employment.Departed" xml:space="preserve"><value>Departed</value></data>
+  <data name="Exports.Values.Employment.OnLeave" xml:space="preserve"><value>On leave</value></data>
+  <data name="Exports.Values.Employment.Retired" xml:space="preserve"><value>Retired</value></data>
+  <data name="Exports.Values.Enabled" xml:space="preserve"><value>Enabled</value></data>
+  <data name="Exports.Values.Enrollment.Active" xml:space="preserve"><value>Active</value></data>
+  <data name="Exports.Values.Enrollment.Graduated" xml:space="preserve"><value>Graduated</value></data>
+  <data name="Exports.Values.Enrollment.Retained" xml:space="preserve"><value>Status retained</value></data>
+  <data name="Exports.Values.Enrollment.Suspended" xml:space="preserve"><value>Suspended</value></data>
+  <data name="Exports.Values.Enrollment.Withdrawn" xml:space="preserve"><value>Withdrawn</value></data>
+  <data name="Exports.Values.Excellent" xml:space="preserve"><value>Excellent</value></data>
+  <data name="Exports.Values.Fail" xml:space="preserve"><value>Fail</value></data>
+  <data name="Exports.Values.Female" xml:space="preserve"><value>Female</value></data>
+  <data name="Exports.Values.GenderNotSet" xml:space="preserve"><value>Unknown</value></data>
+  <data name="Exports.Values.Good" xml:space="preserve"><value>Good</value></data>
+  <data name="Exports.Values.Grading.Letter" xml:space="preserve"><value>Letter grade (A–E)</value></data>
+  <data name="Exports.Values.Grading.PassFail" xml:space="preserve"><value>Pass/fail</value></data>
+  <data name="Exports.Values.Grading.Percentage" xml:space="preserve"><value>Percentage</value></data>
+  <data name="Exports.Values.GraduationEligible" xml:space="preserve"><value>Eligible for graduation</value></data>
+  <data name="Exports.Values.GraduationIneligible" xml:space="preserve"><value>Not yet eligible</value></data>
+  <data name="Exports.Values.LabGradeStatus.Approved" xml:space="preserve"><value>Approved</value></data>
+  <data name="Exports.Values.LabGradeStatus.Draft" xml:space="preserve"><value>In progress</value></data>
+  <data name="Exports.Values.LabGradeStatus.Published" xml:space="preserve"><value>Published</value></data>
+  <data name="Exports.Values.LabGradeStatus.Returned" xml:space="preserve"><value>Returned</value></data>
+  <data name="Exports.Values.LabGradeStatus.Submitted" xml:space="preserve"><value>Awaiting review</value></data>
+  <data name="Exports.Values.Male" xml:space="preserve"><value>Male</value></data>
+  <data name="Exports.Values.No" xml:space="preserve"><value>No</value></data>
+  <data name="Exports.Values.Pass" xml:space="preserve"><value>Pass</value></data>
+  <data name="Exports.Values.TeacherType.External" xml:space="preserve"><value>External</value></data>
+  <data name="Exports.Values.TeacherType.Internal" xml:space="preserve"><value>Internal</value></data>
+  <data name="Exports.Values.TermSeason.Autumn" xml:space="preserve"><value>Autumn</value></data>
+  <data name="Exports.Values.TermSeason.Spring" xml:space="preserve"><value>Spring</value></data>
+  <data name="Exports.Values.TermSeason.Summer" xml:space="preserve"><value>Summer</value></data>
+  <data name="Exports.Values.Unknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="Exports.Values.Yes" xml:space="preserve"><value>Yes</value></data>
+  <data name="Exports.VenueDisplay.BuildingVacancy" xml:space="preserve"><value>Available classrooms in building</value></data>
+  <data name="Exports.VenueDisplay.ClassroomToday" xml:space="preserve"><value>Daily classroom schedule</value></data>
+  <data name="Exports.VenueDisplay.DisplayType" xml:space="preserve"><value>Display type</value></data>
+  <data name="Exports.VenueDisplay.RelativeLink" xml:space="preserve"><value>Relative URL</value></data>
+  <data name="Exports.VenueDisplay.Venue" xml:space="preserve"><value>Venue</value></data>
+</root>

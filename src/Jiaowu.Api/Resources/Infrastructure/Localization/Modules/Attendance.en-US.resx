@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Attendance.Appeal.AlreadyApproved" xml:space="preserve"><value>The appeal for this attendance record has already been approved.</value></data>
+  <data name="Attendance.Appeal.AlreadyPending" xml:space="preserve"><value>An appeal is already being processed.</value></data>
+  <data name="Attendance.Appeal.NotPending" xml:space="preserve"><value>This appeal is not pending.</value></data>
+  <data name="Attendance.Appeal.TaskArchived" xml:space="preserve"><value>An attendance appeal cannot be submitted for an archived teaching task.</value></data>
+  <data name="Attendance.CheckIn.ActivityMissing" xml:space="preserve"><value>Check-in activity information is missing.</value></data>
+  <data name="Attendance.CheckIn.DurationRange" xml:space="preserve"><value>The check-in duration must be between 1 and 180 minutes.</value></data>
+  <data name="Attendance.CheckIn.InvalidQrCode" xml:space="preserve"><value>This check-in QR code has expired. Scan the current code shown by your teacher.</value></data>
+  <data name="Attendance.CheckIn.LocationAccuracy" xml:space="preserve"><value>Location accuracy is too low. Try again when it is within {0} meters.</value></data>
+  <data name="Attendance.CheckIn.LocationMissing" xml:space="preserve"><value>A valid current location could not be obtained.</value></data>
+  <data name="Attendance.CheckIn.LocationRangeMissing" xml:space="preserve"><value>The check-in session has no valid location range configured.</value></data>
+  <data name="Attendance.CheckIn.LocationRequired" xml:space="preserve"><value>Obtain a valid check-in location.</value></data>
+  <data name="Attendance.CheckIn.MethodUnsupported" xml:space="preserve"><value>This check-in method is not supported.</value></data>
+  <data name="Attendance.CheckIn.NotOpen" xml:space="preserve"><value>Check-in has not started or has already ended.</value></data>
+  <data name="Attendance.CheckIn.OnlineCheckInUnavailable" xml:space="preserve"><value>Online self check-in is unavailable for this attendance sheet.</value></data>
+  <data name="Attendance.CheckIn.OutsideRadius" xml:space="preserve"><value>Your location is about {0} meters from the check-in point, outside the {1}-meter radius.</value></data>
+  <data name="Attendance.CheckIn.RadiusRange" xml:space="preserve"><value>The location check-in radius must be between 20 and 1,000 meters.</value></data>
+  <data name="Attendance.Class.NoActiveStudents" xml:space="preserve"><value>This class has no active students.</value></data>
+  <data name="Attendance.Counselor.NoClassesLinked" xml:space="preserve"><value>The current account is not linked to any classes.</value></data>
+  <data name="Attendance.Counselor.NotAssignedToClass" xml:space="preserve"><value>You are not the counselor for this class.</value></data>
+  <data name="Attendance.Errors.Title" xml:space="preserve"><value>Attendance operation could not be completed</value></data>
+  <data name="Attendance.Messages.DisqualificationCriteriaNotMet" xml:space="preserve"><value>The student does not yet meet attendance-based exam disqualification criteria.</value></data>
+  <data name="Attendance.Messages.MakeupExamAlreadyScheduled" xml:space="preserve"><value>Resolve the student's existing makeup exam arrangement first.</value></data>
+  <data name="Attendance.Messages.SubmittedGradeBlocksDisqualification" xml:space="preserve"><value>Resolve the submitted or published grade before revoking exam eligibility.</value></data>
+  <data name="Attendance.Messages.SubmittedGradeBlocksEligibilityChange" xml:space="preserve"><value>Resolve the submitted or published grade before changing exam eligibility.</value></data>
+  <data name="Attendance.Sheet.AlreadySubmitted" xml:space="preserve"><value>The attendance sheet has already been submitted.</value></data>
+  <data name="Attendance.Sheet.NoOnlineCheckIn" xml:space="preserve"><value>Roll call does not have an online check-in activity.</value></data>
+  <data name="Attendance.Sheet.NotQrCheckIn" xml:space="preserve"><value>This attendance sheet does not use QR code check-in.</value></data>
+  <data name="Attendance.Sheet.SubmittedCannotEdit" xml:space="preserve"><value>Submitted attendance sheets cannot be edited.</value></data>
+  <data name="Attendance.Sheet.SubmittedCannotImport" xml:space="preserve"><value>Attendance cannot be imported into a submitted sheet.</value></data>
+  <data name="Attendance.Sheet.SubmittedCheckInEnded" xml:space="preserve"><value>The attendance sheet is submitted and its check-in activity has ended.</value></data>
+  <data name="Attendance.Status.Absent" xml:space="preserve"><value>Absent</value></data>
+  <data name="Attendance.Status.Excused" xml:space="preserve"><value>Excused</value></data>
+  <data name="Attendance.Status.Late" xml:space="preserve"><value>Late</value></data>
+  <data name="Attendance.Status.Leave" xml:space="preserve"><value>On leave</value></data>
+  <data name="Attendance.Status.Present" xml:space="preserve"><value>Present</value></data>
+  <data name="Attendance.StudentProfile.NotLinked" xml:space="preserve"><value>The current account is not linked to a student record.</value></data>
+  <data name="Attendance.Task.ArchivedCannotCreate" xml:space="preserve"><value>This teaching task is archived. Attendance sheets cannot be created.</value></data>
+  <data name="Attendance.Task.ArchivedCheckInStopped" xml:space="preserve"><value>The teaching task is archived and its check-in activity has stopped.</value></data>
+</root>

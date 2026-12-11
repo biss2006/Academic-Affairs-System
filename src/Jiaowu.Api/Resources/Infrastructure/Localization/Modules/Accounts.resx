@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="AccountSecurity.Import.InvalidVerificationCode" xml:space="preserve"><value>验证码不正确或已过期。</value></data>
+  <data name="AccountSecurity.Messages.DisableTwoFactorBeforeReset" xml:space="preserve"><value>双重验证已启用，请先关闭后再重新设置。</value></data>
+  <data name="AccountSecurity.Messages.PasswordIncorrect" xml:space="preserve"><value>当前密码不正确。</value></data>
+  <data name="AccountSecurity.Messages.SecretCreationFailed" xml:space="preserve"><value>无法创建验证器密钥。</value></data>
+  <data name="AccountSecurity.Messages.TwoFactorAlreadyEnabled" xml:space="preserve"><value>双重验证已启用。</value></data>
+  <data name="AccountSecurity.Messages.VerificationFailed" xml:space="preserve"><value>验证失败</value></data>
+  <data name="Auth.Captcha.MathImage" xml:space="preserve"><value>请计算图片中的算式</value></data>
+  <data name="Auth.Captcha.OneClick" xml:space="preserve"><value>请确认你是真人</value></data>
+  <data name="Auth.Captcha.Selection" xml:space="preserve"><value>请选择与图片中字符相同的一项</value></data>
+  <data name="Auth.Captcha.TextImage" xml:space="preserve"><value>请输入图中的字符</value></data>
+  <data name="Auth.Messages.ActivationFailed" xml:space="preserve"><value>账号激活失败</value></data>
+  <data name="Auth.Messages.InvalidActivationCode" xml:space="preserve"><value>验证码无效、已过期或账号已停用。</value></data>
+  <data name="Auth.Messages.InvalidCredentialsOrDisabled" xml:space="preserve"><value>账号或密码不正确，或账号已停用。</value></data>
+  <data name="Auth.Messages.InvalidDeviceVerificationCode" xml:space="preserve"><value>验证码无效、已过期或与当前设备不匹配，请重新验证。</value></data>
+  <data name="Auth.Messages.LoginFailed" xml:space="preserve"><value>登录失败</value></data>
+  <data name="Auth.Messages.SessionExpired" xml:space="preserve"><value>登录已过期或刷新令牌已失效，请重新登录。</value></data>
+  <data name="Auth.Messages.SessionExpiredTitle" xml:space="preserve"><value>登录已过期</value></data>
+  <data name="Auth.Messages.VerificationFailed" xml:space="preserve"><value>安全验证失败</value></data>
+  <data name="Passkey.Credentials.AccountLimit" xml:space="preserve"><value>每个账号最多保存 {0} 个 Passkey。</value></data>
+  <data name="Passkey.Messages.AlreadyBound" xml:space="preserve"><value>该 Passkey 已经绑定到平台账号。</value></data>
+  <data name="Passkey.Messages.AlreadyExistsTitle" xml:space="preserve"><value>Passkey 已存在</value></data>
+  <data name="Passkey.Messages.DisabledTitle" xml:space="preserve"><value>Passkey 未启用</value></data>
+  <data name="Passkey.Messages.InvalidCredential" xml:space="preserve"><value>浏览器返回的 Passkey 凭据无效，请重新尝试。</value></data>
+  <data name="Passkey.Messages.InvalidRequest" xml:space="preserve"><value>本次 Passkey 请求已过期、已使用或不属于当前账号，请重新开始。</value></data>
+  <data name="Passkey.Messages.LimitReached" xml:space="preserve"><value>Passkey 数量已达上限</value></data>
+  <data name="Passkey.Messages.PasskeyInvalidOrAccountDisabled" xml:space="preserve"><value>Passkey 无效、已过期或账号已停用。</value></data>
+  <data name="Passkey.Messages.PasswordIncorrect" xml:space="preserve"><value>当前密码不正确。</value></data>
+  <data name="Passkey.Messages.RequestExpiredTitle" xml:space="preserve"><value>Passkey 请求已失效</value></data>
+  <data name="Passkey.Messages.SignInFailed" xml:space="preserve"><value>登录失败</value></data>
+  <data name="Passkey.Messages.SiteNotConfigured" xml:space="preserve"><value>管理员尚未为当前站点配置 Passkey 的 RP ID 与安全 Origin。</value></data>
+  <data name="Passkey.Messages.VerificationFailed" xml:space="preserve"><value>验证失败</value></data>
+  <data name="Passkey.Messages.VerificationFailedTitle" xml:space="preserve"><value>Passkey 验证失败</value></data>
+  <data name="Sso.Messages.BindingFailed" xml:space="preserve"><value>账户绑定失败</value></data>
+  <data name="Sso.Messages.InvalidCredentialsOrDisabled" xml:space="preserve"><value>平台账号或密码不正确，或账号已停用。</value></data>
+  <data name="Sso.Messages.SsoFailed" xml:space="preserve"><value>统一身份认证失败</value></data>
+  <data name="StudentActivationTickets.Messages.AccountAlreadyActive" xml:space="preserve"><value>该学生账号已经激活。</value></data>
+  <data name="Users.Counselors.ClassesAlreadyAssigned" xml:space="preserve"><value>以下行政班已绑定其他辅导员：{0}。请先在行政班管理中完成交接。</value></data>
+  <data name="Users.Import.CannotDisableCurrentAccount" xml:space="preserve"><value>第 {0} 行：不能停用当前登录账号。</value></data>
+  <data name="Users.Import.CannotRemoveOwnSuperAdmin" xml:space="preserve"><value>第 {0} 行：不能移除当前账号的超级管理员角色。</value></data>
+  <data name="Users.Import.DuplicateUsername" xml:space="preserve"><value>第 {0} 行：登录账号“{1}”在文件中重复。</value></data>
+  <data name="Users.Import.EmployeeNumberLinked" xml:space="preserve"><value>第 {0} 行：工号“{1}”已关联其他账号。</value></data>
+  <data name="Users.Import.EmployeeNumberRepeated" xml:space="preserve"><value>第 {0} 行：工号“{1}”在文件中关联了多个账号。</value></data>
+  <data name="Users.Import.EmployeeNumberRequired" xml:space="preserve"><value>第 {0} 行：教师角色必须填写有效工号。</value></data>
+  <data name="Users.Import.InitialPasswordTooShort" xml:space="preserve"><value>第 {0} 行：新账号的初始密码至少需要 8 位。</value></data>
+  <data name="Users.Import.InvalidRoles" xml:space="preserve"><value>第 {0} 行：无效角色“{1}”。</value></data>
+  <data name="Users.Import.PasswordTooShort" xml:space="preserve"><value>第 {0} 行：密码至少需要 8 位。</value></data>
+  <data name="Users.Import.RoleRequired" xml:space="preserve"><value>第 {0} 行：“角色”至少填写一个角色。</value></data>
+  <data name="Users.Import.StudentNumberLinked" xml:space="preserve"><value>第 {0} 行：学号“{1}”已关联其他账号。</value></data>
+  <data name="Users.Import.StudentNumberRepeated" xml:space="preserve"><value>第 {0} 行：学号“{1}”在文件中关联了多个账号。</value></data>
+  <data name="Users.Import.StudentNumberRequired" xml:space="preserve"><value>第 {0} 行：学生角色必须填写有效学号。</value></data>
+  <data name="Users.Messages.AccountLinkConflict" xml:space="preserve"><value>账号关联冲突</value></data>
+  <data name="Users.Messages.CannotDisableCurrentAccount" xml:space="preserve"><value>不能停用当前登录账号。</value></data>
+  <data name="Users.Messages.CannotRemoveCurrentSuperAdminRole" xml:space="preserve"><value>不能移除当前账号的超级管理员角色。</value></data>
+  <data name="Users.Messages.CounselorClassesOutsideCollege" xml:space="preserve"><value>辅导员只能绑定所属学院的行政班。</value></data>
+  <data name="Users.Messages.CounselorRequiredForClassScope" xml:space="preserve"><value>只有辅导员角色可以绑定所带行政班。</value></data>
+  <data name="Users.Messages.InvalidAdministrativeClasses" xml:space="preserve"><value>所选行政班中包含不存在的记录。</value></data>
+  <data name="Users.Messages.InvalidRoles" xml:space="preserve"><value>无效角色：{0}</value></data>
+  <data name="Users.Messages.RoleRequired" xml:space="preserve"><value>至少需要分配一个角色。</value></data>
+  <data name="Users.Messages.StudentLinkedElsewhere" xml:space="preserve"><value>该学生档案已经关联其他账号。</value></data>
+  <data name="Users.Messages.StudentRecordNotFound" xml:space="preserve"><value>未找到与该学号对应的学生档案。</value></data>
+  <data name="Users.Messages.TeacherLinkedElsewhere" xml:space="preserve"><value>该教师档案已经关联其他账号。</value></data>
+  <data name="Users.Messages.TeacherOrStudentNumberRequired" xml:space="preserve"><value>教师或学生角色必须填写对应的工号/学号。</value></data>
+  <data name="Users.Messages.TeacherRecordNotFound" xml:space="preserve"><value>未找到与该工号对应的教师档案。</value></data>
+  <data name="UsersExcel.Messages.NoAccountsToImport" xml:space="preserve"><value>Excel 中没有可导入的账号。</value></data>
+</root>

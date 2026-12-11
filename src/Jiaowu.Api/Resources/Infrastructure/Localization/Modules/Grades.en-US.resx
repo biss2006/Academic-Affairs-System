@@ -1,0 +1,210 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="GradeAnalytics.Benchmarks.Class" xml:space="preserve"><value>Class</value></data>
+  <data name="GradeAnalytics.Benchmarks.College" xml:space="preserve"><value>College</value></data>
+  <data name="GradeAnalytics.Benchmarks.Major" xml:space="preserve"><value>Major</value></data>
+  <data name="GradeAnalytics.Benchmarks.University" xml:space="preserve"><value>University</value></data>
+  <data name="GradeAnalytics.Benchmarks.UniversityCourse" xml:space="preserve"><value>University course</value></data>
+  <data name="GradeAnalytics.Messages.BatchSizeOutOfRange" xml:space="preserve"><value>The refresh batch size must be between 1 and 5,000.</value></data>
+  <data name="GradeAnalytics.Messages.CommentCursorIncomplete" xml:space="preserve"><value>The comment cursor is incomplete.</value></data>
+  <data name="GradeAnalytics.Messages.CommentRequired" xml:space="preserve"><value>Enter a comment.</value></data>
+  <data name="GradeAnalytics.Messages.CommentTooLong" xml:space="preserve"><value>Comments must be at most 1,000 characters.</value></data>
+  <data name="GradeAnalytics.Messages.RecalculateBeforeExport" xml:space="preserve"><value>Recalculate the teaching class and wait for the statistics to be ready before exporting.</value></data>
+  <data name="GradeAnalytics.Messages.RefreshIntervalOutOfRange" xml:space="preserve"><value>The refresh interval must be between 10 seconds and 24 hours.</value></data>
+  <data name="GradeAnalytics.Messages.ReplyCursorIncomplete" xml:space="preserve"><value>The reply cursor is incomplete.</value></data>
+  <data name="GradeAnalytics.Messages.ReplyLength" xml:space="preserve"><value>Enter a reply of 1 to 1,000 characters.</value></data>
+  <data name="GradeAnalytics.Messages.StatisticsNotReady" xml:space="preserve"><value>Grade statistics have not been generated</value></data>
+  <data name="GradeAnalytics.Messages.UnsupportedReaction" xml:space="preserve"><value>This reaction is unsupported.</value></data>
+  <data name="GradeAppeals.Messages.AdjustedRatingRequired" xml:space="preserve"><value>When upholding a letter grade or pass/fail appeal, enter a valid corrected grade.</value></data>
+  <data name="GradeAppeals.Messages.AdjustedScoreOutOfRange" xml:space="preserve"><value>When upholding a numeric grade appeal, enter a corrected score between 0 and 100.</value></data>
+  <data name="GradeAppeals.Messages.AlreadyProcessed" xml:space="preserve"><value>This grade appeal has already been reviewed.</value></data>
+  <data name="GradeAppeals.Messages.AppealWindowExpired" xml:space="preserve"><value>The {0}-day appeal period after publication has ended.</value></data>
+  <data name="GradeAppeals.Messages.ArchivedClassCannotAppeal" xml:space="preserve"><value>This teaching class has ended and been archived. Contact academic affairs about historical grades.</value></data>
+  <data name="GradeAppeals.Messages.ArchivedGradeCannotEdit" xml:space="preserve"><value>This teaching class has ended and been archived. Its historical grades cannot be edited here.</value></data>
+  <data name="GradeAppeals.Messages.InvalidPagination" xml:space="preserve"><value>Page must be greater than 0 and page size must be between 1 and 100.</value></data>
+  <data name="GradeAppeals.Messages.OnlyPendingCanWithdraw" xml:space="preserve"><value>Only pending appeals can be withdrawn.</value></data>
+  <data name="GradeAppeals.Messages.OperationFailed" xml:space="preserve"><value>The grade appeal operation could not be completed</value></data>
+  <data name="GradeAppeals.Messages.PendingAppealOrChange" xml:space="preserve"><value>This grade already has an unresolved appeal or modification.</value></data>
+  <data name="GradeAppeals.Messages.PublishedGradeRequired" xml:space="preserve"><value>Only officially published grades can be appealed.</value></data>
+  <data name="GradeReports.Chart.ClassAverageCaption" xml:space="preserve"><value>Figure 2. Average scores by class for this course and term</value></data>
+  <data name="GradeReports.Chart.ClassAverages" xml:space="preserve"><value>Class average comparison chart</value></data>
+  <data name="GradeReports.Chart.ClassScoreBandsCaption" xml:space="preserve"><value>Figure 1. Students per score band in this class</value></data>
+  <data name="GradeReports.Chart.CourseScoreBands" xml:space="preserve"><value>Overall course score distribution</value></data>
+  <data name="GradeReports.Chart.CourseScoreBandsCaption" xml:space="preserve"><value>Figure 1. Students per score band across all valid grades in scope</value></data>
+  <data name="GradeReports.Chart.History" xml:space="preserve"><value>Average grades over time</value></data>
+  <data name="GradeReports.Chart.HistoryCaption" xml:space="preserve"><value>Figure 3. Course averages across the university and for this instructor over time</value></data>
+  <data name="GradeReports.Chart.InstructorSeries" xml:space="preserve"><value>Instructor</value></data>
+  <data name="GradeReports.Chart.ScoreBands" xml:space="preserve"><value>Score distribution chart</value></data>
+  <data name="GradeReports.Chart.UniversitySeries" xml:space="preserve"><value>University</value></data>
+  <data name="GradeReports.CollegeComparisonExplanation" xml:space="preserve"><value>Results are grouped by students’ college to show differences across college cohorts.</value></data>
+  <data name="GradeReports.Column.AdministrativeClasses" xml:space="preserve"><value>Administrative classes</value></data>
+  <data name="GradeReports.Column.Average" xml:space="preserve"><value>Average</value></data>
+  <data name="GradeReports.Column.ClassAndTeacher" xml:space="preserve"><value>Class / teacher</value></data>
+  <data name="GradeReports.Column.Count" xml:space="preserve"><value>Students</value></data>
+  <data name="GradeReports.Column.Course" xml:space="preserve"><value>Course</value></data>
+  <data name="GradeReports.Column.Coverage" xml:space="preserve"><value>Coverage</value></data>
+  <data name="GradeReports.Column.Details" xml:space="preserve"><value>Details</value></data>
+  <data name="GradeReports.Column.ExcellentCount" xml:space="preserve"><value>Distinctions</value></data>
+  <data name="GradeReports.Column.ExcellentRate" xml:space="preserve"><value>Distinction rate</value></data>
+  <data name="GradeReports.Column.GeneratedAt" xml:space="preserve"><value>Generated at</value></data>
+  <data name="GradeReports.Column.GroupName" xml:space="preserve"><value>Group</value></data>
+  <data name="GradeReports.Column.GroupType" xml:space="preserve"><value>Group type</value></data>
+  <data name="GradeReports.Column.Instructor" xml:space="preserve"><value>Instructor</value></data>
+  <data name="GradeReports.Column.Item" xml:space="preserve"><value>Item</value></data>
+  <data name="GradeReports.Column.LowerBound" xml:space="preserve"><value>Lower bound</value></data>
+  <data name="GradeReports.Column.MainFindings" xml:space="preserve"><value>Main findings</value></data>
+  <data name="GradeReports.Column.Maximum" xml:space="preserve"><value>Highest</value></data>
+  <data name="GradeReports.Column.Median" xml:space="preserve"><value>Median</value></data>
+  <data name="GradeReports.Column.Metric" xml:space="preserve"><value>Measure</value></data>
+  <data name="GradeReports.Column.Minimum" xml:space="preserve"><value>Lowest</value></data>
+  <data name="GradeReports.Column.OfferingCollege" xml:space="preserve"><value>Offering college</value></data>
+  <data name="GradeReports.Column.PassRate" xml:space="preserve"><value>Pass rate</value></data>
+  <data name="GradeReports.Column.PassedCount" xml:space="preserve"><value>Passed</value></data>
+  <data name="GradeReports.Column.Population" xml:space="preserve"><value>Population</value></data>
+  <data name="GradeReports.Column.Result" xml:space="preserve"><value>Result</value></data>
+  <data name="GradeReports.Column.ScoreBand" xml:space="preserve"><value>Score band</value></data>
+  <data name="GradeReports.Column.Share" xml:space="preserve"><value>Share</value></data>
+  <data name="GradeReports.Column.StandardDeviation" xml:space="preserve"><value>Std. dev.</value></data>
+  <data name="GradeReports.Column.StudentCollege" xml:space="preserve"><value>Students’ college</value></data>
+  <data name="GradeReports.Column.TeacherAverage" xml:space="preserve"><value>Instructor average</value></data>
+  <data name="GradeReports.Column.TeacherCount" xml:space="preserve"><value>Instructor count</value></data>
+  <data name="GradeReports.Column.TeacherPassRate" xml:space="preserve"><value>Instructor pass rate</value></data>
+  <data name="GradeReports.Column.TeachingClass" xml:space="preserve"><value>Teaching class</value></data>
+  <data name="GradeReports.Column.TeachingClassCount" xml:space="preserve"><value>Classes</value></data>
+  <data name="GradeReports.Column.Term" xml:space="preserve"><value>Term</value></data>
+  <data name="GradeReports.Column.TermAndClass" xml:space="preserve"><value>Term / class</value></data>
+  <data name="GradeReports.Column.TermCount" xml:space="preserve"><value>Terms</value></data>
+  <data name="GradeReports.Column.UniversityAverage" xml:space="preserve"><value>University average</value></data>
+  <data name="GradeReports.Column.UniversityCount" xml:space="preserve"><value>University count</value></data>
+  <data name="GradeReports.Column.UniversityPassRate" xml:space="preserve"><value>University pass rate</value></data>
+  <data name="GradeReports.Column.UpdatedAt" xml:space="preserve"><value>Statistics updated</value></data>
+  <data name="GradeReports.Column.UpperBound" xml:space="preserve"><value>Upper bound</value></data>
+  <data name="GradeReports.Column.ValidCount" xml:space="preserve"><value>Valid grades</value></data>
+  <data name="GradeReports.Footer.Page" xml:space="preserve"><value>Page {0}</value></data>
+  <data name="GradeReports.Header" xml:space="preserve"><value>Grade analysis report  |  {0}</value></data>
+  <data name="GradeReports.Methodology.ClassComparisons" xml:space="preserve"><value>3. Class comparisons cover the current term. Historical comparisons show weighted university-wide and instructor-specific results for this course.</value></data>
+  <data name="GradeReports.Methodology.ClassMeasures" xml:space="preserve"><value>2. Passing requires at least 60 points and distinction at least 90. The average, median, and standard deviation use the same set of valid grades.</value></data>
+  <data name="GradeReports.Methodology.ClassPopulation" xml:space="preserve"><value>1. This report uses valid, published grades included in the current statistics job. It omits drafts, unpublished grades, and individual student results.</value></data>
+  <data name="GradeReports.Methodology.CourseComparisons" xml:space="preserve"><value>3. Students are grouped by their college. Class comparisons include teaching classes within the selected scope.</value></data>
+  <data name="GradeReports.Methodology.CourseMeasures" xml:space="preserve"><value>2. Passing requires at least 60 points and distinction at least 90. The overall average, pass rate, and distinction rate are weighted by student count.</value></data>
+  <data name="GradeReports.Methodology.CoursePopulation" xml:space="preserve"><value>1. This report uses valid, published grades included in the course statistics job. It omits drafts, unpublished grades, and individual student results.</value></data>
+  <data name="GradeReports.Methodology.Use" xml:space="preserve"><value>4. Use these statistics to improve teaching. Consider sample size, course difficulty, and assessment methods when interpreting results.</value></data>
+  <data name="GradeReports.ScopeBenchmarksExplanation" xml:space="preserve"><value>Benchmarks use the current course and term. When a teaching class includes students from more than one administrative class, available benchmarks are listed separately.</value></data>
+  <data name="GradeReports.Section.AnnualTrends" xml:space="preserve"><value>5. Grade trends over time</value></data>
+  <data name="GradeReports.Section.ClassComparisons" xml:space="preserve"><value>5. Comparison across teaching classes</value></data>
+  <data name="GradeReports.Section.CollegeComparisons" xml:space="preserve"><value>4. Comparison by students’ college</value></data>
+  <data name="GradeReports.Section.Methodology" xml:space="preserve"><value>6. Methodology and use</value></data>
+  <data name="GradeReports.Section.PeerClasses" xml:space="preserve"><value>3. Comparison across classes for this course</value></data>
+  <data name="GradeReports.Section.ScopeBenchmarks" xml:space="preserve"><value>4. Benchmarks by group</value></data>
+  <data name="GradeReports.Section.ScoreDistribution" xml:space="preserve"><value>2. Score distribution</value></data>
+  <data name="GradeReports.Section.Summary" xml:space="preserve"><value>1. Summary</value></data>
+  <data name="GradeReports.Section.TermTrends" xml:space="preserve"><value>3. Grade trends by term</value></data>
+  <data name="GradeReports.Summary.Class" xml:space="preserve"><value>This class includes {0} valid grades. The average is {1}, median {2}, pass rate {3}, and distinction rate {4}. </value></data>
+  <data name="GradeReports.Summary.ClassComparison" xml:space="preserve"><value>Compared with this course across the university this term, the average is {0} and the pass rate is {1}. </value></data>
+  <data name="GradeReports.Summary.ClassRange" xml:space="preserve"><value>The standard deviation is {0:0.00} and scores range from {1} to {2}. Consider the score distribution, class comparisons, and historical trends together. </value></data>
+  <data name="GradeReports.Summary.Course" xml:space="preserve"><value>This course includes {0} valid grades across {1} term(s) and {2} teaching class(es). The average is {3}, pass rate {4}, and distinction rate {5}. </value></data>
+  <data name="GradeReports.Summary.CourseRange" xml:space="preserve"><value>Scores range from {0} to {1}. Consider term trends, students’ colleges, and differences across teaching classes. </value></data>
+  <data name="GradeReports.Summary.LatestTerm" xml:space="preserve"><value>The most recent term is {0}, with an average of {1} and a pass rate of {2}. </value></data>
+  <data name="GradeReports.Summary.PopularBand" xml:space="preserve"><value>The largest score band is {0}, with {1} students ({2}). </value></data>
+  <data name="GradeReports.Title.Class" xml:space="preserve"><value>Grade analysis report</value></data>
+  <data name="GradeReports.Title.ClassSubject" xml:space="preserve"><value>Teaching class grade statistics and comparisons</value></data>
+  <data name="GradeReports.Title.ClassWithCourse" xml:space="preserve"><value>{0} grade analysis report</value></data>
+  <data name="GradeReports.Title.Course" xml:space="preserve"><value>Course grade analysis report</value></data>
+  <data name="GradeReports.Title.CourseSubject" xml:space="preserve"><value>Overall course grade statistics and teaching quality analysis</value></data>
+  <data name="GradeReports.Title.CourseWithCourse" xml:space="preserve"><value>{0} overall course grade analysis report</value></data>
+  <data name="GradeReports.Value.Count" xml:space="preserve"><value>{0}</value></data>
+  <data name="GradeReports.Value.Coverage" xml:space="preserve"><value>{0} term(s), {1} teaching class(es)</value></data>
+  <data name="GradeReports.Value.Grades" xml:space="preserve"><value>{0}</value></data>
+  <data name="GradeReports.Value.Higher" xml:space="preserve"><value>{0:0.0} {1} higher</value></data>
+  <data name="GradeReports.Value.Lower" xml:space="preserve"><value>{0:0.0} {1} lower</value></data>
+  <data name="GradeReports.Value.NoDifference" xml:space="preserve"><value>unchanged</value></data>
+  <data name="GradeReports.Value.NoUpperBound" xml:space="preserve"><value>No upper bound</value></data>
+  <data name="GradeReports.Value.PercentagePoints" xml:space="preserve"><value>percentage points</value></data>
+  <data name="GradeReports.Value.Points" xml:space="preserve"><value>points</value></data>
+  <data name="GradeReports.Value.PublishedGrades" xml:space="preserve"><value>{0} valid published grades</value></data>
+  <data name="GradeReports.Value.SelectedClass" xml:space="preserve"><value> (current)</value></data>
+  <data name="GradeReports.Value.Students" xml:space="preserve"><value>{0}</value></data>
+  <data name="Grades.Errors.ABCDEThresholdsMustSatisfyABCD" xml:space="preserve"><value>ABCDE thresholds must satisfy A &gt; B &gt; C &gt; D.</value></data>
+  <data name="Grades.Errors.AGradeSheetAlreadyExistsForThisTeachingClass" xml:space="preserve"><value>A grade sheet already exists for this teaching class.</value></data>
+  <data name="Grades.Errors.ASelectedStudentSGradeBatchIsAlreadyUnderReviewOrPublished" xml:space="preserve"><value>A selected student's grade batch is already under review or published.</value></data>
+  <data name="Grades.Errors.ComponentGradesMustBeBetween0And100" xml:space="preserve"><value>Component grades must be between 0 and 100.</value></data>
+  <data name="Grades.Errors.CourseworkFinalExamAndComponentWeightsMustTotal100" xml:space="preserve"><value>Coursework, final exam and component weights must total 100%.</value></data>
+  <data name="Grades.Errors.EnterRevisionCommentsWhenReturningGrades" xml:space="preserve"><value>Enter revision comments when returning grades.</value></data>
+  <data name="Grades.Errors.ExamStatusCannotBeChangedAfterAComponentIsSubmitted" xml:space="preserve"><value>Exam status cannot be changed after a component is submitted.</value></data>
+  <data name="Grades.Errors.ForLetterGradingSelectABCDOrE" xml:space="preserve"><value>For letter grading, select A, B, C, D or E.</value></data>
+  <data name="Grades.Errors.ForPassFailGradingSelectPassOrFail" xml:space="preserve"><value>For pass/fail grading, select Pass or Fail.</value></data>
+  <data name="Grades.Errors.GradeThresholdsMustBeBetween0And100" xml:space="preserve"><value>Grade thresholds must be between 0 and 100.</value></data>
+  <data name="Grades.Errors.GradesCanOnlyBeImportedIntoDraftOrReturnedGradeSheets" xml:space="preserve"><value>Grades can only be imported into draft or returned grade sheets.</value></data>
+  <data name="Grades.Errors.GradesMustBeBetween0And100" xml:space="preserve"><value>Grades must be between 0 and 100.</value></data>
+  <data name="Grades.Errors.LabGradesCannotBeImportedAfterSubmission" xml:space="preserve"><value>Lab grades cannot be imported after submission.</value></data>
+  <data name="Grades.Errors.LetterResultsCannotBeEnteredForPercentageGrading" xml:space="preserve"><value>Letter results cannot be entered for percentage grading.</value></data>
+  <data name="Grades.Errors.NotesCannotBeChangedAfterGradesEnterTheReviewAndPublicationProcess" xml:space="preserve"><value>Notes cannot be changed after grades enter the review and publication process.</value></data>
+  <data name="Grades.Errors.OnlyApprovedGradeSheetsCanBePublished" xml:space="preserve"><value>Only approved grade sheets can be published.</value></data>
+  <data name="Grades.Errors.OnlyApprovedPartialGradeBatchesCanBePublished" xml:space="preserve"><value>Only approved partial grade batches can be published.</value></data>
+  <data name="Grades.Errors.OnlyDraftOrReturnedGradeSheetsCanBeSubmitted" xml:space="preserve"><value>Only draft or returned grade sheets can be submitted.</value></data>
+  <data name="Grades.Errors.OnlyDraftOrReturnedGradeSheetsCanBeSubmittedInBatches" xml:space="preserve"><value>Only draft or returned grade sheets can be submitted in batches.</value></data>
+  <data name="Grades.Errors.OnlyGradeSheetsAwaitingReviewCanBeApproved" xml:space="preserve"><value>Only grade sheets awaiting review can be approved.</value></data>
+  <data name="Grades.Errors.OnlyGradeSheetsAwaitingReviewCanBeReturned" xml:space="preserve"><value>Only grade sheets awaiting review can be returned.</value></data>
+  <data name="Grades.Errors.OnlyPartialGradeBatchesAwaitingReviewCanBeApproved" xml:space="preserve"><value>Only partial grade batches awaiting review can be approved.</value></data>
+  <data name="Grades.Errors.OnlyPartialGradeBatchesAwaitingReviewCanBeReturned" xml:space="preserve"><value>Only partial grade batches awaiting review can be returned.</value></data>
+  <data name="Grades.Errors.OnlyPublishedOrCompletedTeachingClassesCanHaveAGradeSheet" xml:space="preserve"><value>Only published or completed teaching classes can have a grade sheet.</value></data>
+  <data name="Grades.Errors.OperationFailedTitle" xml:space="preserve"><value>Grade operation could not be completed</value></data>
+  <data name="Grades.Errors.PercentageGradingDoesNotRequireTheGradingTool" xml:space="preserve"><value>Percentage grading does not require the grading tool.</value></data>
+  <data name="Grades.Errors.PercentageGradingHasNoSeparateFinalEvaluationComponent" xml:space="preserve"><value>Percentage grading has no separate final evaluation component.</value></data>
+  <data name="Grades.Errors.SelectAValidComponentFromTheCurrentGradeSheet" xml:space="preserve"><value>Select a valid component from the current grade sheet.</value></data>
+  <data name="Grades.Errors.SelectAtLeastOneGradeComponentToSubmit" xml:space="preserve"><value>Select at least one grade component to submit.</value></data>
+  <data name="Grades.Errors.SelectDistinctStudentGradeRecords" xml:space="preserve"><value>Select distinct student grade records.</value></data>
+  <data name="Grades.Errors.SelectedStudentGradesCannotBeSubmittedInTheCurrentState" xml:space="preserve"><value>Selected student grades cannot be submitted in the current state.</value></data>
+  <data name="Grades.Errors.SelectedStudentsIncludePublishedGradesThatCannotBeResubmitted" xml:space="preserve"><value>Selected students include published grades that cannot be resubmitted.</value></data>
+  <data name="Grades.Errors.SomeStudentGradeBatchesAreStillUnderReviewOrAwaitingPublicationCompleteThemBeforeSubmittingTheFullSheet" xml:space="preserve"><value>Some student grade batches are still under review or awaiting publication. Complete them before submitting the full sheet.</value></data>
+  <data name="Grades.Errors.SomeStudentRecordsDoNotBelongToThisGradeSheet" xml:space="preserve"><value>Some student records do not belong to this grade sheet.</value></data>
+  <data name="Grades.Errors.SomeStudentsAreMissingRequiredGradeComponentsCompleteThemBeforeSubmitting" xml:space="preserve"><value>Some students are missing required grade components. Complete them before submitting.</value></data>
+  <data name="Grades.Errors.SomeStudentsLackAFinalEvaluationUseTheGradingToolOrSelectEachResultFirst" xml:space="preserve"><value>Some students lack a final evaluation. Use the grading tool or select each result first.</value></data>
+  <data name="Grades.Errors.SubmittedCourseworkGradesCannotBeChanged" xml:space="preserve"><value>Submitted coursework grades cannot be changed.</value></data>
+  <data name="Grades.Errors.SubmittedFinalEvaluationsCannotBeChanged" xml:space="preserve"><value>Submitted final evaluations cannot be changed.</value></data>
+  <data name="Grades.Errors.SubmittedFinalExamGradesCannotBeChanged" xml:space="preserve"><value>Submitted final exam grades cannot be changed.</value></data>
+  <data name="Grades.Errors.TheCurrentAccountIsNotLinkedToAValidStudentRecord" xml:space="preserve"><value>The current account is not linked to a valid student record.</value></data>
+  <data name="Grades.Errors.TheExcelFileContainsNoGradesToImport" xml:space="preserve"><value>The Excel file contains no grades to import.</value></data>
+  <data name="Grades.Errors.TheGradeSheetAlreadyExistsOrItsStudentsOrTeachingClassHaveChanged" xml:space="preserve"><value>The grade sheet already exists, or its students or teaching class have changed.</value></data>
+  <data name="Grades.Errors.TheGradeSheetCannotBeChangedAfterSubmission" xml:space="preserve"><value>The grade sheet cannot be changed after submission.</value></data>
+  <data name="Grades.Errors.TheGradeSheetHasNoStudentRecords" xml:space="preserve"><value>The grade sheet has no student records.</value></data>
+  <data name="Grades.Errors.TheGradeStructureCannotBeChangedAfterComponentsHaveBeenSubmitted" xml:space="preserve"><value>The grade structure cannot be changed after components have been submitted.</value></data>
+  <data name="Grades.Errors.TheGradeStructureCannotBeChangedInTheCurrentState" xml:space="preserve"><value>The grade structure cannot be changed in the current state.</value></data>
+  <data name="Grades.Errors.TheGradingToolIsOnlyAvailableForDraftOrReturnedGradeSheets" xml:space="preserve"><value>The grading tool is only available for draft or returned grade sheets.</value></data>
+  <data name="Grades.Errors.TheRequestContainsInvalidOrDuplicateGradeComponents" xml:space="preserve"><value>The request contains invalid or duplicate grade components.</value></data>
+  <data name="Grades.Errors.TheRequestContainsInvalidOrDuplicateGradeRecords" xml:space="preserve"><value>The request contains invalid or duplicate grade records.</value></data>
+  <data name="Grades.Errors.TheTeachingClassHasNoEligibleStudentsForAGradeSheet" xml:space="preserve"><value>The teaching class has no eligible students for a grade sheet.</value></data>
+  <data name="Grades.Errors.ThereAreNoPublishedLabProjectGradesToImportForThisTeachingTask" xml:space="preserve"><value>There are no published lab project grades to import for this teaching task.</value></data>
+  <data name="Grades.Errors.YouCanOnlyReviewGradeBatchesForYourCollegeSCourses" xml:space="preserve"><value>You can only review grade batches for your college's courses.</value></data>
+  <data name="Grades.Messages.CollegeScopeOnly" xml:space="preserve"><value>This course belongs to {0}; you can only review grade sheets for your own college.</value></data>
+  <data name="Grades.Messages.CourseworkRequired" xml:space="preserve"><value>{0} is missing a coursework grade.</value></data>
+  <data name="Grades.Messages.DisqualifiedGradeManagedByAttendance" xml:space="preserve"><value>Attendance eligibility review manages grades for students disqualified from exams. These grades cannot be edited here.</value></data>
+  <data name="Grades.Messages.FinalEvaluationMissing" xml:space="preserve"><value>{0} has no final evaluation.</value></data>
+  <data name="Grades.Messages.FinalEvaluationRequired" xml:space="preserve"><value>{0} is missing a final evaluation.</value></data>
+  <data name="Grades.Messages.FinalExamRequired" xml:space="preserve"><value>{0} is missing a final exam grade.</value></data>
+  <data name="Grades.Messages.Import.CannotOverwritePublished" xml:space="preserve"><value>Row {0}: submitted or published grades cannot be overwritten.</value></data>
+  <data name="Grades.Messages.Import.DuplicateStudent" xml:space="preserve"><value>Row {0}: student number “{1}” already appears on row {2}.</value></data>
+  <data name="Grades.Messages.Import.InvalidExamStatus" xml:space="preserve"><value>Row {0}: exam status “{1}” is invalid. Enter 正常, 缺考, 缓考 or 免修.</value></data>
+  <data name="Grades.Messages.Import.InvalidLetterGrade" xml:space="preserve"><value>Row {0}: enter A, B, C, D or E for the final evaluation.</value></data>
+  <data name="Grades.Messages.Import.InvalidPassFail" xml:space="preserve"><value>Row {0}: enter 合格 or 不合格 for the final evaluation.</value></data>
+  <data name="Grades.Messages.Import.LabSnapshotPreserveValue" xml:space="preserve"><value>Row {0}: “{1}” comes from lab results. Leave the original value or keep the cell blank.</value></data>
+  <data name="Grades.Messages.Import.ManageMakeupInMakeupExams" xml:space="preserve"><value>Row {0}: manage makeup grades in Makeup Exams and keep the original exam status in this file.</value></data>
+  <data name="Grades.Messages.Import.MoreErrors" xml:space="preserve"><value>Another {0} errors are not shown.</value></data>
+  <data name="Grades.Messages.Import.NumericRange" xml:space="preserve"><value>Row {0}: enter a number from {2:0} to {3:0} for “{1}”, or leave it blank.</value></data>
+  <data name="Grades.Messages.Import.StudentDisqualified" xml:space="preserve"><value>Row {0}: the student is disqualified from the exam.</value></data>
+  <data name="Grades.Messages.Import.StudentNotOnSheet" xml:space="preserve"><value>Row {0}: student number “{1}” is not on this grade sheet.</value></data>
+  <data name="Grades.Messages.Import.StudentNumberRequired" xml:space="preserve"><value>Row {0}: student number is required.</value></data>
+  <data name="Grades.Messages.ItemGradeRequired" xml:space="preserve"><value>{0} is missing a grade for “{1}”.</value></data>
+  <data name="Grades.Messages.LabSnapshotCannotEdit" xml:space="preserve"><value>“{0}” comes from a lab grade snapshot and cannot be edited manually; import lab grades again.</value></data>
+  <data name="Grades.Messages.RequiredItemMissing" xml:space="preserve"><value>{0} is missing a required grade component.</value></data>
+  <data name="Grades.Messages.SelectedStudent" xml:space="preserve"><value>The selected student</value></data>
+  <data name="Grades.Messages.SubmittedItemCannotEdit" xml:space="preserve"><value>Submitted grades for “{0}” cannot be changed.</value></data>
+  <data name="GraduationRetakeGradeReminders.Messages.ActiveTermRequired" xml:space="preserve"><value>Select an academic term that is not archived.</value></data>
+  <data name="GraduationRetakeGradeReminders.Messages.AlreadyProcessed" xml:space="preserve"><value>This reminder has already been processed.</value></data>
+  <data name="GraduationRetakeGradeReminders.Messages.FutureTimeRequired" xml:space="preserve"><value>The reminder time must be in the future.</value></data>
+  <data name="GraduationRetakeGradeReminders.Messages.SettingsChanged" xml:space="preserve"><value>The reminder settings changed. Reopen them and try again.</value></data>
+</root>

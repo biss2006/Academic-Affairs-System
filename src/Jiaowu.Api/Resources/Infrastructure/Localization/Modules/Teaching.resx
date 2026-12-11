@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="CourseDiscussions.Messages.CommentCursorIncomplete" xml:space="preserve"><value>评论游标不完整。</value></data>
+  <data name="CourseDiscussions.Messages.CommentLength" xml:space="preserve"><value>评论内容应为 1 到 1000 个字符。</value></data>
+  <data name="CourseDiscussions.Messages.ReplyCursorIncomplete" xml:space="preserve"><value>回复游标不完整。</value></data>
+  <data name="CourseDiscussions.Messages.ReplyLength" xml:space="preserve"><value>回复内容应为 1 到 1000 个字符。</value></data>
+  <data name="CourseDiscussions.Messages.UnsupportedReaction" xml:space="preserve"><value>不支持的 reaction。</value></data>
+  <data name="Evaluations.Messages.CannotEvaluateOwnClass" xml:space="preserve"><value>不能对本人承担的教学班提交同行或督导评价。</value></data>
+  <data name="Evaluations.Messages.ClassUnavailable" xml:space="preserve"><value>教学班不存在或不在您的数据范围内。</value></data>
+  <data name="Evaluations.Messages.ClosedCannotEdit" xml:space="preserve"><value>已关闭的评教方案不能修改。</value></data>
+  <data name="Evaluations.Messages.ClosedCannotReopen" xml:space="preserve"><value>已关闭的方案不能重新开启。</value></data>
+  <data name="Evaluations.Messages.CourseAlreadyEvaluated" xml:space="preserve"><value>您已经对该课程进行过评教。</value></data>
+  <data name="Evaluations.Messages.DimensionCountMismatch" xml:space="preserve"><value>评分维度数量不匹配。</value></data>
+  <data name="Evaluations.Messages.DimensionRequired" xml:space="preserve"><value>至少需要一个评分维度。</value></data>
+  <data name="Evaluations.Messages.DimensionScoreOutOfRange" xml:space="preserve"><value>「{0}」评分超出范围（0-{1}）。</value></data>
+  <data name="Evaluations.Messages.DimensionTotal" xml:space="preserve"><value>所有维度的满分之和必须等于 100。</value></data>
+  <data name="Evaluations.Messages.EvaluationEnded" xml:space="preserve"><value>该评教活动已结束。</value></data>
+  <data name="Evaluations.Messages.EvaluationTypeAlreadySubmitted" xml:space="preserve"><value>您已对此教学班提交过同类型评价。</value></data>
+  <data name="Evaluations.Messages.FollowUpCommentRequired" xml:space="preserve"><value>请填写复评意见。</value></data>
+  <data name="Evaluations.Messages.ImprovementFieldsRequired" xml:space="preserve"><value>请完整填写问题概述和改进措施。</value></data>
+  <data name="Evaluations.Messages.ImprovementPlanCompleted" xml:space="preserve"><value>该计划已完成复评或已标记完成。</value></data>
+  <data name="Evaluations.Messages.ImprovementPlanExists" xml:space="preserve"><value>该教学班已有改进计划，请在原计划中推进。</value></data>
+  <data name="Evaluations.Messages.InvalidDimension" xml:space="preserve"><value>无效的评分维度。</value></data>
+  <data name="Evaluations.Messages.NoOpenEvaluation" xml:space="preserve"><value>当前学期没有开放的评教活动。</value></data>
+  <data name="Evaluations.Messages.OperationFailed" xml:space="preserve"><value>无法完成评教操作</value></data>
+  <data name="Evaluations.Messages.PlanNotFound" xml:space="preserve"><value>评教方案不存在。</value></data>
+  <data name="Evaluations.Messages.RecordedPlanCannotDelete" xml:space="preserve"><value>已有评教记录的方案不能删除。</value></data>
+  <data name="Evaluations.Messages.ScoreOutOfRange" xml:space="preserve"><value>评价分数必须在 0 到 100 之间。</value></data>
+  <data name="Evaluations.Messages.SuggestionRequired" xml:space="preserve"><value>请填写改进建议。</value></data>
+  <data name="Evaluations.Messages.TeacherCompletionRequired" xml:space="preserve"><value>教师标记完成后才能复评。</value></data>
+  <data name="Evaluations.Messages.TeacherNotLinked" xml:space="preserve"><value>当前账号未关联教师档案。</value></data>
+  <data name="Evaluations.Messages.TermPlanExists" xml:space="preserve"><value>该学期已有评教方案。</value></data>
+  <data name="TeacherCourseApplications.Messages.ActiveTeacherNotLinked" xml:space="preserve"><value>当前账号尚未关联在职教师档案。</value></data>
+  <data name="TeacherCourseApplications.Messages.ApplicationAlreadySubmittedOrApproved" xml:space="preserve"><value>该学期的课程申报已提交或已审核通过。</value></data>
+  <data name="TeacherCourseApplications.Messages.CourseUnavailable" xml:space="preserve"><value>所选课程不存在或已停用。</value></data>
+  <data name="TeacherCourseApplications.Messages.InvalidReviewDecision" xml:space="preserve"><value>审核结论只能为通过或驳回。</value></data>
+  <data name="TeacherCourseApplications.Messages.OnlyPendingCanReview" xml:space="preserve"><value>只有待审核申报可以审核。</value></data>
+  <data name="TeacherCourseApplications.Messages.OnlyPendingCanWithdraw" xml:space="preserve"><value>只有待审核申报可以撤回。</value></data>
+  <data name="TeacherCourseApplications.Messages.TeacherAlreadyQualified" xml:space="preserve"><value>该教师在所选学期已具备此课程的授课资格。</value></data>
+  <data name="TeacherCourseApplications.Messages.TeacherUnavailable" xml:space="preserve"><value>所选教师不存在、不在职或不属于当前学院。</value></data>
+  <data name="TeachingMonitoring.Attention.GradeClosed" xml:space="preserve"><value>已结课但课程成绩未发布</value></data>
+  <data name="TeachingMonitoring.Attention.GradeOverdue" xml:space="preserve"><value>课程成绩逾期 {0} 天</value></data>
+  <data name="TeachingMonitoring.Attention.GradeReturned" xml:space="preserve"><value>课程成绩已退回</value></data>
+  <data name="TeachingMonitoring.Attention.LabClosed" xml:space="preserve"><value>已结课但实验成绩未全部发布</value></data>
+  <data name="TeachingMonitoring.Attention.LabOverdue" xml:space="preserve"><value>实验成绩逾期 {0} 天</value></data>
+  <data name="TeachingMonitoring.Attention.LabReturned" xml:space="preserve"><value>实验成绩已退回</value></data>
+  <data name="TeachingMonitoring.Messages.DeadlineBeforeTerm" xml:space="preserve"><value>成绩截止时间不能早于学期开始时间。</value></data>
+  <data name="TeachingMonitoring.Messages.InvalidReminderCooldown" xml:space="preserve"><value>催办冷却时间必须在 1 到 168 小时之间。</value></data>
+  <data name="TeachingMonitoring.Messages.OperationFailed" xml:space="preserve"><value>无法完成教学监测操作</value></data>
+  <data name="TeachingMonitoring.Messages.ReminderCooldown" xml:space="preserve"><value>同类催办在 {0} 小时内已经发送，请勿重复操作。</value></data>
+  <data name="TeachingMonitoring.Messages.TeacherAccountUnavailable" xml:space="preserve"><value>该教学班没有关联可接收消息的任课教师账号。</value></data>
+  <data name="TeachingTasks.Batch.ArchiveInvalidStatus" xml:space="preserve"><value>教学任务“{0}”不是已发布状态，整批未归档。</value></data>
+  <data name="TeachingTasks.Batch.DeleteInvalidStatus" xml:space="preserve"><value>教学任务“{0}”不是草稿或已归档状态，整批未删除。</value></data>
+  <data name="TeachingTasks.Batch.PublishFailed" xml:space="preserve"><value>教学任务“{0}”：{1}整批未发布。</value></data>
+  <data name="TeachingTasks.Batch.RestoreInvalidStatus" xml:space="preserve"><value>教学任务“{0}”不是已归档状态，整批未撤销归档。</value></data>
+  <data name="TeachingTasks.Generate.ClassesAlreadyAssigned" xml:space="preserve"><value>以下行政班已生成该课程教学任务：{0}。</value></data>
+  <data name="TeachingTasks.Hours.StandardMismatch" xml:space="preserve"><value>课程“{0}”总学时为 {1}，其中实践学时 {2}；理论课和实验课均应进入课表。当前第 {3}—{4} 周、每周 {5} 学时，共 {6} 学时。请调整授课周次或周学时。</value></data>
+  <data name="TeachingTasks.Hours.TotalMismatch" xml:space="preserve"><value>课程“{0}”总学时为 {1}；当前第 {2}—{3} 周、每周 {4} 学时，共 {5} 学时。请调整授课周次或周学时。</value></data>
+  <data name="TeachingTasks.Messages.AdministrativeClassRequired" xml:space="preserve"><value>请至少选择一个行政班。</value></data>
+  <data name="TeachingTasks.Messages.AssignedTeachersUnavailable" xml:space="preserve"><value>存在无效或非在职授课教师。</value></data>
+  <data name="TeachingTasks.Messages.BatchBlockedByReferences" xml:space="preserve"><value>批量操作未执行：教学任务仍被其他业务引用，或关联数据已失效。</value></data>
+  <data name="TeachingTasks.Messages.BatchTooLarge" xml:space="preserve"><value>每次最多处理 100 个教学任务。</value></data>
+  <data name="TeachingTasks.Messages.CourseUnavailable" xml:space="preserve"><value>所选课程不存在或已停用。</value></data>
+  <data name="TeachingTasks.Messages.InvalidAdministrativeClasses" xml:space="preserve"><value>存在无效或不在当前数据范围内的行政班。</value></data>
+  <data name="TeachingTasks.Messages.InvalidCursor" xml:space="preserve"><value>教学任务游标无效。</value></data>
+  <data name="TeachingTasks.Messages.InvalidDeliveryMode" xml:space="preserve"><value>授课方式无效。</value></data>
+  <data name="TeachingTasks.Messages.InvalidMoodleUrl" xml:space="preserve"><value>请输入有效的 HTTPS Moodle 课程链接，且不能包含账号密码。</value></data>
+  <data name="TeachingTasks.Messages.LeadTeacherNotAssigned" xml:space="preserve"><value>主讲教师必须包含在授课教师中。</value></data>
+  <data name="TeachingTasks.Messages.NoQualifiedTeachers" xml:space="preserve"><value>该课程没有学院审核通过的可授课教师，无法生成教学任务。</value></data>
+  <data name="TeachingTasks.Messages.OnlyArchivedCanRestore" xml:space="preserve"><value>只有已归档的教学任务可以撤销归档。</value></data>
+  <data name="TeachingTasks.Messages.OnlyDraftOrArchivedCanDelete" xml:space="preserve"><value>仅草稿或已归档的教学任务可以删除。</value></data>
+  <data name="TeachingTasks.Messages.OnlyPublishedCanArchive" xml:space="preserve"><value>只有已发布的教学任务可以归档。</value></data>
+  <data name="TeachingTasks.Messages.PublishedOrClosedCannotEdit" xml:space="preserve"><value>已发布或已结课的教学任务不可直接修改。</value></data>
+  <data name="TeachingTasks.Messages.QualificationRequired" xml:space="preserve"><value>授课教师必须已完成该课程申报并经学院审核通过。</value></data>
+  <data name="TeachingTasks.Messages.RestoreDependenciesFirst" xml:space="preserve"><value>学期、课程或教师已归档，请先恢复后再启用教学任务。</value></data>
+  <data name="TeachingTasks.Messages.TasksOutsideScope" xml:space="preserve"><value>部分教学任务不存在，或已超出当前账号的数据范围。</value></data>
+  <data name="TeachingTasks.Messages.UnsupportedBatchAction" xml:space="preserve"><value>不支持的批量操作。</value></data>
+  <data name="TeachingTasks.Messages.UnsupportedCourseForMergedClasses" xml:space="preserve"><value>批量合班生成仅用于公共必修课或公共选修课。</value></data>
+  <data name="TeachingTasks.Publish.ArchivedDependencies" xml:space="preserve"><value>学期、课程或教师已归档，不能发布教学任务。</value></data>
+  <data name="TeachingTasks.Publish.DraftRequired" xml:space="preserve"><value>只有草稿教学任务可以发布。</value></data>
+  <data name="TeachingTasks.Publish.InsufficientCapacity" xml:space="preserve"><value>教学班容量不足：关联班级共有 {0} 名在籍学生。</value></data>
+  <data name="TeachingTasks.Publish.PrimaryTeacherRequired" xml:space="preserve"><value>发布前必须指定且只能指定一名主讲教师。</value></data>
+  <data name="TeachingTasks.Publish.TeacherCourseApprovalRequired" xml:space="preserve"><value>授课教师尚未完成该课程申报，或学院审核尚未通过。</value></data>
+</root>

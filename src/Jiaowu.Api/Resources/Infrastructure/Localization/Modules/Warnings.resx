@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Warnings.Detail.AbsentCount" xml:space="preserve"><value>缺勤/迟到 {0} 次</value></data>
+  <data name="Warnings.Detail.Absenteeism" xml:space="preserve"><value>缺勤/迟到 {0} 次，达到预警阈值 {1} 次。</value></data>
+  <data name="Warnings.Detail.CumulativeFailedCount" xml:space="preserve"><value>累计不及格 {0} 门</value></data>
+  <data name="Warnings.Detail.FailedCount" xml:space="preserve"><value>不及格课程 {0} 门</value></data>
+  <data name="Warnings.Detail.FailedCourses" xml:space="preserve"><value>不及格课程 {0} 门，达到预警阈值 {1} 门。</value></data>
+  <data name="Warnings.Detail.GraduationDelay" xml:space="preserve"><value>累计不及格 {0} 门，达到延毕预警阈值 {1} 门。</value></data>
+  <data name="Warnings.Detail.LowGpa" xml:space="preserve"><value>平均绩点 {0:F2}，低于预警阈值 {1}。</value></data>
+  <data name="Warnings.Detail.ThresholdMet" xml:space="preserve"><value>{0}，达到预警阈值 {1}。</value></data>
+  <data name="Warnings.Messages.AlreadyHandled" xml:space="preserve"><value>该预警已处理。</value></data>
+  <data name="Warnings.Messages.DuplicateWarningType" xml:space="preserve"><value>预警类型不能重复。</value></data>
+  <data name="Warnings.Messages.FollowUpDueBeforeCreation" xml:space="preserve"><value>跟进截止日期不能早于任务创建日期。</value></data>
+  <data name="Warnings.Messages.InvalidCursor" xml:space="preserve"><value>预警记录游标无效。</value></data>
+  <data name="Warnings.Messages.InvalidDetectionTime" xml:space="preserve"><value>自动检测时间无效。</value></data>
+  <data name="Warnings.Messages.InvalidRecordCategory" xml:space="preserve"><value>记录类别无效。</value></data>
+  <data name="Warnings.Messages.InvalidResolutionStatus" xml:space="preserve"><value>处置状态无效。</value></data>
+  <data name="Warnings.Messages.NoActiveRules" xml:space="preserve"><value>当前学期无启用的预警规则。</value></data>
+  <data name="Warnings.Messages.OperationFailed" xml:space="preserve"><value>操作失败</value></data>
+  <data name="Warnings.Messages.RecordContentRequired" xml:space="preserve"><value>请填写记录内容。</value></data>
+  <data name="Warnings.Messages.ReviewBeforeFollowUpDue" xml:space="preserve"><value>复核日期不能早于跟进截止日期。</value></data>
+  <data name="Warnings.Messages.StudentRecordNotLinked" xml:space="preserve"><value>未关联学生档案</value></data>
+</root>

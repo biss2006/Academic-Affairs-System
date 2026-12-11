@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="ClickHouseAnalytics.Messages.ConfigureFirst" xml:space="preserve"><value>Configure ClickHouseAnalytics and start the analytics database first.</value></data>
+  <data name="ClickHouseAnalytics.Messages.DisabledTitle" xml:space="preserve"><value>ClickHouse analytics is disabled</value></data>
+  <data name="ClickHouseAnalytics.Messages.InvalidDateRange" xml:space="preserve"><value>Choose a range of 1 to 366 days. The start date must not be after the end date.</value></data>
+  <data name="DataQuality.Messages.InvalidPagination" xml:space="preserve"><value>Page must be greater than 0 and page size must be between 1 and 100.</value></data>
+  <data name="FilePreview.Messages.InvalidServiceConfiguration" xml:space="preserve"><value>Enter valid public HTTPS addresses for the system and preview service. The custom endpoint must include {0}.</value></data>
+  <data name="FilePreview.Messages.ServiceBusy" xml:space="preserve"><value>The preview service is busy. Try again later or download the file.</value></data>
+  <data name="FilePreview.Messages.UnsupportedFormatOrSize" xml:space="preserve"><value>The file format is unsupported or exceeds the 20 MiB preview limit.</value></data>
+  <data name="Licenses.Messages.Expired" xml:space="preserve"><value>The activation code has expired.</value></data>
+  <data name="Licenses.Messages.InvalidSignature" xml:space="preserve"><value>The activation code signature is invalid.</value></data>
+  <data name="Licenses.Messages.MachineMismatch" xml:space="preserve"><value>The activation code does not match this machine.</value></data>
+  <data name="Licenses.Messages.MaintenanceOrganizationRequired" xml:space="preserve"><value>Enter a maintenance organization name of up to 200 characters.</value></data>
+  <data name="Licenses.Messages.MissingActivationCode" xml:space="preserve"><value>The online licensing service did not return an activation code.</value></data>
+  <data name="Licenses.Messages.OnlineServiceFailed" xml:space="preserve"><value>The online licensing service returned an error ({0}): {1}</value></data>
+  <data name="Licenses.Messages.OnlineServiceNotConfigured" xml:space="preserve"><value>Online licensing requires an HTTPS address and an API key.</value></data>
+  <data name="Licenses.Messages.PublicKeyMissing" xml:space="preserve"><value>The licensing public key has not been configured.</value></data>
+  <data name="Operations.Backup.NoErrorDetails" xml:space="preserve"><value>No error details were returned.</value></data>
+  <data name="Operations.Messages.BackupFileMissing" xml:space="preserve"><value>The specified backup does not exist or its file has been removed.</value></data>
+  <data name="Operations.Messages.BackupUnavailable" xml:space="preserve"><value>Backup unavailable</value></data>
+  <data name="Operations.Messages.InvalidDateRange" xml:space="preserve"><value>The start time must not be after the end time.</value></data>
+  <data name="Operations.Messages.InvalidJobType" xml:space="preserve"><value>The background job type is invalid.</value></data>
+  <data name="Operations.Messages.InvalidPagination" xml:space="preserve"><value>Page must be between 1 and 100,000 and page size between 1 and 100.</value></data>
+  <data name="Operations.Messages.RestoreDrillConfirmationRequired" xml:space="preserve"><value>Confirm the restore drill explicitly. It does not overwrite the current application database.</value></data>
+  <data name="Operations.Messages.UnsupportedPerformanceWindow" xml:space="preserve"><value>Performance reports support only 15m, 1h, 24h, or 7d.</value></data>
+  <data name="Plugins.Messages.VersionCannotDelete" xml:space="preserve"><value>The plugin version cannot be deleted</value></data>
+  <data name="Plugins.Messages.VersionConflict" xml:space="preserve"><value>Plugin version conflict</value></data>
+</root>

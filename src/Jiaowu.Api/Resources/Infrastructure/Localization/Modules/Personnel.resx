@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Personnel.Import.ClassCodeNotFound" xml:space="preserve"><value>第 {0} 行：行政班编码“{1}”不存在。</value></data>
+  <data name="Personnel.Import.EmployeeNumberOutsideScope" xml:space="preserve"><value>第 {0} 行：工号“{1}”已属于无权维护的学院。</value></data>
+  <data name="Personnel.Import.InvalidEmploymentStatus" xml:space="preserve"><value>第 {0} 行：“任职状态”请填写在职、离岗、退休或离职。</value></data>
+  <data name="Personnel.Import.InvalidGender" xml:space="preserve"><value>第 {0} 行：“性别”请填写男、女或未设置。</value></data>
+  <data name="Personnel.Import.InvalidStudentStatus" xml:space="preserve"><value>第 {0} 行：“学籍状态”请填写在籍、休学、保留学籍、毕业或退学。</value></data>
+  <data name="Personnel.Import.InvalidTeacherType" xml:space="preserve"><value>第 {0} 行：“教师类别”请填写校内或外聘。</value></data>
+  <data name="Personnel.Import.StudentClassOutsideScope" xml:space="preserve"><value>第 {0} 行：无权维护行政班“{1}”的学生。</value></data>
+  <data name="Personnel.Import.StudentNumberOutsideScope" xml:space="preserve"><value>第 {0} 行：学号“{1}”已属于无权维护的学院。</value></data>
+  <data name="Personnel.Import.StudentRecordChangeRestricted" xml:space="preserve"><value>第 {0} 行：已有学生的学籍状态或行政班不能通过导入直接修改，请通过学籍异动或档案纠错办理。</value></data>
+  <data name="Personnel.Import.TeacherCollegeOutsideScope" xml:space="preserve"><value>第 {0} 行：无权维护学院“{1}”的教师。</value></data>
+  <data name="Personnel.Messages.ActiveTeacherRequired" xml:space="preserve"><value>仅在职教师可以激活登录账号。</value></data>
+  <data name="Personnel.Messages.ArchivedCannotDelete" xml:space="preserve"><value>已归档人员不能删除。</value></data>
+  <data name="Personnel.Messages.ClassNotFound" xml:space="preserve"><value>所选行政班不存在。</value></data>
+  <data name="Personnel.Messages.DuplicateCodeOrInvalidReference" xml:space="preserve"><value>编号已存在，或关联数据无效。</value></data>
+  <data name="Personnel.Messages.DuplicateCodeOrReferenced" xml:space="preserve"><value>编号已存在，或该档案已被其他业务引用。</value></data>
+  <data name="Personnel.Messages.RestoreArchivedBeforeEditing" xml:space="preserve"><value>已归档人员请先恢复后再编辑。</value></data>
+  <data name="Personnel.Messages.StudentAccountLinked" xml:space="preserve"><value>学生已关联登录账号，请先解除账号关联后再删除。</value></data>
+  <data name="Personnel.Messages.StudentStatusOrClassChangeRestricted" xml:space="preserve"><value>现有学生的学籍状态或行政班不能在档案编辑中直接修改，请通过学籍异动或档案纠错办理。</value></data>
+  <data name="Personnel.Messages.TeacherAccountLinkMismatch" xml:space="preserve"><value>该工号已有登录账号但未正确关联，请到账号管理中核对。</value></data>
+  <data name="Personnel.Messages.TeacherAccountLinked" xml:space="preserve"><value>教师已关联登录账号，请先解除账号关联后再删除。</value></data>
+  <data name="Personnel.Messages.TeacherAlreadyLinked" xml:space="preserve"><value>该教师档案已经关联登录账号。</value></data>
+  <data name="PersonnelExcel.Messages.DuplicateCodeOrInvalidReference" xml:space="preserve"><value>存在重复编号或无效关联，未写入任何档案。</value></data>
+  <data name="PersonnelExcel.Messages.ImportFailed" xml:space="preserve"><value>导入失败</value></data>
+  <data name="StudentProfile.Messages.InvalidGender" xml:space="preserve"><value>性别无效。</value></data>
+  <data name="StudentProfile.Messages.PendingIdentityChange" xml:space="preserve"><value>已有个人信息修改申请正在审核，请等待处理。</value></data>
+  <data name="StudentProfile.Messages.RecordChanged" xml:space="preserve"><value>档案已变更，请刷新后重试。</value></data>
+  <data name="StudentProfile.Messages.SaveFailed" xml:space="preserve"><value>无法保存档案</value></data>
+  <data name="StudentProfile.Messages.StudentArchived" xml:space="preserve"><value>学生档案已归档，请联系教务管理员恢复后再修改。</value></data>
+</root>

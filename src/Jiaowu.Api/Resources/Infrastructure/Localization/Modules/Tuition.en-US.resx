@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Tuition.Import.InvalidBaseTuition" xml:space="preserve"><value>Row {0}: base tuition must be a number greater than or equal to zero.</value></data>
+  <data name="Tuition.Import.InvalidHousingFee" xml:space="preserve"><value>Row {0}: the housing fee must be a number greater than or equal to zero.</value></data>
+  <data name="Tuition.Messages.BillChanged" xml:space="preserve"><value>The bill has changed. Refresh and try again.</value></data>
+  <data name="Tuition.Messages.CreditFeesNotLocked" xml:space="preserve"><value>Lock credit fees first.</value></data>
+  <data name="Tuition.Messages.CreditPriceLocked" xml:space="preserve"><value>The cost per credit cannot be changed once a term is in reconciliation or closed.</value></data>
+  <data name="Tuition.Messages.CreditPriceRequired" xml:space="preserve"><value>Set the cost per credit first.</value></data>
+  <data name="Tuition.Messages.DuplicateImportStudentNumbers" xml:space="preserve"><value>The Excel file contains duplicate student numbers. Keep one row per student.</value></data>
+  <data name="Tuition.Messages.InsufficientBalance" xml:space="preserve"><value>The campus balance is insufficient.</value></data>
+  <data name="Tuition.Messages.InvalidPaymentCursor" xml:space="preserve"><value>The payment record cursor is invalid.</value></data>
+  <data name="Tuition.Messages.NegativeCreditPrice" xml:space="preserve"><value>The cost per credit cannot be negative.</value></data>
+  <data name="Tuition.Messages.NoAmountDue" xml:space="preserve"><value>There is no amount due for this item.</value></data>
+  <data name="Tuition.Messages.NoImportRows" xml:space="preserve"><value>The Excel file contains no data to import. Add data starting with row 2.</value></data>
+  <data name="Tuition.Messages.OpenEnrollmentRounds" xml:space="preserve"><value>Finish all course enrollment rounds for this term before locking credit fees.</value></data>
+  <data name="Tuition.Messages.PaymentsNotOpen" xml:space="preserve"><value>Payments are not open for the current term.</value></data>
+  <data name="Tuition.Messages.RecalculationUnavailable" xml:space="preserve"><value>Credit fees cannot be recalculated once a term is in reconciliation or closed.</value></data>
+  <data name="Tuition.Messages.ReceiptNumberTooLong" xml:space="preserve"><value>The reference number must be at most 100 characters.</value></data>
+  <data name="Tuition.Messages.UnmatchedStudentNumbers" xml:space="preserve"><value>No student records match these student numbers: {0}.</value></data>
+</root>

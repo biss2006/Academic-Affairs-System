@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="DegreeAwards.Messages.InvalidCursor" xml:space="preserve"><value>The degree award result cursor is invalid.</value></data>
+  <data name="DegreeAwards.Messages.NoPublishableResults" xml:space="preserve"><value>There are no degree award review results to publish.</value></data>
+  <data name="DegreeAwards.Messages.OperationFailed" xml:space="preserve"><value>The degree award operation could not be completed</value></data>
+  <data name="DegreeAwards.Messages.PublishedCannotEdit" xml:space="preserve"><value>Published award results cannot be edited.</value></data>
+  <data name="GraduationAudits.Batch.AlreadyPublished" xml:space="preserve"><value>This batch has already been published.</value></data>
+  <data name="GraduationAudits.Batch.CalculateBeforePublish" xml:space="preserve"><value>Calculate graduation eligibility before publishing results.</value></data>
+  <data name="GraduationAudits.Batch.CalculationInProgress" xml:space="preserve"><value>This batch is being calculated in the background. Please wait.</value></data>
+  <data name="GraduationAudits.Batch.PublishedCannotDelete" xml:space="preserve"><value>A published batch cannot be deleted.</value></data>
+  <data name="GraduationAudits.Batch.PublishedCannotRecalculate" xml:space="preserve"><value>A published batch cannot be recalculated.</value></data>
+  <data name="GraduationAudits.EnrollmentYear.AfterGraduation" xml:space="preserve"><value>Enrollment year cannot be later than the graduation year.</value></data>
+  <data name="GraduationAudits.Errors.Title" xml:space="preserve"><value>The graduation audit operation could not be completed</value></data>
+  <data name="GraduationAudits.Result.PublishedCannotEdit" xml:space="preserve"><value>Published audit results cannot be edited.</value></data>
+  <data name="GraduationClearance.Messages.AlreadyClosed" xml:space="preserve"><value>This batch is already closed.</value></data>
+  <data name="GraduationClearance.Messages.ClearanceItemsRequired" xml:space="preserve"><value>Configure at least one clearance item.</value></data>
+  <data name="GraduationClearance.Messages.ClosedCannotEdit" xml:space="preserve"><value>This batch is closed, so its clearance records cannot be edited.</value></data>
+  <data name="GraduationClearance.Messages.ClosedCannotRegenerate" xml:space="preserve"><value>Records cannot be regenerated for a closed batch.</value></data>
+  <data name="GraduationClearance.Messages.DuplicateItemCode" xml:space="preserve"><value>Clearance item codes must be unique.</value></data>
+  <data name="GraduationClearance.Messages.InvalidCursor" xml:space="preserve"><value>The cursor is invalid.</value></data>
+  <data name="GraduationClearance.Messages.InvalidProgressFilter" xml:space="preserve"><value>The clearance progress filter is invalid.</value></data>
+  <data name="GraduationClearance.Messages.InvalidResponsibleRole" xml:space="preserve"><value>A clearance item's responsible role is invalid.</value></data>
+  <data name="GraduationClearance.Messages.OperationFailed" xml:space="preserve"><value>The graduation clearance operation could not be completed</value></data>
+  <data name="GraduationClearance.Messages.RequiredItemsIncomplete" xml:space="preserve"><value>Some required clearance items are still incomplete.</value></data>
+</root>

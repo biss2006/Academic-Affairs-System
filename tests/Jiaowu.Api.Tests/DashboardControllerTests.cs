@@ -9,7 +9,6 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Localization;
 using System.Globalization;
-using System.Resources;
 
 namespace Jiaowu.Api.Tests;
 
@@ -267,10 +266,6 @@ public sealed class DashboardControllerTests
 
     private sealed class TestStringLocalizer : IStringLocalizer<SharedResource>
     {
-        private static readonly ResourceManager Resources = new(
-            "Jiaowu.Api.Resources.Infrastructure.Localization.SharedResource",
-            typeof(SharedResource).Assembly);
-
         public LocalizedString this[string name] => Create(name, []);
 
         public LocalizedString this[string name, params object[] arguments] => Create(name, arguments);
@@ -279,7 +274,7 @@ public sealed class DashboardControllerTests
 
         private static LocalizedString Create(string name, object[] arguments)
         {
-            var template = Resources.GetString(name, CultureInfo.CurrentUICulture) ?? name;
+            var template = ModuleResourceCatalog.GetString(name, CultureInfo.CurrentUICulture) ?? name;
             var value = arguments.Length == 0
                 ? template
                 : string.Format(CultureInfo.CurrentCulture, template, arguments);

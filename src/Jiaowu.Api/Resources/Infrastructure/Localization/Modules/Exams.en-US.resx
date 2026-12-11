@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Exams.Assignments.BatchLimit" xml:space="preserve"><value>Process no more than 100 exam sessions at a time.</value></data>
+  <data name="Exams.Assignments.InvalidStatusFilter" xml:space="preserve"><value>The assignment status filter is invalid.</value></data>
+  <data name="Exams.Assignments.RoomOrInvigilatorRequired" xml:space="preserve"><value>Select at least one room or invigilator to assign.</value></data>
+  <data name="Exams.DateRange.Invalid" xml:space="preserve"><value>The start date cannot be later than the end date.</value></data>
+  <data name="Exams.Errors.Title" xml:space="preserve"><value>Exam operations could not be completed</value></data>
+  <data name="Exams.Export.NoSessions" xml:space="preserve"><value>There are no exam sessions to export from the current plan.</value></data>
+  <data name="Exams.Invigilator.Invalid" xml:space="preserve"><value>One or more invigilators are invalid.</value></data>
+  <data name="Exams.Invigilator.MixedExamOccupied" xml:space="preserve"><value>The invigilator already has a combined exam assignment at this time.</value></data>
+  <data name="Exams.Invigilator.TimeSlotOccupied" xml:space="preserve"><value>The invigilator already has an exam assignment at this time.</value></data>
+  <data name="Exams.Messages.SignatureSheetExportQueued" xml:space="preserve"><value>The exam attendance sheet export has been queued.</value></data>
+  <data name="Exams.Plan.ArrangementRunningCannotDelete" xml:space="preserve"><value>The exam plan cannot be deleted while scheduling is running.</value></data>
+  <data name="Exams.Plan.ArrangementRunningCannotEditSessions" xml:space="preserve"><value>Sessions cannot be changed while the exam plan is being scheduled.</value></data>
+  <data name="Exams.Plan.DeleteFailed" xml:space="preserve"><value>The exam plan could not be deleted. Related data may have changed.</value></data>
+  <data name="Exams.Plan.DraftCanDelete" xml:space="preserve"><value>Only draft exam plans can be deleted.</value></data>
+  <data name="Exams.Plan.DraftOnlyForAutomaticArrangement" xml:space="preserve"><value>Only draft exam plans can be scheduled automatically.</value></data>
+  <data name="Exams.Plan.DraftOnlyForPublish" xml:space="preserve"><value>Only draft exam plans can be published.</value></data>
+  <data name="Exams.Plan.PublishAlreadyRunning" xml:space="preserve"><value>The exam plan is being published. Wait for the task to finish.</value></data>
+  <data name="Exams.Plan.PublishedCannotEditSessions" xml:space="preserve"><value>Sessions cannot be changed after the exam plan is published.</value></data>
+  <data name="Exams.Plan.SessionRequiredForPublish" xml:space="preserve"><value>Add at least one exam session before publishing.</value></data>
+  <data name="Exams.Plan.WaitForArrangementBeforePublish" xml:space="preserve"><value>Wait for scheduling to finish before publishing the exam plan.</value></data>
+  <data name="Exams.Room.CapacityExceeded" xml:space="preserve"><value>The exam room is too small: it needs to hold {0} people, but its capacity is {1}.</value></data>
+  <data name="Exams.Room.MixedExamOccupied" xml:space="preserve"><value>The room is occupied by a combined exam at this time.</value></data>
+  <data name="Exams.Room.TimeSlotOccupied" xml:space="preserve"><value>The exam room is already occupied at this time.</value></data>
+  <data name="Exams.Room.Unavailable" xml:space="preserve"><value>The selected exam room does not exist or is disabled.</value></data>
+  <data name="Exams.Session.DuplicateOrChanged" xml:space="preserve"><value>The exam session is duplicated or related data has changed.</value></data>
+  <data name="Exams.Session.EndPeriodOutsideTimetable" xml:space="preserve"><value>End period {0} is outside the configured period timetable.</value></data>
+  <data name="Exams.Session.InvalidTimeRange" xml:space="preserve"><value>The exam start time must be earlier than the end time.</value></data>
+  <data name="Exams.Session.NotInPlan" xml:space="preserve"><value>The selected session does not exist or does not belong to this exam plan.</value></data>
+  <data name="Exams.Session.TermMismatch" xml:space="preserve"><value>The teaching class and exam plan must belong to the same term.</value></data>
+  <data name="Exams.Sessions.BatchCreateFailed" xml:space="preserve"><value>Exam sessions could not be created. Related data may have changed.</value></data>
+  <data name="Exams.Sessions.BatchRemoveFailed" xml:space="preserve"><value>Exam sessions could not be removed. Related data may have changed.</value></data>
+  <data name="Exams.Sessions.DuplicateCount" xml:space="preserve"><value>{0} selected teaching classes already have exams scheduled in this plan.</value></data>
+  <data name="Exams.Sessions.InvalidTeachingClasses" xml:space="preserve"><value>The selected classes include nonexistent, cross-term or unpublished teaching classes.</value></data>
+  <data name="Exams.Sessions.RemoveLimit" xml:space="preserve"><value>Remove no more than 100 exam sessions at a time.</value></data>
+  <data name="Exams.Sessions.RequiredForRemoval" xml:space="preserve"><value>Select at least one exam session.</value></data>
+  <data name="Exams.Sessions.SomeNotInPlan" xml:space="preserve"><value>Some selected sessions do not exist or are outside this plan. Refresh and select again.</value></data>
+  <data name="Exams.Sessions.StudentTimeConflictCount" xml:space="preserve"><value>Scheduling these classes at the same time would cause exam conflicts for {0} students. Select different times in separate batches.</value></data>
+  <data name="Exams.Sessions.TeachingClassLimit" xml:space="preserve"><value>Select no more than 100 teaching classes at a time.</value></data>
+  <data name="Exams.Sessions.TeachingClassRequired" xml:space="preserve"><value>Select at least one teaching class.</value></data>
+  <data name="Exams.Student.TimeConflict" xml:space="preserve"><value>Some students have an exam time conflict.</value></data>
+  <data name="Exams.StudentProfile.NotLinked" xml:space="preserve"><value>The current account is not linked to a student record.</value></data>
+  <data name="Exams.Term.PeriodsNotConfigured" xml:space="preserve"><value>Class periods are not configured for this term. Configure them in schedule settings first.</value></data>
+  <data name="Exams.TermUnavailable" xml:space="preserve"><value>The selected term does not exist or is disabled.</value></data>
+  <data name="Exams.Timetable.EndPeriodUnconfigured" xml:space="preserve"><value>Ending period {0} is not configured in the timetable.</value></data>
+  <data name="Exams.Timetable.StartPeriodUnconfigured" xml:space="preserve"><value>Starting period {0} is not configured in the timetable.</value></data>
+  <data name="MakeupExams.Assignments.BatchLimit" xml:space="preserve"><value>Process no more than 100 makeup exam sessions at a time.</value></data>
+  <data name="MakeupExams.Assignments.RoomOrInvigilatorRequired" xml:space="preserve"><value>Select at least one room or invigilator to assign.</value></data>
+  <data name="MakeupExams.Enrollment.ExistingMakeupExams" xml:space="preserve"><value>The following students already have another makeup exam at this time: {0}</value></data>
+  <data name="MakeupExams.Enrollment.IneligibleCount" xml:space="preserve"><value>{0} students are not eligible for the makeup exam.</value></data>
+  <data name="MakeupExams.Enrollment.NoValidStudents" xml:space="preserve"><value>All selected students are already enrolled or invalid.</value></data>
+  <data name="MakeupExams.Enrollment.PublishedCannotEdit" xml:space="preserve"><value>Enrollments cannot be changed after the makeup exam plan is published.</value></data>
+  <data name="MakeupExams.Errors.Title" xml:space="preserve"><value>Makeup exam operations could not be completed</value></data>
+  <data name="MakeupExams.Grades.PublishedPlanRequired" xml:space="preserve"><value>Grades can only be entered for a published makeup exam plan.</value></data>
+  <data name="MakeupExams.Grades.SourceGradeSheetRequired" xml:space="preserve"><value>Some makeup exam students cannot be linked to an original course grade. Create the teaching class grade sheet first, then try again.</value></data>
+  <data name="MakeupExams.Invigilator.Invalid" xml:space="preserve"><value>One or more invigilators are invalid.</value></data>
+  <data name="MakeupExams.Invigilator.TimeSlotOccupied" xml:space="preserve"><value>The invigilator already has a makeup exam assignment at this time.</value></data>
+  <data name="MakeupExams.Messages.PlanTaskRunning" xml:space="preserve"><value>A job is already running for this plan.</value></data>
+  <data name="MakeupExams.Plan.ArrangementRunningCannotArchive" xml:space="preserve"><value>The makeup exam plan cannot be archived while scheduling is running.</value></data>
+  <data name="MakeupExams.Plan.ArrangementRunningCannotEditSessions" xml:space="preserve"><value>Sessions cannot be changed while the makeup exam plan is being scheduled.</value></data>
+  <data name="MakeupExams.Plan.ArrangementRunningCannotGenerate" xml:space="preserve"><value>Wait for scheduling to finish before generating sessions automatically.</value></data>
+  <data name="MakeupExams.Plan.DraftOnlyForAutomaticArrangement" xml:space="preserve"><value>Only draft makeup exam plans can be scheduled automatically.</value></data>
+  <data name="MakeupExams.Plan.DraftOnlyForAutomaticGeneration" xml:space="preserve"><value>Only draft makeup exam plans can generate sessions automatically.</value></data>
+  <data name="MakeupExams.Plan.DraftOnlyForPublish" xml:space="preserve"><value>Only draft makeup exam plans can be published.</value></data>
+  <data name="MakeupExams.Plan.GenerationRunningCannotArrange" xml:space="preserve"><value>Wait for automatic session generation to finish before scheduling this plan.</value></data>
+  <data name="MakeupExams.Plan.PublishAlreadyRunning" xml:space="preserve"><value>The makeup exam plan is being published. Wait for the task to finish.</value></data>
+  <data name="MakeupExams.Plan.PublishedCannotEditSessions" xml:space="preserve"><value>Sessions cannot be changed after the makeup exam plan is published.</value></data>
+  <data name="MakeupExams.Plan.PublishedOnlyForArchive" xml:space="preserve"><value>Only published makeup exam plans can be archived.</value></data>
+  <data name="MakeupExams.Plan.SessionRequiredForPublish" xml:space="preserve"><value>Add at least one exam session before publishing.</value></data>
+  <data name="MakeupExams.Plan.WaitForArrangementBeforePublish" xml:space="preserve"><value>Wait for scheduling to finish before publishing the makeup exam plan.</value></data>
+  <data name="MakeupExams.Room.TimeSlotOccupied" xml:space="preserve"><value>The exam room is already occupied at this time.</value></data>
+  <data name="MakeupExams.Room.Unavailable" xml:space="preserve"><value>The selected exam room does not exist or is disabled.</value></data>
+  <data name="MakeupExams.Session.DuplicateOrChanged" xml:space="preserve"><value>The makeup exam session is duplicated or related data has changed.</value></data>
+  <data name="MakeupExams.Session.InvalidTimeRange" xml:space="preserve"><value>The exam start time must be earlier than the end time.</value></data>
+  <data name="MakeupExams.Session.NotInPlan" xml:space="preserve"><value>The selected session does not exist or does not belong to this makeup exam plan.</value></data>
+  <data name="MakeupExams.Session.TermMismatch" xml:space="preserve"><value>The teaching class and makeup exam plan must belong to the same term.</value></data>
+  <data name="MakeupExams.Sessions.BatchCreateFailed" xml:space="preserve"><value>Makeup exam sessions could not be created. Related data may have changed.</value></data>
+  <data name="MakeupExams.Sessions.DuplicateCount" xml:space="preserve"><value>{0} selected teaching classes already have sessions in this makeup exam plan.</value></data>
+  <data name="MakeupExams.Sessions.InvalidTeachingClasses" xml:space="preserve"><value>The selected classes include nonexistent, cross-term or unpublished teaching classes.</value></data>
+  <data name="MakeupExams.Sessions.TeachingClassLimit" xml:space="preserve"><value>Select no more than 100 teaching classes at a time.</value></data>
+  <data name="MakeupExams.Sessions.TeachingClassRequired" xml:space="preserve"><value>Select at least one teaching class.</value></data>
+  <data name="MakeupExams.StudentProfile.NotLinked" xml:space="preserve"><value>The current account is not linked to a student record.</value></data>
+  <data name="MakeupExams.Term.PeriodsNotConfigured" xml:space="preserve"><value>Class periods are not configured for this term. Configure them in schedule settings first.</value></data>
+  <data name="MakeupExams.TermUnavailable" xml:space="preserve"><value>The selected term does not exist or is disabled.</value></data>
+  <data name="MakeupExams.Timetable.EndPeriodUnconfigured" xml:space="preserve"><value>Ending period {0} is not configured in the timetable.</value></data>
+  <data name="MakeupExams.Timetable.StartPeriodUnconfigured" xml:space="preserve"><value>Starting period {0} is not configured in the timetable.</value></data>
+  <data name="OtherExams.Import.InvalidPassFail" xml:space="preserve"><value>Row {0}: enter 合格 or 不合格.</value></data>
+  <data name="OtherExams.Import.ScoreOutOfRange" xml:space="preserve"><value>Row {0}: the score must be between 0 and {1:0.##}.</value></data>
+  <data name="OtherExams.Messages.DuplicateStudentInBatch" xml:space="preserve"><value>A student cannot appear more than once in an exam batch.</value></data>
+  <data name="OtherExams.Messages.DuplicateStudentInImport" xml:space="preserve"><value>A student cannot appear more than once in the import file.</value></data>
+  <data name="OtherExams.Messages.EvaluationSettingsConflict" xml:space="preserve"><value>This exam code already uses a different grading method or settings. Check the exam code.</value></data>
+  <data name="OtherExams.Messages.ExamCodeAndNameRequired" xml:space="preserve"><value>Enter an exam code and name.</value></data>
+  <data name="OtherExams.Messages.InvalidCursor" xml:space="preserve"><value>The cursor is invalid.</value></data>
+  <data name="OtherExams.Messages.NoGradesToPublish" xml:space="preserve"><value>There are no grades to publish.</value></data>
+  <data name="OtherExams.Messages.NotesLength" xml:space="preserve"><value>Notes cannot exceed 500 characters.</value></data>
+  <data name="OtherExams.Messages.StudentNotFound" xml:space="preserve"><value>No student record matches this student number.</value></data>
+  <data name="OtherExams.Messages.StudentNumberRequired" xml:space="preserve"><value>Enter a student number.</value></data>
+  <data name="OtherExams.Messages.UnknownStudentNumbers" xml:space="preserve"><value>Some student numbers do not exist. Check the student records.</value></data>
+</root>

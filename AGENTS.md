@@ -27,9 +27,8 @@
 
 ## 后端约定
 
-- 后端共享翻译资源位于以下两个文件。无文化后缀的文件承载默认中文。
-  - `src/Jiaowu.Api/Resources/Infrastructure/Localization/SharedResource.resx`
-  - `src/Jiaowu.Api/Resources/Infrastructure/Localization/SharedResource.en-US.resx`
+- 后端翻译资源按模块存放在 `src/Jiaowu.Api/Resources/Infrastructure/Localization/Modules/`。每个模块使用 `<Module>.resx` 和 `<Module>.en-US.resx` 配对文件，无文化后缀的文件承载默认中文。例如毕业论文资源存入 `GraduationTheses.resx` 和 `GraduationTheses.en-US.resx`。
+- 完整资源键在所有模块间必须唯一。新增文案放入对应业务模块，公共导出、通知、导入文案分别放入 `Exports`、`Notifications`、`ExcelImport`。新增模块文件会由 `ModuleResourceCatalog` 自动发现，通过现有统一入口读取。
 - 资源键采用 PascalCase 英文语义路径，例如 `GraduationTheses.Archive.SubmissionRequired`。
 - 请求中的提示使用 `SharedResourceText.Get()`。动态数据使用参数传入，资源中的占位符采用 .NET 复合格式，例如 `{0}`。
 - `ProblemDetails`、校验结果、异常中向用户返回的消息、业务状态说明及后台任务进度均须资源化。

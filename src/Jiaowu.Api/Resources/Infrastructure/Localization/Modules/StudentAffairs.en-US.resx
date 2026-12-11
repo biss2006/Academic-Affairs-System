@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="StudentDisciplines.Messages.AttachmentRequired" xml:space="preserve"><value>Select an attachment.</value></data>
+  <data name="StudentDisciplines.Messages.AttachmentUploadNotAllowed" xml:space="preserve"><value>The current status or your permissions do not allow attachment uploads.</value></data>
+  <data name="StudentDisciplines.Messages.EditNotAllowed" xml:space="preserve"><value>The current status or your permissions do not allow editing.</value></data>
+  <data name="StudentDisciplines.Messages.EffectiveDateNotReached" xml:space="preserve"><value>Approve the action on or after its effective date.</value></data>
+  <data name="StudentDisciplines.Messages.InvalidDates" xml:space="preserve"><value>Enter valid dates. The effective date must not precede the decision date.</value></data>
+  <data name="StudentDisciplines.Messages.InvalidStudentOrDates" xml:space="preserve"><value>The student cannot be changed. Enter valid dates with the effective date on or after the decision date.</value></data>
+  <data name="StudentDisciplines.Messages.ReasonRequired" xml:space="preserve"><value>Enter a reason for the action.</value></data>
+  <data name="StudentDisciplines.Messages.RecordChanged" xml:space="preserve"><value>The record has changed. Refresh and try again.</value></data>
+  <data name="StudentDisciplines.Messages.SearchTooShort" xml:space="preserve"><value>Enter at least two characters.</value></data>
+  <data name="StudentDisciplines.Messages.TooManyResults" xml:space="preserve"><value>The query returned more than 10,000 results. Narrow your search.</value></data>
+  <data name="StudentDisciplines.Messages.TransitionNotAllowed" xml:space="preserve"><value>The current status or your permissions do not allow this action.</value></data>
+  <data name="StudentDisciplines.Messages.TypeDuplicate" xml:space="preserve"><value>Discipline types must be unique.</value></data>
+  <data name="StudentDisciplines.Messages.TypeLimits" xml:space="preserve"><value>Use 1 to 100 characters per discipline type and enter up to 100 types.</value></data>
+  <data name="StudentDisciplines.Messages.TypeNotActive" xml:space="preserve"><value>Select an active discipline type.</value></data>
+  <data name="StudentIdentityChanges.Messages.AlreadyReviewed" xml:space="preserve"><value>The request has already been processed.</value></data>
+  <data name="StudentIdentityChanges.Messages.ArchivedStudentCannotApprove" xml:space="preserve"><value>This request cannot be approved because the student record is archived.</value></data>
+  <data name="StudentIdentityChanges.Messages.RejectionCommentRequired" xml:space="preserve"><value>Enter a review comment when rejecting the request.</value></data>
+  <data name="StudentIdentityChanges.Messages.RequestOrRecordChanged" xml:space="preserve"><value>The request or student record has changed. Refresh and try again.</value></data>
+  <data name="StudentIdentityChanges.Messages.StudentRecordChanged" xml:space="preserve"><value>The relevant student information has changed. Reject the request and ask the student to resubmit it.</value></data>
+  <data name="StudentIdentityChanges.Messages.UnknownField" xml:space="preserve"><value>The request includes an unknown field and cannot be reviewed.</value></data>
+  <data name="StudentLeaveAttachments.Messages.AttachmentLimits" xml:space="preserve"><value>The attachments exceed filename, format, size, or quantity limits.</value></data>
+  <data name="StudentLeaveAttachments.Messages.AttachmentsTotalTooLarge" xml:space="preserve"><value>The combined attachments in one request must not exceed 100 MiB.</value></data>
+  <data name="StudentLeaveAttachments.Messages.InvalidLeaveRequest" xml:space="preserve"><value>Enter a valid leave type, time range, and reason.</value></data>
+  <data name="StudentLeaves.Messages.InvalidLeaveRequest" xml:space="preserve"><value>Enter a valid leave type, time range, and reason.</value></data>
+  <data name="StudentLeaves.Messages.RejectionCommentRequired" xml:space="preserve"><value>Enter a review comment when rejecting the request.</value></data>
+  <data name="StudentLeaves.Messages.RequestUnavailable" xml:space="preserve"><value>The request does not exist or has already been processed.</value></data>
+  <data name="StudentLeaves.Messages.RequestUnavailableForReview" xml:space="preserve"><value>The request does not exist, is outside your review scope, or has already been processed.</value></data>
+  <data name="StudentStatusChanges.Application.AlreadyPending" xml:space="preserve"><value>A student status change is already under review.</value></data>
+  <data name="StudentStatusChanges.Application.CancelReasonLength" xml:space="preserve"><value>Enter a cancellation reason between 10 and 500 characters.</value></data>
+  <data name="StudentStatusChanges.Application.DemotionTargetGrade" xml:space="preserve"><value>The demotion target must be a lower year in the same major.</value></data>
+  <data name="StudentStatusChanges.Application.EffectiveTermRequired" xml:space="preserve"><value>Select a valid effective term.</value></data>
+  <data name="StudentStatusChanges.Application.FutureTermNotAllowed" xml:space="preserve"><value>This change takes effect upon approval. Select a term that has already started.</value></data>
+  <data name="StudentStatusChanges.Application.InvalidForCurrentStatus" xml:space="preserve"><value>This type of status change is not available for the current student status.</value></data>
+  <data name="StudentStatusChanges.Application.StateChanged" xml:space="preserve"><value>The application status has changed. Refresh and try again.</value></data>
+  <data name="StudentStatusChanges.Application.TargetClassInvalid" xml:space="preserve"><value>The target class does not meet the requirements for this change type.</value></data>
+  <data name="StudentStatusChanges.Application.TermMissing" xml:space="preserve"><value>This application has no affected term. Submit it again.</value></data>
+  <data name="StudentStatusChanges.Application.WithdrawBeforeReviewOnly" xml:space="preserve"><value>Only applications that have not entered review can be withdrawn.</value></data>
+  <data name="StudentStatusChanges.Booking.AlreadyProcessed" xml:space="preserve"><value>This booking was already processed for this status change.</value></data>
+  <data name="StudentStatusChanges.Booking.ChangeNotEffective" xml:space="preserve"><value>Bookings can only be processed for an effective status change with a start term.</value></data>
+  <data name="StudentStatusChanges.Booking.Unavailable" xml:space="preserve"><value>The booking is cancelled, expired or outside the scope of this status change.</value></data>
+  <data name="StudentStatusChanges.Correction.ArchivedStudent" xml:space="preserve"><value>An archived student record cannot be corrected directly.</value></data>
+  <data name="StudentStatusChanges.Correction.HasRelatedRecords" xml:space="preserve"><value>This student or class has teaching, exam or status change records, so it cannot be corrected directly. Use the status change process and verify the history.</value></data>
+  <data name="StudentStatusChanges.Correction.NoChanges" xml:space="preserve"><value>The status and class are unchanged by this correction.</value></data>
+  <data name="StudentStatusChanges.Correction.ReasonAndStatusRequired" xml:space="preserve"><value>Enter a correction reason of at least 10 characters and select a valid student status.</value></data>
+  <data name="StudentStatusChanges.Correction.RecordChanged" xml:space="preserve"><value>The student status or class has changed. Refresh and review it again.</value></data>
+  <data name="StudentStatusChanges.Correction.TargetClassUnavailable" xml:space="preserve"><value>The target class does not exist or is unavailable.</value></data>
+  <data name="StudentStatusChanges.Discharge.DateBeforeEnlistment" xml:space="preserve"><value>The discharge date cannot be earlier than the enlistment date.</value></data>
+  <data name="StudentStatusChanges.Discharge.EnlistmentDateMissing" xml:space="preserve"><value>There is no approved enlistment date. Verify the student history first.</value></data>
+  <data name="StudentStatusChanges.Discharge.InvalidDate" xml:space="preserve"><value>Enter a valid discharge date no later than today. Notes must be 500 characters or fewer.</value></data>
+  <data name="StudentStatusChanges.Discharge.RetainedStatusRequired" xml:space="preserve"><value>Discharge information can only be recorded while student status is retained.</value></data>
+  <data name="StudentStatusChanges.Enlistment.DateBeforeEnrollment" xml:space="preserve"><value>For an enrolled student, the enlistment date cannot be earlier than the enrollment date. New students must apply separately to retain admission eligibility.</value></data>
+  <data name="StudentStatusChanges.Enlistment.DateRequired" xml:space="preserve"><value>Enter an enlistment date no later than today to retain student status.</value></data>
+  <data name="StudentStatusChanges.Errors.Title" xml:space="preserve"><value>Student status change could not be completed</value></data>
+  <data name="StudentStatusChanges.Messages.RejectionCommentRequired" xml:space="preserve"><value>Enter a review comment when rejecting the request.</value></data>
+  <data name="StudentStatusChanges.Messages.ReviewCommentIncomplete" xml:space="preserve"><value>Review comment incomplete</value></data>
+  <data name="StudentStatusChanges.Page.Range" xml:space="preserve"><value>Page must be greater than 0 and page size must be between 1 and 100.</value></data>
+  <data name="StudentStatusChanges.Resumption.DischargeDateMismatch" xml:space="preserve"><value>The discharge date in this resumption request differs from the latest record. Correct the discharge record first.</value></data>
+  <data name="StudentStatusChanges.Resumption.DischargeDateRequired" xml:space="preserve"><value>Enter a discharge date no later than today and no earlier than the enlistment date.</value></data>
+  <data name="StudentStatusChanges.Resumption.EffectiveTermMissing" xml:space="preserve"><value>The resumption application has no effective term. Reject it and submit again.</value></data>
+  <data name="StudentStatusChanges.Resumption.FutureTermNotAllowed" xml:space="preserve"><value>Resumption takes effect upon approval. Select a term that has already started.</value></data>
+  <data name="StudentStatusChanges.Resumption.HistoryMissing" xml:space="preserve"><value>A suspension or enlistment record with a start term is missing. Verify the student history before changing the resumption class.</value></data>
+  <data name="StudentStatusChanges.Resumption.TargetClassUnavailable" xml:space="preserve"><value>The resumption target class is unavailable or is not in the original major.</value></data>
+  <data name="StudentStatusChanges.Resumption.TermBeforeSuspension" xml:space="preserve"><value>The resumption term cannot be earlier than the suspension or enlistment start term.</value></data>
+  <data name="StudentStatusChanges.Review.ActionNotAllowed" xml:space="preserve"><value>Your role or the current review stage does not allow this action.</value></data>
+  <data name="StudentStatusChanges.Review.DischargeRecordChanged" xml:space="preserve"><value>The discharge record has changed. Reject the application and submit it again.</value></data>
+  <data name="StudentStatusChanges.Review.FutureTermNotAllowed" xml:space="preserve"><value>The change takes effect upon approval. Select a term that has already started.</value></data>
+  <data name="StudentStatusChanges.Review.NotAtReceivingCollege" xml:space="preserve"><value>This application is not awaiting review by the receiving college.</value></data>
+  <data name="StudentStatusChanges.Review.ReceivingCollegeApprovalRequired" xml:space="preserve"><value>An inter-college major transfer requires approval from the receiving college first.</value></data>
+  <data name="StudentStatusChanges.Review.ReceivingCollegeCommentRequired" xml:space="preserve"><value>Enter a review comment when the receiving college rejects the application.</value></data>
+  <data name="StudentStatusChanges.Review.StudentClassChanged" xml:space="preserve"><value>The student class has changed. Review the application again.</value></data>
+  <data name="StudentStatusChanges.Review.StudentStatusChanged" xml:space="preserve"><value>The student status has changed. Review the application again.</value></data>
+  <data name="StudentStatusChanges.Review.TargetClassUnavailable" xml:space="preserve"><value>The target class is unavailable or does not meet the change requirements.</value></data>
+  <data name="StudentStatusChanges.Review.TermMissing" xml:space="preserve"><value>This application has no affected term. Reject it and submit it again.</value></data>
+  <data name="StudentStatusChanges.Review.UnpublishedGrades" xml:space="preserve"><value>Some grades are unpublished or abnormal. Review the course impact and resolve them before approval.</value></data>
+  <data name="StudentStatusChanges.Review.UnsubmittedGrades" xml:space="preserve"><value>Some grades have not been submitted. Review the course impact and confirm the original grades should be archived.</value></data>
+  <data name="StudentStatusChanges.Search.MinimumLength" xml:space="preserve"><value>Enter at least two characters of a student number or name.</value></data>
+  <data name="StudentStatusChanges.Student.Archived" xml:space="preserve"><value>An archived student record cannot start a new status change.</value></data>
+  <data name="StudentStatusChanges.StudentProfile.NotLinked" xml:space="preserve"><value>The current account is not linked to a student record.</value></data>
+</root>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="ClickHouseAnalytics.Messages.ConfigureFirst" xml:space="preserve"><value>请先配置 ClickHouseAnalytics 并启动分析库。</value></data>
+  <data name="ClickHouseAnalytics.Messages.DisabledTitle" xml:space="preserve"><value>ClickHouse 分析未启用</value></data>
+  <data name="ClickHouseAnalytics.Messages.InvalidDateRange" xml:space="preserve"><value>分析时间范围应为 1 到 366 天，且开始日期不能晚于结束日期。</value></data>
+  <data name="DataQuality.Messages.InvalidPagination" xml:space="preserve"><value>page 必须大于 0，pageSize 必须在 1 到 100 之间。</value></data>
+  <data name="FilePreview.Messages.InvalidServiceConfiguration" xml:space="preserve"><value>请填写有效的 HTTPS 公网系统地址与预览服务地址。自定义接口须包含 {0}。</value></data>
+  <data name="FilePreview.Messages.ServiceBusy" xml:space="preserve"><value>预览服务暂时繁忙，请稍后重试或直接下载。</value></data>
+  <data name="FilePreview.Messages.UnsupportedFormatOrSize" xml:space="preserve"><value>文件格式不受支持，或超过 20 MiB 的预览限制。</value></data>
+  <data name="Licenses.Messages.Expired" xml:space="preserve"><value>授权码已过期。</value></data>
+  <data name="Licenses.Messages.InvalidSignature" xml:space="preserve"><value>授权码签名无效。</value></data>
+  <data name="Licenses.Messages.MachineMismatch" xml:space="preserve"><value>授权码与当前机器码不匹配。</value></data>
+  <data name="Licenses.Messages.MaintenanceOrganizationRequired" xml:space="preserve"><value>请填写维护机构名称（最多 200 个字符）。</value></data>
+  <data name="Licenses.Messages.MissingActivationCode" xml:space="preserve"><value>在线授权服务没有返回激活码。</value></data>
+  <data name="Licenses.Messages.OnlineServiceFailed" xml:space="preserve"><value>在线授权服务返回错误（{0}）：{1}</value></data>
+  <data name="Licenses.Messages.OnlineServiceNotConfigured" xml:space="preserve"><value>在线授权服务未配置（需要 HTTPS 地址和 API 密钥）。</value></data>
+  <data name="Licenses.Messages.PublicKeyMissing" xml:space="preserve"><value>系统尚未配置授权公钥。</value></data>
+  <data name="Operations.Backup.NoErrorDetails" xml:space="preserve"><value>未返回错误详情。</value></data>
+  <data name="Operations.Messages.BackupFileMissing" xml:space="preserve"><value>指定备份不存在或其文件已被移除。</value></data>
+  <data name="Operations.Messages.BackupUnavailable" xml:space="preserve"><value>备份不存在</value></data>
+  <data name="Operations.Messages.InvalidDateRange" xml:space="preserve"><value>开始时间不能晚于结束时间。</value></data>
+  <data name="Operations.Messages.InvalidJobType" xml:space="preserve"><value>后台任务类型无效。</value></data>
+  <data name="Operations.Messages.InvalidPagination" xml:space="preserve"><value>页码必须在 1 到 100000 之间，每页数量必须在 1 到 100 之间。</value></data>
+  <data name="Operations.Messages.RestoreDrillConfirmationRequired" xml:space="preserve"><value>恢复演练必须明确确认，且不会覆盖当前业务数据库。</value></data>
+  <data name="Operations.Messages.UnsupportedPerformanceWindow" xml:space="preserve"><value>性能报表范围仅支持 15m、1h、24h 或 7d。</value></data>
+  <data name="Plugins.Messages.VersionCannotDelete" xml:space="preserve"><value>插件版本不能删除</value></data>
+  <data name="Plugins.Messages.VersionConflict" xml:space="preserve"><value>插件版本冲突</value></data>
+</root>

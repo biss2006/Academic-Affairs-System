@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="ApprovalApplicationWindows.Messages.EndMustFollowStart" xml:space="preserve"><value>The end time must be after the start time.</value></data>
+  <data name="ApprovalApplicationWindows.Messages.WindowClosed" xml:space="preserve"><value>Applications are currently outside the submission window.</value></data>
+  <data name="ApprovalArchiveSettings.Messages.DepartmentLimits" xml:space="preserve"><value>Enter up to 20 archive departments, with a maximum of 100 characters per name.</value></data>
+  <data name="ApprovalArchiveSettings.Messages.DepartmentNamesTooLong" xml:space="preserve"><value>The combined archive department names are too long.</value></data>
+  <data name="ApprovalAttachmentPolicies.Messages.InvalidAttachmentLimits" xml:space="preserve"><value>Enter valid extensions, a maximum file size of up to 100 MiB, and a maximum of 20 files.</value></data>
+  <data name="ApprovalAttachmentStorage.Messages.ConfigureS3First" xml:space="preserve"><value>Configure the S3 endpoint, region, bucket, and access credentials on the server first.</value></data>
+  <data name="ApprovalAttachmentStorage.Messages.InvalidStorageProvider" xml:space="preserve"><value>The storage provider is invalid.</value></data>
+  <data name="ApprovalForms.Fields.AdjustmentType" xml:space="preserve"><value>Adjustment type</value></data>
+  <data name="ApprovalForms.Fields.AdministrativeClass" xml:space="preserve"><value>Administrative class</value></data>
+  <data name="ApprovalForms.Fields.AffectedTerm" xml:space="preserve"><value>Affected term</value></data>
+  <data name="ApprovalForms.Fields.Applicant" xml:space="preserve"><value>Applicant</value></data>
+  <data name="ApprovalForms.Fields.ApplicationWithdrawn" xml:space="preserve"><value>Application withdrawn</value></data>
+  <data name="ApprovalForms.Fields.ApprovedScore" xml:space="preserve"><value>Approved score</value></data>
+  <data name="ApprovalForms.Fields.AssessmentBatch" xml:space="preserve"><value>Assessment batch</value></data>
+  <data name="ApprovalForms.Fields.AssessmentDimension" xml:space="preserve"><value>Assessment dimension</value></data>
+  <data name="ApprovalForms.Fields.AssignedBed" xml:space="preserve"><value>Assigned bed</value></data>
+  <data name="ApprovalForms.Fields.CancelledDate" xml:space="preserve"><value>Cancelled class date</value></data>
+  <data name="ApprovalForms.Fields.CancelledWeek" xml:space="preserve"><value>Cancelled teaching week</value></data>
+  <data name="ApprovalForms.Fields.ClaimedScore" xml:space="preserve"><value>Claimed score</value></data>
+  <data name="ApprovalForms.Fields.ClassCode" xml:space="preserve"><value>Class code</value></data>
+  <data name="ApprovalForms.Fields.ClassName" xml:space="preserve"><value>Class name</value></data>
+  <data name="ApprovalForms.Fields.College" xml:space="preserve"><value>College</value></data>
+  <data name="ApprovalForms.Fields.CollegeApproved" xml:space="preserve"><value>College approved</value></data>
+  <data name="ApprovalForms.Fields.CollegeRejected" xml:space="preserve"><value>College rejected</value></data>
+  <data name="ApprovalForms.Fields.CounselorApproved" xml:space="preserve"><value>Counselor approved</value></data>
+  <data name="ApprovalForms.Fields.CounselorRejected" xml:space="preserve"><value>Counselor rejected</value></data>
+  <data name="ApprovalForms.Fields.Course" xml:space="preserve"><value>Course</value></data>
+  <data name="ApprovalForms.Fields.CourseCode" xml:space="preserve"><value>Course code</value></data>
+  <data name="ApprovalForms.Fields.CreatedAt" xml:space="preserve"><value>Created at</value></data>
+  <data name="ApprovalForms.Fields.Credits" xml:space="preserve"><value>Credits</value></data>
+  <data name="ApprovalForms.Fields.CurrentStatus" xml:space="preserve"><value>Current status</value></data>
+  <data name="ApprovalForms.Fields.DischargeDate" xml:space="preserve"><value>Discharge date</value></data>
+  <data name="ApprovalForms.Fields.DormitoryApproved" xml:space="preserve"><value>Housing office approved</value></data>
+  <data name="ApprovalForms.Fields.DormitoryRejected" xml:space="preserve"><value>Housing office rejected</value></data>
+  <data name="ApprovalForms.Fields.EmployeeNumber" xml:space="preserve"><value>Teacher employee number</value></data>
+  <data name="ApprovalForms.Fields.EndUtc" xml:space="preserve"><value>End time (UTC)</value></data>
+  <data name="ApprovalForms.Fields.Evidence" xml:space="preserve"><value>Evidence description</value></data>
+  <data name="ApprovalForms.Fields.FinalApproved" xml:space="preserve"><value>Final approval</value></data>
+  <data name="ApprovalForms.Fields.FinalRejected" xml:space="preserve"><value>Final rejection</value></data>
+  <data name="ApprovalForms.Fields.GradeChangeId" xml:space="preserve"><value>Grade change number</value></data>
+  <data name="ApprovalForms.Fields.HandledAt" xml:space="preserve"><value>Handled at</value></data>
+  <data name="ApprovalForms.Fields.HandledBy" xml:space="preserve"><value>Handled by</value></data>
+  <data name="ApprovalForms.Fields.HistoricalReview" xml:space="preserve"><value>Historical review</value></data>
+  <data name="ApprovalForms.Fields.History" xml:space="preserve"><value>History</value></data>
+  <data name="ApprovalForms.Fields.Hours" xml:space="preserve"><value>Hours</value></data>
+  <data name="ApprovalForms.Fields.ItemCategory" xml:space="preserve"><value>Item category</value></data>
+  <data name="ApprovalForms.Fields.ItemLevel" xml:space="preserve"><value>Item level</value></data>
+  <data name="ApprovalForms.Fields.ItemName" xml:space="preserve"><value>Item name</value></data>
+  <data name="ApprovalForms.Fields.LabProject" xml:space="preserve"><value>Lab project</value></data>
+  <data name="ApprovalForms.Fields.LeaveReason" xml:space="preserve"><value>Reason for leave</value></data>
+  <data name="ApprovalForms.Fields.LeaveType" xml:space="preserve"><value>Leave type</value></data>
+  <data name="ApprovalForms.Fields.Name" xml:space="preserve"><value>Name</value></data>
+  <data name="ApprovalForms.Fields.NewDate" xml:space="preserve"><value>New class date</value></data>
+  <data name="ApprovalForms.Fields.NewPeriod" xml:space="preserve"><value>New periods</value></data>
+  <data name="ApprovalForms.Fields.NewRoom" xml:space="preserve"><value>New classroom</value></data>
+  <data name="ApprovalForms.Fields.OccurredOn" xml:space="preserve"><value>Occurrence date</value></data>
+  <data name="ApprovalForms.Fields.OriginalBed" xml:space="preserve"><value>Original bed</value></data>
+  <data name="ApprovalForms.Fields.OriginalClass" xml:space="preserve"><value>Original administrative class</value></data>
+  <data name="ApprovalForms.Fields.OriginalCourse" xml:space="preserve"><value>Original course</value></data>
+  <data name="ApprovalForms.Fields.OriginalDate" xml:space="preserve"><value>Original class date</value></data>
+  <data name="ApprovalForms.Fields.OriginalGrade" xml:space="preserve"><value>Original grade</value></data>
+  <data name="ApprovalForms.Fields.OriginalPeriod" xml:space="preserve"><value>Original periods</value></data>
+  <data name="ApprovalForms.Fields.OriginalRoom" xml:space="preserve"><value>Original classroom</value></data>
+  <data name="ApprovalForms.Fields.OriginalWeek" xml:space="preserve"><value>Original teaching week</value></data>
+  <data name="ApprovalForms.Fields.PreferredBuilding" xml:space="preserve"><value>Preferred building</value></data>
+  <data name="ApprovalForms.Fields.PreferredRoom" xml:space="preserve"><value>Preferred room</value></data>
+  <data name="ApprovalForms.Fields.ProjectCode" xml:space="preserve"><value>Project code</value></data>
+  <data name="ApprovalForms.Fields.PublishedAt" xml:space="preserve"><value>Published at</value></data>
+  <data name="ApprovalForms.Fields.Reason" xml:space="preserve"><value>Reason for request</value></data>
+  <data name="ApprovalForms.Fields.ReceivingCollegeApproved" xml:space="preserve"><value>Receiving college approved</value></data>
+  <data name="ApprovalForms.Fields.ReceivingCollegeRejected" xml:space="preserve"><value>Receiving college rejected</value></data>
+  <data name="ApprovalForms.Fields.RecordCount" xml:space="preserve"><value>Record count</value></data>
+  <data name="ApprovalForms.Fields.RecordNote" xml:space="preserve"><value>Record notes</value></data>
+  <data name="ApprovalForms.Fields.RequestId" xml:space="preserve"><value>Request number</value></data>
+  <data name="ApprovalForms.Fields.RequestType" xml:space="preserve"><value>Request type</value></data>
+  <data name="ApprovalForms.Fields.RequestedGrade" xml:space="preserve"><value>Requested grade</value></data>
+  <data name="ApprovalForms.Fields.ReviewApprovedAt" xml:space="preserve"><value>Review approved</value></data>
+  <data name="ApprovalForms.Fields.ReviewComment" xml:space="preserve"><value>Review comments</value></data>
+  <data name="ApprovalForms.Fields.ReviewRecord" xml:space="preserve"><value>Review record</value></data>
+  <data name="ApprovalForms.Fields.ReviewResult" xml:space="preserve"><value>Review decision</value></data>
+  <data name="ApprovalForms.Fields.ReviewReturnedAt" xml:space="preserve"><value>Review returned</value></data>
+  <data name="ApprovalForms.Fields.ReviewSubmittedAt" xml:space="preserve"><value>Submitted for review</value></data>
+  <data name="ApprovalForms.Fields.ReviewedAt" xml:space="preserve"><value>Reviewed at</value></data>
+  <data name="ApprovalForms.Fields.ReviewedUtc" xml:space="preserve"><value>Reviewed at (UTC)</value></data>
+  <data name="ApprovalForms.Fields.Reviewer" xml:space="preserve"><value>Reviewer</value></data>
+  <data name="ApprovalForms.Fields.ServiceStart" xml:space="preserve"><value>Military service start date</value></data>
+  <data name="ApprovalForms.Fields.StartUtc" xml:space="preserve"><value>Start time (UTC)</value></data>
+  <data name="ApprovalForms.Fields.Statement" xml:space="preserve"><value>Application statement</value></data>
+  <data name="ApprovalForms.Fields.StatusChangeType" xml:space="preserve"><value>Status change type</value></data>
+  <data name="ApprovalForms.Fields.StudentNumber" xml:space="preserve"><value>Student number</value></data>
+  <data name="ApprovalForms.Fields.SubmittedAt" xml:space="preserve"><value>Submitted at</value></data>
+  <data name="ApprovalForms.Fields.SubmittedUtc" xml:space="preserve"><value>Submitted at (UTC)</value></data>
+  <data name="ApprovalForms.Fields.SubstituteCourse" xml:space="preserve"><value>Substitute course</value></data>
+  <data name="ApprovalForms.Fields.SubstituteTeacher" xml:space="preserve"><value>Substitute instructor</value></data>
+  <data name="ApprovalForms.Fields.TargetClass" xml:space="preserve"><value>Target administrative class</value></data>
+  <data name="ApprovalForms.Fields.TeacherName" xml:space="preserve"><value>Teacher name</value></data>
+  <data name="ApprovalForms.Fields.TeacherResponse" xml:space="preserve"><value>Teacher response</value></data>
+  <data name="ApprovalForms.Fields.TeacherTitle" xml:space="preserve"><value>Academic title</value></data>
+  <data name="ApprovalForms.Fields.Teachers" xml:space="preserve"><value>Instructors</value></data>
+  <data name="ApprovalForms.Fields.TeachingTerm" xml:space="preserve"><value>Teaching term</value></data>
+  <data name="ApprovalForms.Fields.WithdrawnAt" xml:space="preserve"><value>Withdrawn at</value></data>
+  <data name="ApprovalForms.Fields.WorkflowRecord" xml:space="preserve"><value>Workflow record</value></data>
+  <data name="ApprovalForms.Formatting.ArchiveDepartments" xml:space="preserve"><value>Archive departments: {0}</value></data>
+  <data name="ApprovalForms.Formatting.ArchiveNotConfigured" xml:space="preserve"><value>Not configured</value></data>
+  <data name="ApprovalForms.Formatting.DownloadedAt" xml:space="preserve"><value>Downloaded (Beijing time): {0:yyyy-MM-dd HH:mm:ss}</value></data>
+  <data name="ApprovalForms.Formatting.Hours" xml:space="preserve"><value>{0} (lecture {1}, practical {2})</value></data>
+  <data name="ApprovalForms.Formatting.ListSeparator" xml:space="preserve"><value>, </value></data>
+  <data name="ApprovalForms.Formatting.PeriodRange" xml:space="preserve"><value>{1} period(s), starting at period {0}</value></data>
+  <data name="ApprovalForms.Formatting.TitleSuffix" xml:space="preserve"><value> application form</value></data>
+  <data name="ApprovalForms.Titles.AssessmentDeclaration" xml:space="preserve"><value>Comprehensive assessment declaration application form</value></data>
+  <data name="ApprovalForms.Titles.CourseAdjustment" xml:space="preserve"><value>Course adjustment application form</value></data>
+  <data name="ApprovalForms.Titles.CourseExemption" xml:space="preserve"><value>Course exemption application form</value></data>
+  <data name="ApprovalForms.Titles.CourseSubstitution" xml:space="preserve"><value>Course substitution application form</value></data>
+  <data name="ApprovalForms.Titles.DeferredExam" xml:space="preserve"><value>Deferred exam application form</value></data>
+  <data name="ApprovalForms.Titles.DormitoryApplication" xml:space="preserve"><value>Housing application form</value></data>
+  <data name="ApprovalForms.Titles.ExperimentGrade" xml:space="preserve"><value>Lab grade review application form</value></data>
+  <data name="ApprovalForms.Titles.GradeAppeal" xml:space="preserve"><value>Grade appeal application form</value></data>
+  <data name="ApprovalForms.Titles.GradeModification" xml:space="preserve"><value>Grade modification application form</value></data>
+  <data name="ApprovalForms.Titles.GradeSheet" xml:space="preserve"><value>Course grade review application form</value></data>
+  <data name="ApprovalForms.Titles.GradeSubmissionBatch" xml:space="preserve"><value>Partial grade review application form</value></data>
+  <data name="ApprovalForms.Titles.StudentLeave" xml:space="preserve"><value>Student leave application form</value></data>
+  <data name="ApprovalForms.Titles.StudentStatusChange" xml:space="preserve"><value>Student status change application form</value></data>
+  <data name="ApprovalForms.Titles.TeacherCourseApplication" xml:space="preserve"><value>Teaching qualification application form</value></data>
+  <data name="ApprovalForms.Types.Adjustment.Cancel" xml:space="preserve"><value>Cancellation</value></data>
+  <data name="ApprovalForms.Types.Adjustment.Makeup" xml:space="preserve"><value>Makeup class</value></data>
+  <data name="ApprovalForms.Types.Adjustment.Other" xml:space="preserve"><value>Course adjustment</value></data>
+  <data name="ApprovalForms.Types.Adjustment.Reschedule" xml:space="preserve"><value>Rescheduling</value></data>
+  <data name="ApprovalForms.Types.Adjustment.Substitute" xml:space="preserve"><value>Instructor substitution</value></data>
+  <data name="ApprovalForms.Types.Status.ClassTransfer" xml:space="preserve"><value>Class transfer</value></data>
+  <data name="ApprovalForms.Types.Status.DataCorrection" xml:space="preserve"><value>Record correction</value></data>
+  <data name="ApprovalForms.Types.Status.Demotion" xml:space="preserve"><value>Year reassignment</value></data>
+  <data name="ApprovalForms.Types.Status.Enlistment" xml:space="preserve"><value>Military service with enrollment retained</value></data>
+  <data name="ApprovalForms.Types.Status.MajorTransfer" xml:space="preserve"><value>Major transfer</value></data>
+  <data name="ApprovalForms.Types.Status.Other" xml:space="preserve"><value>Status change</value></data>
+  <data name="ApprovalForms.Types.Status.Resumption" xml:space="preserve"><value>Resumption</value></data>
+  <data name="ApprovalForms.Types.Status.Suspension" xml:space="preserve"><value>Suspension</value></data>
+  <data name="ApprovalForms.Types.Status.Withdrawal" xml:space="preserve"><value>Withdrawal</value></data>
+  <data name="ApprovalForms.Values.Approval" xml:space="preserve"><value>Approved</value></data>
+  <data name="ApprovalForms.Values.Approved" xml:space="preserve"><value>Approved</value></data>
+  <data name="ApprovalForms.Values.BereavementLeave" xml:space="preserve"><value>Bereavement leave</value></data>
+  <data name="ApprovalForms.Values.CheckOut" xml:space="preserve"><value>Checkout</value></data>
+  <data name="ApprovalForms.Values.CurrentGradeCycle" xml:space="preserve"><value>Only the current review cycle and record count are shown. This form omits detailed grades.</value></data>
+  <data name="ApprovalForms.Values.CurrentRequestCycle" xml:space="preserve"><value>This form shows the current application and review cycle.</value></data>
+  <data name="ApprovalForms.Values.Draft" xml:space="preserve"><value>Draft</value></data>
+  <data name="ApprovalForms.Values.EnteringGrades" xml:space="preserve"><value>Grade entry in progress</value></data>
+  <data name="ApprovalForms.Values.Fail" xml:space="preserve"><value>Fail</value></data>
+  <data name="ApprovalForms.Values.GradeModificationPending" xml:space="preserve"><value>Grade modification under review</value></data>
+  <data name="ApprovalForms.Values.GradeModificationRejected" xml:space="preserve"><value>Grade modification rejected</value></data>
+  <data name="ApprovalForms.Values.HistoricalReviewIncomplete" xml:space="preserve"><value>Historical reviews are incomplete. This form includes only the records saved by the system.</value></data>
+  <data name="ApprovalForms.Values.NotRecorded" xml:space="preserve"><value>Not recorded</value></data>
+  <data name="ApprovalForms.Values.NotSubmitted" xml:space="preserve"><value>Not submitted</value></data>
+  <data name="ApprovalForms.Values.OfficialLeave" xml:space="preserve"><value>Official leave</value></data>
+  <data name="ApprovalForms.Values.OtherLeave" xml:space="preserve"><value>Other</value></data>
+  <data name="ApprovalForms.Values.PendingAction" xml:space="preserve"><value>Pending</value></data>
+  <data name="ApprovalForms.Values.PendingCollege" xml:space="preserve"><value>Awaiting college review</value></data>
+  <data name="ApprovalForms.Values.PendingCounselor" xml:space="preserve"><value>Awaiting counselor review</value></data>
+  <data name="ApprovalForms.Values.PendingFinal" xml:space="preserve"><value>Awaiting final review</value></data>
+  <data name="ApprovalForms.Values.PendingHousing" xml:space="preserve"><value>Awaiting housing review</value></data>
+  <data name="ApprovalForms.Values.PendingReview" xml:space="preserve"><value>Awaiting review</value></data>
+  <data name="ApprovalForms.Values.PersonalLeave" xml:space="preserve"><value>Personal leave</value></data>
+  <data name="ApprovalForms.Values.Published" xml:space="preserve"><value>Published</value></data>
+  <data name="ApprovalForms.Values.Rejected" xml:space="preserve"><value>Rejected</value></data>
+  <data name="ApprovalForms.Values.Rejection" xml:space="preserve"><value>Rejected</value></data>
+  <data name="ApprovalForms.Values.Resolved" xml:space="preserve"><value>Resolved</value></data>
+  <data name="ApprovalForms.Values.Returned" xml:space="preserve"><value>Returned</value></data>
+  <data name="ApprovalForms.Values.ReviewHistoryIncomplete" xml:space="preserve"><value>Review history is incomplete. This form includes only the records saved by the system.</value></data>
+  <data name="ApprovalForms.Values.SickLeave" xml:space="preserve"><value>Sick leave</value></data>
+  <data name="ApprovalForms.Values.TransferBed" xml:space="preserve"><value>Room transfer</value></data>
+  <data name="ApprovalForms.Values.Withdrawn" xml:space="preserve"><value>Withdrawn</value></data>
+  <data name="Approvals.Attachments.InvalidFile" xml:space="preserve"><value>Attachments exceed the limits on file names, formats, sizes, or count.</value></data>
+  <data name="Approvals.Attachments.TotalSizeLimit" xml:space="preserve"><value>Attachments for one request cannot exceed 100 MiB.</value></data>
+  <data name="Approvals.Course.NotInCurrentSchedule" xml:space="preserve"><value>This course is not in your current or published timetable. Refresh the course list and try again.</value></data>
+  <data name="Approvals.DeferredExam.AlreadyPending" xml:space="preserve"><value>A deferred exam request for this course is already under review.</value></data>
+  <data name="Approvals.Errors.Title" xml:space="preserve"><value>The approval request could not be completed</value></data>
+  <data name="Approvals.Exemption.AlreadyPending" xml:space="preserve"><value>An exemption request for this course is already under review.</value></data>
+  <data name="Approvals.GradeModification.AlreadyPending" xml:space="preserve"><value>A modification request for this grade is already under review.</value></data>
+  <data name="Approvals.GradeModification.CollegeApprovalRequired" xml:space="preserve"><value>College approval is required first.</value></data>
+  <data name="Approvals.GradeModification.FinalResultRequired" xml:space="preserve"><value>Enter a valid final result when adjusting letter-grade or pass/fail grades.</value></data>
+  <data name="Approvals.GradeModification.InvalidState" xml:space="preserve"><value>The current status is invalid for this action.</value></data>
+  <data name="Approvals.GradeModification.PublishedOnly" xml:space="preserve"><value>Only published grades can be modified.</value></data>
+  <data name="Approvals.GradeModification.ScoreRange" xml:space="preserve"><value>An adjusted percentage score must be between 0 and 100.</value></data>
+  <data name="Approvals.Messages.StudentNotLinked" xml:space="preserve"><value>No linked student record</value></data>
+  <data name="Approvals.Pagination.Invalid" xml:space="preserve"><value>Page must be greater than 0, pageSize must be between 1 and 100, and the pagination window cannot exceed 100,000 records.</value></data>
+  <data name="Approvals.Request.AlreadyProcessed" xml:space="preserve"><value>This request has already been processed and cannot be reviewed again.</value></data>
+  <data name="Approvals.Request.RejectionNotAllowed" xml:space="preserve"><value>Your role or the current stage does not allow this request to be rejected.</value></data>
+  <data name="Approvals.Settings.WaitDurationRange" xml:space="preserve"><value>The waiting threshold must be between 1 and 8,760 hours.</value></data>
+  <data name="Approvals.Substitution.AlreadyPending" xml:space="preserve"><value>A substitution request for this course is already under review.</value></data>
+  <data name="Approvals.Substitution.CoursesMustDiffer" xml:space="preserve"><value>The original and substitute courses must be different.</value></data>
+  <data name="Approvals.Substitution.EquivalencyRuleMissing" xml:space="preserve"><value>No applicable course equivalency rule is configured for this pair, so substitution cannot be requested.</value></data>
+  <data name="Approvals.Substitution.OriginalCourseRequired" xml:space="preserve"><value>The original course must be in your current or published timetable, or have a failing grade.</value></data>
+  <data name="Approvals.Substitution.PassingPublishedGradeRequired" xml:space="preserve"><value>The substitute course must have a published passing grade.</value></data>
+  <data name="Approvals.Workflow.TypeOrRoleInvalid" xml:space="preserve"><value>The approval type or reviewer role is invalid.</value></data>
+  <data name="ApprovalsAudit.Messages.UnsupportedApprovalType" xml:space="preserve"><value>This approval type is unsupported.</value></data>
+  <data name="Archives.Messages.ReasonRequired" xml:space="preserve"><value>Enter a reason for archiving or restoring the record.</value></data>
+</root>

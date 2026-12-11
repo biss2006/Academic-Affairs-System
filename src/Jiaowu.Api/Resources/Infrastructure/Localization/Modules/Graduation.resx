@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="DegreeAwards.Messages.InvalidCursor" xml:space="preserve"><value>学位授予结果游标无效。</value></data>
+  <data name="DegreeAwards.Messages.NoPublishableResults" xml:space="preserve"><value>没有可发布的学位授予审核结果。</value></data>
+  <data name="DegreeAwards.Messages.OperationFailed" xml:space="preserve"><value>无法完成学位授予操作</value></data>
+  <data name="DegreeAwards.Messages.PublishedCannotEdit" xml:space="preserve"><value>已发布的授予结果不能修改。</value></data>
+  <data name="GraduationAudits.Batch.AlreadyPublished" xml:space="preserve"><value>该批次已经发布。</value></data>
+  <data name="GraduationAudits.Batch.CalculateBeforePublish" xml:space="preserve"><value>请先计算毕业资格，再发布结果。</value></data>
+  <data name="GraduationAudits.Batch.CalculationInProgress" xml:space="preserve"><value>该批次正在后台计算，请稍候。</value></data>
+  <data name="GraduationAudits.Batch.PublishedCannotDelete" xml:space="preserve"><value>已发布批次不能删除。</value></data>
+  <data name="GraduationAudits.Batch.PublishedCannotRecalculate" xml:space="preserve"><value>已发布批次不能重新计算。</value></data>
+  <data name="GraduationAudits.EnrollmentYear.AfterGraduation" xml:space="preserve"><value>入学年级不能晚于毕业年份。</value></data>
+  <data name="GraduationAudits.Errors.Title" xml:space="preserve"><value>无法完成毕业审核操作</value></data>
+  <data name="GraduationAudits.Result.PublishedCannotEdit" xml:space="preserve"><value>已发布的审核结果不能修改。</value></data>
+  <data name="GraduationClearance.Messages.AlreadyClosed" xml:space="preserve"><value>该批次已经关闭。</value></data>
+  <data name="GraduationClearance.Messages.ClearanceItemsRequired" xml:space="preserve"><value>至少配置一个离校事项。</value></data>
+  <data name="GraduationClearance.Messages.ClosedCannotEdit" xml:space="preserve"><value>批次已关闭，不能修改办理记录。</value></data>
+  <data name="GraduationClearance.Messages.ClosedCannotRegenerate" xml:space="preserve"><value>已关闭批次不能重新生成办理记录。</value></data>
+  <data name="GraduationClearance.Messages.DuplicateItemCode" xml:space="preserve"><value>离校事项编码不能重复。</value></data>
+  <data name="GraduationClearance.Messages.InvalidCursor" xml:space="preserve"><value>无效的游标。</value></data>
+  <data name="GraduationClearance.Messages.InvalidProgressFilter" xml:space="preserve"><value>离校办理进度筛选值无效。</value></data>
+  <data name="GraduationClearance.Messages.InvalidResponsibleRole" xml:space="preserve"><value>离校事项责任角色无效。</value></data>
+  <data name="GraduationClearance.Messages.OperationFailed" xml:space="preserve"><value>无法完成毕业离校操作</value></data>
+  <data name="GraduationClearance.Messages.RequiredItemsIncomplete" xml:space="preserve"><value>仍有必办离校事项尚未完成。</value></data>
+</root>

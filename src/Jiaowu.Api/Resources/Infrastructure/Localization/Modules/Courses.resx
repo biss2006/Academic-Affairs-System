@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="CourseEquivalencyRules.Messages.CourseRelationshipImmutable" xml:space="preserve"><value>为保证申请留痕，已建立的规则不能改写课程关系；请停用后新建规则。</value></data>
+  <data name="CourseEquivalencyRules.Messages.MajorOutsideScope" xml:space="preserve"><value>适用专业不在当前维护范围内。</value></data>
+  <data name="CourseEquivalencyRules.Messages.ReferencedRuleCannotDelete" xml:space="preserve"><value>该规则已有课程替代申请引用，不能删除；请改为停用以保留审批和毕业审核留痕。</value></data>
+  <data name="CourseEquivalencyRules.Messages.ScopeRuleExists" xml:space="preserve"><value>相同适用范围的等价课程规则已存在。</value></data>
+  <data name="CourseGroups.Messages.CourseUnavailable" xml:space="preserve"><value>所选课程不存在或已停用。</value></data>
+  <data name="CourseGroups.Messages.DuplicateGroupCodeOrCourse" xml:space="preserve"><value>课程组编码或组内课程重复。</value></data>
+  <data name="Courses.Import.CategoryCodeNotFound" xml:space="preserve"><value>第 {0} 行：课程分类编码“{1}”不存在。</value></data>
+  <data name="Courses.Import.CategoryDisabled" xml:space="preserve"><value>第 {0} 行：课程分类“{1}”已停用。</value></data>
+  <data name="Courses.Import.CodeOutsideScope" xml:space="preserve"><value>第 {0} 行：课程编码“{1}”已属于无权维护的课程。</value></data>
+  <data name="Courses.Import.CollegeCodeNotFound" xml:space="preserve"><value>第 {0} 行：开课学院编码“{1}”不存在。</value></data>
+  <data name="Courses.Import.CollegeCourseTypeOutsideScope" xml:space="preserve"><value>第 {0} 行：无权维护学院“{1}”的“{2}”课程。</value></data>
+  <data name="Courses.Import.DuplicateCode" xml:space="preserve"><value>第 {0} 行：课程编码“{1}”在文件中重复。</value></data>
+  <data name="Courses.Import.HoursExceedTotal" xml:space="preserve"><value>第 {0} 行：讲授学时与实践学时之和不能超过总学时。</value></data>
+  <data name="Courses.Import.InvalidCourseType" xml:space="preserve"><value>第 {0} 行：“课程性质”请填写通识必修、专业必修、专业选修、通识选修或实践课程。</value></data>
+  <data name="Courses.Import.InvalidEnabledValue" xml:space="preserve"><value>第 {0} 行：“启用状态”请填写是或否。</value></data>
+  <data name="Courses.Import.InvalidExamMethod" xml:space="preserve"><value>第 {0} 行：“考核方式”请填写考试或考查。</value></data>
+  <data name="Courses.Import.InvalidGradeMethod" xml:space="preserve"><value>第 {0} 行：“成绩评价方式”请填写百分制、合格/不合格或ABCDE等级制。</value></data>
+  <data name="Courses.Messages.ArchivedCannotDelete" xml:space="preserve"><value>已归档课程不能删除。</value></data>
+  <data name="Courses.Messages.CategoryUnavailable" xml:space="preserve"><value>所选课程分类不存在或已停用。</value></data>
+  <data name="Courses.Messages.DuplicateCodeOrReferenced" xml:space="preserve"><value>课程编码已存在，或课程已被其他教学业务引用。</value></data>
+  <data name="Courses.Messages.HoursExceedTotal" xml:space="preserve"><value>讲授学时与实践学时之和不能超过总学时。</value></data>
+  <data name="Courses.Messages.InvalidCursor" xml:space="preserve"><value>课程游标无效。</value></data>
+  <data name="Courses.Messages.PrerequisiteCycle" xml:space="preserve"><value>先修关系不能形成循环依赖。</value></data>
+  <data name="Courses.Messages.PrerequisiteUnavailable" xml:space="preserve"><value>包含不存在、已停用或不在当前数据范围内的先修课程。</value></data>
+  <data name="Courses.Messages.RestoreBeforeEditing" xml:space="preserve"><value>已归档课程请先恢复后再编辑。</value></data>
+  <data name="Courses.Messages.SelfPrerequisite" xml:space="preserve"><value>课程不能把自身设置为先修课程。</value></data>
+  <data name="CoursesExcel.Messages.ImportFailed" xml:space="preserve"><value>导入失败</value></data>
+  <data name="CoursesExcel.Messages.InvalidCourseImport" xml:space="preserve"><value>存在重复课程编码或无效关联，未写入任何课程。</value></data>
+  <data name="CoursesExcel.Messages.NoCourseData" xml:space="preserve"><value>Excel 中没有可导入的课程数据。</value></data>
+</root>

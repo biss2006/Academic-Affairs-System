@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Resources;
 using Microsoft.Extensions.Localization;
 
 namespace Jiaowu.Api.Infrastructure.Localization;
@@ -9,22 +8,18 @@ namespace Jiaowu.Api.Infrastructure.Localization;
 /// </summary>
 public static class SharedResourceText
 {
-    private static readonly ResourceManager ResourceManager = new(
-        "Jiaowu.Api.Resources.Infrastructure.Localization.SharedResource",
-        typeof(SharedResource).Assembly);
-
     public static string Get(string key, params object?[] arguments) =>
         Get(null, key, arguments);
 
     public static string GetDefault(string key, params object?[] arguments) =>
-        Format(ResourceManager.GetString(key, CultureInfo.InvariantCulture) ?? key, CultureInfo.InvariantCulture, arguments);
+        Format(ModuleResourceCatalog.GetString(key, CultureInfo.InvariantCulture) ?? key, CultureInfo.InvariantCulture, arguments);
 
     public static string GetForCulture(CultureInfo culture, string key, params object?[] arguments) =>
-        Format(ResourceManager.GetString(key, culture) ?? key, culture, arguments);
+        Format(ModuleResourceCatalog.GetString(key, culture) ?? key, culture, arguments);
 
     public static bool MatchesTranslation(string value, string key) =>
         AppCultures.Supported.Any(culture => string.Equals(
-            value, ResourceManager.GetString(key, culture), StringComparison.OrdinalIgnoreCase));
+            value, ModuleResourceCatalog.GetString(key, culture), StringComparison.OrdinalIgnoreCase));
 
     public static string Get(
         IStringLocalizer<SharedResource>? localizer,
@@ -32,7 +27,7 @@ public static class SharedResourceText
         params object?[] arguments)
     {
         var text = localizer is null
-            ? ResourceManager.GetString(key, CultureInfo.CurrentUICulture) ?? key
+            ? ModuleResourceCatalog.GetString(key, CultureInfo.CurrentUICulture) ?? key
             : localizer[key].Value;
         return Format(text, CultureInfo.CurrentCulture, arguments);
     }

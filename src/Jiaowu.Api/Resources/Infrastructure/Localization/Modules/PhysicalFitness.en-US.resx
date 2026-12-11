@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="PhysicalFitness.Import.IntegerRequired" xml:space="preserve"><value>Row {0}: enter a whole number for {1}.</value></data>
+  <data name="PhysicalFitness.Import.InvalidStatus" xml:space="preserve"><value>Row {0}: enter 正常, 缺测, 缓测, or 免测 for the status.</value></data>
+  <data name="PhysicalFitness.Import.NumberRequired" xml:space="preserve"><value>Row {0}: enter a number for {1}.</value></data>
+  <data name="PhysicalFitness.Messages.AllFitnessResultsRequired" xml:space="preserve"><value>Student {0}: enter results for every item in a regular fitness test.</value></data>
+  <data name="PhysicalFitness.Messages.BatchNameExists" xml:space="preserve"><value>A fitness test batch with this name already exists for the academic year.</value></data>
+  <data name="PhysicalFitness.Messages.DeferredOrExemptReasonRequired" xml:space="preserve"><value>Student {0}: enter a reason for deferring or exempting the test.</value></data>
+  <data name="PhysicalFitness.Messages.DuplicateStudentNumber" xml:space="preserve"><value>Student numbers must be unique in this submission.</value></data>
+  <data name="PhysicalFitness.Messages.GradeOutOfRange" xml:space="preserve"><value>Student {0}: the grade year must be between 1 and 4.</value></data>
+  <data name="PhysicalFitness.Messages.GradeYearUnavailable" xml:space="preserve"><value>The batch's academic year is invalid. The student year cannot be calculated.</value></data>
+  <data name="PhysicalFitness.Messages.InvalidAcademicYear" xml:space="preserve"><value>Use an academic year such as 2026-2027, where the end year follows the start year.</value></data>
+  <data name="PhysicalFitness.Messages.InvalidCursor" xml:space="preserve"><value>The cursor is invalid.</value></data>
+  <data name="PhysicalFitness.Messages.InvalidStudentStatus" xml:space="preserve"><value>Student {0}: the fitness test status is invalid.</value></data>
+  <data name="PhysicalFitness.Messages.NoImportData" xml:space="preserve"><value>The Excel file contains no fitness data to import.</value></data>
+  <data name="PhysicalFitness.Messages.NoRecordsToPublish" xml:space="preserve"><value>There are no fitness records to publish.</value></data>
+  <data name="PhysicalFitness.Messages.ReasonOrNotesTooLong" xml:space="preserve"><value>Student {0}: the reason or notes must be at most 500 characters.</value></data>
+  <data name="PhysicalFitness.Messages.RecordBatchTooLarge" xml:space="preserve"><value>Save up to 2,000 fitness records at a time.</value></data>
+  <data name="PhysicalFitness.Messages.RecordRequired" xml:space="preserve"><value>Submit at least one fitness record.</value></data>
+  <data name="PhysicalFitness.Messages.StudentNumberRequired" xml:space="preserve"><value>Enter a student number.</value></data>
+  <data name="PhysicalFitness.Messages.StudentNumberUnavailable" xml:space="preserve"><value>Some student numbers do not exist or are outside your scope. Check the student records.</value></data>
+  <data name="PhysicalFitness.Messages.StudentValidationDetail" xml:space="preserve"><value>Student {0}: {1}</value></data>
+  <data name="PhysicalFitness.Messages.UnscoredRecords" xml:space="preserve"><value>Some regular fitness records have not been scored and cannot be published.</value></data>
+</root>

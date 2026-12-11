@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="ClassroomRepairs.Messages.AssigneeMissing" xml:space="preserve"><value>工单尚未分派维修员。</value></data>
+  <data name="ClassroomRepairs.Messages.CannotReassignCompleted" xml:space="preserve"><value>已完成工单不能重新分派。</value></data>
+  <data name="ClassroomRepairs.Messages.EquipmentOutsideClassroom" xml:space="preserve"><value>所选设备不属于该教室。</value></data>
+  <data name="ClassroomRepairs.Messages.InvalidAssignee" xml:space="preserve"><value>所选人员不是启用的维修员。</value></data>
+  <data name="ClassroomRepairs.Messages.OrderCompleted" xml:space="preserve"><value>工单已完成。</value></data>
+  <data name="ClassroomReservations.Application.CannotCancelCurrentState" xml:space="preserve"><value>当前状态不能取消。</value></data>
+  <data name="ClassroomReservations.Application.CapacityExceeded" xml:space="preserve"><value>申请人数超过教室容量（{0} 人）。</value></data>
+  <data name="ClassroomReservations.Application.ExpiredCannotCancel" xml:space="preserve"><value>已过期的预约不能取消。</value></data>
+  <data name="ClassroomReservations.Application.OverlappingDuplicate" xml:space="preserve"><value>您已提交过同一教室、重叠时段的申请。</value></data>
+  <data name="ClassroomReservations.Application.PhoneRequired" xml:space="preserve"><value>请填写联系电话。</value></data>
+  <data name="ClassroomReservations.Application.PurposeRequired" xml:space="preserve"><value>请填写借用用途。</value></data>
+  <data name="ClassroomReservations.Date.CannotBeInPast" xml:space="preserve"><value>预约日期不能早于今天。</value></data>
+  <data name="ClassroomReservations.Date.OutsideTerm" xml:space="preserve"><value>预约日期不在所选学期范围内。</value></data>
+  <data name="ClassroomReservations.Errors.Title" xml:space="preserve"><value>无法完成教室预约</value></data>
+  <data name="ClassroomReservations.Messages.RoomOccupied" xml:space="preserve"><value>教室在该时段已被课程、考试或其他已批准预约占用。</value></data>
+  <data name="ClassroomReservations.Messages.TimetableNotPublished" xml:space="preserve"><value>所选学期的正式课表尚未发布，暂不能提交教室预约。</value></data>
+  <data name="ClassroomReservations.Periods.NotFound" xml:space="preserve"><value>预约范围包含不存在的节次。</value></data>
+  <data name="ClassroomReservations.Periods.Unavailable" xml:space="preserve"><value>预约范围包含不存在或未启用的节次。</value></data>
+  <data name="ClassroomReservations.Review.AlreadyProcessed" xml:space="preserve"><value>该申请已处理，不能重复审核。</value></data>
+  <data name="ClassroomReservations.Review.ApplicantCountExceedsCapacity" xml:space="preserve"><value>申请人数已超过教室当前容量，不能批准。</value></data>
+  <data name="ClassroomReservations.Review.CollegeNotConfigured" xml:space="preserve"><value>学院管理员账号未配置所属学院，无法审核。</value></data>
+  <data name="ClassroomReservations.Review.CommentRequired" xml:space="preserve"><value>驳回时必须填写审核意见。</value></data>
+  <data name="ClassroomReservations.Review.DatePassed" xml:space="preserve"><value>预约日期已过，不能批准。</value></data>
+  <data name="ClassroomReservations.Room.CapacityExceeded" xml:space="preserve"><value>申请人数超过教室容量（{0} 人）。</value></data>
+  <data name="ClassroomReservations.Room.UnavailableAtTime" xml:space="preserve"><value>所选教室在该时段已有课程、考试或已批准预约。</value></data>
+  <data name="VenueDisplay.Announcements.ContentLength" xml:space="preserve"><value>公告内容需为 1 至 1000 个字符。</value></data>
+  <data name="VenueDisplay.Announcements.EndAfterStart" xml:space="preserve"><value>结束时间必须晚于开始时间。</value></data>
+  <data name="VenueDisplay.Announcements.SchoolTargetNotAllowed" xml:space="preserve"><value>全校公告不应指定目标。</value></data>
+  <data name="VenueDisplay.Announcements.ScopeTargetRequired" xml:space="preserve"><value>请选择公告投放目标。</value></data>
+  <data name="VenueDisplay.Announcements.TitleLength" xml:space="preserve"><value>公告标题需为 1 至 120 个字符。</value></data>
+  <data name="VenueDisplayAnnouncements.Messages.DisplayTargetUnavailable" xml:space="preserve"><value>公告投放目标不存在或已停用。</value></data>
+</root>

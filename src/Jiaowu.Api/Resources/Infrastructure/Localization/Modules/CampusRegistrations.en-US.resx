@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="CampusRegistrations.Import.AdjustmentFieldsRequired" xml:space="preserve"><value>Row {0}: enter a student number, a nonzero adjustment amount, and a reason.</value></data>
+  <data name="CampusRegistrations.Import.NegativeBalance" xml:space="preserve"><value>Student {0}: the resulting balance cannot be negative.</value></data>
+  <data name="CampusRegistrations.Import.StudentOutsideScope" xml:space="preserve"><value>Student number {0} does not exist or is outside your management scope.</value></data>
+  <data name="CampusRegistrations.Messages.BalanceChanged" xml:space="preserve"><value>The balance has changed. Refresh and try again.</value></data>
+  <data name="CampusRegistrations.Messages.BalanceImportChanged" xml:space="preserve"><value>The balance has changed. Import the file again.</value></data>
+  <data name="CampusRegistrations.Messages.BalancePaymentUnavailable" xml:space="preserve"><value>This order cannot currently be paid with your balance.</value></data>
+  <data name="CampusRegistrations.Messages.CannotCancel" xml:space="preserve"><value>This registration cannot be cancelled.</value></data>
+  <data name="CampusRegistrations.Messages.CodeExists" xml:space="preserve"><value>The registration code already exists.</value></data>
+  <data name="CampusRegistrations.Messages.DuplicateRegistration" xml:space="preserve"><value>You have already registered.</value></data>
+  <data name="CampusRegistrations.Messages.InsufficientBalance" xml:space="preserve"><value>The balance is insufficient. Contact an administrator to adjust it or choose offline payment.</value></data>
+  <data name="CampusRegistrations.Messages.InvalidBalanceAdjustment" xml:space="preserve"><value>Enter a nonzero adjustment amount and a reason.</value></data>
+  <data name="CampusRegistrations.Messages.NegativeBalance" xml:space="preserve"><value>The resulting balance cannot be negative.</value></data>
+  <data name="CampusRegistrations.Messages.OfflineConfirmationUnavailable" xml:space="preserve"><value>This order cannot be confirmed offline.</value></data>
+  <data name="CampusRegistrations.Messages.OrderAlreadyHandled" xml:space="preserve"><value>Another administrator has processed the order. Refresh for the latest status.</value></data>
+  <data name="CampusRegistrations.Messages.OrderOrBalanceChanged" xml:space="preserve"><value>The order or balance has changed. Refresh and try again.</value></data>
+  <data name="CampusRegistrations.Messages.OrderPaidOrBalanceChanged" xml:space="preserve"><value>The order has been paid or the balance has changed. Refresh for the latest status.</value></data>
+  <data name="CampusRegistrations.Messages.RegistrationAlreadyHandled" xml:space="preserve"><value>Another administrator has processed the registration. Refresh for the latest status.</value></data>
+  <data name="CampusRegistrations.Messages.RegistrationClosed" xml:space="preserve"><value>Registration is currently closed.</value></data>
+  <data name="CampusRegistrations.Messages.ReviewNotNeeded" xml:space="preserve"><value>This registration does not currently require review.</value></data>
+  <data name="CampusRegistrations.Messages.Waitlisted" xml:space="preserve"><value>All places are taken. The registration has been waitlisted.</value></data>
+</root>

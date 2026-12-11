@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="CourseSelection.Errors.AddAtLeastOneTeachingClassBeforeOpeningEnrollment" xml:space="preserve"><value>至少配置一个可选教学班后才能开放。</value></data>
+  <data name="CourseSelection.Errors.AdministrativeEnrollmentIsOnlyAvailableAfterTheRoundOpens" xml:space="preserve"><value>选课批次开放后才能办理管理员代选。</value></data>
+  <data name="CourseSelection.Errors.AdministrativeEnrollmentIsOnlyAvailableForRequiredGeneralCourses" xml:space="preserve"><value>管理员代选仅适用于公共必修课。</value></data>
+  <data name="CourseSelection.Errors.AdministrativeEnrollmentIsUnavailableForThisClass" xml:space="preserve"><value>该教学班当前不可办理代选。</value></data>
+  <data name="CourseSelection.Errors.AdministrativeRosterChangesAreOnlyAvailableForRequiredGeneralCourses" xml:space="preserve"><value>管理员名单调整仅适用于公共必修课。</value></data>
+  <data name="CourseSelection.Errors.AnEnrollmentRoundCanSpecifyAtMost20EligibleYears" xml:space="preserve"><value>单个选课批次最多配置 20 个适用年级。</value></data>
+  <data name="CourseSelection.Errors.AtMost100StudentsCanBeEnrolledAtOnce" xml:space="preserve"><value>单次最多可为 100 名学生代选。</value></data>
+  <data name="CourseSelection.Errors.AtMost100StudentsCanBeForceEnrolledAtOnce" xml:space="preserve"><value>单次最多可为 100 名学生强制选课。</value></data>
+  <data name="CourseSelection.Errors.EligibleYearsMustBeBetween2000And2200" xml:space="preserve"><value>适用年级必须在 2000—2200 之间。</value></data>
+  <data name="CourseSelection.Errors.EnrollmentMustStartBeforeItEnds" xml:space="preserve"><value>选课开始时间必须早于结束时间。</value></data>
+  <data name="CourseSelection.Errors.ForceEnrollmentIsOnlyAvailableAfterTheRoundOpens" xml:space="preserve"><value>选课批次开放后才能办理强制选课。</value></data>
+  <data name="CourseSelection.Errors.OnlyActiveStudentsCanEnrollInCourses" xml:space="preserve"><value>只有在籍学生可以选课。</value></data>
+  <data name="CourseSelection.Errors.OnlyActiveStudentsCanEnrollOrJoinAWaitlist" xml:space="preserve"><value>只有在籍学生可以选课或候补。</value></data>
+  <data name="CourseSelection.Errors.OnlyDraftEnrollmentRoundsCanBeDeleted" xml:space="preserve"><value>只有草稿选课批次可以删除。</value></data>
+  <data name="CourseSelection.Errors.OnlyDraftEnrollmentRoundsCanBeEdited" xml:space="preserve"><value>只有草稿选课批次可以修改。</value></data>
+  <data name="CourseSelection.Errors.OnlyDraftEnrollmentRoundsCanBeOpened" xml:space="preserve"><value>只有草稿选课批次可以开放。</value></data>
+  <data name="CourseSelection.Errors.OnlyOpenEnrollmentRoundsCanBeClosed" xml:space="preserve"><value>只有开放中的选课批次可以关闭。</value></data>
+  <data name="CourseSelection.Errors.OnlyPublishedTeachingClassesCanBeOfferedForEnrollment" xml:space="preserve"><value>只有已发布的教学班可以进入选课。</value></data>
+  <data name="CourseSelection.Errors.OnlyStudentsRetakingAPreviouslyFailedCourseCanEnrollOrJoinAWaitlistInThisRound" xml:space="preserve"><value>该批次仅限有未通过历史成绩的学生办理重修选课或候补。</value></data>
+  <data name="CourseSelection.Errors.OperationFailedTitle" xml:space="preserve"><value>无法完成选课操作</value></data>
+  <data name="CourseSelection.Errors.SelectAtLeastOneStudent" xml:space="preserve"><value>请至少选择一名学生。</value></data>
+  <data name="CourseSelection.Errors.TeachingClassesCannotBeChangedAfterTheEnrollmentRoundOpens" xml:space="preserve"><value>选课批次开放后不能调整教学班。</value></data>
+  <data name="CourseSelection.Errors.TheClassTimetableIsNotPublishedAdministrativeEnrollmentIsUnavailable" xml:space="preserve"><value>该教学班尚未发布课表，暂时不能办理代选。</value></data>
+  <data name="CourseSelection.Errors.TheClassTimetableIsNotPublishedEnrollmentAndWaitlistingAreUnavailable" xml:space="preserve"><value>该教学班尚未发布课表，暂时不能选课或候补。</value></data>
+  <data name="CourseSelection.Errors.TheClassTimetableIsNotPublishedEnrollmentIsUnavailable" xml:space="preserve"><value>该教学班尚未发布课表，暂时不能选课。</value></data>
+  <data name="CourseSelection.Errors.TheCourseHasAlreadyBeenDroppedOrTheWaitlistHasEnded" xml:space="preserve"><value>该课程已经退选或候补已经结束。</value></data>
+  <data name="CourseSelection.Errors.TheCurrentAccountIsNotLinkedToAnActiveStudentRecordContactAcademicAdministration" xml:space="preserve"><value>当前账号未关联有效学生档案，请联系教务管理员。</value></data>
+  <data name="CourseSelection.Errors.TheEnrollmentRoundIsNotCurrentlyOpen" xml:space="preserve"><value>当前不在该选课批次的开放时间内。</value></data>
+  <data name="CourseSelection.Errors.TheEnrollmentRoundTypeIsInvalid" xml:space="preserve"><value>选课批次类型无效。</value></data>
+  <data name="CourseSelection.Errors.TheRecordIsDuplicatedCapacityHasChangedOrRelatedDataIsNoLongerValid" xml:space="preserve"><value>记录重复、容量已变化，或关联数据已失效。</value></data>
+  <data name="CourseSelection.Errors.TheRosterForThisClassCannotCurrentlyBeChanged" xml:space="preserve"><value>该教学班当前不可调整名单。</value></data>
+  <data name="CourseSelection.Errors.TheSelectedTeachingClassDoesNotExistOrIsOutsideYourDataScope" xml:space="preserve"><value>所选教学班不存在或超出数据范围。</value></data>
+  <data name="CourseSelection.Errors.TheSelectedTermDoesNotExistOrIsDisabled" xml:space="preserve"><value>所选学期不存在或已停用。</value></data>
+  <data name="CourseSelection.Errors.TheSelectionContainsInvalidStudentRecords" xml:space="preserve"><value>存在无效的学生档案。</value></data>
+  <data name="CourseSelection.Errors.TheStudentIsNoLongerOnThisClassRoster" xml:space="preserve"><value>该学生已不在教学班名单中。</value></data>
+  <data name="CourseSelection.Errors.TheTeachingClassAndEnrollmentRoundMustBelongToTheSameTerm" xml:space="preserve"><value>教学班与选课批次必须属于同一学期。</value></data>
+  <data name="CourseSelection.Errors.TheWithdrawalDeadlineCannotBeEarlierThanTheEnrollmentEndTime" xml:space="preserve"><value>退课截止时间不能早于选课结束时间。</value></data>
+  <data name="CourseSelection.Errors.ThisActionIsOnlyAvailableAfterEnrollmentOpens" xml:space="preserve"><value>选课批次开放后才能办理。</value></data>
+  <data name="CourseSelection.Errors.ThisClassConflictsWithACourseYouHaveAlreadySelected" xml:space="preserve"><value>该教学班与已选课程的上课时间冲突。</value></data>
+  <data name="CourseSelection.Errors.ThisClassStillHasPlacesEnrollDirectly" xml:space="preserve"><value>该教学班当前仍有名额，请直接选择课程。</value></data>
+  <data name="CourseSelection.Errors.ThisRoundIsLimitedToStudentsRetakingAPreviouslyFailedCourse" xml:space="preserve"><value>该批次仅限有未通过历史成绩的学生办理重修选课。</value></data>
+  <data name="CourseSelection.Errors.ThisRoundNoLongerPermitsWithdrawalsOrWaitlistChanges" xml:space="preserve"><value>当前批次已停止退课和候补调整。</value></data>
+  <data name="CourseSelection.Errors.ThisTeachingClassIsCurrentlyUnavailableForEnrollment" xml:space="preserve"><value>该教学班当前不可选。</value></data>
+  <data name="CourseSelection.Errors.ThisTeachingClassIsFull" xml:space="preserve"><value>该教学班名额已满。</value></data>
+  <data name="CourseSelection.Errors.YouAreAlreadyEnrolledInThisClass" xml:space="preserve"><value>你已经选择了该教学班。</value></data>
+  <data name="CourseSelection.Errors.YouAreAlreadyOnThisClassWaitlist" xml:space="preserve"><value>你已经在该教学班的候补队列中。</value></data>
+  <data name="CourseSelection.Errors.YouAreAlreadyWaitlistedForAnotherClassOfThisCourseInThisTerm" xml:space="preserve"><value>你已在本学期同一课程的其他教学班候补。</value></data>
+  <data name="CourseSelection.Errors.YouAreNotEligibleToEnrollInThisClass" xml:space="preserve"><value>你不属于该教学班的选课对象。</value></data>
+  <data name="CourseSelection.Errors.YouCannotSelectTheSameCourseTwiceInOneTerm" xml:space="preserve"><value>同一学期不能重复选择相同课程。</value></data>
+  <data name="CourseSelection.Errors.YourYearIsNotEligibleForThisEnrollmentRound" xml:space="preserve"><value>你所在的年级不属于本轮选课对象。</value></data>
+  <data name="CourseSelection.Messages.CapacityAboveClassLimit" xml:space="preserve"><value>选课容量不能超过教学班容量 {0}。</value></data>
+  <data name="CourseSelection.Messages.CourseLimit" xml:space="preserve"><value>你已达到本轮最多 {0} 门课程限制。</value></data>
+  <data name="CourseSelection.Messages.CreditLimit" xml:space="preserve"><value>选课后将达到 {0:0.#} 学分，超过本轮 {1:0.#} 学分上限。</value></data>
+  <data name="CourseSelection.Messages.InactiveStudent" xml:space="preserve"><value>学生 {0} {1} 当前不是在籍状态。</value></data>
+  <data name="CourseSelection.Messages.IneligibleStudentScope" xml:space="preserve"><value>学生 {0} {1} 不属于该教学班的选课对象。</value></data>
+  <data name="CourseSelection.Messages.IneligibleStudentYear" xml:space="preserve"><value>学生 {0} {1} 所在年级不属于本轮选课对象。</value></data>
+  <data name="CourseSelection.Messages.InsufficientPlaces" xml:space="preserve"><value>教学班仅剩 {0} 个名额，无法完成本次代选。</value></data>
+  <data name="CourseSelection.Messages.RetakeOverlap" xml:space="preserve"><value>重修课程时间冲突 {0:F0}%，超过 50% 上限，无法选课。</value></data>
+  <data name="CourseSelection.Messages.StudentAlreadyOnRoster" xml:space="preserve"><value>学生 {0} {1} 已在该教学班名单中。</value></data>
+  <data name="CourseSelection.Messages.StudentAlreadySelectedCourse" xml:space="preserve"><value>学生 {0} {1} 本学期已选择相同课程。</value></data>
+  <data name="CourseSelection.Messages.StudentCourseLimit" xml:space="preserve"><value>学生 {0} {1} 已达到本轮最多 {2} 门课程限制。</value></data>
+  <data name="CourseSelection.Messages.StudentCreditLimit" xml:space="preserve"><value>学生 {0} {1} 代选后将超过本轮 {2:0.#} 学分上限。</value></data>
+  <data name="CourseSelection.Messages.StudentScheduleConflict" xml:space="preserve"><value>学生 {0} {1} 的已选课程与该教学班时间冲突。</value></data>
+  <data name="CourseSelection.Messages.WaitlistCreditLimit" xml:space="preserve"><value>获得名额后将达到 {0:0.#} 学分，超过本轮 {1:0.#} 学分上限。</value></data>
+  <data name="CourseSelection.Messages.WaitlistRetakeOverlap" xml:space="preserve"><value>重修课程时间冲突 {0:F0}%，超过 50% 上限。</value></data>
+  <data name="CourseSelections.Messages.ClassWithdrawnByStatusChange" xml:space="preserve"><value>该教学班已因学籍异动退出，请选择其他教学班。</value></data>
+  <data name="CourseSelections.Messages.EmptyRoster" xml:space="preserve"><value>教学班名单为空，无法导出。</value></data>
+  <data name="CourseSelections.Messages.InvalidMoodleExportOptions" xml:space="preserve"><value>请填写有效的 Moodle 课程简称；分组名称和教师角色短名称不能为纯数字，导出教师时须填写角色短名称。</value></data>
+  <data name="CourseSelections.Messages.InvalidMoodleUserCodes" xml:space="preserve"><value>人员编号为空或转为小写后重复，无法安全导出 Moodle 名单。</value></data>
+  <data name="CourseSelections.Messages.MoodleCourseAndRoleRequired" xml:space="preserve"><value>请选择学期，填写有效的 Moodle 课程简称和教师角色短名称。</value></data>
+  <data name="CourseSelections.Messages.MoodleUsernameConflict" xml:space="preserve"><value>人员编号为空或不同人员的小写账号重复，无法安全导出。</value></data>
+  <data name="CourseSelections.Messages.NoPublishedClasses" xml:space="preserve"><value>该学期和课程没有已发布的教学班。</value></data>
+  <data name="CourseSelections.Messages.OnlyActiveStudentsCanBeEnrolled" xml:space="preserve"><value>只有在籍学生可以办理强制选课。</value></data>
+  <data name="CourseSelections.Messages.StatusChangedStudentsCannotReenroll" xml:space="preserve"><value>部分学生已因学籍异动退出该教学班，不能重新选入。</value></data>
+  <data name="CourseSelections.Messages.WaitlistCancelled" xml:space="preserve"><value>课程候补已取消</value></data>
+  <data name="CourseSelections.Messages.WaitlistExpired" xml:space="preserve"><value>课程候补已失效</value></data>
+  <data name="CourseSelections.Messages.WaitlistPromoted" xml:space="preserve"><value>课程候补递补成功</value></data>
+</root>

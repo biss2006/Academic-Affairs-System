@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="AppUpdates.Archive.EntryCount" xml:space="preserve"><value>An update bundle must contain 1 to {0} files.</value></data>
+  <data name="AppUpdates.Archive.ExpandedSizeLimit" xml:space="preserve"><value>The unpacked update bundle cannot exceed {0} MB.</value></data>
+  <data name="AppUpdates.Archive.InvalidEntryPath" xml:space="preserve"><value>The update bundle contains an unsafe file path.</value></data>
+  <data name="AppUpdates.Archive.InvalidZip" xml:space="preserve"><value>The update bundle is an invalid or damaged ZIP file.</value></data>
+  <data name="AppUpdates.Archive.MissingRootIndex" xml:space="preserve"><value>The bundle root must contain index.html. ZIP the contents of the dist directory.</value></data>
+  <data name="AppUpdates.Messages.InvalidBatchSize" xml:space="preserve"><value>The batch size must be between 1 and 100.</value></data>
+  <data name="AppUpdates.Messages.InvalidChannel" xml:space="preserve"><value>The update channel must be production or staging.</value></data>
+  <data name="AppUpdates.Messages.InvalidCursor" xml:space="preserve"><value>The update package cursor is invalid.</value></data>
+  <data name="AppUpdates.Messages.InvalidNativeVersion" xml:space="preserve"><value>The native app version is invalid.</value></data>
+  <data name="AppUpdates.Messages.InvalidPackageSize" xml:space="preserve"><value>The package must be greater than zero and at most 30 MB.</value></data>
+  <data name="AppUpdates.Messages.InvalidPlatform" xml:space="preserve"><value>The platform must be android or ios.</value></data>
+  <data name="AppUpdates.Messages.InvalidVersionExample" xml:space="preserve"><value>Enter a valid native version such as 1.0 or 1.0.0.</value></data>
+  <data name="AppUpdates.Messages.NotesTooLong" xml:space="preserve"><value>Update notes must be at most 1,000 characters.</value></data>
+  <data name="AppUpdates.Messages.PublishReplacementFirst" xml:space="preserve"><value>Publish another compatible version before deleting the archived package.</value></data>
+  <data name="AppUpdates.Messages.PublishedVersionCannotDelete" xml:space="preserve"><value>A production release cannot be deleted</value></data>
+  <data name="AppUpdates.Messages.SemanticVersionRequired" xml:space="preserve"><value>Use a semantic version such as 1.0.1 or 1.0.1-beta.1.</value></data>
+  <data name="AppUpdates.Messages.VersionExists" xml:space="preserve"><value>This version already exists for the platform, channel, and native app version.</value></data>
+  <data name="AppUpdates.Messages.VersionExistsTitle" xml:space="preserve"><value>Update version already exists</value></data>
+</root>

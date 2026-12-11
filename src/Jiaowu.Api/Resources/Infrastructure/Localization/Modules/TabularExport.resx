@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="TabularExport.Messages.DbfRecordTooLarge" xml:space="preserve"><value>数据超过 DBF 字段或记录长度限制，请选择 Excel 或 TXT。</value></data>
+  <data name="TabularExport.Messages.DbfUnsupportedCharacters" xml:space="preserve"><value>DBF 的 GBK 编码无法表示部分字符，请选择 Excel 或 TXT。</value></data>
+  <data name="TabularExport.Messages.DuplicateColumns" xml:space="preserve"><value>导出列不能重复。</value></data>
+  <data name="TabularExport.Messages.InvalidColumns" xml:space="preserve"><value>导出列无效。</value></data>
+  <data name="TabularExport.Messages.UnsupportedFormat" xml:space="preserve"><value>不支持的导出格式。</value></data>
+</root>

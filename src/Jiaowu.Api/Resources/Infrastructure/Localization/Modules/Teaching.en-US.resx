@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="CourseDiscussions.Messages.CommentCursorIncomplete" xml:space="preserve"><value>The comment cursor is incomplete.</value></data>
+  <data name="CourseDiscussions.Messages.CommentLength" xml:space="preserve"><value>Enter a comment of 1 to 1,000 characters.</value></data>
+  <data name="CourseDiscussions.Messages.ReplyCursorIncomplete" xml:space="preserve"><value>The reply cursor is incomplete.</value></data>
+  <data name="CourseDiscussions.Messages.ReplyLength" xml:space="preserve"><value>Enter a reply of 1 to 1,000 characters.</value></data>
+  <data name="CourseDiscussions.Messages.UnsupportedReaction" xml:space="preserve"><value>This reaction is unsupported.</value></data>
+  <data name="Evaluations.Messages.CannotEvaluateOwnClass" xml:space="preserve"><value>You cannot submit a peer or supervisor evaluation for your own class.</value></data>
+  <data name="Evaluations.Messages.ClassUnavailable" xml:space="preserve"><value>The teaching class does not exist or is outside your data scope.</value></data>
+  <data name="Evaluations.Messages.ClosedCannotEdit" xml:space="preserve"><value>A closed evaluation plan cannot be edited.</value></data>
+  <data name="Evaluations.Messages.ClosedCannotReopen" xml:space="preserve"><value>A closed evaluation plan cannot be reopened.</value></data>
+  <data name="Evaluations.Messages.CourseAlreadyEvaluated" xml:space="preserve"><value>You have already evaluated this course.</value></data>
+  <data name="Evaluations.Messages.DimensionCountMismatch" xml:space="preserve"><value>The number of scoring dimensions does not match.</value></data>
+  <data name="Evaluations.Messages.DimensionRequired" xml:space="preserve"><value>Add at least one scoring dimension.</value></data>
+  <data name="Evaluations.Messages.DimensionScoreOutOfRange" xml:space="preserve"><value>The score for “{0}” is outside the range 0–{1}.</value></data>
+  <data name="Evaluations.Messages.DimensionTotal" xml:space="preserve"><value>The maximum scores across all dimensions must add up to 100.</value></data>
+  <data name="Evaluations.Messages.EvaluationEnded" xml:space="preserve"><value>This evaluation has ended.</value></data>
+  <data name="Evaluations.Messages.EvaluationTypeAlreadySubmitted" xml:space="preserve"><value>You have already submitted this type of evaluation for the class.</value></data>
+  <data name="Evaluations.Messages.FollowUpCommentRequired" xml:space="preserve"><value>Enter a follow-up review comment.</value></data>
+  <data name="Evaluations.Messages.ImprovementFieldsRequired" xml:space="preserve"><value>Complete both the issue summary and the improvement actions.</value></data>
+  <data name="Evaluations.Messages.ImprovementPlanCompleted" xml:space="preserve"><value>The plan has been reviewed or marked complete.</value></data>
+  <data name="Evaluations.Messages.ImprovementPlanExists" xml:space="preserve"><value>An improvement plan already exists for this class. Continue work in that plan.</value></data>
+  <data name="Evaluations.Messages.InvalidDimension" xml:space="preserve"><value>The scoring dimension is invalid.</value></data>
+  <data name="Evaluations.Messages.NoOpenEvaluation" xml:space="preserve"><value>No evaluation is open for the current term.</value></data>
+  <data name="Evaluations.Messages.OperationFailed" xml:space="preserve"><value>The evaluation operation could not be completed</value></data>
+  <data name="Evaluations.Messages.PlanNotFound" xml:space="preserve"><value>The evaluation plan does not exist.</value></data>
+  <data name="Evaluations.Messages.RecordedPlanCannotDelete" xml:space="preserve"><value>An evaluation plan with recorded evaluations cannot be deleted.</value></data>
+  <data name="Evaluations.Messages.ScoreOutOfRange" xml:space="preserve"><value>Evaluation scores must be between 0 and 100.</value></data>
+  <data name="Evaluations.Messages.SuggestionRequired" xml:space="preserve"><value>Enter an improvement suggestion.</value></data>
+  <data name="Evaluations.Messages.TeacherCompletionRequired" xml:space="preserve"><value>The teacher must mark the plan complete before follow-up review.</value></data>
+  <data name="Evaluations.Messages.TeacherNotLinked" xml:space="preserve"><value>The current account is not linked to a teacher record.</value></data>
+  <data name="Evaluations.Messages.TermPlanExists" xml:space="preserve"><value>An evaluation plan already exists for this term.</value></data>
+  <data name="TeacherCourseApplications.Messages.ActiveTeacherNotLinked" xml:space="preserve"><value>The current account is not linked to an active teacher record.</value></data>
+  <data name="TeacherCourseApplications.Messages.ApplicationAlreadySubmittedOrApproved" xml:space="preserve"><value>The application for this term has already been submitted or approved.</value></data>
+  <data name="TeacherCourseApplications.Messages.CourseUnavailable" xml:space="preserve"><value>The selected course does not exist or is disabled.</value></data>
+  <data name="TeacherCourseApplications.Messages.InvalidReviewDecision" xml:space="preserve"><value>The review decision must be approval or rejection.</value></data>
+  <data name="TeacherCourseApplications.Messages.OnlyPendingCanReview" xml:space="preserve"><value>Only pending applications can be reviewed.</value></data>
+  <data name="TeacherCourseApplications.Messages.OnlyPendingCanWithdraw" xml:space="preserve"><value>Only pending applications can be withdrawn.</value></data>
+  <data name="TeacherCourseApplications.Messages.TeacherAlreadyQualified" xml:space="preserve"><value>The teacher is already qualified to teach this course in the selected term.</value></data>
+  <data name="TeacherCourseApplications.Messages.TeacherUnavailable" xml:space="preserve"><value>The selected teacher does not exist, is inactive, or is outside the current college.</value></data>
+  <data name="TeachingMonitoring.Attention.GradeClosed" xml:space="preserve"><value>Class ended; course grades unpublished</value></data>
+  <data name="TeachingMonitoring.Attention.GradeOverdue" xml:space="preserve"><value>Days past the course grade deadline: {0}</value></data>
+  <data name="TeachingMonitoring.Attention.GradeReturned" xml:space="preserve"><value>Course grades returned</value></data>
+  <data name="TeachingMonitoring.Attention.LabClosed" xml:space="preserve"><value>Class ended; some lab grades unpublished</value></data>
+  <data name="TeachingMonitoring.Attention.LabOverdue" xml:space="preserve"><value>Days past the lab grade deadline: {0}</value></data>
+  <data name="TeachingMonitoring.Attention.LabReturned" xml:space="preserve"><value>Lab grades returned</value></data>
+  <data name="TeachingMonitoring.Messages.DeadlineBeforeTerm" xml:space="preserve"><value>The grade deadline must not be before the start of the term.</value></data>
+  <data name="TeachingMonitoring.Messages.InvalidReminderCooldown" xml:space="preserve"><value>The reminder interval must be between 1 and 168 hours.</value></data>
+  <data name="TeachingMonitoring.Messages.OperationFailed" xml:space="preserve"><value>The teaching monitoring operation could not be completed</value></data>
+  <data name="TeachingMonitoring.Messages.ReminderCooldown" xml:space="preserve"><value>A reminder of this type was sent within the last {0} hours.</value></data>
+  <data name="TeachingMonitoring.Messages.TeacherAccountUnavailable" xml:space="preserve"><value>This class has no linked teacher account that can receive messages.</value></data>
+  <data name="TeachingTasks.Batch.ArchiveInvalidStatus" xml:space="preserve"><value>Teaching task "{0}" is not published. The batch was not archived.</value></data>
+  <data name="TeachingTasks.Batch.DeleteInvalidStatus" xml:space="preserve"><value>Teaching task "{0}" is neither a draft nor archived. The batch was not deleted.</value></data>
+  <data name="TeachingTasks.Batch.PublishFailed" xml:space="preserve"><value>Teaching task "{0}": {1} The batch was not published.</value></data>
+  <data name="TeachingTasks.Batch.RestoreInvalidStatus" xml:space="preserve"><value>Teaching task "{0}" is not archived. The batch was not restored.</value></data>
+  <data name="TeachingTasks.Generate.ClassesAlreadyAssigned" xml:space="preserve"><value>Teaching tasks for this course already exist for these administrative classes: {0}.</value></data>
+  <data name="TeachingTasks.Hours.StandardMismatch" xml:space="preserve"><value>Course "{0}" requires {1} hours, including {2} practical hours. Schedule both theory and lab sessions. Weeks {3}–{4} at {5} hours per week currently total {6} hours. Adjust the weeks or weekly hours.</value></data>
+  <data name="TeachingTasks.Hours.TotalMismatch" xml:space="preserve"><value>Course "{0}" requires {1} hours. Weeks {2}–{3} at {4} hours per week currently total {5} hours. Adjust the weeks or weekly hours.</value></data>
+  <data name="TeachingTasks.Messages.AdministrativeClassRequired" xml:space="preserve"><value>Select at least one administrative class.</value></data>
+  <data name="TeachingTasks.Messages.AssignedTeachersUnavailable" xml:space="preserve"><value>Some assigned teachers are invalid or inactive.</value></data>
+  <data name="TeachingTasks.Messages.BatchBlockedByReferences" xml:space="preserve"><value>The batch action was skipped because teaching tasks are referenced elsewhere or their linked data is no longer valid.</value></data>
+  <data name="TeachingTasks.Messages.BatchTooLarge" xml:space="preserve"><value>Process up to 100 teaching tasks at a time.</value></data>
+  <data name="TeachingTasks.Messages.CourseUnavailable" xml:space="preserve"><value>The selected course does not exist or is disabled.</value></data>
+  <data name="TeachingTasks.Messages.InvalidAdministrativeClasses" xml:space="preserve"><value>Some administrative classes are invalid or outside your data scope.</value></data>
+  <data name="TeachingTasks.Messages.InvalidCursor" xml:space="preserve"><value>The teaching task cursor is invalid.</value></data>
+  <data name="TeachingTasks.Messages.InvalidDeliveryMode" xml:space="preserve"><value>The teaching delivery mode is invalid.</value></data>
+  <data name="TeachingTasks.Messages.InvalidMoodleUrl" xml:space="preserve"><value>Enter a valid HTTPS Moodle course URL without a username or password.</value></data>
+  <data name="TeachingTasks.Messages.LeadTeacherNotAssigned" xml:space="preserve"><value>The lead teacher must be among the assigned teachers.</value></data>
+  <data name="TeachingTasks.Messages.NoQualifiedTeachers" xml:space="preserve"><value>No teacher approved by the college is available for this course, so the teaching task cannot be created.</value></data>
+  <data name="TeachingTasks.Messages.OnlyArchivedCanRestore" xml:space="preserve"><value>Only archived teaching tasks can be restored.</value></data>
+  <data name="TeachingTasks.Messages.OnlyDraftOrArchivedCanDelete" xml:space="preserve"><value>Only draft or archived teaching tasks can be deleted.</value></data>
+  <data name="TeachingTasks.Messages.OnlyPublishedCanArchive" xml:space="preserve"><value>Only published teaching tasks can be archived.</value></data>
+  <data name="TeachingTasks.Messages.PublishedOrClosedCannotEdit" xml:space="preserve"><value>Published or completed teaching tasks cannot be edited directly.</value></data>
+  <data name="TeachingTasks.Messages.QualificationRequired" xml:space="preserve"><value>Assigned teachers must have applied and received college approval for this course.</value></data>
+  <data name="TeachingTasks.Messages.RestoreDependenciesFirst" xml:space="preserve"><value>Restore the archived term, course, or teacher before enabling the teaching task.</value></data>
+  <data name="TeachingTasks.Messages.TasksOutsideScope" xml:space="preserve"><value>Some teaching tasks do not exist or are outside the current account's data scope.</value></data>
+  <data name="TeachingTasks.Messages.UnsupportedBatchAction" xml:space="preserve"><value>This batch action is unsupported.</value></data>
+  <data name="TeachingTasks.Messages.UnsupportedCourseForMergedClasses" xml:space="preserve"><value>Bulk creation of merged classes is only available for common required or elective courses.</value></data>
+  <data name="TeachingTasks.Publish.ArchivedDependencies" xml:space="preserve"><value>The term, course, or teacher is archived. The teaching task cannot be published.</value></data>
+  <data name="TeachingTasks.Publish.DraftRequired" xml:space="preserve"><value>Only draft teaching tasks can be published.</value></data>
+  <data name="TeachingTasks.Publish.InsufficientCapacity" xml:space="preserve"><value>Teaching class capacity is insufficient: the assigned classes have {0} active students.</value></data>
+  <data name="TeachingTasks.Publish.PrimaryTeacherRequired" xml:space="preserve"><value>Assign exactly one primary teacher before publishing.</value></data>
+  <data name="TeachingTasks.Publish.TeacherCourseApprovalRequired" xml:space="preserve"><value>The teacher has not applied to teach the course or the college has not approved the application.</value></data>
+</root>

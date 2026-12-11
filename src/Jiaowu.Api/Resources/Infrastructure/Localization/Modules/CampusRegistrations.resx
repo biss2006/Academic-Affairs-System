@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="CampusRegistrations.Import.AdjustmentFieldsRequired" xml:space="preserve"><value>第 {0} 行：请填写学号、非零调整金额和调整原因。</value></data>
+  <data name="CampusRegistrations.Import.NegativeBalance" xml:space="preserve"><value>学号 {0} 调整后余额不能小于零。</value></data>
+  <data name="CampusRegistrations.Import.StudentOutsideScope" xml:space="preserve"><value>学号 {0} 不存在或不在当前管理范围内。</value></data>
+  <data name="CampusRegistrations.Messages.BalanceChanged" xml:space="preserve"><value>余额已发生变化，请刷新后重试。</value></data>
+  <data name="CampusRegistrations.Messages.BalanceImportChanged" xml:space="preserve"><value>余额已发生变化，请重新导入。</value></data>
+  <data name="CampusRegistrations.Messages.BalancePaymentUnavailable" xml:space="preserve"><value>该订单当前不能使用余额支付。</value></data>
+  <data name="CampusRegistrations.Messages.CannotCancel" xml:space="preserve"><value>当前报名不能撤销。</value></data>
+  <data name="CampusRegistrations.Messages.CodeExists" xml:space="preserve"><value>项目编码已存在。</value></data>
+  <data name="CampusRegistrations.Messages.DuplicateRegistration" xml:space="preserve"><value>请勿重复报名。</value></data>
+  <data name="CampusRegistrations.Messages.InsufficientBalance" xml:space="preserve"><value>余额不足，请联系管理员调整余额或选择线下缴费。</value></data>
+  <data name="CampusRegistrations.Messages.InvalidBalanceAdjustment" xml:space="preserve"><value>请填写非零调整金额和调整原因。</value></data>
+  <data name="CampusRegistrations.Messages.NegativeBalance" xml:space="preserve"><value>调整后余额不能小于零。</value></data>
+  <data name="CampusRegistrations.Messages.OfflineConfirmationUnavailable" xml:space="preserve"><value>该订单不能线下确认。</value></data>
+  <data name="CampusRegistrations.Messages.OrderAlreadyHandled" xml:space="preserve"><value>该订单已被其他管理员处理，请刷新后查看最新状态。</value></data>
+  <data name="CampusRegistrations.Messages.OrderOrBalanceChanged" xml:space="preserve"><value>订单或余额已变化，请刷新后重试。</value></data>
+  <data name="CampusRegistrations.Messages.OrderPaidOrBalanceChanged" xml:space="preserve"><value>该订单已完成支付或余额已变化，请刷新后查看最新状态。</value></data>
+  <data name="CampusRegistrations.Messages.RegistrationAlreadyHandled" xml:space="preserve"><value>该报名已被其他管理员处理，请刷新后查看最新状态。</value></data>
+  <data name="CampusRegistrations.Messages.RegistrationClosed" xml:space="preserve"><value>当前不在报名时间内。</value></data>
+  <data name="CampusRegistrations.Messages.ReviewNotNeeded" xml:space="preserve"><value>该报名当前无需审核。</value></data>
+  <data name="CampusRegistrations.Messages.Waitlisted" xml:space="preserve"><value>名额已满，报名已转为候补。</value></data>
+</root>

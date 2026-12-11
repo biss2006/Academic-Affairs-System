@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="NotificationSettings.Messages.InvalidSenderAddress" xml:space="preserve"><value>发件地址无效。</value></data>
+  <data name="NotificationSettings.Messages.SmtpSettingsRequired" xml:space="preserve"><value>启用邮件前请配置 SMTP 主机、端口及有效的发件地址和名称。</value></data>
+  <data name="Notifications.Audience.AllWithinScope" xml:space="preserve"><value>当前权限范围内全部账号</value></data>
+  <data name="Notifications.Audience.SearchKeyword" xml:space="preserve"><value>关键词“{0}”</value></data>
+  <data name="Notifications.Audience.SelectedClass" xml:space="preserve"><value>指定行政班</value></data>
+  <data name="Notifications.Audience.SelectedCollege" xml:space="preserve"><value>指定学院</value></data>
+  <data name="Notifications.Audience.SelectedRecipientCount" xml:space="preserve"><value>指定收件人（{0} 人）</value></data>
+  <data name="Notifications.Audience.SelectedTeachingClass" xml:space="preserve"><value>指定教学班</value></data>
+  <data name="Notifications.Inbox.SystemSender" xml:space="preserve"><value>教务系统</value></data>
+  <data name="Notifications.Messages.BodyRequired" xml:space="preserve"><value>请填写消息正文。</value></data>
+  <data name="Notifications.Messages.BodyTooLong" xml:space="preserve"><value>消息正文过长，请精简至 20000 个字符以内。</value></data>
+  <data name="Notifications.Messages.CollegeNotFound" xml:space="preserve"><value>当前账号关联的学院不存在。</value></data>
+  <data name="Notifications.Messages.InvalidCursor" xml:space="preserve"><value>通知游标无效。</value></data>
+  <data name="Notifications.Messages.InvalidDeliveryCulture" xml:space="preserve"><value>请选择受支持的通知投递语言。</value></data>
+  <data name="Notifications.Messages.InvalidDeliveryMethod" xml:space="preserve"><value>请选择有效的收件方式。</value></data>
+  <data name="Notifications.Messages.InvalidIdentityType" xml:space="preserve"><value>所选身份类型无效。</value></data>
+  <data name="Notifications.Messages.InvalidPagination" xml:space="preserve"><value>page 必须大于 0，pageSize 必须在 1 到 100 之间。</value></data>
+  <data name="Notifications.Messages.InvalidPushKeys" xml:space="preserve"><value>浏览器推送密钥格式无效。</value></data>
+  <data name="Notifications.Messages.InvalidQuietHours" xml:space="preserve"><value>静默时段必须是一天内两个不同的有效时间点。</value></data>
+  <data name="Notifications.Messages.InvalidRecipientCursor" xml:space="preserve"><value>收件人游标无效。</value></data>
+  <data name="Notifications.Messages.InvalidRecipients" xml:space="preserve"><value>所选收件人包含无权限访问或已停用的账号。</value></data>
+  <data name="Notifications.Messages.InvalidSentCursor" xml:space="preserve"><value>已发送消息游标无效。</value></data>
+  <data name="Notifications.Messages.InvalidTimeZone" xml:space="preserve"><value>所选时区无效。</value></data>
+  <data name="Notifications.Messages.MessageIncomplete" xml:space="preserve"><value>消息内容不完整</value></data>
+  <data name="Notifications.Messages.NoActiveRecipientsInScope" xml:space="preserve"><value>当前发信范围内没有可接收消息的已启用账号。</value></data>
+  <data name="Notifications.Messages.OnlyOwnPublishedClasses" xml:space="preserve"><value>只能向自己所带且已发布的教学班发信。</value></data>
+  <data name="Notifications.Messages.PushSubscriptionExpired" xml:space="preserve"><value>浏览器推送订阅已经过期。</value></data>
+  <data name="Notifications.Messages.RecipientCollegeMissing" xml:space="preserve"><value>当前账号未关联学院，暂时无法确定收件人范围。</value></data>
+  <data name="Notifications.Messages.RecipientRequired" xml:space="preserve"><value>请至少选择一名收件人。</value></data>
+  <data name="Notifications.Messages.SendFailed" xml:space="preserve"><value>无法发送消息</value></data>
+  <data name="Notifications.Messages.SendingCollegeMissing" xml:space="preserve"><value>当前账号未关联学院，暂时无法确定发信范围。</value></data>
+  <data name="Notifications.Messages.SubjectRequired" xml:space="preserve"><value>请填写消息标题。</value></data>
+  <data name="Notifications.Messages.TeachingClassesRequired" xml:space="preserve"><value>请选择接收消息的教学班。</value></data>
+  <data name="Notifications.Messages.WebPushNotConfigured" xml:space="preserve"><value>Web Push 服务尚未配置，暂时不能订阅。</value></data>
+  <data name="Notifications.Recipients.SelectionLimit" xml:space="preserve"><value>单次最多指定 {0} 名收件人。</value></data>
+  <data name="Notifications.Templates.Approvals.CourseExemptionApproved" xml:space="preserve"><value>免修申请已通过</value></data>
+  <data name="Notifications.Templates.Approvals.CourseExemptionApprovedDetail" xml:space="preserve"><value>《{0}》免修已批准。</value></data>
+  <data name="Notifications.Templates.Approvals.CourseExemptionRejected" xml:space="preserve"><value>免修申请已驳回</value></data>
+  <data name="Notifications.Templates.Approvals.CourseSubstitutionApproved" xml:space="preserve"><value>课程替代申请已通过</value></data>
+  <data name="Notifications.Templates.Approvals.CourseSubstitutionApprovedDetail" xml:space="preserve"><value>《{0}》替代《{1}》已生效。</value></data>
+  <data name="Notifications.Templates.Approvals.CourseSubstitutionRejected" xml:space="preserve"><value>课程替代申请已驳回</value></data>
+  <data name="Notifications.Templates.Approvals.DeferredExamApproved" xml:space="preserve"><value>缓考申请已通过</value></data>
+  <data name="Notifications.Templates.Approvals.DeferredExamApprovedDetail" xml:space="preserve"><value>《{0}》缓考已批准。</value></data>
+  <data name="Notifications.Templates.Approvals.DeferredExamRejected" xml:space="preserve"><value>缓考申请已驳回</value></data>
+  <data name="Notifications.Templates.Approvals.GradeAppealCorrectionRejected" xml:space="preserve"><value>成绩异议后续审批未通过</value></data>
+  <data name="Notifications.Templates.Approvals.GradeAppealCorrectionRejectedDetail" xml:space="preserve"><value>成绩修改审批未通过。</value></data>
+  <data name="Notifications.Templates.Approvals.GradeChangeApproved" xml:space="preserve"><value>成绩修改已通过</value></data>
+  <data name="Notifications.Templates.Approvals.GradeChangeApprovedDetail" xml:space="preserve"><value>您的成绩修改申请已通过三级审批并生效。</value></data>
+  <data name="Notifications.Templates.Approvals.GradeChangePending" xml:space="preserve"><value>成绩修改待审核</value></data>
+  <data name="Notifications.Templates.Approvals.GradeChangePendingDetail" xml:space="preserve"><value>{0} — 《{1}》{2}→{3}</value></data>
+  <data name="Notifications.Templates.Approvals.GradeChangePendingFinal" xml:space="preserve"><value>成绩修改待校级审核</value></data>
+  <data name="Notifications.Templates.Approvals.GradeChangeRejected" xml:space="preserve"><value>成绩修改已驳回</value></data>
+  <data name="Notifications.Templates.Approvals.GradeChangeRejectedDetail" xml:space="preserve"><value>审核未通过。</value></data>
+  <data name="Notifications.Templates.Approvals.GradeUpdated" xml:space="preserve"><value>成绩已更新</value></data>
+  <data name="Notifications.Templates.Approvals.GradeUpdatedDetail" xml:space="preserve"><value>《{0}》成绩已由 {1} 调整为 {2}。</value></data>
+  <data name="Notifications.Templates.Attendance.AppealOutcome" xml:space="preserve"><value>考勤申诉{0}</value></data>
+  <data name="Notifications.Templates.Attendance.AppealOutcomeDetail" xml:space="preserve"><value>您的考勤申诉{0}。</value></data>
+  <data name="Notifications.Templates.Attendance.AppealOutcomeDetailWithComment" xml:space="preserve"><value>您的考勤申诉{0}。意见：{1}</value></data>
+  <data name="Notifications.Templates.Attendance.AppealPending" xml:space="preserve"><value>考勤申诉待处理</value></data>
+  <data name="Notifications.Templates.Attendance.AppealPendingDetail" xml:space="preserve"><value>学生 {0} 对《{1}》考勤记录提出申诉。</value></data>
+  <data name="Notifications.Templates.Attendance.OutcomeApproved" xml:space="preserve"><value>已通过</value></data>
+  <data name="Notifications.Templates.Attendance.OutcomeRejected" xml:space="preserve"><value>已驳回</value></data>
+  <data name="Notifications.Templates.ClassroomRepairs.Assigned" xml:space="preserve"><value>维修工单已分派</value></data>
+  <data name="Notifications.Templates.ClassroomRepairs.AssignedDetail" xml:space="preserve"><value>工单“{0}”已分派给您，请及时处理。</value></data>
+  <data name="Notifications.Templates.ClassroomRepairs.FaultDetail" xml:space="preserve"><value>{0} 正在维修（{1}）。请尽快办理更改教室业务，避免影响后续授课。</value></data>
+  <data name="Notifications.Templates.ClassroomRepairs.FaultTitle" xml:space="preserve"><value>教室故障提醒</value></data>
+  <data name="Notifications.Templates.ClassroomRepairs.NewTicket" xml:space="preserve"><value>新增教室维修工单</value></data>
+  <data name="Notifications.Templates.ClassroomRepairs.NewTicketDetail" xml:space="preserve"><value>{0}：{1}，请尽快分派维修员。</value></data>
+  <data name="Notifications.Templates.ClassroomReservations.Approved" xml:space="preserve"><value>教室借用申请已通过</value></data>
+  <data name="Notifications.Templates.ClassroomReservations.ApprovedDetail" xml:space="preserve"><value>{0:yyyy-MM-dd} 的教室借用申请已通过。</value></data>
+  <data name="Notifications.Templates.ClassroomReservations.ApprovedRequestCancelled" xml:space="preserve"><value>已批准教室预约被申请人取消</value></data>
+  <data name="Notifications.Templates.ClassroomReservations.CancellationDetail" xml:space="preserve"><value>{0} 已取消 {1:yyyy-MM-dd} 的教室预约。</value></data>
+  <data name="Notifications.Templates.ClassroomReservations.Pending" xml:space="preserve"><value>教室借用申请待审核</value></data>
+  <data name="Notifications.Templates.ClassroomReservations.PendingDetail" xml:space="preserve"><value>{0} 申请于 {1:yyyy-MM-dd} 借用 {2} {3}。</value></data>
+  <data name="Notifications.Templates.ClassroomReservations.Rejected" xml:space="preserve"><value>教室借用申请已驳回</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.ApprovalDetail" xml:space="preserve"><value>您的{0}申请（{1}）已通过审核。</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Approved" xml:space="preserve"><value>调停课申请已通过</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.CourseChanged" xml:space="preserve"><value>课程变动通知</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.CourseChangedDetail" xml:space="preserve"><value>《{0}》有{1}变动，请查看课表。</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.NewRequest" xml:space="preserve"><value>新的{0}申请</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.NewRequestDetail" xml:space="preserve"><value>《{0}》提交了{1}申请。</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.NewRequestNeedsReview" xml:space="preserve"><value>《{0}》提交了{1}申请，请及时审核。</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Returned" xml:space="preserve"><value>{0}申请已退回</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.ReturnedDetail" xml:space="preserve"><value>您的{0}申请已退回。</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.ReturnedDetailWithComment" xml:space="preserve"><value>您的{0}申请已退回。审核意见：{1}</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Type.Cancel" xml:space="preserve"><value>停课</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Type.Makeup" xml:space="preserve"><value>补课</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Type.Other" xml:space="preserve"><value>调停课</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Type.Reschedule" xml:space="preserve"><value>调课</value></data>
+  <data name="Notifications.Templates.CourseAdjustments.Type.Substitute" xml:space="preserve"><value>代课</value></data>
+  <data name="Notifications.Templates.CourseSelection.RoundResult.Closed" xml:space="preserve"><value>{0}已结束。</value></data>
+  <data name="Notifications.Templates.CourseSelection.RoundResult.CourseName" xml:space="preserve"><value>《{0}》</value></data>
+  <data name="Notifications.Templates.CourseSelection.RoundResult.NoneSelected" xml:space="preserve"><value>本轮未选中课程。</value></data>
+  <data name="Notifications.Templates.CourseSelection.RoundResult.NotSelected" xml:space="preserve"><value>候补未成功 {0} 门：{1}。</value></data>
+  <data name="Notifications.Templates.CourseSelection.RoundResult.PartialCourseList" xml:space="preserve"><value>{0}等 {1} 门课程</value></data>
+  <data name="Notifications.Templates.CourseSelection.RoundResult.Selected" xml:space="preserve"><value>最终选中 {0} 门：{1}。</value></data>
+  <data name="Notifications.Templates.CourseSelection.RoundResult.Title" xml:space="preserve"><value>{0}结果</value></data>
+  <data name="Notifications.Templates.CourseSelection.RoundResult.TruncatedCourseName" xml:space="preserve"><value>《{0}…》</value></data>
+  <data name="Notifications.Templates.CourseSelection.WaitlistCancelledDetail" xml:space="preserve"><value>管理员已将你移出“{0}”候补队列。</value></data>
+  <data name="Notifications.Templates.CourseSelection.WaitlistExpiredDetail" xml:space="preserve"><value>“{0}”候补未能递补：{1}</value></data>
+  <data name="Notifications.Templates.CourseSelection.WaitlistPromotedDetail" xml:space="preserve"><value>“{0}”已释放名额，你已自动进入正式选课名单。</value></data>
+  <data name="Notifications.Templates.ExperimentGrades.Pending" xml:space="preserve"><value>实验成绩待审核</value></data>
+  <data name="Notifications.Templates.ExperimentGrades.PendingDetail" xml:space="preserve"><value>“{0}”实验成绩已提交，请及时审核。</value></data>
+  <data name="Notifications.Templates.ExperimentGrades.Published" xml:space="preserve"><value>实验成绩已发布</value></data>
+  <data name="Notifications.Templates.ExperimentGrades.PublishedDetail" xml:space="preserve"><value>“{0}”实验成绩已发布。</value></data>
+  <data name="Notifications.Templates.Experiments.Mode.Centralized" xml:space="preserve"><value>集中安排</value></data>
+  <data name="Notifications.Templates.Experiments.Mode.SelfBooked" xml:space="preserve"><value>自行预约</value></data>
+  <data name="Notifications.Templates.Experiments.NewSession" xml:space="preserve"><value>新增实验场次</value></data>
+  <data name="Notifications.Templates.Experiments.NewSessionDetail" xml:space="preserve"><value>“{0}”新增 {1:yyyy-MM-dd} 第 {2}—{3} 节场次，请查看实验安排。</value></data>
+  <data name="Notifications.Templates.Experiments.ProjectPublished" xml:space="preserve"><value>实验项目已发布</value></data>
+  <data name="Notifications.Templates.Experiments.ProjectPublishedDetail" xml:space="preserve"><value>《{0}》已发布“{1}”（{2}），请查看实验安排。</value></data>
+  <data name="Notifications.Templates.Experiments.ProjectUpdated" xml:space="preserve"><value>实验项目内容已更新</value></data>
+  <data name="Notifications.Templates.Experiments.ProjectUpdatedDetail" xml:space="preserve"><value>《{0}》的“{1}”教学内容或要求已修正，请重新查看。</value></data>
+  <data name="Notifications.Templates.Experiments.SessionCancelled" xml:space="preserve"><value>实验场次已取消</value></data>
+  <data name="Notifications.Templates.Experiments.SessionCancelledDetail" xml:space="preserve"><value>“{0}”原定于 {1:yyyy-MM-dd} 的实验场次已取消，请重新查看安排。</value></data>
+  <data name="Notifications.Templates.GradeAppeals.Completed" xml:space="preserve"><value>成绩异议处理完成</value></data>
+  <data name="Notifications.Templates.GradeAppeals.Forwarded" xml:space="preserve"><value>成绩异议转修改待审核</value></data>
+  <data name="Notifications.Templates.GradeAppeals.ForwardedDetail" xml:space="preserve"><value>{0}的成绩异议已由教师认可，请审核成绩修改。</value></data>
+  <data name="Notifications.Templates.GradeAppeals.GradeReviewStarted" xml:space="preserve"><value>成绩异议已转入修改审批</value></data>
+  <data name="Notifications.Templates.GradeAppeals.Submitted" xml:space="preserve"><value>学生提交成绩异议</value></data>
+  <data name="Notifications.Templates.GradeAppeals.SubmittedDetail" xml:space="preserve"><value>有学生对已发布成绩提出异议，请在成绩管理中处理。</value></data>
+  <data name="Notifications.Templates.Grades.Approved" xml:space="preserve"><value>成绩审核通过</value></data>
+  <data name="Notifications.Templates.Grades.ApprovedDetail" xml:space="preserve"><value>《{0}》成绩已通过学院审核，等待校级发布。</value></data>
+  <data name="Notifications.Templates.Grades.BatchPending" xml:space="preserve"><value>部分学生成绩待审核</value></data>
+  <data name="Notifications.Templates.Grades.BatchPendingDetail" xml:space="preserve"><value>《{0}》已提交 {1} 名学生的成绩，请及时审核。</value></data>
+  <data name="Notifications.Templates.Grades.Pending" xml:space="preserve"><value>成绩单待审核</value></data>
+  <data name="Notifications.Templates.Grades.PendingDetail" xml:space="preserve"><value>《{0}》成绩已提交，请及时审核。</value></data>
+  <data name="Notifications.Templates.Grades.Published" xml:space="preserve"><value>成绩已发布</value></data>
+  <data name="Notifications.Templates.Grades.PublishedDetail" xml:space="preserve"><value>《{0}》成绩已正式发布，请前往成绩单查看。</value></data>
+  <data name="Notifications.Templates.Grades.Returned" xml:space="preserve"><value>成绩被退回</value></data>
+  <data name="Notifications.Templates.Grades.ReturnedDetail" xml:space="preserve"><value>《{0}》成绩被退回修改：{1}</value></data>
+  <data name="Notifications.Templates.GraduationRetake.ReminderDetail" xml:space="preserve"><value>{0} · {1}（{2}）
+请优先录入以下 {3} 届学生的重修成绩，并按需提交这批学生的成绩审核。
+{4}</value></data>
+  <data name="Notifications.Templates.GraduationRetake.ReminderTitle" xml:space="preserve"><value>即将毕业学生重修成绩录入提醒</value></data>
+  <data name="Notifications.Templates.GraduationRetake.StudentListItem" xml:space="preserve"><value>- {0}（{1}）</value></data>
+  <data name="Notifications.Templates.GraduationTheses.AdvisorApproved" xml:space="preserve"><value>导师已通过论文审核</value></data>
+  <data name="Notifications.Templates.GraduationTheses.AdvisorReturned" xml:space="preserve"><value>导师退回论文修改</value></data>
+  <data name="Notifications.Templates.GraduationTheses.DefensePending" xml:space="preserve"><value>毕业论文答辩待办理</value></data>
+  <data name="Notifications.Templates.GraduationTheses.DefenseRepeatRequired" xml:space="preserve"><value>毕业论文需要补答辩</value></data>
+  <data name="Notifications.Templates.GraduationTheses.DefenseRescheduled" xml:space="preserve"><value>毕业论文答辩安排已变更</value></data>
+  <data name="Notifications.Templates.GraduationTheses.DefenseResultsPublished" xml:space="preserve"><value>毕业论文答辩结果已发布</value></data>
+  <data name="Notifications.Templates.GraduationTheses.DefenseRevisionRequired" xml:space="preserve"><value>毕业论文答辩后需要修改</value></data>
+  <data name="Notifications.Templates.GraduationTheses.DefenseScheduled" xml:space="preserve"><value>毕业论文答辩安排 · {0}</value></data>
+  <data name="Notifications.Templates.GraduationTheses.FinalArchived" xml:space="preserve"><value>毕业论文定稿已归档</value></data>
+  <data name="Notifications.Templates.GraduationTheses.FinalReturned" xml:space="preserve"><value>毕业论文定稿已退回</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ManuscriptPending" xml:space="preserve"><value>毕业论文待审核</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ProposalApproved" xml:space="preserve"><value>毕业论文开题已通过</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ProposalPending" xml:space="preserve"><value>毕业论文开题待审核</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ProposalPendingDetail" xml:space="preserve"><value>{0}提交了《{1}》开题材料。</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ProposalReturned" xml:space="preserve"><value>毕业论文开题已退回</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ProposalReviewUpdated" xml:space="preserve"><value>《{0}》的开题审核结果已更新。</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ReviewerApproved" xml:space="preserve"><value>论文评阅同意答辩</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ReviewerPending" xml:space="preserve"><value>毕业论文待评阅</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ReviewerReturned" xml:space="preserve"><value>论文评阅退回修改</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ThesisName" xml:space="preserve"><value>《{0}》</value></data>
+  <data name="Notifications.Templates.TeachingMonitoring.Reminder" xml:space="preserve"><value>教学监测催办</value></data>
+  <data name="Notifications.Templates.TeachingMonitoring.ReminderDetail" xml:space="preserve"><value>《{0}》成绩工作尚未完成，请尽快核对、提交并跟进审核发布。</value></data>
+  <data name="Notifications.Templates.Warnings.Academic" xml:space="preserve"><value>学业预警</value></data>
+  <data name="Notifications.Templates.Warnings.StudentAcademic" xml:space="preserve"><value>学生学业预警</value></data>
+  <data name="Notifications.Templates.Warnings.StudentDetail" xml:space="preserve"><value>{0}：{1}</value></data>
+</root>

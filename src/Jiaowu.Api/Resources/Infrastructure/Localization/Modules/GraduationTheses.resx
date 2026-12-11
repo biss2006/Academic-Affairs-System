@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="GraduationTheses.Messages.ActiveAdvisorRequired" xml:space="preserve"><value>请选择本学院已有可用教学账号的在职导师。</value></data>
+  <data name="GraduationTheses.Messages.AdvisorAccountUnavailable" xml:space="preserve"><value>导师账号不可用，请联系学院教务。</value></data>
+  <data name="GraduationTheses.Messages.AdvisorCannotReviewProposal" xml:space="preserve"><value>当前导师状态不能审核开题。</value></data>
+  <data name="GraduationTheses.Messages.ApproveOrReturnRequired" xml:space="preserve"><value>请选择通过或退回。</value></data>
+  <data name="GraduationTheses.Messages.ApprovedProposalExtensionUnnecessary" xml:space="preserve"><value>开题已通过，无需延期。</value></data>
+  <data name="GraduationTheses.Messages.ArchiveDecisionRequired" xml:space="preserve"><value>请选择确认归档或退回，退回时请填写原因。</value></data>
+  <data name="GraduationTheses.Messages.ArchiveIneligible" xml:space="preserve"><value>论文结果或定稿材料不符合归档条件。</value></data>
+  <data name="GraduationTheses.Messages.AssignmentChangeReasonRequired" xml:space="preserve"><value>更换题目或导师时须填写原因。</value></data>
+  <data name="GraduationTheses.Messages.BatchDeleteNotEmpty" xml:space="preserve"><value>只能删除未开放且没有学生的批次。</value></data>
+  <data name="GraduationTheses.Messages.BatchHasTopics" xml:space="preserve"><value>已有申报课题的批次不能删除。</value></data>
+  <data name="GraduationTheses.Messages.ChangeDuringReviewUnavailable" xml:space="preserve"><value>开题审核中或已提交论文的项目不能变更题目和导师。</value></data>
+  <data name="GraduationTheses.Messages.ChangeStageInvalid" xml:space="preserve"><value>当前阶段不能变更题目和导师。</value></data>
+  <data name="GraduationTheses.Messages.CollegeAssignment" xml:space="preserve"><value>学院调剂分配</value></data>
+  <data name="GraduationTheses.Messages.CollegeBatchExists" xml:space="preserve"><value>该学院在此届次和学期已有论文批次。</value></data>
+  <data name="GraduationTheses.Messages.CollegeSelectionConfirmation" xml:space="preserve"><value>学院确认师生双选</value></data>
+  <data name="GraduationTheses.Messages.CollegeTermRequired" xml:space="preserve"><value>请选择有效的学院和学期。</value></data>
+  <data name="GraduationTheses.Messages.DefenseAdmissionReviewRequired" xml:space="preserve"><value>请选择是否同意进入答辩，并填写评阅意见。</value></data>
+  <data name="GraduationTheses.Messages.DefenseChairUnavailable" xml:space="preserve"><value>答辩组长账号不可用。</value></data>
+  <data name="GraduationTheses.Messages.DefensePanelMembersRequired" xml:space="preserve"><value>请填写答辩时间，并为答辩组选择本学院在职组长和成员。</value></data>
+  <data name="GraduationTheses.Messages.DefensePanelRequired" xml:space="preserve"><value>请选择本批次的答辩组。</value></data>
+  <data name="GraduationTheses.Messages.DefensePanelResultsPreventEdit" xml:space="preserve"><value>已录入答辩结果的答辩组不能修改。</value></data>
+  <data name="GraduationTheses.Messages.DefenseResultInvalid" xml:space="preserve"><value>请填写有效的答辩结论、0–100 分的成绩，非直接通过时须填写意见。</value></data>
+  <data name="GraduationTheses.Messages.DuplicatePublicationStudents" xml:space="preserve"><value>发布名单里存在重复学生。</value></data>
+  <data name="GraduationTheses.Messages.ExtensionDateInvalid" xml:space="preserve"><value>延期日期必须晚于当前截止日期，且不能早于今天。</value></data>
+  <data name="GraduationTheses.Messages.ExtensionExpired" xml:space="preserve"><value>申请延期日期已失效，请重新申请。</value></data>
+  <data name="GraduationTheses.Messages.FinalAlreadyPendingOrLocked" xml:space="preserve"><value>定稿待确认或已归档锁定，当前不能重新提交。</value></data>
+  <data name="GraduationTheses.Messages.FinalPublicationRequired" xml:space="preserve"><value>论文通过且结果发布后，学生才可提交归档定稿。</value></data>
+  <data name="GraduationTheses.Messages.InvalidManuscriptPdf" xml:space="preserve"><value>上传的论文文件不是有效的 PDF。</value></data>
+  <data name="GraduationTheses.Messages.ManuscriptBeforeProposal" xml:space="preserve"><value>论文截止日期不能早于开题截止日期。</value></data>
+  <data name="GraduationTheses.Messages.ManuscriptDeadlinePassed" xml:space="preserve"><value>论文提交已截止，请联系学院教务。</value></data>
+  <data name="GraduationTheses.Messages.ManuscriptStageInvalid" xml:space="preserve"><value>当前进度不能提交论文。</value></data>
+  <data name="GraduationTheses.Messages.MidtermRequired" xml:space="preserve"><value>请先完成中期检查，再提交论文。</value></data>
+  <data name="GraduationTheses.Messages.MidtermStageInvalid" xml:space="preserve"><value>请在开题通过后提交中期检查，已通过的检查不能重复提交。</value></data>
+  <data name="GraduationTheses.Messages.NewAdvisorUnavailable" xml:space="preserve"><value>新导师账号不可用。</value></data>
+  <data name="GraduationTheses.Messages.NewTitleAdvisorRequired" xml:space="preserve"><value>请填写新题目并选择本学院可用导师。</value></data>
+  <data name="GraduationTheses.Messages.OpenBatchRequired" xml:space="preserve"><value>请先开放论文批次。</value></data>
+  <data name="GraduationTheses.Messages.ProcessAlreadyPending" xml:space="preserve"><value>该事项已有待处理记录。</value></data>
+  <data name="GraduationTheses.Messages.ProcessContentRequired" xml:space="preserve"><value>请填写有效的过程记录内容。</value></data>
+  <data name="GraduationTheses.Messages.ProcessStageInvalid" xml:space="preserve"><value>当前不能新增过程记录。</value></data>
+  <data name="GraduationTheses.Messages.ProjectHasProcess" xml:space="preserve"><value>已有过程记录的学生不能移出批次。</value></data>
+  <data name="GraduationTheses.Messages.ProjectHasProposal" xml:space="preserve"><value>已有开题记录的学生不能移出批次。</value></data>
+  <data name="GraduationTheses.Messages.ProjectHasSelection" xml:space="preserve"><value>已有选题申请记录的学生不能移出批次。</value></data>
+  <data name="GraduationTheses.Messages.ProposalApprovedRequired" xml:space="preserve"><value>请先完成开题审核，并确认学籍状态允许提交论文。</value></data>
+  <data name="GraduationTheses.Messages.ProposalDeadlineBeforeToday" xml:space="preserve"><value>开题截止日期不能早于今天。</value></data>
+  <data name="GraduationTheses.Messages.ProposalDeadlinePassed" xml:space="preserve"><value>开题提交已截止，请联系学院教务。</value></data>
+  <data name="GraduationTheses.Messages.ProposalDeadlineUpdateRequired" xml:space="preserve"><value>请先更新开题截止日期。</value></data>
+  <data name="GraduationTheses.Messages.ProposalExtensionBeyondManuscript" xml:space="preserve"><value>开题延期日期不能晚于论文截止日期，请先办理论文延期。</value></data>
+  <data name="GraduationTheses.Messages.ProposalExtensionUnnecessary" xml:space="preserve"><value>开题已通过，无需申请开题延期。</value></data>
+  <data name="GraduationTheses.Messages.ProposalFilesRequired" xml:space="preserve"><value>请至少上传一份开题材料。</value></data>
+  <data name="GraduationTheses.Messages.ProposalPreventsAssignmentEdit" xml:space="preserve"><value>待审核或已通过的开题不能修改题目和导师。</value></data>
+  <data name="GraduationTheses.Messages.ProposalReturnCommentsRequired" xml:space="preserve"><value>退回时须填写修改意见。</value></data>
+  <data name="GraduationTheses.Messages.ProposalStageInvalid" xml:space="preserve"><value>当前开题状态不能提交。</value></data>
+  <data name="GraduationTheses.Messages.ProposalStudentIneligible" xml:space="preserve"><value>当前学籍状态不能提交开题。</value></data>
+  <data name="GraduationTheses.Messages.PublishedTopicRequired" xml:space="preserve"><value>请选择已审核发布的课题。</value></data>
+  <data name="GraduationTheses.Messages.RecordChanged" xml:space="preserve"><value>记录已变更，请刷新后重试。</value></data>
+  <data name="GraduationTheses.Messages.ReturnReasonRequired" xml:space="preserve"><value>退回时请填写原因。</value></data>
+  <data name="GraduationTheses.Messages.ReviewDecisionRequired" xml:space="preserve"><value>请选择审核结论，退回时请填写意见。</value></data>
+  <data name="GraduationTheses.Messages.ReviewedManuscriptRequired" xml:space="preserve"><value>没有通过评阅的送审稿。</value></data>
+  <data name="GraduationTheses.Messages.ReviewerRequired" xml:space="preserve"><value>请选择本学院的其他在职教师担任评阅人。</value></data>
+  <data name="GraduationTheses.Messages.SelectionAdvisorRequired" xml:space="preserve"><value>请选择本学院其他可用导师。</value></data>
+  <data name="GraduationTheses.Messages.SelectionAdvisorUnavailable" xml:space="preserve"><value>导师账号不可用，请重新选择。</value></data>
+  <data name="GraduationTheses.Messages.SelectionAlreadyPending" xml:space="preserve"><value>已有办理中的申请，请先撤回或等待处理。</value></data>
+  <data name="GraduationTheses.Messages.SelectionBeforeProposal" xml:space="preserve"><value>请设置不晚于开题截止日期的选题截止日期。</value></data>
+  <data name="GraduationTheses.Messages.SelectionDeadlinePassed" xml:space="preserve"><value>选题已截止，请联系学院教务。</value></data>
+  <data name="GraduationTheses.Messages.SelectionDeadlineRange" xml:space="preserve"><value>请设置不早于今天且不晚于开题截止日期的选题截止日期。</value></data>
+  <data name="GraduationTheses.Messages.SelectionRejectNoteRequired" xml:space="preserve"><value>拒绝申请时请填写原因。</value></data>
+  <data name="GraduationTheses.Messages.SelectionReturnNoteRequired" xml:space="preserve"><value>退回双选结果时请填写原因。</value></data>
+  <data name="GraduationTheses.Messages.SelectionStageInvalid" xml:space="preserve"><value>当前不能申请选题。</value></data>
+  <data name="GraduationTheses.Messages.SelectionStatementRequired" xml:space="preserve"><value>请填写题目和申请说明。</value></data>
+  <data name="GraduationTheses.Messages.SelectionStudentIneligible" xml:space="preserve"><value>学生学籍状态不允许确认选题。</value></data>
+  <data name="GraduationTheses.Messages.SelfAdvisingNotAllowed" xml:space="preserve"><value>开题不能由本人担任指导教师。</value></data>
+  <data name="GraduationTheses.Messages.SingleFinalPdfRequired" xml:space="preserve"><value>请上传一份有效的定稿 PDF。</value></data>
+  <data name="GraduationTheses.Messages.SingleManuscriptPdfRequired" xml:space="preserve"><value>请上传一份论文 PDF。</value></data>
+  <data name="GraduationTheses.Messages.StudentCannotJoinOwnPanel" xml:space="preserve"><value>学生本人不能担任本人的答辩组成员。</value></data>
+  <data name="GraduationTheses.Messages.StudentsAndAssignmentsRequired" xml:space="preserve"><value>请先导入学生并为至少一名学生分配题目和导师。</value></data>
+  <data name="GraduationTheses.Messages.TaskBookAlreadyConfirmed" xml:space="preserve"><value>任务书已确认或已进入开题审核，不能重新下达。</value></data>
+  <data name="GraduationTheses.Messages.TaskBookRequired" xml:space="preserve"><value>请先确认导师下达的任务书，再提交开题材料。</value></data>
+  <data name="GraduationTheses.Messages.TitleAdvisorUnchanged" xml:space="preserve"><value>题目和导师没有变化。</value></data>
+  <data name="GraduationTheses.Messages.TopicCapacityFull" xml:space="preserve"><value>课题接收名额已满。</value></data>
+  <data name="GraduationTheses.Messages.TopicDetailsRequired" xml:space="preserve"><value>请填写课题题目和要求。</value></data>
+  <data name="GraduationTheses.Messages.TopicReturnNoteRequired" xml:space="preserve"><value>退回课题时请填写意见。</value></data>
+  <data name="GraduationTheses.Workflow.Messages.DefenseGroupExists" xml:space="preserve"><value>该批次已存在同名答辩组。</value></data>
+</root>

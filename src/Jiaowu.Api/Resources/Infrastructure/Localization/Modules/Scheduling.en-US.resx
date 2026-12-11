@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="ScheduleSettings.Messages.BatchContainsScheduledTasks" xml:space="preserve"><value>Some selected tasks already have timetable entries. Remove those entries first.</value></data>
+  <data name="ScheduleSettings.Messages.BatchFieldRequired" xml:space="preserve"><value>Select at least one setting to update in bulk.</value></data>
+  <data name="ScheduleSettings.Messages.BuildingOutsideCampus" xml:space="preserve"><value>The selected teaching building is outside the selected campus.</value></data>
+  <data name="ScheduleSettings.Messages.BuildingUnavailable" xml:space="preserve"><value>The selected teaching building does not exist or is disabled.</value></data>
+  <data name="ScheduleSettings.Messages.CampusUnavailable" xml:space="preserve"><value>The selected campus does not exist or is disabled.</value></data>
+  <data name="ScheduleSettings.Messages.DuplicatePeriodNumber" xml:space="preserve"><value>Period numbers must be unique.</value></data>
+  <data name="ScheduleSettings.Messages.InvalidAllowedDays" xml:space="preserve"><value>Allowed teaching days must be Monday through Sunday.</value></data>
+  <data name="ScheduleSettings.Messages.InvalidDeliveryMode" xml:space="preserve"><value>The teaching delivery mode is invalid.</value></data>
+  <data name="ScheduleSettings.Messages.InvalidPeriodRange" xml:space="preserve"><value>The earliest period must not be after the latest period.</value></data>
+  <data name="ScheduleSettings.Messages.InvalidPreferredDays" xml:space="preserve"><value>Preferred teaching days must be Monday through Sunday.</value></data>
+  <data name="ScheduleSettings.Messages.InvalidPreferredPeriodRange" xml:space="preserve"><value>The earliest preferred period must not be after the latest preferred period.</value></data>
+  <data name="ScheduleSettings.Messages.LabBuildingOutsideCampus" xml:space="preserve"><value>The selected lab building is outside the selected campus.</value></data>
+  <data name="ScheduleSettings.Messages.LabBuildingOutsideLabCampus" xml:space="preserve"><value>The selected lab building is outside the selected lab campus.</value></data>
+  <data name="ScheduleSettings.Messages.LabBuildingUnavailable" xml:space="preserve"><value>The selected lab building does not exist or is disabled.</value></data>
+  <data name="ScheduleSettings.Messages.LabCampusUnavailable" xml:space="preserve"><value>The selected lab campus does not exist or is disabled.</value></data>
+  <data name="ScheduleSettings.Messages.LabOutsideBuilding" xml:space="preserve"><value>Selected labs must be in the selected lab building.</value></data>
+  <data name="ScheduleSettings.Messages.LabOutsideCampus" xml:space="preserve"><value>Selected labs must be on the selected lab campus.</value></data>
+  <data name="ScheduleSettings.Messages.LabRequirementsConflict" xml:space="preserve"><value>When assigning labs in bulk, room requirements cannot be set to no classroom.</value></data>
+  <data name="ScheduleSettings.Messages.LabUnavailable" xml:space="preserve"><value>Some selected labs do not exist or are disabled.</value></data>
+  <data name="ScheduleSettings.Messages.OperationConflict" xml:space="preserve"><value>Operation conflict</value></data>
+  <data name="ScheduleSettings.Messages.OverlappingPeriods" xml:space="preserve"><value>Periods cannot overlap.</value></data>
+  <data name="ScheduleSettings.Messages.PeriodRequired" xml:space="preserve"><value>Add at least one period to the timetable.</value></data>
+  <data name="ScheduleSettings.Messages.PeriodStartMustPrecedeEnd" xml:space="preserve"><value>Each period must start before it ends.</value></data>
+  <data name="ScheduleSettings.Messages.RemoveScheduledEntriesBeforeChangingMode" xml:space="preserve"><value>Remove this teaching task's timetable entries before switching it to unscheduled delivery.</value></data>
+  <data name="ScheduleSettings.Messages.RoomOutsideBuilding" xml:space="preserve"><value>Selected classrooms must be in the selected teaching building.</value></data>
+  <data name="ScheduleSettings.Messages.RoomOutsideCampus" xml:space="preserve"><value>Selected classrooms must be on the selected campus.</value></data>
+  <data name="ScheduleSettings.Messages.RoomRequirementsConflict" xml:space="preserve"><value>When assigning classrooms in bulk, room requirements cannot be set to no classroom.</value></data>
+  <data name="ScheduleSettings.Messages.RoomUnavailable" xml:space="preserve"><value>Some selected classrooms do not exist or are disabled.</value></data>
+  <data name="ScheduleSettings.Messages.TasksUnavailable" xml:space="preserve"><value>Some selected teaching tasks do not exist, are unpublished, or are outside the current term.</value></data>
+  <data name="ScheduleSettings.Messages.UnscheduledCannotAssignLab" xml:space="preserve"><value>Unscheduled courses cannot be assigned labs. Filter to regularly scheduled courses first.</value></data>
+  <data name="ScheduleSettings.Messages.UnscheduledCannotAssignRoom" xml:space="preserve"><value>Unscheduled courses cannot be assigned classrooms. Filter to regularly scheduled courses first.</value></data>
+  <data name="Schedules.Conflict.AdministrativeClass" xml:space="preserve"><value>administrative class</value></data>
+  <data name="Schedules.Conflict.Classroom" xml:space="preserve"><value>classroom</value></data>
+  <data name="Schedules.Conflict.Teacher" xml:space="preserve"><value>teacher</value></data>
+  <data name="Schedules.Entry.ClassroomCapacityExceeded" xml:space="preserve"><value>The classroom is too small: the teaching task capacity is {0}, but the classroom holds only {1}.</value></data>
+  <data name="Schedules.Entry.ClassroomNotAllowed" xml:space="preserve"><value>This course is configured without a classroom. Clear the classroom selection.</value></data>
+  <data name="Schedules.Entry.ClassroomOutsideAllowedSet" xml:space="preserve"><value>The selected classroom is outside the set allowed for this course.</value></data>
+  <data name="Schedules.Entry.ClassroomRequired" xml:space="preserve"><value>Select a classroom for this course.</value></data>
+  <data name="Schedules.Entry.ClassroomUnavailable" xml:space="preserve"><value>The selected classroom does not exist, is disabled or is under maintenance.</value></data>
+  <data name="Schedules.Entry.EarliestPeriod" xml:space="preserve"><value>This teaching task can start no earlier than period {0}.</value></data>
+  <data name="Schedules.Entry.FlexibleCourseNoPeriods" xml:space="preserve"><value>Flexible courses do not appear on the regular timetable; day, period and classroom are not required.</value></data>
+  <data name="Schedules.Entry.HoursExceeded" xml:space="preserve"><value>This teaching task requires {1} {0} hours; this change would bring the total to {2} hours.</value></data>
+  <data name="Schedules.Entry.InvalidPeriods" xml:space="preserve"><value>The selected periods include disabled or nonexistent class periods.</value></data>
+  <data name="Schedules.Entry.InvalidWeekRange" xml:space="preserve"><value>The start week cannot be later than the end week.</value></data>
+  <data name="Schedules.Entry.InvalidWeekday" xml:space="preserve"><value>The selected day is not allowed for this teaching task.</value></data>
+  <data name="Schedules.Entry.Kind.Experiment" xml:space="preserve"><value>lab</value></data>
+  <data name="Schedules.Entry.Kind.Theory" xml:space="preserve"><value>theory</value></data>
+  <data name="Schedules.Entry.LatestPeriod" xml:space="preserve"><value>This teaching task must end by period {0}.</value></data>
+  <data name="Schedules.Entry.NoPracticeHours" xml:space="preserve"><value>This course has no practical hours and cannot be scheduled as a lab class.</value></data>
+  <data name="Schedules.Entry.NoTheoryHours" xml:space="preserve"><value>This course has no theory hours and cannot be scheduled as a theory class.</value></data>
+  <data name="Schedules.Entry.PublishedTasksSameTerm" xml:space="preserve"><value>Only published teaching tasks from the same term can be scheduled.</value></data>
+  <data name="Schedules.Entry.TaskConflict" xml:space="preserve"><value>This entry conflicts with “{0}” because of an {1} conflict.</value></data>
+  <data name="Schedules.Entry.VenueNatureNotAllowed" xml:space="preserve"><value>The selected venue type is not allowed for this lab class.</value></data>
+  <data name="Schedules.Entry.VenueOutsideAllowedSet" xml:space="preserve"><value>The selected venue is outside the set allowed for this lab class.</value></data>
+  <data name="Schedules.Entry.WeeksOutsideTask" xml:space="preserve"><value>Scheduled weeks must fall within the teaching task weeks.</value></data>
+  <data name="Schedules.Entry.WrongCourseBuilding" xml:space="preserve"><value>The selected classroom is not in the building assigned to this course.</value></data>
+  <data name="Schedules.Entry.WrongCourseCampus" xml:space="preserve"><value>The selected classroom is not on the campus assigned to this course.</value></data>
+  <data name="Schedules.Entry.WrongExperimentBuilding" xml:space="preserve"><value>The selected venue is not in the building assigned to this lab class.</value></data>
+  <data name="Schedules.Entry.WrongExperimentCampus" xml:space="preserve"><value>The selected venue is not on the campus assigned to this lab class.</value></data>
+  <data name="Schedules.Errors.Title" xml:space="preserve"><value>Schedule conflict</value></data>
+  <data name="Schedules.Job.Conflict" xml:space="preserve"><value>“{0}” and “{1}” have a {2} conflict.</value></data>
+  <data name="Schedules.Plan.AutomaticJobRunning" xml:space="preserve"><value>Automatic scheduling is running. Wait for it to finish before editing this schedule version.</value></data>
+  <data name="Schedules.Plan.BackgroundJobRunning" xml:space="preserve"><value>A background task is processing this schedule version. Wait for it to finish before editing.</value></data>
+  <data name="Schedules.Plan.DeleteDraftOnly" xml:space="preserve"><value>Only draft schedule versions can be deleted.</value></data>
+  <data name="Schedules.Plan.DuplicateOrInvalidReferences" xml:space="preserve"><value>The schedule version is duplicated or related data is no longer valid.</value></data>
+  <data name="Schedules.Plan.EntryRequired" xml:space="preserve"><value>Add at least one timetable entry to the schedule version.</value></data>
+  <data name="Schedules.Plan.NotEditable" xml:space="preserve"><value>Published or archived schedule versions cannot be edited directly.</value></data>
+  <data name="Schedules.Plan.PublishDraftOnly" xml:space="preserve"><value>Only draft schedule versions can be published.</value></data>
+  <data name="Schedules.Plan.PublishJobRunning" xml:space="preserve"><value>The timetable is being checked and published. Wait for the task to finish before editing.</value></data>
+  <data name="Schedules.PublishJob.OtherTermPublishing" xml:space="preserve"><value>A timetable for the same term is already being checked and published. Wait for it to finish.</value></data>
+  <data name="Schedules.Term.PeriodsRequired" xml:space="preserve"><value>Set up the class periods for this term first.</value></data>
+  <data name="Schedules.Term.Unavailable" xml:space="preserve"><value>The selected term does not exist or is disabled.</value></data>
+  <data name="TimetableManagement.Messages.BuildingExportLimit" xml:space="preserve"><value>Export up to 100 teaching buildings at a time. Narrow the selection and try again.</value></data>
+  <data name="TimetableManagement.Messages.DateOutsideTerm" xml:space="preserve"><value>The selected week and day are outside the term dates.</value></data>
+  <data name="TimetableManagement.Messages.InvalidExportSelection" xml:space="preserve"><value>Select between 1 and 100 timetable entries to export.</value></data>
+  <data name="TimetableManagement.Messages.InvalidTimetableType" xml:space="preserve"><value>The timetable type is invalid.</value></data>
+  <data name="TimetableManagement.Messages.PeriodUnavailable" xml:space="preserve"><value>The query includes periods that do not exist or are disabled.</value></data>
+  <data name="TimetableManagement.Messages.RoomExportLimit" xml:space="preserve"><value>Export up to 200 classrooms at a time. Narrow the selection and try again.</value></data>
+  <data name="TimetableManagement.Messages.RoomOrBuildingRequired" xml:space="preserve"><value>Select at least one room or teaching building.</value></data>
+  <data name="TimetableManagement.Messages.TimetableNotPublished" xml:space="preserve"><value>Classroom availability cannot be determined until the selected term's official timetable is published.</value></data>
+  <data name="TimetableManagement.Messages.TimetableNotPublishedTitle" xml:space="preserve"><value>Timetable not published</value></data>
+  <data name="Timetables.Messages.ActiveTeacherOrStudentNotLinked" xml:space="preserve"><value>Your account is not linked to an active teacher or student record. Contact an academic administrator.</value></data>
+  <data name="Timetables.Messages.RecordNotLinked" xml:space="preserve"><value>No linked record</value></data>
+  <data name="Timetables.Messages.StudentRecordNotLinked" xml:space="preserve"><value>Your account is not linked to a student record. Contact an academic administrator.</value></data>
+  <data name="Timetables.Messages.TeacherOrStudentNotLinked" xml:space="preserve"><value>Your account is not linked to a teacher or student record. Contact an academic administrator.</value></data>
+</root>

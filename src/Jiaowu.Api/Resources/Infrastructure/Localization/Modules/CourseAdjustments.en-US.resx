@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="CourseAdjustments.Application.DraftOnlyForSubmit" xml:space="preserve"><value>Only drafts can be submitted.</value></data>
+  <data name="CourseAdjustments.Application.ReasonRequired" xml:space="preserve"><value>Enter a reason for the request.</value></data>
+  <data name="CourseAdjustments.Application.TypeInvalid" xml:space="preserve"><value>Select a valid course adjustment type.</value></data>
+  <data name="CourseAdjustments.Cursor.Invalid" xml:space="preserve"><value>The course adjustment cursor is invalid.</value></data>
+  <data name="CourseAdjustments.Errors.Title" xml:space="preserve"><value>Unable to complete the operation</value></data>
+  <data name="CourseAdjustments.PageSize.Range" xml:space="preserve"><value>Page size must be between 1 and 100.</value></data>
+  <data name="CourseAdjustments.PendingCursor.Invalid" xml:space="preserve"><value>The pending review cursor is invalid.</value></data>
+  <data name="CourseAdjustments.Review.CollegeScopeOnly" xml:space="preserve"><value>You can only review requests for courses in your college.</value></data>
+  <data name="CourseAdjustments.Review.PendingOnlyApprove" xml:space="preserve"><value>Only pending requests can be approved.</value></data>
+  <data name="CourseAdjustments.Review.PendingOnlyReturn" xml:space="preserve"><value>Only pending requests can be returned.</value></data>
+  <data name="CourseAdjustments.Room.Unavailable" xml:space="preserve"><value>The target classroom does not exist, is disabled, or is under maintenance.</value></data>
+  <data name="CourseAdjustments.Schedule.AdjustmentAlreadyExists" xml:space="preserve"><value>This session already has a pending or approved adjustment.</value></data>
+  <data name="CourseAdjustments.Schedule.DateOutsideTerm" xml:space="preserve"><value>The target date must fall within the term.</value></data>
+  <data name="CourseAdjustments.Schedule.EnabledPeriodsRequired" xml:space="preserve"><value>The target session must use consecutive enabled periods.</value></data>
+  <data name="CourseAdjustments.Schedule.ExperimentLinked" xml:space="preserve"><value>This session is linked to a lab project. Use the lab teaching workflow to make this change.</value></data>
+  <data name="CourseAdjustments.Schedule.MakeupDateRequired" xml:space="preserve"><value>Select a date for the makeup class.</value></data>
+  <data name="CourseAdjustments.Schedule.RescheduleDateRequired" xml:space="preserve"><value>Select a date for the rescheduled class.</value></data>
+  <data name="CourseAdjustments.Schedule.SourceOccurrenceNoLongerPublished" xml:space="preserve"><value>The original session is no longer on the published timetable. Return the request so the applicant can select another session.</value></data>
+  <data name="CourseAdjustments.Schedule.SourceOccurrenceRequired" xml:space="preserve"><value>Select an original session from the current published timetable.</value></data>
+  <data name="CourseAdjustments.Schedule.StartPeriodRequired" xml:space="preserve"><value>Select a starting period.</value></data>
+  <data name="CourseAdjustments.Schedule.TargetIncomplete" xml:space="preserve"><value>The target date or period is missing.</value></data>
+  <data name="CourseAdjustments.SubstituteTeacher.Required" xml:space="preserve"><value>Select a substitute teacher.</value></data>
+  <data name="CourseAdjustments.SubstituteTeacher.Unavailable" xml:space="preserve"><value>The substitute teacher does not exist or is inactive.</value></data>
+  <data name="CourseAdjustments.Task.Unavailable" xml:space="preserve"><value>The teaching class does not exist or has not been published.</value></data>
+</root>

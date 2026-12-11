@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="CourseSelection.Errors.AddAtLeastOneTeachingClassBeforeOpeningEnrollment" xml:space="preserve"><value>Add at least one teaching class before opening enrollment.</value></data>
+  <data name="CourseSelection.Errors.AdministrativeEnrollmentIsOnlyAvailableAfterTheRoundOpens" xml:space="preserve"><value>Administrative enrollment is only available after the round opens.</value></data>
+  <data name="CourseSelection.Errors.AdministrativeEnrollmentIsOnlyAvailableForRequiredGeneralCourses" xml:space="preserve"><value>Administrative enrollment is only available for required general courses.</value></data>
+  <data name="CourseSelection.Errors.AdministrativeEnrollmentIsUnavailableForThisClass" xml:space="preserve"><value>Administrative enrollment is unavailable for this class.</value></data>
+  <data name="CourseSelection.Errors.AdministrativeRosterChangesAreOnlyAvailableForRequiredGeneralCourses" xml:space="preserve"><value>Administrative roster changes are only available for required general courses.</value></data>
+  <data name="CourseSelection.Errors.AnEnrollmentRoundCanSpecifyAtMost20EligibleYears" xml:space="preserve"><value>An enrollment round can specify at most 20 eligible years.</value></data>
+  <data name="CourseSelection.Errors.AtMost100StudentsCanBeEnrolledAtOnce" xml:space="preserve"><value>At most 100 students can be enrolled at once.</value></data>
+  <data name="CourseSelection.Errors.AtMost100StudentsCanBeForceEnrolledAtOnce" xml:space="preserve"><value>At most 100 students can be force-enrolled at once.</value></data>
+  <data name="CourseSelection.Errors.EligibleYearsMustBeBetween2000And2200" xml:space="preserve"><value>Eligible years must be between 2000 and 2200.</value></data>
+  <data name="CourseSelection.Errors.EnrollmentMustStartBeforeItEnds" xml:space="preserve"><value>Enrollment must start before it ends.</value></data>
+  <data name="CourseSelection.Errors.ForceEnrollmentIsOnlyAvailableAfterTheRoundOpens" xml:space="preserve"><value>Force enrollment is only available after the round opens.</value></data>
+  <data name="CourseSelection.Errors.OnlyActiveStudentsCanEnrollInCourses" xml:space="preserve"><value>Only active students can enroll in courses.</value></data>
+  <data name="CourseSelection.Errors.OnlyActiveStudentsCanEnrollOrJoinAWaitlist" xml:space="preserve"><value>Only active students can enroll or join a waitlist.</value></data>
+  <data name="CourseSelection.Errors.OnlyDraftEnrollmentRoundsCanBeDeleted" xml:space="preserve"><value>Only draft enrollment rounds can be deleted.</value></data>
+  <data name="CourseSelection.Errors.OnlyDraftEnrollmentRoundsCanBeEdited" xml:space="preserve"><value>Only draft enrollment rounds can be edited.</value></data>
+  <data name="CourseSelection.Errors.OnlyDraftEnrollmentRoundsCanBeOpened" xml:space="preserve"><value>Only draft enrollment rounds can be opened.</value></data>
+  <data name="CourseSelection.Errors.OnlyOpenEnrollmentRoundsCanBeClosed" xml:space="preserve"><value>Only open enrollment rounds can be closed.</value></data>
+  <data name="CourseSelection.Errors.OnlyPublishedTeachingClassesCanBeOfferedForEnrollment" xml:space="preserve"><value>Only published teaching classes can be offered for enrollment.</value></data>
+  <data name="CourseSelection.Errors.OnlyStudentsRetakingAPreviouslyFailedCourseCanEnrollOrJoinAWaitlistInThisRound" xml:space="preserve"><value>Only students retaking a previously failed course can enroll or join a waitlist in this round.</value></data>
+  <data name="CourseSelection.Errors.OperationFailedTitle" xml:space="preserve"><value>Course enrollment could not be completed</value></data>
+  <data name="CourseSelection.Errors.SelectAtLeastOneStudent" xml:space="preserve"><value>Select at least one student.</value></data>
+  <data name="CourseSelection.Errors.TeachingClassesCannotBeChangedAfterTheEnrollmentRoundOpens" xml:space="preserve"><value>Teaching classes cannot be changed after the enrollment round opens.</value></data>
+  <data name="CourseSelection.Errors.TheClassTimetableIsNotPublishedAdministrativeEnrollmentIsUnavailable" xml:space="preserve"><value>The class timetable is not published; administrative enrollment is unavailable.</value></data>
+  <data name="CourseSelection.Errors.TheClassTimetableIsNotPublishedEnrollmentAndWaitlistingAreUnavailable" xml:space="preserve"><value>The class timetable is not published; enrollment and waitlisting are unavailable.</value></data>
+  <data name="CourseSelection.Errors.TheClassTimetableIsNotPublishedEnrollmentIsUnavailable" xml:space="preserve"><value>The class timetable is not published; enrollment is unavailable.</value></data>
+  <data name="CourseSelection.Errors.TheCourseHasAlreadyBeenDroppedOrTheWaitlistHasEnded" xml:space="preserve"><value>The course has already been dropped or the waitlist has ended.</value></data>
+  <data name="CourseSelection.Errors.TheCurrentAccountIsNotLinkedToAnActiveStudentRecordContactAcademicAdministration" xml:space="preserve"><value>The current account is not linked to an active student record. Contact academic administration.</value></data>
+  <data name="CourseSelection.Errors.TheEnrollmentRoundIsNotCurrentlyOpen" xml:space="preserve"><value>The enrollment round is not currently open.</value></data>
+  <data name="CourseSelection.Errors.TheEnrollmentRoundTypeIsInvalid" xml:space="preserve"><value>The enrollment round type is invalid.</value></data>
+  <data name="CourseSelection.Errors.TheRecordIsDuplicatedCapacityHasChangedOrRelatedDataIsNoLongerValid" xml:space="preserve"><value>The record is duplicated, capacity has changed, or related data is no longer valid.</value></data>
+  <data name="CourseSelection.Errors.TheRosterForThisClassCannotCurrentlyBeChanged" xml:space="preserve"><value>The roster for this class cannot currently be changed.</value></data>
+  <data name="CourseSelection.Errors.TheSelectedTeachingClassDoesNotExistOrIsOutsideYourDataScope" xml:space="preserve"><value>The selected teaching class does not exist or is outside your data scope.</value></data>
+  <data name="CourseSelection.Errors.TheSelectedTermDoesNotExistOrIsDisabled" xml:space="preserve"><value>The selected term does not exist or is disabled.</value></data>
+  <data name="CourseSelection.Errors.TheSelectionContainsInvalidStudentRecords" xml:space="preserve"><value>The selection contains invalid student records.</value></data>
+  <data name="CourseSelection.Errors.TheStudentIsNoLongerOnThisClassRoster" xml:space="preserve"><value>The student is no longer on this class roster.</value></data>
+  <data name="CourseSelection.Errors.TheTeachingClassAndEnrollmentRoundMustBelongToTheSameTerm" xml:space="preserve"><value>The teaching class and enrollment round must belong to the same term.</value></data>
+  <data name="CourseSelection.Errors.TheWithdrawalDeadlineCannotBeEarlierThanTheEnrollmentEndTime" xml:space="preserve"><value>The withdrawal deadline cannot be earlier than the enrollment end time.</value></data>
+  <data name="CourseSelection.Errors.ThisActionIsOnlyAvailableAfterEnrollmentOpens" xml:space="preserve"><value>This action is only available after enrollment opens.</value></data>
+  <data name="CourseSelection.Errors.ThisClassConflictsWithACourseYouHaveAlreadySelected" xml:space="preserve"><value>This class conflicts with a course you have already selected.</value></data>
+  <data name="CourseSelection.Errors.ThisClassStillHasPlacesEnrollDirectly" xml:space="preserve"><value>This class still has places; enroll directly.</value></data>
+  <data name="CourseSelection.Errors.ThisRoundIsLimitedToStudentsRetakingAPreviouslyFailedCourse" xml:space="preserve"><value>This round is limited to students retaking a previously failed course.</value></data>
+  <data name="CourseSelection.Errors.ThisRoundNoLongerPermitsWithdrawalsOrWaitlistChanges" xml:space="preserve"><value>This round no longer permits withdrawals or waitlist changes.</value></data>
+  <data name="CourseSelection.Errors.ThisTeachingClassIsCurrentlyUnavailableForEnrollment" xml:space="preserve"><value>This teaching class is currently unavailable for enrollment.</value></data>
+  <data name="CourseSelection.Errors.ThisTeachingClassIsFull" xml:space="preserve"><value>This teaching class is full.</value></data>
+  <data name="CourseSelection.Errors.YouAreAlreadyEnrolledInThisClass" xml:space="preserve"><value>You are already enrolled in this class.</value></data>
+  <data name="CourseSelection.Errors.YouAreAlreadyOnThisClassWaitlist" xml:space="preserve"><value>You are already on this class waitlist.</value></data>
+  <data name="CourseSelection.Errors.YouAreAlreadyWaitlistedForAnotherClassOfThisCourseInThisTerm" xml:space="preserve"><value>You are already waitlisted for another class of this course in this term.</value></data>
+  <data name="CourseSelection.Errors.YouAreNotEligibleToEnrollInThisClass" xml:space="preserve"><value>You are not eligible to enroll in this class.</value></data>
+  <data name="CourseSelection.Errors.YouCannotSelectTheSameCourseTwiceInOneTerm" xml:space="preserve"><value>You cannot select the same course twice in one term.</value></data>
+  <data name="CourseSelection.Errors.YourYearIsNotEligibleForThisEnrollmentRound" xml:space="preserve"><value>Your year is not eligible for this enrollment round.</value></data>
+  <data name="CourseSelection.Messages.CapacityAboveClassLimit" xml:space="preserve"><value>Enrollment capacity cannot exceed the class capacity of {0}.</value></data>
+  <data name="CourseSelection.Messages.CourseLimit" xml:space="preserve"><value>You have reached the limit of {0} courses for this round.</value></data>
+  <data name="CourseSelection.Messages.CreditLimit" xml:space="preserve"><value>Enrollment would total {0:0.#} credits, exceeding the round limit of {1:0.#}.</value></data>
+  <data name="CourseSelection.Messages.InactiveStudent" xml:space="preserve"><value>Student {0} {1} is not currently active.</value></data>
+  <data name="CourseSelection.Messages.IneligibleStudentScope" xml:space="preserve"><value>Student {0} {1} is not eligible for this class.</value></data>
+  <data name="CourseSelection.Messages.IneligibleStudentYear" xml:space="preserve"><value>Student {0} {1} is not in an eligible year for this round.</value></data>
+  <data name="CourseSelection.Messages.InsufficientPlaces" xml:space="preserve"><value>Only {0} places remain; this enrollment cannot be completed.</value></data>
+  <data name="CourseSelection.Messages.RetakeOverlap" xml:space="preserve"><value>The retake overlaps by {0:F0}%, exceeding the 50% limit.</value></data>
+  <data name="CourseSelection.Messages.StudentAlreadyOnRoster" xml:space="preserve"><value>Student {0} {1} is already on this class roster.</value></data>
+  <data name="CourseSelection.Messages.StudentAlreadySelectedCourse" xml:space="preserve"><value>Student {0} {1} has already selected this course in this term.</value></data>
+  <data name="CourseSelection.Messages.StudentCourseLimit" xml:space="preserve"><value>Student {0} {1} has reached the round limit of {2} courses.</value></data>
+  <data name="CourseSelection.Messages.StudentCreditLimit" xml:space="preserve"><value>Enrolling student {0} {1} would exceed the round limit of {2:0.#} credits.</value></data>
+  <data name="CourseSelection.Messages.StudentScheduleConflict" xml:space="preserve"><value>Student {0} {1} has a scheduling conflict with this class.</value></data>
+  <data name="CourseSelection.Messages.WaitlistCreditLimit" xml:space="preserve"><value>Receiving a place would total {0:0.#} credits, exceeding the round limit of {1:0.#}.</value></data>
+  <data name="CourseSelection.Messages.WaitlistRetakeOverlap" xml:space="preserve"><value>The retake overlaps by {0:F0}%, exceeding the 50% limit.</value></data>
+  <data name="CourseSelections.Messages.ClassWithdrawnByStatusChange" xml:space="preserve"><value>A student status change removed this class. Select a different class.</value></data>
+  <data name="CourseSelections.Messages.EmptyRoster" xml:space="preserve"><value>The class roster is empty and cannot be exported.</value></data>
+  <data name="CourseSelections.Messages.InvalidMoodleExportOptions" xml:space="preserve"><value>Enter a valid Moodle course short name. Group names and teacher role short names cannot consist only of digits. Enter the role short name to include teachers.</value></data>
+  <data name="CourseSelections.Messages.InvalidMoodleUserCodes" xml:space="preserve"><value>Missing user codes or lowercase duplicates prevent exporting the Moodle roster.</value></data>
+  <data name="CourseSelections.Messages.MoodleCourseAndRoleRequired" xml:space="preserve"><value>Select a term and enter a valid Moodle course short name and teacher role short name.</value></data>
+  <data name="CourseSelections.Messages.MoodleUsernameConflict" xml:space="preserve"><value>Missing user codes or identical lowercase usernames for different users prevent exporting.</value></data>
+  <data name="CourseSelections.Messages.NoPublishedClasses" xml:space="preserve"><value>No published teaching classes exist for this term and course.</value></data>
+  <data name="CourseSelections.Messages.OnlyActiveStudentsCanBeEnrolled" xml:space="preserve"><value>Only active students are eligible for forced enrollment.</value></data>
+  <data name="CourseSelections.Messages.StatusChangedStudentsCannotReenroll" xml:space="preserve"><value>Some students left this class following a student status change and cannot be re-enrolled.</value></data>
+  <data name="CourseSelections.Messages.WaitlistCancelled" xml:space="preserve"><value>Course waitlist entry cancelled</value></data>
+  <data name="CourseSelections.Messages.WaitlistExpired" xml:space="preserve"><value>Course waitlist entry expired</value></data>
+  <data name="CourseSelections.Messages.WaitlistPromoted" xml:space="preserve"><value>Course waitlist placement confirmed</value></data>
+</root>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="CourseEquivalencyRules.Messages.CourseRelationshipImmutable" xml:space="preserve"><value>Existing rules retain their course relationships for audit history. Disable this rule and create a new one.</value></data>
+  <data name="CourseEquivalencyRules.Messages.MajorOutsideScope" xml:space="preserve"><value>An applicable major is outside your management scope.</value></data>
+  <data name="CourseEquivalencyRules.Messages.ReferencedRuleCannotDelete" xml:space="preserve"><value>Course substitution requests reference this rule. Disable it to retain approval and graduation audit history.</value></data>
+  <data name="CourseEquivalencyRules.Messages.ScopeRuleExists" xml:space="preserve"><value>An equivalency rule already exists for the same scope.</value></data>
+  <data name="CourseGroups.Messages.CourseUnavailable" xml:space="preserve"><value>A selected course does not exist or is disabled.</value></data>
+  <data name="CourseGroups.Messages.DuplicateGroupCodeOrCourse" xml:space="preserve"><value>The course group code is already used or a course is repeated in the group.</value></data>
+  <data name="Courses.Import.CategoryCodeNotFound" xml:space="preserve"><value>Row {0}: course category code “{1}” does not exist.</value></data>
+  <data name="Courses.Import.CategoryDisabled" xml:space="preserve"><value>Row {0}: course category “{1}” is disabled.</value></data>
+  <data name="Courses.Import.CodeOutsideScope" xml:space="preserve"><value>Row {0}: course code “{1}” belongs to a course outside your management scope.</value></data>
+  <data name="Courses.Import.CollegeCodeNotFound" xml:space="preserve"><value>Row {0}: teaching college code “{1}” does not exist.</value></data>
+  <data name="Courses.Import.CollegeCourseTypeOutsideScope" xml:space="preserve"><value>Row {0}: you cannot manage “{2}” courses in “{1}”.</value></data>
+  <data name="Courses.Import.DuplicateCode" xml:space="preserve"><value>Row {0}: course code “{1}” appears more than once in the file.</value></data>
+  <data name="Courses.Import.HoursExceedTotal" xml:space="preserve"><value>Row {0}: lecture and practical hours cannot exceed the total hours.</value></data>
+  <data name="Courses.Import.InvalidCourseType" xml:space="preserve"><value>Row {0}: enter 通识必修, 专业必修, 专业选修, 通识选修, or 实践课程 in “课程性质”.</value></data>
+  <data name="Courses.Import.InvalidEnabledValue" xml:space="preserve"><value>Row {0}: enter 是 or 否 in “启用状态”.</value></data>
+  <data name="Courses.Import.InvalidExamMethod" xml:space="preserve"><value>Row {0}: enter 考试 or 考查 in “考核方式”.</value></data>
+  <data name="Courses.Import.InvalidGradeMethod" xml:space="preserve"><value>Row {0}: enter 百分制, 合格/不合格, or ABCDE等级制 in “成绩评价方式”.</value></data>
+  <data name="Courses.Messages.ArchivedCannotDelete" xml:space="preserve"><value>Archived courses cannot be deleted.</value></data>
+  <data name="Courses.Messages.CategoryUnavailable" xml:space="preserve"><value>The selected course category does not exist or is disabled.</value></data>
+  <data name="Courses.Messages.DuplicateCodeOrReferenced" xml:space="preserve"><value>The course code already exists or the course is referenced by other teaching records.</value></data>
+  <data name="Courses.Messages.HoursExceedTotal" xml:space="preserve"><value>Lecture and practical hours cannot exceed the total hours.</value></data>
+  <data name="Courses.Messages.InvalidCursor" xml:space="preserve"><value>The course cursor is invalid.</value></data>
+  <data name="Courses.Messages.PrerequisiteCycle" xml:space="preserve"><value>Prerequisites cannot form a cycle.</value></data>
+  <data name="Courses.Messages.PrerequisiteUnavailable" xml:space="preserve"><value>A prerequisite does not exist, is disabled, or is outside your data scope.</value></data>
+  <data name="Courses.Messages.RestoreBeforeEditing" xml:space="preserve"><value>Restore the archived course before editing it.</value></data>
+  <data name="Courses.Messages.SelfPrerequisite" xml:space="preserve"><value>A course cannot be its own prerequisite.</value></data>
+  <data name="CoursesExcel.Messages.ImportFailed" xml:space="preserve"><value>Import failed</value></data>
+  <data name="CoursesExcel.Messages.InvalidCourseImport" xml:space="preserve"><value>Duplicate course codes or invalid references were found. No courses were imported.</value></data>
+  <data name="CoursesExcel.Messages.NoCourseData" xml:space="preserve"><value>The Excel file contains no course data to import.</value></data>
+</root>

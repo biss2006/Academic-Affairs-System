@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Experiments.Booking.ExistingBooking" xml:space="preserve"><value>You already have a booking for this project. Cancel the existing booking first.</value></data>
+  <data name="Experiments.Booking.OtherLabConflict" xml:space="preserve"><value>This time conflicts with another lab you have booked.</value></data>
+  <data name="Experiments.Booking.OtherSessionExists" xml:space="preserve"><value>The student already has a booking for another session in this project.</value></data>
+  <data name="Experiments.Booking.OutsideEnrollmentWindow" xml:space="preserve"><value>The experiment project is not currently open for enrollment.</value></data>
+  <data name="Experiments.Booking.PublishedTimetableConflict" xml:space="preserve"><value>This time conflicts with your published timetable.</value></data>
+  <data name="Experiments.Booking.SessionEnded" xml:space="preserve"><value>This experiment session has ended and cannot be booked.</value></data>
+  <data name="Experiments.Enrollment.CentralizedNoBooking" xml:space="preserve"><value>Centrally scheduled experiments do not require student booking.</value></data>
+  <data name="Experiments.Enrollment.CentralizedNoProxyBooking" xml:space="preserve"><value>Centrally scheduled experiments do not require proxy booking.</value></data>
+  <data name="Experiments.Enrollment.PublishedSelfScheduledOnly" xml:space="preserve"><value>Students can only be enrolled by an administrator in published self-scheduled sessions.</value></data>
+  <data name="Experiments.Errors.Title" xml:space="preserve"><value>The operation could not be completed</value></data>
+  <data name="Experiments.Messages.ProjectsOutsideScope" xml:space="preserve"><value>Some experiment projects do not exist or are outside your management scope.</value></data>
+  <data name="Experiments.Messages.PublishQueued" xml:space="preserve"><value>The experiment project publication job has been queued.</value></data>
+  <data name="Experiments.Project.ArrangementModeInvalid" xml:space="preserve"><value>The experiment scheduling mode is invalid.</value></data>
+  <data name="Experiments.Project.BulkDeleteDraftOnly" xml:space="preserve"><value>Only draft experiment projects can be deleted in bulk.</value></data>
+  <data name="Experiments.Project.BulkRenameDraftOnly" xml:space="preserve"><value>Only draft experiment projects can be renamed in bulk.</value></data>
+  <data name="Experiments.Project.CentralizedUsesTimetable" xml:space="preserve"><value>Centrally scheduled projects use lab classes from the published timetable. Do not schedule them again here.</value></data>
+  <data name="Experiments.Project.ClosedCannotAddSessions" xml:space="preserve"><value>Sessions cannot be added to a closed experiment project.</value></data>
+  <data name="Experiments.Project.CodeConflictsWithTasks" xml:space="preserve"><value>The following teaching tasks already use experiment project code {0}: {1}.</value></data>
+  <data name="Experiments.Project.CodePrefixTooLong" xml:space="preserve"><value>The project code prefix is too long to append a sequence number.</value></data>
+  <data name="Experiments.Project.CodeRequired" xml:space="preserve"><value>Enter an experiment project code.</value></data>
+  <data name="Experiments.Project.DateRangeInvalid" xml:space="preserve"><value>The project start date must be on or before its end date.</value></data>
+  <data name="Experiments.Project.DatesOutsideTerm" xml:space="preserve"><value>The project dates must be within the academic term.</value></data>
+  <data name="Experiments.Project.DraftOnlyForDelete" xml:space="preserve"><value>Only draft experiment projects can be deleted.</value></data>
+  <data name="Experiments.Project.DraftOnlyForEdit" xml:space="preserve"><value>Only draft experiment projects can be edited.</value></data>
+  <data name="Experiments.Project.DraftOnlyForPublish" xml:space="preserve"><value>Only draft experiment projects can be published.</value></data>
+  <data name="Experiments.Project.DuplicateCode" xml:space="preserve"><value>An experiment project with this code already exists for the teaching task.</value></data>
+  <data name="Experiments.Project.DuplicateCodeAndWeek" xml:space="preserve"><value>A project with the same code and week already exists for a selected lab class.</value></data>
+  <data name="Experiments.Project.EnrollmentTimeRangeInvalid" xml:space="preserve"><value>Enrollment must open before it closes.</value></data>
+  <data name="Experiments.Project.EnrollmentTimesRequiredTogether" xml:space="preserve"><value>Enter both enrollment times together.</value></data>
+  <data name="Experiments.Project.EnrollmentWindowRequired" xml:space="preserve"><value>Set valid enrollment opening and closing times first.</value></data>
+  <data name="Experiments.Project.GenerationCountRange" xml:space="preserve"><value>Generate between 1 and 100 self-scheduled experiment projects at a time.</value></data>
+  <data name="Experiments.Project.LabClassesNeedScheduling" xml:space="preserve"><value>Some selected classes include published lab courses that are not scheduled in a lab. Schedule them first.</value></data>
+  <data name="Experiments.Project.LegacyPublishedCannotSplit" xml:space="preserve"><value>Legacy published projects cannot be split into weekly projects. Close them and configure the projects again.</value></data>
+  <data name="Experiments.Project.NameCountMismatch" xml:space="preserve"><value>You entered {0} project names. Set the generated project count to match.</value></data>
+  <data name="Experiments.Project.NameCountMismatchWithGenerated" xml:space="preserve"><value>You entered {0} project names for {1} generated projects. Enter one name per project.</value></data>
+  <data name="Experiments.Project.NameLength" xml:space="preserve"><value>Each experiment project name is required and must be no longer than 120 characters.</value></data>
+  <data name="Experiments.Project.NamePerSelectionRequired" xml:space="preserve"><value>Enter one project name per selected project, with one name on each line.</value></data>
+  <data name="Experiments.Project.NamePrefixTooLong" xml:space="preserve"><value>The project name prefix is too long to append a sequence number.</value></data>
+  <data name="Experiments.Project.NameRequired" xml:space="preserve"><value>Enter an experiment project name.</value></data>
+  <data name="Experiments.Project.NamesNotAllowedWithSequence" xml:space="preserve"><value>Do not enter individual project names when sequence numbers are generated automatically.</value></data>
+  <data name="Experiments.Project.PublishedOnlyForClose" xml:space="preserve"><value>Only published experiment projects can be closed.</value></data>
+  <data name="Experiments.Project.PublishedOnlyForContentEdit" xml:space="preserve"><value>Teaching content can only be corrected for published experiment projects.</value></data>
+  <data name="Experiments.Project.SelectionCountRange" xml:space="preserve"><value>Select between 1 and 100 experiment projects.</value></data>
+  <data name="Experiments.Project.SessionOutsideOpenWindow" xml:space="preserve"><value>Some experiment sessions are outside the project enrollment dates.</value></data>
+  <data name="Experiments.Project.TaskCannotChange" xml:space="preserve"><value>The teaching task cannot be changed after the project is created.</value></data>
+  <data name="Experiments.Project.TotalGenerationLimit" xml:space="preserve"><value>Generate no more than 1,000 self-scheduled projects at a time. Reduce the number of teaching tasks or projects.</value></data>
+  <data name="Experiments.Projects.DuplicateTaskCodes" xml:space="preserve"><value>Experiment project code {0} already exists in these teaching tasks: {1}.</value></data>
+  <data name="Experiments.Session.AtLeastOneRequired" xml:space="preserve"><value>Add at least one experiment session.</value></data>
+  <data name="Experiments.Session.BatchLimit" xml:space="preserve"><value>Schedule no more than 100 experiment sessions at a time.</value></data>
+  <data name="Experiments.Session.CentralizedTimetableConflict" xml:space="preserve"><value>The centrally scheduled lab conflicts with a published timetable for a teacher or administrative class.</value></data>
+  <data name="Experiments.Session.Full" xml:space="preserve"><value>This experiment session is full. Select another time.</value></data>
+  <data name="Experiments.Session.InstructorLimit" xml:space="preserve"><value>Select at most 20 instructors per lab session.</value></data>
+  <data name="Experiments.Session.InstructorRequired" xml:space="preserve"><value>Assign at least one instructor to each valid experiment session.</value></data>
+  <data name="Experiments.Session.OutsideProjectDates" xml:space="preserve"><value>The lab session date must be within the project dates.</value></data>
+  <data name="Experiments.Session.PeriodsUnavailable" xml:space="preserve"><value>The selected periods are outside the active periods for this term.</value></data>
+  <data name="Experiments.Session.ProjectRequired" xml:space="preserve"><value>Select an experiment project.</value></data>
+  <data name="Experiments.Session.RemainingSeats" xml:space="preserve"><value>Only {0} places remain in this experiment session, so the enrollment cannot be completed.</value></data>
+  <data name="Experiments.Session.RoomLabConflict" xml:space="preserve"><value>The selected room conflicts with another lab session.</value></data>
+  <data name="Experiments.Session.RoomTimetableConflict" xml:space="preserve"><value>The selected room conflicts with a published class, exam, or approved reservation.</value></data>
+  <data name="Experiments.Session.RoomUnavailable" xml:space="preserve"><value>The lab room does not exist or is disabled.</value></data>
+  <data name="Experiments.Session.SelectInstructor" xml:space="preserve"><value>Select at least one instructor.</value></data>
+  <data name="Experiments.Sessions.CentralizedRoomCapacity" xml:space="preserve"><value>Expected attendance for the centrally scheduled lab is {0}, above the room capacity of {1}.</value></data>
+  <data name="Experiments.Sessions.ProjectCentralized" xml:space="preserve"><value>Experiment project "{0}" is centrally scheduled. Use the lab session on the published timetable.</value></data>
+  <data name="Experiments.Sessions.ProjectClosed" xml:space="preserve"><value>Experiment project "{0}" is closed and cannot accept more sessions.</value></data>
+  <data name="Experiments.Sessions.ProjectValidation" xml:space="preserve"><value>Experiment project "{0}": {1}</value></data>
+  <data name="Experiments.Sessions.RoomCapacity" xml:space="preserve"><value>Session capacity cannot exceed the room capacity of {0}.</value></data>
+  <data name="Experiments.Student.AlreadyBookedOtherSession" xml:space="preserve"><value>Student {0} {1} already has a booking for another session in this project.</value></data>
+  <data name="Experiments.Student.AlreadyBookedThisSession" xml:space="preserve"><value>Student {0} {1} already has a booking for this experiment session.</value></data>
+  <data name="Experiments.Student.Inactive" xml:space="preserve"><value>Student {0} {1} is not currently active.</value></data>
+  <data name="Experiments.Student.InvalidRecords" xml:space="preserve"><value>The request contains invalid student records.</value></data>
+  <data name="Experiments.Student.NotOnRoster" xml:space="preserve"><value>The student is not on the teaching task roster for this experiment.</value></data>
+  <data name="Experiments.Student.OutOfRoster" xml:space="preserve"><value>Student {0} {1} is not on the roster for this experiment project.</value></data>
+  <data name="Experiments.Student.ProxyEnrollmentLimit" xml:space="preserve"><value>Enroll no more than 100 students at a time.</value></data>
+  <data name="Experiments.Student.Required" xml:space="preserve"><value>Select at least one student.</value></data>
+  <data name="Experiments.Student.ScheduleConflict" xml:space="preserve"><value>Student {0} {1}: {2}</value></data>
+  <data name="Experiments.Student.Unavailable" xml:space="preserve"><value>The student does not exist or is not active.</value></data>
+  <data name="Experiments.StudentProfile.NotLinked" xml:space="preserve"><value>The current account is not linked to an active student record.</value></data>
+  <data name="Experiments.Task.ArchivedReadOnly" xml:space="preserve"><value>The teaching task is archived. Projects, sessions and bookings are read-only.</value></data>
+  <data name="Experiments.Task.BatchLimit" xml:space="preserve"><value>Create projects for no more than 100 teaching tasks at a time.</value></data>
+  <data name="Experiments.Task.BatchUnavailable" xml:space="preserve"><value>Some teaching tasks do not exist, are unpublished or are outside your management scope.</value></data>
+  <data name="Experiments.Task.Required" xml:space="preserve"><value>Select at least one teaching task.</value></data>
+  <data name="Experiments.Task.SameTermAndCourseRequired" xml:space="preserve"><value>Bulk setup requires teaching tasks from the same term and course.</value></data>
+  <data name="Experiments.Task.Unavailable" xml:space="preserve"><value>The teaching task does not exist, is unpublished or is outside your management scope.</value></data>
+</root>

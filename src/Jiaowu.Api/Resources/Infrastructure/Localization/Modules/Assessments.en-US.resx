@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Assessments.Appeal.AlreadyPending" xml:space="preserve"><value>This batch already has a pending appeal.</value></data>
+  <data name="Assessments.Appeal.AlreadyReviewed" xml:space="preserve"><value>This appeal has already been reviewed.</value></data>
+  <data name="Assessments.Appeal.DetailNotOwned" xml:space="preserve"><value>This appeal detail does not belong to the current student’s result in this batch.</value></data>
+  <data name="Assessments.Appeal.WindowClosed" xml:space="preserve"><value>The appeal period for public results is not open.</value></data>
+  <data name="Assessments.Batch.CalculationInProgress" xml:space="preserve"><value>This batch is being calculated in the background.</value></data>
+  <data name="Assessments.Batch.CollegeMustMatchScheme" xml:space="preserve"><value>The batch college must match the college assigned to the scheme.</value></data>
+  <data name="Assessments.Batch.InvalidTransition" xml:space="preserve"><value>The batch cannot transition to the requested status.</value></data>
+  <data name="Assessments.Declaration.CannotMoveBetweenBatches" xml:space="preserve"><value>Evidence cannot be moved to another assessment batch.</value></data>
+  <data name="Assessments.Declaration.CannotSubmit" xml:space="preserve"><value>This evidence cannot be submitted in its current state.</value></data>
+  <data name="Assessments.Declaration.DateRequired" xml:space="preserve"><value>Enter the date of occurrence.</value></data>
+  <data name="Assessments.Declaration.DeleteDraftDuringCollection" xml:space="preserve"><value>Only drafts can be deleted during evidence collection.</value></data>
+  <data name="Assessments.Declaration.Duplicate" xml:space="preserve"><value>An evidence submission with the same item, rule and date already exists in this batch.</value></data>
+  <data name="Assessments.Declaration.EditableOnlyDuringCollection" xml:space="preserve"><value>Only drafts or rejected submissions can be edited during evidence collection.</value></data>
+  <data name="Assessments.Declaration.EvidenceRequired" xml:space="preserve"><value>Enter an evidence description or link.</value></data>
+  <data name="Assessments.Declaration.EvidenceUrlInvalid" xml:space="preserve"><value>Enter a valid HTTP or HTTPS evidence URL.</value></data>
+  <data name="Assessments.Declaration.InvalidBatchOrRule" xml:space="preserve"><value>The batch or scoring rule is invalid.</value></data>
+  <data name="Assessments.Declaration.InvalidRule" xml:space="preserve"><value>The scoring rule is invalid.</value></data>
+  <data name="Assessments.Declaration.NotInCollegeReview" xml:space="preserve"><value>This evidence is not awaiting college review.</value></data>
+  <data name="Assessments.Declaration.NotInCounselorReview" xml:space="preserve"><value>This evidence is not awaiting counselor review.</value></data>
+  <data name="Assessments.Declaration.TitleRequired" xml:space="preserve"><value>Enter an item name.</value></data>
+  <data name="Assessments.Declaration.WindowClosed" xml:space="preserve"><value>The current batch is outside the evidence submission period.</value></data>
+  <data name="Assessments.Declaration.WithdrawUnreviewedDuringCollection" xml:space="preserve"><value>Only unreviewed submissions can be withdrawn during evidence collection.</value></data>
+  <data name="Assessments.Dimension.AlreadyLocked" xml:space="preserve"><value>This dimension is already locked or is being locked.</value></data>
+  <data name="Assessments.Dimension.NoLiveDataToLock" xml:space="preserve"><value>The current live calculation has no data to lock.</value></data>
+  <data name="Assessments.Dimension.NotInBatchScheme" xml:space="preserve"><value>This dimension is not part of the current batch scheme.</value></data>
+  <data name="Assessments.Dimension.NotLocked" xml:space="preserve"><value>This dimension is not currently locked.</value></data>
+  <data name="Assessments.Errors.Title" xml:space="preserve"><value>The request could not be completed</value></data>
+  <data name="Assessments.LiveCalculation.AlreadyRunning" xml:space="preserve"><value>A live calculation is already running.</value></data>
+  <data name="Assessments.LiveCalculation.OfficialCalculationInProgress" xml:space="preserve"><value>Live calculation cannot be refreshed while official results are being calculated.</value></data>
+  <data name="Assessments.LiveCalculation.PublishPlanFirst" xml:space="preserve"><value>Publish the term assessment plan and enable live calculation first.</value></data>
+  <data name="Assessments.LockDimension.CalculateFirst" xml:space="preserve"><value>Complete a live calculation before locking dimensions.</value></data>
+  <data name="Assessments.LockDimension.OfficialCalculationInProgress" xml:space="preserve"><value>Dimensions cannot be locked while official results are being calculated.</value></data>
+  <data name="Assessments.LockDimension.PublishPlanFirst" xml:space="preserve"><value>Publish the term assessment plan first.</value></data>
+  <data name="Assessments.LockPlan.DimensionOutsideBatch" xml:space="preserve"><value>The lock plan contains a dimension that is not part of this batch.</value></data>
+  <data name="Assessments.LockPlan.FutureLocksOnly" xml:space="preserve"><value>After publishing, only future dimension lock times can be changed.</value></data>
+  <data name="Assessments.LockPlan.InvalidDimensions" xml:space="preserve"><value>The lock plan contains duplicate dimensions or dimensions outside the current scheme.</value></data>
+  <data name="Assessments.LockPlan.OneTimePerDimension" xml:space="preserve"><value>Only one lock time can be set for each dimension.</value></data>
+  <data name="Assessments.OfficialResults.LockAllDimensions" xml:space="preserve"><value>Lock all assessment dimensions before generating official results.</value></data>
+  <data name="Assessments.OfficialResults.WaitForLiveCalculation" xml:space="preserve"><value>Wait for live calculation to finish before generating official results.</value></data>
+  <data name="Assessments.PublicReview.BatchCannotEnter" xml:space="preserve"><value>This batch cannot enter public review.</value></data>
+  <data name="Assessments.PublicReview.NotStarted" xml:space="preserve"><value>The batch has not entered public review.</value></data>
+  <data name="Assessments.Publish.AcceptedAppealsRequireRepublish" xml:space="preserve"><value>Some appeals were accepted during this public review. Correct the data, recalculate and repeat public review.</value></data>
+  <data name="Assessments.Publish.AppealsPending" xml:space="preserve"><value>Official results cannot be published while appeals are pending.</value></data>
+  <data name="Assessments.Publish.ConfirmEarlyPublication" xml:space="preserve"><value>The public review period has not ended. Explicitly confirm early publication if it is necessary.</value></data>
+  <data name="Assessments.Publish.RecalculateAndRepublish" xml:space="preserve"><value>Recalculate and repeat public review before publishing the official results.</value></data>
+  <data name="Assessments.Results.CalculationIncomplete" xml:space="preserve"><value>Assessment results have not finished calculating.</value></data>
+  <data name="Assessments.Review.CommentRequired" xml:space="preserve"><value>Enter a review comment when rejecting a submission.</value></data>
+  <data name="Assessments.Review.EndCollectionFirst" xml:space="preserve"><value>End evidence collection and enter the review stage first.</value></data>
+  <data name="Assessments.Review.ScoreExceedsDimensionMaximum" xml:space="preserve"><value>The reviewed score cannot exceed the absolute maximum score for this dimension.</value></data>
+  <data name="Assessments.Rule.MissingDeclarationDimension" xml:space="preserve"><value>Scoring rule {0}/{1} is not linked to an evidence submission dimension.</value></data>
+  <data name="Assessments.Schedule.DuplicateNodeType" xml:space="preserve"><value>Each milestone type can be configured only once.</value></data>
+  <data name="Assessments.Schedule.FutureNodesOnly" xml:space="preserve"><value>After publishing, only future milestones can be changed.</value></data>
+  <data name="Assessments.Schedule.InvalidOrder" xml:space="preserve"><value>Configure milestones in assessment workflow order.</value></data>
+  <data name="Assessments.Scheme.DimensionRequired" xml:space="preserve"><value>Add at least one assessment dimension.</value></data>
+  <data name="Assessments.Scheme.DraftCanDelete" xml:space="preserve"><value>Only draft schemes can be deleted. Published schemes must be retained as history.</value></data>
+  <data name="Assessments.Scheme.DraftCanPublish" xml:space="preserve"><value>Only draft schemes can be published.</value></data>
+  <data name="Assessments.Scheme.DuplicateDimensionCode" xml:space="preserve"><value>Dimension codes must be unique.</value></data>
+  <data name="Assessments.Scheme.InUseCannotDelete" xml:space="preserve"><value>This scheme is used by an assessment batch and cannot be deleted.</value></data>
+  <data name="Assessments.Scheme.InvalidDimension" xml:space="preserve"><value>A dimension code, name, weight or maximum score is invalid.</value></data>
+  <data name="Assessments.Scheme.InvalidRule" xml:space="preserve"><value>Each scoring rule must reference a valid evidence dimension and include a category and level.</value></data>
+  <data name="Assessments.Scheme.MustBePublished" xml:space="preserve"><value>Only published assessment schemes can be used.</value></data>
+  <data name="Assessments.Scheme.NameRequired" xml:space="preserve"><value>Enter a scheme name.</value></data>
+  <data name="Assessments.Scheme.PublicityDaysRange" xml:space="preserve"><value>The public review period must be between 1 and 30 days.</value></data>
+  <data name="Assessments.Scheme.PublishedCreateVersion" xml:space="preserve"><value>Published schemes cannot be edited in place. Create a new version.</value></data>
+  <data name="Assessments.Scheme.VersionPositive" xml:space="preserve"><value>The scheme version must be greater than 0.</value></data>
+  <data name="Assessments.Scheme.WeightsTotal100" xml:space="preserve"><value>Dimension weights must total 100%.</value></data>
+  <data name="Assessments.Term.NotFound" xml:space="preserve"><value>The term does not exist.</value></data>
+  <data name="Assessments.Unlock.OfficialCalculationInProgress" xml:space="preserve"><value>Dimensions cannot be unlocked while official results are being calculated.</value></data>
+  <data name="ComprehensiveAssessments.Messages.DeclarationChanged" xml:space="preserve"><value>The declaration status has changed. Refresh and try again.</value></data>
+  <data name="ComprehensiveAssessments.Messages.PlanUnavailable" xml:space="preserve"><value>The assessment plan does not exist or is outside your scope.</value></data>
+  <data name="ComprehensiveAssessments.Messages.ReviewedDeclarationCannotDelete" xml:space="preserve"><value>A declaration with review history cannot be deleted. Keep it for auditing.</value></data>
+</root>

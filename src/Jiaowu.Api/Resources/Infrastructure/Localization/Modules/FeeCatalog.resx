@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="FeeCatalog.Messages.InsufficientBalance" xml:space="preserve"><value>校园余额不足。</value></data>
+  <data name="FeeCatalog.Messages.InvalidAmount" xml:space="preserve"><value>金额须大于零且精确到分。</value></data>
+  <data name="FeeCatalog.Messages.PaymentChanged" xml:space="preserve"><value>缴费请求已处理或数据发生变化，请刷新账单查看。</value></data>
+  <data name="FeeCatalog.Messages.PaymentRequestAlreadyUsed" xml:space="preserve"><value>缴费请求编号已使用。</value></data>
+  <data name="FeeCatalog.Messages.SelectPresetAmount" xml:space="preserve"><value>请选择项目预置金额。</value></data>
+  <data name="FeeCatalog.Validation.AmountOptionRequired" xml:space="preserve"><value>请设置预置金额或允许自定义金额。</value></data>
+  <data name="FeeCatalog.Validation.DescriptionLength" xml:space="preserve"><value>项目说明不能超过 500 个字符。</value></data>
+  <data name="FeeCatalog.Validation.InvalidPresetAmounts" xml:space="preserve"><value>预置金额须为大于零的金额，最多 20 项，精确到分。</value></data>
+  <data name="FeeCatalog.Validation.NameLength" xml:space="preserve"><value>项目名称须为 1 至 100 个字符。</value></data>
+</root>

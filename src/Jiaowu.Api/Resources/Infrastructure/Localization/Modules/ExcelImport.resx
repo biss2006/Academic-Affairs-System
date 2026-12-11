@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="ExcelImport.FileFormat" xml:space="preserve"><value>仅支持 .xlsx 格式，请先下载模板填写。</value></data>
+  <data name="ExcelImport.FileRequired" xml:space="preserve"><value>请选择包含数据的 Excel 文件。</value></data>
+  <data name="ExcelImport.FileTooLarge" xml:space="preserve"><value>Excel 文件不能超过 10 MB。</value></data>
+  <data name="ExcelImport.Guide.SheetName" xml:space="preserve"><value>填写说明</value></data>
+  <data name="ExcelImport.Guide.Title" xml:space="preserve"><value>{0} Excel 导入说明</value></data>
+  <data name="ExcelImport.MissingColumns" xml:space="preserve"><value>缺少必需列：{0}。</value></data>
+  <data name="ExcelImport.MissingWorksheet" xml:space="preserve"><value>Excel 中没有可导入的数据工作表。</value></data>
+  <data name="ExcelImport.MoreErrors" xml:space="preserve"><value>另有 {0} 条错误未显示。</value></data>
+  <data name="ExcelImport.ReadFailed" xml:space="preserve"><value>无法读取 Excel 文件，请确认文件未损坏且使用系统模板填写。</value></data>
+  <data name="ExcelImport.Row.CollegeCodeNotFound" xml:space="preserve"><value>第 {0} 行：学院编码“{1}”不存在。</value></data>
+  <data name="ExcelImport.Row.Detail" xml:space="preserve"><value>第 {0} 行：{1}</value></data>
+  <data name="ExcelImport.Row.IntegerRange" xml:space="preserve"><value>第 {0} 行：“{1}”必须是 {2} 至 {3} 的整数。</value></data>
+  <data name="ExcelImport.Row.InvalidEnabledValue" xml:space="preserve"><value>第 {0} 行：“状态”请填写“启用”或“停用”。</value></data>
+  <data name="ExcelImport.Row.InvalidYesNo" xml:space="preserve"><value>第 {0} 行：“{1}”请填写“是”或“否”。</value></data>
+  <data name="ExcelImport.Row.MaximumLength" xml:space="preserve"><value>第 {0} 行：“{1}”不能超过 {2} 个字符。</value></data>
+  <data name="ExcelImport.Row.NumberRange" xml:space="preserve"><value>第 {0} 行：“{1}”必须是 {2:0.##} 至 {3:0.##} 的数值。</value></data>
+  <data name="ExcelImport.Row.Required" xml:space="preserve"><value>第 {0} 行：“{1}”不能为空。</value></data>
+  <data name="ExcelImport.Row.RestoreArchivedBeforeUpdate" xml:space="preserve"><value>第 {0} 行：记录已归档，请先恢复后再导入更新。</value></data>
+  <data name="ExcelImport.Row.StudentNumberRequired" xml:space="preserve"><value>第 {0} 行：学号不能为空。</value></data>
+  <data name="ExcelImport.Row.ValidDateRequired" xml:space="preserve"><value>第 {0} 行：“{1}”必须是有效日期（如 2026-09-01）。</value></data>
+  <data name="ExcelImport.RowLimit" xml:space="preserve"><value>单次最多导入 2000 条数据。</value></data>
+  <data name="ExcelImport.Templates.BaseDataSheet" xml:space="preserve"><value>数据导入</value></data>
+  <data name="ExcelImport.Templates.CoursesSheet" xml:space="preserve"><value>课程库导入</value></data>
+  <data name="ExcelImport.Templates.DormitoryHygieneSheet" xml:space="preserve"><value>宿舍卫生成绩导入</value></data>
+  <data name="ExcelImport.Templates.HousingSheet" xml:space="preserve"><value>宿舍基础数据</value></data>
+  <data name="ExcelImport.Templates.PersonnelSheet" xml:space="preserve"><value>档案导入</value></data>
+  <data name="ExcelImport.Validation.Date" xml:space="preserve"><value>请输入有效日期，例如 2026-09-01。</value></data>
+  <data name="ExcelImport.Validation.Integer" xml:space="preserve"><value>请输入允许范围内的整数。</value></data>
+  <data name="ExcelImport.Validation.Number" xml:space="preserve"><value>请输入允许范围内的数字。</value></data>
+  <data name="ExcelImport.Validation.SelectOption" xml:space="preserve"><value>请从下拉选项中选择。</value></data>
+  <data name="ExcelImport.Validation.Title" xml:space="preserve"><value>填写内容不符合要求</value></data>
+</root>

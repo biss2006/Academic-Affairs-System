@@ -1,6 +1,5 @@
 using Jiaowu.Api.Infrastructure.Localization;
 using System.Globalization;
-using System.Resources;
 
 namespace Jiaowu.Api.Tests;
 
@@ -21,11 +20,7 @@ public sealed class AppCulturesTests
     [Fact]
     public void SharedResource_ContainsEnglishServerErrors()
     {
-        var resources = new ResourceManager(
-            "Jiaowu.Api.Resources.Infrastructure.Localization.SharedResource",
-            typeof(SharedResource).Assembly);
-
-        var title = resources.GetString(
+        var title = ModuleResourceCatalog.GetString(
             "Errors.Unhandled.Title",
             CultureInfo.GetCultureInfo(AppCultures.English));
 
@@ -35,11 +30,7 @@ public sealed class AppCulturesTests
     [Fact]
     public void SharedResource_ContainsEnglishDashboardMessages()
     {
-        var resources = new ResourceManager(
-            "Jiaowu.Api.Resources.Infrastructure.Localization.SharedResource",
-            typeof(SharedResource).Assembly);
-
-        var message = resources.GetString(
+        var message = ModuleResourceCatalog.GetString(
             "Dashboard.Teacher.Subtitle.Active",
             CultureInfo.GetCultureInfo(AppCultures.English));
 
