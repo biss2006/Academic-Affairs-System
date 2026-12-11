@@ -1,4 +1,14 @@
 export default {
+  "thesisProcess": {
+    "title": "Process management", "enabled": "Require task acknowledgment and midterm approval", "gateHint": "Acknowledge the task book before submitting a proposal. Pass the midterm review before submitting a manuscript.",
+    "taskReady": "Task acknowledged", "taskPending": "Task acknowledgment pending", "midtermReady": "Midterm approved", "midtermPending": "Midterm pending",
+    "create": "Add record / request", "kind": "Record type", "stage": "Deadline stage", "requestedDeadline": "Requested deadline", "content": "Content and explanation",
+    "review": "Process request", "acknowledge": "Acknowledge task", "approve": "Approve", "collegeNote": "College feedback", "previousAssignment": "Record under a previous assignment",
+    "changeHint": "Changes require the current advisor and college to approve, followed by a new task acknowledgment and proposal. Changes are unavailable after manuscript submission.",
+    "kinds": { "TaskBook": "Task book", "Guidance": "Guidance record", "Midterm": "Midterm review", "Extension": "Extension request", "AssignmentChange": "Topic / advisor change" },
+    "statuses": { "Pending": "Awaiting acknowledgment / review", "AwaitingCollege": "Awaiting college", "Approved": "Acknowledged / approved", "Returned": "Returned" },
+    "hints": { "TaskBook": "Describe research tasks, deliverables, schedule and references.", "Guidance": "Record the date, format, discussion and next steps.", "Midterm": "Describe completed work, results, issues and next steps.", "Extension": "Explain the delay and the revised completion plan.", "AssignmentChange": "Explain the change and the feasibility of the proposed topic / advisor." }
+  },
   "thesisSelection": {
     "status": "Status",
     "title": "Topic selection and matching", "enabled": "Enable topic selection", "deadline": "Selection deadline",

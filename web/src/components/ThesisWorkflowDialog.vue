@@ -177,6 +177,7 @@ function versionNumber(id: string) {
         <el-button v-if="projectId" link type="primary" @click="load(projectId)">{{ t('common.reload') }}</el-button>
       </el-alert>
       <template v-if="workflow">
+        <el-alert v-if="workflow.midtermReady === false" :title="t('thesisProcess.gateHint')" type="info" :closable="false" />
         <header class="workflow-heading">
           <div>
             <h3>{{ workflow.title || t('thesis.unassigned') }}</h3>

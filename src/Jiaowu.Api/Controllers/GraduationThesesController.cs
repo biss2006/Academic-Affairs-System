@@ -42,7 +42,7 @@ public sealed partial class GraduationThesesController(
             {
                 x.Id, x.Name, x.GraduationYear, x.AcademicTermId, x.CollegeId,
                 TermName = x.AcademicTerm!.Name, CollegeName = x.College!.Name,
-                x.ProposalDeadline, x.ManuscriptDeadline, x.IsOpen, x.Revision, x.SelectionEnabled, x.SelectionDeadline,
+                x.ProposalDeadline, x.ManuscriptDeadline, x.IsOpen, x.Revision, x.SelectionEnabled, x.SelectionDeadline, x.ProcessManagementEnabled,
                 StudentCount = x.Projects.Count,
                 PendingCount = x.Projects.Count(p => p.ProposalStatus == ThesisProposalStatus.Pending),
                 ApprovedCount = x.Projects.Count(p => p.ProposalStatus == ThesisProposalStatus.Approved)
@@ -69,7 +69,7 @@ public sealed partial class GraduationThesesController(
             Name = request.Name.Trim(), GraduationYear = request.GraduationYear,
             AcademicTermId = request.AcademicTermId, CollegeId = request.CollegeId,
             ProposalDeadline = request.ProposalDeadline, ManuscriptDeadline = request.ManuscriptDeadline,
-            SelectionEnabled = request.SelectionEnabled, SelectionDeadline = request.SelectionDeadline
+            SelectionEnabled = request.SelectionEnabled, SelectionDeadline = request.SelectionDeadline, ProcessManagementEnabled = request.ProcessManagementEnabled
         };
         db.GraduationThesisBatches.Add(batch);
         try
@@ -206,8 +206,8 @@ public sealed partial class GraduationThesesController(
     [HttpGet("batches/{id:guid}/advisors")]
     public async Task<IActionResult> Advisors(Guid id, [FromQuery] string? keyword, CancellationToken ct)
     {
-        if (!await SelectionBatches().AnyAsync(x => x.Id == id, ct) && !ManagesTheses) return NotFound();
-        var collegeId = await (ManagesTheses ? ManagedBatches() : SelectionBatches()).Where(x => x.Id == id).Select(x => (Guid?)x.CollegeId).SingleOrDefaultAsync(ct);
+        if (!ManagesTheses && !await SelectionBatches().AnyAsync(x => x.Id == id, ct) && !await AccessibleProjects().AnyAsync(x => x.BatchId == id, ct)) return NotFound();
+        var collegeId = await (ManagesTheses ? ManagedBatches() : db.GraduationThesisBatches).Where(x => x.Id == id).Select(x => (Guid?)x.CollegeId).SingleOrDefaultAsync(ct);
         if (!collegeId.HasValue) return NotFound();
         var query = EligibleAdvisors(collegeId.Value).AsNoTracking();
         if (!string.IsNullOrWhiteSpace(keyword))
@@ -246,7 +246,8 @@ public sealed partial class GraduationThesesController(
         var project = await AccessibleProjects().AsNoTracking().Where(x => x.Id == id)
             .Select(x => new
             {
-                x.Id, x.BatchId, BatchName = x.Batch!.Name, x.GraduationYear, x.Batch.IsOpen, x.Batch.ProposalDeadline,
+                x.Id, x.BatchId, BatchName = x.Batch!.Name, x.GraduationYear, x.Batch.IsOpen,
+                ProposalDeadline = x.ProposalDeadlineOverride ?? x.Batch.ProposalDeadline,
                 x.Student!.StudentNumber, StudentName = x.Student.Name,
                 x.Title, x.AdvisorId, AdvisorName = x.Advisor != null ? x.Advisor.Name : null,
                 x.Revision, x.ProposalStatus,
@@ -267,13 +268,15 @@ public sealed partial class GraduationThesesController(
         var mayReview = UserScope.IsInRole(SystemRoles.Teacher) && await AdvisorProjects().AnyAsync(x => x.Id == id && !x.Advisor!.IsArchived &&
             x.Advisor.Status == TeacherStatus.Active, ct);
         var deadlinePassed = project.ProposalDeadline < SchoolToday;
+        var taskReady = await ProcessGate(id, ThesisProcessKind.TaskBook, ct);
         return Ok(new
         {
             project.Id, project.BatchId, project.BatchName, project.GraduationYear, project.IsOpen,
             project.ProposalDeadline, project.StudentNumber, project.StudentName, project.Title, project.AdvisorId,
             project.AdvisorName, project.Revision, project.ProposalStatus,
             DeadlinePassed = deadlinePassed,
-            CanSubmit = maySubmit && project.AdvisorId.HasValue && !deadlinePassed &&
+            TaskReady = taskReady,
+            CanSubmit = maySubmit && project.AdvisorId.HasValue && !deadlinePassed && taskReady &&
                 project.ProposalStatus is ThesisProposalStatus.NotSubmitted or ThesisProposalStatus.Returned,
             CanReview = mayReview && project.ProposalStatus == ThesisProposalStatus.Pending,
             Submissions = project.Submissions.Select(x => new
@@ -313,6 +316,7 @@ public sealed partial class GraduationThesesController(
         });
         project.Title = title;
         project.AdvisorId = request.AdvisorId;
+        await SupersedeProcessRecords(id, ct);
         var selections = await db.ThesisSelectionApplications.Include(x => x.Topic).Where(x => x.ProjectId == id &&
             (x.Status == ThesisSelectionStatus.Pending || x.Status == ThesisSelectionStatus.Accepted || x.Status == ThesisSelectionStatus.Confirmed)).ToListAsync(ct);
         foreach (var selection in selections)
@@ -338,6 +342,7 @@ public sealed partial class GraduationThesesController(
         if (project.ProposalStatus != ThesisProposalStatus.NotSubmitted)
             return Error("已有开题记录的学生不能移出批次。");
         if (await db.ThesisSelectionApplications.AnyAsync(x => x.ProjectId == id, ct)) return Error("已有选题申请记录的学生不能移出批次。");
+        if (await db.ThesisProcessRecords.AnyAsync(x => x.ProjectId == id, ct)) return Error("已有过程记录的学生不能移出批次。");
 
         project.Batch!.Revision = Guid.NewGuid();
         db.GraduationThesisProjects.Remove(project);
@@ -368,8 +373,9 @@ public sealed partial class GraduationThesesController(
         if (project.ProposalStatus is not (ThesisProposalStatus.NotSubmitted or ThesisProposalStatus.Returned) ||
             project.AdvisorId is not { } advisorId || project.Title is null)
             return Error("当前开题状态不能提交。");
-        if (project.Batch!.ProposalDeadline < SchoolToday) return Error("开题提交已截止，请联系学院教务。");
-        var advisorUserId = await EligibleAdvisors(project.Batch.CollegeId).Where(x => x.Id == advisorId)
+        if ((project.ProposalDeadlineOverride ?? project.Batch!.ProposalDeadline) < SchoolToday) return Error("开题提交已截止，请联系学院教务。");
+        if (!await ProcessGate(id, ThesisProcessKind.TaskBook, ct)) return Error("请先确认导师下达的任务书，再提交开题材料。");
+        var advisorUserId = await EligibleAdvisors(project.Batch!.CollegeId).Where(x => x.Id == advisorId)
             .Select(x => x.UserId).SingleOrDefaultAsync(ct);
         if (advisorUserId is null) return Error("导师账号不可用，请联系学院教务。");
         if (advisorUserId == UserScope.UserId) return Error("开题不能由本人担任指导教师。");
@@ -571,7 +577,7 @@ public sealed partial class GraduationThesesController(
 
 public sealed record ThesisBatchCreate([Required, MaxLength(120)] string Name, [Range(2000, 2200)] int GraduationYear,
     Guid CollegeId, Guid AcademicTermId, DateOnly ProposalDeadline, DateOnly? ManuscriptDeadline = null,
-    bool SelectionEnabled = false, DateOnly? SelectionDeadline = null);
+    bool SelectionEnabled = false, DateOnly? SelectionDeadline = null, bool ProcessManagementEnabled = false);
 public sealed record ThesisBatchUpdate([Required, MaxLength(120)] string Name, DateOnly ProposalDeadline, Guid Revision,
     DateOnly? ManuscriptDeadline = null, bool ClearManuscriptDeadline = false, DateOnly? SelectionDeadline = null);
 public sealed record ThesisRevision(Guid Revision);

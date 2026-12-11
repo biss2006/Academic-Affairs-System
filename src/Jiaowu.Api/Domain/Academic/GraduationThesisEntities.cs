@@ -14,6 +14,7 @@ public sealed class GraduationThesisBatch : EntityBase
     public DateOnly? ManuscriptDeadline { get; set; }
     public bool IsOpen { get; set; }
     public bool SelectionEnabled { get; set; }
+    public bool ProcessManagementEnabled { get; set; }
     public DateOnly? SelectionDeadline { get; set; }
     public Guid Revision { get; set; } = Guid.NewGuid();
     public ICollection<GraduationThesisProject> Projects { get; set; } = [];
@@ -28,6 +29,8 @@ public sealed class GraduationThesisProject : EntityBase
     public Student? Student { get; set; }
     public string? Title { get; set; }
     public Guid? AdvisorId { get; set; }
+    public DateOnly? ProposalDeadlineOverride { get; set; }
+    public DateOnly? ManuscriptDeadlineOverride { get; set; }
     public Teacher? Advisor { get; set; }
     public ThesisProposalStatus ProposalStatus { get; set; }
     public ThesisProgress Progress { get; set; }

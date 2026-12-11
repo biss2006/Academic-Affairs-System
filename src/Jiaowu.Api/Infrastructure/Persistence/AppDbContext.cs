@@ -300,6 +300,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ArchiveEvent> ArchiveEvents => Set<ArchiveEvent>();
     public DbSet<GraduationThesisBatch> GraduationThesisBatches => Set<GraduationThesisBatch>();
     public DbSet<ThesisTopic> ThesisTopics => Set<ThesisTopic>();
+    public DbSet<ThesisProcessRecord> ThesisProcessRecords => Set<ThesisProcessRecord>();
     public DbSet<ThesisSelectionApplication> ThesisSelectionApplications => Set<ThesisSelectionApplication>();
     public DbSet<GraduationThesisProject> GraduationThesisProjects => Set<GraduationThesisProject>();
     public DbSet<ThesisProposalSubmission> ThesisProposalSubmissions => Set<ThesisProposalSubmission>();
@@ -1688,6 +1689,17 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasIndex(x => new { x.BatchId, x.Status });
             entity.HasOne(x => x.Batch).WithMany().OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.Advisor).WithMany().OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<ThesisProcessRecord>(entity =>
+        {
+            entity.Property(x => x.Content).HasMaxLength(4000);
+            entity.Property(x => x.AssignmentTitle).HasMaxLength(200);
+            entity.Property(x => x.ProposedTitle).HasMaxLength(200);
+            entity.Property(x => x.AdvisorNote).HasMaxLength(1000);
+            entity.Property(x => x.CollegeNote).HasMaxLength(1000);
+            entity.Property(x => x.Revision).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.ProjectId, x.Kind, x.CreatedAt });
+            entity.HasOne(x => x.Project).WithMany().OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<ThesisSelectionApplication>(entity =>
         {

@@ -6,6 +6,7 @@ import ThesisProposalDialog from '../components/ThesisProposalDialog.vue'
 import ThesisWorkflowDialog from '../components/ThesisWorkflowDialog.vue'
 import ThesisDefenseBatchDialog from '../components/ThesisDefenseBatchDialog.vue'
 import ThesisSelectionDialog from '../components/ThesisSelectionDialog.vue'
+import ThesisProcessDialog from '../components/ThesisProcessDialog.vue'
 import http, { apiErrorMessage } from '../api/http'
 import { downloadApiFile } from '../api/excel'
 import { useAuthStore } from '../stores/auth'
@@ -47,6 +48,7 @@ const archiveStatus = ref<ThesisArchiveStatus>()
 const archiveStatuses: ThesisArchiveStatus[] = ['Pending', 'Returned', 'Locked']
 const exporting = ref(false)
 const selectionDialog = ref(false)
+const processProjectId = ref<string | null>(null)
 const statuses: ProposalStatus[] = ['NotSubmitted', 'Pending', 'Returned', 'Approved']
 const progressOptions: ThesisProgress[] = [
   'AwaitingManuscript', 'AdvisorReview', 'AdvisorReturned', 'AwaitingReviewer', 'ReviewerReview',
@@ -72,6 +74,7 @@ const batchForm = reactive({
   name: '', collegeId: '', academicTermId: '', graduationYear: new Date().getFullYear(),
   proposalDeadline: '', manuscriptDeadline: '',
   selectionEnabled: true, selectionDeadline: '',
+  processManagementEnabled: true,
 })
 const importDialog = ref(false)
 const studentNumbers = ref('')
@@ -222,6 +225,7 @@ async function openBatchForm(current?: ThesisBatch) {
     proposalDeadline: current?.proposalDeadline ?? '',
     manuscriptDeadline: current?.manuscriptDeadline ?? '',
     selectionEnabled: current?.selectionEnabled ?? true, selectionDeadline: current?.selectionDeadline ?? '',
+    processManagementEnabled: current?.processManagementEnabled ?? true,
   })
   batchDialog.value = true
 }
@@ -458,6 +462,7 @@ async function removeStudent(row: ThesisProject) {
               <el-button v-if="proposalMode" link type="primary" @click="navigate(mode, row.id)">
                 {{ t(mode === 'advisor' && row.proposalStatus === 'Pending' ? 'thesis.review' : 'thesis.view') }}
               </el-button>
+              <el-button v-if="proposalMode && row.title" link type="primary" @click="processProjectId = row.id">{{ t('thesisProcess.title') }}</el-button>
               <el-button v-if="row.proposalStatus === 'Approved' || !proposalMode" link type="primary" @click="navigate(mode, undefined, row.id)">
                 {{ row.archiveStatus ? t(`thesisArchive.status.${row.archiveStatus}`) : t('thesisDefense.workflow') }}
               </el-button>
@@ -502,6 +507,7 @@ async function removeStudent(row: ThesisProject) {
         <el-form-item v-if="!editingBatch" :label="t('thesisSelection.enabled')">
           <el-switch v-model="batchForm.selectionEnabled" />
         </el-form-item>
+        <el-form-item v-if="!editingBatch" :label="t('thesisProcess.enabled')"><el-switch v-model="batchForm.processManagementEnabled" /></el-form-item>
         <el-form-item v-if="batchForm.selectionEnabled" :label="t('thesisSelection.deadline')" required>
           <el-input v-model="batchForm.selectionDeadline" type="date" />
         </el-form-item>
@@ -564,6 +570,7 @@ async function removeStudent(row: ThesisProject) {
 
     <ThesisProposalDialog v-if="proposalMode" :project-id="projectId" :mode="proposalMode" @close="navigate(mode)" @changed="refresh" />
     <ThesisWorkflowDialog :project-id="workflowId" @close="navigate(mode)" @changed="refresh" />
+    <ThesisProcessDialog :project-id="processProjectId" @close="processProjectId = null" @changed="refresh" />
     <ThesisSelectionDialog v-if="selectionDialog" :preferred-batch="mode === 'manage' ? batchId : undefined" @close="selectionDialog = false" @changed="refresh" />
     <ThesisDefenseBatchDialog :batch-id="defenseBatchId" :tab="defenseBatchTab" @close="defenseBatchId = null" @changed="refresh" />
   </section>

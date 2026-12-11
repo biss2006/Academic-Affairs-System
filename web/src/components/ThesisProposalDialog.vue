@@ -105,6 +105,7 @@ async function save(approved?: boolean) {
         <el-button v-if="projectId" link type="primary" @click="load(projectId)">{{ t('common.reload') }}</el-button>
       </el-alert>
       <template v-if="project">
+        <el-alert v-if="project.taskReady === false" :title="t('thesisProcess.gateHint')" type="info" :closable="false" />
         <header class="proposal-heading">
           <div>
             <h3>{{ project.title || t('thesis.unassigned') }}</h3>

@@ -14,6 +14,7 @@ export interface ThesisBatch {
   manuscriptDeadline: string | null
   isOpen: boolean
   selectionEnabled: boolean
+  processManagementEnabled: boolean
   selectionDeadline: string | null
   studentCount: number
   pendingCount: number
@@ -55,6 +56,7 @@ export interface ProposalVersion {
 }
 
 export interface ProposalDetail extends ThesisProject {
+  taskReady: boolean
   proposalDeadline: string
   deadlinePassed: boolean
   canSubmit: boolean
@@ -114,6 +116,7 @@ export interface DefensePanel {
 }
 
 export interface ThesisWorkflow {
+  midtermReady: boolean
   id: string
   batchId: string
   title: string | null

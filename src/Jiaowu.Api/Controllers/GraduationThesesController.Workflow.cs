@@ -39,7 +39,7 @@ public sealed partial class GraduationThesesController
         var project = await db.GraduationThesisProjects.AsNoTracking().Where(x => x.Id == id).Select(x => new
         {
             x.Id, x.BatchId, x.Title, x.Revision, x.Progress, x.ProposalStatus, x.ResultPublishedAt,
-            x.Batch!.IsOpen, x.Batch.ManuscriptDeadline, StudentName = x.Student!.Name,
+            x.Batch!.IsOpen, ManuscriptDeadline = x.ManuscriptDeadlineOverride ?? x.Batch.ManuscriptDeadline, StudentName = x.Student!.Name,
             StudentActive = !x.Student.IsArchived && x.Student.Status == StudentStatus.Active,
             StudentUser = x.Student.UserId, AdvisorUser = x.Advisor != null ? x.Advisor.UserId : null,
             AdvisorActive = x.Advisor != null && !x.Advisor.IsArchived && x.Advisor.Status == TeacherStatus.Active
@@ -82,11 +82,13 @@ public sealed partial class GraduationThesesController
         var lastRound = rounds.FirstOrDefault();
         var eligible = project.IsOpen && project.ProposalStatus == ThesisProposalStatus.Approved;
         var pastDeadline = project.ManuscriptDeadline < SchoolToday;
+        var midtermReady = await ProcessGate(id, ThesisProcessKind.Midterm, ct);
         return Ok(new
         {
             project.Id, project.BatchId, project.Title, project.StudentName, project.Revision, project.Progress,
             project.ProposalStatus, project.ResultPublishedAt, project.ManuscriptDeadline,
-            CanSubmit = self && eligible && project.StudentActive &&
+            MidtermReady = midtermReady,
+            CanSubmit = self && eligible && project.StudentActive && midtermReady &&
                 (project.Progress == ThesisProgress.RevisionRequired || !pastDeadline && project.Progress is
                     ThesisProgress.AwaitingManuscript or ThesisProgress.AdvisorReturned or ThesisProgress.ReviewerReturned),
             CanAdvise = advisor && project.Progress is ThesisProgress.AdvisorReview or ThesisProgress.RevisionReview,
@@ -142,7 +144,8 @@ public sealed partial class GraduationThesesController
         var revision = project.Progress == ThesisProgress.RevisionRequired;
         if (!revision && project.Progress is not (ThesisProgress.AwaitingManuscript or ThesisProgress.AdvisorReturned or ThesisProgress.ReviewerReturned))
             return Error("当前进度不能提交论文。");
-        if (!revision && project.Batch!.ManuscriptDeadline < SchoolToday)
+        if (!await ProcessGate(id, ThesisProcessKind.Midterm, ct)) return Error("请先完成中期检查，再提交论文。");
+        if (!revision && (project.ManuscriptDeadlineOverride ?? project.Batch!.ManuscriptDeadline) < SchoolToday)
             return Error("论文提交已截止，请联系学院教务。");
         if (request.Files.Count != 1) return Error("请上传一份论文 PDF。");
         var advisorUser = await EligibleAdvisors(project.Batch!.CollegeId).Where(x => x.Id == project.AdvisorId)

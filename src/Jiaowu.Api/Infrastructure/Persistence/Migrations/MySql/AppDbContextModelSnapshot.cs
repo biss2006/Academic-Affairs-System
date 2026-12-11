@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211103747_ThesisTopicSelection";
+    public override string LastMigrationId => "20261211104857_ThesisProcessManagement";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -5964,6 +5964,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(120)
                     .HasColumnType("varchar(120)");
 
+                b.Property<bool>("ProcessManagementEnabled")
+                    .HasColumnType("tinyint(1)");
+
                 b.Property<DateTime>("ProposalDeadline")
                     .HasColumnType("date");
 
@@ -6008,8 +6011,14 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("GraduationYear")
                     .HasColumnType("int");
 
+                b.Property<DateTime?>("ManuscriptDeadlineOverride")
+                    .HasColumnType("date");
+
                 b.Property<int>("Progress")
                     .HasColumnType("int");
+
+                b.Property<DateTime?>("ProposalDeadlineOverride")
+                    .HasColumnType("date");
 
                 b.Property<int>("ProposalStatus")
                     .HasColumnType("int");
@@ -9026,6 +9035,90 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("ThesisManuscripts");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ThesisProcessRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("char(36)");
+
+                b.Property<string>("AdvisorNote")
+                    .HasMaxLength(1000)
+                    .HasColumnType("varchar(1000)");
+
+                b.Property<DateTime?>("AdvisorReviewedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<Guid?>("AdvisorReviewedByUserId")
+                    .HasColumnType("char(36)");
+
+                b.Property<Guid>("AssignmentAdvisorId")
+                    .HasColumnType("char(36)");
+
+                b.Property<string>("AssignmentTitle")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("varchar(200)");
+
+                b.Property<string>("CollegeNote")
+                    .HasMaxLength(1000)
+                    .HasColumnType("varchar(1000)");
+
+                b.Property<DateTime?>("CollegeReviewedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<Guid?>("CollegeReviewedByUserId")
+                    .HasColumnType("char(36)");
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasMaxLength(4000)
+                    .HasColumnType("varchar(4000)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<Guid>("CreatedByUserId")
+                    .HasColumnType("char(36)");
+
+                b.Property<bool>("ExtendProposal")
+                    .HasColumnType("tinyint(1)");
+
+                b.Property<bool>("IsSuperseded")
+                    .HasColumnType("tinyint(1)");
+
+                b.Property<int>("Kind")
+                    .HasColumnType("int");
+
+                b.Property<Guid>("ProjectId")
+                    .HasColumnType("char(36)");
+
+                b.Property<Guid?>("ProposedAdvisorId")
+                    .HasColumnType("char(36)");
+
+                b.Property<string>("ProposedTitle")
+                    .HasMaxLength(200)
+                    .HasColumnType("varchar(200)");
+
+                b.Property<DateTime?>("RequestedDeadline")
+                    .HasColumnType("date");
+
+                b.Property<Guid>("Revision")
+                    .IsConcurrencyToken()
+                    .HasColumnType("char(36)");
+
+                b.Property<int>("Status")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ProjectId", "Kind", "CreatedAt");
+
+                b.ToTable("ThesisProcessRecords");
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ThesisProposalSubmission", b =>
@@ -13452,6 +13545,17 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Project");
 
                 b.Navigation("Reviewer");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ThesisProcessRecord", b =>
+            {
+                b.HasOne("Jiaowu.Api.Domain.Academic.GraduationThesisProject", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Project");
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.ThesisProposalSubmission", b =>
