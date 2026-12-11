@@ -165,4 +165,7 @@
   <data name="Notifications.Templates.Warnings.Academic" xml:space="preserve"><value>学业预警</value></data>
   <data name="Notifications.Templates.Warnings.StudentAcademic" xml:space="preserve"><value>学生学业预警</value></data>
   <data name="Notifications.Templates.Warnings.StudentDetail" xml:space="preserve"><value>{0}：{1}</value></data>
+  <data name="Notifications.Templates.GraduationTheses.EligibilityUpdated" xml:space="preserve"><value>毕业论文答辩资格审核已更新</value></data>
+  <data name="Notifications.Templates.GraduationTheses.FinalAdvisorUpdated" xml:space="preserve"><value>毕业论文定稿导师审核已更新</value></data>
+  <data name="Notifications.Templates.GraduationTheses.FinalAdvisorPending" xml:space="preserve"><value>毕业论文定稿待导师确认</value></data>
 </root>

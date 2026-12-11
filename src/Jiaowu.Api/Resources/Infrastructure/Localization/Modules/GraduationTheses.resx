@@ -86,4 +86,10 @@
   <data name="GraduationTheses.Messages.TopicDetailsRequired" xml:space="preserve"><value>请填写课题题目和要求。</value></data>
   <data name="GraduationTheses.Messages.TopicReturnNoteRequired" xml:space="preserve"><value>退回课题时请填写意见。</value></data>
   <data name="GraduationTheses.Workflow.Messages.DefenseGroupExists" xml:space="preserve"><value>该批次已存在同名答辩组。</value></data>
+  <data name="GraduationTheses.Quality.InvalidWeights" xml:space="preserve"><value>导师、评阅、答辩权重均须在 0–100 之间，总和必须为 100%。</value></data>
+  <data name="GraduationTheses.Quality.ReviewScoreRequired" xml:space="preserve"><value>请填写 0–100 分的评审成绩，最多保留两位小数。</value></data>
+  <data name="GraduationTheses.Quality.EligibilityOpinionRequired" xml:space="preserve"><value>请填写答辩资格审核结论和意见。</value></data>
+  <data name="GraduationTheses.Quality.EligibilityNotReady" xml:space="preserve"><value>学生状态、导师审核、评阅或中期检查尚未满足答辩资格条件。</value></data>
+  <data name="GraduationTheses.Quality.EligibilityRequired" xml:space="preserve"><value>请先完成当前送审稿的答辩资格审核，并确认分项成绩完整。</value></data>
+  <data name="GraduationTheses.Quality.ArchiveChecklistIncomplete" xml:space="preserve"><value>必需归档材料或导师定稿确认尚未齐全，不能锁定归档。</value></data>
 </root>

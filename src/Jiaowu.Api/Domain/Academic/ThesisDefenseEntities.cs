@@ -38,12 +38,14 @@ public sealed class ThesisManuscript : EntityBase
     public DateTime? AdvisorReviewedAt { get; set; }
     public bool? AdvisorApproved { get; set; }
     public string? AdvisorNote { get; set; }
+    public decimal? AdvisorScore { get; set; }
     public Guid? ReviewerId { get; set; }
     public Teacher? Reviewer { get; set; }
     public Guid? ReviewedByUserId { get; set; }
     public DateTime? ReviewedAt { get; set; }
     public bool? AdmittedToDefense { get; set; }
     public string? ReviewerNote { get; set; }
+    public decimal? ReviewerScore { get; set; }
 }
 
 public sealed class ThesisDefensePanel : EntityBase
@@ -78,6 +80,12 @@ public sealed class ThesisDefenseRound : EntityBase
     public int Round { get; set; }
     public ThesisDefenseDecision? Decision { get; set; }
     public decimal? Score { get; set; }
+    public decimal? AdvisorScore { get; set; }
+    public decimal? ReviewerScore { get; set; }
+    public decimal? DefenseScore { get; set; }
+    public int AdvisorWeight { get; set; }
+    public int ReviewerWeight { get; set; }
+    public int DefenseWeight { get; set; }
     public string? Note { get; set; }
     public Guid? DecidedByUserId { get; set; }
     public DateTime? DecidedAt { get; set; }

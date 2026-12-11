@@ -14,6 +14,7 @@ export default {
     "export": "导出台账和材料清单",
     "statusLabel": "归档状态",
     "status": {
+      "AdvisorPending": "待导师确认定稿",
       "Pending": "待学院确认",
       "Returned": "定稿已退回",
       "Locked": "已归档锁定"

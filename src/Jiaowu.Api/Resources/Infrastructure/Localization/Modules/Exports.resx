@@ -446,4 +446,31 @@
   <data name="Exports.VenueDisplay.DisplayType" xml:space="preserve"><value>展牌类型</value></data>
   <data name="Exports.VenueDisplay.RelativeLink" xml:space="preserve"><value>相对链接</value></data>
   <data name="Exports.VenueDisplay.Venue" xml:space="preserve"><value>场地</value></data>
+  <data name="Exports.ThesisArchive.AdvisorPending" xml:space="preserve"><value>待导师确认定稿</value></data>
+  <data name="Exports.ThesisArchive.AdvisorScore" xml:space="preserve"><value>导师成绩</value></data>
+  <data name="Exports.ThesisArchive.ReviewerScore" xml:space="preserve"><value>评阅成绩</value></data>
+  <data name="Exports.ThesisArchive.DefenseScore" xml:space="preserve"><value>答辩成绩</value></data>
+  <data name="Exports.ThesisArchive.AdvisorWeight" xml:space="preserve"><value>导师权重（%）</value></data>
+  <data name="Exports.ThesisArchive.ReviewerWeight" xml:space="preserve"><value>评阅权重（%）</value></data>
+  <data name="Exports.ThesisArchive.DefenseWeight" xml:space="preserve"><value>答辩权重（%）</value></data>
+  <data name="Exports.ThesisArchive.ProcessRecords" xml:space="preserve"><value>过程记录</value></data>
+  <data name="Exports.ThesisArchive.RecordKind" xml:space="preserve"><value>事项类型</value></data>
+  <data name="Exports.ThesisArchive.RecordContent" xml:space="preserve"><value>记录内容</value></data>
+  <data name="Exports.ThesisArchive.RecordStatus" xml:space="preserve"><value>办理状态</value></data>
+  <data name="Exports.ThesisArchive.RecordScope" xml:space="preserve"><value>是否当前题目记录</value></data>
+  <data name="Exports.ThesisArchive.Current" xml:space="preserve"><value>当前</value></data>
+  <data name="Exports.ThesisArchive.Historical" xml:space="preserve"><value>历史</value></data>
+  <data name="Exports.ThesisArchive.TaskBook" xml:space="preserve"><value>任务书</value></data>
+  <data name="Exports.ThesisArchive.Guidance" xml:space="preserve"><value>指导记录</value></data>
+  <data name="Exports.ThesisArchive.Midterm" xml:space="preserve"><value>中期检查</value></data>
+  <data name="Exports.ThesisArchive.Extension" xml:space="preserve"><value>延期申请</value></data>
+  <data name="Exports.ThesisArchive.AssignmentChange" xml:space="preserve"><value>题目／导师变更</value></data>
+  <data name="Exports.ThesisArchive.ProcessPending" xml:space="preserve"><value>待确认／审核</value></data>
+  <data name="Exports.ThesisArchive.ProcessAwaitingCollege" xml:space="preserve"><value>待学院审批</value></data>
+  <data name="Exports.ThesisArchive.ProcessApproved" xml:space="preserve"><value>已确认／通过</value></data>
+  <data name="Exports.ThesisArchive.ProcessReturned" xml:space="preserve"><value>已退回</value></data>
+  <data name="Exports.ThesisArchive.AdvisorNote" xml:space="preserve"><value>导师意见</value></data>
+  <data name="Exports.ThesisArchive.CollegeNote" xml:space="preserve"><value>学院意见</value></data>
+  <data name="Exports.ThesisArchive.RequestedDeadline" xml:space="preserve"><value>申请延期日期</value></data>
+  <data name="Exports.ThesisArchive.ProposedTitle" xml:space="preserve"><value>申请变更题目</value></data>
 </root>

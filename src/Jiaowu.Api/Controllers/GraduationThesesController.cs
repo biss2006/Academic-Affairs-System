@@ -43,6 +43,7 @@ public sealed partial class GraduationThesesController(
                 x.Id, x.Name, x.GraduationYear, x.AcademicTermId, x.CollegeId,
                 TermName = x.AcademicTerm!.Name, CollegeName = x.College!.Name,
                 x.ProposalDeadline, x.ManuscriptDeadline, x.IsOpen, x.Revision, x.SelectionEnabled, x.SelectionDeadline, x.ProcessManagementEnabled,
+                x.QualityManagementEnabled, x.AdvisorWeight, x.ReviewerWeight, x.DefenseWeight,
                 StudentCount = x.Projects.Count,
                 PendingCount = x.Projects.Count(p => p.ProposalStatus == ThesisProposalStatus.Pending),
                 ApprovedCount = x.Projects.Count(p => p.ProposalStatus == ThesisProposalStatus.Approved)
@@ -53,6 +54,8 @@ public sealed partial class GraduationThesesController(
     public async Task<IActionResult> CreateBatch(ThesisBatchCreate request, CancellationToken ct)
     {
         if (!UserScope.CanAccessCollege(request.CollegeId)) return Forbid();
+        if (request.QualityManagementEnabled && !ValidWeights(request.AdvisorWeight, request.ReviewerWeight, request.DefenseWeight))
+            return Error(SharedResourceText.Get("GraduationTheses.Quality.InvalidWeights"));
         if (!await db.Colleges.AnyAsync(x => x.Id == request.CollegeId && x.IsEnabled, ct) ||
             !await db.AcademicTerms.AnyAsync(x => x.Id == request.AcademicTermId && x.IsEnabled && !x.IsArchived, ct))
             return Error(SharedResourceText.Get("GraduationTheses.Messages.CollegeTermRequired"));
@@ -69,7 +72,9 @@ public sealed partial class GraduationThesesController(
             Name = request.Name.Trim(), GraduationYear = request.GraduationYear,
             AcademicTermId = request.AcademicTermId, CollegeId = request.CollegeId,
             ProposalDeadline = request.ProposalDeadline, ManuscriptDeadline = request.ManuscriptDeadline,
-            SelectionEnabled = request.SelectionEnabled, SelectionDeadline = request.SelectionDeadline, ProcessManagementEnabled = request.ProcessManagementEnabled
+            SelectionEnabled = request.SelectionEnabled, SelectionDeadline = request.SelectionDeadline, ProcessManagementEnabled = request.ProcessManagementEnabled,
+            QualityManagementEnabled = request.QualityManagementEnabled, AdvisorWeight = request.AdvisorWeight,
+            ReviewerWeight = request.ReviewerWeight, DefenseWeight = request.DefenseWeight
         };
         db.GraduationThesisBatches.Add(batch);
         try
@@ -577,7 +582,8 @@ public sealed partial class GraduationThesesController(
 
 public sealed record ThesisBatchCreate([Required, MaxLength(120)] string Name, [Range(2000, 2200)] int GraduationYear,
     Guid CollegeId, Guid AcademicTermId, DateOnly ProposalDeadline, DateOnly? ManuscriptDeadline = null,
-    bool SelectionEnabled = false, DateOnly? SelectionDeadline = null, bool ProcessManagementEnabled = false);
+    bool SelectionEnabled = false, DateOnly? SelectionDeadline = null, bool ProcessManagementEnabled = false,
+    bool QualityManagementEnabled = false, int AdvisorWeight = 0, int ReviewerWeight = 0, int DefenseWeight = 0);
 public sealed record ThesisBatchUpdate([Required, MaxLength(120)] string Name, DateOnly ProposalDeadline, Guid Revision,
     DateOnly? ManuscriptDeadline = null, bool ClearManuscriptDeadline = false, DateOnly? SelectionDeadline = null);
 public sealed record ThesisRevision(Guid Revision);
@@ -585,7 +591,7 @@ public sealed record ThesisStudentImport([Required, MinLength(1), MaxLength(300)
 public sealed record ThesisImportRow(string StudentNumber, string Status);
 public sealed record ThesisAssignment([Required, MaxLength(200)] string Title, Guid AdvisorId, Guid Revision,
     [MaxLength(500)] string? ChangeReason);
-public sealed record ThesisProposalReview(bool? Approved, [MaxLength(1000)] string? Note, Guid Revision);
+public sealed record ThesisProposalReview(bool? Approved, [MaxLength(1000)] string? Note, Guid Revision, [Range(0, 100)] decimal? Score = null);
 
 public sealed class ThesisProposalCreate
 {

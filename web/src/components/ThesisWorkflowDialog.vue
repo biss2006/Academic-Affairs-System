@@ -20,6 +20,7 @@ const reviewer = ref('')
 const panelId = ref('')
 const upload = ref(false)
 const score = ref<number>()
+const reviewScore = ref<number>()
 const decision = ref<DefenseDecision>()
 const decisions: DefenseDecision[] = ['Passed', 'Revise', 'Redefend', 'Failed']
 const loading = ref(false)
@@ -47,6 +48,7 @@ function reset() {
   panelId.value = ''
   upload.value = false
   score.value = undefined
+  reviewScore.value = undefined
   decision.value = undefined
 }
 
@@ -120,8 +122,14 @@ async function review(approved: boolean, role: 'advisor-review' | 'review') {
     return
   }
   const id = latest.value.id
+  if (approved && workflow.value?.requiresReviewScore && reviewScore.value == null) return ElMessage.warning(t('thesisQuality.scoreRequired'))
   await run(current => http.post(`${path(current.id)}/manuscripts/${id}/${role}`,
-    { approved, note: comment, revision: current.revision }))
+    { approved, note: comment, revision: current.revision, score: current.requiresReviewScore ? reviewScore.value : undefined }))
+}
+
+async function reviewEligibility(approved: boolean) {
+  if (!note.value.trim()) return ElMessage.warning(t('thesisDefense.noteRequired'))
+  await run(current => http.post(`${path(current.id)}/defense-eligibility`, { approved, note: note.value.trim(), revision: current.revision }))
 }
 
 async function assign() {
@@ -192,7 +200,8 @@ function versionNumber(id: string) {
         <section v-if="workflow.result" class="workflow-result">
           <h4>{{ t('thesisDefense.result') }}</h4>
           <strong v-if="workflow.result.decision">{{ t(`thesisDefense.decisions.${workflow.result.decision}`) }}</strong>
-          <span v-if="workflow.result.score != null"> · {{ t('thesisDefense.score') }} {{ workflow.result.score }}</span>
+          <span v-if="workflow.result.score != null"> · {{ t(workflow.qualityManagementEnabled ? 'thesisQuality.overallScore' : 'thesisDefense.score') }} {{ workflow.result.score }}</span>
+          <p v-if="workflow.result.advisorScore != null && workflow.result.reviewerScore != null && workflow.result.defenseScore != null">{{ t('thesisQuality.scoreBreakdown', { advisor: workflow.result.advisorScore, reviewer: workflow.result.reviewerScore, defense: workflow.result.defenseScore }) }}</p>
           <p v-if="workflow.result.note">{{ workflow.result.note }}</p>
           <small v-if="workflow.resultPublishedAt">{{ t('thesisDefense.decidedAt', { date: dateText(workflow.resultPublishedAt) }) }}</small>
         </section>
@@ -213,6 +222,7 @@ function versionNumber(id: string) {
         </div>
 
         <el-form v-if="workflow.canAdvise || workflow.canReview" label-position="top" @submit.prevent>
+          <el-form-item v-if="workflow.requiresReviewScore" :label="t('thesisQuality.reviewScore')" required><el-input-number v-model="reviewScore" :min="0" :max="100" :precision="2" /></el-form-item>
           <el-form-item :label="t(workflow.canReview ? 'thesisDefense.reviewNote' : 'thesis.reviewNote')">
             <el-input v-model="note" type="textarea" :rows="3" maxlength="1000" />
           </el-form-item>
@@ -235,7 +245,14 @@ function versionNumber(id: string) {
           </el-button>
         </el-form>
 
-        <el-form v-if="workflow.canSchedule" label-position="top" @submit.prevent="schedule">
+        <el-form v-if="workflow.canReviewEligibility" label-position="top" @submit.prevent>
+          <el-alert :title="t('thesisQuality.eligibilityHint')" :closable="false" type="info" />
+          <p v-if="workflow.eligibilityNote">{{ workflow.eligibilityNote }}</p>
+          <el-form-item :label="t('thesisQuality.eligibilityNote')" required><el-input v-model="note" type="textarea" maxlength="1000" :rows="3" /></el-form-item>
+          <el-button :disabled="saving" @click="reviewEligibility(false)">{{ t('thesisQuality.holdEligibility') }}</el-button>
+          <el-button type="primary" :loading="saving" @click="reviewEligibility(true)">{{ t('thesisQuality.approveEligibility') }}</el-button>
+        </el-form>
+        <el-form v-if="workflow.canSchedule && (!workflow.qualityManagementEnabled || workflow.eligibilityApproved)" label-position="top" @submit.prevent="schedule">
           <el-form-item :label="t('thesisDefense.panel')" required>
             <el-select v-model="panelId" filterable :disabled="!panels.length">
               <el-option v-for="panel in panels" :key="panel.id" :value="panel.id" :label="`${panel.name} · ${dateText(panel.startsAt)}`" />
@@ -246,12 +263,13 @@ function versionNumber(id: string) {
         </el-form>
 
         <el-form v-if="workflow.canRecordDefense" class="workflow-score" label-position="top" @submit.prevent="record">
+          <el-alert v-if="workflow.qualityManagementEnabled" :title="t('thesisQuality.formula', { advisor: workflow.advisorWeight, reviewer: workflow.reviewerWeight, defense: workflow.defenseWeight })" :closable="false" type="info" />
           <el-form-item :label="t('thesisDefense.decision')" required>
             <el-select v-model="decision" :placeholder="t('thesisDefense.chooseDecision')">
               <el-option v-for="value in decisions" :key="value" :value="value" :label="t(`thesisDefense.decisions.${value}`)" />
             </el-select>
           </el-form-item>
-          <el-form-item :label="t('thesisDefense.score')" required>
+          <el-form-item :label="t(workflow.qualityManagementEnabled ? 'thesisQuality.defenseScore' : 'thesisDefense.score')" required>
             <el-input-number v-model="score" :min="0" :max="100" :precision="2" />
           </el-form-item>
           <el-form-item :label="t('thesisDefense.decisionNote')">

@@ -1,4 +1,15 @@
 export default {
+  "thesisQuality": {
+    "overallScore": "Overall score", "resultScore": "Result score", "advisorScore": "Advisor score", "reviewerScore": "Reviewer score",
+    "enabled": "Require eligibility review, weighted grades and advisor final confirmation", "weightsHint": "Enter three weights between 0 and 100, totaling 100%. These weights are fixed when saved.",
+    "advisorWeight": "Advisor weight (%)", "reviewerWeight": "Reviewer weight (%)", "defenseWeight": "Defense weight (%)",
+    "scoreRequired": "Enter the review score.", "reviewScore": "Review score (0–100)", "defenseScore": "Defense component score (0–100)",
+    "formula": "Overall = advisor score × {advisor}% + reviewer score × {reviewer}% + defense score × {defense}%",
+    "scoreBreakdown": "Advisor {advisor} · Reviewer {reviewer} · Defense {defense}",
+    "eligibilityHint": "The college checks manuscript reviews, the midterm review and student status before scheduling a defense.", "eligibilityNote": "Defense eligibility comments", "holdEligibility": "Withhold eligibility", "approveEligibility": "Approve defense eligibility",
+    "confirmFinal": "Confirm final thesis", "finalConfirmed": "Final thesis confirmed by advisor", "checklistTitle": "Archive checklist", "complete": "Available", "incomplete": "Required and missing", "optional": "Optional; no record",
+    "checklist": { "TaskBook": "Task book", "Proposal": "Approved proposal and attachments", "Guidance": "Guidance records", "Midterm": "Midterm review", "Manuscript": "Reviewed manuscript and attachments", "Defense": "Published defense result", "Final": "Final PDF", "AdvisorConfirmation": "Advisor final confirmation" }
+  },
   "thesisProcess": {
     "title": "Process management", "enabled": "Require task acknowledgment and midterm approval", "gateHint": "Acknowledge the task book before submitting a proposal. Pass the midterm review before submitting a manuscript.",
     "taskReady": "Task acknowledged", "taskPending": "Task acknowledgment pending", "midtermReady": "Midterm approved", "midtermPending": "Midterm pending",

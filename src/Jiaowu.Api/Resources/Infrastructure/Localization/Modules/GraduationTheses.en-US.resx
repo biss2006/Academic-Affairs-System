@@ -86,4 +86,10 @@
   <data name="GraduationTheses.Messages.TopicDetailsRequired" xml:space="preserve"><value>Enter the topic title and requirements.</value></data>
   <data name="GraduationTheses.Messages.TopicReturnNoteRequired" xml:space="preserve"><value>Provide comments when returning a topic.</value></data>
   <data name="GraduationTheses.Workflow.Messages.DefenseGroupExists" xml:space="preserve"><value>This batch already has a defense group with that name.</value></data>
+  <data name="GraduationTheses.Quality.InvalidWeights" xml:space="preserve"><value>Advisor, reviewer and defense weights must each be between 0 and 100 and total 100%.</value></data>
+  <data name="GraduationTheses.Quality.ReviewScoreRequired" xml:space="preserve"><value>Enter a review score between 0 and 100, with at most two decimal places.</value></data>
+  <data name="GraduationTheses.Quality.EligibilityOpinionRequired" xml:space="preserve"><value>Enter the defense eligibility decision and review comments.</value></data>
+  <data name="GraduationTheses.Quality.EligibilityNotReady" xml:space="preserve"><value>Student status, advisor review, manuscript review or midterm review does not meet the defense requirements.</value></data>
+  <data name="GraduationTheses.Quality.EligibilityRequired" xml:space="preserve"><value>Approve defense eligibility for the current manuscript and complete the component scores first.</value></data>
+  <data name="GraduationTheses.Quality.ArchiveChecklistIncomplete" xml:space="preserve"><value>Required archive materials or advisor confirmation are incomplete. The archive cannot be locked.</value></data>
 </root>

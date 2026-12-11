@@ -12,11 +12,16 @@ public sealed class ThesisFinalSubmission : EntityBase
     public Guid? ReviewedByUserId { get; set; }
     public DateTime? ReviewedAt { get; set; }
     public string? ReviewNote { get; set; }
+    public bool? AdvisorApproved { get; set; }
+    public string? AdvisorNote { get; set; }
+    public Guid? AdvisorReviewedByUserId { get; set; }
+    public DateTime? AdvisorReviewedAt { get; set; }
 }
 
 public enum ThesisArchiveStatus
 {
     Pending,
     Returned,
-    Locked
+    Locked,
+    AdvisorPending
 }

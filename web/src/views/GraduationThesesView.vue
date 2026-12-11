@@ -45,7 +45,7 @@ const keyword = ref('')
 const status = ref<ProposalStatus>()
 const progress = ref<ThesisProgress>()
 const archiveStatus = ref<ThesisArchiveStatus>()
-const archiveStatuses: ThesisArchiveStatus[] = ['Pending', 'Returned', 'Locked']
+const archiveStatuses: ThesisArchiveStatus[] = ['AdvisorPending', 'Pending', 'Returned', 'Locked']
 const exporting = ref(false)
 const selectionDialog = ref(false)
 const processProjectId = ref<string | null>(null)
@@ -75,6 +75,7 @@ const batchForm = reactive({
   proposalDeadline: '', manuscriptDeadline: '',
   selectionEnabled: true, selectionDeadline: '',
   processManagementEnabled: true,
+  qualityManagementEnabled: true, advisorWeight: undefined as number | undefined, reviewerWeight: undefined as number | undefined, defenseWeight: undefined as number | undefined,
 })
 const importDialog = ref(false)
 const studentNumbers = ref('')
@@ -226,6 +227,8 @@ async function openBatchForm(current?: ThesisBatch) {
     manuscriptDeadline: current?.manuscriptDeadline ?? '',
     selectionEnabled: current?.selectionEnabled ?? true, selectionDeadline: current?.selectionDeadline ?? '',
     processManagementEnabled: current?.processManagementEnabled ?? true,
+    qualityManagementEnabled: current?.qualityManagementEnabled ?? true,
+    advisorWeight: current?.advisorWeight, reviewerWeight: current?.reviewerWeight, defenseWeight: current?.defenseWeight,
   })
   batchDialog.value = true
 }
@@ -245,6 +248,12 @@ async function mutate(action: () => Promise<void>, message = 'thesis.saved') {
 
 async function saveBatch() {
   const current = editingBatch.value
+  if (!current && batchForm.qualityManagementEnabled &&
+    (batchForm.advisorWeight == null || batchForm.reviewerWeight == null || batchForm.defenseWeight == null ||
+      batchForm.advisorWeight + batchForm.reviewerWeight + batchForm.defenseWeight !== 100)) {
+    ElMessage.warning(t('thesisQuality.weightsHint'))
+    return
+  }
   if (!batchForm.name.trim() || !batchForm.proposalDeadline ||
     (batchForm.selectionEnabled && !batchForm.selectionDeadline) ||
     (!current && (!batchForm.collegeId || !batchForm.academicTermId || !batchForm.graduationYear))) {
@@ -508,6 +517,13 @@ async function removeStudent(row: ThesisProject) {
           <el-switch v-model="batchForm.selectionEnabled" />
         </el-form-item>
         <el-form-item v-if="!editingBatch" :label="t('thesisProcess.enabled')"><el-switch v-model="batchForm.processManagementEnabled" /></el-form-item>
+        <el-form-item v-if="!editingBatch" :label="t('thesisQuality.enabled')"><el-switch v-model="batchForm.qualityManagementEnabled" /></el-form-item>
+        <template v-if="batchForm.qualityManagementEnabled">
+          <p>{{ t('thesisQuality.weightsHint') }}</p>
+          <el-form-item :label="t('thesisQuality.advisorWeight')" required><el-input-number v-model="batchForm.advisorWeight" :disabled="Boolean(editingBatch)" :min="0" :max="100" :precision="0" /></el-form-item>
+          <el-form-item :label="t('thesisQuality.reviewerWeight')" required><el-input-number v-model="batchForm.reviewerWeight" :disabled="Boolean(editingBatch)" :min="0" :max="100" :precision="0" /></el-form-item>
+          <el-form-item :label="t('thesisQuality.defenseWeight')" required><el-input-number v-model="batchForm.defenseWeight" :disabled="Boolean(editingBatch)" :min="0" :max="100" :precision="0" /></el-form-item>
+        </template>
         <el-form-item v-if="batchForm.selectionEnabled" :label="t('thesisSelection.deadline')" required>
           <el-input v-model="batchForm.selectionDeadline" type="date" />
         </el-form-item>

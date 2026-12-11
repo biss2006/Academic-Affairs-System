@@ -17,7 +17,7 @@ public sealed partial class GraduationThesesController
     [HttpGet("projects/{id:guid}/archive")]
     public async Task<IActionResult> ArchiveDetails(Guid id, CancellationToken ct)
     {
-        var project = await AccessibleProjects().AsNoTracking().Include(x => x.Student)
+        var project = await AccessibleProjects().AsNoTracking().Include(x => x.Student).Include(x => x.Batch).Include(x => x.Advisor)
             .SingleOrDefaultAsync(x => x.Id == id, ct);
         if (project is null) return NotFound();
         var eligible = await CanArchive(project, ct);
@@ -31,6 +31,7 @@ public sealed partial class GraduationThesesController
             select new { attachment.ApprovalId, attachment.Id, attachment.FileName, attachment.Length })
             .ToListAsync(ct)).ToLookup(x => x.ApprovalId);
         var latest = versions.FirstOrDefault();
+        var checklist = await ArchiveChecklist(project, latest, ct);
         return Ok(new
         {
             Eligible = eligible,
@@ -39,9 +40,14 @@ public sealed partial class GraduationThesesController
                 !project.Student.IsArchived && project.Student.Status == StudentStatus.Active &&
                 (latest is null || latest.Status == ThesisArchiveStatus.Returned),
             CanReview = managed && eligible && latest?.Status == ThesisArchiveStatus.Pending,
+            CanAdvise = eligible && project.Batch!.QualityManagementEnabled && latest?.Status == ThesisArchiveStatus.AdvisorPending &&
+                UserScope.IsInRole(SystemRoles.Teacher) && project.Advisor?.UserId == UserScope.UserId && project.Student!.UserId != UserScope.UserId &&
+                !project.Advisor.IsArchived && project.Advisor.Status == TeacherStatus.Active,
+            project.Batch!.QualityManagementEnabled, Checklist = checklist,
             Versions = versions.Select(x => new
             {
                 x.Id, x.Version, x.Status, x.StudentNote, x.CreatedAt, x.ReviewedAt, x.ReviewNote,
+                x.AdvisorApproved, x.AdvisorNote, x.AdvisorReviewedAt,
                 Files = files[x.Id].Select(f => new { f.Id, f.FileName, f.Length })
             })
         });
@@ -61,7 +67,7 @@ public sealed partial class GraduationThesesController
     [RequestFormLimits(MultipartBodyLengthLimit = 105_000_000)]
     public async Task<IActionResult> SubmitFinal(Guid id, [FromForm] ThesisProposalCreate request, CancellationToken ct)
     {
-        var project = await StudentProjects().Include(x => x.Student).SingleOrDefaultAsync(x => x.Id == id, ct);
+        var project = await StudentProjects().Include(x => x.Student).Include(x => x.Batch).Include(x => x.Advisor).SingleOrDefaultAsync(x => x.Id == id, ct);
         if (project is null) return NotFound();
         if (project.Revision != request.Revision) return Stale();
         if (project.Student!.IsArchived || project.Student.Status != StudentStatus.Active)
@@ -76,13 +82,18 @@ public sealed partial class GraduationThesesController
 
         var submission = new ThesisFinalSubmission
         {
-            ProjectId = id, Version = (latest?.Version ?? 0) + 1, StudentNote = request.Note?.Trim()
+            ProjectId = id, Version = (latest?.Version ?? 0) + 1, StudentNote = request.Note?.Trim(),
+            Status = project.Batch!.QualityManagementEnabled ? ThesisArchiveStatus.AdvisorPending : ThesisArchiveStatus.Pending
         };
+        if (project.Batch.QualityManagementEnabled && !await EligibleAdvisors(project.Batch.CollegeId).AnyAsync(x => x.Id == project.AdvisorId && x.UserId != UserScope.UserId, ct))
+            return Error(SharedResourceText.Get("GraduationTheses.Messages.AdvisorAccountUnavailable"));
         await using var attachments = new PreparedApprovalAttachments(configuration, environment, logger);
         var error = await attachments.PrepareAsync(db, FinalAttachmentType, submission.Id, UserScope.UserId,
             request.Files, ct, policyOverride: ManuscriptFilePolicy(FinalAttachmentType));
         if (error is not null) return Error(error);
         db.ThesisFinalSubmissions.Add(submission);
+        if (project.Batch.QualityManagementEnabled && project.Advisor?.UserId is { } advisorUser)
+            Notify(advisorUser, NotificationText.Resource("Notifications.Templates.GraduationTheses.FinalAdvisorPending"), project.Title!, id, "advisor");
         project.Revision = Guid.NewGuid();
         attachments.MarkSaveStarted();
         try
@@ -102,7 +113,7 @@ public sealed partial class GraduationThesesController
     [Authorize(Roles = Managers)]
     public async Task<IActionResult> ReviewFinal(Guid id, Guid submissionId, ThesisProposalReview request, CancellationToken ct)
     {
-        var project = await ManagedProjects().Include(x => x.Student).SingleOrDefaultAsync(x => x.Id == id, ct);
+        var project = await ManagedProjects().Include(x => x.Student).Include(x => x.Batch).SingleOrDefaultAsync(x => x.Id == id, ct);
         if (project is null) return NotFound();
         if (project.Revision != request.Revision) return Stale();
         var submission = await LatestFinal(id, ct);
@@ -112,6 +123,9 @@ public sealed partial class GraduationThesesController
         if (request.Approved.Value && (!await CanArchive(project, ct) || !await db.ApprovalAttachments.AnyAsync(x =>
             x.ApprovalType == FinalAttachmentType && x.ApprovalId == submissionId, ct)))
             return Error(SharedResourceText.Get("GraduationTheses.Messages.ArchiveIneligible"));
+        if (request.Approved.Value && project.Batch!.QualityManagementEnabled &&
+            (await ArchiveChecklist(project, submission, ct)).Any(x => x.Required && !x.Complete))
+            return Error(SharedResourceText.Get("GraduationTheses.Quality.ArchiveChecklistIncomplete"));
 
         submission.Status = request.Approved.Value ? ThesisArchiveStatus.Locked : ThesisArchiveStatus.Returned;
         submission.ReviewNote = request.Note?.Trim();
@@ -147,11 +161,11 @@ public sealed partial class GraduationThesesController
             {
                 x.Id, x.Student!.StudentNumber, x.Student.Name, x.Title, Advisor = x.Advisor != null ? x.Advisor.Name : null,
                 x.ResultPublishedAt, Result = x.DefenseRounds.OrderByDescending(r => r.Round)
-                    .Select(r => new { r.Score, r.Decision }).FirstOrDefault()
+                    .Select(r => new { r.Score, r.Decision, r.AdvisorScore, r.ReviewerScore, r.DefenseScore, r.AdvisorWeight, r.ReviewerWeight, r.DefenseWeight }).FirstOrDefault()
             }).ToListAsync(ct);
         var finals = (await db.ThesisFinalSubmissions.AsNoTracking().Where(x => x.Project!.BatchId == id)
             .OrderByDescending(x => x.Version)
-            .Select(x => new { x.ProjectId, x.Status, x.Version, x.ReviewedAt }).ToListAsync(ct)).ToLookup(x => x.ProjectId);
+            .Select(x => new { x.ProjectId, x.Status, x.Version, x.ReviewedAt, x.AdvisorApproved }).ToListAsync(ct)).ToLookup(x => x.ProjectId);
         var proposals = await ArchiveMaterials(db.ThesisProposalSubmissions.Where(x => x.Project!.BatchId == id)
             .Select(x => new ArchiveMaterialSource { ProjectId = x.ProjectId, Id = x.Id, Version = x.Version }), AttachmentType, ct);
         var manuscripts = await ArchiveMaterials(db.ThesisManuscripts.Where(x => x.Project!.BatchId == id)
@@ -162,8 +176,8 @@ public sealed partial class GraduationThesesController
         using var workbook = new XLWorkbook();
         var ledger = workbook.Worksheets.Add(SharedResourceText.Get("Exports.ThesisArchive.Ledger"));
         var materials = workbook.Worksheets.Add(SharedResourceText.Get("Exports.ThesisArchive.Materials"));
-        ExportHeader(ledger, [SharedResourceText.Get("Exports.ThesisArchive.Batch"), SharedResourceText.Get("Exports.ThesisArchive.GraduationYear"), SharedResourceText.Get("Exports.Columns.College"), SharedResourceText.Get("Exports.Columns.Term"), SharedResourceText.Get("Exports.Columns.StudentNumber"), SharedResourceText.Get("Exports.Columns.Name"), SharedResourceText.Get("Exports.ThesisArchive.Title"), SharedResourceText.Get("Exports.ThesisArchive.Advisor"), SharedResourceText.Get("Exports.ThesisArchive.PublishedGrade"), SharedResourceText.Get("Exports.ThesisArchive.PublishedDecision"), SharedResourceText.Get("Exports.ThesisArchive.PublishedAt"), SharedResourceText.Get("Exports.ThesisArchive.ArchiveStatus"), SharedResourceText.Get("Exports.ThesisArchive.LatestFinalVersion"), SharedResourceText.Get("Exports.ThesisArchive.LockedAt")],
-            [26, 12, 24, 23, 18, 16, 42, 16, 14, 14, 23, 17, 15, 23]);
+        ExportHeader(ledger, [SharedResourceText.Get("Exports.ThesisArchive.Batch"), SharedResourceText.Get("Exports.ThesisArchive.GraduationYear"), SharedResourceText.Get("Exports.Columns.College"), SharedResourceText.Get("Exports.Columns.Term"), SharedResourceText.Get("Exports.Columns.StudentNumber"), SharedResourceText.Get("Exports.Columns.Name"), SharedResourceText.Get("Exports.ThesisArchive.Title"), SharedResourceText.Get("Exports.ThesisArchive.Advisor"), SharedResourceText.Get("Exports.ThesisArchive.PublishedGrade"), SharedResourceText.Get("Exports.ThesisArchive.PublishedDecision"), SharedResourceText.Get("Exports.ThesisArchive.PublishedAt"), SharedResourceText.Get("Exports.ThesisArchive.ArchiveStatus"), SharedResourceText.Get("Exports.ThesisArchive.LatestFinalVersion"), SharedResourceText.Get("Exports.ThesisArchive.LockedAt"), SharedResourceText.Get("Exports.ThesisArchive.AdvisorScore"), SharedResourceText.Get("Exports.ThesisArchive.ReviewerScore"), SharedResourceText.Get("Exports.ThesisArchive.DefenseScore"), SharedResourceText.Get("Exports.ThesisArchive.AdvisorWeight"), SharedResourceText.Get("Exports.ThesisArchive.ReviewerWeight"), SharedResourceText.Get("Exports.ThesisArchive.DefenseWeight")],
+            [26, 12, 24, 23, 18, 16, 42, 16, 14, 14, 23, 17, 15, 23, 14, 14, 14, 14, 14, 14]);
         ExportHeader(materials, [SharedResourceText.Get("Exports.ThesisArchive.Batch"), SharedResourceText.Get("Exports.Columns.StudentNumber"), SharedResourceText.Get("Exports.Columns.Name"), SharedResourceText.Get("Exports.ThesisArchive.MaterialType"), SharedResourceText.Get("Exports.ThesisArchive.Version"), SharedResourceText.Get("Exports.ThesisArchive.Filename"), SharedResourceText.Get("Exports.ThesisArchive.Bytes"), SharedResourceText.Get("Exports.ThesisArchive.UploadedAt"), SharedResourceText.Get("Exports.ThesisArchive.FinalStatus")],
             [26, 18, 16, 18, 10, 56, 15, 23, 16]);
         // Use the same final-version snapshot for the ledger and manifest, even if a submission is reviewed during export.
@@ -194,6 +208,15 @@ public sealed partial class GraduationThesesController
                 final == ThesisDefenseDecision.Passed ? SharedResourceText.Get("Exports.ThesisArchive.FinalRequired") : isPublished ? SharedResourceText.Get("Exports.ThesisArchive.Ineligible") : SharedResourceText.Get("Exports.ThesisArchive.Unpublished");
             if (latest is not null) ledger.Cell(row, 13).Value = latest.Version;
             if (latest?.Status == ThesisArchiveStatus.Locked) ledger.Cell(row, 14).Value = ArchiveTime(latest.ReviewedAt);
+            if (isPublished && project.Result?.AdvisorScore is { } advisorScore && project.Result.ReviewerScore is { } reviewerScore)
+            {
+                ledger.Cell(row, 15).Value = advisorScore;
+                ledger.Cell(row, 16).Value = reviewerScore;
+                if (project.Result.DefenseScore is { } defenseScore) ledger.Cell(row, 17).Value = defenseScore;
+                ledger.Cell(row, 18).Value = project.Result.AdvisorWeight;
+                ledger.Cell(row, 19).Value = project.Result.ReviewerWeight;
+                ledger.Cell(row, 20).Value = project.Result.DefenseWeight;
+            }
             foreach (var item in byProject[project.Id])
             {
                 materials.Cell(materialRow, 1).Value = batch.Name;
@@ -209,8 +232,9 @@ public sealed partial class GraduationThesesController
                 materialRow++;
             }
         }
-        if (projects.Count > 0) ledger.Range(1, 1, projects.Count + 1, 14).SetAutoFilter();
+        if (projects.Count > 0) ledger.Range(1, 1, projects.Count + 1, 20).SetAutoFilter();
         if (materialRow > 2) materials.Range(1, 1, materialRow - 1, 9).SetAutoFilter();
+        await ExportProcessRecords(workbook, id, ct);
         using var output = new MemoryStream();
         workbook.SaveAs(output);
         return File(output.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", SharedResourceText.Get("Exports.FileNames.ThesisArchive", batch.GraduationYear));
@@ -249,6 +273,7 @@ public sealed partial class GraduationThesesController
         ThesisArchiveStatus.Pending => SharedResourceText.Get("Exports.ThesisArchive.Pending"),
         ThesisArchiveStatus.Returned => SharedResourceText.Get("Exports.ThesisArchive.Returned"),
         ThesisArchiveStatus.Locked => SharedResourceText.Get("Exports.ThesisArchive.Locked"),
+        ThesisArchiveStatus.AdvisorPending => SharedResourceText.Get("Exports.ThesisArchive.AdvisorPending"),
         _ => throw new ArgumentOutOfRangeException(nameof(status))
     };
 

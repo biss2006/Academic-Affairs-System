@@ -15,6 +15,10 @@ public sealed class GraduationThesisBatch : EntityBase
     public bool IsOpen { get; set; }
     public bool SelectionEnabled { get; set; }
     public bool ProcessManagementEnabled { get; set; }
+    public bool QualityManagementEnabled { get; set; }
+    public int AdvisorWeight { get; set; }
+    public int ReviewerWeight { get; set; }
+    public int DefenseWeight { get; set; }
     public DateOnly? SelectionDeadline { get; set; }
     public Guid Revision { get; set; } = Guid.NewGuid();
     public ICollection<GraduationThesisProject> Projects { get; set; } = [];
@@ -38,6 +42,10 @@ public sealed class GraduationThesisProject : EntityBase
     public Guid? ResultPublishedByUserId { get; set; }
     public Guid Revision { get; set; } = Guid.NewGuid();
     public ICollection<ThesisProposalSubmission> Submissions { get; set; } = [];
+    public Guid? EligibleManuscriptId { get; set; }
+    public string? EligibilityNote { get; set; }
+    public Guid? EligibilityReviewedByUserId { get; set; }
+    public DateTime? EligibilityReviewedAt { get; set; }
     public ICollection<ThesisManuscript> Manuscripts { get; set; } = [];
     public ICollection<ThesisDefenseRound> DefenseRounds { get; set; } = [];
 }

@@ -212,7 +212,10 @@ async function publish() {
           <el-table-column :label="t('thesisDefense.decision')" min-width="105">
             <template #default="{ row }">{{ row.result?.decision ? t(`thesisDefense.decisions.${row.result.decision}`) : '—' }}</template>
           </el-table-column>
-          <el-table-column :label="t('thesisDefense.score')" prop="result.score" min-width="80" />
+          <el-table-column :label="t('thesisQuality.resultScore')" prop="result.score" min-width="90" />
+          <el-table-column :label="t('thesisQuality.advisorScore')" prop="result.advisorScore" min-width="90" />
+          <el-table-column :label="t('thesisQuality.reviewerScore')" prop="result.reviewerScore" min-width="90" />
+          <el-table-column :label="t('thesisQuality.defenseScore')" prop="result.defenseScore" min-width="130" />
           <el-table-column :label="t('thesisDefense.decisionNote')" prop="result.note" min-width="145" />
           <el-table-column :label="t('thesisDefense.result')" min-width="125">
             <template #default="{ row }">{{ row.progress ? t(`thesisDefense.progress.${row.progress}`) : '' }}</template>

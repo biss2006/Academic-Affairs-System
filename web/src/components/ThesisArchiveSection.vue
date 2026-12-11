@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AttachmentPicker from './AttachmentPicker.vue'
 import AttachmentFileList from './AttachmentFileList.vue'
@@ -15,6 +15,8 @@ interface FinalVersion {
   reviewedAt: string | null
   studentNote: string | null
   reviewNote: string | null
+  advisorApproved: boolean | null
+  advisorNote: string | null
   files: ProposalFile[]
 }
 
@@ -23,6 +25,9 @@ interface ArchiveDetail {
   revision: string
   canSubmit: boolean
   canReview: boolean
+  canAdvise: boolean
+  qualityManagementEnabled: boolean
+  checklist: { key: string; complete: boolean; required: boolean }[]
   versions: FinalVersion[]
 }
 
@@ -36,6 +41,7 @@ const saving = ref(false)
 const upload = ref(false)
 const note = ref('')
 const files = ref<File[]>([])
+const checklistReady = computed(() => !archive.value?.qualityManagementEnabled || archive.value.checklist.every(item => !item.required || item.complete))
 function path(id = props.projectId) { return `/graduation-theses/projects/${id}` }
 let requestId = 0
 
@@ -103,17 +109,17 @@ async function submit() {
 async function review(approved: boolean) {
   const current = archive.value
   const version = current?.versions[0]
-  if (!current?.canReview || !version) return
+  if ((!current?.canReview && !current?.canAdvise) || !version) return
   if (!approved && !note.value.trim()) return ElMessage.warning(t('thesisArchive.returnReason'))
   const id = props.projectId
   const comment = note.value.trim()
   await save(async () => {
-    if (approved)
+    if (approved && current.canReview)
       await ElMessageBox.confirm(t('thesisArchive.lockConfirm'), t('thesisArchive.lock'), { type: 'warning' })
-    return http.post(`${path(id)}/final-submissions/${version.id}/review`, {
+    return http.post(`${path(id)}/final-submissions/${version.id}/${current.canAdvise ? 'advisor-review' : 'review'}`, {
       approved, note: comment, revision: current.revision,
     })
-  }, approved ? 'thesisArchive.locked' : 'thesisArchive.returned')
+  }, approved ? current.canAdvise ? 'thesisQuality.finalConfirmed' : 'thesisArchive.locked' : 'thesisArchive.returned')
 }
 
 async function download(version: FinalVersion, file: ProposalFile) {
@@ -132,6 +138,12 @@ async function download(version: FinalVersion, file: ProposalFile) {
       <el-button link @click="load">{{ t('common.reload') }}</el-button>
     </el-alert>
     <template v-if="archive?.eligible">
+      <section v-if="archive.checklist?.length">
+        <h4>{{ t('thesisQuality.checklistTitle') }}</h4>
+        <p v-for="item in archive.checklist" :key="item.key">
+          {{ t(`thesisQuality.checklist.${item.key}`) }} · {{ t(item.complete ? 'thesisQuality.complete' : item.required ? 'thesisQuality.incomplete' : 'thesisQuality.optional') }}
+        </p>
+      </section>
       <p v-if="!archive.versions.length">{{ t('thesisArchive.waiting') }}</p>
       <el-button v-if="archive.canSubmit && !upload" type="primary" @click="upload = true">{{ t('thesisArchive.submit') }}</el-button>
       <el-form v-if="archive.canSubmit && upload" :disabled="saving" label-position="top" @submit.prevent="submit">
@@ -154,13 +166,14 @@ async function download(version: FinalVersion, file: ProposalFile) {
         <AttachmentFileList :files="version.files" @download="file => download(version, file)" />
         <p v-if="version.reviewedAt">{{ t('thesisArchive.reviewedAt', { date: dateText(version.reviewedAt) }) }}</p>
         <p v-if="version.reviewNote">{{ version.reviewNote }}</p>
+        <p v-if="version.advisorApproved != null">{{ t(version.advisorApproved ? 'thesisQuality.finalConfirmed' : 'thesisArchive.returned') }}<template v-if="version.advisorNote"> · {{ version.advisorNote }}</template></p>
       </article>
-      <el-form v-if="archive.canReview" :disabled="saving" label-position="top" @submit.prevent>
+      <el-form v-if="archive.canReview || archive.canAdvise" :disabled="saving" label-position="top" @submit.prevent>
         <el-form-item :label="t('thesis.reviewNote')">
           <el-input v-model="note" type="textarea" :rows="2" maxlength="1000" />
         </el-form-item>
         <el-button :disabled="saving" @click="review(false)">{{ t('thesisArchive.return') }}</el-button>
-        <el-button type="primary" :loading="saving" @click="review(true)">{{ t('thesisArchive.lock') }}</el-button>
+        <el-button type="primary" :loading="saving" :disabled="archive.canReview && !checklistReady" @click="review(true)">{{ t(archive.canAdvise ? 'thesisQuality.confirmFinal' : 'thesisArchive.lock') }}</el-button>
       </el-form>
     </template>
   </section>

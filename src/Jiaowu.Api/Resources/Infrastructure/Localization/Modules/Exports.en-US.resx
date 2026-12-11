@@ -446,4 +446,31 @@
   <data name="Exports.VenueDisplay.DisplayType" xml:space="preserve"><value>Display type</value></data>
   <data name="Exports.VenueDisplay.RelativeLink" xml:space="preserve"><value>Relative URL</value></data>
   <data name="Exports.VenueDisplay.Venue" xml:space="preserve"><value>Venue</value></data>
+  <data name="Exports.ThesisArchive.AdvisorPending" xml:space="preserve"><value>Awaiting advisor confirmation</value></data>
+  <data name="Exports.ThesisArchive.AdvisorScore" xml:space="preserve"><value>Advisor score</value></data>
+  <data name="Exports.ThesisArchive.ReviewerScore" xml:space="preserve"><value>Reviewer score</value></data>
+  <data name="Exports.ThesisArchive.DefenseScore" xml:space="preserve"><value>Defense score</value></data>
+  <data name="Exports.ThesisArchive.AdvisorWeight" xml:space="preserve"><value>Advisor weight (%)</value></data>
+  <data name="Exports.ThesisArchive.ReviewerWeight" xml:space="preserve"><value>Reviewer weight (%)</value></data>
+  <data name="Exports.ThesisArchive.DefenseWeight" xml:space="preserve"><value>Defense weight (%)</value></data>
+  <data name="Exports.ThesisArchive.ProcessRecords" xml:space="preserve"><value>Process records</value></data>
+  <data name="Exports.ThesisArchive.RecordKind" xml:space="preserve"><value>Record type</value></data>
+  <data name="Exports.ThesisArchive.RecordContent" xml:space="preserve"><value>Content</value></data>
+  <data name="Exports.ThesisArchive.RecordStatus" xml:space="preserve"><value>Status</value></data>
+  <data name="Exports.ThesisArchive.RecordScope" xml:space="preserve"><value>Current assignment</value></data>
+  <data name="Exports.ThesisArchive.Current" xml:space="preserve"><value>Current</value></data>
+  <data name="Exports.ThesisArchive.Historical" xml:space="preserve"><value>Historical</value></data>
+  <data name="Exports.ThesisArchive.TaskBook" xml:space="preserve"><value>Task book</value></data>
+  <data name="Exports.ThesisArchive.Guidance" xml:space="preserve"><value>Guidance record</value></data>
+  <data name="Exports.ThesisArchive.Midterm" xml:space="preserve"><value>Midterm review</value></data>
+  <data name="Exports.ThesisArchive.Extension" xml:space="preserve"><value>Extension request</value></data>
+  <data name="Exports.ThesisArchive.AssignmentChange" xml:space="preserve"><value>Topic / advisor change</value></data>
+  <data name="Exports.ThesisArchive.ProcessPending" xml:space="preserve"><value>Awaiting acknowledgment / review</value></data>
+  <data name="Exports.ThesisArchive.ProcessAwaitingCollege" xml:space="preserve"><value>Awaiting college</value></data>
+  <data name="Exports.ThesisArchive.ProcessApproved" xml:space="preserve"><value>Acknowledged / approved</value></data>
+  <data name="Exports.ThesisArchive.ProcessReturned" xml:space="preserve"><value>Returned</value></data>
+  <data name="Exports.ThesisArchive.AdvisorNote" xml:space="preserve"><value>Advisor comments</value></data>
+  <data name="Exports.ThesisArchive.CollegeNote" xml:space="preserve"><value>College comments</value></data>
+  <data name="Exports.ThesisArchive.RequestedDeadline" xml:space="preserve"><value>Requested deadline</value></data>
+  <data name="Exports.ThesisArchive.ProposedTitle" xml:space="preserve"><value>Proposed title</value></data>
 </root>

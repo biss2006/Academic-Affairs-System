@@ -165,4 +165,7 @@ Prioritize entering retake grades for the following students graduating in {3} a
   <data name="Notifications.Templates.Warnings.Academic" xml:space="preserve"><value>Academic warning</value></data>
   <data name="Notifications.Templates.Warnings.StudentAcademic" xml:space="preserve"><value>Student academic warning</value></data>
   <data name="Notifications.Templates.Warnings.StudentDetail" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="Notifications.Templates.GraduationTheses.EligibilityUpdated" xml:space="preserve"><value>Thesis defense eligibility review updated</value></data>
+  <data name="Notifications.Templates.GraduationTheses.FinalAdvisorUpdated" xml:space="preserve"><value>Advisor review of the final thesis updated</value></data>
+  <data name="Notifications.Templates.GraduationTheses.FinalAdvisorPending" xml:space="preserve"><value>Final thesis awaiting advisor confirmation</value></data>
 </root>

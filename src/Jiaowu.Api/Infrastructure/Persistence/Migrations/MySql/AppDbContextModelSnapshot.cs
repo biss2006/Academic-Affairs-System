@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211104857_ThesisProcessManagement";
+    public override string LastMigrationId => "20261211112139_ThesisQualityAndFinalConfirmation";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -5944,11 +5944,17 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("AcademicTermId")
                     .HasColumnType("char(36)");
 
+                b.Property<int>("AdvisorWeight")
+                    .HasColumnType("int");
+
                 b.Property<Guid>("CollegeId")
                     .HasColumnType("char(36)");
 
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("datetime(6)");
+
+                b.Property<int>("DefenseWeight")
+                    .HasColumnType("int");
 
                 b.Property<int>("GraduationYear")
                     .HasColumnType("int");
@@ -5969,6 +5975,12 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTime>("ProposalDeadline")
                     .HasColumnType("date");
+
+                b.Property<bool>("QualityManagementEnabled")
+                    .HasColumnType("tinyint(1)");
+
+                b.Property<int>("ReviewerWeight")
+                    .HasColumnType("int");
 
                 b.Property<Guid>("Revision")
                     .IsConcurrencyToken()
@@ -6007,6 +6019,19 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("datetime(6)");
+
+                b.Property<string>("EligibilityNote")
+                    .HasMaxLength(1000)
+                    .HasColumnType("varchar(1000)");
+
+                b.Property<DateTime?>("EligibilityReviewedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<Guid?>("EligibilityReviewedByUserId")
+                    .HasColumnType("char(36)");
+
+                b.Property<Guid?>("EligibleManuscriptId")
+                    .HasColumnType("char(36)");
 
                 b.Property<int>("GraduationYear")
                     .HasColumnType("int");
@@ -8883,6 +8908,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("char(36)");
 
+                b.Property<decimal?>("AdvisorScore")
+                    .HasPrecision(5, 2)
+                    .HasColumnType("decimal(5,2)");
+
+                b.Property<int>("AdvisorWeight")
+                    .HasColumnType("int");
+
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("datetime(6)");
 
@@ -8893,6 +8925,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("char(36)");
 
                 b.Property<int?>("Decision")
+                    .HasColumnType("int");
+
+                b.Property<decimal?>("DefenseScore")
+                    .HasPrecision(5, 2)
+                    .HasColumnType("decimal(5,2)");
+
+                b.Property<int>("DefenseWeight")
                     .HasColumnType("int");
 
                 b.Property<Guid>("ManuscriptId")
@@ -8907,6 +8946,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<Guid>("ProjectId")
                     .HasColumnType("char(36)");
+
+                b.Property<decimal?>("ReviewerScore")
+                    .HasPrecision(5, 2)
+                    .HasColumnType("decimal(5,2)");
+
+                b.Property<int>("ReviewerWeight")
+                    .HasColumnType("int");
 
                 b.Property<int>("Round")
                     .HasColumnType("int");
@@ -8934,6 +8980,19 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
+                    .HasColumnType("char(36)");
+
+                b.Property<bool?>("AdvisorApproved")
+                    .HasColumnType("tinyint(1)");
+
+                b.Property<string>("AdvisorNote")
+                    .HasMaxLength(1000)
+                    .HasColumnType("varchar(1000)");
+
+                b.Property<DateTime?>("AdvisorReviewedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<Guid?>("AdvisorReviewedByUserId")
                     .HasColumnType("char(36)");
 
                 b.Property<DateTime>("CreatedAt")
@@ -8995,6 +9054,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid?>("AdvisorReviewedByUserId")
                     .HasColumnType("char(36)");
 
+                b.Property<decimal?>("AdvisorScore")
+                    .HasPrecision(5, 2)
+                    .HasColumnType("decimal(5,2)");
+
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("datetime(6)");
 
@@ -9016,6 +9079,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("ReviewerNote")
                     .HasMaxLength(1000)
                     .HasColumnType("varchar(1000)");
+
+                b.Property<decimal?>("ReviewerScore")
+                    .HasPrecision(5, 2)
+                    .HasColumnType("decimal(5,2)");
 
                 b.Property<string>("StudentNote")
                     .HasMaxLength(1000)

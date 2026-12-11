@@ -1,4 +1,15 @@
 export default {
+  "thesisQuality": {
+    "overallScore": "总评成绩", "resultScore": "结果成绩", "advisorScore": "导师成绩", "reviewerScore": "评阅成绩",
+    "enabled": "启用答辩资格、加权成绩与导师定稿确认", "weightsHint": "请填写三项权重（0–100），总和必须为 100%。保存后按此规则评分。",
+    "advisorWeight": "导师成绩权重（%）", "reviewerWeight": "评阅成绩权重（%）", "defenseWeight": "答辩成绩权重（%）",
+    "scoreRequired": "请填写本次评审成绩。", "reviewScore": "评审成绩（0–100）", "defenseScore": "答辩环节成绩（0–100）",
+    "formula": "总评 = 导师成绩 × {advisor}% + 评阅成绩 × {reviewer}% + 答辩成绩 × {defense}%",
+    "scoreBreakdown": "导师成绩 {advisor} · 评阅成绩 {reviewer} · 答辩成绩 {defense}",
+    "eligibilityHint": "学院核验送审稿审核、中期检查与学生状态，确认后才能安排答辩。", "eligibilityNote": "答辩资格审核意见", "holdEligibility": "暂不通过资格审核", "approveEligibility": "确认答辩资格",
+    "confirmFinal": "导师确认定稿", "finalConfirmed": "导师已确认定稿", "checklistTitle": "归档材料清单", "complete": "已具备", "incomplete": "待补齐", "optional": "选填，尚无记录",
+    "checklist": { "TaskBook": "任务书", "Proposal": "已通过开题及附件", "Guidance": "指导记录", "Midterm": "中期检查", "Manuscript": "已审核送审稿及附件", "Defense": "已发布答辩结果", "Final": "定稿 PDF", "AdvisorConfirmation": "导师定稿确认" }
+  },
   "thesisProcess": {
     "title": "过程管理", "enabled": "启用任务书和中期检查关口", "gateHint": "学生确认任务书后才能开题，中期检查通过后才能提交论文送审稿。",
     "taskReady": "任务书已确认", "taskPending": "任务书待确认", "midtermReady": "中期检查已通过", "midtermPending": "中期检查待完成",

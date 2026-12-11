@@ -39,6 +39,8 @@ public sealed partial class GraduationThesesController
         var project = await db.GraduationThesisProjects.AsNoTracking().Where(x => x.Id == id).Select(x => new
         {
             x.Id, x.BatchId, x.Title, x.Revision, x.Progress, x.ProposalStatus, x.ResultPublishedAt,
+            x.EligibleManuscriptId, x.EligibilityNote, x.EligibilityReviewedAt,
+            x.Batch!.QualityManagementEnabled, x.Batch.AdvisorWeight, x.Batch.ReviewerWeight, x.Batch.DefenseWeight,
             x.Batch!.IsOpen, ManuscriptDeadline = x.ManuscriptDeadlineOverride ?? x.Batch.ManuscriptDeadline, StudentName = x.Student!.Name,
             StudentActive = !x.Student.IsArchived && x.Student.Status == StudentStatus.Active,
             StudentUser = x.Student.UserId, AdvisorUser = x.Advisor != null ? x.Advisor.UserId : null,
@@ -58,7 +60,7 @@ public sealed partial class GraduationThesesController
             .OrderByDescending(x => x.Version).Select(x => new
             {
                 x.Id, x.Version, x.IsDefenseRevision, x.CreatedAt, x.StudentNote,
-                x.AdvisorApproved, x.AdvisorNote, x.ReviewerId,
+                x.AdvisorApproved, x.AdvisorNote, x.ReviewerId, x.AdvisorScore, x.ReviewerScore,
                 ReviewerName = x.Reviewer != null ? x.Reviewer.Name : null,
                 x.AdmittedToDefense, x.ReviewerNote,
                 IsReviewer = x.Reviewer != null && x.Reviewer.UserId == userId &&
@@ -74,7 +76,7 @@ public sealed partial class GraduationThesesController
             .OrderByDescending(x => x.Round).Select(x => new
             {
                 x.Id, x.Round, x.ManuscriptId, x.PanelId, PanelName = x.Panel!.Name, x.Panel.StartsAt, x.Panel.Location,
-                x.Decision, x.Score, x.Note,
+                x.Decision, x.Score, x.Note, x.AdvisorScore, x.ReviewerScore, x.DefenseScore, x.AdvisorWeight, x.ReviewerWeight, x.DefenseWeight,
                 IsChair = x.Panel.Chair!.UserId == userId && !x.Panel.Chair.IsArchived && x.Panel.Chair.Status == TeacherStatus.Active,
                 IsMember = x.Panel.Chair.UserId == userId || x.Panel.Members.Any(m => m.Teacher!.UserId == userId)
             }).ToListAsync(ct);
@@ -88,6 +90,11 @@ public sealed partial class GraduationThesesController
             project.Id, project.BatchId, project.Title, project.StudentName, project.Revision, project.Progress,
             project.ProposalStatus, project.ResultPublishedAt, project.ManuscriptDeadline,
             MidtermReady = midtermReady,
+            project.QualityManagementEnabled, project.AdvisorWeight, project.ReviewerWeight, project.DefenseWeight,
+            EligibilityApproved = !project.QualityManagementEnabled || project.EligibleManuscriptId == currentManuscriptId && currentManuscriptId.HasValue,
+            project.EligibilityNote, project.EligibilityReviewedAt,
+            CanReviewEligibility = manages && project.QualityManagementEnabled && project.Progress == ThesisProgress.ReadyForDefense,
+            RequiresReviewScore = project.QualityManagementEnabled && project.Progress is ThesisProgress.AdvisorReview or ThesisProgress.ReviewerReview,
             CanSubmit = self && eligible && project.StudentActive && midtermReady &&
                 (project.Progress == ThesisProgress.RevisionRequired || !pastDeadline && project.Progress is
                     ThesisProgress.AwaitingManuscript or ThesisProgress.AdvisorReturned or ThesisProgress.ReviewerReturned),
@@ -99,18 +106,25 @@ public sealed partial class GraduationThesesController
             CanPublish = manages && project.Progress == ThesisProgress.ReadyToPublish,
             CanViewArchive = primary,
             Result = lastRound is not null && (project.ResultPublishedAt.HasValue || manages && project.Progress == ThesisProgress.ReadyToPublish)
-                ? new { Decision = FinalDecision(lastRound.Decision), lastRound.Score, lastRound.Note } : null,
+                ? new { Decision = FinalDecision(lastRound.Decision), lastRound.Score, lastRound.Note, lastRound.AdvisorScore, lastRound.ReviewerScore, lastRound.DefenseScore,
+                    lastRound.AdvisorWeight, lastRound.ReviewerWeight, lastRound.DefenseWeight } : null,
             Manuscripts = manuscripts.Select(m => new
             {
                 m.Id, m.Version, m.IsDefenseRevision, m.CreatedAt, m.StudentNote, m.AdvisorApproved, m.AdvisorNote,
                 ReviewerId = manages ? m.ReviewerId : null,
                 ReviewerName = manages || advisor || m.IsReviewer ? m.ReviewerName : null,
                 m.AdmittedToDefense, m.ReviewerNote,
+                AdvisorScore = canSeeInternal || project.ResultPublishedAt.HasValue ? m.AdvisorScore : null,
+                ReviewerScore = canSeeInternal || m.IsReviewer || project.ResultPublishedAt.HasValue ? m.ReviewerScore : null,
                 Files = files.Where(f => f.ApprovalId == m.Id).Select(f => new { f.Id, f.FileName, f.Length })
             }),
             Rounds = rounds.Select(r => new
             {
                 r.Id, r.Round, r.ManuscriptId, r.PanelId, r.PanelName, r.StartsAt, r.Location,
+                AdvisorScore = canSeeInternal || panelMember && r.IsMember || project.ResultPublishedAt.HasValue ? r.AdvisorScore : null,
+                ReviewerScore = canSeeInternal || panelMember && r.IsMember || project.ResultPublishedAt.HasValue ? r.ReviewerScore : null,
+                DefenseScore = canSeeInternal || panelMember && r.IsMember || project.ResultPublishedAt.HasValue ? r.DefenseScore : null,
+                r.AdvisorWeight, r.ReviewerWeight, r.DefenseWeight,
                 Decision = canSeeInternal || panelMember && r.IsMember || project.ResultPublishedAt.HasValue ||
                     r.Decision is ThesisDefenseDecision.Revise or ThesisDefenseDecision.Redefend ? r.Decision : null,
                 Score = canSeeInternal || panelMember && r.IsMember || project.ResultPublishedAt.HasValue ? r.Score : null,
@@ -189,7 +203,7 @@ public sealed partial class GraduationThesesController
     [Authorize(Roles = SystemRoles.Teacher)]
     public async Task<IActionResult> AdviseManuscript(Guid id, Guid manuscriptId, ThesisProposalReview request, CancellationToken ct)
     {
-        var project = await AdvisorProjects().Include(x => x.Student).Include(x => x.Advisor)
+        var project = await AdvisorProjects().Include(x => x.Student).Include(x => x.Advisor).Include(x => x.Batch)
             .SingleOrDefaultAsync(x => x.Id == id, ct);
         if (project is null) return NotFound();
         if (project.Student!.UserId == UserScope.UserId || project.Advisor!.IsArchived || project.Advisor.Status != TeacherStatus.Active)
@@ -201,7 +215,10 @@ public sealed partial class GraduationThesesController
         if (request.Approved is null || request.Approved == false && string.IsNullOrWhiteSpace(request.Note))
             return Error(SharedResourceText.Get("GraduationTheses.Messages.ReviewDecisionRequired"));
 
+        if (project.Batch!.QualityManagementEnabled && !manuscript.IsDefenseRevision && request.Approved.Value && !ValidThesisScore(request.Score))
+            return Error(SharedResourceText.Get("GraduationTheses.Quality.ReviewScoreRequired"));
         manuscript.AdvisorApproved = request.Approved;
+        manuscript.AdvisorScore = request.Approved.Value ? request.Score : null;
         manuscript.AdvisorNote = request.Note?.Trim();
         manuscript.AdvisorReviewedAt = DateTime.UtcNow;
         manuscript.AdvisorReviewedByUserId = UserScope.UserId;
@@ -242,7 +259,7 @@ public sealed partial class GraduationThesesController
     [Authorize(Roles = SystemRoles.Teacher)]
     public async Task<IActionResult> ReviewManuscript(Guid id, Guid manuscriptId, ThesisProposalReview request, CancellationToken ct)
     {
-        var project = await ReviewProjects().Include(x => x.Student).SingleOrDefaultAsync(x => x.Id == id, ct);
+        var project = await ReviewProjects().Include(x => x.Student).Include(x => x.Batch).SingleOrDefaultAsync(x => x.Id == id, ct);
         if (project is null) return NotFound();
         if (project.Revision != request.Revision || project.Progress != ThesisProgress.ReviewerReview) return Stale();
         var manuscript = await LatestManuscript(id, ct);
@@ -252,7 +269,10 @@ public sealed partial class GraduationThesesController
         if (request.Approved is null || string.IsNullOrWhiteSpace(request.Note))
             return Error(SharedResourceText.Get("GraduationTheses.Messages.DefenseAdmissionReviewRequired"));
 
+        if (project.Batch!.QualityManagementEnabled && request.Approved.Value && !ValidThesisScore(request.Score))
+            return Error(SharedResourceText.Get("GraduationTheses.Quality.ReviewScoreRequired"));
         manuscript.AdmittedToDefense = request.Approved;
+        manuscript.ReviewerScore = request.Approved.Value ? request.Score : null;
         manuscript.ReviewerNote = request.Note.Trim();
         manuscript.ReviewedAt = DateTime.UtcNow;
         manuscript.ReviewedByUserId = UserScope.UserId;
@@ -382,10 +402,14 @@ public sealed partial class GraduationThesesController
     [Authorize(Roles = Managers)]
     public async Task<IActionResult> ScheduleDefense(Guid id, ThesisDefenseSchedule request, CancellationToken ct)
     {
-        var project = await ManagedProjects().Include(x => x.Student).SingleOrDefaultAsync(x => x.Id == id, ct);
+        var project = await ManagedProjects().Include(x => x.Student).Include(x => x.Batch).SingleOrDefaultAsync(x => x.Id == id, ct);
         if (project is null) return NotFound();
         if (project.Revision != request.Revision || project.Progress is not (ThesisProgress.ReadyForDefense or ThesisProgress.RedefenseRequired or ThesisProgress.DefenseScheduled))
             return Stale();
+        var currentManuscript = await LatestManuscript(id, ct);
+        if (project.Batch!.QualityManagementEnabled && (currentManuscript is null || project.EligibleManuscriptId != currentManuscript.Id ||
+            !ValidThesisScore(currentManuscript.AdvisorScore) || !ValidThesisScore(currentManuscript.ReviewerScore)))
+            return Error(SharedResourceText.Get("GraduationTheses.Quality.EligibilityRequired"));
         var panel = await db.ThesisDefensePanels.Include(x => x.Chair).SingleOrDefaultAsync(x => x.Id == request.PanelId && x.BatchId == project.BatchId, ct);
         if (panel is null) return Error(SharedResourceText.Get("GraduationTheses.Messages.DefensePanelRequired"));
         if (panel.Chair!.IsArchived || panel.Chair.Status != TeacherStatus.Active || panel.Chair.UserId is null)
@@ -408,7 +432,12 @@ public sealed partial class GraduationThesesController
             if (manuscript?.AdmittedToDefense != true) return Error(SharedResourceText.Get("GraduationTheses.Messages.ReviewedManuscriptRequired"));
             db.ThesisDefenseRounds.Add(new ThesisDefenseRound
             {
-                ProjectId = id, PanelId = panel.Id, ManuscriptId = manuscript.Id, Round = (last?.Round ?? 0) + 1
+                ProjectId = id, PanelId = panel.Id, ManuscriptId = manuscript.Id, Round = (last?.Round ?? 0) + 1,
+                AdvisorScore = project.Batch.QualityManagementEnabled ? manuscript.AdvisorScore : null,
+                ReviewerScore = project.Batch.QualityManagementEnabled ? manuscript.ReviewerScore : null,
+                AdvisorWeight = project.Batch.QualityManagementEnabled ? project.Batch.AdvisorWeight : 0,
+                ReviewerWeight = project.Batch.QualityManagementEnabled ? project.Batch.ReviewerWeight : 0,
+                DefenseWeight = project.Batch.QualityManagementEnabled ? project.Batch.DefenseWeight : 0
             });
         }
         panel.Revision = Guid.NewGuid();
@@ -445,7 +474,11 @@ public sealed partial class GraduationThesesController
             return Error(SharedResourceText.Get("GraduationTheses.Messages.DefenseResultInvalid"));
 
         round.Decision = request.Decision;
-        round.Score = request.Score;
+        round.DefenseScore = request.Score;
+        var weighted = round.AdvisorScore.HasValue && round.ReviewerScore.HasValue;
+        if (weighted && !ValidWeights(round.AdvisorWeight, round.ReviewerWeight, round.DefenseWeight))
+            return Error(SharedResourceText.Get("GraduationTheses.Quality.InvalidWeights"));
+        round.Score = weighted ? decimal.Round((round.AdvisorScore!.Value * round.AdvisorWeight + round.ReviewerScore!.Value * round.ReviewerWeight + request.Score!.Value * round.DefenseWeight) / 100m, 2, MidpointRounding.AwayFromZero) : request.Score;
         round.Note = request.Note?.Trim();
         round.DecidedAt = DateTime.UtcNow;
         round.DecidedByUserId = UserScope.UserId;
@@ -481,7 +514,7 @@ public sealed partial class GraduationThesesController
                 Result = x.DefenseRounds.OrderByDescending(r => r.Round).Select(r => new
                 {
                     Decision = r.Decision == ThesisDefenseDecision.Revise ? ThesisDefenseDecision.Passed : r.Decision,
-                    r.Score, r.Note
+                    r.Score, r.Note, r.AdvisorScore, r.ReviewerScore, r.DefenseScore, r.AdvisorWeight, r.ReviewerWeight, r.DefenseWeight
                 }).FirstOrDefault()
             }).ToListAsync(ct);
         return Ok(new { items, total, page, pageSize });

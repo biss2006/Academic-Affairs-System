@@ -18,8 +18,10 @@ namespace Jiaowu.Api.Tests;
 
 public sealed partial class GraduationThesesControllerTests
 {
-    [Fact]
-    public async Task ReviewAndDefensePinVersions_ChairRecordsRounds_StudentSeesFinalScoreOnlyAfterPublication()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReviewAndDefensePinVersions_ChairRecordsRounds_StudentSeesFinalScoreOnlyAfterPublication(bool quality)
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
@@ -49,6 +51,7 @@ public sealed partial class GraduationThesesControllerTests
         {
             Name = "Thesis 2032", GraduationYear = 2032, CollegeId = college.Id, AcademicTermId = term.Id,
             IsOpen = true, ProposalDeadline = DateOnly.FromDateTime(DateTime.UtcNow),
+            QualityManagementEnabled = quality, AdvisorWeight = 30, ReviewerWeight = 30, DefenseWeight = 40,
         };
         var project = new GraduationThesisProject
         {
@@ -71,18 +74,32 @@ public sealed partial class GraduationThesesControllerTests
             var collegeController = Controller(Guid.NewGuid(), SystemRoles.CollegeAdmin, DataScope.College, college.Id);
             var outsideController = Controller(Guid.NewGuid(), SystemRoles.CollegeAdmin, DataScope.College, Guid.NewGuid());
 
+            var expectedScore = quality ? 81.10m : 90.25m;
+            if (quality)
+            {
+                Assert.IsType<BadRequestObjectResult>(await collegeController.CreateBatch(new ThesisBatchCreate("Invalid weights", 2032,
+                    college.Id, term.Id, new DateOnly(2099, 5, 1), QualityManagementEnabled: true, AdvisorWeight: 40, ReviewerWeight: 40, DefenseWeight: 40), default));
+                await db.GraduationThesisProjects.Where(x => x.Id == project.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.ProposalStatus, ThesisProposalStatus.NotSubmitted));
+                db.ChangeTracker.Clear();
+                Assert.IsType<OkObjectResult>(await studentController.Submit(project.Id, Proposal(await Revision(), "%PDF-1.7 proposal"), default));
+                var approvedProposal = await db.ThesisProposalSubmissions.AsNoTracking().SingleAsync();
+                Assert.IsType<NoContentResult>(await advisorController.Review(project.Id, approvedProposal.Id, new ThesisProposalReview(true, null, await Revision()), default));
+            }
             Assert.IsType<NotFoundResult>(await reviewerController.Workflow(project.Id, default));
             Assert.IsType<NotFoundResult>(await outsideController.Workflow(project.Id, default));
             var beforeSubmit = Payload(await studentController.Workflow(project.Id, default));
             Assert.True(beforeSubmit.GetProperty("canSubmit").GetBoolean());
 
-            Assert.IsType<BadRequestObjectResult>(await studentController.SubmitManuscript(project.Id, Proposal(project.Revision, "not a PDF"), default));
-            Assert.IsType<OkObjectResult>(await studentController.SubmitManuscript(project.Id, Proposal(project.Revision, "%PDF-1.7 manuscript"), default));
+            Assert.IsType<BadRequestObjectResult>(await studentController.SubmitManuscript(project.Id, Proposal(await Revision(), "not a PDF"), default));
+            Assert.IsType<OkObjectResult>(await studentController.SubmitManuscript(project.Id, Proposal(await Revision(), "%PDF-1.7 manuscript"), default));
             var paper = await db.ThesisManuscripts.AsNoTracking().SingleAsync();
-            var file = await db.ApprovalAttachments.AsNoTracking().SingleAsync();
+            var file = await db.ApprovalAttachments.AsNoTracking().SingleAsync(x => x.ApprovalId == paper.Id);
             Assert.IsType<NotFoundResult>(await reviewerController.DownloadManuscript(project.Id, paper.Id, file.Id, default));
+            if (quality)
+                Assert.IsType<BadRequestObjectResult>(await advisorController.AdviseManuscript(project.Id, paper.Id,
+                    new ThesisProposalReview(true, "Missing score", await Revision()), default));
             Assert.IsType<NoContentResult>(await advisorController.AdviseManuscript(project.Id, paper.Id,
-                new ThesisProposalReview(true, "Ready for review", await Revision()), default));
+                new ThesisProposalReview(true, "Ready for review", await Revision(), quality ? 80m : null), default));
             Assert.IsType<BadRequestObjectResult>(await collegeController.AssignReviewer(project.Id, paper.Id,
                 new ThesisReviewerAssignment(advisor.Id, await Revision()), default));
             Assert.IsType<NoContentResult>(await collegeController.AssignReviewer(project.Id, paper.Id,
@@ -93,11 +110,17 @@ public sealed partial class GraduationThesesControllerTests
                 .GetProperty("total").GetInt32());
             Assert.IsType<EmptyResult>(await reviewerController.DownloadManuscript(project.Id, paper.Id, file.Id, default));
             Assert.IsType<NoContentResult>(await reviewerController.ReviewManuscript(project.Id, paper.Id,
-                new ThesisProposalReview(true, "Suitable for defense", await Revision()), default));
+                new ThesisProposalReview(true, "Suitable for defense", await Revision(), quality ? 70m : null), default));
             Assert.IsType<OkObjectResult>(await collegeController.CreateDefensePanel(batch.Id,
                 new ThesisDefensePanelRequest("Panel A", DateTimeOffset.UtcNow, "Room 403", chair.Id, [reviewer.Id]), default));
             var panel = await db.ThesisDefensePanels.AsNoTracking().SingleAsync();
             Assert.IsType<OkObjectResult>(await collegeController.DefensePanels(batch.Id, default));
+            if (quality)
+            {
+                Assert.IsType<BadRequestObjectResult>(await collegeController.ScheduleDefense(project.Id, new ThesisDefenseSchedule(panel.Id, await Revision()), default));
+                Assert.IsType<NotFoundResult>(await outsideController.ReviewDefenseEligibility(project.Id, new ThesisProposalReview(true, "Checked", await Revision()), default));
+                Assert.IsType<NoContentResult>(await collegeController.ReviewDefenseEligibility(project.Id, new ThesisProposalReview(true, "Checked", await Revision()), default));
+            }
             Assert.IsType<NoContentResult>(await collegeController.ScheduleDefense(project.Id,
                 new ThesisDefenseSchedule(panel.Id, await Revision()), default));
             var firstRound = await db.ThesisDefenseRounds.AsNoTracking().SingleAsync();
@@ -130,6 +153,12 @@ public sealed partial class GraduationThesesControllerTests
             Assert.IsType<NotFoundResult>(await reviewerController.DownloadManuscript(project.Id, revised.Id, revisionFile.Id, default));
             Assert.IsType<NoContentResult>(await advisorController.AdviseManuscript(project.Id, revised.Id,
                 new ThesisProposalReview(true, null, await Revision()), default));
+            if (quality)
+            {
+                var snapshot = await db.ThesisDefenseRounds.AsNoTracking().SingleAsync(x => x.Round == 2);
+                Assert.Equal(80m, snapshot.AdvisorScore); Assert.Equal(70m, snapshot.ReviewerScore);
+                Assert.Equal(90.25m, snapshot.DefenseScore); Assert.Equal(81.10m, snapshot.Score);
+            }
 
             var resultList = Payload(await collegeController.BatchResults(batch.Id, ct: default));
             Assert.Equal("Passed", resultList.GetProperty("items")[0].GetProperty("result").GetProperty("decision").GetString());
@@ -140,7 +169,7 @@ public sealed partial class GraduationThesesControllerTests
             Assert.True(published.GetProperty("canViewArchive").GetBoolean());
             Assert.False(Payload(await reviewerController.Workflow(project.Id, default)).GetProperty("canViewArchive").GetBoolean());
             Assert.False(Payload(await chairController.Workflow(project.Id, default)).GetProperty("canViewArchive").GetBoolean());
-            Assert.Equal(90.25m, published.GetProperty("result").GetProperty("score").GetDecimal());
+            Assert.Equal(expectedScore, published.GetProperty("result").GetProperty("score").GetDecimal());
             Assert.Equal("Passed", published.GetProperty("result").GetProperty("decision").GetString());
             Assert.Equal(ThesisDefenseDecision.Revise, (await db.ThesisDefenseRounds.AsNoTracking().SingleAsync(x => x.Id == secondRound.Id)).Decision);
             Assert.IsType<ConflictObjectResult>(await collegeController.PublishResults(batch.Id, await PublishRequest(), default));
@@ -158,6 +187,11 @@ public sealed partial class GraduationThesesControllerTests
             Assert.IsType<OkObjectResult>(await studentController.SubmitFinal(project.Id,
                 Proposal(await Revision(), "%PDF-1.7 final v1"), default));
             var final1 = await db.ThesisFinalSubmissions.AsNoTracking().SingleAsync();
+            if (quality)
+            {
+                Assert.IsType<ConflictObjectResult>(await collegeController.ReviewFinal(project.Id, final1.Id, new ThesisProposalReview(true, null, await Revision()), default));
+                Assert.IsType<NoContentResult>(await advisorController.AdviseFinal(project.Id, final1.Id, new ThesisProposalReview(true, "Final checked", await Revision()), default));
+            }
             Assert.Equal(1, Payload(await collegeController.BatchProjects(batch.Id, null, null, archiveStatus: ThesisArchiveStatus.Pending))
                 .GetProperty("total").GetInt32());
             Assert.IsType<BadRequestObjectResult>(await collegeController.ReviewFinal(project.Id, final1.Id,
@@ -169,8 +203,22 @@ public sealed partial class GraduationThesesControllerTests
             Assert.IsType<OkObjectResult>(await studentController.SubmitFinal(project.Id,
                 Proposal(await Revision(), "%PDF-1.7 final v2"), default));
             var final2 = await db.ThesisFinalSubmissions.AsNoTracking().SingleAsync(x => x.Version == 2);
+            if (quality)
+            {
+                Assert.IsType<ConflictObjectResult>(await collegeController.ReviewFinal(project.Id, final2.Id, new ThesisProposalReview(true, null, await Revision()), default));
+                Assert.IsType<NoContentResult>(await advisorController.AdviseFinal(project.Id, final2.Id, new ThesisProposalReview(true, "Final checked", await Revision()), default));
+            }
             Assert.IsType<ConflictObjectResult>(await collegeController.ReviewFinal(project.Id, final1.Id,
                 new ThesisProposalReview(true, null, await Revision()), default));
+            if (quality)
+            {
+                await db.ThesisProposalSubmissions.ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, ThesisProposalStatus.Returned));
+                db.ChangeTracker.Clear();
+                Assert.IsType<BadRequestObjectResult>(await collegeController.ReviewFinal(project.Id, final2.Id,
+                    new ThesisProposalReview(true, null, await Revision()), default));
+                await db.ThesisProposalSubmissions.ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, ThesisProposalStatus.Approved));
+                db.ChangeTracker.Clear();
+            }
             Assert.IsType<NoContentResult>(await collegeController.ReviewFinal(project.Id, final2.Id,
                 new ThesisProposalReview(true, null, await Revision()), default));
             Assert.IsType<BadRequestObjectResult>(await studentController.SubmitFinal(project.Id,
@@ -183,10 +231,15 @@ public sealed partial class GraduationThesesControllerTests
             var exported = Assert.IsType<FileContentResult>(await collegeController.ExportArchive(batch.Id, default));
             using var workbook = new XLWorkbook(new MemoryStream(exported.FileContents));
             Assert.Equal("S1", workbook.Worksheet("结果台账").Cell(2, 5).GetString());
-            Assert.Equal(90.25, workbook.Worksheet("结果台账").Cell(2, 9).GetDouble());
+            Assert.Equal((double)expectedScore, workbook.Worksheet("结果台账").Cell(2, 9).GetDouble());
+            if (quality)
+            {
+                Assert.Equal(80, workbook.Worksheet("结果台账").Cell(2, 15).GetDouble());
+                Assert.Equal(30, workbook.Worksheet("结果台账").Cell(2, 18).GetDouble());
+            }
             Assert.Equal("已锁定", workbook.Worksheet("结果台账").Cell(2, 12).GetString());
-            Assert.Equal("已退回", workbook.Worksheet("材料清单").Cell(4, 9).GetString());
-            Assert.Equal("已锁定", workbook.Worksheet("材料清单").Cell(5, 9).GetString());
+            Assert.Equal("已退回", workbook.Worksheet("材料清单").Cell(quality ? 5 : 4, 9).GetString());
+            Assert.Equal("已锁定", workbook.Worksheet("材料清单").Cell(quality ? 6 : 5, 9).GetString());
 
             Task<Guid> Revision() => db.GraduationThesisProjects.Where(x => x.Id == project.Id).Select(x => x.Revision).SingleAsync();
             async Task<ThesisPublishRequest> PublishRequest() => new([new ThesisResultRevision(project.Id, await Revision())]);

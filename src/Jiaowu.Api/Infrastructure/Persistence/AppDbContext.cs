@@ -1716,6 +1716,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         });
         builder.Entity<GraduationThesisProject>(entity =>
         {
+            entity.Property(x => x.EligibilityNote).HasMaxLength(1000);
             entity.Property(x => x.Title).HasMaxLength(200);
             entity.Property(x => x.Revision).IsConcurrencyToken();
             entity.HasIndex(x => new { x.StudentId, x.GraduationYear }).IsUnique();
@@ -1725,6 +1726,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         });
         builder.Entity<ThesisFinalSubmission>(entity =>
         {
+            entity.Property(x => x.AdvisorNote).HasMaxLength(1000);
             entity.Property(x => x.StudentNote).HasMaxLength(1000);
             entity.Property(x => x.ReviewNote).HasMaxLength(1000);
             entity.HasIndex(x => new { x.ProjectId, x.Version }).IsUnique();
@@ -1732,6 +1734,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         });
         builder.Entity<ThesisManuscript>(entity =>
         {
+            entity.Property(x => x.AdvisorScore).HasPrecision(5, 2);
+            entity.Property(x => x.ReviewerScore).HasPrecision(5, 2);
             entity.Property(x => x.StudentNote).HasMaxLength(1000);
             entity.Property(x => x.AdvisorNote).HasMaxLength(1000);
             entity.Property(x => x.ReviewerNote).HasMaxLength(1000);
@@ -1757,6 +1761,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         });
         builder.Entity<ThesisDefenseRound>(entity =>
         {
+            entity.Property(x => x.AdvisorScore).HasPrecision(5, 2);
+            entity.Property(x => x.ReviewerScore).HasPrecision(5, 2);
+            entity.Property(x => x.DefenseScore).HasPrecision(5, 2);
             entity.Property(x => x.Score).HasPrecision(5, 2);
             entity.Property(x => x.Note).HasMaxLength(1000);
             entity.HasIndex(x => new { x.ProjectId, x.Round }).IsUnique();

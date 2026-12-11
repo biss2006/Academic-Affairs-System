@@ -14,6 +14,7 @@ export default {
     "export": "Export results and materials",
     "statusLabel": "Archive status",
     "status": {
+      "AdvisorPending": "Awaiting advisor confirmation",
       "Pending": "Awaiting college confirmation",
       "Returned": "Final version returned",
       "Locked": "Archive locked"

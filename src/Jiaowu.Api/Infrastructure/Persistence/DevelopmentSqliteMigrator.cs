@@ -1362,6 +1362,25 @@ public sealed class DevelopmentSqliteMigrator(
             """CREATE INDEX IF NOT EXISTS "IX_ThesisProcessRecords_ProjectId_Kind_CreatedAt" ON "ThesisProcessRecords" ("ProjectId", "Kind", "CreatedAt");"""
         ]);
         await ApplyMigrationAsync("20261211_thesis_process", processStatements, cancellationToken);
+        var qualityDefinitions = new (string Table, string Name, string Definition)[] {
+            ("GraduationThesisBatches", "QualityManagementEnabled", "INTEGER NOT NULL DEFAULT 0"),
+            ("GraduationThesisBatches", "AdvisorWeight", "INTEGER NOT NULL DEFAULT 0"),
+            ("GraduationThesisBatches", "ReviewerWeight", "INTEGER NOT NULL DEFAULT 0"),
+            ("GraduationThesisBatches", "DefenseWeight", "INTEGER NOT NULL DEFAULT 0"),
+            ("GraduationThesisProjects", "EligibleManuscriptId", "TEXT NULL"),
+            ("GraduationThesisProjects", "EligibilityNote", "TEXT NULL"),
+            ("GraduationThesisProjects", "EligibilityReviewedByUserId", "TEXT NULL"),
+            ("GraduationThesisProjects", "EligibilityReviewedAt", "datetime(6) NULL"),
+            ("ThesisManuscripts", "AdvisorScore", "TEXT NULL"), ("ThesisManuscripts", "ReviewerScore", "TEXT NULL"),
+            ("ThesisDefenseRounds", "AdvisorScore", "TEXT NULL"), ("ThesisDefenseRounds", "ReviewerScore", "TEXT NULL"),
+            ("ThesisDefenseRounds", "DefenseScore", "TEXT NULL"),
+            ("ThesisDefenseRounds", "AdvisorWeight", "INTEGER NOT NULL DEFAULT 0"),
+            ("ThesisDefenseRounds", "ReviewerWeight", "INTEGER NOT NULL DEFAULT 0"),
+            ("ThesisDefenseRounds", "DefenseWeight", "INTEGER NOT NULL DEFAULT 0"),
+            ("ThesisFinalSubmissions", "AdvisorApproved", "INTEGER NULL"), ("ThesisFinalSubmissions", "AdvisorNote", "TEXT NULL"),
+            ("ThesisFinalSubmissions", "AdvisorReviewedByUserId", "TEXT NULL"), ("ThesisFinalSubmissions", "AdvisorReviewedAt", "datetime(6) NULL")
+        };
+        // Run after the existing manuscript and archive tables have been created below.
 
         var thesisBatchColumns = await db.Database.SqlQueryRaw<string>(
             """SELECT name AS "Value" FROM pragma_table_info('GraduationThesisBatches')""").ToListAsync(cancellationToken);
@@ -1396,6 +1415,15 @@ public sealed class DevelopmentSqliteMigrator(
             """,
             """CREATE UNIQUE INDEX IF NOT EXISTS "IX_ThesisFinalSubmissions_ProjectId_Version" ON "ThesisFinalSubmissions" ("ProjectId", "Version");"""
         ], cancellationToken);
+        var qualityStatements = new List<string>();
+        foreach (var table in qualityDefinitions.GroupBy(x => x.Table))
+        {
+            var existingColumns = await db.Database.SqlQuery<string>(
+                $"SELECT name AS \"Value\" FROM pragma_table_info({table.Key})").ToListAsync(cancellationToken);
+            qualityStatements.AddRange(table.Where(x => !existingColumns.Contains(x.Name))
+                .Select(x => $"ALTER TABLE {x.Table} ADD COLUMN {x.Name} {x.Definition};"));
+        }
+        await ApplyMigrationAsync("20261211_thesis_quality", qualityStatements, cancellationToken);
         await ApplyMigrationAsync("20261210_file_preview_settings",
         [
             """

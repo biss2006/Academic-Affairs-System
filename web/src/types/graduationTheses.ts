@@ -1,5 +1,5 @@
 export type ProposalStatus = 'NotSubmitted' | 'Pending' | 'Returned' | 'Approved'
-export type ThesisArchiveStatus = 'Pending' | 'Returned' | 'Locked'
+export type ThesisArchiveStatus = 'Pending' | 'Returned' | 'Locked' | 'AdvisorPending'
 
 export interface ThesisBatch {
   id: string
@@ -15,6 +15,10 @@ export interface ThesisBatch {
   isOpen: boolean
   selectionEnabled: boolean
   processManagementEnabled: boolean
+  qualityManagementEnabled: boolean
+  advisorWeight: number
+  reviewerWeight: number
+  defenseWeight: number
   selectionDeadline: string | null
   studentCount: number
   pendingCount: number
@@ -72,6 +76,8 @@ export type ThesisProgress =
 export type DefenseDecision = 'Passed' | 'Revise' | 'Redefend' | 'Failed'
 
 export interface ThesisManuscript {
+  advisorScore: number | null
+  reviewerScore: number | null
   id: string
   version: number
   isDefenseRevision: boolean
@@ -87,6 +93,12 @@ export interface ThesisManuscript {
 }
 
 export interface DefenseResult {
+  advisorScore?: number | null
+  reviewerScore?: number | null
+  defenseScore?: number | null
+  advisorWeight?: number
+  reviewerWeight?: number
+  defenseWeight?: number
   decision: DefenseDecision | null
   score: number | null
   note: string | null
@@ -116,6 +128,14 @@ export interface DefensePanel {
 }
 
 export interface ThesisWorkflow {
+  qualityManagementEnabled: boolean
+  advisorWeight: number
+  reviewerWeight: number
+  defenseWeight: number
+  eligibilityApproved: boolean
+  eligibilityNote: string | null
+  canReviewEligibility: boolean
+  requiresReviewScore: boolean
   midtermReady: boolean
   id: string
   batchId: string
