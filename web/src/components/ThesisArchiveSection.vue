@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AttachmentPicker from './AttachmentPicker.vue'
 import AttachmentFileList from './AttachmentFileList.vue'
@@ -27,7 +27,7 @@ interface ArchiveDetail {
 }
 
 const props = defineProps<{ projectId: string }>()
-const emit = defineEmits<{ changed: [] }>()
+const emit = defineEmits<{ changed: []; busy: [value: boolean] }>()
 const { t, locale } = useI18n()
 const archive = ref<ArchiveDetail>()
 const errorText = ref('')
@@ -36,7 +36,8 @@ const saving = ref(false)
 const upload = ref(false)
 const note = ref('')
 const files = ref<File[]>([])
-const base = `/graduation-theses/projects/${props.projectId}`
+function path(id = props.projectId) { return `/graduation-theses/projects/${id}` }
+let requestId = 0
 
 function dateText(value: string) {
   return new Intl.DateTimeFormat(locale.value, {
@@ -45,22 +46,32 @@ function dateText(value: string) {
 }
 
 async function load() {
+  const request = ++requestId
+  const id = props.projectId
   loading.value = true
   errorText.value = ''
   try {
-    archive.value = (await http.get<ArchiveDetail>(`${base}/archive`)).data
+    const { data } = await http.get<ArchiveDetail>(`${path(id)}/archive`)
+    if (request === requestId) archive.value = data
   } catch (error) {
-    errorText.value = apiErrorMessage(error)
+    if (request === requestId) errorText.value = apiErrorMessage(error)
   } finally {
-    loading.value = false
+    if (request === requestId) loading.value = false
   }
 }
 
-onMounted(load)
+watch(() => props.projectId, () => {
+  archive.value = undefined
+  upload.value = false
+  files.value = []
+  note.value = ''
+  void load()
+}, { immediate: true })
 
 async function save(action: () => Promise<unknown>, message: string) {
   if (saving.value) return
   saving.value = true
+  emit('busy', true)
   try {
     await action()
     ElMessage.success(t(message))
@@ -73,6 +84,7 @@ async function save(action: () => Promise<unknown>, message: string) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
   } finally {
     saving.value = false
+    emit('busy', false)
   }
 }
 
@@ -84,7 +96,8 @@ async function submit() {
   form.append('Revision', current.revision)
   form.append('Note', note.value.trim())
   form.append('Files', file)
-  await save(() => http.post(`${base}/final-submissions`, form), 'thesisArchive.submitted')
+  const id = props.projectId
+  await save(() => http.post(`${path(id)}/final-submissions`, form), 'thesisArchive.submitted')
 }
 
 async function review(approved: boolean) {
@@ -92,18 +105,20 @@ async function review(approved: boolean) {
   const version = current?.versions[0]
   if (!current?.canReview || !version) return
   if (!approved && !note.value.trim()) return ElMessage.warning(t('thesisArchive.returnReason'))
+  const id = props.projectId
+  const comment = note.value.trim()
   await save(async () => {
     if (approved)
       await ElMessageBox.confirm(t('thesisArchive.lockConfirm'), t('thesisArchive.lock'), { type: 'warning' })
-    return http.post(`${base}/final-submissions/${version.id}/review`, {
-      approved, note: note.value.trim(), revision: current.revision,
+    return http.post(`${path(id)}/final-submissions/${version.id}/review`, {
+      approved, note: comment, revision: current.revision,
     })
   }, approved ? 'thesisArchive.locked' : 'thesisArchive.returned')
 }
 
 async function download(version: FinalVersion, file: ProposalFile) {
   try {
-    await downloadApiFile(`${base}/final-submissions/${version.id}/attachments/${file.id}`, file.fileName, undefined, file.fileName)
+    await downloadApiFile(`${path()}/final-submissions/${version.id}/attachments/${file.id}`, file.fileName, undefined, file.fileName)
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
   }
@@ -119,12 +134,13 @@ async function download(version: FinalVersion, file: ProposalFile) {
     <template v-if="archive?.eligible">
       <p v-if="!archive.versions.length">{{ t('thesisArchive.waiting') }}</p>
       <el-button v-if="archive.canSubmit && !upload" type="primary" @click="upload = true">{{ t('thesisArchive.submit') }}</el-button>
-      <el-form v-if="archive.canSubmit && upload" label-position="top" @submit.prevent="submit">
+      <el-form v-if="archive.canSubmit && upload" :disabled="saving" label-position="top" @submit.prevent="submit">
         <el-form-item :label="t('thesis.note')">
           <el-input v-model="note" type="textarea" :rows="2" maxlength="1000" />
         </el-form-item>
         <AttachmentPicker policy-endpoint="/graduation-theses/final-policy" @change="files = $event" />
         <el-button native-type="submit" type="primary" :loading="saving" :disabled="files.length !== 1">{{ t('thesisArchive.submit') }}</el-button>
+        <el-button :disabled="saving" @click="upload = false; files = []; note = ''">{{ t('thesis.cancel') }}</el-button>
       </el-form>
       <article v-for="version in archive.versions" :key="version.id" class="archive-version">
         <div class="archive-heading">
@@ -139,7 +155,7 @@ async function download(version: FinalVersion, file: ProposalFile) {
         <p v-if="version.reviewedAt">{{ t('thesisArchive.reviewedAt', { date: dateText(version.reviewedAt) }) }}</p>
         <p v-if="version.reviewNote">{{ version.reviewNote }}</p>
       </article>
-      <el-form v-if="archive.canReview" label-position="top" @submit.prevent>
+      <el-form v-if="archive.canReview" :disabled="saving" label-position="top" @submit.prevent>
         <el-form-item :label="t('thesis.reviewNote')">
           <el-input v-model="note" type="textarea" :rows="2" maxlength="1000" />
         </el-form-item>

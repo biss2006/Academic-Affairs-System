@@ -30,6 +30,7 @@ export default {
     "supervisor": "Advisor",
     "searchAdvisor": "Search by name or staff ID",
     "search": "Search",
+    "resetFilters": "Reset filters",
     "projectSearch": "Student ID, name or thesis title",
     "status": "Proposal status",
     "view": "View proposal",

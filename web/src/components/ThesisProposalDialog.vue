@@ -101,7 +101,9 @@ async function save(approved?: boolean) {
     :close-on-press-escape="!saving" @close="emit('close')"
   >
     <div v-loading="loading" class="proposal-detail">
-      <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" />
+      <el-alert v-if="error" :title="error" type="error" show-icon :closable="false">
+        <el-button v-if="projectId" link type="primary" @click="load(projectId)">{{ t('common.reload') }}</el-button>
+      </el-alert>
       <template v-if="project">
         <header class="proposal-heading">
           <div>

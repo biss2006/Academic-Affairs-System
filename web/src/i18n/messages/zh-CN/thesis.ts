@@ -30,6 +30,7 @@ export default {
     "supervisor": "导师",
     "searchAdvisor": "输入姓名或工号搜索",
     "search": "搜索",
+    "resetFilters": "重置筛选",
     "projectSearch": "学号、学生姓名或论文题目",
     "status": "开题状态",
     "view": "查看开题",

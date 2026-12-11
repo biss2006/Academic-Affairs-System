@@ -137,6 +137,9 @@ public sealed partial class GraduationThesesControllerTests
             Assert.IsType<NotFoundResult>(await outsideController.PublishResults(batch.Id, await PublishRequest(), default));
             Assert.IsType<NoContentResult>(await collegeController.PublishResults(batch.Id, await PublishRequest(), default));
             var published = Payload(await studentController.Workflow(project.Id, default));
+            Assert.True(published.GetProperty("canViewArchive").GetBoolean());
+            Assert.False(Payload(await reviewerController.Workflow(project.Id, default)).GetProperty("canViewArchive").GetBoolean());
+            Assert.False(Payload(await chairController.Workflow(project.Id, default)).GetProperty("canViewArchive").GetBoolean());
             Assert.Equal(90.25m, published.GetProperty("result").GetProperty("score").GetDecimal());
             Assert.Equal("Passed", published.GetProperty("result").GetProperty("decision").GetString());
             Assert.Equal(ThesisDefenseDecision.Revise, (await db.ThesisDefenseRounds.AsNoTracking().SingleAsync(x => x.Id == secondRound.Id)).Decision);
@@ -144,6 +147,13 @@ public sealed partial class GraduationThesesControllerTests
             Assert.Single(await db.Notifications.Where(x => x.UserId == studentUser.Id && x.Title == "毕业论文答辩结果已发布").ToListAsync());
 
             Assert.True(Payload(await studentController.ArchiveDetails(project.Id, default)).GetProperty("canSubmit").GetBoolean());
+            await db.Students.Where(x => x.Id == student.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.IsArchived, true));
+            db.ChangeTracker.Clear();
+            Assert.False(Payload(await studentController.ArchiveDetails(project.Id, default)).GetProperty("canSubmit").GetBoolean());
+            Assert.IsType<BadRequestObjectResult>(await studentController.SubmitFinal(project.Id,
+                Proposal(await Revision(), "%PDF-1.7 archived student"), default));
+            await db.Students.Where(x => x.Id == student.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.IsArchived, false));
+            db.ChangeTracker.Clear();
             Assert.IsType<NotFoundResult>(await outsideController.ExportArchive(batch.Id, default));
             Assert.IsType<OkObjectResult>(await studentController.SubmitFinal(project.Id,
                 Proposal(await Revision(), "%PDF-1.7 final v1"), default));

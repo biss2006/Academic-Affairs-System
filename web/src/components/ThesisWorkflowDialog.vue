@@ -24,6 +24,7 @@ const decision = ref<DefenseDecision>()
 const decisions: DefenseDecision[] = ['Passed', 'Revise', 'Redefend', 'Failed']
 const loading = ref(false)
 const saving = ref(false)
+const archiveSaving = ref(false)
 const errorText = ref('')
 const latest = computed(() => workflow.value?.manuscripts[0])
 const lastRound = computed(() => workflow.value?.rounds[0])
@@ -170,9 +171,11 @@ function versionNumber(id: string) {
 
 <template>
   <el-dialog :model-value="Boolean(projectId)" :title="t('thesisDefense.workflow')" width="min(720px, 94vw)"
-    :close-on-click-modal="false" :show-close="!saving" :close-on-press-escape="!saving" @close="emit('close')">
+    :close-on-click-modal="false" :show-close="!saving && !archiveSaving" :close-on-press-escape="!saving && !archiveSaving" @close="emit('close')">
     <div v-loading="loading" class="thesis-workflow">
-      <el-alert v-if="errorText" :title="errorText" type="error" :closable="false" show-icon />
+      <el-alert v-if="errorText" :title="errorText" type="error" :closable="false" show-icon>
+        <el-button v-if="projectId" link type="primary" @click="load(projectId)">{{ t('common.reload') }}</el-button>
+      </el-alert>
       <template v-if="workflow">
         <header class="workflow-heading">
           <div>
@@ -261,8 +264,8 @@ function versionNumber(id: string) {
           <el-button type="primary" :loading="saving" @click="publish">{{ t('thesisDefense.publishOne') }}</el-button>
         </div>
 
-        <ThesisArchiveSection v-if="workflow.resultPublishedAt && workflow.result?.decision === 'Passed'"
-          :key="workflow.id" :project-id="workflow.id" @changed="emit('changed')" />
+        <ThesisArchiveSection v-if="workflow.canViewArchive && workflow.resultPublishedAt && workflow.result?.decision === 'Passed'"
+          :key="workflow.id" :project-id="workflow.id" @busy="archiveSaving = $event" @changed="emit('changed')" />
 
         <section v-if="workflow.proposalStatus === 'Approved'">
           <h4>{{ t('thesisDefense.manuscriptHistory') }}</h4>

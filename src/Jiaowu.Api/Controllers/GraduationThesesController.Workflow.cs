@@ -95,6 +95,7 @@ public sealed partial class GraduationThesesController
             CanSchedule = manages && project.Progress is ThesisProgress.ReadyForDefense or ThesisProgress.RedefenseRequired or ThesisProgress.DefenseScheduled,
             CanRecordDefense = panelMember && lastRound?.IsChair == true && project.Progress == ThesisProgress.DefenseScheduled,
             CanPublish = manages && project.Progress == ThesisProgress.ReadyToPublish,
+            CanViewArchive = primary,
             Result = lastRound is not null && (project.ResultPublishedAt.HasValue || manages && project.Progress == ThesisProgress.ReadyToPublish)
                 ? new { Decision = FinalDecision(lastRound.Decision), lastRound.Score, lastRound.Note } : null,
             Manuscripts = manuscripts.Select(m => new

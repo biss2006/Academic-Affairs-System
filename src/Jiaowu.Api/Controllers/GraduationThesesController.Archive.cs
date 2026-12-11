@@ -36,6 +36,7 @@ public sealed partial class GraduationThesesController
             Eligible = eligible,
             project.Revision,
             CanSubmit = eligible && UserScope.IsInRole(SystemRoles.Student) && project.Student!.UserId == UserScope.UserId &&
+                !project.Student.IsArchived && project.Student.Status == StudentStatus.Active &&
                 (latest is null || latest.Status == ThesisArchiveStatus.Returned),
             CanReview = managed && eligible && latest?.Status == ThesisArchiveStatus.Pending,
             Versions = versions.Select(x => new
@@ -60,9 +61,11 @@ public sealed partial class GraduationThesesController
     [RequestFormLimits(MultipartBodyLengthLimit = 105_000_000)]
     public async Task<IActionResult> SubmitFinal(Guid id, [FromForm] ThesisProposalCreate request, CancellationToken ct)
     {
-        var project = await StudentProjects().SingleOrDefaultAsync(x => x.Id == id, ct);
+        var project = await StudentProjects().Include(x => x.Student).SingleOrDefaultAsync(x => x.Id == id, ct);
         if (project is null) return NotFound();
         if (project.Revision != request.Revision) return Stale();
+        if (project.Student!.IsArchived || project.Student.Status != StudentStatus.Active)
+            return Error("请先完成开题审核，并确认学籍状态允许提交论文。");
         if (!await CanArchive(project, ct))
             return Error("论文通过且结果发布后，学生才可提交归档定稿。");
         var latest = await LatestFinal(id, ct);

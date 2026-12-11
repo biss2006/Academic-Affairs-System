@@ -60,6 +60,7 @@ const saving = ref(false)
 const loadError = ref('')
 let listRequest = 0
 let batchRequest = 0
+let initializationRequest = 0
 
 const colleges = ref<ReferenceItem[]>([])
 const terms = ref<ReferenceItem[]>([])
@@ -111,6 +112,8 @@ async function loadBatches(preferredId = batchId.value) {
     batchId.value = data.find(item => item.id === preferredId)?.id ?? data[0]?.id ?? ''
   } catch (cause) {
     if (request === batchRequest && mode.value === 'manage') {
+      batches.value = []
+      batchId.value = ''
       loadError.value = apiErrorMessage(cause)
     }
   } finally {
@@ -121,6 +124,8 @@ async function loadBatches(preferredId = batchId.value) {
 async function loadProjects() {
   const request = ++listRequest
   loadError.value = ''
+  projects.value = []
+  total.value = 0
   const path = mode.value === 'manage' && batchId.value ? `batches/${batchId.value}/projects`
     : mode.value === 'advisor' ? 'advisees' : mode.value === 'student' ? 'my-projects'
       : mode.value === 'review' ? 'review-tasks' : mode.value === 'defense' ? 'defense-tasks' : null
@@ -156,6 +161,7 @@ async function applyFilter() {
 }
 
 async function initialize() {
+  const request = ++initializationRequest
   projects.value = []
   total.value = 0
   keyword.value = ''
@@ -164,13 +170,24 @@ async function initialize() {
   progress.value = mode.value === 'review' ? 'ReviewerReview' : mode.value === 'defense' ? 'DefenseScheduled' : undefined
   page.value = 1
   listRequest++
+  loading.value = false
   loadError.value = ''
   if (mode.value === 'manage') await loadBatches()
+  if (request !== initializationRequest) return
   if (mode.value !== 'manage' || batchId.value) await loadProjects()
+}
+
+async function resetFilters() {
+  keyword.value = ''
+  status.value = undefined
+  progress.value = undefined
+  archiveStatus.value = undefined
+  await applyFilter()
 }
 
 async function refresh() {
   if (mode.value === 'manage') await loadBatches()
+  if (loadError.value && mode.value === 'manage' && !batchId.value) return
   await loadProjects()
 }
 
@@ -393,6 +410,7 @@ async function removeStudent(row: ThesisProject) {
           <el-option v-for="value in archiveStatuses" :key="value" :value="value" :label="t(`thesisArchive.status.${value}`)" />
         </el-select>
         <el-button native-type="submit">{{ t('thesis.search') }}</el-button>
+        <el-button @click="resetFilters">{{ t('thesis.resetFilters') }}</el-button>
       </form>
       <el-table v-loading="loading" :data="projects" row-key="id" :empty-text="t('thesis.noProjects')">
         <el-table-column v-if="mode === 'manage'" prop="studentNumber" :label="t('thesis.studentNumber')" min-width="110" />
@@ -417,6 +435,14 @@ async function removeStudent(row: ThesisProject) {
             <span v-else>—</span>
           </template>
         </el-table-column>
+        <el-table-column v-if="mode === 'manage' || mode === 'student' || mode === 'advisor'" :label="t('thesisArchive.statusLabel')" min-width="130">
+          <template #default="{ row }">
+            <el-tag v-if="row.archiveStatus" :type="row.archiveStatus === 'Locked' ? 'success' : row.archiveStatus === 'Returned' ? 'warning' : 'info'">
+              {{ t(`thesisArchive.status.${row.archiveStatus}`) }}
+            </el-tag>
+            <span v-else>—</span>
+          </template>
+        </el-table-column>
         <el-table-column :label="t('thesis.rowActions')" :min-width="mode === 'manage' ? 300 : 160">
           <template #default="{ row }">
             <div class="thesis-buttons">
@@ -436,11 +462,12 @@ async function removeStudent(row: ThesisProject) {
           </template>
         </el-table-column>
       </el-table>
-      <el-pagination v-if="total > pageSize" v-model:current-page="page" :total="total" :page-size="pageSize" layout="prev, pager, next" @current-change="loadProjects" />
+      <el-pagination v-if="total > pageSize" v-model:current-page="page" :total="total" :page-size="pageSize" :disabled="loading" layout="total, prev, pager, next" @current-change="loadProjects" />
     </div>
 
-    <el-dialog v-model="batchDialog" :title="t(editingBatch ? 'thesis.edit' : 'thesis.create')" width="min(540px, 94vw)">
-      <el-form label-position="top" @submit.prevent="saveBatch">
+    <el-dialog v-model="batchDialog" :title="t(editingBatch ? 'thesis.edit' : 'thesis.create')" width="min(540px, 94vw)"
+      :close-on-click-modal="false" :show-close="!saving" :close-on-press-escape="!saving">
+      <el-form :disabled="saving" label-position="top" @submit.prevent="saveBatch">
         <el-form-item :label="t('thesis.batchName')" required>
           <el-input v-model="batchForm.name" maxlength="120" />
         </el-form-item>
@@ -474,8 +501,9 @@ async function removeStudent(row: ThesisProject) {
       </el-form>
     </el-dialog>
 
-    <el-dialog v-model="importDialog" :title="t('thesis.import')" width="min(580px, 94vw)">
-      <el-form label-position="top" @submit.prevent="importStudents">
+    <el-dialog v-model="importDialog" :title="t('thesis.import')" width="min(580px, 94vw)"
+      :close-on-click-modal="false" :show-close="!saving" :close-on-press-escape="!saving">
+      <el-form :disabled="saving" label-position="top" @submit.prevent="importStudents">
         <el-form-item :label="t('thesis.studentNumber')" required>
           <el-input v-model="studentNumbers" type="textarea" :rows="5" maxlength="19600" :placeholder="t('thesis.importHint')" />
         </el-form-item>

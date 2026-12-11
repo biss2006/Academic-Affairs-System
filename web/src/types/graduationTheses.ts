@@ -128,6 +128,7 @@ export interface ThesisWorkflow {
   canSchedule: boolean
   canRecordDefense: boolean
   canPublish: boolean
+  canViewArchive: boolean
   result: DefenseResult | null
   manuscripts: ThesisManuscript[]
   rounds: DefenseRound[]
