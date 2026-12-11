@@ -64,7 +64,7 @@ public sealed class StudentCurriculumController(
                 Student = studentProfile,
                 Plan = (object?)null,
                 Message =
-                    $"{student.AdministrativeClass.Grade} 级{student.AdministrativeClass.Major.Name}尚未发布培养方案。"
+                    SharedResourceText.Get("Curriculum.Plan.NotPublishedForCohort", student.AdministrativeClass.Grade, student.AdministrativeClass.Major.Name)
             });
         }
 

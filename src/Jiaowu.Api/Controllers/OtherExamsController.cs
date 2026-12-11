@@ -157,7 +157,9 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
         });
     }
 
-    private static readonly string[] ExportHeaders = ["学号", "姓名", "年级", "学院", "专业", "行政班", "参加次数", "分数", "等级", "合格结果", "备注"];
+    private static string[] ExportHeaders => TabularExport.LocalizeHeaders(
+        "StudentNumber", "Name", "Cohort", "College", "Major", "AdministrativeClass", "Attempts", "Score", "Level",
+        "PassResult", "Notes");
 
     [HttpGet("export-columns")]
     [Authorize(Roles = Managers)]
@@ -194,10 +196,10 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
             [x.StudentNumber, x.Name, x.Grade, x.College, x.Major, x.Class, x.AttemptNumber,
              x.Score, x.Level, x.IsPassed.HasValue ? x.IsPassed.Value ? "合格" : "不合格" : null, x.Notes]).ToList();
         if (columns is not null || format is not null)
-            return TabularExport.Create(this, "其他考试成绩", ExportHeaders, rows, columns, format);
-        var bytes = ExcelWorkbookHelper.Create("其他考试成绩",
+            return TabularExport.Create(this, SharedResourceText.Get("Exports.FileNames.OtherExamResults"), ExportHeaders, rows, columns, format);
+        var bytes = ExcelWorkbookHelper.Create(SharedResourceText.Get("Exports.FileNames.OtherExamResults"),
             ExportHeaders,
-            rows, ["导出内容按当前筛选生成，不受页面游标分页影响。"]);
+            rows, [SharedResourceText.Get("Exports.Notes.FilteredAcrossPages")]);
         return File(bytes, ExcelWorkbookHelper.ContentType,
             DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.OtherExamResults"), ".xlsx", batch.ExamCode ?? batch.Name, batch.ExamDate.ToString("yyyyMMdd")));
     }

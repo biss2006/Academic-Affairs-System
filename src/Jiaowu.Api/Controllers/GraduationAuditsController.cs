@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -321,10 +322,12 @@ public sealed class GraduationAuditsController(
                 .Sum(x => x.Max(item => item.Credits));
             var completion = CurriculumCompletionRules.Evaluate(
                 plan?.Modules ?? [],
-                passedCourseIds);
+                passedCourseIds,
+                CultureInfo.InvariantCulture);
             var missingCourseNames = plan is null
-                ? "未匹配已发布的培养方案"
-                : string.Join("、", completion.MissingRequirements);
+                ? SharedResourceText.GetDefault("Curriculum.Completion.NoMatchingPublishedPlan")
+                : string.Join(SharedResourceText.GetDefault("ApprovalForms.Formatting.ListSeparator"),
+                    completion.MissingRequirements);
             if (missingCourseNames.Length > 2000)
                 missingCourseNames = missingCourseNames[..2000];
             var failedCourseCount = studentGrades
@@ -425,7 +428,10 @@ public sealed class GraduationAuditsController(
         return NoContent();
     }
 
-    private static readonly string[] ExportHeaders = ["学号", "姓名", "学院", "专业", "班级", "应修学分", "已获学分", "必修完成", "未解决不及格", "未完成课程", "结论", "人工复核", "复核意见"];
+    private static string[] ExportHeaders => TabularExport.LocalizeHeaders(
+        "StudentNumber", "Name", "College", "Major", "Class", "RequiredCredits", "EarnedCredits",
+        "RequiredCourseCompletion", "UnresolvedFailures", "MissingCourses", "Conclusion", "ManualReview",
+        "ManualReviewComment");
 
     [HttpGet("export-columns")]
     [Authorize(Roles = Reviewers)]
@@ -482,8 +488,8 @@ public sealed class GraduationAuditsController(
                 x.MissingCourseNames, x.Conclusion == GraduationAuditConclusion.Eligible ? "符合毕业条件" : "暂不符合",
                 x.IsOverridden ? "是" : "否", x.ReviewComment]).ToList();
         if (columns is not null || format is not null)
-            return TabularExport.Create(this, "毕业资格审核", ExportHeaders, exportRows, columns, format);
-        var bytes = ExcelWorkbookHelper.Create("毕业资格审核",
+            return TabularExport.Create(this, SharedResourceText.Get("Exports.FileNames.GraduationAudit"), ExportHeaders, exportRows, columns, format);
+        var bytes = ExcelWorkbookHelper.Create(SharedResourceText.Get("Exports.FileNames.GraduationAudit"),
             ExportHeaders,
             exportRows);
         return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.GraduationAudit"), ".xlsx", batch.GraduationYear.ToString(), batch.EnrollmentYear.ToString()));

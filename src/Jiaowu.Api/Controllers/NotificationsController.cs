@@ -1086,7 +1086,7 @@ public sealed class NotificationsController(
                     null,
                     null,
                     ValidationProblem(
-                        $"单次最多指定 {MaximumSelectedRecipients} 名收件人。"));
+                        SharedResourceText.Get("Notifications.Recipients.SelectionLimit", MaximumSelectedRecipients)));
             }
 
             var authorizedIds = await source

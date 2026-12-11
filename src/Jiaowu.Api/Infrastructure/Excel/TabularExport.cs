@@ -7,6 +7,9 @@ namespace Jiaowu.Api.Infrastructure.Excel;
 
 public static class TabularExport
 {
+    public static string[] LocalizeHeaders(params string[] keys) =>
+        keys.Select(key => SharedResourceText.Get($"Exports.Columns.{key}")).ToArray();
+
     public static ActionResult Create(ControllerBase controller, string title, string[] headers,
         IReadOnlyList<IReadOnlyList<object?>> rows, string? columns, string? format)
     {

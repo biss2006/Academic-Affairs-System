@@ -2,8 +2,8 @@
 import CustomExportDialog from '../components/CustomExportDialog.vue'
 import { getDisplayLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
-const { t } = useI18n()
-import { computed, onMounted, reactive, ref } from 'vue'
+const { t, locale } = useI18n()
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Bell, Check, DataAnalysis, Download, Refresh, Search, Setting, Warning } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
@@ -78,17 +78,6 @@ function experimentStage(row: any): { label: string; type: TagType } {
   return { label: t('teachingMonitoring.noSheetShort'), type: 'info' }
 }
 
-function attentionReason(reason: string) {
-  const fixed: Record<string, string> = {
-    '课程成绩已退回': 'reasonGradeReturned', '已结课但课程成绩未发布': 'reasonGradeClosed',
-    '实验成绩已退回': 'reasonLabReturned', '已结课但实验成绩未全部发布': 'reasonLabClosed',
-  }
-  if (fixed[reason]) return t(`teachingMonitoring.${fixed[reason]}`)
-  const match = /^(课程|实验)成绩逾期 (\d+) 天$/.exec(reason)
-  if (match) return t(`teachingMonitoring.${match[1] === '课程' ? 'reasonGradeOverdue' : 'reasonLabOverdue'}`, { count: Number(match[2]) })
-  return reason
-}
-
 function dateTime(value?: string) {
   if (!value) return t('teachingMonitoring.noUpdate')
   return new Intl.DateTimeFormat(getDisplayLocale(), {
@@ -96,7 +85,10 @@ function dateTime(value?: string) {
   }).format(new Date(value))
 }
 
+let loadRequest = 0
+
 async function load() {
+  const request = ++loadRequest
   loading.value = true
   try {
     const { data } = await http.get('/teaching-monitoring', {
@@ -109,6 +101,7 @@ async function load() {
         pageSize: filters.pageSize,
       },
     })
+    if (request !== loadRequest) return
     items.value = data.items ?? []
     total.value = data.total ?? 0
     summary.value = data.summary ?? summary.value
@@ -117,9 +110,9 @@ async function load() {
     filters.page = data.page ?? filters.page
     filters.pageSize = data.pageSize ?? filters.pageSize
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    if (request === loadRequest) ElMessage.error(apiErrorMessage(error))
   } finally {
-    loading.value = false
+    if (request === loadRequest) loading.value = false
   }
 }
 
@@ -194,6 +187,10 @@ function openGrades(row: any) {
 function openExperimentGrades(row: any) {
   router.push({ path: '/experiment-grades', query: { keyword: row.taskNumber } })
 }
+
+watch(locale, () => {
+  if (filters.academicTermId) void load()
+})
 
 onMounted(async () => {
   try {
@@ -291,7 +288,7 @@ onMounted(async () => {
           </template>
         </el-table-column>
         <el-table-column :label="t('teachingMonitoring.deadlineIssues')" min-width="250">
-          <template #default="{ row }"><div class="deadline-cell"><span :class="{overdue:row.gradeOverdue}">{{ t('teachingMonitoring.courseDeadline', { date: dateTime(row.gradeDeadline) }) }}</span><span v-if="row.experiment.projectCount" :class="{overdue:row.experimentOverdue}">{{ t('teachingMonitoring.labDeadline', { date: dateTime(row.experimentGradeDeadline) }) }}</span><small v-for="reason in row.attentionReasons" :key="reason">{{ attentionReason(reason) }}</small><small v-if="row.lastReminderAt">{{ t('teachingMonitoring.lastReminder', { date: dateTime(row.lastReminderAt) }) }}</small></div></template>
+          <template #default="{ row }"><div class="deadline-cell"><span :class="{overdue:row.gradeOverdue}">{{ t('teachingMonitoring.courseDeadline', { date: dateTime(row.gradeDeadline) }) }}</span><span v-if="row.experiment.projectCount" :class="{overdue:row.experimentOverdue}">{{ t('teachingMonitoring.labDeadline', { date: dateTime(row.experimentGradeDeadline) }) }}</span><small v-for="reason in row.attentionReasons" :key="reason">{{ reason }}</small><small v-if="row.lastReminderAt">{{ t('teachingMonitoring.lastReminder', { date: dateTime(row.lastReminderAt) }) }}</small></div></template>
         </el-table-column>
         <el-table-column :label="t('dataQuality.modules.grades')" min-width="260">
           <template #default="{ row }">

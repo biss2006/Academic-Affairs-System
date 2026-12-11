@@ -1237,7 +1237,7 @@ public sealed class MakeupExamsController(
         if (endSlot is null)
             return (default, default,
                 ValidationProblem(
-                    $"结束节次 {startPeriod + periodCount - 1} 不在已配置的时间表中。"));
+                    SharedResourceText.Get("Exams.Session.EndPeriodOutsideTimetable", startPeriod + periodCount - 1)));
 
         return (
             examDate.ToDateTime(startSlot.StartsAt, DateTimeKind.Utc),

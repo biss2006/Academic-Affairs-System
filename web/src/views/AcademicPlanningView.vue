@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-const { t } = useI18n()
+const { t, locale } = useI18n()
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Delete, MagicStick, Refresh, Search } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
@@ -22,6 +22,8 @@ const keyword = ref('')
 const moduleFilter = ref('')
 const selectedCourseIds = ref<string[]>([])
 const batchSemester = ref<number>()
+let loadRequest = 0
+let simulationRequest = 0
 let simulationTimer: ReturnType<typeof setTimeout> | undefined
 
 const courses = computed<any[]>(() => payload.value?.courses ?? [])
@@ -77,36 +79,6 @@ const termSummaryMap = computed(() =>
     .map((item: any) => [item.semester, item])),
 )
 
-function termLabel(value?: string) {
-  if (!value) return ''
-  const match = /^(\d{4})—(\d{4}) 学年(秋季学期|春季学期)$/.exec(value)
-  return match ? t('academicPlanning.termLabel', { start: match[1], end: match[2], season: t(match[3] === '秋季学期' ? 'academicPlanning.autumn' : 'academicPlanning.spring') }) : value
-}
-
-function serverText(value: string) {
-  const fixed: Record<string, string> = {
-    '计划学期已到，且先修条件已满足': 'suggestionDue', '必修课程，按培养方案顺序推进': 'suggestionRequired',
-    '用于补足培养模块与总学分': 'suggestionElective', '模拟课程按顺利通过计算，不会写入成绩或正式选课。': 'assumptionPass',
-    '当前在读课程按本学期顺利完成计入预测。': 'assumptionCurrent',
-  }
-  if (fixed[value]) return t(`academicPlanning.${fixed[value]}`)
-  const limit = /^预计毕业学期按每学期最多 (\d+(?:\.\d+)?) 学分估算。$/.exec(value)
-  if (limit) return t('academicPlanning.assumptionLimit', { count: limit[1] })
-  const shortage = /^(.*)（还差 (\d+(?:\.\d+)?) 学分）$/.exec(value)
-  if (shortage) return t('academicPlanning.shortage', { module: shortage[1], count: shortage[2] })
-  return value
-}
-
-function planningMessage(item: any) {
-  if (item.type === 'Prerequisite') return t(item.prerequisitePlannedSemester != null ? 'academicPlanning.conflictOrder' : 'academicPlanning.conflictMissing', { course: item.courseName, prerequisite: item.prerequisiteCourseName })
-  if (item.type === 'Workload') {
-    const match = /超过建议上限 (\d+(?:\.\d+)?) 学分/.exec(item.message)
-    if (match) return t('academicPlanning.workload', { semester: item.semester, credits: item.credits, limit: match[1] })
-  }
-  if (item.type === 'EarlyCourse') return t('academicPlanning.early', { course: item.courseName })
-  return item.message
-}
-
 function courseById(courseId: string) {
   return courses.value.find((course) => course.courseId === courseId)
 }
@@ -149,7 +121,7 @@ function arrangeSelectedCourses() {
   }
   selectedCourseIds.value = []
   const target = terms.value.find((term) => term.semester === batchSemester.value)
-  ElMessage.success(t('academicPlanning.arranged', { count: courseIds.length, term: target ? termLabel(target.label) : t('academicPlanning.semester', { number: batchSemester.value }) }))
+  ElMessage.success(t('academicPlanning.arranged', { count: courseIds.length, term: target ? target.label : t('academicPlanning.semester', { number: batchSemester.value }) }))
 }
 
 function applySuggestion() {
@@ -169,18 +141,20 @@ function clearPlan() {
 }
 
 async function simulate() {
+  const request = ++simulationRequest
   simulationLoading.value = true
   try {
-    simulation.value = (await http.post('/student/academic-planning/simulate', {
+    const { data } = await http.post('/student/academic-planning/simulate', {
       terms: terms.value.map((term) => ({
         semester: term.semester,
         courseIds: term.courseIds,
       })),
-    })).data
+    })
+    if (request === simulationRequest) simulation.value = data
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    if (request === simulationRequest) ElMessage.error(apiErrorMessage(error))
   } finally {
-    simulationLoading.value = false
+    if (request === simulationRequest) simulationLoading.value = false
   }
 }
 
@@ -190,28 +164,40 @@ function scheduleSimulation() {
   simulationTimer = setTimeout(simulate, 180)
 }
 
-async function load() {
+async function load(preserveDraft = false) {
+  const request = ++loadRequest
+  ++simulationRequest
+  if (simulationTimer) clearTimeout(simulationTimer)
+  simulationLoading.value = false
   loading.value = true
   initialized.value = false
   try {
-    payload.value = (await http.get('/student/academic-planning')).data
-    terms.value = payload.value.terms.map((term: any) => ({
+    const { data } = await http.get('/student/academic-planning')
+    if (request !== loadRequest) return
+    const coursesBySemester = new Map(terms.value.map(term => [term.semester, term.courseIds]))
+    payload.value = data
+    terms.value = data.terms.map((term: PlanningTerm) => ({
       ...term,
-      courseIds: [],
+      courseIds: preserveDraft ? coursesBySemester.get(term.semester) ?? [] : [],
     }))
-    selectedCourseIds.value = []
-    batchSemester.value = undefined
-    initialized.value = true
+    if (!preserveDraft) {
+      selectedCourseIds.value = []
+      batchSemester.value = undefined
+    }
     await simulate()
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    if (request === loadRequest) ElMessage.error(apiErrorMessage(error))
   } finally {
-    loading.value = false
+    if (request === loadRequest) {
+      initialized.value = payload.value !== null
+      loading.value = false
+    }
   }
 }
 
 watch(terms, scheduleSimulation, { deep: true })
-onMounted(load)
+watch(locale, () => void load(true))
+onMounted(() => void load())
 onBeforeUnmount(() => {
   if (simulationTimer) clearTimeout(simulationTimer)
 })
@@ -226,7 +212,7 @@ onBeforeUnmount(() => {
         <p>{{ t('academicPlanning.intro') }}</p>
       </div>
       <div class="page-actions">
-        <el-button :icon="Refresh" @click="load">{{ t('academicPlanning.reset') }}</el-button>
+        <el-button :icon="Refresh" @click="load()">{{ t('academicPlanning.reset') }}</el-button>
         <el-button
           type="primary"
           :icon="MagicStick"
@@ -252,7 +238,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="arrival-board">
           <span>{{ t('academicPlanning.graduation') }}</span>
-          <b>{{ termLabel(projected.estimatedGraduationTerm) }}</b>
+          <b>{{ projected.estimatedGraduationTerm }}</b>
           <small :class="{ delayed: projected.isBeyondStandard }">
             {{ t(projected.isBeyondStandard ? 'academicPlanning.beyondStandard' : 'academicPlanning.withinStandard') }}
           </small>
@@ -282,7 +268,7 @@ onBeforeUnmount(() => {
         <header>
           <span>{{ t('displayLabels.nextTermAdvice') }}</span>
           <h3>{{ t('academicPlanning.nextAdvice') }}</h3>
-          <p>{{ termLabel(payload.terms[0]?.label) }}</p>
+          <p>{{ payload.terms[0]?.label }}</p>
         </header>
         <div v-if="payload.nextSemesterSuggestion.length" class="suggestion-list">
           <article
@@ -294,7 +280,7 @@ onBeforeUnmount(() => {
               <b>{{ course.courseName }}</b>
             </div>
             <small>{{ t('academicPlanning.credits', { count: course.credits }) }}</small>
-            <p>{{ serverText(course.reason) }}</p>
+            <p>{{ course.reason }}</p>
           </article>
         </div>
         <p v-else class="no-suggestion">
@@ -323,11 +309,11 @@ onBeforeUnmount(() => {
       >
         <article v-for="item in simulation.conflicts" :key="`${item.type}-${item.courseId}-${item.prerequisiteCourseId}`">
           <span>{{ t('academicPlanning.prerequisiteConflict') }}</span>
-          <p>{{ planningMessage(item) }}</p>
+          <p>{{ item.message }}</p>
         </article>
         <article v-for="(item, index) in simulation.warnings" :key="`${item.type}-${index}`" class="warning">
           <span>{{ t('academicPlanning.planningWarning') }}</span>
-          <p>{{ planningMessage(item) }}</p>
+          <p>{{ item.message }}</p>
         </article>
       </section>
 
@@ -369,7 +355,7 @@ onBeforeUnmount(() => {
                 <el-option
                   v-for="term in terms"
                   :key="term.semester"
-                  :label="t('academicPlanning.termOption', { number: term.semester, label: termLabel(term.label) })"
+                  :label="t('academicPlanning.termOption', { number: term.semester, label: term.label })"
                   :value="term.semester"
                 />
               </el-select>
@@ -422,7 +408,7 @@ onBeforeUnmount(() => {
                 <el-option
                   v-for="term in terms"
                   :key="term.semester"
-                  :label="t('academicPlanning.termOption', { number: term.semester, label: termLabel(term.label) })"
+                  :label="t('academicPlanning.termOption', { number: term.semester, label: term.label })"
                   :value="term.semester"
                 />
               </el-select>
@@ -455,7 +441,7 @@ onBeforeUnmount(() => {
               <div class="semester-sheet">
                 <header>
                   <div>
-                    <span>{{ termLabel(term.label) }}</span>
+                    <span>{{ term.label }}</span>
                     <h4>{{ term.semester === payload.plan.nextSemester ? t('academicPlanning.nextTerm') : t('academicPlanning.futureSemester', { number: term.semester - payload.plan.currentSemester }) }}</h4>
                   </div>
                   <b>
@@ -488,7 +474,7 @@ onBeforeUnmount(() => {
             <div class="graduation-gate" :class="{ ready: projected.graduationConclusion === 'Eligible' }">
               <span>{{ t('displayLabels.graduationGate') }}</span>
               <b>{{ t(projected.graduationConclusion === 'Eligible' ? 'academicPlanning.simulationEligible' : 'academicPlanning.simulationIncomplete') }}</b>
-              <p>{{ termLabel(projected.estimatedGraduationTerm) }}</p>
+              <p>{{ projected.estimatedGraduationTerm }}</p>
             </div>
           </div>
         </main>
@@ -500,11 +486,11 @@ onBeforeUnmount(() => {
           <h3>{{ projected.missingRequirements?.length ? t('academicPlanning.remainingCount', { count: projected.missingRequirements.length }) : t('academicPlanning.requirementsCovered') }}</h3>
         </div>
         <div class="missing-requirements">
-          <span v-for="item in projected.missingRequirements" :key="item">{{ serverText(item) }}</span>
+          <span v-for="item in projected.missingRequirements" :key="item">{{ item }}</span>
           <em v-if="!projected.missingRequirements?.length">{{ t('academicPlanning.allCovered') }}</em>
         </div>
         <ul>
-          <li v-for="item in payload.assumptions" :key="item">{{ serverText(item) }}</li>
+          <li v-for="item in payload.assumptions" :key="item">{{ item }}</li>
         </ul>
       </section>
     </template>

@@ -1309,12 +1309,11 @@ public sealed class GradesController(
             .SingleOrDefaultAsync(cancellationToken);
         if (sheet is null) return NotFound();
 
-        var headers = new List<string>
-        {
-            "学期", "开课学院", "课程代码", "课程名称", "教学班", "学号", "姓名", "行政班", "平时成绩"
-        };
+        var headers = TabularExport.LocalizeHeaders(
+            "Term", "OfferingCollege", "CourseCode", "CourseName", "TeachingClass", "StudentNumber", "Name", "AdministrativeClass", "RegularScore").ToList();
         headers.AddRange(sheet.Items.Select(item => item.Name));
-        headers.AddRange(["期末成绩", "总评成绩", "绩点", "最终评价", "考试状态", "发布时间（UTC）", "备注"]);
+        headers.AddRange(TabularExport.LocalizeHeaders(
+            "FinalScore", "OverallGrade", "GradePoint", "FinalEvaluation", "ExamStatus", "PublishedAtUtc", "Notes"));
         if (columnsOnly) return Ok(headers);
 
         var records = await db.GradeRecords.AsNoTracking()
@@ -1351,7 +1350,7 @@ public sealed class GradesController(
             ]);
             return (IReadOnlyList<object?>)values;
         }).ToList();
-        return TabularExport.Create(this, "课程成绩", headers.ToArray(), rows, columns, format);
+        return TabularExport.Create(this, SharedResourceText.Get("Exports.Sheets.CourseGrades"), headers.ToArray(), rows, columns, format);
     }
 
     [HttpGet("sheets/{id:guid}/template")]

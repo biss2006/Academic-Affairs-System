@@ -231,25 +231,6 @@ export default {
     requirementsCovered: "Degree requirements covered",
     allCovered:
       "This simulation covers all required courses and course group requirements",
-    termLabel: "{start}–{end} academic year, {season}",
-    autumn: "fall semester",
-    spring: "spring semester",
-    suggestionDue: "Recommended semester reached and prerequisites met",
-    suggestionRequired: "Required course in the curriculum sequence",
-    suggestionElective: "Counts toward module and total credits",
-    assumptionPass:
-      "Simulated courses are assumed passed and do not change grades or enrollment.",
-    assumptionLimit:
-      "Estimated graduation assumes at most {count} credits per semester.",
-    assumptionCurrent: "Current courses are assumed completed this semester.",
-    conflictOrder: "{prerequisite} must be scheduled before {course}.",
-    conflictMissing:
-      "Prerequisite {prerequisite} for {course} is not completed or scheduled.",
-    workload:
-      "Semester {semester} has {credits} credits, exceeding the recommended limit of {limit}.",
-    early:
-      "{course} is scheduled before its recommended semester. Check whether it is offered.",
-    shortage: "{module} ({count} credits remaining)",
   },
   teachingMonitoring: {
     separator: ", ",
@@ -326,12 +307,6 @@ export default {
     scoring: "Scoring",
     noSheetShort: "No grade sheet yet",
     noUpdate: "No update",
-    reasonGradeReturned: "Course grades returned",
-    reasonGradeClosed: "Class ended; course grades unpublished",
-    reasonLabReturned: "Lab grades returned",
-    reasonLabClosed: "Class ended; some lab grades unpublished",
-    reasonGradeOverdue: "Course grades overdue by {count} days",
-    reasonLabOverdue: "Lab grades overdue by {count} days",
   },
   classroomReservation: {
     submitted: "Awaiting college review",

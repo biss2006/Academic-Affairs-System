@@ -24,76 +24,6 @@ public sealed class ComprehensiveAssessmentsController(
     ICurrentUserDataScope currentUserDataScope,
     IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
-    private static readonly IReadOnlyDictionary<string, string> AssessmentErrorKeys = new Dictionary<string, string>
-    {
-        ["只有草稿方案可以发布。"] = "Assessments.Scheme.DraftCanPublish",
-        ["已发布方案不能原地修改，请新建版本。"] = "Assessments.Scheme.PublishedCreateVersion",
-        ["只有草稿方案可以删除，已发布方案必须保留历史版本。"] = "Assessments.Scheme.DraftCanDelete",
-        ["该方案已被测评批次引用，不能删除。"] = "Assessments.Scheme.InUseCannotDelete",
-        ["只能使用已发布的测评方案。"] = "Assessments.Scheme.MustBePublished",
-        ["批次学院必须与方案适用学院一致。"] = "Assessments.Batch.CollegeMustMatchScheme",
-        ["学期不存在。"] = "Assessments.Term.NotFound",
-        ["维度锁定计划包含重复或不属于当前方案的维度。"] = "Assessments.LockPlan.InvalidDimensions",
-        ["批次状态不能按该路径变更。"] = "Assessments.Batch.InvalidTransition",
-        ["同一维度只能配置一个锁定时间。"] = "Assessments.LockPlan.OneTimePerDimension",
-        ["计划发布后只能调整尚未到达的未来时间节点。"] = "Assessments.Schedule.FutureNodesOnly",
-        ["锁定计划中包含不属于当前批次的维度。"] = "Assessments.LockPlan.DimensionOutsideBatch",
-        ["计划发布后只能调整未来的维度锁定时间。"] = "Assessments.LockPlan.FutureLocksOnly",
-        ["请先发布学期测评计划并启用实时测算。"] = "Assessments.LiveCalculation.PublishPlanFirst",
-        ["正式结果正在计算，不能同时刷新实时测算。"] = "Assessments.LiveCalculation.OfficialCalculationInProgress",
-        ["实时测算任务正在执行。"] = "Assessments.LiveCalculation.AlreadyRunning",
-        ["请先结束采集并进入审核阶段。"] = "Assessments.Review.EndCollectionFirst",
-        ["该批次正在后台计算。"] = "Assessments.Batch.CalculationInProgress",
-        ["实时测算正在执行，请稍后再生成正式结果。"] = "Assessments.OfficialResults.WaitForLiveCalculation",
-        ["所有测评维度锁定后才能生成正式结果。"] = "Assessments.OfficialResults.LockAllDimensions",
-        ["请先发布学期测评计划。"] = "Assessments.LockDimension.PublishPlanFirst",
-        ["正式结果正在计算，不能锁定维度。"] = "Assessments.LockDimension.OfficialCalculationInProgress",
-        ["请先完成一次实时测算，再锁定维度。"] = "Assessments.LockDimension.CalculateFirst",
-        ["该维度不属于当前批次方案。"] = "Assessments.Dimension.NotInBatchScheme",
-        ["该维度已经锁定或正在锁定。"] = "Assessments.Dimension.AlreadyLocked",
-        ["当前实时测算没有可锁定的数据。"] = "Assessments.Dimension.NoLiveDataToLock",
-        ["正式结果正在计算，不能解锁维度。"] = "Assessments.Unlock.OfficialCalculationInProgress",
-        ["该维度当前没有锁定。"] = "Assessments.Dimension.NotLocked",
-        ["测评结果尚未计算完成。"] = "Assessments.Results.CalculationIncomplete",
-        ["当前批次不能进入公示。"] = "Assessments.PublicReview.BatchCannotEnter",
-        ["批次尚未进入公示。"] = "Assessments.PublicReview.NotStarted",
-        ["结果需要重新计算并再次公示后才能正式发布。"] = "Assessments.Publish.RecalculateAndRepublish",
-        ["公示期尚未结束。如确需提前发布，必须明确确认强制发布。"] = "Assessments.Publish.ConfirmEarlyPublication",
-        ["仍有待处理申诉，不能正式发布。"] = "Assessments.Publish.AppealsPending",
-        ["存在本轮公示期间支持的申诉，请修正数据、重新计算并再次公示。"] = "Assessments.Publish.AcceptedAppealsRequireRepublish",
-        ["批次或加分规则无效。"] = "Assessments.Declaration.InvalidBatchOrRule",
-        ["当前批次不在材料申报时间内。"] = "Assessments.Declaration.WindowClosed",
-        ["同一批次中已存在相同项目、规则和日期的申报材料。"] = "Assessments.Declaration.Duplicate",
-        ["只有采集期内的草稿或已驳回材料可以修改。"] = "Assessments.Declaration.EditableOnlyDuringCollection",
-        ["不能将材料移动到其他测评批次。"] = "Assessments.Declaration.CannotMoveBetweenBatches",
-        ["加分规则无效。"] = "Assessments.Declaration.InvalidRule",
-        ["只有采集期内的草稿可以删除。"] = "Assessments.Declaration.DeleteDraftDuringCollection",
-        ["只有采集期内尚未审核的材料可以撤回。"] = "Assessments.Declaration.WithdrawUnreviewedDuringCollection",
-        ["该材料当前不能提交。"] = "Assessments.Declaration.CannotSubmit",
-        ["材料不在辅导员初审阶段。"] = "Assessments.Declaration.NotInCounselorReview",
-        ["驳回时必须填写审核意见。"] = "Assessments.Review.CommentRequired",
-        ["材料不在学院复核阶段。"] = "Assessments.Declaration.NotInCollegeReview",
-        ["复核分值不能超过所属维度满分的绝对值。"] = "Assessments.Review.ScoreExceedsDimensionMaximum",
-        ["当前不在结果公示申诉期。"] = "Assessments.Appeal.WindowClosed",
-        ["申诉明细不属于当前学生的本批次结果。"] = "Assessments.Appeal.DetailNotOwned",
-        ["该批次已有待处理申诉。"] = "Assessments.Appeal.AlreadyPending",
-        ["申诉已经处理。"] = "Assessments.Appeal.AlreadyReviewed",
-        ["方案名称不能为空。"] = "Assessments.Scheme.NameRequired",
-        ["方案版本必须大于 0。"] = "Assessments.Scheme.VersionPositive",
-        ["公示天数必须为 1 至 30 天。"] = "Assessments.Scheme.PublicityDaysRange",
-        ["至少需要一个测评维度。"] = "Assessments.Scheme.DimensionRequired",
-        ["维度权重之和必须为 100%。"] = "Assessments.Scheme.WeightsTotal100",
-        ["维度编码、名称、权重或满分设置无效。"] = "Assessments.Scheme.InvalidDimension",
-        ["维度编码不能重复。"] = "Assessments.Scheme.DuplicateDimensionCode",
-        ["每条加扣分规则都必须关联有效的材料申报维度，并填写类别和级别。"] = "Assessments.Scheme.InvalidRule",
-        ["项目名称不能为空。"] = "Assessments.Declaration.TitleRequired",
-        ["发生日期不能为空。"] = "Assessments.Declaration.DateRequired",
-        ["证明说明和证明链接至少填写一项。"] = "Assessments.Declaration.EvidenceRequired",
-        ["证明链接必须是有效的 HTTP 或 HTTPS 地址。"] = "Assessments.Declaration.EvidenceUrlInvalid",
-        ["同一类时间节点只能配置一次。"] = "Assessments.Schedule.DuplicateNodeType",
-        ["时间节点必须按测评流程的先后顺序配置。"] = "Assessments.Schedule.InvalidOrder",
-    };
-
     private const string Managers = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.StudentAffairsAdmin;
     private const string SchemeEditors = Managers + "," + SystemRoles.CollegeAdmin;
     private const string Reviewers = SchemeEditors + "," + SystemRoles.Counselor;
@@ -889,9 +819,10 @@ public sealed class ComprehensiveAssessmentsController(
         }
         var resultRows = await results.OrderBy(x => x.Student!.AdministrativeClass!.Code)
             .ThenBy(x => x.ClassRank).ThenBy(x => x.Student!.StudentNumber).ToListAsync(token);
-        var headers = new List<string> { "学号", "姓名", "年级", "行政班", "专业", "学院", "总分", "班级排名", "专业排名", "学院排名", "缺失必需维度数" };
-        headers.AddRange(dimensions.Select(x => $"{x.Name}原始分"));
-        headers.AddRange(dimensions.Select(x => $"{x.Name}折算分"));
+        var headers = TabularExport.LocalizeHeaders(
+            "StudentNumber", "Name", "Cohort", "AdministrativeClass", "Major", "College", "TotalScore", "ClassRank", "MajorRank", "CollegeRank", "MissingRequiredDimensionCount").ToList();
+        headers.AddRange(dimensions.Select(x => SharedResourceText.Get("Exports.Columns.DimensionRawScore", x.Name)));
+        headers.AddRange(dimensions.Select(x => SharedResourceText.Get("Exports.Columns.DimensionWeightedScore", x.Name)));
         if (columnsOnly) return Ok(headers);
         var rows = resultRows.Select(result =>
         {
@@ -908,9 +839,9 @@ public sealed class ComprehensiveAssessmentsController(
             return (IReadOnlyList<object?>)values;
         }).ToList();
         if (columns is not null || format is not null)
-            return TabularExport.Create(this, "综合测评结果", headers.ToArray(), rows, columns, format);
-        var bytes = ExcelWorkbookHelper.Create("综合测评结果", headers, rows,
-            ["导出内容只包含当前账号数据权限范围内的学生。", "原始分、折算分及排名均来自本批次最后一次成功计算快照。"]);
+            return TabularExport.Create(this, SharedResourceText.Get("Exports.Sheets.AssessmentResults"), headers.ToArray(), rows, columns, format);
+        var bytes = ExcelWorkbookHelper.Create(SharedResourceText.Get("Exports.Sheets.AssessmentResults"), headers, rows,
+            [SharedResourceText.Get("Exports.Notes.StudentsWithinScope"), SharedResourceText.Get("Exports.Notes.AssessmentResultsSnapshot")]);
         return File(bytes, ExcelWorkbookHelper.ContentType,
             DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.AssessmentResults"), ".xlsx", batch.Name));
     }
@@ -946,11 +877,11 @@ public sealed class ComprehensiveAssessmentsController(
         }
         var results = await query.OrderBy(x => x.Student!.AdministrativeClass!.Code)
             .ThenBy(x => x.Student!.StudentNumber).ToListAsync(token);
-        var headers = new List<string>
-            { "学号", "姓名", "年级", "行政班", "专业", "学院", "当前预估分", "缺失必需维度数", "测算时间" };
-        headers.AddRange(dimensions.Select(x => $"{x.Name}原始分"));
-        headers.AddRange(dimensions.Select(x => $"{x.Name}折算分"));
-        headers.AddRange(dimensions.Select(x => $"{x.Name}状态"));
+        var headers = TabularExport.LocalizeHeaders(
+            "StudentNumber", "Name", "Cohort", "AdministrativeClass", "Major", "College", "EstimatedTotalScore", "MissingRequiredDimensionCount", "CalculatedAt").ToList();
+        headers.AddRange(dimensions.Select(x => SharedResourceText.Get("Exports.Columns.DimensionRawScore", x.Name)));
+        headers.AddRange(dimensions.Select(x => SharedResourceText.Get("Exports.Columns.DimensionWeightedScore", x.Name)));
+        headers.AddRange(dimensions.Select(x => SharedResourceText.Get("Exports.Columns.DimensionStatus", x.Name)));
         if (columnsOnly) return Ok(headers);
         var rows = results.Select(result =>
         {
@@ -967,14 +898,14 @@ public sealed class ComprehensiveAssessmentsController(
             values.AddRange(dimensions.Select(x =>
             {
                 var detail = detailMap.GetValueOrDefault(x.Id);
-                return detail?.IsLocked == true ? $"已锁定 v{detail.LockVersion}" : "实时";
+                return detail?.IsLocked == true ? SharedResourceText.Get("Exports.Values.DimensionLocked", detail.LockVersion) : SharedResourceText.Get("Exports.Values.DimensionLive");
             }));
             return (IReadOnlyList<object?>)values;
         }).ToList();
         if (columns is not null || format is not null)
-            return TabularExport.Create(this, "综合测评实时预估", headers.ToArray(), rows, columns, format);
-        var bytes = ExcelWorkbookHelper.Create("综合测评实时预估", headers, rows,
-            ["导出内容与当前筛选和账号数据权限一致。", "实时预估不包含正式排名，不能替代维度锁定和正式评定。"]);
+            return TabularExport.Create(this, SharedResourceText.Get("Exports.Sheets.AssessmentForecast"), headers.ToArray(), rows, columns, format);
+        var bytes = ExcelWorkbookHelper.Create(SharedResourceText.Get("Exports.Sheets.AssessmentForecast"), headers, rows,
+            [SharedResourceText.Get("Exports.Notes.FilteredByAccess"), SharedResourceText.Get("Exports.Notes.AssessmentForecastLimit")]);
         return File(bytes, ExcelWorkbookHelper.ContentType,
             DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.AssessmentForecast"), ".xlsx", batch.Name));
     }
@@ -1587,58 +1518,55 @@ public sealed class ComprehensiveAssessmentsController(
     {
         Status = StatusCodes.Status409Conflict,
         Title = SharedResourceText.Get(localizer, "Assessments.Errors.Title"),
-        Detail = LocalizeAssessmentMessage(detail)
+        Detail = detail
     });
 
     private ActionResult ValidationProblem(string detail) =>
-        base.ValidationProblem(detail: LocalizeAssessmentMessage(detail));
+        base.ValidationProblem(detail: detail);
 
-    private string LocalizeAssessmentMessage(string detail) =>
-        AssessmentErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
-
-    private static string? ValidateScheme(ComprehensiveAssessmentSchemeRequest request)
+    private string? ValidateScheme(ComprehensiveAssessmentSchemeRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.Name)) return "方案名称不能为空。";
-        if (request.Version < 1) return "方案版本必须大于 0。";
-        if (request.PublicityDays is < 1 or > 30) return "公示天数必须为 1 至 30 天。";
-        if (request.Dimensions.Count == 0) return "至少需要一个测评维度。";
-        if (request.Dimensions.Sum(x => x.Weight) != 100) return "维度权重之和必须为 100%。";
+        if (string.IsNullOrWhiteSpace(request.Name)) return SharedResourceText.Get(localizer, "Assessments.Scheme.NameRequired");
+        if (request.Version < 1) return SharedResourceText.Get(localizer, "Assessments.Scheme.VersionPositive");
+        if (request.PublicityDays is < 1 or > 30) return SharedResourceText.Get(localizer, "Assessments.Scheme.PublicityDaysRange");
+        if (request.Dimensions.Count == 0) return SharedResourceText.Get(localizer, "Assessments.Scheme.DimensionRequired");
+        if (request.Dimensions.Sum(x => x.Weight) != 100) return SharedResourceText.Get(localizer, "Assessments.Scheme.WeightsTotal100");
         if (request.Dimensions.Any(x => string.IsNullOrWhiteSpace(x.Code) || string.IsNullOrWhiteSpace(x.Name) || x.Weight < 0 || x.MaxScore <= 0))
-            return "维度编码、名称、权重或满分设置无效。";
+            return SharedResourceText.Get(localizer, "Assessments.Scheme.InvalidDimension");
         if (request.Dimensions.Select(x => x.Code.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != request.Dimensions.Count)
-            return "维度编码不能重复。";
+            return SharedResourceText.Get(localizer, "Assessments.Scheme.DuplicateDimensionCode");
         var declarationCodes = request.Dimensions
             .Where(x => x.SourceType == ComprehensiveAssessmentSourceType.Declaration)
             .Select(x => x.Code.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (request.Rules.Any(x => string.IsNullOrWhiteSpace(x.Category) || string.IsNullOrWhiteSpace(x.Level) ||
                                    !declarationCodes.Contains(x.DimensionCode.Trim())))
-            return "每条加扣分规则都必须关联有效的材料申报维度，并填写类别和级别。";
+            return SharedResourceText.Get(localizer, "Assessments.Scheme.InvalidRule");
         return null;
     }
 
-    private static string? ValidateDeclaration(ComprehensiveAssessmentDeclarationRequest request, bool hasAttachments = false)
+    private string? ValidateDeclaration(ComprehensiveAssessmentDeclarationRequest request, bool hasAttachments = false)
     {
-        if (string.IsNullOrWhiteSpace(request.Title)) return "项目名称不能为空。";
-        if (request.OccurredOn == default) return "发生日期不能为空。";
+        if (string.IsNullOrWhiteSpace(request.Title)) return SharedResourceText.Get(localizer, "Assessments.Declaration.TitleRequired");
+        if (request.OccurredOn == default) return SharedResourceText.Get(localizer, "Assessments.Declaration.DateRequired");
         if (!hasAttachments && string.IsNullOrWhiteSpace(request.EvidenceDescription) && string.IsNullOrWhiteSpace(request.EvidenceUrl))
-            return "证明说明和证明链接至少填写一项。";
+            return SharedResourceText.Get(localizer, "Assessments.Declaration.EvidenceRequired");
         if (!string.IsNullOrWhiteSpace(request.EvidenceUrl) &&
             (!Uri.TryCreate(request.EvidenceUrl.Trim(), UriKind.Absolute, out var uri) ||
              uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-            return "证明链接必须是有效的 HTTP 或 HTTPS 地址。";
+            return SharedResourceText.Get(localizer, "Assessments.Declaration.EvidenceUrlInvalid");
         return null;
     }
 
-    private static string? ValidateSchedule(
+    private string? ValidateSchedule(
         IReadOnlyList<ComprehensiveAssessmentScheduleNodeRequest> nodes)
     {
         if (nodes.GroupBy(x => x.NodeType).Any(x => x.Count() > 1))
-            return "同一类时间节点只能配置一次。";
+            return SharedResourceText.Get(localizer, "Assessments.Schedule.DuplicateNodeType");
         var ordered = nodes.OrderBy(x => x.NodeType).ToArray();
         for (var index = 1; index < ordered.Length; index++)
         {
             if (ordered[index].ScheduledAt < ordered[index - 1].ScheduledAt)
-                return "时间节点必须按测评流程的先后顺序配置。";
+                return SharedResourceText.Get(localizer, "Assessments.Schedule.InvalidOrder");
         }
         return null;
     }

@@ -19,8 +19,8 @@ public static class SharedResourceText
     public static string GetDefault(string key, params object?[] arguments) =>
         Format(ResourceManager.GetString(key, CultureInfo.InvariantCulture) ?? key, CultureInfo.InvariantCulture, arguments);
 
-    public static string GetForCulture(CultureInfo culture, string key) =>
-        ResourceManager.GetString(key, culture) ?? key;
+    public static string GetForCulture(CultureInfo culture, string key, params object?[] arguments) =>
+        Format(ResourceManager.GetString(key, culture) ?? key, culture, arguments);
 
     public static string Get(
         IStringLocalizer<SharedResource>? localizer,

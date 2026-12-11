@@ -1,3 +1,4 @@
+using System.Globalization;
 using ClosedXML.Excel;
 using Jiaowu.Api.Infrastructure.Exams;
 
@@ -5,8 +6,11 @@ namespace Jiaowu.Api.Tests;
 
 public sealed class ExamSignInWorkbookExporterTests
 {
-    [Fact]
-    public void Create_builds_summary_and_printable_session_sheets()
+    [Theory]
+    [InlineData("zh-CN", "考场汇总", "考试考场签名单", "考生签名")]
+    [InlineData("en-US", "Exam room summary", "Exam room attendance sheet", "Candidate signature")]
+    public void Create_builds_localized_summary_and_printable_session_sheets(
+        string locale, string summaryName, string sessionTitle, string signatureHeader)
     {
         var sessionId = Guid.NewGuid();
         var session = new ExamSignInSessionData(
@@ -35,14 +39,24 @@ public sealed class ExamSignInWorkbookExporterTests
                 session with { SessionId = Guid.NewGuid() }
             ]);
 
-        var bytes = ExamSignInWorkbookExporter.Create(data);
+        byte[] bytes;
+        var previousCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(locale);
+            bytes = ExamSignInWorkbookExporter.Create(data);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previousCulture;
+        }
 
         using var stream = new MemoryStream(bytes);
         using var workbook = new XLWorkbook(stream);
         Assert.Equal(3, workbook.Worksheets.Count);
-        Assert.Equal("考场汇总", workbook.Worksheet(1).Name);
-        Assert.Equal(1, workbook.Worksheet("考场汇总").Cell("F5").GetDouble());
-        Assert.Equal(1, workbook.Worksheet("考场汇总").Cell("F6").GetDouble());
+        Assert.Equal(summaryName, workbook.Worksheet(1).Name);
+        Assert.Equal(1, workbook.Worksheet(summaryName).Cell("F5").GetDouble());
+        Assert.Equal(1, workbook.Worksheet(summaryName).Cell("F6").GetDouble());
         Assert.Equal(
             workbook.Worksheets.Count,
             workbook.Worksheets.Select(x => x.Name)
@@ -50,7 +64,8 @@ public sealed class ExamSignInWorkbookExporterTests
                 .Count());
 
         var signInSheet = workbook.Worksheet(2);
-        Assert.Equal("考试考场签名单", signInSheet.Cell("A1").GetString());
+        Assert.Equal(sessionTitle, signInSheet.Cell("A1").GetString());
+        Assert.Equal(signatureHeader, signInSheet.Cell("F7").GetString());
         Assert.Contains("第一教学楼", signInSheet.Cell("E4").GetString());
         Assert.Equal("202601001", signInSheet.Cell("C8").GetString());
         Assert.Equal("周同学", signInSheet.Cell("D8").GetString());

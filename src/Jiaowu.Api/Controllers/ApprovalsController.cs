@@ -1336,7 +1336,7 @@ public sealed partial class ApprovalsController(
             if (record is not null && record.ExamStatus != GradeExamStatus.Disqualified) { record.ExamStatus = GradeExamStatus.Exempt; record.RegularScore = null; record.FinalScore = null; record.TotalScore = null; record.GradePoint = null; }
         }
         await db.SaveChangesAsync(ct);
-        await NotifyStudent(ex.StudentId, "免修申请已通过", $"《{ex.TeachingTask!.Course!.Name}》免修已批准。", ct);
+        await NotifyStudent(ex.StudentId, SharedResourceText.GetDefault("Notifications.Templates.Approvals.CourseExemptionApproved"), SharedResourceText.GetDefault("Notifications.Templates.Approvals.CourseExemptionApprovedDetail", ex.TeachingTask!.Course!.Name), ct);
         return NoContent();
     }
 
@@ -1351,7 +1351,7 @@ public sealed partial class ApprovalsController(
         ex.Status = ApprovalStatus.Rejected; ex.ReviewedAt = DateTime.UtcNow; ex.ReviewComment = body.Comment?.Trim(); ex.ReviewedByUserId = scope.Current.UserId;
         db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "CourseExemption", ApprovalId = ex.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = ex.ReviewedAt.Value, Approved = false, Comment = ex.ReviewComment });
         await db.SaveChangesAsync(ct);
-        await NotifyStudent(ex.StudentId, "免修申请已驳回", ex.ReviewComment ?? SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangeRejectedDetail"), ct);
+        await NotifyStudent(ex.StudentId, SharedResourceText.GetDefault("Notifications.Templates.Approvals.CourseExemptionRejected"), ex.ReviewComment ?? SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangeRejectedDetail"), ct);
         return NoContent();
     }
 
@@ -1429,7 +1429,7 @@ public sealed partial class ApprovalsController(
             if (record is not null && record.ExamStatus != GradeExamStatus.Disqualified) record.ExamStatus = GradeExamStatus.Deferred;
         }
         await db.SaveChangesAsync(ct);
-        await NotifyStudent(d.StudentId, "缓考申请已通过", $"《{d.TeachingTask!.Course!.Name}》缓考已批准。", ct);
+        await NotifyStudent(d.StudentId, SharedResourceText.GetDefault("Notifications.Templates.Approvals.DeferredExamApproved"), SharedResourceText.GetDefault("Notifications.Templates.Approvals.DeferredExamApprovedDetail", d.TeachingTask!.Course!.Name), ct);
         return NoContent();
     }
 
@@ -1444,7 +1444,7 @@ public sealed partial class ApprovalsController(
         d.Status = ApprovalStatus.Rejected; d.ReviewedAt = DateTime.UtcNow; d.ReviewComment = body.Comment?.Trim(); d.ReviewedByUserId = scope.Current.UserId;
         db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "DeferredExam", ApprovalId = d.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = d.ReviewedAt.Value, Approved = false, Comment = d.ReviewComment });
         await db.SaveChangesAsync(ct);
-        await NotifyStudent(d.StudentId, "缓考申请已驳回", d.ReviewComment ?? SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangeRejectedDetail"), ct);
+        await NotifyStudent(d.StudentId, SharedResourceText.GetDefault("Notifications.Templates.Approvals.DeferredExamRejected"), d.ReviewComment ?? SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangeRejectedDetail"), ct);
         return NoContent();
     }
 
@@ -1804,7 +1804,7 @@ public sealed partial class ApprovalsController(
         // Do not fabricate or edit a grade record.  Formal curriculum and
         // graduation calculations resolve this approved rule from source data.
         await db.SaveChangesAsync(ct);
-        await NotifyStudent(cs.StudentId, "课程替代申请已通过", $"《{cs.SubstituteCourse!.Name}》替代《{cs.OriginalCourse!.Name}》已生效。", ct);
+        await NotifyStudent(cs.StudentId, SharedResourceText.GetDefault("Notifications.Templates.Approvals.CourseSubstitutionApproved"), SharedResourceText.GetDefault("Notifications.Templates.Approvals.CourseSubstitutionApprovedDetail", cs.SubstituteCourse!.Name, cs.OriginalCourse!.Name), ct);
         return NoContent();
     }
 
@@ -1819,7 +1819,7 @@ public sealed partial class ApprovalsController(
         cs.Status = ApprovalStatus.Rejected; cs.ReviewedAt = DateTime.UtcNow; cs.ReviewComment = body.Comment?.Trim(); cs.ReviewedByUserId = scope.Current.UserId;
         db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "CourseSubstitution", ApprovalId = cs.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = cs.ReviewedAt.Value, Approved = false, Comment = cs.ReviewComment });
         await db.SaveChangesAsync(ct);
-        await NotifyStudent(cs.StudentId, "课程替代申请已驳回", cs.ReviewComment ?? SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangeRejectedDetail"), ct);
+        await NotifyStudent(cs.StudentId, SharedResourceText.GetDefault("Notifications.Templates.Approvals.CourseSubstitutionRejected"), cs.ReviewComment ?? SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangeRejectedDetail"), ct);
         return NoContent();
     }
 

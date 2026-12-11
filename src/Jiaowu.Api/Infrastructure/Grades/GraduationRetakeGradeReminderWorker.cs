@@ -147,10 +147,9 @@ public sealed class GraduationRetakeGradeReminderService(
         foreach (var group in classes)
         {
             var students = group.OrderBy(x => x.StudentNumber)
-                .Select(x => $"- {x.Name}（{x.StudentNumber}）");
-            var content = $"{termName} · {group.Key.CourseName}（{group.Key.TaskNumber}）\n" +
-                $"请优先录入以下 {graduationYear} 届学生的重修成绩，并按需提交这批学生的成绩审核。\n" +
-                string.Join("\n", students);
+                .Select(x => SharedResourceText.GetDefault("Notifications.Templates.GraduationRetake.StudentListItem", x.Name, x.StudentNumber));
+            var content = SharedResourceText.GetDefault("Notifications.Templates.GraduationRetake.ReminderDetail",
+                termName, group.Key.CourseName, group.Key.TaskNumber, graduationYear, string.Join("\n", students));
             var link = group.Key.SheetId is { } sheetId
                 ? $"/grades?sheetId={sheetId}"
                 : $"/grades?taskId={group.Key.TaskId}";

@@ -1679,4 +1679,283 @@
   <data name="ExcelImport.MissingColumns" xml:space="preserve"><value>Required columns are missing: {0}.</value></data>
   <data name="ExcelImport.RowLimit" xml:space="preserve"><value>Import up to 2,000 records at a time.</value></data>
   <data name="ExcelImport.ReadFailed" xml:space="preserve"><value>Could not read the Excel file. Check that it is intact and uses the system template.</value></data>
+  <data name="AcademicPlanning.Assumptions.CreditLimit" xml:space="preserve"><value>Estimated graduation assumes at most {0:0} credits per semester.</value></data>
+  <data name="AcademicPlanning.Assumptions.Current" xml:space="preserve"><value>Current courses are assumed completed this semester.</value></data>
+  <data name="AcademicPlanning.Assumptions.Pass" xml:space="preserve"><value>Simulated courses are assumed passed and do not change grades or enrollment.</value></data>
+  <data name="AcademicPlanning.Conflicts.EarlyCourse" xml:space="preserve"><value>{0} is scheduled before its recommended semester. Check whether it is offered.</value></data>
+  <data name="AcademicPlanning.Conflicts.MissingPrerequisite" xml:space="preserve"><value>Prerequisite {1} for {0} is not completed or scheduled.</value></data>
+  <data name="AcademicPlanning.Conflicts.PrerequisiteOrder" xml:space="preserve"><value>{0} must be scheduled before {1}.</value></data>
+  <data name="AcademicPlanning.Conflicts.Workload" xml:space="preserve"><value>Semester {0} has {1:0.#} credits, exceeding the recommended limit of {2:0.#}.</value></data>
+  <data name="AcademicPlanning.Courses.Unknown" xml:space="preserve"><value>Unknown course</value></data>
+  <data name="AcademicPlanning.Courses.UnknownPrerequisite" xml:space="preserve"><value>Prerequisite course not found</value></data>
+  <data name="AcademicPlanning.Suggestions.Due" xml:space="preserve"><value>Recommended semester reached and prerequisites met</value></data>
+  <data name="AcademicPlanning.Suggestions.Elective" xml:space="preserve"><value>Counts toward module and total credits</value></data>
+  <data name="AcademicPlanning.Suggestions.Required" xml:space="preserve"><value>Required course in the curriculum sequence</value></data>
+  <data name="AcademicPlanning.Terms.Autumn" xml:space="preserve"><value>fall semester</value></data>
+  <data name="AcademicPlanning.Terms.Label" xml:space="preserve"><value>{0}–{1} academic year, {2}</value></data>
+  <data name="AcademicPlanning.Terms.Spring" xml:space="preserve"><value>spring semester</value></data>
+  <data name="ClassroomReservations.Application.CapacityExceeded" xml:space="preserve"><value>The requested attendance exceeds the room capacity of {0}.</value></data>
+  <data name="Curriculum.Completion.ModuleShortage" xml:space="preserve"><value>{0} ({1:0.#} credits remaining)</value></data>
+  <data name="Curriculum.Completion.UnnamedRequiredCourse" xml:space="preserve"><value>Unnamed required course</value></data>
+  <data name="Curriculum.Plan.NotPublishedForCohort" xml:space="preserve"><value>A curriculum plan has not been published for the {0} cohort of {1}.</value></data>
+  <data name="Exams.Session.EndPeriodOutsideTimetable" xml:space="preserve"><value>End period {0} is outside the configured period timetable.</value></data>
+  <data name="Experiments.Projects.DuplicateTaskCodes" xml:space="preserve"><value>Experiment project code {0} already exists in these teaching tasks: {1}.</value></data>
+  <data name="Experiments.Sessions.CentralizedRoomCapacity" xml:space="preserve"><value>Expected attendance for the centrally scheduled lab is {0}, above the room capacity of {1}.</value></data>
+  <data name="Experiments.Sessions.ProjectCentralized" xml:space="preserve"><value>Experiment project "{0}" is centrally scheduled. Use the lab session on the published timetable.</value></data>
+  <data name="Experiments.Sessions.ProjectClosed" xml:space="preserve"><value>Experiment project "{0}" is closed and cannot accept more sessions.</value></data>
+  <data name="Experiments.Sessions.ProjectValidation" xml:space="preserve"><value>Experiment project "{0}": {1}</value></data>
+  <data name="Experiments.Sessions.RoomCapacity" xml:space="preserve"><value>Session capacity cannot exceed the room capacity of {0}.</value></data>
+  <data name="Notifications.Recipients.SelectionLimit" xml:space="preserve"><value>You can select at most {0} recipients at a time.</value></data>
+  <data name="Notifications.Templates.Approvals.CourseExemptionApproved" xml:space="preserve"><value>Course exemption request approved</value></data>
+  <data name="Notifications.Templates.Approvals.CourseExemptionApprovedDetail" xml:space="preserve"><value>The exemption for {0} was approved.</value></data>
+  <data name="Notifications.Templates.Approvals.CourseExemptionRejected" xml:space="preserve"><value>Course exemption request rejected</value></data>
+  <data name="Notifications.Templates.Approvals.CourseSubstitutionApproved" xml:space="preserve"><value>Course substitution request approved</value></data>
+  <data name="Notifications.Templates.Approvals.CourseSubstitutionApprovedDetail" xml:space="preserve"><value>{0} is now approved to replace {1}.</value></data>
+  <data name="Notifications.Templates.Approvals.CourseSubstitutionRejected" xml:space="preserve"><value>Course substitution request rejected</value></data>
+  <data name="Notifications.Templates.Approvals.DeferredExamApproved" xml:space="preserve"><value>Deferred exam request approved</value></data>
+  <data name="Notifications.Templates.Approvals.DeferredExamApprovedDetail" xml:space="preserve"><value>The deferred exam for {0} was approved.</value></data>
+  <data name="Notifications.Templates.Approvals.DeferredExamRejected" xml:space="preserve"><value>Deferred exam request rejected</value></data>
+  <data name="Notifications.Templates.GraduationRetake.ReminderDetail" xml:space="preserve"><value>{0} · {1} ({2})
+Prioritize entering retake grades for the following students graduating in {3} and submit their grades for review as needed.
+{4}</value></data>
+  <data name="Notifications.Templates.GraduationRetake.StudentListItem" xml:space="preserve"><value>- {0} ({1})</value></data>
+  <data name="Notifications.Templates.TeachingMonitoring.ReminderDetail" xml:space="preserve"><value>Grading for {0} is incomplete. Please check and submit grades, and follow up on review and publication.</value></data>
+  <data name="TeachingMonitoring.Attention.GradeClosed" xml:space="preserve"><value>Class ended; course grades unpublished</value></data>
+  <data name="TeachingMonitoring.Attention.GradeOverdue" xml:space="preserve"><value>Days past the course grade deadline: {0}</value></data>
+  <data name="TeachingMonitoring.Attention.GradeReturned" xml:space="preserve"><value>Course grades returned</value></data>
+  <data name="TeachingMonitoring.Attention.LabClosed" xml:space="preserve"><value>Class ended; some lab grades unpublished</value></data>
+  <data name="TeachingMonitoring.Attention.LabOverdue" xml:space="preserve"><value>Days past the lab grade deadline: {0}</value></data>
+  <data name="TeachingMonitoring.Attention.LabReturned" xml:space="preserve"><value>Lab grades returned</value></data>
+  <data name="TeachingTasks.Batch.ArchiveInvalidStatus" xml:space="preserve"><value>Teaching task "{0}" is not published. The batch was not archived.</value></data>
+  <data name="TeachingTasks.Batch.DeleteInvalidStatus" xml:space="preserve"><value>Teaching task "{0}" is neither a draft nor archived. The batch was not deleted.</value></data>
+  <data name="TeachingTasks.Batch.PublishFailed" xml:space="preserve"><value>Teaching task "{0}": {1} The batch was not published.</value></data>
+  <data name="TeachingTasks.Batch.RestoreInvalidStatus" xml:space="preserve"><value>Teaching task "{0}" is not archived. The batch was not restored.</value></data>
+  <data name="TeachingTasks.Generate.ClassesAlreadyAssigned" xml:space="preserve"><value>Teaching tasks for this course already exist for these administrative classes: {0}.</value></data>
+  <data name="TeachingTasks.Publish.ArchivedDependencies" xml:space="preserve"><value>The term, course, or teacher is archived. The teaching task cannot be published.</value></data>
+  <data name="TeachingTasks.Publish.DraftRequired" xml:space="preserve"><value>Only draft teaching tasks can be published.</value></data>
+  <data name="TeachingTasks.Publish.InsufficientCapacity" xml:space="preserve"><value>Teaching class capacity is insufficient: the assigned classes have {0} active students.</value></data>
+  <data name="TeachingTasks.Publish.PrimaryTeacherRequired" xml:space="preserve"><value>Assign exactly one primary teacher before publishing.</value></data>
+  <data name="TeachingTasks.Publish.TeacherCourseApprovalRequired" xml:space="preserve"><value>The teacher has not applied to teach the course or the college has not approved the application.</value></data>
+  <data name="Users.Counselors.ClassesAlreadyAssigned" xml:space="preserve"><value>These classes already have another counselor: {0}. Transfer them in administrative class management first.</value></data>
+  <data name="Exports.Columns.AcknowledgedAt" xml:space="preserve"><value>Acknowledged at</value></data>
+  <data name="Exports.Columns.AcknowledgmentNotes" xml:space="preserve"><value>Acknowledgment notes</value></data>
+  <data name="Exports.Columns.AdministrativeClass" xml:space="preserve"><value>Administrative class</value></data>
+  <data name="Exports.Columns.AmountDue" xml:space="preserve"><value>Amount due</value></data>
+  <data name="Exports.Columns.ApplicationStatus" xml:space="preserve"><value>Application status</value></data>
+  <data name="Exports.Columns.Attempts" xml:space="preserve"><value>Attempts</value></data>
+  <data name="Exports.Columns.AverageGradePoint" xml:space="preserve"><value>Average GPA</value></data>
+  <data name="Exports.Columns.Balance" xml:space="preserve"><value>Current balance</value></data>
+  <data name="Exports.Columns.BonusScore" xml:space="preserve"><value>Bonus score</value></data>
+  <data name="Exports.Columns.CandidateCount" xml:space="preserve"><value>Candidates</value></data>
+  <data name="Exports.Columns.CandidateSignature" xml:space="preserve"><value>Candidate signature</value></data>
+  <data name="Exports.Columns.Class" xml:space="preserve"><value>Class</value></data>
+  <data name="Exports.Columns.Cohort" xml:space="preserve"><value>Cohort</value></data>
+  <data name="Exports.Columns.College" xml:space="preserve"><value>College</value></data>
+  <data name="Exports.Columns.CollegeCode" xml:space="preserve"><value>College code</value></data>
+  <data name="Exports.Columns.CompositeScore" xml:space="preserve"><value>Composite score</value></data>
+  <data name="Exports.Columns.Conclusion" xml:space="preserve"><value>Conclusion</value></data>
+  <data name="Exports.Columns.Course" xml:space="preserve"><value>Course</value></data>
+  <data name="Exports.Columns.CourseCode" xml:space="preserve"><value>Course code</value></data>
+  <data name="Exports.Columns.CourseGradeStatus" xml:space="preserve"><value>Course grade status</value></data>
+  <data name="Exports.Columns.CourseName" xml:space="preserve"><value>Course name</value></data>
+  <data name="Exports.Columns.CreatedAt" xml:space="preserve"><value>Created at</value></data>
+  <data name="Exports.Columns.Date" xml:space="preserve"><value>Date</value></data>
+  <data name="Exports.Columns.DecisionAuthority" xml:space="preserve"><value>Decision authority</value></data>
+  <data name="Exports.Columns.DecisionDate" xml:space="preserve"><value>Decision date</value></data>
+  <data name="Exports.Columns.DecisionNumber" xml:space="preserve"><value>Decision number</value></data>
+  <data name="Exports.Columns.Details" xml:space="preserve"><value>Details</value></data>
+  <data name="Exports.Columns.DisciplineType" xml:space="preserve"><value>Discipline type</value></data>
+  <data name="Exports.Columns.EarnedCredits" xml:space="preserve"><value>Earned credits</value></data>
+  <data name="Exports.Columns.EffectiveDate" xml:space="preserve"><value>Effective date</value></data>
+  <data name="Exports.Columns.Email" xml:space="preserve"><value>Email</value></data>
+  <data name="Exports.Columns.EmergencyContact" xml:space="preserve"><value>Emergency contact</value></data>
+  <data name="Exports.Columns.EmergencyPhone" xml:space="preserve"><value>Emergency phone</value></data>
+  <data name="Exports.Columns.EmergencyRelationship" xml:space="preserve"><value>Relationship</value></data>
+  <data name="Exports.Columns.EnrolledAt" xml:space="preserve"><value>Enrolled at</value></data>
+  <data name="Exports.Columns.EnrolledCourses" xml:space="preserve"><value>Enrolled courses</value></data>
+  <data name="Exports.Columns.EnrollmentStatus" xml:space="preserve"><value>Enrollment status</value></data>
+  <data name="Exports.Columns.EnrollmentType" xml:space="preserve"><value>Enrollment type</value></data>
+  <data name="Exports.Columns.EnrollmentYear" xml:space="preserve"><value>Enrollment year</value></data>
+  <data name="Exports.Columns.EntryMethod" xml:space="preserve"><value>Entry method</value></data>
+  <data name="Exports.Columns.ExamRoom" xml:space="preserve"><value>Exam room</value></data>
+  <data name="Exports.Columns.ExemptionApproval" xml:space="preserve"><value>Exemption approval</value></data>
+  <data name="Exports.Columns.FitnessStatus" xml:space="preserve"><value>Fitness test status</value></data>
+  <data name="Exports.Columns.Gender" xml:space="preserve"><value>Gender</value></data>
+  <data name="Exports.Columns.InProgressCredits" xml:space="preserve"><value>Credits in progress</value></data>
+  <data name="Exports.Columns.Invigilators" xml:space="preserve"><value>Invigilators</value></data>
+  <data name="Exports.Columns.LabProjectCount" xml:space="preserve"><value>Lab projects</value></data>
+  <data name="Exports.Columns.Level" xml:space="preserve"><value>Level</value></data>
+  <data name="Exports.Columns.Major" xml:space="preserve"><value>Major</value></data>
+  <data name="Exports.Columns.ManualReview" xml:space="preserve"><value>Manual review</value></data>
+  <data name="Exports.Columns.ManualReviewComment" xml:space="preserve"><value>Manual review comment</value></data>
+  <data name="Exports.Columns.MissingCourses" xml:space="preserve"><value>Missing courses</value></data>
+  <data name="Exports.Columns.Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Exports.Columns.Notes" xml:space="preserve"><value>Notes</value></data>
+  <data name="Exports.Columns.OfferingDepartment" xml:space="preserve"><value>Offering department</value></data>
+  <data name="Exports.Columns.PassResult" xml:space="preserve"><value>Pass result</value></data>
+  <data name="Exports.Columns.PaymentStatus" xml:space="preserve"><value>Payment status</value></data>
+  <data name="Exports.Columns.Phone" xml:space="preserve"><value>Phone</value></data>
+  <data name="Exports.Columns.ProjectCode" xml:space="preserve"><value>Project code</value></data>
+  <data name="Exports.Columns.ProjectName" xml:space="preserve"><value>Project name</value></data>
+  <data name="Exports.Columns.PublishedLabGradeCount" xml:space="preserve"><value>Published lab grades</value></data>
+  <data name="Exports.Columns.RequiredCourseCompletion" xml:space="preserve"><value>Required course completion</value></data>
+  <data name="Exports.Columns.RequiredCredits" xml:space="preserve"><value>Required credits</value></data>
+  <data name="Exports.Columns.ResultGrade" xml:space="preserve"><value>Result grade</value></data>
+  <data name="Exports.Columns.ReviewComment" xml:space="preserve"><value>Review comment</value></data>
+  <data name="Exports.Columns.Role" xml:space="preserve"><value>Role</value></data>
+  <data name="Exports.Columns.RowNumber" xml:space="preserve"><value>No.</value></data>
+  <data name="Exports.Columns.RuleNotes" xml:space="preserve"><value>Rule notes</value></data>
+  <data name="Exports.Columns.Score" xml:space="preserve"><value>Score</value></data>
+  <data name="Exports.Columns.SeatNumber" xml:space="preserve"><value>Seat no.</value></data>
+  <data name="Exports.Columns.SelectedAt" xml:space="preserve"><value>Selected at</value></data>
+  <data name="Exports.Columns.SpecialFlag" xml:space="preserve"><value>Special flag</value></data>
+  <data name="Exports.Columns.SpecialNotes" xml:space="preserve"><value>Special circumstances</value></data>
+  <data name="Exports.Columns.SpecialReason" xml:space="preserve"><value>Special reason</value></data>
+  <data name="Exports.Columns.StaffOrStudentNumber" xml:space="preserve"><value>Staff or student number</value></data>
+  <data name="Exports.Columns.StandardScore" xml:space="preserve"><value>Standard score</value></data>
+  <data name="Exports.Columns.Status" xml:space="preserve"><value>Status</value></data>
+  <data name="Exports.Columns.StudentNumber" xml:space="preserve"><value>Student number</value></data>
+  <data name="Exports.Columns.SubmittedAt" xml:space="preserve"><value>Submitted at</value></data>
+  <data name="Exports.Columns.Teachers" xml:space="preserve"><value>Teachers</value></data>
+  <data name="Exports.Columns.TeachingClass" xml:space="preserve"><value>Teaching class</value></data>
+  <data name="Exports.Columns.TeachingClassCode" xml:space="preserve"><value>Teaching class code</value></data>
+  <data name="Exports.Columns.TeachingClassName" xml:space="preserve"><value>Teaching class name</value></data>
+  <data name="Exports.Columns.TeachingClassNumber" xml:space="preserve"><value>Teaching class number</value></data>
+  <data name="Exports.Columns.Term" xml:space="preserve"><value>Term</value></data>
+  <data name="Exports.Columns.Time" xml:space="preserve"><value>Time</value></data>
+  <data name="Exports.Columns.TriggerValue" xml:space="preserve"><value>Trigger value</value></data>
+  <data name="Exports.Columns.UniversityYear" xml:space="preserve"><value>University year</value></data>
+  <data name="Exports.Columns.UnresolvedFailures" xml:space="preserve"><value>Unresolved failures</value></data>
+  <data name="Exports.Columns.Username" xml:space="preserve"><value>Username</value></data>
+  <data name="Exports.Columns.WarningType" xml:space="preserve"><value>Warning type</value></data>
+  <data name="Exports.Columns.WeChat" xml:space="preserve"><value>WeChat</value></data>
+  <data name="Exports.Columns.WithdrawnAt" xml:space="preserve"><value>Withdrawn at</value></data>
+  <data name="Exports.ExamSignIn.Candidates" xml:space="preserve"><value>Candidates: {0}</value></data>
+  <data name="Exports.ExamSignIn.Course" xml:space="preserve"><value>Course: {0} {1} ({2})</value></data>
+  <data name="Exports.ExamSignIn.Headcount" xml:space="preserve"><value>Expected: ______  Present: ______  Absent: ______</value></data>
+  <data name="Exports.ExamSignIn.Invigilators" xml:space="preserve"><value>Invigilators: {0}</value></data>
+  <data name="Exports.ExamSignIn.NoCandidates" xml:space="preserve"><value>No candidates for this session</value></data>
+  <data name="Exports.ExamSignIn.Room" xml:space="preserve"><value>Exam room: {0}</value></data>
+  <data name="Exports.ExamSignIn.RoomSheet" xml:space="preserve"><value>Exam room</value></data>
+  <data name="Exports.ExamSignIn.SessionTitle" xml:space="preserve"><value>Exam room attendance sheet</value></data>
+  <data name="Exports.ExamSignIn.SummaryDetails" xml:space="preserve"><value>{0} · Sessions: {1} · Exported: {2:yyyy-MM-dd HH:mm}</value></data>
+  <data name="Exports.ExamSignIn.SummarySheet" xml:space="preserve"><value>Exam room summary</value></data>
+  <data name="Exports.ExamSignIn.SummaryTitle" xml:space="preserve"><value>{0} · Exam attendance</value></data>
+  <data name="Exports.ExamSignIn.Time" xml:space="preserve"><value>Exam time: {0:yyyy-MM-dd} {1:HH:mm}–{2:HH:mm}</value></data>
+  <data name="Exports.ExamSignIn.Unassigned" xml:space="preserve"><value>Unassigned</value></data>
+  <data name="Exports.ExamSignIn.UnassignedRoom" xml:space="preserve"><value>Room not assigned</value></data>
+  <data name="Exports.Notes.FilteredAcrossPages" xml:space="preserve"><value>The export includes matching results from all pages.</value></data>
+  <data name="Exports.Notes.FilteredByAccess" xml:space="preserve"><value>The export follows the current filters and your account permissions.</value></data>
+  <data name="Exports.Notes.NoGradeSheet" xml:space="preserve"><value>No grade sheet</value></data>
+  <data name="Exports.Notes.PermittedAcrossPages" xml:space="preserve"><value>The export includes matching results you can access from all pages.</value></data>
+  <data name="Exports.Notes.TeachingClassLimit" xml:space="preserve"><value>The export includes up to 5,000 teaching classes.</value></data>
+  <data name="Exports.Sheets.DisciplineRecords" xml:space="preserve"><value>Discipline records</value></data>
+  <data name="Exports.Sheets.StudentEnrollmentSummary" xml:space="preserve"><value>Student enrollment summary</value></data>
+  <data name="Exports.Sheets.TeachingMonitoring" xml:space="preserve"><value>Teaching monitoring</value></data>
+  <data name="Exports.Columns.AggregateLabScore" xml:space="preserve"><value>Combined lab score (published projects only)</value></data>
+  <data name="Exports.Columns.CalculatedAt" xml:space="preserve"><value>Calculated at</value></data>
+  <data name="Exports.Columns.ClassRank" xml:space="preserve"><value>Class rank</value></data>
+  <data name="Exports.Columns.CollegeRank" xml:space="preserve"><value>College rank</value></data>
+  <data name="Exports.Columns.DimensionRawScore" xml:space="preserve"><value>{0} raw score</value></data>
+  <data name="Exports.Columns.DimensionStatus" xml:space="preserve"><value>{0} status</value></data>
+  <data name="Exports.Columns.DimensionWeightedScore" xml:space="preserve"><value>{0} weighted score</value></data>
+  <data name="Exports.Columns.EstimatedTotalScore" xml:space="preserve"><value>Current estimated score</value></data>
+  <data name="Exports.Columns.ExamStatus" xml:space="preserve"><value>Exam status</value></data>
+  <data name="Exports.Columns.FinalEvaluation" xml:space="preserve"><value>Final evaluation</value></data>
+  <data name="Exports.Columns.FinalScore" xml:space="preserve"><value>Final exam score</value></data>
+  <data name="Exports.Columns.GradePoint" xml:space="preserve"><value>Grade points</value></data>
+  <data name="Exports.Columns.LabProject" xml:space="preserve"><value>{0} · {1} ({2})</value></data>
+  <data name="Exports.Columns.MajorRank" xml:space="preserve"><value>Major rank</value></data>
+  <data name="Exports.Columns.MissingRequiredDimensionCount" xml:space="preserve"><value>Missing required dimensions</value></data>
+  <data name="Exports.Columns.OfferingCollege" xml:space="preserve"><value>Offering college</value></data>
+  <data name="Exports.Columns.OverallGrade" xml:space="preserve"><value>Overall grade</value></data>
+  <data name="Exports.Columns.PublishedAtUtc" xml:space="preserve"><value>Published at (UTC)</value></data>
+  <data name="Exports.Columns.RegularScore" xml:space="preserve"><value>Coursework score</value></data>
+  <data name="Exports.Columns.TotalScore" xml:space="preserve"><value>Total score</value></data>
+  <data name="Exports.Notes.AssessmentForecastLimit" xml:space="preserve"><value>The live forecast excludes official ranks and cannot replace formal assessment and dimension locking.</value></data>
+  <data name="Exports.Notes.AssessmentResultsSnapshot" xml:space="preserve"><value>Scores and ranks come from the last successful calculation for this batch.</value></data>
+  <data name="Exports.Notes.StudentsWithinScope" xml:space="preserve"><value>The export includes students within your account permissions.</value></data>
+  <data name="Exports.Sheets.AssessmentForecast" xml:space="preserve"><value>Live assessment forecast</value></data>
+  <data name="Exports.Sheets.AssessmentResults" xml:space="preserve"><value>Assessment results</value></data>
+  <data name="Exports.Sheets.CourseGrades" xml:space="preserve"><value>Course grades</value></data>
+  <data name="Exports.Sheets.ExperimentGrades" xml:space="preserve"><value>Course lab grades</value></data>
+  <data name="Exports.Sheets.StudentCourseEnrollments" xml:space="preserve"><value>Course enrollment roster</value></data>
+  <data name="Exports.Values.DimensionLive" xml:space="preserve"><value>Live</value></data>
+  <data name="Exports.Values.DimensionLocked" xml:space="preserve"><value>Locked v{0}</value></data>
+  <data name="Exports.Values.LabGradeStatus.Approved" xml:space="preserve"><value>Approved</value></data>
+  <data name="Exports.Values.LabGradeStatus.Draft" xml:space="preserve"><value>In progress</value></data>
+  <data name="Exports.Values.LabGradeStatus.Published" xml:space="preserve"><value>Published</value></data>
+  <data name="Exports.Values.LabGradeStatus.Returned" xml:space="preserve"><value>Returned</value></data>
+  <data name="Exports.Values.LabGradeStatus.Submitted" xml:space="preserve"><value>Awaiting review</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Attestation" xml:space="preserve"><value>This is hereby certified.</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Body" xml:space="preserve"><value>This certifies that {0} (student number {1}) enrolled on {2:MMMM d, yyyy} in {4} at {3}, administrative class {5}, and {6}.</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Heading" xml:space="preserve"><value>Certificate</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.IssueDate" xml:space="preserve"><value>{0:MMMM d, yyyy}</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Purpose" xml:space="preserve"><value>Purpose: {0}</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Status.Active" xml:space="preserve"><value>is currently enrolled at our institution</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Status.Graduated" xml:space="preserve"><value>attended our institution and has graduated</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Status.Other" xml:space="preserve"><value>has the following student status at our institution: {0}</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Status.Retained" xml:space="preserve"><value>is registered at our institution and currently retains student status</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Status.Suspended" xml:space="preserve"><value>is registered at our institution and is currently on leave</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Status.Withdrawn" xml:space="preserve"><value>attended our institution and has withdrawn</value></data>
+  <data name="OfficialDocuments.Pdf.Certificate.Title" xml:space="preserve"><value>CERTIFICATE OF STUDENT STATUS</value></data>
+  <data name="OfficialDocuments.Pdf.Fields.Class" xml:space="preserve"><value>Class</value></data>
+  <data name="OfficialDocuments.Pdf.Fields.College" xml:space="preserve"><value>College</value></data>
+  <data name="OfficialDocuments.Pdf.Fields.Major" xml:space="preserve"><value>Major</value></data>
+  <data name="OfficialDocuments.Pdf.Fields.Name" xml:space="preserve"><value>Name</value></data>
+  <data name="OfficialDocuments.Pdf.Fields.StudentNumber" xml:space="preserve"><value>Student number</value></data>
+  <data name="OfficialDocuments.Pdf.Fields.StudentStatus" xml:space="preserve"><value>Student status</value></data>
+  <data name="OfficialDocuments.Pdf.Footer.IssuedBy" xml:space="preserve"><value>Issued by: {0} · {1:yyyy-MM-dd HH:mm}</value></data>
+  <data name="OfficialDocuments.Pdf.Footer.Page" xml:space="preserve"><value>Page {0} of {1}</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.AttemptedCredits" xml:space="preserve"><value>Attempted credits</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.CourseCode" xml:space="preserve"><value>Course code</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.CourseCount" xml:space="preserve"><value>Courses</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.CourseName" xml:space="preserve"><value>Course name</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.Credits" xml:space="preserve"><value>Credits</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.EarnedCredits" xml:space="preserve"><value>Earned credits</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.ExamStatus" xml:space="preserve"><value>Status</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.Fail" xml:space="preserve"><value>Fail</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.Gpa" xml:space="preserve"><value>GPA</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.Grade" xml:space="preserve"><value>Grade</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.GradePoints" xml:space="preserve"><value>Grade points</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.Pass" xml:space="preserve"><value>Pass</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.Term" xml:space="preserve"><value>Term</value></data>
+  <data name="OfficialDocuments.Pdf.Transcript.Title" xml:space="preserve"><value>OFFICIAL ACADEMIC TRANSCRIPT</value></data>
+  <data name="OfficialDocuments.Pdf.Verification.DocumentNumber" xml:space="preserve"><value>Document number: {0}</value></data>
+  <data name="OfficialDocuments.Pdf.Verification.Explanation" xml:space="preserve"><value>The QR code links to public verification, which reflects invalidation and reissue in real time.</value></data>
+  <data name="OfficialDocuments.Pdf.Verification.Scan" xml:space="preserve"><value>Scan to verify</value></data>
+  <data name="AppUpdates.Archive.EntryCount" xml:space="preserve"><value>An update bundle must contain 1 to {0} files.</value></data>
+  <data name="AppUpdates.Archive.ExpandedSizeLimit" xml:space="preserve"><value>The unpacked update bundle cannot exceed {0} MB.</value></data>
+  <data name="AppUpdates.Archive.InvalidEntryPath" xml:space="preserve"><value>The update bundle contains an unsafe file path.</value></data>
+  <data name="AppUpdates.Archive.InvalidZip" xml:space="preserve"><value>The update bundle is an invalid or damaged ZIP file.</value></data>
+  <data name="AppUpdates.Archive.MissingRootIndex" xml:space="preserve"><value>The bundle root must contain index.html. ZIP the contents of the dist directory.</value></data>
+  <data name="Experiments.Booking.OtherLabConflict" xml:space="preserve"><value>This time conflicts with another lab you have booked.</value></data>
+  <data name="Experiments.Booking.PublishedTimetableConflict" xml:space="preserve"><value>This time conflicts with your published timetable.</value></data>
+  <data name="Experiments.Project.ArrangementModeInvalid" xml:space="preserve"><value>The experiment scheduling mode is invalid.</value></data>
+  <data name="Experiments.Project.CodeRequired" xml:space="preserve"><value>Enter an experiment project code.</value></data>
+  <data name="Experiments.Project.DateRangeInvalid" xml:space="preserve"><value>The project start date must be on or before its end date.</value></data>
+  <data name="Experiments.Project.DatesOutsideTerm" xml:space="preserve"><value>The project dates must be within the academic term.</value></data>
+  <data name="Experiments.Project.EnrollmentTimeRangeInvalid" xml:space="preserve"><value>Enrollment must open before it closes.</value></data>
+  <data name="Experiments.Project.EnrollmentTimesRequiredTogether" xml:space="preserve"><value>Enter both enrollment times together.</value></data>
+  <data name="Experiments.Session.CentralizedTimetableConflict" xml:space="preserve"><value>The centrally scheduled lab conflicts with a published timetable for a teacher or administrative class.</value></data>
+  <data name="Experiments.Session.InstructorLimit" xml:space="preserve"><value>Select at most 20 instructors per lab session.</value></data>
+  <data name="Experiments.Session.OutsideProjectDates" xml:space="preserve"><value>The lab session date must be within the project dates.</value></data>
+  <data name="Experiments.Session.PeriodsUnavailable" xml:space="preserve"><value>The selected periods are outside the active periods for this term.</value></data>
+  <data name="Experiments.Session.RoomLabConflict" xml:space="preserve"><value>The selected room conflicts with another lab session.</value></data>
+  <data name="Experiments.Session.RoomTimetableConflict" xml:space="preserve"><value>The selected room conflicts with a published class, exam, or approved reservation.</value></data>
+  <data name="Experiments.Session.RoomUnavailable" xml:space="preserve"><value>The lab room does not exist or is disabled.</value></data>
+  <data name="Experiments.Session.SelectInstructor" xml:space="preserve"><value>Select at least one instructor.</value></data>
+  <data name="FeeCatalog.Validation.AmountOptionRequired" xml:space="preserve"><value>Set a preset amount or allow custom amounts.</value></data>
+  <data name="FeeCatalog.Validation.DescriptionLength" xml:space="preserve"><value>The fee item description cannot exceed 500 characters.</value></data>
+  <data name="FeeCatalog.Validation.InvalidPresetAmounts" xml:space="preserve"><value>Enter up to 20 positive preset amounts, rounded to the nearest cent.</value></data>
+  <data name="FeeCatalog.Validation.NameLength" xml:space="preserve"><value>The fee item name must contain 1 to 100 characters.</value></data>
+  <data name="Notifications.Templates.CourseSelection.RoundResult.Closed" xml:space="preserve"><value>{0} has closed.</value></data>
+  <data name="Notifications.Templates.CourseSelection.RoundResult.CourseName" xml:space="preserve"><value>"{0}"</value></data>
+  <data name="Notifications.Templates.CourseSelection.RoundResult.NoneSelected" xml:space="preserve"><value> No courses were selected in this round.</value></data>
+  <data name="Notifications.Templates.CourseSelection.RoundResult.NotSelected" xml:space="preserve"><value> Courses still waitlisted ({0}): {1}.</value></data>
+  <data name="Notifications.Templates.CourseSelection.RoundResult.PartialCourseList" xml:space="preserve"><value>{0} and others ({1} courses total)</value></data>
+  <data name="Notifications.Templates.CourseSelection.RoundResult.Selected" xml:space="preserve"><value> Courses selected ({0}): {1}.</value></data>
+  <data name="Notifications.Templates.CourseSelection.RoundResult.Title" xml:space="preserve"><value>{0} results</value></data>
+  <data name="Notifications.Templates.CourseSelection.RoundResult.TruncatedCourseName" xml:space="preserve"><value>"{0}…"</value></data>
+  <data name="Curriculum.Completion.NoMatchingPublishedPlan" xml:space="preserve"><value>No matching published curriculum plan</value></data>
 </root>

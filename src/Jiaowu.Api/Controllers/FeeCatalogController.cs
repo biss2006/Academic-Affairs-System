@@ -59,10 +59,10 @@ public sealed class FeeCatalogController(AppDbContext db) : ControllerBase
 
     private static string? Validate(FeeItemRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > 100) return "项目名称须为 1 至 100 个字符。";
-        if (request.Description?.Length > 500) return "项目说明不能超过 500 个字符。";
-        if (request.PresetAmounts is null || request.PresetAmounts.Length > 20 || request.PresetAmounts.Any(x => !ValidMoney(x))) return "预置金额须为大于零的金额，最多 20 项，精确到分。";
-        if (request.PresetAmounts.Length == 0 && !request.AllowCustomAmount) return "请设置预置金额或允许自定义金额。";
+        if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > 100) return SharedResourceText.Get("FeeCatalog.Validation.NameLength");
+        if (request.Description?.Length > 500) return SharedResourceText.Get("FeeCatalog.Validation.DescriptionLength");
+        if (request.PresetAmounts is null || request.PresetAmounts.Length > 20 || request.PresetAmounts.Any(x => !ValidMoney(x))) return SharedResourceText.Get("FeeCatalog.Validation.InvalidPresetAmounts");
+        if (request.PresetAmounts.Length == 0 && !request.AllowCustomAmount) return SharedResourceText.Get("FeeCatalog.Validation.AmountOptionRequired");
         return null;
     }
 

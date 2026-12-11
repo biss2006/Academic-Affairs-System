@@ -160,18 +160,18 @@ public sealed class AcademicPlanningController(
                     course.Type,
                     Reason = course.Type == CurriculumCourseType.Required &&
                              course.RecommendedSemester <= context.NextSemester
-                        ? "计划学期已到，且先修条件已满足"
+                        ? SharedResourceText.Get("AcademicPlanning.Suggestions.Due")
                         : course.Type == CurriculumCourseType.Required
-                            ? "必修课程，按培养方案顺序推进"
-                            : "用于补足培养模块与总学分"
+                            ? SharedResourceText.Get("AcademicPlanning.Suggestions.Required")
+                            : SharedResourceText.Get("AcademicPlanning.Suggestions.Elective")
                 };
             }),
             LatestGraduationAudit = latestAudit,
             Assumptions = new[]
             {
-                "模拟课程按顺利通过计算，不会写入成绩或正式选课。",
-                $"预计毕业学期按每学期最多 {AcademicPlanningRules.RecommendedSemesterCreditLimit:0} 学分估算。",
-                "当前在读课程按本学期顺利完成计入预测。"
+                SharedResourceText.Get("AcademicPlanning.Assumptions.Pass"),
+                SharedResourceText.Get("AcademicPlanning.Assumptions.CreditLimit", AcademicPlanningRules.RecommendedSemesterCreditLimit),
+                SharedResourceText.Get("AcademicPlanning.Assumptions.Current")
             }
         });
     }
@@ -244,8 +244,8 @@ public sealed class AcademicPlanningController(
                 issue.PrerequisiteCourseId,
                 new CourseLabel(
                     issue.PrerequisiteCourseId,
-                    "未知课程",
-                    "未找到的先修课程"));
+                    SharedResourceText.Get("AcademicPlanning.Courses.Unknown"),
+                    SharedResourceText.Get("AcademicPlanning.Courses.UnknownPrerequisite")));
             return new
             {
                 Type = "Prerequisite",
@@ -256,8 +256,8 @@ public sealed class AcademicPlanningController(
                 issue.PlannedSemester,
                 issue.PrerequisitePlannedSemester,
                 Message = issue.PrerequisitePlannedSemester.HasValue
-                    ? $"《{prerequisite.CourseName}》必须安排在《{course.CourseName}》之前。"
-                    : $"《{course.CourseName}》的先修课程《{prerequisite.CourseName}》尚未完成或安排。"
+                    ? SharedResourceText.Get("AcademicPlanning.Conflicts.PrerequisiteOrder", prerequisite.CourseName, course.CourseName)
+                    : SharedResourceText.Get("AcademicPlanning.Conflicts.MissingPrerequisite", course.CourseName, prerequisite.CourseName)
             };
         }).ToList();
         var workloadWarnings = request.Terms
@@ -275,7 +275,7 @@ public sealed class AcademicPlanningController(
                 x.Semester,
                 x.Credits,
                 Message =
-                    $"第 {x.Semester} 学期安排了 {x.Credits:0.#} 学分，超过建议上限 {AcademicPlanningRules.HeavySemesterCreditLimit:0.#} 学分。"
+                    SharedResourceText.Get("AcademicPlanning.Conflicts.Workload", x.Semester, x.Credits, AcademicPlanningRules.HeavySemesterCreditLimit)
             })
             .ToList();
         var timingWarnings = selections
@@ -293,7 +293,7 @@ public sealed class AcademicPlanningController(
                 x.Semester,
                 x.Course.RecommendedSemester,
                 Message =
-                    $"《{x.Course.CourseName}》早于培养方案建议学期修读，请确认课程开设条件。"
+                    SharedResourceText.Get("AcademicPlanning.Conflicts.EarlyCourse", x.Course.CourseName)
             })
             .ToList();
 
@@ -407,7 +407,7 @@ public sealed class AcademicPlanningController(
             return new LoadResult(
                 null,
                 ConflictProblem(
-                    $"{student.AdministrativeClass!.Grade} 级{student.AdministrativeClass.Major!.Name}尚未发布培养方案。"));
+                    SharedResourceText.Get("Curriculum.Plan.NotPublishedForCohort", student.AdministrativeClass!.Grade, student.AdministrativeClass.Major!.Name)));
 
         var courses = plan.Modules
             .SelectMany(module => module.Courses.Select(item =>
@@ -568,8 +568,8 @@ public sealed class AcademicPlanningController(
     private static string FormatSemester(int enrollmentYear, int semester)
     {
         var startYear = enrollmentYear + (semester - 1) / 2;
-        var season = semester % 2 == 1 ? "秋季学期" : "春季学期";
-        return $"{startYear}—{startYear + 1} 学年{season}";
+        var season = SharedResourceText.Get(semester % 2 == 1 ? "AcademicPlanning.Terms.Autumn" : "AcademicPlanning.Terms.Spring");
+        return SharedResourceText.Get("AcademicPlanning.Terms.Label", startYear, startYear + 1, season);
     }
 
     private ActionResult ConflictProblem(string detail) =>

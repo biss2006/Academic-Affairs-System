@@ -630,7 +630,7 @@ public sealed class UsersController(
             .ToArray();
         if (occupied.Length > 0)
             return ([], ConflictProblem(
-                $"以下行政班已绑定其他辅导员：{string.Join("、", occupied)}。请先在行政班管理中完成交接。"));
+                SharedResourceText.Get("Users.Counselors.ClassesAlreadyAssigned", string.Join(SharedResourceText.Get("ApprovalForms.Formatting.ListSeparator"), occupied))));
 
         return (classes, null);
     }

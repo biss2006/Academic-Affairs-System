@@ -24,33 +24,6 @@ public sealed class CourseAdjustmentsController(
     ICurrentUserDataScope currentUserDataScope,
     IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
-    private static readonly IReadOnlyDictionary<string, string> CourseAdjustmentsErrorKeys = new Dictionary<string, string>
-    {
-        ["每批条数应在 1 至 100 之间。"] = "CourseAdjustments.PageSize.Range",
-        ["调停课申请游标无效。"] = "CourseAdjustments.Cursor.Invalid",
-        ["待审核调停课游标无效。"] = "CourseAdjustments.PendingCursor.Invalid",
-        ["只有草稿可以提交。"] = "CourseAdjustments.Application.DraftOnlyForSubmit",
-        ["只能审核本学院课程的调停课申请。"] = "CourseAdjustments.Review.CollegeScopeOnly",
-        ["只有待审核的申请可以审批。"] = "CourseAdjustments.Review.PendingOnlyApprove",
-        ["只有待审核的申请可以退回。"] = "CourseAdjustments.Review.PendingOnlyReturn",
-        ["教学班不存在或未发布。"] = "CourseAdjustments.Task.Unavailable",
-        ["请选择起始节次。"] = "CourseAdjustments.Schedule.StartPeriodRequired",
-        ["请选择代课教师。"] = "CourseAdjustments.SubstituteTeacher.Required",
-        ["代课教师不存在或已离职。"] = "CourseAdjustments.SubstituteTeacher.Unavailable",
-        ["请选择当前已发布课表中的具体原课次。"] = "CourseAdjustments.Schedule.SourceOccurrenceRequired",
-        ["该课次已有待审核或已通过的调停课记录。"] = "CourseAdjustments.Schedule.AdjustmentAlreadyExists",
-        ["目标日期必须在本学期起止日期内。"] = "CourseAdjustments.Schedule.DateOutsideTerm",
-        ["目标教室不存在、已停用或正在维修。"] = "CourseAdjustments.Room.Unavailable",
-        ["原课次已不在当前发布课表中，请退回后重新选择。"] = "CourseAdjustments.Schedule.SourceOccurrenceNoLongerPublished",
-        ["目标上课日期或节次不完整。"] = "CourseAdjustments.Schedule.TargetIncomplete",
-        ["请填写申请原因。"] = "CourseAdjustments.Application.ReasonRequired",
-        ["请选择有效的调停课类型。"] = "CourseAdjustments.Application.TypeInvalid",
-        ["请选择调课后的日期。"] = "CourseAdjustments.Schedule.RescheduleDateRequired",
-        ["请选择补课日期。"] = "CourseAdjustments.Schedule.MakeupDateRequired",
-        ["该课次已关联实验项目，请通过实验教学流程处理。"] = "CourseAdjustments.Schedule.ExperimentLinked",
-        ["目标时间必须覆盖连续且启用的节次。"] = "CourseAdjustments.Schedule.EnabledPeriodsRequired",
-    };
-
     private const string Applicants =
         SystemRoles.SuperAdmin + "," +
         SystemRoles.AcademicAdmin + "," +
@@ -688,8 +661,8 @@ public sealed class CourseAdjustmentsController(
                 if (!request.TargetDate.HasValue)
                     return ValidationProblem(
                         request.Type == CourseAdjustmentType.Reschedule
-                            ? "请选择调课后的日期。"
-                            : "请选择补课日期。");
+                            ? SharedResourceText.Get(localizer, "CourseAdjustments.Schedule.RescheduleDateRequired")
+                            : SharedResourceText.Get(localizer, "CourseAdjustments.Schedule.MakeupDateRequired"));
                 if (!request.StartPeriod.HasValue || request.StartPeriod < 1)
                     return ValidationProblem(SharedResourceText.Get("CourseAdjustments.Schedule.StartPeriodRequired"));
                 break;
@@ -746,31 +719,31 @@ public sealed class CourseAdjustmentsController(
         if (adjustment.Type == CourseAdjustmentType.Substitute)
             return await ActiveSubstituteTeachers().AnyAsync(
                 x => x.Id == adjustment.SubstituteTeacherId, cancellationToken)
-                ? null : "代课教师不存在或已离职。";
-        if (!RequiresSourceOccurrence(adjustment.Type)) return "请选择有效的调停课类型。";
+                ? null : SharedResourceText.Get(localizer, "CourseAdjustments.SubstituteTeacher.Unavailable");
+        if (!RequiresSourceOccurrence(adjustment.Type)) return SharedResourceText.Get(localizer, "CourseAdjustments.Application.TypeInvalid");
         if (source is null)
-            return "原课次已不在当前发布课表中，请退回后重新选择。";
+            return SharedResourceText.Get(localizer, "CourseAdjustments.Schedule.SourceOccurrenceNoLongerPublished");
 
         if (await db.CourseAdjustments.AsNoTracking().AnyAsync(x =>
                 x.Id != adjustment.Id && x.SourceScheduleEntryId == source.Entry.Id &&
                 x.SourceWeek == source.Week && x.Status == CourseAdjustmentStatus.Approved,
                 cancellationToken))
-            return "该课次已有待审核或已通过的调停课记录。";
+            return SharedResourceText.Get(localizer, "CourseAdjustments.Schedule.AdjustmentAlreadyExists");
 
         if (await db.ExperimentProjects.AsNoTracking().AnyAsync(x =>
                 x.ScheduleEntryId == source.Entry.Id &&
                 (x.ScheduleWeek == null || x.ScheduleWeek == source.Week), cancellationToken))
-            return "该课次已关联实验项目，请通过实验教学流程处理。";
+            return SharedResourceText.Get(localizer, "CourseAdjustments.Schedule.ExperimentLinked");
 
         if (adjustment.Type == CourseAdjustmentType.Cancel) return null;
         if (!adjustment.TargetDate.HasValue || !adjustment.StartPeriod.HasValue)
-            return "目标上课日期或节次不完整。";
+            return SharedResourceText.Get(localizer, "CourseAdjustments.Schedule.TargetIncomplete");
         if (adjustment.TargetDate < source.Term.StartDate || adjustment.TargetDate > source.Term.EndDate)
-            return "目标日期必须在本学期起止日期内。";
+            return SharedResourceText.Get(localizer, "CourseAdjustments.Schedule.DateOutsideTerm");
 
         var target = CreateTargetEntry(adjustment, source);
         if (!await IsAvailableClassroomAsync(target.ClassroomId, cancellationToken))
-            return "目标教室不存在、已停用或正在维修。";
+            return SharedResourceText.Get(localizer, "CourseAdjustments.Room.Unavailable");
 
         var periods = await db.ScheduleTimeSlots.AsNoTracking()
             .Where(x => x.AcademicTermId == source.Term.Id)
@@ -779,7 +752,7 @@ public sealed class CourseAdjustmentsController(
         if (target.StartPeriod < 1 || target.StartPeriod + target.PeriodCount - 1 > 30 ||
             (periods.Count > 0 && Enumerable.Range(target.StartPeriod, target.PeriodCount)
                 .Any(period => !periods.Any(x => x.PeriodNumber == period && x.IsEnabled))))
-            return "目标时间必须覆盖连续且启用的节次。";
+            return SharedResourceText.Get(localizer, "CourseAdjustments.Schedule.EnabledPeriodsRequired");
 
         target.TeachingTask = await db.TeachingTasks.AsNoTracking()
             .Include(x => x.Teachers)
@@ -1037,15 +1010,13 @@ public sealed class CourseAdjustmentsController(
         Conflict(new ProblemDetails
         {
             Title = SharedResourceText.Get(localizer, "CourseAdjustments.Errors.Title"),
-            Detail = LocalizeCourseAdjustmentMessage(detail),
+            Detail = detail,
             Status = StatusCodes.Status409Conflict
         });
 
     private ActionResult ValidationProblem(string detail) =>
-        base.ValidationProblem(detail: LocalizeCourseAdjustmentMessage(detail));
+        base.ValidationProblem(detail: detail);
 
-    private string LocalizeCourseAdjustmentMessage(string detail) =>
-        CourseAdjustmentsErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
 }
 
 // ═══════════════ Request records ═══════════════

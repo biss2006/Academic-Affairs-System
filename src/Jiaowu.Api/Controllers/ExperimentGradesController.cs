@@ -250,15 +250,11 @@ public sealed class ExperimentGradesController(
 
         var task = sheets[0].ExperimentProject!.TeachingTask!;
         var course = task.Course!;
-        var headers = new List<string>
-        {
-            "学期", "开课学院", "课程代码", "课程名称", "教学班",
-            "学号", "姓名", "行政班"
-        };
+        var headers = TabularExport.LocalizeHeaders(
+            "Term", "OfferingCollege", "CourseCode", "CourseName", "TeachingClass", "StudentNumber", "Name", "AdministrativeClass").ToList();
         headers.AddRange(sheets.Select(sheet =>
-            $"{sheet.ExperimentProject!.Code}·{sheet.ExperimentProject.Name}" +
-            $"（{SheetStatusLabel(sheet.Status)}）"));
-        headers.Add("实验合成总分（仅已发布项目）");
+            SharedResourceText.Get("Exports.Columns.LabProject", sheet.ExperimentProject!.Code, sheet.ExperimentProject.Name, SheetStatusLabel(sheet.Status))));
+        headers.Add(SharedResourceText.Get("Exports.Columns.AggregateLabScore"));
         if (columnsOnly) return Ok(headers);
 
         var students = sheets
@@ -294,11 +290,11 @@ public sealed class ExperimentGradesController(
             return (IReadOnlyList<object?>)values;
         }).ToList();
         if (columns is not null || format is not null)
-            return TabularExport.Create(this, "课程实验成绩", headers.ToArray(), rows, columns, format);
-        var bytes = ExcelWorkbookHelper.Create("课程实验成绩", headers, rows);
+            return TabularExport.Create(this, SharedResourceText.Get("Exports.Sheets.ExperimentGrades"), headers.ToArray(), rows, columns, format);
+        var bytes = ExcelWorkbookHelper.Create(SharedResourceText.Get("Exports.Sheets.ExperimentGrades"), headers, rows);
         return File(bytes, ExcelWorkbookHelper.ContentType,
             DownloadFileName.Export(
-                "课程实验成绩",
+                SharedResourceText.Get("Exports.Sheets.ExperimentGrades"),
                 ".xlsx",
                 course.Code,
                 task.TaskNumber));
@@ -1491,11 +1487,11 @@ public sealed class ExperimentGradesController(
     private static string SheetStatusLabel(ExperimentGradeSheetStatus status) =>
         status switch
         {
-            ExperimentGradeSheetStatus.Draft => "录入中",
-            ExperimentGradeSheetStatus.Submitted => "待审核",
-            ExperimentGradeSheetStatus.Approved => "审核通过",
-            ExperimentGradeSheetStatus.Published => "已发布",
-            ExperimentGradeSheetStatus.Returned => "已退回",
+            ExperimentGradeSheetStatus.Draft => SharedResourceText.Get("Exports.Values.LabGradeStatus.Draft"),
+            ExperimentGradeSheetStatus.Submitted => SharedResourceText.Get("Exports.Values.LabGradeStatus.Submitted"),
+            ExperimentGradeSheetStatus.Approved => SharedResourceText.Get("Exports.Values.LabGradeStatus.Approved"),
+            ExperimentGradeSheetStatus.Published => SharedResourceText.Get("Exports.Values.LabGradeStatus.Published"),
+            ExperimentGradeSheetStatus.Returned => SharedResourceText.Get("Exports.Values.LabGradeStatus.Returned"),
             _ => status.ToString()
         };
 

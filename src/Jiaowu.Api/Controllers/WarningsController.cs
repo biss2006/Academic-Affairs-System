@@ -225,7 +225,9 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
         });
     }
 
-    private static readonly string[] ExportHeaders = ["学号", "姓名", "年级", "学院", "专业", "行政班", "预警类型", "状态", "触发值", "详情", "确认时间", "确认备注", "生成时间"];
+    private static string[] ExportHeaders => TabularExport.LocalizeHeaders(
+        "StudentNumber", "Name", "Cohort", "College", "Major", "AdministrativeClass", "WarningType", "Status",
+        "TriggerValue", "Details", "AcknowledgedAt", "AcknowledgmentNotes", "CreatedAt");
 
     [HttpGet("records/export-columns")]
     [Authorize(Roles = Managers + "," + SystemRoles.Counselor)]
@@ -262,10 +264,10 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
             [x.StudentNumber, x.Name, x.Grade, x.College, x.Major, x.Class, x.Type.ToString(),
              x.Status.ToString(), x.TriggerValue, x.Detail, x.AcknowledgedAt, x.AcknowledgeComment, x.CreatedAt]).ToList();
         if (columns is not null || format is not null)
-            return TabularExport.Create(this, "学业预警记录", ExportHeaders, rows, columns, format);
-        var bytes = ExcelWorkbookHelper.Create("学业预警记录",
+            return TabularExport.Create(this, SharedResourceText.Get("Exports.FileNames.AcademicWarnings"), ExportHeaders, rows, columns, format);
+        var bytes = ExcelWorkbookHelper.Create(SharedResourceText.Get("Exports.FileNames.AcademicWarnings"),
             ExportHeaders,
-            rows, ["导出内容按当前筛选和账号数据权限生成，不受页面游标分页影响。"]);
+            rows, [SharedResourceText.Get("Exports.Notes.PermittedAcrossPages")]);
         return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.AcademicWarnings"), ".xlsx"));
     }
 

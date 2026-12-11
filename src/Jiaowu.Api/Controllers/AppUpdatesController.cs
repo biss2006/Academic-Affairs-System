@@ -329,7 +329,7 @@ public sealed partial class AppUpdatesController(AppDbContext db) : ControllerBa
                 ZipArchiveMode.Read,
                 leaveOpen: false);
             if (archive.Entries.Count is 0 or > MaximumZipEntries)
-                return $"更新包文件数量必须在 1 到 {MaximumZipEntries} 之间。";
+                return SharedResourceText.Get("AppUpdates.Archive.EntryCount", MaximumZipEntries);
 
             long expandedBytes = 0;
             var hasRootIndex = false;
@@ -339,7 +339,7 @@ public sealed partial class AppUpdatesController(AppDbContext db) : ControllerBa
                 if (normalized.StartsWith('/') ||
                     normalized.Split('/').Any(part => part == ".."))
                 {
-                    return "更新包包含不安全的文件路径。";
+                    return SharedResourceText.Get("AppUpdates.Archive.InvalidEntryPath");
                 }
                 if (string.Equals(
                         normalized,
@@ -350,17 +350,17 @@ public sealed partial class AppUpdatesController(AppDbContext db) : ControllerBa
                 }
                 expandedBytes = checked(expandedBytes + entry.Length);
                 if (expandedBytes > MaximumExpandedBytes)
-                    return "更新包解压后的总大小不能超过 150 MB。";
+                    return SharedResourceText.Get("AppUpdates.Archive.ExpandedSizeLimit", MaximumExpandedBytes / (1024 * 1024));
             }
 
             return hasRootIndex
                 ? null
-                : "更新包根目录必须包含 index.html；请直接压缩 dist 目录中的内容。";
+                : SharedResourceText.Get("AppUpdates.Archive.MissingRootIndex");
         }
         catch (Exception exception) when (
             exception is InvalidDataException or IOException or OverflowException)
         {
-            return "更新包不是有效的 ZIP 文件，或文件结构已损坏。";
+            return SharedResourceText.Get("AppUpdates.Archive.InvalidZip");
         }
     }
 

@@ -218,7 +218,9 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
         });
     }
 
-    private static readonly string[] ExportHeaders = ["学号", "姓名", "年级", "学院", "专业", "行政班", "大学年级", "体测状态", "标准分", "附加分", "综合成绩", "成绩等级", "特殊原因", "备注"];
+    private static string[] ExportHeaders => TabularExport.LocalizeHeaders(
+        "StudentNumber", "Name", "Cohort", "College", "Major", "AdministrativeClass", "UniversityYear", "FitnessStatus",
+        "StandardScore", "BonusScore", "CompositeScore", "ResultGrade", "SpecialReason", "Notes");
 
     [HttpGet("export-columns")]
     [Authorize(Roles = Managers)]
@@ -267,10 +269,10 @@ public sealed class PhysicalFitnessController(AppDbContext db, ICurrentUserDataS
              x.Status.ToString(), x.StandardScore, x.BonusScore, x.TotalScore, x.Grade?.ToString(),
              x.SpecialReason, x.Notes]).ToList();
         if (columns is not null || format is not null)
-            return TabularExport.Create(this, "体测成绩", ExportHeaders, rows, columns, format);
-        var bytes = ExcelWorkbookHelper.Create("体测成绩",
+            return TabularExport.Create(this, SharedResourceText.Get("Exports.FileNames.FitnessResults"), ExportHeaders, rows, columns, format);
+        var bytes = ExcelWorkbookHelper.Create(SharedResourceText.Get("Exports.FileNames.FitnessResults"),
             ExportHeaders,
-            rows, ["导出内容按当前筛选和账号数据权限生成，不受页面游标分页影响。"]);
+            rows, [SharedResourceText.Get("Exports.Notes.PermittedAcrossPages")]);
         return File(bytes, ExcelWorkbookHelper.ContentType,
             DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.FitnessResults"), ".xlsx", batch.AcademicYear, batch.Name));
     }

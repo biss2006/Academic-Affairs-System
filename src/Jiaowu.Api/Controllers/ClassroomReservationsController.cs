@@ -270,7 +270,7 @@ public sealed class ClassroomReservationsController(
         if (classroom is null) return NotFound();
         if (request.AttendeeCount > classroom.Capacity)
             return ValidationProblem(
-                $"申请人数超过教室容量（{classroom.Capacity} 人）。");
+                SharedResourceText.Get("ClassroomReservations.Application.CapacityExceeded", classroom.Capacity));
 
         var occupiedIds = await availabilityService.GetOccupiedClassroomIdsAsync(
             validation.Term!,

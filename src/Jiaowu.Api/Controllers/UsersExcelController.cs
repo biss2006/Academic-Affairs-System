@@ -43,7 +43,8 @@ public sealed class UsersExcelController(
         return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Template("用户与权限", ".xlsx"));
     }
 
-    private static readonly string[] ExportHeaders = ["登录账号", "姓名", "工号/学号", "学院编码", "角色", "状态"];
+    private static string[] ExportHeaders => TabularExport.LocalizeHeaders(
+        "Username", "Name", "StaffOrStudentNumber", "CollegeCode", "Role", "Status");
 
     [HttpGet("export-columns")]
     public IActionResult ExportColumns() => Ok(ExportHeaders);
@@ -97,9 +98,9 @@ public sealed class UsersExcelController(
         if (columns is not null || format is not null)
         {
             var exportRows = rows.Select(row => (IReadOnlyList<object?>)[row[0], row[1], row[3], row[4], row[5], row[6]]).ToList();
-            return TabularExport.Create(this, "用户与权限", ExportHeaders, exportRows, columns, format);
+            return TabularExport.Create(this, SharedResourceText.Get("Exports.FileNames.UsersAndAccess"), ExportHeaders, exportRows, columns, format);
         }
-        var bytes = ExcelWorkbookHelper.Create("用户与权限", Headers, rows);
+        var bytes = ExcelWorkbookHelper.Create(SharedResourceText.Get("Exports.FileNames.UsersAndAccess"), Headers, rows);
         return File(bytes, ExcelWorkbookHelper.ContentType,
             DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.UsersAndAccess"), ".xlsx"));
     }

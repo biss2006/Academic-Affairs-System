@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using Jiaowu.Api.Domain.Academic;
+using Jiaowu.Api.Infrastructure.Localization;
 using QRCoder;
 using SkiaSharp;
 using Jiaowu.Api.Infrastructure.Pdf;
@@ -16,6 +18,7 @@ public interface IOfficialDocumentPdfGenerator
 public sealed class OfficialDocumentPdfGenerator(
     OfficialDocumentOptions options) : IOfficialDocumentPdfGenerator
 {
+    private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en-US");
     private const float PageWidth = 595;
     private const float PageHeight = 842;
     private const float Margin = 44;
@@ -58,7 +61,9 @@ public sealed class OfficialDocumentPdfGenerator(
         {
             using var canvas = document.BeginPage(PageWidth, PageHeight);
             DrawPageFrame(canvas);
-            DrawHeader(canvas, typeface, snapshot, "官方电子成绩单", "OFFICIAL ACADEMIC TRANSCRIPT");
+            DrawHeader(canvas, typeface, snapshot,
+                SharedResourceText.GetDefault("OfficialDocuments.Pdf.Transcript.Title"),
+                SharedResourceText.GetForCulture(English, "OfficialDocuments.Pdf.Transcript.Title"));
 
             var y = 145f;
             if (pageIndex == 0)
@@ -92,24 +97,25 @@ public sealed class OfficialDocumentPdfGenerator(
     {
         using var canvas = document.BeginPage(PageWidth, PageHeight);
         DrawPageFrame(canvas);
-        DrawHeader(canvas, typeface, snapshot, "学籍状态证明", "CERTIFICATE OF STUDENT STATUS");
+        DrawHeader(canvas, typeface, snapshot,
+                SharedResourceText.GetDefault("OfficialDocuments.Pdf.Certificate.Title"),
+                SharedResourceText.GetForCulture(English, "OfficialDocuments.Pdf.Certificate.Title"));
 
         var student = snapshot.Student;
         var statusText = student.Status switch
         {
-            "在读" => "现为我校在读学生",
-            "休学" => "现为我校注册学生，当前处于休学状态",
-            "保留学籍" => "现为我校注册学生，当前处于保留学籍状态",
-            "已毕业" => "曾在我校就读，现已毕业",
-            "退学" => "曾在我校就读，现已办理退学",
-            _ => $"在我校的学籍状态为“{student.Status}”"
+            "在读" => SharedResourceText.GetDefault("OfficialDocuments.Pdf.Certificate.Status.Active"),
+            "休学" => SharedResourceText.GetDefault("OfficialDocuments.Pdf.Certificate.Status.Suspended"),
+            "保留学籍" => SharedResourceText.GetDefault("OfficialDocuments.Pdf.Certificate.Status.Retained"),
+            "已毕业" => SharedResourceText.GetDefault("OfficialDocuments.Pdf.Certificate.Status.Graduated"),
+            "退学" => SharedResourceText.GetDefault("OfficialDocuments.Pdf.Certificate.Status.Withdrawn"),
+            _ => SharedResourceText.GetDefault("OfficialDocuments.Pdf.Certificate.Status.Other", student.Status)
         };
 
-        DrawText(canvas, typeface, "证  明", PageWidth / 2, 215, 25, Ink, SKTextAlign.Center, true);
-        var body = $"兹证明，{student.Name}（学号：{student.StudentNumber}），" +
-                   $"于 {student.EnrollmentDate:yyyy年M月d日} 入学，" +
-                   $"就读于{student.CollegeName}{student.MajorName}专业，行政班级为{student.ClassName}，" +
-                   $"{statusText}。";
+        DrawText(canvas, typeface, SharedResourceText.GetDefault("OfficialDocuments.Pdf.Certificate.Heading"), PageWidth / 2, 215, 25, Ink, SKTextAlign.Center, true);
+        var body = SharedResourceText.GetDefault("OfficialDocuments.Pdf.Certificate.Body",
+            student.Name, student.StudentNumber, student.EnrollmentDate, student.CollegeName,
+            student.MajorName, student.ClassName, statusText);
         var y = 285f;
         foreach (var line in WrapText(typeface, body, 16, 448))
         {
@@ -119,16 +125,16 @@ public sealed class OfficialDocumentPdfGenerator(
 
         if (!string.IsNullOrWhiteSpace(snapshot.Purpose))
         {
-            DrawText(canvas, typeface, $"用途：{snapshot.Purpose}", 74, y + 14, 11, Muted);
+            DrawText(canvas, typeface, SharedResourceText.GetDefault("OfficialDocuments.Pdf.Certificate.Purpose", snapshot.Purpose), 74, y + 14, 11, Muted);
             y += 30;
         }
 
-        DrawText(canvas, typeface, "特此证明。", 74, y + 28, 16, Ink);
+        DrawText(canvas, typeface, SharedResourceText.GetDefault("OfficialDocuments.Pdf.Certificate.Attestation"), 74, y + 28, 16, Ink);
         DrawText(canvas, typeface, snapshot.InstitutionName, 435, y + 100, 14, Ink,
             SKTextAlign.Center, true);
         DrawText(canvas, typeface, snapshot.IssuingOffice, 435, y + 126, 12, Ink,
             SKTextAlign.Center);
-        DrawText(canvas, typeface, snapshot.IssuedAt.ToLocalTime().ToString("yyyy年M月d日"),
+        DrawText(canvas, typeface, SharedResourceText.GetDefault("OfficialDocuments.Pdf.Certificate.IssueDate", snapshot.IssuedAt.ToLocalTime()),
             435, y + 150, 11, Muted, SKTextAlign.Center);
 
         DrawVerificationBlock(canvas, typeface, snapshot, verificationUrl, 625);
@@ -170,12 +176,12 @@ public sealed class OfficialDocumentPdfGenerator(
     {
         using var fill = new SKPaint { Color = Pale, Style = SKPaintStyle.Fill };
         canvas.DrawRoundRect(new SKRect(Margin, y, PageWidth - Margin, y + 86), 5, 5, fill);
-        DrawLabelValue(canvas, typeface, "姓名", student.Name, Margin + 15, y + 24);
-        DrawLabelValue(canvas, typeface, "学号", student.StudentNumber, 210, y + 24);
-        DrawLabelValue(canvas, typeface, "学籍状态", student.Status, 404, y + 24);
-        DrawLabelValue(canvas, typeface, "学院", student.CollegeName, Margin + 15, y + 57);
-        DrawLabelValue(canvas, typeface, "专业", student.MajorName, 210, y + 57);
-        DrawLabelValue(canvas, typeface, "班级", student.ClassName, 404, y + 57);
+        DrawLabelValue(canvas, typeface, SharedResourceText.GetDefault("OfficialDocuments.Pdf.Fields.Name"), student.Name, Margin + 15, y + 24);
+        DrawLabelValue(canvas, typeface, SharedResourceText.GetDefault("OfficialDocuments.Pdf.Fields.StudentNumber"), student.StudentNumber, 210, y + 24);
+        DrawLabelValue(canvas, typeface, SharedResourceText.GetDefault("OfficialDocuments.Pdf.Fields.StudentStatus"), student.Status, 404, y + 24);
+        DrawLabelValue(canvas, typeface, SharedResourceText.GetDefault("OfficialDocuments.Pdf.Fields.College"), student.CollegeName, Margin + 15, y + 57);
+        DrawLabelValue(canvas, typeface, SharedResourceText.GetDefault("OfficialDocuments.Pdf.Fields.Major"), student.MajorName, 210, y + 57);
+        DrawLabelValue(canvas, typeface, SharedResourceText.GetDefault("OfficialDocuments.Pdf.Fields.Class"), student.ClassName, 404, y + 57);
         return y + 86;
     }
 
@@ -187,10 +193,10 @@ public sealed class OfficialDocumentPdfGenerator(
     {
         var values = new[]
         {
-            ("课程门数", snapshot.Grades.Count.ToString()),
-            ("修读学分", FormatDecimal(snapshot.TotalCredits)),
-            ("获得学分", FormatDecimal(snapshot.EarnedCredits)),
-            ("平均绩点", snapshot.GradePointAverage?.ToString("0.00") ?? "-")
+            (SharedResourceText.GetDefault("OfficialDocuments.Pdf.Transcript.CourseCount"), snapshot.Grades.Count.ToString()),
+            (SharedResourceText.GetDefault("OfficialDocuments.Pdf.Transcript.AttemptedCredits"), FormatDecimal(snapshot.TotalCredits)),
+            (SharedResourceText.GetDefault("OfficialDocuments.Pdf.Transcript.EarnedCredits"), FormatDecimal(snapshot.EarnedCredits)),
+            (SharedResourceText.GetDefault("OfficialDocuments.Pdf.Transcript.Gpa"), snapshot.GradePointAverage?.ToString("0.00") ?? "-")
         };
         var width = ContentWidth / values.Length;
         for (var i = 0; i < values.Length; i++)
@@ -211,7 +217,16 @@ public sealed class OfficialDocumentPdfGenerator(
         float y)
     {
         var widths = new[] { 96f, 64f, 160f, 48f, 55f, 45f, 39f };
-        var headers = new[] { "学期", "课程代码", "课程名称", "学分", "成绩", "绩点", "状态" };
+        string[] headers =
+        [
+            SharedResourceText.GetDefault("OfficialDocuments.Pdf.Transcript.Term"),
+            SharedResourceText.GetDefault("OfficialDocuments.Pdf.Transcript.CourseCode"),
+            SharedResourceText.GetDefault("OfficialDocuments.Pdf.Transcript.CourseName"),
+            SharedResourceText.GetDefault("OfficialDocuments.Pdf.Transcript.Credits"),
+            SharedResourceText.GetDefault("OfficialDocuments.Pdf.Transcript.Grade"),
+            SharedResourceText.GetDefault("OfficialDocuments.Pdf.Transcript.GradePoints"),
+            SharedResourceText.GetDefault("OfficialDocuments.Pdf.Transcript.ExamStatus"),
+        ];
         const float headerHeight = 27;
         const float rowHeight = 24;
         using var headerPaint = new SKPaint { Color = Accent, Style = SKPaintStyle.Fill };
@@ -243,7 +258,7 @@ public sealed class OfficialDocumentPdfGenerator(
                 row.EvaluationMethod switch
                 {
                     GradeEvaluationMethod.PassFail => row.Result == GradeResult.Pass
-                        ? "合格" : row.Result == GradeResult.Fail ? "不合格" : "-",
+                        ? SharedResourceText.GetDefault("OfficialDocuments.Pdf.Transcript.Pass") : row.Result == GradeResult.Fail ? SharedResourceText.GetDefault("OfficialDocuments.Pdf.Transcript.Fail") : "-",
                     GradeEvaluationMethod.LetterGrade => row.Result?.ToString() ?? "-",
                     _ => row.Score?.ToString("0.#") ?? "-"
                 },
@@ -271,9 +286,9 @@ public sealed class OfficialDocumentPdfGenerator(
         using var fill = new SKPaint { Color = Pale, Style = SKPaintStyle.Fill };
         canvas.DrawRoundRect(new SKRect(Margin, y, PageWidth - Margin, y + 84), 5, 5, fill);
         DrawQrCode(canvas, verificationUrl, Margin + 10, y + 7, 70);
-        DrawText(canvas, typeface, "扫码验真", Margin + 94, y + 22, 11, Accent, bold: true);
-        DrawText(canvas, typeface, $"凭证编号：{snapshot.DocumentNumber}", Margin + 94, y + 43, 9.5f, Ink);
-        DrawText(canvas, typeface, "二维码指向本系统公开验真页；失效或重签后状态会实时更新。",
+        DrawText(canvas, typeface, SharedResourceText.GetDefault("OfficialDocuments.Pdf.Verification.Scan"), Margin + 94, y + 22, 11, Accent, bold: true);
+        DrawText(canvas, typeface, SharedResourceText.GetDefault("OfficialDocuments.Pdf.Verification.DocumentNumber", snapshot.DocumentNumber), Margin + 94, y + 43, 9.5f, Ink);
+        DrawText(canvas, typeface, SharedResourceText.GetDefault("OfficialDocuments.Pdf.Verification.Explanation"),
             Margin + 94, y + 62, 8.5f, Muted);
     }
 
@@ -287,9 +302,9 @@ public sealed class OfficialDocumentPdfGenerator(
         using var rule = new SKPaint { Color = Rule, StrokeWidth = .6f };
         canvas.DrawLine(Margin, 790, PageWidth - Margin, 790, rule);
         DrawText(canvas, typeface,
-            $"签发：{snapshot.IssuedByName} · {snapshot.IssuedAt.ToLocalTime():yyyy-MM-dd HH:mm}",
+            SharedResourceText.GetDefault("OfficialDocuments.Pdf.Footer.IssuedBy", snapshot.IssuedByName, snapshot.IssuedAt.ToLocalTime()),
             Margin, 807, 7.5f, Muted);
-        DrawText(canvas, typeface, $"第 {page} / {pageCount} 页", PageWidth - Margin, 807, 7.5f,
+        DrawText(canvas, typeface, SharedResourceText.GetDefault("OfficialDocuments.Pdf.Footer.Page", page, pageCount), PageWidth - Margin, 807, 7.5f,
             Muted, SKTextAlign.Right);
     }
 

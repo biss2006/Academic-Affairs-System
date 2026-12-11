@@ -27,59 +27,6 @@ public sealed class ExperimentsController(
     ClassroomReservationAvailabilityService classroomAvailability,
     IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
-    private static readonly IReadOnlyDictionary<string, string> ExperimentsErrorKeys = new Dictionary<string, string>
-    {
-        ["当前账号未关联有效学生档案。"] = "Experiments.StudentProfile.NotLinked",
-        ["教学任务不存在、未发布或不在当前管理范围内。"] = "Experiments.Task.Unavailable",
-        ["该教学任务下已存在相同实验项目编码。"] = "Experiments.Project.DuplicateCode",
-        ["请至少选择一个教学任务。"] = "Experiments.Task.Required",
-        ["单次最多为 100 个教学任务创建实验项目。"] = "Experiments.Task.BatchLimit",
-        ["部分教学任务不存在、未发布或不在当前管理范围内。"] = "Experiments.Task.BatchUnavailable",
-        ["批量设置仅支持同一学期、同一课程的教学任务。"] = "Experiments.Task.SameTermAndCourseRequired",
-        ["自行安排一次可生成 1 至 100 个实验项目。"] = "Experiments.Project.GenerationCountRange",
-        ["本次最多生成 1000 个自行安排实验项目，请缩小教学任务或项目数量。"] = "Experiments.Project.TotalGenerationLimit",
-        ["项目编码前缀过长，无法追加顺序号。"] = "Experiments.Project.CodePrefixTooLong",
-        ["所选教学班中包含未排入实验室的已发布实验课，请先完成课表安排。"] = "Experiments.Project.LabClassesNeedScheduling",
-        ["存在旧版已发布实验项目，不能自动拆分为每周项目；请先关闭后重新设置。"] = "Experiments.Project.LegacyPublishedCannotSplit",
-        ["所选实验课中已存在相同实验项目编码和周次，不能重复生成。"] = "Experiments.Project.DuplicateCodeAndWeek",
-        ["自动生成顺序号时无需填写逐行项目名称。"] = "Experiments.Project.NamesNotAllowedWithSequence",
-        ["项目名称前缀过长，无法追加顺序号。"] = "Experiments.Project.NamePrefixTooLong",
-        ["每个实验项目名称均不能为空，且不能超过 120 个字符。"] = "Experiments.Project.NameLength",
-        ["只有草稿实验项目可以修改。"] = "Experiments.Project.DraftOnlyForEdit",
-        ["创建后不能更换实验项目所属教学任务。"] = "Experiments.Project.TaskCannotChange",
-        ["只有草稿实验项目可以删除。"] = "Experiments.Project.DraftOnlyForDelete",
-        ["只有已发布实验项目可以修正教学内容。"] = "Experiments.Project.PublishedOnlyForContentEdit",
-        ["请填写实验项目名称。"] = "Experiments.Project.NameRequired",
-        ["请选择 1 至 100 个实验项目。"] = "Experiments.Project.SelectionCountRange",
-        ["请为每个已选实验项目填写一个名称，每行一个且数量必须一致。"] = "Experiments.Project.NamePerSelectionRequired",
-        ["批量修改名称只能包含草稿实验项目。"] = "Experiments.Project.BulkRenameDraftOnly",
-        ["批量删除只能包含草稿实验项目。"] = "Experiments.Project.BulkDeleteDraftOnly",
-        ["只有草稿实验项目可以发布。"] = "Experiments.Project.DraftOnlyForPublish",
-        ["存在不在项目开放日期范围内的实验场次。"] = "Experiments.Project.SessionOutsideOpenWindow",
-        ["请先设置有效的开始选课和截至选课时间。"] = "Experiments.Project.EnrollmentWindowRequired",
-        ["请为每个有效实验场次至少指定一位指导老师。"] = "Experiments.Session.InstructorRequired",
-        ["只有已发布实验项目可以关闭。"] = "Experiments.Project.PublishedOnlyForClose",
-        ["已关闭实验项目不能再增加场次。"] = "Experiments.Project.ClosedCannotAddSessions",
-        ["集中安排的实验项目直接使用已发布课表中的实验课，不能在此重复排时派地点。"] = "Experiments.Project.CentralizedUsesTimetable",
-        ["请至少添加一条实验排课。"] = "Experiments.Session.AtLeastOneRequired",
-        ["单次最多安排 100 条实验场次。"] = "Experiments.Session.BatchLimit",
-        ["实验项目不能为空。"] = "Experiments.Session.ProjectRequired",
-        ["集中安排实验无需代选场次。"] = "Experiments.Enrollment.CentralizedNoProxyBooking",
-        ["集中安排实验无需学生预约。"] = "Experiments.Enrollment.CentralizedNoBooking",
-        ["只能为已发布的自行安排实验场次代选学生。"] = "Experiments.Enrollment.PublishedSelfScheduledOnly",
-        ["学生不存在或不在学。"] = "Experiments.Student.Unavailable",
-        ["该学生不在本实验项目的教学任务名单内。"] = "Experiments.Student.NotOnRoster",
-        ["该学生已预约本实验项目的其他场次。"] = "Experiments.Booking.OtherSessionExists",
-        ["该实验场次名额已满，请选择其他时间。"] = "Experiments.Session.Full",
-        ["请至少选择一名学生。"] = "Experiments.Student.Required",
-        ["单次最多可代选 100 名学生。"] = "Experiments.Student.ProxyEnrollmentLimit",
-        ["存在无效的学生档案。"] = "Experiments.Student.InvalidRecords",
-        ["当前不在该实验项目的选课时间范围内。"] = "Experiments.Booking.OutsideEnrollmentWindow",
-        ["该实验场次已经结束，不能预约。"] = "Experiments.Booking.SessionEnded",
-        ["该实验项目已有预约，请先取消原预约。"] = "Experiments.Booking.ExistingBooking",
-        ["教学任务已归档，实验项目、场次和预约仅可查看，不能再操作。"] = "Experiments.Task.ArchivedReadOnly",
-    };
-
     private const string Managers =
         SystemRoles.SuperAdmin + "," +
         SystemRoles.AcademicAdmin + "," +
@@ -602,7 +549,7 @@ public sealed class ExperimentsController(
                 .ToListAsync(cancellationToken);
             if (conflictingTaskNumbers.Count > 0)
                 return ConflictProblem(
-                    $"以下教学任务已存在实验项目编码 {code}：{string.Join("、", conflictingTaskNumbers)}。");
+                    SharedResourceText.Get("Experiments.Projects.DuplicateTaskCodes", code, string.Join(SharedResourceText.Get("ApprovalForms.Formatting.ListSeparator"), conflictingTaskNumbers)));
         }
 
         var scheduledEntries = request.ArrangementMode == ExperimentArrangementMode.Centralized
@@ -1114,10 +1061,10 @@ public sealed class ExperimentsController(
                     var project = projects[item.ProjectId];
                     if (project.Status == ExperimentProjectStatus.Closed)
                         return ConflictProblem(
-                            $"实验项目“{project.Name}”已关闭，不能再增加场次。");
+                            SharedResourceText.Get("Experiments.Sessions.ProjectClosed", project.Name));
                     if (project.ArrangementMode == ExperimentArrangementMode.Centralized)
                         return ConflictProblem(
-                            $"实验项目“{project.Name}”为集中安排，请直接使用已发布课表中的实验课。");
+                            SharedResourceText.Get("Experiments.Sessions.ProjectCentralized", project.Name));
 
                     var sessionRequest = item.ToSessionRequest();
                     var problem = await ValidateSessionAsync(
@@ -1126,7 +1073,7 @@ public sealed class ExperimentsController(
                         cancellationToken);
                     if (problem is not null)
                         return ConflictProblem(
-                            $"实验项目“{project.Name}”：{problem}");
+                            SharedResourceText.Get("Experiments.Sessions.ProjectValidation", project.Name, problem));
 
                     var session = new ExperimentSession
                     {
@@ -1671,8 +1618,8 @@ public sealed class ExperimentsController(
         CancellationToken cancellationToken)
     {
         var ids = instructorTeacherIds?.Where(x => x != Guid.Empty).Distinct().ToList() ?? [];
-        if (ids.Count == 0) return "请至少选择一位指导老师。";
-        if (ids.Count > 20) return "单个实验场次最多选择 20 位指导老师。";
+        if (ids.Count == 0) return SharedResourceText.Get(localizer, "Experiments.Session.SelectInstructor");
+        if (ids.Count > 20) return SharedResourceText.Get(localizer, "Experiments.Session.InstructorLimit");
         var validCount = await db.TeachingTaskTeachers.AsNoTracking()
             .Where(x => x.TeachingTaskId == project.TeachingTaskId &&
                         ids.Contains(x.TeacherId) &&
@@ -1695,7 +1642,7 @@ public sealed class ExperimentsController(
         if (instructorProblem is not null) return instructorProblem;
         if (request.SessionDate < project.StartDate ||
             request.SessionDate > project.EndDate)
-            return "实验场次日期必须在项目开放日期范围内。";
+            return SharedResourceText.Get(localizer, "Experiments.Session.OutsideProjectDates");
 
         var configuredPeriodCount = await db.ScheduleTimeSlots.AsNoTracking()
             .CountAsync(x =>
@@ -1717,16 +1664,16 @@ public sealed class ExperimentsController(
             request.StartPeriod + request.PeriodCount - 1 <= 12;
         if (!usesValidDefaultPeriods &&
             validPeriodCount != request.PeriodCount)
-            return "所选实验节次不在该学期启用节次范围内。";
+            return SharedResourceText.Get(localizer, "Experiments.Session.PeriodsUnavailable");
 
         var classroom = await db.Classrooms.AsNoTracking()
             .FirstOrDefaultAsync(x =>
                 x.Id == request.ClassroomId && x.IsEnabled &&
                 x.AvailabilityStatus == ClassroomAvailabilityStatus.Normal,
                 cancellationToken);
-        if (classroom is null) return "实验场地不存在或已停用。";
+        if (classroom is null) return SharedResourceText.Get(localizer, "Experiments.Session.RoomUnavailable");
         if (request.Capacity > classroom.Capacity)
-            return $"场次容量不能超过教室容量 {classroom.Capacity} 人。";
+            return SharedResourceText.Get("Experiments.Sessions.RoomCapacity", classroom.Capacity);
         if (project.ArrangementMode ==
             ExperimentArrangementMode.Centralized)
         {
@@ -1734,7 +1681,7 @@ public sealed class ExperimentsController(
                 .ForTask(db, project.TeachingTaskId)
                 .CountAsync(cancellationToken);
             if (rosterCount > classroom.Capacity)
-                return $"集中实验应到 {rosterCount} 人，超过教室容量 {classroom.Capacity} 人。";
+                return SharedResourceText.Get("Experiments.Sessions.CentralizedRoomCapacity", rosterCount, classroom.Capacity);
         }
 
         var occupiedRooms =
@@ -1746,7 +1693,7 @@ public sealed class ExperimentsController(
                 null,
                 cancellationToken);
         if (occupiedRooms.Contains(request.ClassroomId))
-            return "所选教室与已发布课程、考试或已批准借用安排冲突。";
+            return SharedResourceText.Get(localizer, "Experiments.Session.RoomTimetableConflict");
 
         var experimentRoomConflict = await db.ExperimentSessions.AsNoTracking()
             .AnyAsync(x =>
@@ -1758,7 +1705,7 @@ public sealed class ExperimentsController(
                 request.StartPeriod < x.StartPeriod + x.PeriodCount,
                 cancellationToken);
         if (experimentRoomConflict)
-            return "所选教室与其他实验场次冲突。";
+            return SharedResourceText.Get(localizer, "Experiments.Session.RoomLabConflict");
 
         if (project.ArrangementMode ==
             ExperimentArrangementMode.Centralized)
@@ -1817,7 +1764,7 @@ public sealed class ExperimentsController(
             .ToListAsync(cancellationToken);
         if (scheduleConflicts.Any(x =>
                 FreeClassroomRules.MatchesWeek(x.WeekPattern, week)))
-            return "集中实验与相关教师或行政班的已发布课表冲突。";
+            return SharedResourceText.Get(localizer, "Experiments.Session.CentralizedTimetableConflict");
 
         var experimentConflict = await CentralizedExperimentConflictQuery
             .ExperimentSessions(
@@ -1861,7 +1808,7 @@ public sealed class ExperimentsController(
             .ToListAsync(cancellationToken);
         if (scheduleEntries.Any(pattern =>
                 FreeClassroomRules.MatchesWeek(pattern, week)))
-            return "该时间与您的已发布课表冲突。";
+            return SharedResourceText.Get(localizer, "Experiments.Booking.PublishedTimetableConflict");
 
         var bookingConflict = await db.ExperimentBookings.AsNoTracking()
             .AnyAsync(x =>
@@ -1877,7 +1824,7 @@ public sealed class ExperimentsController(
                     x.ExperimentSession.StartPeriod +
                     x.ExperimentSession.PeriodCount,
                 cancellationToken);
-        if (bookingConflict) return "该时间与您已预约的其他实验冲突。";
+        if (bookingConflict) return SharedResourceText.Get(localizer, "Experiments.Booking.OtherLabConflict");
 
         var centralizedConflict = await db.ExperimentSessions.AsNoTracking()
             .AnyAsync(x =>
@@ -2047,27 +1994,27 @@ public sealed class ExperimentsController(
         return ids is { Count: > 0 and <= 100 } ? ids : null;
     }
 
-    private static string? ValidateProjectRequest(
+    private string? ValidateProjectRequest(
         ExperimentProjectRequest request,
         AcademicTerm term)
     {
         if (string.IsNullOrWhiteSpace(request.Code))
-            return "请填写实验项目编码。";
+            return SharedResourceText.Get(localizer, "Experiments.Project.CodeRequired");
         if (string.IsNullOrWhiteSpace(request.Name))
-            return "请填写实验项目名称。";
+            return SharedResourceText.Get(localizer, "Experiments.Project.NameRequired");
         if (!Enum.IsDefined(request.ArrangementMode))
-            return "实验安排方式无效。";
+            return SharedResourceText.Get(localizer, "Experiments.Project.ArrangementModeInvalid");
         if (request.StartDate > request.EndDate)
-            return "项目开始日期不能晚于结束日期。";
+            return SharedResourceText.Get(localizer, "Experiments.Project.DateRangeInvalid");
         if (request.ArrangementMode == ExperimentArrangementMode.SelfScheduled &&
             request.SelectionStartsAt.HasValue != request.SelectionEndsAt.HasValue)
-            return "开始选课和截至选课时间需要同时填写。";
+            return SharedResourceText.Get(localizer, "Experiments.Project.EnrollmentTimesRequiredTogether");
         if (request.SelectionStartsAt.HasValue && request.SelectionEndsAt.HasValue &&
             request.SelectionStartsAt >= request.SelectionEndsAt)
-            return "开始选课时间必须早于截至选课时间。";
+            return SharedResourceText.Get(localizer, "Experiments.Project.EnrollmentTimeRangeInvalid");
         if (request.StartDate < term.StartDate ||
             request.EndDate > term.EndDate)
-            return "实验项目日期必须在所属学期起止日期内。";
+            return SharedResourceText.Get(localizer, "Experiments.Project.DatesOutsideTerm");
         return null;
     }
 
@@ -2122,15 +2069,12 @@ public sealed class ExperimentsController(
         Conflict(new ProblemDetails
         {
             Title = SharedResourceText.Get(localizer, "Experiments.Errors.Title"),
-            Detail = LocalizeExperimentMessage(detail),
+            Detail = detail,
             Status = StatusCodes.Status409Conflict
         });
 
     private ActionResult ValidationProblem(string detail) =>
-        base.ValidationProblem(detail: LocalizeExperimentMessage(detail));
-
-    private string LocalizeExperimentMessage(string detail) =>
-        ExperimentsErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
+        base.ValidationProblem(detail: detail);
 
     private string LocalizeScheduleConflict(string detail)
     {

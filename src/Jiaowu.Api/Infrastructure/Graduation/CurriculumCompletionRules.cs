@@ -1,4 +1,6 @@
+using System.Globalization;
 using Jiaowu.Api.Domain.Academic;
+using Jiaowu.Api.Infrastructure.Localization;
 
 namespace Jiaowu.Api.Infrastructure.Graduation;
 
@@ -11,8 +13,10 @@ public static class CurriculumCompletionRules
 {
     public static CurriculumCompletionSummary Evaluate(
         IEnumerable<CurriculumModule> modules,
-        IReadOnlySet<Guid> passedCourseIds)
+        IReadOnlySet<Guid> passedCourseIds,
+        CultureInfo? messageCulture = null)
     {
+        messageCulture ??= CultureInfo.CurrentUICulture;
         var moduleList = modules.ToList();
         var requiredCourses = moduleList
             .SelectMany(x => x.Courses)
@@ -26,7 +30,8 @@ public static class CurriculumCompletionRules
 
         var missing = requiredCourses
             .Where(x => !passedCourseIds.Contains(x.CourseId))
-            .Select(x => x.Course?.Name ?? "未命名必修课程")
+            .Select(x => x.Course?.Name ??
+                SharedResourceText.GetForCulture(messageCulture, "Curriculum.Completion.UnnamedRequiredCourse"))
             .Distinct()
             .ToList();
         var passedRequiredCourses = requiredCourses.Count -
@@ -46,7 +51,8 @@ public static class CurriculumCompletionRules
             }
 
             var shortage = module.RequiredCredits - earnedGroupCredits;
-            missing.Add($"{module.Name}（还差 {shortage:0.#} 学分）");
+            missing.Add(SharedResourceText.GetForCulture(
+                messageCulture, "Curriculum.Completion.ModuleShortage", module.Name, shortage));
         }
 
         return new CurriculumCompletionSummary(

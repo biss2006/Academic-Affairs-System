@@ -190,12 +190,12 @@ public sealed class TeachingMonitoringController(
             var gradeOverdue = now > gradeDeadline && gradeIncomplete;
             var experimentOverdue = now > experimentDeadline && experimentIncomplete;
             var reasons = new List<string>();
-            if (grade?.Status == GradeSheetStatus.Returned) reasons.Add("课程成绩已退回");
-            if (task.Status == TeachingTaskStatus.Closed && gradeIncomplete) reasons.Add("已结课但课程成绩未发布");
-            if (experiment?.ReturnedSheetCount > 0) reasons.Add("实验成绩已退回");
-            if (task.Status == TeachingTaskStatus.Closed && experimentIncomplete) reasons.Add("已结课但实验成绩未全部发布");
-            if (gradeOverdue) reasons.Add($"课程成绩逾期 {Math.Max(1, (now - gradeDeadline).Days)} 天");
-            if (experimentOverdue) reasons.Add($"实验成绩逾期 {Math.Max(1, (now - experimentDeadline).Days)} 天");
+            if (grade?.Status == GradeSheetStatus.Returned) reasons.Add(SharedResourceText.Get("TeachingMonitoring.Attention.GradeReturned"));
+            if (task.Status == TeachingTaskStatus.Closed && gradeIncomplete) reasons.Add(SharedResourceText.Get("TeachingMonitoring.Attention.GradeClosed"));
+            if (experiment?.ReturnedSheetCount > 0) reasons.Add(SharedResourceText.Get("TeachingMonitoring.Attention.LabReturned"));
+            if (task.Status == TeachingTaskStatus.Closed && experimentIncomplete) reasons.Add(SharedResourceText.Get("TeachingMonitoring.Attention.LabClosed"));
+            if (gradeOverdue) reasons.Add(SharedResourceText.Get("TeachingMonitoring.Attention.GradeOverdue", Math.Max(1, (now - gradeDeadline).Days)));
+            if (experimentOverdue) reasons.Add(SharedResourceText.Get("TeachingMonitoring.Attention.LabOverdue", Math.Max(1, (now - experimentDeadline).Days)));
             var needsAttention = grade?.Status == GradeSheetStatus.Returned ||
                 task.Status == TeachingTaskStatus.Closed &&
                     grade?.Status != GradeSheetStatus.Published ||
@@ -461,7 +461,7 @@ public sealed class TeachingMonitoringController(
         if (teacherUserIds.Length == 0)
             return ConflictProblem(SharedResourceText.Get("TeachingMonitoring.Messages.TeacherAccountUnavailable"));
         var message = string.IsNullOrWhiteSpace(request.Message)
-            ? $"《{task.Course!.Name}》成绩工作尚未完成，请尽快核对、提交并跟进审核发布。"
+            ? SharedResourceText.GetDefault("Notifications.Templates.TeachingMonitoring.ReminderDetail", task.Course!.Name)
             : request.Message.Trim();
         db.TeachingMonitoringReminders.Add(new TeachingMonitoringReminder
         {
@@ -476,7 +476,9 @@ public sealed class TeachingMonitoringController(
         return NoContent();
     }
 
-    private static readonly string[] ExportHeaders = ["学期", "学院", "课程代码", "课程名称", "教学班号", "任课教师", "课程成绩状态", "实验项目数", "已发布实验成绩数"];
+    private static string[] ExportHeaders => TabularExport.LocalizeHeaders(
+        "Term", "College", "CourseCode", "CourseName", "TeachingClassNumber", "Teachers", "CourseGradeStatus",
+        "LabProjectCount", "PublishedLabGradeCount");
     [HttpGet("export-columns")]
     public IActionResult ExportColumns() => Ok(ExportHeaders);
 
@@ -511,14 +513,14 @@ public sealed class TeachingMonitoringController(
             }).Take(5000).ToListAsync(cancellationToken);
         var data = rows.Select(x => (IReadOnlyList<object?>)
             [x.TermName, x.CollegeName, x.Code, x.CourseName, x.TaskNumber, string.Join("、", x.TeacherNames),
-             x.GradeStatus?.ToString() ?? "未建成绩单", x.ExperimentCount, x.PublishedExperimentCount]).ToList();
+             x.GradeStatus?.ToString() ?? SharedResourceText.Get("Exports.Notes.NoGradeSheet"), x.ExperimentCount, x.PublishedExperimentCount]).ToList();
         if (columns is not null || format is not null)
-            return TabularExport.Create(this, "教学监测", ExportHeaders, data, columns, format);
-        var bytes = ExcelWorkbookHelper.Create("教学监测",
+            return TabularExport.Create(this, SharedResourceText.Get("Exports.Sheets.TeachingMonitoring"), ExportHeaders, data, columns, format);
+        var bytes = ExcelWorkbookHelper.Create(SharedResourceText.Get("Exports.Sheets.TeachingMonitoring"),
             ExportHeaders,
             data,
-            ["导出数据已按当前账号后端数据范围和页面筛选条件限制。", "最多导出 5000 个教学班。"]);
-        return File(bytes, ExcelWorkbookHelper.ContentType, $"教学监测-{DateTime.Now:yyyyMMddHHmmss}.xlsx");
+            [SharedResourceText.Get("Exports.Notes.FilteredByAccess"), SharedResourceText.Get("Exports.Notes.TeachingClassLimit")]);
+        return File(bytes, ExcelWorkbookHelper.ContentType, $"{SharedResourceText.Get("Exports.Sheets.TeachingMonitoring")}-{DateTime.Now:yyyyMMddHHmmss}.xlsx");
     }
 
     private async Task<TeachingMonitoringSettingDto> GetEffectiveSettingAsync(

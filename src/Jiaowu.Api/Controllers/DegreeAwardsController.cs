@@ -379,7 +379,9 @@ public sealed class DegreeAwardsController(
         return NoContent();
     }
 
-    private static readonly string[] ExportHeaders = ["学号", "姓名", "学院", "专业", "班级", "平均绩点", "结论", "规则说明", "人工复核", "复核意见"];
+    private static string[] ExportHeaders => TabularExport.LocalizeHeaders(
+        "StudentNumber", "Name", "College", "Major", "Class", "AverageGradePoint", "Conclusion", "RuleNotes",
+        "ManualReview", "ManualReviewComment");
 
     [HttpGet("export-columns")]
     [Authorize(Roles = Reviewers)]
@@ -421,8 +423,8 @@ public sealed class DegreeAwardsController(
                 x.AverageGradePoint, x.Conclusion == DegreeAwardConclusion.Granted ? "建议授予" : "暂不授予",
                 x.ExceptionReason, x.IsOverridden ? "是" : "否", x.ReviewComment]).ToList();
         if (columns is not null || format is not null)
-            return TabularExport.Create(this, "学位授予审核", ExportHeaders, exportRows, columns, format);
-        var bytes = ExcelWorkbookHelper.Create("学位授予审核",
+            return TabularExport.Create(this, SharedResourceText.Get("Exports.FileNames.DegreeAwards"), ExportHeaders, exportRows, columns, format);
+        var bytes = ExcelWorkbookHelper.Create(SharedResourceText.Get("Exports.FileNames.DegreeAwards"),
             ExportHeaders,
             exportRows);
         return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.DegreeAwards"), ".xlsx", batch.GraduationYear.ToString(), batch.EnrollmentYear.ToString()));

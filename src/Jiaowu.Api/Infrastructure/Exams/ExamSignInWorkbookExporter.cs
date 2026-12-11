@@ -1,4 +1,6 @@
 using ClosedXML.Excel;
+using Jiaowu.Api.Infrastructure.Excel;
+using Jiaowu.Api.Infrastructure.Localization;
 
 namespace Jiaowu.Api.Infrastructure.Exams;
 
@@ -16,7 +18,7 @@ public static class ExamSignInWorkbookExporter
 
         var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "考场汇总"
+            SharedResourceText.Get("Exports.ExamSignIn.SummarySheet")
         };
         foreach (var session in data.Sessions
                      .OrderBy(x => x.ExamDate)
@@ -41,22 +43,22 @@ public static class ExamSignInWorkbookExporter
         XLWorkbook workbook,
         ExamSignInWorkbookData data)
     {
-        var sheet = workbook.Worksheets.Add("考场汇总");
+        var sheet = workbook.Worksheets.Add(SharedResourceText.Get("Exports.ExamSignIn.SummarySheet"));
         sheet.Style.Font.FontName = "Microsoft YaHei";
         sheet.ShowGridLines = false;
 
         sheet.Range("A1:G1").Merge();
-        sheet.Cell("A1").Value = $"{data.PlanName} · 考场签名单";
+        sheet.Cell("A1").Value = SharedResourceText.Get("Exports.ExamSignIn.SummaryTitle", data.PlanName);
         StyleTitle(sheet.Range("A1:G1"));
         sheet.Row(1).Height = 34;
 
         sheet.Range("A2:G2").Merge();
         sheet.Cell("A2").Value =
-            $"{data.TermName} · 共 {data.Sessions.Count} 个场次 · 导出时间：{DateTime.Now:yyyy-MM-dd HH:mm}";
+            SharedResourceText.Get("Exports.ExamSignIn.SummaryDetails", data.TermName, data.Sessions.Count, DateTime.Now);
         StyleSubTitle(sheet.Range("A2:G2"));
         sheet.Row(2).Height = 24;
 
-        var headers = new[] { "日期", "时间", "考场", "课程", "教学班", "考生人数", "监考教师" };
+        var headers = TabularExport.LocalizeHeaders("Date", "Time", "ExamRoom", "Course", "TeachingClass", "CandidateCount", "Invigilators");
         for (var column = 1; column <= headers.Length; column++)
             sheet.Cell(4, column).Value = headers[column - 1];
         StyleHeader(sheet.Range(4, 1, 4, headers.Length));
@@ -117,7 +119,7 @@ public static class ExamSignInWorkbookExporter
         sheet.ShowGridLines = false;
 
         sheet.Range("A1:G1").Merge();
-        sheet.Cell("A1").Value = "考试考场签名单";
+        sheet.Cell("A1").Value = SharedResourceText.Get("Exports.ExamSignIn.SessionTitle");
         StyleTitle(sheet.Range("A1:G1"));
         sheet.Cell("A1").Style.Alignment.Horizontal =
             XLAlignmentHorizontalValues.Center;
@@ -132,20 +134,20 @@ public static class ExamSignInWorkbookExporter
 
         sheet.Range("A3:D3").Merge();
         sheet.Cell("A3").Value =
-            $"课程：{session.CourseCode} {session.CourseName}（{session.TaskNumber}）";
+            SharedResourceText.Get("Exports.ExamSignIn.Course", session.CourseCode, session.CourseName, session.TaskNumber);
         sheet.Range("E3:G3").Merge();
-        sheet.Cell("E3").Value = $"考生人数：{session.Students.Count} 人";
+        sheet.Cell("E3").Value = SharedResourceText.Get("Exports.ExamSignIn.Candidates", session.Students.Count);
 
         sheet.Range("A4:D4").Merge();
         sheet.Cell("A4").Value =
-            $"考试时间：{session.ExamDate:yyyy-MM-dd} {session.StartsAt:HH:mm}-{session.EndsAt:HH:mm}";
+            SharedResourceText.Get("Exports.ExamSignIn.Time", session.ExamDate, session.StartsAt, session.EndsAt);
         sheet.Range("E4:G4").Merge();
-        sheet.Cell("E4").Value = $"考场：{Location(session)}";
+        sheet.Cell("E4").Value = SharedResourceText.Get("Exports.ExamSignIn.Room", Location(session));
 
         sheet.Range("A5:D5").Merge();
-        sheet.Cell("A5").Value = $"监考教师：{Invigilators(session)}";
+        sheet.Cell("A5").Value = SharedResourceText.Get("Exports.ExamSignIn.Invigilators", Invigilators(session));
         sheet.Range("E5:G5").Merge();
-        sheet.Cell("E5").Value = "应到：______  实到：______  缺考：______";
+        sheet.Cell("E5").Value = SharedResourceText.Get("Exports.ExamSignIn.Headcount");
 
         var metadata = sheet.Range("A3:G5");
         metadata.Style.Fill.BackgroundColor = XLColor.White;
@@ -156,7 +158,7 @@ public static class ExamSignInWorkbookExporter
         metadata.Style.Border.BottomBorderColor = Rule;
         sheet.Rows(3, 5).Height = 24;
 
-        var headers = new[] { "序号", "座位号", "学号", "姓名", "行政班", "考生签名", "备注" };
+        var headers = TabularExport.LocalizeHeaders("RowNumber", "SeatNumber", "StudentNumber", "Name", "AdministrativeClass", "CandidateSignature", "Notes");
         for (var column = 1; column <= headers.Length; column++)
             sheet.Cell(7, column).Value = headers[column - 1];
         StyleHeader(sheet.Range(7, 1, 7, headers.Length));
@@ -182,7 +184,7 @@ public static class ExamSignInWorkbookExporter
         if (session.Students.Count == 0)
         {
             sheet.Range("A8:G8").Merge();
-            sheet.Cell("A8").Value = "本场次暂无考生";
+            sheet.Cell("A8").Value = SharedResourceText.Get("Exports.ExamSignIn.NoCandidates");
             sheet.Cell("A8").Style
                 .Font.SetFontColor(XLColor.FromHtml("#8A5A20"))
                 .Fill.SetBackgroundColor(XLColor.FromHtml("#FFF8EA"))
@@ -245,26 +247,26 @@ public static class ExamSignInWorkbookExporter
             session.ClassroomName
         }.Where(x => !string.IsNullOrWhiteSpace(x))) is { Length: > 0 } value
             ? value
-            : "待分配考场";
+            : SharedResourceText.Get("Exports.ExamSignIn.UnassignedRoom");
 
     private static string Invigilators(ExamSignInSessionData session) =>
         session.InvigilatorNames.Count > 0
-            ? string.Join('、', session.InvigilatorNames)
-            : "待分配";
+            ? string.Join(SharedResourceText.Get("ApprovalForms.Formatting.ListSeparator"), session.InvigilatorNames)
+            : SharedResourceText.Get("Exports.ExamSignIn.Unassigned");
 
     private static string UniqueSheetName(
         ExamSignInSessionData session,
         ISet<string> usedNames)
     {
         var location = string.IsNullOrWhiteSpace(session.ClassroomName)
-            ? "待分配"
+            ? SharedResourceText.Get("Exports.ExamSignIn.Unassigned")
             : session.ClassroomName;
         var raw = $"{session.ExamDate:MMdd}-{location}-{session.CourseCode}";
         var invalidCharacters = new HashSet<char>(":\\/?*[]");
         var sanitized = new string(raw
             .Select(character => invalidCharacters.Contains(character) ? '-' : character)
             .ToArray()).Trim(' ', '\'');
-        if (sanitized.Length == 0) sanitized = "考场";
+        if (sanitized.Length == 0) sanitized = SharedResourceText.Get("Exports.ExamSignIn.RoomSheet");
         if (sanitized.Length > 31) sanitized = sanitized[..31];
 
         var candidate = sanitized;

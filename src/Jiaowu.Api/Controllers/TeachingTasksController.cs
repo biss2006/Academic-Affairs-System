@@ -461,13 +461,13 @@ public sealed class TeachingTasksController(
                 if (tasks.Any(x =>
                         x.Status is not (TeachingTaskStatus.Draft or TeachingTaskStatus.Closed)))
                     return ConflictProblem(
-                        $"教学任务“{tasks.First(x => x.Status is not (TeachingTaskStatus.Draft or TeachingTaskStatus.Closed)).Name}”不是草稿或已归档状态，整批未删除。");
+                        SharedResourceText.Get("TeachingTasks.Batch.DeleteInvalidStatus", tasks.First(x => x.Status is not (TeachingTaskStatus.Draft or TeachingTaskStatus.Closed)).Name));
                 db.TeachingTasks.RemoveRange(tasks);
                 break;
             case TeachingTaskBatchOperation.Archive:
                 if (tasks.Any(x => x.Status != TeachingTaskStatus.Published))
                     return ConflictProblem(
-                        $"教学任务“{tasks.First(x => x.Status != TeachingTaskStatus.Published).Name}”不是已发布状态，整批未归档。");
+                        SharedResourceText.Get("TeachingTasks.Batch.ArchiveInvalidStatus", tasks.First(x => x.Status != TeachingTaskStatus.Published).Name));
                 foreach (var task in tasks) task.Status = TeachingTaskStatus.Closed;
                 break;
             case TeachingTaskBatchOperation.Unarchive:
@@ -475,7 +475,7 @@ public sealed class TeachingTasksController(
                     return ConflictProblem(SharedResourceText.Get("TeachingTasks.Messages.RestoreDependenciesFirst"));
                 if (tasks.Any(x => x.Status != TeachingTaskStatus.Closed))
                     return ConflictProblem(
-                        $"教学任务“{tasks.First(x => x.Status != TeachingTaskStatus.Closed).Name}”不是已归档状态，整批未撤销归档。");
+                        SharedResourceText.Get("TeachingTasks.Batch.RestoreInvalidStatus", tasks.First(x => x.Status != TeachingTaskStatus.Closed).Name));
                 foreach (var task in tasks) task.Status = TeachingTaskStatus.Published;
                 break;
             default:
@@ -560,7 +560,7 @@ public sealed class TeachingTasksController(
                         .Where(x => assignedClassIds.Contains(x.Id))
                         .Select(x => x.Name);
                     return ConflictProblem(
-                        $"以下行政班已生成该课程教学任务：{string.Join('、', names)}。");
+                        SharedResourceText.Get("TeachingTasks.Generate.ClassesAlreadyAssigned", string.Join(SharedResourceText.Get("ApprovalForms.Formatting.ListSeparator"), names)));
                 }
 
                 var eligibleTeachers = await db.TeacherCourseApplications.AsNoTracking()
@@ -758,13 +758,13 @@ public sealed class TeachingTasksController(
         CancellationToken cancellationToken)
     {
         if (await HasArchivedDependenciesAsync(tasks.Select(x => x.Id).ToArray(), cancellationToken))
-            return "学期、课程或教师已归档，不能发布教学任务。";
+            return SharedResourceText.Get("TeachingTasks.Publish.ArchivedDependencies");
         var invalidStatus = tasks.FirstOrDefault(x => x.Status != TeachingTaskStatus.Draft);
         if (invalidStatus is not null)
             return PublishingProblem(
                 tasks,
                 invalidStatus,
-                "只有草稿教学任务可以发布。");
+                SharedResourceText.Get("TeachingTasks.Publish.DraftRequired"));
 
         var invalidPrimaryTeacher = tasks.FirstOrDefault(x =>
             x.Teachers.Count == 0 || x.Teachers.Count(item => item.IsPrimary) != 1);
@@ -772,7 +772,7 @@ public sealed class TeachingTasksController(
             return PublishingProblem(
                 tasks,
                 invalidPrimaryTeacher,
-                "发布前必须指定且只能指定一名主讲教师。");
+                SharedResourceText.Get("TeachingTasks.Publish.PrimaryTeacherRequired"));
 
         var termIds = tasks.Select(x => x.AcademicTermId).Distinct().ToArray();
         var courseIds = tasks.Select(x => x.CourseId).Distinct().ToArray();
@@ -800,7 +800,7 @@ public sealed class TeachingTasksController(
             return PublishingProblem(
                 tasks,
                 unapprovedTeacher,
-                "授课教师尚未完成该课程申报，或学院审核尚未通过。");
+                SharedResourceText.Get("TeachingTasks.Publish.TeacherCourseApprovalRequired"));
 
         foreach (var task in tasks)
         {
@@ -811,7 +811,7 @@ public sealed class TeachingTasksController(
                 return PublishingProblem(
                     tasks,
                     task,
-                    $"教学班容量不足：关联班级共有 {studentCount} 名在籍学生。");
+                    SharedResourceText.Get("TeachingTasks.Publish.InsufficientCapacity", studentCount));
         }
 
         return null;
@@ -821,7 +821,7 @@ public sealed class TeachingTasksController(
         IReadOnlyCollection<TeachingTask> tasks,
         TeachingTask task,
         string detail) =>
-        tasks.Count == 1 ? detail : $"教学任务“{task.Name}”：{detail}整批未发布。";
+        tasks.Count == 1 ? detail : SharedResourceText.Get("TeachingTasks.Batch.PublishFailed", task.Name, detail);
 
     private Guid? ScopedCollegeId()
         => currentUserDataScope.Current.RestrictedCollegeId;

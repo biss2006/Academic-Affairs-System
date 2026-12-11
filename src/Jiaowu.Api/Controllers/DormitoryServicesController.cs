@@ -23,46 +23,6 @@ public sealed class DormitoryServicesController(
     ICurrentUserDataScope scope,
     IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
-    private static readonly IReadOnlyDictionary<string, string> DormitoryServicesErrorKeys = new Dictionary<string, string>
-    {
-        ["Excel 中没有可导入的数据。"] = "DormitoryServices.Import.NoData",
-        ["楼栋编码已经存在。"] = "DormitoryServices.Building.CodeExists",
-        ["校区不存在。"] = "DormitoryServices.Campus.NotFound",
-        ["宿舍楼不存在。"] = "DormitoryServices.Building.NotFound",
-        ["该楼栋内已经存在此房间号。"] = "DormitoryServices.Room.NumberExists",
-        ["床位应为 1 到 20 个不重复、长度不超过 20 的编号。"] = "DormitoryServices.Bed.NumberCountRange",
-        ["不能删除已有学生入住的床位，请先办理调宿或退宿。"] = "DormitoryServices.Bed.OccupiedCannotDelete",
-        ["年级、专业或班级筛选项过多。"] = "DormitoryServices.Filters.TooMany",
-        ["请选择 1 到 2000 名待分配学生。"] = "DormitoryServices.Allocation.StudentCountRange",
-        ["单次应提交 1 到 2000 条分配结果。"] = "DormitoryServices.Allocation.ResultCountRange",
-        ["同一学生或床位不能在本次分配中重复。"] = "DormitoryServices.Allocation.DuplicateStudentOrBed",
-        ["存在无效的学生或床位。"] = "DormitoryServices.Allocation.InvalidStudentOrBed",
-        ["学生已经入住或床位已被占用，请刷新预览后重试。"] = "DormitoryServices.Allocation.OccupancyChanged",
-        ["同一宿舍不能同时分配不同性别的学生。"] = "DormitoryServices.Allocation.MixedGenderRoom",
-        ["分配结果包含性别不匹配的宿舍。"] = "DormitoryServices.Allocation.GenderMismatch",
-        ["自动分配任务尚未完成或已经提交。"] = "DormitoryServices.Allocation.JobNotReady",
-        ["该学生当前没有在住宿舍。"] = "DormitoryServices.Occupancy.NotHoused",
-        ["目标床位不存在、已停用或已被占用。"] = "DormitoryServices.Bed.Unavailable",
-        ["目标宿舍与学生性别不匹配。"] = "DormitoryServices.Room.GenderMismatch",
-        ["当前账号未关联有效学生档案。"] = "DormitoryServices.StudentProfile.NotLinked",
-        ["当前没有在住宿舍，不能提交调宿或退宿申请。"] = "DormitoryServices.Application.NoCurrentOccupancy",
-        ["申请类型无效。"] = "DormitoryServices.Application.TypeInvalid",
-        ["申请原因不能为空且不能超过 1000 个字符。"] = "DormitoryServices.Application.ReasonRequired",
-        ["你已有一条正在办理的住宿申请。"] = "DormitoryServices.Application.AlreadyPending",
-        ["申请当前状态不能进行辅导员审核。"] = "DormitoryServices.Application.NotAtCounselorReview",
-        ["申请尚未通过辅导员审核。"] = "DormitoryServices.Application.CounselorApprovalRequired",
-        ["学生住宿状态已变化，请核对后处理。"] = "DormitoryServices.Application.OccupancyChanged",
-        ["批准调宿申请时必须选择目标床位。"] = "DormitoryServices.Application.TargetBedRequired",
-        ["目标床位不可用。"] = "DormitoryServices.Application.TargetBedUnavailable",
-        ["当前状态不能撤回申请。"] = "DormitoryServices.Application.CannotWithdraw",
-        ["楼栋编码和名称不能为空且不能超过长度限制。"] = "DormitoryServices.Building.CodeNameLength",
-        ["楼层数必须在 1 到 100 之间。"] = "DormitoryServices.Building.FloorCountRange",
-        ["住宿性别规则无效。"] = "DormitoryServices.GenderPolicy.Invalid",
-        ["房间号不能为空且不能超过 30 个字符。"] = "DormitoryServices.Room.NumberLength",
-        ["楼层必须在 1 到 100 之间。"] = "DormitoryServices.Room.FloorRange",
-        ["床位数必须在 1 到 20 之间。"] = "DormitoryServices.Room.BedCountRange",
-    };
-
     private const int ProviderSafeIdBatchSize = 250;
     private const string Managers = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.DormitoryAdmin;
     private const string Viewers = Managers + "," + SystemRoles.CollegeAdmin + "," + SystemRoles.Counselor;
@@ -1136,19 +1096,19 @@ public sealed class DormitoryServicesController(
     }
 
     private async Task<Guid?> CurrentStudentId(CancellationToken ct) => await db.Students.Where(x => x.UserId == scope.Current.UserId).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
-    private static string? ValidateBuilding(DormitoryBuildingRequest request)
+    private string? ValidateBuilding(DormitoryBuildingRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.Code) || request.Code.Trim().Length > 30 || string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > 100) return "楼栋编码和名称不能为空且不能超过长度限制。";
-        if (request.FloorCount is < 1 or > 100) return "楼层数必须在 1 到 100 之间。";
-        if (!Enum.IsDefined(request.GenderPolicy)) return "住宿性别规则无效。";
+        if (string.IsNullOrWhiteSpace(request.Code) || request.Code.Trim().Length > 30 || string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > 100) return SharedResourceText.Get(localizer, "DormitoryServices.Building.CodeNameLength");
+        if (request.FloorCount is < 1 or > 100) return SharedResourceText.Get(localizer, "DormitoryServices.Building.FloorCountRange");
+        if (!Enum.IsDefined(request.GenderPolicy)) return SharedResourceText.Get(localizer, "DormitoryServices.GenderPolicy.Invalid");
         return Normalize(request.Notes)?.Length > 500 ? "备注不能超过 500 个字符。" : null;
     }
-    private static string? ValidateRoom(DormitoryRoomRequest request, bool requireBedCount = true)
+    private string? ValidateRoom(DormitoryRoomRequest request, bool requireBedCount = true)
     {
-        if (string.IsNullOrWhiteSpace(request.RoomNumber) || request.RoomNumber.Trim().Length > 30) return "房间号不能为空且不能超过 30 个字符。";
-        if (request.Floor is < 1 or > 100) return "楼层必须在 1 到 100 之间。";
-        if (requireBedCount && request.BedCount is < 1 or > 20) return "床位数必须在 1 到 20 之间。";
-        if (!Enum.IsDefined(request.GenderPolicy)) return "住宿性别规则无效。";
+        if (string.IsNullOrWhiteSpace(request.RoomNumber) || request.RoomNumber.Trim().Length > 30) return SharedResourceText.Get(localizer, "DormitoryServices.Room.NumberLength");
+        if (request.Floor is < 1 or > 100) return SharedResourceText.Get(localizer, "DormitoryServices.Room.FloorRange");
+        if (requireBedCount && request.BedCount is < 1 or > 20) return SharedResourceText.Get(localizer, "DormitoryServices.Room.BedCountRange");
+        if (!Enum.IsDefined(request.GenderPolicy)) return SharedResourceText.Get(localizer, "DormitoryServices.GenderPolicy.Invalid");
         return Normalize(request.Notes)?.Length > 500 ? "备注不能超过 500 个字符。" : null;
     }
     private static string? Normalize(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
@@ -1171,11 +1131,8 @@ public sealed class DormitoryServicesController(
     }
     private static bool TryPositiveInt(string value, int maximum, out int result) =>
         int.TryParse(value, out result) && result >= 1 && result <= maximum;
-    private string LocalizeDormitoryServicesMessage(string detail) =>
-        DormitoryServicesErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
-
-    private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails { Status = 409, Detail = LocalizeDormitoryServicesMessage(detail) });
-    private ActionResult ValidationProblem(string detail) => BadRequest(new ValidationProblemDetails { Detail = LocalizeDormitoryServicesMessage(detail) });
+    private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails { Status = 409, Detail = detail });
+    private ActionResult ValidationProblem(string detail) => BadRequest(new ValidationProblemDetails { Detail = detail });
 }
 
 public sealed record DormitoryBuildingRequest(string Code, string Name, Guid? CampusId, int FloorCount,

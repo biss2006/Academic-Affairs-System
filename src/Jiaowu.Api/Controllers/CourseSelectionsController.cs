@@ -62,10 +62,12 @@ public sealed class CourseSelectionsController(
         return Ok(new PagedResult<object>(items.Cast<object>().ToList(), total, page, pageSize));
     }
 
-    private static readonly string[] EnrollmentExportHeaders = [
-        "学期", "开课院系", "课程代码", "课程名称", "教学班", "学号", "姓名",
-        "专业", "行政班", "年级", "修读状态", "修读类型", "选入时间", "退选时间", "免修审批"];
-    private static readonly string[] StudentEnrollmentExportHeaders = ["学号", "姓名", "专业", "行政班", "年级", "修读课程", "在修学分"];
+    private static string[] EnrollmentExportHeaders => TabularExport.LocalizeHeaders(
+        "Term", "OfferingDepartment", "CourseCode", "CourseName", "TeachingClass", "StudentNumber", "Name", "Major",
+        "AdministrativeClass", "Cohort", "EnrollmentStatus", "EnrollmentType", "EnrolledAt", "WithdrawnAt",
+        "ExemptionApproval");
+    private static string[] StudentEnrollmentExportHeaders => TabularExport.LocalizeHeaders(
+        "StudentNumber", "Name", "Major", "AdministrativeClass", "Cohort", "EnrolledCourses", "InProgressCredits");
 
     [HttpGet("enrollments/export-columns")]
     [Authorize(Roles = OfferingManagers)]
@@ -87,7 +89,7 @@ public sealed class CourseSelectionsController(
             x.Status.ToString(), x.EnrollmentType.ToString(), x.EnrolledAt,
             x.WithdrawnAt, x.ExemptionStatus?.ToString() ?? "—"
         ]).ToList();
-        return TabularExport.Create(this, "修读课程名单", EnrollmentExportHeaders, rows, columns, format);
+        return TabularExport.Create(this, SharedResourceText.Get("Exports.Sheets.StudentCourseEnrollments"), EnrollmentExportHeaders, rows, columns, format);
     }
 
     [HttpGet("enrollments/students")]
@@ -163,7 +165,7 @@ public sealed class CourseSelectionsController(
                 group.Where(x => x.Status == CourseEnrollmentStatus.Enrolled)
                     .Sum(x => x.Credits)
             ]).ToList();
-        return TabularExport.Create(this, "学生修读汇总", StudentEnrollmentExportHeaders, rows, columns, format);
+        return TabularExport.Create(this, SharedResourceText.Get("Exports.Sheets.StudentEnrollmentSummary"), StudentEnrollmentExportHeaders, rows, columns, format);
     }
 
     [HttpGet("rounds")]
@@ -396,7 +398,7 @@ public sealed class CourseSelectionsController(
                     db.Notifications.Add(new Notification
                     {
                         UserId = participant.Key.UserId,
-                        Title = $"{round.Name}结果",
+                        Title = SharedResourceText.GetDefault("Notifications.Templates.CourseSelection.RoundResult.Title", round.Name),
                         Content = BuildRoundResultContent(
                             round.Name,
                             selectedCourses,
@@ -1887,7 +1889,10 @@ public sealed class CourseSelectionsController(
         });
     }
 
-    private static readonly string[] RosterExportHeaders = ["学号", "姓名", "班级", "专业", "联系电话", "电子邮箱", "微信", "紧急联系人", "与本人关系", "紧急联系电话", "特殊标记", "特殊情况说明", "进入方式", "选课时间", "学期", "课程代码", "课程名称", "教学班编号", "教学班名称", "学院", "入学年份", "性别"];
+    private static string[] RosterExportHeaders => TabularExport.LocalizeHeaders(
+        "StudentNumber", "Name", "Class", "Major", "Phone", "Email", "WeChat", "EmergencyContact",
+        "EmergencyRelationship", "EmergencyPhone", "SpecialFlag", "SpecialNotes", "EntryMethod", "SelectedAt", "Term",
+        "CourseCode", "CourseName", "TeachingClassCode", "TeachingClassName", "College", "EnrollmentYear", "Gender");
     [HttpGet("teaching-tasks/roster/export-columns")]
     [Authorize(Roles = SystemRoles.Teacher + "," + SystemRoles.SuperAdmin)]
     public IActionResult RosterExportColumns() => Ok(RosterExportHeaders);
@@ -1923,9 +1928,9 @@ public sealed class CourseSelectionsController(
                 student.CollegeName, student.EnrollmentYear, student.Gender switch { Gender.Male => "男", Gender.Female => "女", _ => "未知" }
             }).ToList<IReadOnlyList<object?>>();
         if (columns is not null || format is not null)
-            return TabularExport.Create(this, "教学班名单", RosterExportHeaders, rows, columns, format);
+            return TabularExport.Create(this, SharedResourceText.Get("Exports.FileNames.ClassRoster"), RosterExportHeaders, rows, columns, format);
         var bytes = ExcelWorkbookHelper.Create(
-            "教学班名单",
+            SharedResourceText.Get("Exports.FileNames.ClassRoster"),
             RosterExportHeaders,
             rows);
         return File(
@@ -2558,15 +2563,14 @@ public sealed class CourseSelectionsController(
         IReadOnlyCollection<string> selectedCourses,
         IReadOnlyCollection<string> unsuccessfulCourses)
     {
-        var parts = new List<string> { $"{roundName}已结束。" };
+        var parts = new List<string> { SharedResourceText.GetDefault("Notifications.Templates.CourseSelection.RoundResult.Closed", roundName) };
         parts.Add(selectedCourses.Count == 0
-            ? "本轮未选中课程。"
-            : $"最终选中 {selectedCourses.Count} 门：{FormatCourseNames(selectedCourses)}。");
+            ? SharedResourceText.GetDefault("Notifications.Templates.CourseSelection.RoundResult.NoneSelected")
+            : SharedResourceText.GetDefault("Notifications.Templates.CourseSelection.RoundResult.Selected", selectedCourses.Count, FormatCourseNames(selectedCourses)));
         if (unsuccessfulCourses.Count > 0)
         {
             parts.Add(
-                $"候补未成功 {unsuccessfulCourses.Count} 门：" +
-                $"{FormatCourseNames(unsuccessfulCourses)}。");
+                SharedResourceText.GetDefault("Notifications.Templates.CourseSelection.RoundResult.NotSelected", unsuccessfulCourses.Count, FormatCourseNames(unsuccessfulCourses)));
         }
 
         return string.Concat(parts);
@@ -2578,11 +2582,11 @@ public sealed class CourseSelectionsController(
         const int visibleNameLength = 40;
         var names = courses.Take(visibleCount)
             .Select(name => name.Length <= visibleNameLength
-                ? $"《{name}》"
-                : $"《{name[..visibleNameLength]}…》");
-        var result = string.Join("、", names);
+                ? SharedResourceText.GetDefault("Notifications.Templates.CourseSelection.RoundResult.CourseName", name)
+                : SharedResourceText.GetDefault("Notifications.Templates.CourseSelection.RoundResult.TruncatedCourseName", name[..visibleNameLength]));
+        var result = string.Join(SharedResourceText.GetDefault("ApprovalForms.Formatting.ListSeparator"), names);
         return courses.Count > visibleCount
-            ? $"{result}等 {courses.Count} 门课程"
+            ? SharedResourceText.GetDefault("Notifications.Templates.CourseSelection.RoundResult.PartialCourseList", result, courses.Count)
             : result;
     }
 
