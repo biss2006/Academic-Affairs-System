@@ -88,10 +88,10 @@ public sealed class DataQualityController(
         var rows = errors.Select((error, index) =>
             (IReadOnlyList<object?>)[index + 1, error]);
         var bytes = ExcelWorkbookHelper.Create(
-            "导入错误", ["序号", "错误说明"], rows,
-            ["该文件只包含服务端校验结果，原始导入文件不会被系统留存。"]);
+            SharedResourceText.Get("Exports.ImportErrors.Title"), [SharedResourceText.Get("Exports.Columns.RowNumber"), SharedResourceText.Get("Exports.ImportErrors.Details")], rows,
+            [SharedResourceText.Get("Exports.ImportErrors.Note")]);
         return File(bytes, ExcelWorkbookHelper.ContentType,
-            DownloadFileName.Export($"{batch.Module}-{batch.Target}-导入错误", ".xlsx"));
+            DownloadFileName.Export(batch.Module + "-" + batch.Target + "-" + SharedResourceText.Get("Exports.ImportErrors.Title"), ".xlsx"));
     }
 
     [HttpGet("scan")]

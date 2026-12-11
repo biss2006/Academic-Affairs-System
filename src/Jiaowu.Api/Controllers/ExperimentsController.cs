@@ -1429,7 +1429,7 @@ public sealed class ExperimentsController(
                 {
                     var scheduleProblem = await StudentConflictAsync(student.Id, session, cancellationToken);
                     if (scheduleProblem is not null)
-                        return ConflictProblem(SharedResourceText.Get(localizer, "Experiments.Student.ScheduleConflict", student.StudentNumber, student.Name, LocalizeScheduleConflict(scheduleProblem)));
+                        return ConflictProblem(SharedResourceText.Get(localizer, "Experiments.Student.ScheduleConflict", student.StudentNumber, student.Name, scheduleProblem));
                 }
 
                 var reservedCount = await db.ExperimentBookings.CountAsync(x =>
@@ -2075,21 +2075,6 @@ public sealed class ExperimentsController(
 
     private ActionResult ValidationProblem(string detail) =>
         base.ValidationProblem(detail: detail);
-
-    private string LocalizeScheduleConflict(string detail)
-    {
-        if (System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "en") return detail;
-        var match = System.Text.RegularExpressions.Regex.Match(detail, "^“(?<first>.+)”与“(?<second>.+)”存在(?<reason>教室|教师|行政班)冲突。$");
-        if (!match.Success) return detail;
-        var reason = match.Groups["reason"].Value switch
-        {
-            "教室" => SharedResourceText.Get(localizer, "Schedules.Conflict.Classroom"),
-            "教师" => SharedResourceText.Get(localizer, "Schedules.Conflict.Teacher"),
-            "行政班" => SharedResourceText.Get(localizer, "Schedules.Conflict.AdministrativeClass"),
-            _ => match.Groups["reason"].Value
-        };
-        return SharedResourceText.Get(localizer, "Schedules.Job.Conflict", match.Groups["first"].Value, match.Groups["second"].Value, reason);
-    }
 
 }
 

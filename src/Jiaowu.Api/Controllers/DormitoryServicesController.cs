@@ -35,8 +35,12 @@ public sealed class DormitoryServicesController(
             return current.IsInRole(SystemRoles.DormitoryAdmin) ? current with { Scope = DataScope.All } : current;
         }
     }
-    private static readonly string[] ExcelHeaders = ["楼栋编码", "楼栋名称", "校区编码", "楼层数", "楼栋住宿性别", "楼栋状态",
-        "房间号", "所在楼层", "房间住宿性别", "房间状态", "床位号", "床位状态", "入住学生学号", "入住日期", "备注"];
+    private static readonly string[] ExcelHeaderKeys =
+    [
+        "DormBuildingCode", "DormBuildingName", "CampusCode", "FloorCount", "BuildingGenderPolicy", "BuildingStatus",
+        "RoomNumber", "RoomFloor", "RoomGenderPolicy", "RoomStatus", "BedNumber", "BedStatus", "OccupantStudentNumber",
+        "CheckInDate", "Notes"
+    ];
 
     [HttpGet("overview")]
     [Authorize(Roles = Viewers)]
@@ -180,7 +184,9 @@ public sealed class DormitoryServicesController(
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public IActionResult DownloadExcelTemplate()
     {
-        var bytes = ExcelWorkbookHelper.Create("宿舍基础数据", ExcelHeaders, [],
+        var bytes = ExcelWorkbookHelper.Create(
+            SharedResourceText.GetDefault("ExcelImport.Templates.HousingSheet"),
+            TabularExport.DefaultHeaders(ExcelHeaderKeys), [],
         [
             "一行代表一个床位；同一楼栋、房间的信息请保持一致。楼栋编码、房间号和床位号共同定位床位。",
             "住宿性别填写“不限”“男生”或“女生”，状态填写“启用”或“停用”。",
@@ -188,12 +194,12 @@ public sealed class DormitoryServicesController(
             "导入采用合并更新：文件中已有编码会更新，不存在则新增；未出现在文件中的楼栋、房间、床位和入住记录不会删除。",
             "整批数据先校验，任一行有误时均不会写入；单次最多 2000 行。"
         ], validateTemplate: true);
-        return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Template("宿舍基础数据与入住关系", ".xlsx"));
+        return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Template(SharedResourceText.Get("Exports.FileNames.HousingDataAndAssignments"), ".xlsx"));
     }
 
     [HttpGet("excel/export-columns")]
     [Authorize(Roles = Managers)]
-    public IActionResult ExportColumns() => Ok(ExcelHeaders);
+    public IActionResult ExportColumns() => Ok(TabularExport.LocalizeHeaders(ExcelHeaderKeys));
 
     [HttpGet("excel/export.xlsx")]
     [Authorize(Roles = Managers)]
@@ -212,9 +218,11 @@ public sealed class DormitoryServicesController(
                 x.BedNumber, x.IsEnabled ? "启用" : "停用", x.Occupancy != null ? x.Occupancy.Student!.StudentNumber : null,
                 x.Occupancy != null ? x.Occupancy.CheckInDate : null, x.DormitoryRoom.Notes
             }).ToListAsync(ct);
+        var title = SharedResourceText.Get("Exports.Sheets.DormitoryData");
+        var headers = TabularExport.LocalizeHeaders(ExcelHeaderKeys);
         if (columns is not null || format is not null)
-            return TabularExport.Create(this, "宿舍基础数据", ExcelHeaders, rows.Cast<IReadOnlyList<object?>>().ToList(), columns, format);
-        var bytes = ExcelWorkbookHelper.Create("宿舍基础数据", ExcelHeaders, rows);
+            return TabularExport.Create(this, title, headers, rows.Cast<IReadOnlyList<object?>>().ToList(), columns, format);
+        var bytes = ExcelWorkbookHelper.Create(title, headers, rows);
         return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.HousingDataAndAssignments"), ".xlsx"));
     }
 
@@ -225,7 +233,7 @@ public sealed class DormitoryServicesController(
     public async Task<ActionResult> ImportExcel(IFormFile file, CancellationToken ct)
     {
         IReadOnlyList<ExcelRow> rows;
-        try { rows = await ExcelWorkbookHelper.ReadAsync(file, ExcelHeaders, ct); }
+        try { rows = await ExcelWorkbookHelper.ReadAsync(file, TabularExport.DefaultHeaders(ExcelHeaderKeys), ct, localizedHeaderKeys: ExcelHeaderKeys); }
         catch (InvalidDataException exception) { return ValidationProblem(exception.Message); }
         if (rows.Count == 0) return ValidationProblem(SharedResourceText.Get("DormitoryServices.Import.NoData"));
 

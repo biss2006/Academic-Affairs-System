@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -578,7 +579,7 @@ public sealed class DatabaseBackupService(
     private static string TrimToolError(string error)
     {
         var trimmed = error.Trim();
-        if (trimmed.Length == 0) return "未返回错误详情。";
+        if (trimmed.Length == 0) return SharedResourceText.Get("Operations.Backup.NoErrorDetails");
         return trimmed.Length <= 500 ? trimmed : trimmed[..500];
     }
 }

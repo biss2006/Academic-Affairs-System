@@ -37,24 +37,25 @@ public sealed class PersonnelExcelController(
     private const string ExportRoles =
         WriteRoles + "," + SystemRoles.Counselor;
 
-    private static readonly string[] TeacherHeaders =
+    private static readonly string[] TeacherHeaderKeys =
     [
-        "工号", "姓名", "性别", "学院编码", "职称", "任职状态",
-        "入职日期", "教师类别", "联系电话", "电子邮箱", "备注"
+        "TeacherNumber", "Name", "Gender", "CollegeCode", "ProfessionalTitle", "EmploymentStatus", "HireDate",
+        "TeacherType", "Phone", "Email", "Notes"
     ];
 
-    private static readonly string[] StudentHeaders =
+    private static readonly string[] StudentHeaderKeys =
     [
-        "学号", "姓名", "性别", "行政班编码", "入学年级", "入学日期",
-        "学籍状态", "出生日期", "英文姓名", "证件号码", "国籍", "民族",
-        "政治面貌", "籍贯", "户籍地址", "现居住地址", "邮政编码",
-        "联系电话", "电子邮箱", "QQ", "微信", "紧急联系人", "与本人关系",
-        "紧急联系电话", "特殊标记", "特殊情况说明", "个人简介", "备注"
+        "StudentNumber", "Name", "Gender", "AdministrativeClassCode", "EnrollmentCohort", "EnrollmentDate",
+        "StudentStatus", "DateOfBirth", "EnglishName", "IdentityNumber", "Nationality", "Ethnicity", "PoliticalStatus",
+        "NativePlace", "RegisteredAddress", "ResidentialAddress", "PostalCode", "Phone", "Email", "Qq", "WeChat",
+        "EmergencyContact", "EmergencyRelationship", "EmergencyPhone", "SpecialFlag", "SpecialNotes", "Biography",
+        "Notes"
     ];
 
-    private static readonly string[] StudentCurrentCourseHeaders =
+    private static readonly string[] StudentCurrentCourseHeaderKeys =
     [
-        "学号", "姓名", "学院", "专业", "行政班", "正在修读课程", "学分", "总学分"
+        "StudentNumber", "Name", "College", "Major", "AdministrativeClass", "CurrentCourses", "Credits",
+        "TotalCredits"
     ];
 
     [HttpGet("{kind}/template")]
@@ -64,8 +65,8 @@ public sealed class PersonnelExcelController(
     {
         if (!TryGetHeaders(kind, out var headers)) return NotFound();
         var bytes = ExcelWorkbookHelper.Create(
-            "档案导入",
-            headers,
+            SharedResourceText.GetDefault("ExcelImport.Templates.PersonnelSheet"),
+            TabularExport.DefaultHeaders(headers),
             [],
             [
                 "请勿修改第一行列名；每行填写一位人员。",
@@ -82,7 +83,7 @@ public sealed class PersonnelExcelController(
 
     [HttpGet("{kind}/export-columns")]
     [Authorize(Roles = ExportRoles)]
-    public IActionResult ExportColumns(string kind) => TryGetHeaders(kind, out var headers) ? Ok(headers) : NotFound();
+    public IActionResult ExportColumns(string kind) => TryGetHeaders(kind, out var headers) ? Ok(TabularExport.LocalizeHeaders(headers)) : NotFound();
 
     [HttpGet("{kind}/export")]
     [Authorize(Roles = ExportRoles)]
@@ -106,7 +107,7 @@ public sealed class PersonnelExcelController(
                 .Select(x => Row(
                     x.TeacherNumber, x.Name, GenderName(x.Gender), x.College!.Code,
                     x.Title, TeacherStatusName(x.Status), x.HireDate,
-                    x.IsExternal ? "外聘" : "校内", x.Phone, x.Email, x.Notes))
+                    x.IsExternal ? SharedResourceText.Get("Exports.Values.TeacherType.External") : SharedResourceText.Get("Exports.Values.TeacherType.Internal"), x.Phone, x.Email, x.Notes))
                 .ToList();
         }
         else
@@ -128,7 +129,7 @@ public sealed class PersonnelExcelController(
                 .ToList();
         }
 
-        return TabularExport.Create(this, RegistryName(kind), headers, rows, columns, format);
+        return TabularExport.Create(this, RegistryName(kind), TabularExport.LocalizeHeaders(headers), rows, columns, format);
     }
 
     [HttpGet("students/current-courses/export")]
@@ -179,8 +180,8 @@ public sealed class PersonnelExcelController(
                 summary.TotalCredits);
         }).ToList();
         var bytes = ExcelWorkbookHelper.Create(
-            "学生正在修读课程",
-            StudentCurrentCourseHeaders,
+            SharedResourceText.Get("Exports.Sheets.CurrentCourseEnrollments"),
+            TabularExport.LocalizeHeaders(StudentCurrentCourseHeaderKeys),
             rows);
         return File(bytes, ExcelWorkbookHelper.ContentType,
             DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.CurrentCourseEnrollments"), ".xlsx"));
@@ -200,7 +201,8 @@ public sealed class PersonnelExcelController(
         IReadOnlyList<ExcelRow> rows;
         try
         {
-            rows = await ExcelWorkbookHelper.ReadAsync(file, headers, cancellationToken);
+            rows = await ExcelWorkbookHelper.ReadAsync(file, TabularExport.DefaultHeaders(headers), cancellationToken,
+                localizedHeaderKeys: headers);
         }
         catch (InvalidDataException exception)
         {
@@ -521,12 +523,12 @@ public sealed class PersonnelExcelController(
     {
         if (kind.Equals("teachers", StringComparison.OrdinalIgnoreCase))
         {
-            headers = TeacherHeaders;
+            headers = TeacherHeaderKeys;
             return true;
         }
         if (kind.Equals("students", StringComparison.OrdinalIgnoreCase))
         {
-            headers = StudentHeaders;
+            headers = StudentHeaderKeys;
             return true;
         }
         headers = [];
@@ -566,11 +568,11 @@ public sealed class PersonnelExcelController(
     private static Gender? ParseGender(ExcelRow row, List<string> errors)
     {
         var value = row["性别"];
-        if (string.IsNullOrWhiteSpace(value) || value is "未设置" or "未知" ||
+        if (string.IsNullOrWhiteSpace(value) || value is "未设置" or "未知" || SharedResourceText.MatchesTranslation(value, "Exports.Values.GenderNotSet") ||
             value.Equals("Unknown", StringComparison.OrdinalIgnoreCase)) return Gender.Unknown;
-        if (value == "男" || value.Equals("Male", StringComparison.OrdinalIgnoreCase))
+        if (SharedResourceText.MatchesTranslation(value, "Exports.Values.Male") || value.Equals("Male", StringComparison.OrdinalIgnoreCase))
             return Gender.Male;
-        if (value == "女" || value.Equals("Female", StringComparison.OrdinalIgnoreCase))
+        if (SharedResourceText.MatchesTranslation(value, "Exports.Values.Female") || value.Equals("Female", StringComparison.OrdinalIgnoreCase))
             return Gender.Female;
         errors.Add(SharedResourceText.Get("Personnel.Import.InvalidGender", row.RowNumber));
         return null;
@@ -579,13 +581,13 @@ public sealed class PersonnelExcelController(
     private static TeacherStatus? ParseTeacherStatus(ExcelRow row, List<string> errors)
     {
         var value = row["任职状态"];
-        if (value == "在职" || value.Equals("Active", StringComparison.OrdinalIgnoreCase))
+        if (SharedResourceText.MatchesTranslation(value, "Exports.Values.Employment.Active") || value.Equals("Active", StringComparison.OrdinalIgnoreCase))
             return TeacherStatus.Active;
-        if (value == "离岗" || value.Equals("OnLeave", StringComparison.OrdinalIgnoreCase))
+        if (SharedResourceText.MatchesTranslation(value, "Exports.Values.Employment.OnLeave") || value.Equals("OnLeave", StringComparison.OrdinalIgnoreCase))
             return TeacherStatus.OnLeave;
-        if (value == "退休" || value.Equals("Retired", StringComparison.OrdinalIgnoreCase))
+        if (SharedResourceText.MatchesTranslation(value, "Exports.Values.Employment.Retired") || value.Equals("Retired", StringComparison.OrdinalIgnoreCase))
             return TeacherStatus.Retired;
-        if (value == "离职" || value.Equals("Departed", StringComparison.OrdinalIgnoreCase))
+        if (SharedResourceText.MatchesTranslation(value, "Exports.Values.Employment.Departed") || value.Equals("Departed", StringComparison.OrdinalIgnoreCase))
             return TeacherStatus.Departed;
         errors.Add(SharedResourceText.Get("Personnel.Import.InvalidEmploymentStatus", row.RowNumber));
         return null;
@@ -594,15 +596,15 @@ public sealed class PersonnelExcelController(
     private static StudentStatus? ParseStudentStatus(ExcelRow row, List<string> errors)
     {
         var value = row["学籍状态"];
-        if (value == "在籍" || value.Equals("Active", StringComparison.OrdinalIgnoreCase))
+        if (SharedResourceText.MatchesTranslation(value, "Exports.Values.Enrollment.Active") || value.Equals("Active", StringComparison.OrdinalIgnoreCase))
             return StudentStatus.Active;
-        if (value == "休学" || value.Equals("Suspended", StringComparison.OrdinalIgnoreCase))
+        if (SharedResourceText.MatchesTranslation(value, "Exports.Values.Enrollment.Suspended") || value.Equals("Suspended", StringComparison.OrdinalIgnoreCase))
             return StudentStatus.Suspended;
-        if (value == "保留学籍" || value.Equals("Retained", StringComparison.OrdinalIgnoreCase))
+        if (SharedResourceText.MatchesTranslation(value, "Exports.Values.Enrollment.Retained") || value.Equals("Retained", StringComparison.OrdinalIgnoreCase))
             return StudentStatus.Retained;
-        if (value == "毕业" || value.Equals("Graduated", StringComparison.OrdinalIgnoreCase))
+        if (SharedResourceText.MatchesTranslation(value, "Exports.Values.Enrollment.Graduated") || value.Equals("Graduated", StringComparison.OrdinalIgnoreCase))
             return StudentStatus.Graduated;
-        if (value == "退学" || value.Equals("Withdrawn", StringComparison.OrdinalIgnoreCase))
+        if (SharedResourceText.MatchesTranslation(value, "Exports.Values.Enrollment.Withdrawn") || value.Equals("Withdrawn", StringComparison.OrdinalIgnoreCase))
             return StudentStatus.Withdrawn;
         errors.Add(SharedResourceText.Get("Personnel.Import.InvalidStudentStatus", row.RowNumber));
         return null;
@@ -611,34 +613,36 @@ public sealed class PersonnelExcelController(
     private static bool? ParseTeacherType(ExcelRow row, List<string> errors)
     {
         var value = row["教师类别"];
-        if (value == "校内" || value == "否" || value == "0") return false;
-        if (value == "外聘" || value == "是" || value == "1") return true;
+        if (SharedResourceText.MatchesTranslation(value, "Exports.Values.TeacherType.Internal") || value == "否" || value == "0") return false;
+        if (SharedResourceText.MatchesTranslation(value, "Exports.Values.TeacherType.External") || value == "是" || value == "1") return true;
         errors.Add(SharedResourceText.Get("Personnel.Import.InvalidTeacherType", row.RowNumber));
         return null;
     }
 
     private static IReadOnlyList<object?> Row(params object?[] values) => values;
     private static string RegistryName(string kind) =>
-        kind.Equals("teachers", StringComparison.OrdinalIgnoreCase) ? "教师档案" : "学生档案";
+        kind.Equals("teachers", StringComparison.OrdinalIgnoreCase)
+            ? SharedResourceText.Get("Exports.Sheets.TeacherRegistry")
+            : SharedResourceText.Get("Exports.Sheets.StudentRegistry");
     private static string GenderName(Gender value) => value switch
     {
-        Gender.Male => "男",
-        Gender.Female => "女",
-        _ => "未设置"
+        Gender.Male => SharedResourceText.Get("Exports.Values.Male"),
+        Gender.Female => SharedResourceText.Get("Exports.Values.Female"),
+        _ => SharedResourceText.Get("Exports.Values.GenderNotSet")
     };
     private static string TeacherStatusName(TeacherStatus value) => value switch
     {
-        TeacherStatus.Active => "在职",
-        TeacherStatus.OnLeave => "离岗",
-        TeacherStatus.Retired => "退休",
-        _ => "离职"
+        TeacherStatus.Active => SharedResourceText.Get("Exports.Values.Employment.Active"),
+        TeacherStatus.OnLeave => SharedResourceText.Get("Exports.Values.Employment.OnLeave"),
+        TeacherStatus.Retired => SharedResourceText.Get("Exports.Values.Employment.Retired"),
+        _ => SharedResourceText.Get("Exports.Values.Employment.Departed")
     };
     private static string StudentStatusName(StudentStatus value) => value switch
     {
-        StudentStatus.Active => "在籍",
-        StudentStatus.Suspended => "休学",
-        StudentStatus.Retained => "保留学籍",
-        StudentStatus.Graduated => "毕业",
-        _ => "退学"
+        StudentStatus.Active => SharedResourceText.Get("Exports.Values.Enrollment.Active"),
+        StudentStatus.Suspended => SharedResourceText.Get("Exports.Values.Enrollment.Suspended"),
+        StudentStatus.Retained => SharedResourceText.Get("Exports.Values.Enrollment.Retained"),
+        StudentStatus.Graduated => SharedResourceText.Get("Exports.Values.Enrollment.Graduated"),
+        _ => SharedResourceText.Get("Exports.Values.Enrollment.Withdrawn")
     };
 }

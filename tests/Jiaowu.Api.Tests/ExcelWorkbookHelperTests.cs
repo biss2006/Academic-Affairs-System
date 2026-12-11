@@ -9,18 +9,22 @@ namespace Jiaowu.Api.Tests;
 public sealed class ExcelWorkbookHelperTests
 {
     [Theory]
-    [InlineData("zh-CN", "填写说明")]
-    [InlineData("en-US", "Instructions")]
-    public async Task Workbook_round_trip_preserves_headers_and_values(string exportLocale, string guideName)
+    [InlineData("zh-CN", "填写说明", "工号")]
+    [InlineData("en-US", "Instructions", "Staff number")]
+    public async Task Workbook_round_trip_preserves_headers_and_values(
+        string exportLocale, string guideName, string expectedHeader)
     {
+        string[] headerKeys = ["TeacherNumber", "Name", "HireDate"];
         byte[] bytes;
         var original = CultureInfo.CurrentUICulture;
         try
         {
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(exportLocale);
+            var headers = TabularExport.LocalizeHeaders(headerKeys);
+            Assert.Equal(expectedHeader, headers[0]);
             bytes = ExcelWorkbookHelper.Create(
                 "教师档案",
-                ["工号", "姓名", "入职日期"],
+                headers,
                 [new object?[] { "T001", "陈老师", new DateOnly(2026, 9, 1) }],
                 ["测试说明"]);
         }
@@ -37,8 +41,9 @@ public sealed class ExcelWorkbookHelperTests
 
         var rows = await ExcelWorkbookHelper.ReadAsync(
             file,
-            ["工号", "姓名", "入职日期"],
-            CancellationToken.None);
+            TabularExport.DefaultHeaders(headerKeys),
+            CancellationToken.None,
+            localizedHeaderKeys: headerKeys);
 
         var row = Assert.Single(rows);
         Assert.Equal(2, row.RowNumber);

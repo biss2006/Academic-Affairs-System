@@ -778,17 +778,11 @@ public sealed class CourseAdjustmentsController(
         foreach (var existing in possibleConflicts.Where(x =>
                      IncludesWeek(x.WeekPattern, target.StartWeek)))
         {
-            var reason = ScheduleConflictDetector.ConflictReason(target, existing);
+            var reason = ScheduleConflictDetector.ConflictReasonKey(target, existing);
             if (reason is not null)
             {
-                var reasonKey = reason switch
-                {
-                    "教室" => "Schedules.Conflict.Classroom",
-                    "教师" => "Schedules.Conflict.Teacher",
-                    _ => "Schedules.Conflict.AdministrativeClass"
-                };
                 return SharedResourceText.Get(localizer, "Schedules.Entry.TaskConflict",
-                    existing.TeachingTask!.Name, SharedResourceText.Get(localizer, reasonKey));
+                    existing.TeachingTask!.Name, SharedResourceText.Get(localizer, reason));
             }
         }
 

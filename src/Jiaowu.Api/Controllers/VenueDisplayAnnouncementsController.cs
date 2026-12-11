@@ -67,11 +67,11 @@ public sealed class VenueDisplayAnnouncementsController(AppDbContext db) : Contr
 
     private static string? Validate(VenueDisplayAnnouncement announcement, UpsertVenueDisplayAnnouncementRequest request)
     {
-        if (announcement.Title.Length is < 1 or > 120) return "公告标题需为 1 至 120 个字符。";
-        if (announcement.Content.Length is < 1 or > 1000) return "公告内容需为 1 至 1000 个字符。";
-        if (request.Scope != VenueDisplayAnnouncementScope.School && !request.TargetId.HasValue) return "请选择公告投放目标。";
-        if (request.Scope == VenueDisplayAnnouncementScope.School && request.TargetId.HasValue) return "全校公告不应指定目标。";
-        if (request.EndsAt.HasValue && request.StartsAt.HasValue && request.EndsAt <= request.StartsAt) return "结束时间必须晚于开始时间。";
+        if (announcement.Title.Length is < 1 or > 120) return SharedResourceText.Get("VenueDisplay.Announcements.TitleLength");
+        if (announcement.Content.Length is < 1 or > 1000) return SharedResourceText.Get("VenueDisplay.Announcements.ContentLength");
+        if (request.Scope != VenueDisplayAnnouncementScope.School && !request.TargetId.HasValue) return SharedResourceText.Get("VenueDisplay.Announcements.ScopeTargetRequired");
+        if (request.Scope == VenueDisplayAnnouncementScope.School && request.TargetId.HasValue) return SharedResourceText.Get("VenueDisplay.Announcements.SchoolTargetNotAllowed");
+        if (request.EndsAt.HasValue && request.StartsAt.HasValue && request.EndsAt <= request.StartsAt) return SharedResourceText.Get("VenueDisplay.Announcements.EndAfterStart");
         return null;
     }
 

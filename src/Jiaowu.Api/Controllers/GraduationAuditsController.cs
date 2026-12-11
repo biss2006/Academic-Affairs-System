@@ -26,17 +26,6 @@ public sealed class GraduationAuditsController(
     ICurrentUserDataScope currentUserDataScope,
     IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
-    private static readonly IReadOnlyDictionary<string, string> ErrorKeys = new Dictionary<string, string>
-    {
-        ["入学年级不能晚于毕业年份。"] = "GraduationAudits.EnrollmentYear.AfterGraduation",
-        ["已发布批次不能重新计算。"] = "GraduationAudits.Batch.PublishedCannotRecalculate",
-        ["该批次正在后台计算，请稍候。"] = "GraduationAudits.Batch.CalculationInProgress",
-        ["已发布的审核结果不能修改。"] = "GraduationAudits.Result.PublishedCannotEdit",
-        ["该批次已经发布。"] = "GraduationAudits.Batch.AlreadyPublished",
-        ["请先计算毕业资格，再发布结果。"] = "GraduationAudits.Batch.CalculateBeforePublish",
-        ["已发布批次不能删除。"] = "GraduationAudits.Batch.PublishedCannotDelete",
-    };
-
     private const string Managers =
         SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin;
     private const string Reviewers =
@@ -485,8 +474,8 @@ public sealed class GraduationAuditsController(
         }).ToListAsync(token);
         var exportRows = rows.Select(x => (IReadOnlyList<object?>)[x.StudentNumber, x.Name, x.College, x.Major, x.Class,
                 x.RequiredCredits, x.EarnedCredits, $"{x.PassedRequiredCourseCount}/{x.RequiredCourseCount}", x.FailedCourseCount,
-                x.MissingCourseNames, x.Conclusion == GraduationAuditConclusion.Eligible ? "符合毕业条件" : "暂不符合",
-                x.IsOverridden ? "是" : "否", x.ReviewComment]).ToList();
+                x.MissingCourseNames, x.Conclusion == GraduationAuditConclusion.Eligible ? SharedResourceText.Get("Exports.Values.GraduationEligible") : SharedResourceText.Get("Exports.Values.GraduationIneligible"),
+                x.IsOverridden ? SharedResourceText.Get("Exports.Values.Yes") : SharedResourceText.Get("Exports.Values.No"), x.ReviewComment]).ToList();
         if (columns is not null || format is not null)
             return TabularExport.Create(this, SharedResourceText.Get("Exports.FileNames.GraduationAudit"), ExportHeaders, exportRows, columns, format);
         var bytes = ExcelWorkbookHelper.Create(SharedResourceText.Get("Exports.FileNames.GraduationAudit"),
@@ -552,15 +541,12 @@ public sealed class GraduationAuditsController(
         bool? Passed);
 
     private ActionResult ValidationProblem(string detail) =>
-        base.ValidationProblem(detail: LocalizeMessage(detail));
-
-    private string LocalizeMessage(string detail) =>
-        ErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
+        base.ValidationProblem(detail: detail);
 
     private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails
     {
         Title = SharedResourceText.Get(localizer, "GraduationAudits.Errors.Title"),
-        Detail = LocalizeMessage(detail),
+        Detail = detail,
         Status = StatusCodes.Status409Conflict
     });
 }

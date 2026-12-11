@@ -11,10 +11,11 @@ internal static class ExcelTemplateValidation
     public static void Apply(string name, IXLWorksheet sheet, IReadOnlyList<string> headers,
         IReadOnlyList<string>? evaluationOptions, decimal? maximumScore)
     {
+        var isAttendanceSheet = name == SharedResourceText.Get("Exports.FileNames.AttendanceSheet");
         // Only explicitly listed import sheets are configured; exports retain their existing behavior.
-        if (name is not ("数据导入" or "档案导入" or "课程库导入" or "账号导入" or
+        if (!isAttendanceSheet && name is not ("数据导入" or "档案导入" or "课程库导入" or "账号导入" or
             "宿舍基础数据" or "宿舍卫生成绩导入" or "体测数据" or "其他考试成绩导入" or
-            "余额批量调整" or "学费名单导入" or "成绩导入" or "实验成绩导入" or "考勤表")) return;
+            "余额批量调整" or "学费名单导入" or "成绩导入" or "实验成绩导入")) return;
 
         void Each(string header, Action<int> apply)
         {
@@ -52,6 +53,18 @@ internal static class ExcelTemplateValidation
                      h.Contains("工号") || h.Contains("电话") || h == "证件号码" ||
                      h is "房间号" or "床位号" or "登录账号")) Text(header);
 
+        if (isAttendanceSheet)
+        {
+            Text(SharedResourceText.Get("Exports.Columns.StudentNumber"));
+            List(SharedResourceText.Get("Exports.Columns.AttendanceStatus"), string.Join(",",
+                SharedResourceText.Get("Attendance.Status.Present"),
+                SharedResourceText.Get("Attendance.Status.Absent"),
+                SharedResourceText.Get("Attendance.Status.Late"),
+                SharedResourceText.Get("Attendance.Status.Leave"),
+                SharedResourceText.Get("Attendance.Status.Excused")));
+            return;
+        }
+
         switch (name)
         {
             case "数据导入":
@@ -71,7 +84,6 @@ internal static class ExcelTemplateValidation
                 Number("总学时", 1, 1000, true); Number("讲授学时", 0, 1000, true);
                 Number("实践学时", 0, 1000, true); Number("排序", 0, int.MaxValue, true); break;
             case "账号导入": List("状态", "启用,停用"); break;
-            case "考勤表": List("考勤状态", "出勤,缺勤,迟到,请假,免修"); break;
             case "宿舍基础数据":
                 List("楼栋住宿性别", "不限,男生,女生"); List("房间住宿性别", "不限,男生,女生");
                 List("楼栋状态", "启用,停用"); List("房间状态", "启用,停用"); List("床位状态", "启用,停用");

@@ -23,43 +23,6 @@ public sealed class MakeupExamsController(
     MakeupExamEligibilityService eligibilityService,
     IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
-    private static readonly IReadOnlyDictionary<string, string> MakeupExamsErrorKeys = new Dictionary<string, string>
-    {
-        ["所选学期不存在或已停用。"] = "MakeupExams.TermUnavailable",
-        ["补考计划正在后台编排，完成后才能发布。"] = "MakeupExams.Plan.WaitForArrangementBeforePublish",
-        ["补考计划正在后台发布，请等待任务完成。"] = "MakeupExams.Plan.PublishAlreadyRunning",
-        ["只有草稿补考计划可以发布。"] = "MakeupExams.Plan.DraftOnlyForPublish",
-        ["至少安排一个考试场次后才能发布。"] = "MakeupExams.Plan.SessionRequiredForPublish",
-        ["补考计划正在后台编排，暂时不能归档。"] = "MakeupExams.Plan.ArrangementRunningCannotArchive",
-        ["只有已发布的补考计划可以归档。"] = "MakeupExams.Plan.PublishedOnlyForArchive",
-        ["补考计划正在后台编排，暂时不能调整场次。"] = "MakeupExams.Plan.ArrangementRunningCannotEditSessions",
-        ["已发布的补考计划不能调整场次。"] = "MakeupExams.Plan.PublishedCannotEditSessions",
-        ["请至少选择一个教学班。"] = "MakeupExams.Sessions.TeachingClassRequired",
-        ["一次最多选择100个教学班。"] = "MakeupExams.Sessions.TeachingClassLimit",
-        ["所选教学班包含不存在、跨学期或未发布的教学班。"] = "MakeupExams.Sessions.InvalidTeachingClasses",
-        ["批量创建补考场次失败，关联数据可能已发生变化。"] = "MakeupExams.Sessions.BatchCreateFailed",
-        ["请至少选择分配考场或分配监考教师。"] = "MakeupExams.Assignments.RoomOrInvigilatorRequired",
-        ["一次最多处理100个补考场次。"] = "MakeupExams.Assignments.BatchLimit",
-        ["只有草稿状态的补考计划可以自动编排。"] = "MakeupExams.Plan.DraftOnlyForAutomaticArrangement",
-        ["所选场次不存在或不属于当前补考计划。"] = "MakeupExams.Session.NotInPlan",
-        ["该计划正在自动生成补考场次，请完成后再编排。"] = "MakeupExams.Plan.GenerationRunningCannotArrange",
-        ["只有草稿状态的补考计划可以自动生成。"] = "MakeupExams.Plan.DraftOnlyForAutomaticGeneration",
-        ["该计划正在自动编排，请完成后再自动生成场次。"] = "MakeupExams.Plan.ArrangementRunningCannotGenerate",
-        ["已发布的补考计划不能调整登记。"] = "MakeupExams.Enrollment.PublishedCannotEdit",
-        ["所选学生均已登记或无效。"] = "MakeupExams.Enrollment.NoValidStudents",
-        ["只有已发布的补考计划可以录入成绩。"] = "MakeupExams.Grades.PublishedPlanRequired",
-        ["存在无法关联原课程成绩的补考考生，不能录入补考成绩。请先建立该教学班成绩单后重试。"] = "MakeupExams.Grades.SourceGradeSheetRequired",
-        ["当前账号未关联学生档案。"] = "MakeupExams.StudentProfile.NotLinked",
-        ["当前学期未配置上课时间表，请先在排课设置中配置节次时间。"] = "MakeupExams.Term.PeriodsNotConfigured",
-        ["考试开始时间必须早于结束时间。"] = "MakeupExams.Session.InvalidTimeRange",
-        ["教学班与补考计划必须属于同一学期。"] = "MakeupExams.Session.TermMismatch",
-        ["所选考场不存在或已停用。"] = "MakeupExams.Room.Unavailable",
-        ["存在无效监考教师。"] = "MakeupExams.Invigilator.Invalid",
-        ["该时段考场已被占用。"] = "MakeupExams.Room.TimeSlotOccupied",
-        ["监考教师在该时段已有补考任务。"] = "MakeupExams.Invigilator.TimeSlotOccupied",
-        ["补考场次重复，或关联数据已发生变化。"] = "MakeupExams.Session.DuplicateOrChanged",
-    };
-
     private const string Managers =
         SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin;
     private const string ScoreEnterers =
@@ -1428,15 +1391,12 @@ public sealed class MakeupExamsController(
     private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails
     {
         Title = SharedResourceText.Get(localizer, "MakeupExams.Errors.Title"),
-        Detail = LocalizeMakeupExamsMessage(detail),
+        Detail = detail,
         Status = StatusCodes.Status409Conflict
     });
 
     private ActionResult ValidationProblem(string detail) =>
-        base.ValidationProblem(detail: LocalizeMakeupExamsMessage(detail));
-
-    private string LocalizeMakeupExamsMessage(string detail) =>
-        MakeupExamsErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
+        base.ValidationProblem(detail: detail);
 
     private static string? Normalize(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();

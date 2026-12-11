@@ -1,16 +1,17 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using ClosedXML.Excel;
 
 namespace Jiaowu.Api.Infrastructure.Timetables;
 
 public static class TimetableExcelExporter
 {
-    private static readonly string[] Weekdays =
-        ["", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"];
+    private static string[] Weekdays =>
+        ["", SharedResourceText.Get("Exports.Timetable.Weekdays.Monday"), SharedResourceText.Get("Exports.Timetable.Weekdays.Tuesday"), SharedResourceText.Get("Exports.Timetable.Weekdays.Wednesday"), SharedResourceText.Get("Exports.Timetable.Weekdays.Thursday"), SharedResourceText.Get("Exports.Timetable.Weekdays.Friday"), SharedResourceText.Get("Exports.Timetable.Weekdays.Saturday"), SharedResourceText.Get("Exports.Timetable.Weekdays.Sunday")];
 
     public static byte[] Create(TimetableData timetable)
     {
         using var workbook = new XLWorkbook();
-        CreateWorksheet(workbook, timetable, "课表");
+        CreateWorksheet(workbook, timetable, SharedResourceText.Get("Exports.Timetable.SheetName"));
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
         return stream.ToArray();
@@ -19,7 +20,7 @@ public static class TimetableExcelExporter
     public static byte[] Create(IReadOnlyCollection<TimetableData> timetables)
     {
         if (timetables.Count == 0)
-            throw new ArgumentException("至少需要一张课表。", nameof(timetables));
+            throw new ArgumentException(SharedResourceText.Get("Exports.Timetable.MissingTimetable"), nameof(timetables));
 
         using var workbook = new XLWorkbook();
         var index = 1;
@@ -40,7 +41,7 @@ public static class TimetableExcelExporter
         sheet.Style.Font.FontName = "Microsoft YaHei";
 
         sheet.Range("A1:H1").Merge();
-        sheet.Cell("A1").Value = $"{timetable.Subject.Name} · {timetable.Term.Name}课表";
+        sheet.Cell("A1").Value = SharedResourceText.Get("Exports.Timetable.Title", timetable.Subject.Name, timetable.Term.Name);
         sheet.Cell("A1").Style
             .Font.SetBold()
             .Font.SetFontSize(18)
@@ -53,26 +54,26 @@ public static class TimetableExcelExporter
         sheet.Range("A2:H2").Merge();
         var activitySummary = string.Concat(
             timetable.ExamEntries.Count > 0
-                ? $" · 已融入 {timetable.ExamEntries.Count} 场考试"
+                ? SharedResourceText.Get("Exports.Timetable.ExamsIncluded", timetable.ExamEntries.Count)
                 : "",
             timetable.ExperimentEntries.Count > 0
-                ? $" · 已融入 {timetable.ExperimentEntries.Count} 场实验"
+                ? SharedResourceText.Get("Exports.Timetable.LabsIncluded", timetable.ExperimentEntries.Count)
                 : "");
         var hasOneOffActivities =
             timetable.ExamEntries.Count > 0 ||
             timetable.ExperimentEntries.Count > 0;
         sheet.Cell("A2").Value = timetable.Plan is null
             ? hasOneOffActivities
-                ? $"固定课表尚未发布{activitySummary} · 导出时间：{DateTime.Now:yyyy-MM-dd HH:mm}"
-                : "本学期暂无可用课表版本"
-            : $"版本：{timetable.Plan.Version} · 状态：{PlanStatus(timetable.Plan.Status)}{activitySummary} · 导出时间：{DateTime.Now:yyyy-MM-dd HH:mm}";
+                ? SharedResourceText.Get("Exports.Timetable.UnpublishedWithActivities", activitySummary, DateTime.Now)
+                : SharedResourceText.Get("Exports.Timetable.NoTimetable")
+            : SharedResourceText.Get("Exports.Timetable.VersionLine", timetable.Plan.Version, PlanStatus(timetable.Plan.Status), activitySummary, DateTime.Now);
         sheet.Cell("A2").Style
             .Font.SetFontColor(XLColor.FromHtml("#52677A"))
             .Fill.SetBackgroundColor(XLColor.FromHtml("#EFF3F6"));
         sheet.Row(2).Height = 24;
 
         var headerRow = 4;
-        var headers = new[] { "节次 / 时间" }.Concat(Weekdays.Skip(1)).ToArray();
+        var headers = new[] { SharedResourceText.Get("Exports.Timetable.PeriodHeader") }.Concat(Weekdays.Skip(1)).ToArray();
         for (var column = 1; column <= headers.Length; column++)
         {
             var cell = sheet.Cell(headerRow, column);
@@ -103,8 +104,8 @@ public static class TimetableExcelExporter
             var row = headerRow + index + 1;
             var slot = timetable.Slots.FirstOrDefault(x => x.PeriodNumber == period);
             sheet.Cell(row, 1).Value = slot is null
-                ? $"第 {period} 节"
-                : $"第 {period} 节\n{slot.StartsAt:HH\\:mm}-{slot.EndsAt:HH\\:mm}";
+                ? SharedResourceText.Get("Exports.Timetable.Period", period)
+                : SharedResourceText.Get("Exports.Timetable.Period", period) + $"\n{slot.StartsAt:HH\\:mm}-{slot.EndsAt:HH\\:mm}";
             sheet.Cell(row, 1).Style
                 .Font.SetBold()
                 .Fill.SetBackgroundColor(XLColor.FromHtml("#F0F4F6"))
@@ -158,7 +159,7 @@ public static class TimetableExcelExporter
         {
             var startRow = headerRow + periods.Length + 3;
             sheet.Range(startRow, 1, startRow, 8).Merge();
-            sheet.Cell(startRow, 1).Value = "非排时课程（不占正常上课时间与场地）";
+            sheet.Cell(startRow, 1).Value = SharedResourceText.Get("Exports.Timetable.UnscheduledHeading");
             sheet.Cell(startRow, 1).Style
                 .Font.SetBold()
                 .Font.SetFontColor(XLColor.White)
@@ -168,7 +169,7 @@ public static class TimetableExcelExporter
             {
                 sheet.Range(row, 1, row, 8).Merge();
                 sheet.Cell(row, 1).Value =
-                    $"{course.CourseCode} · {course.CourseName} · {string.Join('、', course.TeacherNames)} · 第 {course.StartWeek}-{course.EndWeek} 周 · 每周 {course.WeeklyHours} 学时";
+                    SharedResourceText.Get("Exports.Timetable.UnscheduledEntry", course.CourseCode, course.CourseName, string.Join(SharedResourceText.Get("ApprovalForms.Formatting.ListSeparator"), course.TeacherNames), course.StartWeek, course.EndWeek, course.WeeklyHours);
                 sheet.Cell(row, 1).Style
                     .Fill.SetBackgroundColor(XLColor.FromHtml("#FFF8EA"))
                     .Alignment.SetWrapText();
@@ -190,7 +191,7 @@ public static class TimetableExcelExporter
         var suffix = $"-{index}";
         var name = string.Concat(subjectName.Select(character =>
             "[]:*?/\\".Contains(character) ? '-' : character)).Trim();
-        if (string.IsNullOrWhiteSpace(name)) name = "课表";
+        if (string.IsNullOrWhiteSpace(name)) name = SharedResourceText.Get("Exports.Timetable.SheetName");
         return name.Length > 31 - suffix.Length
             ? name[..(31 - suffix.Length)] + suffix
             : name + suffix;
@@ -266,30 +267,28 @@ public static class TimetableExcelExporter
 
     private static string EntryText(TimetableEntryDto entry) =>
         entry.IsExperiment
-            ? $"【实验】{entry.ExperimentProjectName}\n" +
+            ? SharedResourceText.Get("Exports.Timetable.LabTitle", entry.ExperimentProjectName) + "\n" +
               $"{entry.CourseName} · {ArrangementMode(entry)}\n" +
-              $"{string.Join('、', entry.TeacherNames)}\n" +
+              $"{string.Join(SharedResourceText.Get("ApprovalForms.Formatting.ListSeparator"), entry.TeacherNames)}\n" +
               $"{Location(entry)}\n" +
-              $"{entry.ExperimentDate:yyyy-MM-dd} · 第 {entry.StartPeriod}-" +
-              $"{entry.StartPeriod + entry.PeriodCount - 1} 节"
+              SharedResourceText.Get("Exports.Timetable.ExcelDateAndPeriods", entry.ExperimentDate, entry.StartPeriod, entry.StartPeriod + entry.PeriodCount - 1)
             : entry.IsExam
-            ? $"【考试】{entry.CourseName}\n" +
+            ? SharedResourceText.Get("Exports.Timetable.ExamTitle", entry.CourseName) + "\n" +
               $"{entry.ExamPlanName}\n" +
-              $"{string.Join('、', entry.TeacherNames)}\n" +
+              $"{string.Join(SharedResourceText.Get("ApprovalForms.Formatting.ListSeparator"), entry.TeacherNames)}\n" +
               $"{Location(entry)}\n" +
-              $"{entry.ExamDate:yyyy-MM-dd} · 第 {entry.StartPeriod}-" +
-              $"{entry.StartPeriod + entry.PeriodCount - 1} 节"
-            : $"{(entry.Kind == Domain.Academic.ScheduleEntryKind.Experiment ? "【实验课】" : "")}{entry.CourseName}\n" +
-              $"{string.Join('、', entry.TeacherNames)}\n" +
+              SharedResourceText.Get("Exports.Timetable.ExcelDateAndPeriods", entry.ExamDate, entry.StartPeriod, entry.StartPeriod + entry.PeriodCount - 1)
+            : (entry.Kind == Domain.Academic.ScheduleEntryKind.Experiment ? SharedResourceText.Get("Exports.Timetable.LabPrefix") : "") + $"{entry.CourseName}\n" +
+              $"{string.Join(SharedResourceText.Get("ApprovalForms.Formatting.ListSeparator"), entry.TeacherNames)}\n" +
               $"{Location(entry)}\n" +
-              $"{entry.StartWeek}-{entry.EndWeek} 周";
+              SharedResourceText.Get("Exports.Timetable.Weeks", entry.StartWeek, entry.EndWeek);
 
     private static string ArrangementMode(TimetableEntryDto entry) =>
         entry.ExperimentArrangementMode switch
         {
-            Domain.Academic.ExperimentArrangementMode.Centralized => "集中安排",
-            Domain.Academic.ExperimentArrangementMode.SelfScheduled => "自主预约",
-            _ => "实验安排"
+            Domain.Academic.ExperimentArrangementMode.Centralized => SharedResourceText.Get("Exports.Timetable.CentralizedLab"),
+            Domain.Academic.ExperimentArrangementMode.SelfScheduled => SharedResourceText.Get("Exports.Timetable.SelfScheduledLab"),
+            _ => SharedResourceText.Get("Exports.Timetable.LabArrangement")
         };
 
     private static string Location(TimetableEntryDto entry) =>
@@ -303,9 +302,9 @@ public static class TimetableExcelExporter
     private static string PlanStatus(Domain.Academic.SchedulePlanStatus status) =>
         status switch
         {
-            Domain.Academic.SchedulePlanStatus.Draft => "草稿",
-            Domain.Academic.SchedulePlanStatus.Published => "已发布",
-            Domain.Academic.SchedulePlanStatus.Archived => "已归档",
+            Domain.Academic.SchedulePlanStatus.Draft => SharedResourceText.Get("Exports.Timetable.PlanDraft"),
+            Domain.Academic.SchedulePlanStatus.Published => SharedResourceText.Get("Exports.Timetable.PlanPublished"),
+            Domain.Academic.SchedulePlanStatus.Archived => SharedResourceText.Get("Exports.Timetable.PlanArchived"),
             _ => status.ToString()
         };
 }

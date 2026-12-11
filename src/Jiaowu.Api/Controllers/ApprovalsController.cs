@@ -29,29 +29,6 @@ public sealed partial class ApprovalsController(
     IStringLocalizer<SharedResource>? localizer = null,
     BrandingOptions? brandingOptions = null) : ControllerBase
 {
-    private static readonly IReadOnlyDictionary<string, string> ApprovalsErrorKeys = new Dictionary<string, string>
-    {
-        ["审批类型或审核角色无效。"] = "Approvals.Workflow.TypeOrRoleInvalid",
-        ["page 必须大于 0，pageSize 必须在 1 到 100 之间，且分页窗口不能超过 100000 条。"] = "Approvals.Pagination.Invalid",
-        ["等待时长必须在 1 到 8760 小时之间。"] = "Approvals.Settings.WaitDurationRange",
-        ["该课程不在您当前或已发布课表的修读课程中，请刷新课程列表后重试。"] = "Approvals.Course.NotInCurrentSchedule",
-        ["该课程已有免修申请在审核中。"] = "Approvals.Exemption.AlreadyPending",
-        ["申请已处理，不能重复审核。"] = "Approvals.Request.AlreadyProcessed",
-        ["该课程已有缓考申请在审核中。"] = "Approvals.DeferredExam.AlreadyPending",
-        ["只能修改已发布的成绩。"] = "Approvals.GradeModification.PublishedOnly",
-        ["百分制调整后成绩必须在 0 到 100 之间。"] = "Approvals.GradeModification.ScoreRange",
-        ["调整等级制或通过/不通过制成绩时必须填写有效的最终评价。"] = "Approvals.GradeModification.FinalResultRequired",
-        ["该成绩已有修改申请在审批中。"] = "Approvals.GradeModification.AlreadyPending",
-        ["状态不正确。"] = "Approvals.GradeModification.InvalidState",
-        ["需先通过学院审核。"] = "Approvals.GradeModification.CollegeApprovalRequired",
-        ["当前角色或阶段不能驳回该申请。"] = "Approvals.Request.RejectionNotAllowed",
-        ["被替代课程和替代课程不能相同。"] = "Approvals.Substitution.CoursesMustDiffer",
-        ["被替代课程必须是当前或已发布课表的修读课程，或已有未通过成绩的课程。"] = "Approvals.Substitution.OriginalCourseRequired",
-        ["替代课程必须具有已发布且及格的成绩。"] = "Approvals.Substitution.PassingPublishedGradeRequired",
-        ["该课程组合未配置适用的等价课程规则，暂不能申请替代。"] = "Approvals.Substitution.EquivalencyRuleMissing",
-        ["该课程已有替代申请在审核中。"] = "Approvals.Substitution.AlreadyPending",
-    };
-
     private const string Managers = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.CollegeAdmin;
     private const string Teachers = Managers + "," + SystemRoles.Teacher;
     private const string Students = Managers + "," + SystemRoles.Student;
@@ -1975,7 +1952,7 @@ public sealed partial class ApprovalsController(
             await NotificationService.SendToRoleAsync(db, SystemRoles.AcademicAdmin, title, content, linkUrl: linkUrl, cancellationToken: ct, category: NotificationCategory.Approval);
     }
     private async Task NotifyStudent(Guid sid, string title, string content, CancellationToken ct) { var uid = await db.Students.Where(s => s.Id == sid).Select(s => s.UserId).FirstOrDefaultAsync(ct); if (uid.HasValue) await NotificationService.SendAsync(db, uid.Value, title, content, "/approvals", ct, NotificationCategory.Approval); }
-    private async Task NotifyCollege(GradeModification gm, CancellationToken ct) { await NotificationService.SendToRoleAsync(db, SystemRoles.CollegeAdmin, SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangePending"), $"{gm.GradeRecord!.Student!.Name} — 《{gm.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name}》{gm.CurrentScore}→{gm.RequestedScore}", cancellationToken: ct, category: NotificationCategory.Grade); }
+    private async Task NotifyCollege(GradeModification gm, CancellationToken ct) { await NotificationService.SendToRoleAsync(db, SystemRoles.CollegeAdmin, SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangePending"), SharedResourceText.GetDefault("Notifications.Templates.Approvals.GradeChangePendingDetail", gm.GradeRecord!.Student!.Name, gm.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name, gm.CurrentScore, gm.RequestedScore), cancellationToken: ct, category: NotificationCategory.Grade); }
     private async Task NotifyRole(string role, string title, string content, CancellationToken ct) { await NotificationService.SendToRoleAsync(db, role, title, content, cancellationToken: ct, category: NotificationCategory.Approval); }
 
     private static string SSCLabel(StudentStatusChangeType t, bool useRequestCulture = false)
@@ -1991,15 +1968,13 @@ public sealed partial class ApprovalsController(
     private ActionResult ConflictProblem(string d) => Conflict(new ProblemDetails
     {
         Title = SharedResourceText.Get(localizer, "Approvals.Errors.Title"),
-        Detail = LocalizeApprovalMessage(d),
+        Detail = d,
         Status = 409
     });
 
     private ActionResult ValidationProblem(string detail) =>
-        base.ValidationProblem(detail: LocalizeApprovalMessage(detail));
+        base.ValidationProblem(detail: detail);
 
-    private string LocalizeApprovalMessage(string detail) =>
-        ApprovalsErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
 }
 
 public sealed record ApprovalItem(Guid Id, string Type, string Label, string Title, string Desc, DateTime Time, string College, string? Stage = null, Guid? SecondaryId = null, DateTime? DeadlineUtc = null, int[]? MissingHolidayYears = null);

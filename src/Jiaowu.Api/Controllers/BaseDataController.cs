@@ -22,28 +22,6 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache,
     ICurrentUserDataScope? currentUserDataScope = null,
     IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
-    private static readonly IReadOnlyDictionary<string, string> ErrorKeys = new Dictionary<string, string>
-    {
-        ["所选校区不存在。"] = "BaseData.Campus.NotFound",
-        ["所选学院不存在。"] = "BaseData.College.NotFound",
-        ["页码必须大于 0，且每页条数应在 1 至 100 之间。"] = "BaseData.Pagination.Invalid",
-        ["所选专业不存在。"] = "BaseData.Major.NotFound",
-        ["所选辅导员账号不存在、已停用或没有辅导员角色。"] = "BaseData.Counselor.Unavailable",
-        ["辅导员所属学院与行政班所属学院不一致。"] = "BaseData.Counselor.CollegeMismatch",
-        ["学期结束日期必须晚于开始日期。"] = "BaseData.Term.DateRangeInvalid",
-        ["当前学期必须保持启用。"] = "BaseData.Term.CurrentMustBeEnabled",
-        ["不能直接取消当前学期，请将另一个学期设为当前。"] = "BaseData.Term.CurrentCannotDisable",
-        ["已归档学期请先恢复后再编辑。"] = "BaseData.Term.ArchivedCannotEdit",
-        ["已归档学期不能直接设为当前，请先撤销归档。"] = "BaseData.Term.ArchivedCannotBeCurrent",
-        ["停用学期不能设为当前，请先启用。"] = "BaseData.Term.DisabledCannotBeCurrent",
-        ["当前学期不能归档，请先切换到新的当前学期。"] = "BaseData.Term.CurrentCannotArchive",
-        ["学期数据已变化，请刷新后重试。"] = "BaseData.Term.Changed",
-        ["所选教学楼不存在。"] = "BaseData.Building.NotFound",
-        ["当前学期不能删除，请先切换到其他学期。"] = "BaseData.Term.CurrentCannotDelete",
-        ["已归档学期不能删除，请先恢复。"] = "BaseData.Term.ArchivedCannotDelete",
-        ["该数据已被其他业务引用，请先停用，或移除关联数据后再删除。"] = "BaseData.Delete.HasReferences",
-    };
-
     private const string Administrators =
         $"{SystemRoles.SuperAdmin},{SystemRoles.AcademicAdmin}";
 
@@ -754,7 +732,7 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache,
             return Conflict(new ProblemDetails
             {
                 Title = SharedResourceText.Get(localizer, "BaseData.Delete.Title"),
-                Detail = LocalizeMessage("该数据已被其他业务引用，请先停用，或移除关联数据后再删除。"),
+                Detail = SharedResourceText.Get(localizer, "BaseData.Delete.HasReferences"),
                 Status = StatusCodes.Status409Conflict
             });
         }
@@ -828,16 +806,13 @@ public sealed class BaseDataController(AppDbContext db, IAppCache cache,
     }
 
     private ActionResult ValidationProblem(string detail) =>
-        base.ValidationProblem(detail: LocalizeMessage(detail));
-
-    private string LocalizeMessage(string detail) =>
-        ErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
+        base.ValidationProblem(detail: detail);
 
     private ObjectResult ConflictProblem(string detail) =>
         Conflict(new ProblemDetails
         {
             Title = SharedResourceText.Get(localizer, "BaseData.Errors.Title"),
-            Detail = LocalizeMessage(detail),
+            Detail = detail,
             Status = StatusCodes.Status409Conflict
         });
 }

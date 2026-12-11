@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Files;
@@ -144,7 +145,7 @@ public sealed class ExamSignInExportJobProcessor(
                     jobId,
                     filter.HasConditions
                         ? "没有符合筛选条件的考试场次。"
-                        : "当前考试计划没有可导出的考试场次。");
+                        : SharedResourceText.Get("Exams.Export.NoSessions"));
                 return;
             }
 

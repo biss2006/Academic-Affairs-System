@@ -545,7 +545,7 @@ public sealed class AutomaticScheduleGenerator(AppDbContext db)
             !state.Any(existing =>
                 ScheduleConflictDetector.TimeOverlaps(existing, candidate) &&
                 (existing.TeachingTaskId == candidate.TeachingTaskId ||
-                 ScheduleConflictDetector.ConflictReason(existing, candidate) is not null));
+                 ScheduleConflictDetector.ConflictReasonKey(existing, candidate) is not null));
 
         private static ScheduleEntry? FeasibleChoice(ScheduleEntry? candidate, ScheduleState state) =>
             candidate is not null && CanAdd(candidate, state.EntriesOn(candidate.DayOfWeek)) ? candidate : null;

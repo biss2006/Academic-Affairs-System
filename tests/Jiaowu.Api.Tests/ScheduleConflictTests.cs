@@ -21,7 +21,7 @@ public sealed class ScheduleConflictTests
         });
 
         Assert.True(ScheduleConflictDetector.TimeOverlaps(first, second));
-        Assert.Equal("教室", ScheduleConflictDetector.ConflictReason(first, second));
+        Assert.Equal("Schedules.Conflict.Classroom", ScheduleConflictDetector.ConflictReasonKey(first, second));
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public sealed class ScheduleConflictTests
         var first = Entry(Guid.NewGuid(), WeekPattern.All, firstTask);
         var second = Entry(Guid.NewGuid(), WeekPattern.All, secondTask);
 
-        Assert.Equal("教师", ScheduleConflictDetector.ConflictReason(first, second));
+        Assert.Equal("Schedules.Conflict.Teacher", ScheduleConflictDetector.ConflictReasonKey(first, second));
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public sealed class ScheduleConflictTests
         });
 
         Assert.True(ScheduleConflictDetector.TimeOverlaps(first, second));
-        Assert.Null(ScheduleConflictDetector.ConflictReason(first, second));
+        Assert.Null(ScheduleConflictDetector.ConflictReasonKey(first, second));
     }
 
     private static ScheduleEntry Entry(

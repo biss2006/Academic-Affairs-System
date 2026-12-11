@@ -98,14 +98,14 @@ public sealed class ExamPublishJobProcessor(
         if (plan is null)
             throw new ExamPublishValidationException("考试计划不存在。");
         if (plan.Status != ExamPlanStatus.Draft)
-            throw new ExamPublishValidationException("只有草稿考试计划可以发布。");
+            throw new ExamPublishValidationException(SharedResourceText.Get("Exams.Plan.DraftOnlyForPublish"));
 
         // Step 1: check sessions exist — simple count, no JOIN
         var sessionCount = await db.ExamSessions
             .CountAsync(x => x.ExamPlanId == job.PlanId, ct);
         if (sessionCount == 0)
             throw new ExamPublishValidationException(
-                "至少安排一个考试场次后才能发布。");
+                SharedResourceText.Get("Exams.Plan.SessionRequiredForPublish"));
 
         // Step 2: load session summaries — only necessary columns, no Include chains
         var sessions = await db.ExamSessions
@@ -215,14 +215,14 @@ public sealed class ExamPublishJobProcessor(
         if (plan is null)
             throw new ExamPublishValidationException("补考计划不存在。");
         if (plan.Status != MakeupExamPlanStatus.Draft)
-            throw new ExamPublishValidationException("只有草稿补考计划可以发布。");
+            throw new ExamPublishValidationException(SharedResourceText.Get("MakeupExams.Plan.DraftOnlyForPublish"));
 
         // Step 1: check sessions exist — simple count
         var sessionCount = await db.MakeupExamSessions
             .CountAsync(x => x.MakeupExamPlanId == job.PlanId, ct);
         if (sessionCount == 0)
             throw new ExamPublishValidationException(
-                "至少安排一个考试场次后才能发布。");
+                SharedResourceText.Get("Exams.Plan.SessionRequiredForPublish"));
 
         // Step 2: load session summaries — only necessary columns
         var sessions = await db.MakeupExamSessions

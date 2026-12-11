@@ -1194,8 +1194,7 @@ public sealed class CourseSelectionsController(
                         UserId = userId,
                         Title = SharedResourceText.GetDefault("CourseSelections.Messages.WaitlistCancelled"),
                         Content =
-                            $"管理员已将你移出“{enrollment.CourseSelectionOffering!.TeachingTask!.Course!.Name}”" +
-                            "候补队列。",
+                            SharedResourceText.GetDefault("Notifications.Templates.CourseSelection.WaitlistCancelledDetail", enrollment.CourseSelectionOffering!.TeachingTask!.Course!.Name),
                         Category = NotificationCategory.CourseSelection,
                         LinkUrl = "/course-selections"
                     });
@@ -1925,7 +1924,7 @@ public sealed class CourseSelectionsController(
                 student.EnrolledAt.HasValue ? "选课" : "行政班关联",
                 student.EnrolledAt?.ToString("yyyy-MM-dd HH:mm") ?? "-",
                 task.TermName, task.CourseCode, task.CourseName, task.TaskNumber, task.TaskName,
-                student.CollegeName, student.EnrollmentYear, student.Gender switch { Gender.Male => "男", Gender.Female => "女", _ => "未知" }
+                student.CollegeName, student.EnrollmentYear, student.Gender switch { Gender.Male => SharedResourceText.Get("Exports.Values.Male"), Gender.Female => SharedResourceText.Get("Exports.Values.Female"), _ => SharedResourceText.Get("Exports.Values.Unknown") }
             }).ToList<IReadOnlyList<object?>>();
         if (columns is not null || format is not null)
             return TabularExport.Create(this, SharedResourceText.Get("Exports.FileNames.ClassRoster"), RosterExportHeaders, rows, columns, format);
@@ -2467,8 +2466,7 @@ public sealed class CourseSelectionsController(
                         UserId = invalidUserId,
                         Title = SharedResourceText.GetDefault("CourseSelections.Messages.WaitlistExpired"),
                         Content =
-                            $"“{offering.TeachingTask!.Course!.Name}”候补未能递补：" +
-                            reason,
+                            SharedResourceText.GetDefault("Notifications.Templates.CourseSelection.WaitlistExpiredDetail", offering.TeachingTask!.Course!.Name, reason),
                         Category = NotificationCategory.CourseSelection,
                         LinkUrl = "/course-selections"
                     });
@@ -2504,8 +2502,7 @@ public sealed class CourseSelectionsController(
                     UserId = userId,
                     Title = SharedResourceText.GetDefault("CourseSelections.Messages.WaitlistPromoted"),
                     Content =
-                        $"“{offering.TeachingTask.Course!.Name}”已释放名额，" +
-                        "你已自动进入正式选课名单。",
+                        SharedResourceText.GetDefault("Notifications.Templates.CourseSelection.WaitlistPromotedDetail", offering.TeachingTask.Course!.Name),
                     Category = NotificationCategory.CourseSelection,
                     LinkUrl = "/course-selections"
                 });
@@ -2686,71 +2683,13 @@ public sealed class CourseSelectionsController(
     private ActionResult ProfileNotFound() =>
         ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TheCurrentAccountIsNotLinkedToAnActiveStudentRecordContactAcademicAdministration"));
 
-    private static readonly IReadOnlyDictionary<string, string> ErrorResourceKeys = new Dictionary<string, string>
-    {
-        ["只有草稿选课批次可以修改。"] = "CourseSelection.Errors.OnlyDraftEnrollmentRoundsCanBeEdited",
-        ["只有草稿选课批次可以删除。"] = "CourseSelection.Errors.OnlyDraftEnrollmentRoundsCanBeDeleted",
-        ["只有草稿选课批次可以开放。"] = "CourseSelection.Errors.OnlyDraftEnrollmentRoundsCanBeOpened",
-        ["至少配置一个可选教学班后才能开放。"] = "CourseSelection.Errors.AddAtLeastOneTeachingClassBeforeOpeningEnrollment",
-        ["只有开放中的选课批次可以关闭。"] = "CourseSelection.Errors.OnlyOpenEnrollmentRoundsCanBeClosed",
-        ["选课批次开放后不能调整教学班。"] = "CourseSelection.Errors.TeachingClassesCannotBeChangedAfterTheEnrollmentRoundOpens",
-        ["管理员代选仅适用于公共必修课。"] = "CourseSelection.Errors.AdministrativeEnrollmentIsOnlyAvailableForRequiredGeneralCourses",
-        ["选课批次开放后才能办理。"] = "CourseSelection.Errors.ThisActionIsOnlyAvailableAfterEnrollmentOpens",
-        ["请至少选择一名学生。"] = "CourseSelection.Errors.SelectAtLeastOneStudent",
-        ["单次最多可为 100 名学生代选。"] = "CourseSelection.Errors.AtMost100StudentsCanBeEnrolledAtOnce",
-        ["选课批次开放后才能办理管理员代选。"] = "CourseSelection.Errors.AdministrativeEnrollmentIsOnlyAvailableAfterTheRoundOpens",
-        ["该教学班当前不可办理代选。"] = "CourseSelection.Errors.AdministrativeEnrollmentIsUnavailableForThisClass",
-        ["存在无效的学生档案。"] = "CourseSelection.Errors.TheSelectionContainsInvalidStudentRecords",
-        ["该教学班尚未发布课表，暂时不能办理代选。"] = "CourseSelection.Errors.TheClassTimetableIsNotPublishedAdministrativeEnrollmentIsUnavailable",
-        ["单次最多可为 100 名学生强制选课。"] = "CourseSelection.Errors.AtMost100StudentsCanBeForceEnrolledAtOnce",
-        ["选课批次开放后才能办理强制选课。"] = "CourseSelection.Errors.ForceEnrollmentIsOnlyAvailableAfterTheRoundOpens",
-        ["该教学班当前不可选。"] = "CourseSelection.Errors.ThisTeachingClassIsCurrentlyUnavailableForEnrollment",
-        ["管理员名单调整仅适用于公共必修课。"] = "CourseSelection.Errors.AdministrativeRosterChangesAreOnlyAvailableForRequiredGeneralCourses",
-        ["该教学班当前不可调整名单。"] = "CourseSelection.Errors.TheRosterForThisClassCannotCurrentlyBeChanged",
-        ["该学生已不在教学班名单中。"] = "CourseSelection.Errors.TheStudentIsNoLongerOnThisClassRoster",
-        ["只有在籍学生可以选课。"] = "CourseSelection.Errors.OnlyActiveStudentsCanEnrollInCourses",
-        ["只有在籍学生可以选课或候补。"] = "CourseSelection.Errors.OnlyActiveStudentsCanEnrollOrJoinAWaitlist",
-        ["你不属于该教学班的选课对象。"] = "CourseSelection.Errors.YouAreNotEligibleToEnrollInThisClass",
-        ["该批次仅限有未通过历史成绩的学生办理重修选课或候补。"] = "CourseSelection.Errors.OnlyStudentsRetakingAPreviouslyFailedCourseCanEnrollOrJoinAWaitlistInThisRound",
-        ["该教学班尚未发布课表，暂时不能选课或候补。"] = "CourseSelection.Errors.TheClassTimetableIsNotPublishedEnrollmentAndWaitlistingAreUnavailable",
-        ["当前不在该选课批次的开放时间内。"] = "CourseSelection.Errors.TheEnrollmentRoundIsNotCurrentlyOpen",
-        ["你所在的年级不属于本轮选课对象。"] = "CourseSelection.Errors.YourYearIsNotEligibleForThisEnrollmentRound",
-        ["该批次仅限有未通过历史成绩的学生办理重修选课。"] = "CourseSelection.Errors.ThisRoundIsLimitedToStudentsRetakingAPreviouslyFailedCourse",
-        ["你已经选择了该教学班。"] = "CourseSelection.Errors.YouAreAlreadyEnrolledInThisClass",
-        ["该教学班名额已满。"] = "CourseSelection.Errors.ThisTeachingClassIsFull",
-        ["同一学期不能重复选择相同课程。"] = "CourseSelection.Errors.YouCannotSelectTheSameCourseTwiceInOneTerm",
-        ["该教学班尚未发布课表，暂时不能选课。"] = "CourseSelection.Errors.TheClassTimetableIsNotPublishedEnrollmentIsUnavailable",
-        ["该教学班与已选课程的上课时间冲突。"] = "CourseSelection.Errors.ThisClassConflictsWithACourseYouHaveAlreadySelected",
-        ["你已经在该教学班的候补队列中。"] = "CourseSelection.Errors.YouAreAlreadyOnThisClassWaitlist",
-        ["你已在本学期同一课程的其他教学班候补。"] = "CourseSelection.Errors.YouAreAlreadyWaitlistedForAnotherClassOfThisCourseInThisTerm",
-        ["该教学班当前仍有名额，请直接选择课程。"] = "CourseSelection.Errors.ThisClassStillHasPlacesEnrollDirectly",
-        ["该课程已经退选或候补已经结束。"] = "CourseSelection.Errors.TheCourseHasAlreadyBeenDroppedOrTheWaitlistHasEnded",
-        ["当前批次已停止退课和候补调整。"] = "CourseSelection.Errors.ThisRoundNoLongerPermitsWithdrawalsOrWaitlistChanges",
-        ["所选教学班不存在或超出数据范围。"] = "CourseSelection.Errors.TheSelectedTeachingClassDoesNotExistOrIsOutsideYourDataScope",
-        ["教学班与选课批次必须属于同一学期。"] = "CourseSelection.Errors.TheTeachingClassAndEnrollmentRoundMustBelongToTheSameTerm",
-        ["只有已发布的教学班可以进入选课。"] = "CourseSelection.Errors.OnlyPublishedTeachingClassesCanBeOfferedForEnrollment",
-        ["选课开始时间必须早于结束时间。"] = "CourseSelection.Errors.EnrollmentMustStartBeforeItEnds",
-        ["退课截止时间不能早于选课结束时间。"] = "CourseSelection.Errors.TheWithdrawalDeadlineCannotBeEarlierThanTheEnrollmentEndTime",
-        ["选课批次类型无效。"] = "CourseSelection.Errors.TheEnrollmentRoundTypeIsInvalid",
-        ["单个选课批次最多配置 20 个适用年级。"] = "CourseSelection.Errors.AnEnrollmentRoundCanSpecifyAtMost20EligibleYears",
-        ["适用年级必须在 2000—2200 之间。"] = "CourseSelection.Errors.EligibleYearsMustBeBetween2000And2200",
-        ["所选学期不存在或已停用。"] = "CourseSelection.Errors.TheSelectedTermDoesNotExistOrIsDisabled",
-        ["记录重复、容量已变化，或关联数据已失效。"] = "CourseSelection.Errors.TheRecordIsDuplicatedCapacityHasChangedOrRelatedDataIsNoLongerValid",
-        ["当前账号未关联有效学生档案，请联系教务管理员。"] = "CourseSelection.Errors.TheCurrentAccountIsNotLinkedToAnActiveStudentRecordContactAcademicAdministration",
-    };
-
-    private string LocalizeSelectionErrorForRequest(string detail) =>
-        ErrorResourceKeys.TryGetValue(detail, out var key)
-            ? SharedResourceText.Get(localizer, key)
-            : detail;
-
-    private ActionResult ValidationProblem(string detail) => base.ValidationProblem(detail: LocalizeSelectionErrorForRequest(detail));
+    private ActionResult ValidationProblem(string detail) => base.ValidationProblem(detail: detail);
 
     private ActionResult ConflictProblem(string detail) =>
         Conflict(new ProblemDetails
         {
             Title = SharedResourceText.Get(localizer, "CourseSelection.Errors.OperationFailedTitle"),
-            Detail = LocalizeSelectionErrorForRequest(detail),
+            Detail = detail,
             Status = StatusCodes.Status409Conflict
         });
 

@@ -25,31 +25,6 @@ public sealed class ExperimentGradesController(
     ICurrentUserDataScope currentUserDataScope,
     IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
-    private static readonly IReadOnlyDictionary<string, string> ExperimentGradesErrorKeys = new Dictionary<string, string>
-    {
-        ["当前账号未关联有效学生档案。"] = "ExperimentGrades.StudentProfile.NotLinked",
-        ["只有已发布或已关闭实验项目可以建立成绩单。"] = "ExperimentGrades.Sheet.ProjectMustBePublishedOrClosed",
-        ["该实验项目已经建立成绩单。"] = "ExperimentGrades.Sheet.AlreadyExists",
-        ["实验项目当前没有可评分学生。"] = "ExperimentGrades.Sheet.NoStudentsToGrade",
-        ["当前状态不能修改实验评分方案。"] = "ExperimentGrades.Settings.CannotEditCurrentState",
-        ["成绩单提交后不能继续修改。"] = "ExperimentGrades.Sheet.SubmittedCannotEdit",
-        ["包含无效或重复的实验成绩记录。"] = "ExperimentGrades.Records.InvalidOrDuplicate",
-        ["实验尝试次数应在 1—20 次之间。"] = "ExperimentGrades.Records.AttemptCountRange",
-        ["包含无效、重复或超出 0—100 分的评分项。"] = "ExperimentGrades.Items.InvalidDuplicateOrOutOfRange",
-        ["只有录入中或已退回实验成绩单可以导入成绩。"] = "ExperimentGrades.Import.DraftOrReturnedOnly",
-        ["Excel 中没有可导入的实验成绩数据。"] = "ExperimentGrades.Import.NoData",
-        ["成绩单提交后不能同步参与学生。"] = "ExperimentGrades.Participants.SubmittedCannotSync",
-        ["只有草稿或已退回实验成绩单可以提交。"] = "ExperimentGrades.Sheet.DraftOrReturnedOnly",
-        ["实验成绩单没有学生记录。"] = "ExperimentGrades.Sheet.NoStudentRecords",
-        ["仍有学生未登记实验参与状态。"] = "ExperimentGrades.Participants.StatusRequired",
-        ["仍有已完成或补做学生缺少必填评分项。"] = "ExperimentGrades.Items.RequiredMissing",
-        ["只有待审核实验成绩单可以通过审核。"] = "ExperimentGrades.Review.PendingOnlyApprove",
-        ["只有待审核实验成绩单可以退回。"] = "ExperimentGrades.Review.PendingOnlyReturn",
-        ["退回时必须填写修改意见。"] = "ExperimentGrades.Review.CommentRequired",
-        ["只有审核通过的实验成绩单可以发布。"] = "ExperimentGrades.Publish.ApprovedOnly",
-        ["教学任务已归档，实验成绩仅可查看或导出，不能再操作。"] = "ExperimentGrades.Task.ArchivedReadOnly",
-    };
-
     private const string Managers =
         SystemRoles.SuperAdmin + "," +
         SystemRoles.AcademicAdmin + "," +
@@ -1565,15 +1540,12 @@ public sealed class ExperimentGradesController(
         Conflict(new ProblemDetails
         {
             Title = SharedResourceText.Get(localizer, "ExperimentGrades.Errors.Title"),
-            Detail = LocalizeExperimentGradeMessage(detail),
+            Detail = detail,
             Status = StatusCodes.Status409Conflict
         });
 
     private ActionResult ValidationProblem(string detail) =>
-        base.ValidationProblem(detail: LocalizeExperimentGradeMessage(detail));
-
-    private string LocalizeExperimentGradeMessage(string detail) =>
-        ExperimentGradesErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
+        base.ValidationProblem(detail: detail);
 
     private sealed record ExperimentParticipantSeed(
         Guid StudentId,

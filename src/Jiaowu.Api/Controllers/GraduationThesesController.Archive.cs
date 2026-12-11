@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using ClosedXML.Excel;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -114,7 +115,7 @@ public sealed partial class GraduationThesesController
         submission.ReviewedByUserId = UserScope.UserId;
         project.Revision = Guid.NewGuid();
         if (project.Student!.UserId is { } studentUser)
-            Notify(studentUser, request.Approved.Value ? "毕业论文定稿已归档" : "毕业论文定稿已退回", project.Title!, id, "student");
+            Notify(studentUser, request.Approved.Value ? SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.FinalArchived") : SharedResourceText.GetDefault("Notifications.Templates.GraduationTheses.FinalReturned"), project.Title!, id, "student");
         return await Save(ct);
     }
 
@@ -155,11 +156,11 @@ public sealed partial class GraduationThesesController
             .Select(x => new ArchiveMaterialSource { ProjectId = x.ProjectId, Id = x.Id, Version = x.Version }), FinalAttachmentType, ct);
 
         using var workbook = new XLWorkbook();
-        var ledger = workbook.Worksheets.Add("结果台账");
-        var materials = workbook.Worksheets.Add("材料清单");
-        ExportHeader(ledger, ["批次", "毕业年份", "学院", "学期", "学号", "姓名", "论文题目", "导师", "已发布成绩", "已发布结论", "发布时间", "归档状态", "最新定稿版本", "锁定时间"],
+        var ledger = workbook.Worksheets.Add(SharedResourceText.Get("Exports.ThesisArchive.Ledger"));
+        var materials = workbook.Worksheets.Add(SharedResourceText.Get("Exports.ThesisArchive.Materials"));
+        ExportHeader(ledger, [SharedResourceText.Get("Exports.ThesisArchive.Batch"), SharedResourceText.Get("Exports.ThesisArchive.GraduationYear"), SharedResourceText.Get("Exports.Columns.College"), SharedResourceText.Get("Exports.Columns.Term"), SharedResourceText.Get("Exports.Columns.StudentNumber"), SharedResourceText.Get("Exports.Columns.Name"), SharedResourceText.Get("Exports.ThesisArchive.Title"), SharedResourceText.Get("Exports.ThesisArchive.Advisor"), SharedResourceText.Get("Exports.ThesisArchive.PublishedGrade"), SharedResourceText.Get("Exports.ThesisArchive.PublishedDecision"), SharedResourceText.Get("Exports.ThesisArchive.PublishedAt"), SharedResourceText.Get("Exports.ThesisArchive.ArchiveStatus"), SharedResourceText.Get("Exports.ThesisArchive.LatestFinalVersion"), SharedResourceText.Get("Exports.ThesisArchive.LockedAt")],
             [26, 12, 24, 23, 18, 16, 42, 16, 14, 14, 23, 17, 15, 23]);
-        ExportHeader(materials, ["批次", "学号", "姓名", "材料类型", "版本", "文件名", "字节数", "上传时间", "定稿状态"],
+        ExportHeader(materials, [SharedResourceText.Get("Exports.ThesisArchive.Batch"), SharedResourceText.Get("Exports.Columns.StudentNumber"), SharedResourceText.Get("Exports.Columns.Name"), SharedResourceText.Get("Exports.ThesisArchive.MaterialType"), SharedResourceText.Get("Exports.ThesisArchive.Version"), SharedResourceText.Get("Exports.ThesisArchive.Filename"), SharedResourceText.Get("Exports.ThesisArchive.Bytes"), SharedResourceText.Get("Exports.ThesisArchive.UploadedAt"), SharedResourceText.Get("Exports.ThesisArchive.FinalStatus")],
             [26, 18, 16, 18, 10, 56, 15, 23, 16]);
         // Use the same final-version snapshot for the ledger and manifest, even if a submission is reviewed during export.
         var finalStatuses = finals.SelectMany(versions => versions).ToDictionary(x => (x.ProjectId, x.Version), x => x.Status);
@@ -183,10 +184,10 @@ public sealed partial class GraduationThesesController
             ledger.Cell(row, 7).Value = project.Title ?? "";
             ledger.Cell(row, 8).Value = project.Advisor ?? "";
             if (isPublished && project.Result?.Score is { } score) ledger.Cell(row, 9).Value = score;
-            ledger.Cell(row, 10).Value = final switch { ThesisDefenseDecision.Passed => "通过", ThesisDefenseDecision.Failed => "未通过", _ => "" };
+            ledger.Cell(row, 10).Value = final switch { ThesisDefenseDecision.Passed => SharedResourceText.Get("Exports.ThesisArchive.Passed"), ThesisDefenseDecision.Failed => SharedResourceText.Get("Exports.ThesisArchive.Failed"), _ => "" };
             ledger.Cell(row, 11).Value = ArchiveTime(project.ResultPublishedAt);
             ledger.Cell(row, 12).Value = latest is not null ? ArchiveStatusText(latest.Status) :
-                final == ThesisDefenseDecision.Passed ? "待提交定稿" : isPublished ? "未达到归档条件" : "结果未发布";
+                final == ThesisDefenseDecision.Passed ? SharedResourceText.Get("Exports.ThesisArchive.FinalRequired") : isPublished ? SharedResourceText.Get("Exports.ThesisArchive.Ineligible") : SharedResourceText.Get("Exports.ThesisArchive.Unpublished");
             if (latest is not null) ledger.Cell(row, 13).Value = latest.Version;
             if (latest?.Status == ThesisArchiveStatus.Locked) ledger.Cell(row, 14).Value = ArchiveTime(latest.ReviewedAt);
             foreach (var item in byProject[project.Id])
@@ -208,12 +209,12 @@ public sealed partial class GraduationThesesController
         if (materialRow > 2) materials.Range(1, 1, materialRow - 1, 9).SetAutoFilter();
         using var output = new MemoryStream();
         workbook.SaveAs(output);
-        return File(output.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"毕业论文归档-{batch.GraduationYear}.xlsx");
+        return File(output.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", SharedResourceText.Get("Exports.FileNames.ThesisArchive", batch.GraduationYear));
     }
 
     private Task<List<ArchiveMaterial>> ArchiveMaterials(IQueryable<ArchiveMaterialSource> submissions, string type, CancellationToken ct)
     {
-        var kind = type == AttachmentType ? "开题材料" : type == ManuscriptAttachmentType ? "论文稿件" : "归档定稿";
+        var kind = type == AttachmentType ? SharedResourceText.Get("Exports.ThesisArchive.Proposal") : type == ManuscriptAttachmentType ? SharedResourceText.Get("Exports.ThesisArchive.Manuscript") : SharedResourceText.Get("Exports.ThesisArchive.Final");
         return (from submission in submissions
                 join file in db.ApprovalAttachments.AsNoTracking() on submission.Id equals file.ApprovalId
                 where file.ApprovalType == type
@@ -241,9 +242,9 @@ public sealed partial class GraduationThesesController
 
     private static string ArchiveStatusText(ThesisArchiveStatus status) => status switch
     {
-        ThesisArchiveStatus.Pending => "待学院确认",
-        ThesisArchiveStatus.Returned => "已退回",
-        ThesisArchiveStatus.Locked => "已锁定",
+        ThesisArchiveStatus.Pending => SharedResourceText.Get("Exports.ThesisArchive.Pending"),
+        ThesisArchiveStatus.Returned => SharedResourceText.Get("Exports.ThesisArchive.Returned"),
+        ThesisArchiveStatus.Locked => SharedResourceText.Get("Exports.ThesisArchive.Locked"),
         _ => throw new ArgumentOutOfRangeException(nameof(status))
     };
 

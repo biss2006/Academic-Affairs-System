@@ -78,7 +78,7 @@ public sealed class PasskeyController(
             return Conflict(new ProblemDetails
             {
                 Title = SharedResourceText.Get("Passkey.Messages.LimitReached"),
-                Detail = $"每个账号最多保存 {_options.MaximumCredentialsPerUser} 个 Passkey。",
+                Detail = SharedResourceText.Get("Passkey.Credentials.AccountLimit", _options.MaximumCredentialsPerUser),
                 Status = StatusCodes.Status409Conflict
             });
 

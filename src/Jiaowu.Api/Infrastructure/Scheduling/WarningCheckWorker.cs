@@ -67,14 +67,14 @@ public sealed class WarningCheckWorker(IServiceScopeFactory scopeFactory, ILogge
                 {
                     WarningType.FailedCredits => await CountWarning(db, rule, sid, rule.AcademicTermId,
                         sid => db.GradeRecords.CountAsync(x => x.StudentId == sid && x.GradeSheet!.TeachingTask!.AcademicTermId == rule.AcademicTermId && (x.PublishedAt != null || x.GradeSheet.Status == GradeSheetStatus.Published) && (x.IsPassed == false || x.IsPassed == null && x.TotalScore < 60), ct),
-                        n => $"不及格课程 {n} 门", ct),
+                        n => SharedResourceText.GetDefault("Warnings.Detail.FailedCount", n), ct),
                     WarningType.LowGPA => await GPACheck(db, rule, sid, rule.AcademicTermId, ct),
                     WarningType.Absenteeism => await CountWarning(db, rule, sid, rule.AcademicTermId,
                         sid => db.AttendanceRecords.CountAsync(x => x.StudentId == sid && x.AttendanceSheet!.Status == AttendanceSheetStatus.Submitted && x.AttendanceSheet.TeachingTask!.AcademicTermId == rule.AcademicTermId && (x.Status == AttendanceStatus.Absent || x.Status == AttendanceStatus.Late), ct),
-                        n => $"缺勤/迟到 {n} 次", ct),
+                        n => SharedResourceText.GetDefault("Warnings.Detail.AbsentCount", n), ct),
                     WarningType.GraduationDelay => await CountWarning(db, rule, sid, rule.AcademicTermId,
                         sid => db.GradeRecords.CountAsync(x => x.StudentId == sid && (x.PublishedAt != null || x.GradeSheet!.Status == GradeSheetStatus.Published) && (x.IsPassed == false || x.IsPassed == null && x.TotalScore < 60), ct),
-                        n => $"累计不及格 {n} 门", ct),
+                        n => SharedResourceText.GetDefault("Warnings.Detail.CumulativeFailedCount", n), ct),
                     _ => null
                 };
                 if (w is not null) generated.Add(w);
@@ -107,7 +107,7 @@ public sealed class WarningCheckWorker(IServiceScopeFactory scopeFactory, ILogge
                     if (rule.NotifyCounselor)
                     {
                         var cid = await db.AdministrativeClasses.Where(c => c.Id == si.AdministrativeClassId && c.CounselorUserId != null).Select(c => c.CounselorUserId!.Value).FirstOrDefaultAsync(ct);
-                        if (cid != default) await NotificationService.SendAsync(db, cid, SharedResourceText.GetDefault("Notifications.Templates.Warnings.StudentAcademic"), $"{si.Name}：{w.Detail}", "/warnings", ct, NotificationCategory.Warning);
+                        if (cid != default) await NotificationService.SendAsync(db, cid, SharedResourceText.GetDefault("Notifications.Templates.Warnings.StudentAcademic"), SharedResourceText.GetDefault("Notifications.Templates.Warnings.StudentDetail", si.Name, w.Detail), "/warnings", ct, NotificationCategory.Warning);
                     }
                 }
             }
@@ -118,7 +118,7 @@ public sealed class WarningCheckWorker(IServiceScopeFactory scopeFactory, ILogge
         Func<Guid, Task<int>> counter, Func<int, string> msg, CancellationToken ct)
     {
         var n = await counter(sid);
-        return n >= rule.Threshold ? new WarningRecord { StudentId = sid, Type = rule.Type, TriggerValue = n, Detail = $"{msg(n)}，达到预警阈值 {rule.Threshold}。", AcademicTermId = termId } : null;
+        return n >= rule.Threshold ? new WarningRecord { StudentId = sid, Type = rule.Type, TriggerValue = n, Detail = SharedResourceText.GetDefault("Warnings.Detail.ThresholdMet", msg(n), rule.Threshold), AcademicTermId = termId } : null;
     }
 
     private static async Task<WarningRecord?> GPACheck(AppDbContext db, WarningRule rule, Guid sid, Guid termId, CancellationToken ct)
@@ -126,7 +126,7 @@ public sealed class WarningCheckWorker(IServiceScopeFactory scopeFactory, ILogge
         var grades = await db.GradeRecords.Where(x => x.StudentId == sid && x.GradeSheet!.TeachingTask!.AcademicTermId == termId && (x.PublishedAt != null || x.GradeSheet.Status == GradeSheetStatus.Published) && x.GradePoint != null).ToListAsync(ct);
         if (grades.Count == 0) return null;
         var gpa = grades.Average(x => x.GradePoint!.Value);
-        return gpa < rule.Threshold ? new WarningRecord { StudentId = sid, Type = WarningType.LowGPA, TriggerValue = Math.Round(gpa, 2), Detail = $"平均绩点 {gpa:F2}，低于预警阈值 {rule.Threshold}。", AcademicTermId = termId } : null;
+        return gpa < rule.Threshold ? new WarningRecord { StudentId = sid, Type = WarningType.LowGPA, TriggerValue = Math.Round(gpa, 2), Detail = SharedResourceText.GetDefault("Warnings.Detail.LowGpa", gpa, rule.Threshold), AcademicTermId = termId } : null;
     }
 
     private static TimeZoneInfo ResolveChinaTimeZone()

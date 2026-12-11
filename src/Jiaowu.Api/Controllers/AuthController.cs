@@ -150,7 +150,14 @@ public sealed class AuthController(
         return Ok(new LoginCaptchaResponse(
             generated.Id,
             generated.Type.ToString(),
-            generated.Prompt,
+            generated.Type switch
+            {
+                CaptchaKit.CaptchaChallengeType.TextImage => SharedResourceText.Get("Auth.Captcha.TextImage"),
+                CaptchaKit.CaptchaChallengeType.MathImage => SharedResourceText.Get("Auth.Captcha.MathImage"),
+                CaptchaKit.CaptchaChallengeType.Selection => SharedResourceText.Get("Auth.Captcha.Selection"),
+                CaptchaKit.CaptchaChallengeType.OneClick => SharedResourceText.Get("Auth.Captcha.OneClick"),
+                _ => generated.Prompt
+            },
             generated.Choices?.Select(x => new LoginCaptchaChoice(x.Id, x.Label)).ToList(),
             generated.ImageBytes is null || string.IsNullOrWhiteSpace(generated.ContentType)
                 ? null

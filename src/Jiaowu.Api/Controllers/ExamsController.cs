@@ -26,47 +26,6 @@ public sealed class ExamsController(
     IAppCache cache,
     IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
-    private static readonly IReadOnlyDictionary<string, string> ExamsErrorKeys = new Dictionary<string, string>
-    {
-        ["所选学期不存在或已停用。"] = "Exams.TermUnavailable",
-        ["考试计划正在后台编排，暂时不能删除。"] = "Exams.Plan.ArrangementRunningCannotDelete",
-        ["只有草稿考试计划可以删除。"] = "Exams.Plan.DraftCanDelete",
-        ["删除考试计划失败，关联数据可能已发生变化。"] = "Exams.Plan.DeleteFailed",
-        ["分配状态筛选值无效。"] = "Exams.Assignments.InvalidStatusFilter",
-        ["考试计划正在后台编排，暂时不能调整场次。"] = "Exams.Plan.ArrangementRunningCannotEditSessions",
-        ["已发布的考试计划不能调整场次。"] = "Exams.Plan.PublishedCannotEditSessions",
-        ["请至少选择一个教学班。"] = "Exams.Sessions.TeachingClassRequired",
-        ["一次最多选择100个教学班。"] = "Exams.Sessions.TeachingClassLimit",
-        ["所选教学班包含不存在、跨学期或未发布的教学班。"] = "Exams.Sessions.InvalidTeachingClasses",
-        ["批量创建考试场次失败，关联数据可能已发生变化。"] = "Exams.Sessions.BatchCreateFailed",
-        ["请至少选择一个考试场次。"] = "Exams.Sessions.RequiredForRemoval",
-        ["一次最多移除100个考试场次。"] = "Exams.Sessions.RemoveLimit",
-        ["批量移除考试场次失败，关联数据可能已发生变化。"] = "Exams.Sessions.BatchRemoveFailed",
-        ["请至少选择分配考场或分配监考教师。"] = "Exams.Assignments.RoomOrInvigilatorRequired",
-        ["一次最多处理100个考试场次。"] = "Exams.Assignments.BatchLimit",
-        ["只有草稿状态的考试计划可以自动编排。"] = "Exams.Plan.DraftOnlyForAutomaticArrangement",
-        ["所选场次不存在或不属于当前考试计划。"] = "Exams.Session.NotInPlan",
-        ["考试计划正在后台编排，完成后才能发布。"] = "Exams.Plan.WaitForArrangementBeforePublish",
-        ["考试计划正在后台发布，请等待任务完成。"] = "Exams.Plan.PublishAlreadyRunning",
-        ["只有草稿考试计划可以发布。"] = "Exams.Plan.DraftOnlyForPublish",
-        ["至少安排一个考试场次后才能发布。"] = "Exams.Plan.SessionRequiredForPublish",
-        ["当前考试计划没有可导出的考试场次。"] = "Exams.Export.NoSessions",
-        ["开始日期不能晚于结束日期。"] = "Exams.DateRange.Invalid",
-        ["当前账号未关联学生档案。"] = "Exams.StudentProfile.NotLinked",
-        ["当前学期未配置上课时间表，请先在排课设置中配置节次时间。"] = "Exams.Term.PeriodsNotConfigured",
-        ["考试开始时间必须早于结束时间。"] = "Exams.Session.InvalidTimeRange",
-        ["教学班与考试计划必须属于同一学期。"] = "Exams.Session.TermMismatch",
-        ["所选考场不存在或已停用。"] = "Exams.Room.Unavailable",
-        ["存在无效监考教师。"] = "Exams.Invigilator.Invalid",
-        ["该时段考场已被占用。"] = "Exams.Room.TimeSlotOccupied",
-        ["该时段考场已被混排考试占用。"] = "Exams.Room.MixedExamOccupied",
-        ["监考教师在该时段已有考试任务。"] = "Exams.Invigilator.TimeSlotOccupied",
-        ["监考教师在该时段已有混排考场任务。"] = "Exams.Invigilator.MixedExamOccupied",
-        ["存在学生考试时间冲突。"] = "Exams.Student.TimeConflict",
-        ["考试场次重复，或关联数据已发生变化。"] = "Exams.Session.DuplicateOrChanged",
-        ["所选考试场次包含不存在或不属于当前计划的记录，请刷新后重新选择。"] = "Exams.Sessions.SomeNotInPlan",
-    };
-
     private const string Managers =
         SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin;
 
@@ -1803,15 +1762,12 @@ public sealed class ExamsController(
     private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails
     {
         Title = SharedResourceText.Get(localizer, "Exams.Errors.Title"),
-        Detail = LocalizeExamsMessage(detail),
+        Detail = detail,
         Status = StatusCodes.Status409Conflict
     });
 
     private ActionResult ValidationProblem(string detail) =>
-        base.ValidationProblem(detail: LocalizeExamsMessage(detail));
-
-    private string LocalizeExamsMessage(string detail) =>
-        ExamsErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
+        base.ValidationProblem(detail: detail);
 
     private static string? Normalize(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
@@ -1826,7 +1782,7 @@ public sealed class ExamsController(
             .Select(character =>
                 invalidCharacters.Contains(character) ? '-' : character)
             .ToArray()).Trim();
-        if (normalized.Length == 0) return "考试计划";
+        if (normalized.Length == 0) return SharedResourceText.Get("Exports.FileNames.ExamPlan");
         return normalized.Length <= 80 ? normalized : normalized[..80];
     }
 }

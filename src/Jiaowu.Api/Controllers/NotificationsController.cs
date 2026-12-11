@@ -1104,7 +1104,7 @@ public sealed class NotificationsController(
 
             return new RecipientResolution(
                 MessageAudienceType.Custom,
-                $"指定收件人（{authorizedIds.Count} 人）",
+                SharedResourceText.GetDefault("Notifications.Audience.SelectedRecipientCount", authorizedIds.Count),
                 authorizedIds,
                 null);
         }
@@ -1118,17 +1118,17 @@ public sealed class NotificationsController(
 
     private static string BuildFilteredAudienceName(MessageRecipientFilter? filter)
     {
-        if (filter is null) return "当前权限范围内全部账号";
+        if (filter is null) return SharedResourceText.GetDefault("Notifications.Audience.AllWithinScope");
         var parts = new List<string>();
-        if (filter.CollegeId.HasValue) parts.Add("指定学院");
+        if (filter.CollegeId.HasValue) parts.Add(SharedResourceText.GetDefault("Notifications.Audience.SelectedCollege"));
         if (filter.Role is not null)
             parts.Add(RoleOptions.FirstOrDefault(x => x.Value == filter.Role)?.Label ??
                       filter.Role);
-        if (filter.AdministrativeClassId.HasValue) parts.Add("指定行政班");
-        if (filter.TeachingTaskId.HasValue) parts.Add("指定教学班");
-        if (filter.Keyword is not null) parts.Add($"关键词“{filter.Keyword}”");
+        if (filter.AdministrativeClassId.HasValue) parts.Add(SharedResourceText.GetDefault("Notifications.Audience.SelectedClass"));
+        if (filter.TeachingTaskId.HasValue) parts.Add(SharedResourceText.GetDefault("Notifications.Audience.SelectedTeachingClass"));
+        if (filter.Keyword is not null) parts.Add(SharedResourceText.GetDefault("Notifications.Audience.SearchKeyword", filter.Keyword));
         return parts.Count == 0
-            ? "当前权限范围内全部账号"
+            ? SharedResourceText.GetDefault("Notifications.Audience.AllWithinScope")
             : string.Join(" · ", parts);
     }
 

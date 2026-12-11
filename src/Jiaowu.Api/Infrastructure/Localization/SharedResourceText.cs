@@ -22,6 +22,10 @@ public static class SharedResourceText
     public static string GetForCulture(CultureInfo culture, string key, params object?[] arguments) =>
         Format(ResourceManager.GetString(key, culture) ?? key, culture, arguments);
 
+    public static bool MatchesTranslation(string value, string key) =>
+        AppCultures.Supported.Any(culture => string.Equals(
+            value, ResourceManager.GetString(key, culture), StringComparison.OrdinalIgnoreCase));
+
     public static string Get(
         IStringLocalizer<SharedResource>? localizer,
         string key,

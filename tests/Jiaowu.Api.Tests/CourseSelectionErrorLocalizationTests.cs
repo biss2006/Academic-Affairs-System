@@ -17,11 +17,11 @@ public sealed class CourseSelectionErrorLocalizationTests
         try
         {
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
-            var english = Assert.IsType<ConflictObjectResult>(method.Invoke(controller, ["该教学班名额已满。"]));
+            var english = Assert.IsType<ConflictObjectResult>(method.Invoke(controller, [SharedResourceText.Get("CourseSelection.Errors.ThisTeachingClassIsFull")]));
             Assert.Equal(409, english.StatusCode);
             Assert.Equal("This teaching class is full.", Assert.IsType<ProblemDetails>(english.Value).Detail);
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("zh-CN");
-            var chinese = Assert.IsType<ConflictObjectResult>(method.Invoke(controller, ["该教学班名额已满。"]));
+            var chinese = Assert.IsType<ConflictObjectResult>(method.Invoke(controller, [SharedResourceText.Get("CourseSelection.Errors.ThisTeachingClassIsFull")]));
             Assert.Equal("该教学班名额已满。", Assert.IsType<ProblemDetails>(chinese.Value).Detail);
         }
         finally { CultureInfo.CurrentUICulture = original; }

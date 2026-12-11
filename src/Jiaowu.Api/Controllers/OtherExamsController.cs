@@ -194,7 +194,7 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
         }).ToListAsync(ct);
         var rows = data.Select(x => (IReadOnlyList<object?>)
             [x.StudentNumber, x.Name, x.Grade, x.College, x.Major, x.Class, x.AttemptNumber,
-             x.Score, x.Level, x.IsPassed.HasValue ? x.IsPassed.Value ? "合格" : "不合格" : null, x.Notes]).ToList();
+             x.Score, x.Level, x.IsPassed.HasValue ? x.IsPassed.Value ? SharedResourceText.Get("Exports.Values.Pass") : SharedResourceText.Get("Exports.Values.Fail") : null, x.Notes]).ToList();
         if (columns is not null || format is not null)
             return TabularExport.Create(this, SharedResourceText.Get("Exports.FileNames.OtherExamResults"), ExportHeaders, rows, columns, format);
         var bytes = ExcelWorkbookHelper.Create(SharedResourceText.Get("Exports.FileNames.OtherExamResults"),
@@ -398,7 +398,7 @@ public sealed class OtherExamsController(AppDbContext db, ICurrentUserDataScope 
     };
     private static string? ValidateResult(OtherExamBatch b, decimal? score, string? level, bool? pass, string? notes)
     {
-        if (Normalize(notes)?.Length > 500) return "备注不能超过 500 个字符。";
+        if (Normalize(notes)?.Length > 500) return SharedResourceText.Get("OtherExams.Messages.NotesLength");
         return b.MetricKind switch
         {
             OtherExamMetricKind.Score when !score.HasValue || score < 0 || score > b.MaxScore => "分数必须在 0 到满分之间。",

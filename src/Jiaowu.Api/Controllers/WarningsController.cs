@@ -131,7 +131,7 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
                     await NotificationService.SendAsync(db, si.UserId.Value, SharedResourceText.GetDefault("Notifications.Templates.Warnings.Academic"), w.Detail, "/warnings", ct, NotificationCategory.Warning);
                 if (r.NotifyCounselor && counselorsByClass.TryGetValue(si.ClassId, out var counselorId))
                 {
-                    await NotificationService.SendAsync(db, counselorId, SharedResourceText.GetDefault("Notifications.Templates.Warnings.StudentAcademic"), $"{si.Name}：{w.Detail}", "/warnings", ct, NotificationCategory.Warning);
+                    await NotificationService.SendAsync(db, counselorId, SharedResourceText.GetDefault("Notifications.Templates.Warnings.StudentAcademic"), SharedResourceText.GetDefault("Notifications.Templates.Warnings.StudentDetail", si.Name, w.Detail), "/warnings", ct, NotificationCategory.Warning);
                 }
             }
         }
@@ -445,7 +445,7 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
                 StudentId = item.StudentId,
                 Type = rule.Type,
                 TriggerValue = item.Failed,
-                Detail = $"不及格课程 {item.Failed} 门，达到预警阈值 {rule.Threshold} 门。",
+                Detail = SharedResourceText.GetDefault("Warnings.Detail.FailedCourses", item.Failed, rule.Threshold),
                 AcademicTermId = termId
             })
             .ToList();
@@ -465,7 +465,7 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
             .Select(group => new { StudentId = group.Key, Gpa = group.Average(record => record.GradePoint!.Value) })
             .ToListAsync(ct);
         return gpaByStudent.Where(item => item.Gpa < rule.Threshold && !existingStudentIds.Contains(item.StudentId))
-            .Select(item => new WarningRecord { StudentId = item.StudentId, Type = rule.Type, TriggerValue = Math.Round(item.Gpa, 2), Detail = $"平均绩点 {item.Gpa:F2}，低于预警阈值 {rule.Threshold}。", AcademicTermId = termId }).ToList();
+            .Select(item => new WarningRecord { StudentId = item.StudentId, Type = rule.Type, TriggerValue = Math.Round(item.Gpa, 2), Detail = SharedResourceText.GetDefault("Warnings.Detail.LowGpa", item.Gpa, rule.Threshold), AcademicTermId = termId }).ToList();
     }
 
     private async Task<List<WarningRecord>> DetectAbsenteeism(WarningRule rule, Guid termId, List<StudentInfo> students, CancellationToken ct)
@@ -476,7 +476,7 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
             .Where(record => studentIds.Contains(record.StudentId) && record.AttendanceSheet!.Status == AttendanceSheetStatus.Submitted && record.AttendanceSheet.TeachingTask!.AcademicTermId == termId && (record.Status == AttendanceStatus.Absent || record.Status == AttendanceStatus.Late))
             .GroupBy(record => record.StudentId).Select(group => new { StudentId = group.Key, Absent = group.Count() }).ToListAsync(ct);
         return absencesByStudent.Where(item => item.Absent >= rule.Threshold && !existingStudentIds.Contains(item.StudentId))
-            .Select(item => new WarningRecord { StudentId = item.StudentId, Type = rule.Type, TriggerValue = item.Absent, Detail = $"缺勤/迟到 {item.Absent} 次，达到预警阈值 {rule.Threshold} 次。", AcademicTermId = termId }).ToList();
+            .Select(item => new WarningRecord { StudentId = item.StudentId, Type = rule.Type, TriggerValue = item.Absent, Detail = SharedResourceText.GetDefault("Warnings.Detail.Absenteeism", item.Absent, rule.Threshold), AcademicTermId = termId }).ToList();
     }
 
     private async Task<List<WarningRecord>> DetectGraduationDelay(WarningRule rule, Guid termId, List<StudentInfo> students, CancellationToken ct)
@@ -485,7 +485,7 @@ public sealed class WarningsController(AppDbContext db, ICurrentUserDataScope sc
         var existingStudentIds = await ExistingWarningStudentIdsAsync(rule.Type, termId, ct);
         var failedByStudent = await db.GradeRecords.AsNoTracking().Where(record => studentIds.Contains(record.StudentId) && (record.PublishedAt != null || record.GradeSheet!.Status == GradeSheetStatus.Published) && (record.IsPassed == false || record.IsPassed == null && record.TotalScore < 60)).GroupBy(record => record.StudentId).Select(group => new { StudentId = group.Key, Failed = group.Count() }).ToListAsync(ct);
         return failedByStudent.Where(item => item.Failed >= rule.Threshold && !existingStudentIds.Contains(item.StudentId))
-            .Select(item => new WarningRecord { StudentId = item.StudentId, Type = rule.Type, TriggerValue = item.Failed, Detail = $"累计不及格 {item.Failed} 门，达到延毕预警阈值 {rule.Threshold} 门。", AcademicTermId = termId }).ToList();
+            .Select(item => new WarningRecord { StudentId = item.StudentId, Type = rule.Type, TriggerValue = item.Failed, Detail = SharedResourceText.GetDefault("Warnings.Detail.GraduationDelay", item.Failed, rule.Threshold), AcademicTermId = termId }).ToList();
     }
 
     private Task<HashSet<Guid>> ExistingWarningStudentIdsAsync(WarningType type, Guid termId, CancellationToken ct) =>

@@ -267,12 +267,12 @@ public sealed class TimetableManagementController(
             return ValidationProblem(SharedResourceText.Get("TimetableManagement.Messages.BuildingExportLimit"), statusCode: StatusCodes.Status400BadRequest);
         var classrooms = await db.Classrooms.AsNoTracking().WhereIn(classroomIds, x => x.Id)
             .OrderBy(x => x.Building!.Name).ThenBy(x => x.Code)
-            .Select(x => new object?[] { "教室当天课程", x.Building!.Name + " · " + x.Name, "/venue-display/classroom/" + x.Id })
+            .Select(x => new object?[] { SharedResourceText.Get("Exports.VenueDisplay.ClassroomToday"), x.Building!.Name + " · " + x.Name, "/venue-display/classroom/" + x.Id })
             .ToListAsync(cancellationToken);
         var buildings = await db.Buildings.AsNoTracking().WhereIn(buildingIds, x => x.Id).OrderBy(x => x.Name)
-            .Select(x => new object?[] { "教学楼空余教室", x.Name, "/venue-display/building/" + x.Id })
+            .Select(x => new object?[] { SharedResourceText.Get("Exports.VenueDisplay.BuildingVacancy"), x.Name, "/venue-display/building/" + x.Id })
             .ToListAsync(cancellationToken);
-        var bytes = ExcelWorkbookHelper.Create("展牌链接", ["展牌类型", "场地", "相对链接"], classrooms.Concat(buildings).ToList());
+        var bytes = ExcelWorkbookHelper.Create(SharedResourceText.Get("Exports.FileNames.VenueDisplayLinks"), [SharedResourceText.Get("Exports.VenueDisplay.DisplayType"), SharedResourceText.Get("Exports.VenueDisplay.Venue"), SharedResourceText.Get("Exports.VenueDisplay.RelativeLink")], classrooms.Concat(buildings).ToList());
         return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.VenueDisplayLinks"), ".xlsx"));
     }
 

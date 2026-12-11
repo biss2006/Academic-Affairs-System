@@ -9,19 +9,17 @@ namespace Jiaowu.Api.Tests;
 public sealed class GradeErrorLocalizationTests
 {
     [Fact]
-    public void GradeErrorsFollowRequestCultureAndPreserveUnknownDetails()
+    public void GradeErrorsFollowRequestCulture()
     {
-        var method = typeof(GradesController).GetMethod("LocalizeGradeError", BindingFlags.NonPublic | BindingFlags.Instance)!;
-        var controller = new GradesController(null!, null!);
+        const string key = "Grades.Errors.GradesMustBeBetween0And100";
         const string original = "成绩必须在 0—100 分之间。";
         var culture = CultureInfo.CurrentUICulture;
         try
         {
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
-            Assert.Equal("Grades must be between 0 and 100.", method.Invoke(controller, [original]));
-            Assert.Equal("custom detail", method.Invoke(controller, ["custom detail"]));
+            Assert.Equal("Grades must be between 0 and 100.", SharedResourceText.Get(key));
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("zh-CN");
-            Assert.Equal(original, method.Invoke(controller, [original]));
+            Assert.Equal(original, SharedResourceText.Get(key));
         }
         finally { CultureInfo.CurrentUICulture = culture; }
     }
@@ -49,7 +47,7 @@ public sealed class GradeErrorLocalizationTests
         try
         {
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
-            var response = Assert.IsType<ConflictObjectResult>(method.Invoke(controller, ["该教学班已经建立成绩单。", null]));
+            var response = Assert.IsType<ConflictObjectResult>(method.Invoke(controller, [SharedResourceText.Get("Grades.Errors.AGradeSheetAlreadyExistsForThisTeachingClass"), null]));
             var details = Assert.IsType<ProblemDetails>(response.Value);
             Assert.Equal(409, response.StatusCode);
             Assert.Equal(409, details.Status);

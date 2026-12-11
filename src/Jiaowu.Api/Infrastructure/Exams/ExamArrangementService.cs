@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Teaching;
@@ -37,7 +38,7 @@ public sealed class ExamArrangementService(AppDbContext db)
         CancellationToken cancellationToken)
     {
         if (!assignClassrooms && !assignInvigilators)
-            return ExamArrangementResult.Fail("请至少选择分配考场或分配监考教师。");
+            return ExamArrangementResult.Fail(SharedResourceText.Get("Exams.Assignments.RoomOrInvigilatorRequired"));
 
         var plan = await db.ExamPlans
             .Include(x => x.AcademicTerm)
@@ -61,16 +62,16 @@ public sealed class ExamArrangementService(AppDbContext db)
         if (plan is null)
             return ExamArrangementResult.Fail("考试计划不存在。");
         if (plan.Status != ExamPlanStatus.Draft)
-            return ExamArrangementResult.Fail("只有草稿状态的考试计划可以自动编排。");
+            return ExamArrangementResult.Fail(SharedResourceText.Get("Exams.Plan.DraftOnlyForAutomaticArrangement"));
 
         var requestedIds = (requestedSessionIds ?? [])
             .Distinct()
             .ToHashSet();
         if (requestedIds.Count > 100)
-            return ExamArrangementResult.Fail("一次最多处理100个考试场次。");
+            return ExamArrangementResult.Fail(SharedResourceText.Get("Exams.Assignments.BatchLimit"));
         if (requestedIds.Count > 0 &&
             plan.Sessions.Count(x => requestedIds.Contains(x.Id)) != requestedIds.Count)
-            return ExamArrangementResult.Fail("所选场次不存在或不属于当前考试计划。");
+            return ExamArrangementResult.Fail(SharedResourceText.Get("Exams.Session.NotInPlan"));
 
         var timeSlots = await db.ScheduleTimeSlots.AsNoTracking()
             .Where(x => x.AcademicTermId == plan.AcademicTermId && x.IsEnabled)

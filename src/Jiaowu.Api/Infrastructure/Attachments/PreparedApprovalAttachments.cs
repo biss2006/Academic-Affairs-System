@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -25,10 +26,10 @@ public sealed class PreparedApprovalAttachments : IAsyncDisposable
     {
         var policy = policyOverride ?? await db.ApprovalAttachmentPolicies.AsNoTracking().SingleOrDefaultAsync(x => x.ApprovalType == type, ct)
             ?? ApprovalAttachmentPoliciesController.Default(type);
-        if (files.Sum(x => x.Length) > 104_857_600) return "单次申请的附件总大小不能超过 100 MiB。";
+        if (files.Sum(x => x.Length) > 104_857_600) return SharedResourceText.Get("Approvals.Attachments.TotalSizeLimit");
         for (var i = 0; i < files.Count; i++)
             if (ApprovalAttachmentValidation.Validate(policy, files[i].FileName, files[i].Length, existingCount + i) != AttachmentValidationError.None)
-                return "附件不符合文件名、格式、大小或数量限制。";
+                return SharedResourceText.Get("Approvals.Attachments.InvalidFile");
         var provider = await db.ApprovalAttachmentStorageSettings.AsNoTracking()
             .Where(x => x.Id == ApprovalAttachmentStorageController.SettingId).Select(x => x.Provider).SingleOrDefaultAsync(ct) ?? "Local";
         foreach (var file in files)

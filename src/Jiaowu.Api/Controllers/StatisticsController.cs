@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.Text.Json;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -166,14 +167,14 @@ public sealed class StatisticsController(
             cancellationToken);
         if (summary.Result is not null) return summary.Result;
         var data = (dynamic)summary.Value!;
-        return ExportSummary("学生统计", new()
+        return ExportSummary(SharedResourceText.Get("Exports.Statistics.Students"), new()
         {
-            { "各学院人数", ((IEnumerable<dynamic>)data.byCollege).Select(x => new object?[] { x.collegeName, x.count }) },
-            { "各专业人数", ((IEnumerable<dynamic>)data.byMajor).Select(x => new object?[] { x.majorName, x.collegeName, x.count }) },
-            { "各班级人数", ((IEnumerable<dynamic>)data.byClass).Select(x => new object?[] { x.className, x.grade, x.majorName, x.count }) },
-            { "历年招生", ((IEnumerable<dynamic>)data.enrollmentTrend).Select(x => new object?[] { x.year, x.count }) },
-            { "性别分布", ((IEnumerable<dynamic>)data.byGender).Select(x => new object?[] { x.gender, x.count }) },
-            { "学籍状态", ((IEnumerable<dynamic>)data.byStatus).Select(x => new object?[] { x.status, x.count }) },
+            { SharedResourceText.Get("Exports.Statistics.StudentCountByCollege"), ((IEnumerable<dynamic>)data.byCollege).Select(x => new object?[] { x.collegeName, x.count }) },
+            { SharedResourceText.Get("Exports.Statistics.StudentCountByMajor"), ((IEnumerable<dynamic>)data.byMajor).Select(x => new object?[] { x.majorName, x.collegeName, x.count }) },
+            { SharedResourceText.Get("Exports.Statistics.StudentCountByClass"), ((IEnumerable<dynamic>)data.byClass).Select(x => new object?[] { x.className, x.grade, x.majorName, x.count }) },
+            { SharedResourceText.Get("Exports.Statistics.EnrollmentTrends"), ((IEnumerable<dynamic>)data.enrollmentTrend).Select(x => new object?[] { x.year, x.count }) },
+            { SharedResourceText.Get("Exports.Statistics.GenderDistribution"), ((IEnumerable<dynamic>)data.byGender).Select(x => new object?[] { x.gender, x.count }) },
+            { SharedResourceText.Get("Exports.Statistics.StudentStatus"), ((IEnumerable<dynamic>)data.byStatus).Select(x => new object?[] { x.status, x.count }) },
         });
     }
 
@@ -239,7 +240,7 @@ public sealed class StatisticsController(
 
         var byAssessment = await baseQuery
             .GroupBy(c => c.AssessmentMethod)
-            .Select(g => new { method = g.Key.ToString(), label = g.Key == AssessmentMethod.Examination ? "考试" : "考查", count = g.Count() })
+            .Select(g => new { method = g.Key.ToString(), label = g.Key == AssessmentMethod.Examination ? SharedResourceText.Get("Exports.Values.Assessment.Examination") : SharedResourceText.Get("Exports.Values.Assessment.Coursework"), count = g.Count() })
             .ToListAsync(cancellationToken);
 
         // credit distribution in-memory
@@ -272,13 +273,13 @@ public sealed class StatisticsController(
             cancellationToken);
         if (summary.Result is not null) return summary.Result;
         var data = (dynamic)summary.Value!;
-        return ExportSummary("课程统计", new()
+        return ExportSummary(SharedResourceText.Get("Exports.Statistics.Courses"), new()
         {
-            { "各学院课程数", ((IEnumerable<dynamic>)data.byCollege).Select(x => new object?[] { x.collegeName, x.count }) },
-            { "各分类课程数", ((IEnumerable<dynamic>)data.byCategory).Select(x => new object?[] { x.categoryName, x.count }) },
-            { "课程性质", ((IEnumerable<dynamic>)data.byNature).Select(x => new object?[] { x.natureLabel, x.count }) },
-            { "学分分布", ((IEnumerable<dynamic>)data.creditDistribution).Select(x => new object?[] { x.range, x.count }) },
-            { "考核方式", ((IEnumerable<dynamic>)data.byAssessment).Select(x => new object?[] { x.label, x.count }) },
+            { SharedResourceText.Get("Exports.Statistics.CoursesByCollege"), ((IEnumerable<dynamic>)data.byCollege).Select(x => new object?[] { x.collegeName, x.count }) },
+            { SharedResourceText.Get("Exports.Statistics.CoursesByCategory"), ((IEnumerable<dynamic>)data.byCategory).Select(x => new object?[] { x.categoryName, x.count }) },
+            { SharedResourceText.Get("Exports.Statistics.CourseNature"), ((IEnumerable<dynamic>)data.byNature).Select(x => new object?[] { x.natureLabel, x.count }) },
+            { SharedResourceText.Get("Exports.Statistics.Credits"), ((IEnumerable<dynamic>)data.creditDistribution).Select(x => new object?[] { x.range, x.count }) },
+            { SharedResourceText.Get("Exports.Statistics.Assessment"), ((IEnumerable<dynamic>)data.byAssessment).Select(x => new object?[] { x.label, x.count }) },
         });
     }
 
@@ -342,11 +343,11 @@ public sealed class StatisticsController(
 
         var scoreDistribution = new[]
         {
-            new { range = "0-59", label = "不及格", count = scores.Count(s => s < 60) },
-            new { range = "60-69", label = "及格", count = scores.Count(s => s >= 60 && s < 70) },
-            new { range = "70-79", label = "中等", count = scores.Count(s => s >= 70 && s < 80) },
-            new { range = "80-89", label = "良好", count = scores.Count(s => s >= 80 && s < 90) },
-            new { range = "90-100", label = "优秀", count = scores.Count(s => s >= 90) },
+            new { range = "0-59", label = SharedResourceText.Get("Exports.Values.Fail"), count = scores.Count(s => s < 60) },
+            new { range = "60-69", label = SharedResourceText.Get("Statistics.Labels.Pass"), count = scores.Count(s => s >= 60 && s < 70) },
+            new { range = "70-79", label = SharedResourceText.Get("Statistics.Labels.Fair"), count = scores.Count(s => s >= 70 && s < 80) },
+            new { range = "80-89", label = SharedResourceText.Get("Exports.Values.Good"), count = scores.Count(s => s >= 80 && s < 90) },
+            new { range = "90-100", label = SharedResourceText.Get("Exports.Values.Excellent"), count = scores.Count(s => s >= 90) },
         };
 
         var gpas = await recordsQuery
@@ -434,13 +435,13 @@ public sealed class StatisticsController(
             cancellationToken);
         if (summary.Result is not null) return summary.Result;
         var data = (dynamic)summary.Value!;
-        return ExportSummary("成绩统计", new()
+        return ExportSummary(SharedResourceText.Get("Exports.Statistics.Grades"), new()
         {
-            { "分数段分布", ((IEnumerable<dynamic>)data.scoreDistribution).Select(x => new object?[] { x.label, x.count }) },
-            { "GPA分布", ((IEnumerable<dynamic>)data.gpaDistribution).Select(x => new object?[] { x.range, x.count }) },
-            { "各学院通过率", ((IEnumerable<dynamic>)data.passRateByCollege).Select(x => new object?[] { x.collegeName, x.passRate, x.averageScore, x.totalRecords }) },
-            { "课程均分Top20", ((IEnumerable<dynamic>)data.averageByCourse).Select(x => new object?[] { x.courseName, x.averageScore, x.recordCount }) },
-            { "总体", new List<object?[]> { new object?[] { data.overall.averageScore, data.overall.passRate, data.overall.totalRecords } } },
+            { SharedResourceText.Get("Exports.Statistics.GradeDistribution"), ((IEnumerable<dynamic>)data.scoreDistribution).Select(x => new object?[] { x.label, x.count }) },
+            { SharedResourceText.Get("Exports.Statistics.GpaDistribution"), ((IEnumerable<dynamic>)data.gpaDistribution).Select(x => new object?[] { x.range, x.count }) },
+            { SharedResourceText.Get("Exports.Statistics.PassRateByCollege"), ((IEnumerable<dynamic>)data.passRateByCollege).Select(x => new object?[] { x.collegeName, x.passRate, x.averageScore, x.totalRecords }) },
+            { SharedResourceText.Get("Exports.Statistics.TopCourseAverages"), ((IEnumerable<dynamic>)data.averageByCourse).Select(x => new object?[] { x.courseName, x.averageScore, x.recordCount }) },
+            { SharedResourceText.Get("Exports.Statistics.Overall"), new List<object?[]> { new object?[] { data.overall.averageScore, data.overall.passRate, data.overall.totalRecords } } },
         });
     }
 
@@ -593,12 +594,12 @@ public sealed class StatisticsController(
             cancellationToken);
         if (summary.Result is not null) return summary.Result;
         var data = (dynamic)summary.Value!;
-        return ExportSummary("通过率统计", new()
+        return ExportSummary(SharedResourceText.Get("Exports.Statistics.PassRates"), new()
         {
-            { "各学院通过率", ((IEnumerable<dynamic>)data.byCollege).Select(x => new object?[] { x.collegeName, x.passRate, x.total }) },
-            { "各课程通过率", ((IEnumerable<dynamic>)data.byCourse).Select(x => new object?[] { x.courseCode, x.courseName, x.passRate, x.total }) },
-            { "学期趋势", ((IEnumerable<dynamic>)data.trendByTerm).Select(x => new object?[] { x.termName, x.passRate }) },
-            { "课程性质", ((IEnumerable<dynamic>)data.passRateByNature).Select(x => new object?[] { x.natureLabel, x.passRate, x.total }) },
+            { SharedResourceText.Get("Exports.Statistics.PassRateByCollege"), ((IEnumerable<dynamic>)data.byCollege).Select(x => new object?[] { x.collegeName, x.passRate, x.total }) },
+            { SharedResourceText.Get("Exports.Statistics.PassRateByCourse"), ((IEnumerable<dynamic>)data.byCourse).Select(x => new object?[] { x.courseCode, x.courseName, x.passRate, x.total }) },
+            { SharedResourceText.Get("Exports.Statistics.TermTrend"), ((IEnumerable<dynamic>)data.trendByTerm).Select(x => new object?[] { x.termName, x.passRate }) },
+            { SharedResourceText.Get("Exports.Statistics.CourseNature"), ((IEnumerable<dynamic>)data.passRateByNature).Select(x => new object?[] { x.natureLabel, x.passRate, x.total }) },
         });
     }
 
@@ -722,11 +723,11 @@ public sealed class StatisticsController(
             cancellationToken);
         if (summary.Result is not null) return summary.Result;
         var data = (dynamic)summary.Value!;
-        return ExportSummary("教师工作量统计", new()
+        return ExportSummary(SharedResourceText.Get("Exports.Statistics.TeacherWorkload"), new()
         {
-            { "教师明细", ((IEnumerable<dynamic>)data.byTeacher).Select(x => new object?[] { x.teacherName, x.teacherNumber, x.collegeName, x.title, x.totalHours, x.courseCount, x.taskCount }) },
-            { "各学院汇总", ((IEnumerable<dynamic>)data.byCollege).Select(x => new object?[] { x.collegeName, x.totalHours, x.teacherCount, x.avgHoursPerTeacher }) },
-            { "各职称", ((IEnumerable<dynamic>)data.byTitle).Select(x => new object?[] { x.title, x.avgHours, x.teacherCount }) },
+            { SharedResourceText.Get("Exports.Statistics.TeacherDetails"), ((IEnumerable<dynamic>)data.byTeacher).Select(x => new object?[] { x.teacherName, x.teacherNumber, x.collegeName, x.title, x.totalHours, x.courseCount, x.taskCount }) },
+            { SharedResourceText.Get("Exports.Statistics.CollegeSummary"), ((IEnumerable<dynamic>)data.byCollege).Select(x => new object?[] { x.collegeName, x.totalHours, x.teacherCount, x.avgHoursPerTeacher }) },
+            { SharedResourceText.Get("Exports.Statistics.TeacherTitle"), ((IEnumerable<dynamic>)data.byTitle).Select(x => new object?[] { x.title, x.avgHours, x.teacherCount }) },
         });
     }
 
@@ -861,7 +862,7 @@ public sealed class StatisticsController(
         }).OrderByDescending(x => x.utilizationRate).ToList();
 
         // by day of week
-        var dayLabels = new[] { "", "周一", "周二", "周三", "周四", "周五", "周六", "周日" };
+        var dayLabels = new[] { "", SharedResourceText.Get("Statistics.Labels.Monday"), SharedResourceText.Get("Statistics.Labels.Tuesday"), SharedResourceText.Get("Statistics.Labels.Wednesday"), SharedResourceText.Get("Statistics.Labels.Thursday"), SharedResourceText.Get("Statistics.Labels.Friday"), SharedResourceText.Get("Statistics.Labels.Saturday"), SharedResourceText.Get("Statistics.Labels.Sunday") };
         int dailyAvailable = totalClassrooms * maxPeriods;
         var byDayOfWeek = Enumerable.Range(1, 7).Select(day =>
         {
@@ -869,7 +870,7 @@ public sealed class StatisticsController(
             return new
             {
                 day,
-                dayLabel = day < dayLabels.Length ? dayLabels[day] : $"周{day}",
+                dayLabel = day < dayLabels.Length ? dayLabels[day] : SharedResourceText.Get("Statistics.Labels.NumberedDay", day),
                 utilizationRate = dailyAvailable > 0 ? Math.Round((double)used / dailyAvailable, 4) : 0
             };
         }).ToList();
@@ -946,13 +947,13 @@ public sealed class StatisticsController(
             cancellationToken);
         if (summary.Result is not null) return summary.Result;
         var data = (dynamic)summary.Value!;
-        return ExportSummary("教室利用率统计", new()
+        return ExportSummary(SharedResourceText.Get("Exports.Statistics.ClassroomUtilization"), new()
         {
-            { "各教学楼", ((IEnumerable<dynamic>)data.byBuilding).Select(x => new object?[] { x.buildingName, x.totalClassrooms, x.utilizationRate, x.totalUsedPeriods, x.totalAvailablePeriods }) },
-            { "各工作日", ((IEnumerable<dynamic>)data.byDayOfWeek).Select(x => new object?[] { x.dayLabel, x.utilizationRate }) },
-            { "各节次", ((IEnumerable<dynamic>)data.byTimeSlot).Select(x => new object?[] { x.period, x.utilizationRate }) },
-            { "教室类型", ((IEnumerable<dynamic>)data.byClassroomType).Select(x => new object?[] { x.roomType, x.count, x.utilizationRate }) },
-            { "各校区", ((IEnumerable<dynamic>)data.byCampus).Select(x => new object?[] { x.campusName, x.utilizationRate }) },
+            { SharedResourceText.Get("Exports.Statistics.ByBuilding"), ((IEnumerable<dynamic>)data.byBuilding).Select(x => new object?[] { x.buildingName, x.totalClassrooms, x.utilizationRate, x.totalUsedPeriods, x.totalAvailablePeriods }) },
+            { SharedResourceText.Get("Exports.Statistics.ByWeekday"), ((IEnumerable<dynamic>)data.byDayOfWeek).Select(x => new object?[] { x.dayLabel, x.utilizationRate }) },
+            { SharedResourceText.Get("Exports.Statistics.ByPeriod"), ((IEnumerable<dynamic>)data.byTimeSlot).Select(x => new object?[] { x.period, x.utilizationRate }) },
+            { SharedResourceText.Get("Exports.Statistics.ClassroomType"), ((IEnumerable<dynamic>)data.byClassroomType).Select(x => new object?[] { x.roomType, x.count, x.utilizationRate }) },
+            { SharedResourceText.Get("Exports.Statistics.ByCampus"), ((IEnumerable<dynamic>)data.byCampus).Select(x => new object?[] { x.campusName, x.utilizationRate }) },
         });
     }
 
@@ -995,7 +996,7 @@ public sealed class StatisticsController(
             area,
             currentUser.Scope.ToString(),
             effectiveCollegeId,
-            filters);
+            [System.Globalization.CultureInfo.CurrentUICulture.Name, .. filters]);
 
     private static string KeyPart(Guid? value) =>
         value?.ToString("N") ?? "-";
@@ -1011,10 +1012,6 @@ public sealed class StatisticsController(
         string title,
         Dictionary<string, IEnumerable<object?[]>> sheets)
     {
-        var bytes = ExcelWorkbookHelper.Create(title,
-            new[] { "数据" },
-            new List<object?[]> { new object?[] { title } });
-
         // MultiSheet export: use ClosedXML directly
         using var workbook = new ClosedXML.Excel.XLWorkbook();
         foreach (var (sheetName, rows) in sheets)
@@ -1058,21 +1055,21 @@ public sealed class StatisticsController(
 
     private static string MapCourseNature(CourseNature nature) => nature switch
     {
-        CourseNature.GeneralRequired => "通识必修",
-        CourseNature.MajorRequired => "专业必修",
-        CourseNature.MajorElective => "专业选修",
-        CourseNature.GeneralElective => "通识选修",
-        CourseNature.Practice => "实践环节",
+        CourseNature.GeneralRequired => SharedResourceText.Get("Exports.Values.CourseType.GeneralRequired"),
+        CourseNature.MajorRequired => SharedResourceText.Get("Exports.Values.CourseType.MajorRequired"),
+        CourseNature.MajorElective => SharedResourceText.Get("Exports.Values.CourseType.MajorElective"),
+        CourseNature.GeneralElective => SharedResourceText.Get("Exports.Values.CourseType.GeneralElective"),
+        CourseNature.Practice => SharedResourceText.Get("Statistics.Labels.Practice"),
         _ => nature.ToString()
     };
 
     private static string MapCourseNature(string nature) => nature switch
     {
-        "GeneralRequired" => "通识必修",
-        "MajorRequired" => "专业必修",
-        "MajorElective" => "专业选修",
-        "GeneralElective" => "通识选修",
-        "Practice" => "实践环节",
+        "GeneralRequired" => SharedResourceText.Get("Exports.Values.CourseType.GeneralRequired"),
+        "MajorRequired" => SharedResourceText.Get("Exports.Values.CourseType.MajorRequired"),
+        "MajorElective" => SharedResourceText.Get("Exports.Values.CourseType.MajorElective"),
+        "GeneralElective" => SharedResourceText.Get("Exports.Values.CourseType.GeneralElective"),
+        "Practice" => SharedResourceText.Get("Statistics.Labels.Practice"),
         _ => nature
     };
 }

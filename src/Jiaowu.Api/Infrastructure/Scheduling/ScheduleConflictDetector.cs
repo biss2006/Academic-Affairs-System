@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 
 namespace Jiaowu.Api.Infrastructure.Scheduling;
@@ -13,9 +14,10 @@ public static class ScheduleConflictDetector
                 var first = entries[i];
                 var second = entries[j];
                 if (!TimeOverlaps(first, second)) continue;
-                var reason = ConflictReason(first, second);
+                var reason = ConflictReasonKey(first, second);
                 if (reason is not null)
-                    return $"“{first.TeachingTask!.Name}”与“{second.TeachingTask!.Name}”存在{reason}冲突。";
+                    return SharedResourceText.GetDefault("Schedules.Job.Conflict",
+                        first.TeachingTask!.Name, second.TeachingTask!.Name, SharedResourceText.GetDefault(reason));
             }
         }
         return null;
@@ -27,21 +29,21 @@ public static class ScheduleConflictDetector
         second.StartPeriod < first.StartPeriod + first.PeriodCount &&
         WeeksOverlap(first, second);
 
-    public static string? ConflictReason(ScheduleEntry first, ScheduleEntry second)
+    public static string? ConflictReasonKey(ScheduleEntry first, ScheduleEntry second)
     {
         if (first.ClassroomId.HasValue &&
             second.ClassroomId.HasValue &&
             first.ClassroomId == second.ClassroomId)
-            return "教室";
+            return "Schedules.Conflict.Classroom";
         var firstTeachers = first.TeachingTask!.Teachers.Select(x => x.TeacherId).ToHashSet();
         if (second.TeachingTask!.Teachers.Any(x => firstTeachers.Contains(x.TeacherId)))
-            return "教师";
+            return "Schedules.Conflict.Teacher";
         var firstClasses = first.TeachingTask.Classes
             .Select(x => x.AdministrativeClassId)
             .ToHashSet();
         return second.TeachingTask.Classes.Any(x =>
             firstClasses.Contains(x.AdministrativeClassId))
-            ? "行政班"
+            ? "Schedules.Conflict.AdministrativeClass"
             : null;
     }
 

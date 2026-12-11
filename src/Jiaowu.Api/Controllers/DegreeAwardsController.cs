@@ -420,8 +420,8 @@ public sealed class DegreeAwardsController(
             x.AverageGradePoint, x.ExceptionReason, x.Conclusion, x.IsOverridden, x.ReviewComment
         }).ToListAsync(token);
         var exportRows = rows.Select(x => (IReadOnlyList<object?>)[x.StudentNumber, x.Name, x.College, x.Major, x.Class,
-                x.AverageGradePoint, x.Conclusion == DegreeAwardConclusion.Granted ? "建议授予" : "暂不授予",
-                x.ExceptionReason, x.IsOverridden ? "是" : "否", x.ReviewComment]).ToList();
+                x.AverageGradePoint, x.Conclusion == DegreeAwardConclusion.Granted ? SharedResourceText.Get("Exports.Values.DegreeRecommended") : SharedResourceText.Get("Exports.Values.DegreeWithheld"),
+                x.ExceptionReason, x.IsOverridden ? SharedResourceText.Get("Exports.Values.Yes") : SharedResourceText.Get("Exports.Values.No"), x.ReviewComment]).ToList();
         if (columns is not null || format is not null)
             return TabularExport.Create(this, SharedResourceText.Get("Exports.FileNames.DegreeAwards"), ExportHeaders, exportRows, columns, format);
         var bytes = ExcelWorkbookHelper.Create(SharedResourceText.Get("Exports.FileNames.DegreeAwards"),

@@ -24,36 +24,6 @@ public sealed class SchedulesController(
     AppDbContext db,
     IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
-    private static readonly IReadOnlyDictionary<string, string> ScheduleErrorKeys = new Dictionary<string, string>
-    {
-        ["所选学期不存在或已停用。"] = "Schedules.Term.Unavailable",
-        ["已发布或已归档的排课版本不可直接修改。"] = "Schedules.Plan.NotEditable",
-        ["仅草稿排课版本可以删除。"] = "Schedules.Plan.DeleteDraftOnly",
-        ["只有草稿排课版本可以发布。"] = "Schedules.Plan.PublishDraftOnly",
-        ["排课版本中至少需要一条课表安排。"] = "Schedules.Plan.EntryRequired",
-        ["开始周不能晚于结束周。"] = "Schedules.Entry.InvalidWeekRange",
-        ["请先维护该学期的上课时间表。"] = "Schedules.Term.PeriodsRequired",
-        ["所选节次包含未启用或不存在的上课时间。"] = "Schedules.Entry.InvalidPeriods",
-        ["只能安排同一学期内已发布的教学任务。"] = "Schedules.Entry.PublishedTasksSameTerm",
-        ["非排时课程不进入正常课表，无需设置星期、节次或教室。"] = "Schedules.Entry.FlexibleCourseNoPeriods",
-        ["排课周次必须位于教学任务的授课周次内。"] = "Schedules.Entry.WeeksOutsideTask",
-        ["该课程需要占用教室，请选择教室。"] = "Schedules.Entry.ClassroomRequired",
-        ["该课程已设置为不占用教室，请清空教室。"] = "Schedules.Entry.ClassroomNotAllowed",
-        ["所选星期不在该教学任务允许的上课日内。"] = "Schedules.Entry.InvalidWeekday",
-        ["所选教室不存在、已停用或正在维修。"] = "Schedules.Entry.ClassroomUnavailable",
-        ["所选教室不在该课程指定的校区。"] = "Schedules.Entry.WrongCourseCampus",
-        ["所选教室不在该课程指定的教学楼。"] = "Schedules.Entry.WrongCourseBuilding",
-        ["所选场地不在该实验课指定的校区。"] = "Schedules.Entry.WrongExperimentCampus",
-        ["所选场地不在该实验课指定的教学楼。"] = "Schedules.Entry.WrongExperimentBuilding",
-        ["所选教室不在该课程指定的教室范围内。"] = "Schedules.Entry.ClassroomOutsideAllowedSet",
-        ["所选场地不在该实验课允许的教学场地性质范围内。"] = "Schedules.Entry.VenueNatureNotAllowed",
-        ["所选场地不在该实验课指定的场地范围内。"] = "Schedules.Entry.VenueOutsideAllowedSet",
-        ["排课版本重复，或关联数据已失效。"] = "Schedules.Plan.DuplicateOrInvalidReferences",
-        ["自动排课正在后台运行，请等待任务完成后再修改该排课版本。"] = "Schedules.Plan.AutomaticJobRunning",
-        ["课表正在后台检查并发布，请等待任务完成后再修改。"] = "Schedules.Plan.PublishJobRunning",
-        ["后台任务正在处理该排课版本，请等待任务完成后再修改。"] = "Schedules.Plan.BackgroundJobRunning",
-    };
-
     private const string ManagementRoles =
         SystemRoles.SuperAdmin + "," +
         SystemRoles.AcademicAdmin;
@@ -698,9 +668,9 @@ public sealed class SchedulesController(
         foreach (var candidate in candidates)
         {
             if (!ScheduleConflictDetector.TimeOverlaps(candidate, proposed)) continue;
-            var reason = ScheduleConflictDetector.ConflictReason(candidate, proposed);
+            var reason = ScheduleConflictDetector.ConflictReasonKey(candidate, proposed);
             if (reason is not null)
-                return ConflictProblem(SharedResourceText.Get(localizer, "Schedules.Entry.TaskConflict", candidate.TeachingTask!.Name, LocalizeConflictReason(reason)));
+                return ConflictProblem(SharedResourceText.Get(localizer, "Schedules.Entry.TaskConflict", candidate.TeachingTask!.Name, SharedResourceText.Get(localizer, reason)));
         }
         return null;
     }
@@ -749,15 +719,12 @@ public sealed class SchedulesController(
         Conflict(new ProblemDetails
         {
             Title = SharedResourceText.Get(localizer, "Schedules.Errors.Title"),
-            Detail = LocalizeScheduleMessage(detail),
+            Detail = LocalizeStoredScheduleMessage(detail),
             Status = StatusCodes.Status409Conflict
         });
 
     private ActionResult ValidationProblem(string detail) =>
-        base.ValidationProblem(detail: LocalizeScheduleMessage(detail));
-
-    private string LocalizeScheduleMessage(string detail) =>
-        ScheduleErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : LocalizeStoredScheduleMessage(detail);
+        base.ValidationProblem(detail: LocalizeStoredScheduleMessage(detail));
 
     private string LocalizeConflictReason(string? reason) => reason switch
     {

@@ -10,40 +10,20 @@ using Jiaowu.Api.Infrastructure.Localization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Localization;
 
 namespace Jiaowu.Api.Controllers;
 
 [ApiController]
 [Authorize]
 [Route("api/dormitory-hygiene")]
-public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserDataScope scope,
-    IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
+public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserDataScope scope) : ControllerBase
 {
-    private static readonly IReadOnlyDictionary<string, string> DormitoryHygieneErrorKeys = new Dictionary<string, string>
-    {
-        ["批次名称不能为空且不能超过 150 个字符。"] = "DormitoryHygiene.Batch.NameRequired",
-        ["检查人员不能超过 100 个字符。"] = "DormitoryHygiene.Batch.InspectorMaxLength",
-        ["已发布的检查批次不能删除，可修改批次信息或成绩后重新发布。"] = "DormitoryHygiene.Batch.PublishedCannotDelete",
-        ["单次应提交 1 到 2000 条宿舍成绩。"] = "DormitoryHygiene.Scores.CountRange",
-        ["Excel 中没有可导入的宿舍成绩。"] = "DormitoryHygiene.Import.NoData",
-        ["没有宿舍成绩，不能发布。"] = "DormitoryHygiene.Batch.NoScoresToPublish",
-        ["请选择 1 到 500 个检查批次。"] = "DormitoryHygiene.Summary.BatchCountRange",
-        ["所选学期不存在。"] = "DormitoryHygiene.Term.NotFound",
-        ["只能选择目标学期日期范围内的已发布检查批次。"] = "DormitoryHygiene.Summary.PublishedBatchesInTermOnly",
-        ["该学期已有正在排队或计算中的汇总任务，请等待任务完成。"] = "DormitoryHygiene.Summary.AlreadyRunning",
-        ["当前账号未关联有效学生档案。"] = "DormitoryHygiene.StudentProfile.NotLinked",
-        ["本次提交中宿舍不能重复。"] = "DormitoryHygiene.Scores.DuplicateRoom",
-        ["存在不存在的宿舍，请刷新宿舍档案后重试。"] = "DormitoryHygiene.Scores.RoomNotFound",
-        ["每个卫生分项必须在 0 到 20 分之间。"] = "DormitoryHygiene.Scores.Range",
-        ["问题说明不能超过 1000 个字符，备注不能超过 500 个字符。"] = "DormitoryHygiene.Scores.TextLength",
-    };
-
     private const string Managers = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.DormitoryAdmin;
     private const string Viewers = Managers + "," + SystemRoles.CollegeAdmin + "," + SystemRoles.Counselor;
-    private static readonly string[] ImportHeaders =
+    private static readonly string[] ImportHeaderKeys =
     [
-        "宿舍楼", "房间号", "地面卫生", "床铺整洁", "物品摆放", "设施卫生", "安全规范", "是否违纪", "问题说明", "备注"
+        "DormBuilding", "RoomNumber", "FloorCleanliness", "BeddingTidiness", "BelongingsOrganization",
+        "FacilitiesCleanliness", "SafetyCompliance", "DisciplineViolation", "IssueDescription", "Notes"
     ];
 
     [HttpGet("rooms")]
@@ -250,12 +230,15 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
     {
         var batch = await db.DormitoryHygieneBatches.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (batch is null) return NotFound();
-        var bytes = ExcelWorkbookHelper.Create("宿舍卫生成绩导入", ImportHeaders, [],
+        var bytes = ExcelWorkbookHelper.Create(
+            SharedResourceText.GetDefault("ExcelImport.Templates.DormitoryHygieneSheet"),
+            TabularExport.DefaultHeaders(ImportHeaderKeys), [],
             ["每项满分 20 分，总分由系统自动计算。", "宿舍楼与房间号必须和宿舍档案完全一致。", "是否违纪填写“是”或“否”，留空按“否”处理。"], validateTemplate: true);
-        return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Template("宿舍卫生成绩", ".xlsx", batch.Name));
+        return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Template(SharedResourceText.Get("Exports.FileNames.DormitoryHygiene"), ".xlsx", batch.Name));
     }
 
-    private static readonly string[] ExportHeaders = ["宿舍楼", "房间号", "楼层", .. ImportHeaders.Skip(2), "总分", "等级"];
+    private static string[] ExportHeaders => TabularExport.LocalizeHeaders(
+        [.. ImportHeaderKeys.Take(2), "Floor", .. ImportHeaderKeys.Skip(2), "TotalScore", "Level"]);
     [HttpGet("export-columns")]
     [Authorize(Roles = Viewers)]
     public IActionResult ExportColumns() => Ok(ExportHeaders);
@@ -295,11 +278,11 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
         var headers = ExportHeaders;
         var rows = data.Select(x => (IReadOnlyList<object?>)
             [x.BuildingName, x.RoomNumber, x.Floor, x.FloorScore, x.BeddingScore, x.BelongingsScore,
-             x.FacilitiesScore, x.SafetyScore, x.IsViolation ? "是" : "否", x.Issues, x.Notes,
+             x.FacilitiesScore, x.SafetyScore, x.IsViolation ? SharedResourceText.Get("Exports.Values.Yes") : SharedResourceText.Get("Exports.Values.No"), x.Issues, x.Notes,
              x.TotalScore, GradeName(x.Grade)]).ToList();
         if (columns is not null || format is not null)
-            return TabularExport.Create(this, "宿舍卫生成绩", headers, rows, columns, format);
-        var bytes = ExcelWorkbookHelper.Create("宿舍卫生成绩", headers, rows);
+            return TabularExport.Create(this, SharedResourceText.Get("Exports.FileNames.DormitoryHygiene"), headers, rows, columns, format);
+        var bytes = ExcelWorkbookHelper.Create(SharedResourceText.Get("Exports.FileNames.DormitoryHygiene"), headers, rows);
         return File(bytes, ExcelWorkbookHelper.ContentType, DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.DormitoryHygiene"), ".xlsx", batch.Name));
     }
 
@@ -312,7 +295,7 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
         var batch = await db.DormitoryHygieneBatches.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (batch is null) return NotFound();
         IReadOnlyList<ExcelRow> rows;
-        try { rows = await ExcelWorkbookHelper.ReadAsync(file, ImportHeaders, ct); }
+        try { rows = await ExcelWorkbookHelper.ReadAsync(file, TabularExport.DefaultHeaders(ImportHeaderKeys), ct, localizedHeaderKeys: ImportHeaderKeys); }
         catch (InvalidDataException exception) { return ValidationProblem(exception.Message); }
         if (rows.Count == 0) return ValidationProblem(SharedResourceText.Get("DormitoryHygiene.Import.NoData"));
         var errors = new List<string>();
@@ -651,7 +634,7 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
     private static DormitoryHygieneGrade GradeFor(decimal score) => score switch
     { >= 90 => DormitoryHygieneGrade.Excellent, >= 80 => DormitoryHygieneGrade.Good, >= 60 => DormitoryHygieneGrade.Qualified, _ => DormitoryHygieneGrade.Unqualified };
     private static string GradeName(DormitoryHygieneGrade grade) => grade switch
-    { DormitoryHygieneGrade.Excellent => "优秀", DormitoryHygieneGrade.Good => "良好", DormitoryHygieneGrade.Qualified => "合格", _ => "不合格" };
+    { DormitoryHygieneGrade.Excellent => SharedResourceText.Get("Exports.Values.Excellent"), DormitoryHygieneGrade.Good => SharedResourceText.Get("Exports.Values.Good"), DormitoryHygieneGrade.Qualified => SharedResourceText.Get("Exports.Values.Pass"), _ => SharedResourceText.Get("Exports.Values.Fail") };
     private static decimal ParseScore(string value, string field, int row, List<string> errors)
     {
         if (decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var score) && score is >= 0 and <= 20) return score;
@@ -660,19 +643,14 @@ public sealed class DormitoryHygieneController(AppDbContext db, ICurrentUserData
     private static bool ParseViolation(string value, int row, List<string> errors)
     {
         var normalized = value.Trim();
-        if (normalized is "" or "否" or "0" || normalized.Equals("false", StringComparison.OrdinalIgnoreCase)) return false;
-        if (normalized is "是" or "1" or "违纪" || normalized.Equals("true", StringComparison.OrdinalIgnoreCase)) return true;
+        if (normalized is "" or "否" or "0" || (normalized.Equals("false", StringComparison.OrdinalIgnoreCase) || normalized.Equals("no", StringComparison.OrdinalIgnoreCase))) return false;
+        if (normalized is "是" or "1" or "违纪" || (normalized.Equals("true", StringComparison.OrdinalIgnoreCase) || normalized.Equals("yes", StringComparison.OrdinalIgnoreCase))) return true;
         errors.Add(SharedResourceText.Get("DormitoryHygiene.Import.InvalidViolationFlag", row));
         return false;
     }
     private static string? Normalize(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-    private string LocalizeDormitoryHygieneMessage(string detail) =>
-        localizer is not null && DormitoryHygieneErrorKeys.TryGetValue(detail, out var key)
-            ? SharedResourceText.Get(localizer, key)
-            : detail;
-
-    private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails { Status = 409, Detail = LocalizeDormitoryHygieneMessage(detail) });
-    private ActionResult ValidationProblem(string detail) => BadRequest(new ValidationProblemDetails { Detail = LocalizeDormitoryHygieneMessage(detail) });
+    private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails { Status = 409, Detail = detail });
+    private ActionResult ValidationProblem(string detail) => BadRequest(new ValidationProblemDetails { Detail = detail });
     private ActionResult ImportValidationProblem(IReadOnlyList<string> errors) => BadRequest(new ValidationProblemDetails
     { Detail = string.Join("；", errors.Take(20)) + (errors.Count > 20 ? $"；另有 {errors.Count - 20} 项错误" : string.Empty) });
 

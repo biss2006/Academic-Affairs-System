@@ -28,32 +28,6 @@ public sealed class AttendanceController(
     ICurrentUserDataScope currentUserDataScope,
     IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
-    private static readonly IReadOnlyDictionary<string, string> AttendanceErrorKeys = new Dictionary<string, string>
-    {
-        ["教学任务已归档，不能新建考勤表。"] = "Attendance.Task.ArchivedCannotCreate",
-        ["该教学班没有有效学生。"] = "Attendance.Class.NoActiveStudents",
-        ["不支持该签到方式。"] = "Attendance.CheckIn.MethodUnsupported",
-        ["签到时长应为 1 至 180 分钟。"] = "Attendance.CheckIn.DurationRange",
-        ["请获取有效的签到位置。"] = "Attendance.CheckIn.LocationRequired",
-        ["定位签到范围应为 20 至 1000 米。"] = "Attendance.CheckIn.RadiusRange",
-        ["考勤表已提交，不能修改。"] = "Attendance.Sheet.SubmittedCannotEdit",
-        ["考勤表已提交，不能导入。"] = "Attendance.Sheet.SubmittedCannotImport",
-        ["考勤表已提交。"] = "Attendance.Sheet.AlreadySubmitted",
-        ["考勤表已提交，签到活动已经结束。"] = "Attendance.Sheet.SubmittedCheckInEnded",
-        ["普通点名没有在线签到活动。"] = "Attendance.Sheet.NoOnlineCheckIn",
-        ["该考勤表不是扫码签到。"] = "Attendance.Sheet.NotQrCheckIn",
-        ["签到尚未开始或已经结束。"] = "Attendance.CheckIn.NotOpen",
-        ["当前账号未关联学生档案。"] = "Attendance.StudentProfile.NotLinked",
-        ["缺少签到活动信息。"] = "Attendance.CheckIn.ActivityMissing",
-        ["教学任务已归档，签到活动已停止。"] = "Attendance.Task.ArchivedCheckInStopped",
-        ["教学任务已归档，不能提交考勤申诉。"] = "Attendance.Appeal.TaskArchived",
-        ["已有申诉正在处理中。"] = "Attendance.Appeal.AlreadyPending",
-        ["该考勤记录申诉已通过。"] = "Attendance.Appeal.AlreadyApproved",
-        ["当前账号未关联任何班级。"] = "Attendance.Counselor.NoClassesLinked",
-        ["您不是该班级的辅导员。"] = "Attendance.Counselor.NotAssignedToClass",
-        ["该申诉不在待处理状态。"] = "Attendance.Appeal.NotPending",
-    };
-
     private const string AttendanceRoles =
         SystemRoles.SuperAdmin + "," +
         SystemRoles.AcademicAdmin + "," +
@@ -568,11 +542,11 @@ public sealed class AttendanceController(
             .ToDictionary(r => r.Student!.StudentNumber, r => r);
         var statusMap = new Dictionary<string, AttendanceStatus>(StringComparer.OrdinalIgnoreCase)
         {
-            ["出勤"] = AttendanceStatus.Present,
-            ["缺勤"] = AttendanceStatus.Absent,
-            ["迟到"] = AttendanceStatus.Late,
-            ["请假"] = AttendanceStatus.Leave,
-            ["免修"] = AttendanceStatus.Excused
+            [SharedResourceText.Get("Attendance.Status.Present")] = AttendanceStatus.Present,
+            [SharedResourceText.Get("Attendance.Status.Absent")] = AttendanceStatus.Absent,
+            [SharedResourceText.Get("Attendance.Status.Late")] = AttendanceStatus.Late,
+            [SharedResourceText.Get("Attendance.Status.Leave")] = AttendanceStatus.Leave,
+            [SharedResourceText.Get("Attendance.Status.Excused")] = AttendanceStatus.Excused
         };
 
         var updated = 0;
@@ -631,19 +605,19 @@ public sealed class AttendanceController(
 
         var statusLabels = new Dictionary<AttendanceStatus, string>
         {
-            [AttendanceStatus.Present] = "出勤",
-            [AttendanceStatus.Absent] = "缺勤",
-            [AttendanceStatus.Late] = "迟到",
-            [AttendanceStatus.Leave] = "请假",
-            [AttendanceStatus.Excused] = "免修"
+            [AttendanceStatus.Present] = SharedResourceText.Get("Attendance.Status.Present"),
+            [AttendanceStatus.Absent] = SharedResourceText.Get("Attendance.Status.Absent"),
+            [AttendanceStatus.Late] = SharedResourceText.Get("Attendance.Status.Late"),
+            [AttendanceStatus.Leave] = SharedResourceText.Get("Attendance.Status.Leave"),
+            [AttendanceStatus.Excused] = SharedResourceText.Get("Attendance.Status.Excused")
         };
         var bytes = ExcelWorkbookHelper.Create(
-            "考勤表",
-            ["学号", "姓名", "班级", "考勤状态", "备注"],
+            SharedResourceText.Get("Exports.FileNames.AttendanceSheet"),
+            TabularExport.LocalizeHeaders("StudentNumber", "Name", "Class", "AttendanceStatus", "Notes"),
             sheetData.Records.Select(r => new List<object?>
             {
                 r.StudentNumber, r.Name, r.ClassName,
-                statusLabels.GetValueOrDefault(r.Status, "出勤"), r.Notes
+                statusLabels.GetValueOrDefault(r.Status, SharedResourceText.Get("Attendance.Status.Present")), r.Notes
             }).ToList<IReadOnlyList<object?>>(), validateTemplate: true);
         return File(bytes, ExcelWorkbookHelper.ContentType,
             DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.AttendanceSheet"), ".xlsx", sheetData.TaskNumber, sheetData.AttendanceDate.ToString("yyyyMMdd")));
@@ -925,7 +899,7 @@ public sealed class AttendanceController(
                 now))
             return await RejectAttemptAsync(
                 "InvalidQrChallenge",
-                "签到二维码已失效，请重新扫描教师当前展示的二维码。");
+                SharedResourceText.Get("Attendance.CheckIn.InvalidQrCode"));
         if (!IsCheckInOpen(
                 sheet.Status,
                 sheet.CheckInMethod,
@@ -934,11 +908,11 @@ public sealed class AttendanceController(
                 now))
             return await RejectAttemptAsync(
                 "CheckInClosed",
-                "签到尚未开始或已经结束。");
+                SharedResourceText.Get(localizer, "Attendance.CheckIn.NotOpen"));
         if (sheet.CheckInMethod == AttendanceCheckInMethod.Manual)
             return await RejectAttemptAsync(
                 "ManualSheet",
-                "该考勤表不支持学生在线签到。");
+                SharedResourceText.Get("Attendance.CheckIn.OnlineCheckInUnavailable"));
         if (record.CheckInAt.HasValue)
         {
             await AddCheckInAttemptAsync(
@@ -968,13 +942,13 @@ public sealed class AttendanceController(
                 request.Longitude is null)
                 return await RejectAttemptAsync(
                     "InvalidLocation",
-                    "未获取到有效的当前位置。");
+                    SharedResourceText.Get("Attendance.CheckIn.LocationMissing"));
             if (sheet.TargetLatitude is null ||
                 sheet.TargetLongitude is null ||
                 sheet.LocationRadiusMeters is null)
                 return await RejectAttemptAsync(
                     "LocationNotConfigured",
-                    "签到活动没有配置有效的位置范围。");
+                    SharedResourceText.Get("Attendance.CheckIn.LocationRangeMissing"));
             var maximumAllowedAccuracyMeters = Math.Min(
                 100d,
                 sheet.LocationRadiusMeters.Value);
@@ -985,7 +959,7 @@ public sealed class AttendanceController(
             {
                 return await RejectAttemptAsync(
                     "InsufficientAccuracy",
-                    $"当前定位精度不足，请在精度达到 {Math.Round(maximumAllowedAccuracyMeters)} 米以内后重试。");
+                    SharedResourceText.Get("Attendance.CheckIn.LocationAccuracy", Math.Round(maximumAllowedAccuracyMeters)));
             }
 
             distanceMeters = CalculateDistanceMeters(
@@ -997,7 +971,7 @@ public sealed class AttendanceController(
             {
                 return await RejectAttemptAsync(
                     "OutsideGeofence",
-                    $"当前位置距签到点约 {Math.Round(distanceMeters.Value)} 米，超出 {sheet.LocationRadiusMeters.Value} 米签到范围。",
+                    SharedResourceText.Get("Attendance.CheckIn.OutsideRadius", Math.Round(distanceMeters.Value), sheet.LocationRadiusMeters.Value),
                     distanceMeters);
             }
         }
@@ -1244,7 +1218,7 @@ public sealed class AttendanceController(
             .FirstOrDefaultAsync(cancellationToken);
         if (studentUserId.HasValue)
         {
-            var result = request.Approve ? "已通过" : "已驳回";
+            var result = request.Approve ? SharedResourceText.GetDefault("Notifications.Templates.Attendance.OutcomeApproved") : SharedResourceText.GetDefault("Notifications.Templates.Attendance.OutcomeRejected");
             await NotificationService.SendAsync(db, studentUserId.Value,
                 SharedResourceText.GetDefault("Notifications.Templates.Attendance.AppealOutcome", result),
                 request.Comment is not null
@@ -1713,23 +1687,23 @@ public sealed class AttendanceController(
         {
             new AttendanceStatusStatistics(
                 AttendanceStatus.Present,
-                "出勤",
+                SharedResourceText.Get("Attendance.Status.Present"),
                 totalPresent),
             new AttendanceStatusStatistics(
                 AttendanceStatus.Absent,
-                "缺勤",
+                SharedResourceText.Get("Attendance.Status.Absent"),
                 totalAbsent),
             new AttendanceStatusStatistics(
                 AttendanceStatus.Late,
-                "迟到",
+                SharedResourceText.Get("Attendance.Status.Late"),
                 totalLate),
             new AttendanceStatusStatistics(
                 AttendanceStatus.Leave,
-                "请假",
+                SharedResourceText.Get("Attendance.Status.Leave"),
                 totalLeave),
             new AttendanceStatusStatistics(
                 AttendanceStatus.Excused,
-                "免修",
+                SharedResourceText.Get("Attendance.Status.Excused"),
                 totalExcused)
         };
 
@@ -1757,23 +1731,23 @@ public sealed class AttendanceController(
         AttendanceCourseStatistics statistics)
     {
         using var workbook = new XLWorkbook();
-        var overview = workbook.Worksheets.Add("课程概览");
-        overview.Cell("A1").Value = "课程考勤统计";
+        var overview = workbook.Worksheets.Add(SharedResourceText.Get("Exports.AttendanceStatistics.OverviewSheet"));
+        overview.Cell("A1").Value = SharedResourceText.Get("Exports.FileNames.CourseAttendanceStatistics");
         overview.Cell("A1").Style.Font.Bold = true;
         overview.Cell("A1").Style.Font.FontSize = 16;
         overview.Cell("A1").Style.Font.FontColor = XLColor.FromHtml("#1F3A6D");
         var overviewRows = new (string Label, object? Value)[]
         {
-            ("课程", $"{statistics.Course.CourseCode} {statistics.Course.CourseName}"),
-            ("教学任务", statistics.Course.TaskNumber),
-            ("学期", statistics.Course.TermName),
-            ("学生人数", statistics.Summary.StudentCount),
-            ("已提交点名", statistics.Summary.SubmittedSheetCount),
-            ("考勤记录", statistics.Summary.RecordCount),
-            ("课程总体出勤率", statistics.Summary.OverallAttendanceRate),
-            ("全勤人数", statistics.Summary.PerfectAttendanceCount),
-            ("存在缺勤或迟到人数", statistics.Summary.AbnormalStudentCount),
-            ("统计口径", "仅统计已提交点名；出勤和迟到计为到课，免修不计入应到次数。")
+            (SharedResourceText.Get("Exports.Columns.Course"), $"{statistics.Course.CourseCode} {statistics.Course.CourseName}"),
+            (SharedResourceText.Get("Exports.AttendanceStatistics.TeachingTask"), statistics.Course.TaskNumber),
+            (SharedResourceText.Get("Exports.Columns.Term"), statistics.Course.TermName),
+            (SharedResourceText.Get("Exports.AttendanceStatistics.StudentCount"), statistics.Summary.StudentCount),
+            (SharedResourceText.Get("Exports.AttendanceStatistics.SubmittedSessions"), statistics.Summary.SubmittedSheetCount),
+            (SharedResourceText.Get("Exports.AttendanceStatistics.RecordCount"), statistics.Summary.RecordCount),
+            (SharedResourceText.Get("Exports.AttendanceStatistics.OverallRate"), statistics.Summary.OverallAttendanceRate),
+            (SharedResourceText.Get("Exports.AttendanceStatistics.PerfectCount"), statistics.Summary.PerfectAttendanceCount),
+            (SharedResourceText.Get("Exports.AttendanceStatistics.AbnormalCount"), statistics.Summary.AbnormalStudentCount),
+            (SharedResourceText.Get("Exports.AttendanceStatistics.Method"), SharedResourceText.Get("Exports.AttendanceStatistics.MethodText"))
         };
         for (var index = 0; index < overviewRows.Length; index++)
         {
@@ -1788,18 +1762,18 @@ public sealed class AttendanceController(
             else
             {
                 overview.Cell(row, 2).Value =
-                    overviewRows[index].Value?.ToString() ?? "暂无";
+                    overviewRows[index].Value?.ToString() ?? SharedResourceText.Get("Exports.AttendanceStatistics.Unavailable");
             }
         }
         overview.Column(1).Width = 22;
         overview.Column(2).Width = 58;
         overview.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
 
-        var studentSheet = workbook.Worksheets.Add("学生出勤明细");
+        var studentSheet = workbook.Worksheets.Add(SharedResourceText.Get("Exports.AttendanceStatistics.StudentSheet"));
         var studentHeaders = new[]
         {
-            "学号", "姓名", "行政班", "统计次数", "应到次数",
-            "出勤", "缺勤", "迟到", "请假", "免修", "出勤率"
+            SharedResourceText.Get("Exports.Columns.StudentNumber"), SharedResourceText.Get("Exports.Columns.Name"), SharedResourceText.Get("Exports.Columns.AdministrativeClass"), SharedResourceText.Get("Exports.AttendanceStatistics.CountedSessions"), SharedResourceText.Get("Exports.AttendanceStatistics.ExpectedSessions"),
+            SharedResourceText.Get("Attendance.Status.Present"), SharedResourceText.Get("Attendance.Status.Absent"), SharedResourceText.Get("Attendance.Status.Late"), SharedResourceText.Get("Attendance.Status.Leave"), SharedResourceText.Get("Attendance.Status.Excused"), SharedResourceText.Get("Exports.AttendanceStatistics.AttendanceRate")
         };
         WriteHeader(studentSheet, studentHeaders);
         for (var index = 0; index < statistics.Students.Count; index++)
@@ -1824,16 +1798,16 @@ public sealed class AttendanceController(
             }
             else
             {
-                studentSheet.Cell(row, 11).Value = "暂无";
+                studentSheet.Cell(row, 11).Value = SharedResourceText.Get("Exports.AttendanceStatistics.Unavailable");
             }
         }
         FinishDataSheet(studentSheet, studentHeaders.Length);
 
-        var sessionSheet = workbook.Worksheets.Add("历次点名趋势");
+        var sessionSheet = workbook.Worksheets.Add(SharedResourceText.Get("Exports.AttendanceStatistics.SessionSheet"));
         var sessionHeaders = new[]
         {
-            "日期", "点名名称", "记录数", "应到人数",
-            "出勤", "缺勤", "迟到", "请假", "免修", "出勤率"
+            SharedResourceText.Get("Exports.Columns.Date"), SharedResourceText.Get("Exports.AttendanceStatistics.SessionName"), SharedResourceText.Get("Exports.AttendanceStatistics.SessionRecords"), SharedResourceText.Get("Exports.AttendanceStatistics.ExpectedStudents"),
+            SharedResourceText.Get("Attendance.Status.Present"), SharedResourceText.Get("Attendance.Status.Absent"), SharedResourceText.Get("Attendance.Status.Late"), SharedResourceText.Get("Attendance.Status.Leave"), SharedResourceText.Get("Attendance.Status.Excused"), SharedResourceText.Get("Exports.AttendanceStatistics.AttendanceRate")
         };
         WriteHeader(sessionSheet, sessionHeaders);
         for (var index = 0; index < statistics.Sessions.Count; index++)
@@ -1858,7 +1832,7 @@ public sealed class AttendanceController(
             }
             else
             {
-                sessionSheet.Cell(row, 10).Value = "暂无";
+                sessionSheet.Cell(row, 10).Value = SharedResourceText.Get("Exports.AttendanceStatistics.Unavailable");
             }
         }
         FinishDataSheet(sessionSheet, sessionHeaders.Length);
@@ -1898,12 +1872,10 @@ public sealed class AttendanceController(
         Conflict(new ProblemDetails
         {
             Title = SharedResourceText.Get(localizer, "Attendance.Errors.Title"),
-            Detail = LocalizeAttendanceMessage(detail),
+            Detail = detail,
             Status = StatusCodes.Status409Conflict
         });
 
-    private string LocalizeAttendanceMessage(string detail) =>
-        AttendanceErrorKeys.TryGetValue(detail, out var key) ? SharedResourceText.Get(localizer, key) : detail;
 }
 
 public sealed record AttendanceSheetRequest(

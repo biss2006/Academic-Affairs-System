@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.Text.Json;
 
 namespace Jiaowu.Api.Infrastructure.AcademicCalendar;
@@ -17,7 +18,7 @@ public sealed class HolidayCnClient(HttpClient httpClient)
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("year", out var sourceYear) || sourceYear.ValueKind != JsonValueKind.Number || !sourceYear.TryGetInt32(out var parsedYear) || parsedYear != year
                 || !root.TryGetProperty("days", out var days) || days.ValueKind != JsonValueKind.Array || days.GetArrayLength() == 0
                 || !root.TryGetProperty("papers", out var papers) || papers.ValueKind != JsonValueKind.Array || papers.EnumerateArray().Any(p => p.ValueKind != JsonValueKind.String))
-                throw new InvalidOperationException("节假日数据格式无效或该年份暂无数据。");
+                throw new InvalidOperationException(SharedResourceText.Get("AcademicCalendar.Holiday.DataInvalid"));
             var seen = new HashSet<DateOnly>();
             foreach (var day in days.EnumerateArray())
             {
@@ -25,13 +26,13 @@ public sealed class HolidayCnClient(HttpClient httpClient)
                     || !day.TryGetProperty("date", out var date) || date.ValueKind != JsonValueKind.String || !DateOnly.TryParseExact(date.GetString(), "yyyy-MM-dd", out var parsedDate)
                     || parsedDate.Year != year || !seen.Add(parsedDate)
                     || !day.TryGetProperty("isOffDay", out var isOffDay) || isOffDay.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
-                    throw new InvalidOperationException("节假日数据包含无效日期。");
+                    throw new InvalidOperationException(SharedResourceText.Get("AcademicCalendar.Holiday.DateInvalid"));
             }
-            return root.Deserialize<HolidayCnYear>(JsonOptions) ?? throw new InvalidOperationException("节假日数据格式无效或该年份暂无数据。");
+            return root.Deserialize<HolidayCnYear>(JsonOptions) ?? throw new InvalidOperationException(SharedResourceText.Get("AcademicCalendar.Holiday.DataInvalid"));
         }
         catch (JsonException exception)
         {
-            throw new InvalidOperationException("节假日数据格式无效或该年份暂无数据。", exception);
+            throw new InvalidOperationException(SharedResourceText.Get("AcademicCalendar.Holiday.DataInvalid"), exception);
         }
     }
 }

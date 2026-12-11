@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using SkiaSharp;
 using Jiaowu.Api.Infrastructure.Pdf;
 
@@ -23,7 +24,7 @@ public static class TimetablePdfExporter
         string? fontPath = null)
     {
         if (timetables.Count == 0)
-            throw new ArgumentException("至少需要一张课表。", nameof(timetables));
+            throw new ArgumentException(SharedResourceText.Get("Exports.Timetable.MissingTimetable"), nameof(timetables));
 
         using var typeface = PdfTypefaceResolver.ResolveChineseTypeface(fontPath);
         using var stream = new MemoryStream();
@@ -55,19 +56,19 @@ public static class TimetablePdfExporter
         canvas.DrawRect(14, 14, PageWidth - 28, PageHeight - 28, frame);
 
         DrawText(canvas, typeface, timetable.Subject.Name, Margin, 53, 19, Ink, bold: true);
-        DrawText(canvas, typeface, "课程表", PageWidth - Margin, 53, 11, Accent, SKTextAlign.Right, true);
+        DrawText(canvas, typeface, SharedResourceText.Get("Exports.Timetable.PageTitle"), PageWidth - Margin, 53, 11, Accent, SKTextAlign.Right, true);
         DrawText(canvas, typeface,
             $"{timetable.Subject.Code} · {timetable.Term.Name}" +
             (timetable.Plan is null ? "" : $" · {timetable.Plan.Version} · {PlanStatus(timetable.Plan.Status)}"),
             Margin, 74, 9, Muted);
         DrawText(canvas, typeface,
-            $"导出时间：{DateTime.Now:yyyy-MM-dd HH:mm}",
+            SharedResourceText.Get("Exports.Timetable.ExportedAt", DateTime.Now),
             PageWidth - Margin, 74, 8, Muted, SKTextAlign.Right);
         using var titleRule = new SKPaint { Color = Rule, StrokeWidth = .8f };
         canvas.DrawLine(Margin, 86, PageWidth - Margin, 86, titleRule);
 
         var widths = new[] { 84f, 101f, 101f, 101f, 101f, 101f, 101f, 101f };
-        var headers = new[] { "节次 / 时间", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日" };
+        var headers = new[] { SharedResourceText.Get("Exports.Timetable.PeriodHeader"), SharedResourceText.Get("Exports.Timetable.Weekdays.Monday"), SharedResourceText.Get("Exports.Timetable.Weekdays.Tuesday"), SharedResourceText.Get("Exports.Timetable.Weekdays.Wednesday"), SharedResourceText.Get("Exports.Timetable.Weekdays.Thursday"), SharedResourceText.Get("Exports.Timetable.Weekdays.Friday"), SharedResourceText.Get("Exports.Timetable.Weekdays.Saturday"), SharedResourceText.Get("Exports.Timetable.Weekdays.Sunday") };
         const float headerHeight = 24;
         const float rowHeight = 46;
         var y = 103f;
@@ -90,7 +91,7 @@ public static class TimetablePdfExporter
             using var leftFill = new SKPaint { Color = Pale, Style = SKPaintStyle.Fill };
             canvas.DrawRect(Margin, rowY, widths[0], rowHeight, leftFill);
             var slot = timetable.Slots.FirstOrDefault(item => item.PeriodNumber == period);
-            DrawText(canvas, typeface, $"第 {period} 节", Margin + widths[0] / 2, rowY + 18, 8.5f,
+            DrawText(canvas, typeface, SharedResourceText.Get("Exports.Timetable.Period", period), Margin + widths[0] / 2, rowY + 18, 8.5f,
                 Ink, SKTextAlign.Center, true);
             if (slot is not null)
                 DrawText(canvas, typeface, $"{slot.StartsAt:HH\\:mm}-{slot.EndsAt:HH\\:mm}",
@@ -191,14 +192,14 @@ public static class TimetablePdfExporter
         using var heading = new SKPaint { Color = new SKColor(128, 92, 39), Style = SKPaintStyle.Fill };
         canvas.DrawRect(14, 14, PageWidth - 28, PageHeight - 28, frame);
         DrawText(canvas, typeface, timetable.Subject.Name, Margin, 53, 19, Ink, bold: true);
-        DrawText(canvas, typeface, "非排时课程", PageWidth - Margin, 53, 11, Accent, SKTextAlign.Right, true);
+        DrawText(canvas, typeface, SharedResourceText.Get("Exports.Timetable.UnscheduledTitle"), PageWidth - Margin, 53, 11, Accent, SKTextAlign.Right, true);
         DrawText(canvas, typeface, $"{timetable.Subject.Code} · {timetable.Term.Name}", Margin, 74, 9, Muted);
         canvas.DrawLine(Margin, 86, PageWidth - Margin, 86, titleRule);
 
         const float contentY = 107;
         const float rowHeight = 43;
         canvas.DrawRoundRect(new SKRect(Margin, contentY, PageWidth - Margin, contentY + 26), 3, 3, heading);
-        DrawText(canvas, typeface, "非排时课程（不占正常上课时间与场地）", Margin + 12, contentY + 17, 9,
+        DrawText(canvas, typeface, SharedResourceText.Get("Exports.Timetable.UnscheduledHeading"), Margin + 12, contentY + 17, 9,
             SKColors.White, bold: true);
         for (var index = 0; index < courses.Count; index++)
         {
@@ -213,7 +214,7 @@ public static class TimetablePdfExporter
             DrawText(canvas, typeface, $"{course.CourseCode} · {course.CourseName}", Margin + 12, rowY + 16,
                 9, Ink, bold: true);
             DrawText(canvas, typeface,
-                $"教师：{string.Join('、', course.TeacherNames)} · 第 {course.StartWeek}-{course.EndWeek} 周 · 每周 {course.WeeklyHours} 学时",
+                SharedResourceText.Get("Exports.Timetable.UnscheduledInfo", string.Join(SharedResourceText.Get("ApprovalForms.Formatting.ListSeparator"), course.TeacherNames), course.StartWeek, course.EndWeek, course.WeeklyHours),
                 Margin + 12, rowY + 31, 8, Muted);
             canvas.DrawLine(Margin, rowY + rowHeight, PageWidth - Margin, rowY + rowHeight, titleRule);
         }
@@ -233,23 +234,23 @@ public static class TimetablePdfExporter
 
     private static string EntryText(TimetableEntryDto entry) =>
         entry.IsExperiment
-            ? $"【实验】{entry.ExperimentProjectName}\n" +
+            ? SharedResourceText.Get("Exports.Timetable.LabTitle", entry.ExperimentProjectName) + "\n" +
               $"{entry.CourseName} · {ArrangementMode(entry)}\n" +
-              $"实验日：{entry.ExperimentDate:yyyy/M/d} · 第 {entry.StartPeriod}-{entry.StartPeriod + entry.PeriodCount - 1} 节\n" +
-              $"{string.Join('、', entry.TeacherNames)} · {Location(entry)}"
+              SharedResourceText.Get("Exports.Timetable.PdfLabDateAndPeriods", entry.ExperimentDate, entry.StartPeriod, entry.StartPeriod + entry.PeriodCount - 1) +
+              $"{string.Join(SharedResourceText.Get("ApprovalForms.Formatting.ListSeparator"), entry.TeacherNames)} · {Location(entry)}"
             : entry.IsExam
-            ? $"【考试】{entry.CourseName}\n" +
-              $"考试日：{entry.ExamDate:yyyy/M/d} · 第 {entry.StartPeriod}-{entry.StartPeriod + entry.PeriodCount - 1} 节\n" +
-              $"{string.Join('、', entry.TeacherNames)} · {Location(entry)}"
-            : $"{(entry.Kind == Domain.Academic.ScheduleEntryKind.Experiment ? "【实验课】" : "")}{entry.CourseName}\n" +
-              $"{string.Join('、', entry.TeacherNames)} · {Location(entry)}\n" +
-              $"第 {entry.StartWeek}-{entry.EndWeek} 周";
+            ? SharedResourceText.Get("Exports.Timetable.ExamTitle", entry.CourseName) + "\n" +
+              SharedResourceText.Get("Exports.Timetable.PdfExamDateAndPeriods", entry.ExamDate, entry.StartPeriod, entry.StartPeriod + entry.PeriodCount - 1) +
+              $"{string.Join(SharedResourceText.Get("ApprovalForms.Formatting.ListSeparator"), entry.TeacherNames)} · {Location(entry)}"
+            : (entry.Kind == Domain.Academic.ScheduleEntryKind.Experiment ? SharedResourceText.Get("Exports.Timetable.LabPrefix") : "") + $"{entry.CourseName}\n" +
+              $"{string.Join(SharedResourceText.Get("ApprovalForms.Formatting.ListSeparator"), entry.TeacherNames)} · {Location(entry)}\n" +
+              SharedResourceText.Get("Exports.Timetable.PdfWeeks", entry.StartWeek, entry.EndWeek);
 
     private static string ArrangementMode(TimetableEntryDto entry) => entry.ExperimentArrangementMode switch
     {
-        Domain.Academic.ExperimentArrangementMode.Centralized => "集中安排",
-        Domain.Academic.ExperimentArrangementMode.SelfScheduled => "自主预约",
-        _ => "实验安排"
+        Domain.Academic.ExperimentArrangementMode.Centralized => SharedResourceText.Get("Exports.Timetable.CentralizedLab"),
+        Domain.Academic.ExperimentArrangementMode.SelfScheduled => SharedResourceText.Get("Exports.Timetable.SelfScheduledLab"),
+        _ => SharedResourceText.Get("Exports.Timetable.LabArrangement")
     };
 
     private static string Location(TimetableEntryDto entry) => string.Join(" · ", new[]
@@ -312,15 +313,15 @@ public static class TimetablePdfExporter
     {
         var footerY = PageHeight - 31;
         canvas.DrawLine(Margin, footerY - 12, PageWidth - Margin, footerY - 12, titleRule);
-        DrawText(canvas, typeface, $"{brandShortName} · 课表导出", Margin, footerY, 7.5f, Muted);
-        DrawText(canvas, typeface, $"第 {page} 页", PageWidth - Margin, footerY, 7.5f, Muted,
+        DrawText(canvas, typeface, SharedResourceText.Get("Exports.Timetable.Footer", brandShortName), Margin, footerY, 7.5f, Muted);
+        DrawText(canvas, typeface, SharedResourceText.Get("Exports.Timetable.PageNumber", page), PageWidth - Margin, footerY, 7.5f, Muted,
             SKTextAlign.Right);
     }
 
     private static string PlanStatus(Domain.Academic.SchedulePlanStatus status) => status switch
     {
-        Domain.Academic.SchedulePlanStatus.Draft => "草稿",
-        Domain.Academic.SchedulePlanStatus.Published => "已发布",
-        _ => "已归档"
+        Domain.Academic.SchedulePlanStatus.Draft => SharedResourceText.Get("Exports.Timetable.PlanDraft"),
+        Domain.Academic.SchedulePlanStatus.Published => SharedResourceText.Get("Exports.Timetable.PlanPublished"),
+        _ => SharedResourceText.Get("Exports.Timetable.PlanArchived")
     };
 }

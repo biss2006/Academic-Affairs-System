@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +18,7 @@ public sealed class MakeupExamArrangementService(AppDbContext db)
         CancellationToken cancellationToken)
     {
         if (!assignClassrooms && !assignInvigilators)
-            return ExamArrangementResult.Fail("请至少选择分配考场或分配监考教师。");
+            return ExamArrangementResult.Fail(SharedResourceText.Get("MakeupExams.Assignments.RoomOrInvigilatorRequired"));
 
         var plan = await db.MakeupExamPlans
             .Include(x => x.AcademicTerm)
@@ -35,16 +36,16 @@ public sealed class MakeupExamArrangementService(AppDbContext db)
         if (plan is null)
             return ExamArrangementResult.Fail("补考计划不存在。");
         if (plan.Status != MakeupExamPlanStatus.Draft)
-            return ExamArrangementResult.Fail("只有草稿状态的补考计划可以自动编排。");
+            return ExamArrangementResult.Fail(SharedResourceText.Get("MakeupExams.Plan.DraftOnlyForAutomaticArrangement"));
 
         var requestedIds = (requestedSessionIds ?? [])
             .Distinct()
             .ToHashSet();
         if (requestedIds.Count > 100)
-            return ExamArrangementResult.Fail("一次最多处理100个补考场次。");
+            return ExamArrangementResult.Fail(SharedResourceText.Get("MakeupExams.Assignments.BatchLimit"));
         if (requestedIds.Count > 0 &&
             plan.Sessions.Count(x => requestedIds.Contains(x.Id)) != requestedIds.Count)
-            return ExamArrangementResult.Fail("所选场次不存在或不属于当前补考计划。");
+            return ExamArrangementResult.Fail(SharedResourceText.Get("MakeupExams.Session.NotInPlan"));
 
         var sessions = plan.Sessions
             .Where(x => requestedIds.Count == 0 || requestedIds.Contains(x.Id))

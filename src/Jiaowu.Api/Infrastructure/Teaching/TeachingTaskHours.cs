@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 
 namespace Jiaowu.Api.Infrastructure.Teaching;
@@ -87,14 +88,11 @@ public static class TeachingTaskHours
 
         if (schedulingMode == TeachingTaskSchedulingMode.Standard)
         {
-            return $"课程“{course.Name}”总学时为 {course.TotalHours}，其中实践学时 " +
-                   $"{course.PracticeHours}；理论课和实验课均应进入课表。当前第 " +
-                   $"{startWeek}—{endWeek} 周、每周 {weeklyHours} 学时，共 " +
-                   $"{plannedHours} 学时。请调整授课周次或周学时。";
+            return SharedResourceText.Get("TeachingTasks.Hours.StandardMismatch",
+                course.Name, course.TotalHours, course.PracticeHours, startWeek, endWeek, weeklyHours, plannedHours);
         }
 
-        return $"课程“{course.Name}”总学时为 {course.TotalHours}；当前第 " +
-               $"{startWeek}—{endWeek} 周、每周 {weeklyHours} 学时，共 " +
-               $"{plannedHours} 学时。请调整授课周次或周学时。";
+        return SharedResourceText.Get("TeachingTasks.Hours.TotalMismatch",
+            course.Name, course.TotalHours, startWeek, endWeek, weeklyHours, plannedHours);
     }
 }

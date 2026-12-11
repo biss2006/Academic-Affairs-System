@@ -1958,4 +1958,349 @@
   <data name="Notifications.Templates.CourseSelection.RoundResult.Title" xml:space="preserve"><value>{0}结果</value></data>
   <data name="Notifications.Templates.CourseSelection.RoundResult.TruncatedCourseName" xml:space="preserve"><value>《{0}…》</value></data>
   <data name="Curriculum.Completion.NoMatchingPublishedPlan" xml:space="preserve"><value>未匹配已发布的培养方案</value></data>
+  <data name="ExcelImport.Templates.BaseDataSheet" xml:space="preserve"><value>数据导入</value></data>
+  <data name="ExcelImport.Templates.CoursesSheet" xml:space="preserve"><value>课程库导入</value></data>
+  <data name="ExcelImport.Templates.DormitoryHygieneSheet" xml:space="preserve"><value>宿舍卫生成绩导入</value></data>
+  <data name="ExcelImport.Templates.HousingSheet" xml:space="preserve"><value>宿舍基础数据</value></data>
+  <data name="ExcelImport.Templates.PersonnelSheet" xml:space="preserve"><value>档案导入</value></data>
+  <data name="Exports.Columns.AcademicYear" xml:space="preserve"><value>学年</value></data>
+  <data name="Exports.Columns.Address" xml:space="preserve"><value>地址</value></data>
+  <data name="Exports.Columns.AdministrativeClassCode" xml:space="preserve"><value>行政班编码</value></data>
+  <data name="Exports.Columns.AssessmentMethod" xml:space="preserve"><value>考核方式</value></data>
+  <data name="Exports.Columns.BedNumber" xml:space="preserve"><value>床位号</value></data>
+  <data name="Exports.Columns.BedStatus" xml:space="preserve"><value>床位状态</value></data>
+  <data name="Exports.Columns.BeddingTidiness" xml:space="preserve"><value>床铺整洁</value></data>
+  <data name="Exports.Columns.BelongingsOrganization" xml:space="preserve"><value>物品摆放</value></data>
+  <data name="Exports.Columns.Biography" xml:space="preserve"><value>个人简介</value></data>
+  <data name="Exports.Columns.BuildingGenderPolicy" xml:space="preserve"><value>楼栋住宿性别</value></data>
+  <data name="Exports.Columns.BuildingStatus" xml:space="preserve"><value>楼栋状态</value></data>
+  <data name="Exports.Columns.CampusCode" xml:space="preserve"><value>校区编码</value></data>
+  <data name="Exports.Columns.Capacity" xml:space="preserve"><value>容量</value></data>
+  <data name="Exports.Columns.CatalogCourseCode" xml:space="preserve"><value>课程编码</value></data>
+  <data name="Exports.Columns.CheckInDate" xml:space="preserve"><value>入住日期</value></data>
+  <data name="Exports.Columns.ClassroomType" xml:space="preserve"><value>教室类型</value></data>
+  <data name="Exports.Columns.Code" xml:space="preserve"><value>编码</value></data>
+  <data name="Exports.Columns.CounselorNumber" xml:space="preserve"><value>辅导员工号</value></data>
+  <data name="Exports.Columns.CourseCategoryCode" xml:space="preserve"><value>课程分类编码</value></data>
+  <data name="Exports.Columns.CourseDescription" xml:space="preserve"><value>课程简介</value></data>
+  <data name="Exports.Columns.CourseNature" xml:space="preserve"><value>课程性质</value></data>
+  <data name="Exports.Columns.Credits" xml:space="preserve"><value>学分</value></data>
+  <data name="Exports.Columns.CurrentCourses" xml:space="preserve"><value>正在修读课程</value></data>
+  <data name="Exports.Columns.CurrentTerm" xml:space="preserve"><value>当前学期</value></data>
+  <data name="Exports.Columns.DateOfBirth" xml:space="preserve"><value>出生日期</value></data>
+  <data name="Exports.Columns.DegreeType" xml:space="preserve"><value>学位类型</value></data>
+  <data name="Exports.Columns.DisciplineViolation" xml:space="preserve"><value>是否违纪</value></data>
+  <data name="Exports.Columns.DisplayName" xml:space="preserve"><value>名称</value></data>
+  <data name="Exports.Columns.DormBuilding" xml:space="preserve"><value>宿舍楼</value></data>
+  <data name="Exports.Columns.DormBuildingCode" xml:space="preserve"><value>楼栋编码</value></data>
+  <data name="Exports.Columns.DormBuildingName" xml:space="preserve"><value>楼栋名称</value></data>
+  <data name="Exports.Columns.EmploymentStatus" xml:space="preserve"><value>任职状态</value></data>
+  <data name="Exports.Columns.Enabled" xml:space="preserve"><value>启用状态</value></data>
+  <data name="Exports.Columns.EndDate" xml:space="preserve"><value>结束日期</value></data>
+  <data name="Exports.Columns.EnglishName" xml:space="preserve"><value>英文姓名</value></data>
+  <data name="Exports.Columns.EnglishTitle" xml:space="preserve"><value>英文名称</value></data>
+  <data name="Exports.Columns.EnrollmentCohort" xml:space="preserve"><value>入学年级</value></data>
+  <data name="Exports.Columns.EnrollmentDate" xml:space="preserve"><value>入学日期</value></data>
+  <data name="Exports.Columns.Equipment" xml:space="preserve"><value>设备</value></data>
+  <data name="Exports.Columns.Ethnicity" xml:space="preserve"><value>民族</value></data>
+  <data name="Exports.Columns.FacilitiesCleanliness" xml:space="preserve"><value>设施卫生</value></data>
+  <data name="Exports.Columns.Floor" xml:space="preserve"><value>楼层</value></data>
+  <data name="Exports.Columns.FloorCleanliness" xml:space="preserve"><value>地面卫生</value></data>
+  <data name="Exports.Columns.FloorCount" xml:space="preserve"><value>楼层数</value></data>
+  <data name="Exports.Columns.GradeEvaluationMethod" xml:space="preserve"><value>成绩评价方式</value></data>
+  <data name="Exports.Columns.HireDate" xml:space="preserve"><value>入职日期</value></data>
+  <data name="Exports.Columns.IdentityNumber" xml:space="preserve"><value>证件号码</value></data>
+  <data name="Exports.Columns.IssueDescription" xml:space="preserve"><value>问题说明</value></data>
+  <data name="Exports.Columns.LectureHours" xml:space="preserve"><value>讲授学时</value></data>
+  <data name="Exports.Columns.Nationality" xml:space="preserve"><value>国籍</value></data>
+  <data name="Exports.Columns.NativePlace" xml:space="preserve"><value>籍贯</value></data>
+  <data name="Exports.Columns.OccupantStudentNumber" xml:space="preserve"><value>入住学生学号</value></data>
+  <data name="Exports.Columns.OfferingCollegeCode" xml:space="preserve"><value>开课学院编码</value></data>
+  <data name="Exports.Columns.ParentBuildingCode" xml:space="preserve"><value>所属教学楼编码</value></data>
+  <data name="Exports.Columns.ParentCampusCode" xml:space="preserve"><value>所属校区编码</value></data>
+  <data name="Exports.Columns.ParentCollegeCode" xml:space="preserve"><value>所属学院编码</value></data>
+  <data name="Exports.Columns.ParentMajorCode" xml:space="preserve"><value>所属专业编码</value></data>
+  <data name="Exports.Columns.PoliticalStatus" xml:space="preserve"><value>政治面貌</value></data>
+  <data name="Exports.Columns.PostalCode" xml:space="preserve"><value>邮政编码</value></data>
+  <data name="Exports.Columns.PracticeHours" xml:space="preserve"><value>实践学时</value></data>
+  <data name="Exports.Columns.ProfessionalTitle" xml:space="preserve"><value>职称</value></data>
+  <data name="Exports.Columns.ProgramLength" xml:space="preserve"><value>学制</value></data>
+  <data name="Exports.Columns.Qq" xml:space="preserve"><value>QQ</value></data>
+  <data name="Exports.Columns.RegisteredAddress" xml:space="preserve"><value>户籍地址</value></data>
+  <data name="Exports.Columns.ResidentialAddress" xml:space="preserve"><value>现居住地址</value></data>
+  <data name="Exports.Columns.RoomFloor" xml:space="preserve"><value>所在楼层</value></data>
+  <data name="Exports.Columns.RoomGenderPolicy" xml:space="preserve"><value>房间住宿性别</value></data>
+  <data name="Exports.Columns.RoomNumber" xml:space="preserve"><value>房间号</value></data>
+  <data name="Exports.Columns.RoomStatus" xml:space="preserve"><value>房间状态</value></data>
+  <data name="Exports.Columns.SafetyCompliance" xml:space="preserve"><value>安全规范</value></data>
+  <data name="Exports.Columns.ShortName" xml:space="preserve"><value>简称</value></data>
+  <data name="Exports.Columns.SortOrder" xml:space="preserve"><value>排序</value></data>
+  <data name="Exports.Columns.StartDate" xml:space="preserve"><value>开始日期</value></data>
+  <data name="Exports.Columns.StudentStatus" xml:space="preserve"><value>学籍状态</value></data>
+  <data name="Exports.Columns.TeacherNumber" xml:space="preserve"><value>工号</value></data>
+  <data name="Exports.Columns.TeacherType" xml:space="preserve"><value>教师类别</value></data>
+  <data name="Exports.Columns.TermSeason" xml:space="preserve"><value>学期季</value></data>
+  <data name="Exports.Columns.TotalCredits" xml:space="preserve"><value>总学分</value></data>
+  <data name="Exports.Columns.TotalHours" xml:space="preserve"><value>总学时</value></data>
+  <data name="Exports.Columns.VenueNature" xml:space="preserve"><value>教学场地性质</value></data>
+  <data name="Exports.Sheets.BaseData" xml:space="preserve"><value>基础数据</value></data>
+  <data name="Exports.Sheets.Building" xml:space="preserve"><value>教学楼</value></data>
+  <data name="Exports.Sheets.Campus" xml:space="preserve"><value>校区</value></data>
+  <data name="Exports.Sheets.Class" xml:space="preserve"><value>行政班</value></data>
+  <data name="Exports.Sheets.Classroom" xml:space="preserve"><value>教室</value></data>
+  <data name="Exports.Sheets.College" xml:space="preserve"><value>学院</value></data>
+  <data name="Exports.Sheets.CourseCatalog" xml:space="preserve"><value>课程库</value></data>
+  <data name="Exports.Sheets.CourseCategory" xml:space="preserve"><value>课程分类</value></data>
+  <data name="Exports.Sheets.CurrentCourseEnrollments" xml:space="preserve"><value>学生正在修读课程</value></data>
+  <data name="Exports.Sheets.DormitoryData" xml:space="preserve"><value>宿舍基础数据</value></data>
+  <data name="Exports.Sheets.Major" xml:space="preserve"><value>专业</value></data>
+  <data name="Exports.Sheets.StudentRegistry" xml:space="preserve"><value>学生档案</value></data>
+  <data name="Exports.Sheets.TeacherRegistry" xml:space="preserve"><value>教师档案</value></data>
+  <data name="Exports.Sheets.Term" xml:space="preserve"><value>学期</value></data>
+  <data name="Attendance.CheckIn.InvalidQrCode" xml:space="preserve"><value>签到二维码已失效，请重新扫描教师当前展示的二维码。</value></data>
+  <data name="Attendance.CheckIn.LocationAccuracy" xml:space="preserve"><value>当前定位精度不足，请在精度达到 {0} 米以内后重试。</value></data>
+  <data name="Attendance.CheckIn.LocationMissing" xml:space="preserve"><value>未获取到有效的当前位置。</value></data>
+  <data name="Attendance.CheckIn.LocationRangeMissing" xml:space="preserve"><value>签到活动没有配置有效的位置范围。</value></data>
+  <data name="Attendance.CheckIn.OnlineCheckInUnavailable" xml:space="preserve"><value>该考勤表不支持学生在线签到。</value></data>
+  <data name="Attendance.CheckIn.OutsideRadius" xml:space="preserve"><value>当前位置距签到点约 {0} 米，超出 {1} 米签到范围。</value></data>
+  <data name="Auth.Captcha.MathImage" xml:space="preserve"><value>请计算图片中的算式</value></data>
+  <data name="Auth.Captcha.OneClick" xml:space="preserve"><value>请确认你是真人</value></data>
+  <data name="Auth.Captcha.Selection" xml:space="preserve"><value>请选择与图片中字符相同的一项</value></data>
+  <data name="Auth.Captcha.TextImage" xml:space="preserve"><value>请输入图中的字符</value></data>
+  <data name="Notifications.Audience.AllWithinScope" xml:space="preserve"><value>当前权限范围内全部账号</value></data>
+  <data name="Notifications.Audience.SearchKeyword" xml:space="preserve"><value>关键词“{0}”</value></data>
+  <data name="Notifications.Audience.SelectedClass" xml:space="preserve"><value>指定行政班</value></data>
+  <data name="Notifications.Audience.SelectedCollege" xml:space="preserve"><value>指定学院</value></data>
+  <data name="Notifications.Audience.SelectedRecipientCount" xml:space="preserve"><value>指定收件人（{0} 人）</value></data>
+  <data name="Notifications.Audience.SelectedTeachingClass" xml:space="preserve"><value>指定教学班</value></data>
+  <data name="Notifications.Templates.Approvals.GradeChangePendingDetail" xml:space="preserve"><value>{0} — 《{1}》{2}→{3}</value></data>
+  <data name="Notifications.Templates.Attendance.OutcomeApproved" xml:space="preserve"><value>已通过</value></data>
+  <data name="Notifications.Templates.Attendance.OutcomeRejected" xml:space="preserve"><value>已驳回</value></data>
+  <data name="Notifications.Templates.CourseSelection.WaitlistCancelledDetail" xml:space="preserve"><value>管理员已将你移出“{0}”候补队列。</value></data>
+  <data name="Notifications.Templates.CourseSelection.WaitlistExpiredDetail" xml:space="preserve"><value>“{0}”候补未能递补：{1}</value></data>
+  <data name="Notifications.Templates.CourseSelection.WaitlistPromotedDetail" xml:space="preserve"><value>“{0}”已释放名额，你已自动进入正式选课名单。</value></data>
+  <data name="Notifications.Templates.GraduationTheses.AdvisorApproved" xml:space="preserve"><value>导师已通过论文审核</value></data>
+  <data name="Notifications.Templates.GraduationTheses.AdvisorReturned" xml:space="preserve"><value>导师退回论文修改</value></data>
+  <data name="Notifications.Templates.GraduationTheses.DefensePending" xml:space="preserve"><value>毕业论文答辩待办理</value></data>
+  <data name="Notifications.Templates.GraduationTheses.DefenseRepeatRequired" xml:space="preserve"><value>毕业论文需要补答辩</value></data>
+  <data name="Notifications.Templates.GraduationTheses.DefenseRescheduled" xml:space="preserve"><value>毕业论文答辩安排已变更</value></data>
+  <data name="Notifications.Templates.GraduationTheses.DefenseResultsPublished" xml:space="preserve"><value>毕业论文答辩结果已发布</value></data>
+  <data name="Notifications.Templates.GraduationTheses.DefenseRevisionRequired" xml:space="preserve"><value>毕业论文答辩后需要修改</value></data>
+  <data name="Notifications.Templates.GraduationTheses.DefenseScheduled" xml:space="preserve"><value>毕业论文答辩安排 · {0}</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ManuscriptPending" xml:space="preserve"><value>毕业论文待审核</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ReviewerApproved" xml:space="preserve"><value>论文评阅同意答辩</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ReviewerPending" xml:space="preserve"><value>毕业论文待评阅</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ReviewerReturned" xml:space="preserve"><value>论文评阅退回修改</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ThesisName" xml:space="preserve"><value>《{0}》</value></data>
+  <data name="Notifications.Templates.Warnings.StudentDetail" xml:space="preserve"><value>{0}：{1}</value></data>
+  <data name="OtherExams.Messages.NotesLength" xml:space="preserve"><value>备注不能超过 500 个字符。</value></data>
+  <data name="Passkey.Credentials.AccountLimit" xml:space="preserve"><value>每个账号最多保存 {0} 个 Passkey。</value></data>
+  <data name="VenueDisplay.Announcements.ContentLength" xml:space="preserve"><value>公告内容需为 1 至 1000 个字符。</value></data>
+  <data name="VenueDisplay.Announcements.EndAfterStart" xml:space="preserve"><value>结束时间必须晚于开始时间。</value></data>
+  <data name="VenueDisplay.Announcements.SchoolTargetNotAllowed" xml:space="preserve"><value>全校公告不应指定目标。</value></data>
+  <data name="VenueDisplay.Announcements.ScopeTargetRequired" xml:space="preserve"><value>请选择公告投放目标。</value></data>
+  <data name="VenueDisplay.Announcements.TitleLength" xml:space="preserve"><value>公告标题需为 1 至 120 个字符。</value></data>
+  <data name="Attendance.Status.Absent" xml:space="preserve"><value>缺勤</value></data>
+  <data name="Attendance.Status.Excused" xml:space="preserve"><value>免修</value></data>
+  <data name="Attendance.Status.Late" xml:space="preserve"><value>迟到</value></data>
+  <data name="Attendance.Status.Leave" xml:space="preserve"><value>请假</value></data>
+  <data name="Attendance.Status.Present" xml:space="preserve"><value>出勤</value></data>
+  <data name="Exports.AttendanceStatistics.AbnormalCount" xml:space="preserve"><value>存在缺勤或迟到人数</value></data>
+  <data name="Exports.AttendanceStatistics.AttendanceRate" xml:space="preserve"><value>出勤率</value></data>
+  <data name="Exports.AttendanceStatistics.CountedSessions" xml:space="preserve"><value>统计次数</value></data>
+  <data name="Exports.AttendanceStatistics.ExpectedSessions" xml:space="preserve"><value>应到次数</value></data>
+  <data name="Exports.AttendanceStatistics.ExpectedStudents" xml:space="preserve"><value>应到人数</value></data>
+  <data name="Exports.AttendanceStatistics.Method" xml:space="preserve"><value>统计口径</value></data>
+  <data name="Exports.AttendanceStatistics.MethodText" xml:space="preserve"><value>仅统计已提交点名；出勤和迟到计为到课，免修不计入应到次数。</value></data>
+  <data name="Exports.AttendanceStatistics.OverallRate" xml:space="preserve"><value>课程总体出勤率</value></data>
+  <data name="Exports.AttendanceStatistics.OverviewSheet" xml:space="preserve"><value>课程概览</value></data>
+  <data name="Exports.AttendanceStatistics.PerfectCount" xml:space="preserve"><value>全勤人数</value></data>
+  <data name="Exports.AttendanceStatistics.RecordCount" xml:space="preserve"><value>考勤记录</value></data>
+  <data name="Exports.AttendanceStatistics.SessionName" xml:space="preserve"><value>点名名称</value></data>
+  <data name="Exports.AttendanceStatistics.SessionRecords" xml:space="preserve"><value>记录数</value></data>
+  <data name="Exports.AttendanceStatistics.SessionSheet" xml:space="preserve"><value>历次点名趋势</value></data>
+  <data name="Exports.AttendanceStatistics.StudentCount" xml:space="preserve"><value>学生人数</value></data>
+  <data name="Exports.AttendanceStatistics.StudentSheet" xml:space="preserve"><value>学生出勤明细</value></data>
+  <data name="Exports.AttendanceStatistics.SubmittedSessions" xml:space="preserve"><value>已提交点名</value></data>
+  <data name="Exports.AttendanceStatistics.TeachingTask" xml:space="preserve"><value>教学任务</value></data>
+  <data name="Exports.AttendanceStatistics.Unavailable" xml:space="preserve"><value>暂无</value></data>
+  <data name="Exports.Columns.AttendanceStatus" xml:space="preserve"><value>考勤状态</value></data>
+  <data name="Exports.ImportErrors.Details" xml:space="preserve"><value>错误说明</value></data>
+  <data name="Exports.ImportErrors.Note" xml:space="preserve"><value>该文件只包含服务端校验结果，原始导入文件不会被系统留存。</value></data>
+  <data name="Exports.ImportErrors.Title" xml:space="preserve"><value>导入错误</value></data>
+  <data name="Exports.VenueDisplay.BuildingVacancy" xml:space="preserve"><value>教学楼空余教室</value></data>
+  <data name="Exports.VenueDisplay.ClassroomToday" xml:space="preserve"><value>教室当天课程</value></data>
+  <data name="Exports.VenueDisplay.DisplayType" xml:space="preserve"><value>展牌类型</value></data>
+  <data name="Exports.VenueDisplay.RelativeLink" xml:space="preserve"><value>相对链接</value></data>
+  <data name="Exports.VenueDisplay.Venue" xml:space="preserve"><value>场地</value></data>
+  <data name="Exports.Timetable.CentralizedLab" xml:space="preserve"><value>集中安排</value></data>
+  <data name="Exports.Timetable.ExamTitle" xml:space="preserve"><value>【考试】{0}</value></data>
+  <data name="Exports.Timetable.ExamsIncluded" xml:space="preserve"><value> · 已融入 {0} 场考试</value></data>
+  <data name="Exports.Timetable.ExcelDateAndPeriods" xml:space="preserve"><value>{0:yyyy-MM-dd} · 第 {1}-{2} 节</value></data>
+  <data name="Exports.Timetable.ExportedAt" xml:space="preserve"><value>导出时间：{0:yyyy-MM-dd HH:mm}</value></data>
+  <data name="Exports.Timetable.Footer" xml:space="preserve"><value>{0} · 课表导出</value></data>
+  <data name="Exports.Timetable.LabArrangement" xml:space="preserve"><value>实验安排</value></data>
+  <data name="Exports.Timetable.LabPrefix" xml:space="preserve"><value>【实验课】</value></data>
+  <data name="Exports.Timetable.LabTitle" xml:space="preserve"><value>【实验】{0}</value></data>
+  <data name="Exports.Timetable.LabsIncluded" xml:space="preserve"><value> · 已融入 {0} 场实验</value></data>
+  <data name="Exports.Timetable.MissingTimetable" xml:space="preserve"><value>至少需要一张课表。</value></data>
+  <data name="Exports.Timetable.NoTimetable" xml:space="preserve"><value>本学期暂无可用课表版本</value></data>
+  <data name="Exports.Timetable.PageNumber" xml:space="preserve"><value>第 {0} 页</value></data>
+  <data name="Exports.Timetable.PageTitle" xml:space="preserve"><value>课程表</value></data>
+  <data name="Exports.Timetable.PdfExamDateAndPeriods" xml:space="preserve"><value>考试日：{0:yyyy/M/d} · 第 {1}-{2} 节
+</value></data>
+  <data name="Exports.Timetable.PdfLabDateAndPeriods" xml:space="preserve"><value>实验日：{0:yyyy/M/d} · 第 {1}-{2} 节
+</value></data>
+  <data name="Exports.Timetable.PdfWeeks" xml:space="preserve"><value>第 {0}-{1} 周</value></data>
+  <data name="Exports.Timetable.Period" xml:space="preserve"><value>第 {0} 节</value></data>
+  <data name="Exports.Timetable.PeriodHeader" xml:space="preserve"><value>节次 / 时间</value></data>
+  <data name="Exports.Timetable.PlanArchived" xml:space="preserve"><value>已归档</value></data>
+  <data name="Exports.Timetable.PlanDraft" xml:space="preserve"><value>草稿</value></data>
+  <data name="Exports.Timetable.PlanPublished" xml:space="preserve"><value>已发布</value></data>
+  <data name="Exports.Timetable.SelfScheduledLab" xml:space="preserve"><value>自主预约</value></data>
+  <data name="Exports.Timetable.SheetName" xml:space="preserve"><value>课表</value></data>
+  <data name="Exports.Timetable.Title" xml:space="preserve"><value>{0} · {1}课表</value></data>
+  <data name="Exports.Timetable.UnpublishedWithActivities" xml:space="preserve"><value>固定课表尚未发布{0} · 导出时间：{1:yyyy-MM-dd HH:mm}</value></data>
+  <data name="Exports.Timetable.UnscheduledEntry" xml:space="preserve"><value>{0} · {1} · {2} · 第 {3}-{4} 周 · 每周 {5} 学时</value></data>
+  <data name="Exports.Timetable.UnscheduledHeading" xml:space="preserve"><value>非排时课程（不占正常上课时间与场地）</value></data>
+  <data name="Exports.Timetable.UnscheduledInfo" xml:space="preserve"><value>教师：{0} · 第 {1}-{2} 周 · 每周 {3} 学时</value></data>
+  <data name="Exports.Timetable.UnscheduledTitle" xml:space="preserve"><value>非排时课程</value></data>
+  <data name="Exports.Timetable.VersionLine" xml:space="preserve"><value>版本：{0} · 状态：{1}{2} · 导出时间：{3:yyyy-MM-dd HH:mm}</value></data>
+  <data name="Exports.Timetable.Weekdays.Friday" xml:space="preserve"><value>星期五</value></data>
+  <data name="Exports.Timetable.Weekdays.Monday" xml:space="preserve"><value>星期一</value></data>
+  <data name="Exports.Timetable.Weekdays.Saturday" xml:space="preserve"><value>星期六</value></data>
+  <data name="Exports.Timetable.Weekdays.Sunday" xml:space="preserve"><value>星期日</value></data>
+  <data name="Exports.Timetable.Weekdays.Thursday" xml:space="preserve"><value>星期四</value></data>
+  <data name="Exports.Timetable.Weekdays.Tuesday" xml:space="preserve"><value>星期二</value></data>
+  <data name="Exports.Timetable.Weekdays.Wednesday" xml:space="preserve"><value>星期三</value></data>
+  <data name="Exports.Timetable.Weeks" xml:space="preserve"><value>{0}-{1} 周</value></data>
+  <data name="Exports.Values.DegreeRecommended" xml:space="preserve"><value>建议授予</value></data>
+  <data name="Exports.Values.DegreeWithheld" xml:space="preserve"><value>暂不授予</value></data>
+  <data name="Exports.Values.Disabled" xml:space="preserve"><value>停用</value></data>
+  <data name="Exports.Values.Enabled" xml:space="preserve"><value>启用</value></data>
+  <data name="Exports.Values.Excellent" xml:space="preserve"><value>优秀</value></data>
+  <data name="Exports.Values.Fail" xml:space="preserve"><value>不合格</value></data>
+  <data name="Exports.Values.Female" xml:space="preserve"><value>女</value></data>
+  <data name="Exports.Values.Good" xml:space="preserve"><value>良好</value></data>
+  <data name="Exports.Values.GraduationEligible" xml:space="preserve"><value>符合毕业条件</value></data>
+  <data name="Exports.Values.GraduationIneligible" xml:space="preserve"><value>暂不符合</value></data>
+  <data name="Exports.Values.Male" xml:space="preserve"><value>男</value></data>
+  <data name="Exports.Values.No" xml:space="preserve"><value>否</value></data>
+  <data name="Exports.Values.Pass" xml:space="preserve"><value>合格</value></data>
+  <data name="Exports.Values.TermSeason.Autumn" xml:space="preserve"><value>秋季</value></data>
+  <data name="Exports.Values.TermSeason.Spring" xml:space="preserve"><value>春季</value></data>
+  <data name="Exports.Values.TermSeason.Summer" xml:space="preserve"><value>夏季</value></data>
+  <data name="Exports.Values.Unknown" xml:space="preserve"><value>未知</value></data>
+  <data name="Exports.Values.Yes" xml:space="preserve"><value>是</value></data>
+  <data name="Approvals.Attachments.InvalidFile" xml:space="preserve"><value>附件不符合文件名、格式、大小或数量限制。</value></data>
+  <data name="Approvals.Attachments.TotalSizeLimit" xml:space="preserve"><value>单次申请的附件总大小不能超过 100 MiB。</value></data>
+  <data name="Exports.FileNames.ExamPlan" xml:space="preserve"><value>考试计划</value></data>
+  <data name="Exports.Values.Assessment.Coursework" xml:space="preserve"><value>考查</value></data>
+  <data name="Exports.Values.Assessment.Examination" xml:space="preserve"><value>考试</value></data>
+  <data name="Exports.Values.CourseType.GeneralElective" xml:space="preserve"><value>通识选修</value></data>
+  <data name="Exports.Values.CourseType.GeneralRequired" xml:space="preserve"><value>通识必修</value></data>
+  <data name="Exports.Values.CourseType.MajorElective" xml:space="preserve"><value>专业选修</value></data>
+  <data name="Exports.Values.CourseType.MajorRequired" xml:space="preserve"><value>专业必修</value></data>
+  <data name="Exports.Values.CourseType.Practice" xml:space="preserve"><value>实践课程</value></data>
+  <data name="Exports.Values.Employment.Active" xml:space="preserve"><value>在职</value></data>
+  <data name="Exports.Values.Employment.Departed" xml:space="preserve"><value>离职</value></data>
+  <data name="Exports.Values.Employment.OnLeave" xml:space="preserve"><value>离岗</value></data>
+  <data name="Exports.Values.Employment.Retired" xml:space="preserve"><value>退休</value></data>
+  <data name="Exports.Values.Enrollment.Active" xml:space="preserve"><value>在籍</value></data>
+  <data name="Exports.Values.Enrollment.Graduated" xml:space="preserve"><value>毕业</value></data>
+  <data name="Exports.Values.Enrollment.Retained" xml:space="preserve"><value>保留学籍</value></data>
+  <data name="Exports.Values.Enrollment.Suspended" xml:space="preserve"><value>休学</value></data>
+  <data name="Exports.Values.Enrollment.Withdrawn" xml:space="preserve"><value>退学</value></data>
+  <data name="Exports.Values.GenderNotSet" xml:space="preserve"><value>未设置</value></data>
+  <data name="Exports.Values.Grading.Letter" xml:space="preserve"><value>ABCDE等级制</value></data>
+  <data name="Exports.Values.Grading.PassFail" xml:space="preserve"><value>合格/不合格</value></data>
+  <data name="Exports.Values.Grading.Percentage" xml:space="preserve"><value>百分制</value></data>
+  <data name="Exports.Values.TeacherType.External" xml:space="preserve"><value>外聘</value></data>
+  <data name="Exports.Values.TeacherType.Internal" xml:space="preserve"><value>校内</value></data>
+  <data name="Notifications.Templates.GraduationTheses.FinalArchived" xml:space="preserve"><value>毕业论文定稿已归档</value></data>
+  <data name="Notifications.Templates.GraduationTheses.FinalReturned" xml:space="preserve"><value>毕业论文定稿已退回</value></data>
+  <data name="Operations.Backup.NoErrorDetails" xml:space="preserve"><value>未返回错误详情。</value></data>
+  <data name="TeachingTasks.Hours.StandardMismatch" xml:space="preserve"><value>课程“{0}”总学时为 {1}，其中实践学时 {2}；理论课和实验课均应进入课表。当前第 {3}—{4} 周、每周 {5} 学时，共 {6} 学时。请调整授课周次或周学时。</value></data>
+  <data name="TeachingTasks.Hours.TotalMismatch" xml:space="preserve"><value>课程“{0}”总学时为 {1}；当前第 {2}—{3} 周、每周 {4} 学时，共 {5} 学时。请调整授课周次或周学时。</value></data>
+  <data name="Warnings.Detail.AbsentCount" xml:space="preserve"><value>缺勤/迟到 {0} 次</value></data>
+  <data name="Warnings.Detail.Absenteeism" xml:space="preserve"><value>缺勤/迟到 {0} 次，达到预警阈值 {1} 次。</value></data>
+  <data name="Warnings.Detail.CumulativeFailedCount" xml:space="preserve"><value>累计不及格 {0} 门</value></data>
+  <data name="Warnings.Detail.FailedCount" xml:space="preserve"><value>不及格课程 {0} 门</value></data>
+  <data name="Warnings.Detail.FailedCourses" xml:space="preserve"><value>不及格课程 {0} 门，达到预警阈值 {1} 门。</value></data>
+  <data name="Warnings.Detail.GraduationDelay" xml:space="preserve"><value>累计不及格 {0} 门，达到延毕预警阈值 {1} 门。</value></data>
+  <data name="Warnings.Detail.LowGpa" xml:space="preserve"><value>平均绩点 {0:F2}，低于预警阈值 {1}。</value></data>
+  <data name="Warnings.Detail.ThresholdMet" xml:space="preserve"><value>{0}，达到预警阈值 {1}。</value></data>
+  <data name="Exports.FileNames.ThesisArchive" xml:space="preserve"><value>毕业论文归档-{0}.xlsx</value></data>
+  <data name="Exports.Statistics.Assessment" xml:space="preserve"><value>考核方式</value></data>
+  <data name="Exports.Statistics.ByBuilding" xml:space="preserve"><value>各教学楼</value></data>
+  <data name="Exports.Statistics.ByCampus" xml:space="preserve"><value>各校区</value></data>
+  <data name="Exports.Statistics.ByPeriod" xml:space="preserve"><value>各节次</value></data>
+  <data name="Exports.Statistics.ByWeekday" xml:space="preserve"><value>各工作日</value></data>
+  <data name="Exports.Statistics.ClassroomType" xml:space="preserve"><value>教室类型</value></data>
+  <data name="Exports.Statistics.ClassroomUtilization" xml:space="preserve"><value>教室利用率统计</value></data>
+  <data name="Exports.Statistics.CollegeSummary" xml:space="preserve"><value>各学院汇总</value></data>
+  <data name="Exports.Statistics.CourseNature" xml:space="preserve"><value>课程性质</value></data>
+  <data name="Exports.Statistics.Courses" xml:space="preserve"><value>课程统计</value></data>
+  <data name="Exports.Statistics.CoursesByCategory" xml:space="preserve"><value>各分类课程数</value></data>
+  <data name="Exports.Statistics.CoursesByCollege" xml:space="preserve"><value>各学院课程数</value></data>
+  <data name="Exports.Statistics.Credits" xml:space="preserve"><value>学分分布</value></data>
+  <data name="Exports.Statistics.EnrollmentTrends" xml:space="preserve"><value>历年招生</value></data>
+  <data name="Exports.Statistics.GenderDistribution" xml:space="preserve"><value>性别分布</value></data>
+  <data name="Exports.Statistics.GpaDistribution" xml:space="preserve"><value>GPA分布</value></data>
+  <data name="Exports.Statistics.GradeDistribution" xml:space="preserve"><value>分数段分布</value></data>
+  <data name="Exports.Statistics.Grades" xml:space="preserve"><value>成绩统计</value></data>
+  <data name="Exports.Statistics.Overall" xml:space="preserve"><value>总体</value></data>
+  <data name="Exports.Statistics.PassRateByCollege" xml:space="preserve"><value>各学院通过率</value></data>
+  <data name="Exports.Statistics.PassRateByCourse" xml:space="preserve"><value>各课程通过率</value></data>
+  <data name="Exports.Statistics.PassRates" xml:space="preserve"><value>通过率统计</value></data>
+  <data name="Exports.Statistics.StudentCountByClass" xml:space="preserve"><value>各班级人数</value></data>
+  <data name="Exports.Statistics.StudentCountByCollege" xml:space="preserve"><value>各学院人数</value></data>
+  <data name="Exports.Statistics.StudentCountByMajor" xml:space="preserve"><value>各专业人数</value></data>
+  <data name="Exports.Statistics.StudentStatus" xml:space="preserve"><value>学籍状态</value></data>
+  <data name="Exports.Statistics.Students" xml:space="preserve"><value>学生统计</value></data>
+  <data name="Exports.Statistics.TeacherDetails" xml:space="preserve"><value>教师明细</value></data>
+  <data name="Exports.Statistics.TeacherTitle" xml:space="preserve"><value>各职称</value></data>
+  <data name="Exports.Statistics.TeacherWorkload" xml:space="preserve"><value>教师工作量统计</value></data>
+  <data name="Exports.Statistics.TermTrend" xml:space="preserve"><value>学期趋势</value></data>
+  <data name="Exports.Statistics.TopCourseAverages" xml:space="preserve"><value>课程均分Top20</value></data>
+  <data name="Exports.ThesisArchive.Advisor" xml:space="preserve"><value>导师</value></data>
+  <data name="Exports.ThesisArchive.ArchiveStatus" xml:space="preserve"><value>归档状态</value></data>
+  <data name="Exports.ThesisArchive.Batch" xml:space="preserve"><value>批次</value></data>
+  <data name="Exports.ThesisArchive.Bytes" xml:space="preserve"><value>字节数</value></data>
+  <data name="Exports.ThesisArchive.Failed" xml:space="preserve"><value>未通过</value></data>
+  <data name="Exports.ThesisArchive.Filename" xml:space="preserve"><value>文件名</value></data>
+  <data name="Exports.ThesisArchive.Final" xml:space="preserve"><value>归档定稿</value></data>
+  <data name="Exports.ThesisArchive.FinalRequired" xml:space="preserve"><value>待提交定稿</value></data>
+  <data name="Exports.ThesisArchive.FinalStatus" xml:space="preserve"><value>定稿状态</value></data>
+  <data name="Exports.ThesisArchive.GraduationYear" xml:space="preserve"><value>毕业年份</value></data>
+  <data name="Exports.ThesisArchive.Ineligible" xml:space="preserve"><value>未达到归档条件</value></data>
+  <data name="Exports.ThesisArchive.LatestFinalVersion" xml:space="preserve"><value>最新定稿版本</value></data>
+  <data name="Exports.ThesisArchive.Ledger" xml:space="preserve"><value>结果台账</value></data>
+  <data name="Exports.ThesisArchive.Locked" xml:space="preserve"><value>已锁定</value></data>
+  <data name="Exports.ThesisArchive.LockedAt" xml:space="preserve"><value>锁定时间</value></data>
+  <data name="Exports.ThesisArchive.Manuscript" xml:space="preserve"><value>论文稿件</value></data>
+  <data name="Exports.ThesisArchive.MaterialType" xml:space="preserve"><value>材料类型</value></data>
+  <data name="Exports.ThesisArchive.Materials" xml:space="preserve"><value>材料清单</value></data>
+  <data name="Exports.ThesisArchive.Passed" xml:space="preserve"><value>通过</value></data>
+  <data name="Exports.ThesisArchive.Pending" xml:space="preserve"><value>待学院确认</value></data>
+  <data name="Exports.ThesisArchive.Proposal" xml:space="preserve"><value>开题材料</value></data>
+  <data name="Exports.ThesisArchive.PublishedAt" xml:space="preserve"><value>发布时间</value></data>
+  <data name="Exports.ThesisArchive.PublishedDecision" xml:space="preserve"><value>已发布结论</value></data>
+  <data name="Exports.ThesisArchive.PublishedGrade" xml:space="preserve"><value>已发布成绩</value></data>
+  <data name="Exports.ThesisArchive.Returned" xml:space="preserve"><value>已退回</value></data>
+  <data name="Exports.ThesisArchive.Title" xml:space="preserve"><value>论文题目</value></data>
+  <data name="Exports.ThesisArchive.Unpublished" xml:space="preserve"><value>结果未发布</value></data>
+  <data name="Exports.ThesisArchive.UploadedAt" xml:space="preserve"><value>上传时间</value></data>
+  <data name="Exports.ThesisArchive.Version" xml:space="preserve"><value>版本</value></data>
+  <data name="Statistics.Labels.Fair" xml:space="preserve"><value>中等</value></data>
+  <data name="Statistics.Labels.Friday" xml:space="preserve"><value>周五</value></data>
+  <data name="Statistics.Labels.Monday" xml:space="preserve"><value>周一</value></data>
+  <data name="Statistics.Labels.NumberedDay" xml:space="preserve"><value>周{0}</value></data>
+  <data name="Statistics.Labels.Pass" xml:space="preserve"><value>及格</value></data>
+  <data name="Statistics.Labels.Practice" xml:space="preserve"><value>实践环节</value></data>
+  <data name="Statistics.Labels.Saturday" xml:space="preserve"><value>周六</value></data>
+  <data name="Statistics.Labels.Sunday" xml:space="preserve"><value>周日</value></data>
+  <data name="Statistics.Labels.Thursday" xml:space="preserve"><value>周四</value></data>
+  <data name="Statistics.Labels.Tuesday" xml:space="preserve"><value>周二</value></data>
+  <data name="Statistics.Labels.Wednesday" xml:space="preserve"><value>周三</value></data>
 </root>

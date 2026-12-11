@@ -26,11 +26,11 @@ public sealed class CoursesExcelController(
         SystemRoles.AcademicAdmin + "," +
         SystemRoles.CollegeAdmin;
 
-    private static readonly string[] Headers =
+    private static readonly string[] HeaderKeys =
     [
-        "课程编码", "课程名称", "英文名称", "开课学院编码", "课程分类编码",
-        "课程性质", "学分", "总学时", "讲授学时", "实践学时",
-        "考核方式", "成绩评价方式", "课程简介", "启用状态", "排序"
+        "CatalogCourseCode", "CourseName", "EnglishTitle", "OfferingCollegeCode", "CourseCategoryCode", "CourseNature",
+        "Credits", "TotalHours", "LectureHours", "PracticeHours", "AssessmentMethod", "GradeEvaluationMethod",
+        "CourseDescription", "Enabled", "SortOrder"
     ];
 
     [HttpGet("template")]
@@ -39,8 +39,8 @@ public sealed class CoursesExcelController(
     public IActionResult DownloadTemplate()
     {
         var bytes = ExcelWorkbookHelper.Create(
-            "课程库导入",
-            Headers,
+            SharedResourceText.GetDefault("ExcelImport.Templates.CoursesSheet"),
+            TabularExport.DefaultHeaders(HeaderKeys),
             [],
             [
                 "请勿修改第一行列名；每行填写一门课程，课程编码是全校唯一标识。",
@@ -54,11 +54,11 @@ public sealed class CoursesExcelController(
         return File(
             bytes,
             ExcelWorkbookHelper.ContentType,
-            DownloadFileName.Template("课程库", ".xlsx"));
+            DownloadFileName.Template(SharedResourceText.Get("Exports.Sheets.CourseCatalog"), ".xlsx"));
     }
 
     [HttpGet("export-columns")]
-    public IActionResult ExportColumns() => Ok(Headers);
+    public IActionResult ExportColumns() => Ok(TabularExport.LocalizeHeaders(HeaderKeys));
 
     [HttpGet("export")]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
@@ -102,11 +102,11 @@ public sealed class CoursesExcelController(
                 AssessmentName(x.AssessmentMethod),
                 GradeEvaluationName(x.GradeEvaluationMethod),
                 x.Description,
-                x.IsEnabled ? "是" : "否",
+                x.IsEnabled ? SharedResourceText.Get("Exports.Values.Yes") : SharedResourceText.Get("Exports.Values.No"),
                 x.SortOrder))
             .ToList();
 
-        return TabularExport.Create(this, "课程库", Headers, rows, columns, format);
+        return TabularExport.Create(this, SharedResourceText.Get("Exports.Sheets.CourseCatalog"), TabularExport.LocalizeHeaders(HeaderKeys), rows, columns, format);
     }
 
     [HttpPost("import")]
@@ -123,8 +123,8 @@ public sealed class CoursesExcelController(
         {
             rows = await ExcelWorkbookHelper.ReadAsync(
                 file,
-                Headers.Where(header => header != "成绩评价方式").ToArray(),
-                cancellationToken);
+                TabularExport.DefaultHeaders(HeaderKeys.Where(key => key != "GradeEvaluationMethod").ToArray()),
+                cancellationToken, localizedHeaderKeys: HeaderKeys);
         }
         catch (InvalidDataException exception)
         {
@@ -451,19 +451,19 @@ public sealed class CoursesExcelController(
     private static CourseNature? ParseNature(ExcelRow row, List<string> errors)
     {
         var value = row["课程性质"];
-        if (value == "通识必修" ||
+        if (SharedResourceText.MatchesTranslation(value, "Exports.Values.CourseType.GeneralRequired") ||
             value.Equals(nameof(CourseNature.GeneralRequired), StringComparison.OrdinalIgnoreCase))
             return CourseNature.GeneralRequired;
-        if (value == "专业必修" ||
+        if (SharedResourceText.MatchesTranslation(value, "Exports.Values.CourseType.MajorRequired") ||
             value.Equals(nameof(CourseNature.MajorRequired), StringComparison.OrdinalIgnoreCase))
             return CourseNature.MajorRequired;
-        if (value == "专业选修" ||
+        if (SharedResourceText.MatchesTranslation(value, "Exports.Values.CourseType.MajorElective") ||
             value.Equals(nameof(CourseNature.MajorElective), StringComparison.OrdinalIgnoreCase))
             return CourseNature.MajorElective;
-        if (value == "通识选修" ||
+        if (SharedResourceText.MatchesTranslation(value, "Exports.Values.CourseType.GeneralElective") ||
             value.Equals(nameof(CourseNature.GeneralElective), StringComparison.OrdinalIgnoreCase))
             return CourseNature.GeneralElective;
-        if (value is "实践" or "实践课程" ||
+        if (value is "实践" or "实践课程" || SharedResourceText.MatchesTranslation(value, "Exports.Values.CourseType.Practice") ||
             value.Equals(nameof(CourseNature.Practice), StringComparison.OrdinalIgnoreCase))
             return CourseNature.Practice;
         errors.Add(
@@ -476,10 +476,10 @@ public sealed class CoursesExcelController(
         List<string> errors)
     {
         var value = row["考核方式"];
-        if (value == "考试" ||
+        if (SharedResourceText.MatchesTranslation(value, "Exports.Values.Assessment.Examination") ||
             value.Equals(nameof(AssessmentMethod.Examination), StringComparison.OrdinalIgnoreCase))
             return AssessmentMethod.Examination;
-        if (value == "考查" ||
+        if (SharedResourceText.MatchesTranslation(value, "Exports.Values.Assessment.Coursework") ||
             value.Equals(nameof(AssessmentMethod.Assessment), StringComparison.OrdinalIgnoreCase))
             return AssessmentMethod.Assessment;
         errors.Add(SharedResourceText.Get("Courses.Import.InvalidExamMethod", row.RowNumber));
@@ -490,10 +490,10 @@ public sealed class CoursesExcelController(
     {
         var value = row["启用状态"];
         if (value is "是" or "启用" or "1" ||
-            value.Equals("true", StringComparison.OrdinalIgnoreCase))
+            (value.Equals("true", StringComparison.OrdinalIgnoreCase) || value.Equals("yes", StringComparison.OrdinalIgnoreCase)))
             return true;
         if (value is "否" or "停用" or "0" ||
-            value.Equals("false", StringComparison.OrdinalIgnoreCase))
+            (value.Equals("false", StringComparison.OrdinalIgnoreCase) || value.Equals("no", StringComparison.OrdinalIgnoreCase)))
             return false;
         errors.Add(SharedResourceText.Get("Courses.Import.InvalidEnabledValue", row.RowNumber));
         return null;
@@ -505,13 +505,13 @@ public sealed class CoursesExcelController(
     {
         if (!row.Values.ContainsKey("成绩评价方式")) return null;
         var value = row["成绩评价方式"];
-        if (value == "百分制" ||
+        if (SharedResourceText.MatchesTranslation(value, "Exports.Values.Grading.Percentage") ||
             value.Equals(nameof(GradeEvaluationMethod.Percentage), StringComparison.OrdinalIgnoreCase))
             return GradeEvaluationMethod.Percentage;
-        if (value is "合格/不合格" or "合格制" ||
+        if (value is "合格/不合格" or "合格制" || SharedResourceText.MatchesTranslation(value, "Exports.Values.Grading.PassFail") ||
             value.Equals(nameof(GradeEvaluationMethod.PassFail), StringComparison.OrdinalIgnoreCase))
             return GradeEvaluationMethod.PassFail;
-        if (value is "ABCDE等级制" or "ABCDE 等级制" or "等级制" ||
+        if (value is "ABCDE等级制" or "ABCDE 等级制" or "等级制" || SharedResourceText.MatchesTranslation(value, "Exports.Values.Grading.Letter") ||
             value.Equals(nameof(GradeEvaluationMethod.LetterGrade), StringComparison.OrdinalIgnoreCase))
             return GradeEvaluationMethod.LetterGrade;
         errors.Add(SharedResourceText.Get("Courses.Import.InvalidGradeMethod", row.RowNumber));
@@ -522,20 +522,20 @@ public sealed class CoursesExcelController(
 
     private static string NatureName(CourseNature value) => value switch
     {
-        CourseNature.GeneralRequired => "通识必修",
-        CourseNature.MajorRequired => "专业必修",
-        CourseNature.MajorElective => "专业选修",
-        CourseNature.GeneralElective => "通识选修",
-        _ => "实践课程"
+        CourseNature.GeneralRequired => SharedResourceText.Get("Exports.Values.CourseType.GeneralRequired"),
+        CourseNature.MajorRequired => SharedResourceText.Get("Exports.Values.CourseType.MajorRequired"),
+        CourseNature.MajorElective => SharedResourceText.Get("Exports.Values.CourseType.MajorElective"),
+        CourseNature.GeneralElective => SharedResourceText.Get("Exports.Values.CourseType.GeneralElective"),
+        _ => SharedResourceText.Get("Exports.Values.CourseType.Practice")
     };
 
     private static string AssessmentName(AssessmentMethod value) =>
-        value == AssessmentMethod.Examination ? "考试" : "考查";
+        value == AssessmentMethod.Examination ? SharedResourceText.Get("Exports.Values.Assessment.Examination") : SharedResourceText.Get("Exports.Values.Assessment.Coursework");
 
     private static string GradeEvaluationName(GradeEvaluationMethod value) => value switch
     {
-        GradeEvaluationMethod.PassFail => "合格/不合格",
-        GradeEvaluationMethod.LetterGrade => "ABCDE等级制",
-        _ => "百分制"
+        GradeEvaluationMethod.PassFail => SharedResourceText.Get("Exports.Values.Grading.PassFail"),
+        GradeEvaluationMethod.LetterGrade => SharedResourceText.Get("Exports.Values.Grading.Letter"),
+        _ => SharedResourceText.Get("Exports.Values.Grading.Percentage")
     };
 }

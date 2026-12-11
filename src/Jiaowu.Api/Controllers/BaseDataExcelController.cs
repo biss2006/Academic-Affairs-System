@@ -20,27 +20,27 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
     private const string Administrators =
         $"{SystemRoles.SuperAdmin},{SystemRoles.AcademicAdmin}";
 
-    private static readonly IReadOnlyDictionary<string, string[]> Headers =
+    private static readonly IReadOnlyDictionary<string, string[]> HeaderKeys =
         new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
         {
-            ["campuses"] = ["编码", "名称", "地址", "排序", "状态"],
-            ["colleges"] = ["编码", "名称", "简称", "所属校区编码", "排序", "状态"],
-            ["majors"] = ["编码", "名称", "所属学院编码", "学位类型", "学制", "排序", "状态"],
-            ["classes"] = ["编码", "名称", "所属专业编码", "年级", "辅导员工号", "排序", "状态"],
-            ["terms"] = ["编码", "名称", "学年", "学期季", "开始日期", "结束日期", "当前学期", "状态"],
-            ["buildings"] = ["编码", "名称", "所属校区编码", "排序", "状态"],
-            ["classrooms"] = ["编码", "名称", "所属教学楼编码", "容量", "教室类型", "教学场地性质", "设备", "排序", "状态"],
-            ["course-categories"] = ["编码", "名称", "排序", "状态"]
+            ["campuses"] = ["Code", "DisplayName", "Address", "SortOrder", "Status"],
+            ["colleges"] = ["Code", "DisplayName", "ShortName", "ParentCampusCode", "SortOrder", "Status"],
+            ["majors"] = ["Code", "DisplayName", "ParentCollegeCode", "DegreeType", "ProgramLength", "SortOrder", "Status"],
+            ["classes"] = ["Code", "DisplayName", "ParentMajorCode", "Cohort", "CounselorNumber", "SortOrder", "Status"],
+            ["terms"] = ["Code", "DisplayName", "AcademicYear", "TermSeason", "StartDate", "EndDate", "CurrentTerm", "Status"],
+            ["buildings"] = ["Code", "DisplayName", "ParentCampusCode", "SortOrder", "Status"],
+            ["classrooms"] = ["Code", "DisplayName", "ParentBuildingCode", "Capacity", "ClassroomType", "VenueNature", "Equipment", "SortOrder", "Status"],
+            ["course-categories"] = ["Code", "DisplayName", "SortOrder", "Status"]
         };
 
     [HttpGet("{kind}/template")]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public IActionResult DownloadTemplate(string kind)
     {
-        if (!TryGetHeaders(kind, out var headers)) return NotFound();
+        if (!TryGetHeaderKeys(kind, out var headers)) return NotFound();
         var bytes = ExcelWorkbookHelper.Create(
-            "数据导入",
-            headers,
+            SharedResourceText.GetDefault("ExcelImport.Templates.BaseDataSheet"),
+            TabularExport.DefaultHeaders(headers),
             [],
             [
                 "请勿修改第一行列名，不要合并单元格。",
@@ -54,7 +54,7 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
 
     [HttpGet("{kind}/export-columns")]
     public IActionResult ExportColumns(string kind) =>
-        TryGetHeaders(kind, out var headers) ? Ok(headers) : NotFound();
+        TryGetHeaderKeys(kind, out var headers) ? Ok(TabularExport.LocalizeHeaders(headers)) : NotFound();
 
     [HttpGet("{kind}/export")]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
@@ -74,11 +74,11 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
         string? columns = null,
         string? format = null)
     {
-        if (!TryGetHeaders(kind, out var headers)) return NotFound();
+        if (!TryGetHeaderKeys(kind, out var headers)) return NotFound();
         var rows = await GetExportRowsAsync(kind, cancellationToken, isArchived, keyword?.Trim(),
             collegeId, majorId, grade, campusId, buildingId, minimumCapacity,
             teachingVenueNature, isEnabled);
-        return TabularExport.Create(this, KindName(kind), headers, rows, columns, format);
+        return TabularExport.Create(this, KindName(kind), TabularExport.LocalizeHeaders(headers), rows, columns, format);
     }
 
     [HttpPost("{kind}/import")]
@@ -90,14 +90,15 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
         CancellationToken cancellationToken,
         bool validateOnly = false)
     {
-        if (!TryGetHeaders(kind, out var headers)) return NotFound();
+        if (!TryGetHeaderKeys(kind, out var headers)) return NotFound();
         IReadOnlyList<ExcelRow> rows;
         try
         {
             var requiredHeaders = kind.Equals("classrooms", StringComparison.OrdinalIgnoreCase)
-                ? headers.Where(x => x != "教学场地性质").ToArray()
+                ? headers.Where(x => x != "VenueNature").ToArray()
                 : headers;
-            rows = await ExcelWorkbookHelper.ReadAsync(file, requiredHeaders, cancellationToken);
+            rows = await ExcelWorkbookHelper.ReadAsync(file, TabularExport.DefaultHeaders(requiredHeaders), cancellationToken,
+                localizedHeaderKeys: headers);
         }
         catch (InvalidDataException exception)
         {
@@ -668,10 +669,10 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
     private static bool ParseEnabled(ExcelRow row, List<string> errors)
     {
         var value = row["状态"];
-        if (value is "启用" or "是" or "1" ||
-            value.Equals("true", StringComparison.OrdinalIgnoreCase)) return true;
-        if (value is "停用" or "否" or "0" ||
-            value.Equals("false", StringComparison.OrdinalIgnoreCase)) return false;
+        if (value is "启用" or "是" or "1" || value.Equals("enabled", StringComparison.OrdinalIgnoreCase) ||
+            (value.Equals("true", StringComparison.OrdinalIgnoreCase) || value.Equals("yes", StringComparison.OrdinalIgnoreCase))) return true;
+        if (value is "停用" or "否" or "0" || value.Equals("disabled", StringComparison.OrdinalIgnoreCase) ||
+            (value.Equals("false", StringComparison.OrdinalIgnoreCase) || value.Equals("no", StringComparison.OrdinalIgnoreCase))) return false;
         errors.Add(SharedResourceText.Get("ExcelImport.Row.InvalidEnabledValue", row.RowNumber));
         return true;
     }
@@ -732,9 +733,9 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
     {
         var value = row[header];
         if (string.IsNullOrWhiteSpace(value)) return defaultValue;
-        if (value is "是" or "1" || value.Equals("true", StringComparison.OrdinalIgnoreCase))
+        if (value is "是" or "1" || (value.Equals("true", StringComparison.OrdinalIgnoreCase) || value.Equals("yes", StringComparison.OrdinalIgnoreCase)))
             return true;
-        if (value is "否" or "0" || value.Equals("false", StringComparison.OrdinalIgnoreCase))
+        if (value is "否" or "0" || (value.Equals("false", StringComparison.OrdinalIgnoreCase) || value.Equals("no", StringComparison.OrdinalIgnoreCase)))
             return false;
         errors.Add(SharedResourceText.Get("ExcelImport.Row.InvalidYesNo", row.RowNumber, header));
         return defaultValue;
@@ -753,29 +754,29 @@ public sealed class BaseDataExcelController(AppDbContext db, IAppCache cache) : 
         return null;
     }
 
-    private static bool TryGetHeaders(string kind, out string[] headers) =>
-        Headers.TryGetValue(kind, out headers!);
+    private static bool TryGetHeaderKeys(string kind, out string[] headers) =>
+        HeaderKeys.TryGetValue(kind, out headers!);
 
     private static IReadOnlyList<object?> Row(params object?[] values) => values;
-    private static string Status(bool enabled) => enabled ? "启用" : "停用";
-    private static string YesNo(bool value) => value ? "是" : "否";
+    private static string Status(bool enabled) => enabled ? SharedResourceText.Get("Exports.Values.Enabled") : SharedResourceText.Get("Exports.Values.Disabled");
+    private static string YesNo(bool value) => value ? SharedResourceText.Get("Exports.Values.Yes") : SharedResourceText.Get("Exports.Values.No");
     private static string SeasonName(TermSeason season) => season switch
     {
-        TermSeason.Autumn => "秋季",
-        TermSeason.Spring => "春季",
-        _ => "夏季"
+        TermSeason.Autumn => SharedResourceText.Get("Exports.Values.TermSeason.Autumn"),
+        TermSeason.Spring => SharedResourceText.Get("Exports.Values.TermSeason.Spring"),
+        _ => SharedResourceText.Get("Exports.Values.TermSeason.Summer")
     };
 
     private static string KindName(string kind) => kind.ToLowerInvariant() switch
     {
-        "campuses" => "校区",
-        "colleges" => "学院",
-        "majors" => "专业",
-        "classes" => "行政班",
-        "terms" => "学期",
-        "buildings" => "教学楼",
-        "classrooms" => "教室",
-        "course-categories" => "课程分类",
-        _ => "基础数据"
+        "campuses" => SharedResourceText.Get("Exports.Sheets.Campus"),
+        "colleges" => SharedResourceText.Get("Exports.Sheets.College"),
+        "majors" => SharedResourceText.Get("Exports.Sheets.Major"),
+        "classes" => SharedResourceText.Get("Exports.Sheets.Class"),
+        "terms" => SharedResourceText.Get("Exports.Sheets.Term"),
+        "buildings" => SharedResourceText.Get("Exports.Sheets.Building"),
+        "classrooms" => SharedResourceText.Get("Exports.Sheets.Classroom"),
+        "course-categories" => SharedResourceText.Get("Exports.Sheets.CourseCategory"),
+        _ => SharedResourceText.Get("Exports.Sheets.BaseData")
     };
 }

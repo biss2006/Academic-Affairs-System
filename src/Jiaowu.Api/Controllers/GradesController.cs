@@ -596,10 +596,10 @@ public sealed class GradesController(
                 item.ExamStatus is GradeExamStatus.Normal or GradeExamStatus.Deferred or GradeExamStatus.Makeup &&
                 !GradeCalculator.IsResultValid(sheet.EvaluationMethod, item.Result))
                 return ValidationProblem(sheet.EvaluationMethod == GradeEvaluationMethod.PassFail
-                    ? "合格制成绩必须选择“合格”或“不合格”。"
+                    ? SharedResourceText.Get(localizer, "Grades.Errors.ForPassFailGradingSelectPassOrFail")
                     : sheet.EvaluationMethod == GradeEvaluationMethod.LetterGrade
-                        ? "等级制成绩必须选择 A、B、C、D 或 E。"
-                        : "百分制成绩不能填写等级结果。");
+                        ? SharedResourceText.Get(localizer, "Grades.Errors.ForLetterGradingSelectABCDOrE")
+                        : SharedResourceText.Get(localizer, "Grades.Errors.LetterResultsCannotBeEnteredForPercentageGrading"));
 
             var record = records[item.Id];
             if (record.ExamStatus == GradeExamStatus.Disqualified || item.ExamStatus == GradeExamStatus.Disqualified)
@@ -2102,74 +2102,14 @@ public sealed class GradesController(
         }
     }
 
-    private static readonly IReadOnlyDictionary<string, string> ErrorResourceKeys = new Dictionary<string, string>
-    {
-        ["平时、期末与所有分项的比例必须合计 100%。"] = "Grades.Errors.CourseworkFinalExamAndComponentWeightsMustTotal100",
-        ["只有已发布或已结课的教学班可以建立成绩单。"] = "Grades.Errors.OnlyPublishedOrCompletedTeachingClassesCanHaveAGradeSheet",
-        ["该教学班已经建立成绩单。"] = "Grades.Errors.AGradeSheetAlreadyExistsForThisTeachingClass",
-        ["教学班当前没有有效学生，无法建立成绩单。"] = "Grades.Errors.TheTeachingClassHasNoEligibleStudentsForAGradeSheet",
-        ["当前状态不能修改成绩构成。"] = "Grades.Errors.TheGradeStructureCannotBeChangedInTheCurrentState",
-        ["已有成绩分项完成分批提交，不能再修改成绩构成。"] = "Grades.Errors.TheGradeStructureCannotBeChangedAfterComponentsHaveBeenSubmitted",
-        ["成绩单提交后不能继续修改。"] = "Grades.Errors.TheGradeSheetCannotBeChangedAfterSubmission",
-        ["包含无效或重复的成绩记录。"] = "Grades.Errors.TheRequestContainsInvalidOrDuplicateGradeRecords",
-        ["成绩必须在 0—100 分之间。"] = "Grades.Errors.GradesMustBeBetween0And100",
-        ["合格制成绩必须选择“合格”或“不合格”。"] = "Grades.Errors.ForPassFailGradingSelectPassOrFail",
-        ["等级制成绩必须选择 A、B、C、D 或 E。"] = "Grades.Errors.ForLetterGradingSelectABCDOrE",
-        ["百分制成绩不能填写等级结果。"] = "Grades.Errors.LetterResultsCannotBeEnteredForPercentageGrading",
-        ["已有分项提交的学生不能修改考试状态。"] = "Grades.Errors.ExamStatusCannotBeChangedAfterAComponentIsSubmitted",
-        ["已提交的平时成绩不能修改。"] = "Grades.Errors.SubmittedCourseworkGradesCannotBeChanged",
-        ["已提交的期末成绩不能修改。"] = "Grades.Errors.SubmittedFinalExamGradesCannotBeChanged",
-        ["已提交的最终评价不能修改。"] = "Grades.Errors.SubmittedFinalEvaluationsCannotBeChanged",
-        ["已进入审核发布流程的学生成绩备注不能修改。"] = "Grades.Errors.NotesCannotBeChangedAfterGradesEnterTheReviewAndPublicationProcess",
-        ["分项成绩必须在 0—100 分之间。"] = "Grades.Errors.ComponentGradesMustBeBetween0And100",
-        ["请选择不重复的学生成绩记录。"] = "Grades.Errors.SelectDistinctStudentGradeRecords",
-        ["包含不属于当前成绩单的学生记录。"] = "Grades.Errors.SomeStudentRecordsDoNotBelongToThisGradeSheet",
-        ["包含无效或重复的成绩分项。"] = "Grades.Errors.TheRequestContainsInvalidOrDuplicateGradeComponents",
-        ["请至少选择一个要提交的成绩分项。"] = "Grades.Errors.SelectAtLeastOneGradeComponentToSubmit",
-        ["只有录入中或已退回的成绩单可以分批提交。"] = "Grades.Errors.OnlyDraftOrReturnedGradeSheetsCanBeSubmittedInBatches",
-        ["百分制成绩没有单独的最终评价分项。"] = "Grades.Errors.PercentageGradingHasNoSeparateFinalEvaluationComponent",
-        ["当前成绩单状态不能提交部分学生审核。"] = "Grades.Errors.SelectedStudentGradesCannotBeSubmittedInTheCurrentState",
-        ["所选学生中包含已发布成绩，不能重复提交。"] = "Grades.Errors.SelectedStudentsIncludePublishedGradesThatCannotBeResubmitted",
-        ["所选学生已有成绩批次正在审核或已经发布。"] = "Grades.Errors.ASelectedStudentSGradeBatchIsAlreadyUnderReviewOrPublished",
-        ["您只能审核本学院课程的成绩批次。"] = "Grades.Errors.YouCanOnlyReviewGradeBatchesForYourCollegeSCourses",
-        ["只有待审核的部分成绩批次可以通过审核。"] = "Grades.Errors.OnlyPartialGradeBatchesAwaitingReviewCanBeApproved",
-        ["只有待审核的部分成绩批次可以退回。"] = "Grades.Errors.OnlyPartialGradeBatchesAwaitingReviewCanBeReturned",
-        ["只有审核通过的部分成绩批次可以发布。"] = "Grades.Errors.OnlyApprovedPartialGradeBatchesCanBePublished",
-        ["只有草稿或已退回成绩单可以提交。"] = "Grades.Errors.OnlyDraftOrReturnedGradeSheetsCanBeSubmitted",
-        ["仍有部分学生成绩批次正在审核或等待发布，请处理完成后再提交整单。"] = "Grades.Errors.SomeStudentGradeBatchesAreStillUnderReviewOrAwaitingPublicationCompleteThemBeforeSubmittingTheFullSheet",
-        ["仍有学生缺少必填成绩分项，请补充后再提交。"] = "Grades.Errors.SomeStudentsAreMissingRequiredGradeComponentsCompleteThemBeforeSubmitting",
-        ["仍有学生未完成最终评价，请先使用定级工具或逐一选择结果。"] = "Grades.Errors.SomeStudentsLackAFinalEvaluationUseTheGradingToolOrSelectEachResultFirst",
-        ["只有草稿或已退回成绩单可以使用定级工具。"] = "Grades.Errors.TheGradingToolIsOnlyAvailableForDraftOrReturnedGradeSheets",
-        ["百分制成绩不需要定级工具。"] = "Grades.Errors.PercentageGradingDoesNotRequireTheGradingTool",
-        ["只有草稿或已退回成绩单可以导入成绩。"] = "Grades.Errors.GradesCanOnlyBeImportedIntoDraftOrReturnedGradeSheets",
-        ["成绩单已存在，或关联学生与教学班已发生变化。"] = "Grades.Errors.TheGradeSheetAlreadyExistsOrItsStudentsOrTeachingClassHaveChanged",
-        ["退回时必须填写修改意见。"] = "Grades.Errors.EnterRevisionCommentsWhenReturningGrades",
-        ["只有审核通过的成绩单可以发布。"] = "Grades.Errors.OnlyApprovedGradeSheetsCanBePublished",
-        ["只有待审核成绩单可以通过审核。"] = "Grades.Errors.OnlyGradeSheetsAwaitingReviewCanBeApproved",
-        ["只有待审核成绩单可以退回。"] = "Grades.Errors.OnlyGradeSheetsAwaitingReviewCanBeReturned",
-        ["成绩单提交后不能导入实验成绩。"] = "Grades.Errors.LabGradesCannotBeImportedAfterSubmission",
-        ["该教学任务尚无已发布的实验项目成绩，无法导入。"] = "Grades.Errors.ThereAreNoPublishedLabProjectGradesToImportForThisTeachingTask",
-        ["请选择当前成绩单中的有效分项。"] = "Grades.Errors.SelectAValidComponentFromTheCurrentGradeSheet",
-        ["成绩单没有学生记录。"] = "Grades.Errors.TheGradeSheetHasNoStudentRecords",
-        ["当前账号未关联有效学生档案。"] = "Grades.Errors.TheCurrentAccountIsNotLinkedToAValidStudentRecord",
-        ["Excel 中没有可导入的成绩数据。"] = "Grades.Errors.TheExcelFileContainsNoGradesToImport",
-        ["定级分数线必须在 0—100 分之间。"] = "Grades.Errors.GradeThresholdsMustBeBetween0And100",
-        ["ABCDE 分数线必须满足 A > B > C > D。"] = "Grades.Errors.ABCDEThresholdsMustSatisfyABCD",
-    };
-
-    private string LocalizeGradeError(string detail) =>
-        ErrorResourceKeys.TryGetValue(detail, out var key)
-            ? SharedResourceText.Get(localizer, key)
-            : detail;
-
-    private ActionResult ValidationProblem(string detail) => base.ValidationProblem(detail: LocalizeGradeError(detail));
+    private ActionResult ValidationProblem(string detail) => base.ValidationProblem(detail: detail);
 
     private ActionResult ConflictProblem(string detail, string? code = null)
     {
         var problem = new ProblemDetails
         {
             Title = SharedResourceText.Get(localizer, "Grades.Errors.OperationFailedTitle"),
-            Detail = LocalizeGradeError(detail),
+            Detail = detail,
             Status = StatusCodes.Status409Conflict
         };
         if (code is not null) problem.Extensions["code"] = code;

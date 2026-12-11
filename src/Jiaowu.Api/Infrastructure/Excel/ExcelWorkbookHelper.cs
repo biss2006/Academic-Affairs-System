@@ -77,7 +77,8 @@ public static class ExcelWorkbookHelper
         IFormFile file,
         IReadOnlyCollection<string> requiredHeaders,
         CancellationToken cancellationToken,
-        bool preserveTime = false)
+        bool preserveTime = false,
+        IReadOnlyList<string>? localizedHeaderKeys = null)
     {
         if (file.Length == 0)
             throw new InvalidDataException(SharedResourceText.Get("ExcelImport.FileRequired"));
@@ -107,6 +108,23 @@ public static class ExcelWorkbookHelper
             {
                 var header = sheet.Cell(1, column).GetString().Trim();
                 if (header.Length > 0) headerMap.TryAdd(header, column);
+            }
+
+            if (localizedHeaderKeys is not null)
+            {
+                foreach (var key in localizedHeaderKeys)
+                {
+                    var resourceKey = $"Exports.Columns.{key}";
+                    var canonical = SharedResourceText.GetDefault(resourceKey);
+                    if (headerMap.ContainsKey(canonical)) continue;
+                    foreach (var culture in AppCultures.Supported)
+                    {
+                        var alias = SharedResourceText.GetForCulture(culture, resourceKey);
+                        if (!headerMap.TryGetValue(alias, out var column)) continue;
+                        headerMap.Add(canonical, column);
+                        break;
+                    }
+                }
             }
 
             var missing = requiredHeaders.Where(x => !headerMap.ContainsKey(x)).ToArray();

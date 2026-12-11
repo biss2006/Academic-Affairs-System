@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.Diagnostics.CodeAnalysis;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Caching;
@@ -151,10 +152,10 @@ public sealed class SchedulePlanPublisher(AppDbContext db)
             ?? throw new SchedulePublishValidationException("排课草稿不存在。");
 
         if (plan.Status != SchedulePlanStatus.Draft)
-            throw new SchedulePublishValidationException("只有草稿排课版本可以发布。");
+            throw new SchedulePublishValidationException(SharedResourceText.Get("Schedules.Plan.PublishDraftOnly"));
         if (plan.Entries.Count == 0)
             throw new SchedulePublishValidationException(
-                "排课版本中至少需要一条课表安排。");
+                SharedResourceText.Get("Schedules.Plan.EntryRequired"));
 
         await reportProgress(1, "校验课程、节次与教室", cancellationToken);
         var activePeriods = (await db.ScheduleTimeSlots.AsNoTracking()
@@ -164,7 +165,7 @@ public sealed class SchedulePlanPublisher(AppDbContext db)
             .ToHashSet();
         if (activePeriods.Count == 0)
             throw new SchedulePublishValidationException(
-                "请先维护该学期的上课时间表。");
+                SharedResourceText.Get("Schedules.Term.PeriodsRequired"));
 
         var taskIds = plan.Entries.Select(x => x.TeachingTaskId).Distinct().ToList();
         var constraints = await db.TeachingTaskScheduleConstraints.AsNoTracking()
