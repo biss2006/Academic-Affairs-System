@@ -307,36 +307,8 @@ public sealed class CoursesExcelController(
         return new(created, updated, rows.Count);
     }
 
-    private IQueryable<Course> ScopedCourses()
-    {
-        var scope = currentUserDataScope.Current;
-        var source = db.Courses.AsQueryable();
-        if (scope.Scope == DataScope.All) return source;
-        if (scope.Scope == DataScope.College)
-        {
-            return source.Where(x => x.CollegeId == scope.RestrictedCollegeId);
-        }
-        if (scope.Scope == DataScope.Class)
-        {
-            return source.Where(course => db.TeachingTasks.Any(task =>
-                task.CourseId == course.Id &&
-                task.Classes.Any(item =>
-                    item.AdministrativeClass!.CounselorUserId == scope.UserId)));
-        }
-
-        var userId = scope.UserId;
-        var isTeacher = scope.IsInRole(SystemRoles.Teacher);
-        var isStudent = scope.IsInRole(SystemRoles.Student);
-        return source.Where(course =>
-            isTeacher && db.TeachingTasks.Any(task =>
-                task.CourseId == course.Id &&
-                task.Teachers.Any(item => item.Teacher!.UserId == userId)) ||
-            isStudent && db.TeachingTasks.Any(task =>
-                task.CourseId == course.Id &&
-                task.Classes.Any(item =>
-                    item.AdministrativeClass!.Students.Any(student =>
-                        student.UserId == userId))));
-    }
+    private IQueryable<Course> ScopedCourses() =>
+        AcademicDataScopeQueries.ForCourseCatalog(db, currentUserDataScope.Current);
 
     private static IQueryable<Course> ApplyFilters(
         IQueryable<Course> source,

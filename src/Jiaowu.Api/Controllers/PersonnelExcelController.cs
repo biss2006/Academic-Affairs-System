@@ -487,25 +487,8 @@ public sealed class PersonnelExcelController(
             : source.Where(_ => false);
     }
 
-    private IQueryable<Student> ApplyStudentScope(IQueryable<Student> source)
-    {
-        var scope = currentUserDataScope.Current;
-        if (scope.Scope == DataScope.All) return source;
-        if (scope.Scope == DataScope.College)
-            return source.Where(x =>
-                x.AdministrativeClass!.Major!.CollegeId == scope.RestrictedCollegeId);
-        if (scope.Scope == DataScope.Class)
-            return source.Where(x => x.AdministrativeClass!.CounselorUserId == scope.UserId);
-        var userId = scope.UserId;
-        var isTeacher = scope.IsInRole(SystemRoles.Teacher);
-        var isStudent = scope.IsInRole(SystemRoles.Student);
-        return source.Where(student =>
-            isStudent && student.UserId == userId ||
-            isTeacher && db.TeachingTasks.Any(task =>
-                task.Teachers.Any(item => item.Teacher!.UserId == userId) &&
-                task.Classes.Any(item =>
-                    item.AdministrativeClassId == student.AdministrativeClassId)));
-    }
+    private IQueryable<Student> ApplyStudentScope(IQueryable<Student> source) =>
+        AcademicDataScopeQueries.ForPersonnelStudents(source, db, currentUserDataScope.Current);
 
     private bool CanAccessCollege(Guid collegeId) =>
         currentUserDataScope.Current.CanAccessCollege(collegeId);

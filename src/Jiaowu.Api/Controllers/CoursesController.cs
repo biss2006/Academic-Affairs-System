@@ -340,42 +340,8 @@ public sealed class CoursesController(
     private static IEnumerable<Guid> NormalizePrerequisiteIds(CourseRequest request) =>
         (request.PrerequisiteCourseIds ?? []).Distinct();
 
-    private IQueryable<Course> ScopedCourses()
-    {
-        var scope = currentUserDataScope.Current;
-        var source = db.Courses.AsQueryable();
-        if (scope.Scope == DataScope.All) return source;
-        if (scope.Scope == DataScope.College)
-        {
-            return source.Where(x => x.CollegeId == scope.RestrictedCollegeId);
-        }
-        if (scope.Scope == DataScope.Class)
-        {
-            return source.Where(course => db.TeachingTasks.Any(task =>
-                task.CourseId == course.Id &&
-                task.Classes.Any(item =>
-                    item.AdministrativeClass!.CounselorUserId == scope.UserId)));
-        }
-
-        var userId = scope.UserId;
-        var isTeacher = scope.IsInRole(SystemRoles.Teacher);
-        var isStudent = scope.IsInRole(SystemRoles.Student);
-        return source.Where(course =>
-            isTeacher && db.TeachingTasks.Any(task =>
-                task.CourseId == course.Id &&
-                task.Teachers.Any(item => item.Teacher!.UserId == userId)) ||
-            isStudent && (
-                db.TeachingTasks.Any(task =>
-                    task.CourseId == course.Id &&
-                    task.Classes.Any(item =>
-                        item.AdministrativeClass!.Students.Any(student =>
-                            student.UserId == userId))) ||
-                db.CourseEnrollments.Any(enrollment =>
-                    enrollment.Status == CourseEnrollmentStatus.Enrolled &&
-                    enrollment.Student!.UserId == userId &&
-                    enrollment.CourseSelectionOffering!.TeachingTask!.CourseId ==
-                        course.Id)));
-    }
+    private IQueryable<Course> ScopedCourses() =>
+        AcademicDataScopeQueries.ForCourseCatalog(db, currentUserDataScope.Current);
 
     private bool CanManage(Guid collegeId, CourseNature nature)
         => CourseMaintenancePolicy.CanManage(

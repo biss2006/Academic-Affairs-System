@@ -1952,28 +1952,8 @@ public sealed class GradesController(
         });
     }
 
-    private IQueryable<TeachingTask> AccessibleTasks()
-    {
-        var source = db.TeachingTasks.AsQueryable();
-        var scope = currentUserDataScope.Current;
-        if (scope.Scope == DataScope.All) return source;
-        if (scope.Scope == DataScope.College)
-            return source.Where(x => x.Course!.CollegeId == scope.RestrictedCollegeId);
-        if (scope.IsInRole(SystemRoles.Counselor))
-        {
-            return source.Where(task =>
-                task.Classes.Any(item =>
-                    item.AdministrativeClass!.CounselorUserId == scope.UserId) ||
-                db.CourseEnrollments.Any(enrollment =>
-                    enrollment.CourseSelectionOffering!.TeachingTaskId == task.Id &&
-                    enrollment.Status == CourseEnrollmentStatus.Enrolled &&
-                    enrollment.Student!.AdministrativeClass!.CounselorUserId == scope.UserId));
-        }
-        if (scope.IsInRole(SystemRoles.Teacher))
-            return source.Where(x =>
-                x.Teachers.Any(item => item.Teacher!.UserId == scope.UserId));
-        return source.Where(_ => false);
-    }
+    private IQueryable<TeachingTask> AccessibleTasks() =>
+        AcademicDataScopeQueries.ForGradesAndAttendance(db, currentUserDataScope.Current);
 
     private IQueryable<GradeSheet> AccessibleSheets() =>
         db.GradeSheets.Where(x => AccessibleTasks().Any(task =>

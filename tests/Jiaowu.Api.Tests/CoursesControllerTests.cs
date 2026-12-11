@@ -1,3 +1,4 @@
+using ClosedXML.Excel;
 using System.Text.Json;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Controllers;
@@ -102,8 +103,15 @@ public sealed class CoursesControllerTests
         Assert.Contains("OTHER-001", courses);
     }
 
-    [Fact]
-    public async Task Student_Get_IncludesCourseFromActivePersonalEnrollment()
+    [Theory]
+    [InlineData(CourseEnrollmentStatus.Enrolled, true, 1)]
+    [InlineData(CourseEnrollmentStatus.Withdrawn, true, 0)]
+    [InlineData(CourseEnrollmentStatus.Waitlisted, true, 0)]
+    [InlineData(CourseEnrollmentStatus.Cancelled, true, 0)]
+    [InlineData(CourseEnrollmentStatus.Expired, true, 0)]
+    [InlineData(CourseEnrollmentStatus.Enrolled, false, 0)]
+    public async Task Student_ListAndExport_RespectPersonalEnrollment(
+        CourseEnrollmentStatus status, bool isOwner, int expectedCount)
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
@@ -165,20 +173,31 @@ public sealed class CoursesControllerTests
             new CourseEnrollment
             {
                 CourseSelectionOfferingId = offering.Id, StudentId = student.Id,
-                Status = CourseEnrollmentStatus.Enrolled
+                Status = status
             });
         await db.SaveChangesAsync();
 
-        var controller = new CoursesController(
-            db, new StudentDataScope(studentUserId), NoOpAppCache.Instance);
+        var scope = new StudentDataScope(isOwner ? studentUserId : Guid.NewGuid());
+        var controller = new CoursesController(db, scope, NoOpAppCache.Instance);
 
         var result = await controller.Get(cancellationToken: CancellationToken.None);
 
         var ok = Assert.IsType<OkObjectResult>(result.Result);
         var page = Assert.IsType<CursorPagedResult<object>>(ok.Value);
-        Assert.Equal(1, page.Total);
+        Assert.Equal(expectedCount, page.Total);
         Assert.False(page.HasMore);
-        Assert.Contains("CS102", JsonSerializer.Serialize(page.Items));
+        var listedCodes = page.Items.Select(item =>
+            JsonSerializer.SerializeToElement(item).GetProperty("Code").GetString()).ToArray();
+        Assert.Equal(expectedCount == 1 ? new[] { "CS102" } : [], listedCodes);
+
+        var exportController = new CoursesExcelController(db, scope, NoOpAppCache.Instance);
+        var export = Assert.IsType<FileContentResult>(await exportController.Export(
+            cancellationToken: CancellationToken.None));
+        using var workbook = new XLWorkbook(new MemoryStream(export.FileContents));
+        var sheet = workbook.Worksheets.First();
+        var exportedCodes = sheet.RowsUsed().Skip(1)
+            .Select(row => row.Cell(1).GetString()).ToArray();
+        Assert.Equal(listedCodes, exportedCodes);
     }
 
     private sealed class TestDataScope(Guid collegeId) : ICurrentUserDataScope

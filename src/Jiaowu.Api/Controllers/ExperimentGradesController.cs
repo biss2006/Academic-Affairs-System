@@ -1308,24 +1308,8 @@ public sealed class ExperimentGradesController(
             : null;
     }
 
-    private IQueryable<TeachingTask> AccessibleTeachingTasks()
-    {
-        var source = db.TeachingTasks.AsQueryable();
-        var scope = currentUserDataScope.Current;
-        if (scope.Scope == DataScope.All) return source;
-        if (scope.Scope == DataScope.College)
-        {
-            if (!scope.CollegeId.HasValue) return source.Where(_ => false);
-            var collegeId = scope.CollegeId.Value;
-            return source.Where(x =>
-                x.Course!.CollegeId == collegeId ||
-                x.Teachers.Any(item => item.Teacher!.CollegeId == collegeId));
-        }
-        if (scope.IsInRole(SystemRoles.Teacher))
-            return source.Where(x => x.Teachers.Any(item =>
-                item.Teacher!.UserId == scope.UserId));
-        return source.Where(_ => false);
-    }
+    private IQueryable<TeachingTask> AccessibleTeachingTasks() =>
+        AcademicDataScopeQueries.ForExperiments(db, currentUserDataScope.Current);
 
     private IQueryable<ExperimentProject> ScopedProjects()
     {
