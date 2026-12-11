@@ -2313,4 +2313,5 @@ Prioritize entering retake grades for the following students graduating in {3} a
   <data name="Notifications.Templates.CourseAdjustments.Type.Substitute" xml:space="preserve"><value>substitute teacher</value></data>
   <data name="Notifications.Templates.Experiments.Mode.Centralized" xml:space="preserve"><value>Centralized</value></data>
   <data name="Notifications.Templates.Experiments.Mode.SelfBooked" xml:space="preserve"><value>Self-booked</value></data>
+  <data name="Notifications.Messages.InvalidDeliveryCulture" xml:space="preserve"><value>Select a supported notification delivery language.</value></data>
 </root>

@@ -248,10 +248,11 @@ public sealed class NotificationDeliveryWorker(
             .SingleAsync(x => x.Id == deliveryId, cancellationToken);
         try
         {
+            var (title, content) = await ResolveDeliveryTextAsync(db, delivery, cancellationToken);
             if (delivery.Channel == NotificationChannel.Email)
-                await SendEmailAsync(db, delivery, policy, cancellationToken);
+                await SendEmailAsync(db, delivery, policy, title, content, cancellationToken);
             else
-                await SendWebPushAsync(delivery, cancellationToken);
+                await SendWebPushAsync(delivery, title, content, cancellationToken);
 
             delivery.State = NotificationDeliveryState.Delivered;
             delivery.DeliveredAt = DateTime.UtcNow;
@@ -299,10 +300,27 @@ public sealed class NotificationDeliveryWorker(
         db.ChangeTracker.Clear();
     }
 
+    internal static async Task<(string Title, string Content)> ResolveDeliveryTextAsync(
+        AppDbContext db, NotificationDelivery delivery, CancellationToken cancellationToken)
+    {
+        var translation = await (
+            from preference in db.NotificationPreferences.AsNoTracking()
+            join text in db.Set<NotificationTranslation>().AsNoTracking()
+                on preference.DeliveryCulture equals text.Culture
+            where preference.UserId == delivery.UserId && text.NotificationId == delivery.NotificationId
+            select new { text.Title, text.Content })
+            .SingleOrDefaultAsync(cancellationToken);
+        return translation is not null
+            ? (translation.Title, translation.Content)
+            : (delivery.Notification!.Title, delivery.Notification.Content);
+    }
+
     private async Task SendEmailAsync(
         AppDbContext db,
         NotificationDelivery delivery,
         Jiaowu.Api.Domain.System.NotificationSystemSetting policy,
+        string title,
+        string content,
         CancellationToken cancellationToken)
     {
         var email = await db.Users.AsNoTracking()
@@ -315,8 +333,8 @@ public sealed class NotificationDeliveryWorker(
         using var message = new MailMessage
         {
             From = new MailAddress(policy.EmailFromAddress, policy.EmailFromName),
-            Subject = HeaderValue(delivery.Notification!.Title),
-            Body = delivery.Notification.Content,
+            Subject = HeaderValue(title),
+            Body = content,
             IsBodyHtml = true
         };
         message.To.Add(email);
@@ -332,15 +350,17 @@ public sealed class NotificationDeliveryWorker(
 
     private async Task SendWebPushAsync(
         NotificationDelivery delivery,
+        string title,
+        string content,
         CancellationToken cancellationToken)
     {
         var subscription = delivery.WebPushSubscription ??
             throw new InvalidOperationException("浏览器推送订阅已经失效。");
         var payload = JsonSerializer.Serialize(new
         {
-            title = delivery.Notification!.Title,
-            body = PlainText(delivery.Notification.Content),
-            url = delivery.Notification.LinkUrl ?? "/notifications",
+            title,
+            body = PlainText(content),
+            url = delivery.Notification!.LinkUrl ?? "/notifications",
             category = delivery.Notification.Category.ToString(),
             notificationId = delivery.Notification.Id
         });

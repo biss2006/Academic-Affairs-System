@@ -1245,6 +1245,14 @@ public sealed class DevelopmentSqliteMigrator(
                 );
                 """
             ], cancellationToken);
+        var notificationPreferenceColumns = await db.Database.SqlQueryRaw<string>(
+                "SELECT name AS \"Value\" FROM pragma_table_info('NotificationPreferences')")
+            .ToListAsync(cancellationToken);
+        await ApplyMigrationAsync("20261211_notification_delivery_culture",
+            notificationPreferenceColumns.Contains("DeliveryCulture", StringComparer.OrdinalIgnoreCase)
+                ? []
+                : ["ALTER TABLE NotificationPreferences ADD COLUMN DeliveryCulture TEXT NULL;"],
+            cancellationToken);
         var importBatchesExist = await db.Database.SqlQueryRaw<int>(
             "SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'DataImportBatches'")
             .AnyAsync(value => value > 0, cancellationToken);

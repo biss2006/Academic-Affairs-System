@@ -1196,6 +1196,7 @@ export default {
   },
   notificationDelivery: {
     title: "External notifications and quiet hours",
+    deliveryLanguage: "Email and push language",
     description:
       "In-app messages are always retained. These settings control only email and browser push delivery without weakening the notification audit trail.",
     refresh: "Refresh status",

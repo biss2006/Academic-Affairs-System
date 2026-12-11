@@ -1139,6 +1139,7 @@ export default {
   },
   notificationDelivery: {
     title: "外部通知与静默时段",
+    deliveryLanguage: "邮件和推送语言",
     description:
       "站内消息始终保留；这里仅控制邮件和浏览器推送，不会削弱业务通知留痕。",
     refresh: "刷新状态",

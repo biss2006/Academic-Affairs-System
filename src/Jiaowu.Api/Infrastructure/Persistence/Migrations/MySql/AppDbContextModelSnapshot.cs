@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211092426_NotificationTranslations";
+    public override string LastMigrationId => "20261211093724_NotificationDeliveryCulture";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -6509,6 +6509,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("datetime(6)");
+
+                b.Property<string>("DeliveryCulture")
+                    .HasMaxLength(20)
+                    .HasColumnType("varchar(20)");
 
                 b.Property<bool>("EmailEnabled")
                     .HasColumnType("tinyint(1)");

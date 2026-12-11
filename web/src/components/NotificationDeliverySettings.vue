@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Bell, Delete, Message, Refresh } from '@element-plus/icons-vue'
 import http, { apiErrorMessage } from '../api/http'
+import { localeSettings, supportedLocales, type AppLocale } from '../i18n'
 
 const loading = ref(false)
 const saving = ref(false)
@@ -17,6 +18,7 @@ const form = reactive({
   quietStart: '22:00',
   quietEnd: '07:00',
   timeZoneId: 'Asia/Shanghai',
+  deliveryCulture: 'zh-CN' as AppLocale,
 })
 const { locale, t } = useI18n()
 
@@ -77,6 +79,7 @@ async function load() {
     form.quietStart = minuteToTime(preferenceResponse.data.quietStartMinute)
     form.quietEnd = minuteToTime(preferenceResponse.data.quietEndMinute)
     form.timeZoneId = preferenceResponse.data.timeZoneId
+    form.deliveryCulture = preferenceResponse.data.deliveryCulture ?? 'zh-CN'
     deliveries.value = deliveryResponse.data.items
     deliveryTotal.value = deliveryResponse.data.total
   } catch (error) {
@@ -96,6 +99,7 @@ async function save(showMessage = true) {
       quietStartMinute: timeToMinute(form.quietStart),
       quietEndMinute: timeToMinute(form.quietEnd),
       timeZoneId: form.timeZoneId,
+      deliveryCulture: form.deliveryCulture,
     })
     if (showMessage) ElMessage.success(t('notificationDelivery.messages.saved'))
   } catch (error) {
@@ -197,6 +201,15 @@ onMounted(load)
           :disabled="!preferences?.webPushProviderEnabled"
         />
       </article>
+    </div>
+
+    <div class="quiet-panel">
+      <h4>{{ t('notificationDelivery.deliveryLanguage') }}</h4>
+      <div class="quiet-controls">
+        <el-select v-model="form.deliveryCulture" :aria-label="t('notificationDelivery.deliveryLanguage')">
+          <el-option v-for="item in supportedLocales" :key="item" :value="item" :label="t(localeSettings[item].labelKey)" />
+        </el-select>
+      </div>
     </div>
 
     <div class="quiet-panel">

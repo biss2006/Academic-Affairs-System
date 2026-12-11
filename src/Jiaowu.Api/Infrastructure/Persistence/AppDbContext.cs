@@ -2627,6 +2627,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<NotificationPreference>(entity =>
         {
             entity.Property(x => x.TimeZoneId).HasMaxLength(100);
+            entity.Property(x => x.DeliveryCulture).HasMaxLength(20);
             entity.HasIndex(x => x.UserId).IsUnique();
             entity.HasOne<ApplicationUser>().WithMany()
                 .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);

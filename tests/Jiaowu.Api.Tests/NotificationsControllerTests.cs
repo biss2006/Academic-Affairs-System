@@ -83,7 +83,7 @@ public sealed class NotificationsControllerTests
 
         var result = await controller.SavePreferences(
             new SaveNotificationPreferenceRequest(
-                true, false, true, 21 * 60, 8 * 60, "Asia/Shanghai"),
+                true, false, true, 21 * 60, 8 * 60, "Asia/Shanghai", "en-us"),
             CancellationToken.None);
 
         Assert.IsType<NoContentResult>(result);
@@ -96,6 +96,55 @@ public sealed class NotificationsControllerTests
         Assert.Equal(21 * 60, own.QuietStartMinute);
         Assert.False(other.EmailEnabled);
         Assert.True(other.WebPushEnabled);
+        Assert.Equal("en-US", own.DeliveryCulture);
+        Assert.Null(other.DeliveryCulture);
+
+        var earlierClient = new SaveNotificationPreferenceRequest(
+            false, false, true, 21 * 60, 8 * 60, "Asia/Shanghai");
+        Assert.IsType<NoContentResult>(await controller.SavePreferences(earlierClient, CancellationToken.None));
+        Assert.Equal("en-US", own.DeliveryCulture);
+        Assert.IsType<BadRequestObjectResult>(await controller.SavePreferences(
+            earlierClient with { DeliveryCulture = "fr-FR" }, CancellationToken.None));
+        Assert.Equal("en-US", own.DeliveryCulture);
+    }
+
+    [Fact]
+    public async Task External_delivery_uses_recipient_language_and_falls_back_for_literal_messages()
+    {
+        await using var fixture = await NotificationFixture.CreateAsync();
+        var users = new[] { fixture.Sender.Id, fixture.CollegeRecipient.Id };
+        fixture.Db.NotificationPreferences.Add(new NotificationPreference
+        {
+            UserId = users[0], DeliveryCulture = "en-US"
+        });
+        await NotificationService.SendToUserIdsAsync(fixture.Db, users,
+            NotificationText.Resource("Notifications.Templates.Experiments.NewSession"),
+            NotificationText.Resource("Notifications.Templates.Experiments.NewSessionDetail",
+                "物理实验", new DateOnly(2026, 12, 11), 1, 2));
+        await NotificationService.SendAsync(fixture.Db, users[0], "旧通知", "发送时的原文");
+
+        foreach (var notification in await fixture.Db.Notifications.AsNoTracking().ToListAsync())
+        {
+            var delivery = new NotificationDelivery
+            {
+                NotificationId = notification.Id,
+                Notification = notification,
+                UserId = notification.UserId,
+                TargetKey = "test"
+            };
+            var (title, content) = await NotificationDeliveryWorker.ResolveDeliveryTextAsync(
+                fixture.Db, delivery, CancellationToken.None);
+            if (notification.UserId == users[0] && notification.Title != "旧通知")
+            {
+                Assert.Equal("New lab session", title);
+                Assert.StartsWith("A session for “物理实验”", content);
+            }
+            else
+            {
+                Assert.Equal(notification.Title, title);
+                Assert.Equal(notification.Content, content);
+            }
+        }
     }
 
     [Fact]

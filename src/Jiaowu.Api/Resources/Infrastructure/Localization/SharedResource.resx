@@ -2313,4 +2313,5 @@
   <data name="Notifications.Templates.CourseAdjustments.Type.Substitute" xml:space="preserve"><value>代课</value></data>
   <data name="Notifications.Templates.Experiments.Mode.Centralized" xml:space="preserve"><value>集中安排</value></data>
   <data name="Notifications.Templates.Experiments.Mode.SelfBooked" xml:space="preserve"><value>自行预约</value></data>
+  <data name="Notifications.Messages.InvalidDeliveryCulture" xml:space="preserve"><value>请选择受支持的通知投递语言。</value></data>
 </root>

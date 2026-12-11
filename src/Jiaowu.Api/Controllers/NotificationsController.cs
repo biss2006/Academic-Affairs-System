@@ -161,6 +161,7 @@ public sealed class NotificationsController(
             QuietStartMinute = preference?.QuietStartMinute ?? 22 * 60,
             QuietEndMinute = preference?.QuietEndMinute ?? 7 * 60,
             TimeZoneId = preference?.TimeZoneId ?? "Asia/Shanghai",
+            DeliveryCulture = preference?.DeliveryCulture ?? AppCultures.Default,
             user.Email,
             user.EmailConfirmed,
             EmailProviderEnabled = emailProviderEnabled,
@@ -177,6 +178,11 @@ public sealed class NotificationsController(
         SaveNotificationPreferenceRequest request,
         CancellationToken cancellationToken)
     {
+        var deliveryCulture = AppCultures.Supported.FirstOrDefault(culture =>
+            culture.Name.Equals(request.DeliveryCulture?.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (request.DeliveryCulture is not null && deliveryCulture is null)
+            return ValidationProblem(SharedResourceText.Get("Notifications.Messages.InvalidDeliveryCulture"));
+
         if (request.QuietStartMinute is < 0 or >= 24 * 60 ||
             request.QuietEndMinute is < 0 or >= 24 * 60 ||
             request.QuietStartMinute == request.QuietEndMinute)
@@ -205,6 +211,8 @@ public sealed class NotificationsController(
         preference.QuietStartMinute = request.QuietStartMinute;
         preference.QuietEndMinute = request.QuietEndMinute;
         preference.TimeZoneId = request.TimeZoneId;
+        if (deliveryCulture is not null)
+            preference.DeliveryCulture = deliveryCulture.Name;
         preference.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
         return NoContent();
@@ -1207,7 +1215,8 @@ public sealed record SaveNotificationPreferenceRequest(
     bool QuietHoursEnabled,
     int QuietStartMinute,
     int QuietEndMinute,
-    [Required, StringLength(100)] string TimeZoneId);
+    [Required, StringLength(100)] string TimeZoneId,
+    [StringLength(20)] string? DeliveryCulture = null);
 
 public sealed record SaveWebPushSubscriptionRequest(
     [Required, StringLength(2000)] string Endpoint,

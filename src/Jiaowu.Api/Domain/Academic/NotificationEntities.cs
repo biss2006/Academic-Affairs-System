@@ -34,6 +34,7 @@ public sealed class NotificationPreference : EntityBase
     public int QuietStartMinute { get; set; } = 22 * 60;
     public int QuietEndMinute { get; set; } = 7 * 60;
     public string TimeZoneId { get; set; } = "Asia/Shanghai";
+    public string? DeliveryCulture { get; set; }
 }
 
 public sealed class WebPushSubscription : EntityBase
