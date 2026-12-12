@@ -1,3 +1,4 @@
+using static Jiaowu.Api.Infrastructure.Excel.ExcelRowParser;
 using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -516,36 +517,6 @@ public sealed class PersonnelExcelController(
         }
         headers = [];
         return false;
-    }
-
-    private static string? Required(ExcelRow row, string header, List<string> errors)
-    {
-        var value = Optional(row, header);
-        if (value is not null) return value;
-        errors.Add(SharedResourceText.Get("ExcelImport.Row.Required", row.RowNumber, header));
-        return null;
-    }
-
-    private static string? Optional(ExcelRow row, string header) =>
-        string.IsNullOrWhiteSpace(row[header]) ? null : row[header].Trim();
-
-    private static int? ParseInt(
-        ExcelRow row, string header, int minimum, int maximum, List<string> errors)
-    {
-        if (int.TryParse(row[header], out var value) && value >= minimum && value <= maximum)
-            return value;
-        errors.Add(SharedResourceText.Get("ExcelImport.Row.IntegerRange", row.RowNumber, header, minimum, maximum));
-        return null;
-    }
-
-    private static DateOnly? ParseDate(
-        ExcelRow row, string header, bool required, List<string> errors)
-    {
-        var value = row[header];
-        if (string.IsNullOrWhiteSpace(value) && !required) return null;
-        if (DateOnly.TryParse(value, out var date)) return date;
-        errors.Add(SharedResourceText.Get("ExcelImport.Row.ValidDateRequired", row.RowNumber, header));
-        return null;
     }
 
     private static Gender? ParseGender(ExcelRow row, List<string> errors)
