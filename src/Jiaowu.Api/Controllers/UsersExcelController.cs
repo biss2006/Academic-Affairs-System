@@ -1,3 +1,4 @@
+using static Jiaowu.Api.Infrastructure.Excel.ExcelRowParser;
 using Jiaowu.Api.Infrastructure.Localization;
 using System.Security.Claims;
 using Jiaowu.Api.Domain.Academic;
@@ -406,17 +407,6 @@ public sealed class UsersExcelController(
         errors.Add(SharedResourceText.Get("ExcelImport.Row.InvalidEnabledValue", row.RowNumber));
         return true;
     }
-
-    private static string? Required(ExcelRow row, string header, List<string> errors)
-    {
-        var value = Optional(row, header);
-        if (value is not null) return value;
-        errors.Add(SharedResourceText.Get("ExcelImport.Row.Required", row.RowNumber, header));
-        return null;
-    }
-
-    private static string? Optional(ExcelRow row, string header) =>
-        string.IsNullOrWhiteSpace(row[header]) ? null : row[header].Trim();
 
     private static IReadOnlyList<object?> Row(params object?[] values) => values;
 
