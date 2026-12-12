@@ -5,7 +5,7 @@ import http, { apiErrorMessage } from '../api/http'
 import ThesisTeacherPicker from './ThesisTeacherPicker.vue'
 
 type Kind = 'TaskBook' | 'Guidance' | 'Midterm' | 'Extension' | 'AssignmentChange'
-interface ProcessRecord { id: string; kind: Kind; status: string; content: string; createdAt: string; createdByName: string | null; revision: string; isCurrentAssignment: boolean; assignmentTitle: string; proposedTitle: string | null; proposedAdvisorId: string | null; extendProposal: boolean; requestedDeadline: string | null; advisorNote: string | null; collegeNote: string | null }
+interface ProcessRecord { id: string; kind: Kind; status: string; content: string; createdAt: string; createdByName: string | null; revision: string; canWithdraw: boolean; isCurrentAssignment: boolean; assignmentTitle: string; proposedTitle: string | null; proposedAdvisorId: string | null; extendProposal: boolean; requestedDeadline: string | null; advisorNote: string | null; collegeNote: string | null }
 interface Detail { id: string; batchId: string; title: string; revision: string; processManagementEnabled: boolean; isStudent: boolean; isAdvisor: boolean; canManage: boolean; canEdit: boolean; canChange: boolean; canSubmitMidterm: boolean; taskReady: boolean; midtermReady: boolean; proposalDeadline: string; manuscriptDeadline: string | null; records: ProcessRecord[] }
 const props = defineProps<{ projectId: string | null }>()
 const emit = defineEmits<{ close: []; changed: [] }>()
@@ -68,6 +68,14 @@ async function review(record: ProcessRecord, action: string, approved: boolean) 
     return http.post(`/graduation-theses/projects/${id}/process/${record.id}/${action}`, { approved, note, revision: record.revision })
   })
 }
+async function withdraw(record: ProcessRecord) {
+  const id = props.projectId
+  if (!id || !record.canWithdraw) return
+  await run(async () => {
+    await ElMessageBox.confirm(t('thesisProcess.withdrawConfirm'), t('thesisProcess.withdraw'), { type: 'warning' })
+    return http.post(`/graduation-theses/projects/${id}/process/${record.id}/withdraw`, { revision: record.revision })
+  })
+}
 function actions(record: ProcessRecord) {
   const d = detail.value
   if (!d?.canEdit || !record.isCurrentAssignment) return ''
@@ -118,6 +126,7 @@ function dateText(date: string) { return new Intl.DateTimeFormat(locale.value, {
             <el-button type="primary" :disabled="saving" @click="review(record, actions(record), true)">{{ t(record.kind === 'TaskBook' ? 'thesisProcess.acknowledge' : 'thesisProcess.approve') }}</el-button>
             <el-button :disabled="saving" @click="review(record, actions(record), false)">{{ t('thesis.return') }}</el-button>
           </div>
+          <el-button v-if="record.canWithdraw" :disabled="saving" @click="withdraw(record)">{{ t('thesisProcess.withdraw') }}</el-button>
         </article>
       </template>
     </div>

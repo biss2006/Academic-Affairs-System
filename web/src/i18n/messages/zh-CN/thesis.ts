@@ -11,13 +11,14 @@ export default {
     "checklist": { "TaskBook": "任务书", "Proposal": "已通过开题及附件", "Guidance": "指导记录", "Midterm": "中期检查", "Manuscript": "已审核送审稿及附件", "Defense": "已发布答辩结果", "Final": "定稿 PDF", "AdvisorConfirmation": "导师定稿确认" }
   },
   "thesisProcess": {
+    "withdraw": "撤回事项", "withdrawConfirm": "确定撤回本人提交的待办理事项？记录和已有审核意见会保留，如需办理可重新提交。",
     "title": "过程管理", "enabled": "启用任务书和中期检查关口", "gateHint": "学生确认任务书后才能开题，中期检查通过后才能提交论文送审稿。",
     "taskReady": "任务书已确认", "taskPending": "任务书待确认", "midtermReady": "中期检查已通过", "midtermPending": "中期检查待完成",
     "create": "新增记录／申请", "kind": "事项类型", "stage": "延期阶段", "requestedDeadline": "申请延至日期", "content": "内容与说明",
     "review": "办理过程事项", "acknowledge": "确认任务书", "approve": "通过", "collegeNote": "学院意见", "previousAssignment": "历史题目／导师下的记录",
     "changeHint": "变更需原导师同意、学院批准；批准后须重新确认任务书并重新开题。已提交论文后不允许变更。",
     "kinds": { "TaskBook": "任务书", "Guidance": "指导记录", "Midterm": "中期检查", "Extension": "延期申请", "AssignmentChange": "题目／导师变更申请" },
-    "statuses": { "Pending": "待确认／审核", "AwaitingCollege": "待学院审批", "Approved": "已确认／通过", "Returned": "已退回" },
+    "statuses": { "Withdrawn": "已撤回", "Pending": "待确认／审核", "AwaitingCollege": "待学院审批", "Approved": "已确认／通过", "Returned": "已退回" },
     "hints": { "TaskBook": "填写研究任务、成果要求、进度安排及参考资料。", "Guidance": "记录指导日期、方式、讨论内容与后续任务。", "Midterm": "填写已完成工作、阶段成果、存在问题与后续计划。", "Extension": "说明延期原因与后续完成计划。", "AssignmentChange": "说明变更原因及新题目／导师的可行性。" }
   },
   "thesisSelection": {

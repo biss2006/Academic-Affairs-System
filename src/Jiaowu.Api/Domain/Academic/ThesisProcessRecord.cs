@@ -3,7 +3,7 @@ using Jiaowu.Api.Domain.Common;
 namespace Jiaowu.Api.Domain.Academic;
 
 public enum ThesisProcessKind { TaskBook, Guidance, Midterm, Extension, AssignmentChange }
-public enum ThesisProcessStatus { Pending, AwaitingCollege, Approved, Returned }
+public enum ThesisProcessStatus { Pending, AwaitingCollege, Approved, Returned, Withdrawn }
 
 public sealed class ThesisProcessRecord : EntityBase
 {

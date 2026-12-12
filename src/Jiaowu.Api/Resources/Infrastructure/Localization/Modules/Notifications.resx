@@ -179,4 +179,5 @@
   <data name="Notifications.Templates.GraduationTheses.GuidanceAdded" xml:space="preserve"><value>毕业论文新增指导记录</value></data>
   <data name="Notifications.Templates.GraduationTheses.ProcessReviewed" xml:space="preserve"><value>毕业论文过程事项处理结果已更新</value></data>
   <data name="Notifications.Templates.GraduationTheses.ProcessCollegePending" xml:space="preserve"><value>毕业论文过程申请待学院审批</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ProcessWithdrawn" xml:space="preserve"><value>毕业论文过程事项已撤回</value></data>
 </root>

@@ -12,6 +12,11 @@ public sealed partial class GraduationThesesController
     private async Task<bool> ProcessGate(Guid id, ThesisProcessKind kind, CancellationToken ct)
     {
         if (!await db.GraduationThesisProjects.AnyAsync(x => x.Id == id && x.Batch!.ProcessManagementEnabled, ct)) return true;
+        return await HasApprovedProcessRecord(id, kind, ct);
+    }
+
+    private async Task<bool> HasApprovedProcessRecord(Guid id, ThesisProcessKind kind, CancellationToken ct)
+    {
         return await db.ThesisProcessRecords.Where(x => x.ProjectId == id && x.Kind == kind && !x.IsSuperseded &&
             x.AssignmentTitle == x.Project!.Title && x.AssignmentAdvisorId == x.Project.AdvisorId)
             .OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
@@ -29,8 +34,8 @@ public sealed partial class GraduationThesesController
         var advisor = UserScope.IsInRole(SystemRoles.Teacher) && project.Advisor?.UserId == UserScope.UserId &&
             project.Student!.UserId != UserScope.UserId && !project.Advisor.IsArchived && project.Advisor.Status == TeacherStatus.Active;
         var manages = ManagesTheses && await ManagedBatches().AnyAsync(x => x.Id == project.BatchId, ct);
-        var taskReady = await ProcessGate(id, ThesisProcessKind.TaskBook, ct);
-        var midtermReady = await ProcessGate(id, ThesisProcessKind.Midterm, ct);
+        var taskReady = await HasApprovedProcessRecord(id, ThesisProcessKind.TaskBook, ct);
+        var midtermReady = await HasApprovedProcessRecord(id, ThesisProcessKind.Midterm, ct);
         return Ok(new { project.Id, project.BatchId, project.Title, project.Revision, project.Batch!.ProcessManagementEnabled,
             IsStudent = student, IsAdvisor = advisor, CanManage = manages, TaskReady = taskReady, MidtermReady = midtermReady,
             CanEdit = project.ResultPublishedAt is null && project.Title is not null,
@@ -44,6 +49,9 @@ public sealed partial class GraduationThesesController
                     CreatedByName = db.Users.Where(u => u.Id == x.CreatedByUserId).Select(u => u.DisplayName).FirstOrDefault(),
                     x.ProposedTitle, x.ProposedAdvisorId, x.ExtendProposal, x.RequestedDeadline,
                     x.AdvisorNote, x.AdvisorReviewedAt, x.CollegeNote, x.CollegeReviewedAt,
+                    CanWithdraw = (student || advisor) && x.CreatedByUserId == UserScope.UserId && !x.IsSuperseded &&
+                        project.ResultPublishedAt == null && x.AssignmentTitle == project.Title && x.AssignmentAdvisorId == project.AdvisorId &&
+                        (x.Status == ThesisProcessStatus.Pending || x.Status == ThesisProcessStatus.AwaitingCollege),
                     IsCurrentAssignment = !x.IsSuperseded && x.AssignmentTitle == project.Title && x.AssignmentAdvisorId == project.AdvisorId
                 }).ToListAsync(ct) });
     }
@@ -68,7 +76,7 @@ public sealed partial class GraduationThesesController
         if (request.Kind == ThesisProcessKind.TaskBook && (project.ProposalStatus != ThesisProposalStatus.NotSubmitted && project.ProposalStatus != ThesisProposalStatus.Returned ||
             await db.ThesisProcessRecords.AnyAsync(x => x.ProjectId == id && !x.IsSuperseded && x.Kind == ThesisProcessKind.TaskBook && x.Status == ThesisProcessStatus.Approved && x.AssignmentTitle == project.Title && x.AssignmentAdvisorId == project.AdvisorId, ct)))
             return Error(SharedResourceText.Get("GraduationTheses.Messages.TaskBookAlreadyConfirmed"));
-        if (request.Kind == ThesisProcessKind.Midterm && (project.ProposalStatus != ThesisProposalStatus.Approved || await ProcessGate(id, ThesisProcessKind.Midterm, ct)))
+        if (request.Kind == ThesisProcessKind.Midterm && (project.ProposalStatus != ThesisProposalStatus.Approved || await HasApprovedProcessRecord(id, ThesisProcessKind.Midterm, ct)))
             return Error(SharedResourceText.Get("GraduationTheses.Messages.MidtermStageInvalid"));
         if (request.Kind == ThesisProcessKind.Extension)
         {
@@ -101,6 +109,32 @@ public sealed partial class GraduationThesesController
         if (request.Kind == ThesisProcessKind.Guidance && advisor) { recipient = project.Student!.UserId; recipientTab = "student"; }
         await NotifyThesisParticipant(recipient, request.Kind == ThesisProcessKind.Guidance
             ? "Notifications.Templates.GraduationTheses.GuidanceAdded" : "Notifications.Templates.GraduationTheses.ProcessPending", project.Title, ProcessLink(id, recipientTab), ct);
+        return await Save(ct);
+    }
+
+    [HttpPost("projects/{id:guid}/process/{recordId:guid}/withdraw")]
+    public async Task<IActionResult> WithdrawProcess(Guid id, Guid recordId, ThesisRevision request, CancellationToken ct)
+    {
+        var project = await AccessibleProjects().Include(x => x.Student).Include(x => x.Advisor).Include(x => x.Batch)
+            .SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (project is null) return NotFound();
+        var record = await db.ThesisProcessRecords.SingleOrDefaultAsync(x => x.Id == recordId && x.ProjectId == id, ct);
+        if (record is null) return NotFound();
+        var student = UserScope.IsInRole(SystemRoles.Student) && project.Student!.UserId == UserScope.UserId &&
+            !project.Student.IsArchived && project.Student.Status == StudentStatus.Active;
+        var advisor = UserScope.IsInRole(SystemRoles.Teacher) && project.Advisor?.UserId == UserScope.UserId &&
+            project.Student!.UserId != UserScope.UserId && !project.Advisor.IsArchived && project.Advisor.Status == TeacherStatus.Active;
+        if (record.CreatedByUserId != UserScope.UserId || !student && !advisor) return Forbid();
+        if (record.Revision != request.Revision || record.IsSuperseded || project.ResultPublishedAt.HasValue ||
+            record.AssignmentTitle != project.Title || record.AssignmentAdvisorId != project.AdvisorId ||
+            record.Status is not (ThesisProcessStatus.Pending or ThesisProcessStatus.AwaitingCollege)) return Stale();
+        var collegePending = record.Status == ThesisProcessStatus.AwaitingCollege;
+        record.Status = ThesisProcessStatus.Withdrawn;
+        record.Revision = Guid.NewGuid(); project.Revision = Guid.NewGuid();
+        await NotifyThesisParticipant(student ? project.Advisor!.UserId : project.Student!.UserId,
+            "Notifications.Templates.GraduationTheses.ProcessWithdrawn", project.Title!, ProcessLink(id, student ? "advisor" : "student"), ct);
+        if (collegePending)
+            await NotifyThesisManagers(project.Batch!.CollegeId, "Notifications.Templates.GraduationTheses.ProcessWithdrawn", project.Title!, ProcessLink(id, "manage"), ct);
         return await Save(ct);
     }
 

@@ -179,4 +179,5 @@ Prioritize entering retake grades for the following students graduating in {3} a
   <data name="Notifications.Templates.GraduationTheses.GuidanceAdded" xml:space="preserve"><value>New thesis guidance record</value></data>
   <data name="Notifications.Templates.GraduationTheses.ProcessReviewed" xml:space="preserve"><value>Thesis process decision updated</value></data>
   <data name="Notifications.Templates.GraduationTheses.ProcessCollegePending" xml:space="preserve"><value>Thesis process request awaiting college review</value></data>
+  <data name="Notifications.Templates.GraduationTheses.ProcessWithdrawn" xml:space="preserve"><value>Thesis process item withdrawn</value></data>
 </root>

@@ -473,4 +473,5 @@
   <data name="Exports.ThesisArchive.CollegeNote" xml:space="preserve"><value>College comments</value></data>
   <data name="Exports.ThesisArchive.RequestedDeadline" xml:space="preserve"><value>Requested deadline</value></data>
   <data name="Exports.ThesisArchive.ProposedTitle" xml:space="preserve"><value>Proposed title</value></data>
+  <data name="Exports.ThesisArchive.ProcessWithdrawn" xml:space="preserve"><value>Withdrawn</value></data>
 </root>

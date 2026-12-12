@@ -473,4 +473,5 @@
   <data name="Exports.ThesisArchive.CollegeNote" xml:space="preserve"><value>学院意见</value></data>
   <data name="Exports.ThesisArchive.RequestedDeadline" xml:space="preserve"><value>申请延期日期</value></data>
   <data name="Exports.ThesisArchive.ProposedTitle" xml:space="preserve"><value>申请变更题目</value></data>
+  <data name="Exports.ThesisArchive.ProcessWithdrawn" xml:space="preserve"><value>已撤回</value></data>
 </root>

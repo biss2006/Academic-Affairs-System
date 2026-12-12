@@ -100,10 +100,10 @@ public sealed partial class GraduationThesesController
         var manuscript = round is null ? null : await db.ThesisManuscripts.AsNoTracking().SingleOrDefaultAsync(x => x.Id == round.ManuscriptId, ct);
         var process = project.Batch!.ProcessManagementEnabled;
         return [
-            new("TaskBook", await ProcessGate(project.Id, ThesisProcessKind.TaskBook, ct), process),
+            new("TaskBook", await HasApprovedProcessRecord(project.Id, ThesisProcessKind.TaskBook, ct), process),
             new("Proposal", proposal.HasValue && await db.ApprovalAttachments.AnyAsync(x => x.ApprovalType == AttachmentType && x.ApprovalId == proposal, ct), true),
             new("Guidance", await db.ThesisProcessRecords.AnyAsync(x => x.ProjectId == project.Id && x.Kind == ThesisProcessKind.Guidance && !x.IsSuperseded, ct), false),
-            new("Midterm", await ProcessGate(project.Id, ThesisProcessKind.Midterm, ct), process),
+            new("Midterm", await HasApprovedProcessRecord(project.Id, ThesisProcessKind.Midterm, ct), process),
             new("Manuscript", manuscript?.AdvisorApproved == true && manuscript.AdmittedToDefense == true && await db.ApprovalAttachments.AnyAsync(x => x.ApprovalType == ManuscriptAttachmentType && x.ApprovalId == manuscript.Id, ct), true),
             new("Defense", project.ResultPublishedAt.HasValue && round?.Score.HasValue == true && FinalDecision(round.Decision) == ThesisDefenseDecision.Passed, true),
             new("Final", final is not null && await db.ApprovalAttachments.AnyAsync(x => x.ApprovalType == FinalAttachmentType && x.ApprovalId == final.Id, ct), true),
