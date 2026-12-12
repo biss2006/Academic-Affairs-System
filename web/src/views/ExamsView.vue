@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { getDisplayLocale } from "../i18n";
+import { useExamDisplay } from "../utils/examDisplay";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
@@ -47,6 +47,7 @@ const teacherOptionsLoading = ref(false);
 let teacherOptionsRequestId = 0;
 const buildings = ref<any[]>([]);
 const timeSlots = ref<any[]>([]);
+const { timeText, dateOnlyText, periodLabel, periodOptions, periodCountOptions, classroomLabel } = useExamDisplay(timeSlots);
 const loading = ref(false);
 const arrangeLoading = ref(false);
 const { arrangementJob, arrangementJobRunning, arrangementProgress,
@@ -159,35 +160,6 @@ function sessionInvigilatorNames(session: any) {
   return Array.from(new Set(names));
 }
 
-function timeText(startsAt: string) {
-  return new Date(startsAt).toLocaleTimeString(getDisplayLocale(), {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-}
-function dateOnlyText(value: string) {
-  if (!value) return "";
-  return new Intl.DateTimeFormat(getDisplayLocale(), {
-    month: "2-digit",
-    day: "2-digit",
-    weekday: "short",
-  }).format(new Date(value));
-}
-function periodLabel(session: any) {
-  const end = session.startPeriod + session.periodCount - 1;
-  const startSlot = timeSlots.value.find(
-    (s: any) => s.periodNumber === session.startPeriod,
-  );
-  const endSlot = timeSlots.value.find((s: any) => s.periodNumber === end);
-  const timeRange =
-    startSlot && endSlot ? `${startSlot.startsAt}—${endSlot.endsAt}` : "";
-  return t("examsScript.periodRange", {
-    start: session.startPeriod,
-    end,
-    time: timeRange ? " · " + timeRange : "",
-  });
-}
 
 async function load() {
   loading.value = true;
@@ -713,29 +685,6 @@ async function showRoster(row: any) {
   } catch (error) {
     ElMessage.error(apiErrorMessage(error));
   }
-}
-function periodOptions() {
-  const max =
-    timeSlots.value.length > 0
-      ? timeSlots.value[timeSlots.value.length - 1].periodNumber
-      : 12;
-  return Array.from({ length: max }, (_, i) => ({
-    value: i + 1,
-    label: t("examsScript.period", { number: i + 1 }),
-  }));
-}
-function periodCountOptions() {
-  return [1, 2, 3, 4].map((n) => ({
-    value: n,
-    label: t("examsScript.subperiod", { number: n }),
-  }));
-}
-function classroomLabel(room: any) {
-  return t("examsScript.room", {
-    name: room.name,
-    capacity: room.capacity,
-    building: room.buildingName,
-  });
 }
 function filteredRooms() {
   if (
