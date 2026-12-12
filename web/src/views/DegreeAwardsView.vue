@@ -86,6 +86,16 @@ async function selectBatch(id: string) {
   nextResultCursor.value = undefined
   await loadBatch(id)
 }
+function resultFilterParams() {
+  return {
+    keyword: keyword.value.trim() || undefined,
+    conclusion: conclusionFilter.value || undefined,
+    grade: grade.value || undefined,
+    collegeId: collegeId.value || undefined,
+    majorId: majorId.value || undefined,
+    administrativeClassId: administrativeClassId.value || undefined,
+  }
+}
 async function loadBatch(id = selected.value?.id) {
   if (!id) return
   const requestId = ++resultRequestId.value
@@ -95,12 +105,7 @@ async function loadBatch(id = selected.value?.id) {
       params: {
         cursor: resultCursors.value.at(-1),
         pageSize: resultPageSize,
-        keyword: keyword.value.trim() || undefined,
-        conclusion: conclusionFilter.value || undefined,
-        grade: grade.value || undefined,
-        collegeId: collegeId.value || undefined,
-        majorId: majorId.value || undefined,
-        administrativeClassId: administrativeClassId.value || undefined,
+        ...resultFilterParams(),
       },
     })
     if (requestId === resultRequestId.value) selected.value = response.data
@@ -121,7 +126,7 @@ async function openExportDialog() {
     exportDialog.value?.open(data, t('degreeAwards.exportFile'))
   } catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
-async function exportRows(columns: number[], filename: string, format: string) { try { await downloadApiFile(`/degree-awards/batches/${selected.value.id}/export.xlsx`, t('degreeAwards.exportFile'), { params: { keyword: keyword.value.trim() || undefined, conclusion: conclusionFilter.value || undefined, grade: grade.value || undefined, collegeId: collegeId.value || undefined, majorId: majorId.value || undefined, administrativeClassId: administrativeClassId.value || undefined, columns: columns.join(','), format } }, filename); ElMessage.success(t('degreeAwards.messages.exported')) } catch (error) { ElMessage.error(apiErrorMessage(error)) } }
+async function exportRows(columns: number[], filename: string, format: string) { try { await downloadApiFile(`/degree-awards/batches/${selected.value.id}/export.xlsx`, t('degreeAwards.exportFile'), { params: { ...resultFilterParams(), columns: columns.join(','), format } }, filename); ElMessage.success(t('degreeAwards.messages.exported')) } catch (error) { ElMessage.error(apiErrorMessage(error)) } }
 function onCollegeChange() { majorId.value = ''; administrativeClassId.value = '' }
 function onMajorChange() { administrativeClassId.value = '' }
 async function removeBatch() { try { await ElMessageBox.confirm(t('degreeAwards.messages.deleteConfirm', { name: selected.value.name }), t('degreeAwards.deleteBatch'), { type: 'warning', confirmButtonText: t('degreeAwards.delete') }); await http.delete(`/degree-awards/batches/${selected.value.id}`); ElMessage.success(t('degreeAwards.messages.deleted')); await load() } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) } }
