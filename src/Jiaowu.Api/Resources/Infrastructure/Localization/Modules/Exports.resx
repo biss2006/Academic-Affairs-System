@@ -474,4 +474,7 @@
   <data name="Exports.ThesisArchive.RequestedDeadline" xml:space="preserve"><value>申请延期日期</value></data>
   <data name="Exports.ThesisArchive.ProposedTitle" xml:space="preserve"><value>申请变更题目</value></data>
   <data name="Exports.ThesisArchive.ProcessWithdrawn" xml:space="preserve"><value>已撤回</value></data>
+  <data name="Exports.Columns.DegreeThesisStatus" xml:space="preserve"><value>论文审核状态</value></data>
+  <data name="Exports.Columns.DegreeThesisTitle" xml:space="preserve"><value>论文题目</value></data>
+  <data name="Exports.Columns.DegreeThesisScore" xml:space="preserve"><value>论文已发布成绩</value></data>
 </root>

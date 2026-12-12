@@ -9,6 +9,7 @@ public sealed class DegreeAwardBatch : EntityBase
     public int EnrollmentYear { get; set; }
     public required string DegreeName { get; set; }
     public decimal MinimumGradePoint { get; set; } = 2.0m;
+    public DegreeThesisRequirement ThesisRequirement { get; set; }
     public DegreeAwardBatchStatus Status { get; set; } = DegreeAwardBatchStatus.Draft;
     public string? Notes { get; set; }
     public DateTime? CalculatedAt { get; set; }
@@ -27,6 +28,11 @@ public sealed class DegreeAwardResult : EntityBase
     public Guid? GraduationAuditResultId { get; set; }
     public GraduationAuditResult? GraduationAuditResult { get; set; }
     public decimal AverageGradePoint { get; set; }
+    public Guid? ThesisProjectId { get; set; }
+    public string? ThesisTitle { get; set; }
+    public decimal? ThesisScore { get; set; }
+    public DateTime? ThesisPublishedAt { get; set; }
+    public DegreeThesisStatus ThesisStatus { get; set; }
     public DegreeAwardConclusion CalculatedConclusion { get; set; }
     public DegreeAwardConclusion Conclusion { get; set; }
     public required string ExceptionReason { get; set; }
@@ -55,3 +61,6 @@ public enum DegreeAwardConclusion
     NotGranted = 1,
     Granted = 2
 }
+
+public enum DegreeThesisRequirement { None, PublishedPassed, ArchivedPassed }
+public enum DegreeThesisStatus { NotRequired, Missing, Unpublished, NotPassed, Passed, Archived }

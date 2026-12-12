@@ -388,6 +388,15 @@ export default {
     },
   },
   degreeAwards: {
+    thesis: {
+      requirement: "Thesis requirement",
+      chooseRequirement: "Choose a thesis requirement",
+      snapshotHint: "Thesis status is captured when this batch is calculated. Recalculate draft batches after thesis updates; published batches retain their snapshots.",
+      snapshot: "Thesis: {status} · Published score: {score}",
+      requirements: {"None": "Not a degree requirement (legacy rules)", "PublishedPassed": "Final pass and score published", "ArchivedPassed": "Final pass, published score and locked archive"},
+      status: {"NotRequired": "Not required", "Missing": "No matching thesis", "Unpublished": "Result unpublished", "NotPassed": "Not passed", "Passed": "Passed and published", "Archived": "Passed and archived"},
+    },
+
     studentTitle: "My degree award result",
     managerTitle: "Degree award review",
     studentDescription:

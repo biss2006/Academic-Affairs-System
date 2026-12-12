@@ -346,6 +346,19 @@ public sealed class DevelopmentSqliteMigrator(
             DegreeAwardsMigration,
             DegreeAwardsStatements,
             cancellationToken);
+        var degreeThesisColumns = new (string Table, string Name, string Definition)[] {
+            ("DegreeAwardBatches", "ThesisRequirement", "INTEGER NOT NULL DEFAULT 0"),
+            ("DegreeAwardResults", "ThesisProjectId", "TEXT NULL"), ("DegreeAwardResults", "ThesisTitle", "TEXT NULL"),
+            ("DegreeAwardResults", "ThesisScore", "TEXT NULL"), ("DegreeAwardResults", "ThesisPublishedAt", "datetime(6) NULL"),
+            ("DegreeAwardResults", "ThesisStatus", "INTEGER NOT NULL DEFAULT 0")
+        };
+        var degreeThesisStatements = new List<string>();
+        foreach (var table in degreeThesisColumns.GroupBy(x => x.Table))
+        {
+            var existing = await db.Database.SqlQuery<string>($"SELECT name AS \"Value\" FROM pragma_table_info({table.Key})").ToListAsync(cancellationToken);
+            degreeThesisStatements.AddRange(table.Where(x => !existing.Contains(x.Name)).Select(x => $"ALTER TABLE {x.Table} ADD COLUMN {x.Name} {x.Definition};"));
+        }
+        await ApplyMigrationAsync("20261212_degree_thesis_requirement", degreeThesisStatements, cancellationToken);
         await ApplyMigrationAsync(
             GraduationClearanceMigration,
             GraduationClearanceStatements,

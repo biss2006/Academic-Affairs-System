@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212010536_PortalRichText";
+    public override string LastMigrationId => "20261212120457_DegreeAwardThesisSnapshots";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3454,6 +3454,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("Status")
                     .HasColumnType("int");
 
+                b.Property<int>("ThesisRequirement")
+                    .HasColumnType("int");
+
                 b.Property<DateTime>("UpdatedAt")
                     .HasColumnType("datetime(6)");
 
@@ -3506,6 +3509,23 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<Guid>("StudentId")
                     .HasColumnType("char(36)");
+
+                b.Property<Guid?>("ThesisProjectId")
+                    .HasColumnType("char(36)");
+
+                b.Property<DateTime?>("ThesisPublishedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<decimal?>("ThesisScore")
+                    .HasPrecision(5, 2)
+                    .HasColumnType("decimal(5,2)");
+
+                b.Property<int>("ThesisStatus")
+                    .HasColumnType("int");
+
+                b.Property<string>("ThesisTitle")
+                    .HasMaxLength(200)
+                    .HasColumnType("varchar(200)");
 
                 b.Property<DateTime>("UpdatedAt")
                     .HasColumnType("datetime(6)");

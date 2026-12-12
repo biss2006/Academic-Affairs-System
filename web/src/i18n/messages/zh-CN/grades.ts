@@ -361,6 +361,15 @@ export default {
     },
   },
   degreeAwards: {
+    thesis: {
+      requirement: "论文审核条件",
+      chooseRequirement: "请选择论文审核条件",
+      snapshotHint: "论文状态取自本批次计算快照；论文结果更新后，草稿批次需重新计算，已发布批次保持原结果。",
+      snapshot: "论文：{status} · 已发布成绩：{score}",
+      requirements: {"None": "不作为学位条件（兼容原规则）", "PublishedPassed": "最终通过且成绩已发布", "ArchivedPassed": "最终通过、成绩已发布且定稿归档锁定"},
+      status: {"NotRequired": "未纳入论文条件", "Missing": "无对应论文", "Unpublished": "结果未发布", "NotPassed": "未通过", "Passed": "通过且已发布", "Archived": "通过且已归档"},
+    },
+
     studentTitle: "我的学位授予结果",
     managerTitle: "学位授予审核",
     studentDescription: "查看学校正式发布的学位授予结论。",

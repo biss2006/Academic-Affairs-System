@@ -474,4 +474,7 @@
   <data name="Exports.ThesisArchive.RequestedDeadline" xml:space="preserve"><value>Requested deadline</value></data>
   <data name="Exports.ThesisArchive.ProposedTitle" xml:space="preserve"><value>Proposed title</value></data>
   <data name="Exports.ThesisArchive.ProcessWithdrawn" xml:space="preserve"><value>Withdrawn</value></data>
+  <data name="Exports.Columns.DegreeThesisStatus" xml:space="preserve"><value>Thesis status</value></data>
+  <data name="Exports.Columns.DegreeThesisTitle" xml:space="preserve"><value>Thesis title</value></data>
+  <data name="Exports.Columns.DegreeThesisScore" xml:space="preserve"><value>Published thesis score</value></data>
 </root>

@@ -43,6 +43,7 @@ public sealed class DegreeAwardsController(
                 x.EnrollmentYear,
                 x.DegreeName,
                 x.MinimumGradePoint,
+                x.ThesisRequirement,
                 x.Status,
                 x.Notes,
                 x.CalculatedAt,
@@ -143,9 +144,10 @@ public sealed class DegreeAwardsController(
                 MajorName = x.Student.AdministrativeClass.Major!.Name,
                 CollegeName = x.Student.AdministrativeClass.Major.College!.Name,
                 x.AverageGradePoint,
+                x.ThesisProjectId, x.ThesisTitle, x.ThesisScore, x.ThesisPublishedAt, x.ThesisStatus,
                 x.CalculatedConclusion,
                 x.Conclusion,
-                x.ExceptionReason,
+                ExceptionReason = ThesisReason(x.ExceptionReason, batch.ThesisRequirement, x.ThesisStatus),
                 x.IsOverridden,
                 x.ReviewComment,
                 x.ReviewedAt
@@ -162,6 +164,7 @@ public sealed class DegreeAwardsController(
             batch.EnrollmentYear,
             batch.DegreeName,
             batch.MinimumGradePoint,
+            batch.ThesisRequirement,
             batch.Status,
             batch.Notes,
             batch.CalculatedAt,
@@ -192,6 +195,7 @@ public sealed class DegreeAwardsController(
         DegreeAwardBatchRequest request,
         CancellationToken token)
     {
+        if (!Enum.IsDefined(request.ThesisRequirement)) return BadRequest(SharedResourceText.Get("DegreeAwards.Thesis.InvalidRequirement"));
         var batch = new DegreeAwardBatch
         {
             Name = request.Name.Trim(),
@@ -199,6 +203,7 @@ public sealed class DegreeAwardsController(
             EnrollmentYear = request.EnrollmentYear,
             DegreeName = request.DegreeName.Trim(),
             MinimumGradePoint = request.MinimumGradePoint,
+            ThesisRequirement = request.ThesisRequirement,
             Notes = request.Notes?.Trim()
         };
         db.DegreeAwardBatches.Add(batch);
@@ -242,6 +247,14 @@ public sealed class DegreeAwardsController(
         if (batch.Status != DegreeAwardBatchStatus.Draft)
             return ConflictProblem(SharedResourceText.Get("GraduationAudits.Batch.PublishedCannotRecalculate"));
 
+        await using var transaction = db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(token) : null;
+        var calculatedAt = DateTime.UtcNow;
+        // Lock the draft batch before replacing snapshots so publication cannot interleave with recalculation.
+        var claimed = await db.DegreeAwardBatches.Where(x => x.Id == id && x.Status == DegreeAwardBatchStatus.Draft)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.CalculatedAt, calculatedAt), token);
+        if (claimed == 0) return ConflictProblem(SharedResourceText.Get("GraduationAudits.Batch.PublishedCannotRecalculate"));
+
         var students = await db.Students.AsNoTracking()
             .Where(x => x.EnrollmentYear == batch.EnrollmentYear &&
                         (x.Status == StudentStatus.Active || x.Status == StudentStatus.Suspended ||
@@ -278,6 +291,8 @@ public sealed class DegreeAwardsController(
         var gradePointsByStudent = gradePoints
             .GroupBy(x => x.StudentId)
             .ToDictionary(group => group.Key, group => group.ToList());
+        var theses = batch.ThesisRequirement == DegreeThesisRequirement.None ? new Dictionary<Guid, DegreeThesisSnapshot>() :
+            await DegreeThesisSnapshots.LoadAsync(db, batch.GraduationYear, batch.EnrollmentYear, token);
 
         await db.DegreeAwardResults
             .Where(x => x.DegreeAwardBatchId == id)
@@ -285,6 +300,8 @@ public sealed class DegreeAwardsController(
 
         foreach (var student in students)
         {
+            var thesis = theses.GetValueOrDefault(student.Id);
+            var thesisStatus = batch.ThesisRequirement == DegreeThesisRequirement.None ? DegreeThesisStatus.NotRequired : thesis?.Status ?? DegreeThesisStatus.Missing;
             var audit = auditsByStudent.GetValueOrDefault(student.Id);
             var grades = gradePointsByStudent.GetValueOrDefault(student.Id) ?? [];
             var credits = grades.Sum(x => x.Credits);
@@ -296,13 +313,13 @@ public sealed class DegreeAwardsController(
                     MidpointRounding.AwayFromZero);
             var conclusion = DegreeAwardRules.Evaluate(
                 audit?.Conclusion == GraduationAuditConclusion.Eligible,
-                average, batch.MinimumGradePoint);
+                average, batch.MinimumGradePoint, DegreeAwardRules.ThesisEligible(batch.ThesisRequirement, thesisStatus));
             var reason = audit is null
-                ? "尚未生成对应的毕业资格审核结果"
+                ? SharedResourceText.Get("DegreeAwards.Reasons.GraduationMissing")
                 : audit.Conclusion != GraduationAuditConclusion.Eligible
-                    ? $"毕业资格审核暂不符合：{audit.MissingCourseNames ?? "请核对毕业审核结果"}"
+                    ? SharedResourceText.Get("DegreeAwards.Reasons.GraduationIneligible", audit.MissingCourseNames ?? SharedResourceText.Get("DegreeAwards.Reasons.CheckGraduation"))
                 : average < batch.MinimumGradePoint
-                    ? $"平均绩点 {average:0.00}，低于批次要求 {batch.MinimumGradePoint:0.00}"
+                    ? SharedResourceText.Get("DegreeAwards.Reasons.GpaBelow", average, batch.MinimumGradePoint)
                     : string.Empty;
             db.DegreeAwardResults.Add(new DegreeAwardResult
             {
@@ -310,13 +327,16 @@ public sealed class DegreeAwardsController(
                 StudentId = student.Id,
                 GraduationAuditResultId = audit?.Id,
                 AverageGradePoint = average,
+                ThesisProjectId = thesis?.ProjectId, ThesisTitle = thesis?.Title, ThesisScore = thesis?.Score,
+                ThesisPublishedAt = thesis?.PublishedAt, ThesisStatus = thesisStatus,
                 CalculatedConclusion = conclusion,
                 Conclusion = conclusion,
                 ExceptionReason = reason
             });
         }
-        batch.CalculatedAt = DateTime.UtcNow;
+        batch.CalculatedAt = calculatedAt;
         await db.SaveChangesAsync(token);
+        if (transaction is not null) await transaction.CommitAsync(token);
         return Ok(new { ResultCount = students.Count });
     }
 
@@ -358,6 +378,8 @@ public sealed class DegreeAwardsController(
         if (batch is null) return NotFound();
         if (batch.Status != DegreeAwardBatchStatus.Draft)
             return ConflictProblem(SharedResourceText.Get("GraduationAudits.Batch.AlreadyPublished"));
+        if (batch.CalculationStatus is AuditCalculationStatus.Queued or AuditCalculationStatus.Running)
+            return ConflictProblem(SharedResourceText.Get("GraduationAudits.Batch.CalculationInProgress"));
         if (batch.Results.Count == 0)
             return ConflictProblem(SharedResourceText.Get("DegreeAwards.Messages.NoPublishableResults"));
         batch.Status = DegreeAwardBatchStatus.Published;
@@ -381,7 +403,7 @@ public sealed class DegreeAwardsController(
 
     private static string[] ExportHeaders => TabularExport.LocalizeHeaders(
         "StudentNumber", "Name", "College", "Major", "Class", "AverageGradePoint", "Conclusion", "RuleNotes",
-        "ManualReview", "ManualReviewComment");
+        "ManualReview", "ManualReviewComment", "DegreeThesisStatus", "DegreeThesisTitle", "DegreeThesisScore");
 
     [HttpGet("export-columns")]
     [Authorize(Roles = Reviewers)]
@@ -417,11 +439,12 @@ public sealed class DegreeAwardsController(
             x.Student!.StudentNumber, x.Student.Name,
             College = x.Student.AdministrativeClass!.Major!.College!.Name,
             Major = x.Student.AdministrativeClass.Major!.Name, Class = x.Student.AdministrativeClass.Name,
-            x.AverageGradePoint, x.ExceptionReason, x.Conclusion, x.IsOverridden, x.ReviewComment
+            x.AverageGradePoint, x.ExceptionReason, x.Conclusion, x.IsOverridden, x.ReviewComment, x.ThesisTitle, x.ThesisScore, x.ThesisStatus
         }).ToListAsync(token);
         var exportRows = rows.Select(x => (IReadOnlyList<object?>)[x.StudentNumber, x.Name, x.College, x.Major, x.Class,
                 x.AverageGradePoint, x.Conclusion == DegreeAwardConclusion.Granted ? SharedResourceText.Get("Exports.Values.DegreeRecommended") : SharedResourceText.Get("Exports.Values.DegreeWithheld"),
-                x.ExceptionReason, x.IsOverridden ? SharedResourceText.Get("Exports.Values.Yes") : SharedResourceText.Get("Exports.Values.No"), x.ReviewComment]).ToList();
+                ThesisReason(x.ExceptionReason, batch.ThesisRequirement, x.ThesisStatus), x.IsOverridden ? SharedResourceText.Get("Exports.Values.Yes") : SharedResourceText.Get("Exports.Values.No"), x.ReviewComment,
+                SharedResourceText.Get($"DegreeAwards.Thesis.Status.{x.ThesisStatus}"), x.ThesisTitle, x.ThesisScore]).ToList();
         if (columns is not null || format is not null)
             return TabularExport.Create(this, SharedResourceText.Get("Exports.FileNames.DegreeAwards"), ExportHeaders, exportRows, columns, format);
         var bytes = ExcelWorkbookHelper.Create(SharedResourceText.Get("Exports.FileNames.DegreeAwards"),
@@ -447,12 +470,14 @@ public sealed class DegreeAwardsController(
                 x.DegreeAwardBatch.GraduationYear,
                 x.DegreeAwardBatch.DegreeName,
                 x.DegreeAwardBatch.MinimumGradePoint,
+                x.DegreeAwardBatch.ThesisRequirement,
                 x.Student!.StudentNumber,
                 x.Student.Name,
                 MajorName = x.Student.AdministrativeClass!.Major!.Name,
                 x.AverageGradePoint,
+                x.ThesisProjectId, x.ThesisTitle, x.ThesisScore, x.ThesisPublishedAt, x.ThesisStatus,
                 x.Conclusion,
-                x.ExceptionReason,
+                ExceptionReason = ThesisReason(x.ExceptionReason, x.DegreeAwardBatch.ThesisRequirement, x.ThesisStatus),
                 x.IsOverridden,
                 x.ReviewComment,
                 x.DegreeAwardBatch.PublishedAt
@@ -466,6 +491,14 @@ public sealed class DegreeAwardsController(
         return scope.IsInRole(SystemRoles.CollegeAdmin)
             ? scope.CollegeId ?? Guid.Empty
             : null;
+    }
+
+    private static string ThesisReason(string reason, DegreeThesisRequirement requirement, DegreeThesisStatus status)
+    {
+        if (DegreeAwardRules.ThesisEligible(requirement, status)) return reason;
+        var key = status == DegreeThesisStatus.Passed ? "DegreeAwards.Thesis.ArchiveRequired" : $"DegreeAwards.Thesis.Reason.{status}";
+        var thesisReason = SharedResourceText.Get(key);
+        return string.IsNullOrEmpty(reason) ? thesisReason : SharedResourceText.Get("DegreeAwards.Thesis.CombinedReason", reason, thesisReason);
     }
 
     private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails
@@ -482,7 +515,7 @@ public sealed record DegreeAwardBatchRequest(
     [Range(2000, 2200)] int EnrollmentYear,
     [Required, MinLength(2), MaxLength(80)] string DegreeName,
     [Range(typeof(decimal), "0", "5")] decimal MinimumGradePoint,
-    [MaxLength(500)] string? Notes);
+    [MaxLength(500)] string? Notes, DegreeThesisRequirement ThesisRequirement = DegreeThesisRequirement.PublishedPassed);
 
 public sealed record DegreeAwardDecisionRequest(
     DegreeAwardConclusion Conclusion,

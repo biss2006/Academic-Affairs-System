@@ -47,6 +47,7 @@ const batchForm = reactive({
   enrollmentYear: 2026,
   degreeName: t('businessDefaults.degreeAwards.degreeName'),
   minimumGradePoint: 2,
+  thesisRequirement: 'PublishedPassed',
   notes: '',
 })
 const reviewForm = reactive({ conclusion: 'NotGranted', comment: '' })
@@ -61,10 +62,12 @@ function dateText(value?: string) {
   }).format(new Date(value))
 }
 async function load() {
+  const studentRequest = isStudent.value ? ++resultRequestId.value : undefined
   loading.value = true
   try {
     if (isStudent.value) {
-      myResult.value = (await http.get('/degree-awards/my-result')).data
+      const { data } = await http.get('/degree-awards/my-result')
+      if (studentRequest === resultRequestId.value) myResult.value = data
       return
     }
     const [batchResponse, collegeResponse, majorResponse, classResponse] = await Promise.all([
@@ -75,9 +78,9 @@ async function load() {
     if (batch) await selectBatch(batch.id)
     else selected.value = null
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    if (studentRequest === undefined || studentRequest === resultRequestId.value) ElMessage.error(apiErrorMessage(error))
   } finally {
-    loading.value = false
+    if (studentRequest === undefined || studentRequest === resultRequestId.value) loading.value = false
   }
 }
 async function selectBatch(id: string) {
@@ -134,6 +137,7 @@ async function removeBatch() { try { await ElMessageBox.confirm(t('degreeAwards.
 async function nextResultPage() { if (nextResultCursor.value && !loading.value) { resultCursors.value.push(nextResultCursor.value); resultPage.value++; await loadBatch() } }
 async function previousResultPage() { if (resultCursors.value.length && !loading.value) { resultCursors.value.pop(); resultPage.value--; await loadBatch() } }
 async function createBatch() {
+  if (!batchForm.thesisRequirement) return ElMessage.warning(t('degreeAwards.thesis.chooseRequirement'))
   try {
     const response = await http.post('/degree-awards/batches', batchForm)
     createDialog.value = false
@@ -197,6 +201,11 @@ watch([keyword, conclusionFilter, grade, collegeId, majorId, administrativeClass
   filterTimer = setTimeout(() => loadBatch(), 300)
 })
 
+watch(locale, () => {
+  if (isStudent.value) void load()
+  else void loadBatch()
+})
+
 onUnmounted(() => {
   if (filterTimer) clearTimeout(filterTimer)
   resultRequestId.value++
@@ -226,6 +235,7 @@ onMounted(load)
           <p>{{ t('degreeAwards.studentIdentity', { name: myResult.name, number: myResult.studentNumber, major: myResult.majorName }) }}</p>
           <dl><div><dt>{{ t('degreeAwards.degreeName') }}</dt><dd>{{ myResult.degreeName }}</dd></div><div><dt>{{ t('degreeAwards.averageGpa') }}</dt><dd>{{ myResult.averageGradePoint }}</dd></div><div><dt>{{ t('degreeAwards.minimum') }}</dt><dd>{{ myResult.minimumGradePoint }}</dd></div></dl>
           <footer><span>{{ t('degreeAwards.publishedAt', { date: dateText(myResult.publishedAt) }) }}</span><b>{{ myResult.reviewComment || myResult.exceptionReason || t('degreeAwards.meetsRules') }}</b></footer>
+          <p v-if="myResult.thesisRequirement && myResult.thesisRequirement !== 'None'">{{ t('degreeAwards.thesis.snapshot', { status: t(`degreeAwards.thesis.status.${myResult.thesisStatus}`), score: myResult.thesisScore ?? '—' }) }}</p>
         </div>
       </section>
       <el-empty v-else v-loading="loading" :description="t('degreeAwards.emptyStudent')" />
@@ -249,6 +259,7 @@ onMounted(load)
           <div><span>{{ conclusionLabel('NotGranted') }}</span><b>{{ selected.notGrantedCount }}</b></div>
           <div><span>{{ t('degreeAwards.overrides') }}</span><b>{{ selected.overrideCount }}</b></div>
         </div>
+        <el-alert v-if="selected.thesisRequirement && selected.thesisRequirement !== 'None'" :title="t('degreeAwards.thesis.snapshotHint')" type="info" :closable="false" />
         <div class="graduation-filter">
           <el-input v-model="keyword" clearable :placeholder="t('degreeAwards.searchPlaceholder')" />
           <el-select v-model="conclusionFilter" clearable :placeholder="t('degreeAwards.allConclusions')"><el-option :label="conclusionLabel('Granted')" value="Granted" /><el-option :label="conclusionLabel('NotGranted')" value="NotGranted" /></el-select>
@@ -262,7 +273,10 @@ onMounted(load)
           <article v-for="row in resultItems" :key="row.id">
             <div><span>{{ row.studentNumber }} · {{ row.className }}</span><h4>{{ row.name }}</h4><p>{{ row.majorName }}</p></div>
             <div><span>{{ t('degreeAwards.weightedGpa') }}</span><b>{{ row.averageGradePoint }}</b><small>{{ t('degreeAwards.batchRequirement', { value: selected.minimumGradePoint }) }}</small></div>
-            <div class="degree-rule-note"><span>{{ t('degreeAwards.ruleExplanation') }}</span><b>{{ row.exceptionReason || t('degreeAwards.meetsEligibilityAndGpa') }}</b></div>
+            <div class="degree-rule-note"><span>{{ t('degreeAwards.ruleExplanation') }}</span><b>{{ row.exceptionReason || t('degreeAwards.meetsEligibilityAndGpa') }}</b>
+              <p v-if="selected.thesisRequirement && selected.thesisRequirement !== 'None'">{{ t('degreeAwards.thesis.snapshot', { status: t(`degreeAwards.thesis.status.${row.thesisStatus}`), score: row.thesisScore ?? '—' }) }}</p>
+              <small v-if="row.thesisTitle">{{ row.thesisTitle }}</small>
+            </div>
             <div class="degree-result-chip" :class="{ granted: row.conclusion === 'Granted' }"><el-icon><Check v-if="row.conclusion === 'Granted'" /><Close v-else /></el-icon><b>{{ conclusionLabel(row.conclusion) }}</b><small>{{ t(row.isOverridden ? 'degreeAwards.manualReview' : 'degreeAwards.ruleCalculation') }}</small></div>
             <el-button v-if="selected.status === 'Draft'" link type="primary" @click="openReview(row)">{{ t('degreeAwards.manualReview') }}</el-button>
           </article>
@@ -278,6 +292,11 @@ onMounted(load)
         <el-form-item :label="t('degreeAwards.batchName')"><el-input v-model="batchForm.name" /></el-form-item>
         <div class="form-grid three"><el-form-item :label="t('degreeAwards.graduationYear')"><el-input-number v-model="batchForm.graduationYear" :min="2000" :max="2200" /></el-form-item><el-form-item :label="t('degreeAwards.enrollmentYear')"><el-input-number v-model="batchForm.enrollmentYear" :min="2000" :max="2200" /></el-form-item><el-form-item :label="t('degreeAwards.degreeName')"><el-input v-model="batchForm.degreeName" /></el-form-item><el-form-item :label="t('degreeAwards.minimumGpaLabel')"><el-input-number v-model="batchForm.minimumGradePoint" :min="0" :max="5" :step="0.1" /></el-form-item></div>
         <el-form-item :label="t('degreeAwards.notes')"><el-input v-model="batchForm.notes" type="textarea" :rows="3" /></el-form-item>
+        <el-form-item :label="t('degreeAwards.thesis.requirement')" required>
+          <el-select v-model="batchForm.thesisRequirement" :placeholder="t('degreeAwards.thesis.chooseRequirement')">
+            <el-option v-for="value in ['None', 'PublishedPassed', 'ArchivedPassed']" :key="value" :value="value" :label="t(`degreeAwards.thesis.requirements.${value}`)" />
+          </el-select>
+        </el-form-item>
       </el-form>
       <template #footer><el-button @click="createDialog=false">{{ t('degreeAwards.cancel') }}</el-button><el-button type="primary" @click="createBatch">{{ t('degreeAwards.createAndCalculate') }}</el-button></template>
     </el-dialog>

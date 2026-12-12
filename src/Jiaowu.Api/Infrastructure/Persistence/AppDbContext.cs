@@ -1824,6 +1824,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         });
         builder.Entity<DegreeAwardResult>(entity =>
         {
+            entity.Property(x => x.ThesisTitle).HasMaxLength(200);
+            entity.Property(x => x.ThesisScore).HasPrecision(5, 2);
             entity.Property(x => x.AverageGradePoint).HasPrecision(4, 2);
             entity.Property(x => x.ExceptionReason).HasMaxLength(500);
             entity.Property(x => x.ReviewComment).HasMaxLength(500);
