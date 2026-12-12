@@ -13,6 +13,7 @@ import {
   Setting,
 } from "@element-plus/icons-vue";
 import http, { apiErrorMessage } from "../api/http";
+import { useExamArrangementPolling } from "../utils/examArrangementPolling";
 import { downloadApiFile } from "../api/excel";
 import { useAuthStore } from "../stores/auth";
 import {
@@ -48,20 +49,16 @@ const buildings = ref<any[]>([]);
 const timeSlots = ref<any[]>([]);
 const loading = ref(false);
 const arrangeLoading = ref(false);
-const arrangementJob = ref<any | null>(null);
-let arrangementPollTimer: ReturnType<typeof setTimeout> | null = null;
-const arrangementJobRunning = computed(() =>
-  ["Queued", "Running"].includes(arrangementJob.value?.status),
-);
-const arrangementProgress = computed(() =>
-  arrangementJob.value?.status === "Queued"
-    ? 10
-    : arrangementJob.value?.status === "Running"
-      ? 60
-      : arrangementJob.value?.status === "Succeeded"
-        ? 100
-        : 0,
-);
+const { arrangementJob, arrangementJobRunning, arrangementProgress,
+  stopArrangementPolling, scheduleArrangementPoll, restoreArrangementJob } = useExamArrangementPolling({
+  endpoint: "/exams",
+  currentPlanId: () => selected.value?.id,
+  onSuccess: async () => { selectedSessionIds.value = []; await reloadSelectedPlan(); },
+  onTerminal: (job) => {
+    if (job.status === "Succeeded") ElMessage.success(job.resultMessage || t("examsScript.examSchedulingCompleted"));
+    else ElMessage.error(job.errorMessage || t("examsScript.examSchedulingFailed"));
+  },
+});
 const exportLoading = ref(false);
 const exportJob = ref<any | null>(null);
 const exportDialog = ref(false);
@@ -575,68 +572,6 @@ async function autoArrange(mode: "rooms" | "invigilators" | "all") {
       ElMessage.error(apiErrorMessage(error));
   } finally {
     arrangeLoading.value = false;
-  }
-}
-async function restoreArrangementJob(planId: string) {
-  try {
-    const res = await http.get(`/exams/plans/${planId}/arrangement-job`);
-    if (
-      res.status === 204 ||
-      !res.data ||
-      !["Queued", "Running"].includes(res.data.status)
-    ) {
-      arrangementJob.value = null;
-      return;
-    }
-    arrangementJob.value = res.data;
-    scheduleArrangementPoll(false);
-  } catch {
-    arrangementJob.value = null;
-  }
-}
-function scheduleArrangementPoll(notifyTerminal: boolean) {
-  stopArrangementPolling();
-  arrangementPollTimer = setTimeout(
-    () => pollArrangementJob(notifyTerminal),
-    1500,
-  );
-}
-async function pollArrangementJob(notifyTerminal: boolean) {
-  if (!arrangementJob.value?.id) return;
-  const jobId = arrangementJob.value.id;
-  const planId = selected.value?.id;
-  try {
-    const { data: job } = await http.get(`/exams/arrangement-jobs/${jobId}`);
-    if (selected.value?.id !== planId || arrangementJob.value?.id !== jobId)
-      return;
-    arrangementJob.value = job;
-    if (["Queued", "Running"].includes(job.status)) {
-      scheduleArrangementPoll(notifyTerminal);
-      return;
-    }
-    stopArrangementPolling();
-    if (job.status === "Succeeded") {
-      selectedSessionIds.value = [];
-      await reloadSelectedPlan();
-      if (notifyTerminal)
-        ElMessage.success(
-          job.resultMessage || t("examsScript.examSchedulingCompleted"),
-        );
-    } else if (notifyTerminal) {
-      ElMessage.error(
-        job.errorMessage || t("examsScript.examSchedulingFailed"),
-      );
-    }
-  } catch {
-    if (selected.value?.id === planId && arrangementJob.value?.id === jobId) {
-      scheduleArrangementPoll(notifyTerminal);
-    }
-  }
-}
-function stopArrangementPolling() {
-  if (arrangementPollTimer) {
-    clearTimeout(arrangementPollTimer);
-    arrangementPollTimer = null;
   }
 }
 async function publishPlan() {
