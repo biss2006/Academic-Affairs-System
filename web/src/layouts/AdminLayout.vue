@@ -83,6 +83,7 @@ const stableNavigationIds: Record<string, string> = {
   '/my-timetable': 'my-timetable',
   '/free-classrooms': 'free-classrooms',
   '/venue-displays': 'venue-displays',
+  '/portal-management': 'portal-management',
   '/class-timetable': 'class-timetable',
   '/classroom-reservations': 'classroom-reservations',
   '/campus-registrations': 'campus-registrations',
@@ -280,6 +281,7 @@ const availableNavigationGroups = computed<NavigationGroup[]>(() => [
       ),
       ...whenVisible(isStudent.value || isTeacher.value, { path: '/my-timetable', label: isTeacher.value ? t('navigation.myTeachingTimetable') : t('navigation.myTimetable') }),
       ...whenVisible(isStudent.value, { path: '/free-classrooms', label: t('navigation.availableClassrooms') }),
+      ...whenVisible(hasAnyRole(['SuperAdmin', 'AcademicAdmin']), { path: '/portal-management', label: t('portal.manage') }),
       ...whenVisible(hasAnyRole(['SuperAdmin', 'AcademicAdmin']), { path: '/venue-displays', label: t('navigation.venueDisplays') }),
       {
         path: '/class-timetable',

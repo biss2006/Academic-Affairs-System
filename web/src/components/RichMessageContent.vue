@@ -7,10 +7,37 @@ const props = defineProps<{
   rich?: boolean
 }>()
 
-const safeHtml = computed(() => DOMPurify.sanitize(props.content, {
+const purifier = DOMPurify(window)
+const safeStyleProperties = new Set([
+  'color', 'background-color', 'font-family', 'font-size', 'font-style', 'font-weight',
+  'text-align', 'text-decoration', 'vertical-align', 'width', 'height',
+  'border', 'border-color', 'border-style', 'border-width', 'border-collapse',
+  'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+])
+purifier.addHook('uponSanitizeAttribute', (_node, data) => {
+  if (data.attrName !== 'style') return
+  const style = document.createElement('div').style
+  style.cssText = data.attrValue
+  const safe: string[] = []
+  for (const property of Array.from(style)) {
+    const value = style.getPropertyValue(property)
+    if (safeStyleProperties.has(property) && !/url\s*\(|expression\s*\(|var\s*\(|[\\<>@]/i.test(value)) {
+      safe.push(`${property}: ${value}`)
+    }
+  }
+  data.attrValue = safe.join('; ')
+  if (!data.attrValue) data.keepAttr = false
+})
+purifier.addHook('afterSanitizeAttributes', node => {
+  if (node instanceof HTMLAnchorElement && node.getAttribute('target') === '_blank') {
+    node.setAttribute('rel', 'noopener noreferrer')
+  }
+})
+
+const safeHtml = computed(() => purifier.sanitize(props.content, {
   ALLOWED_TAGS: [
     'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's',
-    'h2', 'h3', 'h4', 'ul', 'ol', 'li', 'blockquote', 'a',
+    'h2', 'h3', 'h4', 'span', 'sub', 'sup', 'hr', 'ul', 'ol', 'li', 'blockquote', 'a',
     'figure', 'figcaption', 'img',
     'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'colgroup', 'col',
   ],

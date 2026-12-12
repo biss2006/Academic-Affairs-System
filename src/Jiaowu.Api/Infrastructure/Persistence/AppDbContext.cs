@@ -31,6 +31,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Classroom> Classrooms => Set<Classroom>();
     public DbSet<ClassroomEquipment> ClassroomEquipment => Set<ClassroomEquipment>();
     public DbSet<ClassroomRepairTicket> ClassroomRepairTickets => Set<ClassroomRepairTicket>();
+    public DbSet<PortalAnnouncement> PortalAnnouncements => Set<PortalAnnouncement>();
     public DbSet<VenueDisplayAnnouncement> VenueDisplayAnnouncements => Set<VenueDisplayAnnouncement>();
     public DbSet<AcademicTerm> AcademicTerms => Set<AcademicTerm>();
     public DbSet<AcademicCalendarEvent> AcademicCalendarEvents => Set<AcademicCalendarEvent>();

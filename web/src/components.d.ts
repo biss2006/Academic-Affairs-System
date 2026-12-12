@@ -81,6 +81,7 @@ declare module 'vue' {
     NotificationDeliverySettings: typeof import('./components/NotificationDeliverySettings.vue')['default']
     NotificationRichTextEditor: typeof import('./components/NotificationRichTextEditor.vue')['default']
     PerformanceReportPanel: typeof import('./components/PerformanceReportPanel.vue')['default']
+    PortalRichTextEditor: typeof import('./components/PortalRichTextEditor.vue')['default']
     RecordAttachmentList: typeof import('./components/RecordAttachmentList.vue')['default']
     RichMessageContent: typeof import('./components/RichMessageContent.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']

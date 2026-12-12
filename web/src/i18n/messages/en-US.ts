@@ -1,3 +1,4 @@
+import portal from "./en-US/portal.ts";
 import businessDefaults from "./en-US/businessDefaults.ts";
 import identityOptions from "./en-US/identityOptions.ts";
 import displayLabels from "./en-US/displayLabels.ts";
@@ -19,6 +20,7 @@ import thesisArchive from "./en-US/thesisArchive.ts";
 import filePreview from "./en-US/filePreview.ts";
 
 export default {
+  ...portal,
   ...businessDefaults,
   ...identityOptions,
   ...displayLabels,

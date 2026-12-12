@@ -8,6 +8,8 @@ const router = createRouter({
     ? createWebHashHistory()
     : createWebHistory(),
   routes: [
+    { path: "/", name: "portal", component: () => import("../views/PortalView.vue"), meta: { public: true } },
+    { path: "/announcements/:id", name: "portal-announcement", component: () => import("../views/PortalView.vue"), meta: { public: true } },
     {
       path: '/login',
       name: 'login',
@@ -60,7 +62,7 @@ const router = createRouter({
       path: '/',
       component: AdminLayout,
       children: [
-        { path: '', redirect: '/dashboard' },
+        { path: 'portal-management', name: 'portal-management', component: () => import('../views/PortalManagementView.vue'), meta: { roles: ['SuperAdmin', 'AcademicAdmin'] } },
         {
           path: 'dashboard',
           name: 'dashboard',

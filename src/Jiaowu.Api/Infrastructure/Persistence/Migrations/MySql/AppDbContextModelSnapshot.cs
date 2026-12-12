@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211112139_ThesisQualityAndFinalConfirmation";
+    public override string LastMigrationId => "20261212010536_PortalRichText";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -6990,6 +6990,60 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("StudentId", "PhysicalTestBatchId");
 
                 b.ToTable("PhysicalTestRecords");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.PortalAnnouncement", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("char(36)");
+
+                b.Property<string>("Category")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("varchar(32)");
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasMaxLength(10000)
+                    .HasColumnType("varchar(10000)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<DateTime?>("EndsAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<bool>("IsPinned")
+                    .HasColumnType("tinyint(1)");
+
+                b.Property<bool>("IsPublished")
+                    .HasColumnType("tinyint(1)");
+
+                b.Property<bool>("IsRichText")
+                    .HasColumnType("tinyint(1)");
+
+                b.Property<string>("Publisher")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("varchar(120)");
+
+                b.Property<DateTime?>("StartsAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("varchar(120)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("IsPublished", "StartsAt", "EndsAt");
+
+                b.ToTable("PortalAnnouncements");
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.PublishedScheduleOccurrence", b =>

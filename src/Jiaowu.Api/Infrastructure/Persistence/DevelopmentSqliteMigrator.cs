@@ -1424,6 +1424,13 @@ public sealed class DevelopmentSqliteMigrator(
                 .Select(x => $"ALTER TABLE {x.Table} ADD COLUMN {x.Name} {x.Definition};"));
         }
         await ApplyMigrationAsync("20261211_thesis_quality", qualityStatements, cancellationToken);
+        await ApplyMigrationAsync("20261212_portal_announcements", [
+            """CREATE TABLE IF NOT EXISTS "PortalAnnouncements" ("Id" TEXT NOT NULL PRIMARY KEY, "Title" TEXT NOT NULL, "Content" TEXT NOT NULL, "Category" TEXT NOT NULL, "Publisher" TEXT NOT NULL, "IsPublished" INTEGER NOT NULL, "IsPinned" INTEGER NOT NULL, "StartsAt" TEXT NULL, "EndsAt" TEXT NULL, "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL);""",
+            """CREATE INDEX IF NOT EXISTS "IX_PortalAnnouncements_IsPublished_StartsAt_EndsAt" ON "PortalAnnouncements" ("IsPublished", "StartsAt", "EndsAt");"""
+        ], cancellationToken);
+        var portalColumns = await db.Database.SqlQueryRaw<string>("SELECT name AS \"Value\" FROM pragma_table_info('PortalAnnouncements')").ToListAsync(cancellationToken);
+        await ApplyMigrationAsync("20261212_portal_rich_text",
+            portalColumns.Contains("IsRichText") ? [] : ["ALTER TABLE \"PortalAnnouncements\" ADD COLUMN \"IsRichText\" INTEGER NOT NULL DEFAULT 0;"], cancellationToken);
         await ApplyMigrationAsync("20261210_file_preview_settings",
         [
             """
