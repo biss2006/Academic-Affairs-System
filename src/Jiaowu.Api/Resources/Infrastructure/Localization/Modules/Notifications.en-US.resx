@@ -55,6 +55,7 @@
   <data name="Notifications.Templates.Approvals.GradeChangePending" xml:space="preserve"><value>Grade adjustment awaiting review</value></data>
   <data name="Notifications.Templates.Approvals.GradeChangePendingDetail" xml:space="preserve"><value>{0} — "{1}" {2} → {3}</value></data>
   <data name="Notifications.Templates.Approvals.GradeChangePendingFinal" xml:space="preserve"><value>Grade adjustment awaiting university review</value></data>
+  <data name="Notifications.Templates.Approvals.GradeChangePendingFinalDetail" xml:space="preserve"><value>{0} — "{1}"</value></data>
   <data name="Notifications.Templates.Approvals.GradeChangeRejected" xml:space="preserve"><value>Grade adjustment rejected</value></data>
   <data name="Notifications.Templates.Approvals.GradeChangeRejectedDetail" xml:space="preserve"><value>The review did not approve the request.</value></data>
   <data name="Notifications.Templates.Approvals.GradeUpdated" xml:space="preserve"><value>Grade updated</value></data>

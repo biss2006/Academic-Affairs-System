@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Approvals.Application.Queries;
 using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
@@ -21,7 +22,7 @@ public sealed class ApprovalArchiveSettingsController(AppDbContext db) : Control
     public async Task<IActionResult> List(CancellationToken ct)
     {
         var settings = await db.ApprovalArchiveSettings.AsNoTracking().ToListAsync(ct);
-        return Ok(Types.Select(type => new { Type = type, Departments = Parse(settings.FirstOrDefault(x => x.ApprovalType == type)?.DepartmentsJson) }));
+        return Ok(Types.Select(type => new { Type = type, Departments = ApprovalArchiveQueries.Parse(settings.FirstOrDefault(x => x.ApprovalType == type)?.DepartmentsJson) }));
     }
 
     [HttpPut("{type}")]
@@ -40,10 +41,8 @@ public sealed class ApprovalArchiveSettingsController(AppDbContext db) : Control
         return NoContent();
     }
 
-    public static async Task<string[]> ReadAsync(AppDbContext db, string type, CancellationToken ct) =>
-        Parse(await db.ApprovalArchiveSettings.AsNoTracking().Where(x => x.ApprovalType == type).Select(x => x.DepartmentsJson).SingleOrDefaultAsync(ct));
-
-    private static string[] Parse(string? json) => json is null ? [] : JsonSerializer.Deserialize<string[]>(json) ?? [];
+    public static Task<string[]> ReadAsync(AppDbContext db, string type, CancellationToken ct) =>
+        ApprovalArchiveQueries.ReadAsync(db, type, ct);
 }
 
 public sealed record ApprovalArchiveSettingsRequest([Required] List<string> Departments);

@@ -140,6 +140,12 @@
 
 审批进度接口、审批表下载和审计详情共用进度查询。审计另行检查事项类型及数据范围。HTTP 路由和字段保持兼容，直接引用 API 程序集的 C# 调用方需从 `Jiaowu.Api.Modules.Approvals.Contracts` 引用审批查询响应类型。
 
+#### 审批表与成绩更正
+
+审批中心的 Word 审批表由 `ApprovalFormQueries` 在进度授权通过后生成，使用各事项配置的归档部门。成绩更正提交会复核授课关系或管理范围。直接提交和成绩申诉转交的学院待审通知均限定在课程所属学院。
+
+`GradeModificationCommand` 在事务内处理提交、院审、终审和驳回。终审通过时通过成绩模块的 `IGradeCorrectionPolicy` 更新成绩、绩点和及格状态，关联申诉、审核记录、通知入库和统计刷新任务随事务一并提交。后台统计任务仍异步执行。
+
 #### 模块依赖检查
 
 模块之间通过 `Contracts` 引用对方。领域层和契约层不引用基础设施、EF Core 或应用层。查询不调用写入命令。运行 `dotnet test Jiaowu.slnx --filter FullyQualifiedName~ModuleArchitectureTests` 可检查模块源码中的命名空间、显式依赖和常见写入调用。该检查无法识别所有间接调用，涉及权限和状态的变更仍需业务测试。

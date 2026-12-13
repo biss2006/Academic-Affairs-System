@@ -55,6 +55,7 @@
   <data name="Notifications.Templates.Approvals.GradeChangePending" xml:space="preserve"><value>成绩修改待审核</value></data>
   <data name="Notifications.Templates.Approvals.GradeChangePendingDetail" xml:space="preserve"><value>{0} — 《{1}》{2}→{3}</value></data>
   <data name="Notifications.Templates.Approvals.GradeChangePendingFinal" xml:space="preserve"><value>成绩修改待校级审核</value></data>
+  <data name="Notifications.Templates.Approvals.GradeChangePendingFinalDetail" xml:space="preserve"><value>{0} — 《{1}》</value></data>
   <data name="Notifications.Templates.Approvals.GradeChangeRejected" xml:space="preserve"><value>成绩修改已驳回</value></data>
   <data name="Notifications.Templates.Approvals.GradeChangeRejectedDetail" xml:space="preserve"><value>审核未通过。</value></data>
   <data name="Notifications.Templates.Approvals.GradeUpdated" xml:space="preserve"><value>成绩已更新</value></data>

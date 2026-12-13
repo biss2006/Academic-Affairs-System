@@ -223,6 +223,7 @@ public sealed class GradeAppealsController(
         {
             await NotificationService.SendToRoleAsync(db, SystemRoles.CollegeAdmin,
                 NotificationText.Resource("Notifications.Templates.GradeAppeals.Forwarded"), NotificationText.Resource("Notifications.Templates.GradeAppeals.ForwardedDetail", appeal.Student!.Name),
+                collegeId: appeal.GradeRecord.GradeSheet.TeachingTask.Course!.CollegeId,
                 linkUrl: $"/approvals?tab=pending&type=GradeModification&id={appeal.GradeModificationId}",
                 cancellationToken: cancellationToken,
                 category: NotificationCategory.Grade);

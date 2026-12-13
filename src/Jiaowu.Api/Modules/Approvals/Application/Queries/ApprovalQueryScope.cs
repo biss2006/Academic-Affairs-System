@@ -18,6 +18,14 @@ internal sealed class ApprovalQueryScope(AppDbContext db, CurrentUserScope curre
         return current.Scope == DataScope.All ? source : source.Where(collegeFilter);
     }
 
+    public IQueryable<GradeRecord> AssignedGradeRecords =>
+        db.GradeRecords.Where(x => x.GradeSheet!.TeachingTask!.Teachers.Any(t => t.Teacher!.UserId == current.UserId));
+
+    public IQueryable<GradeRecord> GradeChangeRecords =>
+        current.IsInRole(SystemRoles.SuperAdmin) || current.IsInRole(SystemRoles.AcademicAdmin) || current.IsInRole(SystemRoles.CollegeAdmin)
+            ? Filter<GradeRecord>(x => x.GradeSheet!.TeachingTask!.Course!.CollegeId == current.RestrictedCollegeId)
+            : AssignedGradeRecords;
+
     public IQueryable<GradeModification> GradeModifications =>
         Filter<GradeModification>(x => x.GradeRecord!.GradeSheet!.TeachingTask!.Course!.CollegeId == current.RestrictedCollegeId);
 

@@ -2047,6 +2047,79 @@ public sealed class ApprovalsControllerTests
     }
 
     [Fact]
+    public async Task Grade_change_submission_checks_assignment_and_notifies_only_course_college()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var db = fixture.Db;
+        var reviewers = await AddCourseReviewersAsync(fixture);
+        var user = new ApplicationUser { Id = Guid.NewGuid(), UserName = "grade-teacher", DisplayName = "Teacher" };
+        var teacher = new Teacher { TeacherNumber = "GM-01", Name = "Teacher", CollegeId = fixture.CurrentCourse.CollegeId, UserId = user.Id };
+        fixture.CurrentTask.Teachers.Add(new TeachingTaskTeacher { TeacherId = teacher.Id });
+        var sheet = new GradeSheet { TeachingTaskId = fixture.CurrentTask.Id, Status = GradeSheetStatus.Published };
+        var record = new GradeRecord { GradeSheetId = sheet.Id, StudentId = fixture.Student.Id, TotalScore = 60 };
+        db.AddRange(user, teacher, sheet, record);
+        await db.SaveChangesAsync();
+
+        var request = new GradeModRequest(record.Id, 80, "Correction");
+        foreach (var outsider in new ICurrentUserDataScope[] { new TeacherDataScope(Guid.NewGuid()),
+            new CollegeDataScope(Guid.NewGuid()), new MissingCollegeDataScope() })
+            Assert.IsType<NotFoundResult>(await new ApprovalsController(db, outsider).ApplyGradeMod(request, default));
+        Assert.Empty(await db.GradeModifications.ToListAsync());
+        var controller = new ApprovalsController(db, new TeacherDataScope(user.Id));
+        Assert.IsType<CreatedResult>(await controller.ApplyGradeMod(request, default));
+        Assert.IsType<ConflictObjectResult>(await controller.ApplyGradeMod(request, default));
+        var change = await db.GradeModifications.SingleAsync();
+        Assert.Equal(user.Id, change.ApplicantUserId);
+        var ids = await db.Notifications.Where(x => x.LinkUrl == $"/approvals?tab=pending&type=GradeModification&id={change.Id}")
+            .Select(x => x.UserId).ToListAsync();
+        Assert.Equal(new[] { reviewers.College, reviewers.Both }.Order(), ids.Order());
+    }
+
+    [Fact]
+    public void Grade_change_submission_scope_translates_with_mysql()
+    {
+        using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseMySQL("Server=localhost;Database=jiaowu;").Options);
+        var teacher = new ApprovalQueryScope(db, new TeacherDataScope(Guid.NewGuid()).Current);
+        var college = new ApprovalQueryScope(db, new CollegeDataScope(Guid.NewGuid()).Current);
+        Assert.Contains("TeachingTaskTeachers", teacher.GradeChangeRecords.ToQueryString());
+        Assert.Contains("CollegeId", college.GradeChangeRecords.ToQueryString());
+    }
+
+    [Fact]
+    public async Task Grade_final_review_rolls_back_when_refresh_job_cannot_be_saved()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var db = fixture.Db;
+        var sheet = new GradeSheet { TeachingTaskId = fixture.CurrentTask.Id, Status = GradeSheetStatus.Published };
+        var record = new GradeRecord { GradeSheetId = sheet.Id, StudentId = fixture.Student.Id, TotalScore = 60 };
+        var change = new GradeModification
+        {
+            GradeRecordId = record.Id, ApplicantUserId = fixture.Student.UserId!.Value, Reason = "Correction",
+            CurrentScore = 60, RequestedScore = 75, Status = GradeModificationStatus.CollegeApproved
+        };
+        db.AddRange(sheet, record, change);
+        await db.SaveChangesAsync();
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE TRIGGER reject_refresh BEFORE INSERT ON CourseGradeStatisticsRefreshJobs BEGIN SELECT RAISE(ABORT, 'refresh failed'); END;");
+        var controller = new ApprovalsController(db, new ManagerDataScope());
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => controller.FinalApproveGradeMod(change.Id, default));
+        Assert.Contains("refresh failed", error.InnerException?.Message);
+        db.ChangeTracker.Clear();
+        Assert.Equal(60m, (await db.GradeRecords.SingleAsync()).TotalScore);
+        Assert.Equal(GradeModificationStatus.CollegeApproved, (await db.GradeModifications.SingleAsync()).Status);
+        Assert.False(await db.ApprovalReviewEvents.AnyAsync(x => x.ApprovalId == change.Id));
+        Assert.False(await db.Notifications.AnyAsync());
+
+        await db.Database.ExecuteSqlRawAsync("DROP TRIGGER reject_refresh");
+        Assert.IsType<NoContentResult>(await controller.FinalApproveGradeMod(change.Id, default));
+        Assert.IsType<ConflictObjectResult>(await controller.FinalApproveGradeMod(change.Id, default));
+        Assert.Equal(75m, (await db.GradeRecords.AsNoTracking().SingleAsync()).TotalScore);
+        Assert.Single(await db.ApprovalReviewEvents.Where(x => x.ApprovalId == change.Id).ToListAsync());
+        Assert.Single(await db.CourseGradeStatisticsRefreshJobs.ToListAsync());
+    }
+
+    [Fact]
     public async Task Grade_change_review_history_records_each_decision_and_its_comment()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();
