@@ -1,3 +1,5 @@
+using Jiaowu.Api.Modules.Approvals.Contracts;
+using Jiaowu.Api.Modules.Approvals.Application.Queries;
 using System.Globalization;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Contracts;
@@ -39,6 +41,10 @@ public sealed class ApprovalsControllerTests
         Assert.True(page.TimelinessEnabled);
         Assert.NotNull(item.DeadlineUtc);
         Assert.Equal(new[] { 2026, 2027 }, item.MissingHolidayYears);
+        var target = await controller.GetPendingItem(item.Type, item.Id, default);
+        var linked = Assert.IsType<ApprovalItem>(Assert.IsType<OkObjectResult>(target.Result).Value);
+        Assert.Equal(item.DeadlineUtc, linked.DeadlineUtc);
+        Assert.Equal(item.MissingHolidayYears, linked.MissingHolidayYears);
 
         setting.IsEnabled = false;
         await fixture.Db.SaveChangesAsync();
@@ -162,6 +168,29 @@ public sealed class ApprovalsControllerTests
         var response = await new ApprovalsController(fixture.Db, new ManagerDataScope()).GetPending(1, 20, CancellationToken.None, type: "GradeSubmissionBatch");
         var page = Assert.IsType<ApprovalPendingResult>(Assert.IsType<OkObjectResult>(response.Result).Value);
         Assert.Equal(sheet.Id, Assert.Single(page.Items).SecondaryId);
+
+        var manager = new ApprovalsController(fixture.Db, new ManagerDataScope());
+        var other = new ApprovalsController(fixture.Db, new CollegeDataScope(Guid.NewGuid()));
+        const string type = "GradeSubmissionBatch";
+        Assert.IsType<NotFoundResult>((await other.GetPendingItem(type, batch.Id, default, sheet.Id)).Result);
+        Assert.IsType<NotFoundResult>((await manager.GetPendingItem(type, batch.Id, default, Guid.NewGuid())).Result);
+        var original = CultureInfo.CurrentUICulture;
+        try
+        {
+            foreach (var culture in new[] { "zh-CN", "en-US", "zh-CN" })
+            {
+                CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+                var target = await manager.GetPendingItem(type, batch.Id, default, sheet.Id);
+                var linked = Assert.IsType<ApprovalItem>(Assert.IsType<OkObjectResult>(target.Result).Value);
+                Assert.Equal(culture == "en-US" ? "Partial grade review" : "部分成绩审核", linked.Label);
+                Assert.Equal(sheet.Id, linked.SecondaryId);
+                Assert.Contains(fixture.CurrentCourse.Name, linked.Title);
+            }
+        }
+        finally { CultureInfo.CurrentUICulture = original; }
+        batch.Status = GradeSheetStatus.Published;
+        await fixture.Db.SaveChangesAsync();
+        Assert.IsType<NotFoundResult>((await manager.GetPendingItem(type, batch.Id, default)).Result);
     }
 
     [Fact]
@@ -219,6 +248,31 @@ public sealed class ApprovalsControllerTests
         Assert.Equal("DeferredExam", Assert.Single(page.Items).Type);
         response = Assert.IsType<OkObjectResult>((await controller.GetReviewed(2, 1)).Result);
         Assert.Equal("CourseExemption", Assert.Single(Assert.IsType<ApprovalReviewedResult>(response.Value).Items).Type);
+    }
+
+    [Fact]
+    public async Task Reviewed_pages_distinguish_events_on_the_same_request_at_the_same_time()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var scope = new ManagerDataScope();
+        var controller = new ApprovalsController(fixture.Db, scope);
+        var sheet = new GradeSheet { TeachingTaskId = fixture.CurrentTask.Id };
+        var timestamp = DateTime.UtcNow;
+        ApprovalReviewEvent Review(int number) => new()
+        {
+            Id = Guid.Parse($"00000000-0000-0000-0000-{number:D12}"),
+            ApprovalId = sheet.Id, ReviewerUserId = scope.Current.UserId,
+            Type = "GradeSheet", ReviewedAt = timestamp, Comment = $"review-{number}"
+        };
+        fixture.Db.AddRange(sheet, Review(2), Review(1));
+        await fixture.Db.SaveChangesAsync();
+        for (var number = 1; number <= 2; number++)
+        {
+            var result = await controller.GetReviewed(number, 1);
+            var page = Assert.IsType<ApprovalReviewedResult>(Assert.IsType<OkObjectResult>(result.Result).Value);
+            Assert.Equal(2, page.Total);
+            Assert.Equal($"review-{number}", Assert.Single(page.Items).Comment);
+        }
     }
 
     [Fact]
@@ -1288,6 +1342,9 @@ public sealed class ApprovalsControllerTests
             .UseMySQL("Server=localhost;Database=design;User=design;Password=unused")
             .Options;
         using var db = new AppDbContext(options);
+        var target = db.GradeSubmissionBatches.WhereApprovalId(x => x.Id, Guid.NewGuid())
+            .WhereApprovalId(x => x.GradeSheetId, Guid.NewGuid()).Select(x => x.Id).ToQueryString();
+        Assert.Contains("GradeSheetId", target);
         var sql = db.GradeSheets.WhereApprovalBefore(x => x.SubmittedAt ?? x.CreatedAt, DateTime.UtcNow).ToQueryString();
         Assert.Contains("COALESCE", sql, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("WHERE", sql, StringComparison.OrdinalIgnoreCase);

@@ -204,4 +204,27 @@
   <data name="Approvals.Course.Substitution" xml:space="preserve"><value>Course substitution</value></data>
   <data name="Approvals.Course.TaskTitle" xml:space="preserve"><value>{0} — {1}</value></data>
   <data name="Approvals.Course.SubstitutionTitle" xml:space="preserve"><value>{0} — {1} → {2}</value></data>
+  <data name="Approvals.Pending.StudentLeave" xml:space="preserve"><value>Student leave</value></data>
+  <data name="Approvals.Pending.StudentDiscipline" xml:space="preserve"><value>Student discipline</value></data>
+  <data name="Approvals.Pending.GradeModification" xml:space="preserve"><value>Grade change</value></data>
+  <data name="Approvals.Pending.StatusChange" xml:space="preserve"><value>Student status change</value></data>
+  <data name="Approvals.Pending.GradeSheet" xml:space="preserve"><value>Grade review</value></data>
+  <data name="Approvals.Pending.GradeSubmitted" xml:space="preserve"><value>The instructor has submitted grades.</value></data>
+  <data name="Approvals.Pending.AttendanceAppeal" xml:space="preserve"><value>Attendance appeal</value></data>
+  <data name="Approvals.Pending.TeacherCourse" xml:space="preserve"><value>Course proposal</value></data>
+  <data name="Approvals.Pending.Classroom" xml:space="preserve"><value>Classroom reservation</value></data>
+  <data name="Approvals.Pending.GradeBatch" xml:space="preserve"><value>Partial grade review</value></data>
+  <data name="Approvals.Pending.ExperimentGrades" xml:space="preserve"><value>Lab grade review</value></data>
+  <data name="Approvals.Pending.CampusRegistration" xml:space="preserve"><value>Campus registration review</value></data>
+  <data name="Approvals.Pending.Dormitory" xml:space="preserve"><value>Housing application</value></data>
+  <data name="Approvals.Pending.AssessmentReview" xml:space="preserve"><value>Comprehensive assessment evidence review</value></data>
+  <data name="Approvals.Pending.AssessmentAppeal" xml:space="preserve"><value>Comprehensive assessment appeal</value></data>
+  <data name="Approvals.Pending.AssessmentInitial" xml:space="preserve"><value>Initial assessment evidence review</value></data>
+  <data name="Approvals.Pending.GradeAppeal" xml:space="preserve"><value>Grade appeal</value></data>
+  <data name="Approvals.Pending.Improvement" xml:space="preserve"><value>Teaching improvement follow-up</value></data>
+  <data name="Approvals.Pending.Clearance" xml:space="preserve"><value>Graduation clearance</value></data>
+  <data name="Approvals.Pending.TransferTitle" xml:space="preserve"><value>{0} — Transfer to {1} / {2}</value></data>
+  <data name="Approvals.Pending.GradeTitle" xml:space="preserve"><value>{0} — Student count: {1}</value></data>
+  <data name="Approvals.Pending.CourseTitle" xml:space="preserve"><value>{0}</value></data>
+  <data name="Approvals.Pending.ScoreChange" xml:space="preserve"><value>{0} → {1}: {2}</value></data>
 </root>

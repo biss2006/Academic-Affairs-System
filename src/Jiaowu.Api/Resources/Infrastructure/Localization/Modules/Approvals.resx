@@ -204,4 +204,27 @@
   <data name="Approvals.Course.Substitution" xml:space="preserve"><value>课程替代</value></data>
   <data name="Approvals.Course.TaskTitle" xml:space="preserve"><value>{0} — 《{1}》</value></data>
   <data name="Approvals.Course.SubstitutionTitle" xml:space="preserve"><value>{0} — 《{1}》→《{2}》</value></data>
+  <data name="Approvals.Pending.StudentLeave" xml:space="preserve"><value>学生请假</value></data>
+  <data name="Approvals.Pending.StudentDiscipline" xml:space="preserve"><value>学生处分</value></data>
+  <data name="Approvals.Pending.GradeModification" xml:space="preserve"><value>成绩修改</value></data>
+  <data name="Approvals.Pending.StatusChange" xml:space="preserve"><value>学籍异动</value></data>
+  <data name="Approvals.Pending.GradeSheet" xml:space="preserve"><value>成绩审核</value></data>
+  <data name="Approvals.Pending.GradeSubmitted" xml:space="preserve"><value>教师已提交成绩</value></data>
+  <data name="Approvals.Pending.AttendanceAppeal" xml:space="preserve"><value>考勤申诉</value></data>
+  <data name="Approvals.Pending.TeacherCourse" xml:space="preserve"><value>课程申报</value></data>
+  <data name="Approvals.Pending.Classroom" xml:space="preserve"><value>教室借用</value></data>
+  <data name="Approvals.Pending.GradeBatch" xml:space="preserve"><value>部分成绩审核</value></data>
+  <data name="Approvals.Pending.ExperimentGrades" xml:space="preserve"><value>实验成绩审核</value></data>
+  <data name="Approvals.Pending.CampusRegistration" xml:space="preserve"><value>校园报名审核</value></data>
+  <data name="Approvals.Pending.Dormitory" xml:space="preserve"><value>住宿申请</value></data>
+  <data name="Approvals.Pending.AssessmentReview" xml:space="preserve"><value>综合测评材料复核</value></data>
+  <data name="Approvals.Pending.AssessmentAppeal" xml:space="preserve"><value>综合测评申诉</value></data>
+  <data name="Approvals.Pending.AssessmentInitial" xml:space="preserve"><value>综合测评材料初审</value></data>
+  <data name="Approvals.Pending.GradeAppeal" xml:space="preserve"><value>成绩异议</value></data>
+  <data name="Approvals.Pending.Improvement" xml:space="preserve"><value>教学改进复评</value></data>
+  <data name="Approvals.Pending.Clearance" xml:space="preserve"><value>毕业离校办理</value></data>
+  <data name="Approvals.Pending.TransferTitle" xml:space="preserve"><value>{0} — 转入 {1} / {2}</value></data>
+  <data name="Approvals.Pending.GradeTitle" xml:space="preserve"><value>《{0}》— {1}人</value></data>
+  <data name="Approvals.Pending.CourseTitle" xml:space="preserve"><value>《{0}》</value></data>
+  <data name="Approvals.Pending.ScoreChange" xml:space="preserve"><value>{0} → {1}：{2}</value></data>
 </root>
