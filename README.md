@@ -101,6 +101,22 @@
 └─ .gitea/workflows/    发布、打包及多架构镜像工作流
 ```
 
+### 后端模块化试点
+
+主 API 仍作为一个进程部署，共用现有 `AppDbContext`、认证和数据范围服务。首批代码位于 `src/Jiaowu.Api/Modules/Grades/`。
+
+| 目录 | 已迁移的职责 |
+| --- | --- |
+| `Contracts` | 成绩单创建、权重和录入请求 |
+| `Domain` | 成绩计算、记录重算、分项提交判断 |
+| `Application/Commands` | 创建成绩单、调整权重、批量录入与持久化 |
+| `Application/Queries` | 学生学业概览、排名与缓存读取 |
+| `Application/GradeSheetAccess.cs` | 教学任务与成绩单范围、初始化和录入权限 |
+
+`GradesController` 保留路由、角色授权及 HTTP 响应转换。审核、发布、导入导出等流程仍在原控制器中。HTTP 字段和路由保持兼容。直接引用 API 程序集的 C# 代码需将上述请求类型的引用改为 `Jiaowu.Api.Modules.Grades.Contracts`，将 `GradeCalculator` 的引用改为 `Jiaowu.Api.Modules.Grades.Domain`。
+
+模块之间通过 `Contracts` 引用对方。领域层和契约层不引用基础设施、EF Core 或应用层。查询不调用写入命令。运行 `dotnet test Jiaowu.slnx --filter FullyQualifiedName~ModuleArchitectureTests` 可检查模块源码中的命名空间、显式依赖和常见写入调用。该检查无法识别所有间接调用，涉及权限和状态的变更仍需业务测试。
+
 ## 运行要求
 
 | 场景 | 必需环境 |

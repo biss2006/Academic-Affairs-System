@@ -17,6 +17,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Localization;
+using Jiaowu.Api.Modules.Grades.Domain;
 
 namespace Jiaowu.Api.Controllers;
 

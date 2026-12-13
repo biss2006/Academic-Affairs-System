@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Grades.Contracts;
 using ClosedXML.Excel;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Controllers;
@@ -18,6 +19,51 @@ namespace Jiaowu.Api.Tests;
 
 public sealed class GradesPaginationTests
 {
+    [Fact]
+    public async Task GradeEntry_RejectsInvalidBatchWithoutLeavingTrackedChanges()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(
+            new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var (_, sheet) = await SeedGradeSheetsAsync(db);
+        var records = sheet.Records.Take(2).ToArray();
+        db.ChangeTracker.Clear();
+        var controller = new GradesController(db, new AllScope());
+        var weights = new GradeWeightsRequest(30, 60, [new GradeItemRequest("Quiz", 10)]);
+        var reviewer = new FixedScope(new CurrentUserScope(
+            Guid.NewGuid(), null, null, DataScope.All, new HashSet<string> { SystemRoles.AcademicAdmin }));
+        Assert.IsType<ForbidResult>(await new GradesController(db, reviewer)
+            .UpdateWeights(sheet.Id, weights, default));
+        Assert.IsType<NoContentResult>(await controller.UpdateWeights(sheet.Id, weights, default));
+        db.ChangeTracker.Clear();
+        var item = await db.GradeItems.SingleAsync(x => x.GradeSheetId == sheet.Id);
+        Assert.Equal("Quiz", item.Name);
+
+        var first = new GradeRecordRequest(records[0].Id, 80, 90,
+            [new GradeItemScoreRequest(item.Id, 70)], GradeExamStatus.Normal, "draft");
+        var invalid = first with { Id = records[1].Id, FinalScore = 101 };
+        var rejected = await controller.UpdateRecords(sheet.Id, new GradeRecordsRequest([first, invalid]), default);
+        var problem = Assert.IsType<ValidationProblemDetails>(Assert.IsAssignableFrom<ObjectResult>(rejected).Value);
+        Assert.Equal(Infrastructure.Localization.SharedResourceText.Get("Grades.Errors.GradesMustBeBetween0And100"), problem.Detail);
+        Assert.False(db.ChangeTracker.HasChanges());
+
+        Assert.IsType<NoContentResult>(await controller.UpdateRecords(
+            sheet.Id, new GradeRecordsRequest([first]), default));
+        db.ChangeTracker.Clear();
+        var saved = await db.GradeRecords.Include(x => x.ItemScores).SingleAsync(x => x.Id == first.Id);
+        Assert.Equal(85m, saved.TotalScore);
+        Assert.Equal(70m, Assert.Single(saved.ItemScores).Score);
+        Assert.Null((await db.GradeRecords.SingleAsync(x => x.Id == invalid.Id)).RegularScore);
+        db.ChangeTracker.Clear();
+        Assert.IsType<NoContentResult>(await controller.UpdateWeights(
+            sheet.Id, new GradeWeightsRequest(40, 60, []), default));
+        db.ChangeTracker.Clear();
+        Assert.False(await db.GradeItemScores.AnyAsync(x => x.GradeItemId == item.Id));
+        Assert.Equal(86m, (await db.GradeRecords.SingleAsync(x => x.Id == first.Id)).TotalScore);
+    }
+
     [Fact]
     public async Task GradeTasksAndStudentRecords_AreReturnedByPage()
     {

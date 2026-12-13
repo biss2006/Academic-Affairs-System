@@ -12,11 +12,16 @@ using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Persistence;
-using Jiaowu.Api.Infrastructure.Teaching;
+using Jiaowu.Api.Modules.Grades.Contracts;
+using Jiaowu.Api.Modules.Grades.Application;
+using Jiaowu.Api.Modules.Grades.Application.Commands;
+using Jiaowu.Api.Modules.Grades.Application.Queries;
+using static Jiaowu.Api.Modules.Grades.Domain.GradeRecordRules;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Localization;
+using Jiaowu.Api.Modules.Grades.Domain;
 
 namespace Jiaowu.Api.Controllers;
 
@@ -72,7 +77,7 @@ public sealed class GradesController(
         var currentScope = currentUserDataScope.Current;
         var counselorOnly = currentScope.Scope == DataScope.Class &&
                             currentScope.IsInRole(SystemRoles.Counselor);
-        var source = AccessibleTasks().AsNoTracking()
+        var source = access.AccessibleTasks().AsNoTracking()
             .Where(x =>
                 x.Status == TeachingTaskStatus.Published ||
                 x.Status == TeachingTaskStatus.Closed);
@@ -196,84 +201,8 @@ public sealed class GradesController(
     [Authorize(Roles = SheetUsers)]
     public async Task<ActionResult> CreateSheet(
         GradeSheetRequest request,
-        CancellationToken cancellationToken)
-    {
-        var items = request.Items?
-            .Select((item, index) => new GradeItem
-            {
-                Name = item.Name.Trim(),
-                Weight = item.Weight,
-                SortOrder = index
-            })
-            .ToList() ?? [];
-
-        if (!GradeCalculator.AreWeightsValid(
-                request.RegularWeight,
-                request.FinalWeight,
-                items))
-            return ValidationProblem(SharedResourceText.Get("Grades.Errors.CourseworkFinalExamAndComponentWeightsMustTotal100"));
-
-        var task = await AccessibleTasks()
-            .Include(x => x.Teachers)
-            .ThenInclude(x => x.Teacher)
-            .Include(x => x.Course)
-            .FirstOrDefaultAsync(x => x.Id == request.TeachingTaskId, cancellationToken);
-        if (task is null) return NotFound();
-        if (task.Status is not (TeachingTaskStatus.Published or TeachingTaskStatus.Closed))
-            return ConflictProblem(SharedResourceText.Get("Grades.Errors.OnlyPublishedOrCompletedTeachingClassesCanHaveAGradeSheet"));
-        if (!CanInitialize(task)) return Forbid();
-        if (await db.GradeSheets.AnyAsync(
-                x => x.TeachingTaskId == task.Id,
-                cancellationToken))
-            return ConflictProblem(SharedResourceText.Get("Grades.Errors.AGradeSheetAlreadyExistsForThisTeachingClass"));
-
-        var studentIds = await TeachingTaskRosterQuery
-            .ForTask(db, task.Id)
-            .AsNoTracking()
-            .Select(x => x.Id)
-            .ToListAsync(cancellationToken);
-        if (studentIds.Count == 0)
-            return ConflictProblem(SharedResourceText.Get("Grades.Errors.TheTeachingClassHasNoEligibleStudentsForAGradeSheet"));
-
-        // Applications can be approved before the grade sheet exists. Apply the
-        // most recent approval when the student's initial record is created.
-        var exemptions = await db.CourseExemptions.AsNoTracking()
-            .Where(x => x.TeachingTaskId == task.Id && x.Status == ApprovalStatus.Approved)
-            .Select(x => new { x.StudentId, x.ReviewedAt })
-            .ToListAsync(cancellationToken);
-        var deferred = await db.DeferredExams.AsNoTracking()
-            .Where(x => x.TeachingTaskId == task.Id && x.Status == ApprovalStatus.Approved)
-            .Select(x => new { x.StudentId, x.ReviewedAt })
-            .ToListAsync(cancellationToken);
-        var approvedStatuses = exemptions
-            .Select(x => (x.StudentId, x.ReviewedAt, Status: GradeExamStatus.Exempt))
-            .Concat(deferred.Select(x => (x.StudentId, x.ReviewedAt, Status: GradeExamStatus.Deferred)))
-            .GroupBy(x => x.StudentId)
-            .ToDictionary(x => x.Key, x => x.OrderByDescending(a => a.ReviewedAt).First().Status);
-        var disqualifiedIds = await db.ExamEligibilityDecisions.AsNoTracking()
-            .Where(x => x.TeachingTaskId == task.Id && x.Cancelled).Select(x => x.StudentId).ToListAsync(cancellationToken);
-        foreach (var studentId in disqualifiedIds) approvedStatuses[studentId] = GradeExamStatus.Disqualified;
-
-        var sheet = new GradeSheet
-        {
-            TeachingTaskId = task.Id,
-            EvaluationMethod = task.Course!.GradeEvaluationMethod,
-            RegularWeight = request.RegularWeight,
-            FinalWeight = request.FinalWeight,
-            Items = items,
-            Records = studentIds.Select(studentId => new GradeRecord
-            {
-                StudentId = studentId,
-                ExamStatus = approvedStatuses.GetValueOrDefault(studentId, GradeExamStatus.Normal),
-                ItemScores = items.Select(item => new GradeItemScore
-                {
-                    GradeItemId = item.Id
-                }).ToList()
-            }).ToList()
-        };
-        db.GradeSheets.Add(sheet);
-        return await SaveAsync(sheet.Id, true, cancellationToken);
-    }
+        CancellationToken cancellationToken) =>
+        EntryResponse(await EntryCommands.CreateSheetAsync(request, cancellationToken));
 
     [HttpGet("sheets/{id:guid}")]
     [Authorize(Roles = SheetUsers)]
@@ -290,7 +219,7 @@ public sealed class GradesController(
         studentKeyword = string.IsNullOrWhiteSpace(studentKeyword)
             ? null
             : studentKeyword.Trim();
-        var sheet = await AccessibleSheets().AsNoTracking()
+        var sheet = await access.AccessibleSheets().AsNoTracking()
             .Where(x => x.Id == id)
             .Select(x => new
             {
@@ -482,7 +411,7 @@ public sealed class GradesController(
                 sheet.CreatedAt,
                 sheet.UpdatedAt
             },
-            CanEdit = CanEditScores(task) &&
+            CanEdit = access.CanEditScores(task) &&
                 sheet.Status is GradeSheetStatus.Draft or GradeSheetStatus.Returned,
             CanReview = isCourseCollegeReviewer && sheet.Status == GradeSheetStatus.Submitted,
             CanPublish = IsPublisher() && sheet.Status == GradeSheetStatus.Approved,
@@ -497,171 +426,16 @@ public sealed class GradesController(
     public async Task<ActionResult> UpdateWeights(
         Guid id,
         GradeWeightsRequest request,
-        CancellationToken cancellationToken)
-    {
-        var items = request.Items?
-            .Select((item, index) => new GradeItem
-            {
-                Name = item.Name.Trim(),
-                Weight = item.Weight,
-                SortOrder = index
-            })
-            .ToList() ?? [];
-
-        if (!GradeCalculator.AreWeightsValid(
-                request.RegularWeight,
-                request.FinalWeight,
-                items))
-            return ValidationProblem(SharedResourceText.Get("Grades.Errors.CourseworkFinalExamAndComponentWeightsMustTotal100"));
-
-        var sheet = await AccessibleSheets()
-            .Include(x => x.Items)
-            .Include(x => x.Records)
-            .ThenInclude(x => x.ItemScores)
-            .Include(x => x.Records)
-            .ThenInclude(x => x.ScoreSubmissions)
-            .Include(x => x.TeachingTask)
-            .ThenInclude(x => x!.Teachers)
-            .ThenInclude(x => x.Teacher)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (sheet is null) return NotFound();
-        if (!CanEditScores(sheet.TeachingTask!)) return Forbid();
-        if (sheet.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned))
-            return ConflictProblem(SharedResourceText.Get("Grades.Errors.TheGradeStructureCannotBeChangedInTheCurrentState"));
-        if (sheet.Records.Any(record => record.ScoreSubmissions.Count != 0))
-            return ConflictProblem(SharedResourceText.Get("Grades.Errors.TheGradeStructureCannotBeChangedAfterComponentsHaveBeenSubmitted"));
-
-        sheet.RegularWeight = request.RegularWeight;
-        sheet.FinalWeight = request.FinalWeight;
-
-        db.GradeItems.RemoveRange(sheet.Items);
-        var itemIdsToRemove = sheet.Items.Select(item => item.Id).ToHashSet();
-        foreach (var record in sheet.Records)
-        {
-            var toRemove = record.ItemScores
-                .Where(itemScore => itemIdsToRemove.Contains(itemScore.GradeItemId))
-                .ToList();
-            foreach (var removed in toRemove)
-                record.ItemScores.Remove(removed);
-        }
-
-        sheet.Items = items;
-        foreach (var record in sheet.Records)
-        {
-            foreach (var item in items)
-            {
-                record.ItemScores.Add(new GradeItemScore { GradeItemId = item.Id });
-            }
-            Recalculate(sheet, record);
-        }
-
-        return await SaveAsync(id, false, cancellationToken);
-    }
+        CancellationToken cancellationToken) =>
+        EntryResponse(await EntryCommands.UpdateWeightsAsync(id, request, cancellationToken));
 
     [HttpPut("sheets/{id:guid}/records")]
     [Authorize(Roles = SheetUsers)]
     public async Task<ActionResult> UpdateRecords(
         Guid id,
         GradeRecordsRequest request,
-        CancellationToken cancellationToken)
-    {
-        var sheet = await AccessibleSheets()
-            .Include(x => x.Items)
-            .Include(x => x.Records)
-            .ThenInclude(x => x.ItemScores)
-            .Include(x => x.Records)
-            .ThenInclude(x => x.ScoreSubmissions)
-            .Include(x => x.Records)
-            .ThenInclude(x => x.Student)
-            .Include(x => x.TeachingTask)
-            .ThenInclude(x => x!.Teachers)
-            .ThenInclude(x => x.Teacher)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (sheet is null) return NotFound();
-        if (!CanEditScores(sheet.TeachingTask!)) return Forbid();
-        if (sheet.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned))
-            return ConflictProblem(SharedResourceText.Get("Grades.Errors.TheGradeSheetCannotBeChangedAfterSubmission"));
-
-        var records = sheet.Records.ToDictionary(x => x.Id);
-        if (request.Records.Select(x => x.Id).Distinct().Count() != request.Records.Count ||
-            request.Records.Any(x => !records.ContainsKey(x.Id)))
-            return ValidationProblem(SharedResourceText.Get("Grades.Errors.TheRequestContainsInvalidOrDuplicateGradeRecords"));
-
-        var itemsById = sheet.Items.ToDictionary(item => item.Id);
-        foreach (var item in request.Records)
-        {
-            if (!ValidScore(item.RegularScore) ||
-                !ValidScore(item.FinalScore))
-                return ValidationProblem(SharedResourceText.Get("Grades.Errors.GradesMustBeBetween0And100"));
-            if (item.Result.HasValue &&
-                item.ExamStatus is GradeExamStatus.Normal or GradeExamStatus.Deferred or GradeExamStatus.Makeup &&
-                !GradeCalculator.IsResultValid(sheet.EvaluationMethod, item.Result))
-                return ValidationProblem(sheet.EvaluationMethod == GradeEvaluationMethod.PassFail
-                    ? SharedResourceText.Get(localizer, "Grades.Errors.ForPassFailGradingSelectPassOrFail")
-                    : sheet.EvaluationMethod == GradeEvaluationMethod.LetterGrade
-                        ? SharedResourceText.Get(localizer, "Grades.Errors.ForLetterGradingSelectABCDOrE")
-                        : SharedResourceText.Get(localizer, "Grades.Errors.LetterResultsCannotBeEnteredForPercentageGrading"));
-
-            var record = records[item.Id];
-            if (record.ExamStatus == GradeExamStatus.Disqualified || item.ExamStatus == GradeExamStatus.Disqualified)
-                return ConflictProblem(SharedResourceText.Get("Grades.Messages.DisqualifiedGradeManagedByAttendance"));
-            if (record.ScoreSubmissions.Count != 0 &&
-                record.ExamStatus != item.ExamStatus)
-                return ConflictProblem(SharedResourceText.Get("Grades.Errors.ExamStatusCannotBeChangedAfterAComponentIsSubmitted"));
-            if (HasSubmission(record, GradeScoreComponentType.RegularScore) &&
-                record.RegularScore != item.RegularScore)
-                return ConflictProblem(SharedResourceText.Get("Grades.Errors.SubmittedCourseworkGradesCannotBeChanged"));
-            if (HasSubmission(record, GradeScoreComponentType.FinalScore) &&
-                record.FinalScore != item.FinalScore)
-                return ConflictProblem(SharedResourceText.Get("Grades.Errors.SubmittedFinalExamGradesCannotBeChanged"));
-            if (HasSubmission(record, GradeScoreComponentType.FinalEvaluation) &&
-                record.Result != item.Result)
-                return ConflictProblem(SharedResourceText.Get("Grades.Errors.SubmittedFinalEvaluationsCannotBeChanged"));
-            if (record.ScoreSubmissions.Any(submission =>
-                    submission.GradeSubmissionBatchId.HasValue) &&
-                record.Notes != Normalize(item.Notes))
-                return ConflictProblem(SharedResourceText.Get("Grades.Errors.NotesCannotBeChangedAfterGradesEnterTheReviewAndPublicationProcess"));
-            record.RegularScore = item.RegularScore;
-            record.FinalScore = item.FinalScore;
-            record.ExamStatus = item.ExamStatus;
-            record.Result = item.ExamStatus is GradeExamStatus.Normal or GradeExamStatus.Deferred or GradeExamStatus.Makeup
-                ? item.Result
-                : null;
-            record.Notes = Normalize(item.Notes);
-
-            if (item.ItemScores is not null)
-            {
-                var scoreMap = record.ItemScores.ToDictionary(s => s.GradeItemId);
-                foreach (var scoreEntry in item.ItemScores)
-                {
-                    if (!ValidScore(scoreEntry.Score))
-                        return ValidationProblem(SharedResourceText.Get("Grades.Errors.ComponentGradesMustBeBetween0And100"));
-                    if (!itemsById.TryGetValue(
-                            scoreEntry.GradeItemId,
-                            out var gradeItem) ||
-                        !scoreMap.TryGetValue(
-                            scoreEntry.GradeItemId,
-                            out var existing))
-                        continue;
-                    if (HasSubmission(
-                            record,
-                            GradeScoreComponentType.GradeItemScore,
-                            scoreEntry.GradeItemId) &&
-                        existing.Score != scoreEntry.Score)
-                        return ConflictProblem(SharedResourceText.Get("Grades.Messages.SubmittedItemCannotEdit", gradeItem.Name));
-                    if (gradeItem.SourceType ==
-                            GradeItemSourceType.ExperimentSummary &&
-                        existing.Score != scoreEntry.Score)
-                        return ConflictProblem(
-                            SharedResourceText.Get("Grades.Messages.LabSnapshotCannotEdit", gradeItem.Name));
-                    existing.Score = scoreEntry.Score;
-                }
-            }
-
-            Recalculate(sheet, record);
-        }
-        return await SaveAsync(id, false, cancellationToken);
-    }
+        CancellationToken cancellationToken) =>
+        EntryResponse(await EntryCommands.UpdateRecordsAsync(id, request, cancellationToken));
 
     [HttpPost("sheets/{id:guid}/partial-submit")]
     [Authorize(Roles = SheetUsers)]
@@ -670,7 +444,7 @@ public sealed class GradesController(
         GradePartialSubmitRequest request,
         CancellationToken cancellationToken)
     {
-        var sheet = await AccessibleSheets()
+        var sheet = await access.AccessibleSheets()
             .Include(x => x.Items)
             .Include(x => x.Records)
             .ThenInclude(x => x.ItemScores)
@@ -683,7 +457,7 @@ public sealed class GradesController(
             .ThenInclude(x => x.Teacher)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (sheet is null) return NotFound();
-        if (!CanEditScores(sheet.TeachingTask!)) return Forbid();
+        if (!access.CanEditScores(sheet.TeachingTask!)) return Forbid();
         if (sheet.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned))
             return ConflictProblem(SharedResourceText.Get("Grades.Errors.OnlyDraftOrReturnedGradeSheetsCanBeSubmittedInBatches"));
 
@@ -758,7 +532,7 @@ public sealed class GradesController(
         GradeRecordBatchRequest request,
         CancellationToken cancellationToken)
     {
-        var sheet = await AccessibleSheets()
+        var sheet = await access.AccessibleSheets()
             .Include(x => x.Items)
             .Include(x => x.Records)
             .ThenInclude(x => x.ItemScores)
@@ -773,7 +547,7 @@ public sealed class GradesController(
             .ThenInclude(x => x.Teacher)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (sheet is null) return NotFound();
-        if (!CanEditScores(sheet.TeachingTask!)) return Forbid();
+        if (!access.CanEditScores(sheet.TeachingTask!)) return Forbid();
         if (sheet.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned))
             return ConflictProblem(SharedResourceText.Get("Grades.Errors.SelectedStudentGradesCannotBeSubmittedInTheCurrentState"));
 
@@ -972,7 +746,7 @@ public sealed class GradesController(
         ImportExperimentScoresRequest request,
         CancellationToken cancellationToken)
     {
-        var sheet = await AccessibleSheets()
+        var sheet = await access.AccessibleSheets()
             .Include(x => x.Items)
             .Include(x => x.Records)
             .ThenInclude(x => x.ItemScores)
@@ -983,7 +757,7 @@ public sealed class GradesController(
             .ThenInclude(x => x.Teacher)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (sheet is null) return NotFound();
-        if (!CanEditScores(sheet.TeachingTask!)) return Forbid();
+        if (!access.CanEditScores(sheet.TeachingTask!)) return Forbid();
         if (sheet.Status is not (
                 GradeSheetStatus.Draft or
                 GradeSheetStatus.Returned))
@@ -1041,7 +815,7 @@ public sealed class GradesController(
     [ApprovalWindow("GradeSheet")]
     public async Task<ActionResult> Submit(Guid id, CancellationToken cancellationToken)
     {
-        var sheet = await AccessibleSheets()
+        var sheet = await access.AccessibleSheets()
             .Include(x => x.Items)
             .Include(x => x.Records)
             .ThenInclude(x => x.ItemScores)
@@ -1054,7 +828,7 @@ public sealed class GradesController(
             .ThenInclude(x => x.Teacher)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (sheet is null) return NotFound();
-        if (!CanEditScores(sheet.TeachingTask!)) return Forbid();
+        if (!access.CanEditScores(sheet.TeachingTask!)) return Forbid();
         if (sheet.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned))
             return ConflictProblem(SharedResourceText.Get("Grades.Errors.OnlyDraftOrReturnedGradeSheetsCanBeSubmitted"));
         if (sheet.Records.Count == 0)
@@ -1106,7 +880,7 @@ public sealed class GradesController(
         GradeEvaluationToolRequest request,
         CancellationToken cancellationToken)
     {
-        var sheet = await AccessibleSheets()
+        var sheet = await access.AccessibleSheets()
             .Include(x => x.Items)
             .Include(x => x.Records)
             .ThenInclude(x => x.ItemScores)
@@ -1117,7 +891,7 @@ public sealed class GradesController(
             .ThenInclude(x => x.Teacher)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (sheet is null) return NotFound();
-        if (!CanEditScores(sheet.TeachingTask!)) return Forbid();
+        if (!access.CanEditScores(sheet.TeachingTask!)) return Forbid();
         if (sheet.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned))
             return ConflictProblem(SharedResourceText.Get("Grades.Errors.TheGradingToolIsOnlyAvailableForDraftOrReturnedGradeSheets"));
         if (sheet.EvaluationMethod == GradeEvaluationMethod.Percentage)
@@ -1252,7 +1026,7 @@ public sealed class GradesController(
     [Authorize(Roles = Publishers)]
     public async Task<ActionResult> Publish(Guid id, CancellationToken cancellationToken)
     {
-        var sheet = await AccessibleSheets()
+        var sheet = await access.AccessibleSheets()
             .Include(x => x.TeachingTask)
             .ThenInclude(x => x!.Course)
             .Include(x => x.Records)
@@ -1295,7 +1069,7 @@ public sealed class GradesController(
         string? columns = null,
         string? format = null)
     {
-        var sheet = await AccessibleSheets().AsNoTracking()
+        var sheet = await access.AccessibleSheets().AsNoTracking()
             .Where(sheet => sheet.Id == id)
             .Select(sheet => new
             {
@@ -1361,7 +1135,7 @@ public sealed class GradesController(
         Guid id,
         CancellationToken cancellationToken)
     {
-        var sheet = await AccessibleSheets()
+        var sheet = await access.AccessibleSheets()
             .Include(x => x.Items.OrderBy(i => i.SortOrder))
             .Include(x => x.Records.OrderBy(r => r.Student!.StudentNumber))
             .ThenInclude(x => x.ItemScores)
@@ -1373,7 +1147,7 @@ public sealed class GradesController(
             .ThenInclude(x => x.Teacher)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (sheet is null) return NotFound();
-        if (!CanEditScores(sheet.TeachingTask!)) return Forbid();
+        if (!access.CanEditScores(sheet.TeachingTask!)) return Forbid();
 
         var itemNames = sheet.Items.Select(i => i.Name).ToList();
         var headers = new List<string> { "学号", "姓名", "班级", "平时成绩" };
@@ -1483,7 +1257,7 @@ public sealed class GradesController(
         IFormFile file,
         CancellationToken cancellationToken)
     {
-        var sheet = await AccessibleSheets()
+        var sheet = await access.AccessibleSheets()
             .Include(x => x.Items.OrderBy(i => i.SortOrder))
             .Include(x => x.Records)
             .ThenInclude(x => x.ItemScores)
@@ -1497,7 +1271,7 @@ public sealed class GradesController(
             .ThenInclude(x => x.Teacher)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (sheet is null) return NotFound();
-        if (!CanEditScores(sheet.TeachingTask!)) return Forbid();
+        if (!access.CanEditScores(sheet.TeachingTask!)) return Forbid();
         if (sheet.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned))
             return ConflictProblem(SharedResourceText.Get("Grades.Errors.GradesCanOnlyBeImportedIntoDraftOrReturnedGradeSheets"));
         var itemNames = sheet.Items.Select(i => i.Name).ToList();
@@ -1713,88 +1487,11 @@ public sealed class GradesController(
     public async Task<ActionResult> GetStudentAcademicOverview(
         CancellationToken cancellationToken)
     {
-        var userId = currentUserDataScope.Current.UserId;
-        var student = await db.Students.AsNoTracking()
-            .Where(x => x.UserId == userId)
-            .Select(x => new StudentAcademicScope(
-                x.Id,
-                x.AdministrativeClassId,
-                x.AdministrativeClass!.MajorId,
-                x.AdministrativeClass.Major!.CollegeId))
-            .FirstOrDefaultAsync(cancellationToken);
-        if (student is null)
-            return ConflictProblem(SharedResourceText.Get("Grades.Errors.TheCurrentAccountIsNotLinkedToAValidStudentRecord"));
-
-        var overview = await (cache ?? NoOpAppCache.Instance).GetOrCreateAsync(
-            AppCacheKeys.StudentAcademicOverview(student.Id),
-            token => BuildStudentAcademicOverviewAsync(student, token),
-            AppCacheProfile.Analytics,
-            [AppCacheTags.StudentAcademicStatistics],
-            cancellationToken);
-        return Ok(overview);
-    }
-
-    private async Task<StudentAcademicOverviewResponse> BuildStudentAcademicOverviewAsync(
-        StudentAcademicScope student,
-        CancellationToken cancellationToken)
-    {
-        var summary = await db.StudentAcademicStatistics.AsNoTracking()
-            .FirstOrDefaultAsync(x => x.StudentId == student.Id, cancellationToken);
-        var students = await db.StudentAcademicStatistics.AsNoTracking()
-            .Select(x => new StudentAcademicAggregate(
-                x.StudentId,
-                x.Student!.AdministrativeClassId,
-                x.Student.AdministrativeClass!.MajorId,
-                x.Student.AdministrativeClass.Major!.CollegeId,
-                x.CourseCount,
-                x.Gpa,
-                x.WeightedAverageScore,
-                x.AverageScore))
-            .ToListAsync(cancellationToken);
-        var current = summary is null
-            ? StudentAcademicAggregate.Empty(
-                student.Id,
-                student.AdministrativeClassId,
-                student.MajorId,
-                student.CollegeId)
-            : new StudentAcademicAggregate(
-                student.Id,
-                student.AdministrativeClassId,
-                student.MajorId,
-                student.CollegeId,
-                summary.CourseCount,
-                summary.Gpa,
-                summary.WeightedAverageScore,
-                summary.AverageScore);
-        var termTrend = await db.StudentAcademicTermStatistics.AsNoTracking()
-            .Where(x => x.StudentId == student.Id)
-            .OrderBy(x => x.AcademicTerm!.StartDate)
-            .Select(x => new StudentTermAcademicTrend(
-                x.AcademicTermId,
-                x.AcademicTerm!.Name,
-                x.CourseCount,
-                x.Gpa,
-                x.WeightedAverageScore,
-                x.AverageScore))
-            .ToListAsync(cancellationToken);
-
-        return new StudentAcademicOverviewResponse(
-            summary is null,
-            current.CourseCount,
-            summary?.CalculatedAt,
-            termTrend,
-            new StudentAcademicMetrics(
-                AcademicMetric.Create(current.Gpa, students, x => x.Gpa, current),
-                AcademicMetric.Create(
-                    current.WeightedAverageScore,
-                    students,
-                    x => x.WeightedAverageScore,
-                    current),
-                AcademicMetric.Create(
-                    current.AverageScore,
-                    students,
-                    x => x.AverageScore,
-                    current)));
+        var query = new StudentAcademicOverviewQuery(db, currentUserDataScope, cache ?? NoOpAppCache.Instance);
+        var overview = await query.ExecuteAsync(cancellationToken);
+        return overview is null
+            ? ConflictProblem(SharedResourceText.Get("Grades.Errors.TheCurrentAccountIsNotLinkedToAValidStudentRecord"))
+            : Ok(overview);
     }
 
     [HttpGet("sheets/{id:guid}/statistics")]
@@ -1952,26 +1649,8 @@ public sealed class GradesController(
         });
     }
 
-    private IQueryable<TeachingTask> AccessibleTasks() =>
-        AcademicDataScopeQueries.ForGradesAndAttendance(db, currentUserDataScope.Current);
-
-    private IQueryable<GradeSheet> AccessibleSheets() =>
-        db.GradeSheets.Where(x => AccessibleTasks().Any(task =>
-            task.Id == x.TeachingTaskId));
-
-    private bool CanInitialize(TeachingTask task) =>
-        currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin) ||
-        currentUserDataScope.Current.IsInRole(SystemRoles.AcademicAdmin) ||
-        currentUserDataScope.Current.IsInRole(SystemRoles.CollegeAdmin) ||
-        IsAssignedTeacher(task);
-
-    private bool CanEditScores(TeachingTask task) =>
-        currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin) ||
-        IsAssignedTeacher(task);
-
-    private bool IsAssignedTeacher(TeachingTask task) =>
-        task.Teachers.Any(x =>
-            x.Teacher?.UserId == currentUserDataScope.Current.UserId);
+    private readonly GradeSheetAccess access = new(db, currentUserDataScope);
+    private GradeEntryCommands EntryCommands => new(db, access, localizer);
 
     private bool IsReviewer() =>
         currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin) ||
@@ -1981,35 +1660,6 @@ public sealed class GradesController(
     private bool IsPublisher() =>
         currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin) ||
         currentUserDataScope.Current.IsInRole(SystemRoles.AcademicAdmin);
-
-    private static void Recalculate(GradeSheet sheet, GradeRecord record)
-    {
-        record.TotalScore = GradeCalculator.CalculateTotal(
-            record.RegularScore,
-            record.FinalScore,
-            record.ItemScores.ToList(),
-            sheet.RegularWeight,
-            sheet.FinalWeight,
-            sheet.Items.ToList(),
-            record.ExamStatus);
-        if (record.ExamStatus is not (GradeExamStatus.Normal or GradeExamStatus.Deferred or GradeExamStatus.Makeup))
-            record.Result = null;
-        record.IsPassed = GradeCalculator.CalculatePassed(
-            sheet.EvaluationMethod, record.TotalScore, record.Result);
-        record.GradePoint = GradeCalculator.CalculateGradePoint(
-            sheet.EvaluationMethod, record.TotalScore, record.Result);
-    }
-
-    private static bool ValidScore(decimal? score) =>
-        !score.HasValue || score.Value is >= 0 and <= 100;
-
-    private static bool HasSubmission(
-        GradeRecord record,
-        GradeScoreComponentType componentType,
-        Guid gradeItemId = default) =>
-        record.ScoreSubmissions.Any(submission =>
-            submission.ComponentType == componentType &&
-            submission.GradeItemId == gradeItemId);
 
     private int AddSubmission(
         GradeRecord record,
@@ -2067,21 +1717,16 @@ public sealed class GradesController(
             NotificationCategory.Grade);
     }
 
-    private async Task<ActionResult> SaveAsync(
-        Guid id,
-        bool created,
-        CancellationToken cancellationToken)
+    private ActionResult EntryResponse(GradeEntryResult result) => result.Status switch
     {
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-            return created ? Created(string.Empty, new { id }) : NoContent();
-        }
-        catch (DbUpdateException)
-        {
-            return ConflictProblem(SharedResourceText.Get("Grades.Errors.TheGradeSheetAlreadyExistsOrItsStudentsOrTeachingClassHaveChanged"));
-        }
-    }
+        GradeEntryStatus.Created => Created(string.Empty, new { id = result.Id }),
+        GradeEntryStatus.Updated => NoContent(),
+        GradeEntryStatus.NotFound => NotFound(),
+        GradeEntryStatus.Forbidden => Forbid(),
+        GradeEntryStatus.Invalid when result.Detail is { } detail => ValidationProblem(detail),
+        GradeEntryStatus.Conflict when result.Detail is { } detail => ConflictProblem(detail),
+        _ => throw new ArgumentOutOfRangeException(nameof(result))
+    };
 
     private ActionResult ValidationProblem(string detail) => base.ValidationProblem(detail: detail);
 
@@ -2189,37 +1834,6 @@ public sealed class GradesController(
     }
 }
 
-public sealed record GradeSheetRequest(
-    Guid TeachingTaskId,
-    [Range(typeof(decimal), "0", "100")] decimal RegularWeight,
-    [Range(typeof(decimal), "0", "100")] decimal FinalWeight,
-    IReadOnlyCollection<GradeItemRequest>? Items);
-
-public sealed record GradeItemRequest(
-    [MaxLength(60)] string Name,
-    [Range(typeof(decimal), "0", "100")] decimal Weight);
-
-public sealed record GradeWeightsRequest(
-    [Range(typeof(decimal), "0", "100")] decimal RegularWeight,
-    [Range(typeof(decimal), "0", "100")] decimal FinalWeight,
-    IReadOnlyCollection<GradeItemRequest>? Items);
-
-public sealed record GradeRecordsRequest(
-    IReadOnlyCollection<GradeRecordRequest> Records);
-
-public sealed record GradeRecordRequest(
-    Guid Id,
-    decimal? RegularScore,
-    decimal? FinalScore,
-    IReadOnlyCollection<GradeItemScoreRequest>? ItemScores,
-    GradeExamStatus ExamStatus,
-    [MaxLength(300)] string? Notes,
-    GradeResult? Result = null);
-
-public sealed record GradeItemScoreRequest(
-    Guid GradeItemId,
-    decimal? Score);
-
 public sealed record GradePartialSubmitRequest(
     IReadOnlyCollection<Guid> RecordIds,
     bool RegularScore,
@@ -2241,75 +1855,3 @@ public sealed record ImportExperimentScoresRequest(Guid GradeItemId);
 
 public sealed record GradeReviewRequest(
     [MaxLength(500)] string? Comment);
-
-internal sealed record StudentAcademicScope(
-    Guid Id,
-    Guid AdministrativeClassId,
-    Guid MajorId,
-    Guid CollegeId);
-
-internal sealed record StudentAcademicOverviewResponse(
-    bool IsRefreshing,
-    int CourseCount,
-    DateTime? CalculatedAt,
-    IReadOnlyCollection<StudentTermAcademicTrend> TermTrend,
-    StudentAcademicMetrics Metrics);
-
-internal sealed record StudentAcademicMetrics(
-    AcademicMetric Gpa,
-    AcademicMetric WeightedAverageScore,
-    AcademicMetric AverageScore);
-
-internal sealed record StudentAcademicAggregate(
-    Guid StudentId,
-    Guid ClassId,
-    Guid MajorId,
-    Guid CollegeId,
-    int CourseCount,
-    decimal? Gpa,
-    decimal? WeightedAverageScore,
-    decimal? AverageScore)
-{
-    public static StudentAcademicAggregate Empty(
-        Guid studentId,
-        Guid classId,
-        Guid majorId,
-        Guid collegeId) => new(studentId, classId, majorId, collegeId, 0, null, null, null);
-}
-
-internal sealed record AcademicMetric(
-    decimal? Value,
-    AcademicRank ClassRank,
-    AcademicRank MajorRank,
-    AcademicRank CollegeRank)
-{
-    public static AcademicMetric Create(
-        decimal? value,
-        IReadOnlyCollection<StudentAcademicAggregate> students,
-        Func<StudentAcademicAggregate, decimal?> selector,
-        StudentAcademicAggregate current) => new(
-            value.HasValue ? Math.Round(value.Value, 2, MidpointRounding.AwayFromZero) : null,
-            Rank(value, students.Where(x => x.ClassId == current.ClassId), selector),
-            Rank(value, students.Where(x => x.MajorId == current.MajorId), selector),
-            Rank(value, students.Where(x => x.CollegeId == current.CollegeId), selector));
-
-    private static AcademicRank Rank(
-        decimal? value,
-        IEnumerable<StudentAcademicAggregate> peers,
-        Func<StudentAcademicAggregate, decimal?> selector)
-    {
-        var values = peers.Select(selector).Where(x => x.HasValue).Select(x => x!.Value).ToList();
-        if (!value.HasValue) return new AcademicRank(null, values.Count);
-        return new AcademicRank(values.Count(x => x > value.Value) + 1, values.Count);
-    }
-}
-
-internal sealed record AcademicRank(int? Rank, int PeerCount);
-
-internal sealed record StudentTermAcademicTrend(
-    Guid AcademicTermId,
-    string TermName,
-    int CourseCount,
-    decimal? Gpa,
-    decimal? WeightedAverageScore,
-    decimal? AverageScore);

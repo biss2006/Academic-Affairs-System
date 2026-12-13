@@ -3,6 +3,7 @@ using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Jiaowu.Api.Modules.Grades.Domain;
 
 namespace Jiaowu.Api.Infrastructure.Grades;
 
