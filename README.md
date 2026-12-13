@@ -140,6 +140,12 @@
 
 审批进度接口、审批表下载和审计详情共用进度查询。审计另行检查事项类型及数据范围。HTTP 路由和字段保持兼容，直接引用 API 程序集的 C# 调用方需从 `Jiaowu.Api.Modules.Approvals.Contracts` 引用审批查询响应类型。
 
+#### 个人申请与审批设置
+
+`PersonalApprovalQueries` 按登录账号读取免修、缓考和课程替代申请、可选教学任务及已发布成绩。学生账号未关联学籍时返回 409。教师的成绩更正选项限本人授课的已发布成绩。直接引用 `StudentApprovalCourseOption`、`StudentApprovalGradeOption` 和 `StudentCourseSubstitutionRecord` 的 C# 代码需使用 `Jiaowu.Api.Modules.Approvals.Contracts` 命名空间。
+
+超级管理员通过审批中心维护申请窗口和归档部门，写入由 `ApprovalSettingsCommand` 处理。窗口按 UTC 保存，包含开始时刻，不包含截止时刻，留空的一端不限时。调课草稿和处分审核不受申请窗口限制。免修、缓考、课程替代和成绩更正直接申请在写入事务内再次检查窗口。
+
 #### 审批表与成绩更正
 
 审批中心的 Word 审批表由 `ApprovalFormQueries` 在进度授权通过后生成，使用各事项配置的归档部门。成绩更正提交会复核授课关系或管理范围。直接提交和成绩申诉转交的学院待审通知均限定在课程所属学院。

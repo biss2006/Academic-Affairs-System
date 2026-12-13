@@ -48,6 +48,9 @@ internal sealed class GradeModificationCommand(AppDbContext db, ApprovalQuerySco
     public Task<GradeChangeResult> ApplyAsync(Guid recordId, decimal? score, GradeResult? result, string reason, CancellationToken ct) =>
         ExecuteAsync(async () =>
         {
+            if (!await ApprovalWindowQueries.IsOpenAsync(db, "GradeModification", DateTime.UtcNow, ct))
+                return new GradeChangeResult.Conflict(SharedResourceText.Get("ApprovalApplicationWindows.Messages.WindowClosed"));
+
             var record = await scope.GradeChangeRecords.AsNoTracking()
                 .Include(x => x.Student)
                 .Include(x => x.GradeSheet).ThenInclude(x => x!.TeachingTask).ThenInclude(x => x!.Course)

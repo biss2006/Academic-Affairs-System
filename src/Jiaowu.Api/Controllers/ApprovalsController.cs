@@ -17,7 +17,6 @@ using Jiaowu.Api.Infrastructure.Localization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Localization;
 
 namespace Jiaowu.Api.Controllers;
@@ -147,15 +146,8 @@ public sealed partial class ApprovalsController(
     // ═══════════════ Course Exemption ═══════════════
     [HttpGet("exemptions/mine")]
     [Authorize(Roles = SystemRoles.Student)]
-    public async Task<ActionResult> GetMyExemptions(CancellationToken ct)
-    {
-        var studentId = await GetStudentIdAsync(ct);
-        if (studentId is null) return StudentNotFound();
-        return Ok(await db.CourseExemptions.AsNoTracking()
-            .Where(x => x.StudentId == studentId).OrderByDescending(x => x.CreatedAt)
-            .Select(x => new { x.Id, x.Status, x.Reason, x.ReviewComment, x.SubmittedAt, CourseName = x.TeachingTask!.Course!.Name })
-            .ToListAsync(ct));
-    }
+    public async Task<ActionResult> GetMyExemptions(CancellationToken ct) =>
+        StudentResponse(await Personal.ExemptionsAsync(ct));
 
     [HttpPost("exemptions")]
     [Authorize(Roles = SystemRoles.Student)]
@@ -190,13 +182,8 @@ public sealed partial class ApprovalsController(
     // ═══════════════ Deferred Exam ═══════════════
     [HttpGet("deferred/mine")]
     [Authorize(Roles = SystemRoles.Student)]
-    public async Task<ActionResult> GetMyDeferred(CancellationToken ct)
-    {
-        var sid = await GetStudentIdAsync(ct);
-        if (sid is null) return StudentNotFound();
-        return Ok(await db.DeferredExams.AsNoTracking().Where(x => x.StudentId == sid).OrderByDescending(x => x.CreatedAt)
-            .Select(x => new { x.Id, x.Status, x.Reason, x.ReviewComment, x.SubmittedAt, CourseName = x.TeachingTask!.Course!.Name }).ToListAsync(ct));
-    }
+    public async Task<ActionResult> GetMyDeferred(CancellationToken ct) =>
+        StudentResponse(await Personal.DeferredAsync(ct));
 
     [HttpPost("deferred")]
     [Authorize(Roles = SystemRoles.Student)]
@@ -253,25 +240,8 @@ public sealed partial class ApprovalsController(
     // ═══════════════ Course Substitution ═══════════════
     [HttpGet("substitutions/mine")]
     [Authorize(Roles = SystemRoles.Student)]
-    public async Task<ActionResult> GetMySubstitutions(CancellationToken ct)
-    {
-        var sid = await GetStudentIdAsync(ct);
-        if (sid is null) return StudentNotFound();
-        return Ok(await db.CourseSubstitutions.AsNoTracking()
-            .Where(x => x.StudentId == sid)
-            .OrderByDescending(x => x.CreatedAt)
-            .Select(x => new StudentCourseSubstitutionRecord(
-                x.Id,
-                x.Status,
-                x.Reason,
-                x.ReviewComment,
-                x.SubmittedAt,
-                x.OriginalCourse!.Code,
-                x.OriginalCourse.Name,
-                x.SubstituteCourse!.Code,
-                x.SubstituteCourse.Name))
-            .ToListAsync(ct));
-    }
+    public async Task<ActionResult> GetMySubstitutions(CancellationToken ct) =>
+        StudentResponse(await Personal.SubstitutionsAsync(ct));
 
     [HttpPost("substitutions")]
     [Authorize(Roles = SystemRoles.Student)]
@@ -292,74 +262,22 @@ public sealed partial class ApprovalsController(
     // ═══════════════ Student course options ═══════════════
     [HttpGet("my-courses")]
     [Authorize(Roles = SystemRoles.Student)]
-    public async Task<ActionResult> GetMyEnrolledCourses(CancellationToken ct)
-    {
-        var sid = await GetStudentIdAsync(ct);
-        if (sid is null) return StudentNotFound();
-        var courses = await new CourseApplicationQueries(db).AvailableTasks(sid.Value)
-            .OrderByDescending(x => x.AcademicTerm!.IsCurrent)
-            .ThenByDescending(x => x.AcademicTerm!.StartDate)
-            .ThenBy(x => x.Course!.Code)
-            .ThenBy(x => x.TaskNumber)
-            .Select(x => new StudentApprovalCourseOption(
-                x.Id,
-                x.CourseId,
-                x.TaskNumber,
-                x.Course!.Code,
-                x.Course.Name,
-                x.Course.Credits,
-                x.AcademicTerm!.Name,
-                x.Teachers
-                    .OrderByDescending(item => item.IsPrimary)
-                    .ThenBy(item => item.Teacher!.Name)
-                    .Select(item => item.Teacher!.Name),
-                db.ScheduleEntries.Any(entry =>
-                    entry.TeachingTaskId == x.Id &&
-                    entry.SchedulePlan!.Status == SchedulePlanStatus.Published),
-                x.SchedulingMode))
-            .ToListAsync(ct);
-        return Ok(courses);
-    }
+    public async Task<ActionResult> GetMyEnrolledCourses(CancellationToken ct) =>
+        StudentResponse(await Personal.CoursesAsync(ct));
 
     [HttpGet("my-grades")]
     [Authorize(Roles = SystemRoles.Student)]
-    public async Task<ActionResult> GetMyGrades(CancellationToken ct)
-    {
-        var sid = await GetStudentIdAsync(ct);
-        if (sid is null) return StudentNotFound();
-        var grades = await db.GradeRecords.AsNoTracking()
-            .Where(x => x.StudentId == sid &&
-                        (x.PublishedAt != null ||
-                         x.GradeSheet!.Status == GradeSheetStatus.Published))
-            .OrderByDescending(x => x.PublishedAt ?? x.GradeSheet!.PublishedAt)
-            .Select(x => new StudentApprovalGradeOption(
-                x.GradeSheet!.TeachingTask!.CourseId,
-                x.GradeSheet.TeachingTask.Course!.Code,
-                x.GradeSheet.TeachingTask.Course.Name,
-                x.GradeSheet.TeachingTask.Course.Credits,
-                x.TotalScore,
-                x.GradePoint,
-                x.ExamStatus,
-                x.GradeSheet.TeachingTask.AcademicTerm!.Name,
-                x.GradeSheet.TeachingTask.TaskNumber,
-                x.PublishedAt ?? x.GradeSheet.PublishedAt))
-            .ToListAsync(ct);
-        return Ok(grades);
-    }
+    public async Task<ActionResult> GetMyGrades(CancellationToken ct) =>
+        StudentResponse(await Personal.GradesAsync(ct));
 
     [HttpGet("grade-records")]
     [Authorize(Roles = Teachers)]
-    public async Task<ActionResult> GetGradeRecordsForMod(CancellationToken ct)
-    {
-        var records = await QueryScope.AssignedGradeRecords.AsNoTracking()
-            .Where(x => x.PublishedAt != null || x.GradeSheet!.Status == GradeSheetStatus.Published)
-            .Select(x => new { x.Id, StudentName = x.Student!.Name, StudentNumber = x.Student.StudentNumber, CourseName = x.GradeSheet!.TeachingTask!.Course!.Name, x.TotalScore })
-            .ToListAsync(ct);
-        return Ok(records);
-    }
+    public async Task<ActionResult> GetGradeRecordsForMod(CancellationToken ct) =>
+        Ok(await Personal.GradeRecordsAsync(ct));
 
     // ═══════════════ Helpers ═══════════════
-    private async Task<Guid?> GetStudentIdAsync(CancellationToken ct) => await db.Students.Where(s => s.UserId == scope.Current.UserId).Select(s => (Guid?)s.Id).FirstOrDefaultAsync(ct);
+    private PersonalApprovalQueries Personal => new(db, QueryScope);
+    private ActionResult StudentResponse<T>(List<T>? items) => items is null ? StudentNotFound() : Ok(items);
     private ActionResult StudentNotFound() => Conflict(new ProblemDetails { Title = SharedResourceText.Get("Approvals.Messages.StudentNotLinked"), Detail = SharedResourceText.Get("Grades.Errors.TheCurrentAccountIsNotLinkedToAValidStudentRecord"), Status = 409 });
 
     private ActionResult ConflictProblem(string d) => Conflict(new ProblemDetails
@@ -375,38 +293,6 @@ public sealed partial class ApprovalsController(
 }
 
 public sealed record ApprovalRouteSettingRequest([Required] string ReviewerRole);
-public sealed record StudentApprovalCourseOption(
-    Guid TeachingTaskId,
-    Guid CourseId,
-    string TaskNumber,
-    string CourseCode,
-    string CourseName,
-    decimal Credits,
-    string AcademicTermName,
-    IEnumerable<string> TeacherNames,
-    bool HasPublishedSchedule,
-    TeachingTaskSchedulingMode SchedulingMode);
-public sealed record StudentApprovalGradeOption(
-    Guid CourseId,
-    string CourseCode,
-    string CourseName,
-    decimal Credits,
-    decimal? TotalScore,
-    decimal? GradePoint,
-    GradeExamStatus ExamStatus,
-    string AcademicTermName,
-    string TaskNumber,
-    DateTime? PublishedAt);
-public sealed record StudentCourseSubstitutionRecord(
-    Guid Id,
-    ApprovalStatus Status,
-    string Reason,
-    string? ReviewComment,
-    DateTime SubmittedAt,
-    string OriginalCourseCode,
-    string OriginalCourseName,
-    string SubstituteCourseCode,
-    string SubstituteCourseName);
 public sealed record ExemptionRequest(Guid TeachingTaskId, [Required, MaxLength(500)] string Reason);
 public sealed class CourseApplicationWithAttachments
 {

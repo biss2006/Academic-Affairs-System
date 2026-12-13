@@ -6,7 +6,7 @@ using Jiaowu.Api.Modules.Approvals.Application.Queries;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
-using Microsoft.EntityFrameworkCore;
+using Jiaowu.Api.Modules.Approvals.Application.Commands;
 
 namespace Jiaowu.Api.Controllers;
 
@@ -15,37 +15,24 @@ namespace Jiaowu.Api.Controllers;
 [Route("api/approval-application-windows")]
 public sealed class ApprovalApplicationWindowsController(AppDbContext db) : ControllerBase
 {
-    public static readonly string[] Types = ["CourseExemption", "DeferredExam", "CourseSubstitution", "StudentLeave", "StudentStatusChange", "DormitoryApplication", "AssessmentDeclaration", "AssessmentAppeal", "GradeModification", "CourseAdjustment", "TeacherCourseApplication", "GradeSheet", "GradeSubmissionBatch", "ExperimentGradeSheet", "GradeAppeal", "AttendanceAppeal", "ClassroomReservation", "CampusRegistration", "StudentDiscipline", "TeachingImprovement"];
+    public static readonly string[] Types = [.. ApprovalWindowQueries.Types];
 
     [HttpGet]
-    public async Task<IActionResult> List(CancellationToken ct)
-    {
-        var settings = await db.ApprovalApplicationWindows.AsNoTracking().ToListAsync(ct);
-        return Ok(Types.Select(type => {
-            var item = settings.Find(x => x.ApprovalType == type);
-            return new { Type = type, StartsAt = AsOffset(item?.StartsAtUtc), EndsAt = AsOffset(item?.EndsAtUtc) };
-        }));
-    }
+    public async Task<IActionResult> List(CancellationToken ct) =>
+        Ok(await ApprovalWindowQueries.ListAsync(db, ct));
 
     [HttpPut("{type}")]
     public async Task<IActionResult> Put(string type, ApprovalApplicationWindowRequest request, CancellationToken ct)
     {
-        if (!Types.Contains(type, StringComparer.Ordinal)) return NotFound();
-        if (request.StartsAt.HasValue && request.EndsAt.HasValue && request.StartsAt >= request.EndsAt)
-            return BadRequest(new { message = SharedResourceText.Get("ApprovalApplicationWindows.Messages.EndMustFollowStart") });
-        var item = await db.ApprovalApplicationWindows.SingleOrDefaultAsync(x => x.ApprovalType == type, ct);
-        if (item is null)
+        var result = await new ApprovalSettingsCommand(db).SaveWindowAsync(type, request.StartsAt, request.EndsAt, ct);
+        return result switch
         {
-            item = new ApprovalApplicationWindow { ApprovalType = type };
-            db.ApprovalApplicationWindows.Add(item);
-        }
-        item.StartsAtUtc = request.StartsAt?.UtcDateTime;
-        item.EndsAtUtc = request.EndsAt?.UtcDateTime;
-        await db.SaveChangesAsync(ct);
-        return NoContent();
+            ApprovalSettingResult.UnknownType => NotFound(),
+            ApprovalSettingResult.Invalid error => BadRequest(new { message = error.Message }),
+            ApprovalSettingResult.Saved => NoContent(),
+            _ => throw new ArgumentOutOfRangeException(nameof(result))
+        };
     }
-
-    private static DateTimeOffset? AsOffset(DateTime? value) => value is null ? null : new DateTimeOffset(DateTime.SpecifyKind(value.Value, DateTimeKind.Utc));
 
     public static Task<bool> IsOpenAsync(AppDbContext db, string type, DateTime nowUtc, CancellationToken ct) =>
         ApprovalWindowQueries.IsOpenAsync(db, type, nowUtc, ct);
@@ -59,14 +46,14 @@ public sealed class ApprovalWindowAttribute(string type) : Attribute, IAsyncActi
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         // These endpoints also save drafts or perform review transitions.
-        if (context.ActionArguments.TryGetValue("request", out var request) && request is CourseAdjustmentRequest adjustment && !adjustment.Submit ||
-            context.ActionArguments.TryGetValue("input", out var input) && input is TransitionInput transition && transition.State != StudentDisciplineState.Submitted)
+        if ((type == "CourseAdjustment" && context.ActionArguments.Values.Any(x => x is CourseAdjustmentRequest { Submit: false })) ||
+            (type == "StudentDiscipline" && context.ActionArguments.Values.Any(x => x is TransitionInput { State: not StudentDisciplineState.Submitted })))
         {
             await next();
             return;
         }
         var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
-        if (!await ApprovalApplicationWindowsController.IsOpenAsync(db, type, DateTime.UtcNow, context.HttpContext.RequestAborted))
+        if (!await ApprovalWindowQueries.IsOpenAsync(db, type, DateTime.UtcNow, context.HttpContext.RequestAborted))
         {
             context.Result = new ConflictObjectResult(new ProblemDetails { Status = 409, Title = SharedResourceText.Get("ApprovalApplicationWindows.Messages.WindowClosed"), Detail = SharedResourceText.Get("ApprovalApplicationWindows.Messages.WindowClosed") });
             return;

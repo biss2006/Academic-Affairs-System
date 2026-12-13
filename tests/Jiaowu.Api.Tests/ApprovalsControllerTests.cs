@@ -297,6 +297,43 @@ public sealed class ApprovalsControllerTests
     }
 
     [Fact]
+    public async Task Personal_approval_queries_require_a_linked_student_and_only_show_published_grades()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var db = fixture.Db;
+        var missing = new ApprovalsController(db, new StudentDataScope(Guid.NewGuid()));
+        foreach (var result in new[]
+        {
+            await missing.GetMyExemptions(default), await missing.GetMyDeferred(default),
+            await missing.GetMySubstitutions(default), await missing.GetMyGrades(default),
+            await missing.GetMyEnrolledCourses(default)
+        })
+            Assert.IsType<ConflictObjectResult>(result);
+
+        var sheet = new GradeSheet { TeachingTaskId = fixture.CurrentTask.Id };
+        var grade = new GradeRecord { GradeSheetId = sheet.Id, StudentId = fixture.Student.Id, TotalScore = 85 };
+        var exemption = new CourseExemption { TeachingTaskId = fixture.CurrentTask.Id, StudentId = fixture.Student.Id, Reason = "Exempt" };
+        var deferred = new DeferredExam { TeachingTaskId = fixture.CurrentTask.Id, StudentId = fixture.Student.Id, Reason = "Defer" };
+        var substitution = new CourseSubstitution
+        {
+            OriginalCourseId = fixture.CurrentCourse.Id, SubstituteCourseId = fixture.SubstituteCourse.Id,
+            StudentId = fixture.Student.Id, Reason = "Substitute"
+        };
+        db.AddRange(sheet, grade, exemption, deferred, substitution);
+        await db.SaveChangesAsync();
+
+        static List<T> Rows<T>(ActionResult result) => Assert.IsType<List<T>>(Assert.IsType<OkObjectResult>(result).Value);
+        var mine = fixture.Controller;
+        Assert.Equal(exemption.Id, Assert.Single(Rows<StudentCourseApplicationRecord>(await mine.GetMyExemptions(default))).Id);
+        Assert.Equal(deferred.Id, Assert.Single(Rows<StudentCourseApplicationRecord>(await mine.GetMyDeferred(default))).Id);
+        Assert.Equal(substitution.Id, Assert.Single(Rows<StudentCourseSubstitutionRecord>(await mine.GetMySubstitutions(default))).Id);
+        Assert.Empty(Rows<StudentApprovalGradeOption>(await mine.GetMyGrades(default)));
+        grade.PublishedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        Assert.Equal(85m, Assert.Single(Rows<StudentApprovalGradeOption>(await mine.GetMyGrades(default))).TotalScore);
+    }
+
+    [Fact]
     public async Task Archive_departments_are_persisted_per_type_and_can_be_cleared()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();
@@ -304,6 +341,12 @@ public sealed class ApprovalsControllerTests
         Assert.IsType<NoContentResult>(await controller.Put("StudentLeave", new([" 学院 ", "教务处", "学院"]), CancellationToken.None));
         Assert.Equal(new[] { "学院", "教务处" }, await ApprovalArchiveSettingsController.ReadAsync(fixture.Db, "StudentLeave", CancellationToken.None));
         Assert.Empty(await ApprovalArchiveSettingsController.ReadAsync(fixture.Db, "DeferredExam", CancellationToken.None));
+        var list = Assert.IsType<ApprovalArchiveDepartments[]>(Assert.IsType<OkObjectResult>(await controller.List(default)).Value);
+        Assert.Equal(ApprovalArchiveSettingsController.Types, list.Select(x => x.Type));
+        Assert.Equal(new[] { "学院", "教务处" }, list.Single(x => x.Type == "StudentLeave").Departments);
+        Assert.Empty(list.Single(x => x.Type == "DeferredExam").Departments);
+        Assert.IsType<BadRequestObjectResult>(await controller.Put("StudentLeave", new([new string('x', 101)]), default));
+        Assert.IsType<NotFoundResult>(await controller.Put("Unknown", new([]), default));
         Assert.IsType<NotFoundResult>(await controller.Put("Unknown", new([]), CancellationToken.None));
         Assert.IsType<BadRequestObjectResult>(await controller.Put("StudentLeave", new([new string('甲', 101)]), CancellationToken.None));
         Assert.IsType<NoContentResult>(await controller.Put("StudentLeave", new([]), CancellationToken.None));
@@ -2066,6 +2109,14 @@ public sealed class ApprovalsControllerTests
             Assert.IsType<NotFoundResult>(await new ApprovalsController(db, outsider).ApplyGradeMod(request, default));
         Assert.Empty(await db.GradeModifications.ToListAsync());
         var controller = new ApprovalsController(db, new TeacherDataScope(user.Id));
+        var options = Assert.IsType<OkObjectResult>(await controller.GetGradeRecordsForMod(default));
+        Assert.Equal(record.Id, Assert.Single(Assert.IsType<List<GradeChangeOption>>(options.Value)).Id);
+        var windows = new ApprovalApplicationWindowsController(db);
+        Assert.IsType<NoContentResult>(await windows.Put("GradeModification", new(null, DateTimeOffset.UtcNow.AddDays(-1)), default));
+        Assert.IsType<ConflictObjectResult>(await controller.ApplyGradeMod(request, default));
+        Assert.False(await db.GradeModifications.AnyAsync());
+        Assert.False(await db.Notifications.AnyAsync());
+        Assert.IsType<NoContentResult>(await windows.Put("GradeModification", new(null, null), default));
         Assert.IsType<CreatedResult>(await controller.ApplyGradeMod(request, default));
         Assert.IsType<ConflictObjectResult>(await controller.ApplyGradeMod(request, default));
         var change = await db.GradeModifications.SingleAsync();

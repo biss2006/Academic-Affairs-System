@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Approvals.Contracts;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -26,6 +27,13 @@ public sealed class ApprovalApplicationWindowTests
         var end = start.AddHours(1);
         Assert.True(await ApprovalApplicationWindowsController.IsOpenAsync(db, "StudentLeave", start.UtcDateTime, default));
         Assert.IsType<NoContentResult>(await controller.Put("StudentLeave", new(start, end), default));
+        var list = Assert.IsType<ApprovalWindowSetting[]>(Assert.IsType<OkObjectResult>(await controller.List(default)).Value);
+        Assert.Equal(ApprovalApplicationWindowsController.Types, list.Select(x => x.Type));
+        var leave = list.Single(x => x.Type == "StudentLeave");
+        Assert.Equal(start, leave.StartsAt);
+        Assert.Equal(TimeSpan.Zero, leave.StartsAt?.Offset);
+        Assert.Equal(end, leave.EndsAt);
+        Assert.Null(list.Single(x => x.Type == "GradeAppeal").StartsAt);
         Assert.False(await ApprovalApplicationWindowsController.IsOpenAsync(db, "StudentLeave", start.UtcDateTime.AddTicks(-1), default));
         Assert.True(await ApprovalApplicationWindowsController.IsOpenAsync(db, "StudentLeave", start.UtcDateTime, default));
         Assert.True(await ApprovalApplicationWindowsController.IsOpenAsync(db, "StudentLeave", end.UtcDateTime.AddTicks(-1), default));
@@ -33,6 +41,9 @@ public sealed class ApprovalApplicationWindowTests
         Assert.True(await ApprovalApplicationWindowsController.IsOpenAsync(db, "GradeAppeal", end.UtcDateTime, default));
         Assert.IsType<BadRequestObjectResult>(await controller.Put("StudentLeave", new(end, start), default));
         Assert.IsType<NotFoundResult>(await controller.Put("Unknown", new(null, null), default));
+        Assert.IsType<BadRequestObjectResult>(await controller.Put("StudentLeave", new(start, start.ToUniversalTime()), default));
+        Assert.IsType<NoContentResult>(await controller.Put("StudentLeave", new(start, null), default));
+        Assert.True(await ApprovalApplicationWindowsController.IsOpenAsync(db, "StudentLeave", end.UtcDateTime, default));
         Assert.IsType<NoContentResult>(await controller.Put("StudentLeave", new(null, null), default));
         Assert.True(await ApprovalApplicationWindowsController.IsOpenAsync(db, "StudentLeave", end.UtcDateTime, default));
     }
@@ -81,7 +92,7 @@ public sealed class ApprovalApplicationWindowTests
         async Task<bool> IsAllowed(bool submit)
         {
             var request = new CourseAdjustmentRequest(Guid.NewGuid(), default, "reason", submit, null, null, null, null, null, null, null, null);
-            var context = new ActionExecutingContext(action, [], new Dictionary<string, object?> { ["request"] = request }, new object());
+            var context = new ActionExecutingContext(action, [], new Dictionary<string, object?> { ["adjustment"] = request }, new object());
             var called = false;
             await new ApprovalWindowAttribute("CourseAdjustment").OnActionExecutionAsync(context, () => {
                 called = true;
