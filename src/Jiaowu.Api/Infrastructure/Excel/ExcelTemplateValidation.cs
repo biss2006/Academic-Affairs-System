@@ -12,10 +12,11 @@ internal static class ExcelTemplateValidation
         IReadOnlyList<string>? evaluationOptions, decimal? maximumScore)
     {
         var isAttendanceSheet = name == SharedResourceText.Get("Exports.FileNames.AttendanceSheet");
+        var isGradeSheet = name == SharedResourceText.Get("ExcelImport.Grades.Sheet");
         // Only explicitly listed import sheets are configured; exports retain their existing behavior.
-        if (!isAttendanceSheet && name is not ("数据导入" or "档案导入" or "课程库导入" or "账号导入" or
+        if (!isGradeSheet && !isAttendanceSheet && name is not ("数据导入" or "档案导入" or "课程库导入" or "账号导入" or
             "宿舍基础数据" or "宿舍卫生成绩导入" or "体测数据" or "其他考试成绩导入" or
-            "余额批量调整" or "学费名单导入" or "成绩导入" or "实验成绩导入")) return;
+            "余额批量调整" or "学费名单导入" or "实验成绩导入")) return;
 
         void Each(string header, Action<int> apply)
         {
@@ -52,6 +53,21 @@ internal static class ExcelTemplateValidation
         foreach (var header in headers.Where(h => h.Contains("编码") || h.Contains("学号") ||
                      h.Contains("工号") || h.Contains("电话") || h == "证件号码" ||
                      h is "房间号" or "床位号" or "登录账号")) Text(header);
+
+        if (isGradeSheet)
+        {
+            Text(SharedResourceText.Get("Exports.Columns.StudentNumber"));
+            for (var c = 4; c <= headers.Count - 4; c++) NumberColumn(c, 0, 100);
+            ListColumn(headers.Count - 1, string.Join(",",
+                SharedResourceText.Get("Exports.Values.Exam.Normal"),
+                SharedResourceText.Get("Exports.Values.Exam.Absent"),
+                SharedResourceText.Get("Exports.Values.Exam.Deferred"),
+                SharedResourceText.Get("Exports.Values.Exam.Exempt"),
+                SharedResourceText.Get("Exports.Values.Exam.Makeup"),
+                SharedResourceText.Get("Exports.Values.Exam.Disqualified")));
+            if (evaluationOptions is { Count: > 0 }) ListColumn(headers.Count - 2, string.Join(",", evaluationOptions));
+            return;
+        }
 
         if (isAttendanceSheet)
         {
@@ -98,11 +114,6 @@ internal static class ExcelTemplateValidation
                 Number("成绩", 0, (double)(maximumScore ?? 1000000000m)); List("是否合格", "合格,不合格"); break;
             case "余额批量调整": Number("调整金额", -1e100, 1e100); break;
             case "学费名单导入": Number("基础学费", 0, 1e100); Number("住宿费", 0, 1e100); break;
-            case "成绩导入":
-                for (var c = 4; c <= headers.Count - 4; c++) NumberColumn(c, 0, 100);
-                List("考试状态", "正常,缺考,缓考,免修,补考,取消考试资格");
-                if (evaluationOptions is { Count: > 0 }) List("最终评价", string.Join(",", evaluationOptions));
-                break;
             case "实验成绩导入":
                 List("参与状态", "待登记,已完成,缺席,请假,补做,免做");
                 for (var c = 5; c <= headers.ToList().IndexOf("安全违规"); c++) NumberColumn(c, 0, 100);

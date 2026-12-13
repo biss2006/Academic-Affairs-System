@@ -129,7 +129,19 @@ public static class ExcelWorkbookHelper
 
             var missing = requiredHeaders.Where(x => !headerMap.ContainsKey(x)).ToArray();
             if (missing.Length > 0)
+            {
+                if (localizedHeaderKeys is not null)
+                {
+                    foreach (var key in localizedHeaderKeys)
+                    {
+                        var resourceKey = $"Exports.Columns.{key}";
+                        var canonical = SharedResourceText.GetDefault(resourceKey);
+                        var index = Array.IndexOf(missing, canonical);
+                        if (index >= 0) missing[index] = SharedResourceText.Get(resourceKey);
+                    }
+                }
                 throw new InvalidDataException(SharedResourceText.Get("ExcelImport.MissingColumns", string.Join(SharedResourceText.Get("ApprovalForms.Formatting.ListSeparator"), missing)));
+            }
 
             var lastRow = sheet.LastRowUsed()?.RowNumber() ?? 1;
             if (lastRow > 2001)

@@ -180,4 +180,8 @@ Prioritize entering retake grades for the following students graduating in {3} a
   <data name="Notifications.Templates.GraduationTheses.ProcessReviewed" xml:space="preserve"><value>Thesis process decision updated</value></data>
   <data name="Notifications.Templates.GraduationTheses.ProcessCollegePending" xml:space="preserve"><value>Thesis process request awaiting college review</value></data>
   <data name="Notifications.Templates.GraduationTheses.ProcessWithdrawn" xml:space="preserve"><value>Thesis process item withdrawn</value></data>
+  <data name="Notifications.Templates.Grades.BatchApproved" xml:space="preserve"><value>Partial grades approved</value></data>
+  <data name="Notifications.Templates.Grades.BatchApprovedDetail" xml:space="preserve"><value>The college has approved a batch of grades for “{0}”. University publication is pending.</value></data>
+  <data name="Notifications.Templates.Grades.BatchReturned" xml:space="preserve"><value>Partial grades returned</value></data>
+  <data name="Notifications.Templates.Grades.BatchReturnedDetail" xml:space="preserve"><value>A batch of grades for “{0}” was returned for revision. Reason: {1}</value></data>
 </root>

@@ -1,6 +1,5 @@
 using Jiaowu.Api.Infrastructure.Notifications;
 using System.ComponentModel.DataAnnotations;
-using System.Globalization;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -8,7 +7,6 @@ using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Caching;
 using Jiaowu.Api.Infrastructure.Excel;
-using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -372,7 +370,7 @@ public sealed class GradesController(
 
         // Determine if current user is from the course's college
         var scope = currentScope;
-        var isCourseCollegeReviewer = IsReviewer() &&
+        var isCourseCollegeReviewer = access.IsReviewer() &&
             (scope.Scope == DataScope.All ||
              scope.RestrictedCollegeId == sheet.CourseCollegeId);
 
@@ -414,9 +412,9 @@ public sealed class GradesController(
             CanEdit = access.CanEditScores(task) &&
                 sheet.Status is GradeSheetStatus.Draft or GradeSheetStatus.Returned,
             CanReview = isCourseCollegeReviewer && sheet.Status == GradeSheetStatus.Submitted,
-            CanPublish = IsPublisher() && sheet.Status == GradeSheetStatus.Approved,
+            CanPublish = access.IsPublisher() && sheet.Status == GradeSheetStatus.Approved,
             CanReviewBatches = isCourseCollegeReviewer,
-            CanPublishBatches = IsPublisher(),
+            CanPublishBatches = access.IsPublisher(),
             NeedsCollegeReview = sheet.CourseCollegeName
         });
     }
@@ -623,121 +621,23 @@ public sealed class GradesController(
     [Authorize(Roles = Reviewers)]
     public async Task<ActionResult> ApproveSubmissionBatch(
         Guid batchId,
-        CancellationToken cancellationToken)
-    {
-        var batch = await db.GradeSubmissionBatches
-            .Include(x => x.GradeSheet)
-            .ThenInclude(x => x!.TeachingTask)
-            .ThenInclude(x => x!.Course)
-            .ThenInclude(x => x!.College)
-            .FirstOrDefaultAsync(x => x.Id == batchId, cancellationToken);
-        if (batch is null) return NotFound();
-        if (!IsReviewer()) return Forbid();
-        var scope = currentUserDataScope.Current;
-        if (scope.Scope == DataScope.College &&
-            batch.GradeSheet!.TeachingTask!.Course!.CollegeId != scope.RestrictedCollegeId)
-            return ConflictProblem(SharedResourceText.Get("Grades.Errors.YouCanOnlyReviewGradeBatchesForYourCollegeSCourses"));
-        if (batch.Status != GradeSheetStatus.Submitted)
-            return ConflictProblem(SharedResourceText.Get("Grades.Errors.OnlyPartialGradeBatchesAwaitingReviewCanBeApproved"));
-
-        batch.Status = GradeSheetStatus.Approved;
-        batch.ReviewedAt = DateTime.UtcNow;
-        batch.ReviewedByUserId = currentUserDataScope.Current.UserId;
-        batch.ReviewComment = null;
-        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "GradeSubmissionBatch", ApprovalId = batch.Id, ReviewerUserId = currentUserDataScope.Current.UserId, ReviewedAt = batch.ReviewedAt.Value, Approved = true });
-        await db.SaveChangesAsync(cancellationToken);
-        await NotifyGradeTeachersAsync(
-            batch.GradeSheet!.TeachingTaskId,
-            "部分成绩审核通过",
-            $"《{batch.GradeSheet.TeachingTask!.Course!.Name}》的部分学生成绩已通过学院审核，等待校级发布。",
-            cancellationToken);
-        return NoContent();
-    }
+        CancellationToken cancellationToken) =>
+        EntryResponse(await ReviewCommands.ReviewBatchAsync(batchId, true, null, cancellationToken));
 
     [HttpPost("submission-batches/{batchId:guid}/return")]
     [Authorize(Roles = Reviewers)]
     public async Task<ActionResult> ReturnSubmissionBatch(
         Guid batchId,
         GradeReviewRequest request,
-        CancellationToken cancellationToken)
-    {
-        var batch = await db.GradeSubmissionBatches
-            .Include(x => x.GradeSheet)
-            .ThenInclude(x => x!.TeachingTask)
-            .ThenInclude(x => x!.Course)
-            .ThenInclude(x => x!.College)
-            .FirstOrDefaultAsync(x => x.Id == batchId, cancellationToken);
-        if (batch is null) return NotFound();
-        if (!IsReviewer()) return Forbid();
-        var scope = currentUserDataScope.Current;
-        if (scope.Scope == DataScope.College &&
-            batch.GradeSheet!.TeachingTask!.Course!.CollegeId != scope.RestrictedCollegeId)
-            return ConflictProblem(SharedResourceText.Get("Grades.Errors.YouCanOnlyReviewGradeBatchesForYourCollegeSCourses"));
-        if (batch.Status != GradeSheetStatus.Submitted)
-            return ConflictProblem(SharedResourceText.Get("Grades.Errors.OnlyPartialGradeBatchesAwaitingReviewCanBeReturned"));
-        if (string.IsNullOrWhiteSpace(request.Comment))
-            return ValidationProblem(SharedResourceText.Get("Grades.Errors.EnterRevisionCommentsWhenReturningGrades"));
-
-        batch.Status = GradeSheetStatus.Returned;
-        batch.ReviewedAt = DateTime.UtcNow;
-        batch.ReviewedByUserId = currentUserDataScope.Current.UserId;
-        batch.ReviewComment = request.Comment.Trim();
-        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "GradeSubmissionBatch", ApprovalId = batch.Id, ReviewerUserId = currentUserDataScope.Current.UserId, ReviewedAt = batch.ReviewedAt.Value, Approved = false, Comment = batch.ReviewComment });
-        await db.GradeScoreSubmissions
-            .Where(x => x.GradeSubmissionBatchId == batchId)
-            .ExecuteDeleteAsync(cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
-        await NotifyGradeTeachersAsync(
-            batch.GradeSheet!.TeachingTaskId,
-            "部分成绩被退回",
-            $"《{batch.GradeSheet.TeachingTask!.Course!.Name}》的部分学生成绩被退回：{batch.ReviewComment}",
-            cancellationToken);
-        return NoContent();
-    }
+        CancellationToken cancellationToken) =>
+        EntryResponse(await ReviewCommands.ReviewBatchAsync(batchId, false, request.Comment, cancellationToken));
 
     [HttpPost("submission-batches/{batchId:guid}/publish")]
     [Authorize(Roles = Publishers)]
     public async Task<ActionResult> PublishSubmissionBatch(
         Guid batchId,
-        CancellationToken cancellationToken)
-    {
-        var batch = await db.GradeSubmissionBatches
-            .Include(x => x.Records)
-            .ThenInclude(x => x.GradeRecord)
-            .ThenInclude(x => x!.Student)
-            .Include(x => x.GradeSheet)
-            .ThenInclude(x => x!.TeachingTask)
-            .ThenInclude(x => x!.Course)
-            .FirstOrDefaultAsync(x => x.Id == batchId, cancellationToken);
-        if (batch is null) return NotFound();
-        if (!IsPublisher()) return Forbid();
-        if (batch.Status != GradeSheetStatus.Approved)
-            return ConflictProblem(SharedResourceText.Get("Grades.Errors.OnlyApprovedPartialGradeBatchesCanBePublished"));
-
-        var now = DateTime.UtcNow;
-        batch.Status = GradeSheetStatus.Published;
-        batch.PublishedAt = now;
-        foreach (var item in batch.Records)
-            item.GradeRecord!.PublishedAt = now;
-        await db.SaveChangesAsync(cancellationToken);
-
-        if (studentAcademicStatistics is not null)
-            await studentAcademicStatistics.RefreshAsync(
-                batch.Records.Select(item => item.GradeRecord!.StudentId).ToArray(),
-                cancellationToken);
-
-        var studentUserIds = batch.Records
-            .Select(item => item.GradeRecord!.Student!.UserId)
-            .Where(userId => userId.HasValue)
-            .Select(userId => userId!.Value)
-            .Distinct()
-            .ToList();
-        await NotificationService.SendToUserIdsAsync(db, studentUserIds,
-            NotificationText.Resource("Notifications.Templates.Grades.Published"),
-            NotificationText.Resource("Notifications.Templates.Grades.PublishedDetail", batch.GradeSheet!.TeachingTask!.Course!.Name),
-            "/grades", cancellationToken, NotificationCategory.Grade);
-        return NoContent();
-    }
+        CancellationToken cancellationToken) =>
+        EntryResponse(await ReviewCommands.PublishBatchAsync(batchId, cancellationToken));
 
     [HttpPost("sheets/{id:guid}/import-experiment-scores")]
     [Authorize(Roles = SheetUsers)]
@@ -934,131 +834,21 @@ public sealed class GradesController(
 
     [HttpPost("sheets/{id:guid}/approve")]
     [Authorize(Roles = Reviewers)]
-    public async Task<ActionResult> Approve(Guid id, CancellationToken cancellationToken)
-    {
-        var sheet = await db.GradeSheets
-            .Include(x => x.TeachingTask)
-            .ThenInclude(x => x!.Course)
-            .ThenInclude(x => x!.College)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (sheet is null) return NotFound();
-        if (!IsReviewer()) return Forbid();
-
-        // College-specific check: CollegeAdmin must belong to the course's college
-        var scope = currentUserDataScope.Current;
-        if (scope.Scope == DataScope.College &&
-            sheet.TeachingTask!.Course!.CollegeId != scope.RestrictedCollegeId)
-            return ConflictProblem(SharedResourceText.Get("Grades.Messages.CollegeScopeOnly", sheet.TeachingTask.Course.College!.Name));
-
-        if (sheet.Status != GradeSheetStatus.Submitted)
-            return ConflictProblem(SharedResourceText.Get("Grades.Errors.OnlyGradeSheetsAwaitingReviewCanBeApproved"));
-        sheet.Status = GradeSheetStatus.Approved;
-        sheet.ReviewedAt = DateTime.UtcNow;
-        sheet.ReviewedByUserId = currentUserDataScope.Current.UserId;
-        sheet.ReviewComment = null;
-        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "GradeSheet", ApprovalId = sheet.Id, ReviewerUserId = currentUserDataScope.Current.UserId, ReviewedAt = sheet.ReviewedAt.Value, Approved = true });
-        await db.SaveChangesAsync(cancellationToken);
-
-        // Notify teachers
-        var teacherUserIds = await db.TeachingTaskTeachers
-            .Where(x => x.TeachingTaskId == sheet.TeachingTaskId)
-            .Select(x => x.Teacher!.UserId)
-            .Where(id => id != null)
-            .Select(id => id!.Value)
-            .ToListAsync(cancellationToken);
-        await NotificationService.SendToUserIdsAsync(db, teacherUserIds,
-            NotificationText.Resource("Notifications.Templates.Grades.Approved"),
-            NotificationText.Resource("Notifications.Templates.Grades.ApprovedDetail", sheet.TeachingTask!.Course!.Name),
-            "/grades", cancellationToken, NotificationCategory.Grade);
-        return NoContent();
-    }
+    public async Task<ActionResult> Approve(Guid id, CancellationToken cancellationToken) =>
+        EntryResponse(await ReviewCommands.ReviewSheetAsync(id, true, null, cancellationToken));
 
     [HttpPost("sheets/{id:guid}/return")]
     [Authorize(Roles = Reviewers)]
     public async Task<ActionResult> Return(
         Guid id,
         GradeReviewRequest request,
-        CancellationToken cancellationToken)
-    {
-        var sheet = await db.GradeSheets
-            .Include(x => x.TeachingTask)
-            .ThenInclude(x => x!.Course)
-            .ThenInclude(x => x!.College)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (sheet is null) return NotFound();
-        if (!IsReviewer()) return Forbid();
-
-        // College-specific check
-        var scope = currentUserDataScope.Current;
-        if (scope.Scope == DataScope.College &&
-            sheet.TeachingTask!.Course!.CollegeId != scope.RestrictedCollegeId)
-            return ConflictProblem(SharedResourceText.Get("Grades.Messages.CollegeScopeOnly", sheet.TeachingTask.Course.College!.Name));
-
-        if (sheet.Status != GradeSheetStatus.Submitted)
-            return ConflictProblem(SharedResourceText.Get("Grades.Errors.OnlyGradeSheetsAwaitingReviewCanBeReturned"));
-        if (string.IsNullOrWhiteSpace(request.Comment))
-            return ValidationProblem(SharedResourceText.Get("Grades.Errors.EnterRevisionCommentsWhenReturningGrades"));
-        sheet.Status = GradeSheetStatus.Returned;
-        sheet.ReviewedAt = DateTime.UtcNow;
-        sheet.ReviewedByUserId = currentUserDataScope.Current.UserId;
-        sheet.ReviewComment = request.Comment.Trim();
-        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "GradeSheet", ApprovalId = sheet.Id, ReviewerUserId = currentUserDataScope.Current.UserId, ReviewedAt = sheet.ReviewedAt.Value, Approved = false, Comment = sheet.ReviewComment });
-        await db.GradeScoreSubmissions
-            .Where(x => x.GradeRecord!.GradeSheetId == id &&
-                        x.GradeSubmissionBatchId == null)
-            .ExecuteDeleteAsync(cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
-
-        var teacherUserIds = await db.TeachingTaskTeachers
-            .Where(x => x.TeachingTaskId == sheet.TeachingTaskId)
-            .Select(x => x.Teacher!.UserId)
-            .Where(id => id != null)
-            .Select(id => id!.Value)
-            .ToListAsync(cancellationToken);
-        await NotificationService.SendToUserIdsAsync(db, teacherUserIds,
-            NotificationText.Resource("Notifications.Templates.Grades.Returned"),
-            NotificationText.Resource("Notifications.Templates.Grades.ReturnedDetail", sheet.TeachingTask!.Course!.Name, sheet.ReviewComment),
-            "/grades", cancellationToken, NotificationCategory.Grade);
-        return NoContent();
-    }
+        CancellationToken cancellationToken) =>
+        EntryResponse(await ReviewCommands.ReviewSheetAsync(id, false, request.Comment, cancellationToken));
 
     [HttpPost("sheets/{id:guid}/publish")]
     [Authorize(Roles = Publishers)]
-    public async Task<ActionResult> Publish(Guid id, CancellationToken cancellationToken)
-    {
-        var sheet = await access.AccessibleSheets()
-            .Include(x => x.TeachingTask)
-            .ThenInclude(x => x!.Course)
-            .Include(x => x.Records)
-            .FirstOrDefaultAsync(
-            x => x.Id == id,
-            cancellationToken);
-        if (sheet is null) return NotFound();
-        if (!IsPublisher()) return Forbid();
-        if (sheet.Status != GradeSheetStatus.Approved)
-            return ConflictProblem(SharedResourceText.Get("Grades.Errors.OnlyApprovedGradeSheetsCanBePublished"));
-
-        // Students already released through an earlier partial batch must not
-        // receive a duplicate publication notification when the class finishes.
-        var studentUserIds = await db.GradeRecords
-            .Where(x => x.GradeSheetId == sheet.Id && x.PublishedAt == null)
-            .Select(x => x.Student!.UserId)
-            .Where(id => id != null)
-            .Select(id => id!.Value)
-            .Distinct()
-            .ToListAsync(cancellationToken);
-        sheet.Status = GradeSheetStatus.Published;
-        sheet.PublishedAt = DateTime.UtcNow;
-        foreach (var record in sheet.Records)
-            record.PublishedAt ??= sheet.PublishedAt;
-        await db.SaveChangesAsync(cancellationToken);
-
-        await NotificationService.SendToUserIdsAsync(db, studentUserIds,
-            NotificationText.Resource("Notifications.Templates.Grades.Published"),
-            NotificationText.Resource("Notifications.Templates.Grades.PublishedDetail", sheet.TeachingTask!.Course!.Name),
-            "/grades", cancellationToken, NotificationCategory.Grade);
-        return NoContent();
-    }
+    public async Task<ActionResult> Publish(Guid id, CancellationToken cancellationToken) =>
+        EntryResponse(await ReviewCommands.PublishSheetAsync(id, cancellationToken));
 
     [HttpGet("sheets/{id:guid}/export.xlsx")]
     [Authorize(Roles = ExportUsers)]
@@ -1069,63 +859,11 @@ public sealed class GradesController(
         string? columns = null,
         string? format = null)
     {
-        var sheet = await access.AccessibleSheets().AsNoTracking()
-            .Where(sheet => sheet.Id == id)
-            .Select(sheet => new
-            {
-                TermName = sheet.TeachingTask!.AcademicTerm!.Name,
-                CollegeName = sheet.TeachingTask.Course!.College!.Name,
-                CourseCode = sheet.TeachingTask.Course.Code,
-                CourseName = sheet.TeachingTask.Course.Name,
-                sheet.TeachingTask.TaskNumber,
-                Items = sheet.Items.OrderBy(item => item.SortOrder).ThenBy(item => item.Id)
-                    .Select(item => new { item.Id, item.Name }).ToList()
-            })
-            .SingleOrDefaultAsync(cancellationToken);
-        if (sheet is null) return NotFound();
-
-        var headers = TabularExport.LocalizeHeaders(
-            "Term", "OfferingCollege", "CourseCode", "CourseName", "TeachingClass", "StudentNumber", "Name", "AdministrativeClass", "RegularScore").ToList();
-        headers.AddRange(sheet.Items.Select(item => item.Name));
-        headers.AddRange(TabularExport.LocalizeHeaders(
-            "FinalScore", "OverallGrade", "GradePoint", "FinalEvaluation", "ExamStatus", "PublishedAtUtc", "Notes"));
-        if (columnsOnly) return Ok(headers);
-
-        var records = await db.GradeRecords.AsNoTracking()
-            .Where(record => record.GradeSheetId == id)
-            .OrderBy(record => record.Student!.StudentNumber)
-            .Select(record => new
-            {
-                record.Student!.StudentNumber,
-                record.Student.Name,
-                ClassName = record.Student.AdministrativeClass!.Name,
-                record.RegularScore,
-                ItemScores = record.ItemScores.Select(score => new { score.GradeItemId, score.Score }).ToList(),
-                record.FinalScore,
-                record.TotalScore,
-                record.GradePoint,
-                record.Result,
-                record.ExamStatus,
-                PublishedAt = record.PublishedAt ?? record.GradeSheet!.PublishedAt,
-                record.Notes
-            })
-            .ToListAsync(cancellationToken);
-        var rows = records.Select(record =>
-        {
-            var values = new List<object?>
-            {
-                sheet.TermName, sheet.CollegeName, sheet.CourseCode, sheet.CourseName, sheet.TaskNumber,
-                record.StudentNumber, record.Name, record.ClassName, record.RegularScore
-            };
-            var scores = record.ItemScores.ToDictionary(score => score.GradeItemId, score => score.Score);
-            values.AddRange(sheet.Items.Select(item => (object?)scores.GetValueOrDefault(item.Id)));
-            values.AddRange([
-                record.FinalScore, record.TotalScore, record.GradePoint, GradeResultName(record.Result),
-                GradeExamStatusName(record.ExamStatus), record.PublishedAt, record.Notes
-            ]);
-            return (IReadOnlyList<object?>)values;
-        }).ToList();
-        return TabularExport.Create(this, SharedResourceText.Get("Exports.Sheets.CourseGrades"), headers.ToArray(), rows, columns, format);
+        var export = await new GradeWorkbookQuery(db, access).ExportAsync(id, columnsOnly, cancellationToken);
+        if (export is null) return NotFound();
+        if (columnsOnly) return Ok(export.Headers);
+        return TabularExport.Create(this, SharedResourceText.Get("Exports.Sheets.CourseGrades"),
+            export.Headers.ToArray(), export.Rows, columns, format);
     }
 
     [HttpGet("sheets/{id:guid}/template")]
@@ -1135,117 +873,9 @@ public sealed class GradesController(
         Guid id,
         CancellationToken cancellationToken)
     {
-        var sheet = await access.AccessibleSheets()
-            .Include(x => x.Items.OrderBy(i => i.SortOrder))
-            .Include(x => x.Records.OrderBy(r => r.Student!.StudentNumber))
-            .ThenInclude(x => x.ItemScores)
-            .Include(x => x.Records)
-            .ThenInclude(x => x.Student)
-            .ThenInclude(x => x!.AdministrativeClass)
-            .Include(x => x.TeachingTask)
-            .ThenInclude(x => x!.Teachers)
-            .ThenInclude(x => x.Teacher)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (sheet is null) return NotFound();
-        if (!access.CanEditScores(sheet.TeachingTask!)) return Forbid();
-
-        var itemNames = sheet.Items.Select(i => i.Name).ToList();
-        var headers = new List<string> { "学号", "姓名", "班级", "平时成绩" };
-        headers.AddRange(itemNames);
-        headers.AddRange(["期末成绩", "总分（自动计算）", "最终评价", "考试状态", "备注"]);
-
-        var rows = sheet.Records.Select(record =>
-        {
-            var values = new List<object?>
-            {
-                record.Student!.StudentNumber,
-                record.Student.Name,
-                record.Student.AdministrativeClass!.Name,
-                record.RegularScore
-            };
-            foreach (var item in sheet.Items)
-            {
-                var score = record.ItemScores
-                    .FirstOrDefault(s => s.GradeItemId == item.Id)?.Score;
-                values.Add(score);
-            }
-            values.Add(record.FinalScore);
-            values.Add(record.ExamStatus == GradeExamStatus.Makeup ? record.TotalScore : null);
-            values.Add(GradeResultName(record.Result));
-            values.Add(GradeExamStatusName(record.ExamStatus));
-            values.Add(record.Notes);
-            return (IReadOnlyList<object?>)values;
-        }).ToList();
-
-        var instructions = new List<string>
-        {
-            "请勿修改第一行列名；学号、姓名、班级列请勿修改，用于匹配学生。",
-            "成绩列填写 0—100 的数值，留空表示暂未录入。",
-            "总分列用于预览加权成绩或查看已有补考总分，上传时系统不会采用该列结果。",
-            sheet.EvaluationMethod == GradeEvaluationMethod.PassFail
-                ? "最终评价填写合格或不合格；也可以导入分数后在系统中使用定级工具。"
-                : sheet.EvaluationMethod == GradeEvaluationMethod.LetterGrade
-                    ? "最终评价填写 A、B、C、D 或 E，其中 E 为不通过；也可以导入分数后在系统中使用定级工具。"
-                    : "百分制无需填写最终评价。",
-            "考试状态填写：正常、缺考、缓考或免修，留空默认为正常。",
-            "补考和取消考试资格的记录仅供查看，导入时跳过这些学生。",
-            "来自实验成绩汇总的分项请保留原值或留空，系统会保留已同步的分数。",
-            $"本成绩单共 {sheet.Items.Count} 个分项：{string.Join("、", itemNames)}。",
-            "导入后会自动重新计算总评成绩和绩点。"
-        };
-
-        var regularColumn = 4;
-        var itemColumns = Enumerable.Range(5, sheet.Items.Count).ToArray();
-        var finalColumn = regularColumn + itemColumns.Length + 1;
-        var totalColumn = finalColumn + 1;
-        var statusColumn = totalColumn + 2;
-        var weightedColumns = new List<(int Column, decimal Weight)> { (regularColumn, sheet.RegularWeight) };
-        weightedColumns.AddRange(sheet.Items.Select((item, index) =>
-            (itemColumns[index], item.Weight)));
-        weightedColumns.Add((finalColumn, sheet.FinalWeight));
-        var requiredColumns = weightedColumns.Where(x => x.Weight > 0).ToArray();
-        var scoreColumns = weightedColumns.Select(x => x.Column)
-            .Append(totalColumn)
-            .ToArray();
-
-        var bytes = ExcelWorkbookHelper.Create(
-            "成绩导入", headers, rows, instructions,
-            (worksheet, rowNumber) =>
-            {
-                var componentReferences = requiredColumns
-                    .Select(x => $"{ColumnLetter(x.Column)}{rowNumber}")
-                    .ToArray();
-                var weightedExpression = string.Join("+", requiredColumns.Select(x =>
-                    $"{ColumnLetter(x.Column)}{rowNumber}*{x.Weight.ToString("G29", CultureInfo.InvariantCulture)}/100"));
-                var statusReference = $"{ColumnLetter(statusColumn)}{rowNumber}";
-                var formula =
-                    $"=IF(OR({statusReference}=\"缺考\",{statusReference}=\"免修\",{statusReference}=\"取消考试资格\"),\"\",IF(COUNT({string.Join(",", componentReferences)})={requiredColumns.Length},ROUND({weightedExpression},1),\"\"))";
-                var cell = worksheet.Cell(rowNumber, totalColumn);
-                if (worksheet.Cell(rowNumber, statusColumn).GetString() != "补考")
-                    cell.FormulaA1 = formula;
-                cell.Style.NumberFormat.Format = "0.0";
-                cell.Style.Font.Bold = true;
-                cell.Style.Fill.BackgroundColor = ClosedXML.Excel.XLColor.FromHtml("#E8F1FB");
-
-                foreach (var scoreColumn in scoreColumns)
-                {
-                    var conditionalFormat = worksheet
-                        .Range(rowNumber, scoreColumn, rowNumber, scoreColumn)
-                        .AddConditionalFormat();
-                    var failingScoreFormat = conditionalFormat.WhenLessThan(60);
-                    failingScoreFormat.Fill.BackgroundColor =
-                        ClosedXML.Excel.XLColor.FromHtml("#FDECEC");
-                    failingScoreFormat.Font.FontColor =
-                        ClosedXML.Excel.XLColor.FromHtml("#B42318");
-                }
-            }, validateTemplate: true,
-            evaluationOptions: sheet.EvaluationMethod == GradeEvaluationMethod.PassFail
-                ? ["合格", "不合格"]
-                : sheet.EvaluationMethod == GradeEvaluationMethod.LetterGrade
-                    ? ["A", "B", "C", "D", "E"] : null);
-        var taskName = sheet.TeachingTask!.Name;
-        return File(bytes, ExcelWorkbookHelper.ContentType,
-            DownloadFileName.Template("成绩", ".xlsx", taskName));
+        var (forbidden, file) = await new GradeWorkbookQuery(db, access).TemplateAsync(id, cancellationToken);
+        if (forbidden) return Forbid();
+        return file is null ? NotFound() : File(file.Content, ExcelWorkbookHelper.ContentType, file.Name);
     }
 
     [HttpPost("sheets/{id:guid}/import")]
@@ -1257,157 +887,10 @@ public sealed class GradesController(
         IFormFile file,
         CancellationToken cancellationToken)
     {
-        var sheet = await access.AccessibleSheets()
-            .Include(x => x.Items.OrderBy(i => i.SortOrder))
-            .Include(x => x.Records)
-            .ThenInclude(x => x.ItemScores)
-            .Include(x => x.Records)
-            .ThenInclude(x => x.ScoreSubmissions)
-            .Include(x => x.Records)
-            .ThenInclude(x => x.Student)
-            .ThenInclude(x => x!.AdministrativeClass)
-            .Include(x => x.TeachingTask)
-            .ThenInclude(x => x!.Teachers)
-            .ThenInclude(x => x.Teacher)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (sheet is null) return NotFound();
-        if (!access.CanEditScores(sheet.TeachingTask!)) return Forbid();
-        if (sheet.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned))
-            return ConflictProblem(SharedResourceText.Get("Grades.Errors.GradesCanOnlyBeImportedIntoDraftOrReturnedGradeSheets"));
-        var itemNames = sheet.Items.Select(i => i.Name).ToList();
-        var headers = new List<string> { "学号", "姓名", "班级", "平时成绩" };
-        headers.AddRange(itemNames);
-        headers.AddRange(["期末成绩", "总分（自动计算）", "最终评价", "考试状态", "备注"]);
-
-        IReadOnlyList<ExcelRow> rows;
-        try
-        {
-            rows = await ExcelWorkbookHelper.ReadAsync(
-                file,
-                headers.Where(x => x is not ("总分（自动计算）" or "最终评价")).ToArray(),
-                cancellationToken);
-        }
-        catch (InvalidDataException exception)
-        {
-            return ValidationProblem(exception.Message);
-        }
-
-        if (rows.Count == 0)
-            return ValidationProblem(SharedResourceText.Get("Grades.Errors.TheExcelFileContainsNoGradesToImport"));
-
-        var studentMap = sheet.Records.ToDictionary(
-            x => x.Student!.StudentNumber,
-            StringComparer.OrdinalIgnoreCase);
-        var errors = new List<string>();
-        var firstRowsByStudent = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        var updated = 0;
-
-        foreach (var row in rows)
-        {
-            var studentNumber = row["学号"]?.Trim();
-            if (string.IsNullOrWhiteSpace(studentNumber))
-            {
-                errors.Add(SharedResourceText.Get("Grades.Messages.Import.StudentNumberRequired", row.RowNumber));
-                continue;
-            }
-            if (!studentMap.TryGetValue(studentNumber, out var record))
-            {
-                errors.Add(SharedResourceText.Get("Grades.Messages.Import.StudentNotOnSheet", row.RowNumber, studentNumber));
-                continue;
-            }
-            if (!firstRowsByStudent.TryAdd(studentNumber, row.RowNumber))
-            {
-                var firstRow = firstRowsByStudent[studentNumber];
-                errors.Add(SharedResourceText.Get("Grades.Messages.Import.DuplicateStudent", row.RowNumber, studentNumber, firstRow));
-                continue;
-            }
-            var examStatusText = row["考试状态"];
-            if (record.ExamStatus == GradeExamStatus.Disqualified)
-            {
-                if (examStatusText != "取消考试资格")
-                    errors.Add(SharedResourceText.Get("Grades.Messages.Import.StudentDisqualified", row.RowNumber));
-                continue;
-            }
-            if (record.ExamStatus == GradeExamStatus.Makeup || examStatusText == "补考")
-            {
-                if (record.ExamStatus != GradeExamStatus.Makeup || examStatusText != "补考")
-                    errors.Add(SharedResourceText.Get("Grades.Messages.Import.ManageMakeupInMakeupExams", row.RowNumber));
-                continue;
-            }
-
-            var errorCountBeforeRow = errors.Count;
-            var regularScore = ParseOptionalDecimal(row, "平时成绩", 0, 100, errors);
-            var finalScore = ParseOptionalDecimal(row, "期末成绩", 0, 100, errors);
-
-            var currentItemScores = record.ItemScores.ToDictionary(score => score.GradeItemId);
-            var itemScores = new List<(GradeItemScore Existing, decimal? Score)>();
-            foreach (var item in sheet.Items)
-            {
-                var score = ParseOptionalDecimal(row, item.Name, 0, 100, errors);
-                currentItemScores.TryGetValue(item.Id, out var existing);
-                if (item.SourceType == GradeItemSourceType.ExperimentSummary)
-                {
-                    if (score.HasValue && score != existing?.Score)
-                        errors.Add(SharedResourceText.Get("Grades.Messages.Import.LabSnapshotPreserveValue", row.RowNumber, item.Name));
-                    continue;
-                }
-                if (existing is not null) itemScores.Add((existing, score));
-            }
-
-            var examStatus = examStatusText switch
-            {
-                "" or "正常" => (GradeExamStatus?)GradeExamStatus.Normal,
-                "缺考" => GradeExamStatus.Absent,
-                "缓考" => GradeExamStatus.Deferred,
-                "免修" => GradeExamStatus.Exempt,
-                _ => null
-            };
-            if (examStatus is null)
-                errors.Add(SharedResourceText.Get("Grades.Messages.Import.InvalidExamStatus", row.RowNumber, examStatusText));
-
-            var result = ParseGradeResult(
-                row["最终评价"], sheet.EvaluationMethod, row.RowNumber, errors);
-            if (examStatus is null || errors.Count != errorCountBeforeRow) continue;
-            var notes = Normalize(row["备注"]);
-
-            if ((HasSubmission(record, GradeScoreComponentType.RegularScore) &&
-                 record.RegularScore != regularScore) ||
-                (HasSubmission(record, GradeScoreComponentType.FinalScore) &&
-                 record.FinalScore != finalScore) ||
-                (HasSubmission(record, GradeScoreComponentType.FinalEvaluation) &&
-                 record.Result != result) ||
-                (record.ScoreSubmissions.Count != 0 && record.ExamStatus != examStatus) ||
-                (record.ScoreSubmissions.Any(submission =>
-                    submission.GradeSubmissionBatchId.HasValue) && record.Notes != notes) ||
-                itemScores.Any(itemScore =>
-                    HasSubmission(
-                        record,
-                        GradeScoreComponentType.GradeItemScore,
-                        itemScore.Existing.GradeItemId) &&
-                    itemScore.Existing.Score != itemScore.Score))
-            {
-                errors.Add(SharedResourceText.Get("Grades.Messages.Import.CannotOverwritePublished", row.RowNumber));
-                continue;
-            }
-
-            record.RegularScore = regularScore;
-            record.FinalScore = finalScore;
-            record.ExamStatus = examStatus.Value;
-            record.Result = result;
-            record.Notes = notes;
-
-            foreach (var (existing, score) in itemScores)
-                existing.Score = score;
-
-            Recalculate(sheet, record);
-            updated++;
-        }
-
-        if (errors.Count > 0)
-            return ImportValidationProblem(errors);
-
-        await db.SaveChangesAsync(cancellationToken);
-        return Ok(new { updated, total = rows.Count });
+        var result = await new GradeImportCommand(db, access).ExecuteAsync(id, file, cancellationToken);
+        if (result.Failure is not null) return EntryResponse(result.Failure);
+        if (result.Errors is not null) return ImportValidationProblem(result.Errors);
+        return Ok(new { updated = result.Updated, total = result.Total });
     }
 
     [HttpGet("student/transcript")]
@@ -1500,166 +983,15 @@ public sealed class GradesController(
         Guid id,
         CancellationToken cancellationToken)
     {
-        var scope = currentUserDataScope.Current;
-        var sheet = await db.GradeSheets.AsNoTracking()
-            .Where(x => x.Id == id)
-            .Select(x => new
-            {
-                x.Id,
-                x.Status,
-                x.TeachingTask!.CourseId,
-                x.TeachingTask.AcademicTermId,
-                CourseName = x.TeachingTask.Course!.Name,
-                CourseCode = x.TeachingTask.Course.Code,
-                TermName = x.TeachingTask.AcademicTerm!.Name
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (sheet is null) return NotFound();
-
-        Guid? classId = null;
-        Guid? majorId = null;
-        Guid? collegeId = null;
-        var visibleClasses = new List<(Guid Id, string Name)>();
-        if (scope.Scope == DataScope.College)
-        {
-            collegeId = scope.RestrictedCollegeId;
-            if (collegeId == Guid.Empty || !scope.CanAccessCollege(
-                    await db.Courses.Where(x => x.Id == sheet.CourseId)
-                        .Select(x => x.CollegeId).FirstAsync(cancellationToken)))
-                return Forbid();
-        }
-        else if (scope.Scope == DataScope.Class && scope.IsInRole(SystemRoles.Counselor))
-        {
-            var allowedClassIds = await db.AdministrativeClasses.AsNoTracking()
-                .Where(x => x.CounselorUserId == scope.UserId)
-                .Select(x => x.Id)
-                .ToListAsync(cancellationToken);
-            if (allowedClassIds.Count == 0) return Forbid();
-            var visibleClassRows = await db.GradeRecords.AsNoTracking()
-                .Where(x => x.GradeSheetId == id &&
-                            allowedClassIds.Contains(x.Student!.AdministrativeClassId))
-                .Select(x => new
-                {
-                    Id = x.Student!.AdministrativeClassId,
-                    x.Student.AdministrativeClass!.Name
-                })
-                .Distinct()
-                .OrderBy(x => x.Name)
-                .ToListAsync(cancellationToken);
-            if (visibleClassRows.Count == 0) return Forbid();
-            visibleClasses.AddRange(visibleClassRows.Select(x => (x.Id, x.Name)));
-            // A counselor sees their classes plus the matching major/college
-            // benchmarks, never an unrelated class-level statistic.
-            classId = visibleClassRows.First().Id;
-            majorId = await db.AdministrativeClasses.Where(x => x.Id == classId)
-                .Select(x => x.MajorId).FirstAsync(cancellationToken);
-            collegeId = await db.Majors.Where(x => x.Id == majorId)
-                .Select(x => x.CollegeId).FirstAsync(cancellationToken);
-        }
-        else if (scope.IsInRole(SystemRoles.Student))
-        {
-            var student = await db.GradeRecords.AsNoTracking()
-                .Where(x => x.GradeSheetId == id &&
-                            x.Student!.UserId == scope.UserId &&
-                            (x.PublishedAt != null ||
-                             x.GradeSheet!.Status == GradeSheetStatus.Published))
-                .Select(x => new
-                {
-                    x.Student!.AdministrativeClassId,
-                    ClassName = x.Student.AdministrativeClass!.Name,
-                    MajorId = x.Student.AdministrativeClass!.MajorId,
-                    CollegeId = x.Student.AdministrativeClass.Major!.CollegeId
-                })
-                .FirstOrDefaultAsync(cancellationToken);
-            if (student is null) return Forbid();
-            classId = student.AdministrativeClassId;
-            visibleClasses.Add((student.AdministrativeClassId, student.ClassName));
-            majorId = student.MajorId;
-            collegeId = student.CollegeId;
-        }
-
-        var cacheKey = AppCacheKeys.CourseGradeStatistics(id);
-        var statistics = await (cache ?? NoOpAppCache.Instance).GetOrCreateAsync(cacheKey, async token =>
-        {
-            var source = db.CourseGradeStatistics.AsNoTracking()
-                .Where(x => x.CourseId == sheet.CourseId &&
-                            x.AcademicTermId == sheet.AcademicTermId);
-            return await source.Select(x => new
-            {
-                x.Scope,
-                x.ScopeEntityId,
-                x.StudentCount,
-                x.PassedCount,
-                x.Below60Count,
-                x.From60To69Count,
-                x.From70To79Count,
-                x.From80To89Count,
-                x.From90To100Count,
-                x.HighestScore,
-                x.AverageScore,
-                x.LowestScore,
-                x.PassRate,
-                x.CalculatedAt
-            }).ToListAsync(token);
-        }, AppCacheProfile.Analytics,
-        [AppCacheTags.CourseGradeStatistics], cancellationToken);
-
-        object? Find(CourseGradeStatisticScope statisticScope, Guid? entityId)
-        {
-            var item = statistics.FirstOrDefault(x => x.Scope == statisticScope &&
-                x.ScopeEntityId == entityId);
-            return item is null ? null : new
-            {
-                item.Scope,
-                item.ScopeEntityId,
-                item.StudentCount,
-                item.PassedCount,
-                item.HighestScore,
-                item.AverageScore,
-                item.LowestScore,
-                item.PassRate,
-                item.CalculatedAt,
-                Distribution = new[]
-                {
-                    new { Range = "0–59", Count = item.Below60Count },
-                    new { Range = "60–69", Count = item.From60To69Count },
-                    new { Range = "70–79", Count = item.From70To79Count },
-                    new { Range = "80–89", Count = item.From80To89Count },
-                    new { Range = "90–100", Count = item.From90To100Count }
-                }
-            };
-        }
-        return Ok(new
-        {
-            sheet.CourseName,
-            sheet.CourseCode,
-            sheet.TermName,
-            IsRefreshing = !statistics.Any(),
-            Class = classId.HasValue ? Find(CourseGradeStatisticScope.AdministrativeClass, classId) : null,
-            Classes = visibleClasses.Select(item => new
-            {
-                ClassId = item.Id,
-                ClassName = item.Name,
-                Statistics = Find(CourseGradeStatisticScope.AdministrativeClass, item.Id)
-            }).Where(item => item.Statistics is not null).ToArray(),
-            Major = majorId.HasValue ? Find(CourseGradeStatisticScope.Major, majorId) : null,
-            College = collegeId.HasValue ? Find(CourseGradeStatisticScope.College, collegeId) : null,
-            University = scope.Scope == DataScope.All || scope.IsInRole(SystemRoles.Student)
-                ? Find(CourseGradeStatisticScope.University, null) : null
-        });
+        var query = new CourseStatisticsQuery(db, access, currentUserDataScope, cache ?? NoOpAppCache.Instance);
+        var (forbidden, data) = await query.ExecuteAsync(id, cancellationToken);
+        if (forbidden) return Forbid();
+        return data is null ? NotFound() : Ok(data);
     }
 
     private readonly GradeSheetAccess access = new(db, currentUserDataScope);
+    private GradeReviewCommands ReviewCommands => new(db, access, currentUserDataScope, studentAcademicStatistics);
     private GradeEntryCommands EntryCommands => new(db, access, localizer);
-
-    private bool IsReviewer() =>
-        currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin) ||
-        currentUserDataScope.Current.IsInRole(SystemRoles.AcademicAdmin) ||
-        currentUserDataScope.Current.IsInRole(SystemRoles.CollegeAdmin);
-
-    private bool IsPublisher() =>
-        currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin) ||
-        currentUserDataScope.Current.IsInRole(SystemRoles.AcademicAdmin);
 
     private int AddSubmission(
         GradeRecord record,
@@ -1695,27 +1027,6 @@ public sealed class GradesController(
         return 1;
     }
 
-    private async Task NotifyGradeTeachersAsync(
-        Guid teachingTaskId,
-        string title,
-        string content,
-        CancellationToken cancellationToken)
-    {
-        var teacherUserIds = await db.TeachingTaskTeachers
-            .Where(x => x.TeachingTaskId == teachingTaskId)
-            .Select(x => x.Teacher!.UserId)
-            .Where(id => id != null)
-            .Select(id => id!.Value)
-            .ToListAsync(cancellationToken);
-        await NotificationService.SendToUserIdsAsync(
-            db,
-            teacherUserIds,
-            title,
-            content,
-            "/grades",
-            cancellationToken,
-            NotificationCategory.Grade);
-    }
 
     private ActionResult EntryResponse(GradeEntryResult result) => result.Status switch
     {
@@ -1749,88 +1060,6 @@ public sealed class GradesController(
         if (errors.Count > 50)
             ModelState.AddModelError("file", SharedResourceText.Get("Grades.Messages.Import.MoreErrors", errors.Count - 50));
         return base.ValidationProblem(ModelState);
-    }
-
-    private static decimal? ParseOptionalDecimal(
-        ExcelRow row,
-        string header,
-        decimal minimum,
-        decimal maximum,
-        List<string> errors)
-    {
-        var value = row[header];
-        if (string.IsNullOrWhiteSpace(value)) return null;
-        if (decimal.TryParse(
-                value,
-                NumberStyles.Number,
-                CultureInfo.InvariantCulture,
-                out var result) &&
-            result >= minimum &&
-            result <= maximum)
-            return result;
-        errors.Add(SharedResourceText.Get("Grades.Messages.Import.NumericRange", row.RowNumber, header, minimum, maximum));
-        return null;
-    }
-
-    private static string? Normalize(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    private static GradeResult? ParseGradeResult(
-        string? value,
-        GradeEvaluationMethod method,
-        int row,
-        List<string> errors)
-    {
-        value = value?.Trim();
-        if (method == GradeEvaluationMethod.Percentage)
-            return null;
-        if (string.IsNullOrWhiteSpace(value)) return null;
-        if (method == GradeEvaluationMethod.PassFail)
-        {
-            if (value is "合格" or "通过") return GradeResult.Pass;
-            if (value is "不合格" or "未通过") return GradeResult.Fail;
-            errors.Add(SharedResourceText.Get("Grades.Messages.Import.InvalidPassFail", row));
-            return null;
-        }
-        if (Enum.TryParse<GradeResult>(value, true, out var result) &&
-            result is >= GradeResult.A and <= GradeResult.E)
-            return result;
-        errors.Add(SharedResourceText.Get("Grades.Messages.Import.InvalidLetterGrade", row));
-        return null;
-    }
-
-    private static string GradeExamStatusName(GradeExamStatus status) => status switch
-    {
-        GradeExamStatus.Absent => "缺考",
-        GradeExamStatus.Deferred => "缓考",
-        GradeExamStatus.Exempt => "免修",
-        GradeExamStatus.Makeup => "补考",
-        GradeExamStatus.Disqualified => "取消考试资格",
-        _ => "正常"
-    };
-
-    private static string? GradeResultName(GradeResult? result) => result switch
-    {
-        GradeResult.Pass => "合格",
-        GradeResult.Fail => "不合格",
-        GradeResult.A => "A",
-        GradeResult.B => "B",
-        GradeResult.C => "C",
-        GradeResult.D => "D",
-        GradeResult.E => "E",
-        _ => null
-    };
-
-    private static string ColumnLetter(int column)
-    {
-        var result = string.Empty;
-        while (column > 0)
-        {
-            column--;
-            result = (char)('A' + column % 26) + result;
-            column /= 26;
-        }
-        return result;
     }
 }
 

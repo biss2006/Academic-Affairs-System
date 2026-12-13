@@ -477,4 +477,11 @@
   <data name="Exports.Columns.DegreeThesisStatus" xml:space="preserve"><value>Thesis status</value></data>
   <data name="Exports.Columns.DegreeThesisTitle" xml:space="preserve"><value>Thesis title</value></data>
   <data name="Exports.Columns.DegreeThesisScore" xml:space="preserve"><value>Published thesis score</value></data>
+  <data name="Exports.Columns.CalculatedTotal" xml:space="preserve"><value>Total (calculated)</value></data>
+  <data name="Exports.Values.Exam.Normal" xml:space="preserve"><value>Normal</value></data>
+  <data name="Exports.Values.Exam.Absent" xml:space="preserve"><value>Absent</value></data>
+  <data name="Exports.Values.Exam.Deferred" xml:space="preserve"><value>Deferred</value></data>
+  <data name="Exports.Values.Exam.Exempt" xml:space="preserve"><value>Exempt</value></data>
+  <data name="Exports.Values.Exam.Makeup" xml:space="preserve"><value>Makeup</value></data>
+  <data name="Exports.Values.Exam.Disqualified" xml:space="preserve"><value>Disqualified</value></data>
 </root>

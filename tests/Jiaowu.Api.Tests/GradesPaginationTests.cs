@@ -1,3 +1,4 @@
+using System.Globalization;
 using Jiaowu.Api.Modules.Grades.Contracts;
 using ClosedXML.Excel;
 using Jiaowu.Api.Contracts;
@@ -19,6 +20,99 @@ namespace Jiaowu.Api.Tests;
 
 public sealed class GradesPaginationTests
 {
+    [Fact]
+    public async Task BatchReturn_UnlocksOnlyItsScoresAndNotifiesAssignedTeacherInBothLanguages()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(
+            new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var (_, sheet) = await SeedGradeSheetsAsync(db);
+        var user = new ApplicationUser { Id = Guid.NewGuid(), UserName = "teacher", DisplayName = "教师" };
+        var teacher = new Teacher
+        {
+            Name = user.DisplayName, TeacherNumber = "T01", UserId = user.Id,
+            CollegeId = await db.Colleges.Select(x => x.Id).SingleAsync()
+        };
+        var batch = new GradeSubmissionBatch { GradeSheetId = sheet.Id, SubmittedByUserId = user.Id };
+        var record = sheet.Records.First();
+        db.AddRange(user, teacher, new TeachingTaskTeacher { TeacherId = teacher.Id, TeachingTaskId = sheet.TeachingTaskId },
+            batch, new GradeScoreSubmission
+            {
+                GradeRecordId = record.Id, ComponentType = GradeScoreComponentType.RegularScore,
+                GradeSubmissionBatchId = batch.Id, SubmittedByUserId = user.Id
+            },
+            new GradeScoreSubmission
+            {
+                GradeRecordId = record.Id, ComponentType = GradeScoreComponentType.FinalScore, SubmittedByUserId = user.Id
+            });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var scope = new CurrentUserScope(user.Id, null, null, DataScope.Self, new HashSet<string> { SystemRoles.Teacher });
+        var assigned = new GradesController(db, new FixedScope(scope));
+        var unrelated = new GradesController(db, new FixedScope(scope with { UserId = Guid.NewGuid() }));
+        Assert.IsType<OkObjectResult>(await assigned.GetCourseStatistics(sheet.Id, default));
+        Assert.IsType<ForbidResult>(await unrelated.GetCourseStatistics(sheet.Id, default));
+        Assert.IsType<ForbidResult>(await assigned.ReturnSubmissionBatch(batch.Id, new("请核对"), default));
+        var reviewer = new GradesController(db, new AllScope());
+        Assert.IsType<NoContentResult>(await reviewer.ReturnSubmissionBatch(batch.Id, new(" 请核对 "), default));
+        Assert.IsType<ConflictObjectResult>(await reviewer.ApproveSubmissionBatch(batch.Id, default));
+        db.ChangeTracker.Clear();
+        Assert.Equal(GradeScoreComponentType.FinalScore, (await db.GradeScoreSubmissions.SingleAsync()).ComponentType);
+        Assert.Equal("请核对", (await db.ApprovalReviewEvents.SingleAsync()).Comment);
+        var notice = await db.Notifications.Include(x => x.Translations).SingleAsync(x => x.UserId == user.Id);
+        Assert.Equal("部分成绩被退回", notice.Title);
+        var english = Assert.Single(notice.Translations, x => x.Culture == "en-US");
+        Assert.Equal("Partial grades returned", english.Title);
+        Assert.Contains("请核对", english.Content);
+    }
+
+    [Fact]
+    public async Task GradeTemplate_RoundTripsAcrossLanguages()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(
+            new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var (_, sheet) = await SeedGradeSheetsAsync(db);
+        sheet.EvaluationMethod = GradeEvaluationMethod.PassFail;
+        await db.SaveChangesAsync();
+        var controller = new GradesController(db, new AllScope());
+        var original = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("zh-CN");
+            var chinese = Assert.IsType<FileContentResult>(await controller.DownloadTemplate(sheet.Id, default));
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            using var source = new MemoryStream(chinese.FileContents);
+            Assert.IsType<OkObjectResult>(await controller.ImportGrades(sheet.Id,
+                new FormFile(source, 0, source.Length, "file", "grades.xlsx"), default));
+            var english = Assert.IsType<FileContentResult>(await controller.DownloadTemplate(sheet.Id, default));
+            Assert.Contains("Import template", english.FileDownloadName);
+            using var stream = new MemoryStream(english.FileContents);
+            using var workbook = new XLWorkbook(stream);
+            var page = workbook.Worksheet("Grade import");
+            Assert.Equal("Student number", page.Cell("A1").GetString());
+            Assert.Equal("Normal", page.Cell("I2").GetString());
+            Assert.Contains("Absent", page.Cell("G2").FormulaA1);
+            page.Cell("H2").Value = "Pass";
+            page.Cell("I2").Value = "Deferred";
+            using var upload = new MemoryStream();
+            workbook.SaveAs(upload);
+            upload.Position = 0;
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("zh-CN");
+            Assert.IsType<OkObjectResult>(await controller.ImportGrades(sheet.Id,
+                new FormFile(upload, 0, upload.Length, "file", "grades.xlsx"), default));
+            db.ChangeTracker.Clear();
+            var saved = await db.GradeRecords.SingleAsync(x => x.ExamStatus == GradeExamStatus.Deferred);
+            Assert.Equal(GradeResult.Pass, saved.Result);
+        }
+        finally { CultureInfo.CurrentUICulture = original; }
+    }
+
     [Fact]
     public async Task GradeEntry_RejectsInvalidBatchWithoutLeavingTrackedChanges()
     {
@@ -281,6 +375,7 @@ public sealed class GradesPaginationTests
         Assert.Contains(errors, error => error.Contains("补考") && error.Contains("3"));
         Assert.Contains(errors, error => error.Contains("实验") && error.Contains("4"));
         Assert.Contains(errors, error => error.Contains(studentNumber) && error.Contains("5"));
+        Assert.False(db.ChangeTracker.HasChanges());
         db.ChangeTracker.Clear();
         Assert.Equal(90m, (await db.GradeRecords.FindAsync(record.Id))!.RegularScore);
 
@@ -551,12 +646,16 @@ public sealed class GradesPaginationTests
             Assert.IsType<PagedResult<object>>(submittedFilter.Value).Total);
         Assert.IsType<ConflictObjectResult>(
             await controller.Submit(sheet.Id, CancellationToken.None));
+        var studentController = new GradesController(db, new StudentScope(studentUser.Id));
+        Assert.IsType<ForbidResult>(await studentController.GetCourseStatistics(sheet.Id, default));
         Assert.IsType<NoContentResult>(
             await controller.ApproveSubmissionBatch(batchId, CancellationToken.None));
         Assert.Equal(reviewScope.Current.UserId, await db.GradeSubmissionBatches
             .Where(x => x.Id == batchId).Select(x => x.ReviewedByUserId).SingleAsync());
         Assert.IsType<NoContentResult>(
             await controller.PublishSubmissionBatch(batchId, CancellationToken.None));
+        Assert.IsType<OkObjectResult>(await studentController.GetCourseStatistics(sheet.Id, default));
+        Assert.IsType<ConflictObjectResult>(await controller.PublishSubmissionBatch(batchId, default));
         Assert.Equal(
             GradeSheetStatus.Draft,
             await db.GradeSheets.Where(x => x.Id == sheet.Id)
@@ -608,6 +707,8 @@ public sealed class GradesPaginationTests
             CancellationToken.None);
 
         Assert.IsType<NoContentResult>(publishResult);
+        Assert.Single(await db.Notifications.Where(x =>
+            x.UserId == studentUser.Id && x.Title == "成绩已发布").ToListAsync());
         Assert.Empty(await db.CourseGradeStatisticsRefreshJobs.ToListAsync());
         Assert.Empty(await db.BackgroundJobOutboxMessages.ToListAsync());
     }

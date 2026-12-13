@@ -35,4 +35,18 @@
   <data name="ExcelImport.Validation.Number" xml:space="preserve"><value>请输入允许范围内的数字。</value></data>
   <data name="ExcelImport.Validation.SelectOption" xml:space="preserve"><value>请从下拉选项中选择。</value></data>
   <data name="ExcelImport.Validation.Title" xml:space="preserve"><value>填写内容不符合要求</value></data>
+  <data name="ExcelImport.Grades.Sheet" xml:space="preserve"><value>成绩导入</value></data>
+  <data name="ExcelImport.Grades.File" xml:space="preserve"><value>成绩</value></data>
+  <data name="ExcelImport.Grades.Suffix" xml:space="preserve"><value>导入模板</value></data>
+  <data name="ExcelImport.Grades.Identity" xml:space="preserve"><value>请勿修改第一行列名或学号、姓名、班级。系统按学号匹配学生。</value></data>
+  <data name="ExcelImport.Grades.Scores" xml:space="preserve"><value>成绩列填写 0—100 的数值，留空表示暂未录入。</value></data>
+  <data name="ExcelImport.Grades.Total" xml:space="preserve"><value>总分列用于预览加权成绩或查看已有补考总分，上传时系统不会采用该列结果。</value></data>
+  <data name="ExcelImport.Grades.PassFail" xml:space="preserve"><value>最终评价填写合格或不合格，也可以导入分数后在系统中使用定级工具。</value></data>
+  <data name="ExcelImport.Grades.Letters" xml:space="preserve"><value>最终评价填写 A、B、C、D 或 E，其中 E 为不通过，也可以导入分数后在系统中使用定级工具。</value></data>
+  <data name="ExcelImport.Grades.Percentage" xml:space="preserve"><value>百分制无需填写最终评价。</value></data>
+  <data name="ExcelImport.Grades.Status" xml:space="preserve"><value>考试状态填写正常、缺考、缓考或免修，留空默认为正常。</value></data>
+  <data name="ExcelImport.Grades.ReadOnly" xml:space="preserve"><value>补考和取消考试资格的记录仅供查看，导入时跳过这些学生。</value></data>
+  <data name="ExcelImport.Grades.Lab" xml:space="preserve"><value>来自实验成绩汇总的分项请保留原值或留空，系统会保留已同步的分数。</value></data>
+  <data name="ExcelImport.Grades.Components" xml:space="preserve"><value>本成绩单共 {0} 个分项：{1}。</value></data>
+  <data name="ExcelImport.Grades.Recalculate" xml:space="preserve"><value>导入后会自动重新计算总评成绩和绩点。</value></data>
 </root>

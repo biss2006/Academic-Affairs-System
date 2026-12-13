@@ -109,11 +109,14 @@
 | --- | --- |
 | `Contracts` | 成绩单创建、权重和录入请求 |
 | `Domain` | 成绩计算、记录重算、分项提交判断 |
-| `Application/Commands` | 创建成绩单、调整权重、批量录入与持久化 |
-| `Application/Queries` | 学生学业概览、排名与缓存读取 |
-| `Application/GradeSheetAccess.cs` | 教学任务与成绩单范围、初始化和录入权限 |
+| `Application/Commands` | 创建成绩单、调整权重、录入和 Excel 导入，整单及分批审核、退回和发布 |
+| `Application/Queries` | 学生学业概览与排名、课程统计、成绩导出和导入模板 |
+| `Application/GradeSheetAccess.cs` | 教学任务与成绩单范围、初始化、录入、审核和发布权限 |
+| `Application/GradeWorkbook.cs` | 成绩模板列名、考试状态和评价值的中英文转换 |
 
-`GradesController` 保留路由、角色授权及 HTTP 响应转换。审核、发布、导入导出等流程仍在原控制器中。HTTP 字段和路由保持兼容。直接引用 API 程序集的 C# 代码需将上述请求类型的引用改为 `Jiaowu.Api.Modules.Grades.Contracts`，将 `GradeCalculator` 的引用改为 `Jiaowu.Api.Modules.Grades.Domain`。
+`GradesController` 保留路由、角色授权及 HTTP 响应转换。成绩单列表和详情、提交、实验成绩同步、定级工具及个人成绩单查询仍由控制器处理。HTTP 字段和路由保持兼容。直接引用 API 程序集的 C# 代码需将上述录入请求类型的引用改为 `Jiaowu.Api.Modules.Grades.Contracts`，将 `GradeCalculator` 的引用改为 `Jiaowu.Api.Modules.Grades.Domain`，将 `NotificationService` 的引用改为 `Jiaowu.Api.Infrastructure.Notifications`。
+
+教师个人范围内只能查询本人任教教学班的课程统计。学生在成绩发布后可查询对应统计，包括已分批发布的个人成绩。成绩导入模板随界面语言生成，中文和英文模板均可跨语言上传。旧版中文列名继续有效，分项名称按成绩单原文填写。导入时先校验整份文件，有错误时不会写入其中任何一行。
 
 模块之间通过 `Contracts` 引用对方。领域层和契约层不引用基础设施、EF Core 或应用层。查询不调用写入命令。运行 `dotnet test Jiaowu.slnx --filter FullyQualifiedName~ModuleArchitectureTests` 可检查模块源码中的命名空间、显式依赖和常见写入调用。该检查无法识别所有间接调用，涉及权限和状态的变更仍需业务测试。
 

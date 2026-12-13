@@ -180,4 +180,8 @@
   <data name="Notifications.Templates.GraduationTheses.ProcessReviewed" xml:space="preserve"><value>毕业论文过程事项处理结果已更新</value></data>
   <data name="Notifications.Templates.GraduationTheses.ProcessCollegePending" xml:space="preserve"><value>毕业论文过程申请待学院审批</value></data>
   <data name="Notifications.Templates.GraduationTheses.ProcessWithdrawn" xml:space="preserve"><value>毕业论文过程事项已撤回</value></data>
+  <data name="Notifications.Templates.Grades.BatchApproved" xml:space="preserve"><value>部分成绩审核通过</value></data>
+  <data name="Notifications.Templates.Grades.BatchApprovedDetail" xml:space="preserve"><value>《{0}》的部分学生成绩已通过学院审核，等待校级发布。</value></data>
+  <data name="Notifications.Templates.Grades.BatchReturned" xml:space="preserve"><value>部分成绩被退回</value></data>
+  <data name="Notifications.Templates.Grades.BatchReturnedDetail" xml:space="preserve"><value>《{0}》的部分学生成绩被退回：{1}</value></data>
 </root>

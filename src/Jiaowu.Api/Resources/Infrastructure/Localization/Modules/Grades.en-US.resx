@@ -188,9 +188,9 @@
   <data name="Grades.Messages.FinalExamRequired" xml:space="preserve"><value>{0} is missing a final exam grade.</value></data>
   <data name="Grades.Messages.Import.CannotOverwritePublished" xml:space="preserve"><value>Row {0}: submitted or published grades cannot be overwritten.</value></data>
   <data name="Grades.Messages.Import.DuplicateStudent" xml:space="preserve"><value>Row {0}: student number “{1}” already appears on row {2}.</value></data>
-  <data name="Grades.Messages.Import.InvalidExamStatus" xml:space="preserve"><value>Row {0}: exam status “{1}” is invalid. Enter 正常, 缺考, 缓考 or 免修.</value></data>
+  <data name="Grades.Messages.Import.InvalidExamStatus" xml:space="preserve"><value>Row {0}: exam status “{1}” is invalid. Enter Normal, Absent, Deferred or Exempt.</value></data>
   <data name="Grades.Messages.Import.InvalidLetterGrade" xml:space="preserve"><value>Row {0}: enter A, B, C, D or E for the final evaluation.</value></data>
-  <data name="Grades.Messages.Import.InvalidPassFail" xml:space="preserve"><value>Row {0}: enter 合格 or 不合格 for the final evaluation.</value></data>
+  <data name="Grades.Messages.Import.InvalidPassFail" xml:space="preserve"><value>Row {0}: enter Pass or Fail for the final evaluation.</value></data>
   <data name="Grades.Messages.Import.LabSnapshotPreserveValue" xml:space="preserve"><value>Row {0}: “{1}” comes from lab results. Leave the original value or keep the cell blank.</value></data>
   <data name="Grades.Messages.Import.ManageMakeupInMakeupExams" xml:space="preserve"><value>Row {0}: manage makeup grades in Makeup Exams and keep the original exam status in this file.</value></data>
   <data name="Grades.Messages.Import.MoreErrors" xml:space="preserve"><value>Another {0} errors are not shown.</value></data>

@@ -477,4 +477,11 @@
   <data name="Exports.Columns.DegreeThesisStatus" xml:space="preserve"><value>论文审核状态</value></data>
   <data name="Exports.Columns.DegreeThesisTitle" xml:space="preserve"><value>论文题目</value></data>
   <data name="Exports.Columns.DegreeThesisScore" xml:space="preserve"><value>论文已发布成绩</value></data>
+  <data name="Exports.Columns.CalculatedTotal" xml:space="preserve"><value>总分（自动计算）</value></data>
+  <data name="Exports.Values.Exam.Normal" xml:space="preserve"><value>正常</value></data>
+  <data name="Exports.Values.Exam.Absent" xml:space="preserve"><value>缺考</value></data>
+  <data name="Exports.Values.Exam.Deferred" xml:space="preserve"><value>缓考</value></data>
+  <data name="Exports.Values.Exam.Exempt" xml:space="preserve"><value>免修</value></data>
+  <data name="Exports.Values.Exam.Makeup" xml:space="preserve"><value>补考</value></data>
+  <data name="Exports.Values.Exam.Disqualified" xml:space="preserve"><value>取消考试资格</value></data>
 </root>
