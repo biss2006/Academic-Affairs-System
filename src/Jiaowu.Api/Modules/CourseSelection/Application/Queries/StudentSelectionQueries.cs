@@ -3,6 +3,7 @@ using Jiaowu.Api.Infrastructure.CourseSelection;
 using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Modules.CourseSelection.Contracts;
+using Jiaowu.Api.Infrastructure.Teaching;
 using Microsoft.EntityFrameworkCore;
 
 namespace Jiaowu.Api.Modules.CourseSelection.Application.Queries;
@@ -147,6 +148,20 @@ internal sealed class StudentSelectionQueries(AppDbContext db, EnrollmentAccess 
                 (x.Status == CourseEnrollmentStatus.Enrolled || x.Status == CourseEnrollmentStatus.Waitlisted) &&
                 x.CourseSelectionOffering.CourseSelectionRound.Status == CourseSelectionRoundStatus.Open &&
                 now <= x.CourseSelectionOffering.CourseSelectionRound.WithdrawalEndsAt))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<StudentMoodleCourse>?> GetMoodleCoursesAsync(
+        Guid academicTermId, CancellationToken cancellationToken)
+    {
+        var student = await enrollmentAccess.CurrentStudentAsync(cancellationToken);
+        if (student is null) return null;
+        var taskIds = TeachingTaskRosterQuery.TaskIdsForStudent(db, student.Id);
+        return await db.TeachingTasks.AsNoTracking()
+            .Where(x => x.AcademicTermId == academicTermId && x.Status == TeachingTaskStatus.Published &&
+                x.MoodleCourseUrl != null && taskIds.Contains(x.Id))
+            .OrderBy(x => x.Course!.Code).ThenBy(x => x.TaskNumber).ThenBy(x => x.Id)
+            .Select(x => new StudentMoodleCourse(x.Id, x.TaskNumber, x.Name, x.Course!.Name, x.MoodleCourseUrl!))
             .ToListAsync(cancellationToken);
     }
 }

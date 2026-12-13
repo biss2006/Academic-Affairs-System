@@ -95,4 +95,8 @@
   <data name="CourseSelection.Export.Type.Retake" xml:space="preserve"><value>重修</value></data>
   <data name="CourseSelection.Export.Course" xml:space="preserve"><value>{0} {1} {2}（{3}）</value></data>
   <data name="CourseSelection.Export.Separator" xml:space="preserve"><value>；</value></data>
+  <data name="CourseSelection.Export.Selected" xml:space="preserve"><value>选课</value></data>
+  <data name="CourseSelection.Export.AssignedClass" xml:space="preserve"><value>行政班关联</value></data>
+  <data name="CourseSelection.Export.MoodleGroup" xml:space="preserve"><value>教学班 {0}</value></data>
+  <data name="CourseSelection.Export.UnsafeMoodleCell" xml:space="preserve"><value>Moodle 名单字段不能以 =、+、- 或 @ 开头，也不能包含换行符或制表符。请检查人员编号、课程简称、角色和分组名称。</value></data>
 </root>

@@ -95,4 +95,8 @@
   <data name="CourseSelection.Export.Type.Retake" xml:space="preserve"><value>Retake</value></data>
   <data name="CourseSelection.Export.Course" xml:space="preserve"><value>{0} {1} {2} ({3})</value></data>
   <data name="CourseSelection.Export.Separator" xml:space="preserve"><value>; </value></data>
+  <data name="CourseSelection.Export.Selected" xml:space="preserve"><value>Course enrollment</value></data>
+  <data name="CourseSelection.Export.AssignedClass" xml:space="preserve"><value>Administrative class assignment</value></data>
+  <data name="CourseSelection.Export.MoodleGroup" xml:space="preserve"><value>Teaching class {0}</value></data>
+  <data name="CourseSelection.Export.UnsafeMoodleCell" xml:space="preserve"><value>Moodle roster fields cannot start with =, +, - or @ or contain line breaks or tabs. Check user IDs, course short name, role and group name.</value></data>
 </root>

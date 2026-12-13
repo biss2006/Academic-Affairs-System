@@ -2,17 +2,12 @@ using Jiaowu.Api.Modules.CourseSelection.Contracts;
 using Jiaowu.Api.Modules.CourseSelection.Application.Queries;
 using Jiaowu.Api.Modules.CourseSelection.Application;
 using Jiaowu.Api.Modules.CourseSelection.Application.Commands;
-using System.Text;
-using Jiaowu.Api.Contracts;
-using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
-using Jiaowu.Api.Infrastructure.CourseSelection;
 using Jiaowu.Api.Infrastructure.Excel;
 using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Persistence;
-using Jiaowu.Api.Infrastructure.Teaching;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -37,6 +32,8 @@ public sealed class CourseSelectionsController(
     private ConfigurationCommands Configuration => new(db, currentUserDataScope, enrollmentAccess);
     private ConfigurationQueries Options => new(db, currentUserDataScope, enrollmentAccess);
     private EnrollmentQueries Enrollments => new(db, currentUserDataScope);
+    private TeachingRosterQueries Teaching => new(db, currentUserDataScope);
+    private MoodleRosterExport Moodle => new(db, currentUserDataScope, Teaching);
     private RosterQueries Rosters => new(db, currentUserDataScope);
 
     private ActionResult ConfigurationResponse(ConfigurationResult result) => result switch
@@ -313,103 +310,23 @@ public sealed class CourseSelectionsController(
     [Authorize(Roles = SystemRoles.Teacher)]
     public async Task<ActionResult> GetMyOfferings(
         Guid? academicTermId,
-        CancellationToken cancellationToken)
-    {
-        var userId = currentUserDataScope.Current.UserId;
-        var offeringsQuery = db.CourseSelectionOfferings.AsNoTracking()
-            .Where(x =>
-                x.TeachingTask!.Teachers.Any(t =>
-                    t.Teacher!.UserId == userId) &&
-                x.CourseSelectionRound!.Status != CourseSelectionRoundStatus.Draft);
-        if (academicTermId.HasValue)
-            offeringsQuery = offeringsQuery.Where(x =>
-                x.CourseSelectionRound!.AcademicTermId == academicTermId);
-        var offerings = await offeringsQuery
-            .OrderByDescending(x => x.CourseSelectionRound!.AcademicTerm!.StartDate)
-            .ThenBy(x => x.TeachingTask!.Course!.Code)
-            .Select(x => new
-            {
-                x.Id,
-                x.TeachingTaskId,
-                x.TeachingTask!.TaskNumber,
-                TaskName = x.TeachingTask.Name,
-                x.TeachingTask.AcademicTermId,
-                TermName = x.TeachingTask.AcademicTerm!.Name,
-                CourseCode = x.TeachingTask.Course!.Code,
-                CourseName = x.TeachingTask.Course.Name,
-                RoundName = x.CourseSelectionRound!.Name,
-                x.Capacity,
-                EnrolledCount = x.Enrollments.Count(e =>
-                    e.Status == CourseEnrollmentStatus.Enrolled),
-                RoundStatus = x.CourseSelectionRound.Status
-            })
-            .ToListAsync(cancellationToken);
-        return Ok(offerings);
-    }
+        CancellationToken cancellationToken) =>
+        Ok(await Teaching.GetMyOfferings(academicTermId, cancellationToken));
 
     [HttpGet("my-moodle-courses")]
     [Authorize(Roles = SystemRoles.Student)]
     public async Task<ActionResult> GetMyMoodleCourses(Guid academicTermId, CancellationToken cancellationToken)
     {
-        var student = await enrollmentAccess.CurrentStudentAsync(cancellationToken);
-        if (student is null) return ProfileNotFound();
-        var taskIds = TeachingTaskRosterQuery.TaskIdsForStudent(db, student.Id);
-        var courses = await db.TeachingTasks.AsNoTracking()
-            .Where(x => x.AcademicTermId == academicTermId && x.Status == TeachingTaskStatus.Published &&
-                x.MoodleCourseUrl != null && taskIds.Contains(x.Id))
-            .OrderBy(x => x.Course!.Code).ThenBy(x => x.TaskNumber)
-            .Select(x => new { x.Id, x.TaskNumber, TaskName = x.Name, CourseName = x.Course!.Name, x.MoodleCourseUrl })
-            .ToListAsync(cancellationToken);
-        return Ok(courses);
+        var courses = await StudentQueries.GetMoodleCoursesAsync(academicTermId, cancellationToken);
+        return courses is null ? ProfileNotFound() : Ok(courses);
     }
 
     [HttpGet("my-teaching-tasks")]
     [Authorize(Roles = SystemRoles.Teacher + "," + SystemRoles.SuperAdmin)]
     public async Task<ActionResult> GetMyTeachingTasks(
         Guid? academicTermId,
-        CancellationToken cancellationToken)
-    {
-        var userId = currentUserDataScope.Current.UserId;
-        var isSuperAdmin = currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin);
-        var source = db.TeachingTasks.AsNoTracking()
-            .Where(x =>
-                (x.Status == TeachingTaskStatus.Published ||
-                 x.Status == TeachingTaskStatus.Closed) &&
-                (isSuperAdmin || x.Teachers.Any(item => item.Teacher!.UserId == userId)));
-        if (academicTermId.HasValue)
-            source = source.Where(x => x.AcademicTermId == academicTermId);
-
-        var interruptedPairs = TeachingTaskRosterQuery.InterruptedPairs(db);
-        return Ok(await source
-            .OrderByDescending(x => x.AcademicTerm!.StartDate)
-            .ThenBy(x => x.Course!.Code)
-            .ThenBy(x => x.TaskNumber)
-            .Select(x => new
-            {
-                x.Id,
-                x.TaskNumber,
-                TaskName = x.Name,
-                x.MoodleCourseUrl,
-                x.Status,
-                x.AcademicTermId,
-                TermName = x.AcademicTerm!.Name,
-                CourseCode = x.Course!.Code,
-                CourseName = x.Course.Name,
-                x.Capacity,
-                StudentCount = db.Students.Count(student =>
-                    student.Status == StudentStatus.Active &&
-                    !db.StudentStatusChangeCourseEffects.Any(effect => effect.StudentId == student.Id && effect.TeachingTaskId == x.Id) &&
-                    !interruptedPairs.Any(pair => pair.StudentId == student.Id && pair.TeachingTaskId == x.Id) &&
-                    (x.Classes.Any(assignment =>
-                         assignment.AdministrativeClassId ==
-                         student.AdministrativeClassId) ||
-                    db.CourseEnrollments.Any(enrollment =>
-                        enrollment.StudentId == student.Id &&
-                        enrollment.Status == CourseEnrollmentStatus.Enrolled &&
-                        enrollment.CourseSelectionOffering!.TeachingTaskId == x.Id)))
-            })
-            .ToListAsync(cancellationToken));
-    }
+        CancellationToken cancellationToken) =>
+        Ok(await Teaching.GetMyTeachingTasks(academicTermId, cancellationToken));
 
     [HttpGet("teaching-tasks/{id:guid}/roster")]
     [Authorize(Roles = SystemRoles.Teacher + "," + SystemRoles.SuperAdmin)]
@@ -417,30 +334,16 @@ public sealed class CourseSelectionsController(
         Guid id,
         CancellationToken cancellationToken)
     {
-        var task = await GetAssignedTeachingTaskAsync(id, cancellationToken);
-        if (task is null) return NotFound();
-
-        var students = await LoadTeachingTaskRosterAsync(id, cancellationToken);
-        return Ok(new
-        {
-            task.Id,
-            task.TaskNumber,
-            task.TaskName,
-            task.CourseCode,
-            task.CourseName,
-            task.Capacity,
-            StudentCount = students.Count,
-            Students = students
-        });
+        var roster = await Teaching.LoadAsync(id, cancellationToken);
+        if (roster is null) return NotFound();
+        var (task, students) = roster.Value;
+        return Ok(new TeachingTaskRoster(task.Id, task.TaskNumber, task.TaskName, task.CourseCode,
+            task.CourseName, task.Capacity, students));
     }
 
-    private static string[] RosterExportHeaders => TabularExport.LocalizeHeaders(
-        "StudentNumber", "Name", "Class", "Major", "Phone", "Email", "WeChat", "EmergencyContact",
-        "EmergencyRelationship", "EmergencyPhone", "SpecialFlag", "SpecialNotes", "EntryMethod", "SelectedAt", "Term",
-        "CourseCode", "CourseName", "TeachingClassCode", "TeachingClassName", "College", "EnrollmentYear", "Gender");
     [HttpGet("teaching-tasks/roster/export-columns")]
     [Authorize(Roles = SystemRoles.Teacher + "," + SystemRoles.SuperAdmin)]
-    public IActionResult RosterExportColumns() => Ok(RosterExportHeaders);
+    public IActionResult RosterExportColumns() => Ok(TeachingRosterExport.Headers);
 
     [HttpGet("teaching-tasks/{id:guid}/roster/export.xlsx")]
     [Authorize(Roles = SystemRoles.Teacher + "," + SystemRoles.SuperAdmin)]
@@ -449,34 +352,15 @@ public sealed class CourseSelectionsController(
         Guid id,
         CancellationToken cancellationToken, string? columns = null, string? format = null)
     {
-        var task = await GetAssignedTeachingTaskAsync(id, cancellationToken);
-        if (task is null) return NotFound();
-
-        var students = await LoadTeachingTaskRosterAsync(id, cancellationToken);
-        var rows = students.Select(student => new List<object?>
-            {
-                student.StudentNumber,
-                student.Name,
-                student.ClassName,
-                student.MajorName,
-                student.Phone,
-                student.Email,
-                student.WeChat,
-                student.EmergencyContactName,
-                student.EmergencyContactRelationship,
-                student.EmergencyContactPhone,
-                student.SpecialTags,
-                student.SpecialNeeds,
-                student.EnrolledAt.HasValue ? "选课" : "行政班关联",
-                student.EnrolledAt?.ToString("yyyy-MM-dd HH:mm") ?? "-",
-                task.TermName, task.CourseCode, task.CourseName, task.TaskNumber, task.TaskName,
-                student.CollegeName, student.EnrollmentYear, student.Gender switch { Gender.Male => SharedResourceText.Get("Exports.Values.Male"), Gender.Female => SharedResourceText.Get("Exports.Values.Female"), _ => SharedResourceText.Get("Exports.Values.Unknown") }
-            }).ToList<IReadOnlyList<object?>>();
+        var roster = await Teaching.LoadAsync(id, cancellationToken);
+        if (roster is null) return NotFound();
+        var (task, students) = roster.Value;
+        var rows = TeachingRosterExport.Rows(task, students);
         if (columns is not null || format is not null)
-            return TabularExport.Create(this, SharedResourceText.Get("Exports.FileNames.ClassRoster"), RosterExportHeaders, rows, columns, format);
+            return TabularExport.Create(this, SharedResourceText.Get("Exports.FileNames.ClassRoster"), TeachingRosterExport.Headers, rows, columns, format);
         var bytes = ExcelWorkbookHelper.Create(
             SharedResourceText.Get("Exports.FileNames.ClassRoster"),
-            RosterExportHeaders,
+            TeachingRosterExport.Headers,
             rows);
         return File(
             bytes,
@@ -484,111 +368,27 @@ public sealed class CourseSelectionsController(
             DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.ClassRoster"), ".xlsx", task.TaskNumber));
     }
 
+    private ActionResult MoodleResponse(MoodleExportResult result) => result switch
+    {
+        MoodleExportResult.Missing => NotFound(),
+        MoodleExportResult.Forbidden => Forbid(),
+        MoodleExportResult.Invalid error => BadRequest(new ProblemDetails { Detail = error.Detail, Status = 400 }),
+        MoodleExportResult.Download file => File(file.Content, "text/csv; charset=utf-8",
+            DownloadFileName.Export(SharedResourceText.Get(file.TitleKey), ".csv", file.Code)),
+        _ => throw new ArgumentOutOfRangeException(nameof(result))
+    };
+
     [HttpGet("teaching-tasks/{id:guid}/roster/moodle.csv")]
     [Authorize(Roles = SystemRoles.Teacher + "," + SystemRoles.SuperAdmin)]
     public async Task<ActionResult> ExportMoodleRoster(Guid id, [FromQuery] string courseShortName,
-        [FromQuery] string? groupName, [FromQuery] bool includeTeachers, [FromQuery] string? teacherRole, CancellationToken cancellationToken)
-    {
-        var task = await GetAssignedTeachingTaskAsync(id, cancellationToken);
-        if (task is null) return NotFound();
-        courseShortName = courseShortName?.Trim() ?? "";
-        groupName = groupName?.Trim();
-        teacherRole = teacherRole?.Trim();
-        if (courseShortName.Length == 0 || courseShortName.Length > 255 || groupName?.Length > 255 ||
-            (!string.IsNullOrEmpty(groupName) && long.TryParse(groupName, out _)) ||
-            (includeTeachers && (string.IsNullOrEmpty(teacherRole) || teacherRole.Length > 100 || long.TryParse(teacherRole, out _))))
-            return BadRequest(new ProblemDetails { Detail = SharedResourceText.Get("CourseSelections.Messages.InvalidMoodleExportOptions"), Status = 400 });
-
-        var students = await LoadTeachingTaskRosterAsync(id, cancellationToken);
-        var entries = students.Select(x => (Username: x.StudentNumber.Trim().ToLowerInvariant(), Role: "student")).ToList();
-        if (includeTeachers)
-        {
-            var teachers = await db.TeachingTasks.AsNoTracking().Where(x => x.Id == id)
-                .SelectMany(x => x.Teachers.Select(t => t.Teacher!.TeacherNumber)).ToListAsync(cancellationToken);
-            entries.AddRange(teachers.Select(x => (x.Trim().ToLowerInvariant(), teacherRole!)));
-        }
-        if (entries.Any(x => string.IsNullOrWhiteSpace(x.Username)) || entries.Select(x => x.Username).Distinct(StringComparer.Ordinal).Count() != entries.Count)
-            return BadRequest(new ProblemDetails { Detail = SharedResourceText.Get("CourseSelections.Messages.InvalidMoodleUserCodes"), Status = 400 });
-
-        static string Csv(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
-        var csv = new StringBuilder("username,course1,role1,group1\r\n");
-        foreach (var entry in entries)
-            csv.AppendJoin(',', Csv(entry.Username), Csv(courseShortName), Csv(entry.Role), Csv(groupName ?? "")).Append("\r\n");
-        var content = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray();
-        return File(content, "text/csv; charset=utf-8", DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.MoodleRoster"), ".csv", task.TaskNumber));
-    }
+        [FromQuery] string? groupName, [FromQuery] bool includeTeachers, [FromQuery] string? teacherRole, CancellationToken cancellationToken) =>
+        MoodleResponse(await Moodle.ForTaskAsync(id, courseShortName, groupName, includeTeachers, teacherRole, cancellationToken));
 
     [HttpGet("courses/{courseId:guid}/roster/moodle.csv")]
     [Authorize(Roles = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.CollegeAdmin)]
     public async Task<ActionResult> ExportCourseMoodleRoster(Guid courseId, Guid academicTermId, string courseShortName,
-        bool includeTeachers, string? teacherRole, CancellationToken cancellationToken)
-    {
-        var course = await db.Courses.AsNoTracking().FirstOrDefaultAsync(x => x.Id == courseId, cancellationToken);
-        if (course is null) return NotFound();
-        if (!TeachingTaskMaintenancePolicy.CanManage(currentUserDataScope.Current, course.CollegeId, course.Nature)) return Forbid();
-        courseShortName = courseShortName?.Trim() ?? "";
-        teacherRole = teacherRole?.Trim();
-        if (academicTermId == Guid.Empty || courseShortName.Length == 0 || courseShortName.Length > 255 ||
-            (includeTeachers && (string.IsNullOrEmpty(teacherRole) || teacherRole.Length > 100 || long.TryParse(teacherRole, out _))))
-            return BadRequest(new ProblemDetails { Detail = SharedResourceText.Get("CourseSelections.Messages.MoodleCourseAndRoleRequired"), Status = 400 });
-        var tasks = await db.TeachingTasks.AsNoTracking()
-            .Where(x => x.CourseId == courseId && x.AcademicTermId == academicTermId && x.Status == TeachingTaskStatus.Published)
-            .OrderBy(x => x.TaskNumber).Select(x => new { x.Id, x.TaskNumber }).ToListAsync(cancellationToken);
-        if (tasks.Count == 0) return BadRequest(new ProblemDetails { Detail = SharedResourceText.Get("CourseSelections.Messages.NoPublishedClasses"), Status = 400 });
-
-        var entries = new Dictionary<string, (Guid PersonId, string Role, HashSet<string> Groups)>(StringComparer.Ordinal);
-        bool AddPerson(string number, Guid personId, string role, string group)
-        {
-            var username = number.Trim().ToLowerInvariant();
-            if (username.Length == 0) return false;
-            if (entries.TryGetValue(username, out var existing))
-            {
-                if (existing.PersonId != personId || existing.Role != role) return false;
-                existing.Groups.Add(group);
-            }
-            else entries.Add(username, (personId, role, new HashSet<string>(StringComparer.Ordinal) { group }));
-            return true;
-        }
-        var taskIds = tasks.Select(task => task.Id).ToArray();
-        var rosterByTask = (await TeachingTaskRosterQuery.LoadForTasksAsync(db, taskIds, cancellationToken))
-            .ToLookup(student => student.TeachingTaskId);
-        var teachersByTask = includeTeachers
-            ? (await db.TeachingTaskTeachers.AsNoTracking()
-                .WhereIn(taskIds, teacher => teacher.TeachingTaskId)
-                .Select(teacher => new { teacher.TeachingTaskId, teacher.Teacher!.Id, teacher.Teacher.TeacherNumber })
-                .ToListAsync(cancellationToken)).ToLookup(teacher => teacher.TeachingTaskId)
-            : null;
-        foreach (var task in tasks)
-        {
-            var group = "教学班 " + task.TaskNumber;
-            foreach (var student in rosterByTask[task.Id])
-                if (!AddPerson(student.StudentNumber, student.StudentId, "student", group))
-                    return BadRequest(new ProblemDetails { Detail = SharedResourceText.Get("CourseSelections.Messages.MoodleUsernameConflict"), Status = 400 });
-            if (includeTeachers)
-            {
-                foreach (var teacher in teachersByTask![task.Id])
-                    if (!AddPerson(teacher.TeacherNumber, teacher.Id, teacherRole!, group))
-                        return BadRequest(new ProblemDetails { Detail = SharedResourceText.Get("CourseSelections.Messages.MoodleUsernameConflict"), Status = 400 });
-            }
-        }
-        if (entries.Count == 0) return BadRequest(new ProblemDetails { Detail = SharedResourceText.Get("CourseSelections.Messages.EmptyRoster"), Status = 400 });
-        static string Csv(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
-        var count = entries.Values.Max(x => x.Groups.Count);
-        var csv = new StringBuilder("username");
-        for (var i = 1; i <= count; i++) csv.Append($",course{i},role{i},group{i}");
-        csv.Append("\r\n");
-        foreach (var (username, entry) in entries.OrderBy(x => x.Key, StringComparer.Ordinal))
-        {
-            csv.Append(Csv(username));
-            var groups = entry.Groups.OrderBy(x => x, StringComparer.Ordinal).ToArray();
-            for (var i = 0; i < count; i++)
-                if (i < groups.Length) csv.Append(',').Append(Csv(courseShortName)).Append(',').Append(Csv(entry.Role)).Append(',').Append(Csv(groups[i]));
-                else csv.Append(",,,");
-            csv.Append("\r\n");
-        }
-        var content = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray();
-        return File(content, "text/csv; charset=utf-8", DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.MoodleCourseRoster"), ".csv", course.Code));
-    }
+        bool includeTeachers, string? teacherRole, CancellationToken cancellationToken) =>
+        MoodleResponse(await Moodle.ForCourseAsync(courseId, academicTermId, courseShortName, includeTeachers, teacherRole, cancellationToken));
 
     [HttpGet("offerings/{id:guid}/roster/export.xlsx")]
     [Authorize(Roles = RosterReaders)]
@@ -603,63 +403,6 @@ public sealed class CourseSelectionsController(
             DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.EnrollmentRoster"), ".xlsx", workbook.TaskNumber));
     }
 
-    private Task<TeacherTeachingTaskInfo?> GetAssignedTeachingTaskAsync(
-        Guid id,
-        CancellationToken cancellationToken)
-    {
-        var userId = currentUserDataScope.Current.UserId;
-        var isSuperAdmin = currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin);
-        return db.TeachingTasks.AsNoTracking()
-            .Where(x =>
-                x.Id == id &&
-                (x.Status == TeachingTaskStatus.Published ||
-                 x.Status == TeachingTaskStatus.Closed) &&
-                (isSuperAdmin || x.Teachers.Any(item => item.Teacher!.UserId == userId)))
-            .Select(x => new TeacherTeachingTaskInfo(
-                x.Id,
-                x.TaskNumber,
-                x.Name,
-                x.Course!.Code,
-                x.Course.Name,
-                x.Capacity,
-                x.AcademicTerm!.Name))
-            .FirstOrDefaultAsync(cancellationToken);
-    }
-
-    private Task<List<TeachingTaskRosterStudent>> LoadTeachingTaskRosterAsync(
-        Guid teachingTaskId,
-        CancellationToken cancellationToken) =>
-        TeachingTaskRosterQuery.ForTask(db, teachingTaskId)
-            .AsNoTracking()
-            .OrderBy(x => x.StudentNumber)
-            .Select(x => new TeachingTaskRosterStudent(
-                x.Id,
-                x.StudentNumber,
-                x.Name,
-                x.AdministrativeClass!.Name,
-                x.AdministrativeClass.Major!.Name,
-                x.Phone,
-                x.Email,
-                x.WeChat,
-                x.EmergencyContactName,
-                x.EmergencyContactRelationship,
-                x.EmergencyContactPhone,
-                x.SpecialTags,
-                x.SpecialNeeds,
-                db.CourseEnrollments
-                    .Where(enrollment =>
-                        enrollment.StudentId == x.Id &&
-                        enrollment.Status == CourseEnrollmentStatus.Enrolled &&
-                        enrollment.CourseSelectionOffering!.TeachingTaskId ==
-                        teachingTaskId)
-                    .OrderByDescending(enrollment => enrollment.EnrolledAt)
-                    .Select(enrollment => (DateTime?)enrollment.EnrolledAt)
-                    .FirstOrDefault(),
-                x.AdministrativeClass.Major!.College!.Name,
-                x.EnrollmentYear,
-                x.Gender))
-            .ToListAsync(cancellationToken);
-
     private ActionResult ProfileNotFound() =>
         ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TheCurrentAccountIsNotLinkedToAnActiveStudentRecordContactAcademicAdministration"));
 
@@ -672,32 +415,4 @@ public sealed class CourseSelectionsController(
             Detail = detail,
             Status = StatusCodes.Status409Conflict
         });
-
-    private sealed record TeacherTeachingTaskInfo(
-        Guid Id,
-        string TaskNumber,
-        string TaskName,
-        string CourseCode,
-        string CourseName,
-        int Capacity,
-        string TermName);
-
-    private sealed record TeachingTaskRosterStudent(
-        Guid StudentId,
-        string StudentNumber,
-        string Name,
-        string ClassName,
-        string MajorName,
-        string? Phone,
-        string? Email,
-        string? WeChat,
-        string? EmergencyContactName,
-        string? EmergencyContactRelationship,
-        string? EmergencyContactPhone,
-        string? SpecialTags,
-        string? SpecialNeeds,
-        DateTime? EnrolledAt,
-        string CollegeName,
-        int EnrollmentYear,
-        Gender Gender);
 }

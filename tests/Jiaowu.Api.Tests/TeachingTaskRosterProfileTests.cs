@@ -159,6 +159,24 @@ public sealed class TeachingTaskRosterProfileTests
         Assert.Contains("\"s001\",\"English2026\",\"student\",\"教学班 2026-CS101-01\",\"English2026\",\"student\",\"教学班 OWN\"", text);
         Assert.Contains("\"t001\",\"English2026\",\"teacher\",\"教学班 2026-CS101-01\",\"English2026\",\"teacher\",\"教学班 OWN\"", text);
         Assert.DoesNotContain("教学班 DRAFT", text);
+        Assert.IsType<BadRequestObjectResult>(await admin.ExportMoodleRoster(task.Id, "course", " =1+1", false, null, default));
+        Assert.IsType<BadRequestObjectResult>(await admin.ExportCourseMoodleRoster(course.Id, term.Id, "@course", false, null, default));
+        var originalCulture = System.Globalization.CultureInfo.CurrentUICulture;
+        try
+        {
+            foreach (var culture in new[] { "zh-CN", "en-US", "zh-CN" })
+            {
+                System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo(culture);
+                var rosterFile = Assert.IsType<FileContentResult>(await controller.ExportTeachingTaskRoster(task.Id, default));
+                using var localized = new XLWorkbook(new MemoryStream(rosterFile.FileContents));
+                Assert.Equal(culture == "en-US" ? "Administrative class assignment" : "行政班关联",
+                    localized.Worksheet(1).Cell(2, 13).GetString());
+                var groups = Assert.IsType<FileContentResult>(await admin.ExportCourseMoodleRoster(
+                    course.Id, term.Id, "English2026", true, "teacher", default));
+                Assert.Equal(courseCsv.FileContents, groups.FileContents);
+            }
+        }
+        finally { System.Globalization.CultureInfo.CurrentUICulture = originalCulture; }
         Assert.IsType<ForbidResult>(await controller.ExportCourseMoodleRoster(course.Id, term.Id, "English2026", false, null, CancellationToken.None));
     }
 
