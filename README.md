@@ -122,8 +122,10 @@
 
 #### 选课与候补
 
-`src/Jiaowu.Api/Modules/CourseSelection/` 承载学生可选课程和选课记录查询、选课与退选、候补、管理端代选与强制选课、批次关闭。选课批次配置、教学班设置、管理名单查询和导出仍在 `CourseSelectionsController` 中。直接引用 API 程序集的 C# 调用方需从 `Jiaowu.Api.Modules.CourseSelection.Contracts` 引用 `StudentOfferingDto` 和 `StudentScheduleDto`。
+`src/Jiaowu.Api/Modules/CourseSelection/` 负责选课批次配置、教学班设置、学生选退课、候补、管理端代选与强制选课、批次关闭，以及选课明细、学生汇总和选课名单的查询与导出。教师教学任务和 Moodle 名单仍在 `CourseSelectionsController` 中。直接引用 API 程序集的 C# 调用方需从 `Jiaowu.Api.Modules.CourseSelection.Contracts` 引用选课请求、查询及响应类型，HTTP 路由与字段名保持不变。
 
+- 修改草稿批次的学期时，已有教学班必须与目标学期一致。开放前重新核对教学班的学期、发布状态和容量。
+- 筛选候补名单时保留学生在整个教学班的候补名次。管理端导出的选课状态、选课类型和免修审批状态随请求语言显示。
 - 学生选课、加入候补和自动递补共用重修资格、学分、门数与课表冲突校验。重修容量按原容量的 115% 向上取整。冲突率按候选课程节次计算，同一条排课记录的同一节次只计一次，超过 50% 时不能重修选入。管理端强制选课保留原有权限和规则。
 - 学生退选、管理员退选和学籍异动释放名额时，递补与通知记录随原事务提交。候补顺序按加入时间、记录创建时间和记录 ID 依次确定。学生退选响应的 `promotedStudentId` 固定为空，管理员退选仍可查看递补学生 ID。
 - 新候补处理原因按资源键和数值参数保存，读取时按请求语言展示。历史固定原因可切换语言，无法识别的历史文本保留原文。

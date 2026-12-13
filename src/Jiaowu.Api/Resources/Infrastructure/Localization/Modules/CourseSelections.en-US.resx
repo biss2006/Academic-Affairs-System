@@ -86,4 +86,13 @@
   <data name="CourseSelection.Waitlist.RoundClosed" xml:space="preserve"><value>The enrollment round closed before a place became available.</value></data>
   <data name="CourseSelection.Waitlist.StatusChange" xml:space="preserve"><value>Removed due to a change in student status.</value></data>
   <data name="CourseSelection.Messages.NoClassroom" xml:space="preserve"><value>No classroom required</value></data>
+  <data name="CourseSelection.Export.Status.Enrolled" xml:space="preserve"><value>Enrolled</value></data>
+  <data name="CourseSelection.Export.Status.Withdrawn" xml:space="preserve"><value>Withdrawn</value></data>
+  <data name="CourseSelection.Export.Status.Waitlisted" xml:space="preserve"><value>Waitlisted</value></data>
+  <data name="CourseSelection.Export.Status.Cancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="CourseSelection.Export.Status.Expired" xml:space="preserve"><value>Expired</value></data>
+  <data name="CourseSelection.Export.Type.Normal" xml:space="preserve"><value>Regular</value></data>
+  <data name="CourseSelection.Export.Type.Retake" xml:space="preserve"><value>Retake</value></data>
+  <data name="CourseSelection.Export.Course" xml:space="preserve"><value>{0} {1} {2} ({3})</value></data>
+  <data name="CourseSelection.Export.Separator" xml:space="preserve"><value>; </value></data>
 </root>

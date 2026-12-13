@@ -1,8 +1,7 @@
+using Jiaowu.Api.Modules.CourseSelection.Contracts;
 using Jiaowu.Api.Modules.CourseSelection.Application.Queries;
 using Jiaowu.Api.Modules.CourseSelection.Application;
 using Jiaowu.Api.Modules.CourseSelection.Application.Commands;
-using System.ComponentModel.DataAnnotations;
-using System.Globalization;
 using System.Text;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
@@ -35,6 +34,29 @@ public sealed class CourseSelectionsController(
     private WaitlistService Waitlist => new(db, enrollmentPolicy);
     private StudentEnrollmentCommands StudentCommands => new(db, enrollmentAccess, enrollmentPolicy, Waitlist, localizer);
     private RosterCommands Roster => new(db, currentUserDataScope, enrollmentAccess, enrollmentPolicy, Waitlist);
+    private ConfigurationCommands Configuration => new(db, currentUserDataScope, enrollmentAccess);
+    private ConfigurationQueries Options => new(db, currentUserDataScope, enrollmentAccess);
+    private EnrollmentQueries Enrollments => new(db, currentUserDataScope);
+    private RosterQueries Rosters => new(db, currentUserDataScope);
+
+    private ActionResult ConfigurationResponse(ConfigurationResult result) => result switch
+    {
+        ConfigurationResult.Missing => NotFound(),
+        ConfigurationResult.Invalid invalid => ValidationProblem(invalid.Detail),
+        ConfigurationResult.Conflict conflict => ConflictProblem(conflict.Detail),
+        ConfigurationResult.Created created => Created(string.Empty, new { id = created.Id }),
+        ConfigurationResult.Saved => NoContent(),
+        _ => throw new ArgumentOutOfRangeException(nameof(result))
+    };
+
+    private ActionResult RosterResponse(RosterResult result) => result switch
+    {
+        RosterResult.Missing => NotFound(),
+        RosterResult.Forbidden => Forbid(),
+        RosterResult.Conflict conflict => ConflictProblem(conflict.Detail),
+        RosterResult.Data data => Ok(data.Value),
+        _ => throw new ArgumentOutOfRangeException(nameof(result))
+    };
 
     private ActionResult EnrollmentResponse(EnrollmentResult result) => result switch
     {
@@ -71,29 +93,12 @@ public sealed class CourseSelectionsController(
     [Authorize(Roles = OfferingManagers)]
     public async Task<ActionResult> GetEnrollments(
         [FromQuery] CourseEnrollmentQuery query,
-        CancellationToken cancellationToken)
-    {
-        var source = ApplyEnrollmentFilters(ScopedEnrollments(), query);
-        var total = await source.CountAsync(cancellationToken);
-        var page = Math.Max(1, query.Page);
-        var pageSize = Math.Clamp(query.PageSize, 1, 100);
-        var items = await ProjectEnrollments(OrderEnrollments(source))
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(cancellationToken);
-        return Ok(new PagedResult<object>(items.Cast<object>().ToList(), total, page, pageSize));
-    }
-
-    private static string[] EnrollmentExportHeaders => TabularExport.LocalizeHeaders(
-        "Term", "OfferingDepartment", "CourseCode", "CourseName", "TeachingClass", "StudentNumber", "Name", "Major",
-        "AdministrativeClass", "Cohort", "EnrollmentStatus", "EnrollmentType", "EnrolledAt", "WithdrawnAt",
-        "ExemptionApproval");
-    private static string[] StudentEnrollmentExportHeaders => TabularExport.LocalizeHeaders(
-        "StudentNumber", "Name", "Major", "AdministrativeClass", "Cohort", "EnrolledCourses", "InProgressCredits");
+        CancellationToken cancellationToken) =>
+        Ok(await Enrollments.GetEnrollments(query, cancellationToken));
 
     [HttpGet("enrollments/export-columns")]
     [Authorize(Roles = OfferingManagers)]
-    public IActionResult EnrollmentExportColumns(bool student = false) => Ok(student ? StudentEnrollmentExportHeaders : EnrollmentExportHeaders);
+    public IActionResult EnrollmentExportColumns(bool student = false) => Ok(student ? EnrollmentExport.StudentEnrollmentExportHeaders : EnrollmentExport.EnrollmentExportHeaders);
 
     [HttpGet("enrollments/export.xlsx")]
     [Authorize(Roles = OfferingManagers)]
@@ -102,62 +107,16 @@ public sealed class CourseSelectionsController(
         [FromQuery] CourseEnrollmentQuery query,
         CancellationToken cancellationToken, string? columns = null, string? format = null)
     {
-        var items = await ProjectEnrollments(OrderEnrollments(
-                ApplyEnrollmentFilters(ScopedEnrollments(), query)))
-            .ToListAsync(cancellationToken);
-        var rows = items.Select(x => (IReadOnlyList<object?>)[
-            x.TermName, x.CollegeName, x.CourseCode, x.CourseName, x.TaskNumber,
-            x.StudentNumber, x.StudentName, x.MajorName, x.ClassName, x.Grade,
-            x.Status.ToString(), x.EnrollmentType.ToString(), x.EnrolledAt,
-            x.WithdrawnAt, x.ExemptionStatus?.ToString() ?? "—"
-        ]).ToList();
-        return TabularExport.Create(this, SharedResourceText.Get("Exports.Sheets.StudentCourseEnrollments"), EnrollmentExportHeaders, rows, columns, format);
+        var rows = await EnrollmentExport.RowsAsync(Enrollments.Export(query, byStudent: false).AsAsyncEnumerable(), cancellationToken);
+        return TabularExport.Create(this, SharedResourceText.Get("Exports.Sheets.StudentCourseEnrollments"), EnrollmentExport.EnrollmentExportHeaders, rows, columns, format);
     }
 
     [HttpGet("enrollments/students")]
     [Authorize(Roles = OfferingManagers)]
     public async Task<ActionResult> GetStudentEnrollmentSummaries(
         [FromQuery] CourseEnrollmentQuery query,
-        CancellationToken cancellationToken)
-    {
-        var source = ApplyEnrollmentFilters(ScopedEnrollments(), query);
-        var matchingStudentIds = source.Select(x => x.StudentId).Distinct();
-        var total = await matchingStudentIds.CountAsync(cancellationToken);
-        var page = Math.Max(1, query.Page);
-        var pageSize = Math.Clamp(query.PageSize, 1, 100);
-        var pageStudentQuery = db.Students.AsNoTracking()
-            .Where(x => matchingStudentIds.Contains(x.Id))
-            .OrderBy(x => x.StudentNumber)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize);
-        var pageStudents = await pageStudentQuery
-            .Select(x => new EnrollmentStudentIdentity(
-                x.Id, x.StudentNumber, x.Name, x.AdministrativeClass!.Major!.Name,
-                x.AdministrativeClass.Name, x.AdministrativeClass.Grade))
-            .ToListAsync(cancellationToken);
-        if (pageStudents.Count == 0)
-        {
-            return Ok(new PagedResult<StudentEnrollmentSummary>([], total, page, pageSize));
-        }
-
-        // MySql.EntityFrameworkCore 10 cannot type-map a parameterized Guid collection.
-        // Keep the paged IDs as a server-side subquery instead of materializing Guid[].
-        var pageStudentIds = pageStudentQuery.Select(x => x.Id);
-        var enrollments = await ProjectEnrollments(OrderEnrollments(source.Where(x =>
-                pageStudentIds.Contains(x.StudentId))))
-            .ToListAsync(cancellationToken);
-        var enrollmentsByStudent = enrollments.ToLookup(x => x.StudentId);
-        var summaries = pageStudents.Select(student =>
-        {
-            var courses = enrollmentsByStudent[student.StudentId].ToList();
-            return new StudentEnrollmentSummary(
-                student.StudentId, student.StudentNumber, student.StudentName,
-                student.MajorName, student.ClassName, student.Grade, courses,
-                courses.Count, courses.Where(x => x.Status == CourseEnrollmentStatus.Enrolled)
-                    .Sum(x => x.Credits));
-        }).ToList();
-        return Ok(new PagedResult<StudentEnrollmentSummary>(summaries, total, page, pageSize));
-    }
+        CancellationToken cancellationToken) =>
+        Ok(await Enrollments.GetStudentEnrollmentSummaries(query, cancellationToken));
 
     [HttpGet("enrollments/students/export.xlsx")]
     [Authorize(Roles = OfferingManagers)]
@@ -166,200 +125,47 @@ public sealed class CourseSelectionsController(
         [FromQuery] CourseEnrollmentQuery query,
         CancellationToken cancellationToken, string? columns = null, string? format = null)
     {
-        var items = await ProjectEnrollments(OrderEnrollments(
-                ApplyEnrollmentFilters(ScopedEnrollments(), query)))
-            .ToListAsync(cancellationToken);
-        var rows = items.GroupBy(x => new
-        {
-            x.StudentId,
-            x.StudentNumber,
-            x.StudentName,
-            x.MajorName,
-            x.ClassName,
-            x.Grade
-        })
-            .OrderBy(x => x.Key.StudentNumber)
-            .Select(group => (IReadOnlyList<object?>)[
-                group.Key.StudentNumber, group.Key.StudentName, group.Key.MajorName,
-                group.Key.ClassName, group.Key.Grade,
-                string.Join("；", group.Select(x =>
-                    $"{x.TermName} {x.CourseCode} {x.CourseName}（{x.Status}）")),
-                group.Where(x => x.Status == CourseEnrollmentStatus.Enrolled)
-                    .Sum(x => x.Credits)
-            ]).ToList();
-        return TabularExport.Create(this, SharedResourceText.Get("Exports.Sheets.StudentEnrollmentSummary"), StudentEnrollmentExportHeaders, rows, columns, format);
+        var rows = await EnrollmentExport.SummariesAsync(Enrollments.Export(query, byStudent: true).AsAsyncEnumerable(), cancellationToken);
+        return TabularExport.Create(this, SharedResourceText.Get("Exports.Sheets.StudentEnrollmentSummary"), EnrollmentExport.StudentEnrollmentExportHeaders, rows, columns, format);
     }
 
     [HttpGet("rounds")]
     [Authorize(Roles = SelectionUsers)]
     public async Task<ActionResult> GetRounds(
         Guid? academicTermId,
-        CancellationToken cancellationToken)
-    {
-        var source = db.CourseSelectionRounds.AsNoTracking().AsQueryable();
-        if (academicTermId.HasValue)
-            source = source.Where(x => x.AcademicTermId == academicTermId);
-        if (currentUserDataScope.Current.IsInRole(SystemRoles.Student))
-        {
-            var userId = currentUserDataScope.Current.UserId;
-            var studentGrade = await db.Students.AsNoTracking()
-                .Where(x => x.UserId == userId)
-                .Select(x => (int?)x.AdministrativeClass!.Grade)
-                .FirstOrDefaultAsync(cancellationToken);
-            source = source.Where(x => x.Status != CourseSelectionRoundStatus.Draft);
-            if (studentGrade.HasValue)
-            {
-                source = source.Where(x =>
-                    !x.EligibleGrades.Any() ||
-                    x.EligibleGrades.Any(item => item.Grade == studentGrade.Value));
-            }
-            else
-            {
-                source = source.Where(_ => false);
-            }
-        }
-
-        var now = DateTime.UtcNow;
-        return Ok(await source
-            .OrderByDescending(x => x.AcademicTerm!.StartDate)
-            .ThenByDescending(x => x.StartsAt)
-            .Select(x => new
-            {
-                x.Id,
-                x.Name,
-                x.AcademicTermId,
-                TermName = x.AcademicTerm!.Name,
-                TermIsCurrent = x.AcademicTerm.IsCurrent,
-                TermIsArchived = x.AcademicTerm.IsArchived,
-                x.StartsAt,
-                x.EndsAt,
-                x.WithdrawalEndsAt,
-                x.MaxCredits,
-                x.MaxCourseCount,
-                x.Scope,
-                EligibleGrades = x.EligibleGrades
-                    .OrderBy(item => item.Grade)
-                    .Select(item => item.Grade),
-                x.Status,
-                IsAvailableNow =
-                    x.Status == CourseSelectionRoundStatus.Open &&
-                    now >= x.StartsAt &&
-                    now <= x.EndsAt,
-                OfferingCount = x.Offerings.Count,
-                x.Notes,
-                x.UpdatedAt
-            })
-            .ToListAsync(cancellationToken));
-    }
+        CancellationToken cancellationToken) =>
+        Ok(await Options.GetRounds(academicTermId, cancellationToken));
 
     [HttpGet("configuration-options")]
     [Authorize(Roles = RoundManagers)]
     public async Task<ActionResult> GetConfigurationOptions(
-        CancellationToken cancellationToken)
-    {
-        var grades = await db.AdministrativeClasses.AsNoTracking()
-            .Where(x => x.IsEnabled)
-            .Select(x => x.Grade)
-            .Distinct()
-            .OrderByDescending(x => x)
-            .ToListAsync(cancellationToken);
-        return Ok(new { Grades = grades });
-    }
+        CancellationToken cancellationToken) =>
+        Ok(await Options.GetConfigurationOptions(cancellationToken));
 
     [HttpPost("rounds")]
     [Authorize(Roles = RoundManagers)]
     public async Task<ActionResult> CreateRound(
         CourseSelectionRoundRequest request,
-        CancellationToken cancellationToken)
-    {
-        var validation = await ValidateRoundAsync(request, cancellationToken);
-        if (validation is not null) return validation;
-        var round = new CourseSelectionRound
-        {
-            AcademicTermId = request.AcademicTermId,
-            Name = request.Name.Trim(),
-            StartsAt = request.StartsAt.ToUniversalTime(),
-            EndsAt = request.EndsAt.ToUniversalTime(),
-            WithdrawalEndsAt = request.WithdrawalEndsAt.ToUniversalTime(),
-            MaxCredits = request.MaxCredits,
-            MaxCourseCount = request.MaxCourseCount,
-            Scope = request.Scope,
-            EligibleGrades = NormalizeGrades(request.EligibleGrades)
-                .Select(grade => new CourseSelectionRoundGrade { Grade = grade })
-                .ToList(),
-            Notes = Normalize(request.Notes)
-        };
-        db.CourseSelectionRounds.Add(round);
-        return await SaveAsync(round.Id, true, cancellationToken);
-    }
+        CancellationToken cancellationToken) =>
+        ConfigurationResponse(await Configuration.CreateRound(request, cancellationToken));
 
     [HttpPut("rounds/{id:guid}")]
     [Authorize(Roles = RoundManagers)]
     public async Task<ActionResult> UpdateRound(
         Guid id,
         CourseSelectionRoundRequest request,
-        CancellationToken cancellationToken)
-    {
-        var round = await db.CourseSelectionRounds
-            .Include(x => x.EligibleGrades)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (round is null) return NotFound();
-        if (round.Status != CourseSelectionRoundStatus.Draft)
-            return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.OnlyDraftEnrollmentRoundsCanBeEdited"));
-        var validation = await ValidateRoundAsync(request, cancellationToken);
-        if (validation is not null) return validation;
-        round.AcademicTermId = request.AcademicTermId;
-        round.Name = request.Name.Trim();
-        round.StartsAt = request.StartsAt.ToUniversalTime();
-        round.EndsAt = request.EndsAt.ToUniversalTime();
-        round.WithdrawalEndsAt = request.WithdrawalEndsAt.ToUniversalTime();
-        round.MaxCredits = request.MaxCredits;
-        round.MaxCourseCount = request.MaxCourseCount;
-        round.Scope = request.Scope;
-        var requestedGrades = NormalizeGrades(request.EligibleGrades);
-        var requestedGradeSet = requestedGrades.ToHashSet();
-        db.CourseSelectionRoundGrades.RemoveRange(
-            round.EligibleGrades.Where(x => !requestedGradeSet.Contains(x.Grade)));
-        foreach (var grade in requestedGrades.Where(grade =>
-                     round.EligibleGrades.All(x => x.Grade != grade)))
-        {
-            round.EligibleGrades.Add(new CourseSelectionRoundGrade
-            {
-                CourseSelectionRoundId = round.Id,
-                Grade = grade
-            });
-        }
-        round.Notes = Normalize(request.Notes);
-        return await SaveAsync(id, false, cancellationToken);
-    }
+        CancellationToken cancellationToken) =>
+        ConfigurationResponse(await Configuration.UpdateRound(id, request, cancellationToken));
 
     [HttpDelete("rounds/{id:guid}")]
     [Authorize(Roles = RoundManagers)]
-    public async Task<ActionResult> DeleteRound(Guid id, CancellationToken cancellationToken)
-    {
-        var round = await db.CourseSelectionRounds.FindAsync([id], cancellationToken);
-        if (round is null) return NotFound();
-        if (round.Status != CourseSelectionRoundStatus.Draft)
-            return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.OnlyDraftEnrollmentRoundsCanBeDeleted"));
-        db.CourseSelectionRounds.Remove(round);
-        return await SaveAsync(id, false, cancellationToken);
-    }
+    public async Task<ActionResult> DeleteRound(Guid id, CancellationToken cancellationToken) =>
+        ConfigurationResponse(await Configuration.DeleteRound(id, cancellationToken));
 
     [HttpPost("rounds/{id:guid}/open")]
     [Authorize(Roles = RoundManagers)]
-    public async Task<ActionResult> OpenRound(Guid id, CancellationToken cancellationToken)
-    {
-        var round = await db.CourseSelectionRounds
-            .Include(x => x.Offerings)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (round is null) return NotFound();
-        if (round.Status != CourseSelectionRoundStatus.Draft)
-            return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.OnlyDraftEnrollmentRoundsCanBeOpened"));
-        if (round.Offerings.Count == 0)
-            return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.AddAtLeastOneTeachingClassBeforeOpeningEnrollment"));
-        round.Status = CourseSelectionRoundStatus.Open;
-        return await SaveAsync(id, false, cancellationToken);
-    }
+    public async Task<ActionResult> OpenRound(Guid id, CancellationToken cancellationToken) =>
+        ConfigurationResponse(await Configuration.OpenRound(id, cancellationToken));
 
     [HttpPost("rounds/{id:guid}/close")]
     [Authorize(Roles = RoundManagers)]
@@ -370,69 +176,16 @@ public sealed class CourseSelectionsController(
     [Authorize(Roles = OfferingManagers)]
     public async Task<ActionResult> GetOfferings(
         Guid roundId,
-        CancellationToken cancellationToken)
-    {
-        var source = enrollmentAccess.ScopedOfferings()
-            .AsNoTracking()
-            .AsSplitQuery()
-            .Where(x => x.CourseSelectionRoundId == roundId);
-        return Ok(await source
-            .OrderBy(x => x.TeachingTask!.Course!.Code)
-            .ThenBy(x => x.TeachingTask!.TaskNumber)
-            .Select(x => new
-            {
-                x.Id,
-                x.CourseSelectionRoundId,
-                x.TeachingTaskId,
-                x.TeachingTask!.TaskNumber,
-                TaskName = x.TeachingTask.Name,
-                CourseCode = x.TeachingTask.Course!.Code,
-                CourseName = x.TeachingTask.Course.Name,
-                CourseNature = x.TeachingTask.Course.Nature,
-                CollegeName = x.TeachingTask.Course.College!.Name,
-                x.TeachingTask.Course.Credits,
-                TeacherNames = x.TeachingTask.Teachers
-                    .OrderByDescending(item => item.IsPrimary)
-                    .Select(item => item.Teacher!.Name),
-                ClassNames = x.TeachingTask.Classes
-                    .Select(item => item.AdministrativeClass!.Name),
-                x.Capacity,
-                EnrolledCount = x.Enrollments.Count(item =>
-                    item.Status == CourseEnrollmentStatus.Enrolled),
-                WaitlistedCount = x.Enrollments.Count(item =>
-                    item.Status == CourseEnrollmentStatus.Waitlisted),
-                x.IsOpenToAll,
-                x.Notes,
-                x.UpdatedAt
-            })
-            .ToListAsync(cancellationToken));
-    }
+        CancellationToken cancellationToken) =>
+        Ok(await Options.GetOfferings(roundId, cancellationToken));
 
     [HttpPost("rounds/{roundId:guid}/offerings")]
     [Authorize(Roles = OfferingManagers)]
     public async Task<ActionResult> CreateOffering(
         Guid roundId,
         CourseSelectionOfferingRequest request,
-        CancellationToken cancellationToken)
-    {
-        var round = await db.CourseSelectionRounds.FindAsync([roundId], cancellationToken);
-        if (round is null) return NotFound();
-        if (round.Status != CourseSelectionRoundStatus.Draft)
-            return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TeachingClassesCannotBeChangedAfterTheEnrollmentRoundOpens"));
-        var task = await FindAccessibleTaskAsync(request.TeachingTaskId, cancellationToken);
-        var validation = ValidateOffering(round, task, request);
-        if (validation is not null) return validation;
-        var offering = new CourseSelectionOffering
-        {
-            CourseSelectionRoundId = roundId,
-            TeachingTaskId = request.TeachingTaskId,
-            Capacity = request.Capacity,
-            IsOpenToAll = request.IsOpenToAll,
-            Notes = Normalize(request.Notes)
-        };
-        db.CourseSelectionOfferings.Add(offering);
-        return await SaveAsync(offering.Id, true, cancellationToken);
-    }
+        CancellationToken cancellationToken) =>
+        ConfigurationResponse(await Configuration.CreateOffering(roundId, request, cancellationToken));
 
     [HttpPut("rounds/{roundId:guid}/offerings/{id:guid}")]
     [Authorize(Roles = OfferingManagers)]
@@ -440,44 +193,16 @@ public sealed class CourseSelectionsController(
         Guid roundId,
         Guid id,
         CourseSelectionOfferingRequest request,
-        CancellationToken cancellationToken)
-    {
-        var offering = await enrollmentAccess.ScopedOfferings()
-            .Include(x => x.CourseSelectionRound)
-            .FirstOrDefaultAsync(
-                x => x.Id == id && x.CourseSelectionRoundId == roundId,
-                cancellationToken);
-        if (offering is null) return NotFound();
-        if (offering.CourseSelectionRound!.Status != CourseSelectionRoundStatus.Draft)
-            return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TeachingClassesCannotBeChangedAfterTheEnrollmentRoundOpens"));
-        var task = await FindAccessibleTaskAsync(request.TeachingTaskId, cancellationToken);
-        var validation = ValidateOffering(offering.CourseSelectionRound, task, request);
-        if (validation is not null) return validation;
-        offering.TeachingTaskId = request.TeachingTaskId;
-        offering.Capacity = request.Capacity;
-        offering.IsOpenToAll = request.IsOpenToAll;
-        offering.Notes = Normalize(request.Notes);
-        return await SaveAsync(id, false, cancellationToken);
-    }
+        CancellationToken cancellationToken) =>
+        ConfigurationResponse(await Configuration.UpdateOffering(roundId, id, request, cancellationToken));
 
     [HttpDelete("rounds/{roundId:guid}/offerings/{id:guid}")]
     [Authorize(Roles = OfferingManagers)]
     public async Task<ActionResult> DeleteOffering(
         Guid roundId,
         Guid id,
-        CancellationToken cancellationToken)
-    {
-        var offering = await enrollmentAccess.ScopedOfferings()
-            .Include(x => x.CourseSelectionRound)
-            .FirstOrDefaultAsync(
-                x => x.Id == id && x.CourseSelectionRoundId == roundId,
-                cancellationToken);
-        if (offering is null) return NotFound();
-        if (offering.CourseSelectionRound!.Status != CourseSelectionRoundStatus.Draft)
-            return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TeachingClassesCannotBeChangedAfterTheEnrollmentRoundOpens"));
-        db.CourseSelectionOfferings.Remove(offering);
-        return await SaveAsync(id, false, cancellationToken);
-    }
+        CancellationToken cancellationToken) =>
+        ConfigurationResponse(await Configuration.DeleteOffering(roundId, id, cancellationToken));
 
     [HttpGet("offerings/{id:guid}/roster")]
     [Authorize(Roles = RosterReaders)]
@@ -491,178 +216,9 @@ public sealed class CourseSelectionsController(
         int studentPageSize = 20,
         int waitlistPage = 1,
         int waitlistPageSize = 20,
-        CancellationToken cancellationToken = default)
-    {
-        studentPage = Math.Max(1, studentPage);
-        studentPageSize = Math.Clamp(studentPageSize, 10, 100);
-        waitlistPage = Math.Max(1, waitlistPage);
-        waitlistPageSize = Math.Clamp(waitlistPageSize, 10, 100);
-        var offering = await db.CourseSelectionOfferings.AsNoTracking()
-            .Where(x => x.Id == id)
-            .Select(x => new
-            {
-                x.Id,
-                x.TeachingTaskId,
-                x.TeachingTask!.TaskNumber,
-                TaskName = x.TeachingTask.Name,
-                CourseCode = x.TeachingTask.Course!.Code,
-                CourseName = x.TeachingTask.Course!.Name,
-                CourseNature = x.TeachingTask.Course.Nature,
-                CollegeId = x.TeachingTask.Course.CollegeId,
-                TeacherUserIds = x.TeachingTask.Teachers
-                    .Select(item => item.Teacher!.UserId),
-                x.CourseSelectionRoundId,
-                RoundStatus = x.CourseSelectionRound!.Status,
-                x.Capacity
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (offering is null) return NotFound();
-        var scope = currentUserDataScope.Current;
-        var isAssignedTeacher =
-            scope.IsInRole(SystemRoles.Teacher) &&
-            offering.TeacherUserIds.Contains(scope.UserId);
-        if (!isAssignedTeacher && !scope.CanAccessCollege(offering.CollegeId))
-            return Forbid();
-
-        var enrolledSource = db.CourseEnrollments.AsNoTracking()
-            .Where(x =>
-                x.CourseSelectionOfferingId == id &&
-                x.Status == CourseEnrollmentStatus.Enrolled);
-        var waitlistSource = db.CourseEnrollments.AsNoTracking()
-            .Where(x =>
-                x.CourseSelectionOfferingId == id &&
-                x.Status == CourseEnrollmentStatus.Waitlisted);
-        var enrolledCount = await enrolledSource.CountAsync(cancellationToken);
-        var waitlistedCount = await waitlistSource.CountAsync(cancellationToken);
-        var rosterSource = db.CourseEnrollments.AsNoTracking().Where(x =>
-            x.CourseSelectionOfferingId == id &&
-            (x.Status == CourseEnrollmentStatus.Enrolled ||
-             x.Status == CourseEnrollmentStatus.Waitlisted));
-        var filterOptions = await rosterSource
-            .Select(x => new
-            {
-                Grade = x.Student!.AdministrativeClass!.Grade,
-                MajorId = x.Student.AdministrativeClass.MajorId,
-                MajorName = x.Student.AdministrativeClass.Major!.Name,
-                ClassId = x.Student.AdministrativeClassId,
-                ClassName = x.Student.AdministrativeClass.Name
-            })
-            .Distinct()
-            .ToListAsync(cancellationToken);
-        if (grade.HasValue)
-        {
-            enrolledSource = enrolledSource.Where(x => x.Student!.AdministrativeClass!.Grade == grade.Value);
-            waitlistSource = waitlistSource.Where(x => x.Student!.AdministrativeClass!.Grade == grade.Value);
-        }
-        if (majorId.HasValue)
-        {
-            enrolledSource = enrolledSource.Where(x => x.Student!.AdministrativeClass!.MajorId == majorId.Value);
-            waitlistSource = waitlistSource.Where(x => x.Student!.AdministrativeClass!.MajorId == majorId.Value);
-        }
-        if (administrativeClassId.HasValue)
-        {
-            enrolledSource = enrolledSource.Where(x => x.Student!.AdministrativeClassId == administrativeClassId.Value);
-            waitlistSource = waitlistSource.Where(x => x.Student!.AdministrativeClassId == administrativeClassId.Value);
-        }
-        if (!string.IsNullOrWhiteSpace(keyword))
-        {
-            keyword = keyword.Trim();
-            enrolledSource = enrolledSource.Where(x =>
-                x.Student!.StudentNumber.Contains(keyword) ||
-                x.Student.Name.Contains(keyword) ||
-                x.Student.AdministrativeClass!.Name.Contains(keyword));
-            waitlistSource = waitlistSource.Where(x =>
-                x.Student!.StudentNumber.Contains(keyword) ||
-                x.Student.Name.Contains(keyword) ||
-                x.Student.AdministrativeClass!.Name.Contains(keyword));
-        }
-        var enrolledTotal = await enrolledSource.CountAsync(cancellationToken);
-        var waitlistedTotal = await waitlistSource.CountAsync(cancellationToken);
-        var students = await enrolledSource
-            .OrderBy(x => x.Student!.StudentNumber)
-            .Skip((studentPage - 1) * studentPageSize)
-            .Take(studentPageSize)
-            .Select(x => new
-            {
-                x.Id,
-                x.StudentId,
-                x.Student!.StudentNumber,
-                x.Student.Name,
-                ClassName = x.Student.AdministrativeClass!.Name,
-                MajorName = x.Student.AdministrativeClass.Major!.Name,
-                Grade = x.Student.AdministrativeClass.Grade,
-                x.EnrolledAt
-            })
-            .ToListAsync(cancellationToken);
-        var waitlistedRows = await WaitlistOrder.Ordered(waitlistSource)
-            .Skip((waitlistPage - 1) * waitlistPageSize)
-            .Take(waitlistPageSize)
-            .Select(x => new
-            {
-                x.Id,
-                x.StudentId,
-                x.Student!.StudentNumber,
-                x.Student.Name,
-                ClassName = x.Student.AdministrativeClass!.Name,
-                MajorName = x.Student.AdministrativeClass.Major!.Name,
-                Grade = x.Student.AdministrativeClass.Grade,
-                x.WaitlistedAt
-            })
-            .ToListAsync(cancellationToken);
-        var waitlist = waitlistedRows
-            .Select((item, index) => new
-            {
-                item.Id,
-                item.StudentId,
-                item.StudentNumber,
-                item.Name,
-                item.ClassName,
-                item.MajorName,
-                item.Grade,
-                item.WaitlistedAt,
-                Position = (waitlistPage - 1) * waitlistPageSize + index + 1
-            })
-            .ToList();
-        return Ok(new
-        {
-            offering.Id,
-            offering.TeachingTaskId,
-            offering.TaskNumber,
-            offering.TaskName,
-            offering.CourseCode,
-            offering.CourseName,
-            offering.CourseNature,
-            offering.Capacity,
-            EnrolledCount = enrolledCount,
-            Students = students,
-            StudentPage = studentPage,
-            StudentPageSize = studentPageSize,
-            StudentTotal = enrolledTotal,
-            WaitlistedCount = waitlistedCount,
-            Waitlist = waitlist,
-            WaitlistPage = waitlistPage,
-            WaitlistPageSize = waitlistPageSize,
-            WaitlistTotal = waitlistedTotal,
-            FilterOptions = new
-            {
-                Grades = filterOptions.Select(x => x.Grade).Distinct().OrderBy(x => x),
-                Majors = filterOptions.Select(x => new { x.MajorId, x.MajorName }).Distinct()
-                    .OrderBy(x => x.MajorName),
-                Classes = filterOptions.Select(x => new { x.ClassId, x.ClassName, x.MajorId })
-                    .Distinct().OrderBy(x => x.ClassName)
-            },
-            CanManageWaitlist =
-                offering.RoundStatus == CourseSelectionRoundStatus.Open &&
-                (scope.IsInRole(SystemRoles.SuperAdmin) ||
-                 scope.IsInRole(SystemRoles.AcademicAdmin) ||
-                 scope.IsInRole(SystemRoles.CollegeAdmin)),
-            CanProxyEnroll =
-                CourseSelectionRules.SupportsProxyEnrollment(offering.CourseNature) &&
-                offering.RoundStatus != CourseSelectionRoundStatus.Draft &&
-                (currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin) ||
-                 currentUserDataScope.Current.IsInRole(SystemRoles.AcademicAdmin))
-        });
-    }
+        CancellationToken cancellationToken = default) =>
+        RosterResponse(await Rosters.GetRoster(id, keyword, grade, majorId, administrativeClassId,
+            studentPage, studentPageSize, waitlistPage, waitlistPageSize, cancellationToken));
 
     [HttpGet("offerings/{id:guid}/eligible-students")]
     [Authorize(Roles = OfferingManagers)]
@@ -672,75 +228,8 @@ public sealed class CourseSelectionsController(
         int page = 1,
         int pageSize = 20,
         bool forceMode = false,
-        CancellationToken cancellationToken = default)
-    {
-        page = Math.Max(1, page);
-        pageSize = Math.Clamp(pageSize, 10, 100);
-        var offering = await db.CourseSelectionOfferings.AsNoTracking()
-            .Where(x => x.Id == id)
-            .Select(x => new
-            {
-                x.Id,
-                x.IsOpenToAll,
-                CourseNature = x.TeachingTask!.Course!.Nature,
-                CollegeId = x.TeachingTask.Course.CollegeId,
-                RoundStatus = x.CourseSelectionRound!.Status,
-                EligibleGrades = x.CourseSelectionRound.EligibleGrades
-                    .Select(item => item.Grade),
-                ClassIds = x.TeachingTask.Classes
-                    .Select(item => item.AdministrativeClassId)
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (offering is null) return NotFound();
-        if (!currentUserDataScope.Current.CanAccessCollege(offering.CollegeId))
-            return Forbid();
-        if (!forceMode && !CourseSelectionRules.SupportsProxyEnrollment(offering.CourseNature))
-            return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.AdministrativeEnrollmentIsOnlyAvailableForRequiredGeneralCourses"));
-        if (offering.RoundStatus == CourseSelectionRoundStatus.Draft)
-            return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.ThisActionIsOnlyAvailableAfterEnrollmentOpens"));
-
-        var source = db.Students.AsNoTracking()
-            .Where(x =>
-                x.Status == StudentStatus.Active &&
-                !db.CourseEnrollments.Any(enrollment =>
-                    enrollment.CourseSelectionOfferingId == id &&
-                    enrollment.StudentId == x.Id &&
-                    enrollment.Status == CourseEnrollmentStatus.Enrolled));
-        if (!forceMode && offering.EligibleGrades.Any())
-        {
-            source = source.WhereIn(
-                offering.EligibleGrades,
-                x => x.AdministrativeClass!.Grade);
-        }
-        if (!forceMode && !offering.IsOpenToAll)
-            source = source.WhereIn(offering.ClassIds, x => x.AdministrativeClassId);
-        if (!string.IsNullOrWhiteSpace(keyword))
-        {
-            keyword = keyword.Trim();
-            source = source.Where(x =>
-                x.StudentNumber.Contains(keyword) ||
-                x.Name.Contains(keyword) ||
-                x.AdministrativeClass!.Name.Contains(keyword));
-        }
-
-        var total = await source.CountAsync(cancellationToken);
-        var items = await source
-            .OrderBy(x => x.StudentNumber)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(x => new
-            {
-                x.Id,
-                x.StudentNumber,
-                x.Name,
-                ClassName = x.AdministrativeClass!.Name,
-                Grade = x.AdministrativeClass.Grade,
-                MajorName = x.AdministrativeClass.Major!.Name,
-                CollegeName = x.AdministrativeClass.Major.College!.Name
-            })
-            .ToListAsync(cancellationToken);
-        return Ok(new { Items = items, Total = total, Page = page, PageSize = pageSize });
-    }
+        CancellationToken cancellationToken = default) =>
+        RosterResponse(await Rosters.GetEligibleStudents(id, keyword, page, pageSize, forceMode, cancellationToken));
 
     [HttpPost("offerings/{id:guid}/admin-enrollments")]
     [Authorize(Roles = RoundManagers)]
@@ -1108,54 +597,10 @@ public sealed class CourseSelectionsController(
         Guid id,
         CancellationToken cancellationToken)
     {
-        var offering = await db.CourseSelectionOfferings.AsNoTracking()
-            .Where(x => x.Id == id)
-            .Select(x => new
-            {
-                x.Id,
-                x.TeachingTask!.TaskNumber,
-                CourseCode = x.TeachingTask.Course!.Code,
-                CourseName = x.TeachingTask.Course.Name,
-                RoundName = x.CourseSelectionRound!.Name,
-                CollegeId = x.TeachingTask.Course.CollegeId,
-                TeacherUserIds = x.TeachingTask.Teachers
-                    .Select(item => item.Teacher!.UserId)
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (offering is null) return NotFound();
-
-        var scope = currentUserDataScope.Current;
-        var isAssignedTeacher =
-            scope.IsInRole(SystemRoles.Teacher) &&
-            offering.TeacherUserIds.Contains(scope.UserId);
-        if (!isAssignedTeacher && !scope.CanAccessCollege(offering.CollegeId))
-            return Forbid();
-
-        var students = await db.CourseEnrollments.AsNoTracking()
-            .Where(x =>
-                x.CourseSelectionOfferingId == id &&
-                x.Status == CourseEnrollmentStatus.Enrolled)
-            .OrderBy(x => x.Student!.StudentNumber)
-            .Select(x => new
-            {
-                x.Student!.StudentNumber,
-                x.Student.Name,
-                ClassName = x.Student.AdministrativeClass!.Name,
-                MajorName = x.Student.AdministrativeClass.Major!.Name,
-                x.EnrolledAt
-            })
-            .ToListAsync(cancellationToken);
-
-        var bytes = ExcelWorkbookHelper.Create(
-            "选课名单",
-            ["学号", "姓名", "班级", "专业", "选课时间"],
-            students.Select(s => new List<object?>
-            {
-                s.StudentNumber, s.Name, s.ClassName, s.MajorName,
-                s.EnrolledAt.ToString("yyyy-MM-dd HH:mm")
-            }).ToList<IReadOnlyList<object?>>());
-        return File(bytes, ExcelWorkbookHelper.ContentType,
-            DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.EnrollmentRoster"), ".xlsx", offering.TaskNumber));
+        var result = await Rosters.ExportRoster(id, cancellationToken);
+        if (result is not RosterResult.Workbook workbook) return RosterResponse(result);
+        return File(workbook.Bytes, ExcelWorkbookHelper.ContentType,
+            DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.EnrollmentRoster"), ".xlsx", workbook.TaskNumber));
     }
 
     private Task<TeacherTeachingTaskInfo?> GetAssignedTeachingTaskAsync(
@@ -1215,171 +660,6 @@ public sealed class CourseSelectionsController(
                 x.Gender))
             .ToListAsync(cancellationToken);
 
-    private async Task<TeachingTask?> FindAccessibleTaskAsync(
-        Guid id,
-        CancellationToken cancellationToken)
-    {
-        var scope = currentUserDataScope.Current;
-        var source = db.TeachingTasks.AsNoTracking().AsQueryable();
-        if (scope.Scope != DataScope.All)
-        {
-            source = source.Where(x =>
-                x.Course!.CollegeId == scope.RestrictedCollegeId);
-        }
-        return await source
-            .Include(x => x.Course)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-    }
-
-    private ActionResult? ValidateOffering(
-        CourseSelectionRound round,
-        TeachingTask? task,
-        CourseSelectionOfferingRequest request)
-    {
-        if (task is null) return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.TheSelectedTeachingClassDoesNotExistOrIsOutsideYourDataScope"));
-        if (task.AcademicTermId != round.AcademicTermId)
-            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.TheTeachingClassAndEnrollmentRoundMustBelongToTheSameTerm"));
-        if (task.Status != TeachingTaskStatus.Published)
-            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.OnlyPublishedTeachingClassesCanBeOfferedForEnrollment"));
-        if (request.Capacity > task.Capacity)
-            return ValidationProblem(SharedResourceText.Get("CourseSelection.Messages.CapacityAboveClassLimit", task.Capacity));
-        return null;
-    }
-
-    private async Task<ActionResult?> ValidateRoundAsync(
-        CourseSelectionRoundRequest request,
-        CancellationToken cancellationToken)
-    {
-        var startsAt = request.StartsAt.ToUniversalTime();
-        var endsAt = request.EndsAt.ToUniversalTime();
-        var withdrawalEndsAt = request.WithdrawalEndsAt.ToUniversalTime();
-        if (startsAt >= endsAt)
-            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.EnrollmentMustStartBeforeItEnds"));
-        if (withdrawalEndsAt < endsAt)
-            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.TheWithdrawalDeadlineCannotBeEarlierThanTheEnrollmentEndTime"));
-        if (!Enum.IsDefined(request.Scope))
-            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.TheEnrollmentRoundTypeIsInvalid"));
-        var eligibleGrades = NormalizeGrades(request.EligibleGrades);
-        if (eligibleGrades.Length > 20)
-            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.AnEnrollmentRoundCanSpecifyAtMost20EligibleYears"));
-        if (eligibleGrades.Any(grade => grade is < 2000 or > 2200))
-            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.EligibleYearsMustBeBetween2000And2200"));
-        if (!await db.AcademicTerms.AnyAsync(
-                x => x.Id == request.AcademicTermId && x.IsEnabled,
-                cancellationToken))
-            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.TheSelectedTermDoesNotExistOrIsDisabled"));
-        return null;
-    }
-
-    private async Task<ActionResult> SaveAsync(
-        Guid id,
-        bool created,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-            return created ? Created(string.Empty, new { id }) : NoContent();
-        }
-        catch (DbUpdateException)
-        {
-            return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TheRecordIsDuplicatedCapacityHasChangedOrRelatedDataIsNoLongerValid"));
-        }
-    }
-
-    private IQueryable<CourseEnrollment> ScopedEnrollments()
-    {
-        var source = db.CourseEnrollments.AsNoTracking();
-        var scope = currentUserDataScope.Current;
-        return scope.Scope == DataScope.All
-            ? source
-            : source.Where(x =>
-                x.CourseSelectionOffering!.TeachingTask!.Course!.CollegeId ==
-                scope.RestrictedCollegeId);
-    }
-
-    private IQueryable<CourseEnrollment> ApplyEnrollmentFilters(
-        IQueryable<CourseEnrollment> source,
-        CourseEnrollmentQuery query)
-    {
-        if (query.AcademicTermId.HasValue)
-            source = source.Where(x => x.CourseSelectionOffering!.CourseSelectionRound!
-                .AcademicTermId == query.AcademicTermId.Value);
-        if (query.CourseId.HasValue)
-            source = source.Where(x => x.CourseSelectionOffering!.TeachingTask!.CourseId ==
-                query.CourseId.Value);
-        if (query.CollegeId.HasValue)
-            source = source.Where(x => x.CourseSelectionOffering!.TeachingTask!.Course!.CollegeId ==
-                query.CollegeId.Value);
-        if (query.MajorId.HasValue)
-            source = source.Where(x => x.Student!.AdministrativeClass!.MajorId ==
-                query.MajorId.Value);
-        if (query.AdministrativeClassId.HasValue)
-            source = source.Where(x => x.Student!.AdministrativeClassId ==
-                query.AdministrativeClassId.Value);
-        if (query.Grade.HasValue)
-            source = source.Where(x => x.Student!.AdministrativeClass!.Grade == query.Grade.Value);
-        if (query.EnrollmentYear.HasValue)
-            source = source.Where(x => x.Student!.EnrollmentYear == query.EnrollmentYear.Value);
-        if (query.Status.HasValue)
-            source = source.Where(x => x.Status == query.Status.Value);
-        if (query.EnrollmentType.HasValue)
-            source = source.Where(x => x.EnrollmentType == query.EnrollmentType.Value);
-        if (query.ExemptionStatus.HasValue)
-            source = source.Where(x => db.CourseExemptions
-                .Where(exemption => exemption.StudentId == x.StudentId &&
-                    exemption.TeachingTaskId == x.CourseSelectionOffering!.TeachingTaskId)
-                .OrderByDescending(exemption => exemption.CreatedAt)
-                .Select(exemption => (ApprovalStatus?)exemption.Status)
-                .FirstOrDefault() == query.ExemptionStatus.Value);
-        if (!string.IsNullOrWhiteSpace(query.Keyword))
-        {
-            var keyword = query.Keyword.Trim();
-            source = source.Where(x =>
-                x.Student!.StudentNumber.Contains(keyword) ||
-                x.Student.Name.Contains(keyword) ||
-                x.CourseSelectionOffering!.TeachingTask!.Course!.Code.Contains(keyword) ||
-                x.CourseSelectionOffering.TeachingTask.Course.Name.Contains(keyword) ||
-                x.CourseSelectionOffering.TeachingTask.TaskNumber.Contains(keyword));
-        }
-        return source;
-    }
-
-    private static IOrderedQueryable<CourseEnrollment> OrderEnrollments(
-        IQueryable<CourseEnrollment> source) => source
-        .OrderByDescending(x => x.CourseSelectionOffering!.CourseSelectionRound!
-            .AcademicTerm!.StartDate)
-        .ThenBy(x => x.CourseSelectionOffering!.TeachingTask!.Course!.Code)
-        .ThenBy(x => x.Student!.StudentNumber);
-
-    private IQueryable<CourseEnrollmentListItem> ProjectEnrollments(
-        IQueryable<CourseEnrollment> source) => source.Select(x => new CourseEnrollmentListItem(
-            x.Id,
-            x.StudentId,
-            x.CourseSelectionOfferingId,
-            x.CourseSelectionOffering!.CourseSelectionRound!.AcademicTerm!.Name,
-            x.CourseSelectionOffering.CourseSelectionRound.AcademicTerm.StartDate,
-            x.CourseSelectionOffering.TeachingTask!.Course!.College!.Name,
-            x.CourseSelectionOffering.TeachingTask.Course.Code,
-            x.CourseSelectionOffering.TeachingTask.Course.Name,
-            x.CourseSelectionOffering.TeachingTask.TaskNumber,
-            x.CourseSelectionOffering.TeachingTask.Course.Credits,
-            x.Student!.StudentNumber,
-            x.Student.Name,
-            x.Student.AdministrativeClass!.Major!.Name,
-            x.Student.AdministrativeClass.Name,
-            x.Student.AdministrativeClass.Grade,
-            x.Status,
-            x.EnrollmentType,
-            x.EnrolledAt,
-            x.WithdrawnAt,
-            db.CourseExemptions
-                .Where(exemption => exemption.StudentId == x.StudentId &&
-                    exemption.TeachingTaskId == x.CourseSelectionOffering.TeachingTaskId)
-                .OrderByDescending(exemption => exemption.CreatedAt)
-                .Select(exemption => (ApprovalStatus?)exemption.Status)
-                .FirstOrDefault()));
-
     private ActionResult ProfileNotFound() =>
         ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TheCurrentAccountIsNotLinkedToAnActiveStudentRecordContactAcademicAdministration"));
 
@@ -1392,12 +672,6 @@ public sealed class CourseSelectionsController(
             Detail = detail,
             Status = StatusCodes.Status409Conflict
         });
-
-    private static string? Normalize(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    private static int[] NormalizeGrades(IEnumerable<int>? values) =>
-        values?.Distinct().OrderBy(x => x).ToArray() ?? [];
 
     private sealed record TeacherTeachingTaskInfo(
         Guid Id,
@@ -1427,85 +701,3 @@ public sealed class CourseSelectionsController(
         int EnrollmentYear,
         Gender Gender);
 }
-
-public sealed record CourseSelectionRoundRequest(
-    Guid AcademicTermId,
-    [Required, MaxLength(120)] string Name,
-    DateTime StartsAt,
-    DateTime EndsAt,
-    DateTime WithdrawalEndsAt,
-    [Range(typeof(decimal), "0.5", "99")] decimal MaxCredits,
-    [Range(1, 100)] int? MaxCourseCount,
-    IReadOnlyCollection<int>? EligibleGrades,
-    [MaxLength(500)] string? Notes,
-    CourseSelectionScope Scope = CourseSelectionScope.All);
-
-public sealed record CourseSelectionOfferingRequest(
-    Guid TeachingTaskId,
-    [Range(1, 10000)] int Capacity,
-    bool IsOpenToAll,
-    [MaxLength(500)] string? Notes);
-
-public sealed record StudentEnrollmentRequest(Guid OfferingId);
-
-public sealed record AdminEnrollmentRequest(
-    [MinLength(1)] IReadOnlyCollection<Guid> StudentIds);
-
-public sealed record ForceEnrollmentRequest(
-    [MinLength(1)] IReadOnlyCollection<Guid> StudentIds);
-
-public sealed record CourseEnrollmentQuery(
-    Guid? AcademicTermId,
-    Guid? CourseId,
-    Guid? CollegeId,
-    Guid? MajorId,
-    Guid? AdministrativeClassId,
-    int? Grade,
-    int? EnrollmentYear,
-    CourseEnrollmentStatus? Status,
-    EnrollmentType? EnrollmentType,
-    ApprovalStatus? ExemptionStatus,
-    string? Keyword,
-    int Page = 1,
-    int PageSize = 20);
-
-public sealed record CourseEnrollmentListItem(
-    Guid Id,
-    Guid StudentId,
-    Guid CourseSelectionOfferingId,
-    string TermName,
-    DateOnly TermStartDate,
-    string CollegeName,
-    string CourseCode,
-    string CourseName,
-    string TaskNumber,
-    decimal Credits,
-    string StudentNumber,
-    string StudentName,
-    string MajorName,
-    string ClassName,
-    int Grade,
-    CourseEnrollmentStatus Status,
-    EnrollmentType EnrollmentType,
-    DateTime? EnrolledAt,
-    DateTime? WithdrawnAt,
-    ApprovalStatus? ExemptionStatus);
-
-public sealed record EnrollmentStudentIdentity(
-    Guid StudentId,
-    string StudentNumber,
-    string StudentName,
-    string MajorName,
-    string ClassName,
-    int Grade);
-
-public sealed record StudentEnrollmentSummary(
-    Guid StudentId,
-    string StudentNumber,
-    string StudentName,
-    string MajorName,
-    string ClassName,
-    int Grade,
-    IReadOnlyList<CourseEnrollmentListItem> Courses,
-    int CourseCount,
-    decimal ActiveCredits);

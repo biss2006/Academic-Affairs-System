@@ -86,4 +86,13 @@
   <data name="CourseSelection.Waitlist.RoundClosed" xml:space="preserve"><value>选课批次已关闭，候补队列未能递补。</value></data>
   <data name="CourseSelection.Waitlist.StatusChange" xml:space="preserve"><value>因学籍异动退出</value></data>
   <data name="CourseSelection.Messages.NoClassroom" xml:space="preserve"><value>不占用教室</value></data>
+  <data name="CourseSelection.Export.Status.Enrolled" xml:space="preserve"><value>已选课</value></data>
+  <data name="CourseSelection.Export.Status.Withdrawn" xml:space="preserve"><value>已退选</value></data>
+  <data name="CourseSelection.Export.Status.Waitlisted" xml:space="preserve"><value>候补中</value></data>
+  <data name="CourseSelection.Export.Status.Cancelled" xml:space="preserve"><value>已取消</value></data>
+  <data name="CourseSelection.Export.Status.Expired" xml:space="preserve"><value>已失效</value></data>
+  <data name="CourseSelection.Export.Type.Normal" xml:space="preserve"><value>正常选课</value></data>
+  <data name="CourseSelection.Export.Type.Retake" xml:space="preserve"><value>重修</value></data>
+  <data name="CourseSelection.Export.Course" xml:space="preserve"><value>{0} {1} {2}（{3}）</value></data>
+  <data name="CourseSelection.Export.Separator" xml:space="preserve"><value>；</value></data>
 </root>

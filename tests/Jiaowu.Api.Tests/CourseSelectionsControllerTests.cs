@@ -1,4 +1,7 @@
 using Jiaowu.Api.Modules.CourseSelection.Contracts;
+using Jiaowu.Api.Modules.CourseSelection.Application.Queries;
+using ClosedXML.Excel;
+using Jiaowu.Api.Infrastructure.Localization;
 using System.Globalization;
 using System.Text.Json;
 using Jiaowu.Api.Controllers;
@@ -75,6 +78,13 @@ public sealed class CourseSelectionsControllerTests
         var firstPosition = await Position(first);
         var secondPosition = await Position(second);
         Assert.Equal(new int?[] { 1, 2 }, new[] { firstPosition, secondPosition }.Order());
+        var secondInQueue = firstPosition == 2 ? data.FirstWaiterStudentId : data.SecondWaiterStudentId;
+        var number = await db.Students.Where(x => x.Id == secondInQueue).Select(x => x.StudentNumber).SingleAsync();
+        var admin = new CourseSelectionsController(db, new AdminDataScope());
+        var roster = Assert.IsType<OkObjectResult>(await admin.GetRoster(data.OfferingId, keyword: number));
+        var waiter = Assert.Single(ReadProperty<IEnumerable<object>>(roster.Value, "Waitlist"));
+        Assert.Equal(2, ReadProperty<int>(waiter, "Position"));
+
         var enrolled = new CourseSelectionsController(db, new StudentDataScope(data.EnrolledUserId));
         Assert.IsType<OkObjectResult>(await enrolled.Withdraw(data.EnrollmentId, default));
         Assert.Equal(firstPosition == 1 ? data.FirstWaiterStudentId : data.SecondWaiterStudentId,
@@ -502,6 +512,99 @@ public sealed class CourseSelectionsControllerTests
         Assert.Equal("你所在的年级不属于本轮选课对象。", problem.Detail);
         Assert.False(await db.CourseEnrollments.AnyAsync(x =>
             x.StudentId == data.FirstWaiterStudentId));
+    }
+
+    [Fact]
+    public async Task Draft_round_rejects_cross_term_edits_and_rechecks_tasks_on_open()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var data = await SeedFullOfferingAsync(db);
+        var round = await db.CourseSelectionRounds.SingleAsync();
+        round.Status = CourseSelectionRoundStatus.Draft;
+        var term = new AcademicTerm
+        {
+            Code = "NEXT", Name = "Next", AcademicYear = "2026-2027", Season = TermSeason.Spring,
+            StartDate = new DateOnly(2027, 2, 20), EndDate = new DateOnly(2027, 7, 1)
+        };
+        db.Add(term);
+        await db.SaveChangesAsync();
+        var controller = new CourseSelectionsController(db, new AdminDataScope());
+        var request = new CourseSelectionRoundRequest(term.Id, "Changed", round.StartsAt, round.EndsAt,
+            round.WithdrawalEndsAt, 30, null, [], null);
+        var edit = Assert.IsAssignableFrom<ObjectResult>(await controller.UpdateRound(data.RoundId, request, default));
+        Assert.Equal(SharedResourceText.Get("CourseSelection.Errors.TheTeachingClassAndEnrollmentRoundMustBelongToTheSameTerm"),
+            Assert.IsType<ValidationProblemDetails>(edit.Value).Detail);
+        Assert.Equal(round.AcademicTermId, await db.CourseSelectionRounds.Select(x => x.AcademicTermId).SingleAsync());
+
+        await db.TeachingTasks.ExecuteUpdateAsync(set => set.SetProperty(x => x.Status, TeachingTaskStatus.Draft));
+        var open = Assert.IsAssignableFrom<ObjectResult>(await controller.OpenRound(data.RoundId, default));
+        Assert.Equal(SharedResourceText.Get("CourseSelection.Errors.OnlyPublishedTeachingClassesCanBeOfferedForEnrollment"),
+            Assert.IsType<ValidationProblemDetails>(open.Value).Detail);
+        Assert.Equal(CourseSelectionRoundStatus.Draft, await db.CourseSelectionRounds.Select(x => x.Status).SingleAsync());
+        await db.TeachingTasks.ExecuteUpdateAsync(set => set.SetProperty(x => x.Status, TeachingTaskStatus.Published));
+        Assert.IsType<NoContentResult>(await controller.OpenRound(data.RoundId, default));
+        Assert.IsType<ConflictObjectResult>(await controller.DeleteOffering(data.RoundId, data.OfferingId, default));
+    }
+
+    [Fact]
+    public async Task Roster_and_exports_enforce_scope_and_refresh_labels_per_language()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var data = await SeedFullOfferingAsync(db);
+        var outside = new CourseSelectionsController(db, new OtherCollegeScope());
+        Assert.IsType<ForbidResult>(await outside.GetRoster(data.OfferingId));
+        Assert.IsType<ForbidResult>(await outside.ExportRoster(data.OfferingId, default));
+        var query = new CourseEnrollmentQuery(null, null, null, null, null, null, null, null, null, null, null);
+        var empty = Assert.IsType<FileContentResult>(await outside.ExportEnrollments(query, default, format: "txt"));
+        Assert.DoesNotContain("CS101", System.Text.Encoding.UTF8.GetString(empty.FileContents));
+
+        var admin = new CourseSelectionsController(db, new AdminDataScope());
+        var original = CultureInfo.CurrentUICulture;
+        try
+        {
+            foreach (var culture in new[] { "zh-CN", "en-US", "zh-CN" })
+            {
+                CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+                var english = culture == "en-US";
+                var file = Assert.IsType<FileContentResult>(await admin.ExportRoster(data.OfferingId, default));
+                using var stream = new MemoryStream(file.FileContents);
+                using var workbook = new XLWorkbook(stream);
+                var sheet = workbook.Worksheet(1);
+                Assert.Equal(english ? "Enrollment roster" : "选课名单", sheet.Name);
+                Assert.Equal(english ? "Selected at" : "选课时间", sheet.Cell(1, 5).GetString());
+                var detail = Assert.IsType<FileContentResult>(await admin.ExportEnrollments(query, default, format: "txt"));
+                var summary = Assert.IsType<FileContentResult>(await admin.ExportStudentEnrollmentSummaries(query, default, format: "txt"));
+                Assert.Contains(english ? "Regular" : "正常选课", System.Text.Encoding.UTF8.GetString(detail.FileContents));
+                Assert.Contains(english ? "(Enrolled)" : "（已选课）", System.Text.Encoding.UTF8.GetString(summary.FileContents));
+            }
+        }
+        finally { CultureInfo.CurrentUICulture = original; }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Enrollment_exports_translate_to_ordered_mysql_queries(bool byStudent)
+    {
+        using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseMySQL("Server=localhost;Database=jiaowu;").Options);
+        var query = new CourseEnrollmentQuery(null, null, null, null, null, null, null,
+            CourseEnrollmentStatus.Enrolled, null, ApprovalStatus.Approved, null);
+        var sql = new EnrollmentQueries(db, new OtherCollegeScope()).Export(query, byStudent).ToQueryString();
+        Assert.Contains("ORDER BY", sql);
+        Assert.Contains("CollegeId", sql);
+    }
+
+    private sealed class OtherCollegeScope : ICurrentUserDataScope
+    {
+        public CurrentUserScope Current { get; } = new(Guid.NewGuid(), null, Guid.NewGuid(),
+            DataScope.College, new HashSet<string>([SystemRoles.CollegeAdmin]));
     }
 
     [Fact]
