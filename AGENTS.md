@@ -6,6 +6,14 @@
 
 “必须”“禁止”表示完成条件；“优先”“建议”允许结合现有实现作出合理取舍，并在影响兼容、安全或交付时说明原因。本文件描述开发约束，不代表相关能力已经实现或已通过验证。
 
+## 开始工作与修改流程
+
+1. **确认范围。** 在仓库根目录执行 `git status --short --branch`，用 `git diff -- <路径>` 和 `git diff --cached -- <路径>` 分别检查相关的未暂存与已暂存修改。另行检查同名未跟踪文件，避免覆盖。涉及子模块时在其目录内重复检查。
+2. **追踪调用。** 优先用 `rg`、`rg --files` 查找相近功能、调用方、DTO、权限、资源和测试。修复缺陷时先确认复现条件与期望结果。
+3. **选择检查。** 根据受影响的角色、数据范围、状态、数据库、通知、导出和兼容路径，按[测试策略与验证命令](#测试策略与验证命令)安排验证。多类变更合并检查，已覆盖的命令无需重复执行。
+4. **局部修改。** 沿用现有实现和文件风格，及时检查差异。不要直接修改构建输出或用生成文件代替源码修改。
+5. **验证并交付。** 修复本次引入的问题，同步相关文档，按[验证与交付](#验证与交付)核对最终差异。仅审查时保留工作区原状，按影响程度列出问题、位置、触发条件和后果。
+
 ## 开发原则与任务边界
 
 - 先理解业务目标、调用链和现有实现，再修改代码。修复应找到问题产生处，不以隐藏错误、放宽校验或吞掉异常代替修复。
@@ -23,6 +31,7 @@
 | `src/Jiaowu.Api/` | 主 API；沿用 `Controllers`、`Contracts`、`Domain`、`Infrastructure` 的现有职责划分 |
 | `src/Jiaowu.Plugin.Abstractions/` | 插件公共契约；变更需检查宿主与现有插件兼容性 |
 | `src/Jiaowu.Licensing/`、`src/Jiaowu.LicenseApi/` | 授权相关库与服务；不得通过跳过授权检查解决业务问题 |
+| `tools/Jiaowu.LicenseTool/` | 授权命令行工具；修改授权格式时核对签发与验证两端的兼容性 |
 | `tests/Jiaowu.Api.Tests/` | 后端测试，复用现有测试宿主、数据准备及断言方式 |
 | `web/src/` | 活跃 Vue 前端；沿用 `api`、`types`、`stores`、`services`、`components`、`views` 等目录分工 |
 | `web/e2e/` | Playwright 端到端测试；配置位于 `web/playwright.config.ts` |
@@ -36,15 +45,6 @@
 - 开发环境使用 SQLite，生产环境使用 MySQL。生产行为不能仅凭 SQLite 测试推断。
 - 开发运行入口查阅根 `README.md`；详细操作查阅 Wiki。文档与实现不一致时检查实际入口，并在本次变更涉及的范围内同步修正。
 - 子模块是独立仓库。不得在父仓库中伪造其文件修改或随意切换版本；更新时分别记录子模块提交和父仓库指针。
-
-## 开始工作与修改流程
-
-1. 检查 `git status --short`、当前分支和相关差异，确认任务文件是否已有修改。
-2. 阅读适用规范，搜索相近功能、调用方、DTO、权限、资源和测试；文本与文件搜索优先使用 `rg`、`rg --files`。
-3. 明确受影响角色、数据范围、状态、数据库、通知、导出及兼容路径，按影响范围安排验证。
-4. 按现有风格实施局部修改，及时检查差异；不要编辑构建输出或用生成文件代替源码修改。
-5. 执行与变更相符的检查，区分本次失败、既有失败和环境阻塞，修复本次引入的问题。
-6. 完成差异审查、文档同步和交付说明；只有用户要求提交时才创建提交。
 
 ## 通用编码规范
 
@@ -96,7 +96,7 @@
 - EF Core 查询先限定权限与业务条件，再投影必要字段；只读查询按现有约定使用无跟踪查询。避免 N+1、无界加载和在分页前转为内存集合。
 - 原生 SQL 使用参数化查询；动态排序、表名或列名通过可信白名单选择，不能直接插值用户输入。
 - 索引、唯一约束、外键、删除行为及字段长度应体现业务规则。新增索引结合真实查询路径，避免重复或无用途索引。
-- 数据模型变更同步实体、EF 配置、MySQL migration 和 snapshot、SQLite 开发迁移；遵循 `Infrastructure/Persistence` 下现有组织与数据库提供程序分工。
+- 数据模型变更同步实体和 EF 配置。以 `src/Jiaowu.Api/Infrastructure/Persistence/` 为基准，MySQL 迁移和模型快照位于 `Migrations/MySql/`。SQLite 新库通过 `EnsureCreated` 建表，已有开发库由 `DevelopmentSqliteMigrator.cs` 升级。分别验证新建和升级路径，不能靠删除旧库验证升级。
 - 不改写已发布迁移来修复线上结构；新增后续迁移。字段更名使用保留数据的操作，删除、收紧约束和新增非空字段先明确既有数据处理方式。
 - 检查 MySQL 与 SQLite 的类型、精度、大小写、排序规则、默认值、索引长度、外键和 SQL 翻译差异；重要业务查询应验证生产提供程序。
 - 迁移同时考虑空库和既有版本升级，检查生成的 MySQL SQL。不可逆或大表操作应说明数据备份、执行时机和恢复方案。
@@ -126,7 +126,7 @@
 - 禁止在资源中把翻译键填入译文。资源键集合和参数占位符在各语言间必须一致。
 - 修改前搜索并复用语义完全相同的资源。语义不同的提示应使用各自的业务键。
 
-## 前端约定
+### 前端约定
 
 - 活跃前端位于 `web`，翻译模块位于 `web/src/i18n/messages/zh-CN/` 和 `web/src/i18n/messages/en-US/`。按业务模块组织，并通过现有语言入口加载。
 - 使用 Vue I18n 的 `t()` 或项目已有的 `translate()`。键采用英文业务路径，例如 `graduationTheses.archive.submissionRequired`。
@@ -138,7 +138,7 @@
 - 刷新语言时保留未提交的表单和业务编辑内容。避免通过强制刷新整个页面丢失草稿。
 - 日期、时间、数字和百分比使用当前显示语言和业务规定的时区格式。
 
-## 后端约定
+### 后端约定
 
 - 后端翻译资源按模块存放在 `src/Jiaowu.Api/Resources/Infrastructure/Localization/Modules/`。每个模块使用 `<Module>.resx` 和 `<Module>.en-US.resx` 配对文件，无文化后缀的文件承载默认中文。例如毕业论文资源存入 `GraduationTheses.resx` 和 `GraduationTheses.en-US.resx`。
 - 完整资源键在所有模块间必须唯一。新增文案放入对应业务模块，公共导出、通知、导入文案分别放入 `Exports`、`Notifications`、`ExcelImport`。新增模块文件会由 `ModuleResourceCatalog` 自动发现，通过现有统一入口读取。
@@ -151,7 +151,7 @@
 - 缓存包含本地化文案时，将语言纳入缓存键，或缓存结构化数据后在读取时本地化。
 - 涉及 SQL、EF Core 查询时，确认本地化调用可在预期位置执行。不要在不可翻译的筛选或排序表达式中调用资源函数。
 
-## 系统通知
+### 系统通知
 
 - 系统通知使用 `NotificationText.Resource(key, arguments)`，通过现有 `NotificationService` 或 `NotificationText.Create` 创建，保存对应语言版本。
 - 嵌套的系统状态和模板参数也应保留为可本地化的 `NotificationText`。禁止先渲染成默认语言再嵌入另一条模板。
@@ -159,7 +159,7 @@
 - 用户填写的公告、审核意见、论文标题、姓名和课程名称按原文传递。系统提供的默认标题、默认理由、句式和标签必须来自翻译资源。
 - 站内专用通知应延续已有的外部投递限制。语言改动不得扩大收件人、数据范围或外发渠道。
 
-## 导出、导入和固定语言文件
+### 导出、导入和固定语言文件
 
 - Excel、PDF、Word、CSV、TXT 等文件中的系统标题、工作表名称、列头、状态值、说明、页脚和文件名均须资源化。
 - 使用现有导出工具，例如 `TabularExport.LocalizeHeaders()`。按请求语言生成导出文案，核对 Excel 工作表名长度、非法字符、列顺序和打印版式。
@@ -168,7 +168,7 @@
 - 有明确固定语言或双语要求的正式文件，通过资源和明确文化设置生成。不能以固定版式为由在生成器中直接写展示文案。
 - 原生 Android、iOS 的界面文案使用各自语言资源，检查不同语言间键的一致性。
 
-## 中文文本的审查方式
+### 中文文本的审查方式
 
 - 不以“源码中是否出现汉字”作为唯一判据。逐项确认文本会进入哪些用户界面、接口或文件。
 - 注释、测试数据、用户内容和为读取历史数据保留的协议值可以含中文。系统展示文案必须使用资源键。
@@ -254,19 +254,33 @@
 | 前端页面、组件或业务逻辑 | `pnpm --dir web build`，并验证受影响交互；关键流程运行相关 Playwright 用例 |
 | 后端业务与 API | `dotnet build Jiaowu.slnx --configuration Release --nologo`，运行受影响模块测试 |
 | 后端本地化资源 | `dotnet test Jiaowu.slnx --nologo --filter FullyQualifiedName~SharedResourceLocalizationTests`，并运行受影响模块测试 |
-| 数据模型或查询 | 相关测试、双提供程序迁移检查及生成的 MySQL SQL；适用时执行隔离 MySQL 验证 |
+| 数据模型变更 | 相关测试、SQLite 新建与升级、MySQL 迁移和快照检查，审查增量 SQL；适用时执行隔离 MySQL 验证 |
+| 仅查询逻辑变更 | 运行相关测试，核对两种提供程序的查询翻译、结果和排序；涉及提供程序差异时用隔离 MySQL 验证 |
 | 跨模块、认证授权或公共基础设施 | `dotnet test Jiaowu.slnx --configuration Release --nologo`，结合影响范围运行前端构建和关键端到端测试 |
 | Capacitor 前端或平台适配 | `pnpm --dir web build:capacitor`，按改动检查原生同步、构建与设备行为 |
 | 依赖升级 | 受影响构建与测试；前端执行 `pnpm --dir web audit --audit-level=moderate`，后端检查依赖漏洞及兼容性 |
 
-- 后端测试可用 `--filter FullyQualifiedName~<测试类或模块>` 缩小范围；筛选结果为零不算通过。只有确认现有构建包含本次修改时才使用 `--no-build`。
-- Playwright 使用 `pnpm --dir web test:e2e --project=chromium`，可附带用例路径筛选。先完成前端构建和后端 Release 构建，配置中的服务启动使用 `--no-build`。
-- 端到端测试前检查 `web/playwright.config.ts`：默认允许复用已有服务，必须确保目标是隔离测试实例与临时数据库，不能误连开发者正在使用的服务或共享环境。
-- 实际 MySQL 测试沿用 `Category=LiveMySql`、现有连接配置及 `scripts/rc-acceptance.ps1` 的前置条件；没有实际连接执行时不能报告生产数据库验证通过。
+### 构建与测试结果
+
+- `web/package.json` 中的 `build` 和 `build:capacitor` 都会先执行 `i18n:check` 和 `vue-tsc -b`。普通构建输出到 `src/Jiaowu.Api/wwwroot/`，Capacitor 构建输出到 `web/dist/`，浏览器测试需要普通构建。
+- `web/scripts/check-i18n.mjs` 校验语言键集合、占位符、静态引用和部分模板文本。另行审查译文语义、动态键、后台任务、通知及导出。涉及语言切换或用户要求实测时，在隔离实例中按中文 → 英文 → 中文验证受影响的页面、接口提示、导出和通知，并确认草稿保留。
+- 后端测试可用 `--filter FullyQualifiedName~<测试类或模块>` 缩小范围；筛选结果为零不算通过。只有确认相同配置的构建包含本次修改时才使用 `--no-build`。
 - 回归测试优先覆盖可观察行为：正常路径、未登录或越权、边界输入、无效状态、重复请求及关键并发。按风险选择，避免仅复述实现细节。
 - 时间、随机数与外部服务尽量使用可控测试替身；测试之间不依赖顺序、共享账号或残留数据，不通过任意等待掩盖竞争。
 - 新增兼容、权限、并发或计算规则修复应补充能复现问题的必要测试；纯文案、文档和低风险样式调整不机械新增测试。
 - 验证受环境或既有问题阻塞时记录命令、原因和影响，不降低安全要求、删测试或关闭检查来制造通过结果。
+
+### Playwright 隔离运行
+
+1. 先完成前端普通构建和后端 Release 构建。检查 `web/playwright.config.ts`、`PLAYWRIGHT_BASE_URL` 和 `PLAYWRIGHT_EXTERNAL_SERVER`。默认地址为 `http://127.0.0.1:5255`，已有服务可能被直接复用，此时配置中的临时 SQLite 连接不会应用到该服务。
+2. 默认端口空闲且未指定外部服务时，可让 Playwright 自动启动 API。若端口已占用，保留原服务，在独立进程中用 `dotnet run --project src/Jiaowu.Api --configuration Release --no-build --no-launch-profile` 启动测试实例。为该进程设置 `ASPNETCORE_ENVIRONMENT=Development`、指向空闲回环端口的 `ASPNETCORE_URLS` 和指向独立临时文件的 `ConnectionStrings__SQLite`。禁用启动配置可避免默认端口覆盖指定地址。
+3. 手动启动时，确认测试实例的 `/health/live` 可用，在测试进程设置 `PLAYWRIGHT_EXTERNAL_SERVER=true` 和对应的 `PLAYWRIGHT_BASE_URL`。执行 `pnpm --dir web test:e2e --project=chromium`，可追加用例路径。结束后只停止本次启动的服务，恢复临时环境变量，清理本次创建的临时数据库。
+
+### MySQL 迁移与实库验收
+
+- 从根目录执行 `dotnet tool restore`，再用 `dotnet ef migrations list --no-connect --project src/Jiaowu.Api --startup-project src/Jiaowu.Api` 核对迁移顺序。将下列占位符替换为实际迁移名，审查 `dotnet ef migrations script <起始迁移> <目标迁移> --project src/Jiaowu.Api --startup-project src/Jiaowu.Api` 的输出。起始值 `0` 表示空库，升级检查从原版本最后一条迁移开始。
+- 运行后端测试前，若已设置 `JIAOWU_TEST_MYSQL` 或 `JIAOWU_TEST_MYSQL_CONNECTION`，先确认目标为隔离测试环境。后者供 `ScheduleSettingsControllerTests` 单独使用，不能替代前者。不要打印连接串。
+- 实库验收参照 `scripts/rc-acceptance.ps1` 和 `LiveMySqlAcceptanceTests.cs`。测试会创建并删除随机命名的数据库。仅在专用实例配置 `JIAOWU_TEST_MYSQL`，在验收进程设置 `JIAOWU_REQUIRE_MYSQL_TESTS=1`，执行 `dotnet test tests/Jiaowu.Api.Tests/Jiaowu.Api.Tests.csproj --configuration Release --filter Category=LiveMySql`。未要求强制验收时，缺少连接配置可能使测试直接返回。仅生成 SQL、脚本跳过或常规测试通过均不能证明实库验证通过。
 
 ## 文档、版本与代码审查
 
@@ -280,13 +294,6 @@
 
 ## 验证与交付
 
-- 先检查 Git 状态和已有修改，保留与当前任务无关的工作。
-- 前端多语言改动执行 `pnpm --dir web i18n:check`，涉及页面代码时执行 `pnpm --dir web build`。
-- 后端资源改动执行 `dotnet test Jiaowu.slnx --nologo --filter FullyQualifiedName~SharedResourceLocalizationTests`，并运行受影响模块的既有测试。跨模块行为改动按需执行完整测试。
-- 语言键检查通过后仍需审查文案来源、动态键、后台任务和导出。检查脚本的覆盖范围不能替代这些审查。
-- 用户要求实际切换验证或本次改动涉及语言切换时，在隔离的本地测试实例中切换中文、英文，再切回中文。检查页面、接口提示、导出内容和相关通知。
-- 针对新发现的兼容、权限或并发回归补充必要测试。避免为纯文案替换创建仅重复实现的测试。
-- 数据模型变更同步实体、EF 配置、MySQL migration 和 snapshot、SQLite 开发迁移。核对既有数据升级行为，并检查生成的 MySQL SQL。
-- 提交前执行 `git diff --check`，检查是否混入生成文件、临时数据库、凭据、日志或无关格式变动。
-- 最终说明具体修改、验证结果、尚未验证的环境及提交状态。只有实际执行过的检查才能报告通过。
-- 用户要求提交时，完成检查后提交当前任务文件。推送和部署遵循用户的明确授权。
+- **复核差异。** 对照开始时的状态检查 `git status --short` 和 `git diff --check`。有暂存内容时另查 `git diff --cached --check` 和 `git diff --cached`。单独审查新增文件，排除无关格式变动、构建产物、临时数据库、凭据、日志和测试报告。
+- **按授权提交。** 用户要求提交时，只暂存本次任务的文件或相关差异块，确认提交范围不包含原有暂存工作。涉及子模块时分别核对其提交与父仓库指针。推送和部署需有明确授权。
+- **报告结果。** 说明实际改动、验证范围与结果、未验证的环境及提交状态。区分本次失败、既有失败和环境阻塞；无法确认原因时说明证据和影响，不推定为既有问题。
