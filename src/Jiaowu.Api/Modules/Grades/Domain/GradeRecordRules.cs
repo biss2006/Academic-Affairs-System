@@ -4,9 +4,8 @@ namespace Jiaowu.Api.Modules.Grades.Domain;
 
 internal static class GradeRecordRules
 {
-    public static void Recalculate(GradeSheet sheet, GradeRecord record)
-    {
-        record.TotalScore = GradeCalculator.CalculateTotal(
+    public static decimal? CalculateTotal(GradeSheet sheet, GradeRecord record) =>
+        GradeCalculator.CalculateTotal(
             record.RegularScore,
             record.FinalScore,
             record.ItemScores.ToList(),
@@ -14,6 +13,15 @@ internal static class GradeRecordRules
             sheet.FinalWeight,
             sheet.Items.ToList(),
             record.ExamStatus);
+
+    public static void Recalculate(GradeSheet sheet, GradeRecord record)
+    {
+        ApplyTotal(sheet, record, CalculateTotal(sheet, record));
+    }
+
+    public static void ApplyTotal(GradeSheet sheet, GradeRecord record, decimal? total)
+    {
+        record.TotalScore = total;
         if (record.ExamStatus is not (GradeExamStatus.Normal or GradeExamStatus.Deferred or GradeExamStatus.Makeup))
             record.Result = null;
         record.IsPassed = GradeCalculator.CalculatePassed(

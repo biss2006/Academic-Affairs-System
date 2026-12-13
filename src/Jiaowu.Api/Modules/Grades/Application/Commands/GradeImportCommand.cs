@@ -16,17 +16,9 @@ internal sealed class GradeImportCommand(AppDbContext db, GradeSheetAccess acces
 {
     public async Task<GradeImportResult> ExecuteAsync(Guid id, IFormFile file, CancellationToken cancellationToken)
     {
-        var sheet = await access.AccessibleSheets()
-            .Include(x => x.Items.OrderBy(i => i.SortOrder))
-            .Include(x => x.Records)
-            .ThenInclude(x => x.ItemScores)
-            .Include(x => x.Records)
-            .ThenInclude(x => x.ScoreSubmissions)
+        var sheet = await access.ForEditing()
             .Include(x => x.Records)
             .ThenInclude(x => x.Student)
-            .Include(x => x.TeachingTask)
-            .ThenInclude(x => x!.Teachers)
-            .ThenInclude(x => x.Teacher)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (sheet is null) return new GradeImportResult(Failure: GradeEntryResult.NotFound);
         if (!access.CanEditScores(sheet.TeachingTask!)) return new GradeImportResult(Failure: GradeEntryResult.Forbidden);

@@ -21,6 +21,69 @@ namespace Jiaowu.Api.Tests;
 public sealed class GradesPaginationTests
 {
     [Fact]
+    public async Task IncompleteSubmission_PreservesStoredTotalsAndReturnsMissingEntryCode()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(
+            new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var (_, sheet) = await SeedGradeSheetsAsync(db);
+        var records = sheet.Records.Take(2).ToArray();
+        records[0].RegularScore = 90;
+        records[0].FinalScore = 80;
+        records[0].ItemScores.Add(new GradeItemScore { GradeItemId = sheet.Items.Single().Id, Score = 75 });
+        records[1].TotalScore = 50;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var controller = new GradesController(db, new AllScope());
+        Assert.IsType<ConflictObjectResult>(await controller.SubmitRecords(
+            sheet.Id, new GradeRecordBatchRequest([records[0].Id, records[1].Id]), default));
+        Assert.False(db.ChangeTracker.HasChanges());
+        var failure = Assert.IsType<ConflictObjectResult>(await controller.Submit(sheet.Id, default));
+        Assert.Equal("grades.required_entries_missing", Assert.IsType<ProblemDetails>(failure.Value).Extensions["code"]);
+        Assert.False(db.ChangeTracker.HasChanges());
+        Assert.Empty(await db.GradeSubmissionBatches.ToListAsync());
+        Assert.Empty(await db.GradeScoreSubmissions.ToListAsync());
+    }
+
+    [Fact]
+    public async Task EvaluationTool_UsesThresholdsAndPreservesSubmittedEvaluations()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(
+            new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var (_, sheet) = await SeedGradeSheetsAsync(db);
+        sheet.EvaluationMethod = GradeEvaluationMethod.LetterGrade;
+        var records = sheet.Records.Take(2).ToArray();
+        foreach (var record in records)
+        {
+            record.RegularScore = 85;
+            record.FinalScore = 85;
+            record.ItemScores.Add(new GradeItemScore { GradeItemId = sheet.Items.Single().Id, Score = 85 });
+        }
+        records[1].Result = GradeResult.C;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var controller = new GradesController(db, new AllScope());
+        Assert.IsType<OkObjectResult>(await controller.PartialSubmit(sheet.Id,
+            new GradePartialSubmitRequest([records[1].Id], false, false, null, true), default));
+        var invalid = Assert.IsAssignableFrom<ObjectResult>(await controller.ApplyEvaluationTool(
+            sheet.Id, new GradeEvaluationToolRequest(AMinimum: 80, BMinimum: 80), default));
+        Assert.IsType<ValidationProblemDetails>(invalid.Value);
+        Assert.IsType<OkObjectResult>(await controller.ApplyEvaluationTool(
+            sheet.Id, new GradeEvaluationToolRequest(AMinimum: 85), default));
+        db.ChangeTracker.Clear();
+        var graded = await db.GradeRecords.SingleAsync(x => x.Id == records[0].Id);
+        Assert.Equal(GradeResult.A, graded.Result);
+        Assert.Equal(4m, graded.GradePoint);
+        Assert.Equal(GradeResult.C, (await db.GradeRecords.SingleAsync(x => x.Id == records[1].Id)).Result);
+    }
+
+    [Fact]
     public async Task BatchReturn_UnlocksOnlyItsScoresAndNotifiesAssignedTeacherInBothLanguages()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");

@@ -107,14 +107,16 @@
 
 | 目录 | 已迁移的职责 |
 | --- | --- |
-| `Contracts` | 成绩单创建、权重和录入请求 |
-| `Domain` | 成绩计算、记录重算、分项提交判断 |
-| `Application/Commands` | 创建成绩单、调整权重、录入和 Excel 导入，整单及分批审核、退回和发布 |
-| `Application/Queries` | 学生学业概览与排名、课程统计、成绩导出和导入模板 |
+| `Contracts` | 成绩录入、提交、审核、实验成绩同步和定级请求，成绩单详情响应 |
+| `Domain` | 成绩计算、成绩与绩点更新、分项提交判断 |
+| `Application/Commands` | 创建成绩单、调整权重、录入、Excel 导入、实验成绩同步、定级、分项锁定、分批及整单提交、审核、退回和发布 |
+| `Application/Queries` | 成绩单列表和详情、学生个人成绩单、学业概览与排名、课程统计、成绩导出和导入模板 |
 | `Application/GradeSheetAccess.cs` | 教学任务与成绩单范围、初始化、录入、审核和发布权限 |
 | `Application/GradeWorkbook.cs` | 成绩模板列名、考试状态和评价值的中英文转换 |
 
-`GradesController` 保留路由、角色授权及 HTTP 响应转换。成绩单列表和详情、提交、实验成绩同步、定级工具及个人成绩单查询仍由控制器处理。HTTP 字段和路由保持兼容。直接引用 API 程序集的 C# 代码需将上述录入请求类型的引用改为 `Jiaowu.Api.Modules.Grades.Contracts`，将 `GradeCalculator` 的引用改为 `Jiaowu.Api.Modules.Grades.Domain`，将 `NotificationService` 的引用改为 `Jiaowu.Api.Infrastructure.Notifications`。
+`GradesController` 保留路由、请求绑定、角色授权、审批时间窗和 HTTP 响应转换。HTTP 字段和路由保持兼容。直接引用 API 程序集的 C# 代码需将成绩控制器的请求类型引用改为 `Jiaowu.Api.Modules.Grades.Contracts`，将 `GradeCalculator` 的引用改为 `Jiaowu.Api.Modules.Grades.Domain`，将 `NotificationService` 的引用改为 `Jiaowu.Api.Infrastructure.Notifications`。
+
+辅导员按班级范围查看成绩时，批次状态筛选和批次数量只计入包含所带学生的批次。跨班批次的学生预览、人数和分批发布人数只统计所带班级。整单和分批提交会先校验全部目标记录，校验失败时保留原成绩和绩点。
 
 教师个人范围内只能查询本人任教教学班的课程统计。学生在成绩发布后可查询对应统计，包括已分批发布的个人成绩。成绩导入模板随界面语言生成，中文和英文模板均可跨语言上传。旧版中文列名继续有效，分项名称按成绩单原文填写。导入时先校验整份文件，有错误时不会写入其中任何一行。
 

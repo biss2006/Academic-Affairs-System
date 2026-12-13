@@ -2,6 +2,7 @@ using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Jiaowu.Api.Modules.Grades.Application;
 
@@ -13,6 +14,17 @@ internal sealed class GradeSheetAccess(AppDbContext db, ICurrentUserDataScope cu
     public IQueryable<GradeSheet> AccessibleSheets() =>
         db.GradeSheets.Where(x => AccessibleTasks().Any(task =>
             task.Id == x.TeachingTaskId));
+
+    public IQueryable<GradeSheet> ForEditing() =>
+        AccessibleSheets()
+            .Include(x => x.Items.OrderBy(item => item.SortOrder).ThenBy(item => item.Id))
+            .Include(x => x.Records)
+            .ThenInclude(x => x.ItemScores)
+            .Include(x => x.Records)
+            .ThenInclude(x => x.ScoreSubmissions)
+            .Include(x => x.TeachingTask)
+            .ThenInclude(x => x!.Teachers)
+            .ThenInclude(x => x.Teacher);
 
     public bool CanInitialize(TeachingTask task) =>
         currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin) ||

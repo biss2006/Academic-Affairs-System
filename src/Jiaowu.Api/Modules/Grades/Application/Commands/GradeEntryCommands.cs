@@ -102,7 +102,7 @@ internal sealed class GradeEntryCommands(
                 items))
             return GradeEntryResult.Invalid(SharedResourceText.Get("Grades.Errors.CourseworkFinalExamAndComponentWeightsMustTotal100"));
 
-        var sheet = await LoadSheetAsync(id, cancellationToken);
+        var sheet = await access.ForEditing().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (sheet is null) return GradeEntryResult.NotFound;
         if (!access.CanEditScores(sheet.TeachingTask!)) return GradeEntryResult.Forbidden;
         if (sheet.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned))
@@ -147,7 +147,7 @@ internal sealed class GradeEntryCommands(
         GradeRecordsRequest request,
         CancellationToken cancellationToken)
     {
-        var sheet = await LoadSheetAsync(id, cancellationToken);
+        var sheet = await access.ForEditing().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (sheet is null) return GradeEntryResult.NotFound;
         if (!access.CanEditScores(sheet.TeachingTask!)) return GradeEntryResult.Forbidden;
         if (sheet.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned))
@@ -241,18 +241,6 @@ internal sealed class GradeEntryCommands(
         }
         return await SaveAsync(id, false, cancellationToken);
     }
-
-    private Task<GradeSheet?> LoadSheetAsync(Guid id, CancellationToken cancellationToken) =>
-        access.AccessibleSheets()
-            .Include(x => x.Items)
-            .Include(x => x.Records)
-            .ThenInclude(x => x.ItemScores)
-            .Include(x => x.Records)
-            .ThenInclude(x => x.ScoreSubmissions)
-            .Include(x => x.TeachingTask)
-            .ThenInclude(x => x!.Teachers)
-            .ThenInclude(x => x.Teacher)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
     private async Task<GradeEntryResult> SaveAsync(
         Guid id,

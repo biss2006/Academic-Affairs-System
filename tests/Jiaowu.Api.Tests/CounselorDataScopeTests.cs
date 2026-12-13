@@ -112,6 +112,47 @@ public sealed class CounselorDataScopeTests
     }
 
     [Fact]
+    public async Task Counselor_grade_batches_count_and_preview_only_managed_students()
+    {
+        await using var fixture = await CounselorFixture.CreateAsync();
+        var db = fixture.Db;
+        var records = await db.GradeRecords.Where(x => x.GradeSheetId == fixture.GradeSheet.Id).ToListAsync();
+        var unmanaged = records.Single(x => x.StudentId == fixture.UnmanagedStudent.Id);
+        unmanaged.PublishedAt = DateTime.UtcNow;
+        db.GradeSubmissionBatches.AddRange(
+            new GradeSubmissionBatch
+            {
+                GradeSheetId = fixture.GradeSheet.Id,
+                SubmittedByUserId = fixture.Scope.Current.UserId,
+                Records = records.Select(x => new GradeSubmissionBatchRecord { GradeRecordId = x.Id }).ToList()
+            },
+            new GradeSubmissionBatch
+            {
+                GradeSheetId = fixture.GradeSheet.Id,
+                Status = GradeSheetStatus.Approved,
+                SubmittedByUserId = fixture.Scope.Current.UserId,
+                Records = [new GradeSubmissionBatchRecord { GradeRecordId = unmanaged.Id }]
+            });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var controller = new GradesController(db, fixture.Scope);
+        var hidden = Assert.IsType<OkObjectResult>(await controller.GetSheets(fixture.Term.Id, GradeSheetStatus.Approved));
+        Assert.Equal(0, Assert.IsType<PagedResult<object>>(hidden.Value).Total);
+        var visible = Assert.IsType<OkObjectResult>(await controller.GetSheets(fixture.Term.Id, GradeSheetStatus.Submitted));
+        var summary = JsonSerializer.SerializeToElement(Assert.Single(Assert.IsType<PagedResult<object>>(visible.Value).Items))
+            .GetProperty("Sheet");
+        Assert.Equal(1, summary.GetProperty("PendingBatchCount").GetInt32());
+        Assert.Equal(0, summary.GetProperty("ApprovedBatchCount").GetInt32());
+        Assert.Equal(0, summary.GetProperty("PartialPublishedStudentCount").GetInt32());
+        var detail = Assert.IsType<OkObjectResult>(await controller.GetSheet(fixture.GradeSheet.Id));
+        var batch = Assert.Single(JsonSerializer.SerializeToElement(detail.Value)
+            .GetProperty("Sheet").GetProperty("SubmissionBatches").EnumerateArray());
+        Assert.Equal(1, batch.GetProperty("StudentCount").GetInt32());
+        var student = Assert.Single(batch.GetProperty("Students").EnumerateArray());
+        Assert.Equal(fixture.ManagedStudent.StudentNumber, student.GetProperty("StudentNumber").GetString());
+    }
+
+    [Fact]
     public async Task Counselor_course_statistics_contains_every_managed_class_in_sheet()
     {
         await using var fixture = await CounselorFixture.CreateAsync();
