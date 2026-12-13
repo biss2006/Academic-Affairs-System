@@ -2,6 +2,7 @@ using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Modules.Approvals.Application.Queries;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -46,12 +47,8 @@ public sealed class ApprovalApplicationWindowsController(AppDbContext db) : Cont
 
     private static DateTimeOffset? AsOffset(DateTime? value) => value is null ? null : new DateTimeOffset(DateTime.SpecifyKind(value.Value, DateTimeKind.Utc));
 
-    public static async Task<bool> IsOpenAsync(AppDbContext db, string type, DateTime nowUtc, CancellationToken ct)
-    {
-        var window = await db.ApprovalApplicationWindows.AsNoTracking().SingleOrDefaultAsync(x => x.ApprovalType == type, ct);
-        return window is null || ((!window.StartsAtUtc.HasValue || nowUtc >= window.StartsAtUtc.Value) &&
-                                  (!window.EndsAtUtc.HasValue || nowUtc < window.EndsAtUtc.Value));
-    }
+    public static Task<bool> IsOpenAsync(AppDbContext db, string type, DateTime nowUtc, CancellationToken ct) =>
+        ApprovalWindowQueries.IsOpenAsync(db, type, nowUtc, ct);
 }
 
 public sealed record ApprovalApplicationWindowRequest(DateTimeOffset? StartsAt, DateTimeOffset? EndsAt);

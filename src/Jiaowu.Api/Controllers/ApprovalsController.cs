@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Approvals.Application.Queries;
 using Jiaowu.Api.Modules.Approvals.Application;
 using Jiaowu.Api.Modules.Approvals.Application.Commands;
 using Jiaowu.Api.Infrastructure.Notifications;
@@ -36,7 +37,17 @@ public sealed partial class ApprovalsController(
     private const string Managers = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.CollegeAdmin;
     private const string Teachers = Managers + "," + SystemRoles.Teacher;
     private const string Students = Managers + "," + SystemRoles.Student;
-    private static readonly string[] ConfigurableTypes = ["CourseExemption", "DeferredExam", "CourseSubstitution"];
+    private CourseApprovalRouting Routing => new(db);
+    private CourseApplicationCommand Applications => new(db, scope.Current.UserId);
+
+    private ActionResult ApplicationResponse(ApplicationResult result) => result switch
+    {
+        ApplicationResult.Created created => Created(string.Empty, new { created.Id }),
+        ApplicationResult.StudentMissing => StudentNotFound(),
+        ApplicationResult.Conflict conflict => ConflictProblem(conflict.Detail),
+        ApplicationResult.InvalidFile error => BadRequest(new { message = error.Detail }),
+        _ => throw new ArgumentOutOfRangeException(nameof(result))
+    };
 
     private static readonly Expression<Func<CourseExemption, ApprovalItem>> ExemptionItem =
         x => new ApprovalItem(x.Id, "CourseExemption", SharedResourceText.Get("Approvals.Course.Exemption"),
@@ -68,32 +79,15 @@ public sealed partial class ApprovalsController(
 
     [HttpGet("workflow-settings")]
     [Authorize(Roles = SystemRoles.SuperAdmin)]
-    public async Task<ActionResult> GetWorkflowSettings(CancellationToken ct)
-    {
-        var settings = await db.ApprovalRouteSettings.AsNoTracking().ToListAsync(ct);
-        return Ok(ConfigurableTypes.Select(type => new
-        {
-            Type = type,
-            ReviewerRole = settings.FirstOrDefault(x => x.Type == type)?.ReviewerRole ?? "AnyManager"
-        }));
-    }
+    public async Task<ActionResult> GetWorkflowSettings(CancellationToken ct) =>
+        Ok(await Routing.SettingsAsync(ct));
 
     [HttpPut("workflow-settings/{type}")]
     [Authorize(Roles = SystemRoles.SuperAdmin)]
-    public async Task<ActionResult> UpdateWorkflowSetting(string type, ApprovalRouteSettingRequest request, CancellationToken ct)
-    {
-        if (!ConfigurableTypes.Contains(type) || request.ReviewerRole is not ("AnyManager" or SystemRoles.CollegeAdmin or SystemRoles.AcademicAdmin))
-            return ValidationProblem(SharedResourceText.Get("Approvals.Workflow.TypeOrRoleInvalid"));
-        var setting = await db.ApprovalRouteSettings.FirstOrDefaultAsync(x => x.Type == type, ct);
-        if (setting is null)
-        {
-            setting = new ApprovalRouteSetting { Type = type, ReviewerRole = request.ReviewerRole };
-            db.ApprovalRouteSettings.Add(setting);
-        }
-        else setting.ReviewerRole = request.ReviewerRole;
-        await db.SaveChangesAsync(ct);
-        return NoContent();
-    }
+    public async Task<ActionResult> UpdateWorkflowSetting(string type, ApprovalRouteSettingRequest request, CancellationToken ct) =>
+        await Routing.UpdateAsync(type, request.ReviewerRole, ct)
+            ? NoContent()
+            : ValidationProblem(SharedResourceText.Get("Approvals.Workflow.TypeOrRoleInvalid"));
 
     [HttpGet("forms/{type}/{id:guid}.docx")]
     public async Task<IActionResult> DownloadApprovalForm(string type, Guid id, CancellationToken ct)
@@ -1279,33 +1273,9 @@ public sealed partial class ApprovalsController(
         ApplyExemptionCore(new ExemptionRequest(req.TeachingTaskId, req.Reason), req.Files,
             new PreparedApprovalAttachments(configuration, environment, logger), ct);
 
-    private async Task<ActionResult> ApplyExemptionCore(ExemptionRequest req, IReadOnlyList<IFormFile>? files, PreparedApprovalAttachments? upload, CancellationToken ct)
-    {
-        await using var prepared = upload;
-        var studentId = await GetStudentIdAsync(ct);
-        if (studentId is null) return StudentNotFound();
-        if (!await IsStudentCourseAvailableForApplicationAsync(
-                studentId.Value, req.TeachingTaskId, ct))
-            return ConflictProblem(SharedResourceText.Get("Approvals.Course.NotInCurrentSchedule"));
-        if (await db.CourseExemptions.AnyAsync(x => x.StudentId == studentId && x.TeachingTaskId == req.TeachingTaskId && x.Status == ApprovalStatus.Submitted, ct))
-            return ConflictProblem(SharedResourceText.Get("Approvals.Exemption.AlreadyPending"));
-        var ex = new CourseExemption { StudentId = studentId.Value, TeachingTaskId = req.TeachingTaskId, Reason = req.Reason.Trim(), ReviewerRoleSnapshot = await ReviewerRoleForNewRequest("CourseExemption", ct) };
-        if (prepared is not null && files is not null)
-        {
-            var error = await prepared.PrepareAsync(db, "CourseExemption", ex.Id, scope.Current.UserId, files, ct);
-            if (error is not null) return BadRequest(new { message = error });
-        }
-        db.CourseExemptions.Add(ex);
-        prepared?.MarkSaveStarted();
-        await db.SaveChangesAsync(ct);
-        prepared?.MarkSaved();
-        // Reload to get nav properties for notification
-        var info = await db.CourseExemptions.Where(x => x.Id == ex.Id)
-            .Select(x => new { StudentName = x.Student!.Name, CourseName = x.TeachingTask!.Course!.Name })
-            .FirstAsync(ct);
-        await NotifyManagers("CourseExemption", ex.Id, "免修申请", $"{info.StudentName} 申请免修《{info.CourseName}》", ex.ReviewerRoleSnapshot, ct);
-        return Created("", new { ex.Id });
-    }
+    private async Task<ActionResult> ApplyExemptionCore(ExemptionRequest req, IReadOnlyList<IFormFile>? files, PreparedApprovalAttachments? upload, CancellationToken ct) =>
+        ApplicationResponse(await Applications.ApplyAsync(TaskApplicationKind.Exemption,
+            req.TeachingTaskId, req.Reason, files, upload, ct));
 
     [HttpPost("exemptions/{id:guid}/approve")]
     [Authorize(Roles = Managers)]
@@ -1344,32 +1314,9 @@ public sealed partial class ApprovalsController(
         ApplyDeferredCore(new ExemptionRequest(req.TeachingTaskId, req.Reason), req.Files,
             new PreparedApprovalAttachments(configuration, environment, logger), ct);
 
-    private async Task<ActionResult> ApplyDeferredCore(ExemptionRequest req, IReadOnlyList<IFormFile>? files, PreparedApprovalAttachments? upload, CancellationToken ct)
-    {
-        await using var prepared = upload;
-        var sid = await GetStudentIdAsync(ct);
-        if (sid is null) return StudentNotFound();
-        if (!await IsStudentCourseAvailableForApplicationAsync(
-                sid.Value, req.TeachingTaskId, ct))
-            return ConflictProblem(SharedResourceText.Get("Approvals.Course.NotInCurrentSchedule"));
-        if (await db.DeferredExams.AnyAsync(x => x.StudentId == sid && x.TeachingTaskId == req.TeachingTaskId && x.Status == ApprovalStatus.Submitted, ct))
-            return ConflictProblem(SharedResourceText.Get("Approvals.DeferredExam.AlreadyPending"));
-        var d = new DeferredExam { StudentId = sid.Value, TeachingTaskId = req.TeachingTaskId, Reason = req.Reason.Trim(), ReviewerRoleSnapshot = await ReviewerRoleForNewRequest("DeferredExam", ct) };
-        if (prepared is not null && files is not null)
-        {
-            var error = await prepared.PrepareAsync(db, "DeferredExam", d.Id, scope.Current.UserId, files, ct);
-            if (error is not null) return BadRequest(new { message = error });
-        }
-        db.DeferredExams.Add(d);
-        prepared?.MarkSaveStarted();
-        await db.SaveChangesAsync(ct);
-        prepared?.MarkSaved();
-        var info = await db.DeferredExams.Where(x => x.Id == d.Id)
-            .Select(x => new { StudentName = x.Student!.Name, CourseName = x.TeachingTask!.Course!.Name })
-            .FirstAsync(ct);
-        await NotifyManagers("DeferredExam", d.Id, "缓考申请", $"{info.StudentName} 申请《{info.CourseName}》缓考", d.ReviewerRoleSnapshot, ct);
-        return Created("", new { d.Id });
-    }
+    private async Task<ActionResult> ApplyDeferredCore(ExemptionRequest req, IReadOnlyList<IFormFile>? files, PreparedApprovalAttachments? upload, CancellationToken ct) =>
+        ApplicationResponse(await Applications.ApplyAsync(TaskApplicationKind.Deferred,
+            req.TeachingTaskId, req.Reason, files, upload, ct));
 
     [HttpPost("deferred/{id:guid}/approve")]
     [Authorize(Roles = Managers)]
@@ -1652,77 +1599,8 @@ public sealed partial class ApprovalsController(
     [HttpPost("substitutions")]
     [Authorize(Roles = SystemRoles.Student)]
     [ApprovalWindow("CourseSubstitution")]
-    public async Task<ActionResult> ApplySubstitution(SubstitutionRequest req, CancellationToken ct)
-    {
-        var sid = await GetStudentIdAsync(ct);
-        if (sid is null) return StudentNotFound();
-        if (req.OriginalCourseId == req.SubstituteCourseId)
-            return ConflictProblem(SharedResourceText.Get("Approvals.Substitution.CoursesMustDiffer"));
-        var isAssignedCourse = await db.TeachingTasks.AsNoTracking()
-            .AnyAsync(task =>
-                task.CourseId == req.OriginalCourseId &&
-                task.Status == TeachingTaskStatus.Published &&
-                !task.AcademicTerm!.IsArchived &&
-                (task.AcademicTerm.IsCurrent ||
-                 db.ScheduleEntries.Any(entry =>
-                     entry.TeachingTaskId == task.Id &&
-                     entry.SchedulePlan!.Status ==
-                         SchedulePlanStatus.Published)) &&
-                (task.Classes.Any(item =>
-                     item.AdministrativeClass!.Students.Any(student =>
-                         student.Id == sid.Value)) ||
-                 db.CourseEnrollments.Any(enrollment =>
-                     enrollment.StudentId == sid.Value &&
-                     enrollment.Status == CourseEnrollmentStatus.Enrolled &&
-                     enrollment.CourseSelectionOffering!.TeachingTaskId ==
-                         task.Id)),
-                ct);
-        var hasFailedOriginal = await db.GradeRecords.AsNoTracking()
-            .AnyAsync(record =>
-                record.StudentId == sid.Value &&
-                (record.PublishedAt != null ||
-                 record.GradeSheet!.Status == GradeSheetStatus.Published) &&
-                record.GradeSheet!.TeachingTask!.CourseId ==
-                    req.OriginalCourseId &&
-                (record.IsPassed == false || record.IsPassed == null && record.TotalScore < 60),
-                ct);
-        var canReplaceOriginal = isAssignedCourse || hasFailedOriginal;
-        if (!canReplaceOriginal)
-            return ConflictProblem(SharedResourceText.Get("Approvals.Substitution.OriginalCourseRequired"));
-        var hasPassedSubstitute = await db.GradeRecords.AsNoTracking()
-            .AnyAsync(x =>
-                x.StudentId == sid.Value &&
-                (x.PublishedAt != null ||
-                 x.GradeSheet!.Status == GradeSheetStatus.Published) &&
-                x.GradeSheet!.TeachingTask!.CourseId == req.SubstituteCourseId &&
-                (x.IsPassed == true || x.IsPassed == null && x.TotalScore >= 60),
-                ct);
-        if (!hasPassedSubstitute)
-            return ConflictProblem(SharedResourceText.Get("Approvals.Substitution.PassingPublishedGradeRequired"));
-        var applicant = await db.Students.AsNoTracking().Where(x => x.Id == sid.Value)
-            .Select(x => new { MajorId = x.AdministrativeClass!.MajorId, Grade = x.AdministrativeClass.Grade })
-            .FirstAsync(ct);
-        var rule = await db.CourseEquivalencyRules.AsNoTracking()
-            .Where(x => x.IsEnabled && x.OriginalCourseId == req.OriginalCourseId &&
-                        x.SubstituteCourseId == req.SubstituteCourseId)
-            .Where(x => !x.MajorId.HasValue || x.MajorId == applicant.MajorId)
-            .Where(x => !x.EffectiveGrade.HasValue || x.EffectiveGrade == applicant.Grade)
-            .OrderByDescending(x => x.MajorId.HasValue)
-            .ThenByDescending(x => x.EffectiveGrade.HasValue)
-            .FirstOrDefaultAsync(ct);
-        if (rule is null)
-            return ConflictProblem(SharedResourceText.Get("Approvals.Substitution.EquivalencyRuleMissing"));
-        if (await db.CourseSubstitutions.AnyAsync(x => x.StudentId == sid && x.OriginalCourseId == req.OriginalCourseId && x.Status == ApprovalStatus.Submitted, ct))
-            return ConflictProblem(SharedResourceText.Get("Approvals.Substitution.AlreadyPending"));
-        var cs = new CourseSubstitution { StudentId = sid.Value, OriginalCourseId = req.OriginalCourseId, SubstituteCourseId = req.SubstituteCourseId, CourseEquivalencyRuleId = rule.Id, Reason = req.Reason.Trim(), ReviewerRoleSnapshot = await ReviewerRoleForNewRequest("CourseSubstitution", ct) };
-        db.CourseSubstitutions.Add(cs);
-        await db.SaveChangesAsync(ct);
-        var info = await db.CourseSubstitutions.Where(x => x.Id == cs.Id)
-            .Select(x => new { StudentName = x.Student!.Name, SubName = x.SubstituteCourse!.Name, OrigName = x.OriginalCourse!.Name })
-            .FirstAsync(ct);
-        await NotifyManagers("CourseSubstitution", cs.Id, "课程替代申请", $"{info.StudentName} 申请用《{info.SubName}》替代《{info.OrigName}》", cs.ReviewerRoleSnapshot, ct);
-        return Created("", new { cs.Id });
-    }
+    public async Task<ActionResult> ApplySubstitution(SubstitutionRequest req, CancellationToken ct) =>
+        ApplicationResponse(await Applications.SubstituteAsync(req.OriginalCourseId, req.SubstituteCourseId, req.Reason, ct));
 
     [HttpPost("substitutions/{id:guid}/approve")]
     [Authorize(Roles = Managers)]
@@ -1741,23 +1619,7 @@ public sealed partial class ApprovalsController(
     {
         var sid = await GetStudentIdAsync(ct);
         if (sid is null) return StudentNotFound();
-        var courses = await db.TeachingTasks.AsNoTracking()
-            .Where(task =>
-                task.Status == TeachingTaskStatus.Published &&
-                !task.AcademicTerm!.IsArchived &&
-                (task.AcademicTerm.IsCurrent ||
-                 db.ScheduleEntries.Any(entry =>
-                     entry.TeachingTaskId == task.Id &&
-                     entry.SchedulePlan!.Status ==
-                         SchedulePlanStatus.Published)) &&
-                (task.Classes.Any(item =>
-                     item.AdministrativeClass!.Students.Any(student =>
-                         student.Id == sid.Value)) ||
-                 db.CourseEnrollments.Any(enrollment =>
-                     enrollment.StudentId == sid.Value &&
-                     enrollment.Status == CourseEnrollmentStatus.Enrolled &&
-                     enrollment.CourseSelectionOffering!.TeachingTaskId ==
-                         task.Id)))
+        var courses = await new CourseApplicationQueries(db).AvailableTasks(sid.Value)
             .OrderByDescending(x => x.AcademicTerm!.IsCurrent)
             .ThenByDescending(x => x.AcademicTerm!.StartDate)
             .ThenBy(x => x.Course!.Code)
@@ -1823,10 +1685,6 @@ public sealed partial class ApprovalsController(
     }
 
     // ═══════════════ Helpers ═══════════════
-    private async Task<string> ReviewerRoleForNewRequest(string type, CancellationToken ct) =>
-        await db.ApprovalRouteSettings.AsNoTracking().Where(x => x.Type == type)
-            .Select(x => x.ReviewerRole).FirstOrDefaultAsync(ct) ?? "AnyManager";
-
     private IQueryable<T> Scoped<T>(System.Linq.Expressions.Expression<Func<T, bool>> predicate) where T : class
     {
         var q = db.Set<T>().AsNoTracking().Where(predicate);
@@ -1848,37 +1706,8 @@ public sealed partial class ApprovalsController(
     }
 
     private async Task<Guid?> GetStudentIdAsync(CancellationToken ct) => await db.Students.Where(s => s.UserId == scope.Current.UserId).Select(s => (Guid?)s.Id).FirstOrDefaultAsync(ct);
-    private async Task<bool> IsStudentCourseAvailableForApplicationAsync(
-        Guid studentId,
-        Guid teachingTaskId,
-        CancellationToken ct) =>
-        await db.TeachingTasks.AsNoTracking().AnyAsync(task =>
-            task.Id == teachingTaskId &&
-            task.Status == TeachingTaskStatus.Published &&
-            !task.AcademicTerm!.IsArchived &&
-            (task.AcademicTerm.IsCurrent ||
-             db.ScheduleEntries.Any(entry =>
-                 entry.TeachingTaskId == task.Id &&
-                 entry.SchedulePlan!.Status == SchedulePlanStatus.Published)) &&
-            (task.Classes.Any(item =>
-                 item.AdministrativeClass!.Students.Any(student =>
-                     student.Id == studentId)) ||
-             db.CourseEnrollments.Any(enrollment =>
-                 enrollment.StudentId == studentId &&
-                 enrollment.Status == CourseEnrollmentStatus.Enrolled &&
-                 enrollment.CourseSelectionOffering!.TeachingTaskId ==
-                     task.Id)),
-            ct);
     private ActionResult StudentNotFound() => Conflict(new ProblemDetails { Title = SharedResourceText.Get("Approvals.Messages.StudentNotLinked"), Detail = SharedResourceText.Get("Grades.Errors.TheCurrentAccountIsNotLinkedToAValidStudentRecord"), Status = 409 });
 
-    private async Task NotifyManagers(string type, Guid id, NotificationText title, NotificationText content, string? reviewerRole, CancellationToken ct)
-    {
-        var linkUrl = $"/approvals?tab=pending&type={type}&id={id}";
-        if (reviewerRole is null or "AnyManager" or SystemRoles.CollegeAdmin)
-            await NotificationService.SendToRoleAsync(db, SystemRoles.CollegeAdmin, title, content, linkUrl: linkUrl, cancellationToken: ct, category: NotificationCategory.Approval);
-        if (reviewerRole is null or "AnyManager" or SystemRoles.AcademicAdmin)
-            await NotificationService.SendToRoleAsync(db, SystemRoles.AcademicAdmin, title, content, linkUrl: linkUrl, cancellationToken: ct, category: NotificationCategory.Approval);
-    }
     private async Task NotifyCollege(GradeModification gm, CancellationToken ct) { await NotificationService.SendToRoleAsync(db, SystemRoles.CollegeAdmin, NotificationText.Resource("Notifications.Templates.Approvals.GradeChangePending"), NotificationText.Resource("Notifications.Templates.Approvals.GradeChangePendingDetail", gm.GradeRecord!.Student!.Name, gm.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name, gm.CurrentScore, gm.RequestedScore), cancellationToken: ct, category: NotificationCategory.Grade); }
     private async Task NotifyRole(string role, NotificationText title, NotificationText content, CancellationToken ct) { await NotificationService.SendToRoleAsync(db, role, title, content, cancellationToken: ct, category: NotificationCategory.Approval); }
 

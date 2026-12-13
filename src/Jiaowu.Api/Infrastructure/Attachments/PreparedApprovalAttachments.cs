@@ -21,8 +21,14 @@ public sealed class PreparedApprovalAttachments : IAsyncDisposable
         this.logger = logger;
     }
 
-    public async Task<string?> PrepareAsync(AppDbContext db, string type, Guid applicationId, Guid userId, IReadOnlyList<IFormFile> files, CancellationToken ct, int existingCount = 0,
-        ApprovalAttachmentPolicy? policyOverride = null)
+    public Task<string?> PrepareAsync(AppDbContext db, string type, Guid applicationId, Guid userId, IReadOnlyList<IFormFile> files, CancellationToken ct, int existingCount = 0,
+        ApprovalAttachmentPolicy? policyOverride = null) =>
+        StageAsync(db, type, applicationId, userId, files, ct, item => db.ApprovalAttachments.Add(item), existingCount, policyOverride);
+
+    // Retriable transactions can stage metadata separately and reuse the same stored files on retry.
+    internal async Task<string?> StageAsync(AppDbContext db, string type, Guid applicationId, Guid userId,
+        IReadOnlyList<IFormFile> files, CancellationToken ct, Action<ApprovalAttachment> add,
+        int existingCount = 0, ApprovalAttachmentPolicy? policyOverride = null)
     {
         var policy = policyOverride ?? await db.ApprovalAttachmentPolicies.AsNoTracking().SingleOrDefaultAsync(x => x.ApprovalType == type, ct)
             ?? ApprovalAttachmentPoliciesController.Default(type);
@@ -39,7 +45,7 @@ public sealed class PreparedApprovalAttachments : IAsyncDisposable
             try { await storage.PutAsync(provider, key, stream, ct); }
             catch (Exception ex) { logger.LogWarning(ex, "Attachment write failed for {StorageKey}; check for an orphaned remote object.", key); throw; }
             written.Add((provider, key));
-            db.ApprovalAttachments.Add(new ApprovalAttachment { ApprovalType = type, ApprovalId = applicationId,
+            add(new ApprovalAttachment { ApprovalType = type, ApprovalId = applicationId,
                 UploadedByUserId = userId, FileName = file.FileName, Length = file.Length, StorageProvider = provider, StorageKey = key });
         }
         return null;

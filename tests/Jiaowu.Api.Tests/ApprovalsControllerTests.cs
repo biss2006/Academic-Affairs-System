@@ -474,16 +474,8 @@ public sealed class ApprovalsControllerTests
             SubstituteCourseId = fixture.SubstituteCourse.Id, Reason = "test" };
         fixture.Db.Add(request);
         await fixture.Db.SaveChangesAsync();
-        var path = Path.Combine(Path.GetTempPath(), $"jiaowu-approval-{Guid.NewGuid():N}.sqlite");
-        var connectionString = new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString();
-        try
+        await WithApprovalSnapshotAsync(fixture, async options =>
         {
-            await using (var snapshot = new SqliteConnection(connectionString))
-            {
-                await snapshot.OpenAsync();
-                ((SqliteConnection)fixture.Db.Database.GetDbConnection()).BackupDatabase(snapshot);
-            }
-            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connectionString).Options;
             var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             async Task<ActionResult> Review(bool approve)
             {
@@ -508,6 +500,49 @@ public sealed class ApprovalsControllerTests
             Assert.Equal(decision.ReviewedAt, saved.ReviewedAt);
             Assert.Single(await check.Notifications.ToListAsync());
             Assert.Empty(await check.GradeRecords.ToListAsync());
+        });
+    }
+
+    [Fact]
+    public async Task Competing_applications_create_one_request_and_one_set_of_notifications()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        await AddCourseReviewersAsync(fixture);
+        await WithApprovalSnapshotAsync(fixture, async options =>
+        {
+            var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            async Task<ActionResult> Submit()
+            {
+                await using var db = new AppDbContext(options);
+                var controller = new ApprovalsController(db, new StudentDataScope(fixture.Student.UserId!.Value));
+                await start.Task;
+                return await controller.ApplyExemption(new ExemptionRequest(fixture.CurrentTask.Id, "test"), default);
+            }
+            var first = Submit();
+            var second = Submit();
+            start.SetResult();
+            var results = await Task.WhenAll(first, second);
+            Assert.Single(results, x => x is CreatedResult);
+            Assert.Single(results, x => x is ConflictObjectResult);
+            await using var check = new AppDbContext(options);
+            Assert.Single(await check.CourseExemptions.ToListAsync());
+            Assert.Equal(3, await check.Notifications.CountAsync());
+        });
+    }
+
+    private static async Task WithApprovalSnapshotAsync(ApprovalFixture fixture, Func<DbContextOptions<AppDbContext>, Task> run)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"jiaowu-approval-{Guid.NewGuid():N}.sqlite");
+        var connectionString = new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString();
+        try
+        {
+            await using (var snapshot = new SqliteConnection(connectionString))
+            {
+                await snapshot.OpenAsync();
+                ((SqliteConnection)fixture.Db.Database.GetDbConnection()).BackupDatabase(snapshot);
+            }
+            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connectionString).Options;
+            await run(options);
         }
         finally
         {
@@ -683,6 +718,135 @@ public sealed class ApprovalsControllerTests
             Assert.Equal(new byte[] { 1, 2, 3 }, ((MemoryStream)context.Response.Body).ToArray());
         }
         finally { Directory.Delete(directory, true); }
+    }
+
+    private static async Task<(Guid College, Guid Academic, Guid Both, Guid Other)> AddCourseReviewersAsync(ApprovalFixture fixture)
+    {
+        var db = fixture.Db;
+        var collegeRole = new ApplicationRole { Id = Guid.NewGuid(), Name = SystemRoles.CollegeAdmin };
+        var academicRole = new ApplicationRole { Id = Guid.NewGuid(), Name = SystemRoles.AcademicAdmin };
+        var otherCollege = new College { Code = "OTHER", Name = "Other" };
+        db.AddRange(collegeRole, academicRole, otherCollege);
+        await db.SaveChangesAsync();
+        Guid Add(string name, Guid? collegeId, bool enabled, params ApplicationRole[] roles)
+        {
+            var user = new ApplicationUser
+            {
+                Id = Guid.NewGuid(), UserName = name, NormalizedUserName = name.ToUpperInvariant(),
+                DisplayName = name, CollegeId = collegeId, IsEnabled = enabled
+            };
+            db.Users.Add(user);
+            foreach (var role in roles)
+                db.UserRoles.Add(new() { UserId = user.Id, RoleId = role.Id });
+            return user.Id;
+        }
+        var college = Add("college", fixture.CurrentCourse.CollegeId, true, collegeRole);
+        var academic = Add("academic", null, true, academicRole);
+        var both = Add("both", fixture.CurrentCourse.CollegeId, true, academicRole, collegeRole);
+        var other = Add("outside", otherCollege.Id, true, collegeRole);
+        Add("disabled", fixture.CurrentCourse.CollegeId, false, collegeRole);
+        Add("unassigned", null, true, collegeRole);
+        await db.SaveChangesAsync();
+        return (college, academic, both, other);
+    }
+
+    [Fact]
+    public void Course_application_eligibility_translates_with_mysql()
+    {
+        using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseMySQL("Server=localhost;Database=jiaowu;").Options);
+        var queries = new Jiaowu.Api.Modules.Approvals.Application.Queries.CourseApplicationQueries(db);
+        var sql = queries.AvailableTasks(Guid.NewGuid()).Select(x => new { x.Course!.Name, x.Course.CollegeId }).ToQueryString();
+        Assert.Contains("CourseEnrollments", sql);
+        Assert.Contains("ScheduleEntries", sql);
+        Assert.Contains("IsArchived", sql);
+    }
+
+    [Fact]
+    public async Task Application_notifications_match_routing_scope_and_are_unique_per_account()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var db = fixture.Db;
+        var reviewers = await AddCourseReviewersAsync(fixture);
+        var request = new ExemptionRequest(fixture.CurrentTask.Id, "test");
+        var manager = new ApprovalsController(db, new ManagerDataScope());
+        Assert.IsType<NoContentResult>(await manager.UpdateWorkflowSetting(
+            "DeferredExam", new ApprovalRouteSettingRequest(SystemRoles.CollegeAdmin), default));
+        Assert.IsType<CreatedResult>(await fixture.Controller.ApplyExemption(request, default));
+        Assert.IsType<ConflictObjectResult>(await fixture.Controller.ApplyExemption(request, default));
+        var exemption = await db.CourseExemptions.SingleAsync();
+        var messages = await db.Notifications.Include(x => x.Translations).ToListAsync();
+        Assert.Equal(new[] { reviewers.College, reviewers.Academic, reviewers.Both }.Order(),
+            messages.Select(x => x.UserId).Order());
+        Assert.All(messages, message =>
+        {
+            Assert.Equal(NotificationCategory.Approval, message.Category);
+            Assert.Equal($"/approvals?tab=pending&type=CourseExemption&id={exemption.Id}", message.LinkUrl);
+            var english = Assert.Single(message.Translations, x => x.Culture == "en-US");
+            Assert.Equal("Course exemption request", english.Title);
+            Assert.Contains(fixture.CurrentCourse.Name, english.Content);
+            Assert.Contains(fixture.Student.Name, english.Content);
+        });
+        Assert.IsType<CreatedResult>(await fixture.Controller.ApplyDeferred(request, default));
+        var deferred = await db.DeferredExams.SingleAsync();
+        Assert.Equal(SystemRoles.CollegeAdmin, deferred.ReviewerRoleSnapshot);
+        var ids = await db.Notifications.Where(x => x.LinkUrl == $"/approvals?tab=pending&type=DeferredExam&id={deferred.Id}")
+            .Select(x => x.UserId).ToListAsync();
+        Assert.Equal(new[] { reviewers.College, reviewers.Both }.Order(), ids.Order());
+    }
+
+    [Fact]
+    public async Task Failed_reviewer_notification_rolls_back_request_and_removes_staged_file()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var db = fixture.Db;
+        await AddCourseReviewersAsync(fixture);
+        var directory = Directory.CreateTempSubdirectory("jiaowu-course-approval-");
+        try
+        {
+            var config = new ConfigurationBuilder().AddInMemoryCollection(
+                new Dictionary<string, string?> { ["Attachments:LocalPath"] = directory.FullName }).Build();
+            var env = new AttachmentTestEnvironment { ContentRootPath = directory.FullName };
+            CourseApplicationWithAttachments Form() => new()
+            {
+                TeachingTaskId = fixture.CurrentTask.Id, Reason = "test",
+                Files = [new FormFile(new MemoryStream([1, 2]), 0, 2, "files", "proof.pdf")]
+            };
+            await db.Database.ExecuteSqlRawAsync("""
+                CREATE TRIGGER fail_submission BEFORE INSERT ON Notifications
+                BEGIN SELECT RAISE(ABORT, 'submission notification failure'); END;
+                """);
+            var error = await Assert.ThrowsAsync<DbUpdateException>(() => fixture.Controller.ApplyDeferredWithAttachments(
+                Form(), config, env, NullLogger<ApprovalsController>.Instance, default));
+            Assert.Contains("submission notification failure", error.InnerException?.Message);
+            Assert.Empty(directory.GetFiles());
+            Assert.Empty(await db.DeferredExams.ToListAsync());
+            Assert.Empty(await db.ApprovalAttachments.ToListAsync());
+            Assert.Empty(await db.Notifications.ToListAsync());
+
+            await db.Database.ExecuteSqlRawAsync("DROP TRIGGER fail_submission");
+            var closed = new ApprovalApplicationWindow { ApprovalType = "DeferredExam", EndsAtUtc = DateTime.UtcNow.AddMinutes(-1) };
+            db.ApprovalApplicationWindows.Add(closed);
+            await db.SaveChangesAsync();
+            Assert.IsType<ConflictObjectResult>(await fixture.Controller.ApplyDeferredWithAttachments(
+                Form(), config, env, NullLogger<ApprovalsController>.Instance, default));
+            Assert.Empty(directory.GetFiles());
+            Assert.Empty(await db.ApprovalAttachments.ToListAsync());
+            db.ApprovalApplicationWindows.Remove(closed);
+            await db.SaveChangesAsync();
+            Assert.IsType<CreatedResult>(await fixture.Controller.ApplyDeferredWithAttachments(
+                Form(), config, env, NullLogger<ApprovalsController>.Instance, default));
+            Assert.IsType<ConflictObjectResult>(await fixture.Controller.ApplyDeferredWithAttachments(
+                Form(), config, env, NullLogger<ApprovalsController>.Instance, default));
+            var attachment = await db.ApprovalAttachments.SingleAsync();
+            Assert.Equal(attachment.StorageKey, Assert.Single(directory.GetFiles()).Name);
+            Assert.Equal((await db.DeferredExams.SingleAsync()).Id, attachment.ApprovalId);
+        }
+        finally
+        {
+            foreach (var file in directory.GetFiles()) file.Delete();
+            directory.Delete();
+        }
     }
 
     [Fact]

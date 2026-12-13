@@ -184,4 +184,10 @@
   <data name="Notifications.Templates.Grades.BatchApprovedDetail" xml:space="preserve"><value>《{0}》的部分学生成绩已通过学院审核，等待校级发布。</value></data>
   <data name="Notifications.Templates.Grades.BatchReturned" xml:space="preserve"><value>部分成绩被退回</value></data>
   <data name="Notifications.Templates.Grades.BatchReturnedDetail" xml:space="preserve"><value>《{0}》的部分学生成绩被退回：{1}</value></data>
+  <data name="Notifications.Templates.Approvals.ExemptionPending" xml:space="preserve"><value>免修申请</value></data>
+  <data name="Notifications.Templates.Approvals.ExemptionPendingDetail" xml:space="preserve"><value>{0} 申请免修《{1}》</value></data>
+  <data name="Notifications.Templates.Approvals.DeferredPending" xml:space="preserve"><value>缓考申请</value></data>
+  <data name="Notifications.Templates.Approvals.DeferredPendingDetail" xml:space="preserve"><value>{0} 申请《{1}》缓考</value></data>
+  <data name="Notifications.Templates.Approvals.SubstitutionPending" xml:space="preserve"><value>课程替代申请</value></data>
+  <data name="Notifications.Templates.Approvals.SubstitutionPendingDetail" xml:space="preserve"><value>{0} 申请用《{1}》替代《{2}》</value></data>
 </root>

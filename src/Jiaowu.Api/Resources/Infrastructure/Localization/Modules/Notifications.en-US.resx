@@ -184,4 +184,10 @@ Prioritize entering retake grades for the following students graduating in {3} a
   <data name="Notifications.Templates.Grades.BatchApprovedDetail" xml:space="preserve"><value>The college has approved a batch of grades for “{0}”. University publication is pending.</value></data>
   <data name="Notifications.Templates.Grades.BatchReturned" xml:space="preserve"><value>Partial grades returned</value></data>
   <data name="Notifications.Templates.Grades.BatchReturnedDetail" xml:space="preserve"><value>A batch of grades for “{0}” was returned for revision. Reason: {1}</value></data>
+  <data name="Notifications.Templates.Approvals.ExemptionPending" xml:space="preserve"><value>Course exemption request</value></data>
+  <data name="Notifications.Templates.Approvals.ExemptionPendingDetail" xml:space="preserve"><value>{0} requested an exemption from {1}.</value></data>
+  <data name="Notifications.Templates.Approvals.DeferredPending" xml:space="preserve"><value>Deferred exam request</value></data>
+  <data name="Notifications.Templates.Approvals.DeferredPendingDetail" xml:space="preserve"><value>{0} requested a deferred exam for {1}.</value></data>
+  <data name="Notifications.Templates.Approvals.SubstitutionPending" xml:space="preserve"><value>Course substitution request</value></data>
+  <data name="Notifications.Templates.Approvals.SubstitutionPendingDetail" xml:space="preserve"><value>{0} requested to use {1} in place of {2}.</value></data>
 </root>
