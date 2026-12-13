@@ -198,4 +198,10 @@
   <data name="Approvals.Workflow.TypeOrRoleInvalid" xml:space="preserve"><value>The approval type or reviewer role is invalid.</value></data>
   <data name="ApprovalsAudit.Messages.UnsupportedApprovalType" xml:space="preserve"><value>This approval type is unsupported.</value></data>
   <data name="Archives.Messages.ReasonRequired" xml:space="preserve"><value>Enter a reason for archiving or restoring the record.</value></data>
+  <data name="Approvals.Course.PublishedGrade" xml:space="preserve"><value>This student’s grade has been published. Use the grade correction process instead of changing it through an exemption or deferred exam approval.</value></data>
+  <data name="Approvals.Course.Exemption" xml:space="preserve"><value>Course exemption</value></data>
+  <data name="Approvals.Course.Deferred" xml:space="preserve"><value>Deferred exam</value></data>
+  <data name="Approvals.Course.Substitution" xml:space="preserve"><value>Course substitution</value></data>
+  <data name="Approvals.Course.TaskTitle" xml:space="preserve"><value>{0} — {1}</value></data>
+  <data name="Approvals.Course.SubstitutionTitle" xml:space="preserve"><value>{0} — {1} → {2}</value></data>
 </root>

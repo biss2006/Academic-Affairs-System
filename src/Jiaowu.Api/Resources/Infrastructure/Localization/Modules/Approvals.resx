@@ -198,4 +198,10 @@
   <data name="Approvals.Workflow.TypeOrRoleInvalid" xml:space="preserve"><value>审批类型或审核角色无效。</value></data>
   <data name="ApprovalsAudit.Messages.UnsupportedApprovalType" xml:space="preserve"><value>不支持的审批类型。</value></data>
   <data name="Archives.Messages.ReasonRequired" xml:space="preserve"><value>请填写归档或恢复原因。</value></data>
+  <data name="Approvals.Course.PublishedGrade" xml:space="preserve"><value>该学生的课程成绩已发布，不能通过免修或缓考审批直接修改。请按成绩更正流程处理。</value></data>
+  <data name="Approvals.Course.Exemption" xml:space="preserve"><value>免修</value></data>
+  <data name="Approvals.Course.Deferred" xml:space="preserve"><value>缓考</value></data>
+  <data name="Approvals.Course.Substitution" xml:space="preserve"><value>课程替代</value></data>
+  <data name="Approvals.Course.TaskTitle" xml:space="preserve"><value>{0} — 《{1}》</value></data>
+  <data name="Approvals.Course.SubstitutionTitle" xml:space="preserve"><value>{0} — 《{1}》→《{2}》</value></data>
 </root>

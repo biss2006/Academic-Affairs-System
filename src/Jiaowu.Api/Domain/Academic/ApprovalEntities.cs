@@ -31,8 +31,19 @@ public sealed class StudentLeave : EntityBase
 public enum StudentLeaveType { Sick = 1, Personal = 2, Official = 3, Bereavement = 4, Other = 5 }
 public enum StudentLeaveStatus { Submitted = 1, Approved = 2, Rejected = 3, Withdrawn = 4 }
 
+public interface ICourseApproval
+{
+    Guid Id { get; }
+    Guid StudentId { get; }
+    string? ReviewerRoleSnapshot { get; }
+    ApprovalStatus Status { get; set; }
+    string? ReviewComment { get; set; }
+    DateTime? ReviewedAt { get; set; }
+    Guid? ReviewedByUserId { get; set; }
+}
+
 // ═══════════════ 免修 ═══════════════
-public sealed class CourseExemption : EntityBase
+public sealed class CourseExemption : EntityBase, ICourseApproval
 {
     public string? ReviewerRoleSnapshot { get; set; }
     public Guid StudentId { get; set; }
@@ -48,7 +59,7 @@ public sealed class CourseExemption : EntityBase
 }
 
 // ═══════════════ 缓考 ═══════════════
-public sealed class DeferredExam : EntityBase
+public sealed class DeferredExam : EntityBase, ICourseApproval
 {
     public string? ReviewerRoleSnapshot { get; set; }
     public Guid StudentId { get; set; }
@@ -103,7 +114,7 @@ public sealed class GradeAppeal : EntityBase
 }
 
 // ═══════════════ 课程替代 ═══════════════
-public sealed class CourseSubstitution : EntityBase
+public sealed class CourseSubstitution : EntityBase, ICourseApproval
 {
     public string? ReviewerRoleSnapshot { get; set; }
     public Guid StudentId { get; set; }

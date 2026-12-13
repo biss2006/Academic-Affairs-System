@@ -351,6 +351,173 @@ public sealed class ApprovalsControllerTests
     }
 
     [Fact]
+    public void Course_review_scope_and_role_filters_translate_with_mysql()
+    {
+        using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseMySQL("Server=localhost;Database=jiaowu;").Options);
+        var access = new Jiaowu.Api.Modules.Approvals.Application.CourseApprovalAccess(
+            db, new CollegeDataScope(Guid.NewGuid()).Current);
+        foreach (var sql in new[] { access.Pending(access.Exemptions).ToQueryString(),
+                     access.Pending(access.Deferred).ToQueryString(), access.Pending(access.Substitutions).ToQueryString() })
+        {
+            Assert.Contains("CollegeId", sql);
+            Assert.Contains("ReviewerRoleSnapshot", sql);
+            Assert.Contains("Status", sql);
+        }
+    }
+
+    [Fact]
+    public async Task Pending_course_list_and_deep_link_share_localized_details_and_role_snapshot()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var request = new DeferredExam { StudentId = fixture.Student.Id, TeachingTaskId = fixture.CurrentTask.Id,
+            ReviewerRoleSnapshot = SystemRoles.AcademicAdmin, Reason = "original" };
+        fixture.Db.Add(request);
+        await fixture.Db.SaveChangesAsync();
+        var college = new ApprovalsController(fixture.Db, new CollegeDataScope(fixture.CurrentCourse.CollegeId));
+        Assert.IsType<NotFoundResult>((await college.GetPendingItem("DeferredExam", request.Id, default)).Result);
+        Assert.IsType<ForbidResult>(await college.ApproveDeferred(request.Id, default));
+        var manager = new ApprovalsController(fixture.Db, new ManagerDataScope());
+        var original = CultureInfo.CurrentUICulture;
+        try
+        {
+            foreach (var culture in new[] { "zh-CN", "en-US", "zh-CN" })
+            {
+                CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+                var page = await manager.GetPending(1, 20, default, type: "DeferredExam");
+                var item = Assert.Single(Assert.IsType<ApprovalPendingResult>(Assert.IsType<OkObjectResult>(page.Result).Value).Items);
+                var link = await manager.GetPendingItem("DeferredExam", request.Id, default);
+                var detail = Assert.IsType<ApprovalItem>(Assert.IsType<OkObjectResult>(link.Result).Value);
+                Assert.Equal(culture == "en-US" ? "Deferred exam" : "缓考", item.Label);
+                Assert.Equal(item.Label, detail.Label);
+                Assert.Equal(item.Title, detail.Title);
+                Assert.Equal("original", detail.Desc);
+            }
+        }
+        finally { CultureInfo.CurrentUICulture = original; }
+    }
+
+    [Fact]
+    public async Task Course_review_rolls_back_grade_and_event_when_notification_fails()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var db = fixture.Db;
+        var request = new CourseExemption { StudentId = fixture.Student.Id, TeachingTaskId = fixture.CurrentTask.Id, Reason = "test" };
+        var sheet = new GradeSheet { TeachingTaskId = request.TeachingTaskId };
+        var record = new GradeRecord { GradeSheetId = sheet.Id, StudentId = request.StudentId, TotalScore = 82 };
+        db.AddRange(request, sheet, record);
+        await db.SaveChangesAsync();
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER fail_review BEFORE INSERT ON Notifications
+            BEGIN SELECT RAISE(ABORT, 'notification failure'); END;
+            """);
+        var manager = new ApprovalsController(db, new ManagerDataScope());
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => manager.ApproveExemption(request.Id, default));
+        Assert.Contains("notification failure", error.InnerException?.Message);
+        db.ChangeTracker.Clear();
+        Assert.Equal(ApprovalStatus.Submitted, (await db.CourseExemptions.SingleAsync()).Status);
+        Assert.Equal(82m, (await db.GradeRecords.SingleAsync()).TotalScore);
+        Assert.Empty(await db.ApprovalReviewEvents.ToListAsync());
+        Assert.Empty(await db.Notifications.ToListAsync());
+
+        await db.Database.ExecuteSqlRawAsync("DROP TRIGGER fail_review");
+        Assert.IsType<NoContentResult>(await manager.ApproveExemption(request.Id, default));
+        Assert.IsType<ConflictObjectResult>(await manager.RejectExemption(request.Id, new ReviewBody("duplicate"), default));
+        db.ChangeTracker.Clear();
+        var applied = await db.GradeRecords.SingleAsync();
+        Assert.Equal(GradeExamStatus.Exempt, applied.ExamStatus);
+        Assert.Null(applied.TotalScore);
+        var review = await db.ApprovalReviewEvents.SingleAsync();
+        Assert.True(review.Approved);
+        Assert.Equal(request.Id, review.ApprovalId);
+        var message = await db.Notifications.Include(x => x.Translations).SingleAsync();
+        Assert.Equal(fixture.Student.UserId, message.UserId);
+        Assert.Equal("/approvals", message.LinkUrl);
+        Assert.Contains(message.Translations, x => x.Culture == "en-US" && x.Title != message.Title);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Course_review_preserves_published_grades_and_allows_rejection(bool fullSheet)
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var db = fixture.Db;
+        var sheet = new GradeSheet { TeachingTaskId = fixture.CurrentTask.Id,
+            Status = fullSheet ? GradeSheetStatus.Published : GradeSheetStatus.Draft };
+        var record = new GradeRecord { GradeSheetId = sheet.Id, StudentId = fixture.Student.Id,
+            TotalScore = 82, PublishedAt = fullSheet ? null : DateTime.UtcNow };
+        var exemption = new CourseExemption { StudentId = record.StudentId, TeachingTaskId = sheet.TeachingTaskId, Reason = "test" };
+        var deferred = new DeferredExam { StudentId = record.StudentId, TeachingTaskId = sheet.TeachingTaskId, Reason = "test" };
+        db.AddRange(sheet, record, exemption, deferred);
+        await db.SaveChangesAsync();
+        var manager = new ApprovalsController(db, new ManagerDataScope());
+        Assert.IsType<ConflictObjectResult>(await manager.ApproveExemption(exemption.Id, default));
+        Assert.IsType<ConflictObjectResult>(await manager.ApproveDeferred(deferred.Id, default));
+        Assert.Empty(await db.ApprovalReviewEvents.ToListAsync());
+        Assert.Empty(await db.Notifications.ToListAsync());
+        Assert.IsType<NoContentResult>(await manager.RejectDeferred(deferred.Id, new ReviewBody("  "), default));
+        db.ChangeTracker.Clear();
+        var unchanged = await db.GradeRecords.SingleAsync();
+        Assert.Equal(82m, unchanged.TotalScore);
+        Assert.Equal(GradeExamStatus.Normal, unchanged.ExamStatus);
+        Assert.Equal(ApprovalStatus.Submitted, (await db.CourseExemptions.SingleAsync()).Status);
+        Assert.Equal(ApprovalStatus.Rejected, (await db.DeferredExams.SingleAsync()).Status);
+        Assert.False(string.IsNullOrWhiteSpace((await db.Notifications.SingleAsync()).Content));
+    }
+
+    [Fact]
+    public async Task Competing_reviews_of_one_substitution_commit_one_decision_and_notification()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var request = new CourseSubstitution { StudentId = fixture.Student.Id, OriginalCourseId = fixture.CurrentCourse.Id,
+            SubstituteCourseId = fixture.SubstituteCourse.Id, Reason = "test" };
+        fixture.Db.Add(request);
+        await fixture.Db.SaveChangesAsync();
+        var path = Path.Combine(Path.GetTempPath(), $"jiaowu-approval-{Guid.NewGuid():N}.sqlite");
+        var connectionString = new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString();
+        try
+        {
+            await using (var snapshot = new SqliteConnection(connectionString))
+            {
+                await snapshot.OpenAsync();
+                ((SqliteConnection)fixture.Db.Database.GetDbConnection()).BackupDatabase(snapshot);
+            }
+            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connectionString).Options;
+            var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            async Task<ActionResult> Review(bool approve)
+            {
+                await using var db = new AppDbContext(options);
+                var manager = new ApprovalsController(db, new ManagerDataScope());
+                await start.Task;
+                return approve ? await manager.ApproveSubstitution(request.Id, default)
+                    : await manager.RejectSubstitution(request.Id, new ReviewBody("no"), default);
+            }
+            var approve = Review(true);
+            var reject = Review(false);
+            start.SetResult();
+            var results = await Task.WhenAll(approve, reject);
+            Assert.Single(results, x => x is NoContentResult);
+            Assert.Single(results, x => x is ConflictObjectResult);
+            await using var check = new AppDbContext(options);
+            var decision = await check.ApprovalReviewEvents.SingleAsync();
+            var saved = await check.CourseSubstitutions.SingleAsync();
+            Assert.Equal(results[0] is NoContentResult, decision.Approved);
+            Assert.Equal(decision.Approved ? ApprovalStatus.Approved : ApprovalStatus.Rejected, saved.Status);
+            Assert.Equal(decision.ReviewerUserId, saved.ReviewedByUserId);
+            Assert.Equal(decision.ReviewedAt, saved.ReviewedAt);
+            Assert.Single(await check.Notifications.ToListAsync());
+            Assert.Empty(await check.GradeRecords.ToListAsync());
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(path + "-wal");
+            File.Delete(path + "-shm");
+        }
+    }
+
+    [Fact]
     public async Task Course_approvals_save_optional_approval_comments_for_word_forms()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();
