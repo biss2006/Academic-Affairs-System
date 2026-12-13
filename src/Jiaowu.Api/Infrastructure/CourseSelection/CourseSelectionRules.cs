@@ -5,6 +5,8 @@ namespace Jiaowu.Api.Infrastructure.CourseSelection;
 
 public static class CourseSelectionRules
 {
+    public const int MaximumRetakeOverlapPercent = 50;
+
     public static bool IsSelectionOpen(CourseSelectionRound round, DateTime nowUtc) =>
         round.Status == CourseSelectionRoundStatus.Open &&
         nowUtc >= round.StartsAt &&
@@ -63,6 +65,8 @@ public static class CourseSelectionRules
         foreach (var candidate in candidateEntries)
         {
             totalCandidatePeriods += candidate.PeriodCount;
+            // Multiple selected classes can overlap the same candidate period.
+            var occupied = new HashSet<int>();
             foreach (var selected in selectedByDay[candidate.DayOfWeek])
             {
                 if (!ScheduleConflictDetector.TimeOverlaps(candidate, selected))
@@ -73,9 +77,10 @@ public static class CourseSelectionRules
                 var overlapEnd = Math.Min(
                     candidate.StartPeriod + candidate.PeriodCount,
                     selected.StartPeriod + selected.PeriodCount);
-                if (overlapEnd > overlapStart)
-                    overlappedPeriods += overlapEnd - overlapStart;
+                for (var period = overlapStart; period < overlapEnd; period++)
+                    occupied.Add(period);
             }
+            overlappedPeriods += occupied.Count;
         }
 
         return totalCandidatePeriods == 0
@@ -85,7 +90,7 @@ public static class CourseSelectionRules
 
     /// <summary>Retake expanded capacity: ceiling(original * 1.15).</summary>
     public static int RetakeCapacity(int originalCapacity) =>
-        (int)Math.Ceiling(originalCapacity * 1.15);
+        (int)Math.Ceiling(originalCapacity * 1.15m);
 
     public static int EffectiveCapacity(int originalCapacity, bool isRetake) =>
         isRetake ? RetakeCapacity(originalCapacity) : originalCapacity;

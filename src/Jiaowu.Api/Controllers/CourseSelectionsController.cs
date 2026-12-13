@@ -1,6 +1,7 @@
-using Jiaowu.Api.Infrastructure.Notifications;
+using Jiaowu.Api.Modules.CourseSelection.Application.Queries;
+using Jiaowu.Api.Modules.CourseSelection.Application;
+using Jiaowu.Api.Modules.CourseSelection.Application.Commands;
 using System.ComponentModel.DataAnnotations;
-using System.Data;
 using System.Globalization;
 using System.Text;
 using Jiaowu.Api.Contracts;
@@ -11,7 +12,6 @@ using Jiaowu.Api.Infrastructure.CourseSelection;
 using Jiaowu.Api.Infrastructure.Excel;
 using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.Localization;
-using Jiaowu.Api.Infrastructure.Graduation;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Teaching;
 using Microsoft.AspNetCore.Authorization;
@@ -29,6 +29,27 @@ public sealed class CourseSelectionsController(
     ICurrentUserDataScope currentUserDataScope,
     IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
+    private readonly EnrollmentAccess enrollmentAccess = new(db, currentUserDataScope);
+    private readonly EnrollmentPolicy enrollmentPolicy = new(db);
+    private StudentSelectionQueries StudentQueries => new(db, enrollmentAccess, enrollmentPolicy);
+    private WaitlistService Waitlist => new(db, enrollmentPolicy);
+    private StudentEnrollmentCommands StudentCommands => new(db, enrollmentAccess, enrollmentPolicy, Waitlist, localizer);
+    private RosterCommands Roster => new(db, currentUserDataScope, enrollmentAccess, enrollmentPolicy, Waitlist);
+
+    private ActionResult EnrollmentResponse(EnrollmentResult result) => result switch
+    {
+        EnrollmentResult.Missing => NotFound(),
+        EnrollmentResult.Forbidden => Forbid(),
+        EnrollmentResult.Invalid invalid => ValidationProblem(invalid.Detail),
+        EnrollmentResult.Conflict conflict => ConflictProblem(conflict.Detail),
+        EnrollmentResult.Enrolled enrolled => Created(string.Empty, enrolled),
+        EnrollmentResult.Waitlisted waitlisted => Accepted(waitlisted),
+        EnrollmentResult.Cancelled => NoContent(),
+        EnrollmentResult.Withdrawn or EnrollmentResult.Removed or EnrollmentResult.RosterUpdated
+            or EnrollmentResult.Closed => Ok(result),
+        _ => throw new ArgumentOutOfRangeException(nameof(result))
+    };
+
     private const string RoundManagers =
         SystemRoles.SuperAdmin + "," +
         SystemRoles.AcademicAdmin;
@@ -342,81 +363,8 @@ public sealed class CourseSelectionsController(
 
     [HttpPost("rounds/{id:guid}/close")]
     [Authorize(Roles = RoundManagers)]
-    public async Task<ActionResult> CloseRound(Guid id, CancellationToken cancellationToken)
-    {
-        return await db.ExecuteInRetriableTransactionAsync<ActionResult>(
-            async transaction =>
-            {
-                db.ChangeTracker.Clear();
-                var round = await db.CourseSelectionRounds
-                    .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-                if (round is null) return NotFound();
-                if (round.Status != CourseSelectionRoundStatus.Open)
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.OnlyOpenEnrollmentRoundsCanBeClosed"));
-
-                var enrollments = await db.CourseEnrollments
-                    .Include(x => x.Student)
-                    .Include(x => x.CourseSelectionOffering)
-                    .ThenInclude(x => x!.TeachingTask)
-                    .ThenInclude(x => x!.Course)
-                    .Where(x =>
-                        x.CourseSelectionOffering!.CourseSelectionRoundId == id)
-                    .ToListAsync(cancellationToken);
-                var waitlisted = enrollments
-                    .Where(x => x.Status == CourseEnrollmentStatus.Waitlisted)
-                    .ToList();
-                var now = DateTime.UtcNow;
-                foreach (var enrollment in waitlisted)
-                {
-                    enrollment.Status = CourseEnrollmentStatus.Expired;
-                    enrollment.WithdrawnAt = now;
-                    enrollment.WaitlistResolvedAt = now;
-                    enrollment.WaitlistResolutionReason = "选课批次已关闭，候补队列未能递补。";
-                }
-
-                var participantGroups = enrollments
-                    .Where(x => x.Student!.UserId.HasValue)
-                    .GroupBy(x => new
-                    {
-                        x.StudentId,
-                        UserId = x.Student!.UserId!.Value
-                    })
-                    .ToList();
-                foreach (var participant in participantGroups)
-                {
-                    var selectedCourses = participant
-                        .Where(x => x.Status == CourseEnrollmentStatus.Enrolled)
-                        .Select(x => x.CourseSelectionOffering!.TeachingTask!.Course!.Name)
-                        .Distinct()
-                        .OrderBy(x => x)
-                        .ToArray();
-                    var unsuccessfulCourses = participant
-                        .Where(x => x.Status == CourseEnrollmentStatus.Expired)
-                        .Select(x => x.CourseSelectionOffering!.TeachingTask!.Course!.Name)
-                        .Distinct()
-                        .OrderBy(x => x)
-                        .ToArray();
-                    db.Notifications.Add(NotificationText.Create(participant.Key.UserId,
-                        NotificationText.Resource("Notifications.Templates.CourseSelection.RoundResult.Title", round.Name),
-                        BuildRoundResultContent(
-                            round.Name,
-                            selectedCourses,
-                            unsuccessfulCourses),
-                        "/course-selections", NotificationCategory.CourseSelection));
-                }
-
-                round.Status = CourseSelectionRoundStatus.Closed;
-                await db.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-                return Ok(new
-                {
-                    ExpiredWaitlistCount = waitlisted.Count,
-                    NotifiedStudentCount = participantGroups.Count
-                });
-            },
-            cancellationToken,
-            IsolationLevel.Serializable);
-    }
+    public async Task<ActionResult> CloseRound(Guid id, CancellationToken cancellationToken) =>
+        EnrollmentResponse(await new CloseRoundCommand(db).CloseRound(id, cancellationToken));
 
     [HttpGet("rounds/{roundId:guid}/offerings")]
     [Authorize(Roles = OfferingManagers)]
@@ -424,7 +372,7 @@ public sealed class CourseSelectionsController(
         Guid roundId,
         CancellationToken cancellationToken)
     {
-        var source = ScopedOfferings()
+        var source = enrollmentAccess.ScopedOfferings()
             .AsNoTracking()
             .AsSplitQuery()
             .Where(x => x.CourseSelectionRoundId == roundId);
@@ -494,7 +442,7 @@ public sealed class CourseSelectionsController(
         CourseSelectionOfferingRequest request,
         CancellationToken cancellationToken)
     {
-        var offering = await ScopedOfferings()
+        var offering = await enrollmentAccess.ScopedOfferings()
             .Include(x => x.CourseSelectionRound)
             .FirstOrDefaultAsync(
                 x => x.Id == id && x.CourseSelectionRoundId == roundId,
@@ -519,7 +467,7 @@ public sealed class CourseSelectionsController(
         Guid id,
         CancellationToken cancellationToken)
     {
-        var offering = await ScopedOfferings()
+        var offering = await enrollmentAccess.ScopedOfferings()
             .Include(x => x.CourseSelectionRound)
             .FirstOrDefaultAsync(
                 x => x.Id == id && x.CourseSelectionRoundId == roundId,
@@ -646,9 +594,7 @@ public sealed class CourseSelectionsController(
                 x.EnrolledAt
             })
             .ToListAsync(cancellationToken);
-        var waitlistedRows = await waitlistSource
-            .OrderBy(x => x.WaitlistedAt)
-            .ThenBy(x => x.CreatedAt)
+        var waitlistedRows = await WaitlistOrder.Ordered(waitlistSource)
             .Skip((waitlistPage - 1) * waitlistPageSize)
             .Take(waitlistPageSize)
             .Select(x => new
@@ -801,403 +747,32 @@ public sealed class CourseSelectionsController(
     public async Task<ActionResult> AdminEnroll(
         Guid id,
         AdminEnrollmentRequest request,
-        CancellationToken cancellationToken)
-    {
-        var studentIds = request.StudentIds.Distinct().ToArray();
-        if (studentIds.Length == 0)
-            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.SelectAtLeastOneStudent"));
-        if (studentIds.Length > 100)
-            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.AtMost100StudentsCanBeEnrolledAtOnce"));
-
-        return await db.ExecuteInRetriableTransactionAsync<ActionResult>(
-            async transaction =>
-            {
-                db.ChangeTracker.Clear();
-                var offering = await db.CourseSelectionOfferings
-                    .Include(x => x.CourseSelectionRound)
-                    .ThenInclude(x => x!.EligibleGrades)
-                    .Include(x => x.TeachingTask)
-                    .ThenInclude(x => x!.Course)
-                    .Include(x => x.TeachingTask)
-                    .ThenInclude(x => x!.Classes)
-                    .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-                if (offering is null) return NotFound();
-                var round = offering.CourseSelectionRound!;
-                var task = offering.TeachingTask!;
-                if (!CourseSelectionRules.SupportsProxyEnrollment(task.Course!.Nature))
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.AdministrativeEnrollmentIsOnlyAvailableForRequiredGeneralCourses"));
-                if (round.Status == CourseSelectionRoundStatus.Draft)
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.AdministrativeEnrollmentIsOnlyAvailableAfterTheRoundOpens"));
-                if (task.Status != TeachingTaskStatus.Published)
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.AdministrativeEnrollmentIsUnavailableForThisClass"));
-
-                var students = await db.Students
-                    .Include(x => x.AdministrativeClass)
-                    .WhereIn(studentIds, x => x.Id)
-                    .OrderBy(x => x.StudentNumber)
-                    .ToListAsync(cancellationToken);
-                if (students.Count != studentIds.Length)
-                    return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.TheSelectionContainsInvalidStudentRecords"));
-                if (await TeachingTaskRosterQuery.BlockedStudentIdsForTask(db, task.Id)
-                        .AnyAsync(studentId => studentIds.Contains(studentId), cancellationToken))
-                    return ConflictProblem(SharedResourceText.Get("CourseSelections.Messages.StatusChangedStudentsCannotReenroll"));
-                var inactive = students.FirstOrDefault(x => x.Status != StudentStatus.Active);
-                if (inactive is not null)
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Messages.InactiveStudent", inactive.StudentNumber, inactive.Name));
-                var eligibleGrades = round.EligibleGrades
-                    .Select(x => x.Grade)
-                    .ToArray();
-                var wrongGrade = students.FirstOrDefault(student =>
-                    !CourseSelectionRules.IsGradeEligible(
-                        eligibleGrades,
-                        student.AdministrativeClass!.Grade));
-                if (wrongGrade is not null)
-                {
-                    return ConflictProblem(
-                        SharedResourceText.Get("CourseSelection.Messages.IneligibleStudentYear", wrongGrade.StudentNumber, wrongGrade.Name));
-                }
-                var outOfScope = students.FirstOrDefault(student =>
-                    !offering.IsOpenToAll &&
-                    !task.Classes.Any(item =>
-                        item.AdministrativeClassId == student.AdministrativeClassId));
-                if (outOfScope is not null)
-                {
-                    return ConflictProblem(
-                        SharedResourceText.Get("CourseSelection.Messages.IneligibleStudentScope", outOfScope.StudentNumber, outOfScope.Name));
-                }
-
-                var existingEnrollments = await db.CourseEnrollments
-                    .Where(x => x.CourseSelectionOfferingId == id)
-                    .WhereIn(studentIds, x => x.StudentId)
-                    .ToListAsync(cancellationToken);
-                var alreadyEnrolled = existingEnrollments.FirstOrDefault(x =>
-                    x.Status == CourseEnrollmentStatus.Enrolled);
-                if (alreadyEnrolled is not null)
-                {
-                    var student = students.First(x => x.Id == alreadyEnrolled.StudentId);
-                    return ConflictProblem(
-                        SharedResourceText.Get("CourseSelection.Messages.StudentAlreadyOnRoster", student.StudentNumber, student.Name));
-                }
-
-                var enrolledCount = await db.CourseEnrollments.CountAsync(
-                    x =>
-                        x.CourseSelectionOfferingId == id &&
-                        x.Status == CourseEnrollmentStatus.Enrolled,
-                    cancellationToken);
-                if (enrolledCount + students.Count > offering.Capacity)
-                {
-                    return ConflictProblem(
-                        SharedResourceText.Get("CourseSelection.Messages.InsufficientPlaces", Math.Max(0, offering.Capacity - enrolledCount)));
-                }
-
-                var duplicateStudentIds = await db.CourseEnrollments.AsNoTracking()
-                    .Where(x =>
-                        x.Status == CourseEnrollmentStatus.Enrolled &&
-                        x.CourseSelectionOffering!.TeachingTask!.CourseId == task.CourseId &&
-                        x.CourseSelectionOffering.CourseSelectionRound!.AcademicTermId ==
-                            round.AcademicTermId)
-                    .WhereIn(studentIds, x => x.StudentId)
-                    .Select(x => x.StudentId)
-                    .Distinct()
-                    .ToListAsync(cancellationToken);
-                if (duplicateStudentIds.Count > 0)
-                {
-                    var student = students.First(x => duplicateStudentIds.Contains(x.Id));
-                    return ConflictProblem(
-                        SharedResourceText.Get("CourseSelection.Messages.StudentAlreadySelectedCourse", student.StudentNumber, student.Name));
-                }
-
-                var candidateEntries = await PublishedScheduleEntries(
-                    round.AcademicTermId,
-                    [task.Id],
-                    cancellationToken);
-                if (CourseSelectionRules.RequiresPublishedSchedule(task.SchedulingMode) &&
-                    candidateEntries.Count == 0)
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TheClassTimetableIsNotPublishedAdministrativeEnrollmentIsUnavailable"));
-
-                foreach (var student in students)
-                {
-                    var selectedCredits = await db.CourseEnrollments
-                        .Where(x =>
-                            x.StudentId == student.Id &&
-                            x.Status == CourseEnrollmentStatus.Enrolled &&
-                            x.CourseSelectionOffering!.CourseSelectionRoundId == round.Id)
-                        .SumAsync(
-                            x => (decimal?)x.CourseSelectionOffering!.TeachingTask!.Course!.Credits,
-                            cancellationToken) ?? 0;
-                    if (selectedCredits + task.Course.Credits > round.MaxCredits)
-                    {
-                        return ConflictProblem(
-                            SharedResourceText.Get("CourseSelection.Messages.StudentCreditLimit", student.StudentNumber, student.Name, round.MaxCredits));
-                    }
-                    var selectedCourseCount = await db.CourseEnrollments.CountAsync(
-                        x =>
-                            x.StudentId == student.Id &&
-                            x.Status == CourseEnrollmentStatus.Enrolled &&
-                            x.CourseSelectionOffering!.CourseSelectionRoundId == round.Id,
-                        cancellationToken);
-                    if (CourseSelectionRules.HasReachedCourseLimit(
-                            round.MaxCourseCount,
-                            selectedCourseCount))
-                    {
-                        return ConflictProblem(
-                            SharedResourceText.Get("CourseSelection.Messages.StudentCourseLimit", student.StudentNumber, student.Name, round.MaxCourseCount));
-                    }
-
-                    var selectedTaskIds = await db.CourseEnrollments.AsNoTracking()
-                        .Where(x =>
-                            x.StudentId == student.Id &&
-                            x.Status == CourseEnrollmentStatus.Enrolled &&
-                            x.CourseSelectionOffering!.CourseSelectionRound!.AcademicTermId ==
-                                round.AcademicTermId)
-                        .Select(x => x.CourseSelectionOffering!.TeachingTaskId)
-                        .Distinct()
-                        .ToArrayAsync(cancellationToken);
-                    var selectedEntries = await PublishedScheduleEntries(
-                        round.AcademicTermId,
-                        selectedTaskIds,
-                        cancellationToken);
-                    if (CourseSelectionRules.HasScheduleConflict(candidateEntries, selectedEntries))
-                    {
-                        return ConflictProblem(
-                            SharedResourceText.Get("CourseSelection.Messages.StudentScheduleConflict", student.StudentNumber, student.Name));
-                    }
-                }
-
-                var now = DateTime.UtcNow;
-                foreach (var student in students)
-                {
-                    var enrollment = existingEnrollments.FirstOrDefault(x =>
-                        x.StudentId == student.Id);
-                    if (enrollment is null)
-                    {
-                        enrollment = new CourseEnrollment
-                        {
-                            CourseSelectionOfferingId = id,
-                            StudentId = student.Id,
-                            EnrolledAt = now
-                        };
-                        db.CourseEnrollments.Add(enrollment);
-                    }
-                    else
-                    {
-                        enrollment.Status = CourseEnrollmentStatus.Enrolled;
-                        enrollment.EnrolledAt = now;
-                        enrollment.WaitlistedAt = null;
-                        enrollment.WithdrawnAt = null;
-                    }
-                    await ExpireOtherWaitlistsForCourseAsync(
-                        student.Id,
-                        task.CourseId,
-                        round.AcademicTermId,
-                        enrollment.Id,
-                        now,
-                        cancellationToken);
-                }
-
-                await db.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-                return Ok(new { EnrolledCount = students.Count });
-            },
-            cancellationToken,
-            IsolationLevel.Serializable);
-    }
+        CancellationToken cancellationToken) =>
+        EnrollmentResponse(await Roster.AdminEnroll(id, request.StudentIds, cancellationToken));
 
     [HttpPost("offerings/{offeringId:guid}/force-enroll")]
     [Authorize(Roles = OfferingManagers)]
     public async Task<ActionResult> ForceEnroll(
         Guid offeringId,
         ForceEnrollmentRequest request,
-        CancellationToken cancellationToken)
-    {
-        var studentIds = request.StudentIds.Distinct().ToArray();
-        if (studentIds.Length == 0)
-            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.SelectAtLeastOneStudent"));
-        if (studentIds.Length > 100)
-            return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.AtMost100StudentsCanBeForceEnrolledAtOnce"));
-
-        return await db.ExecuteInRetriableTransactionAsync<ActionResult>(
-            async transaction =>
-            {
-                db.ChangeTracker.Clear();
-                var offering = await db.CourseSelectionOfferings
-                    .Include(x => x.CourseSelectionRound)
-                    .Include(x => x.TeachingTask)
-                    .ThenInclude(x => x!.Course)
-                    .FirstOrDefaultAsync(x => x.Id == offeringId, cancellationToken);
-                if (offering is null) return NotFound();
-                var round = offering.CourseSelectionRound!;
-                var task = offering.TeachingTask!;
-                if (!currentUserDataScope.Current.CanAccessCollege(task.Course!.CollegeId))
-                    return Forbid();
-
-                if (round.Status == CourseSelectionRoundStatus.Draft)
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.ForceEnrollmentIsOnlyAvailableAfterTheRoundOpens"));
-                if (task.Status != TeachingTaskStatus.Published)
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.ThisTeachingClassIsCurrentlyUnavailableForEnrollment"));
-
-                var students = await db.Students
-                    .Include(x => x.AdministrativeClass)
-                    .WhereIn(studentIds, x => x.Id)
-                    .OrderBy(x => x.StudentNumber)
-                    .ToListAsync(cancellationToken);
-                if (students.Count != studentIds.Length)
-                    return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.TheSelectionContainsInvalidStudentRecords"));
-                if (students.Any(x => x.Status != StudentStatus.Active))
-                    return ConflictProblem(SharedResourceText.Get("CourseSelections.Messages.OnlyActiveStudentsCanBeEnrolled"));
-                if (await TeachingTaskRosterQuery.BlockedStudentIdsForTask(db, task.Id)
-                        .AnyAsync(studentId => studentIds.Contains(studentId), cancellationToken))
-                    return ConflictProblem(SharedResourceText.Get("CourseSelections.Messages.StatusChangedStudentsCannotReenroll"));
-
-                var existingEnrollments = await db.CourseEnrollments
-                    .Where(x => x.CourseSelectionOfferingId == offeringId)
-                    .WhereIn(studentIds, x => x.StudentId)
-                    .ToListAsync(cancellationToken);
-                var alreadyEnrolled = existingEnrollments
-                    .FirstOrDefault(x => x.Status == CourseEnrollmentStatus.Enrolled);
-                if (alreadyEnrolled is not null)
-                {
-                    var dup = students.First(x => x.Id == alreadyEnrolled.StudentId);
-                    return ConflictProblem(
-                        SharedResourceText.Get("CourseSelection.Messages.StudentAlreadyOnRoster", dup.StudentNumber, dup.Name));
-                }
-
-                var now = DateTime.UtcNow;
-                var enrolled = 0;
-                var enrollmentsByStudent = existingEnrollments.ToLookup(x => x.StudentId);
-                foreach (var student in students)
-                {
-                    var isRetake = await IsEligibleForRetakeAsync(
-                        student.Id, task.CourseId, round.AcademicTermId, cancellationToken);
-                    var enrollment = enrollmentsByStudent[student.Id].FirstOrDefault();
-                    if (enrollment is null)
-                    {
-                        enrollment = new CourseEnrollment
-                        {
-                            CourseSelectionOfferingId = offeringId,
-                            StudentId = student.Id,
-                            EnrollmentType = isRetake ? EnrollmentType.Retake : EnrollmentType.Normal,
-                            EnrolledAt = now
-                        };
-                        db.CourseEnrollments.Add(enrollment);
-                    }
-                    else
-                    {
-                        enrollment.Status = CourseEnrollmentStatus.Enrolled;
-                        enrollment.EnrolledAt = now;
-                        enrollment.WaitlistedAt = null;
-                        enrollment.WithdrawnAt = null;
-                        enrollment.EnrollmentType = isRetake ? EnrollmentType.Retake : EnrollmentType.Normal;
-                    }
-                    await ExpireOtherWaitlistsForCourseAsync(
-                        student.Id,
-                        task.CourseId,
-                        round.AcademicTermId,
-                        enrollment.Id,
-                        now,
-                        cancellationToken);
-                    enrolled++;
-                }
-
-                await db.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-                return Ok(new { EnrolledCount = enrolled });
-            },
-            cancellationToken,
-            IsolationLevel.Serializable);
-    }
+        CancellationToken cancellationToken) =>
+        EnrollmentResponse(await Roster.ForceEnroll(offeringId, request.StudentIds, cancellationToken));
 
     [HttpDelete("offerings/{offeringId:guid}/admin-enrollments/{enrollmentId:guid}")]
     [Authorize(Roles = RoundManagers)]
     public async Task<ActionResult> AdminWithdraw(
         Guid offeringId,
         Guid enrollmentId,
-        CancellationToken cancellationToken)
-    {
-        return await db.ExecuteInRetriableTransactionAsync<ActionResult>(
-            async transaction =>
-            {
-                db.ChangeTracker.Clear();
-                var enrollment = await db.CourseEnrollments
-                    .Include(x => x.CourseSelectionOffering)
-                    .ThenInclude(x => x!.CourseSelectionRound)
-                    .ThenInclude(x => x!.EligibleGrades)
-                    .Include(x => x.CourseSelectionOffering)
-                    .ThenInclude(x => x!.TeachingTask)
-                    .ThenInclude(x => x!.Course)
-                    .FirstOrDefaultAsync(
-                        x =>
-                            x.Id == enrollmentId &&
-                            x.CourseSelectionOfferingId == offeringId,
-                        cancellationToken);
-                if (enrollment is null) return NotFound();
-                var offering = enrollment.CourseSelectionOffering!;
-                if (!CourseSelectionRules.SupportsProxyEnrollment(
-                        offering.TeachingTask!.Course!.Nature))
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.AdministrativeRosterChangesAreOnlyAvailableForRequiredGeneralCourses"));
-                if (offering.TeachingTask.Status != TeachingTaskStatus.Published)
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TheRosterForThisClassCannotCurrentlyBeChanged"));
-                if (enrollment.Status != CourseEnrollmentStatus.Enrolled)
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TheStudentIsNoLongerOnThisClassRoster"));
-
-                enrollment.Status = CourseEnrollmentStatus.Withdrawn;
-                enrollment.WithdrawnAt = DateTime.UtcNow;
-                await db.SaveChangesAsync(cancellationToken);
-                var promoted = await PromoteNextWaitlistedAsync(
-                    offering,
-                    cancellationToken);
-                await db.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-                return Ok(new { PromotedStudentId = promoted?.StudentId });
-            },
-            cancellationToken,
-            IsolationLevel.Serializable);
-    }
+        CancellationToken cancellationToken) =>
+        EnrollmentResponse(await Roster.AdminWithdraw(offeringId, enrollmentId, cancellationToken));
 
     [HttpDelete("offerings/{offeringId:guid}/waitlist/{enrollmentId:guid}")]
     [Authorize(Roles = OfferingManagers)]
     public async Task<ActionResult> AdminCancelWaitlist(
         Guid offeringId,
         Guid enrollmentId,
-        CancellationToken cancellationToken)
-    {
-        return await db.ExecuteInRetriableTransactionAsync<ActionResult>(
-            async transaction =>
-            {
-                db.ChangeTracker.Clear();
-                if (!await ScopedOfferings().AnyAsync(
-                        x => x.Id == offeringId,
-                        cancellationToken))
-                    return NotFound();
-                var enrollment = await db.CourseEnrollments
-                    .Include(x => x.Student)
-                    .Include(x => x.CourseSelectionOffering)
-                    .ThenInclude(x => x!.TeachingTask)
-                    .ThenInclude(x => x!.Course)
-                    .FirstOrDefaultAsync(
-                        x =>
-                            x.Id == enrollmentId &&
-                            x.CourseSelectionOfferingId == offeringId &&
-                            x.Status == CourseEnrollmentStatus.Waitlisted,
-                        cancellationToken);
-                if (enrollment is null) return NotFound();
-
-                enrollment.Status = CourseEnrollmentStatus.Cancelled;
-                enrollment.WithdrawnAt = DateTime.UtcNow;
-                if (enrollment.Student!.UserId is Guid userId)
-                {
-                    db.Notifications.Add(NotificationText.Create(userId,
-                        NotificationText.Resource("CourseSelections.Messages.WaitlistCancelled"),
-                        NotificationText.Resource("Notifications.Templates.CourseSelection.WaitlistCancelledDetail", enrollment.CourseSelectionOffering!.TeachingTask!.Course!.Name),
-                        "/course-selections", NotificationCategory.CourseSelection));
-                }
-                await db.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-                return NoContent();
-            },
-            cancellationToken,
-            IsolationLevel.Serializable);
-    }
+        CancellationToken cancellationToken) =>
+        EnrollmentResponse(await Roster.AdminCancelWaitlist(offeringId, enrollmentId, cancellationToken));
 
     [HttpGet("student/options")]
     [Authorize(Roles = SystemRoles.Student)]
@@ -1205,155 +780,15 @@ public sealed class CourseSelectionsController(
         Guid roundId,
         CancellationToken cancellationToken)
     {
-        var student = await CurrentStudentAsync(cancellationToken);
-        if (student is null) return ProfileNotFound();
-        var round = await db.CourseSelectionRounds.AsNoTracking()
-            .Include(x => x.EligibleGrades)
-            .FirstOrDefaultAsync(x => x.Id == roundId, cancellationToken);
-        if (round is null || round.Status == CourseSelectionRoundStatus.Draft)
-            return NotFound();
-        var eligibleGrades = round.EligibleGrades
-            .Select(x => x.Grade)
-            .ToArray();
-        if (!CourseSelectionRules.IsGradeEligible(
-                eligibleGrades,
-                student.AdministrativeClass!.Grade))
+        var (status, options) = await StudentQueries.GetOptionsAsync(roundId, cancellationToken);
+        return status switch
         {
-            return Forbid();
-        }
-        var retakeCourseIds = await RetakeCourseIdsAsync(
-            student.Id,
-            round.AcademicTermId,
-            cancellationToken);
-
-        var offerings = await db.CourseSelectionOfferings.AsNoTracking()
-            .Where(x =>
-                x.CourseSelectionRoundId == roundId &&
-                x.TeachingTask!.Status == TeachingTaskStatus.Published &&
-                (x.IsOpenToAll ||
-                 x.TeachingTask.Classes.Any(item =>
-                     item.AdministrativeClassId == student.AdministrativeClassId) ||
-                 x.Enrollments.Any(item =>
-                     item.StudentId == student.Id &&
-                     (item.Status == CourseEnrollmentStatus.Enrolled ||
-                      item.Status == CourseEnrollmentStatus.Waitlisted))))
-            .OrderBy(x => x.TeachingTask!.Course!.Code)
-            .Select(x => new StudentOfferingDto(
-                x.Id,
-                x.TeachingTaskId,
-                x.TeachingTask!.TaskNumber,
-                x.TeachingTask.Course!.Code,
-                x.TeachingTask.Course.Name,
-                x.TeachingTask.Course.Credits,
-                x.TeachingTask.Teachers
-                    .OrderByDescending(item => item.IsPrimary)
-                    .Select(item => item.Teacher!.Name),
-                x.Capacity,
-                x.Enrollments.Count(item =>
-                    item.Status == CourseEnrollmentStatus.Enrolled),
-                x.Enrollments.Count(item =>
-                    item.Status == CourseEnrollmentStatus.Waitlisted),
-                x.IsOpenToAll,
-                 x.Enrollments
-                     .Where(item => item.StudentId == student.Id)
-                     .Select(item => (CourseEnrollmentStatus?)item.Status)
-                     .FirstOrDefault(),
-                 x.TeachingTask.SchedulingMode == TeachingTaskSchedulingMode.Flexible,
-                 retakeCourseIds.Contains(x.TeachingTask.CourseId),
-                 db.ScheduleEntries
-                    .Where(entry =>
-                        entry.TeachingTaskId == x.TeachingTaskId &&
-                        entry.SchedulePlan!.AcademicTermId == round.AcademicTermId &&
-                        entry.SchedulePlan.Status == SchedulePlanStatus.Published)
-                    .OrderBy(entry => entry.DayOfWeek)
-                    .ThenBy(entry => entry.StartPeriod)
-                    .Select(entry => new StudentScheduleDto(
-                        entry.DayOfWeek,
-                        entry.StartPeriod,
-                        entry.PeriodCount,
-                        entry.StartWeek,
-                        entry.EndWeek,
-                        entry.WeekPattern,
-                        entry.Classroom == null ? "不占用教室" : entry.Classroom.Name))
-                    .ToList(),
-                null))
-            .ToListAsync(cancellationToken);
-
-        if (round.Scope == CourseSelectionScope.RetakeOnly)
-        {
-            offerings = offerings.Where(x =>
-                x.IsRetake ||
-                x.EnrollmentStatus == CourseEnrollmentStatus.Enrolled ||
-                x.EnrollmentStatus == CourseEnrollmentStatus.Waitlisted)
-                .ToList();
-        }
-
-        var waitlistedOfferingIds = offerings
-            .Where(x => x.EnrollmentStatus == CourseEnrollmentStatus.Waitlisted)
-            .Select(x => x.Id)
-            .ToArray();
-        if (waitlistedOfferingIds.Length > 0)
-        {
-            var queueRows = await db.CourseEnrollments.AsNoTracking()
-                .Where(x => x.Status == CourseEnrollmentStatus.Waitlisted)
-                .WhereIn(waitlistedOfferingIds, x => x.CourseSelectionOfferingId)
-                .Select(x => new
-                {
-                    x.CourseSelectionOfferingId,
-                    x.StudentId,
-                    x.WaitlistedAt,
-                    x.CreatedAt
-                })
-                .ToListAsync(cancellationToken);
-            var positions = queueRows
-                .GroupBy(x => x.CourseSelectionOfferingId)
-                .SelectMany(group => group
-                    .OrderBy(x => x.WaitlistedAt)
-                    .ThenBy(x => x.CreatedAt)
-                    .Select((item, index) => new
-                    {
-                        item.CourseSelectionOfferingId,
-                        item.StudentId,
-                        Position = index + 1
-                    }))
-                .Where(x => x.StudentId == student.Id)
-                .ToDictionary(x => x.CourseSelectionOfferingId, x => x.Position);
-            offerings = offerings
-                .Select(x => x with
-                {
-                    WaitlistPosition = positions.GetValueOrDefault(x.Id)
-                })
-                .ToList();
-        }
-
-        return Ok(new
-        {
-            Round = new
-            {
-                round.Id,
-                round.Name,
-                round.StartsAt,
-                round.EndsAt,
-                round.WithdrawalEndsAt,
-                round.MaxCredits,
-                round.MaxCourseCount,
-                round.Scope,
-                EligibleGrades = eligibleGrades,
-                round.Status,
-                IsAvailableNow = CourseSelectionRules.IsSelectionOpen(
-                    round,
-                    DateTime.UtcNow)
-            },
-            Student = new
-            {
-                student.Id,
-                student.StudentNumber,
-                student.Name,
-                ClassName = student.AdministrativeClass!.Name,
-                Grade = student.AdministrativeClass.Grade
-            },
-            Offerings = offerings
-        });
+            OptionsStatus.ProfileMissing => ProfileNotFound(),
+            OptionsStatus.RoundMissing => NotFound(),
+            OptionsStatus.Forbidden => Forbid(),
+            OptionsStatus.Available when options is not null => Ok(options),
+            _ => throw new InvalidOperationException()
+        };
     }
 
     [HttpGet("student/enrollments")]
@@ -1362,398 +797,28 @@ public sealed class CourseSelectionsController(
         Guid? academicTermId,
         CancellationToken cancellationToken)
     {
-        var student = await CurrentStudentAsync(cancellationToken);
-        if (student is null) return ProfileNotFound();
-        var source = db.CourseEnrollments.AsNoTracking()
-            .Where(x => x.StudentId == student.Id);
-        if (academicTermId.HasValue)
-        {
-            source = source.Where(x =>
-                x.CourseSelectionOffering!.CourseSelectionRound!.AcademicTermId ==
-                academicTermId);
-        }
-        return Ok(await source
-            .OrderByDescending(x => x.EnrolledAt)
-            .Select(x => new
-            {
-                x.Id,
-                x.CourseSelectionOfferingId,
-                RoundId = x.CourseSelectionOffering!.CourseSelectionRoundId,
-                RoundName = x.CourseSelectionOffering.CourseSelectionRound!.Name,
-                TermName = x.CourseSelectionOffering.CourseSelectionRound.AcademicTerm!.Name,
-                x.CourseSelectionOffering.TeachingTaskId,
-                TaskNumber = x.CourseSelectionOffering.TeachingTask!.TaskNumber,
-                CourseCode = x.CourseSelectionOffering.TeachingTask.Course!.Code,
-                CourseName = x.CourseSelectionOffering.TeachingTask.Course.Name,
-                x.CourseSelectionOffering.TeachingTask.Course.Credits,
-                TeacherNames = x.CourseSelectionOffering.TeachingTask.Teachers
-                    .OrderByDescending(item => item.IsPrimary)
-                    .Select(item => item.Teacher!.Name),
-                x.Status,
-                x.EnrollmentType,
-                x.EnrolledAt,
-                x.WaitlistedAt,
-                x.WaitlistResolvedAt,
-                x.WaitlistResolutionReason,
-                x.WithdrawnAt,
-                CanWithdraw =
-                    (x.Status == CourseEnrollmentStatus.Enrolled ||
-                     x.Status == CourseEnrollmentStatus.Waitlisted) &&
-                    x.CourseSelectionOffering.CourseSelectionRound.Status ==
-                        CourseSelectionRoundStatus.Open &&
-                    DateTime.UtcNow <=
-                        x.CourseSelectionOffering.CourseSelectionRound.WithdrawalEndsAt
-            })
-            .ToListAsync(cancellationToken));
+        var records = await StudentQueries.GetEnrollmentsAsync(academicTermId, cancellationToken);
+        return records is null ? ProfileNotFound() : Ok(records);
     }
 
     [HttpPost("student/enrollments")]
     [Authorize(Roles = SystemRoles.Student)]
     public async Task<ActionResult> Enroll(
         StudentEnrollmentRequest request,
-        CancellationToken cancellationToken)
-    {
-        return await db.ExecuteInRetriableTransactionAsync<ActionResult>(
-            async transaction =>
-            {
-                db.ChangeTracker.Clear();
-                var student = await CurrentStudentAsync(cancellationToken);
-                if (student is null) return ProfileNotFound();
-                if (student.Status != StudentStatus.Active)
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.OnlyActiveStudentsCanEnrollInCourses"));
-
-                var offering = await db.CourseSelectionOfferings
-                    .Include(x => x.CourseSelectionRound)
-                    .ThenInclude(x => x!.EligibleGrades)
-                    .Include(x => x.TeachingTask)
-                    .ThenInclude(x => x!.Course)
-                    .Include(x => x.TeachingTask)
-                    .ThenInclude(x => x!.Classes)
-                    .FirstOrDefaultAsync(x => x.Id == request.OfferingId, cancellationToken);
-                if (offering is null) return NotFound();
-                var round = offering.CourseSelectionRound!;
-                var task = offering.TeachingTask!;
-                if (await TeachingTaskRosterQuery.BlockedStudentIdsForTask(db, task.Id)
-                        .ContainsAsync(student.Id, cancellationToken))
-                    return ConflictProblem(SharedResourceText.Get("CourseSelections.Messages.ClassWithdrawnByStatusChange"));
-                var now = DateTime.UtcNow;
-                if (!CourseSelectionRules.IsSelectionOpen(round, now))
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TheEnrollmentRoundIsNotCurrentlyOpen"));
-                if (task.Status != TeachingTaskStatus.Published)
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.ThisTeachingClassIsCurrentlyUnavailableForEnrollment"));
-                if (!CourseSelectionRules.IsGradeEligible(
-                        round.EligibleGrades.Select(x => x.Grade),
-                        student.AdministrativeClass!.Grade))
-                {
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.YourYearIsNotEligibleForThisEnrollmentRound"));
-                }
-                if (!offering.IsOpenToAll &&
-                    !task.Classes.Any(x =>
-                        x.AdministrativeClassId == student.AdministrativeClassId))
-                    return Forbid();
-
-                var isRetake = await IsEligibleForRetakeAsync(
-                    student.Id,
-                    task.CourseId,
-                    round.AcademicTermId,
-                    cancellationToken);
-                if (round.Scope == CourseSelectionScope.RetakeOnly && !isRetake)
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.ThisRoundIsLimitedToStudentsRetakingAPreviouslyFailedCourse"));
-
-                var existing = await db.CourseEnrollments.FirstOrDefaultAsync(
-                    x =>
-                        x.CourseSelectionOfferingId == offering.Id &&
-                        x.StudentId == student.Id,
-                    cancellationToken);
-                if (existing?.Status == CourseEnrollmentStatus.Enrolled)
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.YouAreAlreadyEnrolledInThisClass"));
-
-                var enrolledCount = await db.CourseEnrollments.CountAsync(
-                    x =>
-                        x.CourseSelectionOfferingId == offering.Id &&
-                        x.Status == CourseEnrollmentStatus.Enrolled,
-                    cancellationToken);
-                var effectiveCapacity = CourseSelectionRules.EffectiveCapacity(
-                    offering.Capacity,
-                    isRetake);
-                if (enrolledCount >= effectiveCapacity)
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.ThisTeachingClassIsFull"));
-
-                // Normal enrollment: no duplicate course in same term
-                if (!isRetake)
-                {
-                    var duplicateCourse = await db.CourseEnrollments.AnyAsync(
-                        x =>
-                            x.StudentId == student.Id &&
-                            x.Status == CourseEnrollmentStatus.Enrolled &&
-                            x.CourseSelectionOffering!.TeachingTask!.CourseId == task.CourseId &&
-                            x.CourseSelectionOffering.CourseSelectionRound!.AcademicTermId ==
-                                round.AcademicTermId,
-                        cancellationToken);
-                    if (duplicateCourse)
-                        return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.YouCannotSelectTheSameCourseTwiceInOneTerm"));
-                }
-
-                // Credit limit check
-                var selectedCredits = await db.CourseEnrollments
-                    .Where(x =>
-                        x.StudentId == student.Id &&
-                        x.Status == CourseEnrollmentStatus.Enrolled &&
-                        x.CourseSelectionOffering!.CourseSelectionRoundId == round.Id)
-                    .SumAsync(
-                        x => (decimal?)x.CourseSelectionOffering!.TeachingTask!.Course!.Credits,
-                        cancellationToken) ?? 0;
-                if (selectedCredits + task.Course!.Credits > round.MaxCredits)
-                {
-                    return ConflictProblem(
-                        SharedResourceText.Get("CourseSelection.Messages.CreditLimit", selectedCredits + task.Course.Credits, round.MaxCredits));
-                }
-                var selectedCourseCount = await db.CourseEnrollments.CountAsync(
-                    x =>
-                        x.StudentId == student.Id &&
-                        x.Status == CourseEnrollmentStatus.Enrolled &&
-                        x.CourseSelectionOffering!.CourseSelectionRoundId == round.Id,
-                    cancellationToken);
-                if (CourseSelectionRules.HasReachedCourseLimit(
-                        round.MaxCourseCount,
-                        selectedCourseCount))
-                {
-                    return ConflictProblem(
-                        SharedResourceText.Get("CourseSelection.Messages.CourseLimit", round.MaxCourseCount));
-                }
-
-                // Schedule conflict check
-                var candidateEntries = await PublishedScheduleEntries(
-                    round.AcademicTermId, [task.Id], cancellationToken);
-                if (CourseSelectionRules.RequiresPublishedSchedule(task.SchedulingMode) &&
-                    candidateEntries.Count == 0)
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TheClassTimetableIsNotPublishedEnrollmentIsUnavailable"));
-
-                var selectedTaskIds = await db.CourseEnrollments
-                    .Where(x =>
-                        x.StudentId == student.Id &&
-                        x.Status == CourseEnrollmentStatus.Enrolled &&
-                        x.CourseSelectionOffering!.CourseSelectionRound!.AcademicTermId ==
-                            round.AcademicTermId)
-                    .Select(x => x.CourseSelectionOffering!.TeachingTaskId)
-                    .Distinct()
-                    .ToArrayAsync(cancellationToken);
-                var selectedEntries = await PublishedScheduleEntries(
-                    round.AcademicTermId, selectedTaskIds, cancellationToken);
-
-                if (CourseSelectionRules.HasScheduleConflict(candidateEntries, selectedEntries))
-                {
-                    if (!isRetake)
-                        return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.ThisClassConflictsWithACourseYouHaveAlreadySelected"));
-
-                    // Retake: allow ≤50% overlap
-                    var overlap = CourseSelectionRules.CalculateScheduleOverlap(
-                        candidateEntries, selectedEntries);
-                    if (overlap > 50)
-                        return ConflictProblem(
-                            SharedResourceText.Get("CourseSelection.Messages.RetakeOverlap", overlap));
-                }
-
-                if (existing is null)
-                {
-                    existing = new CourseEnrollment
-                    {
-                        CourseSelectionOfferingId = offering.Id,
-                        StudentId = student.Id,
-                        EnrollmentType = isRetake ? EnrollmentType.Retake : EnrollmentType.Normal
-                    };
-                    db.CourseEnrollments.Add(existing);
-                }
-                else
-                {
-                    existing.Status = CourseEnrollmentStatus.Enrolled;
-                    existing.EnrolledAt = now;
-                    existing.WaitlistedAt = null;
-                    existing.WithdrawnAt = null;
-                    existing.EnrollmentType = isRetake ? EnrollmentType.Retake : EnrollmentType.Normal;
-                }
-                await ExpireOtherWaitlistsForCourseAsync(
-                    student.Id,
-                    task.CourseId,
-                    round.AcademicTermId,
-                    existing.Id,
-                    now,
-                    cancellationToken);
-                await db.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-                return Created(string.Empty, new { existing.Id, IsRetake = isRetake });
-            },
-            cancellationToken,
-            IsolationLevel.Serializable);
-    }
+        CancellationToken cancellationToken) =>
+        EnrollmentResponse(await StudentCommands.Enroll(request.OfferingId, cancellationToken));
 
     [HttpPost("student/waitlist")]
     [Authorize(Roles = SystemRoles.Student)]
     public async Task<ActionResult> JoinWaitlist(
         StudentEnrollmentRequest request,
-        CancellationToken cancellationToken)
-    {
-        return await db.ExecuteInRetriableTransactionAsync<ActionResult>(
-            async transaction =>
-            {
-                db.ChangeTracker.Clear();
-                var student = await CurrentStudentAsync(cancellationToken);
-                if (student is null) return ProfileNotFound();
-
-                var offering = await db.CourseSelectionOfferings
-                    .Include(x => x.CourseSelectionRound)
-                    .ThenInclude(x => x!.EligibleGrades)
-                    .Include(x => x.TeachingTask)
-                    .ThenInclude(x => x!.Course)
-                    .Include(x => x.TeachingTask)
-                    .ThenInclude(x => x!.Classes)
-                    .FirstOrDefaultAsync(x => x.Id == request.OfferingId, cancellationToken);
-                if (offering is null) return NotFound();
-                var round = offering.CourseSelectionRound!;
-                var now = DateTime.UtcNow;
-                if (!CourseSelectionRules.IsSelectionOpen(round, now))
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TheEnrollmentRoundIsNotCurrentlyOpen"));
-
-                var existing = await db.CourseEnrollments.FirstOrDefaultAsync(
-                    x =>
-                        x.CourseSelectionOfferingId == offering.Id &&
-                        x.StudentId == student.Id,
-                    cancellationToken);
-                if (existing?.Status == CourseEnrollmentStatus.Enrolled)
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.YouAreAlreadyEnrolledInThisClass"));
-                if (existing?.Status == CourseEnrollmentStatus.Waitlisted)
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.YouAreAlreadyOnThisClassWaitlist"));
-
-                var eligibility = await EvaluateEnrollmentEligibilityAsync(
-                    student,
-                    offering,
-                    cancellationToken);
-                if (eligibility.ErrorKey is not null)
-                    return ConflictProblem(SharedResourceText.Get(localizer, eligibility.ErrorKey, eligibility.ErrorArguments));
-
-                var sameCourseWaitlistExists = await db.CourseEnrollments.AnyAsync(
-                    x =>
-                        x.StudentId == student.Id &&
-                        x.Status == CourseEnrollmentStatus.Waitlisted &&
-                        x.CourseSelectionOffering!.TeachingTask!.CourseId ==
-                            offering.TeachingTask!.CourseId &&
-                        x.CourseSelectionOffering.CourseSelectionRound!.AcademicTermId ==
-                            round.AcademicTermId,
-                    cancellationToken);
-                if (sameCourseWaitlistExists)
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.YouAreAlreadyWaitlistedForAnotherClassOfThisCourseInThisTerm"));
-
-                var enrolledCount = await db.CourseEnrollments.CountAsync(
-                    x =>
-                        x.CourseSelectionOfferingId == offering.Id &&
-                        x.Status == CourseEnrollmentStatus.Enrolled,
-                    cancellationToken);
-                var effectiveCapacity = CourseSelectionRules.EffectiveCapacity(
-                    offering.Capacity,
-                    eligibility.IsRetake);
-                if (enrolledCount < effectiveCapacity)
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.ThisClassStillHasPlacesEnrollDirectly"));
-
-                if (existing is null)
-                {
-                    existing = new CourseEnrollment
-                    {
-                        CourseSelectionOfferingId = offering.Id,
-                        StudentId = student.Id,
-                        Status = CourseEnrollmentStatus.Waitlisted,
-                        EnrollmentType = eligibility.IsRetake
-                            ? EnrollmentType.Retake
-                            : EnrollmentType.Normal,
-                        WaitlistedAt = now
-                    };
-                    db.CourseEnrollments.Add(existing);
-                }
-                else
-                {
-                    existing.Status = CourseEnrollmentStatus.Waitlisted;
-                    existing.EnrollmentType = eligibility.IsRetake
-                        ? EnrollmentType.Retake
-                        : EnrollmentType.Normal;
-                    existing.WaitlistedAt = now;
-                    existing.WaitlistResolvedAt = null;
-                    existing.WaitlistResolutionReason = null;
-                    existing.WithdrawnAt = null;
-                }
-
-                await db.SaveChangesAsync(cancellationToken);
-                var position = await db.CourseEnrollments.CountAsync(
-                    x =>
-                        x.CourseSelectionOfferingId == offering.Id &&
-                        x.Status == CourseEnrollmentStatus.Waitlisted &&
-                        x.WaitlistedAt <= now,
-                    cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-                return Accepted(new
-                {
-                    existing.Id,
-                    Status = CourseEnrollmentStatus.Waitlisted,
-                    Position = position,
-                    IsRetake = eligibility.IsRetake
-                });
-            },
-            cancellationToken,
-            IsolationLevel.Serializable);
-    }
+        CancellationToken cancellationToken) =>
+        EnrollmentResponse(await StudentCommands.JoinWaitlist(request.OfferingId, cancellationToken));
 
     [HttpDelete("student/enrollments/{id:guid}")]
     [Authorize(Roles = SystemRoles.Student)]
-    public async Task<ActionResult> Withdraw(Guid id, CancellationToken cancellationToken)
-    {
-        return await db.ExecuteInRetriableTransactionAsync<ActionResult>(
-            async transaction =>
-            {
-                db.ChangeTracker.Clear();
-                var student = await CurrentStudentAsync(cancellationToken);
-                if (student is null) return ProfileNotFound();
-                var enrollment = await db.CourseEnrollments
-                    .Include(x => x.CourseSelectionOffering)
-                    .ThenInclude(x => x!.CourseSelectionRound)
-                    .ThenInclude(x => x!.EligibleGrades)
-                    .Include(x => x.CourseSelectionOffering)
-                    .ThenInclude(x => x!.TeachingTask)
-                    .ThenInclude(x => x!.Course)
-                    .FirstOrDefaultAsync(
-                        x => x.Id == id && x.StudentId == student.Id,
-                        cancellationToken);
-                if (enrollment is null) return NotFound();
-                var wasEnrolled = enrollment.Status == CourseEnrollmentStatus.Enrolled;
-                var wasWaitlisted =
-                    enrollment.Status == CourseEnrollmentStatus.Waitlisted;
-                if (!wasEnrolled && !wasWaitlisted)
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TheCourseHasAlreadyBeenDroppedOrTheWaitlistHasEnded"));
-                if (!CourseSelectionRules.CanWithdraw(
-                        enrollment.CourseSelectionOffering!.CourseSelectionRound!,
-                        DateTime.UtcNow))
-                    return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.ThisRoundNoLongerPermitsWithdrawalsOrWaitlistChanges"));
-
-                enrollment.Status = wasWaitlisted
-                    ? CourseEnrollmentStatus.Cancelled
-                    : CourseEnrollmentStatus.Withdrawn;
-                enrollment.WithdrawnAt = DateTime.UtcNow;
-                await db.SaveChangesAsync(cancellationToken);
-                CourseEnrollment? promoted = null;
-                if (wasEnrolled)
-                {
-                    promoted = await PromoteNextWaitlistedAsync(
-                        enrollment.CourseSelectionOffering,
-                        cancellationToken);
-                    await db.SaveChangesAsync(cancellationToken);
-                }
-                await transaction.CommitAsync(cancellationToken);
-                return Ok(new
-                {
-                    CancelledWaitlist = wasWaitlisted,
-                    PromotedStudentId = promoted?.StudentId
-                });
-            },
-            cancellationToken,
-            IsolationLevel.Serializable);
-    }
+    public async Task<ActionResult> Withdraw(Guid id, CancellationToken cancellationToken) =>
+        EnrollmentResponse(await StudentCommands.Withdraw(id, cancellationToken));
 
     [HttpGet("my-offerings")]
     [Authorize(Roles = SystemRoles.Teacher)]
@@ -1797,7 +862,7 @@ public sealed class CourseSelectionsController(
     [Authorize(Roles = SystemRoles.Student)]
     public async Task<ActionResult> GetMyMoodleCourses(Guid academicTermId, CancellationToken cancellationToken)
     {
-        var student = await CurrentStudentAsync(cancellationToken);
+        var student = await enrollmentAccess.CurrentStudentAsync(cancellationToken);
         if (student is null) return ProfileNotFound();
         var taskIds = TeachingTaskRosterQuery.TaskIdsForStudent(db, student.Id);
         var courses = await db.TeachingTasks.AsNoTracking()
@@ -2093,16 +1158,6 @@ public sealed class CourseSelectionsController(
             DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.EnrollmentRoster"), ".xlsx", offering.TaskNumber));
     }
 
-    private IQueryable<CourseSelectionOffering> ScopedOfferings()
-    {
-        var source = db.CourseSelectionOfferings.AsQueryable();
-        var scope = currentUserDataScope.Current;
-        return scope.Scope == DataScope.All
-            ? source
-            : source.Where(x =>
-                x.TeachingTask!.Course!.CollegeId == scope.RestrictedCollegeId);
-    }
-
     private Task<TeacherTeachingTaskInfo?> GetAssignedTeachingTaskAsync(
         Guid id,
         CancellationToken cancellationToken)
@@ -2216,312 +1271,6 @@ public sealed class CourseSelectionsController(
         return null;
     }
 
-    private async Task<Student?> CurrentStudentAsync(
-        CancellationToken cancellationToken)
-    {
-        var userId = currentUserDataScope.Current.UserId;
-        return await db.Students
-            .Include(x => x.AdministrativeClass)
-            .FirstOrDefaultAsync(x => x.UserId == userId, cancellationToken);
-    }
-
-    private async Task<List<ScheduleEntry>> PublishedScheduleEntries(
-        Guid academicTermId,
-        IReadOnlyCollection<Guid> taskIds,
-        CancellationToken cancellationToken)
-    {
-        if (taskIds.Count == 0) return [];
-        return await db.ScheduleEntries.AsNoTracking()
-            .Where(x =>
-                x.SchedulePlan!.AcademicTermId == academicTermId &&
-                x.SchedulePlan.Status == SchedulePlanStatus.Published)
-            .WhereIn(taskIds, x => x.TeachingTaskId)
-            .ToListAsync(cancellationToken);
-    }
-
-    private async Task<HashSet<Guid>> RetakeCourseIdsAsync(
-        Guid studentId,
-        Guid targetAcademicTermId,
-        CancellationToken cancellationToken)
-    {
-        var attempts = await db.GradeRecords.AsNoTracking()
-            .Where(x =>
-                x.StudentId == studentId &&
-                (x.PublishedAt != null ||
-                 x.GradeSheet!.Status == GradeSheetStatus.Published) &&
-                x.GradeSheet!.TeachingTask!.AcademicTermId != targetAcademicTermId)
-            .Select(x => new RetakeGradeAttempt(
-                x.GradeSheet!.TeachingTask!.CourseId,
-                x.TotalScore,
-                x.ExamStatus,
-                x.IsPassed))
-            .ToListAsync(cancellationToken);
-
-        var cancelledCourseIds = await db.ExamEligibilityDecisions.AsNoTracking()
-            .Where(x => x.StudentId == studentId && x.Cancelled && x.TeachingTask!.AcademicTermId != targetAcademicTermId)
-            .Select(x => x.TeachingTask!.CourseId).Distinct().ToListAsync(cancellationToken);
-        return attempts
-            .GroupBy(x => x.CourseId)
-            .Where(group =>
-            {
-                var evaluation = StudentCourseProgressRules.Evaluate(
-                    group.Select(x => new StudentCourseAttemptSnapshot(
-                        x.TotalScore,
-                        x.ExamStatus,
-                        x.Passed)),
-                    false);
-                return (evaluation.HasFailedAttempt || cancelledCourseIds.Contains(group.Key)) && !evaluation.HasPassedAttempt;
-            })
-            .Select(group => group.Key)
-            .Concat(cancelledCourseIds.Where(id => attempts.All(x => x.CourseId != id)))
-            .ToHashSet();
-    }
-
-    private async Task<bool> IsEligibleForRetakeAsync(
-        Guid studentId,
-        Guid courseId,
-        Guid targetAcademicTermId,
-        CancellationToken cancellationToken)
-    {
-        var attempts = await db.GradeRecords.AsNoTracking()
-            .Where(x =>
-                x.StudentId == studentId &&
-                (x.PublishedAt != null ||
-                 x.GradeSheet!.Status == GradeSheetStatus.Published) &&
-                x.GradeSheet!.TeachingTask!.CourseId == courseId &&
-                x.GradeSheet.TeachingTask.AcademicTermId != targetAcademicTermId)
-            .Select(x => new StudentCourseAttemptSnapshot(
-                x.TotalScore,
-                x.ExamStatus,
-                x.IsPassed))
-            .ToListAsync(cancellationToken);
-        var evaluation = StudentCourseProgressRules.Evaluate(attempts, false);
-        var cancelled = await db.ExamEligibilityDecisions.AsNoTracking().AnyAsync(x =>
-            x.StudentId == studentId && x.Cancelled && x.TeachingTask!.CourseId == courseId &&
-            x.TeachingTask.AcademicTermId != targetAcademicTermId, cancellationToken);
-        return (evaluation.HasFailedAttempt || cancelled) && !evaluation.HasPassedAttempt;
-    }
-
-    private async Task<EnrollmentEligibility> EvaluateEnrollmentEligibilityAsync(
-        Student student,
-        CourseSelectionOffering offering,
-        CancellationToken cancellationToken)
-    {
-        var round = offering.CourseSelectionRound!;
-        var task = offering.TeachingTask!;
-        if (student.Status != StudentStatus.Active)
-            return new(false, "CourseSelection.Errors.OnlyActiveStudentsCanEnrollOrJoinAWaitlist");
-        if (await TeachingTaskRosterQuery.BlockedStudentIdsForTask(db, task.Id)
-                .ContainsAsync(student.Id, cancellationToken))
-            return new(false, "CourseSelections.Messages.ClassWithdrawnByStatusChange");
-        if (task.Status != TeachingTaskStatus.Published)
-            return new(false, "CourseSelection.Errors.ThisTeachingClassIsCurrentlyUnavailableForEnrollment");
-        if (!CourseSelectionRules.IsGradeEligible(
-                round.EligibleGrades.Select(x => x.Grade),
-                student.AdministrativeClass!.Grade))
-        {
-            return new(false, "CourseSelection.Errors.YourYearIsNotEligibleForThisEnrollmentRound");
-        }
-        if (!offering.IsOpenToAll &&
-            !await db.TeachingTaskClasses.AnyAsync(
-                x =>
-                    x.TeachingTaskId == task.Id &&
-                    x.AdministrativeClassId == student.AdministrativeClassId,
-                cancellationToken))
-            return new(false, "CourseSelection.Errors.YouAreNotEligibleToEnrollInThisClass");
-
-        var isRetake = await IsEligibleForRetakeAsync(
-            student.Id,
-            task.CourseId,
-            round.AcademicTermId,
-            cancellationToken);
-        if (round.Scope == CourseSelectionScope.RetakeOnly && !isRetake)
-            return new(false, "CourseSelection.Errors.OnlyStudentsRetakingAPreviouslyFailedCourseCanEnrollOrJoinAWaitlistInThisRound");
-        if (!isRetake)
-        {
-            var duplicateCourse = await db.CourseEnrollments.AnyAsync(
-                x =>
-                    x.StudentId == student.Id &&
-                    x.Status == CourseEnrollmentStatus.Enrolled &&
-                    x.CourseSelectionOffering!.TeachingTask!.CourseId == task.CourseId &&
-                    x.CourseSelectionOffering.CourseSelectionRound!.AcademicTermId ==
-                        round.AcademicTermId,
-                cancellationToken);
-            if (duplicateCourse)
-                return new(false, "CourseSelection.Errors.YouCannotSelectTheSameCourseTwiceInOneTerm");
-        }
-
-        var selectedCredits = await db.CourseEnrollments
-            .Where(x =>
-                x.StudentId == student.Id &&
-                x.Status == CourseEnrollmentStatus.Enrolled &&
-                x.CourseSelectionOffering!.CourseSelectionRoundId == round.Id)
-            .SumAsync(
-                x => (decimal?)x.CourseSelectionOffering!.TeachingTask!.Course!.Credits,
-                cancellationToken) ?? 0;
-        if (selectedCredits + task.Course!.Credits > round.MaxCredits)
-        {
-            return new(isRetake, "CourseSelection.Messages.WaitlistCreditLimit", selectedCredits + task.Course.Credits, round.MaxCredits);
-        }
-        var selectedCourseCount = await db.CourseEnrollments.CountAsync(
-            x =>
-                x.StudentId == student.Id &&
-                x.Status == CourseEnrollmentStatus.Enrolled &&
-                x.CourseSelectionOffering!.CourseSelectionRoundId == round.Id,
-            cancellationToken);
-        if (CourseSelectionRules.HasReachedCourseLimit(
-                round.MaxCourseCount,
-                selectedCourseCount))
-        {
-            return new(isRetake, "CourseSelection.Messages.CourseLimit", round.MaxCourseCount);
-        }
-
-        var candidateEntries = await PublishedScheduleEntries(
-            round.AcademicTermId,
-            [task.Id],
-            cancellationToken);
-        if (CourseSelectionRules.RequiresPublishedSchedule(task.SchedulingMode) &&
-            candidateEntries.Count == 0)
-            return new(isRetake, "CourseSelection.Errors.TheClassTimetableIsNotPublishedEnrollmentAndWaitlistingAreUnavailable");
-
-        var selectedTaskIds = await db.CourseEnrollments.AsNoTracking()
-            .Where(x =>
-                x.StudentId == student.Id &&
-                x.Status == CourseEnrollmentStatus.Enrolled &&
-                x.CourseSelectionOffering!.CourseSelectionRound!.AcademicTermId ==
-                    round.AcademicTermId)
-            .Select(x => x.CourseSelectionOffering!.TeachingTaskId)
-            .Distinct()
-            .ToArrayAsync(cancellationToken);
-        var selectedEntries = await PublishedScheduleEntries(
-            round.AcademicTermId,
-            selectedTaskIds,
-            cancellationToken);
-        if (CourseSelectionRules.HasScheduleConflict(candidateEntries, selectedEntries))
-        {
-            if (!isRetake)
-                return new(false, "CourseSelection.Errors.ThisClassConflictsWithACourseYouHaveAlreadySelected");
-            var overlap = CourseSelectionRules.CalculateScheduleOverlap(
-                candidateEntries,
-                selectedEntries);
-            if (overlap > 50)
-            {
-                return new(true, "CourseSelection.Messages.WaitlistRetakeOverlap", overlap);
-            }
-        }
-
-        return new(isRetake, null);
-    }
-
-    internal async Task<CourseEnrollment?> PromoteNextWaitlistedAsync(
-        CourseSelectionOffering offering,
-        CancellationToken cancellationToken)
-    {
-        var round = offering.CourseSelectionRound!;
-        if (!CourseSelectionRules.CanPromoteWaitlist(round, DateTime.UtcNow))
-            return null;
-
-        var waitlist = await db.CourseEnrollments
-            .Include(x => x.Student)
-            .ThenInclude(x => x!.AdministrativeClass)
-            .Where(x =>
-                x.CourseSelectionOfferingId == offering.Id &&
-                x.Status == CourseEnrollmentStatus.Waitlisted)
-            .OrderBy(x => x.WaitlistedAt)
-            .ThenBy(x => x.CreatedAt)
-            .ToListAsync(cancellationToken);
-        if (waitlist.Count == 0) return null;
-
-        var enrolledCount = await db.CourseEnrollments.CountAsync(
-            x =>
-                x.CourseSelectionOfferingId == offering.Id &&
-                x.Status == CourseEnrollmentStatus.Enrolled,
-            cancellationToken);
-        var now = DateTime.UtcNow;
-        foreach (var candidate in waitlist)
-        {
-            var eligibility = await EvaluateEnrollmentEligibilityAsync(
-                candidate.Student!,
-                offering,
-                cancellationToken);
-            if (eligibility.ErrorKey is not null)
-            {
-                candidate.Status = CourseEnrollmentStatus.Expired;
-                candidate.WithdrawnAt = now;
-                candidate.WaitlistResolvedAt = now;
-                var reason = SharedResourceText.GetDefault(eligibility.ErrorKey, eligibility.ErrorArguments);
-                candidate.WaitlistResolutionReason = reason;
-                if (candidate.Student!.UserId is Guid invalidUserId)
-                {
-                    db.Notifications.Add(NotificationText.Create(invalidUserId,
-                        NotificationText.Resource("CourseSelections.Messages.WaitlistExpired"),
-                        NotificationText.Resource("Notifications.Templates.CourseSelection.WaitlistExpiredDetail", offering.TeachingTask!.Course!.Name,
-                                NotificationText.Resource(eligibility.ErrorKey, eligibility.ErrorArguments)),
-                        "/course-selections", NotificationCategory.CourseSelection));
-                }
-                continue;
-            }
-
-            var effectiveCapacity = CourseSelectionRules.EffectiveCapacity(
-                offering.Capacity,
-                eligibility.IsRetake);
-            if (enrolledCount >= effectiveCapacity)
-                continue;
-
-            candidate.Status = CourseEnrollmentStatus.Enrolled;
-            candidate.EnrollmentType = eligibility.IsRetake
-                ? EnrollmentType.Retake
-                : EnrollmentType.Normal;
-            candidate.EnrolledAt = now;
-            candidate.WaitlistResolvedAt = now;
-            candidate.WaitlistResolutionReason = "名额释放，已按候补顺位自动递补。";
-            candidate.WithdrawnAt = null;
-            await ExpireOtherWaitlistsForCourseAsync(
-                candidate.StudentId,
-                offering.TeachingTask!.CourseId,
-                round.AcademicTermId,
-                candidate.Id,
-                now,
-                cancellationToken);
-            if (candidate.Student!.UserId is Guid userId)
-            {
-                db.Notifications.Add(NotificationText.Create(userId,
-                    NotificationText.Resource("CourseSelections.Messages.WaitlistPromoted"),
-                    NotificationText.Resource("Notifications.Templates.CourseSelection.WaitlistPromotedDetail", offering.TeachingTask.Course!.Name),
-                    "/course-selections", NotificationCategory.CourseSelection));
-            }
-            return candidate;
-        }
-
-        return null;
-    }
-
-    private async Task ExpireOtherWaitlistsForCourseAsync(
-        Guid studentId,
-        Guid courseId,
-        Guid academicTermId,
-        Guid retainedEnrollmentId,
-        DateTime now,
-        CancellationToken cancellationToken)
-    {
-        var otherWaitlists = await db.CourseEnrollments
-            .Where(x =>
-                x.Id != retainedEnrollmentId &&
-                x.StudentId == studentId &&
-                x.Status == CourseEnrollmentStatus.Waitlisted &&
-                x.CourseSelectionOffering!.TeachingTask!.CourseId == courseId &&
-                x.CourseSelectionOffering.CourseSelectionRound!.AcademicTermId ==
-                    academicTermId)
-            .ToListAsync(cancellationToken);
-        foreach (var waitlist in otherWaitlists)
-        {
-            waitlist.Status = CourseEnrollmentStatus.Expired;
-            waitlist.WithdrawnAt = now;
-            waitlist.WaitlistResolvedAt = now;
-            waitlist.WaitlistResolutionReason = "已在同一课程的其他教学班递补成功。";
-        }
-    }
-
     private async Task<ActionResult> SaveAsync(
         Guid id,
         bool created,
@@ -2536,40 +1285,6 @@ public sealed class CourseSelectionsController(
         {
             return ConflictProblem(SharedResourceText.Get("CourseSelection.Errors.TheRecordIsDuplicatedCapacityHasChangedOrRelatedDataIsNoLongerValid"));
         }
-    }
-
-    private static NotificationText BuildRoundResultContent(
-        string roundName,
-        IReadOnlyCollection<string> selectedCourses,
-        IReadOnlyCollection<string> unsuccessfulCourses)
-    {
-        var parts = new List<NotificationText> { NotificationText.Resource("Notifications.Templates.CourseSelection.RoundResult.Closed", roundName) };
-        parts.Add(selectedCourses.Count == 0
-            ? NotificationText.Resource("Notifications.Templates.CourseSelection.RoundResult.NoneSelected")
-            : NotificationText.Resource("Notifications.Templates.CourseSelection.RoundResult.Selected", selectedCourses.Count, FormatCourseNames(selectedCourses)));
-        if (unsuccessfulCourses.Count > 0)
-        {
-            parts.Add(
-                NotificationText.Resource("Notifications.Templates.CourseSelection.RoundResult.NotSelected", unsuccessfulCourses.Count, FormatCourseNames(unsuccessfulCourses)));
-        }
-
-        return NotificationText.Rendered(culture => string.Concat(parts.Select(part => part.Render(culture))));
-    }
-
-    private static NotificationText FormatCourseNames(IReadOnlyCollection<string> courses)
-    {
-        const int visibleCount = 8;
-        const int visibleNameLength = 40;
-        var names = courses.Take(visibleCount)
-            .Select(name => name.Length <= visibleNameLength
-                ? NotificationText.Resource("Notifications.Templates.CourseSelection.RoundResult.CourseName", name)
-                : NotificationText.Resource("Notifications.Templates.CourseSelection.RoundResult.TruncatedCourseName", name[..visibleNameLength]));
-        var result = NotificationText.Rendered(culture => string.Join(
-            SharedResourceText.GetForCulture(culture, "ApprovalForms.Formatting.ListSeparator"),
-            names.Select(name => name.Render(culture))));
-        return courses.Count > visibleCount
-            ? NotificationText.Resource("Notifications.Templates.CourseSelection.RoundResult.PartialCourseList", result, courses.Count)
-            : result;
     }
 
     private IQueryable<CourseEnrollment> ScopedEnrollments()
@@ -2684,14 +1399,6 @@ public sealed class CourseSelectionsController(
     private static int[] NormalizeGrades(IEnumerable<int>? values) =>
         values?.Distinct().OrderBy(x => x).ToArray() ?? [];
 
-    private sealed record EnrollmentEligibility(bool IsRetake, string? ErrorKey, params object?[] ErrorArguments);
-
-    private sealed record RetakeGradeAttempt(
-        Guid CourseId,
-        decimal? TotalScore,
-        GradeExamStatus ExamStatus,
-        bool? Passed);
-
     private sealed record TeacherTeachingTaskInfo(
         Guid Id,
         string TaskNumber,
@@ -2802,30 +1509,3 @@ public sealed record StudentEnrollmentSummary(
     IReadOnlyList<CourseEnrollmentListItem> Courses,
     int CourseCount,
     decimal ActiveCredits);
-
-public sealed record StudentOfferingDto(
-    Guid Id,
-    Guid TeachingTaskId,
-    string TaskNumber,
-    string CourseCode,
-    string CourseName,
-    decimal Credits,
-    IEnumerable<string> TeacherNames,
-    int Capacity,
-    int EnrolledCount,
-    int WaitlistedCount,
-     bool IsOpenToAll,
-     CourseEnrollmentStatus? EnrollmentStatus,
-     bool IsFlexible,
-     bool IsRetake,
-     IEnumerable<StudentScheduleDto> Schedules,
-     int? WaitlistPosition);
-
-public sealed record StudentScheduleDto(
-    int DayOfWeek,
-    int StartPeriod,
-    int PeriodCount,
-    int StartWeek,
-    int EndWeek,
-    WeekPattern WeekPattern,
-    string ClassroomName);

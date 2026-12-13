@@ -81,4 +81,9 @@
   <data name="CourseSelections.Messages.WaitlistCancelled" xml:space="preserve"><value>Course waitlist entry cancelled</value></data>
   <data name="CourseSelections.Messages.WaitlistExpired" xml:space="preserve"><value>Course waitlist entry expired</value></data>
   <data name="CourseSelections.Messages.WaitlistPromoted" xml:space="preserve"><value>Course waitlist placement confirmed</value></data>
+  <data name="CourseSelection.Waitlist.Promoted" xml:space="preserve"><value>A place opened and you were enrolled in waitlist order.</value></data>
+  <data name="CourseSelection.Waitlist.OtherClass" xml:space="preserve"><value>You were enrolled in another class for this course.</value></data>
+  <data name="CourseSelection.Waitlist.RoundClosed" xml:space="preserve"><value>The enrollment round closed before a place became available.</value></data>
+  <data name="CourseSelection.Waitlist.StatusChange" xml:space="preserve"><value>Removed due to a change in student status.</value></data>
+  <data name="CourseSelection.Messages.NoClassroom" xml:space="preserve"><value>No classroom required</value></data>
 </root>

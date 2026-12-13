@@ -81,4 +81,9 @@
   <data name="CourseSelections.Messages.WaitlistCancelled" xml:space="preserve"><value>课程候补已取消</value></data>
   <data name="CourseSelections.Messages.WaitlistExpired" xml:space="preserve"><value>课程候补已失效</value></data>
   <data name="CourseSelections.Messages.WaitlistPromoted" xml:space="preserve"><value>课程候补递补成功</value></data>
+  <data name="CourseSelection.Waitlist.Promoted" xml:space="preserve"><value>名额释放，已按候补顺位自动递补。</value></data>
+  <data name="CourseSelection.Waitlist.OtherClass" xml:space="preserve"><value>已在同一课程的其他教学班递补成功。</value></data>
+  <data name="CourseSelection.Waitlist.RoundClosed" xml:space="preserve"><value>选课批次已关闭，候补队列未能递补。</value></data>
+  <data name="CourseSelection.Waitlist.StatusChange" xml:space="preserve"><value>因学籍异动退出</value></data>
+  <data name="CourseSelection.Messages.NoClassroom" xml:space="preserve"><value>不占用教室</value></data>
 </root>

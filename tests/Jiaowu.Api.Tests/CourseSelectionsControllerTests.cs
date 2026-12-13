@@ -1,3 +1,6 @@
+using Jiaowu.Api.Modules.CourseSelection.Contracts;
+using System.Globalization;
+using System.Text.Json;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
@@ -14,6 +17,134 @@ namespace Jiaowu.Api.Tests;
 
 public sealed class CourseSelectionsControllerTests
 {
+    [Fact]
+    public async Task Proxy_enrollment_checks_all_places_and_credits_before_changing_the_roster()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var data = await SeedFullOfferingAsync(db);
+        var offering = await db.CourseSelectionOfferings.Include(x => x.TeachingTask).ThenInclude(x => x!.Course)
+            .Include(x => x.CourseSelectionRound).SingleAsync();
+        var task = Assert.IsType<TeachingTask>(offering.TeachingTask);
+        var course = Assert.IsType<Course>(task.Course);
+        course.Nature = CourseNature.GeneralRequired;
+        task.Capacity = 3;
+        offering.Capacity = 2;
+        await db.SaveChangesAsync();
+        var controller = new CourseSelectionsController(db, new AdminDataScope());
+        var request = new AdminEnrollmentRequest([data.FirstWaiterStudentId, data.SecondWaiterStudentId]);
+        Assert.IsType<ConflictObjectResult>(await controller.AdminEnroll(data.OfferingId, request, default));
+        Assert.Single(await db.CourseEnrollments.ToListAsync());
+
+        var updated = await db.CourseSelectionOfferings.Include(x => x.CourseSelectionRound).SingleAsync();
+        updated.Capacity = 3;
+        updated.CourseSelectionRound!.MaxCredits = course.Credits - 1;
+        await db.SaveChangesAsync();
+        Assert.IsType<ConflictObjectResult>(await controller.AdminEnroll(data.OfferingId, request, default));
+        Assert.Single(await db.CourseEnrollments.ToListAsync());
+        var round = await db.CourseSelectionRounds.SingleAsync();
+        round.MaxCredits = course.Credits;
+        await db.SaveChangesAsync();
+        Assert.IsType<OkObjectResult>(await controller.AdminEnroll(data.OfferingId, request, default));
+        Assert.Equal(3, await db.CourseEnrollments.CountAsync(x => x.Status == CourseEnrollmentStatus.Enrolled));
+    }
+
+    [Fact]
+    public async Task Identical_waitlist_timestamps_have_the_same_order_in_options_and_promotion()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var data = await SeedFullOfferingAsync(db);
+        var first = new CourseSelectionsController(db, new StudentDataScope(data.FirstWaiterUserId));
+        var second = new CourseSelectionsController(db, new StudentDataScope(data.SecondWaiterUserId));
+        Assert.IsType<AcceptedResult>(await first.JoinWaitlist(new(data.OfferingId), default));
+        Assert.IsType<AcceptedResult>(await second.JoinWaitlist(new(data.OfferingId), default));
+        var timestamp = DateTime.UtcNow;
+        await db.CourseEnrollments.Where(x => x.Status == CourseEnrollmentStatus.Waitlisted)
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.WaitlistedAt, timestamp).SetProperty(x => x.CreatedAt, timestamp));
+        db.ChangeTracker.Clear();
+        async Task<int?> Position(CourseSelectionsController controller)
+        {
+            var result = Assert.IsType<OkObjectResult>(await controller.GetStudentOptions(data.RoundId, default));
+            return Assert.Single(ReadProperty<IEnumerable<StudentOfferingDto>>(result.Value, "Offerings")).WaitlistPosition;
+        }
+        var firstPosition = await Position(first);
+        var secondPosition = await Position(second);
+        Assert.Equal(new int?[] { 1, 2 }, new[] { firstPosition, secondPosition }.Order());
+        var enrolled = new CourseSelectionsController(db, new StudentDataScope(data.EnrolledUserId));
+        Assert.IsType<OkObjectResult>(await enrolled.Withdraw(data.EnrollmentId, default));
+        Assert.Equal(firstPosition == 1 ? data.FirstWaiterStudentId : data.SecondWaiterStudentId,
+            await db.CourseEnrollments.Where(x => x.Status == CourseEnrollmentStatus.Enrolled)
+                .Select(x => x.StudentId).SingleAsync());
+    }
+
+    [Fact]
+    public async Task Concurrent_students_cannot_both_claim_the_last_regular_seat()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"jiaowu-selection-{Guid.NewGuid():N}.sqlite");
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString()).Options;
+        try
+        {
+            await using var db = new AppDbContext(options);
+            await db.Database.EnsureCreatedAsync();
+            var data = await SeedFullOfferingAsync(db);
+            var controller = new CourseSelectionsController(db, new StudentDataScope(data.EnrolledUserId));
+            Assert.IsType<OkObjectResult>(await controller.Withdraw(data.EnrollmentId, default));
+
+            var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            async Task<ActionResult> EnrollAsync(Guid userId)
+            {
+                await using var other = new AppDbContext(options);
+                var student = new CourseSelectionsController(other, new StudentDataScope(userId));
+                await start.Task;
+                return await student.Enroll(new StudentEnrollmentRequest(data.OfferingId), default);
+            }
+            var first = EnrollAsync(data.FirstWaiterUserId);
+            var second = EnrollAsync(data.SecondWaiterUserId);
+            start.SetResult();
+            var results = await Task.WhenAll(first, second);
+            Assert.Single(results, result => result is CreatedResult);
+            Assert.Single(results, result => result is ConflictObjectResult);
+            Assert.Equal(1, await db.CourseEnrollments.CountAsync(x =>
+                x.CourseSelectionOfferingId == data.OfferingId && x.Status == CourseEnrollmentStatus.Enrolled));
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(path + "-wal");
+            File.Delete(path + "-shm");
+        }
+    }
+
+    [Fact]
+    public async Task Promotion_failure_rolls_back_withdrawal_and_notifications()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var data = await SeedFullOfferingAsync(db);
+        var waiter = new CourseSelectionsController(db, new StudentDataScope(data.FirstWaiterUserId));
+        Assert.IsType<AcceptedResult>(await waiter.JoinWaitlist(new(data.OfferingId), default));
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER fail_promotion BEFORE INSERT ON Notifications
+            BEGIN SELECT RAISE(ABORT, 'test promotion failure'); END;
+            """);
+        var controller = new CourseSelectionsController(db, new StudentDataScope(data.EnrolledUserId));
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => controller.Withdraw(data.EnrollmentId, default));
+        Assert.Contains("test promotion failure", error.GetBaseException().Message);
+        db.ChangeTracker.Clear();
+        var rows = await db.CourseEnrollments.ToDictionaryAsync(x => x.StudentId);
+        Assert.Equal(CourseEnrollmentStatus.Enrolled, rows[data.EnrolledStudentId].Status);
+        Assert.Equal(CourseEnrollmentStatus.Waitlisted, rows[data.FirstWaiterStudentId].Status);
+        Assert.Empty(await db.Notifications.ToListAsync());
+    }
+
     [Fact]
     public async Task Retroactively_created_leave_term_offering_cannot_be_selected_or_force_enrolled()
     {
@@ -252,7 +383,8 @@ public sealed class CourseSelectionsControllerTests
         var withdrawResult = await enrolledController.Withdraw(
             data.EnrollmentId,
             CancellationToken.None);
-        Assert.IsType<OkObjectResult>(withdrawResult);
+        var response = Assert.IsType<OkObjectResult>(withdrawResult);
+        Assert.Null(response.Value?.GetType().GetProperty("PromotedStudentId")?.GetValue(response.Value));
 
         db.ChangeTracker.Clear();
         var enrollments = await db.CourseEnrollments
@@ -272,6 +404,20 @@ public sealed class CourseSelectionsControllerTests
             await db.Notifications.CountAsync(x =>
                 x.Title == "课程候补已失效" ||
                 x.Title == "课程候补递补成功"));
+        var original = CultureInfo.CurrentUICulture;
+        try
+        {
+            foreach (var culture in new[] { "zh-CN", "en-US", "zh-CN" })
+            {
+                CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+                var result = Assert.IsType<OkObjectResult>(await secondController.GetStudentEnrollments(null, default));
+                var enrollment = Assert.Single(JsonSerializer.SerializeToElement(result.Value).EnumerateArray());
+                Assert.Equal(culture == "en-US"
+                    ? "A place opened and you were enrolled in waitlist order."
+                    : "名额释放，已按候补顺位自动递补。", enrollment.GetProperty("WaitlistResolutionReason").GetString());
+            }
+        }
+        finally { CultureInfo.CurrentUICulture = original; }
     }
 
     [Fact]

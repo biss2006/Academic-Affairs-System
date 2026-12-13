@@ -69,6 +69,17 @@ public sealed class CourseSelectionRulesTests
     }
 
     [Fact]
+    public void Retake_overlap_counts_a_shared_period_only_once()
+    {
+        var candidate = CreateEntry(1, 1, 4, 1, 16, WeekPattern.All);
+        var early = CreateEntry(1, 1, 2, 1, 8, WeekPattern.All);
+        var late = CreateEntry(1, 1, 2, 9, 16, WeekPattern.All);
+        var extra = CreateEntry(1, 3, 1, 1, 16, WeekPattern.All);
+        Assert.Equal(50, CourseSelectionRules.CalculateScheduleOverlap([candidate], [early, late]));
+        Assert.Equal(75, CourseSelectionRules.CalculateScheduleOverlap([candidate], [early, late, extra]));
+    }
+
+    [Fact]
     public void Overlap_counts_only_matching_days_and_weeks_for_retake()
     {
         var candidate = CreateEntry(1, 1, 2, 1, 16, WeekPattern.Odd);

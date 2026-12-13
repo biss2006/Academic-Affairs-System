@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.CourseSelection.Application;
 using System.ComponentModel.DataAnnotations;
 using System.Data;
 using System.Text.Json;
@@ -902,7 +903,7 @@ public sealed class StudentStatusChangesController(
                     {
                         enrollment.Status = CourseEnrollmentStatus.Cancelled;
                         enrollment.WaitlistResolvedAt = reviewedAt;
-                        enrollment.WaitlistResolutionReason = "因学籍异动退出";
+                        enrollment.WaitlistResolutionReason = WaitlistReason.StatusChange;
                     }
                     else
                     {
@@ -983,7 +984,7 @@ public sealed class StudentStatusChangesController(
                 .Include(x => x.CourseSelectionRound).ThenInclude(x => x!.EligibleGrades)
                 .Include(x => x.TeachingTask).ThenInclude(x => x!.Course)
                 .Where(x => releasedOfferingIds.Contains(x.Id)).ToListAsync(token);
-            var selections = new CourseSelectionsController(db, currentUserDataScope);
+            var selections = new WaitlistService(db, new EnrollmentPolicy(db));
             foreach (var offering in offerings)
                 await selections.PromoteNextWaitlistedAsync(offering, token);
             await db.SaveChangesAsync(token);
