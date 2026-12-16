@@ -160,7 +160,7 @@
 
 | 场景 | 必需环境 |
 | --- | --- |
-| 本地开发 | .NET SDK 11.0.101（允许同功能带补丁版本）、Node.js 26.14.0、pnpm 12.28.0；默认使用 SQLite |
+| 本地开发 | .NET SDK 11.0.101（允许同功能带补丁版本）、Node.js 26.14.0、pnpm 12.29.0；默认使用 SQLite |
 | 生产部署 | ASP.NET Core Runtime 11.0（框架依赖发布）、MySQL 8.4；建议配置 HTTPS 反向代理 |
 | 可选能力 | Redis（缓存与多实例会话）、RabbitMQ（后台任务）、ClickHouse（分析读模型） |
 | Android 构建 | Android Studio、Android SDK；详见下方 Capacitor 指引 |
