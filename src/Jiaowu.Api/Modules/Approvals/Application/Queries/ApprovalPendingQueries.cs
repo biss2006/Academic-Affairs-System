@@ -140,7 +140,7 @@ internal sealed class ApprovalPendingQueries(AppDbContext db, ApprovalQueryScope
 
             var canFinalReview = scope.Current.IsInRole(SystemRoles.SuperAdmin) || scope.Current.IsInRole(SystemRoles.AcademicAdmin);
             await AddPending("GradeModification",
-                scope.GradeModifications.Where(x => x.Status == GradeModificationStatus.TeacherSubmitted || (canFinalReview && x.Status == GradeModificationStatus.CollegeApproved)),
+                scope.PendingGradeModifications,
                 x => x.SubmittedAt, x => x.Id,
                 x => new ApprovalItem(x.Id, "GradeModification", SharedResourceText.Get("Approvals.Pending.GradeModification"), SharedResourceText.Get("Approvals.Course.TaskTitle", x.GradeRecord!.Student!.Name, x.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name), SharedResourceText.Get("Approvals.Pending.ScoreChange", x.CurrentScore, x.RequestedScore, x.Reason), x.SubmittedAt, x.GradeRecord.GradeSheet.TeachingTask.Course!.College!.Name, x.Status == GradeModificationStatus.TeacherSubmitted ? "college" : "final"));
 

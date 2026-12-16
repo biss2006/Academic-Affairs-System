@@ -2135,6 +2135,10 @@ public sealed class ApprovalsControllerTests
         var college = new ApprovalQueryScope(db, new CollegeDataScope(Guid.NewGuid()).Current);
         Assert.Contains("TeachingTaskTeachers", teacher.GradeChangeRecords.ToQueryString());
         Assert.Contains("CollegeId", college.GradeChangeRecords.ToQueryString());
+        var pendingSql = college.PendingGradeModifications.Where(x => x.Id == Guid.Empty).ToQueryString();
+        Assert.Contains("CollegeId", pendingSql);
+        Assert.Contains("Status", pendingSql);
+        Assert.Contains("WHERE", pendingSql);
     }
 
     [Fact]
@@ -2168,6 +2172,60 @@ public sealed class ApprovalsControllerTests
         Assert.Equal(75m, (await db.GradeRecords.AsNoTracking().SingleAsync()).TotalScore);
         Assert.Single(await db.ApprovalReviewEvents.Where(x => x.ApprovalId == change.Id).ToListAsync());
         Assert.Single(await db.CourseGradeStatisticsRefreshJobs.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Grade_review_rechecks_the_persisted_stage_and_keeps_the_event_and_notice_consistent()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var db = fixture.Db;
+        var sheet = new GradeSheet { TeachingTaskId = fixture.CurrentTask.Id };
+        var record = new GradeRecord { GradeSheetId = sheet.Id, StudentId = fixture.Student.Id, TotalScore = 60 };
+        var change = new GradeModification
+        {
+            GradeRecordId = record.Id, ApplicantUserId = fixture.Student.UserId!.Value,
+            Reason = "Correction", CurrentScore = 60, RequestedScore = 75
+        };
+        db.AddRange(sheet, record, change);
+        await db.SaveChangesAsync();
+        var college = new ApprovalsController(db, new CollegeDataScope(fixture.CurrentCourse.CollegeId));
+        var manager = new ManagerDataScope();
+        var final = new ApprovalsController(db, manager);
+        var outside = new ApprovalsController(db, new CollegeDataScope(Guid.NewGuid()));
+        Assert.IsType<NotFoundResult>(await outside.CollegeApproveGradeMod(change.Id, default));
+        Assert.IsType<NotFoundResult>(await outside.RejectGradeMod(change.Id, new ReviewBody("outside"), default));
+        Assert.IsType<ConflictObjectResult>(await final.FinalApproveGradeMod(change.Id, default));
+        Assert.IsType<OkObjectResult>((await college.GetPendingItem("GradeModification", change.Id, default)).Result);
+
+        // Simulate a different request advancing the database while this context still tracks the old stage.
+        await db.GradeModifications.Where(x => x.Id == change.Id)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.Status, GradeModificationStatus.CollegeApproved));
+        Assert.IsType<NotFoundResult>((await college.GetPendingItem("GradeModification", change.Id, default)).Result);
+        Assert.IsType<ConflictObjectResult>(await college.RejectGradeMod(change.Id, new ReviewBody("late"), default));
+        Assert.IsType<ConflictObjectResult>(await college.CollegeApproveGradeMod(change.Id, default));
+        Assert.False(await db.ApprovalReviewEvents.AnyAsync());
+        Assert.False(await db.Notifications.AnyAsync());
+
+        var pending = await final.GetPendingItem("GradeModification", change.Id, default);
+        Assert.Equal("final", Assert.IsType<ApprovalItem>(Assert.IsType<OkObjectResult>(pending.Result).Value).Stage);
+        Assert.IsType<NoContentResult>(await final.RejectGradeMod(change.Id, new ReviewBody("  "), default));
+        Assert.IsType<ConflictObjectResult>(await final.FinalApproveGradeMod(change.Id, default));
+        var saved = await db.GradeModifications.AsNoTracking().SingleAsync();
+        var decision = await db.ApprovalReviewEvents.AsNoTracking().SingleAsync();
+        Assert.Equal(GradeModificationStatus.Rejected, saved.Status);
+        Assert.Equal("final", decision.Stage);
+        Assert.False(decision.Approved);
+        Assert.Equal(saved.FinalReviewedAt, decision.ReviewedAt);
+        Assert.Equal(manager.Current.UserId, decision.ReviewerUserId);
+        Assert.Equal(saved.FinalReviewedByUserId, decision.ReviewerUserId);
+        Assert.Equal(saved.ReviewComment, decision.Comment);
+        Assert.Equal(60m, (await db.GradeRecords.AsNoTracking().SingleAsync()).TotalScore);
+        var notice = await db.Notifications.AsNoTracking().Include(x => x.Translations).SingleAsync();
+        Assert.Equal(change.ApplicantUserId, notice.UserId);
+        Assert.False(string.IsNullOrWhiteSpace(notice.Content));
+        var english = Assert.Single(notice.Translations, x => x.Culture == "en-US");
+        Assert.False(string.IsNullOrWhiteSpace(english.Content));
+        Assert.NotEqual(notice.Content, english.Content);
     }
 
     [Fact]

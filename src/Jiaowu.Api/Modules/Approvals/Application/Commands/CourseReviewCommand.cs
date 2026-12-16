@@ -41,33 +41,14 @@ internal sealed class CourseReviewCommand(AppDbContext db, CurrentUserScope curr
             if (approve && !await ApplyGradeEffectAsync(request, ct))
                 return CourseReviewResult.PublishedGrade;
 
-            var now = DateTime.UtcNow;
-            request.Status = approve ? ApprovalStatus.Approved : ApprovalStatus.Rejected;
-            request.ReviewComment = comment?.Trim();
-            request.ReviewedAt = now;
-            request.ReviewedByUserId = current.UserId;
-            db.ApprovalReviewEvents.Add(new ApprovalReviewEvent
-            {
-                Type = request switch
-                {
-                    CourseExemption => "CourseExemption",
-                    DeferredExam => "DeferredExam",
-                    CourseSubstitution => "CourseSubstitution",
-                    _ => throw new InvalidOperationException()
-                },
-                ApprovalId = id,
-                ReviewerUserId = current.UserId,
-                ReviewedAt = now,
-                Approved = approve,
-                Comment = request.ReviewComment
-            });
+            var review = new ApprovalReviewWriter(db, current.UserId);
+            review.Record(request, approve, comment);
             var userId = await db.Students.Where(x => x.Id == request.StudentId)
                 .Select(x => x.UserId).FirstOrDefaultAsync(ct);
             if (userId.HasValue)
             {
                 var (title, content) = Message(request, approve);
-                db.Notifications.Add(NotificationText.Create(userId.Value, title, content,
-                    "/approvals", NotificationCategory.Approval));
+                review.Notify(userId.Value, title, content, "/approvals", NotificationCategory.Approval);
             }
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
@@ -119,9 +100,7 @@ internal sealed class CourseReviewCommand(AppDbContext db, CurrentUserScope curr
                 CourseSubstitution => NotificationText.Resource("Notifications.Templates.Approvals.CourseSubstitutionRejected"),
                 _ => throw new InvalidOperationException()
             };
-            return (title, string.IsNullOrWhiteSpace(request.ReviewComment)
-                ? NotificationText.Resource("Notifications.Templates.Approvals.GradeChangeRejectedDetail")
-                : request.ReviewComment);
+            return (title, ApprovalReviewWriter.RejectionDetail(request.ReviewComment));
         }
         return request switch
         {

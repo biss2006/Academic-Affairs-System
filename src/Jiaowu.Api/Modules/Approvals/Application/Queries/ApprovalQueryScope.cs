@@ -29,6 +29,18 @@ internal sealed class ApprovalQueryScope(AppDbContext db, CurrentUserScope curre
     public IQueryable<GradeModification> GradeModifications =>
         Filter<GradeModification>(x => x.GradeRecord!.GradeSheet!.TeachingTask!.Course!.CollegeId == current.RestrictedCollegeId);
 
+    public IQueryable<GradeModification> PendingGradeModifications
+    {
+        get
+        {
+            var final = current.IsInRole(SystemRoles.SuperAdmin) || current.IsInRole(SystemRoles.AcademicAdmin);
+            var college = final || current.IsInRole(SystemRoles.CollegeAdmin);
+            return GradeModifications.Where(x =>
+                (college && x.Status == GradeModificationStatus.TeacherSubmitted) ||
+                (final && x.Status == GradeModificationStatus.CollegeApproved));
+        }
+    }
+
     public IQueryable<StudentStatusChange> StudentStatusChanges =>
         Filter<StudentStatusChange>(x => x.OriginalClass != null ? x.OriginalClass.Major!.CollegeId == current.RestrictedCollegeId : x.Student!.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId);
 
