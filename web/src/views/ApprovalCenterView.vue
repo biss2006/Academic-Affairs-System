@@ -11,7 +11,7 @@ import {
   Refresh,
   Switch,
 } from "@element-plus/icons-vue";
-import http, { apiErrorMessage } from "../api/http";
+import { approvalPageSize } from "../api/approvalQueries";
 import { useAuthStore } from "../stores/auth";
 import { usePluginStore } from "../stores/plugins";
 import StudentLeavePanel from "../components/StudentLeavePanel.vue";
@@ -21,8 +21,11 @@ import ApprovalPendingList from "./approvals/ApprovalPendingList.vue";
 import ApprovalApplicationDialog from "./approvals/ApprovalApplicationDialog.vue";
 import ApprovalSettingsDialogs from "./approvals/ApprovalSettingsDialogs.vue";
 import ApprovalAuditDialog from "./approvals/ApprovalAuditDialog.vue";
-import type { CourseOption, GradeOption, GradeRecordOption } from "./approvals/applicationOptions";
+import { useApprovalRecords } from "./approvals/useApprovalRecords";
 
+import { approvalDefinition, approvalRoute, auditOptions, useApprovalLabels } from "./approvals/approvalRegistry";
+
+const { approvalCountLabel } = useApprovalLabels();
 const pendingList = ref<InstanceType<typeof ApprovalPendingList>>();
 const application = ref<InstanceType<typeof ApprovalApplicationDialog>>();
 const settings = ref<InstanceType<typeof ApprovalSettingsDialogs>>();
@@ -67,11 +70,12 @@ async function showLeave(id: string) {
   await leavePanel.value?.focusLeave(id);
   document.getElementById('student-leave-panel')?.scrollIntoView({ behavior: 'smooth' });
 }
-const reviewed = ref<any[]>([]);
-const reviewedPage = ref(1);
-const reviewedTotal = ref(0);
+const {
+  reviewed, reviewedPage, reviewedTotal, enrolledCourses, gradeRecords, myGrades,
+  myExemptions, myDeferred, mySubstitutions, studentLoading, teacherLoading, recordsLoading,
+  loadReviewed, loadStudent, loadTeacher,
+} = useApprovalRecords();
 const pendingTotal = ref(0);
-const pendingPageSize = 20;
 const targetApprovalType = computed(() => {
   const value = route.query.type;
   return typeof value === "string" ? value : undefined;
@@ -81,15 +85,8 @@ const targetApprovalId = computed(() => {
   return typeof value === "string" ? value : undefined;
 });
 const targetSecondaryId = computed(() => typeof route.query.secondaryId === 'string' ? route.query.secondaryId : undefined);
-const loading = ref(false);
 const tab = ref(isApprover.value ? "pending" : "mine");
-const auditTypes = computed(() => {
-  if (isManager.value) return ['CourseExemption', 'DeferredExam', 'CourseSubstitution', 'StudentLeave', 'StudentStatusChange', 'StudentDiscipline', 'DormitoryApplication', 'AssessmentDeclaration', 'AssessmentAppeal', 'GradeModification', 'CourseAdjustment', 'TeacherCourseApplication', 'GradeSheet', 'GradeSubmissionBatch', 'ExperimentGradeSheet', 'GradeAppeal', 'AttendanceAppeal', 'ClassroomReservation', 'CampusRegistration', 'TeachingImprovement', 'GraduationClearance'];
-  const types: string[] = [];
-  if (auth.user?.roles.includes('DormitoryAdmin')) types.push('DormitoryApplication');
-  if (auth.user?.roles.includes('StudentAffairsAdmin')) types.push('StudentDiscipline', 'AssessmentDeclaration', 'AssessmentAppeal');
-  return types;
-});
+const auditTypes = computed(() => auditOptions(isManager.value, auth.user?.roles ?? []));
 const applicationLinks = computed(() => {
   const roles = auth.user?.roles ?? [];
   const has = (...required: string[]) => required.some(role => roles.includes(role));
@@ -110,30 +107,6 @@ const progressDialog = ref<InstanceType<typeof ApprovalProgressDialog>>();
 function openProgress(type: string, id: string) {
   return progressDialog.value?.open(type, id);
 }
-const progressTypes = new Set([
-  "CourseExemption",
-  "DeferredExam",
-  "CourseSubstitution",
-  "GradeModification",
-  "StudentStatusChange",
-  "TeacherCourseApplication",
-  "ClassroomReservation",
-  "CourseAdjustment",
-  "DormitoryApplication",
-  "GradeSheet",
-  "GradeSubmissionBatch",
-  "ExperimentGradeSheet",
-  "AssessmentDeclaration",
-  "AssessmentAppeal",
-]);
-
-const enrolledCourses = ref<CourseOption[]>([]);
-const gradeRecords = ref<GradeRecordOption[]>([]);
-const myGrades = ref<GradeOption[]>([]);
-const myExemptions = ref<any[]>([]);
-const myDeferred = ref<any[]>([]);
-const mySubstitutions = ref<any[]>([]);
-
 const recordCount = computed(
   () =>
     myExemptions.value.length +
@@ -141,45 +114,13 @@ const recordCount = computed(
     mySubstitutions.value.length,
 );
 
-let loadSequence = 0;
 async function load() {
-  const sequence = ++loadSequence;
-  loading.value = true;
-  try {
-    if (isApprover.value) {
-      const [reviewedResponse] = await Promise.all([
-        http.get('/approvals/reviewed', { params: { page: reviewedPage.value, pageSize: pendingPageSize } }),
-        pendingList.value?.load(),
-      ]);
-      if (sequence !== loadSequence) return;
-      reviewed.value = reviewedResponse.data.items;
-      reviewedTotal.value = reviewedResponse.data.total;
-    }
-    if (isStudent.value) {
-      const [courses, grades, ex, df, substitutions] = await Promise.all([
-        http.get("/approvals/my-courses"),
-        http.get("/approvals/my-grades"),
-        http.get("/approvals/exemptions/mine"),
-        http.get("/approvals/deferred/mine"),
-        http.get("/approvals/substitutions/mine"),
-      ]);
-      if (sequence !== loadSequence) return;
-      enrolledCourses.value = courses.data;
-      myGrades.value = grades.data;
-      myExemptions.value = ex.data;
-      myDeferred.value = df.data;
-      mySubstitutions.value = substitutions.data;
-    }
-    if (isTeacher.value) {
-      const { data } = await http.get("/approvals/grade-records");
-      if (sequence !== loadSequence) return;
-      gradeRecords.value = data;
-    }
-  } catch (e) {
-    if (sequence === loadSequence) ElMessage.error(apiErrorMessage(e));
-  } finally {
-    if (sequence === loadSequence) loading.value = false;
-  }
+  await Promise.all([
+    isApprover.value && loadReviewed(),
+    isApprover.value && pendingList.value?.load(),
+    isStudent.value && loadStudent(),
+    isTeacher.value && loadTeacher(),
+  ]);
 }
 
 function progressLabel(kind: string) {
@@ -205,75 +146,6 @@ function progressLabel(kind: string) {
     dormitoryRejected: "dormitoryRejected",
   };
   return t(`approvalProgress.${labels[kind] ?? "submitted"}`);
-}
-
-function approvalLabel(item: any) {
-  const types: Record<string, string> = {
-    CourseExemption: "courseExemption",
-    DeferredExam: "deferredExam",
-    GradeModification: "gradeChange",
-    CourseSubstitution: "courseSubstitution",
-    StudentStatusChange: "studentStatusChange",
-    GradeSheet: "gradeReview",
-    AttendanceAppeal: "attendanceAppeal",
-  };
-  if (item.type === "TeacherCourseApplication")
-    return t("approvalCenterExtra.teacherCourse");
-  if (item.type === "ClassroomReservation")
-    return t("approvalCenterExtra.classroom");
-  if (item.type === "GradeAppeal") return t("approvalCenterExtra.gradeAppeal");
-  if (item.type === "TeachingImprovement")
-    return t("approvalCenterExtra.teachingImprovement");
-  if (item.type === "GraduationClearance") return t("approvalCenterClearance");
-  if (item.type === "StudentLeave") return t('approvalCenter.studentLeave');
-  if (item.type === "StudentDiscipline") return t('approvalCenter.studentDiscipline');
-  const extra: Record<string, string> = {
-    GradeSubmissionBatch: "gradeBatch",
-    ExperimentGradeSheet: "experimentGrade",
-    CampusRegistration: "campusRegistration",
-    DormitoryApplication: "dormitory",
-    AssessmentDeclaration: "assessmentDeclaration",
-    AssessmentAppeal: "assessmentAppeal",
-  };
-  if (extra[item.type]) return t(`approvalCenterExtra.${extra[item.type]}`);
-  if (item.type === "CourseAdjustment") {
-    const adjustments: Record<string, string> = {
-      调课: "reschedule",
-      停课: "cancelClass",
-      补课: "makeupClass",
-      代课: "substituteTeacher",
-    };
-    return adjustments[item.label]
-      ? t(`adjustmentBatch.${adjustments[item.label]}`)
-      : item.label || t("approvalCenterAdjustment");
-  }
-  return types[item.type] ? t(`approvalBatch.${types[item.type]}`) : item.label;
-}
-
-function approvalCountLabel(type: string) {
-  if (type === "CourseAdjustment") return t("approvalCenterAdjustment");
-  return approvalLabel({ type, label: type });
-}
-
-function approvalRoute(type: string) {
-  const routes: Record<string, string> = {
-    StudentStatusChange: "/student-status-changes",
-    GradeSheet: "/grades",
-    AttendanceAppeal: "/teacher-attendance",
-    TeacherCourseApplication: "/teaching-preferences",
-    ClassroomReservation: "/classroom-reservations",
-    GradeSubmissionBatch: "/grades",
-    ExperimentGradeSheet: "/experiment-grades",
-    CampusRegistration: "/campus-registrations",
-    DormitoryApplication: "/dormitory-applications",
-    AssessmentDeclaration: "/comprehensive-assessments",
-    AssessmentAppeal: "/comprehensive-assessments",
-    GradeAppeal: "/grades",
-    TeachingImprovement: "/evaluations",
-    GraduationClearance: "/graduation-clearance",
-    StudentDiscipline: "/student-disciplines",
-  };
-  return routes[type];
 }
 
 function statusText(status: string) {
@@ -308,7 +180,7 @@ onMounted(async () => {
   await load();
   if (
     typeof route.query.progressType === "string" &&
-    progressTypes.has(route.query.progressType) &&
+    approvalDefinition(route.query.progressType)?.progress &&
     typeof route.query.progressId === "string"
   )
     await openProgress(route.query.progressType, route.query.progressId);
@@ -356,7 +228,7 @@ onMounted(async () => {
 
     <div id="student-leave-panel"><StudentLeavePanel v-if="isStudent || isManager" ref="leavePanel" :student="!!isStudent" :manager="isManager" @reviewed="load" /></div>
 
-    <section v-if="isStudent" v-loading="loading" class="application-launcher">
+    <section v-if="isStudent" v-loading="studentLoading" class="application-launcher">
       <button
         class="launch-card exemption"
         type="button"
@@ -425,7 +297,7 @@ onMounted(async () => {
       </button>
     </section>
 
-    <section v-if="isTeacher" class="application-launcher teacher-launcher">
+    <section v-if="isTeacher" v-loading="teacherLoading" class="application-launcher teacher-launcher">
       <button
         class="launch-card adjustment"
         type="button"
@@ -503,14 +375,13 @@ onMounted(async () => {
     </div>
 
     <ApprovalPendingList v-if="isApprover" :active="tab === 'pending'" ref="pendingList"
-      v-model:total="pendingTotal" :is-manager="isManager" :progress-types="progressTypes"
-      :approval-count-label="approvalCountLabel" :approval-label="approvalLabel" :approval-route="approvalRoute"
+      v-model:total="pendingTotal" :is-manager="isManager"
       @progress="openProgress" @leave="showLeave" @reviewed="load" />
 
-    <section v-if="tab === 'mine'" v-loading="loading">
+    <section v-if="tab === 'mine'" v-loading="recordsLoading">
       <div v-if="isApprover" class="appr-list">
-        <article v-for="item in reviewed" :key="`${item.type}-${item.id}-${item.time}`" class="appr-card">
-          <el-tag size="small">{{ item.type === 'StudentLeave' ? t('approvalCenter.studentLeave') : approvalCountLabel(item.type) }}</el-tag>
+        <article v-for="(item, index) in reviewed" :key="`${item.type}-${item.id}-${item.time}-${index}`" class="appr-card">
+          <el-tag size="small">{{ approvalCountLabel(item.type) }}</el-tag>
           <el-tag v-if="item.approved != null" size="small" :type="item.approved ? 'success' : 'danger'">{{ item.approved ? t('approvalCenter.reviewed.approved') : t('approvalCenter.reviewed.returned') }}</el-tag>
           <div class="appr-body">
             <b>{{ item.title }}</b>
@@ -518,12 +389,12 @@ onMounted(async () => {
             <small>{{ new Date(item.time).toLocaleString(getDisplayLocale()) }}</small>
           </div>
           <div class="appr-actions">
-            <el-button v-if="progressTypes.has(item.type)" size="small" text type="primary" @click="openProgress(item.type, item.id)">{{ t('approvalProgress.title') }}</el-button>
+            <el-button v-if="approvalDefinition(item.type)?.progress" size="small" text type="primary" @click="openProgress(item.type, item.id)">{{ t('approvalProgress.title') }}</el-button>
             <el-button v-if="approvalRoute(item.type)" size="small" text type="primary" @click="$router.push({ path: approvalRoute(item.type), query: item.type === 'StudentDiscipline' ? { id: item.id } : {} })">{{ t('approvalBatch.view') }}</el-button>
           </div>
         </article>
         <el-empty v-if="!reviewed.length" :description="t('approvalCenter.reviewed.empty')" />
-        <el-pagination v-if="reviewedTotal > pendingPageSize" v-model:current-page="reviewedPage" class="approval-pagination" layout="prev, pager, next" :page-size="pendingPageSize" :total="reviewedTotal" @current-change="() => load()" />
+        <el-pagination v-if="reviewedTotal > approvalPageSize" v-model:current-page="reviewedPage" class="approval-pagination" layout="prev, pager, next" :page-size="approvalPageSize" :total="reviewedTotal" @current-change="loadReviewed" />
         <small>{{ t('approvalCenter.reviewed.hint') }}</small>
       </div>
       <template v-if="isStudent">

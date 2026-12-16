@@ -140,6 +140,8 @@
 
 审批进度接口、审批表下载和审计详情共用进度查询。审计另行检查事项类型及数据范围。HTTP 路由和字段保持兼容，直接引用 API 程序集的 C# 调用方需从 `Jiaowu.Api.Modules.Approvals.Contracts` 引用审批查询响应类型。
 
+审批中心前端在 `web/src/views/approvals/approvalRegistry.ts` 维护事项名称、审计选项、业务跳转和进度弹窗支持的功能。新增事项时同步核对后端进度、审计、表单与附件权限。页面展示规则不授予访问权限。已办记录、学生申请和教师成绩选项由 `useApprovalRecords.ts` 分别加载，已办翻页只刷新已办记录。
+
 #### 个人申请与审批设置
 
 `PersonalApprovalQueries` 按登录账号读取免修、缓考和课程替代申请、可选教学任务及已发布成绩。学生账号未关联学籍时返回 409。教师的成绩更正选项限本人授课的已发布成绩。直接引用 `StudentApprovalCourseOption`、`StudentApprovalGradeOption` 和 `StudentCourseSubstitutionRecord` 的 C# 代码需使用 `Jiaowu.Api.Modules.Approvals.Contracts` 命名空间。

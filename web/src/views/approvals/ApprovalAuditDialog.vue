@@ -5,20 +5,7 @@ import { ElMessage } from "element-plus";
 import http, { apiErrorMessage } from "../../api/http";
 import { getDisplayLocale } from "../../i18n";
 
-interface AuditItem {
-  id: string;
-  type: string;
-  secondaryId?: string | null;
-  title: string;
-  time: string;
-  status: string;
-}
-
-interface AuditDetail {
-  description?: string | null;
-  events: { time: string; actorId: string; actorName?: string; stage?: string; action: string; comment?: string }[];
-  progress?: { historyIncomplete: boolean; steps: { time: string; kind: string; comment?: string }[] };
-}
+import type { AuditItem, AuditDetail, ApprovalPage } from "../../api/approvalQueries";
 
 const props = defineProps<{
   auditTypes: string[];
@@ -44,7 +31,7 @@ async function loadAudit() {
   auditDetailDialog.value = false;
   auditLoading.value = true;
   try {
-    const { data } = await http.get('/approvals/audit', { params: { type: auditType.value, page: auditPage.value, pageSize: 20 } });
+    const { data } = await http.get<ApprovalPage<AuditItem>>('/approvals/audit', { params: { type: auditType.value, page: auditPage.value, pageSize: 20 } });
     if (version !== listVersion) return;
     auditRows.value = data.items;
     auditTotal.value = data.total;
@@ -62,7 +49,7 @@ async function openAudit() {
 async function openAuditDetail(item: AuditItem) {
   const version = ++detailVersion;
   try {
-    const { data } = await http.get(`/approvals/audit/${item.type}/${item.id}`, { params: { secondaryId: item.secondaryId || undefined } });
+    const { data } = await http.get<AuditDetail>(`/approvals/audit/${item.type}/${item.id}`, { params: { secondaryId: item.secondaryId || undefined } });
     if (version !== detailVersion || !auditDialog.value) return;
     auditTitle.value = item.title;
     auditDetail.value = data;

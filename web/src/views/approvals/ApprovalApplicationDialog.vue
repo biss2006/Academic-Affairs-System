@@ -5,7 +5,7 @@ import { ElMessage } from "element-plus";
 import http, { apiErrorMessage } from "../../api/http";
 import { Check, Clock, DocumentChecked, Search } from "@element-plus/icons-vue";
 import AttachmentPicker from "../../components/AttachmentPicker.vue";
-import type { CourseOption, GradeOption, GradeRecordOption } from "./applicationOptions";
+import type { CourseOption, GradeOption, GradeRecordOption } from "../../api/approvalQueries";
 
 const { t } = useI18n();
 const props = defineProps<{ enrolledCourses: CourseOption[]; myGrades: GradeOption[]; gradeRecords: GradeRecordOption[] }>();

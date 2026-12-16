@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from "vue";
+import { computed, onBeforeUnmount, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage } from "element-plus";
 import { getDisplayLocale } from "../../i18n";
@@ -7,10 +7,9 @@ import http, { apiErrorMessage } from "../../api/http";
 import { downloadApiFile } from "../../api/excel";
 import RecordAttachmentList from "../../components/RecordAttachmentList.vue";
 
-interface Progress {
-  steps: { kind: string; time: string; comment?: string | null }[];
-  historyIncomplete?: boolean;
-}
+import { approvalDefinition } from "./approvalRegistry";
+
+import type { Progress } from "../../api/approvalQueries";
 
 defineProps<{
   approvalLabel: (type: string) => string;
@@ -20,6 +19,7 @@ const { t } = useI18n();
 const progressDialog = ref(false);
 const progressSteps = ref<Progress["steps"]>([]);
 const progressType = ref("");
+const definition = computed(() => approvalDefinition(progressType.value));
 const progressId = ref("");
 const progressIncomplete = ref(false);
 const downloading = ref(false);
@@ -78,21 +78,14 @@ defineExpose({ open });
       show-icon
     />
     <el-alert
-      v-if="progressType === 'TeacherCourseApplication'"
+      v-if="definition?.cycle === 'teacher'"
       :title="t('approvalTeacherCurrentCycle')"
       type="info"
       :closable="false"
       show-icon
     />
     <el-alert
-      v-if="
-        [
-          'GradeSheet',
-          'GradeSubmissionBatch',
-          'ExperimentGradeSheet',
-          'AssessmentDeclaration',
-        ].includes(progressType)
-      "
+      v-if="definition?.cycle === 'current'"
       :title="t('approvalCurrentCycleOnly')"
       type="info"
       :closable="false"
@@ -107,9 +100,9 @@ defineExpose({ open });
         <p v-if="step.comment">{{ step.comment }}</p>
       </li>
     </ol>
-    <RecordAttachmentList v-if="progressDialog && ['CourseExemption', 'DeferredExam', 'AssessmentDeclaration'].includes(progressType)" :key="`${progressType}-${progressId}`" :endpoint="`/approval-attachments/${progressType}/${progressId}`" show-title />
+    <RecordAttachmentList v-if="progressDialog && definition?.attachments" :key="`${progressType}-${progressId}`" :endpoint="`/approval-attachments/${progressType}/${progressId}`" show-title />
     <template #footer>
-      <el-button v-if="['CourseExemption', 'DeferredExam', 'CourseSubstitution', 'StudentStatusChange', 'DormitoryApplication', 'AssessmentDeclaration', 'GradeModification', 'CourseAdjustment', 'TeacherCourseApplication', 'GradeSheet', 'GradeSubmissionBatch', 'ExperimentGradeSheet'].includes(progressType)" :loading="downloading" @click="downloadApprovalForm">
+      <el-button v-if="definition?.progress === 'form'" :loading="downloading" @click="downloadApprovalForm">
         {{ t('approvalCenter.downloadWordForm') }}
       </el-button>
     </template>

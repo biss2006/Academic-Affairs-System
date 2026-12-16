@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 
 test.use({ serviceWorkers: 'block' })
 
-async function mockWorkspace(page: Page, role: 'Student' | 'SuperAdmin') {
-  const user = { id: 'actor', userName: 'actor', displayName: '测试账号', roles: [role], permissions: [], effectiveDataScope: role === 'Student' ? 'Self' : 'All' }
+async function mockWorkspace(page: Page, role: 'Student' | 'SuperAdmin' | 'Teacher') {
+  const user = { id: 'actor', userName: 'actor', displayName: '测试账号', roles: [role], permissions: [], effectiveDataScope: role === 'SuperAdmin' ? 'All' : 'Self' }
   await page.addInitScript(savedUser => {
     localStorage.setItem('jiaowu_token', 'test-token')
     localStorage.setItem('jiaowu_user', JSON.stringify(savedUser))
@@ -18,6 +18,46 @@ async function mockWorkspace(page: Page, role: 'Student' | 'SuperAdmin') {
     return route.fulfill({ json: [] })
   })
 }
+
+test('reviewed pagination isolates requests and keeps simultaneous decisions visible', async ({ page }) => {
+  await mockWorkspace(page, 'SuperAdmin')
+  let pendingLoads = 0
+  const pages: string[] = []
+  await page.route('**/api/approvals/pending?*', route => {
+    pendingLoads++
+    return route.fulfill({ json: { items: [], total: 0, counts: {} } })
+  })
+  await page.route('**/api/approvals/reviewed?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    pages.push(params.get('page') ?? '')
+    expect(params.get('pageSize')).toBe('20')
+    const record = { id: 'same', type: 'GradeModification', time: '2026-11-01T00:00:00Z', title: '成绩更正', approved: true }
+    const items = params.get('page') === '1'
+      ? [{ ...record, comment: '学院确认' }, { ...record, comment: '学校确认' }]
+      : [{ ...record, comment: '此前审核' }]
+    return route.fulfill({ json: { items, total: 21 } })
+  })
+  await page.goto('/approvals')
+  await page.locator('.approval-tabs').getByText('我的已处理').click()
+  await expect(page.getByText('学院确认')).toBeVisible()
+  await expect(page.getByText('学校确认')).toBeVisible()
+  await page.locator('.approval-pagination .btn-next').click()
+  await expect(page.getByText('此前审核')).toBeVisible()
+  expect(pages).toEqual(['1', '2'])
+  expect(pendingLoads).toBe(1)
+})
+
+test('failed review history does not prevent loading teacher grade options', async ({ page }) => {
+  await mockWorkspace(page, 'Teacher')
+  await page.route('**/api/approvals/reviewed?*', route => route.fulfill({ status: 500, json: { detail: '历史加载失败' } }))
+  let gradeRequests = 0
+  await page.route('**/api/approvals/grade-records', route => {
+    gradeRequests++
+    return route.fulfill({ json: [] })
+  })
+  await page.goto('/approvals')
+  await expect.poll(() => gradeRequests).toBe(1)
+})
 
 test('student exemption retains the selected task and draft on a failed upload', async ({ page }) => {
   await mockWorkspace(page, 'Student')
@@ -356,5 +396,6 @@ for (const scenario of [
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText(scenario.label)).toBeVisible()
   await expect(dialog.getByText('审核意见')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: '下载 Word 申请表' })).toHaveCount(scenario.type === 'AssessmentAppeal' ? 0 : 1)
   if (scenario.cycle) await expect(dialog.getByText('这里只展示当前提交轮次。')).toBeVisible()
 })

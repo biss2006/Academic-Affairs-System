@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage } from "element-plus";
 import http, { apiErrorMessage } from "../../api/http";
+import { approvalPageSize, type ApprovalPage } from "../../api/approvalQueries";
 import { isAxiosError } from "axios";
 import { useRoute, useRouter } from "vue-router";
 import { Check, Close } from "@element-plus/icons-vue";
@@ -11,16 +12,15 @@ import { isActionable, type PendingApproval } from "../../api/approvalReviews";
 import StudentIdentityChangePanel from "../../components/StudentIdentityChangePanel.vue";
 import ApprovalReviewDialog from "./ApprovalReviewDialog.vue";
 
+import { approvalDefinition, approvalRoute, useApprovalLabels } from "./approvalRegistry";
+
+const { approvalLabel, approvalCountLabel } = useApprovalLabels();
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 defineProps<{
   active: boolean;
   isManager: boolean;
-  progressTypes: Set<string>;
-  approvalCountLabel: (type: string) => string;
-  approvalLabel: (item: PendingApproval) => string;
-  approvalRoute: (type: string) => string;
 }>();
 const emit = defineEmits<{
   reviewed: [];
@@ -47,7 +47,6 @@ function approvalDeadline(value: string) {
   return t(Date.now() >= deadline.getTime() ? 'approvalDeadlineOverdue' : 'approvalDeadlineTarget', { time: label });
 }
 const pendingPage = ref(1);
-const pendingPageSize = 20;
 const oldestPending = ref<PendingApproval | null>(null);
 const oldestFirst = ref(false);
 const selectedPendingType = ref("");
@@ -108,10 +107,10 @@ async function load(): Promise<void> {
       pendingCounts.value = {};
     } else {
       targetMissing.value = false;
-      const { data } = await http.get<{ items: PendingApproval[]; total: number; counts: Record<string, number>; timelinessEnabled: boolean }>("/approvals/pending", {
+      const { data } = await http.get<ApprovalPage<PendingApproval> & { counts: Record<string, number>; timelinessEnabled: boolean }>("/approvals/pending", {
         params: {
           page: pendingPage.value,
-          pageSize: pendingPageSize,
+          pageSize: approvalPageSize,
           oldestFirst: oldestFirst.value,
           type: selectedPendingType.value || undefined,
           overdueHours: overdueOnly.value ? overdueHours.value : undefined,
@@ -129,7 +128,7 @@ async function load(): Promise<void> {
       oldestFirst.value && pendingPage.value === 1 && !targetApprovalId.value
         ? (pending.value[0] ?? null)
         : null;
-    const lastPage = Math.max(1, Math.ceil(total / pendingPageSize));
+    const lastPage = Math.max(1, Math.ceil(total / approvalPageSize));
     if (!pending.value.length && pendingPage.value > lastPage) {
       pendingPage.value = lastPage;
       return await load();
@@ -165,18 +164,6 @@ function approvalStageLabel(stage: string) {
     ? t("approvalCenterExtra.collegeStage")
     : t("approvalCenterExtra.finalStage");
 }
-
-function approvalQuery(item: PendingApproval) {
-  if (item.type === 'StudentDiscipline' || item.type === 'DormitoryApplication') return { id: item.id };
-  if (item.type === 'ClassroomReservation') return { tab: 'review' };
-  if (item.type === 'AssessmentDeclaration') return { tab: 'reviews', id: item.id };
-  if (item.type === 'AssessmentAppeal') return { tab: 'appeals', id: item.id };
-  if (item.type === 'GradeSheet') return { sheetId: item.id };
-  if (item.type === 'GradeSubmissionBatch' && item.secondaryId) return { sheetId: item.secondaryId };
-  if (item.type === 'GradeAppeal') return { appealId: item.id };
-  return {};
-}
-
 
 function reset() {
   loadSequence++;
@@ -286,7 +273,7 @@ defineExpose({ load, reset });
       </div>
       <div v-if="isActionable(item)" class="appr-actions">
         <el-button
-          v-if="progressTypes.has(item.type)"
+          v-if="approvalDefinition(item.type)?.progress"
           size="small"
           text
           type="primary"
@@ -301,7 +288,7 @@ defineExpose({ load, reset });
           @click="
             $router.push({
               path: approvalRoute(item.type),
-              query: approvalQuery(item),
+              query: approvalDefinition(item.type)?.query?.(item),
             })
           "
           >{{ t("approvalBatch.view") }}</el-button
@@ -329,7 +316,7 @@ defineExpose({ load, reset });
       </div>
       <div v-else-if="approvalRoute(item.type)" class="appr-actions">
         <el-button
-          v-if="progressTypes.has(item.type)"
+          v-if="approvalDefinition(item.type)?.progress"
           size="small"
           text
           type="primary"
@@ -343,7 +330,7 @@ defineExpose({ load, reset });
           @click="
             $router.push({
               path: approvalRoute(item.type),
-              query: approvalQuery(item),
+              query: approvalDefinition(item.type)?.query?.(item),
             })
           "
         >
@@ -356,11 +343,11 @@ defineExpose({ load, reset });
       :description="t('approvalBatch.noPendingRequests')"
     />
     <el-pagination
-      v-if="pendingTotal > pendingPageSize"
+      v-if="pendingTotal > approvalPageSize"
       v-model:current-page="pendingPage"
       class="approval-pagination"
       layout="prev, pager, next"
-      :page-size="pendingPageSize"
+      :page-size="approvalPageSize"
       :total="pendingTotal"
       @current-change="() => load()"
     />
