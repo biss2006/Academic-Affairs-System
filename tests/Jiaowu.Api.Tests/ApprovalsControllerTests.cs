@@ -80,6 +80,10 @@ public sealed class ApprovalsControllerTests
         var decision = await fixture.Db.ApprovalReviewEvents.AsNoTracking().SingleAsync(x => x.Type == "StudentLeave" && x.ApprovalId == leave.Id);
         Assert.False(decision.Approved);
         Assert.Equal("材料不全", decision.Comment);
+        var saved = await fixture.Db.StudentLeaves.AsNoTracking().SingleAsync(x => x.Id == leave.Id);
+        Assert.Equal(saved.ReviewedAt, decision.ReviewedAt);
+        Assert.Equal(saved.ReviewedByUserId, decision.ReviewerUserId);
+        Assert.Equal(saved.ReviewComment, decision.Comment);
         Assert.Equal(scope.Current.UserId, decision.ReviewerUserId);
     }
     [Fact]
@@ -1494,6 +1498,7 @@ public sealed class ApprovalsControllerTests
         Assert.Equal(new[] { "submitted", "counselorApproved", "collegeApproved", "finalApproved" }, progress.Steps.Select(x => x.Kind));
         Assert.Equal(new[] { "辅导员意见", "学院意见", "校级意见" }, progress.Steps.Skip(1).Select(x => x.Comment));
         Assert.Equal(3, await fixture.Db.StudentStatusChangeEvents.CountAsync());
+        Assert.False(await fixture.Db.ApprovalReviewEvents.AnyAsync(x => x.ApprovalId == change.Id));
         var outsider = new ApprovalsController(fixture.Db, new CounselorDataScope(Guid.NewGuid()));
         Assert.IsType<NotFoundResult>((await outsider.GetProgress("StudentStatusChange", change.Id, CancellationToken.None)).Result);
         var dualRole = new ApprovalsController(fixture.Db, new DualRoleDataScope(fixture.Student.UserId!.Value));
@@ -2067,6 +2072,13 @@ public sealed class ApprovalsControllerTests
         var saved = await fixture.Db.StudentStatusChanges.SingleAsync();
         Assert.Equal(StudentStatusChangeState.Rejected, saved.State);
         Assert.Equal("不符合接收条件", saved.ReceivingCollegeReviewComment);
+        var rejection = await fixture.Db.StudentStatusChangeEvents.SingleAsync(x => x.StudentStatusChangeId == saved.Id);
+        Assert.Equal(StudentStatusChangeState.CollegeApproved, rejection.FromState);
+        Assert.Equal(StudentStatusChangeState.Rejected, rejection.ToState);
+        Assert.Equal(saved.ReceivingCollegeReviewerId, rejection.ActorUserId);
+        Assert.Equal(saved.ReceivingCollegeReviewedAt, rejection.OccurredAt);
+        Assert.Equal(saved.ReceivingCollegeReviewComment, rejection.Comment);
+        Assert.False(await fixture.Db.ApprovalReviewEvents.AnyAsync(x => x.ApprovalId == saved.Id));
         Assert.Equal(StudentStatus.Active, (await fixture.Db.Students.FindAsync(fixture.Student.Id))!.Status);
         Assert.Empty(await fixture.Db.StudentStatusChangeCourseEffects.ToListAsync());
     }

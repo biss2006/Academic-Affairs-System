@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Approvals.Application.Commands;
 using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Domain.Academic;
@@ -83,18 +84,12 @@ public sealed class StudentLeavesController(AppDbContext db, ICurrentUserDataSco
     {
         if (!request.Approved && string.IsNullOrWhiteSpace(request.Comment))
             return BadRequest(new { message = SharedResourceText.Get("StudentLeaves.Messages.RejectionCommentRequired") });
-        var now = DateTime.UtcNow;
-        var status = request.Approved ? StudentLeaveStatus.Approved : StudentLeaveStatus.Rejected;
-        var comment = request.Comment?.Trim();
         return await db.ExecuteInRetriableTransactionAsync<IActionResult>(async transaction =>
         {
             db.ChangeTracker.Clear();
-            var updated = await Scoped().Where(x => x.Id == id && x.Status == StudentLeaveStatus.Submitted)
-                .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, status).SetProperty(x => x.ReviewComment, comment)
-                    .SetProperty(x => x.ReviewedAt, now).SetProperty(x => x.ReviewedByUserId, scope.Current.UserId)
-                    .SetProperty(x => x.UpdatedAt, now), ct);
-            if (updated != 1) return Conflict(new { message = SharedResourceText.Get("StudentLeaves.Messages.RequestUnavailableForReview") });
-            db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "StudentLeave", ApprovalId = id, ReviewerUserId = scope.Current.UserId, ReviewedAt = now, Approved = request.Approved, Comment = comment });
+            var writer = new ApprovalReviewWriter(db, scope.Current.UserId);
+            if (!await writer.ReviewLeaveAsync(Scoped(), id, request.Approved, request.Comment, ct))
+                return Conflict(new { message = SharedResourceText.Get("StudentLeaves.Messages.RequestUnavailableForReview") });
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             return NoContent();

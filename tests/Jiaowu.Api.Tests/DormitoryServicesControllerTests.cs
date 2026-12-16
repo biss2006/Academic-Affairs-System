@@ -214,6 +214,67 @@ public sealed class DormitoryServicesControllerTests
         Assert.Equal(fixture.TransferTargetBed.Id, history.ToBedId);
     }
 
+    [Theory]
+    [InlineData(DormitoryApplicationType.Checkout)]
+    [InlineData(DormitoryApplicationType.Transfer)]
+    public async Task FinalReview_RefusesToChangeANewerBedAssignment(DormitoryApplicationType type)
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var db = fixture.Db;
+        var student = new DormitoryServicesController(db, fixture.StudentScope);
+        Assert.IsType<OkObjectResult>(await student.CreateApplication(new(type, null, null, "Move"), default));
+        var id = await db.DormitoryApplications.Select(x => x.Id).SingleAsync();
+        var reviewer = new DormitoryServicesController(db, fixture.ManagerScope);
+        Assert.IsType<NoContentResult>(await reviewer.CounselorReview(id, new(true, "Checked"), default));
+
+        await db.DormitoryOccupancies.Where(x => x.StudentId == fixture.ResidentStudent.Id)
+            .ExecuteUpdateAsync(update => update.SetProperty(x => x.DormitoryBedId, fixture.SameMajorVacantBed.Id));
+        Assert.IsType<ConflictObjectResult>(await reviewer.FinalReview(id, new(true, fixture.TransferTargetBed.Id, "Approve"), default));
+        var application = await db.DormitoryApplications.AsNoTracking().SingleAsync();
+        Assert.Equal(DormitoryApplicationStatus.CounselorApproved, application.Status);
+        Assert.Null(application.FinalReviewedAt);
+        Assert.Equal(fixture.SameMajorVacantBed.Id, await db.DormitoryOccupancies.Where(x => x.StudentId == fixture.ResidentStudent.Id)
+            .Select(x => x.DormitoryBedId).SingleAsync());
+        Assert.False(await db.DormitoryStayHistories.AnyAsync());
+        Assert.Equal("counselor", (await db.ApprovalReviewEvents.SingleAsync()).Stage);
+
+        Assert.IsType<NoContentResult>(await reviewer.FinalReview(id, new(false, null, " Changed "), default));
+        Assert.IsType<ConflictObjectResult>(await reviewer.FinalReview(id, new(false, null, "Again"), default));
+        var rejection = await db.ApprovalReviewEvents.AsNoTracking().SingleAsync(x => x.Stage == "final");
+        Assert.False(rejection.Approved);
+        Assert.Equal("Changed", rejection.Comment);
+        Assert.Equal(rejection.ReviewedAt, (await db.DormitoryApplications.AsNoTracking().SingleAsync()).FinalReviewedAt);
+    }
+
+    [Fact]
+    public async Task CheckoutApplication_RollsBackOccupancyAndHistoryWhenReviewEventFails()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var db = fixture.Db;
+        var student = new DormitoryServicesController(db, fixture.StudentScope);
+        var reviewer = new DormitoryServicesController(db, fixture.ManagerScope);
+        Assert.IsType<OkObjectResult>(await student.CreateApplication(new(DormitoryApplicationType.Checkout, null, null, "Move"), default));
+        var id = await db.DormitoryApplications.Select(x => x.Id).SingleAsync();
+        Assert.IsType<NoContentResult>(await reviewer.CounselorReview(id, new(true, null), default));
+        Assert.IsType<ConflictObjectResult>(await student.CancelApplication(id, default));
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER fail_dorm_review BEFORE INSERT ON ApprovalReviewEvents
+            BEGIN SELECT RAISE(ABORT, 'review event failed'); END;
+            """);
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => reviewer.FinalReview(id, new(true, null, null), default));
+        Assert.Contains("review event failed", error.InnerException?.Message);
+        db.ChangeTracker.Clear();
+        Assert.Equal(DormitoryApplicationStatus.CounselorApproved, (await db.DormitoryApplications.SingleAsync()).Status);
+        Assert.True(await db.DormitoryOccupancies.AnyAsync(x => x.StudentId == fixture.ResidentStudent.Id && x.DormitoryBedId == fixture.ResidentBed.Id));
+        Assert.False(await db.DormitoryStayHistories.AnyAsync());
+        Assert.Equal("counselor", (await db.ApprovalReviewEvents.SingleAsync()).Stage);
+        await db.Database.ExecuteSqlRawAsync("DROP TRIGGER fail_dorm_review");
+        Assert.IsType<NoContentResult>(await reviewer.FinalReview(id, new(true, null, null), default));
+        Assert.IsType<ConflictObjectResult>(await reviewer.FinalReview(id, new(true, null, null), default));
+        Assert.Single(await db.DormitoryStayHistories.ToListAsync());
+        Assert.Single(await db.ApprovalReviewEvents.Where(x => x.Stage == "final").ToListAsync());
+    }
+
     [Fact]
     public async Task CheckoutApplication_AfterTwoReviews_RemovesOccupancy()
     {

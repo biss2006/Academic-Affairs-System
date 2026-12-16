@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Approvals.Application.Commands;
 using System.Text.Json;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
@@ -843,82 +844,90 @@ public sealed class DormitoryServicesController(
         return Ok(new { application.Id });
     }
 
+    private Task<ActionResult> TransitionApplicationAsync(Func<Task<ActionResult>> transition, CancellationToken ct) =>
+        db.ExecuteInRetriableTransactionAsync<ActionResult>(async transaction =>
+        {
+            db.ChangeTracker.Clear();
+            var result = await transition();
+            if (result is NoContentResult)
+            {
+                await db.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+            }
+            return result;
+        }, ct, System.Data.IsolationLevel.Serializable);
+
     [HttpPost("applications/{id:guid}/counselor-review")]
     [Authorize(Roles = CounselorReviewers)]
-    public async Task<ActionResult> CounselorReview(Guid id, DormitoryReviewRequest request, CancellationToken ct)
-    {
-        var application = await ApplyApplicationScope(db.DormitoryApplications).FirstOrDefaultAsync(x => x.Id == id, ct);
-        if (application is null) return NotFound();
-        if (application.Status != DormitoryApplicationStatus.Submitted) return ConflictProblem(SharedResourceText.Get("DormitoryServices.Application.NotAtCounselorReview"));
-        application.Status = request.Approved ? DormitoryApplicationStatus.CounselorApproved : DormitoryApplicationStatus.Rejected;
-        application.CounselorReviewedByUserId = scope.Current.UserId; application.CounselorReviewedAt = DateTime.UtcNow;
-        application.CounselorComment = Normalize(request.Comment);
-        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "DormitoryApplication", ApprovalId = application.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = application.CounselorReviewedAt.Value, Approved = request.Approved, Comment = application.CounselorComment, Stage = "counselor" });
-        await db.SaveChangesAsync(ct);
-        return NoContent();
-    }
+    public Task<ActionResult> CounselorReview(Guid id, DormitoryReviewRequest request, CancellationToken ct) =>
+        TransitionApplicationAsync(async () =>
+        {
+            var application = await ApplyApplicationScope(db.DormitoryApplications).FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (application is null) return NotFound();
+            if (application.Status != DormitoryApplicationStatus.Submitted) return ConflictProblem(SharedResourceText.Get("DormitoryServices.Application.NotAtCounselorReview"));
+            new ApprovalReviewWriter(db, scope.Current.UserId).Record(application, request.Approved, request.Comment);
+            return NoContent();
+        }, ct);
 
     [HttpPost("applications/{id:guid}/final-review")]
     [Authorize(Roles = Managers)]
-    public async Task<ActionResult> FinalReview(Guid id, DormitoryFinalReviewRequest request, CancellationToken ct)
-    {
-        var application = await db.DormitoryApplications.Include(x => x.Student).FirstOrDefaultAsync(x => x.Id == id, ct);
-        if (application is null) return NotFound();
-        if (application.Status != DormitoryApplicationStatus.CounselorApproved) return ConflictProblem(SharedResourceText.Get("DormitoryServices.Application.CounselorApprovalRequired"));
-        application.FinalReviewedByUserId = scope.Current.UserId; application.FinalReviewedAt = DateTime.UtcNow;
-        application.FinalComment = Normalize(request.Comment);
-        if (!request.Approved)
+    public Task<ActionResult> FinalReview(Guid id, DormitoryFinalReviewRequest request, CancellationToken ct) =>
+        TransitionApplicationAsync(async () =>
         {
-            application.Status = DormitoryApplicationStatus.Rejected;
-            db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "DormitoryApplication", ApprovalId = application.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = application.FinalReviewedAt.Value, Approved = false, Comment = application.FinalComment, Stage = "final" });
-            await db.SaveChangesAsync(ct); return NoContent();
-        }
-        var occupancy = await db.DormitoryOccupancies.FirstOrDefaultAsync(x => x.StudentId == application.StudentId, ct);
-        if (occupancy is null) return ConflictProblem(SharedResourceText.Get("DormitoryServices.Application.OccupancyChanged"));
-        var fromBedId = occupancy.DormitoryBedId;
-        Guid? toBedId = null;
-        if (application.Type == DormitoryApplicationType.Transfer)
-        {
-            if (!request.TargetBedId.HasValue) return ValidationProblem(SharedResourceText.Get("DormitoryServices.Application.TargetBedRequired"));
-            var target = await db.DormitoryBeds.Include(x => x.Occupancy).Include(x => x.DormitoryRoom)!.ThenInclude(x => x!.DormitoryBuilding)
-                .FirstOrDefaultAsync(x => x.Id == request.TargetBedId, ct);
-            if (target is null || target.Occupancy != null || !target.IsEnabled) return ConflictProblem(SharedResourceText.Get("DormitoryServices.Application.TargetBedUnavailable"));
-            if (!GenderAllowed(application.Student!.Gender, target.DormitoryRoom!) ||
-                !GenderCompatible(application.Student.Gender, await CurrentRoomGenders(target.DormitoryRoomId, ct, application.StudentId)))
-                return ValidationProblem(SharedResourceText.Get("DormitoryServices.Room.GenderMismatch"));
-            occupancy.DormitoryBedId = target.Id; occupancy.CheckInDate = DateOnly.FromDateTime(DateTime.Today); toBedId = target.Id;
-            application.TargetBedId = target.Id;
-        }
-        else db.Remove(occupancy);
-        application.Status = DormitoryApplicationStatus.Approved;
-        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "DormitoryApplication", ApprovalId = application.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = application.FinalReviewedAt.Value, Approved = true, Comment = application.FinalComment, Stage = "final" });
-        db.Add(new DormitoryStayHistory
-        {
-            StudentId = application.StudentId,
-            FromBedId = fromBedId,
-            ToBedId = toBedId,
-            Action = application.Type == DormitoryApplicationType.Transfer ? DormitoryStayAction.Transfer : DormitoryStayAction.Checkout,
-            EffectiveDate = DateOnly.FromDateTime(DateTime.Today),
-            Reason = application.Reason,
-            DormitoryApplicationId = application.Id,
-            OperatedByUserId = scope.Current.UserId
-        });
-        await db.SaveChangesAsync(ct);
-        return NoContent();
-    }
+            var application = await db.DormitoryApplications.Include(x => x.Student).FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (application is null) return NotFound();
+            if (application.Status != DormitoryApplicationStatus.CounselorApproved) return ConflictProblem(SharedResourceText.Get("DormitoryServices.Application.CounselorApprovalRequired"));
+            var writer = new ApprovalReviewWriter(db, scope.Current.UserId);
+            if (!request.Approved)
+            {
+                writer.Record(application, false, request.Comment);
+                return NoContent();
+            }
+            var occupancy = await db.DormitoryOccupancies.FirstOrDefaultAsync(x => x.StudentId == application.StudentId, ct);
+            if (occupancy is null || (application.CurrentBedId.HasValue && occupancy.DormitoryBedId != application.CurrentBedId))
+                return ConflictProblem(SharedResourceText.Get("DormitoryServices.Application.OccupancyChanged"));
+            var fromBedId = occupancy.DormitoryBedId;
+            Guid? toBedId = null;
+            if (application.Type == DormitoryApplicationType.Transfer)
+            {
+                if (!request.TargetBedId.HasValue) return ValidationProblem(SharedResourceText.Get("DormitoryServices.Application.TargetBedRequired"));
+                var target = await db.DormitoryBeds.Include(x => x.Occupancy).Include(x => x.DormitoryRoom)!.ThenInclude(x => x!.DormitoryBuilding)
+                    .FirstOrDefaultAsync(x => x.Id == request.TargetBedId, ct);
+                if (target is null || target.Occupancy != null || !target.IsEnabled) return ConflictProblem(SharedResourceText.Get("DormitoryServices.Application.TargetBedUnavailable"));
+                if (!GenderAllowed(application.Student!.Gender, target.DormitoryRoom!) ||
+                    !GenderCompatible(application.Student.Gender, await CurrentRoomGenders(target.DormitoryRoomId, ct, application.StudentId)))
+                    return ValidationProblem(SharedResourceText.Get("DormitoryServices.Room.GenderMismatch"));
+                occupancy.DormitoryBedId = target.Id; occupancy.CheckInDate = DateOnly.FromDateTime(DateTime.Today); toBedId = target.Id;
+                application.TargetBedId = target.Id;
+            }
+            else db.Remove(occupancy);
+            writer.Record(application, true, request.Comment);
+            db.Add(new DormitoryStayHistory
+            {
+                StudentId = application.StudentId,
+                FromBedId = fromBedId,
+                ToBedId = toBedId,
+                Action = application.Type == DormitoryApplicationType.Transfer ? DormitoryStayAction.Transfer : DormitoryStayAction.Checkout,
+                EffectiveDate = DateOnly.FromDateTime(DateTime.Today),
+                Reason = application.Reason,
+                DormitoryApplicationId = application.Id,
+                OperatedByUserId = scope.Current.UserId
+            });
+            return NoContent();
+        }, ct);
 
     [HttpPost("applications/{id:guid}/cancel")]
     [Authorize(Roles = SystemRoles.Student)]
-    public async Task<ActionResult> CancelApplication(Guid id, CancellationToken ct)
-    {
-        var studentId = await CurrentStudentId(ct);
-        var application = await db.DormitoryApplications.FirstOrDefaultAsync(x => x.Id == id && x.StudentId == studentId, ct);
-        if (application is null) return NotFound();
-        if (application.Status != DormitoryApplicationStatus.Submitted) return ConflictProblem(SharedResourceText.Get("DormitoryServices.Application.CannotWithdraw"));
-        application.Status = DormitoryApplicationStatus.Cancelled;
-        await db.SaveChangesAsync(ct);
-        return NoContent();
-    }
+    public Task<ActionResult> CancelApplication(Guid id, CancellationToken ct) =>
+        TransitionApplicationAsync(async () =>
+        {
+            var studentId = await CurrentStudentId(ct);
+            var application = await db.DormitoryApplications.FirstOrDefaultAsync(x => x.Id == id && x.StudentId == studentId, ct);
+            if (application is null) return NotFound();
+            if (application.Status != DormitoryApplicationStatus.Submitted) return ConflictProblem(SharedResourceText.Get("DormitoryServices.Application.CannotWithdraw"));
+            application.Status = DormitoryApplicationStatus.Cancelled;
+            return NoContent();
+        }, ct);
 
     [NonAction]
     public async Task<AllocationPreviewResult> BuildAutomaticAssignments(Guid[] studentIds, IReadOnlyList<Guid> buildingIds, CancellationToken ct)

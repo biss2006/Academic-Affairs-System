@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Approvals.Application.Commands;
 using Jiaowu.Api.Modules.CourseSelection.Application;
 using System.ComponentModel.DataAnnotations;
 using System.Data;
@@ -686,26 +687,8 @@ public sealed class StudentStatusChangesController(
                 return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Review.NotAtReceivingCollege"));
             if (!request.Approved && string.IsNullOrWhiteSpace(request.Comment))
                 return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Review.ReceivingCollegeCommentRequired"));
-            var now = DateTime.UtcNow;
-            change.ReceivingCollegeId = change.TargetClass.Major.CollegeId;
-            change.ReceivingCollegeReviewerId = scope.UserId;
-            change.ReceivingCollegeReviewedAt = now;
-            change.ReceivingCollegeReviewComment = request.Comment?.Trim();
-            if (!request.Approved)
-            {
-                change.State = StudentStatusChangeState.Rejected;
-                change.ReviewedAt = now;
-                change.ReviewComment = change.ReceivingCollegeReviewComment;
-                db.StudentStatusChangeEvents.Add(new StudentStatusChangeEvent
-                {
-                    StudentStatusChangeId = change.Id,
-                    FromState = StudentStatusChangeState.CollegeApproved,
-                    ToState = StudentStatusChangeState.Rejected,
-                    ActorUserId = scope.UserId,
-                    OccurredAt = now,
-                    Comment = change.ReceivingCollegeReviewComment
-                });
-            }
+            new ApprovalReviewWriter(db, scope.UserId).RecordReceivingCollege(
+                change, change.TargetClass.Major.CollegeId, request.Approved, request.Comment);
             try { await db.SaveChangesAsync(token); }
             catch (DbUpdateConcurrencyException) { return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Application.StateChanged")); }
             await transaction.CommitAsync(token);
@@ -722,7 +705,6 @@ public sealed class StudentStatusChangesController(
         if (!CanReviewCurrentStage(scope, change.State))
             return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Review.ActionNotAllowed"));
 
-        var fromState = change.State;
         var reviewedAt = DateTime.UtcNow;
         var releasedOfferingIds = new HashSet<Guid>();
 
@@ -735,17 +717,8 @@ public sealed class StudentStatusChangesController(
                     Detail = SharedResourceText.Get("StudentStatusChanges.Messages.RejectionCommentRequired"),
                     Status = StatusCodes.Status400BadRequest
                 });
-            change.State = StudentStatusChangeState.Rejected;
         }
-        else if (scope.IsInRole(SystemRoles.Counselor) &&
-                 change.State == StudentStatusChangeState.Submitted)
-            change.State = StudentStatusChangeState.CounselorApproved;
-        else if (scope.IsInRole(SystemRoles.CollegeAdmin) &&
-                 change.State == StudentStatusChangeState.CounselorApproved)
-            change.State = StudentStatusChangeState.CollegeApproved;
-        else if ((scope.IsInRole(SystemRoles.AcademicAdmin) ||
-                  scope.IsInRole(SystemRoles.SuperAdmin)) &&
-                 change.State == StudentStatusChangeState.CollegeApproved)
+        else if (change.State == StudentStatusChangeState.CollegeApproved)
         {
             if (change.Student!.Status != change.OriginalStatus)
                 return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Review.StudentStatusChanged"));
@@ -959,23 +932,10 @@ public sealed class StudentStatusChangesController(
                     change.Student.AdministrativeClassId = change.TargetClassId!.Value;
                 }
             }
-            change.State = StudentStatusChangeState.Approved;
             change.Student!.Status = change.TargetStatus;
-            change.ApprovedAt = reviewedAt;
         }
-        else return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Review.ActionNotAllowed"));
 
-        change.ReviewComment = request.Comment?.Trim();
-        change.ReviewedAt = reviewedAt;
-        db.StudentStatusChangeEvents.Add(new StudentStatusChangeEvent
-        {
-            StudentStatusChangeId = change.Id,
-            FromState = fromState,
-            ToState = change.State,
-            ActorUserId = scope.UserId,
-            OccurredAt = reviewedAt,
-            Comment = change.ReviewComment
-        });
+        new ApprovalReviewWriter(db, scope.UserId).Record(change, request.Approved, request.Comment, reviewedAt);
         try { await db.SaveChangesAsync(token); }
         catch (DbUpdateConcurrencyException) { return ConflictProblem(SharedResourceText.Get("StudentStatusChanges.Application.StateChanged")); }
         if (releasedOfferingIds.Count > 0)
