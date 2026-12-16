@@ -1,0 +1,74 @@
+.launch-icon,
+.dialog-lead-icon {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  color: #3556b5;
+  background: #edf2ff;
+  border-radius: var(--radius-xl);
+}
+
+.launch-icon svg,
+.dialog-lead-icon svg {
+  width: 21px;
+}
+.deferred .launch-icon,
+.dialog-lead-icon.deferred {
+  color: #a85d00;
+  background: #fff3dc;
+}
+.appr-list {
+  display: grid;
+  gap: 8px;
+}
+.appr-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+.appr-card.compact {
+  align-items: flex-start;
+  padding: 13px;
+}
+.appr-body {
+  flex: 1;
+  min-width: 0;
+}
+.appr-body b {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+.appr-body p {
+  margin: 0 0 4px;
+  color:var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.appr-body small {
+  color: var(--muted);
+  font-size: 10px;
+}
+.appr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+@media (max-width: 600px) {
+  .appr-card {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .appr-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

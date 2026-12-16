@@ -1,6 +1,83 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 test.use({ serviceWorkers: 'block' })
+
+async function mockWorkspace(page: Page, role: 'Student' | 'SuperAdmin') {
+  const user = { id: 'actor', userName: 'actor', displayName: '测试账号', roles: [role], permissions: [], effectiveDataScope: role === 'Student' ? 'Self' : 'All' }
+  await page.addInitScript(savedUser => {
+    localStorage.setItem('jiaowu_token', 'test-token')
+    localStorage.setItem('jiaowu_user', JSON.stringify(savedUser))
+    localStorage.setItem('jiaowu_access_expires_at', '2099-01-01T00:00:00Z')
+    localStorage.setItem('jiaowu_session_expires_at', '2099-01-01T00:00:00Z')
+  }, user)
+  await page.route(url => url.pathname.startsWith('/api/'), route => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/auth/me') return route.fulfill({ json: user })
+    if (path === '/api/approvals/pending' || path === '/api/approvals/reviewed')
+      return route.fulfill({ json: { items: [], total: 0, counts: {} } })
+    return route.fulfill({ json: [] })
+  })
+}
+
+test('student exemption retains the selected task and draft on a failed upload', async ({ page }) => {
+  await mockWorkspace(page, 'Student')
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.route('**/api/approvals/my-courses', route => route.fulfill({ json: [{
+    teachingTaskId: 'task-1', courseId: 'course-1', courseCode: 'M101', courseName: '高等数学',
+    credits: 4, taskNumber: 'T101', academicTermName: '秋季', teacherNames: [], hasPublishedSchedule: true, schedulingMode: 'Standard',
+  }] }))
+  await page.route('**/api/approval-attachments/policy/*', route => route.fulfill({ json: { allowedExtensions: '.pdf', maxFileBytes: 1000000, maxFileCount: 1 } }))
+  let submissions = 0
+  await page.route('**/api/approvals/exemptions-with-attachments', route => {
+    expect(route.request().postData()).toContain('task-1')
+    expect(route.request().postData()).toContain('my draft')
+    return ++submissions === 1 ? route.fulfill({ status: 409, json: { detail: '重试' } }) : route.fulfill({ status: 201, json: { id: 'new' } })
+  })
+  await page.goto('/approvals')
+  await page.locator('.application-launcher .launch-card').first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.locator('.course-choice').click()
+  await dialog.locator('textarea').fill('my draft')
+  const submit = dialog.locator('.dialog-footer .el-button--primary')
+  await submit.click()
+  await expect.poll(() => submissions).toBe(1)
+  await expect(submit).toBeEnabled()
+  await expect(dialog.locator('textarea')).toHaveValue('my draft')
+  await expect(dialog.locator('.course-choice.selected')).toContainText('高等数学')
+  await submit.click()
+  await expect(dialog).toBeHidden()
+  expect(submissions).toBe(2)
+})
+
+test('admin saves archive departments and inspects a filtered audit record', async ({ page }) => {
+  await mockWorkspace(page, 'SuperAdmin')
+  await page.route('**/api/approval-archive-settings', route => route.fulfill({ json: [{ type: 'CourseExemption', departments: ['学院'] }] }))
+  await page.route('**/api/approval-archive-settings/CourseExemption', route => {
+    expect(route.request().method()).toBe('PUT')
+    expect(route.request().postDataJSON()).toEqual({ departments: ['学院', '教务处'] })
+    return route.fulfill({ status: 204 })
+  })
+  await page.route('**/api/approvals/audit?*', route => {
+    const type = new URL(route.request().url()).searchParams.get('type')
+    return route.fulfill({ json: { total: 1, items: [{ type, id: 'entry', title: type + ' record', status: 'Submitted', time: '2026-12-01T00:00:00Z' }] } })
+  })
+  await page.route('**/api/approvals/audit/DeferredExam/entry*', route => route.fulfill({ json: { description: '申请详情内容', events: [] } }))
+  await page.goto('/approvals')
+  await page.getByRole('button', { name: '存档部门' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.locator('input').fill('学院, 教务处')
+  await dialog.locator('.el-table button').click()
+  await expect(dialog.locator('input')).toHaveValue('学院、教务处')
+  await dialog.locator('.el-dialog__headerbtn').click()
+  await expect(dialog).toBeHidden()
+  await page.getByRole('button', { name: '审批审计' }).click()
+  await expect(dialog).toContainText('CourseExemption record')
+  await dialog.locator('.el-select__wrapper').click()
+  await page.getByRole('option', { name: /缓考/ }).click()
+  await expect(dialog).toContainText('DeferredExam record')
+  await dialog.locator('.el-table button').click()
+  await expect(page.getByText('申请详情内容', { exact: false })).toBeVisible()
+})
 
 test('pending items warn when holiday data is missing', async ({ page }) => {
   const user = { id: 'reviewer', userName: 'reviewer', displayName: '审核员', roles: ['AcademicAdmin'], permissions: [], effectiveDataScope: 'All' }
@@ -158,9 +235,13 @@ for (const scenario of cases) test(`${scenario.type} ${scenario.stage ?? 'review
   }, user)
   let reviewed = false
   let overdueRequested = false
+  let reviewedRequests = 0
   await page.route(url => url.pathname.startsWith('/api/'), async route => {
     const url = new URL(route.request().url())
-    if (url.pathname === '/api/approvals/reviewed') return route.fulfill({ json: { items: [], total: 0 } })
+    if (url.pathname === '/api/approvals/reviewed') {
+      reviewedRequests++
+      return route.fulfill({ json: { items: [], total: 0 } })
+    }
     if (url.pathname === '/api/student-leaves/pending') return route.fulfill({ json: [] })
     if (url.pathname === '/api/approvals/pending') {
       if (url.searchParams.has('overdueHours')) {
@@ -197,6 +278,7 @@ for (const scenario of cases) test(`${scenario.type} ${scenario.stage ?? 'review
   if (scenario.type === 'AttendanceAppeal' && !scenario.reject) {
     await page.locator('.approval-overdue-filter .el-switch').click()
     await expect.poll(() => overdueRequested).toBe(true)
+    expect(reviewedRequests).toBe(1)
     await expect(page.getByText('按每条事项显示的时间计算，阈值保存在当前浏览器。')).toBeVisible()
   }
   if (scenario.progress) {
