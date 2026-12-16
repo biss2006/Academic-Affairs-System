@@ -701,6 +701,12 @@ public sealed class ExperimentGradesControllerTests
             await experimentGrades.Approve(
                 sheet.Id,
                 CancellationToken.None));
+        var decision = await fixture.Db.ApprovalReviewEvents.SingleAsync(x => x.ApprovalId == sheet.Id);
+        Assert.Equal("ExperimentGradeSheet", decision.Type);
+        Assert.True(decision.Approved);
+        var notice = await fixture.Db.Notifications.Include(x => x.Translations)
+            .SingleAsync(x => x.UserId == fixture.TeacherScope.Current.UserId && x.Title == "实验成绩审核通过");
+        Assert.Contains(notice.Translations, x => x.Culture == "en-US" && x.Title == "Lab grades approved");
         Assert.IsType<NoContentResult>(
             await experimentGrades.Publish(
                 sheet.Id,

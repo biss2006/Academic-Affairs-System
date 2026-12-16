@@ -106,6 +106,10 @@
   <data name="Notifications.Templates.CourseSelection.WaitlistCancelledDetail" xml:space="preserve"><value>管理员已将你移出“{0}”候补队列。</value></data>
   <data name="Notifications.Templates.CourseSelection.WaitlistExpiredDetail" xml:space="preserve"><value>“{0}”候补未能递补：{1}</value></data>
   <data name="Notifications.Templates.CourseSelection.WaitlistPromotedDetail" xml:space="preserve"><value>“{0}”已释放名额，你已自动进入正式选课名单。</value></data>
+  <data name="Notifications.Templates.ExperimentGrades.Approved" xml:space="preserve"><value>实验成绩审核通过</value></data>
+  <data name="Notifications.Templates.ExperimentGrades.ApprovedDetail" xml:space="preserve"><value>“{0}”实验成绩已通过学院审核。</value></data>
+  <data name="Notifications.Templates.ExperimentGrades.Returned" xml:space="preserve"><value>实验成绩被退回</value></data>
+  <data name="Notifications.Templates.ExperimentGrades.ReturnedDetail" xml:space="preserve"><value>“{0}”实验成绩被退回：{1}</value></data>
   <data name="Notifications.Templates.ExperimentGrades.Pending" xml:space="preserve"><value>实验成绩待审核</value></data>
   <data name="Notifications.Templates.ExperimentGrades.PendingDetail" xml:space="preserve"><value>“{0}”实验成绩已提交，请及时审核。</value></data>
   <data name="Notifications.Templates.ExperimentGrades.Published" xml:space="preserve"><value>实验成绩已发布</value></data>

@@ -9,6 +9,7 @@ using Jiaowu.Api.Infrastructure.Approvals;
 using Jiaowu.Api.Infrastructure.Branding;
 using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Modules.Approvals.Application.Commands;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -149,88 +150,88 @@ public sealed class GradeAppealsController(
 
     [HttpPost("{id:guid}/withdraw")]
     [Authorize(Roles = SystemRoles.Student)]
-    public async Task<ActionResult> Withdraw(Guid id, CancellationToken cancellationToken)
-    {
-        var studentId = await CurrentStudentIdAsync(cancellationToken);
-        var appeal = await db.GradeAppeals.FirstOrDefaultAsync(
-            x => x.Id == id && x.StudentId == studentId, cancellationToken);
-        if (appeal is null) return NotFound();
-        if (appeal.Status != GradeAppealStatus.Submitted)
-            return ConflictProblem(SharedResourceText.Get("GradeAppeals.Messages.OnlyPendingCanWithdraw"));
-        appeal.Status = GradeAppealStatus.Withdrawn;
-        appeal.WithdrawnAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(cancellationToken);
-        return NoContent();
-    }
+    public Task<ActionResult> Withdraw(Guid id, CancellationToken cancellationToken) =>
+        ApprovalChangeTransaction.ExecuteAsync(db, async () =>
+        {
+            var studentId = await CurrentStudentIdAsync(cancellationToken);
+            var appeal = await db.GradeAppeals.FirstOrDefaultAsync(
+                x => x.Id == id && x.StudentId == studentId, cancellationToken);
+            if (appeal is null) return NotFound();
+            if (appeal.Status != GradeAppealStatus.Submitted)
+                return ConflictProblem(SharedResourceText.Get("GradeAppeals.Messages.OnlyPendingCanWithdraw"));
+            appeal.Status = GradeAppealStatus.Withdrawn;
+            appeal.WithdrawnAt = DateTime.UtcNow;
+            return NoContent();
+        }, cancellationToken);
 
     [HttpPost("{id:guid}/review")]
     [Authorize(Roles = Reviewers)]
-    public async Task<ActionResult> Review(
+    public Task<ActionResult> Review(
         Guid id,
         ReviewGradeAppealRequest request,
-        CancellationToken cancellationToken)
-    {
-        var appeal = await ScopedReviewQuery()
-            .Include(x => x.Student)
-            .Include(x => x.GradeRecord).ThenInclude(x => x!.GradeSheet)
-            .ThenInclude(x => x!.TeachingTask).ThenInclude(x => x!.Course)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (appeal is null) return NotFound();
-        if (appeal.Status != GradeAppealStatus.Submitted)
-            return ConflictProblem(SharedResourceText.Get("GradeAppeals.Messages.AlreadyProcessed"));
-        if (appeal.GradeRecord!.GradeSheet!.TeachingTask!.Status == TeachingTaskStatus.Closed)
-            return ConflictProblem(SharedResourceText.Get("GradeAppeals.Messages.ArchivedGradeCannotEdit"));
+        CancellationToken cancellationToken) =>
+        ApprovalChangeTransaction.ExecuteAsync(db, async () =>
+        {
+            var appeal = await ScopedReviewQuery()
+                .Include(x => x.Student)
+                .Include(x => x.GradeRecord).ThenInclude(x => x!.GradeSheet)
+                .ThenInclude(x => x!.TeachingTask).ThenInclude(x => x!.Course)
+                .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+            if (appeal is null) return NotFound();
+            if (appeal.Status != GradeAppealStatus.Submitted)
+                return ConflictProblem(SharedResourceText.Get("GradeAppeals.Messages.AlreadyProcessed"));
+            if (appeal.GradeRecord!.GradeSheet!.TeachingTask!.Status == TeachingTaskStatus.Closed)
+                return ConflictProblem(SharedResourceText.Get("GradeAppeals.Messages.ArchivedGradeCannotEdit"));
 
-        appeal.TeacherResponse = request.Response.Trim();
-        appeal.ReviewedAt = DateTime.UtcNow;
-        appeal.ReviewedByUserId = currentUserDataScope.Current.UserId;
-        if (!request.Accepted)
-        {
-            appeal.Status = GradeAppealStatus.Rejected;
-        }
-        else
-        {
-            var sheet = appeal.GradeRecord.GradeSheet;
-            if (sheet.EvaluationMethod == GradeEvaluationMethod.Percentage)
+            var response = request.Response.Trim();
+            GradeModification? modification = null;
+            if (request.Accepted)
             {
-                if (request.RequestedScore is < 0 or > 100)
-                    return ValidationProblem(SharedResourceText.Get("GradeAppeals.Messages.AdjustedScoreOutOfRange"));
+                var sheet = appeal.GradeRecord.GradeSheet;
+                if (sheet.EvaluationMethod == GradeEvaluationMethod.Percentage)
+                {
+                    if (request.RequestedScore is < 0 or > 100)
+                        return ValidationProblem(SharedResourceText.Get("GradeAppeals.Messages.AdjustedScoreOutOfRange"));
+                }
+                else if (!request.RequestedResult.HasValue ||
+                         !GradeCalculator.IsResultValid(sheet.EvaluationMethod, request.RequestedResult))
+                {
+                    return ValidationProblem(SharedResourceText.Get("GradeAppeals.Messages.AdjustedRatingRequired"));
+                }
+
+                modification = new GradeModification
+                {
+                    GradeRecordId = appeal.GradeRecordId,
+                    CurrentScore = appeal.GradeRecord.TotalScore ?? 0,
+                    RequestedScore = request.RequestedScore ?? appeal.GradeRecord.TotalScore ?? 0,
+                    CurrentResult = appeal.GradeRecord.Result,
+                    RequestedResult = request.RequestedResult,
+                    Reason = SharedResourceText.Get("GradeAppeals.Messages.ModificationReason", appeal.Reason, response),
+                    ApplicantUserId = currentUserDataScope.Current.UserId
+                };
+                db.GradeModifications.Add(modification);
             }
-            else if (!request.RequestedResult.HasValue ||
-                     !GradeCalculator.IsResultValid(sheet.EvaluationMethod, request.RequestedResult))
+
+            var writer = new ApprovalReviewWriter(db, currentUserDataScope.Current.UserId);
+            writer.Record(appeal, modification, response);
+            if (appeal.Student!.UserId is Guid userId)
             {
-                return ValidationProblem(SharedResourceText.Get("GradeAppeals.Messages.AdjustedRatingRequired"));
+                var title = modification is null
+                    ? NotificationText.Resource("Notifications.Templates.GradeAppeals.Completed")
+                    : NotificationText.Resource("Notifications.Templates.GradeAppeals.GradeReviewStarted");
+                writer.Notify(userId, title, response, "/grades", NotificationCategory.Grade);
             }
-
-            var modification = new GradeModification
+            if (modification is not null)
             {
-                GradeRecordId = appeal.GradeRecordId,
-                CurrentScore = appeal.GradeRecord.TotalScore ?? 0,
-                RequestedScore = request.RequestedScore ?? appeal.GradeRecord.TotalScore ?? 0,
-                CurrentResult = appeal.GradeRecord.Result,
-                RequestedResult = request.RequestedResult,
-                Reason = $"学生成绩异议：{appeal.Reason}\n教师处理意见：{appeal.TeacherResponse}",
-                ApplicantUserId = currentUserDataScope.Current.UserId
-            };
-            db.GradeModifications.Add(modification);
-            appeal.GradeModification = modification;
-            appeal.Status = GradeAppealStatus.ModificationPending;
-        }
-
-        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "GradeAppeal", ApprovalId = appeal.Id, ReviewerUserId = currentUserDataScope.Current.UserId, ReviewedAt = appeal.ReviewedAt.Value, Approved = request.Accepted, Comment = appeal.TeacherResponse });
-        await db.SaveChangesAsync(cancellationToken);
-        if (appeal.Status == GradeAppealStatus.ModificationPending)
-        {
-            await NotificationService.SendToRoleAsync(db, SystemRoles.CollegeAdmin,
-                NotificationText.Resource("Notifications.Templates.GradeAppeals.Forwarded"), NotificationText.Resource("Notifications.Templates.GradeAppeals.ForwardedDetail", appeal.Student!.Name),
-                collegeId: appeal.GradeRecord.GradeSheet.TeachingTask.Course!.CollegeId,
-                linkUrl: $"/approvals?tab=pending&type=GradeModification&id={appeal.GradeModificationId}",
-                cancellationToken: cancellationToken,
-                category: NotificationCategory.Grade);
-        }
-        await NotifyStudentAsync(appeal, cancellationToken);
-        return NoContent();
-    }
+                await NotificationService.SendToRoleAsync(db, SystemRoles.CollegeAdmin,
+                    NotificationText.Resource("Notifications.Templates.GradeAppeals.Forwarded"), NotificationText.Resource("Notifications.Templates.GradeAppeals.ForwardedDetail", appeal.Student!.Name),
+                    collegeId: appeal.GradeRecord.GradeSheet.TeachingTask.Course!.CollegeId,
+                    linkUrl: $"/approvals?tab=pending&type=GradeModification&id={modification.Id}",
+                    cancellationToken: cancellationToken,
+                    category: NotificationCategory.Grade);
+            }
+            return NoContent();
+        }, cancellationToken);
 
     private IQueryable<GradeAppeal> ScopedReviewQuery()
     {
@@ -251,16 +252,6 @@ public sealed class GradeAppealsController(
             .Where(x => x.UserId == currentUserDataScope.Current.UserId)
             .Select(x => (Guid?)x.Id)
             .FirstOrDefaultAsync(cancellationToken);
-
-    private async Task NotifyStudentAsync(GradeAppeal appeal, CancellationToken cancellationToken)
-    {
-        var userId = await db.Students.AsNoTracking().Where(x => x.Id == appeal.StudentId)
-            .Select(x => x.UserId).FirstOrDefaultAsync(cancellationToken);
-        if (!userId.HasValue) return;
-        var title = appeal.Status == GradeAppealStatus.Rejected ? NotificationText.Resource("Notifications.Templates.GradeAppeals.Completed") : NotificationText.Resource("Notifications.Templates.GradeAppeals.GradeReviewStarted");
-        await NotificationService.SendAsync(db, userId.Value, title, appeal.TeacherResponse ?? string.Empty,
-            "/grades", cancellationToken, NotificationCategory.Grade);
-    }
 
     private static IQueryable<GradeAppealListItem> Project(IQueryable<GradeAppeal> query) =>
         query.Select(x => new GradeAppealListItem(

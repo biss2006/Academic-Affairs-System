@@ -138,7 +138,7 @@ internal sealed partial class ApprovalReviewWriter(AppDbContext db, Guid reviewe
             Stage = stage, Approved = approved, Comment = comment?.Trim()
         };
 
-    public void Notify(Guid userId, NotificationText title, NotificationText content, string link, NotificationCategory category) =>
+    public void Notify(Guid userId, NotificationText title, NotificationText content, string? link, NotificationCategory category) =>
         db.Notifications.Add(NotificationText.Create(userId, title, content, link, category));
 
     public static NotificationText RejectionDetail(string? comment,

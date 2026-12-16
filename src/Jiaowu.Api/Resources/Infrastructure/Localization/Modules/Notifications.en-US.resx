@@ -106,6 +106,10 @@
   <data name="Notifications.Templates.CourseSelection.WaitlistCancelledDetail" xml:space="preserve"><value>An administrator removed you from the waitlist for "{0}".</value></data>
   <data name="Notifications.Templates.CourseSelection.WaitlistExpiredDetail" xml:space="preserve"><value>Your waitlist place for "{0}" was not promoted: {1}</value></data>
   <data name="Notifications.Templates.CourseSelection.WaitlistPromotedDetail" xml:space="preserve"><value>A place opened in "{0}" and you are now enrolled.</value></data>
+  <data name="Notifications.Templates.ExperimentGrades.Approved" xml:space="preserve"><value>Lab grades approved</value></data>
+  <data name="Notifications.Templates.ExperimentGrades.ApprovedDetail" xml:space="preserve"><value>The college approved the lab grades for “{0}”.</value></data>
+  <data name="Notifications.Templates.ExperimentGrades.Returned" xml:space="preserve"><value>Lab grades returned</value></data>
+  <data name="Notifications.Templates.ExperimentGrades.ReturnedDetail" xml:space="preserve"><value>The lab grades for “{0}” were returned. Reason: {1}</value></data>
   <data name="Notifications.Templates.ExperimentGrades.Pending" xml:space="preserve"><value>Lab grades awaiting review</value></data>
   <data name="Notifications.Templates.ExperimentGrades.PendingDetail" xml:space="preserve"><value>Lab grades for “{0}” were submitted for review.</value></data>
   <data name="Notifications.Templates.ExperimentGrades.Published" xml:space="preserve"><value>Lab grades published</value></data>

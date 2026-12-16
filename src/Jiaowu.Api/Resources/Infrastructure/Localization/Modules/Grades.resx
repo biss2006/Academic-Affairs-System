@@ -24,6 +24,7 @@
   <data name="GradeAppeals.Messages.AlreadyProcessed" xml:space="preserve"><value>该成绩异议已经处理。</value></data>
   <data name="GradeAppeals.Messages.AppealWindowExpired" xml:space="preserve"><value>成绩异议期限为发布后 {0} 天，当前已超过期限。</value></data>
   <data name="GradeAppeals.Messages.ArchivedClassCannotAppeal" xml:space="preserve"><value>教学班已经归档结课，不能直接发起异议，请联系教务部门处理历史成绩。</value></data>
+  <data name="GradeAppeals.Messages.ModificationReason" xml:space="preserve"><value>学生成绩异议：{0}&#10;教师处理意见：{1}</value></data>
   <data name="GradeAppeals.Messages.ArchivedGradeCannotEdit" xml:space="preserve"><value>教学班已经归档结课，不能写入历史成绩。</value></data>
   <data name="GradeAppeals.Messages.InvalidPagination" xml:space="preserve"><value>page 必须大于 0，pageSize 必须在 1 到 100 之间。</value></data>
   <data name="GradeAppeals.Messages.OnlyPendingCanWithdraw" xml:space="preserve"><value>只有尚未处理的异议可以撤回。</value></data>

@@ -24,6 +24,7 @@
   <data name="GradeAppeals.Messages.AlreadyProcessed" xml:space="preserve"><value>This grade appeal has already been reviewed.</value></data>
   <data name="GradeAppeals.Messages.AppealWindowExpired" xml:space="preserve"><value>The {0}-day appeal period after publication has ended.</value></data>
   <data name="GradeAppeals.Messages.ArchivedClassCannotAppeal" xml:space="preserve"><value>This teaching class has ended and been archived. Contact academic affairs about historical grades.</value></data>
+  <data name="GradeAppeals.Messages.ModificationReason" xml:space="preserve"><value>Student grade appeal: {0}&#10;Teacher response: {1}</value></data>
   <data name="GradeAppeals.Messages.ArchivedGradeCannotEdit" xml:space="preserve"><value>This teaching class has ended and been archived. Its historical grades cannot be edited here.</value></data>
   <data name="GradeAppeals.Messages.InvalidPagination" xml:space="preserve"><value>Page must be greater than 0 and page size must be between 1 and 100.</value></data>
   <data name="GradeAppeals.Messages.OnlyPendingCanWithdraw" xml:space="preserve"><value>Only pending appeals can be withdrawn.</value></data>

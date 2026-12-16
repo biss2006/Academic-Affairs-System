@@ -14,6 +14,7 @@ using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Teaching;
+using Jiaowu.Api.Modules.Approvals.Application.Commands;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -1178,59 +1179,49 @@ public sealed class AttendanceController(
 
     [HttpPost("appeals/{attendanceSheetId:guid}/{studentId:guid}/review")]
     [Authorize(Roles = AttendanceRoles)]
-    public async Task<ActionResult> ReviewAppeal(
+    public Task<ActionResult> ReviewAppeal(
         Guid attendanceSheetId,
         Guid studentId,
         AttendanceAppealReviewRequest request,
-        CancellationToken cancellationToken)
-    {
-        var record = await db.AttendanceRecords
-            .Include(r => r.AttendanceSheet)
-            .ThenInclude(s => s!.TeachingTask)
-            .ThenInclude(t => t!.Teachers)
-            .ThenInclude(x => x.Teacher)
-            .FirstOrDefaultAsync(r =>
-                r.AttendanceSheetId == attendanceSheetId &&
-                r.StudentId == studentId,
-                cancellationToken);
-        if (record is null) return NotFound();
-        if (!CanManageSheet(record.AttendanceSheet!))
-            return Forbid();
-        if (record.AppealStatus != AttendanceAppealStatus.Pending)
-            return ConflictProblem(SharedResourceText.Get("Attendance.Appeal.NotPending"));
-
-        record.AppealStatus = request.Approve
-            ? AttendanceAppealStatus.Approved
-            : AttendanceAppealStatus.Rejected;
-        record.AppealReviewComment = request.Comment?.Trim();
-        record.AppealReviewedAt = DateTime.UtcNow;
-        record.AppealReviewedByUserId = currentUserDataScope.Current.UserId;
-        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "AttendanceAppeal", ApprovalId = record.StudentId, SecondaryId = record.AttendanceSheetId, ReviewerUserId = currentUserDataScope.Current.UserId, ReviewedAt = record.AppealReviewedAt.Value, Approved = request.Approve, Comment = record.AppealReviewComment });
-
-        // Update record status on approved appeal
-        if (request.Approve)
-            record.Status = AttendanceStatus.Excused;
-
-        await db.SaveChangesAsync(cancellationToken);
-
-        // Notify student
-        var studentUserId = await db.Students
-            .Where(s => s.Id == studentId)
-            .Select(s => s.UserId)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (studentUserId.HasValue)
+        CancellationToken cancellationToken) =>
+        ApprovalChangeTransaction.ExecuteAsync(db, async () =>
         {
-            var result = request.Approve ? NotificationText.Resource("Notifications.Templates.Attendance.OutcomeApproved") : NotificationText.Resource("Notifications.Templates.Attendance.OutcomeRejected");
-            await NotificationService.SendAsync(db, studentUserId.Value,
-                NotificationText.Resource("Notifications.Templates.Attendance.AppealOutcome", result),
-                request.Comment is not null
-                    ? NotificationText.Resource("Notifications.Templates.Attendance.AppealOutcomeDetailWithComment", result, request.Comment)
-                    : NotificationText.Resource("Notifications.Templates.Attendance.AppealOutcomeDetail", result),
-                null, cancellationToken, NotificationCategory.Attendance);
-        }
+            var record = await db.AttendanceRecords
+                .Include(r => r.AttendanceSheet)
+                .ThenInclude(s => s!.TeachingTask)
+                .ThenInclude(t => t!.Teachers)
+                .ThenInclude(x => x.Teacher)
+                .FirstOrDefaultAsync(r =>
+                    r.AttendanceSheetId == attendanceSheetId &&
+                    r.StudentId == studentId,
+                    cancellationToken);
+            if (record is null) return NotFound();
+            if (!CanManageSheet(record.AttendanceSheet!))
+                return Forbid();
+            if (record.AppealStatus != AttendanceAppealStatus.Pending)
+                return ConflictProblem(SharedResourceText.Get("Attendance.Appeal.NotPending"));
 
-        return NoContent();
-    }
+            var writer = new ApprovalReviewWriter(db, currentUserDataScope.Current.UserId);
+            writer.Record(record, request.Approve, request.Comment);
+
+            // Notify student
+            var studentUserId = await db.Students
+                .Where(s => s.Id == studentId)
+                .Select(s => s.UserId)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (studentUserId.HasValue)
+            {
+                var result = request.Approve ? NotificationText.Resource("Notifications.Templates.Attendance.OutcomeApproved") : NotificationText.Resource("Notifications.Templates.Attendance.OutcomeRejected");
+                writer.Notify(studentUserId.Value,
+                    NotificationText.Resource("Notifications.Templates.Attendance.AppealOutcome", result),
+                    !string.IsNullOrWhiteSpace(record.AppealReviewComment)
+                        ? NotificationText.Resource("Notifications.Templates.Attendance.AppealOutcomeDetailWithComment", result, record.AppealReviewComment)
+                        : NotificationText.Resource("Notifications.Templates.Attendance.AppealOutcomeDetail", result),
+                    null, NotificationCategory.Attendance);
+            }
+
+            return NoContent();
+        }, cancellationToken);
 
     [HttpDelete("sheets/{id:guid}")]
     [Authorize(Roles = AttendanceRoles)]

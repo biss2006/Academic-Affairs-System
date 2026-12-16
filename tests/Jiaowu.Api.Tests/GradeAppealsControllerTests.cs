@@ -103,11 +103,19 @@ public sealed class GradeAppealsControllerTests
             CancellationToken.None);
 
         Assert.IsType<NoContentResult>(result);
-        await fixture.Db.Entry(appeal).ReloadAsync();
+        appeal = await fixture.Db.GradeAppeals.SingleAsync(x => x.Id == appeal.Id);
+        var decision = await fixture.Db.ApprovalReviewEvents.SingleAsync(x => x.ApprovalId == appeal.Id);
+        Assert.Equal("GradeAppeal", decision.Type);
+        Assert.Equal(appeal.TeacherResponse, decision.Comment);
+        Assert.Equal(appeal.ReviewedAt, decision.ReviewedAt);
         Assert.Equal(GradeAppealStatus.ModificationPending, appeal.Status);
         var modification = Assert.Single(fixture.Db.GradeModifications);
         Assert.Equal(88m, modification.RequestedScore);
         Assert.Equal(appeal.Id, modification.GradeAppeal!.Id);
+        Assert.IsType<ConflictObjectResult>(await fixture.TeacherController().Review(appeal.Id,
+            new ReviewGradeAppealRequest(true, "repeat", 89m, null), CancellationToken.None));
+        Assert.Single(fixture.Db.GradeModifications);
+        Assert.Single(fixture.Db.ApprovalReviewEvents);
         var file = Assert.IsType<FileContentResult>(await student.DownloadForm(appeal.Id, CancellationToken.None));
         using var word = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(new MemoryStream(file.FileContents), false);
         Assert.Contains("核对原始试卷后确认录入错误", word.MainDocumentPart!.Document!.Body!.InnerText);

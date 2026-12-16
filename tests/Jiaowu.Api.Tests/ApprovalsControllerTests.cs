@@ -2448,6 +2448,83 @@ public sealed class ApprovalsControllerTests
         Assert.Equal(ApprovalStatus.Approved, exemption.Status);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AttendanceReview_RecordsBothKeysAndNotifiesOnce(bool approved)
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var db = fixture.Db;
+        var scope = new ManagerDataScope();
+        db.Users.Add(new ApplicationUser { Id = scope.Current.UserId, UserName = "attendance-reviewer", DisplayName = "Reviewer" });
+        var sheet = new AttendanceSheet
+        {
+            TeachingTaskId = fixture.CurrentTask.Id, Name = "Attendance", AttendanceDate = DateTime.UtcNow,
+            Records = [new AttendanceRecord
+            {
+                StudentId = fixture.Student.Id, Status = AttendanceStatus.Absent,
+                AppealStatus = AttendanceAppealStatus.Pending, AppealReason = "reason"
+            }]
+        };
+        db.AttendanceSheets.Add(sheet);
+        await db.SaveChangesAsync();
+        var controller = new AttendanceController(db, scope);
+        var request = new AttendanceAppealReviewRequest(approved, "  response  ");
+        Assert.IsType<NoContentResult>(await controller.ReviewAppeal(sheet.Id, fixture.Student.Id, request, CancellationToken.None));
+        Assert.IsType<ConflictObjectResult>(await controller.ReviewAppeal(sheet.Id, fixture.Student.Id, request, CancellationToken.None));
+        var record = await db.AttendanceRecords.SingleAsync(x => x.AttendanceSheetId == sheet.Id);
+        Assert.Equal(approved ? AttendanceStatus.Excused : AttendanceStatus.Absent, record.Status);
+        var decision = await db.ApprovalReviewEvents.SingleAsync(x => x.Type == "AttendanceAppeal");
+        Assert.Equal(fixture.Student.Id, decision.ApprovalId);
+        Assert.Equal(sheet.Id, decision.SecondaryId);
+        Assert.Equal(approved, decision.Approved);
+        Assert.Equal(record.AppealReviewedAt, decision.ReviewedAt);
+        Assert.Equal("response", decision.Comment);
+        var notice = await db.Notifications.SingleAsync(x => x.UserId == fixture.Student.UserId);
+        Assert.Contains("response", notice.Content);
+    }
+
+    [Theory]
+    [InlineData(true, 0, CampusRegistrationApplicationStatus.Confirmed)]
+    [InlineData(true, 20, CampusRegistrationApplicationStatus.PendingPayment)]
+    [InlineData(false, 20, CampusRegistrationApplicationStatus.Rejected)]
+    public async Task CampusReview_StoresDecisionAndCreatesOrderOnlyOnce(bool approved, int fee, CampusRegistrationApplicationStatus expected)
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var db = fixture.Db;
+        var scope = new ManagerDataScope();
+        db.Users.Add(new ApplicationUser { Id = scope.Current.UserId, UserName = "registration-reviewer", DisplayName = "Reviewer" });
+        var project = new CampusRegistrationProject
+        {
+            Code = "REG", Name = "Registration", CollegeId = fixture.CurrentCourse.CollegeId, Capacity = 1,
+            RequiresReview = true, FeeAmount = fee, CreatedByUserId = scope.Current.UserId
+        };
+        var item = new CampusRegistrationApplication
+        {
+            Project = project, StudentId = fixture.Student.Id, Status = CampusRegistrationApplicationStatus.PendingReview
+        };
+        db.CampusRegistrationApplications.Add(item);
+        await db.SaveChangesAsync();
+        var request = new ReviewRequest(approved, "  decision  ");
+        var outside = new CampusRegistrationsController(db, new CollegeDataScope(Guid.NewGuid()));
+        Assert.IsType<ForbidResult>(await outside.Review(item.Id, request, CancellationToken.None));
+        var controller = new CampusRegistrationsController(db, scope);
+        Assert.IsType<NoContentResult>(await controller.Review(item.Id, request, CancellationToken.None));
+        Assert.IsType<ConflictObjectResult>(await controller.Review(item.Id, request, CancellationToken.None));
+        var stored = await db.CampusRegistrationApplications.SingleAsync(x => x.Id == item.Id);
+        Assert.Equal(expected, stored.Status);
+        var decision = await db.ApprovalReviewEvents.SingleAsync(x => x.ApprovalId == item.Id);
+        Assert.Equal("CampusRegistration", decision.Type);
+        Assert.Equal("decision", decision.Comment);
+        Assert.Equal(approved, decision.Approved);
+        Assert.Equal(stored.ReviewedAt, decision.ReviewedAt);
+        var orders = await db.CampusPaymentOrders.Where(x => x.ApplicationId == item.Id).ToListAsync();
+        if (approved)
+            Assert.Equal(fee == 0 ? CampusPaymentOrderStatus.Paid : CampusPaymentOrderStatus.Pending, Assert.Single(orders).Status);
+        else
+            Assert.Empty(orders);
+    }
+
     [Fact]
     public async Task TeacherCourseReview_RechecksScopeAndPendingStateAndRecordsOnlyOneDecision()
     {

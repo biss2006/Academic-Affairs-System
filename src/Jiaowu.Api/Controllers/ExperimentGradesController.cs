@@ -11,6 +11,7 @@ using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Teaching;
+using Jiaowu.Api.Modules.Approvals.Application.Commands;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -1118,64 +1119,60 @@ public sealed class ExperimentGradesController(
 
     [HttpPost("sheets/{id:guid}/approve")]
     [Authorize(Roles = Reviewers)]
-    public async Task<ActionResult> Approve(
+    public Task<ActionResult> Approve(
         Guid id,
-        CancellationToken cancellationToken)
-    {
-        var sheet = await LoadForWorkflowAsync(id, cancellationToken);
-        if (sheet is null) return NotFound();
-        if (!IsTaskOperable(sheet.ExperimentProject!.TeachingTask!))
-            return TaskArchivedProblem();
-        var collegeId = sheet.ExperimentProject!.TeachingTask!.Course!.CollegeId;
-        if (!CanReviewCollege(collegeId)) return Forbid();
-        if (sheet.Status != ExperimentGradeSheetStatus.Submitted)
-            return ConflictProblem(SharedResourceText.Get("ExperimentGrades.Review.PendingOnlyApprove"));
+        CancellationToken cancellationToken) =>
+        ApprovalChangeTransaction.ExecuteAsync(db, async () =>
+        {
+            var sheet = await LoadForWorkflowAsync(id, cancellationToken);
+            if (sheet is null) return NotFound();
+            if (!IsTaskOperable(sheet.ExperimentProject!.TeachingTask!))
+                return TaskArchivedProblem();
+            var collegeId = sheet.ExperimentProject!.TeachingTask!.Course!.CollegeId;
+            if (!CanReviewCollege(collegeId)) return Forbid();
+            if (sheet.Status != ExperimentGradeSheetStatus.Submitted)
+                return ConflictProblem(SharedResourceText.Get("ExperimentGrades.Review.PendingOnlyApprove"));
 
-        sheet.Status = ExperimentGradeSheetStatus.Approved;
-        sheet.ReviewedAt = DateTime.UtcNow;
-        sheet.ReviewedByUserId = currentUserDataScope.Current.UserId;
-        sheet.ReviewComment = null;
-        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "ExperimentGradeSheet", ApprovalId = sheet.Id, ReviewerUserId = currentUserDataScope.Current.UserId, ReviewedAt = sheet.ReviewedAt.Value, Approved = true });
-        await db.SaveChangesAsync(cancellationToken);
-        await NotifyTeachersAsync(
-            sheet.ExperimentProject.TeachingTaskId,
-            "实验成绩审核通过",
-            $"“{sheet.ExperimentProject.Name}”实验成绩已通过学院审核。",
-            cancellationToken);
-        return NoContent();
-    }
+            var writer = new ApprovalReviewWriter(db, currentUserDataScope.Current.UserId);
+            writer.Record(sheet, true, null);
+            await NotifyTeachersAsync(
+                writer,
+                sheet.ExperimentProject.TeachingTaskId,
+                NotificationText.Resource("Notifications.Templates.ExperimentGrades.Approved"),
+                NotificationText.Resource("Notifications.Templates.ExperimentGrades.ApprovedDetail", sheet.ExperimentProject.Name),
+                cancellationToken);
+            return NoContent();
+        }, cancellationToken);
 
     [HttpPost("sheets/{id:guid}/return")]
     [Authorize(Roles = Reviewers)]
-    public async Task<ActionResult> Return(
+    public Task<ActionResult> Return(
         Guid id,
         ExperimentGradeReviewRequest request,
-        CancellationToken cancellationToken)
-    {
-        var sheet = await LoadForWorkflowAsync(id, cancellationToken);
-        if (sheet is null) return NotFound();
-        if (!IsTaskOperable(sheet.ExperimentProject!.TeachingTask!))
-            return TaskArchivedProblem();
-        var collegeId = sheet.ExperimentProject!.TeachingTask!.Course!.CollegeId;
-        if (!CanReviewCollege(collegeId)) return Forbid();
-        if (sheet.Status != ExperimentGradeSheetStatus.Submitted)
-            return ConflictProblem(SharedResourceText.Get("ExperimentGrades.Review.PendingOnlyReturn"));
-        if (string.IsNullOrWhiteSpace(request.Comment))
-            return ValidationProblem(SharedResourceText.Get("ExperimentGrades.Review.CommentRequired"));
+        CancellationToken cancellationToken) =>
+        ApprovalChangeTransaction.ExecuteAsync(db, async () =>
+        {
+            var sheet = await LoadForWorkflowAsync(id, cancellationToken);
+            if (sheet is null) return NotFound();
+            if (!IsTaskOperable(sheet.ExperimentProject!.TeachingTask!))
+                return TaskArchivedProblem();
+            var collegeId = sheet.ExperimentProject!.TeachingTask!.Course!.CollegeId;
+            if (!CanReviewCollege(collegeId)) return Forbid();
+            if (sheet.Status != ExperimentGradeSheetStatus.Submitted)
+                return ConflictProblem(SharedResourceText.Get("ExperimentGrades.Review.PendingOnlyReturn"));
+            if (string.IsNullOrWhiteSpace(request.Comment))
+                return ValidationProblem(SharedResourceText.Get("ExperimentGrades.Review.CommentRequired"));
 
-        sheet.Status = ExperimentGradeSheetStatus.Returned;
-        sheet.ReviewedAt = DateTime.UtcNow;
-        sheet.ReviewedByUserId = currentUserDataScope.Current.UserId;
-        sheet.ReviewComment = request.Comment.Trim();
-        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "ExperimentGradeSheet", ApprovalId = sheet.Id, ReviewerUserId = currentUserDataScope.Current.UserId, ReviewedAt = sheet.ReviewedAt.Value, Approved = false, Comment = sheet.ReviewComment });
-        await db.SaveChangesAsync(cancellationToken);
-        await NotifyTeachersAsync(
-            sheet.ExperimentProject.TeachingTaskId,
-            "实验成绩被退回",
-            $"“{sheet.ExperimentProject.Name}”实验成绩被退回：{sheet.ReviewComment}",
-            cancellationToken);
-        return NoContent();
-    }
+            var writer = new ApprovalReviewWriter(db, currentUserDataScope.Current.UserId);
+            writer.Record(sheet, false, request.Comment);
+            await NotifyTeachersAsync(
+                writer,
+                sheet.ExperimentProject.TeachingTaskId,
+                NotificationText.Resource("Notifications.Templates.ExperimentGrades.Returned"),
+                NotificationText.Resource("Notifications.Templates.ExperimentGrades.ReturnedDetail", sheet.ExperimentProject.Name, sheet.ReviewComment),
+                cancellationToken);
+            return NoContent();
+        }, cancellationToken);
 
     [HttpPost("sheets/{id:guid}/publish")]
     [Authorize(Roles = Publishers)]
@@ -1396,9 +1393,10 @@ public sealed class ExperimentGradesController(
             cancellationToken);
 
     private async Task NotifyTeachersAsync(
+        ApprovalReviewWriter writer,
         Guid teachingTaskId,
-        string title,
-        string content,
+        NotificationText title,
+        NotificationText content,
         CancellationToken cancellationToken)
     {
         var userIds = await db.TeachingTaskTeachers
@@ -1408,14 +1406,8 @@ public sealed class ExperimentGradesController(
             .Select(x => x!.Value)
             .Distinct()
             .ToListAsync(cancellationToken);
-        await NotificationService.SendToUserIdsAsync(
-            db,
-            userIds,
-            title,
-            content,
-            "/experiment-grades",
-            cancellationToken,
-            NotificationCategory.Grade);
+        foreach (var userId in userIds)
+            writer.Notify(userId, title, content, "/experiment-grades", NotificationCategory.Grade);
     }
 
     private static bool ValidScore(decimal? score) =>

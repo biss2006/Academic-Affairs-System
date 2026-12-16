@@ -7,6 +7,7 @@ using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Excel;
 using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Modules.Approvals.Application.Commands;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -358,18 +359,23 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
     [Authorize(Roles = Managers)]
     public async Task<ActionResult> Review(Guid id, ReviewRequest request, CancellationToken ct)
     {
-        var application = await db.CampusRegistrationApplications.Include(x => x.Project).SingleOrDefaultAsync(x => x.Id == id, ct);
-        if (application is null) return NotFound(); if (!CanManageProject(application.Project!)) return Forbid();
-        if (application.Status != CampusRegistrationApplicationStatus.PendingReview) return Conflict(new { message = SharedResourceText.Get("CampusRegistrations.Messages.ReviewNotNeeded") });
-        application.ReviewedByUserId = scope.Current.UserId; application.ReviewedAt = DateTime.UtcNow; application.ReviewComment = TrimOrNull(request.Comment);
-        if (!request.Approved) application.Status = CampusRegistrationApplicationStatus.Rejected;
-        else if (await ConfirmedCount(application.ProjectId, ct) >= application.Project!.Capacity) application.Status = CampusRegistrationApplicationStatus.Waitlisted;
-        else { application.Status = CampusRegistrationApplicationStatus.PendingPayment; CreateOrder(application, application.Project!); }
-        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "CampusRegistration", ApprovalId = application.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = application.ReviewedAt.Value, Approved = request.Approved, Comment = application.ReviewComment });
         try
         {
-            await db.SaveChangesAsync(ct);
-            return NoContent();
+            return await ApprovalChangeTransaction.ExecuteAsync(db, async () =>
+            {
+                var application = await db.CampusRegistrationApplications.Include(x => x.Project)
+                    .SingleOrDefaultAsync(x => x.Id == id, ct);
+                if (application is null) return NotFound();
+                if (!CanManageProject(application.Project!)) return Forbid();
+                if (application.Status != CampusRegistrationApplicationStatus.PendingReview)
+                    return Conflict(new { message = SharedResourceText.Get("CampusRegistrations.Messages.ReviewNotNeeded") });
+
+                var atCapacity = request.Approved && await ConfirmedCount(application.ProjectId, ct) >= application.Project!.Capacity;
+                new ApprovalReviewWriter(db, scope.Current.UserId).Record(application, request.Approved, TrimOrNull(request.Comment), atCapacity);
+                if (application.Status == CampusRegistrationApplicationStatus.PendingPayment)
+                    CreateOrder(application, application.Project!);
+                return NoContent();
+            }, ct);
         }
         catch (DbUpdateConcurrencyException)
         {
