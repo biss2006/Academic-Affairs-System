@@ -2449,6 +2449,47 @@ public sealed class ApprovalsControllerTests
     }
 
     [Fact]
+    public async Task TeacherCourseReview_RechecksScopeAndPendingStateAndRecordsOnlyOneDecision()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var db = fixture.Db;
+        var teacher = new Teacher { TeacherNumber = "REV01", Name = "Reviewer test", CollegeId = fixture.CurrentCourse.CollegeId };
+        var item = new TeacherCourseApplication
+        {
+            TeacherId = teacher.Id, CourseId = fixture.CurrentCourse.Id, AcademicTermId = fixture.CurrentTerm.Id,
+            Status = TeacherCourseApplicationStatus.Pending
+        };
+        var scope = new ManagerDataScope();
+        db.Users.Add(new ApplicationUser { Id = scope.Current.UserId, UserName = "course-reviewer", DisplayName = "Reviewer" });
+        db.AddRange(teacher, item);
+        await db.SaveChangesAsync();
+        var request = new TeacherCourseReviewRequest(TeacherCourseApplicationStatus.Rejected, "  reason  ");
+        var outside = new TeacherCourseApplicationsController(db, new CollegeDataScope(Guid.NewGuid()));
+        Assert.IsType<NotFoundResult>(await outside.Review(item.Id, request, CancellationToken.None));
+
+        var controller = new TeacherCourseApplicationsController(db, scope);
+        var query = db.TeacherCourseApplications.Where(x => x.Id == item.Id);
+        var stale = await query.SingleAsync();
+        await query.ExecuteUpdateAsync(set => set.SetProperty(x => x.Status, TeacherCourseApplicationStatus.Withdrawn));
+        Assert.Equal(TeacherCourseApplicationStatus.Pending, stale.Status);
+        Assert.IsType<ConflictObjectResult>(await controller.Review(item.Id, request, CancellationToken.None));
+        Assert.False(await db.ApprovalReviewEvents.AnyAsync(x => x.ApprovalId == item.Id));
+
+        await query.ExecuteUpdateAsync(set => set.SetProperty(x => x.Status, TeacherCourseApplicationStatus.Pending));
+        Assert.IsType<NoContentResult>(await controller.Review(item.Id, request, CancellationToken.None));
+        Assert.IsType<ConflictObjectResult>(await controller.Review(item.Id, request, CancellationToken.None));
+        var stored = await query.AsNoTracking().SingleAsync();
+        var decision = await db.ApprovalReviewEvents.SingleAsync(x => x.ApprovalId == item.Id);
+        Assert.Equal(TeacherCourseApplicationStatus.Rejected, stored.Status);
+        Assert.Equal("TeacherCourseApplication", decision.Type);
+        Assert.False(decision.Approved);
+        Assert.Equal("reason", decision.Comment);
+        Assert.Equal(stored.ReviewComment, decision.Comment);
+        Assert.Equal(scope.Current.UserId, decision.ReviewerUserId);
+        Assert.Equal(stored.ReviewedAt, decision.ReviewedAt);
+    }
+
+    [Fact]
     public async Task Pending_course_applications_follow_teacher_college_scope()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();

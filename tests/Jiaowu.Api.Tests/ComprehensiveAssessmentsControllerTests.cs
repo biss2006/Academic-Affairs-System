@@ -274,6 +274,25 @@ public sealed class ComprehensiveAssessmentsControllerTests
     }
 
     [Fact]
+    public async Task CollegeReview_ValidatesClaimedScoreWhenNoOverrideIsProvided()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var item = Declaration(fixture.Batch.Id, fixture.Student.Id, fixture.DeclarationDimension.Id, "Review");
+        item.Status = ComprehensiveAssessmentDeclarationStatus.CounselorApproved;
+        item.ClaimedScore = fixture.DeclarationDimension.MaxScore + 1;
+        fixture.Db.ComprehensiveAssessmentDeclarations.Add(item);
+        await fixture.Db.SaveChangesAsync();
+        var scope = new TestScope(Guid.NewGuid(), fixture.Batch.CollegeId, DataScope.College, SystemRoles.CollegeAdmin);
+        var controller = new ComprehensiveAssessmentsController(fixture.Db, scope);
+
+        var result = await controller.ReviewDeclaration(item.Id, new(true, null, null), CancellationToken.None);
+        Assert.IsType<ValidationProblemDetails>(Assert.IsAssignableFrom<ObjectResult>(result).Value);
+        Assert.False(await fixture.Db.ApprovalReviewEvents.AnyAsync(x => x.ApprovalId == item.Id));
+        var stored = await fixture.Db.ComprehensiveAssessmentDeclarations.AsNoTracking().SingleAsync(x => x.Id == item.Id);
+        Assert.Equal(ComprehensiveAssessmentDeclarationStatus.CounselorApproved, stored.Status);
+    }
+
+    [Fact]
     public async Task CounselorWithCollegeRole_CanReviewAssignedInitialAndCollegeFinalStages()
     {
         await using var fixture = await Fixture.CreateAsync(includeSecondStudent: true, secondClass: true);
@@ -297,13 +316,18 @@ public sealed class ComprehensiveAssessmentsControllerTests
         var request = new ReviewAssessmentDeclarationRequest(true, null, null);
         Assert.IsType<NotFoundResult>(await controller.ReviewDeclaration(other.Id, request, CancellationToken.None));
         Assert.IsType<NoContentResult>(await controller.ReviewDeclaration(assigned.Id, request, CancellationToken.None));
-        Assert.Equal(ComprehensiveAssessmentDeclarationStatus.CounselorApproved, assigned.Status);
         Assert.IsType<NoContentResult>(await controller.ReviewDeclaration(final.Id, request, CancellationToken.None));
+        assigned = await fixture.Db.ComprehensiveAssessmentDeclarations.SingleAsync(x => x.Id == assigned.Id);
+        Assert.Equal(ComprehensiveAssessmentDeclarationStatus.CounselorApproved, assigned.Status);
+        final = await fixture.Db.ComprehensiveAssessmentDeclarations.SingleAsync(x => x.Id == final.Id);
         Assert.Equal(ComprehensiveAssessmentDeclarationStatus.Approved, final.Status);
         var events = await fixture.Db.ApprovalReviewEvents.AsNoTracking()
             .Where(x => x.Type == "AssessmentDeclaration" && (x.ApprovalId == assigned.Id || x.ApprovalId == final.Id)).ToListAsync();
         Assert.Equal(2, events.Count);
         Assert.All(events, e => { Assert.True(e.Approved); Assert.Equal(scope.Current.UserId, e.ReviewerUserId); });
+
+        Assert.Equal(assigned.CounselorReviewedAt, Assert.Single(events, e => e.Stage == "counselor" && e.ApprovalId == assigned.Id).ReviewedAt);
+        Assert.Equal(final.CollegeReviewedAt, Assert.Single(events, e => e.Stage == "college" && e.ApprovalId == final.Id).ReviewedAt);
 
         // A later edit clears the current review fields, but the decision remains visible.
         assigned.CounselorReviewedByUserId = null;

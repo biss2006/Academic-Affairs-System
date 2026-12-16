@@ -40,6 +40,7 @@
   <data name="TeacherCourseApplications.Messages.InvalidReviewDecision" xml:space="preserve"><value>The review decision must be approval or rejection.</value></data>
   <data name="TeacherCourseApplications.Messages.OnlyPendingCanReview" xml:space="preserve"><value>Only pending applications can be reviewed.</value></data>
   <data name="TeacherCourseApplications.Messages.OnlyPendingCanWithdraw" xml:space="preserve"><value>Only pending applications can be withdrawn.</value></data>
+  <data name="TeacherCourseApplications.Messages.DirectAssignment" xml:space="preserve"><value>Assigned directly by the college</value></data>
   <data name="TeacherCourseApplications.Messages.TeacherAlreadyQualified" xml:space="preserve"><value>The teacher is already qualified to teach this course in the selected term.</value></data>
   <data name="TeacherCourseApplications.Messages.TeacherUnavailable" xml:space="preserve"><value>The selected teacher does not exist, is inactive, or is outside the current college.</value></data>
   <data name="TeachingMonitoring.Attention.GradeClosed" xml:space="preserve"><value>Class ended; course grades unpublished</value></data>

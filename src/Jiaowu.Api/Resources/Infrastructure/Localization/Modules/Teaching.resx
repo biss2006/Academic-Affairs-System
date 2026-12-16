@@ -40,6 +40,7 @@
   <data name="TeacherCourseApplications.Messages.InvalidReviewDecision" xml:space="preserve"><value>审核结论只能为通过或驳回。</value></data>
   <data name="TeacherCourseApplications.Messages.OnlyPendingCanReview" xml:space="preserve"><value>只有待审核申报可以审核。</value></data>
   <data name="TeacherCourseApplications.Messages.OnlyPendingCanWithdraw" xml:space="preserve"><value>只有待审核申报可以撤回。</value></data>
+  <data name="TeacherCourseApplications.Messages.DirectAssignment" xml:space="preserve"><value>学院直接分配</value></data>
   <data name="TeacherCourseApplications.Messages.TeacherAlreadyQualified" xml:space="preserve"><value>该教师在所选学期已具备此课程的授课资格。</value></data>
   <data name="TeacherCourseApplications.Messages.TeacherUnavailable" xml:space="preserve"><value>所选教师不存在、不在职或不属于当前学院。</value></data>
   <data name="TeachingMonitoring.Attention.GradeClosed" xml:space="preserve"><value>已结课但课程成绩未发布</value></data>

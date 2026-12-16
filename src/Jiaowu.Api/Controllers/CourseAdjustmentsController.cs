@@ -10,6 +10,7 @@ using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Timetables;
 using Jiaowu.Api.Infrastructure.Scheduling;
 using Jiaowu.Api.Infrastructure.Teaching;
+using Jiaowu.Api.Modules.Approvals.Application.Commands;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -474,26 +475,22 @@ public sealed class CourseAdjustmentsController(
         if (scheduleProblem is not null)
             return ConflictProblem(scheduleProblem);
 
-        adj.Status = CourseAdjustmentStatus.Approved;
-        adj.ReviewedAt = DateTime.UtcNow;
-        adj.ReviewedByUserId = currentUserDataScope.Current.UserId;
-
-        // Apply schedule changes
-        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "CourseAdjustment", ApprovalId = adj.Id, ReviewerUserId = currentUserDataScope.Current.UserId, ReviewedAt = adj.ReviewedAt.Value, Approved = true });
+        var writer = new ApprovalReviewWriter(db, currentUserDataScope.Current.UserId);
+        writer.Record(adj, true, null);
         await ApplyScheduleChangesAsync(adj, source, cancellationToken);
+
+        // Notify applicant
+        writer.Notify(adj.ApplicantUserId,
+            NotificationText.Resource("Notifications.Templates.CourseAdjustments.Approved"),
+            NotificationText.Resource("Notifications.Templates.CourseAdjustments.ApprovalDetail", TypeLabel(adj.Type), adj.TeachingTask!.Course!.Name),
+            "/course-adjustments",
+            NotificationCategory.Schedule);
 
         await db.SaveChangesAsync(cancellationToken);
 
         if (source is not null)
             await new PublishedTimetableProjectionService(db)
                 .RebuildPublishedPlanAsync(source.Entry.SchedulePlanId, cancellationToken);
-
-        // Notify applicant
-        await NotificationService.SendAsync(db, adj.ApplicantUserId,
-            NotificationText.Resource("Notifications.Templates.CourseAdjustments.Approved"),
-            NotificationText.Resource("Notifications.Templates.CourseAdjustments.ApprovalDetail", TypeLabel(adj.Type), adj.TeachingTask!.Course!.Name),
-            "/course-adjustments", cancellationToken,
-            NotificationCategory.Schedule);
 
         var studentUserIds = TeachingTaskRosterQuery
             .ForTask(db, adj.TeachingTaskId)
@@ -593,20 +590,16 @@ public sealed class CourseAdjustmentsController(
         if (adj.Status != CourseAdjustmentStatus.Submitted)
             return ConflictProblem(SharedResourceText.Get("CourseAdjustments.Review.PendingOnlyReturn"));
 
-        adj.Status = CourseAdjustmentStatus.Rejected;
-        adj.ReviewComment = request.Comment?.Trim();
-        adj.ReviewedAt = DateTime.UtcNow;
-        adj.ReviewedByUserId = currentUserDataScope.Current.UserId;
-        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "CourseAdjustment", ApprovalId = adj.Id, ReviewerUserId = currentUserDataScope.Current.UserId, ReviewedAt = adj.ReviewedAt.Value, Approved = false, Comment = adj.ReviewComment });
-        await db.SaveChangesAsync(cancellationToken);
-
+        var writer = new ApprovalReviewWriter(db, currentUserDataScope.Current.UserId);
+        writer.Record(adj, false, request.Comment);
         var msg = adj.ReviewComment is not null
             ? NotificationText.Resource("Notifications.Templates.CourseAdjustments.ReturnedDetailWithComment", TypeLabel(adj.Type), adj.ReviewComment)
             : NotificationText.Resource("Notifications.Templates.CourseAdjustments.ReturnedDetail", TypeLabel(adj.Type));
-        await NotificationService.SendAsync(db, adj.ApplicantUserId,
+        writer.Notify(adj.ApplicantUserId,
             NotificationText.Resource("Notifications.Templates.CourseAdjustments.Returned", TypeLabel(adj.Type)), msg,
-            "/course-adjustments", cancellationToken,
+            "/course-adjustments",
             NotificationCategory.Schedule);
+        await db.SaveChangesAsync(cancellationToken);
         return NoContent();
     }
 

@@ -9,6 +9,7 @@ using Jiaowu.Api.Infrastructure.Excel;
 using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Localization;
+using Jiaowu.Api.Modules.Approvals.Application.Commands;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -1221,42 +1222,20 @@ public sealed class ComprehensiveAssessmentsController(
 
     [HttpPost("declarations/{id:guid}/review")]
     [Authorize(Roles = Reviewers)]
-    public async Task<ActionResult> ReviewDeclaration(Guid id, ReviewAssessmentDeclarationRequest request, CancellationToken token)
-    {
-        var item = await PendingDeclarationScope(db.ComprehensiveAssessmentDeclarations).Include(x => x.Dimension).FirstOrDefaultAsync(x => x.Id == id, token);
-        if (item is null) return NotFound();
-        var current = AssessmentScope;
-        var counselorStage = item.Status == ComprehensiveAssessmentDeclarationStatus.Submitted;
-        if (counselorStage)
+    public Task<ActionResult> ReviewDeclaration(Guid id, ReviewAssessmentDeclarationRequest request, CancellationToken token) =>
+        ApprovalChangeTransaction.ExecuteAsync(db, async () =>
         {
-            if (item.Status != ComprehensiveAssessmentDeclarationStatus.Submitted) return ConflictProblem(SharedResourceText.Get("Assessments.Declaration.NotInCounselorReview"));
-            if (!request.Approved && string.IsNullOrWhiteSpace(request.Comment)) return ValidationProblem(SharedResourceText.Get("Assessments.Review.CommentRequired"));
-            item.CounselorReviewedByUserId = current.UserId; item.CounselorReviewedAt = DateTime.UtcNow;
-            item.CounselorComment = request.Comment?.Trim();
-            item.Status = request.Approved ? ComprehensiveAssessmentDeclarationStatus.CounselorApproved : ComprehensiveAssessmentDeclarationStatus.Rejected;
-        }
-        else
-        {
-            if (item.Status != ComprehensiveAssessmentDeclarationStatus.CounselorApproved)
-                return ConflictProblem(SharedResourceText.Get("Assessments.Declaration.NotInCollegeReview"));
-            if (!request.Approved && string.IsNullOrWhiteSpace(request.Comment)) return ValidationProblem(SharedResourceText.Get("Assessments.Review.CommentRequired"));
-            if (request.Approved && request.ApprovedScore.HasValue &&
-                Math.Abs(request.ApprovedScore.Value) > item.Dimension!.MaxScore)
+            var item = await PendingDeclarationScope(db.ComprehensiveAssessmentDeclarations).Include(x => x.Dimension).FirstOrDefaultAsync(x => x.Id == id, token);
+            if (item is null) return NotFound();
+            if (!request.Approved && string.IsNullOrWhiteSpace(request.Comment))
+                return ValidationProblem(SharedResourceText.Get("Assessments.Review.CommentRequired"));
+            if (item.Status == ComprehensiveAssessmentDeclarationStatus.CounselorApproved && request.Approved &&
+                Math.Abs(request.ApprovedScore ?? item.ClaimedScore) > item.Dimension!.MaxScore)
                 return ValidationProblem(SharedResourceText.Get("Assessments.Review.ScoreExceedsDimensionMaximum"));
-            item.CollegeReviewedByUserId = current.UserId; item.CollegeReviewedAt = DateTime.UtcNow;
-            item.CollegeComment = request.Comment?.Trim(); item.ApprovedScore = request.Approved ? request.ApprovedScore ?? item.ClaimedScore : null;
-            item.Status = request.Approved ? ComprehensiveAssessmentDeclarationStatus.Approved : ComprehensiveAssessmentDeclarationStatus.Rejected;
-        }
-        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent
-        {
-            Type = "AssessmentDeclaration", ApprovalId = item.Id,
-            ReviewerUserId = current.UserId,
-            ReviewedAt = (counselorStage ? item.CounselorReviewedAt : item.CollegeReviewedAt)!.Value,
-            Approved = request.Approved, Comment = request.Comment?.Trim(), Stage = counselorStage ? "counselor" : "college"
-        });
-        await db.SaveChangesAsync(token);
-        return NoContent();
-    }
+
+            new ApprovalReviewWriter(db, AssessmentScope.UserId).Record(item, request.Approved, request.Comment, request.ApprovedScore);
+            return NoContent();
+        }, token);
 
     [HttpPost("appeals")]
     [Authorize(Roles = SystemRoles.Student)]
@@ -1334,23 +1313,16 @@ public sealed class ComprehensiveAssessmentsController(
 
     [HttpPost("appeals/{id:guid}/review")]
     [Authorize(Roles = SchemeEditors)]
-    public async Task<ActionResult> ReviewAppeal(Guid id, ReviewAssessmentAppealRequest request, CancellationToken token)
-    {
-        var item = await ApplyAppealScope(db.ComprehensiveAssessmentAppeals).Include(x => x.Batch)
-            .FirstOrDefaultAsync(x => x.Id == id, token);
-        if (item is null) return NotFound();
-        if (item.Status != ComprehensiveAssessmentAppealStatus.Submitted) return ConflictProblem(SharedResourceText.Get("Assessments.Appeal.AlreadyReviewed"));
-        item.Status = request.Approved ? ComprehensiveAssessmentAppealStatus.Approved : ComprehensiveAssessmentAppealStatus.Rejected;
-        item.ReviewComment = request.Comment.Trim(); item.ReviewedByUserId = AssessmentScope.UserId; item.ReviewedAt = DateTime.UtcNow;
-        db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "AssessmentAppeal", ApprovalId = item.Id, ReviewerUserId = AssessmentScope.UserId, ReviewedAt = item.ReviewedAt.Value, Approved = request.Approved, Comment = item.ReviewComment });
-        if (request.Approved)
+    public Task<ActionResult> ReviewAppeal(Guid id, ReviewAssessmentAppealRequest request, CancellationToken token) =>
+        ApprovalChangeTransaction.ExecuteAsync(db, async () =>
         {
-            item.Batch!.CalculationStatus = ComprehensiveAssessmentCalculationStatus.NotStarted;
-            item.Batch.CalculationError = null;
-        }
-        await db.SaveChangesAsync(token);
-        return NoContent();
-    }
+            var item = await ApplyAppealScope(db.ComprehensiveAssessmentAppeals).Include(x => x.Batch)
+                .FirstOrDefaultAsync(x => x.Id == id, token);
+            if (item is null) return NotFound();
+            if (item.Status != ComprehensiveAssessmentAppealStatus.Submitted) return ConflictProblem(SharedResourceText.Get("Assessments.Appeal.AlreadyReviewed"));
+            new ApprovalReviewWriter(db, AssessmentScope.UserId).Record(item, request.Approved, request.Comment);
+            return NoContent();
+        }, token);
 
     private IQueryable<ComprehensiveAssessmentScheme> ScopedSchemes()
     {

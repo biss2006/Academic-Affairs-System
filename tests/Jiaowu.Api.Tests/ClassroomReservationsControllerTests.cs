@@ -74,6 +74,29 @@ public sealed class ClassroomReservationsControllerTests
     }
 
     [Fact]
+    public async Task Review_NotificationFailureLeavesReservationPendingWithoutDecision()
+    {
+        await using var fixture = await ReservationFixture.CreateAsync();
+        var db = fixture.Db;
+        var item = fixture.AddSubmittedReservation(fixture.AvailableClassroom.Id, fixture.ReservationDate, 3, 2);
+        await db.SaveChangesAsync();
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER fail_notification BEFORE INSERT ON Notifications
+            BEGIN SELECT RAISE(ABORT, 'notification failure'); END;
+            """);
+
+        var controller = fixture.Controller(fixture.CollegeAReviewerScope);
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() =>
+            controller.Approve(item.Id, new ReviewClassroomReservationRequest("ok"), CancellationToken.None));
+        Assert.Contains("notification failure", error.GetBaseException().Message);
+        db.ChangeTracker.Clear();
+        var stored = await db.ClassroomReservations.SingleAsync(x => x.Id == item.Id);
+        Assert.Equal(ClassroomReservationStatus.Submitted, stored.Status);
+        Assert.Null(stored.ReviewedAt);
+        Assert.False(await db.ApprovalReviewEvents.AnyAsync(x => x.ApprovalId == item.Id));
+    }
+
+    [Fact]
     public async Task Review_OnlyAllowsApplicantCollegeAndApprovesAvailableRoom()
     {
         await using var fixture = await ReservationFixture.CreateAsync();

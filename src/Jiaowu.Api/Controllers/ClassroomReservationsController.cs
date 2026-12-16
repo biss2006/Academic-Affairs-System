@@ -8,6 +8,7 @@ using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Timetables;
+using Jiaowu.Api.Modules.Approvals.Application.Commands;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -415,28 +416,19 @@ public sealed class ClassroomReservationsController(
                     if (occupiedIds.Contains(reservation.ClassroomId))
                         return ConflictProblem(
                             SharedResourceText.Get("ClassroomReservations.Messages.RoomOccupied"));
-                    reservation.Status = ClassroomReservationStatus.Approved;
-                }
-                else
-                {
-                    reservation.Status = ClassroomReservationStatus.Rejected;
                 }
 
-                reservation.ReviewedByUserId = scope.Current.UserId;
-                reservation.ReviewedAt = DateTime.UtcNow;
-                reservation.ReviewComment = Normalize(comment);
-                db.ApprovalReviewEvents.Add(new ApprovalReviewEvent { Type = "ClassroomReservation", ApprovalId = reservation.Id, ReviewerUserId = scope.Current.UserId, ReviewedAt = reservation.ReviewedAt.Value, Approved = approve, Comment = reservation.ReviewComment });
-                reservation.UpdatedAt = DateTime.UtcNow;
-                await NotificationService.SendAsync(
-                    db,
+                var writer = new ApprovalReviewWriter(db, scope.Current.UserId);
+                writer.Record(reservation, approve, Normalize(comment));
+                writer.Notify(
                     reservation.ApplicantUserId,
                     approve ? NotificationText.Resource("Notifications.Templates.ClassroomReservations.Approved") : NotificationText.Resource("Notifications.Templates.ClassroomReservations.Rejected"),
                     approve
                         ? NotificationText.Resource("Notifications.Templates.ClassroomReservations.ApprovedDetail", reservation.ReservationDate)
-                        : reservation.ReviewComment ?? NotificationText.Resource("Notifications.Templates.Approvals.GradeChangeRejectedDetail"),
+                        : ApprovalReviewWriter.RejectionDetail(reservation.ReviewComment),
                     "/classroom-reservations",
-                    cancellationToken,
                     NotificationCategory.Approval);
+                await db.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
                 return NoContent();
             },

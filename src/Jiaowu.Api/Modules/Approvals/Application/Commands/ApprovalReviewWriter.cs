@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Jiaowu.Api.Modules.Approvals.Application.Commands;
 
 // The caller owns authorization and the transaction. Stage the decision and notices without saving early.
-internal sealed class ApprovalReviewWriter(AppDbContext db, Guid reviewer)
+internal sealed partial class ApprovalReviewWriter(AppDbContext db, Guid reviewer)
 {
     public void Record(ICourseApproval request, bool approved, string? comment)
     {
