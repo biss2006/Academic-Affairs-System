@@ -11,6 +11,7 @@ using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Teaching;
+using Jiaowu.Api.Modules.Approvals.Application;
 using Jiaowu.Api.Modules.Approvals.Application.Commands;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -58,7 +59,7 @@ public sealed class ExperimentGradesController(
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 10, 50);
         keyword = Normalize(keyword);
-        var source = ScopedProjects().AsNoTracking()
+        var source = Access.ScopedProjects().AsNoTracking()
             .Where(x =>
                 x.Status == ExperimentProjectStatus.Published ||
                 x.Status == ExperimentProjectStatus.Closed);
@@ -204,7 +205,7 @@ public sealed class ExperimentGradesController(
         Guid teachingTaskId,
         CancellationToken cancellationToken, bool columnsOnly = false, string? columns = null, string? format = null)
     {
-        var sheets = await ScopedSheets()
+        var sheets = await Access.ScopedSheets()
             .Where(sheet =>
                 sheet.ExperimentProject!.TeachingTaskId == teachingTaskId)
             .Include(sheet => sheet.Records)
@@ -390,7 +391,7 @@ public sealed class ExperimentGradesController(
             return ValidationProblem(
                 SharedResourceText.Get("ExperimentGrades.Messages.InvalidRubricWeights"));
 
-        var project = await ScopedProjects()
+        var project = await Access.ScopedProjects()
             .Include(x => x.TeachingTask)
             .ThenInclude(x => x!.Teachers)
             .ThenInclude(x => x.Teacher)
@@ -452,7 +453,7 @@ public sealed class ExperimentGradesController(
             ? null
             : studentKeyword.Trim();
 
-        var sheet = await ScopedSheets().AsNoTracking()
+        var sheet = await Access.ScopedSheets().AsNoTracking()
             .Where(x => x.Id == id)
             .Select(x => new
             {
@@ -577,7 +578,7 @@ public sealed class ExperimentGradesController(
                 x => x.Id == sheet.TeachingTaskId,
                 cancellationToken);
         var isTaskOperable = IsTaskOperable(task);
-        var canReview = isTaskOperable && CanReviewCollege(sheet.CourseCollegeId) &&
+        var canReview = isTaskOperable && Access.CanReviewCollege(sheet.CourseCollegeId) &&
                         sheet.Status ==
                             ExperimentGradeSheetStatus.Submitted;
         return Ok(new
@@ -638,7 +639,7 @@ public sealed class ExperimentGradesController(
             return ValidationProblem(
                 SharedResourceText.Get("ExperimentGrades.Messages.InvalidRubricWeights"));
 
-        var sheet = await ScopedSheets()
+        var sheet = await Access.ScopedSheets()
             .Include(x => x.Items)
             .Include(x => x.Records)
             .ThenInclude(x => x.ItemScores)
@@ -699,7 +700,7 @@ public sealed class ExperimentGradesController(
         ExperimentGradeRecordsRequest request,
         CancellationToken cancellationToken)
     {
-        var sheet = await ScopedSheets()
+        var sheet = await Access.ScopedSheets()
             .Include(x => x.Items)
             .Include(x => x.Records)
             .ThenInclude(x => x.ItemScores)
@@ -978,7 +979,7 @@ public sealed class ExperimentGradesController(
         Guid id,
         CancellationToken cancellationToken)
     {
-        var sheet = await ScopedSheets()
+        var sheet = await Access.ScopedSheets()
             .Include(x => x.Items)
             .Include(x => x.Records)
             .ThenInclude(x => x.ItemScores)
@@ -1119,60 +1120,18 @@ public sealed class ExperimentGradesController(
 
     [HttpPost("sheets/{id:guid}/approve")]
     [Authorize(Roles = Reviewers)]
-    public Task<ActionResult> Approve(
+    public async Task<ActionResult> Approve(
         Guid id,
         CancellationToken cancellationToken) =>
-        ApprovalChangeTransaction.ExecuteAsync(db, async () =>
-        {
-            var sheet = await LoadForWorkflowAsync(id, cancellationToken);
-            if (sheet is null) return NotFound();
-            if (!IsTaskOperable(sheet.ExperimentProject!.TeachingTask!))
-                return TaskArchivedProblem();
-            var collegeId = sheet.ExperimentProject!.TeachingTask!.Course!.CollegeId;
-            if (!CanReviewCollege(collegeId)) return Forbid();
-            if (sheet.Status != ExperimentGradeSheetStatus.Submitted)
-                return ConflictProblem(SharedResourceText.Get("ExperimentGrades.Review.PendingOnlyApprove"));
-
-            var writer = new ApprovalReviewWriter(db, currentUserDataScope.Current.UserId);
-            writer.Record(sheet, true, null);
-            await NotifyTeachersAsync(
-                writer,
-                sheet.ExperimentProject.TeachingTaskId,
-                NotificationText.Resource("Notifications.Templates.ExperimentGrades.Approved"),
-                NotificationText.Resource("Notifications.Templates.ExperimentGrades.ApprovedDetail", sheet.ExperimentProject.Name),
-                cancellationToken);
-            return NoContent();
-        }, cancellationToken);
+        ReviewResponse(await ReviewCommand.ReviewAsync(id, true, null, cancellationToken));
 
     [HttpPost("sheets/{id:guid}/return")]
     [Authorize(Roles = Reviewers)]
-    public Task<ActionResult> Return(
+    public async Task<ActionResult> Return(
         Guid id,
         ExperimentGradeReviewRequest request,
         CancellationToken cancellationToken) =>
-        ApprovalChangeTransaction.ExecuteAsync(db, async () =>
-        {
-            var sheet = await LoadForWorkflowAsync(id, cancellationToken);
-            if (sheet is null) return NotFound();
-            if (!IsTaskOperable(sheet.ExperimentProject!.TeachingTask!))
-                return TaskArchivedProblem();
-            var collegeId = sheet.ExperimentProject!.TeachingTask!.Course!.CollegeId;
-            if (!CanReviewCollege(collegeId)) return Forbid();
-            if (sheet.Status != ExperimentGradeSheetStatus.Submitted)
-                return ConflictProblem(SharedResourceText.Get("ExperimentGrades.Review.PendingOnlyReturn"));
-            if (string.IsNullOrWhiteSpace(request.Comment))
-                return ValidationProblem(SharedResourceText.Get("ExperimentGrades.Review.CommentRequired"));
-
-            var writer = new ApprovalReviewWriter(db, currentUserDataScope.Current.UserId);
-            writer.Record(sheet, false, request.Comment);
-            await NotifyTeachersAsync(
-                writer,
-                sheet.ExperimentProject.TeachingTaskId,
-                NotificationText.Resource("Notifications.Templates.ExperimentGrades.Returned"),
-                NotificationText.Resource("Notifications.Templates.ExperimentGrades.ReturnedDetail", sheet.ExperimentProject.Name, sheet.ReviewComment),
-                cancellationToken);
-            return NoContent();
-        }, cancellationToken);
+        ReviewResponse(await ReviewCommand.ReviewAsync(id, false, request.Comment, cancellationToken));
 
     [HttpPost("sheets/{id:guid}/publish")]
     [Authorize(Roles = Publishers)]
@@ -1221,7 +1180,7 @@ public sealed class ExperimentGradesController(
         Guid id,
         CancellationToken cancellationToken)
     {
-        if (!await ScopedSheets().AnyAsync(
+        if (!await Access.ScopedSheets().AnyAsync(
                 x => x.Id == id,
                 cancellationToken))
             return null;
@@ -1242,7 +1201,7 @@ public sealed class ExperimentGradesController(
     private async Task<ExperimentGradeSheet?> LoadEditableSheetAsync(
         Guid id,
         CancellationToken cancellationToken) =>
-        await ScopedSheets()
+        await Access.ScopedSheets()
             .Include(x => x.Items)
             .Include(x => x.Records)
             .ThenInclude(x => x.ItemScores)
@@ -1305,31 +1264,18 @@ public sealed class ExperimentGradesController(
             : null;
     }
 
-    private IQueryable<TeachingTask> AccessibleTeachingTasks() =>
-        AcademicDataScopeQueries.ForExperiments(db, currentUserDataScope.Current);
+    private ExperimentGradeAccess Access => new(db, currentUserDataScope.Current);
+    private ExperimentGradeReviewCommand ReviewCommand => new(db, currentUserDataScope.Current);
 
-    private IQueryable<ExperimentProject> ScopedProjects()
+    private ActionResult ReviewResponse(ApprovalCommandResult result) => result.Status switch
     {
-        var scope = currentUserDataScope.Current;
-        if (scope.Scope == DataScope.Self && scope.IsInRole(SystemRoles.Teacher))
-            return db.ExperimentProjects.Where(x =>
-                (x.ArrangementMode == ExperimentArrangementMode.Centralized &&
-                 x.TeachingTask!.Teachers.Any(item =>
-                     item.Teacher!.UserId == scope.UserId)) ||
-                (x.ArrangementMode == ExperimentArrangementMode.SelfScheduled &&
-                 x.Sessions.Any(session => session.Instructors.Any(instructor =>
-                     instructor.Teacher!.UserId == scope.UserId))));
-        var taskIds = AccessibleTeachingTasks().Select(x => x.Id);
-        return db.ExperimentProjects.Where(x =>
-            taskIds.Contains(x.TeachingTaskId));
-    }
-
-    private IQueryable<ExperimentGradeSheet> ScopedSheets()
-    {
-        var projectIds = ScopedProjects().Select(x => x.Id);
-        return db.ExperimentGradeSheets.Where(x =>
-            projectIds.Contains(x.ExperimentProjectId));
-    }
+        ApprovalCommandStatus.Updated => NoContent(),
+        ApprovalCommandStatus.Missing => NotFound(),
+        ApprovalCommandStatus.Forbidden => Forbid(),
+        ApprovalCommandStatus.Invalid when result.Detail is not null => ValidationProblem(result.Detail),
+        ApprovalCommandStatus.Conflict when result.Detail is not null => ConflictProblem(result.Detail),
+        _ => throw new InvalidOperationException($"Unexpected experiment review result: {result.Status}")
+    };
 
     private bool CanInitialize(TeachingTask task) =>
         IsTaskOperable(task) &&
@@ -1364,21 +1310,10 @@ public sealed class ExperimentGradesController(
             x.Teacher?.UserId == currentUserDataScope.Current.UserId);
 
     private static bool IsTaskOperable(TeachingTask task) =>
-        task.Status == TeachingTaskStatus.Published;
+        ExperimentGradeAccess.IsTaskOperable(task.Status);
 
     private ActionResult TaskArchivedProblem() =>
         ConflictProblem(SharedResourceText.Get("ExperimentGrades.Task.ArchivedReadOnly"));
-
-    private bool CanReviewCollege(Guid collegeId)
-    {
-        var scope = currentUserDataScope.Current;
-        if (!scope.IsInRole(SystemRoles.SuperAdmin) &&
-            !scope.IsInRole(SystemRoles.AcademicAdmin) &&
-            !scope.IsInRole(SystemRoles.CollegeAdmin))
-            return false;
-        return scope.Scope == DataScope.All ||
-               scope.RestrictedCollegeId == collegeId;
-    }
 
     private bool IsPublisher() =>
         currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin) ||
@@ -1391,24 +1326,6 @@ public sealed class ExperimentGradesController(
             x.UserId == currentUserDataScope.Current.UserId &&
             x.Status == StudentStatus.Active,
             cancellationToken);
-
-    private async Task NotifyTeachersAsync(
-        ApprovalReviewWriter writer,
-        Guid teachingTaskId,
-        NotificationText title,
-        NotificationText content,
-        CancellationToken cancellationToken)
-    {
-        var userIds = await db.TeachingTaskTeachers
-            .Where(x => x.TeachingTaskId == teachingTaskId)
-            .Select(x => x.Teacher!.UserId)
-            .Where(x => x != null)
-            .Select(x => x!.Value)
-            .Distinct()
-            .ToListAsync(cancellationToken);
-        foreach (var userId in userIds)
-            writer.Notify(userId, title, content, "/experiment-grades", NotificationCategory.Grade);
-    }
 
     private static bool ValidScore(decimal? score) =>
         !score.HasValue || score.Value is >= 0 and <= 100;

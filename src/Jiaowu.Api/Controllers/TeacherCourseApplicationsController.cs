@@ -5,6 +5,7 @@ using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Localization;
+using Jiaowu.Api.Modules.Approvals.Application;
 using Jiaowu.Api.Modules.Approvals.Application.Commands;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -56,10 +57,10 @@ public sealed class TeacherCourseApplicationsController(
         if (page < 1 || pageSize is < 1 or > 100)
             return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Page.Range"));
 
-        var teacher = await CurrentTeacherAsync(cancellationToken);
-        if (teacher is null) return ConflictProblem(SharedResourceText.Get("TeacherCourseApplications.Messages.ActiveTeacherNotLinked"));
+        var teacherId = await Access.CurrentTeacherIdAsync(cancellationToken);
+        if (!teacherId.HasValue) return ConflictProblem(SharedResourceText.Get("TeacherCourseApplications.Messages.ActiveTeacherNotLinked"));
         var source = db.TeacherCourseApplications.AsNoTracking()
-            .Where(x => x.TeacherId == teacher.Id);
+            .Where(x => x.TeacherId == teacherId.Value);
         if (academicTermId.HasValue)
             source = source.Where(x => x.AcademicTermId == academicTermId);
         var total = await source.CountAsync(cancellationToken);
@@ -91,67 +92,15 @@ public sealed class TeacherCourseApplicationsController(
     [HttpPost("mine")]
     [Authorize(Roles = SystemRoles.Teacher)]
     [ApprovalWindow("TeacherCourseApplication")]
-    public Task<ActionResult> Submit(
+    public async Task<ActionResult> Submit(
         TeacherCourseApplicationRequest request,
         CancellationToken cancellationToken) =>
-        ApprovalChangeTransaction.ExecuteAsync(db, async () =>
-        {
-            var teacher = await CurrentTeacherAsync(cancellationToken);
-            if (teacher is null) return ConflictProblem(SharedResourceText.Get("TeacherCourseApplications.Messages.ActiveTeacherNotLinked"));
-            if (!await db.AcademicTerms.AnyAsync(
-                    x => x.Id == request.AcademicTermId && x.IsEnabled && !x.IsArchived,
-                    cancellationToken))
-                return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.TheSelectedTermDoesNotExistOrIsDisabled"));
-            if (!await db.Courses.AnyAsync(
-                    x => x.Id == request.CourseId && x.IsEnabled && !x.IsArchived,
-                    cancellationToken))
-                return ValidationProblem(SharedResourceText.Get("TeacherCourseApplications.Messages.CourseUnavailable"));
-
-            var application = await db.TeacherCourseApplications
-                .FirstOrDefaultAsync(x =>
-                    x.AcademicTermId == request.AcademicTermId &&
-                    x.TeacherId == teacher.Id &&
-                    x.CourseId == request.CourseId,
-                    cancellationToken);
-            if (application is not null &&
-                application.Status is TeacherCourseApplicationStatus.Pending or
-                    TeacherCourseApplicationStatus.Approved)
-                return ConflictProblem(SharedResourceText.Get("TeacherCourseApplications.Messages.ApplicationAlreadySubmittedOrApproved"));
-            if (application is null)
-            {
-                application = new TeacherCourseApplication
-                {
-                    AcademicTermId = request.AcademicTermId,
-                    TeacherId = teacher.Id,
-                    CourseId = request.CourseId
-                };
-                db.TeacherCourseApplications.Add(application);
-            }
-            application.Status = TeacherCourseApplicationStatus.Pending;
-            application.Statement = Normalize(request.Statement);
-            application.ReviewComment = null;
-            application.SubmittedAt = DateTime.UtcNow;
-            application.ReviewedAt = null;
-            application.ReviewedByUserId = null;
-            return Created(string.Empty, new { application.Id });
-        }, cancellationToken);
+        CommandResponse(await Commands.SubmitAsync(request.AcademicTermId, request.CourseId, request.Statement, cancellationToken));
 
     [HttpDelete("mine/{id:guid}")]
     [Authorize(Roles = SystemRoles.Teacher)]
-    public Task<ActionResult> Withdraw(Guid id, CancellationToken cancellationToken) =>
-        ApprovalChangeTransaction.ExecuteAsync(db, async () =>
-        {
-            var teacher = await CurrentTeacherAsync(cancellationToken);
-            if (teacher is null) return ConflictProblem(SharedResourceText.Get("TeacherCourseApplications.Messages.ActiveTeacherNotLinked"));
-            var application = await db.TeacherCourseApplications.FirstOrDefaultAsync(
-                x => x.Id == id && x.TeacherId == teacher.Id,
-                cancellationToken);
-            if (application is null) return NotFound();
-            if (application.Status != TeacherCourseApplicationStatus.Pending)
-                return ConflictProblem(SharedResourceText.Get("TeacherCourseApplications.Messages.OnlyPendingCanWithdraw"));
-            application.Status = TeacherCourseApplicationStatus.Withdrawn;
-            return NoContent();
-        }, cancellationToken);
+    public async Task<ActionResult> Withdraw(Guid id, CancellationToken cancellationToken) =>
+        CommandResponse(await Commands.WithdrawAsync(id, cancellationToken));
 
     [HttpGet("reviews")]
     [Authorize(Roles = ReviewRoles)]
@@ -165,7 +114,7 @@ public sealed class TeacherCourseApplicationsController(
         if (page < 1 || pageSize is < 1 or > 100)
             return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Page.Range"));
 
-        var source = ScopedApplications().AsNoTracking();
+        var source = Access.Applications.AsNoTracking();
         if (academicTermId.HasValue)
             source = source.Where(x => x.AcademicTermId == academicTermId);
         if (status.HasValue) source = source.Where(x => x.Status == status);
@@ -244,76 +193,18 @@ public sealed class TeacherCourseApplicationsController(
 
     [HttpPost("assign")]
     [Authorize(Roles = ReviewRoles)]
-    public Task<ActionResult> Assign(
+    public async Task<ActionResult> Assign(
         TeacherCourseAssignmentRequest request,
         CancellationToken cancellationToken) =>
-        ApprovalChangeTransaction.ExecuteAsync(db, async () =>
-        {
-            if (!await db.AcademicTerms.AnyAsync(
-                    x => x.Id == request.AcademicTermId && x.IsEnabled && !x.IsArchived,
-                    cancellationToken))
-                return ValidationProblem(SharedResourceText.Get("CourseSelection.Errors.TheSelectedTermDoesNotExistOrIsDisabled"));
-            if (!await db.Courses.AnyAsync(
-                    x => x.Id == request.CourseId && x.IsEnabled && !x.IsArchived,
-                    cancellationToken))
-                return ValidationProblem(SharedResourceText.Get("TeacherCourseApplications.Messages.CourseUnavailable"));
-
-            var teachers = db.Teachers.Where(x =>
-                x.Id == request.TeacherId &&
-                x.Status == TeacherStatus.Active && !x.IsArchived);
-            var collegeId = currentUserDataScope.Current.RestrictedCollegeId;
-            if (collegeId.HasValue)
-                teachers = teachers.Where(x => x.CollegeId == collegeId.Value);
-            if (!await teachers.AnyAsync(cancellationToken))
-                return ValidationProblem(SharedResourceText.Get("TeacherCourseApplications.Messages.TeacherUnavailable"));
-
-            var application = await db.TeacherCourseApplications
-                .FirstOrDefaultAsync(x =>
-                    x.AcademicTermId == request.AcademicTermId &&
-                    x.TeacherId == request.TeacherId &&
-                    x.CourseId == request.CourseId,
-                    cancellationToken);
-            if (application?.Status == TeacherCourseApplicationStatus.Approved)
-                return ConflictProblem(SharedResourceText.Get("TeacherCourseApplications.Messages.TeacherAlreadyQualified"));
-
-            if (application is null)
-            {
-                application = new TeacherCourseApplication
-                {
-                    AcademicTermId = request.AcademicTermId,
-                    TeacherId = request.TeacherId,
-                    CourseId = request.CourseId,
-                    SubmittedAt = DateTime.UtcNow
-                };
-                db.TeacherCourseApplications.Add(application);
-            }
-
-            new ApprovalReviewWriter(db, currentUserDataScope.Current.UserId).Record(application, true,
-                Normalize(request.Comment) ?? SharedResourceText.Get("TeacherCourseApplications.Messages.DirectAssignment"));
-            return Ok(new { application.Id });
-        }, cancellationToken);
+        CommandResponse(await Commands.AssignAsync(request.AcademicTermId, request.TeacherId, request.CourseId, request.Comment, cancellationToken));
 
     [HttpPost("{id:guid}/review")]
     [Authorize(Roles = ReviewRoles)]
-    public Task<ActionResult> Review(
+    public async Task<ActionResult> Review(
         Guid id,
         TeacherCourseReviewRequest request,
         CancellationToken cancellationToken) =>
-        ApprovalChangeTransaction.ExecuteAsync(db, async () =>
-        {
-            if (request.Status is not (
-                TeacherCourseApplicationStatus.Approved or
-                TeacherCourseApplicationStatus.Rejected))
-                return ValidationProblem(SharedResourceText.Get("TeacherCourseApplications.Messages.InvalidReviewDecision"));
-            var application = await ScopedApplications()
-                .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-            if (application is null) return NotFound();
-            if (application.Status != TeacherCourseApplicationStatus.Pending)
-                return ConflictProblem(SharedResourceText.Get("TeacherCourseApplications.Messages.OnlyPendingCanReview"));
-            new ApprovalReviewWriter(db, currentUserDataScope.Current.UserId).Record(application,
-                request.Status == TeacherCourseApplicationStatus.Approved, Normalize(request.ReviewComment));
-            return NoContent();
-        }, cancellationToken);
+        CommandResponse(await Commands.ReviewAsync(id, request.Status, request.ReviewComment, cancellationToken));
 
     [HttpGet("eligible")]
     [Authorize(Roles = ReviewRoles)]
@@ -322,7 +213,7 @@ public sealed class TeacherCourseApplicationsController(
         Guid courseId,
         CancellationToken cancellationToken)
     {
-        var source = ScopedApplications().AsNoTracking()
+        var source = Access.Applications.AsNoTracking()
             .Where(x =>
                 x.AcademicTermId == academicTermId &&
                 x.CourseId == courseId &&
@@ -341,22 +232,19 @@ public sealed class TeacherCourseApplicationsController(
             .ToListAsync(cancellationToken));
     }
 
-    private IQueryable<TeacherCourseApplication> ScopedApplications()
-    {
-        var source = db.TeacherCourseApplications.AsQueryable();
-        var collegeId = currentUserDataScope.Current.RestrictedCollegeId;
-        return collegeId.HasValue
-            ? source.Where(x => x.Teacher!.CollegeId == collegeId.Value)
-            : source;
-    }
+    private TeacherCourseAccess Access => new(db, currentUserDataScope.Current);
+    private TeacherCourseCommand Commands => new(db, currentUserDataScope.Current);
 
-    private Task<Teacher?> CurrentTeacherAsync(CancellationToken cancellationToken)
+    private ActionResult CommandResponse(ApprovalCommandResult result) => result.Status switch
     {
-        var userId = currentUserDataScope.Current.UserId;
-        return db.Teachers.FirstOrDefaultAsync(
-            x => x.UserId == userId && x.Status == TeacherStatus.Active && !x.IsArchived,
-            cancellationToken);
-    }
+        ApprovalCommandStatus.Created => Created(string.Empty, new { result.Id }),
+        ApprovalCommandStatus.Assigned => Ok(new { result.Id }),
+        ApprovalCommandStatus.Updated => NoContent(),
+        ApprovalCommandStatus.Missing => NotFound(),
+        ApprovalCommandStatus.Invalid => ValidationProblem(detail: result.Detail),
+        ApprovalCommandStatus.Conflict when result.Detail is not null => ConflictProblem(result.Detail),
+        _ => throw new InvalidOperationException($"Unexpected teacher course result: {result.Status}")
+    };
 
     private ActionResult ConflictProblem(string detail) =>
         Conflict(new ProblemDetails
@@ -365,9 +253,6 @@ public sealed class TeacherCourseApplicationsController(
             Detail = detail,
             Status = StatusCodes.Status409Conflict
         });
-
-    private static string? Normalize(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
 
 public sealed record TeacherCourseApplicationRequest(

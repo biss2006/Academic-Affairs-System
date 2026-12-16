@@ -179,10 +179,8 @@ internal sealed class ApprovalPendingQueries(AppDbContext db, ApprovalQueryScope
                 x => new ApprovalItem(x.StudentId, "AttendanceAppeal", SharedResourceText.Get("Approvals.Pending.AttendanceAppeal"), SharedResourceText.Get("Approvals.Course.TaskTitle", x.Student!.Name, x.AttendanceSheet!.TeachingTask!.Course!.Name), x.AppealReason ?? "", x.AppealSubmittedAt ?? x.AttendanceSheet.CreatedAt, x.Student.AdministrativeClass!.Major!.College!.Name, null, x.AttendanceSheetId),
                 x => x.AttendanceSheetId);
 
-            var applications = db.TeacherCourseApplications.AsNoTracking()
+            var applications = new TeacherCourseAccess(db, scope.Current).Applications.AsNoTracking()
                 .Where(x => x.Status == TeacherCourseApplicationStatus.Pending);
-            if (scope.Current.RestrictedCollegeId is { } teacherCollegeId)
-                applications = applications.Where(x => x.Teacher!.CollegeId == teacherCollegeId);
             await AddPending("TeacherCourseApplication", applications, x => x.SubmittedAt, x => x.Id,
                 x => new ApprovalItem(x.Id, "TeacherCourseApplication", SharedResourceText.Get("Approvals.Pending.TeacherCourse"),
                     SharedResourceText.Get("Approvals.Course.TaskTitle", x.Teacher!.Name, x.Course!.Name), x.Statement ?? "",

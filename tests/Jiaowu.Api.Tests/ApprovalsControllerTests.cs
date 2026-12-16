@@ -2526,6 +2526,54 @@ public sealed class ApprovalsControllerTests
     }
 
     [Fact]
+    public async Task TeacherCourse_ResubmissionAndAssignmentReuseTheApplicationAndPreserveReviewHistory()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var db = fixture.Db;
+        var owner = new ApplicationUser { Id = Guid.NewGuid(), UserName = "course-owner", DisplayName = "Teacher" };
+        var manager = new CollegeDataScope(fixture.CurrentCourse.CollegeId);
+        var teacher = new Teacher
+        {
+            UserId = owner.Id, TeacherNumber = "T-COURSE", Name = owner.DisplayName, CollegeId = fixture.CurrentCourse.CollegeId
+        };
+        db.AddRange(owner, teacher,
+            new ApplicationUser { Id = manager.Current.UserId, UserName = "course-manager", DisplayName = "Manager" });
+        await db.SaveChangesAsync();
+
+        var mine = new TeacherCourseApplicationsController(db, new TeacherDataScope(owner.Id));
+        var review = new TeacherCourseApplicationsController(db, manager);
+        var request = new TeacherCourseApplicationRequest(fixture.CurrentTerm.Id, fixture.CurrentCourse.Id, "  first  ");
+        var ct = CancellationToken.None;
+        Assert.IsType<CreatedResult>(await mine.Submit(request, ct));
+        var item = await db.TeacherCourseApplications.AsNoTracking().SingleAsync();
+        Assert.Equal("first", item.Statement);
+        Assert.IsType<ConflictObjectResult>(await mine.Submit(request, ct));
+        Assert.IsType<NoContentResult>(await mine.Withdraw(item.Id, ct));
+        Assert.IsType<CreatedResult>(await mine.Submit(request, ct));
+        Assert.IsType<NoContentResult>(await review.Review(item.Id, new(TeacherCourseApplicationStatus.Rejected, "revise"), ct));
+        Assert.IsType<CreatedResult>(await mine.Submit(request with { Statement = "revised" }, ct));
+        var pending = await db.TeacherCourseApplications.AsNoTracking().SingleAsync();
+        Assert.Equal(item.Id, pending.Id);
+        Assert.Equal("revised", pending.Statement);
+        Assert.Null(pending.ReviewComment);
+        Assert.Null(pending.ReviewedAt);
+        Assert.Null(pending.ReviewedByUserId);
+
+        var assignment = new TeacherCourseAssignmentRequest(request.AcademicTermId, teacher.Id, request.CourseId, " assigned ");
+        var outside = new TeacherCourseApplicationsController(db, new CollegeDataScope(Guid.NewGuid()));
+        Assert.IsType<ValidationProblemDetails>(Assert.IsAssignableFrom<ObjectResult>(await outside.Assign(assignment, ct)).Value);
+        Assert.IsType<OkObjectResult>(await review.Assign(assignment, ct));
+        Assert.IsType<ConflictObjectResult>(await review.Assign(assignment, ct));
+        Assert.IsType<ConflictObjectResult>(await mine.Withdraw(item.Id, ct));
+        var stored = await db.TeacherCourseApplications.AsNoTracking().SingleAsync();
+        Assert.Equal(TeacherCourseApplicationStatus.Approved, stored.Status);
+        var events = await db.ApprovalReviewEvents.Where(x => x.ApprovalId == item.Id).ToListAsync();
+        Assert.Equal(2, events.Count);
+        Assert.Contains(events, x => !x.Approved && x.Comment == "revise");
+        Assert.Contains(events, x => x.Approved && x.Comment == "assigned");
+    }
+
+    [Fact]
     public async Task TeacherCourseReview_RechecksScopeAndPendingStateAndRecordsOnlyOneDecision()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();

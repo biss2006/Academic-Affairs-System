@@ -187,6 +187,49 @@ public sealed class ExperimentGradesControllerTests
     }
 
     [Fact]
+    public async Task Return_RequiresReviewerScopeAndCommentAndDoesNotLoadStudentScores()
+    {
+        await using var fixture = await ExperimentGradeFixture.CreateAsync();
+        var db = fixture.Db;
+        var sheet = new ExperimentGradeSheet
+        {
+            ExperimentProject = new ExperimentProject
+            {
+                TeachingTaskId = fixture.Task.Id, Code = "LAB-RETURN", Name = "Lab review",
+                ArrangementMode = ExperimentArrangementMode.Centralized,
+                StartDate = fixture.Term.StartDate, EndDate = fixture.Term.EndDate,
+                Status = ExperimentProjectStatus.Published
+            },
+            Status = ExperimentGradeSheetStatus.Submitted,
+            Records = [new ExperimentGradeRecord { StudentId = fixture.Student.Id, TotalScore = 75 }]
+        };
+        db.ExperimentGradeSheets.Add(sheet);
+        await db.SaveChangesAsync();
+        var outside = new FixedScope(new CurrentUserScope(Guid.NewGuid(), "Other", Guid.NewGuid(),
+            DataScope.College, new HashSet<string>([SystemRoles.CollegeAdmin])));
+        var request = new ExperimentGradeReviewRequest("  revise  ");
+        var ct = CancellationToken.None;
+        Assert.IsType<NotFoundResult>(await fixture.ExperimentGrades(outside).Return(sheet.Id, request, ct));
+        Assert.IsType<ForbidResult>(await fixture.ExperimentGrades(fixture.TeacherScope).Return(sheet.Id, request, ct));
+        var admin = fixture.ExperimentGrades(fixture.AdminScope);
+        var invalid = await admin.Return(sheet.Id, new("  "), ct);
+        Assert.IsType<ValidationProblemDetails>(Assert.IsAssignableFrom<ObjectResult>(invalid).Value);
+        Assert.False(await db.ApprovalReviewEvents.AnyAsync());
+        Assert.IsType<NoContentResult>(await admin.Return(sheet.Id, request, ct));
+        Assert.Empty(db.ChangeTracker.Entries<ExperimentGradeRecord>());
+        Assert.IsType<ConflictObjectResult>(await admin.Approve(sheet.Id, ct));
+        var stored = await db.ExperimentGradeSheets.AsNoTracking().SingleAsync();
+        Assert.Equal(ExperimentGradeSheetStatus.Returned, stored.Status);
+        Assert.Equal("revise", stored.ReviewComment);
+        var decision = await db.ApprovalReviewEvents.SingleAsync();
+        Assert.False(decision.Approved);
+        Assert.Equal(stored.ReviewedAt, decision.ReviewedAt);
+        var notice = await db.Notifications.Include(x => x.Translations)
+            .SingleAsync(x => x.UserId == fixture.TeacherScope.Current.UserId);
+        Assert.Contains(notice.Translations, x => x.Culture == "en-US" && x.Content.Contains("revise"));
+    }
+
+    [Fact]
     public async Task CollegeAdmin_CanPublishApprovedExperimentGradeSheet()
     {
         await using var fixture = await ExperimentGradeFixture.CreateAsync();
