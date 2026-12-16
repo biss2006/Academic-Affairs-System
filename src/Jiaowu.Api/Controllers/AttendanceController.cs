@@ -14,6 +14,7 @@ using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Teaching;
+using Jiaowu.Api.Modules.Approvals.Application;
 using Jiaowu.Api.Modules.Approvals.Application.Commands;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -1179,49 +1180,20 @@ public sealed class AttendanceController(
 
     [HttpPost("appeals/{attendanceSheetId:guid}/{studentId:guid}/review")]
     [Authorize(Roles = AttendanceRoles)]
-    public Task<ActionResult> ReviewAppeal(
+    public async Task<ActionResult> ReviewAppeal(
         Guid attendanceSheetId,
         Guid studentId,
         AttendanceAppealReviewRequest request,
         CancellationToken cancellationToken) =>
-        ApprovalChangeTransaction.ExecuteAsync(db, async () =>
+        await new AttendanceAppealCommand(db, currentUserDataScope.Current)
+            .ReviewAsync(attendanceSheetId, studentId, request.Approve, request.Comment, cancellationToken) switch
         {
-            var record = await db.AttendanceRecords
-                .Include(r => r.AttendanceSheet)
-                .ThenInclude(s => s!.TeachingTask)
-                .ThenInclude(t => t!.Teachers)
-                .ThenInclude(x => x.Teacher)
-                .FirstOrDefaultAsync(r =>
-                    r.AttendanceSheetId == attendanceSheetId &&
-                    r.StudentId == studentId,
-                    cancellationToken);
-            if (record is null) return NotFound();
-            if (!CanManageSheet(record.AttendanceSheet!))
-                return Forbid();
-            if (record.AppealStatus != AttendanceAppealStatus.Pending)
-                return ConflictProblem(SharedResourceText.Get("Attendance.Appeal.NotPending"));
-
-            var writer = new ApprovalReviewWriter(db, currentUserDataScope.Current.UserId);
-            writer.Record(record, request.Approve, request.Comment);
-
-            // Notify student
-            var studentUserId = await db.Students
-                .Where(s => s.Id == studentId)
-                .Select(s => s.UserId)
-                .FirstOrDefaultAsync(cancellationToken);
-            if (studentUserId.HasValue)
-            {
-                var result = request.Approve ? NotificationText.Resource("Notifications.Templates.Attendance.OutcomeApproved") : NotificationText.Resource("Notifications.Templates.Attendance.OutcomeRejected");
-                writer.Notify(studentUserId.Value,
-                    NotificationText.Resource("Notifications.Templates.Attendance.AppealOutcome", result),
-                    !string.IsNullOrWhiteSpace(record.AppealReviewComment)
-                        ? NotificationText.Resource("Notifications.Templates.Attendance.AppealOutcomeDetailWithComment", result, record.AppealReviewComment)
-                        : NotificationText.Resource("Notifications.Templates.Attendance.AppealOutcomeDetail", result),
-                    null, NotificationCategory.Attendance);
-            }
-
-            return NoContent();
-        }, cancellationToken);
+            { Status: ApprovalCommandStatus.Updated } => NoContent(),
+            { Status: ApprovalCommandStatus.Missing } => NotFound(),
+            { Status: ApprovalCommandStatus.Forbidden } => Forbid(),
+            { Status: ApprovalCommandStatus.Conflict, Detail: { } detail } => ConflictProblem(detail),
+            var result => throw new InvalidOperationException($"Unexpected attendance appeal result: {result.Status}")
+        };
 
     [HttpDelete("sheets/{id:guid}")]
     [Authorize(Roles = AttendanceRoles)]
@@ -1349,11 +1321,8 @@ public sealed class AttendanceController(
         AcademicDataScopeQueries.ForGradesAndAttendance(db, currentUserDataScope.Current);
 
     private bool CanManageSheet(AttendanceSheet sheet) =>
-        IsTaskOperable(sheet.TeachingTask!) &&
-        (currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin) ||
-        currentUserDataScope.Current.IsInRole(SystemRoles.AcademicAdmin) ||
-        sheet.TeachingTask!.Teachers.Any(x =>
-            x.Teacher?.UserId == currentUserDataScope.Current.UserId));
+        AttendanceSheetAccess.CanManage(currentUserDataScope.Current, sheet.TeachingTask!.Status,
+            sheet.TeachingTask.Teachers.Any(x => x.Teacher?.UserId == currentUserDataScope.Current.UserId));
 
     private static bool IsTaskOperable(TeachingTask task) =>
         task.Status == TeachingTaskStatus.Published;

@@ -269,13 +269,9 @@ internal sealed class ApprovalPendingQueries(AppDbContext db, ApprovalQueryScope
 
         if (current.IsInRole(SystemRoles.Teacher) || isManager)
         {
-            var gradeAppeals = db.GradeAppeals.AsNoTracking().Where(x => x.Status == GradeAppealStatus.Submitted && x.GradeRecord!.GradeSheet!.TeachingTask!.Status != TeachingTaskStatus.Closed);
-            if (!isManager)
-                gradeAppeals = gradeAppeals.Where(x => x.GradeRecord!.GradeSheet!.TeachingTask!.Teachers.Any(t => t.Teacher!.UserId == current.UserId));
-            else if (current.Scope == DataScope.College && current.RestrictedCollegeId is { } gradeCollegeId)
-                gradeAppeals = gradeAppeals.Where(x => x.GradeRecord!.GradeSheet!.TeachingTask!.Course!.CollegeId == gradeCollegeId);
-            else if (current.Scope != DataScope.All)
-                gradeAppeals = gradeAppeals.Where(x => false);
+            var gradeAppeals = new GradeAppealAccess(db, current).ScopedReviewQuery().AsNoTracking()
+                .Where(x => x.Status == GradeAppealStatus.Submitted &&
+                    x.GradeRecord!.GradeSheet!.TeachingTask!.Status != TeachingTaskStatus.Closed);
             await AddPending("GradeAppeal", gradeAppeals, x => x.SubmittedAt, x => x.Id,
                 x => new ApprovalItem(x.Id, "GradeAppeal", SharedResourceText.Get("Approvals.Pending.GradeAppeal"), SharedResourceText.Get("Approvals.Course.TaskTitle", x.Student!.Name, x.GradeRecord!.GradeSheet!.TeachingTask!.Course!.Name), x.Reason, x.SubmittedAt, x.GradeRecord.GradeSheet.TeachingTask.Course.College!.Name));
         }

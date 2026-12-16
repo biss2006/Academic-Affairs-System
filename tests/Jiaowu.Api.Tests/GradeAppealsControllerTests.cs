@@ -14,6 +14,49 @@ namespace Jiaowu.Api.Tests;
 public sealed class GradeAppealsControllerTests
 {
     [Fact]
+    public async Task Review_RejectsUnassignedTeacherAndRechecksWithdrawal()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var student = fixture.StudentController();
+        var ct = CancellationToken.None;
+        Assert.IsType<CreatedResult>(await student.Create(new(fixture.Record.Id, "Please review the final score"), ct));
+        var appeal = await fixture.Db.GradeAppeals.SingleAsync();
+        var decision = new ReviewGradeAppealRequest(true, "corrected", 90m, null);
+        Assert.IsType<NotFoundResult>(await fixture.OtherTeacherController().Review(appeal.Id, decision, ct));
+        Assert.IsType<NoContentResult>(await student.Withdraw(appeal.Id, ct));
+        Assert.IsType<ConflictObjectResult>(await fixture.TeacherController().Review(appeal.Id, decision, ct));
+        var stored = await fixture.Db.GradeAppeals.AsNoTracking().SingleAsync();
+        Assert.Equal(GradeAppealStatus.Withdrawn, stored.Status);
+        Assert.False(await fixture.Db.GradeModifications.AnyAsync());
+        Assert.False(await fixture.Db.ApprovalReviewEvents.AnyAsync());
+    }
+
+    [Fact]
+    public async Task Review_NotificationFailureRollsBackGradeChangeAndDecision()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var db = fixture.Db;
+        var ct = CancellationToken.None;
+        Assert.IsType<CreatedResult>(await fixture.StudentController().Create(new(fixture.Record.Id, "Please check the final score"), ct));
+        var id = await db.GradeAppeals.Select(x => x.Id).SingleAsync();
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER fail_grade_notice BEFORE INSERT ON Notifications
+            BEGIN SELECT RAISE(ABORT, 'grade notification failure'); END;
+            """);
+
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() =>
+            fixture.TeacherController().Review(id, new(true, "corrected", 90m, null), ct));
+        Assert.Contains("grade notification failure", error.GetBaseException().Message);
+        db.ChangeTracker.Clear();
+        var appeal = await db.GradeAppeals.SingleAsync();
+        Assert.Equal(GradeAppealStatus.Submitted, appeal.Status);
+        Assert.Null(appeal.ReviewedAt);
+        Assert.Null(appeal.GradeModificationId);
+        Assert.False(await db.GradeModifications.AnyAsync());
+        Assert.False(await db.ApprovalReviewEvents.AnyAsync());
+    }
+
+    [Fact]
     public async Task New_appeal_uses_database_window()
     {
         await using var fixture = await Fixture.CreateAsync();

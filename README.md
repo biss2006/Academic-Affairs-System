@@ -162,6 +162,8 @@
 
 教师开课的提交、撤回、分配和审核由 `TeacherCourseCommand` 处理，审批中心待办和审核写入共用 `TeacherCourseAccess` 的教师所属学院筛选。实验成绩的通过和退回由 `ExperimentGradeReviewCommand` 处理，按项目可见范围读取成绩单和教学任务信息，无需加载学生成绩明细。两组命令由 `ApprovalCommandTransaction` 在事务内执行，只有成功结果才会保存并提交。控制器负责入口授权、请求绑定和 HTTP 响应转换。
 
+考勤申诉审核由 `AttendanceAppealCommand` 处理，按考勤表和学生定位记录，并核对教学任务状态和任课关系。成绩申诉的撤回和审核由 `GradeAppealCommand` 处理，待办、审核列表、表单下载中的审核人范围与审核写入共用 `GradeAppealAccess`。学生仍可下载自己的申诉表。校园报名的提交和审核由 `CampusRegistrationCommand` 处理。提交时按学生行政班所属专业核对学院，在事务中统计已确认人数，无需加载项目的全部申请。审核通过时会再次检查名额，满额时转为候补且不创建订单。
+
 `GradeModificationCommand` 在事务内处理提交、院审、终审和驳回。终审通过时通过成绩模块的 `IGradeCorrectionPolicy` 更新成绩、绩点和及格状态，关联申诉、审核记录、通知入库和统计刷新任务随事务一并提交。后台统计任务仍异步执行。
 
 #### 模块依赖检查

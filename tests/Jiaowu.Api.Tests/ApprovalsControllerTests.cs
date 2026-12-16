@@ -2470,6 +2470,9 @@ public sealed class ApprovalsControllerTests
         await db.SaveChangesAsync();
         var controller = new AttendanceController(db, scope);
         var request = new AttendanceAppealReviewRequest(approved, "  response  ");
+        var outsider = new AttendanceController(db, new TeacherDataScope(Guid.NewGuid()));
+        Assert.IsType<ForbidResult>(await outsider.ReviewAppeal(sheet.Id, fixture.Student.Id, request, CancellationToken.None));
+        Assert.False(await db.ApprovalReviewEvents.AnyAsync());
         Assert.IsType<NoContentResult>(await controller.ReviewAppeal(sheet.Id, fixture.Student.Id, request, CancellationToken.None));
         Assert.IsType<ConflictObjectResult>(await controller.ReviewAppeal(sheet.Id, fixture.Student.Id, request, CancellationToken.None));
         var record = await db.AttendanceRecords.SingleAsync(x => x.AttendanceSheetId == sheet.Id);
@@ -2482,6 +2485,60 @@ public sealed class ApprovalsControllerTests
         Assert.Equal("response", decision.Comment);
         var notice = await db.Notifications.SingleAsync(x => x.UserId == fixture.Student.UserId);
         Assert.Contains("response", notice.Content);
+    }
+
+    [Theory]
+    [InlineData(false, false, CampusRegistrationApplicationStatus.Confirmed)]
+    [InlineData(false, true, CampusRegistrationApplicationStatus.Waitlisted)]
+    [InlineData(true, false, CampusRegistrationApplicationStatus.PendingReview)]
+    public async Task CampusApply_UsesStoredCollegeAndCapacityWithoutLoadingOtherApplications(
+        bool requiresReview, bool full, CampusRegistrationApplicationStatus expected)
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var db = fixture.Db;
+        var userId = fixture.Student.UserId!.Value;
+        var otherCollege = new College { Code = "OTHER", Name = "Other" };
+        db.Colleges.Add(otherCollege);
+        CampusRegistrationProject Project(string code, Guid collegeId) => new()
+        {
+            Code = code, Name = code, CollegeId = collegeId, Capacity = 1, RequiresReview = requiresReview,
+            Status = CampusRegistrationProjectStatus.Published, CreatedByUserId = userId,
+            RegistrationStartsAt = DateTime.UtcNow.AddDays(-1), RegistrationEndsAt = DateTime.UtcNow.AddDays(1)
+        };
+        var own = Project("OWN", fixture.CurrentCourse.CollegeId);
+        var outside = Project("OUTSIDE", otherCollege.Id);
+        db.AddRange(own, outside);
+        if (full)
+        {
+            var other = new Student
+            {
+                StudentNumber = "202601002", Name = "Other student",
+                AdministrativeClassId = fixture.Student.AdministrativeClassId, EnrollmentYear = 2026,
+                EnrollmentDate = new DateOnly(2026, 9, 1)
+            };
+            db.CampusRegistrationApplications.Add(new CampusRegistrationApplication
+            {
+                Project = own, Student = other, Status = CampusRegistrationApplicationStatus.Confirmed
+            });
+        }
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var controller = new CampusRegistrationsController(db, new StudentDataScope(userId));
+        var ct = CancellationToken.None;
+        Assert.IsType<NotFoundResult>(await controller.Apply(outside.Id, new("outside"), ct));
+        Assert.IsType<CreatedResult>(await controller.Apply(own.Id, new("  note  "), ct));
+        Assert.Single(db.ChangeTracker.Entries<CampusRegistrationApplication>());
+        Assert.IsType<ConflictObjectResult>(await controller.Apply(own.Id, new(null), ct));
+        var item = await db.CampusRegistrationApplications.AsNoTracking().SingleAsync(x => x.StudentId == fixture.Student.Id);
+        Assert.Equal(own.Id, item.ProjectId);
+        Assert.Equal(expected, item.Status);
+        Assert.Equal("note", item.ApplicantNote);
+        var orders = await db.CampusPaymentOrders.Where(x => x.ApplicationId == item.Id).ToListAsync();
+        if (expected == CampusRegistrationApplicationStatus.Confirmed)
+            Assert.Equal(CampusPaymentOrderStatus.Paid, Assert.Single(orders).Status);
+        else
+            Assert.Empty(orders);
     }
 
     [Theory]
