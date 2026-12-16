@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { getDisplayLocale } from "../i18n";
 import { useI18n } from "vue-i18n";
-const { t, te } = useI18n();
+const { t, te, locale } = useI18n();
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
@@ -15,12 +15,13 @@ import {
   Switch,
 } from "@element-plus/icons-vue";
 import http, { apiErrorMessage } from "../api/http";
-import { downloadApiFile } from "../api/excel";
+import ApprovalReviewDialog from "./approvals/ApprovalReviewDialog.vue";
+import { isActionable, type PendingApproval } from "../api/approvalReviews";
 import { useAuthStore } from "../stores/auth";
 import { usePluginStore } from "../stores/plugins";
 import StudentLeavePanel from "../components/StudentLeavePanel.vue";
 import AttachmentPicker from "../components/AttachmentPicker.vue";
-import RecordAttachmentList from "../components/RecordAttachmentList.vue";
+import ApprovalProgressDialog from "./approvals/ApprovalProgressDialog.vue";
 import StudentIdentityChangePanel from "../components/StudentIdentityChangePanel.vue";
 
 interface CourseOption {
@@ -93,7 +94,18 @@ const isStudent = computed(
   () => auth.user?.roles.includes("Student") && !isManager.value,
 );
 
-const pending = ref<any[]>([]);
+const reviewDialog = ref<InstanceType<typeof ApprovalReviewDialog>>();
+const pending = ref<PendingApproval[]>([]);
+
+async function afterReview(item: PendingApproval) {
+  if (targetApprovalId.value === item.id && targetApprovalType.value === item.type) {
+    // The route watcher reloads the first page after leaving a notification link.
+    await router.replace({ path: "/approvals", query: { tab: "pending" } });
+    return;
+  }
+  await load();
+}
+
 const timelinessEnabled = ref(false);
 function approvalDeadline(value: string) {
   const deadline = new Date(/(?:Z|[+-]\d\d:\d\d)$/i.test(value) ? value : value + 'Z');
@@ -111,7 +123,7 @@ const reviewedTotal = ref(0);
 const pendingPage = ref(1);
 const pendingTotal = ref(0);
 const pendingPageSize = 20;
-const oldestPending = ref<any | null>(null);
+const oldestPending = ref<PendingApproval | null>(null);
 const oldestFirst = ref(false);
 const selectedPendingType = ref("");
 const pendingCounts = ref<Record<string, number>>({});
@@ -144,13 +156,6 @@ const dialogType = ref("");
 const courseKeyword = ref("");
 const originalKeyword = ref("");
 const substituteKeyword = ref("");
-const rejectDialog = ref(false);
-const rejectItem = ref<any>(null);
-const rejectComment = ref("");
-const approveDialog = ref(false);
-const approveTarget = ref<any>(null);
-const approveComment = ref("");
-const reviewInProgress = ref(false);
 const workflowDialog = ref(false);
 const archiveSettingsDialog = ref(false);
 const applicationWindowsDialog = ref(false);
@@ -197,14 +202,11 @@ const applicationLinks = computed(() => {
   ];
   return links.filter(link => link.visible && plugins.isEnabled(link.plugin));
 });
-const progressDialog = ref(false);
-const progressSteps = ref<
-  { kind: string; time: string; comment?: string | null }[]
->([]);
-const progressType = ref("");
-const progressId = ref("");
 const courseAttachments = ref<File[]>([]);
-const progressIncomplete = ref(false);
+const progressDialog = ref<InstanceType<typeof ApprovalProgressDialog>>();
+function openProgress(type: string, id: string) {
+  return progressDialog.value?.open(type, id);
+}
 const progressTypes = new Set([
   "CourseExemption",
   "DeferredExam",
@@ -247,23 +249,6 @@ const dialogTitle = computed(
       substitution: t("approvalBatch.requestCourseSubstitution"),
     })[dialogType.value] ?? t("approvalBatch.newRequest"),
 );
-
-const actionableApprovalTypes = [
-  "CourseExemption",
-  "DeferredExam",
-  "CourseSubstitution",
-  "CourseAdjustment",
-  "GradeModification",
-  "StudentStatusChange",
-  "TeacherCourseApplication",
-  "ClassroomReservation",
-  "CampusRegistration",
-  "AttendanceAppeal",
-];
-const isActionable = (item: any) =>
-  actionableApprovalTypes.includes(item.type) ||
-  (item.type === "AssessmentDeclaration" && item.stage === "counselor") ||
-  (item.type === "DormitoryApplication" && item.stage === "counselor");
 
 const selectedCourse = computed(() =>
   enrolledCourses.value.find(
@@ -536,35 +521,6 @@ async function submitForm() {
   }
 }
 
-async function approveItem(item: any) {
-  if (reviewInProgress.value) return;
-  if (["CourseExemption", "DeferredExam", "CourseSubstitution"].includes(item.type)) {
-    approveTarget.value = item;
-    approveComment.value = "";
-    approveDialog.value = true;
-    return;
-  }
-  await approveWithComment(item, "");
-}
-
-async function approveWithComment(item: any, comment: string) {
-  if (reviewInProgress.value) return;
-  reviewInProgress.value = true;
-  try {
-    if (await submitReview(item, true, comment)) {
-      approveDialog.value = false;
-      ElMessage.success(t("approvalBatch.approved"));
-      if (targetApprovalId.value)
-        await router.replace({ path: "/approvals", query: { tab: "pending" } });
-      await load();
-    }
-  } catch (e) {
-    ElMessage.error(apiErrorMessage(e));
-  } finally {
-    reviewInProgress.value = false;
-  }
-}
-
 async function openWorkflowSettings() {
   try {
     workflowSettings.value = (
@@ -678,27 +634,6 @@ async function saveAttachmentPolicy(policy: any) {
   finally { attachmentPolicySaving.value = ''; }
 }
 
-async function openProgress(type: string, id: string) {
-  try {
-    const { data } = await http.get(`/approvals/progress/${type}/${id}`);
-    progressType.value = type;
-    progressId.value = id;
-    progressSteps.value = data.steps;
-    progressIncomplete.value = data.historyIncomplete ?? false;
-    progressDialog.value = true;
-  } catch (e) {
-    ElMessage.error(apiErrorMessage(e));
-  }
-}
-
-async function downloadApprovalForm() {
-  try {
-    await downloadApiFile(`/approvals/forms/${progressType.value}/${progressId.value}.docx`, "approval-form.docx");
-  } catch (e) {
-    ElMessage.error(apiErrorMessage(e));
-  }
-}
-
 function progressLabel(kind: string) {
   const labels: Record<string, string> = {
     submitted: "submitted",
@@ -739,101 +674,6 @@ async function saveWorkflowSetting(setting: {
   } finally {
     workflowSaving.value = "";
   }
-}
-
-function openReject(item: any) {
-  rejectItem.value = item;
-  rejectComment.value = "";
-  rejectDialog.value = true;
-}
-
-async function rejectSubmit() {
-  if (!rejectItem.value || reviewInProgress.value) return;
-  if (!rejectComment.value.trim()) {
-    ElMessage.warning(t("approvalBatch.enterTheReasonForRejection"));
-    return;
-  }
-  reviewInProgress.value = true;
-  try {
-    if (
-      await submitReview(rejectItem.value, false, rejectComment.value.trim())
-    ) {
-      rejectDialog.value = false;
-      ElMessage.success(t("statusChanges.states.Rejected"));
-      if (targetApprovalId.value)
-        await router.replace({ path: "/approvals", query: { tab: "pending" } });
-      await load();
-    }
-  } catch (e) {
-    ElMessage.error(apiErrorMessage(e));
-  } finally {
-    reviewInProgress.value = false;
-  }
-}
-
-async function submitReview(item: any, approved: boolean, comment: string) {
-  if (item.type === "StudentStatusChange")
-    await http.post(`/student-status-changes/${item.id}/${item.stage === 'receivingCollege' ? 'receiving-college-review' : 'review'}`, {
-      approved,
-      comment: comment || null,
-    });
-  else if (item.type === "TeacherCourseApplication")
-    await http.post(`/teacher-course-applications/${item.id}/review`, {
-      status: approved ? "Approved" : "Rejected",
-      reviewComment: comment || null,
-    });
-  else if (item.type === "ClassroomReservation")
-    await http.post(
-      `/classroom-reservations/${item.id}/${approved ? "approve" : "reject"}`,
-      { comment: comment || null },
-    );
-  else if (item.type === "CampusRegistration")
-    await http.post(`/campus-registrations/applications/${item.id}/review`, {
-      approved,
-      comment: comment || null,
-    });
-  else if (item.type === "AttendanceAppeal" && item.secondaryId)
-    await http.post(
-      `/attendance/appeals/${item.secondaryId}/${item.id}/review`,
-      { approve: approved, comment: comment || null },
-    );
-  else if (item.type === "DormitoryApplication" && item.stage === "counselor")
-    await http.post(
-      `/dormitory-services/applications/${item.id}/counselor-review`,
-      { approved, comment: comment || null },
-    );
-  else if (item.type === "AssessmentDeclaration" && item.stage === "counselor")
-    await http.post(`/comprehensive-assessments/declarations/${item.id}/review`, {
-      approved, comment: comment || null,
-    });
-  else {
-    const ep = approvalEndpoint(item.type);
-    if (!ep) return false;
-    const action = approved
-      ? item.type === "GradeModification" && item.stage === "college"
-        ? "college-approve"
-        : "approve"
-      : "reject";
-    await http.post(
-      `${ep}/${item.id}/${action}`,
-      approved && !["CourseExemption", "DeferredExam", "CourseSubstitution"].includes(item.type) ? undefined : { comment },
-    );
-  }
-  return true;
-}
-
-function approvalEndpoint(type: string) {
-  if (type === "CourseAdjustment") return "/course-adjustments";
-  if (type === "GradeModification") return "/approvals/grade-modifications";
-  const segment =
-    type === "CourseExemption"
-      ? "exemptions"
-      : type === "DeferredExam"
-        ? "deferred"
-        : type === "CourseSubstitution"
-          ? "substitutions"
-          : "";
-  return segment ? `/approvals/${segment}` : "";
 }
 
 function approvalLabel(item: any) {
@@ -965,8 +805,10 @@ function courseScheduleText(course: CourseOption) {
     : t("approvalBatch.awaitingTimetablePublication");
 }
 
+watch(locale, () => { void load(); });
 watch([targetApprovalType, targetApprovalId, targetSecondaryId], () => {
   if (!isApprover.value) return;
+  reviewDialog.value?.reset();
   tab.value = 'pending';
   pendingPage.value = 1;
   void load();
@@ -1124,55 +966,7 @@ onMounted(async () => {
       </div>
     </el-dialog>
 
-    <el-dialog
-      v-model="progressDialog"
-      :title="`${approvalLabel({ type: progressType })} · ${t('approvalProgress.title')}`"
-      width="min(520px, 95vw)"
-    >
-      <el-alert
-        v-if="progressIncomplete"
-        :title="t('approvalProgress.incomplete')"
-        type="info"
-        :closable="false"
-        show-icon
-      />
-      <el-alert
-        v-if="progressType === 'TeacherCourseApplication'"
-        :title="t('approvalTeacherCurrentCycle')"
-        type="info"
-        :closable="false"
-        show-icon
-      />
-      <el-alert
-        v-if="
-          [
-            'GradeSheet',
-            'GradeSubmissionBatch',
-            'ExperimentGradeSheet',
-            'AssessmentDeclaration',
-          ].includes(progressType)
-        "
-        :title="t('approvalCurrentCycleOnly')"
-        type="info"
-        :closable="false"
-        show-icon
-      />
-      <ol class="approval-progress">
-        <li v-for="(step, index) in progressSteps" :key="index">
-          <strong>{{ progressLabel(step.kind) }}</strong>
-          <time>{{
-            new Date(step.time).toLocaleString(getDisplayLocale())
-          }}</time>
-          <p v-if="step.comment">{{ step.comment }}</p>
-        </li>
-      </ol>
-      <RecordAttachmentList v-if="progressDialog && ['CourseExemption', 'DeferredExam', 'AssessmentDeclaration'].includes(progressType)" :key="`${progressType}-${progressId}`" :endpoint="`/approval-attachments/${progressType}/${progressId}`" show-title />
-      <template #footer>
-        <el-button v-if="['CourseExemption', 'DeferredExam', 'CourseSubstitution', 'StudentStatusChange', 'DormitoryApplication', 'AssessmentDeclaration', 'GradeModification', 'CourseAdjustment', 'TeacherCourseApplication', 'GradeSheet', 'GradeSubmissionBatch', 'ExperimentGradeSheet'].includes(progressType)" @click="downloadApprovalForm">
-          {{ t('approvalCenter.downloadWordForm') }}
-        </el-button>
-      </template>
-    </el-dialog>
+    <ApprovalProgressDialog ref="progressDialog" :approval-label="approvalCountLabel" :progress-label="progressLabel" />
 
     <div id="student-leave-panel"><StudentLeavePanel v-if="isStudent || isManager" ref="leavePanel" :student="!!isStudent" :manager="isManager" @reviewed="load" /></div>
 
@@ -1441,17 +1235,17 @@ onMounted(async () => {
             size="small"
             type="danger"
             plain
-            :disabled="reviewInProgress"
+            :disabled="loading || reviewDialog?.busy"
             :icon="Close"
-            @click="openReject(item)"
+            @click="reviewDialog?.start(item, false)"
             >{{ t("businessLabels.reject") }}</el-button
           >
           <el-button
             size="small"
             type="success"
-            :disabled="reviewInProgress"
+            :disabled="loading || reviewDialog?.busy"
             :icon="Check"
-            @click="approveItem(item)"
+            @click="reviewDialog?.start(item, true)"
             >{{ t("businessLabels.approve") }}</el-button
           >
         </div>
@@ -1962,39 +1756,7 @@ onMounted(async () => {
       </template>
     </el-dialog>
 
-    <el-dialog v-model="approveDialog" :title="t('approvalCenter.approveTitle')" width="min(480px, 95vw)">
-      <el-input v-model="approveComment" type="textarea" :rows="4" maxlength="500" show-word-limit
-        :placeholder="t('approvalCenter.optionalReviewComment')" />
-      <template #footer>
-        <el-button @click="approveDialog = false">{{ t('businessLabels.cancel') }}</el-button>
-        <el-button type="primary" :loading="reviewInProgress" @click="approveTarget && approveWithComment(approveTarget, approveComment.trim())">{{ t('businessLabels.approve') }}</el-button>
-      </template>
-    </el-dialog>
-    <el-dialog
-      v-model="rejectDialog"
-      :title="t('statusChanges.rejectTitle')"
-      width="min(460px, calc(100vw - 24px))"
-    >
-      <el-input
-        v-model="rejectComment"
-        type="textarea"
-        :rows="3"
-        :maxlength="rejectItem?.type === 'AttendanceAppeal' ? 300 : 500"
-        show-word-limit
-        :placeholder="t('approvalBatch.enterTheReasonForRejection')"
-      />
-      <template #footer>
-        <el-button @click="rejectDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button>
-        <el-button
-          type="danger"
-          :loading="reviewInProgress"
-          @click="rejectSubmit"
-          >{{ t("statusChanges.confirmReject") }}</el-button
-        >
-      </template>
-    </el-dialog>
+    <ApprovalReviewDialog ref="reviewDialog" @reviewed="afterReview" />
   </div>
 </template>
 
@@ -2152,24 +1914,6 @@ onMounted(async () => {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-}
-.approval-progress {
-  display: grid;
-  gap: 18px;
-  padding-left: 24px;
-}
-.approval-progress li {
-  padding-left: 4px;
-}
-.approval-progress time {
-  display: block;
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: 12px;
-}
-.approval-progress p {
-  margin: 6px 0 0;
-  white-space: pre-wrap;
 }
 .workflow-setting-row {
   display: grid;

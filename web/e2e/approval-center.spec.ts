@@ -77,7 +77,59 @@ test('an unavailable notification target offers a way back to all pending items'
   await expect(page).toHaveURL(/\/approvals\?tab=pending$/)
 })
 
+test('a linked review preserves the comment after failure and refreshes the list once on retry', async ({ page }) => {
+  const user = { id: 'reviewer', userName: 'reviewer', displayName: '审核员', roles: ['AcademicAdmin'], permissions: [], effectiveDataScope: 'All' }
+  await page.addInitScript(savedUser => {
+    localStorage.setItem('jiaowu_token', 'test-token')
+    localStorage.setItem('jiaowu_user', JSON.stringify(savedUser))
+    localStorage.setItem('jiaowu_access_expires_at', '2099-01-01T00:00:00Z')
+    localStorage.setItem('jiaowu_session_expires_at', '2099-01-01T00:00:00Z')
+  }, user)
+  let attempts = 0
+  let reviewedLoads = 0
+  let listLoads = 0
+  await page.route(url => url.pathname.startsWith('/api/'), async route => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/auth/me') return route.fulfill({ json: user })
+    if (path === '/api/approvals/reviewed') {
+      reviewedLoads++
+      return route.fulfill({ json: { items: [], total: 0 } })
+    }
+    if (path === '/api/approvals/pending/CourseExemption/item-1')
+      return route.fulfill({ json: { id: 'item-1', type: 'CourseExemption', title: '免修申请', desc: '申请事由', time: '2026-11-01T00:00:00Z', college: '学院' } })
+    if (path === '/api/approvals/exemptions/item-1/approve') {
+      expect(route.request().postDataJSON()).toEqual({ comment: '已核对材料' })
+      attempts++
+      if (attempts === 1) return route.fulfill({ status: 409, json: { detail: '请重试' } })
+      return route.fulfill({ status: 204 })
+    }
+    if (path === '/api/approvals/pending') {
+      listLoads++
+      return route.fulfill({ json: { items: [], total: 0, counts: {} } })
+    }
+    return route.fulfill({ json: [] })
+  })
+  await page.goto('/approvals?tab=pending&type=CourseExemption&id=item-1')
+  const card = page.locator('.appr-card').filter({ hasText: '申请事由' })
+  await card.getByRole('button', { name: '通过' }).click()
+  const dialog = page.getByRole('dialog')
+  const confirm = dialog.getByRole('button', { name: '通过', exact: true })
+  await dialog.locator('textarea').fill('已核对材料')
+  await confirm.click()
+  await expect.poll(() => attempts).toBe(1)
+  await expect(confirm).toBeEnabled()
+  await expect(dialog.locator('textarea')).toHaveValue('已核对材料')
+  await confirm.click()
+  await expect(page).toHaveURL(/\/approvals\?tab=pending$/)
+  await expect(card).toHaveCount(0)
+  expect(attempts).toBe(2)
+  expect(reviewedLoads).toBe(2)
+  expect(listLoads).toBe(1)
+})
+
 const cases: { type: string; stage: string | null; secondaryId?: string; endpoint: string; body: Record<string, unknown> | null; reject?: boolean; progress?: boolean }[] = [
+  { type: 'GradeModification', stage: 'college', endpoint: '/api/approvals/grade-modifications/item-1/college-approve', body: null },
+  { type: 'GradeModification', stage: 'final', endpoint: '/api/approvals/grade-modifications/item-1/approve', body: null },
   { type: 'AttendanceAppeal', stage: null, secondaryId: 'sheet-1', endpoint: '/api/attendance/appeals/sheet-1/item-1/review', body: { approve: true, comment: null } },
   { type: 'StudentStatusChange', stage: 'final', endpoint: '/api/student-status-changes/item-1/review', body: { approved: true, comment: null }, progress: true },
   { type: 'StudentStatusChange', stage: 'receivingCollege', endpoint: '/api/student-status-changes/item-1/receiving-college-review', body: { approved: true, comment: null }, progress: true },
