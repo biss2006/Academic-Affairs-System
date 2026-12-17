@@ -459,6 +459,10 @@ builder.Services.AddCaptchaKit(options =>
     options.Lifetime = TimeSpan.FromMinutes(2);
     options.CacheKeyPrefix = "jiaowu:login-captcha:";
 });
+if (cacheOptions.Enabled && !string.IsNullOrWhiteSpace(redisConnectionString))
+{
+    builder.Services.AddCaptchaKitRedisStore(redisConnectionString);
+}
 builder.Services.AddSingleton<IAppCache, HybridAppCache>();
 
 builder.Services
