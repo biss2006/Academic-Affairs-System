@@ -152,7 +152,7 @@ public sealed class GradeAppealsController(
     [HttpPost("{id:guid}/withdraw")]
     [Authorize(Roles = SystemRoles.Student)]
     public async Task<ActionResult> Withdraw(Guid id, CancellationToken cancellationToken) =>
-        CommandResponse(await Commands.WithdrawAsync(id, cancellationToken));
+        this.ApprovalResponse(await Commands.WithdrawAsync(id, cancellationToken), ConflictProblem);
 
     [HttpPost("{id:guid}/review")]
     [Authorize(Roles = Reviewers)]
@@ -160,20 +160,11 @@ public sealed class GradeAppealsController(
         Guid id,
         ReviewGradeAppealRequest request,
         CancellationToken cancellationToken) =>
-        CommandResponse(await Commands.ReviewAsync(id, request.Accepted, request.Response,
-            request.RequestedScore, request.RequestedResult, cancellationToken));
+        this.ApprovalResponse(await Commands.ReviewAsync(id, request.Accepted, request.Response,
+            request.RequestedScore, request.RequestedResult, cancellationToken), ConflictProblem);
 
     private GradeAppealAccess Access => new(db, currentUserDataScope.Current);
     private GradeAppealCommand Commands => new(db, currentUserDataScope.Current, new GradeCorrectionPolicy());
-
-    private ActionResult CommandResponse(ApprovalCommandResult result) => result.Status switch
-    {
-        ApprovalCommandStatus.Updated => NoContent(),
-        ApprovalCommandStatus.Missing => NotFound(),
-        ApprovalCommandStatus.Invalid => ValidationProblem(detail: result.Detail),
-        ApprovalCommandStatus.Conflict when result.Detail is not null => ConflictProblem(result.Detail),
-        _ => throw new InvalidOperationException($"Unexpected grade appeal result: {result.Status}")
-    };
 
     private static IQueryable<GradeAppealListItem> Project(IQueryable<GradeAppeal> query) =>
         query.Select(x => new GradeAppealListItem(

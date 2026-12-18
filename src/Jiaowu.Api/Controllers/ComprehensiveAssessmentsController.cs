@@ -1220,7 +1220,7 @@ public sealed class ComprehensiveAssessmentsController(
     [HttpPost("declarations/{id:guid}/review")]
     [Authorize(Roles = Reviewers)]
     public async Task<ActionResult> ReviewDeclaration(Guid id, ReviewAssessmentDeclarationRequest request, CancellationToken token) =>
-        ReviewResponse(await ReviewCommand.ReviewDeclarationAsync(id, request.Approved, request.ApprovedScore, request.Comment, token));
+        this.ApprovalResponse(await ReviewCommand.ReviewDeclarationAsync(id, request.Approved, request.ApprovedScore, request.Comment, token), ConflictProblem);
 
     [HttpPost("appeals")]
     [Authorize(Roles = SystemRoles.Student)]
@@ -1297,16 +1297,7 @@ public sealed class ComprehensiveAssessmentsController(
     [HttpPost("appeals/{id:guid}/review")]
     [Authorize(Roles = SchemeEditors)]
     public async Task<ActionResult> ReviewAppeal(Guid id, ReviewAssessmentAppealRequest request, CancellationToken token) =>
-        ReviewResponse(await ReviewCommand.ReviewAppealAsync(id, request.Approved, request.Comment, token));
-
-    private ActionResult ReviewResponse(ApprovalCommandResult result) => result.Status switch
-    {
-        ApprovalCommandStatus.Updated => NoContent(),
-        ApprovalCommandStatus.Missing => NotFound(),
-        ApprovalCommandStatus.Invalid when result.Detail is not null => ValidationProblem(result.Detail),
-        ApprovalCommandStatus.Conflict when result.Detail is not null => ConflictProblem(result.Detail),
-        _ => throw new InvalidOperationException($"Unexpected assessment review result: {result.Status}")
-    };
+        this.ApprovalResponse(await ReviewCommand.ReviewAppealAsync(id, request.Approved, request.Comment, token), ConflictProblem);
 
     private IQueryable<ComprehensiveAssessmentScheme> ScopedSchemes()
     {

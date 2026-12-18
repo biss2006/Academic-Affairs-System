@@ -47,7 +47,7 @@ public sealed class GradeAppealsControllerTests
         var error = await Assert.ThrowsAsync<DbUpdateException>(() =>
             fixture.TeacherController().Review(id, new(true, "corrected", 90m, null), ct));
         Assert.Contains("grade notification failure", error.GetBaseException().Message);
-        db.ChangeTracker.Clear();
+        Assert.Empty(db.ChangeTracker.Entries());
         var appeal = await db.GradeAppeals.SingleAsync();
         Assert.Equal(GradeAppealStatus.Submitted, appeal.Status);
         Assert.Null(appeal.ReviewedAt);

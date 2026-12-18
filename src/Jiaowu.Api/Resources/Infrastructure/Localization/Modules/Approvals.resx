@@ -187,6 +187,7 @@
   <data name="Approvals.GradeModification.ScoreRange" xml:space="preserve"><value>百分制调整后成绩必须在 0 到 100 之间。</value></data>
   <data name="Approvals.Messages.StudentNotLinked" xml:space="preserve"><value>未关联学生档案</value></data>
   <data name="Approvals.Pagination.Invalid" xml:space="preserve"><value>page 必须大于 0，pageSize 必须在 1 到 100 之间，且分页窗口不能超过 100000 条。</value></data>
+  <data name="Approvals.Request.RecordChanged" xml:space="preserve"><value>审批相关记录已发生变化，请刷新后重试。</value></data>
   <data name="Approvals.Request.AlreadyProcessed" xml:space="preserve"><value>申请已处理，不能重复审核。</value></data>
   <data name="Approvals.Request.RejectionNotAllowed" xml:space="preserve"><value>当前角色或阶段不能驳回该申请。</value></data>
   <data name="Approvals.Settings.WaitDurationRange" xml:space="preserve"><value>等待时长必须在 1 到 8760 小时之间。</value></data>

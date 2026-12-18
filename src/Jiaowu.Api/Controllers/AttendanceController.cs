@@ -1185,15 +1185,8 @@ public sealed class AttendanceController(
         Guid studentId,
         AttendanceAppealReviewRequest request,
         CancellationToken cancellationToken) =>
-        await new AttendanceAppealCommand(db, currentUserDataScope.Current)
-            .ReviewAsync(attendanceSheetId, studentId, request.Approve, request.Comment, cancellationToken) switch
-        {
-            { Status: ApprovalCommandStatus.Updated } => NoContent(),
-            { Status: ApprovalCommandStatus.Missing } => NotFound(),
-            { Status: ApprovalCommandStatus.Forbidden } => Forbid(),
-            { Status: ApprovalCommandStatus.Conflict, Detail: { } detail } => ConflictProblem(detail),
-            var result => throw new InvalidOperationException($"Unexpected attendance appeal result: {result.Status}")
-        };
+        this.ApprovalResponse(await new AttendanceAppealCommand(db, currentUserDataScope.Current)
+            .ReviewAsync(attendanceSheetId, studentId, request.Approve, request.Comment, cancellationToken), ConflictProblem);
 
     [HttpDelete("sheets/{id:guid}")]
     [Authorize(Roles = AttendanceRoles)]

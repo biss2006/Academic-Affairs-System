@@ -95,12 +95,12 @@ public sealed class TeacherCourseApplicationsController(
     public async Task<ActionResult> Submit(
         TeacherCourseApplicationRequest request,
         CancellationToken cancellationToken) =>
-        CommandResponse(await Commands.SubmitAsync(request.AcademicTermId, request.CourseId, request.Statement, cancellationToken));
+        this.ApprovalResponse(await Commands.SubmitAsync(request.AcademicTermId, request.CourseId, request.Statement, cancellationToken), ConflictProblem);
 
     [HttpDelete("mine/{id:guid}")]
     [Authorize(Roles = SystemRoles.Teacher)]
     public async Task<ActionResult> Withdraw(Guid id, CancellationToken cancellationToken) =>
-        CommandResponse(await Commands.WithdrawAsync(id, cancellationToken));
+        this.ApprovalResponse(await Commands.WithdrawAsync(id, cancellationToken), ConflictProblem);
 
     [HttpGet("reviews")]
     [Authorize(Roles = ReviewRoles)]
@@ -196,7 +196,7 @@ public sealed class TeacherCourseApplicationsController(
     public async Task<ActionResult> Assign(
         TeacherCourseAssignmentRequest request,
         CancellationToken cancellationToken) =>
-        CommandResponse(await Commands.AssignAsync(request.AcademicTermId, request.TeacherId, request.CourseId, request.Comment, cancellationToken));
+        this.ApprovalResponse(await Commands.AssignAsync(request.AcademicTermId, request.TeacherId, request.CourseId, request.Comment, cancellationToken), ConflictProblem);
 
     [HttpPost("{id:guid}/review")]
     [Authorize(Roles = ReviewRoles)]
@@ -204,7 +204,7 @@ public sealed class TeacherCourseApplicationsController(
         Guid id,
         TeacherCourseReviewRequest request,
         CancellationToken cancellationToken) =>
-        CommandResponse(await Commands.ReviewAsync(id, request.Status, request.ReviewComment, cancellationToken));
+        this.ApprovalResponse(await Commands.ReviewAsync(id, request.Status, request.ReviewComment, cancellationToken), ConflictProblem);
 
     [HttpGet("eligible")]
     [Authorize(Roles = ReviewRoles)]
@@ -234,17 +234,6 @@ public sealed class TeacherCourseApplicationsController(
 
     private TeacherCourseAccess Access => new(db, currentUserDataScope.Current);
     private TeacherCourseCommand Commands => new(db, currentUserDataScope.Current);
-
-    private ActionResult CommandResponse(ApprovalCommandResult result) => result.Status switch
-    {
-        ApprovalCommandStatus.Created => Created(string.Empty, new { result.Id }),
-        ApprovalCommandStatus.Assigned => Ok(new { result.Id }),
-        ApprovalCommandStatus.Updated => NoContent(),
-        ApprovalCommandStatus.Missing => NotFound(),
-        ApprovalCommandStatus.Invalid => ValidationProblem(detail: result.Detail),
-        ApprovalCommandStatus.Conflict when result.Detail is not null => ConflictProblem(result.Detail),
-        _ => throw new InvalidOperationException($"Unexpected teacher course result: {result.Status}")
-    };
 
     private ActionResult ConflictProblem(string detail) =>
         Conflict(new ProblemDetails

@@ -1123,7 +1123,7 @@ public sealed class ExperimentGradesController(
     public async Task<ActionResult> Approve(
         Guid id,
         CancellationToken cancellationToken) =>
-        ReviewResponse(await ReviewCommand.ReviewAsync(id, true, null, cancellationToken));
+        this.ApprovalResponse(await ReviewCommand.ReviewAsync(id, true, null, cancellationToken), ConflictProblem);
 
     [HttpPost("sheets/{id:guid}/return")]
     [Authorize(Roles = Reviewers)]
@@ -1131,7 +1131,7 @@ public sealed class ExperimentGradesController(
         Guid id,
         ExperimentGradeReviewRequest request,
         CancellationToken cancellationToken) =>
-        ReviewResponse(await ReviewCommand.ReviewAsync(id, false, request.Comment, cancellationToken));
+        this.ApprovalResponse(await ReviewCommand.ReviewAsync(id, false, request.Comment, cancellationToken), ConflictProblem);
 
     [HttpPost("sheets/{id:guid}/publish")]
     [Authorize(Roles = Publishers)]
@@ -1266,16 +1266,6 @@ public sealed class ExperimentGradesController(
 
     private ExperimentGradeAccess Access => new(db, currentUserDataScope.Current);
     private ExperimentGradeReviewCommand ReviewCommand => new(db, currentUserDataScope.Current);
-
-    private ActionResult ReviewResponse(ApprovalCommandResult result) => result.Status switch
-    {
-        ApprovalCommandStatus.Updated => NoContent(),
-        ApprovalCommandStatus.Missing => NotFound(),
-        ApprovalCommandStatus.Forbidden => Forbid(),
-        ApprovalCommandStatus.Invalid when result.Detail is not null => ValidationProblem(result.Detail),
-        ApprovalCommandStatus.Conflict when result.Detail is not null => ConflictProblem(result.Detail),
-        _ => throw new InvalidOperationException($"Unexpected experiment review result: {result.Status}")
-    };
 
     private bool CanInitialize(TeachingTask task) =>
         IsTaskOperable(task) &&

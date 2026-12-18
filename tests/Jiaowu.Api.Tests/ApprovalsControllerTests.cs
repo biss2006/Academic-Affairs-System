@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Jiaowu.Api.Modules.Approvals.Contracts;
 using Jiaowu.Api.Modules.Approvals.Application.Queries;
 using System.Globalization;
@@ -2449,6 +2450,54 @@ public sealed class ApprovalsControllerTests
     }
 
     [Theory]
+    [InlineData("zh-CN", "审批相关记录已发生变化，请刷新后重试。")]
+    [InlineData("en-US", "The approval record has changed. Refresh and try again.")]
+    public async Task AttendanceReview_ConcurrentUpdateReturnsLocalizedConflictWithoutStagedChanges(string culture, string expected)
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var db = fixture.Db;
+        var scope = new ManagerDataScope();
+        db.Users.Add(new ApplicationUser { Id = scope.Current.UserId, UserName = "concurrent-reviewer", DisplayName = "Reviewer" });
+        var sheet = new AttendanceSheet
+        {
+            TeachingTaskId = fixture.CurrentTask.Id, Name = "Attendance", AttendanceDate = DateTime.UtcNow,
+            Records = [new AttendanceRecord
+            {
+                StudentId = fixture.Student.Id, Status = AttendanceStatus.Absent,
+                AppealStatus = AttendanceAppealStatus.Pending, AppealReason = "reason"
+            }]
+        };
+        db.AttendanceSheets.Add(sheet);
+        await db.SaveChangesAsync();
+
+        // A zero-row update makes EF report a concurrency conflict after the scoped read.
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER stale_attendance BEFORE UPDATE ON AttendanceRecords
+            BEGIN SELECT RAISE(IGNORE); END;
+            """);
+        var controller = new AttendanceController(db, scope);
+        var original = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+            var result = await controller.ReviewAppeal(sheet.Id, fixture.Student.Id, new(true, "approved"), CancellationToken.None);
+            var problem = Assert.IsType<ProblemDetails>(Assert.IsType<ConflictObjectResult>(result).Value);
+            Assert.Equal(409, problem.Status);
+            Assert.Equal(expected, problem.Detail);
+        }
+        finally { CultureInfo.CurrentUICulture = original; }
+
+        Assert.Empty(db.ChangeTracker.Entries());
+        Assert.False(await db.ApprovalReviewEvents.AnyAsync());
+        Assert.False(await db.Notifications.AnyAsync());
+        Assert.Equal(AttendanceAppealStatus.Pending, (await db.AttendanceRecords.SingleAsync()).AppealStatus);
+        await db.Database.ExecuteSqlRawAsync("DROP TRIGGER stale_attendance");
+        Assert.IsType<NoContentResult>(await controller.ReviewAppeal(sheet.Id, fixture.Student.Id, new(true, "retry"), CancellationToken.None));
+        Assert.Equal("retry", (await db.ApprovalReviewEvents.SingleAsync()).Comment);
+        Assert.Single(db.Notifications);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task AttendanceReview_RecordsBothKeysAndNotifiesOnce(bool approved)
@@ -2527,10 +2576,14 @@ public sealed class ApprovalsControllerTests
         var controller = new CampusRegistrationsController(db, new StudentDataScope(userId));
         var ct = CancellationToken.None;
         Assert.IsType<NotFoundResult>(await controller.Apply(outside.Id, new("outside"), ct));
-        Assert.IsType<CreatedResult>(await controller.Apply(own.Id, new("  note  "), ct));
+        var created = Assert.IsType<CreatedResult>(await controller.Apply(own.Id, new("  note  "), ct));
         Assert.Single(db.ChangeTracker.Entries<CampusRegistrationApplication>());
         Assert.IsType<ConflictObjectResult>(await controller.Apply(own.Id, new(null), ct));
         var item = await db.CampusRegistrationApplications.AsNoTracking().SingleAsync(x => x.StudentId == fixture.Student.Id);
+        Assert.Equal($"api/campus-registrations/applications/{item.Id}", created.Location);
+        var payload = JsonSerializer.SerializeToElement(created.Value);
+        Assert.Equal(item.Id, payload.GetProperty("Id").GetGuid());
+        Assert.Equal((int)expected, payload.GetProperty("Status").GetInt32());
         Assert.Equal(own.Id, item.ProjectId);
         Assert.Equal(expected, item.Status);
         Assert.Equal("note", item.ApplicantNote);
@@ -2539,6 +2592,39 @@ public sealed class ApprovalsControllerTests
             Assert.Equal(CampusPaymentOrderStatus.Paid, Assert.Single(orders).Status);
         else
             Assert.Empty(orders);
+    }
+
+    [Fact]
+    public async Task CampusReview_ConcurrentUpdateKeepsMessageEnvelopeAndRollsBackOrder()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var db = fixture.Db;
+        var scope = new ManagerDataScope();
+        db.Users.Add(new ApplicationUser { Id = scope.Current.UserId, UserName = "campus-reviewer", DisplayName = "Reviewer" });
+        var item = new CampusRegistrationApplication
+        {
+            Project = new CampusRegistrationProject
+            {
+                Code = "STALE", Name = "Registration", Capacity = 1, RequiresReview = true, CreatedByUserId = scope.Current.UserId
+            },
+            StudentId = fixture.Student.Id, Status = CampusRegistrationApplicationStatus.PendingReview
+        };
+        db.Add(item);
+        await db.SaveChangesAsync();
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER stale_registration BEFORE UPDATE ON CampusRegistrationApplications
+            BEGIN SELECT RAISE(IGNORE); END;
+            """);
+
+        var controller = new CampusRegistrationsController(db, scope);
+        var result = await controller.Review(item.Id, new(true, "approve"), CancellationToken.None);
+        var body = JsonSerializer.SerializeToElement(Assert.IsType<ConflictObjectResult>(result).Value);
+        Assert.Equal(Jiaowu.Api.Infrastructure.Localization.SharedResourceText.Get("CampusRegistrations.Messages.RegistrationAlreadyHandled"),
+            body.GetProperty("message").GetString());
+        Assert.Empty(db.ChangeTracker.Entries());
+        Assert.False(await db.CampusPaymentOrders.AnyAsync());
+        Assert.False(await db.ApprovalReviewEvents.AnyAsync());
+        Assert.Equal(CampusRegistrationApplicationStatus.PendingReview, (await db.CampusRegistrationApplications.SingleAsync()).Status);
     }
 
     [Theory]
@@ -2601,8 +2687,10 @@ public sealed class ApprovalsControllerTests
         var review = new TeacherCourseApplicationsController(db, manager);
         var request = new TeacherCourseApplicationRequest(fixture.CurrentTerm.Id, fixture.CurrentCourse.Id, "  first  ");
         var ct = CancellationToken.None;
-        Assert.IsType<CreatedResult>(await mine.Submit(request, ct));
+        var created = Assert.IsType<CreatedResult>(await mine.Submit(request, ct));
         var item = await db.TeacherCourseApplications.AsNoTracking().SingleAsync();
+        Assert.Equal(string.Empty, created.Location);
+        Assert.Equal(item.Id, JsonSerializer.SerializeToElement(created.Value).GetProperty("Id").GetGuid());
         Assert.Equal("first", item.Statement);
         Assert.IsType<ConflictObjectResult>(await mine.Submit(request, ct));
         Assert.IsType<NoContentResult>(await mine.Withdraw(item.Id, ct));
@@ -2619,7 +2707,8 @@ public sealed class ApprovalsControllerTests
         var assignment = new TeacherCourseAssignmentRequest(request.AcademicTermId, teacher.Id, request.CourseId, " assigned ");
         var outside = new TeacherCourseApplicationsController(db, new CollegeDataScope(Guid.NewGuid()));
         Assert.IsType<ValidationProblemDetails>(Assert.IsAssignableFrom<ObjectResult>(await outside.Assign(assignment, ct)).Value);
-        Assert.IsType<OkObjectResult>(await review.Assign(assignment, ct));
+        var assigned = Assert.IsType<OkObjectResult>(await review.Assign(assignment, ct));
+        Assert.Equal(item.Id, JsonSerializer.SerializeToElement(assigned.Value).GetProperty("Id").GetGuid());
         Assert.IsType<ConflictObjectResult>(await review.Assign(assignment, ct));
         Assert.IsType<ConflictObjectResult>(await mine.Withdraw(item.Id, ct));
         var stored = await db.TeacherCourseApplications.AsNoTracking().SingleAsync();

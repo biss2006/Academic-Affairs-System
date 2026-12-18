@@ -86,19 +86,8 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
     [HttpPost("projects/{id:guid}/apply")]
     [Authorize(Roles = SystemRoles.Student)]
     [ApprovalWindow("CampusRegistration")]
-    public async Task<ActionResult> Apply(Guid id, ApplyRequest request, CancellationToken ct)
-    {
-        var result = await Commands.ApplyAsync(id, request.Note, ct);
-        return result.Status switch
-        {
-            ApprovalCommandStatus.Created => Created($"api/campus-registrations/applications/{result.Id}",
-                new { result.Id, Status = result.ApplicationStatus }),
-            ApprovalCommandStatus.Invalid => BadRequest(new { message = result.Detail }),
-            ApprovalCommandStatus.Missing => NotFound(),
-            ApprovalCommandStatus.Conflict => Conflict(new { message = result.Detail }),
-            _ => throw new InvalidOperationException($"Unexpected campus application result: {result.Status}")
-        };
-    }
+    public async Task<ActionResult> Apply(Guid id, ApplyRequest request, CancellationToken ct) =>
+        this.CampusResponse(await Commands.ApplyAsync(id, request.Note, ct));
 
     [HttpGet("mine")]
     [Authorize(Roles = SystemRoles.Student)]
@@ -354,18 +343,8 @@ public sealed class CampusRegistrationsController(AppDbContext db, ICurrentUserD
 
     [HttpPost("applications/{id:guid}/review")]
     [Authorize(Roles = Managers)]
-    public async Task<ActionResult> Review(Guid id, ReviewRequest request, CancellationToken ct)
-    {
-        var result = await Commands.ReviewAsync(id, request.Approved, request.Comment, ct);
-        return result.Status switch
-        {
-            ApprovalCommandStatus.Updated => NoContent(),
-            ApprovalCommandStatus.Missing => NotFound(),
-            ApprovalCommandStatus.Forbidden => Forbid(),
-            ApprovalCommandStatus.Conflict => Conflict(new { message = result.Detail }),
-            _ => throw new InvalidOperationException($"Unexpected campus review result: {result.Status}")
-        };
-    }
+    public async Task<ActionResult> Review(Guid id, ReviewRequest request, CancellationToken ct) =>
+        this.CampusResponse(await Commands.ReviewAsync(id, request.Approved, request.Comment, ct));
 
     [HttpPost("orders/{id:guid}/confirm-offline")]
     [Authorize(Roles = Managers)]
