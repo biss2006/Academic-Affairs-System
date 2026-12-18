@@ -23,13 +23,7 @@ public sealed class ApprovalArchiveSettingsController(AppDbContext db) : Control
     public async Task<IActionResult> Put(string type, ApprovalArchiveSettingsRequest request, CancellationToken ct)
     {
         var result = await new ApprovalSettingsCommand(db).SaveArchiveAsync(type, request.Departments, ct);
-        return result switch
-        {
-            ApprovalSettingResult.UnknownType => NotFound(),
-            ApprovalSettingResult.Invalid error => BadRequest(new { message = error.Message }),
-            ApprovalSettingResult.Saved => NoContent(),
-            _ => throw new ArgumentOutOfRangeException(nameof(result))
-        };
+        return this.ApprovalMessageResponse(result);
     }
 
     public static Task<string[]> ReadAsync(AppDbContext db, string type, CancellationToken ct) =>

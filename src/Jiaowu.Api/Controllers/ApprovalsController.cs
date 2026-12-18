@@ -53,26 +53,6 @@ public sealed partial class ApprovalsController(
 
     private GradeModificationCommand GradeChanges => new(db, QueryScope, new GradeCorrectionPolicy(), studentAcademicStatistics);
 
-    private ActionResult GradeResponse(GradeChangeResult result) => result switch
-    {
-        GradeChangeResult.Created created => Created("", new { created.Id }),
-        GradeChangeResult.Saved => NoContent(),
-        GradeChangeResult.Missing => NotFound(),
-        GradeChangeResult.Conflict conflict => ConflictProblem(conflict.Detail),
-        GradeChangeResult.Invalid invalid => ValidationProblem(invalid.Detail),
-        _ => throw new ArgumentOutOfRangeException(nameof(result))
-    };
-
-    private ActionResult ReviewResponse(CourseReviewResult result) => result switch
-    {
-        CourseReviewResult.Saved => NoContent(),
-        CourseReviewResult.Missing => NotFound(),
-        CourseReviewResult.Forbidden => Forbid(),
-        CourseReviewResult.Processed => ConflictProblem(SharedResourceText.Get("Approvals.Request.AlreadyProcessed")),
-        CourseReviewResult.PublishedGrade => ConflictProblem(SharedResourceText.Get("Approvals.Course.PublishedGrade")),
-        _ => throw new ArgumentOutOfRangeException(nameof(result))
-    };
-
     [HttpGet("workflow-settings")]
     [Authorize(Roles = SystemRoles.SuperAdmin)]
     public async Task<ActionResult> GetWorkflowSettings(CancellationToken ct) =>
@@ -172,12 +152,12 @@ public sealed partial class ApprovalsController(
     [HttpPost("exemptions/{id:guid}/approve")]
     [Authorize(Roles = Managers)]
     public async Task<ActionResult> ApproveExemption(Guid id, CancellationToken ct, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ReviewBody? body = null) =>
-        ReviewResponse(await CourseReview.Exemption(id, true, body?.Comment, ct));
+        this.ApprovalResponse(await CourseReview.Exemption(id, true, body?.Comment, ct), ConflictProblem);
 
     [HttpPost("exemptions/{id:guid}/reject")]
     [Authorize(Roles = Managers)]
     public async Task<ActionResult> RejectExemption(Guid id, [FromBody] ReviewBody body, CancellationToken ct) =>
-        ReviewResponse(await CourseReview.Exemption(id, false, body.Comment, ct));
+        this.ApprovalResponse(await CourseReview.Exemption(id, false, body.Comment, ct), ConflictProblem);
 
     // ═══════════════ Deferred Exam ═══════════════
     [HttpGet("deferred/mine")]
@@ -208,34 +188,34 @@ public sealed partial class ApprovalsController(
     [HttpPost("deferred/{id:guid}/approve")]
     [Authorize(Roles = Managers)]
     public async Task<ActionResult> ApproveDeferred(Guid id, CancellationToken ct, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ReviewBody? body = null) =>
-        ReviewResponse(await CourseReview.Deferred(id, true, body?.Comment, ct));
+        this.ApprovalResponse(await CourseReview.Deferred(id, true, body?.Comment, ct), ConflictProblem);
 
     [HttpPost("deferred/{id:guid}/reject")]
     [Authorize(Roles = Managers)]
     public async Task<ActionResult> RejectDeferred(Guid id, [FromBody] ReviewBody body, CancellationToken ct) =>
-        ReviewResponse(await CourseReview.Deferred(id, false, body.Comment, ct));
+        this.ApprovalResponse(await CourseReview.Deferred(id, false, body.Comment, ct), ConflictProblem);
 
     // ═══════════════ Grade Modification (3-level) ═══════════════
     [HttpPost("grade-modifications")]
     [Authorize(Roles = Teachers)]
     [ApprovalWindow("GradeModification")]
     public async Task<ActionResult> ApplyGradeMod(GradeModRequest req, CancellationToken ct) =>
-        GradeResponse(await GradeChanges.ApplyAsync(req.GradeRecordId, req.RequestedScore, req.RequestedResult, req.Reason, ct));
+        this.ApprovalResponse(await GradeChanges.ApplyAsync(req.GradeRecordId, req.RequestedScore, req.RequestedResult, req.Reason, ct), ConflictProblem);
 
     [HttpPost("grade-modifications/{id:guid}/college-approve")]
     [Authorize(Roles = Managers)]
     public async Task<ActionResult> CollegeApproveGradeMod(Guid id, CancellationToken ct) =>
-        GradeResponse(await GradeChanges.CollegeApproveAsync(id, ct));
+        this.ApprovalResponse(await GradeChanges.CollegeApproveAsync(id, ct), ConflictProblem);
 
     [HttpPost("grade-modifications/{id:guid}/approve")]
     [Authorize(Roles = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin)]
     public async Task<ActionResult> FinalApproveGradeMod(Guid id, CancellationToken ct) =>
-        GradeResponse(await GradeChanges.FinalApproveAsync(id, ct));
+        this.ApprovalResponse(await GradeChanges.FinalApproveAsync(id, ct), ConflictProblem);
 
     [HttpPost("grade-modifications/{id:guid}/reject")]
     [Authorize(Roles = Managers)]
     public async Task<ActionResult> RejectGradeMod(Guid id, [FromBody] ReviewBody body, CancellationToken ct) =>
-        GradeResponse(await GradeChanges.RejectAsync(id, body.Comment, ct));
+        this.ApprovalResponse(await GradeChanges.RejectAsync(id, body.Comment, ct), ConflictProblem);
 
     // ═══════════════ Course Substitution ═══════════════
     [HttpGet("substitutions/mine")]
@@ -252,12 +232,12 @@ public sealed partial class ApprovalsController(
     [HttpPost("substitutions/{id:guid}/approve")]
     [Authorize(Roles = Managers)]
     public async Task<ActionResult> ApproveSubstitution(Guid id, CancellationToken ct, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ReviewBody? body = null) =>
-        ReviewResponse(await CourseReview.Substitution(id, true, body?.Comment, ct));
+        this.ApprovalResponse(await CourseReview.Substitution(id, true, body?.Comment, ct), ConflictProblem);
 
     [HttpPost("substitutions/{id:guid}/reject")]
     [Authorize(Roles = Managers)]
     public async Task<ActionResult> RejectSubstitution(Guid id, [FromBody] ReviewBody body, CancellationToken ct) =>
-        ReviewResponse(await CourseReview.Substitution(id, false, body.Comment, ct));
+        this.ApprovalResponse(await CourseReview.Substitution(id, false, body.Comment, ct), ConflictProblem);
 
     // ═══════════════ Student course options ═══════════════
     [HttpGet("my-courses")]

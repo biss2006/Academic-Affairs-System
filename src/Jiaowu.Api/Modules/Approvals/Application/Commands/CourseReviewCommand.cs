@@ -1,45 +1,41 @@
-using System.Data;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Auth;
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Notifications;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Jiaowu.Api.Modules.Approvals.Application.Commands;
 
-internal enum CourseReviewResult { Saved, Missing, Forbidden, Processed, PublishedGrade }
-
 internal sealed class CourseReviewCommand(AppDbContext db, CurrentUserScope current)
 {
     private readonly CourseApprovalAccess access = new(db, current);
 
-    public Task<CourseReviewResult> Exemption(Guid id, bool approve, string? comment, CancellationToken ct) =>
+    public Task<ApprovalCommandResult> Exemption(Guid id, bool approve, string? comment, CancellationToken ct) =>
         ReviewAsync(access.Exemptions.Include(x => x.TeachingTask).ThenInclude(x => x!.Course),
             id, approve, comment, ct);
 
-    public Task<CourseReviewResult> Deferred(Guid id, bool approve, string? comment, CancellationToken ct) =>
+    public Task<ApprovalCommandResult> Deferred(Guid id, bool approve, string? comment, CancellationToken ct) =>
         ReviewAsync(access.Deferred.Include(x => x.TeachingTask).ThenInclude(x => x!.Course),
             id, approve, comment, ct);
 
-    public Task<CourseReviewResult> Substitution(Guid id, bool approve, string? comment, CancellationToken ct) =>
+    public Task<ApprovalCommandResult> Substitution(Guid id, bool approve, string? comment, CancellationToken ct) =>
         ReviewAsync(access.Substitutions.Include(x => x.OriginalCourse).Include(x => x.SubstituteCourse),
             id, approve, comment, ct);
 
-    private Task<CourseReviewResult> ReviewAsync<T>(
+    private Task<ApprovalCommandResult> ReviewAsync<T>(
         IQueryable<T> source, Guid id, bool approve, string? comment, CancellationToken ct)
         where T : class, ICourseApproval =>
-        db.ExecuteInRetriableTransactionAsync(async transaction =>
+        ApprovalCommandTransaction.ExecuteAsync(db, async () =>
         {
-            var request = await source.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
-            if (request is null) return CourseReviewResult.Missing;
-            if (!access.CanReview(request.ReviewerRoleSnapshot)) return CourseReviewResult.Forbidden;
-            if (request.Status != ApprovalStatus.Submitted) return CourseReviewResult.Processed;
+            var request = await source.AsTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (request is null) return new ApprovalCommandResult(ApprovalCommandStatus.Missing);
+            if (!access.CanReview(request.ReviewerRoleSnapshot)) return new ApprovalCommandResult(ApprovalCommandStatus.Forbidden);
+            if (request.Status != ApprovalStatus.Submitted)
+                return ApprovalCommandResult.Conflict(SharedResourceText.Get("Approvals.Request.AlreadyProcessed"));
 
-            // Only start tracking a fresh write set after the scoped read has authorized this attempt.
-            db.ChangeTracker.Clear();
-            db.Entry(request).State = EntityState.Unchanged;
             if (approve && !await ApplyGradeEffectAsync(request, ct))
-                return CourseReviewResult.PublishedGrade;
+                return ApprovalCommandResult.Conflict(SharedResourceText.Get("Approvals.Course.PublishedGrade"));
 
             var review = new ApprovalReviewWriter(db, current.UserId);
             review.Record(request, approve, comment);
@@ -50,10 +46,8 @@ internal sealed class CourseReviewCommand(AppDbContext db, CurrentUserScope curr
                 var (title, content) = Message(request, approve);
                 review.Notify(userId.Value, title, content, "/approvals", NotificationCategory.Approval);
             }
-            await db.SaveChangesAsync(ct);
-            await transaction.CommitAsync(ct);
-            return CourseReviewResult.Saved;
-        }, ct, IsolationLevel.Serializable);
+            return new ApprovalCommandResult(ApprovalCommandStatus.Updated);
+        }, ct);
 
     private async Task<bool> ApplyGradeEffectAsync(ICourseApproval request, CancellationToken ct)
     {

@@ -18,11 +18,16 @@ internal static class ApprovalCommandResponses
         _ => throw new InvalidOperationException($"Unexpected approval command result: {result.Status}")
     };
 
-    // Campus registration clients use a message envelope and a resource URL for new applications.
+    // Campus registration and approval settings use a message envelope for errors.
     public static ActionResult CampusResponse(this ControllerBase controller, ApprovalCommandResult result) => result switch
     {
         CampusApplicationCreated { Id: { } id } created =>
             controller.Created($"api/campus-registrations/applications/{id}", new { Id = id, Status = created.ApplicationStatus }),
+        _ => controller.ApprovalMessageResponse(result)
+    };
+
+    public static ActionResult ApprovalMessageResponse(this ControllerBase controller, ApprovalCommandResult result) => result switch
+    {
         { Status: ApprovalCommandStatus.Invalid, Detail: { } detail } => controller.BadRequest(new { message = detail }),
         _ => controller.ApprovalResponse(result, message => controller.Conflict(new { message }))
     };

@@ -32,6 +32,20 @@ public static class NotificationService
         CancellationToken cancellationToken = default,
         NotificationCategory category = NotificationCategory.General)
     {
+        await StageToRoleAsync(db, roleName, title, content, collegeId, linkUrl, cancellationToken, category);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    internal static async Task StageToRoleAsync(
+        AppDbContext db,
+        string roleName,
+        NotificationText title,
+        NotificationText content,
+        Guid? collegeId = null,
+        string? linkUrl = null,
+        CancellationToken cancellationToken = default,
+        NotificationCategory category = NotificationCategory.General)
+    {
         var query = db.Users
             .Join(
                 db.UserRoles,
@@ -69,7 +83,7 @@ public static class NotificationService
             .Select(x => x.Id)
             .Distinct()
             .ToListAsync(cancellationToken);
-        await SendToUserIdsAsync(db, ids, title, content, linkUrl, cancellationToken, category);
+        StageToUserIds(db, ids, title, content, linkUrl, category);
     }
 
     public static async Task SendToUserIdsAsync(
@@ -81,10 +95,14 @@ public static class NotificationService
         CancellationToken cancellationToken = default,
         NotificationCategory category = NotificationCategory.General)
     {
-        foreach (var userId in userIds.Distinct())
-        {
-            db.Notifications.Add(NotificationText.Create(userId, title, content, linkUrl, category));
-        }
+        StageToUserIds(db, userIds.Distinct(), title, content, linkUrl, category);
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static void StageToUserIds(AppDbContext db, IEnumerable<Guid> userIds,
+        NotificationText title, NotificationText content, string? linkUrl, NotificationCategory category)
+    {
+        foreach (var userId in userIds)
+            db.Notifications.Add(NotificationText.Create(userId, title, content, linkUrl, category));
     }
 }

@@ -1,6 +1,4 @@
-using System.Data;
 using Jiaowu.Api.Domain.Academic;
-using Jiaowu.Api.Domain.Common;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Grades;
@@ -13,33 +11,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Jiaowu.Api.Modules.Approvals.Application.Commands;
 
-internal abstract record GradeChangeResult
-{
-    public sealed record Created(Guid Id) : GradeChangeResult;
-    public sealed record Saved : GradeChangeResult;
-    public sealed record Missing : GradeChangeResult;
-    public sealed record Conflict(string Detail) : GradeChangeResult;
-    public sealed record Invalid(string Detail) : GradeChangeResult;
-}
-
 internal sealed class GradeModificationCommand(AppDbContext db, ApprovalQueryScope scope,
     IGradeCorrectionPolicy policy, StudentAcademicStatisticsService? studentAcademicStatistics)
 {
-    private Task<GradeChangeResult> ExecuteAsync(Func<Task<GradeChangeResult>> change, CancellationToken ct)
-    {
-        var retry = false;
-        return db.ExecuteInRetriableTransactionAsync(async transaction =>
-        {
-            // A rolled-back attempt can leave saved grades and review events in the identity map.
-            if (retry) db.ChangeTracker.Clear();
-            retry = true;
-            var result = await change();
-            if (result is GradeChangeResult.Created or GradeChangeResult.Saved)
-                await transaction.CommitAsync(ct);
-            return result;
-        }, ct, IsolationLevel.Serializable);
-    }
-
     private readonly ApprovalReviewWriter review = new(db, scope.Current.UserId);
 
     private async Task<GradeModification?> FindPendingAsync(Guid id, bool includeRecord, CancellationToken ct)
@@ -49,57 +23,39 @@ internal sealed class GradeModificationCommand(AppDbContext db, ApprovalQuerySco
             query = query.Include(x => x.GradeRecord).ThenInclude(x => x!.Student)
                 .Include(x => x.GradeRecord).ThenInclude(x => x!.GradeSheet).ThenInclude(x => x!.TeachingTask).ThenInclude(x => x!.Course);
 
-        // Use the authorized database snapshot even if an earlier read tracked a different stage.
-        var change = await query.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
-        if (change is null) return null;
-        // Attach the principal first so relationship fixup cannot substitute an old tracked grade.
-        if (change.GradeRecord is { } record) TrackSnapshot(record);
-        TrackSnapshot(change);
-        return change;
+        return await query.AsTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
     }
 
-    private void TrackSnapshot<T>(T snapshot) where T : EntityBase
-    {
-        var previous = db.Set<T>().Local.FindEntry(snapshot.Id);
-        if (previous is not null)
-        {
-            if (previous.State != EntityState.Unchanged)
-                throw new InvalidOperationException("Cannot replace a grade review snapshot with unsaved changes.");
-            previous.State = EntityState.Detached;
-        }
-        db.Entry(snapshot).State = EntityState.Unchanged;
-    }
-
-    private async Task<GradeChangeResult> UnavailableAsync(Guid id, string reason, CancellationToken ct) =>
+    private async Task<ApprovalCommandResult> UnavailableAsync(Guid id, string reason, CancellationToken ct) =>
         await scope.GradeModifications.AnyAsync(x => x.Id == id, ct)
-            ? new GradeChangeResult.Conflict(SharedResourceText.Get(reason))
-            : new GradeChangeResult.Missing();
+            ? ApprovalCommandResult.Conflict(SharedResourceText.Get(reason))
+            : new ApprovalCommandResult(ApprovalCommandStatus.Missing);
 
-    public Task<GradeChangeResult> ApplyAsync(Guid recordId, decimal? score, GradeResult? result, string reason, CancellationToken ct) =>
-        ExecuteAsync(async () =>
+    public Task<ApprovalCommandResult> ApplyAsync(Guid recordId, decimal? score, GradeResult? result, string reason, CancellationToken ct) =>
+        ApprovalCommandTransaction.ExecuteAsync(db, async () =>
         {
             if (!await ApprovalWindowQueries.IsOpenAsync(db, "GradeModification", DateTime.UtcNow, ct))
-                return new GradeChangeResult.Conflict(SharedResourceText.Get("ApprovalApplicationWindows.Messages.WindowClosed"));
+                return ApprovalCommandResult.Conflict(SharedResourceText.Get("ApprovalApplicationWindows.Messages.WindowClosed"));
 
             var record = await scope.GradeChangeRecords.AsNoTracking()
                 .Include(x => x.Student)
                 .Include(x => x.GradeSheet).ThenInclude(x => x!.TeachingTask).ThenInclude(x => x!.Course)
                 .FirstOrDefaultAsync(x => x.Id == recordId, ct);
-            if (record is null) return new GradeChangeResult.Missing();
+            if (record is null) return new ApprovalCommandResult(ApprovalCommandStatus.Missing);
             if (!record.PublishedAt.HasValue &&
                 record.GradeSheet!.Status != GradeSheetStatus.Published)
-                return new GradeChangeResult.Conflict(SharedResourceText.Get("Approvals.GradeModification.PublishedOnly"));
+                return ApprovalCommandResult.Conflict(SharedResourceText.Get("Approvals.GradeModification.PublishedOnly"));
             if (record.GradeSheet!.EvaluationMethod == GradeEvaluationMethod.Percentage &&
                 score is not (>= 0 and <= 100))
-                return new GradeChangeResult.Invalid(SharedResourceText.Get("Approvals.GradeModification.ScoreRange"));
+                return ApprovalCommandResult.Invalid(SharedResourceText.Get("Approvals.GradeModification.ScoreRange"));
             if (record.GradeSheet.EvaluationMethod != GradeEvaluationMethod.Percentage &&
                 (!result.HasValue ||
                  !policy.IsResultValid(record.GradeSheet.EvaluationMethod, result)))
-                return new GradeChangeResult.Invalid(SharedResourceText.Get("Approvals.GradeModification.FinalResultRequired"));
+                return ApprovalCommandResult.Invalid(SharedResourceText.Get("Approvals.GradeModification.FinalResultRequired"));
             if (await db.GradeModifications.AnyAsync(x => x.GradeRecordId == recordId &&
                 (x.Status == GradeModificationStatus.TeacherSubmitted ||
                  x.Status == GradeModificationStatus.CollegeApproved), ct))
-                return new GradeChangeResult.Conflict(SharedResourceText.Get("Approvals.GradeModification.AlreadyPending"));
+                return ApprovalCommandResult.Conflict(SharedResourceText.Get("Approvals.GradeModification.AlreadyPending"));
             var gm = new GradeModification
             {
                 GradeRecordId = recordId,
@@ -111,9 +67,8 @@ internal sealed class GradeModificationCommand(AppDbContext db, ApprovalQuerySco
                 ApplicantUserId = scope.Current.UserId
             };
             db.GradeModifications.Add(gm);
-            await db.SaveChangesAsync(ct);
             var course = record.GradeSheet.TeachingTask!.Course!;
-            await NotificationService.SendToRoleAsync(db, SystemRoles.CollegeAdmin,
+            await NotificationService.StageToRoleAsync(db, SystemRoles.CollegeAdmin,
                 NotificationText.Resource("Notifications.Templates.Approvals.GradeChangePending"),
                 NotificationText.Resource("Notifications.Templates.Approvals.GradeChangePendingDetail",
                     record.Student!.Name, course.Name, gm.CurrentScore, gm.RequestedScore),
@@ -121,18 +76,17 @@ internal sealed class GradeModificationCommand(AppDbContext db, ApprovalQuerySco
                 linkUrl: $"/approvals?tab=pending&type=GradeModification&id={gm.Id}",
                 cancellationToken: ct,
                 category: NotificationCategory.Grade);
-            return new GradeChangeResult.Created(gm.Id);
+            return new ApprovalCommandResult(ApprovalCommandStatus.Created, Id: gm.Id);
         }, ct);
 
-    public Task<GradeChangeResult> CollegeApproveAsync(Guid id, CancellationToken ct) =>
-        ExecuteAsync(async () =>
+    public Task<ApprovalCommandResult> CollegeApproveAsync(Guid id, CancellationToken ct) =>
+        ApprovalCommandTransaction.ExecuteAsync(db, async () =>
         {
             var gm = await FindPendingAsync(id, true, ct);
             if (gm?.Status != GradeModificationStatus.TeacherSubmitted)
                 return await UnavailableAsync(id, "Approvals.GradeModification.InvalidState", ct);
             review.Record(gm, true);
-            await db.SaveChangesAsync(ct);
-            await NotificationService.SendToRoleAsync(
+            await NotificationService.StageToRoleAsync(
                 db,
                 SystemRoles.AcademicAdmin,
                 NotificationText.Resource("Notifications.Templates.Approvals.GradeChangePendingFinal"),
@@ -141,11 +95,11 @@ internal sealed class GradeModificationCommand(AppDbContext db, ApprovalQuerySco
                 linkUrl: $"/approvals?tab=pending&type=GradeModification&id={gm.Id}",
                 cancellationToken: ct,
                 category: NotificationCategory.Grade);
-            return new GradeChangeResult.Saved();
+            return new ApprovalCommandResult(ApprovalCommandStatus.Updated);
         }, ct);
 
-    public Task<GradeChangeResult> FinalApproveAsync(Guid id, CancellationToken ct) =>
-        ExecuteAsync(async () =>
+    public Task<ApprovalCommandResult> FinalApproveAsync(Guid id, CancellationToken ct) =>
+        ApprovalCommandTransaction.ExecuteAsync(db, async () =>
         {
             var gm = await FindPendingAsync(id, true, ct);
             if (gm?.Status != GradeModificationStatus.CollegeApproved)
@@ -155,6 +109,7 @@ internal sealed class GradeModificationCommand(AppDbContext db, ApprovalQuerySco
             var linkedAppeal = await db.GradeAppeals.FirstOrDefaultAsync(
                 x => x.GradeModificationId == gm.Id, ct);
             if (linkedAppeal is not null) linkedAppeal.Status = GradeAppealStatus.Resolved;
+            // Statistics read persisted grades. Flush inside the transaction before recalculating them.
             await db.SaveChangesAsync(ct);
             review.Notify(gm.ApplicantUserId,
                 NotificationText.Resource("Notifications.Templates.Approvals.GradeChangeApproved"),
@@ -170,11 +125,11 @@ internal sealed class GradeModificationCommand(AppDbContext db, ApprovalQuerySco
                     "/grades", NotificationCategory.Grade);
             }
             await RefreshGradeChangeImpactsAsync(gm.GradeRecord!, ct);
-            return new GradeChangeResult.Saved();
+            return new ApprovalCommandResult(ApprovalCommandStatus.Updated);
         }, ct);
 
-    public Task<GradeChangeResult> RejectAsync(Guid id, string? comment, CancellationToken ct) =>
-        ExecuteAsync(async () =>
+    public Task<ApprovalCommandResult> RejectAsync(Guid id, string? comment, CancellationToken ct) =>
+        ApprovalCommandTransaction.ExecuteAsync(db, async () =>
         {
             var gm = await FindPendingAsync(id, false, ct);
             if (gm is null) return await UnavailableAsync(id, "Approvals.Request.RejectionNotAllowed", ct);
@@ -198,8 +153,7 @@ internal sealed class GradeModificationCommand(AppDbContext db, ApprovalQuerySco
                         ApprovalReviewWriter.RejectionDetail(gm.ReviewComment, "Notifications.Templates.Approvals.GradeAppealCorrectionRejectedDetail"),
                         "/grades", NotificationCategory.Grade);
             }
-            await db.SaveChangesAsync(ct);
-            return new GradeChangeResult.Saved();
+            return new ApprovalCommandResult(ApprovalCommandStatus.Updated);
         }, ct);
 
     private async Task RefreshGradeChangeImpactsAsync(
@@ -255,7 +209,6 @@ internal sealed class GradeModificationCommand(AppDbContext db, ApprovalQuerySco
             await ResetOutboxAsync(BackgroundJobKind.DegreeAwardCalculation, batch.Id,
                 cancellationToken);
         }
-        await db.SaveChangesAsync(cancellationToken);
     }
 
     private async Task ResetOutboxAsync(

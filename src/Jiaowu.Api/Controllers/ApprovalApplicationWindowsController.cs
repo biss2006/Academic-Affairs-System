@@ -25,13 +25,7 @@ public sealed class ApprovalApplicationWindowsController(AppDbContext db) : Cont
     public async Task<IActionResult> Put(string type, ApprovalApplicationWindowRequest request, CancellationToken ct)
     {
         var result = await new ApprovalSettingsCommand(db).SaveWindowAsync(type, request.StartsAt, request.EndsAt, ct);
-        return result switch
-        {
-            ApprovalSettingResult.UnknownType => NotFound(),
-            ApprovalSettingResult.Invalid error => BadRequest(new { message = error.Message }),
-            ApprovalSettingResult.Saved => NoContent(),
-            _ => throw new ArgumentOutOfRangeException(nameof(result))
-        };
+        return this.ApprovalMessageResponse(result);
     }
 
     public static Task<bool> IsOpenAsync(AppDbContext db, string type, DateTime nowUtc, CancellationToken ct) =>

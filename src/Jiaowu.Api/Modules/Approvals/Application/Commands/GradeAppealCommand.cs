@@ -84,7 +84,7 @@ internal sealed class GradeAppealCommand(AppDbContext db, CurrentUserScope curre
             }
             if (modification is not null)
             {
-                await NotificationService.SendToRoleAsync(db, SystemRoles.CollegeAdmin,
+                await NotificationService.StageToRoleAsync(db, SystemRoles.CollegeAdmin,
                     NotificationText.Resource("Notifications.Templates.GradeAppeals.Forwarded"), NotificationText.Resource("Notifications.Templates.GradeAppeals.ForwardedDetail", appeal.Student!.Name),
                     collegeId: appeal.GradeRecord.GradeSheet.TeachingTask.Course!.CollegeId,
                     linkUrl: $"/approvals?tab=pending&type=GradeModification&id={modification.Id}",

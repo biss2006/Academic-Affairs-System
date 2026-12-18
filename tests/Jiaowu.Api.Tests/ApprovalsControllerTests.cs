@@ -339,6 +339,25 @@ public sealed class ApprovalsControllerTests
     }
 
     [Fact]
+    public async Task Archive_update_conflict_preserves_settings_and_returns_message()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var db = fixture.Db;
+        var controller = new ApprovalArchiveSettingsController(db);
+        Assert.IsType<NoContentResult>(await controller.Put("StudentLeave", new(["original"]), default));
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER stale_archive BEFORE UPDATE ON ApprovalArchiveSettings
+            BEGIN SELECT RAISE(IGNORE); END;
+            """);
+
+        var result = Assert.IsType<ConflictObjectResult>(await controller.Put("StudentLeave", new(["revision"]), default));
+        var message = JsonSerializer.SerializeToElement(result.Value).GetProperty("message").GetString();
+        Assert.False(string.IsNullOrWhiteSpace(message));
+        Assert.Empty(db.ChangeTracker.Entries());
+        Assert.Equal(new[] { "original" }, await ApprovalArchiveSettingsController.ReadAsync(db, "StudentLeave", default));
+    }
+
+    [Fact]
     public async Task Archive_departments_are_persisted_per_type_and_can_be_cleared()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();
@@ -516,7 +535,7 @@ public sealed class ApprovalsControllerTests
         var manager = new ApprovalsController(db, new ManagerDataScope());
         var error = await Assert.ThrowsAsync<DbUpdateException>(() => manager.ApproveExemption(request.Id, default));
         Assert.Contains("notification failure", error.InnerException?.Message);
-        db.ChangeTracker.Clear();
+        Assert.Empty(db.ChangeTracker.Entries());
         Assert.Equal(ApprovalStatus.Submitted, (await db.CourseExemptions.SingleAsync()).Status);
         Assert.Equal(82m, (await db.GradeRecords.SingleAsync()).TotalScore);
         Assert.Empty(await db.ApprovalReviewEvents.ToListAsync());
@@ -2155,6 +2174,42 @@ public sealed class ApprovalsControllerTests
     }
 
     [Fact]
+    public async Task Grade_final_concurrency_conflict_rolls_back_score_appeal_and_review_event()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var db = fixture.Db;
+        var sheet = new GradeSheet { TeachingTaskId = fixture.CurrentTask.Id, Status = GradeSheetStatus.Published };
+        var record = new GradeRecord { GradeSheetId = sheet.Id, StudentId = fixture.Student.Id, TotalScore = 60 };
+        var change = new GradeModification
+        {
+            GradeRecordId = record.Id, ApplicantUserId = fixture.Student.UserId!.Value, Reason = "Correction",
+            CurrentScore = 60, RequestedScore = 75, Status = GradeModificationStatus.CollegeApproved
+        };
+        var appeal = new GradeAppeal
+        {
+            GradeRecordId = record.Id, StudentId = fixture.Student.Id, Reason = "Review",
+            GradeModificationId = change.Id, Status = GradeAppealStatus.ModificationPending
+        };
+        db.AddRange(sheet, record, change, appeal);
+        await db.SaveChangesAsync();
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER stale_grade BEFORE UPDATE ON GradeRecords
+            BEGIN SELECT RAISE(IGNORE); END;
+            """);
+
+        var controller = new ApprovalsController(db, new ManagerDataScope());
+        var result = Assert.IsType<ConflictObjectResult>(await controller.FinalApproveGradeMod(change.Id, default));
+        Assert.Equal(409, Assert.IsType<ProblemDetails>(result.Value).Status);
+        Assert.Empty(db.ChangeTracker.Entries());
+        Assert.Equal(60m, (await db.GradeRecords.SingleAsync()).TotalScore);
+        Assert.Equal(GradeModificationStatus.CollegeApproved, (await db.GradeModifications.SingleAsync()).Status);
+        Assert.Equal(GradeAppealStatus.ModificationPending, (await db.GradeAppeals.SingleAsync()).Status);
+        Assert.False(await db.ApprovalReviewEvents.AnyAsync());
+        Assert.False(await db.Notifications.AnyAsync());
+        Assert.False(await db.CourseGradeStatisticsRefreshJobs.AnyAsync());
+    }
+
+    [Fact]
     public async Task Grade_final_review_rolls_back_when_refresh_job_cannot_be_saved()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();
@@ -2173,7 +2228,7 @@ public sealed class ApprovalsControllerTests
         var controller = new ApprovalsController(db, new ManagerDataScope());
         var error = await Assert.ThrowsAsync<DbUpdateException>(() => controller.FinalApproveGradeMod(change.Id, default));
         Assert.Contains("refresh failed", error.InnerException?.Message);
-        db.ChangeTracker.Clear();
+        Assert.Empty(db.ChangeTracker.Entries());
         Assert.Equal(60m, (await db.GradeRecords.SingleAsync()).TotalScore);
         Assert.Equal(GradeModificationStatus.CollegeApproved, (await db.GradeModifications.SingleAsync()).Status);
         Assert.False(await db.ApprovalReviewEvents.AnyAsync(x => x.ApprovalId == change.Id));
@@ -2440,13 +2495,16 @@ public sealed class ApprovalsControllerTests
 
         var outsider = new ApprovalsController(fixture.Db, new CollegeDataScope(Guid.NewGuid()));
         Assert.IsType<NotFoundResult>(await outsider.RejectExemption(exemption.Id, new ReviewBody("拒绝"), CancellationToken.None));
-        Assert.Equal(ApprovalStatus.Submitted, exemption.Status);
+        var stored = fixture.Db.CourseExemptions.AsNoTracking().Where(x => x.Id == exemption.Id);
+        Assert.Equal(ApprovalStatus.Submitted, (await stored.SingleAsync()).Status);
+        Assert.False(await fixture.Db.ApprovalReviewEvents.AnyAsync());
 
-        exemption.Status = ApprovalStatus.Approved;
-        await fixture.Db.SaveChangesAsync();
         var reviewer = new ApprovalsController(fixture.Db, new CollegeDataScope(fixture.CurrentCourse.CollegeId));
+        Assert.IsType<NoContentResult>(await reviewer.ApproveExemption(exemption.Id, CancellationToken.None));
         Assert.IsType<ConflictObjectResult>(await reviewer.RejectExemption(exemption.Id, new ReviewBody("重复操作"), CancellationToken.None));
-        Assert.Equal(ApprovalStatus.Approved, exemption.Status);
+        Assert.Equal(ApprovalStatus.Approved, (await stored.SingleAsync()).Status);
+        var decision = await fixture.Db.ApprovalReviewEvents.SingleAsync(x => x.ApprovalId == exemption.Id);
+        Assert.True(decision.Approved);
     }
 
     [Theory]
