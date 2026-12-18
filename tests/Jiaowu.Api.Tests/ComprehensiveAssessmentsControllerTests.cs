@@ -313,6 +313,13 @@ public sealed class ComprehensiveAssessmentsControllerTests
         Assert.Contains(page.Items, x => x.Id == final.Id);
         Assert.DoesNotContain(page.Items, x => x.Id == other.Id);
 
+        var pending = await new ApprovalsController(fixture.Db, scope)
+            .GetPending(1, 20, CancellationToken.None, type: "AssessmentDeclaration");
+        var items = Assert.IsType<ApprovalPendingResult>(Assert.IsType<OkObjectResult>(pending.Result).Value).Items;
+        Assert.Equal(2, items.Count);
+        Assert.Contains(items, x => x.Id == assigned.Id && x.Stage == "counselor");
+        Assert.Contains(items, x => x.Id == final.Id && x.Stage == "college");
+
         var request = new ReviewAssessmentDeclarationRequest(true, null, null);
         Assert.IsType<NotFoundResult>(await controller.ReviewDeclaration(other.Id, request, CancellationToken.None));
         Assert.IsType<NoContentResult>(await controller.ReviewDeclaration(assigned.Id, request, CancellationToken.None));
@@ -497,6 +504,71 @@ public sealed class ComprehensiveAssessmentsControllerTests
         await fixture.Db.SaveChangesAsync();
         var referencedResponse = await controller.DeleteScheme(fixture.Batch.Scheme.Id, CancellationToken.None);
         Assert.IsType<ConflictObjectResult>(referencedResponse);
+    }
+
+    [Fact]
+    public async Task AppealLists_OnlyExposeLinkedStudentOrAssignedClassAndRequireAStudentForBatchLookup()
+    {
+        await using var fixture = await Fixture.CreateAsync(includeSecondStudent: true, secondClass: true);
+        var own = new ComprehensiveAssessmentAppeal
+        {
+            ComprehensiveAssessmentBatchId = fixture.Batch.Id, StudentId = fixture.Student.Id, Reason = "own"
+        };
+        var other = new ComprehensiveAssessmentAppeal
+        {
+            ComprehensiveAssessmentBatchId = fixture.Batch.Id, StudentId = fixture.OtherStudent!.Id, Reason = "other"
+        };
+        fixture.Db.AddRange(own, other);
+        await fixture.Db.SaveChangesAsync();
+
+        async Task<int> CountAsync(ICurrentUserDataScope scope, Guid? id = null)
+        {
+            var controller = new ComprehensiveAssessmentsController(fixture.Db, scope);
+            var response = Assert.IsType<OkObjectResult>(await controller.GetAppeals(id: id));
+            return System.Text.Json.JsonSerializer.SerializeToElement(response.Value).GetProperty("Total").GetInt32();
+        }
+
+        var unlinked = new TestScope(Guid.NewGuid(), null, DataScope.Self, SystemRoles.Student);
+        Assert.Equal(0, await CountAsync(unlinked));
+        Assert.Equal(0, await CountAsync(unlinked, own.Id));
+        Assert.Equal(1, await CountAsync(fixture.StudentScope));
+        Assert.Equal(0, await CountAsync(fixture.StudentScope, other.Id));
+        Assert.Equal(1, await CountAsync(fixture.CounselorScope));
+        Assert.Equal(0, await CountAsync(fixture.CounselorScope, other.Id));
+        Assert.Equal(2, await CountAsync(fixture.ManagerScope));
+        var batches = await new ComprehensiveAssessmentsController(fixture.Db, unlinked).GetBatches(CancellationToken.None);
+        Assert.Empty(Assert.IsAssignableFrom<System.Collections.IEnumerable>(Assert.IsType<OkObjectResult>(batches).Value));
+    }
+
+    [Fact]
+    public async Task AppealReview_RejectsOutsideScopeAndDuplicateDecisionsWithoutResettingCalculationOnRejection()
+    {
+        await using var fixture = await Fixture.CreateAsync(useRetryingExecutionStrategy: true);
+        var db = fixture.Db;
+        fixture.Batch.CalculationStatus = ComprehensiveAssessmentCalculationStatus.Succeeded;
+        var appeal = new ComprehensiveAssessmentAppeal
+        {
+            ComprehensiveAssessmentBatchId = fixture.Batch.Id, StudentId = fixture.Student.Id, Reason = "Appeal"
+        };
+        db.Add(appeal);
+        await db.SaveChangesAsync();
+        var ct = CancellationToken.None;
+        var outside = new TestScope(Guid.NewGuid(), Guid.NewGuid(), DataScope.College, SystemRoles.CollegeAdmin);
+        var approve = new ReviewAssessmentAppealRequest(true, "approve");
+        Assert.IsType<NotFoundResult>(await new ComprehensiveAssessmentsController(db, outside).ReviewAppeal(appeal.Id, approve, ct));
+        Assert.IsType<NotFoundResult>(await new ComprehensiveAssessmentsController(db, fixture.CounselorScope)
+            .ReviewAppeal(appeal.Id, approve, ct));
+        var controller = new ComprehensiveAssessmentsController(db, fixture.ManagerScope);
+        Assert.IsType<NoContentResult>(await controller.ReviewAppeal(appeal.Id, new(false, "  reject  "), ct));
+        Assert.IsType<ConflictObjectResult>(await controller.ReviewAppeal(appeal.Id, approve, ct));
+        var stored = await db.ComprehensiveAssessmentAppeals.AsNoTracking().SingleAsync();
+        Assert.Equal(ComprehensiveAssessmentAppealStatus.Rejected, stored.Status);
+        var decision = await db.ApprovalReviewEvents.AsNoTracking().SingleAsync();
+        Assert.False(decision.Approved);
+        Assert.Equal("reject", decision.Comment);
+        Assert.Equal(stored.ReviewedAt, decision.ReviewedAt);
+        Assert.Equal(ComprehensiveAssessmentCalculationStatus.Succeeded,
+            (await db.ComprehensiveAssessmentBatches.AsNoTracking().SingleAsync()).CalculationStatus);
     }
 
     [Fact]

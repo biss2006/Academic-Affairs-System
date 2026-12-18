@@ -224,21 +224,23 @@ internal sealed class ApprovalPendingQueries(AppDbContext db, ApprovalQueryScope
                         x.Student!.Name, x.Reason, x.SubmittedAt,
                         x.Student.AdministrativeClass!.Major!.College!.Name, x.Status == DormitoryApplicationStatus.Submitted ? "counselor" : "dormitory"));
             }
+        }
 
-            if (!current.IsInRole(SystemRoles.StudentAffairsAdmin) || canFinalReview)
-            {
-                var declarations = scope.ComprehensiveAssessmentDeclarations.Where(x => x.Status == ComprehensiveAssessmentDeclarationStatus.CounselorApproved);
-                await AddPending("AssessmentDeclaration", declarations, x => x.SubmittedAt ?? x.CreatedAt, x => x.Id,
-                    x => new ApprovalItem(x.Id, "AssessmentDeclaration", SharedResourceText.Get("Approvals.Pending.AssessmentReview"),
-                        $"{x.Student!.Name} — {x.Title}", x.Category, x.SubmittedAt ?? x.CreatedAt,
-                        x.Student.AdministrativeClass!.Major!.College!.Name, "college"));
+        var assessments = new AssessmentReviewAccess(db, current);
+        if (assessments.CanReviewFinal)
+        {
+            var declarations = assessments.PendingDeclarations().AsNoTracking()
+                .Where(x => x.Status == ComprehensiveAssessmentDeclarationStatus.CounselorApproved);
+            await AddPending("AssessmentDeclaration", declarations, x => x.SubmittedAt ?? x.CreatedAt, x => x.Id,
+                x => new ApprovalItem(x.Id, "AssessmentDeclaration", SharedResourceText.Get("Approvals.Pending.AssessmentReview"),
+                    $"{x.Student!.Name} — {x.Title}", x.Category, x.SubmittedAt ?? x.CreatedAt,
+                    x.Student.AdministrativeClass!.Major!.College!.Name, "college"));
 
-                var assessmentAppeals = scope.ComprehensiveAssessmentAppeals.Where(x => x.Status == ComprehensiveAssessmentAppealStatus.Submitted);
-                await AddPending("AssessmentAppeal", assessmentAppeals, x => x.CreatedAt, x => x.Id,
-                    x => new ApprovalItem(x.Id, "AssessmentAppeal", SharedResourceText.Get("Approvals.Pending.AssessmentAppeal"),
-                        x.Student!.Name, x.Reason, x.CreatedAt,
-                        x.Student.AdministrativeClass!.Major!.College!.Name));
-            }
+            var appeals = assessments.ReviewableAppeals().AsNoTracking()
+                .Where(x => x.Status == ComprehensiveAssessmentAppealStatus.Submitted);
+            await AddPending("AssessmentAppeal", appeals, x => x.CreatedAt, x => x.Id,
+                x => new ApprovalItem(x.Id, "AssessmentAppeal", SharedResourceText.Get("Approvals.Pending.AssessmentAppeal"),
+                    x.Student!.Name, x.Reason, x.CreatedAt, x.Student.AdministrativeClass!.Major!.College!.Name));
         }
 
         if (current.IsInRole(SystemRoles.Counselor))
@@ -247,7 +249,8 @@ internal sealed class ApprovalPendingQueries(AppDbContext db, ApprovalQueryScope
             var changes = db.StudentStatusChanges.AsNoTracking().Where(x => x.State == StudentStatusChangeState.Submitted && x.Student!.AdministrativeClass!.CounselorUserId == userId);
             await AddPending("StudentStatusChange", changes, x => x.SubmittedAt, x => x.Id,
                 x => new ApprovalItem(x.Id, "StudentStatusChange", SharedResourceText.Get("Approvals.Pending.StatusChange"), $"{x.Student!.Name} — {ApprovalLabels.StatusChange(x.Type)}", x.Reason, x.SubmittedAt, x.Student.AdministrativeClass!.Major!.College!.Name, "counselor"));
-            var declarations = db.ComprehensiveAssessmentDeclarations.AsNoTracking().Where(x => x.Status == ComprehensiveAssessmentDeclarationStatus.Submitted && x.Student!.AdministrativeClass!.CounselorUserId == userId);
+            var declarations = assessments.PendingDeclarations().AsNoTracking()
+                .Where(x => x.Status == ComprehensiveAssessmentDeclarationStatus.Submitted);
             await AddPending("AssessmentDeclaration", declarations, x => x.SubmittedAt ?? x.CreatedAt, x => x.Id,
                 x => new ApprovalItem(x.Id, "AssessmentDeclaration", SharedResourceText.Get("Approvals.Pending.AssessmentInitial"), $"{x.Student!.Name} — {x.Title}", x.Category, x.SubmittedAt ?? x.CreatedAt, x.Student.AdministrativeClass!.Major!.College!.Name, "counselor"));
             if (!isManager)
@@ -282,16 +285,6 @@ internal sealed class ApprovalPendingQueries(AppDbContext db, ApprovalQueryScope
             var dorm = db.DormitoryApplications.AsNoTracking().Where(x => x.Status == DormitoryApplicationStatus.CounselorApproved);
             await AddPending("DormitoryApplication", dorm, x => x.SubmittedAt, x => x.Id,
                 x => new ApprovalItem(x.Id, "DormitoryApplication", SharedResourceText.Get("Approvals.Pending.Dormitory"), x.Student!.Name, x.Reason, x.SubmittedAt, x.Student.AdministrativeClass!.Major!.College!.Name, "dormitory"));
-        }
-        if (current.IsInRole(SystemRoles.StudentAffairsAdmin) &&
-            !current.IsInRole(SystemRoles.SuperAdmin) && !current.IsInRole(SystemRoles.AcademicAdmin))
-        {
-            var declarations = db.ComprehensiveAssessmentDeclarations.AsNoTracking().Where(x => x.Status == ComprehensiveAssessmentDeclarationStatus.CounselorApproved);
-            await AddPending("AssessmentDeclaration", declarations, x => x.SubmittedAt ?? x.CreatedAt, x => x.Id,
-                x => new ApprovalItem(x.Id, "AssessmentDeclaration", SharedResourceText.Get("Approvals.Pending.AssessmentReview"), $"{x.Student!.Name} — {x.Title}", x.Category, x.SubmittedAt ?? x.CreatedAt, x.Student.AdministrativeClass!.Major!.College!.Name, "college"));
-            var appeals = db.ComprehensiveAssessmentAppeals.AsNoTracking().Where(x => x.Status == ComprehensiveAssessmentAppealStatus.Submitted);
-            await AddPending("AssessmentAppeal", appeals, x => x.CreatedAt, x => x.Id,
-                x => new ApprovalItem(x.Id, "AssessmentAppeal", SharedResourceText.Get("Approvals.Pending.AssessmentAppeal"), x.Student!.Name, x.Reason, x.CreatedAt, x.Student.AdministrativeClass!.Major!.College!.Name));
         }
 
         if (isManager || current.IsInRole(SystemRoles.Leader))

@@ -62,12 +62,6 @@ internal sealed class ApprovalQueryScope(AppDbContext db, CurrentUserScope curre
     public IQueryable<DormitoryApplication> DormitoryApplications =>
         Filter<DormitoryApplication>(x => x.Student!.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId);
 
-    public IQueryable<ComprehensiveAssessmentDeclaration> ComprehensiveAssessmentDeclarations =>
-        Filter<ComprehensiveAssessmentDeclaration>(x => x.Student!.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId);
-
-    public IQueryable<ComprehensiveAssessmentAppeal> ComprehensiveAssessmentAppeals =>
-        Filter<ComprehensiveAssessmentAppeal>(x => x.Student!.AdministrativeClass!.Major!.CollegeId == current.RestrictedCollegeId);
-
     public IQueryable<TeachingImprovementPlan> TeachingImprovementPlans =>
         Filter<TeachingImprovementPlan>(x => x.TeachingTask.Course!.CollegeId == current.RestrictedCollegeId);
 }

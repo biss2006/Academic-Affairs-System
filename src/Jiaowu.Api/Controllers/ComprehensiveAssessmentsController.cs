@@ -9,6 +9,7 @@ using Jiaowu.Api.Infrastructure.Excel;
 using Jiaowu.Api.Infrastructure.Files;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Localization;
+using Jiaowu.Api.Modules.Approvals.Application;
 using Jiaowu.Api.Modules.Approvals.Application.Commands;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -30,14 +31,9 @@ public sealed class ComprehensiveAssessmentsController(
     private const string Reviewers = SchemeEditors + "," + SystemRoles.Counselor;
     private const string Readers = Reviewers + "," + SystemRoles.Leader;
 
-    private CurrentUserScope AssessmentScope
-    {
-        get
-        {
-            var current = currentUserDataScope.Current;
-            return current.IsInRole(SystemRoles.StudentAffairsAdmin) ? current with { Scope = DataScope.All } : current;
-        }
-    }
+    private AssessmentReviewAccess ReviewAccess => new(db, currentUserDataScope.Current);
+    private CurrentUserScope AssessmentScope => ReviewAccess.Current;
+    private AssessmentReviewCommand ReviewCommand => new(db, ReviewAccess);
 
     [HttpGet("schemes")]
     [Authorize(Roles = SchemeEditors)]
@@ -226,6 +222,7 @@ public sealed class ComprehensiveAssessmentsController(
                  x.Status == ComprehensiveAssessmentBatchStatus.Publicizing ||
                  x.Status == ComprehensiveAssessmentBatchStatus.Published));
         }
+        else if (AssessmentScope.Scope == DataScope.Self) query = query.Where(_ => false);
         else query = ApplyBatchScope(query);
         return Ok(await query.OrderByDescending(x => x.CreatedAt).Select(x => new
         {
@@ -1203,7 +1200,7 @@ public sealed class ComprehensiveAssessmentsController(
     {
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 10, 100);
-        var query = PendingDeclarationScope(db.ComprehensiveAssessmentDeclarations.AsNoTracking());
+        var query = ReviewAccess.PendingDeclarations().AsNoTracking();
         if (id.HasValue) query = query.Where(x => x.Id == id.Value);
         if (batchId.HasValue) query = query.Where(x => x.ComprehensiveAssessmentBatchId == batchId);
         if (!string.IsNullOrWhiteSpace(keyword))
@@ -1222,20 +1219,8 @@ public sealed class ComprehensiveAssessmentsController(
 
     [HttpPost("declarations/{id:guid}/review")]
     [Authorize(Roles = Reviewers)]
-    public Task<ActionResult> ReviewDeclaration(Guid id, ReviewAssessmentDeclarationRequest request, CancellationToken token) =>
-        ApprovalChangeTransaction.ExecuteAsync(db, async () =>
-        {
-            var item = await PendingDeclarationScope(db.ComprehensiveAssessmentDeclarations).Include(x => x.Dimension).FirstOrDefaultAsync(x => x.Id == id, token);
-            if (item is null) return NotFound();
-            if (!request.Approved && string.IsNullOrWhiteSpace(request.Comment))
-                return ValidationProblem(SharedResourceText.Get("Assessments.Review.CommentRequired"));
-            if (item.Status == ComprehensiveAssessmentDeclarationStatus.CounselorApproved && request.Approved &&
-                Math.Abs(request.ApprovedScore ?? item.ClaimedScore) > item.Dimension!.MaxScore)
-                return ValidationProblem(SharedResourceText.Get("Assessments.Review.ScoreExceedsDimensionMaximum"));
-
-            new ApprovalReviewWriter(db, AssessmentScope.UserId).Record(item, request.Approved, request.Comment, request.ApprovedScore);
-            return NoContent();
-        }, token);
+    public async Task<ActionResult> ReviewDeclaration(Guid id, ReviewAssessmentDeclarationRequest request, CancellationToken token) =>
+        ReviewResponse(await ReviewCommand.ReviewDeclarationAsync(id, request.Approved, request.ApprovedScore, request.Comment, token));
 
     [HttpPost("appeals")]
     [Authorize(Roles = SystemRoles.Student)]
@@ -1276,9 +1261,7 @@ public sealed class ComprehensiveAssessmentsController(
     {
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 10, 100);
-        var studentId = AssessmentScope.Scope == DataScope.Self ? await CurrentStudentIdAsync(token) : null;
-        var query = db.ComprehensiveAssessmentAppeals.AsNoTracking();
-        query = studentId.HasValue ? query.Where(x => x.StudentId == studentId) : ApplyAppealScope(query);
+        var query = ReviewAccess.VisibleAppeals().AsNoTracking();
         if (id.HasValue) query = query.Where(x => x.Id == id.Value);
         if (batchId.HasValue) query = query.Where(x => x.ComprehensiveAssessmentBatchId == batchId);
         if (status.HasValue) query = query.Where(x => x.Status == status);
@@ -1313,16 +1296,17 @@ public sealed class ComprehensiveAssessmentsController(
 
     [HttpPost("appeals/{id:guid}/review")]
     [Authorize(Roles = SchemeEditors)]
-    public Task<ActionResult> ReviewAppeal(Guid id, ReviewAssessmentAppealRequest request, CancellationToken token) =>
-        ApprovalChangeTransaction.ExecuteAsync(db, async () =>
-        {
-            var item = await ApplyAppealScope(db.ComprehensiveAssessmentAppeals).Include(x => x.Batch)
-                .FirstOrDefaultAsync(x => x.Id == id, token);
-            if (item is null) return NotFound();
-            if (item.Status != ComprehensiveAssessmentAppealStatus.Submitted) return ConflictProblem(SharedResourceText.Get("Assessments.Appeal.AlreadyReviewed"));
-            new ApprovalReviewWriter(db, AssessmentScope.UserId).Record(item, request.Approved, request.Comment);
-            return NoContent();
-        }, token);
+    public async Task<ActionResult> ReviewAppeal(Guid id, ReviewAssessmentAppealRequest request, CancellationToken token) =>
+        ReviewResponse(await ReviewCommand.ReviewAppealAsync(id, request.Approved, request.Comment, token));
+
+    private ActionResult ReviewResponse(ApprovalCommandResult result) => result.Status switch
+    {
+        ApprovalCommandStatus.Updated => NoContent(),
+        ApprovalCommandStatus.Missing => NotFound(),
+        ApprovalCommandStatus.Invalid when result.Detail is not null => ValidationProblem(result.Detail),
+        ApprovalCommandStatus.Conflict when result.Detail is not null => ConflictProblem(result.Detail),
+        _ => throw new InvalidOperationException($"Unexpected assessment review result: {result.Status}")
+    };
 
     private IQueryable<ComprehensiveAssessmentScheme> ScopedSchemes()
     {
@@ -1387,36 +1371,6 @@ public sealed class ComprehensiveAssessmentsController(
             return query.Where(x => x.AdministrativeClass!.CounselorUserId == current.UserId);
         if (current.Scope == DataScope.Self)
             return query.Where(x => x.UserId == current.UserId);
-        return query;
-    }
-
-    private IQueryable<ComprehensiveAssessmentDeclaration> ApplyDeclarationScope(IQueryable<ComprehensiveAssessmentDeclaration> query)
-    {
-        var current = AssessmentScope;
-        if (current.Scope == DataScope.College) return query.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == current.CollegeId);
-        if (current.Scope == DataScope.Class) return query.Where(x => x.Student!.AdministrativeClass!.CounselorUserId == current.UserId);
-        return query;
-    }
-
-    private IQueryable<ComprehensiveAssessmentDeclaration> PendingDeclarationScope(IQueryable<ComprehensiveAssessmentDeclaration> query)
-    {
-        var current = AssessmentScope;
-        var counselor = current.IsInRole(SystemRoles.Counselor);
-        var schoolReviewer = current.IsInRole(SystemRoles.SuperAdmin) ||
-            current.IsInRole(SystemRoles.AcademicAdmin) || current.IsInRole(SystemRoles.StudentAffairsAdmin);
-        var collegeReviewer = current.IsInRole(SystemRoles.CollegeAdmin) && current.CollegeId.HasValue;
-        return query.Where(x =>
-            (counselor && x.Status == ComprehensiveAssessmentDeclarationStatus.Submitted &&
-             x.Student!.AdministrativeClass!.CounselorUserId == current.UserId) ||
-            ((schoolReviewer || (collegeReviewer && x.Student!.AdministrativeClass!.Major!.CollegeId == current.CollegeId)) &&
-             x.Status == ComprehensiveAssessmentDeclarationStatus.CounselorApproved));
-    }
-
-    private IQueryable<ComprehensiveAssessmentAppeal> ApplyAppealScope(IQueryable<ComprehensiveAssessmentAppeal> query)
-    {
-        var current = AssessmentScope;
-        if (current.Scope == DataScope.College) return query.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == current.CollegeId);
-        if (current.Scope == DataScope.Class) return query.Where(x => x.Student!.AdministrativeClass!.CounselorUserId == current.UserId);
         return query;
     }
 
