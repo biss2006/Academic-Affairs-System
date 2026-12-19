@@ -10,7 +10,9 @@ internal static class GradeCommandTransaction
         CommandTransaction.ExecuteAsync(db, change,
             result => result switch
             {
-                ComponentsSubmitted or BatchSubmitted => true,
+                ComponentsSubmitted or BatchSubmitted or ExperimentScoresImported or
+                    EvaluationsApplied or GradesImported => true,
+                GradeImportErrors => false,
                 GradeEntryResult entry => entry.Status is GradeEntryStatus.Created or GradeEntryStatus.Updated,
                 _ => throw new ArgumentOutOfRangeException(nameof(result))
             },

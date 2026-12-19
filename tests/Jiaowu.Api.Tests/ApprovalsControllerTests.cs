@@ -16,7 +16,6 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;
-using System.Data.Common;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.FileProviders;
@@ -3128,46 +3127,6 @@ public sealed class ApprovalsControllerTests
             substitution.SubstituteCourseId);
     }
 
-    private sealed class SimulatedCommitFailure : Exception;
-
-    private sealed class CourseRetryStrategyFactory(ExecutionStrategyDependencies dependencies) : IExecutionStrategyFactory
-    {
-        public IExecutionStrategy Create() => new CourseRetryStrategy(dependencies);
-    }
-
-    private sealed class CourseRetryStrategy(ExecutionStrategyDependencies dependencies)
-        : ExecutionStrategy(dependencies, 1, TimeSpan.Zero)
-    {
-        protected override bool ShouldRetryOn(Exception exception) => exception is SimulatedCommitFailure;
-    }
-
-    private sealed class CommitFailureInterceptor(bool afterCommit) : DbTransactionInterceptor
-    {
-        public bool Armed { get; set; }
-        public int Failures { get; private set; }
-
-        public override ValueTask<InterceptionResult> TransactionCommittingAsync(DbTransaction transaction,
-            TransactionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default)
-        {
-            if (Armed && !afterCommit) Fail();
-            return ValueTask.FromResult(result);
-        }
-
-        public override Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData,
-            CancellationToken cancellationToken = default)
-        {
-            if (Armed && afterCommit) Fail();
-            return Task.CompletedTask;
-        }
-
-        private void Fail()
-        {
-            Armed = false;
-            Failures++;
-            throw new SimulatedCommitFailure();
-        }
-    }
-
     private sealed class ApprovalFixture : IAsyncDisposable
     {
         private ApprovalFixture(
@@ -3207,7 +3166,7 @@ public sealed class ApprovalsControllerTests
                 .UseSqlite(connection);
             if (recordCommand != null) options.LogTo(recordCommand, [RelationalEventId.CommandExecuted]);
             if (commitFailure != null)
-                options.AddInterceptors(commitFailure).ReplaceService<IExecutionStrategyFactory, CourseRetryStrategyFactory>();
+                options.AddInterceptors(commitFailure).ReplaceService<IExecutionStrategyFactory, CommitRetryStrategyFactory>();
             var db = new AppDbContext(options.Options);
             await db.Database.EnsureCreatedAsync();
 

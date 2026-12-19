@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Jiaowu.Api.Tests;
 
@@ -189,6 +190,65 @@ public sealed class GradesPaginationTests
         Assert.Contains("请核对", english.Content);
     }
 
+    private sealed class GradeUpload(Stream source, Func<Task> onCopy)
+        : FormFile(source, 0, source.Length, "file", "grades.xlsx"), IFormFile
+    {
+        public int Copies { get; private set; }
+
+        async Task IFormFile.CopyToAsync(Stream target, CancellationToken cancellationToken)
+        {
+            Copies++;
+            await onCopy();
+            await base.CopyToAsync(target, cancellationToken);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Import_ParsesOnceAndRechecksStructureOnWrite(bool changeWeights)
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var failure = new CommitFailureInterceptor(afterCommit: false);
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection).AddInterceptors(failure)
+            .ReplaceService<IExecutionStrategyFactory, CommitRetryStrategyFactory>().Options);
+        await db.Database.EnsureCreatedAsync();
+        var (_, sheet) = await SeedGradeSheetsAsync(db);
+        var controller = new GradesController(db, new AllScope());
+        var template = Assert.IsType<FileContentResult>(await controller.DownloadTemplate(sheet.Id, default));
+        using var input = new MemoryStream(template.FileContents);
+        using var workbook = new XLWorkbook(input);
+        workbook.Worksheet("成绩导入").Cell("D2").Value = 88;
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        stream.Position = 0;
+        var upload = new GradeUpload(stream, async () =>
+        {
+            Assert.Null(db.Database.CurrentTransaction);
+            if (changeWeights)
+                await db.GradeSheets.Where(x => x.Id == sheet.Id).ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.RegularWeight, 30m).SetProperty(x => x.FinalWeight, 50m));
+        });
+
+        failure.Armed = !changeWeights;
+        var result = await controller.ImportGrades(sheet.Id, upload, default);
+        Assert.Equal(1, upload.Copies);
+        if (changeWeights)
+        {
+            Assert.IsType<ConflictObjectResult>(result);
+            Assert.Empty(db.ChangeTracker.Entries());
+            Assert.False(await db.GradeRecords.AnyAsync(x => x.RegularScore != null));
+        }
+        else
+        {
+            Assert.IsType<OkObjectResult>(result);
+            Assert.Equal(1, failure.Failures);
+            Assert.Equal(1, await db.GradeRecords.CountAsync(x => x.RegularScore == 88m));
+        }
+    }
+
     [Fact]
     public async Task GradeTemplate_RoundTripsAcrossLanguages()
     {
@@ -271,6 +331,21 @@ public sealed class GradesPaginationTests
         Assert.Equal(70m, Assert.Single(saved.ItemScores).Score);
         Assert.Null((await db.GradeRecords.SingleAsync(x => x.Id == invalid.Id)).RegularScore);
         db.ChangeTracker.Clear();
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER reject_weight_change BEFORE UPDATE ON GradeSheets
+            BEGIN SELECT RAISE(ABORT, 'weight update failed'); END;
+            """);
+        var failure = await Assert.ThrowsAsync<DbUpdateException>(() => controller.UpdateWeights(
+            sheet.Id, new GradeWeightsRequest(40, 60, []), default));
+        Assert.Contains("weight update failed", failure.InnerException?.Message);
+        await db.Database.ExecuteSqlRawAsync("DROP TRIGGER reject_weight_change");
+        Assert.Empty(db.ChangeTracker.Entries());
+        await db.SaveChangesAsync();
+        Assert.Equal(weights.RegularWeight, await db.GradeSheets.Select(x => x.RegularWeight).SingleAsync());
+        Assert.Equal(70m, await db.GradeItemScores
+            .Where(x => x.GradeItemId == item.Id && x.GradeRecordId == first.Id)
+            .Select(x => x.Score).SingleAsync());
+
         Assert.IsType<NoContentResult>(await controller.UpdateWeights(
             sheet.Id, new GradeWeightsRequest(40, 60, []), default));
         db.ChangeTracker.Clear();

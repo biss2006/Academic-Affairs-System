@@ -9,22 +9,23 @@ using static Jiaowu.Api.Modules.Grades.Domain.GradeRecordRules;
 
 namespace Jiaowu.Api.Modules.Grades.Application.Commands;
 
-internal sealed record GradeImportResult(
-    GradeEntryResult? Failure = null, IReadOnlyList<string>? Errors = null, int Updated = 0, int Total = 0);
+internal sealed record GradesImported(int Updated, int Total) : GradeCommandResult;
+internal sealed record GradeImportErrors(IReadOnlyList<string> Errors) : GradeCommandResult;
 
 internal sealed class GradeImportCommand(AppDbContext db, GradeSheetAccess access)
 {
-    public async Task<GradeImportResult> ExecuteAsync(Guid id, IFormFile file, CancellationToken cancellationToken)
+    public async Task<GradeCommandResult> ExecuteAsync(Guid id, IFormFile file, CancellationToken cancellationToken)
     {
-        var sheet = await access.ForEditing()
-            .Include(x => x.Records)
-            .ThenInclude(x => x.Student)
+        // Parse once outside the retryable transaction without loading the class roster.
+        var template = await access.AccessibleSheets().AsNoTracking()
+            .Include(x => x.Items.OrderBy(item => item.SortOrder).ThenBy(item => item.Id))
+            .Include(x => x.TeachingTask)
+            .ThenInclude(x => x!.Teachers)
+            .ThenInclude(x => x.Teacher)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (sheet is null) return new GradeImportResult(Failure: GradeEntryResult.NotFound);
-        if (!access.CanEditScores(sheet.TeachingTask!)) return new GradeImportResult(Failure: GradeEntryResult.Forbidden);
-        if (sheet.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned))
-            return new GradeImportResult(Failure: GradeEntryResult.Conflict(SharedResourceText.Get("Grades.Errors.GradesCanOnlyBeImportedIntoDraftOrReturnedGradeSheets")));
-        var headers = Headers(sheet.Items.Select(item => item.Name), importing: true);
+        if (template is null) return GradeEntryResult.NotFound;
+        if (CheckAccess(template) is { } failure) return failure;
+        var headers = Headers(template.Items.Select(item => item.Name), importing: true);
 
         IReadOnlyList<ExcelRow> rows;
         try
@@ -34,11 +35,37 @@ internal sealed class GradeImportCommand(AppDbContext db, GradeSheetAccess acces
         }
         catch (InvalidDataException exception)
         {
-            return new GradeImportResult(Failure: GradeEntryResult.Invalid(exception.Message));
+            return GradeEntryResult.Invalid(exception.Message);
         }
 
         if (rows.Count == 0)
-            return new GradeImportResult(Failure: GradeEntryResult.Invalid(SharedResourceText.Get("Grades.Errors.TheExcelFileContainsNoGradesToImport")));
+            return GradeEntryResult.Invalid(SharedResourceText.Get("Grades.Errors.TheExcelFileContainsNoGradesToImport"));
+
+        return await GradeCommandTransaction.ExecuteAsync(db,
+            () => ApplyAsync(template, rows, cancellationToken), cancellationToken);
+    }
+
+    private GradeEntryResult? CheckAccess(GradeSheet sheet)
+    {
+        if (!access.CanEditScores(sheet.TeachingTask!)) return GradeEntryResult.Forbidden;
+        if (sheet.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned))
+            return GradeEntryResult.Conflict(SharedResourceText.Get("Grades.Errors.GradesCanOnlyBeImportedIntoDraftOrReturnedGradeSheets"));
+        return null;
+    }
+
+    private async Task<GradeCommandResult> ApplyAsync(
+        GradeSheet template, IReadOnlyList<ExcelRow> rows, CancellationToken cancellationToken)
+    {
+        var sheet = await access.ForEditing()
+            .Include(x => x.Records)
+            .ThenInclude(x => x.Student)
+            .FirstOrDefaultAsync(x => x.Id == template.Id, cancellationToken);
+        if (sheet is null) return GradeEntryResult.NotFound;
+        if (CheckAccess(sheet) is { } failure) return failure;
+        if (sheet.EvaluationMethod != template.EvaluationMethod ||
+            sheet.RegularWeight != template.RegularWeight || sheet.FinalWeight != template.FinalWeight ||
+            !sheet.Items.Select(ItemDefinition).SequenceEqual(template.Items.Select(ItemDefinition)))
+            return GradeEntryResult.Conflict(SharedResourceText.Get("Grades.Errors.RecordChanged"));
 
         var studentMap = sheet.Records.ToDictionary(
             x => x.Student!.StudentNumber,
@@ -50,6 +77,7 @@ internal sealed class GradeImportCommand(AppDbContext db, GradeSheetAccess acces
         // ExcelWorkbookHelper resolves both languages to the original Chinese column names.
         foreach (var row in rows)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var studentNumber = row["学号"]?.Trim();
             if (string.IsNullOrWhiteSpace(studentNumber))
             {
@@ -134,7 +162,7 @@ internal sealed class GradeImportCommand(AppDbContext db, GradeSheetAccess acces
         }
 
         if (errors.Count > 0)
-            return new GradeImportResult(Errors: errors);
+            return new GradeImportErrors(errors);
 
         foreach (var change in pending)
         {
@@ -148,9 +176,11 @@ internal sealed class GradeImportCommand(AppDbContext db, GradeSheetAccess acces
                 existing.Score = score;
             Recalculate(sheet, record);
         }
-        await db.SaveChangesAsync(cancellationToken);
-        return new GradeImportResult(Updated: pending.Count, Total: rows.Count);
+        return new GradesImported(Updated: pending.Count, Total: rows.Count);
     }
+
+    private static (Guid, string, decimal, GradeItemSourceType) ItemDefinition(GradeItem item) =>
+        (item.Id, item.Name, item.Weight, item.SourceType);
 
     private sealed record ImportedGrade(
         GradeRecord Record, decimal? Regular, decimal? Final, GradeExamStatus Status, GradeResult? Result,

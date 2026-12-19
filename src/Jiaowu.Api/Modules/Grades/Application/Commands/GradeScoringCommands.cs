@@ -15,7 +15,14 @@ internal sealed record EvaluationsApplied(int Updated) : GradeCommandResult;
 
 internal sealed class GradeScoringCommands(AppDbContext db, GradeSheetAccess access)
 {
-    public async Task<GradeCommandResult> ImportExperimentScoresAsync(
+    public Task<GradeCommandResult> ImportExperimentScoresAsync(
+        Guid id,
+        ImportExperimentScoresRequest request,
+        CancellationToken cancellationToken) =>
+        GradeCommandTransaction.ExecuteAsync(db,
+            () => ImportExperimentScoresCoreAsync(id, request, cancellationToken), cancellationToken);
+
+    private async Task<GradeCommandResult> ImportExperimentScoresCoreAsync(
         Guid id,
         ImportExperimentScoresRequest request,
         CancellationToken cancellationToken)
@@ -63,12 +70,18 @@ internal sealed class GradeScoringCommands(AppDbContext db, GradeSheetAccess acc
         }
         targetItem.SourceType = GradeItemSourceType.ExperimentSummary;
         targetItem.SourceSnapshotAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(cancellationToken);
         return new ExperimentScoresImported(aggregate.PublishedProjectCount, aggregate.Projects,
             imported, missing, locked, targetItem.SourceSnapshotAt);
     }
 
-    public async Task<GradeCommandResult> ApplyEvaluationToolAsync(
+    public Task<GradeCommandResult> ApplyEvaluationToolAsync(
+        Guid id,
+        GradeEvaluationToolRequest request,
+        CancellationToken cancellationToken) =>
+        GradeCommandTransaction.ExecuteAsync(db,
+            () => ApplyEvaluationToolCoreAsync(id, request, cancellationToken), cancellationToken);
+
+    private async Task<GradeCommandResult> ApplyEvaluationToolCoreAsync(
         Guid id,
         GradeEvaluationToolRequest request,
         CancellationToken cancellationToken)
@@ -113,7 +126,6 @@ internal sealed class GradeScoringCommands(AppDbContext db, GradeSheetAccess acc
             updated++;
         }
 
-        await db.SaveChangesAsync(cancellationToken);
         return new EvaluationsApplied(updated);
     }
 }

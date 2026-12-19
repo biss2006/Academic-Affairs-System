@@ -15,7 +15,13 @@ internal sealed class GradeEntryCommands(
     GradeSheetAccess access,
     IStringLocalizer<SharedResource>? localizer)
 {
-    public async Task<GradeEntryResult> CreateSheetAsync(
+    public Task<GradeCommandResult> CreateSheetAsync(
+        GradeSheetRequest request,
+        CancellationToken cancellationToken) =>
+        ExecuteEntryAsync(
+            () => CreateSheetCoreAsync(request, cancellationToken), cancellationToken);
+
+    private async Task<GradeCommandResult> CreateSheetCoreAsync(
         GradeSheetRequest request,
         CancellationToken cancellationToken)
     {
@@ -86,10 +92,17 @@ internal sealed class GradeEntryCommands(
             }).ToList()
         };
         db.GradeSheets.Add(sheet);
-        return await SaveAsync(sheet.Id, true, cancellationToken);
+        return new GradeEntryResult(GradeEntryStatus.Created, sheet.Id);
     }
 
-    public async Task<GradeEntryResult> UpdateWeightsAsync(
+    public Task<GradeCommandResult> UpdateWeightsAsync(
+        Guid id,
+        GradeWeightsRequest request,
+        CancellationToken cancellationToken) =>
+        ExecuteEntryAsync(
+            () => UpdateWeightsCoreAsync(id, request, cancellationToken), cancellationToken);
+
+    private async Task<GradeCommandResult> UpdateWeightsCoreAsync(
         Guid id,
         GradeWeightsRequest request,
         CancellationToken cancellationToken)
@@ -139,10 +152,17 @@ internal sealed class GradeEntryCommands(
             Recalculate(sheet, record);
         }
 
-        return await SaveAsync(id, false, cancellationToken);
+        return new GradeEntryResult(GradeEntryStatus.Updated, id);
     }
 
-    public async Task<GradeEntryResult> UpdateRecordsAsync(
+    public Task<GradeCommandResult> UpdateRecordsAsync(
+        Guid id,
+        GradeRecordsRequest request,
+        CancellationToken cancellationToken) =>
+        ExecuteEntryAsync(
+            () => UpdateRecordsCoreAsync(id, request, cancellationToken), cancellationToken);
+
+    private async Task<GradeCommandResult> UpdateRecordsCoreAsync(
         Guid id,
         GradeRecordsRequest request,
         CancellationToken cancellationToken)
@@ -239,20 +259,19 @@ internal sealed class GradeEntryCommands(
             record.Notes = Normalize(item.Notes);
             Recalculate(sheet, record);
         }
-        return await SaveAsync(id, false, cancellationToken);
+        return new GradeEntryResult(GradeEntryStatus.Updated, id);
     }
 
-    private async Task<GradeEntryResult> SaveAsync(
-        Guid id,
-        bool created,
-        CancellationToken cancellationToken)
+    private async Task<GradeCommandResult> ExecuteEntryAsync(
+        Func<Task<GradeCommandResult>> change, CancellationToken cancellationToken)
     {
         try
         {
-            await db.SaveChangesAsync(cancellationToken);
-            return new GradeEntryResult(created ? GradeEntryStatus.Created : GradeEntryStatus.Updated, id);
+            return await GradeCommandTransaction.ExecuteAsync(db, change, cancellationToken);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (
+            ex.InnerException is MySql.Data.MySqlClient.MySqlException { Number: 1062 or 1451 or 1452 } or
+                Microsoft.Data.Sqlite.SqliteException { SqliteExtendedErrorCode: 1555 or 2067 or 787 })
         {
             return GradeEntryResult.Conflict(SharedResourceText.Get("Grades.Errors.TheGradeSheetAlreadyExistsOrItsStudentsOrTeachingClassHaveChanged"));
         }

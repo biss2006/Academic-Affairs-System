@@ -72,7 +72,7 @@ public sealed class GradesController(
     public async Task<ActionResult> CreateSheet(
         GradeSheetRequest request,
         CancellationToken cancellationToken) =>
-        EntryResponse(await EntryCommands.CreateSheetAsync(request, cancellationToken));
+        CommandResponse(await EntryCommands.CreateSheetAsync(request, cancellationToken));
 
     [HttpGet("sheets/{id:guid}")]
     [Authorize(Roles = SheetUsers)]
@@ -95,7 +95,7 @@ public sealed class GradesController(
         Guid id,
         GradeWeightsRequest request,
         CancellationToken cancellationToken) =>
-        EntryResponse(await EntryCommands.UpdateWeightsAsync(id, request, cancellationToken));
+        CommandResponse(await EntryCommands.UpdateWeightsAsync(id, request, cancellationToken));
 
     [HttpPut("sheets/{id:guid}/records")]
     [Authorize(Roles = SheetUsers)]
@@ -103,7 +103,7 @@ public sealed class GradesController(
         Guid id,
         GradeRecordsRequest request,
         CancellationToken cancellationToken) =>
-        EntryResponse(await EntryCommands.UpdateRecordsAsync(id, request, cancellationToken));
+        CommandResponse(await EntryCommands.UpdateRecordsAsync(id, request, cancellationToken));
 
     [HttpPost("sheets/{id:guid}/partial-submit")]
     [Authorize(Roles = SheetUsers)]
@@ -219,13 +219,8 @@ public sealed class GradesController(
     public async Task<ActionResult> ImportGrades(
         Guid id,
         IFormFile file,
-        CancellationToken cancellationToken)
-    {
-        var result = await new GradeImportCommand(db, access).ExecuteAsync(id, file, cancellationToken);
-        if (result.Failure is not null) return EntryResponse(result.Failure);
-        if (result.Errors is not null) return ImportValidationProblem(result.Errors);
-        return Ok(new { updated = result.Updated, total = result.Total });
-    }
+        CancellationToken cancellationToken) =>
+        CommandResponse(await new GradeImportCommand(db, access).ExecuteAsync(id, file, cancellationToken));
 
     [HttpGet("student/transcript")]
     [Authorize(Roles = SystemRoles.Student)]
@@ -278,7 +273,13 @@ public sealed class GradesController(
     private GradeScoringCommands ScoringCommands => new(db, access);
 
     private ActionResult CommandResponse(GradeCommandResult result) =>
-        result is GradeEntryResult entry ? EntryResponse(entry) : Ok(result);
+        result switch
+        {
+            GradeEntryResult entry => EntryResponse(entry),
+            GradeImportErrors errors => ImportValidationProblem(errors.Errors),
+            GradesImported imported => Ok(new { updated = imported.Updated, total = imported.Total }),
+            _ => Ok(result)
+        };
 
     private ActionResult EntryResponse(GradeEntryResult result) => result.Status switch
     {
