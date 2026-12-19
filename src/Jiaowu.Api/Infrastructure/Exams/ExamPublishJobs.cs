@@ -1,4 +1,4 @@
-using Jiaowu.Api.Infrastructure.Notifications;
+using Jiaowu.Api.Modules.Experiments.Application.Commands;
 using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.System;
@@ -7,7 +7,6 @@ using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Teaching;
 using Microsoft.EntityFrameworkCore;
-using System.Text.Json;
 
 namespace Jiaowu.Api.Infrastructure.Exams;
 
@@ -29,6 +28,18 @@ public sealed class ExamPublishJobProcessor(
                 return;
             }
 
+            if (job.Kind == ExamPublishJobKind.ExperimentProjects)
+            {
+                await db.ExamPublishJobs.Where(x => x.Id == jobId && x.Status == ExamPublishJobStatus.Queued)
+                    .ExecuteUpdateAsync(update => update
+                        .SetProperty(x => x.Status, ExamPublishJobStatus.Running)
+                        .SetProperty(x => x.StartedAt, DateTime.UtcNow)
+                        .SetProperty(x => x.CurrentStep, "Experiments.Job.Running"), stoppingToken);
+                if (await new PublishProjectsJob(db).ExecuteAsync(jobId, stoppingToken))
+                    await cache.RemoveByTagAsync(AppCacheTags.Timetables, stoppingToken);
+                return;
+            }
+
             job.Status = ExamPublishJobStatus.Running;
             job.StartedAt ??= DateTime.UtcNow;
             job.CompletedAt = null;
@@ -43,9 +54,6 @@ public sealed class ExamPublishJobProcessor(
                     break;
                 case ExamPublishJobKind.MakeupExam:
                     await PublishMakeupExamAsync(job, stoppingToken);
-                    break;
-                case ExamPublishJobKind.ExperimentProjects:
-                    await PublishExperimentProjectsAsync(job, stoppingToken);
                     break;
                 default:
                     throw new InvalidOperationException(
@@ -257,67 +265,6 @@ public sealed class ExamPublishJobProcessor(
         await db.SaveChangesAsync(ct);
     }
 
-    private async Task PublishExperimentProjectsAsync(ExamPublishJob job, CancellationToken ct)
-    {
-        var ids = JsonSerializer.Deserialize<List<Guid>>(job.ProjectIdsJson ?? "[]")?
-            .Where(x => x != Guid.Empty).Distinct().ToList() ?? [];
-        if (ids.Count is 0 or > 100)
-            throw new ExamPublishValidationException("实验发布任务的数据无效。请重新提交。");
-
-        var projects = await db.ExperimentProjects
-            .Include(x => x.Sessions)
-            .ThenInclude(x => x.Instructors)
-            .Include(x => x.TeachingTask)
-            .ThenInclude(x => x!.Course)
-            .Where(x => ids.Contains(x.Id))
-            .ToListAsync(ct);
-        if (projects.Count != ids.Count)
-            throw new ExamPublishValidationException("部分实验项目不存在，请刷新后重新提交。");
-
-        foreach (var project in projects)
-        {
-            if (project.Status != ExperimentProjectStatus.Draft)
-                throw new ExamPublishValidationException("批量发布只能包含草稿实验项目。");
-            var hasSchedule = project.ArrangementMode == ExperimentArrangementMode.Centralized
-                ? project.ScheduleEntryId.HasValue || project.Sessions.Any(x => x.Status == ExperimentSessionStatus.Scheduled)
-                : project.Sessions.Any(x => x.Status == ExperimentSessionStatus.Scheduled);
-            if (!hasSchedule)
-                throw new ExamPublishValidationException($"“{project.Name}”尚未具备发布条件。");
-            if (project.Sessions.Any(x => x.Status == ExperimentSessionStatus.Scheduled &&
-                (x.SessionDate < project.StartDate || x.SessionDate > project.EndDate)))
-                throw new ExamPublishValidationException($"“{project.Name}”存在不在开放日期范围内的实验场次。");
-            if (project.ArrangementMode == ExperimentArrangementMode.SelfScheduled &&
-                (project.SelectionStartsAt is null || project.SelectionEndsAt is null ||
-                 project.SelectionStartsAt >= project.SelectionEndsAt))
-                throw new ExamPublishValidationException($"“{project.Name}”未设置有效的选课时间范围。");
-            if (project.ArrangementMode == ExperimentArrangementMode.SelfScheduled &&
-                project.Sessions.Any(x => x.Status == ExperimentSessionStatus.Scheduled &&
-                                          x.Instructors.Count == 0))
-                throw new ExamPublishValidationException($"“{project.Name}”存在未指定指导老师的实验场次。");
-        }
-
-        job.CurrentStep = "正在发布实验项目";
-        await db.SaveChangesAsync(ct);
-        var publishedAt = DateTime.UtcNow;
-        foreach (var project in projects)
-        {
-            project.Status = ExperimentProjectStatus.Published;
-            project.PublishedAt = publishedAt;
-        }
-        await db.SaveChangesAsync(ct);
-
-        foreach (var project in projects)
-        {
-            var userIds = await TeachingTaskRosterQuery.ForTask(db, project.TeachingTaskId)
-                .Where(x => x.UserId.HasValue).Select(x => x.UserId!.Value).Distinct().ToListAsync(ct);
-            if (userIds.Count == 0) continue;
-            var mode = project.ArrangementMode == ExperimentArrangementMode.Centralized ? NotificationText.Resource("Notifications.Templates.Experiments.Mode.Centralized") : NotificationText.Resource("Notifications.Templates.Experiments.Mode.SelfBooked");
-            await NotificationService.SendToUserIdsAsync(db, userIds, NotificationText.Resource("Notifications.Templates.Experiments.ProjectPublished"),
-                NotificationText.Resource("Notifications.Templates.Experiments.ProjectPublishedDetail", project.TeachingTask!.Course!.Name, project.Name, mode),
-                "/experiments", ct, NotificationCategory.Schedule);
-        }
-    }
-
     private async Task MarkFailedAsync(Guid jobId, string message)
     {
         db.ChangeTracker.Clear();
@@ -326,6 +273,20 @@ public sealed class ExamPublishJobProcessor(
             CancellationToken.None);
         if (job is null)
             return;
+
+        if (job.Kind == ExamPublishJobKind.ExperimentProjects)
+        {
+            // A retry may have committed before the original attempt observed an error.
+            await db.ExamPublishJobs.Where(x => x.Id == jobId &&
+                    x.Status != ExamPublishJobStatus.Succeeded && x.Status != ExamPublishJobStatus.Failed)
+                .ExecuteUpdateAsync(update => update
+                    .SetProperty(x => x.Status, ExamPublishJobStatus.Failed)
+                    .SetProperty(x => x.ActivePlanId, (Guid?)null)
+                    .SetProperty(x => x.CurrentStep, "Experiments.Job.Failed")
+                    .SetProperty(x => x.ErrorMessage, "Experiments.Job.Error")
+                    .SetProperty(x => x.CompletedAt, DateTime.UtcNow), CancellationToken.None);
+            return;
+        }
 
         job.Status = ExamPublishJobStatus.Failed;
         job.ActivePlanId = null;

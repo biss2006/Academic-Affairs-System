@@ -8,7 +8,7 @@ internal static class CommandTransaction
     // The command owns the scoped context. Load mutable state inside each attempt.
     public static async Task<TResult> ExecuteAsync<TResult>(
         AppDbContext db, Func<Task<TResult>> change, Func<TResult, bool> succeeded,
-        Func<TResult> concurrencyConflict, CancellationToken token)
+        Func<TResult>? concurrencyConflict, CancellationToken token)
     {
         var committed = false;
         try
@@ -26,7 +26,7 @@ internal static class CommandTransaction
                 return result;
             }, token, IsolationLevel.Serializable);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateConcurrencyException) when (concurrencyConflict is not null)
         {
             token.ThrowIfCancellationRequested();
             return concurrencyConflict();

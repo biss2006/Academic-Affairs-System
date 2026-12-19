@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Experiments.Application;
 using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Contracts;
@@ -338,24 +339,25 @@ public sealed class OperationsController(
                     x.CreatedAt >= effectiveFrom);
             if (to.HasValue) query = query.Where(x => x.CreatedAt <= to.Value);
             total += await query.CountAsync(cancellationToken);
-            rows.AddRange(await query
-                .OrderByDescending(x => x.CompletedAt ?? x.UpdatedAt)
+            var jobs = await query.OrderByDescending(x => x.CompletedAt ?? x.UpdatedAt)
                 .Take(take)
-                .Select(x => new FailedBackgroundJobItem(
-                    x.Id,
-                    "ExamPublish",
-                    x.Kind == ExamPublishJobKind.FormalExam
-                        ? "正式考试发布"
-                        : "补考发布",
-                    x.Kind == ExamPublishJobKind.FormalExam
-                        ? "正式考试计划"
-                        : "补考计划",
-                    x.ErrorMessage ?? "任务失败但未记录错误详情。",
-                    x.CreatedAt,
-                    x.StartedAt,
-                    x.CompletedAt,
-                    0))
-                .ToListAsync(cancellationToken));
+                .Select(x => new { x.Id, x.Kind, x.ErrorMessage, x.CreatedAt, x.StartedAt, x.CompletedAt })
+                .ToListAsync(cancellationToken);
+            foreach (var job in jobs)
+            {
+                var (label, context) = job.Kind switch
+                {
+                    ExamPublishJobKind.ExperimentProjects => ("Operations.Publish.Lab", "ApprovalForms.Fields.LabProject"),
+                    ExamPublishJobKind.FormalExam => ("Operations.Publish.Formal", "Operations.Publish.FormalPlan"),
+                    _ => ("Operations.Publish.Makeup", "Operations.Publish.MakeupPlan")
+                };
+                rows.Add(new FailedBackgroundJobItem(
+                    job.Id, "ExamPublish", SharedResourceText.Get(label), SharedResourceText.Get(context),
+                    job.Kind == ExamPublishJobKind.ExperimentProjects
+                        ? ExperimentPublication.ErrorMessage(job.ErrorMessage)
+                        : job.ErrorMessage ?? SharedResourceText.Get("Operations.Publish.NoDetails"),
+                    job.CreatedAt, job.StartedAt, job.CompletedAt, 0));
+            }
         }
 
         if (normalizedKind is null or "CourseGradeStatisticsRefresh")

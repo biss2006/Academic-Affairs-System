@@ -1,7 +1,12 @@
 using Jiaowu.Api.Controllers;
+using Jiaowu.Api.Modules.Experiments.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
+using Jiaowu.Api.Infrastructure.Caching;
+using Jiaowu.Api.Infrastructure.Exams;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging.Abstractions;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Timetables;
 using Microsoft.AspNetCore.Mvc;
@@ -214,7 +219,8 @@ public sealed class ExperimentsControllerTests
             CancellationToken.None);
 
         Assert.IsType<ConflictObjectResult>(result);
-        fixture.Db.ChangeTracker.Clear();
+        Assert.Empty(fixture.Db.ChangeTracker.Entries());
+        await fixture.Db.SaveChangesAsync();
         Assert.Empty(await fixture.Db.ExperimentSessions.ToListAsync());
     }
 
@@ -336,6 +342,58 @@ public sealed class ExperimentsControllerTests
             (await fixture.Db.ExperimentSessions.SingleAsync()).Status);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BatchPublication_RechecksRoleAndOnlyReportsToRequester(bool revoke)
+    {
+        await using var fixture = await ExperimentFixture.CreateAsync();
+        var db = fixture.Db;
+        var manager = fixture.Controller(fixture.ManagerScope);
+        var requester = fixture.ManagerScope.Current.UserId;
+        var role = new ApplicationRole { Id = Guid.NewGuid(), Name = SystemRoles.CollegeAdmin };
+        var assignment = new IdentityUserRole<Guid> { UserId = requester, RoleId = role.Id };
+        db.AddRange(role, assignment);
+        await db.SaveChangesAsync();
+        Assert.IsType<CreatedResult>(await manager.CreateProject(
+            fixture.ProjectRequest(ExperimentArrangementMode.Centralized), default));
+        var projectId = await db.ExperimentProjects.Select(x => x.Id).SingleAsync();
+        Assert.IsType<AcceptedResult>(await manager.PublishProjects(new([projectId]), default));
+        var jobId = await db.ExamPublishJobs.Select(x => x.Id).SingleAsync();
+        Assert.Single(await db.BackgroundJobOutboxMessages.ToListAsync());
+        var other = fixture.Controller(new FixedScope(fixture.ManagerScope.Current with { UserId = Guid.NewGuid() }));
+        Assert.IsType<NotFoundResult>(await other.GetPublishJob(jobId, default));
+        if (revoke)
+        {
+            db.Remove(assignment);
+            await db.SaveChangesAsync();
+        }
+        var processor = new ExamPublishJobProcessor(db, NoOpAppCache.Instance,
+            NullLogger<ExamPublishJobProcessor>.Instance);
+        await processor.ProcessAsync(jobId, default);
+        await processor.ProcessAsync(jobId, default);
+        db.ChangeTracker.Clear();
+        var job = await db.ExamPublishJobs.SingleAsync();
+        Assert.Equal(revoke ? ExamPublishJobStatus.Failed : ExamPublishJobStatus.Succeeded, job.Status);
+        Assert.Equal(revoke ? ExperimentProjectStatus.Draft : ExperimentProjectStatus.Published,
+            await db.ExperimentProjects.Select(x => x.Status).SingleAsync());
+        Assert.Equal(revoke ? 0 : 1, await db.Notifications.CountAsync());
+        var response = Assert.IsType<OkObjectResult>(await manager.GetPublishJob(jobId, default));
+        var view = JsonSerializer.SerializeToElement(response.Value);
+        Assert.Equal(revoke ? "发布失败" : "发布完成", view.GetProperty("CurrentStep").GetString());
+        if (revoke) Assert.Equal("Experiments.Messages.ProjectsOutsideScope", job.ErrorMessage);
+        var originalCulture = System.Globalization.CultureInfo.CurrentUICulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+            var english = Assert.IsType<OkObjectResult>(await manager.GetPublishJob(jobId, default));
+            var translated = JsonSerializer.SerializeToElement(english.Value);
+            Assert.Equal(revoke ? "Publication failed" : "Publication complete", translated.GetProperty("CurrentStep").GetString());
+            if (revoke) Assert.Contains("outside your management scope", translated.GetProperty("ErrorMessage").GetString());
+        }
+        finally { System.Globalization.CultureInfo.CurrentUICulture = originalCulture; }
+    }
+
     [Fact]
     public async Task CentralizedProject_PublishesWhenBoundToPublishedExperimentSchedule()
     {
@@ -352,6 +410,16 @@ public sealed class ExperimentsControllerTests
             fixture.SessionRequest(1, 2, 10),
             CancellationToken.None);
         Assert.IsType<ConflictObjectResult>(sessionResult);
+
+        await fixture.Db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER reject_publication_notice BEFORE INSERT ON Notifications
+            BEGIN SELECT RAISE(ABORT, 'publication notice failed'); END;
+            """);
+        var failure = await Assert.ThrowsAsync<DbUpdateException>(() => controller.PublishProject(project.Id, default));
+        Assert.Contains("publication notice failed", failure.InnerException?.Message);
+        await fixture.Db.Database.ExecuteSqlRawAsync("DROP TRIGGER reject_publication_notice");
+        Assert.Empty(fixture.Db.ChangeTracker.Entries());
+        Assert.Equal(ExperimentProjectStatus.Draft, await fixture.Db.ExperimentProjects.Select(x => x.Status).SingleAsync());
 
         var published = await controller.PublishProject(
             project.Id,

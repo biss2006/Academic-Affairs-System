@@ -87,4 +87,20 @@
   <data name="Experiments.Task.Required" xml:space="preserve"><value>请至少选择一个教学任务。</value></data>
   <data name="Experiments.Task.SameTermAndCourseRequired" xml:space="preserve"><value>批量设置仅支持同一学期、同一课程的教学任务。</value></data>
   <data name="Experiments.Task.Unavailable" xml:space="preserve"><value>教学任务不存在、未发布或不在当前管理范围内。</value></data>
+  <data name="Experiments.Project.BindBeforePublish" xml:space="preserve"><value>请先绑定已发布课表中的实验课后再发布。</value></data>
+  <data name="Experiments.Project.SessionBeforePublish" xml:space="preserve"><value>请至少安排一个有效实验场次后再发布。</value></data>
+  <data name="Experiments.Session.ActiveInstructor" xml:space="preserve"><value>指导老师必须是该教学任务的在职任课教师。</value></data>
+  <data name="Experiments.Session.CentralizedLabConflict" xml:space="preserve"><value>集中实验与相关教师或行政班的其他实验安排冲突。</value></data>
+  <data name="Experiments.Booking.CentralizedConflict" xml:space="preserve"><value>该时间与您的集中实验安排冲突。</value></data>
+  <data name="Experiments.Project.SelfScheduledBinding" xml:space="preserve"><value>自行安排的实验项目不能绑定课表实验课。</value></data>
+  <data name="Experiments.Project.CentralizedBinding" xml:space="preserve"><value>集中安排的实验项目必须绑定已发布课表中的实验课。</value></data>
+  <data name="Experiments.Project.InvalidScheduleEntry" xml:space="preserve"><value>只能绑定本教学任务已发布、已安排实验室的实验课。</value></data>
+  <data name="Experiments.Task.OutsideScope" xml:space="preserve"><value>该教学任务不在当前管理范围内。</value></data>
+  <data name="Experiments.Errors.RecordChanged" xml:space="preserve"><value>实验记录已发生变化，请刷新后重试。</value></data>
+  <data name="Experiments.Job.Queued" xml:space="preserve"><value>等待后台校验</value></data>
+  <data name="Experiments.Job.Running" xml:space="preserve"><value>正在发布实验项目</value></data>
+  <data name="Experiments.Job.Succeeded" xml:space="preserve"><value>发布完成</value></data>
+  <data name="Experiments.Job.Failed" xml:space="preserve"><value>发布失败</value></data>
+  <data name="Experiments.Job.Invalid" xml:space="preserve"><value>实验发布任务的数据无效。请重新提交。</value></data>
+  <data name="Experiments.Job.Error" xml:space="preserve"><value>实验项目发布失败，请联系管理员。</value></data>
 </root>

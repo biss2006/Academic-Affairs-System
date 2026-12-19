@@ -29,4 +29,10 @@
   <data name="Operations.Messages.UnsupportedPerformanceWindow" xml:space="preserve"><value>性能报表范围仅支持 15m、1h、24h 或 7d。</value></data>
   <data name="Plugins.Messages.VersionCannotDelete" xml:space="preserve"><value>插件版本不能删除</value></data>
   <data name="Plugins.Messages.VersionConflict" xml:space="preserve"><value>插件版本冲突</value></data>
+  <data name="Operations.Publish.Lab" xml:space="preserve"><value>实验项目发布</value></data>
+  <data name="Operations.Publish.Formal" xml:space="preserve"><value>正式考试发布</value></data>
+  <data name="Operations.Publish.FormalPlan" xml:space="preserve"><value>正式考试计划</value></data>
+  <data name="Operations.Publish.Makeup" xml:space="preserve"><value>补考发布</value></data>
+  <data name="Operations.Publish.MakeupPlan" xml:space="preserve"><value>补考计划</value></data>
+  <data name="Operations.Publish.NoDetails" xml:space="preserve"><value>任务失败但未记录错误详情。</value></data>
 </root>

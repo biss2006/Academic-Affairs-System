@@ -87,4 +87,20 @@
   <data name="Experiments.Task.Required" xml:space="preserve"><value>Select at least one teaching task.</value></data>
   <data name="Experiments.Task.SameTermAndCourseRequired" xml:space="preserve"><value>Bulk setup requires teaching tasks from the same term and course.</value></data>
   <data name="Experiments.Task.Unavailable" xml:space="preserve"><value>The teaching task does not exist, is unpublished or is outside your management scope.</value></data>
+  <data name="Experiments.Project.BindBeforePublish" xml:space="preserve"><value>Link a lab class from the published timetable before publishing.</value></data>
+  <data name="Experiments.Project.SessionBeforePublish" xml:space="preserve"><value>Schedule at least one active lab session before publishing.</value></data>
+  <data name="Experiments.Session.ActiveInstructor" xml:space="preserve"><value>Instructors must be active teachers assigned to this teaching task.</value></data>
+  <data name="Experiments.Session.CentralizedLabConflict" xml:space="preserve"><value>The centralized lab conflicts with another lab for the same teachers or administrative classes.</value></data>
+  <data name="Experiments.Booking.CentralizedConflict" xml:space="preserve"><value>This time conflicts with your centralized lab session.</value></data>
+  <data name="Experiments.Project.SelfScheduledBinding" xml:space="preserve"><value>Self-scheduled projects cannot be linked to a timetable lab.</value></data>
+  <data name="Experiments.Project.CentralizedBinding" xml:space="preserve"><value>Centralized projects must be linked to a lab in a published timetable.</value></data>
+  <data name="Experiments.Project.InvalidScheduleEntry" xml:space="preserve"><value>Select a published lab class for this teaching task with a room assigned.</value></data>
+  <data name="Experiments.Task.OutsideScope" xml:space="preserve"><value>The teaching task is outside your management scope.</value></data>
+  <data name="Experiments.Errors.RecordChanged" xml:space="preserve"><value>The lab record has changed. Refresh and try again.</value></data>
+  <data name="Experiments.Job.Queued" xml:space="preserve"><value>Awaiting validation</value></data>
+  <data name="Experiments.Job.Running" xml:space="preserve"><value>Publishing lab projects</value></data>
+  <data name="Experiments.Job.Succeeded" xml:space="preserve"><value>Publication complete</value></data>
+  <data name="Experiments.Job.Failed" xml:space="preserve"><value>Publication failed</value></data>
+  <data name="Experiments.Job.Invalid" xml:space="preserve"><value>Invalid lab publication request. Submit it again.</value></data>
+  <data name="Experiments.Job.Error" xml:space="preserve"><value>Lab publication failed. Contact an administrator.</value></data>
 </root>

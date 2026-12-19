@@ -29,4 +29,10 @@
   <data name="Operations.Messages.UnsupportedPerformanceWindow" xml:space="preserve"><value>Performance reports support only 15m, 1h, 24h, or 7d.</value></data>
   <data name="Plugins.Messages.VersionCannotDelete" xml:space="preserve"><value>The plugin version cannot be deleted</value></data>
   <data name="Plugins.Messages.VersionConflict" xml:space="preserve"><value>Plugin version conflict</value></data>
+  <data name="Operations.Publish.Lab" xml:space="preserve"><value>Lab project publication</value></data>
+  <data name="Operations.Publish.Formal" xml:space="preserve"><value>Exam publication</value></data>
+  <data name="Operations.Publish.FormalPlan" xml:space="preserve"><value>Exam plan</value></data>
+  <data name="Operations.Publish.Makeup" xml:space="preserve"><value>Makeup exam publication</value></data>
+  <data name="Operations.Publish.MakeupPlan" xml:space="preserve"><value>Makeup exam plan</value></data>
+  <data name="Operations.Publish.NoDetails" xml:space="preserve"><value>The task failed without recording error details.</value></data>
 </root>
