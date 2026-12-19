@@ -49,4 +49,20 @@
   <data name="ExcelImport.Grades.Lab" xml:space="preserve"><value>来自实验成绩汇总的分项请保留原值或留空，系统会保留已同步的分数。</value></data>
   <data name="ExcelImport.Grades.Components" xml:space="preserve"><value>本成绩单共 {0} 个分项：{1}。</value></data>
   <data name="ExcelImport.Grades.Recalculate" xml:space="preserve"><value>导入后会自动重新计算总评成绩和绩点。</value></data>
+  <data name="ExcelImport.LabGrades.Identity" xml:space="preserve"><value>请勿修改第一行列名；学号、姓名、班级列请勿修改，用于匹配本实验成绩单的学生。</value></data>
+  <data name="ExcelImport.LabGrades.Participation" xml:space="preserve"><value>参与状态填写：待登记、已完成、缺席、请假、补做 或 免做。</value></data>
+  <data name="ExcelImport.LabGrades.Scores" xml:space="preserve"><value>评分项填写 0—100 的数值，留空表示暂未录入。</value></data>
+  <data name="ExcelImport.LabGrades.Safety" xml:space="preserve"><value>安全违规填写 是 或 否；实验次数填写 1—20。</value></data>
+  <data name="ExcelImport.LabGrades.Total" xml:space="preserve"><value>实验总评（自动计算）仅供 Excel 预览；上传时系统会按评分项、参与状态和安全违规重新计算。</value></data>
+  <data name="ExcelImport.LabGrades.Submission" xml:space="preserve"><value>提交时间填写 yyyy-MM-dd HH:mm:ss；迟交填写 是 或 否。提交地址、提交时间和评语留空会清除对应内容。</value></data>
+  <data name="ExcelImport.LabGrades.Comments" xml:space="preserve"><value>教师评语对应页面上的教师总评；各评分项评语填写在对应的评分项评语列。</value></data>
+  <data name="ExcelImport.LabGrades.Items" xml:space="preserve"><value>本实验共 {0} 个评分项：{1}。</value></data>
+  <data name="ExcelImport.LabGrades.Sheet" xml:space="preserve"><value>实验成绩导入</value></data>
+  <data name="ExcelImport.LabGrades.Title" xml:space="preserve"><value>实验成绩</value></data>
+  <data name="ExcelImport.LabGrades.Status.Pending" xml:space="preserve"><value>待登记</value></data>
+  <data name="ExcelImport.LabGrades.Status.Completed" xml:space="preserve"><value>已完成</value></data>
+  <data name="ExcelImport.LabGrades.Status.Absent" xml:space="preserve"><value>缺席</value></data>
+  <data name="ExcelImport.LabGrades.Status.Excused" xml:space="preserve"><value>请假</value></data>
+  <data name="ExcelImport.LabGrades.Status.Makeup" xml:space="preserve"><value>补做</value></data>
+  <data name="ExcelImport.LabGrades.Status.Exempt" xml:space="preserve"><value>免做</value></data>
 </root>

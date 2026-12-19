@@ -1,5 +1,6 @@
 using Jiaowu.Api.Modules.Grades.Contracts;
 using Jiaowu.Api.Controllers;
+using Jiaowu.Api.Modules.Experiments.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -273,6 +274,20 @@ public sealed class ExperimentGradesControllerTests
             DataScope.College,
             new HashSet<string>([SystemRoles.CollegeAdmin])));
 
+        await fixture.Db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER reject_lab_notice BEFORE INSERT ON Notifications
+            BEGIN SELECT RAISE(ABORT, 'lab publication failed'); END;
+            """);
+        var failure = await Assert.ThrowsAsync<DbUpdateException>(() =>
+            fixture.ExperimentGrades(collegeScope).Publish(sheet.Id, default));
+        Assert.Contains("lab publication failed", failure.InnerException?.Message);
+        await fixture.Db.Database.ExecuteSqlRawAsync("DROP TRIGGER reject_lab_notice");
+        Assert.Empty(fixture.Db.ChangeTracker.Entries());
+        await fixture.Db.SaveChangesAsync();
+        Assert.False(await fixture.Db.ExperimentCourseGrades.AnyAsync());
+        Assert.Equal(ExperimentGradeSheetStatus.Approved,
+            await fixture.Db.ExperimentGradeSheets.Select(x => x.Status).SingleAsync());
+
         Assert.IsType<NoContentResult>(await fixture
             .ExperimentGrades(collegeScope)
             .Publish(sheet.Id, CancellationToken.None));
@@ -406,6 +421,43 @@ public sealed class ExperimentGradesControllerTests
         Assert.True(record.IsLate);
         Assert.Equal("操作熟练", Assert.Single(record.ItemScores).Comment);
 
+        var originalCulture = System.Globalization.CultureInfo.CurrentUICulture;
+        using var english = new MemoryStream();
+        try
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+            stream.Position = 0;
+            Assert.IsType<OkObjectResult>(await teacher.ImportRecords(sheet.Id, file, default));
+            var download = Assert.IsType<FileContentResult>(await teacher.DownloadTemplate(sheet.Id, default));
+            Assert.Contains("Import template", download.FileDownloadName);
+            using var source = new MemoryStream(download.FileContents);
+            using var book = new XLWorkbook(source);
+            var page = book.Worksheet("Lab grade import");
+            Assert.Equal("Completed", page.Cell("D2").GetString());
+            Assert.Equal("No", page.Cell("F2").GetString());
+            Assert.Equal("Yes", page.Cell("L2").GetString());
+            Assert.Contains("Absent", page.Cell("H2").FormulaA1);
+            Assert.Equal("Item comment: 操作", page.Cell("M1").GetString());
+            page.Cell("M2").Value = "跨语言评语";
+            book.SaveAs(english);
+            page.Cell("E2").Value = 11;
+            page.Cell("A3").Value = "unknown";
+            using var invalid = new MemoryStream();
+            book.SaveAs(invalid);
+            invalid.Position = 0;
+            var rejected = await teacher.ImportRecords(sheet.Id,
+                new FormFile(invalid, 0, invalid.Length, "file", "invalid.xlsx"), default);
+            Assert.IsType<ValidationProblemDetails>(Assert.IsAssignableFrom<ObjectResult>(rejected).Value);
+            Assert.Empty(fixture.Db.ChangeTracker.Entries());
+            await fixture.Db.SaveChangesAsync();
+            Assert.Equal(85m, await fixture.Db.ExperimentGradeRecords.Select(x => x.TotalScore).SingleAsync());
+        }
+        finally { System.Globalization.CultureInfo.CurrentUICulture = originalCulture; }
+
+        english.Position = 0;
+        Assert.IsType<OkObjectResult>(await teacher.ImportRecords(sheet.Id,
+            new FormFile(english, 0, english.Length, "file", "english.xlsx"), default));
+        Assert.Equal("跨语言评语", await fixture.Db.ExperimentGradeItemScores.Select(x => x.Comment).SingleAsync());
         var exported = Assert.IsType<FileContentResult>(await teacher.DownloadTemplate(sheet.Id, CancellationToken.None));
         using var exportedStream = new MemoryStream(exported.FileContents);
         using var oldWorkbook = new XLWorkbook(exportedStream);
@@ -422,7 +474,7 @@ public sealed class ExperimentGradesControllerTests
         Assert.Equal("https://example.com/report", record.SubmissionReference);
         Assert.Equal(new DateTime(2026, 11, 18, 14, 35, 42), record.SubmittedAt);
         Assert.True(record.IsLate);
-        Assert.Equal("操作熟练", Assert.Single(record.ItemScores).Comment);
+        Assert.Equal("跨语言评语", Assert.Single(record.ItemScores).Comment);
     }
 
     [Fact]
@@ -974,6 +1026,8 @@ public sealed class ExperimentGradesControllerTests
         var sheet = await fixture.Db.ExperimentGradeSheets.SingleAsync();
         Assert.Single(fixture.Db.ExperimentGradeRecords);
 
+        // Commands start with a fresh change tracker. Cancel the persisted booking.
+        booking = await fixture.Db.ExperimentBookings.SingleAsync(x => x.Id == booking.Id);
         booking.Status = ExperimentBookingStatus.Cancelled;
         booking.CancelledAt = DateTime.UtcNow;
         await fixture.Db.SaveChangesAsync();

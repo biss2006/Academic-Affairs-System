@@ -3,7 +3,7 @@ using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Persistence;
 
-namespace Jiaowu.Api.Modules.Approvals.Application;
+namespace Jiaowu.Api.Infrastructure.Grades;
 
 internal sealed class ExperimentGradeAccess(AppDbContext db, CurrentUserScope current)
 {

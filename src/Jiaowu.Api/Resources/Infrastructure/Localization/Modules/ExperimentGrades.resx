@@ -37,4 +37,5 @@
   <data name="ExperimentGrades.Sheet.SubmittedCannotEdit" xml:space="preserve"><value>成绩单提交后不能继续修改。</value></data>
   <data name="ExperimentGrades.StudentProfile.NotLinked" xml:space="preserve"><value>当前账号未关联有效学生档案。</value></data>
   <data name="ExperimentGrades.Task.ArchivedReadOnly" xml:space="preserve"><value>教学任务已归档，实验成绩仅可查看或导出，不能再操作。</value></data>
+  <data name="ExperimentGrades.Import.RubricChanged" xml:space="preserve"><value>评分方案已变化，请重新下载模板后导入。</value></data>
 </root>

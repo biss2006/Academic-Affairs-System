@@ -484,4 +484,12 @@
   <data name="Exports.Values.Exam.Exempt" xml:space="preserve"><value>Exempt</value></data>
   <data name="Exports.Values.Exam.Makeup" xml:space="preserve"><value>Makeup</value></data>
   <data name="Exports.Values.Exam.Disqualified" xml:space="preserve"><value>Disqualified</value></data>
+  <data name="Exports.Columns.LabParticipation" xml:space="preserve"><value>Participation status</value></data>
+  <data name="Exports.Columns.LabSafety" xml:space="preserve"><value>Safety violation</value></data>
+  <data name="Exports.Columns.LabAttempts" xml:space="preserve"><value>Attempts</value></data>
+  <data name="Exports.Columns.LabCalculatedTotal" xml:space="preserve"><value>Lab total (calculated)</value></data>
+  <data name="Exports.Columns.LabTeacherComment" xml:space="preserve"><value>Teacher comment</value></data>
+  <data name="Exports.Columns.LabSubmission" xml:space="preserve"><value>Submission or report URL</value></data>
+  <data name="Exports.Columns.LabLate" xml:space="preserve"><value>Late</value></data>
+  <data name="Exports.Columns.LabItemComment" xml:space="preserve"><value>Item comment: {0}</value></data>
 </root>

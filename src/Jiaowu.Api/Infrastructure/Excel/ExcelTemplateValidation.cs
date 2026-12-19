@@ -14,9 +14,10 @@ internal static class ExcelTemplateValidation
         var isAttendanceSheet = name == SharedResourceText.Get("Exports.FileNames.AttendanceSheet");
         var isGradeSheet = name == SharedResourceText.Get("ExcelImport.Grades.Sheet");
         // Only explicitly listed import sheets are configured; exports retain their existing behavior.
-        if (!isGradeSheet && !isAttendanceSheet && name is not ("数据导入" or "档案导入" or "课程库导入" or "账号导入" or
+        var isLabSheet = name == SharedResourceText.Get("ExcelImport.LabGrades.Sheet");
+        if (!isLabSheet && !isGradeSheet && !isAttendanceSheet && name is not ("数据导入" or "档案导入" or "课程库导入" or "账号导入" or
             "宿舍基础数据" or "宿舍卫生成绩导入" or "体测数据" or "其他考试成绩导入" or
-            "余额批量调整" or "学费名单导入" or "实验成绩导入")) return;
+            "余额批量调整" or "学费名单导入")) return;
 
         void Each(string header, Action<int> apply)
         {
@@ -53,6 +54,25 @@ internal static class ExcelTemplateValidation
         foreach (var header in headers.Where(h => h.Contains("编码") || h.Contains("学号") ||
                      h.Contains("工号") || h.Contains("电话") || h == "证件号码" ||
                      h is "房间号" or "床位号" or "登录账号")) Text(header);
+
+        if (isLabSheet)
+        {
+            Text(SharedResourceText.Get("Exports.Columns.StudentNumber"));
+            ListColumn(4, string.Join(",",
+                SharedResourceText.Get("ExcelImport.LabGrades.Status.Pending"),
+                SharedResourceText.Get("ExcelImport.LabGrades.Status.Completed"),
+                SharedResourceText.Get("ExcelImport.LabGrades.Status.Absent"),
+                SharedResourceText.Get("ExcelImport.LabGrades.Status.Excused"),
+                SharedResourceText.Get("ExcelImport.LabGrades.Status.Makeup"),
+                SharedResourceText.Get("ExcelImport.LabGrades.Status.Exempt")));
+            var itemCount = (headers.Count - 11) / 2;
+            for (var column = 5; column < 5 + itemCount; column++) NumberColumn(column, 0, 100);
+            var flags = string.Join(",", SharedResourceText.Get("Exports.Values.Yes"), SharedResourceText.Get("Exports.Values.No"));
+            ListColumn(5 + itemCount, flags);
+            ListColumn(11 + itemCount, flags);
+            NumberColumn(6 + itemCount, 1, 20, true);
+            return;
+        }
 
         if (isGradeSheet)
         {
@@ -114,10 +134,6 @@ internal static class ExcelTemplateValidation
                 Number("成绩", 0, (double)(maximumScore ?? 1000000000m)); List("是否合格", "合格,不合格"); break;
             case "余额批量调整": Number("调整金额", -1e100, 1e100); break;
             case "学费名单导入": Number("基础学费", 0, 1e100); Number("住宿费", 0, 1e100); break;
-            case "实验成绩导入":
-                List("参与状态", "待登记,已完成,缺席,请假,补做,免做");
-                for (var c = 5; c <= headers.ToList().IndexOf("安全违规"); c++) NumberColumn(c, 0, 100);
-                List("安全违规", "是,否"); List("迟交", "是,否"); Number("实验次数", 1, 20, true); break;
         }
     }
 

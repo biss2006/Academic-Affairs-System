@@ -49,4 +49,20 @@
   <data name="ExcelImport.Grades.Lab" xml:space="preserve"><value>Keep lab summary scores unchanged or blank. Synchronized scores are preserved.</value></data>
   <data name="ExcelImport.Grades.Components" xml:space="preserve"><value>This sheet has {0} components: {1}.</value></data>
   <data name="ExcelImport.Grades.Recalculate" xml:space="preserve"><value>Overall scores and grade points are recalculated after import.</value></data>
+  <data name="ExcelImport.LabGrades.Identity" xml:space="preserve"><value>Keep the header row and the student number, name and class columns unchanged.</value></data>
+  <data name="ExcelImport.LabGrades.Participation" xml:space="preserve"><value>Participation status must be Pending, Completed, Absent, Excused, Makeup or Exempt.</value></data>
+  <data name="ExcelImport.LabGrades.Scores" xml:space="preserve"><value>Enter scores from 0 to 100. Leave ungraded items blank.</value></data>
+  <data name="ExcelImport.LabGrades.Safety" xml:space="preserve"><value>Enter Yes or No for safety violations and 1 to 20 for attempts.</value></data>
+  <data name="ExcelImport.LabGrades.Total" xml:space="preserve"><value>Excel previews the total. The system recalculates it using scores, participation and safety violations.</value></data>
+  <data name="ExcelImport.LabGrades.Submission" xml:space="preserve"><value>Use yyyy-MM-dd HH:mm:ss for submission time and Yes or No for late submissions. Blank URLs, times and comments clear the corresponding fields.</value></data>
+  <data name="ExcelImport.LabGrades.Comments" xml:space="preserve"><value>Use Teacher comment for the overall assessment. Enter item feedback in the corresponding comment columns.</value></data>
+  <data name="ExcelImport.LabGrades.Items" xml:space="preserve"><value>This lab has {0} assessment items: {1}.</value></data>
+  <data name="ExcelImport.LabGrades.Sheet" xml:space="preserve"><value>Lab grade import</value></data>
+  <data name="ExcelImport.LabGrades.Title" xml:space="preserve"><value>Lab grades</value></data>
+  <data name="ExcelImport.LabGrades.Status.Pending" xml:space="preserve"><value>Pending</value></data>
+  <data name="ExcelImport.LabGrades.Status.Completed" xml:space="preserve"><value>Completed</value></data>
+  <data name="ExcelImport.LabGrades.Status.Absent" xml:space="preserve"><value>Absent</value></data>
+  <data name="ExcelImport.LabGrades.Status.Excused" xml:space="preserve"><value>Excused</value></data>
+  <data name="ExcelImport.LabGrades.Status.Makeup" xml:space="preserve"><value>Makeup</value></data>
+  <data name="ExcelImport.LabGrades.Status.Exempt" xml:space="preserve"><value>Exempt</value></data>
 </root>

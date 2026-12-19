@@ -484,4 +484,12 @@
   <data name="Exports.Values.Exam.Exempt" xml:space="preserve"><value>免修</value></data>
   <data name="Exports.Values.Exam.Makeup" xml:space="preserve"><value>补考</value></data>
   <data name="Exports.Values.Exam.Disqualified" xml:space="preserve"><value>取消考试资格</value></data>
+  <data name="Exports.Columns.LabParticipation" xml:space="preserve"><value>参与状态</value></data>
+  <data name="Exports.Columns.LabSafety" xml:space="preserve"><value>安全违规</value></data>
+  <data name="Exports.Columns.LabAttempts" xml:space="preserve"><value>实验次数</value></data>
+  <data name="Exports.Columns.LabCalculatedTotal" xml:space="preserve"><value>实验总评（自动计算）</value></data>
+  <data name="Exports.Columns.LabTeacherComment" xml:space="preserve"><value>教师评语</value></data>
+  <data name="Exports.Columns.LabSubmission" xml:space="preserve"><value>提交物或报告地址</value></data>
+  <data name="Exports.Columns.LabLate" xml:space="preserve"><value>迟交</value></data>
+  <data name="Exports.Columns.LabItemComment" xml:space="preserve"><value>评分项评语：{0}</value></data>
 </root>

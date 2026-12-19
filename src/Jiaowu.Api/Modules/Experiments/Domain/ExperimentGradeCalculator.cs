@@ -1,6 +1,6 @@
 using Jiaowu.Api.Domain.Academic;
 
-namespace Jiaowu.Api.Infrastructure.Grades;
+namespace Jiaowu.Api.Modules.Experiments.Domain;
 
 public static class ExperimentGradeCalculator
 {
