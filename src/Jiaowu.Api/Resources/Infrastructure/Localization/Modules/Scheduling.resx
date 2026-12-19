@@ -89,4 +89,14 @@
   <data name="Timetables.Messages.RecordNotLinked" xml:space="preserve"><value>档案未关联</value></data>
   <data name="Timetables.Messages.StudentRecordNotLinked" xml:space="preserve"><value>当前登录账号没有关联学生档案，请联系教务管理员。</value></data>
   <data name="Timetables.Messages.TeacherOrStudentNotLinked" xml:space="preserve"><value>当前登录账号没有关联教师或学生档案，请联系教务管理员。</value></data>
+  <data name="Schedules.Job.Queued" xml:space="preserve"><value>等待后台检查</value></data>
+  <data name="Schedules.Job.ReadPlan" xml:space="preserve"><value>读取排课版本</value></data>
+  <data name="Schedules.Job.CheckEntries" xml:space="preserve"><value>校验课程、节次与教室</value></data>
+  <data name="Schedules.Job.CheckTasks" xml:space="preserve"><value>校验教学任务完整性</value></data>
+  <data name="Schedules.Job.CheckConflicts" xml:space="preserve"><value>检查教师、行政班和教室冲突</value></data>
+  <data name="Schedules.Job.Write" xml:space="preserve"><value>写入正式课表</value></data>
+  <data name="Schedules.Job.Published" xml:space="preserve"><value>课表已发布</value></data>
+  <data name="Schedules.Job.Failed" xml:space="preserve"><value>检查未通过</value></data>
+  <data name="Schedules.Job.MissingTask" xml:space="preserve"><value>《{0}》{1}</value></data>
+  <data name="Schedules.Job.Changed" xml:space="preserve"><value>排课记录已发生变化，请刷新后重试。</value></data>
 </root>

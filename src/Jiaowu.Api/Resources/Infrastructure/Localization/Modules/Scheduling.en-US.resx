@@ -89,4 +89,14 @@
   <data name="Timetables.Messages.RecordNotLinked" xml:space="preserve"><value>No linked record</value></data>
   <data name="Timetables.Messages.StudentRecordNotLinked" xml:space="preserve"><value>Your account is not linked to a student record. Contact an academic administrator.</value></data>
   <data name="Timetables.Messages.TeacherOrStudentNotLinked" xml:space="preserve"><value>Your account is not linked to a teacher or student record. Contact an academic administrator.</value></data>
+  <data name="Schedules.Job.Queued" xml:space="preserve"><value>Waiting for validation</value></data>
+  <data name="Schedules.Job.ReadPlan" xml:space="preserve"><value>Loading the schedule plan</value></data>
+  <data name="Schedules.Job.CheckEntries" xml:space="preserve"><value>Checking courses, periods and rooms</value></data>
+  <data name="Schedules.Job.CheckTasks" xml:space="preserve"><value>Checking teaching task completeness</value></data>
+  <data name="Schedules.Job.CheckConflicts" xml:space="preserve"><value>Checking teacher, class and room conflicts</value></data>
+  <data name="Schedules.Job.Write" xml:space="preserve"><value>Writing the official timetable</value></data>
+  <data name="Schedules.Job.Published" xml:space="preserve"><value>Timetable published</value></data>
+  <data name="Schedules.Job.Failed" xml:space="preserve"><value>Validation failed</value></data>
+  <data name="Schedules.Job.MissingTask" xml:space="preserve"><value>{0} — {1}</value></data>
+  <data name="Schedules.Job.Changed" xml:space="preserve"><value>The schedule has changed. Refresh and try again.</value></data>
 </root>

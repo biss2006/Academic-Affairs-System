@@ -1,4 +1,5 @@
 using Jiaowu.Api.Controllers;
+using Jiaowu.Api.Modules.Scheduling.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -113,7 +114,10 @@ public sealed class SchedulesControllerTests
             });
         await db.SaveChangesAsync();
 
-        var controller = new SchedulesController(db);
+        var controller = new SchedulesController(db)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+        };
         var result = await controller.CreateEntry(
             plan.Id,
             new ScheduleEntryRequest(
@@ -134,6 +138,16 @@ public sealed class SchedulesControllerTests
         Assert.Equal(2, entries.Count);
         Assert.Equal(ScheduleEntryKind.Experiment, entries[1].Kind);
         Assert.Equal(laboratory.Id, entries[1].ClassroomId);
+
+        var queued = Assert.IsType<AcceptedAtActionResult>((await controller.AutoSchedule(plan.Id, default)).Result);
+        var response = Assert.IsType<AutomaticScheduleJobResponse>(queued.Value);
+        var repeated = Assert.IsType<AcceptedAtActionResult>((await controller.AutoSchedule(plan.Id, default)).Result);
+        Assert.Equal(response.Id, Assert.IsType<AutomaticScheduleJobResponse>(repeated.Value).Id);
+        Assert.IsType<ConflictObjectResult>((await controller.PublishPlan(plan.Id, default)).Result);
+        Assert.IsType<ConflictObjectResult>(await controller.DeleteEntry(plan.Id, entries[1].Id, default));
+        Assert.Equal(2, await db.ScheduleEntries.CountAsync());
+        Assert.Equal(response.Id, await db.AutomaticScheduleJobs.Select(x => x.Id).SingleAsync());
+        Assert.Equal(response.Id, await db.BackgroundJobOutboxMessages.Select(x => x.JobId).SingleAsync());
     }
 
     [Fact]
@@ -202,11 +216,48 @@ public sealed class SchedulesControllerTests
                 HttpContext = new DefaultHttpContext()
             }
         };
+        db.TeachingTasks.AddRange(Enumerable.Range(1, 21).Select(index => new TeachingTask
+        {
+            TaskNumber = $"OTHER-{index:00}", Name = $"待排教学班 {index}", CourseId = course.Id,
+            AcademicTermId = term.Id, Status = TeachingTaskStatus.Published
+        }));
+        await db.SaveChangesAsync();
+        var check = Assert.IsType<OkObjectResult>(await controller.Preflight(plan.Id, default));
+        var summary = System.Text.Json.JsonSerializer.SerializeToElement(check.Value);
+        Assert.Equal(22, summary.GetProperty("totalTasks").GetInt32());
+        Assert.Equal(1, summary.GetProperty("scheduledTasks").GetInt32());
+        Assert.Equal(21, summary.GetProperty("unscheduledTasks").GetInt32());
+        Assert.Equal(20, summary.GetProperty("messages").GetArrayLength());
+
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER reject_schedule_outbox BEFORE INSERT ON BackgroundJobOutboxMessages
+            BEGIN SELECT RAISE(ABORT, 'schedule outbox failed'); END;
+            """);
+        var failure = await Assert.ThrowsAsync<DbUpdateException>(() => controller.PublishPlan(plan.Id, default));
+        Assert.Contains("schedule outbox failed", failure.InnerException?.Message);
+        await db.Database.ExecuteSqlRawAsync("DROP TRIGGER reject_schedule_outbox");
+        Assert.Empty(db.ChangeTracker.Entries());
+        await db.SaveChangesAsync();
+        Assert.False(await db.BackgroundJobOutboxMessages.AnyAsync());
+        Assert.False(await db.SchedulePublishJobs.AnyAsync());
         var result = await controller.PublishPlan(plan.Id, CancellationToken.None);
 
         var accepted = Assert.IsType<AcceptedAtActionResult>(result.Result);
         var response = Assert.IsType<SchedulePublishJobResponse>(accepted.Value);
         Assert.Equal(SchedulePublishJobStatus.Queued, response.Status);
+        var duplicate = Assert.IsType<AcceptedAtActionResult>((await controller.PublishPlan(plan.Id, default)).Result);
+        Assert.Equal(response.Id, Assert.IsType<SchedulePublishJobResponse>(duplicate.Value).Id);
+        Assert.IsType<ConflictObjectResult>((await controller.AutoSchedule(plan.Id, default)).Result);
+        Assert.IsType<ConflictObjectResult>(await controller.DeletePlan(plan.Id, default));
+        Assert.False(await db.AutomaticScheduleJobs.AnyAsync());
+        var culture = System.Globalization.CultureInfo.CurrentUICulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+            var latest = Assert.IsType<OkObjectResult>((await controller.GetLatestSchedulePublishJob(plan.Id, default)).Result);
+            Assert.Equal("Waiting for validation", Assert.IsType<SchedulePublishJobResponse>(latest.Value).CurrentStep);
+        }
+        finally { System.Globalization.CultureInfo.CurrentUICulture = culture; }
         Assert.Equal(plan.Id, response.SchedulePlanId);
         Assert.Equal(
             SchedulePlanStatus.Draft,
