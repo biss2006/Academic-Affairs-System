@@ -11,20 +11,14 @@ namespace Jiaowu.Api.Modules.Approvals.Application.Commands;
 
 internal enum TaskApplicationKind { Exemption, Deferred }
 
-internal abstract record ApplicationResult
-{
-    public sealed record Created(Guid Id) : ApplicationResult;
-    public sealed record StudentMissing : ApplicationResult;
-    public sealed record Conflict(string Detail) : ApplicationResult;
-    public sealed record InvalidFile(string Detail) : ApplicationResult;
-}
+internal sealed record CourseApplicantMissing() : ApprovalCommandResult(ApprovalCommandStatus.Conflict);
 
 internal sealed class CourseApplicationCommand(AppDbContext db, Guid userId)
 {
     private readonly CourseApplicationQueries queries = new(db);
     private readonly CourseApprovalRouting routing = new(db);
 
-    public async Task<ApplicationResult> ApplyAsync(TaskApplicationKind kind, Guid taskId, string reason,
+    public async Task<ApprovalCommandResult> ApplyAsync(TaskApplicationKind kind, Guid taskId, string reason,
         IReadOnlyList<IFormFile>? files, PreparedApprovalAttachments? upload, CancellationToken ct)
     {
         await using var prepared = upload;
@@ -40,11 +34,11 @@ internal sealed class CourseApplicationCommand(AppDbContext db, Guid userId)
         {
             // Keep storage I/O outside the transaction. Recheck eligibility after the upload.
             var applicant = await queries.ApplicantAsync(userId, ct);
-            if (applicant is null) return new ApplicationResult.StudentMissing();
+            if (applicant is null) return new CourseApplicantMissing();
             var check = await CheckTaskAsync(kind, applicant.Id, taskId, ct);
             if (check.Error is not null) return check.Error;
             var error = await prepared.StageAsync(db, type, id, userId, files, ct, attachments.Add);
-            if (error is not null) return new ApplicationResult.InvalidFile(error);
+            if (error is not null) return ApprovalCommandResult.Invalid(error);
         }
 
         return await SubmitAsync(type, id, prepared, async applicant =>
@@ -75,35 +69,35 @@ internal sealed class CourseApplicationCommand(AppDbContext db, Guid userId)
                     NotificationText.Resource("Notifications.Templates.Approvals.DeferredPending"),
                     NotificationText.Resource("Notifications.Templates.Approvals.DeferredPendingDetail", applicant.Name, task.Name), ct);
             }
-            return new ApplicationResult.Created(id);
+            return new ApprovalCommandResult(ApprovalCommandStatus.Created, Id: id);
         }, ct);
     }
 
     private sealed record TaskCourse(string Name, Guid CollegeId);
 
-    private async Task<(TaskCourse? Task, ApplicationResult.Conflict? Error)> CheckTaskAsync(
+    private async Task<(TaskCourse? Task, ApprovalCommandResult? Error)> CheckTaskAsync(
         TaskApplicationKind kind, Guid studentId, Guid taskId, CancellationToken ct)
     {
         var course = await queries.AvailableTasks(studentId).Where(x => x.Id == taskId)
             .Select(x => new TaskCourse(x.Course!.Name, x.Course.CollegeId)).FirstOrDefaultAsync(ct);
         if (course is null)
-            return (null, new(SharedResourceText.Get("Approvals.Course.NotInCurrentSchedule")));
+            return (null, ApprovalCommandResult.Conflict(SharedResourceText.Get("Approvals.Course.NotInCurrentSchedule")));
         if (kind == TaskApplicationKind.Exemption && await db.CourseExemptions.AnyAsync(x =>
                 x.StudentId == studentId && x.TeachingTaskId == taskId && x.Status == ApprovalStatus.Submitted, ct))
-            return (null, new(SharedResourceText.Get("Approvals.Exemption.AlreadyPending")));
+            return (null, ApprovalCommandResult.Conflict(SharedResourceText.Get("Approvals.Exemption.AlreadyPending")));
         if (kind == TaskApplicationKind.Deferred && await db.DeferredExams.AnyAsync(x =>
                 x.StudentId == studentId && x.TeachingTaskId == taskId && x.Status == ApprovalStatus.Submitted, ct))
-            return (null, new(SharedResourceText.Get("Approvals.DeferredExam.AlreadyPending")));
+            return (null, ApprovalCommandResult.Conflict(SharedResourceText.Get("Approvals.DeferredExam.AlreadyPending")));
         return (course, null);
     }
 
-    public Task<ApplicationResult> SubstituteAsync(Guid originalId, Guid substituteId, string reason, CancellationToken ct)
+    public Task<ApprovalCommandResult> SubstituteAsync(Guid originalId, Guid substituteId, string reason, CancellationToken ct)
     {
         var id = Guid.NewGuid();
         return SubmitAsync(CourseApprovalRouting.Substitution, id, null, async applicant =>
         {
             if (originalId == substituteId)
-                return new ApplicationResult.Conflict(SharedResourceText.Get("Approvals.Substitution.CoursesMustDiffer"));
+                return ApprovalCommandResult.Conflict(SharedResourceText.Get("Approvals.Substitution.CoursesMustDiffer"));
             var isAssignedCourse = await queries.AvailableTasks(applicant.Id).AnyAsync(x => x.CourseId == originalId, ct);
             var hasFailedOriginal = !isAssignedCourse && await db.GradeRecords.AsNoTracking()
                 .AnyAsync(record =>
@@ -116,7 +110,7 @@ internal sealed class CourseApplicationCommand(AppDbContext db, Guid userId)
                     ct);
             var canReplaceOriginal = isAssignedCourse || hasFailedOriginal;
             if (!canReplaceOriginal)
-                return new ApplicationResult.Conflict(SharedResourceText.Get("Approvals.Substitution.OriginalCourseRequired"));
+                return ApprovalCommandResult.Conflict(SharedResourceText.Get("Approvals.Substitution.OriginalCourseRequired"));
             var hasPassedSubstitute = await db.GradeRecords.AsNoTracking()
                 .AnyAsync(x =>
                     x.StudentId == applicant.Id &&
@@ -126,7 +120,7 @@ internal sealed class CourseApplicationCommand(AppDbContext db, Guid userId)
                     (x.IsPassed == true || x.IsPassed == null && x.TotalScore >= 60),
                     ct);
             if (!hasPassedSubstitute)
-                return new ApplicationResult.Conflict(SharedResourceText.Get("Approvals.Substitution.PassingPublishedGradeRequired"));
+                return ApprovalCommandResult.Conflict(SharedResourceText.Get("Approvals.Substitution.PassingPublishedGradeRequired"));
             var rule = await db.CourseEquivalencyRules.AsNoTracking()
                 .Where(x => x.IsEnabled && x.OriginalCourseId == originalId &&
                             x.SubstituteCourseId == substituteId)
@@ -138,9 +132,9 @@ internal sealed class CourseApplicationCommand(AppDbContext db, Guid userId)
                 .Select(x => new { x.Id, Original = x.OriginalCourse!.Name, Substitute = x.SubstituteCourse!.Name })
                 .FirstOrDefaultAsync(ct);
             if (rule is null)
-                return new ApplicationResult.Conflict(SharedResourceText.Get("Approvals.Substitution.EquivalencyRuleMissing"));
+                return ApprovalCommandResult.Conflict(SharedResourceText.Get("Approvals.Substitution.EquivalencyRuleMissing"));
             if (await db.CourseSubstitutions.AnyAsync(x => x.StudentId == applicant.Id && x.OriginalCourseId == originalId && x.Status == ApprovalStatus.Submitted, ct))
-                return new ApplicationResult.Conflict(SharedResourceText.Get("Approvals.Substitution.AlreadyPending"));
+                return ApprovalCommandResult.Conflict(SharedResourceText.Get("Approvals.Substitution.AlreadyPending"));
             var role = await routing.SnapshotAsync(CourseApprovalRouting.Substitution, ct);
             db.CourseSubstitutions.Add(new CourseSubstitution
             {
@@ -151,15 +145,15 @@ internal sealed class CourseApplicationCommand(AppDbContext db, Guid userId)
                 NotificationText.Resource("Notifications.Templates.Approvals.SubstitutionPending"),
                 NotificationText.Resource("Notifications.Templates.Approvals.SubstitutionPendingDetail",
                     applicant.Name, rule.Substitute, rule.Original), ct);
-            return new ApplicationResult.Created(id);
+            return new ApprovalCommandResult(ApprovalCommandStatus.Created, Id: id);
         }, ct);
     }
 
-    private Task<ApplicationResult> SubmitAsync(string type, Guid id, PreparedApprovalAttachments? prepared,
-        Func<CourseApplicant, Task<ApplicationResult>> apply, CancellationToken ct)
+    private Task<ApprovalCommandResult> SubmitAsync(string type, Guid id, PreparedApprovalAttachments? prepared,
+        Func<CourseApplicant, Task<ApprovalCommandResult>> apply, CancellationToken ct)
     {
         var commitStarted = false;
-        return db.ExecuteInRetriableTransactionAsync<ApplicationResult>(async transaction =>
+        return db.ExecuteInRetriableTransactionAsync<ApprovalCommandResult>(async transaction =>
         {
             // A transient failure during commit may have left a durable request. Never re-upload or re-notify.
             if (commitStarted)
@@ -167,19 +161,19 @@ internal sealed class CourseApplicationCommand(AppDbContext db, Guid userId)
                 if (await ExistsAsync(type, id, ct))
                 {
                     prepared?.MarkSaved();
-                    return new ApplicationResult.Created(id);
+                    return new ApprovalCommandResult(ApprovalCommandStatus.Created, Id: id);
                 }
                 prepared?.MarkSaveRolledBack();
                 commitStarted = false;
             }
             if (!await ApprovalWindowQueries.IsOpenAsync(db, type, DateTime.UtcNow, ct))
-                return new ApplicationResult.Conflict(SharedResourceText.Get("ApprovalApplicationWindows.Messages.WindowClosed"));
+                return ApprovalCommandResult.Conflict(SharedResourceText.Get("ApprovalApplicationWindows.Messages.WindowClosed"));
             var applicant = await queries.ApplicantAsync(userId, ct);
-            if (applicant is null) return new ApplicationResult.StudentMissing();
+            if (applicant is null) return new CourseApplicantMissing();
             try
             {
                 var result = await apply(applicant);
-                if (result is not ApplicationResult.Created) return result;
+                if (result.Status != ApprovalCommandStatus.Created) return result;
                 await db.SaveChangesAsync(ct);
                 commitStarted = true;
                 prepared?.MarkSaveStarted();

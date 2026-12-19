@@ -37,13 +37,11 @@ public sealed partial class ApprovalsController(
     private CourseApprovalRouting Routing => new(db);
     private CourseApplicationCommand Applications => new(db, scope.Current.UserId);
 
-    private ActionResult ApplicationResponse(ApplicationResult result) => result switch
+    private ActionResult ApplicationResponse(ApprovalCommandResult result) => result switch
     {
-        ApplicationResult.Created created => Created(string.Empty, new { created.Id }),
-        ApplicationResult.StudentMissing => StudentNotFound(),
-        ApplicationResult.Conflict conflict => ConflictProblem(conflict.Detail),
-        ApplicationResult.InvalidFile error => BadRequest(new { message = error.Detail }),
-        _ => throw new ArgumentOutOfRangeException(nameof(result))
+        CourseApplicantMissing => StudentNotFound(),
+        { Status: ApprovalCommandStatus.Invalid, Detail: { } detail } => BadRequest(new { message = detail }),
+        _ => this.ApprovalResponse(result, ConflictProblem)
     };
 
     private ApprovalQueryScope QueryScope => new(db, scope.Current);
@@ -61,9 +59,7 @@ public sealed partial class ApprovalsController(
     [HttpPut("workflow-settings/{type}")]
     [Authorize(Roles = SystemRoles.SuperAdmin)]
     public async Task<ActionResult> UpdateWorkflowSetting(string type, ApprovalRouteSettingRequest request, CancellationToken ct) =>
-        await Routing.UpdateAsync(type, request.ReviewerRole, ct)
-            ? NoContent()
-            : ValidationProblem(SharedResourceText.Get("Approvals.Workflow.TypeOrRoleInvalid"));
+        this.ApprovalResponse(await new ApprovalSettingsCommand(db).SaveRouteAsync(type, request.ReviewerRole, ct), ConflictProblem);
 
     [HttpGet("forms/{type}/{id:guid}.docx")]
     public async Task<IActionResult> DownloadApprovalForm(string type, Guid id, CancellationToken ct)

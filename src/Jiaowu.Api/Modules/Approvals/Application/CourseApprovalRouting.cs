@@ -1,4 +1,3 @@
-using System.Data;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -25,25 +24,9 @@ internal sealed class CourseApprovalRouting(AppDbContext db)
         return Types.Select(type => new CourseApprovalRoute(type, settings.GetValueOrDefault(type, AnyManager))).ToArray();
     }
 
-    public Task<bool> UpdateAsync(string type, string role, CancellationToken ct)
-    {
-        if (!Types.Contains(type) || role is not (AnyManager or SystemRoles.CollegeAdmin or SystemRoles.AcademicAdmin))
-            return Task.FromResult(false);
-        var retry = false;
-        return db.ExecuteInRetriableTransactionAsync(async transaction =>
-        {
-            if (retry) db.ChangeTracker.Clear();
-            retry = true;
-            var setting = await db.ApprovalRouteSettings.SingleOrDefaultAsync(x => x.Type == type, ct);
-            if (setting is null)
-                db.ApprovalRouteSettings.Add(new ApprovalRouteSetting { Type = type, ReviewerRole = role });
-            else
-                setting.ReviewerRole = role;
-            await db.SaveChangesAsync(ct);
-            await transaction.CommitAsync(ct);
-            return true;
-        }, ct, IsolationLevel.Serializable);
-    }
+    internal static bool IsValidRoute(string type, string role) =>
+        Types.Contains(type, StringComparer.Ordinal) &&
+        role is AnyManager or SystemRoles.CollegeAdmin or SystemRoles.AcademicAdmin;
 
     public async Task<string> SnapshotAsync(string type, CancellationToken ct) =>
         await db.ApprovalRouteSettings.AsNoTracking().Where(x => x.Type == type)

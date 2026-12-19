@@ -9,6 +9,21 @@ namespace Jiaowu.Api.Modules.Approvals.Application.Commands;
 
 internal sealed class ApprovalSettingsCommand(AppDbContext db)
 {
+    public Task<ApprovalCommandResult> SaveRouteAsync(string type, string role, CancellationToken ct)
+    {
+        if (!CourseApprovalRouting.IsValidRoute(type, role))
+            return Task.FromResult(ApprovalCommandResult.Invalid(SharedResourceText.Get("Approvals.Workflow.TypeOrRoleInvalid")));
+
+        return SaveAsync(async () =>
+        {
+            var setting = await db.ApprovalRouteSettings.SingleOrDefaultAsync(x => x.Type == type, ct);
+            if (setting is null)
+                db.ApprovalRouteSettings.Add(new ApprovalRouteSetting { Type = type, ReviewerRole = role });
+            else
+                setting.ReviewerRole = role;
+        }, ct);
+    }
+
     public async Task<ApprovalCommandResult> SaveWindowAsync(string type, DateTimeOffset? start, DateTimeOffset? end, CancellationToken ct)
     {
         if (!ApprovalWindowQueries.Types.Contains(type, StringComparer.Ordinal))

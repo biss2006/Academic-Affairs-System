@@ -2492,6 +2492,39 @@ public sealed class ApprovalsControllerTests
     }
 
     [Fact]
+    public async Task Workflow_setting_uses_current_route_and_discards_failed_changes()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var db = fixture.Db;
+        var manager = new ApprovalsController(db, new ManagerDataScope());
+        const string type = "CourseExemption";
+        var academic = new ApprovalRouteSettingRequest(SystemRoles.AcademicAdmin);
+        var college = new ApprovalRouteSettingRequest(SystemRoles.CollegeAdmin);
+        Assert.IsType<ValidationProblemDetails>(Assert.IsAssignableFrom<ObjectResult>(
+            await manager.UpdateWorkflowSetting("Unknown", academic, default)).Value);
+        Assert.IsType<ValidationProblemDetails>(Assert.IsAssignableFrom<ObjectResult>(
+            await manager.UpdateWorkflowSetting(type, new(SystemRoles.Teacher), default)).Value);
+        Assert.Empty(await db.ApprovalRouteSettings.ToListAsync());
+
+        Assert.IsType<NoContentResult>(await manager.UpdateWorkflowSetting(type, academic, default));
+        var stale = await db.ApprovalRouteSettings.SingleAsync();
+        await db.ApprovalRouteSettings.ExecuteUpdateAsync(set => set.SetProperty(x => x.ReviewerRole, SystemRoles.CollegeAdmin));
+        Assert.Equal(SystemRoles.AcademicAdmin, stale.ReviewerRole);
+        Assert.IsType<NoContentResult>(await manager.UpdateWorkflowSetting(type, academic, default));
+        Assert.Equal(SystemRoles.AcademicAdmin, (await db.ApprovalRouteSettings.AsNoTracking().SingleAsync()).ReviewerRole);
+
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER fail_route BEFORE UPDATE ON ApprovalRouteSettings
+            BEGIN SELECT RAISE(ABORT, 'route update failure'); END;
+            """);
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => manager.UpdateWorkflowSetting(type, college, default));
+        Assert.Contains("route update failure", error.InnerException?.Message);
+        await db.Database.ExecuteSqlRawAsync("DROP TRIGGER fail_route");
+        await db.SaveChangesAsync();
+        Assert.Equal(SystemRoles.AcademicAdmin, (await db.ApprovalRouteSettings.AsNoTracking().SingleAsync()).ReviewerRole);
+    }
+
+    [Fact]
     public async Task Routing_changes_only_affect_new_requests_and_are_enforced_for_review()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();
