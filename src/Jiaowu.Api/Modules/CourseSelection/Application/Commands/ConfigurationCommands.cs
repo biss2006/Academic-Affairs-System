@@ -1,4 +1,3 @@
-using System.Data;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -21,34 +20,10 @@ internal abstract record ConfigurationResult
 internal sealed class ConfigurationCommands(
     AppDbContext db, ICurrentUserDataScope currentUserDataScope, EnrollmentAccess enrollmentAccess)
 {
-    // Keep draft checks and changes in the same transaction as competing open/edit operations.
-    private async Task<ConfigurationResult> ExecuteAsync(
-        Func<Task<ConfigurationResult>> change, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await db.ExecuteInRetriableTransactionAsync(async transaction =>
-            {
-                db.ChangeTracker.Clear();
-                var result = await change();
-                if (result is ConfigurationResult.Created or ConfigurationResult.Saved)
-                {
-                    await db.SaveChangesAsync(cancellationToken);
-                    await transaction.CommitAsync(cancellationToken);
-                }
-                return result;
-            }, cancellationToken, IsolationLevel.Serializable);
-        }
-        catch (DbUpdateException)
-        {
-            return new ConfigurationResult.Conflict(SharedResourceText.Get("CourseSelection.Errors.TheRecordIsDuplicatedCapacityHasChangedOrRelatedDataIsNoLongerValid"));
-        }
-    }
-
     public Task<ConfigurationResult> CreateRound(
         CourseSelectionRoundRequest request,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(async () =>
+        SelectionTransaction.ConfigureAsync(db, async () =>
         {
             var validation = await ValidateRoundAsync(request, cancellationToken);
             if (validation is not null) return validation;
@@ -75,7 +50,7 @@ internal sealed class ConfigurationCommands(
         Guid id,
         CourseSelectionRoundRequest request,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(async () =>
+        SelectionTransaction.ConfigureAsync(db, async () =>
         {
             var round = await db.CourseSelectionRounds
                 .Include(x => x.EligibleGrades)
@@ -116,7 +91,7 @@ internal sealed class ConfigurationCommands(
         }, cancellationToken);
 
     public Task<ConfigurationResult> DeleteRound(Guid id, CancellationToken cancellationToken) =>
-        ExecuteAsync(async () =>
+        SelectionTransaction.ConfigureAsync(db, async () =>
         {
             var round = await db.CourseSelectionRounds.FindAsync([id], cancellationToken);
             if (round is null) return new ConfigurationResult.Missing();
@@ -127,7 +102,7 @@ internal sealed class ConfigurationCommands(
         }, cancellationToken);
 
     public Task<ConfigurationResult> OpenRound(Guid id, CancellationToken cancellationToken) =>
-        ExecuteAsync(async () =>
+        SelectionTransaction.ConfigureAsync(db, async () =>
         {
             var round = await db.CourseSelectionRounds
                 .Include(x => x.Offerings).ThenInclude(x => x.TeachingTask)
@@ -150,7 +125,7 @@ internal sealed class ConfigurationCommands(
         Guid roundId,
         CourseSelectionOfferingRequest request,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(async () =>
+        SelectionTransaction.ConfigureAsync(db, async () =>
         {
             var round = await db.CourseSelectionRounds.FindAsync([roundId], cancellationToken);
             if (round is null) return new ConfigurationResult.Missing();
@@ -176,7 +151,7 @@ internal sealed class ConfigurationCommands(
         Guid id,
         CourseSelectionOfferingRequest request,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(async () =>
+        SelectionTransaction.ConfigureAsync(db, async () =>
         {
             var offering = await enrollmentAccess.ScopedOfferings()
                 .Include(x => x.CourseSelectionRound)
@@ -200,7 +175,7 @@ internal sealed class ConfigurationCommands(
         Guid roundId,
         Guid id,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(async () =>
+        SelectionTransaction.ConfigureAsync(db, async () =>
         {
             var offering = await enrollmentAccess.ScopedOfferings()
                 .Include(x => x.CourseSelectionRound)

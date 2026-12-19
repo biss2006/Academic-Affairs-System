@@ -1,4 +1,3 @@
-using System.Data;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.CourseSelection;
 using Jiaowu.Api.Infrastructure.Localization;
@@ -27,10 +26,9 @@ internal sealed class StudentEnrollmentCommands(
         Guid offeringId,
         CancellationToken cancellationToken)
     {
-        return await db.ExecuteInRetriableTransactionAsync<EnrollmentResult>(
-            async transaction =>
+        return await SelectionTransaction.ExecuteAsync(db,
+            async () =>
             {
-                db.ChangeTracker.Clear();
                 var student = await access.CurrentStudentAsync(cancellationToken);
                 if (student is null) return new EnrollmentResult.Conflict(SharedResourceText.Get("CourseSelection.Errors.TheCurrentAccountIsNotLinkedToAnActiveStudentRecordContactAcademicAdministration"));
                 if (student.Status != StudentStatus.Active)
@@ -110,22 +108,18 @@ internal sealed class StudentEnrollmentCommands(
                     offering.Id,
                     now,
                     cancellationToken);
-                await db.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
                 return new EnrollmentResult.Enrolled(existing.Id, isRetake);
             },
-            cancellationToken,
-            IsolationLevel.Serializable);
+            cancellationToken);
     }
 
     public async Task<EnrollmentResult> JoinWaitlist(
         Guid offeringId,
         CancellationToken cancellationToken)
     {
-        return await db.ExecuteInRetriableTransactionAsync<EnrollmentResult>(
-            async transaction =>
+        return await SelectionTransaction.ExecuteAsync(db,
+            async () =>
             {
-                db.ChangeTracker.Clear();
                 var student = await access.CurrentStudentAsync(cancellationToken);
                 if (student is null) return new EnrollmentResult.Conflict(SharedResourceText.Get("CourseSelection.Errors.TheCurrentAccountIsNotLinkedToAnActiveStudentRecordContactAcademicAdministration"));
 
@@ -197,19 +191,16 @@ internal sealed class StudentEnrollmentCommands(
                 await db.SaveChangesAsync(cancellationToken);
                 var positions = await WaitlistOrder.PositionsAsync(db, [offering.Id], student.Id, cancellationToken);
                 var position = positions[offering.Id];
-                await transaction.CommitAsync(cancellationToken);
                 return new EnrollmentResult.Waitlisted(existing.Id, position, eligibility.IsRetake);
             },
-            cancellationToken,
-            IsolationLevel.Serializable);
+            cancellationToken);
     }
 
     public async Task<EnrollmentResult> Withdraw(Guid id, CancellationToken cancellationToken)
     {
-        return await db.ExecuteInRetriableTransactionAsync<EnrollmentResult>(
-            async transaction =>
+        return await SelectionTransaction.ExecuteAsync(db,
+            async () =>
             {
-                db.ChangeTracker.Clear();
                 var student = await access.CurrentStudentAsync(cancellationToken);
                 if (student is null) return new EnrollmentResult.Conflict(SharedResourceText.Get("CourseSelection.Errors.TheCurrentAccountIsNotLinkedToAnActiveStudentRecordContactAcademicAdministration"));
                 var enrollment = await db.CourseEnrollments
@@ -237,19 +228,17 @@ internal sealed class StudentEnrollmentCommands(
                     ? CourseEnrollmentStatus.Cancelled
                     : CourseEnrollmentStatus.Withdrawn;
                 enrollment.WithdrawnAt = DateTime.UtcNow;
-                await db.SaveChangesAsync(cancellationToken);
                 if (wasEnrolled)
                 {
+                    // Promotion queries must see the released seat in this transaction.
+                    await db.SaveChangesAsync(cancellationToken);
                     await waitlist.PromoteNextWaitlistedAsync(
                         enrollment.CourseSelectionOffering,
                         cancellationToken);
-                    await db.SaveChangesAsync(cancellationToken);
                 }
-                await transaction.CommitAsync(cancellationToken);
                 // Keep the response shape without exposing another student's identity.
                 return new EnrollmentResult.Withdrawn(wasWaitlisted, PromotedStudentId: null);
             },
-            cancellationToken,
-            IsolationLevel.Serializable);
+            cancellationToken);
     }
 }

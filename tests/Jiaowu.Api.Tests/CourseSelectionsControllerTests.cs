@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Jiaowu.Api.Tests;
 
@@ -390,6 +391,21 @@ public sealed class CourseSelectionsControllerTests
         var enrolledController = new CourseSelectionsController(
             db,
             new StudentDataScope(data.EnrolledUserId));
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER reject_promotion BEFORE INSERT ON Notifications
+            BEGIN SELECT RAISE(ABORT, 'promotion failed'); END;
+            """);
+        var failure = await Assert.ThrowsAsync<DbUpdateException>(() => enrolledController.Withdraw(
+            data.EnrollmentId, default));
+        Assert.Contains("promotion failed", failure.InnerException?.Message);
+        await db.Database.ExecuteSqlRawAsync("DROP TRIGGER reject_promotion");
+        Assert.Empty(db.ChangeTracker.Entries());
+        await db.SaveChangesAsync();
+        Assert.Equal(CourseEnrollmentStatus.Enrolled, await db.CourseEnrollments
+            .Where(x => x.Id == data.EnrollmentId).Select(x => x.Status).SingleAsync());
+        Assert.Equal(2, await db.CourseEnrollments.CountAsync(x => x.Status == CourseEnrollmentStatus.Waitlisted));
+        Assert.False(await db.Notifications.AnyAsync());
+
         var withdrawResult = await enrolledController.Withdraw(
             data.EnrollmentId,
             CancellationToken.None);
@@ -435,8 +451,10 @@ public sealed class CourseSelectionsControllerTests
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
+        var failure = new CommitFailureInterceptor(afterCommit: false);
         var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseSqlite(connection)
+            .UseSqlite(connection).AddInterceptors(failure)
+            .ReplaceService<IExecutionStrategyFactory, CommitRetryStrategyFactory>()
             .Options;
         await using var db = new AppDbContext(options);
         await db.Database.EnsureCreatedAsync();
@@ -452,9 +470,11 @@ public sealed class CourseSelectionsControllerTests
         var adminController = new CourseSelectionsController(
             db,
             new AdminDataScope());
+        failure.Armed = true;
         var closeResult = Assert.IsType<OkObjectResult>(await adminController.CloseRound(
             data.RoundId,
             CancellationToken.None));
+        Assert.Equal(1, failure.Failures);
         Assert.Equal(2, ReadIntProperty(closeResult.Value, "NotifiedStudentCount"));
 
         db.ChangeTracker.Clear();

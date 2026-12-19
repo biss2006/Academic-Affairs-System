@@ -1,4 +1,3 @@
-using System.Data;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Notifications;
@@ -11,10 +10,9 @@ internal sealed class CloseRoundCommand(AppDbContext db)
 {
     public async Task<EnrollmentResult> CloseRound(Guid id, CancellationToken cancellationToken)
     {
-        return await db.ExecuteInRetriableTransactionAsync<EnrollmentResult>(
-            async transaction =>
+        return await SelectionTransaction.ExecuteAsync(db,
+            async () =>
             {
-                db.ChangeTracker.Clear();
                 var round = await db.CourseSelectionRounds
                     .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
                 if (round is null) return new EnrollmentResult.Missing();
@@ -73,12 +71,9 @@ internal sealed class CloseRoundCommand(AppDbContext db)
                 }
 
                 round.Status = CourseSelectionRoundStatus.Closed;
-                await db.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
                 return new EnrollmentResult.Closed(waitlisted.Count, participantGroups.Count);
             },
-            cancellationToken,
-            IsolationLevel.Serializable);
+            cancellationToken);
     }
 
     private static NotificationText BuildRoundResultContent(

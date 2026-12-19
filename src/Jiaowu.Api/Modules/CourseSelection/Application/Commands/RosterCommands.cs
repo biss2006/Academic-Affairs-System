@@ -1,4 +1,3 @@
-using System.Data;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.CourseSelection;
@@ -25,10 +24,9 @@ internal sealed class RosterCommands(
         if (studentIds.Length > 100)
             return new EnrollmentResult.Invalid(SharedResourceText.Get("CourseSelection.Errors.AtMost100StudentsCanBeEnrolledAtOnce"));
 
-        return await db.ExecuteInRetriableTransactionAsync<EnrollmentResult>(
-            async transaction =>
+        return await SelectionTransaction.ExecuteAsync(db,
+            async () =>
             {
-                db.ChangeTracker.Clear();
                 var offering = await db.CourseSelectionOfferings
                     .Include(x => x.CourseSelectionRound)
                     .ThenInclude(x => x!.EligibleGrades)
@@ -163,11 +161,9 @@ internal sealed class RosterCommands(
                 }
 
                 await EnrollStudentsAsync(offering, studentIds, existingEnrollments, null, cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
                 return new EnrollmentResult.RosterUpdated(students.Count);
             },
-            cancellationToken,
-            IsolationLevel.Serializable);
+            cancellationToken);
     }
 
     public async Task<EnrollmentResult> ForceEnroll(
@@ -181,10 +177,9 @@ internal sealed class RosterCommands(
         if (studentIds.Length > 100)
             return new EnrollmentResult.Invalid(SharedResourceText.Get("CourseSelection.Errors.AtMost100StudentsCanBeForceEnrolledAtOnce"));
 
-        return await db.ExecuteInRetriableTransactionAsync<EnrollmentResult>(
-            async transaction =>
+        return await SelectionTransaction.ExecuteAsync(db,
+            async () =>
             {
-                db.ChangeTracker.Clear();
                 var offering = await db.CourseSelectionOfferings
                     .Include(x => x.CourseSelectionRound)
                     .Include(x => x.TeachingTask)
@@ -230,11 +225,9 @@ internal sealed class RosterCommands(
                 var retakes = await policy.RetakeStudentIdsAsync(
                     studentIds, task.CourseId, round.AcademicTermId, cancellationToken);
                 await EnrollStudentsAsync(offering, studentIds, existingEnrollments, retakes, cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
                 return new EnrollmentResult.RosterUpdated(students.Count);
             },
-            cancellationToken,
-            IsolationLevel.Serializable);
+            cancellationToken);
     }
 
     private async Task EnrollStudentsAsync(
@@ -264,7 +257,6 @@ internal sealed class RosterCommands(
 
         await waitlist.ExpireOtherWaitlistsForCourseAsync(studentIds, offering.TeachingTask!.CourseId,
             offering.CourseSelectionRound!.AcademicTermId, offering.Id, now, cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<EnrollmentResult> AdminWithdraw(
@@ -272,10 +264,9 @@ internal sealed class RosterCommands(
         Guid enrollmentId,
         CancellationToken cancellationToken)
     {
-        return await db.ExecuteInRetriableTransactionAsync<EnrollmentResult>(
-            async transaction =>
+        return await SelectionTransaction.ExecuteAsync(db,
+            async () =>
             {
-                db.ChangeTracker.Clear();
                 var enrollment = await db.CourseEnrollments
                     .Include(x => x.CourseSelectionOffering)
                     .ThenInclude(x => x!.CourseSelectionRound)
@@ -304,12 +295,9 @@ internal sealed class RosterCommands(
                 var promoted = await waitlist.PromoteNextWaitlistedAsync(
                     offering,
                     cancellationToken);
-                await db.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
                 return new EnrollmentResult.Removed(promoted?.StudentId);
             },
-            cancellationToken,
-            IsolationLevel.Serializable);
+            cancellationToken);
     }
 
     public async Task<EnrollmentResult> AdminCancelWaitlist(
@@ -317,10 +305,9 @@ internal sealed class RosterCommands(
         Guid enrollmentId,
         CancellationToken cancellationToken)
     {
-        return await db.ExecuteInRetriableTransactionAsync<EnrollmentResult>(
-            async transaction =>
+        return await SelectionTransaction.ExecuteAsync(db,
+            async () =>
             {
-                db.ChangeTracker.Clear();
                 if (!await access.ScopedOfferings().AnyAsync(
                         x => x.Id == offeringId,
                         cancellationToken))
@@ -347,11 +334,8 @@ internal sealed class RosterCommands(
                         NotificationText.Resource("Notifications.Templates.CourseSelection.WaitlistCancelledDetail", enrollment.CourseSelectionOffering!.TeachingTask!.Course!.Name),
                         "/course-selections", NotificationCategory.CourseSelection));
                 }
-                await db.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
                 return new EnrollmentResult.Cancelled();
             },
-            cancellationToken,
-            IsolationLevel.Serializable);
+            cancellationToken);
     }
 }
