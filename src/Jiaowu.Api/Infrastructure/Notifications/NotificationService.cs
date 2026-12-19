@@ -95,14 +95,14 @@ public static class NotificationService
         CancellationToken cancellationToken = default,
         NotificationCategory category = NotificationCategory.General)
     {
-        StageToUserIds(db, userIds.Distinct(), title, content, linkUrl, category);
+        StageToUserIds(db, userIds, title, content, linkUrl, category);
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    private static void StageToUserIds(AppDbContext db, IEnumerable<Guid> userIds,
+    internal static void StageToUserIds(AppDbContext db, IEnumerable<Guid> userIds,
         NotificationText title, NotificationText content, string? linkUrl, NotificationCategory category)
     {
-        foreach (var userId in userIds)
+        foreach (var userId in userIds.Distinct())
             db.Notifications.Add(NotificationText.Create(userId, title, content, linkUrl, category));
     }
 }

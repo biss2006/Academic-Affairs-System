@@ -127,7 +127,7 @@ public sealed class GradesController(
     public async Task<ActionResult> ApproveSubmissionBatch(
         Guid batchId,
         CancellationToken cancellationToken) =>
-        EntryResponse(await ReviewCommands.ReviewBatchAsync(batchId, true, null, cancellationToken));
+        CommandResponse(await ReviewCommands.ReviewBatchAsync(batchId, true, null, cancellationToken));
 
     [HttpPost("submission-batches/{batchId:guid}/return")]
     [Authorize(Roles = Reviewers)]
@@ -135,14 +135,14 @@ public sealed class GradesController(
         Guid batchId,
         GradeReviewRequest request,
         CancellationToken cancellationToken) =>
-        EntryResponse(await ReviewCommands.ReviewBatchAsync(batchId, false, request.Comment, cancellationToken));
+        CommandResponse(await ReviewCommands.ReviewBatchAsync(batchId, false, request.Comment, cancellationToken));
 
     [HttpPost("submission-batches/{batchId:guid}/publish")]
     [Authorize(Roles = Publishers)]
     public async Task<ActionResult> PublishSubmissionBatch(
         Guid batchId,
         CancellationToken cancellationToken) =>
-        EntryResponse(await ReviewCommands.PublishBatchAsync(batchId, cancellationToken));
+        CommandResponse(await ReviewCommands.PublishBatchAsync(batchId, cancellationToken));
 
     [HttpPost("sheets/{id:guid}/import-experiment-scores")]
     [Authorize(Roles = SheetUsers)]
@@ -169,7 +169,7 @@ public sealed class GradesController(
     [HttpPost("sheets/{id:guid}/approve")]
     [Authorize(Roles = Reviewers)]
     public async Task<ActionResult> Approve(Guid id, CancellationToken cancellationToken) =>
-        EntryResponse(await ReviewCommands.ReviewSheetAsync(id, true, null, cancellationToken));
+        CommandResponse(await ReviewCommands.ReviewSheetAsync(id, true, null, cancellationToken));
 
     [HttpPost("sheets/{id:guid}/return")]
     [Authorize(Roles = Reviewers)]
@@ -177,12 +177,12 @@ public sealed class GradesController(
         Guid id,
         GradeReviewRequest request,
         CancellationToken cancellationToken) =>
-        EntryResponse(await ReviewCommands.ReviewSheetAsync(id, false, request.Comment, cancellationToken));
+        CommandResponse(await ReviewCommands.ReviewSheetAsync(id, false, request.Comment, cancellationToken));
 
     [HttpPost("sheets/{id:guid}/publish")]
     [Authorize(Roles = Publishers)]
     public async Task<ActionResult> Publish(Guid id, CancellationToken cancellationToken) =>
-        EntryResponse(await ReviewCommands.PublishSheetAsync(id, cancellationToken));
+        CommandResponse(await ReviewCommands.PublishSheetAsync(id, cancellationToken));
 
     [HttpGet("sheets/{id:guid}/export.xlsx")]
     [Authorize(Roles = ExportUsers)]

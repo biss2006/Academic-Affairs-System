@@ -208,4 +208,5 @@
   <data name="GraduationRetakeGradeReminders.Messages.AlreadyProcessed" xml:space="preserve"><value>这次提醒已经处理。</value></data>
   <data name="GraduationRetakeGradeReminders.Messages.FutureTimeRequired" xml:space="preserve"><value>提醒时间必须晚于当前时间。</value></data>
   <data name="GraduationRetakeGradeReminders.Messages.SettingsChanged" xml:space="preserve"><value>提醒设置已变化，请重新打开后再试。</value></data>
+  <data name="Grades.Errors.RecordChanged" xml:space="preserve"><value>成绩记录已发生变化，请刷新后重试。</value></data>
 </root>

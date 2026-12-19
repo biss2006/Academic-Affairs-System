@@ -29,6 +29,18 @@ public sealed class StudentAcademicStatisticsService(
         IReadOnlyCollection<Guid> requestedStudentIds,
         CancellationToken cancellationToken)
     {
+        if (requestedStudentIds.Count == 0) return;
+        await RebuildAsync(requestedStudentIds, cancellationToken);
+        await InvalidateCacheAsync(cancellationToken);
+    }
+
+    internal ValueTask InvalidateCacheAsync(CancellationToken cancellationToken) =>
+        cache.RemoveByTagAsync(AppCacheTags.StudentAcademicStatistics, cancellationToken);
+
+    internal async Task RebuildAsync(
+        IReadOnlyCollection<Guid> requestedStudentIds,
+        CancellationToken cancellationToken)
+    {
         var studentIds = requestedStudentIds.Distinct().ToArray();
         if (studentIds.Length == 0) return;
 
@@ -63,7 +75,6 @@ public sealed class StudentAcademicStatisticsService(
         if (allStatistics.Count > 0) db.StudentAcademicStatistics.AddRange(allStatistics);
         if (termStatistics.Count > 0) db.StudentAcademicTermStatistics.AddRange(termStatistics);
         await db.SaveChangesAsync(cancellationToken);
-        await cache.RemoveByTagAsync(AppCacheTags.StudentAcademicStatistics, cancellationToken);
     }
 
     private static StudentAcademicStatistic CreateAllTerm(

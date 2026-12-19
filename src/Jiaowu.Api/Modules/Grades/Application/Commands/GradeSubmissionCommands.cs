@@ -17,7 +17,14 @@ internal sealed record BatchSubmitted(Guid Id, int StudentCount) : GradeCommandR
 internal sealed class GradeSubmissionCommands(
     AppDbContext db, GradeSheetAccess access, ICurrentUserDataScope currentUserDataScope)
 {
-    public async Task<GradeCommandResult> PartialSubmitAsync(
+    public Task<GradeCommandResult> PartialSubmitAsync(
+        Guid id,
+        GradePartialSubmitRequest request,
+        CancellationToken cancellationToken) =>
+        GradeCommandTransaction.ExecuteAsync(db,
+            () => PartialSubmitCoreAsync(id, request, cancellationToken), cancellationToken);
+
+    private async Task<GradeCommandResult> PartialSubmitCoreAsync(
         Guid id,
         GradePartialSubmitRequest request,
         CancellationToken cancellationToken)
@@ -90,11 +97,17 @@ internal sealed class GradeSubmissionCommands(
                 Guid.Empty, request.FinalEvaluation, submittedBy, now);
         }
 
-        await db.SaveChangesAsync(cancellationToken);
         return new ComponentsSubmitted(records.Count, added);
     }
 
-    public async Task<GradeCommandResult> SubmitRecordsAsync(
+    public Task<GradeCommandResult> SubmitRecordsAsync(
+        Guid id,
+        GradeRecordBatchRequest request,
+        CancellationToken cancellationToken) =>
+        GradeCommandTransaction.ExecuteAsync(db,
+            () => SubmitRecordsCoreAsync(id, request, cancellationToken), cancellationToken);
+
+    private async Task<GradeCommandResult> SubmitRecordsCoreAsync(
         Guid id,
         GradeRecordBatchRequest request,
         CancellationToken cancellationToken)
@@ -168,9 +181,8 @@ internal sealed class GradeSubmissionCommands(
                 now,
                 batch.Id);
         }
-        await db.SaveChangesAsync(cancellationToken);
 
-        await NotificationService.SendToRoleAsync(db,
+        await NotificationService.StageToRoleAsync(db,
             SystemRoles.CollegeAdmin,
             NotificationText.Resource("Notifications.Templates.Grades.BatchPending"),
             NotificationText.Resource("Notifications.Templates.Grades.BatchPendingDetail", sheet.TeachingTask!.Course!.Name, records.Count),
@@ -181,7 +193,11 @@ internal sealed class GradeSubmissionCommands(
         return new BatchSubmitted(batch.Id, records.Count);
     }
 
-    public async Task<GradeCommandResult> SubmitAsync(Guid id, CancellationToken cancellationToken)
+    public Task<GradeCommandResult> SubmitAsync(Guid id, CancellationToken cancellationToken) =>
+        GradeCommandTransaction.ExecuteAsync(db,
+            () => SubmitCoreAsync(id, cancellationToken), cancellationToken);
+
+    private async Task<GradeCommandResult> SubmitCoreAsync(Guid id, CancellationToken cancellationToken)
     {
         var sheet = await access.ForEditing()
             .Include(x => x.TeachingTask)
@@ -214,12 +230,11 @@ internal sealed class GradeSubmissionCommands(
         sheet.Status = GradeSheetStatus.Submitted;
         sheet.SubmittedAt = DateTime.UtcNow;
         sheet.ReviewComment = null;
-        await db.SaveChangesAsync(cancellationToken);
 
         // Notify college admins
         var courseName = sheet.TeachingTask!.Course!.Name;
         var collegeId = sheet.TeachingTask.Course.CollegeId;
-        await NotificationService.SendToRoleAsync(db,
+        await NotificationService.StageToRoleAsync(db,
             SystemRoles.CollegeAdmin,
             NotificationText.Resource("Notifications.Templates.Grades.Pending"),
             NotificationText.Resource("Notifications.Templates.Grades.PendingDetail", courseName),

@@ -208,4 +208,5 @@
   <data name="GraduationRetakeGradeReminders.Messages.AlreadyProcessed" xml:space="preserve"><value>This reminder has already been processed.</value></data>
   <data name="GraduationRetakeGradeReminders.Messages.FutureTimeRequired" xml:space="preserve"><value>The reminder time must be in the future.</value></data>
   <data name="GraduationRetakeGradeReminders.Messages.SettingsChanged" xml:space="preserve"><value>The reminder settings changed. Reopen them and try again.</value></data>
+  <data name="Grades.Errors.RecordChanged" xml:space="preserve"><value>The grade record has changed. Refresh and try again.</value></data>
 </root>

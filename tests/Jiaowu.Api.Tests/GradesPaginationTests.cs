@@ -21,6 +21,58 @@ namespace Jiaowu.Api.Tests;
 
 public sealed class GradesPaginationTests
 {
+    private static async Task AssertNotificationRollbackAsync(AppDbContext db, Func<Task<ActionResult>> command)
+    {
+        var count = await db.Notifications.CountAsync();
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER reject_grade_notice BEFORE INSERT ON Notifications
+            BEGIN SELECT RAISE(ABORT, 'grade notice rejected'); END;
+            """);
+        var error = await Assert.ThrowsAsync<DbUpdateException>(command);
+        Assert.Contains("grade notice rejected", error.InnerException?.Message);
+        await db.Database.ExecuteSqlRawAsync("DROP TRIGGER reject_grade_notice");
+        Assert.Empty(db.ChangeTracker.Entries());
+        await db.SaveChangesAsync();
+        Assert.Equal(count, await db.Notifications.CountAsync());
+    }
+
+    [Theory]
+    [InlineData("zh-CN", "成绩记录已发生变化，请刷新后重试。")]
+    [InlineData("en-US", "The grade record has changed. Refresh and try again.")]
+    public async Task ReviewConflict_DiscardsPendingDecisionAndAllowsRetry(string culture, string detail)
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(
+            new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var (_, sheet) = await SeedGradeSheetsAsync(db);
+        sheet.Status = GradeSheetStatus.Submitted;
+        await db.SaveChangesAsync();
+        var controller = new GradesController(db, new AllScope());
+        static void RejectSave(object? sender, SavingChangesEventArgs args) => throw new DbUpdateConcurrencyException();
+        var original = CultureInfo.CurrentUICulture;
+        db.SavingChanges += RejectSave;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+            var response = Assert.IsType<ConflictObjectResult>(await controller.Approve(sheet.Id, default));
+            Assert.Equal(detail, Assert.IsType<ProblemDetails>(response.Value).Detail);
+        }
+        finally
+        {
+            db.SavingChanges -= RejectSave;
+            CultureInfo.CurrentUICulture = original;
+        }
+
+        Assert.Empty(db.ChangeTracker.Entries());
+        await db.SaveChangesAsync();
+        Assert.Equal(GradeSheetStatus.Submitted, await db.GradeSheets.Select(x => x.Status).SingleAsync());
+        Assert.False(await db.ApprovalReviewEvents.AnyAsync());
+        Assert.IsType<NoContentResult>(await controller.Approve(sheet.Id, default));
+        Assert.Single(await db.ApprovalReviewEvents.ToListAsync());
+    }
+
     [Fact]
     public async Task IncompleteSubmission_PreservesStoredTotalsAndReturnsMissingEntryCode()
     {
@@ -121,6 +173,10 @@ public sealed class GradesPaginationTests
         Assert.IsType<ForbidResult>(await unrelated.GetCourseStatistics(sheet.Id, default));
         Assert.IsType<ForbidResult>(await assigned.ReturnSubmissionBatch(batch.Id, new("请核对"), default));
         var reviewer = new GradesController(db, new AllScope());
+        await AssertNotificationRollbackAsync(db, () => reviewer.ReturnSubmissionBatch(batch.Id, new("请核对"), default));
+        Assert.Equal(GradeSheetStatus.Submitted, await db.GradeSubmissionBatches.Select(x => x.Status).SingleAsync());
+        Assert.Equal(2, await db.GradeScoreSubmissions.CountAsync());
+        Assert.False(await db.ApprovalReviewEvents.AnyAsync());
         Assert.IsType<NoContentResult>(await reviewer.ReturnSubmissionBatch(batch.Id, new(" 请核对 "), default));
         Assert.IsType<ConflictObjectResult>(await reviewer.ApproveSubmissionBatch(batch.Id, default));
         db.ChangeTracker.Clear();
@@ -694,6 +750,10 @@ public sealed class GradesPaginationTests
             CancellationToken.None);
         Assert.IsType<NoContentResult>(unlockedUpdate);
 
+        await AssertNotificationRollbackAsync(db, () => controller.SubmitRecords(
+            sheet.Id, new GradeRecordBatchRequest([recordId]), default));
+        Assert.False(await db.GradeSubmissionBatches.AnyAsync());
+        Assert.False(await db.GradeScoreSubmissions.AnyAsync(x => x.GradeSubmissionBatchId != null));
         var batchSubmit = await controller.SubmitRecords(
             sheet.Id,
             new GradeRecordBatchRequest([recordId]),
@@ -716,8 +776,16 @@ public sealed class GradesPaginationTests
             await controller.ApproveSubmissionBatch(batchId, CancellationToken.None));
         Assert.Equal(reviewScope.Current.UserId, await db.GradeSubmissionBatches
             .Where(x => x.Id == batchId).Select(x => x.ReviewedByUserId).SingleAsync());
-        Assert.IsType<NoContentResult>(
-            await controller.PublishSubmissionBatch(batchId, CancellationToken.None));
+        var publisher = new GradesController(db, reviewScope,
+            studentAcademicStatistics: new StudentAcademicStatisticsService(db, NoOpAppCache.Instance));
+        await AssertNotificationRollbackAsync(db, () => publisher.PublishSubmissionBatch(batchId, default));
+        Assert.Equal(GradeSheetStatus.Approved, await db.GradeSubmissionBatches.Select(x => x.Status).SingleAsync());
+        Assert.Null(await db.GradeRecords.Select(x => x.PublishedAt).SingleAsync());
+        Assert.False(await db.StudentAcademicStatistics.AnyAsync());
+        Assert.False(await db.StudentAcademicTermStatistics.AnyAsync());
+        Assert.IsType<NoContentResult>(await publisher.PublishSubmissionBatch(batchId, default));
+        Assert.Equal(student.Id, await db.StudentAcademicStatistics.Select(x => x.StudentId).SingleAsync());
+        Assert.Equal(student.Id, await db.StudentAcademicTermStatistics.Select(x => x.StudentId).SingleAsync());
         Assert.IsType<OkObjectResult>(await studentController.GetCourseStatistics(sheet.Id, default));
         Assert.IsType<ConflictObjectResult>(await controller.PublishSubmissionBatch(batchId, default));
         Assert.Equal(

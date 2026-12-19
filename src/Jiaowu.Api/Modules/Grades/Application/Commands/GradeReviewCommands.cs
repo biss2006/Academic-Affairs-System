@@ -16,7 +16,12 @@ internal sealed class GradeReviewCommands(
     ICurrentUserDataScope currentUserDataScope,
     StudentAcademicStatisticsService? studentAcademicStatistics)
 {
-    public async Task<GradeEntryResult> ReviewBatchAsync(
+    public Task<GradeCommandResult> ReviewBatchAsync(
+        Guid batchId, bool approve, string? comment, CancellationToken cancellationToken) =>
+        GradeCommandTransaction.ExecuteAsync(db,
+            () => ReviewBatchCoreAsync(batchId, approve, comment, cancellationToken), cancellationToken);
+
+    private async Task<GradeCommandResult> ReviewBatchCoreAsync(
         Guid batchId, bool approve, string? comment, CancellationToken cancellationToken)
     {
         var batch = await db.GradeSubmissionBatches
@@ -46,7 +51,6 @@ internal sealed class GradeReviewCommands(
         if (!approve)
             db.GradeScoreSubmissions.RemoveRange(await db.GradeScoreSubmissions
                 .Where(x => x.GradeSubmissionBatchId == batchId).ToListAsync(cancellationToken));
-        await db.SaveChangesAsync(cancellationToken);
 
         var course = batch.GradeSheet!.TeachingTask!.Course!.Name;
         await NotifyGradeTeachersAsync(batch.GradeSheet.TeachingTaskId,
@@ -58,7 +62,12 @@ internal sealed class GradeReviewCommands(
         return new GradeEntryResult(GradeEntryStatus.Updated);
     }
 
-    public async Task<GradeEntryResult> ReviewSheetAsync(
+    public Task<GradeCommandResult> ReviewSheetAsync(
+        Guid id, bool approve, string? comment, CancellationToken cancellationToken) =>
+        GradeCommandTransaction.ExecuteAsync(db,
+            () => ReviewSheetCoreAsync(id, approve, comment, cancellationToken), cancellationToken);
+
+    private async Task<GradeCommandResult> ReviewSheetCoreAsync(
         Guid id, bool approve, string? comment, CancellationToken cancellationToken)
     {
         var sheet = await db.GradeSheets
@@ -91,7 +100,6 @@ internal sealed class GradeReviewCommands(
             db.GradeScoreSubmissions.RemoveRange(await db.GradeScoreSubmissions
                 .Where(x => x.GradeRecord!.GradeSheetId == id && x.GradeSubmissionBatchId == null)
                 .ToListAsync(cancellationToken));
-        await db.SaveChangesAsync(cancellationToken);
 
         var course = sheet.TeachingTask!.Course!.Name;
         await NotifyGradeTeachersAsync(sheet.TeachingTaskId,
@@ -114,7 +122,16 @@ internal sealed class GradeReviewCommands(
             Comment = comment
         });
 
-    public async Task<GradeEntryResult> PublishBatchAsync(Guid batchId, CancellationToken cancellationToken)
+    public async Task<GradeCommandResult> PublishBatchAsync(Guid batchId, CancellationToken cancellationToken)
+    {
+        var result = await GradeCommandTransaction.ExecuteAsync(db,
+            () => PublishBatchCoreAsync(batchId, cancellationToken), cancellationToken);
+        if (result is GradeEntryResult { Status: GradeEntryStatus.Updated } && studentAcademicStatistics is not null)
+            await studentAcademicStatistics.InvalidateCacheAsync(cancellationToken);
+        return result;
+    }
+
+    private async Task<GradeCommandResult> PublishBatchCoreAsync(Guid batchId, CancellationToken cancellationToken)
     {
         var batch = await db.GradeSubmissionBatches
             .Include(x => x.Records)
@@ -134,12 +151,15 @@ internal sealed class GradeReviewCommands(
         batch.PublishedAt = now;
         foreach (var item in batch.Records)
             item.GradeRecord!.PublishedAt = now;
-        await db.SaveChangesAsync(cancellationToken);
 
         if (studentAcademicStatistics is not null)
-            await studentAcademicStatistics.RefreshAsync(
+        {
+            // Statistics must see the new timestamps before the transaction commits.
+            await db.SaveChangesAsync(cancellationToken);
+            await studentAcademicStatistics.RebuildAsync(
                 batch.Records.Select(item => item.GradeRecord!.StudentId).ToArray(),
                 cancellationToken);
+        }
 
         var studentUserIds = batch.Records
             .Select(item => item.GradeRecord!.Student!.UserId)
@@ -147,14 +167,18 @@ internal sealed class GradeReviewCommands(
             .Select(userId => userId!.Value)
             .Distinct()
             .ToList();
-        await NotificationService.SendToUserIdsAsync(db, studentUserIds,
+        NotificationService.StageToUserIds(db, studentUserIds,
             NotificationText.Resource("Notifications.Templates.Grades.Published"),
             NotificationText.Resource("Notifications.Templates.Grades.PublishedDetail", batch.GradeSheet!.TeachingTask!.Course!.Name),
-            "/grades", cancellationToken, NotificationCategory.Grade);
+            "/grades", NotificationCategory.Grade);
         return new GradeEntryResult(GradeEntryStatus.Updated);
     }
 
-    public async Task<GradeEntryResult> PublishSheetAsync(Guid id, CancellationToken cancellationToken)
+    public Task<GradeCommandResult> PublishSheetAsync(Guid id, CancellationToken cancellationToken) =>
+        GradeCommandTransaction.ExecuteAsync(db,
+            () => PublishSheetCoreAsync(id, cancellationToken), cancellationToken);
+
+    private async Task<GradeCommandResult> PublishSheetCoreAsync(Guid id, CancellationToken cancellationToken)
     {
         var sheet = await access.AccessibleSheets()
             .Include(x => x.TeachingTask)
@@ -179,12 +203,11 @@ internal sealed class GradeReviewCommands(
         sheet.PublishedAt = DateTime.UtcNow;
         foreach (var record in sheet.Records)
             record.PublishedAt ??= sheet.PublishedAt;
-        await db.SaveChangesAsync(cancellationToken);
 
-        await NotificationService.SendToUserIdsAsync(db, studentUserIds,
+        NotificationService.StageToUserIds(db, studentUserIds,
             NotificationText.Resource("Notifications.Templates.Grades.Published"),
             NotificationText.Resource("Notifications.Templates.Grades.PublishedDetail", sheet.TeachingTask!.Course!.Name),
-            "/grades", cancellationToken, NotificationCategory.Grade);
+            "/grades", NotificationCategory.Grade);
         return new GradeEntryResult(GradeEntryStatus.Updated);
     }
 
@@ -200,13 +223,12 @@ internal sealed class GradeReviewCommands(
             .Where(id => id != null)
             .Select(id => id!.Value)
             .ToListAsync(cancellationToken);
-        await NotificationService.SendToUserIdsAsync(
+        NotificationService.StageToUserIds(
             db,
             teacherUserIds,
             title,
             content,
             "/grades",
-            cancellationToken,
             NotificationCategory.Grade);
     }
 }
