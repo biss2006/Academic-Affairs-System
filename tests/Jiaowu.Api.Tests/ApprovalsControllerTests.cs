@@ -15,6 +15,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Storage;
+using System.Data.Common;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.FileProviders;
@@ -962,6 +964,46 @@ public sealed class ApprovalsControllerTests
             var attachment = await db.ApprovalAttachments.SingleAsync();
             Assert.Equal(attachment.StorageKey, Assert.Single(directory.GetFiles()).Name);
             Assert.Equal((await db.DeferredExams.SingleAsync()).Id, attachment.ApprovalId);
+        }
+        finally
+        {
+            foreach (var file in directory.GetFiles()) file.Delete();
+            directory.Delete();
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Course_application_commit_retry_preserves_one_request_attachment_and_notification_set(bool afterCommit)
+    {
+        var failure = new CommitFailureInterceptor(afterCommit);
+        await using var fixture = await ApprovalFixture.CreateAsync(commitFailure: failure);
+        var reviewers = await AddCourseReviewersAsync(fixture);
+        var directory = Directory.CreateTempSubdirectory("jiaowu-course-retry-");
+        try
+        {
+            var config = new ConfigurationBuilder().AddInMemoryCollection(
+                new Dictionary<string, string?> { ["Attachments:LocalPath"] = directory.FullName }).Build();
+            var env = new AttachmentTestEnvironment { ContentRootPath = directory.FullName };
+            var form = new CourseApplicationWithAttachments
+            {
+                TeachingTaskId = fixture.CurrentTask.Id, Reason = "test",
+                Files = [new FormFile(new MemoryStream([1, 2]), 0, 2, "files", "proof.pdf")]
+            };
+            failure.Armed = true;
+            Assert.IsType<CreatedResult>(await fixture.Controller.ApplyDeferredWithAttachments(
+                form, config, env, NullLogger<ApprovalsController>.Instance, default));
+            Assert.Equal(1, failure.Failures);
+            fixture.Db.ChangeTracker.Clear();
+            var application = await fixture.Db.DeferredExams.SingleAsync();
+            var attachment = await fixture.Db.ApprovalAttachments.SingleAsync();
+            Assert.Equal(application.Id, attachment.ApprovalId);
+            Assert.Equal(attachment.StorageKey, Assert.Single(directory.GetFiles()).Name);
+            var messages = await fixture.Db.Notifications.AsNoTracking().ToListAsync();
+            Assert.Equal(new[] { reviewers.College, reviewers.Academic, reviewers.Both }.Order(),
+                messages.Select(x => x.UserId).Order());
+            Assert.All(messages, message => Assert.Equal($"/approvals?tab=pending&type=DeferredExam&id={application.Id}", message.LinkUrl));
         }
         finally
         {
@@ -3053,6 +3095,46 @@ public sealed class ApprovalsControllerTests
             substitution.SubstituteCourseId);
     }
 
+    private sealed class SimulatedCommitFailure : Exception;
+
+    private sealed class CourseRetryStrategyFactory(ExecutionStrategyDependencies dependencies) : IExecutionStrategyFactory
+    {
+        public IExecutionStrategy Create() => new CourseRetryStrategy(dependencies);
+    }
+
+    private sealed class CourseRetryStrategy(ExecutionStrategyDependencies dependencies)
+        : ExecutionStrategy(dependencies, 1, TimeSpan.Zero)
+    {
+        protected override bool ShouldRetryOn(Exception exception) => exception is SimulatedCommitFailure;
+    }
+
+    private sealed class CommitFailureInterceptor(bool afterCommit) : DbTransactionInterceptor
+    {
+        public bool Armed { get; set; }
+        public int Failures { get; private set; }
+
+        public override ValueTask<InterceptionResult> TransactionCommittingAsync(DbTransaction transaction,
+            TransactionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default)
+        {
+            if (Armed && !afterCommit) Fail();
+            return ValueTask.FromResult(result);
+        }
+
+        public override Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData,
+            CancellationToken cancellationToken = default)
+        {
+            if (Armed && afterCommit) Fail();
+            return Task.CompletedTask;
+        }
+
+        private void Fail()
+        {
+            Armed = false;
+            Failures++;
+            throw new SimulatedCommitFailure();
+        }
+    }
+
     private sealed class ApprovalFixture : IAsyncDisposable
     {
         private ApprovalFixture(
@@ -3084,13 +3166,15 @@ public sealed class ApprovalsControllerTests
         public TeachingTask CurrentTask { get; }
         public ApprovalsController Controller { get; }
 
-        public static async Task<ApprovalFixture> CreateAsync(Action<string>? recordCommand = null)
+        public static async Task<ApprovalFixture> CreateAsync(Action<string>? recordCommand = null, CommitFailureInterceptor? commitFailure = null)
         {
             var connection = new SqliteConnection("Data Source=:memory:");
             await connection.OpenAsync();
             var options = new DbContextOptionsBuilder<AppDbContext>()
                 .UseSqlite(connection);
             if (recordCommand != null) options.LogTo(recordCommand, [RelationalEventId.CommandExecuted]);
+            if (commitFailure != null)
+                options.AddInterceptors(commitFailure).ReplaceService<IExecutionStrategyFactory, CourseRetryStrategyFactory>();
             var db = new AppDbContext(options.Options);
             await db.Database.EnsureCreatedAsync();
 
