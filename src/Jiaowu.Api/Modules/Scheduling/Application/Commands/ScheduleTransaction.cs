@@ -7,7 +7,8 @@ namespace Jiaowu.Api.Modules.Scheduling.Application.Commands;
 internal static class ScheduleTransaction
 {
     public static async Task<ScheduleResult> ExecuteAsync(
-        AppDbContext db, Func<Task<ScheduleResult>> change, CancellationToken token)
+        AppDbContext db, Func<Task<ScheduleResult>> change, CancellationToken token,
+        string conflictKey = "Schedules.Plan.DuplicateOrInvalidReferences")
     {
         try
         {
@@ -18,7 +19,7 @@ internal static class ScheduleTransaction
             Microsoft.Data.Sqlite.SqliteException { SqliteExtendedErrorCode: 1555 or 2067 or 787 })
         {
             token.ThrowIfCancellationRequested();
-            return ScheduleResult.Conflict(SharedResourceText.Get("Schedules.Plan.DuplicateOrInvalidReferences"));
+            return ScheduleResult.Conflict(SharedResourceText.Get(conflictKey));
         }
     }
 

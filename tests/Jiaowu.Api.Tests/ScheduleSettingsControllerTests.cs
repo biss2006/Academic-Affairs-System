@@ -1,4 +1,5 @@
 using Jiaowu.Api.Controllers;
+using Jiaowu.Api.Modules.Scheduling.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Caching;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -72,6 +73,45 @@ public sealed class ScheduleSettingsControllerTests
         Assert.Equal(3, settings.ClassConsecutivePeriodTarget);
         Assert.Equal(45, settings.CrossCampusTransferMinutes);
         Assert.Equal(75, settings.LongBreakMinutes);
+    }
+
+    [Fact]
+    public async Task Failed_time_slot_replacement_preserves_previous_period_and_allows_retry()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var term = new AcademicTerm
+        {
+            Code = "2026-F",
+            Name = "2026 秋季",
+            AcademicYear = "2026-2027",
+            Season = TermSeason.Autumn,
+            StartDate = new DateOnly(2026, 9, 7),
+            EndDate = new DateOnly(2027, 1, 17)
+        };
+        db.AcademicTerms.Add(term);
+        await db.SaveChangesAsync();
+        var controller = new ScheduleSettingsController(db, NoOpAppCache.Instance);
+
+        var slot = new ScheduleTimeSlotRequest(1, "Original", new(8, 0), new(8, 45), true);
+        Assert.IsType<NoContentResult>(await controller.ReplaceTimeSlots(term.Id, [slot], CancellationToken.None));
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER reject_slot BEFORE INSERT ON ScheduleTimeSlots
+            BEGIN SELECT RAISE(ABORT, 'reject slot'); END;
+            """);
+        var replacement = slot with { Name = "Replacement" };
+        await Assert.ThrowsAsync<DbUpdateException>(() =>
+            controller.ReplaceTimeSlots(term.Id, [replacement], CancellationToken.None));
+        Assert.Empty(db.ChangeTracker.Entries());
+        await db.Database.ExecuteSqlRawAsync("DROP TRIGGER reject_slot");
+        Assert.Equal(slot.Name, (await db.ScheduleTimeSlots.AsNoTracking().SingleAsync()).Name);
+        Assert.IsType<NoContentResult>(await controller.ReplaceTimeSlots(term.Id, [replacement], CancellationToken.None));
+        Assert.Equal(replacement.Name, (await db.ScheduleTimeSlots.AsNoTracking().SingleAsync()).Name);
     }
 
     [Fact]

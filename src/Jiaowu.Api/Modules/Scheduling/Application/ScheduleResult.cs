@@ -7,7 +7,7 @@ internal sealed record ScheduleResult(ScheduleStatus Status, object? Value = nul
 {
     public static ScheduleResult Found(object? value) => new(ScheduleStatus.Found, value);
     public static ScheduleResult Created(Guid id) => new(ScheduleStatus.Created, new { id });
-    public static ScheduleResult Updated() => new(ScheduleStatus.Updated);
+    public static ScheduleResult Updated(object? value = null) => new(ScheduleStatus.Updated, value);
     public static ScheduleResult Queued(object job) => new(ScheduleStatus.Queued, job);
     public static ScheduleResult Missing() => new(ScheduleStatus.Missing);
     public static ScheduleResult Invalid(string detail) => new(ScheduleStatus.Invalid, Detail: detail);
