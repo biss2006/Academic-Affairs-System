@@ -26,6 +26,7 @@ using Jiaowu.Api.Infrastructure.Operations;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Plugins;
 using Jiaowu.Api.Infrastructure.Scheduling;
+using Jiaowu.Api.Modules.Scheduling.Application.Commands;
 using Jiaowu.Api.Infrastructure.Timetables;
 using Jiaowu.Api.Infrastructure.Teaching;
 using Jiaowu.Plugin.Abstractions;

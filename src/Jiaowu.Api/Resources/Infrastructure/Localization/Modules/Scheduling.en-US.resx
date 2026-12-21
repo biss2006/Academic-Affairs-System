@@ -99,4 +99,18 @@
   <data name="Schedules.Job.Failed" xml:space="preserve"><value>Validation failed</value></data>
   <data name="Schedules.Job.MissingTask" xml:space="preserve"><value>{0} — {1}</value></data>
   <data name="Schedules.Job.Changed" xml:space="preserve"><value>The schedule has changed. Refresh and try again.</value></data>
+  <data name="Schedules.Auto.LectureNote" xml:space="preserve"><value>Automatic scheduling · Genetic algorithm · Lecture</value></data>
+  <data name="Schedules.Auto.ExperimentNote" xml:space="preserve"><value>Automatic scheduling · Genetic algorithm · Lab</value></data>
+  <data name="Schedules.Auto.MissingLab" xml:space="preserve"><value>{0} · {1} has {2} unscheduled lab hours. Check lab capacity, instructor and class conflicts, and time constraints.</value></data>
+  <data name="Schedules.Auto.MissingLecture" xml:space="preserve"><value>{0} · {1} has {2} unscheduled lecture hours. Check instructor and class conflicts, rooms and time constraints.</value></data>
+  <data name="Schedules.Auto.Excess" xml:space="preserve"><value>{0} · {1} has {3} hours of {2}, exceeding the required {4}. Remove extra sessions first.</value></data>
+  <data name="Schedules.Job.ManagerRequired" xml:space="preserve"><value>The requester no longer has scheduling permissions. Ask an administrator to resubmit the job.</value></data>
+  <data name="Schedules.Job.ExecutionFailed" xml:space="preserve"><value>The scheduling job failed. Ask an administrator to check the logs.</value></data>
+  <data name="Schedules.Job.DraftUnavailable" xml:space="preserve"><value>The schedule draft is missing or no longer editable.</value></data>
+  <data name="Schedules.Job.HoursMismatch" xml:space="preserve"><value>{0} · {1} requires {3} hours of {2}, but {4} are scheduled. Publication is blocked.</value></data>
+  <data name="Schedules.Job.EntryError" xml:space="preserve"><value>“{0}” — {1}</value></data>
+  <data name="Schedules.Job.Capacity" xml:space="preserve"><value>Room capacity is insufficient. {0} seats are required but only {1} are available.</value></data>
+  <data name="Schedules.Job.AutomaticTitle" xml:space="preserve"><value>Automatic scheduling</value></data>
+  <data name="Schedules.Job.PublishTitle" xml:space="preserve"><value>Timetable publication</value></data>
+  <data name="Schedules.Job.Plan" xml:space="preserve"><value>Schedule plan</value></data>
 </root>

@@ -190,8 +190,8 @@ public sealed class BackgroundJobOutboxTests
         services.AddLogging();
         services.AddDbContext<AppDbContext>(options =>
             options.UseSqlite($"Data Source={databasePath};Pooling=False"));
-        services.AddScoped<Jiaowu.Api.Infrastructure.Scheduling.AutomaticScheduleGenerator>();
-        services.AddScoped<Jiaowu.Api.Infrastructure.Scheduling.AutomaticScheduleJobProcessor>();
+        services.AddScoped<Jiaowu.Api.Modules.Scheduling.Application.Commands.AutomaticScheduleGenerator>();
+        services.AddScoped<Jiaowu.Api.Modules.Scheduling.Application.Commands.AutomaticScheduleJobProcessor>();
         services.AddSingleton(new BackgroundJobOptions());
         services.AddSingleton<InMemoryBackgroundJobTransport>();
         services.AddSingleton<IBackgroundJobTransport>(provider =>

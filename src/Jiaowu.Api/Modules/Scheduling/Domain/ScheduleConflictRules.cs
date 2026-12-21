@@ -4,6 +4,23 @@ namespace Jiaowu.Api.Modules.Scheduling.Domain;
 
 internal static class ScheduleConflictRules
 {
+    public static (string First, string Second, string Reason)? FindConflict(IReadOnlyList<ScheduleEntry> entries)
+    {
+        for (var i = 0; i < entries.Count; i++)
+        {
+            for (var j = i + 1; j < entries.Count; j++)
+            {
+                var first = entries[i];
+                var second = entries[j];
+                if (!TimeOverlaps(first, second)) continue;
+                var reason = ConflictReasonKey(first, second);
+                if (reason is not null)
+                    return (first.TeachingTask!.Name, second.TeachingTask!.Name, reason);
+            }
+        }
+        return null;
+    }
+
     public static bool TimeOverlaps(ScheduleEntry first, ScheduleEntry second) =>
         first.DayOfWeek == second.DayOfWeek &&
         first.StartPeriod < second.StartPeriod + second.PeriodCount &&

@@ -1,7 +1,7 @@
 using System.Numerics;
 using Jiaowu.Api.Domain.Academic;
 
-namespace Jiaowu.Api.Infrastructure.Scheduling;
+namespace Jiaowu.Api.Modules.Scheduling.Domain;
 
 internal sealed class AutomaticSchedulePreferences
 {

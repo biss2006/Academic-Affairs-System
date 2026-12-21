@@ -20,6 +20,8 @@ internal sealed class ScheduleJobResponses(IStringLocalizer<SharedResource>? loc
 
     private string LocalizeStoredScheduleMessage(string message)
     {
+        var localized = ScheduleJobText.Read(message);
+        if (localized != message) return localized;
         if (CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "en") return message;
         var match = Regex.Match(message, "^“(?<first>.+)”与“(?<second>.+)”存在(?<reason>教室|教师|行政班)冲突。$");
         return match.Success

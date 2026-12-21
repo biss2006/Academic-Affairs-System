@@ -1,5 +1,5 @@
 using Jiaowu.Api.Domain.Academic;
-using Jiaowu.Api.Infrastructure.Scheduling;
+using Jiaowu.Api.Modules.Scheduling.Domain;
 
 namespace Jiaowu.Api.Tests;
 

@@ -1,7 +1,8 @@
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Caching;
 using Jiaowu.Api.Infrastructure.Persistence;
-using Jiaowu.Api.Infrastructure.Scheduling;
+using Jiaowu.Api.Modules.Scheduling.Application.Commands;
+using Jiaowu.Api.Modules.Scheduling.Application;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -62,11 +63,86 @@ public sealed class SchedulePublishJobProcessorTests
         Assert.Contains("实验课应安排 16 学时，当前已安排 0 学时", result.ErrorMessage);
     }
 
+    [Fact]
+    public async Task Revoked_manager_cannot_publish_an_already_queued_job()
+    {
+        var result = await RunPublishAsync(2, 2, revoke: true);
+        Assert.Equal(SchedulePublishJobStatus.Failed, result.JobStatus);
+        Assert.Equal(SchedulePlanStatus.Draft, result.PlanStatus);
+        Assert.Null(result.ActiveAcademicTermId);
+        Assert.Contains("排课管理权限", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task Cache_failure_after_commit_does_not_reverse_success()
+    {
+        var cache = new FailingCache();
+        var result = await RunPublishAsync(2, 2, cache: cache);
+        Assert.Equal(1, cache.Attempts);
+        Assert.Equal(SchedulePublishJobStatus.Succeeded, result.JobStatus);
+        Assert.Equal(SchedulePlanStatus.Published, result.PlanStatus);
+        Assert.Null(result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task Late_publication_failure_rolls_back_occurrences_and_hides_database_details()
+    {
+        var result = await RunPublishAsync(2, 2, rejectPublication: true);
+        Assert.Equal(SchedulePublishJobStatus.Failed, result.JobStatus);
+        Assert.Equal(SchedulePlanStatus.Draft, result.PlanStatus);
+        Assert.Null(result.PublishedAt);
+        Assert.Null(result.ActiveAcademicTermId);
+        Assert.Equal("排课任务执行失败，请联系管理员检查日志。", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task Stored_validation_error_uses_the_readers_language()
+    {
+        var culture = System.Globalization.CultureInfo.CurrentUICulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+            var result = await RunPublishAsync(2, 1);
+            Assert.Contains("requires 32 hours of theory, but 16 are scheduled", result.ErrorMessage);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = culture;
+        }
+    }
+
+    [Fact]
+    public async Task Publication_rechecks_periods_changed_after_preflight()
+    {
+        var result = await RunPublishAsync(2, 2, disablePeriodsAfterPreflight: true);
+        Assert.Equal(SchedulePublishJobStatus.Failed, result.JobStatus);
+        Assert.Equal(SchedulePlanStatus.Draft, result.PlanStatus);
+        Assert.Equal(4, result.CompletedSteps);
+        Assert.Contains("上课时间表", result.ErrorMessage);
+        Assert.Null(result.PublishedAt);
+    }
+
+    private sealed class FailingCache : IAppCache
+    {
+        public int Attempts { get; private set; }
+
+        public Task<T> GetOrCreateAsync<T>(string key, Func<CancellationToken, Task<T>> factory,
+            AppCacheProfile profile, IReadOnlyCollection<string> tags, CancellationToken cancellationToken) =>
+            factory(cancellationToken);
+
+        public ValueTask RemoveByTagAsync(string tag, CancellationToken cancellationToken = default)
+        {
+            Attempts++;
+            throw new InvalidOperationException("Cache unavailable");
+        }
+    }
+
     private static async Task<PublishResult> RunPublishAsync(
         int weeklyHours,
         int scheduledHours,
         int practiceHours = 0,
-        int experimentScheduledHours = 0)
+        int experimentScheduledHours = 0, bool revoke = false, IAppCache? cache = null,
+        bool rejectPublication = false, bool disablePeriodsAfterPreflight = false)
     {
         var databasePath = Path.Combine(
             Path.GetTempPath(),
@@ -78,7 +154,7 @@ public sealed class SchedulePublishJobProcessorTests
                 $"Data Source={databasePath};Pooling=False"));
         services.AddScoped<SchedulePlanPublisher>();
         services.AddScoped<SchedulePublishJobProcessor>();
-        services.AddSingleton<IAppCache>(NoOpAppCache.Instance);
+        services.AddSingleton<IAppCache>(cache ?? NoOpAppCache.Instance);
         var provider = services.BuildServiceProvider();
 
         try
@@ -168,6 +244,7 @@ public sealed class SchedulePublishJobProcessorTests
                 }
                 var job = new SchedulePublishJob
                 {
+                    RequestedByUserId = ScheduleJobManager.Add(db),
                     SchedulePlan = plan,
                     AcademicTermId = term.Id,
                     ActiveAcademicTermId = term.Id,
@@ -208,6 +285,18 @@ public sealed class SchedulePublishJobProcessorTests
                         RequiresClassroom = false
                     });
                 await db.SaveChangesAsync();
+                if (revoke) await db.UserRoles.ExecuteDeleteAsync();
+                if (disablePeriodsAfterPreflight)
+                    await db.Database.ExecuteSqlRawAsync("""
+                        CREATE TRIGGER disable_periods AFTER UPDATE OF CompletedSteps ON SchedulePublishJobs
+                        WHEN NEW.CompletedSteps = 4
+                        BEGIN UPDATE ScheduleTimeSlots SET IsEnabled = 0; END;
+                        """);
+                if (rejectPublication)
+                    await db.Database.ExecuteSqlRawAsync("""
+                        CREATE TRIGGER reject_publication BEFORE UPDATE OF Status ON SchedulePlans
+                        BEGIN SELECT RAISE(ABORT, 'internal database detail'); END;
+                        """);
             }
 
             await using (var workerScope = provider.CreateAsyncScope())
@@ -215,19 +304,22 @@ public sealed class SchedulePublishJobProcessorTests
                 var processor = workerScope.ServiceProvider
                     .GetRequiredService<SchedulePublishJobProcessor>();
                 await processor.ProcessAsync(jobId, CancellationToken.None);
+                await processor.ProcessAsync(jobId, CancellationToken.None);
             }
 
             await using var assertScope = provider.CreateAsyncScope();
             var assertDb = assertScope.ServiceProvider.GetRequiredService<AppDbContext>();
             var jobResult = await assertDb.SchedulePublishJobs.SingleAsync();
             var planResult = await assertDb.SchedulePlans.SingleAsync();
+            if (rejectPublication) Assert.Empty(await assertDb.PublishedScheduleOccurrences.ToListAsync());
+            var response = new ScheduleJobResponses(null).ToResponse(jobResult);
             return new(
                 jobResult.Status,
                 planResult.Status,
                 jobResult.ActiveAcademicTermId,
                 jobResult.CompletedSteps,
-                jobResult.CurrentStep,
-                jobResult.ErrorMessage,
+                response.CurrentStep,
+                response.ErrorMessage,
                 planResult.PublishedAt);
         }
         finally

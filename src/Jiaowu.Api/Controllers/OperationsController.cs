@@ -1,4 +1,5 @@
 using Jiaowu.Api.Modules.Experiments.Application;
+using Jiaowu.Api.Modules.Scheduling.Application;
 using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Contracts;
@@ -221,9 +222,9 @@ public sealed class OperationsController(
                 .Select(x => new FailedBackgroundJobItem(
                     x.Id,
                     "AutomaticSchedule",
-                    "自动排课",
-                    x.SchedulePlan == null ? "排课方案" : x.SchedulePlan.Name,
-                    x.ErrorMessage ?? "任务失败但未记录错误详情。",
+                    SharedResourceText.Get("Schedules.Job.AutomaticTitle"),
+                    x.SchedulePlan == null ? SharedResourceText.Get("Schedules.Job.Plan") : x.SchedulePlan.Name,
+                    x.ErrorMessage ?? SharedResourceText.Get("Operations.Publish.NoDetails"),
                     x.CreatedAt,
                     x.StartedAt,
                     x.CompletedAt,
@@ -245,9 +246,9 @@ public sealed class OperationsController(
                 .Select(x => new FailedBackgroundJobItem(
                     x.Id,
                     "SchedulePublish",
-                    "课表发布",
-                    x.SchedulePlan == null ? "排课方案" : x.SchedulePlan.Name,
-                    x.ErrorMessage ?? "任务失败但未记录错误详情。",
+                    SharedResourceText.Get("Schedules.Job.PublishTitle"),
+                    x.SchedulePlan == null ? SharedResourceText.Get("Schedules.Job.Plan") : x.SchedulePlan.Name,
+                    x.ErrorMessage ?? SharedResourceText.Get("Operations.Publish.NoDetails"),
                     x.CreatedAt,
                     x.StartedAt,
                     x.CompletedAt,
@@ -530,7 +531,8 @@ public sealed class OperationsController(
                     ErrorMessage = x.Kind == nameof(BackgroundJobKind.ComprehensiveAssessmentCalculation) &&
                         !string.IsNullOrWhiteSpace(attempts.GetValueOrDefault((x.Kind, x.Id))?.LastError)
                             ? attempts[(x.Kind, x.Id)].LastError!
-                            : x.ErrorMessage
+                            : x.Kind is "AutomaticSchedule" or "SchedulePublish"
+                                ? ScheduleJobText.Read(x.ErrorMessage) : x.ErrorMessage
                 })
                 .ToArray();
         }

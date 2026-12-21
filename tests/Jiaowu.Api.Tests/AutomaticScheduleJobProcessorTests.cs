@@ -1,6 +1,6 @@
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Persistence;
-using Jiaowu.Api.Infrastructure.Scheduling;
+using Jiaowu.Api.Modules.Scheduling.Application.Commands;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -69,6 +69,7 @@ public sealed class AutomaticScheduleJobProcessorTests
                 };
                 var job = new AutomaticScheduleJob
                 {
+                    RequestedByUserId = ScheduleJobManager.Add(db),
                     SchedulePlan = plan,
                     ActiveSchedulePlanId = plan.Id
                 };
@@ -107,6 +108,7 @@ public sealed class AutomaticScheduleJobProcessorTests
             {
                 var processor = workerScope.ServiceProvider
                     .GetRequiredService<AutomaticScheduleJobProcessor>();
+                await processor.ProcessAsync(jobId, CancellationToken.None);
                 await processor.ProcessAsync(jobId, CancellationToken.None);
             }
 

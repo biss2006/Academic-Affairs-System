@@ -8,43 +8,22 @@ public static class TeachingTaskHours
     public static int Calculate(int startWeek, int endWeek, int weeklyHours) =>
         endWeek < startWeek ? 0 : (endWeek - startWeek + 1) * weeklyHours;
 
-    public static int RegularScheduleHours(Course course) =>
-        RegularScheduleHours(course.TotalHours, course.PracticeHours);
+    public static int RegularScheduleHours(Course course) => ScheduleHours.RegularScheduleHours(course);
 
     public static int RegularScheduleHours(int totalHours, int practiceHours) =>
-        Math.Max(0, totalHours - practiceHours);
+        ScheduleHours.RegularScheduleHours(totalHours, practiceHours);
 
     public static int TargetHours(
         Course course,
         TeachingTaskSchedulingMode schedulingMode) =>
         course.TotalHours;
 
-    public static int TargetHours(Course course, ScheduleEntryKind kind) =>
-        kind == ScheduleEntryKind.Experiment
-            ? Math.Max(0, course.PracticeHours)
-            : RegularScheduleHours(course);
+    public static int TargetHours(Course course, ScheduleEntryKind kind) => ScheduleHours.TargetHours(course, kind);
 
-    public static int ScheduledHours(ScheduleEntry entry) =>
-        ScheduledHours(
-            entry.StartWeek,
-            entry.EndWeek,
-            entry.WeekPattern,
-            entry.PeriodCount);
+    public static int ScheduledHours(ScheduleEntry entry) => ScheduleHours.ScheduledHours(entry);
 
-    public static int ScheduledHours(
-        int startWeek,
-        int endWeek,
-        WeekPattern weekPattern,
-        int periodCount)
-    {
-        if (endWeek < startWeek || periodCount <= 0) return 0;
-        var occurrences = Enumerable.Range(startWeek, endWeek - startWeek + 1)
-            .Count(week =>
-                weekPattern == WeekPattern.All ||
-                weekPattern == WeekPattern.Odd && week % 2 == 1 ||
-                weekPattern == WeekPattern.Even && week % 2 == 0);
-        return occurrences * periodCount;
-    }
+    public static int ScheduledHours(int startWeek, int endWeek, WeekPattern weekPattern, int periodCount) =>
+        ScheduleHours.ScheduledHours(startWeek, endWeek, weekPattern, periodCount);
 
     public static bool TryResolveRegularWeeklyHours(
         Course course,

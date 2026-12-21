@@ -99,4 +99,18 @@
   <data name="Schedules.Job.Failed" xml:space="preserve"><value>检查未通过</value></data>
   <data name="Schedules.Job.MissingTask" xml:space="preserve"><value>《{0}》{1}</value></data>
   <data name="Schedules.Job.Changed" xml:space="preserve"><value>排课记录已发生变化，请刷新后重试。</value></data>
+  <data name="Schedules.Auto.LectureNote" xml:space="preserve"><value>自动排课 · 遗传算法 · 理论课</value></data>
+  <data name="Schedules.Auto.ExperimentNote" xml:space="preserve"><value>自动排课 · 遗传算法 · 实验课</value></data>
+  <data name="Schedules.Auto.MissingLab" xml:space="preserve"><value>{0} · {1} 仍有 {2} 个实验课学时无法安排，请检查实验室/机房容量、教师班级冲突或时间约束。</value></data>
+  <data name="Schedules.Auto.MissingLecture" xml:space="preserve"><value>{0} · {1} 仍有 {2} 个理论课学时无法安排，请检查教师/班级冲突或场地与时间约束。</value></data>
+  <data name="Schedules.Auto.Excess" xml:space="preserve"><value>{0} · {1} 的{2}课已安排 {3} 学时，超过课程规定的 {4} 学时，请先删除多余课次。</value></data>
+  <data name="Schedules.Job.ManagerRequired" xml:space="preserve"><value>任务提交人已无排课管理权限，请由管理员重新提交。</value></data>
+  <data name="Schedules.Job.ExecutionFailed" xml:space="preserve"><value>排课任务执行失败，请联系管理员检查日志。</value></data>
+  <data name="Schedules.Job.DraftUnavailable" xml:space="preserve"><value>排课草稿不存在或已不允许修改。</value></data>
+  <data name="Schedules.Job.HoursMismatch" xml:space="preserve"><value>{0} · {1} 的{2}课应安排 {3} 学时，当前已安排 {4} 学时，不能发布。</value></data>
+  <data name="Schedules.Job.EntryError" xml:space="preserve"><value>“{0}”：{1}</value></data>
+  <data name="Schedules.Job.Capacity" xml:space="preserve"><value>教室容量不足，需要 {0} 人，教室仅容纳 {1} 人。</value></data>
+  <data name="Schedules.Job.AutomaticTitle" xml:space="preserve"><value>自动排课</value></data>
+  <data name="Schedules.Job.PublishTitle" xml:space="preserve"><value>课表发布</value></data>
+  <data name="Schedules.Job.Plan" xml:space="preserve"><value>排课方案</value></data>
 </root>
