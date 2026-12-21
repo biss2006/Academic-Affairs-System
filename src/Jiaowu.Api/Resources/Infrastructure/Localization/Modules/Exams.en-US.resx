@@ -145,4 +145,5 @@
   <data name="Exams.Job.Empty" xml:space="preserve"><value>Makeup sessions without enrolled students: {0}.</value></data>
   <data name="Exams.Job.FormalLabel" xml:space="preserve"><value>Exam arrangement</value></data>
   <data name="Exams.Job.MakeupLabel" xml:space="preserve"><value>Makeup exam arrangement</value></data>
+  <data name="MakeupExams.Session.EnrolledTaskLocked" xml:space="preserve"><value>You cannot change the teaching class while students are enrolled in this session.</value></data>
 </root>

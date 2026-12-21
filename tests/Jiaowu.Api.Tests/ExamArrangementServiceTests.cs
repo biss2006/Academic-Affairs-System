@@ -463,7 +463,7 @@ public sealed class ExamArrangementServiceTests
         RequiredInvigilatorCount = 1
     };
 
-    private static async Task<SeedData> SeedBaseDataAsync(AppDbContext db, string suffix)
+    internal static async Task<SeedData> SeedBaseDataAsync(AppDbContext db, string suffix)
     {
         var term = new AcademicTerm
         {
@@ -670,7 +670,7 @@ public sealed class ExamArrangementServiceTests
             smallClassroom);
     }
 
-    private sealed record SeedData(
+    internal sealed record SeedData(
         AcademicTerm Term,
         TeachingTask FirstTask,
         TeachingTask SecondTask,

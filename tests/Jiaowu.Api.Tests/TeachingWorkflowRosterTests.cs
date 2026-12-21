@@ -307,6 +307,21 @@ public sealed class TeachingWorkflowRosterTests
         Assert.Equal(GradeExamStatus.Deferred, replacement.ExamStatus);
         Assert.Equal("缓考成绩（期末75分，已按正常权重计入平时分）", replacement.Notes);
 
+        async Task<List<object>> ReadMakeupEnrollmentsAsync(ICurrentUserDataScope viewer)
+        {
+            var controller = new MakeupExamsController(db, viewer, new MakeupExamEligibilityService(db));
+            var detail = Assert.IsType<OkObjectResult>(await controller.GetPlan(makeupPlan.Id, default));
+            var session = Assert.Single(ReadEnumerableProperty(detail.Value!, "Sessions"));
+            return ReadEnumerableProperty(session, "Enrollments");
+        }
+
+        Assert.Empty(await ReadMakeupEnrollmentsAsync(new StudentDataScope(studentUserId)));
+        Assert.Empty(await ReadMakeupEnrollmentsAsync(new TeacherDataScope(Guid.NewGuid())));
+        var ownStudent = Assert.Single(await ReadMakeupEnrollmentsAsync(scope));
+        Assert.Null(ownStudent.GetType().GetProperty("SourceDeferredExamId")!.GetValue(ownStudent));
+        var managed = Assert.Single(await ReadMakeupEnrollmentsAsync(new ManagerDataScope(Guid.NewGuid())));
+        Assert.Equal(deferredExam.Id, managed.GetType().GetProperty("SourceDeferredExamId")!.GetValue(managed));
+
         var selections = new CourseSelectionsController(db, scope);
         Assert.Single(ReadItems(await selections.GetMyTeachingTasks(
             term.Id,

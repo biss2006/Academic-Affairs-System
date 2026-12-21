@@ -145,4 +145,5 @@
   <data name="Exams.Job.Empty" xml:space="preserve"><value>还有 {0} 个场次没有登记补考学生。</value></data>
   <data name="Exams.Job.FormalLabel" xml:space="preserve"><value>正式考试编排</value></data>
   <data name="Exams.Job.MakeupLabel" xml:space="preserve"><value>补考编排</value></data>
+  <data name="MakeupExams.Session.EnrolledTaskLocked" xml:space="preserve"><value>场次已有登记学生，不能更换教学班。</value></data>
 </root>
