@@ -1,3 +1,7 @@
+using Jiaowu.Api.Modules.Examinations.Application;
+using Jiaowu.Api.Modules.Examinations.Application.Commands;
+using Jiaowu.Api.Modules.Examinations.Application.Queries;
+using Jiaowu.Api.Modules.Examinations.Contracts;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -36,82 +40,22 @@ public sealed class ExamsController(
     [HttpGet("plans")]
     public async Task<ActionResult> GetPlans(
         Guid? academicTermId,
-        CancellationToken cancellationToken)
-    {
-        var source = db.ExamPlans.AsNoTracking().AsQueryable();
-        if (academicTermId.HasValue)
-            source = source.Where(x => x.AcademicTermId == academicTermId);
-        if (!IsManager())
-            source = source.Where(x => x.Status == ExamPlanStatus.Published);
-        return Ok(await source.OrderByDescending(x => x.AcademicTerm!.StartDate)
-            .ThenByDescending(x => x.CreatedAt)
-            .Select(x => new
-            {
-                x.Id,
-                x.Name,
-                x.AcademicTermId,
-                TermName = x.AcademicTerm!.Name,
-                TermIsCurrent = x.AcademicTerm.IsCurrent,
-                TermIsArchived = x.AcademicTerm.IsArchived,
-                x.Status,
-                SessionCount = x.Sessions.Count,
-                x.Notes,
-                x.PublishedAt
-            }).ToListAsync(cancellationToken));
-    }
+        CancellationToken cancellationToken) =>
+        Respond(await PlanQueries.ListAsync(academicTermId, cancellationToken));
 
     [HttpPost("plans")]
     [Authorize(Roles = Managers)]
     public async Task<ActionResult> CreatePlan(
         ExamPlanRequest request,
-        CancellationToken cancellationToken)
-    {
-        if (!await db.AcademicTerms.AnyAsync(
-                x => x.Id == request.AcademicTermId && x.IsEnabled,
-                cancellationToken))
-            return ValidationProblem(SharedResourceText.Get("Exams.TermUnavailable"));
-        var plan = new ExamPlan
-        {
-            AcademicTermId = request.AcademicTermId,
-            Name = request.Name.Trim(),
-            Notes = Normalize(request.Notes)
-        };
-        db.ExamPlans.Add(plan);
-        return await SaveAsync(plan.Id, true, cancellationToken);
-    }
+        CancellationToken cancellationToken) =>
+        Respond(await PlanCommands.CreateAsync(request, cancellationToken));
 
     [HttpDelete("plans/{id:guid}")]
     [Authorize(Roles = Managers)]
     public async Task<ActionResult> DeletePlan(
         Guid id,
-        CancellationToken cancellationToken)
-    {
-        if (await FindActiveArrangementJobAsync(id, cancellationToken) is not null)
-            return ConflictProblem(SharedResourceText.Get("Exams.Plan.ArrangementRunningCannotDelete"));
-        var plan = await db.ExamPlans
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (plan is null) return NotFound();
-        if (plan.Status != ExamPlanStatus.Draft)
-            return ConflictProblem(SharedResourceText.Get("Exams.Plan.DraftCanDelete"));
-
-        var rooms = await db.ExamRooms
-            .Where(x => x.ExamPlanId == id)
-            .ToListAsync(cancellationToken);
-        db.ExamRooms.RemoveRange(rooms);
-        db.ExamPlans.Remove(plan);
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-            await cache.RemoveByTagAsync(
-                AppCacheTags.Timetables,
-                cancellationToken);
-            return NoContent();
-        }
-        catch (DbUpdateException)
-        {
-            return ConflictProblem(SharedResourceText.Get("Exams.Plan.DeleteFailed"));
-        }
-    }
+        CancellationToken cancellationToken) =>
+        Respond(await PlanCommands.DeleteAsync(id, cancellationToken));
 
     [HttpGet("plans/{id:guid}")]
     public async Task<ActionResult> GetPlan(
@@ -120,225 +64,9 @@ public sealed class ExamsController(
         int pageSize = 20,
         string? keyword = null,
         string? allocation = null,
-        CancellationToken cancellationToken = default)
-    {
-        page = Math.Max(1, page);
-        pageSize = Math.Clamp(pageSize, 10, 100);
-        keyword = Normalize(keyword);
-        allocation = Normalize(allocation)?.ToLowerInvariant();
-        if (allocation is not null and not ("room" or "invigilator" or "complete"))
-            return ValidationProblem(SharedResourceText.Get("Exams.Assignments.InvalidStatusFilter"));
-
-        var manager = IsManager();
-        var plan = await db.ExamPlans.AsNoTracking()
-            .Where(x => x.Id == id && (manager || x.Status == ExamPlanStatus.Published))
-            .Select(x => new
-            {
-                x.Id,
-                x.Name,
-                x.AcademicTermId,
-                TermName = x.AcademicTerm!.Name,
-                x.Status,
-                x.Notes,
-                x.PublishedAt,
-                TotalSessionCount = x.Sessions.Count
-            }).FirstOrDefaultAsync(cancellationToken);
-        if (plan is null) return NotFound();
-
-        var sessionQuery = db.ExamSessions.AsNoTracking()
-            .Where(x => x.ExamPlanId == id);
-        if (keyword is not null)
-        {
-            sessionQuery = sessionQuery.Where(x =>
-                x.TeachingTask!.TaskNumber.Contains(keyword) ||
-                x.TeachingTask.Name.Contains(keyword) ||
-                x.TeachingTask.Course!.Code.Contains(keyword) ||
-                x.TeachingTask.Course.Name.Contains(keyword));
-        }
-
-        sessionQuery = allocation switch
-        {
-            "room" => sessionQuery.Where(x =>
-                !x.RoomLinks.Any() && !x.ClassroomId.HasValue),
-            "invigilator" => sessionQuery.Where(x =>
-                (x.RoomLinks.Any() && x.RoomLinks.Any(link =>
-                    link.ExamRoom!.Invigilators.Count <
-                    x.RequiredInvigilatorCount)) ||
-                (!x.RoomLinks.Any() &&
-                 x.Invigilators.Count < x.RequiredInvigilatorCount)),
-            "complete" => sessionQuery.Where(x =>
-                (x.RoomLinks.Any() || x.ClassroomId.HasValue) &&
-                ((x.RoomLinks.Any() && x.RoomLinks.All(link =>
-                      link.ExamRoom!.Invigilators.Count >=
-                      x.RequiredInvigilatorCount)) ||
-                 (!x.RoomLinks.Any() &&
-                  x.Invigilators.Count >= x.RequiredInvigilatorCount))),
-            _ => sessionQuery
-        };
-
-        var filteredSessionCount = await sessionQuery.CountAsync(cancellationToken);
-        var lastPage = Math.Max(1,
-            (int)Math.Ceiling(filteredSessionCount / (double)pageSize));
-        page = Math.Min(page, lastPage);
-        var sessions = await sessionQuery
-            .OrderBy(item => item.ExamDate)
-            .ThenBy(item => item.StartPeriod)
-            .ThenBy(item => item.TeachingTask!.TaskNumber)
-            .ThenBy(item => item.Id)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(item => new
-            {
-                item.Id,
-                item.TeachingTaskId,
-                item.TeachingTask!.TaskNumber,
-                TaskName = item.TeachingTask.Name,
-                CourseCode = item.TeachingTask.Course!.Code,
-                CourseName = item.TeachingTask.Course.Name,
-                item.ClassroomId,
-                ClassroomName = item.Classroom != null ? item.Classroom.Name : null,
-                BuildingName = item.Classroom != null
-                    ? item.Classroom.Building!.Name
-                    : null,
-                ClassroomCapacity = item.Classroom != null
-                    ? (int?)item.Classroom.Capacity
-                    : null,
-                item.ExamDate,
-                item.StartPeriod,
-                item.PeriodCount,
-                item.StartsAt,
-                item.EndsAt,
-                item.RequiredBuildingId,
-                item.RequiredBuildingIds,
-                RequiredBuildingName = item.RequiredBuilding != null
-                    ? item.RequiredBuilding.Name
-                    : null,
-                item.RequiredInvigilatorCount,
-                item.Notes,
-                InvigilatorIds = item.Invigilators.Select(i => i.TeacherId),
-                InvigilatorNames = item.Invigilators.Select(i => i.Teacher!.Name)
-            })
-            .ToListAsync(cancellationToken);
-        var pageSessionIds = sessions.Select(x => x.Id).ToArray();
-        var scheduledTeachingTaskIds = await db.ExamSessions.AsNoTracking()
-            .Where(x => x.ExamPlanId == id)
-            .OrderBy(x => x.TeachingTaskId)
-            .Select(x => x.TeachingTaskId)
-            .ToListAsync(cancellationToken);
-
-        var roomSessionLinks = await db.ExamRoomSessions.AsNoTracking()
-            .WhereIn(pageSessionIds, x => x.ExamSessionId)
-            .Select(x => new
-            {
-                x.ExamRoomId,
-                x.ExamSessionId,
-                SeatCount = x.ExamRoom!.Seats.Count(seat =>
-                    seat.ExamSessionId == x.ExamSessionId)
-            })
-            .ToListAsync(cancellationToken);
-        var pageRoomIds = roomSessionLinks.Select(x => x.ExamRoomId).Distinct().ToArray();
-        var roomSummaries = await db.ExamRooms.AsNoTracking()
-            .WhereIn(pageRoomIds, x => x.Id)
-            .OrderBy(x => x.Classroom!.Building!.Name)
-            .ThenBy(x => x.Classroom!.Name)
-            .ThenBy(x => x.Id)
-            .Select(x => new
-            {
-                ExamRoomId = x.Id,
-                x.ClassroomId,
-                ClassroomName = x.Classroom!.Name,
-                BuildingName = x.Classroom.Building!.Name,
-                ClassroomCapacity = x.Classroom.Capacity,
-                TotalSeatCount = x.Seats.Count,
-                SessionCount = x.SessionLinks.Count
-            })
-            .ToListAsync(cancellationToken);
-        var roomInvigilators = await db.ExamRoomInvigilators.AsNoTracking()
-            .WhereIn(pageRoomIds, x => x.ExamRoomId)
-            .OrderBy(x => x.Teacher!.TeacherNumber)
-            .ThenBy(x => x.Teacher!.Name)
-            .Select(x => new
-            {
-                x.ExamRoomId,
-                x.TeacherId,
-                TeacherName = x.Teacher!.Name
-            })
-            .ToListAsync(cancellationToken);
-
-        var linksByRoom = roomSessionLinks.ToLookup(x => x.ExamRoomId);
-        var invigilatorsByRoom = roomInvigilators.ToLookup(x => x.ExamRoomId);
-        var roomsBySession = roomSummaries
-            .SelectMany(room => linksByRoom[room.ExamRoomId].Select(link => new
-            {
-                link.ExamSessionId,
-                Room = new
-                {
-                    room.ExamRoomId,
-                    room.ClassroomId,
-                    room.ClassroomName,
-                    room.BuildingName,
-                    room.ClassroomCapacity,
-                    link.SeatCount,
-                    room.TotalSeatCount,
-                    IsMixed = room.SessionCount > 1,
-                    InvigilatorIds = invigilatorsByRoom[room.ExamRoomId]
-                        .Select(invigilator => invigilator.TeacherId)
-                        .ToList(),
-                    InvigilatorNames = invigilatorsByRoom[room.ExamRoomId]
-                        .Select(invigilator => invigilator.TeacherName)
-                        .ToList()
-                }
-            }))
-            .ToLookup(x => x.ExamSessionId, x => x.Room);
-        var rosterCounts = (await TeachingTaskRosterQuery.LoadForTasksAsync(
-                db,
-                sessions.Select(x => x.TeachingTaskId),
-                cancellationToken))
-            .GroupBy(x => x.TeachingTaskId)
-            .ToDictionary(x => x.Key, x => x.Count());
-        return Ok(new
-        {
-            plan.Id,
-            plan.Name,
-            plan.AcademicTermId,
-            plan.TermName,
-            plan.Status,
-            plan.Notes,
-            plan.PublishedAt,
-            plan.TotalSessionCount,
-            FilteredSessionCount = filteredSessionCount,
-            SessionPage = page,
-            SessionPageSize = pageSize,
-            ScheduledTeachingTaskIds = scheduledTeachingTaskIds,
-            Sessions = sessions.Select(item => new
-            {
-                item.Id,
-                item.TeachingTaskId,
-                item.TaskNumber,
-                item.TaskName,
-                item.CourseCode,
-                item.CourseName,
-                item.ClassroomId,
-                item.ClassroomName,
-                item.BuildingName,
-                item.ClassroomCapacity,
-                item.ExamDate,
-                item.StartPeriod,
-                item.PeriodCount,
-                item.StartsAt,
-                item.EndsAt,
-                item.RequiredBuildingId,
-                item.RequiredBuildingIds,
-                item.RequiredBuildingName,
-                item.RequiredInvigilatorCount,
-                item.Notes,
-                item.InvigilatorIds,
-                item.InvigilatorNames,
-                ExamRooms = roomsBySession[item.Id],
-                StudentCount = rosterCounts.GetValueOrDefault(item.TeachingTaskId)
-            })
-        });
-    }
+        CancellationToken cancellationToken = default) =>
+        Respond(await PlanQueries.DetailAsync(
+            id, page, pageSize, keyword, allocation, cancellationToken));
 
     // ═══════════════════════════════════════════
     //  Sessions
@@ -351,7 +79,7 @@ public sealed class ExamsController(
         CreateExamSessionRequest request,
         CancellationToken cancellationToken)
     {
-        if (await FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
+        if (await PlanQueries.FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
             return ConflictProblem(SharedResourceText.Get("Exams.Plan.ArrangementRunningCannotEditSessions"));
         var plan = await db.ExamPlans.FindAsync([planId], cancellationToken);
         if (plan is null) return NotFound();
@@ -397,7 +125,7 @@ public sealed class ExamsController(
         CreateExamSessionsBatchRequest request,
         CancellationToken cancellationToken)
     {
-        if (await FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
+        if (await PlanQueries.FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
             return ConflictProblem(SharedResourceText.Get("Exams.Plan.ArrangementRunningCannotEditSessions"));
         var plan = await db.ExamPlans.FindAsync([planId], cancellationToken);
         if (plan is null) return NotFound();
@@ -487,7 +215,7 @@ public sealed class ExamsController(
         CreateExamSessionRequest request,
         CancellationToken cancellationToken)
     {
-        if (await FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
+        if (await PlanQueries.FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
             return ConflictProblem(SharedResourceText.Get("Exams.Plan.ArrangementRunningCannotEditSessions"));
         var session = await db.ExamSessions
             .Include(x => x.ExamPlan)
@@ -534,7 +262,7 @@ public sealed class ExamsController(
         Guid id,
         CancellationToken cancellationToken)
     {
-        if (await FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
+        if (await PlanQueries.FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
             return ConflictProblem(SharedResourceText.Get("Exams.Plan.ArrangementRunningCannotEditSessions"));
         var session = await db.ExamSessions.Include(x => x.ExamPlan)
             .FirstOrDefaultAsync(x => x.Id == id && x.ExamPlanId == planId, cancellationToken);
@@ -553,7 +281,7 @@ public sealed class ExamsController(
         RemoveExamSessionsBatchRequest request,
         CancellationToken cancellationToken)
     {
-        if (await FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
+        if (await PlanQueries.FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
             return ConflictProblem(SharedResourceText.Get("Exams.Plan.ArrangementRunningCannotEditSessions"));
         var sessionIds = request.SessionIds.Distinct().ToArray();
         if (sessionIds.Length == 0)
@@ -632,7 +360,7 @@ public sealed class ExamsController(
                 return ConflictProblem(SharedResourceText.Get("Exams.Session.NotInPlan"));
         }
 
-        var existing = await FindActiveArrangementJobAsync(
+        var existing = await PlanQueries.FindActiveArrangementJobAsync(
             planId,
             cancellationToken);
         if (existing is not null)
@@ -667,7 +395,7 @@ public sealed class ExamsController(
         catch (DbUpdateException)
         {
             db.ChangeTracker.Clear();
-            existing = await FindActiveArrangementJobAsync(
+            existing = await PlanQueries.FindActiveArrangementJobAsync(
                 planId,
                 cancellationToken);
             if (existing is not null)
@@ -857,7 +585,7 @@ public sealed class ExamsController(
     [Authorize(Roles = Managers)]
     public async Task<ActionResult> Publish(Guid id, CancellationToken cancellationToken)
     {
-        if (await FindActiveArrangementJobAsync(id, cancellationToken) is not null)
+        if (await PlanQueries.FindActiveArrangementJobAsync(id, cancellationToken) is not null)
             return ConflictProblem(SharedResourceText.Get("Exams.Plan.WaitForArrangementBeforePublish"));
         if (await FindActivePublishJobAsync(id, cancellationToken) is not null)
             return ConflictProblem(SharedResourceText.Get("Exams.Plan.PublishAlreadyRunning"));
@@ -1659,21 +1387,19 @@ public sealed class ExamsController(
         return null;
     }
 
-    private bool IsManager() =>
-        currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin) ||
-        currentUserDataScope.Current.IsInRole(SystemRoles.AcademicAdmin);
+    private ExamPlanQueries PlanQueries => new(db, currentUserDataScope);
+    private ExamPlanCommands PlanCommands => new(db, cache, PlanQueries);
 
-    private Task<ExamArrangementJob?> FindActiveArrangementJobAsync(
-        Guid planId,
-        CancellationToken cancellationToken) =>
-        db.ExamArrangementJobs.AsNoTracking()
-            .Where(x =>
-                x.Kind == ExamArrangementKind.FormalExam &&
-                x.ActivePlanId == planId &&
-                (x.Status == ExamArrangementJobStatus.Queued ||
-                 x.Status == ExamArrangementJobStatus.Running))
-            .OrderByDescending(x => x.CreatedAt)
-            .FirstOrDefaultAsync(cancellationToken);
+    private ActionResult Respond(ExamResult result) => result.Status switch
+    {
+        ExamStatus.Found => Ok(result.Value),
+        ExamStatus.Created => Created(string.Empty, result.Value),
+        ExamStatus.Updated => NoContent(),
+        ExamStatus.Missing => NotFound(),
+        ExamStatus.Invalid => ValidationProblem(result.Detail),
+        ExamStatus.Conflict => ConflictProblem(result.Detail),
+        _ => throw new ArgumentOutOfRangeException(nameof(result))
+    };
 
     private ActionResult AcceptedArrangementJob(
         ExamArrangementJob job,
@@ -1790,11 +1516,6 @@ public sealed class ExamsController(
 // ═══════════════════════════════════════════
 //  Request/Response models
 // ═══════════════════════════════════════════
-
-public sealed record ExamPlanRequest(
-    Guid AcademicTermId,
-    [Required, MaxLength(120)] string Name,
-    [MaxLength(500)] string? Notes);
 
 public sealed record CreateExamSessionRequest(
     Guid TeachingTaskId,

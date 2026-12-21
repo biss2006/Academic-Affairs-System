@@ -1,9 +1,12 @@
+using System.Text.Json;
+using Jiaowu.Api.Modules.Examinations.Contracts;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Caching;
 using Jiaowu.Api.Infrastructure.Exams;
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
@@ -13,6 +16,39 @@ namespace Jiaowu.Api.Tests;
 
 public sealed class ExamDeletionControllerTests
 {
+    [Fact]
+    public async Task CreatePlan_RejectsMissingTermAndPersistsNormalizedDraft()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var controller = fixture.CreateController();
+        var request = new ExamPlanRequest(Guid.NewGuid(), "  Final  ", "  ");
+        var invalid = Assert.IsAssignableFrom<ObjectResult>(await controller.CreatePlan(request, default));
+        Assert.Equal(SharedResourceText.Get("Exams.TermUnavailable"),
+            Assert.IsType<ValidationProblemDetails>(invalid.Value).Detail);
+        Assert.Equal(2, await fixture.Db.ExamPlans.CountAsync());
+
+        var created = Assert.IsType<CreatedResult>(await controller.CreatePlan(
+            request with { AcademicTermId = fixture.DraftPlan.AcademicTermId }, default));
+        var id = JsonSerializer.SerializeToElement(created.Value).GetProperty("id").GetGuid();
+        var plan = await fixture.Db.ExamPlans.AsNoTracking().SingleAsync(x => x.Id == id);
+        Assert.Equal("Final", plan.Name);
+        Assert.Null(plan.Notes);
+        Assert.Equal(ExamPlanStatus.Draft, plan.Status);
+    }
+
+    [Fact]
+    public async Task NonManager_OnlySeesPublishedPlans()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var controller = new ExamsController(fixture.Db,
+            new TestDataScope(SystemRoles.Teacher), NoOpAppCache.Instance);
+        var list = Assert.IsType<OkObjectResult>(await controller.GetPlans(null, default));
+        var item = Assert.Single(JsonSerializer.SerializeToElement(list.Value).EnumerateArray());
+        Assert.Equal(fixture.PublishedPlan.Id, item.GetProperty("Id").GetGuid());
+        Assert.IsType<NotFoundResult>(await controller.GetPlan(fixture.DraftPlan.Id));
+        Assert.IsType<OkObjectResult>(await controller.GetPlan(fixture.PublishedPlan.Id));
+    }
+
     [Fact]
     public async Task RemoveSessionsBatch_ValidatesCompleteSelectionBeforeRemoving()
     {
@@ -224,7 +260,7 @@ public sealed class ExamDeletionControllerTests
 
         public ExamsController CreateController() => new(
             Db,
-            new ManagerDataScope(),
+            new TestDataScope(SystemRoles.AcademicAdmin),
             NoOpAppCache.Instance);
 
         public async ValueTask DisposeAsync()
@@ -260,13 +296,13 @@ public sealed class ExamDeletionControllerTests
         };
     }
 
-    private sealed class ManagerDataScope : ICurrentUserDataScope
+    private sealed class TestDataScope(string role) : ICurrentUserDataScope
     {
         public CurrentUserScope Current { get; } = new(
             Guid.NewGuid(),
             "考试管理员",
             null,
             DataScope.All,
-            new HashSet<string>([SystemRoles.AcademicAdmin]));
+            new HashSet<string>([role]));
     }
 }
